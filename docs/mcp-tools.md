@@ -76,7 +76,7 @@ Each reaction in the comments list includes its `createdAt` ISO timestamp. `POST
 
 ## Feature discovery
 
-`hypertask_list_features`, `hypertask_user_context` action `features`, and `GET /api/mcp/features` return enabled feature-kind flags and core destinations for the authenticated user, with descriptions, shipped dates and verified URLs where known. `htpr-7322-agent-feature-discovery` defaults to Everyone; switching it Off disables catalog reads, hides discovery guidance from hello, and suppresses agent page-creation warnings, including on idempotent replays. Page creation itself remains available.
+`hypertask_list_features`, `hypertask_user_context` action `features`, and `GET /api/mcp/features` return enabled feature-kind flags and core destinations for the authenticated user, with descriptions, shipped dates and verified URLs where known. This catalog is always on: `htpr-7322-agent-feature-discovery` is retired, so catalog reads, discovery guidance in hello and agent page-creation warnings are permanent.
 
 ## Acting as an owned agent
 

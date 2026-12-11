@@ -17,6 +17,7 @@ const { MockLanguageModelV4, simulateReadableStream } = require('ai/test');
 const composeSkillRule = "For this New Task request, the invoked skill templates are the user's explicit writing instructions";
 const skill = (id, slug, scope) => ({
   id, slug, name: slug, body: `Instructions for ${slug}.`, enabled: true,
+  updatedAt: new Date("2025-01-01T00:00:00.000Z"),
   projectId: null, userId: null, ...scope,
 });
 const available = [skill(1, 'deeper', { projectId: 15 }), skill(2, 'review', { userId: 985 })];
@@ -229,6 +230,7 @@ test("Ctrl+J skill body and precedence reach the model prompt with cached instru
         '@/lib/net/downloadWithoutBrotli': { downloadWithoutBrotli: undefined },
         '@/lib/flags': { isFeatureEnabled: async () => false },
         '@/lib/ai/taskWriterDueDate': load(path.join(root, 'src/lib/ai/taskWriterDueDate.ts')),
+        '@/lib/ai/taskWriterSkills': load(path.join(root, 'src/lib/ai/taskWriterSkills.ts')),
         '@/lib/ai/taskWriterTicketType': load(path.join(root, 'src/lib/ai/taskWriterTicketType.ts')),
         '@/lib/errors/reportError': { reportError: async (error) => errors.push(error) },
         '@/app/api/ai/_lib/modelProvider': { configureAiModelUsage() {} },

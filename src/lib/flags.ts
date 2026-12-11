@@ -35,6 +35,12 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-6936-ask-ai-fullscreen",
+  "htpr-7322-agent-feature-discovery",
+  "htpr-7319-skill-chat-followup",
+  "htpr-8045-inbox-batches",
+  "htpr-7683-ai-chat-ticket-rows",
+  "htpr-9361-blocked-view-done",
   "htpr-7379-inbox-actions-no-outline",
   "htpr-7263-phone-hold-select",
   "htpr-7510-favorites-menu-contrast",

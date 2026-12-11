@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { composeTaskOriginalNoteAtom, composeTaskQuestionsTaskIdAtom, composeTaskSkillFollowupAtom, inViewObjectAtom } from "@/store";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, HTPR_7978_AI_CHIP_EVENTS_FLAG, HTPR_7979_ACTION_CHIPS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7978_AI_CHIP_EVENTS_FLAG, HTPR_7979_ACTION_CHIPS_FLAG } from "@/lib/flags/keys";
 
 import { readChatNavigationState, writeChatNavigationState } from "@/lib/aiChat/chatNavigationState";
 
@@ -52,13 +52,12 @@ export const MessageList: React.FC<MessageListProps> = ({ sidebarKey, active = t
   if (actionChipsEnabled && introTaskId !== undefined && (!newTicketId || introIsViewedTicket)) newTicketId = introTaskId;
   const lastMessageIsIntro = actionChipsEnabled && introTaskId !== undefined;
   const sessionIsAnotherTicket = (Boolean(viewedTaskId)) && viewedTaskId !== newTicketId;
-  const skillFollowupEnabled = useFlag(HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG);
   const chipEventsEnabled = useFlag(HTPR_7978_AI_CHIP_EVENTS_FLAG);
   let chipSignal: typeof signalAiChip | undefined;
   if (chipEventsEnabled) chipSignal = signalAiChip;
   const pendingFollowupState = useRecoilValue(composeTaskSkillFollowupAtom);
   let pendingFollowup: typeof pendingFollowupState = null;
-  if (skillFollowupEnabled) pendingFollowup = pendingFollowupState;
+  pendingFollowup = pendingFollowupState;
   const waitingForSkillFollowup = Boolean(pendingFollowup) &&
     pendingFollowup?.taskId === (viewedTaskId ?? newTicketId);
   const showTicketQuestions = !waitingForSkillFollowup && Boolean(newTicketId) && !sessionIsAnotherTicket && (messages.length === 1 || lastMessageIsIntro) &&

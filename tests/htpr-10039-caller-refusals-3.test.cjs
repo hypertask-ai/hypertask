@@ -27,8 +27,6 @@ test('features and custom-field faults keep their exact 500 body and report the 
   const failure = new Error('database unavailable')
   const features = loadModule('src/lib/mcp/operations/features/operation.ts', {
     ...common,
-    '@/lib/flags': { isFeatureEnabled: async () => true },
-    '@/lib/flags/definitions/htpr-7322-agent-feature-discovery': { HTPR_7322_AGENT_FEATURE_DISCOVERY_FLAG: 'flag' },
     '@/lib/mcp/featureCatalog': { getFeatureCatalog: async () => [] },
     '@/lib/mcp/routeWrapper': { ...common['@/lib/mcp/routeWrapper'], validateMcpRouteAuth: async () => { throw failure } },
   }, { globals })

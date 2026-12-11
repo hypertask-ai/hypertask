@@ -8,7 +8,7 @@ import { getAiDefaultModelContext, resolveAutomaticAiModel , getTeamGatewayApiKe
 import { reportError } from "@/lib/errors/reportError";
 import { cachedInstructionsForUser } from "@/app/api/ai/_lib/promptCache";
 import { renderPrompt } from "@/lib/ai/prompts/registry";
-import { HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, HTPR_7979_ACTION_CHIPS_FLAG, isFeatureEnabled } from "@/lib/flags";
+import { HTPR_7979_ACTION_CHIPS_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { generateText, NoObjectGeneratedError, NoOutputGeneratedError, Output } from "ai";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -141,7 +141,7 @@ async function taskQuestions(request: NextRequest, actionChipsFlag: boolean) {
     const description = convertHtmlToText(task.description_?.content ?? "");
     let skillContext: string | undefined;
     const followupRequest = parsedBody.data.kind === "new-ticket" ? parsedBody.data.skillFollowup : undefined;
-    if (followupRequest && await isFeatureEnabled(HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, viewer.id)) {
+    if (followupRequest) {
       const { resolveSkills } = await import("@/app/api/ai/_lib/skills");
       const resolved = await resolveSkills(followupRequest.skills.map(({ slug }) => `/${slug}`).join(" "), {
         userId: viewer.id, projectId: task.projectId,

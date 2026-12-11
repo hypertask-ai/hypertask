@@ -16,7 +16,6 @@ import { useBoardStartup } from "@/lib/contexts/boardStartupContext";
 import { setLastBoardTeam } from "@/lib/lastBoardTeam";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG } from "@/lib/flags/keys";
-import { HTPR_9361_BLOCKED_VIEW_DONE_FLAG } from "@/lib/flags/definitions/htpr-9361-blocked-view-done";
 import type { SectionCompProps } from "./LandingPageSection";
 
 type Context = Pick<SectionCompProps, "_allProjects" | "_boardLayout" | "_projectIndex" | "_currentUser" | "_readinessProjectId" | "_readinessRouteEntryId" | "_authenticated" | "_localDatabasePilotEnabled" | "_readinessSource">;
@@ -29,7 +28,6 @@ export function useLandingSectionState(context: Context) {
 
 
 const showEmptyViewColumns = useFlag(HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG);
-const leaveFinishedOut = useFlag(HTPR_9361_BLOCKED_VIEW_DONE_FLAG);
 const router = useRouter();
 const queryClient = useQueryClient();
 const {
@@ -93,13 +91,13 @@ const activeBuiltinViews = useRecoilValue(activeBuiltinViewsAtom);
 const setActiveBuiltinViews = useSetRecoilState(activeBuiltinViewsAtom);
 const currentProjectId = _currentProject?.id;
 useEffect(() => {
-  if (!leaveFinishedOut || currentProjectId === undefined) return;
+  if (currentProjectId === undefined) return;
   const viewId = builtinViewIdFromViewParam(new URLSearchParams(window.location.search).get("view"));
   if (!viewId) return;
   setActiveBuiltinViews((current) => (
     current[currentProjectId] === viewId ? current : { ...current, [currentProjectId]: viewId }
   ));
-}, [currentProjectId, leaveFinishedOut, setActiveBuiltinViews]);
+}, [currentProjectId, setActiveBuiltinViews]);
 const subtaskSectionsForActiveView = useMemo(() => {
   const persistedFilteredSections = _allProjects?.[_projectIndex]?.filteredSections ?? [];
   if (!_currentProject) return persistedFilteredSections;
@@ -109,7 +107,7 @@ const subtaskSectionsForActiveView = useMemo(() => {
     boardSections,
     _currentProject,
     isBuiltinViewId(activeViewId) ? activeViewId : undefined,
-    buildBuiltinViewContext(_currentProject, _currentUser.id, undefined, _currentUser.displayName, leaveFinishedOut),
+    buildBuiltinViewContext(_currentProject, _currentUser.id, undefined, _currentUser.displayName, true),
     filterRuntimeContext,
   );
   return activeViewId === BUILTIN_VIEW_IDS.blockedByMe
@@ -121,7 +119,6 @@ const subtaskSectionsForActiveView = useMemo(() => {
   _currentUser.id,
   _projectIndex,
   activeBuiltinViews,
-  leaveFinishedOut,
   filterRuntimeContext,
   boardSections,
 ]);

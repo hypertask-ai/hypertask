@@ -1,8 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_8045_INBOX_BATCHES_FLAG } from "@/lib/flags/definitions/htpr-8045-inbox-batches";
 import { requireCrossMessageConfirmation } from "@/lib/ai/bulkConfirmation";
 import { inboxListCoversBatch, recordPendingInboxArchive, readPendingInboxArchive } from "./inboxListReceipt";
 import prisma from "@/lib/prisma";
@@ -27,7 +25,7 @@ export function createInboxArchiveTool(context: ToolContext) {
       inputSchema: inboxArchiveSchema,
       execute: withToolErrors(async (input: z.infer<typeof inboxArchiveSchema>) => {
         sendStatus("hypertask_inbox_archive");
-        if (await isFeatureEnabled(HTPR_8045_INBOX_BATCHES_FLAG, user.id)) {
+        {
           const pending = input.confirmed ? await readPendingInboxArchive(user.id, context.confirmationSessionId) : null;
           const notificationIds = input.notification_ids ?? pending?.notification_ids;
           if (!notificationIds) return { success: false, error: "No batch is pending. List and preview the intended messages first." };

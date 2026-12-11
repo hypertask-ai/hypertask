@@ -4,7 +4,7 @@
 
 - `save-a-workflow-from-ai-chat` Save a workflow from AI chat.
 - `a-repeated-instruction-becomes-a-skill-offer` A repeated instruction becomes a skill offer.
-- `skill-chat-followup` With `htpr-7319-skill-chat-followup` on, Ctrl+J that used a skill opens AI chat at once. The first message still says it created the ticket from your note, then adds how that skill changed the ticket.
+- `skill-chat-followup` Ctrl+J that used a skill opens AI chat at once (`htpr-7319-skill-chat-followup` retired; always on). The first message still says it created the ticket from your note, then adds how that skill changed the ticket.
 - `scoped-agent-skills` With `htpr-7663-scoped-agent-skills` on, a team-bound agent can list board skills on readable boards in its team without a project id. Off, that list is refused.
 - `chat-skill-drafts` AI chat shows a full skill draft and saves it only after you approve that draft in a new message (flag retired; always on).
 - `skill-offers` With `htpr-7779-skill-offers` on, the same instruction repeated on one board can show one Skill suggestion card. Off hides the card and stops counting.
@@ -84,7 +84,7 @@ off, and write the rule into Settings > Board > Memory once it is on.
 
 ### Skill follow-up after Ctrl+J
 
-Turn `htpr-7319-skill-chat-followup` on. In Ctrl+J, run a saved `/slug`
+In Ctrl+J, run a saved `/slug`
 so the writer receives that skill, then create the ticket. AI chat
 opens before the follow-up returns. While it is loading, the thread
 shows a typing indicator and the ticket chips wait. The first assistant

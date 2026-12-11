@@ -22,7 +22,7 @@ function harness({ modelId = "claude-haiku-5.5", download } = {}) {
     "@/lib/ai/prompts/registry": { renderPrompt: () => "" },
     "@/lib/prisma": {},
     "@/lib/flags/keys": { HTPR_7514_INLINE_AGENT_IMAGES_FLAG: "htpr-7514-inline-agent-images", HTPR_7769_AI_TEAM_SETTINGS_FLAG: "htpr-7769-ai-team-settings" },
-    "@/lib/flags": stubFlags({ "htpr-7514-inline-agent-images": false, "htpr-7622-ai-settings": false, "htpr-7683-ai-chat-ticket-rows": false, "htpr-7769-ai-team-settings": false }),
+    "@/lib/flags": stubFlags({ "htpr-7514-inline-agent-images": false, "htpr-7622-ai-settings": false, "htpr-7769-ai-team-settings": false }),
     "@/app/api/ai/_lib/currentTaskContext": { loadCurrentTaskContext: async () => "" },
     "@/app/api/ai/chat/stream/streamLease": {},
     "@/app/api/ai/_lib/heartbeatExecution": {},

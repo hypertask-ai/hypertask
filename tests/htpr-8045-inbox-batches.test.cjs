@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
 
-function fixture({ enabled = true, count = 601, agentId = null } = {}) {
+function fixture({ count = 601, agentId = null } = {}) {
   const rows = Array.from({ length: count }, (_, i) => ({
     id: i + 1, taskId: i + 101, userId: 985, agentId,
     status: "Normal", archivedAt: null, type: "Comment",
@@ -45,7 +45,6 @@ function fixture({ enabled = true, count = 601, agentId = null } = {}) {
     ai: { tool: (definition) => definition },
     "@/lib/prisma": { default: prisma },
     "@/lib/redis": { getRedis: async () => redis },
-    "@/lib/flags": { isFeatureEnabled: async () => enabled },
     "@/lib/realtime/server": { broadcastInboxChange: async () => { broadcasts++; } },
     "@/lib/ai/tools/execution": { withToolErrors: (execute) => execute },
     "@/lib/ai/tools/helpers": { sanitizeForJson: (value) => JSON.parse(JSON.stringify(value)) },
@@ -184,25 +183,6 @@ test("heartbeat reads stay inside the invocation window when paging", async () =
   const result = await f.turn({ heartbeatTurn: { previousHeartbeatAt: "2026-10-25T12:00:00.000Z", scanWatermark: "2026-10-26T01:00:00.000Z" } }).list({ limit: 1, offset: 1 });
   assert.deepEqual(result.user_notifications.map((row) => row.id), [3]);
   assert.equal(result.next_offset, null);
-});
-
-test("flag off preserves the 50 default, 100 cap, old archive response and no receipts", async () => {
-  const f = fixture({ enabled: false });
-  const turn = f.turn();
-  assert.equal((await turn.list()).user_notifications.length, 50);
-  const result = await turn.list({ limit: 500, offset: 500 });
-  assert.deepEqual(result.user_notifications.map((row) => row.id), Array.from({ length: 100 }, (_, i) => i + 1));
-  assert.equal(result.list_token, undefined);
-  assert.equal(result.next_offset, undefined);
-  assert.deepEqual(await turn.archive({ notification_ids: [1] }), { success: true, archived_count: 1 });
-  assert.equal(f.values.size, 0);
-});
-
-test("ticket flag is an Everyone improvement with explicit rollback risk", () => {
-  const { default: flag } = load("src/lib/flags/definitions/htpr-8045-inbox-batches.ts", {});
-  assert.equal(flag.defaultMode, "EVERYONE");
-  assert.equal(flag.kind, "improvement");
-  assert.equal(flag.releaseRisk.risk, "small");
 });
 
 test("stable cursor does not skip later messages after archiving an earlier page", async () => {

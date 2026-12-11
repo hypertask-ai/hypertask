@@ -7,8 +7,6 @@ const React = require("react");
 const { createJiti } = require("jiti");
 const root = path.resolve(__dirname, "..");
 const { stubFlags } = require("./helpers/flags.cjs");
-const flag = "htpr-7683-ai-chat-ticket-rows";
-const flagModule = { HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG: flag };
 const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true });
 const { persistAssistantMessage } = jiti(path.join(root, "src/app/api/ai/chat/stream/persistAssistantMessage.ts"));
 const { findNativeAssistantReplay } = jiti(path.join(root, "src/app/api/ai/chat/stream/ensureNativeChatTurn.ts"));
@@ -48,14 +46,6 @@ function display(executions = []) {
 }
 
 const refs = { version: 1, groups: [{ label: "Done", taskIds: [1, 2, 9] }, { label: "New", taskIds: [3] }] };
-
-test("flag is a client-safe Everyone feature with release risk", () => {
-  const definition = jiti(path.join(root, `src/lib/flags/definitions/${flag}.ts`)).default;
-  assert.equal(definition.key, flag);
-  assert.equal(definition.kind, "feature");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.ok(definition.releaseRisk.reason);
-});
 
 test("display rejects invented IDs, failed and unrelated results, and previous-turn IDs", async () => {
   for (const executions of [[], [{ name: "hypertask_get_tasks", result: { success: false, tasks: [{ id: 1 }] } }], [{ name: "hypertask_create_task", result: { success: true, tasks: [{ id: 1 }] } }]]) {
@@ -151,17 +141,16 @@ test("persistence stores references atomically, duplicate equality includes grou
   assert.equal(h.queries.length, 1);
 });
 
-function modelTurn(enabled, { persisted = true, failed = false, stateless = false } = {}) {
+function modelTurn({ persisted = true, failed = false, stateless = false } = {}) {
   const events = [], captured = [];
   const h = hydration();
   const d = display([{ name: "hypertask_get_tasks", result: { success: true, tasks: [{ id: 1 }] } }]);
   const { runModelTurn } = load("src/lib/ai/chatStream/modelTurn.ts", {
-    "@/lib/flags/definitions/htpr-7683-ai-chat-ticket-rows": flagModule,
     "./ticketGroups": { hydrateTicketGroups: async (...args) => { events.push("hydrate"); return h.hydrateTicketGroups(...args); } },
     "@/lib/ai/tools/showTicketRows": { TICKET_ROWS_PROMPT: d.prompt },
     "@/lib/ai/prompts/registry": { renderPrompt: () => "" },
     "@/lib/prisma": { default: {} },
-    "@/lib/flags": stubFlags({ "htpr-7514-inline-agent-images": false, "htpr-7622-ai-settings": false, "htpr-7683-ai-chat-ticket-rows": enabled, "htpr-7769-ai-team-settings": false }),
+    "@/lib/flags": stubFlags({ "htpr-7514-inline-agent-images": false, "htpr-7622-ai-settings": false, "htpr-7769-ai-team-settings": false }),
     "@/app/api/ai/_lib/currentTaskContext": { loadCurrentTaskContext: async () => [] },
     "@/app/api/ai/chat/stream/streamLease": {},
     "@/app/api/ai/_lib/heartbeatExecution": {},
@@ -190,32 +179,23 @@ function modelTurn(enabled, { persisted = true, failed = false, stateless = fals
   }, {}, {}) };
 }
 
-test("flag Off keeps the original prompt, tool set, persistence and done payload", async () => {
-  const h = modelTurn(false);
-  await h.run();
-  assert.match(h.captured[0].instructions, /^original prompt\n\nWhen the user asks to open a task[^\n]*\n\nFor bulk task updates[^\n]*$/);
-  assert.deepEqual(Object.keys(h.captured[0].tools), ["hypertask_get_tasks"]);
-  assert.equal(Object.hasOwn(h.events[0][1], "ticketGroups"), false);
-  assert.deepEqual(h.events.at(-1), ["done", "complete", { user_message_persisted: true, assistant_persisted: true }]);
-});
-
-test("flag On changes prompt and delivers hydrated rows only after successful persistence", async () => {
-  const h = modelTurn(true);
+test("changes prompt and delivers hydrated rows only after successful persistence", async () => {
+  const h = modelTurn();
   await h.run();
   assert.match(h.captured[0].instructions, /one short sentence.*hypertask_show_ticket_rows/);
   assert.deepEqual(h.events.map((event) => Array.isArray(event) ? event[0] : event), ["persist", "hydrate", "done"]);
   assert.deepEqual(h.events[0][1].ticketGroups, { version: 1, groups: [{ label: "Done", taskIds: [1] }] });
   assert.equal(h.events.at(-1)[2].ticketGroups[0].tasks[0].id, 1);
   for (const options of [{ persisted: false }, { failed: true }]) {
-    const failure = modelTurn(true, options);
+    const failure = modelTurn(options);
     await failure.run();
     assert.equal(Object.hasOwn(failure.events.at(-1)[2], "ticketGroups"), false);
     assert.equal(failure.events.includes("hydrate"), false);
   }
 });
 
-test("flag On turn without persistence IDs keeps the original prompt and tool set", async () => {
-  const h = modelTurn(true, { stateless: true });
+test("turn without persistence IDs keeps the original prompt and tool set", async () => {
+  const h = modelTurn({ stateless: true });
   await h.run();
   assert.match(h.captured[0].instructions, /^original prompt\n\nWhen the user asks to open a task[^\n]*\n\nFor bulk task updates[^\n]*$/);
   assert.deepEqual(Object.keys(h.captured[0].tools), ["hypertask_get_tasks"]);
@@ -293,17 +273,16 @@ test("actual tool registration always lists display for the parity catalog and a
   assert.equal(isNativeReadOnlyCall("hypertask_create_task", {}), false);
 });
 
-test("legacy, paged and sidebar history routes hydrate rows, and flag Off strips stored references without hydration", async () => {
-  for (const mode of ["legacy", "paged", "sidebar", "off"]) {
+test("legacy, paged and sidebar history routes hydrate rows", async () => {
+  for (const mode of ["legacy", "paged", "sidebar"]) {
     const h = hydration();
     const session = { id: "11111111-1111-4111-8111-111111111111", messages: [{ id: "m", content: "Tickets.", role: "assistant", ticketGroups: refs }] };
     const { GET } = load("src/app/api/ai-chat/all-sessions/route.ts", {
-      "@/lib/flags/definitions/htpr-7683-ai-chat-ticket-rows": flagModule,
       "@/lib/ai/chatStream/ticketGroups": h,
       "@/lib/agents/chatContentScope": { chatAudienceWhere: () => ({}) },
       "@/lib/agents/chatAccess": { sidebarChatProjectId: () => mode === "sidebar" ? 15 : undefined, loadSidebarChatRequest: async () => ({ ok: true }) },
       "@/lib/redis": {},
-      "@/lib/flags": { HTPR_6924_REST_COMPAT_FLAG: "compat", isFeatureEnabled: async (key) => key === flag ? mode !== "off" : mode === "paged" },
+      "@/lib/flags": { HTPR_6924_REST_COMPAT_FLAG: "compat", ...stubFlags({ "htpr-9021-no-empty-chats": mode === "paged" }) },
       "@/lib/api/rateLimit": { checkRestRateLimit: async () => null },
       "@/lib/prisma": { default: { chatSession: { findFirst: async () => session, findMany: async () => [session] } } },
       "@/lib/auth/currentUser": { loadCurrentUser: async () => ({ userId: 985, user: { id: 985 } }) },
@@ -315,13 +294,8 @@ test("legacy, paged and sidebar history routes hydrate rows, and flag Off strips
     const body = await response.json();
     const message = (body.session ?? body.sessions[0]).messages[0];
     assert.equal(message.content, "Tickets.");
-    if (mode === "off") {
-      assert.equal(Object.hasOwn(message, "ticketGroups"), false);
-      assert.equal(h.queries.length, 0);
-    } else {
-      assert.deepEqual(message.ticketGroups[0].tasks.map((task) => task.id), [1, 2]);
-      assert.equal(h.queries.length, 1);
-    }
+    assert.deepEqual(message.ticketGroups[0].tasks.map((task) => task.id), [1, 2]);
+    assert.equal(h.queries.length, 1);
   }
 });
 
@@ -338,14 +312,14 @@ test("history batches references once per session and preserves separate message
   assert.deepEqual(session.messages[2], { content: "Legacy" });
 });
 
-test("client caches ticket rows from durable done only with the flag On, not failed, unpersisted or flag Off", async () => {
+test("client caches ticket rows from durable done only when persisted and complete", async () => {
   const { consumeAiChatStream } = load("src/hooks/MultiPages/AIChat/aiChatStream.ts", {
     "@/lib/realtime/taskCommentsRefresh": {}, "@/lib/realtime/shared": {},
     "@/hooks/Inbox/useGetNotifications": { INBOX_QUERY_KEY: ["inbox"] },
     "@/lib/skills/slashSkills": { appendChatSkillDrafts: (content) => content },
     "./aiChatShared": { parseAiStreamErrorContent: (v) => v },
   });
-  for (const [persisted, status, enabled] of [[false, "complete", true], [true, "complete", true], [true, "error", true], [true, "complete", false]]) {
+  for (const [persisted, status] of [[false, "complete"], [true, "complete"], [true, "error"]]) {
     const rows = [{ label: "Done", tasks: [{ id: 1 }] }];
     const payload = `event: content\ndata: ${JSON.stringify({ content: "Tickets." })}\n\nevent: done\ndata: ${JSON.stringify({ status, assistant_persisted: persisted, ticketGroups: rows })}\n\n`;
     const messages = [];
@@ -355,43 +329,40 @@ test("client caches ticket rows from durable done only with the flag On, not fai
       await consumeAiChatStream({
         response: new Response(payload), session: { id: "s" }, assistantMessageId: "m",
         addMessageToSessionQuery: (_, message) => messages.push(message), setAgentStatus() {}, setIsTyping() {},
-        queryClient: { refetchQueries: async () => {} }, ticketRowsEnabled: enabled,
+        queryClient: { refetchQueries: async () => {} }, ticketRowsEnabled: true,
       });
     } finally { console.log = original; }
     assert.equal(messages.length, 2);
     assert.equal(messages.at(-1).content, status === "error" ? "Sorry, an error occurred while processing your request." : "Tickets.");
-    assert.deepEqual(messages.at(-1).ticketGroups, enabled && persisted && status === "complete" ? rows : undefined);
+    assert.deepEqual(messages.at(-1).ticketGroups, persisted && status === "complete" ? rows : undefined);
     assert.equal(messages[0].ticketGroups, undefined);
   }
 });
 
-test("replay route sends reauthorized rows in done without starting inference; Off replays text only", async () => {
-  for (const enabled of [true, false]) {
-    const h = hydration({ visible: [2] });
-    const { POST } = load("src/app/api/ai/chat/stream/route.ts", {
-      "@/lib/flags/definitions/htpr-7683-ai-chat-ticket-rows": flagModule,
-      "@/lib/ai/chatStream/ticketGroups": h,
-      "@/lib/agents/chatAccess": { loadSidebarChatRequest: async () => ({ ok: true }) },
-      "@/lib/ai/chatStream/turnModel": { loadTurnModel: () => { throw new Error("Replay must not start inference"); } },
-      "@/lib/ai/chatStream/stream": {}, "next/server": {},
-      "@/app/api/ai/_lib/requestUser": { getAiRequestUser: async () => ({ id: 985 }) },
-      "@/app/api/ai/_lib/cronServiceAuth": {}, "@/lib/nativeAgent/heartbeatTurnEnvelope": {},
-      "@/lib/prisma": { default: { user: { findUnique: async () => ({ id: 985 }) } } },
-      "@/lib/flags": { isFeatureEnabled: async (key) => key === flag && enabled }, "@/lib/flags/keys": {},
-      "@/app/api/ai/chat/stream/ensureNativeChatTurn": { findNativeAssistantReplay: async () => ({ status: "completed", content: "Saved answer", ticketGroups: refs }) },
-      "@/app/api/ai/_lib/currentTaskContext": { resolveAiUsageTaskId: async () => null },
-      "@/app/api/ai/chat/stream/streamLease": {}, "@/app/api/ai/_lib/heartbeatExecution": {},
-      "@/lib/ai/chatStream/errors": { sseFrame: (name, value) => `event: ${name}\ndata: ${JSON.stringify(value)}\n\n` },
-      "@/lib/ai/chatStream/request": { chatRequestSchema: { parse: (value) => value } },
-      "@/lib/ai/tools/constants": { SSE_HEADERS: { "Content-Type": "text/event-stream" } },
-    });
-    const response = await POST(new Request("https://app.hypertask.ai/api/ai/chat/stream", { method: "POST", body: JSON.stringify({ message: "Retry", session_id: "s", assistant_message_id: "m" }) }));
-    const events = (await response.text()).trim().split("\n\n").map((frame) => JSON.parse(frame.split("data: ")[1]));
-    assert.equal(events[0].content, "Saved answer");
-    assert.equal(events[1].replayed, true);
-    assert.deepEqual(events[1].ticketGroups?.[0].tasks.map((task) => task.id), enabled ? [2] : undefined);
-    assert.equal(h.queries.length, enabled ? 1 : 0);
-  }
+test("replay route sends reauthorized rows in done without starting inference", async () => {
+  const h = hydration({ visible: [2] });
+  const { POST } = load("src/app/api/ai/chat/stream/route.ts", {
+    "@/lib/ai/chatStream/ticketGroups": h,
+    "@/lib/agents/chatAccess": { loadSidebarChatRequest: async () => ({ ok: true }) },
+    "@/lib/ai/chatStream/turnModel": { loadTurnModel: () => { throw new Error("Replay must not start inference"); } },
+    "@/lib/ai/chatStream/stream": {}, "next/server": {},
+    "@/app/api/ai/_lib/requestUser": { getAiRequestUser: async () => ({ id: 985 }) },
+    "@/app/api/ai/_lib/cronServiceAuth": {}, "@/lib/nativeAgent/heartbeatTurnEnvelope": {},
+    "@/lib/prisma": { default: { user: { findUnique: async () => ({ id: 985 }) } } },
+    "@/lib/flags/keys": {},
+    "@/app/api/ai/chat/stream/ensureNativeChatTurn": { findNativeAssistantReplay: async () => ({ status: "completed", content: "Saved answer", ticketGroups: refs }) },
+    "@/app/api/ai/_lib/currentTaskContext": { resolveAiUsageTaskId: async () => null },
+    "@/app/api/ai/chat/stream/streamLease": {}, "@/app/api/ai/_lib/heartbeatExecution": {},
+    "@/lib/ai/chatStream/errors": { sseFrame: (name, value) => `event: ${name}\ndata: ${JSON.stringify(value)}\n\n` },
+    "@/lib/ai/chatStream/request": { chatRequestSchema: { parse: (value) => value } },
+    "@/lib/ai/tools/constants": { SSE_HEADERS: { "Content-Type": "text/event-stream" } },
+  });
+  const response = await POST(new Request("https://app.hypertask.ai/api/ai/chat/stream", { method: "POST", body: JSON.stringify({ message: "Retry", session_id: "s", assistant_message_id: "m" }) }));
+  const events = (await response.text()).trim().split("\n\n").map((frame) => JSON.parse(frame.split("data: ")[1]));
+  assert.equal(events[0].content, "Saved answer");
+  assert.equal(events[1].replayed, true);
+  assert.deepEqual(events[1].ticketGroups?.[0].tasks.map((task) => task.id), [2]);
+  assert.equal(h.queries.length, 1);
 });
 
 test("the next turn's history names the shown rows in order, and plain answers stay unchanged", () => {

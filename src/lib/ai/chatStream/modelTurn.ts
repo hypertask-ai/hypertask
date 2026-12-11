@@ -1,4 +1,3 @@
-import { HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-7683-ai-chat-ticket-rows";
 import { hydrateTicketGroups } from "./ticketGroups";
 import { TICKET_ROWS_PROMPT } from "@/lib/ai/tools/showTicketRows";
 import type { ChatTicketGroupReferences } from "@/models/model";
@@ -51,7 +50,7 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
   const settingsEnabled = !actingAgent && !!resolvedBody.settings_context && await isFeatureEnabled(HTPR_7622_AI_SETTINGS_FLAG, dbUser.id);
   const settingsScope = settingsEnabled ? resolvedBody.settings_context : undefined;
   const teamSettingsEnabled = await isFeatureEnabled(HTPR_7769_AI_TEAM_SETTINGS_FLAG, dbUser.id);
-  const ticketRowsEnabled = Boolean(body.session_id && body.assistant_message_id) && await isFeatureEnabled(HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG, dbUser.id);
+  const ticketRowsEnabled = Boolean(body.session_id && body.assistant_message_id);
   let ticketGroups: ChatTicketGroupReferences | undefined;
   const instructions = [
     LEAN_AGENT_SYSTEM_PROMPT,

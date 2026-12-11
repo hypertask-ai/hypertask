@@ -16,11 +16,8 @@ import {
 } from '@/lib/constants/builtinViews'
 import useOrderedViews from './useOrderedViews'
 import { useBoardRunningTimers } from '@/hooks/Task Detail/useTimeTracking'
-import { useFlag } from '@/hooks/useFlag'
-import { HTPR_9361_BLOCKED_VIEW_DONE_FLAG } from '@/lib/flags/definitions/htpr-9361-blocked-view-done'
 
 const useRenderedViews = (project: IProject | null) => {
-  const leaveFinishedOut = useFlag(HTPR_9361_BLOCKED_VIEW_DONE_FLAG)
   const orderedViews = useOrderedViews(project)
   const hiddenViewTabIds = useRecoilValue(hiddenViewTabIdsAtom)
   const showEmptyViewTabs = useRecoilValue(showEmptyViewTabsAtom)
@@ -61,7 +58,7 @@ const useRenderedViews = (project: IProject | null) => {
 
   const viewTaskCounts = useMemo(() => {
     const tasks = project?.tasks ?? []
-    const builtinContext = buildBuiltinViewContext(project, currentUser?.id, undefined, currentUser?.displayName, leaveFinishedOut)
+    const builtinContext = buildBuiltinViewContext(project, currentUser?.id, undefined, currentUser?.displayName, true)
     return new Map<string, number>([
       ...savedViewTaskCounts,
       ...BUILTIN_VIEWS.map((view) => [
@@ -71,7 +68,7 @@ const useRenderedViews = (project: IProject | null) => {
           : tasks.filter((task) => view.predicate(task, builtinContext)).length,
       ] as const),
     ])
-  }, [currentUser?.id, currentUser?.displayName, leaveFinishedOut, project, savedViewTaskCounts])
+  }, [currentUser?.id, currentUser?.displayName, project, savedViewTaskCounts])
 
   const renderedViews: BoardView[] = useMemo(() => {
     if (showEmptyViewTabs) return views

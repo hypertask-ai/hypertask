@@ -105,8 +105,7 @@ export async function POST(request: NextRequest) {
     }
     let skillsHeader: string | undefined;
     if (composeSkillsEnabled && skills.length) {
-      const { HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, isFeatureEnabled } = await import("@/lib/flags");
-      if (await isFeatureEnabled(HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, userId)) {
+      {
         const { encodeTaskWriterSkills } = await import("@/lib/ai/taskWriterSkills");
         skillsHeader = encodeTaskWriterSkills(skills.map(({ id, slug, name, updatedAt }) => ({
           id, slug, name, updatedAt: updatedAt.toISOString(),
