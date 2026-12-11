@@ -135,7 +135,7 @@ function harness(options = {}) {
     "@/lib/doneColumns": { doneColumnTitles: () => new Set() },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}), taskWriteAccessWhere: () => ({}) },
     "@/lib/ai/composeTaskTarget": load(path.join(root, "src/lib/ai/composeTaskTarget.ts")),
-    "@/lib/ai/taskWriterDueDate": {},
+    "@/lib/ai/taskWriterDueDate": load(path.join(root, "src/lib/ai/taskWriterDueDate.ts")),
     "@/utils/controllers/turbopuffer/turbopufferHelper": { searchTasks: async () => [] },
     "@/app/api/ai/_lib/editorAi": editor,
     "@/app/api/ai/_lib/taskWriterPrompt": load(path.join(root, "src/app/api/ai/_lib/taskWriterPrompt.ts")),

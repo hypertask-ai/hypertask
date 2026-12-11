@@ -125,7 +125,7 @@ test('result Tab cycles board splits in both directions outside the input and ne
     const splits = { All: tasks, 'Product Board': [tasks[0]], 'Other Board': [tasks[1]] }
     await complete(undefined, tasks, splits)
     assert.equal(input().getAttribute('aria-expanded'), 'false')
-    assert.equal(document.querySelector('[data-search-ghost]'), null)
+    assert.equal(document.querySelector('[data-search-ghost]') === null, true)
     await React.act(async () => input().focus())
     const inside = new dom.window.KeyboardEvent('keydown', { key: 'Tab', keyCode: 9, bubbles: true, cancelable: true })
     await React.act(async () => input().dispatchEvent(inside))
@@ -143,7 +143,7 @@ test('result Tab cycles board splits in both directions outside the input and ne
             assert.deepEqual(state().typedTasks, Object.values(splits)[index])
             assert.equal(state().selectedIndex, 0)
             assert.equal(new URL(navigations.at(-1), dom.window.location).searchParams.get('index'), String(index))
-            assert.equal(document.activeElement, focused ? input() : document.body)
+            assert.equal(document.activeElement === (focused ? input() : document.body), true)
           }
         }
       }
@@ -203,7 +203,7 @@ test('recents appear once with readable chips in-flow, tips follow in responsive
     assert.ok(list)
     assert.match(list.className, /w-full min-w-0/)
     assert.doesNotMatch(list.className, /absolute|max-h|overflow-hidden|overflow-y/)
-    assert.equal(document.getElementById('history-list'), null)
+    assert.equal(document.getElementById('history-list') === null, true)
     assert.doesNotMatch(list.textContent, /Recent:/)
     assert.equal(options().filter((row) => row.textContent.replace(/\s+/g, ' ').includes('label:Bug') && row.textContent.includes('chat')).length, 1)
     assert.match(options()[1].textContent, /from:@Malcolm Stern.*ab test/)
@@ -228,7 +228,7 @@ test('empty tips keep j/k typing native while arrows, Tab/Enter, Escape leaving 
       await React.act(async () => { accepted = input().dispatchEvent(new dom.window.KeyboardEvent('keydown', { key, keyCode, bubbles: true, cancelable: true })) })
       assert.equal(accepted, true, `${key} keeps its native typing behavior`)
       assert.match(selected().textContent, /^from:/)
-      assert.equal(document.activeElement, input())
+      assert.equal(document.activeElement === input(), true)
     }
     await press('ArrowDown')
     await press('ArrowDown')
@@ -262,7 +262,7 @@ test('layout suggestions and selected row survive input/window blur, return focu
       })
       await tick(200)
       assert.equal(input().getAttribute('aria-expanded'), 'true')
-      assert.equal(document.querySelector('[data-search-layout]'), list)
+      assert.equal(document.querySelector('[data-search-layout]') === list, true)
       assert.equal(list.outerHTML, html)
       assert.equal(input().getAttribute('aria-activedescendant'), active)
       await React.act(async () => {
@@ -293,7 +293,7 @@ test('layout outside clicks dismiss suggestions, inside clicks retain them and r
     await React.act(async () => list.dispatchEvent(new dom.window.Event('pointerdown', { bubbles: true })))
     assert.equal(input().getAttribute('aria-expanded'), 'true')
     await React.act(async () => document.body.dispatchEvent(new dom.window.Event('pointerdown', { bubbles: true })))
-    assert.equal(document.querySelector('[data-search-layout]'), null)
+    assert.equal(document.querySelector('[data-search-layout]') === null, true)
     assert.equal(input().getAttribute('aria-expanded'), 'false')
     await React.act(async () => { input().blur(); input().focus() })
     await tick(180)
@@ -311,11 +311,11 @@ test('layout explicit Escape leaves search, then value acceptance and search sub
     await React.act(async () => input().click())
     await tick(180)
     await press('Tab')
-    assert.equal(document.querySelector('[data-search-layout]'), null)
+    assert.equal(document.querySelector('[data-search-layout]') === null, true)
     assert.equal(requests.at(-1).body.searchQuery, 'board:7')
     await type('plain search')
     await press('Enter')
-    assert.equal(document.querySelector('[data-search-layout]'), null)
+    assert.equal(document.querySelector('[data-search-layout]') === null, true)
     assert.equal(requests.at(-1).body.searchQuery, 'board:7 plain search')
   })
 })
@@ -344,13 +344,13 @@ test('typing suggestions put Ask AI once before operators and values and bold su
     const rows = options()
     assert.equal(rows[0].textContent, 'Ask AIa')
     assert.equal(rows.filter((row) => row.textContent.startsWith('Ask AI')).length, 1)
-    assert.equal(document.getElementById('ask-ai-row'), null)
+    assert.equal(document.getElementById('ask-ai-row') === null, true)
     assert.equal(rows[1].textContent, 'assignee:')
     assert.equal(rows[2].textContent, 'after:')
     assert.match(rows[3].textContent, /Malcolm Stern.*malstern@aol.com/)
     assert.match(rows[3].className, /@md:grid-cols-2/)
     assert.ok(rows[3].querySelector('strong'))
-    assert.equal(selected(), rows[1], 'best completion, not Ask AI, is initially selected')
+    assert.equal(selected() === rows[1], true, 'best completion, not Ask AI, is initially selected')
     assert.equal(input().getAttribute('aria-activedescendant'), rows[1].id)
     assert.equal(requests.length, 0)
   })
@@ -470,7 +470,7 @@ test('value ghost for from:mal uses the authorized people response; Tab accepts 
     assert.ok(document.querySelector('[aria-label="Remove from:Malcolm Stern filter"]'))
     assert.equal(requests.at(-1).body.searchQuery, 'from:77')
     await complete()
-    assert.equal(document.querySelector('[data-search-layout]'), null)
+    assert.equal(document.querySelector('[data-search-layout]') === null, true)
     assert.ok(document.getElementById('task_1'))
   })
 })
@@ -506,7 +506,7 @@ test('typing makes no live search request; Enter runs search, draft changes hide
     await complete()
     assert.ok(document.getElementById('task_1'))
     await type('missing')
-    assert.equal(document.getElementById('task_1'), null)
+    assert.equal(document.getElementById('task_1') === null, true)
     assert.equal(state().typedTasks.length, 0)
     await tick(1000)
     assert.equal(requests.length, 1)
@@ -525,17 +525,17 @@ test('typing makes no live search request; Enter runs search, draft changes hide
     const pending = requests.at(-1)
     await type('changed again')
     await complete(pending)
-    assert.equal(document.getElementById('task_1'), null, 'old pending searches cannot reappear for drafts')
+    assert.equal(document.getElementById('task_1') === null, true, 'old pending searches cannot reappear for drafts')
   })
 })
 
 test('Enter blurs immediately, j/k and arrows select results, Enter opens, and slash or click restores editing', async (t) => {
   await withSearch(t, {}, async ({ input, type, press, requests, complete, state, navigations, dom }) => {
-    assert.equal(document.activeElement, input(), 'empty search starts focused')
+    assert.equal(document.activeElement === input(), true, 'empty search starts focused')
     await type('label:bug login')
     await press('Enter', { keyCode: 13 })
     assert.equal(requests.length, 1)
-    assert.equal(document.activeElement, document.body, 'submission blurs before results arrive')
+    assert.equal(document.activeElement === document.body, true, 'submission blurs before results arrive')
     const tasks = [1, 2, 3].map((id) => ({ taskId: id, projectId: 7, uniqueIndex: id, projectTitle: 'Product Board', taskTitle: `Login ${id}`, highlight: {} }))
     await complete(requests[0], tasks)
     const resultKey = async (key, keyCode) => React.act(async () => document.activeElement.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key, keyCode, bubbles: true, cancelable: true })))
@@ -558,25 +558,25 @@ test('Enter blurs immediately, j/k and arrows select results, Enter opens, and s
     assert.ok(chip)
     input().setSelectionRange(0, 0)
     await resultKey('/', 191)
-    assert.equal(document.activeElement, input())
+    assert.equal(document.activeElement === input(), true)
     assert.equal(input().selectionStart, input().value.length)
     assert.equal(input().selectionEnd, input().value.length)
-    assert.equal(document.querySelector('[aria-label="Remove label:Bug filter"]'), chip)
+    assert.equal(document.querySelector('[aria-label="Remove label:Bug filter"]') === chip, true)
     for (const [key, keyCode] of [['j', 74], ['k', 75]]) {
       let accepted
       await React.act(async () => { accepted = input().dispatchEvent(new dom.window.KeyboardEvent('keydown', { key, keyCode, bubbles: true, cancelable: true })) })
       assert.equal(accepted, true, `${key} keeps its native typing behavior`)
-      assert.equal(document.activeElement, input())
+      assert.equal(document.activeElement === input(), true)
       assert.equal(state().selectedIndex, null)
     }
     await type(`${input().value}jk`)
     assert.equal(state().inputValue, 'label:bug loginjk')
     await press('Enter', { keyCode: 13 })
     await React.act(async () => input().parentElement.parentElement.click())
-    assert.equal(document.activeElement, input())
+    assert.equal(document.activeElement === input(), true)
     assert.ok(document.querySelector('[aria-label="Remove label:Bug filter"]'))
     await complete(requests.at(-1), tasks)
-    assert.equal(document.activeElement, input(), 'delayed results do not steal restored editing focus')
+    assert.equal(document.activeElement === input(), true, 'delayed results do not steal restored editing focus')
   })
 })
 
@@ -587,7 +587,7 @@ for (const [key, keyCode] of [['Enter', 13], ['Tab', 9]]) {
       await press(key, { keyCode })
       assert.equal(input().value, 'from:')
       assert.equal(requests.length, 0)
-      assert.equal(document.activeElement, input())
+      assert.equal(document.activeElement === input(), true)
       await type('from:mal')
       await tick(180)
       await press(key, { keyCode })
@@ -678,16 +678,16 @@ test('lone Ask AI Enter submits plain text even when the row is explicitly highl
 test('URL results retain result navigation focus, and explicit Enter releases it', async (t) => {
   await withSearch(t, { query: 'login' }, async ({ input, complete }) => {
     await complete()
-    assert.equal(document.activeElement, document.body)
+    assert.equal(document.activeElement === document.body, true)
   })
   await withSearch(t, {}, async ({ input }) => {
     assert.ok(document.activeElement === input(), 'refocus restores editing')
   })
   await withSearch(t, { query: 'login' }, async ({ input, complete }) => {
-    assert.equal(document.activeElement, document.body, 'URL search starts in result navigation mode')
+    assert.equal(document.activeElement === document.body, true, 'URL search starts in result navigation mode')
     await React.act(async () => input().focus())
     await complete()
-    assert.equal(document.activeElement, input(), 'URL results do not steal restored editing focus')
+    assert.equal(document.activeElement === input(), true, 'URL results do not steal restored editing focus')
   })
   await withSearch(t, {}, async ({ input, type, press, complete }) => {
     await type('login')
@@ -717,7 +717,7 @@ test('recent acceptance and URL load run search, with results aligned to the inp
     await tick(1000)
     assert.equal(requests.length, 1)
     assert.ok(document.getElementById('task_1'))
-    assert.equal(document.querySelector('[data-search-layout]'), null)
+    assert.equal(document.querySelector('[data-search-layout]') === null, true)
   })
 })
 
@@ -728,7 +728,7 @@ test('URL search survives a rerender and results are not mistaken for a draft', 
     await complete()
     assert.equal(state().isSearchDraft, false)
     assert.ok(document.getElementById('task_1'))
-    assert.equal(document.querySelector('[data-search-layout]'), null)
+    assert.equal(document.querySelector('[data-search-layout]') === null, true)
   })
 })
 
@@ -798,7 +798,8 @@ test('suggestions keep IME, native Shift+Tab and quoted free text safe', async (
     await press('Tab', { shiftKey: true })
     assert.equal(input().value, 'from:mal')
     await press('Escape')
-    assert.equal(input().getAttribute('aria-expanded'), 'false')
+    assert.equal(input().getAttribute('aria-expanded'), 'true', 'Escape leaves search instead of dismissing the picker')
+    assert.equal(input().value, 'from:mal')
     const before = lookups.length
     await type('"a mal')
     await tick(180)
@@ -831,7 +832,7 @@ test('typing after chip removal or archive changes remains a draft until Enter',
     await React.act(async () => document.querySelector('[aria-label="Remove label:Bug filter"]').click())
     await tick(1000)
     assert.equal(requests.length, before, 'removing a chip does not submit the new draft')
-    assert.equal(document.getElementById('task_1'), null)
+    assert.equal(document.getElementById('task_1') === null, true)
     await type('login')
     await React.act(async () => state().setIncludeArchivedResults(true))
     await tick(1000)
@@ -856,7 +857,7 @@ test('match results reuse inbox mention and board label pills with safe title an
     assert.equal(matches.querySelector('.bg-mention-highlight.text-mention-highlight').textContent, '@Valentin Yeo')
     assert.deepEqual([...matches.querySelectorAll('.label-pill')].map((pill) => pill.textContent), ['Bug', 'Product Board'])
     assert.deepEqual([...row.querySelectorAll('mark')].map((mark) => mark.textContent.toLowerCase()), ['login', 'login', 'login'])
-    assert.equal(row.querySelector('script'), null)
+    assert.equal(row.querySelector('script') === null, true)
     assert.match(row.textContent, /<script>alert\(1\)<\/script>/)
     assert.match(matches.className, /min-w-0.*overflow-hidden/)
     assert.match(matches.lastElementChild.className, /truncate/)
@@ -873,7 +874,7 @@ test('comment result author is an inbox pill before the safely highlighted snipp
     assert.equal(matches.firstElementChild.textContent, '@Comment Writer')
     assert.equal(matches.lastElementChild.querySelector('mark').textContent, 'Login')
     assert.match(matches.lastElementChild.textContent, /^\.\.\./)
-    assert.equal(matches.querySelector('img'), null)
+    assert.equal(matches.querySelector('img') === null, true)
     assert.match(matches.textContent, /<img src=x onerror=alert\(1\)>/)
   })
 })
@@ -887,7 +888,7 @@ test('permanent commenter highlights omit the operator without injecting HTML', 
     const row = document.getElementById('task_1')
     const matches = row.querySelector('[data-search-match-highlights]')
     assert.ok(matches)
-    assert.equal(row.querySelector('img'), null)
+    assert.equal(row.querySelector('img') === null, true)
     assert.match(row.textContent, /<img src=x onerror=alert\(1\)>/)
     assert.equal(matches.firstElementChild.textContent, '@Malcolm Stern')
     assert.deepEqual([...matches.querySelectorAll('mark')].map((mark) => mark.textContent), ['Login'])
@@ -926,7 +927,7 @@ test('one-board results always hide the tab rows; two boards keep working tabs o
     await withSearch(t, { query: 'login', mobile }, async ({ complete, render }) => {
       for (const tabs of [['All'], ['All', 'Product Board']]) {
         await complete(undefined, tasks, tabs)
-        assert.equal(document.querySelector('.footer_tags, .inbox_footer'), null)
+        assert.equal(document.querySelector('.footer_tags, .inbox_footer') === null, true)
         assert.ok(document.getElementById('task_1'))
         await render('login', true)
       }
@@ -934,7 +935,7 @@ test('one-board results always hide the tab rows; two boards keep working tabs o
       const labels = [...document.querySelectorAll('span.footer_tags')].filter((node) => !/^\d+$/.test(node.textContent.trim()))
       assert.deepEqual([...new Set(labels.map((node) => node.textContent))], ['All', 'Product Board', 'Other Board'])
       await React.act(async () => labels.find((node) => node.textContent === 'Other Board').parentElement.parentElement.click())
-      assert.equal(document.getElementById('task_1'), null)
+      assert.equal(document.getElementById('task_1') === null, true)
       assert.ok(document.getElementById('task_2'))
     })
   }
@@ -950,12 +951,12 @@ test('one-board results keep open and archived split tabs', async (t) => {
     const labels = [...document.querySelectorAll('span.footer_tags')].filter((node) => !/^\d+$/.test(node.textContent.trim()))
     assert.deepEqual([...new Set(labels.map((node) => node.textContent))], ['All', 'Open', 'Archived', 'Product Board'])
     await React.act(async () => labels.find((node) => node.textContent === 'Archived').parentElement.parentElement.click())
-    assert.equal(document.getElementById('task_1'), null)
+    assert.equal(document.getElementById('task_1') === null, true)
     assert.ok(document.getElementById('task_2'))
   })
 })
 
-test('Escape closes retained layout suggestions after focus moved elsewhere, keeping the query', async (t) => {
+test('Escape leaves search with the retained layout suggestions and query untouched', async (t) => {
   await withSearch(t, {}, async ({ input, type, tick, dom }) => {
     await type('board:')
     await tick(180)
@@ -966,9 +967,9 @@ test('Escape closes retained layout suggestions after focus moved elsewhere, kee
     assert.equal(input().getAttribute('aria-expanded'), 'true')
     const escape = new dom.window.KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true, cancelable: true })
     await React.act(async () => otherInput.dispatchEvent(escape))
-    assert.equal(input().getAttribute('aria-expanded'), 'false')
+    assert.equal(input().getAttribute('aria-expanded'), 'true', 'Escape belongs to page navigation, not the retained list')
     assert.equal(escape.defaultPrevented, true)
-    assert.equal(input().value, 'board:', 'Escape closes the list without clearing the query')
+    assert.equal(input().value, 'board:', 'Escape leaves search without clearing the query')
     otherInput.remove()
   })
 })
@@ -1067,17 +1068,17 @@ test('phone layout keeps board tabs in scrollable flow under the search input an
     const row = labels[0].parentElement.parentElement.parentElement
     const scroller = row.parentElement
     assert.ok(input().compareDocumentPosition(scroller) & 4, 'tabs follow the search input')
-    assert.equal(scroller.nextElementSibling, document.getElementById('tasks-list'), 'tabs immediately precede results')
+    assert.equal(scroller.nextElementSibling === document.getElementById('tasks-list'), true, 'tabs immediately precede results')
     assert.ok(scroller.classList.contains('overflow-x-auto'))
     assert.ok(!scroller.classList.contains('hidden'), 'phone row is visible')
-    assert.equal(document.querySelector('.inbox_footer, .inbox_title'), null, 'tabs avoid fixed footer CSS')
+    assert.equal(document.querySelector('.inbox_footer, .inbox_title') === null, true, 'tabs avoid fixed footer CSS')
     assert.ok(row.classList.contains('[flex-wrap:nowrap]'))
     assert.ok(!row.classList.contains('flex-wrap') && !row.classList.contains('flex-nowrap'))
     assert.ok(row.classList.contains('md:[flex-wrap:wrap]'), 'desktop wrapping is preserved')
     assert.ok(row.classList.contains('min-h-[44px]'), 'phone tabs retain a tappable height')
     await React.act(async () => labels[2].parentElement.parentElement.click())
     assert.equal(state().activeSplit, 2)
-    assert.equal(document.getElementById('task_1'), null)
+    assert.equal(document.getElementById('task_1') === null, true)
     assert.ok(document.getElementById('task_2'))
   })
 })
@@ -1130,7 +1131,7 @@ for (const [name, started] of [
     let projects = []
     await withSearch(t, { query: 'Result', projects: () => projects, serverStartedSearch: started }, async ({ render, requests, complete }) => {
       await flush()
-      assert.equal(document.getElementById('task_2'), null)
+      assert.equal(document.getElementById('task_2') === null, true)
       assert.equal(requests.length, 0)
       projects = [{ id: 7, title: 'Product Board' }]
       await render('Result')
@@ -1200,14 +1201,14 @@ for (const searchOnce of [false, true]) test(`HTPR-7501 a search the user starts
     await render('Result')
     await React.act(async () => resolveServer(serverSearch()))
     await flush()
-    assert.equal(document.getElementById('task_2'), null, 'the server result does not replace the user search')
+    assert.equal(document.getElementById('task_2') === null, true, 'the server result does not replace the user search')
     await React.act(async () => resolveBoards())
     await flush()
     assert.equal(requests.length, 1)
     assert.equal(requests[0].body.searchQuery, 'Other')
     await complete(requests[0], [serverTasks[0]], ['All'])
     assert.ok(document.getElementById('task_1'))
-    assert.equal(document.getElementById('task_2'), null, 'the server result for the old query is not shown')
+    assert.equal(document.getElementById('task_2') === null, true, 'the server result for the old query is not shown')
     assert.equal(requests.length, 1)
   })
 })
@@ -1270,7 +1271,7 @@ test('HTPR-7558 keeps Enter result navigation and one-Escape exit after opening 
     projects: () => projects,
     serverStartedSearch: Promise.resolve(null),
   }, async ({ input, render, dom, press, requests, complete, state, navigations }) => {
-    assert.equal(document.activeElement, input())
+    assert.equal(document.activeElement === input(), true)
     projects = [{ id: 7, title: 'Product Board' }]
     await render()
     await React.act(async () => {
@@ -1280,7 +1281,7 @@ test('HTPR-7558 keeps Enter result navigation and one-Escape exit after opening 
     await press('Enter', { keyCode: 13 })
     assert.equal(requests.at(-1).body.searchQuery, 'qzxw7558')
     await complete(requests.at(-1), serverTasks)
-    assert.equal(document.activeElement, document.body, 'Enter still leaves writing mode')
+    assert.equal(document.activeElement === document.body, true, 'Enter still leaves writing mode')
     const key = async (key, keyCode) => React.act(async () => {
       document.activeElement.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key, keyCode, bubbles: true, cancelable: true }))
     })
@@ -1302,7 +1303,7 @@ test('HTPR-7558 still starts a populated URL search in result-navigation mode', 
     serverStartedSearch: Promise.resolve(serverSearch()),
   }, async ({ state, requests }) => {
     await flush()
-    assert.equal(document.activeElement, document.body)
+    assert.equal(document.activeElement === document.body, true)
     assert.equal(document.getElementById('task_2').textContent.includes('Second result'), true)
     assert.equal(state().selectedIndex, 0)
     assert.equal(requests.length, 0)

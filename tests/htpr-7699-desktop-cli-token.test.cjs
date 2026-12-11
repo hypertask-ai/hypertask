@@ -326,7 +326,7 @@ test("Task Writer CLI and cookie preserve structured output and usage identity",
     const h = harness(); if (cookie) h.state.cookieId = member.id;
     const response = await h.call("writer", h.token(), { body: { requestKind: "compose-task" } });
     assert.equal(response.statusCode, 200);
-    assert.deepEqual(response.body, { tasks: [{ title: "Draft", description: output }] });
+    assert.deepEqual(response.body, { tasks: [{ title: "Draft", description: output, labelIds: [] }] });
     assert.equal(h.calls.usage[0].userId, cookie ? member.id : owner.id);
   }
 });

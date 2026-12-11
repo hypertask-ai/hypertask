@@ -192,6 +192,7 @@ function harness({ savedAuto = false, plan = "Free", saved = null, teamByok = fa
     "@/app/api/ai/_lib/boardTemplateContext": { BOARD_TEMPLATE_LIMIT: 10 },
     "@/lib/ai/prompts/registry": load(path.join(root, "src/lib/ai/prompts/registry.ts")),
     "@/lib/ai/taskWriterBrainLabels": load(path.join(root, "src/lib/ai/taskWriterBrainLabels.ts")),
+    "@/app/api/ai/_lib/customInstructions": { loadCustomInstructionText: async () => "" },
     "@/lib/ai/taskWriterUrgency": load(path.join(root, "src/lib/ai/taskWriterUrgency.ts")),
   });
   const inference = {
@@ -219,7 +220,7 @@ function harness({ savedAuto = false, plan = "Free", saved = null, teamByok = fa
       validateMcpRouteAuth: async () => ({ user: { id: userId }, agentId }),
       checkMcpRouteRateLimit: async () => null,
     },
-    "@/app/api/ai/_lib/taskWriterProperties": { extractTaskWriterProperties: (description) => ({ title: "Fixture", description }), hasUsableTaskWriterDraft: () => true },
+    "@/app/api/ai/_lib/taskWriterProperties": { ...load(path.join(root, "src/app/api/ai/_lib/taskWriterProperties.ts")), extractTaskWriterProperties: (description) => ({ title: "Fixture", description }), hasUsableTaskWriterDraft: () => true },
     "@/lib/ai/taskWriterDuplicateGuard": { taskTitleFromBrief: () => "Fixture" },
     "@/lib/errors/reportError": { reportError: async () => {} },
   };

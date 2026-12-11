@@ -101,7 +101,9 @@ function harness(options = {}) {
     "@/lib/doneColumns": { doneColumnTitles: () => new Set() },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
     "@/lib/ai/composeTaskTarget": {},
-    "@/lib/ai/taskWriterDueDate": {},
+    "@/lib/ai/taskWriterDueDate": load(path.join(root, "src/lib/ai/taskWriterDueDate.ts")),
+    "@/lib/ai/taskWriterBrainLabels": load(path.join(root, "src/lib/ai/taskWriterBrainLabels.ts")),
+    "@/app/api/ai/_lib/customInstructions": { loadCustomInstructionText: async () => "" },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { searchTasks: async () => [] },
     "@/app/api/ai/_lib/editorAi": editor,
     "@/app/api/ai/_lib/taskWriterPrompt": load(path.join(root, "src/app/api/ai/_lib/taskWriterPrompt.ts")),
@@ -212,7 +214,7 @@ test("real chat tool and CLI handler have identical writer title, body, priority
   const cli = await response.json();
   assert.deepEqual({ title: h.saved[0].title, html: h.saved[0].description, priority: h.saved[0].priorityIndex, estimate: h.saved[0].estimateIndex },
     { title: cli.title, html: cli.html, priority: cli.priority, estimate: cli.estimate });
-  assert.deepEqual(cli, { success: true, html: "<p>Writer body.</p>", title: "Writer title", priority: 2, estimate: 3, mode: "task_writer", model: "writer-model", provider: "fixture", skills: [] });
+  assert.deepEqual(cli, { success: true, html: "<p>Writer body.</p>", title: "Writer title", priority: 2, estimate: 3, labelIds: [], mode: "task_writer", model: "writer-model", provider: "fixture", skills: [] });
   assert.doesNotMatch(h.saved[0].description, /ai-generated|Proposed properties/);
   assert.equal(toStoredHtml(h.saved[0].description), h.saved[0].description);
   assert.equal(h.calls.length, 2);

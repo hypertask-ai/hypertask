@@ -67,6 +67,8 @@ function harness({ output = "", finishReason = "stop", mode = "task_writer" } = 
       formatRelatedTicketCandidates: () => "", formatBoardVocabulary: () => "",
     },
     "@/lib/ai/prompts/registry": load(path.join(root, "src/lib/ai/prompts/registry.ts")),
+    "@/lib/ai/taskWriterBrainLabels": load(path.join(root, "src/lib/ai/taskWriterBrainLabels.ts")),
+    "@/app/api/ai/_lib/customInstructions": { loadCustomInstructionText: async () => "" },
     "@/lib/ai/taskWriterUrgency": load(path.join(root, "src/lib/ai/taskWriterUrgency.ts")),
     "@/app/api/ai/_lib/boardTemplateContext": { BOARD_TEMPLATE_LIMIT: 10 },
   });

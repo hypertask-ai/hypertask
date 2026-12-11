@@ -134,7 +134,7 @@ function harness(options = {}) {
     "@/lib/doneColumns": { doneColumnTitles: () => new Set() },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
     "@/lib/ai/composeTaskTarget": {},
-    "@/lib/ai/taskWriterDueDate": {},
+    "@/lib/ai/taskWriterDueDate": load(path.join(root, "src/lib/ai/taskWriterDueDate.ts")),
     "@/utils/controllers/turbopuffer/turbopufferHelper": { searchTasks: async () => [] },
     "@/app/api/ai/_lib/editorAi": editor,
     "@/app/api/ai/_lib/taskWriterPrompt": load(path.join(root, "src/app/api/ai/_lib/taskWriterPrompt.ts")),
@@ -326,7 +326,7 @@ test("recurring skeleton and title pattern outrank brevity", async () => {
   assert.match(promptText(h), /title pattern/i);
   assert.match(promptText(h), /same order/i);
   assert.match(promptText(h), /custom fields.*(?:examples|instructions)/i);
-  assert.ok(h.checks.some(([key, userId]) => key === keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG && userId === 985));
+  assert.ok(h.checks.some(([key, userId]) => key === keys.HTPR_7514_INLINE_AGENT_IMAGES_FLAG && userId === 985));
 });
 
 for (const surface of ["chat"]) {

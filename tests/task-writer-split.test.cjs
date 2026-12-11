@@ -10,6 +10,7 @@ const { load } = require("./helpers/create-view-context.cjs");
 const root = path.resolve(__dirname, "..");
 const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
 const dates = jiti(path.join(root, "src/lib/ai/taskWriterDueDate.ts"));
+const properties = jiti(path.join(root, "src/app/api/ai/_lib/taskWriterProperties.ts"));
 const ticketTypes = jiti(path.join(root, "src/lib/ai/taskWriterTicketType.ts"));
 const { escapeHtml } = jiti(path.join(root, "src/utils/htmlEscape.ts"));
 const multiPrompt = "Create three separate tasks: focus search with a shortcut, export CSV, and fix the settings typo.";
@@ -45,8 +46,11 @@ function harness({ tasks = drafts, failAt = [], sonnet = true, malformed = false
       return { taskRows, commentRows };
     } },
     zod: { z }, "@/lib/flags": flags,
+    "@/lib/flags/keys": jiti(path.join(root, "src/lib/flags/keys.ts")),
     "@/lib/ai/prompts/registry": { renderPrompt: () => "output language rule" },
     "@/lib/ai/taskWriterDueDate": dates, "@/lib/ai/taskWriterTicketType": ticketTypes,
+    "@/lib/ai/taskWriterBrainLabels": jiti(path.join(root, "src/lib/ai/taskWriterBrainLabels.ts")),
+    "@/app/api/ai/_lib/customInstructions": { loadCustomInstructionText: async () => "" },
     "@/lib/ai/taskWriterUrgency": jiti(path.join(root, "src/lib/ai/taskWriterUrgency.ts")),
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}), taskWriteAccessWhere: () => ({}) },
     "@/lib/ai/composeTaskTarget": { isEmptyComposeTarget: () => true },
@@ -87,7 +91,7 @@ function harness({ tasks = drafts, failAt = [], sonnet = true, malformed = false
     "@/lib/auth/desktopCliTokenUser": { getDesktopCliTokenUser: async () => null, logDesktopCliAuthorization() {} },
     "@/app/api/ai/_lib/requestUser": { getAiRequestUser: async () => ({ id: 985 }) },
     "@/app/api/ai/_lib/taskWriterRun": run,
-    "@/app/api/ai/_lib/taskWriterProperties": { extractTaskWriterProperties: html => ({ description: html }), hasUsableTaskWriterDraft: () => true, TASK_WRITER_EMPTY_DRAFT_MESSAGE: "" },
+    "@/app/api/ai/_lib/taskWriterProperties": { ...properties, extractTaskWriterProperties: html => ({ description: html }), hasUsableTaskWriterDraft: () => true, TASK_WRITER_EMPTY_DRAFT_MESSAGE: "" },
   });
   const composer = load("src/lib/ai/composeTask.ts", {
     "@/lib/ai/taskWriterTicketType": ticketTypes,

@@ -142,9 +142,10 @@ async function writerInstructions({ modelId = "claude-sonnet-5.5", skill = "" })
     "@/utils/controllers/turbopuffer/turbopufferHelper": { searchTasks: async () => [] },
     "@/app/api/ai/_lib/promptCache": cache,
     "@/lib/ai/taskWriterUrgency": { noteIsUrgent: () => false, taskWriterUserNote: () => "" },
-    "@/lib/ai/taskWriterBrainLabels": { brainLabelsFromBoard: () => ({ ids: new Set(), enforceBrainLabel: (ids) => ids }) },
+    "@/lib/ai/taskWriterBrainLabels": load("src/lib/ai/taskWriterBrainLabels.ts"),
+    "@/app/api/ai/_lib/customInstructions": { loadCustomInstructionText: async () => "" },
   });
-  const result = await run.prepareTaskWriterRun({ projectId: 7, PROMPT: "note", requestKind: "compose-task", aiMode: "AiTaskWriter", taskIds: [], images64: [], pdfs64: [], docx64: [], userRetrievalTexts: [], byokProviderFlags: [] }, 985);
+  const result = await run.prepareTaskWriterRun({ projectId: 7, PROMPT: "note", customInstructions: "", requestKind: "compose-task", aiMode: "AiTaskWriter", taskIds: [], images64: [], pdfs64: [], docx64: [], userRetrievalTexts: [], byokProviderFlags: [] }, 985);
   return result.instructions;
 }
 
