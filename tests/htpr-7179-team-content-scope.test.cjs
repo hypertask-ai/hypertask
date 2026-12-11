@@ -50,7 +50,7 @@ function teamFixture(mode, actor = 'bound') {
     '@/utils/controllers/comments/processMentions': { convertPlainTextMentionsToHtml: text => text, resolveTextMentions: async text => text },
     '@/utils/helperFunctions/multiPages': { extractTipTapContent: () => ({ mentions: [] }) },
     '@/lib/mcp/agents': agents,
-    '@/lib/mcp/agents/scopes': { requireRole: async () => null },
+    '@/lib/mcp/agents/scopes': { requireRole: async () => null, getAgentRole: async () => 'write', roleMeets: () => true, insufficientScopeResponse: () => null },
     '@/utils/controllers/activities/createLabelActivity': {},
     '@/lib/agentWebhooks/outbox': {},
     '@/utils/controllers/urls/extractUrlsFromContent': { persistUrlsForDescription: async () => {}, persistUrlsForComment: async () => {} },

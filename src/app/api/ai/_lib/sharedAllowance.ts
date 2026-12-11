@@ -7,7 +7,6 @@ import type { ImageModelMiddleware, LanguageModelMiddleware } from "ai";
 import { getRedis } from "@/lib/redis";
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_7692_ALLOWANCE_DRIFT_CHECK_FLAG } from "@/lib/flags/definitions/htpr-7692-allowance-drift-check";
-import { HTPR_7687_ALLOWANCE_RESYNC_FLAG } from "@/lib/flags/definitions/htpr-7687-allowance-resync";
 import { isHaiku55Model } from "@/lib/aiModelOptions";
 import { previousModelForFailedStream } from "@/app/api/ai/chat/stream/modelFallback";
 import {
@@ -452,7 +451,7 @@ async function failedCallsCountInputOnly(): Promise<boolean> {
 
 async function allowanceFollowsRealSpend(userId: number | null): Promise<boolean> {
   try {
-    return await isFeatureEnabled(HTPR_7687_ALLOWANCE_RESYNC_FLAG, userId ?? 0);
+    return true;
   } catch {
     return false;
   }

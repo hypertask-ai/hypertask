@@ -22,7 +22,6 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const sourceModules = [
   "src/lib/planLimits.ts",
   "src/lib/freePlanLimits.ts",
-  "src/lib/flags/definitions/htpr-7922-unlimited-free-boards.ts",
   "src/lib/freeTier.ts",
   "src/app/api/ai/_lib/planGate.ts",
   "src/lib/subscriptionAccess.ts",
@@ -267,12 +266,12 @@ test("named limits and rollout flag match the approved Free plan", () => {
   assert.equal(definition.default.releaseRisk.highRisk, "money");
 });
 
-test("third Free board is refused across owners; only Normal boards in the destination team count", async () => {
+test("third Free board is admitted without counting boards or locking the scope", async () => {
   const h = fixture();
-  await refused(h, h.policy.assertBoardRoom(h.db, teamScope, 1, actor), "boards");
-  assert.deepEqual(h.calls.find(([kind]) => kind === "project.count")[1], { where: { teamId: "destination", status: "Normal" } });
-  assertLockBeforeCount(h, "project");
-  assert.deepEqual(h.calls.filter(([kind]) => kind === "flag").map((call) => call.slice(1)), [[flag, actor.actorUserId], ["htpr-7922-unlimited-free-boards", actor.actorUserId]]);
+  await h.policy.assertBoardRoom(h.db, teamScope, 1, actor);
+  assert.equal(h.calls.some(([kind]) => kind === "project.count" || kind === "scope.lock"), false);
+  assert.deepEqual(h.logs, []);
+  assert.deepEqual(h.calls.filter(([kind]) => kind === "flag").map((call) => call.slice(1)), [[flag, actor.actorUserId]]);
 });
 
 test("251st Free ticket is refused; subtasks count, archived/deleted tickets and boards do not", async () => {
@@ -308,10 +307,9 @@ for (const entitlement of ["paid", "comped", "past_due"]) {
 test("personal scope stays Free even when its owner belongs to a paid team; owners never pool", async () => {
   const h = fixture({ entitlement: "paid" });
   assert.equal(await h.policy.isFreeScope(personalScope), true);
-  await refused(h, h.policy.assertBoardRoom(h.db, personalScope, 1, actor), "boards", personalScope);
-  assert.deepEqual(h.calls.find(([kind]) => kind === "project.count")[1], { where: { teamId: null, ownerId: 7, status: "Normal" } });
+  await h.policy.assertBoardRoom(h.db, personalScope, 1, actor);
+  assert.equal(h.calls.some(([kind]) => kind === "project.count"), false);
   assert.equal(h.calls.some(([kind]) => kind === "team.read"), false);
-  assertLockBeforeCount(h, "project", "personal:7");
   const other = fixture();
   await other.policy.assertBoardRoom(other.db, { kind: "personal", ownerId: 9 }, 1, actor);
   assert.deepEqual(other.logs, []);
@@ -336,13 +334,10 @@ test("26 MiB is refused with one safe structured log; a throwing logger cannot r
   }
 });
 
-for (const limit of ["boards", "tickets"]) {
-  test(`${limit} logger failure still throws the original plan refusal exactly once`, async () => {
-    const h = fixture({ loggerThrows: true });
-    const guard = limit === "boards" ? h.policy.assertBoardRoom : h.policy.assertTicketRoom;
-    await refused(h, guard(h.db, teamScope, 1, actor), limit);
-  });
-}
+test("ticket logger failure still throws the original plan refusal exactly once", async () => {
+  const h = fixture({ loggerThrows: true });
+  await refused(h, h.policy.assertTicketRoom(h.db, teamScope, 1, actor), "tickets");
+});
 
 test("flag Off adds no scope, plan, count or locking queries on any shared guard", async () => {
   const h = fixture({ enabled: false });
@@ -470,11 +465,12 @@ test("ticket creation on an archived board does not consume the Normal-board all
   assert.deepEqual(h.logs, []);
 });
 
-test("board unarchive is refused for the third board before changing status", async () => {
+test("board unarchive changes status without counting boards", async () => {
   const h = fixture();
-  await refused(h, h.boards.updateProjectStatus(17, "Normal", actor), "boards");
-  assert.deepEqual(h.writes, []);
-  assert.equal(h.projects.find((p) => p.id === 17).status, "Archive");
+  await h.boards.updateProjectStatus(17, "Normal", actor);
+  assert.equal(h.projects.find((p) => p.id === 17).status, "Normal");
+  assert.equal(h.calls.some(([kind]) => kind === "project.count"), false);
+  assert.deepEqual(h.logs, []);
 });
 
 test("board unarchive exactly to both limits succeeds", async () => {
@@ -491,18 +487,6 @@ test("board archive and already-Normal board edits remain possible when grandfat
   assert.equal(h.writes.length, 2);
   assert.equal(h.calls.some(([kind]) => kind === "task.count" || kind === "project.count"), false);
   assert.deepEqual(h.logs, []);
-});
-
-test("board restore controller preserves the exact 402 HTTP JSON contract with one guard log", async () => {
-  const h = fixture();
-  const archive = h.load("src/utils/controllers/projects/archiveProject.ts").default;
-  const result = await archive(17, actor.actorUserId);
-  assert.equal(result.status, 402);
-  assert.deepEqual(plain(result.json), responseBody("boards"));
-  assert.equal(h.logs.length, 1);
-  assert.equal(h.logs[0][0], "[plan-limit] refused");
-  assert.equal(h.logs[0][1].actorUserId, actor.actorUserId);
-  assert.deepEqual(h.writes, []);
 });
 
 function createdTask(h, projectId = 15) {
@@ -562,12 +546,14 @@ test("enabled legacy precheck makes no old owner-quota or unrelated-membership q
   assert.equal(h.calls.some(([kind]) => kind === "legacy.teams"), false);
 });
 
-test("ordinary board constructor refuses the third board before any insert", async () => {
+test("ordinary board constructor creates a third board without counting boards", async () => {
   const h = fixture();
   const { createProjectWithStableName } = h.load("src/utils/controllers/projects/createProjectWithStableName.ts");
-  await refused(h, createProjectWithStableName({ title: "Third", ownerId: 7, teamId: "destination", status: "Normal" }, actor), "boards");
-  assert.deepEqual(h.writes, []);
-  assertLockBeforeCount(h, "project");
+  const board = await createProjectWithStableName({ title: "Third", ownerId: 7, teamId: "destination", status: "Normal" }, actor);
+  assert.equal(board.name, `project-${board.id}`);
+  assert.equal(h.writes.length, 2);
+  assert.equal(h.calls.some(([kind]) => kind === "project.count" || kind === "scope.lock"), false);
+  assert.deepEqual(h.logs, []);
 });
 
 test("trusted board provisioning is separate and allowed at quota", async () => {
@@ -839,28 +825,6 @@ test("board restore adapters share the boards-and-tickets restore helper", () =>
     assert.match(read(file), /await updateProjectStatus\(/, file);
     assert.match(read(file), /planLimitResponse\(error\)/, file);
   }
-});
-
-test("manual board create controller returns exact 402 for the third destination-team board", async () => {
-  const h = fixture({ legacyTeams: [{ id: "unrelated-paid", subscriptionPlan: [{ subscriptionStatus: "active" }] }] });
-  h.db.user = { findUnique: async () => ({ id: 985, accountId: "account" }) };
-  h.db.team.findFirst = async () => ({ googleAccountId: "account" });
-  Object.assign(h.stubs, {
-    "@/lib/telemetry/savedWork": { enqueueBoardCreated: async () => { h.effects.push("board-analytics"); }, processAnalyticsIntentSoon: () => {} },
-    "../logs/createLog": { default: () => { h.effects.push("board-log"); } },
-    "@/lib/projectPrefix": {},
-    "@/utils/helperFunctions/Views/ViewsHelperFunctions": {},
-    "@/utils/helperFunctions/Views/FilterHelperFunctions": {},
-  });
-  const create = h.load("src/utils/controllers/projects/create.ts").default;
-  const response = await create(985, "Third board", "destination", "account");
-  assert.equal(response.status, 402);
-  assert.deepEqual(plain(response.json), responseBody("boards"));
-  assert.deepEqual(h.writes, []);
-  assert.deepEqual(h.effects, []);
-  assert.equal(h.logs.length, 1);
-  assert.equal(h.logs[0][1].entryPoint, "projects.create");
-  assert.equal(h.calls.some(([kind]) => kind === "legacy.teams"), false);
 });
 
 test("personal 26 MiB attachment is Free even with a paid workspace elsewhere", async () => {

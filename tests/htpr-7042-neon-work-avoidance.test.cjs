@@ -6,7 +6,7 @@ const vm = require("node:vm");
 const ts = require("typescript");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const flag = "htpr-9896-skip-deleted-reminders", target = "htpr-7742-agent-chat-all";
+const flag = "htpr-7032-email-expiry-copy", target = "htpr-7742-agent-chat-all";
 function load(file, mocks = {}, modules = new Map()) {
   if (modules.has(file)) return modules.get(file).exports;
   const javascript = ts.transpileModule(read(file), { compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
@@ -574,13 +574,13 @@ test("sweep Redis error, scan failure and backlog retain the full scan cadence",
 });
 test("sweep minute deadlines and timestamp-granularity sources are never gated", async () => {
   async function tick() {
-    const calls = [], mocks = { "@/lib/flags": { HTPR_9896_SKIP_DELETED_REMINDERS_FLAG: "htpr-9896-skip-deleted-reminders", isFeatureEnabled: async (_key) => { calls.push("flag"); return true; } }, "@/lib/flags/modeCache": { withFeatureFlagSnapshot: (run) => run() }, "@/lib/redis": { getRedis: async () => redis }, "@/lib/qstash": { withQstashSignature: (run) => run }, "@/lib/prisma": { default: { reminder: { findMany: async () => { calls.push("reminders"); return []; } }, chatSession: { findMany: async () => { calls.push("chat-expiry"); return []; } }, $queryRaw: async (sql) => { calls.push(sql.join("").includes("UPDATE") ? "due" : "delete"); return []; } } } };
+    const calls = [], mocks = { "@/lib/flags": { isFeatureEnabled: async (_key) => true }, "@/lib/flags/modeCache": { withFeatureFlagSnapshot: (run) => run() }, "@/lib/redis": { getRedis: async () => redis }, "@/lib/qstash": { withQstashSignature: (run) => run }, "@/lib/prisma": { default: { reminder: { findMany: async () => { calls.push("reminders"); return []; } }, chatSession: { findMany: async () => { calls.push("chat-expiry"); return []; } }, $queryRaw: async (sql) => { calls.push(sql.join("").includes("UPDATE") ? "due" : "delete"); return []; } } } };
     for (const [file, name] of [["tasks/sweepAutoArchive", "sweepAutoArchives"], ["tasks/sweepStaleNudges", "sweepStaleNudges"], ["tasks/sweepValentinWaitingOn", "sweepValentinWaitingOn"], ["reminders/invokeReminder", "invokeDueReminder"], ["tasks/invokeDueDate", "createDueDateOverdueNotifications"], ["tasks/invokeTaskDelete", "claimAndInvokeTaskDelete"], ["ai-chat/invokeChatSessionExpiry", "recreateSessionIfEmpty"]]) mocks[`@/utils/controllers/${file}`] = { [name]: async () => { calls.push(name); return 0; }, CHAT_SESSION_EXPIRY_DAYS: 30 };
     for (const [file, name] of [["cycleService", "sweepCycleRollovers"], ["agentWebhooks/delivery", "sweepAgentWebhookDeliveries"], ["agentWebhooks/taskCreatedRecovery", "sweepPendingAgentTaskCreatedWebhooks"], ["mcp/webhooks/outboxDelivery", "sweepBoardWebhookDeliveries"], ["agentRuns/service", "sweepExpiredAgentChatTurns"], ["googleCalendar/sync", "sweepGoogleCalendarConnections"]]) mocks[`@/lib/${file}`] = { [name]: async (...args) => { calls.push(name); if (name === "sweepCycleRollovers") assert.equal(args[2], true); return 0; } };
     const handler = load("src/pages/api/queues/sweep.ts", mocks).default;
     await handler({}, { status: () => ({ json: () => {} }) }); return calls;
   }
-  const expected = ["flag", "reminders", "due", "delete", "chat-expiry", "sweepAutoArchives", "sweepStaleNudges", "sweepValentinWaitingOn", "sweepCycleRollovers", "sweepAgentWebhookDeliveries", "sweepExpiredAgentChatTurns", "sweepPendingAgentTaskCreatedWebhooks", "sweepBoardWebhookDeliveries", "sweepGoogleCalendarConnections"];
+  const expected = ["reminders", "due", "delete", "chat-expiry", "sweepAutoArchives", "sweepStaleNudges", "sweepValentinWaitingOn", "sweepCycleRollovers", "sweepAgentWebhookDeliveries", "sweepExpiredAgentChatTurns", "sweepPendingAgentTaskCreatedWebhooks", "sweepBoardWebhookDeliveries", "sweepGoogleCalendarConnections"];
   assert.deepEqual(await tick(), expected);
 });
 test("granularity and retention exclusions are grounded in exact predicates and visible history", () => {

@@ -9,7 +9,6 @@ const { JSDOM } = require("jsdom");
 const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
 const { loadModule, root } = require("./helpers/loadModule.cjs");
 
-const FLAG = "htpr-9890-task-detail-layout-stability";
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const flushQueryNotifications = () => React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 
@@ -26,17 +25,6 @@ function withBrowserGlobals(t) {
   global.IS_REACT_ACT_ENVIRONMENT = true;
 }
 
-test("flag is an EVERYONE bugfix with a small release risk", () => {
-  const file = `src/lib/flags/definitions/${FLAG}.ts`;
-  assert.ok(fs.existsSync(path.join(root, file)), `${file} defines the flag`);
-  const source = read(file);
-  assert.match(source, new RegExp(`"${FLAG}"`));
-  assert.match(source, /kind: "bugfix"/);
-  assert.match(source, /defaultMode: "EVERYONE"/);
-  assert.match(source, /shippedOn: "2026-12-03"/);
-  assert.match(source, /risk: "small"/);
-});
-
 test("the ticket page load carries its tags in the same shape as the metadata read", () => {
   const include = read("src/utils/controllers/taskDetail/load.ts").match(/export function taskDetailInclude[\s\S]*?satisfies Prisma\.TaskInclude/)?.[0];
   assert.ok(include);
@@ -44,10 +32,9 @@ test("the ticket page load carries its tags in the same shape as the metadata re
   assert.match(read("src/lib/api/task-writes/detail-meta-read.ts"), /prisma\.taskLabel\.findMany\(\{\s*where: \{ taskId: id \},\s*include: \{ label: true \},/);
 });
 
-test("ticket detail seeds tags from the loaded ticket only with the flag on", () => {
+test("ticket detail seeds tags from the loaded ticket", () => {
   const source = read("src/app/detail/[...slug]/useTaskDetailState.tsx");
-  assert.match(source, /const labelsOnLoad = useFlag\(HTPR_9890_TASK_DETAIL_LAYOUT_STABILITY_FLAG\);/);
-  assert.match(source, /useGetAllTaskLabels\(\s*_parsedTask\.id,\s*labelsOnLoad \? _parsedTask\?\.taskLabels : \[\]\s*\)/);
+  assert.match(source, /useGetAllTaskLabels\(\s*_parsedTask\.id,\s*_parsedTask\?\.taskLabels\s*\)/);
   assert.match(read("src/app/share/SharedTaskDetailComp.tsx"), /useGetAllTaskLabels\(parsedTask\?\.id, \[\]\)/);
 });
 
@@ -113,14 +100,13 @@ const MobileViewContext = React.createContext(false);
 const TaskContext = React.createContext(null);
 const noop = () => null;
 const childrenOnly = ({ children }) => children;
-let steadyInfoCard = false;
 
 const Thread = loadModule("src/components/PageComponents/TaskDetail/CommentAndDescription/index.tsx", {
-  "@/hooks/useFlag": { useFlag: (key) => key === FLAG && steadyInfoCard },
+  "@/hooks/useFlag": { useFlag: () => false },
   "@/hooks/Task Detail/useThreadSettled": { useThreadSettled: () => ({ settled: true, slotRef: () => {} }) },
   "./SettledComposerSlot": { SettledComposerSlot: childrenOnly },
   "@/components/PageComponents/TaskDetail/CommentAndDescription/SettledComposerSlot": { SettledComposerSlot: childrenOnly },
-  "@/lib/flags/keys": { HTPR_6899_STABLE_LAYOUT_FLAG: "stable", HTPR_9890_TASK_DETAIL_LAYOUT_STABILITY_FLAG: FLAG },
+  "@/lib/flags/keys": { HTPR_6899_STABLE_LAYOUT_FLAG: "stable" },
   "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability": { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG: "htpr-9830-tabular-chrome-stability" },
   "@/lib/contexts/mobileContext": { MobileViewContext },
   "next/dynamic": { default: () => noop },
@@ -170,9 +156,7 @@ function TaskState({ children }) {
 const phonePage = () => React.createElement(MobileViewContext.Provider, { value: true },
   React.createElement(TaskState, null, React.createElement(Thread, {})));
 
-async function hydratePhone(t, flagOn) {
-  steadyInfoCard = flagOn;
-  t.after(() => { steadyInfoCard = false; });
+async function hydratePhone(t) {
   withBrowserGlobals(t);
   const serverHtml = renderToString(phonePage());
   const dom = new JSDOM(`<div id="root">${serverHtml}</div>`, { url: "https://app.hypertask.ai/detail/project-7049/6515" });
@@ -192,14 +176,8 @@ async function hydratePhone(t, flagOn) {
 }
 
 test("phone info card stays mounted through hydration while secondary panels are still waking up", async (t) => {
-  const { errors, serverCard, liveCard } = await hydratePhone(t, true);
+  const { errors, serverCard, liveCard } = await hydratePhone(t);
   assert.deepEqual(errors, []);
   assert.ok(serverCard, "the info card is in the server HTML");
   assert.equal(liveCard, serverCard, "hydration keeps the same info card node instead of dropping and re-adding it");
-});
-
-test("flag off keeps the previous phone timing, where the card waits for secondary panels", async (t) => {
-  const { serverCard, liveCard } = await hydratePhone(t, false);
-  assert.equal(serverCard, null);
-  assert.equal(liveCard, null);
 });

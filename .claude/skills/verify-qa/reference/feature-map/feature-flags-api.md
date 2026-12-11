@@ -28,7 +28,7 @@ The verifier's smoke user and smoke agent are not the flag owner, so `GET /api/m
 
 ### One flag page
 
-Open `/admin/flags/<key>` for a key that exists, with the flag owner's login. The heading is that key and the page shows only that flag. Back to all flags returns to `/admin/flags`. A login that is not the owner, and an unknown key, both get the not-found page. Verified with QA 985: `/admin/flags` and `/admin/flags/htpr-7804-blocked-by-me` both answer 404 `This page could not be found.`; `/api/flags` bodies before and after a refused switch were byte-identical (20,115 bytes, same SHA-256). Do not press a mode button or Keep. A runner who is not the owner records the owner card UNREACHABLE and still proves the not-found page with the QA login.
+Open `/admin/flags/<key>` for a key that exists, with the flag owner's login. The heading is that key and the page shows only that flag. Back to all flags returns to `/admin/flags`. A login that is not the owner, and an unknown key, both get the not-found page. Verified with QA 985: `/admin/flags` and `/admin/flags/htpr-7092-decisions` both answer 404 `This page could not be found.`; `/api/flags` bodies before and after a refused switch were byte-identical (20,115 bytes, same SHA-256). Do not press a mode button or Keep. A runner who is not the owner records the owner card UNREACHABLE and still proves the not-found page with the QA login.
 
 ### Flag reader subscribe
 

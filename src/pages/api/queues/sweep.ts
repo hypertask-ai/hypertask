@@ -19,7 +19,6 @@ import { sweepStaleNudges } from "@/utils/controllers/tasks/sweepStaleNudges";
 import { sweepValentinWaitingOn } from "@/utils/controllers/tasks/sweepValentinWaitingOn";
 import { sweepCycleRollovers } from "@/lib/cycleService";
 import { getRedis } from "@/lib/redis";
-import { HTPR_9896_SKIP_DELETED_REMINDERS_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { withFeatureFlagSnapshot } from "@/lib/flags/modeCache";
 import { sweepAgentWebhookDeliveries } from "@/lib/agentWebhooks/delivery";
 import { sweepPendingAgentTaskCreatedWebhooks } from "@/lib/agentWebhooks/taskCreatedRecovery";
@@ -91,12 +90,11 @@ type ClaimedTaskDeleteRow = {
 };
 
 async function sweepReminders(): Promise<number> {
-  const skipDeletedTasks = await isFeatureEnabled(HTPR_9896_SKIP_DELETED_REMINDERS_FLAG, 0);
   const dueReminders = await prisma.reminder.findMany({
     where: {
       status: "Normal",
       remindAt: { lte: new Date() },
-      ...(skipDeletedTasks ? { task: { status: { not: "Deleted" as const } } } : {}),
+      ...({ task: { status: { not: "Deleted" as const } } }),
     },
     orderBy: { remindAt: "asc" },
     take: SWEEP_BATCH,

@@ -11,8 +11,6 @@ const migration = fs.readFileSync(
 
 const HELD = {
   "yper4-651-self-follow-quiet": "customer-email",
-  "htpr-8143-quiet-agent-updates": "customer-email",
-  "htpr-7509-write-agents-create-boards": "access",
   "htpr-7582-agent-access-request": "access",
   "htpr-7622-ai-settings": "access",
   "htpr-7663-scoped-agent-skills": "access",

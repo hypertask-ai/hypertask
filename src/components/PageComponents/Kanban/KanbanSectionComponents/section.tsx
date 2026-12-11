@@ -12,7 +12,6 @@ import { rememberLoadedModule } from "@/lib/boardStartup/loadedModule";
 import { useFlag } from "@/hooks/useFlag";
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9829-board-mobile-layout-stability";
-import { HTPR_9901_BOARD_CARD_BOUNCE_FLAG } from "@/lib/flags/definitions/htpr-9901-board-card-bounce";
 import { getActiveSubtaskSettingFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
 import { HTPR_9075_CARD_PROPERTY_ROW_FLAG } from "@/lib/flags/definitions/htpr-9075-card-property-row";
 import { estimatedTaskCardHeight, fittedTaskCardHeight } from "@/lib/boardStartup/taskCardHeight";
@@ -143,7 +142,6 @@ export const Section = ({
   const cardOverflowClamp = useFlag(HTPR_8927_BOARD_CARD_OVERFLOW_FLAG);
   const stableCardHeight = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG);
   const collapseEmptyRow = useFlag(HTPR_9075_CARD_PROPERTY_ROW_FLAG);
-  const cardBounceFix = useFlag(HTPR_9901_BOARD_CARD_BOUNCE_FLAG);
   const knownCardParts = useCardParts();
   const cardParts = knownCardParts ?? EMPTY_CARD_PARTS;
   const activeItem = useRecoilValue(activeItemAtom);
@@ -160,9 +158,9 @@ export const Section = ({
   const BoardTask = readyBoardTaskRenderer({
     fallback: TaskRenderer,
     loaded: seeded ? null : taskModule.loaded()?.default,
-    ready: cardBounceFix && taskModuleReady,
+    ready: taskModuleReady,
   });
-  const cardsCanDraw = !cardBounceFix || boardCardsCanDraw({ seeded, cardParts: knownCardParts });
+  const cardsCanDraw = boardCardsCanDraw({ seeded, cardParts: knownCardParts });
   const [mobileSectionNearViewport, setMobileSectionNearViewport] = useState(
     index === 0,
   );
@@ -175,7 +173,7 @@ export const Section = ({
   const defaultFiltersFixEnabled = useFlag(HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG);
   const cardLayout = {
     parts: cardParts,
-    subtaskSetting: cardBounceFix ? knownSubtaskSetting(currentSetting, () => getActiveSubtaskSettingFromProject(project)) : currentSetting,
+    subtaskSetting: knownSubtaskSetting(currentSetting, () => getActiveSubtaskSettingFromProject(project)),
     isMobile: isMbl,
     collapseEmptyRow,
   };
