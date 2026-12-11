@@ -10,6 +10,8 @@ import { useNotificationContext } from '@/lib/contexts/NotificationContext';
 import { cn } from '@/utils/undoActions/helperFuncs';
 import { inboxConfig, systemDefinedSplits } from '@/lib/configs/inbox.config';
 import { formatWaitingOnAge } from '@/lib/waitingOn';
+import { useFlag } from '@/hooks/useFlag';
+import { HTPR_9076_NARROW_INBOX_LAYOUT_FLAG } from '@/lib/flags/definitions/htpr-9076-narrow-inbox-layout';
 import { useMobileView } from '@/lib/contexts/mobileContext';
 
 interface ITitleContainer {
@@ -28,7 +30,7 @@ interface IRenderMessageTag {
 export const TaskMetaChips: React.FC<{ task: ITask; showDueDate?: boolean }> = ({ task, showDueDate }) => {
     const { isIbxSlctd } = useNotificationContext();
     const isPhone = useMobileView();
-    const narrowRow = !isPhone;
+    const narrowRow = useFlag(HTPR_9076_NARROW_INBOX_LAYOUT_FLAG) && !isPhone;
     const snapshot = useFirstScreenSurface();
     const [now] = useState(() => snapshot ? Date.parse(snapshot.now) : Date.now());
     const MAX_LABELS = 3;
@@ -163,7 +165,7 @@ const TitleContainer: React.FC<ITitleContainer> = ({ notification, className, ta
     const nameColumn = Boolean(notification);
     const flipMentionHierarchy = false;
     const isPhone = useMobileView();
-    const narrowRow = !isPhone;
+    const narrowRow = useFlag(HTPR_9076_NARROW_INBOX_LAYOUT_FLAG) && !isPhone;
 
     const defaultClassName = "truncate flex-1 flex-column sm:flex-initial md:min-w-[180px]"
 

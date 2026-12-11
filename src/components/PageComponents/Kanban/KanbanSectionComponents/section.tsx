@@ -14,6 +14,7 @@ import { useHydrated } from "@/hooks/General/useHydrated";
 import { HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9829-board-mobile-layout-stability";
 import { HTPR_9901_BOARD_CARD_BOUNCE_FLAG } from "@/lib/flags/definitions/htpr-9901-board-card-bounce";
 import { getActiveSubtaskSettingFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
+import { HTPR_9075_CARD_PROPERTY_ROW_FLAG } from "@/lib/flags/definitions/htpr-9075-card-property-row";
 import { estimatedTaskCardHeight, fittedTaskCardHeight } from "@/lib/boardStartup/taskCardHeight";
 import { useCardParts } from "@/hooks/General/useCardParts";
 import { EMPTY_CARD_PARTS } from "@/lib/kanban/cardParts";
@@ -141,6 +142,7 @@ export const Section = ({
   const workLimits = useFlag(HTPR_7975_COLUMN_WORK_LIMITS_FLAG);
   const cardOverflowClamp = useFlag(HTPR_8927_BOARD_CARD_OVERFLOW_FLAG);
   const stableCardHeight = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG);
+  const collapseEmptyRow = useFlag(HTPR_9075_CARD_PROPERTY_ROW_FLAG);
   const cardBounceFix = useFlag(HTPR_9901_BOARD_CARD_BOUNCE_FLAG);
   const knownCardParts = useCardParts();
   const cardParts = knownCardParts ?? EMPTY_CARD_PARTS;
@@ -175,7 +177,7 @@ export const Section = ({
     parts: cardParts,
     subtaskSetting: cardBounceFix ? knownSubtaskSetting(currentSetting, () => getActiveSubtaskSettingFromProject(project)) : currentSetting,
     isMobile: isMbl,
-    collapseEmptyRow: true,
+    collapseEmptyRow,
   };
   const shouldWarmInitialTasks = shouldWarmInitialBoardTasks({
     isMobile: isMbl,

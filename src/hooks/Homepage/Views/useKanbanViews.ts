@@ -67,6 +67,8 @@ import {
   isBuiltinView,
 } from "@/lib/constants/builtinViews";
 import { useRouter } from "next/navigation";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9274_BOARD_DEFAULT_SUBTASKS_FLAG } from "@/lib/flags/definitions/htpr-9274-board-default-subtasks";
 import type { TableColumnSettings, TableSortLevel } from "@/lib/table-view/tableViewSettings";
 import { reconcileActiveBoardQuery } from "@/lib/boardSync/reconcileActiveBoardQuery";
 
@@ -79,6 +81,7 @@ const useKanbanViews = (project: IProject | null) => {
   const { getProjectIdxAndAllData, updateProjectView } =
     UpdateKanban();
   const queryClient = useQueryClient();
+  const boardDefaultSubtasks = useFlag(HTPR_9274_BOARD_DEFAULT_SUBTASKS_FLAG);
   const router = useRouter();
   const setActiveBuiltinViews = useSetRecoilState(activeBuiltinViewsAtom);
   const activeBuiltinViews = useRecoilValue(activeBuiltinViewsAtom);
@@ -475,7 +478,7 @@ const useKanbanViews = (project: IProject | null) => {
   ) => apiHandler(
     (queuedProject) => buildUnsavedBody(queuedProject, {
       board_subtask_setting: subTaskSetting,
-      ...({ board_subtask_explicit: true }),
+      ...(boardDefaultSubtasks ? { board_subtask_explicit: true } : {}),
     }),
     project,
   );

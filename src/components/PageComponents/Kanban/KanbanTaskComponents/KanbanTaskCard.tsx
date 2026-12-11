@@ -1,4 +1,5 @@
 import { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG } from "@/lib/flags/definitions/htpr-8927-board-card-overflow";
+import { HTPR_9075_CARD_PROPERTY_ROW_FLAG } from "@/lib/flags/definitions/htpr-9075-card-property-row";
 import { EMPTY_CARD_PARTS, cardPartsView } from "@/lib/kanban/cardParts";
 import { useCardParts } from "@/hooks/General/useCardParts";
 import { DraggableProvided, DraggableStateSnapshot } from "@hello-pangea/dnd";
@@ -102,6 +103,7 @@ const KanbanTaskCard = ({
   selectionMode = false,
 }: KanbanTaskCardProps) => {
   const cardOverflowClamp = useFlag(HTPR_8927_BOARD_CARD_OVERFLOW_FLAG);
+  const collapseEmptyRow = useFlag(HTPR_9075_CARD_PROPERTY_ROW_FLAG);
   const savedParts = useCardParts();
   const parts = savedParts ?? EMPTY_CARD_PARTS;
   const card = cardPartsView(task, blockingUser, parts);
@@ -113,7 +115,7 @@ const KanbanTaskCard = ({
         staleSnapshot ? Date.parse(staleSnapshot.now) : undefined,
       ).level
     : "none";
-  const showsStaleClock = staleLevel !== "none";
+  const showsStaleClock = collapseEmptyRow ? staleLevel !== "none" : Boolean(card.staleness);
   const subTasks = <CardSubTasks subTasks={card.subTasks} currentSetting={currentSetting} onClick={onSubtaskClick} />;
   return (
   <div

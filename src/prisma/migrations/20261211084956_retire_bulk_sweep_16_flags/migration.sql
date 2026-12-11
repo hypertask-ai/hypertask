@@ -6,7 +6,4 @@ DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7585-ctrlj-waits-for-flags';
 DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8264-inbox-row-fill';
 DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8138-comment-dictation';
 DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8628-kanban-sticky-header';
-DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9076-narrow-inbox-layout';
-DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9075-card-property-row';
-DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9274-board-default-subtasks';
 DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9889-board-card-stability';

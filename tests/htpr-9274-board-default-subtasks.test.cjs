@@ -50,6 +50,16 @@ const countSettings = (project) => {
   return seen;
 };
 
+test("the switch is a reversible display bugfix that ships to owner and QA", () => {
+  const { default: flag } = loadModule("src/lib/flags/definitions/htpr-9274-board-default-subtasks.ts");
+  assert.equal(flag.key, "htpr-9274-board-default-subtasks");
+  assert.equal(flag.kind, "bugfix");
+  assert.equal(flag.defaultMode, "OWNER_AND_QA");
+  assert.equal(flag.releaseRisk.risk, "small");
+  assert.ok(flag.releaseRisk.reason);
+  assert.equal(flag.releaseRisk.highRisk, undefined);
+});
+
 test("with the switch off the board payload is exactly what is stored", () => {
   const sanitized = payload(projectWith({ defaultSetting: "None", draft: "None" }), false).project_view;
   assert.equal(sanitized.board_subtask_setting_for_default_view, undefined);

@@ -6,10 +6,12 @@ const { loadModule: load } = require("./helpers/loadModule.cjs");
 const { clsx } = require("clsx");
 const { twMerge } = require("tailwind-merge");
 
+const flagKey = "htpr-9075-card-property-row";
+const flag = load("src/lib/flags/definitions/htpr-9075-card-property-row.ts").default;
 const MobileViewContext = React.createContext(false);
 const empty = () => null;
 
-const loadRow = () =>
+const loadRow = (collapseEnabled) =>
   load("src/components/PageComponents/Kanban/KanbanTaskComponents/TaskTopRow.tsx", {
     "@/lib/contexts/mobileContext": { MobileViewContext },
     "@/lib/state": { useRecoilState: () => [null, empty] },
@@ -18,7 +20,9 @@ const loadRow = () =>
     "next/dynamic": () => empty,
     "@/components/Common/UserAvatar": empty,
     "../../TaskDetail/TaskOptions/HTCButton": () => React.createElement("img", { width: 16, height: 16 }),
-    "@/hooks/useFlag": { useFlag: () => false },
+    "@/hooks/useFlag": {
+      useFlag: (key) => key === flagKey && collapseEnabled,
+    },
     "@/lib/agentStatus/cardStatus": { useCardAgentStatus: () => null, stackFaces: (users, agents) => ({ users, agents }) },
     "@/lib/agentStatus/AgentStatusDot": empty,
     "@/lib/agentStatus/dot": { agentStatusDotMode: () => null },
@@ -38,21 +42,32 @@ const rowProps = {
   hover: false,
 };
 
-const renderWith = (overrides = {}, mobile = false) =>
+const renderWith = (collapseEnabled, overrides = {}, mobile = false) =>
   renderToStaticMarkup(
     React.createElement(
       MobileViewContext.Provider,
       { value: mobile },
-      React.createElement(loadRow(), { ...rowProps, ...overrides }),
+      React.createElement(loadRow(collapseEnabled), { ...rowProps, ...overrides }),
     ),
   );
 
-const renderRow = (overrides = {}, mobile = false) => renderWith(overrides, mobile);
+const renderRow = (overrides = {}, mobile = false) => renderWith(true, overrides, mobile);
+
+test("the ticket ships behind its own restricted flag", () => {
+  assert.equal(flag.key, flagKey);
+  assert.equal(flag.kind, "bugfix");
+  assert.equal(flag.defaultMode, "OWNER_AND_QA");
+  assert.equal(flag.releaseRisk.risk, "small");
+});
 
 test("every card property off leaves no top row, so no empty space above the title", () => {
   assert.equal(renderRow(), "");
   assert.equal(renderRow({}, true), "");
   assert.equal(renderRow({ hover: true }), "", "the hover Command button alone must not reserve the row");
+});
+
+test("with the flag off the empty row stays exactly as today", () => {
+  assert.ok(renderWith(false).includes("basis-full"), "the old row still renders");
 });
 
 test("one visible property keeps the row exactly as today", () => {
@@ -66,6 +81,7 @@ test("one visible property keeps the row exactly as today", () => {
   assert.match(renderRow({ assignees: [{ id: 7, displayName: "Valentin" }] }), /span/);
   const stale = React.createElement("span", { "data-testid": "card-stale-clock" });
   assert.ok(renderRow({ staleClock: stale }).includes("card-stale-clock"));
+  assert.ok(renderWith(false, { staleClock: stale }).includes("card-stale-clock"));
 });
 
 test("properties switched off never reach the row: empty ticket number and no avatars", () => {
