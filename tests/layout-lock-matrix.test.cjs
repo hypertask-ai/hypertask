@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const matrix = require('jiti')(__filename)('../e2e/smoke/lib/layout-lock-matrix.ts');
 
 const state = { ai: 'open', rail: 'expanded' };
@@ -81,4 +83,11 @@ test('a flowY part ignores vertical movement but still checks x, width and the f
   assert.deepEqual(matrix.matrixDifferences(label, 'ticket-long-thread', flow, boxes), []);
   boxes['comment-box'].x += 30;
   assert.deepEqual(matrix.matrixDifferences(label, 'ticket-long-thread', flow, boxes), [`${label}: comment-box moved 30,0px`]);
+});
+
+test('committed matrix flag changes validate against the registry for every page', () => {
+  const entries = JSON.parse(fs.readFileSync(path.join(__dirname, '../e2e/smoke/layout-lock-matrix.flag-changes.json'), 'utf8'));
+  const committed = JSON.parse(fs.readFileSync(path.join(__dirname, '../e2e/smoke/layout-lock-matrix.baseline.json'), 'utf8'));
+  const registry = require('./helpers/flag-files.cjs').definitions().map(({ key }) => key);
+  assert.deepEqual(matrix.validateMatrixFlagChanges(entries, registry, Object.keys(committed.pages)), []);
 });
