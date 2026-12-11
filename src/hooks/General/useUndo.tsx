@@ -34,7 +34,17 @@ interface UndoContextProps {
   undoData: any[];
 }
 
-const UndoContext = createContext<UndoContextProps | undefined>(undefined);
+const INERT_UNDO_DATA: any[] = [];
+
+const INERT_UNDO_CONTEXT: UndoContextProps = {
+  data: null,
+  performActionAndStoreUndoData: () => {},
+  undoAction: () => {},
+  undoLatest: async () => false,
+  undoData: INERT_UNDO_DATA,
+};
+
+const UndoContext = createContext<UndoContextProps>(INERT_UNDO_CONTEXT);
 
 const UndoProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
@@ -247,12 +257,6 @@ const UndoProvider: React.FC<{ children: React.ReactNode }> = ({
   return <UndoContext.Provider value={value}>{children}</UndoContext.Provider>;
 };
 
-const useUndoContext = () => {
-  const context = useContext(UndoContext);
-  if (!context) {
-    throw new Error("useUndoContext must be used within an UndoProvider");
-  }
-  return context;
-};
+const useUndoContext = () => useContext(UndoContext);
 
 export { UndoProvider, useUndoContext };

@@ -47,6 +47,7 @@ this run and creating an invite emails a real address; tried /share/project
 - Routes trusting a `userId` from the request body instead of the login (HTPR-7178 here, HTPR-7162 for board invites).
 - Domain-restricted links showing the task to people outside the domain (HTPR-7174).
 - `/share/project` reads an invite id, not a task share id. A task link is `/share?id=<shareId>`. POST share refuses a Deleted task and a board that is not Normal. GET still returns `isPublic: false` for a Deleted task.
+- Both share routes render outside `FlagProvider`, `AuthProvider` and `UndoProvider`. A shared component that reads `useUndoContext` (the shared task page reaches it through `TasksProvider` and `useStarAndPin`) gets the inert fallback context, because nothing on the share segment can undo anything (HTPR-10180).
 
 ### What proof to collect
 
