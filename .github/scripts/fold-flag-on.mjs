@@ -58,7 +58,7 @@ function foldOnce(filePath, source, symbol, ts) {
       return isCall(call, "isFeatureEnabled") && isSymbol(call.arguments[0]) ? true : undefined;
     }
     if (ts.isCallExpression(node)) {
-      if ((isCall(node, "useFlag") || isCall(node, "useFlagReady")) && isSymbol(node.arguments[0])) return true;
+      if ((isCall(node, "useFlag") || isCall(node, "useFlagReady") || isCall(node, "useFlagLoaded")) && isSymbol(node.arguments[0])) return true;
       return isCall(node, "Boolean") && node.arguments.length === 1 ? base(node.arguments[0]) : undefined;
     }
     return ts.isElementAccessExpression(node) && isSymbol(node.argumentExpression) ? true : undefined;
@@ -70,6 +70,11 @@ function foldOnce(filePath, source, symbol, ts) {
     if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken) {
       const inner = value(node.operand);
       return inner === undefined ? undefined : !inner;
+    }
+    if (ts.isBinaryExpression(node) && (node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken || node.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken)) {
+      const left = value(node.left), right = value(node.right);
+      if (left === undefined || right === undefined) return undefined;
+      return node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ? left === right : left !== right;
     }
     return ts.isIdentifier(node) ? (aliases.has(node.text) ? true : undefined) : base(node);
   }
@@ -126,6 +131,7 @@ function foldOnce(filePath, source, symbol, ts) {
       return folded === undefined ? ts.forEachChild(node, visit) : swap(node, folded ? node.whenTrue : node.whenFalse, needsWrap(node));
     }
     if (ts.isBinaryExpression(node)) {
+      if ((node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken || node.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken) && value(node) !== undefined) return void edits.push([start, end, String(value(node))]);
       const isAnd = node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken, isOr = node.operatorToken.kind === ts.SyntaxKind.BarBarToken;
       if ((isAnd || isOr) && value(node.left) !== undefined) return value(node.left) === isAnd ? swap(node, node.right, needsWrap(node)) : void edits.push([start, end, String(value(node.left))]);
       if ((isAnd || isOr) && value(node.right) !== undefined) return value(node.right) === isAnd ? swap(node, node.left, false) : void edits.push([start, end, String(value(node.right))]);
@@ -142,7 +148,7 @@ function foldOnce(filePath, source, symbol, ts) {
       return;
     }
     if (ts.isIdentifier(node) && isReference(node) && aliases.has(node.text)) return void edits.push([start, end, ts.isShorthandPropertyAssignment(node.parent) ? `${node.text}: true` : "true"]);
-    if ([ts.isCallExpression, ts.isAwaitExpression, ts.isElementAccessExpression, ts.isParenthesizedExpression].some((guard) => guard(node)) && value(node) !== undefined) {
+    if ([ts.isCallExpression, ts.isAwaitExpression, ts.isElementAccessExpression, ts.isParenthesizedExpression, ts.isPrefixUnaryExpression].some((guard) => guard(node)) && value(node) !== undefined) {
       return void edits.push([start, end, String(value(node))]);
     }
     ts.forEachChild(node, visit);
@@ -159,7 +165,7 @@ function foldOnce(filePath, source, symbol, ts) {
     const scan = (node) => { if (ts.isIdentifier(node) && isReference(node)) used.add(node.text); ts.forEachChild(node, scan); };
     scan(parsed);
     for (const alias of aliases) if (used.has(alias)) return null;
-    const removable = [symbol, "useFlag", "useFlagReady", "isFeatureEnabled"].filter((name) => !used.has(name)), importEdits = [];
+    const removable = [symbol, "useFlag", "useFlagReady", "useFlagLoaded", "isFeatureEnabled"].filter((name) => !used.has(name)), importEdits = [];
     for (const statement of parsed.statements) {
       const named = ts.isImportDeclaration(statement) && statement.importClause && !statement.importClause.isTypeOnly && statement.importClause.namedBindings;
       if (!named || !ts.isNamedImports(named)) continue;
