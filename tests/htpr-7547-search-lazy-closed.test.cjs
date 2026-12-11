@@ -8,9 +8,8 @@ const { JSDOM } = require('jsdom');
 const ts = require('typescript');
 
 const root = path.resolve(__dirname, '..');
-const flag = 'htpr-7547-search-lazy-closed';
 
-async function withSearch({ enabled, layout = true, mobile = true, delayed = false, loaded = true, hydrate = false, apple = false, suspendPanel = false, tab = 'search', importFailures = 0, shortcuts = false, pathname = '/search' }, check) {
+async function withSearch({ mobile = true, delayed = false, hydrate = false, apple = false, suspendPanel = false, tab = 'search', importFailures = 0, shortcuts = false, pathname = '/search' }, check) {
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/search' });
   const globals = ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT'].map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]);
   Object.assign(global, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
@@ -22,8 +21,6 @@ async function withSearch({ enabled, layout = true, mobile = true, delayed = fal
   let setCommandsState;
   let commandsState;
   let setArchived;
-  let setEnabled;
-  let setLoaded;
   let release;
   let released = false;
   const wait = new Promise((resolve) => { release = () => { released = true; resolve(); }; });
@@ -60,11 +57,8 @@ async function withSearch({ enabled, layout = true, mobile = true, delayed = fal
       };
     } },
     '@/utils/undoActions/helperFuncs': { cn: (...args) => args.filter((arg) => typeof arg === 'string').join(' ') },
-    '@/hooks/useFlag': { useFlag: (key) => key === flag ? loaded && enabled : layout, useFlagLoaded: () => loaded },
     'next/navigation': { useRouter: () => ({ push() {} }), useSearchParams: () => new URLSearchParams() },
     '@/lib/aiChatDisplayMode': { buildFullScreenChatPath: () => '/chat' },
-    '@/lib/flags/keys': new Proxy({}, { get: (_target, key) => key === 'HTPR_7547_SEARCH_LAZY_CLOSED_FLAG' ? flag : String(key) }),
-    '@/lib/flags/definitions/htpr-7547-search-lazy-closed': realModule('src/lib/flags/definitions/htpr-7547-search-lazy-closed.ts'),
     '@/lib/contexts/deviceContext': { useDeviceContext: () => apple },
     '@/lib/search/autocomplete': { highlightedSearchSnippet: () => [], highlightedTitle: (text) => [{ text, matched: false }] },
     '@/components/Labels/LabelWrapper': ({ children }) => children,
@@ -108,12 +102,6 @@ async function withSearch({ enabled, layout = true, mobile = true, delayed = fal
     mod._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText, filename);
     const SearchComp = mod.exports.default;
     function Page() {
-      const [value, update] = React.useState(enabled);
-      enabled = value;
-      setEnabled = update;
-      const [isLoaded, updateLoaded] = React.useState(loaded);
-      loaded = isLoaded;
-      setLoaded = updateLoaded;
       useCommandCenterShortcut(shortcuts ? 2343 : null, apple, pathname, false, false, () => setCommandsState((prev) => ({ show: !prev.show, mode: 0 })));
       return React.createElement(React.Suspense, { fallback: React.createElement('div', { id: 'outer-fallback' }, 'Search hidden') },
         React.createElement(SearchComp, { _searchTerm: 'QA', _includeArchived: false, currentUser: { id: 2343 } }));
@@ -142,8 +130,6 @@ async function withSearch({ enabled, layout = true, mobile = true, delayed = fal
       pressProxy: (key, extra = {}) => React.act(async () => document.getElementById('search-command-focus-proxy').dispatchEvent(new dom.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...extra }))),
       open: () => React.act(async () => setOpen(true)), close: () => React.act(async () => setOpen(false)),
       release: () => React.act(async () => release()),
-      loadFlag: () => React.act(async () => setLoaded(true)),
-      toggleFlag: (value) => React.act(async () => setEnabled(value)),
       updateArchived: (value) => React.act(async () => setArchived(value)),
       clickCommand: () => React.act(async () => document.getElementById('commands').click()),
     });
@@ -158,30 +144,22 @@ async function withSearch({ enabled, layout = true, mobile = true, delayed = fal
   }
 }
 
-test('closed commands are not imported with the flag on; search markup matches flag off', async () => {
-  for (const layout of [true, false]) {
-    for (const mobile of [true, false]) {
-      let baseline;
-      await withSearch({ enabled: false, layout, mobile }, async ({ imports, renders, markup }) => {
-        assert.equal(imports(), 1, 'flag off warms commands during startup (positive control)');
-        assert.equal(renders(), 0, 'closed command hooks are not mounted');
-        baseline = markup();
-        assert.match(baseline, /QASA-43/);
-      });
-      await withSearch({ enabled: true, layout, mobile }, async ({ imports, renders, markup, updateArchived }) => {
-        assert.equal(imports(), 0, 'closed commands must stay outside the initial search evaluation');
-        assert.equal(renders(), 0);
-        assert.equal(markup(), baseline);
-        await updateArchived(true);
-        assert.equal(imports(), 0, 'search updates must not warm the closed tool');
-        assert.equal(markup(), baseline);
-      });
-    }
+test('closed commands stay outside the initial search evaluation', async () => {
+  for (const mobile of [true, false]) {
+    await withSearch({ mobile }, async ({ imports, renders, markup, updateArchived }) => {
+      assert.equal(imports(), 0, 'closed commands must stay outside the initial search evaluation');
+      assert.equal(renders(), 0, 'closed command hooks are not mounted');
+      const baseline = markup();
+      assert.match(baseline, /QASA-43/);
+      await updateArchived(true);
+      assert.equal(imports(), 0, 'search updates must not warm the closed tool');
+      assert.equal(markup(), baseline);
+    });
   }
 });
 
 test('opening pending commands preserves results; loaded commands keep context and callbacks', async () => {
-  await withSearch({ enabled: true, delayed: true }, async ({ imports, markup, resultsMarkup, open, close, release, clickCommand, proxy, bufferedInput }) => {
+  await withSearch({ delayed: true }, async ({ imports, markup, resultsMarkup, open, close, release, clickCommand, proxy, bufferedInput }) => {
     const baseline = markup();
     const results = resultsMarkup();
     assert.equal(imports(), 0);
@@ -205,68 +183,20 @@ test('opening pending commands preserves results; loaded commands keep context a
   });
 });
 
-test('switching the flag off while closed warms commands without changing markup', async () => {
-  await withSearch({ enabled: true }, async ({ imports, markup, toggleFlag, open }) => {
-    const baseline = markup();
-    assert.equal(imports(), 0);
-    await toggleFlag(false);
-    assert.equal(imports(), 1);
-    assert.equal(markup(), baseline);
-    await open();
-    assert.match(markup(), /Archived: false/);
-  });
-});
-
-test('flag definition is an Everyone improvement with the requested release date', () => {
-  const filename = path.join(root, 'src/lib/flags/definitions/htpr-7547-search-lazy-closed.ts');
-  const mod = new Module(filename, module);
-  mod._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, filename);
-  const definition = mod.exports.default;
-  assert.equal(mod.exports.HTPR_7547_SEARCH_LAZY_CLOSED_FLAG, flag);
-  assert.equal(definition.key, flag);
-  assert.equal(definition.kind, 'improvement');
-  assert.equal(definition.defaultMode, 'EVERYONE');
-  assert.equal(definition.shippedOn, '2026-10-22');
-  assert.equal(definition.releaseRisk.risk, 'small');
-  assert.ok(definition.releaseRisk.reason);
-});
-
-test('unresolved flags do not accidentally import commands; opening remains available', async () => {
-  for (const enabled of [true, false]) {
-    await withSearch({ enabled, loaded: false }, async ({ imports, markup, loadFlag }) => {
-      const baseline = markup();
-      assert.equal(imports(), 0, 'the initial false flag value is not a resolved Off');
-      await loadFlag();
-      assert.equal(imports(), enabled ? 0 : 1);
-      assert.equal(markup(), baseline);
+test('closed search hydrates without changed markup', async () => {
+  for (const mobile of [true, false]) {
+    await withSearch({ mobile, hydrate: true }, async ({ markup, serverMarkup, hydrationErrors, imports }) => {
+      assert.equal(markup(), serverMarkup);
+      assert.deepEqual(hydrationErrors, []);
+      assert.equal(imports(), 0);
     });
-  }
-  await withSearch({ enabled: true, loaded: false }, async ({ imports, markup, open }) => {
-    await open();
-    assert.equal(imports(), 1, 'opening must not depend on flag API availability');
-    assert.match(markup(), /Archived: false/);
-  });
-});
-
-
-test('closed search hydrates without changed markup with flag on, off or unresolved', async () => {
-  for (const enabled of [true, false]) {
-    for (const loaded of [true, false]) {
-      for (const mobile of [true, false]) {
-        await withSearch({ enabled, loaded, mobile, hydrate: true }, async ({ markup, serverMarkup, hydrationErrors, imports }) => {
-          assert.equal(markup(), serverMarkup);
-          assert.deepEqual(hydrationErrors, []);
-          assert.equal(imports(), loaded && !enabled ? 1 : 0);
-        });
-      }
-    }
   }
 });
 
 test('pending cold opens preserve Escape and platform command shortcut dismissal', async () => {
   for (const apple of [true, false]) {
     for (const key of ['Escape', 'k']) {
-      await withSearch({ enabled: true, delayed: true, apple }, async ({ open, proxy, pressProxy, markup, release }) => {
+      await withSearch({ delayed: true, apple }, async ({ open, proxy, pressProxy, markup, release }) => {
         await open();
         assert.equal(document.activeElement, proxy());
         await pressProxy(key, key === 'k' ? (apple ? { metaKey: true } : { ctrlKey: true }) : {});
@@ -282,7 +212,7 @@ test('pending cold opens preserve Escape and platform command shortcut dismissal
 test('HTPR-7547 global Ctrl/Cmd+K closes a cold Search palette and a third chord reopens it', async () => {
   for (const apple of [true, false]) {
     for (const reopenBeforeRelease of [true, false]) {
-      await withSearch({ enabled: true, delayed: true, apple, shortcuts: true }, async ({ pressShortcut, proxy, imports, renders, markup, resultsMarkup, release }) => {
+      await withSearch({ delayed: true, apple, shortcuts: true }, async ({ pressShortcut, proxy, imports, renders, markup, resultsMarkup, release }) => {
         const baseline = resultsMarkup();
         await pressShortcut();
         assert.equal(imports(), 1);
@@ -317,7 +247,7 @@ test('HTPR-7547 global Ctrl/Cmd+K closes a cold Search palette and a third chord
 test('HTPR-7547 global single Ctrl/Cmd+K still opens and Escape closes before or after loading', async () => {
   for (const apple of [true, false]) {
     for (const releaseBeforeEscape of [true, false]) {
-      await withSearch({ enabled: true, delayed: true, apple, shortcuts: true }, async ({ pressShortcut, pressProxy, proxy, renders, markup, resultsMarkup, release }) => {
+      await withSearch({ delayed: true, apple, shortcuts: true }, async ({ pressShortcut, pressProxy, proxy, renders, markup, resultsMarkup, release }) => {
         const baseline = resultsMarkup();
         await pressShortcut();
         assert.ok(proxy());
@@ -338,12 +268,10 @@ test('HTPR-7547 global single Ctrl/Cmd+K still opens and Escape closes before or
 });
 
 
-test('HTPR-7547 global shortcut keeps existing behavior off, unresolved, on other routes and in Compose', async () => {
+test('HTPR-7547 global shortcut keeps existing behavior on other routes and in Compose', async () => {
   for (const options of [
-    { enabled: false },
-    { enabled: true, loaded: false },
-    { enabled: true, pathname: '/inbox' },
-    { enabled: true, initialKey: 'j' },
+    { pathname: '/inbox' },
+    { initialKey: 'j' },
   ]) {
     await withSearch({ ...options, delayed: true, shortcuts: true }, async ({ pressShortcut, proxy, paletteTab, release }) => {
       await pressShortcut(options.initialKey);
@@ -360,7 +288,7 @@ test('HTPR-7547 global shortcut keeps existing behavior off, unresolved, on othe
 
 
 test('suspending command panels cannot replace the outer search page', async () => {
-  await withSearch({ enabled: true, suspendPanel: true }, async ({ open, imports, renders, resultsMarkup, markup, release }) => {
+  await withSearch({ suspendPanel: true }, async ({ open, imports, renders, resultsMarkup, markup, release }) => {
     const baseline = resultsMarkup();
     await open();
     assert.equal(imports(), 1);
@@ -374,27 +302,23 @@ test('suspending command panels cannot replace the outer search page', async () 
 });
 
 
-test('HTPR-7547 pending Enter survives command loading in Search and Compose for every flag state', async () => {
-  for (const enabled of [true, false]) {
-    for (const loaded of [true, false]) {
-      for (const tab of ['search', 'compose']) {
-        await withSearch({ enabled, loaded, tab, delayed: true }, async ({ open, proxy, pressProxy, release, pendingEnter, bufferedInput }) => {
-          await open();
-          const text = tab === 'compose' ? 'first line\nsecond line' : 'archived';
-          proxy().value = text;
-          await pressProxy('Enter', { code: 'Enter' });
-          await release();
-          assert.equal(bufferedInput(), text, 'multiline Compose text must survive the proxy');
-          assert.equal(pendingEnter(), text, 'the mounted palette receives the Enter intent with its text');
-        });
-      }
-    }
+test('HTPR-7547 pending Enter survives command loading in Search and Compose', async () => {
+  for (const tab of ['search', 'compose']) {
+    await withSearch({ tab, delayed: true }, async ({ open, proxy, pressProxy, release, pendingEnter, bufferedInput }) => {
+      await open();
+      const text = tab === 'compose' ? 'first line\nsecond line' : 'archived';
+      proxy().value = text;
+      await pressProxy('Enter', { code: 'Enter' });
+      await release();
+      assert.equal(bufferedInput(), text, 'multiline Compose text must survive the proxy');
+      assert.equal(pendingEnter(), text, 'the mounted palette receives the Enter intent with its text');
+    });
   }
 });
 
 
 test('HTPR-7547 closing a pending Enter cancels it before the next open', async () => {
-  await withSearch({ enabled: true, delayed: true }, async ({ open, close, proxy, pressProxy, release, pendingEnter }) => {
+  await withSearch({ delayed: true }, async ({ open, close, proxy, pressProxy, release, pendingEnter }) => {
     await open();
     proxy().value = 'archived';
     await pressProxy('Enter', { code: 'Enter' });
@@ -408,7 +332,7 @@ test('HTPR-7547 closing a pending Enter cancels it before the next open', async 
 
 test('HTPR-7547 Shift+Enter and IME confirmation do not queue a submit', async () => {
   for (const extra of [{ shiftKey: true }, { isComposing: true }]) {
-    await withSearch({ enabled: true, tab: 'compose', delayed: true }, async ({ open, proxy, pressProxy, release, pendingEnter }) => {
+    await withSearch({ tab: 'compose', delayed: true }, async ({ open, proxy, pressProxy, release, pendingEnter }) => {
       await open();
       proxy().value = 'draft';
       await pressProxy('Enter', { code: 'Enter', ...extra });
@@ -421,7 +345,7 @@ test('HTPR-7547 Shift+Enter and IME confirmation do not queue a submit', async (
 
 test('HTPR-7547 editing pending proxy text cancels the queued Enter even when the original text returns', async () => {
   for (const tab of ['search', 'compose']) {
-    await withSearch({ enabled: true, tab, delayed: true }, async ({ open, proxy, pressProxy, release, pendingEnter, bufferedInput }) => {
+    await withSearch({ tab, delayed: true }, async ({ open, proxy, pressProxy, release, pendingEnter, bufferedInput }) => {
       await open();
       proxy().value = 'draft';
       await pressProxy('Enter', { code: 'Enter' });
@@ -439,37 +363,21 @@ test('HTPR-7547 editing pending proxy text cancels the queued Enter even when th
 });
 
 
-test('HTPR-7547 a failed command import closes a flag-enabled palette and reopening retries it', async () => {
-  for (const loaded of [true, false]) {
-    await withSearch({ enabled: true, loaded, delayed: true, importFailures: 1 }, async ({ open, close, proxy, pressProxy, release, imports, resultsMarkup, pendingEnter }) => {
-      const baseline = resultsMarkup();
-      await open();
-      proxy().value = 'draft';
-      await pressProxy('Enter', { code: 'Enter' });
-      await release();
-      assert.equal(imports(), 1);
-      assert.equal(proxy() === null, loaded, 'only a resolved On flag closes the palette after a failed import');
-      assert.equal(document.querySelector('[role="alert"]'), null, 'no new UI on a failed import');
-      assert.equal(resultsMarkup(), baseline, 'a failed tool import cannot hide search results');
-      if (!loaded) await close();
-      await open();
-      await release();
-      assert.equal(imports(), 2);
-      assert.ok(document.getElementById('commands'));
-      assert.equal(pendingEnter(), undefined, 'the closed draft does not submit on reopen');
-    });
-  }
-});
-
-
-test('HTPR-7547 failed background warmup stays invisible and opening retries the import', async () => {
-  await withSearch({ enabled: false, importFailures: 1 }, async ({ open, imports, markup }) => {
-    assert.equal(imports(), 1);
-    assert.equal(document.querySelector('[role="alert"]'), null);
-    assert.match(markup(), /QASA-43/);
+test('HTPR-7547 a failed command import closes the palette and reopening retries it', async () => {
+  await withSearch({ delayed: true, importFailures: 1 }, async ({ open, proxy, pressProxy, release, imports, resultsMarkup, pendingEnter }) => {
+    const baseline = resultsMarkup();
     await open();
+    proxy().value = 'draft';
+    await pressProxy('Enter', { code: 'Enter' });
+    await release();
+    assert.equal(imports(), 1);
+    assert.equal(proxy(), null, 'a failed import always closes the palette');
+    assert.equal(document.querySelector('[role="alert"]'), null, 'no new UI on a failed import');
+    assert.equal(resultsMarkup(), baseline, 'a failed tool import cannot hide search results');
+    await open();
+    await release();
     assert.equal(imports(), 2);
     assert.ok(document.getElementById('commands'));
-    assert.equal(document.querySelector('[role="alert"]'), null);
+    assert.equal(pendingEnter(), undefined, 'the closed draft does not submit on reopen');
   });
 });

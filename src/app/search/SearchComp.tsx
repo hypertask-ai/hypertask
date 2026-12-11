@@ -7,7 +7,6 @@ import { searchConfig } from "@/lib/configs/search.config";
 import { useSearch } from "@/hooks/Search/useSearch";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import { Fragment, RefObject, Suspense, startTransition, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useFlag, useFlagLoaded } from "@/hooks/useFlag";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { useRouter, useSearchParams } from "next/navigation";
 import { buildFullScreenChatPath } from "@/lib/aiChatDisplayMode";
@@ -22,7 +21,6 @@ import SearchChipsInput from "./SearchChipsInput";
 import "./search-autocomplete.css";
 import type { CommandFocusProxy } from "@/components/commandTypes";
 import type { ServerStartedSearch } from "@/lib/search/serverStartedSearch";
-import { HTPR_7547_SEARCH_LAZY_CLOSED_FLAG } from "@/lib/flags/keys";
 
 interface IProps {
   _searchTerm: string;
@@ -46,8 +44,6 @@ const SearchComp = ({
   searchOnce = false,
 }: IProps) => {
   const router = useRouter();
-  const lazyClosedCommands = useFlag(HTPR_7547_SEARCH_LAZY_CLOSED_FLAG);
-  const lazyClosedCommandsLoaded = useFlagLoaded(HTPR_7547_SEARCH_LAZY_CLOSED_FLAG);
   const [HypertasksCommands, setCommands] = useState<typeof import("@/components/commands").default>();
   const commandFocusProxy = useRef<CommandFocusProxy>({ current: null, compose: true }).current;
   const setShowCommands = useSetRecoilState(showCommandsAtom);
@@ -87,17 +83,17 @@ const SearchComp = ({
     setIncludeArchivedResults,
   } = useSearch(searchTerm, _initialTabIndex, _includeArchived, _fromProject, serverStartedSearch, searchOnce);
   const loadCommands = () => {
-    if (HypertasksCommands || (!showCommands.show && !lazyClosedCommandsLoaded)) return;
+    if (HypertasksCommands) return;
     let cancelled = false;
     void import("@/components/commands").then(({ default: Commands }) => {
       if (!cancelled) startTransition(() => setCommands(() => Commands));
     }).catch(() => {
-      if (!cancelled && lazyClosedCommands) setShowCommands((prev) => prev.show ? { ...prev, show: false } : prev);
+      if (!cancelled) setShowCommands((prev) => prev.show ? { ...prev, show: false } : prev);
     });
     return () => { cancelled = true; };
   };
-  useEffect(lazyClosedCommands && !showCommands.show ? () => {} : loadCommands,
-    [HypertasksCommands, showCommands.show, lazyClosedCommands, lazyClosedCommandsLoaded]);
+  useEffect((!showCommands.show) ? () => {} : loadCommands,
+    [HypertasksCommands, showCommands.show]);
   useLayoutEffect(() => {
     if (showCommands.show && !HypertasksCommands) {
       commandFocusProxy.current?.focus({ preventScroll: true });

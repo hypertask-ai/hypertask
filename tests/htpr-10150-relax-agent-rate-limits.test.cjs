@@ -9,8 +9,6 @@ before(() => { Date.now = () => 1_770_000_010_000 })
 after(() => { Date.now = realDateNow })
 
 const relaxedFlagKey = 'htpr-10150-relaxed-mcp-rate-limits'
-const skipUpstashFlagKey = 'htpr-8978-agent-upstash-skip'
-const exactCountFlagKey = 'htpr-7462-mcp-ratelimit-exact-count'
 
 function counterRedis(ttlSeconds = 42) {
   const store = new Map()
@@ -35,20 +33,14 @@ const agentToken = tokenFor({ userId: 6, agentId: 'agent-10150' })
 const agentCtx = { user: { id: 6, email: 'owner@example.com' }, agentId: 'agent-10150', teamScope: null }
 const humanCtx = { user: { id: 6, email: 'owner@example.com' }, agentId: null, teamScope: null }
 
-function rateLimitHarness({ flagOn, skipFlag = false, redis = counterRedis() } = {}) {
+function rateLimitHarness({ flagOn, redis = counterRedis() } = {}) {
   const flags = { on: flagOn }
   const rate = loadModule('src/lib/mcp/auth/rateLimit.ts', {
     '@/lib/flags/keys': {
       HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG: relaxedFlagKey,
-      HTPR_7462_MCP_RATELIMIT_EXACT_COUNT_FLAG: exactCountFlagKey,
-      HTPR_8978_AGENT_UPSTASH_SKIP_FLAG: skipUpstashFlagKey,
     },
     '@/lib/flags': {
       isFeatureEnabled: async (key, userId) => {
-        if (key === skipUpstashFlagKey) {
-          assert.equal(userId, 6)
-          return skipFlag
-        }
         assert.equal(key, relaxedFlagKey)
         assert.equal(userId, 6)
         return flags.on
@@ -132,7 +124,7 @@ test('an agent token keeps the 600 ceiling with the flag off', async () => {
 test('an authenticated agent token keeps its counter when the local agent map is full', async () => {
   process.env.MCP_AGENT_RATE_LIMIT_PER_MINUTE = '3'
   try {
-    const h = rateLimitHarness({ flagOn: false, skipFlag: true })
+    const h = rateLimitHarness({ flagOn: false })
     for (let index = 0; index < 1000; index++) {
       assert.equal(await h.call(tokenFor({ userId: 6, agentId: `filler-${index}` }), null), null)
     }

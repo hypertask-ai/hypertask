@@ -58,7 +58,6 @@ function globalShortcut() {
     react: { useEffect: (effect) => effect() },
     "@/lib/constants/commandCenterShortcut": load("src/lib/constants/commandCenterShortcut.ts"),
     "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/keys": { HTPR_7547_SEARCH_LAZY_CLOSED_FLAG: "a" },
     "@/lib/state": { useSetRecoilState: () => (value) => calls.push(["palette", value]) },
     "@/store": { showCommandsAtom: "commands" },
     "@/models/enums": { CommandMode: { Command: "command" } },

@@ -87,7 +87,6 @@ function harness({ switches = {}, saved = {}, user = { id: 7 }, path: initialPat
   const route = { path: initialPath };
   const flags = {
     "htpr-7650-ai-chat-open-switches": true,
-    "htpr-8038-chat-opener-ready": true,
     "htpr-7530-keep-ai-chat-closed": true,
     "htpr-7983-free-mode-signup": true,
   };

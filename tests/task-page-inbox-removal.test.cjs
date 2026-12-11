@@ -170,12 +170,11 @@ function makeFlow(t, initialTask, currentTask, playlist = [task], { flags = new 
   }).default();
   const useArchive = loadModule("src/hooks/Task Detail/useArchiveAndNavigate.ts", {
     "@/hooks/useFlag": { useFlag: (key) => flags.has(key) },
-    "@/lib/flags/keys": { HTPR_7311_DECISION_COMMENT_LINK_FLAG: "htpr-7311-decision-comment-link" },
     "@/lib/flags/definitions/htpr-7840-blocked-inbox-archive": {
       HTPR_7840_BLOCKED_INBOX_ARCHIVE_FLAG: "htpr-7840-blocked-inbox-archive",
     },
     "@/lib/inboxDecisions": { withDecisionCommentAnchor: (href, _commentId, enabled) => {
-      assert.equal(enabled, false, "Decisions comment links remain off in this harness");
+      assert.equal(enabled, true, "Decisions comment links stay on in an inbox flow");
       return href;
     } },
     "../Inbox/useGetNotifications": { inboxDataQueryKey: () => key },

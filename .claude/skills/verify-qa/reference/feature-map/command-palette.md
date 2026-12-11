@@ -19,7 +19,7 @@
 - `ctrlj-waits-for-flags` Ctrl+J or Cmd+J on a board section never opens the legacy New Task page before the compose writer is ready. The capture hook owns the chord, and pressing it twice still opens Compose (`src/hooks/Homepage/useSections.ts`, `htpr-7585-ctrlj-waits-for-flags` retired in Bulk Sweep 16; always on).
 - `ctrlj-sidebar-on-empty-task` Ctrl+J on an empty task opens the AI sidebar for that task. It does not open New Task (flag retired; always on).
 - `ctrlj-instant-row-highlight` Rows in `src/components/Modals/commands/HTC/CommandList.tsx` animate colour only, so arrow-key and hover moves switch instantly with no size or position tween. With the OS reduce-motion setting on, the highlight does not fade at all.
-- `search-lazy-closed` With `htpr-7547-search-lazy-closed` on, the Search page loads the closed command palette only when you open it. Search results stay the same.
+- `search-lazy-closed` The Search page loads the closed command palette only when you open it. Search results stay the same (`htpr-7547-search-lazy-closed` retired; always on).
 - `ctrlj-skill-menu` With `htpr-7656-ctrlj-skill-menu` on, typing `/` in New Task opens the skill picker (`htpr-7312-ctrlj-skills` retired; always on). Arrow keys move, Enter or Tab inserts the skill, and Escape closes the picker.
 - `ctrlj-mentions` Typing `@` in New Task opens a picker of board people and agents, on desktop and on a phone, and Add context opens it too. It reuses the shared `MentionListRows` from `src/components/AI_CHAT/MentionListComp.tsx` and lives in `src/components/Modals/commands/HTC/useComposeMentionMenu.tsx`. Arrow keys skip the People and Agents headings, Enter or Tab inserts `@Name`, Escape closes, and a phone tap picks the row under the finger. A picked mention reaches the created ticket as a clickable mention span, never as plain text.
 - `ctrlj-composer-keys` With `htpr-8260-ctrlj-composer-keys` on, New Task puts the microphone beside a Create button, spells each footer key as words, and shows a Dictation pill while it listens. The plus-composer layout replaces this row on desktop.
@@ -163,7 +163,7 @@ Open a task whose title is "New Task" or empty and whose description has no text
 
 ### Search loads the palette late
 
-Turn `htpr-7547-search-lazy-closed` on. Open the Search page and do not open the palette. Search results must still list matches. Press Ctrl+K. The palette must open, and a failed palette load must close it again. Turn the flag off, reload Search, and confirm results still match the same query.
+Open the Search page and do not open the palette. Search results must still list matches. Press Ctrl+K. The palette must open, and a failed palette load must close it again (`htpr-7547-search-lazy-closed` retired; always on).
 
 ### Skill picker
 

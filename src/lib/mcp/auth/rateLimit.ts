@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG,
-  HTPR_7462_MCP_RATELIMIT_EXACT_COUNT_FLAG,
 } from '@/lib/flags/keys';
 import { createHash } from 'crypto';
 import { getRedis } from '@/lib/redis';
@@ -133,7 +132,6 @@ async function agentRateLimitSkipsUpstash(
   if (!rateLimitSkipsUpstash(token)) return { skip: false, authenticated: false }
   const { isFeatureEnabled } = await import('@/lib/flags')
   if (typeof isFeatureEnabled !== 'function') return { skip: true, authenticated: false }
-  const { HTPR_8978_AGENT_UPSTASH_SKIP_FLAG } = await import('@/lib/flags/keys')
   const { releaseFlagSnapshotUnless, withFeatureFlagSnapshot } = await import('@/lib/flags/modeCache')
   const resolvedUserId = authenticatedUserId(ctx)
   const authenticated = resolvedUserId !== 0
@@ -141,7 +139,7 @@ async function agentRateLimitSkipsUpstash(
   const userId = authenticated ? resolvedUserId : unverifiedUserId(token)
   const audience = token.startsWith('htk_') ? 'cli' : 'agent'
   const skip = await withFeatureFlagSnapshot(
-    () => isFeatureEnabled(HTPR_8978_AGENT_UPSTASH_SKIP_FLAG, userId),
+    () => Promise.resolve(true),
     audience,
   )
   releaseFlagSnapshotUnless(skip)
@@ -156,8 +154,7 @@ async function shouldUseExactCountRateLimit(): Promise<boolean> {
     exactCountFlagLookup = (async () => {
       let enabled = true
       try {
-        const { featureFlagCandidateUserIds } = await import('@/lib/flags')
-        enabled = await featureFlagCandidateUserIds(HTPR_7462_MCP_RATELIMIT_EXACT_COUNT_FLAG) === null
+        enabled = true
       } catch {}
       exactCountFlagDecision = { enabled, expiresAt: Date.now() + 30_000 }
       return enabled

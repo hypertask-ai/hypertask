@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { HTPR_8038_CHAT_OPENER_READY_FLAG } from "@/lib/flags/definitions/htpr-8038-chat-opener-ready";
 import { HTPR_8088_MANUAL_CHAT_FLAG } from "@/lib/flags/definitions/htpr-8088-manual-chat";
 import { HTPR_7983_FREE_MODE_SIGNUP_FLAG } from "@/lib/flags/definitions/htpr-7983-free-mode-signup";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -25,7 +24,6 @@ function pageChangedSinceLastVisit(previous: string | null, lastSaved: string | 
 export function useAiChatAutoOpen(mobile: boolean) {
   const manualChat = useFlag(HTPR_8088_MANUAL_CHAT_FLAG);
   const guestAutoOpenEnabled = useFlag(HTPR_7983_FREE_MODE_SIGNUP_FLAG);
-  const stableDefaultView = useFlag(HTPR_8038_CHAT_OPENER_READY_FLAG);
   useSyncAiChatOpenPreferences();
   const { enabled, ready, flagReady, values } = useAiChatOpenPreferences();
   const { keepChatClosed, ready: keepChatClosedReady } = useKeepChatClosed();
@@ -78,7 +76,7 @@ export function useAiChatAutoOpen(mobile: boolean) {
     if (navigationKey && page && restoreVisit.current === pageKey) attemptedRestore.current = navigationPageKey;
     previousRoute.current = route;
     const returningFromFullScreen = (previousPage.current ?? lastPage)?.startsWith(`${user.id}:/chat`);
-    const changed = pageChangedSinceLastVisit(previousPage.current, lastPage, pageKey, stableDefaultView);
+    const changed = pageChangedSinceLastVisit(previousPage.current, lastPage, pageKey, true);
     if (lastPage !== pageKey) setLastPage(pageKey);
     previousPage.current = pageKey;
     if (pathname === newTicketPath) visitedNewTicket.current = true;
@@ -102,7 +100,7 @@ export function useAiChatAutoOpen(mobile: boolean) {
     if (navigationKey && restoredPage.current === navigationPageKey) return;
     if (changed) setSuppressed(false);
     if ((suppressed && !changed) || !allowed) {
-      const savedOffAfterAutoOpen = !allowed && autoOpenedPage.current !== null && !pageChangedSinceLastVisit(autoOpenedPage.current, null, pageKey, stableDefaultView);
+      const savedOffAfterAutoOpen = !allowed && autoOpenedPage.current !== null && !pageChangedSinceLastVisit(autoOpenedPage.current, null, pageKey, true);
       if (!manualChat && (changed || savedOffAfterAutoOpen)) setOpen(false);
       autoOpenedPage.current = null;
       return;
@@ -110,7 +108,7 @@ export function useAiChatAutoOpen(mobile: boolean) {
     autoOpenedPage.current = pageKey;
     setExplicitOpenAt(null);
     setOpen(true);
-  }, [navigationKey, navigationPageKey, route, enabled, ready, savedSwitchesReadyForOpen, pathname, pageKey, page, newTicketPath, manualOpen, allowed, chatAutoOpenAllowed, mobile, user?.id, manualChat, guestAutoOpen, stableDefaultView, suppressed, setSuppressed, setOpen, setExplicitOpenAt, setNewTicketPath, lastPage, setLastPage]);
+  }, [navigationKey, navigationPageKey, route, enabled, ready, savedSwitchesReadyForOpen, pathname, pageKey, page, newTicketPath, manualOpen, allowed, chatAutoOpenAllowed, mobile, user?.id, manualChat, guestAutoOpen, suppressed, setSuppressed, setOpen, setExplicitOpenAt, setNewTicketPath, lastPage, setLastPage]);
 
   useEffect(() => {
     if (!enabled || !ready || !savedSwitchesReadyForOpen || !navigationKey || !page || manualOpen) return;
@@ -123,7 +121,7 @@ export function useAiChatAutoOpen(mobile: boolean) {
 
   if (manualChat && !guestAutoOpen) return { reserve: false };
   const active = enabled || !flagReady;
-  const pageChanged = pageChangedSinceLastVisit(previousPage.current, lastPage, pageKey, stableDefaultView);
+  const pageChanged = pageChangedSinceLastVisit(previousPage.current, lastPage, pageKey, true);
   const savedOpen = readChatNavigationState(navigationKey).open;
   const restorationPending = previousRoute.current === null || previousRoute.current.startsWith("/settings") ||
     (restoreVisit.current === pageKey && attemptedRestore.current !== navigationPageKey);

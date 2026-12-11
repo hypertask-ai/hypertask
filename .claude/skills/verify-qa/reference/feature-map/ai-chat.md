@@ -501,12 +501,11 @@ session holds one reply at a time, so a second send in the same chat waits
 
 ### Opening while chat starts
 
-With `htpr-8038-chat-opener-ready` enabled, delay application JavaScript
-and inspect the existing desktop Open and phone AI buttons. They must be
+With application JavaScript delayed, inspect the existing desktop Open and phone AI buttons. They must be
 disabled and busy before their handlers attach, without moving. Release
 JavaScript; the first accepted click must open chat and its scope picker.
-A known Off flag preserves the legacy server button. Unknown flag state
-uses the safe loading state until the handler attaches.
+Unknown startup state uses the safe loading state until the handler attaches
+(`htpr-8038-chat-opener-ready` retired; always on).
 If startup adds `view=default` to the same board URL after Open, chat must
 stay open, including when automatic board opening is off. A different board
 or a genuinely different view retains its existing automatic-opening policy.

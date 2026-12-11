@@ -88,7 +88,6 @@ test("the search screen keeps one landmark, its heading and steady-width split c
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
     "next/navigation": { useRouter: () => ({ push() {}, replace() {} }), useSearchParams: () => new URLSearchParams("") },
     "@/lib/aiChatDisplayMode": { buildFullScreenChatPath: () => "/chat" },
-    "@/lib/flags/keys": { HTPR_7547_SEARCH_LAZY_CLOSED_FLAG: "htpr-7547-search-lazy-closed" },
     "@/lib/search/autocomplete": { highlightedSearchSnippet: () => [], highlightedTitle: () => null },
     "@/components/Labels/LabelWrapper": { default: ({ children }) => children },
     "@/lib/state": { useRecoilValue: () => false, useSetRecoilState: () => () => {} },

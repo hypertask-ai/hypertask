@@ -7,7 +7,6 @@ const ts = require("typescript");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const FLAG = "htpr-7311-decision-comment-link";
 const PARALLEL_FLAG = "htpr-9938-cold-ssr-parallel-db";
 const inboxFile = "src/components/notifications/inboxSplit/index.tsx";
 const navigationFile = "src/hooks/Task Detail/useArchiveAndNavigate.ts";
@@ -123,8 +122,8 @@ test("server scopes mentions to any viewer, ignores agent replies, and uses only
   assert.deepEqual(calls, []);
 });
 
-for (const enabled of [true, false]) {
-  test(`the Decisions response includes question ids only with the flag on (enabled: ${enabled})`, async () => {
+for (const parallelReads of [true, false]) {
+  test(`the Decisions response always carries question ids (parallel reads: ${parallelReads})`, async () => {
     const untouched = { id: "3", taskId: 2 };
     const original = { status: 200, json: { notifications: [{ id: "1", taskId: 1 }, { id: "2", taskId: 1 }, untouched] } };
     const { default: getAll } = loadTsModule("src/utils/controllers/notifications/getAllWithDecisions.ts", {
@@ -134,24 +133,16 @@ for (const enabled of [true, false]) {
       "@/utils/controllers/notifications/decisionTasks": { getDecisionComments: async () => new Map([[1, question(30, 15)]]) },
       "@/utils/helperFunctions/helperFunctions": { getInboxTabs: (rows) => rows.filter((row) => row.isDecision) },
       "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-        if (key === PARALLEL_FLAG) return false;
-        assert.equal(key, FLAG);
+        assert.equal(key, PARALLEL_FLAG);
         assert.equal(userId, 42);
-        return enabled;
+        return parallelReads;
       } },
-      "@/lib/flags/keys": { HTPR_7311_DECISION_COMMENT_LINK_FLAG: FLAG, HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG: PARALLEL_FLAG },
+      "@/lib/flags/keys": { HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG: PARALLEL_FLAG },
     });
     const result = await getAll("42");
-    const expectedDecisions = original.json.notifications.slice(0, 2).map((row) => ({
-      ...row, isDecision: true, ...(enabled ? { decisionCommentId: 30 } : {}),
-    }));
+    const expectedDecisions = original.json.notifications.slice(0, 2).map((row) => ({ ...row, isDecision: true, decisionCommentId: 30 }));
     assert.deepEqual(result.json.notifications, [...expectedDecisions, untouched]);
     assert.deepEqual(result.json.structuredData, expectedDecisions);
-    if (!enabled) {
-      for (const row of [...result.json.notifications, ...result.json.structuredData]) {
-        assert.equal(Object.hasOwn(row, "decisionCommentId"), false);
-      }
-    }
     assert.equal(result.json.notifications[2], untouched);
     assert.equal(original.json.notifications[0].decisionCommentId, undefined);
   });
@@ -162,16 +153,18 @@ const notification = (overrides = {}) => ({
   task: { id: 1, projectId: 15, uniqueIndex: 7311 }, decisionCommentId: 30, ...overrides,
 });
 
-function createInboxHarness(enabled, split, rows = [notification()], disableInboxFlow = false, inboxVisibleOrder = false) {
+function createInboxHarness(split, rows = [notification()], disableInboxFlow = false, inboxVisibleOrder = false) {
   const calls = [];
   let playlist;
   const tree = sourceTree(inboxFile);
-  const decisionGate = findNode(tree, (node) => ts.isIfStatement(node) && node.expression.getText(tree) === "decisionCommentLinkEnabled");
-  assert.ok(decisionGate);
+  const decisionAssignment = findNode(tree, (node) => ts.isBinaryExpression(node)
+    && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
+    && node.left.getText(tree) === "decisionCommentLinks");
+  assert.ok(decisionAssignment);
   const environment = {
     inboxConfig, withDecisionCommentAnchor, buildInboxTasksPlaylist, selectedSplit: split,
     inboxVisibleOrder, snapshot: null, rankedSplit: false,
-    decisionCommentLinks: evaluate(`(() => { let decisionCommentLinks = ${expression(inboxFile, "decisionCommentLinks")}; ${decisionGate.getText(tree)} return decisionCommentLinks; })()`, { decisionCommentLinkEnabled: enabled, selectedSplit: split, decisionsSplitName }),
+    decisionCommentLinks: evaluate(decisionAssignment.right.getText(tree), { selectedSplit: split, decisionsSplitName }),
     disableInboxFlow, disableNotificationSideEffects: true,
     _notifications: rows, selectedKeyboardRow: { item: { kind: "notification", notification: rows[0] } },
     setTasksPlayList: (value) => { playlist = value; },
@@ -189,30 +182,30 @@ test("Decisions click and keyboard open anchor the question with cached opens", 
   {
     for (const clicked of [true, false]) {
       const row = notification({ type: "Mentioned", commentId: 99 });
-      const harness = createInboxHarness(true, "Decisions", [row]);
+      const harness = createInboxHarness("Decisions", [row]);
       await harness.open("view", clicked ? row : null);
       assert.deepEqual(harness.calls, ["/detail/project-15/7311?inboxFlow=true#comment-30"]);
       assert.equal(harness.playlist()[0].decisionCommentId, 30);
     }
   }
-  const reply = createInboxHarness(true, "Decisions");
+  const reply = createInboxHarness("Decisions");
   await reply.open("reply", notification());
   assert.deepEqual(reply.calls, ["/detail/project-15/7311?inboxFlow=true&reply=true#comment-30"]);
 });
 
-test("flag off and every other split keep byte-identical open URLs and playlists", async () => {
-  for (const [enabled, split] of [[false, "Decisions"], [true, "Important"], [true, "Updates"], [true, "@Mentions"], [true, "Agents"], [true, "Stale"], [true, "Reactions"]]) {
+test("every split other than Decisions keeps byte-identical open URLs and playlists", async () => {
+  for (const split of ["Important", "Updates", "@Mentions", "Agents", "Stale", "Reactions"]) {
     {
       for (const clicked of [true, false]) {
         const row = notification();
-        const harness = createInboxHarness(enabled, split, [row]);
+        const harness = createInboxHarness(split, [row]);
         await harness.open("view", clicked ? row : null);
         assert.deepEqual(harness.calls, ["/detail/project-15/7311?inboxFlow=true"]);
         assert.deepEqual(harness.playlist(), [{ projectId: 15, uniqueIndex: 7311, notification: row }]);
       }
     }
     const mentioned = notification({ type: "Mentioned", commentId: 99 });
-    const harness = createInboxHarness(enabled, split, [mentioned]);
+    const harness = createInboxHarness(split, [mentioned]);
     await harness.open("view", mentioned);
     assert.deepEqual(harness.calls, ["/detail/project-15/7311?inboxFlow=true#comment-99"]);
   }
@@ -221,15 +214,15 @@ test("flag off and every other split keep byte-identical open URLs and playlists
 test("a mouse click on an inbox row keeps the inbox flow so sending a comment moves to the next message", async () => {
   for (const [mode, suffix] of [["view", ""], ["reply", "&reply=true"], ["audio", "&audio=true"]]) {
     const row = notification({ decisionCommentId: undefined });
-    const clicked = createInboxHarness(false, "Important", [row, notification({ id: "2", taskId: 2, task: { id: 2, projectId: 15, uniqueIndex: 7312 } })]);
+    const clicked = createInboxHarness("Important", [row, notification({ id: "2", taskId: 2, task: { id: 2, projectId: 15, uniqueIndex: 7312 } })]);
     await clicked.open(mode, row);
-    const keyboard = createInboxHarness(false, "Important", [row]);
+    const keyboard = createInboxHarness("Important", [row]);
     await keyboard.open(mode, null);
     assert.deepEqual(clicked.calls, [`/detail/project-15/7311?inboxFlow=true${suffix}`]);
     assert.deepEqual(clicked.calls, keyboard.calls, "click and Enter open the same address");
     assert.deepEqual(clicked.playlist().map((item) => item.uniqueIndex), [7311, 7312]);
   }
-  const optedOut = createInboxHarness(false, "Important", [notification({ decisionCommentId: undefined })], true);
+  const optedOut = createInboxHarness("Important", [notification({ decisionCommentId: undefined })], true);
   await optedOut.open("view", notification({ decisionCommentId: undefined }));
   assert.deepEqual(optedOut.calls, ["/detail/project-15/7311"], "still allowed: callers that disable the inbox flow keep a plain address");
 });
@@ -238,12 +231,10 @@ test("the row Link href uses the same anchor for ordinary and modified clicks", 
   const tree = sourceTree(inboxFile);
   const href = findNode(tree, (node) => ts.isJsxAttribute(node) && node.name.text === "href" && node.initializer?.expression?.getText(tree).includes("inboxConfig.urls.taskDetail"));
   assert.ok(href);
-  for (const enabled of [true, false]) {
-    const harness = createInboxHarness(enabled, "Decisions");
-    const url = evaluate(href.initializer.expression.getText(tree), { ...harness.environment, notification: notification(), mentionedQueryParam: "" });
-    assert.equal(url, `/detail/project-15/7311?inboxFlow=true&split=Decisions${enabled ? "#comment-30" : ""}`);
-  }
-  const mentionHarness = createInboxHarness(false, "Important");
+  const harness = createInboxHarness("Decisions");
+  const url = evaluate(href.initializer.expression.getText(tree), { ...harness.environment, notification: notification(), mentionedQueryParam: "" });
+  assert.equal(url, "/detail/project-15/7311?inboxFlow=true&split=Decisions#comment-30");
+  const mentionHarness = createInboxHarness("Important");
   const mentionUrl = evaluate(href.initializer.expression.getText(tree), { ...mentionHarness.environment, notification: notification(), mentionedQueryParam: "#comment-5" });
   assert.equal(mentionUrl, "/detail/project-15/7311?inboxFlow=true&split=Important#comment-5", "HTPR-7680: the split stays in the query and the mention anchor stays last");
   const source = read(inboxFile);
@@ -251,12 +242,12 @@ test("the row Link href uses the same anchor for ordinary and modified clicks", 
   assert.match(source, /KeyCodes\.ENTER[\s\S]*?openTask\("view"\)/);
 });
 
-function createNextHarness(enabled, playlist, flow = "true", missingCurrent = false) {
+function createNextHarness(playlist, flow = "true", missingCurrent = false) {
   const calls = [];
   const environment = {
     ...archiveNavigation, withDecisionCommentAnchor,
     tasksPlayList: playlist, currentItemInTasksPlaylist: { projectId: 15, uniqueIndex: missingCurrent ? 999 : 7311 },
-    currentTask: { id: 1, projectId: 15 }, decisionCommentLinkEnabled: enabled,
+    currentTask: { id: 1, projectId: 15 },
     searchParams: new URLSearchParams(flow ? `inboxFlow=${flow}` : ""),
     moveIdxDown: () => {}, moveIdxUp: () => {}, onGoback: () => calls.push("back"),
     navigate: (mode, href) => calls.push(href),
@@ -270,20 +261,18 @@ function createNextHarness(enabled, playlist, flow = "true", missingCurrent = fa
 
 test("Inbox Next, missing-current Next, and previous opens carry only Decisions playlist anchors", () => {
   const playlist = [{ projectId: 15, uniqueIndex: 7311, decisionCommentId: 30 }, { projectId: 15, uniqueIndex: 7312, decisionCommentId: 40 }];
-  for (const enabled of [true, false]) {
-    const harness = createNextHarness(enabled, playlist);
-    harness.next(false, true);
-    assert.deepEqual(harness.calls, [`/detail/project-15/7312?inboxFlow=true${enabled ? "#comment-40" : ""}`]);
-    harness.previous(true, true, "true");
-    assert.equal(harness.calls[1], `/detail/project-15/7311?inboxFlow=true${enabled ? "#comment-30" : ""}`);
-    const missing = createNextHarness(enabled, playlist, "true", true);
-    missing.next(false, true);
-    assert.deepEqual(missing.calls, [`/detail/project-15/7311?inboxFlow=true${enabled ? "#comment-30" : ""}`]);
-  }
-  const otherSplit = createNextHarness(true, playlist.map(({ decisionCommentId, ...item }) => item));
+  const harness = createNextHarness(playlist);
+  harness.next(false, true);
+  assert.deepEqual(harness.calls, ["/detail/project-15/7312?inboxFlow=true#comment-40"]);
+  harness.previous(true, true, "true");
+  assert.equal(harness.calls[1], "/detail/project-15/7311?inboxFlow=true#comment-30");
+  const missing = createNextHarness(playlist, "true", true);
+  missing.next(false, true);
+  assert.deepEqual(missing.calls, ["/detail/project-15/7311?inboxFlow=true#comment-30"]);
+  const otherSplit = createNextHarness(playlist.map(({ decisionCommentId, ...item }) => item));
   otherSplit.next(false, true);
   assert.deepEqual(otherSplit.calls, ["/detail/project-15/7312?inboxFlow=true"]);
-  const nonInbox = createNextHarness(true, playlist, "");
+  const nonInbox = createNextHarness(playlist, "");
   nonInbox.next(false, true);
   assert.deepEqual(nonInbox.calls, ["/detail/project-15/7312"]);
 });
@@ -296,20 +285,6 @@ test("anchor helper preserves existing URLs off, uses the established comment ha
   assert.equal(withDecisionCommentAnchor(plain, undefined, true), plain);
 });
 
-test("flag is a low-risk feature on for Everyone and runtime gates cover both changed UI files", () => {
-  const flag = loadTsModule("src/lib/flags/definitions/htpr-7311-decision-comment-link.ts");
-  assert.equal(flag.HTPR_7311_DECISION_COMMENT_LINK_FLAG, FLAG);
-  assert.equal(flag.default.key, FLAG);
-  assert.equal(flag.default.kind, "feature");
-  assert.equal(flag.default.defaultMode, "EVERYONE");
-  assert.equal(flag.default.releaseRisk.risk, "small");
-  assert.ok(flag.default.releaseRisk.reason);
-  for (const file of [inboxFile, navigationFile]) {
-    assert.match(read(file), /useFlag\(HTPR_7311_DECISION_COMMENT_LINK_FLAG\)/);
-  }
-  assert.match(read(".claude/skills/verify-qa/reference/feature-map/inbox.md"), /htpr-7311-decision-comment-link/);
-});
-
 test("click and reply opens queue blocked tickets in visible order only while the bugfix flag is on", async () => {
   const rows = [3, 2, 1, 5, 4].map((uniqueIndex) => notification({
     id: String(uniqueIndex <= 3 ? -uniqueIndex : uniqueIndex),
@@ -320,7 +295,7 @@ test("click and reply opens queue blocked tickets in visible order only while th
   }));
   for (const enabled of [true]) {
     for (const clicked of [false, true]) {
-      const harness = createInboxHarness(false, "Important", rows, false, enabled);
+      const harness = createInboxHarness("Important", rows, false, enabled);
       await harness.open(clicked ? "view" : "reply", clicked ? rows[2] : null);
       assert.deepEqual(harness.playlist().map((item) => item.uniqueIndex), enabled ? [1, 2, 3, 4, 5] : [3, 2, 1, 5, 4]);
     }

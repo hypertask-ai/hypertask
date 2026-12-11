@@ -1,7 +1,5 @@
 import { useEffect } from "react";
 import { isCommandCenterShortcut, isComposePaletteShortcut } from "@/lib/constants/commandCenterShortcut";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7547_SEARCH_LAZY_CLOSED_FLAG } from "@/lib/flags/keys";
 import { useSetRecoilState } from "@/lib/state";
 import { showCommandsAtom } from "@/store";
 import { CommandMode } from "@/models/enums";
@@ -14,7 +12,6 @@ export function useCommandCenterShortcut(
   showEmailVerificationModal: boolean,
   toggleShowCommands: () => void,
 ) {
-  const lazyClosedSearchCommands = useFlag(HTPR_7547_SEARCH_LAZY_CLOSED_FLAG);
   const setShowCommands = useSetRecoilState(showCommandsAtom);
   useEffect(() => {
     const handleCommandCenterShortcut = (e: KeyboardEvent) => {
@@ -23,7 +20,7 @@ export function useCommandCenterShortcut(
       if (isComposePaletteShortcut(e, isApple, pathname)) {
         e.preventDefault();
         e.stopImmediatePropagation();
-        const fromPendingSearchProxy = lazyClosedSearchCommands && pathname === "/search" && e.code === "KeyK" &&
+        const fromPendingSearchProxy = (pathname === "/search") && e.code === "KeyK" &&
           (e.target as HTMLElement | null)?.id === "search-command-focus-proxy";
         const fromPendingInboxProxy = (pathname === "/inbox") && e.code === "KeyK" &&
           (e.target as HTMLElement | null)?.id === "inbox-command-focus-proxy";
@@ -51,7 +48,6 @@ export function useCommandCenterShortcut(
     showTrialModal,
     showEmailVerificationModal,
     toggleShowCommands,
-    lazyClosedSearchCommands,
     setShowCommands,
   ]);
 }

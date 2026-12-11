@@ -75,7 +75,7 @@ test('unbound REST requests still perform their existing authentication pass', a
 let increments = 0
 const rate = load('src/lib/mcp/auth/rateLimit.ts', {
   'next/server': require('next/server'), crypto: require('node:crypto'),
-  '@/lib/flags/keys': { HTPR_7462_MCP_RATELIMIT_EXACT_COUNT_FLAG: 'htpr-7462-mcp-ratelimit-exact-count' },
+  '@/lib/flags/keys': { HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG: 'htpr-10150-relaxed-mcp-rate-limits' },
   '@/lib/flags': { featureFlagCandidateUserIds: async () => null },
   '@/lib/redis': { getRedis: async () => ({ incr: async () => ++increments, expire: async () => {} }) },
   '@/lib/mcp/rateLimitDecision': jiti(path.join(root, 'src/lib/mcp/rateLimitDecision.ts')),

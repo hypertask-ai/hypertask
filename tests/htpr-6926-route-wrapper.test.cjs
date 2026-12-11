@@ -72,7 +72,7 @@ function harness({ legacy = false, count = 1, revoked = false, agent = false, us
   const decision = load('src/lib/mcp/rateLimitDecision.ts', {})
   const rate = load('src/lib/mcp/auth/rateLimit.ts', {
     'next/server': { NextRequest, NextResponse }, crypto,
-    '@/lib/flags/keys': { HTPR_7462_MCP_RATELIMIT_EXACT_COUNT_FLAG: 'htpr-7462-mcp-ratelimit-exact-count' },
+    '@/lib/flags/keys': { HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG: 'htpr-10150-relaxed-mcp-rate-limits' },
     '@/lib/flags': { featureFlagCandidateUserIds: async () => null },
     '@/lib/redis': { getRedis: async () => ({ incr: async () => { events.push('rate'); return count }, expire: async () => {} }) },
     '@/lib/mcp/rateLimitDecision': decision, './session': { ...session, validateMcpAuth: async request => { authCalls++; return session.validateMcpAuth(request) } },

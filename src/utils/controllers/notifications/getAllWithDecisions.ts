@@ -6,7 +6,7 @@ import { getDecisionComments } from "@/utils/controllers/notifications/decisionT
 import { getInboxTabs } from "@/utils/helperFunctions/helperFunctions";
 import type { INotification } from "@/models/model";
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7311_DECISION_COMMENT_LINK_FLAG, HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG } from "@/lib/flags/keys";
+import { HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG } from "@/lib/flags/keys";
 
 type InboxResponse = Awaited<ReturnType<typeof notificationGetAll>>;
 type InboxJson = {
@@ -51,7 +51,7 @@ export default async function notificationGetAllWithDecisions(
   const parsedUserId = parseInt(userId as string);
   const parallelReads = await isFeatureEnabled(HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG, parsedUserId);
   const readDecisionComments = () => getDecisionComments(parsedUserId, visibleUserInboxWhere(parsedUserId));
-  const readDecisionCommentLinkFlag = () => isFeatureEnabled(HTPR_7311_DECISION_COMMENT_LINK_FLAG, parsedUserId).catch(() => false);
+  const readDecisionCommentLinkFlag = () => Promise.resolve(true);
   const readRequests = () => getOwnerBoardAccessNotifications(principal?.userId === parsedUserId ? principal : undefined);
 
   let response: InboxResponse;
