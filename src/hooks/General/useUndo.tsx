@@ -36,7 +36,15 @@ interface UndoContextProps {
 
 const UndoContext = createContext<UndoContextProps | undefined>(undefined);
 
-const UndoProvider: React.FC<{ children: React.ReactNode }> = ({
+const NOOP_UNDO_CONTEXT: UndoContextProps = {
+  data: null,
+  performActionAndStoreUndoData: () => {},
+  undoAction: () => {},
+  undoLatest: async () => false,
+  undoData: [],
+};
+
+const ActiveUndoProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const isMobile = useContext(MobileViewContext);
@@ -245,6 +253,20 @@ const UndoProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   return <UndoContext.Provider value={value}>{children}</UndoContext.Provider>;
+};
+
+const UndoProvider: React.FC<{
+  children: React.ReactNode;
+  readOnly?: boolean;
+}> = ({ children, readOnly }) => {
+  if (readOnly) {
+    return (
+      <UndoContext.Provider value={NOOP_UNDO_CONTEXT}>
+        {children}
+      </UndoContext.Provider>
+    );
+  }
+  return <ActiveUndoProvider>{children}</ActiveUndoProvider>;
 };
 
 const useUndoContext = () => {

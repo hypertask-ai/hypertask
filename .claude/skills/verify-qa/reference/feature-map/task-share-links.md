@@ -47,6 +47,7 @@ this run and creating an invite emails a real address; tried /share/project
 - Routes trusting a `userId` from the request body instead of the login (HTPR-7178 here, HTPR-7162 for board invites).
 - Domain-restricted links showing the task to people outside the domain (HTPR-7174).
 - `/share/project` reads an invite id, not a task share id. A task link is `/share?id=<shareId>`. POST share refuses a Deleted task and a board that is not Normal. GET still returns `isPublic: false` for a Deleted task.
+- Signed-out `/share?id=<uuid>` needs a real headless browser, not only `curl`, because client hydration runs `src/utils/Providers.tsx` and `src/hooks/General/useUndo.tsx`; the proof is that the page renders with no `Something went wrong` boundary and no `useUndoContext` error in the browser log.
 
 ### What proof to collect
 
