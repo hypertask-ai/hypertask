@@ -1,6 +1,7 @@
 "use client";
 import React, {
   createContext,
+  createElement,
   useCallback,
   useContext,
   useEffect,
@@ -44,7 +45,7 @@ const NOOP_UNDO_CONTEXT: UndoContextProps = {
   undoData: [],
 };
 
-const ActiveUndoProvider: React.FC<{ children: React.ReactNode }> = ({
+const UndoProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const isMobile = useContext(MobileViewContext);
@@ -255,19 +256,8 @@ const ActiveUndoProvider: React.FC<{ children: React.ReactNode }> = ({
   return <UndoContext.Provider value={value}>{children}</UndoContext.Provider>;
 };
 
-const UndoProvider: React.FC<{
-  children: React.ReactNode;
-  readOnly?: boolean;
-}> = ({ children, readOnly }) => {
-  if (readOnly) {
-    return (
-      <UndoContext.Provider value={NOOP_UNDO_CONTEXT}>
-        {children}
-      </UndoContext.Provider>
-    );
-  }
-  return <ActiveUndoProvider>{children}</ActiveUndoProvider>;
-};
+const readOnlyUndoScope = (children: React.ReactNode) =>
+  createElement(UndoContext.Provider, { value: NOOP_UNDO_CONTEXT }, children);
 
 const useUndoContext = () => {
   const context = useContext(UndoContext);
@@ -277,4 +267,4 @@ const useUndoContext = () => {
   return context;
 };
 
-export { UndoProvider, useUndoContext };
+export { UndoProvider, readOnlyUndoScope, useUndoContext };
