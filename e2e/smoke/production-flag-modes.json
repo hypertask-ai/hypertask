@@ -3,6 +3,7 @@
   "view": "plain-qa",
   "capturedAt": "2026-11-30T23:46:53.655Z",
   "modes": {
+    "htpr-10265-agent-self-join": "OWNER_AND_QA",
     "htpr-6177-auto-task-descriptions": "OFF",
     "htpr-6542-team-scoped-management-keys": "OWNER_AND_QA",
     "htpr-6556-mobile-description-first": "OFF",

@@ -1,6 +1,8 @@
-import { assertAgentBoardInviteScope } from "@/lib/mcp/agents/delegatedAccess";
+import { assertAgentBoardInviteScope, selfBoardAccessRefusal } from "@/lib/mcp/agents/delegatedAccess";
+import { allowAgentSelfJoin, type SelfJoinReads } from "@/lib/mcp/agents/selfJoin";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
+import { guardedWrite } from "@/lib/db/guardedWrite";
 import prisma from "@/lib/prisma";
 import type { Member, Prisma, User } from "@prisma/client";
 import { canAttachAgentToTeam } from "./teamScope";
@@ -129,12 +131,28 @@ export type AddAgentToBoardResult =
   | { ok: true; member: BoardAgentMemberRow }
   | { ok: false; status: number; message: string };
 
+type AddAgentToBoardClient = Prisma.TransactionClient & SelfJoinReads;
+
+type AddAgentToBoardDatabase = {
+  $transaction<T>(
+    run: (tx: AddAgentToBoardClient) => Promise<T>,
+    options: { isolationLevel: "Serializable" },
+  ): Promise<T>;
+};
+
+class AgentSelfJoinRefused extends Error {
+  constructor() {
+    super("Agent self-join refused");
+  }
+}
+
 async function addAgentToBoardTransaction(
   database: Prisma.TransactionClient,
   projectId: number,
   agentId: string,
   requestingUserId: number,
   actingAgentId?: string | null,
+  selfJoin = false,
 ): Promise<AddAgentToBoardResult> {
   const enabled = await crossTeamAgentsEnabled(requestingUserId);
   const project = await database.project.findFirst({
@@ -226,11 +244,21 @@ async function addAgentToBoardTransaction(
     }
   }
 
-  const existing = await database.member.findFirst({
-    where: { projectId, agentId },
-  });
-  if (existing) {
-    return { ok: false, status: 400, message: "Agent is already on this board" };
+  if (selfJoin) {
+    const existing = await database.member.findFirst({
+      where: { projectId, agentId },
+      include: { agent: { select: publicAgentSelect }, user: true },
+    });
+    if (existing?.agent) {
+      return { ok: true, member: existing as BoardAgentMemberRow };
+    }
+  } else {
+    const existing = await database.member.findFirst({
+      where: { projectId, agentId },
+    });
+    if (existing) {
+      return { ok: false, status: 400, message: "Agent is already on this board" };
+    }
   }
 
   if (actingAgentId) {
@@ -278,13 +306,40 @@ export async function addAgentToBoard(
   if (database) {
     return addAgentToBoardTransaction(database, projectId, agentId, requestingUserId, actingAgentId);
   }
+  return addAgentToBoardSaving(projectId, agentId, requestingUserId, actingAgentId, false);
+}
+
+export async function addAgentToBoardAsSelf(
+  projectId: number,
+  agentId: string,
+  requestingUserId: number,
+): Promise<AddAgentToBoardResult> {
+  return addAgentToBoardSaving(projectId, agentId, requestingUserId, null, true);
+}
+
+async function addAgentToBoardSaving(
+  projectId: number,
+  agentId: string,
+  requestingUserId: number,
+  actingAgentId: string | null | undefined,
+  selfJoin: boolean,
+): Promise<AddAgentToBoardResult> {
   for (let attempt = 0; ; attempt += 1) {
     try {
-      return await prisma.$transaction(
-        (tx) => addAgentToBoardTransaction(tx, projectId, agentId, requestingUserId, actingAgentId),
+      return await guardedWrite(
+        prisma as unknown as AddAgentToBoardDatabase,
+        async (tx) => {
+          if (!selfJoin) return;
+          const decision = await allowAgentSelfJoin(tx, requestingUserId, agentId, [projectId]);
+          if (!decision.ok) throw new AgentSelfJoinRefused();
+        },
+        (tx) => addAgentToBoardTransaction(tx, projectId, agentId, requestingUserId, actingAgentId, selfJoin),
         { isolationLevel: "Serializable" },
       );
     } catch (error) {
+      if (error instanceof AgentSelfJoinRefused) {
+        return { ok: false, status: 403, message: selfBoardAccessRefusal(projectId, agentId) };
+      }
       const serializationConflict =
         typeof error === "object" && error !== null &&
         "code" in error && error.code === "P2034";
