@@ -123,7 +123,6 @@ function harness(options = {}) {
     "./taskWriterProperties": properties,
     "@/lib/ai/taskWriterDuplicateGuard": duplicateGuard,
     "@/lib/ai/taskWriterCustomFields": {
-      // the board fixture defines no custom fields, so reading them is a no-op
       readTaskWriterCustomFields: (html) => ({ html, customFields: [] }),
       validateTaskWriterCustomFields: (_definitions, values) => values,
     },

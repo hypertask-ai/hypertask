@@ -589,7 +589,6 @@ for (const [key, keyCode] of [['Enter', 13], ['Tab', 9]]) {
     await withSearch(t, {}, async ({ input, type, tick, press, requests, complete }) => {
       await type('fr')
       if (key === 'Enter') {
-        // Enter runs the search until a row is highlighted, so move to the completion first
         await press('ArrowDown')
         await press('ArrowDown')
       }

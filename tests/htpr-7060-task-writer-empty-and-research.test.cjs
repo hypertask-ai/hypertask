@@ -97,7 +97,6 @@ function harness({ output = "", finishReason = "stop", mode = "task_writer" } = 
     "./taskWriterRun": run,
     "./taskWriterProperties": properties,
     "@/lib/ai/taskWriterCustomFields": {
-      // the board fixture defines no custom fields, so reading them is a no-op
       readTaskWriterCustomFields: (html) => ({ html, customFields: [] }),
       validateTaskWriterCustomFields: (_definitions, values) => values,
     },
