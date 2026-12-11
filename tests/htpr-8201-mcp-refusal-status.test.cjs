@@ -4,11 +4,10 @@ const { loader } = require('./htpr-6927-fixtures.cjs')
 
 const { AuthorizationError, ValidationError } = loader({})('src/lib/mcp-server/utils/errors.ts')
 
-function feedbackSetup({ quiet = true } = {}) {
+function feedbackSetup() {
   const filed = [], pending = []
   const load = loader({
     '@vercel/functions': { waitUntil: work => pending.push(work) },
-    '@/lib/flags': { isFeatureEnabled: async key => quiet && key === 'htpr-7941-quiet-fixable-reports' },
     './report': { fileAiFeedback: async input => { filed.push(input) } },
   })
   return { filed, pending, observeFeedbackTools: load('src/lib/aiFeedback/automatic.ts').observeFeedbackTools }
@@ -31,21 +30,19 @@ test('an unsupported as_agent value files no bug ticket', async () => {
 })
 
 test('a permission refusal files no bug ticket', async () => {
-  assert.deepEqual(await report(feedbackSetup({ quiet: false }), new AuthorizationError('This action is not allowed by this credential.')), [])
-})
-
-test('an as_agent refusal is never reported as a Hypertask server error', async () => {
-  const filed = await report(feedbackSetup({ quiet: false }), unsupportedAsAgent())
-  assert.equal(filed.length, 1)
-  assert.equal(filed[0].status, 400)
-  assert.equal(filed[0].errorCode, 'invalid_value')
-  assert.equal(filed[0].field, 'input.as_agent')
-  assert.equal(filed[0].category, 'call_failed')
+  assert.deepEqual(await report(feedbackSetup(), new AuthorizationError('This action is not allowed by this credential.')), [])
 })
 
 test('an unavailable action is reported as a refusal, not as a server error', async () => {
-  const filed = await report(feedbackSetup({ quiet: false }), new ValidationError('This action is unavailable. Refresh the tool catalog before retrying.'))
-  assert.equal(filed.length, 1)
-  assert.equal(filed[0].status, 400)
-  assert.equal(filed[0].errorCode, 'tool-exception')
+  const previous = process.env.AI_FEEDBACK_RETRY_QUIET_MS
+  process.env.AI_FEEDBACK_RETRY_QUIET_MS = '0'
+  try {
+    const filed = await report(feedbackSetup(), new ValidationError('This action is unavailable. Refresh the tool catalog before retrying.'))
+    assert.equal(filed.length, 1)
+    assert.equal(filed[0].status, 400)
+    assert.equal(filed[0].errorCode, 'tool-exception')
+  } finally {
+    if (previous === undefined) delete process.env.AI_FEEDBACK_RETRY_QUIET_MS
+    else process.env.AI_FEEDBACK_RETRY_QUIET_MS = previous
+  }
 })

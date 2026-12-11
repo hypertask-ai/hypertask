@@ -1,7 +1,6 @@
 
 
 import prisma from "@/lib/prisma";
-import { isFeatureEnabled } from "@/lib/flags";
 
 import { releaseAiChatStreamLease, createTurnDeadline, AI_CHAT_TURN_DEADLINE_RESERVE_SECONDS, isAiChatCancellationRequested, AI_CHAT_TURN_DEADLINE_USER_MESSAGE, AI_CHAT_TURN_DEADLINE_REASON, watchAiChatCancellation } from "@/app/api/ai/chat/stream/streamLease";
 import { failHeartbeatExecution } from "@/app/api/ai/_lib/heartbeatExecution";
@@ -266,7 +265,7 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
     if (!state.errorSent) {
       state.errorSent = true;
       const ownKeyProvider = state.selected.usageProvider === "byok:deepseek" ? undefined : state.selected.usageProvider;
-      const nameOwnKey = Boolean(ownKeyProvider) && await isFeatureEnabled("htpr-7751-own-key-rejected", dbUser.id);
+      const nameOwnKey = Boolean(ownKeyProvider);
       state.send("error", {
         content: userFacingErrorMessage(error, "stream-handler", nameOwnKey ? ownKeyProvider : undefined, state.requestLogEnabled),
         ...userFacingErrorDetails(error, gatewayTags.teamId ?? null),

@@ -3,10 +3,10 @@
 ## Sub-features
 
 - `feature-map-automatic-ai-feedback-tickets` Feature map: automatic AI feedback tickets.
-- `plain-ai-feedback` With `htpr-7536-plain-ai-feedback` on, the ticket is plain sentences: what happened, who hit it, whether it looks like a bug, and what to do. An agent access refusal (wrong key, or a board or action the agent may not use) updates an open matching ticket and does not open a new one. A 5xx still files. Flag off keeps the previous report text.
-- `quiet-fixable-reports` With `htpr-7941-quiet-fixable-reports` on, an MCP 400 the caller can correct from the named field or listed value does not file a ticket. The same fingerprint already filed in the last 24 hours is not filed again. A refusal that names nothing the caller can fix still files. The flag ships at EVERYONE. Runners never switch it Off, so a live flag-off check is UNREACHABLE. Even in the off state, `fileAiFeedback` still drops an automatic 400 through `quietInputRefusal` in `src/lib/aiFeedback/callerFixable.ts` when the code is `unrecognized_keys`, `invalid_enum_value` or `unrecognized`, or a named-field code such as `invalid_type` that includes a field. The flag is unread on that drop. Other caller-fixable refusals file only in that off state. Proof is `tests/htpr-7941-quiet-fixable-reports.test.cjs`.
+- `plain-ai-feedback` The ticket is plain sentences: what happened, who hit it, whether it looks like a bug, and what to do. An agent access refusal (wrong key, or a board or action the agent may not use) updates an open matching ticket and does not open a new one. A 5xx still files. The wording is permanent; there is no flag.
+- `quiet-fixable-reports` An MCP 400 the caller can correct from the named field or listed value does not file a ticket. The same fingerprint already filed in the last 24 hours is not filed again. A refusal that names nothing the caller can fix still files. The rule is permanent; there is no flag. `fileAiFeedback` drops an automatic 400 through `quietInputRefusal` in `src/lib/aiFeedback/callerFixable.ts` when the code is `unrecognized_keys`, `invalid_enum_value` or `unrecognized`, or a named-field code such as `invalid_type` that includes a field. Proof is `tests/htpr-7941-quiet-fixable-reports.test.cjs`.
 - `agent-feedback-note` With `htpr-8275-agent-feedback-note` on, an internal Hypertask account keeps `kind` (`bug`, `friction`, `missing` or `idea`) and a short note of plain words, with credentials stripped. Any other account drops that free text. The title becomes `Agent feedback, <kind>: <note>`. Flag off drops the kind before filing.
-- `feedback-pr-repeat` With `htpr-9581-feedback-pr-repeat` on, a repeat of the same failure joins the open ticket when the note only changes the pull request number. The error code, surface, tool, HTTP status, field, category, kind, the words before the number and the words after it all have to match. A missing line matches only a log that also omitted it. With the house log off the lookup searches the ticket description too. Flag off files a separate ticket for a number that was never joined. Proof is `tests/htpr-9581-feedback-pr-repeat.test.cjs`.
+- `feedback-pr-repeat` A repeat of the same failure joins the open ticket when the note only changes the pull request number. The error code, surface, tool, HTTP status, field, category, kind, the words before the number and the words after it all have to match. A missing line matches only a log that also omitted it. The rule is permanent; there is no flag. Proof is `tests/htpr-9581-feedback-pr-repeat.test.cjs`.
 - `feedback-slack-line` With `htpr-8276-feedback-slack-line` on, a new board-15 ticket that carries the `ai-feedback` label posts one Slack line: kind, summary, and `https://app.hypertask.ai/detail/project-15/<index>`. No channel or no Slack install posts nothing and still creates the ticket. Flag off posts nothing.
 
 ## How to get to it (user POV)
@@ -42,10 +42,9 @@ after: a refusal that opens a ticket is the bug this page exists for.
 - `tests/htpr-7536-plain-ai-feedback.test.cjs` covers the plain sections and
   the access refusal that must not open a ticket.
 - `tests/htpr-7941-quiet-fixable-reports.test.cjs` covers a caller-fixable
-  refusal and the 24-hour fingerprint. Do not turn
-  `htpr-7941-quiet-fixable-reports` Off. A live flag-off check is
-  UNREACHABLE. The test is the proof that `unrecognized_keys` and
-  `invalid_type` with a field stay dropped when the flag is off.
+  refusal and the 24-hour fingerprint. The quiet rules are permanent, so a
+  live flag-off check does not exist. The test is the proof that
+  `unrecognized_keys` and `invalid_type` with a field stay dropped.
 - `tests/htpr-8275-agent-feedback-note.test.cjs` covers the internal note
   and the dropped customer text.
 - `tests/htpr-9581-feedback-pr-repeat.test.cjs` covers the pull request
@@ -77,7 +76,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
   `reason: no_evidence` and no ticket; adding `--status` or `--error-code` files it.
 - The opposite failure is worse: a 5xx, an expired key or a 400 the API itself
   returned must keep filing. The unit tests pin both sides.
-- A caller-fixable 400 filing a new ticket while `htpr-7941-quiet-fixable-reports` is on.
+- A caller-fixable 400 filing a new ticket while the quiet rules are permanent.
 - A customer note or a credential-shaped note stored on the ticket.
 - A Slack line for a bump of an existing ticket, or a line that contains the report body. The line is kind, summary and URL, and only when the ticket is created.
 

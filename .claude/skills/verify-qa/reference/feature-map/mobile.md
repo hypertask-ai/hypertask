@@ -60,9 +60,10 @@ input. Repeat on desktop to check
 the unchanged desktop path (https://app.hypertask.ai/detail/project-15/6970).
 
 For description-only New Task creation (`/new?id=<private QA board>`), leave the
-title empty, enter a description, and save. Under `htpr-8031-auto-title`, the
-`/api/ai/task-writer` request carries `requestKind: "auto-title"`; a title-only
-reply is valid, but a full task draft still needs a description. Check the saved
+title empty, enter a description, and save. The `/api/ai/task-writer` request
+carries `requestKind: "auto-title"` (`htpr-8031-auto-title` retired in Bulk
+Sweep 20; always on); a title-only reply is valid, but a full task draft still
+needs a description. Check the saved
 title and original description after reload on iPhone-sized, Android-sized and
 desktop viewports. Repeat with a manual title and confirm it stays unchanged.
 Intercept only the title request with a 503 in a separate browser context to

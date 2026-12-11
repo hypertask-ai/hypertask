@@ -30,8 +30,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 async function isRealErrorEnabled(userId: number) {
-  const { HTPR_7077_TASK_WRITER_REAL_ERROR_FLAG, isFeatureEnabled } = await import("@/lib/flags");
-  return isFeatureEnabled(HTPR_7077_TASK_WRITER_REAL_ERROR_FLAG, userId);
+  return true;
 }
 
 async function isAllowanceLimitMessage(message: string) {
@@ -63,8 +62,7 @@ export async function POST(request: NextRequest) {
   const userId = requestUser.id;
   const reportError = async (payload: Parameters<typeof reportErrorToBoard>[0], error: unknown) => {
     if (await isAllowanceLimitMessage(errorMessage(error))) {
-      const { HTPR_7086_SKIP_ALLOWANCE_REPORT_FLAG, isFeatureEnabled } = await import("@/lib/flags");
-      if (await isFeatureEnabled(HTPR_7086_SKIP_ALLOWANCE_REPORT_FLAG, userId)) return;
+      return;
     }
     const refusal = await ownKeyRefusal(error);
     if (refusal) {
@@ -76,8 +74,6 @@ export async function POST(request: NextRequest) {
   let ownKeyProvider: string | undefined;
   const ownKeyRefusal = async (error: unknown) => {
     if (!ownKeyProvider) return null;
-    const { HTPR_9733_TASK_WRITER_OWN_KEY_REFUSAL_FLAG, isFeatureEnabled } = await import("@/lib/flags");
-    if (!(await isFeatureEnabled(HTPR_9733_TASK_WRITER_OWN_KEY_REFUSAL_FLAG, userId))) return null;
     const { ownKeyRefusal: refusalFor } = await import("@/lib/ai/chatStream/errors");
     return refusalFor(ownKeyProvider, error);
   };
@@ -105,8 +101,7 @@ export async function POST(request: NextRequest) {
     if (selected.usageProvider?.startsWith("byok:")) ownKeyProvider = selected.usageProvider;
     let titleOnly = false;
     if (body.requestKind === "auto-title") {
-      const { HTPR_8031_AUTO_TITLE_FLAG, isFeatureEnabled } = await import("@/lib/flags");
-      titleOnly = await isFeatureEnabled(HTPR_8031_AUTO_TITLE_FLAG, userId);
+      titleOnly = true;
     }
     let skillsHeader: string | undefined;
     if (composeSkillsEnabled && skills.length) {

@@ -1,0 +1,12 @@
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7077-task-writer-real-error';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7086-skip-allowance-report';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7498-expired-key-feedback';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7536-plain-ai-feedback';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7754-deepseek-auth-refusal';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7941-quiet-fixable-reports';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8031-auto-title';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7751-own-key-rejected';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8797-feedback-house-parts';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9581-feedback-pr-repeat';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9733-task-writer-own-key-refusal';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9762-own-key-no-credit';

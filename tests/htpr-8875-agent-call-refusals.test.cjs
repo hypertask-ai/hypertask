@@ -5,19 +5,18 @@ const { loader } = require('./htpr-6927-fixtures.cjs')
 
 const { AuthorizationError, mapHttpErrorToMcpError } = loader({})('src/lib/mcp-server/utils/errors.ts')
 
-function feedbackSetup({ quiet = true } = {}) {
+function feedbackSetup() {
   const filed = []
   const pending = []
   const loadFeedback = loader({
     '@vercel/functions': { waitUntil: (work) => pending.push(work) },
-    '@/lib/flags': { isFeatureEnabled: async (key) => quiet && key === 'htpr-7941-quiet-fixable-reports' },
     './report': { fileAiFeedback: async (input) => { filed.push(input) } },
   })
   return { filed, pending, observeFeedbackTools: loadFeedback('src/lib/aiFeedback/automatic.ts').observeFeedbackTools }
 }
 
-async function filedFor(tool, error, options) {
-  const setup = feedbackSetup(options)
+async function filedFor(tool, error) {
+  const setup = feedbackSetup()
   const [wrapped] = setup.observeFeedbackTools([{ name: tool, execute: async () => { throw error } }], 42)
   await assert.rejects(wrapped.execute({}, 'token'), (thrown) => thrown === error)
   await Promise.all(setup.pending)
@@ -76,12 +75,6 @@ async function technicalTitle(action, title) {
   const quiet = await filedFor(action === 'create' ? 'hypertask_create_task' : 'hypertask_tasks', mapped)
   assert.deepEqual(quiet.filed, [])
   assert.equal(quiet.pending.length, 0)
-  const recorded = await filedFor(action === 'create' ? 'hypertask_create_task' : 'hypertask_tasks', mapped, { quiet: false })
-  assert.equal(recorded.filed.length, 1)
-  assert.equal(recorded.filed[0].tool, action === 'create' ? 'hypertask_create_task' : 'hypertask_tasks')
-  assert.equal(recorded.filed[0].status, 400)
-  assert.equal(recorded.filed[0].errorCode, 'agent_writing')
-  assert.equal(recorded.filed[0].field, 'title')
   const person = taskRoutes({ human: true })
   assert.equal((await person[action]({ title, dry_run: true })).status, 200)
   assert.equal(person.calls.writes, 0)
@@ -142,7 +135,7 @@ test('hypertask_tokens refuses an authenticated non-admin login without filing a
     assert.equal(route.minted.length, 0)
     const mapped = mapHttpErrorToMcpError(response.status, body.error, undefined, body)
     assert.ok(mapped instanceof AuthorizationError)
-    const report = await filedFor('hypertask_tokens', mapped, { quiet: false })
+    const report = await filedFor('hypertask_tokens', mapped)
     assert.deepEqual(report.filed, [])
     assert.equal(report.pending.length, 0)
   }

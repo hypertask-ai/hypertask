@@ -2,7 +2,6 @@ import { useFlag } from "@/hooks/useFlag";
 import AiChatTicketRows from "./AiChatTicketRows";
 import { HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-7683-ai-chat-ticket-rows";
 import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
-import { HTPR_7751_OWN_KEY_REJECTED_FLAG } from "@/lib/flags/definitions/htpr-7751-own-key-rejected";
 import { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability";
 import AttachmentView from "@/components/Common/AttachmentsView";
 import { IMessageItemProps } from "@/models/AICHATMODELS";
@@ -267,7 +266,6 @@ const DeliveredMessageActions: FC<DeliveredMessageActionsProps> = ({
   retryStream,
   editMessage,
 }) => {
-  const ownKeyRejected = useFlag(HTPR_7751_OWN_KEY_REJECTED_FLAG);
   const iconClass =
     message.role === "human" ? humanIconClass : assistantIconClass;
   const rowClass = "flex items-center gap-1 text-meta text-icon-dark-gray";
@@ -299,7 +297,7 @@ const DeliveredMessageActions: FC<DeliveredMessageActionsProps> = ({
 
   if (message.role === "assistant") {
     const trimmed = message.content.trim();
-    if (isKnownAssistantError(trimmed) || (ownKeyRejected && isOwnKeyRejectedContent(trimmed))) {
+    if (isKnownAssistantError(trimmed) || (isOwnKeyRejectedContent(trimmed))) {
       return (
         <div className={rowClass}>
           <ActionIcon

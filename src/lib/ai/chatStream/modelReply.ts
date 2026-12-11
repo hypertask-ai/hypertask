@@ -1,7 +1,7 @@
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import { backgroundClaudeModelEnabled, haiku55ModelEnabled } from "@/app/api/ai/_lib/planGate";
 import { resolveAiFallbackCredential, getByokOrTeamGatewayApiKeyForModelOption, resolveForcedTeamKey, ForcedTeamKeyError } from "@/app/api/ai/_lib/byokKeys";
-import { isVercelAiGatewayKey } from "@/app/api/ai/_lib/modelProvider";
+import { isVercelAiGatewayKey , configureAiModelUsage, inheritAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
 import { getAiModelOptionById, isHaiku55Model, resolveHaikuModelId } from "@/lib/aiModelOptions";
 import { resolveTeamProviderEnabled } from "@/lib/aiProviders";
 
@@ -10,7 +10,6 @@ import { type ModelMessage, type ToolSet, streamText, stepCountIs, generateText 
 
 import { failHeartbeatExecution } from "@/app/api/ai/_lib/heartbeatExecution";
 
-import { configureAiModelUsage, inheritAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
 import { previousModelForFailedStream } from "@/app/api/ai/chat/stream/modelFallback";
 import { hasVisibleCompletion, buildEmptyCompletionSummary } from "@/app/api/ai/chat/stream/bulkTools";
 import { reportHandledChatError, errorMessage, userFacingErrorMessage, userFacingErrorDetails, reportEmptyCompletion, normalizeProviderAuthError } from "@/lib/ai/chatStream/errors";
@@ -18,7 +17,6 @@ import { reportHandledChatError, errorMessage, userFacingErrorMessage, userFacin
 import { ToolExecution } from "@/lib/ai/chatStream/types";
 import { MAX_TOOL_STEPS } from "@/lib/ai/tools/constants";
 import { deferredChatTools } from "@/lib/ai/tools/deferredTools";
-import { isFeatureEnabled } from "@/lib/flags";
 
 import { selectModel } from "@/lib/ai/chatStream/models";
 import { userThinkingChoice } from "@/lib/ai/chatStream/thinkingChoice";
@@ -58,7 +56,7 @@ export async function generateModelReply(state: StreamState, inputs: { instructi
       return;
     }
     const ownKeyProvider = state.selected.usageProvider === "byok:deepseek" ? undefined : state.selected.usageProvider;
-    const nameOwnKey = Boolean(ownKeyProvider) && await isFeatureEnabled("htpr-7751-own-key-rejected", dbUser.id);
+    const nameOwnKey = Boolean(ownKeyProvider);
     state.send("error", {
       content: userFacingErrorMessage(error, "model-stream", nameOwnKey ? ownKeyProvider : undefined, state.requestLogEnabled),
       toolsExecuted: toolExecutions.length > 0,

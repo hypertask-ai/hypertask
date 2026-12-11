@@ -1,10 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
 const { loader } = require('./htpr-6927-fixtures.cjs')
 
-const flag = 'htpr-9581-feedback-pr-repeat'
 const internal = { id: 6, email: 'valentin.yeo@gmail.com', displayName: 'Valentin Yeo' }
 const note = 'Cursor session appended Co-authored-by trailer to bot commits; check-commit-identities failed on PR 1188.'
 const report = {
@@ -39,16 +36,11 @@ function commentMatches(comment, where) {
   return clauses.length > 0 && clauses.every((clause) => clauseHolds(comment, clause))
 }
 
-function setup({ repeatJoin = true, house = true } = {}) {
+function setup() {
   const created = []
   const comments = []
   const rows = []
   const locks = []
-  const options = { repeatJoin, house }
-  const on = async (key) => {
-    if (!options.house && (key === 'htpr-8797-feedback-house-parts' || key === 'htpr-7536-plain-ai-feedback')) return false
-    return key !== flag || options.repeatJoin
-  }
   const db = {
     section: { findMany: async () => [{ id: 2, section_title: 'Done' }] },
     project: { findFirst: async () => ({ uniqueIdentifier: 'HTPR', section: [{ id: 1, section_title: 'Bugs' }] }) },
@@ -95,12 +87,6 @@ function setup({ repeatJoin = true, house = true } = {}) {
   const load = loader({
     '@/lib/prisma': { __esModule: true, default: db },
     './rateLimit': { reserveFeedbackAttempt: async () => true, reserveFeedbackQuota: async () => true },
-    '@/lib/flags': {
-      isFeatureEnabled: on,
-      featureFlagCandidateUserIds: async (key) => await on(key) ? null : [],
-      FEATURE_FLAG_OWNER_USER_ID: 6,
-      FEATURE_FLAG_QA_USER_ID: 985,
-    },
     '@/utils/controllers/tasks/createTaskCore': { createProvisionedTaskCore: async (options) => {
       const task = { ...options, id: created.length + 1, ticketNumber: `HTPR-${9581 + created.length}`, uniqueIndex: 9581 + created.length, section: 'Bugs' }
       created.push(task)
@@ -114,16 +100,8 @@ function setup({ repeatJoin = true, house = true } = {}) {
     } },
     '@/lib/realtime/server': { broadcastTaskChange: async () => {} },
   })
-  return { ...load('src/lib/aiFeedback/report.ts'), load, created, comments, rows, locks, options }
+  return { ...load('src/lib/aiFeedback/report.ts'), load, created, comments, rows, locks }
 }
-
-test('flag is a bug fix on for everyone', () => {
-  const file = path.join(__dirname, '..', 'src/lib/flags/definitions', `${flag}.ts`)
-  const source = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
-  assert.match(source, new RegExp(`["']${flag}["']`))
-  assert.match(source, /kind:\s*["']bugfix["']/)
-  assert.match(source, /defaultMode:\s*["']EVERYONE["']/)
-})
 
 const documentedBody = {
   surface: 'cli',
@@ -174,23 +152,15 @@ test('a repeat that names another pull request joins the open ticket and the des
   assert.equal(f.locks[1], f.locks[5])
 })
 
-test('three pull request joins keep every fingerprint, so the off switch still finds the first report', async () => {
+test('three pull request joins keep every fingerprint', async () => {
   const f = setup()
   const pulls = [1188, 1200, 1300]
-  const filed = []
   for (const pull of pulls) {
-    filed.push(await f.fileAiFeedback({ ...report, note: note.replace('1188', String(pull)) }, 6, { origin: 'agent' }))
+    await f.fileAiFeedback({ ...report, note: note.replace('1188', String(pull)) }, 6, { origin: 'agent' })
   }
   assert.equal(f.created.length, 1)
   const markers = f.comments[0].text.match(/<p>Fingerprint: ai-fb-[0-9a-f]{12}<\/p>/g) ?? []
   assert.equal(new Set(markers).size, 3)
-  f.options.repeatJoin = false
-  for (const pull of pulls) {
-    const again = await f.fileAiFeedback({ ...report, note: note.replace('1188', String(pull)) }, 6, { origin: 'agent' })
-    assert.equal(again.deduped, true)
-    assert.equal(again.ticketNumber, filed[0].ticketNumber)
-  }
-  assert.equal(f.created.length, 1)
 })
 
 test('a report that leaves out the tool or the kind does not join a ticket that named it', async () => {
@@ -250,16 +220,6 @@ test('text after the pull request number has to match', async () => {
   assert.equal(f.locks[1], f.locks[5])
 })
 
-test('with the house log off, a repeat still joins the ticket description', async () => {
-  const f = setup({ house: false })
-  await f.fileAiFeedback(report, 6, { origin: 'agent' })
-  const second = await f.fileAiFeedback({ ...report, note: note.replace('1188', '1200') }, 6, { origin: 'agent' })
-  assert.equal(second.deduped, true)
-  assert.equal(f.created.length, 1)
-  assert.doesNotMatch(f.comments[0].text, /Error code:/)
-  assert.match(f.created[0].description, /<p>Note: .*PR 1188\./)
-})
-
 test('a matching note past the first page still joins', async () => {
   const f = setup()
   await f.fileAiFeedback(report, 6, { origin: 'agent' })
@@ -308,16 +268,4 @@ test('the same sentence with a different error code opens its own ticket', async
   }, 6, { origin: 'agent' })
   assert.equal(other.deduped, false)
   assert.equal(f.created.length, 2)
-})
-
-test('turning the flag off opens a second ticket when the pull request number changes', async () => {
-  const f = setup({ repeatJoin: false })
-  await f.fileAiFeedback(report, 6, { origin: 'agent' })
-  const second = await f.fileAiFeedback({
-    ...report,
-    note: 'Cursor session appended Co-authored-by trailer to bot commits; check-commit-identities failed on PR 1200.',
-  }, 6, { origin: 'agent' })
-  assert.equal(second.deduped, false)
-  assert.equal(f.created.length, 2)
-  assert.equal(f.locks.length, 2)
 })

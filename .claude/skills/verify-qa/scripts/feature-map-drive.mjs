@@ -421,7 +421,7 @@ const featureRuns = {
       step("the refusal names the invented field so nobody files a ticket", /Remove unsupported fields nonsense_field/.test(body), { body: body.slice(0, 300) });
       step("the reply is a tool error, not a server error", /"isError":true/.test(body), {});
       step("no board-15 ticket count was read", null, "this pass avoids ticket content; the no-new-ticket half is the board-15 count in the feature file");
-      step("the no-ticket outcome is the product rule under htpr-7941", null, "quiet fixable reports ship at EVERYONE; a flag-off check is unreachable and tests/htpr-7941-quiet-fixable-reports.test.cjs is the proof");
+      step("the no-ticket outcome is the permanent product rule", null, "quiet fixable reports are always on since Bulk Sweep 20; tests/htpr-7941-quiet-fixable-reports.test.cjs is the proof");
     } finally {
       await context.dispose();
     }

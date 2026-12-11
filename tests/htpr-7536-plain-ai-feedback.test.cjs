@@ -3,19 +3,13 @@ const assert = require('node:assert/strict')
 const { createHash } = require('node:crypto')
 const { loader } = require('./htpr-6927-fixtures.cjs')
 
-const key = 'htpr-7536-plain-ai-feedback'
 const now = '2026-10-21T12:00:00.000Z'
 const unauthorized = { surface: 'mcp', tool: 'mcp', status: 401, errorCode: 'unauthorized', category: 'auth_failed' }
 const serverError = { surface: 'api', status: 500, category: 'call_failed' }
 const bare = { surface: 'cli', category: 'call_failed' }
 
-function setup({ mode = null, name = 'Robin', flagError = false, auth, pending = [], reason = 'invalid_token' } = {}) {
-  const created = [], comments = [], rows = [], lookups = [], quotas = [], broadcasts = [], userQueries = []
-  const enabled = async (flag, userId) => {
-    lookups.push({ flag, userId })
-    if (flagError) throw new Error('Flag unavailable')
-    return flag !== key || mode === null || mode === 'EVERYONE' || mode === 'OWNER_ONLY' && userId === 6
-  }
+function setup({ name = 'Robin', auth, pending = [], reason = 'invalid_token' } = {}) {
+  const created = [], comments = [], rows = [], quotas = [], broadcasts = [], userQueries = []
   const db = {
     section: { findMany: async () => [{ id: 2, section_title: 'Done' }] },
     project: { findFirst: async () => ({ uniqueIdentifier: 'HTPR', section: [{ id: 1, section_title: 'Bugs' }] }) },
@@ -45,10 +39,6 @@ function setup({ mode = null, name = 'Robin', flagError = false, auth, pending =
     '@/lib/mcp/operationContext': { getMcpExecutionContext: () => auth, withMcpExecutionContext: (t, a, fn) => fn() },
     '@/lib/aiFeedback/clientInfo': { getFeedbackClient: async () => undefined },
     '../config/tool-metadata': { TOOL_METADATA: { REPORT_FEEDBACK: { name: 'hypertask_report_feedback' } } },
-    '@/lib/flags': {
-      isFeatureEnabled: enabled,
-      featureFlagCandidateUserIds: async flag => await enabled(flag) ? null : [],
-    },
     './rateLimit': {
       reserveFeedbackAttempt: async () => true,
       reserveFeedbackQuota: async (userId, existing) => { quotas.push({ userId, existing }); return true },
@@ -66,7 +56,7 @@ function setup({ mode = null, name = 'Robin', flagError = false, auth, pending =
     } },
     '@/lib/realtime/server': { broadcastTaskChange: async id => broadcasts.push(id) },
   })
-  return { load, ...load('src/lib/aiFeedback/report.ts'), created, rows, comments, lookups, quotas, broadcasts, userQueries }
+  return { load, ...load('src/lib/aiFeedback/report.ts'), created, rows, comments, quotas, broadcasts, userQueries }
 }
 
 function legacyDescription(input, fingerprint, name = 'Robin') {
@@ -78,36 +68,7 @@ function legacyDescription(input, fingerprint, name = 'Robin') {
 
 test.beforeEach(t => t.mock.timers.enable({ apis: ['Date'], now: Date.parse(now) }))
 
-test('flag has one client-safe improvement definition, Everyone default and telemetry-only risk', () => {
-  const f = setup()
-  const definition = f.load(`src/lib/flags/definitions/${key}.ts`).default
-  assert.equal(definition.key, key)
-  assert.equal(definition.kind, 'improvement')
-  assert.equal(definition.defaultMode, 'EVERYONE')
-  assert.equal(definition.releaseRisk.risk, 'small')
-  assert.equal(definition.releaseRisk.highRisk, undefined)
-  assert.equal(f.load('src/lib/flags/definitions.ts').FEATURE_FLAG_DEFINITIONS.filter(flag => flag.key === key).length, 1)
-})
-
-for (const input of [unauthorized, { ...serverError, tool: 'tasks', errorCode: 'unavailable', client: 'claude', note: 'private note' }, bare]) {
-  test(`flag Off preserves exact legacy title, description and success receipt for ${input.surface}`, async () => {
-    const f = setup({ mode: 'OFF' })
-    const result = await f.fileAiFeedback(input, 42, { origin: 'agent', agentName: 'Fable' })
-    const fingerprint = f.load('src/lib/aiFeedback/input.ts').feedbackFingerprint(input)
-    assert.equal(f.created[0].title, `AI feedback: ${input.surface} ${input.tool ?? input.errorCode ?? input.status ?? 'unexpected-result'}`)
-    assert.equal(f.created[0].description, legacyDescription(input, fingerprint))
-    assert.deepEqual(result, { success: true, ticketNumber: 'HTPR-8001', url: 'https://app.hypertask.ai/detail/project-15/8001', deduped: false, count: 1 })
-    assert.deepEqual(f.lookups, [{ flag: key, userId: 42 }, { flag: 'htpr-9581-feedback-pr-repeat', userId: 42 }])
-  })
-}
-
-test('flag lookup failure falls back to legacy reporting', async () => {
-  const f = setup({ flagError: true })
-  await f.fileAiFeedback(unauthorized, 42)
-  assert.equal(f.created[0].title, 'AI feedback: mcp mcp')
-})
-
-test('flag On renders the four plain sections followed by unchanged engineer fields', async () => {
+test('renders the four plain sections followed by unchanged engineer fields', async () => {
   const f = setup()
   const input = { ...serverError, tool: 'tasks', errorCode: 'server_error', client: 'claude', note: 'customer secret' }
   await f.fileAiFeedback(input, 42)
@@ -133,7 +94,6 @@ for (const [agentName, ownerName, expected] of [
   test(`Who hit it: ${expected}.`, async t => {
     const f = setup({ name: ownerName })
     await f.fileAiFeedback(serverError, 42, { origin: 'agent', agentName })
-    const fingerprint = f.load('src/lib/aiFeedback/input.ts').feedbackFingerprint(serverError)
     assert.ok(f.created[0].description.includes(`<p><strong>Who hit it</strong>: ${expected}.</p>`))
     assert.doesNotMatch(f.created[0].description, /Fingerprint:|Error code:/)
     assert.match(f.comments[0].text, new RegExp(`Reporting display names: ${ownerName}</p>`))
@@ -270,7 +230,7 @@ test('a CLI board-membership refusal files no ticket and never reads as a wrong 
 })
 
 for (const reason of ['invalid_token', 'insufficient_scope', new Error('Classifier unavailable')]) {
-  test(`still filed: automatic MCP 401 allowed through by 7498 (${String(reason)})`, async () => {
+  test(`still filed: automatic MCP 401 the classifier does not silence (${String(reason)})`, async () => {
     const pending = []
     const previous = process.env.AI_FEEDBACK_AGENT_USER_ID
     process.env.AI_FEEDBACK_AGENT_USER_ID = '42'
@@ -382,22 +342,18 @@ test('a tool name alone is not a detail, so the ticket asks for nothing', () => 
   assert.match(plainFeedback({ ...toolOnly, errorCode: 'invalid_subcommand' }, 'a'.repeat(64)).description, /An engineer should look/)
 })
 
-for (const [mode, expectedPlain] of [['EVERYONE', true], ['OFF', false]]) {
-  test(`anonymous automatic reports use global flag mode ${mode}`, async () => {
-    const previous = process.env.AI_FEEDBACK_AGENT_USER_ID
-    process.env.AI_FEEDBACK_AGENT_USER_ID = '42'
-    try {
-      const f = setup({ mode })
-      await f.fileAiFeedback(serverError, undefined, { origin: 'automatic' })
-      assert.equal(f.created[0].title.startsWith('AI feedback:'), !expectedPlain)
-      const houseLookups = expectedPlain ? [{ flag: 'htpr-8797-feedback-house-parts', userId: undefined }] : []
-      assert.deepEqual(f.lookups, [{ flag: key, userId: undefined }, ...houseLookups, { flag: 'htpr-9581-feedback-pr-repeat', userId: undefined }, { flag: 'htpr-7941-quiet-fixable-reports', userId: 42 }])
-    } finally {
-      if (previous === undefined) delete process.env.AI_FEEDBACK_AGENT_USER_ID
-      else process.env.AI_FEEDBACK_AGENT_USER_ID = previous
-    }
-  })
-}
+test('anonymous automatic reports render plain with no flag lookups', async () => {
+  const previous = process.env.AI_FEEDBACK_AGENT_USER_ID
+  process.env.AI_FEEDBACK_AGENT_USER_ID = '42'
+  try {
+    const f = setup()
+    await f.fileAiFeedback(serverError, undefined, { origin: 'automatic' })
+    assert.equal(f.created[0].title.startsWith('AI feedback:'), false)
+  } finally {
+    if (previous === undefined) delete process.env.AI_FEEDBACK_AGENT_USER_ID
+    else process.env.AI_FEEDBACK_AGENT_USER_ID = previous
+  }
+})
 
 test('three rendered examples match the exact plain title and description', t => {
   const f = setup()

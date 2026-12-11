@@ -1,7 +1,6 @@
 import {
   canShowGuestWriterIntro, copyOpeningViewDefaults, descriptionText, createDefaultFormValues, getDefaultViewFieldOwnership, getProjectViewFields, hasFormChanges, buildCreateTaskPayload, buildProcessedPayload, buildTaskWriterSnapshot, processTaskFollowers, sendTaskFollowerMention, buildHyperMentionTaskCreateRequest, type IProccessed,
 } from "./createTaskModalStateHelpers";
-import { HTPR_8031_AUTO_TITLE_FLAG } from "@/lib/flags/definitions/htpr-8031-auto-title";
 import { describeTaskWriterStreamFailure } from "@/utils/helperFunctions/describeTaskWriterFailure";
 import { PlanLimitRefusal, planLimitRefusalMessage } from "@/lib/planLimitsClient";
 import { HTPR_7686_FREE_PLAN_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7686-free-plan-limits";
@@ -73,7 +72,6 @@ import { bindCreateTaskUploads } from "@/lib/createTaskAttachmentUploads";
 import { getJsonWithResponse, postJson, postJsonWithResponse } from "@/lib/httpClient";
 
 const useCreateTaskModalGlobalStates = () => {
-  const autoTitleRecoveryEnabled = useFlag(HTPR_8031_AUTO_TITLE_FLAG);
   let showPlanLimitToast = false;
   if (useFlag(HTPR_7686_FREE_PLAN_LIMITS_FLAG)) showPlanLimitToast = true;
   const [initializeDefaults, setInitializeDefaults] = useState(true);
@@ -318,7 +316,7 @@ const useCreateTaskModalGlobalStates = () => {
       modelSelected: titleModel,
       modelOptionId: titleModel,
       aiMode: "AiTaskWriter",
-      ...(autoTitleRecoveryEnabled ? { requestKind: "auto-title" } : {}),
+      ...({ requestKind: "auto-title" }),
       images64: [],
       pdfs64: [],
       docx64: [],
@@ -326,7 +324,7 @@ const useCreateTaskModalGlobalStates = () => {
       taskDescription: description,
       taskTitle: "",
     }, { signal });
-    if (autoTitleRecoveryEnabled) {
+    {
       const failure = describeTaskWriterStreamFailure(generatedHtml);
       if (failure) throw new Error(failure);
     }
@@ -335,7 +333,7 @@ const useCreateTaskModalGlobalStates = () => {
       .trim();
     if (!generatedTitle) throw new Error("No title was generated");
     return generatedTitle.slice(0, 80);
-  }, [autoTitleRecoveryEnabled, haiku55Enabled, haikuDefaultEnabled, defaultModelOption, defaultContext, _currentProject?.teamId]);
+  }, [haiku55Enabled, haikuDefaultEnabled, defaultModelOption, defaultContext, _currentProject?.teamId]);
 
   const scheduleTitleGeneration = useCallback((description: string) => {
     const plainDescription = descriptionText(description);
@@ -366,7 +364,7 @@ const useCreateTaskModalGlobalStates = () => {
     } catch (error) {
       if (saveEpochRef.current === epochAtRequest) {
         const fallbackTitle = descriptionText(description).slice(0, 80);
-        if (autoTitleRecoveryEnabled && fallbackTitle) {
+        if (fallbackTitle) {
           autoTitleCoordinator.taskWriterTitleApplied();
           applyGeneratedTitle(fallbackTitle);
           notifyError(error, { action: "generate-title-from-description", fallback: "Couldn’t generate a title. Using your description." });
@@ -378,7 +376,7 @@ const useCreateTaskModalGlobalStates = () => {
     } finally {
       if (saveEpochRef.current === epochAtRequest) setIsGeneratingTitle(false);
     }
-  }, [applyGeneratedTitle, autoTitleCoordinator, autoTitleRecoveryEnabled, requestTitleFromDescription]);
+  }, [applyGeneratedTitle, autoTitleCoordinator, requestTitleFromDescription]);
 
   const shouldGenerateTitleForSave = useCallback(
     (title: string, description: string) =>

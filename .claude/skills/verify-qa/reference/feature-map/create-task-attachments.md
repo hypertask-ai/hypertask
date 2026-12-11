@@ -81,7 +81,8 @@ viewport, all four themes, and desktop unchanged. A transcript injected at
 the speech-output boundary does not prove microphone hardware or speech-service
 accuracy; name that limitation. Archive only the QA tasks created by the run.
 The modal body lives in
-`src/components/Modals/CreateTaskGloballyModal/CreateTaskModalBody.tsx`.
+`src/components/Modals/CreateTaskGloballyModal/CreateTaskModalBody.tsx`, and the
+writer request it streams from is `src/app/api/ai/task-writer/route.ts`.
 
 Also submit fresh dictation inside the phone writer, including literal angle
 brackets and line breaks. A failed or empty manual response must retain those
