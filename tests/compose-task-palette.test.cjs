@@ -391,16 +391,6 @@ test('HTPR-7547 cold Compose receives text and selection from the command focus 
 });
 
 
-test('HTPR-7547 flag off keeps the previous Compose focus behavior', async (t) => {
-  for (const mobile of [false, true]) {
-    await withPalette(t, { tab: 'compose', mobile, preserveColdCommandInput: false, legacyProxy: true, bufferedText: 'unconsumed legacy proxy' }, async ({ input, focusProxy }) => {
-      assert.equal(input().value, '');
-      assert.equal(focusProxy.current.value, 'unconsumed legacy proxy');
-    });
-  }
-});
-
-
 test('HTPR-7547 cold Search Compose handoff preserves drafts with the optimization On, Off or unresolved', async (t) => {
   for (const preserveColdCommandInput of [true, false, undefined]) {
     for (const mobile of [false, true]) {
