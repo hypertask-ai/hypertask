@@ -3,16 +3,15 @@ const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const MOVES = "htpr-9865-quiet-agent-moves";
-const UPDATES = "htpr-8143-quiet-agent-updates";
 const HYPER_AI = 332;
 
-function loadDispatch({ moves = true, updates = false } = {}) {
+function loadDispatch({ moves = true } = {}) {
   const notifications = [];
   const pushes = [];
   const emails = [];
   const flagReads = [];
   const task = { id: 99, projectId: 7049, userId: 985, title: "Fixture", section: "Todo", uniqueIndex: 1 };
-  const flags = { [MOVES]: moves, [UPDATES]: updates };
+  const flags = { [MOVES]: moves };
   const stubs = {
     "@/lib/prisma": { default: {
       task: { findUnique: async () => task },
@@ -43,6 +42,7 @@ const movers = [
   { name: "a managed agent", senderId: 6, agentId: "runner" },
   { name: "Hyper AI without an agent id", senderId: HYPER_AI, agentId: null },
 ];
+const notifiers = movers.filter(({ agentId }) => !agentId);
 
 test("flag file registers an Everyone improvement flag", () => {
   const definition = loadModule(`src/lib/flags/definitions/${MOVES}.ts`);
@@ -63,7 +63,9 @@ for (const { name, senderId, agentId } of movers) {
     assert.deepEqual(emails, []);
     assert.deepEqual(flagReads, [{ key: MOVES, userId: 985 }, { key: MOVES, userId: 4037 }]);
   });
+}
 
+for (const { name, senderId, agentId } of notifiers) {
   test(`flag off: a column move by ${name} notifies as before`, async () => {
     const { dispatch, notifications, pushes, emails } = loadDispatch({ moves: false });
     assert.equal(await dispatch(senderId, "TaskMoved", 99, 7049, agentId), true);
@@ -84,11 +86,11 @@ test("flag is read per recipient: one person opting out does not silence another
   assert.equal(emails.length, 1);
 });
 
-test("flag off: quiet agent updates still silence a managed agent's move", async () => {
-  const { dispatch, notifications, flagReads } = loadDispatch({ moves: false, updates: true });
+test("flag off: quiet agent updates permanently silence a managed agent's move", async () => {
+  const { dispatch, notifications, flagReads } = loadDispatch({ moves: false });
   assert.equal(await dispatch(6, "TaskMoved", 99, 7049, "runner"), true);
   assert.deepEqual(notifications, []);
-  assert.deepEqual(flagReads.map(({ key }) => key), [MOVES, MOVES, UPDATES, UPDATES]);
+  assert.deepEqual(flagReads.map(({ key }) => key), [MOVES, MOVES]);
 });
 
 for (const type of ["TaskArchived", "TaskDueDate", "TaskUpdateDescription"]) {

@@ -18,8 +18,6 @@ import {
   withIdempotency
 } from '@/lib/mcp/idempotency/idempotencyStore'
 import { getAgentRole, requireRole } from '@/lib/mcp/agents/scopes'
-import { isFeatureEnabled } from '@/lib/flags'
-import { HTPR_7509_WRITE_AGENTS_CREATE_BOARDS_FLAG } from '@/lib/flags/keys'
 
 export const runtime = 'nodejs'
 
@@ -56,8 +54,7 @@ export async function POST(
       )
     }
     if (ctx.agentId) {
-      const writeAgentsCreateBoards = await isFeatureEnabled(HTPR_7509_WRITE_AGENTS_CREATE_BOARDS_FLAG, ctx.user.id)
-      const scopeError = await requireRole(ctx, writeAgentsCreateBoards ? 'write' : 'admin')
+      const scopeError = await requireRole(ctx, 'write')
       if (scopeError) return scopeError
     }
     const user = ctx.user;

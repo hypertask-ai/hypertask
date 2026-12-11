@@ -492,7 +492,6 @@ function threadRender({ hydrated, mobile = false, measured = false, comments = f
 
     HTPR_6899_STABLE_LAYOUT_FLAG: "stable",
     HTPR_9830_TABULAR_CHROME_STABILITY_FLAG: "htpr-9830-tabular-chrome-stability",
-    HTPR_9890_TASK_DETAIL_LAYOUT_STABILITY_FLAG: "htpr-9890-task-detail-layout-stability",
     useThreadSettled: () => ({ settled: true, slotRef: () => {} }),
     SettledComposerSlot: ({ children }) => children,
     useTaskContext: () => ({

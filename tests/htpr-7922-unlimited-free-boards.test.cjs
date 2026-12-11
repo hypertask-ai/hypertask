@@ -3,10 +3,9 @@ const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
 
 const rollout = "htpr-7686-free-plan-limits";
-const unlimited = "htpr-7922-unlimited-free-boards";
 const actor = { actorUserId: 985, entryPoint: "test.unlimited-boards" };
 
-function fixture({ enabled = true, planLimits = true, personal = false } = {}) {
+function fixture({ planLimits = true, personal = false } = {}) {
   const boards = [1, 2].map((id) => ({ id, ownerId: 985, teamId: personal ? null : "free-team", status: "Normal" }));
   const effects = [];
   const db = {
@@ -33,7 +32,7 @@ function fixture({ enabled = true, planLimits = true, personal = false } = {}) {
   const stubs = {
     "@/lib/prisma": { default: db },
     "@/lib/freeTier": { isPaidTeam: async () => false },
-    "@/lib/flags": { isFeatureEnabled: async (key) => (key === rollout && planLimits) || (key === unlimited && enabled) },
+    "@/lib/flags": { isFeatureEnabled: async (key) => key === rollout && planLimits },
   };
   const policy = load("src/lib/planLimits.ts", stubs);
   const quota = load("src/utils/controllers/projects/boardQuota.ts", { ...stubs, "@/lib/planLimits": policy });
@@ -42,11 +41,11 @@ function fixture({ enabled = true, planLimits = true, personal = false } = {}) {
     "@/lib/planLimits": policy,
     "./boardQuota": quota,
   });
-  return { boards, db, effects, policy, quota, constructor, setUnlimited: (value) => { enabled = value; } };
+  return { boards, db, effects, policy, quota, constructor };
 }
 
 for (const personal of [false, true]) {
-  test(`${personal ? "personal" : "team"}: third through twentieth boards persist; Off refuses without removing existing boards`, async () => {
+  test(`${personal ? "personal" : "team"}: third through twentieth boards persist and a twenty-first is admitted`, async () => {
     const h = fixture({ personal });
     for (let number = 3; number <= 20; number++) {
       const created = await h.constructor.createProjectWithStableName({
@@ -61,15 +60,8 @@ for (const personal of [false, true]) {
     assert.equal(h.boards.length, 20);
     assert.equal(h.effects.filter((effect) => effect === "insert").length, 18);
     assert.equal(h.effects.includes("lock"), false);
-    const off = fixture({ enabled: false, personal });
-    await assert.rejects(off.constructor.createProjectWithStableName({ ownerId: 985, teamId: personal ? null : "free-team", title: "Refused" }, actor), {
-      code: "PLAN_LIMIT_REACHED", limit: "boards", max: 2,
-    });
-    assert.equal(off.boards.length, 2);
-    assert.equal(off.effects.includes("insert"), false);
-    h.setUnlimited(false);
-    await assert.rejects(h.constructor.createProjectWithStableName({ ownerId: 985, teamId: personal ? null : "free-team", title: "Board 21" }, actor), { limit: "boards" });
-    assert.equal(h.boards.length, 20);
+    await h.constructor.createProjectWithStableName({ ownerId: 985, teamId: personal ? null : "free-team", title: "Board 21" }, actor);
+    assert.equal(h.boards.length, 21);
   });
 }
 
@@ -80,10 +72,6 @@ test("restoring an empty archived board bypasses only board admission", async ()
   const restored = await h.quota.updateProjectStatus(3, "Normal", actor);
   assert.equal(restored.status, "Normal");
   assert.equal(h.boards.filter((board) => board.status === "Normal").length, 3);
-  const off = fixture({ enabled: false });
-  off.boards.push({ id: 3, ownerId: 985, teamId: "free-team", status: "Archive" });
-  await assert.rejects(off.quota.updateProjectStatus(3, "Normal", actor), { limit: "boards" });
-  assert.equal(off.boards[2].status, "Archive");
 });
 
 test("unlimited boards preserve ticket and attachment refusals", async () => {
@@ -94,7 +82,7 @@ test("unlimited boards preserve ticket and attachment refusals", async () => {
   await assert.doesNotReject(h.policy.assertFileSizeForProject(1, 25 * 1024 * 1024, actor));
 });
 
-test("unlimited switch alone leaves the legacy three-board boundary active", async () => {
+test("the legacy three-board boundary stays active when plan limits are off", async () => {
   const h = fixture({ planLimits: false });
   const legacy = load("src/utils/controllers/projects/boardQuota.ts", {
     "@/lib/prisma": { default: { ...h.db, team: { findMany: async () => [] } } },
@@ -117,11 +105,4 @@ test("Free plan copy matches admission without changing other limits or paid pla
   const off = plans.subscriptionPlansFor({ ...flags, unlimitedBoards: false });
   assert.deepEqual(on.filter((plan) => plan.id !== "Free"), off.filter((plan) => plan.id !== "Free"));
   assert.deepEqual(on.find((plan) => plan.id === "Free").perks.find((perk) => perk.title === "Boards"), { title: "Boards", amount: "Unlimited boards", unlimited: true });
-});
-
-test("the flag defaults to Owner + QA and identifies the plan risk", () => {
-  const definition = load("src/lib/flags/definitions/htpr-7922-unlimited-free-boards.ts", {}).default;
-  assert.equal(definition.key, unlimited);
-  assert.equal(definition.defaultMode, "OWNER_AND_QA");
-  assert.equal(definition.releaseRisk.highRisk, "money");
 });

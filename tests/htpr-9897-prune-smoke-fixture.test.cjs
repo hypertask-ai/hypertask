@@ -137,7 +137,7 @@ test("default pruning work is capped at ten notification and five comment batche
     [10, 5],
   );
 });
-async function smokeRoute({ enabled = true, pruneError, smokeError, url = "https://app.hypertask.ai/api/ops/core-actions-smoke" } = {}) {
+async function smokeRoute({ pruneError, smokeError, url = "https://app.hypertask.ai/api/ops/core-actions-smoke" } = {}) {
   const events = [], logged = [];
   let locked = false;
   const signal = new AbortController().signal;
@@ -157,10 +157,6 @@ async function smokeRoute({ enabled = true, pruneError, smokeError, url = "https
     "@/lib/mcp/auth": { checkMcpRateLimit: async () => null,
       validateMcpAuth: async () => ({ user: { id: fixture.userId }, agentId: null }) },
     "@/lib/auth/session": { SESSION_COOKIE: "session", signSession: () => "signed" },
-    "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-      assert.deepEqual([locked, key, userId], [false, "htpr-9897-prune-smoke-fixture", fixture.userId]);
-      return enabled;
-    } },
     "@/lib/productionSmoke/lock": { CoreSmokeLockUnavailableError: class extends Error {},
       withCoreSmokeLock: async (key, run) => {
         assert.equal(key, `15:${fixture.taskId}`);
@@ -190,15 +186,10 @@ async function smokeRoute({ enabled = true, pruneError, smokeError, url = "https
   } finally { console.error = originalError; }
   return { events, logged, response, result };
 }
-test("flag ON prunes before and after smoke while holding the fixture lock", async () => {
+test("prunes before and after smoke while holding the fixture lock", async () => {
   const { events, response, result } = await smokeRoute();
   assert.deepEqual(events, ["lock", "prune", "smoke", "prune", "unlock"]);
   assert.deepEqual([response.status, response.body], [200, { success: true, result }]);
-});
-test("flag OFF skips pruning and preserves the smoke result", async () => {
-  const { events, response, result } = await smokeRoute({ enabled: false });
-  assert.deepEqual(events, ["lock", "smoke", "unlock"]);
-  assert.deepEqual(response.body, { success: true, result });
 });
 test("prune failures never break smoke and log only the safe error message", async () => {
   for (const [pruneError, message] of [[new Error("prune failed"), "prune failed"], [{ secret: "private" }, "unknown error"]]) {

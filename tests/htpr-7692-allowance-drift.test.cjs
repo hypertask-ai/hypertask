@@ -31,7 +31,6 @@ let funding;
 let alerts;
 let deliveries;
 let teamTitle;
-let resyncEnabled;
 let hourlyRows;
 let hourlyFails;
 let hourlyCalls;
@@ -40,7 +39,7 @@ let hourlyParams;
 stub("src/lib/redis.ts", { getRedis: async () => redis });
 stub("src/lib/flags.ts", { isFeatureEnabled: async (key) => {
   if (key === FLAG) { flagReads++; return enabled; }
-  return key === "htpr-7687-allowance-resync" && resyncEnabled;
+  return false;
 } });
 stub("src/app/api/ai/_lib/byokKeys.ts", { getTeamGatewayFunding: async (lookup) => { assert.equal(typeof lookup.trustedTeamId, "string"); assert.equal(lookup.teamId, undefined); return funding; } });
 stub("src/lib/prisma.ts", { default: { team: { findUnique: async () => ({ title: teamTitle }) } } });
@@ -212,7 +211,7 @@ test.beforeEach(() => {
     static now() { return now; }
   };
   redis = fakeRedis(); enabled = true; flagReads = 0; reportFails = false; reporterFails = false;
-  gatewayUsd = 2; systemUsd = 0; reportCalls = 0; reportPeriods = []; duringReport = null; resyncEnabled = false;
+  gatewayUsd = 5; systemUsd = 0; reportCalls = 0; reportPeriods = []; duringReport = null;
   funding = { source: "managed", apiKey: "fixture-platform-credential" };
   hourlyRows = null; hourlyFails = false; hourlyCalls = 0; hourlyParams = [];
   alerts = []; deliveries = 0; teamTitle = "Acme <script> token_abcdefghijklmnop";
@@ -245,7 +244,7 @@ test("legacy and daily prebound refusals capture one event each without calling 
 });
 
 test("final refusal only: successful resync retry records nothing", async () => {
-  await fresh(); resyncEnabled = true;
+  await fresh(); gatewayUsd = 2;
   await plan();
   assert.equal((await refusalEvents()).length, 0);
   assert.equal(await redis.get(`${PREFIX}:committed`), "2000000");

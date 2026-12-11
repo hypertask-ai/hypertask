@@ -1,10 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const flagKey = "htpr-9901-board-card-bounce";
 const rendering = loadModule("src/lib/boardStartup/mobileProgressiveRendering.ts");
 const { fittedTaskCardHeight } = loadModule("src/lib/boardStartup/taskCardHeight.ts");
 const { EMPTY_CARD_PARTS } = loadModule("src/lib/kanban/cardParts.ts");
@@ -36,15 +33,4 @@ test("before the subtask setting query settles, loading cards use the board's ow
   const parts = { ...EMPTY_CARD_PARTS, priority: true };
   const height = (subtaskSetting) => fittedTaskCardHeight(child, { parts, isMobile: true, collapseEmptyRow: true, subtaskSetting });
   assert.equal(height(rendering.knownSubtaskSetting([], fromProject)), 118);
-});
-
-test("the bugfix flag is on for everyone", () => {
-  const file = `src/lib/flags/definitions/${flagKey}.ts`;
-  assert.ok(fs.existsSync(path.join(__dirname, "..", file)), `${file} exists`);
-  const flag = loadModule(file);
-  assert.equal(flag.default.key, flagKey);
-  assert.equal(flag.default.kind, "bugfix");
-  assert.equal(flag.default.defaultMode, "EVERYONE");
-  assert.equal(flag.default.shippedOn, "2026-12-03");
-  assert.equal(flag.default.releaseRisk.risk, "small");
 });

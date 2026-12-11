@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 const REMOVAL_PROJECT_ID = FEATURE_FLAG_TICKET_PROJECT_ID;
 const REMOVAL_SECTION_ID = 4389;
-const REMOVAL_LABEL_VALUE = "Bug";
+const REMOVAL_LABEL_VALUE = "Refactor";
 const REMOVAL_SWEEP_LOCK_NAMESPACE = 1_179_207_763;
 const REMOVAL_SWEEP_LOCK_KEY = 1;
 

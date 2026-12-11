@@ -29,15 +29,12 @@ import { useRouter } from "next/navigation";
 import type { TSavedBoardLayout } from "@/models/Views/model";
 import { getViewFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
 import { replaceProjectViewForCurrentBoard } from "@/utils/helperFunctions/Views/ProjectViewState";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7804_BLOCKED_BY_ME_FLAG } from "@/lib/flags/keys";
 type Props = {
     toggle: () => void | Promise<void>
 }
 
 const ManageViews: React.FC<Props> = ({ toggle }) => {
 
-    const blockedByMeEnabled = useFlag(HTPR_7804_BLOCKED_BY_ME_FLAG)
     const isMbl = useContext(MobileViewContext)
     const queryClient = useQueryClient()
     const router = useRouter()
@@ -125,9 +122,7 @@ const ManageViews: React.FC<Props> = ({ toggle }) => {
         if (!currentProject) return
         const { allViews = [], default_view_id, user_project_views } = currentProject.project_view ?? {}
         const unsavedViewId = user_project_views?.[0]?.unsavedView?.id
-        const builtinViews = blockedByMeEnabled
-            ? BUILTIN_VIEWS
-            : BUILTIN_VIEWS.filter((view) => view.id !== BUILTIN_VIEW_IDS.blockedByMe)
+        const builtinViews = BUILTIN_VIEWS
         const resetViews = sortViewsByOrder<BoardView>(
             [...allViews.filter((view) => view.id !== unsavedViewId), ...builtinViews],
             projectDefaultOrder,

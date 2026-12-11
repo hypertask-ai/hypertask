@@ -55,7 +55,7 @@ function teamFixture(mode, actor = 'bound') {
   const agents = { getMcpSessionAgentSummary: async () => null, mapVisibleMcpAgent: () => null, mcpVisibleAgentSelect: () => ({ id: true }), loadVisibleMcpAgents: async () => new Map() };
   Object.assign(f.mocks, {
     '@/lib/mcp/agents': agents,
-    '@/lib/mcp/agents/scopes': { requireRole: async () => null },
+    '@/lib/mcp/agents/scopes': { requireRole: async () => null, getAgentRole: async () => 'write', roleMeets: () => true, insufficientScopeResponse: () => null },
     '@/utils/controllers/activities/createLabelActivity': {},
     '@/lib/agentWebhooks/outbox': {},
     '@/lib/pullRequests/taskPullRequests': { refreshTaskPullRequests: async (_taskId, pullRequests) => pullRequests },

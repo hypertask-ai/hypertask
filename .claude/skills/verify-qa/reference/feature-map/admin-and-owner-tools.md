@@ -14,7 +14,7 @@
 
 `agent-browser` or `ht-verify`, headless, `https://app.hypertask.ai/...?realtime=on`, QA state `~/.config/hypertask-videos/storageState-qa.json`.
 
-**Verified-unreachable** for QA 985 on owner surfaces: `/admin/flags` and `/admin/flags/htpr-7804-blocked-by-me` must 404; `/logs` redirects home; do not enter `/reset` password. Record UNREACHABLE with prerequisite owner or user 4/6 login.
+**Verified-unreachable** for QA 985 on owner surfaces: `/admin/flags` and `/admin/flags/htpr-7092-decisions` must 404; `/logs` redirects home; do not enter `/reset` password. Record UNREACHABLE with prerequisite owner or user 4/6 login.
 
 ## Gotchas
 

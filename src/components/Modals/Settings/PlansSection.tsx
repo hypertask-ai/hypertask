@@ -3,7 +3,6 @@
 import axios from "axios";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7686_FREE_PLAN_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7686-free-plan-limits";
-import { HTPR_7922_UNLIMITED_FREE_BOARDS_FLAG } from "@/lib/flags/definitions/htpr-7922-unlimited-free-boards";
 import { freePlanLimitCopy } from "@/lib/freePlanLimits";
 import { notifyError } from "@/lib/errors/userError";
 import { subscriptionPlansFor ,
@@ -38,14 +37,13 @@ import { currentUserAtom } from "@/store";
 type BillingIntervalIndex = 0 | 1;
 
 const PlansSection = () => {
-  const unlimitedBoards = useFlag(HTPR_7922_UNLIMITED_FREE_BOARDS_FLAG);
   const freePlanLimits = {
     planLimits: useFlag(HTPR_7686_FREE_PLAN_LIMITS_FLAG),
   };
   const { planLimits } = freePlanLimits;
   const entitlementFlags = {
     ...freePlanLimits,
-    unlimitedBoards: unlimitedBoards ? true : undefined,
+    unlimitedBoards: true,
   };
   const freePlanCopy = freePlanLimitCopy(entitlementFlags);
   const freePlanDescription = <>Free plan</>;
@@ -70,7 +68,7 @@ const PlansSection = () => {
       [...subscriptionPlansFor(entitlementFlags, true, true)].sort(
         (left, right) => STORE_PLAN_RANK[left.id] - STORE_PLAN_RANK[right.id],
       ),
-    [planLimits, unlimitedBoards],
+    [planLimits],
   );
 
   useEffect(() => {

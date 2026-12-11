@@ -15,6 +15,8 @@ let writes = [];
 let extraCandidate = null;
 let validateWriting;
 let existingTasks = [];
+let labels = [];
+let labelQueries = [];
 function removalTitle(key) {
   const ticket = key.match(/^([a-z]+\d*-\d+)(?:-|$)/i)?.[1].toUpperCase();
   return `Remove the safety switch for ${ticket ?? "this released change"}`;
@@ -56,7 +58,10 @@ const prisma = {
     assert.deepEqual(query.select.section.where, { deleted: false, visibility: true, id: 4389 });
     return { uniqueIdentifier: "HTPR", section: [{ id: 4389, section_title: "Backlog" }] };
   } },
-  label: { findFirst: async () => null },
+  label: { findFirst: async ({ where }) => {
+    labelQueries.push(where);
+    return labels.find((label) => label.projectId === where.projectId && label.value === where.value) ?? null;
+  } },
   task: { findFirst: async ({ where }) => existingTasks.find((task) =>
     task.status === where.status && where.OR.some((condition) =>
       task.title === condition.title &&
@@ -80,7 +85,7 @@ stubModule("src/utils/controllers/tasks/createTaskCore.ts", {
   },
 });
 const jiti = createJiti(__filename, { interopDefault: true, alias: { "@": path.join(root, "src") } });
-const { FEATURE_FLAG_KEYS, RETIRED_FEATURE_FLAG_KEYS, FEATURE_FLAG_ADMIN_URL } = jiti(path.join(root, "src/lib/flags.ts"));
+const { FEATURE_FLAG_KEYS, RETIRED_FEATURE_FLAG_KEYS, FEATURE_FLAG_ADMIN_URL, FEATURE_FLAG_TICKET_PROJECT_ID } = jiti(path.join(root, "src/lib/flags.ts"));
 const { FEATURE_FLAG_REMOVAL_DAYS, PENDING_REMOVAL_TASK_ID } = jiti(path.join(root, "src/lib/flags/removal.ts"));
 const { GET } = jiti(path.join(root, "src/app/api/cron/feature-flag-removals/route.ts"));
 validateWriting = jiti(path.join(root, "src/lib/agents/writing.ts")).assertAgentWriting;
@@ -99,6 +104,8 @@ test.beforeEach(() => {
   writes = [];
   extraCandidate = null;
   existingTasks = [];
+  labels = [];
+  labelQueries = [];
   previousSecret = process.env.CRON_SECRET;
   process.env.CRON_SECRET = "test-cron-secret";
 });
@@ -308,4 +315,21 @@ test("44 eligible flags file the 10 oldest and the rest stay eligible next run",
     [...oldest, ...next].map(removalTitle),
   );
   assert.deepEqual(new Set(filed.map(({ description }) => description)).size, 20);
+});
+
+test("a filed safety-switch ticket asks for the Refactor label and carries it, never Bug", async () => {
+  labels = [
+    { id: 4242, projectId: FEATURE_FLAG_TICKET_PROJECT_ID, value: "Refactor" },
+    { id: 4343, projectId: FEATURE_FLAG_TICKET_PROJECT_ID, value: "Bug" },
+  ];
+  const response = await GET(new NextRequest("https://app.hypertask.ai/api/cron/feature-flag-removals", {
+    headers: { authorization: "Bearer test-cron-secret" },
+  }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { filed: 1, keys: [registeredKey], failed: [], deferred: 0 });
+  assert.equal(labelQueries.length, 1);
+  assert.equal(labelQueries[0].value, "Refactor");
+  assert.notEqual(labelQueries[0].value, "Bug");
+  assert.equal(labelQueries[0].projectId, FEATURE_FLAG_TICKET_PROJECT_ID);
+  assert.deepEqual(filed.map(({ labelIds }) => labelIds), [[4242]]);
 });

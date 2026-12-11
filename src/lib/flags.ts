@@ -35,6 +35,17 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7098-batch-background-ai",
+  "htpr-7665-agent-read-role-guard",
+  "htpr-7687-allowance-resync",
+  "htpr-7804-blocked-by-me",
+  "htpr-7922-unlimited-free-boards",
+  "htpr-8143-quiet-agent-updates",
+  "htpr-7509-write-agents-create-boards",
+  "htpr-9890-task-detail-layout-stability",
+  "htpr-9896-skip-deleted-reminders",
+  "htpr-9897-prune-smoke-fixture",
+  "htpr-9901-board-card-bounce",
   "htpr-7308-phone-layout-width",
   "htpr-6872-page-image-gallery",
   "htpr-6555-idle-comment-mic",

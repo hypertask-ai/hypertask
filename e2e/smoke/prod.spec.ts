@@ -1,10 +1,11 @@
-import { test, expect } from './lib/appReady'
+import { test, expect, waitForAppReady } from './lib/appReady'
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
 import { errorPageHeading } from './lib/errorPage'
 import { withRealtime } from './lib/realtime'
 import { tieredId } from './lib/tier'
+import { createShareLink, createTask, deleteTask } from './lib/api'
 import { BOARD_DISPLAY_COOKIE, parseBoardDisplay } from '../../src/lib/firstScreen/boardDisplay'
 
 const PREFLIGHT_FILE = path.join(__dirname, '.state', 'preflight.json')
@@ -415,6 +416,42 @@ test('error-screen check catches real error pages and ignores quoted error text'
 
   await page.setContent('<h1>All Tasks</h1><h2>Fix the Get announcements 500</h2><p>Last error came back as an HTML page titled "500: Internal Server Error" instead of data.</p>')
   expect(await errorPageHeading(page)).toBeUndefined()
+})
+
+test('open public task share signed out', { tag: ['@id:public-task-share'] }, async ({ page, browser }, testInfo) => {
+  const boardId = Number(new URL(process.env.SMOKE_BOARD_PATH!, 'http://localhost').searchParams.get('id'))
+  expect(boardId, 'SMOKE_BOARD_PATH carries no board id').toBeGreaterThan(0)
+  const userId = z.object({ id: z.number().int().positive() }).parse(await (await page.request.get('/api/users/getById')).json()).id
+  const title = `Public share ${testInfo.project.name} ${Date.now()}`
+  const created = await createTask(page.request, { title, projectId: boardId, userId })
+  const guestContext = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+    viewport: page.viewportSize() ?? undefined,
+  })
+  try {
+    const sharePath = await createShareLink(page.request, { taskId: created.id, projectId: boardId })
+    const guest = await guestContext.newPage()
+    const crashes: string[] = []
+    guest.on('pageerror', (error) => crashes.push(`pageerror: ${error.message}`))
+    guest.on('console', (message) => {
+      if (message.type() !== 'error') return
+      const text = message.text()
+      if (/Root page error|must be used within/.test(text)) crashes.push(`console: ${text}`)
+    })
+
+    const response = await guest.goto(withRealtime(sharePath), { waitUntil: 'load' })
+    expect(response?.status(), `signed-out share answered HTTP ${response?.status()}`).toBeLessThan(400)
+    await waitForAppReady(guest)
+    await expect(guest.locator('#title-input'), 'signed-out share did not render the shared task title').toHaveValue(title, { timeout: 15_000 })
+    await expect(guest.getByText('Sign up or Login', { exact: true }), 'signed-out share lost its sign-up action').toBeVisible({ timeout: 15_000 })
+    expect(await errorPageHeading(guest), 'signed-out share rendered an error page').toBeUndefined()
+    expect(crashes, `signed-out share crashed: ${crashes[0] ?? 'no detail'}`).toHaveLength(0)
+  } finally {
+    await guestContext.close()
+    await deleteTask(page.request, created.id).catch((error) => {
+      console.warn(`[public-share] cleanup could not delete task ${created.id}: ${error instanceof Error ? error.message : error}`)
+    })
+  }
 })
 
 function isBotChallenge(response: import('@playwright/test').Response | null): boolean {
