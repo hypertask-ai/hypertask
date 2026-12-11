@@ -2,7 +2,11 @@ import { getMcpSkillContext } from '@/lib/mcp/skills/context'
 import { AgentWritingError, agentWritingDetails } from '@/lib/agents/writing'
 import { agentWritingPolicyEnabled, enforceAgentWriting } from '@/lib/agents/writingEnforcement'
 import { isPlanLimitReachedError, planLimitResponse } from '@/lib/planLimits';
-import { IdempotencyAccessError } from "@/lib/mcp/idempotency/idempotencyStore"
+import { IdempotencyAccessError ,
+  IdempotencyInProgressError,
+  normalizeIdempotencyKey,
+  withIdempotency,
+} from "@/lib/mcp/idempotency/idempotencyStore"
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 import type { AttachmentFileInput } from "@/lib/mcp-server/validations/attachment.validation";
 import { HTPR_7514_INLINE_AGENT_IMAGES_FLAG } from "@/lib/flags/keys";
@@ -41,11 +45,6 @@ import { withActivityMetadata } from '@/lib/mcp/comments/activityMetadata'
 import { hasVisibleContent } from '@/lib/mcp/comments/contentPresence'
 import type { TaskAgentLogEntry } from '@/lib/agentRuns/taskAgentLog'
 import { requireRole } from '@/lib/mcp/agents/scopes'
-import {
-  IdempotencyInProgressError,
-  normalizeIdempotencyKey,
-  withIdempotency,
-} from '@/lib/mcp/idempotency/idempotencyStore'
 
 import { buildMcpTaskUrl } from '@/lib/mcp/boards/links'
 import {
