@@ -9,10 +9,9 @@ import { cn } from "@/utils/undoActions/helperFuncs";
 import { ChevronLeft } from "lucide-react";
 import Tooltip from "@/components/Common/Tooltip";
 import { useGlobalUIState } from "@/components/ProviderGlobal/useGlobalUIState";
-import { useFlag, useFlagReady } from "@/hooks/useFlag";
+import { useFlag } from "@/hooks/useFlag";
 import { useMobileVisualViewport } from "@/hooks/General/useMobileVisualViewport";
 import { useHydrated } from "@/hooks/General/useHydrated";
-import { HTPR_8038_CHAT_OPENER_READY_FLAG } from "@/lib/flags/definitions/htpr-8038-chat-opener-ready";
 import { HTPR_8988_CHAT_WINDOW_LAYOUT_FLAG } from "@/lib/flags/definitions/htpr-8988-chat-window-layout";
 import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
 import {
@@ -73,12 +72,10 @@ const ChatPanelsContent = ({ chat }: { chat: ChatContextType }) => {
   } = chat;
   const sideBySide = useFlag(HTPR_8988_CHAT_WINDOW_LAYOUT_FLAG);
   const dockMinimizedTab = minimized && !showQuickTips;
-  const deferChatOpen = useFlag(HTPR_8038_CHAT_OPENER_READY_FLAG);
   const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
-  const chatOpenFlagReady = useFlagReady(HTPR_8038_CHAT_OPENER_READY_FLAG);
   const phoneViewport = useMobileVisualViewport(phoneChatFullscreen && isMbl && showAiChatInterface);
   const hydrated = useHydrated();
-  const openerDisabled = !hydrated && (!chatOpenFlagReady || deferChatOpen);
+  const openerDisabled = !hydrated;
   const { openAIChatInterface, toggleAIChatInterface } = useGlobalUIState();
   const [, setSidebarWidth] = useRecoilState(aiChatSidebarWidthPxAtom);
 

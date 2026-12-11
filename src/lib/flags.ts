@@ -35,6 +35,11 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7311-decision-comment-link",
+  "htpr-7462-mcp-ratelimit-exact-count",
+  "htpr-7547-search-lazy-closed",
+  "htpr-8038-chat-opener-ready",
+  "htpr-8978-agent-upstash-skip",
   "htpr-6936-ask-ai-fullscreen",
   "htpr-7322-agent-feature-discovery",
   "htpr-7319-skill-chat-followup",

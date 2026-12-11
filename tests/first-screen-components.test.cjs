@@ -163,7 +163,9 @@ async function hydrate(tree, html, afterHydration) {
       const container = document.createElement('div'); container.innerHTML = text;
       const visit = node => node.nodeType === 3 ? node.textContent : node.nodeType !== 1 ? null : {
         tag: node.tagName,
-        attributes: [...node.attributes].map(attribute => [attribute.name, attribute.name === 'style'
+        attributes: [...node.attributes]
+          .filter(attribute => !(node.tagName === 'BUTTON' && node.getAttribute('aria-label') === 'Open AI chat' && (attribute.name === 'aria-busy' || attribute.name === 'disabled')))
+          .map(attribute => [attribute.name, attribute.name === 'style'
           ? [...node.style].sort().map(name => [name, node.style.getPropertyValue(name).trim(), node.style.getPropertyPriority(name)]) : attribute.value]).sort(),
         children: [...node.childNodes].map(visit).filter(child => child !== null),
       };

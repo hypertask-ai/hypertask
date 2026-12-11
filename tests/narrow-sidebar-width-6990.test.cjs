@@ -20,8 +20,7 @@ function frame(mobile = false, pathname = "/detail/project-15/6990") {
     "@/components/Common/Tooltip": { __esModule: true, default: noop },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(mobile) },
     "@/utils/undoActions/helperFuncs": { cn: (...parts) => parts.filter(Boolean).join(" ") },
-    "@/hooks/useFlag": { useFlag: (key) => { assert.ok(["htpr-8038-chat-opener-ready", "htpr-7622-ai-settings"].includes(key), `unexpected flag ${key}`); return false; }, useFlagReady: () => true },
-    "@/lib/flags/definitions/htpr-8038-chat-opener-ready": { HTPR_8038_CHAT_OPENER_READY_FLAG: "htpr-8038-chat-opener-ready" },
+    "@/hooks/useFlag": { useFlag: (key) => { assert.equal(key, "htpr-7622-ai-settings", `unexpected flag ${key}`); return false; }, useFlagReady: () => true },
     "@/lib/flags/definitions/htpr-7622-ai-settings": { HTPR_7622_AI_SETTINGS_FLAG: "htpr-7622-ai-settings" },
   };
   return loadModule("src/components/AI_CHAT/AI_Chat_Closed_Layout.tsx", dependencies).default;

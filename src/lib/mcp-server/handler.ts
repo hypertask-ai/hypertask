@@ -18,10 +18,8 @@ import { selectMcpTools } from './consolidated-tools'
 import { appendCodeModeTools } from './code-mode'
 import { appendAgentChatTools } from './tools/chat-inbox.tool'
 import { getAgentRole } from '@/lib/mcp/agents/scopes'
-import { isFeatureEnabled } from '@/lib/flags'
 import { releaseFlagSnapshotUnless, upstashFlagAudience, withFeatureFlagSnapshot as withUpstashFlagAudience } from '@/lib/flags/modeCache'
 import { actAsAgentAvailable } from './utils/actAsAgentCatalog'
-import { HTPR_8978_AGENT_UPSTASH_SKIP_FLAG } from '@/lib/flags/definitions/htpr-8978-agent-upstash-skip'
 import type { ManagementPermissions } from '@/lib/mcp/managementPermissions'
 import { NextRequest } from 'next/server'
 import { withMcpExecutionContext } from '@/lib/mcp/operationContext'
@@ -167,7 +165,7 @@ export async function mcpHandler(request: Request): Promise<Response> {
     }
     if (audience) {
       const skipUpstash = await withUpstashFlagAudience(
-        () => isFeatureEnabled(HTPR_8978_AGENT_UPSTASH_SKIP_FLAG, Number.isFinite(userId) ? userId : 0),
+        () => Promise.resolve(true),
         audience,
       )
       releaseFlagSnapshotUnless(skipUpstash)

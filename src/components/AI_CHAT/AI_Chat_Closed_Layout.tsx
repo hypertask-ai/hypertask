@@ -1,7 +1,6 @@
 import React, { useContext, useLayoutEffect, useRef, useState } from "react";
-import { useFlag, useFlagReady } from "@/hooks/useFlag";
+import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7622_AI_SETTINGS_FLAG } from "@/lib/flags/definitions/htpr-7622-ai-settings";
-import { HTPR_8038_CHAT_OPENER_READY_FLAG } from "@/lib/flags/definitions/htpr-8038-chat-opener-ready";
 import { usePathname } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import Tooltip from "@/components/Common/Tooltip";
@@ -31,10 +30,8 @@ export default function AIChatClosedLayout({
   chatOpen = false,
   sidebarWidthPx = 0,
 }: AIChatClosedLayoutProps) {
-  const deferChatOpen = useFlag(HTPR_8038_CHAT_OPENER_READY_FLAG);
-  const chatOpenFlagReady = useFlagReady(HTPR_8038_CHAT_OPENER_READY_FLAG);
   const [interactive, setInteractive] = useState(false);
-  const openerDisabled = !interactive && (!chatOpenFlagReady || deferChatOpen);
+  const openerDisabled = !interactive;
   useLayoutEffect(() => setInteractive(true), []);
   const pathname = usePathname();
   const isMobile = useContext(MobileViewContext);

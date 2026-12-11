@@ -147,7 +147,6 @@ test("the phone chat button is named Open AI chat like the desktop one", () => {
     "next/navigation": { usePathname: () => "/project" },
     "@/hooks/useFlag": { useFlag: () => false, useFlagReady: () => true },
     "@/hooks/General/useHydrated": { useHydrated: () => true },
-    "@/lib/flags/definitions/htpr-8038-chat-opener-ready": { HTPR_8038_CHAT_OPENER_READY_FLAG: "htpr-8038-chat-opener-ready" },
     "@/lib/firstScreen/SurfaceContext": { useFirstScreenSurface: () => null },
     "@/lib/firstScreen/display": { projectDisplayDay: () => 1 },
     "react-icons/fa": { FaInbox: () => null },

@@ -9,7 +9,6 @@ const { JSDOM } = require('jsdom');
 const ts = require('typescript');
 
 const root = path.resolve(__dirname, '..');
-const searchFlag = 'htpr-7547-search-lazy-closed';
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
 function inboxCommandHost() {
@@ -60,7 +59,7 @@ function load(relative, dependencies = {}, source = read(relative)) {
   return mod.exports;
 }
 
-async function withInbox({ enabled = true, apple = false, pathname = '/inbox', search = true } = {}, check) {
+async function withInbox({ apple = false, pathname = '/inbox' } = {}, check) {
   const dom = new JSDOM('<div id="root"></div>', { url: `https://example.test${pathname}` });
   const globals = ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT'].map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]);
   Object.assign(global, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
@@ -69,20 +68,11 @@ async function withInbox({ enabled = true, apple = false, pathname = '/inbox', s
   const showCommandsAtom = {};
   let commandsState;
   let setCommandsState;
-  let setEnabled;
   let imports = 0;
   let renders = 0;
   let release;
   const wait = new Promise((resolve) => { release = resolve; });
-  const flags = { [searchFlag]: search };
   const dependencies = {
-    '@/hooks/useFlag': { useFlag: (key) => {
-      assert.ok(Object.hasOwn(flags, key), `Unexpected flag ${key}`);
-      return flags[key];
-    } },
-    '@/lib/flags/keys': {
-      HTPR_7547_SEARCH_LAZY_CLOSED_FLAG: searchFlag,
-    },
     '@/lib/state': {
       useRecoilState: (atom) => { assert.equal(atom, showCommandsAtom); return [commandsState, setCommandsState]; },
       useSetRecoilState: (atom) => { assert.equal(atom, showCommandsAtom); return setCommandsState; },
@@ -106,7 +96,6 @@ async function withInbox({ enabled = true, apple = false, pathname = '/inbox', s
       const [state, updateState] = React.useState({ show: false, mode: 0, paletteTab: 'search' });
       commandsState = state;
       setCommandsState = updateState;
-      setEnabled = React.useState(enabled)[1];
       useCommandCenterShortcut(2343, apple, dom.window.location.pathname, false, false,
         () => updateState((prev) => ({ ...prev, show: !prev.show })));
       return React.createElement(InboxCommands, { isApple: apple });
@@ -124,7 +113,6 @@ async function withInbox({ enabled = true, apple = false, pathname = '/inbox', s
       press, state: () => commandsState, imports: () => imports, renders: () => renders,
       proxy: () => document.getElementById('inbox-command-focus-proxy'),
       release: () => React.act(async () => release()),
-      toggleFlag: (value) => React.act(async () => setEnabled(value)),
       setState: (value) => React.act(async () => setCommandsState(value)),
     });
   } finally {
@@ -177,21 +165,19 @@ test('double Ctrl/Cmd+K closes pending Inbox commands, stays closed after load, 
   }
 });
 
-test('single Ctrl/Cmd+K still opens; Escape closes immediately and survives late loading with either flag mode', async () => {
+test('single Ctrl/Cmd+K still opens; Escape closes immediately and survives late loading', async () => {
   for (const apple of [false, true]) {
-    for (const enabled of [true]) {
-      await withInbox({ apple, enabled }, async ({ press, state, proxy, release, renders }) => {
-        await press();
-        assert.equal(state().show, true);
-        assert.equal(document.activeElement, proxy());
-        assert.equal(renders(), 0);
-        await press('Escape');
-        assert.equal(state().show, false);
-        await release();
-        assert.equal(document.getElementById('commands'), null);
-        assert.equal(renders(), 0);
-      });
-    }
+    await withInbox({ apple }, async ({ press, state, proxy, release, renders }) => {
+      await press();
+      assert.equal(state().show, true);
+      assert.equal(document.activeElement, proxy());
+      assert.equal(renders(), 0);
+      await press('Escape');
+      assert.equal(state().show, false);
+      await release();
+      assert.equal(document.getElementById('commands'), null);
+      assert.equal(renders(), 0);
+    });
   }
 });
 
@@ -232,25 +218,21 @@ test('the Inbox flag is scoped to its proxy and exact route, not modified chords
   });
 });
 
-test('Search proxy behavior remains controlled solely by its own flag in both Inbox flag modes', async () => {
+test('Search proxy dismissal is always live on the search route', async () => {
   for (const apple of [false, true]) {
-    for (const enabled of [true]) {
-      for (const search of [false, true]) {
-        await withInbox({ pathname: '/search', apple, enabled, search }, async ({ press, state, setState }) => {
-          const proxy = document.createElement('input');
-          proxy.id = 'search-command-focus-proxy';
-          document.body.append(proxy);
-          await setState({ show: true, mode: 0, paletteTab: 'search' });
-          proxy.focus();
-          await press();
-          assert.equal(state().show, !search);
-          assert.equal(state().paletteTab, 'search');
-          await press('j', {}, proxy);
-          assert.deepEqual(state(), { show: true, mode: 0, paletteTab: 'compose' });
-          await press('k', {}, proxy);
-          assert.deepEqual(state(), { show: true, mode: 0, paletteTab: 'search' });
-        });
-      }
-    }
+    await withInbox({ pathname: '/search', apple }, async ({ press, state, setState }) => {
+      const proxy = document.createElement('input');
+      proxy.id = 'search-command-focus-proxy';
+      document.body.append(proxy);
+      await setState({ show: true, mode: 0, paletteTab: 'search' });
+      proxy.focus();
+      await press();
+      assert.equal(state().show, false);
+      assert.equal(state().paletteTab, 'search');
+      await press('j', {}, proxy);
+      assert.deepEqual(state(), { show: true, mode: 0, paletteTab: 'compose' });
+      await press('k', {}, proxy);
+      assert.deepEqual(state(), { show: true, mode: 0, paletteTab: 'search' });
+    });
   }
 });

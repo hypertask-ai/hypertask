@@ -10,8 +10,6 @@ import { useUndoContext } from '../General/useUndo';
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import useHypertasksNavigate from '../MultiPages/Route/useHypertasksNavigate';
 import { useSearchParams } from 'next/navigation';
-import { useFlag } from '@/hooks/useFlag';
-import { HTPR_7311_DECISION_COMMENT_LINK_FLAG } from "@/lib/flags/keys";
 import { withDecisionCommentAnchor } from '@/lib/inboxDecisions';
 import { inboxDataQueryKey } from '../Inbox/useGetNotifications';
 import {
@@ -23,7 +21,6 @@ import {
 } from '@/lib/taskDetailArchiveNavigation';
 
 const useArchiveAndNavigate = () => {
-  const decisionCommentLinkEnabled = useFlag(HTPR_7311_DECISION_COMMENT_LINK_FLAG);
   const queryClient = useQueryClient();
   const { undoAction} = useUndoContext();
   const _mbl = useContext(MobileViewContext);
@@ -112,7 +109,7 @@ const navigateToNextTask = (archiveNotification?:boolean,shouldNavigate?:boolean
     navigate("Replace", withDecisionCommentAnchor(
       `/detail/project-${nextTask.projectId}/${nextTask.uniqueIndex}${inboxParam}`,
       nextTask.decisionCommentId,
-      decisionCommentLinkEnabled && Boolean(activeInboxFlow),
+      Boolean(activeInboxFlow),
     ))
     return "navigated"
   }
@@ -130,7 +127,7 @@ const navigateToPreviousTask = useCallback((isUndoClicked:boolean, isUndo:boolea
     const URL = withDecisionCommentAnchor(
       `/detail/project-${taskToGoTo.projectId}/${taskToGoTo.uniqueIndex}${inboxParam}`,
       taskToGoTo.decisionCommentId,
-      decisionCommentLinkEnabled && Boolean(inboxFlow),
+      Boolean(inboxFlow),
     )
     navigate("Replace",URL)
 
@@ -144,7 +141,7 @@ const navigateToPreviousTask = useCallback((isUndoClicked:boolean, isUndo:boolea
 
     }
   }
-},[currentItemInTasksPlaylist.projectId, currentItemInTasksPlaylist.uniqueIndex, currentTask, decisionCommentLinkEnabled, moveIdxUp, navigate, tasksPlayList])
+},[currentItemInTasksPlaylist.projectId, currentItemInTasksPlaylist.uniqueIndex, currentTask, moveIdxUp, navigate, tasksPlayList])
 
   const markAsDone = async (forceNavigate?:boolean) => {
     if (!currentTask) return;

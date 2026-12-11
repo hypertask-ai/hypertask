@@ -3,8 +3,6 @@
 import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { useGetNotifications } from "@/hooks/Inbox/useGetNotifications";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7311_DECISION_COMMENT_LINK_FLAG } from "@/lib/flags/keys";
 import { decisionsSplitName } from "@/lib/configs/inbox.config";
 import { NEEDS_YOU_SPLIT } from "@/lib/inbox/needsYou";
 import {
@@ -22,7 +20,6 @@ type Props = {
 
 const InboxPlaylistRestorer = ({ userId, task }: Props) => {
   const { data } = useGetNotifications(userId);
-  const decisionCommentLinkEnabled = useFlag(HTPR_7311_DECISION_COMMENT_LINK_FLAG);
   const [tasksPlayList, setTasksPlayList] = useRecoilState(tasksPlayListAtom);
   const split = useSearchParams()?.get("split");
   const structuredData = data?.structuredData;
@@ -34,11 +31,11 @@ const InboxPlaylistRestorer = ({ userId, task }: Props) => {
     setTasksPlayList(
       buildInboxTasksPlaylist(
         picked.notifications,
-        decisionCommentLinkEnabled && picked.splitName === decisionsSplitName,
+        picked.splitName === decisionsSplitName,
         (picked.splitName !== NEEDS_YOU_SPLIT) ? { oldestFirst: picked.splitName === "Blocked by you" } : undefined,
       ),
     );
-  }, [structuredData, tasksPlayList, task.projectId, task.uniqueIndex, split, decisionCommentLinkEnabled]);
+  }, [structuredData, tasksPlayList, task.projectId, task.uniqueIndex, split]);
 
   return null;
 };

@@ -5,7 +5,6 @@ const path = require('node:path')
 const ts = require('typescript')
 const { NextRequest, NextResponse } = require('next/server')
 const root = path.resolve(__dirname, '..')
-const exactCountFlagKey = 'htpr-7462-mcp-ratelimit-exact-count'
 
 function load(file, stubs, extras = {}, append = '') {
   const code = ts.transpileModule(fs.readFileSync(path.join(root, file), 'utf8'), {
@@ -23,11 +22,10 @@ function load(file, stubs, extras = {}, append = '') {
 
 const decision = load('src/lib/mcp/rateLimitDecision.ts', {})
 
-function harness({ mode = 'EVERYONE', agent = false, redisFails = false, flagFails = false, flagLookup } = {}) {
+function harness({ agent = false, redisFails = false } = {}) {
   const store = new Map()
   const writes = []
   const expiries = []
-  const flagCalls = []
   const warnings = []
   let now = 120_000
   let checked = false
@@ -48,18 +46,8 @@ function harness({ mode = 'EVERYONE', agent = false, redisFails = false, flagFai
   const instances = Array.from({ length: 8 }, () => load('src/lib/mcp/auth/rateLimit.ts', {
     'next/server': { NextRequest, NextResponse },
     crypto: require('node:crypto'),
-    '@/lib/flags/keys': {
-      HTPR_7462_MCP_RATELIMIT_EXACT_COUNT_FLAG: exactCountFlagKey,
-    },
-    '@/lib/flags': { featureFlagCandidateUserIds: async (...args) => {
-      assert.equal(args.length, 1, 'global selection must not use an identity')
-      const [key] = args
-      assert.equal(key, exactCountFlagKey, 'only exact-count flag is queried')
-      flagCalls.push(key)
-      if (flagFails) throw new Error('Fixture flag lookup failure')
-      if (flagLookup) await flagLookup()
-      return mode === 'EVERYONE' ? null : mode === 'OFF' ? [] : [6, 985]
-    } },
+    '@/lib/flags/keys': {},
+    '@/lib/flags': {},
     '@/lib/redis': { getRedis: async () => redis },
     '@/lib/mcp/rateLimitDecision': decision,
     './session': {
@@ -73,11 +61,8 @@ function harness({ mode = 'EVERYONE', agent = false, redisFails = false, flagFai
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   })
   return {
-    instances, store, writes, expiries, flagCalls, warnings,
+    instances, store, writes, expiries, warnings,
     call: (instance = 5, token = 'shared-user-jwt') => instances[instance].checkMcpRateLimit(request(token)),
-    advance: ms => { now += ms },
-    setMode: value => { mode = value },
-    setFlagFails: value => { flagFails = value },
     setChecked: () => { checked = true },
   }
 }
@@ -107,7 +92,7 @@ async function assertRefused(response) {
   })
 }
 
-test('exact count ON: idle holders allow exactly 120 user requests and request 121 is now refused', async () => {
+test('idle holders allow exactly 120 user requests and request 121 is refused', async () => {
   const h = harness()
   const { allowed, response } = await earlyHoldersIdle(h, 120)
   assert.equal(allowed, 120)
@@ -121,28 +106,16 @@ test('exact count ON: idle holders allow exactly 120 user requests and request 1
   assert.ok(h.instances.every(instance => instance.__counts.size === 0), 'no local reservations')
 })
 
-test('exact count OFF: idle holders reproduce the early refusal after only 75 user requests', async () => {
-  const h = harness({ mode: 'OFF' })
-  const { allowed, response } = await earlyHoldersIdle(h, 120)
-  assert.equal(allowed, 75)
-  assert.ok(allowed < 120)
-  await assertRefused(response)
-  assert.ok(h.writes.some(({ method }) => method === 'incrby'))
-  for (let instance = 0; instance < 5; instance++) {
-    assert.equal(h.instances[instance].__counts.values().next().value.reserved, 9)
-  }
-})
-
-test('exact count ON: agent tier is still allowed 600 requests and request 601 is refused', async () => {
+test('agent tier is still allowed 600 requests and request 601 is refused', async () => {
   const h = harness({ agent: true })
   const { allowed, response } = await earlyHoldersIdle(h, 600)
-  assert.equal(allowed, 600, 'still allowed: the agent quota is unchanged')
+  assert.equal(allowed, 600, 'the agent quota is unchanged')
   await assertRefused(response)
   assert.equal(h.writes.length, 601)
   assert.ok(h.writes.every(({ method }) => method === 'incr'))
 })
 
-test('exact count ON: Redis increment failure still fails open', async () => {
+test('Redis increment failure still fails open', async () => {
   const h = harness({ redisFails: true })
   assert.equal(await h.call(), null)
   assert.deepEqual(h.writes.map(({ method }) => method), ['incr'])
@@ -150,117 +123,10 @@ test('exact count ON: Redis increment failure still fails open', async () => {
   assert.match(h.warnings[0][0], /failing open/)
 })
 
-for (const mode of ['OWNER_ONLY', 'OWNER_AND_QA']) {
-  test(`exact count ${mode}: only Everyone enables the global gate`, async () => {
-    const h = harness({ mode })
-    const { allowed, response } = await earlyHoldersIdle(h, 120)
-    assert.equal(allowed, 75)
-    await assertRefused(response)
-  })
-}
-
-test('exact-count lookup failure safely enables exact counting instead of leasing', async () => {
-  const h = harness({ flagFails: true })
-  const { allowed, response } = await earlyHoldersIdle(h, 120)
-  assert.equal(allowed, 120)
-  await assertRefused(response)
-  assert.ok(h.writes.every(({ method }) => method === 'incr'))
-  assert.equal(h.flagCalls.filter(key => key === exactCountFlagKey).length, 6)
-})
-
-test('exact-count on and off decisions are cached for 30 seconds and enabling clears reservations', async () => {
-  const h = harness({ mode: 'OFF' })
-  await h.call()
-  await h.call()
-  assert.equal(h.instances[5].__counts.values().next().value.reserved, 9)
-  h.setMode('EVERYONE')
-  h.advance(29_999)
-  await h.call()
-  assert.equal(h.writes.length, 2)
-  assert.equal(h.flagCalls.filter(key => key === exactCountFlagKey).length, 1)
-  h.advance(1)
-  await h.call()
-  assert.equal(h.writes.at(-1).method, 'incr')
-  assert.equal(h.instances[5].__counts.size, 0)
-  h.setMode('OFF')
-  h.advance(29_999)
-  await h.call()
-  assert.equal(h.instances[5].__counts.size, 0)
-  assert.equal(h.flagCalls.filter(key => key === exactCountFlagKey).length, 2)
-  h.advance(1)
-  await h.call()
-  await h.call()
-  assert.equal(h.writes.at(-1).method, 'incrby')
-  assert.equal(h.flagCalls.filter(key => key === exactCountFlagKey).length, 3)
-})
-
-test('concurrent calls after exact-count decision expiry share one lookup and each count exactly once', async () => {
-  let lookupWait
-  const h = harness({ mode: 'OFF', flagLookup: () => lookupWait })
-  assert.equal(await h.call(), null)
-  const lookupsBefore = h.flagCalls.filter(key => key === exactCountFlagKey).length
-  const writesBefore = h.writes.length
-  h.setMode('EVERYONE')
-  h.advance(30_000)
-  let release
-  lookupWait = new Promise(resolve => { release = resolve })
-  const calls = Array.from({ length: 20 }, () => h.call())
-  await new Promise(resolve => setImmediate(resolve))
-  const lookups = h.flagCalls.filter(key => key === exactCountFlagKey).length - lookupsBefore
-  const writesWhilePending = h.writes.length
-  release()
-  assert.deepEqual(await Promise.all(calls), Array(20).fill(null))
-  assert.equal(lookups, 1)
-  assert.equal(writesWhilePending, writesBefore)
-  const writes = h.writes.slice(writesBefore)
-  assert.equal(writes.length, 20)
-  assert.ok(writes.every(({ method, amount }) => method === 'incr' && amount === 1))
-  assert.equal(h.flagCalls.filter(key => key === exactCountFlagKey).length - lookupsBefore, 1)
-})
-
-test('failed exact-count lookups are cached ON and retried after 30 seconds', async () => {
-  const h = harness({ mode: 'OFF', flagFails: true })
-  await h.call()
-  h.setFlagFails(false)
-  h.advance(29_999)
-  await h.call()
-  assert.equal(h.flagCalls.length, 1)
-  assert.ok(h.writes.every(({ method }) => method === 'incr'))
-  h.advance(1)
-  await h.call()
-  await h.call()
-  assert.equal(h.flagCalls.filter(key => key === exactCountFlagKey).length, 2)
-  assert.equal(h.writes.at(-1).method, 'incrby')
-})
-
-test('missing tokens and rateLimitChecked still skip all counting and flag lookups', async () => {
+test('missing tokens and rateLimitChecked still skip all counting', async () => {
   const h = harness()
   assert.equal(await h.call(5, null), null)
   h.setChecked()
   assert.equal(await h.call(), null)
   assert.equal(h.writes.length, 0)
-  assert.equal(h.flagCalls.length, 0)
-})
-
-test('exact-count bugfix defaults to Everyone and is registered through the generated exports', () => {
-  const definition = load(`src/lib/flags/definitions/${exactCountFlagKey}.ts`, {}).default
-  assert.equal(definition.key, exactCountFlagKey)
-  assert.equal(definition.kind, 'bugfix')
-  assert.equal(definition.defaultMode, 'EVERYONE')
-  assert.equal(definition.shippedOn, '2026-10-21')
-  assert.equal(definition.description, 'Every MCP call counts once against the per-minute limit, so slots pre-paid by idle server instances no longer refuse light reads early.')
-  assert.equal(definition.releaseRisk.risk, 'small')
-  assert.ok(definition.releaseRisk.reason)
-  const flags = load('src/lib/flags.ts', {
-    '@/lib/prisma': {}, react: { cache: run => run },
-    '@/lib/auth/getSessionUser': {},
-    '@/lib/flags/definitions': { FEATURE_FLAG_DEFINITIONS: [definition] },
-    '@/lib/flags/keys': {},
-  })
-  assert.equal(flags.defaultFeatureFlagMode(exactCountFlagKey), 'EVERYONE')
-  const generated = fs.readFileSync(path.join(root, 'src/lib/flags/definitions/index.generated.ts'), 'utf8')
-  assert.ok(generated.includes(`export { HTPR_7462_MCP_RATELIMIT_EXACT_COUNT_FLAG } from "./${exactCountFlagKey}";`))
-  const registeredImport = generated.match(/import (flag\d+) from "\.\/htpr-7462-mcp-ratelimit-exact-count";/)
-  assert.ok(registeredImport)
-  assert.ok(generated.includes(`  ${registeredImport[1]},`))
 })

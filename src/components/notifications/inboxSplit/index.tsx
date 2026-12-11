@@ -4,7 +4,6 @@ import NotificationRow, { AgentBoardAccessDecision , Seen } from "../Notificatio
 
 import { HTPR_7582_AGENT_ACCESS_REQUEST_FLAG } from "@/lib/flags/definitions/htpr-7582-agent-access-request";
 
-import { HTPR_7311_DECISION_COMMENT_LINK_FLAG } from "@/lib/flags/keys";
 
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import { NEEDS_YOU_SPLIT } from "@/lib/inbox/needsYou";
@@ -124,13 +123,10 @@ const InboxSplit = ({
   const bulkBlockedInbox = true;
   const [showSubtaskLinkingModal, setShowSubtaskLinkingModal] = useState<boolean>(false);
   const currentUser = useCurrentUser() ?? inboxDocument?.data.user;
-  const decisionCommentLinkEnabled = useFlag(HTPR_7311_DECISION_COMMENT_LINK_FLAG);
   const needsYouEnabled = useFlag(HTPR_9055_NEEDS_YOU_FLAG);
   const rankedSplit = needsYouEnabled ? selectedSplit === NEEDS_YOU_SPLIT : false;
   let decisionCommentLinks = false;
-  if (decisionCommentLinkEnabled) {
-    decisionCommentLinks = selectedSplit === decisionsSplitName;
-  }
+  decisionCommentLinks = selectedSplit === decisionsSplitName;
   const { navigate, navigateToTask } = useHypertasksNavigate();
   const taskRef = useRef<HTMLDivElement>(null);
   const activeSplitRef = useRef<HTMLDivElement>(null);

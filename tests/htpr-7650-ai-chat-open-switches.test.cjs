@@ -17,7 +17,6 @@ function load(file, mocks = {}) {
   new Function("require", "module", "exports", "window", js)((name) => {
     if (Object.hasOwn(mocks, name)) return mocks[name];
     if (name === flagFile) return { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG: flag };
-    if (name === "@/lib/flags/definitions/htpr-8038-chat-opener-ready") return { HTPR_8038_CHAT_OPENER_READY_FLAG: "htpr-8038-chat-opener-ready" };
     if (name === "@/lib/flags/definitions/htpr-8088-manual-chat") return { HTPR_8088_MANUAL_CHAT_FLAG: "htpr-8088-manual-chat" };
     if (name === "@/lib/flags/definitions/htpr-7983-free-mode-signup") return { HTPR_7983_FREE_MODE_SIGNUP_FLAG: "htpr-7983-free-mode-signup" };
     if (name === "@/lib/demo/guest") return { isGuestUser: (user) => Boolean(user?.uid?.startsWith("guest_")) };
@@ -84,7 +83,7 @@ function pageHarness(values = defaults, options = {}) {
     "@/lib/flags/keys": {},
     "@/lib/aiChat/guestAutoOpen": guestAutoOpen,
     react: h.react, "@/lib/state": s.state, "@/store": atoms,
-    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-8088-manual-chat" ? Boolean(options.manualChat) : options.stabilize !== false },
+    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-8088-manual-chat" ? Boolean(options.manualChat) : true },
     "next/navigation": { usePathname: () => pathname, useSearchParams: () => new URLSearchParams(query) },
     "./useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled, ready: true, flagReady: true, values }), useSyncAiChatOpenPreferences() {} },
     "./useKeepChatClosed": { useKeepChatClosed: () => ({ keepChatClosed: Boolean(options.keepClosed), ready: true }) },
@@ -172,13 +171,6 @@ test("an account choice of off closes auto-opened chat when the default view arr
     h.navigate("/project?id=15&view=default", phone);
     assert.equal(h.values.showAIChatInterfaceAtom, false);
   }
-});
-
-test("known flag Off retains the legacy default-view close", () => {
-  const h = pageHarness(allOff, { stabilize: false });
-  h.navigate("/project?id=15"); h.manualOpen();
-  h.navigate("/project?id=15&view=default");
-  assert.equal(h.values.showAIChatInterfaceAtom, false);
 });
 
 test("normalizing a saved default-view URL preserves a closed chat on reload", () => {
