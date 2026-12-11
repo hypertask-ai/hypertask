@@ -97,6 +97,9 @@ test("vcc brakes task writes while the agent holds more than three review cards"
   for (const ticket of ["HTPR-9001", "HTPR-9002", "HTPR-9003", "HTPR-9004"]) assert.match(blocked.stderr, new RegExp(ticket));
   for (const word of ["AI Review", "QA", "VCC_ALLOW_WIP_OVERFLOW=1"]) assert.match(blocked.stderr, new RegExp(word));
   assert.equal(vccRun({ ...four, args: ["task", "move", "HTPR-9100", "In Progress"] }).status, 4);
+  const resumed = vccRun({ ...four, args: ["task", "move", "htpr-9001", "In Progress"] });
+  assert.equal(resumed.status, 0);
+  assert.match(resumed.stdout, /hypertask task move htpr-9001 In Progress/);
   assert.equal(vccRun({ review: [9001, 9002], qa: [9003], args: ["task", "move", "HTPR-9100", "In Progress"] }).status, 0);
   assert.equal(vccRun({ ...four, args: ["task", "move", "HTPR-9100", "QA"] }).status, 0);
   const allowed = vccRun({ review: [9001], qa: [9002], args: create });

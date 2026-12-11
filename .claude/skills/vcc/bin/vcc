@@ -681,6 +681,12 @@ wip_gate() {
   rows=$(wip_stuck) || return 0
   [ -z "$rows" ] || mapfile -t stuck <<< "$rows"
   [ "${#stuck[@]}" -gt "$WIP_LIMIT" ] || return 0
+  if [ "$verb" = move ]; then
+    for row in "${stuck[@]}"; do
+      row=${row%%$'\t'*}
+      [ "${row,,}" = "${ticket,,}" ] && return 0
+    done
+  fi
   printf 'vcc: WIP brake: %s open cards in AI Review + QA, limit %s. Close one first:\n' "${#stuck[@]}" "$WIP_LIMIT" >&2
   for row in "${stuck[@]}"; do
     IFS=$'\t' read -r ticket where <<< "$row"
