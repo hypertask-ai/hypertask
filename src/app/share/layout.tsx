@@ -1,7 +1,9 @@
+import { UndoProvider } from "@/hooks/General/useUndo";
+
 export default function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return <>{children}</>;
+  return <UndoProvider readOnly>{children}</UndoProvider>;
 }

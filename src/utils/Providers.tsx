@@ -215,9 +215,7 @@ export default function Provider({
           <MobileViewProvider initialIsMobile={initialIsMobile}>
             {publicShare ? (
               <GatedStateRoot snapshot={snapshot} shell={shell} authenticatedUserId={authenticatedUserId}>
-                <UndoProvider readOnly>
-                  <PublicShell><ThemeListener />{children}</PublicShell>
-                </UndoProvider>
+                <PublicShell><ThemeListener />{children}</PublicShell>
               </GatedStateRoot>
             ) : (
               <FlagProvider userId={authenticatedUserId} initialFlags={snapshot?.flags ?? shell?.flags ?? flagSeed ?? undefined}>

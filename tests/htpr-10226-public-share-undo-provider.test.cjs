@@ -73,6 +73,10 @@ const Provider = loadModule("src/utils/Providers.tsx", {
   },
 }).default;
 
+const ShareLayout = loadModule("src/app/share/layout.tsx", {
+  "@/hooks/General/useUndo": undoModule,
+}).default;
+
 async function mountPublicShare(t) {
   const dom = new JSDOM("<div id='root'></div>", { url: "https://app.hypertask.ai/share?id=abc" });
   const previous = {};
@@ -108,7 +112,7 @@ async function mountPublicShare(t) {
       React.createElement(
         Provider,
         { initialIsMobile: false, initialIsApple: false, authenticatedUserId: null },
-        React.createElement(Probe),
+        React.createElement(ShareLayout, null, React.createElement(Probe)),
       ),
     );
   });
