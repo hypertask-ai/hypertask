@@ -4,14 +4,13 @@ const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
 const { loader, mount, React, root } = require("./helpers/htpr-7260-ui.cjs");
+const { loadSource } = require("./helpers/loadModule.cjs");
 const flag = "htpr-7260-kanban-select-all";
 const helper = ts.createSourceFile("helpers.ts", fs.readFileSync(path.join(root,
   "src/utils/helperFunctions/helperFunctions.ts"), "utf8"), ts.ScriptTarget.Latest, true);
 const guardSource = helper.statements.find(node => ts.isFunctionDeclaration(node) &&
   node.name?.text === "returnIfModalOrInputActive").getText(helper);
-const guard = new Function("exports", ts.transpileModule(guardSource, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS },
-}).outputText + ";return exports.returnIfModalOrInputActive;")({});
+const guard = loadSource(`${guardSource}\nmodule.exports = { returnIfModalOrInputActive };`).returnIfModalOrInputActive;
 
 function fixture(enabled) {
   let selection;

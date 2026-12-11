@@ -32,10 +32,11 @@ test("loading card height matches the progressive placeholder estimate", () => {
   );
 });
 
-test("flag on, skeleton cards take the real card height instead of 100px", () => {
+test("skeleton cards take the real card height instead of 100px", () => {
   const section = read("src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx");
   assert.match(section, /\$\{minHeight === undefined \? "min-h-\[100px\]" : ""\}`\} style=\{\{ minHeight \}\}/);
-  assert.match(section, /: stableCardHeight\s+\? estimatedTaskCardHeight\(task, currentSetting\)\s+: undefined/);
+  assert.match(section, /minHeight=\{\s*fittedTaskCardHeight\(task, cardLayout\)\s*\}/);
+  assert.match(section, /stableHeight \? estimatedTaskCardHeight\(\) : undefined/);
   assert.match(section, /kanban-column-count text-meta font-medium tabular-nums/);
 });
 

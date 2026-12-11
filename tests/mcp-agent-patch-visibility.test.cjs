@@ -1,10 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
-const Module = require("node:module");
-const ts = require("typescript");
 const { NextRequest } = require("next/server");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 
@@ -14,46 +12,13 @@ const state = {
   agentRow: null,
 };
 
-function transpile(relativePath) {
-  const filePath = path.join(root, relativePath);
-  const source = fs.readFileSync(filePath, "utf8");
-  return ts.transpileModule(source, {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-}
-
 function loadReal(relativePath) {
-  const filePath = path.join(root, relativePath);
-  const loaded = new Module(filePath, null);
-  loaded.filename = filePath;
-  loaded.require = (request) => {
-    if (request === "@/lib/api/refusal") return require("./helpers/loadModule.cjs").loadModule("src/lib/api/refusal.ts", { "@/lib/planLimits": { isPlanLimitReachedError: () => false } });
-    if (request === "@/lib/auth/agentScope") return require("./helpers/agent-board-scope.cjs").enforcedScope;
-    if (request === "@/lib/mcp/agents/delegatedAccess") {
-      return require("./task-route-loader.cjs").load("src/lib/mcp/agents/delegatedAccess.ts", {
-        "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope,
-        "@/lib/mcp/agents/scopes": {},
-      });
-    }
-    if (request === "@/lib/prisma") return { __esModule: true, default: {} };
-    if (request === "@/lib/errors/prismaErrorDiagnostics")
-      return loadReal("src/lib/errors/prismaErrorDiagnostics.ts");
-    if (request === "@/lib/db/guardedWrite") return loadReal("src/lib/db/guardedWrite.ts");
-    if (request === "@/lib/mcp/agents/selfJoin") return { allowAgentSelfJoin: async () => ({ ok: false, projectId: 0 }) };
-    if (request === "@/lib/agents/crossTeam") return require("./task-route-loader.cjs").load("src/lib/agents/crossTeam.ts", {
-      "@/lib/prisma": { default: {} },
-    });
-    if (request === "@/lib/mcp/managementKeyTeamScope") {
-      return { __esModule: true, agentWithinTeamWhere: () => ({}) };
-    }
-    return require(request);
-  };
-  loaded._compile(transpile(relativePath), filePath);
-  return loaded.exports;
+  return loadModule(relativePath, {
+    "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope,
+    "@/lib/prisma": { __esModule: true, default: {} },
+    "@/lib/mcp/agents/selfJoin": { allowAgentSelfJoin: async () => ({ ok: false, projectId: 0 }) },
+    "@/lib/mcp/managementKeyTeamScope": { __esModule: true, agentWithinTeamWhere: () => ({}) },
+  }, { cache: new Map() });
 }
 
 function loadHandler({ user, visibilityResult, agentRow } = {}) {
@@ -72,77 +37,60 @@ function loadHandler({ user, visibilityResult, agentRow } = {}) {
     mcpTokenJti: "jti-1",
   };
 
-  const filePath = path.join(root, "src/lib/mcp/agents/lifecycleRequests.ts");
-  const loaded = new Module(filePath, null);
-  loaded.filename = filePath;
-  loaded.require = (request) => {
-    if (request === "@/lib/agents/visibility") {
-      return {
-        __esModule: true,
-        AGENT_VISIBILITIES: ["PRIVATE", "TEAM"],
-        isAgentVisibility: (value) => value === "PRIVATE" || value === "TEAM",
-        isVisibilityOnlyBody: (body) =>
-          Object.values(body).filter((value) => value !== undefined).length ===
-            1 && (body.visibility === "PRIVATE" || body.visibility === "TEAM"),
-        setOwnedAgentVisibility: async () => state.visibilityResult,
-      };
-    }
-    if (request === "@/lib/mcp/agents/delegatedAccess") {
-      return { __esModule: true, checkAgentBoardDelegation: async () => null };
-    }
-    if (request === "@/lib/agents/runtimeState") {
-      return { __esModule: true, clearAgentRuntimeSnapshot: async () => {} };
-    }
-    if (request === "@/lib/mcp/auth") {
-      return {
-        __esModule: true,
-        checkMcpRateLimit: async () => null,
-        validateMcpAuth: async () => state.user,
-        agentTokenCredentialFields: () => ({}),
-        createMcpToken: async () => "token",
-        managementAgentTokenScope: () => undefined,
-      };
-    }
-    if (request === "@/lib/mcp/managementKeyTeamScope") {
-      return { __esModule: true, agentWithinTeamWhere: () => ({}) };
-    }
-    if (request === "@/lib/prisma") {
-      return {
-        __esModule: true,
-        default: { agent: { findFirst: async () => state.agentRow } },
-      };
-    }
-    if (request === "@/utils/controllers/agents/boardMembers") {
-      return { __esModule: true, getAccessibleAgentBoard: async () => null };
-    }
-    if (request === "./lifecycle") {
-      return {
-        __esModule: true,
-        archiveOwnedAgent: async () => {
-          throw new Error("not exercised by these tests");
-        },
-        launchOwnedAgent: async () => {
-          throw new Error("not exercised by these tests");
-        },
-        renameOwnedAgent: async () => {
-          throw new Error("not exercised by these tests");
-        },
-      };
-    }
-    if (request === "./updateBoards") {
-      return loadReal("src/lib/mcp/agents/updateBoards.ts");
-    }
-    if (request === "@/lib/flags" || request === "./agentPicture") {
-      return { __esModule: true };
-    }
-    if (request.startsWith("@/")) {
-      const resolved = "src" + request.slice(1);
-      return loadReal(resolved.endsWith(".ts") ? resolved : resolved + ".ts");
-    }
-    return require(request);
-  };
-  loaded._compile(transpile("src/lib/mcp/agents/lifecycleRequests.ts"), filePath);
-  return loaded.exports;
+  return loadModule("src/lib/mcp/agents/lifecycleRequests.ts", {
+    "@/lib/agents/visibility": {
+      __esModule: true,
+      AGENT_VISIBILITIES: ["PRIVATE", "TEAM"],
+      isAgentVisibility: (value) => value === "PRIVATE" || value === "TEAM",
+      isVisibilityOnlyBody: (body) =>
+        Object.values(body).filter((value) => value !== undefined).length ===
+          1 && (body.visibility === "PRIVATE" || body.visibility === "TEAM"),
+      setOwnedAgentVisibility: async () => state.visibilityResult,
+    },
+    "@/lib/mcp/agents/delegatedAccess": {
+      __esModule: true,
+      checkAgentBoardDelegation: async () => null,
+    },
+    "@/lib/agents/runtimeState": {
+      __esModule: true,
+      clearAgentRuntimeSnapshot: async () => {},
+    },
+    "@/lib/mcp/auth": {
+      __esModule: true,
+      checkMcpRateLimit: async () => null,
+      validateMcpAuth: async () => state.user,
+      agentTokenCredentialFields: () => ({}),
+      createMcpToken: async () => "token",
+      managementAgentTokenScope: () => undefined,
+    },
+    "@/lib/mcp/managementKeyTeamScope": {
+      __esModule: true,
+      agentWithinTeamWhere: () => ({}),
+    },
+    "@/lib/prisma": {
+      __esModule: true,
+      default: { agent: { findFirst: async () => state.agentRow } },
+    },
+    "@/utils/controllers/agents/boardMembers": {
+      __esModule: true,
+      getAccessibleAgentBoard: async () => null,
+    },
+    "./lifecycle": {
+      __esModule: true,
+      archiveOwnedAgent: async () => {
+        throw new Error("not exercised by these tests");
+      },
+      launchOwnedAgent: async () => {
+        throw new Error("not exercised by these tests");
+      },
+      renameOwnedAgent: async () => {
+        throw new Error("not exercised by these tests");
+      },
+    },
+    "./updateBoards": loadReal("src/lib/mcp/agents/updateBoards.ts"),
+    "./agentPicture": { __esModule: true },
+    "@/lib/flags": { __esModule: true },
+  }, { cache: new Map() });
 }
 
 function request(body) {

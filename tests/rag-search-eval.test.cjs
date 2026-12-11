@@ -48,7 +48,7 @@ test("deletion mutation in actual RAG source changes measured canary hits", asyn
 test("weight mutation in actual searchTasks source changes ranking, not only copied constants", async () => {
   const pair = { id: "probe", query: "lightning button right click", expected: ["HTPR-9011"] };
   const changed = make({ transformSource(file, source) {
-    if (!file.endsWith("turbopufferHelper.ts")) return source;
+    if (!file.endsWith("turbopufferQueryHelpers.ts")) return source;
     return source.replace('[4, ["title"', '[0, ["title"')
       .replace('[2, ["ticketNumber"', '[0, ["ticketNumber"')
       .replace('["searchText", "BM25", query, { last_as_prefix: true }],', '["Product", [0, ["searchText", "BM25", query, { last_as_prefix: true }]]],');

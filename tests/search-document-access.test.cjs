@@ -1,16 +1,15 @@
 const assert = require("node:assert/strict");
-const path = require("node:path");
 const test = require("node:test");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 let setup;
 const stubs = new Map([
   [
-    "src/lib/auth/getSessionUser.ts",
+    "@/lib/auth/getSessionUser",
     { getSessionUser: async () => setup.session },
   ],
   [
-    "src/lib/prisma.ts",
+    "@/lib/prisma",
     {
       default: {
         project: {
@@ -23,33 +22,25 @@ const stubs = new Map([
     },
   ],
   [
-    "src/utils/controllers/projects/getAllIncludes.ts",
+    "@/utils/controllers/projects/getAllIncludes",
     { projectContentAccessWhere: (userId) => ({ ownerId: userId }) },
   ],
   [
-    "src/utils/controllers/search/document.ts",
+    "@/utils/controllers/search/document",
     {
       turbopufferGetDocuments: async (...args) => setup.onSearch(...args),
     },
   ],
   [
-    "src/lib/flags.ts",
+    "@/lib/flags",
     {
       isFeatureEnabled: async (key) => false,
     },
   ],
 ]);
-for (const [relativePath, exports] of stubs) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-}
-const jiti = require("jiti")(__filename, {
-  alias: { "@": path.join(root, "src") },
-  cache: false,
-  interopDefault: true,
-});
-const handler = jiti(
-  path.join(root, "src/pages/api/search/document.ts"),
+const handler = loadModule(
+  "src/pages/api/search/document.ts",
+  Object.fromEntries(stubs),
 ).default;
 
 function response() {

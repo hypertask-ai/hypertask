@@ -2,13 +2,13 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const fixture = {
   taskId: 101,
   detailPath: "/detail/project-11/1",
-  flags: { "htpr-7298-standalone-pages": true, "htpr-7309-pages-screens": true },
+  flags: { "htpr-7298-standalone-pages": true },
   pages: {
     Desktop: { projectId: 22, taskId: 202, detailPath: "/detail/project-22/1" },
     Mobile: { projectId: 33, taskId: 303, detailPath: "/detail/project-33/1" },
@@ -30,24 +30,18 @@ function pagesSmoke() {
     async toHaveValue() {},
   });
   expect.poll = callback => ({ toBe: async expected => assert.equal(await callback(), expected) });
-  const js = ts.transpileModule(fs.readFileSync(path.join(root, "e2e/smoke/prod.spec.ts"), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  const loaded = {};
-  new Function("require", "exports", "__dirname", "console", js)(name => {
-    if (name === "@playwright/test") return { test: register, expect };
-    if (name === "node:fs") return { ...fs, readFileSync: file => {
+  loadModule("e2e/smoke/prod.spec.ts", {
+    "@playwright/test": { test: register, expect },
+    "node:fs": { ...fs, readFileSync: file => {
       assert.equal(path.basename(file), "card-fixture.json");
       return JSON.stringify(fixture);
-    } };
-    if (name.startsWith("node:") || name === "zod") return require(name);
-    if (name === "./lib/appReady") return { test: register, expect };
-    if (name === "./lib/errorPage") return {};
-    if (name === "./lib/realtime") return { withRealtime: value => value };
-    if (name === "./lib/tier") return { tieredId: value => value };
-    if (name === "../../src/lib/firstScreen/boardDisplay") return require("./task-route-loader.cjs").load("src/lib/firstScreen/boardDisplay.ts", {});
-    assert.fail(`Unexpected dependency ${name}`);
-  }, loaded, path.join(root, "e2e/smoke"), { log() {}, error() {} });
+    } },
+    "./lib/appReady": { test: register, expect },
+    "./lib/errorPage": {},
+    "./lib/realtime": { withRealtime: value => value },
+    "./lib/tier": { tieredId: value => value },
+    "../../src/lib/firstScreen/boardDisplay": loadModule("src/lib/firstScreen/boardDisplay.ts", {}),
+  });
   assert.equal(typeof run, "function");
   return { run, storageState };
 }
@@ -117,7 +111,7 @@ for (const lane of ["Desktop", "Mobile"]) {
   });
 }
 
-const { matrixDifferences } = require("jiti").createJiti(__filename)(path.join(root, "e2e/smoke/lib/layout-lock-matrix.ts"));
+const { matrixDifferences } = loadModule("e2e/smoke/lib/layout-lock-matrix.ts");
 const baseline = JSON.parse(fs.readFileSync(path.join(root, "e2e/smoke/layout-lock-matrix.baseline.json"), "utf8"));
 
 test("the unchanged layout oracle rejects the observed 120–138px comment-box shifts", () => {

@@ -122,18 +122,16 @@ test('Enter sends the current board and opens its detail with regular task-scope
   });
 });
 
-for (const ticketQuestions of [true, false]) {
-  test(`Ctrl+J records the questions task only when new-ticket questions are enabled: ${ticketQuestions}`, async (t) => {
-    await withPalette(t, { tab: 'compose', ticketQuestions }, async ({ type, press, finish, values }) => {
-      assert.equal(values.get('composeTaskQuestionsTaskIdAtom'), null);
-      await type('Fix login button spacing');
-      await press('Enter', { code: 'Enter', ctrlKey: true });
-      await finish();
-      assert.equal(values.get('composeTaskQuestionsTaskIdAtom'), ticketQuestions ? 91 : null);
-      assert.equal(values.get('composeTaskChatIntroAtom').taskId, 91);
-    });
+test('Ctrl+J records the questions task for the new ticket', async (t) => {
+  await withPalette(t, { tab: 'compose' }, async ({ type, press, finish, values }) => {
+    assert.equal(values.get('composeTaskQuestionsTaskIdAtom'), null);
+    await type('Fix login button spacing');
+    await press('Enter', { code: 'Enter', ctrlKey: true });
+    await finish();
+    assert.equal(values.get('composeTaskQuestionsTaskIdAtom'), 91);
+    assert.equal(values.get('composeTaskChatIntroAtom').taskId, 91);
   });
-}
+});
 
 test('non-board page uses previousBoard instead of stale currentProject and reports raw fallback in chat', async (t) => {
   await withPalette(t, { url: '/settings', previousBoard: 'project-8|&|view', tab: 'compose', clientCookies: { parseClientCookies: () => ({ previousBoard: 'project-8|&|view' }), setClientCookie() {}, destroyClientCookie() {} } }, async ({ type, press, requests, finish, navigations, values }) => {
@@ -745,10 +743,9 @@ test('file drop works under Compose alone; New Task also accepts document tiles 
 
 test('an empty description writer event keeps the inline description writer without New Task or auto generation', async (t) => {
   {
-    await withPalette(t, { open: false, inlineDrafts: true }, async ({ source, jiti, mountProbe, dom, values }) => {
+    await withPalette(t, { open: false }, async ({ source, jiti, mountProbe, dom, values }) => {
       source('src/components/PageComponents/TaskDetail/TopRow/CreateSummaryButton.tsx', { AI_TASK_WRITER_EVENT: 'test-open-writer' });
       source('src/components/RTE/Components/EmojiGifPicker.tsx', { OPEN_EMOJI_GIF_PICKER_EVENT: 'test-emoji' });
-      source('src/lib/flags/definitions/htpr-7800-skill-runs-in-sidebar.ts', { HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG: 'htpr-7800-skill-runs-in-sidebar' });
       const { useTaskDetailEditorEvents } = jiti(path.join(root, 'src/components/RTE/useTaskDetailEditorEvents.tsx'));
       const openings = [];
       const context = { mode: 'read-edit-description', id: 'description', shouldTriggerAiTaskWriter: true,
@@ -765,7 +762,7 @@ test('an empty description writer event keeps the inline description writer with
 
 test('description prompts and comment AI toggle, mode trigger, hidden trigger and reply events keep their writer with both flags on', async (t) => {
   for (const mode of ['read-edit-description', 'create-comment', 'read-edit-comments']) for (const mobile of [false, true]) {
-    await withPalette(t, { open: false, mobile, commentInline: true, inlineDrafts: true }, async ({ source, stub, jiti, mountProbe, dom, values }) => {
+    await withPalette(t, { open: false, mobile }, async ({ source, stub, jiti, mountProbe, dom, values }) => {
       const task = { id: 52, title: 'Existing task', projectId: 7, description_: { content: '<p>Existing body</p>' } };
       source('src/hooks/General/useCurrentUserCheckFromCookies.tsx', { default: () => null });
       source('src/lib/contexts/TaskDetail/TaskProvider.tsx', { useTaskContext: () => ({ parsedTask: JSON.stringify(task) }) });
@@ -776,7 +773,6 @@ test('description prompts and comment AI toggle, mode trigger, hidden trigger an
       stub(require.resolve('@tanstack/react-query'), { useQueryClient: () => ({}) });
       stub(require.resolve('next/navigation'), { useRouter: () => ({}), useSearchParams: () => new URLSearchParams() });
       source('src/components/RTE/Components/EmojiGifPicker.tsx', { default: () => null, OPEN_EMOJI_GIF_PICKER_EVENT: 'test-emoji' });
-      source('src/lib/flags/definitions/htpr-7800-skill-runs-in-sidebar.ts', { HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG: 'htpr-7800-skill-runs-in-sidebar' });
       source('src/lib/contexts/TaskDetail/TiptapProvider.tsx', { default: ({ children }) => children });
       source('src/components/RTE/Components/TiptapBubbleMenu.tsx', { default: () => null });
       source('src/components/RTE/Components/TiptapMainContainer.tsx', { default: () => null });

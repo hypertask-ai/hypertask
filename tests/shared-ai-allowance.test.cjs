@@ -49,7 +49,25 @@ function fakeRedis() {
       values.set(key, String(value));
       return "OK";
     },
-    eval: async (_script, keyCount, committedKey, reservationsKey, ...args) => {
+    eval: async (script, keyCount, committedKey, reservationsKey, ...args) => {
+      if (script.includes('local journalCoversDelay =')) {
+        const keys = [committedKey, reservationsKey, ...args.slice(0, keyCount - 2)];
+        const [observedArg, settledBefore, journalBefore, , now] = args.slice(keyCount - 2).map(String);
+        if (!values.has(keys[2])) values.set(keys[2], now);
+        const journalCoversDelay = Number(values.get(keys[2])) <= Number(journalBefore);
+        const settled = reservations.get(keys[1]) ?? new Map();
+        for (const [member, settledAt] of settled) if (settledAt <= Number(settledBefore)) settled.delete(member);
+        let recentlySettled = 0;
+        for (const member of settled.keys()) recentlySettled += Number(member.split("|").at(-1));
+        const committed = Number(values.get(keys[0]) ?? 0);
+        const legacyPending = keys[3] ? Number(values.get(keys[3]) ?? 0) : 0;
+        const observed = Math.max(Number(observedArg) - legacyPending, 0);
+        const resynced = journalCoversDelay
+          ? Math.max(observed, Math.min(committed, observed + recentlySettled))
+          : Math.max(observed, committed);
+        values.set(keys[0], String(resynced));
+        return committed - resynced;
+      }
       if (keyCount === 5 && args.length === 9) {
         const [
           initializedKey,
@@ -831,7 +849,7 @@ test("settlement failures retain the reservation against the cap", async () => {
   const redis = fakeRedis();
   const originalEval = redis.eval;
   redis.eval = async (...args) => {
-    if (args[1] === 4 && args.length === 11) {
+    if (String(args[0]).includes('redis.call("ZREM", KEYS[2], ARGV[1])')) {
       throw new Error("Redis settlement unavailable");
     }
     return originalEval(...args);

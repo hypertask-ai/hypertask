@@ -1,5 +1,4 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
@@ -7,23 +6,14 @@ const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const { Editor, NodeView } = require("@tiptap/core");
 const { StarterKit } = require("@tiptap/starter-kit");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(root, "src") } });
 const source = "https://files.hypertask.app/picture.png";
 const imagePosition = 1 + "Saved text".length;
 
-function load(relativePath, mocks = {}) {
-  const target = { exports: {} };
-  const compiled = ts.transpileModule(fs.readFileSync(path.join(root, relativePath), "utf8"), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  new Function("require", "module", "exports", compiled)(
-    (specifier) => specifier in mocks ? mocks[specifier] : require(specifier), target, target.exports,
-  );
-  return target.exports;
-}
+const load = (relativePath, mocks = {}) => loadModule(relativePath, mocks);
 
 const normalize = jiti(path.join(root, "src/utils/helperFunctions/normalizeImageSource.ts"));
 const { ResizableMediaNodeView } = load("src/components/RTE/Extensions/resizableMedia/ResizableMediaNodeView.tsx", {

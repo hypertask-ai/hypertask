@@ -1,6 +1,5 @@
 'use client'
 import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htpr-7865-agent-creator-filter";
-import { HTPR_9889_BOARD_CARD_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9889-board-card-stability";
 import Unauthorized from "../unauthorized/page";
 import { HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG, HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG } from "@/lib/flags/keys";
 import type { useLandingSectionState } from "./useLandingSectionState";
@@ -18,19 +17,21 @@ import type { LandingPageInput } from "./LandingPageShared";
 
 import { BoardRenderSnapshot, EMPTY_NOTIFICATION_COUNT, useCommittedBoardReadinessTrace, AppShellRail, TrialModal, ViewTabsBar, ShellViewControls, GuestAuthLinks, Header, TableView } from "./LandingPageShared";
 export { type LandingPageInput } from "./LandingPageShared";
+import { useLandingBoardSurface } from "./useLandingBoardSurface";
+export { useLandingBoardSurface };
 
 import { setClientCookie } from "@/lib/clientCookies"
 import { IProject, IProjectsAll, IUser } from "@/models/model";
 
 import { useFlag, useFlagReady } from "@/hooks/useFlag";
 import { CommandMode } from "@/models/enums";
-import { showCommandsAtom, currentProjectAtom, boardLayoutAtom, boardLayoutPreferenceAtom, showAIChatInterfaceAtom, openAiChatByDefaultAtom, keepAiChatClosedAtom, aiChatAutoOpenSuppressedAtom, aiChatExplicitOpenAtAtom, aiChatPinnedAtom } from "@/store";
+import { showCommandsAtom, currentProjectAtom, boardLayoutAtom, boardLayoutPreferenceAtom, keepAiChatClosedAtom, aiChatAutoOpenSuppressedAtom } from "@/store";
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 
 
-import { useRouter, useSearchParams, usePathname } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ActiveBoardPayloadUnavailableError, PROJECTS_ALL_QUERY_KEY, purgeRevokedBoardTaskQueries, isRevocationStillActiveBoard, normalizeRequestedProjectId, type ProjectsAuthorizationContext, revokeBoardAccess, useGetAllBoards } from "@/hooks/Homepage/useGetBoards";
 import { useGetNotificationCount } from "@/hooks/Inbox/useGetNotifications";
 import { useQueryClient } from "@tanstack/react-query";
@@ -60,14 +61,14 @@ import { getActiveBoardViewId } from "@/lib/constants/builtinViews";
 import CycleBoardMeta from "@/components/PageComponents/Kanban/HeaderComponents/CycleBoardMeta";
 import BlockedViewRule from "./BlockedViewRule";
 
-import { type BoardAuthorizationProof, usePreparedBoardReadModel, useSyncedBoardReadModel } from "@/hooks/Homepage/useSyncedBoardReadModel";
-import { getBoardSyncPilotEnabled, persistBoardSyncPilotPreference } from "@/lib/boardSync/pilot";
+import { type BoardAuthorizationProof, usePreparedBoardReadModel } from "@/hooks/Homepage/useSyncedBoardReadModel";
+import { getBoardSyncPilotEnabled } from "@/lib/boardSync/pilot";
 import { useBoardStartup } from "@/lib/contexts/boardStartupContext";
 import { discardEarlyBoardBootstrap } from "@/lib/boardBootstrap/earlyBoardBootstrap";
 
 
 import { getNextRouterAwareHistoryState } from "@/lib/navigation/nextHistoryState";
-import { shouldReleaseSecondaryStartupForTerminalBoard, shouldReleaseSecondaryStartupOnBoardRequest } from "@/lib/boardStartup/secondaryRequests";
+import { shouldReleaseSecondaryStartupOnBoardRequest } from "@/lib/boardStartup/secondaryRequests";
 import { clearRevokedBoardMarker, clearRevokedBoardReadModel } from "@/lib/localReadModels/clear";
 
 
@@ -567,166 +568,6 @@ useEffect(() => {
   return {
   fetchedData, dataFetching, projectsError, refetchProjects, notificationCount,
   currentBoardAccessStatus, queryData, data, hasAccountOwnedNetworkData,
-  };
-}
-
-
-
-type useLandingBoardSurfaceContext = Pick<LandingPageInput, "user"> &
-  Pick<ReturnType<typeof useLandingBoardAccess>, "setBoardAccess" | "boardAccessKey" | "setNetworkAccess" | "pilotParameter" | "setSyncedBoardPilotEnabled" | "setPilotPreferenceResolved" | "pilotPreferenceResolved" | "pilotExplicitlyDisabled" | "latestBoardAuthorizationProofRef" | "publishedAuthorizationKeyRef" | "localDatabasePilotEnabled" | "queryClient" | "requestedProjectId" | "slugs" | "isMblForChat" | "releaseSecondaryStartup" | "currentView" | "surfaceResolutionRef" | "surfaceInitializationKey" | "requestedSurface" | "boardLayoutPreference" | "boardLayout"> &
-  Pick<ReturnType<typeof useLandingBoardQuery>, "refetchProjects" | "currentBoardAccessStatus" | "fetchedData" | "hasAccountOwnedNetworkData" | "dataFetching" | "projectsError" | "data" | "queryData">;
-
-
-export function useLandingBoardSurface(context: useLandingBoardSurfaceContext) {
-  const agentCreatorFilterEnabled = useFlag(HTPR_7865_AGENT_CREATOR_FILTER_FLAG)
-  const defaultFiltersFixEnabled = useFlag(HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG)
-  const {
-  setBoardAccess, boardAccessKey, setNetworkAccess, pilotParameter, setSyncedBoardPilotEnabled,
-  setPilotPreferenceResolved, pilotPreferenceResolved, pilotExplicitlyDisabled, latestBoardAuthorizationProofRef, publishedAuthorizationKeyRef,
-  refetchProjects, localDatabasePilotEnabled, queryClient, user, requestedProjectId,
-  currentBoardAccessStatus, fetchedData, hasAccountOwnedNetworkData, dataFetching, projectsError,
-  data, slugs, isMblForChat, queryData, releaseSecondaryStartup,
-  currentView, surfaceResolutionRef, surfaceInitializationKey, requestedSurface, boardLayoutPreference,
-  boardLayout,
-  } = context;
-
-const pathname = usePathname()
-const [, setShowAiChatInterface] = useRecoilState(showAIChatInterfaceAtom)
-const [, setAiChatExplicitOpenAt] = useRecoilState(aiChatExplicitOpenAtAtom)
-const openAiChatByDefault = useRecoilValue(openAiChatByDefaultAtom)
-const aiChatAutoOpenSuppressed = useRecoilValue(aiChatAutoOpenSuppressedAtom)
-const aiChatPinned = useRecoilValue(aiChatPinnedAtom)
-const welcomeAiHandledRef = useRef(false)
-const hydratingRef = useRef<number | null>(null)
-const hydrationRetryAttemptsRef = useRef<Record<number, number>>({})
-const [hydrationRetryToken, setHydrationRetryToken] = useState(0)
-const [hydrationFailedProjectId, setHydrationFailedProjectId] = useState<number | null>(null)
-const [projectLookupFailed, setProjectLookupFailed] = useState(false)
-useEffect(() => {
-  setBoardAccess((current) =>
-    current.key === boardAccessKey
-      ? current
-      : { key: boardAccessKey, status: "pending" },
-  )
-  setNetworkAccess((current) =>
-    current.key === boardAccessKey
-      ? current
-      : {
-          key: boardAccessKey,
-          generation: 0,
-          requestId: null,
-        },
-  )
-  setProjectLookupFailed(false)
-}, [boardAccessKey])
-
-useEffect(() => {
-  persistBoardSyncPilotPreference(pilotParameter)
-  setSyncedBoardPilotEnabled(getBoardSyncPilotEnabled(pilotParameter))
-  setPilotPreferenceResolved(true)
-}, [pilotParameter])
-
-const pilotWasExplicitlyDisabledRef = useRef(false)
-useEffect(() => {
-  if (!pilotPreferenceResolved) return
-  if (pilotExplicitlyDisabled) {
-    latestBoardAuthorizationProofRef.current = null
-    publishedAuthorizationKeyRef.current = null
-    pilotWasExplicitlyDisabledRef.current = true
-    return
-  }
-  if (!pilotWasExplicitlyDisabledRef.current) return
-
-  pilotWasExplicitlyDisabledRef.current = false
-  latestBoardAuthorizationProofRef.current = null
-  publishedAuthorizationKeyRef.current = null
-  void refetchProjects()
-}, [
-  localDatabasePilotEnabled,
-  pilotExplicitlyDisabled,
-  pilotPreferenceResolved,
-  refetchProjects,
-])
-
-useEffect(() => {
-  if (!pilotExplicitlyDisabled) return
-  const cached = queryClient.getQueryData<IProjectsAll>(PROJECTS_ALL_QUERY_KEY)
-  if (cached?.accountId !== user.id || cached.dataOrigin !== "indexeddb") return
-
-  void queryClient.resetQueries({
-    queryKey: PROJECTS_ALL_QUERY_KEY,
-    exact: true,
-  })
-}, [pilotExplicitlyDisabled, queryClient, user.id])
-
-useSyncedBoardReadModel({
-  enabled: localDatabasePilotEnabled,
-  accountId: user.id,
-  projectId: requestedProjectId,
-  accessStatus: currentBoardAccessStatus,
-  queryClient,
-  networkData: fetchedData,
-  networkReady: hasAccountOwnedNetworkData && !dataFetching && !projectsError,
-})
-
-const projectIndex = useMemo(() => {
-  if (!data?.updatedProjects || !slugs) return -1;
-  const targetId = parseInt(slugs);
-  const index = data.updatedProjects.findIndex((project: any) => project.id.toString() === targetId.toString());
-  return index >= 0 ? index : -1;
-}, [data?.updatedProjects, slugs]);
-
-useEffect(() => {
-  if (!shouldReleaseSecondaryStartupForTerminalBoard({
-    isMobile: isMblForChat,
-    isFetching: dataFetching,
-    hasNoBoards:
-      hasAccountOwnedNetworkData && queryData?.updatedProjects.length === 0,
-    hasNoSelectedBoard:
-      hasAccountOwnedNetworkData && requestedProjectId == null,
-    projectsError,
-    accessDenied: currentBoardAccessStatus === "denied",
-    projectLookupFailed,
-    hydrationFailed: hydrationFailedProjectId != null,
-  })) return;
-  releaseSecondaryStartup();
-}, [
-  dataFetching,
-  currentBoardAccessStatus,
-  hasAccountOwnedNetworkData,
-  hydrationFailedProjectId,
-  isMblForChat,
-  projectLookupFailed,
-  projectsError,
-  queryData?.updatedProjects.length,
-  requestedProjectId,
-  releaseSecondaryStartup,
-])
-
-const projectsForSection = useMemo(() => {
-  if (!data?.updatedProjects) return []
-  const projects = [...data.updatedProjects]
-  if (projectIndex >= 0 && projects[projectIndex]) {
-    projects[projectIndex] = pinProjectToUrlView(projects[projectIndex], currentView, { legacyAgentAssigneeMatch: false, agentCreatorFilterEnabled, legacyMissingPersonalViewFilters: !defaultFiltersFixEnabled }, true)
-  }
-  return projects
-}, [agentCreatorFilterEnabled, defaultFiltersFixEnabled, data?.updatedProjects, projectIndex, currentView])
-
-const pinnedProject = projectsForSection[projectIndex]
-const boardLayoutForRender =
-  pinnedProject &&
-  surfaceResolutionRef.current?.key !== surfaceInitializationKey
-    ? resolveBoardLayoutFromSurface(
-        requestedSurface,
-        getActiveBoardLayoutPreferenceFromProject(pinnedProject),
-        boardLayoutPreference,
-      )
-    : boardLayout
-  return {
-  pathname, setShowAiChatInterface, setAiChatExplicitOpenAt, openAiChatByDefault, aiChatAutoOpenSuppressed,
-  aiChatPinned, welcomeAiHandledRef, hydratingRef, hydrationRetryAttemptsRef, hydrationRetryToken,
-  setHydrationRetryToken, hydrationFailedProjectId, setHydrationFailedProjectId, projectLookupFailed, setProjectLookupFailed,
-  projectIndex, projectsForSection, pinnedProject, boardLayoutForRender,
   };
 }
 
@@ -1232,7 +1073,7 @@ export default LandingPage
 
 const SectionComp = (props: SectionCompProps & { connectOverlayEnabled: boolean }) => {
   const context = useLandingSection(props, useLandingSectionReadiness);
-  return renderLandingSection(context, useFlag(HTPR_9889_BOARD_CARD_STABILITY_FLAG));
+  return renderLandingSection(context, true);
 };
 
 function renderLandingSection(context: ReturnType<typeof useLandingSection>, boardControlsHeight: boolean) {

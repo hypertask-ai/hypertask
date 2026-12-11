@@ -35,7 +35,6 @@ function summaryButton(comments, flaggedIncomplete = false) {
   const { default: Button } = load("src/components/PageComponents/TaskDetail/TopRow/CreateSummaryButton.tsx", {
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
-    "@/lib/flags/definitions/htpr-8173-description-inline-drafts": { HTPR_8173_DESCRIPTION_INLINE_DRAFTS_FLAG: "htpr-8173-description-inline-drafts" },
     "@/components/Common/AIWriterButton": { default: ({ onToggle }) => React.createElement("button", { onClick: onToggle }, "Edit with AI") },
     "@/hooks/MultiPages/AIChat/useCommentToAiChat": { useCommentToAiChat: () => ({ editTicketWithAi: (id) => actions.push(["chat", id]) }) },
     "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => ({ currentTask: { id: 123, description_: { flaggedIncomplete } }, comments, setEditMode: (mode) => actions.push(["mode", mode]) }) },
@@ -43,12 +42,12 @@ function summaryButton(comments, flaggedIncomplete = false) {
   return { element: Button(), actions };
 }
 
-test("Edit with AI shows on every ticket, including empty and unfinished ones, and opens the sidebar chat", () => {
+test("Edit with AI shows on every ticket, including empty and unfinished ones, and opens the inline description writer", () => {
   for (const [comments, flaggedIncomplete] of [[[{}], true], [[], false], [[{}], false]]) {
     const edit = summaryButton(comments, flaggedIncomplete);
     assert.match(renderToStaticMarkup(edit.element), /Edit with AI/);
     edit.element.props.children.props.onToggle();
-    assert.deepEqual(edit.actions, [["chat", 123]]);
+    assert.deepEqual(edit.actions, [["mode", "description-ai"]]);
   }
 });
 

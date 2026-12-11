@@ -1,25 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-const ts = require('typescript');
-const root = path.resolve(__dirname, '..');
+const { loadModule } = require('./helpers/loadModule.cjs');
 
 const ACCESS = { accessFor: 'user' };
-
-function loadModule(file, stubs) {
-  const filename = path.join(root, file);
-  const code = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  const loaded = { exports: {} };
-  vm.runInNewContext(code, {
-    module: loaded, exports: loaded.exports, require: (id) => stubs[id] ?? require(id),
-    console: { log() {}, error() {} }, Headers, Number,
-  }, { filename });
-  return loaded.exports;
-}
 
 const TASKS = [{ id: 10, projectId: 1 }, { id: 20, projectId: 2 }];
 const COMMENTS = [{ id: 100, taskId: 10 }, { id: 200, taskId: 20 }];

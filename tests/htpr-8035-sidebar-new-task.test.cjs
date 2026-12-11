@@ -1,23 +1,10 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-function load(file, dependencies) {
-  const exports = {};
-  const source = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
-  }).outputText;
-  new Function("require", "exports", javascript)((name) => {
-    assert.ok(Object.hasOwn(dependencies, name), `Unexpected import: ${name}`);
-    return dependencies[name];
-  }, exports);
-  return exports;
-}
+const load = (file, dependencies) => loadModule(file, dependencies);
 
 const { CommandMode } = load("src/models/enums.ts", {});
 const iconoir = load("src/components/Common/IconoirIcons.tsx", { "react/jsx-runtime": require("react/jsx-runtime") });
@@ -53,11 +40,9 @@ function renderRail({ wide = false, apple = false, graphite2 = false, inboxRowFi
     "@/components/Modals/Settings/settingsNavigation": { useSettingsNavigation: () => ({ openSettings: () => navigation.push("settings") }) },
     "@tanstack/react-query": { useQueryClient: () => ({}) },
     "@/store/currentPageActions": { currentPageActionsAtom: "page-actions" },
-    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-8264-inbox-row-fill" ? inboxRowFill : key === "htpr-8054-graphite-2" ? graphite2 : false },
+    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-8054-graphite-2" ? graphite2 : false },
     "@/lib/flags/definitions/htpr-7298-standalone-pages": { HTPR_7298_STANDALONE_PAGES_FLAG: "pages" },
-    "@/lib/flags/definitions/htpr-7309-pages-screens": { HTPR_7309_PAGES_SCREENS_FLAG: "screens" },
     "@/lib/flags/definitions/htpr-8054-graphite-2": { HTPR_8054_GRAPHITE_2_FLAG: "htpr-8054-graphite-2" },
-    "@/lib/flags/definitions/htpr-8264-inbox-row-fill": { HTPR_8264_INBOX_ROW_FILL_FLAG: "htpr-8264-inbox-row-fill" },
     "@/hooks/Inbox/useGetNotifications": { prefetchInboxQuery: () => {} },
     "@/lib/flags/definitions/htpr-9686-hide-left-sidebar": { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG: "htpr-9686-hide-left-sidebar" },
     "@/hooks/General/useLeftSidebarHidden": { useLeftSidebarHidden: () => ({ enabled: false, hidden: false, toggle: () => {} }) },
@@ -77,7 +62,7 @@ function renderRail({ wide = false, apple = false, graphite2 = false, inboxRowFi
 }
 
 test("Inbox uses the chat icon without changing the chat action or other pages", () => {
-  for (const pathname of ["/inbox", "/my-tasks"]) for (const wide of [false, true]) for (const inboxRowFill of [false, true]) {
+  for (const pathname of ["/inbox", "/my-tasks"]) for (const wide of [false, true]) for (const inboxRowFill of [true]) {
     const rail = renderRail({ pathname, wide, inboxRowFill });
     const button = rail.nodes.find(node => node.type === "button" && node.props["aria-label"] === "AI Chat");
     const html = renderToStaticMarkup(button);

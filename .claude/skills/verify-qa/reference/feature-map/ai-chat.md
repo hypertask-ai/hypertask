@@ -36,7 +36,7 @@
 - `chat-session-url` Open `/chat/<sessionId>` for one saved conversation. `src/app/chat/[sessionId]/page.tsx` passes that id into the full-screen chat.
 - `chat-history-paging` With `htpr-6971-chat-history-paging` on, the history list loads thirty titles at a time, and messages load only for the conversation you open.
 - `chat-names` A new chat is named after its ticket or board, then after its first message, instead of New AI Chat. A manual rename stays.
-- `chat-scope-ticket` With `htpr-7316-chat-scope-ticket` on, docked chat on an open ticket offers Current ticket and limits context to that title, description and comments.
+- `chat-scope-ticket` Docked chat on an open ticket offers Current ticket and limits context to that title, description and comments (flag retired; always on).
 - `chat-task-writer` Sidebar chat creates a task from a brief through the task writer. A writer failure does not save chat-authored text.
 - `agent-sidebar-chats` With `htpr-7518-agent-sidebar-chats` on, the docked sidebar switches between AI chat and accepted agents on that board.
 - `keep-ai-chat-closed` With `htpr-7530-keep-ai-chat-closed` on, and the separate open switches off, Settings offers Keep AI chat closed always.
@@ -54,14 +54,14 @@
 - `ai-chip-events` With `htpr-7978-ai-chip-events` on, suggestion chips log shown, clicked, ignored and the next typed text, with the board and chip type. The screen does not change.
 - `chat-cleanup` The floating and sidebar composer puts the microphone left of a word Send and shows a Dictation pill, with no sparkle or purple.
 - `full-screen-chat-cleanup` `/chat` uses a title-only header, the microphone left of a text Send button, a plain placeholder, 4px corners and tighter list rows.
-- `ai-chat-one-composer` With `htpr-8824-ai-chat-one-composer` on, full-screen, sidebar and floating chat share one text box. The plus menu and microphone sit inside it with Send. The board picker and model picker sit below.
+- `ai-chat-one-composer` Full-screen, sidebar and floating chat share one text box. The plus menu and microphone sit inside it with Send. The board picker and model picker sit below (flag retired; always on).
 - `evlog-chat-log` With `htpr-8863-evlog-chat-log` on, each AI chat request writes one structured log line: model, outcome, duration, and on a failure the reason and the next step. The reply does not wait on that line.
 - `ai-chat-header-menus` With `htpr-8956-ai-chat-header-menus` on, the header title and chevron are one Chat history button. History is searchable and grouped. The overflow menu lists Pin chat open and Keep chat closed on their own lines.
 - `sidebar-sections` The full-screen rail sections Pinned, Today, Previous 7 days and Older collapse from their headers, and a pinned chat keeps a pin mark.
 - `thinking-effort` With `htpr-9004-thinking-effort` on, the model selector adds a Thinking switch and an effort of Low, Medium or High. Thinking starts off.
 - `chip-starters` With `htpr-9031-chip-starters` on, starter questions in a new chat sit at the bottom left, just above the message box, only as wide as their text, in the regular chat font with 4px corners.
 - `jev-auto-model-shadow` With `htpr-9048-jev-auto-model-shadow` on, every Auto turn also asks Jev which effort fits and logs that guess beside Auto's choice. The person still sees Auto's model.
-- `older-rail-folded` With `htpr-9079-older-rail-folded` on, the full-screen chat rail starts with Older folded shut and Today and Previous 7 days open. Opening or folding a group is saved. Off starts every group open, except one the person already folded.
+- `older-rail-folded` The full-screen chat rail starts with Older folded shut and Today and Previous 7 days open. Opening or folding a group is saved (flag retired; always on).
 
 ## How to get to it (user POV)
 
@@ -157,6 +157,9 @@ sidebar intro "I created X from your note. Want me to refine it?" and, under
 and served by `src/app/api/ai/task-questions/route.ts`. The usual prompt asks for 2 to 4
 chips. Suggestions address writing and format only and may validly be fewer
 or absent when no specific improvement is justified (flag retired; always on).
+Allowance fallbacks (`htpr-7716-allowance-fallbacks`) are retired and always on:
+when the provider refuses the call over allowance, the route returns an empty
+suggestion list instead of an error.
 Record the response. If chips are returned, wait for them
 (about 10 s), click one and check it is sent and answered in the same chat.
 
@@ -185,11 +188,11 @@ With `htpr-6971-chat-history-paging` on, open the chat history list on the docke
 
 ### Names for new chats
 
-Start a chat on a ticket or a board. The title begins as that ticket title or board name. After the first message, an automatic title, including New AI Chat, becomes a short form of that message, at most fifty characters. A title you renamed by hand stays as you wrote it.
+Start a chat on a ticket or a board. The title begins as that ticket title or board name. After the first message, an automatic title, including New AI Chat, becomes a short form of that message, at most fifty characters. A title you renamed by hand stays as you wrote it. The title request carries the chat, owning team, board and user gateway tags built in `src/app/api/ai/_lib/modelProviderOptions.ts`, so a title model wrapped by the automatic retry wrapper still names the owning team and passes the shared allowance check.
 
 ### Current ticket scope
 
-With `htpr-7316-chat-scope-ticket` on, open a ticket and the docked AI chat. The scope control lists Current ticket while that ticket is open. Choose it. The turn uses that ticket's title, description and comments, and does not search other tickets. The default scope stays the board until the person chooses Current ticket. Full-screen `/chat` does not add this docked control.
+Open a ticket and the docked AI chat. The scope control lists Current ticket while that ticket is open. Choose it. The turn uses that ticket's title, description and comments, and does not search other tickets. The default scope stays the board until the person chooses Current ticket. Full-screen `/chat` does not add this docked control. `src/app/agents/chat/useAgentChatSend.ts` sends that scope, and `src/app/api/ai/chat/stream/route.ts` accepts it without a flag gate.
 
 ### Tasks written from chat
 
@@ -197,7 +200,7 @@ Ask the sidebar chat to create a task from a brief. The create path runs the tas
 
 ### Agents in the sidebar
 
-With `htpr-7518-agent-sidebar-chats` on, open AI chat on a board where you are the owner or an accepted member. The header reads AI chat, or the selected agent's name. Choose another accepted agent on that board to open that agent's conversation in the same sidebar. A revoked or non-member board does not load that list. The list loads only while this flag is on. The command rows live in `src/components/AI_CHAT/AgentSidebarChatCommands.tsx`.
+With `htpr-7518-agent-sidebar-chats` on, open AI chat on a board where you are the owner or an accepted member. The header reads AI chat, or the selected agent's name. Choose another accepted agent on that board to open that agent's conversation in the same sidebar. A revoked or non-member board does not load that list. The list loads only while this flag is on. The command rows live in `src/components/AI_CHAT/AgentSidebarChatCommands.tsx`. Past chats are always listed first in that component, and `src/components/AI_CHAT/MessageList.tsx` renders the transcript below them.
 
 ### Keep chat closed
 
@@ -227,7 +230,7 @@ With `htpr-7763-ctrl-tab-session-switch` on, open `/chat` on a desktop window at
 
 ### Answers from the docs
 
-Ask a product, plan, price, limit, shortcut or setup question in AI chat. The turn adds the docs-routing instructions in `src/lib/ai/chatStream/modelTurn.ts` and can call search_help_docs before answering. The answer may state a feature, price, limit or plan name only when the returned article states it. A failed lookup is not proof the feature is absent. Questions about your own tickets still use board tools (flag retired).
+Ask a product, plan, price, limit, shortcut or setup question in AI chat. The turn adds the docs-routing instructions in `src/lib/ai/chatStream/modelTurn.ts` and can call search_help_docs before answering. The answer may state a feature, price, limit or plan name only when the returned article states it. A failed lookup is not proof the feature is absent. Questions about your own tickets still use board tools (flag retired). Chat task-navigation instructions (`htpr-7756-chat-opens-task`) are retired and always on: every chat turn carries the instruction that opening a task means calling `hypertask_get_tasks` with `open=true` and never claiming navigation before the tool returns.
 
 ### Reasoning effort map
 
@@ -265,7 +268,7 @@ Open `/chat`. The header is the title only. The microphone sits left of a Send b
 
 ### One composer
 
-With `htpr-8824-ai-chat-one-composer` on, open `/chat`, the docked sidebar and the floating window. All three use one text box. Inside that row, from `src/components/AI_CHAT/AiChatOneComposer.tsx`, the plus menu, the microphone and Send sit together. The board picker and the model picker sit below the box. Attachments, dictation, context and sending do the same work as before. Off restores the previous placement of those controls.
+Open `/chat`, the docked sidebar and the floating window. All three use one text box. Inside that row, from `src/components/AI_CHAT/AiChatOneComposer.tsx`, the plus menu, the microphone and Send sit together. The board picker and the model picker sit below the box. Attachments, dictation, context and sending do the same work as before. The one composer is always on; the previous placement of those controls is gone.
 
 ### One log line per chat request
 
@@ -281,7 +284,7 @@ Open `/chat` with several chats. The rail in `src/app/chat/Chat.tsx` groups them
 
 ### Older chats start folded
 
-With `htpr-9079-older-rail-folded` on, open `/chat` in a fresh browser. The rail in `src/app/chat/Chat.tsx` shows Older folded shut, with Today and Previous 7 days open. Open Older and reload: it stays open. Fold it and reload: it stays shut. Opening or folding Today or Previous 7 days is also kept. Turning `htpr-9079-older-rail-folded` off starts every group open again, except one the person already folded. Desktop only: the rail is hidden below 768px, so phone `/chat` shows no rail and no Older header.
+Open `/chat` in a fresh browser. The rail in `src/app/chat/Chat.tsx` shows Older folded shut, with Today and Previous 7 days open. Open Older and reload: it stays open. Fold it and reload: it stays shut. Opening or folding Today or Previous 7 days is also kept. Desktop only: the rail is hidden below 768px, so phone `/chat` shows no rail and no Older header.
 
 ### Thinking and effort
 

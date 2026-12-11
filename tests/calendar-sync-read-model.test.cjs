@@ -944,6 +944,7 @@ test("Calendar integrates cache-first hydration, authoritative reconciliation, r
   const realtime = read("src/hooks/realtime/useCalendarRealtime.ts");
   const calendarView = [
     "src/hooks/Calendar/useCalendarView.ts",
+    "src/hooks/Calendar/calendarViewHelpers.ts",
     "src/hooks/Calendar/calendarTaskFilters.ts",
     "src/hooks/Calendar/useCalendarTasks.ts",
     "src/hooks/Calendar/useCalendarFocus.ts",

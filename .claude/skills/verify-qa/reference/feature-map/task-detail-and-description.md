@@ -10,8 +10,9 @@
 - `auto-task-descriptions` With `htpr-6177-auto-task-descriptions` on, Settings, Task page, shows Suggest descriptions from task titles. The line under it is Show an AI draft below empty task descriptions. The saved preference defaults on. The command list includes Settings: Suggest descriptions from task titles.
 - `autocap-undo` With local writing assistance on, Backspace, Ctrl+Z, or Cmd+Z right after that automatic capital restores the lowercase letter. The changed letter stays underlined for 1800ms.
 - `unread-ticket-opens-top` A ticket with no deep link opens at the description when it was never read, at the first unread comment when one exists, and at the newest comment otherwise.
-- `ticket-chat-reminder` With `htpr-7318-ticket-chat-reminder` on (Everyone), above the comments the viewer sees You chatted about this ticket and Only you see this, then that viewer's three newest chats on this ticket that already have messages. A row opens the AI sidebar and resumes that chat.
-- `cached-static-first` With `htpr-7395-cached-static-first` on (Everyone), a cached ticket paints the saved description before the rich editor loads, then mounts the editor after paint. A warm editor keeps the immediate path. Off mounts the editor immediately. The paint path is `src/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/DescriptonBody.tsx` and `src/components/RTE/TaskDetailEditorPanels.tsx`.
+- `steady-info-card` The phone ticket keeps one info card pinned above the comments while the label query settles, so the card and the rows below it do not jump between paints. The detail route area `src/app/detail` reads the ticket's own labels at first paint (`src/app/detail/[...slug]/useTaskDetailState.tsx`, `src/components/PageComponents/TaskDetail/CommentAndDescription/index.tsx`; `htpr-9890-task-detail-layout-stability` retired in Bulk Sweep 17; always on).
+- `ticket-chat-reminder` Above the comments the viewer sees You chatted about this ticket and Only you see this, then that viewer's three newest chats on this ticket that already have messages (flag retired; always on). A row opens the AI sidebar and resumes that chat.
+- `cached-static-first` A cached ticket paints the saved description before the rich editor loads, then mounts the editor after paint. A warm editor keeps the immediate path (flag retired; always on). The paint path is `src/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/DescriptonBody.tsx` and `src/components/RTE/TaskDetailEditorPanels.tsx`, and the route wrapper that settles the editor is `src/app/detail/[...slug]/useTaskDetailInitialScroll.tsx`.
 - `inline-agent-images` With `htpr-7514-inline-agent-images` on (Everyone), an agent image write embeds the image in the description or comment. Attachment only, link only, or inline_images false keeps the file or link.
 - `ticket-first-screen` With `htpr-7627-ticket-first-screen` on (Owner + QA), a full ticket page seeds that account's flags and board display preferences into the HTML before the first client render. An RSC request or a missing display cookie skips the seed.
 - `summary-on-view` With `htpr-7848-summary-on-view` on (Owner + QA), a ticket change only marks the AI summary out of date. Opening the ticket schedules one refresh, at most once a minute, five seconds later. Stripe checkout marks that team's tickets out of date instead of generating summaries. Off keeps the scheduled runs.
@@ -103,20 +104,17 @@ inbox item, scroll setting None stays at the top. Test:
 
 ### Ticket chat reminder
 
-With `htpr-7318-ticket-chat-reminder` on, chat about one disposable ticket
-from the signed-in account, then reopen it. Above the comments, You chatted
-about this ticket and Only you see this list at most three sessions. Another
-account on the same ticket does not see them. Clicking a row opens the AI
-sidebar on that session. Do not switch `htpr-7318-ticket-chat-reminder` Off.
-Off proof: `tests/htpr-7318-ticket-chat-reminder.test.cjs`.
+Chat about one disposable ticket from the signed-in account, then reopen
+it. Above the comments, You chatted about this ticket and Only you see
+this list at most three sessions. Another account on the same ticket does
+not see them. Clicking a row opens the AI sidebar on that session.
 
 ### Cached description, first screen, and summary on view
 
-With `htpr-7395-cached-static-first` on, open a ticket that was already
-loaded. The saved description is visible before the rich editor mounts.
-Reload a ticket whose editor module is already warm and the editor mounts
-without that wait. Do not switch `htpr-7395-cached-static-first` Off.
-Off proof: `tests/htpr-7395-cached-static-first.test.cjs`.
+Open a ticket that was already loaded. The saved description is visible before
+the rich editor mounts. Reload a ticket whose editor module is already warm and
+the editor mounts without that wait.
+Proof: `tests/htpr-7395-cached-static-first.test.cjs`.
 
 With `htpr-7627-ticket-first-screen` on, load a ticket document as that
 account, not as an RSC request, and with the board display cookie set. The
@@ -333,12 +331,12 @@ task you created (the smoke prefix is `QA_TASK_PREFIX` in
 
 ### Description AI draft review
 
-With `htpr-8173-description-inline-drafts` on, open a disposable task's
+Open a disposable task's
 **Edit with AI** button. Also check Ctrl+J / Cmd+J from the focused description
 and targeted description AI events. The existing inline writer opens without
 requesting a draft automatically. Submit only when authorized, review multiple
 versions, apply one, save, and reload to confirm the chosen description persists.
 Check mobile and desktop, empty descriptions, and existing comments. Confirm
-comment AI and New Task compose retain their own behavior. With the flag off,
-confirm the previous sidebar routing in an isolated test. Delete disposable QA
+comment AI and New Task compose retain their own behavior. The inline writer is
+always on; the previous sidebar routing is gone. Delete disposable QA
 tasks and drafts after verification. Never use Valentin's browser or login.

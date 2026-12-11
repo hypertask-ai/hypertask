@@ -1,11 +1,9 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const pagingFlag = "htpr-6971-chat-history-paging";
 
@@ -44,12 +42,12 @@ async function withHistory({ mobile = true, paging = false } = {}, run) {
     "date-fns": require("date-fns"),
     "next/navigation": { usePathname: () => "/project", useRouter: () => ({}), useSearchParams: () => new URLSearchParams() },
     "./AgentSidebarChatCommands": { AgentSidebarChatCommands: () => null },
+    "./chatHeaderHelpers": require("./helpers/loadModule.cjs").loadModule("src/components/AI_CHAT/chatHeaderHelpers.ts"),
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => state },
     "@/hooks/useFlag": { useFlag: (key) => key === pagingFlag && paging },
     "@/hooks/General/useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled: false, values: {}, setPreference() {} }) }, "@/lib/aiChat/autoOpenPreferences": { AI_CHAT_AUTO_OPEN_KEYS: [], AI_CHAT_AUTO_OPEN_DEFAULTS: {} },
     "@/lib/flags/keys": { HTPR_6971_CHAT_HISTORY_PAGING_FLAG: pagingFlag },
     "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen": { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG: "htpr-8032-phone-chat-fullscreen" },
-    "@/lib/flags/definitions/htpr-7316-chat-scope-ticket": { HTPR_7316_CHAT_SCOPE_TICKET_FLAG: "htpr-7316-chat-scope-ticket" },
     "./AI_Tiptap_Container": { AI_Tiptap_Container: () => null, ChatScopeControl: () => null },
     "../Common/Tooltip": { __esModule: true, default: ({ children }) => children },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(mobile) },
@@ -66,15 +64,7 @@ async function withHistory({ mobile = true, paging = false } = {}, run) {
   };
   let root;
   try {
-    const source = fs.readFileSync(path.join(__dirname, "../src/components/AI_CHAT/ChatHeader.tsx"), "utf8");
-    const compiled = ts.transpileModule(source, {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
-    }).outputText;
-    const loaded = { exports: {} };
-    new Function("require", "module", "exports", compiled)((name) => {
-      assert.ok(Object.hasOwn(mocks, name), `Unexpected dependency: ${name}`);
-      return mocks[name];
-    }, loaded, loaded.exports);
+    const loaded = { exports: loadModule("src/components/AI_CHAT/ChatHeader.tsx", mocks) };
     const container = document.getElementById("root");
     root = createRoot(container);
     const render = () => React.act(async () => root.render(React.createElement(loaded.exports.ChatHeader)));

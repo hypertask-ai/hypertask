@@ -63,7 +63,6 @@ function fixture(rows, doneTitles, { showWaiting = false } = {}) {
     "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: (request, error) => { throw error; } },
     "@/lib/prisma": { default: prisma },
     "@/lib/flags/keys": {
-      HTPR_7733_PERSON_ASSIGNMENT_FILTER_FLAG: "htpr-7733-person-assignment-filter",
       HTPR_8295_AGENT_ME_ASSIGNEE_FLAG: "htpr-8295-agent-me-assignee",
       HTPR_8738_PICKER_SKIPS_PARKED_FLAG: "htpr-8738-picker-skips-parked",
     },

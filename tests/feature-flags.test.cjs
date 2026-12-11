@@ -42,7 +42,7 @@ const prisma = {
       return row;
     },
     findMany: async () =>
-      listedRows ?? (row ? [{ key: "htpr-6921-slack-marketplace", ...row }] : []),
+      listedRows ?? (row ? [{ key: "htpr-7518-agent-sidebar-chats", ...row }] : []),
     upsert: async ({ where, create, update }) => {
       const data = row ? update : create;
       row = { ...(row ?? {}), ...data, key: where.key, updatedAt: new Date() };
@@ -105,45 +105,6 @@ test("Ctrl+J split tasks are permanent and their flag is gone", async () => {
   assert.equal(Object.hasOwn(snapshot.modes, "htpr-7056-ctrlj-split-tasks"), false);
 });
 
-test("Background Claude 5.5 fix defaults to Everyone as a bugfix and respects OFF", async () => {
-  const key = flags.HTPR_7075_BACKGROUND_CLAUDE_FLAG;
-  assert.equal(key, "htpr-7075-background-claude");
-  const entry = (await flags.listFeatureFlagModes()).find((flag) => flag.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.equal(entry.shippedOn, "2026-10-10");
-  assert.equal(entry.ticketUrl, "https://app.hypertask.ai/detail/project-15/7075");
-  assert.deepEqual(await Promise.all([0, 985, 7].map((userId) => flags.isFeatureEnabled(key, userId))), [true, true, true]);
-  row = { mode: "OFF" };
-  assert.equal(await flags.isFeatureEnabled(key, 0), false);
-});
-
-test("task-writer empty draft and research fix defaults to Everyone and respects OFF", async () => {
-  const key = flags.HTPR_7060_TASK_WRITER_EMPTY_AND_RESEARCH_FLAG;
-  assert.equal(key, "htpr-7060-task-writer-empty-and-research");
-  const entry = (await flags.listFeatureFlagModes()).find((flag) => flag.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.equal(entry.shippedOn, "2026-10-10");
-  assert.equal(entry.ticketUrl, "https://app.hypertask.ai/detail/project-15/7060");
-  assert.deepEqual(await Promise.all([985, 7].map((userId) => flags.isFeatureEnabled(key, userId))), [true, true]);
-  row = { mode: "OFF" };
-  assert.equal(await flags.isFeatureEnabled(key, 985), false);
-});
-
-test("deleted saved view leaves the tabs fix defaults to Everyone and respects OFF", async () => {
-  const key = flags.HTPR_7097_DELETED_VIEW_LEAVES_TABS_FLAG;
-  assert.equal(key, "htpr-7097-deleted-view-leaves-tabs");
-  const entry = (await flags.listFeatureFlagModes()).find((flag) => flag.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.equal(entry.shippedOn, "2026-10-11");
-  assert.equal(entry.ticketUrl, "https://app.hypertask.ai/detail/project-15/7097");
-  assert.deepEqual(await Promise.all([985, 7].map((userId) => flags.isFeatureEnabled(key, userId))), [true, true]);
-  row = { mode: "OFF" };
-  assert.equal(await flags.isFeatureEnabled(key, 985), false);
-});
-
 test("task-writer real error fix defaults to Everyone and respects OFF", async () => {
   const key = flags.HTPR_7077_TASK_WRITER_REAL_ERROR_FLAG;
   assert.equal(key, "htpr-7077-task-writer-real-error");
@@ -155,18 +116,6 @@ test("task-writer real error fix defaults to Everyone and respects OFF", async (
   assert.deepEqual(await Promise.all([985, 7].map((userId) => flags.isFeatureEnabled(key, userId))), [true, true]);
   row = { mode: "OFF" };
   assert.equal(await flags.isFeatureEnabled(key, 985), false);
-});
-
-test("Ctrl+J deadline extraction defaults Everyone as a bugfix and respects OFF", async () => {
-  const key = flags.HTPR_7054_CTRLJ_DUE_DATE_FLAG;
-  assert.equal(key, "htpr-7054-ctrlj-due-date");
-  const entry = (await flags.listFeatureFlagModes()).find(entry => entry.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.equal(await flags.isFeatureEnabled(key, 7), true);
-  row = { mode: "OFF" };
-  assert.equal(await flags.isFeatureEnabled(key, 7), false);
-  assert.equal(require("../e2e/smoke/production-flag-modes.json").modes[key], "EVERYONE");
 });
 
 test("Ctrl+O ticket sources is permanent and its flag is gone", async () => {
@@ -345,18 +294,6 @@ test("AI feedback is permanent and no longer registered", async () => {
   assert.equal((await flags.listFeatureFlagModes()).some(entry => entry.key === key), false);
   const snapshot = require("../e2e/smoke/production-flag-modes.json");
   assert.equal(Object.hasOwn(snapshot.modes, key), false);
-});
-
-test("double-click editing bugfix defaults to Everyone and respects OFF", async () => {
-  const key = flags.HTPR_7044_DOUBLE_CLICK_TO_EDIT_FLAG;
-  assert.equal(key, "htpr-7044-double-click-to-edit");
-  const entry = (await flags.listFeatureFlagModes()).find(entry => entry.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.equal(flags.defaultFeatureFlagMode(key), "EVERYONE");
-  assert.equal(await flags.isFeatureEnabled(key, 7), true);
-  row = { mode: "OFF", updatedAt: new Date() };
-  assert.equal(await flags.isFeatureEnabled(key, 7), false);
 });
 
 test("admin access requires the signed, active owner", async () => {
@@ -669,15 +606,15 @@ test("per-user flag responses distinguish QA from normal members", async () => {
 
 test("stored owner-only flags stay unavailable to QA until changed", async () => {
   row = { mode: "OWNER_ONLY", updatedAt: new Date() };
-  assert.equal(await flags.isFeatureEnabled("htpr-6921-slack-marketplace", 6), true);
-  assert.equal(await flags.isFeatureEnabled("htpr-6921-slack-marketplace", 985), false);
-  await flags.setFeatureFlagMode("htpr-6921-slack-marketplace", "OWNER_AND_QA");
-  assert.equal(await flags.isFeatureEnabled("htpr-6921-slack-marketplace", 985), true);
+  assert.equal(await flags.isFeatureEnabled("htpr-7518-agent-sidebar-chats", 6), true);
+  assert.equal(await flags.isFeatureEnabled("htpr-7518-agent-sidebar-chats", 985), false);
+  await flags.setFeatureFlagMode("htpr-7518-agent-sidebar-chats", "OWNER_AND_QA");
+  assert.equal(await flags.isFeatureEnabled("htpr-7518-agent-sidebar-chats", 985), true);
 });
 
 test("database failures fail closed instead of becoming the default", async () => {
   readError = new Error("database unavailable");
-  await assert.rejects(flags.isFeatureEnabled("htpr-6921-slack-marketplace", 6), /database unavailable/);
+  await assert.rejects(flags.isFeatureEnabled("htpr-7518-agent-sidebar-chats", 6), /database unavailable/);
 });
 
 test("declared flags remain listed with ticket details and can be changed", async () => {
@@ -696,38 +633,38 @@ test("declared flags remain listed with ticket details and can be changed", asyn
     );
   });
 
-  const changed = await flags.setFeatureFlagMode("htpr-6921-slack-marketplace", "EVERYONE");
+  const changed = await flags.setFeatureFlagMode("htpr-7518-agent-sidebar-chats", "EVERYONE");
   assert.equal(changed.mode, "EVERYONE");
-  assert.match(changed.description, /Slack support page/);
-  assert.equal(changed.ticketUrl, "https://app.hypertask.ai/detail/project-15/6921");
-  assert.equal(await flags.isFeatureEnabled("htpr-6921-slack-marketplace", 7), true);
+  assert.match(changed.description, /existing sidebar/);
+  assert.equal(changed.ticketUrl, "https://app.hypertask.ai/detail/project-15/7518");
+  assert.equal(await flags.isFeatureEnabled("htpr-7518-agent-sidebar-chats", 7), true);
 });
 
 test("switching to Everyone starts a fresh removal countdown", async () => {
   const before = Date.now();
-  const released = await flags.setFeatureFlagMode("htpr-6921-slack-marketplace", "EVERYONE");
+  const released = await flags.setFeatureFlagMode("htpr-7518-agent-sidebar-chats", "EVERYONE");
   assert.ok(released.releasedAt.getTime() >= before);
 
   row.releasedAt = new Date("2026-01-01T00:00:00.000Z");
   row.removalTaskId = 4242;
-  const again = await flags.setFeatureFlagMode("htpr-6921-slack-marketplace", "EVERYONE");
+  const again = await flags.setFeatureFlagMode("htpr-7518-agent-sidebar-chats", "EVERYONE");
   assert.equal(again.releasedAt.toISOString(), "2026-01-01T00:00:00.000Z");
   assert.equal(again.removalTaskId, 4242);
 
-  await flags.setFeatureFlagMode("htpr-6921-slack-marketplace", "OWNER_ONLY");
-  const rereleased = await flags.setFeatureFlagMode("htpr-6921-slack-marketplace", "EVERYONE");
+  await flags.setFeatureFlagMode("htpr-7518-agent-sidebar-chats", "OWNER_ONLY");
+  const rereleased = await flags.setFeatureFlagMode("htpr-7518-agent-sidebar-chats", "EVERYONE");
   assert.ok(rereleased.releasedAt.getTime() >= before);
   assert.equal(rereleased.removalTaskId, null);
 });
 
 test("Keep pauses removal without moving the release date", async () => {
-  const released = await flags.setFeatureFlagMode("htpr-6921-slack-marketplace", "EVERYONE");
-  const kept = await flags.setFeatureFlagKeep("htpr-6921-slack-marketplace", true);
+  const released = await flags.setFeatureFlagMode("htpr-7518-agent-sidebar-chats", "EVERYONE");
+  const kept = await flags.setFeatureFlagKeep("htpr-7518-agent-sidebar-chats", true);
   assert.equal(kept.keep, true);
   assert.equal(kept.mode, "EVERYONE");
   assert.equal(kept.releasedAt.toISOString(), released.releasedAt.toISOString());
 
-  const resumed = await flags.setFeatureFlagKeep("htpr-6921-slack-marketplace", false);
+  const resumed = await flags.setFeatureFlagKeep("htpr-7518-agent-sidebar-chats", false);
   assert.equal(resumed.keep, false);
   assert.equal(resumed.releasedAt.toISOString(), released.releasedAt.toISOString());
 
@@ -901,7 +838,7 @@ test("the retired comment shortcuts flag is hidden, immutable and enabled for ol
 test("ticket titles are only fetched when requested, and cover undeclared stored keys too", async () => {
   listedRows = [{ key: "htpr-1111-aaa", mode: "OFF", updatedAt: null }];
   taskRows = [
-    { uniqueIndex: 6921, title: "Slack Marketplace" },
+    { uniqueIndex: 7518, title: "Switch between AI chat and accepted board agents in the existing sidebar" },
     { uniqueIndex: 1111, title: "Some legacy ticket" },
   ];
 
@@ -909,8 +846,8 @@ test("ticket titles are only fetched when requested, and cover undeclared stored
   withoutTitles.forEach(({ ticketTitle }) => assert.equal(ticketTitle, null));
 
   const withTitles = await flags.listFeatureFlagModes({ includeTicketTitles: true });
-  const declared = withTitles.find(({ key }) => key === "htpr-6921-slack-marketplace");
-  assert.equal(declared.ticketTitle, "Slack Marketplace");
+  const declared = withTitles.find(({ key }) => key === "htpr-7518-agent-sidebar-chats");
+  assert.equal(declared.ticketTitle, "Switch between AI chat and accepted board agents in the existing sidebar");
   const undeclaredStored = withTitles.find(({ key }) => key === "htpr-1111-aaa");
   assert.equal(undeclaredStored.ticketTitle, "Some legacy ticket");
 });
@@ -1098,8 +1035,9 @@ test("explicit defaults beat bugfix classification in runtime and local seeds", 
 });
 
 test("listed related keys cannot mutate registered flag metadata", async () => {
-  const key = flags.HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG;
-  const first = (await flags.listFeatureFlagModes()).find(entry => entry.key === key);
+  const first = (await flags.listFeatureFlagModes()).find(entry => entry.related?.length > 0);
+  assert.ok(first);
+  const key = first.key;
   const expected = [...first.related];
   first.related.length = 0;
   const second = (await flags.listFeatureFlagModes()).find(entry => entry.key === key);
@@ -1132,7 +1070,7 @@ test("every registered flag has a valid kind and only registered explicit relate
 
 test("typed property writes are no longer listed as a rollout", async () => {
   const modes = await flags.listFeatureFlagModes();
-  assert.ok(modes.some((flag) => flag.key === "htpr-6921-slack-marketplace"));
+  assert.ok(modes.some((flag) => flag.key === "htpr-7518-agent-sidebar-chats"));
   assert.equal(modes.some((flag) => flag.key === "htpr-6975-typed-writes"), false);
 });
 
@@ -1198,7 +1136,7 @@ test("owner userId check requires both the owner id and registered email", async
 });
 
 test("actor mode changes are audited inside the locked transaction, including an unstored default", async () => {
-  const key = "htpr-6921-slack-marketplace";
+  const key = "htpr-7518-agent-sidebar-chats";
   const actor = { userId: 6, agentId: "runner-3", agentName: "Runner 3", reason: "https://app.hypertask.ai/detail/project-4060/215", source: "api" };
   const order = [];
   const originalLock = prisma.$executeRaw;
@@ -1227,7 +1165,7 @@ test("actor mode changes are audited inside the locked transaction, including an
 test("page audits use the user display name and retain the release countdown semantics", async () => {
   usersById.set(6, { displayName: "Valentin", email: "valentin.yeo@gmail.com" });
   const actor = { userId: 6, source: "page" };
-  const key = "htpr-6921-slack-marketplace";
+  const key = "htpr-7518-agent-sidebar-chats";
   const released = await flags.setFeatureFlagMode(key, "EVERYONE", actor);
   assert.equal(released.lastChange.actorName, "Valentin");
   row.removalTaskId = 123;
@@ -1249,7 +1187,7 @@ test("a throwing verifier prevents flag reads, audits and upsert after the advis
   const read = t.mock.method(prisma.featureFlag, "findUnique");
   const audit = t.mock.method(prisma.featureFlagChange, "create");
   const upsert = t.mock.method(prisma.featureFlag, "upsert");
-  await assert.rejects(flags.setFeatureFlagMode("htpr-6921-slack-marketplace", "EVERYONE", { userId: 6, source: "api" }, async (tx) => {
+  await assert.rejects(flags.setFeatureFlagMode("htpr-7518-agent-sidebar-chats", "EVERYONE", { userId: 6, source: "api" }, async (tx) => {
     assert.equal(tx, prisma);
     order.push("verify");
     throw failure;
@@ -1268,7 +1206,7 @@ test("a successful verifier runs before the flag read and upsert", async (t) => 
   t.mock.method(prisma, "$executeRaw", async () => { order.push("lock"); return 0; });
   t.mock.method(prisma.featureFlag, "findUnique", async (args) => { order.push("read"); return originalRead(args); });
   t.mock.method(prisma.featureFlag, "upsert", async (args) => { order.push("upsert"); return originalUpsert(args); });
-  const changed = await flags.setFeatureFlagMode("htpr-6921-slack-marketplace", "OFF", undefined, async (tx) => {
+  const changed = await flags.setFeatureFlagMode("htpr-7518-agent-sidebar-chats", "OFF", undefined, async (tx) => {
     assert.equal(tx, prisma);
     order.push("verify");
   });
@@ -1279,12 +1217,12 @@ test("a successful verifier runs before the flag read and upsert", async (t) => 
 test("audit failure prevents the mode write", async () => {
   row = { mode: "OFF" };
   auditFails = true;
-  await assert.rejects(flags.setFeatureFlagMode("htpr-6921-slack-marketplace", "EVERYONE", { userId: 6, source: "page" }), /audit unavailable/);
+  await assert.rejects(flags.setFeatureFlagMode("htpr-7518-agent-sidebar-chats", "EVERYONE", { userId: 6, source: "page" }), /audit unavailable/);
   assert.equal(row.mode, "OFF");
 });
 
 test("listing uses one latest-per-key audit query with agent, display name and email fallback", async () => {
-  const keys = ["htpr-6921-slack-marketplace", "legacy-second", "legacy-third"];
+  const keys = ["htpr-7518-agent-sidebar-chats", "legacy-second", "legacy-third"];
   listedRows = keys.map((key) => ({ key, mode: "OFF" }));
   usersById.set(7, { displayName: "Page owner", email: "page@example.test" });
   changes = [
@@ -1314,7 +1252,7 @@ test("listing skips audit queries unless lastChange is explicitly requested", as
 });
 
 test("stored modes override registry defaults for declared and legacy keys in every reader", async () => {
-  for (const key of ["htpr-6921-slack-marketplace", "legacy-stored"]) {
+  for (const key of ["htpr-7518-agent-sidebar-chats", "legacy-stored"]) {
     for (const mode of ["OFF", "OWNER_ONLY", "OWNER_AND_QA", "EVERYONE"]) {
       row = { key, mode };
       listedRows = [row];

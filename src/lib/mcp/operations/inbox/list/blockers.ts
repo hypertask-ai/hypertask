@@ -1,8 +1,6 @@
 import { Prisma } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 import { isQuestionComment, toLines } from '@/lib/inboxDecisions'
-import { isFeatureEnabled } from '@/lib/flags'
-import { HTPR_8917_AGENT_WAITING_PERSON_FLAG } from '@/lib/flags/definitions/htpr-8917-agent-waiting-person'
 import type { McpAuthContext } from '@/lib/mcp/auth'
 import prisma from '@/lib/prisma'
 import { getProjectListingWhere } from '@/utils/controllers/projects/getAllIncludes'
@@ -25,11 +23,7 @@ export async function getBlockers(request: NextRequest, ctx: McpAuthContext) {
   const projects = rawProjects.map(positiveId)
   const mine = users.length === 0 || users[0] === 'me'
   const agentUuid = !mine && users.length === 1 && AGENT_UUID.test(users[0]) ? users[0] : null
-  const agentFlag = await isFeatureEnabled(HTPR_8917_AGENT_WAITING_PERSON_FLAG, ctx.user.id)
-  const agentList = Boolean(ctx.agentId) && agentFlag
-  if (agentUuid && !agentFlag) {
-    return NextResponse.json({ success: false, error: 'Invalid waiting_on, projectId, project, or state.' }, { status: 400 })
-  }
+  const agentList = Boolean(ctx.agentId)
   const target = mine ? ctx.user.id : agentUuid ? null : positiveId(users[0])
   if (users.length > 1 || (target === null && !agentUuid) || states.length > 1 ||
       (states.length && !['waiting', 'answered', 'no-question'].includes(states[0])) ||

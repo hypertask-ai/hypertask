@@ -1,9 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
 const { stubFlags } = require("./helpers/flags.cjs");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
@@ -57,15 +56,8 @@ function fixture({ error, failAt = "generate", enabled = true } = {}) {
     "@vercel/functions": { waitUntil: (promise) => pending.push(promise) },
     ai: { generateText: async () => { if (error) throw error; return { text: '["bug"]' }; } },
   };
-  const filename = path.join(root, "src/lib/ai/labelClassifier.ts");
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("module", "exports", "require", "console", code)(loaded, loaded.exports, (id) => {
-    assert.ok(id in stubs, `Unexpected import: ${id}`);
-    return stubs[id];
-  }, { error: (...args) => errors.push(args), warn: (...args) => errors.push(args) });
+  const consoleStub = { error: (...args) => errors.push(args), warn: (...args) => errors.push(args) };
+  const loaded = { exports: loadModule("src/lib/ai/labelClassifier.ts", stubs, { globals: { console: consoleStub } }) };
   async function run(entry) {
     if (entry === "new") loaded.exports.scheduleClassifyNewTaskAiLabels(91, 7283);
     else if (entry === "update") loaded.exports.scheduleClassifyTaskAiLabels(91, 7283);

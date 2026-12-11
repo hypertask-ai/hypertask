@@ -1,38 +1,23 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
 const ai = require("ai");
 const { createAiFundingStub } = require("./helpers/ai-funding-stub.cjs");
-const { withModelProviderModules } = require("./helpers/model-provider-modules.cjs");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
-const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
-const catalog = load(path.join(root, "src/lib/aiModelOptions.ts"));
-const ladder = load(path.join(root, "src/lib/systemModelLadder.ts"));
-const keys = load(path.join(root, "src/lib/flags/keys.ts"));
-const providers = load(path.join(root, "src/lib/aiProviders.ts"));
-const fallback = load(path.join(root, "src/app/api/ai/chat/stream/modelFallback.ts"));
-const composer = load(path.join(root, "src/app/api/android/ai/composer/config.ts"));
-const policy = load(path.join(root, "src/lib/aiAllowancePolicy.ts"));
+const load = (file) => loadModule(file);
+const catalog = load("src/lib/aiModelOptions.ts");
+const ladder = load("src/lib/systemModelLadder.ts");
+const keys = load("src/lib/flags/keys.ts");
+const providers = load("src/lib/aiProviders.ts");
+const fallback = load("src/app/api/ai/chat/stream/modelFallback.ts");
+const composer = load("src/app/api/android/ai/composer/config.ts");
+const policy = load("src/lib/aiAllowancePolicy.ts");
 
-function moduleWithStubs(file, stubs, extra = "") {
-  stubs = { "@/lib/flags": { isFeatureEnabled: async () => false }, "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, ...stubs };
+function moduleWithStubs(file, stubs) {
+  stubs = { "@/app/api/ai/_lib/reasoningEffort": {}, "@/lib/flags": { isFeatureEnabled: async () => false }, "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, ...stubs };
   if (!stubs["@/app/api/ai/_lib/aiFunding"]) stubs["@/app/api/ai/_lib/aiFunding"] = createAiFundingStub(stubs);
-  const filename = path.join(root, file);
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loadedModule = { exports: {} };
-  const processStub = { env: { AI_GATEWAY_API_KEY: "vck_fixture" } };
-  const requireModule = withModelProviderModules((id) => stubs[id] ?? (id === "@/lib/ai/htpr7038ModelReset" ? { ensureHtpr7038ModelReset: async () => "disabled" } : id.startsWith("@/") || id.startsWith("./") ? {} : require(id)), { process: processStub, performance, setTimeout, clearTimeout, ReadableStream, Response, console });
-  vm.runInNewContext(code + extra, {
-    module: loadedModule, exports: loadedModule.exports,
-    require: requireModule,
-    process: processStub,
-    performance, setTimeout, clearTimeout, ReadableStream, Response, console,
-  }, { filename });
-  return loadedModule.exports;
+  return loadModule(file, stubs, { cache: new Map(), globals: { process: { env: { AI_GATEWAY_API_KEY: "vck_fixture" } } } });
 }
 
 function harness(enabled, plan = "Free") {
@@ -71,8 +56,8 @@ function harness(enabled, plan = "Free") {
     "@openrouter/ai-sdk-provider": { createOpenRouter: () => factory("openrouter") },
     ai: { ...ai, createGateway: () => factory("gateway") },
     "@/lib/aiAllowancePolicy": policy,
-    "@/lib/aiUsageClassification": load(path.join(root, "src/lib/aiUsageClassification.ts")),
-    "@/lib/ai/customEndpoint": load(path.join(root, "src/lib/ai/customEndpoint.ts")),
+    "@/lib/aiUsageClassification": load("src/lib/aiUsageClassification.ts"),
+    "@/lib/ai/customEndpoint": load("src/lib/ai/customEndpoint.ts"),
     "@/app/api/ai/_lib/sharedAllowance": {
       gatewayCatalogModelSlug: (id) => catalog.isHaiku55Model(id) ? "anthropic/claude-haiku-5.5" : id,
       createSharedAllowanceMiddleware: (args) => {
@@ -82,7 +67,7 @@ function harness(enabled, plan = "Free") {
     },
   });
   const byok = moduleWithStubs("src/app/api/ai/_lib/byokKeys.ts", {
-    ai, "@/lib/prisma": { __esModule: true, default: { teamByokApiKey: { findUnique: async () => null } } },
+    ai, "@/lib/prisma": { __esModule: true, default: { team: { findUnique: async () => null }, teamByokApiKey: { findUnique: async () => null } } },
     "@/lib/aiModelOptions": catalog, "@/lib/aiProviders": providers,
     "@/app/api/ai/_lib/modelProvider": modelApi,
     "@/app/api/ai/_lib/planGate": { ...gate, storePlanIdForProject: async () => plan },
@@ -112,7 +97,7 @@ async function main() {
       const editor = moduleWithStubs("src/app/api/ai/_lib/editorAi.ts", {
         "@/lib/aiModelOptions": catalog, "@/lib/aiProviders": providers,
         "@/lib/systemModelLadder": ladder,
-        "@/lib/aiModelPreferences": load(path.join(root, "src/lib/aiModelPreferences.ts")),
+        "@/lib/aiModelPreferences": load("src/lib/aiModelPreferences.ts"),
         "@/lib/prisma": { __esModule: true, default: { userSetting: { findUnique: async () => ({ aiModelPreferences: storedPreference }) } } },
         "@/app/api/ai/_lib/planGate": { ...h.gate, storePlanIdForProject: async () => plan },
         "@/app/api/ai/_lib/modelProvider": h.modelApi,

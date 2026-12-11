@@ -18,7 +18,7 @@ import { SendMessageButton } from "@/components/AI_CHAT/SendMessageButton";
 import { AiComposerTextarea } from "@/components/AI_CHAT/AiComposerTextarea";
 import FullScreenChatLoading from "@/components/AI_CHAT/FullScreenChatLoading";
 import Tooltip from "@/components/Common/Tooltip";
-import { HTPR_7979_ACTION_CHIPS_FLAG, HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG, HTPR_7514_INLINE_AGENT_IMAGES_FLAG } from "@/lib/flags/keys";
+import { HTPR_7979_ACTION_CHIPS_FLAG, HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, HTPR_7514_INLINE_AGENT_IMAGES_FLAG } from "@/lib/flags/keys";
 import { HintKey } from "@/components/Common/CommonModalComponents";
 import { extractPastedImageFiles } from "@/utils/aiChat/extractPastedImageFiles";
 import { composeTaskBoardId, composeTaskAssistantMessage, createComposedTask, requestComposeSkillFollowup, type ComposeTaskStage } from "@/lib/ai/composeTask";
@@ -40,7 +40,6 @@ import { resolveComposeBoardTarget } from "./composeBoardTarget";
 import { ChatScopeChip } from "@/components/AI_CHAT/ChatScopeChip";
 import { Plus, X } from "lucide-react";
 import { ComposerPlusActions } from "@/components/Common/ComposerPlusActions";
-import { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG } from "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer";
 import { useComposeMentionMenu } from "./useComposeMentionMenu";
 import MoveTaskGlobal from "@/components/Modals/MoveTaskToBoard";
 import { TaskWriterModelPicker, useTaskWriterModel } from "@/components/Global/ModelSelectorDropdown";
@@ -65,13 +64,11 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   const skillFollowupFlag = useFlag(HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG);
   let skillFollowupEnabled = false;
   if (skillFollowupFlag) skillFollowupEnabled = true;
-  const ticketQuestionsEnabled = useFlag(HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG);
   const actionChipsEnabled = useFlag(HTPR_7979_ACTION_CHIPS_FLAG);
   const newTaskWindow = true;
   const inlineAgentImages = useFlag(HTPR_7514_INLINE_AGENT_IMAGES_FLAG);
   const footerButtonClassName = "rounded-[4px] transition hover:bg-hover-active hover:text-white-black focus-visible:bg-hover-active focus-visible:outline-none";
   const composerKeysEnabled = useFlag(HTPR_8260_CTRLJ_COMPOSER_KEYS_FLAG);
-  const sharedPlusMenu = useFlag(HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG);
   const stopDictationButtonId = "compose-task-stop-dictation";
   const cancelDictationButtonId = "compose-task-cancel-dictation";
   const createAfterDictation = useRef(false);
@@ -438,7 +435,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
       }
       if (mobile && newTaskWindow) await onCreated();
       const content = composeTaskAssistantMessage(task.ticketNumber ?? `${project.uniqueIdentifier ?? "TASK"}-${task.uniqueIndex}`, writerFailed, Boolean(existingTaskId), splitResult ? { tasks: splitResult, failedTitles } : undefined, writerFailureReason);
-      if (ticketQuestionsEnabled && / from your note\. Want me to refine it\?/.test(content)) {
+      if (/ from your note\. Want me to refine it\?/.test(content)) {
         if (actionChipsEnabled) setOriginalNote({ taskId: task.id, note: text });
         setQuestionsTaskId(task.id);
       }
@@ -660,7 +657,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
             {!newTaskWindow && !phoneTaskWriterSheet && attachments}
             {plusLayout ? (
               <div data-compose-plus-row className="flex w-full items-center justify-between pt-2">
-                {sharedPlusMenu ? (
+                {(
                   <ComposerPlusActions
                     disabled={addingImages || dictating}
                     active={active}
@@ -668,35 +665,6 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
                     onAttach={handleAttachmentClick}
                     onAddContext={insertContextMark}
                   />
-                ) : (
-                  <details ref={plusMenu} className="relative">
-                    <summary
-                      aria-label="Add"
-                      aria-disabled={addingImages || dictating}
-                      onClick={(event) => {
-                        if (addingImages || dictating) event.preventDefault();
-                      }}
-                      className="flex h-7 w-7 cursor-pointer list-none items-center justify-center rounded-[4px] text-icon-dark-gray hover:bg-hover-active hover:text-white-black [&::-webkit-details-marker]:hidden"
-                    >
-                      <Plus size={18} strokeWidth={1.75} aria-hidden />
-                    </summary>
-                    <div role="group" aria-label="Add" className="absolute bottom-[calc(100%+0.25rem)] left-0 z-popup flex min-w-44 flex-col rounded-[4px] bg-modalBackground p-1 shadow-[0_8px_30px_rgba(0,0,0,0.45)]">
-                      <button type="button" aria-label="Attach file" disabled={addingImages || dictating}
-                        className="flex items-center justify-between gap-6 rounded-[4px] px-2 py-1.5 text-left text-meta text-white-black hover:bg-hover-active disabled:opacity-50"
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => { closePlusMenu(); handleAttachmentClick(); }}>
-                        <span>Attach file</span>
-                        <span className="text-text-light-gray">{getShortcutDisplay({ key: 85, modifiers: ["ctrl"], description: "Attach" }, isApple).join("+")}</span>
-                      </button>
-                      <button type="button" aria-label="Add context" disabled={addingImages || dictating}
-                        className="flex items-center justify-between gap-6 rounded-[4px] px-2 py-1.5 text-left text-meta text-white-black hover:bg-hover-active disabled:opacity-50"
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => { closePlusMenu(); insertContextMark(); }}>
-                        <span>Add context</span>
-                        <span className="text-text-light-gray">@</span>
-                      </button>
-                    </div>
-                  </details>
                 )}
                 <div className="flex shrink-0 items-center gap-2">
                   {dictationControl}

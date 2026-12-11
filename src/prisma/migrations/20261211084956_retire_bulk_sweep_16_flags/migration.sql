@@ -1,0 +1,9 @@
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7308-phone-layout-width';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-6872-page-image-gallery';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-6555-idle-comment-mic';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7111-inbox-selected-count';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7585-ctrlj-waits-for-flags';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8264-inbox-row-fill';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8138-comment-dictation';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8628-kanban-sticky-header';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9889-board-card-stability';

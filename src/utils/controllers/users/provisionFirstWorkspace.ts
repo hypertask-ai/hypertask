@@ -1,5 +1,4 @@
 import { Status } from "@prisma/client";
-import { HTPR_7029_KEEP_DEMO_BOARD_ON_EMAIL_SIGNUP_FLAG, isFeatureEnabled } from "@/lib/flags";
 import prisma from "@/lib/prisma";
 import { adoptGuestBoards } from "@/utils/controllers/demo/adoptGuestBoards";
 import { CompleteOnboardingFirstStepProvisioning, type OnboardingUser } from "@/utils/controllers/users/completeOnboardingStep";
@@ -17,10 +16,7 @@ export async function provisionFirstWorkspace(
   } = {},
 ) {
   const { keepDemoBoard: keepDemoBoardOverride, onlyIfEmpty, ...onboardingOptions } = options;
-  const keepDemoBoard = keepDemoBoardOverride ?? await isFeatureEnabled(
-    HTPR_7029_KEEP_DEMO_BOARD_ON_EMAIL_SIGNUP_FLAG,
-    user.id,
-  ).catch(() => false);
+  const keepDemoBoard = keepDemoBoardOverride ?? true;
 
   if (keepDemoBoard && await adoptGuestBoards(previousSessionToken, user.id) > 0) {
     const Project = await prisma.project.findFirst({

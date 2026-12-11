@@ -1,0 +1,13 @@
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7029-keep-demo-board-on-email-signup';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7036-ctrlk-column-delete-keeps-cards';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7091-static-description-first';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7395-cached-static-first';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7544-ctrlj-sidebar-on-new-task';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7756-chat-opens-task';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7840-blocked-inbox-archive';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-5908-retype-lowercase';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7716-allowance-fallbacks';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8205-agent-clear-blocker';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8917-agent-waiting-person';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9529-comped-billing-rows';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9754-escape-stays-on-board';

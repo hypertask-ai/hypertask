@@ -74,7 +74,7 @@ test("answered questions and ordinary mentions are not chosen; a newer question 
   assert.equal(pickDecisionComments([question(30, 15)], [{ taskId: 2, createdAt: at(18) }]).get(1).commentId, 30);
 });
 
-test("server scopes mentions to any viewer, ignores agent replies, and uses only two batched queries", async () => {
+test("server scopes mentions to any viewer, ignores agent replies, and uses only three batched queries", async () => {
   const viewer = 42;
   const calls = [];
   const mentions = [question(30, 15), question(10, 10), question(40, 15, 2), question(50, 16, 3)];
@@ -97,6 +97,11 @@ test("server scopes mentions to any viewer, ignores agent replies, and uses only
       return notifications.filter((row) => row.userId === args.where.userId && row.type === args.where.type);
     } },
     comment: { findMany: async (args) => {
+      if (args.where.creatorId === undefined) {
+        calls.push("blocker-clears");
+        assert.equal(args.where.activity.equals, true);
+        return [];
+      }
       calls.push("replies");
       assert.equal(args.where.creatorId, viewer);
       assert.equal(args.where.agentId, null);
@@ -112,7 +117,7 @@ test("server scopes mentions to any viewer, ignores agent replies, and uses only
   });
   const decisions = await getDecisionComments(viewer, { userId: viewer });
   assert.deepEqual([...decisions].map(([taskId, comment]) => [taskId, comment.commentId]), [[1, 30], [3, 50]]);
-  assert.deepEqual(calls, ["mentions", "replies"]);
+  assert.deepEqual(calls, ["mentions", "replies", "blocker-clears"]);
   calls.length = 0;
   assert.equal((await getDecisionComments(viewer, {}, async () => false)).size, 0);
   assert.deepEqual(calls, []);

@@ -1,19 +1,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-
-const root = path.resolve(__dirname, "..");
-let entryId = 0;
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function load() {
-  const jiti = require("jiti")(path.join(root, `tests/htpr-7088-${++entryId}.cjs`), {
-    interopDefault: true,
-    alias: { "@": path.join(root, "src") },
-    cache: false,
-  });
+  const cache = new Map();
+  const options = { cache };
   return {
-    notifications: jiti(path.join(root, "src/utils/controllers/comments/commentNotifications.ts")),
-    fanout: jiti(path.join(root, "src/utils/controllers/comments/agentCommentFanout.ts")),
+    notifications: loadModule("src/utils/controllers/comments/commentNotifications.ts", {}, options),
+    fanout: loadModule("src/utils/controllers/comments/agentCommentFanout.ts", {}, options),
   };
 }
 

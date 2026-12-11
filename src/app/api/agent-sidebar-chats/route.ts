@@ -1,5 +1,3 @@
-import { readAgentRuntimeSnapshot, filterRuntimeSnapshotToBoards, classifyRuntimeHealth } from "@/lib/agents/runtimeState";
-import { HTPR_7688_PAST_CHATS_FIRST_FLAG } from "@/lib/flags/definitions/htpr-7688-past-chats-first";
 import { AGENT_STATUS_MAX_AGE_MS } from "@/lib/agentStatus/chip";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
@@ -7,7 +5,7 @@ import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { loadSidebarChatBoard, loadUserAgentChatSession, userTeamIds } from "@/lib/agents/chatAccess";
 import { openAgentChat } from "@/lib/agents/chatService";
 import { accessibleAgentWhere } from "@/lib/agents/visibility";
-import { agentChatDeliveryMode, hasFreshAgentChatHeartbeat } from "@/lib/agents/chatAvailability";
+import { agentChatDeliveryMode } from "@/lib/agents/chatAvailability";
 import { HTPR_7742_AGENT_CHAT_ALL_FLAG } from "@/lib/flags/definitions/htpr-7742-agent-chat-all";
 import { getAgentTeamIds } from "@/utils/controllers/agents/boardMembers";
 import { isFeatureEnabled } from "@/lib/flags";
@@ -48,7 +46,6 @@ export async function GET(request: NextRequest) {
   const [teamIds, agentTeamIds] = await Promise.all([
     userTeamIds(viewer.userId), getAgentTeamIds(agents.map((agent) => agent.id)),
   ]);
-  const pastChatsFirst = await isFeatureEnabled(HTPR_7688_PAST_CHATS_FIRST_FLAG, viewer.userId);
   const chatAllEnabled = await isFeatureEnabled(HTPR_7742_AGENT_CHAT_ALL_FLAG, viewer.userId);
   const roster = await Promise.all(agents.map(async (agent) => {
     if (agent.runtimeType === "NATIVE" && agent.userId !== viewer.userId) return null;
@@ -77,22 +74,16 @@ export async function GET(request: NextRequest) {
       ...(before ? { cursor: { id: before }, skip: 1 } : {}),
       select: { id: true, title: true, updatedAt: true, createdAt: true },
     });
-    let status: string | null = null;
-    if (!pastChatsFirst) {
-      const snapshot = filterRuntimeSnapshotToBoards(await readAgentRuntimeSnapshot(agent.id, agent.runtimeGeneration), new Set([projectId]));
-      status = snapshot ? classifyRuntimeHealth(snapshot)
-        : hasFreshAgentChatHeartbeat(agent.heartbeatAt) ? "connected" : "offline";
-    }
     return {
       id: agent.id, displayName: agent.displayName, photoURL: agent.photoURL,
       runtimeType: agent.runtimeType, sessionId: session?.id ?? null,
       sessions: sessions.slice(0, 50), hasMoreSessions: sessions.length > 50,
-      status,
+      status: null as "working" | null,
       deliveryMode: agentChatDeliveryMode({ heartbeatAt: agent.heartbeatAt, subscription: agent.agentWebhookSubscription }, new Date(), chatAllEnabled),
     };
   }));
   const authorizedAgents = roster.filter((agent) => agent !== null);
-  if (pastChatsFirst && authorizedAgents.length) {
+  if (authorizedAgents.length) {
     const runs = await prisma.agentRun.findMany({
       where: {
         agentId: { in: authorizedAgents.map((agent) => agent.id) },

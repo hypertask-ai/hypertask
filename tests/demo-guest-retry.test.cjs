@@ -1,11 +1,10 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
 const { load } = require("./task-route-loader.cjs");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const FRIENDLY = "Could not reach Hypertask. Check your connection.";
@@ -13,17 +12,7 @@ const drop = () => new TypeError("Failed to fetch");
 const success = () => Response.json({ boardUrl: "/project?id=123" });
 
 function loadPage(file, mocks, browser) {
-  const compiled = ts.transpileModule(fs.readFileSync(file, "utf8"), {
-    fileName: file,
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
-  }).outputText;
-  const loadedModule = { exports: {} };
-  new Function("require", "module", "exports", "window", compiled)((name) => {
-    if (Object.hasOwn(mocks, name)) return { __esModule: true, ...mocks[name] };
-    if (name === "react" || name === "react/jsx-runtime") return require(name);
-    throw new Error(`Unexpected demo dependency: ${name}`);
-  }, loadedModule, loadedModule.exports, browser);
-  return loadedModule.exports.default;
+  return loadModule(file, mocks, { globals: { window: browser } }).default;
 }
 
 async function withDemo(t, enabled, responses, run) {

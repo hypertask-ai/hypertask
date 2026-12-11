@@ -115,6 +115,22 @@ function fakeRedis() {
     eval: async (script, count, ...all) => {
       const keys = all.slice(0, count);
       const args = all.slice(count);
+      if (script.includes('local journalCoversDelay =')) {
+        if (!values.has(keys[2])) values.set(keys[2], String(args[4]));
+        const journalCoversDelay = Number(values.get(keys[2])) <= Number(args[2]);
+        const settled = zset(keys[1]);
+        for (const [member, settledAt] of settled) if (settledAt <= Number(args[1])) settled.delete(member);
+        let recentlySettled = 0;
+        for (const member of settled.keys()) recentlySettled += Number(member.slice(member.lastIndexOf("|") + 1));
+        const committed = get(keys[0]);
+        const legacyPending = keys[3] ? get(keys[3]) : 0;
+        const observed = Math.max(Number(args[0]) - legacyPending, 0);
+        const resynced = journalCoversDelay
+          ? Math.max(observed, Math.min(committed, observed + recentlySettled))
+          : Math.max(observed, committed);
+        values.set(keys[0], String(resynced));
+        return committed - resynced;
+      }
       if (script.includes('local initialized =')) {
         if (values.has(keys[2])) return 0;
         const pending = Math.max(get(keys[0]) - Number(args[0]), 0);

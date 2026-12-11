@@ -24,25 +24,19 @@ test("nothing shows with zero selected", () => {
   assert.equal(html(0), "");
 });
 
-test("Inbox calls the ticket flag and the header ButtonGroup renders the count from it", () => {
+test("the header ButtonGroup always renders the count", () => {
   const src = read("src/app/inbox/Inbox.tsx");
-  assert.match(src, /useFlag\(HTPR_7111_INBOX_SELECTED_COUNT_FLAG\)/);
-  assert.match(src, /SelectedCount=\{showSelectedCount \? InboxSelectedCount : null\}/);
+  assert.match(src, /SelectedCount=\{InboxSelectedCount\}/);
   assert.match(src, /\{SelectedCount && <SelectedCount count=\{selectedIdsArray\.length\} \/>\}/);
-});
-
-test("flag defaults to Owner + QA (feature kind)", () => {
-  const def = read("src/lib/flags/definitions/htpr-7111-inbox-selected-count.ts");
-  assert.match(def, /kind: "feature"/);
-  assert.doesNotMatch(def, /everyone/i);
 });
 
 test("Archive button and E key run the same context archive of the selected set", () => {
   const inbox = read("src/app/inbox/Inbox.tsx");
   const split = read("src/components/notifications/inboxSplit/index.tsx");
+  const splitActions = read("src/components/notifications/inboxSplit/inboxSplitHelpers.ts");
   const ctx = read("src/lib/contexts/Inbox/BulkSelectionContext.tsx");
   assert.match(inbox, /const \{ selectedIdsArray, handleBulkArchive \} = useBulkSelectionContext\(\)/);
-  assert.match(split, /key: "archive"[\s\S]*?handler: handleBulkArchive/);
+  assert.match(splitActions, /key: "archive"[\s\S]*?handler: handleBulkArchive/);
   assert.match(split, /handleBulkArchive,[\s\S]*?\} = useBulkSelectionContext\(\)/);
   assert.match(ctx, /Array\.from\(selectedIds\)[\s\S]*?bulkArchiveFromProps\(selectedNotifications\)/);
 });

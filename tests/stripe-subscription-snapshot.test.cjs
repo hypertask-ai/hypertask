@@ -1,13 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const root = path.resolve(__dirname, "..");
-const load = require("jiti")(__filename, {
-  alias: { "@": path.join(root, "src") }, interopDefault: true, fsCache: false,
-});
+const { loadModule } = require("./helpers/loadModule.cjs");
+const stubs = {};
 function stub(file, exports) {
-  const filename = path.join(root, file);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubs[`@/${file.replace(/^src\//, "").replace(/\.ts$/, "")}`] = exports;
 }
 let saved;
 let live;
@@ -47,8 +43,9 @@ stub("src/lib/resolveSeatQuantity.ts", { resolveSeatQuantity: async () => team.t
 stub("src/lib/errors/reportError.ts", { reportError: async () => {} });
 const passthrough = async (_id, run) => run(() => {});
 stub("src/lib/redis.ts", { getRedis: async () => { throw new Error("Unexpected Redis access"); } });
-const billing = load(path.join(root, "src/lib/syncSeatBilling.ts"));
-const refresh = (...args) => load(path.join(root, "src/lib/stripeSubscriptionSnapshot.ts")).refreshStripeSubscriptionSnapshotWithLockHeld(...args);
+const options = { cache: new Map() };
+const billing = loadModule("src/lib/syncSeatBilling.ts", stubs, options);
+const refresh = (...args) => loadModule("src/lib/stripeSubscriptionSnapshot.ts", stubs, options).refreshStripeSubscriptionSnapshotWithLockHeld(...args);
 
 test.beforeEach(() => {
   saved = { id: "sub", items: { data: [{ id: "si", quantity: 1, price: { id: "price_yearly" } }] } };

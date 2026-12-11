@@ -1,29 +1,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { loadModule } = require("./helpers/loadModule.cjs");
+const { NextRequest } = require("next/server");
 const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
-const { NextRequest } = require("next/server");
 
 const root = path.resolve(__dirname, "..");
-function load(relativePath, aliases = {}) {
-  const source = fs.readFileSync(path.join(root, relativePath), "utf8");
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-      jsx: ts.JsxEmit.ReactJSX,
-    },
-  }).outputText;
-  const module_ = { exports: {} };
-  new Function("require", "module", "exports", javascript)(
-    (specifier) => aliases[specifier] ?? require(specifier), module_, module_.exports,
-  );
-  return module_.exports;
-}
 
-const ids = load("src/lib/auth/ownerOrQaIds.ts");
+const ids = loadModule("src/lib/auth/ownerOrQaIds.ts");
 const users = [
   { id: 6, email: "valentin.yeo@gmail.com" },
   { id: 985, email: "valentin@hypertask.ai" },
@@ -45,7 +29,7 @@ const db = {
   team: { findFirst: async () => ({ id: "test-team" }) },
   $queryRaw: async () => [],
 };
-const flags = load("src/lib/flags.ts", {
+const flags = loadModule("src/lib/flags.ts", {
   "@/lib/prisma": db,
   "@/lib/flags/definitions": { FEATURE_FLAG_DEFINITIONS: [] },
   "@/lib/flags/keys": {},
@@ -77,9 +61,9 @@ const aliases = {
   "@/lib/mcpClientEval/latest.json": { rows: [], summary: {} },
 };
 
-const owned = load("src/app/api/agents/owned/route.ts", aliases);
-const team = load("src/app/api/agents/route.ts", aliases);
-const evalRoute = load("src/app/api/agents/mcp-client-eval/route.ts", aliases);
+const owned = loadModule("src/app/api/agents/owned/route.ts", aliases);
+const team = loadModule("src/app/api/agents/route.ts", aliases);
+const evalRoute = loadModule("src/app/api/agents/mcp-client-eval/route.ts", aliases);
 const loginAliases = {
   ...aliases,
   "@/lib/auth/slimUserCookie": { slimUserForCookie: (user) => user },
@@ -101,8 +85,8 @@ const loginAliases = {
     claimQaLoginAttempt: async () => ({ allowed: true }),
   },
 };
-const login = load("src/app/api/auth/qa-login/route.ts", loginAliases);
-const page = load("src/app/qa/login/page.tsx", {
+const login = loadModule("src/app/api/auth/qa-login/route.ts", loginAliases);
+const page = loadModule("src/app/qa/login/page.tsx", {
   ...loginAliases,
   "next/navigation": { notFound: () => { throw new Error("NOT_FOUND"); } },
   "@/components/Global/mobileShellVisibility": { shouldShowMobileTabBar: () => false },
@@ -193,7 +177,7 @@ test("MCP eval still refuses customers and anonymous callers with identical bodi
 });
 
 function renderPanel(currentUser) {
-  const panel = load("src/app/agents/McpClientEvalPanel.tsx", {
+  const panel = loadModule("src/app/agents/McpClientEvalPanel.tsx", {
     "@/lib/auth/ownerOrQaIds": ids,
     react: { useState: () => [{ rows: [], summary: {} }, () => {}], useEffect: () => {} },
   });

@@ -124,6 +124,6 @@ test("explicit MCP and CLI callers retain their own identity at the native chat 
 
 test("older requests preserve the original system instructions without guessing a client", async () => {
   const legacy = chatRequestSchema.parse({ message: "Which chat are you?", default_context: screen });
-  assert.match((await modelInput(legacy)).instructions, /^Base system prompt\n\nBase system prompt\n\nBase system prompt\n\nFor bulk task updates[^\n]*$/);
+  assert.match((await modelInput(legacy)).instructions, /^Base system prompt\n\nBase system prompt\n\nBase system prompt\n\nWhen the user asks to open a task[^\n]*\n\nFor bulk task updates[^\n]*$/);
   assert.throws(() => chatRequestSchema.parse({ message: "Which chat?", surface: "invented-client" }));
 });

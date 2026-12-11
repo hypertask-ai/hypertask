@@ -66,7 +66,6 @@ async function fixture(t, { mobile = true, hasDraft = false, hasDraftInit = fals
     "@/lib/constants/TaskDetail": { descriptionContainerId: "description-container" },
   });
   const { useTaskDetailEditorSave } = load("src/components/RTE/useTaskDetailEditorSave.tsx", {
-    "@/lib/flags/definitions/htpr-8173-description-inline-drafts": { HTPR_8173_DESCRIPTION_INLINE_DRAFTS_FLAG: "htpr-8173-description-inline-drafts" },
     "@/hooks/MultiPages/AIChat/useCommentToAiChat": { useCommentToAiChat: () => ({}) },
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
@@ -84,7 +83,6 @@ async function fixture(t, { mobile = true, hasDraft = false, hasDraftInit = fals
     "@/lib/inboxQueryKeys": load("src/lib/inboxQueryKeys.ts"),
   });
   const { useTaskDetailEditorState } = load("src/components/RTE/useTaskDetailEditorState.tsx", {
-    "@/lib/flags/definitions/htpr-8173-description-inline-drafts": { HTPR_8173_DESCRIPTION_INLINE_DRAFTS_FLAG: "htpr-8173-description-inline-drafts" },
     "@/lib/flags/keys": {},
     "@tanstack/react-query": { useQueryClient: () => queryClient },
     "@/lib/state": { useRecoilState: () => [{ id: 2343 }, () => {}] },
@@ -163,7 +161,7 @@ async function fixture(t, { mobile = true, hasDraft = false, hasDraftInit = fals
     "@/lib/contexts/mobileContext": { MobileViewContext },
     "@/lib/constants/TaskDetail": { descriptionContainerId: "description-container", DELIBERATE_DOUBLE_CLICK_MS: 500 },
     "@/hooks/MultiPages/useDoubleTap": useDoubleTap,
-    "@/hooks/useFlag": { useFlag: key => { if (key === "htpr-8334-multi-chat-windows") return false; assert.equal(key, flags.HTPR_7044_DOUBLE_CLICK_TO_EDIT_FLAG); return true; } },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
     "@/lib/flags/keys": flags,
     "@/lib/taskDetailEditTarget": load("src/lib/taskDetailEditTarget.ts"),

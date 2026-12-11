@@ -1,24 +1,11 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-function load(file, mocks = {}) {
-  const loaded = { exports: {} };
-  const compiled = ts.transpileModule(fs.readFileSync(path.join(root, file), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
-  }).outputText;
-  new Function("require", "module", "exports", compiled)((name) => {
-    assert.ok(Object.hasOwn(mocks, name), `Unexpected dependency ${name}`);
-    return mocks[name];
-  }, loaded, loaded.exports);
-  return loaded.exports;
-}
+const load = (file, mocks = {}) => loadModule(file, mocks);
 
 for (const mobile of [false, true]) {
   test(`${mobile ? "phone" : "desktop"} header follows the active chat without changing agent titles`, async () => {
@@ -49,7 +36,6 @@ for (const mobile of [false, true]) {
       "@/hooks/General/useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled: false, values: {}, setPreference() {} }) }, "@/lib/aiChat/autoOpenPreferences": { AI_CHAT_AUTO_OPEN_KEYS: [], AI_CHAT_AUTO_OPEN_DEFAULTS: {} },
       "@/lib/flags/keys": { HTPR_6971_CHAT_HISTORY_PAGING_FLAG: "htpr-6971-chat-history-paging" },
       "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen": { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG: "htpr-8032-phone-chat-fullscreen" },
-      "@/lib/flags/definitions/htpr-7316-chat-scope-ticket": { HTPR_7316_CHAT_SCOPE_TICKET_FLAG: "htpr-7316-chat-scope-ticket" },
       "./AI_Tiptap_Container": { AI_Tiptap_Container: () => null, ChatScopeControl: () => null },
       "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => state },
       "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(mobile) },
@@ -65,6 +51,7 @@ for (const mobile of [false, true]) {
       "@/lib/errors/userError": { notifyError: noop },
       "../Common/Tooltip": { __esModule: true, default: () => null },
       "./AgentSidebarChatCommands": { AgentSidebarChatCommands: () => null },
+      "./chatHeaderHelpers": require("./helpers/loadModule.cjs").loadModule("src/components/AI_CHAT/chatHeaderHelpers.ts"),
     });
     const container = document.getElementById("root");
     const renderer = createRoot(container);

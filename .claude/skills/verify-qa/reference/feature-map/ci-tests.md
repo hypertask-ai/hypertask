@@ -5,6 +5,7 @@
 - `ci-app-api-pool` CI App API pool.
 - `flaky-test-collector` Flaky-test collector.
 - `shared-test-harness` Shared test harness.
+- `core-actions-smoke-route` `POST /api/ops/core-actions-smoke` prunes its smoke fixture before and after the core action run, so a failed smoke never leaves fixture rows behind (`src/app/api/ops/core-actions-smoke/route.ts`; `htpr-9897-prune-smoke-fixture` retired in Bulk Sweep 17; always on).
 
 ## How to get to it (user POV)
 

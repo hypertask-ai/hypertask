@@ -1,8 +1,6 @@
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport';
 import { refusalOf, refusalResponse } from '@/lib/api/refusal';
 import { NextRequest, NextResponse } from "next/server";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_8917_AGENT_WAITING_PERSON_FLAG } from "@/lib/flags/definitions/htpr-8917-agent-waiting-person";
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
 import {
   wrapMcpRoute,
@@ -30,9 +28,6 @@ export async function POST(request: NextRequest) {
         body = await request.json();
       } catch {
         return NextResponse.json({ success: false, error: "Invalid request body", message: "Request body must be valid JSON" }, { status: 400 });
-      }
-      if (body?.agentId !== undefined && !(await isFeatureEnabled(HTPR_8917_AGENT_WAITING_PERSON_FLAG, ctx.user.id))) {
-        return NextResponse.json({ success: false, error: "Agent waiting person is not enabled" }, { status: 404 });
       }
       if (!body || Array.isArray(body) || typeof body.taskId !== "number" || !Number.isInteger(body.taskId)
         || (body.userId !== undefined && body.userId !== null && (typeof body.userId !== "number" || !Number.isInteger(body.userId)))

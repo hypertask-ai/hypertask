@@ -1,22 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
-
-const root = path.resolve(__dirname, "..");
-
-const source = fs.readFileSync(
-  path.join(root, "src/lib/mcp/agents/create.ts"),
-  "utf8",
-);
-const javascript = ts.transpileModule(source, {
-  compilerOptions: {
-    esModuleInterop: true,
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function loadCreateModule({
   prisma,
@@ -27,7 +11,6 @@ function loadCreateModule({
   agentWithinTeamWhere = () => ({}),
   getAccessibleAgentBoard = async () => null,
 } = {}) {
-  const mod = { exports: {} };
   const mockRequire = (request) => {
     if (request === "@/lib/mcp/auth") {
       return {
@@ -78,12 +61,10 @@ function loadCreateModule({
     }
     return require(request);
   };
-  new Function("module", "exports", "require", javascript)(
-    mod,
-    mod.exports,
-    mockRequire,
-  );
-  return mod.exports;
+  return loadModule("src/lib/mcp/agents/create.ts", new Proxy({}, {
+    has: () => true,
+    get: (_target, request) => mockRequire(request),
+  }), { cache: new Map() });
 }
 
 function request(body) {

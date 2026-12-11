@@ -1,24 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const Module = require("node:module");
-const ts = require("typescript");
-
-
-const root = path.resolve(__dirname, "..");
-const source = fs.readFileSync(
-  path.join(root, "src/pages/api/users/addDevice.ts"),
-  "utf8"
-);
-
-const javascript = ts.transpileModule(source, {
-  compilerOptions: {
-    esModuleInterop: true,
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const TOKEN = "fcm-token-for-this-browser";
 const OLD_OWNER = 6;
@@ -71,25 +53,11 @@ function loadHandler(session) {
     $transaction: async (fn) => fn({ subscribedDevices: table }),
   };
 
-  const stubs = {
+  const { default: handler } = loadModule("src/pages/api/users/addDevice.ts", {
     "@/lib/prisma": { __esModule: true, default: db },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => session },
-  };
-
-  const originalLoad = Module._load;
-  Module._load = (request, parent, isMain) =>
-    stubs[request] ?? originalLoad(request, parent, isMain);
-  try {
-    const mod = { exports: {} };
-    new Function("module", "exports", "require", javascript)(
-      mod,
-      mod.exports,
-      (request) => stubs[request] ?? require(request)
-    );
-    return { handler: mod.exports.default, rowsFor: () => rows };
-  } finally {
-    Module._load = originalLoad;
-  }
+  });
+  return { handler, rowsFor: () => rows };
 }
 
 function call(handler, { method, body, query }) {

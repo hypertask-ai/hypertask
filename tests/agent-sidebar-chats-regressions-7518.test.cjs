@@ -444,12 +444,9 @@ test("native switching snapshots the latest draft and attachments after open, tr
     react: { ...react, default: react },
     "react-hot-toast": { default: { error: assert.fail } },
     "@/lib/errors/userError": { notifyError: assert.fail },
-    "@/hooks/useFlag": { useFlag: key => key !== "htpr-9021-no-empty-chats" && key !== "htpr-7800-skill-runs-in-sidebar" && sidebarFlag },
+    "@/hooks/useFlag": { useFlag: key => key !== "htpr-9021-no-empty-chats" && sidebarFlag },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/lib/flags/keys": { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG: "htpr-7518-agent-sidebar-chats" },
-    "@/lib/flags/definitions/htpr-7800-skill-runs-in-sidebar": { HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG: "htpr-7800-skill-runs-in-sidebar" },
-    "@/lib/flags/definitions/htpr-7688-past-chats-first": { HTPR_7688_PAST_CHATS_FIRST_FLAG: "htpr-7688-past-chats-first" },
-    "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "htpr-7318-ticket-chat-reminder" },
     "@/app/agents/chat/AgentChatClient": { default: "AgentChatClient" },
     "@/lib/agents/chatDrafts": { readDraft: () => "", writeDraft: (...args) => writes.push(args) },
     "@/lib/agents/chatViewerState": viewer,
@@ -523,8 +520,6 @@ test("sidebar command rows forward mobile context to the shared CommandList", ()
       "@/components/Modals/commands/HTC/commandSelection": { findCommandPosition: noop },
       "@/hooks/useFlag": { useFlag: () => false },
       "@/lib/ai/chipEvents": { signalAiChip: () => {} },
-      "@/lib/flags/definitions/htpr-7688-past-chats-first": { HTPR_7688_PAST_CHATS_FIRST_FLAG: "htpr-7688-past-chats-first" },
-      "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "htpr-7318-ticket-chat-reminder" },
       "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => ({}) },
       "@/models/enums": { CommandMode: { GoToAgentChat: 1 } },
     });
@@ -688,8 +683,6 @@ test("conversation Escape is captured even when the mobile sheet moved focus awa
     "@/components/Modals/commands/HTC/commandSelection": { findCommandPosition: noop },
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
-    "@/lib/flags/definitions/htpr-7688-past-chats-first": { HTPR_7688_PAST_CHATS_FIRST_FLAG: "htpr-7688-past-chats-first" },
-    "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "htpr-7318-ticket-chat-reminder" },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => ({}) },
     "@/models/enums": { CommandMode: { GoToAgentChat: 1 } },
   });
@@ -887,10 +880,25 @@ for (const scenario of ["inactive", "active", "pending-permission"]) test({
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => chat, useComposerChatContext: () => chat },
     "../RTE/Components/AudioButton": { default: AudioButton },
     "./AiChatComposerActionRow": { AiChatComposerActionRow: "ActionRow" },
+    "./AiChatOneComposer": { AiChatOneComposerRow: "OneRow", AiChatOneComposerBelowRow: "BelowRow" },
     "next/navigation": { usePathname: () => "/project" },
     "@/lib/state": { useRecoilState: () => [null, noop] },
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
+  });
+  const { AiChatOneComposerRow } = loadChatComponent("src/components/AI_CHAT/AiChatOneComposer.tsx", {
+    react: { ...hooks, useRef: () => ({ current: null }), useEffect: noop, useMemo: (callback) => callback(), useState: (value) => [value, noop] },
+    "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => chat },
+    "../RTE/Components/AudioButton": { default: AudioButton },
+    "./SendMessageButton": { SendMessageButton: () => null },
+    "@/components/Common/ComposerPlusActions": { ComposerPlusActions: () => null },
+    "@/hooks/MultiPages/useGetAllTeamsMinimal": {},
+    "@/lib/state": {},
+    "@/store": {},
+    "@/utils/aiChat/sortBoardsByRecent": {},
+    "./ChatScopeChip": {},
+    "@/components/Modals/OptionPicker": {},
+    "lucide-react": {},
   });
   const container = document.getElementById("root");
   const root = createRoot(container);
@@ -903,7 +911,9 @@ for (const scenario of ["inactive", "active", "pending-permission"]) test({
     return null;
   }
   const render = (active) => {
-    const recorder = findElement(AI_Tiptap_Container({ active }), "ActionRow").props.recorder;
+    const row = findElement(AI_Tiptap_Container({ active }), "OneRow");
+    assert.ok(row, "exercise the real general composer's row props");
+    const recorder = findElement(AiChatOneComposerRow(row.props), AudioButton);
     assert.ok(recorder, "exercise the real general composer's recorder props");
     assert.equal(recorder.props.active, active ?? true);
     return React.createElement("div", { hidden: active === false }, recorder, active === false ? React.createElement(InactiveKeyProbe) : null);

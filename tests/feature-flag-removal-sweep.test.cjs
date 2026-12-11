@@ -6,7 +6,7 @@ const { NextRequest } = require("next/server");
 
 const root = path.resolve(__dirname, "..");
 const protectedKey = "htpr-6072-shallow-board-switch";
-const registeredKey = "htpr-6921-slack-marketplace";
+const registeredKey = "htpr-7742-agent-chat-all";
 const removedKey = "htpr-6561-preserve-ai-edited-description-structure";
 let dueFlags = [];
 let candidates = [];
@@ -15,6 +15,8 @@ let writes = [];
 let extraCandidate = null;
 let validateWriting;
 let existingTasks = [];
+let labels = [];
+let labelQueries = [];
 function removalTitle(key) {
   const ticket = key.match(/^([a-z]+\d*-\d+)(?:-|$)/i)?.[1].toUpperCase();
   return `Remove the safety switch for ${ticket ?? "this released change"}`;
@@ -56,7 +58,10 @@ const prisma = {
     assert.deepEqual(query.select.section.where, { deleted: false, visibility: true, id: 4389 });
     return { uniqueIdentifier: "HTPR", section: [{ id: 4389, section_title: "Backlog" }] };
   } },
-  label: { findFirst: async () => null },
+  label: { findFirst: async ({ where }) => {
+    labelQueries.push(where);
+    return labels.find((label) => label.projectId === where.projectId && label.value === where.value) ?? null;
+  } },
   task: { findFirst: async ({ where }) => existingTasks.find((task) =>
     task.status === where.status && where.OR.some((condition) =>
       task.title === condition.title &&
@@ -80,7 +85,7 @@ stubModule("src/utils/controllers/tasks/createTaskCore.ts", {
   },
 });
 const jiti = createJiti(__filename, { interopDefault: true, alias: { "@": path.join(root, "src") } });
-const { FEATURE_FLAG_KEYS, RETIRED_FEATURE_FLAG_KEYS, FEATURE_FLAG_ADMIN_URL } = jiti(path.join(root, "src/lib/flags.ts"));
+const { FEATURE_FLAG_KEYS, RETIRED_FEATURE_FLAG_KEYS, FEATURE_FLAG_ADMIN_URL, FEATURE_FLAG_TICKET_PROJECT_ID } = jiti(path.join(root, "src/lib/flags.ts"));
 const { FEATURE_FLAG_REMOVAL_DAYS, PENDING_REMOVAL_TASK_ID } = jiti(path.join(root, "src/lib/flags/removal.ts"));
 const { GET } = jiti(path.join(root, "src/app/api/cron/feature-flag-removals/route.ts"));
 validateWriting = jiti(path.join(root, "src/lib/agents/writing.ts")).assertAgentWriting;
@@ -99,6 +104,8 @@ test.beforeEach(() => {
   writes = [];
   extraCandidate = null;
   existingTasks = [];
+  labels = [];
+  labelQueries = [];
   previousSecret = process.env.CRON_SECRET;
   process.env.CRON_SECRET = "test-cron-secret";
 });
@@ -146,7 +153,7 @@ test("the removal sweep leaves overdue unregistered rows unchanged and tickets a
 test("bugfix flags are due after 7 days while money and data-deletion stay at 14, and Keep files nothing", async () => {
   const daysAgo = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
   dueFlags = [
-    { key: "htpr-6921-slack-marketplace", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
+    { key: "htpr-7742-agent-chat-all", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
     { key: "htpr-7324-plan-ai-caps", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
     { key: "htpr-7462-mcp-ratelimit-exact-count", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
     { key: "htpr-7766-chat-shortcuts", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
@@ -172,19 +179,20 @@ test("bugfix flags are due after 7 days while money and data-deletion stay at 14
 
 test("money and data-deletion flags file after 14 days and a 6 day bugfix does not", async () => {
   const daysAgo = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  const fifteenDaysAgo = daysAgo(15);
   dueFlags = [
-    { key: "htpr-6921-slack-marketplace", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(15) },
-    { key: "htpr-7324-plan-ai-caps", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(15) },
+    { key: "htpr-7742-agent-chat-all", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: fifteenDaysAgo },
+    { key: "htpr-7324-plan-ai-caps", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: fifteenDaysAgo },
     { key: "htpr-7462-mcp-ratelimit-exact-count", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(6) },
-    { key: "htpr-7766-chat-shortcuts", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(15) },
+    { key: "htpr-7766-chat-shortcuts", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: fifteenDaysAgo },
   ];
   const response = await GET(new NextRequest("https://app.hypertask.ai/api/cron/feature-flag-removals", {
     headers: { authorization: "Bearer test-cron-secret" },
   }));
   assert.equal(response.status, 200);
   assert.deepEqual((await response.json()).keys, [
-    "htpr-6921-slack-marketplace",
     "htpr-7324-plan-ai-caps",
+    "htpr-7742-agent-chat-all",
     "htpr-7766-chat-shortcuts",
   ]);
   assert.ok(filed.every((ticket) => ticket.description.includes("more than 14 days")));
@@ -231,7 +239,7 @@ test("an existing open removal ticket is reused and no second task is created", 
 });
 
 test("the runtime failure key produces a ticket accepted by the real writing rules", async () => {
-  const key = "htpr-6555-idle-comment-mic";
+  const key = "htpr-9938-cold-ssr-parallel-db";
   assert.throws(() => validateWriting("agent", {
     title: `Remove feature flag ${key}`,
   }, {}, { houseRules: true }), /Dashed code name/);
@@ -240,7 +248,7 @@ test("the runtime failure key produces a ticket accepted by the real writing rul
     headers: { authorization: "Bearer test-cron-secret" },
   }));
   assert.deepEqual(await response.json(), { filed: 1, keys: [key], failed: [], deferred: 0 });
-  assert.equal(filed[0].title, "Remove the safety switch for HTPR-6555");
+  assert.equal(filed[0].title, "Remove the safety switch for HTPR-9938");
   assert.ok(filed[0].description.includes(`/${key}\"`));
   assert.ok(!filed[0].description.includes(`<code>${key}</code>`));
 });
@@ -307,4 +315,21 @@ test("44 eligible flags file the 10 oldest and the rest stay eligible next run",
     [...oldest, ...next].map(removalTitle),
   );
   assert.deepEqual(new Set(filed.map(({ description }) => description)).size, 20);
+});
+
+test("a filed safety-switch ticket asks for the Refactor label and carries it, never Bug", async () => {
+  labels = [
+    { id: 4242, projectId: FEATURE_FLAG_TICKET_PROJECT_ID, value: "Refactor" },
+    { id: 4343, projectId: FEATURE_FLAG_TICKET_PROJECT_ID, value: "Bug" },
+  ];
+  const response = await GET(new NextRequest("https://app.hypertask.ai/api/cron/feature-flag-removals", {
+    headers: { authorization: "Bearer test-cron-secret" },
+  }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { filed: 1, keys: [registeredKey], failed: [], deferred: 0 });
+  assert.equal(labelQueries.length, 1);
+  assert.equal(labelQueries[0].value, "Refactor");
+  assert.notEqual(labelQueries[0].value, "Bug");
+  assert.equal(labelQueries[0].projectId, FEATURE_FLAG_TICKET_PROJECT_ID);
+  assert.deepEqual(filed.map(({ labelIds }) => labelIds), [[4242]]);
 });

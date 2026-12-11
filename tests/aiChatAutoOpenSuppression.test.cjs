@@ -86,7 +86,7 @@ function userOpenFrom(relative, identifies, invocation) {
 const welcomeOpen = userOpenFrom(boardPath,
   (node, ast) => ts.isIfStatement(node) && node.expression.getText(ast).includes('params.get("welcome_ai")'),
   (source) => source);
-const pinOpen = userOpenFrom("src/components/AI_CHAT/ChatHeader.tsx",
+const pinOpen = userOpenFrom("src/components/AI_CHAT/chatHeaderHelpers.ts",
   (node, ast) => ts.isArrowFunction(node) && ts.isBlock(node.body) && node.body.statements.some(
     (statement) => ts.isVariableStatement(statement) && statement.declarationList.declarations.some(
       (declaration) => declaration.name.getText(ast) === "nextPinned")),

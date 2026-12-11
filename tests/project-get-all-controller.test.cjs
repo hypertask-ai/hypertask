@@ -1,24 +1,8 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
-
-const root = path.resolve(__dirname, "..");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function loadController(prisma, calls) {
-  const source = fs.readFileSync(
-    path.join(root, "src/utils/controllers/projects/getAll.ts"),
-    "utf8",
-  );
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-
   const stubs = {
     "@/lib/prisma": { __esModule: true, default: prisma },
     "./getAllIncludes": {
@@ -37,13 +21,7 @@ function loadController(prisma, calls) {
     },
     "@/lib/savedViews/boardDefaultSubtasks": { boardDefaultShowsSubtasks: async () => false },
   };
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", javascript)(
-    mod,
-    mod.exports,
-    (request) => stubs[request] ?? require(request),
-  );
-  return mod.exports.default;
+  return loadModule("src/utils/controllers/projects/getAll.ts", stubs).default;
 }
 
 test("active project bootstrap avoids duplicate full metadata reads", async () => {

@@ -2,32 +2,14 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const javascript = ts.transpileModule(
-  read("src/utils/helperFunctions/Views/ColumnReorderHelper.ts"),
-  {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  },
-).outputText;
-const helperModule = { exports: {} };
-new Function("module", "exports", "require", javascript)(
-  helperModule,
-  helperModule.exports,
-  (request) => {
-    if (request === "@/utils/generateRank") {
-      return { __esModule: true, default: () => "A0150" };
-    }
-    return require(request);
-  },
+const { applyReorderedSectionsToProject } = loadModule(
+  "src/utils/helperFunctions/Views/ColumnReorderHelper.ts",
+  { "@/utils/generateRank": { default: () => "A0150" } },
 );
-const { applyReorderedSectionsToProject } = helperModule.exports;
 
 const section = (id, title, ranking) => ({
   id,

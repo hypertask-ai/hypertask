@@ -1,11 +1,9 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
 const React = require('react');
 const { createRoot } = require('react-dom/client');
 const { JSDOM } = require('jsdom');
-const ts = require('typescript');
+const { loadModule } = require('./helpers/loadModule.cjs');
 
 const keyCodes = { E: 69, J: 74, K: 75, ENTER: 13, M: 77, V: 86, G: 71, T: 84, I: 73, D: 68, U: 85, S: 83, ARROW_DOWN: 40, ARROW_UP: 38 };
 const row = (id) => ({ id: `saved-${id}`, taskId: id, projectId: 7049, task: { id, projectId: 7049, title: `Task ${id}`, ticketNumber: `QA-${id}`, uniqueIndex: id }, comment: { id: `comment-${id}` } });
@@ -50,14 +48,7 @@ async function withStarred(run) {
     '@/lib/constants/keyboard-handler': { KeyCodes: keyCodes },
     '@/lib/keyboard/archiveShortcutGuard': { shouldRunArchiveShortcut: () => true },
   };
-  const source = fs.readFileSync(path.join(__dirname, '../src/components/PageComponents/Starred/StarredRowComp.tsx'), 'utf8');
-  const compiled = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
-  const mod = { exports: {} };
-  new Function('require', 'module', 'exports', compiled)((name) => {
-    if (Object.hasOwn(mocks, name)) return { __esModule: true, ...mocks[name] };
-    if (name.startsWith('@/') || name.startsWith('./')) throw new Error(`Unstubbed dependency ${name}`);
-    return require(name);
-  }, mod, mod.exports);
+  const mod = { exports: loadModule('src/components/PageComponents/Starred/StarredRowComp.tsx', mocks) };
   const root = createRoot(document.getElementById('root'));
   const render = (rows, type = 'Task') => React.act(async () => root.render(React.createElement(mod.exports.default, { _savedContent: rows, _currentUser: { id: 985 }, _starType: type })));
   const press = (code, options = {}) => React.act(async () => {

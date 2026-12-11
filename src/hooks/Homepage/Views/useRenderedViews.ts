@@ -18,12 +18,10 @@ import {
 import useOrderedViews from './useOrderedViews'
 import { useBoardRunningTimers } from '@/hooks/Task Detail/useTimeTracking'
 import { useFlag } from '@/hooks/useFlag'
-import { HTPR_7804_BLOCKED_BY_ME_FLAG } from '@/lib/flags/definitions/htpr-7804-blocked-by-me'
 import { HTPR_9361_BLOCKED_VIEW_DONE_FLAG } from '@/lib/flags/definitions/htpr-9361-blocked-view-done'
 
 const useRenderedViews = (project: IProject | null) => {
   const leaveFinishedOut = useFlag(HTPR_9361_BLOCKED_VIEW_DONE_FLAG)
-  const blockedByMeEnabled = useFlag(HTPR_7804_BLOCKED_BY_ME_FLAG)
   const agentCreatorFilterEnabled = useFlag(HTPR_7865_AGENT_CREATOR_FILTER_FLAG)
   const orderedViews = useOrderedViews(project)
   const hiddenViewTabIds = useRecoilValue(hiddenViewTabIdsAtom)
@@ -90,7 +88,7 @@ const useRenderedViews = (project: IProject | null) => {
     () => views.filter((view) => view.id === BUILTIN_VIEW_IDS.blockedByMe || renderedViews.includes(view)),
     [views, renderedViews],
   )
-  const visibleViews = blockedByMeEnabled ? viewsWithBlockedByMe : renderedViews
+  const visibleViews = viewsWithBlockedByMe
   return { views, orderedViews, renderedViews: visibleViews, viewTaskCounts }
 }
 

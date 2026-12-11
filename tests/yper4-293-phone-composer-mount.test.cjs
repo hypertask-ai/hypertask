@@ -1,10 +1,8 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const noop = () => null;
 
@@ -27,16 +25,7 @@ test("phone cached composer keeps its draft and focus when Next publishes the de
       HTPR_7055_CHAT_OVERLAYS_TICKET_FLAG: "htpr-7055-chat-overlays-ticket",
     },
   };
-  const source = fs.readFileSync(path.join(__dirname, "../src/components/AI_CHAT/AI_Chat_Closed_Layout.tsx"), "utf8");
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  const exports = {};
-  new Function("require", "exports", compiled)((name) => {
-    assert.ok(name in dependencies, `Unexpected dependency ${name}`);
-    return dependencies[name];
-  }, exports);
-  const Frame = exports.default;
+  const Frame = loadModule("src/components/AI_CHAT/AI_Chat_Closed_Layout.tsx", dependencies).default;
   const dom = new JSDOM("<div id='root'></div>", { url: "https://app.hypertask.ai/project?id=1" });
   const previous = { window: global.window, document: global.document, act: global.IS_REACT_ACT_ENVIRONMENT };
   global.window = dom.window;

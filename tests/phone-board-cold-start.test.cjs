@@ -1,14 +1,8 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
 const test = require("node:test");
-const ts = require("typescript");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
-
-const root = path.resolve(__dirname, "..");
-const read = file => fs.readFileSync(path.join(root, file), "utf8");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function loadLayout(board, inbox = null, overrides = {}) {
   const font = { variable: "font-variable", className: "font-class" };
@@ -33,15 +27,13 @@ function loadLayout(board, inbox = null, overrides = {}) {
     "@/utils/Providers": { default: ({ children }) => children },
   };
   Object.assign(mocks, overrides);
-  const exports = {};
-  const code = ts.transpileModule(read("src/app/layout.tsx"), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
-  vm.runInNewContext(code, { exports, process: { env: {} }, require: id => {
-    if (Object.hasOwn(mocks, id)) return { __esModule: true, ...mocks[id] };
-    if (id.endsWith(".css") || id.endsWith(".scss")) return {};
-    if (id.startsWith("@/") || id === "@vercel/speed-insights/next") return { __esModule: true, default: () => null, SpeedInsights: () => null };
-    return require(id);
-  } }, { filename: "src/app/layout.tsx" });
-  return exports.default;
+  return loadModule("src/app/layout.tsx", new Proxy({}, {
+    has: (_target, name) => typeof name === "string" && (Object.hasOwn(mocks, name) || name.startsWith("@/")
+      || name === "@vercel/speed-insights/next" || name.endsWith(".css") || name.endsWith(".scss")),
+    get: (_target, name) => Object.hasOwn(mocks, name) ? mocks[name]
+      : name.endsWith(".css") || name.endsWith(".scss") ? {}
+      : { __esModule: true, default: () => null, SpeedInsights: () => null },
+  })).default;
 }
 
 const document = (mobile = true, theme = "porcelain", route = "/project") => ({

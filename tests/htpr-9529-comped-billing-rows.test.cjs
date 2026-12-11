@@ -128,18 +128,6 @@ test("a comped Pro team never reads Free Plan on any billing row", async () => {
   assert.doesNotMatch(document.body.textContent, /Free Plan/);
 });
 
-test("with the switch off a comped Pro team reads the old rows", async () => {
-  compedRows = false;
-  team.compedUntil = compedUntil;
-  team.compedPlan = "Pro";
-
-  await render();
-
-  assert.equal(rowValue("Plan"), "Pro");
-  assert.equal(rowValue("Billing cycle"), "Free Plan");
-  assert.equal(rowValue("Next invoice"), "Free Plan");
-});
-
 test("a normal Free team still reads Free Plan", async () => {
   await render();
 

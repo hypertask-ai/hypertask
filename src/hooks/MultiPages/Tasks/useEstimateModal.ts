@@ -1,5 +1,3 @@
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG } from "@/lib/flags/keys";
 import UpdateKanban from "@/hooks/MultiPages/useUpdateTaskInBoards";
 import { setTaskEstimate } from "@/lib/api/typedClient";
 import { useGetEstimateForTask } from "@/hooks/MultiPages/useGetEstimateForTask";
@@ -16,7 +14,6 @@ export const useEstimateModal = (
   previousSize?: IEstimateConstants
 ) => {
   const queryClient = useQueryClient();
-  const boardCardFresh = useFlag(HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG);
   const { updateTaskInCache } = UpdateKanban();
   const currentProject = useRecoilValue(currentProjectAtom);
   const inViewObject = useRecoilValue(inViewObjectAtom);
@@ -38,14 +35,12 @@ export const useEstimateModal = (
           estimate_value: estimate.estimate_value,
         };
         const response = await setTaskEstimate(body);
-        if (boardCardFresh) {
-          try {
+        try {
             const row = response.data && "estimate_index" in response.data ? response.data : undefined;
             updateTaskInCache({ estimate: row }, inViewObject.taskId, inViewObject.taskProjectId, inViewObject.sectionId);
           } catch (error) {
             console.error("HTPR-7129 board card size patch failed", error);
           }
-        }
         queryClient.refetchQueries({
           queryKey: [globalConstants.CommentsTQPrefixKey, inViewObject.taskId],
         });

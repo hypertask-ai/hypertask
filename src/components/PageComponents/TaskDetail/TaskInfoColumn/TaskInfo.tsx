@@ -1,29 +1,12 @@
-import type { LabelResponse } from "@/lib/api/contracts/taskWrites";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8917_AGENT_WAITING_PERSON_FLAG } from "@/lib/flags/definitions/htpr-8917-agent-waiting-person";
 import {
-  ADD_FIELD_EVENT,
-  addFieldOptions,
-  customFieldIdFromOptionKey,
   customFieldRailRows,
-  filledRightColumnFields,
-  revealAfterEditEnds,
-  type AddFieldEventDetail,
   type CustomFieldValueEdits,
-  type RightColumnFieldValues,
 } from "@/lib/taskDetail/rightColumnFields";
-import { splitAssignees } from "@/lib/assignees";
 import React, {
   Suspense,
   useContext,
-  useEffect,
-  useMemo,
-  useRef,
   useState,
 } from "react";
-import { postJsonWithResponse } from "@/lib/httpClient";
-import { notifyError } from "@/lib/errors/userError";
-import { useQueryClient } from "@tanstack/react-query";
 import { useRecoilState } from "@/lib/state";
 import {
   AssigneeCard,
@@ -43,15 +26,7 @@ import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import Tooltip from "@/components/Common/Tooltip";
 import PriorityLabelComponent from "@/components/Modals/TaskPriority/PriorityLabelComponent";
 import TaskLabelComponent from "@/components/Modals/CreateLabel/TaskLabelComponent";
-import {
-  ISection,
-  ITask,
-  ITaskLabel,
-  ITaskPullRequest,
-  IUser,
-  IAssignees,
-  ICycle,
-} from "@/models/model";
+import { ITaskLabel, ITaskPullRequest } from "@/models/model";
 import RelatedTaskLabel from "./RelatedTaskLabel";
 import { useProjectQuery } from "@/hooks/General/useProjectQuery";
 import {
@@ -62,84 +37,26 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import DueDateLabel from "@/components/Labels/DueDateLabel";
-import { EstimateConstants } from "@/lib/constants/constants";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import TaskTime, { useTimerNow } from "./TaskTime";
-import { daysSince, stalenessLevel } from "@/lib/staleness";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import { showCommandsAtom } from "@/store";
 import { CommandMode } from "@/models/enums";
 import { RECURRENCE_LABELS, type RecurrenceRule } from "@/lib/recurrence";
 import { useGetAllMembersForAssign } from "@/hooks/MultiPages/useGetMembersForAssignees";
 import CyclePicker from "@/components/Modals/CyclePicker";
-import {
-  formatWaitingOnAge,
-  WAITING_ON_OVERDUE_MS,
-} from "@/lib/waitingOn";
 import { derivePullRequestDisplayState } from "@/lib/pullRequests/githubPullRequests";
 import { pullRequestBadgeByState } from "@/components/PageComponents/TaskDetail/pullRequestBadge";
-
-type RelationDirection = "from" | "to";
-
-const getRelationSectionTitle = (
-  relationType: string,
-  direction: RelationDirection
-) => {
-  if (relationType === "BlockedBy")
-    return direction === "from" ? "Blocked by" : "Blocks";
-  if (relationType === "BlockedTo")
-    return direction === "from" ? "Blocks" : "Blocked by";
-  if (relationType === "Duplicate")
-    return direction === "from" ? "Duplicate of" : "Duplicate";
-  return "Related";
-};
-import { CustomFieldType } from "@prisma/client";
-
-export interface ICustomField {
-  id: number;
-  name: string;
-  type: CustomFieldType;
-  options: { id: string; label: string }[] | null;
-  ranking: string;
-  showInRail?: boolean | null;
-}
-
-export interface ICustomFieldValue {
-  fieldId: number;
-  value: string;
-  numericValue: number | null;
-}
-
-export interface ITaskInfoContainer {
-  dynamicTopValue: number;
-  toggleModal: (_assignees?: IAssignees[]) => void;
-  showAssignModal: boolean;
-  slugs: string[];
-  _parsedTask: ITask;
-  sectionsForProjectTQ: any;
-  toggleMoveModal: () => void;
-  moveTaskToNextColumn(sectionToMoveTo: ISection): Promise<void>;
-  toggleDueDate: (refresh?: boolean) => void;
-  toggleMoveToBoardModal: () => void;
-  togglePriorityModal: (refresh?: boolean) => void;
-  toggleEstimateModal: (refresh?: boolean) => void;
-  estimate_: any;
-  priority_: any;
-  toggleLabelModal: (taskLabels?: LabelResponse, refresh?: boolean, shouldCloseOnUpdate?: boolean) => void;
-  labelsFromTQ: any;
-  currentTask: ITask & {
-    customFieldValues?: ICustomFieldValue[];
-    project?: ITask["project"] & { customFields?: ICustomField[] };
-  };
-  removeRelationHandler: (relationId: number) => Promise<void>;
-  followers: any[];
-  updateWaitingOn: (fields: {
-    waitingOnUserId: number | null;
-    waitingOnSetById: number | null;
-    waitingOnSetAt: string | null;
-  }) => void;
-  updateCycle: (cycle: ICycle | null) => void;
-}
+import {
+  buildRelationSections,
+  buildRightColumnFields,
+  deriveStaleness,
+  estimateSizeLabel,
+  type ICustomField,
+  type ICustomFieldValue,
+  type ITaskInfoContainer,
+} from "./taskInfoHelpers";
+import { customFieldInputKeyDown, nextSectionForTask, useCustomFieldRowState, useCustomFieldSelections, useWaitingOnRail } from "./useTaskInfoLogic";
 
 const TaskInfo = (props: ITaskInfoContainer) => {
   const {
@@ -166,7 +83,6 @@ const TaskInfo = (props: ITaskInfoContainer) => {
     updateCycle,
   } = props;
   const { cachedLayout, serverTaskSeed } = useTaskContext();
-  const queryClient = useQueryClient();
   const [showCyclePicker, setShowCyclePicker] = useState(false);
   const [, setShowCommands] = useRecoilState(showCommandsAtom);
   const isApple = useDeviceContext();
@@ -177,143 +93,25 @@ const TaskInfo = (props: ITaskInfoContainer) => {
     ["waiting-on-members", currentTask.projectId],
     currentTask.projectId
   );
-  const agentWaitingEnabled = useFlag(HTPR_8917_AGENT_WAITING_PERSON_FLAG);
   const emptySizeLabel = "No size";
-  const sizeValue = estimate_
-    ? EstimateConstants.find((x) => x.estimate_index === estimate_?.estimate_index)
-        ?.estimate_full_value
-    : undefined;
-  const [revealedCustomField, setRevealedCustomField] = useState<{
-    taskId: number;
-    fieldId: string;
-  } | null>(null);
-  const revealedCustomFieldId =
-    revealedCustomField?.taskId === currentTask.id
-      ? revealedCustomField.fieldId
-      : null;
-  const [customValueEdits, setCustomValueEdits] = useState<{
-    taskId: number;
-    edits: CustomFieldValueEdits;
-  }>({ taskId: currentTask.id, edits: {} });
-  const customEdits =
-    customValueEdits.taskId === currentTask.id ? customValueEdits.edits : {};
-  const recordCustomValue = (fieldId: number | string, value: string) =>
-    setCustomValueEdits((previous) => ({
-      taskId: currentTask.id,
-      edits: {
-        ...(previous.taskId === currentTask.id ? previous.edits : {}),
-        [String(fieldId)]: value,
-      },
-    }));
-  const { humanAssignees, agentAssignees } = splitAssignees(currentTask.assignees);
-  const fieldValues: RightColumnFieldValues = {
-    assigneeCount: humanAssignees.length,
-    agentCount: agentAssignees.length,
-    dueDate: currentTask.dueDate,
-    cyclesEnabled: Boolean(currentTask.project?.cyclesEnabled),
-    cycle: currentTask.cycle,
-    priority: priority_,
-    size: sizeValue,
-    tagValues: (labelsFromTQ ?? []).map(
-      (taskLabel: ITaskLabel) => taskLabel.label?.value
-    ),
-  };
-  const filled = filledRightColumnFields(fieldValues);
-  const emptyFieldOptions = addFieldOptions(
-    fieldValues,
-    currentTask.project?.customFields ?? [],
-    currentTask.customFieldValues,
-    customEdits
-  );
-  const openAddField = () =>
-    setShowCommands({
-      show: true,
-      mode: CommandMode.Command,
-      scope: "add-field",
-      payload: { taskId: currentTask.id, options: emptyFieldOptions },
-    });
-  useEffect(() => {
-    const openers: Partial<Record<string, () => void>> = {
-      dueDate: () => toggleDueDate(),
-      cycle: () => setShowCyclePicker(true),
-      priority: () => togglePriorityModal(),
-      size: () => toggleEstimateModal(),
-      tags: () => toggleLabelModal(),
-    };
-    const onAddField = (event: Event) => {
-      const { taskId, key } = (event as CustomEvent<AddFieldEventDetail>).detail;
-      if (taskId !== currentTask.id) return;
-      const fieldId = customFieldIdFromOptionKey(key);
-      if (fieldId !== null) setRevealedCustomField({ taskId, fieldId });
-      else openers[key]?.();
-    };
-    window.addEventListener(ADD_FIELD_EVENT, onAddField);
-    return () => window.removeEventListener(ADD_FIELD_EVENT, onAddField);
-  }, [
-    currentTask.id,
-    toggleDueDate,
-    togglePriorityModal,
-    toggleEstimateModal,
-    toggleLabelModal,
-  ]);
-  const waitingOnUser = useMemo(() => {
-    const users: IUser[] = [
-      ...(membersAndOwner?.owner ? [membersAndOwner.owner] : []),
-      ...(membersAndOwner?.members ?? []).map(
-        (member: { user: IUser }) => member.user
-      ),
-    ];
-    return users.find((user) => user.id === currentTask.waitingOnUserId);
-  }, [currentTask.waitingOnUserId, membersAndOwner]);
+  const sizeValue = estimateSizeLabel(estimate_);
   const now = useTimerNow(true, serverTaskSeed?.updatedAt, 60_000);
-  const waitingOnAge = formatWaitingOnAge(
-    currentTask.waitingOnSetAt,
-    now
-  );
-  const waitingOnIsOverdue = currentTask.waitingOnSetAt
-    ? now - new Date(currentTask.waitingOnSetAt).getTime() >
-      WAITING_ON_OVERDUE_MS
-    : false;
-  const [pullRequests, setPullRequests] = useState<ITaskPullRequest[]>(
-    currentTask.pullRequests ?? []
-  );
-  useEffect(() => {
-    setPullRequests(currentTask.pullRequests ?? []);
-  }, [currentTask.id, currentTask.pullRequests]);
-  const openWaitingOnPicker = () =>
-    setShowCommands({ show: true, mode: CommandMode.OpenBlockedByModal });
-  const clearWaitingOn = async (event: React.MouseEvent) => {
-    event.stopPropagation();
-    try {
-      const response = await postJsonWithResponse("/api/tasks/waiting-on", {
-        taskId: currentTask.id,
-        userId: null,
-      });
-      updateWaitingOn(response.data);
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ["task-", currentTask.id],
-        }),
-        queryClient.invalidateQueries({ queryKey: ["inbox"] }),
-      ]);
-    } catch (error) {
-      notifyError(error, { action: "clear-blocked-by-person", fallback: "Unable to clear blocked by person" });
-    }
-  };
-  const inColumnDays = daysSince(
-    currentTask.sectionChangedAt ?? currentTask.createdAt,
-    now
-  );
-  const lastCommentDays = daysSince(currentTask.lastCommentAt, now);
-  const onBoardDays = daysSince(currentTask.createdAt, now);
-  const commentDays = lastCommentDays ?? onBoardDays;
-  const staleLevel = stalenessLevel(
-    Math.max(inColumnDays ?? 0, commentDays ?? 0),
-    {
-      warnDays: currentTask.project?.staleWarnDays,
-      hotDays: currentTask.project?.staleHotDays,
-    },
-  );
+  const { customEdits, revealedFieldId, recordCustomValue, openAddField, onEditEnded: onCustomFieldEditEnded } = useCustomFieldSelections({
+    taskId: currentTask.id,
+    openers: { dueDate: () => toggleDueDate(), cycle: () => setShowCyclePicker(true), priority: () => togglePriorityModal(), size: () => toggleEstimateModal(), tags: () => toggleLabelModal() },
+  });
+  const { filled, emptyFieldOptions } = buildRightColumnFields({ task: currentTask, labelsFromTQ, priority: priority_, size: sizeValue, customEdits });
+  const { waitingOnUser, waitingOnAge, waitingOnIsOverdue, pullRequests, openWaitingOnPicker, clearWaitingOn } = useWaitingOnRail({
+    taskId: currentTask.id,
+    waitingOnUserId: currentTask.waitingOnUserId,
+    waitingOnSetAt: currentTask.waitingOnSetAt,
+    taskPullRequests: currentTask.pullRequests,
+    membersAndOwner,
+    now,
+    updateWaitingOn,
+  });
+  const { inColumnDays, lastCommentDays, onBoardDays, staleLevel } =
+    deriveStaleness(currentTask, now);
   const idRow = currentTask?.ticketNumber && (
     <TaskInfoRow>
       <>
@@ -356,13 +154,10 @@ const TaskInfo = (props: ITaskInfoContainer) => {
   const statusRow = (
     <TaskInfoRow>
       {(() => {
-        const i = sectionsForProjectTQ?.findIndex(
-          (s: { id: number | undefined }) => s.id === currentTask.sectionId
-        ) ?? -1;
-        const next =
-          i >= 0 && i < (sectionsForProjectTQ?.length ?? 0) - 1
-            ? sectionsForProjectTQ?.[i + 1]
-            : null;
+        const next = nextSectionForTask(
+          sectionsForProjectTQ,
+          currentTask.sectionId
+        );
 
         return (
           <>
@@ -490,7 +285,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
         currentTask={currentTask}
       />
 
-      {(currentTask.waitingOnUserId || (agentWaitingEnabled && currentTask.waitingOnAgent)) && (
+      {(currentTask.waitingOnUserId || (currentTask.waitingOnAgent)) && (
         <TaskInfoRow>
           <LocalRightSideInfo
             onClick={openWaitingOnPicker}
@@ -506,7 +301,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
           >
             <span className="inline-flex max-w-full items-center gap-1.5 font-medium text-white-black">
               <span className="truncate">
-                {(agentWaitingEnabled && currentTask.waitingOnAgent?.displayName) || waitingOnUser?.displayName || "Unknown user"}
+                {(currentTask.waitingOnAgent?.displayName) || waitingOnUser?.displayName || "Unknown user"}
               </span>
               {waitingOnAge && (
                 <span
@@ -795,14 +590,10 @@ const TaskInfo = (props: ITaskInfoContainer) => {
 
       <CustomFieldRows
         task={currentTask}
-        revealedFieldId={revealedCustomFieldId}
+        revealedFieldId={revealedFieldId}
         customEdits={customEdits}
         onValueSaved={recordCustomValue}
-        onEditEnded={(fieldId, savedValue) =>
-          setRevealedCustomField((previous) =>
-            revealAfterEditEnds(previous, fieldId, savedValue)
-          )
-        }
+        onEditEnded={onCustomFieldEditEnded}
       />
 
       {followers.length > 0 && (
@@ -837,7 +628,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
       )}
 
       {emptyFieldOptions.length > 0 && (
-        <QuietAddLink label="Add field" onClick={openAddField} />
+        <QuietAddLink label="Add field" onClick={() => openAddField(emptyFieldOptions)} />
       )}
 
       {staleLevel !== "none" && (
@@ -934,30 +725,7 @@ function PullRequestRows({ pullRequests }: { pullRequests: ITaskPullRequest[] })
 }
 
 function TaskRelations({ currentTask, removeRelationHandler }: Pick<ITaskInfoContainer, "currentTask" | "removeRelationHandler">) {
-  const relationItems = [
-    ...(currentTask.relatedFromTasks ?? []).map((relation) => ({
-      relation,
-      task: relation.targetTask,
-      title: getRelationSectionTitle(String(relation.relationType), "from"),
-    })),
-    ...(currentTask.relatedToTasks ?? []).map((relation) => ({
-      relation,
-      task: relation.sourceTask,
-      title: getRelationSectionTitle(String(relation.relationType), "to"),
-    })),
-  ];
-  const relationSections = [
-    "Blocked by",
-    "Blocks",
-    "Duplicate of",
-    "Duplicate",
-    "Related",
-  ]
-    .map((title) => ({
-      title,
-      items: relationItems.filter((item) => item.title === title),
-    }))
-    .filter((section) => section.items.length > 0);
+  const relationSections = buildRelationSections(currentTask);
 
   return (
     <>
@@ -1086,42 +854,14 @@ function CustomFieldRow({
   onSaved?: (fieldId: number | string, value: string) => void;
   onEditEnded?: (fieldId: number | string, savedValue: string) => void;
 }) {
-  const [savedValue, setSavedValue] = useState(existing?.value ?? "");
-  const [editing, setEditing] = useState(openInEditMode);
-  const [inputValue, setInputValue] = useState(existing?.value ?? "");
-  const inputRef = useRef<HTMLInputElement | HTMLSelectElement | null>(null);
-  useEffect(() => {
-    if (openInEditMode) (inputRef.current as HTMLElement | null)?.focus();
-  }, [openInEditMode]);
-
-  async function save(val: string) {
-    setEditing(false);
-    if (val === savedValue) {
-      onEditEnded?.(field.id, savedValue);
-      return;
-    }
-    setSavedValue(val);
-    try {
-      await postJsonWithResponse("/api/customFields/value", {
-        fieldId: field.id,
-        taskId,
-        value: val,
-      });
-      onSaved?.(field.id, val);
-    } catch (err) {
-      console.error("CustomField upsert error:", err);
-      setSavedValue(savedValue);
-      notifyError(err, { action: "save-custom-field-value", fallback: `Unable to save ${field.name}` });
-      onEditEnded?.(field.id, savedValue);
-    }
-  }
-
-  function startEditing() {
-    setInputValue(savedValue);
-    setEditing(true);
-    setTimeout(() => (inputRef.current as HTMLElement | null)?.focus(), 0);
-  }
-
+  const { savedValue, editing, inputValue, setInputValue, inputRef, startEditing, save, cancelEdit } = useCustomFieldRowState({
+    field,
+    initialValue: existing?.value ?? "",
+    taskId,
+    openInEditMode,
+    onSaved,
+    onEditEnded,
+  });
   const displayValue = savedValue || null;
 
   return (
@@ -1146,10 +886,7 @@ function CustomFieldRow({
             value={inputValue}
             onChange={setInputValue}
             onSave={save}
-            onCancel={() => {
-              setEditing(false);
-              onEditEnded?.(field.id, savedValue);
-            }}
+            onCancel={cancelEdit}
             inputRef={inputRef}
           />
         ) : displayValue !== null ? (
@@ -1180,16 +917,8 @@ function CustomFieldInput({
   const baseClass =
     "bg-transparent border-b border-[#8E9093] outline-none text-white-black text-[14px] w-full py-[2px]";
 
-  function handleKeyDown(e: React.KeyboardEvent) {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      onSave(value);
-    }
-    if (e.key === "Escape") {
-      e.preventDefault();
-      onCancel();
-    }
-  }
+  const handleKeyDown = (e: React.KeyboardEvent) =>
+    customFieldInputKeyDown(e, value, onSave, onCancel);
 
   if (field.type === "Checkbox") {
     return (

@@ -1063,7 +1063,10 @@ test("the Inbox integration hydrates, reconciles, persists confirmed data, measu
   const optimistic = read("src/lib/inboxSync/optimistic.ts");
   const inbox = read("src/app/inbox/Inbox.tsx");
   const focusHandler = read("src/hooks/Inbox/useGlobalFocusHandler.tsx");
-  const splitRows = read("src/components/notifications/inboxSplit/index.tsx");
+  const splitRows = [
+    read("src/components/notifications/inboxSplit/index.tsx"),
+    read("src/components/notifications/inboxSplit/useInboxSplitInteractions.ts"),
+  ].join("\n");
   const revisionSource = read("src/lib/inboxSync/revision.ts");
   const clear = read("src/lib/localReadModels/clear.ts");
   const signout = read("src/hooks/MultiPages/HTC/useSignout.ts");

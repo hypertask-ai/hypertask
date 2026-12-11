@@ -1,4 +1,5 @@
 import type { APIRequestContext } from '@playwright/test'
+import { z } from 'zod'
 
 
 export type BootstrapTeam = { id: string; googleAccountId: string | null; projects: Array<{ id: number; title: string }> }
@@ -73,6 +74,19 @@ export async function createTask(
   const task = body.newTask?.newTask ?? body.newTask ?? body
   if (!task?.id) throw new Error(`task create returned no task id: ${JSON.stringify(body).slice(0, 300)}`)
   return task
+}
+
+export async function createShareLink(
+  request: APIRequestContext,
+  { taskId, projectId }: { taskId: number; projectId: number },
+): Promise<string> {
+  const res = await request.post('/api/share/createShareLink', { data: { taskId, projectId } })
+  if (!res.ok()) throw new Error(`share link create failed: HTTP ${res.status()} ${await res.text()}`)
+  const link = z.object({ data: z.object({ link: z.string() }) }).parse(await res.json()).data.link
+  const url = new URL(link, 'http://localhost')
+  const shareId = url.searchParams.get('id')
+  if (url.pathname !== '/share' || !shareId) throw new Error(`share link create returned an unexpected link: ${link}`)
+  return `/share?id=${shareId}`
 }
 
 export async function deleteTask(request: APIRequestContext, taskId: number): Promise<void> {

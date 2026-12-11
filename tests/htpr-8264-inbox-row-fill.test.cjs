@@ -21,24 +21,13 @@ const source = (overrides = {}) => ({
   ...overrides,
 });
 
-test("inbox row fill flag is an Everyone improvement", () => {
-  const { default: flag, HTPR_8264_INBOX_ROW_FILL_FLAG: key } = loadModule("src/lib/flags/definitions/htpr-8264-inbox-row-fill.ts");
-  assert.equal(key, "htpr-8264-inbox-row-fill");
-  assert.equal(flag.key, key);
-  assert.equal(flag.kind, "improvement");
-  assert.equal(flag.defaultMode, "EVERYONE");
-  assert.equal(flag.releaseRisk.risk, "small");
-  assert.equal(flag.releaseRisk.highRisk, undefined);
-});
-
-test("the row drops the fixed sender and title columns only when the flag is on", () => {
+test("the row keeps the short sender column and the filled preview", () => {
   const row = read("src/components/notifications/NotificationRow.tsx");
-  assert.match(row, /const inboxRowFill = useFlag\(HTPR_8264_INBOX_ROW_FILL_FLAG\)/);
-  assert.match(row, /inboxRowFill \? 'md:w-\[180px\] md:min-w-\[180px\] md:max-w-\[180px\] md:shrink-0' : 'md:w-\[15%\] md:min-w-\[15%\] md:max-w-\[15%\] md:shrink-0'/);
-  assert.match(row, /inboxRowFill \? "md:flex-1" : "md:w-\[40%\]"/);
-  assert.match(row, /inboxRowFill \? "md:space-x-4" : "md:space-x-8"/);
-  assert.match(row, /const flipMentionHierarchy = !inboxRowFill && notification.type === "Mentioned"/);
-  assert.match(row, /rowFill\s*\?\s*"flex-1 min-w-0 truncate"/);
+  assert.match(row, /'md:w-\[180px\] md:min-w-\[180px\] md:max-w-\[180px\] md:shrink-0'/);
+  assert.match(row, /"md:flex-1"/);
+  assert.match(row, /"md:space-x-4"/);
+  assert.match(row, /const flipMentionHierarchy = false/);
+  assert.match(row, /"flex-1 min-w-0 truncate"/);
 });
 
 test("a reminder row fills with its reason, the latest human comment and the description", () => {

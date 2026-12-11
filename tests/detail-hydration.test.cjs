@@ -1,42 +1,25 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { createRoot, hydrateRoot } = require("react-dom/client");
 const { renderToString } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-function load(relativePath, mocks) {
-  const compiled = ts.transpileModule(fs.readFileSync(path.join(root, relativePath), "utf8"), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const exports = {};
-  new Function("require", "exports", compiled)((name) => {
-    if (name in mocks) return { __esModule: true, ...mocks[name] };
-    assert.ok(["react", "react/jsx-runtime"].includes(name), `Unexpected dependency: ${name}`);
-    return require(name);
-  }, exports);
-  return exports;
-}
-
-const hydrated = load("src/hooks/General/useHydrated.ts", {});
+const hydrated = loadModule("src/hooks/General/useHydrated.ts", {});
 const MobileViewContext = React.createContext(false);
 const TaskContext = React.createContext(null);
 const noop = () => null;
 const childrenOnly = ({ children }) => children;
 let layoutFlagsEnabled;
-const STEADY_INFO_CARD_FLAG = "htpr-9890-task-detail-layout-stability";
 let pendingLiveBody = null;
 const mocks = {
-  "@/hooks/useFlag": { useFlag: (key) => key !== STEADY_INFO_CARD_FLAG && layoutFlagsEnabled },
+  "@/hooks/useFlag": { useFlag: () => layoutFlagsEnabled },
   "@/hooks/General/useHydrated": hydrated,
   "@/hooks/Task Detail/useThreadSettled": { useThreadSettled: () => ({ settled: true, slotRef: () => {} }) },
   "./SettledComposerSlot": { SettledComposerSlot: ({ children }) => children },
   "@/components/PageComponents/TaskDetail/CommentAndDescription/SettledComposerSlot": { SettledComposerSlot: ({ children }) => children },
-  "@/lib/flags/keys": { HTPR_9890_TASK_DETAIL_LAYOUT_STABILITY_FLAG: STEADY_INFO_CARD_FLAG },
+  "@/lib/flags/keys": { HTPR_6899_STABLE_LAYOUT_FLAG: "stable" },
   "@/lib/contexts/mobileContext": { MobileViewContext },
   "next/dynamic": { default: () => noop },
   "./DescriptionContainer": { default: childrenOnly },
@@ -63,10 +46,9 @@ const mocks = {
   "@/components/Common/RichTextPersonHovercards": { default: noop },
   "./AgentRunActivityRow": { default: noop },
   "./TicketChatSessionsReminder": { TicketChatSessionsReminder: noop },
-  "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "htpr-7318-ticket-chat-reminder" },
   "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability": { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG: "htpr-9830-tabular-chrome-stability" },
 };
-const Thread = load("src/components/PageComponents/TaskDetail/CommentAndDescription/index.tsx", mocks).default;
+const Thread = loadModule("src/components/PageComponents/TaskDetail/CommentAndDescription/index.tsx", mocks).default;
 
 function TaskState({ state, descriptionStart, children }) {
   const isHydrated = hydrated.useHydrated();
@@ -157,15 +139,6 @@ for (const mobile of [false, true]) {
     });
   }
 }
-
-test("phone server HTML stacks task info above the description in flow, where the virtualizer later places them", async (t) => {
-  const fixture = setup(t, true, true, { taskInfoRow: true });
-  const serverHtml = renderToString(fixture.render());
-  fixture.container.innerHTML = serverHtml;
-  const rows = [...fixture.container.querySelectorAll("[data-index]")];
-  assert.deepEqual(rows.map((row) => row.getAttribute("data-index")), ["1"],
-    "task info only renders once secondary panels are ready, so the description is the only server row here");
-});
 
 test("phone server HTML puts ready task info above the description, both in flow like their absolute rows", async (t) => {
   const fixture = setup(t, true, true, { taskInfoRow: true, panelsReady: true });

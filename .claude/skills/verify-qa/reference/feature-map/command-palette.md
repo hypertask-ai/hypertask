@@ -15,8 +15,9 @@
 - `ctrlj-footer-clickable` With `htpr-7307-ctrlj-footer-clickable` on, the footer hints are buttons. Send creates the ticket, Attach files opens the file picker, Search switches to the Search tab, Board opens the board picker, and Close closes the window.
 - `ctrlj-skills` A known `/slug` in the note is sent as a writing template and removed from the text the task writer saves. An unknown token stays in the note (`htpr-7312-ctrlj-skills` retired; always on).
 - `ctrlj-always-board-chip` The board chip is visible as soon as New Task opens, including on a board or ticket whose destination already matches that page (flag retired; always on).
-- `ctrlj-ticket-questions` With `htpr-7317-ctrlj-ticket-questions` on, a created ticket's AI sidebar shows clickable lines under "Questions and ideas for this ticket". The default prompt asks for 2 to 4.
-- `ctrlj-sidebar-on-empty-task` With `htpr-7544-ctrlj-sidebar-on-new-task` on, Ctrl+J on an empty task opens the AI sidebar for that task. It does not open New Task.
+- `ctrlj-ticket-questions` A created ticket's AI sidebar shows clickable lines under "Questions and ideas for this ticket" (`src/components/Modals/commands/HTC/ComposeTaskWriter.tsx`, flag retired; always on). The default prompt asks for 2 to 4.
+- `ctrlj-waits-for-flags` Ctrl+J or Cmd+J on a board section never opens the legacy New Task page before the compose writer is ready. The capture hook owns the chord, and pressing it twice still opens Compose (`src/hooks/Homepage/useSections.ts`, `htpr-7585-ctrlj-waits-for-flags` retired in Bulk Sweep 16; always on).
+- `ctrlj-sidebar-on-empty-task` Ctrl+J on an empty task opens the AI sidebar for that task. It does not open New Task (flag retired; always on).
 - `ctrlj-instant-row-highlight` Rows in `src/components/Modals/commands/HTC/CommandList.tsx` animate colour only, so arrow-key and hover moves switch instantly with no size or position tween. With the OS reduce-motion setting on, the highlight does not fade at all.
 - `search-lazy-closed` With `htpr-7547-search-lazy-closed` on, the Search page loads the closed command palette only when you open it. Search results stay the same.
 - `ctrlj-skill-menu` With `htpr-7656-ctrlj-skill-menu` on, typing `/` in New Task opens the skill picker (`htpr-7312-ctrlj-skills` retired; always on). Arrow keys move, Enter or Tab inserts the skill, and Escape closes the picker.
@@ -154,11 +155,11 @@ Open New Task on a board, on a ticket from that board, in Inbox, and on My Tasks
 
 ### Questions after create
 
-Turn `htpr-7317-ctrlj-ticket-questions` on. Create a ticket from New Task and wait on the AI sidebar. Under the intro you must see the heading "Questions and ideas for this ticket" and one button per returned line. Click one button. That text must send as your next chat message. Turn the flag off and create another ticket. Those buttons must not appear.
+Create a ticket from New Task and wait on the AI sidebar. Under the intro you must see the heading "Questions and ideas for this ticket" and one button per returned line. Click one button. That text must send as your next chat message.
 
 ### Empty task uses the sidebar
 
-Turn `htpr-7544-ctrlj-sidebar-on-new-task` on. Open a task whose title is "New Task" or empty and whose description has no text. Press Ctrl+J. The AI sidebar must open for that task, and New Task must stay closed. Repeat on a task that already has a description. Ctrl+J must open New Task. Turn the flag off on the empty task. Ctrl+J must open New Task again.
+Open a task whose title is "New Task" or empty and whose description has no text. Press Ctrl+J. The AI sidebar must open for that task, and New Task must stay closed. Repeat on a task that already has a description. Ctrl+J must open New Task.
 
 ### Search loads the palette late
 

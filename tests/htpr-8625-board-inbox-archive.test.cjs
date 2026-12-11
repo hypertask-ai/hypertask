@@ -7,7 +7,7 @@ const ts = require("typescript");
 const { loadModule, root } = require("./helpers/loadModule.cjs");
 
 const boardFile = "src/components/PageComponents/Kanban/KanbanTaskComponents/task.tsx";
-const homepageFile = "src/components/PageComponents/Kanban/KanbanHomepageComponents/Homepage.tsx";
+const actionsFile = "src/components/PageComponents/Kanban/KanbanHomepageComponents/useKanbanHomepageActions.ts";
 const tableFile = "src/components/PageComponents/Kanban/TableView/useTableActions.ts";
 const flagKey = "htpr-8625-board-inbox-archive";
 
@@ -35,6 +35,7 @@ function evaluate(expression, bindings) {
 }
 
 const { getTaskShortcutAction } = loadModule("src/lib/keyboard/taskShortcuts.ts");
+const { runTaskShortcutTail } = loadModule("src/components/PageComponents/Kanban/KanbanTaskComponents/kanbanTaskHelpers.ts", { "@/lib/constants": { default: { gThenKeyDelay: 500 } } });
 const event = () => ({ keyCode: 69, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, repeat: false, defaultPrevented: false, cancelBubble: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() { this.cancelBubble = true; } });
 
 function board(enabled, task) {
@@ -49,7 +50,8 @@ function board(enabled, task) {
     useCallback: fn => fn, task, handleBulkKeyDown: () => false,
     latestRef: { current: { task, isActive: true, isApple: false, taskRef: { current: element }, showCommands: {}, boardInboxArchive: enabled, eHandler: handler } },
     document: { activeElement: element, body: {} },
-    getTaskShortcutAction, returnIfModalOrInputActive: () => false,
+    getTaskShortcutAction, returnIfModalOrInputActive: () => false, runTaskShortcutTail,
+    runTaskGNavigation: () => false, runTaskMoveShortcut: () => Promise.resolve(false),
     KeyCodes: loadModule("src/lib/constants/keyboard-handler.ts").KeyCodes,
     lastgPress: { current: null }, lastgClick: { current: null }, lastM_APress: { current: null },
   });
@@ -136,13 +138,11 @@ test("board E leaves the event unconsumed with flag off", async () => {
 test("board archive clears cached badge and notifications", async () => {
   const task = { id: 42, totalComments: 2, notifications: [{ id: 3, taskId: 42 }] };
   let updated;
-  const archive = evaluate(initializer(homepageFile, "archiveNotification"), {
-    useCallback: fn => fn, store: { get: () => null }, activeItemAtom: {},
-    document: { getElementById: () => null }, toast() {}, undoInboxArchive() {},
-    latestRef: { current: { displaySections: [], sections: [{ sectionId: 7, items: [task] }], _currentProject: { id: 15 },
+  const archive = evaluate(initializer(actionsFile, "useArchiveNotification"), {
+    useCallback: fn => fn, activeItemAtom: {}, document: { getElementById: () => null }, toast() {},
+  })({ get: () => null }, { current: { displaySections: [], sections: [{ sectionId: 7, items: [task] }], _currentProject: { id: 15 },
       getProjectIdxAndAllData: async () => ({ allData: { updatedProjects: [] }, projectToUpdateIndex: 0 }),
-      mutationHandler: (_index, sections) => { updated = sections; } } },
-  });
+      mutationHandler: (_index, sections) => { updated = sections; } } }, () => {});
   await archive(7, 42);
   assert.equal(updated[0].items[0]._count.notifications, 0);
   assert.deepEqual(updated[0].items[0].notifications, []);

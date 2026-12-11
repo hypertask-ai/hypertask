@@ -4,8 +4,6 @@ import { Check, ChevronDown, Loader2, Mic, X } from "lucide-react";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { cn } from "@/utils/undoActions/helperFuncs";
-import { HTPR_8138_COMMENT_DICTATION_FLAG } from "@/lib/flags/definitions/htpr-8138-comment-dictation";
-import { useFlag } from "@/hooks/useFlag";
 import type { Editor } from "@tiptap/react";
 import { aiTaskWriterConfig } from "@/lib/configs/aiTaskWriter.config";
 import { audioTranscriptRoute } from "@/lib/constants/APIRouteConstants";
@@ -132,9 +130,8 @@ export const AudioButton = ({
   const isMobileNewTask =
     isMobileView && id === "create-task-modal-audio-button";
   const isAiChat = id === "ai-chat-audio-button" || id.startsWith("ai-chat-audio-button-");
-  const routedCapture = useFlag(HTPR_8138_COMMENT_DICTATION_FLAG);
-  const routedCaptureRef = useRef(routedCapture);
-  routedCaptureRef.current = routedCapture;
+  const routedCaptureRef = useRef(true);
+  routedCaptureRef.current = true;
   const isMobileAiChat = isMobileView && isAiChat;
   const isKeyboardAccessible =
     isMobileTaskWriter || Boolean(ariaLabel || idleLabel);
@@ -155,7 +152,7 @@ export const AudioButton = ({
     projectIdProp,
     currentProject?.id,
     inView?.taskProjectId,
-    routedCapture,
+    true,
   );
 
   const audioContextRef = useRef<AudioContext | null>(null);

@@ -1,18 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-
-const root = path.resolve(__dirname, "..");
-
-const stubModule = (relativePath, exports) => {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-};
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const response = () => {
   const result = { statusCode: 200, body: undefined };
@@ -41,21 +29,12 @@ test("concurrent first autosaves use the atomic draft upsert key", async () => {
     },
   };
 
-  delete require.cache[path.join(root, "src/lib/prisma.ts")];
-  delete require.cache[path.join(root, "src/lib/auth/getSessionUser.ts")];
-  delete require.cache[path.join(root, "src/pages/api/drafts/updateDraft.ts")];
-  stubModule("src/lib/prisma.ts", { default: prisma });
-  stubModule("src/lib/auth/getSessionUser.ts", {
-    getSessionUser: async () => ({ userId: 6, source: "legacy", needsBridge: true }),
-  });
-  const jiti = require("jiti")(__filename, {
-    interopDefault: true,
-    alias: { "@": path.join(root, "src") },
-    cache: false,
-  });
-  const handler = jiti(
-    path.join(root, "src/pages/api/drafts/updateDraft.ts"),
-  ).default;
+  const handler = loadModule("src/pages/api/drafts/updateDraft.ts", {
+    "@/lib/prisma": { default: prisma },
+    "@/lib/auth/getSessionUser": {
+      getSessionUser: async () => ({ userId: 6, source: "legacy", needsBridge: true }),
+    },
+  }).default;
 
   const request = (content) => ({
     method: "POST",

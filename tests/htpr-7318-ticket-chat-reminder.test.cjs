@@ -12,8 +12,6 @@ const { matches } = require("./helpers/agent-board-scope.cjs");
 const audience = loadSource("src/lib/agents/chatContentScope.ts", { "@/lib/prisma": {}, "@/utils/controllers/projects/getAllIncludes": {} });
 
 const root = path.resolve(__dirname, "..");
-const flag = "htpr-7318-ticket-chat-reminder";
-const skillFlag = "htpr-7800-skill-runs-in-sidebar";
 const noop = () => {};
 const fixture = [
   { id: "old", title: "Older conversation", userId: 985, taskId: 43, updatedAt: "2024-01-01T12:00:00Z", messages: [{}] },
@@ -98,8 +96,6 @@ async function withReminder(options, check) {
   const atoms = Object.fromEntries(["currentUserAtom", "showAIChatInterfaceAtom", "aiChatAutoOpenSuppressedAtom", "aiChatExplicitOpenAtAtom", "isAiChatSidebarModeAtom", "aiChatEditTaskIdAtom", "currentProjectAtom", "aiChatSidebarWidthPxAtom"].map(name => [name, name]));
   const values = { currentUserAtom: { id: options.viewer ?? 985 }, showAIChatInterfaceAtom: false, aiChatAutoOpenSuppressedAtom: true, aiChatEditTaskIdAtom: 43, currentProjectAtom: { id: 15 } };
   const requests = [], selected = [], resumedEvents = [], openWrites = [];
-  let enabled = options.enabled !== false;
-  let skillEnabled = options.skillEnabled === true;
   let taskId = 43;
   let restored = 0;
   let chat = options.cold ? undefined : { chatHistoryReady: true };
@@ -111,11 +107,10 @@ async function withReminder(options, check) {
   });
   if (chat) chat = runtime();
   const mocks = {
-    "@/hooks/useFlag": { useFlag: key => key === "htpr-9021-no-empty-chats" ? false : key === skillFlag ? skillEnabled : key === flag ? enabled : true },
+    "@/hooks/useFlag": { useFlag: key => key !== "htpr-9021-no-empty-chats" },
     "@/lib/flags/definitions/htpr-7766-chat-shortcuts": { HTPR_7766_CHAT_SHORTCUTS_FLAG: "htpr-7766-chat-shortcuts" },
     "@/hooks/MultiPages/AIChat/useChatShortcuts": { useChatShortcuts: () => ({ enabled: false }) },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
-    "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: flag },
     "@/lib/contexts/Multipages/AI_Agent/chatContext": { useOptionalAiChatContext: () => chat },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => chat },
     "@/lib/state": { useRecoilValue: atom => values[atom], useSetRecoilState: atom => value => { openWrites.push({ atom, value }); values[atom] = value; }, useRecoilState: () => [360, noop] },
@@ -137,8 +132,6 @@ async function withReminder(options, check) {
     Sidebar = load("src/components/AI_CHAT/AI_Chat_Sidebar.tsx", {
       ...mocks,
       "@/lib/errors/userError": { notifyError: () => {} },
-      "@/lib/flags/definitions/htpr-7800-skill-runs-in-sidebar": { HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG: skillFlag },
-      "@/lib/flags/definitions/htpr-7688-past-chats-first": { HTPR_7688_PAST_CHATS_FIRST_FLAG: "past-chats" },
       "@/app/agents/chat/AgentChatClient": { default: () => React.createElement("div", { "data-external-chat": true }) },
       "@/lib/agents/chatDrafts": { readDraft: () => "", writeDraft: noop },
       "@/lib/agents/chatViewerState": { getNativeSidebarChat: () => nativeTarget, setNativeSidebarChat: target => { nativeTarget = target; } },
@@ -174,8 +167,6 @@ async function withReminder(options, check) {
       get restored() { return restored; },
       ready: async () => { chat = { ...runtime(), chatHistoryReady: true }; await render(); },
       settled: async () => { chat = { ...chat, sendSettledVersion: (chat.sendSettledVersion ?? 0) + 1 }; await render(); },
-      disable: async () => { enabled = false; await render(); },
-      disableSkill: async () => { skillEnabled = false; await render(); },
       viewer: async id => { values.currentUserAtom = { id }; await render(); },
       ticket: async id => { taskId = id; await render(); },
     });
@@ -218,20 +209,14 @@ test("reminder shows only the viewer's latest three threads, newest first, and r
   });
 });
 
-test("no sessions and flag off render nothing; flag off does not fetch or expose cached rows", async () => {
-  for (const options of [{ sessions: [] }, { viewer: 987 }, { enabled: false }]) {
+test("no sessions and no viewer render nothing and fetch once", async () => {
+  for (const options of [{ sessions: [] }, { viewer: 987 }]) {
     await withReminder(options, async view => {
       assert.equal(block(), null);
-      assert.equal(view.requests.length, options.enabled === false ? 0 : 1);
+      assert.equal(view.requests.length, 1);
       assert.deepEqual(view.selected, []);
     });
   }
-  await withReminder({}, async view => {
-    assert.ok(block());
-    await view.disable();
-    assert.equal(block(), null);
-    assert.equal(view.requests.length, 1);
-  });
 });
 
 test("changing viewers cannot reuse the previous viewer's cached private threads", async () => {
@@ -288,8 +273,8 @@ test("a mounted chat waits for history before dispatching resume and opens only 
   });
 });
 
-test("a pending resume does not open a thread after switching ticket, viewer, closing chat or disabling the flag", async () => {
-  for (const cancel of [view => view.ticket(44), view => view.viewer(986), view => view.disable(), async view => { view.values.showAIChatInterfaceAtom = false; await view.render(); }]) {
+test("a pending resume does not open a thread after switching ticket, viewer or closing chat", async () => {
+  for (const cancel of [view => view.ticket(44), view => view.viewer(986), async view => { view.values.showAIChatInterfaceAtom = false; await view.render(); }]) {
     await withReminder({ cold: true }, async view => {
       await React.act(async () => rows()[0].click());
       await cancel(view);
@@ -310,54 +295,11 @@ test("resuming a ticket thread replaces an open external agent panel with the AI
   });
 });
 
-test("flag off leaves the sidebar resume event unhandled and does not open chat", async () => {
-  for (const enabled of [false, true]) {
-    await withReminder({ enabled, sidebar: true }, async view => {
-      if (enabled) await view.disable();
-      const event = new CustomEvent("ht-ticket-chat-resume", { cancelable: true, detail: { sessionId: "newest" } });
-      assert.equal(window.dispatchEvent(event), true);
-      assert.equal(event.defaultPrevented, false);
-      assert.equal(block(), null);
-      assert.deepEqual(view.selected, []);
-      assert.deepEqual(view.openWrites, []);
-      assert.equal(view.restored, 0);
-    });
-  }
-});
-
-test("skill flag alone handles resume until switched off, then leaves resume unhandled", async () => {
-  for (const skillEnabled of [false, true]) {
-    await withReminder({ enabled: false, skillEnabled, sidebar: true }, async view => {
-      if (skillEnabled) {
-        const event = new CustomEvent("ht-ticket-chat-resume", { cancelable: true, detail: { sessionId: "newest" } });
-        await React.act(async () => { assert.equal(window.dispatchEvent(event), false); });
-        assert.equal(event.defaultPrevented, true);
-        assert.deepEqual(view.selected, ["newest"]);
-        await view.disableSkill();
-      }
-      const event = new CustomEvent("ht-ticket-chat-resume", { cancelable: true, detail: { sessionId: "old" } });
-      assert.equal(window.dispatchEvent(event), true);
-      assert.equal(event.defaultPrevented, false);
-      assert.deepEqual(view.selected, skillEnabled ? ["newest"] : []);
-      assert.deepEqual(view.openWrites, []);
-      assert.equal(view.restored, 0);
-    });
-  }
-});
-
-test("feature flag defaults to Everyone and is discovered by the generated registry", () => {
-  const jiti = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false, interopDefault: true });
-  const definition = jiti(path.join(root, `src/lib/flags/definitions/${flag}.ts`));
-  const value = definition.default ?? definition;
-  const keys = jiti(path.join(root, "src/lib/flags/keys.ts"));
-  const { FEATURE_FLAG_DEFINITIONS } = jiti(path.join(root, "src/lib/flags/definitions.ts"));
-  assert.equal(value.key, flag);
-  assert.equal(value.kind, "feature");
-  assert.equal(value.defaultMode, "EVERYONE");
-  assert.equal(value.shippedOn, "2026-10-24");
-  assert.equal(value.releaseRisk.risk, "small");
-  assert.ok(value.releaseRisk.reason.trim());
-  assert.equal(value.releaseRisk.highRisk, undefined);
-  assert.equal(keys.HTPR_7318_TICKET_CHAT_REMINDER_FLAG, flag);
-  assert.deepEqual(FEATURE_FLAG_DEFINITIONS.find(({ key }) => key === flag), value);
+test("the sidebar handles the ticket chat resume event and opens that thread", async () => {
+  await withReminder({ sidebar: true }, async view => {
+    const event = new CustomEvent("ht-ticket-chat-resume", { cancelable: true, detail: { sessionId: "newest" } });
+    await React.act(async () => { assert.equal(window.dispatchEvent(event), false); });
+    assert.equal(event.defaultPrevented, true);
+    assert.deepEqual(view.selected, ["newest"]);
+  });
 });

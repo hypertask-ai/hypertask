@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 function matches(reminder, where) {
   for (const [key, condition] of Object.entries(where)) {
     if (key === "status" && reminder.status !== condition) return false;
@@ -10,7 +11,7 @@ function matches(reminder, where) {
   }
   return true;
 }
-async function sweepOnce(reminders, { skipDeleted = true } = {}) {
+async function sweepOnce(reminders) {
   const invoked = [], writes = [], queries = [];
   const reminderModel = {
     findMany: async ({ where }) => { queries.push(where); return reminders.filter((reminder) => matches(reminder, where)); },
@@ -21,10 +22,7 @@ async function sweepOnce(reminders, { skipDeleted = true } = {}) {
   };
   const noop = async () => 0;
   const mocks = {
-    "@/lib/flags": {
-      HTPR_9896_SKIP_DELETED_REMINDERS_FLAG: "htpr-9896-skip-deleted-reminders",
-      isFeatureEnabled: async (key) => key === "htpr-9896-skip-deleted-reminders" && skipDeleted,
-    },
+    "@/lib/flags": stubFlags({}),
     "@/lib/flags/modeCache": { withFeatureFlagSnapshot: (run) => run() },
     "@/lib/redis": { getRedis: async () => ({ set: async () => "OK", del: async () => 1 }) },
     "@/lib/qstash": { withQstashSignature: (run) => run },
@@ -50,7 +48,7 @@ async function sweepOnce(reminders, { skipDeleted = true } = {}) {
 }
 const due = new Date(Date.now() - 60_000);
 const reminder = (id, taskStatus, overrides = {}) => ({ id, status: "Normal", remindAt: due, taskId: id, task: { status: taskStatus }, ...overrides });
-test("flag on: sweep skips due reminders on Deleted tasks and still invokes reminders on live tasks", async () => {
+test("sweep skips due reminders on Deleted tasks and still invokes reminders on live tasks", async () => {
   const { invoked, writes, summary } = await sweepOnce([
     reminder(1, "Normal"),
     reminder(2, "Deleted"),
@@ -62,27 +60,14 @@ test("flag on: sweep skips due reminders on Deleted tasks and still invokes remi
   assert.equal(summary.reminders, 2);
   assert.deepEqual(writes, []);
 });
-test("flag on: Deleted-task reminders stay intact and fire again once the task is restored", async () => {
+test("Deleted-task reminders stay intact and fire again once the task is restored", async () => {
   const rows = [reminder(7, "Deleted")];
   assert.deepEqual((await sweepOnce(rows)).invoked, []);
   assert.deepEqual(rows[0], reminder(7, "Deleted"));
   rows[0].task.status = "Normal";
   assert.deepEqual((await sweepOnce(rows)).invoked, [7]);
 });
-test("flag off: sweep keeps the previous reminder query and still invokes Deleted-task reminders", async () => {
-  const { invoked, summary, queries, writes } = await sweepOnce([
-    reminder(1, "Normal"),
-    reminder(2, "Deleted"),
-    reminder(3, "Archive"),
-    reminder(5, "Normal", { remindAt: new Date(Date.now() + 3_600_000) }),
-  ], { skipDeleted: false });
-  assert.deepEqual(invoked, [1, 2, 3]);
-  assert.equal(summary.reminders, 3);
-  assert.deepEqual(writes, []);
-  assert.equal(queries.length, 1);
-  assert.deepEqual(Object.keys(queries[0]).sort(), ["remindAt", "status"]);
-});
-test("flag on: reminder query filters out Deleted tasks", async () => {
+test("reminder query filters out Deleted tasks", async () => {
   const { queries } = await sweepOnce([reminder(1, "Normal")]);
   assert.deepEqual(queries[0].task, { status: { not: "Deleted" } });
 });

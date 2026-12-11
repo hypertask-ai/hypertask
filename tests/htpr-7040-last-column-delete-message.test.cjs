@@ -36,7 +36,7 @@ function serverFixture() {
       project: { findFirst: async () => ({ id: 15 }) },
       task: { count: async () => cards.length },
     } },
-    "@/lib/flags": stubFlags({ "htpr-7036-ctrlk-column-delete-keeps-cards": true, "htpr-7975-column-work-limits": false }),
+    "@/lib/flags": stubFlags({ "htpr-7975-column-work-limits": false }),
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({ ownerId: 985 }) },
     "@/utils/controllers/notifications/agentFirstTaskEmail": {},
     "@/lib/telemetry/savedWork": { enqueueColumnCreated: async () => "column-key", enqueueColumnRenamed: async () => "rename-key", processAnalyticsIntentSoon: () => {} },

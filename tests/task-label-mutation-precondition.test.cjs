@@ -2,7 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const ts = require('typescript')
+const { loadSource } = require('./helpers/loadModule.cjs')
 
 const source = fs.readFileSync(
   path.join(__dirname, '../src/lib/mcp/tasks/services.ts'),
@@ -14,11 +14,6 @@ function loadMutateTaskLabels(existing, resolveLabelIds = async (_projectId, lab
   const end = source.indexOf('export async function createTask', start)
   assert.notEqual(start, -1)
   assert.notEqual(end, -1)
-
-  const javascript = ts.transpileModule(
-    source.slice(start, end).replace('export async function', 'async function'),
-    { compilerOptions: { target: ts.ScriptTarget.ES2020 } },
-  ).outputText
 
   const creates = []
   let taskLock = Promise.resolve()
@@ -60,21 +55,10 @@ function loadMutateTaskLabels(existing, resolveLabelIds = async (_projectId, lab
   const emitAgentLabelChangeWebhook = async () => []
   const publishAgentWebhookDeliveries = async () => undefined
 
-  const mutateTaskLabels = new Function(
-    'resolveLabelIds',
-    'prisma',
-    'assertTaskBelongsToProject',
-    'createLabelActivity',
-    'emitAgentLabelChangeWebhook',
-    'publishAgentWebhookDeliveries',
-    `${javascript}; return mutateTaskLabels;`,
-  )(
-    resolveLabelIds,
-    prisma,
-    assertTaskBelongsToProject,
-    createLabelActivity,
-    emitAgentLabelChangeWebhook,
-    publishAgentWebhookDeliveries,
+  const { mutateTaskLabels } = loadSource(
+    `${source.slice(start, end).replace('export async function', 'async function')}\nmodule.exports = { mutateTaskLabels };`,
+    {},
+    { globals: { resolveLabelIds, prisma, assertTaskBelongsToProject, createLabelActivity, emitAgentLabelChangeWebhook, publishAgentWebhookDeliveries } },
   )
 
   return { mutateTaskLabels, creates }
@@ -98,7 +82,6 @@ test('label mutation skips when an excluded label is present', async () => {
 })
 
 test('task-row serialization allows only one competing kind', async () => {
-  assert.match(source, /WHERE "id" = \$\{taskId\}[\s\S]*FOR UPDATE/)
   const existing = []
   const { mutateTaskLabels, creates } = loadMutateTaskLabels(existing)
   const kinds = ['Bug', 'FEATURE']

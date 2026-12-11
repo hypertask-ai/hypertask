@@ -17,7 +17,7 @@ import {
   boardSearchAtom,
 } from "../../../../store";
 
-import { IAgent, ILabel, IProject, ISection, IUser, IPriority, IEstimate, ITaskLabel, ITask, IStatus, IAllCommands } from "@/models/model";
+import { IProject, ISection, IUser, ITaskLabel, ITask } from "@/models/model";
 import { useUndoContext } from "@/hooks/General/useUndo";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -31,7 +31,6 @@ import {
   DragDropContext,
   Draggable,
   Droppable,
-  type DragStart,
   type DropResult,
   useKeyboardSensor,
   useMouseSensor,
@@ -42,7 +41,6 @@ import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import useSubTask from "@/hooks/SubTask/useSubTask";
 import ConfirmTaskDelete from "@/components/Modals/confirmDeleteModals/confirmtTaskDelete";
 import { TBoardSortingViewMode } from "@/models/Views/model";
-import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import BoardEmptyState from "./BoardEmptyState";
 import { useConnectAgentOverlay } from "@/hooks/useConnectAgentOverlay";
 import { ConnectAgentOverlay } from "@/components/PageComponents/Onboarding/ConnectAgentOverlay";
@@ -52,7 +50,6 @@ import { getAppliedSearchedTasks } from "@/utils/helperFunctions/Views/SearchFil
 import { useGetArchivedTasksOnBoard } from "@/hooks/Homepage/useGetArchivedTasksOnBoard";
 import { useShowArchivedOnBoard } from "@/hooks/Homepage/useShowArchivedOnBoard";
 import { useBoardRealtime } from "@/hooks/realtime/useBoardRealtime";
-import { nextFocusAfterRemoval } from "@/utils/helperFunctions/focusAfterRemoval";
 import axios from "axios";
 import useKanbanViews from "@/hooks/Homepage/Views/useKanbanViews";
 import useRevealFocusOnViewSwitch from "@/hooks/Homepage/Views/useRevealFocusOnViewSwitch";
@@ -67,17 +64,16 @@ import globalConstants from "@/lib/constants";
 import { useBoardRunningTimers } from "@/hooks/Task Detail/useTimeTracking";
 import { useGetAllMembersForAssign } from "@/hooks/MultiPages/useGetMembersForAssignees";
 import { useBoardStartup } from "@/lib/contexts/boardStartupContext";
-import useMoveTaskToSection from "@/hooks/MultiPages/useMoveTaskToSection";
-import { useAssignTaskUser } from "@/hooks/Task Detail/useAssignTaskUser";
-import axiosClient from "@/utils/axiosClient";
 import {
   KanbanBulkSelectionProvider,
 } from "@/lib/contexts/Kanban/BulkSelectionContext";
 import KanbanBulkActionBar from "./KanbanBulkActionBar";
-import { useBoardEdgeAutoScroll } from "@/hooks/Kanban/useBoardEdgeAutoScroll";
+import { selectBoardMembers, selectBulkSelectionItems, useArchiveNotification, useTaskFieldUpdates, useUpdateParentTask } from "./useKanbanHomepageActions";
+import { useHiddenSectionIndexes, useHomepageSecondaryActions } from "./useHomepageSecondaryActions";
 import { useBoardScrollRestore } from "@/hooks/Kanban/useBoardScrollRestore";
 import { useMobileBoardZoom } from "@/hooks/Kanban/useMobileBoardZoom";
 import { useLongPressTouchSensor } from "@/hooks/Kanban/useLongPressTouchSensor";
+import { useBoardEdgeAutoScroll } from "@/hooks/Kanban/useBoardEdgeAutoScroll";
 import { BOARD_OVERVIEW_SCALE } from "@/hooks/Kanban/mobileBoardGestures";
 
 const BOARD_SENSORS = [
@@ -134,15 +130,7 @@ const HomePage = ({
     undefined,
     { enabled: secondaryStartupEnabled },
   );
-  const membersById = useMemo(() => {
-    const members = new Map<number, IUser>();
-    const owner = membersAndOwner?.owner as IUser | undefined;
-    if (owner) members.set(owner.id, owner);
-    for (const member of membersAndOwner?.members ?? []) {
-      if (member.user) members.set(member.user.id, member.user);
-    }
-    return members;
-  }, [membersAndOwner]);
+  const membersById = useMemo(() => selectBoardMembers(membersAndOwner), [membersAndOwner]);
   const [pendingBulkArchiveIds, setPendingBulkArchiveIds] = useState<Set<number>>(
     () => new Set(),
   );
@@ -179,45 +167,18 @@ const HomePage = ({
     searchProjectId,
     pendingBulkArchiveIds,
   ]);
-  const hiddenSectionIndexes = useMemo(() => {
-    const kw = searchProjectId === _currentProject.id ? searchKeyword.trim() : "";
-    const filtering =
-      !!kw ||
-      (runningOnly && _currentProject.timeTrackingEnabled && timerDataReady);
-    if (!filtering) return new Set<number>();
-    return new Set(
-      displaySections
-        .map((section, index) => ((section.items ?? []).length ? -1 : index))
-        .filter((index) => index >= 0)
-    );
-  }, [
-    displaySections,
-    searchKeyword,
-    searchProjectId,
-    _currentProject.id,
-    _currentProject.timeTrackingEnabled,
-    runningOnly,
-    timerDataReady,
-  ]);
+  const hiddenSectionIndexes = useHiddenSectionIndexes({
+    displaySections, searchKeyword, searchProjectId,
+    projectId: _currentProject.id,
+    timeTrackingEnabled: _currentProject.timeTrackingEnabled,
+    runningOnly, timerDataReady,
+  });
   const visibleSectionCount = displaySections.length - hiddenSectionIndexes.size;
   const mobileBoardOverviewWidth =
     visibleSectionCount * 300 + Math.max(0, visibleSectionCount - 1) * 12;
-  const bulkSelectionItems = useMemo(
-    () =>
-      displaySections.flatMap((section) => {
-        const sectionId = section.sectionId ?? section.id;
-        return (section.items ?? []).map((task) =>
-          task.sectionId == null && sectionId != null
-            ? { ...task, sectionId }
-            : task,
-        );
-      }),
-    [displaySections],
-  );
+  const bulkSelectionItems = useMemo(() => selectBulkSelectionItems(displaySections), [displaySections]);
   const { performActionAndStoreUndoData, undoAction } = useUndoContext();
   const { updateTaskInCache, removeFromListWithStatus, mutationHandler, getProjectIdxAndAllData, updateActiveItemAndItemInView, deleteTodo: registerArchiveUndo } = UpdateKanban();
-  const moveTaskToSection = useMoveTaskToSection();
-  const assignTaskUser = useAssignTaskUser();
   const {
     showDeleteTaskModal,
     toggleDeleteModal,
@@ -248,7 +209,6 @@ const HomePage = ({
       ) >= LARGE_BOARD_PROGRESSIVE_RENDER_THRESHOLD,
     [displaySections],
   );
-  const isApple = useDeviceContext()
   const latestRef = useRef({
     currentUser,
     _currentProject,
@@ -283,8 +243,6 @@ const HomePage = ({
   };
   const spaceshipRef = useRef(spaceship);
   spaceshipRef.current = spaceship;
-  const onDragEndHandlerRef = useRef(onDragEndHandler);
-  onDragEndHandlerRef.current = onDragEndHandler;
   const moveItemUp = useCallback(
     (sectionId: number, itemId: number) => spaceshipRef.current.shift.up(sectionId, itemId),
     []
@@ -382,92 +340,7 @@ const HomePage = ({
     setSectionsToDisplay,
   ]);
 
-  const { start: startEdgeAutoScroll, stop: stopEdgeAutoScroll } = useBoardEdgeAutoScroll();
-
-  const handleDragStart = useCallback((start: DragStart) => {
-    if (start.type === "COLUMN") return;
-    if (_mbl) navigator.vibrate?.(10);
-    startEdgeAutoScroll();
-  }, [_mbl, startEdgeAutoScroll]);
-
-  const handleDragEnd = useCallback((result: DropResult) => {
-    stopEdgeAutoScroll();
-    setRenderAllTasks(false);
-    if (result.type === "COLUMN") {
-      handleColumnDragEnd(result);
-      return;
-    }
-    onDragEndHandlerRef.current(result);
-  }, [handleColumnDragEnd, stopEdgeAutoScroll]);
-
-  const handleBeforeCapture = useCallback(
-    ({ draggableId }: { draggableId: string }) => {
-      if (progressiveRendering && draggableId.startsWith("task-")) {
-        setRenderAllTasks(true);
-      }
-    },
-    [progressiveRendering],
-  );
-
-  const updateParentTask = useCallback((
-    parentTask: ITask,
-    subTaskId: number,
-    status: IStatus
-  ) => {
-    const {
-      _currentProject,
-      getProjectIdxAndAllData,
-      updateTaskInCache,
-    } = latestRef.current;
-    console.log("🚀 ~ updateParentTask: called with", parentTask, status);
-    const { allData, projectToUpdateIndex } = getProjectIdxAndAllData(
-      _currentProject?.id
-    );
-    if (
-      !allData ||
-      !allData.updatedProjects ||
-      projectToUpdateIndex === undefined ||
-      projectToUpdateIndex === -1
-    )
-      return;
-    const projectToUpdate = allData?.updatedProjects[projectToUpdateIndex];
-    let updatedSubTasks: ITask[];
-    if (projectToUpdateIndex > -1) {
-      projectToUpdate?.sections?.forEach(section => {
-        if (section.sectionId === parentTask.sectionId) {
-          section.items.forEach((task) => {
-            if (task.id === parentTask.id) {
-              const subTasks = [...task.subTasks]
-              if (status === "Archive") {
-                updatedSubTasks = subTasks.map((subtask) => {
-                  if (subtask.id === subTaskId) {
-                    const taskreturn = {
-                      ...subtask,
-                      ...{ status: status },
-                    };
-                    return taskreturn
-                  }
-                  return subtask;
-                });
-              } else {
-                updatedSubTasks = subTasks.filter(
-                  (task) => task.id !== subTaskId
-                );
-              }
-            }
-
-          });
-        }
-      });
-    }
-    updateTaskInCache(
-      { subTasks: updatedSubTasks! },
-      parentTask.id,
-      _currentProject.id,
-      parentTask.sectionId,
-      _currentProject
-    );
-  }, []);
+  const updateParentTask = useUpdateParentTask(latestRef);
 
   const markAsDone = useCallback(async (
     section: string,
@@ -534,20 +407,11 @@ const HomePage = ({
     await removeFromListWithStatus(sections[sectionIndex].sectionId, _currentProject.id, itemId, 'Deleted', tasksToDelete)
   };
 
-  const updatePriority = async (sectionId: number, itemId: number) => {
-    const priority_data: IPriority | undefined = queryClient.getQueryData(["priority", itemId])
-    const taskToReturn = { priority: priority_data }
-    toast("Priority updated to " + priority_data?.Priority_Value)
-    updateTaskInCache(taskToReturn, itemId, _currentProject.id, sectionId, _currentProject)
-
-  };
-
-  const updateEstimate = async (sectionId: number, itemId: number) => {
-    const estimate_data: IEstimate | undefined = queryClient.getQueryData(["estimate", itemId])
-    const taskToReturn = { estimate: estimate_data }
-    updateTaskInCache(taskToReturn, itemId, _currentProject.id, sectionId, _currentProject)
-    estimate_data?.estimate_value && toast("Estimate updated to " + estimate_data?.estimate_value)
-  };
+  const { updatePriority, updateEstimate, updateDueDate } = useTaskFieldUpdates({
+    _currentProject,
+    queryClient,
+    updateTaskInCache,
+  });
 
   const updateAssignees = useCallback(async (sectionId: number, itemId: number, assignees: any) => {
     const {
@@ -579,81 +443,10 @@ const HomePage = ({
     latestRef.current.archiveNotificationGetter(dataBeforeDeletion, "Notification", null)
   }, [])
 
-  const archiveNotification = useCallback(async (sectionId: number, itemId: number) => {
-    const {
-      displaySections,
-      sections,
-      _currentProject,
-      updateActiveItemAndItemInView,
-      getProjectIdxAndAllData,
-      mutationHandler,
-    } = latestRef.current;
-    const activeItem = store.get(activeItemAtom);
-
-    const taskElement = document.getElementById(`task-${itemId}`);
-    if (activeItem === itemId || taskElement?.contains(document.activeElement)) {
-      const sectionIndex = displaySections.findIndex(
-        (section) => section.sectionId === sectionId
-      );
-      const itemIndex =
-        displaySections[sectionIndex]?.items.findIndex(
-          (task) => task.id === itemId
-        ) ?? -1;
-      const nextId = nextFocusAfterRemoval(displaySections, sectionIndex, itemIndex);
-      const nextSectionId = nextId
-        ? displaySections.find((section) =>
-            section.items.some((task) => task.id === nextId)
-          )?.sectionId ?? sectionId
-        : sectionId;
-
-      updateActiveItemAndItemInView(nextId, _currentProject.id, nextSectionId);
-      if (!nextId) {
-        setTimeout(() => {
-          const container = document.getElementById("sectionsContainer");
-          container?.setAttribute("tabindex", "-1");
-          container?.focus();
-        }, 0);
-      }
-    }
-
-    const updatedSection = sections.map((section) => {
-      if (section.sectionId === sectionId) {
-        const updatedItems = section.items.map((task) => {
-          if (task.id === itemId) {
-
-            const taskreturn = {
-              ...task,
-              notifications: [],
-              _count: {
-                notifications: 0,
-                comments: task.totalComments || 0,
-              },
-            };
-            task.notifications && undoInboxArchive(task.notifications[0])
-            return taskreturn;
-          }
-          return task;
-        });
-
-        return { ...section, items: updatedItems };
-      }
-      return section;
-    });
-
-    toast("Notifications archived")
-    const { allData, projectToUpdateIndex } = await getProjectIdxAndAllData(_currentProject?.id)
-
-    if (!allData || !allData.updatedProjects || projectToUpdateIndex === undefined || projectToUpdateIndex === -1) return;
-    mutationHandler(projectToUpdateIndex, updatedSection, allData)
-  }, [store, undoInboxArchive])
+  const archiveNotification = useArchiveNotification(store, latestRef, undoInboxArchive);
 
   const updateLabels = async (taskLabels: ITaskLabel[], sectionId: number, itemId: number) => {
     const taskToReturn = { taskLabels: taskLabels }
-    updateTaskInCache(taskToReturn, itemId, _currentProject.id, sectionId, _currentProject)
-
-  }
-  const updateDueDate = (dueDate: Date | undefined, sectionId: number, itemId: number) => {
-    const taskToReturn = { dueDate }
     updateTaskInCache(taskToReturn, itemId, _currentProject.id, sectionId, _currentProject)
 
   }
@@ -769,120 +562,34 @@ const HomePage = ({
     ],
   );
 
-  const moveTaskForBulk = useCallback(
-    async (task: ITask, destination: ISection) => {
-      const sourceSectionId = getBulkSourceSectionId(task);
-      const destinationSectionId = destination.sectionId ?? destination.id;
-      if (sourceSectionId == null || destinationSectionId == null) {
-        throw new Error("Task column is unavailable");
+  const {
+    moveTaskForBulk, assignTaskForBulk, labelTaskForBulk, createContextOptionsForHTC,
+    handleDragStart,
+  } = useHomepageSecondaryActions({
+    currentProject: _currentProject, getBulkSourceSectionId, updateTaskInCache,
+    sectionsToDisplay, showArchivedOnBoard, store, mobileView: _mbl, boardZoomedOut,
+  });
+
+  const { stop: stopEdgeAutoScroll } = useBoardEdgeAutoScroll();
+  const handleDragEnd = useCallback(
+    (result: DropResult) => {
+      stopEdgeAutoScroll();
+      setRenderAllTasks(false);
+      if (result.type === "COLUMN") {
+        handleColumnDragEnd(result);
+        return;
       }
-      if (sourceSectionId === destinationSectionId) return;
-
-      await moveTaskToSection.mutateAsync({
-        projectId: _currentProject.id,
-        taskId: task.id,
-        ticketNumber: task.ticketNumber,
-        sourceSectionId,
-        destinationSectionId,
-        destinationSectionTitle: destination.section_title,
-      });
+      onDragEndHandler(result);
     },
-    [
-      _currentProject.id,
-      getBulkSourceSectionId,
-      moveTaskToSection,
-    ],
+    [handleColumnDragEnd, onDragEndHandler, stopEdgeAutoScroll],
   );
 
-  const assignTaskForBulk = useCallback(
-    async (task: ITask, assignee: IUser | IAgent, intent?: "assign" | "unassign" | "toggle") => {
-      const updatedAssignees = await assignTaskUser(
-        assignee,
-        task.id,
-        intent ?? "assign",
-      );
-      updateTaskInCache(
-        { assignees: updatedAssignees },
-        task.id,
-        _currentProject.id,
-        getBulkSourceSectionId(task),
-        _currentProject,
-      );
+  const handleBeforeCapture = useCallback(
+    ({ draggableId }: { draggableId: string }) => {
+      if (progressiveRendering && draggableId.startsWith("task-")) setRenderAllTasks(true);
     },
-    [
-      _currentProject,
-      assignTaskUser,
-      getBulkSourceSectionId,
-      updateTaskInCache,
-    ],
+    [progressiveRendering, setRenderAllTasks],
   );
-
-  const labelTaskForBulk = useCallback(
-    async (task: ITask, label: ILabel) => {
-      const hasLabel = task.taskLabels?.some(
-        (taskLabel) => taskLabel.labelId === label.id,
-      ) ?? false;
-      const shouldAssign = !label.check;
-      if (hasLabel === shouldAssign) return;
-
-      const response = await axiosClient.post("/labels/assignLabel", {
-        taskId: task.id,
-        labelId: label.id,
-      });
-      updateTaskInCache(
-        { taskLabels: response.data },
-        task.id,
-        _currentProject.id,
-        getBulkSourceSectionId(task),
-        _currentProject,
-      );
-    },
-    [
-      _currentProject,
-      getBulkSourceSectionId,
-      updateTaskInCache,
-    ],
-  );
-
-  const getTaskOptions = useCallback((currentTask: ITask) => {
-    const taskProject = currentTask.project ??
-      (currentTask.projectId === _currentProject.id ? _currentProject : undefined)
-    return {
-          isApple,
-          isArchived: currentTask?.status === "Archive",
-          hasNotifications: !!(currentTask?._count?.notifications &&
-            currentTask?._count?.notifications > 0),
-          isKanban: true,
-          hasSubtasks: !!(currentTask?.subTasks && currentTask?.subTasks.length > 0),
-          hasParent: !!currentTask?.parentTaskId,
-          isStarred: !!(currentTask?.savedContent && currentTask?.savedContent?.length > 0),
-          timeTrackingEnabled: !!taskProject?.timeTrackingEnabled
-      }
-  }, [_currentProject, isApple])
-
-  const createContextOptionsForHTC = useCallback((): IAllCommands => {
-    let currentTask: ITask | undefined;
-    const activeItem = store.get(activeItemAtom);
-
-    if(activeItem) {
-      currentTask = sectionsToDisplay
-      .flatMap(section => section.items)
-      .find(item => item.id === activeItem);
-    }
-
-    return {
-      context: currentTask ? "Task" : "Kanban",
-      task: currentTask ? {
-        taskId: currentTask.id,
-        projectId: currentTask.projectId,
-        sectionId: currentTask.sectionId ?? null,
-      } : undefined,
-      showArchivedOnBoard,
-      boardZoomedOut: _mbl ? boardZoomedOut : undefined,
-      taskOptions: currentTask ? { ...getTaskOptions(currentTask) } : undefined,
-      commentOptions: undefined
-    }
-  }, [_mbl, boardZoomedOut, getTaskOptions, sectionsToDisplay, showArchivedOnBoard, store]);
 
   const tasksHydrated = Array.isArray(_currentProject?.tasks)
   useBoardScrollRestore(_mbl, tasksHydrated);

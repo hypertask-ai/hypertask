@@ -48,9 +48,6 @@ stubSourceModule("src/components/AI_CHAT/AI_Tiptap_Container.tsx", {
 stubSourceModule("src/lib/flags/definitions/htpr-8032-phone-chat-fullscreen.ts", {
   HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG: "htpr-8032-phone-chat-fullscreen",
 });
-stubSourceModule("src/lib/flags/definitions/htpr-7316-chat-scope-ticket.ts", {
-  HTPR_7316_CHAT_SCOPE_TICKET_FLAG: "htpr-7316-chat-scope-ticket",
-});
 stubSourceModule("src/hooks/General/useAiChatOpenPreferences.ts", { useAiChatOpenPreferences: () => ({ enabled: false, values: {}, setPreference() {} }) });
 stubSourceModule("src/hooks/useFlag.tsx", {
   useFlag: () => false,

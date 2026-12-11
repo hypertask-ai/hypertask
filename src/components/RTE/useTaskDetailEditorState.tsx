@@ -1,5 +1,3 @@
-import { HTPR_8173_DESCRIPTION_INLINE_DRAFTS_FLAG } from "@/lib/flags/definitions/htpr-8173-description-inline-drafts";
-import { HTPR_7393_COMMENT_INLINE_AI_FLAG } from "@/lib/flags/keys";
 import { Dispatch, SetStateAction, useState, useRef } from "react";
 import { IAttachment, IEditorAttachmentFile, IUser, RedirectAPIParams, RedirectMode } from "@/models/model";
 import { useQueryClient } from "@tanstack/react-query";
@@ -16,7 +14,6 @@ import { inboxMessageForTask, shouldAdvanceAfterNotificationArchive } from "@/li
 import type { INotificationsFromTQ } from "@/hooks/Inbox/useGlobalFocusHandler";
 import { inboxDataQueryKey } from "@/lib/inboxQueryKeys";
 import { useMobileVisualViewport } from "@/hooks/General/useMobileVisualViewport";
-import { useFlag } from "@/hooks/useFlag";
 
 type AIGeneratedAttachment = {
   id?: string;
@@ -146,10 +143,8 @@ export function useTaskDetailEditorState({
   const [toggleHighlight, setToggleHighlight] = useState<boolean>(false);
   const [trigger, setTrigger] = useState(false);
   const [filesDropped, setFilesDropped] = useState<File[]>([]);
-  const commentInlineAi = useFlag(HTPR_7393_COMMENT_INLINE_AI_FLAG);
-  const commentSkillRun = commentInlineAi;
-  const descriptionInlineDrafts = useFlag(HTPR_8173_DESCRIPTION_INLINE_DRAFTS_FLAG);
-  const sidebarEditWithAi = !(commentInlineAi && (mode === "create-comment" || mode === "read-edit-comments")) && !(descriptionInlineDrafts && mode === "read-edit-description");
+  const commentSkillRun = true;
+  const sidebarEditWithAi = !((mode === "create-comment" || mode === "read-edit-comments")) && !(mode === "read-edit-description");
   const [writerOpen, setShouldShowAITaskWriter] = useState(shouldTriggerAiTaskWriter);
   const [chatHandoffOpen, setChatHandoffOpen] = useState(false);
   const [aiTriggerData, setAiTriggerData] = useState({
@@ -158,7 +153,6 @@ export function useTaskDetailEditorState({
   });
   let shouldShowAiTaskWriter = writerOpen;
   if (sidebarEditWithAi) shouldShowAiTaskWriter = false;
-  if (mode === "read-edit-description" && !descriptionInlineDrafts && !(aiTriggerData.autoTrigger && aiTriggerData.initialPrompt)) shouldShowAiTaskWriter = false;
   const suggestReplyAbortRef = useRef<AbortController | null>(null);
   const shouldShowInlineDraftAiRef = useRef(false);
   const [showSetLinkModal, setShowSetLinkModal] = useRecoilState(showSetLinkModalAtom);
@@ -208,7 +202,7 @@ export function useTaskDetailEditorState({
     editorId: id,
     popoverTriggerButtonId: "popover-button-" + id,
   };
-  return { descriptionInlineDrafts, commentSkillRun, allowPerks, defaultContent, createdAt, user, attachments, carouselAttachments, creatorname, isSelected, id, allowEdit, stack, reply, mode, handleSave, commentId, isMbl, shouldTriggerAiTaskWriter, setLoading, createNewComment, handleTaskOptions, taskFromServer, focusOn, setEditMode, setEditState, hasDraft, hasDraftInit, setHasDraftInit, editMode, currentId, descriptionFocusRequest, hasCommentDraft, defaultCommentFocus, isRecording, toggleRecording, scrollVirtualize, draftsFromTQ, setCarousalItems, uploadingDescription, resetDraft, setResetDraft, isApple, queryClient, currentUser, inViewObject, router, searchParams, inboxFlow, currentTask, inInbox, isInboxFlow, isReadEditMode, isReadOnlyContent, userPreferences, advanceOnSend, draftQueryKey, editor, editorContent, setEditorContent, scrolledOnMobile, setScrolledOnMobile, toggleHighlight, setToggleHighlight, trigger, setTrigger, filesDropped, setFilesDropped, shouldShowAiTaskWriter, setShouldShowAITaskWriter, chatHandoffOpen, setChatHandoffOpen, aiTriggerData, setAiTriggerData, suggestReplyAbortRef, shouldShowInlineDraftAiRef, showSetLinkModal, setShowSetLinkModal, pendingGuestDescriptionFocusTaskRef, handledDescriptionFocusNonceRef, emojiGifPicker, setEmojiGifPicker, mobileExistingEditOpen, mobileEditViewport, mobileEditHeight, mobileEditSaving, setMobileEditSaving, saveInFlight, setSaveInFlight, mobileEditSavingRef, saveInFlightRef, mobileEditSessionActiveRef, cancelMobileExistingEditRef, mobileEditSnapshotRef, newCommentAttachments, setNewCommentAttachments, divIds };
+  return { descriptionInlineDrafts: true, commentSkillRun, allowPerks, defaultContent, createdAt, user, attachments, carouselAttachments, creatorname, isSelected, id, allowEdit, stack, reply, mode, handleSave, commentId, isMbl, shouldTriggerAiTaskWriter, setLoading, createNewComment, handleTaskOptions, taskFromServer, focusOn, setEditMode, setEditState, hasDraft, hasDraftInit, setHasDraftInit, editMode, currentId, descriptionFocusRequest, hasCommentDraft, defaultCommentFocus, isRecording, toggleRecording, scrollVirtualize, draftsFromTQ, setCarousalItems, uploadingDescription, resetDraft, setResetDraft, isApple, queryClient, currentUser, inViewObject, router, searchParams, inboxFlow, currentTask, inInbox, isInboxFlow, isReadEditMode, isReadOnlyContent, userPreferences, advanceOnSend, draftQueryKey, editor, editorContent, setEditorContent, scrolledOnMobile, setScrolledOnMobile, toggleHighlight, setToggleHighlight, trigger, setTrigger, filesDropped, setFilesDropped, shouldShowAiTaskWriter, setShouldShowAITaskWriter, chatHandoffOpen, setChatHandoffOpen, aiTriggerData, setAiTriggerData, suggestReplyAbortRef, shouldShowInlineDraftAiRef, showSetLinkModal, setShowSetLinkModal, pendingGuestDescriptionFocusTaskRef, handledDescriptionFocusNonceRef, emojiGifPicker, setEmojiGifPicker, mobileExistingEditOpen, mobileEditViewport, mobileEditHeight, mobileEditSaving, setMobileEditSaving, saveInFlight, setSaveInFlight, mobileEditSavingRef, saveInFlightRef, mobileEditSessionActiveRef, cancelMobileExistingEditRef, mobileEditSnapshotRef, newCommentAttachments, setNewCommentAttachments, divIds };
 }
 
 export type useTaskDetailEditorStateValue = ReturnType<typeof useTaskDetailEditorState>;

@@ -75,3 +75,17 @@ test("retires every selected flag in a fixture repo and leaves a dry run untouch
   assert.ok(migrations[0].endsWith("_e2e_demo_flags"));
   assert.equal(read(`src/prisma/migrations/${migrations[0]}/migration.sql`), `${keys.map((key) => `DELETE FROM "FeatureFlag" WHERE "key" = '${key}';`).join("\n")}\n`);
 });
+
+test("--include-existing-removal-tasks retires an expired flag that already carries a removal task", async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "bulk-retire-flags-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const write = (file, source) => { fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); fs.writeFileSync(path.join(root, file), source); };
+  write("src/lib/flags/definitions/htpr-8004-demo.ts", 'export const HTPR_8004_DEMO_FLAG = "htpr-8004-demo";\nexport default { key: HTPR_8004_DEMO_FLAG, shippedOn: "2020-01-01", description: "Fixture.", kind: "feature" } as const;\n');
+  write("src/lib/consumer.ts", SERVER.replace("HTPR_9002_BAR_FLAG", "HTPR_8004_DEMO_FLAG").replace("htpr-9002-bar", "htpr-8004-demo"));
+  write("flags.json", JSON.stringify([{ key: "htpr-8004-demo", mode: "EVERYONE", keep: false, kind: "feature", releasedAt: "2020-01-01T00:00:00Z", removalTaskId: 4321 }]));
+  const argv = ["--flag-states", "flags.json", "--count", "5", "--dry-run"];
+  const skipped = await (await codemod).bulkRetireFlags({ root, argv });
+  assert.deepEqual([skipped.totalDue, skipped.selected], [0, []]);
+  const included = await (await codemod).bulkRetireFlags({ root, argv: [...argv, "--include-existing-removal-tasks"] });
+  assert.deepEqual([included.totalDue, included.foldableCount, included.selected], [1, 1, ["htpr-8004-demo"]]);
+});

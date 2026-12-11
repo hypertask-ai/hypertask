@@ -7,7 +7,7 @@ import type { ChatTicketGroupReferences } from "@/models/model";
 import { renderPrompt } from "@/lib/ai/prompts/registry";
 import { HTPR_7622_AI_SETTINGS_FLAG } from "@/lib/flags/definitions/htpr-7622-ai-settings";
 import { settingsPages, type SettingProposalCard } from "@/lib/ai/settings/catalog";
-import { HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_7756_CHAT_OPENS_TASK_FLAG, HTPR_7769_AI_TEAM_SETTINGS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_7769_AI_TEAM_SETTINGS_FLAG } from "@/lib/flags/keys";
 import prisma from "@/lib/prisma";
 import { isFeatureEnabled } from "@/lib/flags";
 
@@ -51,7 +51,6 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
   const settingsEnabled = !actingAgent && !!resolvedBody.settings_context && await isFeatureEnabled(HTPR_7622_AI_SETTINGS_FLAG, dbUser.id);
   const settingsScope = settingsEnabled ? resolvedBody.settings_context : undefined;
   const teamSettingsEnabled = await isFeatureEnabled(HTPR_7769_AI_TEAM_SETTINGS_FLAG, dbUser.id);
-  const chatOpensTaskEnabled = await isFeatureEnabled(HTPR_7756_CHAT_OPENS_TASK_FLAG, dbUser.id);
   const ticketRowsEnabled = Boolean(body.session_id && body.assistant_message_id) && await isFeatureEnabled(HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG, dbUser.id);
   let ticketGroups: ChatTicketGroupReferences | undefined;
   const instructions = [
@@ -59,7 +58,7 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
     CHAT_REQUEST_WRITING_STYLE,
     PRODUCT_ANSWERS_FROM_DOCS_PROMPT,
     renderPrompt("chat-skill-drafts"),
-    chatOpensTaskEnabled ? "When the user asks to open a task, including one from a previous list, call hypertask_get_tasks with open=true and exactly that task. This is navigation, not detail enrichment. Do not say Opened or claim navigation happened before the tool returns navigation_emitted=true. If it fails or no navigation was emitted, say you could not open the task." : null,
+    "When the user asks to open a task, including one from a previous list, call hypertask_get_tasks with open=true and exactly that task. This is navigation, not detail enrichment. Do not say Opened or claim navigation happened before the tool returns navigation_emitted=true. If it fails or no navigation was emitted, say you could not open the task.",
     settingsScope ? `The person is in Settings, section ${settingsScope.section}: ${settingsPages[settingsScope.section]}. Use hypertask_settings to read current values before proposing one change. You can propose theme, notification category/channel and board roles only on their open page. Every change requires the app's Apply/Cancel card; never apply through any other action or claim it is done. The app renders the real card; do not fabricate buttons or review links. For unsupported changes, explain the location and use open. The page catalog covers nearby settings, but other pages' values and actions require navigating there first. This Settings scope overrides unrelated board/task instructions.` : null,
     teamSettingsEnabled && settingsScope && (settingsScope.section === "members" || settingsScope.section === "board-members") ? "Team changes apply only to the team that owns the board open in Settings. Read first for team member IDs and board label IDs. You may propose: team-label to create a label on this board or rename one by labelId; team-role for a board role (team owner who also owns the board); team-member with value Removed to remove someone from the team (team owner only). Never target another team, even one the person belongs to: say it is refused and that they must switch teams in Settings. Invitations, label colors and label deletion stay manual." : null,
     resolvedBody.surface

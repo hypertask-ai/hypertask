@@ -17,14 +17,6 @@ const jiti = createJiti(__filename, {
 const read = (file) => fs.readFileSync(path.join(dir, file), "utf8");
 const { isPlainDescriptionHtml, toEditorHtml } = jiti(path.join(dir, "staticDescriptionHtml.ts"));
 
-test("flag is a bugfix, default Everyone, with release risk", () => {
-  const def = jiti(path.join(root, "src/lib/flags/definitions/htpr-7091-static-description-first.ts"));
-  assert.equal(def.default.key, "htpr-7091-static-description-first");
-  assert.equal(def.default.kind, "bugfix");
-  assert.equal(def.default.defaultMode, undefined);
-  assert.ok(def.default.releaseRisk);
-});
-
 const EDITOR = {
   plain: ["<p>This seeded ticket must open from its board card.</p>", "<p>This seeded ticket must open from its board card.</p>"],
   lists: [

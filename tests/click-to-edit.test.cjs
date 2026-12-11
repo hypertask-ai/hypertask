@@ -44,7 +44,7 @@ const { createDescriptionEditAction } = compile("description-action.ts", {}, `
   }
 `);
 
-async function mount(t, { surface, mobile = false, enabled = true, guest = false, collapsed = false }) {
+async function mount(t, { surface, mobile = false, guest = false, collapsed = false }) {
   const dom = new JSDOM("<div id='root'></div><div id='portal'></div>", { url: "https://example.test/" });
   const globals = ["window", "document", "Element", "IS_REACT_ACT_ENVIRONMENT"];
   const previous = globals.map((name) => global[name]);
@@ -95,9 +95,7 @@ async function mount(t, { surface, mobile = false, enabled = true, guest = false
   const mocks = {
     "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => React.useContext(Task) },
     "@/lib/contexts/mobileContext": { MobileViewContext: Mobile },
-    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-7044-double-click-to-edit" ? enabled : false },
-    "@/lib/flags/keys": { HTPR_7044_DOUBLE_CLICK_TO_EDIT_FLAG: "htpr-7044-double-click-to-edit", },
-    "@/lib/flags/definitions/htpr-7724-blocker-comment": { HTPR_7724_BLOCKER_COMMENT_FLAG: "htpr-7724-blocker-comment" },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/taskDetailEditTarget": editTarget,
     "@/hooks/MultiPages/useDoubleTap": doubleTap,
     "@/lib/constants/TaskDetail": { descriptionContainerId: "description-container", DELIBERATE_DOUBLE_CLICK_MS: 500 },
@@ -241,13 +239,6 @@ for (const surface of ["comment", "description"]) {
     assert.equal(h.edited(), false);
   });
 
-  for (const mobile of [false, true]) {
-    test(`${surface}: flag off retains the old unguarded ${mobile ? "phone tap" : "desktop double-click"} behavior`, async (t) => {
-      const h = await mount(t, { surface, mobile, enabled: false });
-      await h.doubleClick(h.find("[data-control='menu']"));
-      assert.equal(h.edited(), true, "positive control must reproduce the existing event leak");
-    });
-  }
 }
 
 test("comments: collapsed opening press only expands, and a recycled row never edits", async (t) => {
@@ -264,19 +255,17 @@ test("comments: collapsed opening press only expands, and a recycled row never e
   assert.equal(h.edited(), false);
 });
 
-for (const enabled of [true, false]) {
-  test(`guest descriptions: flag ${enabled ? "on" : "off"} retains single click and keeps the focus request`, async (t) => {
-    const h = await mount(t, { surface: "description", guest: true, enabled });
-    await h.click(h.find("[data-text]"));
-    assert.equal(h.edited(), true, "the first guest click must enter editing synchronously");
-    assert.equal(h.guestRequests(), 1);
-    await h.click(h.find("[data-text]"), 2);
-    await h.emit(h.find("[data-text]"), "dblclick", 2);
-    assert.equal(h.guestRequests(), 1, "a double click must not request guest focus twice");
-  });
-}
+test("guest descriptions retain single click and keep the focus request", async (t) => {
+  const h = await mount(t, { surface: "description", guest: true });
+  await h.click(h.find("[data-text]"));
+  assert.equal(h.edited(), true, "the first guest click must enter editing synchronously");
+  assert.equal(h.guestRequests(), 1);
+  await h.click(h.find("[data-text]"), 2);
+  await h.emit(h.find("[data-text]"), "dblclick", 2);
+  assert.equal(h.guestRequests(), 1, "a double click must not request guest focus twice");
+});
 
-test("guest descriptions: flag on rejects controls, nested icons, links and portal clicks before single-click editing", async (t) => {
+test("guest descriptions: double-click rejects controls, nested icons, links and portal clicks before single-click editing", async (t) => {
   const h = await mount(t, { surface: "description", guest: true });
   for (const selector of ["[data-icon='emoji']", "[data-control='reaction']", "[data-icon='menu']", "[data-control='portal']", "[data-control='portal-loading']", "[data-link] strong", "[data-control='button']", "[data-control='role'] span", "[data-control='image']", "[data-control='editor']"]) {
     await h.doubleClick(h.find(selector));

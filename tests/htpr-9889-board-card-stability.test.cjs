@@ -8,8 +8,6 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.join(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const flagKey = "htpr-9889-board-card-stability";
-const flag = loadModule(`src/lib/flags/definitions/${flagKey}.ts`);
 const { fittedTaskCardHeight, estimatedTaskCardHeight } = loadModule("src/lib/boardStartup/taskCardHeight.ts");
 const { DEFAULT_CARD_PARTS, EMPTY_CARD_PARTS } = loadModule("src/lib/kanban/cardParts.ts");
 
@@ -17,13 +15,6 @@ const priorityOnly = { ...EMPTY_CARD_PARTS, priority: true };
 const layout = (isMobile, parts = priorityOnly, collapseEmptyRow = true, subtaskSetting = "Flattened_Card") =>
   ({ parts, isMobile, collapseEmptyRow, subtaskSetting });
 const task = (title, extra = {}) => ({ title, ticketNumber: "HTPR-1", ...extra });
-
-test("the bugfix flag is on for everyone", () => {
-  assert.equal(flag.default.key, flagKey);
-  assert.equal(flag.default.kind, "bugfix");
-  assert.equal(flag.default.defaultMode, "EVERYONE");
-  assert.equal(flag.default.releaseRisk.risk, "small");
-});
 
 test("loading cards take the height live production draws for the same card", () => {
   assert.equal(fittedTaskCardHeight(task("[qa-runner] board drive 1795118424488"), layout(false)), 36);
@@ -70,10 +61,9 @@ test("the progressive placeholder uses the fitted height and the shared estimate
   assert.equal(placeholderMinHeight({}), `${estimatedTaskCardHeight({ title: "Plain" })}px`);
 });
 
-test("flag on, the column sizes skeletons and placeholders from the fitted height", () => {
+test("the column sizes skeletons and placeholders from the fitted height", () => {
   const section = read("src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx");
-  assert.match(section, /const fittedCardHeight = useFlag\(HTPR_9889_BOARD_CARD_STABILITY_FLAG\);/);
   assert.match(section, /const cardParts = knownCardParts \?\? EMPTY_CARD_PARTS;/);
-  assert.match(section, /fittedCardHeight\s+\? fittedTaskCardHeight\(task, cardLayout\)\s+: stableCardHeight/);
-  assert.match(section, /minHeight=\{fittedCardHeight \? fittedTaskCardHeight\(task, cardLayout\) : undefined\}/);
+  assert.match(section, /minHeight=\{fittedTaskCardHeight\(task, cardLayout\)\}/);
+  assert.match(section, /fittedTaskCardHeight\(task, cardLayout\)/);
 });

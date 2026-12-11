@@ -4,10 +4,6 @@ import { broadcastBoardChange, broadcastInboxChange, broadcastTaskChange } from 
 import { validateProjectMemberIds } from "@/lib/mcp/tasks/services";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import createActivity from "@/utils/controllers/activities/createActivity";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7724_BLOCKER_COMMENT_FLAG } from "@/lib/flags/definitions/htpr-7724-blocker-comment";
-import { HTPR_8205_AGENT_CLEAR_BLOCKER_FLAG } from "@/lib/flags/definitions/htpr-8205-agent-clear-blocker";
-import { HTPR_8917_AGENT_WAITING_PERSON_FLAG } from "@/lib/flags/definitions/htpr-8917-agent-waiting-person";
 import { actingAgentSelect } from "@/lib/agents/activityAttribution";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
 
@@ -32,12 +28,6 @@ export async function setTaskWaitingOn({
   agentId?: string | null;
   teamScope?: AgentTokenTeamScope | null;
 }) {
-  if (waitingAgentId !== undefined && !(await isFeatureEnabled(HTPR_8917_AGENT_WAITING_PERSON_FLAG, currentUser.id))) {
-    return { status: 404, body: { message: "Agent waiting person is not enabled" } };
-  }
-  if (blockerCommentId !== undefined && !(await isFeatureEnabled(HTPR_7724_BLOCKER_COMMENT_FLAG, currentUser.id))) {
-    return { status: 404, body: { message: "Blocker comments are not enabled" } };
-  }
 
   const task = await prisma.task.findFirst({
     where: {
@@ -53,8 +43,7 @@ export async function setTaskWaitingOn({
     return { status: 404, body: { message: "Task not found" } };
   }
 
-  const clearsBlocker = blockerCommentId === null && task.blockerCommentId !== null &&
-    await isFeatureEnabled(HTPR_8205_AGENT_CLEAR_BLOCKER_FLAG, currentUser.id);
+  const clearsBlocker = blockerCommentId === null && task.blockerCommentId !== null;
   const clearReason = reason?.trim() || null;
   if (clearsBlocker && agentId && !clearReason) {
     return { status: 400, body: { message: "Say why the blocker is cleared: reason is required when an agent clears it" } };

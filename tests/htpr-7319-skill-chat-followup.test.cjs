@@ -37,7 +37,6 @@ function load(file, mocks = {}, sourceRoot = root) {
     if (id === "@/lib/flags/keys") return keys;
     if (id === "@/lib/flags/definitions/htpr-7736-chat-follows-task") return jiti(path.join(root, "src/lib/flags/definitions/htpr-7736-chat-follows-task.ts"));
     if (id === "@/lib/flags/definitions/htpr-8260-ctrlj-composer-keys") return { HTPR_8260_CTRLJ_COMPOSER_KEYS_FLAG: "htpr-8260-ctrlj-composer-keys" };
-    if (id === "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer") return { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG: "htpr-8824-ai-chat-one-composer" };
     if (id === "@/lib/flags/definitions/htpr-9021-no-empty-chats") return { HTPR_9021_NO_EMPTY_CHATS_FLAG: "htpr-9021-no-empty-chats" };
     if (id === "@/lib/analytics/productPerformance") return { beginTaskCreatePerformanceTrace: () => null, completeTaskCreatePerformanceTrace: () => {}, completeTaskCreatePerformanceTraceAfterPaint: () => {} };
     if (id === "@/components/Common/ComposerPlusActions") return { ComposerPlusActions: () => null };
@@ -293,7 +292,7 @@ async function withCompose(options, check) {
   const set = (atom, next) => { const value = typeof next === "function" ? next(get(atom)) : next; if (atom === atoms.composeTaskChatIntroAtom && value) introWrites.push(value); values.set(atom, value); subscribers.forEach((fn) => fn()); };
   const setters = new Map(Object.values(atoms).map((atom) => [atom, (next) => set(atom, next)]));
   const state = { useRecoilValue: (atom) => React.useSyncExternalStore(subscribe, () => get(atom)), useSetRecoilState: (atom) => setters.get(atom), useRecoilState: (atom) => [React.useSyncExternalStore(subscribe, () => get(atom)), setters.get(atom)] };
-  const flags = new Set([keys.HTPR_7736_CHAT_FOLLOWS_TASK_FLAG, keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG, keys.HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG]);
+  const flags = new Set([keys.HTPR_7736_CHAT_FOLLOWS_TASK_FLAG, keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG]);
   if (options.enabled !== false) flags.add(flag);
   if (options.paged) flags.add(keys.HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
   for (const key of options.extraFlags ?? []) flags.add(key);
@@ -536,18 +535,6 @@ for (const paged of [false, true]) {
   });
 }
 
-test("skill intro still lands when ordinary ticket-question chips are disabled", async () => {
-  await withCompose({ disabledFlags: [keys.HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG] }, async (view) => {
-    assert.equal(view.requests.length, 1);
-    assert.ok(document.querySelector('[aria-label="AI is thinking"]'));
-    await view.deliver();
-    assert.equal(view.persisted.length, 1);
-    assert.ok(view.persisted[0].content.includes("/deeper"));
-    assert.equal(document.querySelectorAll("[data-compose-question]").length, 0);
-    assert.equal(view.requests.length, 1);
-  });
-});
-
 test("split Compose enriches only the primary ticket and retains batch links without adding chips", async () => {
   await withCompose({ batch: true }, async (view) => {
     assert.equal(view.requests.length, 1);
@@ -610,7 +597,7 @@ test("flag definition and generated registry use the designed Owner + QA rollout
   assert.equal(definition.key, flag);
   assert.equal(definition.kind, "feature");
   assert.equal(definition.defaultMode, "EVERYONE");
-  assert.deepEqual(definition.related, ["htpr-7317-ctrlj-ticket-questions"]);
+  assert.equal(definition.related, undefined);
   assert.equal(definition.releaseRisk.risk, "small");
   assert.ok(definition.releaseRisk.reason.trim());
   assert.equal(keys.HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, flag);

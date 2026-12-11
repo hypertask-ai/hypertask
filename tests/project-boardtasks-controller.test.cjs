@@ -1,24 +1,8 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
-
-const root = path.resolve(__dirname, "..");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function loadController(prisma, calls) {
-  const source = fs.readFileSync(
-    path.join(root, "src/utils/controllers/projects/getBoardTasks.ts"),
-    "utf8",
-  );
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-
   const stubs = {
     "@/lib/tasks/sameBoardRelations": require("./task-route-loader.cjs").load("src/lib/tasks/sameBoardRelations.ts", {}),
     "@/lib/flags": { isFeatureEnabled: () => assert.fail("board status must not read a feature flag") },
@@ -70,13 +54,7 @@ function loadController(prisma, calls) {
       },
     },
   };
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", javascript)(
-    mod,
-    mod.exports,
-    (request) => stubs[request] ?? require(request),
-  );
-  return mod.exports.default;
+  return loadModule("src/utils/controllers/projects/getBoardTasks.ts", stubs, { cache: new Map() }).default;
 }
 
 test("board payload checks access before querying task content", async () => {

@@ -34,7 +34,10 @@ function composerView(controlled = false) {
     "@/hooks/MultiPages/useGetAllTeamsMinimal": { useGetAllTeamsMinimal: () => ({ data: [] }) },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
     "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
-    "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useComposerChatContext: () => ({
+    "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => ({
+      editor, isTyping: false, isRecording: false, isByokBlocked: false, toggleRecording: noop, audioTiptapCallback: noop,
+      handleAttachmentClick: noop, handleAddContext: noop, handleSendMessage: () => actions.push("send"),
+    }), useComposerChatContext: () => ({
       editor, tiptapKeydown: keyboard.tiptapKeydown, queuedMessages: [], contextList: [], fileItems: [], displayAiOptions: [],
     }) },
     "@/lib/configs/aiTaskWriter.config": { aiTaskWriterConfig: { shortcutsAndTooltips: { ai_chat: { add_context_button: {} } } } },
@@ -44,7 +47,7 @@ function composerView(controlled = false) {
     },
     "../Global/ModelSelectorDropdown": { default: () => React.createElement("button", { type: "button", "data-model-test": true }, "Pick model") },
     "../Common/Tooltip": { default: () => null },
-    "../RTE/Components/AudioButton": { default: () => null },
+    "../RTE/Components/AudioButton": { default: () => React.createElement("button", { type: "button", "data-control": "recorder" }) },
     "../Common/AttachmentsUpload/ImageGalleryView": { default: () => null },
     "./AttachmentButton": { AttachmentButton: () => null },
     "./SendMessageButton": { SendMessageButton: () => null },

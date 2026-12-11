@@ -1,7 +1,7 @@
 "use client";
 import { useFlag } from "@/hooks/useFlag";
 import { useHydrated } from "@/hooks/General/useHydrated";
-import { HTPR_6899_STABLE_LAYOUT_FLAG, HTPR_9890_TASK_DETAIL_LAYOUT_STABILITY_FLAG } from "@/lib/flags/keys";
+import { HTPR_6899_STABLE_LAYOUT_FLAG } from "@/lib/flags/keys";
 import { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability";
 import { useThreadSettled } from "@/hooks/Task Detail/useThreadSettled";
 import React, { Suspense, useEffect, useMemo } from "react";
@@ -28,13 +28,13 @@ import NewCommentComponent from "./CommentContainer/NewCommentComponent";
 import DescriptonBody from "./DescriptionContainer/DescriptonBody";
 import { StaticDescriptionFrame } from "./DescriptionContainer/StaticDescriptionShell";
 import { linkifyHtml } from "@/utils/helperFunctions/linkifyHtml";
-import TaskInfo, { ITaskInfoContainer, TaskInfoLateDetails } from "../TaskInfoColumn/TaskInfo";
+import TaskInfo, { TaskInfoLateDetails } from "../TaskInfoColumn/TaskInfo";
+import type { ITaskInfoContainer } from "../TaskInfoColumn/taskInfoHelpers";
 import { taskDetailSpacing } from "@/lib/configs/taskDetail.config";
 import BaseCommentAndDescriptionContainer from "./BaseCommentAndDescriptionContainer";
 import RichTextPersonHovercards from "@/components/Common/RichTextPersonHovercards";
 import AgentRunActivityRow from "./AgentRunActivityRow";
 import { TicketChatSessionsReminder } from "./TicketChatSessionsReminder";
-import { HTPR_7318_TICKET_CHAT_REMINDER_FLAG } from "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder";
 
 const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
   const {
@@ -63,7 +63,6 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
   const { uploadingDescription, comments, stacked } =
     useDescriptionAndCommentsContext();
   const stableLayout = useFlag(HTPR_6899_STABLE_LAYOUT_FLAG);
-  const steadyInfoCard = useFlag(HTPR_9890_TASK_DETAIL_LAYOUT_STABILITY_FLAG);
   const {
     currentTask,
     secondaryPanelsReady,
@@ -83,14 +82,11 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
     newCommentsSnapshotReady,
     showLiveRows,
   } = useTaskContext();
-  const ticketChatReminder = useFlag(HTPR_7318_TICKET_CHAT_REMINDER_FLAG);
   const steadyReactions = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
   let ticketChatSessionsReminder: React.ReactNode = null;
-  if (ticketChatReminder) {
-    ticketChatSessionsReminder = secondaryPanelsReady !== false && currentTask
+  ticketChatSessionsReminder = secondaryPanelsReady !== false && currentTask
       ? <TicketChatSessionsReminder taskId={currentTask.id} />
       : null;
-  }
   const serverRowsShown = liveRowsPendingFor(descriptionStart === "server");
 
   const {
@@ -124,7 +120,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
     ? [taskInfoRow, descriptionRow]
     : [descriptionRow];
   const measuredItems = liveRowsShown ? virtualizer.getVirtualItems() : [];
-  const pinnedLiveRow = !_mbl ? descriptionRow : steadyInfoCard && taskInfoVirtualIndex >= 0 ? taskInfoRow : null;
+  const pinnedLiveRow = !_mbl ? descriptionRow : (taskInfoVirtualIndex >= 0) ? taskInfoRow : null;
   const virtualItems = serverRowsShown
     ? serverRenderedRows
     : liveRowsShown && pinnedLiveRow && !measuredItems.some((item) => item.index === pinnedLiveRow.index)
@@ -166,7 +162,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
           let contentToRender = null;
           const currentItemIndex = vItem.index;
 
-          if (currentItemIndex === taskInfoVirtualIndex && _mbl && (steadyInfoCard || cachedLayout || secondaryPanelsReady !== false)) {
+          if (currentItemIndex === taskInfoVirtualIndex && _mbl) {
             contentToRender = (
               <TaskInfo
                 showAssignModal={showAssignModal}

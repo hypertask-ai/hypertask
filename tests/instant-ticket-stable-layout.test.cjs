@@ -89,7 +89,6 @@ const thread = load("src/components/PageComponents/TaskDetail/CommentAndDescript
   "@/components/Common/RichTextPersonHovercards": { default: marker("hovercards") },
   "./AgentRunActivityRow": { default: marker("activity") },
   "./TicketChatSessionsReminder": { TicketChatSessionsReminder: (props) => (chatReminderShown ? marker("chat-reminder")(props) : null) },
-  "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "htpr-7318-ticket-chat-reminder" },
   "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability": { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG: "htpr-9830-tabular-chrome-stability" },
 }).default;
 
@@ -164,11 +163,27 @@ test("flag-off title and mobile virtual rows retain the original layout and page
   assert.doesNotMatch(output, /data-part="late-info"/);
 });
 
+const taskInfoHelpers = load("src/components/PageComponents/TaskDetail/TaskInfoColumn/taskInfoHelpers.ts", {
+  "@/lib/taskDetail/rightColumnFields": require("jiti").createJiti(__filename)(path.join(root, "src/lib/taskDetail/rightColumnFields.ts")),
+  "@/lib/assignees": require("jiti").createJiti(__filename)(path.join(root, "src/lib/assignees.ts")),
+  "@/lib/httpClient": {},
+  "@/lib/constants/constants": { EstimateConstants: [] },
+  "@/lib/staleness": { daysSince: () => 0, stalenessLevel: () => "none" },
+  "@/lib/waitingOn": { WAITING_ON_OVERDUE_MS: 1000 },
+});
+const useTaskInfoLogic = load("src/components/PageComponents/TaskDetail/TaskInfoColumn/useTaskInfoLogic.ts", {
+  "./taskInfoHelpers": taskInfoHelpers,
+  "@/lib/taskDetail/rightColumnFields": require("jiti").createJiti(__filename)(path.join(root, "src/lib/taskDetail/rightColumnFields.ts")),
+  "@/lib/waitingOn": { formatWaitingOnAge: () => "", WAITING_ON_OVERDUE_MS: 1000 },
+  "@/lib/state": { useRecoilState: () => [{}, noop] }, "@/store": { showCommandsAtom: {} }, "@/models/enums": { CommandMode: {} }, "@/lib/errors/userError": { notifyError: noop }, "@/models/model": {}, "@tanstack/react-query": { useQueryClient: () => ({}) },
+});
 const rail = load("src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskInfo.tsx", {
   ...common,
   "@/hooks/useFlag": { useFlag: () => cachedLayout },
   "@/lib/taskDetail/rightColumnFields": require("jiti").createJiti(__filename)(path.join(root, "src/lib/taskDetail/rightColumnFields.ts")),
   "@/lib/assignees": require("jiti").createJiti(__filename)(path.join(root, "src/lib/assignees.ts")),
+  "./taskInfoHelpers": taskInfoHelpers,
+  "./useTaskInfoLogic": useTaskInfoLogic,
   "@/lib/api/typedClient": { getTaskCycle: noop },
   "@/lib/httpClient": {},
   "react-hot-toast": { default: {} },
@@ -649,8 +664,6 @@ test("the real quote insertion effect fills the composer before centering it cle
     let html = "";
     const editor = { state: { selection: { $from: { parent: { textBetween: () => "" }, parentOffset: 0 } } }, commands: { insertContent: content => { html += content; events.push("insert"); } } };
     const useEvents = load("src/components/RTE/useTaskDetailEditorEvents.tsx", {
-      "@/lib/flags/definitions/htpr-8173-description-inline-drafts": { HTPR_8173_DESCRIPTION_INLINE_DRAFTS_FLAG: "htpr-8173-description-inline-drafts" },
-      "@/lib/flags/definitions/htpr-7800-skill-runs-in-sidebar": { HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG: "htpr-7800-skill-runs-in-sidebar" },
       "@/hooks/MultiPages/AIChat/useCommentToAiChat": { useCommentToAiChat: () => ({}) },
       react: { useEffect: callback => effects.push(callback), useLayoutEffect: noop },
       "@/hooks/useFlag": { useFlag: key => key === "stable" && stable },

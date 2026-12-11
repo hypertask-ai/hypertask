@@ -1,35 +1,12 @@
 const assert = require("node:assert/strict");
-const path = require("node:path");
 const test = require("node:test");
 const { NextRequest } = require("next/server");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-const stubbedPaths = [
-  "src/lib/mcp/operations/admin/tokens/operation.ts",
-  "src/lib/mcp/operations/admin/connections/operation.ts",
-  "src/app/api/mcp/admin/team-gateway-keys/route.ts",
-  "src/lib/mcp/auth.ts",
-  "src/lib/mcp/accountTokens.ts",
-  "src/lib/mcp/connections.ts",
-  "src/app/api/ai/_lib/managedGatewayKeys.ts",
-  "src/lib/crypto/byokCipher.ts",
-  "src/lib/prisma.ts",
-];
-const originalModules = new Map(
-  stubbedPaths.map((relativePath) => {
-    const filename = path.join(root, relativePath);
-    return [filename, require.cache[filename]];
-  }),
-);
+const stubs = {};
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  stubs[`@/${relativePath.replace(/^src\//, "").replace(/\.ts$/, "")}`] = exports;
 }
 
 const teamContext = {
@@ -83,29 +60,9 @@ stubModule("src/lib/prisma.ts", {
   ),
 });
 
-const jiti = require("jiti")(
-  path.join(root, "tests/team-management-key-account-routes.test.cjs"),
-  {
-    alias: { "@": path.join(root, "src") },
-    cache: false,
-    interopDefault: true,
-  },
-);
-
-const tokens = jiti(path.join(root, "src/lib/mcp/operations/admin/tokens/operation.ts"));
-const connections = jiti(
-  path.join(root, "src/lib/mcp/operations/admin/connections/operation.ts"),
-);
-const gateway = jiti(
-  path.join(root, "src/app/api/mcp/admin/team-gateway-keys/route.ts"),
-);
-
-test.after(() => {
-  for (const [filename, original] of originalModules) {
-    if (original) require.cache[filename] = original;
-    else delete require.cache[filename];
-  }
-});
+const tokens = loadModule("src/lib/mcp/operations/admin/tokens/operation.ts", stubs, { cache: new Map() });
+const connections = loadModule("src/lib/mcp/operations/admin/connections/operation.ts", stubs, { cache: new Map() });
+const gateway = loadModule("src/app/api/mcp/admin/team-gateway-keys/route.ts", stubs, { cache: new Map() });
 
 function request(method, body) {
   return new NextRequest("https://app.hypertask.ai/api/mcp/admin/test", {

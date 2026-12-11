@@ -193,7 +193,7 @@ test("server: flag off returns no decisions and runs no query", async () => {
   assert.equal(queries, 0);
 });
 
-test("server: flag on returns unanswered Question tasks with two queries", async () => {
+test("server: flag on returns unanswered Question tasks with three queries", async () => {
   const calls = [];
   const db = {
     notification: {
@@ -214,7 +214,7 @@ test("server: flag on returns unanswered Question tasks with two queries", async
   };
   const ids = await loadServer(true, db)(6, { userId: 6 });
   assert.deepEqual([...ids.keys()], [1]);
-  assert.deepEqual(calls, [["notification", "Mentioned"], ["comment", 6]]);
+  assert.deepEqual(calls, [["notification", "Mentioned"], ["comment", 6], ["comment", undefined]]);
 });
 
 test("wrapper: flag off or no pending Question returns the original response unchanged", async () => {
@@ -257,7 +257,10 @@ test("server: activity-only viewer entries never count as an answer", async () =
   });
   const decisions = await getDecisionComments(6, {});
   assert.deepEqual([...decisions.keys()], [1]);
-  assert.deepEqual(wheres, [{ creatorId: 6, agentId: null, activity: { equals: DbNull }, taskId: { in: [1] } }]);
+  assert.deepEqual(wheres, [
+    { creatorId: 6, agentId: null, activity: { equals: DbNull }, taskId: { in: [1] } },
+    { taskId: { in: [1] }, activity: { path: ["data", "blockerCleared"], equals: true } },
+  ]);
 });
 
 test("Question with the colon outside the bold element still matches", () => {

@@ -1,8 +1,6 @@
 
 "use client";
 
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7309_PAGES_SCREENS_FLAG } from "@/lib/flags/keys";
 
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from "react";
 import { usePathname } from "next/navigation";
@@ -37,7 +35,6 @@ const MobileTopBar = ({
   const HeaderStrip = headerStrip ?? MobileHeaderStrip;
   const MobileTopBarActions = topBarActions ?? ClientTopBarActions;
   const pathname = usePathname();
-  const pagesScreens = useFlag(HTPR_7309_PAGES_SCREENS_FLAG);
   const calendarTitle = useRecoilValue(mobileTopBarTitleAtom);
   const [showBoards, setShowBoards] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
@@ -48,7 +45,7 @@ const MobileTopBar = ({
   const onProject = pathname?.startsWith("/project") ?? false;
   const deferredControlsReady = !onProject || boardUsable;
   let fallbackTitle = "Board";
-  if (pagesScreens && pathname === "/pages") {
+  if (pathname === "/pages") {
     fallbackTitle = "Pages";
   } else if (onCalendar) {
     fallbackTitle = calendarTitle ?? "Calendar";

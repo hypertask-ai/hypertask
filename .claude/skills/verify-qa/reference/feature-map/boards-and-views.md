@@ -44,6 +44,9 @@
 - `mouse-multiselect` Ctrl+click or Cmd+click on a card adds or removes it and does not open a new tab. Shift+click selects every card from the last clicked card to this one, in board order across columns. A click on empty board space clears the selection, and the selection bar shows one short hint the first time on desktop. Plain click opens the card, middle click opens a new tab, and Esc clears (flag retired; always on).
 - `calm-cards` Cards use 4px corners and one avatar stack. Tags stop at two, and brain- and design-pass tags stay off the card. The In inbox pill is hidden. The agent status line on the tag row is hidden.
 - `card-title-wrap` Board cards (`src/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard.tsx`) wrap card titles cleanly across lines without clipping (flag retired).
+- `sticky-column-heading` A Kanban column heading stays above its cards while the column scrolls (`htpr-8628-kanban-sticky-header` retired in Bulk Sweep 16; always on).
+- `fitted-card-height` Loading columns size skeletons and placeholders from the card height production draws for the same card (`src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx`, `src/lib/boardStartup/taskCardHeight.ts`; `htpr-9889-board-card-stability` retired in Bulk Sweep 16; always on).
+- `board-card-bounce` A column draws its cards once the task module is loaded and the card parts are known, and holds them until then so no card flips from the 76px placeholder to the real card (`src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx`; `htpr-9901-board-card-bounce` retired in Bulk Sweep 17; always on).
 - `table-sort-columns` The table Sort button and a column header share one sort stack. The view stores the stack, and the account stores that view's columns.
 - `quick-tips-bar` With `htpr-9018-quick-tips` on for Owner + QA, the quick tips bar at the bottom of a board (`src/components/Global/BottomSettings_QuickTips.tsx`) shows six tips: Command center, Move (J K), Add task, Quick add, Archive, Search. Thin 1px rules sit between them, the keycaps use the command menu style, the bar has 4px corners, and an All shortcuts link at the end opens the shortcuts panel. Off keeps today's eight round dots and nine tips. The shortcut list itself lives in `src/components/Global/ConstantsQuickTips.ts`.
 - `commands-palette-permanent-layouts` The Ctrl+K palette in `src/components/Modals/commands/HTC/commands.tsx` always draws the Commands mode tab row inside the panel above the composer and above the search box, Search as a filled inset box with no separator lines, and the build id on the palette and on New Task. Board commands always list column archive. `htpr-7907-column-archive`, `htpr-8931-ctrlk-integrated-tabs`, `htpr-8943-ctrlk-tabs-on-top`, `htpr-8947-ctrlk-no-footer` and `htpr-8954-ctrlk-filled-search` are retired, so there is no switch to turn any of this off. Proof: press Ctrl+K, check the tab row sits inside the panel above the search box in both modes and that a column menu offers Archive column.
@@ -327,10 +330,11 @@ board owner. Tickets blocked by another person, unblocked tickets, and
 blocking-task dependencies alone stay out. Set, clear, and reassign a
 blocker on QA-owned fixtures; check the view and count after each change,
 then reload and switch boards. Check a second account sees its own blockers.
-Capture desktop and phone in all themes. With `htpr-7804-blocked-by-me`
-Off, the view disappears and any active selection returns to the saved
-view; resetting view order must not bring it back. Delete only the fixtures
-created for this check.
+Capture desktop and phone in all themes. `htpr-7804-blocked-by-me` is
+retired in Bulk Sweep 17 and always on, so the view cannot be hidden
+(`src/components/Modals/ViewModals/ManageViewsModals.tsx`,
+`src/hooks/Homepage/Views/useRenderedViews.ts`) and resetting view order keeps
+it in place. Delete only the fixtures created for this check.
 
 ### MCP missing view labels
 

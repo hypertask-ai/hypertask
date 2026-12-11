@@ -1,8 +1,22 @@
 import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
-import { HTPR_7316_CHAT_SCOPE_TICKET_FLAG } from "@/lib/flags/definitions/htpr-7316-chat-scope-ticket";
 import { ChatScopeControl } from "./AI_Tiptap_Container";
 import { AgentSidebarChatCommands } from "./AgentSidebarChatCommands";
-import type { SidebarChatAgent, SidebarChatContext } from "@/app/agents/chat/agentChatTypes";
+import type { SidebarChatContext } from "@/app/agents/chat/agentChatTypes";
+import type { HistorySession } from "./chatHeaderHelpers";
+import {
+  RECENT_AGENT_COUNT,
+  applyKeepAiChatClosed,
+  closeMenusOnEscapeKey,
+  closeMenusOnOutsidePress,
+  filterAgentsByQuery,
+  getSessionUpdatedTime,
+  partitionSessionsByRecency,
+  resolveKeepAiChatClosed,
+  resolveSidebarTitle,
+  resolveTalkingAgentSessionTitle,
+  useChatHeaderActions,
+  visibleDropdownAgents,
+} from "./chatHeaderHelpers";
 import { useAiChatContext } from "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context";
 import {
   Bot,
@@ -30,7 +44,6 @@ import {
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useFlag } from "@/hooks/useFlag";
 import { useAiChatOpenPreferences } from "@/hooks/General/useAiChatOpenPreferences";
-import { AI_CHAT_AUTO_OPEN_DEFAULTS, AI_CHAT_AUTO_OPEN_KEYS } from "@/lib/aiChat/autoOpenPreferences";
 import { HTPR_6971_CHAT_HISTORY_PAGING_FLAG } from "@/lib/flags/keys";
 import Tooltip from "../Common/Tooltip";
 import { format } from "date-fns";
@@ -41,12 +54,8 @@ import { MOBILE_TARGET } from "@/lib/configs/general.config";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { aiTaskWriterConfig } from "@/lib/configs/aiTaskWriter.config";
-import { buildFullScreenChatPath } from "@/lib/aiChatDisplayMode";
-import { IChatSession } from "@/models/model";
 import { getMobileAiChatModelLabel } from "@/lib/aiModelOptions";
 import { useRecoilState } from "@/lib/state";
-import toast from "react-hot-toast";
-import { notifyError } from "@/lib/errors/userError";
 import {
   aiChatAutoOpenSuppressedAtom,
   aiChatExplicitOpenAtAtom,
@@ -55,55 +64,11 @@ import {
   showAIChatInterfaceAtom,
 } from "@/store";
 
-type HistorySession = Pick<IChatSession, "id" | "title" | "updatedAt" | "createdAt" | "agentId"> & { agentName?: string };
-
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
-function getSessionUpdatedTime(session: HistorySession): number {
-  const t = new Date(session.updatedAt).getTime();
-  return Number.isNaN(t) ? 0 : t;
-}
-
-function partitionSessionsByRecency(sessions: HistorySession[], withToday = false): {
-  today: HistorySession[];
-  previous7Days: HistorySession[];
-  older: HistorySession[];
-} {
-  const cutoff = Date.now() - 7 * MS_PER_DAY;
-  const startOfToday = new Date().setHours(0, 0, 0, 0);
-  const today: HistorySession[] = [];
-  const previous7Days: HistorySession[] = [];
-  const older: HistorySession[] = [];
-  for (const s of sessions) {
-    const updated = getSessionUpdatedTime(s);
-    (withToday && updated >= startOfToday ? today : updated >= cutoff ? previous7Days : older).push(s);
-  }
-  return { today, previous7Days, older };
-}
-
 function ActiveCheck({ className }: { className?: string }) {
   return <Check size={16} className={className} aria-hidden strokeWidth={1.75} />;
 }
 
 const MENU_ROW_CLASS = "flex h-[30px] w-full items-center gap-2 rounded-[4px] px-2 text-left text-content font-medium text-white-black transition-colors hover:bg-hover-active";
-const RECENT_AGENT_COUNT = 3;
-
-const latestAgentSessionTime = (agent: SidebarChatAgent): number =>
-  Math.max(0, ...(agent.sessions ?? []).map((session) => {
-    const time = new Date(session.updatedAt).getTime();
-    return Number.isNaN(time) ? 0 : time;
-  }));
-
-const filterAgentsByQuery = (agents: SidebarChatAgent[], query: string): SidebarChatAgent[] => {
-  const needle = query.trim().toLowerCase();
-  return needle ? agents.filter((agent) => agent.displayName.toLowerCase().includes(needle)) : agents;
-};
-
-const visibleDropdownAgents = (agents: SidebarChatAgent[], query: string, showAll: boolean): SidebarChatAgent[] => {
-  const sorted = [...agents].sort((a, b) => latestAgentSessionTime(b) - latestAgentSessionTime(a) || a.displayName.localeCompare(b.displayName));
-  const matches = filterAgentsByQuery(sorted, query);
-  return showAll || query.trim() ? matches : matches.slice(0, RECENT_AGENT_COUNT);
-};
 
 
 function MenuRow({ icon: Icon, label, onClick, checked }: { icon: LucideIcon; label: string; onClick: () => void; checked?: boolean }) {
@@ -175,7 +140,6 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
   const chatCleanup = !isFullScreenChat;
   const sessionPagingEnabled = useFlag(HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
   const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
-  const ticketScopeEnabled = useFlag(HTPR_7316_CHAT_SCOPE_TICKET_FLAG);
   const headerMenus = useFlag("htpr-8956-ai-chat-header-menus");
   const keepClosedSwitch = useFlag("htpr-7530-keep-ai-chat-closed");
   const quietTicketOpen = pathname?.startsWith("/detail/");
@@ -196,9 +160,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
     currentAiOption,
     chatWindows: chatWindowControls,
   } = useAiChatContext();
-  const sidebarTitle = sidebarChats?.target.kind === "ai"
-    ? (currentSession?.title) || "AI chat"
-    : sidebarChats?.target.agent.displayName;
+  const sidebarTitle = resolveSidebarTitle(sidebarChats, currentSession?.title);
   const runningIndicator = sidebarChats?.target.kind !== "external-agent" && currentSession && runningSessionIds.includes(currentSession.id)
     ? <Loader2 size={16} className="shrink-0 animate-spin" role="status" aria-label="Chat running" />
     : null;
@@ -206,16 +168,11 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
   const isApple = useDeviceContext();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isOverflowOpen, setIsOverflowOpen] = useState(false);
-  const [isStartingNewSession, setIsStartingNewSession] = useState(false);
-  const isStartingNewSessionRef = useRef(false);
   const [aiChatPinned, setAiChatPinned] = useRecoilState(aiChatPinnedAtom);
   const [keepAiChatClosedLegacy, setKeepAiChatClosedLegacy] = useRecoilState(keepAiChatClosedAtom);
   const openPrefs = useAiChatOpenPreferences();
-  const keepAiChatClosed = openPrefs.enabled ? AI_CHAT_AUTO_OPEN_KEYS.every((key) => !openPrefs.values[key]) : keepAiChatClosedLegacy;
-  const setKeepAiChatClosed = (closed: boolean) => {
-    if (!openPrefs.enabled) setKeepAiChatClosedLegacy(closed);
-    else AI_CHAT_AUTO_OPEN_KEYS.forEach((key) => openPrefs.setPreference(key, closed ? false : AI_CHAT_AUTO_OPEN_DEFAULTS[key]));
-  };
+  const keepAiChatClosed = resolveKeepAiChatClosed(openPrefs, keepAiChatClosedLegacy);
+  const setKeepAiChatClosed = (closed: boolean) => applyKeepAiChatClosed(closed, openPrefs, setKeepAiChatClosedLegacy);
   const [historyQuery, setHistoryQuery] = useState("");
   const [agentViewId, setAgentViewId] = useState<string | null>(null);
   const [showAllAgents, setShowAllAgents] = useState(false);
@@ -267,76 +224,18 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
 
   const talkingAgent = agentsInDropdown && sidebarChats?.target.kind !== "ai" ? sidebarChats?.target.agent : undefined;
   const talkingAgentSessionId = sidebarChats?.target.kind === "native-agent" ? currentSession?.id : talkingAgent?.sessionId;
-  const talkingAgentSessionTitle = talkingAgent
-    ? sidebarChats?.agents.find((agent) => agent.id === talkingAgent.id)?.sessions?.find((session) => session.id === talkingAgentSessionId)?.title
-    : undefined;
+  const talkingAgentSessionTitle = resolveTalkingAgentSessionTitle(sidebarChats, talkingAgent, talkingAgentSessionId);
 
   const resolvedSessionId = sidebarChats?.target.kind === "external-agent" ? sidebarChats.target.agent.sessionId : currentSession?.id;
 
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (dropdownRef.current && !dropdownRef.current.contains(target)) {
-        setIsDropdownOpen(false);
-      }
-      if (overflowRef.current && !overflowRef.current.contains(target)) {
-        setIsOverflowOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  useEffect(() => closeMenusOnOutsidePress(dropdownRef, overflowRef, setIsDropdownOpen, setIsOverflowOpen), []);
 
-  useEffect(() => {
-    if (!isDropdownOpen && !isOverflowOpen) return;
+  useEffect(() => closeMenusOnEscapeKey(isDropdownOpen || isOverflowOpen, agentViewId, setAgentViewId, setIsDropdownOpen, setIsOverflowOpen), [isDropdownOpen, isOverflowOpen, agentViewId]);
 
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (agentViewId) {
-        setAgentViewId(null);
-        return;
-      }
-      setIsDropdownOpen(false);
-      setIsOverflowOpen(false);
-    };
-
-    document.addEventListener("keydown", closeOnEscape, true);
-    return () => document.removeEventListener("keydown", closeOnEscape, true);
-  }, [isDropdownOpen, isOverflowOpen, agentViewId]);
-
-  const handleStartNewSession = async () => {
-    if (isStartingNewSessionRef.current) return;
-    if (chatWindowControls) {
-      const opened = await chatWindowControls.openNewChatWindow();
-      if (!opened && chatWindowControls.atCapacity) toast("Close a chat window to open another chat.");
-      return;
-    }
-    isStartingNewSessionRef.current = true;
-    setIsStartingNewSession(true);
-    try {
-      sidebarChats?.onSelect({ kind: "ai" });
-      await startNewSession();
-      setTimeout(() => {
-        try {
-          editor?.view.dom.focus();
-        } catch {
-        }
-      }, 0);
-    } catch (error) {
-      notifyError(error, { action: "start-ai-chat", fallback: "Couldn't start a new chat. Please try again." });
-    } finally {
-      isStartingNewSessionRef.current = false;
-      setIsStartingNewSession(false);
-    }
-  };
-
-  const handleDeleteSession = (sessionId: string) => {
-    if (window.confirm("Delete this chat?")) {
-      void deleteSession(sessionId);
-    }
-  };
+  const {
+    isStartingNewSession, handleStartNewSession, handleDeleteSession, selectHistoryChat, deleteCurrentChat,
+    togglePinChat, toggleLegacyPinChat, toggleKeepChatClosed, toggleFreeLayout, openFullScreenChat, renameChat, collapseChat,
+  } = useChatHeaderActions({ setIsDropdownOpen, setIsOverflowOpen, setAiChatPinned, setKeepAiChatClosed, setAiChatExplicitOpenAt, setShowAiChatInterface, setAiChatAutoOpenSuppressed, sidebarChats, resolvedSessionId, chatWindowControls, editor, isFullScreenChat, isMbl, isSidebarMode, aiChatPinned, keepAiChatClosed, router, startNewSession, selectSession, deleteSession, togglePopover, minimizeChat, toggleSidebarMode, toggleRenameChatModal });
 
   const renderSessionMenu = (alignmentClass: string) => {
     if (!isDropdownOpen) return null;
@@ -350,23 +249,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
             isActive={chat.id === resolvedSessionId}
             isRunning={runningSessionIds.includes(chat.id)}
             compact={headerMenus}
-            onSelect={() => {
-              setIsDropdownOpen(false);
-              const agent = chat.agentId ? sidebarChats?.agents.find((item) => item.id === chat.agentId) : undefined;
-              if (agent && sidebarChats?.onSelectAgentSession) sidebarChats.onSelectAgentSession(agent, chat.id);
-              else {
-                sidebarChats?.onSelect({ kind: "ai" });
-                if (!isFullScreenChat && chat.id !== resolvedSessionId && chatWindowControls) {
-                  if (chatWindowControls.focusOpenSessionWindow(chat.id)) return;
-                  if (chatWindowControls.atCapacity) {
-                    toast("Close a chat window to open another chat.");
-                    return;
-                  }
-                  if (chatWindowControls.openSessionWindow(chat.id)) return;
-                }
-                selectSession(chat.id);
-              }
-            }}
+            onSelect={() => selectHistoryChat(chat)}
           >
             {isMbl && !(sidebarChats && chat.agentId) && (
               <button
@@ -613,7 +496,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
           <ChatScopeControl
             mobile
             compact
-            ticketScopeEnabled={ticketScopeEnabled}
+            ticketScopeEnabled={true}
             onRestoreFocus={() => editor?.commands.focus("end")}
           />
         )}
@@ -735,81 +618,42 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
                     icon={Pin}
                     label="Pin chat open"
                     checked={aiChatPinned}
-                    onClick={() => {
-                      setAiChatPinned(!aiChatPinned);
-                      if (!aiChatPinned) {
-                        if (keepAiChatClosed) setKeepAiChatClosed(false);
-                        setAiChatExplicitOpenAt(Date.now());
-                        setShowAiChatInterface(true);
-                        setAiChatAutoOpenSuppressed(false);
-                      }
-                      setIsOverflowOpen(false);
-                    }}
+                    onClick={togglePinChat}
                   />
                   {keepClosedSwitch && (
                     <MenuRow
                       icon={PanelRightClose}
                       label="Keep chat closed"
                       checked={keepAiChatClosed}
-                      onClick={() => {
-                        const nextKeepClosed = !keepAiChatClosed;
-                        setKeepAiChatClosed(nextKeepClosed);
-                        setIsOverflowOpen(false);
-                        if (!nextKeepClosed) return;
-                        setAiChatPinned(false);
-                        if (!isFullScreenChat) {
-                          if (!isSidebarMode && !isMbl) minimizeChat();
-                          else togglePopover();
-                        }
-                      }}
+                      onClick={toggleKeepChatClosed}
                     />
                   )}
                   {!isMbl && aiSessionActionsAvailable && allowDocking && (
                     <MenuRow
                       icon={isSidebarMode ? PictureInPicture2 : PanelRight}
                       label={isSidebarMode ? "Floating window" : "Sidebar"}
-                      onClick={() => {
-                        toggleSidebarMode();
-                        setIsOverflowOpen(false);
-                      }}
+                      onClick={toggleFreeLayout}
                     />
                   )}
                   {!isMbl && aiSessionActionsAvailable && (
                     <MenuRow
                       icon={Maximize2}
                       label="Full screen"
-                      onClick={() => {
-                        setIsOverflowOpen(false);
-                        router.push(buildFullScreenChatPath(`${window.location.pathname}${window.location.search}${window.location.hash}`));
-                      }}
+                      onClick={openFullScreenChat}
                     />
                   )}
                   {aiSessionActionsAvailable && (
                     <MenuRow
                       icon={Pencil}
                       label="Rename chat"
-                      onClick={() => {
-                        toggleRenameChatModal();
-                        setIsOverflowOpen(false);
-                      }}
+                      onClick={renameChat}
                     />
                   )}
                   {aiSessionActionsAvailable && (
                     <MenuRow
                       icon={Trash2}
                       label="Delete chat"
-                      onClick={async () => {
-                        setIsOverflowOpen(false);
-                        if (!resolvedSessionId) {
-                          notifyError(new Error("No chat selected yet. Please try again in a moment."), { action: "delete-ai-chat", fallback: "No chat selected yet. Please try again in a moment.", bucket: "user" });
-                          return;
-                        }
-                        try {
-                          await deleteSession(resolvedSessionId);
-                        } catch (error) {
-                          notifyError(error, { action: "delete-ai-chat", fallback: "Couldn't delete this chat. Please try again." });
-                        }
-                      }}
+                      onClick={deleteCurrentChat}
                     />
                   )}
                   {currentSession && aiSessionActionsAvailable && (
@@ -827,16 +671,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
                 type="button"
                 role="menuitem"
                 className="flex w-full items-center gap-2 px-3 py-2 text-left text-content text-white-black hover:bg-active-modal-element transition-colors"
-                onClick={() => {
-                  const nextPinned = !aiChatPinned;
-                  setAiChatPinned(nextPinned);
-                  if (nextPinned) {
-                    setAiChatExplicitOpenAt(Date.now());
-                    setShowAiChatInterface(true);
-                    setAiChatAutoOpenSuppressed(false);
-                  }
-                  setIsOverflowOpen(false);
-                }}
+                onClick={toggleLegacyPinChat}
               >
                 {aiChatPinned ? (
                   <PinOff size={14} className="shrink-0" strokeWidth={1.75} />
@@ -850,10 +685,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
                   type="button"
                   role="menuitem"
                   className="flex w-full items-center gap-2 px-3 py-2 text-left text-content text-white-black hover:bg-active-modal-element transition-colors"
-                  onClick={() => {
-                    toggleSidebarMode();
-                    setIsOverflowOpen(false);
-                  }}
+                  onClick={toggleFreeLayout}
                 >
                   {!isSidebarMode ? (
                     <PanelRight
@@ -882,14 +714,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
                   type="button"
                   role="menuitem"
                   className="flex w-full items-center gap-2 px-3 py-2 text-left text-content text-white-black hover:bg-active-modal-element transition-colors"
-                  onClick={() => {
-                    setIsOverflowOpen(false);
-                    router.push(
-                      buildFullScreenChatPath(
-                        `${window.location.pathname}${window.location.search}${window.location.hash}`
-                      )
-                    );
-                  }}
+                  onClick={openFullScreenChat}
                 >
                   <Maximize2 size={14} className="shrink-0" strokeWidth={1.75} />
                   <span>Open full screen</span>
@@ -899,10 +724,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
                 type="button"
                 role="menuitem"
                 className="flex w-full items-center gap-2 px-3 py-2 text-left text-content text-white-black hover:bg-active-modal-element transition-colors"
-                onClick={() => {
-                  toggleRenameChatModal();
-                  setIsOverflowOpen(false);
-                }}
+                onClick={renameChat}
               >
                 <Pencil size={14} className="shrink-0" strokeWidth={1.75} />
                 <span>
@@ -916,18 +738,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
                 type="button"
                 role="menuitem"
                 className="flex w-full items-center gap-2 px-3 py-2 text-left text-content text-white-black hover:bg-active-modal-element transition-colors"
-                onClick={async () => {
-                  setIsOverflowOpen(false);
-                  if (!resolvedSessionId) {
-                    notifyError(new Error("No chat selected yet. Please try again in a moment."), { action: "delete-ai-chat", fallback: "No chat selected yet. Please try again in a moment.", bucket: "user" });
-                    return;
-                  }
-                  try {
-                    await deleteSession(resolvedSessionId);
-                  } catch (error) {
-                    notifyError(error, { action: "delete-ai-chat", fallback: "Couldn't delete this chat. Please try again." });
-                  }
-                }}
+                onClick={deleteCurrentChat}
               >
                 <Trash2 size={14} className="shrink-0" strokeWidth={1.75} />
                 <span>
@@ -953,9 +764,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
           )}
         </div>
         <button
-          onClick={() =>
-            !isSidebarMode && !isMbl ? minimizeChat() : togglePopover()
-          }
+          onClick={collapseChat}
           aria-label={isMbl || sidebarChats ? "Close AI chat" : undefined}
           className="text-icon-dark-gray hover:text-white-black relative group"
         >

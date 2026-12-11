@@ -33,7 +33,6 @@ import { pageCreationTarget } from "@/lib/pages/commands";
 import { requestPagesIntent, ticketSurface } from "@/lib/pages/intents";
 import { currentPageActionsAtom } from "@/store/currentPageActions";
 import { usePathname, useRouter } from "next/navigation";
-import { HTPR_7309_PAGES_SCREENS_FLAG } from "@/lib/flags/definitions/htpr-7309-pages-screens";
 import { HTPR_7298_STANDALONE_PAGES_FLAG } from "@/lib/flags/definitions/htpr-7298-standalone-pages";
 import { Search } from "lucide-react";
 import { ModalBody } from "reactstrap";
@@ -68,7 +67,6 @@ import { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG } from "@/lib/flags/definitions/htpr
 import { useFlag } from "@/hooks/useFlag";
 import { buildFullScreenChatPath } from "@/lib/aiChatDisplayMode";
 import { INBOX_TRIAGE_PROMPT } from "@/lib/ai/prompts/inboxTriage";
-import { HTPR_7724_BLOCKER_COMMENT_FLAG } from "@/lib/flags/definitions/htpr-7724-blocker-comment";
 import { SettingsScopeTabs } from "../../Settings/SettingsScopeTabs";
 import Tooltip from "@/components/Common/Tooltip";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
@@ -147,15 +145,13 @@ const Commands = (props: Props) => {
   const calendarSettings = useRecoilValue(calendarSettingsAtom);
   const pathname = usePathname();
   const router = useRouter();
-  const pagesEnabled = useFlag(HTPR_7309_PAGES_SCREENS_FLAG);
   const standalonePages = useFlag(HTPR_7298_STANDALONE_PAGES_FLAG);
   const onCalendar = !!pathname?.startsWith("/calendar");
   const onAgentChat = !!pathname?.startsWith("/agents/chat");
   const onMyTasks = !!pathname?.startsWith(myTasksRoute);
   const ticketPrefixEnabled = useFlag(HTPR_6868_TICKET_PREFIX_FLAG);
-  const blockerCommentFlag = useFlag(HTPR_7724_BLOCKER_COMMENT_FLAG);
   let blockerCommentEnabled = false;
-  if (blockerCommentFlag) blockerCommentEnabled = true;
+  blockerCommentEnabled = true;
   const visibility = useThemeVisibility();
   const roundedEnabled = useFlag(HTPR_7328_ROUNDED_THEME_FLAG);
   const graphite2Enabled = useFlag(HTPR_8054_GRAPHITE_2_FLAG);
@@ -214,7 +210,7 @@ const Commands = (props: Props) => {
     return buildPaletteCommands({
       now, boardLayout, calendarSettings, projects, currentProject, frequentlyUsed, contextOptions,
       getCommands, triageInboxEnabled, appShellRailOn, kanbanSelectAllEnabled,
-      selectedTasksFirst, pinCommentActions, pageActions, pagesEnabled, standalonePages, pathname,
+      selectedTasksFirst, pinCommentActions, pageActions, pagesEnabled: true, standalonePages, pathname,
       isMobile, onAgentChat, onCalendar, onMyTasks, showByokApiKeys, hiddenBasetenCommandKey,
       hiddenAlwaysUseCommandKey, hiddenXaiCommandKeys, hiddenGithubCommandKey,
       autoTaskDescriptionsEnabled, isTicketPrefixCommandVisible, hideLeftSidebar,
@@ -232,7 +228,6 @@ const Commands = (props: Props) => {
     getCommands,
     pinCommentActions,
     pageActions,
-    pagesEnabled,
     standalonePages,
     pathname,
     hiddenGithubCommandKey,
@@ -467,7 +462,7 @@ const Commands = (props: Props) => {
         recordHTCCommandUsage(previousUsage, command)
       );
       (document.activeElement as HTMLElement).blur();
-      if (pagesEnabled && standalonePages && ["gotoPages", "newPage", "linkPage", "linkPageTicket"].includes(command.key)) {
+      if ((standalonePages) && ["gotoPages", "newPage", "linkPage", "linkPageTicket"].includes(command.key)) {
         resetShowCommands();
         const navigate = async (href: string) => {
           if (currentPageActions && pathname === `/page/${currentPageActions.publicId}`) await currentPageActions.beforeNavigate?.();

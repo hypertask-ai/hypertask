@@ -1,23 +1,16 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const Module = require("node:module");
-const ts = require("typescript");
-
-const root = path.resolve(__dirname, "..");
-const file = path.join(root, "src/lib/mcp/operations/tasks/create/operation.ts");
-const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(root, "src") } });
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function loadPost({ flagOn, knownLabelIds }) {
-  const source = fs.readFileSync(file, "utf8");
-  const js = ts.transpileModule(source, {
-    compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-  }).outputText;
   let created = 0;
   let createdLabels;
   const json = (body, init) => ({ body, status: init && init.status });
   const stubs = {
+    "@/lib/planLimits": {
+      isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {},
+      assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {},
+    },
     "@/lib/agents/writing": require("./task-route-loader.cjs").load("src/lib/agents/writing.ts", {}),
     "@/lib/agents/writingEnforcement": require("./helpers/stub-map.cjs").enforcementFor(require("./task-route-loader.cjs").load("src/lib/agents/writing.ts", {})),
     "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (html) => html },
@@ -77,22 +70,8 @@ function loadPost({ flagOn, knownLabelIds }) {
     },
     "next/server": { NextResponse: { json } },
   };
-  const m = new Module(file, module);
-  m.filename = file;
-  m.paths = Module._nodeModulePaths(path.dirname(file));
-  const originalLoad = Module._load;
-  Module._load = function (request, parent, isMain) {
-    if (request === "@/lib/planLimits") return { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {} };
-    if (request in stubs) return stubs[request];
-    if (request.startsWith("@/")) return jiti(path.join(root, "src", request.slice(2)));
-    return originalLoad.call(this, request, parent, isMain);
-  };
-  try {
-    m._compile(js, file);
-  } finally {
-    Module._load = originalLoad;
-  }
-  return { POST: m.exports.POST, created: () => created, createdLabels: () => createdLabels };
+  const { POST } = loadModule("src/lib/mcp/operations/tasks/create/operation.ts", stubs);
+  return { POST, created: () => created, createdLabels: () => createdLabels };
 }
 
 const request = (labels) => ({ body: { labels }, headers: { get: () => null } });

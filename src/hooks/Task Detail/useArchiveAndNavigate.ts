@@ -11,7 +11,6 @@ import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import useHypertasksNavigate from '../MultiPages/Route/useHypertasksNavigate';
 import { useSearchParams } from 'next/navigation';
 import { useFlag } from '@/hooks/useFlag';
-import { HTPR_7840_BLOCKED_INBOX_ARCHIVE_FLAG } from '@/lib/flags/definitions/htpr-7840-blocked-inbox-archive';
 import { HTPR_7311_DECISION_COMMENT_LINK_FLAG } from "@/lib/flags/keys";
 import { withDecisionCommentAnchor } from '@/lib/inboxDecisions';
 import { inboxDataQueryKey } from '../Inbox/useGetNotifications';
@@ -25,7 +24,6 @@ import {
 
 const useArchiveAndNavigate = () => {
   const decisionCommentLinkEnabled = useFlag(HTPR_7311_DECISION_COMMENT_LINK_FLAG);
-  const blockedInboxArchive = useFlag(HTPR_7840_BLOCKED_INBOX_ARCHIVE_FLAG);
   const queryClient = useQueryClient();
   const { undoAction} = useUndoContext();
   const _mbl = useContext(MobileViewContext);
@@ -56,7 +54,7 @@ const navigateToNextTask = (archiveNotification?:boolean,shouldNavigate?:boolean
         queryClient.getQueryData<INotificationsFromTQ>(inboxDataQueryKey(currentUser.id))?.notifications,
         currentTask,
         currentUser.id,
-        blockedInboxArchive,
+        true,
       ) ?? (currentTask?._count?.notifications ? currentTask?.notifications?.[0] : undefined)
     : currentTask?.notifications&&currentTask?.notifications[0]
   const missingInboxTarget = activeInboxFlow && indexOf === -1 && tasksPlayList

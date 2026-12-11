@@ -15,12 +15,13 @@
 - `ai-inbox-triage-command` AI inbox triage command.
 - `blocker-list-api` Blocker list API.
 - `agent-inbox` Open `/inbox/agent/<agentId>` for an agent on your account. The browser title is the agent display name followed by Inbox. The screen lists that agent's inbox. An unknown agent returns you to `/inbox`. A missing sign-in cookie goes to `/login`.
-- `reminders-list` Open `/reminders` while signed in. The heading is Reminders. Each row shows the task owner, the board, the title, the ticket number, and Remind me with the relative time. Click or Enter opens the ticket. The check control, tooltip Remind now, or E sends that reminder into the inbox. The toast says Please check your inbox!
+- `reminders-list` Open `/reminders` while signed in. The heading is Reminders. Each row shows the task owner, the board, the title, the ticket number, and Remind me with the relative time. Click or Enter opens the ticket. The check control, tooltip Remind now, or E sends that reminder into the inbox. The toast says Please check your inbox! The sweep skips reminders whose task is Deleted (`src/pages/api/queues/sweep.ts`; `htpr-9896-skip-deleted-reminders` retired in Bulk Sweep 17; always on).
 - `inbox-decisions` With `htpr-7092-decisions` on, Inbox shows a Decisions split. It lists visible mentions whose comment has a line starting with `Question:`. A later comment you write yourself removes that ticket. A comment from an agent does not. Each board also shows a Decisions view for tickets in UX Sign-off, or in a column named with your name and then Review. Flag off hides the split and the view.
-- `inbox-selected-count` With `htpr-7111-inbox-selected-count` on, the inbox header shows the selected count beside the bulk archive button. The text is the number, then selected. It appears only when at least one row is selected. Flag off hides the label.
+- `inbox-selected-count` The inbox header shows the selected count beside the bulk archive button. The text is the number, then selected. It appears only when at least one row is selected (flag retired in Bulk Sweep 16; always on).
 - `task-waiting-on` With `htpr-7723-task-waiting-on` on, an agent can set or clear Blocked by person. The write is POST `/api/mcp/tasks/waiting-on` with a board-member `userId`. Send `userId` null to clear. The CLI door is `task waiting-on`. Flag off returns 404 for that agent write. The in-app Blocked by person modal still saves.
 - `agent-clear-blocker` An agent that clears a blocker comment must send a reason. The ticket note names who cleared the blocker and includes the reason. That clear removes the ticket from the asked person's Decisions list (flag retired; always on).
-- `inbox-row-fill` With `htpr-8264-inbox-row-fill` on, a desktop inbox row gives the sender a fixed 180px column and the ticket number a fixed 72px slot. The preview fills the space before the task chips. It joins the leading comment or the reason, the latest human comment when that text differs, and the description when it differs from the title. The joiner is a middle dot. A reason with no other text can show `No comments or description yet`. Flag off restores the previous widths and one preview line.
+- `inbox-row-fill` A desktop inbox row gives the sender a fixed 180px column and the ticket number a fixed 72px slot. The preview fills the space before the task chips. It joins the leading comment or the reason, the latest human comment when that text differs, and the description when it differs from the title. The joiner is a middle dot. A reason with no other text can show `No comments or description yet` (flag retired in Bulk Sweep 16; always on).
+- `phone-layout-width` A phone whose page could zoom out past 768px gets the phone layout instead of the desktop chat sidebar (`src/components/notifications/NotificationRow.tsx`, `htpr-7308-phone-layout-width` retired in Bulk Sweep 16; always on).
 - `agent-waiting-person` A ticket can wait on one board-member agent. Send `agentId` on POST `/api/mcp/tasks/waiting-on` or POST `/api/tasks/waiting-on`. Do not also send a person. The agent sees the ticket in Blocked by you and in GET `/api/mcp/inbox/list?waiting_on=me`. The task field shows the agent display name (flag retired; always on).
 - `inbox-main-landmark` `/inbox` exposes one main landmark, with a visually hidden h1 reading Inbox above the split tabs. The page shell is `src/app/inbox/page.tsx`.
 - `sticky-inbox-splits` Desktop inbox split tabs stay pinned at the top of the list. Rows scroll underneath. After the list moves, a thin line shows under the tabs.
@@ -45,14 +46,14 @@ Ctrl+K, then **Clear inbox to zero**, opens the sheet titled **Get to Inbox Zero
 
 ### Quiet agent moves and description edits
 
-With `htpr-8143-quiet-agent-updates` on for the recipient, move and edit a
-sandbox ticket using an agent. Neither operation creates a human inbox row,
-push or move email; both remain in ticket history. Human moves and description
-edits, agent questions/QA/done comments, due dates and archive events keep their
-existing delivery. Check mixed recipients: an enabled recipient must not silence
-someone whose flag is off. With the flag off, agent moves and edits notify as
-before. Do not clear existing inbox items as part of this check. Record the
-24-hour inflow comparison separately from immediate delivery proof.
+Move and edit a sandbox ticket using an agent. Neither operation creates a
+human inbox row, push or move email; both remain in ticket history
+(`src/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove.ts`;
+`htpr-8143-quiet-agent-updates` retired in Bulk Sweep 17; always on). Human
+moves and description edits, agent questions/QA/done comments, due dates and
+archive events keep their existing delivery. Do not clear existing inbox items
+as part of this check. Record the 24-hour inflow comparison separately from
+immediate delivery proof.
 
 ## Driving it with agent-browser
 
@@ -94,14 +95,13 @@ Turn the flag off and confirm the split and the tab are gone.
 
 ### Selected count
 
-Turn `htpr-7111-inbox-selected-count` on. Select two inbox rows.
+Select two inbox rows.
 Confirm the header reads `2 selected` beside bulk archive. Clear the selection and confirm the label goes away.
 
 ### Waiting on a person or an agent
 
 With `htpr-7723-task-waiting-on` on, POST `/api/mcp/tasks/waiting-on` as an agent with a member `userId`.
-Setting or clearing a blocker comment also needs `htpr-7724-blocker-comment`
-(Everyone); with it off the write answers 404.
+Setting or clearing a blocker comment is always on: `src/components/useCommandsState.ts` keeps the BlockerComment command without a flag gate.
 Confirm the ticket shows Blocked by that person. POST `userId` null and confirm the clear.
 With the flag off, the same agent write returns 404. The in-app modal still saves.
 POST an accepted board-member `agentId` and no person.
@@ -118,10 +118,8 @@ Omit the reason and confirm the write is refused.
 
 ### Row layout
 
-On a desktop inbox, turn `htpr-8264-inbox-row-fill` on.
-Confirm the sender column is 180px, the ticket number slot is 72px and the preview fills the space before the chips.
+On a desktop inbox, confirm the sender column is 180px, the ticket number slot is 72px and the preview fills the space before the chips.
 The preview parts are separated by a middle dot.
-Turn it off and confirm the older row returns.
 
 ### Sticky splits and overflow
 
@@ -188,8 +186,7 @@ The PR check runs on a disposable loopback app, and the live script on QA Sandbo
 
 ### Blocked by you bulk archive
 
-With `htpr-7970-bulk-blocked-inbox` and `htpr-7840-blocked-inbox-archive`
-on, select several blocked rows using the existing checkboxes, then archive.
+With `htpr-7970-bulk-blocked-inbox` on, select several blocked rows using the existing checkboxes, then archive.
 Also test Select all with 20 blocked rows. They must disappear immediately and
 stay gone after reload. Undo must restore them without clearing the blocker.
 Test a mixed selection containing a real notification and a blocked row for the

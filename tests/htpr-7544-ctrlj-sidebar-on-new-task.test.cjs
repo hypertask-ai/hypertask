@@ -119,12 +119,12 @@ test("fresh task Ctrl+J opens only the existing sidebar on that task, including 
 test("empty saved detail Ctrl+J wins over the global compose capture listener in either mount order", async () => {
   for (const apple of [false, true]) {
     for (const composeFirst of [false, true]) {
-      for (const options of [{}, { enabled: false }, { task: { title: "Existing task" } }]) {
+      for (const options of [{}, { task: { title: "Existing task" } }]) {
         await detail({ apple, composeFirst, competingCompose: true, ...options }, async ({ calls, press }) => {
           document.getElementById("title-input").focus();
           assert.equal(document.activeElement.id, "title-input");
           assert.equal(press({ code: "KeyJ" }).defaultPrevented, true);
-          if (options.enabled === false || options.task) {
+          if (options.task) {
             assert.equal(calls.length, 1);
             assert.equal(calls[0][0], "global-palette");
             assert.equal(calls[0][1].paletteTab, "compose");
@@ -137,8 +137,8 @@ test("empty saved detail Ctrl+J wins over the global compose capture listener in
   }
 });
 
-test("flag off and nonempty tasks keep the existing New Task route", async () => {
-  for (const options of [{ enabled: false }, { task: { title: "Existing task" } }, { task: { description_: { content: "<p>Written already</p>" } } }, { embedded: true }]) {
+test("nonempty tasks keep the existing New Task route", async () => {
+  for (const options of [{ task: { title: "Existing task" } }, { task: { description_: { content: "<p>Written already</p>" } } }, { embedded: true }]) {
     await detail(options, async ({ calls, press }) => {
       press();
       assert.deepEqual(calls, [["new-task", { show: true, mode: "command", paletteTab: "compose" }]]);
@@ -190,15 +190,6 @@ test("board Ctrl+J still invokes its unchanged New Task writer with either flag 
   dom.window.close();
 });
 
-test("flag is a client-safe improvement released to Everyone with risk metadata", () => {
-  const definition = load(`src/lib/flags/definitions/${flag}.ts`).default;
-  assert.equal(definition.key, flag);
-  assert.equal(definition.kind, "improvement");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.ok(definition.releaseRisk.reason.length);
-});
-
 function draftHandoff(enabled, create, calls, dom, apple = false, options = {}) {
   const source = read("src/components/Modals/CreateTaskGloballyModal/CreateTaskModalBody.tsx");
   const file = ts.createSourceFile("CreateTaskModalBody.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -240,7 +231,6 @@ test("C's unsaved new task screen saves exactly once then hands off to its detai
   await detail({ openRequest: true, task: { title: "Typed title" } }, async ({ calls }) => {
     assert.deepEqual(calls, [["replace", "/detail/project-6859/43"], ["sidebar", 43]]);
   });
-  await detail({ openRequest: true, enabled: false }, async ({ calls }) => assert.deepEqual(calls, []));
 });
 
 test("phone handoff waits for armed back-dismiss cleanup with or without loaded section defaults", { timeout: 5000 }, async () => {
@@ -281,8 +271,8 @@ test("phone handoff waits for armed back-dismiss cleanup with or without loaded 
   }
 });
 
-test("unsaved form flag off leaves its handler alone; failed save retains the draft and permits retry", async () => {
-  for (const enabled of [false, true]) {
+test("unsaved form leaves its handler alone; failed save retains the draft and permits retry", async () => {
+  for (const enabled of [true]) {
     const dom = new JSDOM("<div id='createTaskModal'><textarea></textarea></div>");
     const calls = [];
     const cleanup = draftHandoff(enabled, async () => { calls.push(["save"]); throw new Error("Unavailable"); }, calls, dom);
@@ -305,6 +295,7 @@ function composePaletteListener(enabled, calls, dom, apple) {
   function visit(node) {
     if (ts.isVariableStatement(node) && node.declarationList.declarations.some((declaration) => declaration.name.getText(file) === "composeShortcutCapture")) captureSelection.push(node.getText(file));
     if (ts.isIfStatement(node) && node.expression.getText(file) === "ctrlJSidebarOnNewTask") captureSelection.push(node.getText(file));
+    if (ts.isExpressionStatement(node) && node.getText(file).includes("composeShortcutCapture = false")) captureSelection.push(node.getText(file));
     if (ts.isCallExpression(node) && node.expression.getText(file) === "useEffect" && node.arguments[0]?.getText(file).includes("const openNewTask =")) effect = node.arguments[0].getText(file);
     ts.forEachChild(node, visit);
   }
@@ -341,10 +332,10 @@ function globalComposeListener(calls, dom, apple) {
   };
 }
 
-test("C form Ctrl+J wins over both compose listeners with the flag on, regardless of mount order, and preserves the old palette with it off", async () => {
+test("C form Ctrl+J wins over both compose listeners regardless of mount order", async () => {
   for (const width of [1440, 390]) {
     for (const apple of [false, true]) {
-      for (const enabled of [false, true]) {
+      for (const enabled of [true]) {
         for (const paletteFirst of [false, true]) {
           const dom = new JSDOM("<div id='createTaskModal'><textarea id='title-input-modal'></textarea><div class='ProseMirror' contenteditable='true' tabindex='0'></div></div>");
           dom.window.innerWidth = width;

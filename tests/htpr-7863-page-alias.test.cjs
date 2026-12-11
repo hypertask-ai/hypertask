@@ -1,11 +1,10 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const path = require('node:path')
 const { z } = require('zod')
-const root = path.resolve(__dirname, '..')
+const { loadModule } = require('./helpers/loadModule.cjs')
+const stubs = {}
 const stubModule = (file, exports) => {
-  const filename = path.join(root, file)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
+  stubs[`@/${file.replace(/^src\//, '').replace(/\.ts$/, '')}`] = exports
 }
 stubModule('src/lib/prisma.ts', { __esModule: true, default: {
   featureFlag: { findUnique: async () => null },
@@ -17,8 +16,7 @@ stubModule('src/lib/mcp/auth.ts', {
   validateMcpAuth: async () => ({ user: { id: 985 }, agentId: null }),
 })
 stubModule('src/lib/telemetry/mcpSseAnalytics.ts', { recordLegacyMcpRequest: () => {} })
-const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false })
-const load = (file) => jiti(path.join(root, file))
+const load = (file) => loadModule(file, stubs, { cache: new Map() })
 const { selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
 const { executeToolResult } = load('src/lib/mcp-server/tool-response.ts')
 

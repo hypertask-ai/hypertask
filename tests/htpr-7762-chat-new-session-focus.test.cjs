@@ -82,8 +82,6 @@ function fullScreenNewChat(chat, { sessions = [], activeSession } = {}) {
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/lib/ai/composeIntroTaskId": { composeIntroTaskId: () => undefined },
     "@/lib/flags/keys": {},
-    "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer": { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG: "htpr-8824-ai-chat-one-composer" },
-    "@/lib/flags/definitions/htpr-9079-older-rail-folded": { HTPR_9079_OLDER_RAIL_FOLDED_FLAG: "htpr-9079-older-rail-folded" },
     "@/lib/aiChat/railSectionFold": require("./helpers/loadModule.cjs").loadModule("src/lib/aiChat/railSectionFold.ts"),
     "@/hooks/MultiPages/AIChat/useChatShortcuts": { useChatShortcuts: () => ({ enabled: false }) },
     "@/lib/aiChat/chatShortcuts": { chatShortcutHint: () => "" },

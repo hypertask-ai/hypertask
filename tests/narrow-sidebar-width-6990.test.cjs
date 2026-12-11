@@ -6,9 +6,9 @@ const React = require("react");
 const { renderToString } = require("react-dom/server");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
 const { chromium } = require("@playwright/test");
 const { compile } = require("@tailwindcss/node");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const noop = () => null;
 
@@ -24,17 +24,7 @@ function frame(mobile = false, pathname = "/detail/project-15/6990") {
     "@/lib/flags/definitions/htpr-8038-chat-opener-ready": { HTPR_8038_CHAT_OPENER_READY_FLAG: "htpr-8038-chat-opener-ready" },
     "@/lib/flags/definitions/htpr-7622-ai-settings": { HTPR_7622_AI_SETTINGS_FLAG: "htpr-7622-ai-settings" },
   };
-  const source = fs.readFileSync(path.join(root, "src/components/AI_CHAT/AI_Chat_Closed_Layout.tsx"), "utf8");
-  const js = ts.transpileModule(source, {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  const exports = {};
-  new Function("require", "exports", js)((name) => {
-    if (name === "react/jsx-runtime") return require(name);
-    assert.ok(name in dependencies, `Unexpected dependency ${name}`);
-    return dependencies[name];
-  }, exports);
-  return exports.default;
+  return loadModule("src/components/AI_CHAT/AI_Chat_Closed_Layout.tsx", dependencies).default;
 }
 
 function workspace(Frame, width = 420, panels) {

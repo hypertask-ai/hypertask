@@ -1,28 +1,24 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
 const test = require("node:test");
-const ts = require("typescript");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
 const clsx = require("clsx");
 const { twMerge } = require("tailwind-merge");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 const rowPath = "src/components/notifications/NotificationRow.tsx";
 
-function createFixture(source = fs.readFileSync(path.join(root, rowPath), "utf8"), rowFill = false) {
-  const cache = new Map();
+function createFixture() {
   const { window } = new JSDOM("");
   const empty = () => null;
   const tooltips = [];
   const mocks = {
     "@/lib/firstScreen/SurfaceContext": { useFirstScreenSurface: () => null },
     "../Common/Tooltip": { __esModule: true, default: (props) => { tooltips.push(props); return null; } },
+    "../Common/UserAvatar": { __esModule: true, default: empty },
     "@/utils/undoActions/helperFuncs": { cn: (...args) => twMerge(clsx(args)) },
-    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-8264-inbox-row-fill" && rowFill },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/nativeAgent/agentMessageEnvelope": { decodeAgentMessage: (text) => text },
     "@/utils/helperFunctions/helperFunctions": {
       convertToPlain: (html) => { const el = window.document.createElement("div"); el.innerHTML = html; return el.textContent; },
@@ -33,32 +29,11 @@ function createFixture(source = fs.readFileSync(path.join(root, rowPath), "utf8"
     "@/lib/contexts/Inbox/BulkSelectionContext": { useBulkSelectionContext: () => ({ selectedNotifications: [] }) },
     "next/navigation": { useRouter: () => ({ refresh() {} }) },
   };
-  function load(file) {
-    if (cache.has(file)) return cache.get(file).exports;
-    const compiledModule = { exports: {} };
-    cache.set(file, compiledModule);
-    const text = file === path.join(root, rowPath) ? source : fs.readFileSync(file, "utf8");
-    const code = ts.transpileModule(text, {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
-      fileName: file,
-    }).outputText;
-    const localRequire = (id) => {
-      if (mocks[id]) return mocks[id];
-      if (/Tooltip$|UserAvatar$|RemindMeComponent$/.test(id)) return { __esModule: true, default: empty };
-      if (id.startsWith("@/") || id.startsWith(".")) {
-        const base = id.startsWith("@/") ? path.join(root, "src", id.slice(2)) : path.resolve(path.dirname(file), id);
-        const resolved = [base + ".tsx", base + ".ts", path.join(base, "index.tsx"), path.join(base, "index.ts")].find(fs.existsSync);
-        assert.ok(resolved, `resolve ${id}`);
-        return load(resolved);
-      }
-      return require(id);
-    };
-    vm.runInNewContext(code, { module: compiledModule, exports: compiledModule.exports, require: localRequire, React, window, document: window.document, DOMParser: window.DOMParser, console }, { filename: file });
-    return compiledModule.exports;
-  }
-  const Row = load(path.join(root, rowPath)).default;
-  const { NotificationProvider } = load(path.join(root, "src/lib/contexts/NotificationContext.tsx"));
-  const Checkbox = load(path.join(root, "src/components/Common/selection-checkbox.tsx")).default;
+  const cache = new Map();
+  const options = { cache, globals: { window, document: window.document, DOMParser: window.DOMParser, console } };
+  const Row = loadModule(rowPath, mocks, options).default;
+  const { NotificationProvider } = loadModule("src/lib/contexts/NotificationContext.tsx", mocks, options);
+  const Checkbox = loadModule("src/components/Common/selection-checkbox.tsx", mocks, options).default;
   const notification = {
     id: 6883, type: "Comment", userId: 1, seen: true,
     createdAt: new Date(Date.now() - 7 * 60 * 1000),
@@ -85,11 +60,11 @@ function createFixture(source = fs.readFileSync(path.join(root, rowPath), "utf8"
 module.exports = { createFixture, rowPath };
 
 if (require.main === module) {
-  const fixture = createFixture(process.env.INBOX_ROW_SOURCE ? fs.readFileSync(process.env.INBOX_ROW_SOURCE, "utf8") : undefined);
+  const fixture = createFixture();
   const row = (options) => new JSDOM(fixture.render(options)).window.document.querySelector("#inbox-6883");
-  for (const enabled of [false, true]) {
-    test(`notification row keeps its inset and flag-controlled rounding (${enabled})`, () => {
-      const rendered = new JSDOM(createFixture(undefined, enabled).render()).window.document.querySelector("#inbox-6883");
+  for (const enabled of [true]) {
+    test("notification row keeps its inset and filled rounding", () => {
+      const rendered = new JSDOM(createFixture(enabled).render()).window.document.querySelector("#inbox-6883");
       assert.ok(rendered.classList.contains("px-[20px]"));
       assert.ok(rendered.classList.contains("md:px-0"));
       assert.ok(rendered.classList.contains(enabled ? "rounded-[4px]" : "rounded-md"));

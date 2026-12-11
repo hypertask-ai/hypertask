@@ -90,10 +90,6 @@ async function openInbox(page: Page, top: Item) {
 
 test('inbox cycle: notification rows have 4px corners', async ({ page }) => {
   await openInbox(page, items[0])
-  const flagsResponse = await page.request.get('/api/flags')
-  expect(flagsResponse.ok()).toBe(true)
-  const { flags } = await flagsResponse.json() as { flags: Record<string, boolean> }
-  expect(flags['htpr-8264-inbox-row-fill']).toBe(true)
   await expect(page.locator('div[id^="inbox-"]').filter({ hasText: items[0].title })).toHaveCSS('border-radius', '4px')
 })
 

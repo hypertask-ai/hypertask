@@ -1,14 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const { createJiti } = require("jiti");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-let loads = 0;
-
+const stubs = {};
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubs[`@/${relativePath.replace(/^src\//, "").replace(/\.ts$/, "")}`] = exports;
 }
 
 function loadHello(agentLookups, options = {}) {
@@ -41,13 +37,7 @@ function loadHello(agentLookups, options = {}) {
     validateMcpAuth: async () => null,
   });
   stubModule("src/utils/controllers/projects/getAllIncludes.ts", { getProjectListingWhere: (userId, agentId) => ({ teamId: { not: null }, members: { some: { agentId, agent: { userId, revokedAt: null } } } }) });
-  delete require.cache[path.join(root, "src/lib/mcp/hello/getHelloPayload.ts")];
-  delete require.cache[path.join(root, "src/lib/mcp/agents/scopes.ts")];
-  const jiti = createJiti(path.join(root, `tests/htpr-7519-hello-loader-${++loads}.cjs`), {
-    alias: { "@": path.join(root, "src") },
-    interopDefault: true,
-  });
-  return jiti(path.join(root, "src/lib/mcp/hello/getHelloPayload.ts"));
+  return loadModule("src/lib/mcp/hello/getHelloPayload.ts", stubs, { cache: new Map() });
 }
 
 const user = { id: 6, displayName: "Maria Lopez", email: "m@example.test" };

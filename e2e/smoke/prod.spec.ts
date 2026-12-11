@@ -1,10 +1,11 @@
-import { test, expect } from './lib/appReady'
+import { test, expect, waitForAppReady } from './lib/appReady'
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
 import { errorPageHeading } from './lib/errorPage'
 import { withRealtime } from './lib/realtime'
 import { tieredId } from './lib/tier'
+import { createShareLink, createTask, deleteTask } from './lib/api'
 import { BOARD_DISPLAY_COOKIE, parseBoardDisplay } from '../../src/lib/firstScreen/boardDisplay'
 
 const PREFLIGHT_FILE = path.join(__dirname, '.state', 'preflight.json')
@@ -417,6 +418,42 @@ test('error-screen check catches real error pages and ignores quoted error text'
   expect(await errorPageHeading(page)).toBeUndefined()
 })
 
+test('open public task share signed out', { tag: ['@id:public-task-share'] }, async ({ page, browser }, testInfo) => {
+  const boardId = Number(new URL(process.env.SMOKE_BOARD_PATH!, 'http://localhost').searchParams.get('id'))
+  expect(boardId, 'SMOKE_BOARD_PATH carries no board id').toBeGreaterThan(0)
+  const userId = z.object({ id: z.number().int().positive() }).parse(await (await page.request.get('/api/users/getById')).json()).id
+  const title = `Public share ${testInfo.project.name} ${Date.now()}`
+  const created = await createTask(page.request, { title, projectId: boardId, userId })
+  const guestContext = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+    viewport: page.viewportSize() ?? undefined,
+  })
+  try {
+    const sharePath = await createShareLink(page.request, { taskId: created.id, projectId: boardId })
+    const guest = await guestContext.newPage()
+    const crashes: string[] = []
+    guest.on('pageerror', (error) => crashes.push(`pageerror: ${error.message}`))
+    guest.on('console', (message) => {
+      if (message.type() !== 'error') return
+      const text = message.text()
+      if (/Root page error|must be used within/.test(text)) crashes.push(`console: ${text}`)
+    })
+
+    const response = await guest.goto(withRealtime(sharePath), { waitUntil: 'load' })
+    expect(response?.status(), `signed-out share answered HTTP ${response?.status()}`).toBeLessThan(400)
+    await waitForAppReady(guest)
+    await expect(guest.locator('#title-input'), 'signed-out share did not render the shared task title').toHaveValue(title, { timeout: 15_000 })
+    await expect(guest.getByText('Sign up or Login', { exact: true }), 'signed-out share lost its sign-up action').toBeVisible({ timeout: 15_000 })
+    expect(await errorPageHeading(guest), 'signed-out share rendered an error page').toBeUndefined()
+    expect(crashes, `signed-out share crashed: ${crashes[0] ?? 'no detail'}`).toHaveLength(0)
+  } finally {
+    await guestContext.close()
+    await deleteTask(page.request, created.id).catch((error) => {
+      console.warn(`[public-share] cleanup could not delete task ${created.id}: ${error instanceof Error ? error.message : error}`)
+    })
+  }
+})
+
 function isBotChallenge(response: import('@playwright/test').Response | null): boolean {
   return response?.headers()['x-vercel-mitigated'] === 'challenge'
 }
@@ -588,7 +625,7 @@ test('Pages list creates a document, links a ticket, persists, unlinks and separ
   test.skip(!process.env.BROWSER_SMOKE_PR, 'Writes only to disposable PR fixtures')
   const stateFile = process.env.BROWSER_SMOKE_STATE_FILE || 'e2e/smoke/.state/smoke-state.json'
   const fixture = JSON.parse(readFileSync(path.join(path.dirname(stateFile), 'card-fixture.json'), 'utf8'))
-  test.skip(!fixture.flags['htpr-7298-standalone-pages'] || !fixture.flags['htpr-7309-pages-screens'], 'Pages screens are off in this flag mode')
+  test.skip(!fixture.flags['htpr-7298-standalone-pages'], 'Pages screens are off in this flag mode')
   const pageFixture = fixture.pages[testInfo.project.name]
   const boardId = pageFixture.projectId
   const title = `Pages smoke ${testInfo.project.name} ${Date.now()}`
@@ -675,37 +712,26 @@ test('Pages list creates a document, links a ticket, persists, unlinks and separ
 test('column heading stays above scrolled cards', { tag: ['@id:kanban-sticky-header'] }, async ({ page }, testInfo) => {
   test.skip(!process.env.BROWSER_SMOKE_PR || testInfo.project.name !== 'Desktop', 'isolated desktop PR fixture only')
   await page.setViewportSize({ width: 1440, height: 900 })
-  let enabled = false
-  await page.route('**/api/flags', async route => {
-    const response = await route.fetch()
-    const body = await response.json()
-    await route.fulfill({ response, json: { ...body, flags: { ...body.flags, 'htpr-8628-kanban-sticky-header': enabled } } })
+  await page.goto(withRealtime(process.env.SMOKE_BOARD_PATH!), { waitUntil: 'load' })
+  const column = page.locator('[data-title]').filter({ has: page.locator('.kanban-task-card') }).first()
+  await expect(column.locator('.kanban-task-card').first()).toBeVisible()
+  const heading = column.locator('.task-detail-heading-tag')
+  await expect(heading).toHaveAttribute('data-sticky-header-fix', '')
+  const result = await column.evaluate(async element => {
+    const title = element.querySelector<HTMLElement>('.kanban-column-title')!
+    const card = element.querySelector<HTMLElement>('.kanban-task-card')!
+    element.style.maxHeight = '75px'
+    element.scrollTop = card.getBoundingClientRect().top - title.getBoundingClientRect().top + 5
+    await new Promise(requestAnimationFrame)
+    const rect = title.getBoundingClientRect()
+    const stack = document.elementsFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+    return {
+      scrolled: element.scrollTop > 0,
+      cardOverlaps: stack.some(item => item === card || card.contains(item)),
+      titleOnTop: title.contains(stack[0]),
+    }
   })
-  for (enabled of [false, true]) {
-    const flagsResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/flags' && response.ok())
-    await page.goto(withRealtime(process.env.SMOKE_BOARD_PATH!), { waitUntil: 'load' })
-    expect((await (await flagsResponse).json()).flags['htpr-8628-kanban-sticky-header']).toBe(enabled)
-    const column = page.locator('[data-title]').filter({ has: page.locator('.kanban-task-card') }).first()
-    await expect(column.locator('.kanban-task-card').first()).toBeVisible()
-    const heading = column.locator('.task-detail-heading-tag')
-    if (enabled) await expect(heading).toHaveAttribute('data-sticky-header-fix', '')
-    else await expect(heading).not.toHaveAttribute('data-sticky-header-fix')
-    const result = await column.evaluate(async element => {
-      const title = element.querySelector<HTMLElement>('.kanban-column-title')!
-      const card = element.querySelector<HTMLElement>('.kanban-task-card')!
-      element.style.maxHeight = '75px'
-      element.scrollTop = card.getBoundingClientRect().top - title.getBoundingClientRect().top + 5
-      await new Promise(requestAnimationFrame)
-      const rect = title.getBoundingClientRect()
-      const stack = document.elementsFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
-      return {
-        scrolled: element.scrollTop > 0,
-        cardOverlaps: stack.some(item => item === card || card.contains(item)),
-        titleOnTop: title.contains(stack[0]),
-      }
-    })
-    expect(result.scrolled).toBe(true)
-    expect(result.cardOverlaps).toBe(true)
-    expect(result.titleOnTop).toBe(enabled)
-  }
+  expect(result.scrolled).toBe(true)
+  expect(result.cardOverlaps).toBe(true)
+  expect(result.titleOnTop).toBe(true)
 })

@@ -32,8 +32,6 @@ import { getBulkTaskCommands } from "@/components/Modals/commands/HTC/navigation
 import { useMyTasksBulkSelectionOptional } from "@/lib/contexts/MyTasks/BulkSelectionContext";
 import { MIXED_BOARD_MESSAGE, sharedProjectId } from "@/lib/myTasksBulkSelection";
 import { taskTemplatePickerForProject, type TaskTemplatePickerState } from "@/lib/taskTemplatePrefill";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7724_BLOCKER_COMMENT_FLAG } from "@/lib/flags/definitions/htpr-7724-blocker-comment";
 import { useTaskProjectFallback } from "@/lib/keyboard/taskProjectFallback";
 import type { IHTCProps } from "./commandTypes";
 
@@ -47,7 +45,6 @@ export function useCommandsState(context: Context) {
   } = context;
 
   const queryClient = useQueryClient();
-  const blockerCommentEnabled = useFlag(HTPR_7724_BLOCKER_COMMENT_FLAG);
   const myTasksViewsEnabled = true;
   const myTasksSnoozeEnabled = true;
   const activeSectionId = useRecoilValue(activeSectionIdAtom);
@@ -107,7 +104,7 @@ export function useCommandsState(context: Context) {
         ...contextOptions,
         commentOptions: contextOptions.commentOptions && {
           ...contextOptions.commentOptions,
-          blockerCommentEnabled: blockerCommentEnabled && contextOptions.commentOptions.blockerCommentEnabled,
+          blockerCommentEnabled: contextOptions.commentOptions.blockerCommentEnabled,
         },
       };
 

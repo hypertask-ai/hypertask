@@ -1,8 +1,6 @@
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8173_DESCRIPTION_INLINE_DRAFTS_FLAG } from "@/lib/flags/definitions/htpr-8173-description-inline-drafts";
-import { HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-7800-skill-runs-in-sidebar";
 import { useCommentToAiChat } from "@/hooks/MultiPages/AIChat/useCommentToAiChat";
-import { HTPR_7393_COMMENT_INLINE_AI_FLAG, HTPR_6899_STABLE_LAYOUT_FLAG } from "@/lib/flags/keys";
+import { HTPR_6899_STABLE_LAYOUT_FLAG } from "@/lib/flags/keys";
 import { useSetRecoilState } from "@/lib/state";
 import { showCommandsAtom } from "@/store";
 import { CommandMode } from "@/models/enums";
@@ -27,12 +25,9 @@ export function useTaskDetailEditorEvents(context: TaskDetailEditorPresentation)
   const { setShouldShowAITaskWriter, shouldTriggerAiTaskWriter, mode, reply, editor, isMbl, isSelected, handleFocus, shouldShowFullAiTaskWriter, divIds, calculatePopoverPosition, updateDrafts, editorContent, setEditorContent, defaultContent, resetDraft, discardDraft, setResetDraft, id, setAiTriggerData, currentTask, suggestReplyAbortRef, shouldShowInlineDraftAiRef, setTrigger, setEmojiGifPicker, handleOutsideClickDescription, handleOutsideClickComment } = context;
 
 
-  const commentInlineAi = useFlag(HTPR_7393_COMMENT_INLINE_AI_FLAG);
-  const descriptionInlineDrafts = useFlag(HTPR_8173_DESCRIPTION_INLINE_DRAFTS_FLAG);
-  const sidebarEditWithAi = !(commentInlineAi && (mode === "create-comment" || mode === "read-edit-comments")) && !(descriptionInlineDrafts && mode === "read-edit-description");
-  const skillRunsInSidebar = useFlag(HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG);
+  const sidebarEditWithAi = !((mode === "create-comment" || mode === "read-edit-comments")) && !(mode === "read-edit-description");
   const { editTicketWithAi, runCommentSkill } = useCommentToAiChat();
-  const newTaskWindow = mode === "read-edit-description" && !descriptionInlineDrafts;
+  const newTaskWindow = false;
   const setCommands = useSetRecoilState(showCommandsAtom);
 
   useEffect(() => {
@@ -125,7 +120,7 @@ export function useTaskDetailEditorEvents(context: TaskDetailEditorPresentation)
         return;
       }
       setAiTriggerData({
-        autoTrigger: !(descriptionInlineDrafts && mode === "read-edit-description"),
+        autoTrigger: !(mode === "read-edit-description"),
         initialPrompt: event.detail.prompt
       });
       setShouldShowAITaskWriter(true);
@@ -137,7 +132,7 @@ export function useTaskDetailEditorEvents(context: TaskDetailEditorPresentation)
     };
   }
 
-  if (skillRunsInSidebar && (mode === "create-comment" || mode === "read-edit-comments")) {
+  if ((mode === "create-comment" || mode === "read-edit-comments")) {
     const handleOtherAITrigger = handleAITrigger;
     handleAITrigger = (event: CustomEvent<AITaskWriterEventDetail>) => {
       if (event.detail.targetId !== id) return;
@@ -155,7 +150,7 @@ export function useTaskDetailEditorEvents(context: TaskDetailEditorPresentation)
   useLayoutEffect(() => {
     window.addEventListener(AI_TASK_WRITER_EVENT, handleAITrigger as EventListener);
     return () => window.removeEventListener(AI_TASK_WRITER_EVENT, handleAITrigger as EventListener);
-  }, [id, newTaskWindow, setCommands, sidebarEditWithAi, descriptionInlineDrafts, editTicketWithAi, currentTask?.id, skillRunsInSidebar, runCommentSkill, mode, editor]);
+  }, [id, newTaskWindow, setCommands, sidebarEditWithAi, editTicketWithAi, currentTask?.id, runCommentSkill, mode, editor]);
 
   useEffect(() => {
     if (mode !== "create-comment") return;

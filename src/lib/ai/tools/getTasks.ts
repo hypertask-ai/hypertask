@@ -1,6 +1,4 @@
 import { tool } from "ai";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7756_CHAT_OPENS_TASK_FLAG } from "@/lib/flags/keys";
 import { mapOpenBlockingTasksForRead } from "@/lib/blockingTasks";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
@@ -109,9 +107,6 @@ export function createGetTasksTool(context: ToolContext) {
 
         let navigationEmitted: boolean | undefined;
         if (input.open) {
-          if (!await isFeatureEnabled(HTPR_7756_CHAT_OPENS_TASK_FLAG, user.id)) {
-            return { success: false, error: "Opening tasks from chat is unavailable", navigation_emitted: false };
-          }
           if (tasksWithBlockers.length !== 1 || notFound.length > 0) {
             return { success: false, error: "Choose exactly one task to open", navigation_emitted: false };
           }

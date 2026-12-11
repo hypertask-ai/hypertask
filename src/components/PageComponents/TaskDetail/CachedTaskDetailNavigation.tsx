@@ -8,7 +8,7 @@ import type { ITask } from "@/models/model";
 import { useRecoilValue } from "@/lib/state";
 import { currentUserAtom } from "@/store";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG, HTPR_9922_DEFER_BOARD_WARMING_FLAG, HTPR_9939_INSTANT_TICKET_OPEN_FLAG } from "@/lib/flags/keys";
+import { HTPR_9922_DEFER_BOARD_WARMING_FLAG, HTPR_9939_INSTANT_TICKET_OPEN_FLAG } from "@/lib/flags/keys";
 import { PRODUCT_PERFORMANCE_READY_EVENT } from "@/lib/analytics/productPerformance";
 import { cachedTaskDetailKey, cachedTaskDetailLocation, findCachedTaskDetail, openCachedTaskDetail, type CachedTaskDetailLocation } from "@/lib/navigation/cachedTaskDetail";
 import InstantTicketShell, { useTicketHydrated } from "./InstantTicketShell";
@@ -50,7 +50,6 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
   const queryClient = useQueryClient();
   const [protectedSource, setProtectedSource] = useState<HTMLDivElement | null>(null);
   const [historyDestination, setHistoryDestination] = useState<{ pathname: string } | null>(null);
-  const boardCardFresh = useFlag(HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG);
   const deferBoardWarming = useFlag(HTPR_9922_DEFER_BOARD_WARMING_FLAG);
   const instantTicketOpen = useFlag(HTPR_9939_INSTANT_TICKET_OPEN_FLAG);
   const [boardShell, setBoardShell] = useState(false);
@@ -287,7 +286,7 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
       </>
     );
   }
-  if (boardCardFresh && boardShell && !showDetail) {
+  if ((boardShell) && !showDetail) {
     return <><div style={{ display: "contents" }} ref={setProtectedSource}><Suspense fallback={null}>{children}</Suspense></div>{null}</>;
   }
   if (shell && (!hydrated || !EmbeddedTaskDetail)) return shell;

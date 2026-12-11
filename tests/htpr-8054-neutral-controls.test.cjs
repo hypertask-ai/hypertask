@@ -6,7 +6,6 @@ const { JSDOM } = require("jsdom");
 const { loadModule: load } = require("./helpers/loadModule.cjs");
 
 const flag = "htpr-8054-graphite-2";
-const inboxFlag = "htpr-8264-inbox-row-fill";
 const iconoir = load("src/components/Common/IconoirIcons.tsx");
 const icon = () => React.createElement("svg");
 const tooltip = () => null;
@@ -70,10 +69,8 @@ function renderRail({ enabled, wide, pathname, inboxRowFill, board = false }) {
     "@/components/Modals/Settings/settingsNavigation": { useSettingsNavigation: () => ({ openSettings: () => {} }) },
     "@tanstack/react-query": { useQueryClient: () => ({}) },
     "@/store/currentPageActions": { currentPageActionsAtom: "page-actions" },
-    "@/hooks/useFlag": { useFlag: (key) => key === flag ? enabled : key === inboxFlag ? inboxRowFill : ["pages", "screens"].includes(key) },
+    "@/hooks/useFlag": { useFlag: (key) => key === flag ? enabled : key === "pages" },
     "@/lib/flags/definitions/htpr-7298-standalone-pages": { HTPR_7298_STANDALONE_PAGES_FLAG: "pages" },
-    "@/lib/flags/definitions/htpr-7309-pages-screens": { HTPR_7309_PAGES_SCREENS_FLAG: "screens" },
-    "@/lib/flags/definitions/htpr-8264-inbox-row-fill": { HTPR_8264_INBOX_ROW_FILL_FLAG: inboxFlag },
     "@/hooks/Inbox/useGetNotifications": { prefetchInboxQuery: () => {} },
   };
   const HeaderIconWrapper = load("src/components/PageComponents/Kanban/HeaderComponents/HeaderIconWrapper.tsx", mocks).default;
@@ -126,8 +123,8 @@ test("rail controls and their RailItem wrappers use flag-controlled corners", ()
   }
 });
 
-test("AI Chat glyph preserves inbox row fill behavior when the ticket flag is off", () => {
-  for (const enabled of [false, true]) for (const wide of [false, true]) for (const pathname of ["/inbox", "/my-tasks"]) for (const inboxRowFill of [false, true]) {
+test("AI Chat glyph on the inbox always uses the chat icon", () => {
+  for (const enabled of [false, true]) for (const wide of [false, true]) for (const pathname of ["/inbox", "/my-tasks"]) for (const inboxRowFill of [true]) {
     const doc = renderRail({ enabled, wide, pathname, inboxRowFill });
     const chat = doc.querySelector('[aria-label="AI Chat"]');
     const expected = enabled || (pathname === "/inbox" && inboxRowFill) ? iconoir.IconoirChat : iconoir.IconoirSparks;

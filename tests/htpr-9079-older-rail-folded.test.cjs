@@ -8,13 +8,13 @@ const {
   nextCollapsedRailSections,
 } = loadModule("src/lib/aiChat/railSectionFold.ts");
 
-const folded = (stored, foldOlderByDefault = true) =>
-  railCollapsedSections({ stored, foldOlderByDefault }).includes(
+const folded = (stored) =>
+  railCollapsedSections({ stored, foldOlderByDefault: true }).includes(
     OLDER_CHAT_RAIL_SECTION,
   );
 
-const toggle = (stored, title, wasShut, foldOlderByDefault = true) =>
-  nextCollapsedRailSections({ stored, title, wasShut, foldOlderByDefault });
+const toggle = (stored, title, wasShut) =>
+  nextCollapsedRailSections({ stored, title, wasShut, foldOlderByDefault: true });
 
 test("a fresh or saved-empty chat list folds only Older", () => {
   for (const stored of [[], null]) {
@@ -23,19 +23,6 @@ test("a fresh or saved-empty chat list folds only Older", () => {
     assert.equal(shown.includes("Today"), false);
     assert.equal(shown.includes("Previous 7 days"), false);
   }
-});
-
-test("with the flag off every fresh group stays open", () => {
-  for (const stored of [[], null]) {
-    assert.deepEqual(
-      railCollapsedSections({ stored, foldOlderByDefault: false }),
-      [],
-    );
-  }
-  assert.deepEqual(
-    railCollapsedSections({ stored: ["Today"], foldOlderByDefault: false }),
-    ["Today"],
-  );
 });
 
 test("opening Older stays open after reload, and folding it stays shut", () => {
@@ -47,7 +34,7 @@ test("opening Older stays open after reload, and folding it stays shut", () => {
   assert.equal(folded(reopened), false);
 });
 
-test("other saved folds stay, and a fold already saved before the flag stays", () => {
+test("other saved folds stay, and a fold already saved before the change stays", () => {
   const shown = railCollapsedSections({
     stored: ["Today"],
     foldOlderByDefault: true,
@@ -56,20 +43,11 @@ test("other saved folds stay, and a fold already saved before the flag stays", (
   assert.equal(shown.includes(OLDER_CHAT_RAIL_SECTION), true);
   assert.equal(shown.includes("Previous 7 days"), false);
   assert.deepEqual(
-    railCollapsedSections({ stored: ["Older"], foldOlderByDefault: false }),
+    railCollapsedSections({ stored: ["Older"], foldOlderByDefault: true }),
     ["Older"],
   );
   assert.equal(
-    toggle(["Today"], "Today", true, false).includes("Today"),
+    toggle(["Today"], "Today", true).includes("Today"),
     false,
   );
-});
-
-test("HTPR-9079 ships to everyone and can be switched off", () => {
-  const { default: flag } = loadModule("src/lib/flags/definitions/htpr-9079-older-rail-folded.ts");
-  assert.equal(flag.key, "htpr-9079-older-rail-folded");
-  assert.equal(flag.kind, "improvement");
-  assert.equal(flag.defaultMode, "EVERYONE");
-  assert.equal(flag.releaseRisk.risk, "small");
-  assert.equal(flag.releaseRisk.highRisk, undefined);
 });

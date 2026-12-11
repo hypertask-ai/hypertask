@@ -1,21 +1,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-
-const root = path.resolve(__dirname, "..");
-let entry = 0;
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 async function deliver({ kind = "qa", agentId = "own-agent", assigned = true, directReply = null, dedupe = false } = {}) {
-  const flagsPath = path.join(root, "src/lib/flags.ts");
-  require.cache[flagsPath] = {
-    id: flagsPath, filename: flagsPath, loaded: true,
-    exports: { isFeatureEnabled: async () => true },
-  };
-  const jiti = require("jiti")(path.join(root, `tests/8090-${++entry}.cjs`), {
-    interopDefault: true, alias: { "@": path.join(root, "src") }, cache: false,
+  const { fanOutCommentNotifications } = loadModule("src/utils/controllers/comments/commentFanout.ts", {
+    "@/lib/flags": { isFeatureEnabled: async () => true },
   });
-  const { fanOutCommentNotifications } = jiti(path.join(root, "src/utils/controllers/comments/commentFanout.ts"));
-  const { includeSenderInRecipients, shouldNotifyTaskOwnerForComment } = jiti(path.join(root, "src/utils/controllers/notifications/agentActionRecipients.ts"));
+  const { includeSenderInRecipients, shouldNotifyTaskOwnerForComment } = loadModule("src/utils/controllers/notifications/agentActionRecipients.ts");
   const inbox = [];
   const emails = [];
   const noop = async () => {};

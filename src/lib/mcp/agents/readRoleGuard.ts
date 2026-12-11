@@ -1,12 +1,10 @@
 import type { McpAuthContext } from '@/lib/mcp/auth'
 import { insufficientScopeResponse, getAgentRole, roleMeets } from '@/lib/mcp/agents/scopes'
-import { isFeatureEnabled } from '@/lib/flags'
-import { HTPR_7665_AGENT_READ_ROLE_GUARD_FLAG } from '@/lib/flags/keys'
 import type { NextResponse } from 'next/server'
 
 export async function agentReadRoleGuardEnabled(ownerUserId: number): Promise<boolean> {
   try {
-    return await isFeatureEnabled(HTPR_7665_AGENT_READ_ROLE_GUARD_FLAG, ownerUserId)
+    return true
   } catch (error) {
     console.warn('[agent-read-role-guard] flag read failed; guard off', error)
     return false

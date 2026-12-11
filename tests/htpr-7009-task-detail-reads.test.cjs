@@ -6,7 +6,7 @@ const { execFileSync } = require("node:child_process");
 const React = require("react");
 const { JSDOM } = require("jsdom");
 const { createRoot } = require("react-dom/client");
-const ts = require("typescript");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 const { QueryClient, QueryClientProvider, useQuery, notifyManager, defaultScheduler } = require("@tanstack/react-query");
 const root = path.resolve(__dirname, "..");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true });
@@ -15,17 +15,10 @@ const task = { id: 42, projectId: 15, uniqueIndex: 7, status: "Active", title: "
 const seed = (updatedAt = Date.now()) => ({ userId: 985, taskId: 42, projectId: 15, uniqueIndex: 7, updatedAt });
 
 function load(file, mocks) {
-  const source = process.env.HTPR_7009_SEED_BASELINE === "1" && file.endsWith("TaskProvider.tsx")
-    ? execFileSync("git", ["show", `origin/production:${file}`], { cwd: root, encoding: "utf8" })
-    : fs.readFileSync(path.join(root, file), "utf8");
-  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
-  const exports = {};
-  new Function("require", "exports", js)(name => {
-    if (name in mocks) return mocks[name];
-    if (name.startsWith("@/")) return jiti(path.join(root, "src", name.slice(2)));
-    return require(name);
-  }, exports);
-  return exports;
+  if (process.env.HTPR_7009_SEED_BASELINE === "1" && file.endsWith("TaskProvider.tsx")) {
+    return loadSource(execFileSync("git", ["show", `origin/production:${file}`], { cwd: root, encoding: "utf8" }), mocks);
+  }
+  return loadModule(file, mocks);
 }
 
 async function mount(t, { enabled = true, ready = true, userId = 985, serverTaskSeed = seed() } = {}) {

@@ -1,30 +1,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const source = fs.readFileSync(
-  path.join(__dirname, "../src/components/RTE/draftSync.ts"),
-  "utf8",
-);
-
-const javascript = ts.transpileModule(source, {
-  compilerOptions: {
-    esModuleInterop: true,
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
-
-const loaded = { exports: {} };
-new Function("module", "exports", javascript)(loaded, loaded.exports);
 const {
   getTaskDraftContent,
   normalizeEditorHtml,
   shouldSkipUnchangedMobileDescriptionSave,
   shouldSyncDraft,
-} = loaded.exports;
+} = loadModule("src/components/RTE/draftSync.ts");
 
 test("an empty editor and an empty draft are the same document", () => {
   assert.equal(normalizeEditorHtml("<p></p>"), normalizeEditorHtml(""));

@@ -46,7 +46,7 @@ function setup(failure) {
     },
     '@/lib/mcp/operationCrashReport': { reportMcpOperationCrash: (_request, error) => crashReports.push(error) },
     '@/lib/mcp/agents': {},
-    '@/lib/mcp/agents/scopes': { requireRole: async () => null },
+    '@/lib/mcp/agents/scopes': { requireRole: async () => null, getAgentRole: async () => 'write', roleMeets: () => true, insufficientScopeResponse: () => null },
     '@/lib/mcp/tasks/services': {},
     '@/lib/mcp/tasks/mappers': {},
     '@/lib/mcp/tasks/agentMutationFence': { TaskTeamScopeError: class extends Error {}, AgentMutationLeaseConflictError: class extends Error {} },

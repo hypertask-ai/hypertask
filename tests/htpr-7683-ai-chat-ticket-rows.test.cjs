@@ -161,7 +161,7 @@ function modelTurn(enabled, { persisted = true, failed = false, stateless = fals
     "@/lib/ai/tools/showTicketRows": { TICKET_ROWS_PROMPT: d.prompt },
     "@/lib/ai/prompts/registry": { renderPrompt: () => "" },
     "@/lib/prisma": { default: {} },
-    "@/lib/flags": stubFlags({ "htpr-7514-inline-agent-images": false, "htpr-7622-ai-settings": false, "htpr-7683-ai-chat-ticket-rows": enabled, "htpr-7756-chat-opens-task": false, "htpr-7769-ai-team-settings": false }),
+    "@/lib/flags": stubFlags({ "htpr-7514-inline-agent-images": false, "htpr-7622-ai-settings": false, "htpr-7683-ai-chat-ticket-rows": enabled, "htpr-7769-ai-team-settings": false }),
     "@/app/api/ai/_lib/currentTaskContext": { loadCurrentTaskContext: async () => [] },
     "@/app/api/ai/chat/stream/streamLease": {},
     "@/app/api/ai/_lib/heartbeatExecution": {},
@@ -193,7 +193,7 @@ function modelTurn(enabled, { persisted = true, failed = false, stateless = fals
 test("flag Off keeps the original prompt, tool set, persistence and done payload", async () => {
   const h = modelTurn(false);
   await h.run();
-  assert.match(h.captured[0].instructions, /^original prompt\n\nFor bulk task updates[^\n]*$/);
+  assert.match(h.captured[0].instructions, /^original prompt\n\nWhen the user asks to open a task[^\n]*\n\nFor bulk task updates[^\n]*$/);
   assert.deepEqual(Object.keys(h.captured[0].tools), ["hypertask_get_tasks"]);
   assert.equal(Object.hasOwn(h.events[0][1], "ticketGroups"), false);
   assert.deepEqual(h.events.at(-1), ["done", "complete", { user_message_persisted: true, assistant_persisted: true }]);
@@ -217,7 +217,7 @@ test("flag On changes prompt and delivers hydrated rows only after successful pe
 test("flag On turn without persistence IDs keeps the original prompt and tool set", async () => {
   const h = modelTurn(true, { stateless: true });
   await h.run();
-  assert.match(h.captured[0].instructions, /^original prompt\n\nFor bulk task updates[^\n]*$/);
+  assert.match(h.captured[0].instructions, /^original prompt\n\nWhen the user asks to open a task[^\n]*\n\nFor bulk task updates[^\n]*$/);
   assert.deepEqual(Object.keys(h.captured[0].tools), ["hypertask_get_tasks"]);
   assert.equal(h.events.includes("hydrate"), false);
 });

@@ -1,6 +1,4 @@
 "use client";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7544_CTRLJ_SIDEBAR_ON_NEW_TASK_FLAG } from "@/lib/flags/keys";
 import { useEffect, useRef } from "react";
 import { useRecoilValue } from "@/lib/state";
 import { inViewObjectAtom } from "@/store";
@@ -21,7 +19,6 @@ import { useTaskDetailReadiness } from "./useTaskDetailReadiness";
 import { TaskDetailPanels } from "./TaskDetailPanels";
 import type { TaskDetailProps } from "./useTaskDetailState";
 const TaskDetail: React.FC<TaskDetailProps> = (props) => {
-  const ctrlJSidebarOnNewTask = useFlag(HTPR_7544_CTRLJ_SIDEBAR_ON_NEW_TASK_FLAG);
   const { editTicketWithAi } = useCommentToAiChat();
   const state = useTaskDetailState(props);
   const modals = useTaskDetailModals(state);
@@ -29,7 +26,7 @@ const TaskDetail: React.FC<TaskDetailProps> = (props) => {
   const { isApple } = modals;
   const inViewObject = useRecoilValue(inViewObjectAtom);
   const newTaskAiOpened = useRef<number | null>(null);
-  useEffect(ctrlJSidebarOnNewTask ? () => {
+  useEffect(() => {
     if (props.embedded || !currentTask || currentTask.id <= 0 || state.searchParams?.get("newTaskAi") !== "1" || newTaskAiOpened.current === currentTask.id) return;
     if (inViewObject?.taskId !== currentTask.id || window.location.pathname !== `/detail/project-${currentTask.projectId}/${currentTask.uniqueIndex}`) return;
     newTaskAiOpened.current = currentTask.id;
@@ -37,8 +34,8 @@ const TaskDetail: React.FC<TaskDetailProps> = (props) => {
     params.delete("newTaskAi");
     state.router.replace(`${window.location.pathname}${params.size ? `?${params}` : ""}`, { scroll: false });
     void editTicketWithAi(currentTask.id);
-  } : () => {}, [ctrlJSidebarOnNewTask, props.embedded, currentTask, state.searchParams, state.router, inViewObject?.taskId, editTicketWithAi]);
-  useEffect(ctrlJSidebarOnNewTask ? () => {
+  }, [props.embedded, currentTask, state.searchParams, state.router, inViewObject?.taskId, editTicketWithAi]);
+  useEffect(() => {
     if (props.embedded || !currentTask || currentTask.id <= 0 || !isEmptyComposeTarget(currentTask)) return;
     const openNewTaskSidebar = (event: KeyboardEvent) => {
       const cmdControl = (isApple && event.metaKey) || (!isApple && event.ctrlKey);
@@ -50,7 +47,7 @@ const TaskDetail: React.FC<TaskDetailProps> = (props) => {
     };
     window.addEventListener("keydown", openNewTaskSidebar, true);
     return () => window.removeEventListener("keydown", openNewTaskSidebar, true);
-  } : () => {}, [ctrlJSidebarOnNewTask, props.embedded, currentTask, isApple, isRecording, editTicketWithAi]);
+  }, [props.embedded, currentTask, isApple, isRecording, editTicketWithAi]);
   const context = { ...props, ...state, ...modals } as TaskDetailContext;
   Object.assign(context, useTaskDetailNavigationActions(() => context));
   Object.assign(context, useTaskDetailCommandActions(() => context));

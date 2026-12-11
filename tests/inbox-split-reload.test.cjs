@@ -44,9 +44,9 @@ test("an inbox URL without a split initializes the default only once", () => {
 });
 
 test("inbox startup cannot replace a cold cached ticket URL", () => {
-  const source = require("node:fs").readFileSync(path.join(process.cwd(), "src/app/inbox/Inbox.tsx"), "utf8");
+  const source = require("node:fs").readFileSync(path.join(process.cwd(), "src/app/inbox/useInboxKeyboardAndActions.ts"), "utf8");
   const start = source.indexOf("useEffect(() => {\n    if (window");
-  const end = source.indexOf("const handleBulkArchive", start);
+  const end = source.indexOf("\n};", start);
   assert.ok(start >= 0 && end > start);
   const block = source.slice(start, end);
   for (const [pathname, cachedTaskDetail, expectedWrites] of [
@@ -59,12 +59,12 @@ test("inbox startup cannot replace a cold cached ticket URL", () => {
     const bindings = {
       useEffect: effect => effect(),
       window: { location: { pathname }, history: { state: { cachedTaskDetail } } },
-      _notificationsTQ: { structuredData: { tabs } },
+      tabs,
       getInitialInboxSplitIndex,
       preselectedSplit: undefined,
       preselectedProject: undefined,
-      preselectedSplitProcessed: { current: false },
-      initialResetToFirstDone: { current: false },
+      urlSelectionProcessed: { current: false },
+      defaultSelectionProcessed: { current: false },
       navigateTabs: index => writes.push(index),
     };
     new Function(...Object.keys(bindings), block)(...Object.values(bindings));

@@ -1,8 +1,7 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 
 function harness(name, options = {}) {
@@ -44,17 +43,13 @@ function harness(name, options = {}) {
     "@/lib/errors/userError": { notifyError: () => undefined },
     "./useSettingsTeam": { useSettingsTeam: () => ({ project: options.noProject ? undefined : { id: 15, title: "Board" } }) },
   };
-  const filename = path.join(root, "src/components/Modals/Settings", `${name}.tsx`);
-  const source = fs.readFileSync(process.env.TYPED_ADOPTION_SOURCE_DIR ? path.join(process.env.TYPED_ADOPTION_SOURCE_DIR, `${name}.tsx`) : filename, "utf8");
-  const compiled = ts.transpileModule(source, { fileName: filename, compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
-  const loadedModule = { exports: {} };
-  new Function("require", "module", "exports", compiled)((specifier) => {
-    if (Object.hasOwn(mocks, specifier)) return { __esModule: true, ...mocks[specifier] };
-    if (specifier.startsWith("./Settings")) return { __esModule: true, default: specifier };
-    if (specifier === "react/jsx-runtime") return require(specifier);
-    throw new Error(`Unexpected UI dependency: ${specifier}`);
-  }, loadedModule, loadedModule.exports);
-  const render = (props = {}) => { cursor = 0; return loadedModule.exports.default(props); };
+  const file = process.env.TYPED_ADOPTION_SOURCE_DIR ? path.join(process.env.TYPED_ADOPTION_SOURCE_DIR, `${name}.tsx`) : path.join(root, "src/components/Modals/Settings", `${name}.tsx`);
+  const stubs = new Proxy({}, {
+    has: (_target, key) => typeof key === "string" && (Object.hasOwn(mocks, key) || key.startsWith("./Settings")),
+    get: (_target, key) => Object.hasOwn(mocks, key) ? mocks[key] : { __esModule: true, default: key },
+  });
+  const exports = loadModule(file, stubs);
+  const render = (props = {}) => { cursor = 0; return exports.default(props); };
   return { render, calls, states, callbacks, memos, effects, mutations, get query() { return query; } };
 }
 

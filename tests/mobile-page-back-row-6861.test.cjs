@@ -3,10 +3,10 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const vm = require("node:vm");
 const ts = require("typescript");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
+const { loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
@@ -23,10 +23,7 @@ const find = (source, predicate) => {
   assert.ok(result, "expected syntax node exists");
   return result;
 };
-const evaluate = (source, context = {}) => vm.runInNewContext(
-  ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2020 } }).outputText,
-  { React, ...context },
-);
+const evaluate = (source, context = {}) => loadSource(`module.exports = ${source};`, { "react/jsx-runtime": require("react/jsx-runtime") }, { tsx: true, globals: { React, ...context } });
 const row = find(editor, (node) => ts.isConditionalExpression(node) && node.condition.getText() === "isMobile" && node.whenTrue.getText().includes("<ArrowLeft"));
 const mobileRow = row.whenTrue.getText();
 const icon = (props) => React.createElement("svg", props);
@@ -79,13 +76,13 @@ test("page actions are transient, with desktop navigation only behind Pages, usi
   const deletePage = () => {};
   const flushPendingSaves = async () => {};
   for (const isMobile of [false, true]) {
-    for (const pagesEnabled of [false, true]) {
+    for (const standalonePages of [false, true]) {
       const updates = [];
       const cleanup = evaluate(`(${publish.getText()})()`, {
-        isMobile, pagesEnabled, standalonePages: true, page: { publicId: "example" }, version: 7,
+        isMobile, standalonePages, page: { publicId: "example" }, version: 7,
         deletePage, flushPendingSaves, setCurrentPageActions: (value) => updates.push(value),
       });
-      if (!isMobile && !pagesEnabled) {
+      if (!isMobile && !standalonePages) {
         assert.deepEqual(updates, []);
         assert.equal(cleanup, undefined);
       } else {
@@ -120,7 +117,7 @@ test("This page group is first, single-action, and gated by mobile and matching 
     [true, "/page/example", true], [false, "/page/example", false],
     [true, "/project/15", false], [true, "/page/stale", false], [true, "/page/example/other", false],
   ]) {
-    const groups = evaluate(`const pageActions = ${guard}; const mobileGroups = [{group: "App", commandLists: []}]; (${prepend});`, {
+    const groups = evaluate(`(() => { const pageActions = ${guard}; const mobileGroups = [{group: "App", commandLists: []}]; return (${prepend}); })()`, {
       isMobile: mobile, pathname,
       currentPageActions: { publicId: "example", version: 9 }, CommandMode: { Command: "Command" },
     });

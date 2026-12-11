@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7395_CACHED_STATIC_FIRST_FLAG, HTPR_9939_INSTANT_TICKET_OPEN_FLAG } from "@/lib/flags/keys";
+import { HTPR_9939_INSTANT_TICKET_OPEN_FLAG } from "@/lib/flags/keys";
 import type { TiptapProps } from "@/components/RTE/useTaskDetailEditorState";
 import StaticDescriptionShell, { StaticDescriptionBody, type DescriptionIntentProps } from "./StaticDescriptionShell";
 import { StaticDescriptionPlaceholderContext } from "./StaticDescriptionPlaceholder";
@@ -37,9 +37,8 @@ export default function DescriptionEditorSlot({
   afterPaint: afterPaintRequested = false,
   ...editorProps
 }: TiptapProps & { lazy: boolean; afterPaint?: boolean }) {
-  const cachedStaticFirst = useFlag(HTPR_7395_CACHED_STATIC_FIRST_FLAG);
   const instantTicketOpen = useFlag(HTPR_9939_INSTANT_TICKET_OPEN_FLAG);
-  const [afterPaint] = useState(afterPaintRequested && cachedStaticFirst && !editorModuleWarm);
+  const [afterPaint] = useState(afterPaintRequested && !editorModuleWarm);
   const [lazy] = useState(lazyRequested || afterPaint);
   const [Editor, setEditor] = useState<EditorComponent | null>(instantTicketOpen && lazyRequested ? null : () => afterPaint ? null : loadedEditor);
   const { defaultContent, isMbl } = editorProps;

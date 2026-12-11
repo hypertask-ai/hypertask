@@ -2,11 +2,9 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 
-const flag = "htpr-7800-skill-runs-in-sidebar";
-const flagImport = "@/lib/flags/definitions/htpr-7800-skill-runs-in-sidebar";
 const noop = () => {};
 
-async function pickSkill({ enabled = true, mode = "create-comment", keyboard = false, external = false, prompt = "/deeper " } = {}) {
+async function pickSkill({ mode = "create-comment", keyboard = false, external = false, prompt = "/deeper " } = {}) {
   const view = mount();
   const previousFetch = global.fetch;
   const Chat = React.createContext(null);
@@ -26,18 +24,14 @@ async function pickSkill({ enabled = true, mode = "create-comment", keyboard = f
     }),
   };
   const keys = {
-    HTPR_7393_COMMENT_INLINE_AI_FLAG: "inline-ai",
     HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG: "agent-chats",
   };
   const agent = { id: "runner", displayName: "Runner", runtimeType: "EXTERNAL" };
   const mocks = {
-    [flagImport]: { HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG: flag },
     "@/lib/flags/definitions/htpr-7766-chat-shortcuts": { HTPR_7766_CHAT_SHORTCUTS_FLAG: "htpr-7766-chat-shortcuts" },
     "@/hooks/MultiPages/AIChat/useChatShortcuts": { useChatShortcuts: () => ({ enabled: false }) },
-    "@/hooks/useFlag": { useFlag: key => key === flag ? enabled : ["inline-ai", "agent-chats"].includes(key) },
+    "@/hooks/useFlag": { useFlag: key => key === "agent-chats" },
     "@/lib/flags/keys": keys,
-    "@/lib/flags/definitions/htpr-7688-past-chats-first": { HTPR_7688_PAST_CHATS_FIRST_FLAG: "past-chats" },
-    "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "reminder-off" },
     "@/lib/state": {
       useRecoilState: atom => {
         const [value, setValue] = React.useState(atom === "width" ? 320 : atom === "project" ? { id: 15 } : false);
@@ -117,7 +111,7 @@ async function pickSkill({ enabled = true, mode = "create-comment", keyboard = f
       else if (keyboard) ref.current.onKeyDown({ event: { key: "Enter" } });
       else view.container.querySelector("li").dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true }));
     });
-    if (enabled && prompt === "/deeper ") {
+    if (prompt === "/deeper ") {
       await React.act(async () => { await Promise.race([finished.promise, new Promise((_, reject) => { const timer = setTimeout(() => reject(new Error("Skill did not reach chat")), 2000); timer.unref(); })]); });
       assert.equal(view.container.querySelector("[data-agent]").textContent, "ai");
       assert.equal(view.container.querySelector("[data-result]").textContent, "Deeper result");
@@ -135,12 +129,7 @@ test("comment skill mouse and keyboard picks run in a fresh docked AI chat witho
   }
 });
 
-test("flag off preserves the purple skill writer and ordinary comment AI prompts keep their existing writer", async () => {
-  const off = await pickSkill({ enabled: false });
-  assert.equal(off.writer, true);
-  assert.equal(off.content, "Before  after\nSecond paragraph");
-  assert.deepEqual(off.sent, []);
-  assert.equal(off.sessionCount, 0);
+test("ordinary comment AI prompts keep their existing writer", async () => {
   const ordinary = await pickSkill({ prompt: "Rewrite my comment" });
   assert.equal(ordinary.writer, true);
   assert.equal(ordinary.content, "Before /dee after\nSecond paragraph");
@@ -170,12 +159,4 @@ test("chat context includes full ticket description and comments and resolves th
   ]);
   assert.match(resolved.systemPromptAddition, /Explore the ticket carefully/);
   assert.match(resolved.cleanedText, /Before  after/);
-});
-
-test("feature is immediately available to Everyone and can be rolled back independently", () => {
-  const definition = loader()(`src/lib/flags/definitions/${flag}.ts`).default;
-  assert.equal(definition.key, flag);
-  assert.equal(definition.kind, "feature");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.releaseRisk.risk, "small");
 });

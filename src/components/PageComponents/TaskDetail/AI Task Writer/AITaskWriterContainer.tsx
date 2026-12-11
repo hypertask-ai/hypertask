@@ -9,10 +9,6 @@ import React, {
 } from "react";
 import { AppSheet, SheetScroller } from "@/components/Modals/Sheets";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
-import {
-  extractTaskProperties,
-  extractTitleAndDescription,
-} from "@/utils/aiWriterUtils";
 import { useAITaskWriterContext } from "@/lib/contexts/TaskDetail/AITaskWriterContext";
 import {
   repairDuplicateNote,
@@ -40,12 +36,12 @@ import { useRevealWriterResponse } from "./useRevealWriterResponse";
 import useAutosizeTextArea from "@/hooks/General/useAutosizeTextarea";
 
 import {
-  getMobilePromptMaxHeight,
+  buildWriterActionHandlers,
+  focusMobileWriterPromptOnReveal, getMobilePromptMaxHeight,
   getMobileWriterPlaceholder,
   type AITaskWriterContainerProps,
-  type AIOptionPrompt,
 } from "./aiTaskWriterHelpers";
-import { KeyCodes } from "@/lib/constants/keyboard-handler";
+import { useAITaskWriterActions } from "./useAITaskWriterActions";
 
 import styles from "@/styles/tiptap.module.scss";
 import { cn } from "@/utils/undoActions/helperFuncs";
@@ -59,78 +55,34 @@ import {
   buildTaskWriterPrompt,
   resolveTaskWriterSubmitPrompt,
 } from "@/lib/ai/autoDescriptionSuggestion";
-import {
-  recordBoardMemorySignal,
-  shouldLearnBoardMemoryFromAiMode,
-} from "@/lib/ai/boardMemoryClient";
 import { notifyError } from "@/lib/errors/userError";
 
-const AITaskWriterContainer: React.FC<AITaskWriterContainerProps> = ({
-  id,
-  AISaveHandler,
-  EscapeHandler,
-  returnTitleAndDescription,
-  applyCreateTaskResult,
-  onCreateTaskFailure,
-  mobileCreateTask,
-  projectLabels,
-  projectSections,
-  projectAssignees,
-  returnUserInputHandler,
-  triggerAIWriterConfirm: triggerConfirmModal,
-  createTask,
-  toggleRecording,
-  isRecording,
-  dictationCoordinator,
-  autoTrigger = false,
-  initialPrompt = "",
-  editMode,
-  presentation = "overlay",
-  onTurnOffTask,
-  onTurnOffPermanently,
-}) => {
+const AITaskWriterContainer: React.FC<AITaskWriterContainerProps> = (props) => {
   const {
-    aiMode,
-    userPrompt,
-    setUserPrompt,
-    displayAiOptions,
-    currentAiOption,
-    responseHistory,
-    currentResponseIndex,
-    currentDisplayResponse: rawDisplayResponse,
-    getCurrentResponseItem,
-    isLoading,
-    loadingText,
-    sendAIRequest,
-    retryLastRequest,
-    hasError,
-    navigateResponse,
-    clearHistory,
-    dropDownButtonAICallback,
-    isUploadingAttachments,
-    uploadProgress,
-    triggerFileInput,
-    isByokBlocked,
-    projectId,
-
+    id, onCreateTaskFailure, mobileCreateTask, returnUserInputHandler,
+    triggerAIWriterConfirm: triggerConfirmModal, createTask, toggleRecording,
+    isRecording, dictationCoordinator, autoTrigger = false, initialPrompt = "",
+    editMode, presentation = "overlay", onTurnOffTask, onTurnOffPermanently,
+  } = props;
+  const {
+    aiMode, userPrompt, setUserPrompt, displayAiOptions, currentAiOption,
+    responseHistory, currentResponseIndex, currentDisplayResponse: rawDisplayResponse,
+    getCurrentResponseItem, isLoading, loadingText, sendAIRequest, retryLastRequest,
+    hasError, navigateResponse, clearHistory, dropDownButtonAICallback,
+    isUploadingAttachments, uploadProgress, triggerFileInput, isByokBlocked, projectId,
   } = useAITaskWriterContext();
 
   const firstBrief = responseHistory[0]?.userPrompt;
   const currentDisplayResponse = useMemo(
-    () =>
-      repairDuplicateNote(rawDisplayResponse, taskTitleFromBrief(firstBrief)),
-    [rawDisplayResponse, firstBrief]
+    () => repairDuplicateNote(rawDisplayResponse, taskTitleFromBrief(firstBrief)),
+    [rawDisplayResponse, firstBrief],
   );
-
 
   const [showConfirmationModal, setShowConfirmationModal] = useState(triggerConfirmModal ?? false);
   const [isInitializing, setIsInitializing] = useState(autoTrigger);
   const [showTurnOffMenu, setShowTurnOffMenu] = useState(false);
 
   const textAreaRef = useRef<HTMLTextAreaElement>(null);
-  const hasAutoTriggered = useRef(false);
-  const hasSeededPrompt = useRef(false);
-  const appliedCreateResponseRef = useRef("");
   const [mobileRequestFinished, setMobileRequestFinished] = useState(false);
   const mobileFallbackAttemptedRef = useRef(false);
   const mobileFallbackPromptRef = useRef("");
@@ -148,69 +100,14 @@ const AITaskWriterContainer: React.FC<AITaskWriterContainerProps> = ({
   useRevealWriterResponse(writerPanelRef, Boolean(currentDisplayResponse), Boolean(isMobile));
   const mobilePromptMaxHeight = getMobilePromptMaxHeight(isMobile, writerViewport);
 
-  useAutosizeTextArea(
-    textAreaRef.current,
-    userPrompt,
-    {
-      editMode,
-      createTask,
-      isMobile,
-      maxHeightPx: mobilePromptMaxHeight,
-    },
+  useAutosizeTextArea(textAreaRef.current, userPrompt, { editMode, createTask, isMobile, maxHeightPx: mobilePromptMaxHeight },
     mobilePromptMaxHeight,
   );
 
-  useLayoutEffect(() => {
-    const isWaitingForSeededPrompt =
-      !autoTrigger && Boolean(initialPrompt) && !userPrompt;
-    if (
-      !isMobile ||
-      isLoading ||
-      currentDisplayResponse ||
-      isWaitingForSeededPrompt ||
-      hasFocusedMobilePrompt.current
-    ) {
-      return;
-    }
-
-    const prompt = textAreaRef.current;
-    if (!prompt) return;
-    prompt.focus({ preventScroll: true });
-    prompt.setSelectionRange(prompt.value.length, prompt.value.length);
-
-    const focusFrame = window.requestAnimationFrame(() => {
-      if (!prompt.isConnected) return;
-      prompt.focus({ preventScroll: true });
-      prompt.setSelectionRange(prompt.value.length, prompt.value.length);
-      hasFocusedMobilePrompt.current = true;
-    });
-
-    return () => window.cancelAnimationFrame(focusFrame);
-  }, [
-    autoTrigger,
-    currentDisplayResponse,
-    initialPrompt,
-    isLoading,
-    isMobile,
-    userPrompt,
-  ]);
-
-  useEffect(() => {
-    const prompt = textAreaRef.current;
-    if (
-      !isMobile ||
-      !prompt ||
-      document.activeElement !== prompt ||
-      !writerViewport
-    ) {
-      return;
-    }
-    prompt.scrollIntoView({ block: "nearest" });
-  }, [
-    isMobile,
-    writerViewport?.bottomInset,
-    writerViewport?.visibleHeight,
-  ]);
+  useLayoutEffect(
+    () => focusMobileWriterPromptOnReveal({ prompt: textAreaRef, canFocus: mobilePromptCanFocus, hasFocused: hasFocusedMobilePrompt, autoTrigger, initialPrompt, userPrompt, isLoading, currentDisplayResponse, isMobile }),
+    [autoTrigger, currentDisplayResponse, initialPrompt, isLoading, isMobile, userPrompt],
+  );
 
   useEffect(
     () => () => mobilePromptVisibilityObserver.current?.disconnect(),
@@ -220,9 +117,7 @@ const AITaskWriterContainer: React.FC<AITaskWriterContainerProps> = ({
   const sendInitialPrompt = useCallback(
     (loadingMessage: string) => {
       if (!initialPrompt) return;
-      const taskTitle = document.getElementById(
-        DIV_ID_CONSTANTS.titleInputModal,
-      )?.innerHTML;
+      const taskTitle = document.getElementById(DIV_ID_CONSTANTS.titleInputModal)?.innerHTML;
       if (onCreateTaskFailure) setMobileRequestFinished(false);
       void sendAIRequest(
         buildTaskWriterPrompt(initialPrompt, taskTitle),
@@ -238,12 +133,7 @@ const AITaskWriterContainer: React.FC<AITaskWriterContainerProps> = ({
   );
 
   const onClickHandler = useCallback(() => {
-    if (
-      isLoading ||
-      isByokBlocked ||
-      (isMobileCreateFlow &&
-        (mobileCreateRequestPendingRef.current || currentDisplayResponse))
-    ) return;
+    if (isLoading || isByokBlocked || (isMobileCreateFlow && (mobileCreateRequestPendingRef.current || currentDisplayResponse))) return;
     const promptToUse = resolveTaskWriterSubmitPrompt(
       autoTrigger,
       presentation,
@@ -252,10 +142,7 @@ const AITaskWriterContainer: React.FC<AITaskWriterContainerProps> = ({
     );
     if (!promptToUse.trim()) return;
 
-    if (isUploadingAttachments) {
-      console.log("Cannot send while attachments are uploading...", { uploadProgress });
-      return;
-    }
+    if (isUploadingAttachments) return;
 
     const taskTitle = document.getElementById(DIV_ID_CONSTANTS.titleInputModal)?.innerHTML;
 
@@ -278,125 +165,7 @@ const AITaskWriterContainer: React.FC<AITaskWriterContainerProps> = ({
         if (onCreateTaskFailure) setMobileRequestFinished(true);
       }
     })();
-  }, [
-    autoTrigger,
-    initialPrompt,
-    isByokBlocked,
-    isLoading,
-    isMobileCreateFlow,
-    currentDisplayResponse,
-    presentation,
-    userPrompt,
-    sendAIRequest,
-    onCreateTaskFailure,
-    isUploadingAttachments,
-    uploadProgress,
-  ]);
-
-  const regenerateDescriptionSuggestion = useCallback(() => {
-    if (isUploadingAttachments) {
-      console.log("Cannot send while attachments are uploading...", { uploadProgress });
-      return;
-    }
-    sendInitialPrompt("Drafting a description from your title...");
-  }, [isUploadingAttachments, sendInitialPrompt, uploadProgress]);
-
-  const handleMobileResend = useCallback(() => {
-    if (isLoading || isByokBlocked || isUploadingAttachments || !userPrompt.trim()) return;
-
-    const taskTitle = document.getElementById(DIV_ID_CONSTANTS.titleInputModal)?.innerHTML;
-    sendAIRequest(
-      buildTaskWriterPrompt(userPrompt, taskTitle),
-      "Thinking...",
-    );
-  }, [isLoading, isByokBlocked, isUploadingAttachments, userPrompt, sendAIRequest]);
-
-  useEffect(() => {
-    if (autoTrigger || !initialPrompt || hasSeededPrompt.current) return;
-    hasSeededPrompt.current = true;
-    setUserPrompt((prev: string) => (prev.trim() ? prev : initialPrompt));
-  }, [autoTrigger, initialPrompt, setUserPrompt]);
-
-  useEffect(() => {
-    if (autoTrigger && !hasAutoTriggered.current && initialPrompt) {
-      hasAutoTriggered.current = true;
-      setIsInitializing(false);
-      sendInitialPrompt("Thinking...");
-    }
-  }, [autoTrigger, initialPrompt, sendInitialPrompt]);
-
-  const handleAIOptionCallback = useCallback(
-    async (
-      optionPrompt: AIOptionPrompt,
-      loadingTextParam = ""
-    ) => {
-      const currentItem = getCurrentResponseItem();
-      switch (optionPrompt) {
-        case "Accept":
-          AISaveHandler(currentDisplayResponse, currentItem?.attachments);
-          clearHistory();
-          break;
-        case "AcceptDescOnly": {
-          const descResult = extractTitleAndDescription(currentDisplayResponse);
-          AISaveHandler(descResult.description, currentItem?.attachments);
-          clearHistory();
-          break;
-        }
-        case "AcceptDescTitle": {
-          const result = extractTitleAndDescription(currentDisplayResponse);
-          AISaveHandler(result.description, currentItem?.attachments);
-          returnTitleAndDescription?.(result.title ?? "", result.description, undefined, firstBrief ?? userPrompt);
-          clearHistory();
-          break;
-        }
-        case "AcceptAll": {
-          const result = extractTaskProperties(
-            currentDisplayResponse,
-            projectLabels,
-            projectSections,
-            projectAssignees,
-          );
-          AISaveHandler(result.description, currentItem?.attachments);
-          returnTitleAndDescription?.(result.title ?? "", result.description, {
-            priority: result.priority,
-            estimate: result.estimate,
-            tags: result.tags,
-            status: result.status,
-            assignees: result.assignees,
-            dueDate: result.dueDate,
-            startDate: result.startDate,
-          }, firstBrief ?? userPrompt);
-          clearHistory();
-          break;
-        }
-        default:
-          if (shouldLearnBoardMemoryFromAiMode(aiMode)) {
-            void recordBoardMemorySignal(projectId, {
-              type: "task_writer_correction",
-              originalText: currentDisplayResponse,
-              correctionText: optionPrompt,
-            });
-          }
-          const newPrompt = `${optionPrompt}\n${currentDisplayResponse}`;
-          sendAIRequest(newPrompt, loadingTextParam);
-      }
-    },
-    [
-      AISaveHandler,
-      aiMode,
-      currentDisplayResponse,
-      getCurrentResponseItem,
-      clearHistory,
-      returnTitleAndDescription,
-      firstBrief,
-      userPrompt,
-      sendAIRequest,
-      projectId,
-      projectLabels,
-      projectSections,
-      projectAssignees,
-    ]
-  );
+  }, [autoTrigger, initialPrompt, isByokBlocked, isLoading, isMobileCreateFlow, currentDisplayResponse, presentation, userPrompt, sendAIRequest, onCreateTaskFailure, isUploadingAttachments]);
 
   useEffect(() => {
     if (isLoading) {
@@ -412,124 +181,24 @@ const AITaskWriterContainer: React.FC<AITaskWriterContainerProps> = ({
     });
   }, [autoTrigger, clearHistory, currentDisplayResponse, hasError, initialPrompt, isByokBlocked, isLoading, isMobileCreateFlow, mobileRequestFinished, onCreateTaskFailure, userPrompt]);
 
-  useEffect(() => {
-    if (
-      !isMobileCreateFlow ||
-      !applyCreateTaskResult ||
-      isLoading ||
-      hasError ||
-      !currentDisplayResponse
-    ) {
-      return;
-    }
+  const { handleEscape, handleAccept, onConfirmDiscard, onCancelDiscard } = useMemo(
+    () => buildWriterActionHandlers(props, { currentDisplayResponse, getAttachments: () => getCurrentResponseItem()?.attachments, clearHistory, setShowConfirmationModal }),
+    [props.presentation, props.EscapeHandler, props.AISaveHandler, currentDisplayResponse, getCurrentResponseItem, clearHistory, setShowConfirmationModal]);
 
-    const currentResponseItem = getCurrentResponseItem();
-    if (
-      !currentResponseItem ||
-      appliedCreateResponseRef.current === currentResponseItem.id
-    ) {
-      return;
-    }
+  const { regenerateDescriptionSuggestion, handleAIOptionCallback, handleInputKeydown } = useAITaskWriterActions({
+    props, aiMode, projectId, userPrompt, isLoading, isByokBlocked,
+    isRecording: Boolean(isRecording), isUploadingAttachments, isApple, isMobile,
+    isMobileCreateFlow, hasError, autoTrigger, initialPrompt, firstBrief,
+    currentDisplayResponse, showConfirmationModal, handleEscape, sendInitialPrompt,
+    onClickHandler, sendAIRequest, getCurrentResponseItem, clearHistory,
+    setUserPrompt, setIsInitializing, promptRef: textAreaRef,
+  });
 
-    appliedCreateResponseRef.current = currentResponseItem.id;
-    const result = extractTaskProperties(
-      currentDisplayResponse,
-      projectLabels,
-      projectSections,
-      projectAssignees,
-    );
-    void applyCreateTaskResult(
-      result,
-      currentResponseItem.attachments,
-      projectId ?? undefined,
-    ).then((handled) => {
-      if (handled) clearHistory();
-    });
-  }, [
-    applyCreateTaskResult,
-    clearHistory,
-    currentDisplayResponse,
-    getCurrentResponseItem,
-    hasError,
-    isLoading,
-    isMobileCreateFlow,
-    projectAssignees,
-    projectId,
-    projectLabels,
-    projectSections,
-  ]);
-
-  const handleInputKeydown = useCallback(
-    (e: React.KeyboardEvent) => {
-      const cmdControl = (isApple && e.metaKey) || (!isApple && e.ctrlKey);
-
-      if (isLoading || currentDisplayResponse || isRecording) return;
-
-      if ((e.shiftKey && cmdControl && e.keyCode === KeyCodes.D) || (e.altKey && e.keyCode === KeyCodes.V)) {
-        e.preventDefault();
-        document.getElementById("ai-writer-audio-button")?.click();
-      }
-
-      if ((e.shiftKey && cmdControl && e.keyCode === KeyCodes.F)) {
-        e.preventDefault();
-        document.getElementById("ai-writer-audio-button-improve")?.click();
-      }
-
-      if (e.shiftKey) return;
-
-      if (e.keyCode === KeyCodes.ENTER && !showConfirmationModal) {
-        e.preventDefault();
-        if (isByokBlocked) return;
-        onClickHandler();
-        return;
-      }
-
-    },
-    [isApple, isLoading, isByokBlocked, currentDisplayResponse, onClickHandler, isRecording, showConfirmationModal]
-  );
-
-  const handleEscape = useCallback(() => {
-    if (
-      presentation !== "description-suggestion" &&
-      currentDisplayResponse.length > 0
-    ) {
-      setShowConfirmationModal(true);
-    } else {
-      setTimeout(EscapeHandler, 0);
-    }
-  }, [currentDisplayResponse, EscapeHandler, presentation]);
-
-  const onConfirmDiscard = useCallback(() => {
-    setShowConfirmationModal(false);
-    setTimeout(EscapeHandler, 0);
-  }, [EscapeHandler]);
-
-  const onCancelDiscard = useCallback(() => {
-    setShowConfirmationModal(false);
-  }, []);
-
-  const handleAccept = useCallback(() => {
-    const currentItem = getCurrentResponseItem();
-    const acceptedContent =
-      presentation === "description-suggestion"
-        ? extractTitleAndDescription(currentDisplayResponse).description
-        : currentDisplayResponse;
-    AISaveHandler(
-      presentation === "description-suggestion"
-        ? sanitizeAiHtml(acceptedContent)
-        : acceptedContent,
-      currentItem?.attachments,
-    );
-    clearHistory();
-    setTimeout(EscapeHandler, 0);
-  }, [
-    AISaveHandler,
-    currentDisplayResponse,
-    getCurrentResponseItem,
-    clearHistory,
-    EscapeHandler,
-    presentation,
-  ]);
+  const handleMobileResend = useCallback(() => {
+    if (isLoading || isByokBlocked || isUploadingAttachments || !userPrompt.trim()) return;
+    const taskTitle = document.getElementById(DIV_ID_CONSTANTS.titleInputModal)?.innerHTML;
+    void sendAIRequest(buildTaskWriterPrompt(userPrompt, taskTitle), "Thinking...");
+  }, [isLoading, isByokBlocked, isUploadingAttachments, userPrompt, sendAIRequest]);
 
   const headlineEl = (
     <AITaskWriterHeadline
@@ -802,17 +471,10 @@ const AITaskWriterContainer: React.FC<AITaskWriterContainerProps> = ({
   ) : null;
 
   useEffect(() => {
-    if (!isMobile) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !isRecording && !showConfirmationModal) {
-        e.preventDefault();
-        e.stopPropagation();
-        handleEscape();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isMobile, isRecording, showConfirmationModal, handleEscape]);
+    const prompt = textAreaRef.current;
+    if (!isMobile || !prompt || document.activeElement !== prompt || !writerViewport) return;
+    prompt.scrollIntoView({ block: "nearest" });
+  }, [isMobile, writerViewport?.bottomInset, writerViewport?.visibleHeight]);
 
   if (isInitializing) {
     return null;

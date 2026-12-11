@@ -8,7 +8,6 @@ export default {
   shippedOn: "2026-10-23",
   defaultMode: "EVERYONE",
   description: "Explains the invoked Ctrl+J skill and ticket-specific concerns in the first chat message without delaying chat opening.",
-  related: ["htpr-7317-ctrlj-ticket-questions"],
   releaseRisk: {
     risk: "small",
     reason: "Reuses authorized skill resolution and the existing intro persistence path. Errors restore the generic intro and questions; off preserves Compose behavior.",

@@ -3,12 +3,11 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const ts = require('typescript')
 const { NextRequest } = require('next/server')
 const { load } = require('./task-route-loader.cjs')
+const { loadModule } = require('./helpers/loadModule.cjs')
 
 const root = path.resolve(__dirname, '..')
-const flagKey = 'htpr-7029-keep-demo-board-on-email-signup'
 const guestId = 900
 const userId = 100
 const demoBoardId = 42
@@ -22,19 +21,11 @@ function loadTs(relativePath, aliases) {
     '@/lib/auth/signupAttributionContext': { createSignupContext: async () => null, consumeSignupContext: async () => null, consumeSignupCookie: async () => null, consumeGoogleSignupContext: async () => null, bindSignupCodeContext: async () => {}, takeSignupCodeContext: async () => null },
   }, aliases)
 
-  if (/src\/lib\/flags\/(?:keys|definitions)\.ts$/.test(relativePath)) return require("./helpers/flag-files.cjs").load(relativePath);
-  const javascript = ts.transpileModule(fs.readFileSync(path.join(root, relativePath), 'utf8'), {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText
-  const loaded = { exports: {} }
-  new Function('require', 'module', 'exports', javascript)(
-    (specifier) => aliases[specifier] ?? require(specifier), loaded, loaded.exports,
-  )
-  return loaded.exports
+  return loadModule(relativePath, aliases, { cache: new Map() })
+}
+
+function loadFlags(relativePath) {
+  return require('./helpers/flag-files.cjs').load(relativePath)
 }
 
 function makeHarness({ guestBoard = true, existing = false, memberships = 0, flagMode = 'EVERYONE', skipOnboarding = true, failProvision = false, failAdoption = false } = {}) {
@@ -101,7 +92,7 @@ function makeHarness({ guestBoard = true, existing = false, memberships = 0, fla
     '@/lib/prisma': prisma,
     '@/lib/auth/getSessionUser': {},
     '@/lib/agentRuns/model': {},
-    '@/lib/flags/keys': loadTs('src/lib/flags/keys.ts', {}),
+    '@/lib/flags/keys': loadFlags('src/lib/flags/keys.ts'),
     '@/lib/auth/session': {
       SESSION_COOKIE: 'ht_session', SESSION_TTL_SECONDS: 3600,
       verifySession: (token) => token === 'guest-session' ? { id: guestId } : null,
@@ -153,7 +144,7 @@ function makeHarness({ guestBoard = true, existing = false, memberships = 0, fla
     '@/lib/funnelProbe/inbox': { isProbeRecipientEmail: () => false, storeProbeVerificationLink: async () => {} },
     '@/lib/funnelProbe/signupGuard': { gateProbeInstantSignup: async () => ({ ok: true }) },
   }
-  aliases['@/lib/flags/definitions'] = loadTs('src/lib/flags/definitions.ts', aliases)
+  aliases['@/lib/flags/definitions'] = loadFlags('src/lib/flags/definitions.ts')
   aliases['@/lib/flags'] = loadTs('src/lib/flags.ts', aliases)
   aliases['@/lib/onboarding/installCommands'] = loadTs('src/lib/onboarding/installCommands.ts', {})
   const onboarding = loadTs('src/utils/controllers/users/completeOnboardingStep.ts', aliases)
@@ -226,7 +217,6 @@ for (const route of ['verify-email-token', 'verify-code', 'instant-signup', 'com
     assert.equal(result.tasks.length, 2)
     assert.equal(result.tasks.filter((task) => task.title === connectTaskTitle).length, 1)
     assert.equal(result.calls.provision.length, 0)
-    assert.ok(result.calls.flags.includes(flagKey))
     if (route.startsWith('verify-')) {
       assert.equal(result.body.prevBoard.id, demoBoardId)
       assert.equal(result.response.cookies.get('previousBoard')?.value, `project-${demoBoardId}|&|`)
@@ -255,18 +245,6 @@ for (const route of ['verify-email-token', 'verify-code', 'instant-signup', 'com
     assert.deepEqual(result.calls.mutations, [])
     assert.equal(result.calls.provision.length, route === 'completeOnboardingStep1' ? 1 : 0)
   })
-
-  test(`${route}: flag Off retains the exact old provisioning/adoption behavior`, async () => {
-    const result = await runRoute(route, { flagMode: 'OFF' })
-    assert.equal(result.calls.provision.length, 1)
-    assert.equal(result.projects.find((project) => project.id === demoBoardId).ownerId, guestId)
-    assert.equal(result.guest.uid, 'guest_test')
-    assert.deepEqual(result.calls.mutations, [])
-    assert.equal(result.teams.length, 2)
-    const expectsBoard = route !== 'completeOnboardingStep1'
-    assert.equal(result.projects.length, expectsBoard ? 2 : 1)
-    assert.equal(result.tasks.filter((task) => task.title === connectTaskTitle).length, expectsBoard ? 2 : 1)
-  })
 }
 
 for (const route of ['verify-email-token', 'verify-code', 'instant-signup']) {
@@ -285,25 +263,12 @@ for (const route of ['verify-email-token', 'verify-code', 'instant-signup']) {
 }
 
 for (const route of ['verify-email-token', 'verify-code']) {
-  test(`${route}: flag Off still adopts after non-fatal provisioning failure`, async () => {
-    const result = await runRoute(route, { flagMode: 'OFF', failProvision: true })
-    assert.equal(result.projects[0].ownerId, userId)
-    assert.equal(result.calls.provision.length, 1)
-  })
-
   test(`${route}: users not auto-provisioned still adopt their demo workspace`, async () => {
     const result = await runRoute(route, { skipOnboarding: false })
     assert.equal(result.projects[0].ownerId, userId)
     assert.equal(result.calls.provision.length, 0)
   })
 }
-
-test('the bugfix flag defaults to Everyone when no database row exists', async () => {
-  const result = await runRoute('verify-code', { flagMode: null })
-  assert.equal(result.projects[0].ownerId, userId)
-  assert.equal(result.calls.provision.length, 0)
-  assert.equal(result.aliases['@/lib/flags'].defaultFeatureFlagMode(flagKey), 'EVERYONE')
-})
 
 test('funnel-probe-signup cron accepts deployment CRON_SECRET', async () => {
   const prev = process.env.CRON_SECRET

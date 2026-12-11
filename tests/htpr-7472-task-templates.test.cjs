@@ -321,8 +321,8 @@ test("flag off retains the already-released board-format rule without adding ide
   assert.doesNotMatch(prompt, /FINISHED IDEAS AND TEMPLATE TITLES/);
 });
 const productionPromptHashes = {
-  false: "7cfa95d3bd37eacbfe13bddabd7d58dcc8fd1b34c671e44c13b09b5c651be19e",
-  true: "3f69f6b06fd91c6a9fb63cedba31e5f2468ab58c696a78cf27c6c4878423a063"
+  false: "7039c9d80d954c9c26c8c06c9efd73f7cef737d21c92614670ed9571be0d8aca",
+  true: "4ab70f0dff149e6a7510df39580c169eedad2d77155ad7ce985b2b1590f99965",
 };
 for (const boardFormat of [false, true]) {
   test(`flag off preserves production prompts and one model call (boardFormat=${boardFormat})`, async () => {

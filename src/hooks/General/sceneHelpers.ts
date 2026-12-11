@@ -155,3 +155,170 @@ export const createContinuationScenes = (
     hint: [],
   },
 });
+
+export const createSameColumnMoveScenes = (
+  sceneState: IScene["sceneState"]
+): { [key in string]: ITutorialScene } => ({
+  27: {
+    title: "You can also move tasks within the same column.",
+    subtitle: [
+      {
+        type: "text",
+        content: "Use",
+      },
+      {
+        type: "key",
+        content: "Shift+J",
+      },
+      {
+        type: "text",
+        content: "and",
+      },
+      {
+        type: "key",
+        content: "Shift+K",
+      },
+      {
+        type: "text",
+        content: "to move tasks up and down.",
+      },
+    ],
+    hint: [
+      {
+        type: "key",
+        content: "SHIFT",
+        active: sceneState.scene27.shiftPressed,
+        index: 0,
+      },
+      {
+        type: "text",
+        content: "+",
+      },
+      {
+        type: "key",
+        content: "J",
+        active: sceneState.scene27.jPressed,
+        index: 1,
+      },
+    ],
+  },
+});
+
+export const createAiWriterScenes = (
+  sceneState: IScene["sceneState"],
+  isApple: boolean
+): { [key in string]: ITutorialScene } => ({
+  29: {
+    title: "Let's write a description using Hypertask' AI Task Writer 💬",
+    subtitle: [
+      {
+        type: "text",
+        content: "Press",
+      },
+      {
+        type: "key",
+        content: "Ctrl",
+      },
+      {
+        type: "text",
+        content: "+",
+      },
+      {
+        type: "key",
+        content: "D",
+      },
+      {
+        type: "text",
+        content: "to focus on task description.",
+      },
+    ],
+    hint: [
+      {
+        type: "key",
+        content: "CTRL",
+        active: sceneState.scene29.ctrlPressed,
+        index: 0,
+      },
+      {
+        type: "text",
+        content: "+",
+      },
+      {
+        type: "key",
+        content: "D",
+        active: sceneState.scene29.dPressed,
+        index: 1,
+      },
+    ],
+  },
+  30: {
+    title: "Now let's open up the AI Task Writer!",
+    subtitle: [
+      {
+        type: "text",
+        content: "Press",
+      },
+      {
+        type: "key",
+        content: isApple ? "Cmd" : "Ctrl",
+      },
+      {
+        type: "text",
+        content: "+",
+      },
+      {
+        type: "key",
+        content: "J",
+      },
+    ],
+    hint: [
+      {
+        type: "key",
+        content: isApple ? "CMD" : "CTRL",
+        active: sceneState.scene30.ctrlPressed,
+        index: 0,
+      },
+      {
+        type: "text",
+        content: "+",
+      },
+      {
+        type: "key",
+        content: "J",
+        active: sceneState.scene30.jPressed,
+        index: 1,
+      },
+    ],
+  },
+  31: {
+    title: "Write a prompt in the AI Task Writer.",
+    subtitle: [
+      {
+        type: "text",
+        content: "Hit",
+      },
+      {
+        type: "key",
+        content: "Enter",
+      },
+      {
+        type: "text",
+        content:
+          "to get a response from our AI models. Once you get a response hit",
+      },
+      {
+        type: "key",
+        content: "Accept",
+      },
+      {
+        type: "text",
+        content: "or",
+      },
+      {
+        type: "key",
+        content: "Accept description and task title.",
+      },
+    ],
+    hint: [],
+  },
+});

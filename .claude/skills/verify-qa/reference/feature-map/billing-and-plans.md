@@ -180,7 +180,7 @@ Switching the duration flag off must keep historical checkout reconciliation int
 
 Free scopes have no ticket cap. For ticket-admission changes, do not enter checkout or change a plan.
 
-Use an owned Free QA team or personal scope with at least 300 Normal tickets. Create a ticket from the app, Slack, AI chat and MCP/API; read it back after creation. Restore an archived ticket and move a ticket into the scope. Verify attachment limits still reject an over-limit write. Board admission remains limited unless `htpr-7922-unlimited-free-boards` is also enabled. Do not populate a customer board or change a switch for a live test. Board and file refusals are covered by `tests/htpr-7686-free-plan-limits.test.cjs`.
+Use an owned Free QA team or personal scope with at least 300 Normal tickets. Create a ticket from the app, Slack, AI chat and MCP/API; read it back after creation. Restore an archived ticket and move a ticket into the scope. Verify attachment limits still reject an over-limit write. Board admission is unlimited while the Free-plan rollout is on (`src/lib/planLimits.ts`; `htpr-7922-unlimited-free-boards` retired in Bulk Sweep 17). Do not populate a customer board or change a switch for a live test. Board and file refusals are covered by `tests/htpr-7686-free-plan-limits.test.cjs`.
 
 Record the account, scope, existing ticket count, returned ticket identifiers and read-back results. Archive only test tickets created during this run. Slack or AI paths without configured credentials must be recorded as UNREACHABLE, not counted as exercised by a shared-guard unit test.
 
@@ -194,9 +194,9 @@ Live QA remains read-only: record actual plan snapshots and reload persistence. 
 
 ### Free board admission
 
-`htpr-7922-unlimited-free-boards` removes only board admission within the existing Free-plan rollout. Both switches remain Owner + QA. Off restores the two-board cap without deleting existing boards; the legacy three-board rule remains when the original rollout is Off.
+`htpr-7922-unlimited-free-boards` is retired in Bulk Sweep 17, so board admission is unlimited wherever the Free-plan rollout is on (`src/lib/planLimits.ts`). Only board admission changes: the Free-plan ticket and attachment limits stay, and existing boards are never deleted. The legacy three-board rule remains when the original rollout is Off.
 
-On an owned Free QA scope with both switches enabled, create the third and twentieth board through the app and MCP/API; read each back after creation. Restore an empty archived test board. Check Slack and AI board creation only with configured QA integrations; otherwise record UNREACHABLE with the reason. Verify a ticket or attachment refusal still applies when its respective bypass is Off. Never alter a rollout or plan to manufacture a live path.
+On an owned Free QA scope with the Free-plan rollout on, create the third and twentieth board through the app and MCP/API; read each back after creation. Restore an empty archived test board. Check Slack and AI board creation only with configured QA integrations; otherwise record UNREACHABLE with the reason. Verify a ticket or attachment refusal still applies when its respective bypass is Off. Never alter a rollout or plan to manufacture a live path.
 
 Settings > Team > Plans must show Unlimited boards, retaining the correct ticket and file lines. Capture desktop and phone in all themes, reload, and compare paid plan prices against baseline. Archive only boards created during this run.
 
