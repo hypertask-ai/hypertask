@@ -95,7 +95,7 @@ function writerRun({ enabled, candidates = [candidate] }) {
         "@/app/api/ai/_lib/promptCache": { cachedInstructionsForUser: async (_userId, { fixed, suffix }) => fixed + suffix },
         "@/lib/prisma": { __esModule: true, default: {
           project: { findFirst: async () => ({ id: 15, title: "Board", section: [], labels: [] }) },
-          section: { findMany: async () => [] }, taskTemplate: { findMany: async () => [] }, customField: { findMany: async () => [] }, label: { findMany: async () => [] },
+          section: { findMany: async () => [] }, taskTemplate: { findMany: async () => [] }, customField: { findMany: async () => [] }, label: { findMany: async () => [] }, aI_Custom_Instructions: { findFirst: async () => null },
         } },
         "@/lib/systemModelLadder": { isAiFeatureEnabled: () => true },
         "@/lib/doneColumns": { doneColumnTitles: () => new Set() },

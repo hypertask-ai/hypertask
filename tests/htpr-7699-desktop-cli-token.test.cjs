@@ -45,6 +45,7 @@ function harness() {
     oAuthClient: { findUnique: async ({ where }) => where.client_id === "desktop-client" ? { client_id: where.client_id } : null },
     project: repository("project", projects), task: repository("task", tasks), section: repository("section", sections), comment: repository("comment", comments), page: repository("page", pages),
     taskTemplate: repository("template", []),
+    label: { findMany: async () => [] }, customField: { findMany: async () => [] }, aI_Custom_Instructions: { findFirst: async () => null },
   };
   const tx = { savedContent: {
     findFirst: async ({ where }) => { calls.savedWhere.push(where); return saved.find(row => matches(row, where)) ?? null; },
@@ -74,7 +75,6 @@ function harness() {
   const mocks = {
     "@/lib/prisma": { default: prisma },
     "@/lib/flags": flags,
-    "@/lib/flags/keys": { HTPR_7513_WRITER_PROJECT_LABELS_FLAG: "labels" },
     "@/lib/auth/agentScope": enforcedScope,
     "@/lib/auth/getSessionUser": { getSessionUser: async () => state.cookieId == null ? null : { userId: state.cookieId, agentId: state.cookieAgentId, teamScope: state.cookieTeamScope, source: "better-auth" } },
     "@/utils/controllers/logs/createLog": { default: async () => null },
@@ -326,7 +326,7 @@ test("Task Writer CLI and cookie preserve structured output and usage identity",
     const h = harness(); if (cookie) h.state.cookieId = member.id;
     const response = await h.call("writer", h.token(), { body: { requestKind: "compose-task" } });
     assert.equal(response.statusCode, 200);
-    assert.deepEqual(response.body, { tasks: [{ title: "Draft", description: output }] });
+    assert.deepEqual(response.body, { tasks: [{ title: "Draft", description: output, labelIds: [] }] });
     assert.equal(h.calls.usage[0].userId, cookie ? member.id : owner.id);
   }
 });

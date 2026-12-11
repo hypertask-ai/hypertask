@@ -81,7 +81,7 @@ Checklist written before QA; screenshots of the inline box from the column **+**
 
 ### Automated evidence
 
-`node --test tests/htpr-6902-n-quick-add.test.cjs` exercises N opening inline entry on boards and tables, the hovered and focused column choice, Shift+C staying cut with the flag on, mobile inline behavior, and the bottom-row shortcut hint; task persistence still needs live proof.
+`node --test tests/htpr-6902-n-quick-add.test.cjs` exercises N opening inline entry on boards and tables, the hovered and focused column choice, Shift+C staying cut, mobile inline behavior, and the bottom-row shortcut hint (updated in HTPR-10260 for retired flags); task persistence still needs live proof.
 
 ### Cleanup
 

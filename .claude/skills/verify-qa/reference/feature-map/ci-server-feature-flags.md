@@ -59,7 +59,7 @@ server-only diff (verified 2026-11-20).
   instead.
 - Server-only changes bypass the UI-only early return: today's evaluator has a
   server branch, but a pinned historical base may not.
-- A retirement PR deletes the flag definition, keys and retired `e2e/smoke/flag-modes` entries, and lowers `maxFlags` in `.github/scripts/feature-flag-ceiling.json` to the new definition count plus three slack slots. The gate refuses any increase, so a retirement that leaves the ceiling above the count passes but wastes the headroom.
+- A retirement PR deletes the flag definition, keys and retired `e2e/smoke/flag-modes` entries, and lowers `maxFlags` in `.github/scripts/feature-flag-ceiling.json` to the new definition count plus headroom slack (174 for 167 definitions after HTPR-10260). The gate refuses any increase, so a retirement that leaves the ceiling above the count passes but wastes the headroom.
 - A client hook pretends to gate server behavior.
 - Discarded, unrelated or unchanged reads count as coverage.
 - Real MCP wrapper callbacks appear unreachable.

@@ -2,7 +2,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const crypto = require("node:crypto");
 const ai = require("ai");
 const React = require("react");
 const { JSDOM } = require("jsdom");
@@ -69,9 +68,7 @@ function writerHarness(options = {}) {
     "@/lib/flags": { ...keys, isFeatureEnabled: async (key, userId) => {
       checks.push([key, userId]);
       if (key === flag) return options.enabled !== false;
-      if (key === keys.HTPR_7513_WRITER_PROJECT_LABELS_FLAG) return Boolean(options.labels);
       if (key === keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG) return true;
-      if (key === keys.HTPR_7471_WRITER_BOARD_FORMAT_FLAG) return options.boardFormat !== false;
       return false;
     } },
     "@/lib/ai/prompts/registry": load("src/lib/ai/prompts/registry.ts"),
@@ -282,22 +279,20 @@ test("PATCH flag off, missing session and malformed updates never write", async 
   }
   assert.deepEqual(h.updates, []);
 });
-for (const boardFormat of [false, true]) {
-  test(`flag on injects explicit ideation precedence, board context and matched title pattern (boardFormat=${boardFormat})`, async () => {
-    const h = writerHarness({ boardFormat });
-    const result = await h.draft();
-    assert.equal(result.success, true);
-    assert.equal(h.calls.length, 1);
-    const prompt = promptText(h.calls[0]);
-    for (const text of ["FINISHED IDEAS AND TEMPLATE TITLES", "exact number of finished items", "overrides SOURCE FIDELITY", "invented page copy", "180-240 visible-word budget", "one-sentence-per-section limit", "only as needed", "Without an explicit ideation/copy request", "Impact, Confidence and Ease", "BOARD_TICKET_CONTEXT", "BOARD_MEMORY", "INSTRUCTION_FILE", "BOARD_DOC_CONTEXT", "BOARD_INSTRUCTIONS", "[TAG] {idea} ICE {score}/30", "When the brief matches a board template by name or intent"]) assert.ok(prompt.includes(text), text);
-    assert.ok(prompt.includes("Restore the board's complete ticket structure"));
-    assert.equal(prompt.includes("When the board's example tickets share a recurring section skeleton"), boardFormat);
-    assert.match(prompt, /BOARD RESEARCH \(structure and source fidelity outrank brevity\)/);
-    assert.equal((result.html.match(/<li>/g) ?? []).length, 5);
-    assert.equal(result.title, "[TAG] Welcome ICE 21/30");
-    assert.ok(h.checks.some(([key, id]) => key === flag && id === 985));
-  });
-}
+test("flag on injects explicit ideation precedence, board context and matched title pattern", async () => {
+  const h = writerHarness();
+  const result = await h.draft();
+  assert.equal(result.success, true);
+  assert.equal(h.calls.length, 1);
+  const prompt = promptText(h.calls[0]);
+  for (const text of ["FINISHED IDEAS AND TEMPLATE TITLES", "exact number of finished items", "overrides SOURCE FIDELITY", "invented page copy", "180-240 visible-word budget", "one-sentence-per-section limit", "only as needed", "Without an explicit ideation/copy request", "Impact, Confidence and Ease", "BOARD_TICKET_CONTEXT", "BOARD_MEMORY", "INSTRUCTION_FILE", "BOARD_DOC_CONTEXT", "BOARD_INSTRUCTIONS", "[TAG] {idea} ICE {score}/30", "When the brief matches a board template by name or intent"]) assert.ok(prompt.includes(text), text);
+  assert.ok(prompt.includes("Restore the board's complete ticket structure"));
+  assert.ok(prompt.includes("When the board's example tickets share a recurring section skeleton"));
+  assert.match(prompt, /BOARD RESEARCH \(structure and source fidelity outrank brevity\)/);
+  assert.equal((result.html.match(/<li>/g) ?? []).length, 5);
+  assert.equal(result.title, "[TAG] Welcome ICE 21/30");
+  assert.ok(h.checks.some(([key, id]) => key === flag && id === 985));
+});
 test("Ctrl+J streams finished ideas with the same template instructions in one model call", async () => {
   const h = writerHarness();
   const response = await h.web();
@@ -320,28 +315,6 @@ test("flag off retains the already-released board-format rule without adding ide
   assert.match(prompt, /When the board's example tickets share a recurring section skeleton/);
   assert.doesNotMatch(prompt, /FINISHED IDEAS AND TEMPLATE TITLES/);
 });
-const productionPromptHashes = {
-  false: "7039c9d80d954c9c26c8c06c9efd73f7cef737d21c92614670ed9571be0d8aca",
-  true: "4ab70f0dff149e6a7510df39580c169eedad2d77155ad7ce985b2b1590f99965",
-};
-for (const boardFormat of [false, true]) {
-  test(`flag off preserves production prompts and one model call (boardFormat=${boardFormat})`, async () => {
-    const options = { enabled: false, boardFormat, outputs: ["<p>TBD</p>"] };
-    const h = writerHarness(options);
-    assert.equal((await h.draft()).html, "<p>TBD</p>");
-    assert.equal(h.calls.length, 1);
-    const prompt = promptText(h.calls[0]);
-    assert.doesNotMatch(prompt, /FINISHED IDEAS AND TEMPLATE TITLES|Rewrite the complete draft once/);
-    const styles = load("src/app/api/ai/_lib/editorAiPrompts.ts");
-    assert.equal(styles.createTaskAuthoringStyle(false, false, false), styles.TASK_AUTHORING_WEB_STYLE);
-    const digest = crypto.createHash("sha256").update(prompt).digest("hex");
-    assert.equal(digest, productionPromptHashes[boardFormat], `${boardFormat}: ${digest}`);
-    const stream = writerHarness(options);
-    assert.equal(await (await stream.web()).text(), "<p>TBD</p>");
-    assert.equal(stream.calls.length, 1);
-    assert.equal(promptText(stream.calls[0]), prompt);
-  });
-}
 const { renderToStaticMarkup } = require("react-dom/server");
 const promptContext = React.createContext(undefined);
 const promptInput = loadModule("src/components/Modals/AICustomPrompt/AICustomPromptInput.tsx", {

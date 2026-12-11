@@ -1,5 +1,5 @@
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
-import { HTPR_7513_WRITER_PROJECT_LABELS_FLAG, HTPR_7472_TASK_TEMPLATES_FLAG, HTPR_7471_WRITER_BOARD_FORMAT_FLAG, HTPR_7054_CTRLJ_DUE_DATE_FLAG, HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_9046_JEV_DUPLICATE_HINT_FLAG } from "@/lib/flags/keys";
+import { HTPR_7472_TASK_TEMPLATES_FLAG, HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_9046_JEV_DUPLICATE_HINT_FLAG } from "@/lib/flags/keys";
 import { taskWriterDateContext, taskWriterDueDateInstructions } from "@/lib/ai/taskWriterDueDate";
 import type { TaskWriterCustomFieldDefinition } from "@/lib/ai/taskWriterCustomFields";
 import { taskWriteAccessWhere , projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -225,16 +225,14 @@ export async function prepareTaskWriterRun(
     teamScope,
   });
   const loadBoardLabels = async () => {
-    const enabled = body.aiMode === "AiTaskWriter" &&
-      await isFeatureEnabled(HTPR_7513_WRITER_PROJECT_LABELS_FLAG, userId);
+    const enabled = body.aiMode === "AiTaskWriter";
     return enabled ? prisma.label.findMany({
       where: { projectId: body.projectId },
       select: { id: true, value: true },
     }) : undefined;
   };
   const loadBoardFormat = async () => {
-    const enabled = body.aiMode === "AiTaskWriter" &&
-      await isFeatureEnabled(HTPR_7471_WRITER_BOARD_FORMAT_FLAG, userId);
+    const enabled = body.aiMode === "AiTaskWriter";
     const taskTemplatesEnabled = body.aiMode === "AiTaskWriter" &&
       await isFeatureEnabled(HTPR_7472_TASK_TEMPLATES_FLAG, userId);
     const [customInstructions, customFieldDefinitions] = await Promise.all([
@@ -416,8 +414,7 @@ export async function prepareTaskWriterRun(
   if (body.aiMode === "AiTaskWriter" && await isFeatureEnabled(HTPR_9046_JEV_DUPLICATE_HINT_FLAG, userId)) {
     suffix += `\n\n${renderPrompt("task-writer-duplicate-check-rule")}`;
   }
-  const dueDateEnabled = body.requestKind === "compose-task" && body.aiMode === "AiTaskWriter" &&
-    await isFeatureEnabled(HTPR_7054_CTRLJ_DUE_DATE_FLAG, userId);
+  const dueDateEnabled = body.requestKind === "compose-task" && body.aiMode === "AiTaskWriter";
   const dueDateContext = dueDateEnabled ? taskWriterDateContext(body.timeZone) : null;
   if (dueDateContext) {
     suffix += `\n\n${taskWriterDueDateInstructions(dueDateContext)}`;

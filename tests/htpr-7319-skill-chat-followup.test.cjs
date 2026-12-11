@@ -152,11 +152,12 @@ function writerPreparation(options = {}) {
   const run = load("src/app/api/ai/_lib/taskWriterRun.ts", {
     "@/lib/flags": { ...keys, isFeatureEnabled: async (flag) => flag === keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG },
     "@/lib/ai/taskWriterUrgency": { noteIsUrgent: () => false, taskWriterUserNote: () => "" },
-    "@/lib/ai/taskWriterBrainLabels": { brainLabelsFromBoard: () => ({ ids: new Set(), enforceBrainLabel: (ids) => ids }) },
-    "@/lib/ai/taskWriterDueDate": {}, "@/lib/ai/composeTaskTarget": {},
+    "@/lib/ai/taskWriterBrainLabels": jiti(path.join(root, "src/lib/ai/taskWriterBrainLabels.ts")),
+    "@/app/api/ai/_lib/customInstructions": { loadCustomInstructionText: async () => "" },
+    "@/lib/ai/taskWriterDueDate": jiti(path.join(root, "src/lib/ai/taskWriterDueDate.ts")), "@/lib/ai/composeTaskTarget": {},
     "@/lib/systemModelLadder": { isAiFeatureEnabled: () => true },
     "@/lib/doneColumns": { doneColumnTitles: () => new Set() },
-    "@/lib/prisma": { default: { project: { findFirst: async () => ({ id: 15, title: "Board", section: [], labels: [] }) }, section: { findMany: async () => [] }, taskTemplate: { findMany: async () => [] } } },
+    "@/lib/prisma": { default: { project: { findFirst: async () => ({ id: 15, title: "Board", section: [], labels: [] }) }, section: { findMany: async () => [] }, taskTemplate: { findMany: async () => [] }, label: { findMany: async () => [] }, customField: { findMany: async () => [] }, aI_Custom_Instructions: { findFirst: async () => null } } },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { searchTasks: async () => [] },
     "@/lib/rag/authorizeIndexedRows": { authorizeIndexedRows: async (taskRows, commentRows, principal) => {

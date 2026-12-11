@@ -61,7 +61,7 @@ test('real search input and reused list work keyboard-only', async (t) => {
     await t.test('focused empty input offers every tip, with examples and plain meanings; clicking inserts only the operator', async () => {
       await reset()
       assert.deepEqual([...document.querySelectorAll('[data-search-layout] h2')].map((heading) => heading.textContent), ['Recent searches', 'Tips'])
-      assert.equal(options().length, 11)
+      assert.equal(options().length, 15, 'every tip includes the permanent logic operator and phrase tips')
       assert.ok(options().every((option) => option.querySelector('strong') && option.querySelector('.text-meta')))
       for (let i = 0; i < 10; i++) await press('ArrowDown')
       assert.ok(selected().textContent.startsWith('has:'))
@@ -74,6 +74,12 @@ test('real search input and reused list work keyboard-only', async (t) => {
     await t.test('prefix ghost, arrows, Tab and Enter accept an operator then its value without losing focus', async () => {
       await reset()
       await type('a')
+      assert.equal(selected(), null, 'a plain word starts with nothing selected so Enter searches it')
+      assert.equal(document.querySelector('[data-search-ghost]').textContent, '')
+      await press('ArrowDown')
+      assert.equal(selected().textContent, 'Ask AIa')
+      await press('ArrowDown')
+      assert.equal(selected().textContent, 'assignee:')
       assert.equal(document.querySelector('[data-search-ghost]').textContent, 'ssignee:')
       await press('ArrowDown')
       assert.equal(selected().textContent, 'after:')
@@ -91,7 +97,7 @@ test('real search input and reused list work keyboard-only', async (t) => {
       await press('Enter')
       assert.match(runs.at(-1), /^after:\d{4}-\d{2}-\d{2}$/)
       assert.equal(input.value, '')
-      assert.equal(document.activeElement, input)
+      assert.equal(document.activeElement === input, true)
       assert.match(document.querySelector('[aria-label^="Remove after:"]').className, /bg-search-filter-date/)
       const submitted = runs.length
       await press('Backspace')
@@ -114,7 +120,7 @@ test('real search input and reused list work keyboard-only', async (t) => {
       await type('aj')
       assert.equal(input.value, 'aj')
     })
-    await t.test('Escape closes only the operator/value/tips list, leaving the query and focus intact', async () => {
+    await t.test('Escape leaves search instead of closing the operator/value/tips list', async () => {
       let escaped = 0
       const listener = (event) => { if (event.key === 'Escape') escaped++ }
       document.addEventListener('keydown', listener)
@@ -123,13 +129,12 @@ test('real search input and reused list work keyboard-only', async (t) => {
           await reset()
           await type(value)
           assert.equal(input.getAttribute('aria-expanded'), 'true')
-          await press('Escape')
-          assert.equal(input.value, value)
-          assert.equal(input.getAttribute('aria-expanded'), 'false')
-          assert.equal(document.activeElement, input)
           const previousEscapes = escaped
           await press('Escape')
-          assert.equal(escaped, previousEscapes + 1, 'second Escape reaches page navigation')
+          assert.equal(escaped, previousEscapes + 1, 'Escape reaches page navigation, which leaves search')
+          assert.equal(input.value, value)
+          assert.equal(input.getAttribute('aria-expanded'), 'true', 'the list stays open because Escape never belongs to the list')
+          assert.equal(document.activeElement === input, true)
         }
       } finally { document.removeEventListener('keydown', listener) }
     })

@@ -1,4 +1,3 @@
-import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htpr-7865-agent-creator-filter";
 import { useMemo } from 'react'
 import { useRecoilValue } from '@/lib/state'
 import { IProject, ISection, IView } from '@/models/model'
@@ -22,7 +21,6 @@ import { HTPR_9361_BLOCKED_VIEW_DONE_FLAG } from '@/lib/flags/definitions/htpr-9
 
 const useRenderedViews = (project: IProject | null) => {
   const leaveFinishedOut = useFlag(HTPR_9361_BLOCKED_VIEW_DONE_FLAG)
-  const agentCreatorFilterEnabled = useFlag(HTPR_7865_AGENT_CREATOR_FILTER_FLAG)
   const orderedViews = useOrderedViews(project)
   const hiddenViewTabIds = useRecoilValue(hiddenViewTabIdsAtom)
   const showEmptyViewTabs = useRecoilValue(showEmptyViewTabsAtom)
@@ -31,9 +29,9 @@ const useRenderedViews = (project: IProject | null) => {
   const { timers: runningTimers } = useBoardRunningTimers(project?.id ?? null)
   const filterRuntimeContext = useMemo(() => ({
     legacyAgentAssigneeMatch: false,
-    agentCreatorFilterEnabled,
+    agentCreatorFilterEnabled: true,
     runningTaskIds: new Set(runningTimers.keys()),
-  }), [agentCreatorFilterEnabled, runningTimers])
+  }), [runningTimers])
   const defaultViewId = project?.project_view?.default_view_id
   const activeViewId = getActiveBoardViewId(project, activeBuiltinViews)
 

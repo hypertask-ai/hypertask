@@ -17,7 +17,6 @@ const brainLabels = load(path.join(root, "src/lib/ai/taskWriterBrainLabels.ts"))
 const duplicateGuard = load(path.join(root, "src/lib/ai/taskWriterDuplicateGuard.ts"));
 const { toStoredHtml } = load(path.join(root, "src/utils/helperFunctions/toStoredHtml.ts"));
 const output = '<h1 id="ai-generated-task-title">Writer title</h1><p>Writer body.</p><p id="ai-generated-task-properties"><span id="ai-generated-task-priority">2</span><span id="ai-generated-task-estimate">3</span></p>';
-const flag = "htpr-7513-writer-project-labels";
 const urgency = load(path.join(root, "src/lib/ai/taskWriterUrgency.ts"));
 const boardLabels = [{ id: "multiprompt-id", value: "Multiprompt" }, { id: "wazig-id", value: "Wazig" }, { id: "bug-id", value: "Bug" }];
 const labelMarker = (ids) => `<span id="ai-generated-task-tags" style="display:none">${ids.join(",")}</span>`;
@@ -125,7 +124,7 @@ function harness(options = {}) {
     "@/lib/prisma": { __esModule: true, default: prisma },
     "@/lib/flags": { ...keys, isFeatureEnabled: async (key, userId) => {
       checks.push([key, userId]);
-      return key === flag ? options.labels !== false : key === keys.HTPR_7471_WRITER_BOARD_FORMAT_FLAG ? options.format !== false : [keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG, keys.HTPR_7060_TASK_WRITER_EMPTY_AND_RESEARCH_FLAG].includes(key);
+      return [keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG, keys.HTPR_7060_TASK_WRITER_EMPTY_AND_RESEARCH_FLAG].includes(key);
     } },
     "@/lib/flags/keys": keys,
     "@/lib/ai/taskWriterBrainLabels": brainLabels,
@@ -136,7 +135,7 @@ function harness(options = {}) {
     "@/lib/doneColumns": { doneColumnTitles: () => new Set() },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}), taskWriteAccessWhere: () => ({}) },
     "@/lib/ai/composeTaskTarget": load(path.join(root, "src/lib/ai/composeTaskTarget.ts")),
-    "@/lib/ai/taskWriterDueDate": {},
+    "@/lib/ai/taskWriterDueDate": load(path.join(root, "src/lib/ai/taskWriterDueDate.ts")),
     "@/utils/controllers/turbopuffer/turbopufferHelper": { searchTasks: async () => [] },
     "@/app/api/ai/_lib/editorAi": editor,
     "@/app/api/ai/_lib/taskWriterPrompt": load(path.join(root, "src/app/api/ai/_lib/taskWriterPrompt.ts")),
@@ -202,7 +201,7 @@ function harness(options = {}) {
     "@/lib/ai/tools/helpers": { sanitizeForJson: plain, mapTaskToDetail: (task) => task },
     "@/lib/ai/chatStream/errors": errors,
     "@/utils/controllers/customFields": { saveWriterCustomFieldValues: async (taskId, values) => { for (const { fieldId, value } of values) fieldSaves.push(plain([fieldId, taskId, value])); } },
-    "@/lib/flags": { isFeatureEnabled: async (key, userId) => { checks.push([key, userId]); return key === flag && options.labels !== false; } },
+    "@/lib/flags": { isFeatureEnabled: async (key, userId) => { checks.push([key, userId]); return [keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG, keys.HTPR_7060_TASK_WRITER_EMPTY_AND_RESEARCH_FLAG].includes(key); } },
     "@/lib/flags/keys": keys,
     "@/app/api/ai/_lib/taskWriterDraft": draft,
     "@/app/api/ai/_lib/taskWriterRun": run,
@@ -256,7 +255,7 @@ function harness(options = {}) {
     "better-auth/cookies": { parseCookies: () => new Map() },
     "@prisma/client": { Prisma: { PrismaClientKnownRequestError: class extends Error {} } },
     "@/lib/ai/composeTaskTarget": load(path.join(root, "src/lib/ai/composeTaskTarget.ts")),
-    "@/lib/flags": { ...keys, isFeatureEnabled: async (key, userId) => { checks.push([key, userId]); return key === flag ? options.labels !== false : key === keys.HTPR_7471_WRITER_BOARD_FORMAT_FLAG ? options.format !== false : key === keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG; } },
+    "@/lib/flags": { ...keys, isFeatureEnabled: async (key, userId) => { checks.push([key, userId]); return key === keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG; } },
     "@/lib/prisma": { default: { ...prisma, user: { findUnique: async () => ({ id: 985 }) } }, __esModule: true },
     "@/utils/controllers/customFields": { getCustomFieldsForProject: async (projectId) => { fieldLoads.push({ projectId }); return options.noFields ? [] : fields; }, saveWriterCustomFieldValues: async (taskId, values) => { for (const { fieldId, value } of values) fieldSaves.push(plain([fieldId, taskId, value])); } },
     "@/utils/controllers/tasks/getNextUniqueTaskIndex": { getNextUniqueTaskIndex: async () => 1 },
@@ -350,17 +349,6 @@ test("chat: explicit labels win over writer labels", async () => {
   await h.execute({ project_id: 15, brief: "Fix Wazig", labels: ["multiprompt-id", "bug-id"] });
   assert.deepEqual(savedIds(h, "chat"), [["multiprompt-id", "bug-id"]]);
 });
-test("chat: label flag off keeps old label behavior including explicit choices", async () => {
-  for (const explicit of [false, true]) {
-    const h = harness({ labels: false, output: output + labelMarker(["wazig-id"]) });
-    await h.execute({ project_id: 15, brief: "Fix Wazig", ...(explicit ? { labels: ["bug-id"] } : {}) });
-    assert.deepEqual(savedIds(h, "chat"), [explicit ? ["bug-id"] : []]);
-    assert.equal(h.saved.length, 1);
-    assert.deepEqual(h.labelCreates, []);
-    assert.doesNotMatch(JSON.stringify(h.calls[0].prompt), /wazig-id|multiprompt-id/);
-  }
-});
-
 test("structured write: Multiprompt and Wazig tickets keep their own validated labels", async () => {
   const h = harness({ tasks: [
     { title: "Fix Multiprompt", description: "<p>Multiprompt body</p>", labelIds: ["multiprompt-id", "foreign-id", "multiprompt-id"] },
@@ -371,64 +359,44 @@ test("structured write: Multiprompt and Wazig tickets keep their own validated l
   assert.deepEqual(h.labelCreates, []);
 });
 
-test("structured write: view-default tags win for every ticket; flag off ignores writer ids", async () => {
+test("structured write: view-default tags win for every ticket", async () => {
   const tasks = [
     { title: "Multiprompt", description: "<p>Body</p>", labelIds: ["multiprompt-id"] },
     { title: "Wazig", description: "<p>Body</p>", labelIds: ["wazig-id"] },
   ];
-  for (const labels of [true, false]) {
-    const h = harness({ tasks, labels, viewTags: [boardLabels[2]] });
-    assert.equal((await h.compose({ viewProject: { id: 15 } })).writerFailed, false);
-    assert.deepEqual(savedIds(h, "compose"), [["bug-id"], ["bug-id"]]);
-    const bare = harness({ tasks, labels });
-    assert.equal((await bare.compose()).writerFailed, false);
-    assert.deepEqual(savedIds(bare, "compose"), labels ? [["multiprompt-id"], ["wazig-id"]] : [[], []]);
-  }
+  const h = harness({ tasks, viewTags: [boardLabels[2]] });
+  assert.equal((await h.compose({ viewProject: { id: 15 } })).writerFailed, false);
+  assert.deepEqual(savedIds(h, "compose"), [["bug-id"], ["bug-id"]]);
+  const bare = harness({ tasks });
+  assert.equal((await bare.compose()).writerFailed, false);
+  assert.deepEqual(savedIds(bare, "compose"), [["multiprompt-id"], ["wazig-id"]]);
 });
 
-test("compose save validates untrusted writer ids on the server and respects its own flag", async () => {
-  for (const labels of [true, false]) {
-    const h = harness({ labels });
-    const response = await h.save({ writerLabelIds: ["wazig-id", "foreign-id", "unknown", "Invented", "Multiprompt", "wazig-id"] });
-    assert.equal(response.status, 200);
-    assert.deepEqual(savedIds(h, "compose"), [labels ? ["wazig-id"] : []]);
-    assert.deepEqual(h.labelCreates, []);
-  }
+test("compose save validates untrusted writer ids on the server", async () => {
+  const h = harness();
+  const response = await h.save({ writerLabelIds: ["wazig-id", "foreign-id", "unknown", "Invented", "Multiprompt", "wazig-id"] });
+  assert.equal(response.status, 200);
+  assert.deepEqual(savedIds(h, "compose"), [["wazig-id"]]);
+  assert.deepEqual(h.labelCreates, []);
 });
 
-test("MCP drafts expose only validated ids; flag off leaves the old response", async () => {
-  for (const labels of [true, false]) {
-    const h = harness({ labels, output: output + labelMarker(["multiprompt-id", "foreign-id", "Invented"]) });
-    const response = await h.post({ project_id: 15, prompt: "Fix Multiprompt" });
-    assert.equal(response.status, 200);
-    const draft = await response.json();
-    assert.deepEqual(draft.labelIds, labels ? ["multiprompt-id"] : undefined);
-    assert.doesNotMatch(draft.html, /ai-generated-task-tags/);
-  }
+test("MCP drafts expose only validated ids", async () => {
+  const h = harness({ output: output + labelMarker(["multiprompt-id", "foreign-id", "Invented"]) });
+  const response = await h.post({ project_id: 15, prompt: "Fix Multiprompt" });
+  assert.equal(response.status, 200);
+  const draft = await response.json();
+  assert.deepEqual(draft.labelIds, ["multiprompt-id"]);
+  assert.doesNotMatch(draft.html, /ai-generated-task-tags/);
 });
-
-test("bugfix flag has the requested rollout and small release risk", () => {
-  const definition = optionalModule("src/lib/flags/definitions/htpr-7513-writer-project-labels.ts").default;
-  assert.ok(definition);
-  assert.equal(definition.key, flag);
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.shippedOn, "2026-10-21");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.equal(definition.releaseRisk.highRisk, undefined);
-});
-
 
 test("filling an empty Ctrl+J task saves writer labels but keeps existing user labels", async () => {
-  for (const labels of [true, false]) {
-    for (const existingLabels of [[], ["bug-id"]]) {
-      const h = harness({ labels, existingLabels, tasks: [{ title: "Fix Wazig", description: "<p>Wazig body</p>", labelIds: ["wazig-id"] }] });
-      const result = await h.compose({ existingTaskId: 52 });
-      assert.equal(result.writerFailed, false);
-      assert.equal(result.task.id, 52);
-      assert.deepEqual(h.labelSaves.flat().map((entry) => entry.labelId), labels && !existingLabels.length ? ["wazig-id"] : []);
-      if (labels && !existingLabels.length) assert.equal(result.task.taskLabels[0].labelId, "wazig-id");
-    }
+  for (const existingLabels of [[], ["bug-id"]]) {
+    const h = harness({ existingLabels, tasks: [{ title: "Fix Wazig", description: "<p>Wazig body</p>", labelIds: ["wazig-id"] }] });
+    const result = await h.compose({ existingTaskId: 52 });
+    assert.equal(result.writerFailed, false);
+    assert.equal(result.task.id, 52);
+    assert.deepEqual(h.labelSaves.flat().map((entry) => entry.labelId), existingLabels.length ? [] : ["wazig-id"]);
+    if (!existingLabels.length) assert.equal(result.task.taskLabels[0].labelId, "wazig-id");
   }
 });
 

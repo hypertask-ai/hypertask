@@ -123,15 +123,7 @@ test('four new tips describe operators and plain text without inventing phrase o
   assert.deepEqual(operatorSuggestions('exclude', true, true), [])
 })
 
-test('ticket bugfix flag defaults to Everyone', () => {
-  const flag = jiti(path.join(root, 'src/lib/flags/definitions/htpr-7387-search-operator-colours.ts'))
-  assert.equal(flag.key, 'htpr-7387-search-operator-colours')
-  assert.equal(flag.kind, 'bugfix')
-  assert.equal(flag.defaultMode, 'EVERYONE')
-  assert.equal(flag.releaseRisk.risk, 'small')
-})
-
-test('existing input keeps autocomplete on across both colour flag states and accepts priority/type suggestions', async () => {
+test('existing input keeps autocomplete on and accepts priority/type suggestions', async () => {
   const React = require('react')
   const { JSDOM } = require('jsdom')
   const { createJiti } = require('jiti')
@@ -178,24 +170,19 @@ test('existing input keeps autocomplete on across both colour flag states and ac
       Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(input, value)
       input.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
     })
-    for (const colours of [false, true]) {
-      if (colours) flags.add('htpr-7387-search-operator-colours')
-      else flags.delete('htpr-7387-search-operator-colours')
-      const enabled = colours
-      for (const operator of LOGIC_OPERATORS) {
-        const value = localValueSuggestions(operator)[0].id
-        const input = await render(`${operator}:${value}`)
-        const chip = document.querySelector(`[aria-label="Remove ${operator}:${value} filter"]`)
-        assert.equal(Boolean(chip), enabled, `${operator}: colours=${colours}`)
-        if (chip) assert.ok(chip.classList.contains(`bg-search-filter-${families[operator]}`))
-        else assert.equal(input.value, `${operator}:${value}`)
-      }
-      await render()
-      const options = [...document.querySelectorAll('[role="option"]')]
-      assert.equal(options.length, SEARCH_OPERATORS.length + (enabled ? 4 : 0))
-      for (const key of ['priority', 'type', 'phrase', 'exclude']) {
-        assert.equal(options.some((row) => row.textContent.includes(SEARCH_TIPS[key].example)), enabled, key)
-      }
+    for (const operator of LOGIC_OPERATORS) {
+      const value = localValueSuggestions(operator)[0].id
+      const input = await render(`${operator}:${value}`)
+      const chip = document.querySelector(`[aria-label="Remove ${operator}:${value} filter"]`)
+      assert.ok(chip, `${operator}: chip rendered`)
+      assert.ok(chip.classList.contains(`bg-search-filter-${families[operator]}`))
+      assert.equal(input.value, '', `${operator}: the committed chip takes its text out of the input`)
+    }
+    await render()
+    const options = [...document.querySelectorAll('[role="option"]')]
+    assert.equal(options.length, SEARCH_OPERATORS.length + 4)
+    for (const key of ['priority', 'type', 'phrase', 'exclude']) {
+      assert.ok(options.some((row) => row.textContent.includes(SEARCH_TIPS[key].example)), key)
     }
     for (const tip of ['phrase', 'exclude']) {
       const input = await render()

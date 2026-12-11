@@ -1,4 +1,3 @@
-import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htpr-7865-agent-creator-filter";
 import { IFavorites, IProject, ISection } from "@/models/model";
 import { activeBuiltinViewsAtom, showBoardManagerAtom, currentProjectAtom, isXScrollOnKanbanAtom, appShellRailAtom, showQuickTipsAtom } from "@/store";
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "@/lib/state";
@@ -16,7 +15,7 @@ import { useBoardRunningTimers } from "@/hooks/Task Detail/useTimeTracking";
 import { useBoardStartup } from "@/lib/contexts/boardStartupContext";
 import { setLastBoardTeam } from "@/lib/lastBoardTeam";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG, HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG } from "@/lib/flags/keys";
 import { HTPR_9361_BLOCKED_VIEW_DONE_FLAG } from "@/lib/flags/definitions/htpr-9361-blocked-view-done";
 import type { SectionCompProps } from "./LandingPageSection";
 
@@ -29,9 +28,7 @@ export function useLandingSectionState(context: Context) {
   } = context;
 
 
-const agentCreatorFilterEnabled = useFlag(HTPR_7865_AGENT_CREATOR_FILTER_FLAG);
 const showEmptyViewColumns = useFlag(HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG);
-const defaultFiltersFixEnabled = useFlag(HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG);
 const leaveFinishedOut = useFlag(HTPR_9361_BLOCKED_VIEW_DONE_FLAG);
 const router = useRouter();
 const queryClient = useQueryClient();
@@ -77,15 +74,15 @@ const boardSections: ISection[] = useMemo(() => {
 }, [emptyViewColumnProjection, sections, _allProjects, _projectIndex]);
 const filterRuntimeContext = useMemo(() => ({
   legacyAgentAssigneeMatch: false,
-  agentCreatorFilterEnabled,
-  legacyMissingPersonalViewFilters: !defaultFiltersFixEnabled,
+  agentCreatorFilterEnabled: true,
+  legacyMissingPersonalViewFilters: false,
   blockedByMeListEnabled: true,
   runningTaskIds: timerDataReady
     ? new Set(runningTimers.keys())
     : new Set(boardSections.flatMap((section) =>
         (section.items ?? []).map((task) => task.id)
       )),
-}), [agentCreatorFilterEnabled, defaultFiltersFixEnabled, runningTimers, boardSections, timerDataReady]);
+}), [runningTimers, boardSections, timerDataReady]);
 
 useEffect(() => {
   const project = _allProjects?.[_projectIndex]

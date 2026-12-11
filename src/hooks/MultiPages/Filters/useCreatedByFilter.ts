@@ -1,7 +1,5 @@
 import { useMemo } from "react";
 import { useAgents } from "@/hooks/MultiPages/useAgents";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htpr-7865-agent-creator-filter";
 import { calendarTaskFiltersAtom, currentProjectAtom } from "@/store";
 import { useGetAllMembersForAssign } from "@/hooks/MultiPages/useGetMembersForAssignees";
 import { IAgent, IUser } from "@/models/model";
@@ -20,11 +18,10 @@ export const useCreatedByFilter = ({
     calendarMembers?: CalendarUserSummary[];
     view: "Kanban" | "Calendar" | "MyTasks";
 }) => {
-    const agentCreatorFilterEnabled = useFlag(HTPR_7865_AGENT_CREATOR_FILTER_FLAG);
     const currentProject = useRecoilValue(currentProjectAtom);
     const { allAgents } = useAgents({
-        projectId: view === "Kanban" && agentCreatorFilterEnabled ? currentProject?.id : null,
-        teamId: view === "Kanban" && agentCreatorFilterEnabled ? currentProject?.teamId : null,
+        projectId: view === "Kanban" ? currentProject?.id : null,
+        teamId: view === "Kanban" ? currentProject?.teamId : null,
     });
     const calendarTaskFilters = useRecoilValue(calendarTaskFiltersAtom);
     const myTasksFilters = useMyTasksFilterController();
@@ -53,11 +50,11 @@ export const useCreatedByFilter = ({
             if (owner) uniqueUsersMap.set(owner.id, owner);
         }
 
-        const agents = view === "Kanban" && agentCreatorFilterEnabled
+        const agents = view === "Kanban"
             ? (allAgents ?? []).filter(agent => !agent.revokedAt)
             : [];
         return [...uniqueUsersMap.values(), ...agents];
-    }, [view, calendarMembers, membersAndOwner, allAgents, agentCreatorFilterEnabled]);
+    }, [view, calendarMembers, membersAndOwner, allAgents]);
 
     const activeFiltersFlatMap = useMemo(() => {
         if (view === "Calendar") {

@@ -22,6 +22,9 @@ function harness({ output = "", tasks, finishReason = "stop", mode = "task_write
     "@/lib/prisma": { __esModule: true, default: {
       project: { findFirst: async () => ({ id: 7123, section: [], labels: [] }) },
       taskTemplate: { findMany: async () => [] }, section: { findMany: async () => [] },
+      label: { findMany: async () => [] },
+      customField: { findMany: async () => [] },
+      aI_Custom_Instructions: { findFirst: async () => null },
     } },
     "@/lib/flags": { HTPR_6929_COMPOSE_TASK_WRITER_FLAG: "htpr-6929-compose-task-writer", isFeatureEnabled: async (flag, userId) => {
       checks.push([flag, userId]);
@@ -34,7 +37,7 @@ function harness({ output = "", tasks, finishReason = "stop", mode = "task_write
     "@/app/api/ai/_lib/promptCache": { cachedInstructionsForUser: async (_userId, args) => `${args.fixed}${args.suffix ?? ""}` },
     "@/lib/ai/prompts/registry": loadModule("src/lib/ai/prompts/registry.ts"),
     "@/lib/ai/taskWriterUrgency": { noteIsUrgent: () => false, taskWriterUserNote: () => "" },
-    "@/lib/ai/taskWriterBrainLabels": { brainLabelsFromBoard: () => ({ ids: new Set(), enforceBrainLabel: (ids) => ids }) },
+    "@/lib/ai/taskWriterBrainLabels": loadModule("src/lib/ai/taskWriterBrainLabels.ts"),
     "@/app/api/ai/_lib/editorAi": editor,
     "@/app/api/ai/_lib/taskWriterPrompt": prompt,
     "@/app/api/ai/_lib/providerGate": { getProjectTeamProviderContext: async () => ({ settings: {} }) },

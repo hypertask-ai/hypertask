@@ -1,8 +1,5 @@
 import type { LandingPageInput } from "./LandingPageShared";
 import type { useLandingBoardAccess, useLandingBoardQuery } from "./LandingPage";
-import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htpr-7865-agent-creator-filter";
-import { HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG } from "@/lib/flags/keys";
-import { useFlag } from "@/hooks/useFlag";
 import { showAIChatInterfaceAtom, openAiChatByDefaultAtom, aiChatAutoOpenSuppressedAtom, aiChatExplicitOpenAtAtom, aiChatPinnedAtom } from "@/store";
 import { useRecoilState, useRecoilValue } from "@/lib/state";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -20,8 +17,6 @@ type useLandingBoardSurfaceContext = Pick<LandingPageInput, "user"> &
 
 
 export function useLandingBoardSurface(context: useLandingBoardSurfaceContext) {
-  const agentCreatorFilterEnabled = useFlag(HTPR_7865_AGENT_CREATOR_FILTER_FLAG)
-  const defaultFiltersFixEnabled = useFlag(HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG)
   const {
   setBoardAccess, boardAccessKey, setNetworkAccess, pilotParameter, setSyncedBoardPilotEnabled,
   setPilotPreferenceResolved, pilotPreferenceResolved, pilotExplicitlyDisabled, latestBoardAuthorizationProofRef, publishedAuthorizationKeyRef,
@@ -149,10 +144,10 @@ const projectsForSection = useMemo(() => {
   if (!data?.updatedProjects) return []
   const projects = [...data.updatedProjects]
   if (projectIndex >= 0 && projects[projectIndex]) {
-    projects[projectIndex] = pinProjectToUrlView(projects[projectIndex], currentView, { legacyAgentAssigneeMatch: false, agentCreatorFilterEnabled, legacyMissingPersonalViewFilters: !defaultFiltersFixEnabled }, true)
+    projects[projectIndex] = pinProjectToUrlView(projects[projectIndex], currentView, { legacyAgentAssigneeMatch: false, agentCreatorFilterEnabled: true, legacyMissingPersonalViewFilters: false }, true)
   }
   return projects
-}, [agentCreatorFilterEnabled, defaultFiltersFixEnabled, data?.updatedProjects, projectIndex, currentView])
+}, [data?.updatedProjects, projectIndex, currentView])
 
 const pinnedProject = projectsForSection[projectIndex]
 const boardLayoutForRender =

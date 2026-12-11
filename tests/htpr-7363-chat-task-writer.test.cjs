@@ -82,6 +82,9 @@ function harness(options = {}) {
     project: { findFirst: async () => ({ id: 15, title: "Board", section: [], labels: [] }) },
     section: { findMany: async () => [], findFirst: async () => options.badSection ? null : { id: 7 } },
     taskTemplate: { findMany: async () => [] },
+    label: { findMany: async () => [] },
+    customField: { findMany: async () => [] },
+    aI_Custom_Instructions: { findFirst: async () => null },
     agent: { findFirst: async () => options.badAgent ? null : { id: "agent" } },
   };
   const run = moduleWithStubs("src/app/api/ai/_lib/taskWriterRun.ts", {
@@ -98,7 +101,9 @@ function harness(options = {}) {
     "@/lib/doneColumns": { doneColumnTitles: () => new Set() },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
     "@/lib/ai/composeTaskTarget": {},
-    "@/lib/ai/taskWriterDueDate": {},
+    "@/lib/ai/taskWriterDueDate": load(path.join(root, "src/lib/ai/taskWriterDueDate.ts")),
+    "@/lib/ai/taskWriterBrainLabels": load(path.join(root, "src/lib/ai/taskWriterBrainLabels.ts")),
+    "@/app/api/ai/_lib/customInstructions": { loadCustomInstructionText: async () => "" },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { searchTasks: async () => [] },
     "@/app/api/ai/_lib/editorAi": editor,
     "@/app/api/ai/_lib/taskWriterPrompt": load(path.join(root, "src/app/api/ai/_lib/taskWriterPrompt.ts")),
@@ -117,6 +122,10 @@ function harness(options = {}) {
     "./taskWriterRun": run,
     "./taskWriterProperties": properties,
     "@/lib/ai/taskWriterDuplicateGuard": duplicateGuard,
+    "@/lib/ai/taskWriterCustomFields": {
+      readTaskWriterCustomFields: (html) => ({ html, customFields: [] }),
+      validateTaskWriterCustomFields: (_definitions, values) => values,
+    },
   });
   const errors = { errorMessage: (error) => error.message };
   const execution = moduleWithStubs("src/lib/ai/tools/execution.ts", {
@@ -209,7 +218,7 @@ test("real chat tool and CLI handler have identical writer title, body, priority
   const cli = await response.json();
   assert.deepEqual({ title: h.saved[0].title, html: h.saved[0].description, priority: h.saved[0].priorityIndex, estimate: h.saved[0].estimateIndex },
     { title: cli.title, html: cli.html, priority: cli.priority, estimate: cli.estimate });
-  assert.deepEqual(cli, { success: true, html: "<p>Writer body.</p>", title: "Writer title", priority: 2, estimate: 3, mode: "task_writer", model: "writer-model", provider: "fixture", skills: [] });
+  assert.deepEqual(cli, { success: true, html: "<p>Writer body.</p>", title: "Writer title", priority: 2, estimate: 3, labelIds: [], mode: "task_writer", model: "writer-model", provider: "fixture", skills: [] });
   assert.doesNotMatch(h.saved[0].description, /ai-generated|Proposed properties/);
   assert.equal(toStoredHtml(h.saved[0].description), h.saved[0].description);
   assert.equal(h.calls.length, 2);

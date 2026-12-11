@@ -43,7 +43,6 @@ function landing(project) {
     '@/lib/contexts/boardStartupContext': { useBoardStartup: () => ({}) },
     '@/lib/lastBoardTeam': {},
     '@/hooks/useFlag': { useFlag: () => true },
-        '@/lib/flags/definitions/htpr-7865-agent-creator-filter': {},
   };
   const { useLandingSectionState } = loadModule('src/app/[...boardURL]/useLandingSectionState.ts', stubs);
   return useLandingSectionState({ _allProjects: [project], _projectIndex: 0, _currentUser: { id: 6 }, _boardLayout: 'board' }).filteredSectionsForActiveView;

@@ -2,7 +2,6 @@
 
 import UserAvatar from "@/components/Common/UserAvatar";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
-import { HTPR_7387_SEARCH_OPERATOR_COLOURS_FLAG, HTPR_7559_ENTER_RUNS_SEARCH_FLAG, HTPR_6994_SEARCH_ESC_LEAVES_FLAG } from "@/lib/flags/keys";
 import { isMobileSearchSubmit, mobileSearchPickerBounds, mobileSearchPickerStyle, watchMobileDockHeight } from "@/lib/search/mobile";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9829-board-mobile-layout-stability";
@@ -40,13 +39,10 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
   const composingRef = useRef(false);
   const [mobileBounds, setMobileBounds] = useState<(ReturnType<typeof mobileSearchPickerBounds> & { left: number; width: number }) | null>(null);
   const layoutEnabled = layoutRequested;
-  const enterRunsSearchFlagEnabled = useFlag(HTPR_7559_ENTER_RUNS_SEARCH_FLAG);
-  const enterRunsSearchEnabled = enterRunsSearchFlagEnabled && layoutEnabled && !mobileEnabled;
+  const enterRunsSearchEnabled = (layoutEnabled) && !mobileEnabled;
   const labelScopeEnabled = layoutEnabled;
-  const escLeavesEnabled = useFlag(HTPR_6994_SEARCH_ESC_LEAVES_FLAG);
-  const escFooterText = (escLeavesEnabled) ? 'Esc to go back' : 'Esc to close';
-  const operatorColoursEnabled = useFlag(HTPR_7387_SEARCH_OPERATOR_COLOURS_FLAG);
-  const logicEnabled = operatorColoursEnabled;
+  const escFooterText = 'Esc to go back';
+  const logicEnabled = true;
   const [editing, setEditing] = useState(false);
   const [names, setNames] = useState<Names>({});
   const [chipLabels, setChipLabels] = useState<Record<string, string>>({});
@@ -73,9 +69,7 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
         .filter((board) => board.title?.toLowerCase() === name.toLowerCase()).map((board) => board.id);
     }))].join(',') : '';
   const summary = [...chips.map(chipText), text.trim()].filter(Boolean).join(' ');
-  const completion = operatorColoursEnabled
-    ? searchCompletion(text, names, layoutEnabled, logicEnabled)
-    : searchCompletion(text, names, layoutEnabled);
+  const completion = searchCompletion(text, names, layoutEnabled, logicEnabled);
   const tips = (focused || layoutEnabled) && !value.trim();
   const plainSearch = enterRunsSearchEnabled && !tips && !typedFilter(text, completion);
   const defaultSelectedIndex = plainSearch ? -1 : layoutEnabled && !tips ? 1 : 0;
@@ -187,7 +181,7 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
       }
     };
     const dismissOnEscape = (event: globalThis.KeyboardEvent) => {
-      if (escLeavesEnabled || event.key !== 'Escape' || document.activeElement === inputRef.current || !openRef.current) return;
+      return;
       event.preventDefault();
       setDismissed(true);
     };
@@ -197,7 +191,7 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
       document.removeEventListener('pointerdown', dismissOutside);
       document.removeEventListener('keydown', dismissOnEscape);
     };
-  }, [layoutEnabled, escLeavesEnabled]);
+  }, [layoutEnabled]);
 
   useEffect(() => {
     setEditing(false);
@@ -381,12 +375,6 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
       return;
     }
     if (event.nativeEvent.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (open && event.key === "Escape" && !escLeavesEnabled) {
-      event.preventDefault();
-      event.stopPropagation();
-      setDismissed(true);
-      return;
-    }
     const moveDown = event.key === "ArrowDown" || (tips && !layoutEnabled && event.key === "j");
     const moveUp = event.key === "ArrowUp" || (tips && !layoutEnabled && event.key === "k");
     if (open && (moveDown || moveUp)) {

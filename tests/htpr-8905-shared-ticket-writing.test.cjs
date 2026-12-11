@@ -53,11 +53,6 @@ function appCreate() {
     isAgentAssignee: () => false,
   };
   const stubs = {
-    "@/lib/flags": stubFlags({
-      "htpr-7054-ctrlj-due-date": true,
-      "htpr-7471-writer-board-format": true,
-      "htpr-7513-writer-project-labels": true,
-    }),
     "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (text) => text },
     "@/lib/api/task-writes/create-global-effects": effects,
     "./create-global-effects": effects,

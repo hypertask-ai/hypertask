@@ -51,9 +51,10 @@ function harness({ skills = available, model } = {}) {
       checks.push([key, userId]);
       return key === keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG;
     } },
-    '@/lib/ai/taskWriterDueDate': {},
+    '@/lib/ai/taskWriterDueDate': load(path.join(root, 'src/lib/ai/taskWriterDueDate.ts')),
     '@/lib/ai/taskWriterUrgency': { noteIsUrgent: () => false, taskWriterUserNote: () => '' },
-    '@/lib/ai/taskWriterBrainLabels': { brainLabelsFromBoard: () => ({ ids: new Set(), enforceBrainLabel: (ids) => ids }) },
+    '@/lib/ai/taskWriterBrainLabels': load(path.join(root, 'src/lib/ai/taskWriterBrainLabels.ts')),
+    '@/app/api/ai/_lib/customInstructions': { loadCustomInstructionText: async () => '' },
     '@/lib/ai/composeTaskTarget': {},
     '@/lib/ai/prompts/registry': { renderPrompt: (id) => { renderedPrompts.push(id); return ''; } },
     '@/lib/systemModelLadder': { isAiFeatureEnabled: () => true },
@@ -61,6 +62,9 @@ function harness({ skills = available, model } = {}) {
     '@/lib/prisma': { __esModule: true, default: {
       project: { findFirst: async () => ({ id: 15, title: 'Board', section: [], labels: [] }) },
       section: { findMany: async () => [] }, taskTemplate: { findMany: async () => [] },
+      label: { findMany: async () => [] },
+      customField: { findMany: async () => [] },
+      aI_Custom_Instructions: { findFirst: async () => null },
     } },
     '@/utils/controllers/projects/getAllIncludes': { projectContentAccessWhere: () => ({}) },
     '@/utils/controllers/turbopuffer/turbopufferHelper': { searchTasks: async () => [] },
@@ -224,7 +228,7 @@ test("Ctrl+J skill body and precedence reach the model prompt with cached instru
         'next/server': { NextResponse: { json: Response.json } },
         '@/lib/net/downloadWithoutBrotli': { downloadWithoutBrotli: undefined },
         '@/lib/flags': { isFeatureEnabled: async () => false },
-        '@/lib/ai/taskWriterDueDate': {},
+        '@/lib/ai/taskWriterDueDate': load(path.join(root, 'src/lib/ai/taskWriterDueDate.ts')),
         '@/lib/ai/taskWriterTicketType': load(path.join(root, 'src/lib/ai/taskWriterTicketType.ts')),
         '@/lib/errors/reportError': { reportError: async (error) => errors.push(error) },
         '@/app/api/ai/_lib/modelProvider': { configureAiModelUsage() {} },
@@ -235,7 +239,7 @@ test("Ctrl+J skill body and precedence reach the model prompt with cached instru
         },
         "@/lib/auth/desktopCliTokenUser": { getDesktopCliTokenUser: async () => null, logDesktopCliAuthorization() {} },
         '@/app/api/ai/_lib/requestUser': { getAiRequestUser: async () => ({ id: 985 }) },
-        '@/app/api/ai/_lib/taskWriterProperties': {},
+        '@/app/api/ai/_lib/taskWriterProperties': load(path.join(root, 'src/app/api/ai/_lib/taskWriterProperties.ts')),
         '@/app/api/ai/_lib/taskWriterRun': h.run,
       });
       const response = await route.POST({ json: async () => ({

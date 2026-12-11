@@ -18,7 +18,6 @@ const brainLabelsModule = load(path.join(root, "src/lib/ai/taskWriterBrainLabels
 const urgencyModule = load(path.join(root, "src/lib/ai/taskWriterUrgency.ts"));
 const { toStoredHtml } = load(path.join(root, "src/utils/helperFunctions/toStoredHtml.ts"));
 const output = '<h1 id="ai-generated-task-title">Writer title</h1><p>Writer body.</p><p id="ai-generated-task-properties"><span id="ai-generated-task-priority">2</span><span id="ai-generated-task-estimate">3</span></p>';
-const flag = "htpr-7471-writer-board-format";
 const fields = [{ id: "score-field", name: "ICE", type: "Number", options: null }];
 const marker = (value) => `<span id="ai-generated-task-custom-fields" style="display:none">${JSON.stringify(value)}</span>`;
 const optionalModule = (file) => fs.existsSync(path.join(root, file)) ? load(path.join(root, file)) : {};
@@ -109,6 +108,7 @@ function harness(options = {}) {
   };
   const prisma = {
     project: { findFirst: async ({ where }) => options.denied || where.id !== 15 ? null : ({ id: 15, title: "Own board", section: [], labels: [] }) },
+    label: { findMany: async () => [] },
     aI_Custom_Instructions: { findFirst: async ({ where }) => { instructionLoads.push(where); return { customInstruction: where.projectId === 15 ? "OWN_INSTRUCTIONS_SENTINEL" : "FOREIGN_INSTRUCTIONS_SENTINEL" }; } },
     customField: { findMany: async ({ where }) => { fieldLoads.push(where); return where.projectId === 15 ? (options.noFields ? [] : fields) : [{ id: "foreign-field", name: "FOREIGN_FIELD", type: "Number" }]; } },
     section: { findMany: async () => [], findFirst: async () => options.badSection ? null : { id: 7 } },
@@ -123,7 +123,7 @@ function harness(options = {}) {
     "@/lib/prisma": { __esModule: true, default: prisma },
     "@/lib/flags": { ...keys, isFeatureEnabled: async (key, userId) => {
       checks.push([key, userId]);
-      return key === flag ? options.format !== false : [keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG, keys.HTPR_7060_TASK_WRITER_EMPTY_AND_RESEARCH_FLAG].includes(key);
+      return [keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG, keys.HTPR_7060_TASK_WRITER_EMPTY_AND_RESEARCH_FLAG].includes(key);
     } },
     "@/lib/flags/keys": keys,
     "@/app/api/ai/_lib/customInstructions": moduleWithStubs("src/app/api/ai/_lib/customInstructions.ts", new Proxy({ "@/lib/prisma": { __esModule: true, default: prisma }, "ai": ai }, { has: () => true, get: (target, id) => target[id] ?? {} })),
@@ -134,7 +134,7 @@ function harness(options = {}) {
     "@/lib/doneColumns": { doneColumnTitles: () => new Set() },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
     "@/lib/ai/composeTaskTarget": {},
-    "@/lib/ai/taskWriterDueDate": {},
+    "@/lib/ai/taskWriterDueDate": load(path.join(root, "src/lib/ai/taskWriterDueDate.ts")),
     "@/utils/controllers/turbopuffer/turbopufferHelper": { searchTasks: async () => [] },
     "@/app/api/ai/_lib/editorAi": editor,
     "@/app/api/ai/_lib/taskWriterPrompt": load(path.join(root, "src/app/api/ai/_lib/taskWriterPrompt.ts")),
@@ -200,7 +200,7 @@ function harness(options = {}) {
     "@/lib/ai/tools/helpers": { sanitizeForJson: plain, mapTaskToDetail: (task) => task },
     "@/lib/ai/chatStream/errors": errors,
     "@/utils/controllers/customFields": { saveWriterCustomFieldValues: async (taskId, values) => { for (const { fieldId, value } of values) fieldSaves.push(plain([fieldId, taskId, value])); } },
-    "@/lib/flags": { isFeatureEnabled: async (key, userId) => { checks.push([key, userId]); return key === flag && options.format !== false; } },
+    "@/lib/flags": { isFeatureEnabled: async (key, userId) => { checks.push([key, userId]); return [keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG, keys.HTPR_7060_TASK_WRITER_EMPTY_AND_RESEARCH_FLAG].includes(key); } },
     "@/lib/flags/keys": keys,
     "@/app/api/ai/_lib/taskWriterDraft": draft,
     "@/app/api/ai/_lib/taskWriterRun": run,
@@ -243,7 +243,7 @@ function harness(options = {}) {
     "better-auth/cookies": { parseCookies: () => new Map() },
     "@prisma/client": { Prisma: { PrismaClientKnownRequestError: class extends Error {} } },
     "@/lib/ai/composeTaskTarget": {},
-    "@/lib/flags": { ...keys, isFeatureEnabled: async (key, userId) => { checks.push([key, userId]); return key === flag ? options.format !== false : key === keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG; } },
+    "@/lib/flags": { ...keys, isFeatureEnabled: async (key, userId) => { checks.push([key, userId]); return key === keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG; } },
     "@/lib/prisma": { default: { ...prisma, user: { findUnique: async () => ({ id: 985 }) } }, __esModule: true },
     "@/utils/controllers/customFields": { getCustomFieldsForProject: async (projectId) => { fieldLoads.push({ projectId }); return options.noFields ? [] : fields; }, saveWriterCustomFieldValues: async (taskId, values) => { for (const { fieldId, value } of values) fieldSaves.push(plain([fieldId, taskId, value])); } },
     "@/utils/controllers/tasks/getNextUniqueTaskIndex": { getNextUniqueTaskIndex: async () => 1 },
@@ -300,7 +300,6 @@ function harness(options = {}) {
 
 
 const promptText = (h) => JSON.stringify(h.calls[0].prompt);
-const digest = (value) => require("node:crypto").createHash("sha256").update(value).digest("hex");
 const skeletonRule = /brevity shortens sections[^.]*never drops a recurring one/i;
 
 test("persisted instructions reach the actual SDK prompt for chat and empty-client compose; explicit text wins", async () => {
@@ -320,17 +319,14 @@ test("persisted instructions reach the actual SDK prompt for chat and empty-clie
   assert.match(promptText(whitespace), /OWN_INSTRUCTIONS_SENTINEL/);
 });
 
-test("recurring skeleton and title pattern outrank brevity only with the flag", async () => {
-  const on = harness();
-  await on.execute({ project_id: 15, brief: "Make this change" });
-  assert.match(promptText(on), skeletonRule);
-  assert.match(promptText(on), /title pattern/i);
-  assert.match(promptText(on), /same order/i);
-  assert.match(promptText(on), /custom fields.*(?:examples|instructions)/i);
-  assert.ok(on.checks.some(([key, userId]) => key === flag && userId === 985));
-  const off = harness({ format: false });
-  await off.execute({ project_id: 15, brief: "Make this change" });
-  assert.doesNotMatch(promptText(off), skeletonRule);
+test("recurring skeleton and title pattern outrank brevity", async () => {
+  const h = harness();
+  await h.execute({ project_id: 15, brief: "Make this change" });
+  assert.match(promptText(h), skeletonRule);
+  assert.match(promptText(h), /title pattern/i);
+  assert.match(promptText(h), /same order/i);
+  assert.match(promptText(h), /custom fields.*(?:examples|instructions)/i);
+  assert.ok(h.checks.some(([key, userId]) => key === keys.HTPR_7514_INLINE_AGENT_IMAGES_FLAG && userId === 985));
 });
 
 for (const surface of ["chat"]) {
@@ -372,24 +368,6 @@ test("CLI/MCP returns validated customFields without leaking its metadata into H
   assert.deepEqual(h.fieldSaves, []);
 });
 
-test("flag off: the retired old-structure prompt, no instruction/field load or save", async () => {
-  const h = harness({ format: false });
-  await h.execute({ project_id: 15, brief: "Make this change" });
-  const repeat = harness({ format: false });
-  await repeat.execute({ project_id: 15, brief: "Make this change" });
-  assert.equal(digest(promptText(h)), digest(promptText(repeat)));
-  assert.match(promptText(h), /Restore the board's complete ticket structure/); assert.match(promptText(h), /BOARD RESEARCH \(structure and source fidelity outrank brevity\)/);
-  assert.doesNotMatch(promptText(h), /EACH FACT ONCE/);
-  assert.deepEqual(h.instructionLoads, []); assert.deepEqual(h.fieldLoads, []);
-  assert.deepEqual(h.fieldSaves, []);
-  assert.doesNotMatch(promptText(h), /OWN_INSTRUCTIONS|score-field|FOREIGN|CUSTOM_FIELDS/);
-  const compose = harness({ format: false });
-  assert.equal((await compose.compose()).writerFailed, false);
-  assert.deepEqual(compose.instructionLoads, []);
-  assert.deepEqual(compose.fieldLoads, []);
-  assert.deepEqual(compose.fieldSaves, []);
-});
-
 test("authorization precedes instruction and field loading, with an own-board positive control", async () => {
   const own = harness();
   await own.execute({ project_id: 15, brief: "Make this change" });
@@ -407,7 +385,7 @@ test("authorization precedes instruction and field loading, with an own-board po
   }
 });
 
-test("compose save revalidates caller fields against only the authorized board, and server flag off refuses fields", async () => {
+test("compose save revalidates caller fields against only the authorized board", async () => {
   const on = harness();
   const response = await on.save({ customFields: [{ fieldId: "score-field", value: "19" }, { fieldId: "foreign-field", value: 30 }, { fieldId: "unknown", value: 2 }] });
   assert.equal(response.status, 200);
@@ -416,10 +394,6 @@ test("compose save revalidates caller fields against only the authorized board, 
   assert.equal((await denied.save({ customFields: [{ fieldId: "score-field", value: 19 }] })).status, 403);
   assert.deepEqual(denied.fieldLoads, []);
   assert.deepEqual(denied.fieldSaves, []);
-  const off = harness({ format: false });
-  assert.equal((await off.save({ customFields: [{ fieldId: "score-field", value: 19 }] })).status, 200);
-  assert.deepEqual(off.fieldSaves, []);
-  assert.deepEqual(off.fieldLoads, []);
 });
 
 test("field validation: finite numbers, select option id/label, trimmed capped text; rejects malformed values", () => {
@@ -466,24 +440,10 @@ test("structured compose carries each task's own validated fields through the re
   assert.doesNotMatch(JSON.stringify(h.saved), /customFields|foreign-field/);
 });
 
-test("compose without a field marker saves the same description as flag off", async () => {
-  const task = { title: "First", description: "<p>Body</p>" };
-  const on = harness({ tasks: [task] });
-  const off = harness({ tasks: [task], format: false });
-  assert.equal((await on.compose()).writerFailed, false);
-  assert.equal((await off.compose()).writerFailed, false);
-  assert.match(on.saved[0].description_.create.content, /\S/);
-  assert.equal(on.saved[0].description_.create.content, off.saved[0].description_.create.content);
-  assert.deepEqual(on.fieldSaves, []);
-  assert.doesNotMatch(JSON.stringify(off.saved), /customFields/);
-});
-
-test("one feature definition defaults to Everyone with a registry-supported low release risk", () => {
-  const definition = optionalModule("src/lib/flags/definitions/htpr-7471-writer-board-format.ts").default;
-  assert.ok(definition);
-  assert.equal(definition.key, flag);
-  assert.equal(definition.kind, "feature");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.shippedOn, "2026-10-20");
-  assert.equal(definition.releaseRisk.risk, "small");
+test("compose without a field marker saves a plain description", async () => {
+  const h = harness({ tasks: [{ title: "First", description: "<p>Body</p>" }] });
+  assert.equal((await h.compose()).writerFailed, false);
+  assert.match(h.saved[0].description_.create.content, /\S/);
+  assert.deepEqual(h.fieldSaves, []);
+  assert.doesNotMatch(JSON.stringify(h.saved), /customFields/);
 });

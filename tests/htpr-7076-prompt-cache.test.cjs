@@ -107,11 +107,10 @@ function moduleWithStubs(file, stubs) {
   return loadModule(file, stubs, { cache: new Map() });
 }
 
-async function writerInstructions({ modelId = "claude-sonnet-5.5", dueDate = false, skill = "" }) {
+async function writerInstructions({ modelId = "claude-sonnet-5.5", skill = "" }) {
   const dates = load("src/lib/ai/taskWriterDueDate.ts");
   const keys = load("src/lib/flags/keys.ts");
   const on = new Set([keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG]);
-  if (dueDate) on.add(keys.HTPR_7054_CTRLJ_DUE_DATE_FLAG);
   const flags = { isFeatureEnabled: async (flag) => on.has(flag), ...keys };
   const run = moduleWithStubs("src/app/api/ai/_lib/taskWriterRun.ts", {
     "@/lib/rag/authorizeIndexedRows": { authorizeIndexedRows: async (taskRows, commentRows, principal) => {
@@ -124,7 +123,7 @@ async function writerInstructions({ modelId = "claude-sonnet-5.5", dueDate = fal
     "@/lib/doneColumns": {},
     "@/lib/flags": flags,
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
-    "@/lib/prisma": { __esModule: true, default: { project: { findFirst: async () => ({ id: 7 }) }, taskTemplate: { findMany: async () => [] } } },
+    "@/lib/prisma": { __esModule: true, default: { project: { findFirst: async () => ({ id: 7 }) }, taskTemplate: { findMany: async () => [] }, label: { findMany: async () => [] }, customField: { findMany: async () => [] }, aI_Custom_Instructions: { findFirst: async () => null } } },
     "@/app/api/ai/_lib/editorAi": {
       createTaskAuthoringStyle: () => "authoring style",
       createTaskWriterPromptParts: () => ({ instructions: LONG, input: "note" }),
@@ -143,14 +142,15 @@ async function writerInstructions({ modelId = "claude-sonnet-5.5", dueDate = fal
     "@/utils/controllers/turbopuffer/turbopufferHelper": { searchTasks: async () => [] },
     "@/app/api/ai/_lib/promptCache": cache,
     "@/lib/ai/taskWriterUrgency": { noteIsUrgent: () => false, taskWriterUserNote: () => "" },
-    "@/lib/ai/taskWriterBrainLabels": { brainLabelsFromBoard: () => ({ ids: new Set(), enforceBrainLabel: (ids) => ids }) },
+    "@/lib/ai/taskWriterBrainLabels": load("src/lib/ai/taskWriterBrainLabels.ts"),
+    "@/app/api/ai/_lib/customInstructions": { loadCustomInstructionText: async () => "" },
   });
-  const result = await run.prepareTaskWriterRun({ projectId: 7, PROMPT: "note", requestKind: "compose-task", aiMode: "AiTaskWriter", taskIds: [], images64: [], pdfs64: [], docx64: [], userRetrievalTexts: [], byokProviderFlags: [] }, 985);
+  const result = await run.prepareTaskWriterRun({ projectId: 7, PROMPT: "note", customInstructions: "", requestKind: "compose-task", aiMode: "AiTaskWriter", taskIds: [], images64: [], pdfs64: [], docx64: [], userRetrievalTexts: [], byokProviderFlags: [] }, 985);
   return result.instructions;
 }
 
 test("task writer: cached prefix is identical whatever the suffix is", async () => {
-  const variants = [{}, { dueDate: true }, { skill: "Skill body." }, { dueDate: true, skill: "Skill body." }];
+  const variants = [{}, { skill: "Skill body." }];
   const prefixes = new Set();
   for (const variant of variants) {
     const result = await writerInstructions(variant);
