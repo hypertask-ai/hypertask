@@ -41,7 +41,7 @@ import { usePathname } from "next/navigation";
 import { getTaskDraftContent } from "@/components/RTE/draftSync";
 import { AudioButton } from "@/components/RTE/Components/AudioButton";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_6555_IDLE_COMMENT_MIC_FLAG, HTPR_7379_INBOX_ACTIONS_NO_OUTLINE_FLAG, HTPR_9939_INSTANT_TICKET_OPEN_FLAG } from "@/lib/flags/keys";
+import { HTPR_7379_INBOX_ACTIONS_NO_OUTLINE_FLAG, HTPR_9939_INSTANT_TICKET_OPEN_FLAG } from "@/lib/flags/keys";
 
 const MOBILE_DOCK_FALLBACK_HEIGHT = 64;
 
@@ -100,7 +100,6 @@ const NewCommentComponent = () => {
         hasDraftContent ||
         Boolean(replyQuote);
       const [hasMountedCommentEditor, setHasMountedCommentEditor] = useState(shouldMountCommentEditor);
-      const idleCommentMicEnabled = useFlag(HTPR_6555_IDLE_COMMENT_MIC_FLAG);
       const instantTicketOpen = useFlag(HTPR_9939_INSTANT_TICKET_OPEN_FLAG);
       const [idleRecording, setIdleRecording] = useState(false);
       const pendingIdleDictationRef = useRef<{
@@ -549,7 +548,7 @@ const NewCommentComponent = () => {
                         reply={replyQuote}
                         createNewComment={editMode==="comment" || editMode === "new-comment-ai"}
                       />
-                      ) : idleCommentMicEnabled ? (
+                      ) : (
                         <NewCommentPlaceholder
                           isMbl={_mbl}
                           showIdleMic
@@ -557,8 +556,6 @@ const NewCommentComponent = () => {
                           onIdleRecordingChange={setIdleRecording}
                           onIdleDictation={handleIdleDictation}
                         />
-                      ) : (
-                        <NewCommentPlaceholder isMbl={_mbl} />
                       )}
                       </div>
 

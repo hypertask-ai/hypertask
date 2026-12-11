@@ -10,9 +10,6 @@ import { useNotificationContext } from '@/lib/contexts/NotificationContext';
 import { cn } from '@/utils/undoActions/helperFuncs';
 import { inboxConfig, systemDefinedSplits } from '@/lib/configs/inbox.config';
 import { formatWaitingOnAge } from '@/lib/waitingOn';
-import { useFlag } from '@/hooks/useFlag';
-import { HTPR_8264_INBOX_ROW_FILL_FLAG } from '@/lib/flags/definitions/htpr-8264-inbox-row-fill';
-import { HTPR_9076_NARROW_INBOX_LAYOUT_FLAG } from '@/lib/flags/definitions/htpr-9076-narrow-inbox-layout';
 import { useMobileView } from '@/lib/contexts/mobileContext';
 
 interface ITitleContainer {
@@ -31,7 +28,7 @@ interface IRenderMessageTag {
 export const TaskMetaChips: React.FC<{ task: ITask; showDueDate?: boolean }> = ({ task, showDueDate }) => {
     const { isIbxSlctd } = useNotificationContext();
     const isPhone = useMobileView();
-    const narrowRow = useFlag(HTPR_9076_NARROW_INBOX_LAYOUT_FLAG) && !isPhone;
+    const narrowRow = !isPhone;
     const snapshot = useFirstScreenSurface();
     const [now] = useState(() => snapshot ? Date.parse(snapshot.now) : Date.now());
     const MAX_LABELS = 3;
@@ -163,11 +160,10 @@ const TitleContainer: React.FC<ITitleContainer> = ({ notification, className, ta
     const isBlockedByMe =
         task.waitingOnUserId != null &&
         task.waitingOnUserId === notification?.userId;
-    const rowFill = useFlag(HTPR_8264_INBOX_ROW_FILL_FLAG);
-    const nameColumn = rowFill && Boolean(notification);
-    const flipMentionHierarchy = !rowFill && notification?.type === "Mentioned" && Boolean(notification.commentId) && Boolean(notification.task);
+    const nameColumn = Boolean(notification);
+    const flipMentionHierarchy = false;
     const isPhone = useMobileView();
-    const narrowRow = useFlag(HTPR_9076_NARROW_INBOX_LAYOUT_FLAG) && !isPhone;
+    const narrowRow = !isPhone;
 
     const defaultClassName = "truncate flex-1 flex-column sm:flex-initial md:min-w-[180px]"
 

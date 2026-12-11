@@ -17,10 +17,12 @@
 - `agent-inbox` Open `/inbox/agent/<agentId>` for an agent on your account. The browser title is the agent display name followed by Inbox. The screen lists that agent's inbox. An unknown agent returns you to `/inbox`. A missing sign-in cookie goes to `/login`.
 - `reminders-list` Open `/reminders` while signed in. The heading is Reminders. Each row shows the task owner, the board, the title, the ticket number, and Remind me with the relative time. Click or Enter opens the ticket. The check control, tooltip Remind now, or E sends that reminder into the inbox. The toast says Please check your inbox!
 - `inbox-decisions` With `htpr-7092-decisions` on, Inbox shows a Decisions split. It lists visible mentions whose comment has a line starting with `Question:`. A later comment you write yourself removes that ticket. A comment from an agent does not. Each board also shows a Decisions view for tickets in UX Sign-off, or in a column named with your name and then Review. Flag off hides the split and the view.
-- `inbox-selected-count` With `htpr-7111-inbox-selected-count` on, the inbox header shows the selected count beside the bulk archive button. The text is the number, then selected. It appears only when at least one row is selected. Flag off hides the label.
+- `inbox-selected-count` The inbox header shows the selected count beside the bulk archive button. The text is the number, then selected. It appears only when at least one row is selected (flag retired in Bulk Sweep 16; always on).
 - `task-waiting-on` With `htpr-7723-task-waiting-on` on, an agent can set or clear Blocked by person. The write is POST `/api/mcp/tasks/waiting-on` with a board-member `userId`. Send `userId` null to clear. The CLI door is `task waiting-on`. Flag off returns 404 for that agent write. The in-app Blocked by person modal still saves.
 - `agent-clear-blocker` An agent that clears a blocker comment must send a reason. The ticket note names who cleared the blocker and includes the reason. That clear removes the ticket from the asked person's Decisions list (flag retired; always on).
-- `inbox-row-fill` With `htpr-8264-inbox-row-fill` on, a desktop inbox row gives the sender a fixed 180px column and the ticket number a fixed 72px slot. The preview fills the space before the task chips. It joins the leading comment or the reason, the latest human comment when that text differs, and the description when it differs from the title. The joiner is a middle dot. A reason with no other text can show `No comments or description yet`. Flag off restores the previous widths and one preview line.
+- `inbox-row-fill` A desktop inbox row gives the sender a fixed 180px column and the ticket number a fixed 72px slot. The preview fills the space before the task chips. It joins the leading comment or the reason, the latest human comment when that text differs, and the description when it differs from the title. The joiner is a middle dot. A reason with no other text can show `No comments or description yet` (flag retired in Bulk Sweep 16; always on).
+- `inbox-narrow-tabs` The inbox tab bar sits at the top at any column width with the narrow gap, and the duplicate bottom tab bar is gone. A phone still uses its dock (`htpr-9076-narrow-inbox-layout` retired in Bulk Sweep 16; always on).
+- `phone-layout-width` A phone whose page could zoom out past 768px gets the phone layout instead of the desktop chat sidebar (`src/components/notifications/NotificationRow.tsx`, `htpr-7308-phone-layout-width` retired in Bulk Sweep 16; always on).
 - `agent-waiting-person` A ticket can wait on one board-member agent. Send `agentId` on POST `/api/mcp/tasks/waiting-on` or POST `/api/tasks/waiting-on`. Do not also send a person. The agent sees the ticket in Blocked by you and in GET `/api/mcp/inbox/list?waiting_on=me`. The task field shows the agent display name (flag retired; always on).
 - `inbox-main-landmark` `/inbox` exposes one main landmark, with a visually hidden h1 reading Inbox above the split tabs. The page shell is `src/app/inbox/page.tsx`.
 - `sticky-inbox-splits` Desktop inbox split tabs stay pinned at the top of the list. Rows scroll underneath. After the list moves, a thin line shows under the tabs.
@@ -94,7 +96,7 @@ Turn the flag off and confirm the split and the tab are gone.
 
 ### Selected count
 
-Turn `htpr-7111-inbox-selected-count` on. Select two inbox rows.
+Select two inbox rows.
 Confirm the header reads `2 selected` beside bulk archive. Clear the selection and confirm the label goes away.
 
 ### Waiting on a person or an agent
@@ -117,10 +119,8 @@ Omit the reason and confirm the write is refused.
 
 ### Row layout
 
-On a desktop inbox, turn `htpr-8264-inbox-row-fill` on.
-Confirm the sender column is 180px, the ticket number slot is 72px and the preview fills the space before the chips.
+On a desktop inbox, confirm the sender column is 180px, the ticket number slot is 72px and the preview fills the space before the chips.
 The preview parts are separated by a middle dot.
-Turn it off and confirm the older row returns.
 
 ### Sticky splits and overflow
 

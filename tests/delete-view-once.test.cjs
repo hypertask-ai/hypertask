@@ -50,7 +50,6 @@ async function clickDelete(status = 200, repeated = false, baseline = false) {
       "@/lib/state": { useRecoilState: atom => React.useState(values[atom]), useRecoilValue: atom => values[atom], useSetRecoilState: () => () => {} },
       "@/hooks/useFlag": { useFlag: () => false },
       "@/lib/flags/keys": {},
-      "@/lib/flags/definitions/htpr-9274-board-default-subtasks": { HTPR_9274_BOARD_DEFAULT_SUBTASKS_FLAG: "htpr-9274-board-default-subtasks" },
       "@/lib/table-view/tableGroupByTag": {
         getActiveTableGroupByFromProject: () => "column",
         buildTableSectionsGroupedByTag: sections => sections,

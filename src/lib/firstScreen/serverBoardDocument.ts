@@ -1,6 +1,5 @@
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htpr-7865-agent-creator-filter";
-import { HTPR_9889_BOARD_CARD_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9889-board-card-stability";
 import "server-only";
 import { cache } from "react";
 import { randomUUID } from "node:crypto";
@@ -47,14 +46,12 @@ export async function readBoardDocument(route: string, displayCookie: string | u
   const display = cookieDisplay ??
     (flags[HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG] === true ? defaultBoardDisplay(user.id, { isMobile: requestShowsMobile(await headers()) }) : null);
   if (!display) return null;
-  if (!display.isMobile && (display.board.chatPinned || (display.board.openChat && !display.board.chatSuppressed)) &&
-      true !== true) return null;
   const projectId = Number(url.searchParams.get("id"));
   if (!Number.isSafeInteger(projectId) || projectId <= 0 || performance.now() > deadline) return null;
   const [response, counts, cardParts] = await Promise.all([
     getBoardTasks(projectId, user.id, user.id, { parallel: flags[HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG] === true }),
     notificationGetCount(user.id, principal),
-    display.cardParts || flags[HTPR_9889_BOARD_CARD_STABILITY_FLAG] !== true ? undefined : savedCardParts(user.id),
+    display.cardParts ? undefined : savedCardParts(user.id),
   ]);
   if (performance.now() > deadline || response.status !== 200 || !("tasks" in response.json) ||
       counts.status !== 200 || !("all" in counts.json) || !("unseen" in counts.json)) return null;

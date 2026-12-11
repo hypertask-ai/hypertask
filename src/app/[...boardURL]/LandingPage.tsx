@@ -1,6 +1,5 @@
 'use client'
 import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htpr-7865-agent-creator-filter";
-import { HTPR_9889_BOARD_CARD_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9889-board-card-stability";
 import Unauthorized from "../unauthorized/page";
 import { HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG, HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG } from "@/lib/flags/keys";
 import type { useLandingSectionState } from "./useLandingSectionState";
@@ -1074,7 +1073,7 @@ export default LandingPage
 
 const SectionComp = (props: SectionCompProps & { connectOverlayEnabled: boolean }) => {
   const context = useLandingSection(props, useLandingSectionReadiness);
-  return renderLandingSection(context, useFlag(HTPR_9889_BOARD_CARD_STABILITY_FLAG));
+  return renderLandingSection(context, true);
 };
 
 function renderLandingSection(context: ReturnType<typeof useLandingSection>, boardControlsHeight: boolean) {

@@ -4,8 +4,6 @@ const React = require("react");
 const { JSDOM } = require("jsdom");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const fixFlag = "htpr-7585-ctrlj-waits-for-flags";
-
 const load = (relativePath, mocks) => loadModule(relativePath, mocks);
 
 async function withBoard({ apple = false, flags = {}, commandCenter = false }, check) {
@@ -25,7 +23,6 @@ async function withBoard({ apple = false, flags = {}, commandCenter = false }, c
       useFlagLoaded: (key) => Object.hasOwn(flags, key),
       useFlagReady: () => true,
     },
-    "@/lib/flags/keys": { HTPR_7585_CTRLJ_WAITS_FOR_FLAGS_FLAG: fixFlag },
     "@/lib/state": {
       useRecoilState: () => React.useState(null),
       useSetRecoilState: (atom) => atom === showCommandsAtom ? (value) => paletteCalls.push(value) : () => {},
@@ -87,45 +84,21 @@ const legacyArgs = [
 for (const apple of [false, true]) {
   const chord = apple ? "Cmd+J" : "Ctrl+J";
 
-  test(`${chord} blocks the legacy page until the wait fix is known Off`, async () => {
-    for (const initial of [{}, { [fixFlag]: true }]) {
-      await withBoard({ apple, flags: { ...initial } }, async ({ press, createCalls, paletteCalls }) => {
-        for (let attempt = 0; attempt < 2; attempt++) {
-          assert.equal((await press()).defaultPrevented, true, "unknown flags must not open browser downloads, even when ready reports fallback");
-          assert.deepEqual(createCalls, []);
-          assert.deepEqual(paletteCalls, []);
-        }
-      });
-    }
-    await withBoard({ apple, flags: { [fixFlag]: false } }, async ({ press, createCalls }) => {
-      assert.equal((await press()).defaultPrevented, true);
-      assert.deepEqual(createCalls, [legacyArgs], "known Off opens the existing AI editor with the original section and focus");
+  test(`${chord} never opens the legacy page while the capture hook owns it`, async () => {
+    await withBoard({ apple }, async ({ press, createCalls, paletteCalls }) => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        assert.equal((await press()).defaultPrevented, true, "Ctrl+J must never open browser downloads");
+        assert.deepEqual(createCalls, []);
+        assert.deepEqual(paletteCalls, []);
+      }
     });
   });
 
-  test(`${chord} leaves known On to the real capture hook and never opens the legacy page`, async () => {
-    await withBoard({ apple, flags: { [fixFlag]: true } }, async ({ press, createCalls }) => {
-      assert.equal((await press()).defaultPrevented, true);
-      assert.deepEqual(createCalls, [], "the legacy handler must also be safe before the capture hook runs");
-    });
+  test(`${chord} leaves the capture hook to open Compose and never opens the legacy page`, async () => {
     await withBoard({ apple, commandCenter: true }, async ({ press, createCalls, paletteCalls }) => {
       await press();
       assert.deepEqual(createCalls, []);
       assert.deepEqual(paletteCalls, [{ show: true, mode: 0, paletteTab: "compose" }], "Ctrl+J opens Compose from the first press");
-    });
-  });
-
-  test(`${chord} with the wait fix Off keeps today's legacy fallback`, async () => {
-    await withBoard({ apple, flags: { [fixFlag]: false } }, async ({ press, createCalls }) => {
-      assert.equal((await press()).defaultPrevented, true);
-      assert.deepEqual(createCalls, [legacyArgs]);
-    });
-    await withBoard({ apple }, async ({ press, createCalls, updateFlags }) => {
-      await press();
-      assert.deepEqual(createCalls, []);
-      await updateFlags({ [fixFlag]: false });
-      await press();
-      assert.deepEqual(createCalls, [legacyArgs], "resolving fix Off immediately restores today's fallback");
     });
   });
 

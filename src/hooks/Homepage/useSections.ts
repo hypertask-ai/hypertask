@@ -16,8 +16,6 @@ import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { returnIfModalOrInputActive } from "@/utils/helperFunctions/helperFunctions";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import useHypertasksNavigate from "../MultiPages/Route/useHypertasksNavigate";
-import { useFlag, useFlagLoaded } from "@/hooks/useFlag";
-import { HTPR_7585_CTRLJ_WAITS_FOR_FLAGS_FLAG } from "@/lib/flags/keys";
 
 type SectionKeydownHandler = (event: KeyboardEvent) => void;
 
@@ -46,9 +44,7 @@ const useSections = ({
   sectionId: number;
 }) => {
   const router = useRouter();
-  const ctrlJWaitsForFlags = useFlag(HTPR_7585_CTRLJ_WAITS_FOR_FLAGS_FLAG);
-  const ctrlJWaitsForFlagsLoaded = useFlagLoaded(HTPR_7585_CTRLJ_WAITS_FOR_FLAGS_FLAG);
-  const blockLegacyCtrlJ = ctrlJWaitsForFlags || !ctrlJWaitsForFlagsLoaded;
+  const blockLegacyCtrlJ = true;
   const store = useStore();
   const { createItem } = useAddDeleteTaskInBoards();
   const { toggleCreateTaskGlobally }= useHypertasksRecoilStates()

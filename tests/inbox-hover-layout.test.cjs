@@ -9,7 +9,7 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 
 const rowPath = "src/components/notifications/NotificationRow.tsx";
 
-function createFixture(rowFill = false) {
+function createFixture() {
   const { window } = new JSDOM("");
   const empty = () => null;
   const tooltips = [];
@@ -18,7 +18,7 @@ function createFixture(rowFill = false) {
     "../Common/Tooltip": { __esModule: true, default: (props) => { tooltips.push(props); return null; } },
     "../Common/UserAvatar": { __esModule: true, default: empty },
     "@/utils/undoActions/helperFuncs": { cn: (...args) => twMerge(clsx(args)) },
-    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-8264-inbox-row-fill" && rowFill },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/nativeAgent/agentMessageEnvelope": { decodeAgentMessage: (text) => text },
     "@/utils/helperFunctions/helperFunctions": {
       convertToPlain: (html) => { const el = window.document.createElement("div"); el.innerHTML = html; return el.textContent; },
@@ -62,8 +62,8 @@ module.exports = { createFixture, rowPath };
 if (require.main === module) {
   const fixture = createFixture();
   const row = (options) => new JSDOM(fixture.render(options)).window.document.querySelector("#inbox-6883");
-  for (const enabled of [false, true]) {
-    test(`notification row keeps its inset and flag-controlled rounding (${enabled})`, () => {
+  for (const enabled of [true]) {
+    test("notification row keeps its inset and filled rounding", () => {
       const rendered = new JSDOM(createFixture(enabled).render()).window.document.querySelector("#inbox-6883");
       assert.ok(rendered.classList.contains("px-[20px]"));
       assert.ok(rendered.classList.contains("md:px-0"));
