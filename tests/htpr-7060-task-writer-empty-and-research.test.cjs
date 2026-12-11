@@ -96,6 +96,11 @@ function harness({ output = "", finishReason = "stop", mode = "task_writer" } = 
     "./editorAi": editor,
     "./taskWriterRun": run,
     "./taskWriterProperties": properties,
+    "@/lib/ai/taskWriterCustomFields": {
+      // the board fixture defines no custom fields, so reading them is a no-op
+      readTaskWriterCustomFields: (html) => ({ html, customFields: [] }),
+      validateTaskWriterCustomFields: (_definitions, values) => values,
+    },
   });
   async function post(kind) {
     const route = moduleWithStubs(kind === "app" ? "src/app/api/ai/task-writer/route.ts" : "src/app/api/mcp/ai/task-writer/route.ts", stubs);

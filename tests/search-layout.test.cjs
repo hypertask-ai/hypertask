@@ -211,9 +211,9 @@ test('recents appear once with readable chips in-flow, tips follow in responsive
     assert.deepEqual([...list.querySelectorAll('h2')].map((node) => node.textContent), ['Recent searches', 'Tips'])
     const tipsHeading = list.querySelectorAll('h2')[1]
     assert.ok(options().slice(0, 2).every((row) => row.compareDocumentPosition(tipsHeading) & 4))
-    assert.equal(tipsHeading.nextElementSibling.children.length, 11)
+    assert.equal(tipsHeading.nextElementSibling.children.length, 15)
     assert.match(tipsHeading.nextElementSibling.className, /grid-cols-1.*@md:grid-cols-2/)
-    assert.ok(tipsHeading.nextElementSibling.lastElementChild.textContent.includes('Has an attachment'))
+    assert.ok(tipsHeading.nextElementSibling.lastElementChild.textContent.includes('Exclude a word'))
     assert.ok(options().slice(2).every((row) => row.querySelector('strong')))
     assert.equal(options()[0].getAttribute('aria-selected'), 'true')
     capture('empty')
@@ -338,7 +338,7 @@ test('result pointer leave retains layout row focus and selection', async (t) =>
 })
 
 test('typing suggestions put Ask AI once before operators and values and bold substring matches', async (t) => {
-  await withSearch(t, {}, async ({ type, tick, options, selected, input, requests }) => {
+  await withSearch(t, {}, async ({ type, tick, options, selected, input, press, requests }) => {
     await type('a')
     await tick(180)
     const rows = options()
@@ -350,7 +350,11 @@ test('typing suggestions put Ask AI once before operators and values and bold su
     assert.match(rows[3].textContent, /Malcolm Stern.*malstern@aol.com/)
     assert.match(rows[3].className, /@md:grid-cols-2/)
     assert.ok(rows[3].querySelector('strong'))
-    assert.equal(selected() === rows[1], true, 'best completion, not Ask AI, is initially selected')
+    assert.equal(selected(), null, 'typing leaves no row selected so Enter runs the search')
+    assert.equal(input().getAttribute('aria-activedescendant'), null)
+    await press('ArrowDown')
+    await press('ArrowDown')
+    assert.equal(selected() === rows[1], true, 'moving past the Ask AI row selects the best completion')
     assert.equal(input().getAttribute('aria-activedescendant'), rows[1].id)
     assert.equal(requests.length, 0)
   })
@@ -373,7 +377,7 @@ test('Ask AI fullscreen flag sends click and keyboard selections to /chat and Ba
       const question = 'Where is A&B? 日本語 #work'
       await type(question)
       if (keyboard) {
-        await press('ArrowUp')
+        await press('ArrowDown')
         await press('Tab')
       } else {
         await React.act(async () => options()[0].click())
@@ -584,6 +588,11 @@ for (const [key, keyCode] of [['Enter', 13], ['Tab', 9]]) {
   test(`${key} suggestion acceptance keeps focus for operators, values and recents`, async (t) => {
     await withSearch(t, {}, async ({ input, type, tick, press, requests, complete }) => {
       await type('fr')
+      if (key === 'Enter') {
+        // Enter runs the search until a row is highlighted, so move to the completion first
+        await press('ArrowDown')
+        await press('ArrowDown')
+      }
       await press(key, { keyCode })
       assert.equal(input().value, 'from:')
       assert.equal(requests.length, 0)
@@ -627,8 +636,7 @@ for (const operator of ['commenter', 'assignee', 'label']) {
           await type(freeText)
           await tick(180)
           assert.equal(options().length, 1, 'completed query has only Ask AI, not a completion')
-          await press('ArrowUp')
-          assert.match(selected().textContent, /^Ask AI/)
+          assert.equal(selected(), null, 'nothing is pre-selected so Enter submits the query instead of asking AI')
         }
         const before = requests.length
         await press('Enter', { keyCode: 13 })
@@ -764,6 +772,8 @@ for (const [query, operator, leftover] of [
     await withSearch(t, { people: [{ id: 6, name: 'Valentin Yeo', email: 'valentin@example.test' }] }, async ({ type, tick, selected, press, input, requests }) => {
       await type(query)
       await tick(180)
+      await press('ArrowDown')
+      await press('ArrowDown')
       assert.match(selected().textContent, /Valentin Yeo/)
       await press('Enter')
       const canonical = `${query.startsWith('-') ? '-' : ''}${operator}:6`
@@ -900,7 +910,10 @@ test('commenter tip, people email, grey completion and exact person chip reuse t
     await React.act(async () => input().focus())
     assert.ok(options().some((row) => row.textContent === 'commenter:@alexCommented by this person'))
     await type('comm')
-    assert.equal(document.querySelector('[data-search-ghost]').textContent, 'enter:')
+    assert.equal(document.querySelector('[data-search-ghost]').textContent, '', 'nothing is highlighted yet, so there is no grey completion')
+    await press('ArrowDown')
+    await press('ArrowDown')
+    assert.equal(document.querySelector('[data-search-ghost]').textContent, 'enter:', 'the highlighted operator shows its grey completion')
     await press('Tab')
     assert.equal(input().value, 'commenter:')
     await type('commenter:mal')

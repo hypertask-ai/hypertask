@@ -230,6 +230,11 @@ function harness({ savedAuto = false, plan = "Free", saved = null, teamByok = fa
     "./editorAi": editor,
     "./taskWriterRun": run,
     "./taskWriterProperties": routeStubs["@/app/api/ai/_lib/taskWriterProperties"],
+    "@/lib/ai/taskWriterCustomFields": {
+      // the board fixture defines no custom fields, so reading them is a no-op
+      readTaskWriterCustomFields: (html) => ({ html, customFields: [] }),
+      validateTaskWriterCustomFields: (_definitions, values) => values,
+    },
   });
   const routes = {
     app: moduleWithStubs("src/app/api/ai/task-writer/route.ts", routeStubs),
