@@ -1,8 +1,9 @@
 import type { ImageModel, LanguageModel } from "ai";
 import { INCLUDED_WITH_HYPERTASK_GATEWAY_TAG, isSystemAiFeature } from "@/lib/aiUsageClassification";
 import type { TAiModelOption } from "@/lib/aiModelOptions";
+import { PLATFORM_ANTHROPIC_USAGE_PROVIDER } from "@/app/api/ai/_lib/aiFunding";
 import { platformAnthropicFundedModels } from "./modelProviderState";
-import { configureAiModelUsage } from "./modelProviderUsage";
+import { configureAiModelUsage, modelUsageContexts } from "./modelProviderUsage";
 import type {
   AiGatewayFeature,
   AiGatewayTags,
@@ -16,11 +17,13 @@ export function gatewayProviderOptionsForModel(
   tags?: AiGatewayTags,
 ): GatewayTaggedProviderOptions | undefined {
   configureAiModelUsage(model as LanguageModel, { feature, ...tags });
-  const gatewayRouted =
+  const needsGatewayTags =
     typeof model !== "string" &&
     ((model as { provider?: unknown }).provider === "gateway" ||
-      platformAnthropicFundedModels.has(model as object));
-  if (!gatewayRouted) {
+      platformAnthropicFundedModels.has(model as object) ||
+      modelUsageContexts.get(model as object)?.provider ===
+        PLATFORM_ANTHROPIC_USAGE_PROVIDER);
+  if (!needsGatewayTags) {
     return undefined;
   }
 

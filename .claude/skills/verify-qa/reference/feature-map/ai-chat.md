@@ -188,7 +188,7 @@ With `htpr-6971-chat-history-paging` on, open the chat history list on the docke
 
 ### Names for new chats
 
-Start a chat on a ticket or a board. The title begins as that ticket title or board name. After the first message, an automatic title, including New AI Chat, becomes a short form of that message, at most fifty characters. A title you renamed by hand stays as you wrote it.
+Start a chat on a ticket or a board. The title begins as that ticket title or board name. After the first message, an automatic title, including New AI Chat, becomes a short form of that message, at most fifty characters. A title you renamed by hand stays as you wrote it. The title request carries the chat, owning team, board and user gateway tags built in `src/app/api/ai/_lib/modelProviderOptions.ts`, so a title model wrapped by the automatic retry wrapper still names the owning team and passes the shared allowance check.
 
 ### Current ticket scope
 
