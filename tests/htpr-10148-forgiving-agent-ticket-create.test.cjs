@@ -47,7 +47,7 @@ function mcpCreate() {
       IdempotencyInProgressError: class extends Error {},
     },
     "@/lib/prisma": { default: { task: { findMany: async () => [] }, user: { findUnique: async () => null }, label: { findMany: async () => [] } } },
-    "@/lib/flags": stubFlags({ "htpr-7933-plain-language-ticket-template": true }),
+    "@/lib/flags": stubFlags(),
     "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (text) => text },
     "@/utils/helperFunctions/sanitizeRichHtml": { sanitizeRichHtml: (text) => text },
     "@/lib/planLimits": { isPlanLimitReachedError: () => false, planLimitResponse: () => null },

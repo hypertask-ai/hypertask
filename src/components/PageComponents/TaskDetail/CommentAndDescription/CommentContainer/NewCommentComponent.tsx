@@ -41,7 +41,7 @@ import { usePathname } from "next/navigation";
 import { getTaskDraftContent } from "@/components/RTE/draftSync";
 import { AudioButton } from "@/components/RTE/Components/AudioButton";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7379_INBOX_ACTIONS_NO_OUTLINE_FLAG, HTPR_9939_INSTANT_TICKET_OPEN_FLAG } from "@/lib/flags/keys";
+import { HTPR_9939_INSTANT_TICKET_OPEN_FLAG } from "@/lib/flags/keys";
 
 const MOBILE_DOCK_FALLBACK_HEIGHT = 64;
 
@@ -629,7 +629,6 @@ const NewCommentComponent = () => {
   
   const TaskOptions = ({show}:{show:boolean}) => {
     const {currentId, currentTask} = useTaskContext()
-    const dropSelectedBoxClass = useFlag(HTPR_7379_INBOX_ACTIONS_NO_OUTLINE_FLAG)
     const inInbox = !!(
       currentTask?._count?.notifications && currentTask._count.notifications > 0
     )
@@ -639,7 +638,7 @@ const NewCommentComponent = () => {
     return (
 
       <div
-      className={inboxActionsRowClassName(currentId, dropSelectedBoxClass)}>
+      className={inboxActionsRowClassName(currentId, true)}>
         { 
         inInbox ?
           <>

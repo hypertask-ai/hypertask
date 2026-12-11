@@ -11,8 +11,6 @@ import {
 } from "./mobileBoardGestures";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useKanbanBulkSelection } from "@/lib/contexts/Kanban/BulkSelectionContext";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7263_PHONE_HOLD_SELECT_FLAG } from "@/lib/flags/keys";
 
 type Point = { x: number; y: number };
 type PhoneSelection = { taskId: number; startedAt: number; movedPx: number };
@@ -39,9 +37,8 @@ const listenerOptions = { capture: true, passive: false } as const;
 export const useLongPressTouchSensor: Sensor = (api) => {
   const phaseRef = useRef<Phase>(idle);
   const isMobile = useContext(MobileViewContext);
-  const enabled = useFlag(HTPR_7263_PHONE_HOLD_SELECT_FLAG);
   let phoneHoldSelect = false;
-  if (enabled) phoneHoldSelect = isMobile;
+  phoneHoldSelect = isMobile;
   const { selectedCount, toggleTaskSelection } = useKanbanBulkSelection();
   const selectionRef = useRef({ selectedCount, toggleTaskSelection });
   selectionRef.current = { selectedCount, toggleTaskSelection };

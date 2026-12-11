@@ -180,7 +180,6 @@ test("card Links defer normal clicks to the cached navigator and preserve modifi
     "react/jsx-runtime": require("react/jsx-runtime"),
     "next/link": { __esModule: true, default: "a" },
     "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
     "@/lib/contexts/mobileContext": { MobileViewContext: {} },
     "@/utils/undoActions/helperFuncs": { cn: (...classes) => classes.filter(Boolean).join(" ") },
   };
@@ -230,7 +229,6 @@ test("background history refreshes preserve the mounted cached detail, but route
     "@/lib/state": { useRecoilValue: () => ({ id: currentAccountId }) },
     "@/store": { currentUserAtom: {} },
   "@/hooks/useFlag": { useFlag: (key) => key === "htpr-9939-instant-ticket-open" ? false : flagEnabled },
-    "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
   "@/lib/flags/keys": { HTPR_9939_INSTANT_TICKET_OPEN_FLAG: "htpr-9939-instant-ticket-open" },
     "./InstantTicketShell": { __esModule: true, default: () => null, useTicketHydrated: () => false },
     "@/components/Modals/SwipeUnread/EmbeddedTaskDetail": { __esModule: true, default: Detail },

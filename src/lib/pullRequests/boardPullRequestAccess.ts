@@ -1,7 +1,5 @@
 import prisma from "@/lib/prisma";
 import { fetchInstallationToken } from "@/lib/github/appApi";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9266_BOARD_PRIVATE_PULL_REQUEST_LINK_FLAG } from "@/lib/flags/definitions/htpr-9266-board-private-pull-request-link";
 import type { ParsedGithubPullRequestUrl } from "./githubPullRequests";
 
 type BoardPullRequestAccessDependencies = {
@@ -17,7 +15,7 @@ export async function boardPullRequestAuthorization(
   {
     db = prisma,
     enabled = (id: number) =>
-      isFeatureEnabled(HTPR_9266_BOARD_PRIVATE_PULL_REQUEST_LINK_FLAG, id),
+      Promise.resolve(true),
     installationToken = (installationId: string, repositoryId: string) =>
       fetchInstallationToken(installationId, fetch, { repositoryId }),
   }: BoardPullRequestAccessDependencies = {},

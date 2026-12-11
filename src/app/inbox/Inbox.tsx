@@ -4,7 +4,6 @@
 
 import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
 import { hidesInboxZeroSplitTabs } from "@/lib/inboxSplitTabs";
-import { HTPR_9076_NARROW_INBOX_LAYOUT_FLAG } from "@/lib/flags/definitions/htpr-9076-narrow-inbox-layout";
 
 import {
   FC,
@@ -103,7 +102,6 @@ const Inbox = ({
   const archiveSafeEnabled = useFlag(HTPR_8046_ARCHIVE_SAFE_FLAG);
   const [archiveSafeRules, setArchiveSafeRules] = useState<InboxZeroRules | null>(null);
   const bulkBlockedInbox = true;
-  const narrowInboxTabs = useFlag(HTPR_9076_NARROW_INBOX_LAYOUT_FLAG);
   const snapshot = useFirstScreenSurface(currentUser.id);
   const queryClient = useQueryClient();
   const [globalFocus, setGlobalFocus] = useRecoilState(globalNotificationFocusAtom);
@@ -384,8 +382,8 @@ const Inbox = ({
             >
             <SplitTitlesContainer
               contentGap={appShellRailOn && !isInboxZero}
-              narrowLayout={narrowInboxTabs}
-              hidden={narrowInboxTabs && isMbl}
+              narrowLayout={true}
+              hidden={isMbl}
               SelectedCount={InboxSelectedCount}
               trailingAction={archiveSafeEnabled ? archiveSafeAction : null}
             >
@@ -499,32 +497,7 @@ const Inbox = ({
               splitLengths={splitLengths}
               unsavedCommentDrafts={unsavedCommentDrafts}
             >
-            {!isMbl && !narrowInboxTabs && (
-              <div
-                className={`flex inbox_footer @md:hidden no-scrollbar scrollbar-none  @md:gap-8 w-100 ${
-                  isInboxZero ? "bg-transparent" : "bg-hoverCardBackground"
-                }  h-20 @md:h-8 inbox_title`}
-              >
-                {_notificationsTQ?.structuredData?.tabs.map(
-                  (
-                    tab: {
-                      project: any;
-                      idx: number;
-                      length: number;
-                      hasUnseen: boolean;
-                    },
-                    index: number,
-                  ) => (
-                    <SplitTitle
-                      isSelected={globalFocus.currSplit === index}
-                      onClick={() => navigateTabs(index)}
-                      key={tab.project?.toString()}
-                      tab={tab}
-                    />
-                  ),
-                )}
-              </div>
-            )}
+            {false}
             </SplitTabsUnlessInboxZero>
             <SplitTabsUnlessInboxZero
               isInboxZero={isInboxZero}

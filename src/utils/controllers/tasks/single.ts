@@ -61,7 +61,6 @@ import {
   isInternalAgentTicketBoard,
   PlainLanguageTicketError,
 } from "@/lib/tickets/plainLanguageTicket.mjs";
-import { HTPR_7933_PLAIN_LANGUAGE_TICKET_TEMPLATE_FLAG } from "@/lib/flags/definitions/htpr-7933-plain-language-ticket-template";
 
 class TaskDescriptionChangedError extends Error {}
 class TaskTitleChangedError extends Error {}
@@ -312,7 +311,7 @@ export async function updateTaskSingle(
           isInternalAgentTicketBoard(targetProject) &&
           updateData.section === "Valentin Review"
         ) {
-          if (await (await import("@/lib/flags")).isFeatureEnabled(HTPR_7933_PLAIN_LANGUAGE_TICKET_TEMPLATE_FLAG, currentUser.id)) {
+          {
             const descriptionHtml =
               typeof requestedMutation.description === "string"
                 ? requestedMutation.description

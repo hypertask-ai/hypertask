@@ -12,7 +12,6 @@ import { IAgent, IProject, ITask, IUser } from "@/models/model";
 import { useFlag } from "@/hooks/useFlag";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import { HTPR_7339_AGENT_PULSE_DOT_FLAG } from "@/lib/flags/definitions/htpr-7339-agent-pulse-dot";
-import { HTPR_9075_CARD_PROPERTY_ROW_FLAG } from "@/lib/flags/definitions/htpr-9075-card-property-row";
 import { stackFaces, useCardAgentStatus, type CardAgentStatus } from "@/lib/agentStatus/cardStatus";
 import AgentStatusDot from "@/lib/agentStatus/AgentStatusDot";
 import { agentStatusDotMode, type AgentStatusDotMode } from "@/lib/agentStatus/dot";
@@ -86,7 +85,6 @@ const TaskTopRow: React.FC<ITaskTopRow> = ({
   const isMbl = useContext(MobileViewContext);
 
   const htcButtonCallback = () => updateTaskFocus(task);
-  const collapseEmptyRow = useFlag(HTPR_9075_CARD_PROPERTY_ROW_FLAG);
   const agentPulseDot = useFlag(HTPR_7339_AGENT_PULSE_DOT_FLAG);
   const agentStatus = useCardAgentStatus(task, project);
   const agentMinute = useMinuteClock(Boolean(task.agentStatus));
@@ -135,7 +133,7 @@ const TaskTopRow: React.FC<ITaskTopRow> = ({
       showsAvatars,
   );
 
-  if (collapseEmptyRow && !hasVisibleContent) return null;
+  if (!hasVisibleContent) return null;
 
   return (
     <>

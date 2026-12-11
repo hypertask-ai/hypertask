@@ -18,7 +18,6 @@ import { convertToPlain } from "@/utils/helperFunctions/helperFunctions";
 import { ArchiveNotificationIcon } from "@/lib/IconsLocal";
 import Tooltip from "../Common/Tooltip";
 import { useNotificationContext } from "@/lib/contexts/NotificationContext";
-import { HTPR_9076_NARROW_INBOX_LAYOUT_FLAG } from "@/lib/flags/definitions/htpr-9076-narrow-inbox-layout";
 import { useMobileView } from "@/lib/contexts/mobileContext";
 import { buildInboxRowFillParts, clipInboxPreview, type InboxRowFillPartKind } from "@/lib/inbox/inboxRowFill";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -48,7 +47,7 @@ const NotificationRow = (props: Props) => {
     const { handleMouseEnter, selected, handleMouseLeave, openTask, taskRef, index, eHandler, disableButtons = false, appShellRail = false } = props
     const { notification, isIbxSlctd, selectedIds } = useNotificationContext();
     const isPhone = useMobileView();
-    const narrowInboxTabs = useFlag(HTPR_9076_NARROW_INBOX_LAYOUT_FLAG) && !isPhone;
+    const narrowInboxTabs = !isPhone;
     const flipMentionHierarchy = false;
 
     const handleClick = () => {

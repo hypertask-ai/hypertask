@@ -1,11 +1,8 @@
-import { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG } from "@/lib/flags/definitions/htpr-8927-board-card-overflow";
-import { HTPR_9075_CARD_PROPERTY_ROW_FLAG } from "@/lib/flags/definitions/htpr-9075-card-property-row";
 import { EMPTY_CARD_PARTS, cardPartsView } from "@/lib/kanban/cardParts";
 import { useCardParts } from "@/hooks/General/useCardParts";
 import { DraggableProvided, DraggableStateSnapshot } from "@hello-pangea/dnd";
 import React from "react";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
-import { useFlag } from "@/hooks/useFlag";
 
 import { IAgent, IProject, ITask, IUser } from "@/models/model";
 import { TBoardSubtaskSetting } from "@/models/Views/model";
@@ -102,8 +99,6 @@ const KanbanTaskCard = ({
   onSelectionClick,
   selectionMode = false,
 }: KanbanTaskCardProps) => {
-  const cardOverflowClamp = useFlag(HTPR_8927_BOARD_CARD_OVERFLOW_FLAG);
-  const collapseEmptyRow = useFlag(HTPR_9075_CARD_PROPERTY_ROW_FLAG);
   const savedParts = useCardParts();
   const parts = savedParts ?? EMPTY_CARD_PARTS;
   const card = cardPartsView(task, blockingUser, parts);
@@ -115,7 +110,7 @@ const KanbanTaskCard = ({
         staleSnapshot ? Date.parse(staleSnapshot.now) : undefined,
       ).level
     : "none";
-  const showsStaleClock = collapseEmptyRow ? staleLevel !== "none" : Boolean(card.staleness);
+  const showsStaleClock = staleLevel !== "none";
   const subTasks = <CardSubTasks subTasks={card.subTasks} currentSetting={currentSetting} onClick={onSubtaskClick} />;
   return (
   <div
@@ -124,7 +119,7 @@ const KanbanTaskCard = ({
     id={`task-${task.id}`}
     className={cn(
       "outline-none rounded-[5px] xs:border-[1px] md:border-none xs:border-light-black-border-1",
-      cardOverflowClamp && "min-w-0 max-w-full w-full",
+      "min-w-0 max-w-full w-full",
       "rounded-[4px]",
     )}
     onFocusCapture={onFocusCapture}
@@ -184,7 +179,7 @@ const KanbanTaskCard = ({
           />
         ) : undefined}
       />
-      <TaskTitle title={task.title} cardOverflowClamp={cardOverflowClamp} />
+      <TaskTitle title={task.title} cardOverflowClamp={true} />
       <TaskTagsRow
         task={card.task}
         project={project}
@@ -200,7 +195,7 @@ const KanbanTaskCard = ({
         taskLabels={card.taskLabels}
         hasDraft={hasDraft}
         blockingUser={card.blockingUser}
-        cardOverflowClamp={cardOverflowClamp}
+        cardOverflowClamp={true}
       />
       <div className="contents [&>div]:gap-1 [&>div>div]:gap-1 [&_span]:!text-micro [&_span]:leading-4">{subTasks}</div>
     </TaskDraggableContainer>

@@ -65,10 +65,10 @@ import type { SerializedAgentRunActivity } from "@/lib/agentRuns/model";
 import { mergeTaskThreadFeed } from "@/lib/agentRuns/taskActivityFeed";
 import { isCommentCreatedByUser } from "@/lib/htc/isCommentCreatedByUser";
 import { useCommentToAiChat } from "@/hooks/MultiPages/AIChat/useCommentToAiChat";
-import { useFlag, useFlagLoaded } from "@/hooks/useFlag";
+import { useFlag } from "@/hooks/useFlag";
 import { commentsStackedSetting, foldCommentsFromFirstPaintNow } from "@/lib/taskDetailCommentsStacked";
 import { useHydrated } from "@/hooks/General/useHydrated";
-import { HTPR_6899_STABLE_LAYOUT_FLAG, HTPR_7611_COMMENTS_FOLD_FROM_FIRST_PAINT_FLAG } from "@/lib/flags/keys";
+import { HTPR_6899_STABLE_LAYOUT_FLAG } from "@/lib/flags/keys";
 
 import {
   type TReturnFocusedEl,
@@ -166,11 +166,9 @@ const useTaskDetailGlobalStates = (
     useHasDrafts(_parsedTask.id, currentUser?.id);
 
   const { data: userPreferences, dataUpdatedAt: userPreferencesLoadedAt } = useGetUserPreferences();
-  const foldFlagOn = useFlag(HTPR_7611_COMMENTS_FOLD_FROM_FIRST_PAINT_FLAG);
-  const foldFlagLoaded = useFlagLoaded(HTPR_7611_COMMENTS_FOLD_FROM_FIRST_PAINT_FLAG);
   const foldCommentsFromFirstPaint = foldCommentsFromFirstPaintNow({
-    flagLoaded: foldFlagLoaded,
-    flagOn: foldFlagOn,
+    flagLoaded: true,
+    flagOn: true,
     serverFlagOn: stack?.foldCommentsFromFirstPaint,
   });
   const commentsStacked = commentsStackedSetting({

@@ -4,11 +4,10 @@ const { clsx } = require("clsx");
 const { twMerge } = require("tailwind-merge");
 const { DragDropContext, Draggable, Droppable } = require("@hello-pangea/dnd");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
-const flag = "htpr-7263-phone-hold-select";
 const noop = () => {};
 const empty = () => null;
 
-function fixture(t, { enabled = true, mobile = true, overview = false } = {}) {
+function fixture(t, { mobile = true, overview = false } = {}) {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1000 });
   const ui = mount();
   const MobileViewContext = React.createContext(mobile);
@@ -20,13 +19,8 @@ function fixture(t, { enabled = true, mobile = true, overview = false } = {}) {
   ];
   let selection;
   let currentMobile = mobile;
-  let currentEnabled = enabled;
   const load = loader({
-    "@/hooks/useFlag": { useFlag: (key) => key === flag && currentEnabled },
-    "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
-    "@/lib/flags/keys": {
-      HTPR_7263_PHONE_HOLD_SELECT_FLAG: flag,
-    },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/state": { useSetRecoilState: () => noop, useRecoilValue: () => null },
     "@/store": {},
     "@/lib/contexts/mobileContext": { MobileViewContext },
@@ -78,7 +72,6 @@ function fixture(t, { enabled = true, mobile = true, overview = false } = {}) {
           key: task.id, task, project: { name: "Board", sorting_mode: "Manual" },
           assignedUsers: [], agentAssignees: [], currentSetting: "None",
           selected: selection.isSelected(task.id), selectionMode: selection.selectedCount > 0,
-          phoneHoldSelect: currentEnabled,
           onSelectionClick: (id, event) => selection.toggleTaskSelection(id, task.sectionId, Boolean(event?.shiftKey)),
           openDetail: () => opened.push(task.id),
           provided,
@@ -135,7 +128,6 @@ function fixture(t, { enabled = true, mobile = true, overview = false } = {}) {
       if (!event.defaultPrevented) React.act(() => ui.container.querySelector(`#task-${id} a`).click());
       return event;
     },
-    setEnabled(value) { currentEnabled = value; render(); },
     setMobile(value) { currentMobile = value; render(); },
   };
 }
@@ -204,45 +196,43 @@ test("jitter at tolerance still selects while pre-hold scrolling cancels without
   } finally { fx.close(); }
 });
 
-for (const options of [{ enabled: false }, { mobile: false }]) {
-  test(`legacy tap, jitter cancellation and drag wiring remain unchanged with ${JSON.stringify(options)}`, t => {
-    const fx = fixture(t, options);
-    try {
-      fx.touch("touchstart");
-      assert.equal(fx.release().defaultPrevented, false);
-      assert.deepEqual(fx.opened, [1]);
-      React.act(() => fx.selection.toggleTaskSelection(2, 20));
-      fx.touch("touchstart");
-      fx.touch("touchmove", 1, { x: 11 });
-      fx.advance(900);
-      fx.touch("touchend");
-      assert.equal(fx.calls.some(([kind]) => kind === "lift"), false);
-      fx.calls.length = 0;
-      fx.touch("touchstart");
-      fx.advance(900);
-      fx.touch("touchmove", 1, { x: 11 });
-      fx.release();
-      assert.deepEqual(fx.calls, [
-        ["lock", "task-1"], ["lift", { x: 10, y: 20 }],
-        ["move", { x: 11, y: 20 }], ["drop", { shouldBlockNextClick: true }],
-      ]);
-      assert.deepEqual(fx.selection.selectedIdsArray, [2]);
-      fx.calls.length = 0;
-      fx.touch("touchstart");
-      fx.advance(900);
-      assert.equal(fx.release().defaultPrevented, true);
-      assert.deepEqual(fx.calls, [
-        ["lock", "task-1"], ["lift", { x: 10, y: 20 }],
-        ["drop", { shouldBlockNextClick: true }],
-      ]);
-      assert.deepEqual(fx.selection.selectedIdsArray, [2]);
-      assert.equal(fx.container.querySelector('#task-2 button[aria-label$="item"]') === null, true);
-      assert.equal(fx.container.querySelector('[data-test-handle="unchanged"]') !== null, true);
-    } finally { fx.close(); }
-  });
-}
+test("legacy tap, jitter cancellation and drag wiring remain unchanged on desktop", t => {
+  const fx = fixture(t, { mobile: false });
+  try {
+    fx.touch("touchstart");
+    assert.equal(fx.release().defaultPrevented, false);
+    assert.deepEqual(fx.opened, [1]);
+    React.act(() => fx.selection.toggleTaskSelection(2, 20));
+    fx.touch("touchstart");
+    fx.touch("touchmove", 1, { x: 11 });
+    fx.advance(900);
+    fx.touch("touchend");
+    assert.equal(fx.calls.some(([kind]) => kind === "lift"), false);
+    fx.calls.length = 0;
+    fx.touch("touchstart");
+    fx.advance(900);
+    fx.touch("touchmove", 1, { x: 11 });
+    fx.release();
+    assert.deepEqual(fx.calls, [
+      ["lock", "task-1"], ["lift", { x: 10, y: 20 }],
+      ["move", { x: 11, y: 20 }], ["drop", { shouldBlockNextClick: true }],
+    ]);
+    assert.deepEqual(fx.selection.selectedIdsArray, [2]);
+    fx.calls.length = 0;
+    fx.touch("touchstart");
+    fx.advance(900);
+    assert.equal(fx.release().defaultPrevented, true);
+    assert.deepEqual(fx.calls, [
+      ["lock", "task-1"], ["lift", { x: 10, y: 20 }],
+      ["drop", { shouldBlockNextClick: true }],
+    ]);
+    assert.deepEqual(fx.selection.selectedIdsArray, [2]);
+    assert.equal(fx.container.querySelector('#task-2 button[aria-label$="item"]') === null, true);
+    assert.equal(fx.container.querySelector('[data-test-handle="unchanged"]') !== null, true);
+  } finally { fx.close(); }
+});
 
-for (const overview of [false, true]) for (const cancel of ["touchcancel", "multitouch", "Escape", "resize", "orientationchange", "visibilitychange", "flag-off", "desktop", "unmount"]) {
+for (const overview of [false, true]) for (const cancel of ["touchcancel", "multitouch", "Escape", "resize", "orientationchange", "visibilitychange", "desktop", "unmount"]) {
   for (const held of [false, true]) test(`${cancel} during ${held ? "hold" : "pending touch"} cannot select or leak a drag (overview: ${overview})`, t => {
     const fx = fixture(t, { overview });
     let closed = false;
@@ -251,7 +241,6 @@ for (const overview of [false, true]) for (const cancel of ["touchcancel", "mult
       if (held) fx.advance(900);
       if (cancel === "multitouch") fx.touch("touchstart", 1, { count: 2 });
       else if (cancel === "touchcancel") fx.touch("touchcancel");
-      else if (cancel === "flag-off") fx.setEnabled(false);
       else if (cancel === "desktop") fx.setMobile(false);
       else if (cancel === "unmount") { fx.close(); closed = true; }
       else React.act(() => {

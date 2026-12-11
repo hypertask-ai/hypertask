@@ -581,7 +581,6 @@ test("UI create updates the automatic suggestion until edited and submits the ov
   }
 });
 
-const foldCommentsKey = "htpr-7611-comments-fold-from-first-paint";
 function detailPage({ task = { id: 101, projectId: 20, uniqueIndex: 7 }, projectId = 15, userId = 6 } = {}) {
   const calls = [];
   const detail = lookups().detail;
@@ -594,7 +593,7 @@ function detailPage({ task = { id: 101, projectId: 20, uniqueIndex: 7 }, project
     },
     "@/lib/auth/serverUser": { requireServerCookieUser: async () => ({ id: userId }) },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => { throw new Error("Unexpected metadata access lookup"); } },
-    "@/lib/flags": { HTPR_7611_COMMENTS_FOLD_FROM_FIRST_PAINT_FLAG: foldCommentsKey, isFeatureEnabled: async (key, id) => { calls.push(["flag", key, id]); return true; } },
+    "@/lib/flags": { isFeatureEnabled: async (key, id) => { calls.push(["flag", key, id]); return true; } },
     "next/navigation": { redirect: url => { throw new Error(`REDIRECT ${url}`); } },
     "@/lib/prisma": {}, "@/lib/contexts/TaskDetail/TaskProvider": {}, "@/lib/contexts/TaskDetail/FollowersProvider": {},
     "@/utils/helperFunctions/TaskDetail": {}, "@/utils/controllers/users/fetch_preferences": { fetchUserPreferenceController: async () => ({}) },
@@ -649,7 +648,7 @@ test("production: prefixed ticket URLs pass the proxy before page flag and acces
   }
   const numeric = detailPage({ projectId: 7049, userId: 985 });
   assert.equal((await numeric.page("33")).type, "Unauthorized");
-  assert.deepEqual(numeric.calls, [["flag", foldCommentsKey, 985]], "numeric ids never read a ticket-prefix flag; only the comment-fold read runs beside the task fetch");
+  assert.deepEqual(numeric.calls, [], "the page reads no flag for a numeric id");
 });
 
 test("review: detail URLs check the server flag before resolving and redirecting", async () => {
@@ -662,7 +661,7 @@ test("review: detail URLs check the server flag before resolving and redirecting
   assert.equal((await missing.page("OLD-123")).type, "Unauthorized");
   const numeric = detailPage();
   assert.equal((await numeric.page("123")).type, "Unauthorized");
-  assert.deepEqual(numeric.calls, [["flag", foldCommentsKey, 6]], "numeric ids never read a ticket-prefix flag; only the comment-fold read runs beside the task fetch");
+  assert.deepEqual(numeric.calls, [], "the page reads no flag for a numeric id");
 });
 
 test("review: rename then move resolves historical prefixes on the destination board", async () => {
