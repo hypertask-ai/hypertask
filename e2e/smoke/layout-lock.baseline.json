@@ -707,7 +707,7 @@
               "contentHeight": true,
               "box": {
                 "x": 0,
-                "y": 0,
+                "y": 28,
                 "width": 390,
                 "height": 105
               }
@@ -717,9 +717,9 @@
               "contentHeight": true,
               "box": {
                 "x": 18,
-                "y": 353,
+                "y": 381,
                 "width": 354,
-                "height": 197
+                "height": 397
               }
             },
             "properties": {
@@ -727,7 +727,7 @@
               "contentHeight": true,
               "box": {
                 "x": 18,
-                "y": 105,
+                "y": 133,
                 "width": 354,
                 "height": 224
               }
@@ -735,8 +735,10 @@
           },
           "order": [
             [
-              "title",
               "window"
+            ],
+            [
+              "title"
             ],
             [
               "properties"
@@ -760,6 +762,7 @@
     "board/Desktop": "https://app.hypertask.ai/detail/project-15/7650",
     "inbox/Desktop": "https://app.hypertask.ai/detail/project-15/9071",
     "inbox/Mobile": "https://app.hypertask.ai/detail/project-15/9071",
-    "app-shell/Desktop": "https://app.hypertask.ai/detail/project-15/7298"
+    "app-shell/Desktop": "https://app.hypertask.ai/detail/project-15/7298",
+    "new-task/Mobile": "https://app.hypertask.ai/detail/project-15/8029"
   }
 }
