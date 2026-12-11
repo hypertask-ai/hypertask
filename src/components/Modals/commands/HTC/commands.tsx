@@ -41,7 +41,7 @@ import { CommandGroup, ICommandList } from "./HTCTypes";
 import CommandGroups from "./CommandGroup";
 import useHTC from "@/hooks/MultiPages/HTC/useHTC";
 import type { CommandFocusProxy } from "@/components/commandTypes";
-import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7547_SEARCH_LAZY_CLOSED_FLAG, HTPR_7939_GROK_GEMINI4_MODELS_FLAG, HTPR_6936_ASK_AI_FULLSCREEN_FLAG, HTPR_7328_ROUNDED_THEME_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG, HTPR_7260_KANBAN_SELECT_ALL_FLAG, HTPR_6868_TICKET_PREFIX_FLAG,
+import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7547_SEARCH_LAZY_CLOSED_FLAG, HTPR_7939_GROK_GEMINI4_MODELS_FLAG, HTPR_6936_ASK_AI_FULLSCREEN_FLAG, HTPR_7328_ROUNDED_THEME_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG,
 } from "@/lib/flags/keys";
 import { HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG } from "@/lib/flags/definitions/htpr-7515-connect-github-per-board";
 import { ModalContainerCustom, ModalInput } from "@/components/Common/CommonModalComponents";
@@ -112,9 +112,8 @@ const Commands = (props: Props) => {
   const freshChatHandoff = useFlag(HTPR_6936_ASK_AI_FULLSCREEN_FLAG);
   const triageInboxEnabled = (safeInboxBatches) && freshChatHandoff && !isDemo && !isInteractive;
   const setAiChatPendingPrompt = useSetRecoilState(aiChatPendingPromptAtom);
-  const kanbanSelectAllEnabled = useFlag(HTPR_7260_KANBAN_SELECT_ALL_FLAG);
   let selectedTasksFirst = false;
-  if (kanbanSelectAllEnabled && contextOptions?.kanbanSelectAllEnabled && contextOptions.bulkSelectionCount) {
+  if ((contextOptions?.kanbanSelectAllEnabled) && contextOptions.bulkSelectionCount) {
     selectedTasksFirst = true;
   }
   let skillMenuOwnsKeys = false;
@@ -149,7 +148,6 @@ const Commands = (props: Props) => {
   const onCalendar = !!pathname?.startsWith("/calendar");
   const onAgentChat = !!pathname?.startsWith("/agents/chat");
   const onMyTasks = !!pathname?.startsWith(myTasksRoute);
-  const ticketPrefixEnabled = useFlag(HTPR_6868_TICKET_PREFIX_FLAG);
   let blockerCommentEnabled = false;
   blockerCommentEnabled = true;
   const visibility = useThemeVisibility();
@@ -177,9 +175,7 @@ const Commands = (props: Props) => {
   );
   const includeTicketPrefixCommand = useCallback(() => true, []);
   let isTicketPrefixCommandVisible = excludeTicketPrefixCommand;
-  if (ticketPrefixEnabled) {
-    isTicketPrefixCommandVisible = includeTicketPrefixCommand;
-  }
+  isTicketPrefixCommandVisible = includeTicketPrefixCommand;
   const buildId = process.env.NEXT_PUBLIC_BUILD_ID?.slice(0, 7) || "dev";
   const basetenByokEnabled = useFlag(HTPR_7732_BASETEN_BYOK_FLAG);
   let hiddenBasetenCommandKey: string | undefined;
@@ -209,7 +205,7 @@ const Commands = (props: Props) => {
     const now = Date.now();
     return buildPaletteCommands({
       now, boardLayout, calendarSettings, projects, currentProject, frequentlyUsed, contextOptions,
-      getCommands, triageInboxEnabled, appShellRailOn, kanbanSelectAllEnabled,
+      getCommands, triageInboxEnabled, appShellRailOn, kanbanSelectAllEnabled: true,
       selectedTasksFirst, pinCommentActions, pageActions, pagesEnabled: true, standalonePages, pathname,
       isMobile, onAgentChat, onCalendar, onMyTasks, showByokApiKeys, hiddenBasetenCommandKey,
       hiddenAlwaysUseCommandKey, hiddenXaiCommandKeys, hiddenGithubCommandKey,
@@ -220,7 +216,6 @@ const Commands = (props: Props) => {
   }, [
     triageInboxEnabled,
     appShellRailOn, hideLeftSidebar,
-    kanbanSelectAllEnabled,
     selectedTasksFirst,
     boardLayout,
     calendarSettings.showWeekends,

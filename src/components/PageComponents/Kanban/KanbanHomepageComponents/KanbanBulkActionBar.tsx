@@ -1,6 +1,4 @@
 import React, { useContext, useEffect, useState } from "react";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7260_KANBAN_SELECT_ALL_FLAG } from "@/lib/flags/keys";
 import { BulkActionButtons } from "@/components/PageComponents/MyTasks/MyTasksBulkActionBar";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { MOBILE_TARGET } from "@/lib/configs/general.config";
@@ -19,7 +17,6 @@ const phoneBarStyle = { bottom: "calc(var(--mobile-dock-h, 0px) + 16px + env(saf
 
 const KanbanBulkActionBar = () => {
   const isMobile = useContext(MobileViewContext);
-  const selectAllEnabled = useFlag(HTPR_7260_KANBAN_SELECT_ALL_FLAG);
   const [showHint, setShowHint] = useState(false);
   const {
     selectedCount,
@@ -49,10 +46,10 @@ const KanbanBulkActionBar = () => {
 
   if (selectedCount === 0) return null;
 
-  const phoneBar = selectAllEnabled && isMobile;
+  const phoneBar = isMobile;
   let barStyle: React.CSSProperties | undefined;
   if (phoneBar) barStyle = phoneBarStyle;
-  else if (selectAllEnabled) barStyle = desktopFlaggedBarStyle;
+  else barStyle = desktopFlaggedBarStyle;
 
   return (
     <div
@@ -70,7 +67,7 @@ const KanbanBulkActionBar = () => {
           Ctrl+click or Shift+click for more
         </span>
       )}
-      {selectAllEnabled && (
+      {(
         <BulkActionButtons
           isProcessing={isProcessing}
           archiveSelected={archiveSelected}
@@ -86,7 +83,7 @@ const KanbanBulkActionBar = () => {
       >
         Open actions
       </button>
-      {selectAllEnabled ? (
+      {(
         <button
           type="button"
           className="ml-1 text-meta text-text-light-gray hover:text-white-black"
@@ -94,8 +91,6 @@ const KanbanBulkActionBar = () => {
         >
           Esc
         </button>
-      ) : (
-        <span className="text-meta text-text-light-gray">Esc to clear</span>
       )}
     </div>
   );

@@ -31,7 +31,7 @@ function harness({ visibleProjects = [2060, 13734], tasks = [movedTask], aliases
   class NextResponse { static json(body, init = {}) { return { body, status: init.status ?? 200, headers: new Headers(), json: async () => body }; } }
   const stubs = {
     "next/server": { NextResponse }, "@/lib/prisma": { default: prisma },
-    "@/lib/flags": { HTPR_6868_TICKET_PREFIX_FLAG: "htpr-6868-ticket-prefix", isFeatureEnabled: async (k) => k === "htpr-6868-ticket-prefix" },
+    "@/lib/flags": { isFeatureEnabled: async (_key) => false },
     "@/lib/auth/agentScope": { recordAgentBoardScopeMiss: () => {}, agentScopeEnforced: () => true }, "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: (_r, e) => { throw e; } },
     "@/lib/mcp/routeWrapper": { wrapMcpRoute: (h) => h, validateMcpRouteAuth: async () => ({ user: { id: 6, email: "u@t.io" }, agentId: null, teamScope: null }), checkMcpRouteRateLimit: async () => null, mcpRouteUnauthorizedResponse: async () => NextResponse.json({}, { status: 401 }) },
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({ visible: visibleProjects }), intersectProjectTeamScope: (w) => w, projectContentAccessWhere: () => ({ visible: visibleProjects }) },

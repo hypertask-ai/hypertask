@@ -23,7 +23,7 @@
 - `board-catch-all` Board URLs come from `src/app/[...boardURL]`, starting at `src/app/[...boardURL]/page.tsx` and the no-board empty state `src/app/[...boardURL]/NoBoardsEmptyState.tsx`, rendered through `src/app/[...boardURL]/LandingPage.tsx` and `src/app/[...boardURL]/useLandingSectionState.ts`. `/project` with an id opens the board. One segment `project-<id>` redirects to `/project?id=<id>`. Any other path is not found. No session cookie sends the visitor to `/login`. A user with no board sees the empty state.
 - `board-settings-route` `/settings/board` redirects into board settings. The path may name board-general, board-ai, board-skills, board-files, board-members, or board-agents. Any other section, and a bare `/settings/board`, opens board general.
 - `google-calendar-sync` Settings, Calendar shows a Google Calendar card. Connect starts the link. Disconnect starts removal.
-- `ticket-prefix` With `htpr-6868-ticket-prefix` on, Create Board shows Ticket prefix, and Board, General lets an editor change it. A prefix is 2 to 5 letters or numbers and starts with a letter. The hint says tickets read like PREFIX-123 and old IDs keep working. A prefix already used on another board in the team is refused. Off hides both fields and the server refuses the write.
+- `ticket-prefix` Create Board shows Ticket prefix, and Board, General lets an editor change it (flag retired; always on). A prefix is 2 to 5 letters or numbers and starts with a letter. The hint says tickets read like PREFIX-123 and old IDs keep working. A prefix already used on another board in the team is refused.
 - `agent-pulse-dot` With `htpr-7339-agent-pulse-dot` on for Owner + QA, the agent chip on a board card and in the ticket header shows a 6px dot. It pulses while the agent is working and holds the waiting colour while the step is waiting for you. A stale status hides the chip. Off hides the dot. The chip text stays.
 - `desktop-server-board` A desktop first load draws the board when chat is open or pinned, and the chat column width is already reserved (flag retired; always on).
 - `github-per-board` With `htpr-7515-connect-github-per-board` on for Owner + QA, Commands lists Connect GitHub and Settings keeps the GitHub section. Off hides that command and sends the GitHub settings section back to MCP. Existing pull-request routing stays.
@@ -37,7 +37,7 @@
 - `table-group-by-tag` Table view shows Group table. The menu lists Column and Tags. Tags groups rows by tag and saves that grouping on the view.
 - `bulk-move-board` Selected tickets can move to another board. The drive is under Bulk move between boards.
 - `bulk-archive-instant-hide` Archiving more than one selected card clears the selection and hides those cards before the save finishes. Failed cards return selected and are named. One card stays on the existing archive path (flag retired; always on).
-- `column-select-all` With `htpr-7260-kanban-select-all` on, Shift+A selects every card in the focused column, else the hovered column, else the last focused card's column. Commands shows Select all in this column with Shift+A, and the shortcuts panel lists it under Board. A held key selects once.
+- `column-select-all` Shift+A selects every card in the focused column, else the hovered column, else the last focused card's column (flag retired; always on). Commands shows Select all in this column with Shift+A, and the shortcuts panel lists it under Board. A held key selects once.
 - `board-github-repos` With `htpr-7515-connect-github-per-board` on for Owner + QA, an agent can read and replace the board's GitHub repositories at `/api/mcp/projects/<projectId>/github`. Off returns 404 not_found.
 - `border-only-select` Board cards have no selection checkbox. Shift+click or X starts a selection. A click toggles a card while a selection exists. The selected card draws a one-pixel `!outline-hypertasks-purple` border on its own edge instead of an inset ring (`htpr-8960-border-only-select` and `htpr-7614-selected-card-border` retired; always on).
 - `selection-bar-button` Open actions on the board selection bar uses the neutral filled button. The label stays Open actions.
@@ -132,7 +132,7 @@ Open a signed-in board. For `/settings/board`, confirm the address becomes the b
 
 Google Calendar: Settings, Calendar. The Google Calendar card shows Connect or Disconnect. Do not disconnect a calendar you did not connect for this check.
 
-Ticket prefix: with `htpr-6868-ticket-prefix` on, Create Board shows Ticket prefix, and Board, General shows the same field. Blur saves. The hint names PREFIX-123 and says old IDs keep working. A duplicate prefix in the team is refused. Restore the QA board's prefix.
+Ticket prefix: Create Board shows Ticket prefix, and Board, General shows the same field (flag retired; always on). Blur saves. The hint names PREFIX-123 and says old IDs keep working. A duplicate prefix in the team is refused. Restore the QA board's prefix.
 
 Agent pulse: with `htpr-7339-agent-pulse-dot` on, a fresh working agent shows a pulsing 6px dot on the card chip and the ticket header. Waiting for you holds the waiting colour and does not pulse. A stale status shows no chip. Off, the text remains and the dot is gone.
 
@@ -158,7 +158,7 @@ Group by tag: open the table and Group table. Column and Tags are listed. Choose
 
 Instant bulk archive: select two disposable cards and archive. They leave the column before the request finishes. A failed card comes back selected and named. One card does not take this path. Undo restores the fixtures, then delete only those fixtures.
 
-Shift+A: with `htpr-7260-kanban-select-all` on, focus a column and press Shift+A. Every card in that column is selected, and a repeat while held does not select again. Commands and the shortcuts panel both show Select all in this column. Esc clears.
+Shift+A: focus a column and press Shift+A. Every card in that column is selected, and a repeat while held does not select again (flag retired; always on). Commands and the shortcuts panel both show Select all in this column. Esc clears.
 
 Border select: cards show no checkbox. Shift+click or X selects. A later click toggles. The selected card has a one-pixel blue outline on its own edge (`htpr-8960-border-only-select` retired; always on).
 
@@ -216,7 +216,7 @@ https://app.hypertask.ai/detail/project-15/7397: Calendar is its own route (`/ca
 
 ### Bulk selection on the board
 
-https://app.hypertask.ai/detail/project-15/7260 adds board select all behind `htpr-7260-kanban-select-all`. With nothing editable focused, Ctrl/Cmd+A selects every visible card; X toggles the focused card and Shift-click selects a range inside one column. The bottom bar shows the count, Archive, Assign, Tags and Move icons (44px targets on phones), Open actions and Esc. Ctrl+K with a selection lists the "N selected tasks" group first: Move to column, Assign, Set tags, Archive, Select all on board, Select all in this column, Clear selection; no Frequently used group, and Delete board or Delete column never appear under Frequently used. Ctrl+A inside a text field must keep native text selection. Move a few cards on a disposable board and reload to prove the move saved; check the flag-off account still sees the old bar ("Open actions", "Esc to clear").
+https://app.hypertask.ai/detail/project-15/7260 provides board select all (flag retired; always on). With nothing editable focused, Ctrl/Cmd+A selects every visible card; X toggles the focused card and Shift-click selects a range inside one column. The bottom bar shows the count, Archive, Assign, Tags and Move icons (44px targets on phones), Open actions and Esc. Ctrl+K with a selection lists the "N selected tasks" group first: Move to column, Assign, Set tags, Archive, Select all on board, Select all in this column, Clear selection; no Frequently used group, and Delete board or Delete column never appear under Frequently used. Ctrl+A inside a text field must keep native text selection. Move a few cards on a disposable board and reload to prove the move saved; confirm the bar always shows the counted selection actions, never the old "Esc to clear" label.
 
 https://app.hypertask.ai/detail/project-15/7263 adds phone selection behind `htpr-7263-phone-hold-select`, on for Everyone by default. Hold a card for the existing 900 ms and release within 5 px to toggle its shared selection and show the existing checkboxes and action bar. With a selection, tapping another card toggles it; after deselecting the last card, taps open details again. Hold then move beyond 5 px to drag without changing selection. Scrolling before the hold, pinch, cancellation and column dragging must not select. Desktop and flag-Off behavior stay unchanged. Verify phone jitter, scrolling, hold-release, hold-move, checkbox taps and clearing the bar on a real touch device before release.
 

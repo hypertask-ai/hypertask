@@ -135,8 +135,9 @@ checkout and do not change a plan. Do not switch
 
 A signed-in person who opens a ticket directly (`src/app/detail/[...slug]/page.tsx`)
 marks that board active for `htpr-7925-free-auto-ai-cap` before the page
-asks for a summary. Guests, agents and CLI tokens do not. Proof:
-`tests/htpr-7925-free-auto-ai-cap.test.cjs`.
+asks for a summary. Guests, agents and CLI tokens do not. Ticket-number URLs
+resolve there without a switch since `htpr-6868-ticket-prefix` retired in
+Bulk Sweep 19. Proof: `tests/htpr-7925-free-auto-ai-cap.test.cjs`.
 
 ### Empty field labels and the right column
 

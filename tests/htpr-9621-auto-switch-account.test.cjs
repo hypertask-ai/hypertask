@@ -27,7 +27,6 @@ function opOf(model, op, select) {
 function harness() {
   const state = {
     enabled: true,
-    prefixEnabled: true,
     userId: WRONG,
     sessions: [],
     sessionRows: [],
@@ -164,7 +163,6 @@ function harness() {
     "@/lib/flags": {
       isFeatureEnabled: async (flag, userId) => {
         state.flagChecks.push([flag, userId]);
-        if (flag === "htpr-6868-ticket-prefix") return state.prefixEnabled;
         if (flag === "htpr-9621-auto-switch-account") return state.enabled;
         return false;
       },
@@ -172,7 +170,6 @@ function harness() {
     "@/lib/flags/definitions/htpr-9621-auto-switch-account": {
       HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG: "htpr-9621-auto-switch-account",
     },
-    "@/lib/flags/keys": { HTPR_6868_TICKET_PREFIX_FLAG: "htpr-6868-ticket-prefix" },
     "@/lib/flags/definitions/htpr-7339-agent-pulse-dot": {
       HTPR_7339_AGENT_PULSE_DOT_FLAG: "htpr-7339-agent-pulse-dot",
     },
@@ -838,13 +835,6 @@ test("a prefixed ticket key opens for the account the detail page would allow", 
     assert.equal(bridgeUser(form)?.id, OWNER);
     assert.equal(cookieHeader(form).includes("ht_session="), true);
 
-    const lookedUp = app.state.identifierLookups.length;
-    app.state.prefixEnabled = false;
-    app.state.activated = [];
-    const disabled = await app.route(request({ projectSlug: "project-15", uniqueIndex: "HT-9621" }));
-    assert.deepEqual(await disabled.json(), { action: "stay" });
-    assert.deepEqual(app.state.activated, []);
-    assert.equal(app.state.identifierLookups.length, lookedUp);
   } finally {
     app.restore();
   }

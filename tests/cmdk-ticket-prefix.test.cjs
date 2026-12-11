@@ -32,8 +32,8 @@ function evaluate(source, bindings) {
   return loadSource(`module.exports = (${source});`, {}, { globals: bindings });
 }
 
-function flagBindings(file, enabled, githubEnabled = false) {
-  const bindings = { ...flags, useFlag: (key) => (enabled && key === flags.HTPR_6868_TICKET_PREFIX_FLAG) || (githubEnabled && key === flags.HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG) };
+function flagBindings(file, githubEnabled = false) {
+  const bindings = { ...flags, useFlag: (key) => githubEnabled && key === flags.HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG };
   const source = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const result = {};
   function visit(node) {
@@ -46,9 +46,9 @@ function flagBindings(file, enabled, githubEnabled = false) {
   return result;
 }
 
-function paletteGroups(enabled, frequent = {}, contextOptions, githubEnabled = false) {
+function paletteGroups(frequent = {}, contextOptions, githubEnabled = false) {
   const bindings = {
-    ...registry, ...flagBindings(palette, enabled, githubEnabled), CommandMode, getBoardCommands,
+    ...registry, ...flagBindings(palette, githubEnabled), CommandMode, getBoardCommands,
     buildPaletteCommands: jiti(path.join(root, "src/components/Modals/commands/HTC/buildPaletteCommands.ts")).buildPaletteCommands,
     hideLeftSidebar: false, autoTaskDescriptionsEnabled: false,
     useMemo: (callback) => callback(),
@@ -68,7 +68,7 @@ function paletteGroups(enabled, frequent = {}, contextOptions, githubEnabled = f
   const statements = [];
   function visit(node) {
     if ((ts.isVariableStatement(node) && node.declarationList.declarations.some((declaration) => names.has(declaration.name.getText(source)))) ||
-        (ts.isIfStatement(node) && ["ticketPrefixEnabled", "!basetenByokEnabled", "!alwaysUseThisKeyEnabled", "!grokGemini4Enabled", "githubConnectEnabled"].includes(node.expression.getText(source)))) {
+        (ts.isIfStatement(node) && ["!basetenByokEnabled", "!alwaysUseThisKeyEnabled", "!grokGemini4Enabled", "githubConnectEnabled"].includes(node.expression.getText(source)))) {
       statements.push(node.getText(source));
     }
     ts.forEachChild(node, visit);
@@ -96,12 +96,12 @@ function searchCommands(groups, query) {
   return result.flatMap((group) => group.commandLists);
 }
 
-function prefixResult(enabled, query = "ticket prefix") {
-  return searchCommands(paletteGroups(enabled), query).find((command) => command.key === prefixKey);
+function prefixResult(query = "ticket prefix") {
+  return searchCommands(paletteGroups({}), query).find((command) => command.key === prefixKey);
 }
 
 test("retired inbox archives stay absent from palette search and remembered commands", () => {
-  const groups = paletteGroups(false, {
+  const groups = paletteGroups({
     "archiveInboxCluster-10": { frequency: 100, lastUsedAt: Date.now() },
     createTask: { frequency: 1, lastUsedAt: Date.now() },
   }, {
@@ -115,30 +115,22 @@ test("retired inbox archives stay absent from palette search and remembered comm
   assert.ok(searchCommands(groups, "archive").every(({ name }) => !name.startsWith("Archive cluster:")));
 });
 
-test("flag on: ticket prefix search finds the board-general settings command", () => {
-  const command = prefixResult(true);
+test("ticket prefix search finds the board-general settings command", () => {
+  const command = prefixResult();
   assert.ok(command, "Ticket prefix command must be searchable");
   assert.equal(command.name, "Settings: Ticket prefix (board)");
   assert.equal(command.commandMode, CommandMode.Setting);
   assert.equal(command.payload, "board-general");
 });
 
-test("flag off: ticket prefix is absent from search and remembered commands", () => {
-  assert.ok(prefixResult(true), "Positive control must find Ticket prefix");
-  assert.equal(prefixResult(false), undefined);
-  const groups = paletteGroups(false, { [prefixKey]: { frequency: 100, lastUsedAt: Date.now() } });
-  assert.equal(groups.flatMap((group) => group.commandLists).some((command) => command.key === prefixKey), false);
-  assert.ok(searchCommands(groups, "time tracking").some((command) => command.key === "settingsBoardGeneral"));
-});
-
-test("flag on: Ticket prefix aliases and partial case-insensitive queries are searchable", () => {
+test("Ticket prefix aliases and partial case-insensitive queries are searchable", () => {
   for (const query of ["TICKET PREFIX", "ticket pre", "identifier", "id", "key", "code", "letters", "rename"]) {
-    assert.ok(prefixResult(true, query), `Missing Ticket prefix result for ${query}`);
+    assert.ok(prefixResult(query), `Missing Ticket prefix result for ${query}`);
   }
 });
 
 
-test("the command search memo re-evaluates when the Ticket prefix flag changes", () => {
+test("the command search memo re-evaluates when the Ticket prefix visibility changes", () => {
   for (const [file, name, dependency] of [
     [palette, "allCommands_", "isTicketPrefixCommandVisible"],
   ]) {
@@ -150,7 +142,7 @@ test("the command search memo re-evaluates when the Ticket prefix flag changes",
 
 test("GitHub command visibility includes remembered commands only when enabled", () => {
   for (const enabled of [false, true]) {
-    const groups = paletteGroups(false, { settingsGithub: { frequency: 100, lastUsedAt: Date.now() }, createTask: { frequency: 1, lastUsedAt: Date.now() } }, {}, enabled);
+    const groups = paletteGroups({ settingsGithub: { frequency: 100, lastUsedAt: Date.now() }, createTask: { frequency: 1, lastUsedAt: Date.now() } }, {}, enabled);
     const all = groups.flatMap((group) => group.commandLists);
     assert.equal(all.some((command) => command.key === "settingsGithub"), enabled);
     assert.equal(groups.find((group) => group.group === "Frequently used").commandLists.some((command) => command.key === "settingsGithub"), enabled);

@@ -49,7 +49,6 @@ function fixture({ rows = [report, hiddenId] } = {}) {
   }
   const route = load('src/lib/mcp/operations/agents/[agentId]/operation.ts', {
     '@/lib/flags': {
-      HTPR_6868_TICKET_PREFIX_FLAG: 'htpr-6868-ticket-prefix',
       isFeatureEnabled: async () => false,
     },
     '@/lib/prisma': { default: db },

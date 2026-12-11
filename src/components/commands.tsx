@@ -1,5 +1,5 @@
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
-import { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG , HTPR_7328_ROUNDED_THEME_FLAG, HTPR_7260_KANBAN_SELECT_ALL_FLAG, HTPR_6868_TICKET_PREFIX_FLAG } from "@/lib/flags/keys";
+import { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG, HTPR_7328_ROUNDED_THEME_FLAG } from "@/lib/flags/keys";
 import { renderCommandModals1 } from "./commandModalPanels1";
 import { renderCommandModals2 } from "./commandModalPanels2";
 
@@ -68,9 +68,7 @@ const HypertasksCommands = ({ callbackHandler, contextOptions, focusProxy }: IHT
   if (agentSidebarChatsFlag) agentSidebarChatsEnabled = true;
   const roundedEnabled = useFlag(HTPR_7328_ROUNDED_THEME_FLAG);
   const graphite2Enabled = useFlag(HTPR_8054_GRAPHITE_2_FLAG);
-  const kanbanSelectAllEnabled = useFlag(HTPR_7260_KANBAN_SELECT_ALL_FLAG);
   const newTaskWindow = true;
-  const ticketPrefixEnabled = useFlag(HTPR_6868_TICKET_PREFIX_FLAG);
   const {
   queryClient, myTasksViewsEnabled,
   myTasksSnoozeEnabled, activeSectionId, updateTaskInCache, moveItem,
@@ -97,7 +95,7 @@ const HypertasksCommands = ({ callbackHandler, contextOptions, focusProxy }: IHT
   boardCloseHandler, refreshRowTaskList, taskTemplatePickerForCurrentProject,
   } = useCommandsState({
     contextOptions, callbackHandler,
-    ...(kanbanSelectAllEnabled ? { kanbanSelectAllEnabled: true } : {}),
+    ...({ kanbanSelectAllEnabled: true }),
   });
   const columnArchive = useArchiveColumn({ enabled: true, active: showCommands.show && commandMode === CommandMode.ArchiveColumn, projectId: _currentProject?.id, userId: currentUser.id, onClose: boardCloseHandler });
   const {
@@ -130,7 +128,7 @@ const HypertasksCommands = ({ callbackHandler, contextOptions, focusProxy }: IHT
     _activeItem, activeSectionId, setBoardColumnsViewAPI, getProjectIdxAndAllData, updateProjectView,
     renameBoard, removeMemberFromBoard, addAgentToBoard, removeAgentFromBoard, inviteNewMembersToBoard,
     setShowCommands, setCommandMode,
-    ...(ticketPrefixEnabled ? { ticketPrefixEnabled: true } : {}),
+    ...({ ticketPrefixEnabled: true }),
   });
   let switchCommandTheme = switchToTheme;
   if (!roundedEnabled || !graphite2Enabled) {
