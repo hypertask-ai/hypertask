@@ -1,4 +1,3 @@
-import { HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-7683-ai-chat-ticket-rows";
 import { hydrateChatTicketMessages } from "@/lib/ai/chatStream/ticketGroups";
 import { loadSidebarChatRequest } from "@/lib/agents/chatAccess";
 import { loadTurnModel } from "@/lib/ai/chatStream/turnModel";
@@ -8,7 +7,6 @@ import { getAiRequestUser, getCliBearerChatUser } from "@/app/api/ai/_lib/reques
 import { getCronServiceRequestUser } from "@/app/api/ai/_lib/cronServiceAuth";
 import { decodeHeartbeatTurnMessage } from "@/lib/nativeAgent/heartbeatTurnEnvelope";
 import prisma from "@/lib/prisma";
-import { isFeatureEnabled } from "@/lib/flags";
 import { ensureNativeChatTurn, findNativeAssistantReplay } from "@/app/api/ai/chat/stream/ensureNativeChatTurn";
 import { resolveAiUsageTaskId } from "@/app/api/ai/_lib/currentTaskContext";
 
@@ -150,9 +148,7 @@ export async function POST(request: NextRequest) {
         );
       }
       if (replay.status === "completed") {
-        const hydrated = await isFeatureEnabled(HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG, dbUser.id)
-          ? await hydrateChatTicketMessages({ id: body.session_id, messages: [replay] }, dbUser.id, true)
-          : { messages: [{ content: replay.content }] };
+        const hydrated = await hydrateChatTicketMessages({ id: body.session_id, messages: [replay] }, dbUser.id, true);
         return new Response(
           sseFrame("content", { content: replay.content }) +
           sseFrame("done", {

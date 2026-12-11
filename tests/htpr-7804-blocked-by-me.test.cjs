@@ -70,7 +70,6 @@ test("empty Blocked by me remains discoverable without changing other empty tabs
     "@/hooks/Task Detail/useTimeTracking": { useBoardRunningTimers: () => ({ timers: new Map() }) },
     "@/hooks/useFlag": { useFlag: () => true },
     "@/lib/flags/keys": {},
-    "@/lib/flags/definitions/htpr-9361-blocked-view-done": { HTPR_9361_BLOCKED_VIEW_DONE_FLAG: "htpr-9361-blocked-view-done" },
     "@/models/Views/model": { DEFAULT_SUBTASK_SETTING: "None" },
     "@/utils/helperFunctions/Views/ViewsHelperFunctions": { getActiveColumnsViewFromProject: () => [] },
     "@/lib/savedViews/savedViewTaskCounts": { countTasksInSavedView: () => 0 },

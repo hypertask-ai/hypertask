@@ -1,6 +1,5 @@
 import { isFeatureEnabled } from "@/lib/flags";
 import { chatAudienceWhere } from "@/lib/agents/chatContentScope";
-import { HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-7683-ai-chat-ticket-rows";
 import { HTPR_9021_NO_EMPTY_CHATS_FLAG } from "@/lib/flags/definitions/htpr-9021-no-empty-chats";
 import { hydrateChatTicketMessages } from "@/lib/ai/chatStream/ticketGroups";
 import { loadSidebarChatRequest, sidebarChatProjectId } from "@/lib/agents/chatAccess";
@@ -130,7 +129,7 @@ export async function GET(request: NextRequest) {
     const userId = currentUser?.userId ?? cliBearerUser?.id;
     if (!userId) return unauthorized();
     let ticketRowsCheck: Promise<boolean> | undefined;
-    const ticketRowsEnabled = () => ticketRowsCheck ??= isFeatureEnabled(HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG, userId).catch(() => false);
+    const ticketRowsEnabled = () => ticketRowsCheck ??= Promise.resolve(true);
     if (sidebarChatProjectId(request.headers) !== undefined) {
       const sessionId = new URL(request.url).searchParams.get("sessionId") ?? "";
       const access = await loadSidebarChatRequest(request, sessionId);

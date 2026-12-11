@@ -64,7 +64,7 @@ and that archiving/undo works.
 - **Core inbox cycle (YPER4-629), every app deploy and before any flag goes to Everyone:** `node .claude/skills/verify-qa/scripts/inbox-cycle-live.mjs <folder>` as QA 985 seeds three reminders on QA Sandbox, opens one by click, sends a comment with Ctrl+Enter, presses J and E, opens one by Enter, and prints `inbox-cycle ok`. The same cycle runs in the required `browser-smoke` check (`e2e/smoke/inbox-cycle.spec.ts`) with every flag on and with live-like modes. On 2026-11-20 it printed `inbox-cycle ok` with five steps PASS.
 - `/inbox` on 2026-11-20 rendered splits Important, All, Updates and Agents for 985. Needs you, Blocked by you and Decisions appear only when their flag is on and there are rows, so their absence in an empty account is not a failure. `/reminders` showed the Reminders heading and six `Remind me` rows. `/inbox/agent/<id>` titled the tab `<agent display name> Inbox`; an unknown id redirected to `/inbox?split=Important`.
 - Archive safe is only an entry point while `htpr-8046-archive-safe` is on. It is currently off for 985, so its whole drive block is verified-unreachable until an Owner + QA hold turns it on; the closest real check is the hidden entry point.
-- With `htpr-7311-decision-comment-link` on, open Decisions by click, Enter, and Inbox Next: each ticket jumps to and highlights its latest unanswered Question mentioning the viewer; flag off and other splits keep existing navigation. https://app.hypertask.ai/detail/project-15/7311
+- Open Decisions by click, Enter, and Inbox Next: each ticket jumps to and highlights its latest unanswered Question mentioning the viewer (`htpr-7311-decision-comment-link` retired; always on); other splits keep existing navigation. https://app.hypertask.ai/detail/project-15/7311
 
 ### Agent inbox
 
@@ -268,7 +268,8 @@ Flag off retains the previous global checkbox behavior.
 
 ### AI inbox triage command
 
-With `htpr-8044-triage-inbox` and `htpr-8045-inbox-batches` on, press
+AI chat pages the whole inbox and archives only a listed, confirmed batch
+(`htpr-8045-inbox-batches` retired; always on). With `htpr-8044-triage-inbox` on, press
 Ctrl+K, search **Triage inbox**, then press Enter in the palette field. A fresh full-screen human chat opens
 with the triage request; an agent-selected conversation is never reused. No new panel or archive engine is involved.
 Enter from the palette field must never open the highlighted inbox ticket; a click on the row also opens the chat.

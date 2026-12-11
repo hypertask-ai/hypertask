@@ -12,7 +12,7 @@ import { GuestBoardSpotlight } from "./GuestBoardSpotlight"
 import formatDateDifference from "@/utils/generateTime"
 import { taskSummaryActionFor } from "./taskSummaryAction"
 import { useFlag } from "@/hooks/useFlag"
-import { HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, HTPR_7978_AI_CHIP_EVENTS_FLAG } from "@/lib/flags/keys"
+import { HTPR_7978_AI_CHIP_EVENTS_FLAG } from "@/lib/flags/keys"
 import { useHydrated } from "@/hooks/General/useHydrated"
 import { HTPR_9031_CHIP_STARTERS_FLAG } from "@/lib/flags/definitions/htpr-9031-chip-starters"
 
@@ -134,10 +134,9 @@ export const WelcomeScreen = () => {
   );
   const taskDetailDataReady = !isDetailPage || taskDetailNonEssentialReady;
   const questionsTaskId = useRecoilValue(composeTaskQuestionsTaskIdAtom);
-  const skillFollowupEnabled = useFlag(HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG);
   const pendingFollowupState = useRecoilValue(composeTaskSkillFollowupAtom);
   let pendingFollowup: typeof pendingFollowupState = null;
-  if (skillFollowupEnabled) pendingFollowup = pendingFollowupState;
+  pendingFollowup = pendingFollowupState;
   const hasPendingTicketQuestions = pendingFollowup?.taskId === taskId || (questionsTaskId === taskId);
   const taskQuestions = useQuery({
     queryKey: ["task-questions", taskId],

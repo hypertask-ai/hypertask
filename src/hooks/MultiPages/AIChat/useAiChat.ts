@@ -11,8 +11,7 @@ import { useAiChatAttachments } from "./useAiChatAttachments";
 import { createAiChatSend } from "./aiChatSend";
 import { useAiChatPresentation } from "./useAiChatPresentation";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-7683-ai-chat-ticket-rows";
-import { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG, HTPR_6936_ASK_AI_FULLSCREEN_FLAG, HTPR_6971_CHAT_HISTORY_PAGING_FLAG, HTPR_7978_AI_CHIP_EVENTS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG, HTPR_6971_CHAT_HISTORY_PAGING_FLAG, HTPR_7978_AI_CHIP_EVENTS_FLAG } from "@/lib/flags/keys";
 import { signalAiChip } from "@/lib/ai/chipEvents";
 
 import { useRecoilState } from "@/lib/state";
@@ -35,8 +34,6 @@ export function useAiChat(windowScope?: AiChatWindowScope) {
   if (agentSidebarChatsFlag) agentSidebarChatsEnabled = true;
   const [editTaskId, setEditTaskId] = useRecoilState(aiChatEditTaskIdAtom);
   const [sendSettledVersion, setSendSettledVersion] = useState(0);
-  const askAiFullscreenEnabled = useFlag(HTPR_6936_ASK_AI_FULLSCREEN_FLAG);
-  const ticketRowsEnabled = useFlag(HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG);
   const chipEventsEnabled = useFlag(HTPR_7978_AI_CHIP_EVENTS_FLAG);
   const pagingRequested = useFlag(HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
   const {
@@ -109,12 +106,12 @@ export function useAiChat(windowScope?: AiChatWindowScope) {
     pathname, currentUser, billing, isDemo, streamingSessionRef,
     streamingAssistantMessageRef, setCurrentStreamingSession, streamingRequestRef, chatRoute, token,
     setAgentStatus, updateSessionTitle, queryClient, updateLastMessageInSessionCache,
-    appendMessageToSessionCache, drainQueuedMessage, handleSendMessageRef, reloadTaskAfterChat: true, ...(ticketRowsEnabled ? { ticketRowsEnabled } : {}), connectionRetry: true, chipSendSignal,
+    appendMessageToSessionCache, drainQueuedMessage, handleSendMessageRef, reloadTaskAfterChat: true, ...({ ticketRowsEnabled: true }), connectionRetry: true, chipSendSignal,
     navigateToTask,
-  }, askAiFullscreenEnabled ? {
+  }, {
     preserveComposer: true,
     onSettled: () => setSendSettledVersion((version) => version + 1),
-  } : undefined);
+  });
   const {
   toggleSidebarMode, togglePopover, minimizeChat, restoreChat, retryStream,
   editMessage, tiptapKeydown, layoutKeydown,

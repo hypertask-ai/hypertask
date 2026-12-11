@@ -312,11 +312,11 @@ test("owner access requires both the approved id and login identity", async () =
 });
 
 test("QA access requires both the approved id and login identity", async () => {
-  assert.equal(await flags.isFeatureEnabled("htpr-6936-ask-ai-fullscreen", 985), true);
+  assert.equal(await flags.isFeatureEnabled("htpr-6899-stable-layout", 985), true);
   usersById.set(985, { email: "someone@example.com" });
-  assert.equal(await flags.isFeatureEnabled("htpr-6936-ask-ai-fullscreen", 985), false);
+  assert.equal(await flags.isFeatureEnabled("htpr-6899-stable-layout", 985), false);
   usersById.set(7, { email: "valentin@hypertask.ai" });
-  assert.equal(await flags.isFeatureEnabled("htpr-6936-ask-ai-fullscreen", 7), false);
+  assert.equal(await flags.isFeatureEnabled("htpr-6899-stable-layout", 7), false);
 });
 
 test("feature flag modes enforce owner, QA, everyone, and off access", () => {
@@ -581,23 +581,11 @@ test("stable layout has its own dated Owner + QA flag and respects OFF", async (
   assert.deepEqual(await Promise.all([6, 985, 7].map(userId => flags.isFeatureEnabled(stable.key, userId))), [false, false, false]);
 });
 
-test("search Ask AI fullscreen has its own Owner + QA flag and respects OFF", async () => {
-  const key = flags.HTPR_6936_ASK_AI_FULLSCREEN_FLAG;
-  assert.equal(key, "htpr-6936-ask-ai-fullscreen");
-  const entry = (await flags.listFeatureFlagModes()).find((flag) => flag.key === key);
-  assert.ok(entry);
-  assert.equal(entry.mode, "OWNER_AND_QA");
-  assert.equal(entry.ticketUrl, "https://app.hypertask.ai/detail/project-15/6936");
-  assert.deepEqual(await Promise.all([6, 985, 7].map((userId) => flags.isFeatureEnabled(key, userId))), [true, true, false]);
-  row = { mode: "OFF", updatedAt: new Date() };
-  assert.deepEqual(await Promise.all([6, 985, 7].map((userId) => flags.isFeatureEnabled(key, userId))), [false, false, false]);
-});
-
 test("per-user flag responses distinguish QA from normal members", async () => {
   const qaFlags = await flags.featureFlagsForUser(985);
   const normalFlags = await flags.featureFlagsForUser(7);
-  assert.equal(qaFlags["htpr-6936-ask-ai-fullscreen"], true);
-  assert.equal(normalFlags["htpr-6936-ask-ai-fullscreen"], false);
+  assert.equal(qaFlags["htpr-6899-stable-layout"], true);
+  assert.equal(normalFlags["htpr-6899-stable-layout"], false);
 });
 
 test("stored owner-only flags stay unavailable to QA until changed", async () => {
@@ -995,13 +983,13 @@ test("bugfix defaults enable everyone, respect stored Off and list the same runt
   assert.equal(bugfixFlags.defaultFeatureFlagMode(key), "EVERYONE");
   const { localFlagModes } = await import("../scripts/premerge-local-flags.mjs");
   const defaults = Object.fromEntries(bugfixFlags.FEATURE_FLAG_KEYS.map(key => [key, bugfixFlags.defaultFeatureFlagMode(key)]));
-  const seeded = localFlagModes(defaults, { "htpr-6936-ask-ai-fullscreen": false });
+  const seeded = localFlagModes(defaults, { "htpr-6899-stable-layout": false });
   assert.equal(seeded[key], "EVERYONE");
-  assert.equal(seeded["htpr-6936-ask-ai-fullscreen"], "OWNER_AND_QA");
+  assert.equal(seeded["htpr-6899-stable-layout"], "OWNER_AND_QA");
   assert.equal(await bugfixFlags.isFeatureEnabled(key, 2343), true);
   assert.equal(await bugfixFlags.featureFlagCandidateUserIds(key), null);
   assert.equal((await bugfixFlags.listFeatureFlagModes()).find(entry => entry.key === key).mode, "EVERYONE");
-  assert.equal(await bugfixFlags.isFeatureEnabled("htpr-6936-ask-ai-fullscreen", 2343), false);
+  assert.equal(await bugfixFlags.isFeatureEnabled("htpr-6899-stable-layout", 2343), false);
   row = { key, mode: "OFF" };
   assert.equal(await bugfixFlags.isFeatureEnabled(key, 2343), false);
   assert.deepEqual(await bugfixFlags.featureFlagCandidateUserIds(key), []);

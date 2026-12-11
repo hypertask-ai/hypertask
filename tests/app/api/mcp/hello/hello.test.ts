@@ -169,6 +169,7 @@ async function demo() {
       'webhooks',
       'reactions',
       'abilities',
+      'features',
     ])
     assert.deepEqual(
       happyBody.conventions.map(

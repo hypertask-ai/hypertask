@@ -14,10 +14,6 @@ const jiti = require("jiti")(__filename, {
   alias: { "@": path.join(root, "src") },
 });
 const builtin = jiti(path.join(root, "src/lib/constants/builtinViews.ts"));
-const flagFile = path.join(root, "src/lib/flags/definitions/htpr-9361-blocked-view-done.ts");
-const flag = fs.existsSync(flagFile)
-  ? jiti(flagFile)
-  : { default: {}, HTPR_9361_BLOCKED_VIEW_DONE_FLAG: "htpr-9361-blocked-view-done" };
 const {
   BLOCKED_BY_ME_VIEW_RULE,
   BLOCKED_VIEW_RULE,
@@ -29,8 +25,8 @@ const {
   builtinViewIdFromViewParam,
 } = builtin;
 
-const finished = (leaveFinishedOut) => ({
-  leaveFinishedOut,
+const finished = () => ({
+  leaveFinishedOut: true,
   doneSectionTitles: new Set(["done", "live"]),
 });
 
@@ -40,51 +36,36 @@ test("finished tickets stay out of Blocked and open blocked tickets stay in", ()
   const finishedWaiting = { waitingOnUserId: 6, section: "Done" };
   const finishedLive = { waitingOnUserId: 6, section: "Live" };
 
-  assert.equal(blockedPredicate(finishedWaiting, finished(true)), false);
-  assert.equal(blockedPredicate(finishedLive, finished(true)), false);
-  assert.equal(blockedPredicate(waiting, finished(true)), true);
-  assert.equal(blockedPredicate(blockedByTicket, finished(true)), true);
-  assert.equal(blockedPredicate(finishedWaiting, finished(false)), true);
-  assert.equal(blockedPredicate({ waitingOnUserId: null, blockingTasks: [] }, finished(true)), false);
+  assert.equal(blockedPredicate(finishedWaiting, finished()), false);
+  assert.equal(blockedPredicate(finishedLive, finished()), false);
+  assert.equal(blockedPredicate(waiting, finished()), true);
+  assert.equal(blockedPredicate(blockedByTicket, finished()), true);
+  assert.equal(blockedPredicate({ waitingOnUserId: null, blockingTasks: [] }, finished()), false);
 });
 
 test("Blocked by me leaves out a finished ticket waiting on the viewer", () => {
-  const context = { currentUserId: 6, ...finished(true) };
+  const context = { currentUserId: 6, ...finished() };
   assert.equal(blockedByMePredicate({ waitingOnUserId: 6, section: "Done" }, context), false);
   assert.equal(blockedByMePredicate({ waitingOnUserId: 6, section: "Doing" }, context), true);
   assert.equal(blockedByMePredicate({ waitingOnUserId: 7, section: "Doing" }, context), false);
-  assert.equal(
-    blockedByMePredicate({ waitingOnUserId: 6, section: "Done" }, { currentUserId: 6, ...finished(false) }),
-    true,
-  );
 });
 
 test("board rows and tab counts drop the Done-column ticket together", () => {
   const { project, sections } = fixture();
   const done = sections.find((section) => section.section_title === "Done").items[0];
   done.waitingOnUserId = 6;
-  const off = buildBuiltinViewContext(project, 6, NOW, "Valentin", false);
-  const on = buildBuiltinViewContext(project, 6, NOW, "Valentin", true);
+  const context = buildBuiltinViewContext(project, 6, NOW, "Valentin", true);
   assert.equal(done.section, "Done");
   assert.deepEqual(
-    sectionIds(filters.getFilteredSections(sections, project, "builtin:blocked", off)),
-    ["a", "b", "c", "d"],
-  );
-  assert.deepEqual(
-    sectionIds(filters.getFilteredSections(sections, project, "builtin:blocked", on)),
+    sectionIds(filters.getFilteredSections(sections, project, "builtin:blocked", context)),
     ["a", "b", "c"],
   );
   assert.deepEqual(
-    sectionIds(filters.getFilteredSections(sections, project, "builtin:blocked-by-me", off)),
-    ["a", "d"],
-  );
-  assert.deepEqual(
-    sectionIds(filters.getFilteredSections(sections, project, "builtin:blocked-by-me", on)),
+    sectionIds(filters.getFilteredSections(sections, project, "builtin:blocked-by-me", context)),
     ["a"],
   );
 
-  assert.equal(tabCount(project, false), 4);
-  assert.equal(tabCount(project, true), 3);
+  assert.equal(tabCount(project), 3);
 });
 
 test("a move into a Done column writes the title Blocked and Blocked by me read", () => {
@@ -102,15 +83,15 @@ test("a move into a Done column writes the title Blocked and Blocked by me read"
   const task = inbox.items.find((item) => item.id === "a");
   const stale = { ...task, sectionId: done.sectionId };
   const placed = builtin.taskInColumn(task, { sectionId: done.sectionId, section_title: done.section_title });
-  const on = buildBuiltinViewContext(project, 6, NOW, "Valentin", true);
+  const context = buildBuiltinViewContext(project, 6, NOW, "Valentin", true);
 
   assert.equal(stale.section, "Inbox");
-  assert.equal(blockedPredicate(stale, on), true);
-  assert.equal(blockedByMePredicate(stale, on), true);
+  assert.equal(blockedPredicate(stale, context), true);
+  assert.equal(blockedByMePredicate(stale, context), true);
   assert.equal(placed.section, "Done");
   assert.equal(placed.sectionId, done.sectionId);
-  assert.equal(blockedPredicate(placed, on), false);
-  assert.equal(blockedByMePredicate(placed, on), false);
+  assert.equal(blockedPredicate(placed, context), false);
+  assert.equal(blockedByMePredicate(placed, context), false);
 
   const movedSections = sections.map((section) => {
     if (section.sectionId === inbox.sectionId) {
@@ -124,12 +105,12 @@ test("a move into a Done column writes the title Blocked and Blocked by me read"
     tasks: project.tasks.map((item) => (item.id === task.id ? placed : item)),
   };
   assert.equal(
-    sectionIds(filters.getFilteredSections(movedSections, movedProject, "builtin:blocked", on)).includes("a"),
+    sectionIds(filters.getFilteredSections(movedSections, movedProject, "builtin:blocked", context)).includes("a"),
     false,
   );
-  assert.equal(movedProject.tasks.filter((item) => blockedPredicate(item, on)).some((item) => item.id === "a"), false);
+  assert.equal(movedProject.tasks.filter((item) => blockedPredicate(item, context)).some((item) => item.id === "a"), false);
   assert.equal(
-    sectionIds(filters.getFilteredSections(movedSections, movedProject, "builtin:blocked-by-me", on)).includes("a"),
+    sectionIds(filters.getFilteredSections(movedSections, movedProject, "builtin:blocked-by-me", context)).includes("a"),
     false,
   );
 });
@@ -139,11 +120,10 @@ test("Blocked states its rule and a cycle view keeps its own line", () => {
   assert.equal(blockedViewRule("builtin:blocked-by-me"), BLOCKED_BY_ME_VIEW_RULE);
   assert.equal(blockedViewRule("builtin:overdue"), null);
 
-  const blocked = renderRule(true, "builtin:blocked");
+  const blocked = renderRule("builtin:blocked");
   assert.match(blocked, new RegExp(`data-testid="blocked-view-rule"[^>]*>${BLOCKED_VIEW_RULE}`));
-  assert.match(renderRule(true, "builtin:blocked-by-me"), new RegExp(BLOCKED_BY_ME_VIEW_RULE));
-  assert.equal(renderRule(false, "builtin:blocked"), "");
-  assert.equal(renderRule(true, "builtin:overdue"), "");
+  assert.match(renderRule("builtin:blocked-by-me"), new RegExp(BLOCKED_BY_ME_VIEW_RULE));
+  assert.equal(renderRule("builtin:overdue"), "");
 
   const cycle = renderCycle("builtin:current-cycle", {
     cyclesEnabled: true,
@@ -165,13 +145,7 @@ test("a board link names a built-in view", () => {
   assert.equal(builtinViewIdFromViewParam(undefined), undefined);
 });
 
-test("the Blocked done-column switch ships on for everyone", () => {
-  assert.equal(flag.default.kind, "bugfix");
-  assert.equal(flag.default.defaultMode, "EVERYONE");
-  assert.equal(flag.HTPR_9361_BLOCKED_VIEW_DONE_FLAG, "htpr-9361-blocked-view-done");
-});
-
-function tabCount(project, enabled) {
+function tabCount(project) {
   const { default: useRenderedViews } = loadModule("src/hooks/Homepage/Views/useRenderedViews.ts", {
     react: { useMemo: (fn) => fn() },
     "@/lib/state": {
@@ -180,9 +154,6 @@ function tabCount(project, enabled) {
     "@/store": { currentUserAtom: "user" },
     "./useOrderedViews": { default: () => builtin.BUILTIN_VIEWS },
     "@/hooks/Task Detail/useTimeTracking": { useBoardRunningTimers: () => ({ timers: new Map() }) },
-    "@/hooks/useFlag": {
-      useFlag: (key) => (key === flag.HTPR_9361_BLOCKED_VIEW_DONE_FLAG ? enabled : false),
-    },
     "@/lib/constants/builtinViews": builtin,
     "@/utils/helperFunctions/Views/ViewsHelperFunctions": { getActiveColumnsViewFromProject: () => [] },
     "@/lib/savedViews/savedViewTaskCounts": { countTasksInSavedView: () => 0 },
@@ -190,19 +161,15 @@ function tabCount(project, enabled) {
   return useRenderedViews(project).viewTaskCounts.get("builtin:blocked");
 }
 
-function loadBlockedRule(enabled) {
+function loadBlockedRule() {
   return loadModule("src/app/[...boardURL]/BlockedViewRule.tsx", {
     "@/lib/constants/builtinViews": builtin,
-    "@/hooks/useFlag": {
-      useFlag: (key) => key === flag.HTPR_9361_BLOCKED_VIEW_DONE_FLAG && enabled,
-    },
-    "@/lib/flags/definitions/htpr-9361-blocked-view-done": flag,
   }).default;
 }
 
-function renderRule(enabled, activeViewId) {
+function renderRule(activeViewId) {
   return renderToStaticMarkup(
-    React.createElement(loadBlockedRule(enabled), { activeViewId }),
+    React.createElement(loadBlockedRule(), { activeViewId }),
   );
 }
 

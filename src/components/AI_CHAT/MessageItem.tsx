@@ -1,6 +1,5 @@
 import { useFlag } from "@/hooks/useFlag";
 import AiChatTicketRows from "./AiChatTicketRows";
-import { HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-7683-ai-chat-ticket-rows";
 import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
 import { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability";
 import AttachmentView from "@/components/Common/AttachmentsView";
@@ -132,7 +131,6 @@ export const MessageItem: FC<IMessageItemProps> = ({
   retryStream,
   editMessage,
 }) => {
-  const ticketRowsEnabled = useFlag(HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG);
   const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
   const tabularTime = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
   const isMbl = useContext(MobileViewContext);
@@ -174,7 +172,7 @@ export const MessageItem: FC<IMessageItemProps> = ({
               : " text-white-black w-full "
           }`}
         >
-          <SubMessage message={message} key={message.id} ticketGroups={ticketRowsEnabled ? message.ticketGroups : undefined} />
+          <SubMessage message={message} key={message.id} ticketGroups={message.ticketGroups} />
         </div>
         {message.isDelivered && (
           <div className={`mt-0.5 flex w-full max-md:opacity-100 

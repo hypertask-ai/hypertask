@@ -49,18 +49,13 @@ test("triage adds one existing-style command; off preserves all existing Inbox c
   assert.ok(before.some(row => row.key === "swipeThroughUnread"));
 });
 
-test("real command eligibility needs safe batches and the fresh chat handoff, and excludes demo/tutorial", () => {
+test("real command eligibility excludes demo/tutorial now that safe batches and the fresh chat handoff are permanent", () => {
   const declaration = productionNode(node => ts.isVariableDeclaration(node) && node.name.getText(source) === "triageInboxEnabled");
   const expression = declaration.slice(declaration.indexOf("=") + 1);
   for (const unrelated of [false, true]) {
-    for (const safeInboxBatches of [false, true]) {
-      for (const freshChatHandoff of [false, true]) {
-      for (const isDemo of [false, true]) {
-        for (const isInteractive of [false, true]) {
-          assert.equal(evaluate(expression, { safeInboxBatches, freshChatHandoff, isDemo, isInteractive }),
-            safeInboxBatches && freshChatHandoff && !isDemo && !isInteractive);
-        }
-      }
+    for (const isDemo of [false, true]) {
+      for (const isInteractive of [false, true]) {
+        assert.equal(evaluate(expression, { isDemo, isInteractive }), !isDemo && !isInteractive);
       }
     }
   }
@@ -70,8 +65,6 @@ for (const removeImageGeneration of [false, true]) test(`choosing triage closes 
   const handler = productionNode(node => ts.isFunctionDeclaration(node) && node.name?.text === "updateCommandFrequency");
   const calls = [];
   const command = rows(true).find(row => row.key === "triageInbox");
-  let safeInboxBatches = true;
-  let freshChatHandoff = true;
   let groups = [{ group: "Inbox", commandLists: [command] }];
   const choose = () => evaluate(handler, {
     writing: false, removeImageGeneration, findCommandPosition, filterCommands: groups, INBOX_TRIAGE_PROMPT,
@@ -79,7 +72,6 @@ for (const removeImageGeneration of [false, true]) test(`choosing triage closes 
     setFrequentlyUsed: () => {}, recordHTCCommandUsage: () => {},
     document: { activeElement: { blur() {} } },
     pagesEnabled: false, standalonePages: false,
-    safeInboxBatches, freshChatHandoff,
     rightColumnFlag: false, scope: undefined, addFieldPayload: undefined,
     resetShowCommands: () => calls.push("close"),
     setAiChatPendingPrompt: prompt => calls.push(prompt),
@@ -89,14 +81,8 @@ for (const removeImageGeneration of [false, true]) test(`choosing triage closes 
   })(command);
   choose();
   assert.deepEqual(calls, ["close", { query: INBOX_TRIAGE_PROMPT, fullScreen: true }, "/chat?return_to=%2Finbox%3Fsplit%3Dagents"]);
-  for (const flags of [[false, true], [true, false]]) {
-    [safeInboxBatches, freshChatHandoff] = flags;
-    calls.length = 0;
-    choose();
-    assert.deepEqual(calls, [], "a stale click after any prerequisite is revoked must not launch triage");
-  }
-  safeInboxBatches = freshChatHandoff = true;
   groups = [];
+  calls.length = 0;
   choose();
   assert.deepEqual(calls, [], "a command removed from the palette must not launch");
 });

@@ -106,23 +106,21 @@ function aiTools(f) {
     restore: load('src/lib/ai/tools/inboxUnarchive.ts').createInboxUnarchiveTool(context).hypertask_inbox_unarchive.execute,
   };
 }
-test('AI archive and restore skip request notifications in legacy and confirmed batch paths', async () => {
-  for (const batches of [false, true]) {
-    const f = fixture(); await f.create(); ordinary(f); f.state.flag = batches;
-    const tools = aiTools(f);
-    const input = { notification_ids: [1, 90], list_tokens: [], confirmed: true };
-    const mixed = await tools.archive(input);
-    assert.equal(mixed.success, !batches);
-    assert.equal(f.state.notifications[0].status, 'Normal');
-    if (batches) assert.equal(f.state.notifications[1].status, 'Normal');
-    const result = await tools.archive({ ...input, notification_ids: [90] });
-    assert.equal(result.success, true);
-    assert.equal(f.state.notifications[1].status, 'Archive');
-    f.state.notifications[0].status = 'Archive';
-    assert.equal((await tools.restore({ notification_ids: [1, 90] })).unarchived_count, 1);
-    assert.equal(f.state.notifications[0].status, 'Archive');
-    assert.equal(f.state.notifications[1].status, 'Normal');
-  }
+test('AI archive and restore skip request notifications in the confirmed batch path', async () => {
+  const f = fixture(); await f.create(); ordinary(f);
+  const tools = aiTools(f);
+  const input = { notification_ids: [1, 90], list_tokens: [], confirmed: true };
+  const mixed = await tools.archive(input);
+  assert.equal(mixed.success, false);
+  assert.equal(f.state.notifications[0].status, 'Normal');
+  assert.equal(f.state.notifications[1].status, 'Normal');
+  const result = await tools.archive({ ...input, notification_ids: [90] });
+  assert.equal(result.success, true);
+  assert.equal(f.state.notifications[1].status, 'Archive');
+  f.state.notifications[0].status = 'Archive';
+  assert.equal((await tools.restore({ notification_ids: [1, 90] })).unarchived_count, 1);
+  assert.equal(f.state.notifications[0].status, 'Archive');
+  assert.equal(f.state.notifications[1].status, 'Normal');
 });
 test('Inbox Zero undo cannot restore request notifications but still restores task notifications', async () => {
   const f = fixture(); await f.create(); f.state.notifications[0].status = 'Archive'; ordinary(f, 'Archive');

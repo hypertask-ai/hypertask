@@ -41,7 +41,7 @@ import { CommandGroup, ICommandList } from "./HTCTypes";
 import CommandGroups from "./CommandGroup";
 import useHTC from "@/hooks/MultiPages/HTC/useHTC";
 import type { CommandFocusProxy } from "@/components/commandTypes";
-import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7547_SEARCH_LAZY_CLOSED_FLAG, HTPR_7939_GROK_GEMINI4_MODELS_FLAG, HTPR_6936_ASK_AI_FULLSCREEN_FLAG, HTPR_7328_ROUNDED_THEME_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG,
+import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7547_SEARCH_LAZY_CLOSED_FLAG, HTPR_7939_GROK_GEMINI4_MODELS_FLAG, HTPR_7328_ROUNDED_THEME_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG,
 } from "@/lib/flags/keys";
 import { HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG } from "@/lib/flags/definitions/htpr-7515-connect-github-per-board";
 import { ModalContainerCustom, ModalInput } from "@/components/Common/CommonModalComponents";
@@ -108,9 +108,7 @@ const Commands = (props: Props) => {
   } = props;
   const removeImageGeneration = useFlag(HTPR_7859_REMOVE_IMAGE_GENERATION_FLAG);
   const hideLeftSidebar = useFlag(HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG);
-  const safeInboxBatches = useFlag("htpr-8045-inbox-batches");
-  const freshChatHandoff = useFlag(HTPR_6936_ASK_AI_FULLSCREEN_FLAG);
-  const triageInboxEnabled = (safeInboxBatches) && freshChatHandoff && !isDemo && !isInteractive;
+  const triageInboxEnabled = (!isDemo) && !isInteractive;
   const setAiChatPendingPrompt = useSetRecoilState(aiChatPendingPromptAtom);
   let selectedTasksFirst = false;
   if ((contextOptions?.kanbanSelectAllEnabled) && contextOptions.bulkSelectionCount) {
@@ -482,7 +480,7 @@ const Commands = (props: Props) => {
         return;
       }
       if (command.key === "triageInbox") {
-        if ((safeInboxBatches) && freshChatHandoff) {
+        {
           resetShowCommands();
           setAiChatPendingPrompt({ query: INBOX_TRIAGE_PROMPT, fullScreen: true });
           router.push(buildFullScreenChatPath(`${window.location.pathname}${window.location.search}${window.location.hash}`));

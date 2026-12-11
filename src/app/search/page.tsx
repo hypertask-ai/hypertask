@@ -1,8 +1,5 @@
 import { cookies, headers } from "next/headers";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
-// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- This server component authorizes the search-only fullscreen behavior.
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_6936_ASK_AI_FULLSCREEN_FLAG } from "@/lib/flags/keys";
 import { startServerSearch } from "./startServerSearch";
 import SearchComp from "./SearchComp";
 import { Metadata } from "next";
@@ -81,8 +78,7 @@ export default async function Page(
         }
         askAiFullscreenEnabled={
           !!sessionUser &&
-          sessionUser.userId === currentUser.id &&
-          await isFeatureEnabled(HTPR_6936_ASK_AI_FULLSCREEN_FLAG, sessionUser.userId)
+          sessionUser.userId === currentUser.id
         }
       />
     </Suspense>

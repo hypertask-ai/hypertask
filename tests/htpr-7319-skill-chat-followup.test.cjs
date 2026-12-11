@@ -10,11 +10,11 @@ const ts = require("typescript");
 const { z } = require("zod");
 const root = path.resolve(__dirname, "..");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false, interopDefault: true });
+const { stubFlags } = require("./helpers/flags.cjs");
 const keys = jiti(path.join(root, "src/lib/flags/keys.ts"));
 const metadata = jiti(path.join(root, "src/lib/ai/taskWriterSkills.ts"));
 const registry = jiti(path.join(root, "src/lib/ai/prompts/registry.ts"));
 const resolver = jiti(path.join(root, "src/app/api/ai/_lib/skills.ts"));
-const flag = "htpr-7319-skill-chat-followup";
 const note = "/deeper Retry failed checkout payments.";
 const body = "Expose the missing retry boundary; distinguish known facts from assumptions.";
 const skill = { id: 18, slug: "deeper", name: "Deeper 深く", updatedAt: new Date("2026-10-21T00:00:00.000Z"), body, projectId: 15, userId: null, enabled: true };
@@ -62,7 +62,7 @@ function questionsRoute(options = {}) {
     "@/lib/flags/definitions/htpr-7716-allowance-fallbacks": { HTPR_7716_ALLOWANCE_FALLBACKS_FLAG: "htpr-7716-allowance-fallbacks" },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ agentId: options.agentId }) },
     "@/lib/auth/agentScope": { withAgentScopeRequest: (_request, run) => run() },
-    "@/lib/flags": { ...keys, isFeatureEnabled: async (key, userId) => { assert.equal(userId, 985); if (key === keys.HTPR_7979_ACTION_CHIPS_FLAG) return false; return [flag].includes(key) ? options.enabled !== false : true; } },
+    "@/lib/flags": { ...keys, isFeatureEnabled: async (key, userId) => { assert.equal(userId, 985); return key !== keys.HTPR_7979_ACTION_CHIPS_FLAG; } },
     "@/app/api/ai/_lib/skills": { resolveSkills: (text, context, lookup) => resolver.resolveSkills(text, context, lookup ?? (async (slugs, scope) => { lookups.push({ slugs, scope }); return options.skills ?? [skill]; })) },
     "@/app/api/ai/_lib/editorAi": { getCurrentUserFromCookies: async () => options.unauthenticated ? null : ({ id: 985, displayName: "QA" }) },
     "@/app/api/ai/_lib/modelProvider": { resolveAiModel: () => ({}), configureAiModelUsage() {}, providerOptionsForAiModel: () => ({}), aiUsageProviderForCredential: () => "fixture" },
@@ -75,7 +75,7 @@ function questionsRoute(options = {}) {
     "@/lib/errors/reportError": { reportError: async () => {} },
     ai: { Output: { object: (value) => value }, generateText: async (input) => { calls.push(input); return { output: input.output.schema.parse({ questions, followup }) }; }, NoObjectGeneratedError: { isInstance: () => false }, NoOutputGeneratedError: { isInstance: () => false } },
     "next/server": { NextResponse: { json: Response.json } },
-  }, process.env.HTPR_7319_ROUTE_ROOT ?? root);
+  }, process.env.HTPR_TASK_QUESTIONS_ROUTE_ROOT ?? root);
   return { calls, scopes, lookups, cacheInputs, post: (extra = {}, request = {}) => route.POST({ headers: new Headers(), json: async () => ({ taskId: 43, kind: "new-ticket", skillFollowup: { skills: identities, originalInput: note, ...extra }, ...request }) }) };
 }
 
@@ -108,14 +108,6 @@ test("route denies unauthorized tasks and rejects deleted, foreign, mismatched o
     assert.equal(h.lookups.length, config.denied || config.unauthenticated ? 0 : 1);
     assert.equal((await response.json()).followup, undefined);
   }
-});
-
-test("route flag off retains the writing-only questions contract and does not resolve skills", async () => {
-  const h = questionsRoute({ enabled: false });
-  assert.deepEqual(await (await h.post()).json(), { questions });
-  assert.equal(h.lookups.length, 0);
-  assert.equal(h.calls[0].instructions, registry.renderPrompt("task-questions-writing-1"));
-  assert.equal(h.calls[0].maxOutputTokens, 500);
 });
 
 test("route without skill context or with next-move kind retains its existing prompt and response", async () => {
@@ -202,7 +194,7 @@ async function writerResponse(options = {}) {
     "@/app/api/ai/_lib/modelProvider": { configureAiModelUsage() {} },
     "@/lib/auth/desktopCliTokenUser": { getDesktopCliTokenUser: async () => null, logDesktopCliAuthorization() {} },
     "@/app/api/ai/_lib/requestUser": { getAiRequestUser: async () => ({ id: 985 }) },
-    "@/lib/flags": { ...keys, isFeatureEnabled: async (key) => [flag].includes(key) && options.enabled !== false },
+    "@/lib/flags": { ...keys, ...stubFlags({ "htpr-7979-action-chips": false }) },
     "@/app/api/ai/_lib/taskWriterProperties": properties,
     "@/app/api/ai/_lib/taskWriterRun": { taskWriterRequestSchema: z.object({}).passthrough(), missingRequiredFields: () => false, prepareTaskWriterRun: async () => ({ selected: { model: {}, settings: {} }, instructions: "Writer", messages: [], skills: options.skills ?? [skill], composeSkillsEnabled: options.optedIn !== false, splitTasks: options.json, tasksSchema: z.object({ tasks: z.array(z.object({ title: z.string(), description: z.string() })) }) }), AiFeatureDisabledError: class extends Error {}, AutoDescriptionSuggestionsDisabledError: class extends Error {}, ProjectAccessError: class extends Error {} },
     "@/app/api/ai/_lib/editorAi": { SSE_HEADERS: { "Content-Type": "text/html" }, filterOneImagePass: (text) => ({ emit: text }), createSseErrorResponse: (error, status) => Response.json({ error }, { status }), errorMessage: (error) => error.message, sseFrame: () => "event: error\n" },
@@ -294,7 +286,6 @@ async function withCompose(options, check) {
   const setters = new Map(Object.values(atoms).map((atom) => [atom, (next) => set(atom, next)]));
   const state = { useRecoilValue: (atom) => React.useSyncExternalStore(subscribe, () => get(atom)), useSetRecoilState: (atom) => setters.get(atom), useRecoilState: (atom) => [React.useSyncExternalStore(subscribe, () => get(atom)), setters.get(atom)] };
   const flags = new Set([keys.HTPR_7736_CHAT_FOLLOWS_TASK_FLAG, keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG]);
-  if (options.enabled !== false) flags.add(flag);
   if (options.paged) flags.add(keys.HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
   for (const key of options.extraFlags ?? []) flags.add(key);
   for (const key of options.disabledFlags ?? []) flags.delete(key);
@@ -507,7 +498,7 @@ test("pending skill generation and intro do not replace a non-task-scoped welcom
   });
 });
 
-for (const options of [{ enabled: false }, { noSkill: true }, { writerFailed: true }]) {
+for (const options of [{ noSkill: true }, { writerFailed: true }]) {
   test(`Compose retains today's generic flow without follow-up for ${JSON.stringify(options)}`, async () => {
     await withCompose(options, async (view) => {
       assert.equal(view.navigations.length, 1);
@@ -589,20 +580,6 @@ test("bounded timeout aborts generation and ignores late completion; input and r
       assert.equal(await api.requestComposeSkillFollowup(43, identities, note), null);
     }
   } finally { global.fetch = oldFetch; t.mock.timers.reset(); }
-});
-
-test("flag definition and generated registry use the designed Owner + QA rollout and risk metadata", () => {
-  const mod = jiti(path.join(root, `src/lib/flags/definitions/${flag}.ts`));
-  const definition = mod.default ?? mod;
-  const { FEATURE_FLAG_DEFINITIONS } = jiti(path.join(root, "src/lib/flags/definitions.ts"));
-  assert.equal(definition.key, flag);
-  assert.equal(definition.kind, "feature");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.related, undefined);
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.ok(definition.releaseRisk.reason.trim());
-  assert.equal(keys.HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, flag);
-  assert.deepEqual(FEATURE_FLAG_DEFINITIONS.find(({ key }) => [flag].includes(key)), definition);
 });
 
 async function sendAfterIntro(session, question) {

@@ -431,8 +431,7 @@ refresh current details, and omit tickets no longer accessible.
 
 Capture all four themes at desktop 1440x900 and phone 390x844. Check the
 message and composer stay inside the viewport, and ordinary text replies
-still render. With `htpr-7683-ai-chat-ticket-rows` off, replies and history
-must remain text-only. The server entry points are
+still render. The server entry points are
 `POST /api/ai/chat/stream` and `GET /api/ai-chat/all-sessions`.
 
 ### Hands-free drive on production

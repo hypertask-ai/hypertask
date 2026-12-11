@@ -171,7 +171,7 @@ test("the model receives the navigation-before-claim rule", async () => {
   let instructions;
   const { runModelTurn } = load("src/lib/ai/chatStream/modelTurn.ts", {
     "@/lib/prisma": {},
-    "@/lib/flags": stubFlags({ "htpr-7514-inline-agent-images": false, "htpr-7622-ai-settings": false, "htpr-7683-ai-chat-ticket-rows": false, "htpr-7769-ai-team-settings": false }),
+    "@/lib/flags": stubFlags({ "htpr-7514-inline-agent-images": false, "htpr-7622-ai-settings": false, "htpr-7769-ai-team-settings": false }),
     "@/lib/ai/prompts/registry": { renderPrompt: () => "" },
     "@/app/api/ai/_lib/currentTaskContext": { loadCurrentTaskContext: async () => "" },
     "@/app/api/ai/chat/stream/streamLease": {},
