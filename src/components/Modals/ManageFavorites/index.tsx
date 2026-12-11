@@ -1,7 +1,5 @@
 "use client"
 
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7510_FAVORITES_MENU_CONTRAST_FLAG } from "@/lib/flags/keys";
 import { useGetAllTeamsMinimal } from "@/hooks/MultiPages/useGetAllTeamsMinimal";
 import { ITeam } from "@/models/model";
 import { currentUserAtom } from "@/store";
@@ -21,11 +19,8 @@ interface IProps {
 
   
   const ManageFavorites = ({onClose}:IProps) => {
-    const favoritesMenuContrast = useFlag(HTPR_7510_FAVORITES_MENU_CONTRAST_FLAG);
     let favoritesMenuBorder = "border-black";
-    if (favoritesMenuContrast) {
-        favoritesMenuBorder = "border-text-light-gray";
-    }
+    favoritesMenuBorder = "border-text-light-gray";
     const isApple = useDeviceContext()
       
     const queryClient = useQueryClient();   
@@ -181,7 +176,7 @@ interface IProps {
                                             setNewFavorite={setNewFavorite}
                                             indexKey={index === 9 ? 0 : index + 1}
                                             teams={teams}
-                                            favoritesMenuContrast={favoritesMenuContrast}
+                                            favoritesMenuContrast={true}
                                             dropdownRef={dropdownRef}
                                             />
                                     }

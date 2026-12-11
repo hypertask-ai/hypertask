@@ -9,7 +9,6 @@ const { compile } = require("@tailwindcss/node");
 const { loader, React, root } = require("./helpers/htpr-7260-ui.cjs");
 
 const componentPath = "src/components/PageComponents/Kanban/KanbanTaskComponents/TaskDraggableContainer.tsx";
-const overflowFlag = loader()("src/lib/flags/definitions/htpr-8927-board-card-overflow.ts");
 const MobileViewContext = React.createContext(false);
 const noop = () => {};
 const cn = loader({
@@ -23,7 +22,6 @@ function render(mobile, props = {}) {
     "@/hooks/useFlag": {
       useFlag: () => false,
     },
-    "@/lib/flags/definitions/htpr-8927-board-card-overflow": overflowFlag,
     "@/lib/contexts/mobileContext": { MobileViewContext },
     "@/utils/undoActions/helperFuncs": { cn },
     "next/link": { default: ({ prefetch, ...rest }) => React.createElement("a", rest) },

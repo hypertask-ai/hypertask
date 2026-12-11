@@ -50,7 +50,6 @@ const HTCButton = loadComponent(
     "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
     "@/hooks/MultiPages/HTC/useDarkMode": () => ({ effectiveTheme: "light" }),
     "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
     "@/models/enums": { CommandMode: { Command: "Command" } },
   },
 );
@@ -70,9 +69,7 @@ const TaskTopRow = loadComponent(
     "@/components/Common/UserAvatar": empty,
     "../../TaskDetail/TaskOptions/HTCButton": HTCButton,
     "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
     "@/lib/flags/definitions/htpr-7339-agent-pulse-dot": { HTPR_7339_AGENT_PULSE_DOT_FLAG: "htpr-7339-agent-pulse-dot" },
-    "@/lib/flags/definitions/htpr-9075-card-property-row": { HTPR_9075_CARD_PROPERTY_ROW_FLAG: "htpr-9075-card-property-row" },
     "@/lib/agentStatus/cardStatus": { useCardAgentStatus: () => null, stackFaces: (users, agents) => ({ users, agents }) },
     "@/lib/agentStatus/AgentStatusDot": empty,
     "@/lib/agentStatus/dot": { agentStatusDotMode: () => null },
@@ -85,7 +82,6 @@ const TaskDraggableContainer = loadComponent(
   {
     ...shared,
     "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
     "@/lib/flags/keys": {},
     "@/utils/undoActions/helperFuncs": { cn: (...args) => twMerge(clsx(args)) },
   },
@@ -167,7 +163,11 @@ test("focused and selected containers do not introduce vertical borders or paddi
         assert.equal(card.className.includes("before:border-l-4"), blocked);
         assert.equal(card.className.includes("before:border-l-2"), Boolean(stroked) && !blocked);
         assert.doesNotMatch(card.className, /(?:^|\s)(?:border(?:-[tyb])?(?:-\d+|-\[\d[^\]]*\])?|p[tyb]?-\S+)(?:\s|$)/);
-        assert.equal(card.querySelector("a").className, "flex items-center gap-1.5 flex-wrap py-2 pr-2 pl-3");
+        assert.equal(
+          card.querySelector("a").className,
+          "flex items-center gap-1.5 flex-wrap py-2 pr-2 pl-3 min-w-0 w-full max-w-full overflow-x-hidden",
+          "the always-on overflow clamp never adds vertical padding or a border",
+        );
       } finally {
         dom.window.close();
       }
@@ -184,7 +184,6 @@ function loadCard() {
     "@/hooks/useFlag": { useFlag: () => false },
     "@/hooks/General/useCardParts": { useCardParts: () => loader()("src/lib/kanban/cardParts.ts").ALL_CARD_PARTS },
     "@/lib/flags/keys": {},
-    "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
     "@/lib/flags/definitions/htpr-7975-column-work-limits": {},
     "@/lib/firstScreen/SurfaceContext": { useFirstScreenSurface: () => null },
     "@/utils/helperFunctions/Views/ViewsHelperFunctions": { getActiveStalenessFromProject: () => false },

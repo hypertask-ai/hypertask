@@ -5,7 +5,6 @@ const { JSDOM } = require("jsdom");
 const { loader, React } = require("./helpers/htpr-7260-ui.cjs");
 
 const componentPath = "src/components/PageComponents/Kanban/KanbanTaskComponents/TaskDraggableContainer.tsx";
-const overflowFlag = loader()("src/lib/flags/definitions/htpr-8927-board-card-overflow.ts");
 const MobileViewContext = React.createContext(false);
 const noop = () => {};
 const cn = loader({
@@ -18,7 +17,6 @@ function render(mobile, props = {}) {
   const Component = loader({
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/keys": {},
-    "@/lib/flags/definitions/htpr-8927-board-card-overflow": overflowFlag,
     "@/lib/contexts/mobileContext": { MobileViewContext },
     "@/utils/undoActions/helperFuncs": { cn },
     "next/link": { default: ({ prefetch, ...rest }) => React.createElement("a", rest) },
@@ -48,7 +46,7 @@ for (const mobile of [false, true]) {
     assert.ok(on.card.includes("border-l-0"));
     assert.ok(on.card.includes(mobile ? "shadow-sm" : "shadow-md"));
     assert.ok(!on.card.includes("hover:shadow-md"), "hover never raises a second shadow");
-    assert.deepEqual(on.link.sort(), ["flex", "flex-wrap", "gap-1.5", "items-center", "pl-3", "pr-2", "py-2"].sort());
+    assert.deepEqual(on.link.sort(), ["flex", "flex-wrap", "gap-1.5", "items-center", "pl-3", "pr-2", "py-2", "min-w-0", "w-full", "max-w-full", "overflow-x-hidden"].sort());
   });
 
   test(`${mobile ? "phone" : "desktop"} active and blocked cards paint one bar on the card edge and keep 12px padding`, () => {

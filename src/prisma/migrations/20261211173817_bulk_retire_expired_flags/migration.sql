@@ -1,0 +1,10 @@
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7379-inbox-actions-no-outline';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7263-phone-hold-select';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7510-favorites-menu-contrast';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7611-comments-fold-from-first-paint';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7933-plain-language-ticket-template';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8927-board-card-overflow';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9266-board-private-pull-request-link';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9076-narrow-inbox-layout';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9075-card-property-row';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9274-board-default-subtasks';

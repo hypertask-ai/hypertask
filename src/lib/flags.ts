@@ -35,6 +35,16 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7379-inbox-actions-no-outline",
+  "htpr-7263-phone-hold-select",
+  "htpr-7510-favorites-menu-contrast",
+  "htpr-7611-comments-fold-from-first-paint",
+  "htpr-7933-plain-language-ticket-template",
+  "htpr-8927-board-card-overflow",
+  "htpr-9266-board-private-pull-request-link",
+  "htpr-9076-narrow-inbox-layout",
+  "htpr-9075-card-property-row",
+  "htpr-9274-board-default-subtasks",
   "htpr-7077-task-writer-real-error",
   "htpr-7086-skip-allowance-report",
   "htpr-7498-expired-key-feedback",

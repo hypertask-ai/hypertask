@@ -87,7 +87,6 @@ test("inbox content remains identical, with parser code needed only by seeded se
     "@/lib/inboxQueryKeys": { INBOX_QUERY_KEY: ["inbox"] },
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/definitions/htpr-7582-agent-access-request": { HTPR_7582_AGENT_ACCESS_REQUEST_FLAG: "htpr-7582-agent-access-request" },
-    "@/lib/flags/definitions/htpr-9076-narrow-inbox-layout": { HTPR_9076_NARROW_INBOX_LAYOUT_FLAG: "htpr-9076-narrow-inbox-layout" },
     "@/lib/contexts/mobileContext": { useMobileView: () => false },
     "@/lib/inbox/inboxRowFill": { buildInboxRowFillParts, clipInboxPreview: text => text, INBOX_ROW_FILL_FALLBACK_TEXT },
     "next/link": { default: noop },

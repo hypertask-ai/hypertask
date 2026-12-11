@@ -1,5 +1,4 @@
 import { HTPR_7975_COLUMN_WORK_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7975-column-work-limits";
-import { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG } from "@/lib/flags/definitions/htpr-8927-board-card-overflow";
 
 
 import dynamic from "next/dynamic";
@@ -11,7 +10,6 @@ import { useFlag } from "@/hooks/useFlag";
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9829-board-mobile-layout-stability";
 import { getActiveSubtaskSettingFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
-import { HTPR_9075_CARD_PROPERTY_ROW_FLAG } from "@/lib/flags/definitions/htpr-9075-card-property-row";
 import { estimatedTaskCardHeight, fittedTaskCardHeight } from "@/lib/boardStartup/taskCardHeight";
 import { useCardParts } from "@/hooks/General/useCardParts";
 import { EMPTY_CARD_PARTS } from "@/lib/kanban/cardParts";
@@ -137,9 +135,7 @@ export const Section = ({
   const TaskRenderer = seeded ? SeededTask : loadedTask?.default ?? Task;
   const currentProject = project;
   const workLimits = useFlag(HTPR_7975_COLUMN_WORK_LIMITS_FLAG);
-  const cardOverflowClamp = useFlag(HTPR_8927_BOARD_CARD_OVERFLOW_FLAG);
   const stableCardHeight = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG);
-  const collapseEmptyRow = useFlag(HTPR_9075_CARD_PROPERTY_ROW_FLAG);
   const knownCardParts = useCardParts();
   const cardParts = knownCardParts ?? EMPTY_CARD_PARTS;
   const activeItem = useRecoilValue(activeItemAtom);
@@ -171,7 +167,7 @@ export const Section = ({
     parts: cardParts,
     subtaskSetting: knownSubtaskSetting(currentSetting, () => getActiveSubtaskSettingFromProject(project)),
     isMobile: isMbl,
-    collapseEmptyRow,
+    collapseEmptyRow: true,
   };
   const shouldWarmInitialTasks = shouldWarmInitialBoardTasks({
     isMobile: isMbl,
@@ -454,7 +450,7 @@ export const Section = ({
                   : " border-[1px] border-pageBackground group/main focus:border-[1px] focus:border-white-black mobileResponsive md:w-full flex flex-col items-start h-auto "
               }
                 focus:outline-none  bg-containerBackground shadow-md rounded-md
-                max-h-inherit section-container relative${cardOverflowClamp ? " min-w-0 overflow-x-hidden" : ""}
+                max-h-inherit section-container relative${" min-w-0 overflow-x-hidden"}
                 `}
         >
           {!isMbl &&
@@ -472,7 +468,7 @@ export const Section = ({
             data-title={section.section_title}
             data-board-scroll-ready={cardsCanDraw && (taskModuleReady || taskModuleFailed)}
             className={`
-              ${isMbl ? "" : cardOverflowClamp ? "overflow-x-hidden overflow-y-auto " : "overflow-y-auto "}
+              ${isMbl ? "" : "overflow-x-hidden overflow-y-auto "}
               w-full sm:pb-20 h-full  max-h-inherit 
               scrollbar-thin 
               hover:scrollbar-thumb-list-scroll-hover
@@ -508,9 +504,7 @@ export const Section = ({
               id={`tasks-list-${index}`}
               className={`
                 ${isMbl ? " scrollbar-thin  overflow-y-auto max-h-[98%]" : ""}
-                ${cardOverflowClamp
-                  ? "w-full min-w-0 max-w-full overflow-x-hidden px-2 space-y-4 mt-0"
-                  : "\"w-full px-2 space-y-4 mt-0\""}`}
+                ${"w-full min-w-0 max-w-full overflow-x-hidden px-2 space-y-4 mt-0"}`}
             >
               {showAddItem && newTaskPosition === "top" && (
                 <NewTask

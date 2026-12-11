@@ -29,14 +29,6 @@ function authorize() {
   return loadModule("src/lib/pullRequests/boardPullRequestAccess.ts").boardPullRequestAuthorization;
 }
 
-test("the switch is a reversible bugfix that ships to everyone", () => {
-  const flag = loadModule("src/lib/flags/definitions/htpr-9266-board-private-pull-request-link.ts").default;
-  assert.equal(flag.key, "htpr-9266-board-private-pull-request-link");
-  assert.equal(flag.kind, "bugfix");
-  assert.equal(flag.defaultMode, "EVERYONE");
-  assert.equal(flag.releaseRisk.highRisk, undefined);
-});
-
 test("only the ticket board's connected repository gets a read token", async () => {
   const minted = [];
   const deps = {

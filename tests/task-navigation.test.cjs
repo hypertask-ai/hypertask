@@ -83,7 +83,6 @@ function fixture(t, { mobile = false, cached = false, openDetail } = {}) {
     "react/jsx-runtime": require("react/jsx-runtime"),
     "next/link": linkModule.exports,
     "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(mobile) },
     "@/utils/undoActions/helperFuncs": { cn: (...classes) => classes.filter(Boolean).join(" ") },
   });
