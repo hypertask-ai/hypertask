@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 function matches(reminder, where) {
   for (const [key, condition] of Object.entries(where)) {
     if (key === "status" && reminder.status !== condition) return false;
@@ -21,7 +22,7 @@ async function sweepOnce(reminders) {
   };
   const noop = async () => 0;
   const mocks = {
-    "@/lib/flags": { isFeatureEnabled: async () => true },
+    "@/lib/flags": stubFlags({}),
     "@/lib/flags/modeCache": { withFeatureFlagSnapshot: (run) => run() },
     "@/lib/redis": { getRedis: async () => ({ set: async () => "OK", del: async () => 1 }) },
     "@/lib/qstash": { withQstashSignature: (run) => run },

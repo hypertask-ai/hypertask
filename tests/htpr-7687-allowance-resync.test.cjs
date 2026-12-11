@@ -5,6 +5,8 @@ const { createServer } = require("node:net");
 const { spawn, spawnSync } = require("node:child_process");
 const Redis = require("ioredis");
 
+const { stubFlags } = require("./helpers/flags.cjs");
+
 const root = path.resolve(__dirname, "..");
 const TEAM = "drifted-team";
 const CAP_USD = 5;
@@ -17,7 +19,10 @@ function stubModule(relativePath, exports) {
 
 let client;
 stubModule("src/lib/redis.ts", { getRedis: async () => client });
-stubModule("src/lib/flags.ts", { isFeatureEnabled: async () => false });
+stubModule("src/lib/flags.ts", stubFlags({
+  "htpr-7692-allowance-drift-check": false,
+  "htpr-7692-billed-cost": false,
+}));
 
 const jiti = require("jiti")(path.join(root, "tests/htpr-7687-allowance-resync.cjs"), {
   interopDefault: true,

@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const LOCK = "sweep:lock";
 const RELEASE_SCRIPT = 'if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("DEL", KEYS[1]) else return 0 end';
@@ -58,7 +59,7 @@ function harness(t, { redis = memoryRedis(), dueDateRows = [], notify = async ()
     },
   };
   const mocks = {
-    "@/lib/flags": { isFeatureEnabled: async () => true },
+    "@/lib/flags": stubFlags({}),
     "@/lib/flags/modeCache": { withFeatureFlagSnapshot: (run) => run() },
     "@/lib/redis": { getRedis: async () => redis },
     "@/lib/qstash": { withQstashSignature: (run) => run },

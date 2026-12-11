@@ -83,13 +83,7 @@ async function notifyUsers(
     if (userIds.length === 0) return true;
   }
 
-  if (fromAgentId && (type === "TaskMoved" || type === "TaskUpdateDescription")) {
-    const recipients = [];
-    for (const userId of userIds) {
-    }
-    userIds = recipients;
-    if (userIds.length === 0) return true;
-  }
+  if (fromAgentId && (type === "TaskMoved" || type === "TaskUpdateDescription")) return true;
 
   const spamming = await avoidSpamNotification(userIds, task.id);
   const bouncing = !spamming && (await isBounceBackNotification(task, type));

@@ -7,6 +7,7 @@ import type { McpAuthContext } from '../src/lib/mcp/auth/types'
 import type { AgentRole } from '../src/lib/mcp/agents/scopes'
 
 const { matches } = require('./helpers/agent-board-scope.cjs')
+const { stubFlags } = require('./helpers/flags.cjs')
 const root = path.resolve(__dirname, '..')
 const jiti = createJiti(__filename, {
   alias: { '@': path.join(root, 'src') },
@@ -42,7 +43,7 @@ const prisma = {
 }
 const stubs = {
   'src/lib/prisma.ts': { default: prisma },
-  'src/lib/flags.ts': { isFeatureEnabled: async () => false },
+  'src/lib/flags.ts': stubFlags({}),
   'src/lib/auth/agentScope.ts': { agentScopeEnforced: () => true, recordAgentBoardScopeMiss: () => {} },
   'src/utils/controllers/projects/getAllIncludes.ts': { projectContentAccessWhere: () => ({}) },
   'src/lib/mcp/operationCrashReport.ts': { reportMcpOperationCrash: () => assert.fail('route must not crash') },

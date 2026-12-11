@@ -144,7 +144,7 @@ function fixture() {
     '@/lib/mcp/tasks/mappers': { taskDetailInclude: () => ({}), mapTaskToDetail: task => task },
     '@/lib/mcp/tasks/broadcastTaskUpdates': { broadcastTaskUpdates: async () => {} },
     '@/lib/mcp/tasks/agentMutationFence': { assertAgentAssignmentChangeAllowed: async () => {} },
-    '@/lib/mcp/agents/scopes': { requireRole: async () => null },
+    '@/lib/mcp/agents/scopes': { requireRole: async () => null, getAgentRole: async () => 'write', roleMeets: () => true, insufficientScopeResponse: () => null },
     '@/lib/mcp/agents': { getMcpSessionAgentSummary: async () => ({ id: ctx.agentId }) },
     '@/lib/pullRequests/taskPullRequests': { linkTaskPullRequest: async () => {}, PullRequestLinkError: class extends Error {} },
     '@/lib/mcp/tasks/resolveTask': { TaskIdentifierOutOfRangeError: class extends Error {} },

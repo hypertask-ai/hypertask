@@ -1,23 +1,16 @@
 import { useEffect, useMemo } from 'react'
-import { useRecoilValue, useSetRecoilState } from '@/lib/state'
+import { useRecoilValue } from '@/lib/state'
 import { IProject } from '@/models/model'
-import { activeBuiltinViewsAtom, boardLayoutAtom, boardLayoutPreferenceAtom, optimisticViewTabsOrderAtom, viewTabsOrderAtom } from '@/store'
+import { optimisticViewTabsOrderAtom, viewTabsOrderAtom } from '@/store'
 import { saveViewOrder } from '@/utils/api/viewOrder'
 import { asViewOrder, sortViewsByOrder } from '@/utils/helperFunctions/Views/ViewOrderHelperFunctions'
 import { BUILTIN_VIEWS, BUILTIN_VIEW_IDS, buildBuiltinViewContext, type BoardView } from '@/lib/constants/builtinViews'
-import { useRouter } from 'next/navigation'
-import { getActiveBoardLayoutPreferenceFromProject, replaceProjectSurface, savedBoardLayoutToClient } from '@/utils/helperFunctions/Views/ViewsHelperFunctions'
 import { useFlag } from '@/hooks/useFlag'
 import { HTPR_7092_DECISIONS_FLAG } from '@/lib/flags/keys'
 
 const localOrderMigrations = new Set<number>()
 
 const useOrderedViews = (project: IProject | null): BoardView[] => {
-  const setActiveBuiltinViews = useSetRecoilState(activeBuiltinViewsAtom)
-  const activeBuiltinViews = useRecoilValue(activeBuiltinViewsAtom)
-  const setBoardLayout = useSetRecoilState(boardLayoutAtom)
-  const boardLayoutPreference = useRecoilValue(boardLayoutPreferenceAtom)
-  const router = useRouter()
   const decisionsEnabled = useFlag(HTPR_7092_DECISIONS_FLAG)
   const viewOrder = useRecoilValue(viewTabsOrderAtom)
   const optimisticViewOrder = useRecoilValue(optimisticViewTabsOrderAtom)
@@ -31,22 +24,6 @@ const useOrderedViews = (project: IProject | null): BoardView[] => {
   const effectiveOrder = projectId === undefined
     ? undefined
     : optimisticViewOrder[projectId] ?? userServerOrder ?? projectDefaultOrder ?? localOrder
-
-  useEffect(() => {
-    return
-    setActiveBuiltinViews((active) => {
-      if (active[project.id] !== BUILTIN_VIEW_IDS.blockedByMe) return active
-      const next = { ...active }
-      delete next[project.id]
-      return next
-    })
-    setBoardLayout(savedBoardLayoutToClient(getActiveBoardLayoutPreferenceFromProject(project)) ?? boardLayoutPreference)
-    replaceProjectSurface({
-      currentHref: window.location.href,
-      surface: null,
-      replace: (destination, options) => router.replace(destination, options),
-    })
-  }, [activeBuiltinViews, boardLayoutPreference, project, router, setActiveBuiltinViews, setBoardLayout])
 
   useEffect(() => {
     if (
@@ -77,16 +54,11 @@ const useOrderedViews = (project: IProject | null): BoardView[] => {
     ]
     return sortViewsByOrder(views, effectiveOrder, defaultViewId)
   }, [project, defaultViewId, unsavedViewId, effectiveOrder])
-  const viewsWithoutBlockedByMe = useMemo(
-    () => availableViews.filter((view) => view.id !== BUILTIN_VIEW_IDS.blockedByMe),
+  const viewsWithoutDecisions = useMemo(
+    () => availableViews.filter((view) => view.id !== BUILTIN_VIEW_IDS.decisions),
     [availableViews],
   )
-  const allViews = availableViews
-  const viewsWithoutDecisions = useMemo(
-    () => allViews.filter((view) => view.id !== BUILTIN_VIEW_IDS.decisions),
-    [allViews],
-  )
-  return decisionsEnabled ? allViews : viewsWithoutDecisions
+  return decisionsEnabled ? availableViews : viewsWithoutDecisions
 }
 
 export default useOrderedViews
