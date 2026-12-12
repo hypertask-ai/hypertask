@@ -54,23 +54,17 @@ test('link and unlink use the existing write boundary and report refused writes'
   await assert.rejects(changePageLink({ publicId: 'page-4', taskId: 8 }), /Could not change the page link/);
 });
 
-function pagesRoute(enabledFlags) {
+function pagesRoute() {
   const mocks = {
     'next/navigation': { notFound: () => { throw new Error('not found'); } },
     '@/lib/auth/serverUser': { requireServerCookieUser: async () => ({ id: 985 }) },
-    '@/lib/flags': { isFeatureEnabled: async (key, userId) => userId === 985 && enabledFlags.includes(key) },
-    '@/lib/flags/definitions/htpr-7298-standalone-pages': { HTPR_7298_STANDALONE_PAGES_FLAG: 'htpr-7298-standalone-pages' },
     './PagesListScreen': { default: 'PagesListScreen', __esModule: true },
   };
   return loadModule('src/app/pages/page.tsx', mocks).default;
 }
 
-test('Pages server route is unavailable without the standalone page flag', async () => {
-  await assert.rejects(pagesRoute([])(), /not found/);
-});
-
-test('Pages server route still renders for a signed-in user with the flag on', async () => {
-  const view = await pagesRoute(['htpr-7298-standalone-pages'])();
+test('Pages server route renders for a signed-in user', async () => {
+  const view = await pagesRoute()();
   assert.equal(view.type, 'PagesListScreen');
   assert.deepEqual(view.props.currentUser, { id: 985 });
 });

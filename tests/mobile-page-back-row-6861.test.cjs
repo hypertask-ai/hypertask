@@ -76,24 +76,17 @@ test("page actions are transient, with desktop navigation only behind Pages, usi
   const deletePage = () => {};
   const flushPendingSaves = async () => {};
   for (const isMobile of [false, true]) {
-    for (const standalonePages of [false, true]) {
-      const updates = [];
-      const cleanup = evaluate(`(${publish.getText()})()`, {
-        isMobile, standalonePages, page: { publicId: "example" }, version: 7,
-        deletePage, flushPendingSaves, setCurrentPageActions: (value) => updates.push(value),
-      });
-      if (!isMobile && !standalonePages) {
-        assert.deepEqual(updates, []);
-        assert.equal(cleanup, undefined);
-      } else {
-        assert.equal(updates[0].publicId, "example");
-        assert.equal(updates[0].version, 7);
-        assert.equal(updates[0].onDelete, deletePage);
-        assert.equal(updates[0].beforeNavigate, flushPendingSaves);
-        cleanup();
-        assert.equal(updates[1], null);
-      }
-    }
+    const updates = [];
+    const cleanup = evaluate(`(${publish.getText()})()`, {
+      isMobile, page: { publicId: "example" }, version: 7,
+      deletePage, flushPendingSaves, setCurrentPageActions: (value) => updates.push(value),
+    });
+    assert.equal(updates[0].publicId, "example");
+    assert.equal(updates[0].version, 7);
+    assert.equal(updates[0].onDelete, deletePage);
+    assert.equal(updates[0].beforeNavigate, flushPendingSaves);
+    cleanup();
+    assert.equal(updates[1], null);
   }
   const callback = find(editor, (node) => ts.isVariableDeclaration(node) && node.name.getText() === "deletePage").initializer.arguments[0];
   let calls = 0;

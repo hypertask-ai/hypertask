@@ -2,7 +2,7 @@
 
 ## Sub-features
 
-- `pages` Pages, served by `src/app/pages/page.tsx`.
+- `pages` Pages, served by `src/app/pages/page.tsx` and `src/app/api/pages/` (`src/app/api/pages/create/route.ts`, `src/app/api/pages/list/route.ts`, `src/app/api/pages/[publicId]/links/route.ts`). Standalone pages are permanently enabled for everyone (`htpr-7298-standalone-pages` retired).
 - `layout-stability` With `htpr-9827-page-layout-stability` on, the Pages header row (`src/app/pages/PagesListScreen.tsx`) stays on one line on a 390px phone: the page count reserves its width and New page never wraps to a second row.
 - `snippets` `/snippets` is the Snippets screen. Saved snippets lists each title and a text preview, or No snippets yet. New snippet clears the editor. A title and content, then Create or Save. Delete removes the open snippet.
 - `page-image-gallery` A plain click on a page image that is not a Figma embed preview opens the full-size gallery of that page's images, including images inside an HTML block, and the gallery download control. A modifier-click does not open it. The gallery and the HTML block bridge live in `src/app/page/[publicId]/PageEditor.tsx` and `src/components/RTE/Extensions/HtmlBlock/HtmlCanvasFrame.tsx` (flag retired in Bulk Sweep 16; always on).
@@ -13,8 +13,8 @@
 Open a ticket, then "Add page" next to "Add sub-tasks", or "New page" in the
 ticket's "Pages (n)" list. The page opens at `https://app.hypertask.ai/page/<publicId>`
 with "Back to task", "Saved" and the version. Typing `@` in a description can
-mention a page. With `htpr-7298-standalone-pages` enabled,
-the left rail's Pages row and Commands → Go to Pages open `/pages`.
+mention a page. The left rail's Pages row and Commands → Go to Pages open
+`/pages`.
 This board / All boards, search and Archived pages narrow the list.
 New page creates a standalone document on the selected board (or asks for a
 board). The editor shows Linked tickets, Link ticket and Unlink; a page
@@ -71,8 +71,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 ## Gotchas
 
 - A page with no visible ticket crashing the editor or "Back to task"
-  pointing nowhere (it should read "Back to Pages" while `htpr-7298-standalone-pages`
-  is on, and "Back to board" only when it is off).
+  pointing nowhere (it should read "Back to Pages").
 - A page or its title showing on a ticket to someone who cannot open the
   page's board, or counts that include hidden pages.
 - Moving a ticket to another board: a page moves only when that ticket is its

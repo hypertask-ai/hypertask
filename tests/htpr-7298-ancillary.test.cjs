@@ -88,8 +88,6 @@ for (const userId of [1, 2, 3]) {
       const Screen = load("src/app/page/[publicId]/page.tsx", {
         "next/navigation": { redirect: (href) => { throw new Error(`redirect:${href}`); } },
         "./PageEditor": { default: () => null },
-        "@/lib/flags": { isFeatureEnabled: async () => true },
-        "@/lib/flags/keys": { HTPR_7298_STANDALONE_PAGES_FLAG: "htpr-7298-standalone-pages" },
         "@/lib/auth/serverUser": { requireServerCookieUser: async () => ({ id: userId }) },
         "@/lib/prisma": { default: { page: { findUnique: async (query) => {
           assert.deepEqual(query, { where: { id: page.id }, select: { taskId: true } });
@@ -129,8 +127,6 @@ test("server screen preserves a visible task and redirects a missing page", asyn
   const Screen = load("src/app/page/[publicId]/page.tsx", {
     "next/navigation": { redirect: () => { throw new Error("redirect"); } },
     "./PageEditor": { default: () => null },
-    "@/lib/flags": { isFeatureEnabled: async () => true },
-    "@/lib/flags/keys": { HTPR_7298_STANDALONE_PAGES_FLAG: "htpr-7298-standalone-pages" },
     "@/lib/auth/serverUser": { requireServerCookieUser: async () => ({ id: 1 }) },
     "@/lib/prisma": { default: { page: { findUnique: async (query) => {
       originReads++;
@@ -150,68 +146,47 @@ test("server screen preserves a visible task and redirects a missing page", asyn
   assert.equal(originReads, 1, "missing pages redirect before the raw origin lookup");
 });
 
-for (const enabled of [false, true]) {
-  for (const [kind, fixture, visibleTask] of [
-    ["visible ticket", { ...page, task: { ...task, projectId: 10 } }, true],
-    ["soft-deleted ticket", { ...page, task: { ...task, projectId: 10, status: "Deleted" } }, false],
-    ["raw taskId null", { ...page, task: null, taskId: null }, false],
-  ]) {
-    const redirects = !enabled && fixture.taskId === null;
-    test(`server screen flag ${enabled}: ${kind} ${redirects ? "redirects" : "renders"}`, async () => {
-      let boardReads = 0;
-      let originReads = 0;
-      let flagReads = 0;
-      const Screen = load("src/app/page/[publicId]/page.tsx", {
-        "next/navigation": { redirect: (href) => { throw new Error(`redirect:${href}`); } },
-        "./PageEditor": { default: () => null },
-        "@/lib/auth/serverUser": { requireServerCookieUser: async () => ({ id: 1 }) },
-        "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-          flagReads++;
-          assert.equal(key, "htpr-7298-standalone-pages");
-          assert.equal(userId, 1);
-          return enabled;
+for (const [kind, fixture, visibleTask] of [
+  ["visible ticket", { ...page, task: { ...task, projectId: 10 } }, true],
+  ["soft-deleted ticket", { ...page, task: { ...task, projectId: 10, status: "Deleted" } }, false],
+  ["raw taskId null", { ...page, task: null, taskId: null }, false],
+]) {
+  test(`server screen: ${kind} renders`, async () => {
+    let boardReads = 0;
+    let originReads = 0;
+    const Screen = load("src/app/page/[publicId]/page.tsx", {
+      "next/navigation": { redirect: (href) => { throw new Error(`redirect:${href}`); } },
+      "./PageEditor": { default: () => null },
+      "@/lib/auth/serverUser": { requireServerCookieUser: async () => ({ id: 1 }) },
+      "@/lib/prisma": { default: {
+        page: { findUnique: async (query) => {
+          originReads++;
+          assert.deepEqual(query, { where: { id: page.id }, select: { taskId: true } });
+          return { taskId: fixture.taskId };
         } },
-        "@/lib/flags/keys": { HTPR_7298_STANDALONE_PAGES_FLAG: "htpr-7298-standalone-pages" },
-        "@/lib/prisma": { default: {
-          page: { findUnique: async (query) => {
-            originReads++;
-            assert.deepEqual(query, { where: { id: page.id }, select: { taskId: true } });
-            return { taskId: fixture.taskId };
-          } },
-          project: { findFirst: async (query) => {
-            boardReads++;
-            return boards.find((board) => matches(board, query.where)) ?? null;
-          } },
+        project: { findFirst: async (query) => {
+          boardReads++;
+          return boards.find((board) => matches(board, query.where)) ?? null;
         } },
-        "@/utils/controllers/projects/getAllIncludes": access,
-        "@/utils/controllers/pages/pageService": { getPage: async (args) => {
-          assert.deepEqual(args, { publicId: page.publicId, userId: 1, standalonePagesEnabled: enabled });
-          const result = await pageService(fixture).getPage(args);
-          if (!enabled && fixture.taskId === null) {
-            assert.equal(result, null);
-            return result;
-          }
-          assert.equal(result.task?.id ?? null, visibleTask ? task.id : null);
-          assert.equal(result.taskId, visibleTask ? task.id : null);
-          return result;
-        } },
-      }).default;
-      const render = () => Screen({ params: Promise.resolve({ publicId: page.publicId }) });
-      if (redirects) {
-        await assert.rejects(render, { message: "redirect:/" });
-        assert.equal(boardReads, 0);
-      } else {
-        const rendered = await render();
-        const payload = JSON.parse(rendered.props._page);
-        assert.equal(payload.task?.id ?? null, visibleTask ? task.id : null);
-        assert.equal(payload.taskId, visibleTask ? task.id : null);
-        if (!visibleTask) assert.doesNotMatch(rendered.props._page, /HIDDEN-TICKET-TITLE|SECRET-987654|987654/);
-        assert.equal(boardReads, 1);
-      }
-      assert.equal(originReads, redirects ? 0 : 1);
-      assert.equal(flagReads, 1);
-    });
-  }
+      } },
+      "@/utils/controllers/projects/getAllIncludes": access,
+      "@/utils/controllers/pages/pageService": { getPage: async (args) => {
+        assert.equal(args.userId, 1);
+        assert.equal(args.standalonePagesEnabled, true);
+        const result = await pageService(fixture).getPage(args);
+        assert.equal(result.task?.id ?? null, visibleTask ? task.id : null);
+        assert.equal(result.taskId, visibleTask ? task.id : null);
+        return result;
+      } },
+    }).default;
+    const rendered = await Screen({ params: Promise.resolve({ publicId: page.publicId }) });
+    const payload = JSON.parse(rendered.props._page);
+    assert.equal(payload.task?.id ?? null, visibleTask ? task.id : null);
+    assert.equal(payload.taskId, visibleTask ? task.id : null);
+    if (!visibleTask) assert.doesNotMatch(rendered.props._page, /HIDDEN-TICKET-TITLE|SECRET-987654|987654/);
+    assert.equal(boardReads, 1);
+    assert.equal(originReads, 1);
+  });
 }
 
 const parser = require("node-html-parser");
@@ -349,8 +324,7 @@ test("page index includes, rows, schema and namespace contain only page-owned me
   assert.doesNotMatch(JSON.stringify(pageSeed), /task/);
 });
 
-for (const flagsEnabled of [true]) {
-  for (const [scenario, origin, linkedTask] of [
+for (const [scenario, origin, linkedTask] of [
     ["standalone linked B", null, task],
     ["standalone unlinked B", null, null],
     ["origin A active", task, task],
@@ -374,7 +348,6 @@ for (const flagsEnabled of [true]) {
           "@/hooks/useFlag": { useFlag: () => false },
           "@/hooks/General/useContentZoom": { useContentZoom: () => ({ zoom: 1 }) },
           "@/hooks/General/useDebounceWithCancel": { default: () => [noop, noop, noop] },
-          "@/lib/flags/keys": { HTPR_7298_STANDALONE_PAGES_FLAG: "htpr-7298-standalone-pages" },
           "@/lib/configs/general.config": {}, "@/utils/undoActions/helperFuncs": { cn: noop },
           "@/lib/constants/APIRouteConstants": { pageRoute: noop },
           "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(mobile) },
@@ -403,15 +376,13 @@ for (const flagsEnabled of [true]) {
             _user: JSON.stringify({ id: 1 }),
           })));
           const back = [...document.querySelectorAll("button")].find((button) => button.textContent.includes("Back to"));
-          assert.equal(back.textContent.trim(), linkedTask ? "Back to task" : "Back to board");
+          assert.equal(back.textContent.trim(), linkedTask ? "Back to task" : "Back to Pages");
           await React.act(async () => document.querySelector("img").dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true })));
-          if (flagsEnabled) {
-            assert.equal(gallery.attachments.length, 1);
-            assert.equal(gallery.attachments[0].taskId, origin?.id ?? undefined);
-            assert.equal(gallery.attachments[0].fileSource, fileSource);
-          } else assert.equal(gallery, undefined);
+          assert.equal(gallery.attachments.length, 1);
+          assert.equal(gallery.attachments[0].taskId, origin?.id ?? undefined);
+          assert.equal(gallery.attachments[0].fileSource, fileSource);
           await React.act(async () => back.click());
-          assert.deepEqual(calls, [linkedTask ? `/detail/project-${linkedTask.projectId}/${linkedTask.uniqueIndex}` : "/project?id=10"]);
+          assert.deepEqual(calls, [linkedTask ? `/detail/project-${linkedTask.projectId}/${linkedTask.uniqueIndex}` : "/pages?project_id=10"]);
         } finally {
           await React.act(async () => reactRoot.unmount());
           dom.window.close();
@@ -422,5 +393,4 @@ for (const flagsEnabled of [true]) {
         }
       });
     }
-  }
 }

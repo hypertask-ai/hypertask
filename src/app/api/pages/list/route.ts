@@ -7,8 +7,6 @@ import prisma from '@/lib/prisma'
 import { isValidUser } from '@/utils/edgeHelpers'
 import { parsePositiveInt } from '@/lib/parsePositiveInt'
 import { loadCurrentUser } from '@/lib/auth/currentUser'
-import { isFeatureEnabled } from '@/lib/flags'
-import { HTPR_7298_STANDALONE_PAGES_FLAG } from '@/lib/flags/definitions/htpr-7298-standalone-pages'
 import { listPages } from '@/utils/controllers/pages/pageService'
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 
@@ -41,9 +39,6 @@ export async function GET(request: NextRequest) {
 
     const scope = request.nextUrl.searchParams.get('scope')
     if (scope !== null) {
-      if (!(await isFeatureEnabled(HTPR_7298_STANDALONE_PAGES_FLAG, userId))) {
-        return NextResponse.json({ error: 'Not found' }, { status: 404 })
-      }
       if (scope !== 'all' && scope !== 'board') {
         return NextResponse.json({ error: 'scope must be all or board' }, { status: 400 })
       }
