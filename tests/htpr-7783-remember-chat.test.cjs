@@ -45,7 +45,7 @@ async function withChat(options, check) {
     "@/tiptap/pm/state": { EditorState: { create: value => value } },
     "@tiptap/pm/state": { EditorState: { create: value => value } },
     "@/store": atoms, "@/lib/state": state,
-    "@/hooks/useFlag": { useFlag: key => key === "htpr-9021-no-empty-chats" ? !!options.noEmptyChats : key === "htpr-6929-compose-task-writer" ? !!options.compose : key === "htpr-8088-manual-chat" ? !!options.manualChat : key === "htpr-7736-chat-follows-task" ? !!options.followsTask : key === "htpr-6971-chat-history-paging" ? options.paged : key === "htpr-7518-agent-sidebar-chats" ? !!options.agentSidebar : false, useFlagReady: () => true },
+    "@/hooks/useFlag": { useFlag: key => key === "htpr-9021-no-empty-chats" ? !!options.noEmptyChats : key === "htpr-6929-compose-task-writer" ? !!options.compose : key === "htpr-7736-chat-follows-task" ? !!options.followsTask : key === "htpr-6971-chat-history-paging" ? options.paged : key === "htpr-7518-agent-sidebar-chats" ? !!options.agentSidebar : false, useFlagReady: () => true },
     "@/lib/flags/keys": { HTPR_6929_COMPOSE_TASK_WRITER_FLAG: "htpr-6929-compose-task-writer", HTPR_6971_CHAT_HISTORY_PAGING_FLAG: "htpr-6971-chat-history-paging", HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG: "htpr-7518-agent-sidebar-chats" },
     "@/lib/aiChat/chatNavigationState": navigation,
     "@/lib/agents/chatViewerState": { getNativeSidebarChat: () => nativeSidebar },
@@ -438,7 +438,7 @@ test("following tickets keeps the chosen conversation with remembered navigation
 });
 
 test("first manual send from a ticket creates a general conversation", async () => {
-  await withChat({ paged: true, manualChat: true, rows: [] }, async view => {
+  await withChat({ paged: true, rows: [] }, async view => {
     await view.set(atoms.inViewObjectAtom, { taskId: 43 });
     await view.visit("/detail/project-15/43");
     assert.equal(view.chatState().chatHistoryReady, true);

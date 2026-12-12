@@ -24,7 +24,7 @@ async function mount({ enabled, openSwitches = false }) {
   const { ChatHeader } = loadModule("src/components/AI_CHAT/ChatHeader.tsx", {
     react: React,
     "next/navigation": { usePathname: () => "/chat", useRouter: () => ({ push: noop }), useSearchParams: () => new URLSearchParams() },
-    "@/hooks/useFlag": { useFlag: (key) => (key === FLAG ? enabled : key === "htpr-7530-keep-ai-chat-closed") },
+    "@/hooks/useFlag": { useFlag: (key) => key === FLAG && enabled },
     "@/hooks/General/useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled: openSwitches, values: store.prefs, setPreference: (key, value) => { store.prefs = { ...store.prefs, [key]: value }; } }) },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => state },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },

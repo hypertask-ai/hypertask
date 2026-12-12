@@ -25,7 +25,7 @@ for (const query of ['all', 'Page']) {
       const mentions = load('src/utils/controllers/tasks/taskSearchByParam.ts', {
         '@/lib/prisma': { default: h.prisma },
         '@/app/api/ai/_lib/planGate': { haiku55ModelEnabled: async () => false },
-        '@/lib/flags': stubFlags({ 'htpr-7859-remove-image-generation': false }),
+        '@/lib/flags': stubFlags({}),
         '@/lib/aiModelOptions': { aiImageModelDefinitions: [], aiModelDefinitions: [] },
         '@/utils/controllers/agents/boardMembers': { getBoardAgentMembers: async () => [] },
         '../search/document': { turbopufferFetchMentionTasks: async () => [] },

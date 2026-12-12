@@ -1,4 +1,5 @@
 const { withStubs, straightBoardRouteStubs } = require('./helpers/stub-map.cjs')
+const { stubFlags } = require('./helpers/flags.cjs')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -169,10 +170,7 @@ test('send-email-link never returns authentication secrets', async () => {
       {
         ...straightBoardRouteStubs,
         '@/lib/prisma': { user: { findFirst: async () => null } },
-        '@/lib/flags': {
-          HTPR_7032_EMAIL_EXPIRY_COPY_FLAG: 'htpr-7032-email-expiry-copy',
-          isFeatureEnabled: async key => key === 'htpr-7032-email-expiry-copy',
-        },
+        '@/lib/flags': stubFlags({ 'htpr-7553-email-straight-board': false }),
         '@/lib/services/verificationCodeService': {
           VerificationCodeService: {
             generateCode: () => '123456',
@@ -224,10 +222,7 @@ test('send-email-link keeps the stored code when Resend times out', async () => 
       {
         ...straightBoardRouteStubs,
         '@/lib/prisma': { user: { findFirst: async () => null } },
-        '@/lib/flags': {
-          HTPR_7032_EMAIL_EXPIRY_COPY_FLAG: 'htpr-7032-email-expiry-copy',
-          isFeatureEnabled: async key => key === 'htpr-7032-email-expiry-copy',
-        },
+        '@/lib/flags': stubFlags({ 'htpr-7553-email-straight-board': false }),
         '@/lib/services/verificationCodeService': {
           VerificationCodeService: {
             generateCode: () => '123456',

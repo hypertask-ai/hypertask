@@ -119,18 +119,6 @@ test('email copy matches signed JWT and persisted code TTLs, including resend', 
   assert.deepEqual(h.lookups[0], { where: { email: 'hyperreview7032@yopmail.com' }, select: { id: true } })
 })
 
-test('expiry flag Off preserves legacy copy without changing TTLs or privacy', async t => {
-  const h = harness(t, { modes: { 'htpr-7032-email-expiry-copy': 'OFF' } })
-  assert.equal((await h.send({ utmData: { ip: '203.0.113.3', userAgent: 'fixture-agent', utm_timestamp: 'stale' } })).status, 200)
-  assert.match(h.sent[0].html, /This link expires in 30 minutes/)
-  assert.match(h.sent[0].html, /This code expires in 15 minutes/)
-  const link = emailLink(h.sent[0])
-  assertSafeLink(link)
-  const payload = jwt.verify(link.searchParams.get('token'), testSecret)
-  assert.equal(payload.exp - payload.iat, 15 * 60)
-  assert.equal(h.records.get('hyperreview7032@yopmail.com').expiresAt.getTime() - Date.now(), 30 * 60_000)
-})
-
 test('initial and resent links allow only campaign attribution and auth/invite fields', async t => {
   const h = harness(t)
   const body = {

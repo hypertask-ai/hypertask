@@ -39,10 +39,10 @@
 - `chat-scope-ticket` Docked chat on an open ticket offers Current ticket and limits context to that title, description and comments (flag retired; always on).
 - `chat-task-writer` Sidebar chat creates a task from a brief through the task writer. A writer failure does not save chat-authored text.
 - `agent-sidebar-chats` With `htpr-7518-agent-sidebar-chats` on, the docked sidebar switches between AI chat and accepted agents on that board.
-- `keep-ai-chat-closed` With `htpr-7530-keep-ai-chat-closed` on, and the separate open switches off, Settings offers Keep AI chat closed always.
+- `keep-ai-chat-closed` The keep-closed preference is permanent and stored per person (flag `htpr-7530-keep-ai-chat-closed` retired).
 - `ai-settings` With `htpr-7622-ai-settings` on, personal AI chat beside an open Settings page can propose one change on that page. Apply and Undo go through the app card.
 - `ai-team-settings` With `htpr-7769-ai-team-settings` also on, chat on Members or Board members can propose board label create or rename, a board role, or removing a team member, only on the team that owns the open board.
-- `ai-chat-open-switches` With `htpr-7650-ai-chat-open-switches` on, Settings has three per-person switches: new tickets, opened tickets, and boards.
+- `ai-chat-open-switches` The three per-person auto-open switches are stored and validated by `POST /api/users/preferences` (flag `htpr-7650-ai-chat-open-switches` retired).
 - `prompt-caching` With `htpr-7689-prompt-caching` on, Claude gateway chat uses automatic caching and OpenAI gateway chat uses a session cache key. Stable rules stay before live context.
 - `deepseek-flash-fast` The picker lists DeepSeek V4.1 Flash Fast. Saved and requested choices of it are kept.
 - `ctrl-tab-session-switch` With `htpr-7763-ctrl-tab-session-switch` on, desktop full-screen chat uses Ctrl+Tab and Ctrl+Shift+Tab to move along the visible rail without wrapping, then focuses the message box.
@@ -204,7 +204,7 @@ With `htpr-7518-agent-sidebar-chats` on, open AI chat on a board where you are t
 
 ### Keep chat closed
 
-With `htpr-7530-keep-ai-chat-closed` on, and `htpr-7650-ai-chat-open-switches` off, open Settings, Task page. The switch is labeled Keep AI chat closed always. Turn it on. Moving through tickets, boards, Inbox and My Tasks leaves the chat closed until you open it. Turn the switch off and the previous automatic opening returns. While the three open switches are on, this single switch is not shown.
+The keep-closed preference is always on offer and no longer behind a flag. The legacy single switch is no longer rendered on Settings, Task page; the saved preference still keeps the chat closed while manual chat owns every automatic open. Moving through tickets, boards, Inbox and My Tasks leaves the chat closed until you open it.
 
 ### Settings changes from chat
 
@@ -214,7 +214,7 @@ With `htpr-7769-ai-team-settings` also on, the same card covers team changes on 
 
 ### When chat opens by itself
 
-With `htpr-7650-ai-chat-open-switches` on, open Settings, Task page, in `src/components/Modals/Settings/TaskPageSection.tsx`. Three switches are stored per person and followed in each browser: Open AI chat on newly created tickets, Open AI chat when I open a ticket, and Open AI chat on boards. Each one controls only that case. Manual open still works. While manual chat is on, these three switches are hidden and chat opens only when you open it, except the new-ticket case that manual chat still owns.
+The three auto-open switches (new tickets, opened tickets, boards) are stored per person and followed in each browser through `POST /api/users/preferences`. Manual chat is now permanent, so `src/components/Modals/Settings/TaskPageSection.tsx` renders none of these switches and the docked chat opens only when you open it. The retired `htpr-7650-ai-chat-open-switches` flag no longer gates the writes.
 
 ### Gateway prompt cache
 
@@ -322,13 +322,13 @@ agent created by this run, through the app APIs.
 
 ### Manual chat control
 
-Flag `htpr-8088-manual-chat` (Everyone). With it on, the docked chat opens only
+Flag `htpr-8088-manual-chat` is retired and always on. The docked chat opens only
 when the user opens it and closes only when the user closes it. Moving between
 tickets, boards, My Tasks and Inbox leaves it as it was, and it keeps the same
 conversation across those pages inside one team. The one automatic case left:
 creating a ticket opens the chat while **Open AI chat on newly created tickets**
 is on (Settings, Task page); switching that off keeps it closed. The other two
-switches are hidden while the flag is on, and a first paint reserves no chat
+switches are hidden, and a first paint reserves no chat
 width for a chat the user did not open. Reload in the same tab keeps the open
 or closed state through `sessionStorage` key `ht:aiChatOpen`. Prove it at
 1440x900 and 390x844: open the chat, click through three tickets and a board,

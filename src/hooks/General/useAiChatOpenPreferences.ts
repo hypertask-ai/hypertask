@@ -5,8 +5,7 @@ import { postJson } from "@/lib/httpClient";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRecoilState, useRecoilValue } from "@/lib/state";
 import { aiChatAutoOpenPreferencesAtom, currentUserAtom } from "@/store";
-import { useFlag, useFlagReady } from "@/hooks/useFlag";
-import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG } from "@/lib/flags/definitions/htpr-7650-ai-chat-open-switches";
+import { useFlag } from "@/hooks/useFlag";
 import { AI_CHAT_AUTO_OPEN_DEFAULTS, AI_CHAT_AUTO_OPEN_KEYS, readLocalAiChatAutoOpenPreferences, type AiChatAutoOpenKey, type AiChatAutoOpenPreferences } from "@/lib/aiChat/autoOpenPreferences";
 import { useHydrated } from "./useHydrated";
 import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/keys";
@@ -19,8 +18,6 @@ const savedAiChatOpenSwitchesQueryKey = (userId: number | undefined) =>
 
 export function useAiChatOpenPreferences() {
   const dedupe = useFlag(HTPR_9921_DEDUPE_API_STORMS_FLAG);
-  const enabled = useFlag(HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG);
-  const flagReady = useFlagReady(HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG);
   const hydrated = useHydrated();
   const user = useRecoilValue(currentUserAtom);
   const [saved, setSaved] = useRecoilState(aiChatAutoOpenPreferencesAtom);
@@ -29,19 +26,19 @@ export function useAiChatOpenPreferences() {
   const values = user?.id ? { ...migrated, ...saved[user.id] } : migrated;
   const accountCopyHeld = Boolean(user?.id && saved[user.id]);
   const { isError: savedSwitchesUnavailable } = useGetUserPreferences(dedupe ? USER_PREFERENCES_QUERY_KEY : savedAiChatOpenSwitchesQueryKey(user?.id), undefined, {
-    enabled: enabled && hydrated && flagReady && !!user?.id && !accountCopyHeld,
+    enabled: (hydrated) && !!user?.id && !accountCopyHeld,
   });
   const savedReady = !user?.id || accountCopyHeld || savedSwitchesUnavailable;
   const setPreference = useCallback((key: AiChatAutoOpenKey, value: boolean) => {
-    if (!enabled || !user?.id) return;
+    if (!user?.id) return;
     setSaved((previous) => ({ ...previous, [user.id]: { ...migrated, ...previous[user.id], [key]: value } }));
     queryClient.setQueryData<IUserPreferences>(dedupe ? USER_PREFERENCES_QUERY_KEY : savedAiChatOpenSwitchesQueryKey(user.id), (previous) =>
       previous ? { ...previous, [key]: value } : previous);
     preferenceWrites = preferenceWrites
       .then(() => postJson("/api/users/preferences", { [key]: value }))
       .catch(() => {});
-  }, [enabled, user?.id, migrated, setSaved, queryClient, dedupe]);
-  return { enabled, flagReady, savedReady, ready: hydrated && flagReady, values, setPreference };
+  }, [user?.id, migrated, setSaved, queryClient, dedupe]);
+  return { enabled: true, flagReady: true, savedReady, ready: hydrated, values, setPreference };
 }
 
 export function useSyncAiChatOpenPreferences() {

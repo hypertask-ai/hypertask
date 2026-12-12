@@ -1,4 +1,5 @@
 const { withStubs } = require('./helpers/stub-map.cjs')
+const { stubFlags } = require('./helpers/flags.cjs')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -81,10 +82,7 @@ function makeHarness(redis = makeRedis()) {
   }
   const aliases = {
     '@/lib/prisma': prisma,
-    '@/lib/flags': {
-      HTPR_7032_EMAIL_EXPIRY_COPY_FLAG: 'htpr-7032-email-expiry-copy',
-      isFeatureEnabled: async key => key === 'htpr-7032-email-expiry-copy',
-    },
+    '@/lib/flags': { ...stubFlags({ 'htpr-7553-email-straight-board': false }), featureFlagCandidateUserIds: async () => [] },
     '@/utils/controllers/users/update_or_create_user': updateUser,
     '@/utils/controllers/users/findUserByEmail': { findUserByEmail: (email) => prisma.user.findFirst({ where: { email } }) },
     '@/lib/configs/auth.config': { onboarding: { shouldSkipInteractive: true, skipOnboarding: true } },
@@ -280,7 +278,7 @@ test('server rendering the link pages does not redeem; the first subsequent POST
       aliases['@/components/analytics/StoreUTM'] = { default: () => null }
       aliases['next/headers'] = { cookies: async () => ({ get: () => undefined }) }
       aliases['@/lib/auth/session'] = { SESSION_COOKIE: 'ht_session', verifySession: () => null }
-      aliases['@/lib/flags'] = { featureFlagCandidateUserIds: async () => [], isFeatureEnabled: async () => false }
+      aliases['@/lib/flags'] = { ...stubFlags({ 'htpr-9277-boat-dev-model': false, 'htpr-7552-agent-code-signin': false }), featureFlagCandidateUserIds: async () => [] }
       aliases['@/lib/telemetry/activationAnalytics'] = { isActivationEligible: async () => false }
       aliases['./SignupPageViewed'] = { default: () => null }
       Page = loadTs('src/app/login/page.tsx', aliases).default

@@ -65,8 +65,6 @@ test('chat geometry validates presence, finite width bounds and boolean mode wit
 const atoms = new Proxy({}, { get: (_, key) => key });
 function reservations(overrides = {}, width = 517, sidebar = true) {
   const { usePageLoadReservations } = load('src/hooks/General/usePageLoadReservations.ts', {
-    "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/definitions/htpr-7650-ai-chat-open-switches": { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG: "htpr-7650-ai-chat-open-switches" },
     '@/hooks/General/useKeepAiChatClosed': { useKeepAiChatClosed: () => ({ keepAiChatClosed: false, ready: true }) },
     '@/lib/state': { useRecoilValue: atom => ({ aiChatPinnedAtom: false, openAiChatByDefaultAtom: true,
       isAiChatSidebarModeAtom: sidebar, aiChatSidebarWidthPxAtom: width })[atom] },
@@ -81,13 +79,13 @@ function reservations(overrides = {}, width = 517, sidebar = true) {
 }
 
 test('board reservation uses actual desktop sidebar width, never mobile or floating chat, and preserves detail reservations', () => {
-  assert.equal(reservations().sidebarWidthPx, 517);
-  assert.equal(reservations({}, 1).sidebarWidthPx, AI_CHAT_SIDEBAR_MIN_PX);
-  assert.equal(reservations({ mbl: true }).sidebarWidthPx, 0);
-  assert.equal(reservations({}, 517, false).sidebarWidthPx, 0);
-  assert.equal(reservations({ reserveBoardChat: false }).sidebarWidthPx, 0);
-  assert.equal(reservations({ reserveBoardChat: false, showAiChatInterface: true }).sidebarWidthPx, 517);
-  assert.equal(reservations({ reserveBoardChat: false, pathname: '/detail/15/1' }).sidebarWidthPx, 517);
+  assert.equal(reservations({ aiChatSwitchReserve: true }).sidebarWidthPx, 517);
+  assert.equal(reservations({ aiChatSwitchReserve: true }, 1).sidebarWidthPx, AI_CHAT_SIDEBAR_MIN_PX);
+  assert.equal(reservations({ aiChatSwitchReserve: true, mbl: true }).sidebarWidthPx, 0);
+  assert.equal(reservations({ aiChatSwitchReserve: true }, 517, false).sidebarWidthPx, 0);
+  assert.equal(reservations({ aiChatSwitchReserve: false }).sidebarWidthPx, 0);
+  assert.equal(reservations({ aiChatSwitchReserve: false, showAiChatInterface: true }).sidebarWidthPx, 517);
+  assert.equal(reservations({ aiChatSwitchReserve: true, pathname: '/detail/15/1' }).sidebarWidthPx, 517);
 });
 
 test('board snapshot seeds width and sidebar mode before server render while legacy cookies keep atom defaults', () => {
@@ -150,7 +148,7 @@ test('reservation latch requires the flagged authenticated desktop board snapsho
 });
 
 test('server board reservation renders the existing empty chat slot at its final width before panels exist', () => {
-  const width = reservations().sidebarWidthPx;
+  const width = reservations({ aiChatSwitchReserve: true }).sidebarWidthPx;
   assert.equal(width, 517);
   const { default: Layout } = load('src/components/AI_CHAT/AI_Chat_Closed_Layout.tsx', {
     react: React, '@/hooks/useFlag': { useFlag: () => true, useFlagLoaded: () => true, useFlagReady: () => true },

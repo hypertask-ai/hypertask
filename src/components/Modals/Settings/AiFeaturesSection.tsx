@@ -1,6 +1,5 @@
 "use client";
 
-import { HTPR_7859_REMOVE_IMAGE_GENERATION_FLAG } from "@/lib/flags/definitions/htpr-7859-remove-image-generation";
 import { hasHaikuByokProviderFlags } from "@/lib/byokSelectedProviderGate";
 import { teamAiFeatureModelsQueryKey } from "@/lib/aiModelPreferences";
 
@@ -313,7 +312,6 @@ function DictationProviderDropdown({
 }
 
 const AiFeaturesSection = () => {
-  const removeImageGeneration = useFlag(HTPR_7859_REMOVE_IMAGE_GENERATION_FLAG);
   const grokGemini4Enabled = useFlag(HTPR_7939_GROK_GEMINI4_MODELS_FLAG);
   const haikuDefaultEnabled = true;
   const haiku55Enabled = true;
@@ -660,7 +658,7 @@ const AiFeaturesSection = () => {
           Could not load AI features.
         </p>
       ) : (
-        removeImageGeneration ? renderFeatureSections(rows, true) : renderFeatureSections(rows, false)
+        renderFeatureSections(rows, true)
       )}
     </SettingsSectionShell>
   );

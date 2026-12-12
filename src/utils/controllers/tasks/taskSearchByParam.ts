@@ -1,5 +1,3 @@
-import { HTPR_7859_REMOVE_IMAGE_GENERATION_FLAG } from "@/lib/flags/definitions/htpr-7859-remove-image-generation";
-import { isFeatureEnabled } from "@/lib/flags";
 import { standalonePagesEnabled } from "@/utils/controllers/pages/standalonePagesEnabled";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import prisma from "@/lib/prisma";
@@ -45,7 +43,7 @@ const taskSearchByParam = async (
         },
       }),
       standalonePagesEnabled(userid),
-      isFeatureEnabled(HTPR_7859_REMOVE_IMAGE_GENERATION_FLAG, userid),
+      Promise.resolve(true),
     ]);
 
     if (!projectIds.includes(projectId)) {

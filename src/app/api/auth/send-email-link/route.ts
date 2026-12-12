@@ -11,7 +11,6 @@ import prisma from '@/lib/prisma'
 import { findUserByEmail } from '@/utils/controllers/users/findUserByEmail'
 import { isFeatureEnabled } from '@/lib/flags'
 import {
-  HTPR_7032_EMAIL_EXPIRY_COPY_FLAG,
   HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG,
 } from '@/lib/flags/keys'
 import {
@@ -261,11 +260,9 @@ export async function POST(request: NextRequest) {
     await VerificationCodeService.storeCode(verificationCode, normalizedEmail, CODE_EXPIRY_MINUTES)
     if (signupContextId) await bindSignupCodeContext(normalizedEmail, verificationCode, signupContextId)
 
-    const recipientId = existingUser?.id ?? 0
-    const correctExpiry = await isFeatureEnabled(HTPR_7032_EMAIL_EXPIRY_COPY_FLAG, recipientId)
     const firstTime = !existingUser
 
-    await sendEmailWithLink(normalizedEmail, signInLink, verificationCode, { correctExpiry, firstTime })
+    await sendEmailWithLink(normalizedEmail, signInLink, verificationCode, { correctExpiry: true, firstTime })
 
     return NextResponse.json({
       success: true,

@@ -1,5 +1,4 @@
 import { useThemeVisibility } from "@/hooks/useThemeVisibility";
-import { HTPR_7859_REMOVE_IMAGE_GENERATION_FLAG } from "@/lib/flags/definitions/htpr-7859-remove-image-generation";
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
 import { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-9686-hide-left-sidebar";
 import { isRailHiddenOnPage, LEFT_SIDEBAR_TOGGLE_EVENT, leftSidebarCommandName } from "@/lib/leftSidebar";
@@ -40,7 +39,7 @@ import { CommandGroup, ICommandList } from "./HTCTypes";
 import CommandGroups from "./CommandGroup";
 import useHTC from "@/hooks/MultiPages/HTC/useHTC";
 import type { CommandFocusProxy } from "@/components/commandTypes";
-import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7939_GROK_GEMINI4_MODELS_FLAG, HTPR_7328_ROUNDED_THEME_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG,
+import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG, HTPR_7328_ROUNDED_THEME_FLAG,
 } from "@/lib/flags/keys";
 import { HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG } from "@/lib/flags/definitions/htpr-7515-connect-github-per-board";
 import { ModalContainerCustom, ModalInput } from "@/components/Common/CommonModalComponents";
@@ -105,7 +104,6 @@ const Commands = (props: Props) => {
     scope,
     focusProxy,
   } = props;
-  const removeImageGeneration = useFlag(HTPR_7859_REMOVE_IMAGE_GENERATION_FLAG);
   const hideLeftSidebar = useFlag(HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG);
   const triageInboxEnabled = (!isDemo) && !isInteractive;
   const setAiChatPendingPrompt = useSetRecoilState(aiChatPendingPromptAtom);
@@ -148,19 +146,17 @@ const Commands = (props: Props) => {
   const visibility = useThemeVisibility();
   const roundedEnabled = useFlag(HTPR_7328_ROUNDED_THEME_FLAG);
   const graphite2Enabled = useFlag(HTPR_8054_GRAPHITE_2_FLAG);
-  const aiChatOpenSwitchesEnabled = useFlag(HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG);
   let aiChatAutoOpenCommandName = "";
-  if (aiChatOpenSwitchesEnabled) aiChatAutoOpenCommandName = "Settings: AI chat auto-open";
-  const keepAiChatClosedEnabled = useFlag(HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG);
+  aiChatAutoOpenCommandName = "Settings: AI chat auto-open";
   let keepAiChatClosedKeywords = "";
-  if (keepAiChatClosedEnabled) keepAiChatClosedKeywords = "keep ai chat closed always";
+  keepAiChatClosedKeywords = "keep ai chat closed always";
   const getThemeCommands = useCallback(
-    (options?: IAllCommands) => getAllCommands(options, options?.kanbanSelectAllEnabled, roundedEnabled && !isMobile, keepAiChatClosedKeywords, aiChatAutoOpenCommandName, blockerCommentEnabled, true, removeImageGeneration, graphite2Enabled, visibility),
-    [roundedEnabled, isMobile, keepAiChatClosedKeywords, aiChatAutoOpenCommandName, blockerCommentEnabled, removeImageGeneration, graphite2Enabled, visibility]
+    (options?: IAllCommands) => getAllCommands(options, options?.kanbanSelectAllEnabled, roundedEnabled && !isMobile, keepAiChatClosedKeywords, aiChatAutoOpenCommandName, blockerCommentEnabled, true, true, graphite2Enabled, visibility),
+    [roundedEnabled, isMobile, keepAiChatClosedKeywords, aiChatAutoOpenCommandName, blockerCommentEnabled, graphite2Enabled, visibility]
   );
   const getLegacyCommands = useCallback(
-    (options?: IAllCommands) => getAllCommands(options, options?.kanbanSelectAllEnabled, false, keepAiChatClosedKeywords, aiChatAutoOpenCommandName, blockerCommentEnabled, true, removeImageGeneration),
-    [keepAiChatClosedKeywords, aiChatAutoOpenCommandName, blockerCommentEnabled, removeImageGeneration]
+    (options?: IAllCommands) => getAllCommands(options, options?.kanbanSelectAllEnabled, false, keepAiChatClosedKeywords, aiChatAutoOpenCommandName, blockerCommentEnabled, true, true),
+    [keepAiChatClosedKeywords, aiChatAutoOpenCommandName, blockerCommentEnabled]
   );
   let getCommands = getLegacyCommands;
   if (roundedEnabled || graphite2Enabled || visibility.restore || !visibility.loaded) getCommands = getThemeCommands;
@@ -433,7 +429,7 @@ const Commands = (props: Props) => {
     
     function updateCommandFrequency(command: ICommandList) {
       if (writing) return;
-      if (removeImageGeneration && command.key === "settingsAiFeaturesImageGeneration") return;
+      if (command.key === "settingsAiFeaturesImageGeneration") return;
       if (!findCommandPosition(filterCommands, command)) return;
       if (isDemo) return callback()
       if(isInteractive) return callback(command)
@@ -626,11 +622,11 @@ const Commands = (props: Props) => {
       filterCommands={filterCommands.map((paletteGroup) => ({
         ...paletteGroup,
         commandLists: paletteGroup.commandLists.filter((paletteRow) =>
-          (!removeImageGeneration || paletteRow.key !== "settingsAiFeaturesImageGeneration") &&
+          (paletteRow.key !== "settingsAiFeaturesImageGeneration") &&
           (!["myTasksInvolvement", "myTasksSort", "myTasksGroup"].includes(paletteRow.key) || onMyTasks)
         ),
       }))}
-      selectedCommand={removeImageGeneration && selectedCommand?.key === "settingsAiFeaturesImageGeneration" ? null : selectedCommand}
+      selectedCommand={(selectedCommand?.key === "settingsAiFeaturesImageGeneration") ? null : selectedCommand}
       handleMouseLeave={handleMouseLeave}
       handleMouseEnter={handleMouseEnter}
       commandRef={commandRef}

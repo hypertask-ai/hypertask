@@ -6,9 +6,6 @@ const { definitions } = require('./helpers/flag-files.cjs');
 const keys = {
   ticketShellEnabled: 'htpr-7627-ticket-first-screen',
   chipEventsFlag: 'htpr-7978-ai-chip-events',
-  keepAiChatClosed: 'htpr-7530-keep-ai-chat-closed',
-  manualChat: 'htpr-8088-manual-chat',
-  autoOpenSwitches: 'htpr-7650-ai-chat-open-switches',
   roundedEnabled: 'htpr-7328-rounded-theme',
   graphite2Enabled: 'htpr-8054-graphite-2',
 };
@@ -53,7 +50,9 @@ function fixture() {
       result.sidebarFirstPaint = userId !== null;
       result.flagReaderSubscribe = true;
       result.firstVisitFlagSeedFlag = userId !== null;
-      for (const name of ['keepAiChatClosed', 'manualChat', 'autoOpenSwitches']) result[name] = result.sidebarFirstPaint && result[name];
+      result.keepAiChatClosed = result.sidebarFirstPaint;
+      result.manualChat = result.sidebarFirstPaint;
+      result.autoOpenSwitches = result.sidebarFirstPaint;
       result.visibility = await readThemeVisibility(userId ?? -1);
       return result;
     },
@@ -90,7 +89,7 @@ test('wrong-account and incomplete seeds fall back to one batch, or the next com
   const values = await f.flags.featureFlagsForUser(985);
   const complete = { flags: { accountId: 985, values } };
   const wrong = { flags: { accountId: 6, values } };
-  const partial = { flags: { accountId: 985, values: { ...values, [keys.manualChat]: undefined } } };
+  const partial = { flags: { accountId: 985, values: { ...values, [keys.chipEventsFlag]: undefined } } };
   const expected = await f.serial(985, true);
   assert.deepEqual(await f.resolveLayoutFlags(985, true, [wrong, partial]), expected);
   assert.deepEqual(f.calls, [985]);
@@ -103,10 +102,11 @@ test('sidebar children follow their own flags and theme restore still gates visi
   const f = fixture();
   f.set('EVERYONE', 'valentin@hypertask.ai');
   const values = await f.flags.featureFlagsForUser(985);
-  values[keys.keepAiChatClosed] = false;
+  values[keys.chipEventsFlag] = false;
   values['htpr-8710-restore-themes'] = false;
   const result = await f.resolveLayoutFlags(985, true, [{ flags: { accountId: 985, values } }]);
-  assert.equal(result.keepAiChatClosed, false);
+  assert.equal(result.chipEventsFlag, false);
+  assert.equal(result.keepAiChatClosed, true);
   assert.equal(result.manualChat, true);
   assert.equal(result.autoOpenSwitches, true);
   assert.deepEqual(result.visibility, { restore: false, loaded: true, system: false, porcelain: false, graphite: false, amoled: false, dia: false });

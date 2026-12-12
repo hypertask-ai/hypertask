@@ -1,7 +1,5 @@
 "use client";
 
-import { HTPR_7859_REMOVE_IMAGE_GENERATION_FLAG } from "@/lib/flags/definitions/htpr-7859-remove-image-generation";
-import { useFlag } from "@/hooks/useFlag";
 import type { ChangeEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
@@ -97,7 +95,6 @@ const DefaultModelRow = ({
 };
 
 const AiDefaultModelsSection = () => {
-  const removeImageGeneration = useFlag(HTPR_7859_REMOVE_IMAGE_GENERATION_FLAG);
   const { team, teamId } = useSettingsTeam();
   const teamTitle = team?.title;
   const queryClient = useQueryClient();
@@ -206,7 +203,7 @@ const AiDefaultModelsSection = () => {
     >
       <SettingsCard title="AI functions">
         <div className="flex flex-col">
-          {removeImageGeneration ? renderRows(true) : renderRows(false)}
+          {renderRows(true)}
         </div>
         <p className="px-2 text-dense font-medium text-text-light-gray">
           Choosing a model inside a feature also updates that feature&apos;s
