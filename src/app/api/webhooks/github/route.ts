@@ -97,6 +97,7 @@ const MERGED_PULL_REQUEST_SECTION = "QA" as const;
 type PullRequestTargetSection =
   | ReturnType<typeof chooseReviewSectionName>
   | typeof MERGED_PULL_REQUEST_SECTION
+  | "In Progress"
   | null;
 
 function isRecord(value: unknown): value is Record<string, unknown> {

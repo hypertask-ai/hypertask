@@ -3,6 +3,14 @@
 ## Sub-features
 
 - `pr-ticket-binding` PR ticket binding.
+- Closing an unmerged PR that still names its ticket sends that ticket's
+  review card back to In Progress. `src/app/api/webhooks/github/route.ts`
+  handles the GitHub `pull_request` closed event, and
+  `src/app/api/webhooks/github/github-webhook-helpers.ts` decides the move. Only
+  a card in AI Review or Valentin Review moves, and only when no other open PR
+  remains on the ticket. Done, QA, Backlog and cards with another open PR stay
+  where they are. `node --test tests/htpr-10274-board-sync-wip-brake.test.cjs`
+  covers each of those cases against the real route with stubbed boundaries.
 
 ## How to get to it (user POV)
 
@@ -32,23 +40,12 @@ the actual workflow title step with fake GitHub and HTTP boundaries. It checks
 all ticket prefixes, current metadata, fork refusal, API failure and delayed
 merged-PR binding. These fixtures are not live proof.
 
-## Closing a PR without a merge
-
-Closing an unmerged PR that still names its ticket sends that ticket's review
-card back to In Progress. `src/app/api/webhooks/github/route.ts` handles the
-GitHub `pull_request` closed event, and
-`src/app/api/webhooks/github/github-webhook-helpers.ts` decides the move. Only
-a card in AI Review or Valentin Review moves, and only when no other open PR
-remains on the ticket. Done, QA, Backlog and cards with another open PR stay
-where they are.
-
-### What proof to collect
-
-`node --test tests/htpr-10274-board-sync-wip-brake.test.cjs` covers each of
-those cases against the real route with stubbed boundaries. For a live read, a
-signed-in board view answers HTTP 200. The webhook route is HMAC-guarded, so an
-unsigned probe answers 400 by design and proves nothing. Never force a 400 or
-403 response as gate evidence.
+- Preview check: opening the seeded board at `/project?id=<id>` renders its
+  kanban columns (`In Progress`, `AI Review`, and the rest) cleanly and answers
+  HTTP 200. The webhook transition on closed-unmerged PRs is verified by
+  `tests/htpr-10274-board-sync-wip-brake.test.cjs`. The webhook route is
+  HMAC-guarded, so an unsigned probe answers 400 by design and proves nothing.
+  Never force a 400 or 403 response as gate evidence.
 
 ## Gotchas
 
