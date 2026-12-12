@@ -38,7 +38,7 @@
 - `chat-names` A new chat is named after its ticket or board, then after its first message, instead of New AI Chat. A manual rename stays.
 - `chat-scope-ticket` Docked chat on an open ticket offers Current ticket and limits context to that title, description and comments (flag retired; always on).
 - `chat-task-writer` Sidebar chat creates a task from a brief through the task writer. A writer failure does not save chat-authored text.
-- `agent-sidebar-chats` With `htpr-7518-agent-sidebar-chats` on, the docked sidebar switches between AI chat and accepted agents on that board.
+- `agent-sidebar-chats` The docked sidebar switches between AI chat and accepted agents on that board (flag `htpr-7518-agent-sidebar-chats` retired; always on).
 - `keep-ai-chat-closed` The keep-closed preference is permanent and stored per person (flag `htpr-7530-keep-ai-chat-closed` retired).
 - `ai-settings` With `htpr-7622-ai-settings` on, personal AI chat beside an open Settings page can propose one change on that page. Apply and Undo go through the app card.
 - `ai-team-settings` With `htpr-7769-ai-team-settings` also on, chat on Members or Board members can propose board label create or rename, a board role, or removing a team member, only on the team that owns the open board.
@@ -204,7 +204,7 @@ Ask the sidebar chat to create a task from a brief. The create path runs the tas
 
 ### Agents in the sidebar
 
-With `htpr-7518-agent-sidebar-chats` on, open AI chat on a board where you are the owner or an accepted member. The header reads AI chat, or the selected agent's name. Choose another accepted agent on that board to open that agent's conversation in the same sidebar. A revoked or non-member board does not load that list. The list loads only while this flag is on. The command rows live in `src/components/AI_CHAT/AgentSidebarChatCommands.tsx`. Past chats are always listed first in that component, and `src/components/AI_CHAT/MessageList.tsx` renders the transcript below them.
+Open AI chat on a board where you are the owner or an accepted member. Agent sidebar chats are permanent since the `htpr-7518-agent-sidebar-chats` flag was retired. The header reads AI chat, or the selected agent's name. Choose another accepted agent on that board to open that agent's conversation in the same sidebar. A revoked or non-member board does not load that list. The command rows live in `src/components/AI_CHAT/AgentSidebarChatCommands.tsx`. Past chats are always listed first in that component, and `src/components/AI_CHAT/MessageList.tsx` renders the transcript below them.
 
 ### Keep chat closed
 
