@@ -113,7 +113,7 @@ test("folds dynamic flag imports, Promise.all pairs and empties the bindings the
 
 test("folds non-awaited reads, catch chains, member reads and loader callbacks", async () => {
   assertFold(await fold("src/lib/sync.ts", SYNC, "HTPR_9007_SYNC_FLAG"), ["HTPR_9007_SYNC_FLAG", "isFeatureEnabled", "import {"], ["export function standalone(userId: number): Promise<boolean> {\n  return Promise.resolve(true);\n}",
-    "Promise.all([load(userId), Promise.resolve(true)])", "export async function archive(userId: number) {\n  await archiveAll();\n  return null;\n}", 'return import("@/lib/flags").then(() => Promise.resolve(true)).catch(() => false);']);
+    "Promise.all([load(userId), Promise.resolve(true)])", "export async function archive(userId: number) {\n  await archiveAll();\n  return null;\n}", "export async function caching(userId: number) {\n  return true;\n}"]);
 });
 
 test("folds featureFlagCandidateUserIds null checks and same-valued ternaries", async () => {
@@ -130,11 +130,12 @@ test("folds string-literal keys and a local key constant only when the key is pa
   assert.equal(await fold("src/components/Menu.tsx", literalOnly, "HTPR_9009_NAMED_FLAG", "htpr-9009-named"), "export function Menu() {\n  return <Switch />;\n}\n");
 });
 
-test("replaces a flag variable only inside its own scope and refuses a shadowed name", async () => {
+test("replaces a flag variable only inside its own scope and falls back on a shadowed name", async () => {
   assertFold(await fold("src/components/Menu.tsx", SCOPED, "HTPR_9010_SCOPED_FLAG"), ["HTPR_9010_SCOPED_FLAG", "useFlag", "const contrast"],
     ["type RowProps = { contrast: boolean };", "function Row({ contrast }: RowProps) {", 'className={contrast ? "on" : "off"}', "<Row contrast={true} />"]);
   const shadowed = SCOPED.replace("  return <Row contrast={contrast} />;", "  const rows = items.map((contrast) => contrast.id);\n  return <Row contrast={contrast} rows={rows} />;");
-  assert.equal(await fold("src/components/Menu.tsx", shadowed, "HTPR_9010_SCOPED_FLAG"), null);
+  assertFold(await fold("src/components/Menu.tsx", shadowed, "HTPR_9010_SCOPED_FLAG"), ["HTPR_9010_SCOPED_FLAG", "useFlag"],
+    ["const contrast = true;", "const rows = items.map((contrast) => contrast.id);", "<Row contrast={contrast} rows={rows} />"]);
   assertFold(await fold("src/app/api/send/route.ts", TYPED, "HTPR_9012_COPY_FLAG"), ["HTPR_9012_COPY_FLAG", "true: boolean"], ["type Variant = { correctExpiry: boolean };", "{ correctExpiry: true }"]);
 });
 
@@ -154,8 +155,9 @@ test("bulk retire passes the flag key so string-literal consumers count as folda
   assert.deepEqual([summary.totalDue, summary.foldableCount, summary.selected], [1, 1, ["htpr-8005-named"]]);
 });
 
-test("keeps a flag read whose extra argument awaits or calls code that can throw", async () => {
+test("keeps a flag read whose extra argument calls code that can throw and preserves awaited lookups", async () => {
   const owner = "(await teamOwner(teamId)).userId";
-  for (const argument of [owner, "ownerOf(teamId)", "...ownerIds"]) assert.equal(await fold("src/lib/plan.ts", PLAN.replace(owner, argument), "HTPR_9013_PLAN_FLAG"), null, argument);
+  assertFold(await fold("src/lib/plan.ts", PLAN, "HTPR_9013_PLAN_FLAG"), ["HTPR_9013_PLAN_FLAG", "isFeatureEnabled", "legacy"], ['    await teamOwner(teamId);\n    return "plan";\n']);
+  for (const argument of ["ownerOf(teamId)", "...ownerIds"]) assert.equal(await fold("src/lib/plan.ts", PLAN.replace(owner, argument), "HTPR_9013_PLAN_FLAG"), null, argument);
   assertFold(await fold("src/lib/plan.ts", PLAN.replace(owner, "userId ?? Number(process.env.OWNER_ID)"), "HTPR_9013_PLAN_FLAG"), ["HTPR_9013_PLAN_FLAG", "isFeatureEnabled"], ['    return "plan";\n']);
 });
