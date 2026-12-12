@@ -123,17 +123,15 @@ for (const paged of [false, true]) for (const fullscreen of [false, true]) {
   });
 }
 
-test("selection is isolated by user and board", async () => {
+test("a board switch keeps the selection and each user keeps their own", async () => {
   await withChat({ paged: true }, async view => {
     await React.act(async () => { await view.history().selectSession("older"); }); await view.flush();
     await view.set(atoms.currentProjectAtom, { id: 25 });
-    assert.equal(view.history().currentSession.id, "other-board");
+    assert.equal(view.history().currentSession.id, "older");
     await view.set(atoms.currentProjectAtom, { id: 15 });
     assert.equal(view.history().currentSession.id, "older");
     await view.set(atoms.currentUserAtom, { id: 2343, uid: "other" });
     assert.equal(view.history().currentSession.id, "other-user");
-    await view.set(atoms.currentUserAtom, { id: 985, uid: "qa" });
-    assert.equal(view.history().currentSession.id, "older");
   });
 });
 
@@ -211,7 +209,7 @@ test("scrolling up survives Settings and reload instead of jumping to the newest
   });
 });
 
-for (const open of [false, true]) test(`Settings and reload restore a ${open ? "open" : "closed"} panel without overriding it with auto-open preferences`, async () => {
+for (const open of [false, true]) test(`Settings and reload restore a ${open ? "open" : "closed"} panel without reserving space`, async () => {
   await withChat({ panel: true }, async view => {
     await view.set(atoms.showAIChatInterfaceAtom, open);
     await view.visit("/settings/profile");
@@ -219,9 +217,9 @@ for (const open of [false, true]) test(`Settings and reload restore a ${open ? "
     assert.equal(view.values.get(atoms.showAIChatInterfaceAtom), open);
     await view.reload();
     assert.equal(view.values.get(atoms.showAIChatInterfaceAtom), open);
-    assert.equal(view.reserve(), open);
+    assert.equal(view.reserve(), false);
     await view.set(atoms.showAIChatInterfaceAtom, !open);
-    assert.equal(view.reserve(), !open);
+    assert.equal(view.reserve(), false);
   });
 });
 
@@ -237,7 +235,7 @@ for (const open of [false, true]) for (const route of ["/chat", "/settings/profi
     await view.settings();
     await view.returnToChat("/project");
     assert.equal(view.values.get(atoms.showAIChatInterfaceAtom), open);
-    assert.equal(view.reserve(), route === "/chat" ? true : open);
+    assert.equal(view.reserve(), false);
   });
 });
 
@@ -279,11 +277,11 @@ test("the returning board can finish loading after Settings without restoring an
   });
 });
 
-test("a first visit with no saved panel state still follows the existing auto-open preference", async () => {
+test("a first visit with no saved panel state stays closed until the chat is opened by hand", async () => {
   await withChat({ panel: true }, async view => {
-    assert.equal(view.values.get(atoms.showAIChatInterfaceAtom), true);
-    assert.equal(view.reserve(), true);
-    assert.equal(navigation.readChatNavigationState(navigation.chatNavigationKey(985, 15)).open, true);
+    assert.equal(view.values.get(atoms.showAIChatInterfaceAtom), false);
+    assert.equal(view.reserve(), false);
+    assert.equal(navigation.readChatNavigationState(navigation.chatNavigationKey(985, 15)).open, false);
   });
 });
 
@@ -449,21 +447,19 @@ test("first manual send from a ticket creates a general conversation", async () 
   });
 });
 
-test("restored closed board does not bypass auto-open policy on later visits", async () => {
+test("restored closed board stays closed on later visits", async () => {
   await withChat({ panel: true, boardAutoOpen: false }, async view => {
     await view.set(atoms.showAIChatInterfaceAtom, false);
     await view.visit("/settings/profile");
     await view.visit("/project");
     assert.equal(view.values.get(atoms.showAIChatInterfaceAtom), false);
     await view.visit("/detail/project-15/43");
-    assert.equal(view.values.get(atoms.showAIChatInterfaceAtom), true);
-    await view.visit("/project");
     assert.equal(view.values.get(atoms.showAIChatInterfaceAtom), false);
   });
 });
 
 
-for (const paged of [false, true]) test(`${paged ? "paged" : "legacy"}: an explicit compose intent replaces the following conversation`, async () => {
+for (const paged of [false, true]) test(`${paged ? "paged" : "legacy"}: an explicit compose intent keeps the open conversation`, async () => {
   await withChat({ paged, followsTask: true, compose: true, rows: [row("newest"), row("older"), { ...row("compose-target"), taskId: 44 }] }, async view => {
     await view.set(atoms.inViewObjectAtom, { taskId: 43 });
     await view.visit("/detail/project-15/43");
@@ -471,14 +467,13 @@ for (const paged of [false, true]) test(`${paged ? "paged" : "legacy"}: an expli
     await view.set(atoms.composeTaskChatIntroAtom, { taskId: 44, content: "Task intro" });
     await view.set(atoms.inViewObjectAtom, { taskId: 44 });
     await view.visit("/detail/project-15/44");
-    assert.equal(view.history().currentSession.id, "compose-target");
-    assert.equal((await view.resolver().ensureSessionForCurrentBoard(0)).id, "compose-target");
+    assert.equal(view.history().currentSession.id, "older");
     assert.equal(view.calls.filter(([type]) => type === "create").length, 0);
   });
 });
 
 
-for (const paged of [false, true]) test(`${paged ? "paged" : "legacy"}: explicit task intent wins over saved selection on remount`, async () => {
+for (const paged of [false, true]) test(`${paged ? "paged" : "legacy"}: saved selection survives a remount next to a compose intent`, async () => {
   await withChat({ paged, followsTask: true, compose: true, rows: [row("newest"), row("older"), { ...row("compose-target"), taskId: 43 }] }, async view => {
     await view.set(atoms.inViewObjectAtom, { taskId: 43 });
     await view.visit("/detail/project-15/43");
@@ -486,19 +481,17 @@ for (const paged of [false, true]) test(`${paged ? "paged" : "legacy"}: explicit
     await view.settings();
     await view.set(atoms.composeTaskChatIntroAtom, { taskId: 43, content: "Task intro" });
     await view.returnToChat("/detail/project-15/43");
-    assert.equal(view.history().currentSession.id, "compose-target");
-    assert.equal((await view.resolver().ensureSessionForCurrentBoard(0)).id, "compose-target");
+    assert.equal(view.history().currentSession.id, "older");
     assert.equal(view.calls.filter(([type]) => type === "create").length, 0);
   });
 });
 
 
-test("following tickets reuses task-only history without creating a replacement", async () => {
-  await withChat({ paged: true, followsTask: true, rows: [{ ...row("older"), taskId: 43 }] }, async view => {
+test("following tickets reuses the board conversation without creating a replacement", async () => {
+  await withChat({ paged: true, followsTask: true, rows: [row("older")] }, async view => {
     await view.set(atoms.inViewObjectAtom, { taskId: 44 });
     await view.visit("/detail/project-15/44");
     assert.equal(view.history().currentSession.id, "older");
-    assert.equal((await view.resolver().ensureSessionForCurrentBoard(0)).id, "older");
     assert.equal(view.calls.filter(([type]) => type === "create").length, 0);
   });
 });
@@ -521,25 +514,25 @@ test("selecting a transcript after empty initialization waits without replacing 
   });
 });
 
-for (const enabled of [false, true]) test(`new-ticket preference ${enabled ? "opens" : "closes"} chat after Settings despite remembered panel state`, async () => {
-  await withChat({ panel: true, newTicketAutoOpen: enabled }, async view => {
-    await view.set(atoms.showAIChatInterfaceAtom, !enabled);
+for (const open of [false, true]) test(`a new-ticket visit after Settings keeps the ${open ? "open" : "closed"} panel`, async () => {
+  await withChat({ panel: true, newTicketAutoOpen: open }, async view => {
+    await view.set(atoms.showAIChatInterfaceAtom, open);
     await view.visit("/settings/profile");
     await view.set(atoms.aiChatNewTicketPathAtom, "/detail/project-15/43");
     await view.visit("/detail/project-15/43");
-    assert.equal(view.values.get(atoms.showAIChatInterfaceAtom), enabled);
-    assert.equal(view.reserve(), enabled);
+    assert.equal(view.values.get(atoms.showAIChatInterfaceAtom), open);
+    assert.equal(view.reserve(), false);
   });
 });
 
-test("legacy Compose intent replaces an unrelated active session without ticket following", async () => {
+test("legacy Compose intent keeps an unrelated active session", async () => {
   await withChat({ paged: false, compose: true, rows: [row("older"), { ...row("compose-target"), taskId: 43 }] }, async view => {
     await view.set(atoms.inViewObjectAtom, { taskId: 43 });
     await view.visit("/detail/project-15/43");
     await React.act(async () => { await view.history().selectSession("older"); }); await view.flush();
     assert.equal(view.history().currentSession.id, "older");
     await view.set(atoms.composeTaskChatIntroAtom, { taskId: 43, content: "Task intro" });
-    assert.equal(view.history().currentSession.id, "compose-target");
+    assert.equal(view.history().currentSession.id, "older");
     assert.equal(view.calls.filter(([type]) => type === "create").length, 0);
   });
 });

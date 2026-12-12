@@ -729,7 +729,7 @@ test('creation-form New Task handoff preserves board and dismissal, and closes o
       assert.deepEqual(closes, [true], 'handoff success closes without discard, including fallback/retry');
       assert.equal(values.get('showCommandsAtom').show, false);
       assert.equal(window.location.pathname, '/detail/project-2/44', 'phone history cleanup must finish before pushing the new task');
-      assert.equal(values.get('showAIChatInterfaceAtom'), true);
+      assert.equal(values.get('showAIChatInterfaceAtom'), undefined);
       assert.equal(values.get('composeTaskChatIntroAtom').taskId, 91);
     });
   }

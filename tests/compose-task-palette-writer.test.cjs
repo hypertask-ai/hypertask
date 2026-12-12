@@ -92,7 +92,7 @@ test('late creation success or failure cannot override navigation after Compose 
   }
 });
 
-test('Enter sends the current board and opens its detail with regular task-scoped chat and exact no-model greeting', async (t) => {
+test('Enter sends the current board and lands the exact no-model greeting without opening chat', async (t) => {
   await withPalette(t, { tab: 'compose' }, async ({ type, press, requests, finish, navigations, values, cacheAdds, viewedTasks, capture }) => {
     await type('Fix login button spacing');
     await press('Enter', { code: 'Enter', ctrlKey: true });
@@ -110,9 +110,8 @@ test('Enter sends the current board and opens its detail with regular task-scope
     assert.equal(values.get('showCommandsAtom').show, true, 'do not discard a create in flight');
     await finish();
     assert.deepEqual(navigations, ['/detail/project-7/44']);
-    assert.equal(values.get('showAIChatInterfaceAtom'), true);
-    assert.equal(values.get('isAiChatSidebarModeAtom'), true);
-    assert.equal(values.get('aiChatAutoOpenSuppressedAtom'), false);
+    assert.equal(values.get('showAIChatInterfaceAtom'), undefined);
+    assert.equal(values.get('isAiChatSidebarModeAtom'), undefined);
     assert.equal(values.get('dockedChatScopeAtom'), 7);
     assert.equal(values.get('composeTaskChatIntroAtom').taskId, 91);
     assert.equal(values.get('composeTaskChatIntroAtom').content, 'I created QASA-44 from your note. Want me to refine it? I can tighten the title, add acceptance criteria or split it into sub-tasks.');
@@ -428,7 +427,7 @@ test('Ctrl+J fills only the visible new empty task when both flags are on and ne
       assert.equal(requests[0].body.viewProject, undefined);
       await finish();
       assert.equal(cacheAdds.length, fills ? 0 : 1);
-      assert.equal(values.get('showAIChatInterfaceAtom'), true);
+      assert.equal(values.get('showAIChatInterfaceAtom'), undefined);
     });
   }
 });
