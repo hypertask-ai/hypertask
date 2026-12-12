@@ -6,7 +6,7 @@ const { JSDOM } = require('jsdom');
 
 const layoutKey = 'htpr-9277-boat-dev-model';
 const agentKey = 'htpr-7552-agent-code-signin';
-const flags = { HTPR_9277_BOAT_DEV_MODEL_FLAG: layoutKey, HTPR_7552_AGENT_CODE_SIGNIN_FLAG: agentKey };
+const flags = { HTPR_9277_BOAT_DEV_MODEL_FLAG: layoutKey, HTPR_7552_AGENT_CODE_SIGNIN_FLAG: agentKey, HTPR_9891_LOGIN_PASSKEY_STABILITY_FLAG: 'htpr-9891-login-passkey-stability' };
 
 async function withLogin(props, check, options = {}) {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://example.test/login' });
@@ -164,7 +164,7 @@ for (const user of [null, { userId: 985, source: 'legacy' }, { userId: 985, agen
 }
 
 test('server login evaluates both flags for the real session and keeps guests out of restricted UI', async () => {
-  for (const userId of [null, 985]) for (const layout of [false, true]) for (const agent of [false, true]) {
+  for (const userId of [null, 985]) for (const layout of [false, true]) for (const agent of [false, true]) for (const passkey of [false, true]) {
     const mocks = {
       'next/headers': { cookies: async () => ({ get: () => undefined }) },
       '@/lib/auth/session': { SESSION_COOKIE: 'ht_session', verifySession: () => userId === null ? null : { id: userId } },
@@ -174,12 +174,13 @@ test('server login evaluates both flags for the real session and keeps guests ou
       './LoginComponent': { default: 'LoginComponent' },
       '@/lib/flags': { ...flags, isFeatureEnabled: async (key, id) => {
         assert.equal(id, userId ?? 0);
+        if (key === 'htpr-9891-login-passkey-stability') return passkey;
         return id === 985 && (key === layoutKey ? layout : agent);
       } },
     };
     const tree = await loadModule('src/app/login/page.tsx', mocks).default();
     const login = tree.props.children[2];
     assert.equal(login.type, 'LoginComponent');
-    assert.deepEqual(login.props, layout && userId === 985 ? { boatDevModel: true, agentCodeSignIn: agent } : {});
+    assert.deepEqual(login.props, layout && userId === 985 ? { boatDevModel: true, agentCodeSignIn: agent, passkeyFromFirstPaint: passkey } : { passkeyFromFirstPaint: passkey });
   }
 });
