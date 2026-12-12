@@ -16,6 +16,7 @@ function fixture() {
     if (value && typeof value === 'object' && !(value instanceof Date)) {
       if ('in' in value) return value.in.includes(row[key]);
       if ('gt' in value) return row[key] != null && row[key] > value.gt;
+      if ('not' in value) return row[key] !== value.not;
       if ('lt' in value) return row[key] != null && row[key] < value.lt;
       if ('lte' in value) return row[key] != null && row[key] <= value.lte;
     }

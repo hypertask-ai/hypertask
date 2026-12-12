@@ -14,6 +14,7 @@ import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
 import { crossTeamAgentsEnabled, ownerTeamWhere } from "@/lib/agents/crossTeam";
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_10265_AGENT_SELF_JOIN_FLAG } from "@/lib/flags/definitions/htpr-10265-agent-self-join";
+import { HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG } from "@/lib/flags/definitions/htpr-10287-device-login-unpin";
 
 export async function getAccessibleAgentBoard(
   projectId: number,
@@ -200,6 +201,7 @@ async function addAgentToBoardTransaction(
       credentialTeamId: true,
       credentialTeamAccessBinding: true,
       devicePairingId: true,
+      issuedDevicePairing: { select: { id: true } },
       members: {
         orderBy: { id: "asc" },
         select: { project: { select: { teamId: true } } },
@@ -230,8 +232,9 @@ async function addAgentToBoardTransaction(
         agent.members.map(({ project }) => project.teamId),
         project.teamId,
       );
-  const unpinnedDeviceAgent =
-    Boolean(agent.devicePairingId) &&
+  const deviceUnpinned = await isFeatureEnabled(HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG, requestingUserId);
+  let unpinnedDeviceAgent = false;
+  if (deviceUnpinned) unpinnedDeviceAgent = Boolean(agent.devicePairingId || agent.issuedDevicePairing) &&
     (await isFeatureEnabled(HTPR_10265_AGENT_SELF_JOIN_FLAG, requestingUserId));
   if (
     (!unpinnedDeviceAgent &&

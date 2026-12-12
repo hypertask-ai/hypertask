@@ -6,7 +6,7 @@ import createLog from '@/utils/controllers/logs/createLog';
 import { LogType, Prisma, Status } from '@prisma/client';
 import { isOAuthAccessTokenPayload, JWT_LEGACY_OAUTH_AUDIENCE, JWT_OAUTH_AUDIENCE, JWT_OAUTH_ISSUER, oauthClientIdFromPayload, OAUTH_CLIENT_ID_CLAIM, oauthLegacyRevocationJti } from '@/lib/mcp/oauthTokenContract';
 import { HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG, isFeatureEnabled } from '@/lib/flags';
-import { HTPR_10265_AGENT_SELF_JOIN_FLAG } from '@/lib/flags/definitions/htpr-10265-agent-self-join';
+import { HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG } from '@/lib/flags/definitions/htpr-10287-device-login-unpin';
 import { agentWithinTeamWhere, getManagementKeyTeam } from '@/lib/mcp/managementKeyTeamScope';
 import type { AgentRole, AgentScopes } from '@/lib/mcp/agents/scopes';
 import type { AgentTokenTeamScope, McpAuthContext, ValidateMcpAuthOptions } from './types';
@@ -360,12 +360,18 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
         }
         teamScope = { teamId: team.id, accessBinding: team.accessBinding }
       }
+      let deviceUnpinEnabled = false
+      if (agentTeamId && await isFeatureEnabled(HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG, user.id)) deviceUnpinEnabled = true
       const agent = await timeDbRead(options, () => prisma.agent.findFirst({
         where: {
           id: rawAgentId,
           userId: user.id,
           revokedAt: null,
-          ...(agentTeamId ? agentWithinTeamWhere(agentTeamId) : {}),
+          ...(agentTeamId
+            ? deviceUnpinEnabled
+              ? { OR: [agentWithinTeamWhere(agentTeamId), { devicePairingId: { not: null } }, { issuedDevicePairing: { isNot: null } }] }
+              : agentWithinTeamWhere(agentTeamId)
+            : {}),
         },
         select: {
           id: true,
@@ -373,6 +379,7 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
           mcpTokenHash: true,
           mcpTokenJti: true,
           devicePairingId: true,
+          issuedDevicePairing: { select: { id: true } },
           runtimeGeneration: true,
           credentialTeamId: true,
           credentialTeamAccessBinding: true,
@@ -418,9 +425,7 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
         const { acknowledgeDevicePairing } = await import("@/lib/auth/devicePairing");
         await acknowledgeDevicePairing(agent.id, storedGeneration);
       }
-      if (agent.devicePairingId && teamScope && await isFeatureEnabled(HTPR_10265_AGENT_SELF_JOIN_FLAG, user.id)) {
-        teamScope = null
-      }
+      if (deviceUnpinEnabled && teamScope && (agent.devicePairingId || agent.issuedDevicePairing)) teamScope = null
       agentId = agent.id
       agentDisplayName = agent.displayName
       agentRuntimeGeneration = agent.runtimeGeneration
