@@ -1,8 +1,6 @@
-import { HTPR_7686_FREE_PLAN_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7686-free-plan-limits";
 import { IconsGlobal } from "@/components/Common/IconsGlobal";
 import { subscriptionPlansFor, trialComparisonColumns, trialPlanBlurb } from "@/lib/subscriptionPlans";
 import { StartPlanButton } from "@/components/PageComponents/Kanban/HeaderComponents/StartPlanButton";
-import { useFlag } from "@/hooks/useFlag";
 import React from "react";
 
 interface IRowPerkTitle {
@@ -44,9 +42,8 @@ export const TrialsButton = ({teamId}:{teamId:string}) => {
 }
 
 export const PlansTable = ()=>{
-    const planLimits = useFlag(HTPR_7686_FREE_PLAN_LIMITS_FLAG);
     const entitlementFlags = {
-        planLimits,
+        planLimits: true,
         unlimitedBoards: true,
     };
     const columns = trialComparisonColumns(subscriptionPlansFor(entitlementFlags, true, true));

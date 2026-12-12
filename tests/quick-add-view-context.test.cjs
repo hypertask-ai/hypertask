@@ -38,7 +38,7 @@ const conditions = load("src/utils/helperFunctions/Views/FilterHelperFunctions.t
   "@/lib/constants/builtinViews": {},
 });
 
-async function create({ activeFilters = emptyFilters, position = "bottom", view = "appliedView", fail = false, existing = true, sorting = "Manual", error, planToastEnabled = false, visibleSections, cacheSections, boardTasks } = {}) {
+async function create({ activeFilters = emptyFilters, position = "bottom", view = "appliedView", fail = false, existing = true, sorting = "Manual", error, visibleSections, cacheSections, boardTasks } = {}) {
   const project = {
     id: 15, uniqueIdentifier: "HTPR", sorting_mode: sorting, sections: visibleSections ?? [{ sectionId: 7 }],
     project_view: { user_project_views: [{ [view]: { board_filters: activeFilters } }] },
@@ -56,8 +56,6 @@ async function create({ activeFilters = emptyFilters, position = "bottom", view 
   let writtenSections;
   let writtenTasks;
   const hook = load("src/hooks/MultiPages/useAddDeleteTaskInBoards.tsx", {
-    "@/hooks/useFlag": { useFlag: () => planToastEnabled },
-    "@/lib/flags/definitions/htpr-7686-free-plan-limits": { HTPR_7686_FREE_PLAN_LIMITS_FLAG: "htpr-7686-free-plan-limits" },
     "@/lib/planLimitsClient": { planLimitRefusalMessage },
     "@/lib/errors/userError": { notifyError: (_error, { fallback }) => toasts.push(fallback) },
     "@/store": { currentProjectAtom: "project", currentUserAtom: "user", activeSectionAtom: "section", aiChatNewTicketPathAtom: "new-ticket-path" },
@@ -283,19 +281,17 @@ test("failed filtered creation neither inserts a card nor retries without labels
 });
 
 
-test("both inline create branches toast only flagged plan refusals without inserting a card", async () => {
+test("both inline create branches toast only plan refusals without inserting a card", async () => {
   const message = "Free team ticket limit reached. Upgrade to add more.";
   for (const activeFilters of [emptyFilters, filters({ Labels: labels })]) {
-    for (const planToastEnabled of [false, true]) {
-      for (const [status, code] of [[402, "PLAN_LIMIT_REACHED"], [500, "PLAN_LIMIT_REACHED"], [402, "OTHER_ERROR"]]) {
-        const error = { isAxiosError: true, response: { status, data: { code, message } } };
-        const result = await create({ activeFilters, error, planToastEnabled });
-        assert.equal(result.success, planToastEnabled && status === 402 && code === "PLAN_LIMIT_REACHED" ? "plan-limit" : false);
-        assert.equal(result.posts.length, 1);
-        assert.equal(result.inserted, undefined);
-        assert.equal(result.cached.size, 0);
-        assert.deepEqual(result.toasts, planToastEnabled && status === 402 && code === "PLAN_LIMIT_REACHED" ? [message] : []);
-      }
+    for (const [status, code] of [[402, "PLAN_LIMIT_REACHED"], [500, "PLAN_LIMIT_REACHED"], [402, "OTHER_ERROR"]]) {
+      const error = { isAxiosError: true, response: { status, data: { code, message } } };
+      const result = await create({ activeFilters, error });
+      assert.equal(result.success, status === 402 && code === "PLAN_LIMIT_REACHED" ? "plan-limit" : false);
+      assert.equal(result.posts.length, 1);
+      assert.equal(result.inserted, undefined);
+      assert.equal(result.cached.size, 0);
+      assert.deepEqual(result.toasts, status === 402 && code === "PLAN_LIMIT_REACHED" ? [message] : []);
     }
   }
 });

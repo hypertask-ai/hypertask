@@ -39,10 +39,7 @@ async function withButton(fn, backend) {
     isAxiosError: (error) => Boolean(error?.isAxiosError),
   };
   const router = { push: (url) => pushes.push(url), refresh: () => { refreshes++; } };
-  const flagMock = { useFlag: (name) => {
-    if (name === "htpr-7686-free-plan-limits") return false;
-    assert.fail(`unexpected flag ${name}`);
-  }, useFlagReady: () => state.flagReady };
+  const flagMock = { useFlag: (name) => { assert.fail(`unexpected flag ${name}`); }, useFlagReady: () => state.flagReady };
   const buttonModule = load("src/components/PageComponents/Kanban/HeaderComponents/StartPlanButton.tsx", {
     axios, "next/navigation": { useRouter: () => router },
     "@tanstack/react-query": {

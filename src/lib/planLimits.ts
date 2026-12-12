@@ -1,8 +1,6 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import { isFeatureEnabled } from "@/lib/flags";
 import { isPaidTeam } from "@/lib/freeTier";
-import { HTPR_7686_FREE_PLAN_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7686-free-plan-limits";
 import {
   FREE_PLAN_MAX_BOARDS,
   FREE_PLAN_MAX_FILE_BYTES,
@@ -83,7 +81,7 @@ export function planLimitResponse(error: PlanLimitReachedError) {
 }
 
 export async function isPlanLimitsEnabled(actorUserId: number | null): Promise<boolean> {
-  return actorUserId != null && isFeatureEnabled(HTPR_7686_FREE_PLAN_LIMITS_FLAG, actorUserId);
+  return actorUserId != null && Promise.resolve(true);
 }
 
 export function scopeForProject(project: ProjectScopeSource): PlanLimitScope {

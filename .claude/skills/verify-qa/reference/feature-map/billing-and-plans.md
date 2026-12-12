@@ -5,7 +5,7 @@
 - `test-teams-for-every-plan` Test teams for every plan.
 - `start-plan-trial-duration` Start plan trial duration.
 - `free-ticket-admission` Free ticket admission.
-- `free-plan-limits-copy` Production has `htpr-7686-free-plan-limits` on for Everyone. The Plans Free card and the trial comparison list `Up to 2 GB attachment storage per team`. The retired `htpr-7924-free-storage-2gb` key reads true for every account, so the 2 GB cap applies whenever plan limits are on.
+- `free-plan-limits-copy` Free plan limits are permanent; there is no switch. `src/components/Modals/Settings/PlansSection.tsx` sets `planLimits: true` when it builds the Plans Free card, and `src/components/Modals/TrialPlan/TrialPlanComponents.tsx` sets `planLimits: true` for the trial comparison, so both list `Up to 2 GB attachment storage per team`. The retired `htpr-7924-free-storage-2gb` key reads true for every account, so the 2 GB cap applies everywhere.
 - `cancellation-and-failed-payment-admission` Cancellation and failed-payment admission.
 - `free-board-admission` Free board admission.
 - `dedicated-billing-portal` Dedicated billing portal.
@@ -23,7 +23,7 @@
 ## How to get to it (user POV)
 
 - Sign in, open an owned board, then Settings > Team > Billing (`/settings/billing`). A read-only check of this page is: open it, read the `Billing` heading and the `Plan` row, and take a shot. The heading and the `Plan` row show at 1440x900 and at 390x844 alike.
-- Production has `htpr-7686-free-plan-limits` on for Everyone, so the Plans Free card there lists `Up to 2 GB attachment storage per team`. That flag defaults to Owner + QA in code. This preview loads no saved flag rows, so the smoke account keeps that default and `/settings/plans` does not show the storage sentence. The preview proof is `GET /api/flags` answering 200 with `"htpr-7924-free-storage-2gb":true`. That call does not change the page URL, so the expect list stays empty.
+- Free plan limits are permanent, so every environment shows the same Free card. The Plans Free card lists `Up to 2 GB attachment storage per team`. The rollout switch `htpr-7686-free-plan-limits` was retired, so nothing depends on a saved flag row. The proof is `GET /api/flags` answering 200 with `"htpr-7924-free-storage-2gb":true`. That call does not change the page URL, so the expect list stays empty.
 - Plans is its own sidebar entry at `/settings/plans`, not the Manage subscription row. On phone the settings sidebar is hidden, so open `/settings/plans` by URL. `/pricing` is a legacy entry that defaults to Plans. Its `preSelect` query also routes `API Keys` to Bring your own key, `Billing` to Billing, `Members` to Team > Members, and `Settings` to Profile > General.
 - `Manage` on the Manage subscription row and Update under Billing > Payment both open the Stripe customer portal and leave the app, so a read-only check presses neither. The portal card is titled **Payment**
   and its row shows the saved card (`src/components/Modals/Settings/BillingSection.tsx:401-413`).
@@ -180,7 +180,7 @@ Switching the duration flag off must keep historical checkout reconciliation int
 
 Free scopes have no ticket cap. For ticket-admission changes, do not enter checkout or change a plan.
 
-Use an owned Free QA team or personal scope with at least 300 Normal tickets. Create a ticket from the app, Slack, AI chat and MCP/API; read it back after creation. Restore an archived ticket and move a ticket into the scope. Verify attachment limits still reject an over-limit write. Board admission is unlimited while the Free-plan rollout is on (`src/lib/planLimits.ts`; `htpr-7922-unlimited-free-boards` retired in Bulk Sweep 17). Do not populate a customer board or change a switch for a live test. Board and file refusals are covered by `tests/htpr-7686-free-plan-limits.test.cjs`.
+Use an owned Free QA team or personal scope with at least 300 Normal tickets. Create a ticket from the app, Slack, AI chat and MCP/API; read it back after creation. Restore an archived ticket and move a ticket into the scope. Verify attachment limits still reject an over-limit write. Board admission is unlimited, and no switch turns that off (`src/lib/planLimits.ts`, `src/hooks/MultiPages/Tasks/useCreateTaskModalStates.ts`, `src/hooks/MultiPages/useAddDeleteTaskInBoards.tsx`; `htpr-7922-unlimited-free-boards` retired in Bulk Sweep 17). Do not populate a customer board or change a switch for a live test. Board and file refusals are covered by `tests/htpr-7686-free-plan-limits.test.cjs`.
 
 Record the account, scope, existing ticket count, returned ticket identifiers and read-back results. Archive only test tickets created during this run. Slack or AI paths without configured credentials must be recorded as UNREACHABLE, not counted as exercised by a shared-guard unit test.
 
@@ -188,7 +188,7 @@ Record the account, scope, existing ticket count, returned ticket identifiers an
 
 `node --test tests/stripe-subscription-entitlement.test.cjs tests/has-subscription-expiration.test.cjs tests/failed-payment-plan-gate.test.cjs tests/htpr-7686-free-plan-limits.test.cjs tests/seat-billing-concurrency.test.cjs` covers scheduled cancellation retaining Pro, terminal and unpaid events becoming Free, replay, legitimate payment recovery, monthly/yearly updates, retained data, skipped seat billing, and the `htpr-9926-plan-state-guards` (`OWNER_AND_QA`) upgrade rollback and locked expiration guards. These tests exercise the real status policies with persistence/provider boundaries replaced; they do not prove Stripe delivery.
 
-Legacy board admission follows the shared paid-access policy. Active, trialing, past_due, replacement paid subscriptions and explicit comps retain admission. The existing newer Free-plan rollout still bypasses that legacy precheck; do not alter that rollout to manufacture a live test.
+Legacy board admission follows the shared paid-access policy. Active, trialing, past_due, replacement paid subscriptions and explicit comps retain admission. The newer Free-plan limits are permanent, so the legacy precheck no longer runs on any environment; do not reintroduce a switch to manufacture a live test.
 
 Live QA remains read-only: record actual plan snapshots and reload persistence. A full cancellation or failed-payment event needs an authorized Stripe test-mode fixture, never a customer subscription. If unavailable, mark those paths UNREACHABLE and cite the behavioral suite as local evidence, not live proof. QA 985 may also bypass legacy admission through the newer Free-plan rollout; record that limitation explicitly.
 

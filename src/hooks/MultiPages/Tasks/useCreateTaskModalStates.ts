@@ -3,7 +3,6 @@ import {
 } from "./createTaskModalStateHelpers";
 import { describeTaskWriterStreamFailure } from "@/utils/helperFunctions/describeTaskWriterFailure";
 import { PlanLimitRefusal, planLimitRefusalMessage } from "@/lib/planLimitsClient";
-import { HTPR_7686_FREE_PLAN_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7686-free-plan-limits";
 import { notifyError } from "@/lib/errors/userError";
 import { hasHaikuByokProviderFlags } from "@/lib/byokSelectedProviderGate";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
@@ -33,7 +32,6 @@ import createNewTaskGloballyAPIHandler from "@/utils/api/global/apiHelpers/creat
 import { useCallback, useMemo, useRef, useState , useEffect } from "react";
 import { useRecoilState, useSetRecoilState } from "@/lib/state";
 import useAddDeleteTaskInBoards from "../useAddDeleteTaskInBoards";
-import { useFlag } from "@/hooks/useFlag";
 import { usePathname, useRouter } from "next/navigation";
 import useHypertasksRecoilStates from "@/hooks/RecoilRoot/useHypertasksRecoilStates";
 import { shouldShowGuestWriterIntro } from "@/lib/demo/guestBoardBuild";
@@ -72,7 +70,7 @@ import { getJsonWithResponse, postJson, postJsonWithResponse } from "@/lib/httpC
 
 const useCreateTaskModalGlobalStates = () => {
   let showPlanLimitToast = false;
-  if (useFlag(HTPR_7686_FREE_PLAN_LIMITS_FLAG)) showPlanLimitToast = true;
+  showPlanLimitToast = true;
   const [initializeDefaults, setInitializeDefaults] = useState(true);
   const [showAssignModal, setShowAssignModal] = useState<boolean>(false);
   const [showConfirmationModal, setShowConfirmationModal] =

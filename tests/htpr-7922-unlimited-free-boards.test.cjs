@@ -2,10 +2,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
 
-const rollout = "htpr-7686-free-plan-limits";
 const actor = { actorUserId: 985, entryPoint: "test.unlimited-boards" };
 
-function fixture({ planLimits = true, personal = false } = {}) {
+function fixture({ personal = false } = {}) {
   const boards = [1, 2].map((id) => ({ id, ownerId: 985, teamId: personal ? null : "free-team", status: "Normal" }));
   const effects = [];
   const db = {
@@ -32,7 +31,6 @@ function fixture({ planLimits = true, personal = false } = {}) {
   const stubs = {
     "@/lib/prisma": { default: db },
     "@/lib/freeTier": { isPaidTeam: async () => false },
-    "@/lib/flags": { isFeatureEnabled: async (key) => key === rollout && planLimits },
   };
   const policy = load("src/lib/planLimits.ts", stubs);
   const quota = load("src/utils/controllers/projects/boardQuota.ts", { ...stubs, "@/lib/planLimits": policy });
@@ -80,18 +78,6 @@ test("unlimited boards preserve ticket and attachment refusals", async () => {
   await assert.rejects(h.policy.assertTicketRoom(h.db, scope, 1, actor), { code: "PLAN_LIMIT_REACHED", limit: "tickets", max: 250 });
   await assert.rejects(h.policy.assertFileSizeForProject(1, 26 * 1024 * 1024, actor), { code: "PLAN_LIMIT_REACHED", limit: "file_size", max: 25 * 1024 * 1024 });
   await assert.doesNotReject(h.policy.assertFileSizeForProject(1, 25 * 1024 * 1024, actor));
-});
-
-test("the legacy three-board boundary stays active when plan limits are off", async () => {
-  const h = fixture({ planLimits: false });
-  const legacy = load("src/utils/controllers/projects/boardQuota.ts", {
-    "@/lib/prisma": { default: { ...h.db, team: { findMany: async () => [] } } },
-    "@/lib/flags": { isFeatureEnabled: async () => false },
-    "@/lib/planLimits": h.policy,
-  });
-  assert.equal(await legacy.isBoardLimitReached(985), false);
-  h.boards.push({ id: 3, ownerId: 985, status: "Normal" });
-  await assert.rejects(legacy.assertBoardQuota(985), { name: "BoardLimitReachedError" });
 });
 
 test("Free plan copy matches admission without changing other limits or paid plans", () => {
