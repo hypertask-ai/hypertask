@@ -176,6 +176,15 @@ async function createStarterBoard(tx: Prisma.TransactionClient, ownerId: number,
 
 type BoardChoice = { projectId?: number; agentName?: string };
 
+export async function devicePairingTeamScope(ownerId: number, teamId: string, tx: Pick<typeof prisma, "team">) {
+  if (!await isFeatureEnabled(HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG, ownerId)) {
+    const grant = await getManagementKeyTeam(ownerId, teamId, tx);
+    if (!grant) throw new DevicePairingError("access_denied", 403);
+    return { teamId: grant.id, accessBinding: grant.accessBinding };
+  }
+  return null;
+}
+
 export async function approveDevicePairing(ownerId: number, browserSecret: string | null, flowId: string, choice: BoardChoice = {}) {
   const existing = browserSecret === null ? await requestedDevicePairing(ownerId, flowId) : await ownedDevicePairing(ownerId, browserSecret, flowId);
   assertUnexpired(existing, new Date());
@@ -200,13 +209,7 @@ export async function approveDevicePairing(ownerId: number, browserSecret: strin
     const { board, team, analyticsKey } = chosen?.teamId
       ? { board: chosen, team: { id: chosen.teamId }, analyticsKey: null }
       : await createStarterBoard(tx, ownerId, user.stripe_customer_id);
-    let teamScope: { teamId: string; accessBinding: string } | null = null;
-    if (await isFeatureEnabled(HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG, ownerId)) teamScope = null;
-    else {
-      const grant = await getManagementKeyTeam(ownerId, team.id, tx as unknown as Pick<typeof prisma, "team">);
-      if (!grant) throw new DevicePairingError("access_denied", 403);
-      teamScope = { teamId: grant.id, accessBinding: grant.accessBinding };
-    }
+    const teamScope = await devicePairingTeamScope(ownerId, team.id, tx as unknown as Pick<typeof prisma, "team">);
     const agent = await tx.agent.create({
       data: {
         devicePairingId: flowId, userId: ownerId, displayName: agentName, permissions: { role: "write" },

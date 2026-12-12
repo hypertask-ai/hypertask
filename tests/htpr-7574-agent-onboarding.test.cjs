@@ -15,6 +15,7 @@ function load(relativePath, mocks = {}) {
     "next/server": nextServer,
     "@/lib/auth/crossTeamContext": { crossTeamRequestFence: () => null },
     "@/lib/agents/crossTeam": { crossTeamAgentsEnabled: async () => false },
+    "@/lib/flags": { isFeatureEnabled: async () => false },
     "@/lib/mcp/agents/selfJoin": { allowAgentSelfJoin: async () => ({ ok: false, projectId: 15 }) },
     ...mocks,
   }, { cache: new Map() });

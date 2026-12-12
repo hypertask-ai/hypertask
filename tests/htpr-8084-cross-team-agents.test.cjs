@@ -140,6 +140,7 @@ function harness(options = {}) {
   const mocks = {
     '@/lib/prisma': { default: prisma },
     '@/lib/agents/crossTeam': flags,
+    '@/lib/flags': { isFeatureEnabled: async () => false },
     '@/lib/agents/publicAgent': { publicAgentSelect: { id: true } },
     '@/lib/agents/visibility': {},
     '@/lib/agents/runtimeState': {},

@@ -4,7 +4,7 @@ const { NextRequest } = require("next/server");
 const { load } = require("./task-route-loader.cjs");
 
 const OWNER = 6, OTHER_OWNER = 7;
-const FLAG = "htpr-10265-agent-self-join", LEGACY_FLAG = "htpr-9625-agents-join-boards";
+const FLAG = "htpr-10265-agent-self-join", LEGACY_FLAG = "htpr-9625-agents-join-boards", DEVICE_UNPIN_FLAG = "htpr-10287-device-login-unpin";
 const FRESH = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", TEAM_A_AGENT = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const PINNED = "cccccccc-cccc-4ccc-8ccc-cccccccccccc", FOREIGN = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 
@@ -33,7 +33,7 @@ function harness({ expanded = false, legacy = false, actingAgentId = null } = {}
     id, userId: OWNER, displayName: `agent ${id.slice(0, 4)}`, permissions: { role: "admin" }, revokedAt: null, archivedAt: null, boardHomeTeamId: null,
     credentialTeamId: null, credentialTeamAccessBinding: null, crossTeamHomeTeamId: null, crossTeamAccessGranted: false, ...overrides,
   });
-  const state = { expanded, legacy, actingAgentId, teamScope: null, access: [],
+  const state = { expanded, legacy, deviceUnpin: false, actingAgentId, teamScope: null, access: [],
     teams: { "team-a": { id: "team-a", googleAccount: { userId: OWNER }, members: [] }, "team-b": { id: "team-b", googleAccount: { userId: OWNER }, members: [] }, "team-c": { id: "team-c", googleAccount: { userId: OTHER_OWNER }, members: [] } },
     projects: [project(1, "team-a"), project(15, "team-a"), project(20, "team-b"), project(30, "team-c", OTHER_OWNER), project(31, "team-a", OTHER_OWNER), project(32, "team-a", OTHER_OWNER), project(40, null), project(41, "team-a", OWNER, "Archive")],
     agents: [agent(FRESH), agent(TEAM_A_AGENT, { boardHomeTeamId: "team-a" }), agent(PINNED, { boardHomeTeamId: "team-a", credentialTeamId: "team-a" }), agent(FOREIGN, { userId: OTHER_OWNER, boardHomeTeamId: "team-c" })],
@@ -54,7 +54,7 @@ function harness({ expanded = false, legacy = false, actingAgentId = null } = {}
     },
     $transaction: async (run, settings) => { assert.deepEqual(settings, { isolationLevel: "Serializable" }); return run(prisma); },
   };
-  const flags = { isFeatureEnabled: async (key) => { if (key === FLAG) return state.expanded; assert.equal(key, LEGACY_FLAG); return state.legacy; } };
+  const flags = { isFeatureEnabled: async (key) => { if (key === FLAG) return state.expanded; if (key === DEVICE_UNPIN_FLAG) return state.deviceUnpin; assert.equal(key, LEGACY_FLAG); return state.legacy; } };
   const validateProjectAccess = async (projectId, userId, agentId, teamScope) => {
     state.access.push({ projectId, userId, agentId: agentId ?? null });
     const self = agentId ? { members: { some: { agentId, status: "Accepted", agent: { userId, revokedAt: null } } } } : { OR: [{ ownerId: userId }, { members: { some: { userId, agentId: null } } }] };

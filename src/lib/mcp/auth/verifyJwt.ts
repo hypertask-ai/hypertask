@@ -6,7 +6,6 @@ import createLog from '@/utils/controllers/logs/createLog';
 import { LogType, Prisma, Status } from '@prisma/client';
 import { isOAuthAccessTokenPayload, JWT_LEGACY_OAUTH_AUDIENCE, JWT_OAUTH_AUDIENCE, JWT_OAUTH_ISSUER, oauthClientIdFromPayload, OAUTH_CLIENT_ID_CLAIM, oauthLegacyRevocationJti } from '@/lib/mcp/oauthTokenContract';
 import { HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG, isFeatureEnabled } from '@/lib/flags';
-import { HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG } from '@/lib/flags/definitions/htpr-10287-device-login-unpin';
 import { agentWithinTeamWhere, getManagementKeyTeam } from '@/lib/mcp/managementKeyTeamScope';
 import type { AgentRole, AgentScopes } from '@/lib/mcp/agents/scopes';
 import type { AgentTokenTeamScope, McpAuthContext, ValidateMcpAuthOptions } from './types';
@@ -361,7 +360,10 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
         teamScope = { teamId: team.id, accessBinding: team.accessBinding }
       }
       let deviceUnpinEnabled = false
-      if (agentTeamId && await isFeatureEnabled(HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG, user.id)) deviceUnpinEnabled = true
+      if (agentTeamId) {
+        const { HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG } = await import('@/lib/flags/definitions/htpr-10287-device-login-unpin')
+        if (await isFeatureEnabled(HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG, user.id)) deviceUnpinEnabled = true
+      }
       const agent = await timeDbRead(options, () => prisma.agent.findFirst({
         where: {
           id: rawAgentId,

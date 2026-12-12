@@ -9,6 +9,7 @@ const { AgentBoardUpdateError, parseAgentBoardUpdateBody, updateOwnedAgentBoards
   typeof import('../src/lib/mcp/agents/updateBoards') = require('./task-route-loader.cjs').load(
     'src/lib/mcp/agents/updateBoards.ts', {
       '@/lib/agents/crossTeam': { crossTeamAgentsEnabled: async () => false },
+      '@/lib/flags': { isFeatureEnabled: async () => false },
       '@/lib/auth/agentScope': require('./helpers/agent-board-scope.cjs').enforcedScope,
     },
   )
@@ -25,6 +26,8 @@ function fakeDatabase(
     archivedAt: null,
     credentialTeamId: null,
     credentialTeamAccessBinding: null,
+    devicePairingId: null,
+    issuedDevicePairing: null,
     boardHomeTeamId: null,
     crossTeamHomeTeamId: null,
     crossTeamAccessGranted: false,
