@@ -18,6 +18,7 @@ function loadLayout(board, inbox = null, overrides = {}) {
     "@/lib/fonts/inter": { inter: font },
     "@/lib/fonts/newsreader": { newsreader: font },
     "@/lib/fonts/ibmPlexSans": { ibmPlexSans: font },
+    "@/lib/flags": { isFeatureEnabled: async () => false },
     "@/lib/themeVisibilityServer": { readThemeVisibility: async () => ({ restore: false, loaded: true }) },
     "@/lib/themePreferences": { availableThemePreference: x => x, normalizeThemePreference: x => x, resolveInitialThemeColor: () => "#fff", resolveThemePreference: () => "porcelain", resolvedThemeDomMetadata: { porcelain: { classes: ["light", "porcelain"], themeColor: "#ffffff" } } },
     "@/lib/themeBootScript": { buildThemeBootScript: () => "" },
