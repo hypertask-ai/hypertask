@@ -292,7 +292,7 @@ export function useAiChatState(parallelChatsEnabled = false, windowScope?: AiCha
     currentUser?.id ?? "anonymous",
     manualDockedChat ? "manual" : taskId ?? "no-task",
     ...(ticketScopeSelected ? ["ticket-scope"] : []),
-    ...(sessionPagingEnabled ? ["htpr-6971-chat-history-paging"] : []),
+    ...(sessionPagingEnabled ? ["chat-history-paging"] : []),
     ...(navigationKey ? [navigationKey] : []),
   ].join(":");
   const setupContextRef = useRef(sessionContextKey);

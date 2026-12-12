@@ -3,7 +3,7 @@ import prisma from "@/lib/prisma";
 
 const boardSelect = { id: true, team: { select: { id: true, title: true } } } as const;
 
-export async function resolveLoginBoard(userId: number, previousBoard?: string | null) {
+export async function resolveLoginBoard(userId: number, previousBoard?: string | null): Promise<{ id: number; team: { id: number; title: string } | null } | null | undefined> {
   if (!await isFeatureEnabled(HTPR_7035_DEMO_LOGIN_OWN_BOARD_FLAG, userId).catch(() => false)) {
     return undefined;
   }
