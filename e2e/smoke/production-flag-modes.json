@@ -25,7 +25,6 @@
     "htpr-7553-email-straight-board": "OWNER_AND_QA",
     "htpr-7582-agent-access-request": "OFF",
     "htpr-7622-ai-settings": "OWNER_AND_QA",
-    "htpr-7627-ticket-first-screen": "EVERYONE",
     "htpr-7663-scoped-agent-skills": "OWNER_AND_QA",
     "htpr-7686-free-plan-limits": "EVERYONE",
     "htpr-7689-prompt-caching": "EVERYONE",

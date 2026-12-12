@@ -86,7 +86,7 @@ test("rule F keeps the awaited argument of a folded conditional return", async (
 test("folds every layout flag still declared in the real layoutFlags module", async (t) => {
   const file = "src/lib/firstScreen/layoutFlags.ts", absolute = path.join(root, file), retired = [];
   if (!fs.existsSync(absolute)) return t.skip("module removed");
-  const keys = ["htpr-7627-ticket-first-screen", "htpr-7978-ai-chip-events"];
+  const keys = ["htpr-7978-ai-chip-events"];
   let current = fs.readFileSync(absolute, "utf8");
   for (const key of keys) {
     const definition = path.join(root, `src/lib/flags/definitions/${key}.ts`);

@@ -4,7 +4,6 @@ const { loadModule } = require('./helpers/loadModule.cjs');
 const { definitions } = require('./helpers/flag-files.cjs');
 
 const keys = {
-  ticketShellEnabled: 'htpr-7627-ticket-first-screen',
   chipEventsFlag: 'htpr-7978-ai-chip-events',
   roundedEnabled: 'htpr-7328-rounded-theme',
   graphite2Enabled: 'htpr-8054-graphite-2',
@@ -46,6 +45,7 @@ function fixture() {
     async serial(userId, isMobile) {
       const result = {};
       for (const [name, key] of Object.entries(keys)) result[name] = await flags.isFeatureEnabled(key, userId ?? -1);
+      result.ticketShellEnabled = true;
       result.phoneZoom = isMobile;
       result.sidebarFirstPaint = userId !== null;
       result.flagReaderSubscribe = true;
@@ -113,7 +113,7 @@ test('sidebar children follow their own flags and theme restore still gates visi
 });
 
 test('RootLayout batches behind its flag and keeps serial lookups when the flag is off', async () => {
-  for (const batch of [true, false]) for (const scenario of ['shell', 'board', 'inbox', 'first-visit', 'rsc', 'anonymous', 'shell-off']) {
+  for (const batch of [true, false]) for (const scenario of ['shell', 'board', 'inbox', 'first-visit', 'rsc', 'anonymous']) {
     const label = `${scenario} batch ${batch}`;
     const shell = { flags: { accountId: 985, values: {} } };
     const document = { flags: shell.flags, display: { isMobile: false } };
@@ -141,27 +141,27 @@ test('RootLayout batches behind its flag and keeps serial lookups when the flag 
         assert.equal(id, scenario === 'anonymous' ? -1 : 985);
         if (key === 'htpr-9919-batch-layout-flags') return batch;
         assert.equal(batch, false, `unexpected serial lookup ${key}`);
-        return key === keys.ticketShellEnabled ? scenario !== 'shell-off' : false;
+        return false;
       } },
       '@/lib/themeVisibilityServer': { readThemeVisibility: async () => ({ loaded: true, restore: false }) },
       '@/lib/firstScreen/serverBoardDocument': { getServerBoardDocument: async () => scenario === 'board' ? document : null },
       '@/lib/firstScreen/serverInboxDocument': { getServerInboxDocument: async () => scenario === 'inbox' ? document : null },
-      '@/lib/firstScreen/serverTicketShell': { getServerTicketShell: async () => { shellReads++; return ['shell', 'shell-off'].includes(scenario) ? shell : null; } },
+      '@/lib/firstScreen/serverTicketShell': { getServerTicketShell: async () => { shellReads++; return scenario === 'shell' ? shell : null; } },
       '@/lib/firstScreen/serverFlags': { getFirstVisitFlagSeed: async id => { seedReads++; assert.equal(id, 985); return shell.flags; } },
       '@/lib/firstScreen/layoutFlags': { resolveLayoutFlags: async (id, mobile, candidates) => {
         assert.equal(batch, true, label);
         assert.equal(id, scenario === 'anonymous' ? null : 985);
         assert.equal(mobile, true);
-        assert.equal(candidates[2], ['shell', 'shell-off'].includes(scenario) ? shell : null);
-        return { ticketShellEnabled: scenario !== 'shell-off', firstVisitFlagSeedFlag: id !== null, visibility: { loaded: true, restore: false } };
+        assert.equal(candidates[2], scenario === 'shell' ? shell : null);
+        return { ticketShellEnabled: true, firstVisitFlagSeedFlag: id !== null, visibility: { loaded: true, restore: false } };
       } },
     });
     const html = await RootLayout({ children: null });
     const provider = html.props.children[1].props.children.find(node => node?.type === Provider);
-    assert.equal(shellReads, batch || scenario === 'shell-off' ? 1 : 2, label);
+    assert.equal(shellReads, batch ? 1 : 2, label);
     assert.equal(provider.props.shellSeed, scenario === 'shell' ? shell : null, label);
     assert.equal(provider.props.firstScreen, ['board', 'inbox'].includes(scenario) ? document : null, label);
-    const shouldSeed = ['first-visit', 'shell-off'].includes(scenario);
+    const shouldSeed = scenario === 'first-visit';
     assert.equal(seedReads, shouldSeed ? 1 : 0, label);
     assert.equal(provider.props.flagSeed, shouldSeed ? shell.flags : null, label);
   }
