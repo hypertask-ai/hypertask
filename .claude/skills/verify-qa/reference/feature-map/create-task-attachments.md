@@ -4,7 +4,7 @@
 
 - `mobile-dictated-task-writer-save` Mobile dictated Task Writer save.
 - `new-task-keyboard-handoff` New Task keyboard handoff.
-- `free-file-25mb` Free plan limits are permanent; there is no switch. A Free scope may attach a file up to 25 MB. `POST /api/tasks/uploadFinalize` refuses a larger file with HTTP 402, code `PLAN_LIMIT_REACHED`, and `Files on the Free plan can be up to 25 MB. Upgrade to upload bigger files.` A file of 25 MB or smaller skips this check. A paid scope is not refused here. Plans copy says `Up to 25 MB each on tickets and comments`. `src/components/Common/AttachmentsUpload/SingleFileInputPreview.tsx` and `src/hooks/Task Detail/CommentAndDescriptionHooks/useSaveContent.ts` always toast that server sentence.
+- `free-file-25mb` Free plan limits are permanent; there is no switch. A Free scope may attach a file up to 25 MB. `POST /api/tasks/uploadFinalize` refuses a larger file with HTTP 402, code `PLAN_LIMIT_REACHED`, and `Files on the Free plan can be up to 25 MB. Upgrade to upload bigger files.` A file of 25 MB or smaller skips this check. A paid scope is not refused here. Plans copy says `Up to 25 MB each on tickets and comments`. `src/components/Common/AttachmentsUpload/SingleFileInputPreview.tsx` and the save-content hook always toast that server sentence.
 - `free-storage-2gb` Free plan limits are permanent; there is no switch. A Free scope that would pass 2 GB of stored attachments is refused by the same finalize call with HTTP 402, code `PLAN_LIMIT_REACHED`, and `Your team has used its 2 GB of free storage. Upgrade to Pro to upload more.` A paid scope is not refused. Plans copy adds `Up to 2 GB attachment storage per team`. `src/lib/planLimits.ts` runs this cap for every Free scope.
 
 ## How to get to it (user POV)
