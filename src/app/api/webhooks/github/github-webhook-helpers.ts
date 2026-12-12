@@ -98,8 +98,8 @@ export async function closedUnmergedTargetSection(input: {
     });
   } catch (error) {
     console.warn(
-      `[GitHub webhook] Could not resolve the review column of task ${input.taskId}.`,
-      error,
+      "[GitHub webhook] Could not resolve the review column of a task.",
+      { taskId: input.taskId, error },
     );
     return null;
   }
