@@ -1194,16 +1194,16 @@ test('thirty titles load per page and messages load only for the displayed conve
 
 test('board lookup never picks a ticket conversation from a map, scoped lookup or empty reuse', async () => {
   const rows = [session(9, { taskId: 91, projectId: 4, messages: [] }), session(1, { projectId: 4 })];
-  await withHistory({ rows, boardMap: { 4: id(9) }, page: (options) => {
-    const visible = options.projectId ? [rows[0], rows[1]] : rows.slice(0, 1);
-    return response({ success: true, sessions: visible.map(({ messages, ...row }) => ({ ...row, hasMessages: messages.length > 0 })), nextCursor: null });
-  } }, async ({ resolver, history, requests, flush, mapChanges }) => {
+  await withHistory({ rows, boardMap: { 4: id(9) }, page: () => response({
+    success: true, sessions: rows.map(({ messages, ...row }) => ({ ...row, hasMessages: messages.length > 0 })), nextCursor: null,
+  }) }, async ({ resolver, history, requests, flush, mapChanges }) => {
     let target;
     await React.act(async () => { target = await resolver().ensureSessionForCurrentBoard(); }); await flush();
     assert.equal(target.id, id(1));
     assert.equal(target.taskId, null);
     assert.equal(history().currentSession.id, id(1));
     assert.deepEqual(mapChanges, [{}]);
+    assert.equal(requests.some(([type, options]) => type === 'page' && options.projectId === 4), true);
     assert.equal(requests.some(([type]) => type === 'create'), false);
   });
   await withHistory({ rows: [session(9, { taskId: 91, messages: [] })], boardMap: {} }, async ({ resolver, history, requests }) => {

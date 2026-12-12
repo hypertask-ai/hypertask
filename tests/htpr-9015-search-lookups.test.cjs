@@ -95,6 +95,7 @@ const writer = loadModule("src/app/api/ai/_lib/taskWriterRun.ts", {
   "@/app/api/ai/_lib/taskWriterBoardResearch": {
     TASK_WRITER_BOARD_RESEARCH_WEB_RULES: "rules", TASK_WRITER_RELATED_CANDIDATE_LIMIT: 8, TASK_WRITER_STYLE_EXAMPLE_LIMIT: 3,
     buildTaskWriterRetrievalQuery: ({ prompt }) => prompt,
+    taskWriterCandidateUrl: () => "",
     formatRelatedTicketCandidates: (found) => `candidates:${found.map((row) => row.id).join(",")}`,
     formatBoardVocabulary: () => "", formatStyleExamples: () => "",
   },
