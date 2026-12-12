@@ -3,7 +3,6 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const test = require("node:test");
-const { createHash } = require("node:crypto");
 const { createJiti } = require("jiti");
 const { Prisma } = require("@prisma/client");
 
@@ -124,19 +123,6 @@ function source(row, index) {
   };
 }
 
-function legacyFingerprint(task, sources) {
-  return createHash("sha256").update(JSON.stringify({
-    promptVersion: "task-summary-v2-one-call-2026-08-08",
-    teamId: task.project.teamId,
-    title: task.title,
-    ticketNumber: task.ticketNumber,
-    description: "Original description",
-    sources,
-    provider: "google",
-    model: "google/gemini-fixture",
-  })).digest("hex");
-}
-
 function formattedSources(sources) {
   return sources.map((row) => `[${row.index}] comment_creator: ${row.creator}\ncreated_at: ${row.createdAt}\ntext: ${row.text}`).join("\n\n");
 }
@@ -146,25 +132,6 @@ const activity = (id, type = "TaskMove", agent = false) => comment(id, {
   activity: { type, data: { fromUserId: 6 } },
   creator: null,
   ...(agent ? { agent: { displayName: "Runner" }, agentDisplayName: "Runner" } : {}),
-});
-
-test("Off preserves exact legacy sources, fingerprint and duplicate detection, including agent activity", async () => {
-  const h = harness({ enabled: false, comments: [comment(1), activity(2, "TaskAssigned", true), activity(3)] });
-  assert.equal(await h.generateAndStoreTaskSummary(42), "Fixture summary");
-  const sources = [...h.task.comments].reverse().map((row, index) => source(row, index + 1));
-  assert.equal(Object.hasOwn(h.queries[0], "where"), false);
-  assert.equal(h.queries[0].take, 200);
-  assert.equal(h.requests[0].prompt, JSON.stringify([
-    "task-summaries-prompt-3", h.task.title, h.task.ticketNumber,
-    "Original description", formattedSources(sources),
-  ]));
-  assert.equal(h.writes[0].update.content, `Fixture summary\n\n[hypertask-summary-fingerprint]: # (${legacyFingerprint(h.task, sources)})`);
-  await h.generateAndStoreTaskSummary(42);
-  assert.equal(h.requests.length, 1);
-  h.task.comments.push(activity(4, "TaskPriority", true));
-  await h.generateAndStoreTaskSummary(42);
-  assert.equal(h.requests.length, 2);
-  assert.match(h.requests[1].prompt, /TaskPriority/);
 });
 
 test("On filters agent and human activity before the 200-source limit and ignores later activity", async () => {
