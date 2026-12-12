@@ -120,6 +120,24 @@ function quotedLinesToBlockquote(value: string): string {
 
 const BARE_PARAGRAPH = /<p>([^<]*(?:<br\s*\/?>[^<]*)*)<\/p>/y
 const PARAGRAPH_GAP = /\s*/y
+const BARE_PARAGRAPH_BREAK = /<br\s*\/?>/g
+const HTML_ENTITY_DECODES: Array<[RegExp, string]> = [
+  [/&lt;/gi, '<'],
+  [/&gt;/gi, '>'],
+  [/&quot;/gi, '"'],
+  [/&apos;/gi, "'"],
+  [/&#39;/g, "'"],
+  [/&#x27;/gi, "'"],
+  [/&amp;/gi, '&'],
+]
+
+function decodeHtmlEntities(value: string): string {
+  let decoded = value
+  for (const [pattern, replacement] of HTML_ENTITY_DECODES) {
+    decoded = decoded.replace(pattern, replacement)
+  }
+  return decoded
+}
 
 function unwrapBareParagraphs(value: string): string | null {
   const trimmed = value.trim()
@@ -131,7 +149,9 @@ function unwrapBareParagraphs(value: string): string | null {
     BARE_PARAGRAPH.lastIndex = position
     const paragraph = BARE_PARAGRAPH.exec(trimmed)
     if (!paragraph) return null
-    paragraphs.push(paragraph[1].replace(/<br\s*\/?>/g, '\n'))
+    paragraphs.push(
+      decodeHtmlEntities(paragraph[1].replace(BARE_PARAGRAPH_BREAK, '  \n'))
+    )
     PARAGRAPH_GAP.lastIndex = BARE_PARAGRAPH.lastIndex
     PARAGRAPH_GAP.exec(trimmed)
     position = PARAGRAPH_GAP.lastIndex

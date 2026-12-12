@@ -53,3 +53,32 @@ test("explicit html content type keeps markdown literal", () => {
     "<p>**literal**</p>"
   );
 });
+
+test("explicit HTML line breaks survive unwrapping as hard breaks", () => {
+  const html = formatRichTextInput(
+    "<p>**Status**<br>First line<br/>Second line<br />Third line</p>"
+  );
+
+  assert.ok(html.includes("<strong>Status</strong>"), html);
+  assert.equal((html.match(/<br\s*\/?>/g) || []).length, 3, html);
+  assert.ok(
+    html.includes("<br>First line<br>Second line<br>Third line") ||
+      html.includes("<br>\nFirst line<br>\nSecond line<br>\nThird line"),
+    html
+  );
+});
+
+test("HTML entities in a wrapped paragraph are decoded once", () => {
+  const html = formatRichTextInput("<p>`a &amp; b`</p>");
+
+  assert.ok(html.includes("<code>a &amp; b</code>"), html);
+  assert.ok(!html.includes("&amp;amp;"), html);
+  assert.ok(!html.includes("a & b"), html);
+});
+
+test("entity decoding does not double decode nested escapes", () => {
+  const html = formatRichTextInput("<p>`a &amp;lt; b`</p>");
+
+  assert.ok(html.includes("a &amp;lt; b"), html);
+  assert.ok(!html.includes("a &amp;amp;lt; b"), html);
+});
