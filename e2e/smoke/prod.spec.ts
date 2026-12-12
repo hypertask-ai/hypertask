@@ -489,10 +489,10 @@ test('agent onboarding lifecycle creates a clean-room agent, joins a board, refu
     })
     const joinedText = await joined.text()
     if (selfJoinEnabled) {
-      expect(joined.status, `self-join is on for this user but answered ${joined.status()}: ${joinedText.slice(0, 300)}`).toBe(200)
+      expect(joined.status, `self-join is on for this user but answered ${joined.status}: ${joinedText.slice(0, 300)}`).toBe(200)
       expect((JSON.parse(joinedText) as { success?: boolean }).success).toBe(true)
     } else {
-      expect(joined.status, `self-join is off for this user but answered ${joined.status()}: ${joinedText.slice(0, 300)}`).toBe(403)
+      expect(joined.status, `self-join is off for this user but answered ${joined.status}: ${joinedText.slice(0, 300)}`).toBe(403)
     }
   } finally {
     const deleted = await request.delete(`/api/agents/${agent.id}`)
