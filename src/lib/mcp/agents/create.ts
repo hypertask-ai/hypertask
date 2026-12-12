@@ -30,6 +30,18 @@ type CreateAgentBody = {
   role?: unknown
 }
 
+const AGENT_CREATE_REFUSAL = {
+  success: false,
+  error: 'Agents cannot create other agents',
+  command: 'hypertask login --name "<agent-name>"',
+  recoveryUrl: 'https://app.hypertask.ai/agents',
+  message: 'Run `hypertask login --name "<agent-name>"` for one-click owner browser approval, or create the agent with an owner login or --management-key.',
+}
+
+function agentCreateRefusal() {
+  return NextResponse.json(AGENT_CREATE_REFUSAL, { status: 403 })
+}
+
 function fieldError(
   code: 'invalid_field' | 'missing_field',
   field: string,
@@ -51,6 +63,10 @@ export async function handleCreateAgentRequest(
     ? await validateManagementOrSessionAuth(request, 'write')
     : await validateMcpAuth(request, { deferManagementPermissionCheck: true })
   if (!ctx) {
+    const agentCaller = authMode === 'management'
+      ? await validateMcpAuth(request, { deferManagementPermissionCheck: true })
+      : null
+    if (agentCaller?.agentId) return agentCreateRefusal()
     return NextResponse.json(
       {
         success: false,
@@ -59,12 +75,7 @@ export async function handleCreateAgentRequest(
       { status: 401 }
     )
   }
-  if (ctx.agentId) {
-    return NextResponse.json(
-      { success: false, error: 'Agents cannot create other agents' },
-      { status: 403 }
-    )
-  }
+  if (ctx.agentId) return agentCreateRefusal()
   if (
     ctx.management &&
     !hasManagementWritePermission(ctx.management.permissions)
