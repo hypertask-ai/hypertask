@@ -1,14 +1,13 @@
 import "server-only";
 import { featureFlagsForUser, RETIRED_FEATURE_FLAG_KEYS } from "@/lib/flags";
 import {
-  HTPR_7978_AI_CHIP_EVENTS_FLAG, HTPR_7328_ROUNDED_THEME_FLAG, HTPR_7627_TICKET_FIRST_SCREEN_FLAG,
+  HTPR_7978_AI_CHIP_EVENTS_FLAG, HTPR_7328_ROUNDED_THEME_FLAG,
 } from "@/lib/flags/keys";
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
 import { HTPR_8710_RESTORE_THEMES_FLAG, themeFlagKeys } from "@/lib/themeFlags";
 import type { FirstScreenFlags } from "./contract";
 
 const layoutFlagKeys = {
-  ticketShellEnabled: HTPR_7627_TICKET_FIRST_SCREEN_FLAG,
   chipEventsFlag: HTPR_7978_AI_CHIP_EVENTS_FLAG,
   roundedEnabled: HTPR_7328_ROUNDED_THEME_FLAG,
   graphite2Enabled: HTPR_8054_GRAPHITE_2_FLAG,
@@ -31,7 +30,7 @@ export async function resolveLayoutFlags(
 
   return {
     phoneZoom: isMobile,
-    ticketShellEnabled: enabled(layoutFlagKeys.ticketShellEnabled),
+    ticketShellEnabled: true,
     chipEventsFlag: enabled(layoutFlagKeys.chipEventsFlag),
     sidebarFirstPaint,
     keepAiChatClosed: sidebarFirstPaint,

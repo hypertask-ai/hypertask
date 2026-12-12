@@ -19,7 +19,7 @@ import authConfig from "@/lib/configs/auth.config";
 import { DIV_ID_CONSTANTS } from "@/lib/configs/general.config";
 import { inter } from "@/lib/fonts/inter";
 import { newsreader } from "@/lib/fonts/newsreader";
-import { HTPR_7978_AI_CHIP_EVENTS_FLAG, HTPR_7328_ROUNDED_THEME_FLAG, HTPR_7627_TICKET_FIRST_SCREEN_FLAG } from "@/lib/flags/keys";
+import { HTPR_7978_AI_CHIP_EVENTS_FLAG, HTPR_7328_ROUNDED_THEME_FLAG } from "@/lib/flags/keys";
 import { isFeatureEnabled } from "@/lib/flags";
 import { ibmPlexSans } from "@/lib/fonts/ibmPlexSans";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
@@ -78,7 +78,7 @@ export default async function RootLayout(
     ? await resolveLayoutFlags(analyticsSession?.id ?? null, device.isMobile, [boardDocument, inboxDocument, ticketShellCandidate])
     : null;
   const phoneZoom = batched ? batched.phoneZoom : device.isMobile;
-  const ticketShellEnabled = batched ? batched.ticketShellEnabled : await isFeatureEnabled(HTPR_7627_TICKET_FIRST_SCREEN_FLAG, analyticsSession?.id ?? -1);
+  const ticketShellEnabled = batched ? batched.ticketShellEnabled : true;
   const shellSeed = !ticketShellEnabled ? null : batched ? ticketShellCandidate : await getServerTicketShell();
   const firstScreen = boardDocument ?? inboxDocument;
   let flagSeed: FirstScreenFlags | null = null;

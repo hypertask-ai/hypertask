@@ -14,7 +14,7 @@
 - `ticket-chat-reminder` Above the comments the viewer sees You chatted about this ticket and Only you see this, then that viewer's three newest chats on this ticket that already have messages (flag retired; always on). A row opens the AI sidebar and resumes that chat.
 - `cached-static-first` A cached ticket paints the saved description before the rich editor loads, then mounts the editor after paint. A warm editor keeps the immediate path (flag retired; always on). The paint path is `src/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/DescriptonBody.tsx` and `src/components/RTE/TaskDetailEditorPanels.tsx`, and the route wrapper that settles the editor is `src/app/detail/[...slug]/useTaskDetailInitialScroll.tsx`.
 - `inline-agent-images` With `htpr-7514-inline-agent-images` on (Everyone), an agent image write embeds the image in the description or comment. Attachment only, link only, or inline_images false keeps the file or link.
-- `ticket-first-screen` With `htpr-7627-ticket-first-screen` on (Owner + QA), a full ticket page seeds that account's flags and board display preferences into the HTML before the first client render. An RSC request or a missing display cookie skips the seed.
+- `ticket-first-screen` A full ticket page seeds that account's flags and board display preferences into the HTML before the first client render. An RSC request or a missing display cookie skips the seed (flag retired in HTPR-9261; always on). The seed is read in `src/lib/firstScreen/serverTicketShell.ts` and validated in `src/lib/firstScreen/ticketShell.ts`.
 - `summary-on-view` With `htpr-7848-summary-on-view` on (Owner + QA), a ticket change only marks the AI summary out of date. Opening the ticket schedules one refresh, at most once a minute, five seconds later. Stripe checkout marks that team's tickets out of date instead of generating summaries. Off keeps the scheduled runs.
 - `empty-field-labels` An empty Due date shows No due date and an empty Task size shows No size, in the ticket side panel and the new task window (flag retired; always on). The labels live in `src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskInfo.tsx` and `src/components/Modals/CreateTaskGloballyModal/TaskInfoColumnGloballyCreate.tsx`.
 - `new-subtask-button` The sub-task modal always starts with + Create new sub-task, or Create sub-task plus the typed name (flag retired; always on). It lives in `src/components/Modals/SubtaskLinkingModal/SubtaskLinking.tsx`.
@@ -52,8 +52,8 @@ Prints PASS/FAIL per step and `task ok`. Loopback only.
 Run hosted with `scripts/verify-qa <branch> hands-free-drives`.
 
 Read each flag's live mode with `ht-verify flags show <key>` before calling a row
-(Owner + QA). On 2026-11-20 these read EVERYONE while their rows here say
-Owner + QA: `htpr-9025-ai-box-outline`, `htpr-7627-ticket-first-screen`. For an EVERYONE flag the live off state is
+(Owner + QA). On 2026-11-20 this read EVERYONE while its row here says
+Owner + QA: `htpr-9025-ai-box-outline`. For an EVERYONE flag the live off state is
 unreachable and the test named in that row is the off proof, not a flag switch.
 `htpr-6177-auto-task-descriptions` read OFF, so its on screen is the unreached
 state.
@@ -116,12 +116,11 @@ the rich editor mounts. Reload a ticket whose editor module is already warm and
 the editor mounts without that wait.
 Proof: `tests/htpr-7395-cached-static-first.test.cjs`.
 
-With `htpr-7627-ticket-first-screen` on, load a ticket document as that
-account, not as an RSC request, and with the board display cookie set. The
-first HTML includes that account's flag values and display preferences.
-Missing the cookie leaves the ticket unseeded. Do not switch
-`htpr-7627-ticket-first-screen` Off. Follow the Batch 3 proof rule. No test
-covers this flag off.
+A full ticket page loads as that account, not as an RSC request, and with the
+board display cookie set. The first HTML includes that account's flag values
+and display preferences. Missing the cookie leaves the ticket unseeded (flag
+retired in HTPR-9261; always on). Proof:
+`tests/firstScreen-ticket-document.test.cjs`.
 
 Record the live summary-on-view schedule and the Stripe checkout mark as
 UNREACHABLE. Changing a ticket only marks the summary out of date. Opening
