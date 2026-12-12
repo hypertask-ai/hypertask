@@ -118,6 +118,47 @@ function quotedLinesToBlockquote(value: string): string {
   return converted ? out.join('') : value
 }
 
+const BARE_PARAGRAPH = /<p>([^<]*(?:<br\s*\/?>[^<]*)*)<\/p>/y
+const PARAGRAPH_GAP = /\s*/y
+const BARE_PARAGRAPH_BREAK = /<br\s*\/?>/g
+const HTML_ENTITY_DECODES: Array<[RegExp, string]> = [
+  [/&lt;/gi, '<'],
+  [/&gt;/gi, '>'],
+  [/&quot;/gi, '"'],
+  [/&apos;/gi, "'"],
+  [/&#39;/g, "'"],
+  [/&#x27;/gi, "'"],
+  [/&amp;/gi, '&'],
+]
+
+function decodeHtmlEntities(value: string): string {
+  let decoded = value
+  for (const [pattern, replacement] of HTML_ENTITY_DECODES) {
+    decoded = decoded.replace(pattern, replacement)
+  }
+  return decoded
+}
+
+function unwrapBareParagraphs(value: string): string | null {
+  const trimmed = value.trim()
+  if (!trimmed.startsWith('<p>')) return null
+
+  const paragraphs: string[] = []
+  let position = 0
+  while (position < trimmed.length) {
+    BARE_PARAGRAPH.lastIndex = position
+    const paragraph = BARE_PARAGRAPH.exec(trimmed)
+    if (!paragraph) return null
+    paragraphs.push(
+      decodeHtmlEntities(paragraph[1].replace(BARE_PARAGRAPH_BREAK, '  \n'))
+    )
+    PARAGRAPH_GAP.lastIndex = BARE_PARAGRAPH.lastIndex
+    PARAGRAPH_GAP.exec(trimmed)
+    position = PARAGRAPH_GAP.lastIndex
+  }
+  return paragraphs.join('\n\n')
+}
+
 export function formatRichTextInput(
   value: string,
   contentType?: 'html' | 'markdown'
@@ -125,6 +166,10 @@ export function formatRichTextInput(
   if (contentType === 'html') return value
   if (contentType === 'markdown' || hasMarkdownStructure(value)) {
     return markdownToHtml(value)
+  }
+  const unwrapped = unwrapBareParagraphs(value)
+  if (unwrapped !== null && hasMarkdownStructure(unwrapped)) {
+    return markdownToHtml(unwrapped)
   }
   return quotedLinesToBlockquote(value)
 }

@@ -88,9 +88,13 @@ test("auto-detects structural markdown without changing HTML or plain prose", ()
   assert.equal(formatRichTextInput("    indented prose"), "    indented prose");
   assert.equal(formatRichTextInput("\\*literal\\*"), "\\*literal\\*");
 
-  const html = "<p>Keep **literal** markdown</p>";
+  const html = "<p><em>Keep</em> HTML **literal**</p>";
   assert.equal(hasMarkdownStructure(html), false);
   assert.equal(formatRichTextInput(html), html);
+  assert.equal(
+    formatRichTextInput("<p>Keep **literal** markdown</p>"),
+    "<p>Keep <strong>literal</strong> markdown</p>"
+  );
   assert.equal(formatRichTextInput("**literal**", "html"), "**literal**");
   assert.equal(formatRichTextInput("plain text", "markdown"), "<p>plain text</p>");
 
