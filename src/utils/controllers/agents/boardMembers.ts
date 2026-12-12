@@ -12,6 +12,8 @@ import {
 } from "@/lib/agents/publicAgent";
 import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
 import { crossTeamAgentsEnabled, ownerTeamWhere } from "@/lib/agents/crossTeam";
+import { isFeatureEnabled } from "@/lib/flags";
+import { HTPR_10265_AGENT_SELF_JOIN_FLAG } from "@/lib/flags/definitions/htpr-10265-agent-self-join";
 
 export async function getAccessibleAgentBoard(
   projectId: number,
@@ -197,6 +199,7 @@ async function addAgentToBoardTransaction(
       boardHomeTeamId: true,
       credentialTeamId: true,
       credentialTeamAccessBinding: true,
+      devicePairingId: true,
       members: {
         orderBy: { id: "asc" },
         select: { project: { select: { teamId: true } } },
@@ -227,8 +230,13 @@ async function addAgentToBoardTransaction(
         agent.members.map(({ project }) => project.teamId),
         project.teamId,
       );
+  const unpinnedDeviceAgent =
+    Boolean(agent.devicePairingId) &&
+    (await isFeatureEnabled(HTPR_10265_AGENT_SELF_JOIN_FLAG, requestingUserId));
   if (
-    (agent.credentialTeamId && agent.credentialTeamId !== project.teamId) ||
+    (!unpinnedDeviceAgent &&
+      agent.credentialTeamId &&
+      agent.credentialTeamId !== project.teamId) ||
     (agent.credentialTeamAccessBinding && !agent.credentialTeamId) ||
     (!enabled && !belongsToTargetTeam)
   ) {

@@ -6,6 +6,7 @@ import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG } from "@/lib/flags/definitions/htpr-6542-team-scoped-management-keys";
 import { HTPR_7552_AGENT_CODE_SIGNIN_FLAG } from "@/lib/flags/definitions/htpr-7552-agent-code-signin";
 import { HTPR_9955_HEADLESS_AGENT_LOGIN_FLAG } from "@/lib/flags/definitions/htpr-9955-headless-agent-login";
+import { HTPR_10265_AGENT_SELF_JOIN_FLAG } from "@/lib/flags/definitions/htpr-10265-agent-self-join";
 import { getManagementKeyTeam } from "@/lib/mcp/managementKeyTeamScope";
 import { encryptSecret, decryptSecret } from "@/lib/crypto/byokCipher";
 import { agentTokenCredentialFields, createMcpToken, verifyMcpJwtToken, MCP_TOKEN_ISSUED_AT_MS_CLAIM } from "@/lib/mcp/auth/verifyJwt";
@@ -199,19 +200,20 @@ export async function approveDevicePairing(ownerId: number, browserSecret: strin
     const { board, team, analyticsKey } = chosen?.teamId
       ? { board: chosen, team: { id: chosen.teamId }, analyticsKey: null }
       : await createStarterBoard(tx, ownerId, user.stripe_customer_id);
+    const selfJoinExpanded = await isFeatureEnabled(HTPR_10265_AGENT_SELF_JOIN_FLAG, ownerId);
     const grant = await getManagementKeyTeam(ownerId, team.id, tx as unknown as Pick<typeof prisma, "team">);
     if (!grant) throw new DevicePairingError("access_denied", 403);
-    const teamScope = { teamId: grant.id, accessBinding: grant.accessBinding };
+    const teamScope = selfJoinExpanded ? null : { teamId: grant.id, accessBinding: grant.accessBinding };
     const agent = await tx.agent.create({
       data: {
         devicePairingId: flowId, userId: ownerId, displayName: agentName, permissions: { role: "write" },
         boardHomeTeamId: team.id, crossTeamHomeTeamId: team.id, crossTeamAccessGranted: false,
-        credentialTeamId: teamScope.teamId, credentialTeamAccessBinding: teamScope.accessBinding,
+        credentialTeamId: teamScope?.teamId ?? null, credentialTeamAccessBinding: teamScope?.accessBinding ?? null,
         members: { create: { userId: ownerId, projectId: board.id, status: "Accepted" } },
       },
       select: { id: true },
     });
-    const credential = createMcpToken(ownerId, user.email, undefined, agent.id, teamScope);
+    const credential = createMcpToken(ownerId, user.email, undefined, agent.id, teamScope ?? undefined);
     const fields = agentTokenCredentialFields(credential);
     await tx.agent.update({ where: { id: agent.id }, data: { ...fields, mcpTokenExpiresAt: null } });
     const updated = await tx.devicePairing.update({
