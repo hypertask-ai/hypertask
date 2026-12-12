@@ -1,6 +1,6 @@
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
-import { resolveAiModel as resolveLegacyAiModel } from "@/app/api/ai/_lib/modelProvider";
-import { getAiDefaultModelContext, resolveAutomaticAiModel } from "@/app/api/ai/_lib/byokKeys";
+import { resolveAiModel as resolveLegacyAiModel , configureAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
+import { getAiDefaultModelContext, resolveAutomaticAiModel , getTeamGatewayApiKey } from "@/app/api/ai/_lib/byokKeys";
 import { renderPrompt } from "@/lib/ai/prompts/registry";
 import { generateText, NoObjectGeneratedError, Output } from "ai";
 import { createHash, randomUUID } from "node:crypto";
@@ -10,8 +10,6 @@ import prisma from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { scheduleJobById } from "@/lib/qstash";
 import { getRedis } from "@/lib/redis";
-import { configureAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
-import { getTeamGatewayApiKey } from "@/app/api/ai/_lib/byokKeys";
 import {
   convertHtmlToText,
   isSessionNoise,
