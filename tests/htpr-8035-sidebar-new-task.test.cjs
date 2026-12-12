@@ -41,7 +41,6 @@ function renderRail({ wide = false, apple = false, graphite2 = false, inboxRowFi
     "@tanstack/react-query": { useQueryClient: () => ({}) },
     "@/store/currentPageActions": { currentPageActionsAtom: "page-actions" },
     "@/hooks/useFlag": { useFlag: (key) => key === "htpr-8054-graphite-2" ? graphite2 : false },
-    "@/lib/flags/definitions/htpr-7298-standalone-pages": { HTPR_7298_STANDALONE_PAGES_FLAG: "pages" },
     "@/lib/flags/definitions/htpr-8054-graphite-2": { HTPR_8054_GRAPHITE_2_FLAG: "htpr-8054-graphite-2" },
     "@/hooks/Inbox/useGetNotifications": { prefetchInboxQuery: () => {} },
     "@/lib/flags/definitions/htpr-9686-hide-left-sidebar": { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG: "htpr-9686-hide-left-sidebar" },

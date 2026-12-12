@@ -1,9 +1,9 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { load } = require('./task-route-loader.cjs');
+const { stubFlags } = require('./helpers/flags.cjs');
 const { harness } = require('./htpr-7298-browser.test.cjs');
 
-const flag = 'htpr-7298-standalone-pages';
 const aiOperations = {
   get: ['getPage', 'createGetPageTool', 'hypertask_get_page'],
   update: ['updatePage', 'createUpdatePageTool', 'hypertask_update_page'],
@@ -15,20 +15,13 @@ const aiOperations = {
 };
 
 function fixture(enabled) {
-  const h = harness({ userId: 3, flag: enabled });
-  const flagCalls = [];
+  const h = harness({ userId: 3 });
   const effects = [];
   for (const name of ['updatePage', 'restorePageVersion', 'archivePage', 'listPageVersions']) {
     h.service[name] = async () => { effects.push(name); return name === 'listPageVersions' ? [] : h.state.pages[0]; };
   }
   h.prisma.task.findUnique = async () => h.state.tasks.find((t) => t.id === 11);
   const mocks = {
-    '@/lib/flags': { isFeatureEnabled: async (key, userId) => {
-      assert.equal(key, flag);
-      assert.equal(userId, 3, 'evaluate the human credential owner, not agent id');
-      flagCalls.push([key, userId]);
-      return enabled;
-    } },
     '@/lib/prisma': { default: h.prisma },
     '@/utils/controllers/pages/pageService': h.service,
     '@/lib/mcp/routeWrapper': { wrapMcpRoute: (fn) => fn },
@@ -54,7 +47,7 @@ function fixture(enabled) {
   };
   for (const board of h.state.projects.slice(0, 2)) board.members.push({ userId: 3, agentId: 'credential-agent', status: 'Accepted', agent: { userId: 3, revokedAt: null } });
   return {
-    ...h, effects, flagCalls,
+    ...h, effects,
     async call(boundary, operation, query = 'id=page', input = {}) {
       if (boundary === 'REST') {
         const suffix = ['list', 'search'].includes(operation) ? operation : operation === 'get' || operation === 'update' ? '[publicId]' : `[publicId]/${operation}`;
@@ -74,8 +67,8 @@ function fixture(enabled) {
 
 for (const boundary of ['REST', 'MCP', 'AI']) {
   for (const operation of ['get', 'update', 'versions', 'restore', 'archive']) {
-    test(`${boundary} ${operation}: flag-off standalone refused / legacy and flag-on standalone still work`, async () => {
-      for (const [enabled, taskId, expected] of [[false, null, 404], [false, 10, 200], [true, null, 200]]) {
+    test(`${boundary} ${operation}: standalone and legacy pages both reach the same rules`, async () => {
+      for (const [enabled, taskId, expected] of [[true, null, 200], [true, 10, 200]]) {
         const h = fixture(enabled);
         h.state.pages[0].taskId = taskId;
         const response = await h.call(boundary, operation);
@@ -83,20 +76,19 @@ for (const boundary of ['REST', 'MCP', 'AI']) {
         const effectCount = operation === 'get' ? 0 : expected === 200 ? 1 : 0;
         assert.equal(h.effects.length, effectCount, 'denied reads never reach mutations or history');
         if (expected === 404) assert.doesNotMatch(JSON.stringify(response.body), /Page title|body|SECRET/);
-        if (boundary !== 'REST') assert.equal(h.flagCalls.length, 1);
       }
     });
   }
-  test(`${boundary} ticket list: flag-off secondary link refused / legacy and flag-on links still work`, async () => {
-    for (const enabled of [false, true]) {
+  test(`${boundary} ticket list: linked pages still work`, async () => {
+    for (const enabled of [true]) {
       const h = fixture(enabled);
       const response = await h.call(boundary, 'list', 'task_id=11', { task_id: 11 });
       assert.equal(response.status, 200);
       assert.deepEqual(response.body.pages.map((p) => p.publicId).sort(), enabled ? ['old-writer-page', 'page'] : ['old-writer-page']);
     }
   });
-  test(`${boundary} search: flag-off standalone refused / legacy and flag-on standalone still work`, async () => {
-    for (const enabled of [false, true]) {
+  test(`${boundary} search: standalone and legacy pages still found`, async () => {
+    for (const enabled of [true]) {
       const h = fixture(enabled);
       h.state.pages.push({ ...h.state.pages[0], id: 99, publicId: 'standalone', taskId: null });
       const response = await h.call(boundary, 'search', 'q=body', { query: 'body' });
@@ -104,8 +96,8 @@ for (const boundary of ['REST', 'MCP', 'AI']) {
       assert.deepEqual(response.body.pages.map((p) => p.publicId).sort(), enabled ? ['page', 'standalone'] : ['page']);
     }
   });
-  test(`${boundary} get: flag-off linkedTasks contains only legacy ticket / flag-on retains both`, async () => {
-    for (const enabled of [false, true]) {
+  test(`${boundary} get: linkedTasks retains every linked ticket`, async () => {
+    for (const enabled of [true]) {
       const h = fixture(enabled);
       const response = await h.call(boundary, 'get');
       assert.equal(response.status, 200);
@@ -114,8 +106,8 @@ for (const boundary of ['REST', 'MCP', 'AI']) {
   });
 }
 for (const boundary of ['MCP', 'AI']) {
-  test(`${boundary} board list: flag-off standalone excluded / legacy and flag-on standalone still work`, async () => {
-    for (const enabled of [false, true]) {
+  test(`${boundary} board list: standalone and legacy pages both listed`, async () => {
+    for (const enabled of [true]) {
       const h = fixture(enabled);
       const response = await h.call(boundary, 'list', 'project_id=1', { project_id: 1 });
       assert.equal(response.status, 200);
@@ -126,8 +118,8 @@ for (const boundary of ['MCP', 'AI']) {
 }
 
 for (const query of ['all', 'Page']) {
-  test(`mentions ${query}: flag-off standalone excluded / legacy and flag-on standalone still work`, async () => {
-    for (const enabled of [false, true]) {
+  test(`mentions ${query}: standalone and legacy pages both found`, async () => {
+    for (const enabled of [true]) {
       const h = fixture(enabled);
       h.state.tasks[0].projectId = 1;
       h.state.pages.find((p) => p.id === 22).title = 'Page standalone';
@@ -136,7 +128,7 @@ for (const query of ['all', 'Page']) {
       const mentions = load('src/utils/controllers/tasks/taskSearchByParam.ts', {
         '@/lib/prisma': { default: h.prisma },
         '@/app/api/ai/_lib/planGate': { haiku55ModelEnabled: async () => false },
-        '@/lib/flags': { isFeatureEnabled: async (key, userId) => { assert.equal(userId, 3); return key === flag ? enabled : true; } },
+        '@/lib/flags': stubFlags({ 'htpr-7859-remove-image-generation': false }),
         '@/lib/aiModelOptions': { aiImageModelDefinitions: [], aiModelDefinitions: [] },
         '@/utils/controllers/agents/boardMembers': { getBoardAgentMembers: async () => [] },
         '../search/document': { turbopufferFetchMentionTasks: async () => [] },
@@ -151,9 +143,9 @@ for (const query of ['all', 'Page']) {
 }
 
 
-test('flag-off metadata never substitutes a visible secondary ticket for an inaccessible legacy ticket', async () => {
-  for (const enabled of [false, true]) {
-    const h = harness({ userId: 1, flag: enabled });
+test('metadata never substitutes a visible secondary ticket for an inaccessible legacy ticket', async () => {
+  for (const enabled of [true]) {
+    const h = harness({ userId: 1 });
     const result = await h.request('[publicId]');
     assert.equal(result.status, 200);
     assert.equal(result.body.page.task?.id ?? null, enabled ? 11 : null);
@@ -165,7 +157,7 @@ test('flag-off metadata never substitutes a visible secondary ticket for an inac
 
 for (const boundary of ['REST', 'MCP', 'AI']) {
   test(`${boundary} get: removed or hidden origin refused as navigation / active visible secondary link still works`, async () => {
-    for (const enabled of [false, true]) {
+    for (const enabled of [true]) {
       const h = fixture(enabled);
       h.state.links[0].removedAt = new Date();
       const response = await h.call(boundary, 'get');

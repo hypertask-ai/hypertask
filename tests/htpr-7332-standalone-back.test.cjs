@@ -24,38 +24,31 @@ for (const unlink of [false, true]) {
   });
 }
 
-for (const enabled of [false, true]) {
-  test(`flag ${enabled ? 'on' : 'off'}: page without link rows uses ${enabled ? 'active links only' : 'visible origin A'}`, async () => {
-    const h = harness({ userId: 3, flag: enabled });
-    h.state.links = [];
-    const { body, status } = await h.request('[publicId]');
-    assert.equal(status, 200);
-    if (enabled) {
-      assert.equal(body.page.task, null);
-      assert.deepEqual(body.page.linkedTasks.map((task) => task.id), []);
-    } else {
-      assert.equal(body.page.task.id, 10);
-      assert.deepEqual(body.page.linkedTasks.map((task) => task.id), [10]);
-    }
-    assert.equal(body.page.taskId, 10);
-    assert.equal(Object.hasOwn(body.page, '_count'), false);
-    assert.equal(h.state.links.length, 0, 'reading a page without links does not materialize one');
-  });
+test('page without link rows uses active links only', async () => {
+  const h = harness({ userId: 3 });
+  h.state.links = [];
+  const { body, status } = await h.request('[publicId]');
+  assert.equal(status, 200);
+  assert.equal(body.page.task, null);
+  assert.deepEqual(body.page.linkedTasks.map((task) => task.id), []);
+  assert.equal(body.page.taskId, 10);
+  assert.equal(Object.hasOwn(body.page, '_count'), false);
+  assert.equal(h.state.links.length, 0, 'reading a page without links does not materialize one');
+});
 
-  test(`flag ${enabled ? 'on: origin A with only a soft-removed link returns Back to board' : 'off: origin A with only a soft-removed link still follows origin'}`, async () => {
-    const h = harness({ userId: 3, flag: enabled });
-    h.state.links = [h.state.links[0]];
-    h.state.links[0].removedAt = new Date();
-    const { body, status } = await h.request('[publicId]');
-    assert.equal(status, 200);
-    assert.equal(body.page.task?.id ?? null, enabled ? null : 10);
-    assert.equal(body.page.taskId, 10, 'removed links do not erase the creation origin');
-    assert.deepEqual(body.page.linkedTasks.map((task) => task.id), enabled ? [] : [10]);
-    assert.equal(Object.hasOwn(body.page, '_count'), false);
-    assert.equal(h.state.links.length, 1);
-    assert.ok(h.state.links[0].removedAt instanceof Date);
-  });
-}
+test('origin A with only a soft-removed link returns Back to board', async () => {
+  const h = harness({ userId: 3 });
+  h.state.links = [h.state.links[0]];
+  h.state.links[0].removedAt = new Date();
+  const { body, status } = await h.request('[publicId]');
+  assert.equal(status, 200);
+  assert.equal(body.page.task?.id ?? null, null);
+  assert.equal(body.page.taskId, 10, 'removed links do not erase the creation origin');
+  assert.deepEqual(body.page.linkedTasks.map((task) => task.id), []);
+  assert.equal(Object.hasOwn(body.page, '_count'), false);
+  assert.equal(h.state.links.length, 1);
+  assert.ok(h.state.links[0].removedAt instanceof Date);
+});
 
 test('ticket-created origin A active still works / unlinked A refused in favor of active C', async () => {
   const h = harness({ userId: 3 });
@@ -67,16 +60,14 @@ test('ticket-created origin A active still works / unlinked A refused in favor o
   assert.equal((await h.request('[publicId]')).body.page.task, null);
 });
 
-test('flag off keeps legacy origin A / flag on refuses unlinked A and selects active C', async () => {
-  for (const enabled of [false, true]) {
-    const h = harness({ userId: 3, flag: enabled });
-    h.state.links[0].removedAt = new Date();
-    const { body, status } = await h.request('[publicId]');
-    assert.equal(status, 200);
-    assert.equal(body.page.task.id, enabled ? 11 : 10);
-    assert.equal(body.page.taskId, 10);
-    assert.deepEqual(body.page.linkedTasks.map((task) => task.id), enabled ? [11] : [10]);
-  }
+test('refuses unlinked origin A and selects active C', async () => {
+  const h = harness({ userId: 3 });
+  h.state.links[0].removedAt = new Date();
+  const { body, status } = await h.request('[publicId]');
+  assert.equal(status, 200);
+  assert.equal(body.page.task.id, 11);
+  assert.equal(body.page.taskId, 10);
+  assert.deepEqual(body.page.linkedTasks.map((task) => task.id), [11]);
 });
 
 test('hidden, Deleted and archived-board links refused / first active visible link ordered by createdAt then id still works', async () => {

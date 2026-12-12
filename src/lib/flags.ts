@@ -35,6 +35,7 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7298-standalone-pages",
   "htpr-7733-person-assignment-filter",
   "htpr-8268-mention-by-name",
   "htpr-8295-agent-me-assignee",

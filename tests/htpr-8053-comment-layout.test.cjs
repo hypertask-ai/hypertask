@@ -8,7 +8,7 @@ const root = path.resolve(__dirname, "..");
 const fixture = {
   taskId: 101,
   detailPath: "/detail/project-11/1",
-  flags: { "htpr-7298-standalone-pages": true },
+  flags: {},
   pages: {
     Desktop: { projectId: 22, taskId: 202, detailPath: "/detail/project-22/1" },
     Mobile: { projectId: 33, taskId: 303, detailPath: "/detail/project-33/1" },

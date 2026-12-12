@@ -23,10 +23,8 @@ import TiptapBubbleMenu from "@/components/RTE/Components/TiptapBubbleMenu";
 import useTiptap from "@/components/RTE/Tiptap";
 import { useContentZoom } from "@/hooks/General/useContentZoom";
 import useDebounceWithCancel from "@/hooks/General/useDebounceWithCancel";
-import { useFlag } from "@/hooks/useFlag";
 import { MOBILE_TARGET } from "@/lib/configs/general.config";
 import { cn } from "@/utils/undoActions/helperFuncs";
-import { HTPR_7298_STANDALONE_PAGES_FLAG } from "@/lib/flags/keys";
 import { isContentCarouselImage } from "@/utils/helperFunctions/isContentCarouselImage";
 import { pageRoute } from "@/lib/constants/APIRouteConstants";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
@@ -88,7 +86,6 @@ const PageEditor = ({ _page, _user }: PageEditorProps) => {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [toggleHighlight, setToggleHighlight] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const standalonePages = useFlag(HTPR_7298_STANDALONE_PAGES_FLAG);
   const [galleryItems, setGalleryItems] = useState<TCarousalItems>();
   const railOn = useRecoilValue(appShellRailAtom);
   const showCommands = useRecoilValue(showCommandsAtom);
@@ -180,8 +177,8 @@ const PageEditor = ({ _page, _user }: PageEditorProps) => {
 
   const taskHref = page.task
     ? `/detail/project-${page.task.projectId}/${page.task.uniqueIndex}`
-    : (standalonePages) ? `/pages?project_id=${page.projectId}` : `/project?id=${page.projectId}`;
-  const backLabel = page.task ? "Back to task" : (standalonePages) ? "Back to Pages" : "Back to board";
+    : `/pages?project_id=${page.projectId}`;
+  const backLabel = page.task ? "Back to task" : "Back to Pages";
 
   useEffect(() => {
     try {
@@ -413,11 +410,10 @@ const PageEditor = ({ _page, _user }: PageEditorProps) => {
   }, [isDeleting, page.publicId, router, taskHref]);
 
   useEffect(() => {
-    if (!isMobile && (!standalonePages)) return;
 
     setCurrentPageActions({ publicId: page.publicId, version, onDelete: deletePage, beforeNavigate: flushPendingSaves });
     return () => setCurrentPageActions(null);
-  }, [deletePage, flushPendingSaves, isMobile, page.publicId, standalonePages, setCurrentPageActions, version]);
+  }, [deletePage, flushPendingSaves, isMobile, page.publicId, setCurrentPageActions, version]);
 
   const statusText =
     saveStatus === "saving"
@@ -502,7 +498,7 @@ const PageEditor = ({ _page, _user }: PageEditorProps) => {
               }`}
             />
 
-            {(standalonePages) && (
+            {(
               <div className={isMobile ? "px-4" : ""}>
                 <PageLinkedTickets publicId={page.publicId} tickets={page.linkedTasks} beforeNavigate={flushPendingSaves} />
               </div>

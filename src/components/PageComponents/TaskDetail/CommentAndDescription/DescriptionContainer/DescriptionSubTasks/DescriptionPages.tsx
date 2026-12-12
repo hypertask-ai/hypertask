@@ -8,8 +8,6 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
 import OptionPickerModal from "@/components/Modals/OptionPicker";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7298_STANDALONE_PAGES_FLAG } from "@/lib/flags/definitions/htpr-7298-standalone-pages";
 import { listBrowserPages, changePageLink, type BrowserPage } from "@/lib/pages/browser";
 import {
   claimPagesIntent,
@@ -29,7 +27,6 @@ const DescriptionPages = () => {
   const router = useRouter();
   const { editMode, currentTask } = useTaskContext();
   const { pages, loading, hasPages, createAndOpenPage, refetch } = useTaskPages();
-  const standalone = useFlag(HTPR_7298_STANDALONE_PAGES_FLAG);
   const [pageOptions, setPageOptions] = useState<BrowserPage[] | null>(null);
   const mounted = useRef(true);
   const pendingRun = useRef(0);
@@ -71,7 +68,6 @@ const DescriptionPages = () => {
     void createAndOpenPage();
   }, [createAndOpenPage]);
   useEffect(() => {
-    if (!standalone) return;
     window.addEventListener(PAGES_INTENT_EVENTS.link, linkFromEvent);
     window.addEventListener(PAGES_INTENT_EVENTS.new, createPage);
     if (claimPagesIntent("link", surface)) void openLinkPicker();
@@ -80,7 +76,7 @@ const DescriptionPages = () => {
       window.removeEventListener(PAGES_INTENT_EVENTS.link, linkFromEvent);
       window.removeEventListener(PAGES_INTENT_EVENTS.new, createPage);
     };
-  }, [createAndOpenPage, createPage, linkFromEvent, standalone, surface]);
+  }, [createAndOpenPage, createPage, linkFromEvent, surface]);
   const linkPage = async (publicId: string) => {
     if (!currentTask) return;
     setPageOptions(null);
@@ -119,7 +115,7 @@ const DescriptionPages = () => {
     router.push(pageHref);
   };
 
-  const linkPicker = (standalone) && pageOptions && <OptionPickerModal header="Link page to ticket"
+  const linkPicker = (pageOptions) && <OptionPickerModal header="Link page to ticket"
         options={pageOptions.filter((page) => !pages.some((linked) => linked.id === page.id)).map((page) => ({ id: page.publicId, label: page.title || "Untitled", hint: page.project.title }))}
         onClose={() => setPageOptions(null)}
         onSelect={(option) => { if (typeof option.id === "string") void linkPage(option.id); }} />;
@@ -182,7 +178,7 @@ const DescriptionPages = () => {
           <Plus size={8} className="mr-1" strokeWidth={1.75} />
           New page
         </span>
-        {(standalone) && <button type="button" onClick={() => void openLinkPicker()}
+        {<button type="button" onClick={() => void openLinkPicker()}
           className="min-h-11 text-meta hover:text-white-black">+ Link page</button>}
       </div>
     </div>

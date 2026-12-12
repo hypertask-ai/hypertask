@@ -13,8 +13,8 @@
 Open a ticket, then "Add page" next to "Add sub-tasks", or "New page" in the
 ticket's "Pages (n)" list. The page opens at `https://app.hypertask.ai/page/<publicId>`
 with "Back to task", "Saved" and the version. Typing `@` in a description can
-mention a page. With `htpr-7298-standalone-pages` enabled,
-the left rail's Pages row and Commands → Go to Pages open `/pages`.
+mention a page. The left rail's Pages row and Commands → Go to Pages open
+`/pages`.
 This board / All boards, search and Archived pages narrow the list.
 New page creates a standalone document on the selected board (or asks for a
 board). The editor shows Linked tickets, Link ticket and Unlink; a page
@@ -71,8 +71,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 ## Gotchas
 
 - A page with no visible ticket crashing the editor or "Back to task"
-  pointing nowhere (it should read "Back to Pages" while `htpr-7298-standalone-pages`
-  is on, and "Back to board" only when it is off).
+  pointing nowhere (it should read "Back to Pages").
 - A page or its title showing on a ticket to someone who cannot open the
   page's board, or counts that include hidden pages.
 - Moving a ticket to another board: a page moves only when that ticket is its

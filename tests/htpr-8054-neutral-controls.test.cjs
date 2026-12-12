@@ -69,8 +69,7 @@ function renderRail({ enabled, wide, pathname, inboxRowFill, board = false }) {
     "@/components/Modals/Settings/settingsNavigation": { useSettingsNavigation: () => ({ openSettings: () => {} }) },
     "@tanstack/react-query": { useQueryClient: () => ({}) },
     "@/store/currentPageActions": { currentPageActionsAtom: "page-actions" },
-    "@/hooks/useFlag": { useFlag: (key) => key === flag ? enabled : key === "pages" },
-    "@/lib/flags/definitions/htpr-7298-standalone-pages": { HTPR_7298_STANDALONE_PAGES_FLAG: "pages" },
+    "@/hooks/useFlag": { useFlag: (key) => key === flag ? enabled : false },
     "@/hooks/Inbox/useGetNotifications": { prefetchInboxQuery: () => {} },
   };
   const HeaderIconWrapper = load("src/components/PageComponents/Kanban/HeaderComponents/HeaderIconWrapper.tsx", mocks).default;

@@ -4,14 +4,13 @@ const path = require('node:path');
 const test = require('node:test');
 const ts = require('typescript');
 const { load } = require('./task-route-loader.cjs');
+const { stubFlags } = require('./helpers/flags.cjs');
 const { harness } = require('./htpr-7298-browser.test.cjs');
 
-const flag = 'htpr-7298-standalone-pages';
-
 for (const query of ['all', 'Page']) {
-  test(`review 1 mentions ${query}: flag-off trashed/foreign-origin/taskless pages refused / legacy still works`, async () => {
-    for (const enabled of [false, true]) {
-      const h = harness({ userId: 3, flag: enabled });
+  test(`review 1 mentions ${query}: trashed and foreign-origin pages refused, taskless pages still found`, async () => {
+    for (const enabled of [true]) {
+      const h = harness({ userId: 3 });
       h.state.tasks[0].projectId = 1;
       h.state.pages = [h.state.pages[0]];
       h.state.pages.push(...[
@@ -26,7 +25,7 @@ for (const query of ['all', 'Page']) {
       const mentions = load('src/utils/controllers/tasks/taskSearchByParam.ts', {
         '@/lib/prisma': { default: h.prisma },
         '@/app/api/ai/_lib/planGate': { haiku55ModelEnabled: async () => false },
-        '@/lib/flags': { isFeatureEnabled: async (key) => key === flag ? enabled : true },
+        '@/lib/flags': stubFlags({ 'htpr-7859-remove-image-generation': false }),
         '@/lib/aiModelOptions': { aiImageModelDefinitions: [], aiModelDefinitions: [] },
         '@/utils/controllers/agents/boardMembers': { getBoardAgentMembers: async () => [] },
         '../search/document': { turbopufferFetchMentionTasks: async () => [] },
@@ -46,25 +45,16 @@ for (const query of ['all', 'Page']) {
   });
 }
 
-for (const enabled of [false, true]) {
-  test(`review 1 screen flag ${enabled}: new payload refused when off / legacy payload and one resolved flag still work`, async () => {
-    const h = harness({ userId: 3, flag: enabled });
+for (const enabled of [true]) {
+  test(`review 1 screen: legacy payload and one resolved flag still work`, async () => {
+    const h = harness({ userId: 3 });
     h.state.pages.push({ ...h.state.pages[2], id: 98, publicId: 'legacy-child', taskId: 11 });
-    let flagReads = 0;
     let rawOriginOnly = false;
     let payload;
     const mocks = {
       'next/navigation': { redirect: () => { throw new Error('redirect'); } },
       './PageEditor': { default: () => null },
       '@/lib/auth/serverUser': { requireServerCookieUser: async () => ({ id: 3 }) },
-      '@/lib/flags': { isFeatureEnabled: async (key, userId) => {
-        assert.equal(key, flag);
-        assert.equal(userId, 3);
-        flagReads++;
-        assert.equal(flagReads, 1, 'resolve exactly once even when checking a taskless origin');
-        return enabled;
-      } },
-      '@/lib/flags/keys': { HTPR_7298_STANDALONE_PAGES_FLAG: flag },
       '@/lib/prisma': { default: h.prisma },
       '@/utils/controllers/pages/pageService': { getPage: async (args) => {
         assert.equal(args.standalonePagesEnabled, enabled);
@@ -83,22 +73,18 @@ for (const enabled of [false, true]) {
     const rendered = await screen({ params: Promise.resolve({ publicId: 'page' }) });
     payload = JSON.parse(rendered.props._page);
     assert.deepEqual(payload.linkedTasks.map((task) => task.id), enabled ? [10, 11] : [10]);
-    assert.deepEqual(payload.subPages.map((page) => page.publicId).sort(), enabled ? ['legacy-child', 'visible-child'] : ['legacy-child']);
-    assert.equal(flagReads, 1);
+    assert.deepEqual(payload.subPages.map((page) => page.publicId).sort(), ['legacy-child', 'visible-child']);
     h.prisma.page.findUnique = async () => ({ taskId: null });
     rawOriginOnly = true;
-    flagReads = 0;
-    if (enabled) await screen({ params: Promise.resolve({ publicId: 'page' }) });
-    else await assert.rejects(screen({ params: Promise.resolve({ publicId: 'page' }) }), /redirect/);
-    assert.equal(flagReads, 1);
+    await screen({ params: Promise.resolve({ publicId: 'page' }) });
   });
 }
 
-test('review 2 lists/metadata: unlinked origin refused when other links remain / linked ticket and no-link old writer still work', async () => {
+test('review 2 lists/metadata: unlinked origin and linked tickets work', async () => {
   const h = harness({ userId: 3 });
   assert.equal((await h.request('[publicId]/links', 'DELETE', { task_id: 10 })).status, 200);
   assert.equal(h.state.pages[0].taskId, 10);
-  for (const enabled of [false, true]) {
+  for (const enabled of [true]) {
     const originRows = await h.service.listPages({ taskId: 10, userId: 3, standalonePagesEnabled: enabled });
     assert.equal(originRows.some((page) => page.publicId === 'page'), !enabled);
     const linkedRows = await h.service.listPages({ taskId: 11, userId: 3, standalonePagesEnabled: enabled });
