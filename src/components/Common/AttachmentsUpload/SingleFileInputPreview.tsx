@@ -1,10 +1,8 @@
 import { PlanLimitRefusal, planLimitRefusalMessage } from "@/lib/planLimitsClient";
-import { HTPR_7686_FREE_PLAN_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7686-free-plan-limits";
 import { buildStyles, CircularProgressbar } from 'react-circular-progressbar';
 import 'react-circular-progressbar/dist/styles.css';
 
 import { useEffect, useRef, useState } from "react";
-import { useFlag } from "@/hooks/useFlag";
 import { Paperclip, X } from "lucide-react";
 import { notifyError } from "@/lib/errors/userError";
 import { uploadSingleFileViaApi } from "@/lib/storage/uploadViaApi";
@@ -46,7 +44,7 @@ interface ISingleFile {
     backgroundTaskUpload = false,
   }) => {
     let showPlanLimitToast = false;
-    if (useFlag(HTPR_7686_FREE_PLAN_LIMITS_FLAG)) showPlanLimitToast = true;
+    showPlanLimitToast = true;
     const [progressPercentage, setProgressBar] = useState<number>(0);
     const previewImageRef = useRef<HTMLImageElement>(null);
     const backgroundUploadIdRef = useRef<string | undefined>(undefined);

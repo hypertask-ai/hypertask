@@ -1,7 +1,5 @@
 import { PlanLimitRefusal, planLimitRefusalMessage } from "@/lib/planLimitsClient";
-import { HTPR_7686_FREE_PLAN_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7686-free-plan-limits";
 import { hasHaikuByokProviderFlags } from "@/lib/byokSelectedProviderGate";
-import { useFlag } from "@/hooks/useFlag";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 import {
@@ -73,7 +71,7 @@ import {
 
 export default function useSaveContent() {
   let showPlanLimitToast = false;
-  if (useFlag(HTPR_7686_FREE_PLAN_LIMITS_FLAG)) showPlanLimitToast = true;
+  showPlanLimitToast = true;
   const {
     focusOn,
     currentTask,

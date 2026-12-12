@@ -35,6 +35,7 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7686-free-plan-limits",
   "htpr-7518-agent-sidebar-chats",
   "htpr-7689-prompt-caching",
   "htpr-7324-plan-ai-caps",

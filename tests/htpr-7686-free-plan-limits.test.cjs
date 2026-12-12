@@ -6,7 +6,6 @@ const vm = require("node:vm");
 const ts = require("typescript");
 
 const root = path.resolve(__dirname, "..");
-const flag = "htpr-7686-free-plan-limits";
 const MiB = 1024 * 1024;
 const actor = { actorUserId: 985, agentId: "agent-owned", entryPoint: "test.quota" };
 const teamScope = { kind: "team", teamId: "destination" };
@@ -28,7 +27,6 @@ const sourceModules = [
   "src/lib/planFromStripePriceId.ts",
   "src/lib/teamComp.ts",
   "src/lib/internalCompTeams.ts",
-  "src/lib/flags/definitions/htpr-7686-free-plan-limits.ts",
   "src/utils/controllers/projects/boardQuota.ts",
   "src/utils/controllers/projects/createProjectWithStableName.ts",
   "src/utils/controllers/projects/archiveProject.ts",
@@ -190,10 +188,6 @@ function fixture(options = {}) {
   const stubs = {
     "@/lib/db/softDeleteReads": { anyStatus: { status: { in: ["Normal", "Archive", "Deleted"] } } },
     "@/lib/prisma": { default: db },
-    "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-      calls.push(["flag", key, userId]);
-      return key === flag && options.enabled !== false;
-    } },
     "@/lib/subscriptionPlans": { allMonthlyPrices: [], allYearlyPrices: [] },
     "@/lib/flags/keys": {},
     "@/lib/aiModelOptions": {},
@@ -254,16 +248,12 @@ function assertNoQuotaQueries(h) {
   assert.deepEqual(h.logs, []);
 }
 
-test("named limits and rollout flag match the approved Free plan", () => {
+test("named limits match the approved Free plan", () => {
   const h = fixture();
   assert.equal(h.policy.FREE_PLAN_MAX_BOARDS, 2);
   assert.equal(h.policy.FREE_PLAN_MAX_TICKETS, 250);
   assert.equal(h.policy.FREE_PLAN_MAX_FILE_BYTES, 25 * MiB);
   assert.equal(h.policy.FREE_PLAN_MAX_FILE_BYTES_RAISED, undefined);
-  const definition = h.load("src/lib/flags/definitions/htpr-7686-free-plan-limits.ts");
-  assert.equal(definition.HTPR_7686_FREE_PLAN_LIMITS_FLAG, flag);
-  assert.equal(definition.default.defaultMode, "OWNER_AND_QA");
-  assert.equal(definition.default.releaseRisk.highRisk, "money");
 });
 
 test("third Free board is admitted without counting boards or locking the scope", async () => {
@@ -271,7 +261,6 @@ test("third Free board is admitted without counting boards or locking the scope"
   await h.policy.assertBoardRoom(h.db, teamScope, 1, actor);
   assert.equal(h.calls.some(([kind]) => kind === "project.count" || kind === "scope.lock"), false);
   assert.deepEqual(h.logs, []);
-  assert.deepEqual(h.calls.filter(([kind]) => kind === "flag").map((call) => call.slice(1)), [[flag, actor.actorUserId]]);
 });
 
 test("251st Free ticket is refused; subtasks count, archived/deleted tickets and boards do not", async () => {
@@ -337,18 +326,6 @@ test("26 MiB is refused with one safe structured log; a throwing logger cannot r
 test("ticket logger failure still throws the original plan refusal exactly once", async () => {
   const h = fixture({ loggerThrows: true });
   await refused(h, h.policy.assertTicketRoom(h.db, teamScope, 1, actor), "tickets");
-});
-
-test("flag Off adds no scope, plan, count or locking queries on any shared guard", async () => {
-  const h = fixture({ enabled: false });
-  await h.policy.assertBoardRoom(h.db, teamScope, 1, actor);
-  await h.policy.assertTicketRoom(h.db, teamScope, 1, actor);
-  await h.policy.assertProjectTicketRoom(h.db, 15, 1, actor);
-  await h.policy.assertTaskCountTransition(h.db, { projectId: 20, status: "Normal" }, { projectId: 15, status: "Normal" }, actor);
-  await h.policy.assertFileSizeForProject(15, 26 * MiB, actor);
-  await h.policy.assertUploadAllowedForProject(15, 26 * MiB, actor);
-  assertNoQuotaQueries(h);
-  assert.equal(h.calls.some((call) => call[1] === "htpr-7924-free-storage-2gb"), false);
 });
 
 test("the Free file limit is always 25 MiB with no file flag lookup", async () => {
@@ -506,7 +483,7 @@ test("signup uses a distinct trusted provisioning constructor and can create sta
   assertNoQuotaQueries(h);
 });
 
-for (const options of [{ tickets: 249 }, { entitlement: "paid" }, { entitlement: "comped" }, { entitlement: "past_due" }, { enabled: false }]) {
+for (const options of [{ tickets: 249 }, { entitlement: "paid" }, { entitlement: "comped" }, { entitlement: "past_due" }]) {
   test(`ordinary constructor still creates atomically with ${JSON.stringify(options)}`, async () => {
     const h = fixture(options);
     const events = h.load("src/lib/mcp/webhooks/taskEvents.ts");
@@ -514,32 +491,10 @@ for (const options of [{ tickets: 249 }, { entitlement: "paid" }, { entitlement:
     assert.equal(result.result.id, 900);
     assert.deepEqual(h.effects, ["insert", "webhook", "analytics", "dispatch"]);
     assert.deepEqual(h.logs, []);
-    if (options.enabled === false) assertNoQuotaQueries(h);
   });
 }
 
-test("flag Off board restore is the legacy direct update with no new transaction or reads", async () => {
-  const h = fixture({ enabled: false });
-  await h.boards.updateProjectStatus(17, "Normal", actor);
-  assert.equal(h.writes.length, 1);
-  assertNoQuotaQueries(h);
-  assert.equal(h.calls.some(([kind]) => kind === "transaction"), false);
-});
-
-test("flag Off keeps the exact three-owned-Normal-boards legacy quota and query scope", async () => {
-  const h = fixture({ enabled: false });
-  for (const project of h.projects) if ([30, 31].includes(project.id)) project.status = "Archive";
-  await h.boards.assertBoardQuota(7);
-  assert.deepEqual(h.calls.find(([kind]) => kind === "project.count")[1], { where: { ownerId: 7, status: "Normal" } });
-  assert.deepEqual(h.calls.find(([kind]) => kind === "legacy.teams")[1].where, {
-    OR: [{ googleAccount: { userId: 7 } }, { members: { some: { userId: 7 } } }],
-  });
-  h.projects.push({ id: 99, ownerId: 7, teamId: "another", status: "Normal" });
-  await assert.rejects(h.boards.assertBoardQuota(7), (error) => error.name === "BoardLimitReachedError" && error.message === "Free plan includes 3 boards. Upgrade to create more.");
-  assert.deepEqual(h.logs, []);
-});
-
-test("enabled legacy precheck makes no old owner-quota or unrelated-membership queries", async () => {
+test("board quota precheck makes no old owner-quota or unrelated-membership queries", async () => {
   const h = fixture();
   await h.boards.assertBoardQuota(7);
   assertNoQuotaQueries(h);
@@ -620,17 +575,13 @@ function recoveryFixture(options = {}) {
   return { ...h, controller, tree };
 }
 
-for (const options of [{ tickets: 247 }, { enabled: false }, { entitlement: "comped" }, { entitlement: "past_due" }]) {
+for (const options of [{ tickets: 247 }, { entitlement: "comped" }, { entitlement: "past_due" }]) {
   test(`recover permits the full tree with ${JSON.stringify(options)}`, async () => {
     const h = recoveryFixture(options);
     await h.controller.updateTaskAndSubtasks({ id: 800 }, "Normal", null, null, 985, actor.agentId);
     assert.deepEqual(h.tree.map(({ status }) => status), ["Normal", "Normal", "Normal"]);
     assert.deepEqual(h.effects, ["tree.update", "tree.detach", "notifications"]);
     assert.deepEqual(h.logs, []);
-    if (options.enabled === false) {
-      assertNoQuotaQueries(h);
-      assert.equal(h.calls.some(([kind]) => kind === "tree.restoring"), false);
-    }
   });
 }
 
@@ -689,15 +640,14 @@ test("attachment cleanup failure does not replace the original 402 or duplicate 
   assert.deepEqual(h.stored, []);
 });
 
-for (const options of [{ bytes: 25 * MiB }, { entitlement: "paid" }, { entitlement: "comped" }, { entitlement: "past_due" }, { enabled: false }]) {
+for (const options of [{ bytes: 25 * MiB }, { entitlement: "paid" }, { entitlement: "comped" }, { entitlement: "past_due" }]) {
   test(`attachment linking allows ${JSON.stringify(options)} within existing transport limits`, async () => {
     const h = attachmentFixture(options);
     await h.controller.linkTaskAttachment(900, 985, h.receipt);
     assert.equal(h.stored.length, 1);
-    assert.equal(h.stored[0].fileSize, options.enabled === false ? 1 : options.bytes ?? 26 * MiB);
+    assert.equal(h.stored[0].fileSize, options.bytes ?? 26 * MiB);
     assert.deepEqual(h.effects, ["attachment.head", "attachment.persist"]);
     assert.deepEqual(h.logs, []);
-    if (options.enabled === false) assertNoQuotaQueries(h);
   });
 }
 
@@ -768,16 +718,13 @@ function moveFixture(options = {}) {
   return { ...h, controller, params };
 }
 
-for (const options of [{ sourceId: 16, tickets: 600 }, { targetId: 17 }, { entitlement: "comped" }, { entitlement: "past_due" }, { enabled: false }]) {
+for (const options of [{ sourceId: 16, tickets: 600 }, { targetId: 17 }, { entitlement: "comped" }, { entitlement: "past_due" }]) {
   test(`tree move remains allowed with ${JSON.stringify(options)}`, async () => {
     const h = moveFixture(options);
     const result = await h.controller.moveTaskToDifferentBoard(h.params);
     assert.equal(result.success, true);
     assert.deepEqual(h.effects, [["move", 800], ["move", 801], ["move", 803], ["move", 802]]);
     assert.deepEqual(h.logs, []);
-    if (options.enabled === false) {
-      assert.equal(h.calls.some(([kind]) => kind === "tree.incoming" || kind === "scope.lock" || kind === "task.count"), false);
-    }
   });
 }
 
@@ -1089,15 +1036,15 @@ for (const kind of ["comment", "edit", "description"]) {
       assert.deepEqual(h.saved, []);
       assert.equal(h.heads(), 1);
     });
-    for (const options of [{ bytes: 25 * MiB }, { bytes: MiB }, { entitlement: "paid" }, { enabled: false }]) {
+    for (const options of [{ bytes: 25 * MiB }, { bytes: MiB }, { entitlement: "paid" }]) {
       test(`${kind} persistence still saves ${key} with ${JSON.stringify(options)}`, async () => {
         const h = uiAttachmentFixture({ key, ...options });
         const response = await h.request(kind);
         assert.equal(response.status, 200);
         const attachment = h.saved.find(row => row.kind === "attachment");
         assert.ok(attachment);
-        assert.equal(attachment.fileSize, String(options.enabled === false ? 1 : options.bytes ?? 26 * MiB));
-        assert.equal(h.heads(), options.enabled === false ? 0 : 1);
+        assert.equal(attachment.fileSize, String(options.bytes ?? 26 * MiB));
+        assert.equal(h.heads(), 1);
       });
     }
   }
@@ -1131,7 +1078,7 @@ for (const existing of [false, true]) {
     assert.equal(h.heads(), 1);
     assert.deepEqual(h.saved, []);
   });
-  for (const options of [{ bytes: 25 * MiB }, { entitlement: "paid" }, { enabled: false }]) {
+  for (const options of [{ bytes: 25 * MiB }, { entitlement: "paid" }]) {
     test(`comment preflight allows ${JSON.stringify(options)} (${existing})`, async () => {
       const h = uiAttachmentFixture({ existing, ...options });
       const POST = verificationRoute(h);
@@ -1172,18 +1119,18 @@ for (const options of [{ bytes: 25 * MiB }, { entitlement: "paid" }]) {
   });
 }
 
-for (const options of [{}, { bytes: 25 * MiB }, { entitlement: "paid" }, { enabled: false }]) {
+for (const options of [{}, { bytes: 25 * MiB }, { entitlement: "paid" }]) {
   test(`create-global project-scoped upload precheck: ${JSON.stringify(options)}`, async () => {
     const h = uiAttachmentFixture({ key: "ai-chat/attachments/session/composer.bin", ...options });
     const check = h.verify(h.db, [h.source], { projectId: 15 }, actor);
-    if (options.bytes === undefined && options.entitlement !== "paid" && options.enabled !== false) {
+    if (options.bytes === undefined && options.entitlement !== "paid") {
       await assert.rejects(check, error => {
         assert.deepEqual(plain(h.policy.planLimitResponse(error)), { status: 402, body: responseBody("file_size") });
         return true;
       });
     } else {
       const sizes = await check;
-      assert.equal(sizes.get(h.source), options.enabled === false ? undefined : options.bytes ?? 26 * MiB);
+      assert.equal(sizes.get(h.source), options.bytes ?? 26 * MiB);
     }
     assert.deepEqual(h.saved, []);
   });
@@ -1202,21 +1149,9 @@ for (const body of [
   });
 }
 
-for (const status of ["unpaid", "canceled", "incomplete_expired"]) {
-  test(`ended subscription ${status} gets Free board admission without deleting data`, async () => {
-    const h = fixture({ enabled: false, legacyTeams: [
-      { id: "customer-team", compedUntil: null, subscriptionPlan: [{ subscriptionStatus: status }] },
-    ] });
-    const before = plain({ projects: h.projects, tasks: h.tasks });
-    await assert.rejects(h.boards.assertBoardQuota(7), { name: "BoardLimitReachedError" });
-    assert.deepEqual(plain({ projects: h.projects, tasks: h.tasks }), before);
-    assert.deepEqual(h.writes, []);
-  });
-}
-
 for (const status of ["active", "trialing", "past_due", "Paid"]) {
   test(`legitimate ${status} subscription still lifts the board cap`, async () => {
-    const h = fixture({ enabled: false, legacyTeams: [
+    const h = fixture({ legacyTeams: [
       { id: "customer-team", compedUntil: null, subscriptionPlan: [{ subscriptionStatus: status }] },
     ] });
     assert.equal(await h.boards.isBoardLimitReached(7), false);
@@ -1229,7 +1164,7 @@ test("a replacement paid subscription or explicit comp survives cancellation", a
     { id: "customer-team", subscriptionPlan: [{ subscriptionStatus: "canceled" }, { subscriptionStatus: "active" }] },
     { id: "customer-team", compedUntil: new Date(Date.now() + 86_400_000), subscriptionPlan: [{ subscriptionStatus: "unpaid" }] },
   ]) {
-    const h = fixture({ enabled: false, legacyTeams: [team] });
+    const h = fixture({ legacyTeams: [team] });
     assert.equal(await h.boards.hasPaidPlan(7), true);
     assert.equal(await h.boards.isBoardLimitReached(7), false);
   }

@@ -1,8 +1,6 @@
 "use client";
 
 import axios from "axios";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7686_FREE_PLAN_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7686-free-plan-limits";
 import { freePlanLimitCopy } from "@/lib/freePlanLimits";
 import { notifyError } from "@/lib/errors/userError";
 import { subscriptionPlansFor ,
@@ -38,7 +36,7 @@ type BillingIntervalIndex = 0 | 1;
 
 const PlansSection = () => {
   const freePlanLimits = {
-    planLimits: useFlag(HTPR_7686_FREE_PLAN_LIMITS_FLAG),
+    planLimits: true,
   };
   const { planLimits } = freePlanLimits;
   const entitlementFlags = {

@@ -1,6 +1,4 @@
-import { useFlag } from "@/hooks/useFlag";
 import { planLimitRefusalMessage } from "@/lib/planLimitsClient";
-import { HTPR_7686_FREE_PLAN_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7686-free-plan-limits";
 import { notifyError } from "@/lib/errors/userError";
 
 import { aiChatNewTicketPathAtom, currentProjectAtom, activeSectionAtom, currentUserAtom } from "@/store";
@@ -36,7 +34,7 @@ interface CreateTaskGloballyParams {
 
 const useAddDeleteTaskInBoards = () => {
   let showPlanLimitToast = false;
-  if (useFlag(HTPR_7686_FREE_PLAN_LIMITS_FLAG)) showPlanLimitToast = true;
+  showPlanLimitToast = true;
   const queryClient = useQueryClient();
   const store = useStore();
   const _currentProject = useRecoilValue(currentProjectAtom)
