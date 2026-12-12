@@ -17,7 +17,7 @@ Open `/chat` signed in. Confirm the composer and session list or empty state. Op
 
 ## Gotchas
 
-Docked sidebar chat is `ai-chat.md`, not these routes. Session paging uses `htpr-6971-chat-history-paging`.
+Docked sidebar chat is `ai-chat.md`, not these routes. Session paging always loads thirty titles at a time from `/api/ai-chat/all-sessions` (`src/hooks/MultiPages/AIChat`, `src/components/AI_CHAT`, `src/app/chat`).
 
 ### What proof to collect
 

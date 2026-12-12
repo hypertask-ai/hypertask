@@ -19,7 +19,7 @@ async function mount({ enabled, openSwitches = false }) {
   const stamp = (offset) => new Date(Date.now() - offset).toISOString();
   const chats = [["Today chat", 0], ["Week chat", 3 * day], ["Old chat", 30 * day]].map(([title, offset], index) => ({ id: `chat-${index}`, title, createdAt: stamp(offset), updatedAt: stamp(offset) }));
   const store = { pinned: true, keepClosed: false, prefs: { aiChatOpenNewTickets: true, aiChatOpenTickets: false, aiChatOpenBoards: false } }, noop = () => {};
-  const state = { runningSessionIds: [], sessions: chats, currentSession: chats[0], currentAiOption: {}, isSidebarMode: true, selectSession: noop, togglePopover: noop, minimizeChat: noop };
+  const state = { runningSessionIds: [], sessions: chats, historySessions: chats, currentSession: chats[0], currentAiOption: {}, isSidebarMode: true, selectSession: noop, togglePopover: noop, minimizeChat: noop };
   const atoms = { pinned: Symbol("pinned"), keepClosed: Symbol("keepClosed") };
   const { ChatHeader } = loadModule("src/components/AI_CHAT/ChatHeader.tsx", {
     react: React,

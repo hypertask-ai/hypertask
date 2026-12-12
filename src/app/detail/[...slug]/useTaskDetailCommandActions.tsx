@@ -2,8 +2,6 @@ import { TaskRelations, ISection } from "@/models/model";
 import axios from "axios";
 
 import { useCallback } from "react";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8994_CLEAR_WAITING_AGENT_FLAG } from "@/lib/flags/definitions/htpr-8994-clear-waiting-agent";
 import { applyWaitingOnWrite } from "@/lib/waitingOn";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
@@ -268,10 +266,9 @@ function createTaskDetailCommandActions(getContext: () => TaskDetailContext, blo
 }
 
 export function useTaskDetailCommandActions(getContext: () => TaskDetailContext) {
-  const clearWaitingAgent = useFlag(HTPR_8994_CLEAR_WAITING_AGENT_FLAG);
   let blockerCommentEnabled = false;
   blockerCommentEnabled = true;
-  const actions = createTaskDetailCommandActions(getContext, blockerCommentEnabled, clearWaitingAgent);
+  const actions = createTaskDetailCommandActions(getContext, blockerCommentEnabled, true);
   const { getCurrentCommentIndex } = actions;
   const { currentId, comments, toggleEmojiPicker, replyToCommentHandler } = getContext();
 
