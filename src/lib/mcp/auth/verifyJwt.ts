@@ -6,6 +6,7 @@ import createLog from '@/utils/controllers/logs/createLog';
 import { LogType, Prisma, Status } from '@prisma/client';
 import { isOAuthAccessTokenPayload, JWT_LEGACY_OAUTH_AUDIENCE, JWT_OAUTH_AUDIENCE, JWT_OAUTH_ISSUER, oauthClientIdFromPayload, OAUTH_CLIENT_ID_CLAIM, oauthLegacyRevocationJti } from '@/lib/mcp/oauthTokenContract';
 import { HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG, isFeatureEnabled } from '@/lib/flags';
+import { HTPR_10265_AGENT_SELF_JOIN_FLAG } from '@/lib/flags/definitions/htpr-10265-agent-self-join';
 import { agentWithinTeamWhere, getManagementKeyTeam } from '@/lib/mcp/managementKeyTeamScope';
 import type { AgentRole, AgentScopes } from '@/lib/mcp/agents/scopes';
 import type { AgentTokenTeamScope, McpAuthContext, ValidateMcpAuthOptions } from './types';
@@ -416,6 +417,9 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
       if (agent.devicePairingId) {
         const { acknowledgeDevicePairing } = await import("@/lib/auth/devicePairing");
         await acknowledgeDevicePairing(agent.id, storedGeneration);
+      }
+      if (agent.devicePairingId && teamScope && await isFeatureEnabled(HTPR_10265_AGENT_SELF_JOIN_FLAG, user.id)) {
+        teamScope = null
       }
       agentId = agent.id
       agentDisplayName = agent.displayName

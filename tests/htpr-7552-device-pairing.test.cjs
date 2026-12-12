@@ -6,6 +6,7 @@ const { fixture, ORIGIN, SECRET, CLAIMANT, CHALLENGE } = require('./helpers/devi
 
 test('real POST dispatch requires browser approval and gives only the newly scoped agent credential', async () => {
   const f = fixture(); const flow = await f.start();
+  f.state.flagsOff.add('htpr-10265-agent-self-join');
   assert.equal(f.state.flows[0].codeHash, createHash('sha256').update(flow.code).digest('hex'));
   assert.equal(JSON.stringify(f.state.flows).includes(flow.code), false);
   await f.claim(flow);
