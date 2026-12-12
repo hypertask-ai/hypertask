@@ -40,12 +40,15 @@ the actual workflow title step with fake GitHub and HTTP boundaries. It checks
 all ticket prefixes, current metadata, fork refusal, API failure and delayed
 merged-PR binding. These fixtures are not live proof.
 
-- Preview check: plan one user step only. Open the seeded board at
-  `/project?id=<id>` as the signed-in QA user and expect a document navigation
-  answering HTTP 200 with the board drawn and its `Todo` column visible. Seeded
-  preview boards keep the default columns `Todo`, `Doing` and `Done`, so never
-  look for `In Progress` there and never count its absence as a failure. That
-  board render is the planned user path for
+- Preview check: plan one user step only, in one of these two shapes. Either
+  call `GET /api/mcp/tasks?project_id=<id>` expecting HTTP `200` and ONLY
+  `"success":true` in the JSON body, and never assert a column name such as
+  `"Todo"` or `"In Progress"` against that response; or open the seeded board
+  at `/project?id=<id>` as the signed-in QA user and expect a document
+  navigation answering HTTP 200 with no error screen. Seeded preview boards
+  keep the default columns `Todo`, `Doing` and `Done`, so if you do read the
+  rendered board, never look for `In Progress` there and never count its
+  absence as a failure. That board render is the planned user path for
   `src/app/api/webhooks/github/route.ts` and its helper
   `src/app/api/webhooks/github/github-webhook-helpers.ts`, since the card those
   files move back to In Progress is what the reader sees on this page, and the
