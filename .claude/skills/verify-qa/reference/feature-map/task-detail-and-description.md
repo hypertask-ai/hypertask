@@ -51,6 +51,8 @@ Prints PASS/FAIL per step and `task ok`. Loopback only.
 `--break title` must print `negative control ok`.
 Run hosted with `scripts/verify-qa <branch> hands-free-drives`.
 
+API preview: `POST /api/mcp/tasks/create` with `{"project_id": <id>, "title": "Markdown unwrap check", "description": "<p>**Bold** item</p>"}` answers 200 and the created task's `description` holds `<strong>Bold</strong>`. Never call `POST /api/mcp/comments` without a valid `task_id` and `kind`, which answers 400.
+
 Read each flag's live mode with `ht-verify flags show <key>` before calling a row
 (Owner + QA). On 2026-11-20 this read EVERYONE while its row here says
 Owner + QA: `htpr-9025-ai-box-outline`. For an EVERYONE flag the live off state is

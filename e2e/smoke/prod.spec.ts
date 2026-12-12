@@ -454,6 +454,52 @@ test('open public task share signed out', { tag: ['@id:public-task-share'] }, as
   }
 })
 
+test('agent onboarding lifecycle creates a clean-room agent, joins a board, refuses a nested agent and deletes it', { tag: ['@id:agent-onboarding-lifecycle'] }, async ({ request, baseURL }, testInfo) => {
+  test.skip(testInfo.project.name !== 'Desktop', 'one clean-room API pass per run')
+  const boardId = Number(new URL(process.env.SMOKE_BOARD_PATH!, 'http://localhost').searchParams.get('id'))
+  expect(boardId, 'SMOKE_BOARD_PATH carries no board id').toBeGreaterThan(0)
+  const flagsResponse = await request.get('/api/flags')
+  expect(flagsResponse.status(), 'the signed-in smoke user could not read its effective flags').toBe(200)
+  const { flags } = (await flagsResponse.json()) as { flags: Record<string, boolean> }
+  const selfJoinEnabled = flags['htpr-10265-agent-self-join'] === true
+  const created = await request.post('/api/mcp/admin/agents', {
+    data: { display_name: `smoke-agent-${Date.now()}`, project_ids: [boardId], role: 'write' },
+  })
+  const createdText = await created.text()
+  expect(created.status(), `agent create answered ${created.status()}: ${createdText.slice(0, 300)}`).toBe(201)
+  const { agent, token } = JSON.parse(createdText) as { agent: { id: string }; token: string }
+  const cleanRoom = (path: string, init: RequestInit = {}) =>
+    fetch(new URL(path, baseURL), { ...init, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } })
+  try {
+    const hello = await cleanRoom('/api/mcp/hello')
+    expect(hello.status, 'the clean-room agent could not say hello').toBe(200)
+    expect(((await hello.json()) as { agent?: { id: string } }).agent?.id).toBe(agent.id)
+    const nested = await cleanRoom('/api/mcp/admin/agents', {
+      method: 'POST',
+      body: JSON.stringify({ display_name: 'nested-agent', project_ids: [boardId] }),
+    })
+    const nestedBody = await nested.json() as { error?: string; command?: string; recoveryUrl?: string }
+    expect(nested.status, 'an agent token created another agent').toBe(403)
+    expect(nestedBody.error).toBe('Agents cannot create other agents')
+    expect(nestedBody.command).toBe('hypertask login --name "<agent-name>"')
+    expect(nestedBody.recoveryUrl).toBe('https://app.hypertask.ai/agents')
+    const joined = await cleanRoom(`/api/mcp/projects/${boardId}/members`, {
+      method: 'POST',
+      body: JSON.stringify({ userToAdd: agent.id }),
+    })
+    const joinedText = await joined.text()
+    if (selfJoinEnabled) {
+      expect(joined.status, `self-join is on for this user but answered ${joined.status}: ${joinedText.slice(0, 300)}`).toBe(200)
+      expect((JSON.parse(joinedText) as { success?: boolean }).success).toBe(true)
+    } else {
+      expect(joined.status, `self-join is off for this user but answered ${joined.status}: ${joinedText.slice(0, 300)}`).toBe(403)
+    }
+  } finally {
+    const deleted = await request.delete(`/api/agents/${agent.id}`)
+    expect.soft(deleted.status(), `cleanup left throwaway agent ${agent.id} behind`).toBe(200)
+  }
+})
+
 function isBotChallenge(response: import('@playwright/test').Response | null): boolean {
   return response?.headers()['x-vercel-mitigated'] === 'challenge'
 }

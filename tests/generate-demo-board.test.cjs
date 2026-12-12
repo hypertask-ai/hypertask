@@ -55,6 +55,8 @@ const stubs = {
   },
   },
   "@/lib/flags": { isFeatureEnabled: async () => false },
+  "@/lib/demo/demoAllowance": { demoCapsEnabled: async () => true, cappedDemoModel: (m) => m },
+  "./demoAllowance": { demoCapsEnabled: async () => true, cappedDemoModel: (m) => m },
 };
 const { generateDemoBoard, DemoBoardGenerationUnavailableError } = loadModule(
   "src/lib/demo/generateDemoBoard.ts",

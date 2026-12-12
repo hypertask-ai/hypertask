@@ -32,7 +32,7 @@ test("dry run lists flags past their window and a rerun files nothing new", () =
     modes: {
       "htpr-3533-google-calendar": "EVERYONE",
       "htpr-9938-cold-ssr-parallel-db": "EVERYONE",
-      "htpr-7324-plan-ai-caps": "EVERYONE",
+      "htpr-7689-prompt-caching": "EVERYONE",
       "htpr-9921-dedupe-api-storms": "EVERYONE",
       "htpr-7766-chat-shortcuts": "EVERYONE",
       "yper4-651-self-follow-quiet": "EVERYONE",
@@ -40,7 +40,7 @@ test("dry run lists flags past their window and a rerun files nothing new", () =
   }));
   fs.writeFileSync(sinceFile, JSON.stringify({
     "htpr-3533-google-calendar": "2026-10-16T00:00:00.000Z",
-    "htpr-7324-plan-ai-caps": "2026-10-09T00:00:00.000Z",
+    "htpr-7689-prompt-caching": "2026-10-09T00:00:00.000Z",
     "htpr-9921-dedupe-api-storms": "2026-10-16T00:00:00.000Z",
     "htpr-7766-chat-shortcuts": "2026-10-16T00:00:00.000Z",
     "yper4-651-self-follow-quiet": "2026-10-16T00:00:00.000Z",
@@ -59,7 +59,7 @@ test("dry run lists flags past their window and a rerun files nothing new", () =
   assert.equal(report.ticketsPerRun, 10);
   assert.deepEqual(report.missingSince, ["htpr-9938-cold-ssr-parallel-db"]);
   assert.deepEqual(report.wouldFile.map((item) => [item.key, item.windowDays]), [
-    ["htpr-7324-plan-ai-caps", 14],
+    ["htpr-7689-prompt-caching", 14],
     ["htpr-9921-dedupe-api-storms", 7],
     ["yper4-651-self-follow-quiet", 7],
   ]);
