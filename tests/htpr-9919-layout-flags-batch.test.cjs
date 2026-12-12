@@ -49,6 +49,7 @@ function fixture() {
       result.phoneZoom = isMobile;
       result.sidebarFirstPaint = userId !== null;
       result.flagReaderSubscribe = true;
+      result.firstVisitFlagSeedFlag = userId !== null;
       result.keepAiChatClosed = result.sidebarFirstPaint;
       result.manualChat = result.sidebarFirstPaint;
       result.autoOpenSwitches = result.sidebarFirstPaint;
