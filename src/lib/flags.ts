@@ -35,6 +35,8 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-9021-no-empty-chats",
+  "htpr-9046-jev-duplicate-hint",
   "htpr-7032-email-expiry-copy",
   "htpr-7530-keep-ai-chat-closed",
   "htpr-7650-ai-chat-open-switches",

@@ -50,14 +50,6 @@ function fixture(options = {}) {
       getTeamGatewayFunding: async () => ({ apiKey: "vck_fixture_never_printed", source: "shared" }),
     },
     "@/lib/ai/jevDuplicateHint": { DUPLICATE_DECISION_MODEL_SLUG: JEV_MODEL },
-    "@/lib/flags": {
-      isFeatureEnabled: async (key) => {
-        if (options.jevFlagThrow && key === "htpr-9046-jev-duplicate-hint") {
-          throw new Error("flag read failed");
-        }
-        return true;
-      },
-    },
     "@/lib/aiFeedback/automatic": { queueRestFailure: () => {} },
     "@/lib/errors/reportError": { reportError: async () => {} },
   };
@@ -105,7 +97,6 @@ test("a runner reads live setting names next to the canary rows", async () => {
   assert.equal(anthropic.enabled, false);
   assert.deepEqual(settings.gateway, { configured: true, source: "shared" });
   assert.deepEqual(settings.jev, {
-    flag: "htpr-9046-jev-duplicate-hint",
     model: JEV_MODEL,
     enabled: true,
   });
@@ -148,13 +139,5 @@ test("a failed settings read keeps the canary rows and says the settings are unr
   assert.equal(body.settings.unreadable, true);
   assert.equal(body.settings.teamId, null);
   assert.deepEqual(body.settings.providers, []);
-  assert.equal(body.settings.jev.flag, "htpr-9046-jev-duplicate-hint");
-});
-
-test("a failed Jev flag read still names the providers", async () => {
-  const body = await (await fixture({ jevFlagThrow: true }).get()).json();
-  assert.equal(body.settings.jev.enabled, null);
-  assert.equal(body.settings.jev.model, JEV_MODEL);
-  assert.equal(body.settings.teamId, TEAM_ID);
-  assert.ok(body.settings.providers.length > 0);
+  assert.equal(body.settings.jev.enabled, true);
 });

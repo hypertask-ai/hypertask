@@ -282,7 +282,6 @@ test("legacy, paged and sidebar history routes hydrate rows", async () => {
       "@/lib/agents/chatContentScope": { chatAudienceWhere: () => ({}) },
       "@/lib/agents/chatAccess": { sidebarChatProjectId: () => mode === "sidebar" ? 15 : undefined, loadSidebarChatRequest: async () => ({ ok: true }) },
       "@/lib/redis": {},
-      "@/lib/flags": { HTPR_6924_REST_COMPAT_FLAG: "compat", ...stubFlags({ "htpr-9021-no-empty-chats": mode === "paged" }) },
       "@/lib/api/rateLimit": { checkRestRateLimit: async () => null },
       "@/lib/prisma": { default: { chatSession: { findFirst: async () => session, findMany: async () => [session] } } },
       "@/lib/auth/currentUser": { loadCurrentUser: async () => ({ userId: 985, user: { id: 985 } }) },

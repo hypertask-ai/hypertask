@@ -204,7 +204,6 @@ test("empty and missing relation roots keep the legacy return values", async () 
 
 function sessionRoute({ cookie, rows = [], fail = false, sessionUserId = 7 } = {}) {
   const calls = [];
-  const created = { id: "new-session", userId: 7, messages: [] };
   const profile = { id: 7, displayName: "Fixture User", email: "fixture@example.invalid", UserSetting: {} };
   const route = load("src/app/api/ai-chat/all-sessions/route.ts", {
     "next/headers": { cookies: async () => ({ get: () => cookie === undefined ? { value: JSON.stringify(profile) } : cookie }) },
@@ -212,10 +211,9 @@ function sessionRoute({ cookie, rows = [], fail = false, sessionUserId = 7 } = {
     "@/lib/api/rateLimit": { checkRestRateLimit: async () => null },
     "@/lib/prisma": { default: { chatSession: {
       findMany: async (args) => { calls.push({ operation: "findMany", args }); if (fail) throw new Error("fixture failure"); return [...rows]; },
-      create: async (args) => { calls.push({ operation: "create", args }); return created; },
     } } },
   });
-  return { route, calls, created };
+  return { route, calls };
 }
 
 for (const cookie of [null, { value: "" }, { value: "{" }, { value: "{}" }]) {
@@ -238,16 +236,12 @@ for (const sessionUserId of [null, 8]) {
   });
 }
 
-test("empty session list still creates and returns one session with the same include", async () => {
-  const { route, calls, created } = sessionRoute();
+test("empty session list creates nothing and returns no sessions", async () => {
+  const { route, calls } = sessionRoute();
   const response = await route.GET({ headers: new Headers(), url: "https://app.hypertask.ai/api/ai-chat/all-sessions" });
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { success: true, sessions: [created] });
-  assert.deepEqual(calls.map(({ operation }) => operation), ["findMany", "create"]);
-  assert.deepEqual(calls[1].args, {
-    data: { userId: 7 },
-    include: contracts.sessions.args.include,
-  });
+  assert.deepEqual(await response.json(), { success: true, sessions: [] });
+  assert.deepEqual(calls.map(({ operation }) => operation), ["findMany"]);
 });
 
 test("session database failure retains the 500 response", async () => {

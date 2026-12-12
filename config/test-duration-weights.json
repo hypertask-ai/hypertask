@@ -1287,7 +1287,7 @@
   "tests/htpr-9017-page-eval.test.cjs": 579,
   "tests/htpr-9017-page-list-search.test.cjs": 253,
   "tests/htpr-9017-page-search.test.cjs": 350,
-  "tests/htpr-9021-no-empty-chats.test.cjs": 117,
+  "tests/htpr-9021-delete-empty-chats.test.cjs": 117,
   "tests/htpr-9022-mention-pick-closes-list.test.cjs": 171,
   "tests/htpr-9025-ai-box-outline.test.cjs": 1,
   "tests/htpr-9026-card-people.test.cjs": 502,
@@ -1296,7 +1296,7 @@
   "tests/htpr-9029-sticky-splits.test.cjs": 169,
   "tests/htpr-9031-chip-starters.test.cjs": 477,
   "tests/htpr-9045-jev-inbox-triage.test.cjs": 698,
-  "tests/htpr-9046-jev-duplicate-hint.test.cjs": 1479,
+  
   "tests/htpr-9048-jev-auto-model-shadow.test.cjs": 207,
   "tests/htpr-9050-section-lane-columns.test.cjs": 692,
   "tests/htpr-9055-needs-you.test.cjs": 2390,
