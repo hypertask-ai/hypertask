@@ -36,7 +36,7 @@ export async function getFeaturePageWarnings(title: string, userId: number) {
   let destination: { name: string; url: string } | undefined
   if (/\bdecisions?\b/.test(normalizedTitle)) {
     const decisions = (await getFeatureCatalog(userId)).find(({ name }) => name === 'Decisions')
-    if (decisions?.url) destination = { name: decisions.name, url: decisions.url }
+    if (decisions && 'url' in decisions && decisions.url) destination = { name: decisions.name, url: decisions.url }
   }
   destination ??= destinations.find(({ titles }) => titles.test(normalizedTitle))
   return destination ? [{
