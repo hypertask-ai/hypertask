@@ -314,6 +314,11 @@ test('real task chat hook persists the Compose greeting once, scoped to the crea
       }
       await mountProbe(() => React.createElement(React.StrictMode, null, React.createElement(ChatProbe)));
       await rerender();
+      if (!scenario.existing) {
+        assert.equal(values.get('composeTaskChatIntroAtom'), intro, scenario.name);
+        await React.act(async () => { await chat.startNewSession(); });
+        await rerender();
+      }
       assert.equal(modelCalls.length, 0, scenario.name);
       assert.equal(persisted.length, scenario.blocked ? 0 : 1, scenario.name);
       if (scenario.blocked) {

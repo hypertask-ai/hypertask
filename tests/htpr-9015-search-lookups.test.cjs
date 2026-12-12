@@ -72,6 +72,7 @@ const writer = loadModule("src/app/api/ai/_lib/taskWriterRun.ts", {
   "@/lib/flags": {
     isFeatureEnabled: async () => false,
   },
+  "@/lib/ai/jevDuplicateHint": { jevDuplicateHint: async () => "" },
   "@/lib/prisma": { default: {
     project: { findFirst: async () => ({ id: 15, title: "Board", description: "", labels: [], section: [] }) },
     section: { findMany: async () => [] }, task: { findMany: async () => [] }, taskTemplate: { findMany: async () => [] },

@@ -3,6 +3,9 @@
     "args": {
       "where": {
         "userId": 7,
+        "messages": {
+          "some": {}
+        },
         "OR": [
           {
             "agentId": null

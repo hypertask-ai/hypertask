@@ -39,18 +39,6 @@ function fixture(options = {}) {
       await chatSession.deleteMany({ where });
       return row;
     },
-    count: async ({ where }) => {
-      calls.push('count');
-      if (options.countError) throw options.countError;
-      return rows.filter((row) => matches(row, where)).length;
-    },
-    create: async ({ data }) => {
-      calls.push('create');
-      if (options.createError) throw options.createError;
-      const created = session(99, { ...data, messages: [] });
-      rows.push(created);
-      return created;
-    },
     update: async ({ where }) => {
       const row = rows.find((row) => matches(row, where));
       if (!row) throw Object.assign(new Error('Record not found'), { code: 'P2025' });
@@ -184,20 +172,6 @@ test('own session is still allowed through the same ownership boundary', async (
   assert.deepEqual(f.removedObjects, ['owned.png']);
 });
 
-for (const failure of ['countError', 'createError']) {
-  test(`committed deletion stays successful when ${failure} throws`, () => withLogs(async ({ errors }) => {
-    const error = new Error('replacement bookkeeping failed');
-    const f = fixture({ [failure]: error, files: [{ id: 7, chatMessageId: 'human', fileSource: 'owned.png' }] });
-    const response = await f.remove();
-    assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { message: `Session ${id(1)} deleted successfully` });
-    assert.equal(f.rows.some((row) => row.id === id(1)), false);
-    assert.deepEqual(f.files, []);
-    assert.deepEqual(f.removedObjects, ['owned.png']);
-    assert.ok(errors.some(([message, cause]) => message.includes('after deletion') && cause === error));
-  }));
-}
-
 for (const failure of ['attachmentDeleteError', 'deleteError', 'transactionError']) {
   test(`failed database deletion rolls back session and attachment rows after storage cleanup (${failure})`, () => withLogs(async () => {
     const f = fixture({ [failure]: new Error('delete failed'), files: [{ id: 7, chatMessageId: 'human', fileSource: 'owned.png' }] });
@@ -311,7 +285,7 @@ test('delete ALL removes only owned sessions and attachments', async () => {
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { message: 'Session ALL deleted successfully' });
   assert.deepEqual(f.rows.find((row) => row.id === id(2)), expectedForeign);
-  assert.deepEqual(f.rows.filter((row) => row.userId === 985).map((row) => row.messages), [[]]);
+  assert.deepEqual(f.rows.filter((row) => row.userId === 985), []);
   assert.deepEqual(f.files, [{ id: 8, chatMessageId: 'message-2', fileSource: 'foreign.png' }]);
   assert.deepEqual(f.removedObjects, ['owned-1.png', 'owned-3.png']);
 });

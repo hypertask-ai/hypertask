@@ -34,7 +34,7 @@ async function withHistory(config, check) {
     createSessionNext: async (scope) => { requests.push(['create', scope]); if (config.create) return config.create(scope); if (config.createError) throw config.createError; const row = session(50, { taskId: scope ?? null, messages: [] }); rows.unshift(row); return response({ success: true, session: row }); },
     addMessage: async (sessionId, message) => { requests.push(['message', sessionId, message.id]); if (config.message) return config.message(sessionId, message); const index = rows.findIndex((row) => row.id === sessionId); if (index >= 0) rows[index] = { ...rows[index], updatedAt: new Date(), messages: [...rows[index].messages.filter((row) => row.id !== message.id), message] }; return response({ message }); },
     updateSession: async (sessionId, title) => { requests.push(['rename', sessionId]); if (config.rename) return config.rename(sessionId, title); if (config.renameError) throw config.renameError; const row = rows.find((row) => row.id === sessionId); row.title = title; return response({ success: true, session: row }); },
-    deleteSession: async (sessionId) => { requests.push(['delete', sessionId]); if (config.delete) return config.delete(sessionId); if (config.deleteError) throw config.deleteError; rows.splice(rows.findIndex((row) => row.id === sessionId), 1); if (!rows.length) rows.push(session(60, { messages: [] })); return response({ message: 'Deleted' }); },
+    deleteSession: async (sessionId) => { requests.push(['delete', sessionId]); if (config.delete) return config.delete(sessionId); if (config.deleteError) throw config.deleteError; rows.splice(rows.findIndex((row) => row.id === sessionId), 1); return response({ message: 'Deleted' }); },
   };
   const { useSessionAndChatHistory } = load('src/hooks/MultiPages/AIChat/useSessionAndChatHistory.ts', {
     "@/lib/aiChat/chatNavigationState": { ...require("./task-route-loader.cjs").load("src/lib/aiChat/chatNavigationState.ts", {}), chatNavigationKey: () => null, readChatNavigationState: () => ({}), writeChatNavigationState() {} },
@@ -164,18 +164,16 @@ test('Older folds for ordinary users and remembers header choices', async () => 
 });
 
 test('fullscreen rail renders title-only history independently of the active transcript and pages on scroll', async () => {
-  const transcript = deferred();
   const now = Date.now();
   const rows = [session(9, { messages: [], projectId: 4, updatedAt: new Date(now) }), session(8, { projectId: 4, updatedAt: new Date(now - 60000) }), session(7, { projectId: 5, updatedAt: new Date(now - 120000) }), session(1, { projectId: 4, updatedAt: new Date(now - 180000) })];
-  await withHistory({ rail: true, rows, transcript: (sessionId) => sessionId === id(9) ? transcript.promise : rows.find((row) => row.id === sessionId), page: (options) => response({
+  await withHistory({ rail: true, rows, page: (options) => response({
     success: true, sessions: (options.cursor ? rows.slice(3) : rows.slice(0, 3)).map(({ messages, ...row }) => ({ ...row, hasMessages: messages.length > 0 })), nextCursor: options.cursor ? null : 'next',
   }) }, async ({ history, requests, flush, dom }) => {
     const titles = () => [...document.querySelectorAll('aside li > div > button')].map((button) => button.textContent.trim());
     assert.deepEqual(titles(), ['Chat 8', 'Chat 7'], 'summary titles must render before any transcript resolves, excluding empty chats');
-    assert.equal(history().currentSession, undefined);
+    assert.equal(history().currentSession.id, id(8));
     assert.equal(requests.filter(([type]) => type === 'page').length, 1, 'opening fullscreen must not drain history');
-    await React.act(async () => transcript.resolve(rows[0])); await flush();
-    assert.deepEqual(titles(), ['Chat 8', 'Chat 7'], 'an empty active transcript must not hide previous conversations');
+    assert.deepEqual(titles(), ['Chat 8', 'Chat 7'], 'the empty newest chat must not hide previous conversations');
     const rail = document.querySelector('aside .overflow-y-auto');
     Object.defineProperties(rail, { scrollTop: { configurable: true, value: 800 }, clientHeight: { configurable: true, value: 200 }, scrollHeight: { configurable: true, value: 1000 } });
     await React.act(async () => rail.dispatchEvent(new dom.window.Event('scroll', { bubbles: true }))); await flush();
@@ -411,11 +409,11 @@ test('flag/account/task changes isolate caches and reject stale transcript compl
   });
 });
 
-test('deleting last loaded transcript does not treat unloaded older sessions as absent; actual final delete refetches blank session', async () => {
+test('deleting the last loaded transcript selects the remaining history without seeding a replacement', async () => {
   for (const rows of [[session(9), session(1)], [session(9)]]) await withHistory({ rows }, async ({ history, requests, flush }) => {
     await React.act(async () => history().deleteSession(id(9))); await flush();
     assert.equal(requests.filter(([type]) => type === 'create').length, 0);
-    assert.equal(history().currentSession.id, rows[0].id);
+    assert.equal(history().currentSession?.id, history().historySessions[0]?.id);
     assert.equal(history().historySessions.some((row) => row.id === id(9)), false);
   });
 });
@@ -545,6 +543,7 @@ test('real history menu pages on end visibility/scroll, preserves list order, ex
 
 test('optimistic message/title/create writes update summary metadata without inventing empty transcripts', async () => {
   await withHistory({ rows: [session(9, { messages: [] }), session(1)] }, async ({ history, client, flush }) => {
+    await React.act(async () => history().selectSession(id(9))); await flush();
     await React.act(async () => history().addMessageToSessionQuery(id(9), { id: 'sent', sessionId: id(9), content: 'hello', createdAt: new Date(), role: 'human' })); await flush();
     const summaryKey = ['chat-session-summaries', 'user-6', 6, flag, 'history'];
     assert.equal(client.getQueryData(summaryKey).pages.flatMap((page) => page.sessions).find((row) => row.id === id(9)).hasMessages, true);
@@ -563,6 +562,8 @@ test('failed task creation ends pending state and explicit retry recovers readin
   try {
     await withHistory(config, async ({ history, requests, flush }) => {
       assert.equal(history().isSessionPending, false);
+      assert.equal(requests.filter(([type]) => type === 'create').length, 0, 'opening a task chat creates no empty session');
+      await React.act(async () => history().startNewSession()); await flush();
       assert.equal(history().isError, true);
       assert.equal(history().isSuccess, false);
       assert.equal(requests.filter(([type]) => type === 'create').length, 1);
@@ -722,15 +723,17 @@ test('newer summaries preserve only pending local writes during refresh, then ac
   });
 });
 
-test('task initialization remains single-flight when paging and summary refresh finish during creation', async () => {
+test('New chat stays single-flight while paging and summary refresh finish during creation', async () => {
   const creating = deferred();
   await withHistory({ taskId: 93, create: () => creating.promise }, async ({ history, requests, client, flush }) => {
+    let starting;
+    await React.act(async () => { starting = history().startNewSession(); });
     assert.equal(requests.filter(([type]) => type === 'create').length, 1);
     await React.act(async () => history().loadMoreSessions()); await flush();
     await React.act(async () => client.invalidateQueries({ queryKey: ['chat-session-summaries'] })); await flush();
     assert.equal(history().isError, false);
     assert.equal(requests.filter(([type]) => type === 'create').length, 1);
-    await React.act(async () => creating.resolve(response({ success: true, session: session(50, { taskId: 93, messages: [] }) }))); await flush();
+    await React.act(async () => { creating.resolve(response({ success: true, session: session(50, { taskId: 93, messages: [] }) })); await starting; }); await flush();
     assert.equal(history().currentSession?.taskId, 93);
     assert.equal(history().isSuccess, true);
     assert.equal(history().isLoading, false);
@@ -853,7 +856,7 @@ test('first-page refresh cannot drop a new local session created after its reque
     const { messages, ...row } = session(9);
     await React.act(async () => { refreshing.resolve(response({ success: true, sessions: [{ ...row, hasMessages: true }], nextCursor: null })); await refresh; }); await flush();
     assert.equal(history().currentSession.id, id(50));
-    assert.equal(history().historySessions.some((row) => row.id === id(50)), true);
+    assert.equal(client.getQueryData(['chat-session-summaries', 'user-6', 6, flag, 'history']).pages.flatMap((page) => page.sessions).some((row) => row.id === id(50)), true);
   });
 });
 
@@ -895,13 +898,13 @@ test('navigation never exposes another cached task conversation as ready before 
   });
 });
 
-test('deleting the active task conversation starts exactly one replacement task initialization', async () => {
-  await withHistory({ taskId: 93 }, async ({ history, requests, flush }) => {
+test('deleting the active task conversation seeds no replacement task session', async () => {
+  await withHistory({ taskId: 93, rows: [session(1, { taskId: 93 })] }, async ({ history, requests, flush }) => {
     assert.equal(history().currentSession.taskId, 93);
     await React.act(async () => history().deleteSession(history().currentSession.id)); await flush();
-    assert.equal(history().currentSession?.taskId, 93);
-    assert.equal(history().isSuccess, true);
-    assert.equal(requests.filter(([type]) => type === 'create').length, 2);
+    assert.equal(history().currentSession, undefined);
+    assert.equal(history().isSuccess, false);
+    assert.equal(requests.filter(([type]) => type === 'create').length, 0);
   });
 });
 
@@ -1100,12 +1103,13 @@ test('paged send rejects a changed or deleted displayed session during attachmen
   } } finally { global.fetch = originalFetch; }
 });
 
-test('New chat before initial summaries finish seeds its query-owned summary and keeps its send target', async () => {
+test('New chat before initial summaries finish keeps its send target until it has a message', async () => {
   const page = deferred();
-  await withHistory({ page: () => page.promise }, async ({ history, rows, flush }) => {
+  await withHistory({ page: () => page.promise }, async ({ history, rows, client, flush }) => {
     await React.act(async () => history().startNewSession()); await flush();
     assert.equal(history().currentSession.id, id(50));
-    assert.equal(history().historySessions[0].id, id(50));
+    assert.equal(history().historySessions.some((row) => row.id === id(50)), false);
+    assert.ok(client.getQueryData(['chat-session-summaries', 'user-6', 6, flag, 'history']).pages.flatMap((page) => page.sessions).some((row) => row.id === id(50)));
     const summaries = rows.map(({ messages, ...row }) => ({ ...row, hasMessages: messages.length > 0 }));
     await React.act(async () => page.resolve(response({ success: true, sessions: summaries, nextCursor: null }))); await flush();
     assert.equal(history().activeSession, id(50));
@@ -1202,12 +1206,11 @@ test('board lookup never picks a ticket conversation from a map, scoped lookup o
     assert.deepEqual(mapChanges, [{}]);
     assert.equal(requests.some(([type]) => type === 'create'), false);
   });
-  await withHistory({ rows: [session(9, { taskId: 91, messages: [] })], boardMap: {} }, async ({ resolver, history, flush }) => {
-    let target;
-    await React.act(async () => { target = await resolver().ensureSessionForCurrentBoard(); }); await flush();
-    assert.notEqual(target.id, id(9));
-    assert.equal(target.taskId, null);
-    assert.equal(target.id, history().currentSession.id);
+  await withHistory({ rows: [session(9, { taskId: 91, messages: [] })], boardMap: {} }, async ({ resolver, history, requests }) => {
+    const target = await resolver().ensureSessionForCurrentBoard(0, false);
+    assert.equal(target, undefined);
+    assert.equal(history().currentSession, undefined);
+    assert.equal(requests.some(([type]) => type === 'create'), false);
   });
 });
 
@@ -1349,14 +1352,13 @@ for (const paging of [true, false]) {
 }
 
 test('a pending explicit ticket introduction cannot send into the previous legacy chat', async () => {
-  const creating = deferred();
-  await withHistory({ on: false, followsTask: true, compose: true, pathname: '/detail/project-4/91', taskId: 91, boardMap: {}, rows: [session(1, { taskId: 91 })], create: () => creating.promise }, async ({ history, resolver, setTask, setIntro, render, flush }) => {
+  await withHistory({ on: false, followsTask: true, compose: true, pathname: '/detail/project-4/91', taskId: 91, boardMap: {}, rows: [session(1, { taskId: 91 })] }, async ({ history, resolver, setTask, setIntro, render, flush }) => {
     setTask(92); setIntro({ taskId: 92, content: 'Created this ticket' }); await render();
     assert.equal(history().currentSession, undefined);
     assert.equal(await resolver().ensureSessionForCurrentBoard(), undefined);
-    await React.act(async () => creating.resolve(response({ success: true, session: session(2, { taskId: 92, messages: [] }) }))); await flush();
-    assert.equal(history().currentSession.id, id(2));
-    assert.equal((await resolver().ensureSessionForCurrentBoard()).id, id(2));
+    await React.act(async () => { await history().startNewSession(); }); await flush();
+    assert.equal(history().currentSession.taskId, 92);
+    assert.equal((await resolver().ensureSessionForCurrentBoard()).id, history().currentSession.id);
   });
 });
 
@@ -1372,10 +1374,12 @@ test('leaving task detail restores legacy latest-chat selection', async () => {
 });
 
 for (const paging of [true, false]) {
-  test(`following tasks still creates the first conversation on an empty account (paging ${paging})`, async () => {
-    await withHistory({ on: paging, followsTask: true, pathname: '/detail/project-4/91', taskId: 91, boardMap: {}, rows: [] }, async ({ history, resolver }) => {
-      assert.equal(history().currentSession.taskId, 91);
-      assert.equal((await resolver().ensureSessionForCurrentBoard()).id, history().currentSession.id);
+  test(`following tasks leaves the first conversation explicit on an empty account (paging ${paging})`, async () => {
+    await withHistory({ on: paging, followsTask: true, pathname: '/detail/project-4/91', taskId: 91, boardMap: {}, rows: [] }, async ({ history, resolver, requests }) => {
+      assert.equal(history().currentSession, undefined);
+      assert.equal(requests.filter(([type]) => type === 'create').length, 0);
+      assert.equal(await resolver().ensureSessionForCurrentBoard(0), undefined);
+      assert.equal(requests.filter(([type]) => type === 'create').length, 0);
     });
   });
 }
@@ -1388,9 +1392,8 @@ for (const empty of [false, true]) {
       assert.equal(history().currentSession, undefined);
       assert.equal(requests.some(([type]) => type === 'create'), false);
       setTask(91); await render();
-      assert.ok(history().currentSession, 'resolving the ticket must initialize its conversation');
-      assert.equal(history().currentSession.taskId, 91);
-      assert.equal(requests.filter(([type]) => type === 'create').length, empty ? 1 : 0);
+      assert.equal(history().currentSession?.taskId, empty ? undefined : 91, 'resolving the ticket selects its existing conversation');
+      assert.equal(requests.some(([type]) => type === 'create'), false);
     });
   });
 }

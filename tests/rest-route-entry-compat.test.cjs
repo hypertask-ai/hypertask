@@ -526,16 +526,6 @@ const baseline = {
         [
           "callback"
         ]
-      ],
-      [
-        "sessionCount",
-        [
-          {
-            "where": {
-              "userId": 985
-            }
-          }
-        ]
       ]
     ]
   },
@@ -2100,7 +2090,10 @@ const baseline = {
                     }
                   ]
                 }
-              ]
+              ],
+              "messages": {
+                "some": {}
+              }
             },
             "include": {
               "messages": {
