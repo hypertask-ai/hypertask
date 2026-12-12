@@ -6,7 +6,7 @@ const { loadModule: load } = require("./helpers/loadModule.cjs");
 const fixed = "Stable chat instructions. ".repeat(700);
 
 function harness() {
-  const requests = [], checks = [];
+  const requests = [];
   const api = load("src/app/api/ai/_lib/modelProvider.ts", {
     "@/lib/net/fetchWithoutBrotli": {},
     "@vercel/functions": { waitUntil: () => {} },
@@ -36,15 +36,10 @@ function harness() {
     "@/lib/aiAllowancePolicy": {},
     "@/lib/aiUsageClassification": { isSystemAiFeature: () => false },
     "@/lib/ai/customEndpoint": { isCustomEndpointConfig: () => false },
-    "@/lib/flags/definitions/htpr-7689-prompt-caching": { HTPR_7689_PROMPT_CACHING_FLAG: "htpr-7689-prompt-caching" },
-    "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-      checks.push([key, userId]);
-      return true;
-    } },
   });
   const model = api.resolveAiModel("claude", "claude-sonnet-5-5", "fixture-key-not-real");
   api.configureAiModelUsage(model, { initiatingUserId: 985, feature: "chat" });
-  return { api, model, requests, checks };
+  return { api, model, requests };
 }
 
 function params(suffix = "User 985; clock 2026-10-27; ticket A") {
@@ -77,7 +72,6 @@ test("direct chat sends a real SDK system cache breakpoint, with live context af
   assert.deepEqual(h.requests[0].system, h.requests[1].system);
   assert.deepEqual(h.requests[0].tools, h.requests[1].tools);
   assert.notDeepEqual(h.requests[0].messages, h.requests[1].messages);
-  assert.deepEqual(h.checks, []);
 });
 
 test("untrusted callers and non-chat calls keep direct requests unchanged", async () => {
@@ -98,13 +92,12 @@ test("untrusted callers and non-chat calls keep direct requests unchanged", asyn
   }
 });
 
-test("direct cache decision does not leak through fallback into gateway caching", async () => {
+test("gateway caching stays on after inheriting a direct model's usage context", async () => {
   const h = harness();
   assert.equal(await h.api.aiPromptCachingEnabled(h.model), true);
   const gateway = h.api.resolveGatewayModel("anthropic/claude-sonnet-5-5", "vck_fixture");
   h.api.inheritAiModelUsage(gateway, h.model);
-  await h.api.aiPromptCachingEnabled(gateway);
-  assert.deepEqual(h.checks.map(([key]) => key), ["htpr-7689-prompt-caching"]);
+  assert.equal(await h.api.aiPromptCachingEnabled(gateway), true);
 });
 
 test("chat assembly keeps real clock, user and ticket changes beyond the cached prefix", async (t) => {

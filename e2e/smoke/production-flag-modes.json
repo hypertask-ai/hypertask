@@ -26,7 +26,6 @@
     "htpr-7622-ai-settings": "OWNER_AND_QA",
     "htpr-7663-scoped-agent-skills": "OWNER_AND_QA",
     "htpr-7686-free-plan-limits": "EVERYONE",
-    "htpr-7689-prompt-caching": "EVERYONE",
     "htpr-7692-allowance-drift-check": "OFF",
     "htpr-7692-billed-cost": "OFF",
     "htpr-7732-baseten-byok": "OWNER_AND_QA",

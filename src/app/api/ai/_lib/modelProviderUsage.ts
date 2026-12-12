@@ -52,10 +52,7 @@ export async function aiPromptCachingEnabled(model: LanguageModel): Promise<bool
   if (!context?.initiatingUserId) return false;
   if (model.provider === "anthropic.messages" && context.feature === "chat") return true;
   if (model.provider !== "gateway") return false;
-  return context.promptCachingEnabled ??= import("@/lib/flags/definitions/htpr-7689-prompt-caching")
-    .then(({ HTPR_7689_PROMPT_CACHING_FLAG }) => import("@/lib/flags")
-      .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_7689_PROMPT_CACHING_FLAG, context.initiatingUserId!)))
-    .catch(() => false);
+  return context.promptCachingEnabled ??= Promise.resolve(true);
 }
 
 export async function recordReplacedDirectUsage(modelId: string, usage: { inputTokens?: { total?: number; cacheRead?: number; cacheWrite?: number }; outputTokens?: { total?: number } } | undefined, context?: ModelUsageContext) {

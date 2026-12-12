@@ -43,7 +43,7 @@
 - `ai-settings` With `htpr-7622-ai-settings` on, personal AI chat beside an open Settings page can propose one change on that page. Apply and Undo go through the app card.
 - `ai-team-settings` With `htpr-7769-ai-team-settings` also on, chat on Members or Board members can propose board label create or rename, a board role, or removing a team member, only on the team that owns the open board.
 - `ai-chat-open-switches` The three per-person auto-open switches are stored and validated by `POST /api/users/preferences` (flag `htpr-7650-ai-chat-open-switches` retired).
-- `prompt-caching` With `htpr-7689-prompt-caching` on, Claude gateway chat uses automatic caching and OpenAI gateway chat uses a session cache key. Stable rules stay before live context.
+- `prompt-caching` Prompt caching is permanent: Claude gateway chat uses automatic caching and OpenAI gateway chat uses a session cache key. Stable rules stay before live context (flag `htpr-7689-prompt-caching` retired; always on).
 - `deepseek-flash-fast` The picker lists DeepSeek V4.1 Flash Fast. Saved and requested choices of it are kept.
 - `ctrl-tab-session-switch` With `htpr-7763-ctrl-tab-session-switch` on, desktop full-screen chat uses Ctrl+Tab and Ctrl+Shift+Tab to move along the visible rail without wrapping, then focuses the message box.
 - `docs-routing` Product, plan, price, limit, shortcut and setup questions search the help docs before the answer, and claim only what those docs state (flag retired).
@@ -222,7 +222,7 @@ The three auto-open switches (new tickets, opened tickets, boards) are stored pe
 
 ### Gateway prompt cache
 
-With `htpr-7689-prompt-caching` on, send a normal gateway chat turn. Claude models on the gateway use automatic caching. OpenAI models on the gateway attach a cache key scoped to the chat session, and the stable rules stay before the live ticket or clock. Direct Anthropic caching is a different flag. Off leaves the request shape as it was. This changes paid cache writes, not the words on screen.
+Send a normal gateway chat turn. Claude models on the gateway use automatic caching. OpenAI models on the gateway attach a cache key scoped to the chat session, and the stable rules stay before the live ticket or clock. This is permanent since the `htpr-7689-prompt-caching` flag was retired. The decision lives in `src/app/api/ai/_lib/modelProviderUsage.ts`. Background summaries follow the same path through `src/pages/api/queues/FAST/generateSummary.ts`, and `src/app/api/ai/_lib/taskSummaries.ts` reads comment text only. Direct Anthropic caching is a different flag. This changes paid cache writes, not the words on screen.
 
 ### DeepSeek Flash Fast
 
