@@ -40,7 +40,7 @@ function load(names, file, env) {
   return compile(declarations.join('\n'), env, `{${names.join(',')}}`);
 }
 
-function fixture(enabled = true, visibleIds = [1, 3, 5], unrenderedIds = []) {
+function fixture(visibleIds = [1, 3, 5], unrenderedIds = []) {
   const dom = new JSDOM('<div id="sectionsContainer"><div class="section-container" tabindex="-1"><div id="droppable-section-container-11"></div></div></div>');
   const document = dom.window.document;
   globalThis.document = document;
@@ -83,7 +83,7 @@ function fixture(enabled = true, visibleIds = [1, 3, 5], unrenderedIds = []) {
     async press() {
       if (active == null) return;
       const section = sections.find(s => s.items.some(t => t.id === active));
-      latestRef.current = { _sections: sections, sections, displaySections: display(), archiveFocusOrder: enabled, _currentProject: { id: 7049 }, removeFromListWithStatus };
+      latestRef.current = { _sections: sections, sections, displaySections: display(), _currentProject: { id: 7049 }, removeFromListWithStatus, archiveFocusOrder: true };
       await markAsDone(section.section_title, active);
     },
   };
@@ -104,7 +104,7 @@ test('archive dispatch follows visible cards, not hidden cached neighbors', asyn
 
 test('fourteen archives retain visible order and finish on the column', async () => {
   const ids = Array.from({ length: 14 }, (_, index) => index * 2 + 1);
-  const f = fixture(true, ids);
+  const f = fixture(ids);
   for (let i = 0; i < ids.length; i++) {
     assert.equal(f.active(), ids[i]);
     await f.press();
@@ -153,7 +153,7 @@ test('the last rendered card sends focus to the card above, and an emptying colu
 });
 
 test('a column that cannot hold focus hands it to the board container', async () => {
-  const f = fixture(true, [1]);
+  const f = fixture([1]);
   f.column.focus = () => {};
   f.focus(1);
   await f.press();
@@ -164,7 +164,7 @@ test('a column that cannot hold focus hands it to the board container', async ()
 });
 
 test('filtered view skips a card that has no rendered element', async () => {
-  const f = fixture(true, [1, 3, 5], [3]); f.focus(5); await f.press();
+  const f = fixture([1, 3, 5], [3]); f.focus(5); await f.press();
   assert.equal(f.active(), 1);
   assert.equal(f.document.activeElement, f.document.getElementById('task-1'));
 });
@@ -177,14 +177,7 @@ test('archiving the last visible card selects the one immediately above', async 
   assert.equal(f.undo[0].status, 'Archive');
 });
 
-test('flag off retains the old hidden-card focus path', async () => {
-  const f = fixture(false); await f.press();
-  assert.equal(f.active(), 2);
-  assert.deepEqual(f.archived, [1]);
-});
-
-for (const enabled of [true, false]) {
-  test(`first-card refresh ${enabled ? 'preserves empty-column focus' : 'keeps legacy fallback when off'}`, () => {
+test('first-card refresh preserves empty-column focus', () => {
     const src = source('src/hooks/Homepage/useHandleKeyDownOperations.ts');
     let callback;
     function visit(node) {
@@ -197,21 +190,13 @@ for (const enabled of [true, false]) {
     document.querySelector('.section-container').focus();
     const selected = [];
     compile(`const effect = ${callback};`, {
-      document, archiveFocusOrder: enabled,
+      document,
       showBoardManager: false, showCommands: { show: false }, showSaveModal: false, showSearchTasks: false,
       returnIfModalOrInputActive: () => false, getActiveItem: () => null,
       firstTask: { id: 99 }, _currentProject: { id: 7049 },
       getActiveSection: () => 0, setActiveSection() {}, spaceship: { refocus() {} },
       updateActiveItemAndItemInView: id => selected.push(id),
     }, 'effect')();
-    assert.equal(document.activeElement.id, enabled ? '' : 'task-99');
-    assert.deepEqual(selected, enabled ? [] : [99]);
-  });
-}
-
-test('focus flag is reversible and restores intended behavior for everyone', () => {
-  const flag = jiti('../src/lib/flags/definitions/htpr-8149-archive-focus-order.ts').default;
-  assert.equal(flag.key, 'htpr-8149-archive-focus-order');
-  assert.equal(flag.kind, 'bugfix');
-  assert.equal(flag.defaultMode, 'EVERYONE');
+    assert.equal(document.activeElement.id, '');
+    assert.deepEqual(selected, []);
 });

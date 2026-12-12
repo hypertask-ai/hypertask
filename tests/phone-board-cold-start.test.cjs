@@ -18,11 +18,12 @@ function loadLayout(board, inbox = null, overrides = {}) {
     "@/lib/fonts/inter": { inter: font },
     "@/lib/fonts/newsreader": { newsreader: font },
     "@/lib/fonts/ibmPlexSans": { ibmPlexSans: font },
-    "@/lib/flags/keys": { HTPR_7627_TICKET_FIRST_SCREEN_FLAG: "htpr-7627-ticket-first-screen" },
+    "@/lib/flags/keys": {},
     "@/lib/flags": { isFeatureEnabled: async () => false },
     "@/lib/themeVisibilityServer": { readThemeVisibility: async () => ({ restore: false, loaded: true }) },
     "@/lib/themePreferences": { availableThemePreference: x => x, normalizeThemePreference: x => x, resolveInitialThemeColor: () => "#fff", resolveThemePreference: () => "porcelain", resolvedThemeDomMetadata: { porcelain: { classes: ["light", "porcelain"], themeColor: "#ffffff" } } },
     "@/lib/themeBootScript": { buildThemeBootScript: () => "" },
+    "@/lib/ticketSidebarBoot": { buildTicketSidebarBootScript: () => "" },
     "@/lib/appShellBootstrap/client": { buildEarlyAppShellBootstrapScript: () => "" },
     "@/utils/Providers": { default: ({ children }) => children },
   };
@@ -41,7 +42,6 @@ const document = (mobile = true, theme = "porcelain", route = "/project") => ({
 });
 
 test("HTPR-7718: layout seeds only authenticated first document visits and isolates seed failures", async () => {
-  const flagKey = "htpr-7718-first-visit-flag-seed";
   const flagSeed = { accountId: 985, evaluatedAt: new Date().toISOString(), values: { "visible-ticket-flag": true } };
   for (const scenario of [
     { name: "first visit", seeded: true },
@@ -49,10 +49,8 @@ test("HTPR-7718: layout seeds only authenticated first document visits and isola
     { name: "inbox seed", inbox: document(true, "porcelain", "/inbox") },
     { name: "ticket shell", shell: { accountId: 985, display: { theme: "porcelain" } } },
     { name: "RSC request", rsc: "1" },
-    { name: "flag off", enabled: false },
     { name: "no session", anonymous: true },
     { name: "headers failure", failure: "headers" },
-    { name: "flag failure", failure: "flag" },
     { name: "seed failure", failure: "seed" },
   ]) {
     const calls = [];
@@ -64,14 +62,7 @@ test("HTPR-7718: layout seeds only authenticated first document visits and isola
       } },
       "@/lib/auth/session": { SESSION_COOKIE: "ht_session", verifySession: () => scenario.anonymous ? null : { id: 985 } },
       "@/lib/firstScreen/serverTicketShell": { getServerTicketShell: async () => scenario.shell ?? null },
-      "@/lib/flags/definitions/htpr-7718-first-visit-flag-seed": { HTPR_7718_FIRST_VISIT_FLAG_SEED_FLAG: flagKey },
-      "@/lib/flags": { isFeatureEnabled: async (key, accountId) => {
-        if (key !== flagKey) return key === "htpr-7627-ticket-first-screen";
-        assert.equal(accountId, 985);
-        calls.push("flag");
-        if (scenario.failure === "flag") throw Error("flag unavailable");
-        return scenario.enabled !== false;
-      } },
+      "@/lib/flags": { isFeatureEnabled: async (key) => typeof key === "string" && false },
       "@/lib/firstScreen/serverFlags": { getFirstVisitFlagSeed: async accountId => {
         assert.equal(accountId, 985);
         calls.push("seed");
@@ -86,6 +77,6 @@ test("HTPR-7718: layout seeds only authenticated first document visits and isola
     assert.equal(provider.props.flagSeed, scenario.seeded ? flagSeed : null, scenario.name);
     assert.equal(provider.props.children, "existing-content", scenario.name);
     const eligible = !scenario.board && !scenario.inbox && !scenario.shell && !scenario.rsc && !scenario.anonymous && scenario.failure !== "headers";
-    assert.deepEqual(calls, !eligible ? [] : scenario.enabled === false || scenario.failure === "flag" ? ["flag"] : ["flag", "seed"], scenario.name);
+    assert.deepEqual(calls, eligible ? ["seed"] : [], scenario.name);
   }
 });

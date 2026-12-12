@@ -1,5 +1,3 @@
-import { HTPR_8149_ARCHIVE_FOCUS_ORDER_FLAG } from "@/lib/flags/definitions/htpr-8149-archive-focus-order";
-import { useFlag } from "@/hooks/useFlag";
 import { BoardCardDataProvider } from "../KanbanTaskComponents/BoardCardData";
 import { updateSection as writeSection } from "@/lib/api/typedClient";
 
@@ -104,7 +102,7 @@ const HomePage = ({
 
 ) => {
   const { secondaryStartupEnabled } = useBoardStartup();
-  const archiveFocusOrder = useFlag(HTPR_8149_ARCHIVE_FOCUS_ORDER_FLAG);
+  const archiveFocusOrder = true;
   const store = useStore();
   const activeBuiltinViews = useRecoilValue(activeBuiltinViewsAtom);
   const getFocusedTaskId = useCallback(

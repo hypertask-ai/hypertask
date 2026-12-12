@@ -162,7 +162,7 @@ test("connection properties follow the server contract and exclude credentials a
       user_id: "123", workspace_id: null, board_id: null, source: "server", event_id: `agent_connected:${id}`,
       occurred_at: connectedAt.toISOString(), environment: process.env.VERCEL_ENV || process.env.NODE_ENV || "unknown",
       utm_source: null, utm_medium: null, utm_campaign: null, initial_referrer: null,
-      is_seeded: null, account_category: null, attribution_status: "unknown",
+      is_seeded: null, account_category: "customer", attribution_status: "unknown",
       connection_id: id, agent_type: "claude_code", client: "claude_code", transport: "mcp", is_first: true,
     },
     timestamp: connectedAt,

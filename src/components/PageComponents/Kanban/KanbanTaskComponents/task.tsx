@@ -49,7 +49,6 @@ import type { BlockerUser } from "./BlockerChip";
 import { splitAssignees } from "@/lib/assignees";
 import { useKanbanBulkSelection } from "@/lib/contexts/Kanban/BulkSelectionContext";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8625_BOARD_INBOX_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-8625-board-inbox-archive";
 import { HTPR_9922_DEFER_BOARD_WARMING_FLAG } from "@/lib/flags/keys";
 import type { DraggableProvided, DraggableStateSnapshot } from "@hello-pangea/dnd";
 
@@ -98,7 +97,7 @@ const TaskContent = ({
   phoneHoldSelect, deferBoardWarming,
   hasDraft,
 }: TaskContentProps) => {
-  const boardInboxArchive = useFlag(HTPR_8625_BOARD_INBOX_ARCHIVE_FLAG);
+  const boardInboxArchive = true;
   const isApple = useDeviceContext();
   const {
     selectedCount: bulkSelectedCount,

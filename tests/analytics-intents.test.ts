@@ -103,18 +103,12 @@ test("enrolled-board milestone and analytics intent commit together and roll bac
   assert.deepEqual(h.kicks, [h.intentRows[0].key]);
 });
 
-for (const failure of ["flag", "task lookup", "occurrence transaction"]) {
+for (const failure of ["task lookup", "occurrence transaction"]) {
   test(`first ${failure} failure leaves an unprocessed intent and a later retry captures once`, async () => {
     const h = harness();
     await h.saveTask();
     let failed = false;
-    if (failure === "flag") {
-      const enabled = h.mocks["@/lib/flags"].isFeatureEnabled;
-      h.mocks["@/lib/flags"].isFeatureEnabled = async (...args: any[]) => {
-        if (!failed) { failed = true; throw Error("flag lookup private text"); }
-        return enabled(...args);
-      };
-    } else if (failure === "task lookup") {
+    if (failure === "task lookup") {
       const lookup = h.prisma.task.findUnique;
       h.prisma.task.findUnique = async (args: any) => {
         if (!failed) { failed = true; throw Error("database private text"); }

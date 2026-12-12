@@ -50,12 +50,12 @@ test("a flag imported as a constant from the flag keys module resolves to its ke
   const { flagKeysForPlan } = await loadFlagKeys();
   const candidate = path.join(workspace(t), "candidate");
   writeCandidate(candidate, {
-    flags: [["htpr-7627-ticket-first-screen", "HTPR_7627_TICKET_FIRST_SCREEN_FLAG"]],
+    flags: [["htpr-9921-dedupe-api-storms", "HTPR_9921_DEDUPE_API_STORMS_FLAG"]],
     files: {
       "src/app/layout.tsx": [
-        'import { HTPR_7627_TICKET_FIRST_SCREEN_FLAG } from "@/lib/flags/keys";',
+        'import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/keys";',
         "export default async function layout() {",
-        "  return isFeatureEnabled(HTPR_7627_TICKET_FIRST_SCREEN_FLAG);",
+        "  return isFeatureEnabled(HTPR_9921_DEDUPE_API_STORMS_FLAG);",
         "}",
         "",
       ].join("\n"),
@@ -63,7 +63,7 @@ test("a flag imported as a constant from the flag keys module resolves to its ke
     },
   });
   const plan = { files: ["src/app/layout.tsx", "src/lib/flags/keys.ts"], claim: { diff: "+const a = 1;" } };
-  assert.deepEqual(flagKeysForPlan(plan, { root: candidate }), ["htpr-7627-ticket-first-screen"]);
+  assert.deepEqual(flagKeysForPlan(plan, { root: candidate }), ["htpr-9921-dedupe-api-storms"]);
 });
 
 test("the helper prints the derived keys as the comma separated list the job hands to the stack", (t) => {

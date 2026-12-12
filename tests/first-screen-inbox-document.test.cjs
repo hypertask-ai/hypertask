@@ -144,11 +144,11 @@ test('desktop chat opt-in is board-only and never authorizes the inbox document'
 });
 
 
-test('the inbox document is still allowed without the ticket flag and never produces a ticket shell', async () => {
+test('the inbox document is built from a live flag read and never produces a ticket shell', async () => {
   reset();
   const document = await getServerInboxDocument();
   assert.ok(document);
-  assert.equal(document.flags.values['htpr-7627-ticket-first-screen'], undefined);
+  assert.equal(document.flags.values['htpr-9921-dedupe-api-storms'], undefined);
   const { getServerTicketShell } = require('../src/lib/firstScreen/serverTicketShell.ts');
   assert.equal(await getServerTicketShell(), null);
 });

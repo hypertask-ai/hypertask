@@ -4,7 +4,6 @@ import { activationHarness } from "./helpers/activation-harness";
 
 process.env.POSTHOG_SERVER_PROJECT_TOKEN = "mock-local-only";
 
-const sharedFlag = "htpr-7292-shared-account-category";
 const PROBE = 124;
 const CUSTOMER = 123;
 const probeEmails = [
@@ -13,9 +12,8 @@ const probeEmails = [
   "  Daily@FUNNEL-PROBE.HYPERTASK.APP  ",
 ];
 
-function harness(shared = true) {
+function harness() {
   const h = activationHarness();
-  h.setFlagEnabled(sharedFlag, shared);
   h.users.set(PROBE, { id: PROBE, uid: "real_124", email: probeEmails[0] });
   return h;
 }
@@ -101,14 +99,3 @@ test("probe activation stays out and a customer activation still lands as custom
   assert.equal(h.captures[0].properties.source, "manual");
 });
 
-test("the shared-category flag off preserves legacy behavior", async () => {
-  const h = harness(false);
-  const { isActivationEligible } = h.load("src/lib/telemetry/activationAnalytics.ts");
-  const { captureAnalyticsOccurrence } = h.load("src/lib/telemetry/analyticsOccurrences.ts");
-  const { legacyAccountCategory } = h.load("src/lib/telemetry/savedWorkAnalytics.ts");
-  assert.equal(await isActivationEligible(PROBE), true);
-  assert.equal(legacyAccountCategory(h.users.get(PROBE)), "customer");
-  await captureAnalyticsOccurrence(PROBE, "board_created", "board_created:15", { account_category: "customer" });
-  assert.equal(h.captures.length, 1);
-  assert.equal(h.captures[0].properties.account_category, "customer");
-});

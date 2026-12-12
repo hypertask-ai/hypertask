@@ -55,7 +55,7 @@ function harness({ enabled = true, redisFailure = false, existing = false } = {}
   const aliases = {
     ...straightBoardRouteStubs,
     '@/lib/redis': { getRedis: async () => { if (redisFailure) throw new Error('Redis down'); return redis } },
-    '@/lib/flags': { isFeatureEnabled: async (key, id) => { if (key === 'htpr-7553-email-straight-board') return false; calls.flags.push([key, id]); return enabled }, HTPR_7292_SHARED_ACCOUNT_CATEGORY_FLAG: 'htpr-7292-shared-account-category', FEATURE_FLAG_QA_USER_ID: 985, FEATURE_FLAG_OWNER_USER_ID: 6 },
+    '@/lib/flags': { isFeatureEnabled: async (key, id) => { if (key === 'htpr-7553-email-straight-board') return false; calls.flags.push([key, id]); return enabled }, FEATURE_FLAG_QA_USER_ID: 985, FEATURE_FLAG_OWNER_USER_ID: 6 },
     '@/lib/prisma': {
       user: { create: async () => { accountExists = true; return user }, findFirst: async () => accountExists ? user : null, findUnique: async () => user, update: async () => user },
       googleAccount: { findFirst: async () => null },
@@ -302,7 +302,7 @@ for (const [id, email, category] of [[985, 'qa@example.test', 'qa'], [6, 'owner@
     Object.assign(h.user, { id, email })
     record(h); await h.drain()
     assert.equal(h.captures[0].properties.account_category, category)
-    assert.deepEqual(h.calls.flags, [['htpr-7292-shared-account-category', id]])
+    assert.deepEqual(h.calls.flags, [])
   })
 }
 
@@ -405,7 +405,12 @@ test('signup response does not wait for an unresolved analytics user lookup', as
   let started
   const checking = new Promise((resolve) => { started = resolve })
   const findUser = h.prisma.user.findUnique
-  h.prisma.user.findUnique = (...args) => new Promise((resolve) => { release = () => resolve(findUser(...args)); started() })
+  let paused = false
+  h.prisma.user.findUnique = (...args) => {
+    if (paused) return findUser(...args)
+    paused = true
+    return new Promise((resolve) => { release = () => resolve(findUser(...args)); started() })
+  }
   const result = await controller(h)(h.user.email, {})
   assert.equal(result.status, 200)
   assert.deepEqual(h.captures, [])

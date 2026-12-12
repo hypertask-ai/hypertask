@@ -48,7 +48,7 @@ function common(userId: number, eventId: string, boardId: string | null = null) 
     user_id: String(userId), workspace_id: "team", board_id: boardId, source: "server", event_id: eventId,
     environment: process.env.VERCEL_ENV || process.env.NODE_ENV || "unknown",
     utm_source: null, utm_medium: null, utm_campaign: null, initial_referrer: null,
-    is_seeded: null, account_category: null, attribution_status: "unknown",
+    is_seeded: null, account_category: "customer", attribution_status: "unknown",
   };
 }
 
@@ -496,13 +496,14 @@ test("paid webhook returns without awaiting analytics-only Stripe retrieval", as
 test("invite requests return before analytics eligibility resolves", async () => {
   const h = harness();
   let released = false;
-  const pending: ((enabled: boolean) => void)[] = [];
-  h.mocks["@/lib/flags"].isFeatureEnabled = (key: string) => key === "htpr-7292-shared-account-category" ? Promise.resolve(false) : released ? Promise.resolve(true) : new Promise((resolve) => { pending.push(resolve); });
+  const pending: (() => void)[] = [];
+  const findUser = h.prisma.user.findUnique;
+  h.prisma.user.findUnique = (args: any) => released ? findUser(args) : new Promise((resolve) => { pending.push(() => resolve(findUser(args))); });
   const result = await h.load("src/utils/api/invite/generatePublicInviteController.ts").getInviteFromProjectId(15, 123);
   assert.ok(result.inviteLink);
   assert.equal(h.captures.length, 0);
   released = true;
-  pending.forEach((resolve) => resolve(true));
+  pending.forEach((resolve) => resolve());
   await h.drain();
   assert.equal(h.captures.length, 1);
 });

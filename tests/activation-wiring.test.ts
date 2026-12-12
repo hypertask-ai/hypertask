@@ -216,7 +216,7 @@ test("managed agent completion passes through the task controller and repeat upd
   assert.equal((await update({ id: 9, sectionId: 2 }, h.users.get(123), "managed")).status, 200);
   assert.equal((await update({ id: 9, sectionId: 2 }, h.users.get(123), "managed")).status, 200);
   await h.drain();
-  assert.deepEqual(timed(h.captures), [{ distinctId: "123", event: "agent_task_completed", properties: { taskId: 9, projectId: 15, is_first: true } }]);
+  assert.deepEqual(timed(h.captures), [{ distinctId: "123", event: "agent_task_completed", properties: { taskId: 9, projectId: 15, is_first: true, account_category: "customer" } }]);
   h.tasks.set(10, { ...h.tasks.get(9), id: 10, sectionId: 1, section: "Doing" });
   await update({ id: 10, status: "Archive" }, h.users.get(123), "managed");
   await h.drain();
@@ -232,7 +232,7 @@ test("a delegated managed agent completion belongs to the board owner, not the t
   assert.equal((await update({ id: 9, sectionId: 2 }, h.users.get(123), "managed")).status, 200);
   await h.drain();
   assert.equal(h.captures[0].distinctId, "321");
-  assert.deepEqual(h.captures[0].properties, { taskId: 9, projectId: 15, is_first: true });
+  assert.deepEqual(h.captures[0].properties, { taskId: 9, projectId: 15, is_first: true, account_category: "customer" });
 });
 
 test("human updates do not count, custom Done roles do count, explicit non-Done roles do not", async () => {
@@ -413,8 +413,8 @@ for (const native of [false, true]) {
     assert.equal(bulk.batches.length, 1);
     assert.equal(bulk.batches[0].tasks.length, 3);
     assert.deepEqual(h.captures.map((capture) => capture.properties), [
-      { taskId: 9, projectId: 15, is_first: true },
-      { taskId: 10, projectId: 15, is_first: true },
+      { taskId: 9, projectId: 15, is_first: true, account_category: "customer" },
+      { taskId: 10, projectId: 15, is_first: true, account_category: "customer" },
     ]);
     const api = h.load("src/lib/telemetry/activationOccurrences.ts");
     for (const { before, after } of bulk.batches[0].tasks) h.capture.completion(before, after, "managed");
@@ -532,7 +532,6 @@ test("ineligible users never start activation transactions or write markers in a
         assert.deepEqual(h.prismaCalls, expectedCalls, `${scenario}/${job}: only owner and eligibility reads allowed, no writes or transactions`);
         assert.deepEqual(h.logs, []);
         assert.deepEqual(h.captures, []);
-        if (!["qa-id", "invalid"].includes(scenario)) assert.deepEqual(h.flagChecks, [{ key: "htpr-7292-shared-account-category", userId }]);
       }
     }
   } finally {

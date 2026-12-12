@@ -55,7 +55,7 @@ function expected(evt = event(), plan: string | null = "price_month", time: numb
       occurred_at: new Date((time ?? evt.created) * 1000).toISOString(),
       environment: process.env.VERCEL_ENV || process.env.NODE_ENV || "unknown",
       utm_source: null, utm_medium: null, utm_campaign: null, initial_referrer: null,
-      is_seeded: null, account_category: null, attribution_status: "unknown",
+      is_seeded: null, account_category: "customer", attribution_status: "unknown",
       stripe_event_id: evt.id, stripe_customer_id: "cus_stored", subscription_id: "sub_paid", invoice_id: paidInvoice.id,
       plan, currency: "usd", amount_paid: 3000, paid_at: time === null ? null : new Date(time * 1000).toISOString(),
       billing_reason: paidInvoice.billing_reason ?? null,
