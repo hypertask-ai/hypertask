@@ -1,13 +1,9 @@
 import type { Prisma } from "@prisma/client";
-import { HTPR_7035_DEMO_LOGIN_OWN_BOARD_FLAG, isFeatureEnabled } from "@/lib/flags";
 import prisma from "@/lib/prisma";
 
 const boardSelect = { id: true, team: { select: { id: true, title: true } } } as const;
 
 export async function resolveLoginBoard(userId: number, previousBoard?: string | null): Promise<Prisma.ProjectGetPayload<{ select: typeof boardSelect }> | null | undefined> {
-  if (!await isFeatureEnabled(HTPR_7035_DEMO_LOGIN_OWN_BOARD_FLAG, userId).catch(() => false)) {
-    return undefined;
-  }
 
   const previousId = previousBoard?.split("|&|")[0].match(/^project-([1-9]\d*)$/)?.[1];
   const membership = { members: { some: { userId, agentId: null } } };

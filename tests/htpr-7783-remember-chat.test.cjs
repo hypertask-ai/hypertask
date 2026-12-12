@@ -104,7 +104,7 @@ async function withChat(options, check) {
   }
 }
 
-for (const paged of [false, true]) for (const fullscreen of [false, true]) {
+for (const paged of [true]) for (const fullscreen of [false, true]) {
   test(`${paged ? "paged" : "legacy"} ${fullscreen ? "fullscreen" : "docked"}: Settings and reload keep the selected older chat and history without creating a session`, async () => {
     await withChat({ paged, fullscreen }, async view => {
       await React.act(async () => { await view.history().selectSession("older"); }); await view.flush();
@@ -286,7 +286,7 @@ test("a first visit with no saved panel state stays closed until the chat is ope
 });
 
 test("legacy ticket chat restores an explicitly chosen conversation instead of forcing the ticket's default thread", async () => {
-  await withChat({ paged: false }, async view => {
+  await withChat({ paged: true }, async view => {
     view.rows[0].taskId = 43;
     await view.set(atoms.inViewObjectAtom, { taskId: 43 });
     await view.visit("/detail/project-15/43");
@@ -301,7 +301,7 @@ test("legacy ticket chat restores an explicitly chosen conversation instead of f
   });
 });
 
-for (const paged of [false, true]) test(`${paged ? "paged" : "legacy"}: a failed history request is not treated as an empty chat list`, async () => {
+for (const paged of [true]) test(`${paged ? "paged" : "legacy"}: a failed history request is not treated as an empty chat list`, async () => {
   for (const historyError of [true, false]) await withChat({ paged, rows: [], historyError }, async view => {
     let selected;
     await React.act(async () => { selected = await view.resolver().ensureSessionForCurrentBoard(0); }); await view.flush();
@@ -315,7 +315,7 @@ for (const paged of [false, true]) test(`${paged ? "paged" : "legacy"}: a failed
   });
 });
 
-for (const paged of [false, true]) for (const allBoards of [false, true]) {
+for (const paged of [true]) for (const allBoards of [false, true]) {
   test(`${paged ? "paged" : "legacy"} ${allBoards ? "All boards" : "board"}: automatic general-chat initialization skips the newest agent conversation`, async () => {
     const agent = { ...row("newest"), agentId: "native-agent" };
     await withChat({ paged, allBoards, fullscreen: allBoards, rows: [agent, row("older")] }, async view => {
@@ -328,7 +328,7 @@ for (const paged of [false, true]) for (const allBoards of [false, true]) {
   });
 }
 
-for (const paged of [false, true]) for (const hasGeneralSession of [false, true]) {
+for (const paged of [true]) for (const hasGeneralSession of [false, true]) {
   test(`${paged ? "paged" : "legacy"} fullscreen: explicitly selected agent remains the send destination`, async () => {
     const agent = { ...row("agent"), agentId: "native-agent" };
     await withChat({ paged, fullscreen: true, rows: [agent, ...(hasGeneralSession ? [row("older")] : [])] }, async view => {
@@ -345,7 +345,7 @@ for (const paged of [false, true]) for (const hasGeneralSession of [false, true]
   });
 }
 
-for (const paged of [false, true]) test(`${paged ? "paged" : "legacy"}: explicit native-agent selection still resolves its canonical conversation`, async () => {
+for (const paged of [true]) test(`${paged ? "paged" : "legacy"}: explicit native-agent selection still resolves its canonical conversation`, async () => {
   const agent = { ...row("native"), agentId: "native-agent" };
   await withChat({ paged, agentSidebar: true, rows: [row("newest"), agent] }, async view => {
     assert.equal(view.history().currentSession.id, "newest");
@@ -356,7 +356,7 @@ for (const paged of [false, true]) test(`${paged ? "paged" : "legacy"}: explicit
   });
 });
 
-for (const paged of [false, true]) for (const dockedScope of [25, "all"]) {
+for (const paged of [true]) for (const dockedScope of [25, "all"]) {
   test(`${paged ? "paged" : "legacy"}: New chat stays selected in ${dockedScope === "all" ? "All boards" : "another board"} after Settings and reload`, async () => {
     await withChat({ paged, dockedScope }, async view => {
       const previousId = dockedScope === "all" ? "newest" : "other-board";
@@ -389,7 +389,7 @@ for (const fullscreen of [false, true]) test(`empty ${fullscreen ? "fullscreen" 
   });
 });
 
-for (const paged of [false, true]) for (const fullscreen of [false, true]) {
+for (const paged of [true]) for (const fullscreen of [false, true]) {
   test(`${paged ? "paged" : "legacy"}: pending ${fullscreen ? "fullscreen" : "docked"} Ask AI waits for successful empty history, creates and sends once`, async () => {
     let finishHistory;
     const historyLoad = new Promise(resolve => { finishHistory = resolve; });
@@ -410,7 +410,7 @@ for (const paged of [false, true]) for (const fullscreen of [false, true]) {
   });
 }
 
-for (const paged of [false, true]) test(`${paged ? "paged" : "legacy"}: pending Ask AI does not create or send when history fails`, async () => {
+for (const paged of [true]) test(`${paged ? "paged" : "legacy"}: pending Ask AI does not create or send when history fails`, async () => {
   const pendingPrompt = { query: "Keep this question", fullScreen: true };
   await withChat({ paged, fullscreen: true, rows: [], runtime: true, pendingPrompt, historyError: true }, async view => {
     assert.equal(view.chatState().chatHistoryReady, false);
@@ -459,7 +459,7 @@ test("restored closed board stays closed on later visits", async () => {
 });
 
 
-for (const paged of [false, true]) test(`${paged ? "paged" : "legacy"}: an explicit compose intent keeps the open conversation`, async () => {
+for (const paged of [true]) test(`${paged ? "paged" : "legacy"}: an explicit compose intent keeps the open conversation`, async () => {
   await withChat({ paged, followsTask: true, compose: true, rows: [row("newest"), row("older"), { ...row("compose-target"), taskId: 44 }] }, async view => {
     await view.set(atoms.inViewObjectAtom, { taskId: 43 });
     await view.visit("/detail/project-15/43");
@@ -473,7 +473,7 @@ for (const paged of [false, true]) test(`${paged ? "paged" : "legacy"}: an expli
 });
 
 
-for (const paged of [false, true]) test(`${paged ? "paged" : "legacy"}: saved selection survives a remount next to a compose intent`, async () => {
+for (const paged of [true]) test(`${paged ? "paged" : "legacy"}: saved selection survives a remount next to a compose intent`, async () => {
   await withChat({ paged, followsTask: true, compose: true, rows: [row("newest"), row("older"), { ...row("compose-target"), taskId: 43 }] }, async view => {
     await view.set(atoms.inViewObjectAtom, { taskId: 43 });
     await view.visit("/detail/project-15/43");
@@ -526,7 +526,7 @@ for (const open of [false, true]) test(`a new-ticket visit after Settings keeps 
 });
 
 test("legacy Compose intent keeps an unrelated active session", async () => {
-  await withChat({ paged: false, compose: true, rows: [row("older"), { ...row("compose-target"), taskId: 43 }] }, async view => {
+  await withChat({ paged: true, compose: true, rows: [row("older"), { ...row("compose-target"), taskId: 43 }] }, async view => {
     await view.set(atoms.inViewObjectAtom, { taskId: 43 });
     await view.visit("/detail/project-15/43");
     await React.act(async () => { await view.history().selectSession("older"); }); await view.flush();

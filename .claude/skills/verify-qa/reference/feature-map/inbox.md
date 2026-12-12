@@ -16,13 +16,13 @@
 - `blocker-list-api` Blocker list API.
 - `agent-inbox` Open `/inbox/agent/<agentId>` for an agent on your account. The browser title is the agent display name followed by Inbox. The screen lists that agent's inbox. An unknown agent returns you to `/inbox`. A missing sign-in cookie goes to `/login`.
 - `reminders-list` Open `/reminders` while signed in. The heading is Reminders. Each row shows the task owner, the board, the title, the ticket number, and Remind me with the relative time. Click or Enter opens the ticket. The check control, tooltip Remind now, or E sends that reminder into the inbox. The toast says Please check your inbox! The sweep skips reminders whose task is Deleted (`src/pages/api/queues/sweep.ts`; `htpr-9896-skip-deleted-reminders` retired in Bulk Sweep 17; always on).
-- `inbox-decisions` With `htpr-7092-decisions` on, Inbox shows a Decisions split. It lists visible mentions whose comment has a line starting with `Question:`. A later comment you write yourself removes that ticket. A comment from an agent does not. Each board also shows a Decisions view for tickets in UX Sign-off, or in a column named with your name and then Review. Flag off hides the split and the view.
+- `inbox-decisions` Inbox shows a Decisions split. It lists visible mentions whose comment has a line starting with `Question:`. A later comment you write yourself removes that ticket. A comment from an agent does not. Each board also shows a Decisions view for tickets in UX Sign-off, or in a column named with your name and then Review (`src/utils/controllers/notifications`, `src/hooks/Homepage/Views`; flag `htpr-7092-decisions` retired in Bulk Sweep 29; always on).
 - `inbox-selected-count` The inbox header shows the selected count beside the bulk archive button. The text is the number, then selected. It appears only when at least one row is selected (flag retired in Bulk Sweep 16; always on).
 - `task-waiting-on` With `htpr-7723-task-waiting-on` on, an agent can set or clear Blocked by person. The write is POST `/api/mcp/tasks/waiting-on` with a board-member `userId`. Send `userId` null to clear. The CLI door is `task waiting-on`. Flag off returns 404 for that agent write. The in-app Blocked by person modal still saves.
-- `agent-clear-blocker` An agent that clears a blocker comment must send a reason. The ticket note names who cleared the blocker and includes the reason. That clear removes the ticket from the asked person's Decisions list (flag retired; always on).
+- `agent-clear-blocker` An agent that clears a blocker comment must send a reason. The ticket note names who cleared the blocker and includes the reason. That clear removes the ticket from the asked person's Decisions list (`src/app/detail/[...slug]`; flag retired; always on).
 - `inbox-row-fill` A desktop inbox row gives the sender a fixed 180px column and the ticket number a fixed 72px slot. The preview fills the space before the task chips. It joins the leading comment or the reason, the latest human comment when that text differs, and the description when it differs from the title. The joiner is a middle dot. A reason with no other text can show `No comments or description yet` (flag retired in Bulk Sweep 16; always on).
 - `phone-layout-width` A phone whose page could zoom out past 768px gets the phone layout instead of the desktop chat sidebar (`src/components/notifications/NotificationRow.tsx`, `htpr-7308-phone-layout-width` retired in Bulk Sweep 16; always on).
-- `agent-waiting-person` A ticket can wait on one board-member agent. Send `agentId` on POST `/api/mcp/tasks/waiting-on` or POST `/api/tasks/waiting-on`. Do not also send a person. The agent sees the ticket in Blocked by you and in GET `/api/mcp/inbox/list?waiting_on=me`. The task field shows the agent display name (flag retired; always on).
+- `agent-waiting-person` Clearing Blocked by person removes the agent from the ticket immediately for any board member (`src/app/detail/[...slug]`; flag `htpr-8994-clear-waiting-agent` retired in Bulk Sweep 29; always on). A ticket can wait on one board-member agent. Send `agentId` on POST `/api/mcp/tasks/waiting-on` or POST `/api/tasks/waiting-on`. Do not also send a person. The agent sees the ticket in Blocked by you and in GET `/api/mcp/inbox/list?waiting_on=me`. The task field shows the agent display name (flag retired; always on).
 - `inbox-main-landmark` `/inbox` exposes one main landmark, with a visually hidden h1 reading Inbox above the split tabs. The page shell is `src/app/inbox/page.tsx`.
 - `sticky-inbox-splits` Desktop inbox split tabs stay pinned at the top of the list. Rows scroll underneath. After the list moves, a thin line shows under the tabs.
 - `inbox-zero-image` Open `/inbox` on an account with no notifications. The inbox-zero image covers the screen with the words `INBOX ZERO`, and no `All` tab, split-tab row, footer tab row or phone dock sits on top of it. Tabs and the sticky bar stay when any split has a row, or when an unsaved comment draft remains. This is permanent: `htpr-9071-inbox-zero-image` is retired, and the gate is in `src/app/inbox/Inbox.tsx`.
@@ -37,8 +37,7 @@
 
 Open `https://app.hypertask.ai/inbox/agent/<agentId>` for one of your agents.
 Open `https://app.hypertask.ai/reminders` for saved reminders.
-With `htpr-7092-decisions` on, open `https://app.hypertask.ai/inbox?split=Decisions`,
-or the Decisions tab on a board.
+Open `https://app.hypertask.ai/inbox?split=Decisions`, or the Decisions tab on a board.
 Selected count, row layout, sticky tabs and split overflow are on the inbox.
 The gear on the last desktop split opens Manage inbox splits.
 On a ticket, commands include **Blocked by person**.
@@ -86,12 +85,10 @@ the inbox list stop sliding entirely.
 
 ### Decisions
 
-Turn `htpr-7092-decisions` on for the QA account.
-Post a comment with a `Question:` line and a real mention of that account.
+Post a comment with a `Question:` line and a real mention of the QA account.
 Open `/inbox?split=Decisions` and confirm the ticket is there.
 Reply as that person, reload, and confirm the ticket leaves the split.
 On a board, confirm the Decisions tab shows tickets in UX Sign-off or in a column named with your name and Review.
-Turn the flag off and confirm the split and the tab are gone.
 
 ### Selected count
 

@@ -34,7 +34,7 @@ async function mount({ menusFlag = true, mobile = false, target = { kind: "ai" }
   Object.defineProperty(global, "navigator", { configurable: true, value: dom.window.navigator });
   const chats = [["Today chat", 0], ["Old chat", 30 * day]].map(([title, offset], index) => ({ id: `chat-${index}`, title, createdAt: stamp(offset), updatedAt: stamp(offset) }));
   const agentSession = target.kind === "native-agent" ? { id: "session-0", title: "Alpha planning", createdAt: stamp(0), updatedAt: stamp(0) } : undefined;
-  const state = { sessions: chats, currentSession: agentSession ?? chats[0], currentAiOption: {}, isSidebarMode: true, selectSession: noop, togglePopover: noop, minimizeChat: noop, runningSessionIds: [] };
+  const state = { sessions: chats, historySessions: chats, currentSession: agentSession ?? chats[0], currentAiOption: {}, isSidebarMode: true, selectSession: noop, togglePopover: noop, minimizeChat: noop, runningSessionIds: [] };
   const calls = { started: [], selected: [], more: [] };
   const flags = { [MENUS_FLAG]: menusFlag };
   const { ChatHeader } = loadModule("src/components/AI_CHAT/ChatHeader.tsx", {

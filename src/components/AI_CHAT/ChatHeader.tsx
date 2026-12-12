@@ -44,7 +44,6 @@ import {
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useFlag } from "@/hooks/useFlag";
 import { useAiChatOpenPreferences } from "@/hooks/General/useAiChatOpenPreferences";
-import { HTPR_6971_CHAT_HISTORY_PAGING_FLAG } from "@/lib/flags/keys";
 import Tooltip from "../Common/Tooltip";
 import { format } from "date-fns";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -138,7 +137,6 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
   const pathname = usePathname();
   const isFullScreenChat = pathname?.startsWith("/chat") ?? false;
   const chatCleanup = !isFullScreenChat;
-  const sessionPagingEnabled = useFlag(HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
   const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
   const headerMenus = useFlag("htpr-8956-ai-chat-header-menus");
   const quietTicketOpen = pathname?.startsWith("/detail/");
@@ -198,28 +196,28 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
     if (agentViewId) agentViewRef.current?.focus({ preventScroll: true });
   }, [agentViewId]);
   useEffect(() => {
-    if (sessionPagingEnabled && isDropdownOpen) {
+    if (isDropdownOpen) {
       void refreshHistorySessions();
     }
-  }, [sessionPagingEnabled, isDropdownOpen, refreshHistorySessions]);
+  }, [isDropdownOpen, refreshHistorySessions]);
   useEffect(() => {
-    if (!sessionPagingEnabled || !isDropdownOpen || !hasMoreSessions || isLoadingMoreSessions || pagingError || !historyEndRef.current) return;
+    if ((!isDropdownOpen) || !hasMoreSessions || isLoadingMoreSessions || pagingError || !historyEndRef.current) return;
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) void loadMoreSessions();
     }, { root: historyEndRef.current.parentElement });
     observer.observe(historyEndRef.current);
     return () => observer.disconnect();
-  }, [sessionPagingEnabled, isDropdownOpen, hasMoreSessions, isLoadingMoreSessions, pagingError, loadMoreSessions]);
+  }, [isDropdownOpen, hasMoreSessions, isLoadingMoreSessions, pagingError, loadMoreSessions]);
 
   const filterAgentSessions = Boolean(sidebarChats);
   const { today, previous7Days, older } = useMemo(() => {
     const query = headerMenus ? historyQuery.trim().toLowerCase() : "";
     const matchesQuery = (session: HistorySession) => !query || `${session.title ?? ""} ${session.agentName ?? ""}`.toLowerCase().includes(query);
-    const personal = ((sessionPagingEnabled ? historySessions : sessions) ?? []).filter((session) => !filterAgentSessions || !session.agentId).filter(matchesQuery);
+    const personal = ((historySessions) ?? []).filter((session) => !filterAgentSessions || !session.agentId).filter(matchesQuery);
     const agentChats: HistorySession[] = (sidebarChats?.agents ?? []).flatMap((agent) =>
       (agent.sessions ?? []).map((session) => ({ ...session, agentId: agent.id, agentName: agent.displayName }))).filter(matchesQuery);
     return partitionSessionsByRecency([...personal, ...agentChats].sort((a, b) => getSessionUpdatedTime(b) - getSessionUpdatedTime(a)), headerMenus);
-  }, [sessions, historySessions, sessionPagingEnabled, filterAgentSessions, sidebarChats?.agents, headerMenus, historyQuery]);
+  }, [historySessions, filterAgentSessions, sidebarChats?.agents, headerMenus, historyQuery]);
 
   const talkingAgent = agentsInDropdown && sidebarChats?.target.kind !== "ai" ? sidebarChats?.target.agent : undefined;
   const talkingAgentSessionId = sidebarChats?.target.kind === "native-agent" ? currentSession?.id : talkingAgent?.sessionId;
@@ -281,7 +279,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
         style={headerMenus && historyMaxHeight ? { maxHeight: historyMaxHeight } : undefined}
         onScroll={(event) => {
           const menu = event.currentTarget;
-          if (sessionPagingEnabled && hasMoreSessions && !isLoadingMoreSessions && menu.scrollTop + menu.clientHeight >= menu.scrollHeight - 40) {
+          if ((hasMoreSessions) && !isLoadingMoreSessions && menu.scrollTop + menu.clientHeight >= menu.scrollHeight - 40) {
             void loadMoreSessions();
           }
         }}
@@ -371,7 +369,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
             </ul>
           </div>
         )}
-        {!agentView && sessionPagingEnabled && pagingError && (
+        {!agentView && pagingError && (
           <p role="alert" className="px-3 py-2 text-content">
             Couldn’t load older chats. Scroll to try again.
           </p>
@@ -414,7 +412,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
         {!agentView && headerMenus && historyQuery.trim() && !today.length && !previous7Days.length && !older.length && !matchingAgentCount && (
           <p className="px-2 py-2 text-content text-icon-dark-gray">No chats found</p>
         )}
-        {!agentView && sessionPagingEnabled && hasMoreSessions && <div ref={historyEndRef} className="h-1" aria-hidden />}
+        {!agentView && hasMoreSessions && <div ref={historyEndRef} className="h-1" aria-hidden />}
       </div>
     );
   };

@@ -410,7 +410,7 @@ async function withCompose(options, check) {
   }
 }
 
-for (const paged of [false, true]) {
+for (const paged of [true]) {
   test(`Compose follow-up starts before the intro resolves with TypingIndicator, survives modal unmount, then persists one escaped intro and cached chips (${paged ? "paged" : "legacy"})`, async () => {
     await withCompose({ paged }, async (view) => {
       assert.deepEqual(view.navigations, ["/detail/project-15/7319"]);
@@ -510,7 +510,7 @@ for (const options of [{ noSkill: true }, { writerFailed: true }]) {
   });
 }
 
-for (const paged of [false, true]) {
+for (const paged of [true]) {
   test(`keep-chat-closed still generates the first intro; opening later persists it once (${paged ? "paged" : "legacy"})`, async () => {
     await withCompose({ keepClosed: true, paged }, async (view) => {
       assert.equal(view.get(view.atoms.showAIChatInterfaceAtom), null);
