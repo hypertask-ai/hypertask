@@ -11,27 +11,20 @@ const image = "https://files.hypertask.app/tasks/attachments/screenshot.png?vers
 const html = `<p>Compare <a href="${image.replaceAll("&", "&amp;")}">screenshot</a>.</p>`;
 const count = (value) => (value.match(/<img\b/g) ?? []).length;
 const png = { url: image, fileName: "Screenshot.png", mimeType: "image/png" };
-const flag = "htpr-7514-inline-agent-images";
-const server = (enabled) => load("src/lib/media/inlineAgentImages.server.ts", {
-  "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-    assert.equal(key, flag);
-    assert.equal(userId, 985);
-    return enabled;
-  } },
-});
+const server = () => load("src/lib/media/inlineAgentImages.server.ts", {});
 
-for (const enabled of [false, true]) {
-  test(`shared image rule: linked/bare URLs, metadata and legacy state (${enabled})`, async () => {
+{ const enabled = true;
+  test(`shared image rule: linked/bare URLs, metadata and legacy state`, async () => {
     for (const content of [html, `<p>Compare ${image} with the previous version.</p>`]) {
       const output = rule.inlineAgentImages(content, { enabled });
       assert.ok(output.startsWith(content));
-      assert.equal(count(output), enabled ? 1 : 0);
-      if (enabled) assert.ok(output.includes(`src="${image.replaceAll("&", "&amp;")}"`));
-      assert.equal(await server(enabled).inlineAgentImagesForUser(content, 985), output);
+      assert.equal(count(output), 1);
+      assert.ok(output.includes(`src="${image.replaceAll("&", "&amp;")}"`));
+      assert.equal(await server().inlineAgentImagesForUser(content, 985), output);
     }
     const file = { url: "https://files.hypertask.app/tasks/attachments/opaque-id", fileName: "Screenshot.png", mimeType: "image/png" };
     const output = rule.inlineAgentImages("<p>Evidence</p>", { enabled, attachments: [file] });
-    assert.equal(count(output), enabled ? 1 : 0);
+    assert.equal(count(output), 1);
     assert.equal(rule.inlineAgentImages("<p>Text only &amp; unchanged.</p>", { enabled }), "<p>Text only &amp; unchanged.</p>");
   });
 }
@@ -70,18 +63,18 @@ test("existing editor images, repeated links and uploaded metadata are deduplica
   assert.doesNotMatch(escaped, /<script|onerror=/);
 });
 
-for (const enabled of [false, true]) {
-  test(`request text cannot supply unrelated image candidates, flag ${enabled}`, () => {
+{ const enabled = true;
+  test(`request text cannot supply unrelated image candidates`, () => {
     assert.equal(count(rule.inlineAgentImages("<p>Summary</p>", { enabled, instructions: `Compare this ${image}.` })), 0);
     for (const text of ["Links only for admins", "Please link the documentation", "Attach the report"]) {
-      assert.equal(count(rule.inlineAgentImages(`<p>${text}</p>${html}`, { enabled, instructions: "Please attach the image and link the task" })), enabled ? 1 : 0);
+      assert.equal(count(rule.inlineAgentImages(`<p>${text}</p>${html}`, { enabled, instructions: "Please attach the image and link the task" })), 1);
     }
   });
 }
 
-for (const enabled of [false, true]) {
+{
   for (const comment of [false, true]) {
-    test(`upload persistence embeds into ${comment ? "comment" : "description"}, flag ${enabled}, idempotently`, async () => {
+    test(`upload persistence embeds into ${comment ? "comment" : "description"}, idempotently`, async () => {
       const { persistAttachmentRows } = load("src/lib/mcp/attachments/persistBatch.ts", {});
       let content = "<p>Links only for admins</p>";
       const rows = [];
@@ -101,19 +94,19 @@ for (const enabled of [false, true]) {
         },
       };
       const uploads = [{ url: image, filename: "Screenshot.png", contentType: "image/png", fileSize: 12 }];
-      const target = { taskId: 91, commentId: comment ? 44 : null, descriptionId: comment ? null : "desc", inlineImages: enabled };
+      const target = { taskId: 91, commentId: comment ? 44 : null, descriptionId: comment ? null : "desc", inlineImages: true };
       await persistAttachmentRows(db, uploads, target);
       await persistAttachmentRows(db, uploads, target);
       assert.equal(rows.length, 1);
-      assert.equal(count(content), enabled ? 1 : 0);
-      assert.equal(writes, enabled ? 1 : 0);
+      assert.equal(count(content), 1);
+      assert.equal(writes, 1);
     });
   }
 }
 
-for (const enabled of [false, true]) {
+{
   for (const comment of [false, true]) {
-    test(`upload CAS miss keeps rows and the human edit, comment ${comment}, flag ${enabled}`, async () => {
+    test(`upload CAS miss keeps rows and the human edit, comment ${comment}`, async () => {
       const { persistAttachmentRows } = load("src/lib/mcp/attachments/persistBatch.ts", {});
       const rows = [];
       let content = "<p>Links only for admins</p>";
@@ -130,24 +123,24 @@ for (const enabled of [false, true]) {
         description: targetDelegate,
         comment: targetDelegate,
       };
-      const target = { taskId: 91, commentId: comment ? 44 : null, descriptionId: comment ? null : "desc", inlineImages: enabled };
+      const target = { taskId: 91, commentId: comment ? 44 : null, descriptionId: comment ? null : "desc", inlineImages: true };
       const result = await persistAttachmentRows(db, [{ url: image, filename: "Screenshot.png", contentType: "image/png", fileSize: 12 }], target);
       assert.equal(result.length, 1);
       assert.equal(rows.length, 1);
-      assert.equal(writes, enabled ? 1 : 0);
-      assert.equal(content, enabled ? "<p>Human saved meanwhile</p>" : "<p>Links only for admins</p>");
+      assert.equal(writes, 1);
+      assert.equal(content, "<p>Human saved meanwhile</p>");
     });
   }
 }
 
-for (const enabled of [false, true]) {
+{
   for (const [optOut, attached] of [[false, false], [true, false], [false, true], [true, true]]) {
-    test(`Ctrl+J mixed prose URL, upload ${attached}, flag ${enabled}, opt-out ${optOut}`, async () => {
+    test(`Ctrl+J mixed prose URL, upload ${attached}, opt-out ${optOut}`, async () => {
       const dom = new JSDOM("");
       const previous = { fetch: global.fetch, DOMParser: global.DOMParser };
       const saved = [];
       global.DOMParser = dom.window.DOMParser;
-      global.fetch = async () => ({ ok: true, headers: new Headers(), text: async () => `<h1 id="ai-generated-task-title">Compare screenshot</h1><p>Compare the layout.</p>${enabled ? `<img src="${image.replaceAll("&", "&amp;")}">` : ""}` });
+      global.fetch = async () => ({ ok: true, headers: new Headers(), text: async () => `<h1 id="ai-generated-task-title">Compare screenshot</h1><p>Compare the layout.</p><img src="${image.replaceAll("&", "&amp;")}">` });
       try {
         const { createComposedTask } = load("src/lib/ai/composeTask.ts", {
           "@/lib/httpClient": { getJson: async () => ({ sectionId: 7, section: "Inbox", ranking: "a" }) },
@@ -168,10 +161,10 @@ for (const enabled of [false, true]) {
           text: `Compare this screenshot ${image}${optOut ? ". Link only." : ""}`,
           files: attached ? [{ name: "Screenshot.png", type: "image/png" }] : [],
           project: { id: 15, uniqueIdentifier: "HTPR" }, userId: 985,
-          inlineAgentImages: enabled,
+          inlineAgentImages: true,
         });
         assert.equal(saved.length, 1);
-        assert.equal(count(saved[0].description), optOut && (enabled || !attached) ? 0 : 1);
+        assert.equal(count(saved[0].description), optOut ? 0 : 1);
       } finally {
         global.fetch = previous.fetch;
         global.DOMParser = previous.DOMParser;
@@ -181,20 +174,20 @@ for (const enabled of [false, true]) {
   }
 }
 
-for (const enabled of [false, true]) {
-  test(`MCP v1/v2 shared text update passes inline result and opt-out through REST, flag ${enabled}`, async () => {
+{
+  test(`MCP v1/v2 shared text update passes inline result and opt-out through REST`, async () => {
     const writes = [];
     const previous = global.fetch;
     global.fetch = async (_url, options) => { writes.push(JSON.parse(options.body)); return { ok: true, json: async () => ({}) }; };
     try {
       const { updateTaskText } = load("src/lib/mcp/tasks/fields/text.ts", {
-        "@/lib/media/inlineAgentImages.server": server(enabled),
+        "@/lib/media/inlineAgentImages.server": server(),
         "@/utils/controllers/urls/extractUrlsFromContent": { persistUrlsForDescription: async () => {} },
       });
       for (const inlineImages of [undefined, false]) {
         await updateTaskText({ requestBody: { description: html, inline_images: inlineImages }, hasTextOrParentUpdate: true, hasDescriptionUpdate: true, baseUrl: "https://app.hypertask.ai", ctx: { user: { id: 985 } } }, { id: 91 });
       }
-      assert.equal(count(writes[0].newTask.description), enabled ? 1 : 0);
+      assert.equal(count(writes[0].newTask.description), 1);
       assert.equal(count(writes[1].newTask.description), 0);
       assert.equal(writes[1].newTask.inline_images, false);
     } finally { global.fetch = previous; }
@@ -249,36 +242,30 @@ const surfaces = [
 ];
 for (const [file, pattern] of surfaces) test(`write surface uses shared rule: ${file}`, () => assert.match(read(file), pattern));
 
-test("flag-gated entrypoints, upload transaction and prompts stay wired to the ticket flag", () => {
-  assert.match(read("src/components/Modals/commands/HTC/ComposeTaskWriter.tsx"), /useFlag\(HTPR_7514_INLINE_AGENT_IMAGES_FLAG\)/);
-  assert.match(read("src/lib/mcp/operations/tasks/attachments/operation.ts"), /mayRewriteTargetText && parsed.inline_images !== false && await isFeatureEnabled\(HTPR_7514_INLINE_AGENT_IMAGES_FLAG, user.id\)/);
+test("inline agent image entrypoints, upload transaction and prompts stay wired", () => {
+  assert.match(read("src/components/Modals/commands/HTC/ComposeTaskWriter.tsx"), /inlineAgentImages: true/);
+  assert.match(read("src/lib/mcp/operations/tasks/attachments/operation.ts"), /inlineImages: mayRewriteTargetText && parsed.inline_images !== false/);
   assert.match(read("src/lib/mcp/attachments/storeLockedBatch.ts"), /persistAttachmentRows\(tx, uploads, persistenceTarget\)/);
   assert.match(read("src/lib/api/task-writes/update.ts"), /delete newTask.inline_images/);
   for (const file of ["src/lib/ai/chatStream/modelTurn.ts", "src/app/api/ai/_lib/taskWriterRun.ts"]) {
-    assert.match(read(file), /isFeatureEnabled\(HTPR_7514_INLINE_AGENT_IMAGES_FLAG,/);
     assert.match(read(file), /renderPrompt\("inline-agent-images"\)/);
   }
   const { PROMPTS } = load("src/lib/ai/prompts/definitions.ts", {});
   assert.match(PROMPTS["inline-agent-images"].parts[0], /attachment only, link only/);
   assert.match(PROMPTS["inline-agent-images"].parts[0], /inline_images: false/);
-  const definition = load("src/lib/flags/definitions/htpr-7514-inline-agent-images.ts", {}).default;
-  assert.equal(definition.key, flag);
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.kind, "feature");
-  assert.equal(definition.releaseRisk.risk, "small");
 });
 
-for (const enabled of [false, true]) {
+{
   for (const optOut of [false, true]) {
-    test(`AI create/update/comment/draft execution: flag ${enabled}, explicit opt-out ${optOut}`, async () => {
+    test(`AI create/update/comment/draft execution: explicit opt-out ${optOut}`, async () => {
       const writes = [];
       const task = { id: 91, projectId: 15, userId: 985, uniqueIndex: 91, title: "Evidence", sectionId: 7 };
       const comment = { id: 44, creatorId: 985, taskId: 91, task: { id: 91, projectId: 15, project: {} } };
-      const context = { inlineAgentImagesEnabled: enabled, bulkPreviewsIssued: new Set(), creationScreenshotsUsed: new Set(), user: { id: 985 }, actingAgentId: null, sendStatus() {}, body: { message: optOut ? "Add these screenshots, attachment only." : `Create two tasks using ${image} and https://files.hypertask.app/other.png.`, images64: [png, { url: "https://files.hypertask.app/other.png", mimeType: "image/png" }] } };
+      const context = { inlineAgentImagesEnabled: true, bulkPreviewsIssued: new Set(), creationScreenshotsUsed: new Set(), user: { id: 985 }, actingAgentId: null, sendStatus() {}, body: { message: optOut ? "Add these screenshots, attachment only." : `Create two tasks using ${image} and https://files.hypertask.app/other.png.`, images64: [png, { url: "https://files.hypertask.app/other.png", mimeType: "image/png" }] } };
       const stubs = {
         "@/lib/errors/reportError": { reportError: async () => {} },
         ai: { tool: (definition) => definition },
-        "@/lib/media/inlineAgentImages.server": server(enabled),
+        "@/lib/media/inlineAgentImages.server": server(),
         "@/lib/prisma": { default: {
           task: { findUnique: async () => task },
           user: { findUnique: async () => ({ id: 985 }) },
@@ -332,22 +319,22 @@ for (const enabled of [false, true]) {
       assert.equal(count(created), optOut ? 0 : 2);
       assert.equal(created.includes("other.png"), !optOut);
       for (const value of edits) {
-        assert.equal(count(value), enabled && !optOut ? 1 : 0);
+        assert.equal(count(value), !optOut ? 1 : 0);
         assert.ok(!value.includes("other.png"));
       }
       const createTool = createCreateTaskTool(context).hypertask_create_task;
       const other = "https://files.hypertask.app/other.png";
       assert.equal((await createTool.execute({ tasks: [
         { project_id: 15, brief: "First" },
-        { project_id: 15, brief: "Second", ...(enabled ? { image_urls: [other] } : {}) },
+        { project_id: 15, brief: "Second", image_urls: [other] },
       ] })).success, true);
       const bulkWrites = writes.slice(5, 7);
       const firstWrite = bulkWrites.find((value) => !value.includes("Second evidence"));
       const secondWrite = bulkWrites.find((value) => value.includes("Second evidence"));
       assert.ok(firstWrite && secondWrite);
-      assert.equal(count(firstWrite), enabled && !optOut ? 1 : 0);
+      assert.equal(count(firstWrite), !optOut ? 1 : 0);
       assert.ok(!firstWrite.includes("other.png"));
-      assert.equal(count(secondWrite), enabled && !optOut ? 1 : 0);
+      assert.equal(count(secondWrite), !optOut ? 1 : 0);
       assert.ok(!secondWrite.includes("screenshot.png"));
       assert.equal((await createUpdateCommentTool(context).hypertask_update_comment.execute({ comment_id: 44, text: "<p>Correct an old typo</p>" })).success, true);
       assert.equal(writes[7], "<p>Correct an old typo</p>");
@@ -363,12 +350,12 @@ for (const enabled of [false, true]) {
       assert.equal(writes[12], "<p>Old draft</p>");
       const { z } = require("zod");
       const { getUpdateTaskSchema } = load("src/lib/ai/tools/updateTaskSchema.ts", {});
-      for (const tool of [createTool, createAddCommentTool(context).hypertask_add_comment, createUpdateCommentTool(context).hypertask_update_comment, createDraftTool(context).hypertask_draft, { inputSchema: getUpdateTaskSchema(enabled) }]) {
+      for (const tool of [createTool, createAddCommentTool(context).hypertask_add_comment, createUpdateCommentTool(context).hypertask_update_comment, createDraftTool(context).hypertask_draft, { inputSchema: getUpdateTaskSchema(true) }]) {
         const schema = z.toJSONSchema(tool.inputSchema);
         const encoded = JSON.stringify(schema);
-        assert.equal(encoded.includes('"inline_images"'), enabled);
-        assert.equal(encoded.includes('"image_urls"'), enabled);
-        assert.equal(encoded.includes("images are embedded inline by default"), enabled);
+        assert.equal(encoded.includes('"inline_images"'), true);
+        assert.equal(encoded.includes('"image_urls"'), true);
+        assert.equal(encoded.includes("images are embedded inline by default"), true);
       }
       const withoutImageFields = (value) => Array.isArray(value) ? value.map(withoutImageFields)
         : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).filter(([key]) => !["inline_images", "image_urls"].includes(key)).map(([key, child]) => [key, withoutImageFields(child)])) : value;
@@ -381,19 +368,12 @@ for (const enabled of [false, true]) {
   }
 }
 
-for (const enabled of [false, true]) {
+{
   for (const mode of ["text-only", "attachment", "opt-out"]) {
-    test(`MCP comment tool checks the image flag only for eligible attachments: ${mode}, flag ${enabled}`, async () => {
-      let flagChecks = 0;
+    test(`MCP comment tool inlines only for eligible attachments: ${mode}`, async () => {
       const calls = [];
       const { addCommentTool } = load("src/lib/mcp-server/tools/add-comment.tool.ts", {
         "../config/tool-metadata": { TOOL_METADATA: { ADD_COMMENT: { name: "hypertask_add_comment_to_task", description: "Add a comment" } } },
-        "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-          assert.equal(key, flag);
-          assert.equal(userId, 985);
-          flagChecks++;
-          return enabled;
-        } },
         "@/lib/mcp/operationContext": { getMcpExecutionContext: () => ({ user: { id: 985 } }) },
         "../utils/executeWithService": { executeWithService: async (_context, _service, execute) => execute({
           addComment: async (...args) => { calls.push(args); return { success: true }; },
@@ -406,9 +386,8 @@ for (const enabled of [false, true]) {
         ...(mode === "opt-out" ? { inline_images: false } : {}),
       }, "fixture-token");
       assert.deepEqual(result, { success: true });
-      assert.equal(flagChecks, mode === "attachment" ? 1 : 0);
       assert.equal(calls.length, 1);
-      assert.deepEqual(calls[0][2], { inlineAgentImages: enabled && mode === "attachment" });
+      assert.deepEqual(calls[0][2], { inlineAgentImages: mode === "attachment" });
       assert.deepEqual(calls[0][0].attachments, mode === "text-only" ? undefined : attachments);
       assert.equal(calls[0][0].inline_images, mode === "opt-out" ? false : undefined);
     });
@@ -419,8 +398,8 @@ test("attachment MIME classification wins over a misleading .png link", () => {
   assert.equal(rule.inlineAgentImages(html, { enabled: true, attachments: [{ ...png, mimeType: "application/pdf" }] }), html);
 });
 
-for (const enabled of [false, true]) {
-  test(`comment service sends actual attachment specs only with flag on (${enabled})`, async () => {
+{
+  test(`comment service sends actual attachment specs`, async () => {
     const calls = [];
     const client = { makeRequest: async (url, options) => {
       calls.push({ url, body: JSON.parse(options.body) });
@@ -428,20 +407,20 @@ for (const enabled of [false, true]) {
     } };
     const { CommentService } = load("src/lib/mcp-server/lib/services/comment.service.ts", {});
     const attachments = [{ filename: "Screenshot.png", content_type: "image/png", url: image }];
-    await new CommentService(client).addComment({ task_id: 91, text: "<p>Evidence</p>", attachments }, undefined, { inlineAgentImages: enabled });
-    assert.deepEqual(calls[0].body, { task_id: 91, text: "<p>Evidence</p>", has_attachments: true, ...(enabled ? { attachments } : {}) });
+    await new CommentService(client).addComment({ task_id: 91, text: "<p>Evidence</p>", attachments }, undefined, { inlineAgentImages: true });
+    assert.deepEqual(calls[0].body, { task_id: 91, text: "<p>Evidence</p>", has_attachments: true, attachments });
     assert.equal(Object.hasOwn(calls[0].body, "has_image_attachments"), false);
     assert.equal(calls[1].url, "/mcp/tasks/attachments");
   });
 
-  test(`cookie upload with an agent cookie claim still links without a body agentId (${enabled})`, async () => {
+  test(`cookie upload with an agent cookie claim still links without a body agentId`, async () => {
     const calls = [];
     const receipt = { userId: 985, key: "tasks/attachments/image.png", fileName: "image.png", contentType: "image/png", fileSize: 12 };
     const { POST } = load("src/lib/api/task-writes/upload-finalize.ts", {
       "@/lib/auth/agentScope": { withAgentScopeRequest: (_request, fn) => fn(), prepareAgentScope: async () => {} },
       "@/lib/auth/session": { SESSION_COOKIE: "ht_session", verifySession: () => ({ id: 985, agentId: "cookie-agent" }) },
       "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 985, agentId: "cookie-agent", teamScope: null, source: "legacy", needsBridge: true }) },
-      "@/lib/flags": { isFeatureEnabled: async () => enabled },
+      "@/lib/flags": { isFeatureEnabled: async () => true },
       "@/lib/storage/uploadGrant": { verifyTaskAttachmentLinkReceipt: () => receipt },
       "@/lib/storage/linkTaskAttachment": { linkTaskAttachment: async (...args) => { calls.push(args); return { id: 1 }; }, TaskAttachmentLinkError: class extends Error {} },
       "@/lib/realtime/server": { broadcastTaskChange: async () => {} },
@@ -457,16 +436,15 @@ for (const enabled of [false, true]) {
   });
 }
 
-for (const enabled of [false, true]) {
+{
   for (const branch of ["fullscreen", "existing-section-task", "empty-section"]) {
-    test(`legacy ${branch} creation still saves an empty description, flag ${enabled}`, async () => {
+    test(`legacy ${branch} creation still saves an empty description`, async () => {
       const writes = [];
       const { POST } = load("src/lib/api/task-writes/create.ts", {
-        "@/lib/flags": { isFeatureEnabled: async () => true },
         "./route": { taskWriteRoute: (options) => (body) => options.operation(body, { user: { id: 985 }, session: { userId: 985, agentId: "agent" } }) },
         "@/lib/auth/sessionUserRecord": {},
         "@/lib/auth/resolveActingAgent": { resolveActingAgent: () => ({ ok: true, agentId: "agent" }) },
-        "@/lib/media/inlineAgentImages.server": server(enabled),
+        "@/lib/media/inlineAgentImages.server": server(),
         "@/utils/controllers/tasks/create": { default: async (payload) => { writes.push(payload); return { status: 200, json: { id: 91 } }; } },
         "@/utils/generateRank": { default: () => "a" },
         "@/lib/prisma": { default: {
@@ -489,7 +467,6 @@ for (const [creatorId, expectedInline] of [[985, true], [7, false]]) {
     const targets = [];
     const { NextResponse } = require("next/server");
     const { POST } = load("src/lib/mcp/operations/tasks/attachments/operation.ts", {
-      "@/lib/flags": { isFeatureEnabled: async (key, userId) => key === flag && userId === 985 },
       "@/lib/mcp/routeWrapper": { wrapMcpRoute: (handler) => handler },
       "@/lib/mcp/auth": { checkMcpRateLimit: async () => null, validateMcpAuth: async () => ({ user: { id: 985 }, agentId: null }) },
       "@/lib/prisma": { default: { comment: { findFirst: async ({ where, select }) => {
@@ -520,8 +497,8 @@ for (const [creatorId, expectedInline] of [[985, true], [7, false]]) {
 }
 
 for (const mode of ["update", "comment", "create"]) {
-  for (const enabled of [false, true]) {
-    test(`bulk ${mode} binds supplied image fields and preserves legacy keys, flag ${enabled}`, async () => {
+  {
+    test(`bulk ${mode} binds supplied image fields and preserves legacy keys`, async () => {
       const { buildBulkOperationKey } = load("src/app/api/ai/chat/stream/bulkTools.ts", {});
       const { requireCrossMessageConfirmation } = load("src/lib/ai/bulkConfirmation.ts", {
         "@/lib/redis": { getRedis: async () => { throw new Error("Tests must inject Redis"); } },
@@ -559,7 +536,7 @@ for (const mode of ["update", "comment", "create"]) {
         "@/app/api/ai/_lib/taskWriterRun": {},
         "@/utils/controllers/agents/boardMembers": {},
       };
-      const context = { inlineAgentImagesEnabled: enabled, user: { id: 985 }, confirmationSessionId: "image-confirmation", bulkPreviewsIssued: new Set(), sendStatus() {} };
+      const context = { inlineAgentImagesEnabled: true, user: { id: 985 }, confirmationSessionId: "image-confirmation", bulkPreviewsIssued: new Set(), sendStatus() {} };
       const tool = creating
         ? load("src/lib/ai/tools/createTask.ts", stubs).createCreateTaskTool(context).hypertask_create_task
         : mode === "update"
@@ -578,10 +555,6 @@ for (const mode of ["update", "comment", "create"]) {
       assert.equal(Object.hasOwn(baseline.fields, "image_urls"), false);
       assert.equal(Object.hasOwn(baseline.fields, "inline_images"), false);
       assert.equal((await preview({ image_urls: undefined, inline_images: undefined })).key, legacyKey);
-      if (!enabled) {
-        assert.equal((await preview({ image_urls: [image], inline_images: false })).key, legacyKey);
-        return;
-      }
       for (const [field, first, second, extra] of [
         ["image_urls", [image], ["https://files.hypertask.app/other.png"], []],
         ["inline_images", true, false, undefined],

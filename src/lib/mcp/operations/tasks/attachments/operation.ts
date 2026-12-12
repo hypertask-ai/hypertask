@@ -1,6 +1,4 @@
 import { assertUploadAllowedForProject, isPlanLimitsEnabled } from '@/lib/planLimits';
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7514_INLINE_AGENT_IMAGES_FLAG } from "@/lib/flags/keys";
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams';
 import { refusalOf, refusalResponse } from '@/lib/api/refusal';
 import { reportServerFault, wrapMcpRoute } from '@/lib/mcp/routeWrapper'
@@ -188,7 +186,7 @@ export async function POST(request: NextRequest) {
         commentId,
         descriptionId,
         ...(planLimitContext ? { planLimitContext } : {}),
-        inlineImages: mayRewriteTargetText && parsed.inline_images !== false && await isFeatureEnabled(HTPR_7514_INLINE_AGENT_IMAGES_FLAG, user.id),
+        inlineImages: mayRewriteTargetText && parsed.inline_images !== false,
       },
       planLimitContext ? {
         assertFileSize: (bytes) => assertUploadAllowedForProject(task.projectId, bytes, planLimitContext),

@@ -9,7 +9,6 @@ import { IdempotencyAccessError ,
 } from "@/lib/mcp/idempotency/idempotencyStore"
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 import type { AttachmentFileInput } from "@/lib/mcp-server/validations/attachment.validation";
-import { HTPR_7514_INLINE_AGENT_IMAGES_FLAG } from "@/lib/flags/keys";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, mcpRouteUnauthorizedResponse as mcpUnauthorizedResponse, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
@@ -56,7 +55,6 @@ import {
 } from '@/lib/mcp/comments/reactionResponse'
 import { loadVisibleReactionAgents } from '@/lib/mcp/comments/visibleReactionAgents'
 import { overlayDurableAgentDisplayName } from '@/lib/agents/publicAgent'
-import { isFeatureEnabled } from '@/lib/flags'
 import { COMMENT_KINDS, parseCommentKind, routeComment, type CommentKind } from './agentChatterRouting'
 import { AGENT_LOG_NOTE, AGENT_LOG_NO_FILES, prepareAgentLogEntry, writeAgentLogEntry, type AgentLogPrincipal } from './agentLog'
 import {
@@ -516,7 +514,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(buildFieldError("invalid_field", "inline_images", "inline_images must be a boolean"), { status: 400 });
     }
     let hasImageAttachments = false;
-    if (body.attachments !== undefined && await isFeatureEnabled(HTPR_7514_INLINE_AGENT_IMAGES_FLAG, user.id)) {
+    if (body.attachments !== undefined) {
       const { inlineAttachmentsSchema } = await import("@/lib/mcp-server/validations/attachment.validation");
       const attachmentInput = inlineAttachmentsSchema.safeParse(body.attachments);
       if (!attachmentInput.success) {

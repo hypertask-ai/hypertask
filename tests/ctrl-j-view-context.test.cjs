@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
+const { JSDOM } = require("jsdom");
 const ts = require("typescript");
 const { load } = require("./helpers/create-view-context.cjs");
 const { loadSharedRoute } = require("./helpers/groupb-route.cjs");
@@ -82,12 +83,20 @@ function composer() {
 }
 async function withComposer(check, { writerFails = false } = {}) {
   const original = global.fetch;
+  const originalDomParser = global.DOMParser;
+  const dom = new JSDOM("");
+  global.DOMParser = dom.window.DOMParser;
   const api = composer();
   global.fetch = async (url, options) => {
     api.writes.push({ url, body: JSON.parse(options.body) });
     return { ok: !writerFails, text: async () => "<h1>AI title</h1><p>AI body</p>" };
   };
-  try { await check(api); } finally { global.fetch = original; }
+  try { await check(api); } finally {
+    global.fetch = original;
+    if (originalDomParser) global.DOMParser = originalDomParser;
+    else delete global.DOMParser;
+    dom.window.close();
+  }
 }
 async function send(api, { currentProject = project(), destinationProject, pathname = "/project", existingTaskId, text = "Describe this task" } = {}) {
   const mounted = { current: true };
@@ -102,7 +111,7 @@ async function send(api, { currentProject = project(), destinationProject, pathn
     axios: { get: async () => ({ data: { id: existingTaskId, projectId: 15, uniqueIndex: 1 } }) },
     isEmptyComposeTarget: () => true, composeTaskBoardId: api.composeTaskBoardId,
     parseCookies: () => ({ previousBoard: "project-15|&|todo" }), lastUsedBoards: {},
-    user: { id: 985 }, inlineAgentImages: false, currentProject, globalAPIHandlers: { getAllProjectsMinimal: async () => [project()] }, mounted,
+    user: { id: 985 }, currentProject, globalAPIHandlers: { getAllProjectsMinimal: async () => [project()] }, mounted,
     createComposedTask: async body => {
       calls.push(body);
       const result = await api.createComposedTask(body);
@@ -267,9 +276,9 @@ test("composer submission preserves a pasted image link when the writer succeeds
   await withComposer(async api => {
     await send(api, { text: url });
     assert.equal(api.creates.length, 1);
-    assert.equal(api.writes[0].body.taskDescription, "<p>[[HT_MEDIA_1]]</p>");
-    assert.match(api.creates[0].description, /<a [^>]*href="https:\/\/screencast2\.com\/hCUBu\.png"/);
-    assert.match(api.creates[0].description, /<img [^>]*src="https:\/\/screencast2\.com\/hCUBu\.png"/);
+    assert.equal(api.writes.length, 1);
+    assert.equal(api.writes[0].body.taskDescription, "<p>https://screencast2.com/hCUBu.png</p><p>[[HT_MEDIA_1]]</p>");
+    assert.equal(api.creates[0].description, '<p>AI body</p><img src="https://screencast2.com/hCUBu.png" alt="">');
   });
 });
 

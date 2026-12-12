@@ -82,7 +82,7 @@ test("Write with AI has its own comment template and no heading-language rule", 
   const prompt = "Bitte auf Deutsch schreiben";
   const { run } = await prepare({ prompt, aiMode: "WriteWithAI" });
   const text = instructionText(run.instructions);
-  assert.equal(text, `${editorPrompts.createKanbanSystemPrompt("write_with_ai", editorPrompts.createTaskAuthoringStyle(false, true))}\n\nUse the board structure.`);
+  assert.equal(text, `${editorPrompts.createKanbanSystemPrompt("write_with_ai", editorPrompts.createTaskAuthoringStyle(false, true))}\n\nUse the board structure.\n\n${registry.renderPrompt("inline-agent-images")}`);
   assert.doesNotMatch(text, /sections covering: problem, affected screen, acceptance criteria, out of scope/);
   assert.doesNotMatch(text, /language the user explicitly asks for/);
 });
