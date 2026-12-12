@@ -11,8 +11,6 @@ const { createAiFundingStub } = require("./helpers/ai-funding-stub.cjs");
 const { withModelProviderModules } = require("./helpers/model-provider-modules.cjs");
 const root = path.resolve(__dirname, "..");
 const jiti = createJiti(__filename, { fsCache: false });
-const flagPath = "src/lib/flags/definitions/htpr-7689-prompt-caching.ts";
-const flag = jiti(path.join(root, flagPath));
 const fixtureSecret = "offline-fixture-signing-secret";
 
 function load(file, stubs = {}, globals = {}) {
@@ -42,8 +40,8 @@ function load(file, stubs = {}, globals = {}) {
   return mod.exports;
 }
 
-function harness({ enabled = true, flagError = false, secret = fixtureSecret } = {}) {
-  const checks = [], middlewares = [], sent = [];
+function harness({ secret = fixtureSecret } = {}) {
+  const middlewares = [], sent = [];
   const factory = (provider) => {
     const create = (modelId) => ({
       specificationVersion: "v4", provider, modelId, supportedUrls: {},
@@ -61,12 +59,6 @@ function harness({ enabled = true, flagError = false, secret = fixtureSecret } =
   const modelApi = load("src/app/api/ai/_lib/modelProvider.ts", {
     "@/lib/net/fetchWithoutBrotli": {},
     "./tokenPassFallback": { createTokenPassFallbackMiddleware: () => ({ specificationVersion: "v4" }) },
-    "@/lib/flags/definitions/htpr-7689-prompt-caching": flag,
-    "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-      checks.push([key, userId]);
-      if (flagError) throw new Error("Offline flag failure");
-      return enabled;
-    } },
     "@vercel/functions": { waitUntil: () => {} },
     "./aiUsage": { logAiUsage: async () => {} },
     "@/lib/ai/prompts/registry": { identifyPrompt: () => ({ promptId: "fixture", promptVersion: "1" }) },
@@ -103,7 +95,7 @@ function harness({ enabled = true, flagError = false, secret = fixtureSecret } =
     const middleware = middlewares.at(-1);
     return { model, transform: (params, type = "generate") => middleware.transformParams({ params, type, model }) };
   }
-  return { ...modelApi, resolve, checks, sent };
+  return { ...modelApi, resolve, sent };
 }
 
 function params() {
@@ -121,23 +113,6 @@ function params() {
 
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
-for (const [name, slug, options] of [
-  ["gateway Claude", "anthropic/claude-sonnet-fixture", {}],
-  ["gateway OpenAI", "openai/gpt-fixture", {}],
-  ["direct BYOK", "anthropic/claude-sonnet-fixture", { direct: true }],
-]) {
-  test(`Off keeps the exact params object and keys for ${name}`, async () => {
-    const h = harness({ enabled: false });
-    const { transform } = h.resolve(slug, options);
-    const input = params(), before = structuredClone(input);
-    assert.equal(await transform(input), input);
-    assert.deepEqual(input, before);
-    const minimal = { prompt: [] };
-    assert.equal(await transform(minimal), minimal);
-    assert.deepEqual(Object.keys(minimal), ["prompt"]);
-  });
-}
-
 test("On gateway Claude deep-merges auto caching and removes only the legacy system marker", async () => {
   const h = harness();
   const { transform } = h.resolve();
@@ -148,9 +123,7 @@ test("On gateway Claude deep-merges auto caching and removes only the legacy sys
   delete expected.prompt[0].providerOptions.anthropic.cacheControl;
   assert.deepEqual(output, expected);
   assert.deepEqual(input, before);
-  assert.deepEqual(h.checks, [[flag.HTPR_7689_PROMPT_CACHING_FLAG, 985]]);
   assert.deepEqual(plain(await transform(input, "stream")), expected);
-  assert.equal(h.checks.length, 1);
 });
 
 test("actual gateway transport enables caching even when usage attribution says Claude", async () => {
@@ -166,7 +139,6 @@ test("On direct BYOK ignores a gateway-looking model id and usage provider", asy
   assert.equal(model.modelId, "anthropic/claude-sonnet-fixture");
   assert.equal(await transform(input), input);
   assert.equal(await h.aiPromptCachingEnabled(model), false);
-  assert.deepEqual(h.checks, []);
 });
 
 test("OpenAI keys are bounded opaque HMACs, stable per session and isolated by team or personal user", async () => {
@@ -209,20 +181,16 @@ test("background attribution to an eligible task creator does not supply an init
   const input = params();
   assert.equal(await transform(input), input);
   assert.deepEqual(input, params());
-  assert.deepEqual(h.checks, []);
   const trusted = h.resolve(undefined, { context: { feature: "summary", initiatingUserId: 985 } });
   assert.equal((await trusted.transform(input)).providerOptions.gateway.caching, "auto");
 });
 
-test("flag lookup failure and other gateway vendors fail closed", async () => {
-  const h = harness({ flagError: true });
+test("other gateway vendors leave params unchanged", async () => {
   const input = params();
-  assert.equal(await h.resolve().transform(input), input);
-  assert.deepEqual(h.checks, [[flag.HTPR_7689_PROMPT_CACHING_FLAG, 985]]);
   assert.equal(await harness().resolve("google/gemini-fixture").transform(input), input);
 });
 
-test("fallback models inherit the evaluated flag, trusted initiator and session", async () => {
+test("fallback models inherit the trusted initiator and session", async () => {
   const h = harness();
   const original = h.resolve("openai/gpt-fixture", { context: { trustedChatSessionId: "session-a" } });
   const first = await original.transform(params());
@@ -231,7 +199,6 @@ test("fallback models inherit the evaluated flag, trusted initiator and session"
   const next = await fallback.transform(params());
   assert.match(next.providerOptions.openai.promptCacheKey, /^[A-Za-z0-9_-]{32}$/);
   assert.equal(next.providerOptions.openai.promptCacheKey, first.providerOptions.openai.promptCacheKey);
-  assert.equal(h.checks.length, 1);
 });
 
 test("the central wrapper applies the policy to generate and stream sends", async () => {
@@ -277,55 +244,41 @@ test("chat On keeps stable rules first and query, selection and both clocks at t
   assert.equal(content.createUserContent(body, user, "Ticket snapshot", true), output);
 });
 
-test("the ticket flag remains an improvement restricted to Owner and QA for money risk", () => {
-  assert.equal(flag.default.key, "htpr-7689-prompt-caching");
-  assert.equal(flag.default.kind, "improvement");
-  assert.equal(flag.default.defaultMode, "OWNER_AND_QA");
-  assert.equal(flag.default.releaseRisk.highRisk, "money");
-});
-
 test("chat uses one server-evaluated decision for prompt ordering and provider caching", async () => {
-  for (const enabled of [false, true]) {
-    const h = harness({ enabled });
-    const { model, transform } = h.resolve("openai/gpt-fixture", { context: { initiatingUserId: null } });
-    let userPrompt;
-    const turn = load("src/lib/ai/chatStream/modelTurn.ts", {
-      "@/lib/ai/prompts/registry": { renderPrompt: () => "" },
-      "@/lib/flags/keys": {},
-      "@/lib/prisma": {},
-      "@/lib/flags": { isFeatureEnabled: async () => false },
-      "@/app/api/ai/_lib/currentTaskContext": { loadCurrentTaskContext: async () => "Ticket snapshot" },
-      "@/app/api/ai/chat/stream/streamLease": {},
-      "@/app/api/ai/_lib/heartbeatExecution": {},
-      "@/app/api/ai/chat/stream/persistAssistantMessage": {},
-      "@/utils/controllers/comments/linkifyTicketRefs": {},
-      "@/lib/ai/chatStream/prompt": { AGENT_SYSTEM_PROMPT: "Fixed system rules", LEAN_AGENT_SYSTEM_PROMPT: "Lean system rules", CHAT_REQUEST_WRITING_STYLE: "writing style" },
-      "@/lib/ai/tools/compactSchemas": { compactChatToolSchemas: (tools) => tools },
-      "@/app/api/ai/_lib/modelProvider": h,
-      "@/lib/flags/definitions/htpr-7622-ai-settings": { HTPR_7622_AI_SETTINGS_FLAG: "htpr-7622-ai-settings" },
-      "@/lib/ai/settings/catalog": { settingsPages: {}, settingProposalCard: () => ({}) },
-      "./ticketGroups": {},
-      "@/lib/ai/tools/showTicketRows": { TICKET_ROWS_PROMPT: "rows prompt" },
-      "@/lib/ai/chatStream/content": content,
-      "@/lib/ai/tools/metadata": {},
-      "@/lib/ai/chatStream/title": {},
-      "@/lib/ai/tools": { buildTools: () => ({}) },
-      "./modelReply": { generateModelReply: async (_state, inputs) => { userPrompt = inputs.messages[0].content; } },
-      "./chatNames": { nameChatFromFirstMessage: async () => null },
-    });
-    await turn.runModelTurn({ body, dbUser: user, selected: { model, resolvedModelId: "openai/gpt-fixture" }, trustedChatSessionId: "owned-session", providerAbort: new AbortController() }, body, {});
-    const userText = Array.isArray(userPrompt) ? userPrompt.filter((part) => part.type === "text").map((part) => part.text).join("\n") : userPrompt;
-    const expectedPrompt = `${content.createUserPrompt(body, user, "Ticket snapshot", enabled)}\nIMAGE CAPABILITY: The selected model accepts images. Describe supplied image content; do not claim you cannot read images.`;
-    assert.equal(userText, expectedPrompt);
-    const input = params();
-    const output = await transform(input);
-    if (enabled) {
-      assert.match(output.providerOptions.openai.promptCacheKey, /^[A-Za-z0-9_-]{32}$/);
-    } else {
-      assert.equal(output, input);
-    }
-    assert.deepEqual(h.checks, [[flag.HTPR_7689_PROMPT_CACHING_FLAG, 985]]);
-  }
+  const h = harness();
+  const { model, transform } = h.resolve("openai/gpt-fixture", { context: { initiatingUserId: null } });
+  let userPrompt;
+  const turn = load("src/lib/ai/chatStream/modelTurn.ts", {
+    "@/lib/ai/prompts/registry": { renderPrompt: () => "" },
+    "@/lib/flags/keys": {},
+    "@/lib/prisma": {},
+    "@/lib/flags": { isFeatureEnabled: async () => false },
+    "@/app/api/ai/_lib/currentTaskContext": { loadCurrentTaskContext: async () => "Ticket snapshot" },
+    "@/app/api/ai/chat/stream/streamLease": {},
+    "@/app/api/ai/_lib/heartbeatExecution": {},
+    "@/app/api/ai/chat/stream/persistAssistantMessage": {},
+    "@/utils/controllers/comments/linkifyTicketRefs": {},
+    "@/lib/ai/chatStream/prompt": { AGENT_SYSTEM_PROMPT: "Fixed system rules", LEAN_AGENT_SYSTEM_PROMPT: "Lean system rules", CHAT_REQUEST_WRITING_STYLE: "writing style" },
+    "@/lib/ai/tools/compactSchemas": { compactChatToolSchemas: (tools) => tools },
+    "@/app/api/ai/_lib/modelProvider": h,
+    "@/lib/flags/definitions/htpr-7622-ai-settings": { HTPR_7622_AI_SETTINGS_FLAG: "htpr-7622-ai-settings" },
+    "@/lib/ai/settings/catalog": { settingsPages: {}, settingProposalCard: () => ({}) },
+    "./ticketGroups": {},
+    "@/lib/ai/tools/showTicketRows": { TICKET_ROWS_PROMPT: "rows prompt" },
+    "@/lib/ai/chatStream/content": content,
+    "@/lib/ai/tools/metadata": {},
+    "@/lib/ai/chatStream/title": {},
+    "@/lib/ai/tools": { buildTools: () => ({}) },
+    "./modelReply": { generateModelReply: async (_state, inputs) => { userPrompt = inputs.messages[0].content; } },
+    "./chatNames": { nameChatFromFirstMessage: async () => null },
+  });
+  await turn.runModelTurn({ body, dbUser: user, selected: { model, resolvedModelId: "openai/gpt-fixture" }, trustedChatSessionId: "owned-session", providerAbort: new AbortController() }, body, {});
+  const userText = Array.isArray(userPrompt) ? userPrompt.filter((part) => part.type === "text").map((part) => part.text).join("\n") : userPrompt;
+  const expectedPrompt = `${content.createUserPrompt(body, user, "Ticket snapshot", true)}\nIMAGE CAPABILITY: The selected model accepts images. Describe supplied image content; do not claim you cannot read images.`;
+  assert.equal(userText, expectedPrompt);
+  const input = params();
+  const output = await transform(input);
+  assert.match(output.providerOptions.openai.promptCacheKey, /^[A-Za-z0-9_-]{32}$/);
 });
 
 test("legacy promptCache instructions retain their boundary and content on the auto path", async () => {
@@ -398,7 +351,6 @@ test("On direct OpenAI never receives a prompt cache key even with a trusted ses
   const input = params();
   assert.equal(await transform(input), input);
   assert.deepEqual(input, params());
-  assert.deepEqual(h.checks, []);
 });
 
 test("chat reordering preserves attachment parts and leaves the default Off path unchanged", () => {

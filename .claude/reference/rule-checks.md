@@ -3,7 +3,7 @@
 
 | Rule | Enforced by |
 | --- | --- |
-| Board reads use `hypertask`; writes use `vcc`. | nothing yet |
+| Board reads use `hypertask`; writes use `vcc`. | `.claude/skills/vcc/bin/vcc`, `tests/htpr-10274-board-sync-wip-brake.test.cjs` |
 | Check `ship-identity` before writing. Never copy credentials. | `.github/workflows/gitleaks.yml` |
 | Never access ticket content through database tools. | `scripts/check-no-db-ticket-reads.mjs`, `tests/no-db-ticket-reads.test.cjs` |
 | Claim before investigating or coding. Respect active claims. | `.claude/skills/ship/scripts/ship-claim.test.sh`, `.github/workflows/ship-scripts-tests.yml` |
@@ -47,3 +47,5 @@
 | Agent scripts under `.claude/` never query task or comment tables directly | `scripts/check-no-db-ticket-reads.mjs` | `tests/no-db-ticket-reads.test.cjs` |
 | Assignee loops guard `agentId` before treating `userId` as a person | `scripts/check-assignee-agent-identity.mjs` | `tests/assignee-agent-identity.test.cjs` |
 | Agent startup instructions stay within byte budget with live links, real hook paths and no retired stubs | `scripts/check-agent-docs-hygiene.mjs` | `tests/agent-docs-hygiene.test.cjs` |
+| A closed, unmerged pull request returns a review card to In Progress; another open pull request, Done, QA or Backlog keeps the card where it is | `.github/workflows/ci-tests.yml` | `tests/htpr-10274-board-sync-wip-brake.test.cjs` |
+| An agent starts no new board 15 work while it holds more than three cards across AI Review and QA; read failures fail open, `VCC_ALLOW_WIP_OVERFLOW=1` bypasses | `.claude/skills/vcc/bin/vcc` | `tests/htpr-10274-board-sync-wip-brake.test.cjs` |

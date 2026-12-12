@@ -1,7 +1,7 @@
 
 "use client";
 import { useAiChatAutoOpen } from "@/hooks/General/useAiChatAutoOpen";
-import { HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG, HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG, HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG } from "@/lib/flags/keys";
+import { HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG, HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG } from "@/lib/flags/keys";
 import { useAccountSwitchShortcut } from "@/hooks/General/useAccountSwitchShortcut";
 import {
   lazy,
@@ -476,21 +476,18 @@ export default function GlobalProvider({
   const isTaskDetailPage = pathname?.startsWith("/detail") ?? false;
   const shouldMountAgentChatRuntime =
     isAgentChatPage && mbl;
-  const agentSidebarChatsEnabled = useFlag(HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG);
   const multiChatWindowsEnabled = useFlag(HTPR_8334_MULTI_CHAT_WINDOWS_FLAG);
   const [sidebarRequested, setSidebarRequested] = useState(false);
   const setSidebarMode = useSetRecoilState(isAiChatSidebarModeAtom);
   const setAiChatAutoOpenSuppressed = useSetRecoilState(aiChatAutoOpenSuppressedAtom);
-  useEffect(agentSidebarChatsEnabled ? () => {
+  useEffect(() => {
     const requested = new URLSearchParams(window.location.search).has("agentSidebar");
     setSidebarRequested(requested);
     if (!requested) return;
     setSidebarMode(true);
     setAiChatAutoOpenSuppressed(false);
     setShowAiChatInterface(true);
-  } : () => {
-    setSidebarRequested(false);
-  }, [agentSidebarChatsEnabled, pathname, setSidebarMode, setAiChatAutoOpenSuppressed, setShowAiChatInterface]);
+  }, [pathname, setSidebarMode, setAiChatAutoOpenSuppressed, setShowAiChatInterface]);
   const [chatRuntimeMounted, setChatRuntimeMounted] = useState(
     isFullScreenChat || showAiChatInterface,
   );

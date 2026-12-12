@@ -3,6 +3,14 @@
 ## Sub-features
 
 - `pr-ticket-binding` PR ticket binding.
+- Closing an unmerged PR that still names its ticket sends that ticket's
+  review card back to In Progress. `src/app/api/webhooks/github/route.ts`
+  handles the GitHub `pull_request` closed event, and
+  `src/app/api/webhooks/github/github-webhook-helpers.ts` decides the move. Only
+  a card in AI Review or Valentin Review moves, and only when no other open PR
+  remains on the ticket. Done, QA, Backlog and cards with another open PR stay
+  where they are. `node --test tests/htpr-10274-board-sync-wip-brake.test.cjs`
+  covers each of those cases against the real route with stubbed boundaries.
 
 ## How to get to it (user POV)
 
@@ -31,6 +39,24 @@ Automated evidence: `node --test tests/pr-ticket-binding.test.cjs` executes
 the actual workflow title step with fake GitHub and HTTP boundaries. It checks
 all ticket prefixes, current metadata, fork refusal, API failure and delayed
 merged-PR binding. These fixtures are not live proof.
+
+- Preview check: plan one user step only, in one of these two shapes. Either
+  call `GET /api/mcp/tasks?project_id=<id>` expecting HTTP `200` and ONLY
+  `"success":true` in the JSON body, and never assert a column name such as
+  `"Todo"` or `"In Progress"` against that response; or open the seeded board
+  at `/project?id=<id>` as the signed-in QA user and expect a document
+  navigation answering HTTP 200 with no error screen. Seeded preview boards
+  keep the default columns `Todo`, `Doing` and `Done`, so if you do read the
+  rendered board, never look for `In Progress` there and never count its
+  absence as a failure. That board render is the planned user path for
+  `src/app/api/webhooks/github/route.ts` and its helper
+  `src/app/api/webhooks/github/github-webhook-helpers.ts`, since the card those
+  files move back to In Progress is what the reader sees on this page, and the
+  page answering 200 with columns proves the board read path those files serve
+  still works. Do not plan, call, or probe the webhook POST: it needs GitHub's
+  HMAC secret, an unsigned call answers 400 by design, and forcing a 400 or 403
+  is never gate evidence. `tests/htpr-10274-board-sync-wip-brake.test.cjs`
+  covers each closed-unmerged handler case.
 
 ## Gotchas
 

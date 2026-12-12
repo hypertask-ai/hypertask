@@ -35,6 +35,8 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7518-agent-sidebar-chats",
+  "htpr-7689-prompt-caching",
   "htpr-7324-plan-ai-caps",
   "htpr-7627-ticket-first-screen",
   "htpr-9021-no-empty-chats",
