@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
 const { load } = require('./task-route-loader.cjs')
+const { stubFlags } = require('./helpers/flags.cjs')
 
 function matches(row, where) {
   if (!row) return false
@@ -140,7 +141,10 @@ function harness(options = {}) {
   const mocks = {
     '@/lib/prisma': { default: prisma },
     '@/lib/agents/crossTeam': flags,
-    '@/lib/flags': { isFeatureEnabled: async () => false },
+    '@/lib/flags': stubFlags({
+      'htpr-10265-agent-self-join': false,
+      'htpr-10287-device-login-unpin': false,
+    }),
     '@/lib/agents/publicAgent': { publicAgentSelect: { id: true } },
     '@/lib/agents/visibility': {},
     '@/lib/agents/runtimeState': {},
@@ -449,7 +453,10 @@ test('guest associated agent creation captures known lifetime team without expan
   database.$transaction = async (operation) => typeof operation === 'function' ? operation(database) : Promise.all(operation)
   const { provisionGuest } = load('src/lib/demo/provisionGuest.ts', {
     '@/lib/prisma': { default: database },
-    '@/lib/flags': { isFeatureEnabled: async () => false },
+    '@/lib/flags': stubFlags({
+      'htpr-10265-agent-self-join': false,
+      'htpr-10287-device-login-unpin': false,
+    }),
     '@/utils/helperFunctions/Views/BoardFilterSanitizer': {},
     '@/utils/helperFunctions/helperFunctions': { getSequentialLetters: () => 'DEMO' },
     '@/utils/controllers/projects/create': { createProjectViewAndCreateDefault: async () => {} },

@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
+const { stubFlags } = require("./helpers/flags.cjs")
 
 function controllerHarness({ owner = false, member = true, ownsAgent = true, revoked = false, agentTeamId = "team-a" } = {}) {
   const created = [];
@@ -38,7 +39,10 @@ function controllerHarness({ owner = false, member = true, ownsAgent = true, rev
   const controller = load("src/utils/controllers/agents/boardMembers.ts", {
     "@/lib/prisma": { default: prisma },
     "@/lib/agents/crossTeam": { crossTeamAgentsEnabled: async () => false },
-    "@/lib/flags": { isFeatureEnabled: async () => false },
+    "@/lib/flags": stubFlags({
+      "htpr-10265-agent-self-join": false,
+      "htpr-10287-device-login-unpin": false,
+    }),
     "@/lib/mcp/agents/delegatedAccess": {
       assertAgentBoardInviteScope: () => assert.fail("Human sessions do not need delegated access"),
     },

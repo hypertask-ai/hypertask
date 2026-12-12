@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { z } = require("zod");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 const refusal = loadModule("src/lib/api/refusal.ts", { "@/lib/planLimits": { isPlanLimitReachedError: () => false } });
 
 const selfRefusal = "Ask a member of board 15 to run: hypertask project invite 15 --user acting";
@@ -248,7 +249,7 @@ function candidates(rows, access = true) {
     "@/lib/agents/visibility": visibility,
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 6 }) },
     "@/lib/flags": {
-      isFeatureEnabled: async () => false,
+      ...stubFlags({}),
       isOwnerOrQaUserId: async () => false,
     },
     "@/utils/controllers/agents/ensureDefaultTeamAgent": {},
