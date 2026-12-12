@@ -2600,27 +2600,6 @@ export default { key: NEW_FLAG, kind: "feature", defaultMode: "OWNER_AND_QA", sh
   }
 });
 
-test("sidebar lazy-runtime gating is visible at the exported entry, not hidden inside an effect callback", async (t) => {
-  const provider = fs.readFileSync(path.join(root, "src/components/ProviderGlobal/GloablProviders.tsx"), "utf8");
-  const effect = provider.slice(provider.indexOf("  useEffect(agentSidebarChatsEnabled ?"), provider.indexOf("  const [chatRuntimeMounted"));
-  for (const [name, source, expected] of [
-    ["current provider effect", effect, true],
-    ["old hidden effect branch", 'useEffect(() => { if (!agentSidebarChatsEnabled) return; setSidebarRequested(new URLSearchParams(window.location.search).has("agentSidebar")); }, [agentSidebarChatsEnabled]);', false],
-  ]) {
-    const fixture = makeRepo(t), base = commit(fixture.git, "base");
-    writeFile(fixture.dir, "src/components/BillingProvider.tsx", `import { useEffect } from "react";
-import { useFlag } from "@/hooks/useFlag";
-import { OTHER_FLAG } from "@/lib/flags/keys";
-export function Provider() {
-  const agentSidebarChatsEnabled = useFlag(OTHER_FLAG);
-  ${source}
-  return <div />;
-}`);
-    const result = await evaluate("HTPR-1 [FEATURE] sidebar startup", base, commit(fixture.git, name), fixture.dir);
-    assert.equal(result.pass, expected, `${name}: ${result.reason}`);
-  }
-});
-
 test("documented flag-gate shapes stay accepted and reject ungated variants", async (t) => {
   const reference = fs.readFileSync(path.join(root, ".claude/reference/flags.md"), "utf8");
   const examples = [...reference.matchAll(/```tsx flag-gate:(\w+)\n([\s\S]*?)\n```/g)];

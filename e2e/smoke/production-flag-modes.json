@@ -19,7 +19,6 @@
     "htpr-7472-task-templates": "OFF",
     "htpr-7514-inline-agent-images": "EVERYONE",
     "htpr-7515-connect-github-per-board": "OWNER_AND_QA",
-    "htpr-7518-agent-sidebar-chats": "EVERYONE",
     "htpr-7552-agent-code-signin": "OWNER_AND_QA",
     "htpr-7553-email-straight-board": "OWNER_AND_QA",
     "htpr-7582-agent-access-request": "OFF",

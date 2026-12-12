@@ -154,7 +154,6 @@ for (const name of operations) {
     "wrong agent cookie": () => { viewer.agentId = "another-agent"; },
     "own agent cookie": () => { viewer.agentId = "agent-1"; },
     "agent bearer without human session": () => { viewer = null; },
-    "flag Off": () => { enabled = false; },
     "canonical team mismatch": () => { viewer.userId = 7; session.teamId = "team-old"; },
   };
   for (const [scenario, change] of Object.entries(denied)) test(`${name}: now refused ${scenario}`, async () => {
@@ -165,15 +164,6 @@ for (const name of operations) {
     assert.equal(writes.length, 0, "Refusal cannot mutate a thread or participant");
   });
 }
-for (const name of ["read", "send", "stop", "draft"]) test(`${name}: flag Off preserves legacy owner calls without sidebar context`, async () => {
-  reset(); enabled = false;
-  const response = await operation(name, false);
-  assert.equal(response.status, 200);
-  if (name === "read") {
-    assert.deepEqual((await response.json()).activity, [{ id: "activity-1", kind: "event", text: "Fixture activity" }]);
-    assert.equal(activityReads, 1);
-  }
-});
 test("an own agent token still reads its thread and refuses another agent's thread", async () => {
   reset();
   assert.equal((await access.loadAgentTokenChatSession({ sessionId: session.id, agentId: agent.id, select: {} })).ok, true);

@@ -16,7 +16,6 @@ import { useAiChatModelPreference } from "./useAiChatModelPreference";
 import { useQueryClient } from "@tanstack/react-query";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7622_AI_SETTINGS_FLAG } from "@/lib/flags/definitions/htpr-7622-ai-settings";
-import { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG } from "@/lib/flags/keys";
 import { aiOptionsWithoutOpenRouter } from "./aiChatShared";
 import { defaultAiModelOption, toAutoModelOption } from "@/lib/aiModelOptions";
 import { createSessionMessageQueue, type QueuedAiChatMessage } from "@/lib/aiChat/sessionMessageQueue";
@@ -33,7 +32,6 @@ const EMPTY_CHAT_BOARD_SESSION_MAP: BoardSessionMap = {};
 export function useAiChatState(parallelChatsEnabled = false, windowScope?: AiChatWindowScope) {
   const multiChatWindowsEnabled = useFlag(HTPR_8334_MULTI_CHAT_WINDOWS_FLAG);
   const windowSecondary = multiChatWindowsEnabled && Boolean(windowScope);
-  const agentSidebarEnabled = useFlag(HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG);
 
   const lastWorkspaceFocusRef = useRef<HTMLElement | null>(null);
   const queryClient = useQueryClient();
@@ -212,8 +210,8 @@ export function useAiChatState(parallelChatsEnabled = false, windowScope?: AiCha
     }
     contextCallback(mentionData);
   }
-  const contextCallbackRef = useRef(agentSidebarEnabled ? agentContextCallback : contextCallback);
-  contextCallbackRef.current = agentSidebarEnabled ? agentContextCallback : contextCallback;
+  const contextCallbackRef = useRef(agentContextCallback);
+  contextCallbackRef.current = (agentContextCallback);
   const stableContextCallback = useCallback(
     (node: any) => contextCallbackRef.current(node),
     []

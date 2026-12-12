@@ -4,7 +4,6 @@ import { HTPR_7766_CHAT_SHORTCUTS_FLAG } from "@/lib/flags/definitions/htpr-7766
 
 import { useChatShortcuts } from "@/hooks/MultiPages/AIChat/useChatShortcuts";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG } from "@/lib/flags/keys";
 import AgentChatClient from "@/app/agents/chat/AgentChatClient";
 import type { TAgent } from "@/app/agents/AgentsRegister";
 import type { SidebarChatAgent, SidebarChatTarget } from "@/app/agents/chat/agentChatTypes";
@@ -36,7 +35,6 @@ export const AI_Chat_Sidebar = ({
   const sharedShortcutsEnabled = useFlag(HTPR_7766_CHAT_SHORTCUTS_FLAG);
   const chat = useAiChatContext();
   const { showWelcomeScreen, minimized } = chat;
-  const enabled = useFlag(HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG);
   const project = useRecoilValue(currentProjectAtom);
   const currentUser = useRecoilValue(currentUserAtom);
   const projectId = project?.id;
@@ -60,15 +58,15 @@ export const AI_Chat_Sidebar = ({
   const targetRef = useRef(target);
   targetRef.current = target;
   const linkedRoute = useRef<{ sessionId: string; projectId: number } | null>(null);
-  const generalChatPending = enabled && !!projectId && target.kind === "ai" && !!chat.currentSession?.agentId;
+  const generalChatPending = (!!projectId) && target.kind === "ai" && !!chat.currentSession?.agentId;
   const drafts = useRef(new Map<string, { html: string; files: typeof chat.fileItems }>());
-  const sidebarEnabled = enabled && !!projectId && !!currentUser;
+  const sidebarEnabled = (!!projectId) && !!currentUser;
   const deepLink = searchParams?.get("sidebarAgent");
   const [settledLink, setSettledLink] = useState<string | null>(null);
   const linkPending = sidebarEnabled && !!deepLink && settledLink !== deepLink && !rosterError;
 
   const loadRoster = useCallback(async () => {
-    if (!enabled || !projectId) return;
+    if (!projectId) return;
     const generation = ++rosterGeneration.current;
     try {
       const response = await fetch(`/api/agent-sidebar-chats?projectId=${projectId}`, { cache: "no-store" });
@@ -101,7 +99,7 @@ export const AI_Chat_Sidebar = ({
       setAgents([]);
       setRosterError(error instanceof Error ? error.message : "Could not load agents");
     }
-  }, [enabled, projectId]);
+  }, [projectId]);
 
   const loadingAgentPages = useRef(new Set<string>());
   const loadMoreAgentSessions = async (agent: SidebarChatAgent) => {
@@ -378,7 +376,7 @@ export const AI_Chat_Sidebar = ({
           "flex min-h-0 min-w-0 flex-1 flex-col border-l-thin border-[#434343]"
         )}
       >
-        <ChatHeader sidebarChats={enabled && sidebarEnabled ? { projectId: projectId!, target, agents, error: rosterError,
+        <ChatHeader sidebarChats={(sidebarEnabled) ? { projectId: projectId!, target, agents, error: rosterError,
           onSelect: (next) => void selectTarget(next), onSelectSession: (id) => void selectTarget({ kind: "ai" }, id), onRetry: () => void loadRoster(),
             onSelectAgentSession: (agent: SidebarChatAgent, sessionId: string) => void selectTarget({ kind: agent.runtimeType === "EXTERNAL" ? "external-agent" : "native-agent", agent }, undefined, { sessionId }),
             onLoadMoreAgentSessions: (agent: SidebarChatAgent) => void loadMoreAgentSessions(agent),
