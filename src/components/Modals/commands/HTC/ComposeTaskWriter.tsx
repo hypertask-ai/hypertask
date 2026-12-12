@@ -18,7 +18,7 @@ import { SendMessageButton } from "@/components/AI_CHAT/SendMessageButton";
 import { AiComposerTextarea } from "@/components/AI_CHAT/AiComposerTextarea";
 import FullScreenChatLoading from "@/components/AI_CHAT/FullScreenChatLoading";
 import Tooltip from "@/components/Common/Tooltip";
-import { HTPR_7979_ACTION_CHIPS_FLAG, HTPR_7514_INLINE_AGENT_IMAGES_FLAG } from "@/lib/flags/keys";
+import { HTPR_7979_ACTION_CHIPS_FLAG } from "@/lib/flags/keys";
 import { HintKey } from "@/components/Common/CommonModalComponents";
 import { extractPastedImageFiles } from "@/utils/aiChat/extractPastedImageFiles";
 import { composeTaskBoardId, composeTaskAssistantMessage, createComposedTask, requestComposeSkillFollowup, type ComposeTaskStage } from "@/lib/ai/composeTask";
@@ -62,7 +62,6 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   skillFollowupEnabled = true;
   const actionChipsEnabled = useFlag(HTPR_7979_ACTION_CHIPS_FLAG);
   const newTaskWindow = true;
-  const inlineAgentImages = useFlag(HTPR_7514_INLINE_AGENT_IMAGES_FLAG);
   const footerButtonClassName = "rounded-[4px] transition hover:bg-hover-active hover:text-white-black focus-visible:bg-hover-active focus-visible:outline-none";
   const composerKeysEnabled = useFlag(HTPR_8260_CTRLJ_COMPOSER_KEYS_FLAG);
   const stopDictationButtonId = "compose-task-stop-dictation";
@@ -375,7 +374,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
       if (!mounted.current) return;
       if (!project) throw new Error("Your last board is unavailable. Open a board and try again.");
       const composed = await createComposedTask({
-        text, files, project, userId: user.id, explainWriterFailure: true, applyWriterProperties: true, ...(inlineAgentImages ? { inlineAgentImages } : {}), invokeSkills: true, ...(existingTaskId ? { existingTaskId } : {}),
+        text, files, project, userId: user.id, explainWriterFailure: true, applyWriterProperties: true, ...({ inlineAgentImages: true }), invokeSkills: true, ...(existingTaskId ? { existingTaskId } : {}),
         ...(writerModel ? { writerModel } : {}),
         ...(mentionMenu.mentions.length ? { mentions: mentionMenu.mentions } : {}),
         ...(currentProject?.id === projectId && !existingTaskId &&

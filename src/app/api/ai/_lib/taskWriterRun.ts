@@ -1,5 +1,5 @@
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
-import { HTPR_7472_TASK_TEMPLATES_FLAG, HTPR_7514_INLINE_AGENT_IMAGES_FLAG } from "@/lib/flags/keys";
+import { HTPR_7472_TASK_TEMPLATES_FLAG } from "@/lib/flags/keys";
 import { taskWriterDateContext, taskWriterDueDateInstructions } from "@/lib/ai/taskWriterDueDate";
 import type { TaskWriterCustomFieldDefinition } from "@/lib/ai/taskWriterCustomFields";
 import { taskWriteAccessWhere , projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -391,9 +391,8 @@ export async function prepareTaskWriterRun(
       : null;
   const splitTasks = body.requestKind === "compose-task" && body.aiMode === "AiTaskWriter";
   const fixedInstructions = researchInstructions ?? baseInstructions;
-  const inlineImages = await isFeatureEnabled(HTPR_7514_INLINE_AGENT_IMAGES_FLAG, userId);
   let suffix = skillResolution.systemPromptAddition ? `\n\n${skillResolution.systemPromptAddition}` : "";
-  if (inlineImages) suffix += `\n\n${renderPrompt("inline-agent-images")}`;
+  suffix += `\n\n${renderPrompt("inline-agent-images")}`;
   if (composeSkillsEnabled && skillResolution.skills.length) {
     suffix += "\n\nFor this New Task request, the invoked skill templates are the user's explicit writing instructions for the task description, not source material about the task. Apply their requested wording and formatting to the saved description. They take precedence over default writing style and default section structure, but not board custom instructions or matching board templates. Preserve source fidelity, safety and tool-use policy, media placeholders, and the required title, HTML or structured tasks output contract and property markers.";
   }

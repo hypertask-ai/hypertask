@@ -6,7 +6,7 @@ import type { ChatTicketGroupReferences } from "@/models/model";
 import { renderPrompt } from "@/lib/ai/prompts/registry";
 import { HTPR_7622_AI_SETTINGS_FLAG } from "@/lib/flags/definitions/htpr-7622-ai-settings";
 import { settingsPages, type SettingProposalCard } from "@/lib/ai/settings/catalog";
-import { HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_7769_AI_TEAM_SETTINGS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7769_AI_TEAM_SETTINGS_FLAG } from "@/lib/flags/keys";
 import prisma from "@/lib/prisma";
 import { isFeatureEnabled } from "@/lib/flags";
 
@@ -46,7 +46,6 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
     `agent, not the human you're talking to.` +
     (actingAgent.prompt ? ` Follow these instructions:\n${actingAgent.prompt}` : "")
     : null;
-  const inlineAgentImagesEnabled = await isFeatureEnabled(HTPR_7514_INLINE_AGENT_IMAGES_FLAG, dbUser.id);
   const settingsEnabled = !actingAgent && !!resolvedBody.settings_context && await isFeatureEnabled(HTPR_7622_AI_SETTINGS_FLAG, dbUser.id);
   const settingsScope = settingsEnabled ? resolvedBody.settings_context : undefined;
   const teamSettingsEnabled = await isFeatureEnabled(HTPR_7769_AI_TEAM_SETTINGS_FLAG, dbUser.id);
@@ -64,7 +63,7 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
       ? chatSurfacePrompt(resolvedBody.surface)
       : null,
     "For bulk task updates, assignments, unassignments and comments: preview EVERY batch with confirmed: false before asking the user once for the full list. A confirmation_required response ends execution, but not collection of the remaining previews in that turn. After the user approves in a later message, call each previewed batch directly with confirmed: true; do not issue a fresh preview or ask again for unchanged tasks and changes. Repartitioning the same previewed list into internal batches does not require another yes. If tasks or changes differ, preview the changed scope and ask again.",
-    inlineAgentImagesEnabled ? renderPrompt("inline-agent-images") : null,
+    renderPrompt("inline-agent-images"),
     skillResolution.systemPromptAddition,
     agentPromptAddition,
     ticketRowsEnabled ? TICKET_ROWS_PROMPT : null,
@@ -128,7 +127,7 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
     },
     heartbeatTurn?.metadata,
     state.providerAbort.signal,
-    inlineAgentImagesEnabled,
+    true,
     actingAgent ? actingAgent.teamScope : null,
     true,
     ticketRowsEnabled ? { executions: toolExecutions, setGroups: (groups) => { ticketGroups = groups; } } : undefined,

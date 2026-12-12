@@ -1,5 +1,3 @@
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7514_INLINE_AGENT_IMAGES_FLAG } from "@/lib/flags/keys";
 import { getMcpExecutionContext } from "@/lib/mcp/operationContext";
 import {
   validateAndSanitizeAddCommentCrudInput,
@@ -53,7 +51,7 @@ export const addCommentTool = {
           });
           const userId = typeof context === "string" ? getMcpExecutionContext(context)?.user.id : undefined;
           const inlineAgentImages = userId && addParams.attachments?.length && addParams.inline_images !== false
-            ? await isFeatureEnabled(HTPR_7514_INLINE_AGENT_IMAGES_FLAG, userId) : false;
+            ? true : false;
           const result = await service.addComment(addParams, invocation, { inlineAgentImages });
           return result;
         }

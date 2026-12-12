@@ -13,7 +13,7 @@
 - `steady-info-card` The phone ticket keeps one info card pinned above the comments while the label query settles, so the card and the rows below it do not jump between paints. The detail route area `src/app/detail` reads the ticket's own labels at first paint (`src/app/detail/[...slug]/useTaskDetailState.tsx`, `src/components/PageComponents/TaskDetail/CommentAndDescription/index.tsx`; `htpr-9890-task-detail-layout-stability` retired in Bulk Sweep 17; always on).
 - `ticket-chat-reminder` Above the comments the viewer sees You chatted about this ticket and Only you see this, then that viewer's three newest chats on this ticket that already have messages (flag retired; always on). A row opens the AI sidebar and resumes that chat.
 - `cached-static-first` A cached ticket paints the saved description before the rich editor loads, then mounts the editor after paint. A warm editor keeps the immediate path (flag retired; always on). The paint path is `src/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/DescriptonBody.tsx` and `src/components/RTE/TaskDetailEditorPanels.tsx`, and the route wrapper that settles the editor is `src/app/detail/[...slug]/useTaskDetailInitialScroll.tsx`.
-- `inline-agent-images` With `htpr-7514-inline-agent-images` on (Everyone), an agent image write embeds the image in the description or comment. Attachment only, link only, or inline_images false keeps the file or link.
+- `inline-agent-images` An agent image write embeds the image in the description or comment (flag retired in HTPR-10290; always on). Attachment only, link only, or inline_images false keeps the file or link. It lives in `src/lib/media`, `src/lib/mcp/operations/comments`, `src/lib/mcp/operations/tasks/attachments`, `src/lib/mcp-server/tools`, `src/lib/ai/chatStream`, `src/app/api/ai/_lib`, and `src/components/Modals/commands/HTC`.
 - `ticket-first-screen` A full ticket page seeds that account's flags and board display preferences into the HTML before the first client render. An RSC request or a missing display cookie skips the seed (flag retired in HTPR-9261; always on). The seed is read in `src/lib/firstScreen/serverTicketShell.ts` and validated in `src/lib/firstScreen/ticketShell.ts`.
 - `summary-on-view` With `htpr-7848-summary-on-view` on (Owner + QA), a ticket change only marks the AI summary out of date. Opening the ticket schedules one refresh, at most once a minute, five seconds later. Stripe checkout marks that team's tickets out of date instead of generating summaries. Off keeps the scheduled runs.
 - `empty-field-labels` An empty Due date shows No due date and an empty Task size shows No size, in the ticket side panel and the new task window (flag retired; always on). The labels live in `src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskInfo.tsx` and `src/components/Modals/CreateTaskGloballyModal/TaskInfoColumnGloballyCreate.tsx`.
@@ -161,11 +161,10 @@ the list. The flag is retired, so create always leads the list. Proof:
 
 ### Agent images and agent automatic AI
 
-With `htpr-7514-inline-agent-images` on, have an agent put an image in a
-disposable description or comment without asking for attachment only or link
-only. The image is inline. Repeat with an explicit attachment-only or
-link-only instruction and the image stays a file or a link. Do not switch
-`htpr-7514-inline-agent-images` Off. Off proof:
+Have an agent put an image in a disposable description or comment without
+asking for attachment only or link only. The image is inline, because the
+flag is retired and always on. Repeat with an explicit attachment-only or
+link-only instruction and the image stays a file or a link. Proof:
 `tests/htpr-7514-inline-agent-images.test.cjs`.
 
 With `htpr-8904-agent-automatic-ai` on, an agent-authored change on a

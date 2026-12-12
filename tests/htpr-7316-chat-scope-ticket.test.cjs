@@ -88,7 +88,7 @@ test("model turn uses the existing authorized builder for only the chosen ticket
   const replies = [];
   const { runModelTurn } = load("src/lib/ai/chatStream/modelTurn.ts", {
     "@/lib/prisma": {},
-    "@/lib/flags": stubFlags({ "htpr-7514-inline-agent-images": false, "htpr-7622-ai-settings": false, "htpr-7769-ai-team-settings": false }),
+    "@/lib/flags": stubFlags({ "htpr-7622-ai-settings": false, "htpr-7769-ai-team-settings": false }),
     "@/app/api/ai/_lib/currentTaskContext": h.currentTask,
     "@/app/api/ai/chat/stream/streamLease": {},
     "@/app/api/ai/_lib/heartbeatExecution": {},

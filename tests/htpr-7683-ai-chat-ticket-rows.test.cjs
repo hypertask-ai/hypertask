@@ -150,7 +150,7 @@ function modelTurn({ persisted = true, failed = false, stateless = false } = {})
     "@/lib/ai/tools/showTicketRows": { TICKET_ROWS_PROMPT: d.prompt },
     "@/lib/ai/prompts/registry": { renderPrompt: () => "" },
     "@/lib/prisma": { default: {} },
-    "@/lib/flags": stubFlags({ "htpr-7514-inline-agent-images": false, "htpr-7622-ai-settings": false, "htpr-7769-ai-team-settings": false }),
+    "@/lib/flags": stubFlags({ "htpr-7622-ai-settings": false, "htpr-7769-ai-team-settings": false }),
     "@/app/api/ai/_lib/currentTaskContext": { loadCurrentTaskContext: async () => [] },
     "@/app/api/ai/chat/stream/streamLease": {},
     "@/app/api/ai/_lib/heartbeatExecution": {},
