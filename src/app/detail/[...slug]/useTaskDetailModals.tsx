@@ -1,5 +1,3 @@
-import { useFlag, useFlagReady } from "@/hooks/useFlag";
-import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG } from "@/lib/flags/keys";
 import { aiChatEmbeddedTicketPathAtom, activeItemAtom, idToDeleteCommentAtom, showCommandsAtom, showShortcutsAtom, inViewObjectAtom, showMentionListAtom, showAIChatInterfaceAtom, openAiChatByDefaultAtom, keepAiChatClosedAtom, aiChatAutoOpenSuppressedAtom, aiChatExplicitOpenAtAtom, aiChatPinnedAtom, showCreateTaskModalAtom, appShellRailAtom, tasksPlayListAtom } from "@/store";
 
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -80,23 +78,18 @@ export function useTaskDetailModals(state: useTaskDetailStateValue) {
   const [inViewObject, setInViewObject] = useRecoilState(inViewObjectAtom);
   const [showAiChatInterface, setShowAiChatInterface] = useRecoilState(showAIChatInterfaceAtom);
   const hydrated = useHydrated();
-  const aiChatOpenSwitchesEnabled = useFlag(HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG);
-  const aiChatOpenSwitchesReady = useFlagReady(HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG);
   let legacyAutoOpenReady = false;
-  if (!aiChatOpenSwitchesEnabled) legacyAutoOpenReady = aiChatOpenSwitchesReady;
   const setEmbeddedTicketPath = useSetRecoilState(aiChatEmbeddedTicketPathAtom);
   useEffect(() => {
-    if (!aiChatOpenSwitchesEnabled || !embedded) return;
+    if (!embedded) return;
     const path = `/detail/project-${_parsedTask.projectId}/${_parsedTask.uniqueIndex}`;
     setEmbeddedTicketPath(path);
     return () => setEmbeddedTicketPath((previous) => previous === path ? null : previous);
-  }, [aiChatOpenSwitchesEnabled, embedded, _parsedTask.projectId, _parsedTask.uniqueIndex, setEmbeddedTicketPath]);
-  const keepAiChatClosedEnabled = useFlag(HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG);
-  const keepAiChatClosedReady = useFlagReady(HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG);
+  }, [embedded, _parsedTask.projectId, _parsedTask.uniqueIndex, setEmbeddedTicketPath]);
   const savedKeepAiChatClosed = useRecoilValue(keepAiChatClosedAtom);
-  const chatAutoOpenReady = !savedKeepAiChatClosed || keepAiChatClosedReady;
+  const chatAutoOpenReady = true;
   let keepAiChatClosed = false;
-  if (keepAiChatClosedEnabled) keepAiChatClosed = savedKeepAiChatClosed;
+  keepAiChatClosed = savedKeepAiChatClosed;
   const openAiChatByDefault = useRecoilValue(openAiChatByDefaultAtom);
   const aiChatAutoOpenSuppressed = useRecoilValue(aiChatAutoOpenSuppressedAtom);
   const aiChatPinned = useRecoilValue(aiChatPinnedAtom);

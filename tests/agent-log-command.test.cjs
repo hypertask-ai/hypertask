@@ -111,6 +111,7 @@ test("the palette memoizes the registry and keeps selection and theme arguments 
           "",
           false,
           true,
+          true,
         ));
       }
     }
@@ -174,17 +175,15 @@ test("shared commands default to showing image settings", () => {
   }
 });
 
-test("image settings command follows removal in both palette modes", () => {
+test("image settings command is gone from both palette modes", () => {
   for (const roundedEnabled of [false, true]) {
-    for (const removeImageGeneration of [false, true]) {
-      const commands = groups(false, roundedEnabled, false, false, removeImageGeneration)
-        .flatMap((group) => group.commandLists);
-      assert.equal(commands.some((command) => command.key === "settingsAiFeaturesImageGeneration"), !removeImageGeneration);
-    }
+    const commands = groups(false, roundedEnabled, false, false)
+      .flatMap((group) => group.commandLists);
+    assert.equal(commands.some((command) => command.key === "settingsAiFeaturesImageGeneration"), false);
   }
 });
 
-test("stale image results are hidden and cannot dispatch when removal turns on", () => {
+test("stale image results are always hidden and never dispatch", () => {
   const source = ts.createSourceFile(palette, read(palette), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let displayed, dispatch;
   function visit(node) {
@@ -199,17 +198,17 @@ test("stale image results are hidden and cannot dispatch when removal turns on",
   const other = { key: "other" };
   const myTasks = { key: "myTasksSort" };
   const filterCommands = [{ commandLists: [image, other, myTasks] }];
-  for (const removeImageGeneration of [false, true]) for (const onMyTasks of [false, true]) {
-    const visible = evaluate(displayed, { filterCommands, removeImageGeneration, onMyTasks })[0].commandLists;
-    assert.deepEqual(visible, [...(!removeImageGeneration ? [image] : []), other, ...(onMyTasks ? [myTasks] : [])]);
+  for (const onMyTasks of [false, true]) {
+    const visible = evaluate(displayed, { filterCommands, onMyTasks })[0].commandLists;
+    assert.deepEqual(visible, [other, ...(onMyTasks ? [myTasks] : [])]);
     const called = [];
     const run = evaluate(dispatch, {
-      writing: false, removeImageGeneration, filterCommands,
+      writing: false, filterCommands,
       findCommandPosition: (groups, command) => groups.some((group) => group.commandLists.includes(command)),
       isDemo: false, isInteractive: true, callback: (command) => called.push(command),
     });
     run(image);
     run(other);
-    assert.deepEqual(called, [...(!removeImageGeneration ? [image] : []), other]);
+    assert.deepEqual(called, [other]);
   }
 });

@@ -199,7 +199,7 @@ Targeted dispatch and privacy coverage:
 
 ### Retired image generation
 
-With `htpr-7859-remove-image-generation` enabled, Settings > Team > Default
+Flag `htpr-7859-remove-image-generation` is retired and always on. Settings > Team > Default
 models and AI features have no Image generation row. Ctrl+K has no image
 feature shortcut, and image model names no longer appear in ticket mention
 search. Ordinary people, agents and language-model mentions remain available.
@@ -210,9 +210,8 @@ mentions. Existing uploaded images still render after reloading a ticket.
 Use QA 985 and an existing QA Sandbox image attachment. Capture the settings
 rows and attachment on desktop and phone in Porcelain, Graphite, AMOLED and
 Dia. Never generate an image or run a paid provider solely for verification.
-Do not switch production flags for the rollback check: hosted route-entry
-tests prove flag Off restores creation and its attachment/comment writes,
-while the removal path performs none. Record absent attachment fixtures as
+Do not switch production flags for the rollback check: the route is retired and
+performs no attachment or comment writes. Record absent attachment fixtures as
 UNREACHABLE rather than claiming rendering proof.
 
 ### Agent writing rules

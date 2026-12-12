@@ -195,7 +195,6 @@ function preferencesApi() {
     "@/lib/redis": redis,
   });
   const route = loadModule("src/app/api/users/preferences/route.ts", {
-    "@/lib/flags/definitions/htpr-7650-ai-chat-open-switches": {},
     "@/lib/aiChat/autoOpenPreferences": { AI_CHAT_AUTO_OPEN_KEYS: [] },
     "@/lib/ai/htpr7038ModelReset": { ensureHtpr7038ModelReset: async () => "disabled" },
     "@/lib/mcp/readJsonBody": { readJsonBody: async (request) => ({ ok: true, body: await request.json() }) },

@@ -1,4 +1,4 @@
-const { assert, fs, path, React, root, jiti, test, withPalette, keepClosedFlag } = require('./helpers/compose-task-palette-fixture.cjs');
+const { assert, fs, path, React, root, jiti, test, withPalette } = require('./helpers/compose-task-palette-fixture.cjs');
 test('lazy attachment previews cannot suspend the palette or lose the Compose draft', async (t) => {
   {
     let resolvePreview;
@@ -336,33 +336,30 @@ test('board chip without a current or remembered board lets the user pick before
   });
 });
 
-for (const keepClosedFlag of [false, true]) {
-  for (const keepClosed of [false, true]) {
-    test(`Ctrl+J creation: keep closed flag=${keepClosedFlag}, preference=${keepClosed}`, async (t) => {
-      await withPalette(t, { open: false, keepClosedFlag, keepClosed }, async ({ press, type, finish, values, set, navigations, cacheAdds }) => {
-        await React.act(async () => {
-          set('showAIChatInterfaceAtom', false);
-          set('aiChatAutoOpenSuppressedAtom', true);
-        });
-        await press('j', { ctrlKey: true }, document.body);
-        await type('Create a task without forcing the chat open');
-        await press('Enter', { ctrlKey: true });
-        await finish();
-        assert.equal(cacheAdds.length, 1, 'task creation still succeeds');
-        assert.deepEqual(navigations, ['/detail/project-7/44']);
-        assert.equal(values.get('showCommandsAtom').show, false, 'creation window closes');
-        const prevented = keepClosedFlag && keepClosed;
-        assert.equal(values.get('showAIChatInterfaceAtom'), !prevented);
-        assert.equal(values.get('aiChatAutoOpenSuppressedAtom'), prevented, 'veto must not clear a previous manual close');
-        assert.equal(Boolean(values.get('aiChatExplicitOpenAtAtom')), !prevented);
-        assert.equal(values.get('keepAiChatClosedAtom'), keepClosed);
+for (const keepClosed of [false, true]) {
+  test(`Ctrl+J creation never opens the chat, preference=${keepClosed}`, async (t) => {
+    await withPalette(t, { open: false, keepClosed }, async ({ press, type, finish, values, set, navigations, cacheAdds }) => {
+      await React.act(async () => {
+        set('showAIChatInterfaceAtom', false);
+        set('aiChatAutoOpenSuppressedAtom', true);
       });
+      await press('j', { ctrlKey: true }, document.body);
+      await type('Create a task without forcing the chat open');
+      await press('Enter', { ctrlKey: true });
+      await finish();
+      assert.equal(cacheAdds.length, 1, 'task creation still succeeds');
+      assert.deepEqual(navigations, ['/detail/project-7/44']);
+      assert.equal(values.get('showCommandsAtom').show, false, 'creation window closes');
+      assert.equal(values.get('showAIChatInterfaceAtom'), false);
+      assert.equal(values.get('aiChatAutoOpenSuppressedAtom'), true, 'veto must not clear a previous manual close');
+      assert.equal(Boolean(values.get('aiChatExplicitOpenAtAtom')), false);
+      assert.equal(values.get('keepAiChatClosedAtom'), keepClosed);
     });
-  }
+  });
 }
 
 test('Ctrl+J uses the latest saved veto if it changes while task creation is pending', async (t) => {
-  await withPalette(t, { open: false, keepClosedFlag: true }, async ({ press, type, finish, values, set, navigations }) => {
+  await withPalette(t, { open: false }, async ({ press, type, finish, values, set, navigations }) => {
     await press('j', { ctrlKey: true }, document.body);
     await type('Create while the preference changes');
     await press('Enter', { ctrlKey: true });
@@ -492,7 +489,7 @@ test('HTPR-7547 queued Compose Enter submits once when mobile focus lands in a l
 });
 
 test('three-switch creation marks the new ticket and leaves opening to its page policy', async (t) => {
-  await withPalette(t, { open: false, autoOpenSwitches: true }, async ({ press, type, finish, values, set, navigations }) => {
+  await withPalette(t, { open: false }, async ({ press, type, finish, values, set, navigations }) => {
     await React.act(async () => {
       set('showAIChatInterfaceAtom', false);
       set('aiChatAutoOpenSuppressedAtom', true);
@@ -732,7 +729,7 @@ test('creation-form New Task handoff preserves board and dismissal, and closes o
       assert.deepEqual(closes, [true], 'handoff success closes without discard, including fallback/retry');
       assert.equal(values.get('showCommandsAtom').show, false);
       assert.equal(window.location.pathname, '/detail/project-2/44', 'phone history cleanup must finish before pushing the new task');
-      assert.equal(values.get('showAIChatInterfaceAtom'), true);
+      assert.equal(values.get('showAIChatInterfaceAtom'), undefined);
       assert.equal(values.get('composeTaskChatIntroAtom').taskId, 91);
     });
   }

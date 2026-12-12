@@ -1,7 +1,5 @@
 import { readThemeVisibility } from "@/lib/themeVisibilityServer";
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
-import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG } from "@/lib/flags/definitions/htpr-7650-ai-chat-open-switches";
-import { HTPR_8088_MANUAL_CHAT_FLAG } from "@/lib/flags/definitions/htpr-8088-manual-chat";
 import "@/styles/globals.scss";
 import "@/styles/tailwindThemes/rounded.css";
 import "@/styles/tailwindThemes/graphite-2.css";
@@ -21,7 +19,7 @@ import authConfig from "@/lib/configs/auth.config";
 import { DIV_ID_CONSTANTS } from "@/lib/configs/general.config";
 import { inter } from "@/lib/fonts/inter";
 import { newsreader } from "@/lib/fonts/newsreader";
-import { HTPR_7978_AI_CHIP_EVENTS_FLAG, HTPR_7328_ROUNDED_THEME_FLAG, HTPR_7627_TICKET_FIRST_SCREEN_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG } from "@/lib/flags/keys";
+import { HTPR_7978_AI_CHIP_EVENTS_FLAG, HTPR_7328_ROUNDED_THEME_FLAG, HTPR_7627_TICKET_FIRST_SCREEN_FLAG } from "@/lib/flags/keys";
 import { isFeatureEnabled } from "@/lib/flags";
 import { ibmPlexSans } from "@/lib/fonts/ibmPlexSans";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
@@ -98,12 +96,12 @@ export default async function RootLayout(
 
   const sidebarFirstPaint = batched ? batched.sidebarFirstPaint : analyticsSession ? true : false;
   const sidebarFlags = !analyticsSession || !sidebarFirstPaint ? null : batched ? [batched.keepAiChatClosed, batched.manualChat] : await Promise.all([
-    isFeatureEnabled(HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG, analyticsSession.id),
-    isFeatureEnabled(HTPR_8088_MANUAL_CHAT_FLAG, analyticsSession.id),
+    Promise.resolve(true),
+    Promise.resolve(true),
   ]);
   const [keepAiChatClosed = false, manualChat = false] = sidebarFlags ?? [];
   let autoOpenSwitchesUserId: number | null = null;
-  if (analyticsSession && sidebarFlags && (batched ? batched.autoOpenSwitches : await isFeatureEnabled(HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, analyticsSession.id))) {
+  if (analyticsSession && sidebarFlags && (batched ? batched.autoOpenSwitches : true)) {
     autoOpenSwitchesUserId = analyticsSession.id;
   }
 

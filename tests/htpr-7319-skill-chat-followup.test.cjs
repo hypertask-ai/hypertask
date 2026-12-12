@@ -382,7 +382,7 @@ async function withCompose(options, check) {
     state.useRecoilValue(atoms.inViewObjectAtom);
     return React.createElement(React.Fragment, null,
       visible && React.createElement(Compose, { active: true, onCreated() {}, onBusyChange() {} }),
-      (open || options.forceChat) && React.createElement(Chat));
+      (open || !options.keepClosed) && React.createElement(Chat));
   }
   const render = async () => React.act(async () => reactRoot.render(React.createElement(QueryClientProvider, { client }, React.createElement(Harness))));
   const flush = async () => { for (let turn = 0; turn < 4; turn++) await React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); }); };
@@ -412,10 +412,10 @@ async function withCompose(options, check) {
 }
 
 for (const paged of [false, true]) {
-  test(`Compose opens before follow-up resolves with TypingIndicator, survives modal unmount, then persists one escaped intro and cached chips (${paged ? "paged" : "legacy"})`, async () => {
+  test(`Compose follow-up starts before the intro resolves with TypingIndicator, survives modal unmount, then persists one escaped intro and cached chips (${paged ? "paged" : "legacy"})`, async () => {
     await withCompose({ paged }, async (view) => {
       assert.deepEqual(view.navigations, ["/detail/project-15/7319"]);
-      assert.equal(view.get(view.atoms.showAIChatInterfaceAtom), true);
+      assert.equal(view.get(view.atoms.showAIChatInterfaceAtom), null);
       assert.equal(document.querySelector("[data-compose-task-writer]"), null);
       assert.ok(document.querySelector('[aria-label="AI is thinking"]'));
       assert.equal(view.history().showWelcomeScreen, false);

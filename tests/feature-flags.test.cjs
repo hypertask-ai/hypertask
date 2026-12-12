@@ -132,18 +132,13 @@ test("phone shortcuts help is permanent and its flag is gone", async () => {
   assert.equal(await flags.isFeatureEnabled(key, 985), false);
 });
 
-test("sign-in expiry copy is an Everyone bugfix including anonymous recipients and respects OFF", async () => {
-  const { HTPR_7032_EMAIL_EXPIRY_COPY_FLAG: key } = flags;
-  assert.equal(key, "htpr-7032-email-expiry-copy");
-  const entry = (await flags.listFeatureFlagModes()).find(entry => entry.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.equal(flags.defaultFeatureFlagMode(key), "EVERYONE");
-  assert.equal(await flags.isFeatureEnabled(key, 0), true);
-  assert.equal(await flags.isFeatureEnabled(key, 7), true);
-  row = { mode: "OFF", updatedAt: new Date() };
-  assert.equal(await flags.isFeatureEnabled(key, 0), false);
-  assert.equal(await flags.isFeatureEnabled(key, 6), false);
+test("sign-in expiry copy is permanent and its flag is gone", async () => {
+  const key = "htpr-7032-email-expiry-copy";
+  assert.equal(flags.HTPR_7032_EMAIL_EXPIRY_COPY_FLAG, undefined);
+  assert.equal(flags.FEATURE_FLAG_KEYS.includes(key), false);
+  assert.equal(definitions.some((entry) => entry.key === key), false);
+  assert.equal((await flags.listFeatureFlagModes()).some((entry) => entry.key === key), false);
+  assert.equal(await flags.isFeatureEnabled(key, 7), false);
 });
 
 test("Haiku 5.5 is permanent and its flag is gone", async () => {

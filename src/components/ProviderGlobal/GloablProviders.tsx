@@ -1,7 +1,7 @@
 
 "use client";
 import { useAiChatAutoOpen } from "@/hooks/General/useAiChatAutoOpen";
-import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG, HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG, HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG } from "@/lib/flags/keys";
+import { HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG, HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG, HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG } from "@/lib/flags/keys";
 import { useAccountSwitchShortcut } from "@/hooks/General/useAccountSwitchShortcut";
 import {
   lazy,
@@ -179,11 +179,10 @@ import { useProjectQuery } from "@/hooks/General/useProjectQuery";
 import { markBoardSwitchIntent } from "@/lib/analytics/boardSwitchLatency";
 import { boardFromDeviceFirst, boardFromFreshList } from "@/lib/keyboard/boardShortcutTarget";
 import { useEmojiFrequencyHydration } from "@/hooks/General/useEmojiFrequencyHydration";
-import { useFlag, useFlagReady } from "@/hooks/useFlag";
+import { useFlag } from "@/hooks/useFlag";
 import { useKeepChatClosed } from "@/hooks/General/useKeepChatClosed";
 import { useTaskBoxOutlinesFlag } from "@/hooks/useTaskBoxOutlinesFlag";
 import { useInboxLegacyWarm } from "@/hooks/useInboxLegacyWarm";
-import { HTPR_8088_MANUAL_CHAT_FLAG } from "@/lib/flags/definitions/htpr-8088-manual-chat";
 import { HTPR_8334_MULTI_CHAT_WINDOWS_FLAG } from "@/lib/flags/definitions/htpr-8334-multi-chat-windows";
 import { isGuestUser } from "@/lib/demo/guest";
 import { HTPR_9693_DYNAMIC_INBOX_FAVICON_FLAG } from "@/lib/flags/definitions/htpr-9693-dynamic-inbox-favicon";
@@ -432,12 +431,11 @@ export default function GlobalProvider({
   const aiChatPinned = useRecoilValue(aiChatPinnedAtom);
   const openAiChatByDefault = useRecoilValue(openAiChatByDefaultAtom);
   const { reserve: aiChatSwitchReserve } = useAiChatAutoOpen(mbl);
-  let aiChatOpenSwitchesEnabled = !useFlagReady(HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG);
-  if (useFlag(HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG)) aiChatOpenSwitchesEnabled = true;
+  let aiChatOpenSwitchesEnabled = false;
+  aiChatOpenSwitchesEnabled = true;
   const { keepChatClosed, ready: chatAutoOpenReady } = useKeepChatClosed();
   const [reserveBoardChat, setReserveBoardChat] = useState(() =>
     firstScreen?.scope.route === "/project" && pathname?.startsWith("/project") === true &&
-    true === true &&
     !aiChatOpenSwitchesEnabled && !mbl && authenticatedUserId !== null && chatAutoOpenReady && !keepChatClosed &&
     (aiChatPinned || (openAiChatByDefault && !aiChatAutoOpenSuppressed))
   );
@@ -479,7 +477,6 @@ export default function GlobalProvider({
   const shouldMountAgentChatRuntime =
     isAgentChatPage && mbl;
   const agentSidebarChatsEnabled = useFlag(HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG);
-  const manualChat = useFlag(HTPR_8088_MANUAL_CHAT_FLAG);
   const multiChatWindowsEnabled = useFlag(HTPR_8334_MULTI_CHAT_WINDOWS_FLAG);
   const [sidebarRequested, setSidebarRequested] = useState(false);
   const setSidebarMode = useSetRecoilState(isAiChatSidebarModeAtom);
@@ -524,8 +521,7 @@ export default function GlobalProvider({
 
   useEffect(() => {
     if (
-      (aiChatOpenSwitchesEnabled && !manualChat) ||
-      !chatAutoOpenReady ||
+      (!chatAutoOpenReady) ||
       hasAttemptedChatRestoreRef.current ||
       !currentUser?.id ||
       !pathname ||
@@ -534,13 +530,12 @@ export default function GlobalProvider({
       return;
     }
     hasAttemptedChatRestoreRef.current = true;
-    if (!manualChat && window.innerWidth < 768) return;
-    if (keepChatClosed || (!manualChat && aiChatAutoOpenSuppressed)) return;
+    if (keepChatClosed) return;
     if (!readChatOpenForSession()) return;
     setChatRuntimeMounted(true);
     setShowAiChatInterface(true);
     setAiChatExplicitOpenAt(null);
-  }, [currentUser?.id, aiChatOpenSwitchesEnabled, manualChat, chatAutoOpenReady, keepChatClosed, aiChatAutoOpenSuppressed, pathname, setShowAiChatInterface, setAiChatExplicitOpenAt]);
+  }, [currentUser?.id, chatAutoOpenReady, keepChatClosed, aiChatAutoOpenSuppressed, pathname, setShowAiChatInterface, setAiChatExplicitOpenAt]);
 
   useEffect(() => {
     if (!hasAttemptedChatRestoreRef.current) return;

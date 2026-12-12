@@ -1,14 +1,8 @@
-import { HTPR_7859_REMOVE_IMAGE_GENERATION_FLAG } from "@/lib/flags/definitions/htpr-7859-remove-image-generation";
-import { isFeatureEnabled } from "@/lib/flags";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import { reportError } from "@/lib/errors/reportError";
 import { NextRequest, NextResponse } from "next/server";
 import { generateImage, generateText } from "ai";
-import { z } from "zod";
 
-import { htmlToText } from "@/app/api/ai/_lib/currentTaskContext";
-import { getTeamGatewayApiKey } from "@/app/api/ai/_lib/byokKeys";
-import { sharedAiAllowanceErrorMessage } from "@/app/api/ai/_lib/sharedAllowance";
 import {
   errorMessage,
   getCurrentUserFromCookies,
@@ -20,34 +14,10 @@ import {
   resolveGatewayModel,
 } from "@/app/api/ai/_lib/modelProvider";
 import { logAiUsage } from "@/app/api/ai/_lib/aiUsage";
-import { assertImageModelAllowedForPlan } from "@/app/api/ai/_lib/planGate";
-import { getProjectTeamProviderContext } from "@/app/api/ai/_lib/providerGate";
-import { resolveTeamProviderEnabled } from "@/lib/aiProviders";
-import { resolveAiImageModelMention } from "@/lib/aiModelOptions";
-import {
-  isAiFeatureEnabled,
-  resolveImageModel,
-} from "@/lib/systemModelLadder";
-import {
-  getAiModelPreferenceIds,
-  type TAiModelPreferences,
-} from "@/lib/aiModelPreferences";
-import prisma from "@/lib/prisma";
-import { uploadTaskAttachmentToS3 } from "@/lib/storage/uploadTaskAttachmentToS3";
-import { createCommentService } from "@/utils/controllers/comments/createCommentService";
-import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
-import { fetchUserPreferenceController } from "@/utils/controllers/users/fetch_preferences";
-import addIntoTask from "@/utils/controllers/urls/addIntoTask";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const generateImageRequestSchema = z.object({
-  projectId: z.coerce.number().int().positive(),
-  taskId: z.coerce.number().int().positive(),
-  text: z.string().min(1),
-  modelKey: z.string().min(1).optional(),
-});
 
 export async function POST(request: NextRequest) {
   const cookieUser = await getCurrentUserFromCookies();
@@ -56,168 +26,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    if (await isFeatureEnabled(HTPR_7859_REMOVE_IMAGE_GENERATION_FLAG, cookieUser.id)) {
-      return NextResponse.json({ error: "Image generation is no longer available" }, { status: 404 });
-    }
-    const body = generateImageRequestSchema.parse(await request.json());
-    const [task, botUser, teamContext, userPreferences] = await Promise.all([
-      prisma.task.findFirst({
-        where: {
-          id: body.taskId,
-          projectId: body.projectId,
-          deletedAt: null,
-          project: taskWriteAccessWhere(cookieUser.id),
-        },
-        select: { userId: true },
-      }),
-      prisma.user.findUnique({
-        where: {
-          id: parseInt(process.env.NEXT_PUBLIC_HYPERAI_ID || "332", 10),
-        },
-      }),
-      getProjectTeamProviderContext(body.projectId, cookieUser.id),
-      fetchUserPreferenceController(cookieUser.id),
-    ]);
-    if (!task) {
-      return NextResponse.json({ error: "Task not found" }, { status: 404 });
-    }
-    if (teamContext.projectId !== body.projectId) {
-      return NextResponse.json({ error: "Task not found" }, { status: 404 });
-    }
-    if (!botUser) throw new Error("HyperAI user not found");
-    if (!isAiFeatureEnabled("imageGeneration", teamContext.settings)) {
-      return NextResponse.json(
-        { error: "This AI feature is turned off for your team" },
-        { status: 403 },
-      );
-    }
-
-    const preferenceIds = getAiModelPreferenceIds(
-      userPreferences.res.aiModelPreferences as
-        | TAiModelPreferences
-        | null
-        | undefined,
-      "imageGeneration",
-      teamContext.teamId,
-    );
-    const preferredModelKey =
-      body.modelKey ?? preferenceIds.teamScoped ?? preferenceIds.global;
-    const definition =
-      (preferredModelKey
-        ? resolveAiImageModelMention(preferredModelKey)
-        : null) ?? resolveImageModel(teamContext.settings);
-    const prompt = htmlToText(body.text).trim() || body.text;
-    let generated:
-      | { mediaType: string; fileName: string; imageUrl: string }
-      | undefined;
-
-    try {
-      if (!definition) throw new Error("Unknown image model");
-      if (
-        !resolveTeamProviderEnabled(teamContext.settings, definition.provider)
-      ) {
-        throw new Error("Image model provider is unavailable");
-      }
-
-      const gatewayApiKey = await getTeamGatewayApiKey({
-        trustedTeamId: teamContext.teamId,
-      });
-      await assertImageModelAllowedForPlan(
-        body.projectId,
-        definition,
-        gatewayApiKey,
-      );
-      const tags = {
-        teamId: teamContext.teamId,
-        projectId: body.projectId,
-        userId: cookieUser.id,
-        taskId: body.taskId,
-      };
-      const image =
-        definition.generation === "language"
-          ? await generateWithLanguageModel(
-              definition.gatewayModel,
-              prompt,
-              gatewayApiKey,
-              tags
-            )
-          : await generateWithImageModel(
-              definition.gatewayModel,
-              prompt,
-              gatewayApiKey,
-              tags
-            );
-      const extension = extensionForMediaType(image.mediaType);
-      const fileName = `hyperai-image-${Date.now()}.${extension}`;
-      const buffer = Buffer.from(image.base64, "base64");
-      const imageUrl = await uploadTaskAttachmentToS3(
-        buffer,
-        fileName,
-        image.mediaType
-      );
-      generated = { mediaType: image.mediaType, fileName, imageUrl };
-    } catch (error) {
-      const allowanceMessage = sharedAiAllowanceErrorMessage(error);
-      if (allowanceMessage) {
-        return NextResponse.json(
-          { error: allowanceMessage },
-          { status: 429 },
-        );
-      }
-      await reportError({
-        message: "AI request failed",
-        url: "/api/ai/generate-image",
-        source: "handled",
-        fingerprintKey: "ai-request:/api/ai/generate-image:image-fallback",
-        extra: { stage: "image-fallback" },
-      });
-      console.error("[ai/generate-image] unavailable:");
-    }
-
-    const requesterName = cookieUser.displayName || "User";
-    const modelLabel =
-      definition?.label ?? body.modelKey ?? preferredModelKey ?? "Image model";
-    const imageHtml = generated
-      ? `<p><img src="${generated.imageUrl}" media-type="img" width="auto" height="320" dataalign="left" loading="lazy" style="height: 320px; width: auto"></p>`
-      : "<p>Image generation is unavailable on this plan.</p>";
-    const commentText =
-      `<p><span data-type="mention" class="mention" data-id="${escapeHtml(requesterName)}" data-label="name-${cookieUser.id}" uniqueindex="" projectid="">${escapeHtml(requesterName)}</span> said</p>` +
-      `<blockquote>${escapeHtml(prompt)}</blockquote>` +
-      imageHtml +
-      `<p><em>— ${escapeHtml(modelLabel)}</em></p>`;
-    const comment = await createCommentService({
-      text: commentText,
-      creatorId: botUser.id,
-      taskId: body.taskId,
-      ownerId: task.userId,
-      currentUser: botUser,
-      accessUserId: cookieUser.id,
-    });
-
-    if (generated) {
-      await addIntoTask(
-        [
-          {
-            TaskId: body.taskId,
-            urlString: generated.imageUrl,
-            title: generated.fileName,
-            Attachment: true,
-            attachmentType: generated.mediaType,
-          },
-        ],
-        comment.id,
-        "POST"
-      );
-    }
-
-    return NextResponse.json(
-      {
-        success: true,
-        imageUrl: generated?.imageUrl,
-        unavailable: !generated,
-      },
-      { status: 200 }
-    );
+    return NextResponse.json({ error: "Image generation is no longer available" }, { status: 404 });
   } catch (error) {
     await reportError({
       message: "AI request failed",

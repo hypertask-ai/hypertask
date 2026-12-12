@@ -34,7 +34,6 @@ import { useCallback, useMemo, useRef, useState , useEffect } from "react";
 import { useRecoilState, useSetRecoilState } from "@/lib/state";
 import useAddDeleteTaskInBoards from "../useAddDeleteTaskInBoards";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG } from "@/lib/flags/definitions/htpr-7650-ai-chat-open-switches";
 import { usePathname, useRouter } from "next/navigation";
 import useHypertasksRecoilStates from "@/hooks/RecoilRoot/useHypertasksRecoilStates";
 import { shouldShowGuestWriterIntro } from "@/lib/demo/guestBoardBuild";
@@ -188,7 +187,7 @@ const useCreateTaskModalGlobalStates = () => {
   const router = useRouter();
   const setNewTicketPath = useSetRecoilState(aiChatNewTicketPathAtom);
   let rememberNewTicketForChat: (path: string) => void = () => {};
-  if (useFlag(HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG)) rememberNewTicketForChat = setNewTicketPath;
+  rememberNewTicketForChat = setNewTicketPath;
   const followerRequests = { notify: postJsonWithResponse, send: postJson };
   const sectionDefaultsRequestRef = useRef<AbortController | null>(null);
 

@@ -141,7 +141,6 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
   const sessionPagingEnabled = useFlag(HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
   const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
   const headerMenus = useFlag("htpr-8956-ai-chat-header-menus");
-  const keepClosedSwitch = useFlag("htpr-7530-keep-ai-chat-closed");
   const quietTicketOpen = pathname?.startsWith("/detail/");
   const {
     togglePopover,
@@ -620,7 +619,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
                     checked={aiChatPinned}
                     onClick={togglePinChat}
                   />
-                  {keepClosedSwitch && (
+                  {(
                     <MenuRow
                       icon={PanelRightClose}
                       label="Keep chat closed"

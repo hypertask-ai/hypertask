@@ -1,4 +1,3 @@
-import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG } from "@/lib/flags/definitions/htpr-7650-ai-chat-open-switches";
 import { AI_CHAT_AUTO_OPEN_KEYS, type AiChatAutoOpenKey } from "@/lib/aiChat/autoOpenPreferences";
 import { ensureHtpr7038ModelReset } from "@/lib/ai/htpr7038ModelReset";
 import { readJsonBody } from "@/lib/mcp/readJsonBody";
@@ -189,8 +188,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ success: false, error: "Invalid AI chat auto-open preference" }, { status: 400 });
       }
     }
-    if (AI_CHAT_AUTO_OPEN_KEYS.some((key) => Object.hasOwn(body, key)) &&
-        await isFeatureEnabled(HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, user.id)) {
+    if (AI_CHAT_AUTO_OPEN_KEYS.some((key) => Object.hasOwn(body, key))) {
       for (const key of AI_CHAT_AUTO_OPEN_KEYS) {
         if (typeof body[key] === "boolean") data[key] = body[key];
       }
@@ -210,9 +208,7 @@ export async function POST(request: NextRequest) {
       if (!valid) {
         return NextResponse.json({ success: false, error: "Invalid AI chat auto-open preference" }, { status: 400 });
       }
-      if (await isFeatureEnabled(HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, user.id)) {
-        Object.assign(aiChatOpenIfUnset, requested);
-      }
+      Object.assign(aiChatOpenIfUnset, requested);
     }
 
     if (body.displayAvatar !== undefined) {

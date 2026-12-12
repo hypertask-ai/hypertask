@@ -154,8 +154,6 @@ function reservations(state) {
     isAiChatSidebarModeAtom: "isAiChatSidebarMode", aiChatSidebarWidthPxAtom: "aiChatSidebarWidthPx",
   };
   const { usePageLoadReservations } = load("src/hooks/General/usePageLoadReservations.ts", {
-    "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/definitions/htpr-7650-ai-chat-open-switches": { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG: "htpr-7650-ai-chat-open-switches" },
     "@/hooks/General/useKeepAiChatClosed": { useKeepAiChatClosed: () => ({ keepAiChatClosed: state.keepAiChatClosed ?? false, ready: true }) },
     "@/lib/state": { useRecoilValue: (atom) => state[atom] },
     "@/store": atoms,
@@ -230,22 +228,18 @@ test("mobile shell space exists before the authenticated profile finishes loadin
   }
 });
 
-test("task auto-open reserves the lazy desktop sidebar width without affecting closed, floating or mobile chat", () => {
+test("the switch reserve and an open chat reserve the lazy desktop sidebar width on desktop only", () => {
   const state = {
     mbl: false, isAiChatSidebarMode: true, showAiChatInterface: false,
     pathname: "/detail/project-7049/31", authenticatedUserId: 985, aiChatSidebarWidthPx: 420,
-    aiChatPinned: false, openAiChatByDefault: true, aiChatAutoOpenSuppressed: false,
+    aiChatSwitchReserve: true,
   };
   assert.equal(reservations(state).sidebarWidthPx, 420);
   for (const [change, expected] of [
-    [{ aiChatAutoOpenSuppressed: true }, false],
-    [{ openAiChatByDefault: false }, false],
-    [{ aiChatPinned: true, openAiChatByDefault: false }, true],
+    [{ aiChatSwitchReserve: false }, false],
+    [{ aiChatSwitchReserve: false, showAiChatInterface: true }, true],
     [{ isAiChatSidebarMode: false }, false],
     [{ mbl: true }, false],
-    [{ authenticatedUserId: null }, false],
-    [{ pathname: "/project" }, false],
-    [{ pathname: "/project", showAiChatInterface: true }, true],
   ]) assert.equal(reservations({ ...state, ...change }).sidebarWidthPx, expected ? 420 : 0, JSON.stringify(change));
 
   for (const width of [280, 420, 600]) {

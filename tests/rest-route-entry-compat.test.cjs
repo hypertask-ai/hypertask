@@ -107,7 +107,7 @@ async function run(operation, requestedMode = 'OFF', options = {}) {
     '@/utils/controllers/users/fetch_preferences': { fetchUserPreferenceController: fn('preferencesGet', { res: { playGifs: true }, status: 200 }), invalidateUserPreferenceCache: fn('preferencesInvalidate', undefined) },
     '@/lib/aiModelPreferences': {}, '@/lib/aiModelOptions': {},
     '@/utils/helperFunctions/sanitizeRichHtml': {}, '@/lib/dictationProvider': {}, '@/lib/configs/allTasks.config': {}, '@/lib/configs/boardSortMode.config': {},
-    '@/lib/flags/definitions/htpr-7650-ai-chat-open-switches': {}, '@/lib/aiChat/autoOpenPreferences': { AI_CHAT_AUTO_OPEN_KEYS: ['aiChatOpenNewTickets', 'aiChatOpenTickets', 'aiChatOpenBoards'] }, '@/models/Calendar/model': {},
+    '@/lib/aiChat/autoOpenPreferences': { AI_CHAT_AUTO_OPEN_KEYS: ['aiChatOpenNewTickets', 'aiChatOpenTickets', 'aiChatOpenBoards'] }, '@/models/Calendar/model': {},
     '@/lib/storage/uploadTaskAttachmentToS3': {
       resolveOwnAiChatAttachmentKey: () => null, getHypertasksObjectSize: fn('objectSize', 5),
       uploadAiChatAttachmentToS3: fn('upload', 'own-file'), deleteTaskAttachmentFromS3: fn('storageDelete', true),

@@ -117,19 +117,10 @@ test("AI comment routes prove write access before paid generation or upload", ()
   );
 
   const imageRoute = read("src/app/api/ai/generate-image/route.ts");
-  assert.ok(imageRoute.includes("project: taskWriteAccessWhere(cookieUser.id)"));
-  assertBefore(
-    imageRoute,
-    "teamContext.projectId !== body.projectId",
-    "const image =",
-    "image generation must reject read-only callers before model inference",
-  );
-  assertBefore(
-    imageRoute,
-    "teamContext.projectId !== body.projectId",
-    "uploadTaskAttachmentToS3(",
-    "image generation must reject read-only callers before uploading",
-  );
+  const imagePost = imageRoute.slice(imageRoute.indexOf("export async function POST"), imageRoute.indexOf("async function generateWithLanguageModel"));
+  assert.ok(imagePost.includes('error: "Image generation is no longer available"'));
+  assert.ok(!imagePost.includes("generateImage(") && !imagePost.includes("generateText("));
+  assert.ok(!imagePost.includes("uploadTaskAttachmentToS3("));
 });
 
 test("the legacy comment route cannot impersonate HyperAI or another user", () => {

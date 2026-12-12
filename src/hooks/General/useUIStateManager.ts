@@ -1,8 +1,5 @@
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8088_MANUAL_CHAT_FLAG } from "@/lib/flags/definitions/htpr-8088-manual-chat";
-import { useCallback, useContext } from 'react';
+import { useCallback } from 'react';
 import { usePathname } from 'next/navigation';
-import { MobileViewContext } from '@/lib/contexts/mobileContext';
 import { useRecoilState, useResetRecoilState, useSetRecoilState } from '@/lib/state';
 import {
   aiChatAutoOpenSuppressedAtom,
@@ -64,9 +61,7 @@ const UI_STATE_CONFIG: Record<UIStateKey, UIStateConfig> = {
 };
 
 export const useUIStateManager = (stateKey: UIStateKey) => {
-  const manualChat = useFlag(HTPR_8088_MANUAL_CHAT_FLAG);
   const pathname = usePathname();
-  const isMbl = useContext(MobileViewContext);
   const isLoginPage = pathname?.startsWith('/login');
 
   const getAtom = () => {
@@ -111,7 +106,6 @@ export const useUIStateManager = (stateKey: UIStateKey) => {
     resetShortcuts();
     resetBoardManager();
     resetSidebar();
-    if (isMbl && !manualChat) resetAIChat();
     if (stateKey !== 'announcements') resetAnnouncements();
     resetScrollSettings();
 
@@ -121,12 +115,9 @@ export const useUIStateManager = (stateKey: UIStateKey) => {
   }, [
     config,
     stateKey,
-    isMbl,
-    manualChat,
     resetShortcuts,
     resetBoardManager,
     resetSidebar,
-    resetAIChat,
     resetAnnouncements,
     resetScrollSettings,
     resetCommands,

@@ -48,7 +48,7 @@ function harness() {
     "next/headers": { cookies: async () => ({ get: () => ({ value: "session-token" }) }) },
     "@/lib/auth/session": { SESSION_COOKIE: "ht_session", verifySession: () => state.session },
     "@/lib/flags": { isFeatureEnabled: async () => false },
-    "@/lib/flags/keys": { HTPR_7278_MEMORY_ONLY_TRACKING_FLAG: "htpr-7278-memory-only-tracking", HTPR_7978_AI_CHIP_EVENTS_FLAG: "htpr-7978-ai-chip-events", HTPR_7328_ROUNDED_THEME_FLAG: "htpr-7328-rounded-theme", HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG: "htpr-7530-keep-ai-chat-closed" },
+    "@/lib/flags/keys": { HTPR_7278_MEMORY_ONLY_TRACKING_FLAG: "htpr-7278-memory-only-tracking", HTPR_7978_AI_CHIP_EVENTS_FLAG: "htpr-7978-ai-chip-events", HTPR_7328_ROUNDED_THEME_FLAG: "htpr-7328-rounded-theme" },
     "@/lib/telemetry/activationAnalytics": { isActivationEligible: async () => { if (state.failure === "eligibility") throw Error("eligibility lookup failed"); return state.eligible; } },
     "@/lib/cookieConsent": { getCookieConsent: () => state.consent, onCookieConsentChange: () => () => {} },
     "@/lib/analytics/productPerformance": { installProductPerformanceSink: () => () => {} },

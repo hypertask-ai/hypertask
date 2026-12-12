@@ -154,7 +154,7 @@ test("component flag branches preserve theme choices, cookie reads and writes, a
     const code = ts.transpileModule(statements.join("\n"), { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
     const getCommands = new Function("useCallback", "getAllCommands", "roundedEnabled", "isMobile", "keepAiChatClosedKeywords", "aiChatAutoOpenCommandName", "blockerCommentEnabled", "shareKeyLabels", "removeImageGeneration", "graphite2Enabled", "visibility", `${code}; return getCommands;`)((callback) => callback, getAllCommands, enabled, isMobile, "", "", false, false, false, false, { restore: false, loaded: true });
     for (const options of [undefined, { context: "Others" }, { context: "Task", kanbanSelectAllEnabled: true }]) {
-      assert.deepEqual(getCommands(options), getAllCommands(options, options?.kanbanSelectAllEnabled, enabled && !isMobile, "", "", false, true));
+      assert.deepEqual(getCommands(options), getAllCommands(options, options?.kanbanSelectAllEnabled, enabled && !isMobile, "", "", false, true, true));
     }
     const loadingCommands = new Function("useCallback", "getAllCommands", "roundedEnabled", "isMobile", "keepAiChatClosedKeywords", "aiChatAutoOpenCommandName", "blockerCommentEnabled", "shareKeyLabels", "removeImageGeneration", "graphite2Enabled", "visibility", `${code}; return getCommands;`)((callback) => callback, getAllCommands, false, isMobile, "", "", false, false, false, false, { restore: false, loaded: false });
     const loadingKeys = loadingCommands({ context: "Others" }).flatMap(group => group.commandLists.map(command => command.key));
