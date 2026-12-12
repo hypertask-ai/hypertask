@@ -399,7 +399,7 @@ test('account/task changes isolate caches and reject stale transcript completion
     assert.equal(history().currentSession.userId, 7);
     assert.equal(client.getQueriesData({ queryKey: ['aiChatTranscript', 'user-6'] }).length, 0);
     assert.equal(history().currentSession.userId, 7);
-    assert.ok(client.getQueriesData({ queryKey: ['chat-session-summaries', 'user-7'] }).every(([, data]) => data === undefined));
+    assert.equal(client.getQueriesData({ queryKey: ['chat-session-summaries', 'user-6'] }).length, 0);
   });
 });
 

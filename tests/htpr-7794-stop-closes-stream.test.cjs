@@ -149,7 +149,7 @@ function legacyHistory(demo = false) {
     },
     "next/navigation": { usePathname: () => demo ? "/demo" : "/chat/session" },
     "./useDockedChatScope": { useDockedChatScope: () => [null] },
-    "./usePagedChatHistory": { usePagedChatHistory: () => ({}) },
+    "./usePagedChatHistory": { usePagedChatHistory: () => ({ pagingUnavailable: true }) },
     "@tanstack/react-query": {
       useQuery: () => ({ data: cached, isSuccess: true }),
       useQueryClient: () => ({

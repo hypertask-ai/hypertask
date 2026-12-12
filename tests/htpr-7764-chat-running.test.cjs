@@ -28,7 +28,7 @@ function fixture({ mobile = false, parallel = true, sidebar = true, targetKind =
     "@/utils/getCurrentUser": { getCurrentUserFromCookies: () => ({ id: 985 }) },
     "./MobileCommandIcon": { MobileCommandIcon: () => React.createElement("span", { "data-mobile-icon": true }) },
     "@/hooks/MultiPages/Route/useHypertasksNavigate": { default: () => ({}) },
-    "./useAiChatState": { useAiChatState: () => ({ parallelStreams: parallel ? streams : undefined, isTyping: streams.get("A").isTyping, currentStreamingSession: "A", currentSession: sessions.find(s => s.id === current) }) },
+    "./useAiChatState": { useAiChatState: () => ({ parallelStreams: parallel ? streams : undefined, isTyping: streams.get("A").isTyping, currentStreamingSession: "A", currentSession: sessions.find(s => s.id === current), refreshHistorySessions: noop }) },
     "./useAiChatSessions": { useAiChatSessions: () => ({ fileUpload: {} }) },
     "./useAiChatAttachments": { useAiChatAttachments: () => ({}) },
     "./aiChatSend": { createAiChatSend: () => ({}) },
