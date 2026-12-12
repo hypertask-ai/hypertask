@@ -29,6 +29,7 @@ function matches(row, where = {}) {
   });
 }
 function matchesValue(row, value) {
+  if (value && typeof value === 'object' && 'isNot' in value) return row !== value.isNot;
   return value && typeof value === 'object' && !(value instanceof Date) ? matches(row, value) : row === value;
 }
 function hydrate(row, args = {}) {

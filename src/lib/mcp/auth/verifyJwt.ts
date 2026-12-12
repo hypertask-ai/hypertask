@@ -359,12 +359,21 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
         }
         teamScope = { teamId: team.id, accessBinding: team.accessBinding }
       }
+      let deviceUnpinEnabled = false
+      if (agentTeamId) {
+        const { HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG } = await import('@/lib/flags/definitions/htpr-10287-device-login-unpin')
+        if (await isFeatureEnabled(HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG, user.id)) deviceUnpinEnabled = true
+      }
       const agent = await timeDbRead(options, () => prisma.agent.findFirst({
         where: {
           id: rawAgentId,
           userId: user.id,
           revokedAt: null,
-          ...(agentTeamId ? agentWithinTeamWhere(agentTeamId) : {}),
+          ...(agentTeamId
+            ? deviceUnpinEnabled
+              ? { OR: [agentWithinTeamWhere(agentTeamId), { devicePairingId: { not: null } }, { issuedDevicePairing: { isNot: null } }] }
+              : agentWithinTeamWhere(agentTeamId)
+            : {}),
         },
         select: {
           id: true,
@@ -372,6 +381,7 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
           mcpTokenHash: true,
           mcpTokenJti: true,
           devicePairingId: true,
+          issuedDevicePairing: { select: { id: true } },
           runtimeGeneration: true,
           credentialTeamId: true,
           credentialTeamAccessBinding: true,
@@ -417,6 +427,7 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
         const { acknowledgeDevicePairing } = await import("@/lib/auth/devicePairing");
         await acknowledgeDevicePairing(agent.id, storedGeneration);
       }
+      if (deviceUnpinEnabled && teamScope && (agent.devicePairingId || agent.issuedDevicePairing)) teamScope = null
       agentId = agent.id
       agentDisplayName = agent.displayName
       agentRuntimeGeneration = agent.runtimeGeneration

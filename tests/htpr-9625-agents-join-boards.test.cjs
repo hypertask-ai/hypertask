@@ -99,6 +99,7 @@ function harness(options = {}) {
     "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
       assert.equal(userId, OWNER);
       if (key === "htpr-10265-agent-self-join") return state.expanded;
+      if (key === "htpr-10287-device-login-unpin") return false;
       assert.equal(key, "htpr-9625-agents-join-boards");
       return state.flag;
     } },

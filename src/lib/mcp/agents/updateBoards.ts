@@ -8,6 +8,9 @@ import { allowAgentSelfJoin, type SelfJoinReads } from '@/lib/mcp/agents/selfJoi
 import { crossTeamAgentsEnabled, ownerTeamWhere } from '@/lib/agents/crossTeam'
 
 import { agentWithinTeamWhere } from '@/lib/mcp/managementKeyTeamScope'
+import { isFeatureEnabled } from '@/lib/flags'
+import { HTPR_10265_AGENT_SELF_JOIN_FLAG } from '@/lib/flags/definitions/htpr-10265-agent-self-join'
+import { HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG } from '@/lib/flags/definitions/htpr-10287-device-login-unpin'
 
 const MAX_PROJECT_UPDATES = 100
 const MAX_TRANSACTION_ATTEMPTS = 3
@@ -44,6 +47,8 @@ type AgentRead = {
       archivedAt: true
       credentialTeamId: true
       credentialTeamAccessBinding: true
+      devicePairingId: true
+      issuedDevicePairing: { select: { id: true } }
       boardHomeTeamId: true
       crossTeamHomeTeamId: true
       crossTeamAccessGranted: true
@@ -62,6 +67,8 @@ type AgentRead = {
     archivedAt: Date | null
     credentialTeamId: string | null
     credentialTeamAccessBinding: string | null
+    devicePairingId: string | null
+    issuedDevicePairing: { id: string } | null
     boardHomeTeamId: string | null
     crossTeamHomeTeamId: string | null
     crossTeamAccessGranted: boolean
@@ -181,6 +188,7 @@ export async function updateOwnedAgentBoards(
         },
         async (tx) => {
           const enabled = await crossTeamAgentsEnabled(userId)
+          const selfJoinExpanded = await isFeatureEnabled(HTPR_10265_AGENT_SELF_JOIN_FLAG, userId)
           const { agent: agentStore, member } = tx
           const agent = await agentStore.findFirst({
             where: { ...scopeWhere, id: input.agentId, userId },
@@ -191,6 +199,8 @@ export async function updateOwnedAgentBoards(
               archivedAt: true,
               credentialTeamId: true,
               credentialTeamAccessBinding: true,
+              devicePairingId: true,
+              issuedDevicePairing: { select: { id: true } },
               boardHomeTeamId: true,
               crossTeamHomeTeamId: true,
               crossTeamAccessGranted: true,
@@ -209,6 +219,9 @@ export async function updateOwnedAgentBoards(
           }
 
           let allowedProjects: Set<number> | undefined
+          let unpinnedDeviceAgent = false
+          if (await isFeatureEnabled(HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG, userId))
+            unpinnedDeviceAgent = selfJoinExpanded && Boolean(agent.devicePairingId || agent.issuedDevicePairing)
           if (actingAgentId) {
             const touched = [...input.addProjectIds, ...input.removeProjectIds]
             const inScope = await getAgentBoardScope(
@@ -252,7 +265,7 @@ export async function updateOwnedAgentBoards(
               }
               if (
                 (teamId && project.teamId !== teamId) ||
-                (agent.credentialTeamId && project.teamId !== agent.credentialTeamId) ||
+                (!unpinnedDeviceAgent && agent.credentialTeamId && project.teamId !== agent.credentialTeamId) ||
                 (agent.credentialTeamAccessBinding && !agent.credentialTeamId)
               ) {
                 throw new AgentBoardUpdateError(
