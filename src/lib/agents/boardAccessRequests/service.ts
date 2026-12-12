@@ -3,6 +3,7 @@ import type { AgentBoardAccessRequest, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { FEATURE_FLAG_MODE_LOCK_NAMESPACE, isFeatureEnabled } from "@/lib/flags";
 import { HTPR_7582_AGENT_ACCESS_REQUEST_FLAG } from "@/lib/flags/definitions/htpr-7582-agent-access-request";
+import { HTPR_10265_AGENT_SELF_JOIN_FLAG } from "@/lib/flags/definitions/htpr-10265-agent-self-join";
 import type { McpAuthContext } from "@/lib/mcp/auth/types";
 import type { SessionUser } from "@/lib/auth/getSessionUser";
 import { getManagementKeyTeam } from "@/lib/mcp/managementKeyTeamScope";
@@ -74,8 +75,13 @@ async function liveAgent(db: Database, ctx: McpAuthContext, write: boolean) {
   if (!ctx.agentId || ctx.management) throw new BoardAccessError(403, "agent_bearer_required");
   const agent = await db.agent.findUnique({ where: { id: ctx.agentId }, include: { members: { select: { project: { select: { teamId: true } } } } } });
   if (!agent || agent.userId !== ctx.user.id || agent.revokedAt ||
-      ctx.agentTokenGeneration !== agent.mcpTokenJti || ctx.agentRuntimeGeneration !== agent.runtimeGeneration ||
-      (ctx.teamScope?.teamId ?? null) !== agent.credentialTeamId || (ctx.teamScope?.accessBinding ?? null) !== agent.credentialTeamAccessBinding) {
+      ctx.agentTokenGeneration !== agent.mcpTokenJti || ctx.agentRuntimeGeneration !== agent.runtimeGeneration) {
+    throw new BoardAccessError(401, "invalid_agent_credential");
+  }
+  const unpinnedDeviceAgent = Boolean(agent.devicePairingId) &&
+    await isFeatureEnabled(HTPR_10265_AGENT_SELF_JOIN_FLAG, ctx.user.id).catch(() => false);
+  if ((ctx.teamScope?.teamId ?? null) !== (unpinnedDeviceAgent ? null : agent.credentialTeamId) ||
+      (ctx.teamScope?.accessBinding ?? null) !== (unpinnedDeviceAgent ? null : agent.credentialTeamAccessBinding)) {
     throw new BoardAccessError(401, "invalid_agent_credential");
   }
   const role = (agent.permissions as { role?: string } | null)?.role ?? "write";
@@ -140,8 +146,11 @@ export async function createBoardAccessRequest(ctx: McpAuthContext, input: { pro
     const now = at ?? new Date();
     await requireFlag(db, ctx.user.id);
     const agent = await liveAgent(db, ctx, true);
-    const board = await getAccessibleAgentBoard(input.project_id, ctx.user.id, null, ctx.teamScope, db);
-    if (!board?.teamId || (ctx.teamScope && ctx.teamScope.teamId !== board.teamId)) throw new BoardAccessError(404, "unavailable");
+    const credentialScope = agent.credentialTeamId && agent.credentialTeamAccessBinding
+      ? { teamId: agent.credentialTeamId, accessBinding: agent.credentialTeamAccessBinding }
+      : null;
+    const board = await getAccessibleAgentBoard(input.project_id, ctx.user.id, null, credentialScope, db);
+    if (!board?.teamId || (credentialScope && credentialScope.teamId !== board.teamId)) throw new BoardAccessError(404, "unavailable");
     const member = await db.member.findFirst({ where: { projectId: board.id, agentId: agent.id }, select: { id: true } });
     if (member) {
       await boardAccessAudit(db, actor, "create", "allowed", "already_member", undefined, board.id);
