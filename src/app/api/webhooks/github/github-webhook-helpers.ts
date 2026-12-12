@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { RiskLevelValue } from "@/lib/mcp/tasks/contractFields";
+import prisma from "@/lib/prisma";
 
 export function verifyGithubSignature(
   rawBody: string,
@@ -74,4 +75,32 @@ export function closedUnmergedSectionName(input: {
   );
   if (!inReview) return null;
   return input.openPullRequestCount === 0 ? "In Progress" : null;
+}
+
+export async function closedUnmergedTargetSection(input: {
+  taskId: number;
+  sectionId: number | null;
+}): Promise<"In Progress" | null> {
+  if (input.sectionId === null) return null;
+  try {
+    const [current, openPullRequestCount] = await Promise.all([
+      prisma.section.findUnique({
+        where: { id: input.sectionId },
+        select: { section_title: true },
+      }),
+      prisma.taskPullRequest.count({
+        where: { taskId: input.taskId, lifecycle: "open" },
+      }),
+    ]);
+    return closedUnmergedSectionName({
+      currentSectionTitle: current?.section_title,
+      openPullRequestCount,
+    });
+  } catch (error) {
+    console.warn(
+      `[GitHub webhook] Could not resolve the review column of task ${input.taskId}.`,
+      error,
+    );
+    return null;
+  }
 }

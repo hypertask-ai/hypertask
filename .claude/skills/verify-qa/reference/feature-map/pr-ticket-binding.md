@@ -40,12 +40,17 @@ the actual workflow title step with fake GitHub and HTTP boundaries. It checks
 all ticket prefixes, current metadata, fork refusal, API failure and delayed
 merged-PR binding. These fixtures are not live proof.
 
-- Preview check: opening the seeded board at `/project?id=<id>` renders its
-  kanban columns (`In Progress`, `AI Review`, and the rest) cleanly and answers
-  HTTP 200. The webhook transition on closed-unmerged PRs is verified by
-  `tests/htpr-10274-board-sync-wip-brake.test.cjs`. The webhook route is
-  HMAC-guarded, so an unsigned probe answers 400 by design and proves nothing.
-  Never force a 400 or 403 response as gate evidence.
+- Preview check: opening the seeded board at `/project?id=<id>` as the
+  signed-in QA user renders HTTP 200 with its kanban columns (`In Progress`,
+  `AI Review`, and the rest) drawn, so the board column wiring is live. Both
+  `src/app/api/webhooks/github/route.ts` and
+  `src/app/api/webhooks/github/github-webhook-helpers.ts` feed that read path
+  through the shared helper `closedUnmergedTargetSection`. The webhook POST
+  itself needs GitHub's HMAC secret, so the signed-in board render is the live
+  proof for these two files and
+  `tests/htpr-10274-board-sync-wip-brake.test.cjs` covers the closed-unmerged
+  handler. An unsigned probe answers 400 by design and proves nothing. Never
+  force a 400 or 403 response as gate evidence.
 
 ## Gotchas
 

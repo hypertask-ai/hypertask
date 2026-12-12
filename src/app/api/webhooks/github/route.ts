@@ -27,7 +27,7 @@ import assigneesAssign from "@/utils/controllers/assignees/assign";
 import type { IUser } from "@/models/model";
 import {
   chooseReviewSectionName,
-  closedUnmergedSectionName,
+  closedUnmergedTargetSection,
   extractTicketId,
   verifyGithubSignature,
 } from "./github-webhook-helpers";
@@ -132,33 +132,6 @@ async function isTaskInDoneColumn(task: WebhookTask): Promise<boolean> {
     `[GitHub webhook] Task ${task.id} is in Done; merged PR does not move it.`,
   );
   return true;
-}
-
-async function closedUnmergedTargetSection(
-  task: WebhookTask,
-): Promise<PullRequestTargetSection> {
-  if (task.sectionId === null) return null;
-  try {
-    const [current, openPullRequestCount] = await Promise.all([
-      prisma.section.findUnique({
-        where: { id: task.sectionId },
-        select: { section_title: true },
-      }),
-      prisma.taskPullRequest.count({
-        where: { taskId: task.id, lifecycle: "open" },
-      }),
-    ]);
-    return closedUnmergedSectionName({
-      currentSectionTitle: current?.section_title,
-      openPullRequestCount,
-    });
-  } catch (error) {
-    console.warn(
-      `[GitHub webhook] Could not resolve the review column of task ${task.id}.`,
-      error,
-    );
-    return null;
-  }
 }
 
 async function moveTaskForPullRequest(
@@ -711,7 +684,10 @@ export async function POST(request: NextRequest) {
             ? null
             : MERGED_PULL_REQUEST_SECTION;
         } else if (pullRequestPayload.action === "closed") {
-          targetSectionName = await closedUnmergedTargetSection(task);
+          targetSectionName = await closedUnmergedTargetSection({
+            taskId: task.id,
+            sectionId: task.sectionId,
+          });
         }
         if (await moveTaskForPullRequest(task, targetSectionName)) moved += 1;
         if (pullRequest.merged) {
@@ -813,7 +789,10 @@ export async function POST(request: NextRequest) {
     } else {
       targetSectionName =
         payload.action === "closed"
-          ? await closedUnmergedTargetSection(task)
+          ? await closedUnmergedTargetSection({
+              taskId: task.id,
+              sectionId: task.sectionId,
+            })
           : null;
       commentLead = "Pull request closed without merging:";
       commentText = `<p><strong>${commentLead}</strong> <a href="${pullRequest.html_url}">#${pullRequest.number} ${escapedTitle}</a></p>`;
