@@ -1,7 +1,6 @@
 import prisma from "@/lib/prisma";
 import { getRedis } from "@/lib/redis";
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7324_PLAN_AI_CAPS_FLAG } from "@/lib/flags/definitions/htpr-7324-plan-ai-caps";
 import { HTPR_7925_FREE_AUTO_AI_CAP_FLAG } from "@/lib/flags/definitions/htpr-7925-free-auto-ai-cap";
 import { isInternalCompTeam } from "@/lib/internalCompTeams";
 import { storePlanIdForProject } from "@/app/api/ai/_lib/planGate";
@@ -40,8 +39,8 @@ async function teamOwner(teamId: string): Promise<{ userId: number; uid?: string
 
 async function planMode(teamId: string): Promise<"legacy" | "plan" | "strict"> {
   try {
-    return await isFeatureEnabled(HTPR_7324_PLAN_AI_CAPS_FLAG, (await teamOwner(teamId)).userId)
-      ? "plan" : "legacy";
+    await teamOwner(teamId);
+    return "plan";
   } catch {
     return "strict";
   }

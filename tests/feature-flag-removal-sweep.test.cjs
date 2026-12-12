@@ -154,7 +154,7 @@ test("bugfix flags are due after 7 days while money and data-deletion stay at 14
   const daysAgo = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
   dueFlags = [
     { key: "htpr-7742-agent-chat-all", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
-    { key: "htpr-7324-plan-ai-caps", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
+    { key: "htpr-7689-prompt-caching", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
     { key: "htpr-9921-dedupe-api-storms", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
     { key: "htpr-7766-chat-shortcuts", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
     { key: "yper4-651-self-follow-quiet", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
@@ -182,7 +182,7 @@ test("money and data-deletion flags file after 14 days and a 6 day bugfix does n
   const fifteenDaysAgo = daysAgo(15);
   dueFlags = [
     { key: "htpr-7742-agent-chat-all", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: fifteenDaysAgo },
-    { key: "htpr-7324-plan-ai-caps", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: fifteenDaysAgo },
+    { key: "htpr-7689-prompt-caching", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: fifteenDaysAgo },
     { key: "htpr-9921-dedupe-api-storms", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(6) },
     { key: "htpr-7766-chat-shortcuts", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: fifteenDaysAgo },
   ];
@@ -191,7 +191,7 @@ test("money and data-deletion flags file after 14 days and a 6 day bugfix does n
   }));
   assert.equal(response.status, 200);
   assert.deepEqual((await response.json()).keys, [
-    "htpr-7324-plan-ai-caps",
+    "htpr-7689-prompt-caching",
     "htpr-7742-agent-chat-all",
     "htpr-7766-chat-shortcuts",
   ]);
