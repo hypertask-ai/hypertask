@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const { assert, session, id } = require('./ai-chat-session-fixture.cjs');
 const flag = 'htpr-6971-chat-history-paging';
+const cacheKey = 'chat-history-paging';
 const { load } = require('./task-route-loader.cjs');
 const React = require('react');
 const query = require('@tanstack/react-query');
@@ -545,7 +546,7 @@ test('optimistic message/title/create writes update summary metadata without inv
   await withHistory({ rows: [session(9, { messages: [] }), session(1)] }, async ({ history, client, flush }) => {
     await React.act(async () => history().selectSession(id(9))); await flush();
     await React.act(async () => history().addMessageToSessionQuery(id(9), { id: 'sent', sessionId: id(9), content: 'hello', createdAt: new Date(), role: 'human' })); await flush();
-    const summaryKey = ['chat-session-summaries', 'user-6', 6, flag, 'history'];
+    const summaryKey = ['chat-session-summaries', 'user-6', 6, cacheKey, 'history'];
     assert.equal(client.getQueryData(summaryKey).pages.flatMap((page) => page.sessions).find((row) => row.id === id(9)).hasMessages, true);
     await React.act(async () => history().updateSessionTitle(id(9), 'Renamed')); await flush();
     assert.equal(client.getQueryData(summaryKey).pages.flatMap((page) => page.sessions).find((row) => row.id === id(9)).title, 'Renamed');
@@ -595,7 +596,7 @@ test('another tab update refreshes when a conversation is shown', async () => {
   await withHistory({ rows, transcript: (sessionId) => revalidating && sessionId === id(9) ? detail.promise : rows.find((row) => row.id === sessionId) }, async ({ history, client, requests, flush }) => {
     const cached = history().currentSession;
     await React.act(async () => history().selectSession(id(1))); await flush();
-    const summaryKey = ['chat-session-summaries', 'user-6', 6, flag, 'history'];
+    const summaryKey = ['chat-session-summaries', 'user-6', 6, cacheKey, 'history'];
     const summaries = client.getQueryData(summaryKey);
     const message = { id: 'second-context', sessionId: id(9), content: 'sent in another browser', role: 'human', createdAt: new Date() };
     await withHistory({ rows, message: async (sessionId, saved) => {
@@ -636,7 +637,7 @@ test('cached revalidation ignores late results after another selection or New ch
       assert.equal(history().currentSession.id, id(newChat ? 50 : 9));
       assert.equal(history().sessions[0].id, history().currentSession.id);
       assert.equal(history().isSuccess, true);
-      assert.ok(client.getQueryData(['aiChatTranscript', 'user-6', 6, flag, id(1)]), 'inactive cache is independent from the displayed transcript');
+      assert.ok(client.getQueryData(['aiChatTranscript', 'user-6', 6, cacheKey, id(1)]), 'inactive cache is independent from the displayed transcript');
     });
   }
 });
@@ -659,7 +660,7 @@ test('summary focus and history-open refresh match legacy stale query options wi
   const focused = query.focusManager.isFocused();
   try {
     for (const on of [false, true]) await withHistory({ on }, async ({ history, client, requests, flush }) => {
-      const key = on ? ['chat-session-summaries', 'user-6', 6, flag, 'history'] : ['chat-sessions', 'user-6'];
+      const key = on ? ['chat-session-summaries', 'user-6', 6, cacheKey, 'history'] : ['chat-sessions', 'user-6'];
       const cachedQuery = client.getQueryCache().find({ queryKey: key, exact: true });
       assert.equal(cachedQuery.options.staleTime, 1000 * 60 * 3);
       assert.equal(cachedQuery.options.refetchOnWindowFocus ?? true, true);
@@ -856,7 +857,7 @@ test('first-page refresh cannot drop a new local session created after its reque
     const { messages, ...row } = session(9);
     await React.act(async () => { refreshing.resolve(response({ success: true, sessions: [{ ...row, hasMessages: true }], nextCursor: null })); await refresh; }); await flush();
     assert.equal(history().currentSession.id, id(50));
-    assert.equal(client.getQueryData(['chat-session-summaries', 'user-6', 6, flag, 'history']).pages.flatMap((page) => page.sessions).some((row) => row.id === id(50)), true);
+    assert.equal(client.getQueryData(['chat-session-summaries', 'user-6', 6, cacheKey, 'history']).pages.flatMap((page) => page.sessions).some((row) => row.id === id(50)), true);
   });
 });
 
@@ -974,7 +975,7 @@ test('deleted conversation is evicted and never sent to', async () => {
       await React.act(async () => resolver().selectSession(id(1))); await flush();
       missing = true; rows.splice(rows.findIndex((row) => row.id === id(9)), 1);
       await React.act(async () => resolver().selectSession(id(9))); await flush();
-      assert.equal(client.getQueryData(['aiChatTranscript', 'user-6', 6, flag, id(9)]), undefined);
+      assert.equal(client.getQueryData(['aiChatTranscript', 'user-6', 6, cacheKey, id(9)]), undefined);
       assert.equal(history().historySessions.some((row) => row.id === id(9)), false);
       assert.equal(history().currentSession.id, id(1));
       let target; await React.act(async () => { target = await resolver().ensureSessionForCurrentBoard(0); });
@@ -1109,7 +1110,7 @@ test('New chat before initial summaries finish keeps its send target until it ha
     await React.act(async () => history().startNewSession()); await flush();
     assert.equal(history().currentSession.id, id(50));
     assert.equal(history().historySessions.some((row) => row.id === id(50)), false);
-    assert.ok(client.getQueryData(['chat-session-summaries', 'user-6', 6, flag, 'history']).pages.flatMap((page) => page.sessions).some((row) => row.id === id(50)));
+    assert.ok(client.getQueryData(['chat-session-summaries', 'user-6', 6, cacheKey, 'history']).pages.flatMap((page) => page.sessions).some((row) => row.id === id(50)));
     const summaries = rows.map(({ messages, ...row }) => ({ ...row, hasMessages: messages.length > 0 }));
     await React.act(async () => page.resolve(response({ success: true, sessions: summaries, nextCursor: null }))); await flush();
     assert.equal(history().activeSession, id(50));
@@ -1122,7 +1123,7 @@ test('displayed transcript uses legacy freshness and refetches on stale window f
   const focused = query.focusManager.isFocused();
   try {
     await withHistory({}, async ({ client, requests, flush }) => {
-      const key = ['aiChatTranscript', 'user-6', 6, flag, id(9)];
+      const key = ['aiChatTranscript', 'user-6', 6, cacheKey, id(9)];
       const cached = client.getQueryCache().find({ queryKey: key, exact: true });
       assert.equal(cached.options.staleTime, 180000);
       assert.equal(cached.options.refetchOnWindowFocus ?? true, true);

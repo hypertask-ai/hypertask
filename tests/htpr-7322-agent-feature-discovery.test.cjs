@@ -54,12 +54,12 @@ test('catalog includes every enabled feature kind without requiring a destinatio
   const mod = catalog({ [mappedKey]: true, 'htpr-7064-inbox-remind-returns': true, 'htpr-999-improvement': true, 'htpr-998-unmapped-product': true })
   const rows = await mod.getFeatureCatalog(reader.user.id)
   assert.deepEqual(rows.filter(({ key }) => !key.startsWith('core-')), [
-    { key: mappedKey, description: definitions.find(({ key }) => key === mappedKey).description, shippedOn: definitions.find(({ key }) => key === mappedKey).shippedOn, available: true, name: 'Decisions', url: 'https://app.hypertask.ai/inbox?split=Decisions' },
     { key: 'htpr-998-unmapped-product', name: 'unmapped product', description: 'No verified destination', shippedOn: '2026-10-11', available: true },
   ])
-  for (const key of ['htpr-7064-inbox-remind-returns', 'htpr-999-improvement', 'core-decisions']) {
+  for (const key of ['htpr-7064-inbox-remind-returns', 'htpr-999-improvement', mappedKey]) {
     assert.equal(rows.some((row) => row.key === key), false)
   }
+  assert.equal(rows.some((row) => row.key === 'core-decisions'), true)
   assert.ok(rows.every(({ name }) => typeof name === 'string' && name.trim().length > 0))
   assert.deepEqual(mod.users, [47])
 })
@@ -70,9 +70,9 @@ test('catalog projects registry descriptions and shipped dates with optional ver
   assert.ok(rows.every(({ name }) => typeof name === 'string' && name.trim().length > 0))
   assert.equal(rows.filter(({ name }) => name === 'Decisions').length, 1)
   assert.equal(rows.filter(({ url }) => url === 'https://app.hypertask.ai/inbox?split=Decisions').length, 1)
-  assert.equal(rows.some(({ key }) => key === 'core-decisions'), false)
+  assert.equal(rows.some(({ key }) => key === 'core-decisions'), true)
   const features = rows.filter(({ key }) => !key.startsWith('core-'))
-  assert.equal(features.length, definitions.filter(({ kind }) => kind === 'feature').length)
+  assert.equal(features.length, definitions.filter(({ kind, key }) => kind === 'feature' && key !== decisionsKey).length)
   for (const row of features) {
     const definition = definitions.find(({ key }) => key === row.key)
     assert.equal(definition.kind, 'feature')
@@ -89,7 +89,7 @@ test('catalog projects registry descriptions and shipped dates with optional ver
   assert.deepEqual(mod.users, [985])
 })
 
-test('core destinations survive removed definitions and Decisions remains gated on effective availability', async () => {
+test('core destinations survive removed definitions and Decisions is always available', async () => {
   const expected = [
     ['Inbox', 'https://app.hypertask.ai/inbox'],
     ['Decisions', 'https://app.hypertask.ai/inbox?split=Decisions'],
@@ -104,7 +104,7 @@ test('core destinations survive removed definitions and Decisions remains gated 
     assert.ok(row.name)
     assert.ok(row.description)
   }
-  assert.deepEqual((await catalog({}).getFeatureCatalog(47)).map(({ name, url }) => [name, url]), expected.filter(([name]) => name !== 'Decisions'))
+  assert.deepEqual((await catalog({}).getFeatureCatalog(47)).map(({ name, url }) => [name, url]), expected)
 })
 
 test('unauthorized catalog reads are now refused without loading feature data', async () => {
@@ -143,7 +143,7 @@ test('HTTP route and in-process GET operation share the authenticated implementa
   })
   const response = await executeMcpOperation(new NextRequest('http://mcp.internal/mcp/features'))
   assert.equal(response.status, 200)
-  assert.equal((await response.json()).features[0].key, decisionsKey)
+  assert.equal((await response.json()).features[0].key, 'core-inbox')
 })
 
 test('MCP feature tool calls the shared operation and concise output retains descriptions', async () => {
@@ -317,21 +317,19 @@ test('human callers and unrelated titles or partial words have no warnings', asy
   }
 })
 
-test('unavailable Decisions falls back to the Inbox warning without Decisions guidance', async () => {
+test('Decisions page warnings stay available without any feature availability', async () => {
   const route = pageEndpoint('write-agent', catalog({}))
   const response = await route.post('Decision inbox')
   assert.equal(response.status, 200)
   const receipt = await response.json()
-  assert.equal(receipt.warnings[0].url, 'https://app.hypertask.ai/inbox')
-  assert.doesNotMatch(receipt.warnings[0].message, /Question:|@mention|split=Decisions/)
+  assert.equal(receipt.warnings[0].url, 'https://app.hypertask.ai/inbox?split=Decisions')
+  assert.ok(receipt.warnings[0].message.endsWith(DECISIONS_GUIDANCE))
 })
 
-test('unavailable Decisions and failed advisory lookups never prevent agent page creation', async () => {
-  for (const mod of [catalog({}), { getFeaturePageWarnings: async () => { throw new Error('Flag lookup unavailable') } }]) {
-    const route = pageEndpoint('write-agent', mod)
-    const response = await route.post('Decisions')
-    assert.equal(response.status, 200)
-    assert.deepEqual(Object.keys(await response.json()), ['page'])
-    assert.equal(route.creates(), 1)
-  }
+test('failed advisory lookups never prevent agent page creation', async () => {
+  const route = pageEndpoint('write-agent', { getFeaturePageWarnings: async () => { throw new Error('Flag lookup unavailable') } })
+  const response = await route.post('Decisions')
+  assert.equal(response.status, 200)
+  assert.deepEqual(Object.keys(await response.json()), ['page'])
+  assert.equal(route.creates(), 1)
 })
