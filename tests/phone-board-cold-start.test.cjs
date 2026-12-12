@@ -62,7 +62,7 @@ test("HTPR-7718: layout seeds only authenticated first document visits and isola
       } },
       "@/lib/auth/session": { SESSION_COOKIE: "ht_session", verifySession: () => scenario.anonymous ? null : { id: 985 } },
       "@/lib/firstScreen/serverTicketShell": { getServerTicketShell: async () => scenario.shell ?? null },
-      "@/lib/flags": { isFeatureEnabled: async (key) => typeof key === "string" && false },
+      "@/lib/flags": { isFeatureEnabled: async (key) => key === "htpr-7627-ticket-first-screen" },
       "@/lib/firstScreen/serverFlags": { getFirstVisitFlagSeed: async accountId => {
         assert.equal(accountId, 985);
         calls.push("seed");
