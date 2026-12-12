@@ -14,7 +14,7 @@
 - `internal-reset-tool` `/reset` asks for an admin password, then offers Reset User & Transfer Content and Reset Trial Period. The first moves one internal account's boards and teams onto another and resets the source. The second restarts a person's 14-day trial.
 - `trial-paywall` An onboarded person whose trial is still unused can open `/trial` and sees a full-screen Choose Your Plan paywall. Anyone else is sent home.
 - `trial-checkout-return` `/trial-plan-confirmation` shows Choose Trial Plan, or "Your Pro Plan trial is now active!" after a matching checkout. Anything else shows "Something Went Wrong".
-- `plan-ai-caps` With `htpr-7324-plan-ai-caps` on for the team owner, included AI is $5 per paid seat each month, $2.50 per member on BYOK, and $1 a month plus $0.25 a day on Free. Off keeps the older $40 paid and $1 free monthly caps.
+- `plan-ai-caps` Included AI is $5 per paid seat each month, $2.50 per member on BYOK, and $1 a month plus $0.25 a day on Free. There is no switch. `resolveTeamAllowancePolicy` in `src/app/api/ai/_lib/planAllowancePolicy.ts` and `demoCapsEnabled` in `src/lib/demo/demoAllowance.ts` apply these caps to every team.
 - `free-auto-ai-cap` With `htpr-7925-free-auto-ai-cap` on for the team owner, a Free team's automatic AI stops at $2 a month and runs only on boards a person opened or edited in the last 14 days. BYOK, comped Pro and paid teams are unchanged.
 - `remaining-ai-spend` With `htpr-7394-remaining-ai-spend` on for the team owner, Slack and label batches and embeddings reserve spend against that cap, and native web search stays off on Hypertask keys.
 - `internal-team-saved-plan` The internal team uses its saved subscription or comp for AI access, board admission, and the open board billing chip.
@@ -70,13 +70,13 @@ Open `/trial-plan-confirmation` while signed in. The page tries to create a Stri
 
 ### Plan AI caps
 
-`htpr-7324-plan-ai-caps` has no page of its own. It follows the team owner. On, included AI for a paid or comped Pro seat is $5 times the highest seat count seen that month. BYOK is $2.50 times the highest member count seen that month, with no daily cap. Free is $1 for the month and $0.25 for the day. A guest demo account keeps the free daily cap. Off, paid included AI stays $40 for the month and free stays $1 for the month, with no daily cap. A team that spends the month sees "This team has used its included AI allowance for this month. Upgrade or add your own AI key to continue." A team that spends the day sees "This team has used today's included AI allowance. Try again tomorrow, upgrade or add your own AI key."
+These caps have no page of their own. `resolveTeamAllowancePolicy` in `src/app/api/ai/_lib/planAllowancePolicy.ts` reads the team owner and applies them. Included AI for a paid or comped Pro seat is $5 times the highest seat count seen that month. BYOK is $2.50 times the highest member count seen that month, with no daily cap. Free is $1 for the month and $0.25 for the day. A guest demo account keeps the free daily cap. `demoCapsEnabled` in `src/lib/demo/demoAllowance.ts` always returns true, so every demo AI call reserves against these caps. A team that spends the month sees "This team has used its included AI allowance for this month. Upgrade or add your own AI key to continue." A team that spends the day sees "This team has used today's included AI allowance. Try again tomorrow, upgrade or add your own AI key."
 
 ### Free automatic AI cap
 
 `htpr-7925-free-auto-ai-cap` has no page of its own. It follows the team owner and defaults to Owner + QA. It applies only to a team on the shared Hypertask key that `resolveTeamAllowancePolicy` in `src/app/api/ai/_lib/planAllowancePolicy.ts` treats as Free. A shared-key team with a saved BYOK plan or a comped Pro plan gets the seat allowance there, so it is not Free and keeps the old limits even with the flag on. A guest demo owner counts as Free. Managed paid keys never reach the check.
 
-On, automatic AI (summaries, task questions) on a Free team stops at $2 for the month, set in `src/app/api/ai/_lib/freeAutomaticAi.ts`. The refusal reads "Automatic summaries are paused for this month on the Free plan." It resumes on the 1st. With `htpr-7324-plan-ai-caps` also on, the plan cap of $1 a month and $0.25 a day already covers automatic AI, so only the board check below is added. A call tagged with one board also needs a person to have opened that board, opened a task on it or created or edited a task there in the last 14 days. Agents and CLI tokens do not count. An idle board's call reads "Automatic summaries are paused on this board on the Free plan. Open the board to turn them back on." A call with no board tag, such as a Slack summary, is capped but not board-checked. Manual AI keeps the $1 Free allowance. Off, automatic AI keeps 10 times the manual allowance and every board stays eligible. If the owner, flag or saved plan cannot be read, the check counts as Off.
+On, automatic AI (summaries, task questions) on a Free team stops at $2 for the month, set in `src/app/api/ai/_lib/freeAutomaticAi.ts`. The refusal reads "Automatic summaries are paused for this month on the Free plan." It resumes on the 1st. The plan cap of $1 a month and $0.25 a day already covers automatic AI, so only the board check below is added. A call tagged with one board also needs a person to have opened that board, opened a task on it or created or edited a task there in the last 14 days. Agents and CLI tokens do not count. An idle board's call reads "Automatic summaries are paused on this board on the Free plan. Open the board to turn them back on." A call with no board tag, such as a Slack summary, is capped but not board-checked. Manual AI keeps the $1 Free allowance. Off, automatic AI keeps 10 times the manual allowance and every board stays eligible. If the owner, flag or saved plan cannot be read, the check counts as Off.
 
 Do not spend to the cap to prove it. `node --test tests/htpr-7925-free-auto-ai-cap.test.cjs` covers the $2 cap, the 14-day board window, and BYOK and comped Pro staying unchanged. The direct ticket-open and board-visit cases no longer stub `htpr-6868-ticket-prefix`, retired in Bulk Sweep 19 and always on.
 
@@ -126,7 +126,7 @@ Do not start a trial checkout to reach `/trial-plan-confirmation`. Record UNREAC
 
 ### Plan AI caps
 
-Do not spend to the cap to prove `htpr-7324-plan-ai-caps`. Run `.claude/skills/verify-qa/scripts/qa-teams` once and keep the health lines. The amounts and the strict fallback are `node --test tests/htpr-7324-plan-ai-caps.test.cjs tests/htpr-7324-demo-caps.test.cjs`.
+Do not spend to the cap to prove the plan AI caps. Run `.claude/skills/verify-qa/scripts/qa-teams` once and keep the health lines. The amounts and the strict fallback are `node --test tests/htpr-7324-plan-ai-caps.test.cjs tests/htpr-7324-demo-caps.test.cjs`.
 
 ### Remaining AI spend
 
@@ -212,7 +212,7 @@ Readiness checks the authenticated user, ticket flag, and live dedicated configu
 
 ### Plan AI caps
 
-If the flag check throws and the owner can still be read, `htpr-7324-plan-ai-caps` caps the month at the old $40 or $1 amount. If the owner cannot be read at all, the allowance falls back to $1 for the month and $0.25 for the day. Do not describe either failure as the normal $5 seat cap. Off is the old monthly cap with no daily cap. Do not turn the flag off on a live team to watch the cap change.
+The caps are permanent, so there is no switch to turn off. If the owner cannot be read, the allowance falls back to $1 for the month and $0.25 for the day for both funding sources, and a paid team does not get the $5 seat cap. Do not describe that failure as the normal $5 seat cap. Do not change a live team's spend to watch the cap change.
 
 ### Remaining AI spend
 
