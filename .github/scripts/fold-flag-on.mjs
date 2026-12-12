@@ -437,7 +437,7 @@ function foldOnce(filePath, source, symbol, ts, key) {
       const span = statementSpan(current, statement.getStart(parsed), statement.getEnd());
       if (span) cleanup.push([span[0], span[1], ""]); else failed = true;
     };
-    const removable = [...before].filter((name) => !used.has(name));
+    const removable = [...new Set([...names, ...before])].filter((name) => !used.has(name));
     for (const statement of parsed.statements) {
       if (!ts.isImportDeclaration(statement) || !statement.importClause) continue;
       const clause = statement.importClause, bindings = clause.namedBindings;
