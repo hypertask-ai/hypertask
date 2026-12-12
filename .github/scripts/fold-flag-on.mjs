@@ -39,7 +39,66 @@ function dropElements(elements, drop, file) {
   if (last < elements.length - 1) edits.push([elements[last].getEnd(), elements.at(-1).getEnd(), ""]);
   return edits;
 }
+function assignsTo(node, ts, deep) {
+  let top = node;
+  while (ts.isParenthesizedExpression(top.parent) || (deep && (ts.isPropertyAccessExpression(top.parent) || ts.isElementAccessExpression(top.parent)) && top.parent.expression === top)) top = top.parent;
+  const parent = top.parent;
+  return ts.isBinaryExpression(parent) && parent.left === top && parent.operatorToken.kind === ts.SyntaxKind.EqualsToken;
+}
+function referencesIn(scope, ts, deep) {
+  const names = new Set();
+  const scan = (node) => {
+    if (ts.isIdentifier(node) && isReference(node, ts) && !assignsTo(node, ts, deep)) names.add(node.text);
+    ts.forEachChild(node, scan);
+  };
+  scan(scope);
+  return names;
+}
 const strip = (node, ts) => ts.isParenthesizedExpression(node) ? strip(node.expression, ts) : node;
+function exitsEarly(statement, ts) {
+  const inner = strip(statement, ts);
+  if (ts.isReturnStatement(inner) || ts.isThrowStatement(inner)) return true;
+  if (ts.isBlock(inner)) return Boolean(inner.statements.length) && exitsEarly(inner.statements.at(-1), ts);
+  if (ts.isIfStatement(inner)) return Boolean(inner.elseStatement) && exitsEarly(inner.thenStatement, ts) && exitsEarly(inner.elseStatement, ts);
+  return ts.isTryStatement(inner) && exitsEarly(inner.tryBlock, ts) && (!inner.catchClause || exitsEarly(inner.catchClause.block, ts));
+}
+function declaresHoisted(node, ts) {
+  let found = false;
+  const scan = (child) => {
+    if (found || ts.isFunctionLike(child)) return;
+    if (ts.isFunctionDeclaration(child) || (ts.isVariableDeclarationList(child) && !(child.flags & ts.NodeFlags.BlockScoped))) found = true;
+    else ts.forEachChild(child, scan);
+  };
+  scan(node);
+  return found;
+}
+function pruneUnreachable(filePath, source, ts) {
+  let current = source;
+  for (let pass = 0; pass < 6; pass += 1) {
+    const file = parseSource(filePath, current, ts);
+    if (!file) return null;
+    const edits = [];
+    const walkBlock = (block) => {
+      const statements = [...block.statements];
+      const stop = statements.findIndex((statement) => exitsEarly(statement, ts));
+      const dead = stop < 0 ? [] : statements.slice(stop + 1);
+      const spans = dead.map((statement) => statementSpan(current, statement.getStart(file), statement.getEnd()));
+      const head = stop < 0 ? null : statementSpan(current, statements[stop].getStart(file), statements[stop].getEnd());
+      if (!dead.length || !head || spans.some((span) => !span) || dead.some((statement) => declaresHoisted(statement, ts))) {
+        ts.forEachChild(block, walk);
+        return;
+      }
+      edits.push([head[1], spans.at(-1)[1], ""]);
+      for (const statement of statements.slice(0, stop + 1)) walk(statement);
+    };
+    const walk = (node) => ts.isBlock(node) ? walkBlock(node) : ts.forEachChild(node, walk);
+    walk(file);
+    if (!edits.length) return current;
+    current = applyEdits(current, edits);
+    if (current == null) return null;
+  }
+  return current;
+}
 const outermost = (node, ts) => ts.isParenthesizedExpression(node.parent) ? outermost(node.parent, ts) : node;
 const isImportCall = (node, ts) => ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments.length === 1 && ts.isStringLiteralLike(node.arguments[0]);
 const isFlagModuleImport = (node, ts) => isImportCall(strip(node, ts), ts) && FLAG_MODULE.test(strip(node, ts).arguments[0].text);
@@ -106,22 +165,68 @@ export function foldFlagOnExtended(filePath, source, symbol, ts, key) {
 function foldOnce(filePath, source, symbol, ts, key) {
   const file = parseSource(filePath, source, ts);
   if (!file) return null;
-  const aliases = new Map(), declared = [], references = [], bindings = [], edits = [];
-  let blocked = false;
+  const aliases = new Map(), declared = [], references = [], edits = [], objectMaps = new Map(), dropped = new Set(), paramReaders = new Map(), readers = new Set();
+  let bindings = [], blocked = false;
+  const before = referencesIn(file, ts);
   const isSymbol = (node) => Boolean(node) && ts.isIdentifier(node) && node.text === symbol;
   const isFlagArgument = (node) => isSymbol(node) || (Boolean(node) && Boolean(key) && ts.isStringLiteralLike(node) && node.text === key);
+  const checksFlag = (node) => {
+    let found = false;
+    const scan = (child) => {
+      if (found) return;
+      if (ts.isCallExpression(child) && ts.isIdentifier(child.expression) && child.expression.text === "isFeatureEnabled") found = true;
+      if (ts.isBinaryExpression(child) && child.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken && child.right.kind === ts.SyntaxKind.TrueKeyword && ts.isElementAccessExpression(strip(child.left, ts))) found = true;
+      if (!found) ts.forEachChild(child, scan);
+    };
+    scan(node);
+    return found;
+  };
+  const collectReaders = (node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+      const initializer = strip(node.initializer, ts);
+      if ((ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer)) && checksFlag(initializer)) readers.add(node.name.text);
+    }
+    if (ts.isFunctionDeclaration(node) && node.name && checksFlag(node)) readers.add(node.name.text);
+    if (ts.isParameter(node) && ts.isIdentifier(node.name) && node.initializer) {
+      const initializer = strip(node.initializer, ts);
+      if (ts.isIdentifier(initializer) && FLAG_HELPERS.includes(initializer.text)) paramReaders.set(node.name.text, initializer.text);
+    }
+    ts.forEachChild(node, collectReaders);
+  };
+  collectReaders(file);
   const calleeName = (call) => {
-    if (ts.isIdentifier(call.expression)) return call.expression.text;
+    if (ts.isIdentifier(call.expression)) return paramReaders.get(call.expression.text) ?? (readers.has(call.expression.text) ? "enabled" : call.expression.text);
     const receiver = ts.isPropertyAccessExpression(call.expression) && strip(call.expression.expression, ts);
     return receiver && ts.isAwaitExpression(receiver) && isFlagModuleImport(receiver.expression, ts) ? call.expression.name.text : undefined;
   };
   const isCall = (node, name) => ts.isCallExpression(node) && calleeName(node) === name;
-  const reads = (node, names) => ts.isCallExpression(node) && names.includes(calleeName(node)) && isFlagArgument(node.arguments[0]) &&
+  const objectFlag = (node) => {
+    const inner = strip(node, ts);
+    if (!ts.isPropertyAccessExpression(inner) || !ts.isIdentifier(inner.expression)) return false;
+    const property = objectMaps.get(inner.expression.text)?.properties.get(inner.name.text);
+    if (!property) return false;
+    dropped.add(property);
+    return true;
+  };
+  const flagArgument = (node) => Boolean(node) && (isFlagArgument(node) || objectFlag(node));
+  const reads = (node, names) => ts.isCallExpression(node) && names.includes(calleeName(node)) && flagArgument(node.arguments[0]) &&
     node.arguments.slice(1).every((argument) => droppable(argument, ts));
+  const chainedLoader = (node) => {
+    const inner = strip(node, ts);
+    if (!ts.isCallExpression(inner) || !ts.isPropertyAccessExpression(inner.expression) || inner.expression.name.text !== "then") return false;
+    const loader = strip(inner.expression.expression, ts), callback = inner.arguments[0];
+    if (!isImportCall(loader, ts) || inner.arguments.length !== 1 || !callback || !(ts.isArrowFunction(callback) || ts.isFunctionExpression(callback))) return false;
+    const body = strip(callback.body, ts);
+    if (!ts.isBlock(body)) return reads(body, ["isFeatureEnabled"]) || chainedLoader(body);
+    const tail = body.statements.at(-1);
+    if (!tail || !ts.isReturnStatement(tail) || !tail.expression) return false;
+    const settled = strip(tail.expression, ts);
+    return reads(settled, ["isFeatureEnabled"]) || chainedLoader(settled);
+  };
   const enabledPromise = (node) => {
     let call = strip(node, ts);
     if (ts.isCallExpression(call) && ts.isPropertyAccessExpression(call.expression) && call.expression.name.text === "catch") call = strip(call.expression.expression, ts);
-    return reads(call, ["isFeatureEnabled"]);
+    return reads(call, ["isFeatureEnabled"]) || chainedLoader(call);
   };
   const isAlias = (node) => ts.isIdentifier(node) && isReference(node, ts) && (aliases.get(node.text) ?? []).some((scope) => scope.pos <= node.pos && node.end <= scope.end);
   const finish = (text) => parseSource(filePath, text, ts) && !mentions(text, symbol) && !(key && mentions(text, key)) ? text : null;
@@ -145,7 +250,7 @@ function foldOnce(filePath, source, symbol, ts, key) {
     if (ts.isParenthesizedExpression(node)) return base(node.expression);
     if (ts.isAwaitExpression(node)) return enabledPromise(node.expression) ? true : undefined;
     if (ts.isCallExpression(node)) {
-      if (reads(node, FLAG_HOOKS)) return true;
+      if (reads(node, [...FLAG_HOOKS, "enabled"])) return true;
       return isCall(node, "Boolean") && node.arguments.length === 1 ? base(node.arguments[0]) : undefined;
     }
     return ts.isElementAccessExpression(node) && isSymbol(node.argumentExpression) ? true : undefined;
@@ -173,16 +278,33 @@ function foldOnce(filePath, source, symbol, ts, key) {
   }
   const collect = (node) => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && node.parent?.declarations?.length === 1 && ts.isVariableStatement(node.parent.parent)) {
-      const statement = node.parent.parent;
+      const statement = node.parent.parent, object = strip(node.initializer, ts);
       if (base(node.initializer) === true) {
         aliases.set(node.name.text, [...(aliases.get(node.name.text) ?? []), scopeOf(statement, ts)]);
-        declared.push(node.name); bindings.push(statement);
+        declared.push(node.name); bindings.push({ statement, name: node.name.text });
       } else if (key && node.name.text === symbol && ts.isStringLiteralLike(node.initializer) && node.initializer.text === key &&
-          ts.isSourceFile(statement.parent) && node.parent.flags & ts.NodeFlags.Const && !statement.modifiers?.length) bindings.push(statement);
+          ts.isSourceFile(statement.parent) && node.parent.flags & ts.NodeFlags.Const && !statement.modifiers?.length) bindings.push({ statement, name: node.name.text });
+      if (ts.isObjectLiteralExpression(object) && node.parent.flags & ts.NodeFlags.Const && !statement.modifiers?.length) {
+        const properties = new Map();
+        for (const property of object.properties) {
+          if (ts.isPropertyAssignment(property) && ts.isIdentifier(property.name) && isFlagArgument(strip(property.initializer, ts))) properties.set(property.name.text, property);
+        }
+        if (properties.size) objectMaps.set(node.name.text, { literal: object, properties });
+      }
     }
     ts.forEachChild(node, collect);
   };
   collect(file);
+  const shadowed = new Set();
+  for (const [name, scopes] of aliases) for (const scope of scopes) {
+    const scan = (node) => {
+      if (ts.isIdentifier(node) && node.text === name && !declared.includes(node) && node.parent.name === node && DECLARATIONS.some((guard) => ts[guard](node.parent)) && !isReference(node, ts)) shadowed.add(name);
+      ts.forEachChild(node, scan);
+    };
+    scan(scope);
+  }
+  for (const name of shadowed) aliases.delete(name);
+  if (shadowed.size) bindings = bindings.filter((binding) => !shadowed.has(binding.name));
   for (const [name, scopes] of aliases) for (const scope of scopes) {
     const scan = (node) => {
       if (ts.isIdentifier(node) && node.text === name && !declared.includes(node)) {
@@ -211,9 +333,37 @@ function foldOnce(filePath, source, symbol, ts, key) {
     edits.push([node.getStart(file), kept.getStart(file), "{ "], [kept.getEnd(), node.getEnd(), " }"]);
     visit(kept);
   }
-  function visit(node) {
-    if (bindings.includes(node)) return;
+  const awaitedInside = (node) => {
+    let found = null;
+    const scan = (child) => {
+      if (found) return;
+      if (ts.isAwaitExpression(child)) { found = child.expression; return; }
+      if (!ts.isFunctionLike(child)) ts.forEachChild(child, scan);
+    };
+    scan(node);
+    return found;
+  };
+  function preserveAwaitedArguments(node) {
+    const expression = node.expression && strip(node.expression, ts);
+    const condition = expression && ts.isConditionalExpression(expression) ? strip(expression.condition, ts) : null;
+    const call = condition && ts.isAwaitExpression(condition) ? strip(condition.expression, ts) : null;
+    if (!call || !isCall(call, "isFeatureEnabled") || !flagArgument(call.arguments[0]) || !ts.isBlock(node.parent)) return false;
+    const preserved = [];
+    for (const argument of call.arguments.slice(1)) {
+      if (droppable(argument, ts)) continue;
+      const awaited = awaitedInside(argument);
+      if (!awaited) return false;
+      preserved.push(`await ${awaited.getText(file)};`);
+    }
     const start = node.getStart(file), end = node.getEnd();
+    const indent = source.slice(source.lastIndexOf("\n", start - 1) + 1, start);
+    edits.push([start, end, [...preserved, `return ${expression.whenTrue.getText(file)};`].join(`\n${indent}`)]);
+    return true;
+  }
+  function visit(node) {
+    if (bindings.some((binding) => binding.statement === node)) return;
+    const start = node.getStart(file), end = node.getEnd();
+    if (ts.isReturnStatement(node) && preserveAwaitedArguments(node)) return;
     if (ts.isIfStatement(node)) {
       const test = node.expression;
       if (!node.elseStatement && ts.isPrefixUnaryExpression(test) && test.operator === ts.SyntaxKind.ExclamationToken &&
@@ -255,29 +405,49 @@ function foldOnce(filePath, source, symbol, ts, key) {
     ts.forEachChild(node, visit);
   }
   visit(file);
-  for (const statement of bindings) lineEdit(statement);
+  for (const entry of objectMaps.values()) {
+    const elements = [...entry.literal.properties];
+    const drop = new Set(elements.flatMap((element, index) => dropped.has(element) ? [index] : []));
+    if (!drop.size) continue;
+    const removals = dropElements(elements, drop, file);
+    if (!removals) { blocked = true; break; }
+    edits.push(...removals);
+  }
+  for (const binding of bindings) lineEdit(binding.statement);
   if (blocked || references.some((reference) => !edits.some(([start, end]) => start <= reference.getStart(file) && reference.getEnd() <= end))) return null;
   let current = applyEdits(source, edits);
   if (current == null) return null;
+  current = pruneUnreachable(filePath, current, ts);
+  if (current == null) return null;
+  const hooksBefore = [];
+  const collectHookDeps = (node) => {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && HOOKS_WITH_DEPS.has(node.expression.text) && node.arguments.length >= 2 && ts.isArrayLiteralExpression(node.arguments[1])) {
+      hooksBefore.push({ body: referencesIn(node.arguments[0], ts), deps: node.arguments[1].elements.map((element) => ts.isIdentifier(element) ? element.text : null) });
+    }
+    ts.forEachChild(node, collectHookDeps);
+  };
+  collectHookDeps(file);
   for (let pass = 0; pass < 6; pass += 1) {
     const parsed = parseSource(filePath, current, ts);
     if (!parsed) return null;
-    const used = new Set(), cleanup = [], names = [symbol, ...FLAG_HELPERS];
+    const cleanup = [], names = [symbol, ...FLAG_HELPERS];
     let failed = false;
-    const scan = (node) => { if (ts.isIdentifier(node) && isReference(node, ts)) used.add(node.text); ts.forEachChild(node, scan); };
-    scan(parsed);
+    const used = referencesIn(parsed, ts), read = referencesIn(parsed, ts, true);
     const removeStatement = (statement) => {
       const span = statementSpan(current, statement.getStart(parsed), statement.getEnd());
       if (span) cleanup.push([span[0], span[1], ""]); else failed = true;
     };
-    const removable = names.filter((name) => !used.has(name));
+    const removable = [...new Set([...names, ...before])].filter((name) => !used.has(name));
     for (const statement of parsed.statements) {
-      const named = ts.isImportDeclaration(statement) && statement.importClause && !statement.importClause.isTypeOnly && statement.importClause.namedBindings;
-      if (!named || !ts.isNamedImports(named)) continue;
-      const kept = named.elements.filter((element) => !removable.includes(element.name.text));
-      if (kept.length === named.elements.length) continue;
-      if (!kept.length) removeStatement(statement);
-      else cleanup.push([named.elements[0].getStart(parsed), named.elements.at(-1).getEnd(), kept.map((element) => element.getText(parsed)).join(", ")]);
+      if (!ts.isImportDeclaration(statement) || !statement.importClause) continue;
+      const clause = statement.importClause, bindings = clause.namedBindings;
+      if (bindings && !ts.isNamedImports(bindings)) continue;
+      const defaultKept = clause.name && removable.includes(clause.name.text) ? null : clause.name;
+      const kept = bindings ? bindings.elements.filter((element) => !removable.includes(element.name.text)) : null;
+      if ((!kept || kept.length === bindings.elements.length) && defaultKept === clause.name) continue;
+      if (!kept?.length && !defaultKept) { removeStatement(statement); continue; }
+      if (!kept?.length) { cleanup.push([clause.name.getEnd(), statement.moduleSpecifier.getStart(parsed), ""]); continue; }
+      cleanup.push([bindings.elements[0].getStart(parsed), bindings.elements.at(-1).getEnd(), kept.map((element) => element.getText(parsed)).join(", ")]);
     }
     const prune = (pattern, scope) => new Set(pattern.elements.flatMap((element, index) => !element.propertyName && !element.dotDotDotToken && !element.initializer &&
       ts.isIdentifier(element.name) && names.includes(element.name.text) && !referencedIn(scope, element.name, ts) ? [index] : []));
@@ -316,12 +486,54 @@ function foldOnce(filePath, source, symbol, ts, key) {
       const removals = dropElements([...parameter.name.elements], drop, parsed);
       cleanup.push(...(removals ?? [[parameter.getStart(parsed), parameter.getEnd(), ""]]));
     };
+    const hookDeps = [];
     const walk = (node) => {
       if (ts.isVariableStatement(node)) pruneDynamic(node);
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && HOOKS_WITH_DEPS.has(node.expression.text) && node.arguments.length >= 2 && ts.isArrayLiteralExpression(node.arguments[1])) hookDeps.push(node);
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === "then" && isFlagModuleImport(node.expression.expression, ts)) pruneLoader(node);
       ts.forEachChild(node, walk);
     };
     walk(parsed);
+    const dropUnused = (name) => {
+      const declarations = [];
+      const findDeclarations = (node) => {
+        const declaredName = node.name && ts.isIdentifier(node.name) ? node.name.text : null;
+        if (declaredName === name && (ts.isVariableDeclaration(node) || ts.isParameter(node) || ts.isBindingElement(node) || ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isClassDeclaration(node))) declarations.push(node);
+        ts.forEachChild(node, findDeclarations);
+      };
+      findDeclarations(parsed);
+      if (declarations.length !== 1 || !ts.isVariableDeclaration(declarations[0])) return;
+      const declaration = declarations[0], statement = declaration.parent?.parent;
+      if (!ts.isVariableStatement(statement) || statement.declarationList.declarations.length !== 1 || !(statement.declarationList.flags & ts.NodeFlags.Const) ||
+          statement.modifiers?.length || !declaration.initializer) return;
+      const initializer = strip(declaration.initializer, ts);
+      if (!droppable(initializer, ts) && !ts.isCallExpression(initializer)) return;
+      const targets = [statement];
+      const findAssignments = (node) => {
+        if (ts.isExpressionStatement(node)) {
+          const expression = strip(node.expression, ts);
+          const left = ts.isBinaryExpression(expression) && expression.operatorToken.kind === ts.SyntaxKind.EqualsToken ? strip(expression.left, ts) : null;
+          const target = left ? ts.isIdentifier(left) ? left : ts.isPropertyAccessExpression(left) && ts.isIdentifier(left.expression) ? left.expression : null : null;
+          if (target && target.text === name) targets.push(node);
+        }
+        ts.forEachChild(node, findAssignments);
+      };
+      findAssignments(parsed);
+      const spans = targets.map((target) => statementSpan(current, target.getStart(parsed), target.getEnd()));
+      if (spans.some((span) => !span)) return;
+      for (const span of spans) cleanup.push([span[0], span[1], ""]);
+    };
+    for (const name of before) if (!read.has(name) && !names.includes(name)) dropUnused(name);
+    if (hookDeps.length === hooksBefore.length) {
+      hookDeps.forEach((call, index) => {
+        const elements = [...call.arguments[1].elements], body = referencesIn(call.arguments[0], ts);
+        const drop = new Set(elements.flatMap((element, position) => {
+          const name = hooksBefore[index].deps[position];
+          return name && ts.isIdentifier(element) && element.text === name && hooksBefore[index].body.has(name) && !body.has(name) ? [position] : [];
+        }));
+        if (drop.size) cleanup.push(...(dropElements(elements, drop, parsed) ?? [[elements[0].getStart(parsed), elements.at(-1).getEnd(), ""]]));
+      });
+    }
     if (failed) return null;
     if (!cleanup.length) return finish(current);
     current = applyEdits(current, cleanup);
