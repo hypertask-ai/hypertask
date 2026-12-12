@@ -42,8 +42,10 @@ merged-PR binding. These fixtures are not live proof.
 
 - Preview check: plan one user step only. Open the seeded board at
   `/project?id=<id>` as the signed-in QA user and expect a document navigation
-  answering HTTP 200 with its kanban columns (`In Progress`, `AI Review`, and
-  the rest) drawn. That board render is the planned user path for
+  answering HTTP 200 with the board drawn and its `Todo` column visible. Seeded
+  preview boards keep the default columns `Todo`, `Doing` and `Done`, so never
+  look for `In Progress` there and never count its absence as a failure. That
+  board render is the planned user path for
   `src/app/api/webhooks/github/route.ts` and its helper
   `src/app/api/webhooks/github/github-webhook-helpers.ts`, since the card those
   files move back to In Progress is what the reader sees on this page, and the
