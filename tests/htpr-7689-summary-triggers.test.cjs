@@ -9,7 +9,6 @@ const { Prisma } = require("@prisma/client");
 
 const root = path.resolve(__dirname, "..");
 const jiti = createJiti(__filename, { fsCache: false });
-const flag = jiti(path.join(root, "src/lib/flags/definitions/htpr-7689-prompt-caching.ts"));
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 function load(file, stubs = {}) {
@@ -78,7 +77,6 @@ function harness({ enabled = true, comments = [comment(1)] } = {}) {
       checks.push([key, userId]);
       return enabled;
     } },
-    "@/lib/flags/definitions/htpr-7689-prompt-caching": flag,
     "@/app/api/ai/_lib/taskSummaryFreshness": {
       readTaskSummaryStaleMarker: async () => null,
       clearTaskSummaryStaleMarker: async () => {},
@@ -182,7 +180,6 @@ test("On filters agent and human activity before the 200-source limit and ignore
   assert.equal(h.requests.length, 1);
   assert.equal(h.writes.length, 1);
   assert.equal(h.writes[0].update.content, persisted);
-  assert.deepEqual(h.checks, Array(2).fill([flag.HTPR_7689_PROMPT_CACHING_FLAG, 985]));
 });
 
 for (const enabled of [false, true]) {
@@ -208,45 +205,44 @@ for (const enabled of [false, true]) {
     assert.equal(h.jobs.length, 2);
     assert.deepEqual(plain(h.jobs[0].body), { taskId: 42, agentId: null });
   });
-
-  test(`${enabled ? "On skips" : "Off keeps"} activity scheduling for the task owner, not the actor`, async () => {
-    const h = harness({ enabled });
-    h.task.userId = 123;
-    const pending = [];
-    const schedule = (input) => {
-      const promise = h.scheduler(input);
-      pending.push(promise);
-      return promise;
-    };
-    const createActivity = load("src/utils/controllers/activities/createActivity.ts", {
-      ...h.stubs,
-      "@/lib/prisma": { __esModule: true, default: {
-        comment: { create: async ({ data }) => ({ id: 1, ...data }) },
-        task: { findUnique: async () => ({ updatedByUserIds: [6], userId: 123 }) },
-      } },
-      "@/pages/api/queues/FAST/generateSummary": { __esModule: true, default: schedule },
-      "@/lib/agents/publicAgent": { sanitizeAgentCredentials: (value) => value },
-      "@/lib/agents/activityAttribution": load("src/lib/agents/activityAttribution.ts"),
-    }).default;
-    for (const type of ["TaskMove", "TaskAssigned", "TaskPriority", "TaskEstimate"]) {
-      await createActivity({ taskId: 42, activityBody: {
-        type, data: { fromUserId: 6, fromAgent: { id: "runner", displayName: "Runner" } },
-      } });
-    }
-    await Promise.all(pending);
-    assert.equal(h.jobs.length, enabled ? 0 : 4);
-    assert.deepEqual(h.checks, Array(4).fill([flag.HTPR_7689_PROMPT_CACHING_FLAG, 123]));
-    await createActivity({ taskId: 42, activityBody: { type: "TaskDescriptionUpdate", data: { fromUserId: 6 } } });
-    await Promise.all(pending);
-    assert.equal(h.jobs.length, enabled ? 1 : 5);
-    for (const job of h.jobs) {
-      assert.deepEqual(plain(job.body), { taskId: 42 });
-      assert.equal(job.path, "/api/queues/FAST/generateSummaryQueue");
-      assert.equal(job.jobId, "ai-summary-for-taskId:42");
-      assert.ok(Math.abs(job.notBefore - Math.floor(Date.now() / 1000) - 300) <= 1);
-    }
-  });
 }
+
+test("skips activity scheduling for the task owner, not the actor", async () => {
+  const h = harness();
+  h.task.userId = 123;
+  const pending = [];
+  const schedule = (input) => {
+    const promise = h.scheduler(input);
+    pending.push(promise);
+    return promise;
+  };
+  const createActivity = load("src/utils/controllers/activities/createActivity.ts", {
+    ...h.stubs,
+    "@/lib/prisma": { __esModule: true, default: {
+      comment: { create: async ({ data }) => ({ id: 1, ...data }) },
+      task: { findUnique: async () => ({ updatedByUserIds: [6], userId: 123 }) },
+    } },
+    "@/pages/api/queues/FAST/generateSummary": { __esModule: true, default: schedule },
+    "@/lib/agents/publicAgent": { sanitizeAgentCredentials: (value) => value },
+    "@/lib/agents/activityAttribution": load("src/lib/agents/activityAttribution.ts"),
+  }).default;
+  for (const type of ["TaskMove", "TaskAssigned", "TaskPriority", "TaskEstimate"]) {
+    await createActivity({ taskId: 42, activityBody: {
+      type, data: { fromUserId: 6, fromAgent: { id: "runner", displayName: "Runner" } },
+    } });
+  }
+  await Promise.all(pending);
+  assert.equal(h.jobs.length, 0);
+  await createActivity({ taskId: 42, activityBody: { type: "TaskDescriptionUpdate", data: { fromUserId: 6 } } });
+  await Promise.all(pending);
+  assert.equal(h.jobs.length, 1);
+  for (const job of h.jobs) {
+    assert.deepEqual(plain(job.body), { taskId: 42 });
+    assert.equal(job.path, "/api/queues/FAST/generateSummaryQueue");
+    assert.equal(job.jobId, "ai-summary-for-taskId:42");
+    assert.ok(Math.abs(job.notBefore - Math.floor(Date.now() / 1000) - 300) <= 1);
+  }
+});
 
 test("On preserves person-facing agent comments instead of excluding every agent author", async () => {
   const h = harness();
