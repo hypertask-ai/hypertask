@@ -2,7 +2,7 @@
 
 ## Sub-features
 
-- `pages` Pages, served by `src/app/pages/page.tsx`.
+- `pages` Pages, served by `src/app/pages/page.tsx` and `src/app/api/pages/` (`src/app/api/pages/create/route.ts`, `src/app/api/pages/list/route.ts`, `src/app/api/pages/[publicId]/links/route.ts`). Standalone pages are permanently enabled for everyone (`htpr-7298-standalone-pages` retired).
 - `layout-stability` With `htpr-9827-page-layout-stability` on, the Pages header row (`src/app/pages/PagesListScreen.tsx`) stays on one line on a 390px phone: the page count reserves its width and New page never wraps to a second row.
 - `snippets` `/snippets` is the Snippets screen. Saved snippets lists each title and a text preview, or No snippets yet. New snippet clears the editor. A title and content, then Create or Save. Delete removes the open snippet.
 - `page-image-gallery` A plain click on a page image that is not a Figma embed preview opens the full-size gallery of that page's images, including images inside an HTML block, and the gallery download control. A modifier-click does not open it. The gallery and the HTML block bridge live in `src/app/page/[publicId]/PageEditor.tsx` and `src/components/RTE/Extensions/HtmlBlock/HtmlCanvasFrame.tsx` (flag retired in Bulk Sweep 16; always on).
