@@ -45,7 +45,7 @@ async function withChat(options, check) {
     "@/tiptap/pm/state": { EditorState: { create: value => value } },
     "@tiptap/pm/state": { EditorState: { create: value => value } },
     "@/store": atoms, "@/lib/state": state,
-    "@/hooks/useFlag": { useFlag: key => key === "htpr-9021-no-empty-chats" ? !!options.noEmptyChats : key === "htpr-6929-compose-task-writer" ? !!options.compose : key === "htpr-7736-chat-follows-task" ? !!options.followsTask : key === "htpr-6971-chat-history-paging" ? options.paged : key === "htpr-7518-agent-sidebar-chats" ? !!options.agentSidebar : false, useFlagReady: () => true },
+    "@/hooks/useFlag": { useFlag: key => key === "htpr-6929-compose-task-writer" ? !!options.compose : key === "htpr-7736-chat-follows-task" ? !!options.followsTask : key === "htpr-6971-chat-history-paging" ? options.paged : key === "htpr-7518-agent-sidebar-chats" ? !!options.agentSidebar : false, useFlagReady: () => true },
     "@/lib/flags/keys": { HTPR_6929_COMPOSE_TASK_WRITER_FLAG: "htpr-6929-compose-task-writer", HTPR_6971_CHAT_HISTORY_PAGING_FLAG: "htpr-6971-chat-history-paging", HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG: "htpr-7518-agent-sidebar-chats" },
     "@/lib/aiChat/chatNavigationState": navigation,
     "@/lib/agents/chatViewerState": { getNativeSidebarChat: () => nativeSidebar },
@@ -537,8 +537,8 @@ test("legacy Compose intent keeps an unrelated active session", async () => {
   });
 });
 
-test("no-empty-chats on remembered navigation: opening the board creates nothing and the first send creates one chat", async () => {
-  await withChat({ paged: true, noEmptyChats: true, rows: [] }, async view => {
+test("remembered navigation: opening the board creates nothing and the first send creates one chat", async () => {
+  await withChat({ paged: true, rows: [] }, async view => {
     assert.equal(view.chatState().showWelcomeScreen, true);
     assert.equal(view.chatState().isSessionPending, false);
     assert.equal(view.history().currentSession, undefined);
@@ -551,8 +551,8 @@ test("no-empty-chats on remembered navigation: opening the board creates nothing
   });
 });
 
-test("no-empty-chats: lookups never create, only an explicit new chat or a send does", async () => {
-  await withChat({ paged: true, noEmptyChats: true, rows: [] }, async view => {
+test("lookups never create, only an explicit new chat or a send does", async () => {
+  await withChat({ paged: true, rows: [] }, async view => {
     let found;
     await React.act(async () => { found = await view.resolver().ensureSessionForCurrentBoard(undefined, false); }); await view.flush();
     assert.equal(found, undefined);
@@ -565,14 +565,11 @@ test("no-empty-chats: lookups never create, only an explicit new chat or a send 
   });
 });
 
-test("no-empty-chats: history hides chats that have no messages", async () => {
+test("history hides chats that have no messages", async () => {
   const blank = { ...row("blank"), messages: [] };
-  await withChat({ paged: true, noEmptyChats: true, rows: [blank, row("newest"), row("older")] }, async view => {
+  await withChat({ paged: true, rows: [blank, row("newest"), row("older")] }, async view => {
     assert.deepEqual(view.chatState().historySessions.map(item => item.id), ["newest", "older"]);
     assert.equal(view.history().currentSession.id, "newest");
     assert.equal(view.calls.filter(([type]) => type === "create").length, 0);
-  });
-  await withChat({ paged: true, noEmptyChats: false, rows: [blank, row("newest"), row("older")] }, async view => {
-    assert.deepEqual(view.chatState().historySessions.map(item => item.id).sort(), ["blank", "newest", "older"]);
   });
 });

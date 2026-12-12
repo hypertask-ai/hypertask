@@ -15,7 +15,6 @@ function load(file, mocks = {}) {
   }).outputText;
   new Function("require", "module", "exports", js)((name) => {
     if (name === "react/jsx-runtime") return require(name);
-    if (name === "@/lib/flags/definitions/htpr-9021-no-empty-chats") return { HTPR_9021_NO_EMPTY_CHATS_FLAG: "htpr-9021-no-empty-chats" };
     assert.ok(Object.hasOwn(mocks, name), `Unexpected dependency ${name}`);
     return { __esModule: true, ...mocks[name] };
   }, loaded, loaded.exports);
@@ -152,7 +151,7 @@ function sidebar(initialSession = { id: "remembered", agentId: null }, { createS
     "react-hot-toast": { default: { error: assert.fail } },
     "@/lib/errors/userError": { notifyError: assert.fail },
     react: { ...state.react, default: state.react },
-    "@/hooks/useFlag": { useFlag: key => key !== "htpr-9021-no-empty-chats" }, "@/lib/flags/keys": { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG: "sidebar" },
+    "@/hooks/useFlag": { useFlag: () => true }, "@/lib/flags/keys": { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG: "sidebar" },
     "@/lib/flags/definitions/htpr-7766-chat-shortcuts": { HTPR_7766_CHAT_SHORTCUTS_FLAG: "htpr-7766-chat-shortcuts" },
     "@/hooks/MultiPages/AIChat/useChatShortcuts": { useChatShortcuts: (options) => { shortcutOptions = options; return { enabled: true }; } },
     "@/app/agents/chat/AgentChatClient": { default: "AgentChatClient" },

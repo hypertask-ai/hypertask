@@ -4,7 +4,6 @@ import { HTPR_7766_CHAT_SHORTCUTS_FLAG } from "@/lib/flags/definitions/htpr-7766
 
 import { useChatShortcuts } from "@/hooks/MultiPages/AIChat/useChatShortcuts";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9021_NO_EMPTY_CHATS_FLAG } from "@/lib/flags/definitions/htpr-9021-no-empty-chats";
 import { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG } from "@/lib/flags/keys";
 import AgentChatClient from "@/app/agents/chat/AgentChatClient";
 import type { TAgent } from "@/app/agents/AgentsRegister";
@@ -38,7 +37,6 @@ export const AI_Chat_Sidebar = ({
   const chat = useAiChatContext();
   const { showWelcomeScreen, minimized } = chat;
   const enabled = useFlag(HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG);
-  const noEmptyChats = useFlag(HTPR_9021_NO_EMPTY_CHATS_FLAG);
   const project = useRecoilValue(currentProjectAtom);
   const currentUser = useRecoilValue(currentUserAtom);
   const projectId = project?.id;
@@ -157,8 +155,7 @@ export const AI_Chat_Sidebar = ({
       }
     } else if (options?.createFallbackSession !== false && target.kind === "native-agent" && !aiSessionRef.current && !aiSessionId) {
       setNativeSidebarChat(null);
-      if (noEmptyChats) await chat.showGeneralChat();
-      else await chat.startNewSession();
+      await chat.showGeneralChat();
     }
     if (intent !== intentRef.current) return;
     setRosterError(null);
@@ -265,7 +262,7 @@ export const AI_Chat_Sidebar = ({
     if (!generalChatPending || resolvingGeneralChat.current) return;
     if (aiSessionRef.current) return;
     resolvingGeneralChat.current = true;
-    void (noEmptyChats ? chat.showGeneralChat() : chat.startNewSession()).catch((error) => {
+    void (chat.showGeneralChat()).catch((error) => {
       setRosterError(error instanceof Error ? error.message : "Could not open AI chat");
     }).finally(() => { resolvingGeneralChat.current = false; });
   }, [generalChatPending, chat.currentSession?.id]);

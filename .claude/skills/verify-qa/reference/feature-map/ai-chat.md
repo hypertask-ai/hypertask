@@ -83,6 +83,10 @@ For a cost-free dispatch check, intercept the stream request in the headless
 browser and return a marked SSE response; explicitly distinguish that check
 from a real model reply.
 
+### No empty chats
+
+The history hides conversations with no messages, and opening chat, deleting the last conversation or expiring a session never creates an empty replacement. A new conversation starts only when the person sends a message or starts one on purpose. This is always on (`htpr-9021-no-empty-chats` retired in HTPR-10285). Sources: `src/app/api/ai-chat/all-sessions/route.ts`, `src/app/api/ai-chat/delete-session/route.ts`, `src/utils/controllers/ai-chat/invokeChatSessionExpiry.ts`, `src/hooks/MultiPages/AIChat/usePagedChatHistory.ts`, `src/hooks/MultiPages/AIChat/useSessionAndChatHistory.ts`, `src/components/AI_CHAT/AI_Chat_Sidebar.tsx`.
+
 ### Shared agent conversations
 
 Shared conversations are permanent after HTPR-8115. On `/agents/chat`, open

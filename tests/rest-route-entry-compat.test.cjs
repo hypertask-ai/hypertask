@@ -85,10 +85,7 @@ async function run(operation, requestedMode = 'OFF', options = {}) {
       if (mode === 'USER_FAILURE') throw new Error('user lookup failed');
       return mode === 'NO_SESSION' ? null : { userId };
     } },
-    '@/lib/flags': { isFeatureEnabled: async (...args) => {
-      if (args[0] === 'htpr-9021-no-empty-chats') return false;
-      return mode === 'ON';
-    } },
+    '@/lib/flags': { isFeatureEnabled: async (...args) => mode === 'ON' },
     '@/lib/api/rateLimit': { checkRestRateLimit: async (...args) => { limits.push(args); return options.limited ? new Response(JSON.stringify({ error: 'Rate limit exceeded. Please try again shortly.' }), { status: 429, headers: { 'content-type': 'application/json', 'Retry-After': '17' } }) : null; } },
     '@/lib/prisma': { default: prisma },
     '@/utils/controllers/projects/getAllIncludes': { getProjectWhere: (id) => record('scope', [id], { OR: [{ ownerId: id }, { members: { some: { userId: id, agentId: null } } }] }) },

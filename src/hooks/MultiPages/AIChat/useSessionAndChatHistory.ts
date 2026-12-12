@@ -1,5 +1,4 @@
 import { HTPR_7736_CHAT_FOLLOWS_TASK_FLAG } from "@/lib/flags/definitions/htpr-7736-chat-follows-task";
-import { HTPR_9021_NO_EMPTY_CHATS_FLAG } from "@/lib/flags/definitions/htpr-9021-no-empty-chats";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_6971_CHAT_HISTORY_PAGING_FLAG } from "@/lib/flags/keys";
 import { currentUserAtom, composeTaskChatIntroAtom, composeTaskSkillFollowupAtom, currentProjectAtom, fullScreenChatScopeAtom } from "@/store";
@@ -44,7 +43,6 @@ export const useSessionAndChatHistory = (
   windowScoped = false
 ) => {
   const pagingRequested = useFlag(HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
-  const noEmptyChats = useFlag(HTPR_9021_NO_EMPTY_CHATS_FLAG);
   const [pendingComposeIntro, setComposeIntro] = useRecoilState(composeTaskChatIntroAtom);
   const pendingFollowupState = useRecoilValue(composeTaskSkillFollowupAtom);
   let pendingFollowup: typeof pendingFollowupState = null;
@@ -84,9 +82,6 @@ export const useSessionAndChatHistory = (
   const [mounted, setMounted] = useState(false);
   const [demoSessions, setDemoSessions] = useState<IChatSession[]>([]);
   const queryClient = useQueryClient();
-  const startingSessionForTaskRef = useRef<number | null>(null);
-  const currentTaskIdRef = useRef<number | undefined>(taskId);
-  currentTaskIdRef.current = taskId;
 
   const hasRequiredData = !!currentUser?.uid;
   const pagedHistory = usePagedChatHistory(pagingRequested && !isDemo, currentUser, taskId, historyEnabled, taskScopedHistory, nameBoardRef, { key: selectionScope, restoreSelection: !hasExplicitTask, initialTaskId: followsTaskNavigation && !hasExplicitTask ? undefined : taskId }, navigationKey, scopedBoardId, pinnedSessionId);
@@ -542,15 +537,7 @@ export const useSessionAndChatHistory = (
           return;
         }
 
-        if (noEmptyChats || startingSessionForTaskRef.current === taskId) return;
-        const requestedTaskId = taskId;
-        startingSessionForTaskRef.current = requestedTaskId;
-        const created = await startNewSession(
-          () => currentTaskIdRef.current === requestedTaskId
-        );
-        if (!created && startingSessionForTaskRef.current === requestedTaskId) {
-          startingSessionForTaskRef.current = null;
-        }
+        return;
       } catch (error) {
         console.error("Error initializing session:", error);
       }
@@ -567,7 +554,7 @@ export const useSessionAndChatHistory = (
     taskScopedHistory,
     sessionsData,
     taskId,
-    startNewSession, paged, preserveSessionSelection, followsTaskNavigation, hasExplicitTask, activeSession, navigationKey, setActiveSession, scopedBoardId, noEmptyChats,
+    paged, preserveSessionSelection, followsTaskNavigation, hasExplicitTask, activeSession, navigationKey, setActiveSession, scopedBoardId,
   ]);
 
   const sessions = isDemo ? demoSessions : sessionsData?.data.sessions || [];
@@ -628,10 +615,6 @@ export const useSessionAndChatHistory = (
     setActiveSession,
     startNewSession,
     showGeneralChat: async () => {
-      if (!noEmptyChats) {
-        await startNewSession();
-        return;
-      }
       const latest = sessions.find((session) => !session.agentId);
       if (latest) selectSession(latest.id);
     },

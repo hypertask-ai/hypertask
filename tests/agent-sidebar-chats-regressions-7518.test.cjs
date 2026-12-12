@@ -444,7 +444,7 @@ test("native switching snapshots the latest draft and attachments after open, tr
     react: { ...react, default: react },
     "react-hot-toast": { default: { error: assert.fail } },
     "@/lib/errors/userError": { notifyError: assert.fail },
-    "@/hooks/useFlag": { useFlag: key => key !== "htpr-9021-no-empty-chats" && sidebarFlag },
+    "@/hooks/useFlag": { useFlag: () => sidebarFlag },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/lib/flags/keys": { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG: "htpr-7518-agent-sidebar-chats" },
     "@/app/agents/chat/AgentChatClient": { default: "AgentChatClient" },

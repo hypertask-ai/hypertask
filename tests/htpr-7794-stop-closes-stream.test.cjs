@@ -235,7 +235,7 @@ function client(t, { cancelStatus = 200, cancelResult = { success: true }, drain
     "@/lib/realtime/taskCommentsRefresh": { refreshTaskComments: async () => {} },
     "@/utils/helperFunctions/helperFunctions": {},
     "@/utils/helperFunctions/getFileTypeFromUrl": {},
-    "@/hooks/useFlag": { useFlag: (key) => key !== "htpr-9021-no-empty-chats" },
+    "@/hooks/useFlag": { useFlag: () => true },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/lib/flags/keys": {},
   };

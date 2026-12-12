@@ -2,10 +2,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const root = path.resolve(__dirname, "..");
-const flag = "htpr-9046-jev-duplicate-hint";
-const keys = { HTPR_9046_JEV_DUPLICATE_HINT_FLAG: flag };
 const check = loadModule("src/lib/ai/jevDuplicateCheck.ts");
 const candidate = {
   ticketNumber: "HTPR-123",
@@ -79,7 +78,7 @@ test("only a confident same-work yes reaches the draft, own-account teams and em
   assert.ok(Date.now() - started < 3200);
 });
 
-function writerRun({ enabled, candidates = [candidate] }) {
+function writerRun({ candidates = [candidate] } = {}) {
   const hintCalls = [];
   const load = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(root, "src") }, fsCache: false });
   const rows = candidates.map((row, index) => ({ ...row, id: `task-${index + 2}`, descriptionText: row.description,
@@ -89,8 +88,8 @@ function writerRun({ enabled, candidates = [candidate] }) {
     hintCalls,
     prepare: async () => {
       const { taskWriterRequestSchema, prepareTaskWriterRun } = loadModule("src/app/api/ai/_lib/taskWriterRun.ts", {
-        "@/lib/flags/keys": keys,
-        "@/lib/flags": { ...keys, isFeatureEnabled: async (key) => enabled && key === flag },
+        "@/lib/flags/keys": { HTPR_7472_TASK_TEMPLATES_FLAG: "htpr-7472-task-templates", HTPR_7514_INLINE_AGENT_IMAGES_FLAG: "htpr-7514-inline-agent-images" },
+        "@/lib/flags": stubFlags({ "htpr-7472-task-templates": false, "htpr-7514-inline-agent-images": false }),
         "@/lib/ai/prompts/registry": load(path.join(root, "src/lib/ai/prompts/registry.ts")),
         "@/app/api/ai/_lib/promptCache": { cachedInstructionsForUser: async (_userId, { fixed, suffix }) => fixed + suffix },
         "@/lib/prisma": { __esModule: true, default: {
@@ -128,30 +127,18 @@ function writerRun({ enabled, candidates = [candidate] }) {
   };
 }
 
-test("flag on adds the duplicate rule and the hint, flag off keeps today's prompt", async () => {
-  const off = writerRun({ enabled: false });
-  const offRun = await off.prepare();
-  assert.doesNotMatch(offRun.messages[0].content, /DUPLICATE_CHECK/);
-  assert.doesNotMatch(offRun.instructions, /DUPLICATE CHECK/);
-  assert.equal(off.hintCalls.length, 0);
-  const on = writerRun({ enabled: true });
+test("the duplicate rule and the hint reach the draft", async () => {
+  const on = writerRun();
   const onRun = await on.prepare();
   assert.match(onRun.messages[0].content, /DUPLICATE_CHECK/);
   assert.match(onRun.instructions, /Looks like TICKET may cover the same work/);
-  const [offInstructions, onInstructions] = [offRun.instructions, onRun.instructions];
-  let split = 0; while (split < offInstructions.length && onInstructions[split] === offInstructions[split]) split += 1;
-  assert.ok(split > 0);
-  const tail = offInstructions.slice(split);
-  assert.ok(onInstructions.endsWith(tail));
-  assert.match(onInstructions.slice(split, onInstructions.length - tail.length), /DUPLICATE CHECK/);
+  assert.match(onRun.instructions, /DUPLICATE CHECK/);
   assert.deepEqual([on.hintCalls.length, on.hintCalls[0].teamId, on.hintCalls[0].candidates.length], [1, "team-1", 1]);
 });
 
-test("the flag ships to Everyone and similar tickets are capped at eight", async () => {
+test("similar tickets are capped at eight", async () => {
   const many = Array.from({ length: 12 }, (_, index) => ({ ...candidate, ticketNumber: `HTPR-${200 + index}` }));
-  const run = writerRun({ enabled: true, candidates: many });
+  const run = writerRun({ candidates: many });
   await run.prepare();
   assert.equal(run.hintCalls[0].candidates.length, 8);
-  const definition = loadModule("src/lib/flags/definitions/htpr-9046-jev-duplicate-hint.ts").default;
-  assert.deepEqual([definition.key, definition.kind, definition.defaultMode, definition.releaseRisk.risk], [flag, "feature", "EVERYONE", "small"]);
 });

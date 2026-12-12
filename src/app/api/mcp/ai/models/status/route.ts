@@ -5,8 +5,6 @@ import { DUPLICATE_DECISION_MODEL_SLUG } from "@/lib/ai/jevDuplicateHint";
 import { readModelCanaryStatus } from "@/lib/ai/modelCanary";
 import { isGdprSafeModeEnabled } from "@/lib/aiProviders";
 import { reportError } from "@/lib/errors/reportError";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9046_JEV_DUPLICATE_HINT_FLAG } from "@/lib/flags/definitions/htpr-9046-jev-duplicate-hint";
 import { wrapMcpRoute, validateMcpRouteAuth, checkMcpRouteRateLimit } from "@/lib/mcp/routeWrapper";
 import prisma from "@/lib/prisma";
 import { providerRows } from "@/utils/controllers/teams/aiProviderSettingsView";
@@ -33,13 +31,12 @@ async function resolveTeamId(ctx: AuthContext, requested: string | null) {
 }
 
 const JEV = {
-  flag: HTPR_9046_JEV_DUPLICATE_HINT_FLAG,
   model: DUPLICATE_DECISION_MODEL_SLUG,
 };
 
 async function readJev(userId: number) {
   try {
-    return { ...JEV, enabled: await isFeatureEnabled(JEV.flag, userId) };
+    return { ...JEV, enabled: true };
   } catch (error) {
     await reportAiRequestError({
       url: "/api/mcp/ai/models/status",

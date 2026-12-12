@@ -1,6 +1,4 @@
-import { isFeatureEnabled } from "@/lib/flags";
 import { chatAudienceWhere } from "@/lib/agents/chatContentScope";
-import { HTPR_9021_NO_EMPTY_CHATS_FLAG } from "@/lib/flags/definitions/htpr-9021-no-empty-chats";
 import { hydrateChatTicketMessages } from "@/lib/ai/chatStream/ticketGroups";
 import { loadSidebarChatRequest, sidebarChatProjectId } from "@/lib/agents/chatAccess";
 import { randomUUID } from "node:crypto";
@@ -145,10 +143,9 @@ export async function GET(request: NextRequest) {
     const limited = await checkRestRateLimit(userId, "read");
     if (limited) return limited;
 
-    const noEmptyChats = await isFeatureEnabled(HTPR_9021_NO_EMPTY_CHATS_FLAG, userId).catch(() => false);
 
     if (new URL(request.url).searchParams.get("compat") === "htpr-6924") {
-      return await pagedSessions(request, userId, ticketRowsEnabled, noEmptyChats, currentUser?.agentId);
+      return await pagedSessions(request, userId, ticketRowsEnabled, true, currentUser?.agentId);
     }
 
     const sessions = await prisma.chatSession.findMany({
@@ -157,7 +154,7 @@ export async function GET(request: NextRequest) {
         userId,
         ...chatAudienceWhere({ userId, agentId: currentUser?.agentId }),
         OR: [{ agentId: null }, { agent: { runtimeType: { not: "EXTERNAL" } } }],
-        ...(noEmptyChats ? { messages: { some: {} } } : {}),
+        ...({ messages: { some: {} } }),
       },
       include: {
         messages: {
@@ -175,26 +172,6 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    if (sessions.length === 0 && !noEmptyChats) {
-      console.warn("No sessions found, creating new session");
-      const session = await prisma.chatSession.create({
-        data: {
-          userId,
-        },
-        include: {
-          messages: {
-            orderBy: {
-              createdAt: "asc",
-            },
-            include: {
-              attachments: true,
-              authorAgent: { select: { displayName: true } },
-            },
-          },
-        },
-      });
-      sessions.push(session);
-    }
 
     return NextResponse.json({ success: true, sessions: await Promise.all(sessions.map((session) => hydrateChatTicketMessages(session, userId, ticketRowsEnabled))) });
   } catch (error) {

@@ -14,7 +14,6 @@ import useHypertasksRecoilStates from "@/hooks/RecoilRoot/useHypertasksRecoilSta
 import { useMcpToken } from "@/components/Modals/McpToken/hooks/useMcpToken";
 import { useAiChatModelPreference } from "./useAiChatModelPreference";
 import { useQueryClient } from "@tanstack/react-query";
-import { HTPR_9021_NO_EMPTY_CHATS_FLAG } from "@/lib/flags/definitions/htpr-9021-no-empty-chats";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7622_AI_SETTINGS_FLAG } from "@/lib/flags/definitions/htpr-7622-ai-settings";
 import { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG } from "@/lib/flags/keys";
@@ -274,8 +273,7 @@ export function useAiChatState(parallelChatsEnabled = false, windowScope?: AiCha
   }, [sessionQueue, currentSession?.id]);
   const sessionsRef = useRef(sessions);
   sessionsRef.current = sessions;
-  const noEmptyChats = useFlag(HTPR_9021_NO_EMPTY_CHATS_FLAG);
-  const chatHistoryReady = navigationKey || (noEmptyChats && sessionPagingEnabled) ? !!currentSession || (!activeSession && isHistoryReady && !isSessionPending) : sessionReady;
+  const chatHistoryReady = navigationKey || (sessionPagingEnabled) ? !!currentSession || (!activeSession && isHistoryReady && !isSessionPending) : sessionReady;
   const chatHistoryReadyRef = useRef(chatHistoryReady);
   chatHistoryReadyRef.current = chatHistoryReady;
   const sessionSetupRef = useRef<{

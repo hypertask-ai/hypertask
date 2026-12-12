@@ -13,11 +13,11 @@ const fold = async (file, source, symbol, key) => {
 const missing = (output, gone) => gone.forEach((item) => assert.ok(!output.includes(item), item));
 const present = (output, kept) => kept.forEach((item) => assert.ok(output.includes(item), item));
 
-const DEAD = `import { useEffect, useRef } from "react";\nimport { useFlag } from "@/hooks/useFlag";\nimport { HTPR_9021_NO_EMPTY_CHATS_FLAG } from "@/lib/flags/definitions/htpr-9021-no-empty-chats";
-export function useSession(taskId: number) {\n  const noEmptyChats = useFlag(HTPR_9021_NO_EMPTY_CHATS_FLAG);\n  const startingSessionForTaskRef = useRef<number | null>(null);
+const DEAD = `import { useEffect, useRef } from "react";\nimport { useFlag } from "@/hooks/useFlag";\nimport { HTPR_8095_SAMPLE_FLAG } from "@/lib/flags/definitions/htpr-8095-sample-flag";
+export function useSession(taskId: number) {\n  const sampleEnabled = useFlag(HTPR_8095_SAMPLE_FLAG);\n  const startingSessionForTaskRef = useRef<number | null>(null);
   const currentTaskIdRef = useRef<number | undefined>(taskId);\n  currentTaskIdRef.current = taskId;\n  useEffect(() => {
-    if (noEmptyChats || startingSessionForTaskRef.current === taskId) return;\n    startingSessionForTaskRef.current = taskId;\n    const created = startNewSession(() => currentTaskIdRef.current === taskId);
-    if (!created) startingSessionForTaskRef.current = null;\n  }, [taskId, noEmptyChats, startNewSession]);\n  return null;
+    if (sampleEnabled || startingSessionForTaskRef.current === taskId) return;\n    startingSessionForTaskRef.current = taskId;\n    const created = startNewSession(() => currentTaskIdRef.current === taskId);
+    if (!created) startingSessionForTaskRef.current = null;\n  }, [taskId, sampleEnabled, startNewSession]);\n  return null;
 }`;
 
 const SHADOW = `import { useFlag } from "@/hooks/useFlag";\nimport { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/definitions/htpr-9921-dedupe-api-storms";
@@ -31,8 +31,8 @@ const layoutFlagKeys = {\n  phoneZoom: HTPR_9922_DEFER_BOARD_WARMING_FLAG,\n  gr
   return {\n    phoneZoom: isMobile && enabled(layoutFlagKeys.phoneZoom),\n    graphite2Enabled: enabled(layoutFlagKeys.graphite2Enabled),
   };\n}`;
 
-const JEV = `import { isFeatureEnabled } from "@/lib/flags";\nimport { HTPR_9046_JEV_DUPLICATE_HINT_FLAG } from "@/lib/flags/definitions/htpr-9046-jev-duplicate-hint";
-const JEV = {\n  flag: HTPR_9046_JEV_DUPLICATE_HINT_FLAG,\n  model: "duplicate",
+const JEV = `import { isFeatureEnabled } from "@/lib/flags";\nimport { HTPR_8096_SAMPLE_FLAG } from "@/lib/flags/definitions/htpr-8096-sample-flag";
+const JEV = {\n  flag: HTPR_8096_SAMPLE_FLAG,\n  model: "duplicate",
 };\nexport async function readJev(userId: number) {\n  return { ...JEV, enabled: await isFeatureEnabled(JEV.flag, userId) };\n}`;
 
 const PARAM = `import { isFeatureEnabled } from "@/lib/flags";\nimport { HTPR_7092_DECISIONS_FLAG } from "@/lib/flags/keys";
@@ -49,11 +49,11 @@ export async function planMode(teamId: string, teamOwner: (id: string) => Promis
   } catch {\n    return "strict";\n  }\n}`;
 
 test("rule A drops statements after a folded unconditional return and cleans unused imports, refs and deps", async () => {
-  const file = "src/hooks/useSession.ts", folded = await fold(file, DEAD, "HTPR_9021_NO_EMPTY_CHATS_FLAG", "htpr-9021-no-empty-chats");
-  missing(folded, ["HTPR_9021_NO_EMPTY_CHATS_FLAG", "useFlag", "useRef", "noEmptyChats", "startingSessionForTaskRef", "currentTaskIdRef", "startNewSession", "created"]);
+  const file = "src/hooks/useSession.ts", folded = await fold(file, DEAD, "HTPR_8095_SAMPLE_FLAG", "htpr-8095-sample-flag");
+  missing(folded, ["HTPR_8095_SAMPLE_FLAG", "useFlag", "useRef", "sampleEnabled", "startingSessionForTaskRef", "currentTaskIdRef", "startNewSession", "created"]);
   assert.match(folded, /useEffect\(\(\) => \{\n\s+return;\n\s+\}, \[\]\);/);
   present(folded, ["return null;"]);
-  assert.equal(await fold(file, folded, "HTPR_9021_NO_EMPTY_CHATS_FLAG", "htpr-9021-no-empty-chats"), folded);
+  assert.equal(await fold(file, folded, "HTPR_8095_SAMPLE_FLAG", "htpr-8095-sample-flag"), folded);
 });
 test("rule B keeps a flag hook const whose name is redeclared in a nested scope", async () => {
   const folded = await fold("src/components/Board.tsx", SHADOW, "HTPR_9921_DEDUPE_API_STORMS_FLAG", "htpr-9921-dedupe-api-storms");
@@ -64,8 +64,8 @@ test("rule C folds object-map flag properties read through enabled and isFeature
   const map = await fold("src/lib/layoutFlags.ts", MAP, "HTPR_9922_DEFER_BOARD_WARMING_FLAG", "htpr-9922-defer-board-warming");
   missing(map, ["HTPR_9922_DEFER_BOARD_WARMING_FLAG", "phoneZoom: HTPR_9922"]);
   present(map, ["phoneZoom: isMobile,", "graphite2Enabled: HTPR_8054_GRAPHITE_2_FLAG,", "graphite2Enabled: enabled(layoutFlagKeys.graphite2Enabled),"]);
-  const jev = await fold("src/app/status/route.ts", JEV, "HTPR_9046_JEV_DUPLICATE_HINT_FLAG", "htpr-9046-jev-duplicate-hint");
-  missing(jev, ["HTPR_9046_JEV_DUPLICATE_HINT_FLAG", "isFeatureEnabled", "flag:"]);
+  const jev = await fold("src/app/status/route.ts", JEV, "HTPR_8096_SAMPLE_FLAG", "htpr-8096-sample-flag");
+  missing(jev, ["HTPR_8096_SAMPLE_FLAG", "isFeatureEnabled", "flag:"]);
   present(jev, ['model: "duplicate",', "{ ...JEV, enabled: true }"]);
 });
 test("rule D folds reads through a parameter defaulted to isFeatureEnabled and keeps the signature", async () => {

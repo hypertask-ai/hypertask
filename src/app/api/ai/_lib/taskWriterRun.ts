@@ -1,5 +1,5 @@
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
-import { HTPR_7472_TASK_TEMPLATES_FLAG, HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_9046_JEV_DUPLICATE_HINT_FLAG } from "@/lib/flags/keys";
+import { HTPR_7472_TASK_TEMPLATES_FLAG, HTPR_7514_INLINE_AGENT_IMAGES_FLAG } from "@/lib/flags/keys";
 import { taskWriterDateContext, taskWriterDueDateInstructions } from "@/lib/ai/taskWriterDueDate";
 import type { TaskWriterCustomFieldDefinition } from "@/lib/ai/taskWriterCustomFields";
 import { taskWriteAccessWhere , projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -151,7 +151,6 @@ function relatedTicketCandidates(
     const loaded = new Set(taskIds.map(String));
     const candidates = rows.filter((row) => !loaded.has(row.id)).slice(0, TASK_WRITER_RELATED_CANDIDATE_LIMIT);
     const block = formatRelatedTicketCandidates(candidates);
-    if (!(await isFeatureEnabled(HTPR_9046_JEV_DUPLICATE_HINT_FLAG, userId))) return block;
     const { jevDuplicateHint } = await import("@/lib/ai/jevDuplicateHint");
     const duplicateHint = await jevDuplicateHint({
       draft: jev.draft,
@@ -411,7 +410,7 @@ export async function prepareTaskWriterRun(
   if (body.aiMode === "AiTaskWriter") {
     suffix += `\n\n${TASK_WRITER_RESEARCH_REQUEST_RULE}`;
   }
-  if (body.aiMode === "AiTaskWriter" && await isFeatureEnabled(HTPR_9046_JEV_DUPLICATE_HINT_FLAG, userId)) {
+  if (body.aiMode === "AiTaskWriter") {
     suffix += `\n\n${renderPrompt("task-writer-duplicate-check-rule")}`;
   }
   const dueDateEnabled = body.requestKind === "compose-task" && body.aiMode === "AiTaskWriter";

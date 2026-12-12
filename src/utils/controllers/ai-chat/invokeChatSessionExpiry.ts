@@ -1,7 +1,5 @@
 import prisma from "@/lib/prisma";
 import { subDays } from "date-fns";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9021_NO_EMPTY_CHATS_FLAG } from "@/lib/flags/definitions/htpr-9021-no-empty-chats";
 
 export const CHAT_SESSION_EXPIRY_DAYS = 30;
 
@@ -51,20 +49,5 @@ export async function invokeChatSessionExpiry(job: ChatSessionExpiryJobPayload) 
 }
 
 export async function recreateSessionIfEmpty(userId: number) {
-  if (await isFeatureEnabled(HTPR_9021_NO_EMPTY_CHATS_FLAG, userId).catch(() => false)) return;
-  const remainingSessions = await prisma.chatSession.count({
-    where: { userId },
-  });
-
-  console.log(`[recreateSessionIfEmpty] Remaining sessions for user ${userId}: ${remainingSessions}`);
-
-  if (remainingSessions === 0) {
-    console.log(`[recreateSessionIfEmpty] No remaining sessions for user ${userId}. Creating a new empty session...`);
-    await prisma.chatSession.create({
-      data: {
-        userId,
-      },
-    });
-    console.log(`[recreateSessionIfEmpty] New empty chat session created for user ${userId}`);
-  }
+  return;
 }
