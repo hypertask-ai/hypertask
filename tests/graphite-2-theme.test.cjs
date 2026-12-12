@@ -213,7 +213,7 @@ test("server document gates Graphite 2 without changing other saved themes", asy
     "@/styles/globals.scss", "@/styles/tailwindThemes/rounded.css", "@/styles/tailwindThemes/graphite-2.css", "../../tokens.css",
     "@/utils/Providers", "@/hooks/useFlag", "@/components/Analytics/PostHogAnalytics", "@vercel/speed-insights/next",
     "@/components/ErrorBoundary/ClientErrorReporter", "@/lib/ai/AiChipEventRecorder", "@/components/System/DeploySkewGuard",
-    "@/components/FilesImageFallback", "@/lib/ticketSidebarBoot",
+    "@/components/FilesImageFallback",
   ];
   for (const [theme, off, on, restored] of [
     ["graphite-2", "system", "graphite-2", "graphite-2"],
@@ -236,6 +236,7 @@ test("server document gates Graphite 2 without changing other saved themes", asy
       "@/lib/fonts/ibmPlexSans": { ibmPlexSans: { variable: "plex" } },
       "@/lib/themePreferences": preferences,
       "@/lib/themeBootScript": { buildThemeBootScript },
+      "@/lib/ticketSidebarBoot": { buildTicketSidebarBootScript: () => "" },
       "@/lib/appShellBootstrap/client": { buildEarlyAppShellBootstrapScript: () => "" },
       "@/lib/firstScreen/serverBoardDocument": { getServerBoardDocument: async () => null },
       "@/lib/firstScreen/serverInboxDocument": { getServerInboxDocument: async () => null },

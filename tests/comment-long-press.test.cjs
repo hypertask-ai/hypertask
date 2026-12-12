@@ -20,8 +20,7 @@ const { isCommentCreatedByUser } = jiti(
   path.join(root, "src/lib/htc/isCommentCreatedByUser.ts")
 );
 
-for (const phoneZoom of [false, true]) {
-test(`comment long press cancels on movement, release or unmount; phone zoom ${phoneZoom}`, (t) => {
+test("comment long press cancels on movement, release or unmount", (t) => {
   const source = fs.readFileSync(path.join(root,
     "src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/SwipeableCommentRow.tsx"), "utf8");
   const js = ts.transpileModule(source, {
@@ -29,8 +28,6 @@ test(`comment long press cancels on movement, release or unmount; phone zoom ${p
   }).outputText;
   let cleanup;
   const mocks = {
-    "@/hooks/useFlag": { useFlag: () => phoneZoom },
-    "@/lib/flags/definitions/htpr-8145-phone-zoom": { HTPR_8145_PHONE_ZOOM_FLAG: "htpr-8145-phone-zoom" },
     react: {
       useRef: (current) => ({ current }),
       useEffect: (effect) => { cleanup = effect(); },
@@ -59,7 +56,7 @@ test(`comment long press cancels on movement, release or unmount; phone zoom ${p
   const press = { pointerType: "touch", pointerId: 1, clientX: 0, clientY: 0 };
   assert.equal(props.children, "Comment");
   assert.equal(props.onTouchMove, undefined);
-  assert.equal(props.style.touchAction, phoneZoom ? "pan-y pinch-zoom" : "pan-y");
+  assert.equal(props.style.touchAction, "pan-y pinch-zoom");
   props.onPointerDown(press);
   timer();
   assert.equal(opened, 1);
@@ -82,7 +79,6 @@ test(`comment long press cancels on movement, release or unmount; phone zoom ${p
   assert.equal(timer, null);
   assert.equal(opened, 1);
 });
-}
 
 test("comment commands already list Edit comment first", () => {
   const groups = getAllCommands({

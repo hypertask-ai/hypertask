@@ -32,8 +32,8 @@ shot`, which sets both. Check `navigator.userAgent` in the page before trusting
 any mobile-only attribute.
 
 With the phone user agent the checks that held on 2026-11-20 were:
-`<meta name="viewport">` = `maximum-scale=5, user-scalable=yes` (with
-`htpr-8145-phone-zoom` on); `#createTaskModal[data-phone-new-task-sheet="on"]`
+`<meta name="viewport">` = `maximum-scale=5, user-scalable=yes` (phone zoom
+is permanent since Bulk Sweep 26); `#createTaskModal[data-phone-new-task-sheet="on"]`
 and `[data-phone-new-task-card="on"]` on `/new?id=<board>`; `#body`
 `padding-top: 28px`; and on the board, **Ask AI** opening a dialog labelled
 `AI Chat` with `data-ai-chat-phone-fullscreen`, no model label and no
@@ -151,18 +151,15 @@ mobile isn't a separate data surface.
 
 ### Phone zoom
 
-With `htpr-8145-phone-zoom` enabled, inspect the server viewport on a phone:
+Phone zoom is permanent (flag retired in Bulk Sweep 26). Inspect the server viewport on a phone:
 `user-scalable=yes`, `maximum-scale=5`. Pinch to at least 200% on My Tasks,
-Inbox rows and task comments. Swipe rows must keep vertical scrolling and
+Inbox rows and task comments. Swipe rows (`src/components/Modals/SwipeUnread/SwipeUnread.tsx`) must keep vertical scrolling and
 pinch zoom. Text inputs, textareas and editable composers must compute to at
 least 16px; focusing them from 100% must not enlarge the visual viewport.
 Capture phone screenshots before/after pinching and after focus. Check the
-unchanged desktop viewport and the flag-off phone viewport separately. Browser
+unchanged desktop viewport separately. Browser
 emulation proves Chromium behavior; record physical iPhone Safari as
 unreachable unless a real device is available.
-
-The phone viewport only allows that zoom while the flag is on. With it off the
-server still sends `maximum-scale=1, user-scalable=no`, and that is expected.
 
 ### Reduced motion and desktop zoom
 

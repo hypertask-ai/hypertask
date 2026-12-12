@@ -8,6 +8,7 @@ process.env.POSTHOG_SERVER_PROJECT_TOKEN = "mock-local-only";
 const occurredAt = new Date("2026-10-16T12:00:00.000Z");
 const marker = "analytics:payment_succeeded:in_paid";
 const properties = { invoice_id: "in_paid", amount_paid: 1200, occurred_at: occurredAt.toISOString() };
+const expectedProperties = { ...properties, account_category: "customer" };
 
 function harness(configure?: (h: ReturnType<typeof activationHarness>) => void) {
   const h = activationHarness();
@@ -110,11 +111,11 @@ test("eligible users commit marker and durable occurrence before delivery with s
   const row = h.rows[0];
   assert.equal(row.key, `business:${marker}`);
   assert.equal(row.userId, 123);
-  assert.deepEqual(row.properties, properties);
+  assert.deepEqual(row.properties, expectedProperties);
   assert.ok(row.deliveredAt instanceof Date);
   assert.equal(row.attempts, 0);
   assert.equal(row.lastError, null);
-  assert.deepEqual(h.captureAttempts[0], { distinctId: "123", event: "payment_succeeded", uuid: row.uuid, properties, timestamp: occurredAt });
+  assert.deepEqual(h.captureAttempts[0], { distinctId: "123", event: "payment_succeeded", uuid: row.uuid, properties: expectedProperties, timestamp: occurredAt });
   assert.match(row.uuid, /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.equal(h.locks.length, 2);
   assert.match(h.locks[0][0], /7034::int/);
@@ -162,7 +163,7 @@ test("failed delivery stays pending; a due cron retries once with the original U
   assert.equal(h.captures.length, 1);
   assert.equal(h.captureAttempts[1].uuid, h.captureAttempts[0].uuid);
   assert.equal(h.captureAttempts[1].timestamp, occurredAt);
-  assert.deepEqual(h.captureAttempts[1].properties, properties);
+  assert.deepEqual(h.captureAttempts[1].properties, expectedProperties);
   assert.ok(row.deliveredAt instanceof Date);
   assert.equal(row.lastError, null);
   assert.deepEqual(await h.outbox.retryAnalyticsOutbox(), { delivered: 0, failed: 0, skipped: 0 });

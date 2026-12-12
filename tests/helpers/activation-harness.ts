@@ -15,7 +15,6 @@ export function activationHarness() {
   const jobs: Promise<unknown>[] = [];
   const logs: any[] = [];
   let enabled = true;
-  const disabledFlags = new Set<string>(["htpr-7292-shared-account-category"]);
   let failure: "capture" | "constructor" | "database" | "schedule" | null = null;
   const users = new Map<number, any>([[123, { id: 123, uid: "real_123", email: "member@example.test", displayName: "Member", joinedAt: new Date(0) }]]);
   const projects = new Map<number, any>([[15, { id: 15, ownerId: 123, title: "Board", teamId: "team", owner: users.get(123), team: { title: "Team" }, section: [] }]]);
@@ -166,7 +165,7 @@ export function activationHarness() {
     "server-only": {},
     "@/lib/prisma": { default: prisma },
     "@/lib/mcp/agents/selfJoin": { allowAgentSelfJoin: async () => ({ ok: false, projectId: 0 }) },
-    "@/lib/flags": { FEATURE_FLAG_QA_USER_ID: 985, FEATURE_FLAG_OWNER_USER_ID: 6, HTPR_7292_SHARED_ACCOUNT_CATEGORY_FLAG: "htpr-7292-shared-account-category", HTPR_10125_ATOMIC_BOARD_JOIN_FLAG: "htpr-10125-atomic-board-join", isFeatureEnabled: async (key: string, userId: number) => { flagChecks.push({ key, userId }); return enabled && !disabledFlags.has(key); } },
+    "@/lib/flags": { FEATURE_FLAG_QA_USER_ID: 985, FEATURE_FLAG_OWNER_USER_ID: 6, HTPR_10125_ATOMIC_BOARD_JOIN_FLAG: "htpr-10125-atomic-board-join", isFeatureEnabled: async (key: string, userId: number) => { flagChecks.push({ key, userId }); return enabled; } },
     "@vercel/functions": { waitUntil: (promise: Promise<unknown>) => { jobs.push(promise); if (failure === "schedule") throw Error("mock schedule unavailable"); } },
     "posthog-node": { PostHog: class {
       constructor() { if (failure === "constructor") throw Error("mock client unavailable"); }
@@ -270,5 +269,5 @@ export function activationHarness() {
     deliverAnalyticsOutbox: (row: any) => outbox().deliverAnalyticsOutbox(row),
     retryAnalyticsOutbox: () => outbox().retryAnalyticsOutbox(),
   };
-  return { capture, connect, authenticate, intentRows, captures, captureAttempts, logs, jobs, users, projects, sections, tasks, invites, members, history, prisma, prismaCalls, flagChecks, mocks, load, drain, setEnabled: (value: boolean) => { enabled = value; }, setFlagEnabled: (key: string, value: boolean) => { if (value) disabledFlags.delete(key); else disabledFlags.add(key); }, setFailure: (value: typeof failure) => { failure = value; } };
+  return { capture, connect, authenticate, intentRows, captures, captureAttempts, logs, jobs, users, projects, sections, tasks, invites, members, history, prisma, prismaCalls, flagChecks, mocks, load, drain, setEnabled: (value: boolean) => { enabled = value; }, setFailure: (value: typeof failure) => { failure = value; } };
 }

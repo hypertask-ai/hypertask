@@ -20,13 +20,13 @@ export function useSession(taskId: number) {\n  const noEmptyChats = useFlag(HTP
     if (!created) startingSessionForTaskRef.current = null;\n  }, [taskId, noEmptyChats, startNewSession]);\n  return null;
 }`;
 
-const SHADOW = `import { useFlag } from "@/hooks/useFlag";\nimport { HTPR_8149_ARCHIVE_FOCUS_ORDER_FLAG } from "@/lib/flags/definitions/htpr-8149-archive-focus-order";
-export function Board() {\n  const archiveFocusOrder = useFlag(HTPR_8149_ARCHIVE_FOCUS_ORDER_FLAG);\n  const latestRef = useRef({ archiveFocusOrder });
+const SHADOW = `import { useFlag } from "@/hooks/useFlag";\nimport { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/definitions/htpr-9921-dedupe-api-storms";
+export function Board() {\n  const archiveFocusOrder = useFlag(HTPR_9921_DEDUPE_API_STORMS_FLAG);\n  const latestRef = useRef({ archiveFocusOrder });
   const handler = useCallback(() => {\n    const { archiveFocusOrder } = latestRef.current;\n    return archiveFocusOrder ? "focus" : "plain";
   }, [archiveFocusOrder]);\n  return handler;\n}`;
 
-const MAP = `import { HTPR_8145_PHONE_ZOOM_FLAG } from "@/lib/flags/definitions/htpr-8145-phone-zoom";\nimport { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
-const layoutFlagKeys = {\n  phoneZoom: HTPR_8145_PHONE_ZOOM_FLAG,\n  graphite2Enabled: HTPR_8054_GRAPHITE_2_FLAG,
+const MAP = `import { HTPR_9922_DEFER_BOARD_WARMING_FLAG } from "@/lib/flags/definitions/htpr-9922-defer-board-warming";\nimport { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
+const layoutFlagKeys = {\n  phoneZoom: HTPR_9922_DEFER_BOARD_WARMING_FLAG,\n  graphite2Enabled: HTPR_8054_GRAPHITE_2_FLAG,
 };\nexport function resolve(values: Record<string, boolean>, isMobile: boolean) {\n  const enabled = (key: string) => values[key] === true;
   return {\n    phoneZoom: isMobile && enabled(layoutFlagKeys.phoneZoom),\n    graphite2Enabled: enabled(layoutFlagKeys.graphite2Enabled),
   };\n}`;
@@ -56,13 +56,13 @@ test("rule A drops statements after a folded unconditional return and cleans unu
   assert.equal(await fold(file, folded, "HTPR_9021_NO_EMPTY_CHATS_FLAG", "htpr-9021-no-empty-chats"), folded);
 });
 test("rule B keeps a flag hook const whose name is redeclared in a nested scope", async () => {
-  const folded = await fold("src/components/Board.tsx", SHADOW, "HTPR_8149_ARCHIVE_FOCUS_ORDER_FLAG", "htpr-8149-archive-focus-order");
-  missing(folded, ["HTPR_8149_ARCHIVE_FOCUS_ORDER_FLAG", "useFlag"]);
+  const folded = await fold("src/components/Board.tsx", SHADOW, "HTPR_9921_DEDUPE_API_STORMS_FLAG", "htpr-9921-dedupe-api-storms");
+  missing(folded, ["HTPR_9921_DEDUPE_API_STORMS_FLAG", "useFlag"]);
   present(folded, ["const archiveFocusOrder = true;", "const { archiveFocusOrder } = latestRef.current;", 'return archiveFocusOrder ? "focus" : "plain";', "}, [archiveFocusOrder]);"]);
 });
 test("rule C folds object-map flag properties read through enabled and isFeatureEnabled", async () => {
-  const map = await fold("src/lib/layoutFlags.ts", MAP, "HTPR_8145_PHONE_ZOOM_FLAG", "htpr-8145-phone-zoom");
-  missing(map, ["HTPR_8145_PHONE_ZOOM_FLAG", "phoneZoom: HTPR_8145"]);
+  const map = await fold("src/lib/layoutFlags.ts", MAP, "HTPR_9922_DEFER_BOARD_WARMING_FLAG", "htpr-9922-defer-board-warming");
+  missing(map, ["HTPR_9922_DEFER_BOARD_WARMING_FLAG", "phoneZoom: HTPR_9922"]);
   present(map, ["phoneZoom: isMobile,", "graphite2Enabled: HTPR_8054_GRAPHITE_2_FLAG,", "graphite2Enabled: enabled(layoutFlagKeys.graphite2Enabled),"]);
   const jev = await fold("src/app/status/route.ts", JEV, "HTPR_9046_JEV_DUPLICATE_HINT_FLAG", "htpr-9046-jev-duplicate-hint");
   missing(jev, ["HTPR_9046_JEV_DUPLICATE_HINT_FLAG", "isFeatureEnabled", "flag:"]);
@@ -86,7 +86,7 @@ test("rule F keeps the awaited argument of a folded conditional return", async (
 test("folds every layout flag still declared in the real layoutFlags module", async (t) => {
   const file = "src/lib/firstScreen/layoutFlags.ts", absolute = path.join(root, file), retired = [];
   if (!fs.existsSync(absolute)) return t.skip("module removed");
-  const keys = ["htpr-7530-keep-ai-chat-closed", "htpr-7560-flag-reader-subscribe", "htpr-7615-sidebar-first-paint", "htpr-7627-ticket-first-screen", "htpr-7650-ai-chat-open-switches", "htpr-7718-first-visit-flag-seed", "htpr-7978-ai-chip-events", "htpr-8088-manual-chat", "htpr-8145-phone-zoom"];
+  const keys = ["htpr-7530-keep-ai-chat-closed", "htpr-7627-ticket-first-screen", "htpr-7650-ai-chat-open-switches", "htpr-7978-ai-chip-events", "htpr-8088-manual-chat"];
   let current = fs.readFileSync(absolute, "utf8");
   for (const key of keys) {
     const definition = path.join(root, `src/lib/flags/definitions/${key}.ts`);

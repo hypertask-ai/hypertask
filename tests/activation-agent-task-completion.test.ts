@@ -20,8 +20,8 @@ for (const historical of [false, true]) {
     h.capture.completion(before, { ...before, sectionId: 2, updatedAt: early }, "managed");
     await h.drain();
     assert.deepEqual(h.captures.map((event) => event.properties), [
-      { taskId: 10, projectId: 15, is_first: !historical },
-      { taskId: 9, projectId: 15, is_first: true },
+      { taskId: 10, projectId: 15, is_first: !historical, account_category: "customer" },
+      { taskId: 9, projectId: 15, is_first: true, account_category: "customer" },
     ]);
     assert.deepEqual(h.logs.map((row) => row.createdAt), [late, early]);
     const cold = activationHarness();

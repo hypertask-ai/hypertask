@@ -220,8 +220,11 @@ test("the shared occurrence path uses user scope and a durable deduplicated outb
 
 test("activation database failure is swallowed by the existing afterResponse boundary", async () => {
   const h = harness();
-  h.setFailure("database");
-  h.prisma.user.findUnique = async () => { throw Error("mock database unavailable"); };
+  const findUnique = h.prisma.user.findUnique;
+  h.prisma.user.findUnique = async (query: any) => {
+    if (query?.select?.joinedAt) throw Error("mock database unavailable");
+    return findUnique(query);
+  };
   const savedWork = h.load("src/lib/telemetry/savedWork.ts");
   savedWork.processAnalyticsIntentSoon(await savedWork.enqueueTaskCreated(h.prisma, 3, { userId: 123 }, "web"));
   await h.drain();

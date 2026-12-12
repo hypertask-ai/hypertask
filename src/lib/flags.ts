@@ -35,6 +35,13 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7292-shared-account-category",
+  "htpr-7560-flag-reader-subscribe",
+  "htpr-7615-sidebar-first-paint",
+  "htpr-7718-first-visit-flag-seed",
+  "htpr-8145-phone-zoom",
+  "htpr-8149-archive-focus-order",
+  "htpr-8625-board-inbox-archive",
   "htpr-7298-standalone-pages",
   "htpr-7733-person-assignment-filter",
   "htpr-8268-mention-by-name",

@@ -4,17 +4,13 @@ const { loadModule } = require('./helpers/loadModule.cjs');
 const { definitions } = require('./helpers/flag-files.cjs');
 
 const keys = {
-  phoneZoom: 'htpr-8145-phone-zoom',
   ticketShellEnabled: 'htpr-7627-ticket-first-screen',
   chipEventsFlag: 'htpr-7978-ai-chip-events',
-  sidebarFirstPaint: 'htpr-7615-sidebar-first-paint',
   keepAiChatClosed: 'htpr-7530-keep-ai-chat-closed',
   manualChat: 'htpr-8088-manual-chat',
   autoOpenSwitches: 'htpr-7650-ai-chat-open-switches',
   roundedEnabled: 'htpr-7328-rounded-theme',
   graphite2Enabled: 'htpr-8054-graphite-2',
-  flagReaderSubscribe: 'htpr-7560-flag-reader-subscribe',
-  firstVisitFlagSeedFlag: 'htpr-7718-first-visit-flag-seed',
 };
 
 function fixture() {
@@ -53,10 +49,11 @@ function fixture() {
     async serial(userId, isMobile) {
       const result = {};
       for (const [name, key] of Object.entries(keys)) result[name] = await flags.isFeatureEnabled(key, userId ?? -1);
-      result.phoneZoom = isMobile && result.phoneZoom;
-      result.sidebarFirstPaint = userId !== null && result.sidebarFirstPaint;
+      result.phoneZoom = isMobile;
+      result.sidebarFirstPaint = userId !== null;
+      result.flagReaderSubscribe = true;
+      result.firstVisitFlagSeedFlag = userId !== null;
       for (const name of ['keepAiChatClosed', 'manualChat', 'autoOpenSwitches']) result[name] = result.sidebarFirstPaint && result[name];
-      result.firstVisitFlagSeedFlag = userId !== null && result.firstVisitFlagSeedFlag;
       result.visibility = await readThemeVisibility(userId ?? -1);
       return result;
     },
@@ -102,21 +99,21 @@ test('wrong-account and incomplete seeds fall back to one batch, or the next com
   assert.deepEqual(f.calls, []);
 });
 
-test('sidebar and theme children stay disabled when their parent switches are off', async () => {
+test('sidebar children follow their own flags and theme restore still gates visibility', async () => {
   const f = fixture();
   f.set('EVERYONE', 'valentin@hypertask.ai');
   const values = await f.flags.featureFlagsForUser(985);
-  values[keys.sidebarFirstPaint] = false;
+  values[keys.keepAiChatClosed] = false;
   values['htpr-8710-restore-themes'] = false;
   const result = await f.resolveLayoutFlags(985, true, [{ flags: { accountId: 985, values } }]);
   assert.equal(result.keepAiChatClosed, false);
-  assert.equal(result.manualChat, false);
-  assert.equal(result.autoOpenSwitches, false);
+  assert.equal(result.manualChat, true);
+  assert.equal(result.autoOpenSwitches, true);
   assert.deepEqual(result.visibility, { restore: false, loaded: true, system: false, porcelain: false, graphite: false, amoled: false, dia: false });
 });
 
 test('RootLayout batches behind its flag and keeps serial lookups when the flag is off', async () => {
-  for (const batch of [true, false]) for (const scenario of ['shell', 'board', 'inbox', 'first-visit', 'rsc', 'anonymous', 'shell-off', 'seed-off']) {
+  for (const batch of [true, false]) for (const scenario of ['shell', 'board', 'inbox', 'first-visit', 'rsc', 'anonymous', 'shell-off']) {
     const label = `${scenario} batch ${batch}`;
     const shell = { flags: { accountId: 985, values: {} } };
     const document = { flags: shell.flags, display: { isMobile: false } };
@@ -144,7 +141,7 @@ test('RootLayout batches behind its flag and keeps serial lookups when the flag 
         assert.equal(id, scenario === 'anonymous' ? -1 : 985);
         if (key === 'htpr-9919-batch-layout-flags') return batch;
         assert.equal(batch, false, `unexpected serial lookup ${key}`);
-        return key === keys.ticketShellEnabled ? scenario !== 'shell-off' : key === keys.firstVisitFlagSeedFlag && scenario !== 'seed-off';
+        return key === keys.ticketShellEnabled ? scenario !== 'shell-off' : false;
       } },
       '@/lib/themeVisibilityServer': { readThemeVisibility: async () => ({ loaded: true, restore: false }) },
       '@/lib/firstScreen/serverBoardDocument': { getServerBoardDocument: async () => scenario === 'board' ? document : null },
@@ -156,7 +153,7 @@ test('RootLayout batches behind its flag and keeps serial lookups when the flag 
         assert.equal(id, scenario === 'anonymous' ? null : 985);
         assert.equal(mobile, true);
         assert.equal(candidates[2], ['shell', 'shell-off'].includes(scenario) ? shell : null);
-        return { ticketShellEnabled: scenario !== 'shell-off', firstVisitFlagSeedFlag: scenario !== 'seed-off', visibility: { loaded: true, restore: false } };
+        return { ticketShellEnabled: scenario !== 'shell-off', firstVisitFlagSeedFlag: id !== null, visibility: { loaded: true, restore: false } };
       } },
     });
     const html = await RootLayout({ children: null });

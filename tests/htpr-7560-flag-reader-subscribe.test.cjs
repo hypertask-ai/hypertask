@@ -21,7 +21,7 @@ const flags = load("src/hooks/useFlag.tsx", {
 });
 const definitions = require("./helpers/flag-files.cjs").definitions();
 const keys = definitions.map(definition => definition.key);
-const flagKey = "htpr-7560-flag-reader-subscribe";
+const flagKey = "htpr-9921-dedupe-api-storms";
 const now = "2026-10-22T12:00:00.000Z";
 const seed = values => ({ accountId: 985, evaluatedAt: now, values });
 const valuesFor = offset => Object.fromEntries(keys.map((key, index) => [key, (index + offset) % 2 === 0]));
@@ -100,15 +100,9 @@ function assertAnswers(document, values, fallback = false) {
   for (const key of keys) assert.deepEqual(JSON.parse(outputs.get(key)), expected(values, key, fallback), key);
 }
 
-test("the ticket flag is an Everyone improvement with a release risk and a server-selected provider", () => {
-  const definition = definitions.find(item => item.key === flagKey);
-  assert.equal(definition.kind, "improvement");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.ok(definition.releaseRisk.reason);
-  assert.equal(definition.releaseRisk.highRisk, undefined);
+test("the server always selects the subscribed flag provider", () => {
   const layout = read("src/app/layout.tsx");
-  assert.match(layout, /isFeatureEnabled\(HTPR_7560_FLAG_READER_SUBSCRIBE_FLAG, analyticsSession\?\.id \?\? -1\)/);
+  assert.match(layout, /const flagReaderSubscribe = batched \? batched\.flagReaderSubscribe : true;/);
   assert.match(layout, /flagProvider=\{flagReaderSubscribe \? SubscribedFeatureFlagProvider : FeatureFlagProvider\}/);
   assert.match(read("src/utils/Providers.tsx"), /flagProvider: FlagProvider = FeatureFlagProvider,/);
   assert.match(read("src/utils/Providers.tsx"), /<FlagProvider userId=\{authenticatedUserId\} initialFlags=\{snapshot\?\.flags \?\? shell\?\.flags \?\? flagSeed \?\? undefined\}>/);

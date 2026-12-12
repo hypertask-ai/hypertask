@@ -361,9 +361,9 @@ exhausting the column focuses its outer `.section-container`, not the body
 or another column. Held Ctrl+E must still archive only once. Undo restores
 the same card; reload must retain hidden cards and the neighboring column.
 
-Flag `htpr-8149-archive-focus-order` defaults to Everyone. Off retains the
-old cached-card focus path; cover both paths in targeted tests without
-switching production flags. Collect desktop and phone theme captures and
+Archive focus order is permanent (flag retired in Bulk Sweep 26; always on),
+so the old cached-card focus path is gone; cover the visible-card path in
+targeted tests without switching production flags. Collect desktop and phone theme captures and
 the archive-request/focus sequence. Remove only the fixtures created.
 
 ### Agent creator filter

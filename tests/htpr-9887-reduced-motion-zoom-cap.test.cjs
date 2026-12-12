@@ -79,27 +79,24 @@ const unusedLayoutImports = [
   "@/lib/firstScreen/serverTicketShell", "@/lib/ticketSidebarBoot",
 ];
 
-function desktopViewport(phoneZoomEnabled) {
+function desktopViewport() {
   return loadModule("src/app/layout.tsx", {
     ...Object.fromEntries(unusedLayoutImports.map((name) => [name, {}])),
     "@/utils/serverActions": { isMobileDevice: async () => ({ isMobile: false }) },
     "next/headers": { cookies: async () => ({ get: () => ({ value: "test-session" }) }) },
     "@/lib/auth/session": { SESSION_COOKIE: "ht_session", verifySession: () => ({ id: 985 }) },
-    "@/lib/flags": { isFeatureEnabled: async () => phoneZoomEnabled },
-    "@/lib/flags/definitions/htpr-8145-phone-zoom": { HTPR_8145_PHONE_ZOOM_FLAG: "htpr-8145-phone-zoom" },
+    "@/lib/flags": { isFeatureEnabled: async (key) => { assert.equal(typeof key, "string"); return false; } },
   }).generateViewport();
 }
 
-for (const phoneZoomEnabled of [false, true]) {
-  test(`desktop viewport zooms past 200 percent, phone zoom flag ${phoneZoomEnabled}`, async () => {
-    const viewport = await desktopViewport(phoneZoomEnabled);
-    assert.equal(viewport.width, "device-width");
-    assert.equal(viewport.initialScale, 1);
-    assert.equal(viewport.minimumScale, 0.5);
-    assert.equal(viewport.userScalable, true);
-    assert.ok(viewport.maximumScale >= 2, `maximumScale ${viewport.maximumScale} caps zoom below 200 percent`);
-  });
-}
+test("desktop viewport zooms past 200 percent", async () => {
+  const viewport = await desktopViewport();
+  assert.equal(viewport.width, "device-width");
+  assert.equal(viewport.initialScale, 1);
+  assert.equal(viewport.minimumScale, 0.5);
+  assert.equal(viewport.userScalable, true);
+  assert.ok(viewport.maximumScale >= 2, `maximumScale ${viewport.maximumScale} caps zoom below 200 percent`);
+});
 
 function commandMenuRow(isSelected) {
   const CommandList = loadModule("src/components/Modals/commands/HTC/CommandList.tsx", {

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, type DragEvent as ReactDragEvent } from "react";
-import { useFlag } from "@/hooks/useFlag";
 import { IAssignees, ITask } from "@/models/model";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import globalConstants from "@/lib/constants";
@@ -10,7 +9,6 @@ import { MAX_SORT_LEVELS } from "@/utils/helperFunctions/Views/ViewsHelperFuncti
 import { toggleTaskTimer } from "@/hooks/Task Detail/useTimeTracking";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
-import { HTPR_8625_BOARD_INBOX_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-8625-board-inbox-archive";
 import globalAPIHandlers from "@/utils/api/global";
 import { canDropTableRow, parseTableRowDragData } from "./tableRowDrag";
 import type { TableViewProps } from "./tableViewShared";
@@ -23,7 +21,6 @@ type Context = Pick<TableViewProps, "myTasksSort" | "onMyTasksSortChange" | "_cu
   Pick<ReturnType<typeof useTableRows>, "rows" | "focusRowElement" | "focusTo">;
 
 export function useTableActions(context: Context) {
-  const boardInboxArchive = useFlag(HTPR_8625_BOARD_INBOX_ARCHIVE_FLAG);
   const {
   customFieldBySortColumn, sortState, myTasksSort, onMyTasksSortChange, setSortState,
   _currentProject, setTableSortViewAndReturn, setSortAccount, setSelectedIndex, updateActiveItemAndItemInView, setTasksPlayList,
@@ -246,9 +243,7 @@ export function useTableActions(context: Context) {
   const archiveNotificationFromTable = useCallback(
     async (task: ITask) => {
       if (
-        boardInboxArchive
-          ? (task._count?.notifications ?? 0) <= 0
-          : task._count?.notifications || task._count?.notifications === 0
+        (task._count?.notifications ?? 0) <= 0
       ) {
         toast("This task is not in inbox");
         return;
@@ -264,7 +259,7 @@ export function useTableActions(context: Context) {
         notifyError(error, { action: "archive-task-notifications", fallback: "Unable to archive notifications" });
       }
     },
-    [boardInboxArchive, currentUser?.id, updateTaskAfterRowMutation],
+    [currentUser?.id, updateTaskAfterRowMutation],
   );
 
   const closeAssignModal = useCallback(

@@ -1,11 +1,9 @@
 const assert = require("node:assert/strict");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { renderToString } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
 const { loadModule } = require("./helpers/loadModule.cjs");
-const root = path.resolve(__dirname, "..");
 const noop = () => null;
 
 const load = (file, mocks = {}) => loadModule(file, mocks);
@@ -115,10 +113,3 @@ test("the display mirror hands layout back on hydration even when a related flag
   }
 });
 
-test("HTPR-7615 registers a reversible Everyone bugfix", () => {
-  const definition = require("jiti").createJiti(__filename, { interopDefault: true })(path.join(root, "src/lib/flags/definitions/htpr-7615-sidebar-first-paint.ts"));
-  assert.equal(definition.key, "htpr-7615-sidebar-first-paint");
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.releaseRisk.risk, "small");
-});
