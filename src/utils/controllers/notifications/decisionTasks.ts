@@ -1,7 +1,6 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7092_DECISIONS_FLAG } from "@/lib/flags/keys";
 import { pickDecisionComments, type DecisionMentionComment } from "@/lib/inboxDecisions";
 
 export async function getDecisionComments(
@@ -9,7 +8,6 @@ export async function getDecisionComments(
   inboxWhere: Prisma.NotificationWhereInput,
   isEnabled: (key: string, userId: number) => Promise<boolean> = isFeatureEnabled,
 ): Promise<Map<number, DecisionMentionComment>> {
-  if (!(await isEnabled(HTPR_7092_DECISIONS_FLAG, userId).catch(() => false))) return new Map();
 
   const mentions = await prisma.notification.findMany({
     where: {

@@ -22,8 +22,9 @@ for (const mobile of [false, true]) {
     }));
     const noop = () => {};
     const state = {
-      runningSessionIds: [], sessions: chats, currentSession: chats[0], currentAiOption: {}, isSidebarMode: true,
+      runningSessionIds: [], sessions: chats, historySessions: chats, currentSession: chats[0], currentAiOption: {}, isSidebarMode: true,
       selectSession: (id) => { state.currentSession = chats.find((chat) => chat.id === id); },
+      refreshHistorySessions: () => {},
     };
     const tooltip = () => ({});
     const { ChatHeader } = load("src/components/AI_CHAT/ChatHeader.tsx", {

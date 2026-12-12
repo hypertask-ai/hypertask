@@ -34,7 +34,7 @@
 - `floating-panel-elevation` Floating panel elevation.
 - `returning-from-settings` Returning from Settings.
 - `chat-session-url` Open `/chat/<sessionId>` for one saved conversation. `src/app/chat/[sessionId]/page.tsx` passes that id into the full-screen chat.
-- `chat-history-paging` With `htpr-6971-chat-history-paging` on, the history list loads thirty titles at a time, and messages load only for the conversation you open.
+- `chat-history-paging` The history list loads thirty titles at a time, and messages load only for the conversation you open (flag `htpr-6971-chat-history-paging` retired in Bulk Sweep 29; always on).
 - `chat-names` A new chat is named after its ticket or board, then after its first message, instead of New AI Chat. A manual rename stays.
 - `chat-scope-ticket` Docked chat on an open ticket offers Current ticket and limits context to that title, description and comments (flag retired; always on).
 - `chat-task-writer` Sidebar chat creates a task from a brief through the task writer. A writer failure does not save chat-authored text.
@@ -188,7 +188,7 @@ A signed-in person opens `/chat/<sessionId>`. `src/app/chat/[sessionId]/page.tsx
 
 ### Paged chat history
 
-With `htpr-6971-chat-history-paging` on, open the chat history list on the docked sidebar or on `/chat`. The list requests thirty titles from `/api/ai-chat/all-sessions`. Opening a row loads that conversation's messages. Further titles arrive only when the list asks for the next page. When the flag is off, or the server returns the unpaged list, the older full history comes back.
+Open the chat history list on the docked sidebar or on `/chat`. The list always requests thirty titles from `/api/ai-chat/all-sessions` (`src/hooks/MultiPages/AIChat`, `src/components/AI_CHAT`, `src/app/chat`). Opening a row loads that conversation's messages. Further titles arrive only when the list asks for the next page. A server that returns the unpaged list still shows the older full history.
 
 ### Names for new chats
 

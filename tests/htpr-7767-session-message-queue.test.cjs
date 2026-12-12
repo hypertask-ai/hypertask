@@ -308,7 +308,7 @@ test("legacy history stays clean across repeated queue failures and recovery", a
     "@/utils/api/ai_chat": { AI_Chat_API: { addMessage: async () => ({ data: {} }) } },
     "@tanstack/react-query": { useQuery: () => ({ data: cache, isSuccess: true }), useQueryClient: () => queryClient },
     "next/navigation": { usePathname: () => "/chat" },
-    "./usePagedChatHistory": { usePagedChatHistory: () => ({}) },
+    "./usePagedChatHistory": { usePagedChatHistory: () => ({ pagingUnavailable: true }) },
     "./useDockedChatScope": { useDockedChatScope: () => [null] },
   });
   const history = useSessionAndChatHistory();

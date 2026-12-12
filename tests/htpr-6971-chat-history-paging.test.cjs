@@ -76,7 +76,7 @@ async function withHistory(config, check) {
       '@/components/AI_CHAT/WelcomeScreen': { WelcomeScreen: () => null },
       '@/hooks/MultiPages/useGetAllTeamsMinimal': { useGetAllTeamsMinimal: () => ({ data: [{ id: 1, title: 'Team', projects: [{ id: 4, title: 'Board four' }, { id: 5, title: 'Board five' }] }] }) },
       '@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context': { useAiChatContext: () => history },
-      '@/hooks/useFlag': { useFlag: (key) => key === flag && enabled },
+      '@/hooks/useFlag': { useFlag: () => false },
       '@/lib/flags/keys': { HTPR_6971_CHAT_HISTORY_PAGING_FLAG: flag },
       '@/lib/aiChat/railSectionFold': require('./helpers/loadModule.cjs').loadModule('src/lib/aiChat/railSectionFold.ts'),
       '@/lib/state': { useRecoilValue: () => user, useRecoilState: (atom) => {
@@ -188,7 +188,7 @@ test('fullscreen rail renders title-only history independently of the active tra
   });
 });
 
-test('fullscreen rail search can reveal older summary pages and OFF/server rollback keep legacy history', async () => {
+test('fullscreen rail search can reveal older summary pages and server rollback keeps legacy history', async () => {
   await withHistory({ rail: true }, async ({ observers, requests, flush, dom }) => {
     const input = document.querySelector('input[aria-label="Search chats"]');
     await React.act(async () => {
@@ -204,7 +204,7 @@ test('fullscreen rail search can reveal older summary pages and OFF/server rollb
     assert.equal(document.querySelector('aside li button').textContent.trim(), 'Chat 1');
     assert.equal(requests.filter(([type]) => type === 'page').length, 2);
   });
-  for (const config of [{ on: false }, { legacyServer: true }]) {
+  for (const config of [{ legacyServer: true }]) {
     await withHistory({ rail: true, ...config, rows: [session(9, { messages: [], updatedAt: new Date() }), session(1, { updatedAt: new Date() })] }, async ({ history, requests, dom, observers }) => {
       assert.equal(history().sessionPagingEnabled, false);
       assert.equal(document.querySelector('aside li button').textContent.trim(), 'Chat 1');
@@ -212,7 +212,6 @@ test('fullscreen rail search can reveal older summary pages and OFF/server rollb
       const pages = requests.filter(([type]) => type === 'page').length;
       await React.act(async () => document.querySelector('aside .overflow-y-auto').dispatchEvent(new dom.window.Event('scroll', { bubbles: true })));
       assert.equal(requests.filter(([type]) => type === 'page').length, pages);
-      if (config.on === false) assert.deepEqual(requests.map(([type]) => type), ['legacy']);
     });
   }
 });
@@ -263,11 +262,7 @@ test('ON loads one summary page and only active transcript; next page retains ev
   });
 });
 
-test('OFF uses only legacy request/cache and demo never persists or negotiates', async () => {
-  await withHistory({ on: false }, async ({ history, requests }) => {
-    assert.equal(history().sessions.length, 2);
-    assert.deepEqual(requests.map(([type]) => type), ['legacy']);
-  });
+test('demo never persists or negotiates paged history', async () => {
   await withHistory({ demo: true }, async ({ history, requests }) => {
     assert.equal(history().isSuccess, true);
     assert.equal(history().sessions.length, 1);
@@ -392,7 +387,7 @@ test('paging error retains already loaded chats and retries without duplicates',
   });
 });
 
-test('flag/account/task changes isolate caches and reject stale transcript completion', async () => {
+test('account/task changes isolate caches and reject stale transcript completion', async () => {
   const pending = deferred();
   await withHistory({ rows: [session(9), session(1, { taskId: 91 }), session(2, { taskId: 92 }), session(10, { userId: 7 })], transcript: (sessionId, user) => sessionId === id(1) ? pending.promise : session(Number(sessionId.slice(-12)), { userId: user.id, taskId: sessionId === id(2) ? 92 : null }) }, async ({ history, client, setTask, setUser, setFlag, render, flush }) => {
     let selecting;
@@ -403,10 +398,8 @@ test('flag/account/task changes isolate caches and reject stale transcript compl
     await React.act(async () => { pending.resolve(session(1, { taskId: 91 })); await selecting; }); await flush();
     assert.equal(history().currentSession.userId, 7);
     assert.equal(client.getQueriesData({ queryKey: ['aiChatTranscript', 'user-6'] }).length, 0);
-    setFlag(false); await render();
     assert.equal(history().currentSession.userId, 7);
-    assert.ok(client.getQueriesData({ queryKey: ['chat-session-summaries', 'user-7'] }).every(([, data]) => data === undefined));
-    assert.ok(client.getQueryData(['chat-sessions', 'user-7']));
+    assert.equal(client.getQueriesData({ queryKey: ['chat-session-summaries', 'user-6'] }).length, 0);
   });
 });
 
@@ -462,7 +455,7 @@ test('summary dedupe refuses stale page metadata over optimistic newer updates',
   assert.equal(result.length, 2);
 });
 
-test('real history menu pages on end visibility/scroll, preserves list order, exposes failure, and OFF retains legacy menu', async () => {
+test('real history menu pages on end visibility/scroll, preserves list order and exposes failure', async () => {
   const fs = require('node:fs'), path = require('node:path'), ts = require('typescript');
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/chat' });
   const original = ['window', 'document', 'navigator', 'IS_REACT_ACT_ENVIRONMENT', 'IntersectionObserver'].map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]);
@@ -473,7 +466,7 @@ test('real history menu pages on end visibility/scroll, preserves list order, ex
     constructor(callback, options) { this.callback = callback; this.options = options; observers.push(this); }
     observe(target) { this.target = target; } disconnect() { this.disconnected = true; }
   };
-  let enabled = true, loads = 0, selected;
+  let loads = 0, selected;
   const refreshes = [];
   const queryClient = { refetchQueries: async (options) => { refreshes.push(options); } };
   const state = { runningSessionIds: [], sessions: [session(9)], historySessions: [session(9), session(1)], currentSession: session(9), hasMoreSessions: true,
@@ -488,7 +481,7 @@ test('real history menu pages on end visibility/scroll, preserves list order, ex
     './chatHeaderHelpers': require("./helpers/loadModule.cjs").loadModule("src/components/AI_CHAT/chatHeaderHelpers.ts"),
     '@/lib/configs/general.config': { MOBILE_TARGET: 'min-h-[44px] min-w-[44px]' },
     '@/utils/undoActions/helperFuncs': { cn: (...values) => values.filter(Boolean).join(' ') },
-    '@/hooks/useFlag': { useFlag: (key) => key === flag && enabled },
+    '@/hooks/useFlag': { useFlag: () => false },
     "@/hooks/General/useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled: false, values: {}, setPreference() {} }) }, "@/lib/aiChat/autoOpenPreferences": { AI_CHAT_AUTO_OPEN_KEYS: [], AI_CHAT_AUTO_OPEN_DEFAULTS: {} },
     '@/lib/flags/keys': { HTPR_6971_CHAT_HISTORY_PAGING_FLAG: flag },
     '@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen': { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG: 'htpr-8032-phone-chat-fullscreen' },
@@ -525,16 +518,9 @@ test('real history menu pages on end visibility/scroll, preserves list order, ex
     state.isLoadingMoreSessions = true; await render();
     await React.act(async () => menu.dispatchEvent(new dom.window.Event('scroll', { bubbles: true })));
     assert.equal(loads, 2);
-    enabled = false; state.isLoadingMoreSessions = false; await render();
-    assert.equal(menu.querySelectorAll('li').length, 1);
-    assert.equal(menu.querySelector('[role="alert"]'), null);
-    await React.act(async () => menu.dispatchEvent(new dom.window.Event('scroll', { bubbles: true })));
-    assert.equal(loads, 2);
     await React.act(async () => menu.querySelector('li button').click());
     assert.equal(selected, id(9));
     assert.equal(document.getElementById('ai-chat-session-history'), null);
-    await React.act(async () => document.querySelector('button[title]').click());
-    assert.equal(refreshes.length, 1, 'flag-off history does not refresh the summary cache');
   } finally {
     await React.act(async () => root.unmount()); dom.window.close();
     for (const [key, descriptor] of original) { if (descriptor) Object.defineProperty(global, key, descriptor); else delete global[key]; }
@@ -659,7 +645,7 @@ test('cached revalidation failures keep the displayed transcript usable', async 
 test('summary focus and history-open refresh match legacy stale query options without draining pages', async () => {
   const focused = query.focusManager.isFocused();
   try {
-    for (const on of [false, true]) await withHistory({ on }, async ({ history, client, requests, flush }) => {
+    for (const on of [true]) await withHistory({ on }, async ({ history, client, requests, flush }) => {
       const key = on ? ['chat-session-summaries', 'user-6', 6, cacheKey, 'history'] : ['chat-sessions', 'user-6'];
       const cachedQuery = client.getQueryCache().find({ queryKey: key, exact: true });
       assert.equal(cachedQuery.options.staleTime, 1000 * 60 * 3);
@@ -1151,14 +1137,6 @@ test('stream updates after an active refresh replace their message ID without er
   });
 });
 
-test('new feature flag defaults Owner + QA', () => {
-  const definition = require('./helpers/flag-files.cjs').load(require('node:path').resolve('src/lib/flags/definitions/htpr-6971-chat-history-paging.ts'));
-  assert.equal(definition.HTPR_6971_CHAT_HISTORY_PAGING_FLAG, flag);
-  assert.equal(definition.default.kind, 'feature');
-  assert.equal(definition.default.defaultMode, 'OWNER_AND_QA');
-  assert.ok(definition.default.releaseRisk.reason);
-});
-
 test('unavailable server paging falls back to the complete legacy cache without requesting transcripts', async () => {
   await withHistory({ legacyServer: true }, async ({ history, requests, flush }) => {
     assert.equal(history().sessionPagingEnabled, false);
@@ -1265,14 +1243,14 @@ test('refreshHistorySessions keeps one identity across renders so the open histo
   });
 });
 
-test('chat orchestration passes the live ticket flag into resolution and send guards, preserving server rollback', () => {
-  for (const enabled of [false, true]) for (const available of [false, true]) {
+test('chat orchestration passes server paging availability into resolution and send guards, preserving server rollback', () => {
+  for (const available of [false, true]) {
     let resolution, sending;
     const { useAiChat } = load('src/hooks/MultiPages/AIChat/useAiChat.ts', {
       "@/hooks/MultiPages/Route/useHypertasksNavigate": { default: () => ({ navigateToTask() {} }) },
       '@/lib/state': { useRecoilState: () => [null, () => {}] },
       '@/store': {},
-      '@/hooks/useFlag': { useFlag: (key) => key === flag && enabled },
+      '@/hooks/useFlag': { useFlag: () => false },
       './useAiChatState': { useAiChatState: () => ({ sessionPagingEnabled: available }) },
       './useAiChatSessions': { useAiChatSessions: (context) => { resolution = context; return {}; } },
       './aiChatSend': { createAiChatSend: (context) => { sending = context; return {}; } },
@@ -1281,28 +1259,13 @@ test('chat orchestration passes the live ticket flag into resolution and send gu
       './useAiChatPresentation': { useAiChatPresentation: () => ({}) },
     });
     require('react-dom/server').renderToString(React.createElement(() => { useAiChat(); return null; }));
-    assert.equal(resolution.sessionPagingEnabled, enabled && available);
-    assert.equal(sending.sessionPagingEnabled, enabled && available);
+    assert.equal(resolution.sessionPagingEnabled, available);
+    assert.equal(sending.sessionPagingEnabled, available);
   }
 });
 
 
-test("parallel background updates preserve an explicitly selected non-paged chat", async () => {
-  await withHistory({ on: false, preserveSelection: true, boardMap: {}, fullscreen: true }, async ({ history, resolver, client, flush }) => {
-    await React.act(async () => { await history().selectSession(id(1)); });
-    await flush();
-    assert.equal(history().currentSession.id, id(1));
-    await React.act(async () => {
-      history().addMessageToSessionQuery(id(9), { id: "background-answer", sessionId: id(9), content: "A background reply", role: "assistant", createdAt: new Date(), isDelivered: true }, true);
-    });
-    await flush();
-    assert.equal(client.getQueryData(["chat-sessions", "user-6"]).data.sessions[0].id, id(9));
-    assert.equal(history().currentSession.id, id(1));
-    assert.equal((await resolver().ensureSessionForCurrentBoard()).id, id(1));
-  });
-});
-
-for (const paging of [true, false]) {
+for (const paging of [true]) {
   test(`task navigation retains the selected conversation and New chat remains explicit (paging ${paging})`, async () => {
     await withHistory({ on: paging, followsTask: true, pathname: '/detail/project-4/91', taskId: 91, boardMap: {}, rows: [session(1, { taskId: 91 }), session(2, { taskId: 92 })] }, async ({ history, resolver, setTask, render, flush }) => {
       assert.equal(history().currentSession.id, id(1));
@@ -1314,7 +1277,7 @@ for (const paging of [true, false]) {
       assert.equal(history().currentSession.taskId, 92);
     });
   });
-  test(`flag off keeps separate task conversations (paging ${paging})`, async () => {
+  test(`separate task conversations stay separate (paging ${paging})`, async () => {
     await withHistory({ on: paging, pathname: '/detail/project-4/91', taskId: 91, rows: [session(1, { taskId: 91 }), session(2, { taskId: 92 })] }, async ({ history, setTask, render }) => {
       assert.equal(history().currentSession.id, id(1));
       setTask(92); await render();
@@ -1332,7 +1295,7 @@ for (const paging of [true, false]) {
   });
 }
 
-for (const paging of [true, false]) {
+for (const paging of [true]) {
   test(`following tasks never retains another account's conversation (paging ${paging})`, async () => {
     await withHistory({ on: paging, followsTask: true, pathname: '/detail/project-4/91', taskId: 91, rows: [session(1, { taskId: 91 }), session(2, { userId: 7, taskId: 91 })] }, async ({ history, setUser, render }) => {
       assert.equal(history().currentSession.id, id(1));
@@ -1343,7 +1306,7 @@ for (const paging of [true, false]) {
   });
 }
 
-for (const paging of [true, false]) {
+for (const paging of [true]) {
   test(`following tasks opens the latest conversation after reload (paging ${paging})`, async () => {
     await withHistory({ on: paging, followsTask: true, pathname: '/detail/project-4/92', taskId: 92, rows: [session(1, { taskId: 91 }), session(2, { taskId: 92 })] }, async ({ history }) => {
       assert.equal(history().currentSession.id, id(1));
@@ -1352,29 +1315,7 @@ for (const paging of [true, false]) {
   });
 }
 
-test('a pending explicit ticket introduction cannot send into the previous legacy chat', async () => {
-  await withHistory({ on: false, followsTask: true, compose: true, pathname: '/detail/project-4/91', taskId: 91, boardMap: {}, rows: [session(1, { taskId: 91 })] }, async ({ history, resolver, setTask, setIntro, render, flush }) => {
-    setTask(92); setIntro({ taskId: 92, content: 'Created this ticket' }); await render();
-    assert.equal(history().currentSession, undefined);
-    assert.equal(await resolver().ensureSessionForCurrentBoard(), undefined);
-    await React.act(async () => { await history().startNewSession(); }); await flush();
-    assert.equal(history().currentSession.taskId, 92);
-    assert.equal((await resolver().ensureSessionForCurrentBoard()).id, history().currentSession.id);
-  });
-});
-
-test('leaving task detail restores legacy latest-chat selection', async () => {
-  const config = { on: false, followsTask: false, pathname: '/detail/project-4/91', taskId: 91, rows: [session(1, { taskId: 92 }), session(2, { taskId: 91 })] };
-  await withHistory(config, async ({ history, setTask, render }) => {
-    assert.equal(history().currentSession.id, id(2));
-    config.followsTask = true; await render();
-    setTask(undefined); await render();
-    assert.equal(history().currentSession.id, id(1));
-    assert.equal(history().sessions[0].id, id(1));
-  });
-});
-
-for (const paging of [true, false]) {
+for (const paging of [true]) {
   test(`following tasks leaves the first conversation explicit on an empty account (paging ${paging})`, async () => {
     await withHistory({ on: paging, followsTask: true, pathname: '/detail/project-4/91', taskId: 91, boardMap: {}, rows: [] }, async ({ history, resolver, requests }) => {
       assert.equal(history().currentSession, undefined);
@@ -1399,7 +1340,7 @@ for (const empty of [false, true]) {
   });
 }
 
-for (const paging of [true, false]) {
+for (const paging of [true]) {
   test(`returning to a pending ticket introduction restores its conversation (paging ${paging})`, async () => {
     const seen = [];
     await withHistory({ on: paging, followsTask: true, pendingFollowup: { taskId: 91 }, pathname: '/detail/project-4/91', taskId: 91, rows: [session(1, { taskId: 91 })], observe: (history, taskId) => seen.push([taskId, history.currentSession?.taskId]) }, async ({ history, setTask, render, flush }) => {

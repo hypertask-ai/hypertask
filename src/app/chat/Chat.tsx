@@ -9,7 +9,6 @@ import { MessageList } from "@/components/AI_CHAT/MessageList";
 import { WelcomeScreen } from "@/components/AI_CHAT/WelcomeScreen";
 import { useGetAllTeamsMinimal } from "@/hooks/MultiPages/useGetAllTeamsMinimal";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_6971_CHAT_HISTORY_PAGING_FLAG } from "@/lib/flags/keys";
 import { useAiChatContext, type ChatContextType } from "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context";
 import {
   buildFullScreenChatPath,
@@ -368,7 +367,6 @@ function CtrlTabSessionSwitch({
 
 export default function Chat({ initialSessionId }: ChatProps) {
   const sharedShortcutsEnabled = useFlag(HTPR_7766_CHAT_SHORTCUTS_FLAG);
-  const pagingRequested = useFlag(HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
   const historyEndRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -415,8 +413,8 @@ export default function Chat({ initialSessionId }: ChatProps) {
     editor,
   } = useAiChatContext();
   const [, setAiChatExplicitOpenAt] = useRecoilState(aiChatExplicitOpenAtAtom);
-  const paged = pagingRequested && sessionPagingEnabled;
-  const railSessions = pagingRequested && sessionPagingEnabled ? historySessions : sessions;
+  const paged = sessionPagingEnabled;
+  const railSessions = (sessionPagingEnabled) ? historySessions : sessions;
 
   useEffect(() => {
     if (paged) void refreshHistorySessions();
@@ -717,7 +715,7 @@ export default function Chat({ initialSessionId }: ChatProps) {
           }}
         >
           <div className="px-2">
-            {pagingRequested && sessionPagingEnabled && pagingError && (
+            {(sessionPagingEnabled) && pagingError && (
               <p role="alert" className="px-3 py-2 text-meta text-icon-dark-gray">
                 Couldn’t load older chats. Scroll to try again.
               </p>
@@ -730,7 +728,7 @@ export default function Chat({ initialSessionId }: ChatProps) {
               sessionSections
             )}
           </div>
-          {pagingRequested && sessionPagingEnabled && hasMoreSessions && <div ref={historyEndRef} className="h-1" aria-hidden />}
+          {(sessionPagingEnabled) && hasMoreSessions && <div ref={historyEndRef} className="h-1" aria-hidden />}
         </div>
         <FullScreenChatRailResizeHandle />
       </aside>

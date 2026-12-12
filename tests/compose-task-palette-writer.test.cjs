@@ -288,10 +288,7 @@ test('real task chat hook persists the Compose greeting once, scoped to the crea
       } };
       stub(require.resolve('@tanstack/react-query'), {
         useQueryClient: () => queryClient,
-        useInfiniteQuery: (options) => {
-          assert.equal(options.enabled, false, "legacy Compose does not request paged history");
-          return {};
-        },
+        useInfiniteQuery: () => ({}),
         useQuery: () => ({
           data: React.useSyncExternalStore((fn) => { subscribers.add(fn); return () => subscribers.delete(fn); }, () => data),
           isSuccess: true, isLoading: false, isFetching: false, isError: false,
@@ -299,6 +296,7 @@ test('real task chat hook persists the Compose greeting once, scoped to the crea
       });
       const persisted = [], sessionsCreated = [], modelCalls = [];
       global.fetch = (...args) => { modelCalls.push(args); throw new Error('No model request is allowed for the greeting'); };
+      source('src/hooks/MultiPages/AIChat/usePagedChatHistory.ts', { usePagedChatHistory: () => ({ pagingUnavailable: true }) });
       source('src/utils/api/ai_chat/index.ts', { AI_Chat_API: {
         createSessionNext: async (taskId) => { sessionsCreated.push(taskId); return { data: { success: true, session: taskSession } }; },
         addMessage: async (sessionId, message) => { persisted.push({ sessionId, message }); return { data: { message } }; },

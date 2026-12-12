@@ -11,7 +11,7 @@ import { useAiChatAttachments } from "./useAiChatAttachments";
 import { createAiChatSend } from "./aiChatSend";
 import { useAiChatPresentation } from "./useAiChatPresentation";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_6971_CHAT_HISTORY_PAGING_FLAG, HTPR_7978_AI_CHIP_EVENTS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7978_AI_CHIP_EVENTS_FLAG } from "@/lib/flags/keys";
 import { signalAiChip } from "@/lib/ai/chipEvents";
 
 import { useRecoilState } from "@/lib/state";
@@ -34,7 +34,6 @@ export function useAiChat(windowScope?: AiChatWindowScope) {
   const [editTaskId, setEditTaskId] = useRecoilState(aiChatEditTaskIdAtom);
   const [sendSettledVersion, setSendSettledVersion] = useState(0);
   const chipEventsEnabled = useFlag(HTPR_7978_AI_CHIP_EVENTS_FLAG);
-  const pagingRequested = useFlag(HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
   const {
   lastWorkspaceFocusRef, queryClient, currentUser, currentProject,
   showAiChatInterface, setShowAIChat, setAiChatAutoOpenSuppressed, setAiChatExplicitOpenAt, aiChatExplicitOpenAt,
@@ -76,7 +75,7 @@ export function useAiChat(windowScope?: AiChatWindowScope) {
   selectSession, startNewSession, showGeneralChat, deleteSession, fileUpload, handleSendMessageRef,
   removeQueuedMessage, drainQueuedMessage, billing, isApple, isByokBlocked,
   isDemo, chatRoute, ensureSessionForCurrentBoard,
-  } = useAiChatSessions(pagingRequested ? sessionContext : { ...sessionContext, sessionPagingEnabled: false });
+  } = useAiChatSessions(sessionContext);
   const {
   handleCancelStream, audioTiptapCallback, toggleRecording, processAttachments, buildGuestBoard,
   waitForChatSession,
@@ -95,7 +94,7 @@ export function useAiChat(windowScope?: AiChatWindowScope) {
   } = createAiChatSend({
     skillDraftsEnabled, parallelStreams, stopClosesStream: true, settleSendRef,
     ...({ initializeMissingSession: true }),
-    sessionPagingEnabled: pagingRequested && sessionPagingEnabled, getDisplayedSession, resolveHistorySession, sessionsRef,
+    sessionPagingEnabled: sessionPagingEnabled, getDisplayedSession, resolveHistorySession, sessionsRef,
     isByokBlocked, isTyping, editor, fileUpload, messageQueueRef, persistentQueue,
     setQueuedMessages, sendInFlightRef, surface, inViewObject, waitForChatSession,
     currentProject, buildGuestBoard, processAttachments, setIsTyping, addMessageToSessionQuery,

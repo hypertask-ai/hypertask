@@ -18,7 +18,7 @@
 
 ## Gotchas
 
-Never toggle flags or run reset transfers from QA. Flag owner UI matches not-found for outsiders.
+Never toggle flags or run reset transfers from QA. Flag owner UI matches not-found for outsiders. A demo visitor who logs into an existing account lands on an accessible board, while a new account keeps its adopted demo board (`src/utils/controllers/demo`; flag `htpr-7035-demo-login-own-board` retired in Bulk Sweep 29; always on).
 
 ### What proof to collect
 

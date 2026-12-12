@@ -214,7 +214,7 @@ function chat({ shared = false, paging = true, width = 1440, current = "today", 
   };
 }
 
-for (const paging of [false, true]) {
+for (const paging of [true]) {
   test(`${paging ? "paged" : "legacy"} rail order drives both directions, updates the address without navigating and keeps the caret in the composer`, () => {
     const view = chat({ paging });
     try {

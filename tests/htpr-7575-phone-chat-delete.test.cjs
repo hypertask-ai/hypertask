@@ -91,7 +91,7 @@ async function withHistory({ mobile = true, paging = false } = {}, run) {
   }
 }
 
-for (const paging of [false, true]) {
+for (const paging of [true]) {
   test(`phone history confirms the exact row without selecting it, paging ${paging}`, async () => {
     await withHistory({ paging }, async ({ container, click, render, titles, prompts, deleted, selected, confirm, remount }) => {
       const buttons = () => [...container.querySelectorAll('#ai-chat-session-history [aria-label="Delete chat"]')];

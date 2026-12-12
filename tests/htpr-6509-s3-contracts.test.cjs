@@ -297,6 +297,7 @@ async function loginRun(before, missing = false) {
     "@/lib/auth/requestBaseUrl": { getRequestBaseUrl: () => "https://fixture.invalid" },
     "@/lib/auth/session": { SESSION_COOKIE: "fixture-session", SESSION_TTL_SECONDS: 1, clearBetterAuthSessionCookies: () => {}, sessionCookieOptions: () => ({}), signSession: () => "synthetic-session" },
     "@/utils/controllers/demo/adoptGuestBoards": { adoptGuestBoards: async (...input) => { effects.push(["adopt", input]); } },
+    "@/utils/controllers/demo/resolveLoginBoard": { resolveLoginBoard: async () => undefined },
     "@/lib/auth/slimUserCookie": { slimUserForCookie: (user) => ({ id: user.id }) },
     "@/lib/auth/themeCookie": { seedResponseThemeCookie: () => {} },
     "@/lib/onboarding/emails/welcome": { maybeSendWelcomeEmail: async () => "flag_off" },

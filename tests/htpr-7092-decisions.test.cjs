@@ -39,14 +39,6 @@ const { getFilteredSections } = jiti(path.join(root, "src/utils/helperFunctions/
 
 const at = (hoursAgo) => new Date(Date.now() - hoursAgo * 3600_000);
 
-test("flag file registers htpr-7092-decisions as Owner + QA", () => {
-  const def = loadTsModule("src/lib/flags/definitions/htpr-7092-decisions.ts");
-  assert.equal(def.HTPR_7092_DECISIONS_FLAG, FLAG);
-  assert.equal(def.default.key, FLAG);
-  assert.equal(def.default.defaultMode, "OWNER_AND_QA");
-  assert.equal(def.default.kind, "feature");
-});
-
 test("Question detection accepts bold and plain Question: only at the start", () => {
   assert.equal(isQuestionComment("<p><strong>Question:</strong> ship it?</p>"), true);
   assert.equal(isQuestionComment("Question: ship it?"), true);
@@ -95,7 +87,7 @@ test("Decisions split lists only marked rows and sits right after Important", ()
   assert.ok(result.data[important.idx].includes(0));
 });
 
-test("flag off: no marked rows means no Decisions tab", () => {
+test("no marked rows means no Decisions tab", () => {
   const result = getInboxTabs([row(1, 101), row(2, 102)], [], true, Date.now());
   assert.equal(names(result).includes("Decisions"), false);
 });
@@ -144,8 +136,8 @@ test("Decisions is a built-in view available on every board", () => {
   assert.equal(builtin.isBuiltinViewId("builtin:decisions"), true);
 });
 
-test("flag off hides the board view: the view list drops it unless the flag is on", () => {
-  const loadViews = (decisionsEnabled) =>
+test("the board view list always includes Decisions", () => {
+  const loadViews = () =>
     loadModule("src/hooks/Homepage/Views/useOrderedViews.ts", {
       react: { useMemo: (fn) => fn(), useEffect: () => {} },
       "@/lib/state": { useRecoilValue: () => ({}), useSetRecoilState: () => () => {} },
@@ -159,7 +151,7 @@ test("flag off hides the board view: the view list drops it unless the flag is o
         savedBoardLayoutToClient: () => null,
         replaceProjectSurface: () => {},
       },
-      "@/hooks/useFlag": { useFlag: (key) => key === FLAG && decisionsEnabled, useFlagLoaded: () => true },
+      "@/hooks/useFlag": { useFlag: () => true, useFlagLoaded: () => true },
       "@/lib/flags/keys": { HTPR_7092_DECISIONS_FLAG: FLAG },
     }).default;
   const project = {
@@ -169,10 +161,8 @@ test("flag off hides the board view: the view list drops it unless the flag is o
     project_view: { default_view_id: "home", allViews: [{ id: "home", title: "Home" }], user_project_views: [] },
   };
   const ids = (views) => views.map((view) => view.id);
-  const on = ids(loadViews(true)(project));
-  const off = ids(loadViews(false)(project));
-  assert.ok(on.includes("builtin:decisions"));
-  assert.deepEqual(off, on.filter((id) => id !== "builtin:decisions"));
+  const views = ids(loadViews()(project));
+  assert.ok(views.includes("builtin:decisions"));
 });
 
 const loadServer = (enabled, db) =>
@@ -182,18 +172,7 @@ const loadServer = (enabled, db) =>
     "@/lib/flags/keys": { HTPR_7092_DECISIONS_FLAG: FLAG },
   }).getDecisionComments;
 
-test("server: flag off returns no decisions and runs no query", async () => {
-  let queries = 0;
-  const db = {
-    notification: { findMany: async () => { queries++; return []; } },
-    comment: { findMany: async () => { queries++; return []; } },
-  };
-  const ids = await loadServer(false, db)(6, {});
-  assert.equal(ids.size, 0);
-  assert.equal(queries, 0);
-});
-
-test("server: flag on returns unanswered Question tasks with three queries", async () => {
+test("server: returns unanswered Question tasks with three queries", async () => {
   const calls = [];
   const db = {
     notification: {
@@ -217,7 +196,7 @@ test("server: flag on returns unanswered Question tasks with three queries", asy
   assert.deepEqual(calls, [["notification", "Mentioned"], ["comment", 6], ["comment", undefined]]);
 });
 
-test("wrapper: flag off or no pending Question returns the original response unchanged", async () => {
+test("wrapper: no pending Question returns the original response unchanged", async () => {
   const original = { status: 200, json: { notifications: [{ id: "1", taskId: 5 }], structuredData: { tabs: [], data: [] } } };
   const run = async (ids) => {
     const mod = loadTsModule("src/utils/controllers/notifications/getAllWithDecisions.ts", {

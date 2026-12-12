@@ -4,14 +4,11 @@ import { IProject } from '@/models/model'
 import { optimisticViewTabsOrderAtom, viewTabsOrderAtom } from '@/store'
 import { saveViewOrder } from '@/utils/api/viewOrder'
 import { asViewOrder, sortViewsByOrder } from '@/utils/helperFunctions/Views/ViewOrderHelperFunctions'
-import { BUILTIN_VIEWS, BUILTIN_VIEW_IDS, buildBuiltinViewContext, type BoardView } from '@/lib/constants/builtinViews'
-import { useFlag } from '@/hooks/useFlag'
-import { HTPR_7092_DECISIONS_FLAG } from '@/lib/flags/keys'
+import { BUILTIN_VIEWS, buildBuiltinViewContext, type BoardView } from '@/lib/constants/builtinViews'
 
 const localOrderMigrations = new Set<number>()
 
 const useOrderedViews = (project: IProject | null): BoardView[] => {
-  const decisionsEnabled = useFlag(HTPR_7092_DECISIONS_FLAG)
   const viewOrder = useRecoilValue(viewTabsOrderAtom)
   const optimisticViewOrder = useRecoilValue(optimisticViewTabsOrderAtom)
   const defaultViewId = project?.project_view?.default_view_id
@@ -54,11 +51,7 @@ const useOrderedViews = (project: IProject | null): BoardView[] => {
     ]
     return sortViewsByOrder(views, effectiveOrder, defaultViewId)
   }, [project, defaultViewId, unsavedViewId, effectiveOrder])
-  const viewsWithoutDecisions = useMemo(
-    () => availableViews.filter((view) => view.id !== BUILTIN_VIEW_IDS.decisions),
-    [availableViews],
-  )
-  return decisionsEnabled ? availableViews : viewsWithoutDecisions
+  return availableViews
 }
 
 export default useOrderedViews

@@ -35,6 +35,10 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-6971-chat-history-paging",
+  "htpr-7035-demo-login-own-board",
+  "htpr-7092-decisions",
+  "htpr-8994-clear-waiting-agent",
   "htpr-7514-inline-agent-images", "htpr-7686-free-plan-limits", "htpr-7518-agent-sidebar-chats", "htpr-7689-prompt-caching",
   "htpr-7324-plan-ai-caps", "htpr-7627-ticket-first-screen", "htpr-9021-no-empty-chats", "htpr-9046-jev-duplicate-hint",
   "htpr-7032-email-expiry-copy", "htpr-7530-keep-ai-chat-closed", "htpr-7650-ai-chat-open-switches", "htpr-7859-remove-image-generation",
