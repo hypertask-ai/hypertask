@@ -24,7 +24,7 @@ function renderRail({ wide = false, apple = false, graphite2 = false, inboxRowFi
     "@/lib/constants": { __esModule: true, default: { timersRoute: "/time" } },
     "@/lib/contexts/deviceContext": { useDeviceContext: () => apple },
     "@/components/ProviderGlobal/useGlobalUIState": { useGlobalUIState: () => ({ toggleLeftSidebar: () => navigation.push("boards"), toggleAIChatInterface: () => navigation.push("chat") }) },
-    "@/components/Common/Tooltip": { __esModule: true, default: ({ text, keyCombination }) => React.createElement("span", { "data-tooltip": text }, keyCombination.join("+")) },
+    "@/components/Common/Tooltip": { __esModule: true, default: ({ text, keyCombination }) => React.createElement("span", { "data-tooltip": text }, (keyCombination ?? []).join("+")) },
     "./SearchFilterIcon": { __esModule: true, default: () => null },
     "@/store": { appShellRailExpandedAtom: "expanded", boardLayoutAtom: "layout", showCommandsAtom: "commands", showGuestLoginAtom: "login" },
     "@/lib/state": {
