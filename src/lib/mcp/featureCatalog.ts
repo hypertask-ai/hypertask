@@ -10,11 +10,14 @@ const CORE_DESTINATIONS = [
   { key: 'core-reports', name: 'Reports', url: 'https://app.hypertask.ai/report', description: 'View and manage your reports.' },
 ]
 
+const CORE_NAMES = new Set(CORE_DESTINATIONS.map(({ name }) => name.toLowerCase()))
+
 export async function getFeatureCatalog(userId: number) {
   const availability = await featureFlagsForUser(userId)
   const features = FEATURE_FLAG_DEFINITIONS.flatMap(({ key, kind, description, shippedOn }) => {
-    if (kind !== 'feature' || !availability[key] || key === 'htpr-7092-decisions') return []
-    return [{ key, name: key.replace(/^htpr-\d+-/, '').replace(/-/g, ' '), description, shippedOn, available: true as const }]
+    const name = key.replace(/^htpr-\d+-/, '').replace(/-/g, ' ')
+    if (kind !== 'feature' || !availability[key] || CORE_NAMES.has(name)) return []
+    return [{ key, name, description, shippedOn, available: true as const }]
   })
   return [
     ...features,
