@@ -7,8 +7,6 @@ import { buildFieldError } from "@/lib/mcp/fieldError";
 import { parseContractFieldsInput, type ContractFieldUpdates } from "@/lib/mcp/tasks/contractFields";
 import { hasSingleTaskUpdate } from "@/lib/mcp/tasks/updateFields";
 import { parseGithubPullRequestUrl } from "@/lib/pullRequests/githubPullRequests";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9365_REMOVE_AGENTS_FLAG } from "@/lib/flags/definitions/htpr-9365-remove-agents";
 import type { UpdateTaskBody } from './types';
 
 export async function validateTaskUpdateFields(requestBody: UpdateTaskBody, dryRun: boolean, userId?: number) {
@@ -71,11 +69,10 @@ export async function validateTaskUpdateFields(requestBody: UpdateTaskBody, dryR
     
     let removeAgentRefs: string[] | undefined;
     if (requestBody.remove_agents !== undefined) {
-        const enabled = await isFeatureEnabled(HTPR_9365_REMOVE_AGENTS_FLAG, userId ?? 0);
         const parsed = z.array(z.string().trim().min(1).max(120)).min(1).max(20).safeParse(requestBody.remove_agents);
-        if (userId === undefined || !enabled || !parsed.success) {
+        if (userId === undefined || !parsed.success) {
             return NextResponse.json({
-                ...buildFieldError('invalid_field', 'remove_agents', userId !== undefined && enabled
+                ...buildFieldError('invalid_field', 'remove_agents', userId !== undefined
                     ? 'remove_agents must be a list of 1-20 agent ids or display names'
                     : 'remove_agents is not available yet'),
                 ...(dryRun && { valid: false }),

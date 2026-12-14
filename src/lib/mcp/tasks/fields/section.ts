@@ -1,7 +1,5 @@
 import { toErrorMessage } from "@/lib/api/errorMessage";
 import { RefusalError } from '@/lib/api/refusal';
-import { isFeatureEnabled } from '@/lib/flags';
-import { HTPR_9050_SECTION_COLUMNS_FLAG } from '@/lib/flags/definitions/htpr-9050-section-columns';
 import { boardColumnsLine, visibleBoardColumns } from '@/lib/mcp/boards/sectionLookup';
 import type { TaskUpdateFieldContext, TaskUpdateTarget } from './types';
 
@@ -15,9 +13,7 @@ function columnLine(context: TaskUpdateFieldContext, projectId: number): Promise
     }
     const cached = lines.get(projectId);
     if (cached) return cached;
-    const line = isFeatureEnabled(HTPR_9050_SECTION_COLUMNS_FLAG, context.user.id).then(
-        async (enabled) => enabled ? boardColumnsLine(await visibleBoardColumns(projectId)) : ''
-    );
+    const line = visibleBoardColumns(projectId).then(boardColumnsLine);
     lines.set(projectId, line);
     return line;
 }

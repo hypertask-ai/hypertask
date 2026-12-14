@@ -35,6 +35,8 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-9050-section-columns",
+  "htpr-9365-remove-agents",
   "htpr-6971-chat-history-paging",
   "htpr-7035-demo-login-own-board",
   "htpr-7092-decisions",

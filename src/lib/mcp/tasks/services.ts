@@ -1,5 +1,4 @@
 import { forwardedRefusal, RefusalError, ServerError } from '@/lib/api/refusal'
-import { isFeatureEnabled } from '@/lib/flags'
 import { waitUntil } from '@vercel/functions';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
@@ -11,7 +10,6 @@ import { archivedBoardTicketRefusal } from '@/utils/controllers/projects/archive
 import { taskDetailInclude } from './mappers';
 import { unresolvedLabelMessage } from '@/lib/mcp/labelMessages';
 import { sectionRefusal } from '@/lib/mcp/boards/sectionLookup';
-import { HTPR_9050_SECTION_COLUMNS_FLAG } from '@/lib/flags/definitions/htpr-9050-section-columns';
 import { PriorityConstants, EstimateConstants } from '@/lib/constants/constants';
 import createLabelActivity from '@/utils/controllers/activities/createLabelActivity';
 import {
@@ -159,7 +157,7 @@ export async function getSectionForTask(
         });
 
         if (!section) {
-            const listColumns = userId !== undefined && await isFeatureEnabled(HTPR_9050_SECTION_COLUMNS_FLAG, userId);
+            const listColumns = userId !== undefined;
             return {
                 section: null,
                 error: { status: 404, message: await sectionRefusal(projectId, sectionId, listColumns) }
