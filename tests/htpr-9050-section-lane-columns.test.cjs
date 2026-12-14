@@ -25,10 +25,9 @@ function loadLookup(columns, seen = []) {
   });
 }
 
-function loadUpdate(sectionLookup, flagOn) {
+function loadUpdate(sectionLookup) {
   return load('src/lib/mcp/tasks/fields/section.ts', {
     '@/lib/api/errorMessage': load('src/lib/api/errorMessage.ts', {}),
-    '@/lib/flags': { isFeatureEnabled: async () => flagOn },
     '@/lib/mcp/boards/sectionLookup': sectionLookup,
   });
 }
@@ -92,7 +91,7 @@ test('the column list comes from the board that was asked about, never a fixed l
 });
 
 test('the task update refusal names the task board columns', async () => {
-  const { updateTaskSection } = loadUpdate(loadLookup(boardColumns), true);
+  const { updateTaskSection } = loadUpdate(loadLookup(boardColumns));
   await assert.rejects(() => updateTaskSection(updateContext(), task), (error) => {
     assert.equal(error.refusal.status, 400);
     assert.equal(error.refusal.reason, 'invalid_field');
@@ -104,26 +103,15 @@ test('the task update refusal names the task board columns', async () => {
 
 test('a bulk update asks for one board list, not one per ticket', async () => {
   const seen = [];
-  const { updateTaskSection } = loadUpdate(loadLookup(boardColumns, seen), true);
+  const { updateTaskSection } = loadUpdate(loadLookup(boardColumns, seen));
   const context = updateContext();
   await Promise.all([1, 2, 3, 4, 5].map((id) => updateTaskSection(context, { ...task, id }).catch(() => {})));
   assert.equal(seen.length, 1);
 });
 
-test('flag off keeps the bare update refusal agents saw before', async () => {
-  const { updateTaskSection } = loadUpdate(loadLookup(boardColumns), false);
-  await assert.rejects(() => updateTaskSection(updateContext(), task), (error) => {
-    assert.equal(
-      error.message,
-      'sectionId does not match a column. Pass a column id from the task\'s own board.',
-    );
-    return true;
-  });
-});
-
 test('a valid column still moves the task without loading refusal hints', async (t) => {
   const seen = [];
-  const { updateTaskSection } = loadUpdate(loadLookup(boardColumns, seen), true);
+  const { updateTaskSection } = loadUpdate(loadLookup(boardColumns, seen));
   const context = updateContext();
   context.sectionInfo = { projectId: 15, section_title: 'In Review' };
   context.requestBody.sectionId = 43;
@@ -142,11 +130,4 @@ test('a valid column still moves the task without loading refusal hints', async 
   assert.equal(requests[0].body.sectionId, 43);
   assert.equal(requests[0].body.section_title, 'In Review');
   assert.equal(seen.length, 0);
-});
-
-test('the flag ships for everyone as a bugfix', () => {
-  const definition = load('src/lib/flags/definitions/htpr-9050-section-columns.ts', {});
-  assert.equal(definition.HTPR_9050_SECTION_COLUMNS_FLAG, 'htpr-9050-section-columns');
-  assert.equal(definition.default.kind, 'bugfix');
-  assert.equal(definition.default.defaultMode, 'EVERYONE');
 });

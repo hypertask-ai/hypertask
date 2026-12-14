@@ -153,14 +153,13 @@ test('allowed ids, names, retries and mixed updates preserve unrelated agents an
     ])
   }
 })
-test('inaccessible board, archived task and disabled flag refuse without writes', async () => {
+test('inaccessible board and archived task refuse without writes', async () => {
   for (const [extra, status] of [
     [{ accessible: false }, 404],
     [{ tasks: [{ id: 101, projectId: 15, status: 'Archive' }] }, 409],
-    [{ flagMode: { mode: 'OFF' } }, 400],
   ]) {
     await refuses({}, extra, status)
-    if (status !== 400) assert.deepEqual(state.scopes[0], { scope: [6, 'lead', null] })
+    assert.deepEqual(state.scopes[0], { scope: [6, 'lead', null] })
   }
 })
 test('invalid remove_agents lists refuse without writes', async () => {
