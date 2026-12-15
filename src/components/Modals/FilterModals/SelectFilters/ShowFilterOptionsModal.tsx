@@ -16,7 +16,8 @@ import {
 import { ModalBody } from "reactstrap";
 import useHandleMouseGlobal from "@/hooks/General/useHandleMouse";
 import { useRecoilValue } from "@/lib/state";
-import { currentUserAtom } from "@/store";
+import { currentProjectAtom, currentUserAtom } from "@/store";
+import { notStaleFilterHint } from "@/lib/staleness";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { formatDateDisplay } from "@/utils/helperFunctions/Views/FilterHelperFunctions";
 import { useFilterView } from "@/hooks/MultiPages/Filters/useFilterView";
@@ -35,6 +36,7 @@ const ShowFilterOptions: React.FC<IFilterModalProps & { extraFilters?: React.Rea
     filteredCommands,
     activeFilters,
   } = useFilterView(view);
+  const currentProject = useRecoilValue(currentProjectAtom);
   const { handleMouseEnter, handleMouseLeave, handleMouseMove, elRef } =
     useHandleMouseGlobal({ setSelectedIndex });
 
@@ -94,8 +96,14 @@ const ShowFilterOptions: React.FC<IFilterModalProps & { extraFilters?: React.Rea
                 index={index}
                 commandRef={elRef}
                 isSelected={selectedIndex === index}
+                className={filter.key === "NotStale" ? "h-auto py-1.5" : undefined}
               >
-                <FilterCommandRowEl el={filter} activeFilters={activeFilters} view={view} />
+                <FilterCommandRowEl
+                  el={filter}
+                  activeFilters={activeFilters}
+                  view={view}
+                  warnDays={currentProject?.staleWarnDays}
+                />
               </ModalRowElementContainer>
             );
           })}
@@ -129,10 +137,11 @@ export const ToggleFilterType = ({
   );
 };
 
-const FilterCommandRowEl: React.FC<IFilterCommandRowEl & { view: "Kanban" | "Calendar" | "MyTasks" }> = ({
+const FilterCommandRowEl: React.FC<IFilterCommandRowEl & { view: "Kanban" | "Calendar" | "MyTasks"; warnDays?: number | null }> = ({
   el,
   activeFilters,
   view,
+  warnDays,
 }) => {
   const currentlyActive = activeFilters.addedFilters.find(
     (filter) => filter.type === el.type
@@ -140,7 +149,14 @@ const FilterCommandRowEl: React.FC<IFilterCommandRowEl & { view: "Kanban" | "Cal
 
   return (
     <>
-      <span>{el.name}</span>
+      <span className="flex min-w-0 flex-col">
+        <span>{el.name}</span>
+        {el.key === "NotStale" && (
+          <span className="text-micro font-normal text-muted-foreground">
+            {notStaleFilterHint(warnDays)}
+          </span>
+        )}
+      </span>
 
       {currentlyActive && (view === "Kanban" || view === "MyTasks") && (
         <RenderActiveFilters elKey={el.key} currentlyActive={currentlyActive} />
