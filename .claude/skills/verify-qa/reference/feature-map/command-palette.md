@@ -29,6 +29,7 @@
 - `ctrlk-no-footer` Search and New Task hide the shortcut hint row and the version line. The build id stays on the window as a hidden attribute.
 - `ctrlk-filled-search` The search box uses the same fill as the New Task box and drops the lines above and below it.
 - `ctrlk-neutral-chrome` The Command menu's New badge and the Search Ask AI row label use neutral theme tokens, never purple. The palette frame and the phone comment box use 4px corners. The palette list and the phone sheet contain their own scroll, so the page behind does not move. Code: `src/components/Modals/commands/HTC/`, `src/components/commandModalPanels2.tsx`, `src/components/Modals/Sheets/MobileBottomSheet.tsx`, `src/app/search/SearchChipsInput.tsx`.
+- `desktop-command-center-button` The desktop command center entry and the floating action buttons have accessible names, and the command center quick tip is a button (`src/components/Global/BottomSettings_QuickTips.tsx`).
 
 ### Instant row highlight
 
