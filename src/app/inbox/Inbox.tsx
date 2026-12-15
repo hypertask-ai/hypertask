@@ -359,7 +359,7 @@ const Inbox = ({
           .reduce((acc: INotification[], curr) => { if (!acc.some((item) => item.id === curr.id)) acc.push(curr); return acc; }, []) ?? []}
       >
         <div
-          className={`flex items-center justify-center flex-col w-full min-h-fit transition-all duration-200 ease-in-out ${appShellRailOn ? "pl-[var(--app-shell-rail-w,48px)] " : ""}${
+          className={`flex items-center justify-center flex-col w-full min-h-fit transition-all duration-200 ease-in-out ${appShellRailOn ? "md:pl-[var(--app-shell-rail-w,48px)] " : ""}${
             isInboxZero ? "bg-transparent" : "bg-taskDetailPage"
           }`}
         >

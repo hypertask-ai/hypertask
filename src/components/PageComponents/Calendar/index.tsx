@@ -62,7 +62,7 @@ export function CalendarLoadingShell({ currentUser }: { currentUser: IUser }) {
         <AppShellRail variant="global" currentUser={currentUser} />
       )}
       <div
-        className={cn(appShellRailOn && "pl-[var(--app-shell-rail-w,48px)]")}
+        className={cn(appShellRailOn && "md:pl-[var(--app-shell-rail-w,48px)]")}
         aria-busy="true"
       >
         <p className="px-6 py-4 text-content text-muted-foreground">Loading calendar…</p>
@@ -388,7 +388,7 @@ const CalenderView = ({ currentUser }: { currentUser: IUser }) => {
         <main
           className={cn(
             "flex min-h-[60vh] flex-1 items-center justify-center px-6",
-            appShellRailOn && "pl-[calc(var(--app-shell-rail-w,48px)+1.5rem)]",
+            appShellRailOn && "md:pl-[calc(var(--app-shell-rail-w,48px)+1.5rem)]",
           )}
           role="alert"
         >
@@ -411,7 +411,7 @@ const CalenderView = ({ currentUser }: { currentUser: IUser }) => {
       ) : isMbl ? (
         <MobileCalendar />
       ) : appShellRailOn ? (
-        <div className="pl-[var(--app-shell-rail-w,48px)]"><Calendar /></div>
+        <div className="md:pl-[var(--app-shell-rail-w,48px)]"><Calendar /></div>
       ) : (
         <Calendar />
       )}

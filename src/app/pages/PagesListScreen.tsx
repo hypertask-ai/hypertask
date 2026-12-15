@@ -101,7 +101,7 @@ export default function PagesListScreen({ currentUser }: { currentUser: IUser })
           onSelect={(option) => { if (typeof option.id === "number") void createPage(option.id); }}
         />
       )}
-      <main className={railOn ? "pl-[var(--app-shell-rail-w,48px)]" : ""} aria-label="Pages">
+      <main className={railOn ? "md:pl-[var(--app-shell-rail-w,48px)]" : ""} aria-label="Pages">
         <div className="flex min-h-screen w-full justify-center bg-pageBackground text-white-black">
           <div className="mx-auto flex min-h-screen w-full max-w-[1440px] flex-col items-start gap-4 bg-containerBackground px-4 pb-24 pt-24 md:px-8 lg:px-16 lg:pt-9">
             <div className={`flex w-full items-center justify-between gap-3 ${stableLayout ? "flex-nowrap" : "flex-wrap"}`}>

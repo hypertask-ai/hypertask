@@ -539,7 +539,7 @@ const AllTasks = ({ _allData, tabs, currentUser, dateRange }: IProps) => {
   return (
     <>
       {appShellRailOn && <AppShellRail variant="global" currentUser={currentUser} />}
-      {appShellRailOn ? <div className="pl-[var(--app-shell-rail-w,48px)]">{content}</div> : content}
+      {appShellRailOn ? <div className="md:pl-[var(--app-shell-rail-w,48px)]">{content}</div> : content}
       <BackButton left={appShellRailOn ? 56 : undefined} />
       {showCommands.show && <HypertasksCommands />}
     </>

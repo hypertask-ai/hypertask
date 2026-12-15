@@ -141,7 +141,7 @@ const Starred = (props: IProp) => {
   return (
     <>
       {appShellRailOn && <AppShellRail variant="global" currentUser={currentUser} />}
-      {appShellRailOn ? <div className="pl-[var(--app-shell-rail-w,48px)]">{content}</div> : content}
+      {appShellRailOn ? <div className="md:pl-[var(--app-shell-rail-w,48px)]">{content}</div> : content}
       <div
         onClick={() => router.back()}
         className="bg-back-button hidden md:flex fixed z-menu top-10 w-10 h-10 rounded-full [.ht-square-corners_&]:rounded-[4px] items-center justify-center cursor-pointer"

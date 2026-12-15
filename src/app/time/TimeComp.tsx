@@ -916,7 +916,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
       )}
       <div
         className={
-          appShellRailOn && currentUser ? "pl-[var(--app-shell-rail-w,48px)]" : ""
+          appShellRailOn && currentUser ? "md:pl-[var(--app-shell-rail-w,48px)]" : ""
         }
       >
       <main

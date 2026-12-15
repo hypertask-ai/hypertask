@@ -466,6 +466,8 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
   few seconds after they appear and check they are still there.
 - Queued AI chat sends in `src/hooks/MultiPages/AIChat/aiChatSend.ts` and `src/lib/aiChat/sessionMessageQueue.ts` isolate attachment preparation per session and clear the composer atomically on persist before releasing the preparing guard.
 
+Narrow windows (HTPR-9892): `AI_Chat_Closed_Layout.tsx` adds `mobile-tab-bar-content max-md:pt-[var(--mobile-top-bar-h)]` and `max-md:pb-[var(--mobile-dock-h,64px)]` for signed-in shell routes on every device, so the phone insets exist from the server render. The phone top bar and dock still mount only when the window is phone width.
+
 ### What proof to collect
 
 For code readability (https://app.hypertask.ai/detail/project-15/7782), request

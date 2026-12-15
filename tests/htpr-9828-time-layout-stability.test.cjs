@@ -103,7 +103,7 @@ test("the server hands the signed-in user and the first canViewOthers answer to 
   assert.deepEqual(off.rendered.props, { initialUser: null, initialCanViewOthers: false });
   assert.deepEqual(off.scopes, []);
   assert.match(timeComp, /const currentUser = useCurrentUser\(\) \?\? initialUser;/);
-  assert.match(timeComp, /appShellRailOn && currentUser \? "pl-\[var\(--app-shell-rail-w,48px\)\]"/);
+  assert.match(timeComp, /appShellRailOn && currentUser \? "md:pl-\[var\(--app-shell-rail-w,48px\)\]"/);
 });
 
 test("a scope change empties the report instead of leaving the last team's rows actionable", () => {

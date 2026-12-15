@@ -1114,7 +1114,7 @@ const boardTabCounts = useMemo(() => {
       )}
       {appShellRailOn ? (
         <div
-          className="ml-[var(--app-shell-rail-w,48px)] w-[calc(100%-var(--app-shell-rail-w,48px))]"
+          className="md:ml-[var(--app-shell-rail-w,48px)] md:w-[calc(100%-var(--app-shell-rail-w,48px))]"
         >
           {content}
         </div>
