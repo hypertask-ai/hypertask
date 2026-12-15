@@ -14,10 +14,10 @@ function TooltipStub({ text, keyCombination }) {
   return React.createElement("span", { "data-test-tooltip": "true" }, `${text}:${keyCombination.join("+")}`);
 }
 
-async function withButton(enabled, run) {
+async function withButton(enabled, run, { scrollerCount = 1, lastGPress } = {}) {
   const resolved = await stubFlags({ [FLAG]: enabled }).isFeatureEnabled(FLAG, 985);
   const dom = new JSDOM(
-    '<!doctype html><html><body><div id="root"></div><div id="scroller" style="height:200px;overflow:auto"></div></body></html>',
+    '<!doctype html><html><body><div id="root"></div></body></html>',
     { url: "https://app.hypertask.ai/detail/project-15/1", pretendToBeVisual: true },
   );
   const previous = {
@@ -28,12 +28,20 @@ async function withButton(enabled, run) {
   global.window = dom.window;
   global.document = dom.window.document;
   global.IS_REACT_ACT_ENVIRONMENT = true;
-  const scroller = dom.window.document.getElementById("scroller");
-  const scrollCalls = [];
-  scroller.scrollTo = (options) => {
-    scrollCalls.push(options);
-    scroller.scrollTop = options.top;
-  };
+  const scrollers = Array.from({ length: scrollerCount }, () => {
+    const element = dom.window.document.createElement("div");
+    dom.window.document.body.append(element);
+    return element;
+  });
+  const scrollCallsList = scrollers.map(() => []);
+  scrollers.forEach((element, index) => {
+    element.scrollTo = (options) => {
+      scrollCallsList[index].push(options);
+      element.scrollTop = options.top;
+    };
+  });
+  const scroller = scrollers[0];
+  const scrollCalls = scrollCallsList[0];
   dom.window.scrollTo = (options) => scrollCalls.push(options);
   dom.window.matchMedia = (query) => ({
     matches: false,
@@ -56,9 +64,11 @@ async function withButton(enabled, run) {
   }).default;
   try {
     await act(async () => {
-      root.render(React.createElement(JumpToTopButton, { scrollElementRef: { current: scroller } }));
+      root.render(React.createElement(React.Fragment, null, scrollers.map((element, index) =>
+        React.createElement(JumpToTopButton, { key: index, scrollElementRef: { current: element }, lastGPress }),
+      )));
     });
-    await run({ dom, scroller, scrollCalls });
+    await run({ dom, scroller, scrollers, scrollCalls, scrollCallsList });
   } finally {
     await act(async () => root.unmount());
     dom.window.close();
@@ -77,7 +87,11 @@ function scrollTo(dom, scroller, top) {
 }
 
 function pressG(dom, target) {
-  target.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "g", bubbles: true, cancelable: true }));
+  target.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "g", code: "KeyG", keyCode: 71, bubbles: true, cancelable: true }));
+}
+
+function pressC(dom, target) {
+  target.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "c", code: "KeyC", keyCode: 67, bubbles: true, cancelable: true }));
 }
 
 test("jump-to-top flag is registered as an Owner and QA feature", async () => {
@@ -129,6 +143,61 @@ test("flag on ignores gg while typing in an input or contentEditable", async () 
     }
     assert.deepEqual(scrollCalls, []);
   });
+});
+
+test("gg scrolls only the topmost mounted button and ignores an open dialog", async () => {
+  await withButton(true, async ({ dom, scrollers, scrollCallsList }) => {
+    await act(async () => scrollers.forEach((scroller) => scrollTo(dom, scroller, 500)));
+    pressG(dom, dom.window.document.body);
+    pressG(dom, dom.window.document.body);
+    assert.deepEqual(scrollCallsList[0], []);
+    assert.deepEqual(scrollCallsList[1], [{ top: 0, behavior: "smooth" }]);
+    await act(async () => scrollers.forEach((scroller) => scrollTo(dom, scroller, 500)));
+    const dialog = dom.window.document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    dom.window.document.body.append(dialog);
+    scrollCallsList.forEach((calls) => calls.length = 0);
+    pressG(dom, dom.window.document.body);
+    pressG(dom, dom.window.document.body);
+    assert.deepEqual(scrollCallsList, [[], []]);
+  }, { scrollerCount: 2 });
+});
+
+test("gg clears the shared G sequence so a following c does not open Calendar", async () => {
+  const lastGPress = { current: null };
+  const navigations = [];
+  const { gPressHandler } = loadModule("src/app/detail/[...slug]/useTaskDetailNavigationActions.tsx", {
+    "@/lib/taskDetailReads": {},
+    "@/lib/api/typedClient": {},
+    "@/models/model": {},
+    "react-hot-toast": { default: {} },
+    "@/lib/constants/TaskDetail": { descriptionContainerId: "description" },
+    "@/lib/constants": { default: { gThenKeyDelay: 20 } },
+  }).useTaskDetailNavigationActions(() => ({ lastGPress, navigate: (name) => navigations.push(name), focusOn: () => {}, scrollVirtualize: () => {} }));
+  const { taskDetailEditingKeymap } = loadModule("src/app/detail/[...slug]/taskDetailEditingKeymap.ts", {
+    "@/lib/constants": { default: { gThenKeyDelay: 20 } },
+  });
+  await withButton(true, async ({ dom, scroller, scrollCalls }) => {
+    const context = {
+      lastGPress, gPressHandler, navigate: (name) => navigations.push(name),
+      currentTask: { id: 1, sectionId: 1, section: "Todo" }, toggleCreateTaskGlobally: () => {},
+    };
+    dom.window.document.addEventListener("keydown", (event) => {
+      for (const action of taskDetailEditingKeymap(context, event, false)) {
+        if (!action.matches()) continue;
+        const result = action.run();
+        if (result?.stop) return;
+      }
+    });
+    await act(async () => scrollTo(dom, scroller, 500));
+    pressG(dom, dom.window.document.body);
+    assert.notEqual(lastGPress.current, null);
+    pressG(dom, dom.window.document.body);
+    assert.deepEqual(scrollCalls.at(-1), { top: 0, behavior: "smooth" });
+    assert.equal(lastGPress.current, null);
+    pressC(dom, dom.window.document.body);
+    assert.deepEqual(navigations, []);
+  }, { lastGPress });
 });
 
 test("flag off renders nothing and ignores gg", async () => {

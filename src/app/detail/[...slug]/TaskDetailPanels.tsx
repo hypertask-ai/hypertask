@@ -229,7 +229,7 @@ export function TaskDetailPanels(context: TaskDetailContext) {
         </DescriptionAndCommentsProvider>
       </>
 
-      {jumpToTopEnabled ? <JumpToTopButton scrollElementRef={scrollElementRef} /> : null}
+      {jumpToTopEnabled ? <JumpToTopButton scrollElementRef={scrollElementRef} lastGPress={context.lastGPress} /> : null}
 
       {showTaskDeleteModal && (
         <ConfirmTaskDelete

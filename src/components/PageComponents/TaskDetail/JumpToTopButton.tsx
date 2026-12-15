@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { ArrowUp } from "lucide-react";
 import Tooltip from "@/components/Common/Tooltip";
@@ -35,9 +35,17 @@ function isTypingTarget(target: EventTarget | null) {
   return isTypingElement(target) || isTypingElement(document.activeElement);
 }
 
-const JumpToTopButton = ({ scrollElementRef }: { scrollElementRef?: RefObject<HTMLDivElement | null> }) => {
+const mountedInstances: symbol[] = [];
+
+type JumpToTopButtonProps = {
+  scrollElementRef?: RefObject<HTMLDivElement | null>;
+  lastGPress?: RefObject<number | null>;
+};
+
+const JumpToTopButton = ({ scrollElementRef, lastGPress }: JumpToTopButtonProps) => {
   const jumpToTopEnabled = useFlag(HTPR_8998_JUMP_TO_TOP_FLAG);
   const [visible, setVisible] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!jumpToTopEnabled) return;
@@ -51,9 +59,14 @@ const JumpToTopButton = ({ scrollElementRef }: { scrollElementRef?: RefObject<HT
 
   useEffect(() => {
     if (!jumpToTopEnabled) return;
+    const instance = Symbol("jumpToTop");
+    mountedInstances.push(instance);
     let lastG: number | null = null;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (mountedInstances[mountedInstances.length - 1] !== instance) return;
       if (event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      const dialog = document.querySelector('[role="dialog"]');
+      if (dialog && !dialog.contains(buttonRef.current)) return;
       if (isTypingTarget(event.target)) {
         lastG = null;
         return;
@@ -65,6 +78,7 @@ const JumpToTopButton = ({ scrollElementRef }: { scrollElementRef?: RefObject<HT
       const now = Date.now();
       if (lastG !== null && now - lastG <= taskDetailConfig.delays.doubleKeyPress) {
         lastG = null;
+        if (lastGPress) lastGPress.current = null;
         event.preventDefault();
         event.stopPropagation();
         event.stopImmediatePropagation();
@@ -74,11 +88,16 @@ const JumpToTopButton = ({ scrollElementRef }: { scrollElementRef?: RefObject<HT
       }
     };
     window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [jumpToTopEnabled, scrollElementRef]);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      const index = mountedInstances.lastIndexOf(instance);
+      if (index !== -1) mountedInstances.splice(index, 1);
+    };
+  }, [jumpToTopEnabled, scrollElementRef, lastGPress]);
 
   return jumpToTopEnabled && visible ? (
     <button
+      ref={buttonRef}
       type="button"
       aria-label="Jump to top"
       onClick={() => scrollToTopOf(scrollElementRef?.current ?? null)}
