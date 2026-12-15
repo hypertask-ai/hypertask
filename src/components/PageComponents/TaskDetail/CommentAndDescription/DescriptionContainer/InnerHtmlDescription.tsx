@@ -1,5 +1,5 @@
 /* eslint-disable react/display-name */
-import { memo,  useRef, useState, useContext, useMemo } from "react";
+import { memo,  useRef, useState, useContext, useMemo, useEffect } from "react";
 import dynamic from "next/dynamic";
 import styles from '@/styles/tiptap.module.scss'
 const AttachmentCarousel = dynamic(()=>import("@/components/Common/AttachmentsView/AttachmentsCarousel"),{ssr:false})
@@ -14,6 +14,10 @@ import { useGifPlayback } from "@/hooks/General/useGifPlayback";
 import { normalizeRichHtmlForRender } from "@/utils/helperFunctions/normalizeRichHtmlForRender";
 import { normalizeImageSourcesInHtml } from "@/utils/helperFunctions/normalizeImageSource";
 import { linkifyHtml } from "@/utils/helperFunctions/linkifyHtml";
+import { replaceFigmaEmbedsWithPlaceholders } from "@/lib/figma/figmaCard";
+import { hydrateFigmaCards } from "@/components/RTE/Extensions/FigmaTiptap/figmaCardElement";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_10181_FIGMA_CARDS_OPEN_FLAG } from "@/lib/flags/definitions/htpr-10181-figma-cards-open";
 import { sanitizeDescriptionHtml } from "@/utils/helperFunctions/sanitizeHtml";
 import {
   isInternalTaskDetailHref,
@@ -33,20 +37,31 @@ interface IInnerHTMLDescription{
     const mobileDescriptionPlaceHolder = `<div class='text-[#AEB4BC]'><h2 class="text-subheading font-bold">Add Description</h2><p>Tip: Double tap to edit</p></div>`
     const desktopDescriptionPlaceHolder = `<div class='text-[#AEB4BC]'><h2>Add Description</h2><p>Tip: Hit ENTER to edit mode or CTRL+D to jump here</p></div>`
     
-const InnerHTMLDescription = memo(({  descriptionText, id,attachmentsFromProps, allowQuote, className, setCarousalItems, taskCreator }:IInnerHTMLDescription) => {
+export const InnerHTMLDescription = memo(({  descriptionText, id,attachmentsFromProps, allowQuote, className, setCarousalItems, taskCreator }:IInnerHTMLDescription) => {
     const emptyDescriptions = ["<html><head></head><body><p></p></body></html>", "<p></p>", "", "<html><head></head><body></body></html>"]
     const _mbl = useContext(MobileViewContext);
+    const figmaCardsOpen = useFlag(HTPR_10181_FIGMA_CARDS_OPEN_FLAG);
     const currentDescriptionPlaceHolder = useMemo(()=>{
         if (_mbl){
             return mobileDescriptionPlaceHolder
         }
         else return desktopDescriptionPlaceHolder
     },[_mbl])
-    const normalizedDescription = useMemo(
-      () => sanitizeDescriptionHtml(linkifyHtml(normalizeImageSourcesInHtml(
-        normalizeRichHtmlForRender(descriptionText ?? ""),
-      ))),
+    const linkedDescription = useMemo(
+      () =>
+        linkifyHtml(
+          normalizeImageSourcesInHtml(
+            normalizeRichHtmlForRender(descriptionText ?? ""),
+          ),
+        ),
       [descriptionText],
+    );
+    const normalizedDescription = sanitizeDescriptionHtml(
+      figmaCardsOpen
+        ? replaceFigmaEmbedsWithPlaceholders(linkedDescription, {
+            standaloneLinks: true,
+          })
+        : linkedDescription,
     );
     const textToShow = (normalizedDescription.length===0 || emptyDescriptions.includes(normalizedDescription))?currentDescriptionPlaceHolder:normalizedDescription
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -62,6 +77,13 @@ const InnerHTMLDescription = memo(({  descriptionText, id,attachmentsFromProps, 
         gifContainerRef,
         textToShow,
     );
+    useEffect(() => {
+      const root = divRef.current;
+      if (!root || !normalizedDescription.includes("data-figma-card-url")) return;
+      return figmaCardsOpen
+        ? hydrateFigmaCards(root, { openFileLinks: true })
+        : undefined;
+    }, [normalizedDescription, figmaCardsOpen]);
 
     const toggleModal = () => {
       setIsModalOpen(!isModalOpen);
