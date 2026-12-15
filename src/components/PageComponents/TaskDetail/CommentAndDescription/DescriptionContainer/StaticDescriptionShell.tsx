@@ -48,7 +48,7 @@ export function StaticDescriptionBody({ html, isMbl }: { html: string; isMbl: bo
     return figmaCardsOpen
       ? hydrateFigmaCards(root, { openFileLinks: true })
       : undefined;
-  }, [content, figmaCardsOpen]);
+  }, [content, figmaCardsOpen, isMbl]);
   const text = (
     <div className="">
       <div
