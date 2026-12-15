@@ -20,10 +20,10 @@ const handler: NextApiHandler = async (
       }
 
       const response = await membersShare(session.userId, shareId);
-      return res.status(200).json(response.json);
+      return res.status(response.status).json(response.json);
     } catch (error) {
       console.error("[members/share] request failed");
-      return res.status(400).json({ message: JSON.stringify(error) });
+      return res.status(500).json({ message: "Internal server error" });
     }
   } else {
     res.status(405).json({ message: "Method not allowed" });

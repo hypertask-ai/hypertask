@@ -34,10 +34,8 @@ const membersShare = async (userId: number, shareId: string) => {
             status: true,
           },
         },
-        user: true,
       },
     });
-
 
     if (taskShared && isShareLinkLive(taskShared)) {
       if (taskShared.shareType === "Domain") {
@@ -65,7 +63,7 @@ const membersShare = async (userId: number, shareId: string) => {
         if (project) {
           return { status: 200, json: { taskShared, allowShare: true } };
         } else {
-          return { status: 200, json: { taskShared, allowShare: false } };
+          return { status: 403, json: { message: "Forbidden", allowShare: false } };
         }
       } else if (taskShared?.shareType === "Anyone") {
         const res = await addToTeam(taskShared.projectId, user.id, taskShared.userId);
@@ -87,7 +85,7 @@ const membersShare = async (userId: number, shareId: string) => {
     };
   } catch (error) {
     console.log(error);
-    return { status: 500, json: { message: JSON.stringify(error) } };
+    return { status: 500, json: { message: "Internal server error" } };
   }
 };
 
