@@ -71,8 +71,10 @@ async function localChecks(values) {
   } catch {
     origin = null;
   }
+  let identityExpired = false;
   if (state && existsSync(state) && origin) {
     const identity = run(path.join(repoRoot, ".claude/skills/verify-qa/scripts/qa-identity"), [state, "--base-url", origin], { timeout: 30_000 });
+    identityExpired = identity.status === 3;
     checks.push(recorded({ name: "identity", ok: identity.status === 0, detail: (identity.stdout || identity.stderr).trim().split("\n").pop() }));
   } else {
     checks.push(recorded({ name: "identity", ok: false, detail: origin ? `no auth state at ${state}; run ht-verify seed` : `base URL is not a URL: ${base}` }));
@@ -81,7 +83,7 @@ async function localChecks(values) {
     const symlink = env.nodeModulesSymlink;
     checks.push(recorded({ name: "node_modules", ok: !symlink, detail: symlink ? "symlinked to another checkout, Next cannot compile; run npm ci here" : "installed in this checkout" }));
   }
-  return { target: "local", data: { baseUrl: base, state, checks, ok: checks.every((check) => check.ok) }, all: checks.every((check) => check.ok) };
+  return { target: "local", data: { baseUrl: base, state, checks, ok: checks.every((check) => check.ok) }, all: checks.every((check) => check.ok), identityExpired };
 }
 
 function productionChecks(values) {
@@ -106,8 +108,9 @@ function productionChecks(values) {
   }
   if (!state) fail("guest has no auth state", "Pick a signed-in account with --account, for example flags.", "usage", 2);
   const identity = run(path.join(repoRoot, ".claude/skills/verify-qa/scripts/qa-identity"), [state, ...(expect ? ["--expect", String(expect)] : [])], { timeout: 30_000 });
+  const identityExpired = identity.status === 3;
   checks.push(recorded({ name: "identity", ok: identity.status === 0, detail: (identity.stdout || identity.stderr).trim().split("\n").pop() }));
-  return { target: "production", data: { ticket: values.ticket, state, checks, ok: checks.every((check) => check.ok) }, all: checks.every((check) => check.ok) };
+  return { target: "production", data: { ticket: values.ticket, state, checks, ok: checks.every((check) => check.ok) }, all: checks.every((check) => check.ok), identityExpired };
 }
 
 module.exports = {
@@ -123,11 +126,12 @@ module.exports = {
     return {
       ok: result.all,
       target: result.target,
+      exit: result.identityExpired ? 3 : undefined,
       data: { ...result.data, failed: failed.map((check) => check.name) },
       error: result.all ? null : {
-        code: "not-ready",
+        code: result.identityExpired ? "identity-expired" : "not-ready",
         message: `doctor failed: ${failed.map((check) => check.name).join(", ")}`,
-        next: target === "local" ? "Run ht-verify up, then ht-verify seed and ht-verify login flags; re-run ht-verify doctor." : "Fix the failing check above, then run ht-verify doctor again.",
+        next: target === "local" ? "Run ht-verify up, then ht-verify seed; re-run ht-verify doctor." : "Fix the failing check above, then run ht-verify doctor again.",
       },
     };
   },

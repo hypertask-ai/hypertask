@@ -23,6 +23,7 @@ const ApiSection = () => {
           expiresAt={tokenState.expiresAt}
           isGenerating={tokenState.isGenerating}
           isLoading={tokenState.isLoading}
+          isRevoking={tokenState.isRevokingAll}
           onGenerate={tokenState.generateToken}
           onRevoke={tokenState.revokeToken}
           token={tokenState.token}

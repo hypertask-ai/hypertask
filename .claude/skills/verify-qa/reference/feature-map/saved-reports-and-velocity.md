@@ -19,11 +19,11 @@ Open `/report`. Confirm **Reports** and velocity section rows. Open `/report/pro
 ### Hands-free drive on production
 
 ```bash
-node .claude/skills/verify-qa/scripts/feature-map-drive.mjs {slug} --dir /tmp/feature-map-drive
+node .claude/skills/verify-qa/scripts/feature-map-drive.mjs saved-reports-and-velocity --dir /tmp/feature-map-drive
 ```
 
 Prints `PASS` or `FAIL` per step, writes `result.json` and screenshots into `--dir`, and ends with
-`{slug} ok`. It refuses any base except `https://app.hypertask.ai`, uses the `qa-login` identities,
+`saved-reports-and-velocity ok`. It refuses any base except `https://app.hypertask.ai`, uses the `qa-login` identities,
 creates only fixtures its own cleanup removes, and never prints a cookie, token or email address.
 
 ## Gotchas

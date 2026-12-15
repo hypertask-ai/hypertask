@@ -65,7 +65,8 @@ module.exports = {
     }
     const result = run("node", args, { timeout: 600_000 });
     const recorded = readJson(path.join(dir, "result.json"), {});
-    const steps = parseSteps(result.stdout).length ? parseSteps(result.stdout) : recorded.steps || [];
+    const parsed = parseSteps(result.stdout);
+    const steps = parsed.length ? parsed : recorded.steps || [];
     const failed = steps.filter((step) => !step.pass);
     return {
       target: area === "inbox" ? "production" : "local",

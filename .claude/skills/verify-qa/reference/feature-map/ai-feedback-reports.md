@@ -7,13 +7,14 @@
 - `quiet-fixable-reports` An MCP 400 the caller can correct from the named field or listed value does not file a ticket. The same fingerprint already filed in the last 24 hours is not filed again. A refusal that names nothing the caller can fix still files. The rule is permanent; there is no flag. `fileAiFeedback` drops an automatic 400 through `quietInputRefusal` in `src/lib/aiFeedback/callerFixable.ts` when the code is `unrecognized_keys`, `invalid_enum_value` or `unrecognized`, or a named-field code such as `invalid_type` that includes a field. Proof is `tests/htpr-7941-quiet-fixable-reports.test.cjs`.
 - `agent-feedback-note` With `htpr-8275-agent-feedback-note` on, an internal Hypertask account keeps `kind` (`bug`, `friction`, `missing` or `idea`) and a short note of plain words, with credentials stripped. Any other account drops that free text. The title becomes `Agent feedback, <kind>: <note>`. Flag off drops the kind before filing.
 - `feedback-pr-repeat` A repeat of the same failure joins the open ticket when the note only changes the pull request number. The error code, surface, tool, HTTP status, field, category, kind, the words before the number and the words after it all have to match. A missing line matches only a log that also omitted it. The rule is permanent; there is no flag. Proof is `tests/htpr-9581-feedback-pr-repeat.test.cjs`.
-- `feedback-slack-line` With `htpr-8276-feedback-slack-line` on, a new board-15 ticket that carries the `ai-feedback` label posts one Slack line: kind, summary, and `https://app.hypertask.ai/detail/project-15/<index>`. No channel or no Slack install posts nothing and still creates the ticket. Flag off posts nothing.
+- `agent-feedback-board` Server agent feedback files on board 12057 (HT Agent Feedback) in Todo through `src/lib/aiFeedback/report.ts`.
+- `feedback-slack-line` With `htpr-8276-feedback-slack-line` on, a new board-12057 ticket that carries the `ai-feedback` label posts one Slack line: kind, summary, and `https://app.hypertask.ai/detail/project-12057/<index>`. No channel or no Slack install posts nothing and still creates the ticket. Flag off posts nothing.
 
 ## How to get to it (user POV)
 
-An agent's MCP, CLI or API call can file a board-15 ticket in Bugs by itself.
+An agent's MCP, CLI or API call can file a board-12057 ticket in Todo by itself.
 `src/lib/aiFeedback/automatic.ts` queues the report, `fileAiFeedback` in
-`src/lib/aiFeedback/report.ts` decides whether it becomes a ticket, bumps an
+`src/lib/aiFeedback/report.ts` decides whether it becomes a ticket on board 12057, bumps an
 open one, or is dropped, and the fingerprint in `src/lib/aiFeedback/input.ts`
 keys the dedupe. The four flags above change that same filing path:
 plain wording, skipping a caller-fixable refusal, keeping an internal
@@ -37,7 +38,7 @@ curl -sS https://app.hypertask.ai/mcp -H "Authorization: Bearer $AGENT_TOKEN" \
 ```
 
 It must answer `Remove unsupported fields nonsense_field from input`. Count
-`An agent's MCP call to hypertask_tasks failed` tickets on board 15 before and
+`An agent's MCP call to hypertask_tasks failed` tickets on board 12057 before and
 after: a refusal that opens a ticket is the bug this page exists for.
 - `tests/htpr-7536-plain-ai-feedback.test.cjs` covers the plain sections and
   the access refusal that must not open a ticket.
@@ -52,7 +53,7 @@ after: a refusal that opens a ticket is the bug this page exists for.
   `{"surface":"cli","tool":"git-commit","errorCode":"co-authored-by-injected","category":"other","note":"Cursor session appended Co-authored-by trailer to bot commits; check-commit-identities failed on PR 1188."}`,
   and the same body with `PR 1200` answers `"deduped":true` and the same
   `ticketNumber`. `surface` accepts `mcp`, `cli`, `api` or `agent` only. The
-  verifier's isolated app has no board 15, so the route answers 503 there and
+  verifier's isolated app has no board 12057, so the route answers 503 there and
   the test is the proof.
 - `tests/htpr-8276-feedback-slack-line.test.cjs` covers the one Slack line.
   Do not post to the team channel by hand.

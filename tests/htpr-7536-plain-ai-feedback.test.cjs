@@ -253,7 +253,7 @@ for (const reason of ['invalid_token', 'insufficient_scope', new Error('Classifi
 test('still allowed: a 500 files a plain ticket with the existing API success shape', async () => {
   const f = setup()
   const result = await f.fileAiFeedback(serverError, 42)
-  assert.deepEqual(result, { success: true, ticketNumber: 'HTPR-8001', url: 'https://app.hypertask.ai/detail/project-15/8001', deduped: false, count: 1 })
+  assert.deepEqual(result, { success: true, ticketNumber: 'HTPR-8001', url: 'https://app.hypertask.ai/detail/project-12057/8001', deduped: false, count: 1 })
   assert.equal(f.created[0].title, "An agent's API call failed because Hypertask returned a server error (21 Oct)")
   assert.equal(f.comments.length, 1)
 })
@@ -266,7 +266,7 @@ test('401 with an existing legacy ticket bumps the same tally without rewriting 
   f.rows.push({ id: 88, userId: 7, ticketNumber: 'HTPR-7516', uniqueIndex: 7516, description: original })
   f.comments.push({ id: 91, taskId: 88, text: `<p>AI feedback tally: ai-fb-${fingerprint.slice(0, 12)}</p><p>Seen 4 times</p><p>Reporting display names: Casey</p><p>Clients: cursor</p>` })
   const result = await f.fileAiFeedback({ ...unauthorized, client: 'claude' }, 42)
-  assert.deepEqual(result, { success: true, ticketNumber: 'HTPR-7516', url: 'https://app.hypertask.ai/detail/project-15/7516', deduped: true, count: 5 })
+  assert.deepEqual(result, { success: true, ticketNumber: 'HTPR-7516', url: 'https://app.hypertask.ai/detail/project-12057/7516', deduped: true, count: 5 })
   assert.equal(f.created.length, 0)
   assert.equal(f.rows[0].description, original)
   assert.match(f.comments[0].text, /<p>Seen 5 times<\/p>/)
