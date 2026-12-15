@@ -26,7 +26,7 @@ Internal build, release and monitoring recipes: [Ops map](../ops-map/INDEX.md).
 | Agents and board access | [agents-board-access.md](agents-board-access.md) | `feature-map-drive.mjs agents-board-access`; 24/24 picker opens and the self-access 403 need throwaway agents |
 | Agents directory | [agents-directory.md](agents-directory.md) | `feature-map-drive.mjs agents-directory` read-only |
 | AI chat | [ai-chat.md](ai-chat.md) | `feature-map-drive.mjs ai-chat` read-only; `ai-chat-drive.mjs` hands-free write journey |
-| Automatic AI feedback tickets | [ai-feedback-reports.md](ai-feedback-reports.md) | `feature-map-drive.mjs ai-feedback-reports`; MCP refusal with an invented field and the board-15 count |
+| Automatic AI feedback tickets | [ai-feedback-reports.md](ai-feedback-reports.md) | `feature-map-drive.mjs ai-feedback-reports`; MCP refusal with an invented field and the board-12057 count |
 | Team AI usage | [ai-usage.md](ai-usage.md) | `feature-map-drive.mjs ai-usage`; read-only key-error and successful report checks |
 | All tasks | [all-tasks.md](all-tasks.md) | `feature-map-drive.mjs all-tasks` read-only |
 | Announcements admin API | [announcements-admin-api.md](announcements-admin-api.md) | `feature-map-drive.mjs announcements-admin-api`; no-login 401 checks on the admin routes |

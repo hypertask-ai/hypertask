@@ -16,7 +16,7 @@ const modules = () => loadModule('src/lib/aiFeedback/slackLine.ts', {
     default: {
       label: {
         findFirst: async ({ where }) => {
-          assert.equal(where.projectId, 15)
+          assert.equal(where.projectId, 12057)
           assert.equal(where.value, 'ai-feedback')
           return where.id.in.includes('label-ai') ? { id: 'label-ai' } : null
         },
@@ -29,7 +29,7 @@ const modules = () => loadModule('src/lib/aiFeedback/slackLine.ts', {
 const { announceFeedbackTicket, feedbackLine, feedbackTicketUrl } = modules()
 
 const feedbackTicket = {
-  projectId: 15,
+  projectId: 12057,
   labelIds: ['label-ai'],
   uniqueIndex: 8487,
   title: 'Agent feedback, bug: An agent list call returns nothing',
@@ -44,21 +44,21 @@ const slackReady = () => {
 test('the line names the kind, the short summary and the ticket link and carries nothing else', () => {
   assert.equal(
     feedbackLine('Agent feedback, bug: An agent list call returns nothing', feedbackTicketUrl(8487)),
-    '*bug* · An agent list call returns nothing · https://app.hypertask.ai/detail/project-15/8487',
+    '*bug* · An agent list call returns nothing · https://app.hypertask.ai/detail/project-12057/8487',
   )
-  assert.equal(feedbackLine('Agent feedback, friction: Two lists disagree', 'https://app.hypertask.ai/detail/project-15/2'), '*friction* · Two lists disagree · https://app.hypertask.ai/detail/project-15/2')
-  assert.equal(feedbackLine("An agent's CLI call to list had a problem (3 Nov)", 'https://app.hypertask.ai/detail/project-15/3'), "*feedback* · An agent's CLI call to list had a problem (3 Nov) · https://app.hypertask.ai/detail/project-15/3")
-  assert.equal(feedbackLine('Agent feedback, idea: ', 'https://app.hypertask.ai/detail/project-15/4'), '*idea* · Agent feedback, idea: · https://app.hypertask.ai/detail/project-15/4')
+  assert.equal(feedbackLine('Agent feedback, friction: Two lists disagree', 'https://app.hypertask.ai/detail/project-12057/2'), '*friction* · Two lists disagree · https://app.hypertask.ai/detail/project-12057/2')
+  assert.equal(feedbackLine("An agent's CLI call to list had a problem (3 Nov)", 'https://app.hypertask.ai/detail/project-12057/3'), "*feedback* · An agent's CLI call to list had a problem (3 Nov) · https://app.hypertask.ai/detail/project-12057/3")
+  assert.equal(feedbackLine('Agent feedback, idea: ', 'https://app.hypertask.ai/detail/project-12057/4'), '*idea* · Agent feedback, idea: · https://app.hypertask.ai/detail/project-12057/4')
 })
 
 test('a Slack line cannot ping the channel or disguise a link', () => {
   assert.equal(
-    feedbackLine('Agent feedback, bug: <!channel> & <https://evil.test|click>', 'https://app.hypertask.ai/detail/project-15/5'),
-    '*bug* · &lt;!channel&gt; &amp; &lt;https://evil.test|click&gt; · https://app.hypertask.ai/detail/project-15/5',
+    feedbackLine('Agent feedback, bug: <!channel> & <https://evil.test|click>', 'https://app.hypertask.ai/detail/project-12057/5'),
+    '*bug* · &lt;!channel&gt; &amp; &lt;https://evil.test|click&gt; · https://app.hypertask.ai/detail/project-12057/5',
   )
 })
 
-test('a new feedback ticket on board 15 posts exactly one line with the workspace bot', async () => {
+test('a new feedback ticket on board 12057 posts exactly one line with the workspace bot', async () => {
   slackReady()
   await announceFeedbackTicket(feedbackTicket)
   assert.equal(posts.length, 1)
@@ -68,10 +68,10 @@ test('a new feedback ticket on board 15 posts exactly one line with the workspac
   assert.equal(blocks.length, 1)
   assert.equal(threadTs, undefined)
   assert.equal(fallbackText, blocks[0].text.text)
-  assert.equal(blocks[0].text.text, '*bug* · An agent list call returns nothing · https://app.hypertask.ai/detail/project-15/8487')
+  assert.equal(blocks[0].text.text, '*bug* · An agent list call returns nothing · https://app.hypertask.ai/detail/project-12057/8487')
 })
 
-test('tickets outside board 15, without the feedback label, or without a channel post nothing', async () => {
+test('tickets outside board 12057, without the feedback label, or without a channel post nothing', async () => {
   slackReady()
   await announceFeedbackTicket({ ...feedbackTicket, projectId: 4060 })
   assert.equal(posts.length, 0)
