@@ -125,7 +125,7 @@ const getBoardTasks = async (
     };
   } catch (error) {
     console.log("getBoardTasks error:", error);
-    return { status: 500, json: { message: JSON.stringify(error) } };
+    return { status: 400, json: { message: JSON.stringify(error) } };
   }
 };
 

@@ -414,7 +414,7 @@ test("parallel false keeps subtasks and agent status reads strictly serial", asy
   ]);
 });
 
-test("rejecting task and subtasks reads return 500 without unhandled rejection", async () => {
+test("rejecting task and subtasks reads return 400 without unhandled rejection", async () => {
   const calls = [];
   const unhandled = [];
   const onUnhandled = (reason) => {
@@ -450,7 +450,7 @@ test("rejecting task and subtasks reads return 500 without unhandled rejection",
     const result = await getBoardTasks(15, 6, 6);
     await new Promise((resolve) => setTimeout(resolve, 20));
 
-    assert.equal(result.status, 500);
+    assert.equal(result.status, 400);
     assert.equal(typeof result.json.message, "string");
     assert.deepEqual(unhandled, []);
   } finally {
