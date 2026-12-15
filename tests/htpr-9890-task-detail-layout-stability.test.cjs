@@ -29,7 +29,7 @@ test("the ticket page load carries its tags in the same shape as the metadata re
   const include = read("src/utils/controllers/taskDetail/load.ts").match(/export function taskDetailInclude[\s\S]*?satisfies Prisma\.TaskInclude/)?.[0];
   assert.ok(include);
   assert.match(include, /\n    taskLabels: \{ include: \{ label: true \} \},/);
-  assert.match(read("src/lib/api/task-writes/detail-meta-read.ts"), /prisma\.taskLabel\.findMany\(\{\s*where: \{ taskId: id \},\s*include: \{ label: true \},/);
+  assert.match(read("src/lib/api/task-writes/detail-meta-read.ts"), /taskLabels: \{ include: \{ label: true \} \},/);
 });
 
 test("ticket detail seeds tags from the loaded ticket", () => {
