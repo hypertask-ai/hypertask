@@ -99,8 +99,13 @@ const useTiptap = ({
   skillProjectIdRef.current = mentionProjectId;
   const isApple = useDeviceContext();
   const figmaCardsOpen = useFlag(HTPR_10181_FIGMA_CARDS_OPEN_FLAG);
-  const figmaCardsOpenRef = useRef(figmaCardsOpen);
-  figmaCardsOpenRef.current = figmaCardsOpen;
+  const figmaCardsOpenRef = useRef(false);
+  if (figmaCardsOpen) {
+    figmaCardsOpenRef.current = true;
+  } else {
+    figmaCardsOpenRef.current = false;
+  }
+  const appliedFigmaCardsOpenRef = useRef(figmaCardsOpenRef.current);
   const newTaskWindow = mode === "read-edit-description";
   const retypeLowercaseRef = useRef(true);
   retypeLowercaseRef.current = true;
@@ -256,6 +261,12 @@ const useTiptap = ({
       editorRef.current = null;
     },
   });
+  useEffect(() => {
+    if (!editor) return;
+    if (appliedFigmaCardsOpenRef.current === figmaCardsOpen) return;
+    appliedFigmaCardsOpenRef.current = figmaCardsOpen;
+    editor.commands.refreshFigmaCards();
+  }, [editor, figmaCardsOpen]);
   const userHasEditedRef = useRef(false);
   useEffect(() => {
     if (!editor) return;

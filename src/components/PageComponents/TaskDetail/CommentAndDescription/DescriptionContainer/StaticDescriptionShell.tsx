@@ -36,17 +36,18 @@ export type DescriptionIntentProps = {
 export function StaticDescriptionBody({ html, isMbl }: { html: string; isMbl: boolean }) {
   const contentRootRef = useRef<HTMLDivElement>(null);
   const figmaCardsOpen = useFlag(HTPR_10181_FIGMA_CARDS_OPEN_FLAG);
-  const content = useMemo(() => {
-    const editorHtml = toEditorHtml(html);
-    const withCards = figmaCardsOpen
+  const editorHtml = useMemo(() => toEditorHtml(html), [html]);
+  const content = sanitizeDescriptionHtml(
+    figmaCardsOpen
       ? replaceFigmaEmbedsWithPlaceholders(editorHtml, { standaloneLinks: true })
-      : editorHtml;
-    return sanitizeDescriptionHtml(withCards);
-  }, [html, figmaCardsOpen]);
+      : editorHtml,
+  );
   useEffect(() => {
     const root = contentRootRef.current;
-    if (!root || !figmaCardsOpen || !content.includes("data-figma-card-url")) return;
-    return hydrateFigmaCards(root, { openFileLinks: true });
+    if (!root || !content.includes("data-figma-card-url")) return;
+    return figmaCardsOpen
+      ? hydrateFigmaCards(root, { openFileLinks: true })
+      : undefined;
   }, [content, figmaCardsOpen]);
   const text = (
     <div className="">

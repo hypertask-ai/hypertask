@@ -234,6 +234,19 @@ test("standalone Figma file links become card placeholders only for safe URLs", 
     const result = replaceStandaloneFigmaFileLinksWithPlaceholders(html);
     assert.doesNotMatch(result, /data-figma-card-url/, html);
   }
+
+  const twoLinksInParagraph =
+    `<p><a href="${FIGMA}">Design</a> then <a href="https://example.com/spec">spec</a></p>`;
+  assert.equal(
+    replaceStandaloneFigmaFileLinksWithPlaceholders(twoLinksInParagraph),
+    twoLinksInParagraph,
+  );
+  const bareLinksWithProse =
+    `<a href="${FIGMA}">Design</a> then <a href="https://example.com/spec">spec</a>`;
+  assert.equal(
+    replaceStandaloneFigmaFileLinksWithPlaceholders(bareLinksWithProse),
+    bareLinksWithProse,
+  );
 });
 
 const componentStubs = (enabled) => ({

@@ -30,9 +30,9 @@ const IFRAME_SRC_PATTERN =
   /<iframe\b[^>]*\bsrc\s*=\s*(["'])(.*?)\1[^>]*>(?:<\/iframe>)?/gi;
 const HREF_ATTR_PATTERN = /\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i;
 const STANDALONE_LINK_BLOCK_PATTERN =
-  /<(p|li|h[1-6]|div)\b[^>]*>\s*(<a\b[^>]*>[\s\S]*?<\/a>)\s*<\/\1>/gi;
+  /<(p|li|h[1-6]|div)\b[^>]*>\s*(<a\b[^>]*>(?:(?!<\/?a\b)[\s\S])*?<\/a>)\s*<\/\1>/gi;
 const SINGLE_ANCHOR_PATTERN =
-  /^<a\b[^>]*>[\s\S]*?<\/a>(?:<p>\s*<br[^>]*\/?>\s*<\/p>)*$/i;
+  /^<a\b[^>]*>(?:(?!<\/?a\b)[\s\S])*<\/a>(?:<p>\s*<br[^>]*\/?>\s*<\/p>)*$/i;
 
 const isFigmaHostname = (hostname: string) =>
   hostname === FIGMA_HOST || hostname.endsWith(`.${FIGMA_HOST}`);

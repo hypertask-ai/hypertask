@@ -42,7 +42,7 @@ export const generateAttachmentFromImgEl = (
   };
 };
 // eslint-disable-next-line react/display-name
-const InnerHTMLComment = memo(
+export const InnerHTMLComment = memo(
   ({
     commentText,
     id,
@@ -68,21 +68,23 @@ const InnerHTMLComment = memo(
     const divRef = useRef<HTMLDivElement>(null);
     const gifContainerRef = useRef<HTMLDivElement>(null);
 
-    const renderedHtml = useMemo(
+    const linkifiedHtml = useMemo(
       () =>
-        sanitizeAiHtml(
+        linkifyHtml(
           replaceFigmaEmbedsWithPlaceholders(
-            linkifyHtml(
-              replaceFigmaEmbedsWithPlaceholders(
-                normalizeImageSourcesInHtml(
-                  normalizeRichHtmlForRender(commentText ?? ""),
-                ),
-              ),
+            normalizeImageSourcesInHtml(
+              normalizeRichHtmlForRender(commentText ?? ""),
             ),
-            { standaloneLinks: figmaCardsOpen },
           ),
         ),
-      [commentText, figmaCardsOpen],
+      [commentText],
+    );
+    const renderedHtml = sanitizeAiHtml(
+      figmaCardsOpen
+        ? replaceFigmaEmbedsWithPlaceholders(linkifiedHtml, {
+            standaloneLinks: true,
+          })
+        : linkifiedHtml,
     );
     useEffect(() => {
       const root = divRef.current;

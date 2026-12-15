@@ -19,6 +19,7 @@ declare module '@tiptap/core' {
     figma: {
       setFigma: (options: { src: string }) => ReturnType;
       unsetFigma: () => ReturnType;
+      refreshFigmaCards: () => ReturnType;
     };
   }
 }
@@ -63,6 +64,12 @@ export const Figma = Node.create<FigmaOptions>({
     };
   },
 
+  addStorage() {
+    return {
+      listeners: new Set<() => void>(),
+    };
+  },
+
   addCommands() {
     return {
       setFigma:
@@ -81,6 +88,13 @@ export const Figma = Node.create<FigmaOptions>({
             from: 0,
             to: -1,
           });
+        },
+
+      refreshFigmaCards:
+        () =>
+        () => {
+          this.storage.listeners.forEach((listener: () => void) => listener());
+          return true;
         },
     };
   },
@@ -137,7 +151,13 @@ export const Figma = Node.create<FigmaOptions>({
         dom.replaceChildren(next);
         card = next;
       };
+      const refresh = () => {
+        if (!card) return;
+        card.destroy();
+        mount(currentSrc);
+      };
 
+      this.storage.listeners.add(refresh);
       mount(currentSrc);
 
       return {
@@ -157,6 +177,7 @@ export const Figma = Node.create<FigmaOptions>({
           return Boolean(target && dom.contains(target));
         },
         destroy: () => {
+          this.storage.listeners.delete(refresh);
           card?.destroy();
           card = null;
         },
