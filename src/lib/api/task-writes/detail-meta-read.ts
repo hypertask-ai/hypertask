@@ -29,43 +29,41 @@ const route = taskWriteRoute({
           id,
           project: getProjectWhere(userId),
         },
-        select: { userId: true, agentId: true },
+        select: {
+          userId: true,
+          agentId: true,
+          priority: true,
+          estimate: true,
+          taskLabels: { include: { label: true } },
+          followers: {
+            select: {
+              id: true,
+              taskId: true,
+              userId: true,
+              agentId: true,
+              mentionById: true,
+              mentionAt: true,
+              user: { select: { id: true, displayName: true, photoURL: true } },
+              agent: { select: { id: true, displayName: true, photoURL: true } },
+            },
+          },
+        },
       });
 
       if (!task) {
         return NextResponse.json({ message: "Task not found" }, { status: 404, headers: privateHeaders });
       }
 
-      const [priority, estimate, labels, followersRaw] = await Promise.all([
-        prisma.priority.findFirst({ where: { taskId: id } }),
-        prisma.estimate.findFirst({ where: { taskId: id } }),
-        prisma.taskLabel.findMany({
-          where: { taskId: id },
-          include: { label: true },
-        }),
-        prisma.follower.findMany({
-          where: { taskId: id },
-          select: {
-            id: true,
-            taskId: true,
-            userId: true,
-            agentId: true,
-            mentionById: true,
-            mentionAt: true,
-          user: { select: { id: true, displayName: true, photoURL: true } },
-          agent: { select: { id: true, displayName: true, photoURL: true } },
-          },
-        }),
-      ]);
+      const followers = task.followers.filter((f) => {
+        if (task.agentId) return f.agentId !== task.agentId;
+        if (task.userId) return f.userId !== task.userId;
+        return true;
+      });
 
-      let followers = followersRaw;
-      if (task.agentId) {
-        followers = followersRaw.filter((f) => f.agentId !== task.agentId);
-      } else if (task.userId) {
-        followers = followersRaw.filter((f) => f.userId !== task.userId);
-      }
-
-      return NextResponse.json({ priority, estimate, labels, followers }, { status: 200, headers: privateHeaders });
+      return NextResponse.json(
+        { priority: task.priority, estimate: task.estimate, labels: task.taskLabels, followers },
+        { status: 200, headers: privateHeaders },
+      );
     } catch (error) {
       console.log(error);
       return NextResponse.json({ message: JSON.stringify(error) }, { status: 400, headers: privateHeaders });
