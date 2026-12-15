@@ -27,7 +27,7 @@ stub('src/lib/prisma.ts', { default: {
       task: { findFirst: async () => null },
     })
   },
-  project: { findFirst: async () => ({ ownerId: 6, uniqueIdentifier: 'HTPR', section: [{ id: 111, section_title: 'Bugs' }] }), findMany: async () => [] },
+  project: { findFirst: async (query) => { assert.equal(query.where.id, 12057); return { ownerId: 6, uniqueIdentifier: 'HTPR', section: [{ id: 34534, section_title: 'Todo' }] } }, findMany: async () => [] },
   user: { findUnique: async () => ({ displayName: 'QA' }) },
   section: { findMany: async () => [] },
   task: { findFirst: async () => null, findMany: async () => [] },
@@ -76,7 +76,7 @@ test.afterEach(drain)
 test('REST accepts legitimate agent caller and returns the exact contract without private account fields', async () => {
   const response = await POST(restRequest({ surface: 'agent', client: 'cursor', tool: 'hypertask_tasks', status: 503, note: 'Failed "Private task"' }))
   assert.equal(response.status, 200)
-  assert.deepEqual(await response.json(), { success: true, ticketNumber: 'HTPR-7196', url: 'https://app.hypertask.ai/detail/project-15/7196', deduped: false, count: 1 })
+  assert.deepEqual(await response.json(), { success: true, ticketNumber: 'HTPR-7196', url: 'https://app.hypertask.ai/detail/project-12057/7196', deduped: false, count: 1 })
   assert.equal(files[0].description.includes('Private task'), false)
   assert.match(files[0].description, /<p>An agent connection failed on the server\.<\/p>/)
   assert.match(files[0].description, /Free text was supplied and not stored, for privacy\./)

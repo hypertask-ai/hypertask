@@ -6,7 +6,7 @@ const stub = (file, exports) => {
   const filename = path.join(root, file)
   require.cache[filename] = { id: filename, filename, loaded: true, exports }
 }
-let rows, created, updates, comments, commentCreates, descriptionWrites, labelCreated, taskQuery, userQuery, failWrite, configured, failFlag, partialWriteFailure
+let rows, created, updates, comments, commentCreates, descriptionWrites, labelCreated, taskQuery, projectQuery, userQuery, failWrite, configured, failFlag, partialWriteFailure
 let bucketCounts, lockQueue, lockKeys, attempts, activeRedis, prismaCalls, flagCalls, onQuota, labelError, labelRace, onLock, onTaskCreate, transactionError, onQueued, openTransactions, transactionRecords
 const redis = {
   eval: async (script, _keys, key, now, limit, token) => {
@@ -38,12 +38,12 @@ const matchesTaskWhere = (row, where) => Boolean(row) && row.status === where.st
 const db = {
   user: { findUnique: async (query) => { userQuery = query; return { displayName: 'Kamil <Admin> customer@example.test' } } },
   project: {
-    findFirst: async (query) => { assert.equal(query.select.ownerId, undefined); assert.deepEqual(query.select.section.where, { deleted: false, visibility: true, id: 4389 }); return configured ? { get ownerId() { throw new Error('Board owner must not author feedback') }, uniqueIdentifier: 'HTPR', section: [{ id: 4389, section_title: 'Backlog' }] } : null },
+    findFirst: async (query) => { projectQuery = query; assert.equal(query.select.ownerId, undefined); assert.deepEqual(query.select.section.where, { deleted: false, visibility: true, id: 34534 }); return configured ? { get ownerId() { throw new Error('Board owner must not author feedback') }, uniqueIdentifier: 'HTPR', section: [{ id: 34534, section_title: 'Todo' }] } : null },
   },
   section: { findMany: async () => [{ id: 222, section_title: 'Done' }, { id: 333, section_title: 'Shipped' }] },
   label: {
-    findFirst: async (query) => { assert.deepEqual(query.where, { projectId: 15, value: 'ai-feedback' }); return labelCreated ? { id: 'label-ai' } : null },
-    create: async (query) => { assert.deepEqual(query.data, { projectId: 15, value: 'ai-feedback' }); if (labelRace && labelCreated) throw Object.assign(new Error('label already exists'), { code: 'P2002' }); labelCreated++; if (labelError) throw labelError; return { id: 'label-ai' } },
+    findFirst: async (query) => { assert.deepEqual(query.where, { projectId: 12057, value: 'ai-feedback' }); return labelCreated ? { id: 'label-ai' } : null },
+    create: async (query) => { assert.deepEqual(query.data, { projectId: 12057, value: 'ai-feedback' }); if (labelRace && labelCreated) throw Object.assign(new Error('label already exists'), { code: 'P2002' }); labelCreated++; if (labelError) throw labelError; return { id: 'label-ai' } },
   },
   comment: {
     findFirst: async ({ where }) => {
@@ -133,15 +133,17 @@ const { queueAiFeedback } = jiti('../src/lib/aiFeedback/automatic.ts')
 const input = { surface: 'mcp', client: 'claude', tool: 'hypertask_tasks', status: 503, errorCode: 'unavailable', error: 'Cannot save "Confidential task description" for customer@example.test' }
 
 test.beforeEach(() => {
-  pending = []; rows = []; created = []; updates = []; comments = []; commentCreates = []; descriptionWrites = 0; labelCreated = 0; bucketCounts = new Map(); lockQueue = new Map(); lockKeys = []; attempts = new Map(); prismaCalls = 0; flagCalls = 0; onQuota = undefined; labelError = undefined; labelRace = false; activeRedis = redis; failWrite = false; configured = true; failFlag = false; partialWriteFailure = false; onLock = undefined; onTaskCreate = undefined; transactionError = undefined; onQueued = undefined; openTransactions = 0; transactionRecords = []; userQuery = undefined; taskQuery = undefined
+  pending = []; rows = []; created = []; updates = []; comments = []; commentCreates = []; descriptionWrites = 0; labelCreated = 0; bucketCounts = new Map(); lockQueue = new Map(); lockKeys = []; attempts = new Map(); prismaCalls = 0; flagCalls = 0; onQuota = undefined; labelError = undefined; labelRace = false; activeRedis = redis; failWrite = false; configured = true; failFlag = false; partialWriteFailure = false; onLock = undefined; onTaskCreate = undefined; transactionError = undefined; onQueued = undefined; openTransactions = 0; transactionRecords = []; userQuery = undefined; taskQuery = undefined; projectQuery = undefined
   delete process.env.AI_FEEDBACK_AGENT_USER_ID
 })
 
-test('creates scrubbed medium-priority report on board 15 renamed Backlog through createTaskCore, authored by the reporter, not the board owner', async () => {
+test('creates scrubbed medium-priority report on board 12057 Todo through createTaskCore, authored by the reporter, not the board owner', async () => {
   const result = await fileAiFeedback(input, 42)
-  assert.deepEqual(result, { success: true, ticketNumber: 'HTPR-7196', url: 'https://app.hypertask.ai/detail/project-15/7196', deduped: false, count: 1 })
+  assert.deepEqual(result, { success: true, ticketNumber: 'HTPR-7196', url: 'https://app.hypertask.ai/detail/project-12057/7196', deduped: false, count: 1 })
+  assert.equal(projectQuery.where.id, 12057)
+  assert.notEqual(projectQuery.where.id, 15)
   const options = created[0]
-  assert.equal(options.projectId, 15); assert.equal(options.sectionTitle, 'Backlog'); assert.equal(options.priorityIndex, 3); assert.equal(options.userId, 42); assert.equal(options.createDrafts, false)
+  assert.equal(options.projectId, 12057); assert.equal(options.sectionTitle, 'Todo'); assert.equal(options.priorityIndex, 3); assert.equal(options.userId, 42); assert.equal(options.createDrafts, false)
   assert.deepEqual(options.labelIds, ['label-ai']); assert.equal(labelCreated, 1)
   assert.match(options.title, /^An agent's MCP call to hypertask_tasks failed because Hypertask returned a server error \(\d{1,2} [A-Z][a-z]{2}\)$/)
   assert.deepEqual(lockKeys, [BigInt.asIntN(64, BigInt(`0x${feedbackFingerprint(input).slice(0, 16)}`))])
@@ -164,10 +166,10 @@ test('internal filing rejects caller-selected destinations, task IDs and authors
   assert.equal(created.length, 0)
   assert.equal(commentCreates.length, 0)
   await fileAiFeedback(input, 42)
-  assert.equal(created[0].projectId, 15)
+  assert.equal(created[0].projectId, 12057)
   assert.equal(created[0].userId, 42)
   assert.equal(commentCreates[0].creatorId, 42)
-  assert.equal(taskQuery.where.projectId, 15)
+  assert.equal(taskQuery.where.projectId, 12057)
 })
 
 test('tally comment is created with the ticket then edited in place by the creation actor, with capped scrubbed names and clients', async () => {
@@ -214,7 +216,7 @@ test('archived and Done reports do not absorb new reports, including isDone colu
     assert.equal(result.count, 1)
     assert.match(comments.at(-1).text, /Seen 1 times/)
   }
-  assert.equal(taskQuery.where.projectId, 15)
+  assert.equal(taskQuery.where.projectId, 12057)
   assert.equal(taskQuery.where.status, 'Normal')
   assert.deepEqual(taskQuery.where.AND[0].OR[1].sectionId.notIn, [222, 333])
 })

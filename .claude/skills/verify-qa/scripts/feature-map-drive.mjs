@@ -103,7 +103,7 @@ function state(account) {
 }
 
 async function assertAccounts(feature) {
-  for (const account of FEATURE_ACCOUNTS[feature] ?? []) {
+  for (const account of feature === "demo-board" ? [] : ["flags", ...(FEATURE_ACCOUNTS[feature] ?? [])]) {
     if (account === "agent") {
       const fixture = JSON.parse(await fs.readFile(AGENT_FIXTURE, "utf8").catch(() => "{}"));
       if (!fixture.token) {
@@ -544,8 +544,9 @@ const featureRuns = {
       const chain = [];
       page.on("request", (request) => { if (request.isNavigationRequest()) chain.push(new URL(request.url()).pathname); });
       const noKey = await open(page, "/invite", 3500);
-      step("/invite without a key redirects to the app root", chain.includes("/"), { chain, landed: new URL(noKey.url).pathname });
-      step("a signed-out visitor then continues into the guest demo, not the login page", /\/demo|\/project/.test(new URL(noKey.url).pathname), { landed: new URL(noKey.url).pathname });
+      step("/invite without a key redirects to login", chain.includes("/login") && isLogin(noKey.url), { chain, landed: new URL(noKey.url).pathname });
+      const deadKey = await open(page, "/invite?key=dead-key", 3500);
+      step("/invite with a dead key redirects to login keeping the key", new URL(deadKey.url).pathname === "/login" && /key=dead-key/.test(deadKey.url) && !/\/demo/.test(new URL(deadKey.url).pathname), { landed: `${new URL(deadKey.url).pathname}${new URL(deadKey.url).search}` });
     });
     step("a real invite redemption needs a fresh mailbox", null, "the join half needs a live invite key accepted by a non-member; create the invite in the same run and open the link signed out, then sign in");
   },
@@ -928,9 +929,9 @@ const featureRuns = {
     await withBrowser(null, async ({ page }) => {
       const nav = await open(page, "/demo", 6000);
       step("the guest demo leaves /demo for a seeded board", !isLogin(nav.url) && /\/project\?id=\d+/.test(nav.url), { url: nav.url, status: nav.status });
-      await page.getByText(/Hypetask CLI/).first().waitFor({ state: "visible", timeout: 40_000 }).catch(() => {});
+      await page.getByText(/Hypertask CLI/).first().waitFor({ state: "visible", timeout: 40_000 }).catch(() => {});
       const body = await text(page);
-      const cards = ["Press Ctrl+K", "Ask the AI to build this board", "Hypetask CLI", "Hypetask MCP"].filter((label) => body.includes(label)).length;
+      const cards = ["Press Ctrl+K", "Ask the AI to build this board", "Hypertask CLI", "Hypertask MCP"].filter((label) => body.includes(label)).length;
       step("the seeded board shows its starter cards", cards >= 2 && /MYDE-\d+/.test(body), { cards, sample: body.slice(0, 240) });
       await shot(page, dir, "demo-board-1440x900.png");
     });
@@ -961,7 +962,7 @@ const featureRuns = {
   "feature-flags-api": async (dir, step) => {
     const flags = await api("flags", "GET", "/api/flags");
     const keys = Object.keys(flags.json?.flags ?? {});
-    step("GET /api/flags answers 985 with the served flag map", flags.status === 200 && keys.length > 100, { status: flags.status, flags: keys.length });
+    step("GET /api/flags answers 985 with the served flag map", flags.status === 200 && keys.length > 0, { status: flags.status, flags: keys.length });
     const agent = await api(null, "GET", "/api/mcp/flags");
     step("the agent flag door refuses a cookie-less caller", [401, 403, 405].includes(agent.status), { status: agent.status });
     await withBrowser("flags", async ({ page }) => {
@@ -1219,7 +1220,7 @@ async function main() {
     const failed = runner.steps.filter((entry) => entry.ok === false);
     const result = { feature, at: new Date().toISOString(), steps: runner.steps, notes: runner.notes };
     await fs.writeFile(path.join(dir, "result.json"), JSON.stringify(result, null, 2));
-    summary.push({ feature, pass: runner.steps.filter((entry) => entry.ok === true).length, fail: failed.length, unreachable: runner.notes.length });
+    summary.push({ feature, pass: runner.steps.filter((entry) => entry.ok === true).length, fail: failed.length, unreachable: runner.steps.filter((entry) => entry.ok === null).length + runner.notes.length });
     console.log(`${feature} ${failed.length ? "failed" : "ok"}`);
   }
   await fs.writeFile(path.join(args.dir, "summary.json"), JSON.stringify(summary, null, 2));

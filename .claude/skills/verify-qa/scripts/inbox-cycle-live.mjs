@@ -33,8 +33,12 @@ const inFlow = () => new URL(page.url()).searchParams.get('inboxFlow') === 'true
 const waitForMove = (from) => page.waitForURL((url) => url.pathname !== from, { timeout: 15_000 }).then(() => true, () => false);
 const blurAndPress = async (key) => { await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press(key); };
 async function send(text) {
-  const editor = page.getByTestId('comment-composer').locator('.ProseMirror[contenteditable="true"]');
-  if (phone && !(await editor.isVisible())) await page.locator('#comment-input-input').click();
+  const composer = page.getByTestId('comment-composer');
+  const editor = composer.locator('.ProseMirror[contenteditable="true"]');
+  if (!(await editor.isVisible().catch(() => false))) {
+    await (phone ? page.locator('#comment-input-input') : composer).click();
+    await editor.waitFor({ state: 'visible', timeout: 15_000 });
+  }
   await editor.click();
   await page.keyboard.insertText(text);
   if (phone) await page.getByRole('button', { name: 'Send comment' }).tap();
@@ -85,8 +89,11 @@ try {
     step('J opens the next message and keeps inboxFlow', (await waitForMove(before)) && inFlow() && (await inboxTaskIds()).has(current.id), { url: page.url() });
     await page.goto(`/detail/project-${BOARD}/${current.uniqueIndex}?inboxFlow=true`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(2500);
+    const archived = page.waitForResponse((response) => /\/api\/notifications\/markAsDone/.test(response.url()), { timeout: 15_000 }).catch(() => null);
     await blurAndPress('e');
-    step('E archives and opens the next message', (await waitForMove(`/detail/project-${BOARD}/${current.uniqueIndex}`)) && !(await inboxTaskIds()).has(current.id), { url: page.url() });
+    const movedAfterE = await waitForMove(`/detail/project-${BOARD}/${current.uniqueIndex}`);
+    await archived;
+    step('E archives and opens the next message', movedAfterE && !(await inboxTaskIds()).has(current.id), { url: page.url() });
   } else step('J and E on our own seeded message', false, 'the next message after send was not one of ours; rerun');
 
   await page.goto('/inbox?realtime=on', { waitUntil: 'domcontentloaded' });

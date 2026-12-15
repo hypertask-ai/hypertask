@@ -57,6 +57,9 @@ module.exports = {
     if (!path.isAbsolute(values.out)) fail(`--out must be absolute, got ${values.out}`, "Prefix it with $PWD, for example --out \"$PWD/board.png\".", "usage", 2);
     if (values.session) {
       return withPage(async (page, session) => {
+        if (/\/login|\/signin|\/sign-in/i.test(page.url()) && !values["allow-redirect"]) {
+          fail("session landed on login", "Fix the session auth state before taking a shot.", "failed");
+        }
         await page.screenshot({ path: values.out, type: "png" });
         return { target: session.base.includes("127.0.0.1") ? "local" : "production", data: { file: values.out, url: page.url(), viewport: `${session.viewport.width}x${session.viewport.height}`, verified: true, session: true }, evidence: [values.out] };
       });
@@ -64,8 +67,10 @@ module.exports = {
     const runState = stateFile();
     let state = values.state;
     if (!state) {
-      if (isLoopback(url) && existsSync(runState)) state = runState;
-      else {
+      if (isLoopback(url)) {
+        if (!existsSync(runState)) fail("no local auth state", "Run ht-verify seed before shooting a local URL, or pass --state.", "usage", 2);
+        state = runState;
+      } else {
         const account = values.account || "flags";
         const selected = run(path.join(repoRoot, ".claude/skills/verify-qa/scripts/qa-login"), [account, "--state"], { timeout: 15_000 });
         if (selected.status !== 0) fail(`unknown account ${account}`, "Pass --account with one of the qa-login names, or --state with a state file.", "usage", 2);
@@ -73,7 +78,7 @@ module.exports = {
       }
     }
     const helper = path.join(repoRoot, ".claude/skills/verify-on-phone/scripts/phone-shot.sh");
-    const args = [url, values.out, "--state", state];
+    const args = [url, values.out, ...(state ? ["--state", state] : [])];
     if (values.viewport) args.push("--viewport", values.viewport);
     if (values.theme) args.push("--theme", values.theme);
     if (values["allow-redirect"]) args.push("--allow-redirect");

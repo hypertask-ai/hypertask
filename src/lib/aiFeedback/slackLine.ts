@@ -2,7 +2,7 @@ import prisma from '@/lib/prisma'
 import { decryptSecret } from '@/lib/crypto/byokCipher'
 import { postSlackMessage } from '@/lib/slack/api'
 
-const FEEDBACK_PROJECT_ID = 15
+const FEEDBACK_PROJECT_ID = 12057
 const FEEDBACK_LABEL = 'ai-feedback'
 const KINDS = 'bug|friction|missing|idea'
 const KIND_PREFIX = new RegExp(`^\\s*Agent feedback,\\s*(${KINDS})\\s*:\\s*`, 'i')
