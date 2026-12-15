@@ -128,7 +128,7 @@ const tasksSearchAll = async (projectIds: number[], searchQuery__: string) => {
                   {
                     ticketNumber: {
                       contains: hyphenatedQuery,
-                      mode: "insensitive",
+                      mode: "insensitive" as const,
                     },
                   },
                 ]
