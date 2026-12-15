@@ -170,9 +170,9 @@ test("my-tasks reconciles while realtime is pending or unavailable", async () =>
 
     resolveClient(null);
     await settle();
-    assert.deepEqual(reconciliations, ["realtime", "realtime"]);
+    assert.deepEqual(reconciliations, ["realtime"]);
     for (const callback of intervals.values()) callback();
-    assert.deepEqual(reconciliations, ["realtime", "realtime", "realtime"]);
+    assert.deepEqual(reconciliations, ["realtime", "realtime"]);
   } finally {
     cleanups.reverse().forEach((cleanup) => cleanup());
     global.clearInterval = original.clearInterval;

@@ -83,7 +83,7 @@ export function useMyTasksRealtime(
       try {
         const client = await connectRealtimeClient();
         if (!client) {
-          startFallback();
+          startFallback(false);
           return;
         }
         if (cancelled) {

@@ -6,7 +6,6 @@ import {
   type MyTasksScope,
 } from "@/lib/myTasksScopes";
 import getMyTasks from "@/utils/controllers/tasks/myTasks";
-import getAllMinimal from "@/utils/controllers/projects/getAllMinimal";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,8 +41,7 @@ export async function GET(request: NextRequest) {
       snoozeEnabled: true,
       showSnoozed,
     });
-    const { json: projects } = await getAllMinimal(userId, "Calendar", false);
-    const accessibleProjectIds = projects.map((project) => project.id);
+    const accessibleProjectIds = myTasks.boards.map((board) => board.id);
     Object.assign(myTasks, { accessibleProjectIds });
     return NextResponse.json(myTasks, {
       headers: {

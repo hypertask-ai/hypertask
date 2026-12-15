@@ -10,7 +10,6 @@ import {
   parseMyTasksViewConfig,
 } from "@/models/MyTasksView";
 import getMyTasks from "@/utils/controllers/tasks/myTasks";
-import getAllMinimal from "@/utils/controllers/projects/getAllMinimal";
 import { getMyTasksViews } from "@/utils/controllers/tasks/myTasksViews";
 import MyTasks from "./MyTasks";
 
@@ -63,12 +62,7 @@ export default async function Page({
     showSnoozed,
   });
 
-  const { json: projects } = await getAllMinimal(
-    sessionUser.userId,
-    "Calendar",
-    false,
-  );
-  const accessibleProjectIds = projects.map((project) => project.id);
+  const accessibleProjectIds = myTasks.boards.map((board) => board.id);
 
   return (
     <Suspense fallback={<>Loading...</>}>
