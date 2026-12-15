@@ -64,14 +64,17 @@ const getBoardTasks = async (
         },
         project_view: getProjectViewInclude({ currentUserId }),
       },
+      relationLoadStrategy: "join",
     });
     if (!project) {
       return { status: 403, json: { message: "No access to this board" } };
     }
 
-    const showsSubtasksRead: Promise<boolean | undefined> = options.parallel
+    const parallel = options.parallel !== false;
+    const showsSubtasksRead: Promise<boolean | undefined> = parallel
       ? boardDefaultShowsSubtasks(currentUserId ?? userId)
       : Promise.resolve(undefined);
+    void showsSubtasksRead.catch(() => undefined);
     const tasks = await prisma.task.findMany({
       where: { projectId, ...getTaskWhere() },
       omit: taskBoardOmit,
@@ -81,11 +84,13 @@ const getBoardTasks = async (
           select: { fieldId: true, value: true, numericValue: true },
         },
       },
+      relationLoadStrategy: "join",
     });
     const showsSubtasks = await showsSubtasksRead;
-    const agentStatusRead: AgentStatusRead | undefined = options.parallel
+    const agentStatusRead: AgentStatusRead | undefined = parallel
       ? attachAgentStatus(tasks, Date.now(), { userId, projectId })
       : undefined;
+    void agentStatusRead?.catch(() => undefined);
 
     const tasksWithOpenBlockers = await attachOpenBlockingTasks(
       tasks as Array<(typeof tasks)[number] & TaskWithBlockingRelations>,
@@ -120,7 +125,7 @@ const getBoardTasks = async (
     };
   } catch (error) {
     console.log("getBoardTasks error:", error);
-    return { status: 400, json: { message: JSON.stringify(error) } };
+    return { status: 500, json: { message: JSON.stringify(error) } };
   }
 };
 
