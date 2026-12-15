@@ -1,5 +1,4 @@
 import prisma from '@/lib/prisma';
-import React from 'react'
 
 interface ItaskMentionSearch{
     projectIds:number[];
@@ -8,7 +7,6 @@ interface ItaskMentionSearch{
 }
 const taskMentionSearch = async(props:ItaskMentionSearch) => {
     const {projectIds, take, searchQuery} = props
-    console.log("🚀 ~ taskMentionSearch ~ props:", props)
     const searchedTasks = await prisma.task.findMany({
         take: take,
         where: {
@@ -49,10 +47,10 @@ const taskMentionSearch = async(props:ItaskMentionSearch) => {
           orderBy: {
            
             updatedAt:"desc"
-            }
+            },
+          relationLoadStrategy: "join",
 
       });
-      console.log("🚀 ~ taskMentionSearch ~ searchedTasks:", searchedTasks.map(t=>t.title))
       return searchedTasks??[]
       
 }
