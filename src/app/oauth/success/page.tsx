@@ -13,6 +13,11 @@ function first(value: string | string[] | undefined): string | null {
   return typeof item === "string" ? item : null;
 }
 
+function matchesOAuthCode(redirectUri: string, oauthCode: string | null): boolean {
+  if (!oauthCode) return true;
+  try { return new URL(redirectUri).searchParams.get("code") === oauthCode; } catch { return false; }
+}
+
 export default async function OAuthSuccessPage({ searchParams }: { searchParams?: SearchParams }) {
   const params = (await searchParams) ?? {};
   const rawRedirectUri = first(params.redirect_uri);
@@ -23,7 +28,7 @@ export default async function OAuthSuccessPage({ searchParams }: { searchParams?
   const requireSigned = await isFeatureEnabled(HTPR_10312_SIGN_OAUTH_SUCCESS_REDIRECT_FLAG, session?.id ?? 0);
   const validFormat = rawRedirectUri && isValidRedirectUri(rawRedirectUri) ? rawRedirectUri : null;
   if (requireSigned) {
-    const redirectUri = validFormat && verifySuccessRedirectToken(sig, validFormat, oauthCode) ? validFormat : null;
+    const redirectUri = validFormat && verifySuccessRedirectToken(sig, validFormat) && matchesOAuthCode(validFormat, oauthCode) ? validFormat : null;
     return <OAuthSuccessClient redirectUri={redirectUri} oauthCode={oauthCode} />;
   }
   return <OAuthSuccessClient redirectUri={validFormat} oauthCode={oauthCode} />;

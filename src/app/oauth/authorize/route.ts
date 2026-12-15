@@ -157,7 +157,7 @@ async function issueCodeAndRedirect(
     successUrl.searchParams.set('redirect_uri', finalRedirectUrl)
     successUrl.searchParams.set('code', authCode)
     if (await isFeatureEnabled(HTPR_10312_SIGN_OAUTH_SUCCESS_REDIRECT_FLAG, user.id)) {
-      successUrl.searchParams.set('sig', signSuccessRedirectToken(finalRedirectUrl, authCode))
+      successUrl.searchParams.set('sig', signSuccessRedirectToken(finalRedirectUrl))
     }
     return NextResponse.redirect(successUrl.toString(), redirectStatus)
   }

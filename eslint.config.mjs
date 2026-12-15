@@ -85,6 +85,7 @@ export default defineConfig([
       "src/app/qa/login/page.tsx",
       // HTPR-7552: server component; gates the agent-board consent form.
       "src/app/oauth/consent/page.tsx",
+      "src/app/oauth/success/page.tsx",
       // Server component; gates ticket-number detail URL resolution.
       "src/app/detail/\\[...slug\\]/page.tsx",
       "src/app/\\[...boardURL\\]/page.tsx",

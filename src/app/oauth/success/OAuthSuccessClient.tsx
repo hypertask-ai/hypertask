@@ -53,19 +53,19 @@ export default function OAuthSuccessClient({ redirectUri, oauthCode }: { redirec
                     <div className="w-6 h-6 border-2 border-shadcn-primary border-t-transparent rounded-full animate-spin" />
                   </div>
                 </div>
-                <button onClick={handleContinueToApp} className={cn("w-full py-3 px-6", "bg-shadcn-primary", "text-primary-foreground font-medium rounded-lg hover:opacity-80", "transition-colors")}>Return to Hypertask</button>
+                <button onClick={handleContinueToApp} className={cn("w-full py-3 px-6", "bg-shadcn-primary", "text-primary-foreground font-medium rounded-[4px] hover:opacity-80", "transition-colors")}>Return to Hypertask</button>
               </>
             ) : (
               <>
-                <button type="button" onClick={oauthCode ? authorizeAndReturn : handleReturnToClient} disabled={primaryDisabled} className={cn("w-full py-3 px-6 mb-3", "bg-shadcn-primary", "text-primary-foreground font-medium rounded-lg hover:opacity-80", "transition-colors", primaryDisabled && "opacity-50 cursor-not-allowed")}>
+                <button type="button" onClick={oauthCode ? authorizeAndReturn : handleReturnToClient} disabled={primaryDisabled} className={cn("w-full py-3 px-6 mb-3", "bg-shadcn-primary", "text-primary-foreground font-medium rounded-[4px] hover:opacity-80", "transition-colors", primaryDisabled && "opacity-50 cursor-not-allowed")}>
                   {bindLoading ? "Authorizing…" : oauthCode ? "Authorize & return to client" : "Return to client"}
                 </button>
-                <button onClick={handleCancel} disabled={isRedirecting} className={cn("w-full py-3 px-6", "bg-transparent border border-border-light-gray-thin hover:border-text-light-gray", "text-text-light-gray hover:text-white-black font-medium rounded-lg", "transition-colors", isRedirecting && "opacity-50 cursor-not-allowed")}>Cancel</button>
+                <button onClick={handleCancel} disabled={isRedirecting} className={cn("w-full py-3 px-6", "bg-transparent border border-border-light-gray-thin hover:border-text-light-gray", "text-text-light-gray hover:text-white-black font-medium rounded-[4px]", "transition-colors", isRedirecting && "opacity-50 cursor-not-allowed")}>Cancel</button>
               </>
             )}
           </>
         ) : (
-          <button onClick={handleContinueToApp} className={cn("w-full max-w-[288px] py-3 px-6", "bg-shadcn-primary", "text-primary-foreground font-medium rounded-lg hover:opacity-80", "transition-colors")}>Cancel</button>
+          <button onClick={handleContinueToApp} className={cn("w-full max-w-[288px] py-3 px-6", "bg-shadcn-primary", "text-primary-foreground font-medium rounded-[4px] hover:opacity-80", "transition-colors")}>Cancel</button>
         )}
       </div>
     </div>
