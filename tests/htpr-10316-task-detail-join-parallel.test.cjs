@@ -71,7 +71,7 @@ function setup({ task }) {
 test("fetchTaskDetail joins relations and runs feature flag and post reads in parallel", async () => {
   const { loaded, events, calls, reactions } = setup({ task: taskFixture() });
   const detail = await loaded.fetchTaskDetail("project-15", 7, 6);
-  assert.equal(calls.findFirst[0].relationLoadStrategy, "join");
+  assert.equal(calls.findFirst[0][0].relationLoadStrategy, "join");
   assert.ok(events.indexOf("flag:start") < events.indexOf("findFirst:end"));
   const starts = ["scrub:start", "reactions:start", "attach:start"].map((name) => events.indexOf(name));
   const ends = ["scrub:end", "reactions:end", "attach:end"].map((name) => events.indexOf(name));
@@ -89,7 +89,7 @@ test("fetchTaskDetail joins relations and runs feature flag and post reads in pa
 test("fetchTaskDetail returns null without post reads when the task is missing", async () => {
   const { loaded, calls } = setup({ task: null });
   assert.equal(await loaded.fetchTaskDetail("project-15", 7, 6), null);
-  assert.equal(calls.findFirst[0].relationLoadStrategy, "join");
+  assert.equal(calls.findFirst[0][0].relationLoadStrategy, "join");
   assert.deepEqual(calls.scrub, []);
   assert.deepEqual(calls.attach, []);
   assert.equal(calls.reactionReads, 0);
