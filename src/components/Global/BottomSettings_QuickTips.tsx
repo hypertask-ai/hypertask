@@ -106,7 +106,12 @@ const CircularActionButton: React.FC<CircularActionButtonProps> = ({
   const Component = as;
 
   return (
-    <Component tabIndex={-1} className={baseClasses} onClick={onClick}>
+    <Component
+      tabIndex={-1}
+      className={baseClasses}
+      onClick={onClick}
+      {...(tooltipText ? { "aria-label": tooltipText } : {})}
+    >
       {renderIcon()}
       {tooltipText && (
         <Tooltip
@@ -387,23 +392,13 @@ const TipsComp = ({
             "linear-gradient(to right, transparent, black 32px, black calc(100% - 32px), transparent)",
         }}
       >
-        {tips.map((tip, index) => (
-          <React.Fragment key={`${tip.startText ?? ""}-${tip.hint}-${index}`}>
-            {tip.startText && (
-              <span className="text-white-black first-letter:capitalize font-normal text-content leading-[21px] mr-1">
-                {tip.startText}
-              </span>
-            )}
-            <div
-              className={`flex items-center justify-center gap-[8px] ${
-                tip.hint === "command center"
-                  ? "cursor-pointer hover:opacity-80"
-                  : ""
-              }`}
-              onClick={
-                tip.hint === "command center" ? toggleShowCommands : undefined
-              }
-            >
+        {tips.map((tip, index) => {
+          const isCommandCenter = tip.hint === "command center";
+          const itemClasses = `flex items-center justify-center gap-[8px] ${
+            isCommandCenter ? "cursor-pointer hover:opacity-80" : ""
+          }`;
+          const content = (
+            <>
               {tip.key && tip.key.length > 0 && (
                 <div
                   className="flex gap-[4px] items-center justify-center"
@@ -424,15 +419,35 @@ const TipsComp = ({
               <span className=" text-white-black first-letter:capitalize font-normal text-content leading-[21px]">
                 {tip.hint}
               </span>
-            </div>
-            {index < tips.length - 1 && tidyQuickTips && (
-              <div className="mx-2 h-[14px] w-px shrink-0 bg-white-black opacity-20" />
-            )}
-            {index < tips.length - 1 && !tidyQuickTips && (
-              <div className="bg-[#8E9093] h-[4px] w-[4px] rounded-full mx-[4px]" />
-            )}
-          </React.Fragment>
-        ))}
+            </>
+          );
+          return (
+            <React.Fragment key={`${tip.startText ?? ""}-${tip.hint}-${index}`}>
+              {tip.startText && (
+                <span className="text-white-black first-letter:capitalize font-normal text-content leading-[21px] mr-1">
+                  {tip.startText}
+                </span>
+              )}
+              {isCommandCenter ? (
+                <button
+                  type="button"
+                  className={`${itemClasses} appearance-none border-0 bg-transparent p-0 m-0 font-[inherit] leading-[inherit] text-[inherit]`}
+                  onClick={toggleShowCommands}
+                >
+                  {content}
+                </button>
+              ) : (
+                <div className={itemClasses}>{content}</div>
+              )}
+              {index < tips.length - 1 && tidyQuickTips && (
+                <div className="mx-2 h-[14px] w-px shrink-0 bg-white-black opacity-20" />
+              )}
+              {index < tips.length - 1 && !tidyQuickTips && (
+                <div className="bg-[#8E9093] h-[4px] w-[4px] rounded-full mx-[4px]" />
+              )}
+            </React.Fragment>
+          );
+        })}
       </div>
 
       {tidyQuickTips && (
