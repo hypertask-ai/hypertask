@@ -1,4 +1,12 @@
 import prisma from "@/lib/prisma";
+import { startOfDay } from "date-fns";
+import { extraMinimalProjectWhere } from "../projects/getAllMinimal";
+import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
+import {
+  annotateMyTasksSnoozeFields,
+  omitAssigneeSnoozeUntil,
+} from "@/lib/myTasksSnooze";
+import { myTasksDayBounds } from "@/lib/myTasksTimeZone";
 import type { ApplyMyTasksViewOptions, MyTasksTask } from "@/lib/myTasksFiltering";
 import {
   overdueCountsFromAuthorizedTasks,
@@ -8,13 +16,12 @@ import {
 import {
   MY_TASKS_SCOPE_VALUES,
   buildMyTasksScopeOr,
+  effectiveMyTasksScopes,
   type MyTasksScope,
 } from "@/lib/myTasksScopes";
 import { listRunning } from "@/lib/timeTracking";
 import type { IFilterRuntimeContext } from "@/models/Filters/model";
 import type { MyTasksSavedView } from "@/models/MyTasksView";
-import type { ISection } from "@/models/model";
-import getMyTasks from "./myTasks";
 
 const taskIdsForScope = async (
   userId: number,
@@ -48,31 +55,170 @@ export async function loadMyTasksScopeMembership(
   return { userId, watchingIds, mentionedIds };
 }
 
-export async function getMyTasksOverdueCounts(args: {
+const emptyCountsForViews = (
+  views: MyTasksSavedView[],
+): MyTasksViewOverdueCounts => {
+  const byViewId: Record<number, number> = {};
+  for (const view of views) byViewId[view.id] = 0;
+  return { all: 0, byViewId };
+};
+
+export type GetMyTasksOverdueCountsArgs = {
   userId: number;
-  views: MyTasksSavedView[];
+  views?: MyTasksSavedView[];
+  viewsPromise?: Promise<MyTasksSavedView[]>;
   snoozeEnabled: boolean;
   applyFilterSettings: boolean;
   now?: Date;
   timeZone?: string;
-}): Promise<MyTasksViewOverdueCounts> {
+};
+
+export async function getMyTasksOverdueCounts(
+  args: GetMyTasksOverdueCountsArgs,
+): Promise<MyTasksViewOverdueCounts> {
   const now = args.now ?? new Date();
-  const queryScopes = [...MY_TASKS_SCOPE_VALUES];
-  const [myTasks, running] = await Promise.all([
-    getMyTasks(args.userId, true, queryScopes, {
-      throwOnError: true,
-      snoozeEnabled: args.snoozeEnabled,
-      showSnoozed: args.snoozeEnabled,
+  const overdueCutoff = args.timeZone
+    ? myTasksDayBounds(now, args.timeZone).todayStart
+    : startOfDay(now);
+  const scopeOr = buildMyTasksScopeOr(
+    args.userId,
+    effectiveMyTasksScopes([...MY_TASKS_SCOPE_VALUES]),
+  );
+  const viewsPromise = args.viewsPromise ?? Promise.resolve(args.views ?? []);
+  const [projects, running, views] = await Promise.all([
+    prisma.project.findMany({
+      where: extraMinimalProjectWhere(args.userId),
+      select: { id: true },
     }),
     listRunning(args.userId),
+    viewsPromise,
   ]);
-  const tasks = (myTasks.sections as ISection[]).flatMap(
-    (section) => section.items as MyTasksTask[],
+  const projectIds = projects.map((project) => project.id);
+  if (projectIds.length === 0) {
+    return emptyCountsForViews(views);
+  }
+
+  const overdueTasks = await prisma.task.findMany({
+    where: {
+      AND: [
+        {
+          projectId: { in: projectIds },
+          deletedAt: null,
+          status: "Normal",
+          dueDate: { lt: overdueCutoff },
+        },
+        { OR: scopeOr },
+      ],
+    },
+    omit: { description: true, descriptionJson: true },
+    include: {
+      project: {
+        select: {
+          id: true,
+          title: true,
+          uniqueIdentifier: true,
+          timeTrackingEnabled: true,
+          stalenessEnabled: true,
+          staleWarnDays: true,
+          staleHotDays: true,
+        },
+      },
+      priority: true,
+      estimate: true,
+      description_: { select: { content: true } },
+      assignees: {
+        where: {
+          OR: [
+            { agentId: null },
+            { agent: boardAgentVisibilityWhere(args.userId) },
+          ],
+        },
+        include: {
+          user: {
+            select: {
+              id: true,
+              displayName: true,
+              photoURL: true,
+              email: true,
+            },
+          },
+          agent: {
+            select: {
+              id: true,
+              userId: true,
+              displayName: true,
+              photoURL: true,
+            },
+          },
+        },
+      },
+      taskLabels: { include: { label: true } },
+      customFieldValues: {
+        select: { fieldId: true, value: true, numericValue: true },
+      },
+      savedContent: { where: { userId: args.userId, commentId: null } },
+      _count: {
+        select: { comments: { where: { creatorId: { not: null } } } },
+      },
+      notifications: {
+        where: { status: "Normal", userId: args.userId },
+        select: { seen: true, id: true, userId: true, taskId: true, type: true },
+        take: 1,
+        orderBy: { createdAt: "desc" },
+      },
+    },
+  });
+  if (overdueTasks.length === 0) {
+    return emptyCountsForViews(views);
+  }
+
+  const overdueProjectIds = [
+    ...new Set(overdueTasks.map((task) => task.projectId)),
+  ];
+  const [sections, membership] = await Promise.all([
+    prisma.section.findMany({
+      where: { projectId: { in: overdueProjectIds }, deleted: false },
+      orderBy: [{ projectId: "asc" }, { ranking: "asc" }],
+      select: {
+        id: true,
+        projectId: true,
+        section_title: true,
+        isDone: true,
+      },
+    }),
+    loadMyTasksScopeMembership(
+      args.userId,
+      overdueTasks.map((task) => task.id),
+    ),
+  ]);
+
+  const annotatedTasks = args.snoozeEnabled
+    ? annotateMyTasksSnoozeFields(overdueTasks, args.userId)
+    : overdueTasks.map((task) => ({
+        ...task,
+        assignees: (task.assignees ?? []).map(omitAssigneeSnoozeUntil),
+      }));
+  const sectionById = new Map(
+    sections.map((section) => [section.id, section]),
   );
-  const membership = await loadMyTasksScopeMembership(
-    args.userId,
-    tasks.map((task) => task.id),
+  const sectionByLegacyName = new Map(
+    sections.map((section) => [
+      `${section.projectId}:${section.section_title}`,
+      section,
+    ]),
   );
+  const tasksWithSections = annotatedTasks.map((task) => {
+    const taskSection =
+      (task.sectionId ? sectionById.get(task.sectionId) : undefined) ??
+      sectionByLegacyName.get(`${task.projectId}:${task.section}`) ??
+      null;
+    return {
+      ...task,
+      myTasksSection: taskSection
+        ? { id: taskSection.id, isDone: taskSection.isDone }
+        : null,
+    };
+  });
   const runtimeContext: IFilterRuntimeContext = {
     runningTaskIds: new Set(running.map((entry) => entry.taskId)),
   };
@@ -82,8 +228,8 @@ export async function getMyTasksOverdueCounts(args: {
     timeZone: args.timeZone,
   };
   return overdueCountsFromAuthorizedTasks(
-    tasks,
-    args.views,
+    tasksWithSections as unknown as MyTasksTask[],
+    views,
     membership,
     now,
     options,
