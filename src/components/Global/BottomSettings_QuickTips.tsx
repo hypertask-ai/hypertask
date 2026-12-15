@@ -424,13 +424,14 @@ const TipsComp = ({
           return (
             <React.Fragment key={`${tip.startText ?? ""}-${tip.hint}-${index}`}>
               {tip.startText && (
-                <span className="text-white-black first-letter:capitalize font-normal text-content leading-[21px] mr-1">
+                <span className="text-white-black first-letter:capitalize font-normal text-content leading-normal mr-1">
                   {tip.startText}
                 </span>
               )}
               {isCommandCenter ? (
                 <button
                   type="button"
+                  aria-label="Command center"
                   className={`${itemClasses} appearance-none border-0 bg-transparent p-0 m-0 font-[inherit] leading-[inherit] text-[inherit]`}
                   onClick={toggleShowCommands}
                 >
@@ -443,7 +444,7 @@ const TipsComp = ({
                 <div className="mx-2 h-[14px] w-px shrink-0 bg-white-black opacity-20" />
               )}
               {index < tips.length - 1 && !tidyQuickTips && (
-                <div className="bg-[#8E9093] h-[4px] w-[4px] rounded-full mx-[4px]" />
+                <div className="bg-text-light-gray h-[4px] w-[4px] rounded-full [.ht-square-corners_&]:rounded-[4px] mx-[4px]" />
               )}
             </React.Fragment>
           );
