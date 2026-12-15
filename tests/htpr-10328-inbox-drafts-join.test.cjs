@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const at = (minute) => new Date(`2026-10-30T10:${String(minute).padStart(2, "0")}:00Z`);
 const DBNull = Symbol("DbNull");
@@ -53,7 +54,7 @@ function loadDecisionTasks({ mentions, viewerComments, blockerClears }) {
   const loaded = loadModule("src/utils/controllers/notifications/decisionTasks.ts", {
     "@/lib/prisma": { __esModule: true, default: db },
     "@prisma/client": { Prisma: { DbNull: DBNull } },
-    "@/lib/flags": { isFeatureEnabled: async () => true },
+    "@/lib/flags": stubFlags({}),
   });
   return {
     getDecisionComments: loaded.getDecisionComments,
@@ -116,7 +117,7 @@ test("getDecisionComments returns an empty map without querying comments when th
       },
     },
     "@prisma/client": { Prisma: { DbNull: DBNull } },
-    "@/lib/flags": { isFeatureEnabled: async () => true },
+    "@/lib/flags": stubFlags({}),
   });
 
   const decisions = await loaded.getDecisionComments(6, { userId: 6 });
