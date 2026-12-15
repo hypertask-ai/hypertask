@@ -9,51 +9,65 @@ import {
 export const getAllPinned = async (userId: number) => {
   try {
     const projectIds = await fetchProjectIds(userId);
-    const personalPins = await prisma.savedContent.findMany({
-      where: {
-        userId,
-        commentId: { not: null },
-        projectId: { in: projectIds },
-        task: { project: projectContentAccessWhere(userId) },
-        type: "Public",
-      },
-      include: {
-        task: includeSavedContentComment(userId),
-        comment: {
-          include: {
-            creator: true,
-          },
-        },
-      },
-      orderBy: {
-        task: {
-          updatedAt: "desc",
-        },
-      },
-    });
 
-    const teamPins = await prisma.savedContent.findMany({
-      where: {
-        userId: { not: userId },
-        commentId: { not: null },
-        projectId: { in: projectIds },
-        task: { project: projectContentAccessWhere(userId) },
-        type: "Public",
-      },
-      include: {
-        task: includeSavedContentComment(userId),
-        comment: {
-          include: {
-            creator: true,
+    if (projectIds.length === 0) {
+      return {
+        status: 200,
+        json: {
+          personalPins: [],
+          teamPins: [],
+        },
+      };
+    }
+
+    const [personalPins, teamPins] = await Promise.all([
+      prisma.savedContent.findMany({
+        where: {
+          userId,
+          commentId: { not: null },
+          projectId: { in: projectIds },
+          task: { project: projectContentAccessWhere(userId) },
+          type: "Public",
+        },
+        include: {
+          task: includeSavedContentComment(userId),
+          comment: {
+            include: {
+              creator: true,
+            },
           },
         },
-      },
-      orderBy: {
-        task: {
-          updatedAt: "desc",
+        orderBy: {
+          task: {
+            updatedAt: "desc",
+          },
         },
-      },
-    });
+        relationLoadStrategy: "join",
+      }),
+      prisma.savedContent.findMany({
+        where: {
+          userId: { not: userId },
+          commentId: { not: null },
+          projectId: { in: projectIds },
+          task: { project: projectContentAccessWhere(userId) },
+          type: "Public",
+        },
+        include: {
+          task: includeSavedContentComment(userId),
+          comment: {
+            include: {
+              creator: true,
+            },
+          },
+        },
+        orderBy: {
+          task: {
+            updatedAt: "desc",
+          },
+        },
+        relationLoadStrategy: "join",
+      }),
+    ]);
 
     return {
       status: 200,
