@@ -371,7 +371,7 @@ export const hydrateFigmaCards = (
 ): (() => void) => {
   const openFileLinks =
     typeof options === "boolean" ? options : options.openFileLinks === true;
-  const cards: FigmaCardElement[] = [];
+  const cards: { card: FigmaCardElement; placeholder: HTMLElement }[] = [];
 
   container
     .querySelectorAll<HTMLElement>("[data-figma-card-url]")
@@ -388,11 +388,14 @@ export const hydrateFigmaCards = (
         figmaUrl: trusted.toString(),
         openFileLinks,
       });
-      cards.push(card);
+      cards.push({ card, placeholder });
       placeholder.replaceWith(card);
     });
 
   return () => {
-    cards.forEach((card) => card.destroy());
+    cards.forEach(({ card, placeholder }) => {
+      card.destroy();
+      card.replaceWith(placeholder);
+    });
   };
 };
