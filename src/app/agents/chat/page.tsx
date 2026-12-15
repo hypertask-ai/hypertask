@@ -5,10 +5,9 @@ import { looksLikeAgentId } from "@/lib/agents/slug";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { headers } from "next/headers";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
-import { cookies } from "next/headers";
+import { requireServerCookieUser } from "@/lib/auth/serverUser";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import type { IUser } from "@/models/model";
 import AgentChatClient from "./AgentChatClient";
 import AgentRoomClient from "./AgentRoomClient";
 
@@ -40,11 +39,7 @@ export default async function AgentChatPage({
     }
     if (!query.agent || target.has("id")) return redirect(`/project?${target.toString()}`);
   }
-  const cookieStore = await cookies();
-  const userCookie = cookieStore.get("nookies_user");
-  if (!userCookie) return redirect("/login");
-
-  const currentUser: IUser = JSON.parse(userCookie.value);
+  const currentUser = await requireServerCookieUser("/login");
   if (query.view === "rooms") {
     return <AgentRoomClient />;
   }
