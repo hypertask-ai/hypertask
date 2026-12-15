@@ -23,6 +23,8 @@
 signed out (`src/proxy.ts` gates routes). Google OAuth via Firebase, or
 an email magic link (15-minute expiry, audience `email-link`).
 
+`src/app/api/auth/verify-code/route.ts` only accepts `POST`; `GET /api/auth/verify-code` returns 405.
+
 `/oauth/login` copies its query onto `/login`. On a signed-out visit the proxy lets the `/oauth*` path through, the page copies the parameters, and the browser lands on `/login?returnTo=%2Finbox`. `/oauth/consent` is the approval screen after an app asks to connect; without a live consent token it shows Connection request expired. `/oauth/success` is the screen after that approval, before the browser returns to the MCP client. `/qa/login` is the QA test login and is configured on production. `/unauthorized` needs a session; signed out it redirects to `/login`. `/verify-email` is the link in the verification email. With `htpr-7553-email-straight-board` on for the signed-in QA account, a brand-new email submitted from Add account lands on its board and sees Please confirm your email. The guest chat and phone Sign up for `htpr-7983-free-mode-signup` are UNREACHABLE while that flag stays OWNER_AND_QA.
 
 ## Driving it with agent-browser

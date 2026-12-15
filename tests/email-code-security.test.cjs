@@ -615,3 +615,51 @@ test('verify-code requires email, reserves capacity, and verifies the bound pair
   assert.equal(response.status, 500)
   assert.equal(calls.verifications.length, 3)
 })
+
+test('verify-code route exports POST and does not expose a GET stats handler', () => {
+  const route = loadTypescriptModule(
+    'src/app/api/auth/verify-code/route.ts',
+    {
+      '@/lib/onboarding/emails/welcome': { maybeSendWelcomeEmail: async () => 'flag_off' },
+      '@/lib/onboarding/emails/agentNudge': { maybeScheduleAgentNudge: async () => 'flag_off' },
+      '@/lib/auth/signupAttributionContext': { takeSignupCodeContext: async () => null },
+      '@/lib/services/verificationCodeService': {
+        VerificationCodeService: { verifyCode: async () => null },
+      },
+      '@/utils/controllers/users/update_or_create_user': async () => null,
+      '@/models/model': {},
+      '@/lib/configs/auth.config': {
+        onboarding: { shouldSkipInteractive: false, skipOnboarding: false },
+        cookies: { theme: 'theme', defaultTheme: 'system' },
+      },
+      '@/utils/controllers/users/autoJoinByEmailDomain': async () => {},
+      '@/utils/controllers/users/provisionFirstWorkspace': {
+        provisionFirstWorkspace: async () => {},
+      },
+      '@/lib/constants/constants': { companyRoleOptions: [], companySizeOptions: [] },
+      '@/lib/prisma': {},
+      '@/lib/auth/requestBaseUrl': { getRequestBaseUrl: () => 'https://app.hypertask.ai' },
+      '@/lib/auth/session': {
+        SESSION_COOKIE: 'ht_session',
+        SESSION_TTL_SECONDS: 1,
+        clearBetterAuthSessionCookies: () => {},
+        sessionCookieOptions: () => ({}),
+        signSession: () => 'session',
+      },
+      '@/utils/controllers/demo/adoptGuestBoards': { adoptGuestBoards: async () => {} },
+      '@/utils/controllers/demo/resolveLoginBoard': { resolveLoginBoard: async () => undefined },
+      '@/lib/auth/slimUserCookie': { slimUserForCookie: () => ({}) },
+      '@/lib/auth/themeCookie': { seedResponseThemeCookie: () => {} },
+      '@/lib/auth/emailCodeRateLimit': {
+        getEmailCodeClientIp: () => null,
+        claimEmailCodeAttempt: async () => ({ allowed: false }),
+      },
+      '@/lib/telemetry/signupAnalytics': { signupAttributionFromHeaders: () => ({}) },
+      '@/lib/auth/sessionRevocation': { revokeOtherUserSessions: async () => true },
+      '@vercel/functions': { waitUntil: () => {} },
+    }
+  )
+
+  assert.equal(typeof route.POST, 'function')
+  assert.equal(Object.hasOwn(route, 'GET'), false)
+})

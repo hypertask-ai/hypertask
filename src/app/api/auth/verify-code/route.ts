@@ -331,12 +331,3 @@ function getRedirectUrl(
     prevBoard?.team?.title || 'MyTeam'
   }&id=${prevBoard?.team?.id || ''}${sharedTask ? `&shareId=${sharedTask.id}` : ""}`
 }
-
-export async function GET() {
-  const stats = await VerificationCodeService.getStats()
-  
-  return NextResponse.json({
-    stats,
-    currentTime: new Date().toISOString()
-  })
-}
