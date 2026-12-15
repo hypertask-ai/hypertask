@@ -8,8 +8,8 @@ const ts = require('typescript')
 const { NextRequest } = require('next/server')
 
 const root = path.resolve(__dirname, '..')
-const verifyCodeStatsFlag = require('./helpers/flag-files.cjs').load('src/lib/flags/definitions/htpr-10313-disable-verify-code-stats.ts')
-const { HTPR_10313_DISABLE_VERIFY_CODE_STATS_FLAG } = verifyCodeStatsFlag
+const HTPR_10313_DISABLE_VERIFY_CODE_STATS_FLAG = 'htpr-10313-disable-verify-code-stats'
+const verifyCodeStatsFlag = { HTPR_10313_DISABLE_VERIFY_CODE_STATS_FLAG }
 
 function loadTypescriptModule(relativePath, aliases = {}) {
   aliases = withStubs({
