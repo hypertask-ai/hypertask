@@ -38,6 +38,7 @@ const handler: NextApiHandler = async (
         },
         ai_custom_instructions: true,
       },
+      relationLoadStrategy: "join",
     });
     if (!ownerMembers) {
       return res.status(404).json({ message: "Board not found" });
@@ -54,6 +55,7 @@ const handler: NextApiHandler = async (
         },
       },
       include: { agent: { select: publicAgentSelect } },
+      relationLoadStrategy: "join",
     });
 
     return res.status(200).json({
