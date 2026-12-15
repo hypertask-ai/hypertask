@@ -101,12 +101,14 @@ const getAllMinimal = async (
 
     if (mode === "ExtraMinimal") {
       projects = await prisma.project.findMany({
+        relationLoadStrategy: "join",
         where: extraMinimalProjectWhere(userId),
         orderBy: { id: "asc" },
         select: extraMinimalProjectInclude(userId),
       });
     } else if (mode === "Calendar") {
       projects = await prisma.project.findMany({
+        relationLoadStrategy: "join",
         where: extraMinimalProjectWhere(userId),
         orderBy: { id: "asc" },
         select: {
@@ -132,6 +134,7 @@ const getAllMinimal = async (
       });
     } else {
       projects = await prisma.project.findMany({
+        relationLoadStrategy: "join",
         where: extraMinimalProjectWhere(userId),
         orderBy: { id: "asc" },
         include: {
