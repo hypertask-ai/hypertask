@@ -31,6 +31,16 @@ export function apiRoutes(markdown) {
   return [...routes].sort();
 }
 
+function pageFiles(directory, base = directory) {
+  if (!existsSync(directory)) return [];
+  return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+    if (entry.isDirectory()) return entry.name === 'rows' ? [] : pageFiles(path.join(directory, entry.name), base);
+    if (!entry.isFile() || !entry.name.endsWith('.md')) return [];
+    const relative = path.relative(base, path.join(directory, entry.name)).split(path.sep).join('/');
+    return relative === 'INDEX.md' ? [] : [relative];
+  });
+}
+
 function filesUnder(directory) {
   if (!existsSync(directory)) return [];
   return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
@@ -86,7 +96,7 @@ export function checkFeatureMap(root) {
       add('INDEX.md', 'missing directory', directoryName);
       return problems;
     }
-    const pages = readdirSync(directory).filter(name => name.endsWith('.md') && name !== 'INDEX.md').sort();
+    const pages = pageFiles(directory).sort();
     const index = path.join(directory, 'INDEX.md');
     const rows = existsSync(index) ? readFileSync(index, 'utf8').split('\n').filter(line => /^\s*\|/.test(line)) : [];
     if (!existsSync(index)) add('INDEX.md', 'missing index', 'INDEX.md');
@@ -112,6 +122,10 @@ export function checkFeatureMap(root) {
         if (!resolved.startsWith(path.resolve(root) + path.sep) || !existsSync(resolved)) add(page, 'missing path', value);
       }
       for (const value of apiRoutes(markdown)) if (!routeExists(value, patterns)) add(page, 'missing API route', value);
+      if (/feature-map-drive\.mjs\s+\{slug\}|\{slug\}\s+ok/.test(markdown)) add(page, 'unexpanded placeholder', '{slug}');
+      for (const match of markdown.matchAll(/--workflow=([^\s`"'()]+)/g)) {
+        if (!existsSync(path.join(root, '.github/workflows', match[1]))) add(page, 'missing workflow', match[1]);
+      }
     }
     return problems;
   });

@@ -8,9 +8,9 @@
 
 An agent asks for the next ticket with `GET /api/mcp/tasks/next?project_id=<id>`.
 The in-app picker uses the same taken-work check. Opening one ticket uses
-`GET /api/mcp/tasks/context?task_id=<id>&project_id=<id>`; both parameters are
-required, and `ticket_number` is not parsed (the call answers 400
-`task_id is required`).
+`GET /api/mcp/tasks/context`, which accepts `task_id` or
+`ticket_number`/`unique_index`; `task_id` and `unique_index` also need
+`project_id`. It does not reject `ticket_number` with 400.
 
 ## Driving it with agent-browser
 

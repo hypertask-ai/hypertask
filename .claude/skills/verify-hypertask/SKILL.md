@@ -29,7 +29,7 @@ State lives in `~/.local/state/ht-verify/default` (`HT_VERIFY_RUN` overrides), s
 
 | Command | What it proves |
 |---|---|
-| `.claude/skills/verify-hypertask/bin/ht-verify up [--port] [--db-port] [--dry-run]` | the disposable Postgres, migrations and Next dev start and `/login` answers 200 |
+| `.claude/skills/verify-hypertask/bin/ht-verify up [--port] [--db-port] [--dry-run]` | the disposable Postgres, migrations and Next production build start and `/login` answers 200 |
 | `.claude/skills/verify-hypertask/bin/ht-verify down [--keep-db] [--dry-run]` | only this run's dev process group, container and volume stop |
 | `.claude/skills/verify-hypertask/bin/ht-verify doctor [--target local\|production] [--ticket HTPR-N]` | local: page, database, dev pid and seeded identity; production: the merge deployment and the QA identity |
 | `.claude/skills/verify-hypertask/bin/ht-verify seed [--visual] [--all-flags-on] [--dry-run]` | the disposable database seeds and the local state loads as a real user |
@@ -128,11 +128,10 @@ drive script with its broken-feature control. It never replaces live QA.
 or a local build never stands in.
 
 **Visual Regression** covers heavy UI. Heavy runs only in GitHub Actions, never on the VPS and
-never locally. On a non-draft PR to production the comparison is the `visual-compare` job in
-`.github/workflows/ci-tests.yml` (a job of its own, apart from the `ci-checks` lanes): it reuses the one build `browser-build` published and diffs
-each screen against the production baseline, so a screen change costs one build. The
-`Visual Regression` workflow (`.github/workflows/visual-regression.yml`) never runs on a PR;
-it owns the production baseline capture, the Monday schedule and manual dispatches, and its
+never locally. `visual-compare` in `.github/workflows/ci-tests.yml` stays dormant while
+`browser-build` is skipped on pull requests. The `Visual Regression` workflow
+(`.github/workflows/visual-regression.yml`) owns the production baseline capture, the schedule
+and manual dispatches, and its
 `scripts/visual-regression-ci.mjs` builds base then head serially on a disposable DB and
 Redis, seeds through `scripts/seed-browser-smoke.mjs --visual`, waits for `/login` and search
 health, then stops its own servers. No production data and no QA credentials. A capture drives

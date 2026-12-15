@@ -20,8 +20,8 @@ logic; only a hosted run proves scheduling.
 
 1. `RID=$(gh run list --workflow=ci-tests.yml --branch production --limit 1
    --json databaseId --jq '.[0].databaseId')` picks the newest production push.
-   A PR run carries 4 `test-shard` jobs (3 pool + 1 serial); a push carries 8
-   (6 + 2). Read the count, never assume 2.
+   A PR run carries 8 `test-shard` jobs (6 pool + 2 serial), the same on a push.
+   Read the count, never assume 2.
 2. `gh api repos/hypertask-ai/hypertask/actions/runs/$RID/jobs --paginate --jq
    '.jobs[]|"\(.name)\t\(.conclusion)\t\(.started_at)"'` shows
    `ci-prepare`, `ci-checks`, the `test-shard` matrix, `ci-fixtures` and the
@@ -54,14 +54,14 @@ is no standalone summary shell file.
 - A new `ci-checks` lane (for example `flag-stubs`, HTPR-10106) must also join the
   `lanes` list in `tests/ci-parallel-checks.test.cjs`, or the summary test fails.
 - Docs written against an older layout cite "both shards" and a `Typecheck`
-  step that do not exist; the matrix is 4 shards on a PR and 8 on a push, and
-  `Run independent static checks` is a single step.
+  step that do not exist; the matrix is 8 shards (6 pool + 2 serial) on a PR and
+  on a push, and `Run independent static checks` is a single step.
 
 ### What proof to collect
 
 Save workflow run URLs, head SHAs and job/step timestamps.
-Record the `Run independent static checks` step and every `test-shard` job (4 on
-a PR, 8 on a push).
+Record the `Run independent static checks` step and every `test-shard` job (8 on
+a PR and on a push).
 Record the summary's exact-file execution proof (`shard-proof files=<N> …
 duplicates=0`).
 Compare preparation and shard-start timings against historical runs.
@@ -74,8 +74,8 @@ These isolated checks do not prove hosted scheduling.
 
 Confirm CI Tests' prepare job asks for no `statuses` permission and its
 PR-controlled workflow does not receive the App private key. For the current
-head, inspect mint and fallback logs in trusted App Smoke, Feature Flag Gate, and
-UX Signoff runs. Record evidence of actual App-authenticated requests without
+head, inspect mint and fallback logs in trusted App Smoke and Feature Flag Gate
+runs. Record evidence of actual App-authenticated requests without
 exposing credentials: a green run, successful mint, or fallback alone does not
 prove App-pool use. Inspect published status author integrations and confirm
 required writes remain authored by GitHub Actions. After merge, repeat against

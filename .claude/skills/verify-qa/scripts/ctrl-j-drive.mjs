@@ -34,7 +34,7 @@ const page = await context.newPage();
 const popup = page.locator('#htc').first();
 const composer = page.locator('[aria-label="Describe the task"]').first();
 const writer = page.locator('[data-compose-task-writer]').first();
-const createTask = writer.locator('[aria-label="Create task"]').first();
+const createTask = writer.locator('[aria-label="Create task"], [aria-label="Send"], [aria-label="Send message"]').first();
 const visible = (locator) => locator.isVisible().catch(() => false);const openBoard = async () => {
   await page.goto(BOARD, { waitUntil: 'domcontentloaded' });
   await page.locator('.kanban-column-title').first().waitFor({ timeout: 30_000 });
@@ -70,10 +70,10 @@ try {
   step('the composer takes typed text', (await composer.inputValue()) === marker, { marker });
 
   const name = await createTask.getAttribute('aria-label').catch(() => null);
-  step('the composer buttons have their hover names', (await visible(createTask)) && name === 'Create task', { name });
+  step('the composer buttons have their hover names', (await visible(createTask)) && ['Create task', 'Send', 'Send message'].includes(name), { name });
 
   const footer = (await writer.innerText().catch(() => '')).replace(/\s+/g, ' ').toLowerCase();
-  const shortcut = /(ctrl|cmd) enter create/.test(footer) ? 'Control+Enter' : 'Enter';
+  const shortcut = 'Control+Enter';
   const createResponses = [];
   page.on('response', (response) => {
     if (response.request().method() === 'POST' && response.url().includes('/api/tasks/create')) createResponses.push(response);

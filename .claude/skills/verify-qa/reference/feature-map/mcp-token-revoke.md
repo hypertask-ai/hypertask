@@ -6,7 +6,7 @@
 
 ## How to get to it (user POV)
 
-- Settings > Connect > MCP (`/settings/mcp`): the TOKEN card shows **Token active**, the expiry, and **Copy**, **Revoke**, **Renew**. The same section lists **Connect AI assistants** for each client.
+- Settings > Connect > MCP (`/settings/mcp`): the TOKEN card shows **Token active**, the expiry, and **Copy**, **Revoke**, **Renew**. The same section shows **Connect your AI** for each client.
 - The MCP tool `hypertask_revoke_token` (one token, or `revoke_all`), and `/api/mcp/token` revoke.
 
 ### Which account to test on
@@ -16,7 +16,7 @@
 
 ## Driving it with agent-browser
 
-- Revoking the page token sets the revocation on that token's `jti`; every MCP call with it then gets 401. "Revoke all" (the clients list's disconnect-all) sets the user's revoke time instead: every token that user issued before it stops working, agent tokens included.
+- Revoking the page token sets the revocation on that token's `jti`; every MCP call with it then gets 401. The **Revoke** button on `/settings/mcp` calls `POST /api/connections/revoke-all` (the clients list's disconnect-all), which sets the user's revoke time instead: every token that user issued before it stops working, agent tokens included.
 - Before: a token issued by the test account answers `tools/list` on `https://app.hypertask.ai/mcp`.
 - After revoke: the same token gets 401, and a newly issued token works.
 
@@ -37,7 +37,7 @@ Never print the token value.
 
 - A revoked token still works, or a newly issued token is rejected after revoke-all.
 - `GET /api/mcp/token` only decodes the cookie and checks expiry, so it says `Token active` for a token that was revoked server-side. A revoked page token still needs its `jti` in the revocation table for the 401.
-- The **Revoke** button on `/settings/mcp` sent no request on 2026-11-20 (HTPR-9515 b2); check it before claiming the GUI path.
+- The **Revoke** button on `/settings/mcp` calls `POST /api/connections/revoke-all` (HTPR-9515); confirm the 200 response before claiming the GUI path.
 
 ### What proof to collect
 

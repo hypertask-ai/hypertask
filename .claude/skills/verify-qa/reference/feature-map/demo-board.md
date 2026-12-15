@@ -43,8 +43,9 @@ Verified on production 2026-11-20:
    board to chase it.
 3. Signed out, `curl -s -o /dev/null -D - /learn` gives 307 `/login`, and
    `curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type:
-   application/json' -d '{}' /api/learn/board` gives 410. Signed in as QA 985,
-   `/learn` 307s to `/project?id=<previousBoard>` and no alert renders.
+   application/json' -d '{}' /api/learn/board` gives 401. Signed in as QA 985,
+   the same POST gives 410, `/learn` 307s to `/project?id=<previousBoard>` and
+   no alert renders.
 4. Open `/onboarding?companySize=Just%20me&resumeKey=connect-ai-screen`: the
    only heading is `Which AI will you drive Hypertask with?`. Then
    `/onboarding?resumeKey=launch-screen`: heading `You're all set.` and button
