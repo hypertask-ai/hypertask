@@ -198,6 +198,8 @@ const MyTasks = ({
     () => effectiveMyTasksScopes(viewConfig.scopes),
     [viewConfig.scopes],
   );
+  const reconcileScopesKey = reconcileScopes.join(",");
+  const prevScopesKeyRef = useRef(reconcileScopesKey);
   const scopesRef = useRef(reconcileScopes);
   scopesRef.current = reconcileScopes;
   const showSnoozed = Boolean(viewConfig.filters.showSnoozed);
@@ -252,8 +254,10 @@ const MyTasks = ({
     onMyTasksReconcile,
   );
   useEffect(() => {
+    if (prevScopesKeyRef.current === reconcileScopesKey) return;
+    prevScopesKeyRef.current = reconcileScopesKey;
     reconcileRunner.request();
-  }, [reconcileRunner, reconcileScopes.join(",")]);
+  }, [reconcileRunner, reconcileScopesKey]);
 
   useEffect(() => {
     const onSnoozeChanged = () => reconcileRunner.request();
@@ -311,12 +315,6 @@ const MyTasks = ({
       if (timer !== undefined) window.clearTimeout(timer);
     };
   }, [nearestSnoozeUntil, reconcileRunner]);
-
-  useEffect(() => {
-    const refreshDateFilters = () => setDateFilterVersion((version) => version + 1);
-    window.addEventListener("focus", refreshDateFilters);
-    return () => window.removeEventListener("focus", refreshDateFilters);
-  }, []);
 
   useEffect(() => {
     const refreshDateFilters = () => setDateFilterVersion((version) => version + 1);

@@ -7,7 +7,7 @@ const keys = {};
 
 function fixture(userId = 985) {
   const calls = [];
-  const payload = { sections: [{ id: 1, items: [] }], tabs: ["All"], boards: [] };
+  const payload = { sections: [{ id: 1, items: [] }], tabs: ["All"], boards: [{ id: 7049 }, { id: 7283 }] };
   const stubs = {
     "next/server": { NextResponse },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => userId ? { userId } : null },
@@ -34,7 +34,7 @@ test("My Tasks GET always loads snoozed rows without a retired snooze flag check
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "private, no-store");
   assert.deepEqual(await response.json(), { ...f.payload, accessibleProjectIds: [7049, 7283] });
-  assert.deepEqual(f.calls.filter(([kind]) => kind === "projects"), [["projects", 985, "Calendar", false]]);
+  assert.deepEqual(f.calls.filter(([kind]) => kind === "projects"), []);
   const tasksCall = f.calls.find(([kind]) => kind === "tasks");
   assert.ok(tasksCall);
   assert.equal(tasksCall[4]?.snoozeEnabled, true);
