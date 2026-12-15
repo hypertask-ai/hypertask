@@ -22,8 +22,12 @@ import {
 type AgentStatusRead = ReturnType<typeof attachAgentStatus>;
 
 const withAgentStatus = <T extends { id: number }>(tasks: T[], rows: Awaited<AgentStatusRead>) => {
-  const agentStatusById = new Map(rows.map((row) => [row.id, row.agentStatus]));
-  return tasks.map((task) => ({ ...task, agentStatus: agentStatusById.get(task.id) ?? null }));
+  const agentStatusById = new Map(
+    rows.filter((row) => "agentStatus" in row).map((row) => [row.id, row.agentStatus]),
+  );
+  return tasks.map((task) =>
+    agentStatusById.has(task.id) ? { ...task, agentStatus: agentStatusById.get(task.id) ?? null } : task,
+  );
 };
 
 const getBoardTasks = async (
