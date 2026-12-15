@@ -29,6 +29,8 @@ import LazyEmoji from "./Extensions/LazyEmoji";
 import suggestion from "./suggestion";
 import { createMentionData } from "./MentionData";
 import { Figma } from "./Extensions/FigmaTiptap";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_10181_FIGMA_CARDS_OPEN_FLAG } from "@/lib/flags/definitions/htpr-10181-figma-cards-open";
 import { Loom } from "./Extensions/LoomTiptap";
 import { ResizableMedia } from "./Extensions/resizableMedia";
 import { uploadFilesViaApi } from "@/lib/storage/uploadViaApi";
@@ -96,6 +98,9 @@ const useTiptap = ({
   const skillProjectIdRef = useRef(mentionProjectId);
   skillProjectIdRef.current = mentionProjectId;
   const isApple = useDeviceContext();
+  const figmaCardsOpen = useFlag(HTPR_10181_FIGMA_CARDS_OPEN_FLAG);
+  const figmaCardsOpenRef = useRef(figmaCardsOpen);
+  figmaCardsOpenRef.current = figmaCardsOpen;
   const newTaskWindow = mode === "read-edit-description";
   const retypeLowercaseRef = useRef(true);
   retypeLowercaseRef.current = true;
@@ -152,7 +157,9 @@ const useTiptap = ({
         gapcursor: false,
       }),
       Loom,
-      Figma,
+      Figma.configure({
+        openFileLinks: () => figmaCardsOpenRef.current,
+      }),
       Youtube,
       HtmlBlock,
       TableKit.configure({ table: { resizable: false } }),

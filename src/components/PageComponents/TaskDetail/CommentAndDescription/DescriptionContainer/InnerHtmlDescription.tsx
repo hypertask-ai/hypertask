@@ -1,5 +1,5 @@
 /* eslint-disable react/display-name */
-import { memo,  useRef, useState, useContext, useMemo } from "react";
+import { memo,  useRef, useState, useContext, useMemo, useEffect } from "react";
 import dynamic from "next/dynamic";
 import styles from '@/styles/tiptap.module.scss'
 const AttachmentCarousel = dynamic(()=>import("@/components/Common/AttachmentsView/AttachmentsCarousel"),{ssr:false})
@@ -14,6 +14,10 @@ import { useGifPlayback } from "@/hooks/General/useGifPlayback";
 import { normalizeRichHtmlForRender } from "@/utils/helperFunctions/normalizeRichHtmlForRender";
 import { normalizeImageSourcesInHtml } from "@/utils/helperFunctions/normalizeImageSource";
 import { linkifyHtml } from "@/utils/helperFunctions/linkifyHtml";
+import { replaceFigmaEmbedsWithPlaceholders, replaceStandaloneFigmaFileLinksWithPlaceholders } from "@/lib/figma/figmaCard";
+import { hydrateFigmaCards } from "@/components/RTE/Extensions/FigmaTiptap/figmaCardElement";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_10181_FIGMA_CARDS_OPEN_FLAG } from "@/lib/flags/definitions/htpr-10181-figma-cards-open";
 import { sanitizeDescriptionHtml } from "@/utils/helperFunctions/sanitizeHtml";
 import {
   isInternalTaskDetailHref,
@@ -36,6 +40,7 @@ interface IInnerHTMLDescription{
 const InnerHTMLDescription = memo(({  descriptionText, id,attachmentsFromProps, allowQuote, className, setCarousalItems, taskCreator }:IInnerHTMLDescription) => {
     const emptyDescriptions = ["<html><head></head><body><p></p></body></html>", "<p></p>", "", "<html><head></head><body></body></html>"]
     const _mbl = useContext(MobileViewContext);
+    const figmaCardsOpen = useFlag(HTPR_10181_FIGMA_CARDS_OPEN_FLAG);
     const currentDescriptionPlaceHolder = useMemo(()=>{
         if (_mbl){
             return mobileDescriptionPlaceHolder
@@ -43,10 +48,16 @@ const InnerHTMLDescription = memo(({  descriptionText, id,attachmentsFromProps, 
         else return desktopDescriptionPlaceHolder
     },[_mbl])
     const normalizedDescription = useMemo(
-      () => sanitizeDescriptionHtml(linkifyHtml(normalizeImageSourcesInHtml(
-        normalizeRichHtmlForRender(descriptionText ?? ""),
-      ))),
-      [descriptionText],
+      () => {
+        const withLinks = linkifyHtml(normalizeImageSourcesInHtml(
+          normalizeRichHtmlForRender(descriptionText ?? ""),
+        ));
+        const withCards = figmaCardsOpen
+          ? replaceFigmaEmbedsWithPlaceholders(withLinks, { standaloneLinks: true })
+          : withLinks;
+        return sanitizeDescriptionHtml(withCards);
+      },
+      [descriptionText, figmaCardsOpen],
     );
     const textToShow = (normalizedDescription.length===0 || emptyDescriptions.includes(normalizedDescription))?currentDescriptionPlaceHolder:normalizedDescription
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -62,6 +73,11 @@ const InnerHTMLDescription = memo(({  descriptionText, id,attachmentsFromProps, 
         gifContainerRef,
         textToShow,
     );
+    useEffect(() => {
+      const root = divRef.current;
+      if (!root || !figmaCardsOpen || !normalizedDescription.includes("data-figma-card-url")) return;
+      return hydrateFigmaCards(root, { openFileLinks: true });
+    }, [normalizedDescription, figmaCardsOpen]);
 
     const toggleModal = () => {
       setIsModalOpen(!isModalOpen);

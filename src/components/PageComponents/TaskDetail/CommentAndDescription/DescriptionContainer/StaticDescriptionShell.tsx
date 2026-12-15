@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable tailwindcss/no-custom-classname -- these are the editor's own app-defined class names */
 
-import { useMemo, type CSSProperties, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, type CSSProperties, type MouseEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import styles from "@/styles/tiptap.module.scss";
 import dragStyles from "@/styles/FileDragAndDrop.module.scss";
@@ -14,6 +14,10 @@ import {
 import { cn } from "@/utils/undoActions/helperFuncs";
 import { toEditorHtml } from "./staticDescriptionHtml";
 import { sanitizeDescriptionHtml } from "@/utils/helperFunctions/sanitizeHtml";
+import { replaceFigmaEmbedsWithPlaceholders } from "@/lib/figma/figmaCard";
+import { hydrateFigmaCards } from "@/components/RTE/Extensions/FigmaTiptap/figmaCardElement";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_10181_FIGMA_CARDS_OPEN_FLAG } from "@/lib/flags/definitions/htpr-10181-figma-cards-open";
 
 const PROSEMIRROR_ROOT_STYLE: CSSProperties = {
   position: "relative",
@@ -30,10 +34,24 @@ export type DescriptionIntentProps = {
 };
 
 export function StaticDescriptionBody({ html, isMbl }: { html: string; isMbl: boolean }) {
-  const content = useMemo(() => sanitizeDescriptionHtml(toEditorHtml(html)), [html]);
+  const contentRootRef = useRef<HTMLDivElement>(null);
+  const figmaCardsOpen = useFlag(HTPR_10181_FIGMA_CARDS_OPEN_FLAG);
+  const content = useMemo(() => {
+    const editorHtml = toEditorHtml(html);
+    const withCards = figmaCardsOpen
+      ? replaceFigmaEmbedsWithPlaceholders(editorHtml, { standaloneLinks: true })
+      : editorHtml;
+    return sanitizeDescriptionHtml(withCards);
+  }, [html, figmaCardsOpen]);
+  useEffect(() => {
+    const root = contentRootRef.current;
+    if (!root || !figmaCardsOpen || !content.includes("data-figma-card-url")) return;
+    return hydrateFigmaCards(root, { openFileLinks: true });
+  }, [content, figmaCardsOpen]);
   const text = (
     <div className="">
       <div
+        ref={contentRootRef}
         contentEditable={false}
         translate="no"
         className="tiptap ProseMirror"
