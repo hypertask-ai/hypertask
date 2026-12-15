@@ -14,9 +14,7 @@ const flush = () => new Promise((resolve) => setImmediate(resolve));
 class FakeObserver {
   static instances = [];
   constructor(callback) { this.callback = callback; this.targets = []; FakeObserver.instances.push(this); }
-  observe(target) { this.targets.push(target); }
-  disconnect() { this.targets = []; }
-  trigger(isIntersecting) { this.callback(this.targets.map((target) => ({ isIntersecting, target }))); }
+  observe(target) { this.targets.push(target); } disconnect() { this.targets = []; } trigger(isIntersecting) { this.callback(this.targets.map((target) => ({ isIntersecting, target }))); }
 }
 const withGlobals = async (values, run) => {
   const previous = Object.fromEntries(Object.keys(values).map((key) => [key, global[key]])); Object.assign(global, values);
@@ -26,9 +24,7 @@ const withDom = async (extra, run) => {
   const dom = new JSDOM("<!doctype html><body></body>", { url: "https://app.hypertask.ai/detail/project-15/10181" });
   try { return await withGlobals({ window: dom.window, document: dom.window.document, ...extra }, () => run(dom)); } finally { dom.window.close(); }
 };
-const assertSafeLink = (link, href = FIGMA) => {
-  assert.ok(link, "link exists"); assert.deepEqual([link.tagName, link.getAttribute("href"), link.getAttribute("target"), link.getAttribute("rel")], ["A", href, "_blank", "noopener noreferrer"]);
-};
+const assertSafeLink = (link, href = FIGMA) => { assert.ok(link, "link exists"); assert.deepEqual([link.tagName, link.getAttribute("href"), link.getAttribute("target"), link.getAttribute("rel")], ["A", href, "_blank", "noopener noreferrer"]); };
 test("the figma cards open flag is a registered OWNER_AND_QA feature", async () => {
   const d = loadModule("src/lib/flags/definitions/htpr-10181-figma-cards-open.ts", stubs()).default; assert.deepEqual([d.key, d.kind, d.defaultMode, d.shippedOn], [FLAG, "feature", "OWNER_AND_QA", "2026-12-15"]);
   for (const value of [true, false]) assert.equal(await stubFlags({ [FLAG]: value }).isFeatureEnabled(FLAG, 985), value);
@@ -58,16 +54,13 @@ test("flag on links card header, title, preview image and Open in Figma; flag of
   });
 });
 test("unsafe figma URLs never become card links", async () => {
-  FakeObserver.instances = [];
-  let fetchCalls = 0;
+  FakeObserver.instances = []; let fetchCalls = 0;
   const fetch = async () => { fetchCalls += 1; return Response.json({ title: "Hijacked", previewImages: FRAMES }); };
   await withDom({ IntersectionObserver: FakeObserver, fetch }, async () => {
     const { createFigmaCardElement, hydrateFigmaCards } = loadFigma();
     for (const unsafe of ["javascript:alert(1)", "http://www.figma.com/design/abc", "https://figma.com.evil.example/design/abc", "https://example.com/design/abc"]) {
-      const card = createFigmaCardElement({ figmaUrl: unsafe, openFileLinks: true });
-      assert.equal(card.querySelector("[data-figma-card-header-link]"), null, unsafe);
-      assert.equal(card.querySelector('a[href^="javascript:"]'), null, unsafe); assert.equal(card.querySelectorAll("a[href]").length, 0, unsafe);
-      card.destroy(); }
+      const card = createFigmaCardElement({ figmaUrl: unsafe, openFileLinks: true }); assert.equal(card.querySelector("[data-figma-card-header-link]"), null, unsafe);
+      assert.equal(card.querySelector('a[href^="javascript:"]'), null, unsafe); assert.equal(card.querySelectorAll("a[href]").length, 0, unsafe); card.destroy(); }
     const host = Object.assign(document.createElement("div"), { innerHTML: `<div data-figma-card-url="javascript:alert(1)"></div><div data-figma-card-url="https://figma.com.evil.example/design/${KEY}/Evil"></div><div data-figma-card-url="${FIGMA}"></div>` });
     document.body.append(host);
     const cleanup = hydrateFigmaCards(host, { openFileLinks: true }), card = host.querySelector("[data-figma-embed-card]");
@@ -90,18 +83,12 @@ const componentStubs = (enabled) => ({ ...stubs(), "next/dynamic": { __esModule:
   "@/styles/tiptap.module.scss": { __esModule: true, default: {} }, "@/styles/FileDragAndDrop.module.scss": { __esModule: true, default: {} }, "@/lib/state": { useRecoilState: () => [{ id: 3411 }, () => {}] }, "@/store": { currentUserAtom: {} },
   "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) }, "@/utils/undoActions/helperFuncs": { cn: (...values) => values.filter(Boolean).join(" ") }, "@/hooks/General/useGifPlayback": { useGifPlayback: () => ({ control: null }) },
   "@/lib/configs/taskDetail.config": { taskDetailSpacing: { mobile: { descriptionContainer: "" } } }, "@/lib/taskDetailInboxFlow": { isInternalTaskDetailHref: () => false, preserveInboxFlowOnTaskHref: (href) => href, shouldFollowLinkNatively: () => false },
-  "../ContextMenu": { HighlightMenu: () => null }, "../ContextMenu/QuoteButton": { __esModule: true, default: () => null }, "./CommentTldr": { __esModule: true, default: () => null }, "../CommentContainer/InnerHTMLComment": { generateAttachmentFromImgEl: () => ({}) },
-});
+  "../ContextMenu": { HighlightMenu: () => null }, "../ContextMenu/QuoteButton": { __esModule: true, default: () => null }, "./CommentTldr": { __esModule: true, default: () => null }, "../CommentContainer/InnerHTMLComment": { generateAttachmentFromImgEl: () => ({}) } });
 const mountWithFlag = async (enabled, loadPath, element, inspect) => {
-  const { createRoot } = require("react-dom/client"); const dom = new JSDOM('<!doctype html><body><div id="root"></div></body>', { url: "https://app.hypertask.ai/detail/project-15/10181" });
-  const root = createRoot(dom.window.document.getElementById("root"));
+  const { createRoot } = require("react-dom/client"); const dom = new JSDOM('<!doctype html><body><div id="root"></div></body>', { url: "https://app.hypertask.ai/detail/project-15/10181" }); const root = createRoot(dom.window.document.getElementById("root"));
   const globals = { window: dom.window, document: dom.window.document, IntersectionObserver: undefined, IS_REACT_ACT_ENVIRONMENT: true, fetch: async () => Response.json({ title: "Checkout flow", previewImages: FRAMES }) };
-  try {
-    return await withGlobals(globals, async () => {
-      try { await React.act(async () => root.render(element(loadModule(loadPath, componentStubs(enabled))))); await React.act(async () => { await flush(); }); return inspect(document.getElementById("root")); }
-      finally { await React.act(async () => root.unmount()); }
-    });
-  } finally { dom.window.close(); }
+  try { return await withGlobals(globals, async () => { try { await React.act(async () => root.render(element(loadModule(loadPath, componentStubs(enabled))))); await React.act(async () => { await flush(); }); return inspect(document.getElementById("root")); } finally { await React.act(async () => root.unmount()); } }); }
+  finally { dom.window.close(); }
 };
 const standalone = `<p><a href="${FIGMA}" target="_blank" rel="noopener noreferrer">Design</a></p>`, embed = `<p>Design</p><iframe src="https://www.figma.com/embed?url=${encodeURIComponent(FIGMA)}"></iframe>`;
 const content = `${standalone}${embed}`, base = "src/components/PageComponents/TaskDetail/CommentAndDescription/";
