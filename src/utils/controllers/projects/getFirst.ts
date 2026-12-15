@@ -15,7 +15,8 @@ const getFirst = async (userId:number, { withTasks = false }: { withTasks?: bool
             const user = await prisma.user.findUnique({
                 where: {
                     id: userId
-                }
+                },
+                select: { id: true }
             })
             if (!user) {
                 return({
@@ -30,6 +31,8 @@ const getFirst = async (userId:number, { withTasks = false }: { withTasks?: bool
                 project_view: getProjectViewInclude({ currentUserId: userId }),
             };
 
+            const showsSubtasksPromise = boardDefaultShowsSubtasks(userId);
+            void showsSubtasksPromise.catch(() => undefined);
             const accessWhere = getProjectWhere(userId);
             let project = await prisma.project.findFirst({
                 where: {
@@ -39,6 +42,7 @@ const getFirst = async (userId:number, { withTasks = false }: { withTasks?: bool
                     teamId: { not: null },
                 },
                 include: projectInclude,
+                relationLoadStrategy: "join",
             });
 
             if (!project) {
@@ -48,13 +52,13 @@ const getFirst = async (userId:number, { withTasks = false }: { withTasks?: bool
                         status: "Normal",
                     },
                     include: projectInclude,
+                    relationLoadStrategy: "join",
                     orderBy: { id: "desc" },
                 });
             }
 
-            console.log("🚀 ~ getFirst ~ project:", project)
             if (!project) return { status: 200, json: null };
-            const showsSubtasks = await boardDefaultShowsSubtasks(userId);
+            const showsSubtasks = await showsSubtasksPromise;
             return({
                 status:200,
                 json:sanitizeProjectBoardFilters(project, userId, false, showsSubtasks)
