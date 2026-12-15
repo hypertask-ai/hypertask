@@ -73,7 +73,7 @@ export const combineTaskSearchResults = <
 
 const tasksSearchAll = async (projectIds: number[], searchQuery__: string) => {
   try {
-    if (!projectIds) {
+    if (!projectIds || projectIds.length === 0) {
       return {
         status: 200,
         json: [],
@@ -81,7 +81,10 @@ const tasksSearchAll = async (projectIds: number[], searchQuery__: string) => {
     }
 
     const searchQuery = searchQuery__.replace(/[\s\n\t]/g, "_");
-
+    const lowerQuery = searchQuery.toLowerCase();
+    const hyphenatedQuery = searchQuery
+      .replace(/([A-Za-z]+)(\d+)/, "$1-$2")
+      .toLowerCase();
 
     const exactReference = exactTaskReferenceWhere(searchQuery__);
     const [exactTasks, otherResponse, tasks] = await Promise.all([
@@ -98,6 +101,7 @@ const tasksSearchAll = async (projectIds: number[], searchQuery__: string) => {
             orderBy: {
               updatedAt: "desc",
             },
+            relationLoadStrategy: "join",
           })
         : Promise.resolve([]),
       taskMentionSearch({
@@ -115,27 +119,29 @@ const tasksSearchAll = async (projectIds: number[], searchQuery__: string) => {
           OR: [
             {
               ticketNumber: {
-                contains: searchQuery.toLowerCase(),
+                contains: lowerQuery,
                 mode: "insensitive",
               },
             },
-            {
-              ticketNumber: {
-                contains: searchQuery
-                  .replace(/([A-Za-z]+)(\d+)/, "$1-$2")
-                  .toLowerCase(),
-                mode: "insensitive",
-              },
-            },
+            ...(hyphenatedQuery !== lowerQuery
+              ? [
+                  {
+                    ticketNumber: {
+                      contains: hyphenatedQuery,
+                      mode: "insensitive",
+                    },
+                  },
+                ]
+              : []),
             {
               title: {
-                contains: searchQuery.toLowerCase(),
+                contains: lowerQuery,
                 mode: "insensitive",
               },
             },
             {
               description: {
-                contains: searchQuery.toLowerCase(),
+                contains: lowerQuery,
                 mode: "insensitive",
               },
             },
@@ -143,7 +149,7 @@ const tasksSearchAll = async (projectIds: number[], searchQuery__: string) => {
               comments: {
                 some: {
                   text: {
-                    contains: searchQuery.toLowerCase(),
+                    contains: lowerQuery,
                     mode: "insensitive",
                   },
                 },
@@ -155,6 +161,7 @@ const tasksSearchAll = async (projectIds: number[], searchQuery__: string) => {
         orderBy: {
           updatedAt: "desc",
         },
+        relationLoadStrategy: "join",
       }),
     ]);
 
