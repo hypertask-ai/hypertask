@@ -23,6 +23,7 @@ function parseProjectId(raw: string): number | null {
 }
 
 async function scopeRefusal(ctx: McpAuthContext, projectId: number) {
+  if (!ctx.agentId) return null
   const access = await validateProjectAccess(projectId, ctx.user.id, ctx.agentId, ctx.teamScope)
   if (!access.error) return null
   return NextResponse.json({ success: false, error: access.error.message }, { status: access.error.status })
@@ -63,7 +64,11 @@ export async function GET(
       const outOfScope = await scopeRefusal(ctx, projectId)
       if (outOfScope) return outOfScope
 
-      const settings = await getBoardGithubSettings(ctx.user.id, projectId)
+      const settings = await getBoardGithubSettings(
+        ctx.user.id,
+        projectId,
+        ctx.teamScope ? { allowedTeamId: ctx.teamScope.teamId } : undefined
+      )
       return NextResponse.json({ success: true, ...settings })
     } catch (error) {
       if (error instanceof BoardGithubSettingsError) return settingsRefusal(error)
@@ -104,7 +109,12 @@ export async function PUT(
         return NextResponse.json({ success: false, error: 'Request body must be valid JSON' }, { status: 400 })
       }
 
-      const settings = await saveBoardGithubRepositories(ctx.user.id, projectId, body)
+      const settings = await saveBoardGithubRepositories(
+        ctx.user.id,
+        projectId,
+        body,
+        ctx.teamScope ? { allowedTeamId: ctx.teamScope.teamId } : undefined
+      )
       return NextResponse.json({ success: true, ...settings })
     } catch (error) {
       if (error instanceof BoardGithubSettingsError) return settingsRefusal(error)

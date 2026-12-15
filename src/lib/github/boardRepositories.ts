@@ -8,7 +8,7 @@ import { listInstallationRepositories, type GithubInstallationRepository } from 
 import { findBoardGithubAdmin } from "./installAuthority";
 
 type BoardGithubDatabase = Pick<Prisma.TransactionClient, "project" | "githubInstallation" | "boardGithubRepository">;
-type Dependencies = { prisma?: typeof prisma; fetcher?: typeof fetch };
+type Dependencies = { prisma?: typeof prisma; fetcher?: typeof fetch; allowedTeamId?: string | null };
 type LiveRepository = GithubInstallationRepository & { installationId: string };
 
 export class BoardGithubSettingsError extends Error {
@@ -21,11 +21,12 @@ export class BoardGithubSettingsError extends Error {
   }
 }
 
-async function requireBoardAdmin(userId: number, projectId: number, db: BoardGithubDatabase) {
+async function requireBoardAdmin(userId: number, projectId: number, db: BoardGithubDatabase, allowedTeamId?: string | null) {
   const board = await db.project.findUnique({ where: { id: projectId }, select: { id: true, status: true } });
   if (!board || board.status !== "Normal") throw new BoardGithubSettingsError(404, "not_found");
   const admin = await findBoardGithubAdmin(userId, projectId, db);
   if (!admin) throw new BoardGithubSettingsError(403, "board_access_denied");
+  if (allowedTeamId && admin.teamId !== allowedTeamId) throw new BoardGithubSettingsError(403, "board_access_denied");
   return admin;
 }
 
@@ -119,7 +120,7 @@ async function readBoardSettings(
 
 export async function getBoardGithubSettings(userId: number, projectId: number, deps: Dependencies = {}) {
   const db = deps.prisma ?? prisma;
-  const admin = await requireBoardAdmin(userId, projectId, db);
+  const admin = await requireBoardAdmin(userId, projectId, db, deps.allowedTeamId);
   return readBoardSettings(userId, projectId, admin.teamId, db, deps.fetcher ?? fetch);
 }
 
@@ -145,7 +146,7 @@ export async function saveBoardGithubRepositories(
 ) {
   const db = deps.prisma ?? prisma;
   const fetcher = deps.fetcher ?? fetch;
-  const admin = await requireBoardAdmin(userId, projectId, db);
+  const admin = await requireBoardAdmin(userId, projectId, db, deps.allowedTeamId);
   const selection = parseSelection(body);
   const rows = await db.boardGithubRepository.findMany({ where: { projectId } });
   if (repositoryVersion(rows) !== selection.version) throw new BoardGithubSettingsError(409, "stale");
@@ -173,7 +174,7 @@ export async function saveBoardGithubRepositories(
   }
   try {
     await db.$transaction(async (tx) => {
-      const authorized = await requireBoardAdmin(userId, projectId, tx);
+      const authorized = await requireBoardAdmin(userId, projectId, tx, deps.allowedTeamId);
       if (authorized.teamId !== admin.teamId) throw new BoardGithubSettingsError(403, "board_access_denied");
       const latest = await tx.boardGithubRepository.findMany({ where: { projectId } });
       if (repositoryVersion(latest) !== selection.version) throw new BoardGithubSettingsError(409, "stale");
