@@ -25,7 +25,7 @@ const CLI_LATEST_VERSION = "1.10.2"
 
 const agentCookieRefusals = new Map<string, number>();
 const HOUR_MS = 60 * 60 * 1000;
-const STATIC_ASSET_EXTENSION_PATTERN = /\.(?:avif|css|gif|ico|jpeg|jpg|js|json|map|mjs|mp3|mp4|otf|pdf|png|svg|ttf|txt|wasm|webm|webp|woff|woff2|xml)$/i;
+const STATIC_ASSET_EXTENSION_PATTERN = /\.(?:avif|css|gif|ico|jpeg|jpg|js|json|map|mjs|mp3|mp4|otf|pdf|png|svg|ttf|txt|wasm|webm|webmanifest|webp|woff|woff2|xml)$/i;
 
 async function authMiddleware(request: NextRequest, session: Awaited<ReturnType<typeof verifySessionEdge>>) {
   const currentPath = request.nextUrl.pathname;
