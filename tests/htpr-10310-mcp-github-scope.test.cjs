@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const nextServer = require("next/server");
 const { loadModule: load } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const OWNER = 10;
 const boards = {
@@ -40,7 +41,7 @@ const operation = load("src/lib/mcp/operations/projects/[projectId]/github/opera
   "@/lib/mcp/agents/readRoleGuard": { requireAgentWriteRole: async () => null },
   "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: () => {} },
   "@/lib/mcp/tasks/services": { validateProjectAccess },
-  "@/lib/flags": { isFeatureEnabled: async () => true },
+  "@/lib/flags": stubFlags({ "htpr-7515-connect-github-per-board": true }),
   "@/lib/flags/definitions/htpr-7515-connect-github-per-board": {
     HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG: "htpr-7515-connect-github-per-board",
   },
