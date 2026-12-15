@@ -57,9 +57,14 @@ test("active project bootstrap avoids duplicate full metadata reads", async () =
   );
   assert.equal(calls.some(([name]) => name === "active-project"), false);
   assert.equal(calls.some(([name]) => name === "full-project-include"), false);
+  assert.deepEqual(calls.find(([name]) => name === "user")[1], {
+    where: { id: 6 },
+    select: { id: true },
+  });
   assert.deepEqual(calls.find(([name]) => name === "projects")[1], {
     where: { status: "Normal", OR: [{ ownerId: 6 }] },
     select: { id: true, title: true },
+    relationLoadStrategy: "join",
     orderBy: { id: "asc" },
   });
   assert.deepEqual(result, {
@@ -94,6 +99,7 @@ test("project listing without an active board retains full metadata", async () =
   assert.deepEqual(calls.find(([name]) => name === "projects")[1], {
     where: { status: "Normal", OR: [{ ownerId: 6 }] },
     include: { members: true },
+    relationLoadStrategy: "join",
     orderBy: { id: "asc" },
   });
   assert.deepEqual(result.json, [
