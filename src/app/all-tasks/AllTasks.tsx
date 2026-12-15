@@ -1,6 +1,6 @@
 "use client";
 import { ITask, IUser } from "@/models/model";
-import { Fragment, useContext, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import styles from "@/styles/search.module.scss";
 import { useRouter } from "next/navigation";
 import { useRecoilState, useRecoilValue } from "@/lib/state";
@@ -21,7 +21,6 @@ import { useProjectQuery } from "@/hooks/General/useProjectQuery";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { SplitTitle, TaskListRow } from "@/components/Common/TaskRowComponents/TaskListRow";
 import { returnIfModalOrInputActive } from "@/utils/helperFunctions/helperFunctions";
-import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/AppShellRail";
 import { shouldRunArchiveShortcut } from "@/lib/keyboard/archiveShortcutGuard";
 import {
@@ -41,8 +40,7 @@ interface IProps {
 }
 
 const AllTasks = ({ _allData, tabs, currentUser, dateRange }: IProps) => {
-  const isMbl = useContext(MobileViewContext);
-  const appShellRailOn = useRecoilValue(appShellRailAtom) && !isMbl;
+  const appShellRailOn = useRecoilValue(appShellRailAtom);
   const [allData, setAllData] = useState<Record<string, any[]>>(_allData);
   const [currentProject, ____] = useRecoilState(currentProjectAtom);
   const [__, setTasksPlayList] = useRecoilState(tasksPlayListAtom);

@@ -2,7 +2,7 @@
 
 "use client";
 import { useRouter } from "next/navigation";
-import { useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRecoilState, useRecoilValue } from "@/lib/state";
 import { appShellRailAtom, showCommandsAtom } from "@/store";
 import { IUser } from "@/models/model";
@@ -20,7 +20,6 @@ const HypertasksCommands = dynamic(() => import("@/components/commands"), {
 import Goback from "@/assets/gobackicon.svg";
 import Image from "next/image";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
-import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/AppShellRail";
 import { APP_SHELL_RAIL_OFFSET } from "@/lib/constants/appShellRail";
 import { isChatSurfaceTarget } from "@/lib/keyboard/chatSurfaceFocus";
@@ -58,8 +57,7 @@ const Starred = (props: IProp) => {
 
   const router = useRouter();
   const isApple = useDeviceContext();
-  const isMbl = useContext(MobileViewContext);
-  const appShellRailOn = useRecoilValue(appShellRailAtom) && !isMbl;
+  const appShellRailOn = useRecoilValue(appShellRailAtom);
 
   const handleKeyDown = async (e: KeyboardEvent) => {
     var cmdControl = (isApple && e.metaKey) || (!isApple && e.ctrlKey);
@@ -163,7 +161,7 @@ const Starred = (props: IProp) => {
       </div>
       <div
         onClick={() => router.back()}
-        className="fixed z-menu bottom-[110px] right-4 rounded-[20px] [.ht-square-corners_&]:rounded-[4px] justify-center md:hidden cursor-pointer shadow-customshadow-2 flex w-fit px-3 py-[2px] h-fit gap-2 items-center bg-modalBackground text-text-light-gray"
+        className="flex md:hidden fixed z-menu bottom-[110px] right-4 rounded-[20px] [.ht-square-corners_&]:rounded-[4px] justify-center cursor-pointer shadow-customshadow-2 w-fit px-3 py-[2px] h-fit gap-2 items-center bg-modalBackground text-text-light-gray"
       >
         <Image src={Goback} alt="icon" width={28} height={28} />
         <span>Back</span>

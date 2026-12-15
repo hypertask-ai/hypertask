@@ -18,6 +18,8 @@ Open `/all-tasks`. Confirm title **All tasks**, date range control, and the task
 
 Not the same as **My tasks** or a board view. Empty range is valid when no recent tasks match.
 
+Narrow windows (HTPR-10315): `AllTasks.tsx` keeps the rail wrapper mounted and offsets it with `md:pl-[var(--app-shell-rail-w,48px)]`, and `BackButton.tsx` switches the desktop top-left and phone bottom-right controls by `md` width classes. A narrow desktop window must not remount the page wrapper or move the back button after hydration.
+
 ### What proof to collect
 
 Screenshot the primary heading and one representative control at 1440x900 and 390x844 when the layout differs. Save the URL, account, and flag mode when a flag gates the control.
