@@ -8,6 +8,11 @@ import { randomUUID } from 'node:crypto'
 const cliPackagePath = 'node_modules/@posthog/cli/package.json'
 const installDirectory = 'node_modules/@posthog/cli/node_modules/.bin_real'
 
+if (!existsSync(cliPackagePath)) {
+  console.log('@posthog/cli is not installed, skipping binary download.')
+  process.exit(0)
+}
+
 const cliPackage = JSON.parse(await readFile(cliPackagePath, 'utf8'))
 const isOfficialPosthogReleaseBase = (value) => {
   if (typeof value !== 'string' || value.includes('\\') || value.includes('..')) return false
