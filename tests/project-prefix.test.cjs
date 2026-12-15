@@ -617,7 +617,7 @@ test("production: prefixed ticket URLs pass the proxy before page flag and acces
     "@/lib/auth/safeReturnTo": {},
     "@/lib/auth/sessionEdge": { verifySessionEdge: async () => ({ id: 985 }) },
     "@/lib/auth/sessionRevocation": { isSessionTokenRevoked: async () => false },
-    "@/lib/auth/cookieIdentity": {},
+    "@/lib/auth/cookieIdentity": { verifyCookieIdentity: async () => ({ status: "verified", id: 985 }) },
     "@/lib/routing/detailWithoutTicket": load("src/lib/routing/detailWithoutTicket.ts"),
     "@/lib/tutorial/keyboardShortcutTutorial": { isKeyboardShortcutTutorialPath: () => false, hasKeyboardShortcutTutorialQuery: () => false },
   }).default;
