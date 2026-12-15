@@ -21,9 +21,10 @@ export default async function OAuthSuccessPage({ searchParams }: { searchParams?
   const cookieStore = await cookies();
   const session = verifySession(cookieStore.get(SESSION_COOKIE)?.value);
   const requireSigned = await isFeatureEnabled(HTPR_10312_SIGN_OAUTH_SUCCESS_REDIRECT_FLAG, session?.id ?? 0);
-  const redirectUri =
-    rawRedirectUri && isValidRedirectUri(rawRedirectUri) && (!requireSigned || verifySuccessRedirectToken(sig, rawRedirectUri, oauthCode))
-      ? rawRedirectUri
-      : null;
-  return <OAuthSuccessClient redirectUri={redirectUri} oauthCode={oauthCode} />;
+  const validFormat = rawRedirectUri && isValidRedirectUri(rawRedirectUri) ? rawRedirectUri : null;
+  if (requireSigned) {
+    const redirectUri = validFormat && verifySuccessRedirectToken(sig, validFormat, oauthCode) ? validFormat : null;
+    return <OAuthSuccessClient redirectUri={redirectUri} oauthCode={oauthCode} />;
+  }
+  return <OAuthSuccessClient redirectUri={validFormat} oauthCode={oauthCode} />;
 }
