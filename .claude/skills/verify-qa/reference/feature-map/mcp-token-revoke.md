@@ -6,7 +6,7 @@
 
 ## How to get to it (user POV)
 
-- Settings > Connect > MCP (`/settings/mcp`): the TOKEN card shows **Token active**, the expiry, and **Copy**, **Revoke**, **Renew**. The same section shows **Connect your AI** for each client.
+- Settings > Connect > MCP (`/settings/mcp`) and Settings > REST API: the TOKEN card (`src/components/Modals/Settings/McpTokenControls.tsx`, wired from `src/components/Modals/Settings/McpSection.tsx` and `src/components/Modals/Settings/ApiSection.tsx` via `src/components/Modals/McpToken/hooks/useMcpConnections.ts` and `src/components/Modals/McpToken/hooks/useMcpToken.ts`) shows **Token active**, the expiry, and **Copy**, **Revoke**, **Renew**. The same section shows **Connect your AI** for each client.
 - The MCP tool `hypertask_revoke_token` (one token, or `revoke_all`), and `/api/mcp/token` revoke.
 
 ### Which account to test on
@@ -37,7 +37,7 @@ Never print the token value.
 
 - A revoked token still works, or a newly issued token is rejected after revoke-all.
 - `GET /api/mcp/token` only decodes the cookie and checks expiry, so it says `Token active` for a token that was revoked server-side. A revoked page token still needs its `jti` in the revocation table for the 401.
-- The **Revoke** button on `/settings/mcp` calls `POST /api/connections/revoke-all` (HTPR-9515); confirm the 200 response before claiming the GUI path.
+- The **Revoke** button on `/settings/mcp` and Settings > REST API calls `POST /api/connections/revoke-all` without `window.confirm` (HTPR-9515), disables while in flight, clears the `mcp_token` cookie and query cache, and suppresses automatic token regeneration so the card stays **Token inactive**; confirm the 200 response before claiming the GUI path.
 
 ### What proof to collect
 
