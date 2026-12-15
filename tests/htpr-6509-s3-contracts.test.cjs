@@ -180,7 +180,7 @@ async function guestRun(before, ownerUid, missing = false) {
     "./guest": { GUEST_UID_PREFIX: "guest_" },
     "@/lib/flags": {
       HTPR_10317_GUEST_CLEANUP_TRASHED_ROWS_FLAG: "htpr-10317-guest-cleanup-trashed-rows",
-      isFeatureEnabled: async () => false,
+      ...stubFlags({ "htpr-10317-guest-cleanup-trashed-rows": false }),
     },
   });
   let error;

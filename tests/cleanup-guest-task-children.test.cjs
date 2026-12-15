@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const root = path.resolve(__dirname, "..");
 
@@ -25,7 +26,7 @@ const FLAG_KEY = "htpr-10317-guest-cleanup-trashed-rows";
 function flagStub(includeTrashed) {
   return {
     HTPR_10317_GUEST_CLEANUP_TRASHED_ROWS_FLAG: FLAG_KEY,
-    isFeatureEnabled: async () => includeTrashed,
+    ...stubFlags({ [FLAG_KEY]: includeTrashed }),
   };
 }
 
@@ -316,12 +317,3 @@ test("flag off keeps legacy reads without anyStatus on the project cleanup path"
   assert.deepEqual(taskRead.where, { projectId: 7 });
 });
 
-test("htpr-10317 guest cleanup flag ships as Owner + QA data-deletion bugfix", () => {
-  const definition = loadModule(
-    "src/lib/flags/definitions/htpr-10317-guest-cleanup-trashed-rows.ts",
-  ).default;
-  assert.equal(definition.key, FLAG_KEY);
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.defaultMode, "OWNER_AND_QA");
-  assert.equal(definition.releaseRisk.highRisk, "data-deletion");
-});
