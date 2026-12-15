@@ -34,7 +34,7 @@ const BackButton: FC<BackButtonProps> = ({
     <>
       <div
         className={cn(
-          "hidden md:flex group items-center justify-center",
+          "hidden md:flex fixed z-menu group items-center justify-center cursor-pointer w-10 h-10 rounded-full",
           appShellRailOn
             ? "text-text-light-gray shadow-none hover:text-white-black"
             : "bg-back-button text-white-black",
@@ -42,14 +42,8 @@ const BackButton: FC<BackButtonProps> = ({
         )}
         onClick={() => router.back()}
         style={{
-          cursor: "pointer",
-          position: "fixed",
-          zIndex: 100,
           top,
           left,
-          width: 40,
-          height: 40,
-          borderRadius: 20,
         }}
       >
         <BackArrow size={18} strokeWidth={1.75} fill="none" />
