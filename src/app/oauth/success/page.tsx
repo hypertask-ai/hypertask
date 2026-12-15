@@ -3,7 +3,6 @@ import { isValidRedirectUri } from "@/lib/oauth/redirect-uri";
 import { verifySuccessRedirectToken } from "@/lib/signedRedirectToken";
 import { cookies } from "next/headers";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
-import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_10312_SIGN_OAUTH_SUCCESS_REDIRECT_FLAG } from "@/lib/flags/definitions/htpr-10312-sign-oauth-success-redirect";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>> | Record<string, string | string[] | undefined>;
@@ -25,6 +24,7 @@ export default async function OAuthSuccessPage({ searchParams }: { searchParams?
   const oauthCode = first(params.code);
   const cookieStore = await cookies();
   const session = verifySession(cookieStore.get(SESSION_COOKIE)?.value);
+  const { isFeatureEnabled } = await import("@/lib/flags");
   const requireSigned = await isFeatureEnabled(HTPR_10312_SIGN_OAUTH_SUCCESS_REDIRECT_FLAG, session?.id ?? 0);
   const validFormat = rawRedirectUri && isValidRedirectUri(rawRedirectUri) ? rawRedirectUri : null;
   if (requireSigned) {
