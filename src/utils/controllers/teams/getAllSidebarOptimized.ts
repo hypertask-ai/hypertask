@@ -10,6 +10,7 @@ const getAllTeamsSidebarOptimized = async (userId: number) => {
         }
 
         const teams = await prisma.team.findMany({
+            relationLoadStrategy: "join",
             where: {
                 OR: [
                     {
