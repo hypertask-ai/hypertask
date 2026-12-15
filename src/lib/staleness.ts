@@ -2,7 +2,7 @@ export const STALE_WARN_DAYS = 7;
 export const STALE_HOT_DAYS = 20;
 
 export function notStaleFilterHint(warnDays?: number | null): string {
-  return `No comment and no column move in ${warnDays ?? STALE_WARN_DAYS} days hides a card.`;
+  return `No comment or no column move in ${warnDays ?? STALE_WARN_DAYS} days hides a card.`;
 }
 
 export interface StalenessThresholds {

@@ -4,7 +4,7 @@
 
 - `phone-search-operators` Phone search operators.
 - `hide-tags` The tags filter on a board or on My Tasks can be set to Hide tags. Left and right, or the match label, cycle Match ANY, Match ALL, then Hide tags. Tickets that carry any picked tag drop out of that saved view, and the active tags row shows Hide. Asking AI for everything except those tags can save the view that way.
-- `not-stale-hint` Under Not stale in the board filter list (`src/components/Modals/FilterModals/SelectFilters/ShowFilterOptionsModal.tsx`), a muted line states "No comment and no column move in N days hides a card." using the board staleness warn days, falling back to 7.
+- `not-stale-hint` Under Not stale in the board filter list (`src/components/Modals/FilterModals/SelectFilters/ShowFilterOptionsModal.tsx`), a muted line states "No comment or no column move in N days hides a card." using the board staleness warn days, falling back to 7.
 
 ## How to get to it (user POV)
 
