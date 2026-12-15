@@ -141,22 +141,16 @@ const getMyTasks = async (
     if (snoozeEnabled) {
       const hideActiveSnoozes = options.showSnoozed !== true;
       if (hideActiveSnoozes) {
-        const hidden = await prisma.assignees.findMany({
-          where: {
-            userId,
-            agentId: null,
-            snoozeUntil: { gt: now },
-            task: {
-              projectId: { in: projectIds },
-              deletedAt: null,
-              status: "Normal",
-              OR: scopeOr,
-            },
-          },
-          select: { snoozeUntil: true },
-        });
         nearestSnoozeUntil = nearestFutureSnoozeUntil(
-          hidden.map((row) => row.snoozeUntil),
+          tasks.flatMap((task) =>
+            (task.assignees ?? [])
+              .filter(
+                (row) =>
+                  row.userId === userId &&
+                  (row.agentId === null || row.agentId === undefined),
+              )
+              .map((row) => row.snoozeUntil),
+          ),
           now,
         );
         for (let index = tasks.length - 1; index >= 0; index -= 1) {
