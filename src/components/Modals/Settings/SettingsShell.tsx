@@ -602,19 +602,21 @@ const SettingsShell: React.FC<SettingsShellProps> = ({ section }) => {
             </h1>
             {aiSettingsEnabled && <AIWriterButton onToggle={openAiChat} tooltipText="AI Chat" className={`inline-flex items-center justify-center ${MOBILE_TARGET}`} />}
           </div>
-          <div className="w-full shrink-0 max-md:hidden">
-            <div className="mx-auto flex w-full max-w-[760px] items-center gap-4 px-6 py-3">
-              <SettingsScopeTabs
-                tabs={SETTINGS_TABS}
-                activeId={activeTab.id}
-                onSelect={(id) => {
-                  const tab = SETTINGS_TABS.find((item) => item.id === id);
-                  if (tab) setSettingsSection(tab.defaultSection);
-                }}
-              />
-              {activeTab.id !== "profile" && <SettingsTeamPicker />}
+          {!mbl && (
+            <div className="w-full shrink-0 max-md:hidden">
+              <div className="mx-auto flex w-full max-w-[760px] items-center gap-4 px-6 py-3">
+                <SettingsScopeTabs
+                  tabs={SETTINGS_TABS}
+                  activeId={activeTab.id}
+                  onSelect={(id) => {
+                    const tab = SETTINGS_TABS.find((item) => item.id === id);
+                    if (tab) setSettingsSection(tab.defaultSection);
+                  }}
+                />
+                {activeTab.id !== "profile" && <SettingsTeamPicker />}
+              </div>
             </div>
-          </div>
+          )}
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <SidebarContextProvider _appHandler={closeSettings}>
               <div

@@ -156,4 +156,5 @@ test("phones still mount only the pane they show", () => {
   const section = settingsMarkup({ mbl: true, section: "general" });
   assert.equal(section.querySelector("aside"), null);
   assert.ok(section.querySelector('main [aria-label="Back to settings"]'));
+  assert.equal(section.querySelector('main [role="tablist"].flex-1'), null, "phones skip the hidden desktop scope row");
 });

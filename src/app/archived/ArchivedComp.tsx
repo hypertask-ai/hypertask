@@ -281,7 +281,7 @@ const Archived = ({
     return (
         <>
             {appShellRailOn && <AppShellRail variant="global" currentUser={currentUser} />}
-            {appShellRailOn ? <div className="pl-[var(--app-shell-rail-w,48px)]">{content}</div> : content}
+            {appShellRailOn ? <div className="md:pl-[var(--app-shell-rail-w,48px)]">{content}</div> : content}
             
             <div onClick={() => router.back()} className='bg-back-button' style={{ cursor: 'pointer', position: 'fixed', zIndex: 100, top: 40, left: appShellRailOn ? APP_SHELL_RAIL_OFFSET : 40, width: 40, height: 40, borderRadius: 20, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <svg
