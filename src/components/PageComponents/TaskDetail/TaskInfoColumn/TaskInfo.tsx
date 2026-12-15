@@ -274,16 +274,16 @@ const TaskInfo = (props: ITaskInfoContainer) => {
             }
       }
     >
-      {idRow}
-      {statusRow}
-      {projectRow}
-
       <AssigneesContainer
         showAssigneeModal={showAssignModal}
         toggleAssigneeModal={toggleModal}
         slugs={slugs}
         currentTask={currentTask}
       />
+
+      {idRow}
+      {statusRow}
+      {projectRow}
 
       {(currentTask.waitingOnUserId || (currentTask.waitingOnAgent)) && (
         <TaskInfoRow>

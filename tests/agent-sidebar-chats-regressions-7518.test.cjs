@@ -306,6 +306,7 @@ test("old agent links redirect only to an eligible board and otherwise retain th
       "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({ scope: "human" }) },
       "next/headers": { headers: async () => new Headers(), cookies: async () => ({ get: () => ({ value: JSON.stringify(currentUser) }) }) },
       "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 6, agentId }) },
+      "@/lib/auth/serverUser": { requireServerCookieUser: async () => currentUser },
       "next/navigation": { redirect: (url) => { redirects.push(url); return url; } },
       "./AgentChatClient": "legacy-agent-chat",
       "./AgentRoomClient": "legacy-agent-rooms",

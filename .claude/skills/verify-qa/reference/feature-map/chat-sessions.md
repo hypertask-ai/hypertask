@@ -7,7 +7,7 @@
 
 ## How to get to it (user POV)
 
-`/chat` and `/chat/<sessionId>` full-screen AI chat (`src/app/chat/page.tsx`, `src/app/chat/[sessionId]/page.tsx`, `ai-chat.md`).
+`/chat` and `/chat/<sessionId>` full-screen AI chat (`src/app/chat`, `src/app/chat/page.tsx`, `src/app/chat/[sessionId]/page.tsx`, `ai-chat.md`). Both pages verify the signed session through `requireServerCookieUser`, and `src/proxy.ts` sends signed-out dotted paths such as `/chat/a.b` to `/login`.
 
 ## Driving it with agent-browser
 

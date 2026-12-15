@@ -184,7 +184,7 @@ the new ticket cannot become its own duplicate-search result.
 
 ### One saved conversation
 
-A signed-in person opens `/chat/<sessionId>`. `src/app/chat/[sessionId]/page.tsx` reads the `nookies_user` cookie, redirects to `/login` when it is missing, and renders full-screen chat with that session id. `/chat` with no id stays the unspecialized full-screen chat.
+A signed-in person opens `/chat/<sessionId>`. `src/app/chat/[sessionId]/page.tsx` verifies the signed session through `requireServerCookieUser` before rendering full-screen chat with that session id. `/chat` with no id stays the unspecialized full-screen chat.
 
 ### Paged chat history
 
