@@ -8,7 +8,7 @@ import {
 
 export const getAllStarred = async (userId: number) => {
   try {
-    const starredTasks = await prisma.savedContent.findMany({
+    const starredTasksPromise = prisma.savedContent.findMany({
       where: {
         userId,
         commentId: null,
@@ -23,9 +23,24 @@ export const getAllStarred = async (userId: number) => {
           updatedAt: "desc",
         },
       },
+      relationLoadStrategy: "join",
     });
 
-    const projectIds = await fetchProjectIds(userId);
+    const projectIdsPromise = fetchProjectIds(userId);
+    const [starredTasks, projectIds] = await Promise.all([
+      starredTasksPromise,
+      projectIdsPromise,
+    ]);
+
+    if (projectIds.length === 0) {
+      return {
+        status: 200,
+        json: {
+          pinnedComments: [],
+          starredTasks,
+        },
+      };
+    }
 
     const pinnedComments = await prisma.savedContent.findMany({
       where: {
@@ -49,6 +64,7 @@ export const getAllStarred = async (userId: number) => {
           updatedAt: "desc",
         },
       },
+      relationLoadStrategy: "join",
     });
 
     return {
