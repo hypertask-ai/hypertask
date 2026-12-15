@@ -9,7 +9,7 @@
 
 ## How to get to it (user POV)
 
-`/agents` register and list agents (`src/app/agents/page.tsx:7-18`). `/agents/chat` and `/agents/<agentId>` are chat surfaces (`agent-chat-roster.md`). `/wiki/agents` is Universal agent onboarding (`agents-board-access.md`).
+`/agents` register and list agents (`src/app/agents`, `src/app/agents/page.tsx`). `/agents/chat` and `/agents/<agentId>` are chat surfaces (`agent-chat-roster.md`) and verify the signed session through `requireServerCookieUser` before rendering (`src/app/agents/chat/page.tsx`, `src/app/agents/[agentId]/page.tsx`). `src/proxy.ts` sends signed-out dotted paths such as `/agents/a.b` to `/login`. `/wiki/agents` is Universal agent onboarding (`agents-board-access.md`).
 
 ## Driving it with agent-browser
 

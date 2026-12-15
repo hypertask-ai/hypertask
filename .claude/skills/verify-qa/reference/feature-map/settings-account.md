@@ -6,7 +6,7 @@
 
 ## How to get to it (user POV)
 
-Profile tab sections: General, Appearance, Calendar sync prefs, Inbox splits, Task page, Card settings, Notifications, AI usage, Accounts (`src/components/Modals/Settings/settingsNavigation.ts:106-128`). Paths like `/settings/general`.
+Profile tab sections: General, Appearance, Calendar sync prefs, Inbox splits, Task page, Card settings, Notifications, AI usage, Accounts (`src/components/Modals/Settings/settingsNavigation.ts:106-128`). Paths like `/settings/general` render through `src/app/settings/[[...section]]/page.tsx`, which verifies the signed session through `requireServerCookieUser` before rendering (`src/app/settings`). `src/proxy.ts` sends signed-out dotted paths such as `/settings/a.b` to `/login`.
 
 ## Driving it with agent-browser
 

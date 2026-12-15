@@ -1,7 +1,5 @@
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import type { IUser } from "@/models/model";
+import { requireServerCookieUser } from "@/lib/auth/serverUser";
 import AgentsRegister from "./AgentsRegister";
 
 export const metadata: Metadata = {
@@ -9,11 +7,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AgentsPage() {
-  const cookieStore = await cookies();
-  const userCookie = cookieStore.get("nookies_user");
-  if (!userCookie) return redirect("/login");
-
-  const currentUser: IUser = JSON.parse(userCookie.value);
+  const currentUser = await requireServerCookieUser("/login");
 
   return <AgentsRegister currentUser={currentUser} />;
 }
