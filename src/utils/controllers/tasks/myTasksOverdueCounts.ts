@@ -99,6 +99,7 @@ export async function getMyTasksOverdueCounts(
   }
 
   const overdueTasks = await prisma.task.findMany({
+    relationLoadStrategy: "join",
     where: {
       AND: [
         {

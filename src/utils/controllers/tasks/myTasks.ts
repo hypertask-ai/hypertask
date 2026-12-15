@@ -66,6 +66,7 @@ const getMyTasks = async (
       effectiveMyTasksScopes(scopes),
     );
     const tasks = await prisma.task.findMany({
+      relationLoadStrategy: "join",
       where: {
         AND: [
           {
