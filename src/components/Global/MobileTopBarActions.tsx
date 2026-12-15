@@ -9,12 +9,10 @@ import {
 } from "@/store";
 import type { IUser } from "@/models/model";
 import useHypertasksRecoilStates from "@/hooks/RecoilRoot/useHypertasksRecoilStates";
-import { useSettingsNavigation } from "@/components/Modals/Settings/settingsNavigation";
 import { MOBILE_TARGET } from "@/lib/configs/general.config";
 import UserAvatar from "@/components/Common/UserAvatar";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7983_FREE_MODE_SIGNUP_FLAG } from "@/lib/flags/definitions/htpr-7983-free-mode-signup";
-import { HTPR_9697_PROFILE_ACCOUNT_SWITCHER_FLAG } from "@/lib/flags/definitions/htpr-9697-profile-account-switcher";
 import { isGuestUser } from "@/lib/demo/guest";
 
 const MobileTopBarActions = ({
@@ -29,14 +27,12 @@ const MobileTopBarActions = ({
   );
   const setShowGuestLogin = useSetRecoilState(showGuestLoginAtom);
   const setShowAccountSwitcher = useSetRecoilState(showAccountSwitcherAtom);
-  const profileOpensSwitcher = useFlag(HTPR_9697_PROFILE_ACCOUNT_SWITCHER_FLAG);
   const freeModeSignupEnabled = useFlag(HTPR_7983_FREE_MODE_SIGNUP_FLAG);
   const guestVisitor = isGuestUser(currentUser);
   const { toggleShowCommands } = useHypertasksRecoilStates();
-  const { openSettings } = useSettingsNavigation();
-  const profileLabel = profileOpensSwitcher ? "Switch account" : "Settings";
+  const profileLabel = "Switch account";
   const openProfile = () =>
-    profileOpensSwitcher ? setShowAccountSwitcher(true) : openSettings("general");
+    setShowAccountSwitcher(true);
 
   return (
     <>
