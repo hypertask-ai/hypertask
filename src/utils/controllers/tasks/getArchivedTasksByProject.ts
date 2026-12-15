@@ -70,6 +70,7 @@ const tasksGetArchivedTasksByProject = async (
           },
         },
       ],
+      relationLoadStrategy: "join",
     });
 
     return {
