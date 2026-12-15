@@ -439,16 +439,15 @@ const SettingsShell: React.FC<SettingsShellProps> = ({ section }) => {
     <div
       className={cn(
         "flex h-[100svh] w-full overflow-hidden bg-modalBackground pt-[env(safe-area-inset-top)] text-white-black",
-        mbl ? "flex-col" : "flex-row",
+        "flex-col md:flex-row",
       )}
     >
       {(!mbl || !hasSelectedSection) && (
         <aside
           className={cn(
             "flex min-h-0 shrink-0 flex-col overflow-hidden bg-modalBackground",
-            mbl
-              ? "h-full w-full"
-              : "h-full w-[250px] border-r border-border-light-gray-thin",
+            "h-full w-full md:w-[250px] md:border-r md:border-border-light-gray-thin",
+            hasSelectedSection && "max-md:hidden",
           )}
         >
           <div className="border-b border-border-light-gray-thin p-4">
@@ -478,37 +477,35 @@ const SettingsShell: React.FC<SettingsShellProps> = ({ section }) => {
             </div>
           </div>
 
-          {mbl && (
-            <div className="border-b border-border-light-gray-thin px-3 py-3">
-              <div
-                aria-label="Settings scopes"
-                className="no-scrollbar flex w-full items-center gap-1 overflow-x-auto"
-                role="tablist"
-              >
-                {SETTINGS_TABS.map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    aria-selected={navigationTab.id === tab.id}
-                    className={cn(
-                      "shrink-0 rounded-[5px] px-3 py-2 text-content font-medium text-text-light-gray transition hover:text-white-black focus-visible:bg-hover-active focus-visible:outline-none",
-                      navigationTab.id === tab.id &&
-                        "bg-active-modal-element text-white-black",
-                    )}
-                    onClick={() => setMobileTabId(tab.id)}
-                    role="tab"
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-              {navigationTab.id !== "profile" && (
-                <div className="mt-3">
-                  <SettingsTeamPicker className="w-full" />
-                </div>
-              )}
+          <div className="border-b border-border-light-gray-thin px-3 py-3 md:hidden">
+            <div
+              aria-label="Settings scopes"
+              className="no-scrollbar flex w-full items-center gap-1 overflow-x-auto"
+              role="tablist"
+            >
+              {SETTINGS_TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-selected={navigationTab.id === tab.id}
+                  className={cn(
+                    "shrink-0 rounded-[5px] px-3 py-2 text-content font-medium text-text-light-gray transition hover:text-white-black focus-visible:bg-hover-active focus-visible:outline-none",
+                    navigationTab.id === tab.id &&
+                      "bg-active-modal-element text-white-black",
+                  )}
+                  onClick={() => setMobileTabId(tab.id)}
+                  role="tab"
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
-          )}
+            {navigationTab.id !== "profile" && (
+              <div className="mt-3">
+                <SettingsTeamPicker className="w-full" />
+              </div>
+            )}
+          </div>
 
           <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3">
             <div className="flex min-h-full flex-col">
@@ -548,7 +545,7 @@ const SettingsShell: React.FC<SettingsShellProps> = ({ section }) => {
           </nav>
           <div className="flex shrink-0 items-center justify-between border-t border-border-light-gray-thin px-3 py-2 text-text-light-gray">
             <div className="flex items-center gap-1">
-              {mbl && aiSettingsEnabled && <AIWriterButton onToggle={openAiChat} tooltipText="AI Chat" className={`inline-flex items-center justify-center ${MOBILE_TARGET}`} />}
+              {aiSettingsEnabled && <AIWriterButton onToggle={openAiChat} tooltipText="AI Chat" className={`inline-flex items-center justify-center md:hidden ${MOBILE_TARGET}`} />}
               <button
                 type="button"
                 aria-label="Send feedback"
@@ -590,43 +587,40 @@ const SettingsShell: React.FC<SettingsShellProps> = ({ section }) => {
       )}
 
       {(!mbl || hasSelectedSection) && (
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-modalBackground">
-          {mbl ? (
-            <div className="flex w-full shrink-0 items-center gap-2 border-b border-border-light-gray-thin px-3 py-2">
-              <button
-                type="button"
-                aria-label="Back to settings"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] text-white-black transition hover:bg-hover-active focus-visible:bg-hover-active focus-visible:outline-none"
-                onClick={clearSettingsSection}
-              >
-                <ArrowLeft strokeWidth={1.75} className="h-4 w-4" />
-              </button>
-              <h1 className={cn("truncate text-emphasis font-semibold text-white-black", aiSettingsEnabled && "min-w-0 flex-1")}>
-                {activeSectionTitle}
-              </h1>
-              {aiSettingsEnabled && <AIWriterButton onToggle={openAiChat} tooltipText="AI Chat" className={`inline-flex items-center justify-center ${MOBILE_TARGET}`} />}
+        <main className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-modalBackground", !hasSelectedSection && "max-md:hidden")}>
+          <div className="flex w-full shrink-0 items-center gap-2 border-b border-border-light-gray-thin px-3 py-2 md:hidden">
+            <button
+              type="button"
+              aria-label="Back to settings"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] text-white-black transition hover:bg-hover-active focus-visible:bg-hover-active focus-visible:outline-none"
+              onClick={clearSettingsSection}
+            >
+              <ArrowLeft strokeWidth={1.75} className="h-4 w-4" />
+            </button>
+            <h1 className={cn("truncate text-emphasis font-semibold text-white-black", aiSettingsEnabled && "min-w-0 flex-1")}>
+              {activeSectionTitle}
+            </h1>
+            {aiSettingsEnabled && <AIWriterButton onToggle={openAiChat} tooltipText="AI Chat" className={`inline-flex items-center justify-center ${MOBILE_TARGET}`} />}
+          </div>
+          <div className="w-full shrink-0 max-md:hidden">
+            <div className="mx-auto flex w-full max-w-[760px] items-center gap-4 px-6 py-3">
+              <SettingsScopeTabs
+                tabs={SETTINGS_TABS}
+                activeId={activeTab.id}
+                onSelect={(id) => {
+                  const tab = SETTINGS_TABS.find((item) => item.id === id);
+                  if (tab) setSettingsSection(tab.defaultSection);
+                }}
+              />
+              {activeTab.id !== "profile" && <SettingsTeamPicker />}
             </div>
-          ) : (
-            <div className="w-full shrink-0">
-              <div className="mx-auto flex w-full max-w-[760px] items-center gap-4 px-6 py-3">
-                <SettingsScopeTabs
-                  tabs={SETTINGS_TABS}
-                  activeId={activeTab.id}
-                  onSelect={(id) => {
-                    const tab = SETTINGS_TABS.find((item) => item.id === id);
-                    if (tab) setSettingsSection(tab.defaultSection);
-                  }}
-                />
-                {activeTab.id !== "profile" && <SettingsTeamPicker />}
-              </div>
-            </div>
-          )}
+          </div>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <SidebarContextProvider _appHandler={closeSettings}>
               <div
                 className={cn(
                   "mx-auto flex h-full min-h-full w-full max-w-[760px] flex-col pb-8",
-                  mbl ? "px-4 pt-2" : "px-6 pt-5",
+                  "px-4 pt-2 md:px-6 md:pt-5",
                 )}
               >
                 {currentUser ? (

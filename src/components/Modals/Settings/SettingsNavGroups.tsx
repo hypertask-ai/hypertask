@@ -57,7 +57,7 @@ const SettingsNavGroups: React.FC<SettingsNavGroupsProps> = ({
               type="button"
               className={cn(
                 NAV_ENTRY_CLASS,
-                mobile && "flex items-center justify-between gap-2 py-3",
+                "max-md:flex max-md:items-center max-md:justify-between max-md:gap-2 max-md:py-3",
                 activeSection === item.id && "bg-active-modal-element",
               )}
               onClick={() => onSelect(item.id)}

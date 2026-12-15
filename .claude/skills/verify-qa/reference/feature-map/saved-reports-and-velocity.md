@@ -30,6 +30,8 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 
 Velocity slug is not a saved report slug. Agent doors need tokens (`reports-agent-doors.md`).
 
+Narrow windows (HTPR-9892): `ReportsOverview.tsx` offsets the rail with `md:pl-[var(--app-shell-rail-w,48px)]`, so `/report` at 390x844 on a desktop User-Agent shows no rail and no 48px gap on first paint.
+
 ### What proof to collect
 
 Screenshot the primary heading and one representative control at 1440x900 and 390x844 when the layout differs. Save the URL, account, and flag mode when a flag gates the control.

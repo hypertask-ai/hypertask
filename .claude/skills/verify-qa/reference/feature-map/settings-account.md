@@ -28,6 +28,8 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 
 Team tab sections live under pricing or team pages except profile-only items. Do not Add account (creates real users).
 
+Narrow windows (HTPR-9892): `SettingsShell.tsx` and `SettingsNavGroups.tsx` lay out by width in CSS (`flex-col md:flex-row`, `w-full md:w-[250px]`, `md:hidden` scope tabs, `max-md:py-3` items). A desktop browser at 390x844 must paint the full-width list with scope tabs on first paint, and picking an item still opens `/settings/<section>` with the back button.
+
 ### What proof to collect
 
 Screenshot the primary heading and one representative control at 1440x900 and 390x844 when the layout differs. Save the URL, account, and flag mode when a flag gates the control.
