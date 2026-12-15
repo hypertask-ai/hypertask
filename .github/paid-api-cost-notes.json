@@ -318,5 +318,10 @@
     "maxUsdPerDay": 0,
     "reason": "HTPR-10135 fetches Hypertask's own same-origin /api/figma/oembed route from the browser and caches the answer in memory for ten minutes. The browser call pays nothing; the route's Figma cost is noted on the route entry.",
     "source": "https://app.hypertask.ai/detail/project-15/10135"
+  },
+  "src/app/oauth/success/OAuthSuccessClient.tsx:351658c6424ac6d27d61dbfc836b2ee8c2a77535292b3ceb7ba9752974dc5579": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-10312 moves the existing same-origin POST /api/oauth/authorization-code/agent fetch from page.tsx into OAuthSuccessClient.tsx so page.tsx can verify redirect signatures server-side. No provider, model or paid API call.",
+    "source": "https://app.hypertask.ai/detail/project-15/10312"
   }
 }
