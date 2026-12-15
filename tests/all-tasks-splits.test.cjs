@@ -431,3 +431,157 @@ test("due-date loading caps board queries and fetches the personal tab separatel
     cleanup();
   }
 });
+
+test("All mode uses joined relation loading on every board query", async () => {
+  const projects = [
+    { id: 1, title: "Board 1" },
+    { id: 2, title: "Board 2" },
+  ];
+  const queries = [];
+  const findMany = async (query) => {
+    queries.push(query);
+    return [];
+  };
+
+  const { controller, cleanup } = loadRecentTasksController({ projects, findMany });
+  try {
+    await controller(6, "All");
+
+    assert.equal(queries.length, 2);
+    assert.ok(queries.every((query) => query.relationLoadStrategy === "join"));
+  } finally {
+    cleanup();
+  }
+});
+
+test("Calendar mode uses joined relation loading on its task query", async () => {
+  const projects = [{ id: 1, title: "Board 1" }];
+  const queries = [];
+  const findMany = async (query) => {
+    queries.push(query);
+    return [];
+  };
+
+  const { controller, cleanup } = loadRecentTasksController({ projects, findMany });
+  try {
+    const result = await controller(6, "Calendar");
+
+    assert.equal(queries.length, 1);
+    assert.equal(queries[0].relationLoadStrategy, "join");
+    assert.deepEqual(result.tabs, projects);
+  } finally {
+    cleanup();
+  }
+});
+
+test("due-date mode uses joined loading and overlaps the personal query with board batches", async () => {
+  const projects = Array.from({ length: 8 }, (_, index) => ({
+    id: index + 1,
+    title: `Board ${index + 1}`,
+  }));
+  const queries = [];
+  let activeBoardQueries = 0;
+  let peakBoardQueries = 0;
+  let resolvePersonal;
+  const personalDeferred = new Promise((resolve) => {
+    resolvePersonal = resolve;
+  });
+  const personalTask = {
+    id: "personal-due",
+    title: "My due task",
+    projectId: 1,
+    project: { id: 1, title: "Board 1" },
+    updatedAt: minutesAgo(10),
+    dueDate: minutesAgo(10),
+    userId: 6,
+  };
+
+  const findMany = async (query) => {
+    queries.push(query);
+    if (Array.isArray(query.where.projectId?.in)) {
+      return personalDeferred;
+    }
+    activeBoardQueries += 1;
+    peakBoardQueries = Math.max(peakBoardQueries, activeBoardQueries);
+    await Promise.resolve();
+    activeBoardQueries -= 1;
+    const projectId = query.where.projectId;
+    return [
+      {
+        id: `board-${projectId}`,
+        title: `Board ${projectId} due task`,
+        projectId,
+        project: { id: projectId, title: `Board ${projectId}` },
+        updatedAt: minutesAgo(projectId),
+        dueDate: minutesAgo(projectId),
+        userId: 9,
+      },
+    ];
+  };
+
+  const { controller, cleanup } = loadRecentTasksController({ projects, findMany });
+  try {
+    const pending = controller(6, "DueDate");
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const personalIndex = queries.findIndex((query) =>
+      Array.isArray(query.where.projectId?.in)
+    );
+    assert.equal(personalIndex, 0);
+    assert.equal(queries.length, 9);
+    assert.equal(activeBoardQueries, 0);
+
+    resolvePersonal([personalTask]);
+    const result = await pending;
+
+    assert.ok(queries.every((query) => query.relationLoadStrategy === "join"));
+    assert.equal(peakBoardQueries, 6);
+    assert.equal(result.tabs[0], "All Due Dates");
+    assert.ok(result.tabs.includes("My Due Dates"));
+    assert.deepEqual(
+      result.All["My Due Dates"].map((task) => task.id),
+      ["personal-due"]
+    );
+    assert.ok(
+      result.All["All Due Dates"].some((task) => task.id === "board-1")
+    );
+  } finally {
+    cleanup();
+  }
+});
+
+test("due-date mode returns an empty result without unhandled rejections when both queries reject", async () => {
+  const projects = [
+    { id: 1, title: "Board 1" },
+    { id: 2, title: "Board 2" },
+  ];
+  const unhandled = [];
+  const onUnhandled = (reason) => {
+    unhandled.push(reason);
+  };
+  const originalLog = console.log;
+  console.log = () => {};
+
+  const findMany = (query) => {
+    if (Array.isArray(query.where.projectId?.in)) {
+      return new Promise((_, reject) => {
+        setTimeout(() => reject(new Error("personal failed")), 10);
+      });
+    }
+    return Promise.reject(new Error("board failed"));
+  };
+
+  const { controller, cleanup } = loadRecentTasksController({ projects, findMany });
+  process.on("unhandledRejection", onUnhandled);
+  try {
+    const result = await controller(6, "DueDate");
+    await new Promise((resolve) => setTimeout(resolve, 40));
+
+    assert.deepEqual(result, { All: { All: [] }, tabs: ["All"] });
+    assert.deepEqual(unhandled, []);
+  } finally {
+    process.off("unhandledRejection", onUnhandled);
+    console.log = originalLog;
+    cleanup();
+  }
+});
