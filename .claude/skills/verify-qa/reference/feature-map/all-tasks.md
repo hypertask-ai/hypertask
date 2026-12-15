@@ -6,7 +6,7 @@
 
 ## How to get to it (user POV)
 
-`https://app.hypertask.ai/all-tasks` shows recent tasks across boards (`src/app/all-tasks/page.tsx:14-34`, `#users-list` in smoke).
+`https://app.hypertask.ai/all-tasks` shows recent tasks across boards (`src/app/all-tasks/page.tsx:14-34`, `src/app/all-tasks/AllTasks.tsx`, `src/components/Buttons/BackButton.tsx`, `#users-list` in smoke).
 
 ## Driving it with agent-browser
 
