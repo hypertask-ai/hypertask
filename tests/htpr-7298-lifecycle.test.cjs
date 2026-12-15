@@ -511,6 +511,7 @@ function guestHarness(uid = "guest_fixture") {
     "@/utils/controllers/turbopuffer/turbopufferHelper": { deletePageFromTurbopuffer: async (id) => { assert.ok(!pages.some((row) => row.id === id)); calls.push(`page-index-delete:${id}`); } },
     "@/lib/db/softDeleteReads": { anyStatus: { anyStatus: true, status: { in: ["Normal", "Archive", "Deleted"] } } },
     "@/lib/googleCalendar/connection": {}, "./guest": { GUEST_UID_PREFIX: "guest_" },
+    "@/lib/flags": { isFeatureEnabled: async () => true },
   });
   return { cleanup, calls, pages: () => pages, links: () => links };
 }
