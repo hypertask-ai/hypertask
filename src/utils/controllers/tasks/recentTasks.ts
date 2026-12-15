@@ -148,6 +148,7 @@ const getRecentTasks = async (
           },
         },
         orderBy: { priority: { priority_index: "asc" } },
+        relationLoadStrategy: "join",
       });
 
       return {
@@ -161,6 +162,27 @@ const getRecentTasks = async (
     for (let i = 0; i < projects.length; i += PROJECT_QUERY_CONCURRENCY) {
       projectBatches.push(projects.slice(i, i + PROJECT_QUERY_CONCURRENCY));
     }
+
+    const myDueDatesPromise =
+      mode === "DueDate"
+        ? prisma.task.findMany({
+            take: RECENT_TASKS_ALL_LIMIT,
+            where: {
+              projectId: { in: projectIds },
+              deletedAt: null,
+              updatedAt: { not: null },
+              dueDate: { not: null },
+              OR: [
+                { assignees: { some: { userId, agentId: null } } },
+                { assignees: { none: {} }, userId },
+              ],
+            },
+            include: personalDueDateTaskInclude(userId),
+            orderBy: { dueDate: "desc" },
+            relationLoadStrategy: "join",
+          })
+        : null;
+    void myDueDatesPromise?.catch(() => undefined);
 
     const buckets: { title: string | null; tasks: ITask[] }[] = [];
     for (const batch of projectBatches) {
@@ -181,28 +203,15 @@ const getRecentTasks = async (
             include,
             orderBy:
               mode === "DueDate" ? { dueDate: "desc" } : { updatedAt: "desc" },
+            relationLoadStrategy: "join",
           })) as unknown as ITask[],
         }))
       );
       buckets.push(...batchBuckets);
     }
 
-    if (mode === "DueDate") {
-      const myDueDatesTasks = (await prisma.task.findMany({
-        take: RECENT_TASKS_ALL_LIMIT,
-        where: {
-          projectId: { in: projectIds },
-          deletedAt: null,
-          updatedAt: { not: null },
-          dueDate: { not: null },
-          OR: [
-            { assignees: { some: { userId, agentId: null } } },
-            { assignees: { none: {} }, userId },
-          ],
-        },
-        include: personalDueDateTaskInclude(userId),
-        orderBy: { dueDate: "desc" },
-      })) as unknown as ITask[];
+    if (mode === "DueDate" && myDueDatesPromise) {
+      const myDueDatesTasks = (await myDueDatesPromise) as unknown as ITask[];
 
       const { tasksByDueDate, tabs } = groupRecentTasksByDueDate(
         buckets,
