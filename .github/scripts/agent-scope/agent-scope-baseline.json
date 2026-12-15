@@ -34,41 +34,5 @@
     "ticket": "https://app.hypertask.ai/detail/project-15/7508",
     "owner": "HT Product Lead",
     "expires": "2027-01-19"
-  },
-  {
-    "path": "src/pages/api/stats/dashboard/boards.ts",
-    "call": "prisma.project.count({ where: { status: { not: \"Deleted\" } } })",
-    "occurrence": 1,
-    "approvedIn": "https://app.hypertask.ai/detail/project-15/7496",
-    "ticket": "https://app.hypertask.ai/detail/project-15/7508",
-    "owner": "HT Product Lead",
-    "expires": "2027-01-19"
-  },
-  {
-    "path": "src/pages/api/stats/dashboard/comments.ts",
-    "call": "prisma.comment.count({where:{task:{projectId:{not:15}}}})",
-    "occurrence": 1,
-    "approvedIn": "https://app.hypertask.ai/detail/project-15/7496",
-    "ticket": "https://app.hypertask.ai/detail/project-15/7508",
-    "owner": "HT Product Lead",
-    "expires": "2027-01-19"
-  },
-  {
-    "path": "src/pages/api/stats/dashboard/tasks.ts",
-    "call": "prisma.task.count({ where: { status: \"Normal\", projectId:{not:15} } })",
-    "occurrence": 1,
-    "approvedIn": "https://app.hypertask.ai/detail/project-15/7496",
-    "ticket": "https://app.hypertask.ai/detail/project-15/7508",
-    "owner": "HT Product Lead",
-    "expires": "2027-01-19"
-  },
-  {
-    "path": "src/pages/api/stats/dashboard/tasks.ts",
-    "call": "prisma.task.count({ where: { status: \"Archive\",projectId:{not:15} } })",
-    "occurrence": 1,
-    "approvedIn": "https://app.hypertask.ai/detail/project-15/7496",
-    "ticket": "https://app.hypertask.ai/detail/project-15/7508",
-    "owner": "HT Product Lead",
-    "expires": "2027-01-19"
   }
 ]
