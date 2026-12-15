@@ -52,6 +52,8 @@ test("standalone Figma links replace only safe single-anchor blocks", () => {
     `<p>See <a href="${FIGMA}">the design</a> before building</p>`, `<p><a href="${FIGMA}">Design</a> then <a href="https://example.com/spec">spec</a></p>`, `<a href="${FIGMA}">Design</a> then <a href="https://example.com/spec">spec</a>`,
   ]) assert.equal(replace(html), html, html);
 });
+test("standalone Figma links in list items keep the li wrapper", () => { const url = `https://www.figma.com/design/${KEY}/Design`, out = loadFigmaCardLib().replaceStandaloneFigmaFileLinksWithPlaceholders(`<li><a href="${url}">Design</a></li><li>Implementation</li>`);
+  assert.equal(out, `<li><div data-figma-card-url="${url}"></div></li><li>Implementation</li>`); });
 test("hydrating cards restores placeholders on cleanup and re-hydrates with the new flag", async () => {
   await withDom({ IntersectionObserver: undefined, fetch: async () => Response.json({}) }, async () => {
     const { hydrateFigmaCards } = loadFigma(), host = document.createElement("div");

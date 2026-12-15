@@ -216,10 +216,9 @@ export const replaceStandaloneFigmaFileLinksWithPlaceholders = (
 
   const replaced = html.replace(
     STANDALONE_LINK_BLOCK_PATTERN,
-    (match, _tag: string, anchor: string) => {
-      const figmaUrl = extractFigmaUrlFromAnchor(anchor);
-      if (!figmaUrl) return match;
-      return `<div data-figma-card-url="${escapeAttribute(figmaUrl)}"></div>`;
+    (match, tag: string, anchor: string) => {
+      const figmaUrl = extractFigmaUrlFromAnchor(anchor), card = `<div data-figma-card-url="${escapeAttribute(figmaUrl ?? "")}"></div>`;
+      return figmaUrl ? (tag.toLowerCase() === "li" ? match.replace(anchor, () => card) : card) : match;
     },
   );
   const trimmed = replaced.trim();
