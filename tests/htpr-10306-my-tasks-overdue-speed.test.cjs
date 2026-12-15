@@ -41,7 +41,7 @@ function loadOverdueCounts(options) {
       },
     },
   };
-  const module = loadModule("src/utils/controllers/tasks/myTasksOverdueCounts.ts", {
+  const loaded = loadModule("src/utils/controllers/tasks/myTasksOverdueCounts.ts", {
     "@/lib/prisma": { __esModule: true, default: prisma },
     "@/lib/timeTracking": {
       listRunning: async () => {
@@ -53,7 +53,7 @@ function loadOverdueCounts(options) {
       extraMinimalProjectWhere: (userId) => ({ ownerId: userId }),
     },
   });
-  return { ...module, calls };
+  return { ...loaded, calls };
 }
 
 function savedView(defaultConfig, id, patch = {}) {
