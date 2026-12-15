@@ -509,6 +509,7 @@ function guestHarness(uid = "guest_fixture") {
   const cleanup = load("src/lib/demo/cleanupGuest.ts", {
     "@/lib/prisma": { __esModule: true, default: prisma },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { deletePageFromTurbopuffer: async (id) => { assert.ok(!pages.some((row) => row.id === id)); calls.push(`page-index-delete:${id}`); } },
+    "@/lib/db/softDeleteReads": { anyStatus: { anyStatus: true, status: { in: ["Normal", "Archive", "Deleted"] } } },
     "@/lib/googleCalendar/connection": {}, "./guest": { GUEST_UID_PREFIX: "guest_" },
   });
   return { cleanup, calls, pages: () => pages, links: () => links };

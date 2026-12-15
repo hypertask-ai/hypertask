@@ -1,6 +1,7 @@
 import prisma from "@/lib/prisma";
 import { deletePageFromTurbopuffer } from "@/utils/controllers/turbopuffer/turbopufferHelper";
 import { googleCalendarDisconnectData } from "@/lib/googleCalendar/connection";
+import { anyStatus } from "@/lib/db/softDeleteReads";
 
 import { GUEST_UID_PREFIX } from "./guest";
 
@@ -22,7 +23,7 @@ export async function deleteGuestProjectCascade(
   projectId: number,
 ): Promise<void> {
   const project = await prisma.project.findUnique({
-    where: { id: projectId },
+    where: { id: projectId, ...anyStatus },
     relationLoadStrategy: "join",
     select: { owner: { select: { uid: true } } },
   });
@@ -35,7 +36,7 @@ export async function deleteGuestProjectCascade(
   }
 
   const tasks = await prisma.task.findMany({
-    where: { projectId },
+    where: { projectId, ...anyStatus },
     select: { id: true },
   });
   const taskIds = tasks.map((task) => task.id);
@@ -102,7 +103,7 @@ export async function deleteGuestCascade(userId: number): Promise<void> {
   }
 
   const projects = await prisma.project.findMany({
-    where: { ownerId: userId },
+    where: { ownerId: userId, ...anyStatus },
     select: { id: true },
   });
   const teams = await prisma.team.findMany({
@@ -116,7 +117,7 @@ export async function deleteGuestCascade(userId: number): Promise<void> {
   }
 
   const tasks = await prisma.task.findMany({
-    where: { userId },
+    where: { userId, ...anyStatus },
     select: { id: true },
   });
   const taskIds = tasks.map((task) => task.id);

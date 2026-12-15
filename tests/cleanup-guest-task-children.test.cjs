@@ -72,3 +72,202 @@ test("every blocking task child is deleted before tasks, on both paths", async (
     start = taskDelete + 1;
   }
 });
+
+function rowMatches(row, where = {}) {
+  return Object.entries(where).every(([key, value]) => {
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      if ("in" in value) return value.in.includes(row[key]);
+      if ("not" in value) return row[key] !== value.not;
+    }
+    return row[key] === value;
+  });
+}
+
+function loadGuardedCleanup() {
+  const state = {
+    projects: [{ id: 7, ownerId: 1, owner: { uid: "guest_test" }, status: "Deleted" }],
+    tasks: [
+      { id: 70, projectId: 7, userId: 1, status: "Normal" },
+      { id: 71, projectId: 7, userId: 1, status: "Deleted" },
+      { id: 72, projectId: 8, userId: 1, status: "Deleted" },
+    ],
+    drafts: new Map([[71, true], [72, true]]),
+  };
+  const calls = [];
+  const softDelete = loadModule("src/lib/db/softDeleteReads.ts");
+  const model = (name, methods = {}) =>
+    new Proxy(methods, {
+      get(target, method) {
+        if (method in target) return target[method];
+        return async (args) => {
+          calls.push({ model: name, method: String(method), where: args?.where });
+          if (method === "findMany") return [];
+          if (method === "deleteMany" || method === "updateMany") return { count: 0 };
+          return null;
+        };
+      },
+    });
+  const prisma = new Proxy(
+    {
+      user: model("user", {
+        findUnique: async ({ where }) => (where.id === 1 ? { uid: "guest_test" } : null),
+      }),
+      project: model("project", {
+        findUnique: (args) =>
+          softDelete.guardSoftDeleteRead({
+            model: "Project",
+            operation: "findUnique",
+            args,
+            query: async (queryArgs) =>
+              state.projects.find((row) => rowMatches(row, queryArgs.where)) ?? null,
+          }),
+        findMany: (args) => {
+          calls.push({ model: "project", method: "findMany", where: args?.where });
+          return softDelete.guardSoftDeleteRead({
+            model: "Project",
+            operation: "findMany",
+            args,
+            query: async (queryArgs) =>
+              state.projects
+                .filter((row) => rowMatches(row, queryArgs.where))
+                .map(({ id }) => ({ id })),
+          });
+        },
+        deleteMany: async ({ where }) => {
+          const ids = state.projects.filter((row) => rowMatches(row, where)).map((row) => row.id);
+          calls.push({ model: "project", method: "deleteMany", where, ids });
+          state.projects = state.projects.filter((row) => !ids.includes(row.id));
+          return { count: ids.length };
+        },
+      }),
+      task: model("task", {
+        findMany: (args) => {
+          calls.push({ model: "task", method: "findMany", where: args?.where });
+          return softDelete.guardSoftDeleteRead({
+            model: "Task",
+            operation: "findMany",
+            args,
+            query: async (queryArgs) =>
+              state.tasks
+                .filter((row) => rowMatches(row, queryArgs.where))
+                .map(({ id }) => ({ id })),
+          });
+        },
+        deleteMany: async ({ where }) => {
+          const ids = state.tasks.filter((row) => rowMatches(row, where)).map((row) => row.id);
+          calls.push({ model: "task", method: "deleteMany", where, ids });
+          const blocked = ids.filter((id) => state.drafts.has(id));
+          if (blocked.length) throw new Error(`P2003 Drafts_taskId_fkey ${blocked.join(",")}`);
+          state.tasks = state.tasks.filter((row) => !ids.includes(row.id));
+          return { count: ids.length };
+        },
+      }),
+      drafts: model("drafts", {
+        deleteMany: async ({ where }) => {
+          const ids = where.taskId?.in ?? [];
+          calls.push({ model: "drafts", method: "deleteMany", where, ids });
+          for (const id of ids) state.drafts.delete(id);
+          return { count: ids.length };
+        },
+      }),
+    },
+    { get: (target, name) => target[name] ?? model(String(name)) },
+  );
+  const cleanup = loadModule("src/lib/demo/cleanupGuest.ts", {
+    "@/lib/prisma": { __esModule: true, default: prisma },
+    "@/lib/googleCalendar/connection": { googleCalendarDisconnectData: () => ({}) },
+    "@/utils/controllers/turbopuffer/turbopufferHelper": { deletePageFromTurbopuffer: async () => {} },
+  });
+  return { cleanup, calls, state };
+}
+
+test("the soft delete guard hides trashed guest projects and tasks without anyStatus", async () => {
+  const softDelete = loadModule("src/lib/db/softDeleteReads.ts");
+  const projects = [{ id: 7, ownerId: 1, status: "Deleted" }];
+  const tasks = [
+    { id: 70, projectId: 7, status: "Normal" },
+    { id: 71, projectId: 7, status: "Deleted" },
+  ];
+  const query = (rows) => async (args) => rows.filter((row) => rowMatches(row, args.where));
+  const findOne = (rows) => async (args) => rows.find((row) => rowMatches(row, args.where)) ?? null;
+
+  assert.equal(
+    await softDelete.guardSoftDeleteRead({
+      model: "Project",
+      operation: "findUnique",
+      args: { where: { id: 7 } },
+      query: findOne(projects),
+    }),
+    null,
+  );
+  assert.deepEqual(
+    (
+      await softDelete.guardSoftDeleteRead({
+        model: "Task",
+        operation: "findMany",
+        args: { where: { projectId: 7 } },
+        query: query(tasks),
+      })
+    ).map((task) => task.id),
+    [70],
+  );
+  assert.deepEqual(
+    await softDelete.guardSoftDeleteRead({
+      model: "Project",
+      operation: "findUnique",
+      args: { where: { id: 7, ...softDelete.anyStatus } },
+      query: findOne(projects),
+    }),
+    projects[0],
+  );
+  assert.deepEqual(
+    (
+      await softDelete.guardSoftDeleteRead({
+        model: "Task",
+        operation: "findMany",
+        args: { where: { projectId: 7, ...softDelete.anyStatus } },
+        query: query(tasks),
+      })
+    ).map((task) => task.id),
+    [70, 71],
+  );
+});
+
+test("deleteGuestProjectCascade clears drafts for trashed tasks before deleting tasks", async () => {
+  const { cleanup, calls } = loadGuardedCleanup();
+
+  await cleanup.deleteGuestProjectCascade(7);
+
+  const drafts = calls.find((call) => call.model === "drafts" && call.method === "deleteMany");
+  const taskDelete = calls.find((call) => call.model === "task" && call.method === "deleteMany");
+  assert.deepEqual([...drafts.ids].sort((a, b) => a - b), [70, 71]);
+  assert.ok(calls.indexOf(drafts) < calls.indexOf(taskDelete));
+  assert.deepEqual([...taskDelete.ids].sort((a, b) => a - b), [70, 71]);
+});
+
+test("deleteGuestCascade clears drafts for trashed projects and standalone trashed tasks before deleting tasks", async () => {
+  const { cleanup, calls } = loadGuardedCleanup();
+
+  await cleanup.deleteGuestCascade(1);
+
+  const taskDeletes = calls.filter((call) => call.model === "task" && call.method === "deleteMany");
+  const draftCalls = calls.filter((call) => call.model === "drafts" && call.method === "deleteMany");
+  assert.equal(taskDeletes.length, 2);
+  assert.deepEqual(
+    draftCalls.flatMap((call) => call.ids).sort((a, b) => a - b),
+    [70, 71, 72],
+  );
+  for (const taskDelete of taskDeletes) {
+    const cleared = draftCalls
+      .filter((call) => calls.indexOf(call) < calls.indexOf(taskDelete))
+      .flatMap((call) => call.ids);
+    for (const id of taskDelete.ids) {
+      assert.ok(cleared.includes(id), `drafts for task ${id} must be deleted before task.deleteMany`);
+    }
+  }
+  assert.ok(
+    calls.some(
+      (call) => call.model === "project" && call.method === "deleteMany" && call.where.id === 7,
+    ),
+  );
+});
