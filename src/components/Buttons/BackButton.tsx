@@ -32,9 +32,11 @@ const BackButton: FC<BackButtonProps> = ({
   const router = useRouter();
   return (
     <>
-      <div
+      <button
+        type="button"
+        aria-label="Back"
         className={cn(
-          "hidden md:flex fixed z-menu group items-center justify-center cursor-pointer w-10 h-10 rounded-full",
+          "hidden md:flex fixed z-menu group items-center justify-center cursor-pointer w-10 h-10 rounded-full [.ht-square-corners_&]:rounded-[4px]",
           appShellRailOn
             ? "text-text-light-gray shadow-none hover:text-white-black"
             : "bg-back-button text-white-black",
@@ -48,14 +50,16 @@ const BackButton: FC<BackButtonProps> = ({
       >
         <BackArrow size={18} strokeWidth={1.75} fill="none" />
         <BackTooltip left={45} bottom={2} text="Back" keyCombination={["ESC"]} />
-      </div>
-      <div
+      </button>
+      <button
+        type="button"
+        aria-label="Back"
         onClick={() => router.back()}
         className={cn(`flex md:hidden fixed z-menu bottom-[110px] right-4 rounded-[20px] [.ht-square-corners_&]:rounded-[4px] justify-center cursor-pointer shadow-customshadow-2 w-fit px-3 py-[2px] h-fit gap-2 items-center bg-modalBackground text-text-light-gray`)}
       >
         <BackImage src={GoBackLogo} alt="icon" width={28} height={28} />
         <span>Back</span>
-      </div>
+      </button>
     </>
   );
 };
