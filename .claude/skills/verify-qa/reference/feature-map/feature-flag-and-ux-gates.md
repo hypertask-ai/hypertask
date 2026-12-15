@@ -6,7 +6,7 @@
 
 ## How to get to it (user POV)
 
-The feature-flag-gate and ux-signoff checks use trusted production code and post commit statuses. Feature-flag pull request events evaluate only their target; fleet reconciliation runs on a fifteen-minute schedule. The ux-signoff gate runs only on that hourly dispatch and on manual dispatch, not on pull request events (HTPR-9450). This is infrastructure, with no app UI or account writes.
+The feature-flag-gate check uses trusted production code and posts commit statuses. Feature-flag pull request events evaluate only their target; fleet reconciliation runs on a fifteen-minute schedule. This is infrastructure, with no app UI or account writes.
 
 ## Driving it with agent-browser
 
@@ -25,11 +25,6 @@ No browser. Drive it with `gh`. Verified 2026-11-20:
    'evaluated [0-9]+, skipped [0-9]+|skip #[0-9]+'` prints lines such as
    `skip #3718: unchanged since its last status under 30 minutes ago` and
    `evaluated 108, skipped 3`.
-4. UX sign-off only runs on dispatch:
-   `gh run list --workflow=ux-signoff-gate.yml --limit 3` shows
-   `workflow_dispatch` events; the log reconciles PRs with verdicts such as
-   `No visible UI change` and `No new component file; reused UI ships behind
-   its flag without a wireframe`.
 5. Read the live per-PR status, not a stamp:
    `gh api repos/hypertask-ai/hypertask/commits/<head>/statuses --jq
    '.[]|select(.context=="feature-flag-gate")|{state,description}'`.
@@ -53,7 +48,7 @@ The positive control is the per-PR feature-flag-gate job: it still judges and po
   scanning covers code that runs, not the flag's own definition; definition and
   retired-key edits are checked by the definition rules instead.
 - A pure flag removal passes only when each changed `src/` file equals the shared fold of its base. The gate and `scripts/bulk-retire-flags.mjs` both call `foldFlagOnExtended` in `.github/scripts/fold-flag-on.mjs` with the flag identifier and its key, so string-literal reads such as `useFlag("htpr-...")` fold the same way in both. A retirement PR folded by an older copy of the folder can differ and fail; refold it on the current base.
-- A retirement that lowers the definition count without lowering `maxFlags` in `.github/scripts/feature-flag-ceiling.json` leaves dead headroom; the gate only refuses an increase. HTPR-10280 lowered it to 130 for 123 definitions, after HTPR-10275 lowered it to 139 for 132 definitions, HTPR-10271 to 144 for 137, HTPR-10270 to 149 for 142 and HTPR-10266 to 159 for 152, keeping seven headroom slots above the remaining definitions. A new `src/lib/flags.ts` entry belongs in `RETIRED_FEATURE_FLAG_KEYS`, not in a live definition.
+- A retirement that lowers the definition count without lowering `maxFlags` in `.github/scripts/feature-flag-ceiling.json` leaves dead headroom; the gate only refuses an increase. HTPR-10280 lowered it to 130 for 123 definitions, and it now sits at 103 for 96 live definitions, keeping seven headroom slots above the remaining definitions. A new `src/lib/flags.ts` entry belongs in `RETIRED_FEATURE_FLAG_KEYS`, not in a live definition.
 - A rate limit turning into a red check or an error status instead of a wait or a clean skip.
 - A wait after the verdict letting a stale approval be posted (title, labels, shared head or ticket approval changed during the wait).
 - The skip keeping a green for a fork PR, a shared head or a PR whose labels changed.
