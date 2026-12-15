@@ -4,6 +4,7 @@ const crypto = require('node:crypto')
 const path = require('node:path')
 const jwt = require('jsonwebtoken')
 const { NextRequest } = require('next/server')
+const { stubFlags } = require('./helpers/flags.cjs')
 
 const root = path.resolve(__dirname, '..')
 process.env.JWT_SECRET = 'oauth-mobile-refresh-test-secret-32-chars'
@@ -199,6 +200,8 @@ stubModule('src/lib/prisma.ts', {
     agent: { findFirst: async () => null },
   },
 })
+
+stubModule('src/lib/flags.ts', stubFlags({ 'htpr-10312-sign-oauth-success-redirect': true }))
 
 const jiti = require('jiti')(
   path.join(root, 'tests/oauth-mobile-refresh-entry.cjs'),

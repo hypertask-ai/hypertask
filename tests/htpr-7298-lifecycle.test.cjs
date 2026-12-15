@@ -1,4 +1,5 @@
 const { withStubs } = require("./helpers/stub-map.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -509,7 +510,12 @@ function guestHarness(uid = "guest_fixture") {
   const cleanup = load("src/lib/demo/cleanupGuest.ts", {
     "@/lib/prisma": { __esModule: true, default: prisma },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { deletePageFromTurbopuffer: async (id) => { assert.ok(!pages.some((row) => row.id === id)); calls.push(`page-index-delete:${id}`); } },
+    "@/lib/db/softDeleteReads": { anyStatus: { anyStatus: true, status: { in: ["Normal", "Archive", "Deleted"] } } },
     "@/lib/googleCalendar/connection": {}, "./guest": { GUEST_UID_PREFIX: "guest_" },
+    "@/lib/flags": {
+      HTPR_10317_GUEST_CLEANUP_TRASHED_ROWS_FLAG: "htpr-10317-guest-cleanup-trashed-rows",
+      ...stubFlags({ "htpr-10317-guest-cleanup-trashed-rows": true }),
+    },
   });
   return { cleanup, calls, pages: () => pages, links: () => links };
 }

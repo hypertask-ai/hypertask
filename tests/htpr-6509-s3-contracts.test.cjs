@@ -178,6 +178,10 @@ async function guestRun(before, ownerUid, missing = false) {
     "@/lib/googleCalendar/connection": {},
     "@/utils/controllers/turbopuffer/turbopufferHelper": { deletePageFromTurbopuffer: async () => {} },
     "./guest": { GUEST_UID_PREFIX: "guest_" },
+    "@/lib/flags": {
+      HTPR_10317_GUEST_CLEANUP_TRASHED_ROWS_FLAG: "htpr-10317-guest-cleanup-trashed-rows",
+      ...stubFlags({ "htpr-10317-guest-cleanup-trashed-rows": false }),
+    },
   });
   let error;
   try { await service.deleteGuestProjectCascade(15); } catch (failure) { error = failure.message; }

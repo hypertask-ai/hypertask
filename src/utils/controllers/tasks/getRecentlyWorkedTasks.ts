@@ -50,6 +50,7 @@ const getRecentlyWorkedTasks = async ({
       },
       select: taskPickerSelect,
       orderBy: { updatedAt: "desc" },
+      relationLoadStrategy: "join",
     });
 
     return { status: 200, json: tasks };

@@ -142,9 +142,9 @@ test('minimal login and oauth redirect views use theme surfaces and error tokens
   );
 
   await mount(
-    'src/app/oauth/success/page.tsx',
+    'src/app/oauth/success/OAuthSuccessClient.tsx',
     {},
-    {},
+    { redirectUri: null, oauthCode: null },
     ({ container }) => {
       assert.match(container.innerHTML, /bg-pageBackground/);
       assert.match(container.innerHTML, /invert/);

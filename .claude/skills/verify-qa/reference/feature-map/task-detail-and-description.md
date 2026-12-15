@@ -24,6 +24,7 @@
 - `right-column` The ticket side panel keeps Status and Project, shows the other fields only when they have a value, and adds Add field. Add field opens the command list of the empty fields. The ticket ID sits in that panel under ID and copies on click (flag retired; always on).
 - `sticky-title` The ticket title bar stays put and, once the page is scrolled, draws a 1px line under it. On a phone that line uses the border token that stays visible in dark themes. The bar is `src/components/PageComponents/TaskDetail/TopRow/BaseTitleContainer.tsx` and `src/components/PageComponents/TaskDetail/TopRow/CreateSummaryButton.tsx`.
 - `ai-box-outline` With `htpr-9025-ai-box-outline` on (Owner + QA), the Write with AI box in the description and comment editors gets a 1px outline in the editor border colour. Size and corners stay the same. Off removes that outline.
+- `jump-to-top` With `htpr-8998-jump-to-top` on (Owner + QA), a long ticket shows a minimalist Jump to top button in `src/components/PageComponents/TaskDetail/JumpToTopButton.tsx` once scrolled past 320px. Clicking it or pressing G twice scrolls back to the top, and hovering shows the GG tooltip. Off hides the button and leaves the existing gg shortcut alone. It mounts from `src/app/detail/[...slug]/TaskDetailPanels.tsx`.
 
 ## How to get to it (user POV)
 
