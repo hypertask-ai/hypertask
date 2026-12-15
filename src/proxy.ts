@@ -165,14 +165,16 @@ async function authMiddleware(request: NextRequest, session: Awaited<ReturnType<
 
   const { isValid, user } = isValidUser(cookies?.value);
 
-  if (isValid && user) {
-    if (!session || Number(session.id) !== Number((user as { id?: unknown }).id)) {
-      const loginUrl = new URL(login, request.url);
-      const res = NextResponse.redirect(loginUrl);
-      res.cookies.delete('nookies_user');
-      res.cookies.delete('ht_session');
-      return res;
-    }
+  const identity = await verifyCookieIdentity(
+    cookies?.value,
+    request.cookies.get('ht_session')?.value,
+    session
+  );
+  if (identity.status === 'forged') {
+    const res = NextResponse.redirect(new URL(login, request.url));
+    res.cookies.delete('nookies_user');
+    res.cookies.delete('ht_session');
+    return res;
   }
 
   const searchParams = request.nextUrl.searchParams;

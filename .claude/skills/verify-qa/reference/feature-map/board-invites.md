@@ -3,7 +3,7 @@
 ## Sub-features
 
 - `board-invites` Board invites.
-- `invite-accept` `/invite` (`src/app/invite/page.tsx`) needs `?key=<invite key>`. No key sends a signed-out visitor to `/login`. A key with no invite row sends a signed-out visitor to `/login` with `project`, `key`, `projectId` and `view` kept, so signing in can still join. A signed-in join that returns 200 opens `/project?id=<projectId>`, and keeps `view` when the link has one. A guest demo cookie is not a member: the page does not redeem it, and the visitor stays on the invite sign-in screen instead of `/` and the guest demo. The page stores `inviteKey`, and `project` plus `projectInvite` when those values are present, for 10080 seconds (`src/app/invite/InviteComp.tsx:16-29`).
+- `invite-accept` `/invite` (`src/app/invite/page.tsx`) needs `?key=<invite key>`. No key sends a signed-out visitor to `/login`. A key with no invite row sends a signed-out visitor to `/login` with `project`, `key`, `projectId` and `view` kept, so signing in can still join. A signed-in join that returns 200 opens `/project?id=<projectId>`, and keeps `view` when the link has one. A guest demo cookie is not a member: the page does not redeem it, and the visitor stays on the invite sign-in screen instead of `/` and the guest demo. A `nookies_user` cookie without a matching signed `ht_session` is signed out: `src/proxy.ts` clears both cookies and sends the visitor to `/login`, and the page never redeems it. The page stores `inviteKey`, and `project` plus `projectInvite` when those values are present, for 10080 seconds (`src/app/invite/InviteComp.tsx:16-29`).
 
 ## How to get to it (user POV)
 
