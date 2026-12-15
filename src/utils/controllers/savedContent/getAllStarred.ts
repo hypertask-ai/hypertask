@@ -8,25 +8,28 @@ import {
 
 export const getAllStarred = async (userId: number) => {
   try {
+    const starredTasksPromise = prisma.savedContent.findMany({
+      where: {
+        userId,
+        commentId: null,
+        task: { status: { not: "Deleted" }, project: projectContentAccessWhere(userId) },
+        type: "Private",
+      },
+      include: {
+        task: includeSavedContentComment(userId, false),
+      },
+      orderBy: {
+        task: {
+          updatedAt: "desc",
+        },
+      },
+      relationLoadStrategy: "join",
+    });
+
+    const projectIdsPromise = fetchProjectIds(userId);
     const [starredTasks, projectIds] = await Promise.all([
-      prisma.savedContent.findMany({
-        where: {
-          userId,
-          commentId: null,
-          task: { status: { not: "Deleted" }, project: projectContentAccessWhere(userId) },
-          type: "Private",
-        },
-        include: {
-          task: includeSavedContentComment(userId, false),
-        },
-        orderBy: {
-          task: {
-            updatedAt: "desc",
-          },
-        },
-        relationLoadStrategy: "join",
-      }),
-      fetchProjectIds(userId),
+      starredTasksPromise,
+      projectIdsPromise,
     ]);
 
     if (projectIds.length === 0) {
