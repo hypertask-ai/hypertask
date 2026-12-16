@@ -4,6 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
 const { createJiti } = require("jiti");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
@@ -26,10 +27,7 @@ function initializer(file, name) {
 }
 
 function evaluate(text, bindings) {
-  const js = ts.transpileModule(`const result = (${text});`, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  return new Function(...Object.keys(bindings), `${js}; return result;`)(...Object.values(bindings));
+  return loadSource(`module.exports = (${text});`, {}, { globals: bindings });
 }
 
 function gatedValue(file, name, bindings, extraNames = [], flagName) {
@@ -51,26 +49,18 @@ function groups(showHistory, roundedEnabled = false, isMobile = false, kanbanSel
 
 function searchCommands(commandGroups, query) {
   let result;
-  const js = ts.transpileModule(read("src/hooks/MultiPages/HTC/useHTC.tsx"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  const exports = {};
-  new Function("require", "exports", js)((specifier) => {
-    if (specifier === "react") return {
+  const { default: useHTC } = loadModule("src/hooks/MultiPages/HTC/useHTC.tsx", {
+    react: {
       useCallback: (callback) => callback, useEffect: () => {},
       useState: (initial) => [initial, (value) => { result = value; }],
-    };
-    if (specifier === "@/hooks/useFlag") return { useFlag: () => false };
-    if (specifier === "@/lib/flags/definitions/htpr-9030-htc-command-synonyms") {
-      return { HTPR_9030_HTC_COMMAND_SYNONYMS_FLAG: "htpr-9030-htc-command-synonyms" };
-    }
-    if (specifier === "@/lib/state") return { useRecoilState: () => [{}] };
-    if (specifier === "@/store") return {};
-    if (specifier === "@/utils/getCurrentUser") return { getCurrentUserFromCookies: () => ({ id: 6 }) };
-    if (specifier.startsWith("@/")) return jiti(path.join(root, "src", specifier.slice(2)));
-    throw new Error(`Unexpected import: ${specifier}`);
-  }, exports);
-  exports.default(commandGroups).onKeyChange({ target: { value: query } });
+    },
+    "@/hooks/useFlag": { useFlag: () => false },
+    "@/lib/flags/definitions/htpr-9030-htc-command-synonyms": { HTPR_9030_HTC_COMMAND_SYNONYMS_FLAG: "htpr-9030-htc-command-synonyms" },
+    "@/lib/state": { useRecoilState: () => [{}] },
+    "@/store": {},
+    "@/utils/getCurrentUser": { getCurrentUserFromCookies: () => ({ id: 6 }) },
+  });
+  useHTC(commandGroups).onKeyChange({ target: { value: query } });
   return result.flatMap((group) => group.commandLists);
 }
 

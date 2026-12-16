@@ -6,7 +6,7 @@ const { execFileSync } = require("node:child_process");
 const React = require("react");
 const { renderToString } = require("react-dom/server");
 const query = require("@tanstack/react-query");
-const ts = require("typescript");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const task = { id: 42, projectId: 6859, uniqueIndex: 43, title: "Cached title", description_: { content: "<p>Cached description</p>" } };
 let providerPayload;
@@ -42,19 +42,20 @@ for (const mock of Object.values(mocks)) {
   if ("default" in mock) mock.__esModule = true;
 }
 const relativePath = "src/components/Modals/SwipeUnread/EmbeddedTaskDetail.tsx";
-const source = process.env.CACHED_DETAIL_BASELINE
-  ? execFileSync("git", ["show", `origin/production:${relativePath}`], { cwd: root, encoding: "utf8" })
-  : fs.readFileSync(path.join(root, relativePath), "utf8");
-const compiled = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-const exportsObject = {};
-new Function("require", "exports", compiled)((name) => {
-  if (name === "@/lib/taskDetailReads") return mocks[name];
-  if (name === "@/hooks/useFlag") return { ...mocks[name], useFlagReady: () => true, useFlag: key => key === "htpr-7009-dedupe-task-detail-reads" ? false : mocks[name].useFlag(key) };
-  if (name === "@/lib/flags/keys") return { ...mocks[name], HTPR_7009_DEDUPE_TASK_DETAIL_READS_FLAG: "htpr-7009-dedupe-task-detail-reads" };
-  assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-  return mocks[name];
-}, exportsObject);
-const Detail = exportsObject.default;
+function loadDetail(overrides) {
+  const stubs = overrides ?? {
+    ...mocks,
+    "@/lib/taskDetailReads": mocks["@/lib/taskDetailReads"],
+    "@/hooks/useFlag": { ...mocks["@/hooks/useFlag"], useFlagReady: () => true, useFlag: key => key === "htpr-7009-dedupe-task-detail-reads" ? false : mocks["@/hooks/useFlag"].useFlag(key) },
+    "@/lib/flags/keys": { ...mocks["@/lib/flags/keys"], HTPR_7009_DEDUPE_TASK_DETAIL_READS_FLAG: "htpr-7009-dedupe-task-detail-reads" },
+  };
+  if (process.env.CACHED_DETAIL_BASELINE) {
+    const source = execFileSync("git", ["show", `origin/production:${relativePath}`], { cwd: root, encoding: "utf8" });
+    return loadSource(source, stubs, { tsx: true }).default;
+  }
+  return loadModule(relativePath, stubs).default;
+}
+const Detail = loadDetail();
 
 test("existing client detail renders cached title and body before task, preferences or comments responses", () => {
   const client = new query.QueryClient();
@@ -124,9 +125,7 @@ test("a denied or moved cached ticket re-enters the normal server route without 
       useQuery: ({ queryKey }) => queryKey[0] === "cached-task-detail" ? { data: task, error } : {},
     },
   };
-  const loaded = {};
-  new Function("require", "exports", compiled)((name) => dependencies[name], loaded);
-  const provider = loaded.default({ taskId: 42, projectId: 6859, uniqueIndex: 43, initialTask: task, embedded: false });
+  const provider = loadDetail(dependencies)({ taskId: 42, projectId: 6859, uniqueIndex: 43, initialTask: task, embedded: false });
   const child = provider.props.children;
   const result = child.type(child.props);
   assert.equal(result.type, mocks["@/app/unauthorized/page"].default);
@@ -152,9 +151,7 @@ test("cached refresh applies a new timestamp for the same task reference and pre
         useTaskContext: () => ({ currentTask, setCurrentTask: update => { currentTask = update(currentTask); writes.push(currentTask); }, setDescription: value => descriptions.push(value) }),
       },
     };
-    const loaded = {};
-    new Function("require", "exports", compiled)(name => dependencies[name], loaded);
-    const provider = loaded.default({ taskId: 42, projectId: 6859, uniqueIndex: 43, initialTask: fetched, embedded: false });
+    const provider = loadDetail(dependencies)({ taskId: 42, projectId: 6859, uniqueIndex: 43, initialTask: fetched, embedded: false });
     const child = provider.props.children;
     child.props.assigneeSnapshotRef.current = hasSnapshot ? { assignees: serverAssignees } : null;
     child.type(child.props);
@@ -203,16 +200,15 @@ test("description paints cached content and drafts before constructing the rich 
     "@/utils/helperFunctions/linkifyHtml": { linkifyHtml: (content) => content },
     "./InnerHtmlDescription": { __esModule: true, default: ({ id, descriptionText }) => React.createElement("div", { id, dangerouslySetInnerHTML: { __html: descriptionText } }) },
   };
-  const compiled = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-  const exportsObject = {};
-  new Function("require", "exports", compiled)((name) => {
-    if (name === "@/lib/taskDetailReads" && !(name in mocks)) return {};
-    if (name === "@/hooks/useFlag" && name in mocks) return { ...mocks[name], useFlagReady: () => true, useFlag: key => key === "htpr-7009-dedupe-task-detail-reads" ? false : mocks[name].useFlag(key) };
-    if (name === "@/lib/flags/keys") return { ...mocks[name], HTPR_7009_DEDUPE_TASK_DETAIL_READS_FLAG: "htpr-7009-dedupe-task-detail-reads" };
-    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-    return mocks[name];
-  }, exportsObject);
-  const Body = exportsObject.default;
+  const stubs = {
+    ...mocks,
+    "@/lib/taskDetailReads": {},
+    "@/hooks/useFlag": { ...mocks["@/hooks/useFlag"], useFlagReady: () => true, useFlag: key => key === "htpr-7009-dedupe-task-detail-reads" ? false : mocks["@/hooks/useFlag"].useFlag(key) },
+    "@/lib/flags/keys": { ...mocks["@/lib/flags/keys"], HTPR_7009_DEDUPE_TASK_DETAIL_READS_FLAG: "htpr-7009-dedupe-task-detail-reads" },
+  };
+  const Body = (process.env.CACHED_DETAIL_BASELINE
+    ? loadSource(source, stubs, { tsx: true })
+    : loadModule(relativePath, stubs)).default;
   assert.match(renderToString(React.createElement(Body, { draftTQ: [] })), /id="description-input"[^>]*><p>Cached description/);
   assert.match(renderToString(React.createElement(Body, { draftTQ: [{ content: "<p>Unsaved description draft</p>" }] })), /Unsaved description draft/);
   assert.equal(editorMounts, 0, "first paint must not construct the rich editor");
