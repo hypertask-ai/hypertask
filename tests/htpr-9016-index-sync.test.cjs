@@ -400,6 +400,7 @@ function driftCron() {
   const comments = [];
   const tasks = [];
   let saved = null;
+  let lock = null;
   const lookedUp = [];
   const later = "2026-11-12T09:00:00.000Z";
   const earlier = "2026-11-10T09:00:00.000Z";
@@ -423,8 +424,21 @@ function driftCron() {
     },
     "@/lib/redis": {
       getRedis: async () => ({
-        get: async () => saved,
-        set: async (_key, value) => { saved = value; },
+        get: async (key) => (key.endsWith(":lock") ? lock : saved),
+        set: async (key, value, ...options) => {
+          if (key.endsWith(":lock")) {
+            if (options.includes("NX") && lock !== null) return null;
+            lock = value;
+            return "OK";
+          }
+          saved = value;
+          return "OK";
+        },
+        eval: async (_script, _count, _key, token) => {
+          if (lock !== token) return 0;
+          lock = null;
+          return 1;
+        },
       }),
     },
     "@/lib/prisma": {
