@@ -4,6 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 const { createJiti } = require("jiti");
 const ts = require("typescript");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const load = createJiti(__filename, { interopDefault: true, alias: { "@": path.join(root, "src") } });
@@ -54,16 +55,16 @@ function scrollHarness({ mobile = false, fromInbox = false, scrollSetting = "Bot
     "@/lib/constants/TaskDetail": { descriptionContainerId: "description-container" },
     "@/lib/snippets": { getTiptapEditorForMode: () => null },
   };
-  const source = fs.readFileSync(path.join(root, "src/app/detail/[...slug]/useTaskDetailInitialScroll.tsx"), "utf8");
-  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-  const exports = {};
-  new Function("require", "exports", "window", "document", "setTimeout", "clearTimeout", "requestAnimationFrame", "performance", js)(
-    name => { assert.ok(name in mocks, name); return mocks[name]; }, exports,
-    Object.assign(target, { location: { hash: deepLink === "hash" ? "#comment-77" : "" }, history: {}, innerHeight: 900 }),
-    { documentElement: target, getElementById: id => ({ click: () => movement.push(["click", id]) }) },
-    callback => { timers.set(++timerId, callback); return timerId; }, id => timers.delete(id),
-    callback => frames.push(callback), { now: () => clock += 500 },
-  );
+  const exports = loadModule("src/app/detail/[...slug]/useTaskDetailInitialScroll.tsx", mocks, {
+    globals: {
+      window: Object.assign(target, { location: { hash: deepLink === "hash" ? "#comment-77" : "" }, history: {}, innerHeight: 900 }),
+      document: { documentElement: target, getElementById: id => ({ click: () => movement.push(["click", id]) }) },
+      setTimeout: callback => { timers.set(++timerId, callback); return timerId; },
+      clearTimeout: id => timers.delete(id),
+      requestAnimationFrame: callback => frames.push(callback),
+      performance: { now: () => clock += 500 },
+    },
+  });
   const context = {
     _parsedTask: { id: 42 }, _mbl: mobile, scrollSetting, searchParams: params, showCreateTaskModal: { show: false },
     newCommentsSnapshotReady: false, newCommentIds: unread ? [77] : [], comments: [{ id: "77" }], visibleCommentIndices: [0],
@@ -172,19 +173,23 @@ test("mark-on-leave updates object and legacy-array caches, including beacon lea
     ts.forEachChild(node, visit);
   };
   visit(source);
-  const js = ts.transpileModule(`return ${callback};`, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
   for (const beacon of [false, true]) for (const legacy of [false, true]) {
     const comments = [{ id: "77" }];
     const original = legacy ? comments : { comments, lastReadAt: null, agentRunActivities: [], extra: "preserved" };
     let payload = original;
     const requests = [];
-    const markRead = new Function("isShareView", "currentUser", "currentTask", "queryClient", "globalConstants", "normalizeCommentsQueryPayload", "navigator", "fetch", js)(
-      false, { id: 985 }, { id: 42 },
-      { setQueryData: (key, update) => { assert.deepEqual(key, ["comments", 42]); payload = update(payload); } },
-      { CommentsTQPrefixKey: "comments" }, normalizeCommentsQueryPayload,
-      { sendBeacon: (...args) => { requests.push(args); return true; } },
-      (...args) => { requests.push(args); return Promise.resolve(); },
-    );
+    const markRead = loadSource(`module.exports = ${callback};`, {}, {
+      globals: {
+        isShareView: false,
+        currentUser: { id: 985 },
+        currentTask: { id: 42 },
+        queryClient: { setQueryData: (key, update) => { assert.deepEqual(key, ["comments", 42]); payload = update(payload); } },
+        globalConstants: { CommentsTQPrefixKey: "comments" },
+        normalizeCommentsQueryPayload,
+        navigator: { sendBeacon: (...args) => { requests.push(args); return true; } },
+        fetch: (...args) => { requests.push(args); return Promise.resolve(); },
+      },
+    });
     const before = Date.now();
     markRead(beacon);
     assert.equal(requests.length, 1);

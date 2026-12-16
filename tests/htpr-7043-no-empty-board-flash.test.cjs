@@ -6,6 +6,7 @@ const ts = require("typescript");
 const axios = require("axios");
 const { QueryClient } = require("@tanstack/react-query");
 const { notifyInto } = require("./helpers/notify-error-toasts.cjs");
+const { loadSource } = require("./helpers/loadModule.cjs");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 const source = read("src/components/Modals/commands/manageColumn.tsx");
@@ -20,9 +21,6 @@ function visit(node) {
 }
 visit(tree);
 assert.equal(declarations.length, names.size);
-const code = ts.transpileModule(declarations.join("\n"), {
-  compilerOptions: { target: ts.ScriptTarget.ES2022 },
-}).outputText;
 const message = "This is the board's last column. Move or delete its cards first.";
 const refusal = Object.assign(new Error("Refused"), {
   isAxiosError: true,
@@ -68,9 +66,9 @@ function fixture(t, { project, queued = false } = {}) {
     setUpdating() {}, setEditMode() {}, setDeleteModal() {},
     notifyError: notifyInto(state.toasts), console: { log() {} },
   };
-  const actions = new Function(...Object.keys(bindings), `${code}\nreturn {
+  const actions = loadSource(`${declarations.join("\n")}\nmodule.exports = {
     confirmDelete, directDelete: () => handleSectionUpdateVis(editSection, "DELETE"),
-  };`)(...Object.values(bindings));
+  };`, {}, { globals: bindings });
   return { ...actions, state, queryClient, keys, initial, resolve, reject, releaseQueue };
 }
 
