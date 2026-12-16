@@ -235,20 +235,21 @@ const ShellViewControls = ({ project }: { project: IProject }) => {
             })
           }
         />
-      ) : (
-        <ViewControlButton
-          label="Board menu"
-          tooltipLeft={-88}
-          onClick={() =>
-            setShowCommands({
-              show: true,
-              mode: CommandMode.Command,
-              scope: "board",
-            })
-          }
-        >
-          <MoreHorizontal size={18} strokeWidth={1.75} />
-        </ViewControlButton>
+      ) : null}
+      {!lightningDoorEnabled && (
+      <ViewControlButton
+        label="Board menu"
+        tooltipLeft={-88}
+        onClick={() =>
+          setShowCommands({
+            show: true,
+            mode: CommandMode.Command,
+            scope: "board",
+          })
+        }
+      >
+        <MoreHorizontal size={18} strokeWidth={1.75} />
+      </ViewControlButton>
       )}
     </div>
   )

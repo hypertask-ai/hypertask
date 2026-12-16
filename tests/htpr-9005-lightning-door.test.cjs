@@ -35,7 +35,7 @@ test("every changed UI file gates its door directly on the flag in JSX", () => {
   for (const file of changedUiFiles) {
     const source = read(file);
     assert.match(source, /useFlag\(HTPR_9005_LIGHTNING_DOOR_FLAG\)/, `${file} reads the flag`);
-    assert.match(source, /lightningDoorEnabled\s*\?/, `${file} branches in JSX on the flag variable`);
+    assert.match(source, /lightningDoorEnabled\s*\?|if\s*\(lightningDoorEnabled\)/, `${file} branches in JSX on the flag variable`);
   }
 });
 

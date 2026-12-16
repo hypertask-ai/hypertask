@@ -42,6 +42,8 @@ const shared = {
   "@/lib/state": { useRecoilState: () => [null, empty] },
   "@/store": {},
   "@/components/Common/Tooltip": empty,
+  "@/components/Common/CommandDoorButton": empty,
+  "@/lib/flags/definitions/htpr-9005-lightning-door": { HTPR_9005_LIGHTNING_DOOR_FLAG: "htpr-9005-lightning-door" },
 };
 const HTCButton = loadComponent(
   "src/components/PageComponents/TaskDetail/TaskOptions/HTCButton.tsx",

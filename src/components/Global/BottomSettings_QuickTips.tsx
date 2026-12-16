@@ -231,25 +231,26 @@ const BottomSettings_QuickTips = ({
                 toggleShowCommands();
               }}
             />
-          ) : (
-            <CircularActionButton
-              className={CLASS_NAME_CONSTANTS.BOTTOM_HTC}
-              onClick={toggleShowCommands}
-              icon={{
-                src: effectiveTheme
-                  ? effectiveTheme !== "dark"
-                    ? HTCLogo.src
-                    : "/loginLogoMain.png"
-                  : "/loginLogoMain.png",
-                width: 18,
-                height: 14,
-                alt: "",
-              }}
-              tooltipText="Hypertask Command"
-              keyCombination={[`${!isApple ? "CTRL" : "CMD"}`, "K"]}
-              tooltipPosition={tooltipConfig.settings.htc_button}
-              variant="image"
-            />
+          ) : null}
+          {!lightningDoorEnabled && (
+          <CircularActionButton
+            className={CLASS_NAME_CONSTANTS.BOTTOM_HTC}
+            onClick={toggleShowCommands}
+            icon={{
+              src: effectiveTheme
+                ? effectiveTheme !== "dark"
+                  ? HTCLogo.src
+                  : "/loginLogoMain.png"
+                : "/loginLogoMain.png",
+              width: 18,
+              height: 14,
+              alt: "",
+            }}
+            tooltipText="Hypertask Command"
+            keyCombination={[`${!isApple ? "CTRL" : "CMD"}`, "K"]}
+            tooltipPosition={tooltipConfig.settings.htc_button}
+            variant="image"
+          />
           )}
 
           <CircularActionButton

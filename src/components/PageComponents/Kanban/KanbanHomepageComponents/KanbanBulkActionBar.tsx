@@ -89,15 +89,16 @@ const KanbanBulkActionBar = () => {
           tooltipBottom={40}
           onClick={() => openBulkCommand()}
         />
-      ) : (
-        <button
-          type="button"
-          className="rounded-[4px] bg-white-black px-3 py-1.5 text-content text-white-black-inverted transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-60"
-          onClick={() => openBulkCommand()}
-          disabled={isProcessing}
-        >
-          Open actions
-        </button>
+      ) : null}
+      {!lightningDoorEnabled && (
+      <button
+        type="button"
+        className="rounded-[4px] bg-white-black px-3 py-1.5 text-content text-white-black-inverted transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-60"
+        onClick={() => openBulkCommand()}
+        disabled={isProcessing}
+      >
+        Open actions
+      </button>
       )}
       {(
         <button

@@ -17,7 +17,6 @@ export type CommandDoorButtonProps = {
   hiddenUntilHover?: boolean;
   tooltipLeft?: number;
   tooltipBottom?: number;
-  ariaLabel?: string;
 };
 
 const CommandDoorButton = ({
@@ -29,7 +28,6 @@ const CommandDoorButton = ({
   hiddenUntilHover = false,
   tooltipLeft = -150,
   tooltipBottom = -40,
-  ariaLabel = "Commands",
 }: CommandDoorButtonProps) => {
   const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
   const isApple = useDeviceContext();
@@ -38,7 +36,7 @@ const CommandDoorButton = ({
   return lightningDoorEnabled ? (
     <button
       type="button"
-      aria-label={ariaLabel}
+      aria-label="Commands"
       onClick={onClick}
       disabled={disabled}
       className={cn(
@@ -53,12 +51,7 @@ const CommandDoorButton = ({
         <Zap size={isBar ? 18 : 16} strokeWidth={1.75} aria-hidden />
       </span>
       {label ? <span className="text-meta">{label}</span> : null}
-      <Tooltip
-        left={tooltipLeft}
-        bottom={tooltipBottom}
-        text="Commands"
-        keyCombination={[isApple ? "CMD" : "CTRL", "K"]}
-      />
+      <Tooltip left={tooltipLeft} bottom={tooltipBottom} text="Commands" keyCombination={[isApple ? "CMD" : "CTRL", "K"]} />
     </button>
   ) : null;
 };

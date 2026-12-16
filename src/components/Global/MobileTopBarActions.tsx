@@ -67,16 +67,17 @@ const MobileTopBarActions = ({
           className={`${MOBILE_TARGET} gap-1 px-1 text-white-black`}
           onClick={() => toggleShowCommands()}
         />
-      ) : (
-        <button
-          type="button"
-          aria-label="Commands"
-          onClick={() => toggleShowCommands()}
-          className={`${MOBILE_TARGET} gap-1 px-1 text-white-black`}
-        >
-          <CommandIcon size={17} strokeWidth={1.75} />
-          <span className="text-meta">Commands</span>
-        </button>
+      ) : null}
+      {!lightningDoorEnabled && (
+      <button
+        type="button"
+        aria-label="Commands"
+        onClick={() => toggleShowCommands()}
+        className={`${MOBILE_TARGET} gap-1 px-1 text-white-black`}
+      >
+        <CommandIcon size={17} strokeWidth={1.75} />
+        <span className="text-meta">Commands</span>
+      </button>
       )}
 
       <button

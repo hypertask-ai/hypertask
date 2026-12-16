@@ -122,36 +122,37 @@ export const CommentOptions = ({
               }
             />
           </div>
-        ) : (
-          <div
-            className={cn(
-              className,
-              " text-icon-dark-gray group/options text-content  hover:text-white-black w-[16px] h-fit  cursor-pointer text-content"
-            )}
-            onMouseEnter={() => setIsHovered(true)}
-            onMouseLeave={() => setIsHovered(false)}
-          >
-            <MoreHorizontal
-              size={14}
-              strokeWidth={1.75}
-              className="scale-0 group-hover:scale-100"
-              onClick={() =>
-                setShowCommands({
-                  show: true,
-                  mode: CommandMode.Command,
-                  commentIndex: i,
-                })
-              }
+        ) : null}
+        {!lightningDoorEnabled && (
+        <div
+          className={cn(
+            className,
+            " text-icon-dark-gray group/options text-content  hover:text-white-black w-[16px] h-fit  cursor-pointer text-content"
+          )}
+          onMouseEnter={() => setIsHovered(true)}
+          onMouseLeave={() => setIsHovered(false)}
+        >
+          <MoreHorizontal
+            size={14}
+            strokeWidth={1.75}
+            className="scale-0 group-hover:scale-100"
+            onClick={() =>
+              setShowCommands({
+                show: true,
+                mode: CommandMode.Command,
+                commentIndex: i,
+              })
+            }
+          />
+          {isHovered && (
+            <Tooltip
+              left={-235}
+              bottom={-45}
+              text="Hypertask Command"
+              keyCombination={[`${!isApple ? "CTRL" : "CMD"}`, "K"]}
             />
-            {isHovered && (
-              <Tooltip
-                left={-235}
-                bottom={-45}
-                text="Hypertask Command"
-                keyCombination={[`${!isApple ? "CTRL" : "CMD"}`, "K"]}
-              />
-            )}
-          </div>
+          )}
+        </div>
         )}
         <CreatedAtCard stacked={isStacked} createdAt={comment.createdAt} />
       </div>
