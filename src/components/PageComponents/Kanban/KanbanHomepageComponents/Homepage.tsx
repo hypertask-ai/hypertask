@@ -75,7 +75,11 @@ const ConfirmTaskDelete = dynamic(() => import("@/components/Modals/confirmDelet
 const BoardEmptyState = dynamic(() => import("./BoardEmptyState"), { ssr: false });
 const ConnectAgentOverlay = dynamic(() => import("@/components/PageComponents/Onboarding/ConnectAgentOverlay").then((module) => module.ConnectAgentOverlay), { ssr: false });
 const KanbanBulkActionBar = dynamic(() => import("./KanbanBulkActionBar"), { ssr: false });
-const BoardBulkActionBar = () => useKanbanBulkSelection().selectedCount > 0 ? <KanbanBulkActionBar /> : null;
+const BoardBulkActionBar = ({ defer }: { defer: boolean }) => {
+  const { selectedCount } = useKanbanBulkSelection();
+  if (defer && selectedCount === 0) return null;
+  return <KanbanBulkActionBar />;
+};
 
 const BOARD_SENSORS = [
   useMouseSensor,
@@ -741,7 +745,7 @@ const HomePage = ({
           </Droppable>
         )}
       </DragDropContext>
-      {deferStartupBannersModals ? <BoardBulkActionBar /> : <KanbanBulkActionBar />}
+      <BoardBulkActionBar defer={deferStartupBannersModals} />
       {showCommands.show && (
         <React.Suspense fallback={null}>
           <HypertasksCommands contextOptions={createContextOptionsForHTC()} />
