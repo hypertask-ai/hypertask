@@ -37,7 +37,7 @@ export default async function Page() {
     <Suspense fallback={<>Loading...</>}>
       <AllTasks
         _allData={All}
-        tabs={tabs as any}
+        tabs={tabs}
         currentUser={userObj}
         dateRange={dateRange}
       />
