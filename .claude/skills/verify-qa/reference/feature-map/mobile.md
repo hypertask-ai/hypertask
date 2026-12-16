@@ -5,7 +5,7 @@
 - `phone-zoom` Phone zoom.
 - `reduced-motion-and-desktop-zoom` With the OS reduce-motion setting on, Kanban, Inbox, Ticket and Search stop sliding and scaling: `src/styles/globals.scss` collapses animation and transition durations, delays and smooth scroll. Desktop viewport metadata in `src/app/layout.tsx` allows 5x zoom (`maximum-scale=5, user-scalable=yes`), so desktop no longer stops at 120%.
 - `phone-chat-delete` Each personal chat row in the phone history list has a trash button labeled Delete chat. It asks "Delete this chat?" before it deletes. Agent rows do not get the button.
-- `phone-new-task-layout` With `htpr-8029-phone-new-task-layout` on, the phone new-task sheet starts below the status bar, and the attach and dictate bar stays at the bottom of the description card, above the keyboard. Desktop is unchanged. Off keeps the full-screen sheet.
+- `phone-new-task-layout` The phone new-task sheet starts below the status bar, and the attach and dictate bar stays at the bottom of the description card, above the keyboard. Desktop is unchanged.
 - `phone-fab-dock-fallback` With `htpr-9829-board-mobile-layout-stability` on, Create task and Ask AI on board, calendar and other primary-dock routes start above the bottom tab bar (`src/components/Global/MobileFloatingActionButton.tsx`). They use at least the 65px tab bar height from `src/components/Global/mobileDockHeight.ts`, even when a dockless route left the dock height at 0px. Off keeps the 0px fallback.
 - `phone-profile-switcher` Phone only (390x844); desktop uses the sidebar account menu. The profile picture at the right of the phone top bar (`MobileTopBarActions`, after Commands) is a button labeled Switch account. Tapping it opens the Switch account dialog with every signed-in account and Add account. Settings stays under Commands and the side menu avatar.
 - `phone-chat-fullscreen` With `htpr-8032-phone-chat-fullscreen` on, phone AI chat opens as a full-screen dialog, and the board picker is one small chip in the header. Desktop stays the sidebar. Off restores the sheet and the large board picker.
@@ -82,8 +82,8 @@ button. Desktop delete is the same confirm and the same delete action.
 
 ### New task sheet on the phone
 
-Open `/new?id=<board id>` at 390x844 with an iPhone user agent and
-`htpr-8029-phone-new-task-layout` on. `#createTaskModal` has
+Open `/new?id=<board id>` at 390x844 with an iPhone user agent.
+`#createTaskModal` has
 `data-phone-new-task-sheet="on"`. `#body` padding-top is the safe area, and at
 least 28px, so the sheet starts below the status bar. The description card has
 `data-phone-new-task-card="on"`. The description text stays inside that card on a
@@ -94,8 +94,8 @@ at the bottom of that card. Open the keyboard. The modal gets
 `data-phone-new-task-keyboard="on"` and its bottom edge is the keyboard
 inset, so the bar sits above the keyboard. `data-phone-new-task-short="on"`
 also appears whenever the keyboard is open, at any height. At desktop width, or
-with a desktop user agent, the sheet attributes are absent. Flag off, those
-attributes are absent and the sheet is full screen.
+with a desktop user agent, the sheet attributes are absent and the sheet is
+full screen.
 
 ### Profile picture on the phone
 

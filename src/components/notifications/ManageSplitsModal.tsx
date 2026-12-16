@@ -9,7 +9,6 @@ import {
   ModalFooterComp,
   ModalHeaderComp,
 } from "@/components/Common/CommonModalComponents";
-import { useFlag } from "@/hooks/useFlag";
 import {
   useGetUserPreferences,
   USER_PREFERENCES_QUERY_KEY,
@@ -44,7 +43,6 @@ const ManageSplitsModal = ({
   tabs,
 }: ManageSplitsModalProps) => {
   const queryClient = useQueryClient();
-  const overflowEnabled = useFlag("htpr-9080-split-overflow");
   const { data: preferences } = useGetUserPreferences();
   const [savingLayout, setSavingLayout] = useState(false);
   const toggleOverflow = async () => {
@@ -161,7 +159,7 @@ const ManageSplitsModal = ({
         headerClassName="!h-auto p-0"
       />
       <ModalBody className="max-h-[360px] overflow-y-auto px-5 pb-4 pt-0">
-        {overflowEnabled && (
+        {(
           <>
             <h3 className="mb-2 text-micro font-normal uppercase text-text-light-gray">Layout</h3>
             <div className="mb-4 rounded-[4px] bg-cardBackground px-2 py-1">
@@ -196,7 +194,7 @@ const ManageSplitsModal = ({
                 </span>
                 <div className="shrink-0 [&>div]:gap-3 [&>div]:px-0 [&_label]:font-normal">
                   <SettingsToggle
-                    square={overflowEnabled}
+                    square={true}
                     checked={!mutedKeys.includes(splitKey)}
                     disabled={savingKey !== null}
                     inputId={`also-important-${splitKey.replace(/[^a-zA-Z0-9_-]/g, "-")}`}

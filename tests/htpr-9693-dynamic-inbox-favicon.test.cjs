@@ -6,7 +6,6 @@ const { JSDOM } = require("jsdom");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const favicon = loadModule("src/lib/favicon/dynamicInboxFavicon.ts");
-const flag = loadModule("src/lib/flags/definitions/htpr-9693-dynamic-inbox-favicon.ts");
 
 const COUNT = favicon.INBOX_FAVICON_COUNT_ATTRIBUTE;
 const DEFAULT_HREF = "/favicon.ico?627c7a392ad2123b";
@@ -77,16 +76,13 @@ test("the icon follows live inbox changes, ignores stale renders and falls back 
   assertDefault(icon, "0");
 });
 
-test("flag off restores the exact default icon and removes every marker", async () => {
+test("restoring the default icon removes every marker", async () => {
   const { document, icon } = page();
   favicon.syncInboxFavicon(document, 12, renderer().render);
   await flush();
   favicon.restoreDefaultFavicon(document);
   favicon.restoreDefaultFavicon(document);
   assert.equal(icon.outerHTML, page().icon.outerHTML);
-  assert.equal(flag.default.key, "htpr-9693-dynamic-inbox-favicon");
-  assert.equal(flag.default.kind, "improvement");
-  assert.equal(flag.default.defaultMode, "OWNER_AND_QA");
 });
 
 test("the badge sits bottom-right, stays square for one digit and fits 99+ inside the icon", () => {
@@ -138,7 +134,7 @@ async function mountInboxFavicon({ accountId = 7, enabled = true, count, render 
   return { icon, queries, unmount };
 }
 
-test("unmounting on /share or flag off restores the default icon, even after a late render", async () => {
+test("unmounting on /share restores the default icon, even after a late render", async () => {
   const mounted = await mountInboxFavicon({ count: 12, render: renderer().render });
   await flush();
   assert.deepEqual(mounted.queries.at(-1), { accountId: 7, enabled: true });

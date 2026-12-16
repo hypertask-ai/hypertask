@@ -5,7 +5,6 @@ const test = require("node:test");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const state = {
-  flag: false,
   taskFilters: emptyFilters(),
   calendarSort: null,
 };
@@ -28,7 +27,6 @@ function emptyFilters() {
 const { Calendar } = loadModule(
   "src/components/PageComponents/Calendar/calendar.tsx",
   {
-    "@/hooks/useFlag": { useFlag: () => state.flag },
     "@/lib/contexts/Calendar/calendar.context": {
       useCalendarContext: () => ({
         currentView: "month",
@@ -93,46 +91,36 @@ function controlState() {
       className: className ? className[1] : "",
     };
   });
-  const filter = buttons.find((button) => button.label === "Show filter options" || button.label.startsWith("Filter,"));
-  const sort = buttons.find((button) => button.label === "Show sorting options" || button.label.startsWith("Sort,"));
+  const filter = buttons.find((button) => button.label.startsWith("Filter,"));
+  const sort = buttons.find((button) => button.label.startsWith("Sort,"));
   return {
     names: { filter: filter?.label, sort: sort?.label },
     classes: { filter: filter?.className, sort: sort?.className },
   };
 }
 
-test("calendar filter and sort names say on and off", () => {
-  state.flag = false;
+test("calendar filter and sort names say off and how many filters are active", () => {
   state.taskFilters = emptyFilters();
   state.calendarSort = null;
-  const idleOff = controlState();
-  assert.deepEqual(idleOff.names, {
-    filter: "Show filter options",
-    sort: "Show sorting options",
-  });
-
-  state.flag = true;
-  const idleOn = controlState();
-  assert.deepEqual(idleOn.names, {
+  const idle = controlState();
+  assert.deepEqual(idle.names, {
     filter: "Filter, off",
     sort: "Sort, off",
   });
-  assert.deepEqual(idleOn.classes, idleOff.classes);
+  assert.match(idle.classes.filter, /text-text-light-gray/);
+  assert.match(idle.classes.sort, /text-text-light-gray/);
 
-  state.flag = false;
   state.taskFilters = {
     ...emptyFilters(),
     priority: [1, 2],
     assignees: [9],
   };
   state.calendarSort = { mode: "DueDate", order: "Ascending" };
-  const activeOff = controlState();
-
-  state.flag = true;
-  const activeOn = controlState();
-  assert.deepEqual(activeOn.names, {
+  const active = controlState();
+  assert.deepEqual(active.names, {
     filter: "Filter, 3 active",
     sort: "Sort, by due date",
   });
-  assert.deepEqual(activeOn.classes, activeOff.classes);
+  assert.match(active.classes.filter, /text-\[#51A4F1\]/);
+  assert.match(active.classes.sort, /text-\[#51A4F1\]/);
 });
