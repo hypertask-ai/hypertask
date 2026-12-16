@@ -2,7 +2,7 @@ import { lockAgentMutationFence, lockTaskTeamScope } from "@/lib/mcp/tasks/agent
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { chatContentScopeWhere } from "@/lib/agents/chatContentScope";
-import { sharedTeamAgentChatWhere } from "@/lib/agents/teamChat";
+import { sharedTeamAgentChatRunWhere } from "@/lib/agents/teamChat";
 import crypto from "crypto";
 import {
   AgentRunActivityType,
@@ -130,25 +130,9 @@ async function accessibleRunWhere(principal: AgentRunPrincipal, id: string, db: 
   };
 }
 
-function sharedTeamAgentChatRunWhere(principal: AgentRunPrincipal, id: string) {
-  if (principal.agentId || principal.source !== "browser") return null;
-  return {
-    id,
-    chatSessionId: { not: null },
-    chatSession: sharedTeamAgentChatWhere(principal.userId),
-  } satisfies Prisma.AgentRunWhereInput;
-}
-
-async function findAccessibleRun<T>(
-  principal: AgentRunPrincipal,
-  id: string,
-  db: Pick<Prisma.TransactionClient, "project" | "task">,
-  find: (where: Prisma.AgentRunWhereInput) => Promise<T | null>,
-) {
-  const owned = await find(await accessibleRunWhere(principal, id, db));
-  if (owned) return owned;
+async function findAccessibleRun<T>(principal: AgentRunPrincipal, id: string, db: Pick<Prisma.TransactionClient, "project" | "task">, find: (where: Prisma.AgentRunWhereInput) => Promise<T | null>) {
   const shared = sharedTeamAgentChatRunWhere(principal, id);
-  return shared ? find(shared) : null;
+  return (await find(await accessibleRunWhere(principal, id, db))) ?? (shared ? find(shared) : null);
 }
 
 export async function createRuntimeAgentRun(

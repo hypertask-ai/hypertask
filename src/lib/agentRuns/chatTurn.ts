@@ -25,17 +25,17 @@ async function reconcileAgentChatTurn(
   const result = await prisma.$transaction(async (tx) => {
     const [lockedSession] = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM "ChatSession" WHERE id = ${sessionId} AND "agentId" IS NOT NULL FOR UPDATE`;
     if (!lockedSession) return null;
-    const turnSessionSelect: Prisma.ChatSessionSelect = {
+    const turnSessionSelect = {
       messages: {
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1,
+        orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }], take: 1,
         select: { id: true, role: true, createdAt: true, isDelivered: true },
       },
       agentRuns: {
         where: { status: { in: NONTERMINAL_AGENT_RUN_STATUSES } },
-        orderBy: [{ lastActivityAt: "desc" }, { id: "desc" }], take: 1,
-        include: { activities: { where: { type: "ELICITATION", selectedAt: null }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1 } },
+        orderBy: [{ lastActivityAt: "desc" as const }, { id: "desc" as const }], take: 1,
+        include: { activities: { where: { type: "ELICITATION" as const, selectedAt: null }, orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }], take: 1 } },
       },
-    };
+    } satisfies Prisma.ChatSessionSelect;
     const session =
       (await tx.chatSession.findFirst({
         where: { id: sessionId, userId: principal.userId, agentId: { not: null } },
