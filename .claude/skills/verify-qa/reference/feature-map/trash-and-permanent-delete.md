@@ -13,7 +13,7 @@ From a board, press `G` then `E`, or run `Go to archived tasks`, to open `/archi
 `https://app.hypertask.ai/trash/<boardId>` (`src/app/trash/[projectId]/page.tsx`)
 with the heading `<board> - Trash`. `Go to trash` calls `redirectToTrash` in
 `src/components/generalCommandActions.ts`, which pushes `/trash/<current board id>`.
-`Go to archived tasks` pushes `/archived`.
+`Go to archived tasks` pushes `/archived`. `/trash/<boardId>` is the only page that prints `Trash`; `/archived` never prints `Trash`. The Archive page prints `Tasks Archive` and `Inbox Archive`, and the scopes `Active boards`, `All boards`, and `Archived boards`. Its tab labels and scope labels are plain text with no button or tab role, so a saved check must not plan click actions on `Inbox Archive`, `Tasks Archive`, or a scope label. Open `/archived` and `/archived?inbox=true` directly and expect `Tasks Archive`, `Inbox Archive`, and `Active boards`, or press `Tab` to switch tabs. The role-bearing controls on Archive are the project picker button, whose accessible name includes a changing count, and the search field labelled `Search archived tasks…` or `Search archived inbox…`.
 
 A task lands there when it is deleted: `#` on a board, Delete in the task card
 menu, or the CLI. Deleting is a 30-day move, not a removal. Inside the trash,
@@ -39,7 +39,9 @@ same calls the page drives, in this order.
    move the selection, `Escape` goes back to the board (`router.back()`),
    `Shift+3` recovers, and `Ctrl+Shift+3` permanently deletes. Both icon buttons
    are in the DOM on every row and only visible on the selected row, so assert
-   visibility, not presence. The permanent delete opens the `ConfirmDialog`
+   visibility, not presence. `Trash2` and `RotateCcw` are icon component names, not
+   accessible control names, so never plan a click action on `Trash2` or `RotateCcw`;
+   use the keyboard bindings or the API routes instead. The permanent delete opens the `ConfirmDialog`
    `#confirmTaskDelete` with `Delete task` and `Cancel` (Enter and Escape); it is
    not a command list, and Escape closes it and leaves the row in place.
 5. Recover with `POST /api/tasks/recoverTask` and body `{taskId}`
@@ -52,7 +54,7 @@ same calls the page drives, in this order.
    deletes the whole same-board task tree with the parent, so trash a parent and
    a child together and confirm both are gone.
 
-Open `/archived` and confirm Tasks Archive, the active-boards scope, and a count. Press Tab and confirm Inbox Archive. Open `/archived?inbox=true` and confirm Inbox Archive is already selected. Escape returns to the previous screen.
+Open `/archived` and confirm the visible text `Tasks Archive`, `Inbox Archive`, `Active boards`, and a count; it must not show `Trash`. Open `/archived?inbox=true` and confirm `Inbox Archive` is already selected. Press Tab to switch tabs, not a click on the plain tab text. For the Trash assertion, open `/trash/<boardId>` and expect the heading text `Trash` and the board name there, never on `/archived`. Escape returns to the previous screen.
 
 `POST /api/mcp/tasks/archive` for a fixture not in a Done column. Expect 200 and status Archive, then see that task on `/archived`. `POST /api/mcp/tasks/delete` for a second fixture not in a Done column. Expect 200 and a `permanentlyDeleteAt` about 30 days out, then see it on `/trash/<boardId>`. With `htpr-8231-agent-archive-done` off, archive of a fixture in a Done column answers 403 `Authenticated agents cannot delete tasks in Done`. Turn `htpr-8231-agent-archive-done` on and expect that archive to return 200, while delete of a Done-column fixture still answers 403.
 
