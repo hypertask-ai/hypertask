@@ -5,6 +5,8 @@ const path = require("node:path");
 const React = require("react");
 const { JSDOM } = require("jsdom");
 const { loadModule: load } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
+const HTPR_10418_STARTER_CARDS_FLAG = "htpr-10418-starter-cards";
 const { CommandMode } = load("src/models/enums.ts");
 const store = { showCommandsAtom: "commands", activeSectionAtom: "section", activeSectionIdAtom: "sectionId" };
 const keyboard = load("src/lib/utils/keyboardShortcuts.ts", {
@@ -124,6 +126,8 @@ function routeHarness(overrides = {}) {
     "@/lib/onboarding/agentConnection": { getAgentConnectCardState: async () => assert.fail("legacy pointer must not query connection state") },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => state.userId ? { userId: state.userId, agentId: state.agentId } : null },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: (userId, agentId) => { assert.equal(userId, state.userId); assert.equal(agentId, state.agentId); return accessWhere; } },
+    "@/lib/flags": stubFlags({ [HTPR_10418_STARTER_CARDS_FLAG]: false }),
+    "@/lib/flags/definitions/htpr-10418-starter-cards": { HTPR_10418_STARTER_CARDS_FLAG },
     "@/lib/prisma": { __esModule: true, default: {
       project: { findFirst: async (args) => { calls.push(args); assert.deepEqual(args.where, { id: 7, ownerId: state.userId, seeded: true, status: "Normal", AND: [accessWhere] }); return state.project; } },
       task: {

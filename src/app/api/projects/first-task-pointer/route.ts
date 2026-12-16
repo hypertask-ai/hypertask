@@ -4,6 +4,8 @@ import { getAgentConnectCardState } from "@/lib/onboarding/agentConnection";
 import prisma from "@/lib/prisma";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { generalConfig } from "@/lib/configs/general.config";
+import { isFeatureEnabled } from "@/lib/flags";
+import { HTPR_10418_STARTER_CARDS_FLAG } from "@/lib/flags/definitions/htpr-10418-starter-cards";
 
 const STARTER_CARD_TITLES = ["Try assigning this task to your agent", "Press C to add a real task"];
 
@@ -27,14 +29,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ eligible: false });
   }
   const accessWhere = projectContentAccessWhere(session.userId, session.agentId, session.teamScope);
+  const twoCardStarterEnabled = await isFeatureEnabled(HTPR_10418_STARTER_CARDS_FLAG, session.userId);
   const [realTaskCount, section] = await Promise.all([
     prisma.task.count({
-      where: {
-        projectId,
-        id: { not: starterTaskId },
-        NOT: { OR: [{ userId: generalConfig.hyperAiId }, { title: { in: STARTER_CARD_TITLES } }] },
-        project: accessWhere,
-      },
+      where: twoCardStarterEnabled
+        ? { projectId, id: { not: starterTaskId }, NOT: { OR: [{ userId: generalConfig.hyperAiId }, { title: { in: STARTER_CARD_TITLES } }] }, project: accessWhere }
+        : { projectId, id: { not: starterTaskId }, project: accessWhere },
     }),
     prisma.section.findFirst({ where: { id: sectionId, projectId }, select: { id: true } }),
   ]);

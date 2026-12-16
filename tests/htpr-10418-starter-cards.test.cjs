@@ -152,6 +152,8 @@ test("first-task pointer ignores both starter cards and turns ineligible once a 
     "@/lib/onboarding/agentConnection": { getAgentConnectCardState: async () => assert.fail("legacy pointer must not query connection state") },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => accessWhere },
     "@/lib/configs/general.config": { generalConfig: { hyperAiId: 900 } },
+    "@/lib/flags": stubFlags({ [FLAG]: true }),
+    "@/lib/flags/definitions/htpr-10418-starter-cards": { HTPR_10418_STARTER_CARDS_FLAG: FLAG },
     "@/lib/prisma": {
       __esModule: true,
       default: {
