@@ -21,7 +21,7 @@ const SearchForOrphanTasks = async (
     title: true,
     uniqueIndex: true,
     description: true,
-    user: true,
+    user: { select: { id: true, displayName: true, photoURL: true, email: true } },
     archivedAt: true,
     ticketNumber: true,
     createdAt: true,
@@ -53,6 +53,7 @@ const SearchForOrphanTasks = async (
         orderBy: {
           createdAt: "desc",
         },
+        relationLoadStrategy: "join",
       })
     : await prisma.task.findMany({
         take,
@@ -63,9 +64,8 @@ const SearchForOrphanTasks = async (
         orderBy: {
           createdAt: "desc",
         },
+        relationLoadStrategy: "join",
       });
-
-  console.log("🚀 ~ SearchForOrphanTasks ~ orphans:", orphans);
 
   return {
     status: 200,
