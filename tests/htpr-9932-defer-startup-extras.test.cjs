@@ -45,7 +45,15 @@ test("Inbox dynamically loads rare modals and keeps the bulk reminder closed unt
 
 test("PostHogAnalytics omits session replay extensions when recording is disabled and the flag is enabled", () => {
   const source = read("src/components/Analytics/PostHogAnalytics.tsx");
-  assert.match(source, /const deferStartupExtras = useFlag\(HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG\);/);
+  const layout = read("src/app/layout.tsx");
+  const layoutFlags = read("src/lib/firstScreen/layoutFlags.ts");
+  assert.match(source, /const deferStartupExtrasFromContext = useFlag\(HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG\);/);
+  assert.match(source, /const effectiveDeferStartupExtras = deferStartupExtras \?\? deferStartupExtrasFromContext;/);
+  assert.match(source, /deferStartupExtras\?: boolean;/);
+  assert.match(layout, /deferStartupExtras=\{deferStartupExtras\}/);
+  assert.match(layout, /import \{[^}]*HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG[^}]*\} from "@\/lib\/flags\/keys";/);
+  assert.match(layoutFlags, /HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG/);
+  assert.match(layoutFlags, /deferStartupExtras: enabled\(layoutFlagKeys\.deferStartupExtras\)/);
   const init = source.slice(source.indexOf("posthog.init(key, {"), source.indexOf("disable_surveys: true,"));
   assert.ok(init.length > 0);
   assert.doesNotMatch(init, /\.\.\.SessionReplayExtensions/);

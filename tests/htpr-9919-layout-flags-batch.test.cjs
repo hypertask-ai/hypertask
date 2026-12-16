@@ -7,6 +7,7 @@ const keys = {
   chipEventsFlag: 'htpr-7978-ai-chip-events',
   roundedEnabled: 'htpr-7328-rounded-theme',
   graphite2Enabled: 'htpr-8054-graphite-2',
+  deferStartupExtras: 'htpr-9932-defer-startup-extras',
 };
 
 function fixture() {

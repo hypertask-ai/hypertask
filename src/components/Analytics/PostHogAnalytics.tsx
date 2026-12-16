@@ -168,15 +168,18 @@ export default function PostHogAnalytics({
   authenticatedIsGuest,
   identifyEventIds = false,
   trackingPersistence,
+  deferStartupExtras,
 }: {
   authenticatedUserId: number | null;
   authenticatedIsGuest: boolean;
   identifyEventIds?: boolean;
   trackingPersistence: TrackingPersistence;
+  deferStartupExtras?: boolean;
 }) {
-  const deferStartupExtras = useFlag(HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG);
+  const deferStartupExtrasFromContext = useFlag(HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG);
+  const effectiveDeferStartupExtras = deferStartupExtras ?? deferStartupExtrasFromContext;
   const persistenceRef = useRef(trackingPersistence);
-  const deferStartupExtrasRef = useRef(deferStartupExtras);
+  const deferStartupExtrasRef = useRef(effectiveDeferStartupExtras);
   const currentPathname = usePathname();
   const identifyEventIdsRef = useRef(identifyEventIds);
   const latestIdentityRef = useRef<AnalyticsIdentity>({
@@ -223,7 +226,7 @@ export default function PostHogAnalytics({
     };
     const committedIdentityKey = identityKey(committedIdentity);
 
-    deferStartupExtrasRef.current = deferStartupExtras;
+    deferStartupExtrasRef.current = effectiveDeferStartupExtras;
     latestIdentityRef.current = committedIdentity;
     identifyEventIdsRef.current = identifyEventIds;
     if (
@@ -249,7 +252,7 @@ export default function PostHogAnalytics({
       performanceIdentityStartedAtRef.current = Number.POSITIVE_INFINITY;
       pendingWebVitalsRef.current = [];
     }
-  }, [authenticatedIsGuest, authenticatedUserId, currentPathname, deferStartupExtras, identifyEventIds]);
+  }, [authenticatedIsGuest, authenticatedUserId, currentPathname, effectiveDeferStartupExtras, identifyEventIds]);
 
   const sendProjectWebVital = useCallback(
     (

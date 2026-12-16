@@ -2,6 +2,7 @@ import "server-only";
 import { featureFlagsForUser, RETIRED_FEATURE_FLAG_KEYS } from "@/lib/flags";
 import {
   HTPR_7978_AI_CHIP_EVENTS_FLAG, HTPR_7328_ROUNDED_THEME_FLAG,
+  HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG,
 } from "@/lib/flags/keys";
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
 import { HTPR_8710_RESTORE_THEMES_FLAG, themeFlagKeys } from "@/lib/themeFlags";
@@ -12,6 +13,7 @@ const layoutFlagKeys = {
   roundedEnabled: HTPR_7328_ROUNDED_THEME_FLAG,
   graphite2Enabled: HTPR_8054_GRAPHITE_2_FLAG,
   restore: HTPR_8710_RESTORE_THEMES_FLAG,
+  deferStartupExtras: HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG,
   ...themeFlagKeys,
 };
 
@@ -32,6 +34,7 @@ export async function resolveLayoutFlags(
     phoneZoom: isMobile,
     ticketShellEnabled: true,
     chipEventsFlag: enabled(layoutFlagKeys.chipEventsFlag),
+    deferStartupExtras: enabled(layoutFlagKeys.deferStartupExtras),
     sidebarFirstPaint,
     keepAiChatClosed: sidebarFirstPaint,
     manualChat: sidebarFirstPaint,
