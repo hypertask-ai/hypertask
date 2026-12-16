@@ -29,6 +29,9 @@ type RealtimeVisibilityDocument = Pick<
   "addEventListener" | "removeEventListener" | "visibilityState"
 >;
 type RealtimePageTarget = Pick<Window, "addEventListener" | "removeEventListener">;
+type RealtimeChannel = ReturnType<RealtimeClient["subscribe"]>;
+type RealtimeChannelListener = (...args: never[]) => void;
+type RealtimeChannelSubscriber = { events: [string, RealtimeChannelListener][]; channel: RealtimeChannel | null; client: RealtimeClient };
 
 export const REALTIME_HIDDEN_DISCONNECT_DELAY_MS = 30_000;
 export const REALTIME_IDLE_DISCONNECT_DELAY_MS = 5_000;
@@ -53,8 +56,51 @@ let clientPromise: Promise<RealtimeClient | null> | null = null;
 let removeVisibilityLifecycle: (() => void) | null = null;
 let removeIdleDisconnect: (() => void) | null = null;
 let removeSubscriptionWatchdog: (() => void) | null = null;
+let removeChannelRestore: (() => void) | null = null;
 let removeAgentMarkerTrap: (() => void) | null = null;
 let connectionGeneration = 0;
+const channelSubscribers = new Map<string, Set<RealtimeChannelSubscriber>>();
+
+function bindSubscriber(name: string, subscriber: RealtimeChannelSubscriber, client: RealtimeClient): void {
+  for (const [event, listener] of subscriber.events) subscriber.channel?.unbind(event, listener);
+  const channel = client.allChannels().find((candidate) => candidate.name === name) ?? client.subscribe(name);
+  subscriber.channel = channel;
+  subscriber.client = client;
+  for (const [event, listener] of subscriber.events) channel.bind(event, listener);
+}
+
+export function restoreRealtimeChannels(client: RealtimeClient | null): void {
+  if (!client) return;
+  for (const [name, group] of channelSubscribers) {
+    for (const subscriber of group) bindSubscriber(name, subscriber, client);
+  }
+}
+
+export function retainRealtimeChannel(client: RealtimeClient, name: string) {
+  const subscriber: RealtimeChannelSubscriber = { events: [], channel: null, client };
+  const group = channelSubscribers.get(name) ?? new Set<RealtimeChannelSubscriber>();
+  channelSubscribers.set(name, group);
+  group.add(subscriber);
+  bindSubscriber(name, subscriber, client);
+  return {
+    bind(event: string, listener: RealtimeChannelListener) {
+      subscriber.events.push([event, listener]);
+      subscriber.channel?.bind(event, listener);
+    },
+    get subscribed() {
+      return subscriber.channel?.subscribed === true;
+    },
+    release() {
+      if (!group.delete(subscriber)) return;
+      for (const [event, listener] of subscriber.events) subscriber.channel?.unbind(event, listener);
+      subscriber.channel = null;
+      if (group.size > 0) return;
+      channelSubscribers.delete(name);
+      if (client.allChannels().some((channel) => channel.name === name)) client.unsubscribe(name);
+      releaseRealtimeClientIfIdle(client);
+    },
+  };
+}
 
 function loopbackHost(hostname: string): boolean {
   return hostname === "127.0.0.1" || hostname === "localhost";
@@ -266,14 +312,23 @@ export function installRealtimeSubscriptionWatchdog(args: {
       args.graceMs ?? REALTIME_SUBSCRIPTION_GRACE_MS,
     );
   };
+  const onConnected = () => scheduleCheck();
+  const onDisconnected = () => cancelCheck();
 
-  args.client.connection.bind("connected", scheduleCheck);
-  scheduleCheck();
+  args.client.connection.bind("connected", onConnected);
+  args.client.connection.bind("disconnected", onDisconnected);
 
   return () => {
     cancelCheck();
-    args.client.connection.unbind("connected", scheduleCheck);
+    args.client.connection.unbind("connected", onConnected);
+    args.client.connection.unbind("disconnected", onDisconnected);
   };
+}
+
+function installRealtimeChannelRestore(client: RealtimeClient): () => void {
+  const onConnected = () => restoreRealtimeChannels(client);
+  client.connection.bind("connected", onConnected);
+  return () => client.connection.unbind("connected", onConnected);
 }
 
 function cancelRealtimeIdleDisconnect(): void {
@@ -333,6 +388,7 @@ export function installRealtimeVisibilityLifecycle(args: {
   disconnectDelayMs?: number;
   clearTimer?: typeof clearTimeout;
   setTimer?: typeof setTimeout;
+  restoreChannels?: () => boolean;
 }): () => void {
   const disconnectDelayMs =
     args.disconnectDelayMs ?? REALTIME_HIDDEN_DISCONNECT_DELAY_MS;
@@ -347,7 +403,10 @@ export function installRealtimeVisibilityLifecycle(args: {
   };
   const connectIfNeeded = () => {
     cancelHiddenDisconnect();
-    if (args.client.allChannels().length === 0) return;
+    const hasChannels = args.restoreChannels
+      ? args.restoreChannels()
+      : args.client.allChannels().length > 0;
+    if (!hasChannels) return;
     if (args.client.connection.state === "disconnected") {
       args.client.connect();
     }
@@ -376,6 +435,7 @@ export function installRealtimeVisibilityLifecycle(args: {
   args.documentTarget.addEventListener("visibilitychange", syncVisibility);
   args.pageTarget.addEventListener("pagehide", onPageHide);
   args.pageTarget.addEventListener("pageshow", syncVisibility);
+  args.pageTarget.addEventListener("online", connectIfNeeded);
   syncVisibility();
 
   return () => {
@@ -383,6 +443,7 @@ export function installRealtimeVisibilityLifecycle(args: {
     args.documentTarget.removeEventListener("visibilitychange", syncVisibility);
     args.pageTarget.removeEventListener("pagehide", onPageHide);
     args.pageTarget.removeEventListener("pageshow", syncVisibility);
+    args.pageTarget.removeEventListener("online", connectIfNeeded);
   };
 }
 
@@ -398,6 +459,8 @@ export async function connectRealtimeClient(): Promise<RealtimeClient | null> {
     cancelRealtimeIdleDisconnect();
     removeSubscriptionWatchdog?.();
     removeSubscriptionWatchdog = null;
+    removeChannelRestore?.();
+    removeChannelRestore = null;
     removeAgentMarkerTrap?.();
     removeAgentMarkerTrap = null;
     removeVisibilityLifecycle?.();
@@ -410,11 +473,9 @@ export async function connectRealtimeClient(): Promise<RealtimeClient | null> {
   ensureRealtimeAgentMarkerTrap(window);
   cancelRealtimeIdleDisconnect();
   if (client) {
-    if (
-      document.visibilityState !== "hidden" &&
-      client.connection.state === "disconnected"
-    ) {
-      client.connect();
+    if (document.visibilityState !== "hidden") {
+      restoreRealtimeChannels(client);
+      if (client.connection.state === "disconnected") client.connect();
     }
     return client;
   }
@@ -440,7 +501,7 @@ export async function connectRealtimeClient(): Promise<RealtimeClient | null> {
           return null;
         }
         const Pusher = mod.default;
-        client = new Pusher(KEY, {
+        const realtimeClient = new Pusher(KEY, {
           cluster: CLUSTER,
           forceTLS: FORCE_TLS,
           authEndpoint: "/api/pusher/auth",
@@ -455,18 +516,25 @@ export async function connectRealtimeClient(): Promise<RealtimeClient | null> {
               }
             : {}),
         });
+        client = realtimeClient;
         removeVisibilityLifecycle?.();
         removeVisibilityLifecycle = installRealtimeVisibilityLifecycle({
-          client,
+          client: realtimeClient,
           documentTarget: document,
           pageTarget: window,
+          restoreChannels: () => {
+            restoreRealtimeChannels(realtimeClient);
+            return channelSubscribers.size > 0;
+          },
         });
         removeSubscriptionWatchdog?.();
         removeSubscriptionWatchdog = installRealtimeSubscriptionWatchdog({
-          client,
+          client: realtimeClient,
         });
-        releaseRealtimeClientIfIdle(client);
-        return client;
+        removeChannelRestore?.();
+        removeChannelRestore = installRealtimeChannelRestore(realtimeClient);
+        releaseRealtimeClientIfIdle(realtimeClient);
+        return realtimeClient;
       });
   }
   return clientPromise;

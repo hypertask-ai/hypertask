@@ -4,7 +4,7 @@ type Authorization = { auth: string; channel_data?: string; shared_secret?: stri
 type Failure = { error: string; status: number };
 type Results = Record<string, Authorization | Failure>;
 type Callback = (error: Error | null, authData: Authorization | null) => void;
-type Batch = { names: string[]; callbacks: Map<string, Callback>; timer: ReturnType<typeof setTimeout> };
+type Batch = { names: string[]; callbacks: Map<string, Callback[]>; timer: ReturnType<typeof setTimeout> };
 
 export const CHANNEL_AUTH_BATCH_WINDOW_MS = 15;
 const UNSUPPORTED_KEY = "hypertask:realtime-batch-auth-unsupported";
@@ -65,12 +65,14 @@ export function createPusherChannelAuthorizer(endpoint = "/api/pusher/auth") {
 
   const settle = (batch: Batch, results: Results | null, error?: Error) => {
     for (const name of batch.names) {
-      const callback = batch.callbacks.get(name);
+      const callbacks = batch.callbacks.get(name);
       const result = results?.[name];
-      if (!callback) continue;
-      if (error) callback(error, null);
-      else if (result && "auth" in result) callback(null, result);
-      else callback(authError(result?.error, result?.status), null);
+      if (!callbacks) continue;
+      for (const callback of callbacks) {
+        if (error) callback(error, null);
+        else if (result && "auth" in result) callback(null, result);
+        else callback(authError(result?.error, result?.status), null);
+      }
     }
   };
 
@@ -95,8 +97,12 @@ export function createPusherChannelAuthorizer(endpoint = "/api/pusher/auth") {
       batch = { names: [], callbacks: new Map(), timer: setTimeout(() => flush(socketId), CHANNEL_AUTH_BATCH_WINDOW_MS) };
       batches.set(socketId, batch);
     }
-    if (!batch.callbacks.has(name)) batch.names.push(name);
-    batch.callbacks.set(name, callback);
+    const callbacks = batch.callbacks.get(name);
+    if (callbacks) callbacks.push(callback);
+    else {
+      batch.names.push(name);
+      batch.callbacks.set(name, [callback]);
+    }
   };
 
   return (channel: { name: string }) => ({
