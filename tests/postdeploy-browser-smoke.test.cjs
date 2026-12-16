@@ -5,8 +5,8 @@ const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const vm = require('node:vm');
-const ts = require('typescript');
 const yaml = require('js-yaml');
+const { loadModule, loadSource } = require('./helpers/loadModule.cjs');
 
 const workflow = yaml.load(readFileSync('.github/workflows/prod-health.yml', 'utf8'));
 const loginMessage = /not tested: QA login missing\/expired/;
@@ -26,29 +26,25 @@ function setupHarness({ state = { cookies: [{ name: 'ht_session', value: 'fixtur
     }),
     close: async () => {},
   };
-  const loadedModule = { exports: {} };
-  const code = ts.transpileModule(readFileSync('e2e/smoke/global-setup.ts', 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true },
-  }).outputText;
-  vm.runInNewContext(code, {
-    module: loadedModule, exports: loadedModule.exports, __dirname: '/isolated-smoke', Error,
-    process: { env: { SMOKE_POSTDEPLOY: '1', HT_QA_NO_ACCOUNT: noAccount ? '1' : '' } },
-    console: { log() {} },
-    require(name) {
-      if (name === '@playwright/test') return { chromium: { launch: async () => { launched = true; return browser; } } };
-      if (name === 'node:fs') return {
-        mkdirSync() {}, rmSync() {},
-        readFileSync() { if (state === null) throw new Error('ENOENT'); return typeof state === 'string' ? state : JSON.stringify(state); },
-        writeFileSync(_file, value) { results.push(JSON.parse(value)); },
-      };
-      if (name === '../../src/lib/auth/session') return { verifySession() { throw new Error('unexpected PR session check'); } };
-      if (name === './lib/qa-session') return { renewQaSession: async () => {} };
-      if (name === './lib/realtime') return { withRealtime: (route) => route };
-      return require(name);
+  const loadedModule = loadModule('e2e/smoke/global-setup.ts', {
+    '@playwright/test': { chromium: { launch: async () => { launched = true; return browser; } } },
+    'node:fs': {
+      mkdirSync() {}, rmSync() {},
+      readFileSync() { if (state === null) throw new Error('ENOENT'); return typeof state === 'string' ? state : JSON.stringify(state); },
+      writeFileSync(_file, value) { results.push(JSON.parse(value)); },
+    },
+    '../../src/lib/auth/session': { verifySession() { throw new Error('unexpected PR session check'); } },
+    './lib/qa-session': { renewQaSession: async () => {} },
+    './lib/realtime': { withRealtime: (route) => route },
+  }, {
+    cache: new Map(),
+    globals: {
+      process: { env: { SMOKE_POSTDEPLOY: '1', HT_QA_NO_ACCOUNT: noAccount ? '1' : '' } },
+      console: { log() {} },
     },
   });
   return {
-    run: () => loadedModule.exports.default({ projects: [{ use: { baseURL: 'https://app.hypertask.ai', storageState: 'fixture.json' } }] }),
+    run: () => loadedModule.default({ projects: [{ use: { baseURL: 'https://app.hypertask.ai', storageState: 'fixture.json' } }] }),
     results, launched: () => launched,
   };
 }
@@ -163,13 +159,12 @@ test('branch smoke proof skips all board-writing jobs with the documented dispat
 });
 
 test('post-deploy config cannot silently skip an unconfigured board or task', () => {
-  const code = ts.transpileModule(readFileSync('playwright.config.smoke.ts', 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS },
-  }).outputText;
+  const source = readFileSync('playwright.config.smoke.ts', 'utf8');
   for (const paths of [{}, { SMOKE_BOARD_PATH: '/detail/project-2153' }, { SMOKE_TASK_PATH: '/detail/project-2153/1' }]) {
-    assert.throws(() => vm.runInNewContext(code, {
-      exports: {}, process: { env: { SMOKE_POSTDEPLOY: '1', SMOKE_BASE_URL: 'https://app.hypertask.ai', ...paths } },
-      require: () => ({ defineConfig: (config) => config, devices: {} }),
+    assert.throws(() => loadSource(source, {
+      '@playwright/test': { defineConfig: (config) => config, devices: {} },
+    }, {
+      globals: { process: { env: { SMOKE_POSTDEPLOY: '1', SMOKE_BASE_URL: 'https://app.hypertask.ai', ...paths } } },
     }), /not tested: SMOKE_BOARD_PATH and SMOKE_TASK_PATH are required/);
   }
 });
@@ -179,9 +174,7 @@ function journeyHarness(failure) {
   const start = source.indexOf("    if (process.env.SMOKE_POSTDEPLOY === '1' && view.name === 'kanban board')");
   const end = source.indexOf('    expect(pageErrors,', start);
   assert.ok(start > 0 && end > start);
-  const code = ts.transpileModule(`async function journey(page, expect, testInfo) { ${source.slice(start, end)} } journey`, {
-    compilerOptions: { target: ts.ScriptTarget.ES2022 },
-  }).outputText;
+  const code = `async function journey(page, expect, testInfo) { ${source.slice(start, end)} }\nmodule.exports = journey;`;
   let clicked = false;
   let elapsed = 0;
   let load;
@@ -207,9 +200,11 @@ function journeyHarness(failure) {
     toHaveValue: async (value) => assert.equal(await actual.inputValue(), value, message),
     toBeAttached: async () => assert.ok(await actual.count() > 0, message),
   });
-  const journey = vm.runInNewContext(code, {
-    process: { env: { SMOKE_POSTDEPLOY: '1', SMOKE_TASK_PATH: pathname } },
-    view: { name: 'kanban board' }, URL, Date: { now: () => elapsed }, console: { log() {} },
+  const journey = loadSource(code, {}, {
+    globals: {
+      process: { env: { SMOKE_POSTDEPLOY: '1', SMOKE_TASK_PATH: pathname } },
+      view: { name: 'kanban board' }, URL, Date: { now: () => elapsed }, console: { log() {} },
+    },
   });
   return { run: () => journey(page, expect, { project: { name: 'Desktop' } }), clicked: () => clicked, elapsed: () => elapsed };
 }

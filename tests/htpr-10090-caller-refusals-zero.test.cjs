@@ -8,14 +8,11 @@ const refusal = load('src/lib/api/refusal.ts', {
 
 test('caller-refusal baseline retains only six allowances in the three SHA-pinned agent-scope files', () => {
   assert.equal(Object.values(baseline).reduce((sum, count) => sum + count, 0), 6);
-  assert.deepEqual(Object.fromEntries(Object.entries(baseline).filter(([, count]) => count !== 0)), {
+  assert.deepEqual(baseline, {
     'src/lib/mcp/operations/comments/operation.ts': 4,
     'src/lib/mcp/operations/tasks/operation.ts': 1,
     'src/lib/mcp/operations/tasks/search/operation.ts': 1,
   });
-  for (const file of ['operations/tasks/attachments/operation.ts', 'tasks/agentMutationFence.ts', 'tasks/fields/section.ts']) {
-    assert.equal(baseline[`src/lib/mcp/${file}`], 0);
-  }
 });
 
 test('forwarded refusals retain status, code and message while server faults stay separate', async () => {

@@ -71,6 +71,8 @@ import {
 export { getMultiQueryRows } from "./turbopufferQueryHelpers";
 
 import prisma from "@/lib/prisma";
+import { HTPR_10388_BYOK_OPENAI_EMBEDDINGS_FLAG, isFeatureEnabled } from "@/lib/flags";
+import { isVercelAiGatewayKey } from "@/app/api/ai/_lib/aiFundingHelpers";
 import { logAiUsage } from "@/app/api/ai/_lib/aiUsage";
 import turbopuffer, { turbopufferNamespaces } from "@/lib/turbopuffer";
 import {
@@ -87,7 +89,17 @@ export type { SearchBm25RankBy, TurbopufferSearchNamespace } from "./turbopuffer
 
 export const EMBEDDING_MODEL = "openai/text-embedding-3-small";
 const EMBEDDINGS_ENDPOINT = "https://ai-gateway.vercel.sh/v1/embeddings";
+const DIRECT_OPENAI_EMBEDDINGS_ENDPOINT = "https://api.openai.com/v1/embeddings";
+const DIRECT_OPENAI_EMBEDDING_MODEL = "text-embedding-3-small";
 export const EMBEDDING_DIM = 1536;
+
+type EmbeddingTarget = { endpoint: string; model: string };
+const GATEWAY_EMBEDDING_TARGET: EmbeddingTarget = { endpoint: EMBEDDINGS_ENDPOINT, model: EMBEDDING_MODEL };
+const DIRECT_OPENAI_EMBEDDING_TARGET: EmbeddingTarget = { endpoint: DIRECT_OPENAI_EMBEDDINGS_ENDPOINT, model: DIRECT_OPENAI_EMBEDDING_MODEL };
+
+function embeddingTargetForKey(apiKey: string): EmbeddingTarget {
+  return isVercelAiGatewayKey(apiKey) ? GATEWAY_EMBEDDING_TARGET : DIRECT_OPENAI_EMBEDDING_TARGET;
+}
 
 const KEYWORD_SEARCH_VECTOR = [1, ...new Array(EMBEDDING_DIM - 1).fill(0)];
 
@@ -135,26 +147,27 @@ export async function embedTexts(texts: string[]): Promise<number[][]> {
   }
 
   const inputs = texts.map(toEmbeddingInput);
-  if (inputs.length === 1) return shareInFlightEmbedding(inputs[0], apiKey);
-  return embedInputs(inputs, apiKey);
+  if (inputs.length === 1) return shareInFlightEmbedding(inputs[0], apiKey, GATEWAY_EMBEDDING_TARGET);
+  return embedInputs(inputs, apiKey, GATEWAY_EMBEDDING_TARGET);
 }
 
 const inFlightSingleEmbeddings = new Map<string, Promise<number[][]>>();
 
-function shareInFlightEmbedding(input: string, apiKey: string) {
-  const running = inFlightSingleEmbeddings.get(input);
+function shareInFlightEmbedding(input: string, apiKey: string, target: EmbeddingTarget) {
+  const cacheKey = `${target.endpoint}\0${input}`;
+  const running = inFlightSingleEmbeddings.get(cacheKey);
   if (running) return running;
-  const started = embedInputs([input], apiKey).finally(() => inFlightSingleEmbeddings.delete(input));
-  inFlightSingleEmbeddings.set(input, started);
+  const started = embedInputs([input], apiKey, target).finally(() => inFlightSingleEmbeddings.delete(cacheKey));
+  inFlightSingleEmbeddings.set(cacheKey, started);
   return started;
 }
 
-async function embedInputs(inputs: string[], apiKey: string) {
+async function embedInputs(inputs: string[], apiKey: string, target: EmbeddingTarget) {
   const embeddings: number[][] = [];
 
   for (let i = 0; i < inputs.length; i += EMBEDDING_BATCH_SIZE) {
     const batch = inputs.slice(i, i + EMBEDDING_BATCH_SIZE);
-    embeddings.push(...(await embedBatchWithRetry(batch, apiKey)));
+    embeddings.push(...(await embedBatchWithRetry(batch, apiKey, target)));
   }
 
   return embeddings;
@@ -176,7 +189,8 @@ export class EmbeddingsUnavailableError extends Error {
 
 async function embedBatchWithRetry(
   batch: string[],
-  apiKey: string
+  apiKey: string,
+  target: EmbeddingTarget
 ): Promise<number[][]> {
   let lastError: unknown;
 
@@ -193,14 +207,14 @@ async function embedBatchWithRetry(
     try {
       let response: Response;
       try {
-        response = await fetch(EMBEDDINGS_ENDPOINT, {
+        response = await fetch(target.endpoint, {
           method: "POST",
           headers: {
             Authorization: `Bearer ${apiKey}`,
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            model: EMBEDDING_MODEL,
+            model: target.model,
             input: batch,
           }),
         });
@@ -249,7 +263,7 @@ async function embedBatchWithRetry(
       return batchEmbeddings;
     } finally {
       await logAiUsage({
-        userId: null, provider: "gateway-embeddings", model: EMBEDDING_MODEL, feature: "embeddings",
+        userId: null, provider: "gateway-embeddings", model: target.model, feature: "embeddings",
         outcome: succeeded ? "ok" : "failed", inputTokens: usage?.prompt_tokens, totalTokens: usage?.total_tokens,
         costUsd: null, latencyMs: Date.now() - startedAt,
       });
@@ -261,9 +275,7 @@ async function embedBatchWithRetry(
 
 export async function embedText(text: string): Promise<number[]> {
   const [embedding] = await embedTexts([text]);
-  if (!embedding) {
-    throw new Error("OpenAI embeddings returned no embedding");
-  }
+  if (!embedding) throw new Error("OpenAI embeddings returned no embedding");
   return embedding;
 }
 
@@ -302,10 +314,7 @@ export async function upsertTaskRowsToTurbopuffer(
 
 export async function deleteTaskInTurbopuffer(taskId: number) {
   try {
-    const result = await deleteDocsInTurbopuffer(
-      turbopufferNamespaces.task.name,
-      [taskId]
-    );
+    const result = await deleteDocsInTurbopuffer(turbopufferNamespaces.task.name, [taskId]);
     console.log("turbopuffer deleteTaskInTurbopuffer result:", result);
     return result;
   } catch (error) {
@@ -415,10 +424,7 @@ export async function deleteManyCommentsInTurbopuffer(taskId: number) {
   try {
     const allComments = await prisma.comment.findMany({
       where: { taskId },
-      select: {
-        id: true,
-        activity: true,
-      },
+      select: { id: true, activity: true },
     });
 
     const commentIds = allComments
@@ -438,10 +444,7 @@ export async function deleteManyCommentsInTurbopuffer(taskId: number) {
 
 export async function deleteCommentInTurbopuffer(commentId: number) {
   try {
-    const result = await deleteDocsInTurbopuffer(
-      turbopufferNamespaces.comment.name,
-      [commentId]
-    );
+    const result = await deleteDocsInTurbopuffer(turbopufferNamespaces.comment.name, [commentId]);
     console.log("turbopuffer deleteCommentInTurbopuffer result:", result);
     return result;
   } catch (error) {
@@ -451,10 +454,7 @@ export async function deleteCommentInTurbopuffer(commentId: number) {
 
 export async function deletePageFromTurbopuffer(pageId: number) {
   try {
-    const result = await deleteDocsInTurbopuffer(
-      turbopufferNamespaces.page.name,
-      [pageId]
-    );
+    const result = await deleteDocsInTurbopuffer(turbopufferNamespaces.page.name, [pageId]);
     console.log("turbopuffer deletePageFromTurbopuffer result:", result);
     return result;
   } catch (error) {
@@ -751,9 +751,13 @@ export async function embedRowsForWrite<T extends { searchText: string; projectI
     }
     try {
       const texts = group.map((row) => row.searchText);
-      const key = typeof route !== "string" && route.mode === "customer-key" ? route.httpKey : process.env.TURBOPUFFER_EMBEDDINGS_API_KEY;
+      const customerKey = typeof route !== "string" && route.mode === "customer-key" ? route.httpKey : undefined;
+      const key = customerKey || process.env.TURBOPUFFER_EMBEDDINGS_API_KEY;
       if (!key) throw new Error("TURBOPUFFER_EMBEDDINGS_API_KEY is not set");
-      const run = () => texts.length === 1 ? shareInFlightEmbedding(toEmbeddingInput(texts[0]), key) : embedInputs(texts.map(toEmbeddingInput), key);
+      const target = customerKey && await isFeatureEnabled(HTPR_10388_BYOK_OPENAI_EMBEDDINGS_FLAG, 0)
+        ? embeddingTargetForKey(customerKey)
+        : GATEWAY_EMBEDDING_TARGET;
+      const run = () => texts.length === 1 ? shareInFlightEmbedding(toEmbeddingInput(texts[0]), key, target) : embedInputs(texts.map(toEmbeddingInput), key, target);
       const vectors = typeof route !== "string" && route.mode === "vector" && route.teamId ? await withSpendCharge(route, route.teamId, texts, run) : await run();
       if (!vectors) written.push(...group.map((row) => ({ ...marked(row, false), vector: [...KEYWORD_SEARCH_VECTOR] })));
       else written.push(...group.map((row, index) => ({ ...marked(row, false), vector: vectors[index] })));
@@ -773,7 +777,10 @@ export async function embedQueryForSearch(query: string, context: string, projec
   if (route === "mixed-keyword" || route.mode === "keyword") return null;
   try {
     const key = route.mode === "customer-key" ? route.httpKey : undefined;
-    const run = () => key ? embedInputs([toEmbeddingInput(query)], key).then((rows) => rows[0] ?? null) : embedText(query);
+    const target = key && await isFeatureEnabled(HTPR_10388_BYOK_OPENAI_EMBEDDINGS_FLAG, 0)
+      ? embeddingTargetForKey(key)
+      : GATEWAY_EMBEDDING_TARGET;
+    const run = () => key ? embedInputs([toEmbeddingInput(query)], key, target).then((rows) => rows[0] ?? null) : embedText(query);
     if (route.mode === "vector" && route.teamId) return await withSpendCharge(route, route.teamId, [query], run);
     return await run();
   } catch (error) {
