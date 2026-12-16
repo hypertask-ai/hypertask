@@ -44,17 +44,17 @@ export function sidebarOnboardingAutoOpenAllowed({
   return !isGuestUser(user);
 }
 
-const welcomeBoards = new Set<number>();
-const welcomeListeners = new Set<() => void>();
+let welcomeBoards: number[] = [];
+let welcomeListeners: Array<() => void> = [];
 function notifyWelcome() { queueMicrotask(() => welcomeListeners.forEach((listener) => listener())); }
 export function markSidebarOnboardingWelcome(projectId: number): void {
-  if (projectId > 0 && !welcomeBoards.has(projectId)) { welcomeBoards.add(projectId); notifyWelcome(); }
+  if (projectId > 0 && !welcomeBoards.includes(projectId)) { welcomeBoards = [...welcomeBoards, projectId]; notifyWelcome(); }
 }
 export function clearSidebarOnboardingWelcome(projectId: number): void {
-  if (welcomeBoards.delete(projectId)) notifyWelcome();
+  if (welcomeBoards.includes(projectId)) { welcomeBoards = welcomeBoards.filter((id) => id !== projectId); notifyWelcome(); }
 }
-export function hasSidebarOnboardingWelcome(projectId: number): boolean { return welcomeBoards.has(projectId); }
+export function hasSidebarOnboardingWelcome(projectId: number): boolean { return welcomeBoards.includes(projectId); }
 export function subscribeSidebarOnboardingWelcome(listener: () => void): () => void {
-  welcomeListeners.add(listener);
-  return () => { welcomeListeners.delete(listener); };
+  welcomeListeners = [...welcomeListeners, listener];
+  return () => { welcomeListeners = welcomeListeners.filter((item) => item !== listener); };
 }
