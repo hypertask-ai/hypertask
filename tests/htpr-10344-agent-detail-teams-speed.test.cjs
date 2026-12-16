@@ -16,12 +16,13 @@ test("agent detail GET runs wave 1 and wave 2 reads concurrently with identical 
     members: [{ project: { id: 15, name: "Board", title: "Board", team: { id: "team", title: "Team" } } }],
   };
   const snapshot = { sourceSections: [{ boardId: 15, section: "Todo" }], scopeLabel: "POOL", processedTickets: [{ boardId: 15, ticket: "HTPR-1" }], queue: [] };
+  let countIndex = 0;
   const db = {
     agent: { findFirst: async () => agent },
     comment: { aggregate: () => { started.push("comment"); return gates.comment.promise; } },
     project: { findMany: (args) => { projectCalls.push(args); const key = args.select?.team ? "accessible" : "eligible"; started.push(key); return gates[key].promise; } },
     member: { findMany: (args) => { memberCalls.push(args); started.push("member"); return gates.member.promise; } },
-    task: { count: () => { started.push("count"); return gates.counts.promise; }, groupBy: (args) => { projectCalls.push(args); started.push("groupBy"); return gates.grouped.promise; } },
+    task: { count: () => { const idx = countIndex++; started.push("count"); return gates.counts.promise.then((values) => values[idx]); }, groupBy: (args) => { projectCalls.push(args); started.push("groupBy"); return gates.grouped.promise; } },
   };
   const route = loadModule("src/app/api/agents/[agentId]/route.ts", {
     "@/lib/auth/agentTeamScope": {}, "@/lib/auth/agentScope": { withAgentScopeRequest: (_req, run) => run() }, "@/utils/controllers/agents/changeTeamAgentRole": {},
