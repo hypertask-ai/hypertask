@@ -3,7 +3,7 @@
 ## Sub-features
 
 - `cli-install-commands-and-login` CLI install commands and login.
-- `two-card-starter-board` With `htpr-10418-starter-cards` on (Owner + QA), newly provisioned boards (`src/utils/controllers/users/completeOnboardingStep.ts`) seed one concise starter card in To Do instead of the single long Connect your AI card.
+- `two-card-starter-board` With `htpr-10418-starter-cards` on (`EVERYONE`), newly provisioned boards (`src/utils/controllers/users/completeOnboardingStep.ts`) seed one concise starter card in To Do instead of the single long Connect your AI card.
 - `team-scoped-management-keys` With `htpr-6542-team-scoped-management-keys` on, Settings > Connect > Management keys can limit a new Management or Usage key to one team. Whole-account keys keep account-wide access. Full access stays whole-account only.
 
 ## How to get to it (user POV)
@@ -55,7 +55,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 
 Settings CLI screenshots (desktop and phone, four themes when the layout changed), the llms.txt lines, and the install transcript with the version or checksum line. For login, collect redacted JSON/human output, exit status, elapsed fallback time and confirmation the token stayed saved, never its value.
 
-Onboarding starter task: only a board created after the deploy carries the Terminal / CLI sentence. With `htpr-10418-starter-cards` on (`src/utils/controllers/users/completeOnboardingStep.ts`), fresh boards instead start with one concise starter card ("Try assigning this task to your agent"). Before merge there is no user path to it: the seeded fixture user already owns three boards, so board creation answers 403 `Free plan includes 3 boards. Upgrade to create more.`, and no seeded board holds the starter task. The proof before merge is `tests/htpr-7549-starter-task.test.cjs` and `tests/htpr-10418-starter-cards.test.cjs`. Production QA after the deploy, never the pre-merge verifier, reads that sentence on a newly signed-up account's first board and requires bare `hypertask login` opening the browser while `htpr-9530-onboarding-cli-browser-login` is on.
+Onboarding starter task: only a board created after the deploy carries the Terminal / CLI sentence. With `htpr-10418-starter-cards` on (`src/utils/controllers/users/completeOnboardingStep.ts`, default `EVERYONE`), fresh boards instead start with one concise starter card ("Try assigning this task to your agent"). On the preview app, do not call `POST /api/ai/generate-board` (the seeded fixture user already owns three boards so `skipAi: true` returns 403 `Free plan includes 3 boards`, and an empty body returns 400). Instead, verify the provisioning flow via `POST /api/auth/instant-signup` with `{"email":"starter-card-check@example.com"}` (returns HTTP 200 with `Account created successfully` after calling `provisionFirstWorkspace` and `createOnboardingSampleBoardProject`), alongside `tests/htpr-7549-starter-task.test.cjs` and `tests/htpr-10418-starter-cards.test.cjs`. Production QA after the deploy reads the starter card on a newly signed-up account's first board.
 
 ### Cleanup
 
