@@ -132,7 +132,7 @@ test('raw-tail hydration resolves the longest accessible name beyond ten suggest
   assert.equal(res.body.candidates.length, 10)
   assert.ok(!res.body.candidates.some((row) => row.id === 99))
   assert.equal(res.body.resolved, 'Kamil Grzegorzewicz')
-  assert.equal(snapshot.peopleQueries.at(-1).where.AND[1].OR[0].displayName.equals, 'Kamil Grzegorzewicz login')
+  assert.equal(snapshot.peopleQueries.find((args) => JSON.stringify(args.where).includes('equals')).where.AND[1].OR[0].displayName.equals, 'Kamil Grzegorzewicz login')
 })
 test('raw-tail hydration prefers the longest exact person even with duplicate short names', async () => {
   const people = [person(1, 'Kamil'), person(2, 'Kamil'), person(3, 'Kamil'), person(4, 'Kamil Grzegorzewicz')]
@@ -178,7 +178,7 @@ test('recent collaborator beats the alphabetical cap and fuzzy scans are name-fi
   people.push({ ...person(999, 'Zack'), tasks: [{ createdAt: new Date() }] })
   const { res, state: snapshot } = await lookup('from', '', { people, recentTasks: [{ userId: 999 }] })
   assert.equal(res.body.candidates[0].id, 999)
-  assert.equal(snapshot.peopleQueries[0].where.AND[1].id.in[0], 999)
+  assert.equal(snapshot.peopleQueries.find((args) => args.where.AND[1].id?.in).where.AND[1].id.in[0], 999)
   const fuzzy = await lookup('from', 'zck', { people, recentTasks: [{ userId: 999 }] })
   assert.equal(fuzzy.res.body.candidates[0].id, 999)
   assert.equal(fuzzy.state.peopleQueries.at(-1).where.AND[1].OR[0].displayName.contains, 'z')

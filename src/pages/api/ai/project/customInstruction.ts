@@ -32,7 +32,9 @@ export default async function handler(
                 return res.status(422).json({ message: "Must be an integer" });
             }
 
+            const haiku55EnabledPromise = haiku55ModelEnabled(userId);
             const customInstructions = await prisma.aI_Custom_Instructions.findFirst({
+                relationLoadStrategy: "join",
                 where: {
                     projectId,
                     project: getProjectWhere(userId),
@@ -40,7 +42,7 @@ export default async function handler(
                 include: { attachments: true },
             });
 
-            const haiku55Enabled = await haiku55ModelEnabled(userId);
+            const haiku55Enabled = await haiku55EnabledPromise;
             const selected = haiku55Enabled ? getAiModelOptionById(customInstructions?.model_selected, true) : undefined;
             return res.status(200).json(customInstructions && selected ? {
                 ...customInstructions, model_selected: selected.id, source_selected: selected.source,

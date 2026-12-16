@@ -60,7 +60,7 @@ function makeRequest({
 }
 
 function isMemberAndOwnerQuery(args: Record<string, any>) {
-  return Boolean(args.include?.owner && args.include?.members)
+  return Boolean((args.include?.owner && args.include?.members) || (args.select?.ownerId && args.select?.members))
 }
 
 function assertSessionViewScope(args: Record<string, any>) {
