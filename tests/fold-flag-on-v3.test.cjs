@@ -101,3 +101,45 @@ test("folds every layout flag still declared in the real layoutFlags module", as
   retired.forEach((key) => assert.ok(!current.includes(key), key));
   present(current, ["enabled(layoutFlagKeys.roundedEnabled)"]);
 });
+
+const HOOK_TERNARY = `import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG } from "@/lib/flags/definitions/htpr-9819-board-link-auto-switch";
+import { HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG } from "@/lib/flags/definitions/htpr-9621-auto-switch-account";
+export const Unauthorized = () => {
+  const pathname = usePathname() ?? "";
+  const ticketRoute = pathname.startsWith("/detail/");
+  const autoSwitched = useFlag(ticketRoute ? HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG : HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG) && (ticketRoute || pathname.startsWith("/project"));
+  return autoSwitched;
+};`;
+
+const AWAITED_TERNARY = `import { isFeatureEnabled } from "@/lib/flags";
+import { HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG } from "@/lib/flags/definitions/htpr-9621-auto-switch-account";
+import { HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG } from "@/lib/flags/definitions/htpr-9819-board-link-auto-switch";
+export async function siblingAccountSwitch(target: { kind: string }, currentUserId: number) {
+  const flag = target.kind === "board" ? HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG : HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG;
+  if (!(await isFeatureEnabled(flag, currentUserId))) return { action: "stay" };
+  return { action: "switch" };
+}`;
+
+test("rule G folds useFlag over a conditional key without putting the hook behind a branch", async () => {
+  const file = "src/app/unauthorized/page.tsx";
+  const second = await fold(file, HOOK_TERNARY, "HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG", "htpr-9819-board-link-auto-switch");
+  missing(second, ["HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG", "htpr-9819-board-link-auto-switch"]);
+  present(second, ["useFlag(HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG)", "!ticketRoute"]);
+  assert.doesNotMatch(second, /useFlag\([^)]*\?/);
+  assert.match(second, /const autoSwitched = \(!ticketRoute \|\| useFlag\(HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG\)\) &&/);
+  const first = await fold(file, HOOK_TERNARY, "HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG", "htpr-9621-auto-switch-account");
+  missing(first, ["HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG", "htpr-9621-auto-switch-account"]);
+  assert.doesNotMatch(first, /useFlag\([^)]*\?/);
+  assert.match(first, /const autoSwitched = \(ticketRoute \|\| useFlag\(HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG\)\) &&/);
+});
+
+test("rule H folds a ternary flag const read by isFeatureEnabled and drops the declaration", async () => {
+  const file = "src/lib/auth/ticketAccountSwitch.ts";
+  const board = await fold(file, AWAITED_TERNARY, "HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG", "htpr-9819-board-link-auto-switch");
+  missing(board, ["HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG", "htpr-9819-board-link-auto-switch", "const flag ="]);
+  present(board, ['(target.kind === "board") || await isFeatureEnabled(HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG, currentUserId)']);
+  const account = await fold(file, AWAITED_TERNARY, "HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG", "htpr-9621-auto-switch-account");
+  missing(account, ["HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG", "htpr-9621-auto-switch-account", "const flag ="]);
+  present(account, ["!(target.kind === \"board\") || await isFeatureEnabled(HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG, currentUserId)"]);
+});

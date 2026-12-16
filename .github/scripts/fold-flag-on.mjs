@@ -165,7 +165,7 @@ export function foldFlagOnExtended(filePath, source, symbol, ts, key) {
 function foldOnce(filePath, source, symbol, ts, key) {
   const file = parseSource(filePath, source, ts);
   if (!file) return null;
-  const aliases = new Map(), declared = [], references = [], edits = [], objectMaps = new Map(), dropped = new Set(), paramReaders = new Map(), readers = new Set();
+  const aliases = new Map(), declared = [], references = [], edits = [], objectMaps = new Map(), dropped = new Set(), paramReaders = new Map(), readers = new Set(), conditionals = new Map(), foldedConditionals = new Set();
   let bindings = [], blocked = false;
   const before = referencesIn(file, ts);
   const isSymbol = (node) => Boolean(node) && ts.isIdentifier(node) && node.text === symbol;
@@ -246,6 +246,19 @@ function foldOnce(filePath, source, symbol, ts, key) {
     while (owner && !ts.isFunctionLike(owner)) owner = owner.parent;
     return Boolean(owner?.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.AsyncKeyword));
   };
+  const conditionalOther = (node) => {
+    const inner = strip(node, ts);
+    if (!ts.isConditionalExpression(inner)) return null;
+    const whenTrue = strip(inner.whenTrue, ts), whenFalse = strip(inner.whenFalse, ts);
+    if (isSymbol(whenTrue) && !isSymbol(whenFalse)) return { condition: inner.condition, other: whenFalse, symbolFirst: true };
+    if (isSymbol(whenFalse) && !isSymbol(whenTrue)) return { condition: inner.condition, other: whenTrue, symbolFirst: false };
+    return null;
+  };
+  const simple = (text) => /^[A-Za-z_$][\w$.]*$/.test(text);
+  const negated = (text) => simple(text) ? `!${text}` : `!(${text})`;
+  const orValue = (entry, other) => entry.symbolFirst
+    ? `${simple(entry.condition.getText(file)) ? entry.condition.getText(file) : `(${entry.condition.getText(file)})`} || ${other}`
+    : `${negated(entry.condition.getText(file))} || ${other}`;
   function base(node) {
     if (ts.isParenthesizedExpression(node)) return base(node.expression);
     if (ts.isAwaitExpression(node)) return enabledPromise(node.expression) ? true : undefined;
@@ -279,6 +292,8 @@ function foldOnce(filePath, source, symbol, ts, key) {
   const collect = (node) => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && node.parent?.declarations?.length === 1 && ts.isVariableStatement(node.parent.parent)) {
       const statement = node.parent.parent, object = strip(node.initializer, ts);
+      const conditional = conditionalOther(node.initializer);
+      if (conditional && node.parent.flags & ts.NodeFlags.Const) conditionals.set(node.name.text, { ...conditional, statement });
       if (base(node.initializer) === true) {
         aliases.set(node.name.text, [...(aliases.get(node.name.text) ?? []), scopeOf(statement, ts)]);
         declared.push(node.name); bindings.push({ statement, name: node.name.text });
@@ -295,6 +310,16 @@ function foldOnce(filePath, source, symbol, ts, key) {
     ts.forEachChild(node, collect);
   };
   collect(file);
+  for (const [name, entry] of [...conditionals]) {
+    const found = [];
+    const scan = (node) => {
+      if (ts.isIdentifier(node) && node.text === name && isReference(node, ts)) found.push(node);
+      ts.forEachChild(node, scan);
+    };
+    scan(file);
+    const call = found.length === 1 ? found[0].parent : null;
+    if (!call || !ts.isCallExpression(call) || !isCall(call, "isFeatureEnabled") || call.arguments[0] !== found[0]) conditionals.delete(name);
+  }
   const shadowed = new Set();
   for (const [name, scopes] of aliases) for (const scope of scopes) {
     const scan = (node) => {
@@ -391,6 +416,22 @@ function foldOnce(filePath, source, symbol, ts, key) {
       if ((isAnd || isOr) && value(node.left) !== undefined) return value(node.left) === isAnd ? swap(node, node.right, needsWrap(node)) : void edits.push([start, end, String(value(node.left))]);
       if ((isAnd || isOr) && value(node.right) !== undefined) return value(node.right) === isAnd ? swap(node, node.left, false) : void edits.push([start, end, String(value(node.right))]);
     }
+    if (ts.isAwaitExpression(node)) {
+      const call = strip(node.expression, ts);
+      const argument = ts.isCallExpression(call) && isCall(call, "isFeatureEnabled") && call.arguments.length ? strip(call.arguments[0], ts) : null;
+      const entry = argument && ts.isIdentifier(argument) ? conditionals.get(argument.text) : null;
+      if (entry) {
+        const rest = call.arguments.slice(1).map((item) => item.getText(file)).join(", ");
+        const enabled = `await isFeatureEnabled(${entry.other.getText(file)}${rest ? `, ${rest}` : ""})`;
+        edits.push([start, end, `(${orValue(entry, enabled)})`]);
+        foldedConditionals.add(entry);
+        return;
+      }
+    }
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && FLAG_HOOKS.includes(node.expression.text) && node.arguments.length === 1) {
+      const entry = conditionalOther(node.arguments[0]);
+      if (entry) return void edits.push([start, end, `(${orValue(entry, `${node.expression.text}(${entry.other.getText(file)})`)})`]);
+    }
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && HOOKS_WITH_DEPS.has(node.expression.text) && node.arguments.length >= 2 && ts.isArrayLiteralExpression(node.arguments[1])) {
       const elements = [...node.arguments[1].elements], drop = new Set(elements.flatMap((element, index) => isAlias(element) ? [index] : []));
       if (drop.size) edits.push(...(dropElements(elements, drop, file) ?? [[elements[0].getStart(file), elements.at(-1).getEnd(), ""]]));
@@ -414,6 +455,7 @@ function foldOnce(filePath, source, symbol, ts, key) {
     edits.push(...removals);
   }
   for (const binding of bindings) lineEdit(binding.statement);
+  for (const entry of foldedConditionals) lineEdit(entry.statement);
   if (blocked || references.some((reference) => !edits.some(([start, end]) => start <= reference.getStart(file) && reference.getEnd() <= end))) return null;
   let current = applyEdits(source, edits);
   if (current == null) return null;
