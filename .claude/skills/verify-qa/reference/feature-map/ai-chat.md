@@ -61,6 +61,7 @@
 - `thinking-effort` With `htpr-9004-thinking-effort` on, the model selector adds a Thinking switch and an effort of Low, Medium or High. Thinking starts off.
 - `calm-model-picker` With `htpr-8957-calm-model-picker` on (Owner + QA), the model menu is one flat list: Auto on top, then every model with its provider and price on the right, then effort. Off keeps the nested menu.
 - `chip-starters` With `htpr-9031-chip-starters` on, starter questions in a new chat sit at the bottom left, just above the message box, only as wide as their text, in the regular chat font with 4px corners.
+- `answer-buttons` With `htpr-8043-answer-buttons` on (Owner + QA), the latest assistant message that asks a question with 2 to 4 clear choices shows clickable answer buttons directly beneath it in `src/components/AI_CHAT/MessageList.tsx`. Choices come from `src/lib/ai/questionAnswerChoices.ts`. Tapping one sends that answer and logs it through `src/lib/ai/chipEvents.ts`. Off keeps the current transcript.
 - `jev-auto-model-shadow` With `htpr-9048-jev-auto-model-shadow` on, every Auto turn also asks Jev which effort fits and logs that guess beside Auto's choice. The person still sees Auto's model.
 - `older-rail-folded` The full-screen chat rail starts with Older folded shut and Today and Previous 7 days open. Opening or folding a group is saved (flag retired; always on).
 
@@ -438,6 +439,10 @@ valid-request authorization and genuine read/provider error controls.
 When production runtime logs are readable, require an info-level invalid-JSON
 refusal without request content or a server-error incident. Otherwise record
 that log check as UNREACHABLE, not proven by the unchanged response.
+
+### Answer buttons for chat questions
+
+With `htpr-8043-answer-buttons` on, the latest delivered assistant message in the sidebar, `/chat` or phone chat renders 2 to 4 answer buttons directly beneath it in `src/components/AI_CHAT/MessageList.tsx` when it ends with a question and clear choices. The parser lives in `src/lib/ai/questionAnswerChoices.ts`; chip logging uses the `answer-choices` surface and `answer-choice` type in `src/lib/ai/chipEvents.ts`. Tapping one sends that answer through the normal chat send flow and hides the buttons. Composer typing still works. With the flag off, no buttons or logging change. Capture desktop and phone, and verify streaming and plain replies show no buttons.
 
 ### Clickable ticket answers
 
