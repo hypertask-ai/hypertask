@@ -6,6 +6,8 @@ const sessionId = "00000000-0000-4000-8000-000000000001";
 const memberSessionId = "00000000-0000-4000-8000-000000000042";
 const outsiderSessionId = "00000000-0000-4000-8000-000000000099";
 const hookId = "11111111-1111-4111-8111-111111111111";
+const boardHookId = "22222222-2222-4222-8222-222222222222";
+const foreignHookId = "33333333-3333-4333-8333-333333333333";
 const secrets = ["cipher-secret", "whsec-secret", "ht_live_secret"];
 function harness(flag = true) {
   const state = {
@@ -16,13 +18,23 @@ function harness(flag = true) {
     settings: [{ userId: 6, notification: true }, { userId: 42, notification: true }],
     keys: [{ teamId: "team-1", provider: "openai", enabled: true, ciphertext: "cipher-secret" }],
     skills: [{ id: 8, userId: 6, projectId: null, enabled: true, name: "Ship" }, { id: 9, userId: 42, projectId: null, enabled: true, name: "Notes" }],
-    hooks: [{ id: hookId, teamId: "team-1", active: true, secret: "whsec-secret" }],
+    hooks: [
+      { id: hookId, teamId: "team-1", projectId: null, active: true, secret: "whsec-secret" },
+      { id: boardHookId, teamId: null, projectId: 15, project: { teamId: "team-1" }, active: true },
+      { id: foreignHookId, teamId: null, projectId: 16, project: { teamId: "team-2" }, active: true },
+    ],
+    views: [{ id: "view-default", board_columns_view: [{ id: 5, section_title: "Doing", visibility: true }] }],
     tokens: [{ id: 3, teamId: "team-1", enabled: true, name: "Ops", key: "ht_live_secret" }],
   };
   const sessions = { 6: sessionId, 42: memberSessionId, 99: outsiderSessionId };
   const take = (row, select) => select ? Object.fromEntries(Object.entries(select).filter(([, on]) => on).map(([key]) => [key, row[key]])) : { ...row };
+  const matches = (row, where) => Object.entries(where).every(([key, value]) => {
+    if (key === "OR") return value.some((branch) => matches(row, branch));
+    if (value && typeof value === "object" && !Array.isArray(value)) return row[key] != null && matches(row[key], value);
+    return row[key] === value;
+  });
   const bag = (rows) => {
-    const hit = (where) => rows.filter((row) => Object.entries(where).every(([key, value]) => row[key] === value));
+    const hit = (where) => rows.filter((row) => matches(row, where));
     const one = async ({ where, select }) => { const row = hit(where)[0]; return row ? take(row, select) : null; };
     return {
       findMany: async ({ where, select }) => hit(where).map((row) => take(row, select)),
@@ -34,6 +46,7 @@ function harness(flag = true) {
   const db = {
     chatSession: { findFirst: async ({ where }) => where.id === sessions[where.userId] && where.agentId == null ? { id: where.id } : null },
     project: { findFirst: async ({ where }) => {
+      if (!where.OR) return where.id === 15 ? { project_view: { default_view: state.views[0], user_project_views: [] } } : null;
       const userId = where.OR[0].ownerId;
       if (where.id !== 15 || (userId !== 6 && !state.members.some((member) => member.userId === userId && member.status === "Accepted" && member.agentId === null))) return null;
       return { id: 15, team: state.team };
@@ -43,6 +56,7 @@ function harness(flag = true) {
       update: async ({ where, data }) => { if (where.id !== state.team.id) throw new Error("missing team"); state.team.aiProviderSettings = data.aiProviderSettings; state.writes += 1; return state.team; },
     },
     section: bag(state.sections),
+    view: { updateMany: async ({ where, data }) => { const row = state.views.find((view) => view.id === where.id); if (!row) return { count: 0 }; Object.assign(row, data); state.writes += 1; return { count: 1 }; } },
     userSetting: bag(state.settings),
     teamByokApiKey: bag(state.keys),
     aI_Skill: bag(state.skills),
@@ -94,7 +108,7 @@ test("still allowed: the owner previews, applies, and undoes one switch in each 
     assert.equal((await h.proposals.actOnSettingProposal(6, card.id, "undo", entry.scope)).proposal.status, "undone");
     assert.equal(entry.read(h.state), true);
   }
-  assert.equal(h.state.writes, cases.length * 2);
+  assert.equal(h.state.writes, cases.length * 2 + 2);
   assert.equal(h.state.receipts, cases.length * 2);
   assert.equal(JSON.stringify(await h.actions.readSettingsPage(6, cases[3].scope)).includes("cipher-secret"), false);
 });
@@ -137,4 +151,66 @@ test("team settings pages keep the open board, and appearance does not", () => {
   const catalog = load("src/lib/ai/settings/catalog.ts", {});
   assert.deepEqual(catalog.settingsScopeFromPath("/settings/ai-models", 15), { section: "ai-models", projectId: 15 });
   assert.deepEqual(catalog.settingsScopeFromPath("/settings/appearance", 15, "porcelain"), { section: "appearance", theme: "porcelain" });
+});
+
+test("board-scoped webhooks are listed, proposed, switched, and undone", async () => {
+  const h = harness();
+  const scope = cases[5].scope;
+  const page = await h.actions.readSettingsPage(6, scope);
+  assert.deepEqual(page.webhooks.map((hook) => hook.id), [hookId, boardHookId]);
+  const boardHook = h.state.hooks.find((hook) => hook.id === boardHookId);
+  const card = await h.proposals.createSettingProposal(6, sessionId, scope, { kind: "team-area", area: "integration", target: boardHookId, value: false });
+  assert.deepEqual([card.before, card.after], [true, false]);
+  await h.proposals.actOnSettingProposal(6, card.id, "apply", scope);
+  assert.equal(boardHook.active, false);
+  assert.equal(h.state.hooks[0].active, true);
+  await h.proposals.actOnSettingProposal(6, card.id, "undo", scope);
+  assert.equal(boardHook.active, true);
+  await assert.rejects(h.proposals.createSettingProposal(6, sessionId, scope, { kind: "team-area", area: "integration", target: foreignHookId, value: false }), /Webhook not found/);
+});
+
+test("a column hidden in the view previews hidden and switches in that view with exact undo", async () => {
+  const h = harness();
+  const scope = cases[0].scope;
+  h.state.views[0].board_columns_view = [{ id: 5, section_title: "Doing", visibility: false }];
+  assert.equal((await h.actions.readSettingsPage(6, scope)).columns[0].visible, false);
+  const card = await h.proposals.createSettingProposal(6, sessionId, scope, { kind: "team-area", area: "column", target: "5", value: true });
+  assert.deepEqual([card.before, card.after], [false, true]);
+  await h.proposals.actOnSettingProposal(6, card.id, "apply", scope);
+  assert.equal(h.state.views[0].board_columns_view[0].visibility, true);
+  assert.equal(h.state.sections[0].visibility, true);
+  await h.proposals.actOnSettingProposal(6, card.id, "undo", scope);
+  assert.deepEqual(h.state.views[0].board_columns_view, [{ id: 5, section_title: "Doing", visibility: false }]);
+  assert.equal(h.state.sections[0].visibility, true);
+});
+
+test("hiding a column writes the view and undo restores the exact prior view", async () => {
+  const h = harness();
+  const scope = cases[0].scope;
+  const original = [{ id: 5, section_title: "Doing", ranking: "A0200", visibility: true }];
+  h.state.views[0].board_columns_view = structuredClone(original);
+  const card = await h.proposals.createSettingProposal(6, sessionId, scope, { kind: "team-area", area: "column", target: "5", value: false });
+  assert.deepEqual([card.before, card.after], [true, false]);
+  await h.proposals.actOnSettingProposal(6, card.id, "apply", scope);
+  assert.deepEqual(h.state.views[0].board_columns_view, [{ ...original[0], visibility: false }]);
+  assert.equal(h.state.sections[0].visibility, false);
+  await h.proposals.actOnSettingProposal(6, card.id, "undo", scope);
+  assert.deepEqual(h.state.views[0].board_columns_view, original);
+  assert.equal(h.state.sections[0].visibility, true);
+});
+
+test("undo removes an appended view entry and restores fallback column visibility", async () => {
+  const h = harness();
+  const scope = cases[0].scope;
+  h.state.sections[0].visibility = false;
+  const original = [{ id: 99, section_title: "Other", visibility: true }];
+  h.state.views[0].board_columns_view = structuredClone(original);
+  const card = await h.proposals.createSettingProposal(6, sessionId, scope, { kind: "team-area", area: "column", target: "5", value: true });
+  assert.deepEqual([card.before, card.after], [false, true]);
+  await h.proposals.actOnSettingProposal(6, card.id, "apply", scope);
+  assert.equal(h.state.views[0].board_columns_view.some((column) => column.id === 5 && column.visibility === true), true);
+  assert.equal(h.state.sections[0].visibility, true);
+  await h.proposals.actOnSettingProposal(6, card.id, "undo", scope);
+  assert.deepEqual(h.state.views[0].board_columns_view, original);
+  assert.equal(h.state.sections[0].visibility, false);
 });

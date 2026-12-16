@@ -102,6 +102,11 @@ export function isTeamSettingChange(change: SettingChange): change is TeamSettin
   return change.kind === "team-label" || change.kind === "team-role" || change.kind === "team-member";
 }
 export type SettingValue = string | boolean;
+export type ColumnVisibilitySnapshot = {
+  viewId: string | null;
+  boardColumnsView: unknown;
+  sectionVisibility: boolean;
+};
 export type SettingProposal = {
   id: string;
   userId: number;
@@ -113,6 +118,7 @@ export type SettingProposal = {
   after: SettingValue;
   status: "pending" | "applied" | "cancelled" | "undone";
   teamGrant?: TeamSettingGrant;
+  columnVisibilitySnapshot?: ColumnVisibilitySnapshot;
 };
 export type SettingProposalCard = Pick<SettingProposal, "id" | "label" | "before" | "after" | "status"> & {
   path: string;

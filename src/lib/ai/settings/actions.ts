@@ -131,7 +131,8 @@ export async function applySettingChange(proposal: SettingProposal, undo: boolea
   }
   if (change.kind === "team-area") {
     if (!(await isFeatureEnabled(HTPR_9282_TEAM_SETTINGS_CHAT_FLAG, proposal.userId))) throw new Error("These team settings are not available for your account.");
-    await applyTeamArea(proposal.userId, scope, change, expected as boolean, next as boolean, receipt);
+    const snapshot = await applyTeamArea(proposal.userId, scope, change, expected as boolean, next as boolean, receipt, undo ? proposal.columnVisibilitySnapshot : undefined);
+    if (snapshot) proposal.columnVisibilitySnapshot = snapshot;
     if (change.area === "column" && scope.projectId) void broadcastBoardChange(scope.projectId, { originUserId: proposal.userId });
     return {};
   }
