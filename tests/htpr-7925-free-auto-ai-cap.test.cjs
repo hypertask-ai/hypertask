@@ -1,21 +1,20 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const DAY_MS = 86_400_000;
 const PAUSED = "Automatic summaries are paused for this month on the Free plan.";
 
 let currentRedis;
-let flagOwners = new Set();
+
 let ownerLookupFails = false;
 const FLAG_OWNER = 7925;
 const FLAG_OWNER_TEAMS = new Set(["flag-team", "byok-team", "comped-pro-team", "guest-team"]);
 const SAVED_PLANS = { "byok-team": "BYOK", "comped-pro-team": "Pro", "guest-team": "BYOK" };
 const stubs = {
   "@/lib/redis": { getRedis: async () => currentRedis },
-  "@/lib/flags": {
-    isFeatureEnabled: async (key, userId) => key === "htpr-7925-free-auto-ai-cap" && flagOwners.has(userId),
-  },
+  "@/lib/flags": stubFlags({ "htpr-7692-allowance-drift-check": false }),
   "@/lib/prisma": {
     default: {
       team: {
@@ -197,13 +196,13 @@ function freshBoard() {
   return nextBoard;
 }
 
-function middleware({ fundingSource = "shared", allowanceUsd = 1, flagOn }) {
+function middleware({ fundingSource = "shared", allowanceUsd = 1 } = {}) {
   return createSharedAllowanceMiddleware({
     allowanceUsd,
     fundingSource,
     gatewayApiKey: "vck_shared",
     modelSlug: "test/summary",
-    ...(fundingSource === "shared" ? { freeAutomaticLimits: async () => flagOn } : {}),
+    ...(fundingSource === "shared" ? { freeAutomaticLimits: async () => true } : {}),
   });
 }
 
@@ -249,12 +248,12 @@ test("cap math: Free automatic AI drops to $2 only when limited; everything else
   assert.equal(systemLaneCapUsd(40, false), 400);
 });
 
-test("flag on: Free automatic AI stops at $2 this month and resumes next month", async (t) => {
+test("Free automatic AI stops at $2 this month and resumes next month", async (t) => {
   const setTime = withClock(t, "2026-12-02T10:00:00.000Z");
   currentRedis = fakeRedis();
   const board = freshBoard();
   await recordHumanBoardActivity(board, { source: "better-auth" });
-  const wrapped = middleware({ flagOn: true });
+  const wrapped = middleware();
 
   const { runs, error } = await runUntilRefused(wrapped, { team: "free-on", board });
   assert.equal(runs, 3, "three $0.50 summaries fit under $2; the fourth would cross it");
@@ -268,29 +267,19 @@ test("flag on: Free automatic AI stops at $2 this month and resumes next month",
   await automaticCall(wrapped, { team: "free-on", board });
 });
 
-test("flag off: Free automatic AI keeps the $10 cap and the existing message", async (t) => {
-  withClock(t, "2026-12-02T10:00:00.000Z");
-  currentRedis = fakeRedis();
-  const wrapped = middleware({ flagOn: false });
-
-  const { runs, error } = await runUntilRefused(wrapped, { team: "free-off", board: freshBoard() });
-  assert.equal(runs, 19, "nineteen $0.50 summaries fit under $10");
-  assert.equal(error.message, policy.SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE);
-});
-
 test("paid teams are unchanged: no $2 cap and no board check", async (t) => {
   withClock(t, "2026-12-02T10:00:00.000Z");
   currentRedis = fakeRedis();
-  const wrapped = middleware({ fundingSource: "managed", allowanceUsd: 40, flagOn: true });
+  const wrapped = middleware({ fundingSource: "managed", allowanceUsd: 40 });
   const board = freshBoard();
   for (let call = 0; call < 6; call += 1) await automaticCall(wrapped, { team: "paid", board });
   assert.equal(await boardHasRecentHumanActivity(board), false);
 });
 
-test("flag on: automatic AI runs only on boards a person used in the last 14 days", async (t) => {
+test("automatic AI runs only on boards a person used in the last 14 days", async (t) => {
   const setTime = withClock(t, "2026-12-02T10:00:00.000Z");
   currentRedis = fakeRedis();
-  const wrapped = middleware({ flagOn: true });
+  const wrapped = middleware();
   const board = freshBoard();
 
   await assert.rejects(automaticCall(wrapped, { team: "free-board", board }), (error) =>
@@ -313,24 +302,16 @@ test("flag on: automatic AI runs only on boards a person used in the last 14 day
   await automaticCall(wrapped, { team: "free-board", board });
 });
 
-test("flag on: automatic AI without a board tag is capped but not board-gated", async (t) => {
+test("automatic AI without a board tag is capped but not board-gated", async (t) => {
   withClock(t, "2026-12-02T10:00:00.000Z");
   currentRedis = fakeRedis();
-  await automaticCall(middleware({ flagOn: true }), { team: "free-slack" });
+  await automaticCall(middleware(), { team: "free-slack" });
 });
 
-test("flag off: idle and agent-only boards keep running automatic AI", async (t) => {
+test("manual AI on a Free team keeps its $1 allowance", async (t) => {
   withClock(t, "2026-12-02T10:00:00.000Z");
   currentRedis = fakeRedis();
-  const board = freshBoard();
-  await recordHumanBoardActivity(board, { agentId: "agent-1" });
-  await automaticCall(middleware({ flagOn: false }), { team: "free-off-board", board });
-});
-
-test("manual AI on a Free team keeps its $1 allowance under the flag", async (t) => {
-  withClock(t, "2026-12-02T10:00:00.000Z");
-  currentRedis = fakeRedis();
-  const wrapped = middleware({ flagOn: true });
+  const wrapped = middleware();
   const call = () => wrapped.wrapGenerate({
     params: {
       maxOutputTokens: 10_000,
@@ -395,12 +376,11 @@ test("a person opening a task detail page directly marks its board active; agent
   assert.equal(await boardHasRecentHumanActivity(board), true);
 });
 
-test("flag on: a direct /detail load records a person's board visit before the summary refresh; guests, agents, CLI tokens and flag off do not", async () => {
+test("a direct /detail load records a person's board visit before the summary refresh; guests, agents and CLI tokens do not", async () => {
   currentRedis = fakeRedis();
   const board = freshBoard();
   const order = [];
   let principal;
-  let ownerFlagOn = true;
   const activityStubs = {
     ...stubs,
     "next/headers": { headers: async () => new Headers() },
@@ -430,10 +410,6 @@ test("flag on: a direct /detail load records a person's board visit before the s
     },
     "@/lib/auth/serverUser": { getServerCookieUser: async () => viewer, requireServerCookieUser: async () => viewer },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
-    "@/lib/flags": {
-      HTPR_7925_FREE_AUTO_AI_CAP_FLAG: "htpr-7925-free-auto-ai-cap",
-      isFeatureEnabled: async (key, userId) => key === "htpr-7925-free-auto-ai-cap" && userId === FLAG_OWNER && ownerFlagOn,
-    },
     "next/navigation": { redirect: () => { throw new Error("unexpected redirect"); } },
     "@/lib/prisma": { default: {} },
     "@/lib/contexts/TaskDetail/TaskProvider": { TasksProvider: () => null },
@@ -458,7 +434,6 @@ test("flag on: a direct /detail load records a person's board visit before the s
   };
 
   for (const visitor of [
-    { session: { userId: 3, source: "better-auth" }, flagOff: true },
     { session: { userId: 3, agentId: "agent-1", source: "better-auth" } },
     { session: { userId: 3, source: "cli-bearer" } },
     { session: null },
@@ -467,7 +442,6 @@ test("flag on: a direct /detail load records a person's board visit before the s
   ]) {
     principal = visitor.session;
     viewer.uid = visitor.uid ?? "user_3";
-    ownerFlagOn = !visitor.flagOff;
     await open();
     assert.deepEqual(order.filter((step) => step === "summary"), ["summary"]);
     assert.equal(await boardHasRecentHumanActivity(board), false);
@@ -475,76 +449,56 @@ test("flag on: a direct /detail load records a person's board visit before the s
 
   principal = { userId: 3, source: "better-auth" };
   viewer.uid = "user_3";
-  ownerFlagOn = true;
   await open();
   assert.deepEqual(order, ["activity", "summary"]);
   assert.equal(await boardHasRecentHumanActivity(board), true);
 });
 
-test("the flag is read for the team owner and fails closed to Off", async () => {
+test("free automatic AI limits apply to every shared-key Free team and fail closed when the owner cannot be read", async () => {
   const { freeAutomaticAiLimitsEnabled } = loadModule("src/app/api/ai/_lib/planAllowancePolicy.ts", policyStubs);
-  flagOwners = new Set([FLAG_OWNER]);
   assert.equal(await freeAutomaticAiLimitsEnabled("flag-team"), true);
-  assert.equal(await freeAutomaticAiLimitsEnabled("other-team"), false);
+  assert.equal(await freeAutomaticAiLimitsEnabled("other-team"), true);
   ownerLookupFails = true;
   assert.equal(await freeAutomaticAiLimitsEnabled("missing-team"), false);
   ownerLookupFails = false;
-  flagOwners = new Set();
 });
 
-test("flag on: BYOK and comped Pro teams on the shared key are paid, so no $2 cap and no board check", async (t) => {
+test("BYOK and comped Pro teams on the shared key are paid, so no $2 cap and no board check", async (t) => {
   withClock(t, "2026-12-02T10:00:00.000Z");
   const planPolicy = loadModule("src/app/api/ai/_lib/planAllowancePolicy.ts", policyStubs);
-  flagOwners = new Set([FLAG_OWNER]);
-  try {
-    for (const team of ["byok-team", "comped-pro-team"]) {
-      currentRedis = fakeRedis();
-      assert.equal(await planPolicy.freeAutomaticAiLimitsEnabled(team), false, team);
-      const wrapped = createSharedAllowanceMiddleware({
-        allowanceUsd: 1,
-        fundingSource: "shared",
-        gatewayApiKey: "vck_shared",
-        modelSlug: "test/summary",
-        freeAutomaticLimits: planPolicy.freeAutomaticAiLimitsEnabled,
-      });
-      const board = freshBoard();
-      for (let call = 0; call < 6; call += 1) await automaticCall(wrapped, { team, board });
-      assert.equal(await boardHasRecentHumanActivity(board), false, `${team} ran $3 on an idle board`);
-    }
-
+  for (const team of ["byok-team", "comped-pro-team"]) {
     currentRedis = fakeRedis();
-    assert.equal(await planPolicy.freeAutomaticAiLimitsEnabled("flag-team"), true);
-    const free = createSharedAllowanceMiddleware({
+    assert.equal(await planPolicy.freeAutomaticAiLimitsEnabled(team), false, team);
+    const wrapped = createSharedAllowanceMiddleware({
       allowanceUsd: 1,
       fundingSource: "shared",
       gatewayApiKey: "vck_shared",
       modelSlug: "test/summary",
       freeAutomaticLimits: planPolicy.freeAutomaticAiLimitsEnabled,
     });
-    await assert.rejects(automaticCall(free, { team: "flag-team", board: freshBoard() }), /paused on this board/);
-  } finally {
-    flagOwners = new Set();
+    const board = freshBoard();
+    for (let call = 0; call < 6; call += 1) await automaticCall(wrapped, { team, board });
+    assert.equal(await boardHasRecentHumanActivity(board), false, `${team} ran $3 on an idle board`);
   }
+
+  currentRedis = fakeRedis();
+  assert.equal(await planPolicy.freeAutomaticAiLimitsEnabled("flag-team"), true);
+  const free = createSharedAllowanceMiddleware({
+    allowanceUsd: 1,
+    fundingSource: "shared",
+    gatewayApiKey: "vck_shared",
+    modelSlug: "test/summary",
+    freeAutomaticLimits: planPolicy.freeAutomaticAiLimitsEnabled,
+  });
+  await assert.rejects(automaticCall(free, { team: "flag-team", board: freshBoard() }), /paused on this board/);
 });
 
-test("flag on: a guest demo owner is Free even with a saved BYOK plan", async () => {
+test("a guest demo owner is Free even with a saved BYOK plan", async () => {
   const planPolicy = loadModule("src/app/api/ai/_lib/planAllowancePolicy.ts", policyStubs);
-  flagOwners = new Set([FLAG_OWNER]);
   guestOwner = true;
   try {
     assert.equal(await planPolicy.freeAutomaticAiLimitsEnabled("guest-team"), true);
   } finally {
     guestOwner = false;
-    flagOwners = new Set();
   }
-});
-
-test("flag definition is Owner + QA money-risk with charge evidence", () => {
-  const definition = loadModule("src/lib/flags/definitions/htpr-7925-free-auto-ai-cap.ts", stubs).default;
-  assert.equal(definition.key, "htpr-7925-free-auto-ai-cap");
-  assert.equal(definition.kind, "improvement");
-  assert.equal(definition.defaultMode, "OWNER_AND_QA");
-  assert.equal(definition.shippedOn, "2026-12-02");
-  assert.equal(definition.releaseRisk.highRisk, "money");
-  assert.equal(definition.releaseRisk.harmEvidence.harm, "charge");
 });

@@ -154,7 +154,7 @@ test("bugfix flags are due after 7 days while money and data-deletion stay at 14
   const daysAgo = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
   dueFlags = [
     { key: "htpr-7742-agent-chat-all", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
-    { key: "htpr-7925-free-auto-ai-cap", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
+    { key: "htpr-9861-internal-comp-anthropic-first", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
     { key: "htpr-9921-dedupe-api-storms", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
     { key: "htpr-7766-chat-shortcuts", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
     { key: "yper4-651-self-follow-quiet", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
@@ -182,7 +182,7 @@ test("money and data-deletion flags file after 14 days and a 6 day bugfix does n
   const fifteenDaysAgo = daysAgo(15);
   dueFlags = [
     { key: "htpr-7742-agent-chat-all", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: fifteenDaysAgo },
-    { key: "htpr-7925-free-auto-ai-cap", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: fifteenDaysAgo },
+    { key: "htpr-9861-internal-comp-anthropic-first", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: fifteenDaysAgo },
     { key: "htpr-9921-dedupe-api-storms", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(6) },
     { key: "htpr-7766-chat-shortcuts", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: fifteenDaysAgo },
   ];
@@ -193,7 +193,7 @@ test("money and data-deletion flags file after 14 days and a 6 day bugfix does n
   assert.deepEqual((await response.json()).keys, [
     "htpr-7742-agent-chat-all",
     "htpr-7766-chat-shortcuts",
-    "htpr-7925-free-auto-ai-cap",
+    "htpr-9861-internal-comp-anthropic-first",
   ]);
   assert.ok(filed.every((ticket) => ticket.description.includes("more than 14 days")));
   assert.equal(filed.some((ticket) => ticket.title.includes("htpr-9921-dedupe-api-storms")), false);
