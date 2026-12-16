@@ -5,6 +5,7 @@ import { getAllProjects } from "@/utils/api/Homepage";
 import {
   connectRealtimeClient,
   releaseRealtimeClientIfIdle,
+  retainRealtimeChannel,
 } from "@/lib/realtime/client";
 import {
   BOARD_EVENT,
@@ -95,7 +96,7 @@ export function useArchivedRealtime(userId: number | null | undefined): void {
       }
 
       const channelName = userChannel(userId);
-      const channel = client.subscribe(channelName);
+      const channel = retainRealtimeChannel(client, channelName);
       const onInboxEvent = createArchivedRealtimeEventHandler(refetch);
       channel.bind(INBOX_EVENT, onInboxEvent);
       if (client.connection.state === "connected") inboxWasConnected.current = true;
@@ -106,9 +107,8 @@ export function useArchivedRealtime(userId: number | null | undefined): void {
       client.connection.bind("connected", onConnected);
 
       unsubscribe = () => {
-        channel.unbind(INBOX_EVENT, onInboxEvent);
         client.connection.unbind("connected", onConnected);
-        releaseRealtimeClientIfIdle(client);
+        channel.release();
       };
     })();
 
@@ -136,12 +136,11 @@ export function useArchivedRealtime(userId: number | null | undefined): void {
         return;
       }
 
-      const channelNames = projectIds.map((projectId) => boardChannel(projectId));
-      const channels = channelNames.map((channelName) => {
-        const channel = client.subscribe(channelName);
+      const channels = projectIds.map((projectId) => {
+        const channel = retainRealtimeChannel(client, boardChannel(projectId));
         const onBoardEvent = createArchivedRealtimeEventHandler(refetch);
         channel.bind(BOARD_EVENT, onBoardEvent);
-        return { channel, onBoardEvent };
+        return channel;
       });
 
       if (client.connection.state === "connected") boardWasConnected.current = true;
@@ -152,12 +151,8 @@ export function useArchivedRealtime(userId: number | null | undefined): void {
       client.connection.bind("connected", onConnected);
 
       unsubscribe = () => {
-        channels.forEach(({ channel, onBoardEvent }) =>
-          channel.unbind(BOARD_EVENT, onBoardEvent)
-        );
         client.connection.unbind("connected", onConnected);
-        channelNames.forEach((channelName) => client.unsubscribe(channelName));
-        releaseRealtimeClientIfIdle(client);
+        channels.forEach((channel) => channel.release());
       };
     })();
 
