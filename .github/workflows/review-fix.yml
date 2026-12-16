@@ -42,7 +42,13 @@ jobs:
         env: { PR_NUMBER: "${{ matrix.pull.number }}", EXPECTED_SHA: "${{ matrix.pull.sha }}", EXPECTED_BRANCH: "${{ matrix.pull.branch }}", EXPECTED_REPO: "${{ matrix.pull.repo }}" }
         with:
           script: "const { recheck } = require(`${process.env.GITHUB_WORKSPACE}/.trusted/.github/scripts/review-fix/review-fix.cjs`); const result = await recheck({ github, context, number: Number(process.env.PR_NUMBER), sha: process.env.EXPECTED_SHA, branch: process.env.EXPECTED_BRANCH, repo: process.env.EXPECTED_REPO }); core.setOutput('skip', result.ok ? 'false' : 'true'); core.setOutput('reason', result.reason); core.info(result.ok ? `#${process.env.PR_NUMBER} is still eligible` : `Skipping #${process.env.PR_NUMBER}: ${result.reason}`);"
-      - { uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262, if: steps.recheck.outputs.skip != 'true' && matrix.pull.repo == github.repository, with: { ref: "${{ matrix.pull.sha }}", fetch-depth: 1, path: pr, persist-credentials: false } }
+      - name: Check out the pull request head
+        if: steps.recheck.outputs.skip != 'true' && matrix.pull.repo == github.repository
+        env: { PULL_SHA: "${{ matrix.pull.sha }}" }
+        run: |
+          git init -q pr
+          git -C pr fetch -q --depth 1 --no-tags "https://github.com/${GITHUB_REPOSITORY}.git" "$PULL_SHA"
+          git -C pr checkout -q --detach FETCH_HEAD
       - name: Collect the findings
         if: steps.recheck.outputs.skip != 'true'
         uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea
