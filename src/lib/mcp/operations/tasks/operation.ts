@@ -544,6 +544,7 @@ export async function GET(request: NextRequest) {
     const includeArchivedBoard = Boolean(namedBoardId)
     const accessibleProjects = await prisma.project.findMany({
       where: {
+        ...(namedBoardId ? { id: namedBoardId } : {}),
         status: includeArchivedBoard ? { in: ['Normal', 'Archive'] } : 'Normal',
         ...getProjectWhere(user.id, ctx.agentId, ctx.teamScope),
       },
@@ -551,7 +552,7 @@ export async function GET(request: NextRequest) {
     })
     const accessibleProjectIds = accessibleProjects.map(p => p.id)
 
-    if (accessibleProjectIds.length === 0) {
+    if (!namedBoardId && accessibleProjectIds.length === 0) {
       return NextResponse.json({
         success: true,
         tasks: [],
@@ -718,7 +719,8 @@ export async function GET(request: NextRequest) {
 
     const totalPromise = prisma.task.count({ where })
     void totalPromise.catch(() => undefined)
-
+    const prefetchedDoneTitles = typeof where.projectId === 'number' ? loadDoneTitlesByProject(new Set([where.projectId]), mcpDoneNameFallback) : null
+    void prefetchedDoneTitles?.catch(() => undefined)
     const tasks = await prisma.task.findMany({
       where,
       select: {
@@ -822,12 +824,11 @@ export async function GET(request: NextRequest) {
         ? { cursor: { id: cursorId }, skip: 1 }
         : { skip: usesCursor ? 0 : offset }),
     })
-
     const uniqueProjects = new Set(tasks.map(t => t.projectId))
     const [total, commentCounts, doneTitlesByProject, tasksWithBlockers, previousTicketNumbers] = await Promise.all([
       totalPromise,
       userCommentCountsByTaskId(tasks.map(task => task.id)),
-      loadDoneTitlesByProject(uniqueProjects, mcpDoneNameFallback),
+      prefetchedDoneTitles ?? loadDoneTitlesByProject(uniqueProjects, mcpDoneNameFallback),
       attachOpenBlockingTasks(
         tasks as Array<(typeof tasks)[number] & TaskWithBlockingRelations>,
       ),

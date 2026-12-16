@@ -127,6 +127,18 @@ test("flag on shows the button past 320px, click and gg scroll to top", async ()
   });
 });
 
+test("button stays clear of the open AI chat sidebar on desktop and keeps the mobile corner", async () => {
+  await withButton(true, async ({ dom, scroller }) => {
+    await act(async () => scrollTo(dom, scroller, 500));
+    const button = dom.window.document.querySelector('button[aria-label="Jump to top"]');
+    const classes = button.className.split(/\s+/);
+    assert.ok(classes.includes("bottom-20"));
+    assert.ok(classes.includes("right-4"));
+    assert.ok(classes.includes("md:bottom-6"));
+    assert.ok(classes.includes("md:right-[calc(var(--ht-ai-sidebar-width,0px)_+_1.5rem)]"));
+  });
+});
+
 test("flag on ignores gg while typing in an input or contentEditable", async () => {
   await withButton(true, async ({ dom, scroller, scrollCalls }) => {
     await act(async () => scrollTo(dom, scroller, 500));

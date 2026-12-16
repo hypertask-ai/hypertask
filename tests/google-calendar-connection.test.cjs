@@ -243,12 +243,13 @@ test("an expired lease rejects later calendar writes", async () => {
   }
 });
 
-test("reconnecting resumes cleanup without turning sync back on", async () => {
+test("reconnecting cancels pending cleanup and turns sync back on", async () => {
   updateWhere = null;
   row = {
     calendarId: "calendar",
     calendarSummary: "Hypertask",
     cleanupPending: true,
+    disconnectRequestedAt: new Date("2026-09-08T12:00:00.000Z"),
     encryptedAccessToken: "expired-access-token",
     encryptedRefreshToken: "expired-refresh-token",
     googleSubject: "google-user",
@@ -266,7 +267,8 @@ test("reconnecting resumes cleanup without turning sync back on", async () => {
     },
     accountGeneration,
   );
-  assert.equal(result.syncEnabled, false);
-  assert.equal(row.cleanupPending, true);
-  assert.equal(row.syncEnabled, false);
+  assert.equal(result.syncEnabled, true);
+  assert.equal(row.cleanupPending, false);
+  assert.equal(row.disconnectRequestedAt, null);
+  assert.equal(row.syncEnabled, true);
 });

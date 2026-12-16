@@ -7,21 +7,16 @@ const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { renderToString } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 const { QueryClient } = require("@tanstack/react-query");
 const root = path.resolve(__dirname, "..");
 const cache = require("jiti").createJiti(__filename, { alias: { "@": path.join(root, "src") } })(path.join(root, "src/lib/navigation/cachedTaskDetail.ts"));
 function load(file, mocks) {
-  const exports = {};
-  const source = process.env.INSTANT_OPEN_BASELINE
-    ? execFileSync("git", ["show", `1bf55e726:${file}`], { cwd: root, encoding: "utf8" })
-    : fs.readFileSync(path.join(root, file), "utf8");
-  const compiled = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-  new Function("require", "exports", compiled)((name) => {
-    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-    return mocks[name];
-  }, exports);
-  return exports;
+  if (process.env.INSTANT_OPEN_BASELINE) {
+    const source = execFileSync("git", ["show", `1bf55e726:${file}`], { cwd: root, encoding: "utf8" });
+    return loadSource(source, mocks, { cache: new Map(), tsx: true });
+  }
+  return loadModule(file, mocks, { cache: new Map() });
 }
 
 test("real history Back hides the stale ticket without refresh; Forward restores cached detail", async (t) => {
