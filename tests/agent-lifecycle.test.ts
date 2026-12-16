@@ -7,8 +7,10 @@ import {
   launchOwnedAgent,
   renameOwnedAgent,
   type AgentLifecycleDatabase,
+  type AgentLifecycleDeps,
   type AgentLifecycleRow,
 } from "../src/lib/mcp/agents/lifecycle";
+import type { AgentTokenTeamScope } from "../src/lib/mcp/auth";
 
 type FakeState = {
   row: AgentLifecycleRow | null;
@@ -17,6 +19,8 @@ type FakeState = {
   mintCalls: number;
   clearCalls: number;
   loseTransition?: boolean;
+  mintedTeamScopes?: Array<AgentTokenTeamScope | undefined>;
+  resolveTeamScope?: AgentLifecycleDeps["resolveTeamScope"];
 };
 
 function fakeCredentialFields(token: string | null) {
@@ -35,6 +39,8 @@ function agentRow(overrides: Partial<AgentLifecycleRow> = {}): AgentLifecycleRow
     runtimeType: "EXTERNAL",
     mcpTokenHash: null,
     mcpTokenJti: null,
+    credentialTeamId: null,
+    credentialTeamAccessBinding: null,
     ...overrides,
   };
 }
@@ -56,6 +62,8 @@ function fakeSetup(state: FakeState) {
             revokedAt: data.revokedAt,
             mcpTokenHash: data.mcpTokenHash,
             mcpTokenJti: data.mcpTokenJti,
+            credentialTeamId: data.credentialTeamId,
+            credentialTeamAccessBinding: data.credentialTeamAccessBinding,
           };
         } else {
           state.row = { ...state.row, ...data };
@@ -74,15 +82,17 @@ function fakeSetup(state: FakeState) {
     },
   } as unknown as AgentLifecycleDatabase;
 
-  const deps = {
-    mintToken: (userId: number, email: string, agentId: string) => {
+  const deps: AgentLifecycleDeps = {
+    mintToken: (userId, email, agentId, teamScope) => {
       state.mintCalls += 1;
+      state.mintedTeamScopes?.push(teamScope);
       return `token-${userId}-${email}-${agentId}`;
     },
     clearRuntime: async () => {
       state.clearCalls += 1;
     },
     credentialFields: fakeCredentialFields,
+    resolveTeamScope: state.resolveTeamScope,
   };
 
   return { database, deps };
@@ -299,4 +309,30 @@ test("renaming an agent the caller does not own is not found", async () => {
 
   assert.equal(result.status, "not_found");
   assert.equal(state.row?.displayName, "Board Maintainer");
+});
+
+test("launching a revoked team-locked agent preserves saved team scope and rejects invalid or incomplete grants", async () => {
+  const scope = { teamId: "team-a", accessBinding: "owner:acct-a:3" };
+  const okState: FakeState = { row: agentRow({ credentialTeamId: scope.teamId, credentialTeamAccessBinding: scope.accessBinding }), ownerEmail: "valentin@example.com", updateManyCount: 0, mintCalls: 0, clearCalls: 0, mintedTeamScopes: [], resolveTeamScope: async () => scope };
+  const okSetup = fakeSetup(okState);
+  const ok = await launchOwnedAgent(okSetup.database, okSetup.deps, userIdSchema.parse(6), agentIdSchema.parse("agent-1"));
+  assert.equal(ok.status, "ok");
+  assert.deepEqual(okState.mintedTeamScopes, [scope]);
+  assert.equal(okState.row?.credentialTeamId, scope.teamId);
+  assert.equal(okState.row?.credentialTeamAccessBinding, scope.accessBinding);
+
+  for (const scenario of [
+    { row: agentRow({ credentialTeamId: "team-a", credentialTeamAccessBinding: "owner:acct-a:3" }), resolveTeamScope: async () => { throw new Error("revoked"); } },
+    { row: agentRow({ credentialTeamId: "team-a", credentialTeamAccessBinding: null }) },
+  ]) {
+    const state: FakeState = { row: scenario.row, ownerEmail: "valentin@example.com", updateManyCount: 0, mintCalls: 0, clearCalls: 0, mintedTeamScopes: [], resolveTeamScope: scenario.resolveTeamScope };
+    const { database, deps } = fakeSetup(state);
+    const result = await launchOwnedAgent(database, deps, userIdSchema.parse(6), agentIdSchema.parse("agent-1"));
+    assert.equal(result.status, "invalid_team_grant");
+    assert.equal(state.mintCalls, 0);
+    assert.equal(state.clearCalls, 0);
+    assert.equal(state.updateManyCount, 0);
+    assert.equal(state.row?.credentialTeamId, "team-a");
+    assert.notEqual(state.row?.revokedAt, null);
+  }
 });

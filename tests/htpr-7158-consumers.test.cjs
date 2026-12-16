@@ -2,23 +2,16 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { readFileSync } = require('node:fs')
 const path = require('node:path')
-const ts = require('typescript')
 const { NextRequest, NextResponse } = require('next/server')
 const cookieHelpers = require('better-auth/cookies')
+const { loadModule } = require('./helpers/loadModule.cjs')
 
 function load(relativePath, imports = {}) {
-  imports = { '@/lib/auth/agentScope': require('./helpers/agent-board-scope.cjs').enforcedScope, ...imports }
-  const javascript = ts.transpileModule(readFileSync(path.join(__dirname, '..', relativePath), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
-  }).outputText
-  const mod = { exports: {} }
-  new Function('module', 'exports', 'require', javascript)(mod, mod.exports, (name) => {
-    if (name in imports) return imports[name]
-    if (name === '@/lib/mcp/routeWrapper') return require('./helpers/mcp-route-wrapper.cjs').loadRouteWrapper({ ...imports, '@/lib/aiFeedback/automatic': { queueRestFailure: () => {} } })
-    if (name === 'crypto') return require('node:crypto')
-    throw new Error(`Unexpected import: ${name}`)
-  })
-  return mod.exports
+  const stubs = { '@/lib/auth/agentScope': require('./helpers/agent-board-scope.cjs').enforcedScope, ...imports }
+  if (!('@/lib/mcp/routeWrapper' in stubs)) {
+    stubs['@/lib/mcp/routeWrapper'] = require('./helpers/mcp-route-wrapper.cjs').loadRouteWrapper({ ...stubs, '@/lib/aiFeedback/automatic': { queueRestFailure: () => {} } })
+  }
+  return loadModule(relativePath, stubs, { cache: new Map() })
 }
 
 const savedEnv = Object.fromEntries(['SESSION_SECRET', 'BETTER_AUTH_ENABLED', 'AUTH_LEGACY_FAST_PATH'].map((key) => [key, process.env[key]]))

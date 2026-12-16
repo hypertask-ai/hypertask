@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
 import { createCommentService } from "@/utils/controllers/comments/createCommentService";
@@ -6,6 +7,7 @@ import { hasValidCronAuthorization } from "@/lib/cronAuthorization";
 import { decryptSecret } from "@/lib/crypto/byokCipher";
 import { batchBackgroundAiEnabled } from "@/app/api/ai/_lib/planGate";
 import prisma from "@/lib/prisma";
+import { getRedis } from "@/lib/redis";
 import {
   needsSlackThreadSummary,
   slackIdleCutoffTs,
@@ -23,6 +25,14 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
+
+const SUMMARY_LEASE_MS = 330_000;
+const SUMMARY_DELIVERED_TTL_MS = 24 * 60 * 60 * 1000;
+
+type SummaryRedis = Pick<
+  Awaited<ReturnType<typeof getRedis>>,
+  "set" | "get" | "eval"
+>;
 
 export async function GET(request: NextRequest) {
   if (
@@ -76,8 +86,22 @@ export async function GET(request: NextRequest) {
   const userNameCache = new Map<string, Promise<string>>();
   let summarized = 0;
   const batchEntries: SlackBatchEntry[] = [];
+  const redis = await loadSummaryRedis();
+  const heldLeases: Array<{ threadId: string; token: string }> = [];
 
   for (const thread of threads) {
+    const leaseToken = randomUUID();
+    if (redis) {
+      const claimed = await redis.set(
+        `slack:thread-summary:lease:${thread.id}`,
+        leaseToken,
+        "PX",
+        SUMMARY_LEASE_MS,
+        "NX",
+      );
+      if (claimed !== "OK") continue;
+    }
+    let leaseTransferred = false;
     try {
       const tasks = await prisma.task.findMany({
         where: {
@@ -113,6 +137,8 @@ export async function GET(request: NextRequest) {
         }
         if (prepared.type === "batch") {
           batchEntries.push(prepared.entry);
+          leaseTransferred = true;
+          if (redis) heldLeases.push({ threadId: thread.id, token: leaseToken });
           continue;
         }
         source = prepared.source;
@@ -124,6 +150,8 @@ export async function GET(request: NextRequest) {
       }
 
       for (const task of tasks) {
+        const deliveredKey = `slack:thread-summary:delivered:${thread.id}:${thread.lastMessageTs}:${task.id}`;
+        if (redis && await redis.get(deliveredKey)) continue;
         await createCommentService({
           text: commentText,
           creatorId: botUser.id,
@@ -134,16 +162,26 @@ export async function GET(request: NextRequest) {
           processTaskReferences: false,
           trustedCaller: true,
         });
+        if (redis) await redis.set(deliveredKey, "1", "PX", SUMMARY_DELIVERED_TTL_MS);
       }
       await markThreadSummarized(thread.id, thread.lastMessageTs);
       summarized += 1;
     } catch (error) {
       failures.push(thread.id);
       console.error(`Slack thread summary failed for ${thread.id}`, error);
+    } finally {
+      if (redis && !leaseTransferred) {
+        await releaseSummaryLease(redis, thread.id, leaseToken);
+      }
     }
   }
 
-  const batched = await submitSlackSummaryBatches(batchEntries);
+  const batched = await submitSlackSummaryBatches(batchEntries).finally(() => {
+    if (!redis) return;
+    return Promise.all(
+      heldLeases.map(({ threadId, token }) => releaseSummaryLease(redis, threadId, token)),
+    );
+  });
   failures.push(...batched.failed);
 
   return NextResponse.json({
@@ -152,6 +190,30 @@ export async function GET(request: NextRequest) {
     batched: batched.queued.length,
     failed: failures,
   });
+}
+
+async function loadSummaryRedis(): Promise<SummaryRedis | null> {
+  try {
+    return await getRedis();
+  } catch (error) {
+    if (process.env.REDIS_URL) {
+      console.error("Slack summary lease unavailable", error);
+    }
+    return null;
+  }
+}
+
+async function releaseSummaryLease(
+  redis: SummaryRedis,
+  threadId: string,
+  token: string,
+) {
+  await redis.eval(
+    'if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("DEL", KEYS[1]) end return 0',
+    1,
+    `slack:thread-summary:lease:${threadId}`,
+    token,
+  ).catch(() => undefined);
 }
 
 async function markThreadSummarized(id: string, lastMessageTs: string) {

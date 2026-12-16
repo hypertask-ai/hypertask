@@ -184,6 +184,7 @@ export async function findTaskNumberAlias(slug: TaskDetailSlug, userId: number) 
 
   const alias = await prisma.taskNumberAlias.findUnique({
     where: { projectId_uniqueIndex: slug },
+    relationLoadStrategy: "join",
     select: { task: { select: { id: true, projectId: true, uniqueIndex: true } } },
   });
   if (!alias) return null;

@@ -17,6 +17,7 @@ import {
   heartbeatExecutionIds,
   markHeartbeatExecutionNeedsReconciliation,
   markHeartbeatNotificationDelivered,
+  pauseHeartbeatExecutionForAllowance,
   reserveHeartbeatExecution,
   type HeartbeatRecoveryOutcome,
   type HeartbeatExecutionState,
@@ -31,6 +32,7 @@ import {
   decodeHeartbeatTurnMessage,
   encodeHeartbeatTurnMessage,
   isNotificationInHeartbeatWindow,
+  streamStoppedOnDailyAllowance,
   streamStoppedOnSpentAllowance,
 } from "@/lib/nativeAgent/heartbeatTurnEnvelope";
 
@@ -116,21 +118,31 @@ const findDurableHeartbeatMessages = (
     },
   });
 
-const restoreClaim = (state: HeartbeatExecutionState) =>
+const restoreClaim = (
+  state: HeartbeatExecutionState,
+  options?: { rewindCursor?: boolean },
+) =>
   prisma.$transaction(
     async (transaction) => {
-      const restored = await transaction.agent.updateMany({
-        where: {
-          id: state.agentId,
-          heartbeatAt: new Date(state.claimedAt),
-        },
-        data: {
-          heartbeatAt: state.previousHeartbeatAt
-            ? new Date(state.previousHeartbeatAt)
-            : null,
-        },
-      });
-      if (restored.count === 0) return false;
+      if (options?.rewindCursor !== false) {
+        const reply = await transaction.chatMessage.findUnique({
+          where: { id: state.assistantMessageId },
+          select: { id: true },
+        });
+        if (reply) return false;
+        const restored = await transaction.agent.updateMany({
+          where: {
+            id: state.agentId,
+            heartbeatAt: new Date(state.claimedAt),
+          },
+          data: {
+            heartbeatAt: state.previousHeartbeatAt
+              ? new Date(state.previousHeartbeatAt)
+              : null,
+          },
+        });
+        if (restored.count === 0) return false;
+      }
       await transaction.chatMessage.deleteMany({
         where: { id: state.userMessageId, sessionId: state.sessionId },
       });
@@ -354,14 +366,22 @@ const recoverPriorExecution = async (
 
   if (decision === "restore") {
     if (state.status === "reserved") {
-      await failHeartbeatExecution(state.executionId, "stream never started");
+      const transitioned = await failHeartbeatExecution(
+        state.executionId,
+        "stream never started",
+        { allowedStatuses: ["reserved"], requireUnmutated: true },
+      );
+      if (!transitioned) return "pending";
     } else if (state.status === "running") {
-      await failHeartbeatExecution(
+      const transitioned = await failHeartbeatExecution(
         state.executionId,
         "stale stream ended before any mutation",
+        { allowedStatuses: ["running"], requireUnmutated: true },
       );
+      if (!transitioned) return "pending";
     }
-    await restoreClaim(state);
+    const restored = await restoreClaim(state);
+    if (!restored) return "pending";
     failures.push(`${agent.id}: pre-mutation execution restored for retry`);
     return "restored";
   }
@@ -604,6 +624,9 @@ async function runHeartbeat(request: NextRequest) {
       }
 
       const allowanceStop = streamStoppedOnSpentAllowance(streamBody);
+      const dailyAllowanceStop = allowanceStop
+        ? null
+        : streamStoppedOnDailyAllowance(streamBody);
       if (allowanceStop) {
         await deliverAllowanceExhaustedNotice(
           agent,
@@ -613,16 +636,35 @@ async function runHeartbeat(request: NextRequest) {
           failures.push(`${agent.id}: allowance notice ${errorText(error)}`);
         });
       }
+      if (allowanceStop || dailyAllowanceStop) {
+        const paused = await pauseHeartbeatExecutionForAllowance(
+          execution.executionId,
+          allowanceStop
+            ? "paused on spent monthly AI allowance"
+            : "paused on spent daily AI allowance",
+        );
+        if (paused) {
+          await restoreClaim(execution, { rewindCursor: false });
+          continue;
+        }
+      }
 
       const latest = await getHeartbeatExecution(execution.executionId);
-      if (
-        latest &&
-        ((latest.status === "failed" && !latest.mutationStarted) ||
-          latest.status === "reserved")
-      ) {
-        await restoreClaim(latest);
-        failures.push(`${agent.id}: safe stream failure restored for retry`);
-        continue;
+      if (latest?.status === "reserved") {
+        const invalidated = await failHeartbeatExecution(
+          latest.executionId,
+          "stream failed before starting",
+          { allowedStatuses: ["reserved"], requireUnmutated: true },
+        );
+        if (invalidated && (await restoreClaim(latest))) {
+          failures.push(`${agent.id}: safe stream failure restored for retry`);
+          continue;
+        }
+      } else if (latest && latest.status === "failed" && !latest.mutationStarted) {
+        if (await restoreClaim(latest)) {
+          failures.push(`${agent.id}: safe stream failure restored for retry`);
+          continue;
+        }
       }
       if (!streamResponse.ok) {
         failures.push(`${agent.id}: stream ${streamResponse.status}`);
