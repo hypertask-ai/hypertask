@@ -3,6 +3,8 @@ import { loadCurrentUser } from "@/lib/auth/currentUser";
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import prisma from "@/lib/prisma";
+import { isFeatureEnabled } from "@/lib/flags";
+import { HTPR_10376_LOCK_AGENT_OAUTH_SCOPE_FLAG } from "@/lib/flags/definitions/htpr-10376-lock-agent-oauth-scope";
 
 async function getCurrentUserFromCookies() {
   try {
@@ -65,6 +67,24 @@ export async function POST(request: NextRequest) {
         { success: false, error: "Authorization code does not exist" },
         { status: 404 }
       );
+    }
+
+    if (await isFeatureEnabled(HTPR_10376_LOCK_AGENT_OAUTH_SCOPE_FLAG, user.id)) {
+      if (authCode.user_id !== user.id) return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
+      if (authCode.used) return NextResponse.json({ success: false, error: "Authorization code has already been used" }, { status: 409 });
+      if (authCode.expires_at <= new Date()) return NextResponse.json({ success: false, error: "Authorization code has expired" }, { status: 409 });
+      let agentIdToSet: string | null = null;
+      if (agentId != null && agentId !== "") {
+        const agent = await prisma.agent.findFirst({ where: { id: agentId, userId: user.id, revokedAt: null }, select: { id: true } });
+        if (!agent) return NextResponse.json({ success: false, error: "Invalid or revoked agent" }, { status: 400 });
+        agentIdToSet = agent.id;
+      }
+      const updated = await prisma.oAuthAuthorizationCode.updateMany({
+        where: { code, user_id: user.id, used: false, expires_at: { gt: new Date() } },
+        data: { agent_id: agentIdToSet },
+      });
+      if (updated.count !== 1) return NextResponse.json({ success: false, error: "Authorization code has already been used or expired" }, { status: 409 });
+      return NextResponse.json({ success: true, agentId: agentIdToSet });
     }
 
     if (authCode.used) {
