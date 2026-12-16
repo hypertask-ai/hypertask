@@ -102,8 +102,8 @@ export async function GET(request: NextRequest) {
         const taskIds = Array.from(
             new Set(rows.map((row) => row.taskId).filter((id): id is number => id != null))
         )
-        const tasks = taskIds.length
-            ? await prisma.task.findMany({
+        const tasksPromise = taskIds.length
+            ? prisma.task.findMany({
                   where: { id: { in: taskIds }, ...(ctx.teamScope != null ? { project: projectContentAccessWhere(ctx.user.id, ctx.agentId, ctx.teamScope) } : {}) },
                   select: {
                       id: true,
@@ -121,22 +121,23 @@ export async function GET(request: NextRequest) {
                       assignees: { select: { userId: true, agentId: true } },
                   },
               })
-            : []
-        const taskById = new Map(tasks.map((task) => [task.id, task]))
+            : Promise.resolve([])
         const staleCutoff = Date.now() - inboxConfig.staleDays * 24 * 60 * 60 * 1000
         const userIds = Array.from(new Set(rows.map((row) => row.userId)))
+        const [tasks, activePerUser] = await Promise.all([tasksPromise, Promise.all(userIds.map((userId) => loadActiveInboxZeroNotifications(userId, prisma, { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope })))])
+        const taskById = new Map(tasks.map((task) => [task.id, task]))
         const activeByUser = new Map<
             number,
             Awaited<ReturnType<typeof loadActiveInboxZeroNotifications>>
         >()
         const doneProjectIds = new Set(rows.length ? [projectId] : [])
-        for (const userId of userIds) {
-            const active = await loadActiveInboxZeroNotifications(userId, prisma, { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope })
+        userIds.forEach((userId, index) => {
+            const active = activePerUser[index]
             activeByUser.set(userId, active)
             for (const notification of active) {
                 if (notification.task) doneProjectIds.add(notification.task.projectId)
             }
-        }
+        })
         const doneTitlesByProject = await loadDoneTitlesByProject(
             doneProjectIds,
             inboxZeroDoneNameFallback
@@ -276,18 +277,23 @@ export async function GET(request: NextRequest) {
             })
         }
 
-        const agents = await prisma.agent.findMany({
-            where: { id: { in: Array.from(importantAgentIds) } },
-            select: { id: true, displayName: true },
-        })
+        const importantAgentIdList = Array.from(importantAgentIds)
+        const userLookupIdList = Array.from(new Set([...byUser.keys(), ...importantUserIds]))
+        const [agents, users] = await Promise.all([
+            importantAgentIdList.length
+                ? prisma.agent.findMany({
+                      where: { id: { in: importantAgentIdList } },
+                      select: { id: true, displayName: true },
+                  })
+                : Promise.resolve([]),
+            userLookupIdList.length
+                ? prisma.user.findMany({
+                      where: { id: { in: userLookupIdList } },
+                      select: { id: true, displayName: true },
+                  })
+                : Promise.resolve([]),
+        ])
         const agentNameById = new Map(agents.map((agent) => [agent.id, agent.displayName]))
-
-        const users = await prisma.user.findMany({
-            where: {
-                id: { in: Array.from(new Set([...byUser.keys(), ...importantUserIds])) },
-            },
-            select: { id: true, displayName: true },
-        })
         const nameById = new Map(users.map((user) => [user.id, user.displayName]))
 
         return NextResponse.json({

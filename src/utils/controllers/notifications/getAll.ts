@@ -302,13 +302,9 @@ const notificationGetAll = async (
       }),
       !agentId && isFeatureEnabled(HTPR_9055_NEEDS_YOU_FLAG, parsedUserId),
     ]);
-    const waitingTaskCommentCounts = await userCommentCountsByTaskId(waitingTasks.map((task) => task.id));
-    const blockedTasks = waitingTasks.map((task) => ({
-      ...task,
-      _count: { comments: waitingTaskCommentCounts.get(task.id) ?? 0 },
-    }));
-    const humanFacingCommentRows = actorActivityRows.some((row) => row.type === "Comment" && row.fromAgentId)
-      ? await prisma.notification.findMany({
+    const waitingTaskCommentCountsPromise = userCommentCountsByTaskId(waitingTasks.map((task) => task.id));
+    const humanFacingCommentRowsPromise = actorActivityRows.some((row) => row.type === "Comment" && row.fromAgentId)
+      ? prisma.notification.findMany({
           where: {
             ...inboxWhere,
             type: "Comment",
@@ -325,7 +321,7 @@ const notificationGetAll = async (
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           distinct: ["taskId", "fromAgentId"],
         })
-      : [];
+      : Promise.resolve([]);
     const activeNotificationTypeRows = normalizeInboxActorActivityRows(
       actorActivityRows,
     );
@@ -343,7 +339,7 @@ const notificationGetAll = async (
     const pageUserIds = activeNotificationTypeRows.flatMap((row) =>
       row.fromUserId != null ? [row.fromUserId] : []
     );
-    const waitingOnSetByUserIds = blockedTasks.flatMap((task) =>
+    const waitingOnSetByUserIds = waitingTasks.flatMap((task) =>
       task.waitingOnSetById ? [task.waitingOnSetById] : []
     );
     const actorAndWaitingUserIds = Array.from(
@@ -360,9 +356,9 @@ const notificationGetAll = async (
       )
     );
 
-    const [actorEnrichment, counts] = await Promise.all([
+    const [actorEnrichment, counts, waitingTaskCommentCounts] = await Promise.all([
       (async () => {
-        const [pageAgents, actorAndWaitingUsers] = await Promise.all([
+        const [pageAgents, actorAndWaitingUsers, humanFacingCommentRows] = await Promise.all([
           pageAgentIds.length
             ? prisma.agent.findMany({
                 where: { id: { in: pageAgentIds } },
@@ -380,6 +376,7 @@ const notificationGetAll = async (
                 select: { id: true, displayName: true, photoURL: true, email: true },
               })
             : Promise.resolve([]),
+          humanFacingCommentRowsPromise,
         ]);
         const mutedAgentIds = new Set(
           pageAgents
@@ -635,7 +632,12 @@ const notificationGetAll = async (
 
         return { unreadCountByTaskId };
       })(),
+      waitingTaskCommentCountsPromise,
     ]);
+    const blockedTasks = waitingTasks.map((task) => ({
+      ...task,
+      _count: { comments: waitingTaskCommentCounts.get(task.id) ?? 0 },
+    }));
     const {
       earnerRows,
       humanFacingCommentsByTask,
