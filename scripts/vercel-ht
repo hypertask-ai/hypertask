@@ -1,0 +1,127 @@
+#!/usr/bin/env node
+const { spawnSync } = require("node:child_process");
+
+const usage = `usage: vercel-ht inspect <deployment url or dpl id> --logs [--json] [--dry-run]
+       vercel-ht inspect --latest --logs [--json] [--dry-run]
+       vercel-ht --help
+
+Read-only Vercel deployment inspection. Reads the deployment and its build log.
+No command changes project settings, deployments, or credentials.`;
+
+const LOG_TYPES = new Set(["stdout", "stderr", "error", "command", "fatal"]);
+
+function fail(message) {
+  console.error(`vercel-ht: ${message}`);
+  process.exit(1);
+}
+
+function credential(variable) {
+  if (process.env[variable]) return process.env[variable];
+  const result = spawnSync("stack-key", ["vercel", variable], { encoding: "utf8", timeout: 30000, stdio: ["ignore", "pipe", "ignore"] });
+  const value = result.status === 0 ? result.stdout.trim() : "";
+  if (!value) fail(`${variable} is unavailable`);
+  return value;
+}
+
+function parse(argv) {
+  if (!argv.length || argv.includes("--help") || argv.includes("-h") || argv[0] === "help") return { help: true };
+  if (argv[0] !== "inspect") fail("expected the inspect command");
+  const options = { command: "inspect", logs: false, json: false, dryRun: false, latest: false, deployment: "" };
+  for (let index = 1; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === "--logs") options.logs = true;
+    else if (arg === "--json") options.json = true;
+    else if (arg === "--dry-run") options.dryRun = true;
+    else if (arg === "--latest") options.latest = true;
+    else if (arg.startsWith("-")) fail(`unknown option ${arg}`);
+    else if (!options.deployment) options.deployment = arg;
+    else fail(`unexpected argument ${arg}`);
+  }
+  if (!options.latest && !options.deployment) fail("inspect needs a deployment url or dpl id");
+  if (options.latest && options.deployment) fail("choose either --latest or a deployment");
+  return options;
+}
+
+function deploymentTarget(value) {
+  if (value.startsWith("dpl_")) return value;
+  try {
+    const url = new URL(value.includes("://") ? value : `https://${value}`);
+    return url.hostname;
+  } catch {
+    fail(`invalid deployment: ${value}`);
+  }
+}
+
+function redact(value) {
+  return String(value ?? "")
+    .replace(/[a-z]+:\/\/[^\s]*@[^\s]+/gi, "<url-with-credentials>")
+    .replace(/\b(token|secret|password|api[_-]?key|authorization)([=: ]+)[^\s]+/gi, "$1$2<redacted>");
+}
+
+async function getJson(url, token) {
+  const response = await fetch(url, {
+    method: "GET",
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(30000),
+  });
+  if (response.status !== 200) {
+    if (response.status === 403) fail("Vercel API returned HTTP 403; from the VPS use the GitHub-hosted vercel-deploy-log workflow");
+    fail(`Vercel API returned HTTP ${response.status}`);
+  }
+  return response.json();
+}
+
+async function main() {
+  const options = parse(process.argv.slice(2));
+  if (options.help) {
+    console.log(usage);
+    return;
+  }
+  const target = options.latest ? "<latest production deployment>" : deploymentTarget(options.deployment);
+  if (options.dryRun) {
+    if (options.latest) console.log("GET https://api.vercel.com/v6/deployments?projectId=<project>&teamId=<team>&target=production&limit=1");
+    if (!options.latest) console.log(`GET https://api.vercel.com/v13/deployments/${encodeURIComponent(target)}?teamId=<team>`);
+    if (options.logs) console.log(`GET https://api.vercel.com/v3/deployments/${encodeURIComponent(options.latest ? "<deployment>" : target)}/events?teamId=<team>&builds=1&limit=-1`);
+    console.log("read-only: no requests sent");
+    return;
+  }
+  const token = credential("VERCEL_TOKEN");
+  const team = credential("VERCEL_TEAM_ID");
+  const base = "https://api.vercel.com";
+  let deploymentId = target;
+  if (options.latest) {
+    const project = credential("VERCEL_PROJECT_ID");
+    const latest = await getJson(`${base}/v6/deployments?projectId=${encodeURIComponent(project)}&teamId=${encodeURIComponent(team)}&target=production&limit=1`, token);
+    deploymentId = latest?.deployments?.[0]?.uid;
+    if (!deploymentId) fail("no production deployment found");
+  }
+  const meta = await getJson(`${base}/v13/deployments/${encodeURIComponent(deploymentId)}?teamId=${encodeURIComponent(team)}`, token);
+  const summary = {
+    id: deploymentId,
+    state: meta.readyState ?? meta.state ?? "",
+    errorCode: meta.errorCode ?? "",
+    errorMessage: meta.errorMessage ?? "",
+    createdAt: meta.createdAt ?? null,
+    sha: meta.meta?.githubCommitSha ?? "",
+  };
+  let lines = [];
+  if (options.logs) {
+    const events = await getJson(`${base}/v3/deployments/${encodeURIComponent(deploymentId)}/events?teamId=${encodeURIComponent(team)}&builds=1&limit=-1`, token);
+    lines = (Array.isArray(events) ? events : [])
+      .filter((event) => LOG_TYPES.has(event?.type))
+      .map((event) => ({
+        time: event.created ?? event.date ?? 0,
+        type: event.type,
+        text: redact(event.payload?.text ?? event.text ?? ""),
+      }));
+  }
+  if (options.json) {
+    console.log(JSON.stringify({ deployment: summary, events: lines }, null, 2));
+    return;
+  }
+  console.log(`deployment ${summary.id} state ${summary.state}${summary.sha ? ` sha ${summary.sha}` : ""}`);
+  if (summary.errorCode || summary.errorMessage) console.log(`error ${redact(summary.errorCode)} ${redact(summary.errorMessage)}`.trim());
+  for (const line of lines) console.log(`${line.time} ${line.type} ${line.text}`);
+}
+
+main().catch((error) => fail(error?.message ?? String(error)));
