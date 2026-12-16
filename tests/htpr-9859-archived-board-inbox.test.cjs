@@ -24,10 +24,10 @@ function fixture({ admin = true } = {}) {
     { id: 18, ownerId: 6, members: [], status: "Deleted" },
   ];
   const tasks = [
-    { id: 101, projectId: 15, status: "Normal", waitingOnUserId: 6 },
-    { id: 102, projectId: 15, status: "Archive" },
-    { id: 103, projectId: 15, status: "Deleted" },
-    { id: 104, projectId: 15, status: "Normal", parentTaskId: 101 },
+    { id: 101, projectId: 15, status: "Normal", waitingOnUserId: 6, archivedAt: null },
+    { id: 102, projectId: 15, status: "Archive", archivedAt: new Date("2026-11-30T12:00:00Z") },
+    { id: 103, projectId: 15, status: "Deleted", archivedAt: null },
+    { id: 104, projectId: 15, status: "Normal", parentTaskId: 101, archivedAt: null },
     { id: 201, projectId: 16, status: "Normal" },
     { id: 202, projectId: 16, status: "Archive" },
     { id: 301, projectId: 17, status: "Normal", waitingOnUserId: 6 },
@@ -68,8 +68,14 @@ function fixture({ admin = true } = {}) {
   const db = {
     project: {
       findUnique: async ({ where }) => projects.find((project) => matches(project, where)),
+      findUniqueOrThrow: async ({ where }) => {
+        const project = projects.find((row) => matches(row, where));
+        if (!project) throw Object.assign(new Error("Not found"), { code: "P2025" });
+        return project;
+      },
       update: async ({ where, data }) => Object.assign(projects.find((project) => matches(project, where)), data),
     },
+    $transaction: async (run) => run(db),
     task: {
       updateMany: updateMany(tasks),
       findMany: async ({ where }) => tasks.filter((task) => matches(task, where)),
@@ -102,12 +108,9 @@ function fixture({ admin = true } = {}) {
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({ ownerId: 6 }) },
     "@/utils/helperFunctions/helperFunctions": { getInboxTabs: (rows) => ({ data: [rows] }) },
     "@/utils/controllers/notifications/quietOwnerInbox": { markQuietAgentMentions: async (_db, _userId, rows) => rows },
-    "@/lib/planLimits": { isPlanLimitReachedError: () => false },
+    "@/lib/planLimits": { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false },
     "./isProjectAdmin": { default: async () => admin },
     "./getFirst": { default: async () => ({ status: 200, json: { id: 16 } }) },
-    "./boardQuota": {
-      updateProjectStatus: async (id, status) => db.project.update({ where: { id }, data: { status } }),
-    },
   };
   const inbox = loadModule("src/utils/controllers/notifications/getAll.ts", stubs);
   return {
@@ -180,13 +183,13 @@ test("synthetic waiting-on-you rows cannot leak from already-archived boards", a
   assert.deepEqual(ids(response.json.structuredData.data[0]), [101]);
 });
 
-test("restoring a board leaves its archived and deleted tickets unchanged", async () => {
+test("restoring a board restores board-archived tickets and leaves manually archived and deleted tickets unchanged", async () => {
   const f = fixture();
   assert.equal((await f.archive(15, 6)).status, 200);
   assert.equal((await f.archive(15, 6)).status, 200);
   assert.equal(f.projects[0].status, "Normal");
   assert.deepEqual(f.tasks.filter((task) => task.projectId === 15).map((task) => task.status), [
-    "Archive", "Archive", "Deleted", "Archive",
+    "Normal", "Archive", "Deleted", "Normal",
   ]);
   assert.deepEqual(ids(await f.inbox()), [201, 202]);
 });

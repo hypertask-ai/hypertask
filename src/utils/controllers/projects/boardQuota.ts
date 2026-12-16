@@ -16,6 +16,17 @@ export class BoardLimitReachedError extends Error {
   }
 }
 
+export class DeletedBoardError extends Error {
+  constructor() {
+    super("Deleted boards cannot be archived or restored.");
+    this.name = "DeletedBoardError";
+  }
+}
+
+export function isDeletedBoardError(error: unknown): error is DeletedBoardError {
+  return error instanceof DeletedBoardError || (error instanceof Error && error.name === "DeletedBoardError");
+}
+
 export function isOverFreeBoardLimit(
   ownedBoards: number,
   hasPaidPlan: boolean,
@@ -57,40 +68,50 @@ export async function assertBoardQuota(userId: number): Promise<void> {
   }
 }
 
+async function findLiveProject(tx: Prisma.TransactionClient, projectId: number) {
+  let project: { teamId: string | null; ownerId: number; status: Status } | null;
+  try {
+    project = await tx.project.findUniqueOrThrow({
+      where: { id: projectId },
+      select: { teamId: true, ownerId: true, status: true },
+    });
+  } catch (error) {
+    if ((error as { code?: unknown })?.code === "P2025") throw new DeletedBoardError();
+    throw error;
+  }
+  if (!project || project.status === Status.Deleted) throw new DeletedBoardError();
+  return project;
+}
+
 export async function updateProjectStatus(
   projectId: number,
   status: "Normal" | "Archive",
   context: PlanLimitContext,
+  options?: { archiveNotifications?: boolean; omitSelect?: boolean },
 ) {
-  if (status === "Archive") {
-    await prisma.task.updateMany({
-      where: { projectId, status: "Normal" },
-      data: { status: "Archive" },
-    });
-  }
-  if (status !== "Normal" || !(await isPlanLimitsEnabled(context.actorUserId))) {
-    return prisma.project.update({
-      where: { id: projectId },
-      data: { status },
-      select: { id: true, name: true, title: true, status: true },
-    });
-  }
+  const checkPlanLimits = status === "Normal" && (await isPlanLimitsEnabled(context.actorUserId));
 
   return prisma.$transaction(async (tx) => {
-    const destination = await tx.project.findUniqueOrThrow({
-      where: { id: projectId },
-      select: { teamId: true, ownerId: true },
-    });
-    const destinationScope = scopeForProject(destination);
-    if (await isFreeScope(destinationScope)) await lockPlanLimitScope(tx, destinationScope);
+    if (checkPlanLimits) {
+      const destination = await findLiveProject(tx, projectId);
+      const destinationScope = scopeForProject(destination);
+      if (await isFreeScope(destinationScope)) await lockPlanLimitScope(tx, destinationScope);
+    }
     await tx.$queryRaw(Prisma.sql`SELECT id FROM "Project" WHERE id = ${projectId} FOR UPDATE`);
-    const project = await tx.project.findUniqueOrThrow({
-      where: { id: projectId },
-      select: { teamId: true, ownerId: true, status: true },
-    });
-    if (project.status !== Status.Normal) {
-      const scope = scopeForProject(project);
-      await assertBoardRoom(tx, scope, 1, context);
+    const project = await findLiveProject(tx, projectId);
+    if (status === "Normal" && project.status !== Status.Normal && checkPlanLimits) {
+      await assertBoardRoom(tx, scopeForProject(project), 1, context);
+    }
+    if (options?.archiveNotifications) {
+      await tx.notification.updateMany({ where: { projectId }, data: { status: "Archive" } });
+    }
+    if (status === "Archive") {
+      await tx.task.updateMany({ where: { projectId, status: "Normal" }, data: { status: "Archive", archivedAt: null } });
+    } else if (project.status === Status.Archive) {
+      await tx.task.updateMany({ where: { projectId, status: "Archive", archivedAt: null }, data: { status: "Normal" } });
+    }
+    if (options?.omitSelect) {
+      return tx.project.update({ where: { id: projectId }, data: { status } });
     }
     return tx.project.update({
       where: { id: projectId },

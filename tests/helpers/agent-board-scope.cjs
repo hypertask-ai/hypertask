@@ -58,6 +58,11 @@ function fixture() {
       findMany: async (args = {}) => rows.filter(row => matches(row, args.where)).slice(0, args.take ?? rows.length).map(row => hydrate(row, args)),
       findFirst: async (args = {}) => hydrate(rows.find(row => matches(row, args.where)), args),
       findUnique: async (args = {}) => hydrate(rows.find(row => matches(row, args.where)), args),
+      findUniqueOrThrow: async (args = {}) => {
+        const row = rows.find(item => matches(item, args.where));
+        if (!row) throw Object.assign(new Error('Not found'), { code: 'P2025' });
+        return hydrate(row, args);
+      },
       count: async ({ where }) => rows.filter(row => matches(row, where)).length,
       updateMany: async ({ where, data }) => {
         const selected = rows.filter(row => matches(row, where));
@@ -82,6 +87,7 @@ function fixture() {
     label: model([], 'label'), customField: model([], 'customField'), aI_Custom_Instructions: model([], 'aI_Custom_Instructions'),
     userSetting: { findUnique: async () => null },
     $transaction: async run => run(prisma),
+    $queryRaw: async () => [],
   };
   const memberRows = (args = {}) => projects.flatMap(project => project.members.map(member => ({ ...member, projectId: project.id, project }))).filter(row => matches(row, args.where)).map(row => hydrate(row, args));
   prisma.member = {
