@@ -83,8 +83,8 @@ function compositionWorld(rows) {
 }
 test("inbox composition runs tasks, inboxZero users, agent and user lookups concurrently", async () => {
   const rows = [
-    { userId: 7, type: "Assigned", fromAgentId: "agent-1", fromUserId: null, taskId: 42, _count: { _all: 1 } },
-    { userId: 8, type: "Assigned", fromAgentId: null, fromUserId: 9, taskId: 42, _count: { _all: 1 } },
+    { userId: 7, type: "Mentioned", fromAgentId: "agent-1", fromUserId: null, taskId: 42, _count: { _all: 1 } },
+    { userId: 8, type: "Mentioned", fromAgentId: null, fromUserId: 9, taskId: 42, _count: { _all: 1 } },
   ];
   const w = compositionWorld(rows);
   const pending = w.GET({ nextUrl: { searchParams: new URLSearchParams("project_id=15") } });
