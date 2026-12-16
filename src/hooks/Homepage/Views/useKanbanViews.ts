@@ -69,7 +69,11 @@ import {
   isBuiltinView,
 } from "@/lib/constants/builtinViews";
 import { useRouter } from "next/navigation";
-import type { TableColumnSettings, TableSortLevel } from "@/lib/table-view/tableViewSettings";
+import {
+  mergeTableViewSettingsResponse,
+  type TableColumnSettings,
+  type TableSortLevel,
+} from "@/lib/table-view/tableViewSettings";
 import { reconcileActiveBoardQuery } from "@/lib/boardSync/reconcileActiveBoardQuery";
 
 let emptySectionMutationId = 0
@@ -116,7 +120,10 @@ const useKanbanViews = (project: IProject | null) => {
     setBoardLayout(savedBoardLayoutToClient(preference) ?? boardLayoutPreference);
   };
 
-  const cacheUpdateHandler = (response: any, updateType: IViewAPI) => {
+  const cacheUpdateHandler = (
+    response: any,
+    updateType: IViewAPI & { preserveTransientTableView?: boolean },
+  ) => {
     if (!project) return;
     const { allData, projectToUpdateIndex } = getProjectIdxAndAllData(
       project.id
@@ -152,13 +159,16 @@ const useKanbanViews = (project: IProject | null) => {
           : updateType.view?.slug
       );
     }
-    updateProjectView(projectToUpdateIndex, response.data);
+    const nextProjectView = updateType.preserveTransientTableView
+      ? mergeTableViewSettingsResponse(projectToUpdate.project_view, response.data)
+      : response.data;
+    updateProjectView(projectToUpdateIndex, nextProjectView);
   };
 
   const apiAndCacheHandler = async (
     apiURL: string,
     body: any,
-    updateType: IViewAPI
+    updateType: IViewAPI & { preserveTransientTableView?: boolean }
   ) => {
     const response = await postJsonWithResponse(apiURL, body);
     if (response.status !== 200) return;
@@ -431,7 +441,7 @@ const useKanbanViews = (project: IProject | null) => {
           viewId,
           updateMode: TABLE_SETTINGS_UPDATE_MODE,
           view_settings: viewSettings,
-        }, { call: "update" });
+        }, { call: "update", preserveTransientTableView: true });
       } catch (error) {
         notifyError(error, { action: "save-table-settings", fallback: "Table settings could not be saved" });
       }

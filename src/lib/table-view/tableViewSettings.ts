@@ -193,3 +193,72 @@ export const projectFromTableBoard = (board: TableBoard) => {
     },
   };
 };
+
+const TRANSIENT_TAB_VIEW_PREFIX = "tab-unsaved:";
+const TABLE_SETTING_FIELDS = [
+  "table_sort_column",
+  "table_sort_direction",
+  "table_sort_stack",
+  "table_columns",
+] as const;
+
+const pickTableSettings = (source: Record<string, any>): Record<string, any> => {
+  const picked: Record<string, any> = {};
+  for (const field of TABLE_SETTING_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(source, field)) picked[field] = source[field];
+  }
+  return picked;
+};
+
+export const mergeTableViewSettingsResponse = (
+  currentProjectView: Record<string, any> | null | undefined,
+  serverProjectView: Record<string, any>,
+): Record<string, any> => {
+  const row = currentProjectView?.user_project_views?.[0];
+  const transientView = row?.unsavedView;
+  const transientId = typeof transientView?.id === "string" && transientView.id.startsWith(TRANSIENT_TAB_VIEW_PREFIX)
+    ? transientView.id
+    : typeof row?.unsavedViewId === "string" && row.unsavedViewId.startsWith(TRANSIENT_TAB_VIEW_PREFIX)
+      ? row.unsavedViewId
+      : null;
+  if (!currentProjectView || !row || !transientView || !transientId) return serverProjectView;
+
+  const baseViewId = transientId.slice(TRANSIENT_TAB_VIEW_PREFIX.length);
+  const serverRow = serverProjectView?.user_project_views?.[0];
+  const serverViews = [
+    ...(Array.isArray(serverProjectView?.allViews) ? serverProjectView.allViews : []),
+    serverProjectView?.default_view,
+    serverRow?.appliedView,
+    serverRow?.unsavedView,
+  ].filter((view): view is Record<string, any> => Boolean(view) && typeof view === "object");
+  const sourceView = serverViews.find((view) => view.id === baseViewId)
+    ?? (baseViewId === "default"
+      ? serverProjectView?.default_view
+        ?? serverViews.find((view) => view.id === serverProjectView?.default_view_id)
+      : undefined);
+  if (!sourceView) return currentProjectView;
+
+  const patch = pickTableSettings(sourceView);
+  const patched = (view: Record<string, any>) => ({ ...view, ...patch });
+  const currentViews = currentProjectView.user_project_views;
+  const mergedRow = {
+    ...row,
+    appliedView: row.appliedView?.id === sourceView.id ? patched(row.appliedView) : row.appliedView,
+    unsavedView: { ...transientView, ...patch },
+  };
+
+  return {
+    ...currentProjectView,
+    ...(Array.isArray(currentProjectView.allViews)
+      ? {
+          allViews: currentProjectView.allViews.map((view: Record<string, any>) =>
+            view.id === sourceView.id ? patched(view) : view,
+          ),
+        }
+      : {}),
+    ...(currentProjectView.default_view?.id === sourceView.id
+      ? { default_view: patched(currentProjectView.default_view) }
+      : {}),
+    user_project_views: [mergedRow, ...currentViews.slice(1)],
+  };
+};
