@@ -123,15 +123,7 @@ async function getAgentDetails(
     );
   }
 
-  const [
-    lastPosted,
-    workingByAgent,
-    accessibleBoards,
-    allMemberships,
-    crossTeamEnabled,
-    storedRuntimeSnapshot,
-  ] =
-    await Promise.all([
+  const [lastPosted, workingByAgent, accessibleBoards, allMemberships, crossTeamEnabled, storedRuntimeSnapshot] = await Promise.all([
       prisma.comment.aggregate({
         where: {
           agentId: agent.id,
@@ -207,10 +199,7 @@ async function getAgentDetails(
     scopeLabel: runtimeSnapshot?.scopeLabel ?? null,
   });
   const processedReferences = runtimeSnapshot?.processedTickets ?? [];
-  const countsPromise: Promise<
-    [number | null, number, number, number, number, number | null]
-  > =
-    boardIds.length > 0
+  const countsPromise: Promise<[number | null, number, number, number, number, number | null]> = boardIds.length > 0
       ? Promise.all([
           sourceSections.length > 0
             ? prisma.task.count({
@@ -298,23 +287,9 @@ async function getAgentDetails(
       _count: { _all: true },
     })
       : Promise.resolve([]);
-  const [eligibleBoardRows, counts, grouped] = await Promise.all([
-    eligibleBoardRowsPromise,
-    countsPromise,
-    groupedPromise,
-  ]);
-  const [
-    sourceTotal,
-    assignedCount,
-    unownedCount,
-    specialistOwnedCount,
-    processedUnownedCount,
-    eligiblePool,
-  ] = counts;
+  const [eligibleBoardRows, [sourceTotal, assignedCount, unownedCount, specialistOwnedCount, processedUnownedCount, eligiblePool], grouped] = await Promise.all([eligibleBoardRowsPromise, countsPromise, groupedPromise]);
   const eligibleBoardIds = new Set(eligibleBoardRows.map((board) => board.id));
-  for (const row of grouped) {
-    eligibleBySection.set(`${row.projectId}:${row.section}`, row._count._all);
-  }
+  for (const row of grouped) eligibleBySection.set(`${row.projectId}:${row.section}`, row._count._all);
   const sourceBreakdown = sourceSections.map(({ boardId, section }) => ({
     boardId,
     section,
