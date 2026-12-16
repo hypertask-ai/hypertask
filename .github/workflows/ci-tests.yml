@@ -569,6 +569,10 @@ jobs:
             node scripts/check-no-raw-toast-error.mjs "$BASE_SHA" "$HEAD_SHA"
           }
 
+          lane_repeat_ui_patterns() {
+            node scripts/check-repeat-ui-patterns.mjs "$BASE_SHA" "$HEAD_SHA"
+          }
+
           lane_paid_api_cost_notes() {
             node .github/scripts/paid-api-cost-notes.mjs "$BASE_SHA" "$HEAD_SHA"
           }
@@ -607,6 +611,7 @@ jobs:
               run_lane guarded-writes
               run_lane flag-stubs
               run_lane no-raw-toast-error
+              run_lane repeat-ui-patterns
               run_lane assignee-agent-identity
               run_lane paid-api-cost-notes
               run_lane feature-map-change
