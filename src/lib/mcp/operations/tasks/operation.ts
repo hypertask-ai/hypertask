@@ -552,7 +552,7 @@ export async function GET(request: NextRequest) {
     })
     const accessibleProjectIds = accessibleProjects.map(p => p.id)
 
-    if (accessibleProjectIds.length === 0) {
+    if (!namedBoardId && accessibleProjectIds.length === 0) {
       return NextResponse.json({
         success: true,
         tasks: [],
@@ -723,7 +723,6 @@ export async function GET(request: NextRequest) {
     void prefetchedDoneTitles?.catch(() => undefined)
     const tasks = await prisma.task.findMany({
       where,
-      relationLoadStrategy: "join",
       select: {
         id: true,
         blockerCommentId: true,

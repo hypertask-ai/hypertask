@@ -12,7 +12,7 @@ function deferred() {
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-function mcpListFixture() {
+function mcpListFixture(projectRows = [{ id: 15 }]) {
   const projectFindMany = [];
   const taskFindMany = [];
   const events = [];
@@ -33,7 +33,7 @@ function mcpListFixture() {
     project: {
       findMany: async (args) => {
         projectFindMany.push(args);
-        return [{ id: 15 }];
+        return projectRows;
       },
     },
     task: {
@@ -125,21 +125,22 @@ function resolveFixture() {
 }
 
 function detailFixture() {
-  const findFirstGate = deferred();
-  const aliasGate = deferred();
   const findFirstCalls = [];
   const aliasFindUniqueCalls = [];
+  let liveTask = null;
+  let aliasResult = null;
+  let followUpTask = null;
   const prisma = {
     task: {
       findFirst: async (args) => {
         findFirstCalls.push(args);
-        return findFirstGate.promise;
+        return findFirstCalls.length === 1 ? liveTask : followUpTask;
       },
     },
     taskNumberAlias: {
       findUnique: async (args) => {
         aliasFindUniqueCalls.push(args);
-        return aliasGate.promise;
+        return aliasResult;
       },
     },
   };
@@ -172,15 +173,22 @@ function detailFixture() {
       publicWaitingAgent: (agent) => agent,
     },
   });
-  return { detail, findFirstCalls, aliasFindUniqueCalls, findFirstGate, aliasGate };
+  return {
+    detail,
+    findFirstCalls,
+    aliasFindUniqueCalls,
+    setLiveTask: (value) => { liveTask = value; },
+    setAliasResult: (value) => { aliasResult = value; },
+    setFollowUpTask: (value) => { followUpTask = value; },
+  };
 }
 
-test("MCP task list narrows named board lookup, joins the task list, and prefetches done titles", async () => {
+test("MCP task list narrows named board lookup, uses default task relation loading, and prefetches done titles", async () => {
   const f = mcpListFixture();
   const pending = f.operation.GET({ nextUrl: { searchParams: new URLSearchParams({ project_id: "15" }) } });
   for (let i = 0; i < 20 && !(f.events.includes("findMany:start") && f.events.includes("done:start")); i += 1) await settle();
   assert.equal(f.projectFindMany[0].where.id, 15);
-  assert.equal(f.taskFindMany[0].relationLoadStrategy, "join");
+  assert.equal(f.taskFindMany[0].relationLoadStrategy, undefined);
   assert.ok(f.events.includes("findMany:start"));
   assert.ok(f.events.includes("done:start"));
   assert.ok(!f.events.includes("findMany:end"));
@@ -205,15 +213,29 @@ test("task alias lookups in resolveTask join the task relation", async () => {
   for (const args of f.taskNumberAliasFindMany) assert.equal(args.relationLoadStrategy, "join");
 });
 
-test("findTaskNumberAlias overlaps live and alias reads, joins the alias task, and skips the follow-up read when a live task exists", async () => {
-  const f = detailFixture();
-  const pending = f.detail.findTaskNumberAlias({ projectId: 15, uniqueIndex: 7 }, 6);
-  for (let i = 0; i < 20 && f.aliasFindUniqueCalls.length === 0; i += 1) await settle();
-  assert.equal(f.findFirstCalls.length, 1);
-  assert.equal(f.aliasFindUniqueCalls.length, 1);
-  assert.equal(f.aliasFindUniqueCalls[0].relationLoadStrategy, "join");
-  f.findFirstGate.resolve({ id: 1 });
-  f.aliasGate.resolve({ task: { id: 42, projectId: 20, uniqueIndex: 8 } });
-  assert.equal(await pending, null);
-  assert.equal(f.findFirstCalls.length, 1);
+test("findTaskNumberAlias checks the live task before the alias, joins the alias task, and resolves moved tasks", async () => {
+  const live = detailFixture();
+  live.setLiveTask({ id: 1 });
+  assert.equal(await live.detail.findTaskNumberAlias({ projectId: 15, uniqueIndex: 7 }, 6), null);
+  assert.equal(live.findFirstCalls.length, 1);
+  assert.equal(live.aliasFindUniqueCalls.length, 0);
+
+  const moved = detailFixture();
+  moved.setAliasResult({ task: { id: 42, projectId: 20, uniqueIndex: 8 } });
+  moved.setFollowUpTask({ projectId: 20, uniqueIndex: 8 });
+  assert.deepEqual(
+    await moved.detail.findTaskNumberAlias({ projectId: 15, uniqueIndex: 7 }, 6),
+    { projectId: 20, uniqueIndex: 8 },
+  );
+  assert.equal(moved.findFirstCalls.length, 2);
+  assert.equal(moved.aliasFindUniqueCalls.length, 1);
+  assert.equal(moved.aliasFindUniqueCalls[0].relationLoadStrategy, "join");
+});
+
+test("MCP task list returns 403 when a named board is not accessible", async () => {
+  const f = mcpListFixture([]);
+  const response = await f.operation.GET({ nextUrl: { searchParams: new URLSearchParams({ project_id: "999" }) } });
+  assert.equal(response.status, 403);
+  assert.equal(response.body.error, "Project not found or access denied");
+  assert.equal(f.taskFindMany.length, 0);
 });

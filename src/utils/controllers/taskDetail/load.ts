@@ -176,20 +176,18 @@ export function taskWhere(
 }
 
 export async function findTaskNumberAlias(slug: TaskDetailSlug, userId: number) {
-  const [liveTask, alias] = await Promise.all([
-    prisma.task.findFirst({
-      where: { ...slug, status: { not: Status.Deleted } },
-      select: { id: true },
-    }),
-    prisma.taskNumberAlias?.findUnique
-      ? prisma.taskNumberAlias.findUnique({
-          where: { projectId_uniqueIndex: slug },
-          select: { task: { select: { id: true, projectId: true, uniqueIndex: true } } },
-          relationLoadStrategy: "join",
-        })
-      : Promise.resolve(null),
-  ]);
-  if (liveTask || !alias) return null;
+  const liveTask = await prisma.task.findFirst({
+    where: { ...slug, status: { not: Status.Deleted } },
+    select: { id: true },
+  });
+  if (liveTask) return null;
+
+  const alias = await prisma.taskNumberAlias.findUnique({
+    where: { projectId_uniqueIndex: slug },
+    relationLoadStrategy: "join",
+    select: { task: { select: { id: true, projectId: true, uniqueIndex: true } } },
+  });
+  if (!alias) return null;
 
   return prisma.task.findFirst({
     where: { ...taskWhere(alias.task, userId), id: alias.task.id },
