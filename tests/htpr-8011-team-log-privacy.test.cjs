@@ -22,9 +22,9 @@ for (const hasCustomer of [true, false]) {
     const response = await getAllTeamsMinimal(42);
     assert.deepEqual(response, { status: 200, json: [...owned, ...joined] });
     assert.deepEqual(calls, [
-      { where: { id: 42 } },
+      { where: { id: 42 }, select: { accountId: true } },
+      { where: { userId: 42 }, include: { team: true }, relationLoadStrategy: "join" },
       { where: { googleAccountId: "account-42" } },
-      { where: { userId: 42 }, include: { team: true } },
     ]);
     const output = log.mock.calls.map(({ arguments: args }) => args);
     assert.doesNotMatch(inspect(output), /cus_|Private owned title|Private joined title/);

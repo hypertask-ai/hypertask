@@ -4,12 +4,14 @@ import { useChatShortcuts } from "@/hooks/MultiPages/AIChat/useChatShortcuts";
 import { chatShortcutHint } from "@/lib/aiChat/chatShortcuts";
 import OptionPickerModal from "@/components/Modals/OptionPicker";
 import { HTPR_7766_CHAT_SHORTCUTS_FLAG } from "@/lib/flags/definitions/htpr-7766-chat-shortcuts";
+import { HTPR_9302_PHONE_CHAT_DRAWER_FLAG } from "@/lib/flags/definitions/htpr-9302-phone-chat-drawer";
 import { AI_Tiptap_Container } from "@/components/AI_CHAT/AI_Tiptap_Container";
 import { MessageList } from "@/components/AI_CHAT/MessageList";
 import { WelcomeScreen } from "@/components/AI_CHAT/WelcomeScreen";
 import { useGetAllTeamsMinimal } from "@/hooks/MultiPages/useGetAllTeamsMinimal";
 import { useFlag } from "@/hooks/useFlag";
 import { useAiChatContext, type ChatContextType } from "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context";
+import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import {
   buildFullScreenChatPath,
   FULL_SCREEN_CHAT_RETURN_PARAM,
@@ -33,14 +35,16 @@ import formatDateDifference from "@/utils/generateTime";
 import {
   Check,
   ChevronDown,
+  History,
   Minimize2,
   Pin,
   Search,
   SquarePen,
   Trash2,
+  X,
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   FULL_SCREEN_CHAT_RAIL_MIN_PX,
@@ -122,12 +126,12 @@ function FullScreenChatRailResizeHandle() {
       />
       <span
         className={cn(
-          "border pointer-events-none absolute left-1/2 top-1/2 h-6 w-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full",
+          "border pointer-events-none absolute left-1/2 top-1/2 h-6 w-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full [.ht-square-corners_&]:rounded-[4px]",
           !isDragging && "transition-all duration-150",
           isDragging
             ? "scale-110 bg-hypertasks-header-blue"
             : isHovered
-              ? "bg-[#666666]"
+              ? "bg-text-light-gray"
               : "border-white/20 bg-transparent"
         )}
       />
@@ -389,6 +393,15 @@ export default function Chat({ initialSessionId }: ChatProps) {
       ? fullScreenChatScopeState
       : null;
   const railWidthPx = railWidthState as number;
+  const phoneChatDrawer = useFlag(HTPR_9302_PHONE_CHAT_DRAWER_FLAG);
+  const isMbl = useContext(MobileViewContext);
+  const [phoneRailOpen, setPhoneRailOpen] = useState(false);
+  const historyTriggerRef = useRef<HTMLButtonElement>(null), wasPhoneRailOpen = useRef(false);
+  const phoneRailDialogOpen = phoneChatDrawer && isMbl && phoneRailOpen;
+  useEffect(() => {
+    if (phoneRailDialogOpen) wasPhoneRailOpen.current = true;
+    else if (wasPhoneRailOpen.current) { wasPhoneRailOpen.current = false; historyTriggerRef.current?.focus(); }
+  }, [phoneRailDialogOpen]);
   const [searchQuery, setSearchQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const [searchIndex, setSearchIndex] = useState(0);
@@ -562,6 +575,7 @@ export default function Chat({ initialSessionId }: ChatProps) {
               onClick={() => {
                 selectSession(session.id);
                 router.replace(buildFullScreenChatPath(returnPath, session.id));
+                if (phoneChatDrawer && isMbl) setPhoneRailOpen(false);
               }}
               className={`flex min-w-0 flex-1 items-center gap-3 text-left text-content h-[29px] px-1`}
             >
@@ -645,14 +659,20 @@ export default function Chat({ initialSessionId }: ChatProps) {
           editor={editor}
         />
       )}
-      <aside
-        className="relative hidden h-full shrink-0 flex-col border-r border-light-black-border-1 bg-modalBackground md:flex"
-        style={{ width: clampFullScreenChatRailWidth(railWidthPx) }}
+      {phoneChatDrawer && isMbl && phoneRailOpen && (
+        <div aria-hidden="true" className="fixed inset-0 z-popup bg-black/40" onPointerDown={() => setPhoneRailOpen(false)} />
+      )}
+      <aside id={phoneChatDrawer && isMbl && phoneRailOpen ? "ai-chat-phone-history" : undefined} role={phoneChatDrawer && isMbl && phoneRailOpen ? "dialog" : undefined} aria-modal={phoneChatDrawer && isMbl && phoneRailOpen ? true : undefined} aria-label={phoneChatDrawer && isMbl && phoneRailOpen ? "Past chats" : undefined}
+        className={phoneChatDrawer && isMbl && phoneRailOpen
+          ? "fixed inset-y-0 left-0 z-popup flex h-full w-[min(20rem,85vw)] shrink-0 flex-col border-r border-light-black-border-1 bg-modalBackground pt-[max(0.25rem,env(safe-area-inset-top))] pb-[max(0.25rem,env(safe-area-inset-bottom))] pl-[max(0.25rem,env(safe-area-inset-left))] shadow-[0_8px_30px_rgba(0,0,0,0.45)]"
+          : "relative hidden h-full shrink-0 flex-col border-r border-light-black-border-1 bg-modalBackground md:flex"}
+        style={phoneChatDrawer && isMbl && phoneRailOpen ? undefined : { width: clampFullScreenChatRailWidth(railWidthPx) }}
       >
+        {phoneChatDrawer && isMbl && <div className="flex justify-end px-1 pt-1"><button type="button" aria-label="Close past chats" onClick={() => setPhoneRailOpen(false)} className="flex h-11 w-11 touch-manipulation items-center justify-center rounded-[4px] text-icon-dark-gray transition-colors hover:bg-hover-active hover:text-white-black"><X size={16} strokeWidth={1.75} aria-hidden /></button></div>}
         <div className="p-3">
           <button
             type="button"
-            onClick={handleStartNewSession}
+            onClick={phoneChatDrawer && isMbl ? () => { setPhoneRailOpen(false); handleStartNewSession(); } : handleStartNewSession}
             title={shortcuts.enabled ? chatShortcutHint("new") : undefined}
             className={`flex w-full items-center gap-2 rounded-[4px] bg-kanban-active-cardbg px-3 py-2 text-left text-content transition-colors hover:bg-hover-active`}
           >
@@ -739,6 +759,12 @@ export default function Chat({ initialSessionId }: ChatProps) {
             <h1 className="truncate text-content font-medium">
               {currentSession?.title ?? "AI Chat"}
             </h1>
+            {phoneChatDrawer && isMbl && (
+              <button type="button" ref={historyTriggerRef} onClick={() => setPhoneRailOpen((open) => !open)} aria-label="Chat history" aria-expanded={phoneRailOpen} aria-controls="ai-chat-phone-history"
+                className="flex h-11 w-11 touch-manipulation items-center justify-center rounded-[4px] text-icon-dark-gray transition-colors hover:bg-hover-active hover:text-white-black">
+                <History size={20} strokeWidth={1.75} />
+              </button>
+            )}
           </div>
           <button
             type="button"

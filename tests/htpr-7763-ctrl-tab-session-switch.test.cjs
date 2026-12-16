@@ -76,6 +76,7 @@ function chat({ shared = false, paging = true, width = 1440, current = "today", 
       return [activeSlots[index], next => { activeSlots[index] = typeof next === "function" ? next(activeSlots[index]) : next; }];
     },
     useEffect: (callback, deps) => { effects.push({ callback, deps }); },
+    useContext: () => false,
   };
   const context = {
     activeSession: current,
@@ -105,6 +106,8 @@ function chat({ shared = false, paging = true, width = 1440, current = "today", 
     "@/lib/aiChat/chatShortcuts": { chatShortcutHint: () => "" },
     "@/components/Modals/OptionPicker": { default: "OptionPicker" },
     "@/lib/flags/definitions/htpr-7766-chat-shortcuts": { HTPR_7766_CHAT_SHORTCUTS_FLAG: "htpr-7766-chat-shortcuts" },
+    "@/lib/flags/definitions/htpr-9302-phone-chat-drawer": { HTPR_9302_PHONE_CHAT_DRAWER_FLAG: "htpr-9302-phone-chat-drawer" },
+    "@/lib/contexts/mobileContext": { MobileViewContext: {} },
     "@/components/AI_CHAT/AI_Tiptap_Container": { AI_Tiptap_Container: "Composer" },
     "@/components/AI_CHAT/MessageList": { MessageList: "MessageList" },
     "@/components/AI_CHAT/WelcomeScreen": { WelcomeScreen: "WelcomeScreen" },
@@ -124,7 +127,7 @@ function chat({ shared = false, paging = true, width = 1440, current = "today", 
     "@/utils/aiChat/sortBoardsByRecent": { sortBoardsByRecent: teams => teams },
     "@/utils/undoActions/helperFuncs": { cn: (...values) => values.filter(Boolean).join(" ") },
     "@/utils/generateTime": { default: () => "" },
-    "lucide-react": Object.fromEntries(["Check", "ChevronDown", "Minimize2", "Pin", "Search", "Sparkles", "SquarePen", "Trash2"].map(name => [name, name])),
+    "lucide-react": Object.fromEntries(["Check", "ChevronDown", "History", "Minimize2", "Pin", "Search", "Sparkles", "SquarePen", "Trash2"].map(name => [name, name])),
     "next/navigation": { useRouter: () => router, useSearchParams: () => new URLSearchParams("return_to=%2Fmy-tasks") },
   });
   const componentSlots = new Map();

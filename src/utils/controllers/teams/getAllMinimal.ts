@@ -14,33 +14,36 @@ const getAllTeamsMinimal = async (userId:number) => {
                     json:[]
                 })
             }
-            const owner = await prisma.user.findUnique({where:{id:userId}})
+            const ownerPromise = prisma.user.findUnique({where:{id:userId}, select:{accountId:true}})
+            const participatingPromise = prisma.member_Team.findMany({
+                where: {
+                    userId: parseInt(userId.toString()),
+                },
+                include: {
+                    team: true
+                },
+                relationLoadStrategy: "join"
+            })
+            void participatingPromise.catch(() => undefined)
+            const owner = await ownerPromise
             if (!owner) {
                 return ({
                     status:400,
                     json:[]
                 })
             }
-
-            const owned_teams = await prisma.team.findMany({
-                where:{
-                    googleAccountId:owner.accountId??"",
-                },
-               
-            })
+            const [owned_teams, participating_teams] = await Promise.all([
+                prisma.team.findMany({
+                    where:{
+                        googleAccountId:owner.accountId??"",
+                    },
+                }),
+                participatingPromise
+            ])
             console.log("🚀 ~ getAllTeamsMinimal ~ owned_teams:", owned_teams.map(team => ({
                 teamId: team.id,
                 hasCustomer: Boolean(team.stripe_customer_id)
             })))
-            const participating_teams = await prisma.member_Team.findMany({
-                
-                where: {
-                    userId: parseInt(userId.toString()),
-                },
-                include:{
-                    team:true
-                }
-            })
             console.log("🚀 ~ getAllTeamsMinimal ~ participating_teams:", participating_teams.map(({ team }) => ({
                 teamId: team.id,
                 hasCustomer: Boolean(team.stripe_customer_id)

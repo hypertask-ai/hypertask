@@ -57,6 +57,7 @@
 - `ai-chat-one-composer` Full-screen, sidebar and floating chat share one text box. The plus menu and microphone sit inside it with Send. The board picker and model picker sit below (flag retired; always on).
 - `evlog-chat-log` With `htpr-8863-evlog-chat-log` on, each AI chat request writes one structured log line: model, outcome, duration, and on a failure the reason and the next step. The reply does not wait on that line.
 - `ai-chat-header-menus` With `htpr-8956-ai-chat-header-menus` on, the header title and chevron are one Chat history button. History is searchable and grouped. The overflow menu lists Pin chat open and Keep chat closed on their own lines.
+- `phone-chat-drawer` With `htpr-9302-phone-chat-drawer` on, a phone chat header button opens past chats in a side drawer instead of a dropdown. Tapping a chat switches and closes it. Desktop stays unchanged.
 - `sidebar-sections` The full-screen rail sections Pinned, Today, Previous 7 days and Older collapse from their headers, and a pinned chat keeps a pin mark.
 - `thinking-effort` With `htpr-9004-thinking-effort` on, the model selector adds a Thinking switch and an effort of Low, Medium or High. Thinking starts off.
 - `calm-model-picker` With `htpr-8957-calm-model-picker` on (Owner + QA), the model menu is one flat list: Auto on top, then every model with its provider and price on the right, then effort. Off keeps the nested menu.
@@ -283,6 +284,10 @@ With `htpr-8863-evlog-chat-log` on, send a chat message. After the turn, one str
 ### Header menus
 
 With `htpr-8956-ai-chat-header-menus` on, open the docked chat. The title and chevron are one button, Chat history. It opens a searchable list grouped into Today, Previous 7 days and Older. On the desktop sidebar the separate history clock is gone, because that title button opens history. The three-dot menu is one line per item, including Pin chat open and, when the keep-closed switch exists, Keep chat closed. Pin chat open and Keep chat closed still change the same saved open state. Off restores the previous header.
+
+### Phone chat drawer
+
+With `htpr-9302-phone-chat-drawer` on, open AI chat on a phone from `src/components/AI_CHAT/ChatHeader.tsx` or `/chat` in `src/app/chat/Chat.tsx`. The history button opens a side drawer listing past chats by title, reusing the desktop list. Tapping a chat switches to it and closes the drawer. The backdrop closes it. Desktop stays unchanged, and Off keeps the old dropdown on the docked header and no rail on phone `/chat`.
 
 ### Collapsible rail sections
 

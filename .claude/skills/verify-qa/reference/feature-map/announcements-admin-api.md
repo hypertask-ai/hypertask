@@ -3,6 +3,7 @@
 ## Sub-features
 
 - `announcements-admin-api` Announcements admin API.
+- `latest-updates-week` With `htpr-9064-latest-updates-week` on (Owner + QA), Latest Updates reaches back seven days, groups notes under day headings, and shows the last notes job run in the panel footer. Off keeps the newest 15 notes in one flat list with no footer line. It lives in `src/components/sidebars/Announcements/index.tsx`, `src/utils/controllers/users/getAnnouncements.ts`, `src/lib/rocketDigest/panel.ts` and `src/app/api/users/announcements/getLastDigestRun/route.ts`.
 
 ## How to get to it (user POV)
 
