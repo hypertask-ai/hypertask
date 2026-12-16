@@ -31,7 +31,7 @@ const markers = comments => (comments ?? []).filter(comment => login(comment.use
 });
 const markerBody = ({ sha, pushed, note }) => `<!-- review-fix:v1 ${JSON.stringify({ sha, pushed })} -->\nReview fix on ${sha.slice(0, 7)}: ${note}`;
 const redReview = ({ reviews = [], reviewComments = [], head }) =>
-  reviews.some(review => review.commit_id === head && String(review.state ?? '').toUpperCase() === 'CHANGES_REQUESTED')
+  reviews.some(review => review.commit_id === head && FINDING_AUTHORS.has(login(review.user)) && String(review.state ?? '').toUpperCase() === 'CHANGES_REQUESTED')
   || reviewComments.some(comment => comment.commit_id === head && comment.line != null && !comment.in_reply_to_id
     && FINDING_AUTHORS.has(login(comment.user)) && /\bP[01]\b/.test(String(comment.body ?? '')));
 
@@ -55,8 +55,9 @@ function findingsText({ pr, statuses = [], comments = [], reviews = [], reviewCo
   const parts = [
     ...statuses.filter(status => RED_CONTEXTS.includes(status.context) && ['failure', 'error'].includes(status.state))
       .map(status => `## Status ${status.context}: ${status.state}\n${status.description ?? ''}`),
-    ...reviews.filter(review => review.commit_id === head && FINDING_AUTHORS.has(login(review.user)) && String(review.body ?? '').trim())
-      .map(review => `## Review by ${login(review.user)}\n${review.body}`),
+    ...reviews.filter(review => review.commit_id === head && FINDING_AUTHORS.has(login(review.user))
+      && (String(review.state ?? '').toUpperCase() === 'CHANGES_REQUESTED' || String(review.body ?? '').trim()))
+      .map(review => `## Review by ${login(review.user)}\n${review.body ?? ''}`),
     ...reviewComments.filter(comment => comment.commit_id === head && comment.line != null && !comment.in_reply_to_id && FINDING_AUTHORS.has(login(comment.user)))
       .map(comment => `## ${comment.path}:${comment.line} (${login(comment.user)})\n${comment.body}`),
     ...[...comments].reverse().filter(comment => FINDING_AUTHORS.has(login(comment.user))
@@ -96,9 +97,22 @@ async function pick({ github, context, core, single = '' }) {
     const [statuses, comments, reviews, reviewComments] = await reads(github, owner, repo, pr.number, pr.head.sha);
     const reason = eligible({ pr, statuses, comments, reviews, reviewComments, repo: full });
     core?.info?.(`#${pr.number} ${pr.head.sha.slice(0, 7)}: ${reason || 'picked'}`);
-    if (!reason) picked.push({ number: pr.number, sha: pr.head.sha, branch: pr.head.ref });
+    if (!reason) picked.push({ number: pr.number, sha: pr.head.sha, branch: pr.head.ref, repo: pr.head.repo.full_name });
   }
   return picked;
+}
+
+async function recheck({ github, context, number, sha, branch = '', repo = '' }) {
+  const { owner, repo: name } = context.repo;
+  const full = `${owner}/${name}`;
+  if (repo && repo !== full) return { ok: false, reason: 'head is outside this repository' };
+  const { data: pr } = await github.rest.pulls.get({ owner, repo: name, pull_number: number });
+  if (pr.head?.sha !== sha) return { ok: false, reason: 'head changed' };
+  if (branch && pr.head?.ref !== branch) return { ok: false, reason: 'branch changed' };
+  if (pr.head?.repo?.full_name !== full) return { ok: false, reason: 'head is outside this repository' };
+  const [statuses, comments, reviews, reviewComments] = await reads(github, owner, name, number, pr.head.sha);
+  const reason = eligible({ pr, statuses, comments, reviews, reviewComments, repo: full });
+  return reason ? { ok: false, reason } : { ok: true, reason: '' };
 }
 
 async function collect({ github, context, number }) {
@@ -108,12 +122,12 @@ async function collect({ github, context, number }) {
   return { pr, findings: findingsText({ pr, statuses, comments, reviews, reviewComments }) };
 }
 
-function git(args, env = process.env) {
-  return execFileSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], { encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 });
+function git(args, env = process.env, repoDir = env.REPO_DIR ? path.resolve(env.REPO_DIR) : process.cwd()) {
+  return execFileSync('git', ['-C', repoDir, '-c', 'core.hooksPath=/dev/null', ...args], { encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 });
 }
 
-function changedFiles() {
-  const parts = git(['status', '--porcelain', '-z', '--untracked-files=all']).split('\0').filter(Boolean);
+function changedFiles(env = process.env, repoDir = env.REPO_DIR ? path.resolve(env.REPO_DIR) : process.cwd()) {
+  const parts = git(['status', '--porcelain', '-z', '--untracked-files=all'], env, repoDir).split('\0').filter(Boolean);
   const files = [];
   for (let index = 0; index < parts.length; index += 1) {
     files.push(parts[index].slice(3));
@@ -123,41 +137,42 @@ function changedFiles() {
 }
 
 function push(env = process.env) {
+  const repoDir = path.resolve(env.REPO_DIR || process.cwd());
   const answerFile = path.join(env.RUNNER_TEMP || os.tmpdir(), 'review-fix-answer.txt');
-  const answerSource = path.join(process.cwd(), '.review-fix', 'answer.md');
+  const answerSource = path.join(repoDir, '.review-fix', 'answer.md');
   const answer = fs.existsSync(answerSource) ? fs.readFileSync(answerSource, 'utf8').slice(0, 3000) : '';
-  fs.rmSync(path.join(process.cwd(), '.review-fix'), { recursive: true, force: true });
+  fs.rmSync(path.join(repoDir, '.review-fix'), { recursive: true, force: true });
   fs.writeFileSync(answerFile, answer);
   const finish = (pushed, note) => {
     if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, `pushed=${pushed}\nnote=${note}\n`);
     return { pushed, note };
   };
-  const files = changedFiles();
+  const files = changedFiles(env, repoDir);
   if (!files.length) return finish(false, 'no change made');
   const blocked = blockedPaths(files);
   if (blocked.length) return finish(false, `refused: ${blocked[0]} is protected`);
   const secret = env.CLAUDE_CODE_OAUTH_TOKEN;
   const leaks = secret && files.some(file => {
-    try { return fs.readFileSync(file, 'utf8').includes(secret); } catch { return false; }
+    try { return fs.readFileSync(path.join(repoDir, file), 'utf8').includes(secret); } catch { return false; }
   });
   if (leaks) return finish(false, 'refused: secret appeared in the change');
   if (!env.PUSH_TOKEN) throw new Error('AUTOMERGE_TOKEN is missing');
   if (!/^[A-Za-z0-9._/-]+$/.test(env.BRANCH ?? '') || !/^[0-9a-f]{40}$/.test(env.EXPECTED_SHA ?? '') || !/^[\w.-]+\/[\w.-]+$/.test(env.GITHUB_REPOSITORY ?? '')) {
     throw new Error('push target is invalid');
   }
-  git(['add', '-A']);
+  git(['add', '-A'], env, repoDir);
   git(['-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com', 'commit', '-q',
-    '-m', `Fix review findings on ${env.EXPECTED_SHA.slice(0, 7)}`, '-m', 'Co-Authored-By: Claude Sonnet <noreply@anthropic.com>']);
+    '-m', `Fix review findings on ${env.EXPECTED_SHA.slice(0, 7)}`, '-m', 'Co-Authored-By: Claude Sonnet <noreply@anthropic.com>'], env, repoDir);
   const auth = Buffer.from(`x-access-token:${env.PUSH_TOKEN}`).toString('base64');
   git(['push', `--force-with-lease=refs/heads/${env.BRANCH}:${env.EXPECTED_SHA}`, `https://github.com/${env.GITHUB_REPOSITORY}.git`, `HEAD:refs/heads/${env.BRANCH}`], {
     ...env,
     GIT_CONFIG_COUNT: '1',
     GIT_CONFIG_KEY_0: 'http.https://github.com/.extraheader',
     GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${auth}`,
-  });
+  }, repoDir);
   return finish(true, 'pushed a fix commit');
 }
 
 if (require.main === module && process.argv[2] === 'push') console.log(JSON.stringify(push()));
 
-module.exports = { MAX_FIXES, OFF_LABEL, RED_CONTEXTS, blockedPaths, markers, markerBody, eligible, findingsText, triggerNumber, pick, collect, changedFiles, push };
+module.exports = { MAX_FIXES, OFF_LABEL, RED_CONTEXTS, FINDING_AUTHORS, blockedPaths, markers, markerBody, eligible, findingsText, triggerNumber, pick, recheck, collect, changedFiles, push };
