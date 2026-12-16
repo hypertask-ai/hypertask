@@ -69,7 +69,7 @@ const identityKey = ({ userId, isGuest }: AnalyticsIdentity) =>
 const recordsSessions = (identity: AnalyticsIdentity, persistence: TrackingPersistence) =>
   identity.isGuest && persistence !== "memory";
 
-const replayAttachments = new WeakMap<PostHogInterface, Promise<void>>();
+const replayAttachments = new WeakMap<PostHogInterface, Promise<void> | null>();
 
 const hasAttachedSessionReplay = (posthog: PostHogInterface) =>
   Boolean(Reflect.get(posthog, "sessionRecording"));
@@ -105,7 +105,7 @@ const ensureSessionReplayExtensions = (posthog: PostHogInterface) => {
   const pending = replayAttachments.get(posthog);
   if (pending) return pending;
   const attaching = attachSessionReplayExtensions(posthog).catch((error) => {
-    replayAttachments.delete(posthog);
+    replayAttachments.set(posthog, null);
     throw error;
   });
   replayAttachments.set(posthog, attaching);
