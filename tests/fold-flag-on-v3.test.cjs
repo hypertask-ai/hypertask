@@ -127,11 +127,11 @@ test("rule G folds useFlag over a conditional key without putting the hook behin
   missing(second, ["HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG", "htpr-9819-board-link-auto-switch"]);
   present(second, ["useFlag(HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG)", "!ticketRoute"]);
   assert.doesNotMatch(second, /useFlag\([^)]*\?/);
-  assert.match(second, /const autoSwitched = \(!ticketRoute \|\| useFlag\(HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG\)\) &&/);
+  assert.match(second, /const autoSwitched = \(useFlag\(HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG\) \|\| !ticketRoute\) &&/);
   const first = await fold(file, HOOK_TERNARY, "HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG", "htpr-9621-auto-switch-account");
   missing(first, ["HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG", "htpr-9621-auto-switch-account"]);
   assert.doesNotMatch(first, /useFlag\([^)]*\?/);
-  assert.match(first, /const autoSwitched = \(ticketRoute \|\| useFlag\(HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG\)\) &&/);
+  assert.match(first, /const autoSwitched = \(useFlag\(HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG\) \|\| ticketRoute\) &&/);
 });
 
 test("rule H folds a ternary flag const read by isFeatureEnabled and drops the declaration", async () => {
