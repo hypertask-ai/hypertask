@@ -9,6 +9,7 @@ import {
   HYPERTASKS_S3_BUCKET,
 } from "@/lib/storage/hypertasksS3";
 import { TASK_ATTACHMENT_PREFIX } from "@/lib/storage/uploadTaskAttachmentToS3";
+import { heicPreviewUrl } from "@/lib/media/heicPreview";
 import type { TaskAttachmentLinkReceipt } from "@/lib/storage/uploadGrant";
 
 export class TaskAttachmentLinkError extends Error {
@@ -215,9 +216,9 @@ export async function discardUnlinkedTaskAttachment(key: string, matchStorageAli
       if (linked) return false;
 
       try {
-        await getHypertasksS3Client()
-          .deleteObject({ Bucket: HYPERTASKS_S3_BUCKET, Key: key })
-          .promise();
+        for (const target of [key, heicPreviewUrl(key, null, key)]) {
+          if (target) await getHypertasksS3Client().deleteObject({ Bucket: HYPERTASKS_S3_BUCKET, Key: target }).promise();
+        }
       } catch {
         throw new TaskAttachmentLinkError("Could not discard attachment", 502);
       }

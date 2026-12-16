@@ -574,6 +574,12 @@ test("connection-only sessions close after the subscription grace period", () =>
     clearTimer: timers.clearTimer,
     setTimer: timers.setTimer,
   });
+  assert.equal(timers.pendingCount(), 0);
+  listeners.get("connected")();
+  assert.equal(timers.pendingCount(), 1);
+  listeners.get("disconnected")();
+  assert.equal(timers.pendingCount(), 0);
+  listeners.get("connected")();
   timers.flush();
 
   assert.deepEqual(calls, [
@@ -591,12 +597,20 @@ test("successfully subscribed human sessions remain connected", () => {
   );
   const timers = fakeTimers();
   let disconnects = 0;
+  const listeners = new Map();
   const client = {
     allChannels: () => [
       { name: "private-user-6", subscribed: true },
       { name: "private-project-15", subscribed: false },
     ],
-    connection: { bind() {}, unbind() {} },
+    connection: {
+      bind(name, callback) {
+        listeners.set(name, callback);
+      },
+      unbind(name, callback) {
+        if (listeners.get(name) === callback) listeners.delete(name);
+      },
+    },
     disconnect() {
       disconnects += 1;
     },
@@ -608,6 +622,7 @@ test("successfully subscribed human sessions remain connected", () => {
     clearTimer: timers.clearTimer,
     setTimer: timers.setTimer,
   });
+  listeners.get("connected")();
   timers.flush();
 
   assert.equal(disconnects, 0);
@@ -798,4 +813,145 @@ test("pagehide releases the connection immediately", () => {
   pageTarget.dispatch("pagehide");
   pageTarget.dispatch("pageshow");
   assert.deepEqual(calls, ["disconnect", "connect"]);
+});
+
+function eventTarget() {
+  const listeners = new Map();
+  return {
+    bind(event, callback) {
+      const callbacks = listeners.get(event) ?? new Set();
+      callbacks.add(callback);
+      listeners.set(event, callbacks);
+    },
+    unbind(event, callback) {
+      listeners.get(event)?.delete(callback);
+    },
+    emit(event) {
+      for (const callback of [...(listeners.get(event) ?? [])]) callback();
+    },
+  };
+}
+
+function fakeRealtimeClient() {
+  const channels = new Map();
+  return {
+    channels,
+    connection: { state: "initialized", ...eventTarget() },
+    subscribeCalls: [],
+    unsubscribed: [],
+    connectCalls: 0,
+    disconnectCalls: 0,
+    allChannels: () => [...channels.values()],
+    subscribe(name) {
+      this.subscribeCalls.push(name);
+      if (!channels.has(name)) channels.set(name, { name, subscribed: false, ...eventTarget() });
+      return channels.get(name);
+    },
+    unsubscribe(name) {
+      this.unsubscribed.push(name);
+      channels.delete(name);
+    },
+    connect() {
+      this.connectCalls += 1;
+      this.connection.state = "connected";
+      this.connection.emit("connected");
+    },
+    disconnect() {
+      this.disconnectCalls += 1;
+      this.connection.state = "disconnected";
+      this.connection.emit("disconnected");
+    },
+  };
+}
+
+test("visibility restores retained channels after watchdog eviction", () => {
+  const { installRealtimeSubscriptionWatchdog, installRealtimeVisibilityLifecycle, restoreRealtimeChannels, retainRealtimeChannel } = loadTs("src/lib/realtime/client.ts");
+  const timers = fakeTimers();
+  const client = fakeRealtimeClient();
+  const documentTarget = fakeDocument("visible");
+  const pageTarget = fakeEventTarget();
+  const received = [];
+  const retained = retainRealtimeChannel(client, "private-user-6");
+  retained.bind("inbox:changed", () => received.push("event"));
+  const stopWatchdog = installRealtimeSubscriptionWatchdog({ client, clearTimer: timers.clearTimer, setTimer: timers.setTimer });
+  assert.equal(timers.pendingCount(), 0);
+  const stopLifecycle = installRealtimeVisibilityLifecycle({
+    client, documentTarget, pageTarget, clearTimer: timers.clearTimer, setTimer: timers.setTimer,
+    restoreChannels: () => { restoreRealtimeChannels(client); return true; },
+  });
+  client.connection.state = "connected";
+  client.connection.emit("connected");
+  assert.equal(timers.pendingCount(), 1);
+  timers.flush();
+  assert.deepEqual(client.unsubscribed, ["private-user-6"]);
+  assert.equal(client.disconnectCalls, 1);
+  assert.equal(client.channels.size, 0);
+  documentTarget.visibilityState = "hidden";
+  documentTarget.dispatch("visibilitychange");
+  documentTarget.visibilityState = "visible";
+  documentTarget.dispatch("visibilitychange");
+  assert.deepEqual(client.subscribeCalls, ["private-user-6", "private-user-6"]);
+  assert.equal(client.connectCalls, 1);
+  client.channels.get("private-user-6").emit("inbox:changed");
+  assert.deepEqual(received, ["event"]);
+  stopLifecycle();
+  stopWatchdog();
+  retained.release();
+});
+
+test("shared channel unsubscribes only after its last subscriber releases", () => {
+  const { retainRealtimeChannel } = loadTs("src/lib/realtime/client.ts");
+  const client = fakeRealtimeClient();
+  const first = [];
+  const second = [];
+  const firstChannel = retainRealtimeChannel(client, "private-user-6");
+  const secondChannel = retainRealtimeChannel(client, "private-user-6");
+  firstChannel.bind("inbox:changed", () => first.push("inbox"));
+  secondChannel.bind("inbox:changed", () => second.push("inbox"));
+  const channel = client.channels.get("private-user-6");
+  assert.deepEqual(client.subscribeCalls, ["private-user-6"]);
+  firstChannel.release();
+  assert.deepEqual(client.unsubscribed, []);
+  channel.emit("inbox:changed");
+  assert.deepEqual(first, []);
+  assert.deepEqual(second, ["inbox"]);
+  secondChannel.release();
+  assert.deepEqual(client.unsubscribed, ["private-user-6"]);
+  assert.equal(client.channels.size, 0);
+});
+
+test("batch authorizer invokes every callback queued for one channel", async () => {
+  const { createPusherChannelAuthorizer } = loadTs("src/lib/realtime/batchAuthorizer.ts");
+  const savedFetch = globalThis.fetch;
+  const requests = [];
+  let ok = true;
+  globalThis.fetch = async (endpoint, options) => {
+    const body = JSON.parse(options.body);
+    requests.push(body);
+    return ok
+      ? { ok: true, status: 200, json: async () => ({ results: Object.fromEntries(body.channel_names.map((name) => [name, { auth: `auth-${name}` }])) }) }
+      : { ok: false, status: 502, json: async () => ({ error: "denied" }) };
+  };
+  try {
+    const authorizer = createPusherChannelAuthorizer("/api/pusher/auth");
+    const settled = [];
+    for (const id of [1, 2, 3]) {
+      authorizer({ name: "private-user-6" }).authorize("socket-1", (error, auth) => settled.push({ id, error, auth }));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.equal(requests.length, 1);
+    assert.deepEqual(requests[0].channel_names, ["private-user-6"]);
+    assert.deepEqual(settled.map((entry) => entry.id), [1, 2, 3]);
+    assert.ok(settled.every((entry) => entry.error === null && entry.auth.auth === "auth-private-user-6"));
+    ok = false;
+    settled.length = 0;
+    for (const id of [4, 5]) {
+      authorizer({ name: "private-user-7" }).authorize("socket-1", (error, auth) => settled.push({ id, error, auth }));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.deepEqual(settled.map((entry) => entry.id), [4, 5]);
+    assert.ok(settled.every((entry) => entry.auth === null && entry.error.message === "denied" && entry.error.status === 502));
+  } finally {
+    globalThis.fetch = savedFetch;
+  }
 });

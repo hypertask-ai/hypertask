@@ -73,6 +73,7 @@ async function mountBoardRealtime(t, { realtime = false, subscribed = false, see
         return realtime ? client : null;
       },
       releaseRealtimeClientIfIdle() {},
+      retainRealtimeChannel: require("./helpers/realtimeClientStub.cjs"),
       localRealtimeOptedIn(hostname) {
         const loopback =
           hostname === "127.0.0.1" || hostname === "localhost";
