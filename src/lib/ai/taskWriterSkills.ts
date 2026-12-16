@@ -5,7 +5,7 @@ export const MAX_SKILL_INPUT_LENGTH = 12000;
 const MAX_HEADER_LENGTH = 4096;
 
 export const taskWriterSkillsSchema = z.array(z.object({
-  id: z.number().int().refine((id) => id > 0 || id === -1),
+  id: z.number().int().refine((id) => id > 0 || id <= -1),
   slug: z.string().min(1).max(100).regex(/^[a-z0-9][a-z0-9-]*$/),
   name: z.string().min(1).max(200),
   updatedAt: z.string().datetime(),
