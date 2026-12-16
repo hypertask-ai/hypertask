@@ -101,7 +101,7 @@ const JumpToTopButton = ({ scrollElementRef, lastGPress }: JumpToTopButtonProps)
       type="button"
       aria-label="Jump to top"
       onClick={() => scrollToTopOf(scrollElementRef?.current ?? null)}
-      className="fixed bottom-20 right-4 z-menu flex h-10 w-10 items-center justify-center rounded-full [.ht-square-corners_&]:rounded-[4px] border border-light-black-border-1 bg-back-button text-white-black shadow-customshadow-2 transition-colors hover:bg-hover-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-container-outline md:bottom-6 md:right-6"
+      className="fixed bottom-20 right-4 z-menu flex h-10 w-10 items-center justify-center rounded-full [.ht-square-corners_&]:rounded-[4px] border border-light-black-border-1 bg-back-button text-white-black shadow-customshadow-2 transition-colors hover:bg-hover-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-container-outline md:bottom-6 md:right-[calc(var(--ht-ai-sidebar-width,0px)_+_1.5rem)]"
     >
       <ArrowUp size={18} strokeWidth={1.75} />
       <Tooltip portal left={0} bottom={0} text="Jump to top" keyCombination={["G", "G"]} />

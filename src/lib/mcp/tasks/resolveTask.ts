@@ -172,6 +172,7 @@ export async function findTaskByIdentifier(
   }
 
   const aliases = await prisma.taskNumberAlias.findMany({
+    relationLoadStrategy: 'join',
     where: {
       ...identityWhere,
       task: { status: { not: 'Deleted' }, project: projectFilter },
@@ -183,7 +184,7 @@ export async function findTaskByIdentifier(
     const keyMatch = /^([A-Za-z][A-Za-z0-9_-]*)-(\d+)$/.exec(ticket_number.trim());
     const idx = keyMatch ? Number(keyMatch[2]) : 0;
     const boards = keyMatch && Number.isSafeInteger(idx) && idx > 0 && !findIdParamOutOfRange({ unique_index: idx }) ? await prisma.project.findMany({ where: { uniqueIdentifier: { equals: keyMatch[1].toUpperCase(), mode: 'insensitive' }, status: { not: 'Deleted' }, ...(project_id ? { id: project_id } : {}) }, select: { id: true } }) : [];
-    if (boards.length) aliases.push(...await prisma.taskNumberAlias.findMany({ where: { projectId: { in: boards.map((b) => b.id) }, uniqueIndex: idx, task: { status: { not: 'Deleted' }, project: projectFilter } }, select: { projectId: true, uniqueIndex: true, task: { select: { id: true, projectId: true } } }, orderBy: [{ projectId: 'asc' }, { id: 'asc' }] }));
+    if (boards.length) aliases.push(...await prisma.taskNumberAlias.findMany({ relationLoadStrategy: 'join', where: { projectId: { in: boards.map((b) => b.id) }, uniqueIndex: idx, task: { status: { not: 'Deleted' }, project: projectFilter } }, select: { projectId: true, uniqueIndex: true, task: { select: { id: true, projectId: true } } }, orderBy: [{ projectId: 'asc' }, { id: 'asc' }] }));
   }
   if (!aliases.length && !ticket_number) return null;
   const reusedNumbers = await prisma.task.findMany({
@@ -223,7 +224,7 @@ export async function findReusedKeyCollisions(
   if (!orWhere.length) return [];
   const projectFilter = intersectProjectTeamScope(projectAccess ?? getProjectWhere(user.id, agentId), teamScope);
   const liveIds = new Set(liveTasks.map((t) => t.id));
-  const aliases = await prisma.taskNumberAlias.findMany({ where: { OR: orWhere, task: { status: { not: 'Deleted' }, project: projectFilter } }, select: { projectId: true, uniqueIndex: true, ticketNumber: true, task: { select: { id: true, projectId: true, uniqueIndex: true, ticketNumber: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] });
+  const aliases = await prisma.taskNumberAlias.findMany({ relationLoadStrategy: 'join', where: { OR: orWhere, task: { status: { not: 'Deleted' }, project: projectFilter } }, select: { projectId: true, uniqueIndex: true, ticketNumber: true, task: { select: { id: true, projectId: true, uniqueIndex: true, ticketNumber: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] });
   const seen = new Set<string>();
   return aliases.flatMap((a) => {
     const live = a.task && !liveIds.has(a.task.id) ? liveTasks.find((t) => (t.projectId === a.projectId && t.uniqueIndex === a.uniqueIndex) || (a.ticketNumber && t.ticketNumber?.toLowerCase() === a.ticketNumber.toLowerCase())) : undefined;

@@ -1,10 +1,9 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { createRequire } = require("node:module");
 const { execFileSync } = require("node:child_process");
 const test = require("node:test");
-const ts = require("typescript");
+const { loadSource: loadSharedSource, loadModule } = require("./helpers/loadModule.cjs");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
@@ -23,15 +22,7 @@ function loadSource(relativePath, mocks) {
   const source = process.env.TASK_NAVIGATION_BASELINE
     ? execFileSync("git", ["show", `HEAD:${relativePath}`], { cwd: root, encoding: "utf8" })
     : fs.readFileSync(path.join(root, relativePath), "utf8");
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("require", "module", "exports", compiled)((name) => {
-    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-    return mocks[name];
-  }, loaded, loaded.exports);
-  return loaded.exports.default;
+  return loadSharedSource(source, mocks, { tsx: relativePath.endsWith(".tsx") }).default;
 }
 
 function fixture(t, { mobile = false, cached = false, openDetail } = {}) {
@@ -63,21 +54,18 @@ function fixture(t, { mobile = false, cached = false, openDetail } = {}) {
   })();
 
   const linkPath = require.resolve("next/dist/client/app-dir/link");
-  const linkRequire = createRequire(linkPath);
-  const linkModule = { exports: {} };
-  new Function("require", "module", "exports", fs.readFileSync(linkPath, "utf8"))((name) => {
-    if (name === "../components/app-router-instance") return {
+  const linkModule = { exports: loadModule(linkPath, {
+    "../components/app-router-instance": {
       dispatchNavigateAction: (href) => { calls.push(["Link", href]); dom.window.history.pushState({ __NA: true }, "", href); },
-    };
-    if (name === "../components/links") return {
+    },
+    "../components/links": {
       IDLE_LINK_STATUS: { pending: false },
       mountLinkInstance: () => ({}),
       unmountLinkForCurrentNavigation: () => {},
       unmountPrefetchableInstance: () => {},
       onNavigationIntent: () => assert.fail("card prefetch is disabled"),
-    };
-    return linkRequire(name);
-  }, linkModule, linkModule.exports);
+    },
+  }) };
   const Card = loadSource("src/components/PageComponents/Kanban/KanbanTaskComponents/TaskDraggableContainer.tsx", {
     react: React,
     "react/jsx-runtime": require("react/jsx-runtime"),

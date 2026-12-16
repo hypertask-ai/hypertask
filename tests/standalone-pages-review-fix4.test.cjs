@@ -1,9 +1,7 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
-const ts = require('typescript');
 const { load } = require('./task-route-loader.cjs');
+const { loadModule } = require('./helpers/loadModule.cjs');
 const { stubFlags } = require('./helpers/flags.cjs');
 const { harness } = require('./htpr-7298-browser.test.cjs');
 
@@ -62,14 +60,7 @@ for (const enabled of [true]) {
       } },
       '@/utils/controllers/projects/getAllIncludes': { getProjectWhere: () => ({}) },
     };
-    const filename = path.join(__dirname, '../src/app/page/[publicId]/page.tsx');
-    const compiled = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
-      compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-    }).outputText;
-    const target = { exports: {} };
-    new Function('require', 'module', 'exports', compiled)((id) => Object.hasOwn(mocks, id)
-      ? { __esModule: true, ...mocks[id] } : require(id), target, target.exports);
-    const screen = target.exports.default;
+    const screen = loadModule('src/app/page/[publicId]/page.tsx', mocks).default;
     const rendered = await screen({ params: Promise.resolve({ publicId: 'page' }) });
     payload = JSON.parse(rendered.props._page);
     assert.deepEqual(payload.linkedTasks.map((task) => task.id), enabled ? [10, 11] : [10]);

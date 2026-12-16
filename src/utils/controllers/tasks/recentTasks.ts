@@ -104,11 +104,31 @@ const personalDueDateTaskInclude = (userId: number) => ({
   },
 } satisfies Prisma.TaskInclude);
 
-const getRecentTasks = async (
+type RecentTasksResult = {
+  All: Record<string, ITask[]>;
+  tabs: string[];
+};
+
+type CalendarRecentTasksResult = {
+  All: Record<string, ITask[]>;
+  tabs: Array<{ id: number; title: string | null }>;
+};
+
+async function getRecentTasks(
+  userId: number,
+  mode?: "All" | "DueDate",
+  dateRange?: AllTasksDateRange
+): Promise<RecentTasksResult>;
+async function getRecentTasks(
+  userId: number,
+  mode: "Calendar",
+  dateRange?: AllTasksDateRange
+): Promise<CalendarRecentTasksResult>;
+async function getRecentTasks(
   userId: number,
   mode: "All" | "DueDate" | "Calendar" = "All",
   dateRange: AllTasksDateRange = DEFAULT_ALL_TASKS_DATE_RANGE
-) => {
+): Promise<RecentTasksResult | CalendarRecentTasksResult> {
   try {
     if (mode === "Calendar") {
       const { json: projects } = await getAllMinimal(userId, "Calendar");

@@ -268,7 +268,7 @@ export async function GET(request: NextRequest) {
           direction: outgoing ? 'outgoing' : 'incoming',
         };
       })),
-      refreshTaskPullRequests(task.id, task.pullRequests),
+      refreshTaskPullRequests(task.id, task.pullRequests, { projectId, userId: ctx.user.id }),
       loadTaskAgentActivities(
         { id: resolvedTask.id, projectId },
         ctx.user.id,
