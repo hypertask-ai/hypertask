@@ -240,7 +240,7 @@ const scenarios = {
   ],
   archive: [
     ["archive queue and inbox fanout", {}], ["unarchive does not cancel queue", { body: { taskId: 42, status: "Normal" } }],
-    ["nonstandard status preserved", { body: { taskId: 42, status: "Deleted" } }],
+    ["nonstandard status rejected", { body: { taskId: 42, status: "Deleted" }, expected: error(400, "Invalid status") }],
     ["unauthenticated", { noAuth: true, expected: error(401, "Unauthorized") }],
     ["auth before validation", { noAuth: true, body: {}, expected: error(401, "Unauthorized") }],
     ["missing task id", { body: { status: "Archive" }, expected: error(400, "Missing required field") }],
