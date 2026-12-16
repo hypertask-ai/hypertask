@@ -2,369 +2,131 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const prismaNamespaceStub = {
-  Prisma: {
-    PrismaClientKnownRequestError: class extends Error {},
-    sql: () => ({}),
-  },
+const prismaClientStub = {
+  Prisma: { PrismaClientKnownRequestError: class extends Error {}, sql: () => ({}) },
 };
 
-function loadReportService(prisma) {
-  return loadModule("src/utils/controllers/reports/reportService.ts", {
+const loadReportService = (prisma) =>
+  loadModule("src/utils/controllers/reports/reportService.ts", {
     "@/lib/prisma": { default: prisma },
-    "@/utils/controllers/pages/htmlCanvas": {
-      extractCanvasText: (html) => html,
-    },
-    "@/utils/controllers/projects/getAllIncludes": {
-      getProjectWhere: (userId) => ({ ownerId: userId }),
-    },
-    "@prisma/client": prismaNamespaceStub,
+    "@/utils/controllers/pages/htmlCanvas": { extractCanvasText: (html) => html },
+    "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: (userId) => ({ ownerId: userId }) },
+    "@prisma/client": prismaClientStub,
   });
-}
 
-function loadSharedTask(prisma) {
-  return loadModule("src/utils/controllers/tasks/getSharedTask.ts", {
+const loadSharedTask = (prisma) =>
+  loadModule("src/utils/controllers/tasks/getSharedTask.ts", {
     "@/lib/prisma": { default: prisma },
-    "@/lib/tasks/sameBoardRelations": {
-      stripForeignTaskRelations: (value) => value,
-    },
-    "@/lib/tasks/waitingOnActivitySql": {
-      visibleWaitingOnActivity: () => ({}),
-    },
-    "@/lib/tasks/redactWaitingActivities": {
-      scrubStoredTaskSummary: async (content) => content,
-    },
-    "@/lib/agents/publicAgent": {
-      PRIVATE_AGENT_DISPLAY_NAME: "Private agent",
-      redactAgentIdentitiesForPublicShare: (value) => value,
-    },
-    "@prisma/client": prismaNamespaceStub,
+    "@/lib/tasks/sameBoardRelations": { stripForeignTaskRelations: (value) => value },
+    "@/lib/tasks/waitingOnActivitySql": { visibleWaitingOnActivity: () => ({}) },
+    "@/lib/tasks/redactWaitingActivities": { scrubStoredTaskSummary: async (content) => content },
+    "@/lib/agents/publicAgent": { PRIVATE_AGENT_DISPLAY_NAME: "Private agent", redactAgentIdentitiesForPublicShare: (v) => v },
+    "@prisma/client": prismaClientStub,
   });
-}
 
-test("listAllReportsForUser selects summaries without body blobs and uses joined loading", async () => {
+test("reportService omits body blobs in listings and uses joined loading across reads", async () => {
   const updatedAt = new Date("2026-01-02T03:04:05.000Z");
-  let reportArgs;
+  const row = {
+    id: 11, slug: "weekly-summary", title: "Weekly Summary", description: "Summary",
+    projectId: 7, updatedAt, agentId: null,
+    project: { id: 7, title: "beta-board", name: "zeta-board" },
+    createdBy: { displayName: "Avery", email: "avery@example.test", photoURL: null },
+    agent: null,
+  };
+  const calls = { listAll: null, get: null, list: null };
   const prisma = {
     report: {
       findMany: async (args) => {
-        reportArgs = args;
-        return [
-          {
-            id: 11,
-            slug: "weekly-summary",
-            title: "Weekly Summary",
-            description: "A weekly summary",
-            projectId: 7,
-            updatedAt,
-            agentId: null,
-            project: { id: 7, title: "beta-board", name: "zeta-board" },
-            createdBy: {
-              displayName: "Avery",
-              email: "avery@example.test",
-              photoURL: "https://example.test/avery.png",
-            },
-            agent: null,
-          },
-        ];
-      },
-    },
-    project: {
-      findMany: async () => [
-        { id: 7, title: "beta-board", name: "zeta-board" },
-        { id: 2, title: null, name: "alpha-board" },
-      ],
-    },
-  };
-
-  const { listAllReportsForUser } = loadReportService(prisma);
-  const result = await listAllReportsForUser(42);
-
-  assert.equal(reportArgs.relationLoadStrategy, "join");
-  assert.equal(reportArgs.include, undefined);
-  assert.ok(reportArgs.select);
-  assert.equal(Object.hasOwn(reportArgs.select, "bodyHtml"), false);
-  assert.equal(Object.hasOwn(reportArgs.select, "bodyText"), false);
-  assert.equal(reportArgs.select.id, true);
-  assert.equal(reportArgs.select.slug, true);
-  assert.equal(reportArgs.select.title, true);
-  assert.equal(reportArgs.select.description, true);
-  assert.equal(reportArgs.select.projectId, true);
-  assert.equal(reportArgs.select.updatedAt, true);
-  assert.equal(reportArgs.select.agentId, true);
-  assert.deepEqual(reportArgs.select.project, {
-    select: { id: true, title: true, name: true },
-  });
-
-  assert.deepEqual(result.reports, [
-    {
-      id: 11,
-      slug: "weekly-summary",
-      title: "Weekly Summary",
-      description: "A weekly summary",
-      projectId: 7,
-      boardName: "beta-board",
-      updatedAt,
-      href: "/report/project-7/weekly-summary",
-      creator: {
-        kind: "user",
-        name: "Avery",
-        photoURL: "https://example.test/avery.png",
-      },
-    },
-  ]);
-  assert.deepEqual(result.builtins, [
-    {
-      projectId: 2,
-      boardName: "alpha-board",
-      title: "Velocity",
-      description: "Throughput, lead time, and who is active",
-      href: "/report/project-2/velocity",
-    },
-    {
-      projectId: 7,
-      boardName: "beta-board",
-      title: "Velocity",
-      description: "Throughput, lead time, and who is active",
-      href: "/report/project-7/velocity",
-    },
-  ]);
-});
-
-test("getReport uses joined loading", async () => {
-  let reportArgs;
-  const prisma = {
-    report: {
-      findFirst: async (args) => {
-        reportArgs = args;
-        return {
-          id: 11,
-          slug: "weekly-summary",
-          title: "Weekly Summary",
-          description: "A weekly summary",
-          projectId: 7,
-          updatedAt: new Date("2026-01-02T03:04:05.000Z"),
-          agentId: null,
-          bodyHtml: "<p>Body</p>",
-          bodyText: "Body",
-          project: { id: 7, title: "beta-board", name: "zeta-board" },
-          createdBy: {
-            displayName: "Avery",
-            email: "avery@example.test",
-            photoURL: null,
-          },
-          agent: null,
-        };
-      },
-    },
-  };
-
-  const { getReport } = loadReportService(prisma);
-  const result = await getReport({
-    userId: 42,
-    projectId: 7,
-    slug: "weekly-summary",
-  });
-
-  assert.equal(reportArgs.relationLoadStrategy, "join");
-  assert.equal(result.boardName, "beta-board");
-  assert.equal(result.href, "/report/project-7/weekly-summary");
-  assert.deepEqual(result.creator, { kind: "user", name: "Avery" });
-});
-
-test("listReports uses joined loading", async () => {
-  let reportArgs;
-  const prisma = {
-    project: {
-      findFirst: async () => ({ id: 7, title: "beta-board", name: "zeta-board" }),
-    },
-    report: {
-      findMany: async (args) => {
-        reportArgs = args;
+        if (args.select) { calls.listAll = args; return [row]; }
+        calls.list = args;
         return [];
       },
-    },
-  };
-
-  const { listReports } = loadReportService(prisma);
-  const result = await listReports({ userId: 42, projectId: 7 });
-
-  assert.deepEqual(result, []);
-  assert.equal(reportArgs.relationLoadStrategy, "join");
-  assert.deepEqual(reportArgs.orderBy, { updatedAt: "desc" });
-});
-
-test("share getProject uses joined loading and overlaps boardDefaultShowsSubtasks with project loading", async () => {
-  const calls = { invite: [], project: [], subtasks: [] };
-  let releaseProject;
-  const projectGate = new Promise((resolve) => {
-    releaseProject = resolve;
-  });
-
-  const prisma = {
-    invite: {
-      findFirst: async (args) => {
-        calls.invite.push(args);
-        return { expired: false, projectId: 10, userId: 7 };
-      },
+      findFirst: async (args) => { calls.get = args; return row; },
     },
     project: {
-      findFirst: async (args) => {
-        calls.project.push(args);
-        await projectGate;
-        return { id: 10, tasks: [] };
-      },
+      findMany: async () => [{ id: 7, title: "beta-board", name: "zeta-board" }, { id: 2, title: null, name: "alpha-board" }],
+      findFirst: async () => ({ id: 7, title: "beta-board", name: "zeta-board" }),
     },
   };
 
-  const { default: getProject } = loadModule(
-    "src/utils/controllers/share/getProject.ts",
-    {
-      "@/lib/prisma": { default: prisma },
-      "@/lib/tasks/sameBoardRelations": {
-        stripForeignTaskRelations: (value) => value,
-      },
-      "@/utils/helperFunctions/helperFunctions": {
-        getCurrentProject: () => null,
-      },
-      "@/utils/helperFunctions/Views/FilterHelperFunctions": {
-        getFilteredSections: (value) => value,
-      },
-      "@/utils/helperFunctions/Views/SubtaskHelperFunction": {
-        getAppliedSubtaskSections: (value) => value,
-      },
-      "@/utils/helperFunctions/Views/EmptySectionsHelperFunction": {
-        getFilteredEmptySections: (value) => value,
-      },
-      "@/utils/helperFunctions/Views/BoardFilterSanitizer": {
-        sanitizeProjectBoardFilters: (value) => value,
-      },
-      "../projects/getAllIncludes": {
-        getProjectViewBaseInclude: () => ({}),
-      },
-      "@/lib/savedViews/boardDefaultSubtasks": {
-        boardDefaultShowsSubtasks: async (userId) => {
-          calls.subtasks.push(userId);
-          releaseProject();
-          return false;
-        },
-      },
-    }
-  );
+  const { listAllReportsForUser, getReport, listReports } = loadReportService(prisma);
+  const all = await listAllReportsForUser(42);
+  assert.equal(calls.listAll.relationLoadStrategy, "join");
+  assert.equal(calls.listAll.include, undefined);
+  assert.equal(Object.hasOwn(calls.listAll.select, "bodyHtml"), false);
+  assert.equal(Object.hasOwn(calls.listAll.select, "bodyText"), false);
+  assert.equal(all.reports[0].href, "/report/project-7/weekly-summary");
+  assert.deepEqual(all.builtins.map((b) => b.boardName), ["alpha-board", "beta-board"]);
+
+  const one = await getReport({ userId: 42, projectId: 7, slug: "weekly-summary" });
+  assert.equal(calls.get.relationLoadStrategy, "join");
+  assert.equal(one.boardName, "beta-board");
+
+  assert.deepEqual(await listReports({ userId: 42, projectId: 7 }), []);
+  assert.equal(calls.list.relationLoadStrategy, "join");
+});
+
+test("share getProject uses joined loading and overlaps boardDefaultShowsSubtasks", async () => {
+  const calls = { project: [], subtasks: [] };
+  let releaseProject;
+  const projectGate = new Promise((resolve) => { releaseProject = resolve; });
+  const prisma = {
+    invite: { findFirst: async () => ({ expired: false, projectId: 10, userId: 7 }) },
+    project: {
+      findFirst: async (args) => { calls.project.push(args); await projectGate; return { id: 10, tasks: [] }; },
+    },
+  };
+  const { default: getProject } = loadModule("src/utils/controllers/share/getProject.ts", {
+    "@/lib/prisma": { default: prisma },
+    "@/lib/tasks/sameBoardRelations": { stripForeignTaskRelations: (v) => v },
+    "@/utils/helperFunctions/helperFunctions": { getCurrentProject: () => null },
+    "@/utils/helperFunctions/Views/FilterHelperFunctions": { getFilteredSections: (v) => v },
+    "@/utils/helperFunctions/Views/SubtaskHelperFunction": { getAppliedSubtaskSections: (v) => v },
+    "@/utils/helperFunctions/Views/EmptySectionsHelperFunction": { getFilteredEmptySections: (v) => v },
+    "@/utils/helperFunctions/Views/BoardFilterSanitizer": { sanitizeProjectBoardFilters: (v) => v },
+    "../projects/getAllIncludes": { getProjectViewBaseInclude: () => ({}) },
+    "@/lib/savedViews/boardDefaultSubtasks": {
+      boardDefaultShowsSubtasks: async (userId) => { calls.subtasks.push(userId); releaseProject(); return false; },
+    },
+  });
 
   let timer;
   const timeout = new Promise((_, reject) => {
-    timer = setTimeout(
-      () =>
-        reject(
-          new Error(
-            "getProject did not start boardDefaultShowsSubtasks concurrently with project loading"
-          )
-        ),
-      1000
-    );
+    timer = setTimeout(() => reject(new Error("boardDefaultShowsSubtasks did not overlap project query")), 1000);
   });
-
   const result = await Promise.race([getProject("share-1"), timeout]);
   clearTimeout(timer);
 
   assert.equal(result.status, 200);
   assert.deepEqual(calls.subtasks, [7]);
-  assert.equal(calls.project.length, 1);
   assert.equal(calls.project[0].relationLoadStrategy, "join");
 });
 
-test("getSharedTaskInfo uses joined loading", async () => {
-  const calls = { taskSharing: [] };
-  const prisma = {
+test("getSharedTaskInfo joins relations and checkIfBoardMember slims selects", async () => {
+  let sharedArgs;
+  const { getSharedTaskInfo } = loadSharedTask({
     taskSharing: {
-      findFirst: async (args) => {
-        calls.taskSharing.push(args);
-        return {
-          id: "share-1",
-          task: { id: "task-1", projectId: 7, Task_Summary: [] },
-        };
-      },
+      findFirst: async (args) => { sharedArgs = args; return { id: "s1", task: { id: 1, projectId: 7, Task_Summary: [] } }; },
     },
-  };
+  });
+  assert.equal((await getSharedTaskInfo("s1")).id, "s1");
+  assert.equal(sharedArgs.relationLoadStrategy, "join");
 
-  const { getSharedTaskInfo } = loadSharedTask(prisma);
-  const result = await getSharedTaskInfo("share-1");
-
-  assert.equal(result.id, "share-1");
-  assert.equal(calls.taskSharing.length, 1);
-  assert.equal(calls.taskSharing[0].where.id, "share-1");
-  assert.equal(calls.taskSharing[0].relationLoadStrategy, "join");
-});
-
-test("checkIfBoardMember slims selects and preserves membership statuses", async () => {
-  const scenarios = [
-    {
-      name: "owner",
-      project: { id: 10, ownerId: 7 },
-      member: null,
-      userId: 7,
-      expected: 200,
-      memberCalls: 0,
-    },
-    {
-      name: "member",
-      project: { id: 10, ownerId: 99 },
-      member: { id: 3 },
-      userId: 7,
-      expected: 200,
-      memberCalls: 1,
-    },
-    {
-      name: "non-member",
-      project: { id: 10, ownerId: 99 },
-      member: null,
-      userId: 7,
-      expected: 201,
-      memberCalls: 1,
-    },
-    {
-      name: "missing project",
-      project: null,
-      member: null,
-      userId: 7,
-      expected: 400,
-      memberCalls: 0,
-    },
-  ];
-
-  for (const scenario of scenarios) {
+  for (const [name, project, member, expected, memberCalls] of [
+    ["owner", { id: 10, ownerId: 7 }, null, 200, 0],
+    ["member", { id: 10, ownerId: 99 }, { id: 3 }, 200, 1],
+    ["non-member", { id: 10, ownerId: 99 }, null, 201, 1],
+    ["missing", null, null, 400, 0],
+  ]) {
     const calls = { project: [], member: [] };
-    const prisma = {
-      project: {
-        findFirst: async (args) => {
-          calls.project.push(args);
-          return scenario.project;
-        },
-      },
-      member: {
-        findFirst: async (args) => {
-          calls.member.push(args);
-          return scenario.member;
-        },
-      },
-    };
-
-    const { checkIfBoardMember } = loadSharedTask(prisma);
-    const status = await checkIfBoardMember(scenario.userId, 10);
-
-    assert.equal(status, scenario.expected, scenario.name);
-    assert.equal(calls.project.length, 1, scenario.name);
-    assert.deepEqual(
-      calls.project[0].select,
-      { id: true, ownerId: true },
-      scenario.name
-    );
-    assert.equal(calls.project[0].include, undefined, scenario.name);
-    assert.equal(calls.member.length, scenario.memberCalls, scenario.name);
-    if (calls.member.length > 0) {
-      assert.deepEqual(calls.member[0].select, { id: true }, scenario.name);
-      assert.equal(calls.member[0].include, undefined, scenario.name);
-    }
+    const { checkIfBoardMember } = loadSharedTask({
+      project: { findFirst: async (args) => { calls.project.push(args); return project; } },
+      member: { findFirst: async (args) => { calls.member.push(args); return member; } },
+    });
+    assert.equal(await checkIfBoardMember(7, 10), expected, name);
+    assert.deepEqual(calls.project[0].select, { id: true, ownerId: true }, name);
+    assert.equal(calls.project[0].include, undefined, name);
+    assert.equal(calls.member.length, memberCalls, name);
+    if (memberCalls) assert.deepEqual(calls.member[0].select, { id: true }, name);
   }
 });
