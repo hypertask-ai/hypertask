@@ -182,10 +182,10 @@ const AppShellRail = ({
     return (
       <button
         onClick={leftSidebar.toggle}
-        className="group fixed left-0 top-1/2 z-sticky flex max-md:hidden h-[34px] -translate-y-1/2 w-[16px] items-center justify-center rounded-r-[4px] text-text-light-gray opacity-50 hover:bg-hover-active hover:text-white-black hover:opacity-100 focus-visible:opacity-100"
+        className="group fixed left-1 top-2 z-sticky flex h-[20px] items-center justify-center text-text-light-gray hover:text-white-black focus-visible:text-white-black"
         aria-label="Show left sidebar"
       >
-        <><ChevronRight size={14} strokeWidth={1.5} className={defaultIconClass} /><IconoirNavArrowRight size={14} strokeWidth={1.5} className={graphite2IconClass} /></>
+        <><ChevronRight size={16} strokeWidth={1.75} className={defaultIconClass} /><IconoirNavArrowRight size={16} strokeWidth={1.75} className={graphite2IconClass} /></>
         <Tooltip left={22} bottom={-8} text="Show left sidebar" keyCombination={[isApple ? "CMD" : "CTRL", LEFT_SIDEBAR_KEY]} />
       </button>
     );
