@@ -181,6 +181,7 @@ export const getSharedTaskInfo = async (shareId: string) => {
       },
       user: true,
     },
+    relationLoadStrategy: "join",
   });
 
   if (shared?.task) {
@@ -207,18 +208,7 @@ export const checkIfBoardMember = async (userId: number, projectId: number) => {
         id: projectId,
         status: "Normal",
       },
-      include: {
-        team: {
-          include: {
-            googleAccount: true,
-            subscriptionPlan: {
-              where: {
-                subscriptionStatus: { not: "Expired" },
-              },
-            },
-          },
-        },
-      },
+      select: { id: true, ownerId: true },
     });
 
     if (!project) {
@@ -235,11 +225,8 @@ export const checkIfBoardMember = async (userId: number, projectId: number) => {
         projectId: projectId,
         agentId: null,
       },
-      include: {
-        user: true,
-      },
+      select: { id: true },
     });
-    console.log(member);
     if (member) {
       return 200;
     }
