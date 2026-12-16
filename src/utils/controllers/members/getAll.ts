@@ -9,91 +9,94 @@ import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
 const membersGetAll = async (projectId:string|string[], user: { id: number },teamMembers?:any, teamId_?:string|string[]) => {
         try {
             const projectIdNum = parseInt(projectId as string);
-            const members = await prisma.member.findMany({
-                where: {
-                    projectId: projectIdNum,
-                    agentId: null,
-                },
-                include: {
-                    user: true,
-                }
-            })
-            const boardAgentMembers = await prisma.member.findMany({
-                where: {
-                    projectId: projectIdNum,
-                    agentId: { not: null },
-                    agent: {
-                        revokedAt: null,
-                        archivedAt: null,
-                        ...boardAgentVisibilityWhere(user.id),
+            const [members, boardAgentMembers, invites, team, project] = await Promise.all([
+                prisma.member.findMany({
+                    where: {
+                        projectId: projectIdNum,
+                        agentId: null,
                     },
-                },
-                include: {
-                    agent: { select: publicAgentSelect },
-                    user: true,
-                },
-            })
+                    include: {
+                        user: true,
+                    },
+                    relationLoadStrategy: "join",
+                }),
+                prisma.member.findMany({
+                    where: {
+                        projectId: projectIdNum,
+                        agentId: { not: null },
+                        agent: {
+                            revokedAt: null,
+                            archivedAt: null,
+                            ...boardAgentVisibilityWhere(user.id),
+                        },
+                    },
+                    include: {
+                        agent: { select: publicAgentSelect },
+                    },
+                    relationLoadStrategy: "join",
+                }),
+                prisma.invite.findMany({
+                    where:{
+                        projectId:projectIdNum,
+                        expired:false,
+
+                    },
+
+                    orderBy:{
+                        invitedAt:"desc"
+                    },
+
+                }),
+                teamMembers && teamId_ ? prisma.team.findUnique({where:{id:teamId_ as string}, include:{
+                    googleAccount:true
+                }, relationLoadStrategy: "join"}) : Promise.resolve(null),
+                teamMembers && teamId_ ? prisma.project.findUnique({where:{
+                    id: projectIdNum,
+                }, select: { ownerId: true }}) : Promise.resolve(null),
+            ])
             const boardAgents = boardAgentMembers
                 .filter((m) => m.agent != null)
                 .map((m) => m.agent!)
             await logPersonal(user.id, "membersGetAll members", { count: members.length, memberIds: members.map((member) => member.id), userIds: members.map((member) => member.userId), }, members)
             let team_members:any[]=[];
-            const invites = await prisma.invite.findMany({
-                where:{
-                    projectId:parseInt(projectId as string),
-                    expired:false,
-
-                },
-                
-                orderBy:{
-                    invitedAt:"desc"
-                },
-
-                
-                
-            })
             if (teamMembers && teamId_){
-                const team = await prisma.team.findUnique({where:{id:teamId_ as string}, include:{
-                    googleAccount:true
-                }})
-                const project = await prisma.project.findUnique({where:{
-                    id: parseInt(projectId as string),
-                }})
                 console.log("🚀 ~ membersGetAll ~ project:", project)
-                const teamOwner = await prisma.user.findUnique({where:{id:team?.googleAccount.userId}})
-                await logPersonal(user.id, "membersGetAll teamOwner", { userId: teamOwner?.id ?? null }, teamOwner)
-                
-                
-                team_members = await prisma.member_Team.findMany({
-                    where:{
-                        teamId:teamId_ as string,
-                        AND:[
-                            {
-                                userId:{
-                                    notIn:members.map(m=>m.userId)
-                                }
+                const [teamOwner, teamMemberRows] = await Promise.all([
+                    prisma.user.findUnique({where:{id:team?.googleAccount.userId}}),
+                    prisma.member_Team.findMany({
+                        where:{
+                            teamId:teamId_ as string,
+                            AND:[
+                                {
+                                    userId:{
+                                        notIn:members.map(m=>m.userId)
+                                    }
 
-                            },
-                            {
-                                userId:{not:project?.ownerId}
-                            },
-                            {
-                                userId:{not:user.id}
-                            },
-                            {
-                                user:{
-                                    email:{notIn:invites.flatMap(i=>i.emails)}
+                                },
+                                {
+                                    userId:{not:project?.ownerId}
+                                },
+                                {
+                                    userId:{not:user.id}
+                                },
+                                {
+                                    user:{
+                                        email:{notIn:invites.flatMap(i=>i.emails)}
+                                    }
+                                },
+                                {
+
                                 }
-                            },
-                            {
-                                
-                            }
-                        ]
-                    },
-                    include:{
-                        user:true,
-                    },
-                })
+                            ]
+                        },
+                        include:{
+                            user:true,
+                        },
+                        relationLoadStrategy: "join",
+                    }),
+                ])
+                team_members = teamMemberRows
+                await logPersonal(user.id, "membersGetAll teamOwner", { userId: teamOwner?.id ?? null }, teamOwner)
                 await logPersonal(user.id, "membersGetAll team_members", { count: team_members.length, memberIds: team_members.map((member) => member.id), }, team_members)
 
                 console.log("🚀 ~ membersGetAll ~ project?.ownerId!==teamOwner.id:", project?.ownerId)
