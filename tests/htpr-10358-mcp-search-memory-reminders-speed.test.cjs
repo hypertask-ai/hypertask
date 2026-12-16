@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
 const settle = () => new Promise((r) => setImmediate(r));
 const waitFor = async (check, n) => { for (let i = 0; i < 50 && check() < n; i += 1) await settle(); };
@@ -75,6 +76,8 @@ test("reminders getAll slims task user select and keeps distinct without join", 
   const handler = load("src/pages/api/reminders/getAll.ts", {
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 6 }) },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({ ownerId: 6 }) },
+    "@/lib/flags": stubFlags({ "htpr-10381-reminders-trash-filter": false }),
+    "@/lib/flags/definitions/htpr-10381-reminders-trash-filter": { HTPR_10381_REMINDERS_TRASH_FILTER_FLAG: "htpr-10381-reminders-trash-filter" },
     "@/lib/prisma": { default: { reminder: { findMany: async (args) => { query = args; return reminders; } } } },
   }).default;
   const result = { statusCode: 0, body: null };
