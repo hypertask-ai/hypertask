@@ -8,7 +8,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
 const MODAL = "src/components/Modals/CustomField/ManageCustomFieldsModal.tsx";
 const SETTINGS = "src/components/Modals/Settings/SettingsToggle.tsx";
-const AMOLED_CHECKED = /amoledToggle && checked && "\[\.amoled_&]:bg-shadcn-primary"/;
+const AMOLED_CHECKED = /\(checked\) && "\[\.amoled_&]:bg-shadcn-primary"/;
 
 function inlineToggleSource(source) {
   const start = source.indexOf("function InlineToggle(");
@@ -24,9 +24,6 @@ test("Manage custom fields toggle uses the same AMOLED neutral checked track as 
 
   assert.match(settings, AMOLED_CHECKED);
   assert.match(inlineToggle, AMOLED_CHECKED);
-  assert.match(modal, /import \{ useFlag \} from "@\/hooks\/useFlag";/);
-  assert.match(modal, /import \{ HTPR_9027_AMOLED_TOGGLE_FLAG \} from "@\/lib\/flags\/definitions\/htpr-9027-amoled-toggle";/);
-  assert.match(inlineToggle, /const amoledToggle = useFlag\(HTPR_9027_AMOLED_TOGGLE_FLAG\);/);
 });
 
 test("Manage custom fields toggle keeps its non-AMOLED colours and square-corners classes", () => {

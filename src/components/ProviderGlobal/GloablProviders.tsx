@@ -185,7 +185,6 @@ import { useTaskBoxOutlinesFlag } from "@/hooks/useTaskBoxOutlinesFlag";
 import { useInboxLegacyWarm } from "@/hooks/useInboxLegacyWarm";
 import { HTPR_8334_MULTI_CHAT_WINDOWS_FLAG } from "@/lib/flags/definitions/htpr-8334-multi-chat-windows";
 import { isGuestUser } from "@/lib/demo/guest";
-import { HTPR_9693_DYNAMIC_INBOX_FAVICON_FLAG } from "@/lib/flags/definitions/htpr-9693-dynamic-inbox-favicon";
 import InboxFavicon from "../InboxFavicon/InboxFavicon";
 
 import AIChatClosedLayout from "../AI_CHAT/AI_Chat_Closed_Layout";
@@ -575,7 +574,6 @@ export default function GlobalProvider({
   });
   useGetHyperAI(undefined, { enabled: secondaryStartupEnabled });
   useInboxRealtime(secondaryStartupEnabled ? (currentUser?.id ?? null) : null);
-  const inboxFavicon = useFlag(HTPR_9693_DYNAMIC_INBOX_FAVICON_FLAG);
   const { data: announcementsTQ } = useGetAnnouncements(currentUser?.id, undefined, {
     enabled: secondaryStartupEnabled,
   });
@@ -1370,7 +1368,7 @@ export default function GlobalProvider({
         shouldRenderGlobalCommandMenu(pathname, true) && <HypertasksCommands />}
 
       {authenticatedUserId !== null && showCommands.show && pathname === "/new" && <HypertasksCommands />}
-      {inboxFavicon && <InboxFavicon accountId={currentUser && !isGuestUser(currentUser) ? currentUser.id : 0} enabled={secondaryStartupEnabled} />}
+      {<InboxFavicon accountId={currentUser && !isGuestUser(currentUser) ? currentUser.id : 0} enabled={secondaryStartupEnabled} />}
 
       <BoardStartupContext.Provider
         value={{

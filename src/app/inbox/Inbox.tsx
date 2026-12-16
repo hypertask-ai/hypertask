@@ -584,9 +584,8 @@ const SplitTitlesContainer: FC<IProps> = ({
   SelectedCount = null,
   trailingAction,
 }) => {
-  const overflowEnabled = useFlag("htpr-9080-split-overflow");
   const { data: preferences } = useGetUserPreferences();
-  const overflowHidden = overflowEnabled && preferences?.inboxSplitsOverflowHidden === true;
+  const overflowHidden = preferences?.inboxSplitsOverflowHidden === true;
   const [globalFocus] = useRecoilState(globalNotificationFocusAtom);
   const tabsRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);

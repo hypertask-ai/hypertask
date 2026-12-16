@@ -254,9 +254,7 @@ export async function POST(request: NextRequest) {
           { status: 400 },
         );
       }
-      if (await isFeatureEnabled("htpr-9080-split-overflow", user.id)) {
-        data.inboxSplitsOverflowHidden = body.inboxSplitsOverflowHidden;
-      }
+      data.inboxSplitsOverflowHidden = body.inboxSplitsOverflowHidden;
     }
     if (Object.hasOwn(body, "leftSidebarHidden")) {
       if (typeof body.leftSidebarHidden !== "boolean") {
