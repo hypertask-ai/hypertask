@@ -36,6 +36,7 @@ export const FEATURE_FLAG_QA_USER = {
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-9621-auto-switch-account",
+  "htpr-7925-free-auto-ai-cap",
   "htpr-8904-agent-automatic-ai",
   "htpr-7848-summary-on-view",
   "htpr-7394-remaining-ai-spend",

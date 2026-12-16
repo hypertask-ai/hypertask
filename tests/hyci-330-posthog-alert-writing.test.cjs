@@ -74,7 +74,7 @@ const alerts = [
       user_impact: "A page that needs team details fails to load. It may show an error.",
     },
   ],
-  ["spiking with a flag", { ...issue, alert_kind: "issue_spiking", spike_count: 187, spike_baseline: 12, feature_flag: "htpr-7925-free-auto-ai-cap" }],
+  ["spiking with a flag", { ...issue, alert_kind: "issue_spiking", spike_count: 187, spike_baseline: 12, feature_flag: "htpr-9861-internal-comp-anthropic-first" }],
   ["empty AI reply", { ...issue, message: "No output generated", user_impact: "The requested AI reply or draft is empty." }],
 ];
 
