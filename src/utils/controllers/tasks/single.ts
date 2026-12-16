@@ -6,7 +6,7 @@ import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { processAnalyticsIntentSoon } from "@/lib/telemetry/analyticsIntents";
 import { stripForeignTaskRelations } from "@/lib/tasks/sameBoardRelations";
 import { isTaskSaveTimeout, taskSaveBudget, taskSaveTimeoutResult, taskSaveTransactionLimits } from "@/lib/tasks/saveLimit";
-import { assertParentTaskOnBoard, ParentTaskNotFoundError } from "@/utils/controllers/tasks/parentTaskAccess";
+import { assertParentTaskOnBoard, ParentTaskCycleError, ParentTaskNotFoundError } from "@/utils/controllers/tasks/parentTaskAccess";
 import { enqueueAgentTaskCompletion } from "@/lib/telemetry/activationOccurrences";
 import prisma from "@/lib/prisma";
 import { IUser } from "@/models/model";
@@ -262,7 +262,7 @@ export async function updateTaskSingle(
           (updateData.parentTaskId !== currentState.parentTaskId ||
             targetProject !== currentState.projectId)
         ) {
-          await assertParentTaskOnBoard(tx, updateData.parentTaskId, targetProject);
+          await assertParentTaskOnBoard(tx, updateData.parentTaskId, targetProject, currentState.id);
         }
         const requestedSectionId = requestedMutation.sectionId;
         const requestedSectionName = requestedMutation.section;
@@ -690,6 +690,12 @@ export async function updateTaskSingle(
       return {
         status: 404,
         json: { message: "Parent task not found" },
+      };
+    }
+    if (error instanceof ParentTaskCycleError) {
+      return {
+        status: 400,
+        json: { message: error.message },
       };
     }
     if (error instanceof TaskTargetChangedError || (

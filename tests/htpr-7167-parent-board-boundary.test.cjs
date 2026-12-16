@@ -46,8 +46,14 @@ const client = { Prisma: { PrismaClientKnownRequestError: KnownRequestError, sql
 
 function lockingRead(calls, parents) {
   return async (strings, ...values) => {
-    calls.locks.push({ sql: strings.join("?"), values });
-    assert.match(strings.join("?"), /SELECT id FROM "Task"[\s\S]*WHERE id = \? AND "projectId" = \?[\s\S]*status <> 'Deleted'[\s\S]*FOR SHARE/);
+    const sql = strings.join("?");
+    if (/WITH RECURSIVE/i.test(sql)) {
+      calls.cycles ??= [];
+      calls.cycles.push(values);
+      return [];
+    }
+    calls.locks.push({ sql, values });
+    assert.match(sql, /SELECT id FROM "Task"[\s\S]*WHERE id = \? AND "projectId" = \?[\s\S]*status <> 'Deleted'[\s\S]*FOR SHARE/);
     const [id, projectId] = values;
     return parents.some((parent) => parent.id === id && parent.projectId === projectId && parent.status !== "Deleted") ? [{ id }] : [];
   };

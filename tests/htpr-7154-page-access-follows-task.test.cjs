@@ -211,6 +211,7 @@ test('moving a task synchronizes pages for its entire subtask tree inside each t
     $transaction: async (callback) => callback(tx),
     task: { findUnique: async ({ where }) => structuredClone(tasks.find((t) => t.id === where.id)), findFirst: async () => null },
     project: { findUnique: async () => ({ teamId: 'team', uniqueIdentifier: 'B' }), findFirst: async () => ({ id: 2 }) },
+    member: { findMany: async () => [] },
     section: { findUnique: async () => ({ id: 3, projectId: 2, section_title: 'Todo' }) },
     estimate: noUpdate, priority: noUpdate, savedContent: noUpdate, notification: noUpdate,
     assignees: noUpdate, follower: noUpdate, drafts: noUpdate, reminder: noUpdate, taskLabel: noUpdate,

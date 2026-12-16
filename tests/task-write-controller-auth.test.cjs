@@ -154,7 +154,9 @@ function loadUpdateController(
     } },
     $executeRaw: async () => {},
     $queryRaw: async (strings, parentId, parentProjectId) => {
-      assert.match(strings.join("?"), /SELECT id FROM "Task"[\s\S]*FOR SHARE/);
+      const sql = strings.join("?");
+      if (/WITH RECURSIVE/i.test(sql)) return [];
+      assert.match(sql, /SELECT id FROM "Task"[\s\S]*FOR SHARE/);
       return parentTasks.filter(parent => parent.id === parentId && parent.projectId === parentProjectId && parent.status !== "Deleted").map(({ id }) => ({ id }));
     },
     project: { findUnique: async ({ where }) => ({ uniqueIdentifier: where.id === MEMBER_PROJECT ? "M" : "S" }) },
@@ -889,6 +891,7 @@ function loadMoveController({
     assignees: { findMany: async () => [] },
     follower: { findMany: async () => [] },
     taskLabel: { findMany: async () => [] },
+    member: { findMany: async () => [] },
   };
   const pageTx = { page: { findMany: async () => {
     assert.equal(calls.transactionActive, true);

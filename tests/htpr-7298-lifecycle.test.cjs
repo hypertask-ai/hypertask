@@ -165,6 +165,16 @@ function harness({ tasks = [task(20)], pages = [page(10)], links = [link(10, 20)
         if (onPageLock) await onPageLock(state);
         return rows.map(({ id }) => ({ id }));
       }
+      if (sql.includes("ancestors")) {
+        const [parentId, childId] = values;
+        const ancestors = new Set([parentId]);
+        let current = state.tasks.find((row) => row.id === parentId)?.parentTaskId;
+        while (current != null && !ancestors.has(current)) {
+          ancestors.add(current);
+          current = state.tasks.find((row) => row.id === current)?.parentTaskId;
+        }
+        return ancestors.has(childId) ? [{ id: childId }] : [];
+      }
       if (sql.includes("WITH RECURSIVE")) {
         const ids = new Set([values[0]]);
         for (let changed = true; changed;) {
@@ -180,6 +190,7 @@ function harness({ tasks = [task(20)], pages = [page(10)], links = [link(10, 20)
   const empty = { updateMany: async () => ({ count: 0 }), deleteMany: async () => ({ count: 0 }), findMany: async () => [] };
   const prisma = {
     ...tx,
+    member: { findMany: async () => [] },
     project: { findUnique: async () => ({ teamId: "team", uniqueIdentifier: "B", owner: { uid: "guest_fixture" } }), findFirst: async () => ({ id: 2 }) },
     section: { findUnique: async () => ({ id: 3, projectId: 2, section_title: "Todo" }) },
     $transaction: async (callback) => {
