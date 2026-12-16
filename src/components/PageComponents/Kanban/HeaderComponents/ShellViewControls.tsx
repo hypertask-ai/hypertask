@@ -24,8 +24,11 @@ import {
   type TableGroupBy,
 } from "@/lib/table-view/tableGroupByTag"
 import Tooltip from "@/components/Common/Tooltip"
+import CommandDoorButton from "@/components/Common/CommandDoorButton"
 import TableTagGroupPicker from "./TableTagGroupPicker"
 import { applyTableSortClick } from "@/lib/table-view/tableViewSettings"
+import { useFlag } from "@/hooks/useFlag"
+import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door"
 
 const SORT_OPTIONS = [
   { key: "ticket", label: "Ticket" },
@@ -51,6 +54,7 @@ const ShellViewControls = ({ project }: { project: IProject }) => {
   const { showSearchTasks, toggleSearchTasks } =
     useKanbanModalStatesContext()
   const setShowCommands = useSetRecoilState(showCommandsAtom)
+  const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG)
   const [runningOnly, setRunningOnly] = useRecoilState(kanbanRunningOnlyAtom)
   const boardLayout = useRecoilValue(boardLayoutAtom)
   const { setTableGroupByViewAndReturn, setTableGroupVisibilityViewAndReturn, setTableSortViewAndReturn } = useKanbanViews(project)
@@ -217,19 +221,35 @@ const ShellViewControls = ({ project }: { project: IProject }) => {
           )}
         </ViewControlButton>
       )}
-      <ViewControlButton
-        label="Board menu"
-        tooltipLeft={-88}
-        onClick={() =>
-          setShowCommands({
-            show: true,
-            mode: CommandMode.Command,
-            scope: "board",
-          })
-        }
-      >
-        <MoreHorizontal size={18} strokeWidth={1.75} />
-      </ViewControlButton>
+      {lightningDoorEnabled ? (
+        <CommandDoorButton
+          variant="bar"
+          className="text-text-light-gray hover:text-white-black"
+          tooltipLeft={-88}
+          tooltipBottom={-34}
+          onClick={() =>
+            setShowCommands({
+              show: true,
+              mode: CommandMode.Command,
+              scope: "board",
+            })
+          }
+        />
+      ) : (
+        <ViewControlButton
+          label="Board menu"
+          tooltipLeft={-88}
+          onClick={() =>
+            setShowCommands({
+              show: true,
+              mode: CommandMode.Command,
+              scope: "board",
+            })
+          }
+        >
+          <MoreHorizontal size={18} strokeWidth={1.75} />
+        </ViewControlButton>
+      )}
     </div>
   )
 }
