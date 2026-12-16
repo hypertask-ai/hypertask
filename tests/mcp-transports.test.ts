@@ -2,16 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:net'
-import { readFileSync, existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import Module from 'node:module'
-import path from 'node:path'
 import { z } from 'zod'
 import Redis from 'ioredis'
 
 const require = createRequire(import.meta.url)
-const ts = require('typescript') as typeof import('typescript')
-const root = process.cwd()
+const { loadModule } = require('./helpers/loadModule.cjs')
 const token = 'transport-test-token'
 const flags = { stateless: false, deferred: false }
 const echoCalls: unknown[] = []
@@ -34,71 +30,53 @@ const feedbackTool = {
 }
 
 function loadRoutes(feedbackRedis: Redis, background: Promise<unknown>[]) {
-  const cache = new Map<string, any>()
-  function load(file: string): any {
-    if (cache.has(file)) return cache.get(file)
-    const javascript = ts.transpileModule(readFileSync(file, 'utf8'), {
-      compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-    }).outputText
-    const loaded = new Module(file) as any
-    loaded.filename = file
-    loaded.paths = (Module as any)._nodeModulePaths(path.dirname(file))
-    loaded.require = (request: string) => {
-      if (request === '@/lib/redis') return { getRedis: async () => feedbackRedis }
-      if (request === '@vercel/functions') return { waitUntil: (job: Promise<unknown>) => background.push(job) }
-      if (request === '@/lib/telemetry/mcpSseAnalytics') return { recordLegacyMcpRequest: () => {} }
-      if (request === './tools') return { MCP_TOOLS: [echoTool, feedbackTool] }
-      if (request === './consolidated-tools') return {
-        selectMcpTools: (tools: typeof echoTool[], enabled: boolean, caller: { managementPermissions?: unknown } = {}) => {
-          if (!enabled) return tools
-          const permitted = !caller.managementPermissions
-          const execute = async (...args: Parameters<typeof echoTool.execute>) => {
-            if (!permitted) throw new Error('This action is not allowed by this credential')
-            return echoTool.execute(...args)
-          }
-          return [
-            ...(permitted ? [{ ...echoTool, name: 'consolidated_echo',
-              inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
-              outputSchema: { type: 'object' }, execute }] : []),
-            ...tools.filter((tool) => tool.name === feedbackTool.name),
-            { ...echoTool, hidden: true, outputSchema: { type: 'object' }, execute },
-          ]
-        },
-      }
-      if (request === '@/lib/mcp/auth') return {
-        extractBearerToken: (header: string | null) => header?.match(/^Bearer (.+)$/)?.[1] ?? null,
-        validateMcpAuth: async (request: Request) => {
-          const bearer = request.headers.get('authorization')
-          if (bearer === 'Bearer restricted-owner') {
-            return { user: { id: 6 }, management: { permissions: { management: ['read'] } } }
-          }
-          return bearer === `Bearer ${token}` || bearer === 'Bearer another-user'
-            ? { user: { id: bearer === `Bearer ${token}` ? 6 : 7 } }
-            : null
-        },
-      }
-      if (request === '@/lib/flags') return {
-        HTPR_6530_MCP_LIST_QUERY_FLAG: 'list-query',
-        HTPR_6531_DEFERRED_MCP_TOOLS_FLAG: 'deferred',
-        HTPR_6532_STATELESS_MCP_FLAG: 'stateless',
-        isFeatureEnabled: async (flag: string) => flags[flag as keyof typeof flags] ?? false,
-      }
-      if (request.startsWith('.') || request.startsWith('@/')) {
-        const resolved = request.startsWith('@/')
-          ? path.join(root, 'src', request.slice(2))
-          : path.resolve(path.dirname(file), request)
-        if (existsSync(`${resolved}.ts`)) return load(`${resolved}.ts`)
-      }
-      return createRequire(file)(request)
-    }
-    loaded._compile(javascript, file)
-    cache.set(file, loaded.exports)
-    return loaded.exports
+  const stubs = {
+    'server-only': {},
+    '@/lib/redis': { getRedis: async () => feedbackRedis },
+    '@vercel/functions': { waitUntil: (job: Promise<unknown>) => background.push(job) },
+    '@/lib/telemetry/mcpSseAnalytics': { recordLegacyMcpRequest: () => {} },
+    './tools': { MCP_TOOLS: [echoTool, feedbackTool] },
+    './consolidated-tools': {
+      selectMcpTools: (tools: typeof echoTool[], enabled: boolean, caller: { managementPermissions?: unknown } = {}) => {
+        if (!enabled) return tools
+        const permitted = !caller.managementPermissions
+        const execute = async (...args: Parameters<typeof echoTool.execute>) => {
+          if (!permitted) throw new Error('This action is not allowed by this credential')
+          return echoTool.execute(...args)
+        }
+        return [
+          ...(permitted ? [{ ...echoTool, name: 'consolidated_echo',
+            inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
+            outputSchema: { type: 'object' }, execute }] : []),
+          ...tools.filter((tool) => tool.name === feedbackTool.name),
+          { ...echoTool, hidden: true, outputSchema: { type: 'object' }, execute },
+        ]
+      },
+    },
+    '@/lib/mcp/auth': {
+      extractBearerToken: (header: string | null) => header?.match(/^Bearer (.+)$/)?.[1] ?? null,
+      validateMcpAuth: async (request: Request) => {
+        const bearer = request.headers.get('authorization')
+        if (bearer === 'Bearer restricted-owner') {
+          return { user: { id: 6 }, management: { permissions: { management: ['read'] } } }
+        }
+        return bearer === `Bearer ${token}` || bearer === 'Bearer another-user'
+          ? { user: { id: bearer === `Bearer ${token}` ? 6 : 7 } }
+          : null
+      },
+    },
+    '@/lib/flags': {
+      HTPR_6530_MCP_LIST_QUERY_FLAG: 'list-query',
+      HTPR_6531_DEFERRED_MCP_TOOLS_FLAG: 'deferred',
+      HTPR_6532_STATELESS_MCP_FLAG: 'stateless',
+      isFeatureEnabled: async (flag: string) => flags[flag as keyof typeof flags] ?? false,
+    },
   }
+  const cache = new Map()
   return {
-    sse: load(path.join(root, 'src/app/sse/route.ts')),
-    message: load(path.join(root, 'src/app/message/route.ts')),
-    mcp: load(path.join(root, 'src/app/mcp/route.ts')),
+    sse: loadModule('src/app/sse/route.ts', stubs, { cache }),
+    message: loadModule('src/app/message/route.ts', stubs, { cache }),
+    mcp: loadModule('src/app/mcp/route.ts', stubs, { cache }),
   }
 }
 

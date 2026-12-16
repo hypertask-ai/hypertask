@@ -7,7 +7,7 @@ export interface CommandListProps {
     selectedCommand: ICommandList | null;
     handleMouseLeave: () => void;
     handleMouseEnter: (command: ICommandList, index: number, groupIndex:number) => void;
-    commandRef: RefObject<HTMLDivElement | null>;
+    commandRef: RefObject<HTMLLIElement | null>;
     onClickHandler:any
     isMobile?: boolean;
     inline?: boolean;
@@ -40,7 +40,7 @@ export interface CommandGroupsProps {
     handleMouseMove:()=>void
     handleMouseLeave: () => void;
     handleMouseEnter: (command: ICommandList, index: number, groupIndex:number) => void;
-    commandRef: RefObject<HTMLDivElement | null>;
+    commandRef: RefObject<HTMLLIElement | null>;
     onClickHandler:any
     isMobile?: boolean;
 }

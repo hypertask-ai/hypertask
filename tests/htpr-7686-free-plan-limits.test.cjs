@@ -2,8 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const MiB = 1024 * 1024;
@@ -18,53 +17,13 @@ const messages = {
 const maxima = { boards: 2, tickets: 250, file_size: 25 * MiB };
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const sourceModules = [
-  "src/lib/planLimits.ts",
-  "src/lib/freePlanLimits.ts",
-  "src/lib/freeTier.ts",
-  "src/app/api/ai/_lib/planGate.ts",
-  "src/lib/subscriptionAccess.ts",
-  "src/lib/planFromStripePriceId.ts",
-  "src/lib/teamComp.ts",
-  "src/lib/internalCompTeams.ts",
-  "src/utils/controllers/projects/boardQuota.ts",
-  "src/utils/controllers/projects/createProjectWithStableName.ts",
-  "src/utils/controllers/projects/archiveProject.ts",
-  "src/lib/mcp/webhooks/taskEvents.ts",
-];
-
 function loader(stubs, logger) {
   const cache = new Map();
-  const allowed = new Set(sourceModules.map((file) => path.join(root, file)));
-  function load(file) {
-    const filename = path.isAbsolute(file) ? file : path.join(root, file);
-    if (cache.has(filename)) return cache.get(filename).exports;
-    const mod = { exports: {} };
-    cache.set(filename, mod);
-    const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-      fileName: filename,
-    }).outputText;
-    vm.runInNewContext(code, {
-      module: mod, exports: mod.exports, console: logger, Error, Date, Object, Set, Map,
-      Response, Headers, Request, Buffer, URL, TextEncoder, TextDecoder,
-      require(id) {
-        if (id === "@/lib/agents/writing") return require("./task-route-loader.cjs").load("src/lib/agents/writing.ts", {});
-        if (id === "@/lib/agents/writingEnforcement") return require("./helpers/stub-map.cjs").enforcementFor(require("./task-route-loader.cjs").load("src/lib/agents/writing.ts", {}));
-        if (id === "@/app/api/ai/_lib/aiFunding" && !Object.hasOwn(stubs, id)) return require("./helpers/ai-funding-stub.cjs").createAiFundingStub(stubs);
-        if (Object.hasOwn(stubs, id)) return { __esModule: true, ...stubs[id] };
-        if (id === "crypto" || id.startsWith("node:")) return require(id);
-        const base = id.startsWith("@/")
-          ? path.join(root, "src", id.slice(2))
-          : path.resolve(path.dirname(filename), id);
-        const resolved = `${base}.ts`;
-        if (allowed.has(resolved)) return load(resolved);
-        throw new Error(`Unstubbed ${path.relative(root, filename)}: ${id}`);
-      },
-    }, { filename });
-    return mod.exports;
-  }
-  return load;
+  const defaults = {
+    "@/lib/agents/writing": require("./task-route-loader.cjs").load("src/lib/agents/writing.ts", {}),
+    "@/lib/agents/writingEnforcement": require("./helpers/stub-map.cjs").enforcementFor(require("./task-route-loader.cjs").load("src/lib/agents/writing.ts", {})),
+  };
+  return (file) => loadModule(file, { ...defaults, ...stubs }, { cache, globals: { console: logger } });
 }
 
 function fixture(options = {}) {

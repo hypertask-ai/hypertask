@@ -36,8 +36,8 @@ async function clickDelete(status = 200, repeated = false, baseline = false) {
   const views = [view];
   const updatedProjectView = { id: "pv", projectId: 15, allViews: [], user_project_views: [] };
   const project = { id: 15, ownerId: 6, project_view: { id: "pv", allViews: [view], default_view_id: "default", user_project_views: [] } };
-  const atoms = Object.fromEntries(["appShellRailAtom", "currentProjectAtom", "currentUserAtom", "hiddenViewTabIdsAtom", "showEmptyViewTabsAtom", "activeBuiltinViewsAtom", "boardLayoutAtom", "boardLayoutPreferenceAtom"].map(key => [key, key]));
-  const values = { currentProjectAtom: project, currentUserAtom: { id: 6 }, hiddenViewTabIdsAtom: {}, activeBuiltinViewsAtom: {}, boardLayoutAtom: "kanban", boardLayoutPreferenceAtom: "kanban" };
+  const atoms = Object.fromEntries(["appShellRailAtom", "currentProjectAtom", "currentUserAtom", "hiddenViewTabIdsAtom", "showEmptyViewTabsAtom", "boardViewsOverflowHiddenAtom", "activeBuiltinViewsAtom", "boardLayoutAtom", "boardLayoutPreferenceAtom"].map(key => [key, key]));
+  const values = { currentProjectAtom: project, currentUserAtom: { id: 6 }, hiddenViewTabIdsAtom: {}, activeBuiltinViewsAtom: {}, boardViewsOverflowHiddenAtom: false, boardLayoutAtom: "kanban", boardLayoutPreferenceAtom: "kanban" };
   const queryClient = { refetchQueries: async () => {}, invalidateQueries: async () => {} };
   try {
     for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node, getComputedStyle: dom.window.getComputedStyle, React, IS_REACT_ACT_ENVIRONMENT: true })) {
@@ -49,6 +49,7 @@ async function clickDelete(status = 200, repeated = false, baseline = false) {
       "@/store": atoms,
       "@/lib/state": { useRecoilState: atom => React.useState(values[atom]), useRecoilValue: atom => values[atom], useSetRecoilState: () => () => {} },
       "@/hooks/useFlag": { useFlag: () => false },
+      "@/lib/flags/definitions/htpr-10399-board-views-wrap-toggle": { HTPR_10399_BOARD_VIEWS_WRAP_TOGGLE_FLAG: "htpr-10399-board-views-wrap-toggle" },
       "@/lib/flags/keys": {},
       "@/lib/table-view/tableGroupByTag": {
         getActiveTableGroupByFromProject: () => "column",

@@ -58,14 +58,14 @@ test("agents GET overlaps setup and post reads, joins relations, and keeps the r
     "@/utils/controllers/agents/ensureDefaultTeamAgent": { ensureDefaultTeamAgent: () => { started.push("ensure"); return d.ensure.promise; } },
   });
   const pending = route.GET({ headers: {}, url: "https://example.test/api/agents?teamId=team" });
-  await waitFor(() => started, 2);
-  assert.deepEqual([...started].sort(), ["crossTeam", "ownerQa"]);
-  d.ownerQa.resolve(true); d.crossTeam.resolve(true);
-  await waitFor(() => started, 4);
-  assert.deepEqual([...started].slice(2).sort(), ["ensure", "teamFind"]);
+  await waitFor(() => started, 3);
+  assert.deepEqual([...started].sort(), ["crossTeam", "ownerQa", "teamFind"]);
   assert.deepEqual(calls.teamFind.where, { id: "team", OR: [{ googleAccount: { userId: 6 } }] });
-  d.ensure.resolve(); d.teamFind.resolve({ id: "team" });
-  await waitFor(() => started, 5); assert.equal(calls.agentFind.relationLoadStrategy, "join");
+  d.ownerQa.resolve(true); d.crossTeam.resolve(true); d.teamFind.resolve({ id: "team" });
+  await waitFor(() => started, 5);
+  assert.deepEqual([...started].slice(3).sort(), ["agents", "ensure"]);
+  assert.equal(calls.agentFind.relationLoadStrategy, "join");
+  d.ensure.resolve({ id: "agent-1", created: false });
   d.agents.resolve([{ id: "agent-1", userId: 9, displayName: "Helper", visibility: "TEAM", photoURL: null, createdAt: new Date("2026-01-01"), revokedAt: null, heartbeatAt: null, mcpTokenJti: null, mcpTokenExpiresAt: null, permissions: null, runtimeType: "EXTERNAL", prompt: null, byokApiKeys: [], members: [{ project: { id: 15, name: "Board", teamId: "team", title: null } }] }]);
   await waitFor(() => started, 7);
   assert.deepEqual([...started].slice(5).sort(), ["groupBy", "oauth"]); assert.deepEqual(calls.oauth.distinct, ["agent_id"]);

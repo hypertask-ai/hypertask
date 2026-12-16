@@ -6,6 +6,7 @@ import prisma from "@/lib/prisma";
 
 import { listInstallationRepositories, type GithubInstallationRepository } from "./appApi";
 import { findBoardGithubAdmin } from "./installAuthority";
+import { GithubRequestError } from "./userApi";
 
 type BoardGithubDatabase = Pick<Prisma.TransactionClient, "project" | "githubInstallation" | "boardGithubRepository">;
 type Dependencies = { prisma?: typeof prisma; fetcher?: typeof fetch; allowedTeamId?: string | null };
@@ -38,13 +39,15 @@ function repositoryVersion(rows: BoardGithubRepository[]): string {
   )).digest("hex");
 }
 
-async function liveRepositories(installations: GithubInstallation[], fetcher: typeof fetch): Promise<LiveRepository[]> {
+async function liveRepositories(installations: GithubInstallation[], fetcher: typeof fetch) {
   const repositories: LiveRepository[] = [];
+  const uninstalledIds: string[] = [];
+  let githubUnavailable = false;
   for (const installation of installations) {
-    const live = await listInstallationRepositories(installation.id, fetcher);
-    repositories.push(...live.map((repository) => ({ ...repository, installationId: installation.id })));
+    try { repositories.push(...(await listInstallationRepositories(installation.id, fetcher)).map((r) => ({ ...r, installationId: installation.id }))); }
+    catch (error) { if (error instanceof GithubRequestError && error.status === 404) uninstalledIds.push(installation.id); else githubUnavailable = true; }
   }
-  return repositories;
+  return { repositories, uninstalledIds, githubUnavailable };
 }
 
 async function readBoardSettings(
@@ -54,20 +57,30 @@ async function readBoardSettings(
   db: BoardGithubDatabase,
   fetcher: typeof fetch,
 ) {
-  const rows = await db.boardGithubRepository.findMany({ where: { projectId } });
-  const connected = rows.filter((row) => row.revokedAt === null);
-  const installations = await db.githubInstallation.findMany({ where: { teamId, revokedAt: null }, orderBy: { id: "asc" } });
-  const mine = installations.filter((installation) => installation.installedByUserId === userId);
+  let rows = await db.boardGithubRepository.findMany({ where: { projectId } });
+  let connected = rows.filter((row) => row.revokedAt === null);
+  let installations = await db.githubInstallation.findMany({ where: { teamId, revokedAt: null }, orderBy: { id: "asc" } });
+  let mine = installations.filter((installation) => installation.installedByUserId === userId);
   const needed = installations.filter((installation) =>
     installation.installedByUserId === userId || connected.some((row) => row.installationId === installation.id),
   );
-  let live: LiveRepository[] = [];
-  let githubUnavailable = false;
-  try {
-    live = await liveRepositories(needed, fetcher);
-  } catch {
-    githubUnavailable = true;
+  const { repositories: live, uninstalledIds, githubUnavailable } = await liveRepositories(needed, fetcher);
+  if (uninstalledIds.length > 0) {
+    const revokedAt = new Date();
+    const dead = new Set(uninstalledIds);
+    await db.githubInstallation.updateMany?.({ where: { id: { in: uninstalledIds }, revokedAt: null }, data: { revokedAt } });
+    await db.boardGithubRepository.updateMany?.({ where: { installationId: { in: uninstalledIds }, provenance: "installed", revokedAt: null }, data: { revokedAt } });
+    installations = installations.filter((installation) => !dead.has(installation.id));
+    mine = installations.filter((installation) => installation.installedByUserId === userId);
+    rows = rows.map((row) => row.provenance === "installed" && row.revokedAt === null && row.installationId && dead.has(row.installationId) ? { ...row, revokedAt } : row);
   }
+  rows = await Promise.all(rows.map(async (row) => {
+    const match = row.provenance === "installed" && row.revokedAt === null && row.repositoryId ? live.find((repo) => repo.id === row.repositoryId && repo.installationId === row.installationId) : undefined;
+    if (!match || match.fullName === row.fullName) return row;
+    try { await db.boardGithubRepository.updateMany?.({ where: { id: row.id, revokedAt: null }, data: { fullName: match.fullName } }); return { ...row, fullName: match.fullName }; }
+    catch { return row; }
+  }));
+  connected = rows.filter((row) => row.revokedAt === null);
   const candidates = live.filter((repository) =>
     !repository.isFork &&
     mine.some((installation) => installation.id === repository.installationId) &&
@@ -158,14 +171,13 @@ export async function saveBoardGithubRepositories(
       where: { teamId: admin.teamId, revokedAt: null, installedByUserId: userId },
     });
     if (installations.length === 0) throw new BoardGithubSettingsError(403, "not_installer");
-    let live: LiveRepository[];
-    try {
-      live = await liveRepositories(installations, fetcher);
-    } catch {
-      throw new BoardGithubSettingsError(503, "github_unavailable");
-    }
+    const liveResult = await liveRepositories(installations, fetcher);
+    const live = liveResult.repositories;
     const missing = addedIds.filter((id) => !live.some((repository) => repository.id === id && !repository.isFork));
-    if (missing.length > 0) throw new BoardGithubSettingsError(403, "repo_not_installed", missing);
+    if (missing.length > 0) {
+      if (liveResult.githubUnavailable) throw new BoardGithubSettingsError(503, "github_unavailable");
+      throw new BoardGithubSettingsError(403, "repo_not_installed", missing);
+    }
     additions = addedIds.map((id) => live.find((repository) => repository.id === id && !repository.isFork)!);
     const legacyConflicts = additions.filter((repository) => rows.some((row) =>
       row.revokedAt === null && row.provenance === "legacy" && row.fullName === repository.fullName,

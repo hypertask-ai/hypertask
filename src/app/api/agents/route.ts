@@ -51,29 +51,23 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  if (!(await hasTeamMembershipAccess(currentUserId, teamId))) {
-    return NextResponse.json(
-      { success: false, error: "Team access denied" },
-      { status: 403 },
-    );
-  }
-
-  const [isOwnerOrQa, crossTeamEnabled] = await Promise.all([
+  const [hasAccess, isOwnerOrQa, crossTeamEnabled, ownedTeam] = await Promise.all([
+    hasTeamMembershipAccess(currentUserId, teamId),
     isOwnerOrQaUserId(currentUserId),
     crossTeamAgentsEnabled(currentUserId),
-  ]);
-
-  const [, ownedTeam] = await Promise.all([
-    isOwnerOrQa
-      ? ensureDefaultTeamAgent(currentUserId, teamId, prisma)
-      : Promise.resolve(),
-    crossTeamEnabled
+    prisma.team?.findFirst
       ? prisma.team.findFirst({
           where: { id: teamId, ...ownerTeamWhere(currentUserId) },
           select: { id: true },
         })
       : Promise.resolve(null),
   ]);
+  if (!hasAccess) {
+    return NextResponse.json(
+      { success: false, error: "Team access denied" },
+      { status: 403 },
+    );
+  }
   const canListOwnedAcrossTeams = crossTeamEnabled && Boolean(ownedTeam);
   const teamMember: Prisma.AgentWhereInput = {
     members: {
@@ -96,7 +90,7 @@ export async function GET(request: NextRequest) {
     archivedAt: null,
   };
 
-  const agents = await prisma.agent.findMany({
+  const loadAgents = () => prisma.agent.findMany({
     where: {
       AND: [
         boardAgentVisibilityWhere(currentUserId),
@@ -144,6 +138,16 @@ export async function GET(request: NextRequest) {
       },
     },
   });
+
+  const [seeded, initialAgents] = await Promise.all([
+    isOwnerOrQa
+      ? ensureDefaultTeamAgent(currentUserId, teamId, prisma)
+      : Promise.resolve(null),
+    loadAgents(),
+  ]);
+  const agents = seeded && (seeded.created || !initialAgents.some((agent) => agent.id === seeded.id))
+    ? await loadAgents()
+    : initialAgents;
 
   const scopedAgents = agents.filter(
     (agent) =>

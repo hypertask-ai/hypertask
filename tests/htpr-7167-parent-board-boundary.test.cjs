@@ -5,9 +5,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
 const { stubFlags } = require("./helpers/flags.cjs");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
-const { resolveListImport, mergeGetAllIncludesStub } = require("./helpers/mcp-task-list-blocking-stubs.cjs");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 function load(file, stubs = {}) {
   stubs = withStubs({ "@/lib/identity": require("./task-route-loader.cjs").load("src/lib/identity.ts", {}) }, stubs);
@@ -16,27 +16,12 @@ function load(file, stubs = {}) {
   stubs = withStubs({ "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope }, stubs);
   stubs = withStubs({ "./singleTaskFieldHelpers": require("./task-route-loader.cjs").load("src/utils/controllers/tasks/singleTaskFieldHelpers.ts", stubs) }, stubs);
   stubs = withStubs({ "./singleTaskHelpers": require("./task-route-loader.cjs").load("src/utils/controllers/tasks/singleTaskHelpers.ts", stubs) }, stubs);
-  const javascript = ts.transpileModule(read(file), {
-    compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-  }).outputText;
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", javascript)(mod, mod.exports, (request) => {
-    if (request === "./loadHelpers") return require("./helpers/loadModule.cjs").loadModule("src/utils/controllers/taskDetail/loadHelpers.ts", stubs);
-    if (request === "@/lib/planLimits") return { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {} };
-    if (request === "@/lib/storage/verifyTaskAttachmentLinks") return { verifyTaskAttachmentLinks: async () => new Map() };
-    if (request === "@/utils/controllers/projects/archivedBoardTickets") return { archivedBoardTicketRefusal: async () => null };
-    const listImport = resolveListImport(request);
-    if (listImport !== undefined) return listImport;
-    if (request in stubs) {
-      const value = stubs[request];
-      if (request === "@/utils/controllers/projects/getAllIncludes") {
-        return mergeGetAllIncludesStub(value);
-      }
-      return value;
-    }
-    assert.ok(false, `Unexpected dependency: ${request}`);
-  });
-  return mod.exports;
+  stubs = withStubs({
+    "@/lib/planLimits": { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {} },
+    "@/lib/storage/verifyTaskAttachmentLinks": { verifyTaskAttachmentLinks: async () => new Map() },
+    "@/utils/controllers/projects/archivedBoardTickets": { archivedBoardTicketRefusal: async () => null },
+  }, stubs);
+  return loadModule(file, stubs, { cache: new Map() });
 }
 const relations = load("src/lib/tasks/sameBoardRelations.ts");
 const parentAccess = load("src/utils/controllers/tasks/parentTaskAccess.ts", {

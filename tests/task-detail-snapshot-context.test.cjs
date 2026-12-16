@@ -5,7 +5,7 @@ const test = require("node:test");
 const React = require("react");
 const { JSDOM } = require("jsdom");
 const { createRoot } = require("react-dom/client");
-const ts = require("typescript");
+const { loadSource } = require("./helpers/loadModule.cjs");
 const { QueryClient } = require("@tanstack/react-query");
 const { execFileSync } = require("node:child_process");
 
@@ -14,23 +14,7 @@ function load(relativePath, stubs) {
   const source = process.env.VISITED_TASK_BASELINE && relativePath.endsWith("useTaskDetailState.tsx")
     ? execFileSync("git", ["show", `origin/production:${relativePath}`], { cwd: path.join(__dirname, ".."), encoding: "utf8" })
     : fs.readFileSync(filename, "utf8");
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-      jsx: ts.JsxEmit.ReactJSX,
-      esModuleInterop: true,
-    },
-    fileName: filename,
-  }).outputText;
-  const loaded = { exports: {} };
-  const localRequire = (request) => {
-    if (request in stubs) return { __esModule: true, ...stubs[request] };
-    assert.ok(["react", "react/jsx-runtime"].includes(request), `Unstubbed import: ${request}`);
-    return require(request);
-  };
-  new Function("module", "exports", "require", javascript)(loaded, loaded.exports, localRequire);
-  return loaded.exports;
+  return loadSource(source, stubs, { tsx: relativePath.endsWith(".tsx") });
 }
 
 test("real task detail reads the provider snapshot without duplicate props and reuses decoded data on rerender", async (t) => {

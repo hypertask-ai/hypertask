@@ -112,24 +112,29 @@ async function buildAssigneesFilterEntry(
         throw new RefusalError({ status: 400, reason: 'invalid_value', message: `assignee ${invalidIds[0]} is neither a project member nor an agent on this board`, forwarded: true });
     }
 
-    const members = await prisma.user.findMany({
-        where: { id: { in: userIds } },
-        select: { id: true, uid: true, displayName: true, photoURL: true },
-    });
+    const [members, agents] = await Promise.all([
+        userIds.length
+            ? prisma.user.findMany({
+                where: { id: { in: userIds } },
+                select: { id: true, uid: true, displayName: true, photoURL: true },
+            })
+            : Promise.resolve([]),
+        agentIds.length
+            ? prisma.agent.findMany({
+                where: {
+                    id: { in: agentIds },
+                    revokedAt: null,
+                    members: { some: { projectId } },
+                },
+                select: { id: true, displayName: true },
+            })
+            : Promise.resolve([]),
+    ]);
     const membersById = new Map(members.map((member) => [member.id, member]));
     const missingUserId = userIds.find((userId) => !membersById.has(userId));
     if (missingUserId !== undefined) {
         throw new RefusalError({ status: 400, reason: 'invalid_value', message: `assignee ${missingUserId} is neither a project member nor an agent on this board`, forwarded: true });
     }
-
-    const agents = await prisma.agent.findMany({
-        where: {
-            id: { in: agentIds },
-            revokedAt: null,
-            members: { some: { projectId } },
-        },
-        select: { id: true, displayName: true },
-    });
     const agentsById = new Map(agents.map((agent) => [agent.id, agent]));
     const missingAgentId = agentIds.find((agentId) => !agentsById.has(agentId));
     if (missingAgentId !== undefined) {
@@ -230,15 +235,16 @@ async function applyLegacyFiltersToBoardFilters(
 async function buildBoardFilters(projectId: number, filters?: CreateViewFilters, userId?: number) {
     const addedFilters: BoardFilterEntry[] = [];
 
-    const labelsEntry = await buildLabelsFilterEntry(
-        projectId,
-        filters?.label_names,
-        userId,
-        filters?.label_match,
-    );
+    const [labelsEntry, assigneesEntry] = await Promise.all([
+        buildLabelsFilterEntry(
+            projectId,
+            filters?.label_names,
+            userId,
+            filters?.label_match,
+        ),
+        buildAssigneesFilterEntry(projectId, filters?.assignee_ids),
+    ]);
     if (labelsEntry) addedFilters.push(labelsEntry);
-
-    const assigneesEntry = await buildAssigneesFilterEntry(projectId, filters?.assignee_ids);
     if (assigneesEntry) addedFilters.push(assigneesEntry);
 
     return {
@@ -255,20 +261,26 @@ export async function createView(input: CreateViewInput) {
     }
     assertEmptySections(input.board_empty_sections);
 
-    const existing = await prisma.view.findFirst({
-        where: { title, project_view: { projectId } },
-        select: { id: true },
-    });
-    if (existing) {
+    const [existingResult, boardFiltersResult, boardColumnsResult] = await Promise.allSettled([
+        prisma.view.findFirst({
+            where: { title, project_view: { projectId } },
+            select: { id: true },
+        }),
+        input.board_filters === undefined
+            ? buildBoardFilters(projectId, input.filters, userId).then(sanitizeBoardFilters)
+            : buildValidatedNativeBoardFilters(projectId, input.board_filters),
+        input.visible_section_ids === undefined
+            ? allBoardColumns(projectId)
+            : canonicalBoardColumns(projectId, input.visible_section_ids),
+    ]);
+    if (existingResult.status === 'rejected') throw existingResult.reason;
+    if (existingResult.value) {
         throw new ValidationError(`A view titled "${title}" already exists on this board`);
     }
-
-    const board_filters = input.board_filters === undefined
-        ? sanitizeBoardFilters(await buildBoardFilters(projectId, input.filters, userId))
-        : await buildValidatedNativeBoardFilters(projectId, input.board_filters);
-    const boardColumns = input.visible_section_ids === undefined
-        ? await allBoardColumns(projectId)
-        : await canonicalBoardColumns(projectId, input.visible_section_ids);
+    if (boardFiltersResult.status === 'rejected') throw boardFiltersResult.reason;
+    if (boardColumnsResult.status === 'rejected') throw boardColumnsResult.reason;
+    const board_filters = boardFiltersResult.value;
+    const boardColumns = boardColumnsResult.value;
     const sortingMode = input.sorting_mode ?? 'Manual';
     const sortingStack = sanitizeSortingStack(input.sorting_stack, sortingMode);
 
