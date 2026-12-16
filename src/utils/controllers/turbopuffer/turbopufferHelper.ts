@@ -275,9 +275,7 @@ async function embedBatchWithRetry(
 
 export async function embedText(text: string): Promise<number[]> {
   const [embedding] = await embedTexts([text]);
-  if (!embedding) {
-    throw new Error("OpenAI embeddings returned no embedding");
-  }
+  if (!embedding) throw new Error("OpenAI embeddings returned no embedding");
   return embedding;
 }
 
@@ -316,10 +314,7 @@ export async function upsertTaskRowsToTurbopuffer(
 
 export async function deleteTaskInTurbopuffer(taskId: number) {
   try {
-    const result = await deleteDocsInTurbopuffer(
-      turbopufferNamespaces.task.name,
-      [taskId]
-    );
+    const result = await deleteDocsInTurbopuffer(turbopufferNamespaces.task.name, [taskId]);
     console.log("turbopuffer deleteTaskInTurbopuffer result:", result);
     return result;
   } catch (error) {
@@ -429,10 +424,7 @@ export async function deleteManyCommentsInTurbopuffer(taskId: number) {
   try {
     const allComments = await prisma.comment.findMany({
       where: { taskId },
-      select: {
-        id: true,
-        activity: true,
-      },
+      select: { id: true, activity: true },
     });
 
     const commentIds = allComments
@@ -452,10 +444,7 @@ export async function deleteManyCommentsInTurbopuffer(taskId: number) {
 
 export async function deleteCommentInTurbopuffer(commentId: number) {
   try {
-    const result = await deleteDocsInTurbopuffer(
-      turbopufferNamespaces.comment.name,
-      [commentId]
-    );
+    const result = await deleteDocsInTurbopuffer(turbopufferNamespaces.comment.name, [commentId]);
     console.log("turbopuffer deleteCommentInTurbopuffer result:", result);
     return result;
   } catch (error) {
@@ -465,10 +454,7 @@ export async function deleteCommentInTurbopuffer(commentId: number) {
 
 export async function deletePageFromTurbopuffer(pageId: number) {
   try {
-    const result = await deleteDocsInTurbopuffer(
-      turbopufferNamespaces.page.name,
-      [pageId]
-    );
+    const result = await deleteDocsInTurbopuffer(turbopufferNamespaces.page.name, [pageId]);
     console.log("turbopuffer deletePageFromTurbopuffer result:", result);
     return result;
   } catch (error) {
