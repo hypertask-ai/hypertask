@@ -15,11 +15,17 @@ const getAllTeams = async (userId:number) => {
                     json:[]
                 })
             }
-            const owner = await prisma.googleAccount.findFirst({
-                where: {
-                    userId: parseInt(userId.toString())
-                }
-            })
+            const parsedUserId = parseInt(userId.toString())
+            const [owner, member_project] = await Promise.all([
+                prisma.googleAccount.findFirst({
+                    where: { userId: parsedUserId },
+                    select: { id: true },
+                }),
+                prisma.member.findMany({
+                    select: { projectId: true },
+                    where: { userId: parsedUserId, agentId: null },
+                }),
+            ])
             if (!owner) {
                 return ({
                     status:400,
@@ -27,7 +33,10 @@ const getAllTeams = async (userId:number) => {
                 })
             }
 
-            const owned_teams = await prisma.team.findMany({
+            const projectIds = member_project.map((item) => item.projectId)
+
+            const [owned_teams, participating_teams] = await Promise.all([
+            prisma.team.findMany({
                 where:{
                     googleAccountId:owner.id
                 },
@@ -67,21 +76,9 @@ const getAllTeams = async (userId:number) => {
                         }
                     }
                 }
-            })
-            const member_project = await prisma.member.findMany({
-                select: {
-                    projectId: true,
-                    userId: true
-                },
-                where: {
-                    userId: parseInt(userId.toString()),
-                    agentId: null,
-                }
-            })
-
-            const projectIds = member_project.map((item) => item.projectId)
-
-            const participating_teams = await prisma.team.findMany({
+            }),
+            projectIds.length
+                ? prisma.team.findMany({
                 where:{
                     projects:{
                         some:{
@@ -134,6 +131,8 @@ const getAllTeams = async (userId:number) => {
                     }
                 }
             })
+                : Promise.resolve([]),
+            ])
                     
             return ({
                 status:200,
