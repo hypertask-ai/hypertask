@@ -385,7 +385,7 @@ export async function GET(request: NextRequest) {
         const commentCounts = await userCommentCountsByTaskId(tasks.map(task => task.id))
         const mapTask = async (task: (typeof tasks)[number]) => {
           const pullRequests = task.pullRequests?.length
-            ? await refreshTaskPullRequests(task.id, task.pullRequests)
+            ? await refreshTaskPullRequests(task.id, task.pullRequests, { projectId: task.projectId, userId: user.id })
             : task.pullRequests
           const detail = withAttachmentDownloadHints(mapTaskToMcpGetResponse(
             { ...task, pullRequests, _count: { comments: commentCounts.get(task.id) ?? 0 } },
