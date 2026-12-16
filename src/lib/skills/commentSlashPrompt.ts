@@ -19,17 +19,41 @@ export type CommentSlashSkillEventDetail = {
   skill: CommentSlashSkill;
 };
 
+const ENTITIES: Record<string, string> = {
+  nbsp: " ",
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: "\"",
+  "#39": "'",
+};
+
 function plainText(value: string | null | undefined): string {
-  return String(value ?? "")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(?:p|div|li|h[1-6])>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, "\"")
-    .replace(/&#39;/gi, "'")
+  const source = String(value ?? "");
+  let stripped = "";
+  let tag = "";
+  let inTag = false;
+  for (let index = 0; index < source.length; index += 1) {
+    const char = source[index];
+    if (char === "<") {
+      inTag = true;
+      tag = "";
+      continue;
+    }
+    if (char === ">" && inTag) {
+      inTag = false;
+      const name = tag.replace(/\s+/g, "").replace(/\/$/, "").toLowerCase();
+      if (name === "br" || /^\/(p|div|li|h[1-6])$/.test(name)) stripped += "\n";
+      continue;
+    }
+    if (inTag) {
+      tag += char;
+    } else {
+      stripped += char;
+    }
+  }
+  return stripped
+    .replace(/&(nbsp|amp|lt|gt|quot|#39);/gi, (_, key: string) => ENTITIES[key.toLowerCase()] ?? _)
     .replace(/[ \t]+/g, " ")
     .replace(/\s*\n\s*/g, "\n")
     .trim();
