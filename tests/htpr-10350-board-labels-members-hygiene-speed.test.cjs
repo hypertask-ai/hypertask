@@ -144,7 +144,7 @@ test("members GET overlaps access validation with member read and hides members 
   assert.equal(Object.hasOwn(response.body, "members"), false);
 });
 
-test("getBoardHygiene joins project reads, overlaps flag with counts, and skips all reads on denial", async () => {
+test("getBoardHygiene loads project reads, overlaps flag with counts, and skips all reads on denial", async () => {
   const started = [];
   const projectCalls = [];
   const flagGate = deferred();
@@ -202,7 +202,7 @@ test("getBoardHygiene joins project reads, overlaps flag with counts, and skips 
   const pending = getBoardHygiene(15, 6, null, null);
   await waitFor(() => started, 5);
   assert.deepEqual([...started].sort(), ["count", "flag", "open", "project", "stale"]);
-  assert.equal(projectCalls[0].relationLoadStrategy, "join");
+  assert.equal(projectCalls[0].relationLoadStrategy, undefined);
   flagGate.resolve(true);
   countGate.resolve(10);
   openGate.resolve([{ sectionId: 1, _count: { _all: 9 } }]);

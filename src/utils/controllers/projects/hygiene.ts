@@ -15,7 +15,6 @@ export async function getBoardHygiene(projectId: number, userId: number, agentId
       labels: { select: { id: true, value: true, createdAt: true, _count: { select: { task: { where: { task: { status: "Normal" } } } } } } },
       project_view: { select: { allViews: { where: { visibility: "Public" }, select: { board_filters: true } } } },
     },
-    relationLoadStrategy: "join",
   });
   if (!project) return null;
   const openSectionIds = project.section.filter(section => columnRoleFor(section) !== "done").map(section => section.id);
