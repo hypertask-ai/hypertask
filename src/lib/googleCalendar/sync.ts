@@ -30,6 +30,44 @@ const RETRYABLE_SYNC_ERROR = "Calendar updates failed. Hypertask will retry.";
 
 class GoogleCalendarSyncPausedError extends Error {}
 class GoogleCalendarSweepDeadlineError extends Error {}
+class GoogleCalendarCleanupStaleError extends Error {}
+
+type CleanupIdentity = {
+  disconnectRequestedAt: Date | null;
+  encryptedRefreshToken: string;
+  userId: number;
+};
+
+function cleanupFence(connection: CleanupIdentity) {
+  return {
+    cleanupPending: true,
+    disconnectRequestedAt: connection.disconnectRequestedAt,
+    encryptedRefreshToken: connection.encryptedRefreshToken,
+    userId: connection.userId,
+  };
+}
+
+async function assertCleanupStillPending(
+  connection: CleanupIdentity,
+): Promise<void> {
+  const current = await prisma.googleCalendarConnection.findUnique({
+    where: { userId: connection.userId },
+    select: {
+      cleanupPending: true,
+      disconnectRequestedAt: true,
+      encryptedRefreshToken: true,
+    },
+  });
+  if (
+    !current ||
+    !current.cleanupPending ||
+    current.encryptedRefreshToken !== connection.encryptedRefreshToken ||
+    (current.disconnectRequestedAt?.getTime() ?? null) !==
+      (connection.disconnectRequestedAt?.getTime() ?? null)
+  ) {
+    throw new GoogleCalendarCleanupStaleError();
+  }
+}
 
 async function runGoogleCalendarOperations(
   operations: Array<() => Promise<void>>,
@@ -51,28 +89,22 @@ async function revokeAndDeleteDisconnectedConnection(
   },
   lease: GoogleCalendarLease,
 ): Promise<void> {
+  lease.assertOwned();
+  await assertCleanupStillPending(connection);
   try {
     await revokeGoogleToken(decryptSecret(connection.encryptedRefreshToken));
   } catch (error) {
     console.error("Google Calendar token revocation failed", error);
     lease.assertOwned();
     await prisma.googleCalendarConnection.updateMany({
-      where: {
-        userId: connection.userId,
-        disconnectRequestedAt: { equals: connection.disconnectRequestedAt },
-        encryptedRefreshToken: connection.encryptedRefreshToken,
-      },
+      where: cleanupFence(connection),
       data: { syncError: "Google disconnect failed. Hypertask will retry." },
     });
     return;
   }
   lease.assertOwned();
   await prisma.googleCalendarConnection.deleteMany({
-    where: {
-      userId: connection.userId,
-      disconnectRequestedAt: { equals: connection.disconnectRequestedAt },
-      encryptedRefreshToken: connection.encryptedRefreshToken,
-    },
+    where: cleanupFence(connection),
   });
 }
 
@@ -86,6 +118,7 @@ async function cleanupConnection(
   accessToken: string,
   lease: GoogleCalendarLease,
 ): Promise<void> {
+  await assertCleanupStillPending(connection);
   const managed = await listGoogleCalendarEvents(
     connection.calendarId,
     accessToken,
@@ -93,6 +126,7 @@ async function cleanupConnection(
     fetch,
     lease.assertOwned,
   );
+  await assertCleanupStillPending(connection);
   const batch = managed
     .filter((event): event is typeof event & { id: string } =>
       Boolean(event.id),
@@ -101,6 +135,7 @@ async function cleanupConnection(
   await runGoogleCalendarOperations(
     batch.map((event) => async () => {
       lease.assertOwned();
+      await assertCleanupStillPending(connection);
       await deleteGoogleCalendarEvent(
         connection.calendarId,
         accessToken,
@@ -110,10 +145,11 @@ async function cleanupConnection(
     }),
   );
   lease.assertOwned();
+  await assertCleanupStillPending(connection);
   const managedWithIds = managed.filter((event) => Boolean(event.id));
   if (managedWithIds.length > batch.length) {
     await prisma.googleCalendarConnection.updateMany({
-      where: { userId: connection.userId },
+      where: cleanupFence(connection),
       data: { syncError: null },
     });
     return;
@@ -127,7 +163,7 @@ async function cleanupConnection(
     return;
   }
   await prisma.googleCalendarConnection.updateMany({
-    where: { userId: connection.userId, disconnectRequestedAt: null },
+    where: cleanupFence(connection),
     data: { cleanupPending: false, lastSyncedAt: new Date(), syncError: null },
   });
 }
@@ -374,6 +410,7 @@ async function processConnection(
         return true;
       } catch (error) {
         if (error instanceof GoogleCalendarSweepDeadlineError) throw error;
+        if (error instanceof GoogleCalendarCleanupStaleError) return false;
         console.error("Google Calendar sync failed", userId, error);
         if (error instanceof GoogleCalendarLockLostError) throw error;
         lease.assertOwned();
