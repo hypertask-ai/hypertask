@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("./refactored-module-source.cjs");
 const path = require("node:path");
-const ts = require("typescript");
+const { loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.join(__dirname, "..");
 const functionSource = fs.readFunctionSource(
@@ -13,12 +13,7 @@ const functionSource = fs.readFunctionSource(
 
 assert.ok(functionSource, "debounceWithCancel implementation not found");
 
-const compiled = ts.transpileModule(functionSource, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText;
-const moduleUnderTest = { exports: {} };
-new Function("exports", "module", compiled)(moduleUnderTest.exports, moduleUnderTest);
-const { debounceWithCancel } = moduleUnderTest.exports;
+const { debounceWithCancel } = loadSource(functionSource);
 
 const wait = (milliseconds) =>
   new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -98,57 +93,23 @@ test("a captured autosave updates only its source task's draft cache", async () 
     return Promise.resolve({ status: 204 });
   };
 
-  const updateModule = { exports: {} };
-  const compiledUpdateDrafts = ts.transpileModule(
-    `${updateDraftsSource}\nmodule.exports = updateDrafts;`,
-    {
-      compilerOptions: {
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2022,
-      },
-    }
-  ).outputText;
-  new Function(
-    "module",
-    "inViewObject",
-    "handleSave",
-    "currentUser",
-    "mode",
-    "uploadingDescription",
-    "updateDraftHelper",
-    "invalidateUserDrafts",
-    "queryClient",
-    "draftQueryKey",
-    compiledUpdateDrafts
-  )(
-    updateModule,
-    inViewObject,
-    true,
-    { id: 7 },
-    "read-comments",
-    false,
-    updateDraftHelper,
-    () => {},
-    queryClient,
-    taskBCacheKey
-  );
+  const updateDrafts = loadSource(`${updateDraftsSource}\nmodule.exports = updateDrafts;`, {}, {
+    globals: {
+      inViewObject,
+      handleSave: true,
+      currentUser: { id: 7 },
+      mode: "read-comments",
+      uploadingDescription: false,
+      updateDraftHelper,
+      invalidateUserDrafts: () => {},
+      queryClient,
+      draftQueryKey: taskBCacheKey,
+    },
+  });
 
-  const callbackModule = { exports: {} };
-  const compiledCallback = ts.transpileModule(
-    `const callback = ${debouncedCallbackSource};\nmodule.exports = callback;`,
-    {
-      compilerOptions: {
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2022,
-      },
-    }
-  ).outputText;
-  new Function("module", "updateDrafts", compiledCallback)(
-    callbackModule,
-    updateModule.exports
-  );
+  const callback = loadSource(`const callback = ${debouncedCallbackSource};\nmodule.exports = callback;`, {}, { globals: { updateDrafts } });
 
-  const [debounced, , flush] = debounceWithCancel(callbackModule.exports, 20);
+  const [debounced, , flush] = debounceWithCancel(callback, 20);
   debounced({ content: "task A draft", projectId: 15, taskId: 101 });
   inViewObject.taskProjectId = 16;
   inViewObject.taskId = 202;

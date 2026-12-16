@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { AgentBoardAccessRequest, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import { FEATURE_FLAG_MODE_LOCK_NAMESPACE, isFeatureEnabled } from "@/lib/flags";
+import { FEATURE_FLAG_MODE_LOCK_NAMESPACE, FEATURE_FLAG_OWNER_USER_ID, isFeatureEnabled } from "@/lib/flags";
+import { HTPR_10397_SECONDARY_STATE_MACHINES_FLAG } from "@/lib/flags/definitions/htpr-10397-secondary-state-machines";
 import { HTPR_7582_AGENT_ACCESS_REQUEST_FLAG } from "@/lib/flags/definitions/htpr-7582-agent-access-request";
 import type { McpAuthContext } from "@/lib/mcp/auth/types";
 import type { SessionUser } from "@/lib/auth/getSessionUser";
@@ -270,8 +271,10 @@ export async function getOwnerBoardAccessNotifications(principal: Pick<SessionUs
 }
 
 export async function cleanupBoardAccessRequests(now = new Date()) {
+  const orderBy: Prisma.AgentBoardAccessRequestOrderByWithRelationInput[] = [{ createdAt: "asc" }];
+  if (await isFeatureEnabled(HTPR_10397_SECONDARY_STATE_MACHINES_FLAG, FEATURE_FLAG_OWNER_USER_ID)) orderBy.unshift({ expiresAt: "asc" });
   return boardAccessTransaction(async (db) => {
-    const rows = await db.agentBoardAccessRequest.findMany({ where: { status: "pending" }, orderBy: { createdAt: "asc" }, take: 100 });
+    const rows = await db.agentBoardAccessRequest.findMany({ where: { status: "pending" }, orderBy, take: 100 });
     for (const candidate of rows) {
       await ownerLock(db, candidate.ownerUserIdAtRequest);
       const row = await db.agentBoardAccessRequest.findUnique({ where: { id: candidate.id } });

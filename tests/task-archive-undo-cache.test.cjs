@@ -1,33 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const { createRequire } = require("node:module");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 require("tsx/cjs");
-
-const root = path.resolve(__dirname, "..");
-function loadModule(relativePath, stubs) {
-  const filename = path.join(root, relativePath);
-  const compiled = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    fileName: filename,
-    compilerOptions: {
-      jsx: ts.JsxEmit.ReactJSX,
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-    },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("require", "module", "exports", compiled)(
-    (specifier) => stubs[specifier] ?? createRequire(filename)(specifier), loaded, loaded.exports,
-  );
-  return loaded.exports;
-}
 
 test("archive Undo restores Todo after detail unmounts despite a warm archived board snapshot", async () => {
   const dom = new JSDOM("<!doctype html><div id='root'></div>", {
@@ -87,6 +65,7 @@ test("archive Undo restores Todo after detail unmounts despite a warm archived b
   const redirects = [];
   const router = { replace: (href) => redirects.push(href) };
   const UpdateKanban = loadModule("src/hooks/MultiPages/useUpdateTaskInBoards.tsx", {
+    "@/store": store,
     "@/utils/api/global": globalAPI,
     "@/lib/state": {
       useRecoilState: (atom) => [atom === store.currentProjectAtom ? project : user, () => {}],

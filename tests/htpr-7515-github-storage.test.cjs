@@ -253,6 +253,6 @@ test("installed board routing matches repository id and refuses a recreated repo
       { fullName: "inne/renamed-repo", id: "456", isPrivate: false, isFork: false },
       [installed],
     ),
-    null,
+    8423,
   );
 });

@@ -252,11 +252,11 @@ export function TaskDetailPanels(context: TaskDetailContext) {
         <LinksModal
           subTasks={_parsedTask.subTasks}
           relatedTasks={[
-            ...(currentTask.relatedFromTasks?.map(
-              (rt: TaskRelations) => rt.targetTask as any
+            ...(currentTask.relatedFromTasks?.flatMap(
+              (rt: TaskRelations) => (rt.targetTask ? [rt.targetTask] : [])
             ) ?? []),
-            ...(currentTask.relatedToTasks?.map(
-              (rt: TaskRelations) => rt.sourceTask as any
+            ...(currentTask.relatedToTasks?.flatMap(
+              (rt: TaskRelations) => (rt.sourceTask ? [rt.sourceTask] : [])
             ) ?? []),
           ]}
           parentTask={_parsedTask.parentTask}
