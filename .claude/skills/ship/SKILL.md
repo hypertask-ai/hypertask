@@ -113,6 +113,8 @@ For any flagged failure, a flag-owner write/admin agent holds the flag at Owner 
 
 ## Ticket-only runner handoffs
 
+Agent-to-agent session messaging is closed by default. Only Valentin's explicit request for that specific case permits it. A role, reason tag, ticket link or blocked state is not permission. Ordinary notes wait for scheduled board reads; they do not wake another session.
+
 Run each step yourself through its existing skill and tool. Keep routine progress and reflection findings in `vcc activity add`. Protected reviews still require Chief Of Staff review and merge on the ticket; do not self-merge protected changes or wait for a session reply.
 
 For a broken tool or server after two failed attempts, record the exact error and next step in agent activity. Move with `vcc task move T --section "Agent Blocked (Infra)"` on board 15 or `vcc task move T --section "Agent Blocked"` on board 11514. Keep the runner assigned as owner. Never put user 6 in the blocker field as a substitute for an agent. Skip blocked tickets when picking work. A real human decision goes directly to Valentin Review with one marked Question, not through a lead session.
