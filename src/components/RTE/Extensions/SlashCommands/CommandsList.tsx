@@ -15,6 +15,7 @@ import { COMMENT_SLASH_SKILL_EVENT, type CommentSlashSkillEventDetail } from "@/
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7612_COMMENT_SLASH_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-7612-comment-slash-sidebar";
 import { HTPR_7881_CHAT_BOARD_SCOPE_FLAG } from "@/lib/flags/definitions/htpr-7881-chat-board-scope";
+import { getSlashCommandsStorage } from "./items";
 
 const COMMENT_SKILL_MODE = "create-comment";
 const AGENT_CHAT_SKILL_MODE = "ai-chat";
@@ -33,12 +34,9 @@ export const CommandsList = forwardRef<SuggestionListRef, SuggestionListProps>(
     const [currentProject, _] =useRecoilState(currentProjectAtom);
     const commentSlashSidebar = useFlag(HTPR_7612_COMMENT_SLASH_SIDEBAR_FLAG);
     const chatBoardScope = useFlag(HTPR_7881_CHAT_BOARD_SCOPE_FLAG);
-    const getProjectId = (props.editor?.storage as any)?.slashCommands?.getProjectId as
-      | (() => number | null | undefined)
-      | undefined;
-    const mode = (props.editor?.storage as any)?.slashCommands?.mode as
-      | string
-      | undefined;
+    const slashCommandsStorage = getSlashCommandsStorage(props.editor);
+    const getProjectId = slashCommandsStorage?.getProjectId;
+    const mode = slashCommandsStorage?.mode;
     const boardScopedChat = chatBoardScope && mode === AGENT_CHAT_SKILL_MODE;
     const projectId = boardScopedChat
       ? getProjectId ? getProjectId() ?? null : null
@@ -95,7 +93,7 @@ export const CommandsList = forwardRef<SuggestionListRef, SuggestionListProps>(
       };
 
       if (runCommentSkill && command.type === "SKILL") {
-        const targetId = (props.editor.storage as any)?.slashCommands?.editorId as string | undefined;
+        const targetId = getSlashCommandsStorage(props.editor)?.editorId;
         if (targetId) {
           props.editor.chain().focus().deleteRange(props.range).run();
           dispatchCommentSkill(targetId, command);

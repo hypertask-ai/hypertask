@@ -34,21 +34,52 @@ interface Command {
   currentProjectId?: number | null;
 }
 
-const getSlashCommandsMode = (editor: Editor): string => {
+export const getSlashCommandsStorage = (
+  editor: Editor | null | undefined
+): {
+  mode?: string;
+  editorId?: string;
+  getProjectId?: () => number | null | undefined;
+} | null => {
+  if (!editor) return null;
   const { storage } = editor;
-  if (typeof storage === "object" && storage !== null && "slashCommands" in storage) {
-    const { slashCommands } = storage;
-    if (
-      typeof slashCommands === "object" &&
-      slashCommands !== null &&
-      "mode" in slashCommands &&
-      typeof slashCommands.mode === "string"
-    ) {
-      return slashCommands.mode;
-    }
+  if (
+    typeof storage !== "object" ||
+    storage === null ||
+    !("slashCommands" in storage)
+  ) {
+    return null;
   }
-  return "";
+  const { slashCommands } = storage;
+  if (typeof slashCommands !== "object" || slashCommands === null) {
+    return null;
+  }
+  const result: {
+    mode?: string;
+    editorId?: string;
+    getProjectId?: () => number | null | undefined;
+  } = {};
+  if ("mode" in slashCommands && typeof slashCommands.mode === "string") {
+    result.mode = slashCommands.mode;
+  }
+  if (
+    "editorId" in slashCommands &&
+    typeof slashCommands.editorId === "string"
+  ) {
+    result.editorId = slashCommands.editorId;
+  }
+  if (
+    "getProjectId" in slashCommands &&
+    typeof slashCommands.getProjectId === "function"
+  ) {
+    const getProjectId = slashCommands.getProjectId;
+    result.getProjectId = () => getProjectId();
+  }
+  return result;
 };
+
+const getSlashCommandsMode = (editor: Editor): string =>
+  getSlashCommandsStorage(editor)?.mode ?? "";
 
 const selectAnDelete = (editor: Editor, range: any) => {
   editor?.chain().focus().deleteRange(range).run();
@@ -138,8 +169,8 @@ const runFlaskSlash = async (
     return false;
   }
 };
-const getSuggestionItems = (query: { query: string; editor: any }) => {
-  if (query.editor?.storage?.slashCommands?.mode === "ai-chat") return [];
+const getSuggestionItems = (query: { query: string; editor: Editor | null | undefined }) => {
+  if (getSlashCommandsStorage(query.editor)?.mode === "ai-chat") return [];
   return [
     {
       title: "Fix Spelling & Grammer",
@@ -536,7 +567,7 @@ const getSuggestionItems = (query: { query: string; editor: any }) => {
     (item) =>
       !("commentOnly" in item) ||
       !item.commentOnly ||
-      query.editor.storage.slashCommands.mode === "create-comment"
+      getSlashCommandsStorage(query.editor)?.mode === "create-comment"
   );
 };
 
