@@ -1,7 +1,5 @@
 import { scheduleJobById } from "@/lib/qstash";
 import { getRedis } from "@/lib/redis";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7848_SUMMARY_ON_VIEW_FLAG } from "@/lib/flags/definitions/htpr-7848-summary-on-view";
 
 const SUMMARY_QUEUE_PATH = "/api/queues/FAST/generateSummaryQueue";
 const VIEW_REFRESH_LOCK_SECONDS = 60;
@@ -16,8 +14,7 @@ export type SummaryOnViewDecision = "off" | "fresh" | "coalesced" | "scheduled" 
 export async function taskSummaryOnViewEnabled(userId: number | null | undefined) {
   if (!userId) return false;
   try {
-    if (await isFeatureEnabled(HTPR_7848_SUMMARY_ON_VIEW_FLAG, userId)) return true;
-    return false;
+    return true;
   } catch (error) {
     console.error("[taskSummaries] Summary-on-view switch lookup failed; keeping scheduled runs", error);
     return false;

@@ -1,7 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
-const flagKey = "htpr-7848-summary-on-view";
 const queuePath = "/api/queues/FAST/generateSummaryQueue";
 
 function memoryRedis() {
@@ -34,12 +33,11 @@ function memoryRedis() {
   };
 }
 
-function harness({ enabledFor = [], extraFlags = [], owners = {} } = {}) {
+function harness({ extraFlags = [], owners = {} } = {}) {
   const jobs = [];
   const redis = memoryRedis();
   const flags = {
-    isFeatureEnabled: async (key, userId) =>
-      key === flagKey ? enabledFor.includes(userId) : extraFlags.includes(key),
+    isFeatureEnabled: async (key) => extraFlags.includes(key),
   };
   const prisma = {
     __esModule: true,
@@ -58,7 +56,6 @@ function harness({ enabledFor = [], extraFlags = [], owners = {} } = {}) {
     "@/lib/redis": { getRedis: async () => redis },
     "@/lib/flags": flags,
     "@/lib/prisma": prisma,
-    "@/lib/flags/definitions/htpr-7848-summary-on-view": { HTPR_7848_SUMMARY_ON_VIEW_FLAG: flagKey },
   };
   const freshness = loadModule("src/app/api/ai/_lib/taskSummaryFreshness.ts", stubs);
   const scheduler = loadModule("src/pages/api/queues/FAST/generateSummary.ts", {
@@ -73,7 +70,7 @@ function harness({ enabledFor = [], extraFlags = [], owners = {} } = {}) {
 }
 
 test("a burst of changes marks one record and starts no AI run", async () => {
-  const h = harness({ enabledFor: [6], owners: { 42: 6 } });
+  const h = harness({ owners: { 42: 6 } });
   for (let i = 0; i < 10; i += 1) await h.scheduler({ taskId: 42 });
   assert.equal(h.jobs.length, 0);
   assert.equal(h.redis.values.get("ai-summary:stale:42"), "10");
@@ -83,26 +80,22 @@ test("a burst of changes marks one record and starts no AI run", async () => {
   assert.equal(h.redis.values.get("ai-summary:stale:42"), "11");
 });
 
-test("the switch follows the ticket owner, not the caller, and agent changes count", async () => {
-  const h = harness({
-    enabledFor: [6],
-    extraFlags: ["htpr-8904-agent-automatic-ai"],
-    owners: { 45: 6, 46: 7, 47: 6 },
-  });
+test("summary on view covers every ticket owner and agent changes count", async () => {
+  const h = harness({ owners: { 45: 6, 46: 7, 47: 6 } });
   await h.scheduler({ taskId: 45, ownerUserId: 7 });
   await h.scheduler({ taskId: 46, ownerUserId: 6 });
   await h.scheduler({ taskId: 47, ownerUserId: 6, agentId: "agent-1" });
   assert.equal(h.redis.values.get("ai-summary:stale:45"), "1");
+  assert.equal(h.redis.values.get("ai-summary:stale:46"), "1");
   assert.equal(h.redis.values.get("ai-summary:stale:47"), "1");
-  assert.equal(h.redis.values.has("ai-summary:stale:46"), false);
-  assert.equal(h.jobs.length, 1);
+  assert.equal(h.jobs.length, 0);
 });
 
 test("nothing changed means no run, and many opens make exactly one", async () => {
-  const quiet = harness({ enabledFor: [6] });
+  const quiet = harness();
   assert.equal(await quiet.freshness.requestTaskSummaryRefreshOnView({ taskId: 43, ownerUserId: 6 }), "fresh");
   assert.equal(quiet.jobs.length, 0);
-  const h = harness({ enabledFor: [6], owners: { 42: 6 } });
+  const h = harness({ owners: { 42: 6 } });
   await h.scheduler({ taskId: 42 });
   const decisions = [];
   for (let i = 0; i < 3; i += 1) {
@@ -115,7 +108,7 @@ test("nothing changed means no run, and many opens make exactly one", async () =
 });
 
 test("a cached ticket open refreshes on the way out", async () => {
-  const h = harness({ enabledFor: [6], owners: { 42: 6 } });
+  const h = harness({ owners: { 42: 6 } });
   const pending = [];
   const { markTaskRead } = loadModule("src/utils/controllers/tasks/markRead.ts", {
     "@/lib/prisma": { default: { taskReadState: { upsert: async () => ({ lastReadAt: new Date() }) }, task: { findFirst: async ({ where }) => where.id === 42 ? { userId: 6 } : null } } },
@@ -132,40 +125,22 @@ test("a cached ticket open refreshes on the way out", async () => {
 });
 
 test("an unreadable owner keeps the scheduled run and writes no mark", async () => {
-  const h = harness({ enabledFor: [6] });
+  const h = harness();
   await h.scheduler({ taskId: 49, ownerUserId: 6 });
   assert.deepEqual(h.jobs.map((job) => job.body), [{ taskId: 49 }]);
   assert.equal(h.redis.values.size, 0);
 });
 
-test("the switch off ignores existing marks and keeps the scheduled run", async () => {
-  const h = harness({ enabledFor: [], owners: { 44: 7, 48: 6 } });
-  await h.freshness.markTaskSummaryStale(48);
-  assert.equal(await h.freshness.requestTaskSummaryRefreshOnView({ taskId: 48, ownerUserId: 6 }), "off");
-  await h.scheduler({ taskId: 44, ownerUserId: 7 });
-  assert.deepEqual(h.jobs.map((job) => job.body), [{ taskId: 44 }]);
-  assert.equal(h.jobs[0].jobId, "ai-summary-for-taskId:44");
-  assert.equal(h.redis.values.has("ai-summary:stale:44"), false);
-});
-
 test("a checkout marks in-scope tickets and asks for the backfill otherwise", async () => {
-  const inScope = harness({ enabledFor: [6], owners: { 51: 6, 52: 6 } });
+  const inScope = harness({ owners: { 51: 6, 52: 7 } });
   assert.equal(await inScope.seed.seedTeamSummaryRefreshesOnCheckout("team-1"), true);
   assert.equal(inScope.redis.values.get("ai-summary:stale:51"), "1");
   assert.equal(inScope.redis.values.get("ai-summary:stale:52"), "1");
 
-  const mixed = harness({ enabledFor: [6], owners: { 53: 6, 54: 7 } });
+  const mixed = harness({ owners: { 53: 6, 54: 0 } });
   assert.equal(await mixed.seed.seedTeamSummaryRefreshesOnCheckout("team-1"), false);
   assert.equal(mixed.redis.values.size, 0);
 
-  const broken = harness({ enabledFor: [6] });
+  const broken = harness();
   assert.equal(await broken.seed.seedTeamSummaryRefreshesOnCheckout("team-fail"), false);
-});
-
-test("the switch stays owner-and-QA only, reversible and marked as money", () => {
-  const definition = loadModule("src/lib/flags/definitions/htpr-7848-summary-on-view.ts").default;
-  assert.equal(definition.key, flagKey);
-  assert.equal(definition.defaultMode, "OWNER_AND_QA");
-  assert.deepEqual(definition.releaseRisk.highRisk, "money");
-  assert.match(definition.description, /Off restores the scheduled runs/);
 });

@@ -4,19 +4,20 @@ const getMemberAndOwner = async(projectId:number):Promise<any>=>{
     try {
         const project = await prisma.project.findUnique({
             where:{id:projectId},
-            include:{
-                owner:true,
+            relationLoadStrategy: "join",
+            select:{
+                ownerId:true,
                 members:{
                     where: { agentId: null },
-                    include:{
-                        user:true
+                    select:{
+                        userId:true
                     }
                 }
             }
         })
         if (!project) throw "Project doesnt exist"
-        const memberIds = project.members.flatMap(x=>x.userId)
-        const allusers = [project?.owner.id, ...memberIds]
+        const memberIds = project.members.map(x=>x.userId)
+        const allusers = [project.ownerId, ...memberIds]
         return allusers
     } catch (error) {
         return "something went wrong"

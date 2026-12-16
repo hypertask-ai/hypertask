@@ -34,7 +34,8 @@ const handler: NextApiHandler = async (
           .status(400)
           .json({ message: httpStatusConfig.statusCodes[400].userMessage });
       }
-      const owner_members = await prisma.project.findFirst({
+      const ownerMembersPromise = prisma.project.findFirst({
+        relationLoadStrategy: "join",
         where: {
           id: {
             in: projectIds,
@@ -43,10 +44,10 @@ const handler: NextApiHandler = async (
           AND: [projectContentAccessWhere(userId, actingAgentId)],
         },
         select: {
-          owner: true,
+          owner: { select: { id: true, displayName: true } },
           members: {
             select: {
-              user: true,
+              user: { select: { id: true, displayName: true } },
             },
           },
         },
@@ -56,43 +57,13 @@ const handler: NextApiHandler = async (
       const wordsInQuery = getQueryWords(proccessedParam);
       const parsedProjectId =
         typeof projectId === "string" ? parseInt(projectId, 10) : null;
-      const boardAgentRows =
+      const boardAgentRowsPromise =
         parsedProjectId && projectIds.includes(parsedProjectId)
-          ? await getBoardAgentMembers(parsedProjectId, userId)
-          : [];
-      const updatedAgents: AgentMentionItem[] = selectMentionAgents(
-        boardAgentRows.map((row) => row.agent),
-        proccessedParam,
-      ).map((agent) => ({
-        id: agent.id,
-        name: agent.displayName,
-        photoURL: agent.photoURL,
-        type: "agent",
-      }));
-
-      const members_array: any[] | undefined = owner_members?.members.map(
-        (item) => item.user
-      );
-      var combinedArray: any[] = [];
-      if (members_array && owner_members) {
-        combinedArray = [owner_members?.owner, ...members_array].filter(
-          Boolean
-        );
-      } else {
-        combinedArray = [owner_members?.owner].filter(Boolean);
-      }
-
-      const slicedarray = combinedArray?.slice(0, 5);
-      let newArray = slicedarray?.map((item) => ({
-        id: item?.id,
-        name: item?.displayName,
-        type: "name",
-      }));
+          ? getBoardAgentMembers(parsedProjectId, userId)
+          : Promise.resolve([]);
 
       if (proccessedParam == "all") {
-        console.log("🤔 ~ taskSearchByParam ~ FETCHING ALL");
-
-        const projects = await prisma.project.findMany({
+        const projectsPromise = prisma.project.findMany({
           take: 5,
           where: {
             id: {
@@ -100,9 +71,10 @@ const handler: NextApiHandler = async (
             },
             AND: [projectContentAccessWhere(userId, actingAgentId)],
           },
+          select: { id: true, title: true, uniqueIdentifier: true },
         });
 
-        const task = await prisma.task.findMany({
+        const taskPromise = prisma.task.findMany({
           take: 5,
           where: {
             projectId: {
@@ -117,7 +89,38 @@ const handler: NextApiHandler = async (
           orderBy: {
             updatedAt: "desc",
           },
+          select: { id: true, title: true, uniqueIndex: true, projectId: true, ticketNumber: true, status: true },
         });
+
+        const [owner_members, boardAgentRows, projects, task] = await Promise.all([ownerMembersPromise, boardAgentRowsPromise, projectsPromise, taskPromise]);
+        const updatedAgents: AgentMentionItem[] = selectMentionAgents(
+          boardAgentRows.map((row) => row.agent),
+          proccessedParam,
+        ).map((agent) => ({
+          id: agent.id,
+          name: agent.displayName,
+          photoURL: agent.photoURL,
+          type: "agent",
+        }));
+
+        const members_array: any[] | undefined = owner_members?.members.map(
+          (item) => item.user
+        );
+        let combinedArray: any[] = [];
+        if (members_array && owner_members) {
+          combinedArray = [owner_members?.owner, ...members_array].filter(
+            Boolean
+          );
+        } else {
+          combinedArray = [owner_members?.owner].filter(Boolean);
+        }
+
+        const slicedarray = combinedArray?.slice(0, 5);
+        const newArray = slicedarray?.map((item) => ({
+          id: item?.id,
+          name: item?.displayName,
+          type: "name",
+        }));
 
         const updatedtask = task?.map((item: any) => ({
           id: item?.id,
@@ -151,25 +154,13 @@ const handler: NextApiHandler = async (
           ...newArray,
         ]);
       } else {
-        const filteredData = combinedArray.filter((item) =>
-          item.displayName.toLowerCase().includes(proccessedParam.toLowerCase())
-        );
-        const firstFiveResults = filteredData.slice(0, 5);
-        newArray =
-          firstFiveResults &&
-          firstFiveResults?.map((item) => ({
-            id: item?.id,
-            name: item?.displayName,
-            type: "name",
-          }));
-
-        const updatedtask = await turbopufferFetchMentionTasks(
+        const updatedtaskPromise = turbopufferFetchMentionTasks(
           param as string,
           projectIds,
           projectId ? parseInt(projectId as string, 10) : null
         );
 
-        const projects = await prisma.project.findMany({
+        const projectsPromise = prisma.project.findMany({
           take: 5,
           where: {
             id: {
@@ -205,7 +196,43 @@ const handler: NextApiHandler = async (
               },
             ],
           },
+          select: { id: true, title: true, uniqueIdentifier: true, status: true },
         });
+
+        const [owner_members, boardAgentRows, updatedtask, projects] = await Promise.all([ownerMembersPromise, boardAgentRowsPromise, updatedtaskPromise, projectsPromise]);
+        const updatedAgents: AgentMentionItem[] = selectMentionAgents(
+          boardAgentRows.map((row) => row.agent),
+          proccessedParam,
+        ).map((agent) => ({
+          id: agent.id,
+          name: agent.displayName,
+          photoURL: agent.photoURL,
+          type: "agent",
+        }));
+
+        const members_array: any[] | undefined = owner_members?.members.map(
+          (item) => item.user
+        );
+        let combinedArray: any[] = [];
+        if (members_array && owner_members) {
+          combinedArray = [owner_members?.owner, ...members_array].filter(
+            Boolean
+          );
+        } else {
+          combinedArray = [owner_members?.owner].filter(Boolean);
+        }
+
+        const filteredData = combinedArray.filter((item) =>
+          item.displayName.toLowerCase().includes(proccessedParam.toLowerCase())
+        );
+        const firstFiveResults = filteredData.slice(0, 5);
+        let newArray =
+          firstFiveResults &&
+          firstFiveResults?.map((item) => ({
+            id: item?.id,
+            name: item?.displayName,
+            type: "name",
+          }));
 
         const updatedProjects = projects?.map((item: any) => ({
           id: item?.id,
