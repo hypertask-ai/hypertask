@@ -19,19 +19,11 @@ const isClaudeReviewAuthor = login => String(login ?? '').replace(/\[bot\]$/, ''
 
 function reviewModelFor(state, reviewer) {
   const model = String(state?.model ?? '');
-  const modelPattern = REVIEWER_MODELS[reviewer];
-  if (!modelPattern) return null;
-  if (modelPattern.test(model)) {
-    if (reviewer === 'claude' && state?.reviewer === 'deepseek') return null;
-    if (reviewer === 'deepseek' && state?.reviewer && state.reviewer !== 'deepseek') return null;
-    return reviewer;
-  }
-  const fallbackModel = /^deepseek-v4\.1-flash$/;
-  if (reviewer === 'claude' && fallbackModel.test(model)
-      && state?.reviewer === 'deepseek' && state?.auth === 'opencode' && state?.fallbackFor === 'claude') {
-    return 'deepseek';
-  }
-  return null;
+  if (reviewer === 'claude' && /^deepseek-v4\.1-flash$/.test(model) && state?.reviewer === 'deepseek' && state?.auth === 'opencode' && state?.fallbackFor === 'claude') return 'deepseek';
+  if (!REVIEWER_MODELS[reviewer] || !REVIEWER_MODELS[reviewer].test(model)) return null;
+  if (reviewer === 'claude' && state?.reviewer === 'deepseek') return null;
+  if (reviewer === 'deepseek' && state?.reviewer && state.reviewer !== 'deepseek') return null;
+  return reviewer;
 }
 
 function claudeResultFor(comments, headOid, reviewer) {
@@ -52,9 +44,7 @@ function claudeResultFor(comments, headOid, reviewer) {
     if (!resultModel) continue;
     if (!['APPROVE', 'CONCERNS'].includes(state.verdict) || !Number.isInteger(state.blocking) || state.blocking < 0) continue;
     const evidence = comment.url ?? '';
-    const name = resultModel === reviewer
-      ? REVIEWER_NAMES[reviewer]
-      : `${REVIEWER_NAMES[resultModel]} fallback for ${REVIEWER_NAMES[reviewer]}`;
+    const name = resultModel === reviewer ? REVIEWER_NAMES[reviewer] : `${REVIEWER_NAMES[resultModel]} fallback for ${REVIEWER_NAMES[reviewer]}`;
     return state.blocking > 0
       ? { state: 'failure', description: `${name} reviewed ${short}: ${state.blocking} blocker/major finding(s)`, evidence }
       : { state: 'success', description: `${name} reviewed ${short}: no blocker/major findings`, evidence };

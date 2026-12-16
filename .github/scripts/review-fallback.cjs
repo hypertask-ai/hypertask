@@ -7,32 +7,22 @@ const UNAVAILABLE_REASON = /quota|usage limit|rate.?limit|plan is out|out of (?:
 const SWITCH_STATE = /<!-- review-switch:v1 (\{.*?\}) -->/s;
 const SWITCH_AUTHOR = 'hypertask-runners';
 const isApp = login => String(login ?? '').replace(/\[bot\]$/, '') === SWITCH_AUTHOR;
-
 function isUnavailable({ status, message = '', stderr = '', stdout = '' } = {}) {
-  if (UNAVAILABLE_STATUSES.has(Number(status))) return true;
-  return UNAVAILABLE_REASON.test([message, stderr, stdout].map(String).join('\n'));
+  return UNAVAILABLE_STATUSES.has(Number(status)) || UNAVAILABLE_REASON.test([message, stderr, stdout].map(String).join('\n'));
 }
-
 function selectReviewer({ requested, unavailable = [] } = {}) {
   const order = REVIEW_ORDER.includes(requested) ? REVIEW_ORDER : ['codex', ...REVIEW_ORDER.slice(1)];
-  const blocked = new Set(unavailable);
-  const start = order.indexOf(requested);
-  for (let index = Math.max(start, 0); index < order.length; index += 1) {
-    if (!blocked.has(order[index])) return order[index];
-  }
-  return null;
+  const index = order.findIndex((name, position) => position >= order.indexOf(requested) && !unavailable.includes(name));
+  return index >= 0 ? order[index] : null;
 }
-
 function reviewerFromIssues(issues, unavailable = []) {
   let requested = 'codex';
   for (const issue of issues ?? []) {
     if (issue.pull_request || !isApp(issue.user?.login)) continue;
-    try {
-      const reviewer = JSON.parse(SWITCH_STATE.exec(String(issue.body ?? ''))?.[1] ?? 'null')?.reviewer;
-      if (REVIEW_ORDER.includes(reviewer)) { requested = reviewer; break; }
-    } catch {}
+    let reviewer;
+    try { reviewer = JSON.parse(SWITCH_STATE.exec(String(issue.body ?? ''))?.[1] ?? 'null')?.reviewer; } catch {}
+    if (REVIEW_ORDER.includes(reviewer)) { requested = reviewer; break; }
   }
   return selectReviewer({ requested, unavailable });
 }
-
 module.exports = { REVIEW_ORDER, DEEPSEEK_MODEL, DEEPSEEK_URL, isUnavailable, selectReviewer, reviewerFromIssues };

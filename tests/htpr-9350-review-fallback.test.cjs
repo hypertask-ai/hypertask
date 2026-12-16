@@ -8,32 +8,19 @@ const finding = (severity, confidence = 'high') => ({ severity, file: 'a.ts', li
 const payload = (body, model = fallback.DEEPSEEK_MODEL) => ({ model, choices: [{ message: { content: JSON.stringify(body) } }] });
 const approveBody = { verdict: 'APPROVE', summary: 'Looks right.', findings: [] };
 const issue = (reviewer, login = 'hypertask-runners[bot]') => ({ user: { login }, body: `x <!-- review-switch:v1 ${JSON.stringify({ reviewer })} -->` });
-
 test('HTPR-9350 fallback order is Codex, then Claude, then DeepSeek Flash', () => {
   assert.deepEqual(fallback.REVIEW_ORDER, ['codex', 'claude', 'deepseek']);
-  assert.equal(fallback.selectReviewer(), 'codex');
-  assert.equal(fallback.selectReviewer({ unavailable: ['codex'] }), 'claude');
-  assert.equal(fallback.selectReviewer({ unavailable: ['codex', 'claude'] }), 'deepseek');
-  assert.equal(fallback.selectReviewer({ unavailable: ['claude'] }), 'codex');
-  assert.equal(fallback.selectReviewer({ unavailable: ['codex', 'claude', 'deepseek'] }), null);
-  assert.equal(fallback.reviewerFromIssues([], ['codex']), 'claude');
-  assert.equal(fallback.reviewerFromIssues([], ['codex', 'claude']), 'deepseek');
-  assert.equal(fallback.reviewerFromIssues([issue('claude')], ['claude']), 'deepseek');
-  assert.equal(fallback.reviewerFromIssues([issue('claude', 'someone-else')], ['codex']), 'claude');
-  assert.equal(fallback.reviewerFromIssues([issue('deepseek')], ['codex', 'claude', 'deepseek']), null);
+  for (const [unavailable, expected] of [[undefined, 'codex'], [['codex'], 'claude'], [['codex', 'claude'], 'deepseek'], [['claude'], 'codex'], [['codex', 'claude', 'deepseek'], null]]) assert.equal(fallback.selectReviewer({ unavailable }), expected);
+  const from = fallback.reviewerFromIssues;
+  for (const [issues, unavailable, expected] of [[[], ['codex'], 'claude'], [[], ['codex', 'claude'], 'deepseek'], [[issue('claude')], ['claude'], 'deepseek'], [[issue('claude', 'someone-else')], ['codex'], 'claude'], [[issue('deepseek')], ['codex', 'claude', 'deepseek'], null]]) assert.equal(from(issues, unavailable), expected);
 });
-
 test('HTPR-9350 unavailable statuses and quota errors trigger fallback', async () => {
   for (const status of [401, 402, 403, 429, 503]) assert.equal(fallback.isUnavailable({ status }), true, String(status));
-  assert.equal(fallback.isUnavailable({ message: 'Claude usage limit reached' }), true);
-  assert.equal(fallback.isUnavailable({ stderr: 'HTTP 429 Too Many Requests' }), true);
-  assert.equal(fallback.isUnavailable({ message: 'DeepSeek plan is out (HTTP 402)' }), true);
-  assert.equal(fallback.isUnavailable({ message: 'review does not match the schema' }), false);
-  assert.equal(fallback.isUnavailable(), false);
+  for (const [input, expected] of [[{ message: 'Claude usage limit reached' }, true], [{ stderr: 'HTTP 429 Too Many Requests' }, true], [{ message: 'DeepSeek plan is out (HTTP 402)' }, true], [{ message: 'review does not match the schema' }, false], [undefined, false]]) assert.equal(fallback.isUnavailable(input), expected, JSON.stringify(input));
   let fallbackError = null;
   const result = await review.runClaudeOrFallback({
     runClaude: async () => { throw new Error('Claude usage limit reached'); },
-    runDeepSeek: async (error) => { fallbackError = error; return { status: 'posted', provider: 'deepseek' }; },
+    runDeepSeek: async error => { fallbackError = error; return { status: 'posted', provider: 'deepseek' }; },
   });
   assert.deepEqual(result, { status: 'posted', provider: 'deepseek' });
   assert.match(fallbackError.message, /usage limit/i);
@@ -47,63 +34,45 @@ test('HTPR-9350 unavailable statuses and quota errors trigger fallback', async (
   );
   assert.equal(deepseekCalls, 0);
 });
-
 test('HTPR-9350 the DeepSeek request and a clean DeepSeek Flash review approve through the gate', () => {
   const request = review.deepseekRequest('test-key', 'diff context');
-  assert.equal(request.url, 'https://opencode.ai/inference/go/v1/chat/completions');
-  assert.equal(request.method, 'POST');
-  assert.equal(request.headers.authorization, 'Bearer test-key');
-  assert.equal(request.body.model, 'deepseek-v4.1-flash');
+  assert.deepEqual([request.url, request.method, request.headers.authorization, request.body.model], ['https://opencode.ai/inference/go/v1/chat/completions', 'POST', 'Bearer test-key', 'deepseek-v4.1-flash']);
   assert.equal(request.body.messages[0].content.includes(JSON.stringify(review.SCHEMA)), true);
   assert.equal(JSON.stringify(request.body).includes('test-key'), false);
   const decided = review.parseDeepSeekOutput(200, payload(approveBody), head);
-  assert.equal(decided.ok, true);
-  assert.equal(decided.approval, true);
-  assert.equal(decided.review.verdict, 'APPROVE');
-  assert.equal(decided.review.model, 'deepseek-v4.1-flash');
+  assert.deepEqual([decided.ok, decided.approval, decided.review.verdict, decided.review.model], [true, true, 'APPROVE', 'deepseek-v4.1-flash']);
   const comment = { author: 'github-actions[bot]', url: 'https://example.test/c/deepseek', body: decided.comment };
   assert.equal(gate.claudeResultFor([comment], head, 'deepseek').state, 'success');
   assert.equal(gate.evaluate({ headOid: head, reviewer: 'deepseek', reviews: [], comments: [comment] }).state, 'success');
 });
-
 test('HTPR-9350 blockers, quota errors and wrong models never approve', () => {
   const blocker = review.parseDeepSeekOutput(200, payload({ verdict: 'APPROVE', summary: 'bug', findings: [finding('blocker')] }), head);
-  assert.equal(blocker.approval, false);
-  assert.equal(blocker.review.verdict, 'CONCERNS');
-  assert.equal(blocker.review.blocking, 1);
+  assert.deepEqual([blocker.approval, blocker.review.verdict, blocker.review.blocking], [false, 'CONCERNS', 1]);
   assert.equal(gate.claudeResultFor([{ author: 'github-actions[bot]', url: 'u', body: blocker.comment }], head, 'deepseek').state, 'failure');
   for (const status of [401, 402, 429]) {
     const decided = review.parseDeepSeekOutput(status, payload(approveBody), head);
-    assert.equal(decided.ok, false);
-    assert.equal(decided.approval, false);
-    assert.equal(decided.comment, null);
+    assert.deepEqual([decided.ok, decided.approval, decided.comment], [false, false, null]);
     assert.match(decided.reason, new RegExp(`HTTP ${status}`));
   }
   const pro = review.parseDeepSeekOutput(200, payload(approveBody, 'deepseek-v4.1-pro'), head);
-  assert.equal(pro.ok, false);
-  assert.equal(pro.approval, false);
+  assert.deepEqual([pro.ok, pro.approval], [false, false]);
 });
-
 test('HTPR-9350 a missing OpenCode secret fails before any network call', async () => {
   const previous = process.env.OPENCODE_API_KEY;
   delete process.env.OPENCODE_API_KEY;
   try {
     let called = false;
-    await assert.rejects(
-      () => review.callDeepSeek('diff context', async () => { called = true; return { status: 200, json: async () => payload(approveBody) }; }, head),
-      error => {
-        assert.equal(error.approval, false);
-        assert.match(error.message, /OPENCODE_API_KEY is empty or missing/);
-        assert.match(error.message, /No other key is used/);
-        return true;
-      },
-    );
+    await assert.rejects(() => review.callDeepSeek('diff context', async () => { called = true; return { status: 200, json: async () => payload(approveBody) }; }, head), error => {
+      assert.equal(error.approval, false);
+      assert.match(error.message, /OPENCODE_API_KEY is empty or missing/);
+      assert.match(error.message, /No other key is used/);
+      return true;
+    });
     assert.equal(called, false);
   } finally {
     if (previous !== undefined) process.env.OPENCODE_API_KEY = previous;
   }
 });
-
 test('HTPR-9350 an authenticated DeepSeek fallback clears or blocks the gate when the switch is claude', async () => {
   const fallbackComment = (decided, author = 'github-actions[bot]') => ({ author, url: 'https://example.test/c/fallback', body: decided.comment });
   const clean = review.parseDeepSeekOutput(200, payload(approveBody), head, { fallbackFor: 'claude' });
@@ -113,29 +82,20 @@ test('HTPR-9350 an authenticated DeepSeek fallback clears or blocks the gate whe
   assert.equal(cleared.state, 'success');
   assert.match(cleared.description, /deepseek-v4\.1-flash fallback for Claude Sonnet/);
   assert.equal(gate.evaluate({ headOid: head, reviewer: 'claude', reviews: [], comments: [cleanComment] }).state, 'success');
-
   const concernedBody = { verdict: 'CONCERNS', summary: 'One major bug.', findings: [finding('major')] };
   const concerned = review.parseDeepSeekOutput(200, payload(concernedBody), head, { fallbackFor: 'claude' });
   assert.equal(concerned.approval, false);
   const concernedResult = gate.evaluate({ headOid: head, reviewer: 'claude', reviews: [], comments: [fallbackComment(concerned)] });
   assert.equal(concernedResult.state, 'failure');
   assert.match(concernedResult.description, /1 blocker\/major finding/);
-
-  const spoofedModel = {
-    ...cleanComment,
-    body: cleanComment.body.replace('"reviewer":"deepseek",', '').replace('"fallbackFor":"claude",', ''),
-  };
+  const spoofedModel = { ...cleanComment, body: cleanComment.body.replace('"reviewer":"deepseek",', '').replace('"fallbackFor":"claude",', '') };
   assert.equal(gate.claudeResultFor([spoofedModel], head, 'claude'), null);
   assert.equal(gate.claudeResultFor([fallbackComment(clean, 'someone-else')], head, 'claude'), null);
-  const wrongFallback = {
-    ...cleanComment,
-    body: cleanComment.body.replace('"fallbackFor":"claude"', '"fallbackFor":"codex"'),
-  };
+  const wrongFallback = { ...cleanComment, body: cleanComment.body.replace('"fallbackFor":"claude"', '"fallbackFor":"codex"') };
   assert.equal(gate.claudeResultFor([wrongFallback], head, 'claude'), null);
   const directDeepSeek = review.parseDeepSeekOutput(200, payload(approveBody), head);
   assert.equal(gate.claudeResultFor([fallbackComment(directDeepSeek)], head, 'claude'), null);
 });
-
 test('HTPR-9350 run clears the gate with a DeepSeek fallback while the switch is claude and REVIEW_UNAVAILABLE is unset', async () => {
   const { run } = require('../.github/scripts/codex-review-gate.cjs');
   const previous = process.env.REVIEW_UNAVAILABLE;
@@ -148,19 +108,10 @@ test('HTPR-9350 run clears the gate with a DeepSeek fallback while the switch is
     const pull = { data: { number: 7, state: 'open', draft: false, head: { sha: head, repo: { full_name: 'o/r' } }, base: { ref: 'production', repo: { full_name: 'o/r' } } } };
     const github = {
       graphql: async () => { throw new Error('the gate never reads through GraphQL'); },
-      paginate: async (method, params) => {
-        if (method.api === 'issues.listComments') {
-          return [{ user: { login: 'github-actions[bot]' }, html_url: 'https://example.test/c/fallback', body: decided.comment, created_at: '2026-11-11T11:00:00Z', updated_at: '2026-11-11T11:00:00Z' }];
-        }
-        return [];
-      },
+      paginate: async method => method.api === 'issues.listComments' ? [{ user: { login: 'github-actions[bot]' }, html_url: 'https://example.test/c/fallback', body: decided.comment, created_at: '2026-11-11T11:00:00Z', updated_at: '2026-11-11T11:00:00Z' }] : [],
       rest: {
         pulls: { list: empty('pulls.list'), listReviews: empty('pulls.listReviews'), listReviewComments: empty('pulls.listReviewComments'), get: async () => pull },
-        issues: {
-          listComments: empty('issues.listComments'),
-          listForRepo: async () => ({ data: [issue('claude')] }),
-          createComment: async args => { statuses.push({ comment: args.body }); },
-        },
+        issues: { listComments: empty('issues.listComments'), listForRepo: async () => ({ data: [issue('claude')] }), createComment: async args => { statuses.push({ comment: args.body }); } },
         repos: { listCommitStatusesForRef: empty('repos.listCommitStatusesForRef'), createCommitStatus: async args => { statuses.push(args); } },
         checks: { listForRef: empty('checks.listForRef'), create: async () => {} },
       },
@@ -175,7 +126,6 @@ test('HTPR-9350 run clears the gate with a DeepSeek fallback while the switch is
     if (previous !== undefined) process.env.REVIEW_UNAVAILABLE = previous;
   }
 });
-
 test('HTPR-9350 malformed DeepSeek findings are rejected and never approve', () => {
   const major = finding('major');
   const missingConfidence = { severity: 'major', file: 'a.ts', line: 3, title: 't', details: 'd', evidence: 'e' };
@@ -191,13 +141,9 @@ test('HTPR-9350 malformed DeepSeek findings are rejected and never approve', () 
   ];
   for (const body of malformed) {
     const decided = review.parseDeepSeekOutput(200, payload(body), head);
-    assert.equal(decided.ok, false, body.summary);
-    assert.equal(decided.approval, false, body.summary);
-    assert.equal(decided.comment, null, body.summary);
+    assert.deepEqual([decided.ok, decided.approval, decided.comment], [false, false, null], body.summary);
     assert.match(decided.reason, /schema/, body.summary);
   }
   const valid = review.parseDeepSeekOutput(200, payload({ verdict: 'CONCERNS', summary: 'Major bug.', findings: [major] }), head);
-  assert.equal(valid.ok, true);
-  assert.equal(valid.approval, false);
-  assert.equal(valid.review.blocking, 1);
+  assert.deepEqual([valid.ok, valid.approval, valid.review.blocking], [true, false, 1]);
 });

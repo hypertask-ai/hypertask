@@ -59,29 +59,23 @@ const SCHEMA = {
 
 const hasPatch = text => /^diff --git /m.test(String(text ?? ''));
 
-const FINDING_FIELDS = new Set(['severity', 'file', 'line', 'title', 'details', 'confidence', 'evidence']);
-const REQUIRED_FINDING_FIELDS = ['severity', 'file', 'line', 'title', 'details', 'confidence', 'evidence'];
-const REVIEW_FIELDS = new Set(['verdict', 'summary', 'findings']);
+const FINDING_FIELDS = ['severity', 'file', 'line', 'title', 'details', 'confidence', 'evidence'];
+const isObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const hasExactKeys = (object, keys) => Object.keys(object).length === keys.length && keys.every(key => Object.hasOwn(object, key));
+const approvalError = message => Object.assign(new Error(message), { approval: false });
 
 function isValidFinding(finding) {
-  if (!finding || typeof finding !== 'object' || Array.isArray(finding)) return false;
-  if (Object.keys(finding).some(key => !FINDING_FIELDS.has(key))) return false;
-  if (!REQUIRED_FINDING_FIELDS.every(key => Object.hasOwn(finding, key))) return false;
-  if (!['blocker', 'major', 'minor'].includes(finding.severity)) return false;
-  if (!['high', 'low'].includes(finding.confidence)) return false;
-  for (const key of ['file', 'title', 'details', 'evidence']) {
-    if (typeof finding[key] !== 'string') return false;
-  }
-  return finding.line === null || (Number.isInteger(finding.line) && finding.line >= 1);
+  return isObject(finding) && hasExactKeys(finding, FINDING_FIELDS)
+    && ['blocker', 'major', 'minor'].includes(finding.severity) && ['high', 'low'].includes(finding.confidence)
+    && ['file', 'title', 'details', 'evidence'].every(key => typeof finding[key] === 'string')
+    && (finding.line === null || (Number.isInteger(finding.line) && finding.line >= 1));
 }
 
 function isValidReview(review) {
-  if (!review || typeof review !== 'object' || Array.isArray(review)) return false;
-  if (Object.keys(review).some(key => !REVIEW_FIELDS.has(key))) return false;
-  if (!['APPROVE', 'CONCERNS'].includes(review.verdict)) return false;
-  if (typeof review.summary !== 'string' || !review.summary.trim()) return false;
-  if (!Array.isArray(review.findings) || review.findings.length > SCHEMA.properties.findings.maxItems) return false;
-  return review.findings.every(isValidFinding);
+  return isObject(review) && hasExactKeys(review, ['verdict', 'summary', 'findings'])
+    && ['APPROVE', 'CONCERNS'].includes(review.verdict) && typeof review.summary === 'string' && Boolean(review.summary.trim())
+    && Array.isArray(review.findings) && review.findings.length <= SCHEMA.properties.findings.maxItems
+    && review.findings.every(isValidFinding);
 }
 
 const isBlocking = finding => finding.severity === 'blocker' || (finding.severity === 'major' && finding.confidence === 'high');
@@ -154,17 +148,11 @@ function buildComment(sha, review) {
 const ghApi = (args, input) => execFileSync('gh', args, { encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'] });
 
 function deepseekRequest(apiKey, context) {
-  return {
-    url: DEEPSEEK_URL, method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
-    body: {
-      model: DEEPSEEK_MODEL,
-      messages: [
-        { role: 'system', content: `${INSTRUCTIONS}\n\nRequired JSON schema:\n${JSON.stringify(SCHEMA)}` },
-        { role: 'user', content: context },
-      ],
-    },
-  };
+  return { url: DEEPSEEK_URL, method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
+    body: { model: DEEPSEEK_MODEL, messages: [
+      { role: 'system', content: `${INSTRUCTIONS}\n\nRequired JSON schema:\n${JSON.stringify(SCHEMA)}` },
+      { role: 'user', content: context },
+    ] } };
 }
 
 function parseDeepSeekOutput(status, payload, sha, options = {}) {
@@ -179,54 +167,35 @@ function parseDeepSeekOutput(status, payload, sha, options = {}) {
   if (!isValidReview(review)) return failed('review does not match the schema');
   const findings = review.findings;
   const blocking = findings.filter(isBlocking).length;
-  const parsed = {
-    verdict: blocking > 0 ? 'CONCERNS' : 'APPROVE', blocking, minor: findings.length - blocking,
-    summary: review.summary.trim(), findings, model: DEEPSEEK_MODEL, label: DEEPSEEK_MODEL,
-    reviewer: 'deepseek', fallbackFor: options.fallbackFor || undefined,
-    ticket: 'HTPR-9350', auth: 'opencode', costUsd: 0,
-    outputTokens: Number(payload?.usage?.completion_tokens) || 0,
-  };
+  const parsed = { verdict: blocking > 0 ? 'CONCERNS' : 'APPROVE', blocking, minor: findings.length - blocking,
+    summary: review.summary.trim(), findings, model: DEEPSEEK_MODEL, label: DEEPSEEK_MODEL, reviewer: 'deepseek',
+    fallbackFor: options.fallbackFor || undefined, ticket: 'HTPR-9350', auth: 'opencode', costUsd: 0,
+    outputTokens: Number(payload?.usage?.completion_tokens) || 0 };
   return { ok: true, approval: parsed.verdict === 'APPROVE', comment: buildComment(sha, parsed), reason: '', review: parsed };
 }
 
 async function callDeepSeek(context, fetchImpl = globalThis.fetch, sha = '', options = {}) {
   const key = process.env.OPENCODE_API_KEY || '';
-  if (!key) {
-    const error = new Error('The repo secret OPENCODE_API_KEY is empty or missing. No other key is used.');
-    error.approval = false;
-    throw error;
-  }
+  if (!key) throw approvalError('The repo secret OPENCODE_API_KEY is empty or missing. No other key is used.');
   const request = deepseekRequest(key, context);
   let response;
   try {
     response = await fetchImpl(request.url, { method: request.method, headers: request.headers, body: JSON.stringify(request.body), signal: AbortSignal.timeout(REVIEW_TIMEOUT_MS) });
   } catch (cause) {
     const detail = String(cause?.message ?? 'request failed').split(key).join('[redacted]');
-    const error = new Error(`DeepSeek call failed before a response: ${detail}. No approval.`);
-    error.approval = false;
-    throw error;
+    throw approvalError(`DeepSeek call failed before a response: ${detail}. No approval.`);
   }
-  let payload = null;
-  try { payload = await response.json(); } catch { payload = null; }
+  const payload = await response.json().catch(() => null);
   return parseDeepSeekOutput(response.status, payload, sha, options);
 }
 
 async function runClaudeOrFallback({ runClaude, runDeepSeek }) {
-  try {
-    return await runClaude();
-  } catch (error) {
-    if (!isUnavailable(error)) throw error;
-    return runDeepSeek(error);
-  }
+  try { return await runClaude(); } catch (error) { if (!isUnavailable(error)) throw error; return runDeepSeek(error); }
 }
 
 async function postDeepSeekReview({ repo, number, sha, context, fetchImpl, fallbackFor }) {
   const decided = await callDeepSeek(context, fetchImpl, sha, { fallbackFor });
-  if (!decided.ok || !decided.comment) {
-    const error = new Error(decided.reason || 'no review');
-    error.approval = false;
-    throw error;
-  }
+  if (!decided.ok || !decided.comment) throw approvalError(decided.reason || 'no review');
   const current = JSON.parse(ghApi(['api', `repos/${repo}/pulls/${number}`])).head.sha;
   if (current !== sha) return { status: 'skipped', note: 'head moved while reviewing, dropping this review' };
   if (process.env.REVIEW_DRY) return { status: 'dry', note: decided.comment };
@@ -239,11 +208,7 @@ const reviewedAlready = (comments, sha) => comments.some(c =>
   && String(c.body ?? '').includes(`${MARKER_PREFIX} {`) && String(c.body).includes(`"sha":"${sha}"`));
 
 async function reviewPr({ repo, number, sha, reviewer = process.env.REVIEW_REVIEWER || 'claude', fetchImpl } = {}) {
-  if (reviewer !== 'claude' && reviewer !== 'deepseek') {
-    const error = new Error(`refusing reviewer ${reviewer}`);
-    error.approval = false;
-    throw error;
-  }
+  if (reviewer !== 'claude' && reviewer !== 'deepseek') throw approvalError(`refusing reviewer ${reviewer}`);
   const pr = JSON.parse(ghApi(['api', `repos/${repo}/pulls/${number}`]));
   if (pr.state !== 'open' || pr.draft || pr.head.repo?.full_name !== repo || pr.base.repo?.full_name !== repo) {
     return { status: 'skipped', note: 'not an open same-repository non-draft PR' };
@@ -256,33 +221,29 @@ async function reviewPr({ repo, number, sha, reviewer = process.env.REVIEW_REVIE
   if (diff.length > MAX_DIFF_CHARS) diff = `${diff.slice(0, MAX_DIFF_CHARS)}\n[DIFF CUT OFF AT ${MAX_DIFF_CHARS} CHARACTERS]`;
   const context = `PR #${number} head ${sha}\nTitle: ${pr.title}\n\nDescription:\n${String(pr.body ?? '').slice(0, 6000)}\n\nDiff:\n${diff}`;
   if (reviewer === 'deepseek') return postDeepSeekReview({ repo, number, sha, context, fetchImpl });
-  return runClaudeOrFallback({
-    runClaude: async () => {
-      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-review-'));
-      try {
-        fs.writeFileSync(path.join(tmp, 'instructions.txt'), INSTRUCTIONS, { mode: 0o600 });
-        const stdout = execFileSync(process.env.CLAUDE_BIN || 'claude', [
-          '-p', '--system-prompt-file', path.join(tmp, 'instructions.txt'), '--output-format', 'json',
-          '--json-schema', JSON.stringify(SCHEMA), '--tools', '', '--disable-slash-commands',
-          '--no-session-persistence', '--safe-mode', '--model', MODEL_ALIAS, '--effort', 'high',
-        ], { input: context, encoding: 'utf8', cwd: tmp, timeout: REVIEW_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 });
-        const review = parseClaudeOutput(stdout);
-        if (!review.ok) throw new Error(`no review: ${review.reason}`);
-        const current = JSON.parse(ghApi(['api', `repos/${repo}/pulls/${number}`])).head.sha;
-        if (current !== sha) return { status: 'skipped', note: 'head moved while reviewing, dropping this review' };
-        const body = buildComment(sha, review);
-        if (process.env.REVIEW_DRY) return { status: 'dry', note: body };
-        ghApi(['api', '-X', 'POST', `repos/${repo}/issues/${number}/comments`, '-F', 'body=@-'], body);
-        return { status: 'posted', note: `${review.verdict} blocking=${review.blocking} model=${review.model} cost=$${review.costUsd}` };
-      } finally {
-        fs.rmSync(tmp, { recursive: true, force: true });
-      }
-    },
-    runDeepSeek: error => {
-      process.stderr.write(`claude-review: Claude unavailable (${String(error?.message ?? error).slice(0, 200)}), falling back to DeepSeek Flash\n`);
-      return postDeepSeekReview({ repo, number, sha, context, fetchImpl, fallbackFor: reviewer });
-    },
-  });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-review-'));
+  try {
+    fs.writeFileSync(path.join(tmp, 'instructions.txt'), INSTRUCTIONS, { mode: 0o600 });
+    const stdout = await runClaudeOrFallback({
+      runClaude: () => execFileSync(process.env.CLAUDE_BIN || 'claude', [
+        '-p', '--system-prompt-file', path.join(tmp, 'instructions.txt'), '--output-format', 'json',
+        '--json-schema', JSON.stringify(SCHEMA), '--tools', '', '--disable-slash-commands',
+        '--no-session-persistence', '--safe-mode', '--model', MODEL_ALIAS, '--effort', 'high',
+      ], { input: context, encoding: 'utf8', cwd: tmp, timeout: REVIEW_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 }),
+      runDeepSeek: error => (process.stderr.write(`claude-review: Claude unavailable (${String(error?.message ?? error).slice(0, 200)}), falling back to DeepSeek Flash\n`), postDeepSeekReview({ repo, number, sha, context, fetchImpl, fallbackFor: reviewer })),
+    });
+    if (stdout?.status) return stdout;
+    const review = parseClaudeOutput(stdout);
+    if (!review.ok) throw new Error(`no review: ${review.reason}`);
+    const current = JSON.parse(ghApi(['api', `repos/${repo}/pulls/${number}`])).head.sha;
+    if (current !== sha) return { status: 'skipped', note: 'head moved while reviewing, dropping this review' };
+    const body = buildComment(sha, review);
+    if (process.env.REVIEW_DRY) return { status: 'dry', note: body };
+    ghApi(['api', '-X', 'POST', `repos/${repo}/issues/${number}/comments`, '-F', 'body=@-'], body);
+    return { status: 'posted', note: `${review.verdict} blocking=${review.blocking} model=${review.model} cost=$${review.costUsd}` };
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 }
 
 module.exports = {
