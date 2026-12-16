@@ -279,7 +279,7 @@ test("the server sends the skill draft prompt and enables its tools", async () =
     "@/lib/ai/chatStream/content": { createImageAwareUserContent: () => "request" },
     "@/lib/ai/tools/metadata": {}, "@/lib/ai/chatStream/title": {},
     "@/lib/ai/tools/compactSchemas": { compactChatToolSchemas: (tools) => tools },
-    "@/lib/ai/tools": { buildTools: (...args) => { calls.push(args); return {}; } },
+    "@/lib/ai/tools": { buildTools: (_user, _body, _send, _record, options) => { calls.push(options); return {}; } },
     "@/lib/ai/tools/showTicketRows": { TICKET_ROWS_PROMPT: "" },
     "@/lib/ai/settings/catalog": { settingsPages: {}, settingProposalCard: () => ({}) },
     "@/app/api/ai/_lib/chatSkillResolution": {},
@@ -289,7 +289,7 @@ test("the server sends the skill draft prompt and enables its tools", async () =
   const providerAbort = new AbortController();
   await runModelTurn({ body: { user_context: { id: 999 } }, dbUser: { id: 985 }, selected: { model: "test-model" }, providerAbort, send() {} }, {}, {});
   assert.equal(calls.length, 1);
-  assert.equal(calls[0][10], true, "skill drafts tools stay on");
+  assert.equal(calls[0].skillDraftsEnabled, true, "skill drafts tools stay on");
   assert.equal(prompts.length, 1);
   assert.equal(prompts[0].includes("SAVE A WORKFLOW AS A SKILL"), true);
 });

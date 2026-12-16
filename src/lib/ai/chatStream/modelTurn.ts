@@ -108,35 +108,37 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
     (execution) => {
       toolExecutions.push(execution);
     },
-    actingAgent?.id ?? null,
-    async (toolName) => {
-      assertAiChatToolCanStart(state.cancelled, state.providerAbort.signal);
-      const release = body.session_id && streamId
-        ? await acquireAiChatToolFence(
-          streamLease.redis,
-          dbUser.id,
-          body.session_id,
-          streamId,
-        )
-        : undefined;
-      try {
-        if (heartbeatExecutionId && writeToolNames.has(toolName)) {
-          await markHeartbeatMutationStarted(heartbeatExecutionId);
+    {
+      actingAgentId: actingAgent?.id ?? null,
+      recordToolStart: async (toolName) => {
+        assertAiChatToolCanStart(state.cancelled, state.providerAbort.signal);
+        const release = body.session_id && streamId
+          ? await acquireAiChatToolFence(
+            streamLease.redis,
+            dbUser.id,
+            body.session_id,
+            streamId,
+          )
+          : undefined;
+        try {
+          if (heartbeatExecutionId && writeToolNames.has(toolName)) {
+            await markHeartbeatMutationStarted(heartbeatExecutionId);
+          }
+          return release;
+        } catch (error) {
+          await release?.();
+          throw error;
         }
-        return release;
-      } catch (error) {
-        await release?.();
-        throw error;
-      }
+      },
+      heartbeatTurn: heartbeatTurn?.metadata,
+      abortSignal: state.providerAbort.signal,
+      inlineAgentImagesEnabled: true,
+      teamScope: actingAgent ? actingAgent.teamScope : null,
+      skillDraftsEnabled: true,
+      ticketRows: ticketRowsEnabled ? { executions: toolExecutions, setGroups: (groups) => { ticketGroups = groups; } } : undefined,
+      docsRoutingEnabled: true,
+      teamSettingsChatEnabled: teamAreaChatEnabled,
     },
-    heartbeatTurn?.metadata,
-    state.providerAbort.signal,
-    true,
-    actingAgent ? actingAgent.teamScope : null,
-    true,
-    ticketRowsEnabled ? { executions: toolExecutions, setGroups: (groups) => { ticketGroups = groups; } } : undefined,
-    true,
-    teamAreaChatEnabled,
   );
   const settingsToolNames = new Set(["hypertask_settings", "search_help_docs"]);
   const tools = settingsEnabled

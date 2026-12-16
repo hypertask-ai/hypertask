@@ -43,9 +43,9 @@ test('AI tool context refuses missing agent scope and preserves explicit bound, 
     './taskAssignees': { createTaskAssigneeMutation: () => ({}) },
   });
   const args = [user, {}, () => {}, () => {}];
-  assert.throws(() => createToolContext(...args, 'agent'), /Agent team scope is unavailable/);
+  assert.throws(() => createToolContext(...args, { actingAgentId: 'agent' }), /Agent team scope is unavailable/);
   for (const scope of [teamScope, null]) {
-    const context = createToolContext(...args, 'agent', undefined, undefined, undefined, false, scope);
+    const context = createToolContext(...args, { actingAgentId: 'agent', teamScope: scope });
     assert.equal(context.teamScope, scope);
     assert.equal(context.actingAgentId, 'agent');
   }

@@ -590,7 +590,7 @@ test("the tool catalog keeps every tool, including the settings tool, and only t
   mocks["./settings"] = { createSettingsTool: () => ({ hypertask_settings: { name: "preview-only" } }) };
   mocks["@/lib/ai/tools/execution"] = { trackToolSetExecutions: (tools) => tools };
   const { buildTools } = load("src/lib/ai/tools/index.ts", mocks);
-  const args = [{ id: 6 }, { settings_context: themeScope }, () => {}, () => {}, null, undefined, undefined, undefined, false, null];
+  const args = [{ id: 6 }, { settings_context: themeScope }, () => {}, () => {}, { teamScope: null }];
   const catalog = buildTools(...args);
   assert.equal(catalog.hypertask_settings.name, "preview-only");
   assert.equal(catalog.hypertask_update_profile.name, "hypertask_update_profile");
