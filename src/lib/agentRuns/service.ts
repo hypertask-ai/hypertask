@@ -57,6 +57,7 @@ export {
   stopAgentChatTurn,
   sweepExpiredAgentChatTurns,
 } from "./chatTurn";
+export { recordAgentLogThought } from "./logEntry";
 
 export type AgentRunPrincipal = {
   userId: number;

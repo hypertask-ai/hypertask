@@ -83,16 +83,12 @@ function setup(options = {}) {
     '@/lib/mcp/listQuery': load('src/lib/mcp/listQuery.ts', {}),
     '@/lib/mcp/readListQuery': {},
     '@/lib/agentRuns/service': {
-      createRuntimeAgentRun: async (...args) => {
-        calls.runs.push(args)
-        return options.noRun ? null : { id: 'run-1' }
-      },
-      createAgentRunActivity: async (...args) => {
-        calls.activities.push(args)
-        return options.noActivity ? null : { activity: {
-          id: 'activity-1', runId: args[1], type: args[2].type.toLowerCase(),
-          text: args[2].text, createdAt: '2026-10-19T12:00:00.000Z',
-        } }
+      recordAgentLogThought: async (principal, taskId, input, idempotencyKey) => {
+        calls.runs.push([principal, { taskId, title: null, source: 'runtime' }])
+        if (options.noRun) return { status: 'unreachable' }
+        calls.activities.push([principal, 'run-1', input, idempotencyKey])
+        if (options.noActivity) return { status: 'failed' }
+        return { status: 'written', duplicate: false, activity: { id: 'activity-1', runId: 'run-1', type: input.type.toLowerCase(), text: input.text, createdAt: '2026-10-19T12:00:00.000Z' } }
       },
     },
   }

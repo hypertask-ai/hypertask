@@ -12,6 +12,7 @@ import type {
 } from "@/lib/agentWebhooks/events";
 
 export const AGENT_RUN_STALE_AFTER_MS = 5 * 60 * 1000;
+export const AGENT_TASK_RUN_EXPIRE_AFTER_MS = 6 * 60 * 60 * 1000;
 export const AGENT_CHAT_TIMEOUT_MESSAGE = "Agent did not answer, try again";
 export const AGENT_CHAT_STOPPED_MESSAGE = "Run stopped";
 export const AGENT_CHAT_PARKED_MESSAGE =
