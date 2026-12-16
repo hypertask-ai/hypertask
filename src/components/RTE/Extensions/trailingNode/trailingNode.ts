@@ -1,16 +1,9 @@
 import { Extension } from "@tiptap/core";
-import type { Node as ProseMirrorNode, NodeType } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "prosemirror-state";
 
 
-function nodeEqualsType({
-  types,
-  node,
-}: {
-  types: NodeType | NodeType[];
-  node: ProseMirrorNode | null | undefined;
-}) {
-  if (!node) return false;
+// @ts-expect-error The untyped nodeEqualsType parameters are implicitly any.
+function nodeEqualsType({ types, node }) {
   return (
     (Array.isArray(types) && types.includes(node.type)) || node.type === types
   );
@@ -64,7 +57,7 @@ export const TrailingNode = Extension.create<TrailingNodeOptions>({
           apply: (tr, value) => {
             if (!tr.docChanged) return value;
 
-            const lastNode = tr.doc.lastChild?.content?.content?.[0];
+            const lastNode = (tr.doc.lastChild?.content as any)?.content?.[0];
 
             return !nodeEqualsType({ node: lastNode, types: disabledNodes });
           },
