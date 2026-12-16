@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const defer = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
 const flush = () => new Promise((resolve) => setImmediate(resolve));
@@ -58,7 +59,7 @@ test("agent chat route starts subscription early and joins chat relations in par
       sidebarChatProjectId: () => undefined,
     },
     "@/lib/agents/agentChatActivity": { listAgentChatActivity: () => { order.push("activity"); return activity.promise; } },
-    "@/lib/flags": { isFeatureEnabled: async () => false },
+    "@/lib/flags": stubFlags({ "htpr-7742-agent-chat-all": false }),
     "@/lib/agents/chatTicketProposal": { chatTicketProposalSelect: {}, serializeChatTicketProposal: () => null },
     "@/lib/agentRuns/model": { AGENT_CHAT_PARKED_MESSAGE: "parked", isAgentChatSystemMessage: () => false },
     "@/lib/agentRuns/service": { readAgentChatTurn: async () => { order.push("turn"); await turn.promise; } },
