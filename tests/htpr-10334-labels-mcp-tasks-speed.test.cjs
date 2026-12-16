@@ -93,13 +93,13 @@ function fixture(post) {
   return { findMany, route };
 }
 
-test("MCP task list joins relations and overlaps count with findMany and post-reads", async () => {
+test("MCP task list keeps default relation loading and overlaps count with findMany and post-reads", async () => {
   const post = { events: [], count: deferred(), comments: deferred(), done: deferred(), blockers: deferred() };
   const f = fixture(post);
   const pending = f.route.GET({ nextUrl: { searchParams: new URLSearchParams({ project_id: "15" }) } });
   for (let i = 0; i < 20 && post.events.length < 5; i += 1) await Promise.resolve();
   for (const event of ["count", "findMany", "comments", "done", "blockers"]) assert.ok(post.events.includes(event));
-  assert.equal(f.findMany[0].relationLoadStrategy, "join");
+  assert.equal(f.findMany[0].relationLoadStrategy, undefined);
   post.count.resolve(1);
   post.comments.resolve(new Map([[11, 2]]));
   post.done.resolve(new Map());

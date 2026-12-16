@@ -819,7 +819,6 @@ export async function GET(request: NextRequest) {
         relatedFromTasks: blockedByRelationsInclude(user.id, ctx.agentId, ctx.teamScope),
       },
       orderBy,
-      relationLoadStrategy: "join",
       take: limit,
       ...(cursorId
         ? { cursor: { id: cursorId }, skip: 1 }
