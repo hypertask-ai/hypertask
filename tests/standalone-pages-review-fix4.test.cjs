@@ -1,9 +1,7 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
-const ts = require('typescript');
 const { load } = require('./task-route-loader.cjs');
+const { loadModule } = require('./helpers/loadModule.cjs');
 const { stubFlags } = require('./helpers/flags.cjs');
 const { harness } = require('./htpr-7298-browser.test.cjs');
 
@@ -62,14 +60,7 @@ for (const enabled of [true]) {
       } },
       '@/utils/controllers/projects/getAllIncludes': { getProjectWhere: () => ({}) },
     };
-    const filename = path.join(__dirname, '../src/app/page/[publicId]/page.tsx');
-    const compiled = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
-      compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-    }).outputText;
-    const target = { exports: {} };
-    new Function('require', 'module', 'exports', compiled)((id) => Object.hasOwn(mocks, id)
-      ? { __esModule: true, ...mocks[id] } : require(id), target, target.exports);
-    const screen = target.exports.default;
+    const screen = loadModule('src/app/page/[publicId]/page.tsx', mocks).default;
     const rendered = await screen({ params: Promise.resolve({ publicId: 'page' }) });
     payload = JSON.parse(rendered.props._page);
     assert.deepEqual(payload.linkedTasks.map((task) => task.id), enabled ? [10, 11] : [10]);
@@ -80,22 +71,23 @@ for (const enabled of [true]) {
   });
 }
 
-test('review 2 lists/metadata: unlinked origin and linked tickets work', async () => {
+test('review 2 lists/metadata: unlinked primary rotates to active link and clears when none remain', async () => {
   const h = harness({ userId: 3 });
   assert.equal((await h.request('[publicId]/links', 'DELETE', { task_id: 10 })).status, 200);
-  assert.equal(h.state.pages[0].taskId, 10);
+  assert.equal(h.state.pages[0].taskId, 11);
   for (const enabled of [true]) {
     const originRows = await h.service.listPages({ taskId: 10, userId: 3, standalonePagesEnabled: enabled });
-    assert.equal(originRows.some((page) => page.publicId === 'page'), !enabled);
+    assert.equal(originRows.some((page) => page.publicId === 'page'), false);
     const linkedRows = await h.service.listPages({ taskId: 11, userId: 3, standalonePagesEnabled: enabled });
-    assert.deepEqual(linkedRows.map((page) => page.publicId).sort(), enabled ? ['old-writer-page', 'page'] : ['old-writer-page']);
+    assert.deepEqual(linkedRows.map((page) => page.publicId).sort(), ['old-writer-page', 'page']);
     assert.deepEqual(linkedRows.find((page) => page.publicId === 'old-writer-page').linkedTasks.map((task) => task.id), [11]);
     const page = await h.service.getPage({ publicId: 'page', userId: 3, standalonePagesEnabled: enabled });
-    assert.deepEqual(page.linkedTasks.map((task) => task.id), enabled ? [11] : [10]);
-    if (enabled) assert.deepEqual(linkedRows.find((page) => page.publicId === 'page').linkedTasks.map((task) => task.id), [11]);
+    assert.equal(page.taskId, 11);
+    assert.deepEqual(page.linkedTasks.map((task) => task.id), [11]);
+    assert.deepEqual(linkedRows.find((page) => page.publicId === 'page').linkedTasks.map((task) => task.id), [11]);
   }
   assert.equal((await h.request('[publicId]/links', 'DELETE', { task_id: 11 })).status, 200);
-  assert.equal(h.state.pages[0].taskId, 10);
+  assert.equal(h.state.pages[0].taskId, null);
   assert.deepEqual((await h.service.getPage({ publicId: 'page', userId: 3 })).linkedTasks, []);
 });
 
@@ -117,7 +109,7 @@ for (const source of ['task', 'description', 'comment']) {
     assert.equal(await images.getAccessibleAttachmentKey(url, 4), null);
     for (const task_id of [10, 11]) {
       assert.equal((await h.request('[publicId]/links', 'DELETE', { task_id })).status, 200);
-      assert.equal(h.state.pages[0].taskId, 10);
+      assert.equal(h.state.pages[0].taskId, task_id === 10 ? 11 : null);
       assert.equal(await images.getAccessibleAttachmentKey(url, 1), key);
       assert.equal(await images.getAccessibleAttachmentKey(url, 4), null);
       assert.equal(await images.getAccessibleAttachmentKey(url, 2), key);
@@ -137,19 +129,28 @@ for (const taskId of [10, 11, 999]) {
         assert.deepEqual(values, ['page']);
         return tx.$queryRaw(strings, ...values);
       },
-      page: { findFirst: async (args) => { calls.push('page-read'); return tx.page.findFirst(args); } },
-      pageTaskLink: { updateMany: async (args) => {
-        calls.push('link-remove');
-        assert.deepEqual(args.where, { pageId: 20, taskId, removedAt: null });
-        assert.ok(args.data.removedAt instanceof Date);
-        return tx.pageTaskLink.updateMany(args);
-      } },
+      page: {
+        findFirst: async (args) => { calls.push('page-read'); return tx.page.findFirst(args); },
+        update: async (args) => { calls.push('page-rotate'); return tx.page.update(args); },
+      },
+      pageTaskLink: {
+        updateMany: async (args) => {
+          calls.push('link-remove');
+          assert.deepEqual(args.where, { pageId: 20, taskId, removedAt: null });
+          assert.ok(args.data.removedAt instanceof Date);
+          return tx.pageTaskLink.updateMany(args);
+        },
+        findFirst: async (args) => { calls.push('link-next'); return tx.pageTaskLink.findFirst(args); },
+      },
     }));
     for (let attempt = 0; attempt < 2; attempt++) {
       calls.length = 0;
       assert.equal((await h.request('[publicId]/links', 'DELETE', { task_id: taskId })).status, 200);
-      assert.deepEqual(calls, ['page-lock', 'page-read', 'link-remove']);
-      assert.equal(h.state.pages[0].taskId, 10);
+      const rotates = taskId === 10 && attempt === 0;
+      assert.deepEqual(calls, rotates
+        ? ['page-lock', 'page-read', 'link-remove', 'link-next', 'page-rotate']
+        : ['page-lock', 'page-read', 'link-remove']);
+      assert.equal(h.state.pages[0].taskId, taskId === 10 ? 11 : 10);
       const row = h.state.links.find((link) => link.pageId === 20 && link.taskId === taskId);
       if (taskId === 999) assert.equal(row, undefined);
       else assert.ok(row.removedAt instanceof Date);

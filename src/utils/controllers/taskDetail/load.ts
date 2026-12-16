@@ -184,6 +184,7 @@ export async function findTaskNumberAlias(slug: TaskDetailSlug, userId: number) 
 
   const alias = await prisma.taskNumberAlias.findUnique({
     where: { projectId_uniqueIndex: slug },
+    relationLoadStrategy: "join",
     select: { task: { select: { id: true, projectId: true, uniqueIndex: true } } },
   });
   if (!alias) return null;
@@ -468,7 +469,7 @@ export async function fetchTaskDetail(
 
   if (task.pullRequests.length > 0) {
     waitUntil(
-      refreshTaskPullRequests(task.id, task.pullRequests)
+      refreshTaskPullRequests(task.id, task.pullRequests, { projectId: task.projectId, userId })
         .then(async (refreshed) => {
           const changed = refreshed.some((pullRequest, index) => {
             const saved = task.pullRequests[index];

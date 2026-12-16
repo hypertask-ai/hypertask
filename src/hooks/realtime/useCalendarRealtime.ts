@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import {
   connectRealtimeClient,
   releaseRealtimeClientIfIdle,
+  retainRealtimeChannel,
 } from "@/lib/realtime/client";
 import { BOARD_EVENT, boardChannel } from "@/lib/realtime/shared";
 import {
@@ -56,11 +57,10 @@ export function useCalendarRealtime(
       }
 
       const channels = projectIds.map((id) => {
-        const channelName = boardChannel(id);
-        const channel = client.subscribe(channelName);
+        const channel = retainRealtimeChannel(client, boardChannel(id));
         const onBoardEvent = createCalendarRealtimeEventHandler(refresh);
         channel.bind(BOARD_EVENT, onBoardEvent);
-        return { channelName, channel, onBoardEvent };
+        return channel;
       });
 
       if (client.connection.state === "connected") wasConnected.current = true;
@@ -72,11 +72,7 @@ export function useCalendarRealtime(
 
       unsubscribe = () => {
         client.connection.unbind("connected", onConnected);
-        for (const { channelName, channel, onBoardEvent } of channels) {
-          channel.unbind(BOARD_EVENT, onBoardEvent);
-          client.unsubscribe(channelName);
-        }
-        releaseRealtimeClientIfIdle(client);
+        for (const channel of channels) channel.release();
       };
     })();
 

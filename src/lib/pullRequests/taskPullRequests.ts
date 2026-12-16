@@ -308,8 +308,14 @@ export async function refreshTaskPullRequests(
     db = prisma,
     fetchMetadata = fetchGithubPullRequest,
     now = new Date(),
-  }: Pick<LinkTaskPullRequestInput, "db" | "fetchMetadata"> & { now?: Date } = {},
+    projectId,
+    userId,
+    boardAuthorization,
+  }: Pick<LinkTaskPullRequestInput, "db" | "fetchMetadata" | "boardAuthorization"> & { now?: Date; projectId?: number; userId?: number } = {},
 ): Promise<RefreshableTaskPullRequest[]> {
+  const resolveBoardAuth = boardAuthorization ?? (projectId !== undefined && userId !== undefined
+    ? (boardId: number, parsed: ParsedGithubPullRequestUrl, reader: number) => boardPullRequestAuthorization(boardId, parsed, reader, { db })
+    : undefined);
   return Promise.all(pullRequests.map(async (pullRequest) => {
     if (
       pullRequest.lifecycle === "merged" ||
@@ -325,7 +331,10 @@ export async function refreshTaskPullRequests(
     ) return pullRequest;
 
     try {
-      const metadata = await fetchMetadata(parsed);
+      const metadata = await fetchMetadata(
+        parsed,
+        resolveBoardAuth && projectId !== undefined && userId !== undefined ? () => resolveBoardAuth(projectId, parsed, userId) : undefined,
+      );
       const checkState = metadata.checkState
         ?? (pullRequest.headSha === metadata.headSha
           ? pullRequest.checkState

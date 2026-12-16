@@ -187,6 +187,8 @@ function createPageReplay({ corpus, tokenize }) {
       turbopufferNamespaces: { page: { name: "pages-v2" } },
     },
     "@/app/api/ai/_lib/aiUsage": { logAiUsage: async () => {} },
+    "@/lib/flags": { isFeatureEnabled: async () => true },
+    "@/app/api/ai/_lib/aiFundingHelpers": { isVercelAiGatewayKey: (key) => typeof key === "string" && key.trim().startsWith("vck_") },
     "@/app/api/ai/_lib/boardMemoryContract": { buildCustomInstructionSearchFilters: () => { throw new Error("Unexpected custom instruction search"); } },
     "@/lib/ai/spend/embeddingRoute": { embeddingSpendMode: async () => ({ mode: "keyword" }), withSpendCharge: async (_route, _team, _inputs, run) => run() },
     "@/utils/helperFunctions/markdownToHtml": { markdownToHtml: (value) => value },

@@ -7,7 +7,7 @@ import { NextRequest, NextResponse } from 'next/server'
 
 import prisma from '@/lib/prisma'
 import { isPlanLimitReachedError, planLimitResponse } from '@/lib/planLimits'
-import { updateProjectStatus } from '@/utils/controllers/projects/boardQuota'
+import { isDeletedBoardError, updateProjectStatus } from '@/utils/controllers/projects/boardQuota'
 import deleteProject from '@/utils/controllers/projects/delete'
 
 export async function POST(request: NextRequest) {
@@ -85,6 +85,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, project: updated })
   } catch (error) {
+    if (isDeletedBoardError?.(error)) {
+      return NextResponse.json({ success: false, error: 'Board not found, or you do not own it' }, { status: 404 })
+    }
     if (isPlanLimitReachedError(error)) {
       const refusal = planLimitResponse(error)
       return NextResponse.json(refusal.body, { status: refusal.status })

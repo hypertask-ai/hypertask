@@ -267,6 +267,7 @@ test("an event missed during initial connection is recovered after subscription"
         connectRealtimeClient: () => clientPromise,
         localRealtimeOptedIn: () => false,
         releaseRealtimeClientIfIdle() {},
+        retainRealtimeChannel: require("./helpers/realtimeClientStub.cjs"),
       },
       "@/lib/projectPlanning": {
         projectPlanningQueryKey: (projectId) => ["planning", projectId],
@@ -371,6 +372,7 @@ function mountFallbackHook(t, { connect, queryClient, accountId = USER_ID, hostn
         connectRealtimeClient: connect ?? (async () => null),
         localRealtimeOptedIn: (name) => name === "127.0.0.1" || name === "localhost",
         releaseRealtimeClientIfIdle() {},
+        retainRealtimeChannel: require("./helpers/realtimeClientStub.cjs"),
       },
       "@/lib/projectPlanning": { projectPlanningQueryKey: (id) => ["planning", id] },
       "@/lib/realtime/shared": {

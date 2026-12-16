@@ -9,7 +9,7 @@ import getFirst from "./getFirst";
 
 const leaveProject = async (projectId:number, userId:number) => {
         try {
-            if (!projectId) {
+            if (!projectId || !userId) {
                 return({
                     status:400,
                     json:{ message: "User id is required" }
@@ -27,8 +27,12 @@ const leaveProject = async (projectId:number, userId:number) => {
                 }
             })
 
-            if (!project && project?.ownerId===userId) {
+            if (!project || project.status === "Deleted") {
                 return({status:400, json:{ message:"Project not valid"}})
+            }
+
+            if (Number(project.ownerId) === Number(userId)) {
+                return({status:400, json:{ message:"Board owner cannot leave this board"}})
             }
      
             const member = await prisma.member.findFirst({

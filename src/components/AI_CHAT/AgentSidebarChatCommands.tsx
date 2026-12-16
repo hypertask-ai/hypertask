@@ -18,7 +18,7 @@ export function AgentSidebarChatCommands({ context, anchorRef, onClose, agentsOn
 }) {
   const isMobile = useContext(MobileViewContext);
   const hostRef = useRef<HTMLUListElement>(null);
-  const rowRef = useRef<HTMLDivElement>(null);
+  const rowRef = useRef<HTMLLIElement>(null);
   const [selectedKey, setSelectedKey] = useState(context.target.kind === "ai" ? "ai" : context.target.agent.id);
   const { runningSessionIds, currentSession, sessions, historySessions, sessionPagingEnabled, hasMoreSessions, isLoadingMoreSessions, loadMoreSessions, refreshHistorySessions } = useAiChatContext();
   const [expanded, setExpanded] = useState(false);

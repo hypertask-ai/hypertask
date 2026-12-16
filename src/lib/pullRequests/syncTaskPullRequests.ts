@@ -7,6 +7,7 @@ import {
   checkStateFromSuites,
   derivePullRequestDisplayState,
   isStaleCheckSuiteObservation,
+  isStalePullRequestObservation,
   type PullRequestCheckState,
   type PullRequestDisplayState,
   type PullRequestLifecycle,
@@ -32,6 +33,7 @@ interface PullRequestWebhookUpdate {
 interface CheckSuiteWebhookUpdate {
   repositoryOwner: string;
   repositoryName: string;
+  repositoryId?: string;
   number: number;
   githubAppId: string;
   appName: string;
@@ -126,21 +128,24 @@ export async function syncPullRequestFromWebhook(
   updated: number;
   taskIds: number[];
   suppressed: boolean;
+  stale?: boolean;
 }> {
   return prisma.$transaction(async (transaction) => {
     const existingLinks = await transaction.taskPullRequest.findMany({
       where: {
-        repositoryOwner: input.repositoryOwner,
-        repositoryName: input.repositoryName,
-        number: input.number,
+        OR: [
+          { repositoryOwner: input.repositoryOwner, repositoryName: input.repositoryName, number: input.number },
+          ...(input.repositoryId ? [{ githubRepositoryId: input.repositoryId, number: input.number }] : []),
+        ],
         task: {
           projectId: input.boardId,
           status: { not: "Deleted" },
         },
       },
-      select: { taskId: true },
+      select: { id: true, taskId: true },
     });
 
+    const existingIdByTaskId = new Map(existingLinks.filter((l) => l.id).map((l) => [l.taskId, l.id] as const));
     let taskIds = [...new Set(existingLinks.map((link) => link.taskId))];
     const affectedTaskIds: number[] = [];
     if (taskIds.length === 0) {
@@ -154,7 +159,11 @@ export async function syncPullRequestFromWebhook(
         },
         select: { id: true },
       });
-      if (globallyLinked) {
+      if (globallyLinked || (input.repositoryId && (await transaction.taskPullRequest.findMany({
+        where: { githubRepositoryId: input.repositoryId, number: input.number },
+        select: { id: true },
+        take: 1,
+      })).length > 0)) {
         return { linked: 0, updated: 0, taskIds: [], suppressed: false };
       }
     }
@@ -185,6 +194,7 @@ export async function syncPullRequestFromWebhook(
     let linked = 0;
     let updated = 0;
     let suppressed = false;
+    let stale = false;
 
     for (const taskId of taskIds) {
       await lockAgentMutationFence(transaction, taskId);
@@ -192,6 +202,7 @@ export async function syncPullRequestFromWebhook(
         suppressed = true;
         continue;
       }
+      const existingId = existingIdByTaskId.get(taskId);
       const identity = {
         taskId_repositoryOwner_repositoryName_number: {
           taskId,
@@ -200,7 +211,7 @@ export async function syncPullRequestFromWebhook(
           number: input.number,
         },
       };
-      const inserted = await transaction.taskPullRequest.createMany({
+      const inserted = existingId ? { count: 0 } : await transaction.taskPullRequest.createMany({
         data: {
           id: randomUUID(),
           taskId,
@@ -220,25 +231,14 @@ export async function syncPullRequestFromWebhook(
         skipDuplicates: true,
       });
 
-      await transaction.$queryRaw`
-        SELECT "id" FROM "TaskPullRequest"
-        WHERE "taskId" = ${taskId}
-          AND "repositoryOwner" = ${input.repositoryOwner}
-          AND "repositoryName" = ${input.repositoryName}
-          AND "number" = ${input.number}
-        FOR UPDATE
-      `;
-      const current = await transaction.taskPullRequest.findUnique({
-        where: identity,
-      });
+      if (existingId) await transaction.$queryRaw`SELECT "id" FROM "TaskPullRequest" WHERE "id" = ${existingId} FOR UPDATE`;
+      else await transaction.$queryRaw`SELECT "id" FROM "TaskPullRequest" WHERE "taskId" = ${taskId} AND "repositoryOwner" = ${input.repositoryOwner} AND "repositoryName" = ${input.repositoryName} AND "number" = ${input.number} FOR UPDATE`;
+      const current = await transaction.taskPullRequest.findUnique({ where: existingId ? { id: existingId } : identity });
       if (!current) continue;
 
       const wasCreated = inserted.count === 1;
-      if (
-        !wasCreated &&
-        current.sourceUpdatedAt &&
-        current.sourceUpdatedAt >= input.sourceUpdatedAt
-      ) {
+      if (!wasCreated && isStalePullRequestObservation(current, input)) {
+        stale = true;
         continue;
       }
 
@@ -266,6 +266,8 @@ export async function syncPullRequestFromWebhook(
         : await transaction.taskPullRequest.update({
             where: { id: current.id },
             data: {
+              repositoryOwner: input.repositoryOwner,
+              repositoryName: input.repositoryName,
               githubRepositoryId: input.repositoryId,
               githubPullRequestId: input.pullRequestId,
               url: input.url,
@@ -310,6 +312,7 @@ export async function syncPullRequestFromWebhook(
       updated,
       taskIds: [...new Set(affectedTaskIds)],
       suppressed: suppressed && affectedTaskIds.length === 0,
+      ...(stale && affectedTaskIds.length === 0 ? { stale: true } : {}),
     };
   });
 }
@@ -320,9 +323,10 @@ export async function syncCheckSuiteFromWebhook(
   return prisma.$transaction(async (transaction) => {
     const pullRequests = await transaction.taskPullRequest.findMany({
       where: {
-        repositoryOwner: input.repositoryOwner,
-        repositoryName: input.repositoryName,
-        number: input.number,
+        OR: [
+          { repositoryOwner: input.repositoryOwner, repositoryName: input.repositoryName, number: input.number },
+          ...(input.repositoryId ? [{ githubRepositoryId: input.repositoryId, number: input.number }] : []),
+        ],
         lifecycle: "open",
         task: { status: { not: "Deleted" } },
       },
@@ -340,11 +344,12 @@ export async function syncCheckSuiteFromWebhook(
       });
       if (
         !currentPullRequest ||
-        currentPullRequest.lifecycle !== "open" ||
-        currentPullRequest.headSha !== input.headSha
+        currentPullRequest.lifecycle !== "open"
       ) {
         continue;
       }
+      const matchesCurrentHead = currentPullRequest.headSha === input.headSha;
+      if (!matchesCurrentHead && currentPullRequest.sourceUpdatedAt && input.sourceUpdatedAt < currentPullRequest.sourceUpdatedAt) continue;
       const existingSuite =
         await transaction.taskPullRequestCheckSuite.findUnique({
           where: {
@@ -354,6 +359,7 @@ export async function syncCheckSuiteFromWebhook(
             },
           },
         });
+      if (!matchesCurrentHead && existingSuite && existingSuite.headSha !== input.headSha && existingSuite.sourceUpdatedAt > input.sourceUpdatedAt) continue;
       if (isStaleCheckSuiteObservation(existingSuite, input)) {
         continue;
       }

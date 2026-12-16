@@ -1,6 +1,8 @@
+import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { broadcastInboxChange } from "@/lib/realtime/server";
 import { generalConfig } from "@/lib/configs/general.config";
+import { DONE_SECTION_NAMES } from "@/lib/doneColumns";
 import {
   createTaskNotifications,
   getUserIdsForNotification,
@@ -12,6 +14,7 @@ type ClaimedStaleTask = {
   id: number;
   projectId: number;
   userId: number;
+  staleNudgedAt: Date;
 };
 
 export async function sweepStaleNudges(): Promise<number> {
@@ -23,11 +26,18 @@ export async function sweepStaleNudges(): Promise<number> {
         t."userId"
       FROM "Task" t
       JOIN "Project" p ON p.id = t."projectId"
+      LEFT JOIN "Section" s ON s.id = t."sectionId" AND s.deleted = false
       WHERE t.status = 'Normal'
         AND t."parentTaskId" IS NULL
+        AND t."deletedAt" IS NULL
+        AND t."archivedAt" IS NULL
         AND p.status = 'Normal'
         AND p."stalenessEnabled" = true
         AND p."staleNudgeEnabled" = true
+        AND NOT COALESCE(
+          s."isDone",
+          LOWER(BTRIM(t.section)) IN (${Prisma.join(DONE_SECTION_NAMES)})
+        )
         AND GREATEST(
               COALESCE(t."sectionChangedAt", t."createdAt"),
               COALESCE(t."lastCommentAt", t."createdAt")
@@ -53,7 +63,8 @@ export async function sweepStaleNudges(): Promise<number> {
     RETURNING
       t.id,
       t."projectId",
-      t."userId"
+      t."userId",
+      t."staleNudgedAt"
   `;
 
   for (const task of claimed) {
@@ -77,6 +88,18 @@ export async function sweepStaleNudges(): Promise<number> {
       }
     } catch (error) {
       console.log("🚀 ~ sweepStaleNudges ~ row error:", error);
+      try {
+        if (task.staleNudgedAt && typeof prisma.$executeRaw === "function") {
+          await prisma.$executeRaw`
+            UPDATE "Task"
+            SET "staleNudgedAt" = NULL
+            WHERE id = ${task.id}
+              AND "staleNudgedAt" = ${task.staleNudgedAt}
+          `;
+        }
+      } catch (rollbackError) {
+        console.log("🚀 ~ sweepStaleNudges ~ rollback error:", rollbackError);
+      }
     }
   }
 

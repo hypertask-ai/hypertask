@@ -121,7 +121,7 @@ function harness(options = {}) {
         rows.forEach((row) => Object.assign(row, data));
         return { count: rows.length };
       },
-      findFirst: async (query) => find(state.links.toSorted((a, b) => a.createdAt - b.createdAt || a.id - b.id), query)[0] ?? null,
+      findFirst: async (query) => find(state.links.toSorted((a, b) => a.createdAt - b.createdAt || a.id - b.id).map((link) => ({ ...link, task: taskRow(state.tasks.find((task) => task.id === link.taskId)) })), query)[0] ?? null,
     },
     $queryRaw: async (strings, ...values) => {
       assert.ok(inTx);
@@ -245,16 +245,16 @@ for (const [name, options, taskId, expected] of [
     }
   });
 }
-for (const [name, userId, expected] of [['ticket-board-only writer refused', 2, 404], ['page-board writer allowed and preserves origin', 1, 200]]) {
+for (const [name, userId, expected] of [['ticket-board-only writer refused', 2, 404], ['page-board writer allowed and rotates primary', 1, 200]]) {
   test(`unlink: ${name}`, async () => {
     const h = harness({ userId });
     const result = await h.request('[publicId]/links', 'DELETE', { task_id: 10 });
     assert.equal(result.status, expected);
-    assert.equal(h.state.pages[0].taskId, 10);
+    assert.equal(h.state.pages[0].taskId, expected === 200 ? 11 : 10);
     assert.equal(h.state.links.some((link) => link.pageId === 20 && link.taskId === 10 && link.removedAt === null), expected !== 200);
     if (expected === 200) {
       await h.request('[publicId]/links', 'DELETE', { task_id: 11 });
-      assert.equal(h.state.pages[0].taskId, 10);
+      assert.equal(h.state.pages[0].taskId, null);
       assert.equal(h.state.links.filter((link) => link.pageId === 20).length, 2);
       assert.ok(h.state.links.filter((link) => link.pageId === 20).every((link) => link.removedAt instanceof Date));
     }

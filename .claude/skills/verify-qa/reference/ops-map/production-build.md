@@ -6,7 +6,7 @@ Indirectly: every app-changing merge to `production` triggers a Vercel build of 
 
 ## How to drive it
 
-Merge to `production`, then read the commit's `Vercel` status (`gh api repos/hypertask-ai/hypertask/commits/<sha>/status`) until it is `success` or `failure`. Read the build log with `vercel-ht inspect <deployment url or dpl id> --logs`. Branches get no Vercel preview in this project, so the production build after merge is the proof. A failed build leaves the live site on the last good version.
+Merge to `production`, then read the commit's `Vercel` status (`gh api repos/hypertask-ai/hypertask/commits/<sha>/status`) until it is `success` or `failure`. Read the build log with `scripts/vercel-ht inspect <deployment url or dpl id> --logs`; from the VPS, where Vercel answers direct API reads with a Security Checkpoint, dispatch the read-only hosted relay `gh workflow run vercel-deploy-log.yml -R hypertask-ai/hypertask --ref production -f deployment=<dpl id or empty for latest> -f ticket=<unique index>` and read the log in the ticket agent lane. Branches get no Vercel preview in this project, so the production build after merge is the proof. A failed build leaves the live site on the last good version.
 
 ## What usually breaks
 

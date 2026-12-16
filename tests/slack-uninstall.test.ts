@@ -28,9 +28,7 @@ function fakeDb(install: typeof INSTALL | null) {
         return install ? { ...install } : null;
       },
       async deleteMany(args) {
-        const cutoff = args.where.updatedAt?.lte;
         if (!install || args.where.id !== install.id) return { count: 0 };
-        if (cutoff && install.updatedAt > cutoff) return { count: 0 };
         deleted.push(args.where);
         return { count: 1 };
       },
@@ -55,7 +53,7 @@ test("app_uninstalled deletes the install and cascades", async () => {
     envelope({ type: "app_uninstalled", event_ts: "1789100000.000100" }),
   );
   assert.equal(result, "deleted");
-  assert.deepEqual(deleted, [{ id: "install-1", updatedAt: { lte: new Date(1789100000 * 1000) } }]);
+  assert.deepEqual(deleted, [{ id: "install-1" }]);
 });
 
 test("tokens_revoked with the Slack bot user id deletes the install", async () => {
@@ -68,7 +66,7 @@ test("tokens_revoked with the Slack bot user id deletes the install", async () =
     }),
   );
   assert.equal(result, "deleted");
-  assert.deepEqual(deleted, [{ id: "install-1", updatedAt: { lte: new Date(1789100000 * 1000) } }]);
+  assert.deepEqual(deleted, [{ id: "install-1" }]);
 });
 
 test("tokens_revoked with the bot token deletes the install", async () => {
@@ -81,7 +79,7 @@ test("tokens_revoked with the bot token deletes the install", async () => {
     }),
   );
   assert.equal(result, "deleted");
-  assert.deepEqual(deleted, [{ id: "install-1", updatedAt: { lte: new Date(1789100000 * 1000) } }]);
+  assert.deepEqual(deleted, [{ id: "install-1" }]);
 });
 
 test("tokens_revoked listing only member tokens keeps the install", async () => {

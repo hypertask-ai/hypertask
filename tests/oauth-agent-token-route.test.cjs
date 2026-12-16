@@ -71,6 +71,7 @@ stubModule('src/lib/flags.ts', {
   HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG:
     'htpr-6542-team-scoped-management-keys',
   isFeatureEnabled: async (key, userId) => {
+    if (key === 'htpr-10376-lock-agent-oauth-scope') return false
     calls.featureChecks.push({ key, userId })
     return teamScopeFeatureEnabled
   },

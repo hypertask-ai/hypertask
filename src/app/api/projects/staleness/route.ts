@@ -81,6 +81,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const effectiveNudgeEnabled = body.enabled
+      ? (nudgeEnabled ?? project.staleNudgeEnabled)
+      : false;
+
     const result = await tx.project.updateMany({
       where: {
         id: projectId,
@@ -90,7 +94,7 @@ export async function POST(request: NextRequest) {
         stalenessEnabled: body.enabled,
         ...(warnDays === undefined ? {} : { staleWarnDays: warnDays }),
         ...(hotDays === undefined ? {} : { staleHotDays: hotDays }),
-        ...(nudgeEnabled === undefined ? {} : { staleNudgeEnabled: nudgeEnabled }),
+        staleNudgeEnabled: effectiveNudgeEnabled,
       },
     });
 
@@ -106,7 +110,7 @@ export async function POST(request: NextRequest) {
       enabled: body.enabled,
       warnDays: warnDays ?? project.staleWarnDays,
       hotDays: hotDays ?? project.staleHotDays,
-      nudgeEnabled: nudgeEnabled ?? project.staleNudgeEnabled,
+      nudgeEnabled: effectiveNudgeEnabled,
     });
   });
 }

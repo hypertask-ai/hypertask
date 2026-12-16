@@ -542,6 +542,10 @@ jobs:
             node scripts/check-skip-metadata.mjs
           }
 
+          lane_state_machine_guards() {
+            node scripts/check-state-machine-guards.mjs "${BASE_SHA:-}"
+          }
+
           # Directory discovery in the Ctrl+K coverage gate is broader than the PR
           # selector's exact-path heuristic, so it runs even when another suite
           # owns the diff. A PR that adds a source-text regex is exactly the PR the
@@ -567,6 +571,10 @@ jobs:
 
           lane_no_raw_toast_error() {
             node scripts/check-no-raw-toast-error.mjs "$BASE_SHA" "$HEAD_SHA"
+          }
+
+          lane_repeat_ui_patterns() {
+            node scripts/check-repeat-ui-patterns.mjs "$BASE_SHA" "$HEAD_SHA"
           }
 
           lane_paid_api_cost_notes() {
@@ -602,11 +610,13 @@ jobs:
             run_lane eslint
             run_lane lint-overlap-guard
             run_lane contracts
+            run_lane state-machine-guards
             if [ -n "$BASE_SHA" ]; then
               run_lane changed-style-tokens
               run_lane guarded-writes
               run_lane flag-stubs
               run_lane no-raw-toast-error
+              run_lane repeat-ui-patterns
               run_lane assignee-agent-identity
               run_lane paid-api-cost-notes
               run_lane feature-map-change

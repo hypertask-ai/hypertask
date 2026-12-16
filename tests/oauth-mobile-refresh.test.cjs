@@ -48,7 +48,11 @@ const authCode = {
 function transactionClient() {
   return {
     $queryRaw: async (strings, ...values) => {
-      clientLocks.push({ sql: strings.join('?'), values })
+      const sql = strings.join('?')
+      if (sql.includes('"OAuthAuthorizationCode"')) {
+        return [{ agent_id: authCode.agent_id, used: authorizationCodeUsed, expires_at: authCode.expires_at, devicePairingId: authCode.devicePairingId ?? null }]
+      }
+      clientLocks.push({ sql, values })
       return [{ client_id: clientId }]
     },
     oAuthClient: {
@@ -201,7 +205,7 @@ stubModule('src/lib/prisma.ts', {
   },
 })
 
-stubModule('src/lib/flags.ts', stubFlags({ 'htpr-10312-sign-oauth-success-redirect': true }))
+stubModule('src/lib/flags.ts', stubFlags({ 'htpr-10312-sign-oauth-success-redirect': true, 'htpr-10376-lock-agent-oauth-scope': true }))
 
 const jiti = require('jiti')(
   path.join(root, 'tests/oauth-mobile-refresh-entry.cjs'),
