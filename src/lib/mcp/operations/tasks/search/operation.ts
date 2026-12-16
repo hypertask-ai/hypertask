@@ -380,25 +380,28 @@ export async function GET(request: NextRequest) {
       where.AND = withAliasBoardScope(filtered.where.AND)
       if (parsed.filters.is) where.status = filtered.where.status
       if (rankedResults && !filtered.paged) where.id = { in: filtered.rankedIds }
-      const total = await prisma.task.count({ where })
       const rankedIds = filtered.rankedIds
       const rankedCursor = cursorId ? rankedIds.indexOf(cursorId) : -1
       if (rankedResults && cursorId && !sortField && (filtered.paged ? !filtered.cursorValid : rankedCursor < 0)) {
         return NextResponse.json({ success: false, error: 'Validation error', message: 'cursor must be a previous nextCursor value' }, { status: 400 })
       }
       const primaryIds = filtered.paged ? rankedIds : cursorId && rankedCursor < 0 ? [] : rankedIds.slice(rankedCursor + 1, rankedCursor + 1 + limit)
-      const operatorTasks = await prisma.task.findMany({
-        where: filtered.paged || rankedResults && !sortField ? { ...where, id: { in: primaryIds } } : where,
-        select: searchTaskSelect,
-        ...(!rankedResults || sortField ? { orderBy: sortField
-          ? [{ [sortField]: sortOrder }, { id: 'asc' as const }]
-          : [{ updatedAt: 'desc' as const }, { id: 'asc' as const }] } : {}),
-        ...(filtered.paged || rankedResults && !sortField ? {} : {
-          take: limit,
-          skip: cursorId ? 1 : 0,
-          ...(cursorId ? { cursor: { id: cursorId } } : {}),
+      const [total, operatorTasks] = await Promise.all([
+        prisma.task.count({ where }),
+        prisma.task.findMany({
+          relationLoadStrategy: 'join',
+          where: filtered.paged || rankedResults && !sortField ? { ...where, id: { in: primaryIds } } : where,
+          select: searchTaskSelect,
+          ...(!rankedResults || sortField ? { orderBy: sortField
+            ? [{ [sortField]: sortOrder }, { id: 'asc' as const }]
+            : [{ updatedAt: 'desc' as const }, { id: 'asc' as const }] } : {}),
+          ...(filtered.paged || rankedResults && !sortField ? {} : {
+            take: limit,
+            skip: cursorId ? 1 : 0,
+            ...(cursorId ? { cursor: { id: cursorId } } : {}),
+          }),
         }),
-      })
+      ])
       const orderedTasks = sortField ? operatorTasks : operatorTasks
         .toSorted((a, b) => rankedIds.indexOf(a.id) - rankedIds.indexOf(b.id)).slice(0, limit)
       operatorResult = { orderedTasks, total }
@@ -430,21 +433,21 @@ export async function GET(request: NextRequest) {
       ]
     }
 
-    const total = await prisma.task.count({ where })
-    if (useTurbopufferWindow && cursorId) {
-      const start = turbopufferIds.indexOf(cursorId)
-      if (start < 0) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: 'Validation error',
-            message: 'cursor must be a previous nextCursor value',
-          },
-          { status: 400 },
-        )
-      }
-      where.id = { in: turbopufferIds.slice(start + 1) }
+    const countWhere = where
+    const start = useTurbopufferWindow && cursorId ? turbopufferIds.indexOf(cursorId) : -1
+    if (useTurbopufferWindow && cursorId && start < 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Validation error',
+          message: 'cursor must be a previous nextCursor value',
+        },
+        { status: 400 },
+      )
     }
+    const findWhere = useTurbopufferWindow && cursorId
+      ? { ...where, id: { in: turbopufferIds.slice(start + 1) } }
+      : where
 
     const orderBy = sortField
       ? [{ [sortField]: sortOrder }, { id: 'asc' as const }]
@@ -452,18 +455,22 @@ export async function GET(request: NextRequest) {
         ? undefined
         : [{ updatedAt: 'desc' as const }, { id: 'asc' as const }]
 
-    const tasks = await prisma.task.findMany({
-      where,
-      select: searchTaskSelect,
-      ...(orderBy ? { orderBy } : {}),
-      ...(useTurbopufferWindow
-        ? {}
-        : {
-            take: limit,
-            skip: cursorId ? 1 : 0,
-            ...(cursorId ? { cursor: { id: cursorId } } : {}),
-          }),
-    })
+    const [total, tasks] = await Promise.all([
+      prisma.task.count({ where: countWhere }),
+      prisma.task.findMany({
+        relationLoadStrategy: 'join',
+        where: findWhere,
+        select: searchTaskSelect,
+        ...(orderBy ? { orderBy } : {}),
+        ...(useTurbopufferWindow
+          ? {}
+          : {
+              take: limit,
+              skip: cursorId ? 1 : 0,
+              ...(cursorId ? { cursor: { id: cursorId } } : {}),
+            }),
+      }),
+    ])
 
     const orderedTasks = useTurbopufferWindow
       ? turbopufferIds
@@ -484,7 +491,12 @@ export async function GET(request: NextRequest) {
         ? String(orderedTasks[orderedTasks.length - 1]?.id ?? '')
         : null
 
-    const previousTicketNumbers = await previousTicketNumbersFor(user.id, orderedTasks)
+    const [previousTicketNumbers, reusedKeyCollisions] = await Promise.all([
+      previousTicketNumbersFor(user.id, orderedTasks),
+      aliasMatch && typeof findReusedKeyCollisions === 'function'
+        ? findReusedKeyCollisions(user, orderedTasks, { ticketNumbers: [lookupKey], projectId: targetProjectId }, ctx.agentId, undefined, ctx.teamScope)
+        : Promise.resolve([]),
+    ])
     const taskList: TaskSearchItem[] = orderedTasks.map(task => {
       recordAgentBoardScopeMiss(task.projectId, "read");
       const agent = mapVisibleMcpAgent(task.agent, user.id, task.projectId)
@@ -505,10 +517,6 @@ export async function GET(request: NextRequest) {
       }
       return withTaskPresentation(withPreviousTicketNumbers({ ...item, uniqueIndex: task.uniqueIndex }, previousTicketNumbers))
     })
-
-    const reusedKeyCollisions = aliasMatch && typeof findReusedKeyCollisions === 'function'
-      ? await findReusedKeyCollisions(user, orderedTasks, { ticketNumbers: [lookupKey], projectId: targetProjectId }, ctx.agentId, undefined, ctx.teamScope)
-      : []
 
     const response: SearchTasksResponse = {
       success: true,

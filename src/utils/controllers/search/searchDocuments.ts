@@ -63,10 +63,12 @@ export async function searchDocuments(
     } as const;
     type SearchRow = Prisma.TaskGetPayload<{ select: typeof select }>;
     const primaryWhere = { ...where, id: { in: rankedIds.slice(0, 50) } };
-    const primary: SearchRow[] = rankedIds.length ? await prisma.task.findMany({ where: primaryWhere, select }) : [];
-    const rankedPrimary = primary.toSorted((a, b) => rankedIds.indexOf(a.id) - rankedIds.indexOf(b.id));
     const fallbackArgs = { where, orderBy: [{ updatedAt: 'desc' as const }, { id: 'asc' as const }], take: 50 };
-    const fallback: SearchRow[] = !parsed.text && !commentMode ? await prisma.task.findMany({ ...fallbackArgs, select }) : [];
+    const [primary, fallback]: [SearchRow[], SearchRow[]] = await Promise.all([
+      rankedIds.length ? prisma.task.findMany({ where: primaryWhere, select }) : Promise.resolve([]),
+      !parsed.text && !commentMode ? prisma.task.findMany({ ...fallbackArgs, select }) : Promise.resolve([]),
+    ]);
+    const rankedPrimary = primary.toSorted((a, b) => rankedIds.indexOf(a.id) - rankedIds.indexOf(b.id));
     const ranked = [...rankedPrimary, ...fallback].map((row) => {
       const match = row;
       const comment = commentById.get(row.id);

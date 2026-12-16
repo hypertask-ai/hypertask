@@ -29,7 +29,7 @@ export default  async function handler(
             task:{
                 include:{
                     project:true,
-                    user:true
+                    user: { select: { id: true, displayName: true, photoURL: true, email: true } }
                 }
             }
         },
@@ -38,7 +38,6 @@ export default  async function handler(
         },
         distinct:["taskId"]
     })
-    console.log("🚀 ~ reminders:", reminders)
     return res.status(200).json(reminders)
   } catch (error) {
       console.error("[reminders/getAll] request failed")
