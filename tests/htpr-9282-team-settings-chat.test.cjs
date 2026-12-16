@@ -67,7 +67,7 @@ test("still allowed: the owner previews, applies, and undoes one switch in each 
     assert.equal((await act(h, 6, card.id, "apply", entry.scope)).proposal.status, "applied"); assert.equal(entry.read(h.state), false);
     assert.equal((await act(h, 6, card.id, "undo", entry.scope)).proposal.status, "undone"); assert.equal(entry.read(h.state), true);
   }
-  assert.equal(h.state.writes, cases.length * 2 + 3); assert.equal(h.state.receipts, cases.length * 2);
+  assert.equal(h.state.writes, cases.length * 2 + 4); assert.equal(h.state.receipts, cases.length * 2); assert.equal(h.state.team.aiProviderSettings.openai, true);
   assert.equal(JSON.stringify(await h.actions.readSettingsPage(6, cases[3].scope)).includes("cipher-secret"), false);
 });
 test("now refused: a member cannot change owner-only switches; still allowed: their column, email switch, and own skill", async () => {
@@ -86,6 +86,12 @@ test("now refused: the switch stays manual when the flag is off, and a China pro
   const safe = harness(); safe.state.team.aiProviderSettings = { gdprSafeMode: true };
   const card = await propose(safe, 6, sessionId, cases[2], true, teamChange("ai-model", "deepseek", true));
   await assert.rejects(act(safe, 6, card.id, "apply", cases[2].scope), /GDPR safe mode/); assert.equal(safe.state.writes, 0);
+});
+test("enabling a saved BYOK key syncs the provider and undo restores the key", async () => {
+  const h = harness(), scope = cases[3].scope, key = h.state.keys[0]; key.enabled = false; h.state.team.aiProviderSettings = { openai: false };
+  const card = await propose(h, 6, sessionId, cases[3], true);
+  await act(h, 6, card.id, "apply", scope); assert.equal(key.enabled, true); assert.equal(h.state.team.aiProviderSettings.openai, true);
+  await act(h, 6, card.id, "undo", scope); assert.equal(key.enabled, false); assert.equal(key.alwaysUse, false);
 });
 test("team settings pages keep the open board, and appearance does not", () => {
   const catalog = load("src/lib/ai/settings/catalog.ts", {});

@@ -2,9 +2,11 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_9282_TEAM_SETTINGS_CHAT_FLAG } from "@/lib/flags/definitions/htpr-9282-team-settings-chat";
-import { AI_PROVIDERS, isAiProviderKey, isByokProviderKey, resolveTeamProviderEnabled } from "@/lib/aiProviders";
+import { AI_PROVIDERS, getAiProviderByByokKey, isAiProviderKey, isByokProviderKey, isByokProviderRestrictedInGdprSafeMode, isGdprSafeModeEnabled, resolveTeamProviderEnabled } from "@/lib/aiProviders";
 import { applyColumnVisibility, isColumnVisibleInView } from "@/utils/controllers/section/viewColumnVisibility";
 import { withLockedTeamAiSettings } from "@/utils/controllers/teams/updateTeamAiSettingsAtomically";
+import { decryptByokSecret } from "@/lib/crypto/byokCipher";
+import { parseCustomEndpointConfig } from "@/lib/ai/customEndpoint";
 import type { ColumnVisibilitySnapshot, SettingChange, SettingsScope } from "./catalog";
 type TeamChange = Extract<SettingChange, { kind: "team-area" }>;
 type Receipt = { id: string; userId: number; proposalId: string; action: string };
@@ -18,28 +20,16 @@ const webhookWhere = (teamId: string): Prisma.WebhookSubscriptionWhereInput => (
 const viewColumnEntries = (value: unknown): ViewColumnEntry[] => Array.isArray(value) ? value.filter((entry): entry is ViewColumnEntry => typeof entry === "object" && entry !== null) : [];
 const columnVisibleIn = (columns: unknown, sectionId: number, fallback: boolean) => viewColumnEntries(columns).length ? isColumnVisibleInView(viewColumnEntries(columns), sectionId) : fallback;
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-async function viewContext(store: ColumnStore, userId: number, projectId: number) {
-  const project = await store.project.findFirst({ where: { id: projectId }, select: { project_view: { select: { id: true, default_view: true, user_project_views: { where: { userId }, select: { id: true, appliedView: true, unsavedView: true } } } } } });
-  const projectView = project?.project_view, personal = projectView?.user_project_views?.[0] ?? null;
-  return projectView ? { projectViewId: projectView.id, personal, defaultView: projectView.default_view ?? null } : null;
-}
-async function applicableView(store: ColumnStore, userId: number, projectId: number): Promise<{ id: string; board_columns_view: Prisma.JsonValue | null } | null> {
-  const context = await viewContext(store, userId, projectId);
-  return context?.personal?.unsavedView ?? context?.personal?.appliedView ?? context?.defaultView ?? null;
-}
-async function boardColumnEntries(store: ColumnStore, projectId: number): Promise<ViewColumnEntry[]> {
-  const sections = await store.section.findMany({ where: { projectId, deleted: false }, ...sectionSelect, orderBy: [{ ranking: "asc" }, { id: "asc" }] });
-  return sections.map((section) => ({ id: section.id, section_title: section.section_title, title: section.section_title, ranking: section.ranking, visibility: section.visibility }));
-}
-async function writeSectionVisibility(tx: Tx, sectionId: number, projectId: number, visible: boolean) {
-  if ((await tx.section.updateMany({ where: { id: sectionId, projectId, deleted: false }, data: { visibility: visible } })).count !== 1) throw new Error(stale);
-}
+async function viewContext(store: ColumnStore, userId: number, projectId: number) { const project = await store.project.findFirst({ where: { id: projectId }, select: { project_view: { select: { id: true, default_view: true, user_project_views: { where: { userId }, select: { id: true, appliedView: true, unsavedView: true } } } } } }), projectView = project?.project_view, personal = projectView?.user_project_views?.[0] ?? null; return projectView ? { projectViewId: projectView.id, personal, defaultView: projectView.default_view ?? null } : null; }
+async function applicableView(store: ColumnStore, userId: number, projectId: number): Promise<{ id: string; board_columns_view: Prisma.JsonValue | null } | null> { const context = await viewContext(store, userId, projectId); return context?.personal?.unsavedView ?? context?.personal?.appliedView ?? context?.defaultView ?? null; }
+async function boardColumnEntries(store: ColumnStore, projectId: number): Promise<ViewColumnEntry[]> { const sections = await store.section.findMany({ where: { projectId, deleted: false }, ...sectionSelect, orderBy: [{ ranking: "asc" }, { id: "asc" }] }); return sections.map((section) => ({ id: section.id, section_title: section.section_title, title: section.section_title, ranking: section.ranking, visibility: section.visibility })); }
+async function writeSectionVisibility(tx: Tx, sectionId: number, projectId: number, visible: boolean) { if ((await tx.section.updateMany({ where: { id: sectionId, projectId, deleted: false }, data: { visibility: visible } })).count !== 1) throw new Error(stale); }
 async function applyColumnChange(userId: number, projectId: number, sectionId: number, expected: boolean, next: boolean, operation?: Receipt, restore?: ColumnVisibilitySnapshot): Promise<ColumnVisibilitySnapshot | undefined> {
   return commit(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Project" WHERE "id" = ${projectId} FOR UPDATE`;
     const section = await tx.section.findFirst({ where: { id: sectionId, projectId, deleted: false }, ...sectionSelect });
     if (!section) throw new Error("Column not found.");
-    const context = await viewContext(tx, userId, projectId);
-    const view = context?.personal?.unsavedView ?? context?.personal?.appliedView ?? context?.defaultView ?? null;
+    const context = await viewContext(tx, userId, projectId), view = context?.personal?.unsavedView ?? context?.personal?.appliedView ?? context?.defaultView ?? null;
     if (columnVisibleIn(view?.board_columns_view, section.id, section.visibility) !== expected) throw new Error(stale);
     if (restore) {
       const currentView = restore.viewId ? await tx.view.findFirst({ where: { id: restore.viewId } }) : null;
@@ -55,9 +45,7 @@ async function applyColumnChange(userId: number, projectId: number, sectionId: n
     const baseColumns = priorColumns.length ? priorColumns : await boardColumnEntries(tx, projectId);
     const nextColumns = applyColumnVisibility(baseColumns, section, next) as unknown as Prisma.InputJsonValue;
     let viewId = existing?.id ?? null;
-    if (existing) {
-      if ((await tx.view.updateMany({ where: { id: existing.id }, data: { board_columns_view: nextColumns } })).count !== 1) throw new Error(stale);
-    } else if (context) {
+    if (existing) { if ((await tx.view.updateMany({ where: { id: existing.id }, data: { board_columns_view: nextColumns } })).count !== 1) throw new Error(stale); } else if (context) {
       const created = await tx.view.create({ data: { ...(source ?? {}), id: undefined, createdAt: undefined, userId, project_view_id: context.projectViewId, title: null, slug: null, lastUsedAt: null, visibility: "Private", board_columns_view: nextColumns } as unknown as Prisma.ViewUncheckedCreateInput });
       viewId = created.id;
       if (personal) await tx.user_Project_View.updateMany({ where: { id: personal.id }, data: { unsavedViewId: created.id, appliedViewId: personal.appliedView?.id ?? null } });
@@ -72,24 +60,11 @@ async function board(userId: number, projectId: number) {
   if (!project?.team) throw new Error("Board not found or access denied.");
   return { id: project.id, team: project.team };
 }
-async function owned(userId: number, projectId: number) {
-  const project = await board(userId, projectId);
-  if (project.team.googleAccount.userId !== userId) throw new Error("Only the team owner can change this setting."); return project;
-}
-function numericId(target: string) {
-  const id = /^[1-9]\d*$/.test(target) ? Number(target) : NaN;
-  if (!Number.isSafeInteger(id)) throw new Error("Choose a listed item."); return id;
-}
-function providerSettings(settings: unknown, provider: string, enabled: boolean) {
-  const current = isRecord(settings) ? { ...settings } : {}, bag = current.providers;
-  return isRecord(bag) ? { ...current, providers: { ...bag, [provider]: enabled } } : { ...current, [provider]: enabled };
-}
-async function commit<T>(write: (tx: Tx) => Promise<T>, operation?: Receipt) {
-  return prisma.$transaction(async (tx) => { const result = await write(tx); if (operation) await tx.aiSettingOperation.create({ data: operation }); return result; });
-}
-async function one(write: (tx: Tx) => Promise<{ count: number }>, operation?: Receipt) {
-  await commit(async (tx) => { if ((await write(tx)).count !== 1) throw new Error(stale); return true; }, operation);
-}
+async function owned(userId: number, projectId: number) { const project = await board(userId, projectId); if (project.team.googleAccount.userId !== userId) throw new Error("Only the team owner can change this setting."); return project; }
+function numericId(target: string) { const id = /^[1-9]\d*$/.test(target) ? Number(target) : NaN; if (!Number.isSafeInteger(id)) throw new Error("Choose a listed item."); return id; }
+function providerSettings(settings: unknown, provider: string, enabled: boolean) { const current = isRecord(settings) ? { ...settings } : {}, bag = current.providers; return isRecord(bag) ? { ...current, providers: { ...bag, [provider]: enabled } } : { ...current, [provider]: enabled }; }
+async function commit<T>(write: (tx: Tx) => Promise<T>, operation?: Receipt) { return prisma.$transaction(async (tx) => { const result = await write(tx); if (operation) await tx.aiSettingOperation.create({ data: operation }); return result; }); }
+async function one(write: (tx: Tx) => Promise<{ count: number }>, operation?: Receipt) { await commit(async (tx) => { if ((await write(tx)).count !== 1) throw new Error(stale); return true; }, operation); }
 export async function readTeamAreaPage(userId: number, scope: SettingsScope) {
   if (!listed.has(scope.section) || !(await isFeatureEnabled(HTPR_9282_TEAM_SETTINGS_CHAT_FLAG, userId)) || !scope.projectId) return null;
   if (scope.section === "skills") return { skills: await prisma.aI_Skill.findMany({ where: { userId, projectId: null }, select: { id: true, name: true, enabled: true }, orderBy: { id: "asc" } }) };
@@ -155,7 +130,26 @@ export async function applyTeamArea(userId: number, scope: SettingsScope, change
       if (operation) await tx.aiSettingOperation.create({ data: operation });
     }); return undefined;
   }
-  if (change.area === "ai-key") { await one((tx) => tx.teamByokApiKey.updateMany({ where: { teamId, provider: change.target, enabled: expected }, data: { enabled: next } }), operation); return undefined; }
+  if (change.area === "ai-key") {
+    if (!isByokProviderKey(change.target)) throw new Error("Unknown AI key.");
+    const provider = change.target;
+    await withLockedTeamAiSettings(teamId, async (tx, current) => {
+      if (next && isGdprSafeModeEnabled(current)) {
+        if (isByokProviderRestrictedInGdprSafeMode(provider)) throw new Error("Turn off GDPR safe mode before using this provider.");
+        if (provider === "custom") {
+          const saved = await tx.teamByokApiKey.findFirst({ where: { teamId, provider }, select: { ciphertext: true } });
+          const config = saved?.ciphertext ? parseCustomEndpointConfig(decryptByokSecret(saved.ciphertext)) : null;
+          if (!config?.gdprCompliant) throw new Error("Confirm the custom endpoint operates under an EU/US data agreement before using it in GDPR safe mode");
+        }
+      }
+      if ((await tx.teamByokApiKey.updateMany({ where: { teamId, provider, enabled: expected }, data: { enabled: next, ...(next ? {} : { alwaysUse: false }) } })).count !== 1) throw new Error(stale);
+      const aiProvider = getAiProviderByByokKey(provider);
+      const key = next && aiProvider ? await tx.teamByokApiKey.findFirst({ where: { teamId, provider }, select: { enabled: true, ciphertext: true } }) : null;
+      if (aiProvider && key?.enabled && key.ciphertext?.trim()) await tx.team.update({ where: { id: teamId }, data: { aiProviderSettings: providerSettings(current, aiProvider.key, true) as Prisma.InputJsonValue } });
+      if (operation) await tx.aiSettingOperation.create({ data: operation });
+    });
+    return undefined;
+  }
   if (change.area === "integration") { await one((tx) => tx.webhookSubscription.updateMany({ where: { id: change.target, ...webhookWhere(teamId), active: expected }, data: { active: next } }), operation); return undefined; }
   await one((tx) => tx.betterAuthApiKey.updateMany({ where: { id: numericId(change.target), teamId, enabled: expected }, data: { enabled: next } }), operation); return undefined;
 }
