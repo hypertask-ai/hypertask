@@ -12,8 +12,8 @@ import type { CustomEndpointConfig } from "@/lib/ai/customEndpoint";
 import { BASETEN_MODEL_SLUGS } from "@/lib/aiProviders";
 import {
   anthropicMonthlyCreditLimitUsd, classifySafeProviderError, extractHttpStatusCode,
-  formatUsd, incidentTitle, isPlatformAnthropicCredential, isVercelAiGatewayKey,
-  platformAnthropicApiKey, utcDayKey, utcMonthBounds, utcMonthKey,
+  formatUsd, hypertaskGatewayFundingSourceForPlan, incidentTitle, isPlatformAnthropicCredential,
+  isVercelAiGatewayKey, platformAnthropicApiKey, utcDayKey, utcMonthBounds, utcMonthKey,
   type AiFundingIncidentCause, type AiPayer, type AiProviderErrorClass, type AnthropicFallbackReason,
   type PlatformAnthropicCredential,
 } from "./aiFundingHelpers";
@@ -699,6 +699,10 @@ export function resolveAiFundingTableDecision(args: {
   }
 
   if (args.isAnthropicModel && args.anthropicCredit.available && args.anthropicApiKey) {
+    const gatewayFundingSource = hypertaskGatewayFundingSourceForPlan(
+      args.plan,
+      args.hypertaskGatewaySource,
+    );
     return {
       plan: args.plan,
       payer: "hypertask",
@@ -707,13 +711,13 @@ export function resolveAiFundingTableDecision(args: {
         kind: "platform-anthropic",
         apiKey: args.anthropicApiKey,
         fallbackGatewayApiKey: args.hypertaskGatewayKey,
-        gatewayFundingSource: args.hypertaskGatewaySource,
+        gatewayFundingSource,
         anthropicSpentUsd: args.anthropicCredit.spentUsd,
         anthropicLimitUsd: args.anthropicCredit.limitUsd,
         month: args.anthropicCredit.month,
       },
       fallbackGatewayCredential: args.hypertaskGatewayKey,
-      gatewayFundingSource: args.hypertaskGatewaySource,
+      gatewayFundingSource,
       anthropicCredit: args.anthropicCredit,
     };
   }

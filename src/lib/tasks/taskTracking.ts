@@ -160,7 +160,7 @@ export async function setTaskTracking({
             },
           });
       await tx.notification.updateMany({
-        where: { userId, taskId, status: "Normal" },
+        where: { userId, taskId, status: "Normal", agentId: null },
         data: { status: "Archive", archivedAt: new Date() },
       });
       if (hideOnMyTasks) {

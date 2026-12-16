@@ -11,7 +11,7 @@ test("Kanban bulk bar reuses working quick actions and clickable Esc", () => {
   let processing = false;
   let count = 2;
   const load = loader({
-    "@/hooks/useFlag": { useFlag: () => true },
+    "@/hooks/useFlag": { useFlag: (key) => key !== "htpr-9005-lightning-door" },
     "@/lib/contexts/Kanban/BulkSelectionContext": { useKanbanBulkSelection: () => ({
       selectedCount: count, failedIds: new Set(), isProcessing: processing,
       archiveSelected: async () => calls.push("archive"),
@@ -44,7 +44,7 @@ for (const mobile of [false, true]) {
   test(`bulk bar footer clearance: phone ${mobile}`, () => {
     const ui = mount();
     const load = loader({
-      "@/hooks/useFlag": { useFlag: () => true },
+      "@/hooks/useFlag": { useFlag: (key) => key !== "htpr-9005-lightning-door" },
       "@/lib/contexts/MyTasks/BulkSelectionContext": { useMyTasksBulkSelection: () => { throw new Error("My Tasks context must not be used by Kanban"); } },
       "@/lib/contexts/Kanban/BulkSelectionContext": { useKanbanBulkSelection: () => ({
         selectedCount: 2, failedIds: new Set(), isProcessing: false,

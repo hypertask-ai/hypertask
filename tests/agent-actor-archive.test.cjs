@@ -156,6 +156,9 @@ function loadArchiveHandler({
             return sessionUserRecord;
           },
         },
+        task: {
+          findUnique: async () => ({ status: "Normal" }),
+        },
         agent: {
           findFirst: async (args) => {
             if (!agentLookup) return null;

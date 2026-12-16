@@ -1,5 +1,4 @@
 import prisma from "@/lib/prisma";
-import { updateTaskSingle } from "@/utils/controllers/tasks/single";
 import createArchiveActivity from "@/utils/controllers/activities/createArchiveActivity";
 import sendNotificationForTask from "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove";
 import { cancelDueDateJob } from "@/pages/api/queues/duedateQueue";
@@ -15,11 +14,15 @@ export const AUTO_ARCHIVE_BATCH = 50;
 type CandidateRow = {
   id: number;
   projectId: number;
+  cutoff?: Date | string;
+  autoArchiveAfterDays?: number;
 };
 
 export async function sweepAutoArchives(): Promise<number> {
   const candidates = await prisma.$queryRaw<CandidateRow[]>`
-    SELECT t.id, t."projectId"
+    SELECT t.id, t."projectId",
+      p."autoArchiveAfterDays",
+      now() - p."autoArchiveAfterDays" * interval '1 day' AS cutoff
     FROM "Task" t
     JOIN "Project" p ON p.id = t."projectId"
     WHERE t.status = 'Normal'
@@ -52,19 +55,23 @@ export async function sweepAutoArchives(): Promise<number> {
 
   for (const task of candidates) {
     try {
-      const { status } = await updateTaskSingle(
-        {
+      const cutoff = task.cutoff !== undefined
+        ? new Date(task.cutoff)
+        : new Date(now.getTime() - (task.autoArchiveAfterDays ?? 0) * 24 * 60 * 60 * 1000);
+      const { count } = await prisma.task.updateMany({
+        where: {
           id: task.id,
+          status: "Normal",
+          updatedAt: { lte: cutoff },
+        },
+        data: {
           status: "Archive",
           archivedAt: now,
+          deletedAt: null,
           updatedAt: now,
-          dueDate: null,
         },
-        actor,
-        null,
-        { skipRecurrence: true, trustedCaller: true }
-      );
-      if (status !== 200) continue;
+      });
+      if (count === 0) continue;
 
       await cancelDueDateJob(task.id, task.projectId);
       await createArchiveActivity({

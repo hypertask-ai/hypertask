@@ -3,7 +3,11 @@ import React, { useContext } from "react";
 import styles from "@/styles/tiptap.module.scss";
 import { EditorContent } from "@tiptap/react";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
-import DragHandleTiptap from "./DragHandleTiptap";
+import dynamic from "next/dynamic";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG } from "@/lib/flags/keys";
+
+const DragHandleTiptap = dynamic(() => import("./DragHandleTiptap"), { ssr: false });
 
 const TiptapEditor = () => {
   const {
@@ -17,6 +21,7 @@ const TiptapEditor = () => {
     isEditable,
   } = useTiptapGlobalContext();
   const isMbl = useContext(MobileViewContext);
+  const deferStartupExtras = useFlag(HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG);
   const passTapsUp = mode === "read-edit-description" && !isEditable;
 
   const addImage = (data: DataTransfer) => {
@@ -139,7 +144,9 @@ const TiptapEditor = () => {
         )}
         {editor ? (
           <>
-            {isEditable && <DragHandleTiptap editor={editor} />}
+            {deferStartupExtras
+              ? isEditable && !isMbl && <DragHandleTiptap editor={editor} />
+              : isEditable && <DragHandleTiptap editor={editor} />}
             <EditorContent
               onDrop={isEditable ? onDropHandler : undefined}
               className=""
