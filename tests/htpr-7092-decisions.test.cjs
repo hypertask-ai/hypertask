@@ -202,8 +202,6 @@ test("wrapper: no pending Question returns the original response unchanged", asy
     const mod = loadTsModule("src/utils/controllers/notifications/getAllWithDecisions.ts", {
       "@/lib/agents/boardAccessRequests/service": { getOwnerBoardAccessNotifications: async () => [] },
       "@/utils/controllers/notifications/getAll": { __esModule: true, default: async () => original },
-      "@/lib/flags": { isFeatureEnabled: async () => false },
-      "@/lib/flags/keys": { HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG: "htpr-9938-cold-ssr-parallel-db" },
       "@/utils/controllers/notifications/visibleInboxScope": { visibleUserInboxWhere: () => ({}) },
       "@/utils/controllers/notifications/decisionTasks": { getDecisionComments: async () => ids },
       "@/utils/helperFunctions/helperFunctions": { getInboxTabs: (rows) => ({ tabs: [{ project: "Decisions" }], data: [rows.map((_, i) => i)] }) },
