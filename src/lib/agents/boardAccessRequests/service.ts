@@ -271,10 +271,10 @@ export async function getOwnerBoardAccessNotifications(principal: Pick<SessionUs
 }
 
 export async function cleanupBoardAccessRequests(now = new Date()) {
+  const orderBy: Prisma.AgentBoardAccessRequestOrderByWithRelationInput[] = [{ createdAt: "asc" }];
+  if (await isFeatureEnabled(HTPR_10397_SECONDARY_STATE_MACHINES_FLAG, FEATURE_FLAG_OWNER_USER_ID)) orderBy.unshift({ expiresAt: "asc" });
   return boardAccessTransaction(async (db) => {
-    const expiringFirst = await isFeatureEnabled(HTPR_10397_SECONDARY_STATE_MACHINES_FLAG, FEATURE_FLAG_OWNER_USER_ID, db);
-    const rows = await db.agentBoardAccessRequest.findMany({ where: { status: "pending" },
-      orderBy: expiringFirst ? [{ expiresAt: "asc" }, { id: "asc" }] : { createdAt: "asc" }, take: 100 });
+    const rows = await db.agentBoardAccessRequest.findMany({ where: { status: "pending" }, orderBy, take: 100 });
     for (const candidate of rows) {
       await ownerLock(db, candidate.ownerUserIdAtRequest);
       const row = await db.agentBoardAccessRequest.findUnique({ where: { id: candidate.id } });
