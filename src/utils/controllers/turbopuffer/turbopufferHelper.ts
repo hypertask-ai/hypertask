@@ -71,6 +71,7 @@ import {
 export { getMultiQueryRows } from "./turbopufferQueryHelpers";
 
 import prisma from "@/lib/prisma";
+import { HTPR_10388_BYOK_OPENAI_EMBEDDINGS_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { isVercelAiGatewayKey } from "@/app/api/ai/_lib/aiFundingHelpers";
 import { logAiUsage } from "@/app/api/ai/_lib/aiUsage";
 import turbopuffer, { turbopufferNamespaces } from "@/lib/turbopuffer";
@@ -767,7 +768,9 @@ export async function embedRowsForWrite<T extends { searchText: string; projectI
       const customerKey = typeof route !== "string" && route.mode === "customer-key" ? route.httpKey : undefined;
       const key = customerKey || process.env.TURBOPUFFER_EMBEDDINGS_API_KEY;
       if (!key) throw new Error("TURBOPUFFER_EMBEDDINGS_API_KEY is not set");
-      const target = customerKey ? embeddingTargetForKey(customerKey) : GATEWAY_EMBEDDING_TARGET;
+      const target = customerKey && await isFeatureEnabled(HTPR_10388_BYOK_OPENAI_EMBEDDINGS_FLAG, 0)
+        ? embeddingTargetForKey(customerKey)
+        : GATEWAY_EMBEDDING_TARGET;
       const run = () => texts.length === 1 ? shareInFlightEmbedding(toEmbeddingInput(texts[0]), key, target) : embedInputs(texts.map(toEmbeddingInput), key, target);
       const vectors = typeof route !== "string" && route.mode === "vector" && route.teamId ? await withSpendCharge(route, route.teamId, texts, run) : await run();
       if (!vectors) written.push(...group.map((row) => ({ ...marked(row, false), vector: [...KEYWORD_SEARCH_VECTOR] })));
@@ -788,7 +791,9 @@ export async function embedQueryForSearch(query: string, context: string, projec
   if (route === "mixed-keyword" || route.mode === "keyword") return null;
   try {
     const key = route.mode === "customer-key" ? route.httpKey : undefined;
-    const target = key ? embeddingTargetForKey(key) : GATEWAY_EMBEDDING_TARGET;
+    const target = key && await isFeatureEnabled(HTPR_10388_BYOK_OPENAI_EMBEDDINGS_FLAG, 0)
+      ? embeddingTargetForKey(key)
+      : GATEWAY_EMBEDDING_TARGET;
     const run = () => key ? embedInputs([toEmbeddingInput(query)], key, target).then((rows) => rows[0] ?? null) : embedText(query);
     if (route.mode === "vector" && route.teamId) return await withSpendCharge(route, route.teamId, [query], run);
     return await run();

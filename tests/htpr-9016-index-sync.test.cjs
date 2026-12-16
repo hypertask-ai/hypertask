@@ -1,6 +1,8 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
+const HTPR_10388_BYOK_OPENAI_EMBEDDINGS_FLAG = "htpr-10388-byok-openai-embeddings";
 
 function deferred() {
   let resolve;
@@ -330,6 +332,10 @@ function turbopufferHelper({ route, fetchImpl }) {
   process.once("beforeExit", () => { globalThis.fetch = realFetch; });
   const helper = load("src/utils/controllers/turbopuffer/turbopufferHelper.ts", {
     "@/lib/prisma": { default: {} },
+    "@/lib/flags": {
+      HTPR_10388_BYOK_OPENAI_EMBEDDINGS_FLAG,
+      ...stubFlags({ [HTPR_10388_BYOK_OPENAI_EMBEDDINGS_FLAG]: true }),
+    },
     "@/app/api/ai/_lib/aiUsage": { logAiUsage: async () => {} },
     "@/app/api/ai/_lib/boardMemoryContract": { buildCustomInstructionSearchFilters: () => [] },
     "@/utils/controllers/search/rankHits": {

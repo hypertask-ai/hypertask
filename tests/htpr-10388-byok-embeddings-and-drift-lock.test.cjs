@@ -1,6 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
+const HTPR_10388_BYOK_OPENAI_EMBEDDINGS_FLAG = "htpr-10388-byok-openai-embeddings";
 
 function taskRow() {
   return {
@@ -32,6 +34,10 @@ function embeddingHarness(route) {
   };
   const helper = loadModule("src/utils/controllers/turbopuffer/turbopufferHelper.ts", {
     "@/lib/prisma": { default: {} },
+    "@/lib/flags": {
+      HTPR_10388_BYOK_OPENAI_EMBEDDINGS_FLAG,
+      ...stubFlags({ [HTPR_10388_BYOK_OPENAI_EMBEDDINGS_FLAG]: true }),
+    },
     "@/app/api/ai/_lib/aiUsage": { logAiUsage: async () => {} },
     "@/app/api/ai/_lib/boardMemoryContract": { buildCustomInstructionSearchFilters: () => [] },
     "@/utils/controllers/search/rankHits": {
