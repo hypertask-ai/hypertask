@@ -138,10 +138,10 @@ including its case where nothing changed starts no run and many opens make
 exactly one.
 
 A signed-in person who opens a ticket directly (`src/app/detail/[...slug]/page.tsx`)
-marks that board active for `htpr-7925-free-auto-ai-cap` before the page
-asks for a summary. Guests, agents and CLI tokens do not. Ticket-number URLs
-resolve there without a switch since `htpr-6868-ticket-prefix` retired in
-Bulk Sweep 19. Proof: `tests/htpr-7925-free-auto-ai-cap.test.cjs`.
+marks that board active before the page asks for a summary. Guests, agents and
+CLI tokens do not. Ticket-number URLs resolve there without a switch since
+`htpr-6868-ticket-prefix` retired in Bulk Sweep 19. The direct ticket-open test
+covers this.
 
 ### Empty field labels and the right column
 

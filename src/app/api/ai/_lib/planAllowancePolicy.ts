@@ -1,7 +1,5 @@
 import prisma from "@/lib/prisma";
 import { getRedis } from "@/lib/redis";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7925_FREE_AUTO_AI_CAP_FLAG } from "@/lib/flags/definitions/htpr-7925-free-auto-ai-cap";
 import { isInternalCompTeam } from "@/lib/internalCompTeams";
 import { storePlanIdForProject } from "@/app/api/ai/_lib/planGate";
 import { isTeamComped, teamCompPlan } from "@/lib/teamComp";
@@ -76,8 +74,7 @@ async function seatAllowanceBasis(
 export async function freeAutomaticAiLimitsEnabled(teamId: string): Promise<boolean> {
   try {
     const owner = await teamOwner(teamId);
-    return await isFeatureEnabled(HTPR_7925_FREE_AUTO_AI_CAP_FLAG, owner.userId) &&
-      await seatAllowanceBasis(teamId, owner, "shared", await ownerIsGuest(owner)) === null;
+    return await seatAllowanceBasis(teamId, owner, "shared", await ownerIsGuest(owner)) === null;
   } catch {
     return false;
   }

@@ -10,7 +10,6 @@ import {
 import { Metadata } from "next";
 import { getServerCookieUser, requireServerCookieUser } from "@/lib/auth/serverUser";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
-import { HTPR_7925_FREE_AUTO_AI_CAP_FLAG, isFeatureEnabled } from "@/lib/flags";
 
 
 import { redirect } from "next/navigation";
@@ -118,7 +117,7 @@ export default async function Page(
 
   try {
     const teamOwnerId = task.project?.team?.googleAccount?.userId;
-    if (teamOwnerId && await isFeatureEnabled(HTPR_7925_FREE_AUTO_AI_CAP_FLAG, teamOwnerId)) {
+    if (teamOwnerId) {
       await recordDetailPageBoardActivity(task.projectId, userObj);
     }
   } catch (error) {
