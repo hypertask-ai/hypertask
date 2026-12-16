@@ -519,12 +519,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
       </div>
       {phoneChatFullscreen && !pathname?.startsWith("/chat") && (!sidebarChats || sidebarChats.target.kind === "ai") && (
         <div className="flex shrink-0 items-center justify-end px-2 pb-1 text-white-black">
-          <ChatScopeControl
-            mobile
-            compact
-            ticketScopeEnabled={true}
-            onRestoreFocus={() => editor?.commands.focus("end")}
-          />
+          <ChatScopeControl mobile compact ticketScopeEnabled onRestoreFocus={() => editor?.commands.focus("end")} />
         </div>
       )}
       </>
