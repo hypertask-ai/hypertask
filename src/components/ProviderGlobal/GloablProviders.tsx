@@ -1,7 +1,7 @@
 
 "use client";
 import { useAiChatAutoOpen } from "@/hooks/General/useAiChatAutoOpen";
-import { HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG, HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG } from "@/lib/flags/keys";
+import { HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG } from "@/lib/flags/keys";
 import { useAccountSwitchShortcut } from "@/hooks/General/useAccountSwitchShortcut";
 import {
   lazy,
@@ -342,8 +342,7 @@ export default function GlobalProvider({
   useMobileToastAutoDismiss();
   useMobileToastAutoDismiss(SINGLE_UNDO_TOASTER_ID);
   useTaskBoxOutlinesFlag();
-  const accountSwitchShortcut = useFlag(HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG);
-  useAccountSwitchShortcut(accountSwitchShortcut && authenticatedUserId !== null);
+  useAccountSwitchShortcut(authenticatedUserId !== null);
   const isApple = useDeviceContext();
   const mbl = useContext(MobileViewContext);
   const pathname = usePathname();
