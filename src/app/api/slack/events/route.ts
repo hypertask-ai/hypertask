@@ -192,25 +192,64 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
-  const combinedTaskIds = [
-    ...new Set([...(existing?.matchedTaskIds ?? []), ...matchedTaskIds]),
-  ];
-  await prisma.slackWatchedThread.upsert({
-    where: key,
-    create: {
-      installId: install.id,
-      channelId,
-      threadTs,
-      matchedTaskIds: combinedTaskIds,
-      lastMessageTs: messageTs,
-    },
-    update: {
-      matchedTaskIds: { set: combinedTaskIds },
-      lastMessageTs: existing
-        ? latestSlackTs(existing.lastMessageTs, messageTs)
-        : messageTs,
-    },
-  });
+  if (!existing) {
+    const created = await prisma.slackWatchedThread.upsert({
+      where: key,
+      create: {
+        installId: install.id,
+        channelId,
+        threadTs,
+        matchedTaskIds: [...new Set(matchedTaskIds)],
+        lastMessageTs: messageTs,
+      },
+      update: {
+        matchedTaskIds: { push: matchedTaskIds },
+      },
+    });
+    const threadId =
+      created && typeof created === "object" && "id" in created
+        ? created.id
+        : null;
+    if (threadId) {
+      await mergeWatchedThread(threadId, matchedTaskIds, messageTs);
+    }
+    return NextResponse.json({ ok: true });
+  }
+
+  await mergeWatchedThread(existing.id, matchedTaskIds, messageTs);
 
   return NextResponse.json({ ok: true });
+}
+
+async function mergeWatchedThread(
+  threadId: string,
+  taskIds: number[],
+  messageTs: string,
+) {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const existing = await prisma.slackWatchedThread.findUnique({
+      where: { id: threadId },
+      select: { id: true, matchedTaskIds: true, lastMessageTs: true },
+    });
+    if (!existing) return;
+    const matchedTaskIds = [
+      ...new Set([...existing.matchedTaskIds, ...taskIds]),
+    ];
+    const lastMessageTs = latestSlackTs(existing.lastMessageTs, messageTs);
+    const unchanged =
+      matchedTaskIds.length === existing.matchedTaskIds.length &&
+      matchedTaskIds.every((id, index) => id === existing.matchedTaskIds[index]) &&
+      lastMessageTs === existing.lastMessageTs;
+    if (unchanged) return;
+    const updated = await prisma.slackWatchedThread.updateMany({
+      where: {
+        id: existing.id,
+        lastMessageTs: existing.lastMessageTs,
+        matchedTaskIds: { equals: existing.matchedTaskIds },
+      },
+      data: { matchedTaskIds: { set: matchedTaskIds }, lastMessageTs },
+    });
+    if (updated.count === 1) return;
+  }
+  throw new Error("Slack watched thread merge did not settle");
 }
