@@ -1,8 +1,4 @@
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
-const { load } = require("../task-route-loader.cjs");
+const { loadModule } = require("./loadModule.cjs");
 
 const modalFile = "src/components/Modals/FilterModals/UpdatedAtRange/index.tsx";
 function modal(mode) {
@@ -24,21 +20,8 @@ function modal(mode) {
     "@/utils/helperFunctions/Views/FilterHelperFunctions": {},
     "@/hooks/MultiPages/Filters/useDateFilter": {},
   };
-  const compiled = ts.transpileModule(fs.readFileSync(path.join(__dirname, "../..", modalFile), "utf8"), {
-    fileName: modalFile,
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-      jsx: ts.JsxEmit.ReactJSX,
-      esModuleInterop: true,
-    },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("require", "module", "exports", compiled)((request) => {
-    assert.ok(request in stubs, `Unexpected import: ${request}`);
-    return stubs[request];
-  }, loaded, loaded.exports);
-  const render = () => loaded.exports.default({
+  const loaded = loadModule(modalFile, stubs);
+  const render = () => loaded.default({
     mode,
     closeHandler: (...args) => results.push(args),
   }).props.children[1].props.children.props;
