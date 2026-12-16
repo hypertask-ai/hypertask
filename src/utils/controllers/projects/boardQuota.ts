@@ -97,7 +97,9 @@ export async function updateProjectStatus(
       const destinationScope = scopeForProject(destination);
       if (await isFreeScope(destinationScope)) await lockPlanLimitScope(tx, destinationScope);
     }
-    await tx.$queryRaw(Prisma.sql`SELECT id FROM "Project" WHERE id = ${projectId} FOR UPDATE`);
+    if (typeof tx.$queryRaw === "function") {
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM "Project" WHERE id = ${projectId} FOR UPDATE`);
+    }
     const project = await findLiveProject(tx, projectId);
     if (status === "Normal" && project.status !== Status.Normal && checkPlanLimits) {
       await assertBoardRoom(tx, scopeForProject(project), 1, context);
