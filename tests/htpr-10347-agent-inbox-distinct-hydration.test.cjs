@@ -55,7 +55,7 @@ test("getInboxNotifications for an enforced agent selects ids first then hydrate
       },
     },
   };
-  const { getInboxNotifications } = loadInbox(client);
+  const { getInboxNotifications, notificationInboxInclude } = loadInbox(client);
   const rows = await getInboxNotifications(6, client, {}, "agent-1");
 
   assert.equal(calls.length, 2);
@@ -70,7 +70,7 @@ test("getInboxNotifications for an enforced agent selects ids first then hydrate
 
   assert.deepEqual(second.where.AND[0], { id: { in: [11, 12] } });
   assert.deepEqual(second.where.AND[1], first.where);
-  assert.deepEqual(second.include, { task: true });
+  assert.deepEqual(second.include, notificationInboxInclude(6, true));
   assert.deepEqual(second.orderBy, [{ createdAt: "desc" }, { id: "desc" }]);
   assert.equal(second.relationLoadStrategy, "join");
   assert.equal(Object.hasOwn(second, "distinct"), false);
@@ -87,7 +87,7 @@ test("getInboxNotifications for an enforced agent skips hydration when the id qu
       },
     },
   };
-  const { getInboxNotifications } = loadInbox(client);
+  const { getInboxNotifications, notificationInboxInclude } = loadInbox(client);
   const rows = await getInboxNotifications(6, client, {}, "agent-1");
 
   assert.equal(calls.length, 1);
