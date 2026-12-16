@@ -106,7 +106,25 @@ for (const [name, options] of [
     const rendered = await h.page("17");
     assert.deepEqual(rendered.project, res.body);
     assert.deepEqual(h.calls.queries[0].where, { id: 17, ...projectContentAccessWhere(42), ...anyStatus });
-    assert.deepEqual(h.calls.queries[0].include.tasks.include, { priority: true, estimate: true, user: true });
+    assert.deepEqual(h.calls.queries[0].include.tasks.select, {
+      id: true,
+      title: true,
+      ticketNumber: true,
+      dueDate: true,
+      permanentlyDeleteAt: true,
+      deletedAt: true,
+      status: true,
+      projectId: true,
+      priority: true,
+      estimate: true,
+      user: {
+        select: {
+          id: true,
+          displayName: true,
+          email: true,
+        },
+      },
+    });
     assert.deepEqual(h.calls.queries[0].include.tasks.where, { deletedAt: { not: null } });
   });
 }

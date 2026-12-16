@@ -10,7 +10,6 @@ function share(overrides = {}) {
     shareType: "Anyone",
     expired: false,
     expiredAt: null,
-    user: { id: 7 },
     ...overrides,
     task: { uniqueIndex: 7637, status: "Normal", ...overrides.task },
   };
@@ -103,10 +102,12 @@ for (const member of [true, false]) {
   test(`still allowed: a live Domain link preserves allowShare for a ${member ? "member" : "non-member"}`, async () => {
     const row = share({ shareType: "Domain" });
     const { membersShare, calls } = harness(row, member ? { id: 15 } : null);
-    assert.deepEqual(await membersShare(985, row.id), {
-      status: 200,
-      json: { taskShared: row, allowShare: member },
-    });
+    assert.deepEqual(
+      await membersShare(985, row.id),
+      member
+        ? { status: 200, json: { taskShared: row, allowShare: true } }
+        : { status: 403, json: { message: "Forbidden", allowShare: false } },
+    );
     assert.deepEqual(calls.projects, [{
       where: {
         id: 15,

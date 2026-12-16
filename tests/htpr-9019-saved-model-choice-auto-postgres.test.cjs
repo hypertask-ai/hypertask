@@ -48,7 +48,7 @@ test("real Prisma reset backs up exact JSON, retries failures, sweeps dormant ac
       react: { cache: (fn) => fn }, "@/lib/prisma": { default: prisma },
       "@/lib/ai/htpr9019ModelChoiceAuto": { ensureHtpr9019ModelChoiceAuto: switchChoices },
     });
-    assert.equal(await reset(1), "done");
+    assert.equal(await reset(1), "reset");
     const expected = { ...original, aiChat: "auto", taskWriter: "auto", writeWithAi: "auto", improveWriting: "auto", askAi: "auto", teams: { ...original.teams, 'odd.team,{"': { aiChat: "auto", imageGeneration: "team-image" } } };
     assert.deepEqual(await preferences(), expected);
     assert.deepEqual(await backup(), original);

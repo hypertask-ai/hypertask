@@ -28,6 +28,9 @@ const DESIGN_PATH =
 const NODE_ID_PATTERN = /^\d{1,10}[:-]\d{1,10}$/;
 const IFRAME_SRC_PATTERN =
   /<iframe\b[^>]*\bsrc\s*=\s*(["'])(.*?)\1[^>]*>(?:<\/iframe>)?/gi;
+const HREF_ATTR_PATTERN = /\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i;
+const STANDALONE_LINK_BLOCK_PATTERN =
+  /<(p|li|h[1-6]|div)\b[^>]*>\s*(<a\b[^>]*>(?:[^<]|<(?!\/?a\b))*<\/a>)\s*<\/\1>/gi;
 
 const isFigmaHostname = (hostname: string) =>
   hostname === FIGMA_HOST || hostname.endsWith(`.${FIGMA_HOST}`);
@@ -146,10 +149,13 @@ const decodeHtmlEntities = (value: string) =>
     return decoded ?? entity;
   });
 
-export const replaceFigmaEmbedsWithPlaceholders = (html: string): string => {
+export const replaceFigmaEmbedsWithPlaceholders = (
+  html: string,
+  options: { standaloneLinks?: boolean } = {},
+): string => {
   if (!html.toLowerCase().includes("figma")) return html;
 
-  return html.replace(
+  const replaced = html.replace(
     IFRAME_SRC_PATTERN,
     (match, _quote: string, src: string) => {
       const figmaUrl = extractFigmaUrlFromEmbedSrc(decodeHtmlEntities(src));
@@ -157,6 +163,70 @@ export const replaceFigmaEmbedsWithPlaceholders = (html: string): string => {
       return `<div data-figma-card-url="${escapeAttribute(figmaUrl)}"></div>`;
     },
   );
+  return options.standaloneLinks
+    ? replaceStandaloneFigmaFileLinksWithPlaceholders(replaced)
+    : replaced;
+};
+
+const extractFigmaUrlFromAnchor = (anchor: string): string | null => {
+  const match = HREF_ATTR_PATTERN.exec(anchor);
+  const href = match?.[1] ?? match?.[2] ?? match?.[3];
+  if (!href) return null;
+  return extractFigmaUrlFromEmbedSrc(decodeHtmlEntities(href));
+};
+
+const stripTrailingEmptyParagraphs = (value: string): string => {
+  const lower = value.toLowerCase();
+  let end = lower.length;
+  const trimEnd = (from: number) => {
+    let index = from;
+    while (index > 0 && /\s/.test(lower.charAt(index - 1))) index -= 1;
+    return index;
+  };
+  for (;;) {
+    let cursor = end;
+    if (cursor < 4 || !lower.startsWith("</p>", cursor - 4)) break;
+    cursor = trimEnd(cursor - 4);
+    if (lower.charAt(cursor - 1) !== ">") break;
+    cursor -= 1;
+    if (lower.charAt(cursor - 1) === "/") cursor -= 1;
+    cursor = trimEnd(cursor);
+    if (cursor < 3 || !lower.startsWith("<br", cursor - 3)) break;
+    cursor = trimEnd(cursor - 3);
+    if (cursor < 3 || !lower.startsWith("<p>", cursor - 3)) break;
+    end = cursor - 3;
+  }
+  return value.slice(0, end);
+};
+
+const isSingleAnchor = (value: string): boolean => {
+  const stripped = stripTrailingEmptyParagraphs(value).toLowerCase();
+  if (!stripped.startsWith("<a") || !stripped.endsWith("</a>")) return false;
+  if (/[a-z0-9_]/.test(stripped.charAt(2))) return false;
+  const openEnd = stripped.indexOf(">");
+  if (openEnd === -1) return false;
+  const content = stripped.slice(openEnd + 1, -4);
+  return !content.includes("</a") && !/<a(?![a-z0-9_])/.test(content);
+};
+
+export const replaceStandaloneFigmaFileLinksWithPlaceholders = (
+  html: string,
+): string => {
+  if (!html.toLowerCase().includes("figma")) return html;
+
+  const replaced = html.replace(
+    STANDALONE_LINK_BLOCK_PATTERN,
+    (match, tag: string, anchor: string) => {
+      const figmaUrl = extractFigmaUrlFromAnchor(anchor), card = `<div data-figma-card-url="${escapeAttribute(figmaUrl ?? "")}"></div>`;
+      return figmaUrl ? (tag.toLowerCase() === "li" ? match.replace(anchor, () => card) : card) : match;
+    },
+  );
+  const trimmed = replaced.trim();
+  if (!isSingleAnchor(trimmed)) return replaced;
+  const figmaUrl = extractFigmaUrlFromAnchor(trimmed);
+  return figmaUrl
+    ? `<div data-figma-card-url="${escapeAttribute(figmaUrl)}"></div>`
+    : replaced;
 };
 
 const figmaPreviewCacheKey = (

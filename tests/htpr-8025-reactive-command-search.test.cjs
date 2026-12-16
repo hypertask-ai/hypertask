@@ -16,6 +16,7 @@ test('active palette search follows late Pages availability without retyping', a
     global.HTMLElement = dom.window.HTMLElement;
     global.IS_REACT_ACT_ENVIRONMENT = true;
     const stubs = {
+      '@/hooks/useFlag': { useFlag: () => false },
       '@/lib/state': { useRecoilState: atom => React.useState(atom.default) },
       '@/store': { currentProjectAtom: { default: null }, frequentlyUsedHTCAton: { default: {} } },
       '@/utils/getCurrentUser': { getCurrentUserFromCookies: () => null },

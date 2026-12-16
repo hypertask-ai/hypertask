@@ -13,10 +13,11 @@ const preferencesCacheKey = (userId: number) =>
 
 export async function fetchUserPreferenceController(userId: number) {
   try {
-    const reset = await ensureHtpr7038ModelReset(userId);
-    const redis = await getRedis();
     const cacheKey = preferencesCacheKey(userId);
-    const cached = await redis.get(cacheKey);
+    const [reset, { redis, cached }] = await Promise.all([
+      ensureHtpr7038ModelReset(userId),
+      getRedis().then(async (client) => ({ redis: client, cached: await client.get(cacheKey) })),
+    ]);
     if (reset !== "reset" && cached && cached !== INVALIDATED) {
       return { status: 200, res: { inboxSplitsOverflowHidden: false, leftSidebarHidden: false, aiChatOpenNewTickets: null, aiChatOpenTickets: null, aiChatOpenBoards: null, ...JSON.parse(cached) } };
     }

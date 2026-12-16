@@ -42,6 +42,7 @@
 - `keep-ai-chat-closed` The keep-closed preference is permanent and stored per person (flag `htpr-7530-keep-ai-chat-closed` retired).
 - `ai-settings` With `htpr-7622-ai-settings` on, personal AI chat beside an open Settings page can propose one change on that page. Apply and Undo go through the app card.
 - `ai-team-settings` With `htpr-7769-ai-team-settings` also on, chat on Members or Board members can propose board label create or rename, a board role, or removing a team member, only on the team that owns the open board.
+- `ai-team-settings-chat` With `htpr-9282-team-settings-chat` on (Owner + QA), the settings side chat can propose one reversible switch for column visibility, the email notification switch, an AI provider, an existing own key, an own skill, a webhook, or a management key. Owner-only switches stay owner-only. Off keeps those pages manual.
 - `ai-chat-open-switches` The three per-person auto-open switches are stored and validated by `POST /api/users/preferences` (flag `htpr-7650-ai-chat-open-switches` retired).
 - `prompt-caching` Prompt caching is permanent: Claude gateway chat uses automatic caching and OpenAI gateway chat uses a session cache key. Stable rules stay before live context (flag `htpr-7689-prompt-caching` retired; always on).
 - `deepseek-flash-fast` The picker lists DeepSeek V4.1 Flash Fast. Saved and requested choices of it are kept.
@@ -57,10 +58,14 @@
 - `ai-chat-one-composer` Full-screen, sidebar and floating chat share one text box. The plus menu and microphone sit inside it with Send. The board picker and model picker sit below (flag retired; always on).
 - `evlog-chat-log` With `htpr-8863-evlog-chat-log` on, each AI chat request writes one structured log line: model, outcome, duration, and on a failure the reason and the next step. The reply does not wait on that line.
 - `ai-chat-header-menus` With `htpr-8956-ai-chat-header-menus` on, the header title and chevron are one Chat history button. History is searchable and grouped. The overflow menu lists Pin chat open and Keep chat closed on their own lines.
+- `phone-chat-drawer` With `htpr-9302-phone-chat-drawer` on, a phone chat header button opens past chats in a side drawer instead of a dropdown. Tapping a chat switches and closes it. Desktop stays unchanged.
 - `sidebar-sections` The full-screen rail sections Pinned, Today, Previous 7 days and Older collapse from their headers, and a pinned chat keeps a pin mark.
 - `thinking-effort` With `htpr-9004-thinking-effort` on, the model selector adds a Thinking switch and an effort of Low, Medium or High. Thinking starts off.
+- `calm-model-picker` With `htpr-8957-calm-model-picker` on (Owner + QA), the model menu is one flat list: Auto on top, then every model with its provider and price on the right, then effort. Off keeps the nested menu.
 - `chip-starters` With `htpr-9031-chip-starters` on, starter questions in a new chat sit at the bottom left, just above the message box, only as wide as their text, in the regular chat font with 4px corners.
+- `answer-buttons` With `htpr-8043-answer-buttons` on (Owner + QA), the latest assistant message that asks a question with 2 to 4 clear choices shows clickable answer buttons directly beneath it in `src/components/AI_CHAT/MessageList.tsx`. Choices come from `src/lib/ai/questionAnswerChoices.ts`. Tapping one sends that answer and logs it through `src/lib/ai/chipEvents.ts`. Off keeps the current transcript.
 - `jev-auto-model-shadow` With `htpr-9048-jev-auto-model-shadow` on, every Auto turn also asks Jev which effort fits and logs that guess beside Auto's choice. The person still sees Auto's model.
+- `chat-board-skills` With `htpr-7881-chat-board-scope` on (Owner + QA), picking a board in full-screen `/chat` loads that board's skills in the `/` menu (`src/components/RTE/Extensions/SlashCommands/CommandsList.tsx`). With `All boards` picked, the `/` menu lists personal skills and shows one line asking to pick a board for board skills. Off keeps today's menu.
 - `older-rail-folded` The full-screen chat rail starts with Older folded shut and Today and Previous 7 days open. Opening or folding a group is saved (flag retired; always on).
 
 ## How to get to it (user POV)
@@ -184,7 +189,7 @@ the new ticket cannot become its own duplicate-search result.
 
 ### One saved conversation
 
-A signed-in person opens `/chat/<sessionId>`. `src/app/chat/[sessionId]/page.tsx` reads the `nookies_user` cookie, redirects to `/login` when it is missing, and renders full-screen chat with that session id. `/chat` with no id stays the unspecialized full-screen chat.
+A signed-in person opens `/chat/<sessionId>`. `src/app/chat/[sessionId]/page.tsx` verifies the signed session through `requireServerCookieUser` before rendering full-screen chat with that session id. `/chat` with no id stays the unspecialized full-screen chat.
 
 ### Paged chat history
 
@@ -215,6 +220,8 @@ The keep-closed preference is always on offer and no longer behind a flag. The l
 With `htpr-7622-ai-settings` on, open one Settings page and the personal AI chat beside it. Ask for one change that belongs on that page: theme on Appearance, a notification on Notifications, or a board role on the members page. The reply is a proposal card. Apply and Undo run the existing settings action after you confirm. Cancel drops the proposal. A proposal expires. An agent chat cannot make one. A board-role change is an access change: apply and undo it only as the board owner, on a board you can restore.
 
 With `htpr-7769-ai-team-settings` also on, the same card covers team changes on Members or Board members, for the team that owns the open board only. Any team member can create or rename a label on that team's boards; Undo of a new label deletes it while no ticket uses it. Only the team owner can change a board role (as that board's owner too) or remove a team member. Removal has no in-chat Undo: `src/components/AI_CHAT/AiSettingChangeCard.tsx` hides it; re-invite from Members. A plain member's role or removal ask, an ask naming another team, or a label from another team's board is refused before any card. Apply and Undo recheck the team access the card was issued for, and each one writes a `Logs` row of type Team with who, what, from, to and teamId. With the flag off, chat cannot propose, load or apply these changes.
+
+With `htpr-9282-team-settings-chat` on (Owner + QA), `src/lib/ai/settings/teamAreas.ts`, `src/lib/ai/settings/catalog.ts`, `src/lib/ai/settings/actions.ts`, `src/lib/ai/tools/settings.ts`, and `src/lib/ai/chatStream/modelTurn.ts` extend the settings side chat to one more page-scoped switch: column visibility on Board settings, the account email notification switch, a team AI provider on AI models, an existing saved key on API keys, an own personal skill on Skills, an active webhook on Webhooks, or a management key on Management keys. Any accepted board member can switch a column and their own email or skill. Only the team owner can switch an AI provider, saved key, webhook, or management key; the card marks those as an access change. Apply and Undo use the same confirmation card and record a receipt; unsupported or off-page asks are refused. With `htpr-9282-team-settings-chat` off, the page catalog, prompt, tool schema, and these pages stay manual exactly as before.
 
 ### When chat opens by itself
 
@@ -282,6 +289,10 @@ With `htpr-8863-evlog-chat-log` on, send a chat message. After the turn, one str
 
 With `htpr-8956-ai-chat-header-menus` on, open the docked chat. The title and chevron are one button, Chat history. It opens a searchable list grouped into Today, Previous 7 days and Older. On the desktop sidebar the separate history clock is gone, because that title button opens history. The three-dot menu is one line per item, including Pin chat open and, when the keep-closed switch exists, Keep chat closed. Pin chat open and Keep chat closed still change the same saved open state. Off restores the previous header.
 
+### Phone chat drawer
+
+With `htpr-9302-phone-chat-drawer` on, open AI chat on a phone from `src/components/AI_CHAT/ChatHeader.tsx` or `/chat` in `src/app/chat/Chat.tsx`. The history button opens a side drawer listing past chats by title, reusing the desktop list. Tapping a chat switches to it and closes the drawer. The backdrop closes it. Desktop stays unchanged, and Off keeps the old dropdown on the docked header and no rail on phone `/chat`.
+
 ### Collapsible rail sections
 
 Open `/chat` with several chats. The rail in `src/app/chat/Chat.tsx` groups them as Today, Previous 7 days and Older. A pinned chat also gets a Pinned group. Each header is a button that collapses and expands that group. A pinned chat shows a pin mark on the row, not only while the pointer is over it. Searching the rail does not collapse groups.
@@ -293,6 +304,19 @@ Open `/chat` in a fresh browser. The rail in `src/app/chat/Chat.tsx` shows Older
 ### Thinking and effort
 
 With `htpr-9004-thinking-effort` on, open the model selector in `src/components/Global/ModelSelectorDropdown.tsx` on a model whose provider is OpenAI, Anthropic, Google or DeepSeek. A Thinking switch is there and starts off. Effort offers Low, Medium and High. The stored default effort is Low. Turn Thinking on, pick High, and the next reply uses that effort. Turn it off and the request sends no thinking effort. Other providers do not show the control. Off keeps today's selector. Thinking tokens are billed as model output for as long as the switch stays on.
+
+### Calm model picker
+
+With `htpr-8957-calm-model-picker` on, open the model menu from the composer on
+`/chat`, the docked sidebar or the floating window. `src/components/AI_CHAT/AI_Tiptap_Container.tsx` passes
+`calm` into the selector in `src/components/Global/ModelSelectorDropdown.tsx` and
+`src/components/Global/modelSelectorHelpers.ts`. The Thinking and effort controls come from
+`src/components/Global/CalmModelFooter.tsx`. The menu is one flat list: Auto first, then each available
+model with its provider name and price tier on the right, then the effort row. Provider headers, model
+descriptions and the reset row are gone. A locked row still says why it is locked. With Auto selected
+there is no effort row, because Auto has no fixed model effort. The phone quick picker keeps its
+existing list. Off restores the nested menu, headers and reset row. Saved model choices and routing are
+unchanged.
 
 ### Starter questions
 
@@ -425,6 +449,10 @@ When production runtime logs are readable, require an info-level invalid-JSON
 refusal without request content or a server-error incident. Otherwise record
 that log check as UNREACHABLE, not proven by the unchanged response.
 
+### Answer buttons for chat questions
+
+With `htpr-8043-answer-buttons` on, the latest delivered assistant message in the sidebar, `/chat` or phone chat renders 2 to 4 answer buttons directly beneath it in `src/components/AI_CHAT/MessageList.tsx` when it ends with a question and clear choices. The parser lives in `src/lib/ai/questionAnswerChoices.ts`; chip logging uses the `answer-choices` surface and `answer-choice` type in `src/lib/ai/chipEvents.ts`. Tapping one sends that answer through the normal chat send flow and hides the buttons. Composer typing still works. With the flag off, no buttons or logging change. Capture desktop and phone, and verify streaming and plain replies show no buttons.
+
 ### Clickable ticket answers
 
 Ask chat for seven accessible tickets in one group. The streamed reply
@@ -465,6 +493,8 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
   id ([HTPR-7317](https://app.hypertask.ai/detail/project-15/7317)): wait a
   few seconds after they appear and check they are still there.
 - Queued AI chat sends in `src/hooks/MultiPages/AIChat/aiChatSend.ts` and `src/lib/aiChat/sessionMessageQueue.ts` isolate attachment preparation per session and clear the composer atomically on persist before releasing the preparing guard.
+
+Narrow windows (HTPR-9892): `AI_Chat_Closed_Layout.tsx` adds `mobile-tab-bar-content max-md:pt-[var(--mobile-top-bar-h)]` and `max-md:pb-[var(--mobile-dock-h,64px)]` for signed-in shell routes on every device, so the phone insets exist from the server render. The phone top bar and dock still mount only when the window is phone width.
 
 ### What proof to collect
 

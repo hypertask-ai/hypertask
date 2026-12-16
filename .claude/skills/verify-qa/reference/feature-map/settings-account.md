@@ -6,7 +6,7 @@
 
 ## How to get to it (user POV)
 
-Profile tab sections: General, Appearance, Calendar sync prefs, Inbox splits, Task page, Card settings, Notifications, AI usage, Accounts (`src/components/Modals/Settings/settingsNavigation.ts:106-128`). Paths like `/settings/general`.
+Profile tab sections: General, Appearance, Calendar sync prefs, Inbox splits, Task page, Card settings, Notifications, AI usage, Accounts (`src/components/Modals/Settings/settingsNavigation.ts:106-128`). Paths like `/settings/general` render through `src/app/settings/[[...section]]/page.tsx`, which verifies the signed session through `requireServerCookieUser` before rendering (`src/app/settings`). `src/proxy.ts` sends signed-out dotted paths such as `/settings/a.b` to `/login`.
 
 ## Driving it with agent-browser
 
@@ -17,16 +17,18 @@ Open `/settings/general`, `/settings/appearance`, and `/settings/notifications` 
 ### Hands-free drive on production
 
 ```bash
-node .claude/skills/verify-qa/scripts/feature-map-drive.mjs {slug} --dir /tmp/feature-map-drive
+node .claude/skills/verify-qa/scripts/feature-map-drive.mjs settings-account --dir /tmp/feature-map-drive
 ```
 
 Prints `PASS` or `FAIL` per step, writes `result.json` and screenshots into `--dir`, and ends with
-`{slug} ok`. It refuses any base except `https://app.hypertask.ai`, uses the `qa-login` identities,
+`settings-account ok`. It refuses any base except `https://app.hypertask.ai`, uses the `qa-login` identities,
 creates only fixtures its own cleanup removes, and never prints a cookie, token or email address.
 
 ## Gotchas
 
 Team tab sections live under pricing or team pages except profile-only items. Do not Add account (creates real users).
+
+Narrow windows (HTPR-9892): `SettingsShell.tsx` and `SettingsNavGroups.tsx` lay out by width in CSS (`flex-col md:flex-row`, `w-full md:w-[250px]`, `md:hidden` scope tabs, `max-md:py-3` items). A desktop browser at 390x844 must paint the full-width list with scope tabs on first paint, and picking an item still opens `/settings/<section>` with the back button.
 
 ### What proof to collect
 

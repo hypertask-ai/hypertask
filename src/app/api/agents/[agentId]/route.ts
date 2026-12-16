@@ -123,8 +123,7 @@ async function getAgentDetails(
     );
   }
 
-  const [lastPosted, workingByAgent, accessibleBoards, allMemberships] =
-    await Promise.all([
+  const [lastPosted, workingByAgent, accessibleBoards, allMemberships, crossTeamEnabled, storedRuntimeSnapshot] = await Promise.all([
       prisma.comment.aggregate({
         where: {
           agentId: agent.id,
@@ -139,6 +138,7 @@ async function getAgentDetails(
       }),
       workingOnByAgent([agent.id], user.id, actingAgentId),
       prisma.project.findMany({
+        relationLoadStrategy: "join",
         where: {
           status: "Normal",
           ...getProjectWhere(user.id),
@@ -152,15 +152,17 @@ async function getAgentDetails(
         },
       }),
       prisma.member.findMany({
+        relationLoadStrategy: "join",
         where: { agentId: agent.id },
         select: { project: { select: { teamId: true } } },
       }),
+      crossTeamAgentsEnabled(user.id),
+      readAgentRuntimeSnapshot(agent.id, agent.runtimeGeneration),
     ]);
-  const crossTeamEnabled = await crossTeamAgentsEnabled(user.id);
-  const eligibleBoardIds = new Set(
+  const eligibleBoardRowsPromise: Promise<{ id: number }[]> =
     crossTeamEnabled && !agent.revokedAt && !agent.archivedAt &&
       (!agent.credentialTeamAccessBinding || agent.credentialTeamId)
-      ? (await prisma.project.findMany({
+      ? prisma.project.findMany({
           where: {
             ...getProjectWhere(user.id, actingAgentId),
             id: { in: accessibleBoards.map((board) => board.id) },
@@ -169,26 +171,20 @@ async function getAgentDetails(
             ...(agent.credentialTeamId ? { teamId: agent.credentialTeamId } : {}),
           },
           select: { id: true },
-        })).map((board) => board.id)
-      : [],
-  );
+        })
+      : Promise.resolve([]);
   const working = workingByAgent.get(agent.id);
 
   const {
     permissions,
     members,
     mcpTokenJti,
-    runtimeGeneration,
     credentialTeamId: _credentialTeamId,
     credentialTeamAccessBinding: _credentialTeamAccessBinding,
     crossTeamHomeTeamId: _crossTeamHomeTeamId,
     crossTeamAccessGranted: _crossTeamAccessGranted,
     ...agentFields
   } = agent;
-  const storedRuntimeSnapshot = await readAgentRuntimeSnapshot(
-    agent.id,
-    runtimeGeneration,
-  );
   const boardIds = members.map(({ project }) => project.id);
   const visibleBoardIds = new Set(boardIds);
   const runtimeSnapshot = filterRuntimeSnapshotToBoards(
@@ -203,16 +199,8 @@ async function getAgentDetails(
     scopeLabel: runtimeSnapshot?.scopeLabel ?? null,
   });
   const processedReferences = runtimeSnapshot?.processedTickets ?? [];
-  const [
-    sourceTotal,
-    assignedCount,
-    unownedCount,
-    specialistOwnedCount,
-    processedUnownedCount,
-    eligiblePool,
-  ] =
-    boardIds.length > 0
-      ? await Promise.all([
+  const countsPromise: Promise<[number | null, number, number, number, number, number | null]> = boardIds.length > 0
+      ? Promise.all([
           sourceSections.length > 0
             ? prisma.task.count({
                 where: {
@@ -287,20 +275,21 @@ async function getAgentDetails(
               })
             : Promise.resolve(null),
         ])
-      : [null, 0, 0, 0, 0, null];
+      : Promise.resolve<[number | null, number, number, number, number, number | null]>([null, 0, 0, 0, 0, null]);
   const eligibleBySection = new Map<string, number>();
-  if (boardIds.length > 0 && sourceSections.length > 0) {
-    const grouped = await prisma.task.groupBy({
+  const groupedPromise =
+    boardIds.length > 0 && sourceSections.length > 0
+      ? prisma.task.groupBy({
       by: ["projectId", "section"],
       where: {
         AND: [eligiblePoolWhere, { project: getProjectWhere(user.id, actingAgentId) }],
       },
       _count: { _all: true },
-    });
-    for (const row of grouped) {
-      eligibleBySection.set(`${row.projectId}:${row.section}`, row._count._all);
-    }
-  }
+    })
+      : Promise.resolve([]);
+  const [eligibleBoardRows, [sourceTotal, assignedCount, unownedCount, specialistOwnedCount, processedUnownedCount, eligiblePool], grouped] = await Promise.all([eligibleBoardRowsPromise, countsPromise, groupedPromise]);
+  const eligibleBoardIds = new Set(eligibleBoardRows.map((board) => board.id));
+  for (const row of grouped) eligibleBySection.set(`${row.projectId}:${row.section}`, row._count._all);
   const sourceBreakdown = sourceSections.map(({ boardId, section }) => ({
     boardId,
     section,

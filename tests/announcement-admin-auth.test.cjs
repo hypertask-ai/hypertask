@@ -334,6 +334,7 @@ test("welcome announcement creation writes only its intended recipients after au
           userId,
           announcementId: 10,
         })),
+        skipDuplicates: true,
       },
     ],
   ]);

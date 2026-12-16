@@ -3,6 +3,7 @@ const test = require("node:test");
 const { Prisma, PrismaClient } = require("@prisma/client");
 const { ColumnTypeEnum } = require("@prisma/driver-adapter-utils");
 const { load } = require("./task-route-loader.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const contracts = require("./htpr-6509-s3-baseline.json");
 assert.equal(contracts.commit, "fb9ef851b6bb3a5b8ef84d2425df5a6f7d19ac3b");
@@ -177,6 +178,10 @@ async function guestRun(before, ownerUid, missing = false) {
     "@/lib/googleCalendar/connection": {},
     "@/utils/controllers/turbopuffer/turbopufferHelper": { deletePageFromTurbopuffer: async () => {} },
     "./guest": { GUEST_UID_PREFIX: "guest_" },
+    "@/lib/flags": {
+      HTPR_10317_GUEST_CLEANUP_TRASHED_ROWS_FLAG: "htpr-10317-guest-cleanup-trashed-rows",
+      ...stubFlags({ "htpr-10317-guest-cleanup-trashed-rows": false }),
+    },
   });
   let error;
   try { await service.deleteGuestProjectCascade(15); } catch (failure) { error = failure.message; }
@@ -295,7 +300,9 @@ async function loginRun(before, missing = false) {
     "@/utils/controllers/users/completeOnboardingStep": {},
     "@/lib/constants/constants": {},
     "@/lib/auth/requestBaseUrl": { getRequestBaseUrl: () => "https://fixture.invalid" },
-    "@/lib/auth/session": { SESSION_COOKIE: "fixture-session", SESSION_TTL_SECONDS: 1, clearBetterAuthSessionCookies: () => {}, sessionCookieOptions: () => ({}), signSession: () => "synthetic-session" },
+    "@/lib/auth/session": { SESSION_COOKIE: "fixture-session", SESSION_TTL_SECONDS: 1, clearBetterAuthSessionCookies: () => {}, sessionCookieOptions: () => ({}), signSession: () => "synthetic-session", verifySession: () => null },
+    "@/lib/flags": stubFlags({}),
+    "@/lib/flags/definitions/htpr-10313-disable-verify-code-stats": { HTPR_10313_DISABLE_VERIFY_CODE_STATS_FLAG: "htpr-10313-disable-verify-code-stats" },
     "@/utils/controllers/demo/adoptGuestBoards": { adoptGuestBoards: async (...input) => { effects.push(["adopt", input]); } },
     "@/utils/controllers/demo/resolveLoginBoard": { resolveLoginBoard: async () => undefined },
     "@/lib/auth/slimUserCookie": { slimUserForCookie: (user) => ({ id: user.id }) },

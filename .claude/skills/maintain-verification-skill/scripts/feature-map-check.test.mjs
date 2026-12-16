@@ -475,3 +475,16 @@ test('GitHub workflow and policy keep the tiny check free, pinned, scoped and no
   assert.doesNotMatch(required, /feature-map-check/);
   assert.match(read('docs/ci.md'), /Feature-map citation check/);
 });
+
+test('nested pages, unexpanded placeholders and missing workflows fail until fixed', t => {
+  const f = fixture(t);
+  f.put(`${mapPath}/nested/page.md`, '# Nested\n\nnode .claude/skills/verify-qa/scripts/feature-map-drive.mjs {slug} --dir /tmp/x\n\nRun `gh run list --workflow=gone.yml --limit 3`.\n');
+  const problems = checkFeatureMap(f.repo);
+  assert.ok(problems.some(value => value.kind === 'unindexed page' && value.value === 'nested/page.md'));
+  assert.ok(problems.some(value => value.page === 'nested/page.md' && value.kind === 'unexpanded placeholder' && value.value === '{slug}'));
+  assert.ok(problems.some(value => value.page === 'nested/page.md' && value.kind === 'missing workflow' && value.value === 'gone.yml'));
+  f.put(`${mapPath}/INDEX.md`, '| Area | File |\n|---|---|\n| A | [a](area-00.md) |\n| Nested | [nested](nested/page.md) |\n');
+  f.put(`${mapPath}/nested/page.md`, '# Nested\n\nnode .claude/skills/verify-qa/scripts/feature-map-drive.mjs nested --dir /tmp/x\n\nRun `gh run list --workflow=ci.yml --limit 3`.\n');
+  f.put('.github/workflows/ci.yml', 'name: CI\n');
+  assert.deepEqual(checkFeatureMap(f.repo), []);
+});

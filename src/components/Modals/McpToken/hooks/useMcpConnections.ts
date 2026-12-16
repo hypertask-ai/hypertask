@@ -87,6 +87,32 @@ export function useMcpConnections() {
     }
   }
 
+  const revokePageMcpToken = async (onSuccess?: () => void) => {
+    try {
+      setIsRevokingAll(true)
+      const response = await fetch("/api/connections/revoke-all", {
+        method: "POST",
+      })
+      const data = await response.json()
+      if (response.ok && data.success) {
+        toast.success(
+          "All clients disconnected successfully. Your bearer token has been revoked."
+        )
+        onSuccess?.()
+        await fetchConnections()
+        return true
+      }
+      notifyError(new Error(data.error || "Failed to revoke connections"), { action: "revoke-all-mcp-connections", fallback: "Failed to revoke connections", status: response.status })
+      return false
+    } catch (error) {
+      console.error("Error revoking all connections:", error)
+      notifyError(error, { action: "revoke-all-mcp-connections", fallback: "Failed to revoke connections" })
+      return false
+    } finally {
+      setIsRevokingAll(false)
+    }
+  }
+
   const handleRevokeAll = async (onSuccess?: () => void) => {
     if (
       !confirm(
@@ -94,27 +120,7 @@ export function useMcpConnections() {
       )
     )
       return
-    try {
-      setIsRevokingAll(true)
-      const response = await fetch("/api/connections/revoke-all", {
-        method: "POST",
-      })
-      const data = await response.json()
-      if (data.success) {
-        toast.success(
-          "All clients disconnected successfully. Your bearer token has been revoked."
-        )
-        onSuccess?.()
-        fetchConnections()
-      } else {
-        notifyError(new Error(data.error || "Failed to revoke connections"), { action: "revoke-all-mcp-connections", fallback: "Failed to revoke connections", status: response.status })
-      }
-    } catch (error) {
-      console.error("Error revoking all connections:", error)
-      notifyError(error, { action: "revoke-all-mcp-connections", fallback: "Failed to revoke connections" })
-    } finally {
-      setIsRevokingAll(false)
-    }
+    await revokePageMcpToken(onSuccess)
   }
 
   return {
@@ -126,6 +132,7 @@ export function useMcpConnections() {
     handleRevoke,
     handleRemove,
     handleRevokeAll,
+    revokePageMcpToken,
     fetchConnections,
   }
 }

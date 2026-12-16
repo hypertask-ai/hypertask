@@ -61,8 +61,8 @@ export default function AIChatClosedLayout({
   const workspaceClasses = cn(
     "outline-none",
     mobileTopBarVisible &&
-      "mobile-tab-bar-content pt-[var(--mobile-top-bar-h)]",
-    mobileTabBarVisible && "pb-[var(--mobile-dock-h,64px)]",
+      "mobile-tab-bar-content max-md:pt-[var(--mobile-top-bar-h)]",
+    mobileTabBarVisible && "max-md:pb-[var(--mobile-dock-h,64px)]",
     mobilePullCommandEnabled && "mobile-pull-command-enabled"
   );
 

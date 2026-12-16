@@ -26,7 +26,7 @@ Internal build, release and monitoring recipes: [Ops map](../ops-map/INDEX.md).
 | Agents and board access | [agents-board-access.md](agents-board-access.md) | `feature-map-drive.mjs agents-board-access`; 24/24 picker opens and the self-access 403 need throwaway agents |
 | Agents directory | [agents-directory.md](agents-directory.md) | `feature-map-drive.mjs agents-directory` read-only |
 | AI chat | [ai-chat.md](ai-chat.md) | `feature-map-drive.mjs ai-chat` read-only; `ai-chat-drive.mjs` hands-free write journey |
-| Automatic AI feedback tickets | [ai-feedback-reports.md](ai-feedback-reports.md) | `feature-map-drive.mjs ai-feedback-reports`; MCP refusal with an invented field and the board-15 count |
+| Automatic AI feedback tickets | [ai-feedback-reports.md](ai-feedback-reports.md) | `feature-map-drive.mjs ai-feedback-reports`; MCP refusal with an invented field and the board-12057 count |
 | Team AI usage | [ai-usage.md](ai-usage.md) | `feature-map-drive.mjs ai-usage`; read-only key-error and successful report checks |
 | All tasks | [all-tasks.md](all-tasks.md) | `feature-map-drive.mjs all-tasks` read-only |
 | Announcements admin API | [announcements-admin-api.md](announcements-admin-api.md) | `feature-map-drive.mjs announcements-admin-api`; no-login 401 checks on the admin routes |
@@ -91,6 +91,7 @@ Internal build, release and monitoring recipes: [Ops map](../ops-map/INDEX.md).
 | Task writer quality eval | [task-writer-quality-eval.md](task-writer-quality-eval.md) | newest scheduled task-writer-eval run plus its score artifact; Ctrl+J window |
 | Team credential database races | [team-credential-db-races.md](team-credential-db-races.md) | CI Tests run log with 62 `real PG` cases; `/my-tasks` and the core inbox cycle |
 | Themes | [themes.md](themes.md) | `feature-map-drive.mjs themes`; Appearance list and the resolved `html[data-theme]` |
+| Ticket and board account switch | [ticket-account/page.md](ticket-account/page.md) | `htpr-9621-auto-switch-account`, `htpr-9819-board-link-auto-switch` |
 | Time tracking | [time-tracking.md](time-tracking.md) | `feature-map-drive.mjs time-tracking` read-only |
 | Trash and permanent delete | [trash-and-permanent-delete.md](trash-and-permanent-delete.md) | `feature-map-drive.mjs trash-and-permanent-delete`; trash heading, archive tabs and the refusals |
 | Webhooks | [webhooks.md](webhooks.md) | `feature-map-drive.mjs webhooks`; team endpoint and event list |

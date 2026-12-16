@@ -1,7 +1,5 @@
 "use client";
 import { useContext, useEffect, useState } from "react";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7962_CALENDAR_CONTROL_STATE_FLAG } from "@/lib/flags/definitions/htpr-7962-calendar-control-state";
 import { sortingModeLabel } from "@/models/Views/model";
 import { MonthView } from "./month-view";
 import { WeekView } from "./week-view";
@@ -84,7 +82,6 @@ export function Calendar() {
     today: new Date(),
     weekStartsOn: calendarSettings.weekStartsOn === "monday" ? 1 : 0,
   });
-  const announceCalendarControlState = useFlag(HTPR_7962_CALENDAR_CONTROL_STATE_FLAG);
   const activeFilterCount =
     Number(taskFilters.assignedToMe) +
     taskFilters.priority.length +
@@ -96,16 +93,12 @@ export function Calendar() {
     taskFilters.labels.length +
     taskFilters.size.length;
   const hasActiveTaskFilters = activeFilterCount > 0;
-  const filterName = announceCalendarControlState
-    ? hasActiveTaskFilters
+  const filterName = hasActiveTaskFilters
       ? `Filter, ${activeFilterCount} active`
-      : "Filter, off"
-    : "Show filter options";
-  const sortName = announceCalendarControlState
-    ? calendarSort
+      : "Filter, off";
+  const sortName = calendarSort
       ? `Sort, by ${sortingModeLabel(calendarSort.mode).toLowerCase()}`
-      : "Sort, off"
-    : "Show sorting options";
+      : "Sort, off";
 
   return (
     <div

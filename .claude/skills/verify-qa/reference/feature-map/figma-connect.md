@@ -3,6 +3,7 @@
 ## Sub-features
 
 - `figma-connect` Figma connect.
+- `figma-cards-open` Behind Owner + QA flag `htpr-10181-figma-cards-open`, Figma card headers, titles, preview images and **Open in Figma** links open the Figma file in a new tab, and read-only ticket descriptions, comments and standalone Figma file links hydrate as clickable cards. Off keeps the current card controls and raw embeds.
 
 ## How to get to it (user POV)
 
@@ -21,11 +22,11 @@ returns `{"configured":true,"connection":null}` for user 985.
 ### Hands-free drive on production
 
 ```bash
-node .claude/skills/verify-qa/scripts/feature-map-drive.mjs {slug} --dir /tmp/feature-map-drive
+node .claude/skills/verify-qa/scripts/feature-map-drive.mjs figma-connect --dir /tmp/feature-map-drive
 ```
 
 Prints `PASS` or `FAIL` per step, writes `result.json` and screenshots into `--dir`, and ends with
-`{slug} ok`. It refuses any base except `https://app.hypertask.ai`, uses the `qa-login` identities,
+`figma-connect ok`. It refuses any base except `https://app.hypertask.ai`, uses the `qa-login` identities,
 creates only fixtures its own cleanup removes, and never prints a cookie, token or email address.
 
 ## Gotchas

@@ -24,10 +24,10 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const views = await getMyTasksViews(userId);
+    const viewsPromise = getMyTasksViews(userId);
     const counts = await getMyTasksOverdueCounts({
       userId,
-      views,
+      viewsPromise,
       snoozeEnabled: true,
       applyFilterSettings: true,
       timeZone,

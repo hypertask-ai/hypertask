@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 
+import type { McpAuthContext } from '@/lib/mcp/auth'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
+import { validateProjectAccess } from '@/lib/mcp/tasks/services'
 import { isFeatureEnabled } from '@/lib/flags'
 import { HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG } from '@/lib/flags/definitions/htpr-7515-connect-github-per-board'
 import {
@@ -18,6 +20,13 @@ function unauthorized() {
 function parseProjectId(raw: string): number | null {
   const id = parseInt(raw, 10)
   return Number.isSafeInteger(id) && id > 0 ? id : null
+}
+
+async function scopeRefusal(ctx: McpAuthContext, projectId: number) {
+  if (!ctx.agentId) return null
+  const access = await validateProjectAccess(projectId, ctx.user.id, ctx.agentId, ctx.teamScope)
+  if (!access.error) return null
+  return NextResponse.json({ success: false, error: access.error.message }, { status: access.error.status })
 }
 
 async function flagRefusal(userId: number) {
@@ -52,8 +61,14 @@ export async function GET(
       if (projectId === null) {
         return NextResponse.json({ success: false, error: 'Invalid project ID' }, { status: 400 })
       }
+      const outOfScope = await scopeRefusal(ctx, projectId)
+      if (outOfScope) return outOfScope
 
-      const settings = await getBoardGithubSettings(ctx.user.id, projectId)
+      const settings = await getBoardGithubSettings(
+        ctx.user.id,
+        projectId,
+        ctx.teamScope ? { allowedTeamId: ctx.teamScope.teamId } : undefined
+      )
       return NextResponse.json({ success: true, ...settings })
     } catch (error) {
       if (error instanceof BoardGithubSettingsError) return settingsRefusal(error)
@@ -84,6 +99,8 @@ export async function PUT(
       if (projectId === null) {
         return NextResponse.json({ success: false, error: 'Invalid project ID' }, { status: 400 })
       }
+      const outOfScope = await scopeRefusal(ctx, projectId)
+      if (outOfScope) return outOfScope
 
       let body: unknown
       try {
@@ -92,7 +109,12 @@ export async function PUT(
         return NextResponse.json({ success: false, error: 'Request body must be valid JSON' }, { status: 400 })
       }
 
-      const settings = await saveBoardGithubRepositories(ctx.user.id, projectId, body)
+      const settings = await saveBoardGithubRepositories(
+        ctx.user.id,
+        projectId,
+        body,
+        ctx.teamScope ? { allowedTeamId: ctx.teamScope.teamId } : undefined
+      )
       return NextResponse.json({ success: true, ...settings })
     } catch (error) {
       if (error instanceof BoardGithubSettingsError) return settingsRefusal(error)

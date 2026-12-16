@@ -23,6 +23,7 @@ const operation = load("src/lib/mcp/operations/projects/[projectId]/github/opera
   },
   "@/lib/mcp/agents/readRoleGuard": { requireAgentWriteRole: async () => world.writeRoleRefusal ?? null },
   "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: () => {} },
+  "@/lib/mcp/tasks/services": { validateProjectAccess: async () => ({ project: { id: 15 }, error: null }) },
   "@/lib/flags": { isFeatureEnabled: async () => world.flagOn },
   "@/lib/flags/definitions/htpr-7515-connect-github-per-board": {
     HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG: "htpr-7515-connect-github-per-board",

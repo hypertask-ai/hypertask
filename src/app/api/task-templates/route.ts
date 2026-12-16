@@ -36,10 +36,8 @@ export async function GET(request: NextRequest) {
   if (!Number.isInteger(projectId) || projectId <= 0) {
     return NextResponse.json({ success: false, error: "projectId is required" }, { status: 400 });
   }
-  if (!(await accessibleProject(session.userId, projectId))) {
-    return NextResponse.json({ success: false, error: "Board not found or access denied" }, { status: 404 });
-  }
-  const [templates, sections] = await Promise.all([
+  const [project, templates, sections] = await Promise.all([
+    accessibleProject(session.userId, projectId),
     prisma.taskTemplate.findMany({
       where: { projectId },
       orderBy: { updatedAt: "desc" },
@@ -60,6 +58,9 @@ export async function GET(request: NextRequest) {
       select: { id: true, section_title: true, isDone: true },
     }),
   ]);
+  if (!project) {
+    return NextResponse.json({ success: false, error: "Board not found or access denied" }, { status: 404 });
+  }
   const labelIds = [...new Set(templates.flatMap((template) => template.labelIds))];
   const labels = labelIds.length
     ? await prisma.label.findMany({

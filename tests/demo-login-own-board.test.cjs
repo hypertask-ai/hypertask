@@ -121,7 +121,7 @@ function makeHarness({ existing = true, membershipOnly = false, previousBoard = 
     '@/lib/net/contentEncoding': { refusedContentEncoding: () => undefined },
     '@/lib/auth/safeReturnTo': { parseSafeReturnTo: () => null },
     '@/lib/auth/sessionEdge': { verifySessionEdge: async () => ({ id: userId }) },
-    '@/lib/auth/cookieIdentity': {},
+    '@/lib/auth/cookieIdentity': { verifyCookieIdentity: async () => ({ status: 'verified', id: userId }) },
     '@/lib/routing/detailWithoutTicket': { detailWithoutTicketRedirect: () => null },
     '@/lib/tutorial/keyboardShortcutTutorial': { isKeyboardShortcutTutorialPath: () => false, hasKeyboardShortcutTutorialQuery: () => false },
   }

@@ -5,11 +5,11 @@
 - `agents-register` Agents directory surface.
 - `agents-chat` Agents directory surface.
 - `wiki-agents` Agents directory surface.
-- `layout-stability` With `htpr-9827-page-layout-stability` on, `/agents` holds the subtitle line and shows a filter-bar and card skeleton while agents load, and the MCP client eval panel (`src/app/agents/AgentsRegister.tsx`) waits for the agents list so it never shows above it. Counts use even-width digits.
+- `layout-stability` `/agents` holds the subtitle line and shows a filter-bar and card skeleton while agents load, and the MCP client eval panel (`src/app/agents/AgentsRegister.tsx`) waits for the agents list so it never shows above it. Counts use even-width digits.
 
 ## How to get to it (user POV)
 
-`/agents` register and list agents (`src/app/agents/page.tsx:7-18`). `/agents/chat` and `/agents/<agentId>` are chat surfaces (`agent-chat-roster.md`). `/wiki/agents` is Universal agent onboarding (`agents-board-access.md`).
+`/agents` register and list agents (`src/app/agents`, `src/app/agents/page.tsx`). `/agents/chat` and `/agents/<agentId>` are chat surfaces (`agent-chat-roster.md`) and verify the signed session through `requireServerCookieUser` before rendering (`src/app/agents/chat/page.tsx`, `src/app/agents/[agentId]/page.tsx`). `src/proxy.ts` sends signed-out dotted paths such as `/agents/a.b` to `/login`. `/wiki/agents` is Universal agent onboarding (`agents-board-access.md`).
 
 ## Driving it with agent-browser
 

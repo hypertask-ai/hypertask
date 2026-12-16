@@ -11,6 +11,10 @@ import {
   SLASH_MENU_DOM_ID,
   type SkillSlashItem,
 } from "@/lib/skills/slashSkills";
+import { COMMENT_SLASH_SKILL_EVENT, type CommentSlashSkillEventDetail } from "@/lib/skills/commentSlashPrompt";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_7612_COMMENT_SLASH_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-7612-comment-slash-sidebar";
+import { HTPR_7881_CHAT_BOARD_SCOPE_FLAG } from "@/lib/flags/definitions/htpr-7881-chat-board-scope";
 
 const COMMENT_SKILL_MODE = "create-comment";
 const AGENT_CHAT_SKILL_MODE = "ai-chat";
@@ -24,18 +28,24 @@ export type SuggestionListRef = {
 };
 
 export type SuggestionListProps = SuggestionProps;
-const CommandsList = forwardRef<SuggestionListRef, SuggestionListProps>(
+export const CommandsList = forwardRef<SuggestionListRef, SuggestionListProps>(
   (props, ref) => {
     const [currentProject, _] =useRecoilState(currentProjectAtom);
+    const commentSlashSidebar = useFlag(HTPR_7612_COMMENT_SLASH_SIDEBAR_FLAG);
+    const chatBoardScope = useFlag(HTPR_7881_CHAT_BOARD_SCOPE_FLAG);
     const getProjectId = (props.editor?.storage as any)?.slashCommands?.getProjectId as
       | (() => number | null | undefined)
       | undefined;
-    const projectId = (getProjectId) ? getProjectId() : currentProject?.id;
-    const [selectedIndex, setSelectedIndex] = useState(0);
-    const [skillItems, setSkillItems] = useState<SkillSlashItem[]>([]);
     const mode = (props.editor?.storage as any)?.slashCommands?.mode as
       | string
       | undefined;
+    const boardScopedChat = chatBoardScope && mode === AGENT_CHAT_SKILL_MODE;
+    const projectId = boardScopedChat
+      ? getProjectId ? getProjectId() ?? null : null
+      : getProjectId ? getProjectId() : currentProject?.id;
+    const showPickBoardHint = boardScopedChat && projectId == null;
+    const [selectedIndex, setSelectedIndex] = useState(0);
+    const [skillItems, setSkillItems] = useState<SkillSlashItem[]>([]);
     const runCommentSkill = (mode === COMMENT_SKILL_MODE || mode === "read-edit-comments");
     const skillsEnabled =
       mode === COMMENT_SKILL_MODE ||
@@ -59,6 +69,20 @@ const CommandsList = forwardRef<SuggestionListRef, SuggestionListProps>(
       };
     }, [skillsEnabled, projectId]);
   
+    let dispatchCommentSkill: (targetId: string, command: SkillSlashItem) => void;
+    if (commentSlashSidebar) {
+      dispatchCommentSkill = (targetId, command) => {
+        window.dispatchEvent(new window.CustomEvent(COMMENT_SLASH_SKILL_EVENT, {
+          detail: { targetId, skill: command.skill } satisfies CommentSlashSkillEventDetail,
+        }));
+      };
+    } else {
+      dispatchCommentSkill = (targetId, command) => {
+        window.dispatchEvent(new window.CustomEvent(AI_TASK_WRITER_EVENT, {
+          detail: { targetId, prompt: `${command.title} ` },
+        }));
+      };
+    }
     const [filteredItems, setFilteredItems] = useState(props.items)
     const selectItem = (index: number) => {
       if (index >= filteredItems.length) {
@@ -74,9 +98,7 @@ const CommandsList = forwardRef<SuggestionListRef, SuggestionListProps>(
         const targetId = (props.editor.storage as any)?.slashCommands?.editorId as string | undefined;
         if (targetId) {
           props.editor.chain().focus().deleteRange(props.range).run();
-          window.dispatchEvent(new window.CustomEvent(AI_TASK_WRITER_EVENT, {
-            detail: { targetId, prompt: `${command.title} ` },
-          }));
+          dispatchCommentSkill(targetId, command);
           return;
         }
       }
@@ -147,12 +169,14 @@ const CommandsList = forwardRef<SuggestionListRef, SuggestionListProps>(
         return false;
       },
     }));
-    return filteredItems.length > 0 ? (
+    if (filteredItems.length === 0 && !showPickBoardHint) return null;
+    return (
       <div
         id={SLASH_MENU_DOM_ID}
         className="rounded-md shadow-xl bg-[var(--bg-editor-menu)] flex flex-col p-2 gap-2"
         style={{ maxHeight: "calc(100dvh - 24px)" }}
       >
+        {filteredItems.length > 0 && (
         <ul 
           className="min-h-0 max-h-72 no-scrollbar scrollbar-none overflow-y-auto gap-1"
             >
@@ -206,7 +230,15 @@ const CommandsList = forwardRef<SuggestionListRef, SuggestionListProps>(
             </li>
           ))}
         </ul>
+        )}
 
+        {chatBoardScope && mode === AGENT_CHAT_SKILL_MODE && projectId == null && (
+          <p data-slash-pick-board-hint className="px-2 text-meta text-icon-dark-gray">
+            Pick a board to see board skills
+          </p>
+        )}
+
+        {filteredItems.length > 0 && (
         <div className="flex justify-between text-white-black" >
             <span 
                 className="text-center text-meta text-gray-500"
@@ -235,8 +267,9 @@ const CommandsList = forwardRef<SuggestionListRef, SuggestionListProps>(
                     to select
             </span>
         </div>
+        )}
       </div>
-    ) : null;
+    );
   }
 );
 

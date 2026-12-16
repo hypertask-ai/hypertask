@@ -6,7 +6,6 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.join(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const flag = loadModule("src/lib/flags/definitions/htpr-9828-time-layout-stability.ts");
 const timeComp = read("src/app/time/TimeComp.tsx");
 const hook = read("src/hooks/Task Detail/useTimeTracking.ts");
 
@@ -56,20 +55,13 @@ function createRetentionRunner() {
   return render;
 }
 
-test("the flag starts for the owner and QA only", () => {
-  assert.equal(flag.HTPR_9828_TIME_LAYOUT_STABILITY_FLAG, "htpr-9828-time-layout-stability");
-  assert.equal(flag.default.key, flag.HTPR_9828_TIME_LAYOUT_STABILITY_FLAG);
-  assert.equal(flag.default.defaultMode, "OWNER_AND_QA");
-});
-
-function renderPage({ flagOn, adminProjectIds, searchParams = {} }) {
+function renderPage({ adminProjectIds, searchParams = {} }) {
   const scopes = [];
   const TimeComp = () => null;
   const element = (type, props) => ({ type, props });
   const { default: TimePage } = loadModule("src/app/time/page.tsx", {
     "@/lib/auth/serverUser": { requireServerCookieUser: async () => ({ id: 7 }) },
     "@/lib/auth/slimUserCookie": { slimUserForCookie: (user) => ({ slim: user.id }) },
-    "@/lib/flags": { isFeatureEnabled: async () => flagOn },
     "@/lib/timeTracking": {
       administeredProjectIds: async (userId, scope) => {
         scopes.push({ userId, ...scope });
@@ -82,28 +74,24 @@ function renderPage({ flagOn, adminProjectIds, searchParams = {} }) {
   return TimePage({ searchParams: Promise.resolve(searchParams) }).then((rendered) => ({ rendered, scopes }));
 }
 
-test("the server hands the signed-in user and the first canViewOthers answer to the first paint only when the flag is on", async () => {
-  const on = await renderPage({ flagOn: true, adminProjectIds: [3] });
+test("the server hands the signed-in user and the first canViewOthers answer to the first paint", async () => {
+  const on = await renderPage({ adminProjectIds: [3] });
   assert.deepEqual(on.rendered.props, { initialUser: { slim: 7 }, initialCanViewOthers: true });
   assert.deepEqual(on.scopes, [{ userId: 7, teamId: undefined, boardIds: undefined }]);
 
-  const scoped = await renderPage({ flagOn: true, adminProjectIds: [], searchParams: { team: "team-a" } });
+  const scoped = await renderPage({ adminProjectIds: [], searchParams: { team: "team-a" } });
   assert.equal(scoped.rendered.props.initialCanViewOthers, false);
   assert.deepEqual(scoped.scopes, [{ userId: 7, teamId: "team-a", boardIds: undefined }]);
 
-  const board = await renderPage({ flagOn: true, adminProjectIds: [], searchParams: { board: ["12", "13"] } });
+  const board = await renderPage({ adminProjectIds: [], searchParams: { board: ["12", "13"] } });
   assert.equal(board.rendered.props.initialCanViewOthers, false);
   assert.deepEqual(board.scopes, [{ userId: 7, teamId: undefined, boardIds: [12, 13] }]);
 
-  const invalid = await renderPage({ flagOn: true, adminProjectIds: [3], searchParams: { board: "nope" } });
+  const invalid = await renderPage({ adminProjectIds: [3], searchParams: { board: "nope" } });
   assert.equal(invalid.rendered.props.initialCanViewOthers, false);
   assert.deepEqual(invalid.scopes, []);
-
-  const off = await renderPage({ flagOn: false, adminProjectIds: [3] });
-  assert.deepEqual(off.rendered.props, { initialUser: null, initialCanViewOthers: false });
-  assert.deepEqual(off.scopes, []);
   assert.match(timeComp, /const currentUser = useCurrentUser\(\) \?\? initialUser;/);
-  assert.match(timeComp, /appShellRailOn && currentUser \? "pl-\[var\(--app-shell-rail-w,48px\)\]"/);
+  assert.match(timeComp, /appShellRailOn && currentUser \? "md:pl-\[var\(--app-shell-rail-w,48px\)\]"/);
 });
 
 test("a scope change empties the report instead of leaving the last team's rows actionable", () => {
@@ -114,7 +102,7 @@ test("a scope change empties the report instead of leaving the last team's rows 
 });
 
 test("canViewOthers survives the refetch for the same team and never leaks across teams", () => {
-  assert.match(timeComp, /const layoutStable = useFlag\(HTPR_9828_TIME_LAYOUT_STABILITY_FLAG\) \|\| initialUser !== null;/);
+  assert.match(timeComp, /const layoutStable = true;/);
   assert.match(timeComp, /running,\n {2}\}\);/);
   assert.match(
     timeComp,
@@ -122,7 +110,7 @@ test("canViewOthers survives the refetch for the same team and never leaks acros
   );
 });
 
-test("a gate that is still off reports the live answer and never remembers one", () => {
+test("an unstable layout reports the live answer and never remembers one", () => {
   const render = createRetentionRunner();
   assert.equal(render({ reported: undefined, teamId: "team-a", layoutStable: false }), false);
   assert.equal(render({ reported: true, teamId: "team-a", layoutStable: false }), true);
@@ -160,18 +148,13 @@ test("the first team to resolve keeps the answer the unset team already had", ()
   assert.equal(render({ reported: undefined, teamId: "team-b", layoutStable: true }), false);
 });
 
-test("the server's first answer shows the User filter before any report resolves only when the flag is on", () => {
+test("the server's first answer shows the User filter before any report resolves", () => {
   const on = createRetentionRunner();
   assert.equal(on({ reported: undefined, teamId: "", layoutStable: true, initial: true }), true);
   assert.equal(on({ reported: undefined, teamId: "team-a", layoutStable: true, initial: true }), true);
   assert.equal(on({ reported: true, teamId: "team-a", layoutStable: true, initial: true }), true);
   assert.ok(on.frames.every(Boolean), String(on.frames));
   assert.equal(on({ reported: undefined, teamId: "team-b", layoutStable: true, initial: true }), false);
-
-  const off = createRetentionRunner();
-  assert.equal(off({ reported: undefined, teamId: "", layoutStable: false, initial: false }), false);
-  assert.equal(off({ reported: undefined, teamId: "team-a", layoutStable: false, initial: false }), false);
-  assert.equal(off({ reported: true, teamId: "team-a", layoutStable: false, initial: false }), true);
 });
 
 test("every time total and timer keeps fixed-width digits", () => {

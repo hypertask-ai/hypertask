@@ -77,6 +77,7 @@ export type AIModelDropDownListProps = {
   onKeyboardClose?: () => void;
   shortcutHint?: string;
   thinkingControls?: boolean;
+  calm?: boolean;
 };
 
 export type AIModelDropDownButtonProps = Omit<AIModelDropDownListProps, "visibleModelOptions" | "haiku55Enabled" | "haikuDefaultEnabled">;

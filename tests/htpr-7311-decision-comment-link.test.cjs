@@ -7,7 +7,6 @@ const ts = require("typescript");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const PARALLEL_FLAG = "htpr-9938-cold-ssr-parallel-db";
 const inboxFile = "src/components/notifications/inboxSplit/index.tsx";
 const navigationFile = "src/hooks/Task Detail/useArchiveAndNavigate.ts";
 const compilerOptions = { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 };
@@ -118,31 +117,23 @@ test("server scopes mentions to any viewer, ignores agent replies, and uses only
   assert.deepEqual(calls, ["mentions", "replies", "blocker-clears"]);
 });
 
-for (const parallelReads of [true, false]) {
-  test(`the Decisions response always carries question ids (parallel reads: ${parallelReads})`, async () => {
-    const untouched = { id: "3", taskId: 2 };
-    const original = { status: 200, json: { notifications: [{ id: "1", taskId: 1 }, { id: "2", taskId: 1 }, untouched] } };
-    const { default: getAll } = loadTsModule("src/utils/controllers/notifications/getAllWithDecisions.ts", {
-      "@/lib/agents/boardAccessRequests/service": { getOwnerBoardAccessNotifications: async () => [] },
-      "@/utils/controllers/notifications/getAll": { __esModule: true, default: async () => original },
-      "@/utils/controllers/notifications/visibleInboxScope": { visibleUserInboxWhere: () => ({ userId: 42 }) },
-      "@/utils/controllers/notifications/decisionTasks": { getDecisionComments: async () => new Map([[1, question(30, 15)]]) },
-      "@/utils/helperFunctions/helperFunctions": { getInboxTabs: (rows) => rows.filter((row) => row.isDecision) },
-      "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-        assert.equal(key, PARALLEL_FLAG);
-        assert.equal(userId, 42);
-        return parallelReads;
-      } },
-      "@/lib/flags/keys": { HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG: PARALLEL_FLAG },
-    });
-    const result = await getAll("42");
-    const expectedDecisions = original.json.notifications.slice(0, 2).map((row) => ({ ...row, isDecision: true, decisionCommentId: 30 }));
-    assert.deepEqual(result.json.notifications, [...expectedDecisions, untouched]);
-    assert.deepEqual(result.json.structuredData, expectedDecisions);
-    assert.equal(result.json.notifications[2], untouched);
-    assert.equal(original.json.notifications[0].decisionCommentId, undefined);
+test("the Decisions response always carries question ids", async () => {
+  const untouched = { id: "3", taskId: 2 };
+  const original = { status: 200, json: { notifications: [{ id: "1", taskId: 1 }, { id: "2", taskId: 1 }, untouched] } };
+  const { default: getAll } = loadTsModule("src/utils/controllers/notifications/getAllWithDecisions.ts", {
+    "@/lib/agents/boardAccessRequests/service": { getOwnerBoardAccessNotifications: async () => [] },
+    "@/utils/controllers/notifications/getAll": { __esModule: true, default: async () => original },
+    "@/utils/controllers/notifications/visibleInboxScope": { visibleUserInboxWhere: () => ({ userId: 42 }) },
+    "@/utils/controllers/notifications/decisionTasks": { getDecisionComments: async () => new Map([[1, question(30, 15)]]) },
+    "@/utils/helperFunctions/helperFunctions": { getInboxTabs: (rows) => rows.filter((row) => row.isDecision) },
   });
-}
+  const result = await getAll("42");
+  const expectedDecisions = original.json.notifications.slice(0, 2).map((row) => ({ ...row, isDecision: true, decisionCommentId: 30 }));
+  assert.deepEqual(result.json.notifications, [...expectedDecisions, untouched]);
+  assert.deepEqual(result.json.structuredData, expectedDecisions);
+  assert.equal(result.json.notifications[2], untouched);
+  assert.equal(original.json.notifications[0].decisionCommentId, undefined);
+});
 
 const notification = (overrides = {}) => ({
   id: "1", type: "Comment", taskId: 1, projectId: 15, project: { id: 15 },

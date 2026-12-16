@@ -1095,7 +1095,7 @@ return (
                   </Suspense>
                 )}
                 {_currentProject && (
-                  <div className="pills-row ml-[var(--app-shell-rail-w,48px)] flex w-[calc(100%-var(--app-shell-rail-w,48px))] shrink-0 items-start gap-3 pl-[calc(1.5%+9px)] pr-[1.5%] pt-4">
+                  <div className="pills-row md:ml-[var(--app-shell-rail-w,48px)] flex md:w-[calc(100%-var(--app-shell-rail-w,48px))] shrink-0 items-start gap-3 pl-[calc(1.5%+9px)] pr-[1.5%] pt-4">
                     <div className="min-w-0 flex-1">
                       <ViewTabsBar project={_currentProject} forceShow appShellRail />
                     </div>
@@ -1144,7 +1144,7 @@ return (
             ref={kanbanContainerRef}
             id="kanban-sections-container"
             className={appShellRailOn
-              ? 'bg-pageBackground homepage-container-tag ml-[var(--app-shell-rail-w,48px)] !w-[calc(100%-var(--app-shell-rail-w,48px))] flex-col gap-4 flex items-center'
+              ? 'bg-pageBackground homepage-container-tag md:ml-[var(--app-shell-rail-w,48px)] md:!w-[calc(100%-var(--app-shell-rail-w,48px))] flex-col gap-4 flex items-center'
               : 'bg-pageBackground homepage-container-tag flex-col gap-4 flex items-center'}
             >
             {boardLayout === "table" ? (

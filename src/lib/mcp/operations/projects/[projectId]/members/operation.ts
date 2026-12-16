@@ -49,7 +49,11 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
       );
     }
 
-    const access = await validateProjectAccess(projectId, user.id, ctx.agentId, ctx.teamScope);
+    const requestingUserId = user.id;
+    const [access, result] = await Promise.all([
+      validateProjectAccess(projectId, user.id, ctx.agentId, ctx.teamScope),
+      getProjectMembers(projectId, undefined, requestingUserId),
+    ]);
     if (access.error) {
       const message =
         access.error.status === 403
@@ -63,13 +67,6 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
         { status: access.error.status }
       );
     }
-
-    const requestingUserId = user.id;
-    const result = await getProjectMembers(
-      projectId,
-      undefined,
-      requestingUserId,
-    );
 
     if (result.error) {
       return NextResponse.json(

@@ -16,7 +16,7 @@
 - `trial-checkout-return` `/trial-plan-confirmation` shows Choose Trial Plan, or "Your Pro Plan trial is now active!" after a matching checkout. Anything else shows "Something Went Wrong".
 - `plan-ai-caps` Included AI is $5 per paid seat each month, $2.50 per member on BYOK, and $1 a month plus $0.25 a day on Free. There is no switch. `resolveTeamAllowancePolicy` in `src/app/api/ai/_lib/planAllowancePolicy.ts` and `demoCapsEnabled` in `src/lib/demo/demoAllowance.ts` apply these caps to every team.
 - `free-auto-ai-cap` With `htpr-7925-free-auto-ai-cap` on for the team owner, a Free team's automatic AI stops at $2 a month and runs only on boards a person opened or edited in the last 14 days. BYOK, comped Pro and paid teams are unchanged.
-- `remaining-ai-spend` With `htpr-7394-remaining-ai-spend` on for the team owner, Slack and label batches and embeddings reserve spend against that cap, and native web search stays off on Hypertask keys.
+- `remaining-ai-spend` Slack and label batches and embeddings reserve spend against that cap, and native web search stays off on Hypertask keys. There is no switch.
 - `internal-team-saved-plan` The internal team uses its saved subscription or comp for AI access, board admission, and the open board billing chip.
 - `vercel-budget-alerts` A signed Vercel budget alert files one Urgent ticket and later alerts update that same ticket. At 100% the owner is emailed once.
 
@@ -82,7 +82,7 @@ Do not spend to the cap to prove it. `node --test tests/htpr-7925-free-auto-ai-c
 
 ### Remaining AI spend
 
-`htpr-7394-remaining-ai-spend` has no page of its own. It follows the team owner and defaults to Owner + QA. On, a Slack thread summary or a smart label on a Hypertask key can use the half-price batch, and that batch reserves its estimate against the team cap until the month ends, then settles at half the normal price. A customer's own key does not take that batch path. An embedding on a BYOK team with its own key uses that key. A BYOK team without its own key, a team over its cap, or a team with nothing to charge uses keyword search instead of a Hypertask-paid vector call. A funded vector call reserves the embedding cost before the call. Native web search for Claude and OpenAI stays off when Hypertask is paying. Off, embeddings keep the previous path, shared-key batches stay off, and native web search can stay on.
+The remaining AI spend policy has no page of its own and no switch. A Slack thread summary or a smart label on a Hypertask key can use the half-price batch, and that batch reserves its estimate against the team cap until the month ends, then settles at half the normal price. A customer's own key does not take that batch path. An embedding on a BYOK team with its own key uses that key. A BYOK team without its own key, a team over its cap, or a team with nothing to charge uses keyword search instead of a Hypertask-paid vector call. A funded vector call reserves the embedding cost before the call. Native web search for Claude and OpenAI stays off when Hypertask is paying.
 
 ### Internal team saved plan
 
@@ -130,7 +130,7 @@ Do not spend to the cap to prove the plan AI caps. Run `.claude/skills/verify-qa
 
 ### Remaining AI spend
 
-Do not run a Slack summary, a smart label, or an embedding to prove `htpr-7394-remaining-ai-spend`. The hold, the keyword fallback, and native search are `node --test tests/htpr-7394-remaining-spend.test.cjs`.
+Do not run a Slack summary, a smart label, or an embedding to prove the remaining AI spend policy. The hold, the keyword fallback, and native search are `node --test tests/htpr-7394-remaining-spend.test.cjs`.
 
 ### Internal team saved plan
 
@@ -216,7 +216,7 @@ The caps are permanent, so there is no switch to turn off. If the owner cannot b
 
 ### Remaining AI spend
 
-`htpr-7394-remaining-ai-spend` defaults to Owner + QA. A customer key never enters the half-price batch. Keyword search is the embedding result when the team is over the cap or BYOK has no own key. That is not a failed search. Do not turn the flag off to force a Hypertask-paid embedding.
+The remaining AI spend policy is permanent. A customer key never enters the half-price batch. Keyword search is the embedding result when the team is over the cap or BYOK has no own key. That is not a failed search. There is no switch to turn off to force a Hypertask-paid embedding.
 
 ### Internal team saved plan
 

@@ -8,7 +8,7 @@ const root = path.resolve(__dirname, "..");
 let sent = [];
 let flagCalls = [];
 let existingInvite;
-let sessionCookie;
+let serverUser;
 let redeemed;
 let inviter;
 let boardMemberIds;
@@ -62,9 +62,10 @@ let inviteLookup = async () => ({ json: { projectId: board.id } });
 stub("src/utils/controllers/invite/getInvite.ts", { default: (...args) => inviteLookup(...args) });
 stub("src/utils/controllers/members/invite.ts", { default: async (...args) => { redeemed = args; return { status: 200 }; } });
 stub("src/app/invite/InviteComp.tsx", { default: () => null });
+stub("src/lib/auth/serverUser.ts", { getServerCookieUser: async () => serverUser });
 const headersPath = require.resolve("next/headers");
 require.cache[headersPath] = { id: headersPath, filename: headersPath, loaded: true, exports: {
-  cookies: async () => ({ get: () => sessionCookie }),
+  cookies: async () => ({ get: () => undefined }),
 } };
 const navigationPath = require.resolve("next/navigation");
 require.cache[navigationPath] = { id: navigationPath, filename: navigationPath, loaded: true, exports: {
@@ -96,7 +97,7 @@ test.beforeEach(() => {
   process.env.NEXT_PUBLIC_BASEURL = "https://app.hypertask.ai";
   sent = [];
   flagCalls = [];
-  sessionCookie = undefined;
+  serverUser = null;
   redeemed = undefined;
   inviteLookup = async () => ({ json: { projectId: board.id } });
   inviter = { id: 7, displayName: body.sender, email: body.senderEmail, userPicture: null };
@@ -211,7 +212,7 @@ test("accept page receives already-decoded titles once and redeems by invite key
   const page = await invitePage({ searchParams: Promise.resolve(searchParams) });
   assert.equal(page.props.project, board.title);
   assert.equal(page.props.inviteKey, existingInvite.id);
-  sessionCookie = { value: JSON.stringify({ id: 99 }) };
+  serverUser = { id: 99 };
   await assert.rejects(invitePage({ searchParams: Promise.resolve(searchParams) }), {
     message: `/project?id=42&view=${encodeURIComponent(view)}`,
   });
@@ -264,7 +265,7 @@ test("HTPR-9534: a signed-out invitee is sent to sign in and does not join", asy
 });
 
 test("HTPR-9534: a guest demo cookie cannot redeem an invite", async () => {
-  sessionCookie = { value: JSON.stringify({ id: 50, uid: "guest_demo", email: "guest@demo.hypertask.ai", displayName: "Guest" }) };
+  serverUser = { id: 50, uid: "guest_demo", email: "guest@demo.hypertask.ai", displayName: "Guest" };
   const page = await invitePage({
     searchParams: Promise.resolve({ project: board.title, key: existingInvite.id, projectId: "42", view: "kanban" }),
   });
@@ -274,7 +275,7 @@ test("HTPR-9534: a guest demo cookie cannot redeem an invite", async () => {
 });
 
 test("HTPR-9534: a signed-in member still joins the invited board", async () => {
-  sessionCookie = { value: JSON.stringify({ id: 99 }) };
+  serverUser = { id: 99 };
   const view = "kanban";
   await assert.rejects(
     invitePage({ searchParams: Promise.resolve({ project: board.title, key: existingInvite.id, projectId: "42", view }) }),

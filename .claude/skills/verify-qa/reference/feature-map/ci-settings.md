@@ -12,9 +12,9 @@ This is infrastructure, without app UI changes.
 
 ## Driving it with agent-browser
 
-No browser. This is a `gh` read of the live settings plus the hourly chain's own
-run. Dispatch only when the chain is dead: one dispatch starts a new hourly
-chain and a red backstop cron will not start a second one.
+No browser. This is a `gh` read of the live settings plus the hourly `verify`
+run. Dispatch only when the hourly cron is dead: a manual dispatch runs the same
+`verify` job on production.
 
 1. `gh api repos/hypertask-ai/hypertask --jq .default_branch` prints
    `production`.
@@ -28,8 +28,8 @@ chain and a red backstop cron will not start a second one.
    `Required-check settings: the live ruleset requires pstack-verifier and
    nothing else.` then `Required-check settings verified: default branch,
    production protection, and exact required contexts.`
-5. The same run's `chain` job logs
-   `the next required-check-settings.yml link is dispatched on production.`
+5. The workflow schedules only the hourly cron (`17 * * * *`) plus
+   `workflow_dispatch`; the old `chain` job is gone.
 6. `grep -c verify-required-check-settings .github/workflows/ci-tests.yml`
    prints 0, proving production CI carries no settings step.
 7. A 48-hour failure census needs every page of
@@ -40,7 +40,7 @@ chain and a red backstop cron will not start a second one.
 
 - A settings mismatch prints `::error::` and exits 1 (`verify-required-check-settings.mjs`), so it cannot silently pass.
 - A dispatch on any ref other than `production` skips the verify job entirely (`required-check-settings.yml:19`), and the job checks out `production` (`:31`), so it never executes unmerged branch code.
-- The `chain` job runs on `!cancelled()` (`:64`), so a red verify still restarts the next hourly link; default-branch drift does not stop scheduling.
+- The `verify` job is the only job; the hourly cron (`17 * * * *`) runs it even after a red verify, so default-branch drift does not stop scheduling.
 - The verifier has no fixture mode; its fakes live in `tests/verify-required-check-settings.test.cjs`, not in the script.
 - New `ci-checks` lanes such as `flag-stubs` (HTPR-10106) add no settings step; step 6 still prints 0.
 - Other workflow reads exhaust GitHub's allowance.

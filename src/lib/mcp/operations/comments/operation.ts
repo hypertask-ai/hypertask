@@ -407,39 +407,57 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const total = await prisma.comment.count({
-      where: commentWhere
-    })
-
     const sortField = listQuery?.sortBy === 'id' ? 'id' : 'createdAt'
     const effectiveSortOrder = requestedSortOrder
       ? (requestedSortOrder as 'asc' | 'desc')
       : listQuery?.sortOrder ?? (sortOrder as 'asc' | 'desc')
     const pageLimit = listQuery?.limit ?? limit
-    const comments = await prisma.comment.findMany({
-      where: commentWhere,
-      include: commentInclude(user.id, task.projectId),
-      orderBy: [
-        { [sortField]: effectiveSortOrder },
-        { id: effectiveSortOrder },
-      ],
-      take: pageLimit,
-      skip: cursorId ? 1 : offset,
-      ...(cursorId ? { cursor: { id: cursorId } } : {}),
-    })
 
-    const visibleComments = includeActivity
-      ? await withPublicWaitingActivities(comments, user.id, task.projectId)
-      : comments
+    const [total, comments] = await Promise.all([
+      prisma.comment.count({
+        where: commentWhere
+      }),
+      prisma.comment.findMany({
+        where: commentWhere,
+        include: commentInclude(user.id, task.projectId),
+        orderBy: [
+          { [sortField]: effectiveSortOrder },
+          { id: effectiveSortOrder },
+        ],
+        take: pageLimit,
+        skip: cursorId ? 1 : offset,
+        ...(cursorId ? { cursor: { id: cursorId } } : {}),
+      }),
+    ])
 
-    const reactionAgents = await loadVisibleReactionAgents(
-      [...new Set([
-        ...reactionAgentIds(comments),
-        ...comments.flatMap((comment) => comment.editedByAgentId ? [comment.editedByAgentId] : [])
-      ])],
-      user.id,
-      task.projectId
-    )
+    const [
+      visibleComments,
+      reactionAgents,
+      agentActivity,
+      skillContext,
+    ] = await Promise.all([
+      includeActivity
+        ? withPublicWaitingActivities(comments, user.id, task.projectId)
+        : comments,
+      loadVisibleReactionAgents(
+        [...new Set([
+          ...reactionAgentIds(comments),
+          ...comments.flatMap((comment) => comment.editedByAgentId ? [comment.editedByAgentId] : [])
+        ])],
+        user.id,
+        task.projectId
+      ),
+      includeActivity
+        ? import('@/lib/agentRuns/taskAgentLog').then(({ loadTaskAgentLog }) => loadTaskAgentLog({
+            taskId: task.id,
+            userId: user.id,
+            callerAgentId: ctx.agentId,
+            teamScope: ctx.teamScope,
+            limit: pageLimit,
+          }))
+        : undefined,
+      getMcpSkillContext(ctx, task.projectId, comments.filter(comment => comment.activity == null).map(comment => comment.text)),
+    ])
 
     const commentList: CommentItem[] = visibleComments.map((comment) =>
       mapCommentToResponse(comment, user.id, task.projectId, includeActivity, reactionAgents)
@@ -452,19 +470,9 @@ export async function GET(request: NextRequest) {
       )
     )
 
-    const agentActivity = includeActivity
-      ? await (await import('@/lib/agentRuns/taskAgentLog')).loadTaskAgentLog({
-          taskId: task.id,
-          userId: user.id,
-          callerAgentId: ctx.agentId,
-          teamScope: ctx.teamScope,
-          limit: pageLimit,
-        })
-      : undefined
-
     const response: ListCommentsResponse = {
       success: true,
-      skill_context: await getMcpSkillContext(ctx, task.projectId, comments.filter(comment => comment.activity == null).map(comment => comment.text)),
+      skill_context: skillContext,
       comments: (listQuery?.fields.length
         ? projectRows(commentList, listQuery.fields)
         : commentList),

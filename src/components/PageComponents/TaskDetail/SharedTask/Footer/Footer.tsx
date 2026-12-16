@@ -1,6 +1,5 @@
 "use client";
 import React, { ReactNode, useContext } from "react";
-import { IUser } from "@/models/model";
 import { TaskShareType } from "@prisma/client";
 import { useRouter } from "next/navigation";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
@@ -15,7 +14,6 @@ type Props = {
   shareType: TaskShareType;
   sharedUserEmail: string;
   checkBoardMember: 200 | 201 | 400 | undefined;
-  user?: IUser;
   stackedOnPhone?: boolean;
 };
 

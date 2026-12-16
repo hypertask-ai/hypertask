@@ -50,6 +50,7 @@ export async function boardTimeSummary(userId: number, projectId: number) {
   const [runningEntries, totalRows] = await Promise.all([
     project.timeTrackingEnabled
       ? prisma.timeEntry.findMany({
+          relationLoadStrategy: "join",
           where: {
             endedAt: null,
             task: { projectId, status: "Normal" },
@@ -283,6 +284,7 @@ export async function createManualEntry(
 
 export async function listRunning(userId: number, agentId?: string | null, teamScope?: AgentTokenTeamScope | null) {
   const entries = await prisma.timeEntry.findMany({
+    relationLoadStrategy: "join",
     where: {
       userId,
       endedAt: null,
@@ -332,6 +334,7 @@ export async function listEntries(userId: number, taskId: number) {
 
   const [entries, canManage] = await Promise.all([
     prisma.timeEntry.findMany({
+      relationLoadStrategy: "join",
       where: { taskId },
       orderBy: { startedAt: "desc" },
       include: {

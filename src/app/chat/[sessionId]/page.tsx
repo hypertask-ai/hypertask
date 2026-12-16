@@ -1,6 +1,5 @@
 import { Metadata } from "next";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { requireServerCookieUser } from "@/lib/auth/serverUser";
 import ChatClient from "../ChatClient";
 
 export const metadata: Metadata = {
@@ -12,11 +11,7 @@ export default async function ChatPage({
 }: {
   params: Promise<{ sessionId: string }>;
 }) {
-  const cookieStore = await cookies();
-
-  if (!cookieStore.get("nookies_user")) {
-    redirect("/login");
-  }
+  await requireServerCookieUser("/login");
 
   const { sessionId } = await params;
 

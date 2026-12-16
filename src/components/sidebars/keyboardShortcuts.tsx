@@ -1,4 +1,3 @@
-import { HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG } from "@/lib/flags/keys";
 import { shortcutsPanelRight } from "@/lib/keyboard/sidebarChatTyping";
 import { useContext, useEffect, useState } from "react";
 import { X } from "lucide-react";
@@ -13,10 +12,8 @@ import {
 } from "@/lib/configs/general.config";
 import { getKeyboardShortcuts } from "@/lib/constants/shortcuts";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
-import { useFlag } from "@/hooks/useFlag";
 
 const KeyboardShortcuts = () => {
-  const accountSwitchShortcut = useFlag(HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG);
   const panelClassName = "fixed bg-sidebar text-white-black top-0  right-0 w-[26vw] lg:w-min-[30vw] md:w-min-[32vw] overflow-y-auto h-SVH-full z-menu pt-[env(safe-area-inset-top)]";
   const rowClassName = "flex flex-row items-center mb-2 gap-2 max-sm:flex-wrap";
   const labelClassName = "w-[60%] font-normal text-content leading-tight max-sm:w-auto max-sm:flex-[1_0_60%]";
@@ -41,11 +38,9 @@ const KeyboardShortcuts = () => {
       pressKey: ["SHIFT", "A"],
     });
   }
-  if (accountSwitchShortcut) {
-    mainData
+  mainData
       .find((group) => group.title === "Global Shortcuts")
       ?.sub.push({ shortTitle: "Switch accounts", pressKey: ["CTRL", "SHIFT", "1-9"] });
-  }
 
   const onKeyChange = (e: any) => {
     setKeyword(e.target.value);

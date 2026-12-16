@@ -20,9 +20,12 @@
 - `new-subtask-button` The sub-task modal always starts with + Create new sub-task, or Create sub-task plus the typed name (flag retired; always on). It lives in `src/components/Modals/SubtaskLinkingModal/SubtaskLinking.tsx`.
 - `agent-automatic-ai` With `htpr-8904-agent-automatic-ai` on (Owner + QA), an agent-authored ticket change skips the automatic ticket summary, comment summary, and smart labels. A person's edit on the same board still runs them. Off restores the agent calls.
 - `ctrl-j-write-with-ai` Ctrl+J or Cmd+J in an editable ticket comment, comment edit, or description skips the compose palette and runs the editor's Write with AI toggle. The inline box uses the comment well, the comment-row mic, and a text Rewrite button instead of the purple arrow.
+- `comment-slash-sidebar` With `htpr-7612-comment-slash-sidebar` on (Owner + QA), picking a slash skill in a comment draft removes only the slash command range, keeps the draft unposted, and sends the skill name and instructions, comment draft and ticket title, number and description to the AI chat sidebar. It does not open the inline Write with AI writer. Off keeps the existing comment skill flow. It lives in `src/components/RTE/Extensions/SlashCommands/CommandsList.tsx`, `src/components/RTE/useTaskDetailEditorEvents.tsx`, `src/hooks/MultiPages/AIChat/useCommentToAiChat.ts`, `src/lib/skills/slashSkills.ts` and `src/lib/skills/commentSlashPrompt.ts`.
+- `assignees-agents-first` The ticket side panel and phone property list show Assignees first and Agents second, then ID, Status, Project, Due date, Cycle, Priority, Task size, Tags, custom fields, and Followers in their previous order. The order lives in `src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskInfo.tsx`.
 - `right-column` The ticket side panel keeps Status and Project, shows the other fields only when they have a value, and adds Add field. Add field opens the command list of the empty fields. The ticket ID sits in that panel under ID and copies on click (flag retired; always on).
 - `sticky-title` The ticket title bar stays put and, once the page is scrolled, draws a 1px line under it. On a phone that line uses the border token that stays visible in dark themes. The bar is `src/components/PageComponents/TaskDetail/TopRow/BaseTitleContainer.tsx` and `src/components/PageComponents/TaskDetail/TopRow/CreateSummaryButton.tsx`.
 - `ai-box-outline` With `htpr-9025-ai-box-outline` on (Owner + QA), the Write with AI box in the description and comment editors gets a 1px outline in the editor border colour. Size and corners stay the same. Off removes that outline.
+- `jump-to-top` With `htpr-8998-jump-to-top` on (Owner + QA), a long ticket shows a minimalist Jump to top button in `src/components/PageComponents/TaskDetail/JumpToTopButton.tsx` once scrolled past 320px. Clicking it or pressing G twice scrolls back to the top, and hovering shows the GG tooltip. Off hides the button and leaves the existing gg shortcut alone. It mounts from `src/app/detail/[...slug]/TaskDetailPanels.tsx`.
 
 ## How to get to it (user POV)
 
@@ -198,12 +201,14 @@ test covers this flag off.
 - AI-edited descriptions losing structure ([HTPR-6561](https://app.hypertask.ai/detail/project-15/6561)).
 - Mobile Task Writer saving the wrong thing or locking direct save
   ([HTPR-6564](https://app.hypertask.ai/detail/project-15/6564)).
-- The back and up/down buttons covering the first letters of the title when
-  the ticket column is under 640px wide, e.g. a 900-1100px window with the AI
-  panel open as a plain customer
-  ([HTPR-7349](https://app.hypertask.ai/detail/project-15/7349)). Measure, do
-  not eyeball: the buttons' right edge must stay left of the title's left
-  edge at 900, 1024 and 1100px, and the title must not move at 1180px and
+- Header navigation controls covering the title when the ticket column is
+  under 640px wide, e.g. a 900-1100px window with the AI panel open as a plain
+  customer
+  ([HTPR-7349](https://app.hypertask.ai/detail/project-15/7349)). HTPR-9387
+  moved the `TaskMovement` up/down arrows into the right-side
+  `TaskOptions.tsx` header `[data-task-detail-navigation="true"]`; only Back
+  sits on the left. Measure, do not eyeball: no header control may overlap the
+  title at 900, 1024 and 1100px, and the title must not move at 1180px and
   wider or on a phone.
 - Description draft autosaves in `src/components/RTE/useTaskDetailEditorDrafts.tsx` carry baseTaskUpdatedAt so late writes after a task save or delete are skipped rather than resurrecting cleared drafts, and PUT /api/tasks/single forwards expectedUpdatedAt, expectedDescription, and expectedTitle guards to return 409 on conflict.
 - Bulk Sweep 5 retired these flags, so their paths are always on: `src/app/detail/[...slug]/TaskDetailPanels.tsx`, `src/components/Modals/LinksModal/index.tsx`, `src/components/PageComponents/TaskDetail/TopRow/TaskDetailTitleContainer.tsx`, `src/components/RTE/Components/TiptapMainContainer.tsx`, `src/components/RTE/Extensions/SlashCommands/CommandsList.tsx`, `src/components/RTE/useTaskDetailEditorState.tsx`.

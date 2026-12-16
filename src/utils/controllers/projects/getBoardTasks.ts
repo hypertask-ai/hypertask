@@ -22,8 +22,12 @@ import {
 type AgentStatusRead = ReturnType<typeof attachAgentStatus>;
 
 const withAgentStatus = <T extends { id: number }>(tasks: T[], rows: Awaited<AgentStatusRead>) => {
-  const agentStatusById = new Map(rows.map((row) => [row.id, row.agentStatus]));
-  return tasks.map((task) => ({ ...task, agentStatus: agentStatusById.get(task.id) ?? null }));
+  const agentStatusById = new Map(
+    rows.filter((row) => "agentStatus" in row).map((row) => [row.id, row.agentStatus]),
+  );
+  return tasks.map((task) =>
+    agentStatusById.has(task.id) ? { ...task, agentStatus: agentStatusById.get(task.id) ?? null } : task,
+  );
 };
 
 const getBoardTasks = async (
@@ -64,14 +68,17 @@ const getBoardTasks = async (
         },
         project_view: getProjectViewInclude({ currentUserId }),
       },
+      relationLoadStrategy: "join",
     });
     if (!project) {
       return { status: 403, json: { message: "No access to this board" } };
     }
 
-    const showsSubtasksRead: Promise<boolean | undefined> = options.parallel
+    const parallel = options.parallel !== false;
+    const showsSubtasksRead: Promise<boolean | undefined> = parallel
       ? boardDefaultShowsSubtasks(currentUserId ?? userId)
       : Promise.resolve(undefined);
+    void showsSubtasksRead.catch(() => undefined);
     const tasks = await prisma.task.findMany({
       where: { projectId, ...getTaskWhere() },
       omit: taskBoardOmit,
@@ -81,11 +88,13 @@ const getBoardTasks = async (
           select: { fieldId: true, value: true, numericValue: true },
         },
       },
+      relationLoadStrategy: "join",
     });
     const showsSubtasks = await showsSubtasksRead;
-    const agentStatusRead: AgentStatusRead | undefined = options.parallel
+    const agentStatusRead: AgentStatusRead | undefined = parallel
       ? attachAgentStatus(tasks, Date.now(), { userId, projectId })
       : undefined;
+    void agentStatusRead?.catch(() => undefined);
 
     const tasksWithOpenBlockers = await attachOpenBlockingTasks(
       tasks as Array<(typeof tasks)[number] & TaskWithBlockingRelations>,

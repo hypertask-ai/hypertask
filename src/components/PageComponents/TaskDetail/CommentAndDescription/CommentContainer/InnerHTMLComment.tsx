@@ -20,6 +20,8 @@ import { normalizeRichHtmlForRender } from "@/utils/helperFunctions/normalizeRic
 import { normalizeImageSourcesInHtml } from "@/utils/helperFunctions/normalizeImageSource";
 import { replaceFigmaEmbedsWithPlaceholders } from "@/lib/figma/figmaCard";
 import { hydrateFigmaCards } from "@/components/RTE/Extensions/FigmaTiptap/figmaCardElement";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_10181_FIGMA_CARDS_OPEN_FLAG } from "@/lib/flags/definitions/htpr-10181-figma-cards-open";
 import {
   isInternalTaskDetailHref,
   preserveInboxFlowOnTaskHref,
@@ -40,7 +42,7 @@ export const generateAttachmentFromImgEl = (
   };
 };
 // eslint-disable-next-line react/display-name
-const InnerHTMLComment = memo(
+export const InnerHTMLComment = memo(
   ({
     commentText,
     id,
@@ -54,6 +56,7 @@ const InnerHTMLComment = memo(
     allowQuote = true,
   }: any) => {
     const [currentUser, _setCurrentUser] = useRecoilState(currentUserAtom);
+    const figmaCardsOpen = useFlag(HTPR_10181_FIGMA_CARDS_OPEN_FLAG);
     const mbl = useContext(MobileViewContext);
     const router = useRouter();
     const inboxFlow = useSearchParams()?.get("inboxFlow");
@@ -65,24 +68,31 @@ const InnerHTMLComment = memo(
     const divRef = useRef<HTMLDivElement>(null);
     const gifContainerRef = useRef<HTMLDivElement>(null);
 
-    const renderedHtml = useMemo(
+    const linkifiedHtml = useMemo(
       () =>
-        sanitizeAiHtml(
-          linkifyHtml(
-            replaceFigmaEmbedsWithPlaceholders(
-              normalizeImageSourcesInHtml(
-                normalizeRichHtmlForRender(commentText ?? ""),
-              ),
+        linkifyHtml(
+          replaceFigmaEmbedsWithPlaceholders(
+            normalizeImageSourcesInHtml(
+              normalizeRichHtmlForRender(commentText ?? ""),
             ),
           ),
         ),
       [commentText],
     );
+    const renderedHtml = sanitizeAiHtml(
+      figmaCardsOpen
+        ? replaceFigmaEmbedsWithPlaceholders(linkifiedHtml, {
+            standaloneLinks: true,
+          })
+        : linkifiedHtml,
+    );
     useEffect(() => {
       const root = divRef.current;
       if (!root || !renderedHtml.includes("data-figma-card-url")) return;
-      return hydrateFigmaCards(root);
-    }, [renderedHtml]);
+      return figmaCardsOpen
+        ? hydrateFigmaCards(root, { openFileLinks: true })
+        : hydrateFigmaCards(root);
+    }, [renderedHtml, figmaCardsOpen]);
     const { control: gifPlaybackControl } = useGifPlayback(
       gifContainerRef,
       renderedHtml,

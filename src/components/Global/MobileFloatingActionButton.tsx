@@ -2,8 +2,6 @@
 
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9829-board-mobile-layout-stability";
 import { mobileFloatingDockHeight } from "./mobileDockHeight";
 import { shouldShowMobilePrimaryDock } from "./mobileShellVisibility";
 
@@ -25,11 +23,10 @@ const MobileFloatingActionButton = ({
   stackOffset = 0,
 }: MobileFloatingActionButtonProps) => {
   const pathname = usePathname();
-  const stableDock = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG);
   const bottom =
     bottomOffset !== undefined
       ? `calc(${bottomOffset}px + 16px)`
-      : stableDock && shouldShowMobilePrimaryDock(pathname)
+      : (shouldShowMobilePrimaryDock(pathname))
         ? `calc(${mobileFloatingDockHeight(true)} + 16px + env(safe-area-inset-bottom))`
         : "calc(var(--mobile-dock-h, 0px) + 16px + env(safe-area-inset-bottom))";
   return (

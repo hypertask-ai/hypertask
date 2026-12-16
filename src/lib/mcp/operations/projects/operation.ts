@@ -156,11 +156,11 @@ export async function GET(request: NextRequest) {
     }
     const orderBy: Prisma.ProjectOrderByWithRelationInput = { [sortBy]: sortOrder }
 
-    const total = await prisma.project.count({
+    const [total, projects] = await Promise.all([
+      prisma.project.count({
       where: { ...where, AND: [getProjectListingWhere(user.id, ctx.agentId, ctx.teamScope)] },
-    })
-
-    const projects = await prisma.project.findMany({
+    }),
+      prisma.project.findMany({
       where: { ...where, AND: [getProjectListingWhere(user.id, ctx.agentId, ctx.teamScope)] },
       select: {
         id: true,
@@ -207,7 +207,9 @@ export async function GET(request: NextRequest) {
       take: limit,
       skip: cursorId ? 1 : offset,
       ...(cursorId ? { cursor: { id: cursorId } } : {}),
-    })
+      relationLoadStrategy: 'join',
+    }),
+    ]);
 
     projects.forEach(project => recordAgentBoardScopeMiss(project.id, "read"));
     const projectList: ProjectListItem[] = projects.map(project => ({

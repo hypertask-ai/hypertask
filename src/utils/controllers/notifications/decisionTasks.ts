@@ -10,6 +10,7 @@ export async function getDecisionComments(
 ): Promise<Map<number, DecisionMentionComment>> {
 
   const mentions = await prisma.notification.findMany({
+    relationLoadStrategy: "join",
     where: {
       ...inboxWhere,
       type: "Mentioned",
@@ -44,16 +45,18 @@ export async function getDecisionComments(
   const taskIds = [...new Set(candidates.map((comment) => comment.taskId))];
   if (!taskIds.length) return new Map();
 
-  const viewerComments = await prisma.comment.findMany({
-    where: { creatorId: userId, agentId: null, activity: { equals: Prisma.DbNull }, taskId: { in: taskIds } },
-    select: { taskId: true, createdAt: true },
-  });
-  const blockerClears = await prisma.comment.findMany({
-        where: {
-          taskId: { in: taskIds },
-          activity: { path: ["data", "blockerCleared"], equals: true },
-        },
-        select: { taskId: true, createdAt: true },
-      });
+  const [viewerComments, blockerClears] = await Promise.all([
+    prisma.comment.findMany({
+      where: { creatorId: userId, agentId: null, activity: { equals: Prisma.DbNull }, taskId: { in: taskIds } },
+      select: { taskId: true, createdAt: true },
+    }),
+    prisma.comment.findMany({
+      where: {
+        taskId: { in: taskIds },
+        activity: { path: ["data", "blockerCleared"], equals: true },
+      },
+      select: { taskId: true, createdAt: true },
+    }),
+  ]);
   return pickDecisionComments(candidates, viewerComments, blockerClears);
 }

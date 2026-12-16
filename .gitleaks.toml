@@ -75,4 +75,7 @@ regexes = [
   # HYCI-254: sha256 call digest in paid-api-cost-notes.json. The path
   # githubLinkAuth.ts contains Auth, so the generic rule reads the digest as a key.
   '''6733e7778b3d8693e30cd26563956cc65d74fd041a697094e8288278fc97945f''',
+  # HTPR-10312: sha256 call digest in paid-api-cost-notes.json. The path
+  # OAuthSuccessClient.tsx contains Auth, so the generic rule reads the digest as a key.
+  '''351658c6424ac6d27d61dbfc836b2ee8c2a77535292b3ceb7ba9752974dc5579''',
 ]

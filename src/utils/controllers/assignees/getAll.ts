@@ -16,9 +16,10 @@ const assigneesGetAll = async (
         ],
       },
       include: {
-        user: true,
+        user: { select: { id: true, displayName: true, photoURL: true, email: true } },
         agent: { select: publicAgentSelect },
       },
+      relationLoadStrategy: "join",
     });
     return {
       status: 200,

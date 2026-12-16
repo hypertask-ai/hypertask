@@ -87,11 +87,11 @@ export const extraMinimalProjectWhere = (
   ...getProjectWhere(userId),
 });
 
-const getAllMinimal = async (
+async function loadStandardMinimalProjects(
   userId: number,
   mode?: "ExtraMinimal" | "Calendar",
   includeCalendarLabels = true,
-) => {
+) {
   try {
     if (!userId) {
       return { status: 400, json: [] };
@@ -101,12 +101,14 @@ const getAllMinimal = async (
 
     if (mode === "ExtraMinimal") {
       projects = await prisma.project.findMany({
+        relationLoadStrategy: "join",
         where: extraMinimalProjectWhere(userId),
         orderBy: { id: "asc" },
         select: extraMinimalProjectInclude(userId),
       });
     } else if (mode === "Calendar") {
       projects = await prisma.project.findMany({
+        relationLoadStrategy: "join",
         where: extraMinimalProjectWhere(userId),
         orderBy: { id: "asc" },
         select: {
@@ -132,6 +134,7 @@ const getAllMinimal = async (
       });
     } else {
       projects = await prisma.project.findMany({
+        relationLoadStrategy: "join",
         where: extraMinimalProjectWhere(userId),
         orderBy: { id: "asc" },
         include: {
@@ -177,6 +180,42 @@ const getAllMinimal = async (
     console.log("🚀 ~ getAllMinimal ~ error:", error);
     return { status: 400, json: [] };
   }
-};
+}
+
+async function getAllMinimal(
+  userId: number,
+  mode: "IdsAndTitles",
+): Promise<{ status: number; json: Array<{ id: number; title: string | null }> }>;
+async function getAllMinimal(
+  userId: number,
+  mode?: "ExtraMinimal" | "Calendar",
+  includeCalendarLabels?: boolean,
+): ReturnType<typeof loadStandardMinimalProjects>;
+async function getAllMinimal(
+  userId: number,
+  mode?: "ExtraMinimal" | "Calendar" | "IdsAndTitles",
+  includeCalendarLabels = true,
+) {
+  if (mode === "IdsAndTitles") {
+    try {
+      if (!userId) {
+        return { status: 400, json: [] };
+      }
+      const projects = await prisma.project.findMany({
+        where: extraMinimalProjectWhere(userId),
+        orderBy: { id: "asc" },
+        select: {
+          id: true,
+          title: true,
+        },
+      });
+      return { status: 200, json: projects };
+    } catch (error) {
+      console.log("🚀 ~ getAllMinimal ~ error:", error);
+      return { status: 400, json: [] };
+    }
+  }
+  return loadStandardMinimalProjects(userId, mode, includeCalendarLabels);
+}
 
 export default getAllMinimal;

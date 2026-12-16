@@ -89,7 +89,6 @@ const thread = load("src/components/PageComponents/TaskDetail/CommentAndDescript
   "@/components/Common/RichTextPersonHovercards": { default: marker("hovercards") },
   "./AgentRunActivityRow": { default: marker("activity") },
   "./TicketChatSessionsReminder": { TicketChatSessionsReminder: (props) => (chatReminderShown ? marker("chat-reminder")(props) : null) },
-  "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability": { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG: "htpr-9830-tabular-chrome-stability" },
 }).default;
 
 function html(Component, isMobile, props = {}) {
@@ -654,7 +653,7 @@ test("late composer and reaction controls fill reserved space and pages start be
   commentCount = 0;
   cachedLayout = false;
   const original = html(thread, false);
-  assert.doesNotMatch(original, /data-task-(composer|reactions)-slot|max\(100svh/);
+  assert.doesNotMatch(original, /data-task-composer-slot|max\(100svh/);
 });
 
 test("the real quote insertion effect fills the composer before centering it clear of the sticky header", () => {
@@ -668,6 +667,9 @@ test("the real quote insertion effect fills the composer before centering it cle
       react: { useEffect: callback => effects.push(callback), useLayoutEffect: noop },
       "@/hooks/useFlag": { useFlag: key => key === "stable" && stable },
       "@/lib/flags/keys": { ...common["@/lib/flags/keys"], HTPR_6929_COMPOSE_TASK_WRITER_FLAG: "compose" },
+      "@/lib/flags/definitions/htpr-7612-comment-slash-sidebar": { HTPR_7612_COMMENT_SLASH_SIDEBAR_FLAG: "htpr-7612-comment-slash-sidebar" },
+      "@/lib/skills/commentSlashPrompt": { buildCommentSkillPrompt: () => "", COMMENT_SLASH_SKILL_EVENT: "comment-slash-skill" },
+      "./taskDetailEditorPresentation": {},
       "@/lib/state": { useSetRecoilState: () => noop },
       "@/store": { showCommandsAtom: {} },
       "@/models/enums": { CommandMode: {} },

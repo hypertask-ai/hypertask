@@ -73,6 +73,7 @@ const tasksGetArchivedTasks = async (
                 where: getArchivedTasksWhere(userId, projectId, boardScope, q),
                 select: archivedTaskSelect,
                 orderBy: archivedTasksOrderBy,
+                relationLoadStrategy: "join",
             })
             
                 return ({
@@ -96,43 +97,34 @@ export const tasksGetArchivedTasksMeta = async (
 ) => {
   try {
     const where = getArchivedTasksWhere(userId, projectId, boardScope);
-    const [total, rows] = await prisma.$transaction([
-      prisma.task.count({ where }),
-      prisma.task.findMany({
-        where,
-        select: {
-          projectId: true,
-          project: { select: { id: true, name: true, title: true } },
-        },
-      }),
-    ]);
-
-    const byProject = new Map<
-      number,
-      { projectId: number; name: string; count: number }
-    >();
-    for (const row of rows) {
-      const pid = row.projectId;
-      const existing = byProject.get(pid);
-      if (existing) {
-        existing.count += 1;
-        continue;
-      }
-      byProject.set(pid, {
-        projectId: pid,
-        name: row.project?.title ?? row.project?.name ?? `Project ${pid}`,
-        count: 1,
-      });
-    }
+    const grouped = await prisma.task.groupBy({
+      by: ["projectId"],
+      where,
+      _count: { _all: true },
+    });
+    const projectIds = grouped.map((row) => row.projectId);
+    const projects = projectIds.length
+      ? await prisma.project.findMany({
+          where: { id: { in: projectIds } },
+          select: { id: true, name: true, title: true },
+        })
+      : [];
+    const projectById = new Map(projects.map((project) => [project.id, project]));
+    const byProject = grouped
+      .map((row) => {
+        const project = projectById.get(row.projectId);
+        return {
+          projectId: row.projectId,
+          name: project?.title ?? project?.name ?? `Project ${row.projectId}`,
+          count: row._count._all ?? 0,
+        };
+      })
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+    const total = grouped.reduce((sum, row) => sum + (row._count._all ?? 0), 0);
 
     return {
       status: 200,
-      json: {
-        total,
-        byProject: Array.from(byProject.values()).sort(
-          (a, b) => b.count - a.count || a.name.localeCompare(b.name)
-        ),
-      },
+      json: { total, byProject },
     };
   } catch (error) {
     console.log(error);

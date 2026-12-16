@@ -28,16 +28,18 @@ const getAll = async (
     const parsedActiveProjectId = Number(activeProjectId);
     const hasActiveProject =
       Number.isInteger(parsedActiveProjectId) && parsedActiveProjectId > 0;
-    const [user, projects] = await Promise.all([
+    const [user, projects, showsSubtasks] = await Promise.all([
       prisma.user.findUnique({
         where: {
           id: userId,
         },
+        select: { id: true },
       }),
       hasActiveProject
         ? prisma.project.findMany({
             where: projectWhere,
             select: projectBootstrapSelect,
+            relationLoadStrategy: "join",
             orderBy: { id: "asc" },
           })
         : prisma.project.findMany({
@@ -47,8 +49,10 @@ const getAll = async (
               userDbId: userId,
               currentUserId,
             }),
+            relationLoadStrategy: "join",
             orderBy: { id: "asc" },
           }),
+      boardDefaultShowsSubtasks(currentUserId ?? userId),
     ]);
     if (!user) {
       return {
@@ -57,7 +61,6 @@ const getAll = async (
       };
     }
 
-    const showsSubtasks = await boardDefaultShowsSubtasks(currentUserId ?? userId);
     return {
       status: 200,
       json: projects.map((project) => sanitizeProjectBoardFilters(project, currentUserId ?? userId, false, showsSubtasks)),

@@ -1,5 +1,7 @@
 import { useRef } from "react";
 import type { Editor } from "@tiptap/react";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_7612_COMMENT_SLASH_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-7612-comment-slash-sidebar";
 import { IComment } from "@/models/model";
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "@/lib/state";
 import {
@@ -14,6 +16,7 @@ import { useOptionalAiChatContext } from "@/lib/contexts/Multipages/AI_Agent/cha
 import { wrapBlockQuote } from "@/utils/helperFunctions/TaskDetail";
 
 export function useCommentToAiChat() {
+  const commentSlashSidebar = useFlag(HTPR_7612_COMMENT_SLASH_SIDEBAR_FLAG);
   const {
     editor,
     handleSendMessage,
@@ -168,6 +171,10 @@ export function useCommentToAiChat() {
       }
       if (!isCurrent() || currentSessionRef.current?.id !== session.id || isTypingRef.current) return false;
       restoreChatRef.current?.();
+      if (commentSlashSidebar) {
+        const message = commentText.trim() ? `${prompt.trim()}\n\n${commentText}` : prompt.trim();
+        return (await handleSendMessageRef.current?.(message)) ?? false;
+      }
       return await handleSendMessageRef.current?.(`${prompt.trim()}\n\n${commentText}`) ?? false;
     } finally {
       sendingRef.current = false;

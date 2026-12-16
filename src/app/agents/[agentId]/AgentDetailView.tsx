@@ -250,7 +250,7 @@ export function AgentDetailView({
         <AppShellRail variant="global" currentUser={currentUser} />
       )}
       {appShellRailOn ? (
-        <div className="pl-[var(--app-shell-rail-w,48px)]">{content}</div>
+        <div className="md:pl-[var(--app-shell-rail-w,48px)]">{content}</div>
       ) : (
         content
       )}

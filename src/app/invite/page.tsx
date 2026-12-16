@@ -1,10 +1,10 @@
 import getInvite from "@/utils/controllers/invite/getInvite";
-import { cookies } from "next/headers";
 import InviteComp from "./InviteComp";
 import { redirect } from "next/navigation";
 import { Metadata } from "next";
 import membersInvite from "@/utils/controllers/members/invite";
 import { isGuestUser } from "@/lib/demo/guest";
+import { getServerCookieUser } from "@/lib/auth/serverUser";
 
 export const metadata: Metadata = {
   title: "Invite - Hypertask",
@@ -34,17 +34,10 @@ function loginPathForInvite(params: InviteSearch) {
 }
 
 async function inviteVisitor(): Promise<InviteVisitor> {
-  const raw = (await cookies()).get("nookies_user")?.value;
-  if (!raw) return { kind: "signed-out" };
-  try {
-    const user = JSON.parse(raw) as { id?: unknown; uid?: string | null };
-    if (isGuestUser(user)) return { kind: "guest" };
-    const id = typeof user.id === "number" ? user.id : Number(user.id);
-    if (!Number.isInteger(id)) return { kind: "signed-out" };
-    return { kind: "member", id };
-  } catch {
-    return { kind: "signed-out" };
-  }
+  const user = await getServerCookieUser();
+  if (!user) return { kind: "signed-out" };
+  if (isGuestUser(user)) return { kind: "guest" };
+  return { kind: "member", id: user.id };
 }
 
 function projectPath(projectId: number, view: string | undefined) {

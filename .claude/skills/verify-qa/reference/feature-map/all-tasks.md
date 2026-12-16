@@ -6,7 +6,7 @@
 
 ## How to get to it (user POV)
 
-`https://app.hypertask.ai/all-tasks` shows recent tasks across boards (`src/app/all-tasks/page.tsx:14-34`, `#users-list` in smoke).
+`https://app.hypertask.ai/all-tasks` shows recent tasks across boards (`src/app/all-tasks/page.tsx:14-34`, `src/app/all-tasks/AllTasks.tsx`, `src/components/Buttons/BackButton.tsx`, `#users-list` in smoke).
 
 ## Driving it with agent-browser
 
@@ -17,6 +17,8 @@ Open `/all-tasks`. Confirm title **All tasks**, date range control, and the task
 ## Gotchas
 
 Not the same as **My tasks** or a board view. Empty range is valid when no recent tasks match.
+
+Narrow windows (HTPR-10315): `AllTasks.tsx` keeps the rail wrapper mounted and offsets it with `md:pl-[var(--app-shell-rail-w,48px)]`, and `BackButton.tsx` switches the desktop top-left and phone bottom-right controls by `md` width classes. A narrow desktop window must not remount the page wrapper or move the back button after hydration.
 
 ### What proof to collect
 

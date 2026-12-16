@@ -58,17 +58,23 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  if (await isOwnerOrQaUserId(currentUserId)) {
-    await ensureDefaultTeamAgent(currentUserId, teamId, prisma);
-  }
+  const [isOwnerOrQa, crossTeamEnabled] = await Promise.all([
+    isOwnerOrQaUserId(currentUserId),
+    crossTeamAgentsEnabled(currentUserId),
+  ]);
 
-  const crossTeamEnabled = await crossTeamAgentsEnabled(currentUserId);
-  const canListOwnedAcrossTeams = crossTeamEnabled && Boolean(
-    await prisma.team.findFirst({
-      where: { id: teamId, ...ownerTeamWhere(currentUserId) },
-      select: { id: true },
-    }),
-  );
+  const [, ownedTeam] = await Promise.all([
+    isOwnerOrQa
+      ? ensureDefaultTeamAgent(currentUserId, teamId, prisma)
+      : Promise.resolve(),
+    crossTeamEnabled
+      ? prisma.team.findFirst({
+          where: { id: teamId, ...ownerTeamWhere(currentUserId) },
+          select: { id: true },
+        })
+      : Promise.resolve(null),
+  ]);
+  const canListOwnedAcrossTeams = crossTeamEnabled && Boolean(ownedTeam);
   const teamMember: Prisma.AgentWhereInput = {
     members: {
       some: {
@@ -104,6 +110,7 @@ export async function GET(request: NextRequest) {
       ],
     },
     orderBy: { createdAt: "desc" },
+    relationLoadStrategy: "join",
     select: {
       id: true,
       displayName: true,
@@ -157,28 +164,31 @@ export async function GET(request: NextRequest) {
   >();
 
   if (agentIds.length > 0) {
-    const lastPosts = await prisma.comment.groupBy({
-      by: ["agentId"],
-      where: { agentId: { in: agentIds }, task: { project: { teamId } } },
-      _max: { createdAt: true },
-    });
+    const [lastPosts, usedCodes] = await Promise.all([
+      prisma.comment.groupBy({
+        by: ["agentId"],
+        where: { agentId: { in: agentIds }, task: { project: { teamId } } },
+        _max: { createdAt: true },
+      }),
+      prisma.oAuthAuthorizationCode.findMany({
+        where: {
+          user_id: currentUserId,
+          used: true,
+          agent_id: { in: agentIds },
+        },
+        include: {
+          client: { select: { client_id: true, client_name: true } },
+        },
+        orderBy: { createdAt: "desc" },
+        distinct: ["agent_id"],
+        relationLoadStrategy: "join",
+      }),
+    ]);
 
     for (const row of lastPosts) {
       if (!row.agentId || !row._max.createdAt) continue;
       lastPostedByAgentId.set(row.agentId, row._max.createdAt.toISOString());
     }
-
-    const usedCodes = await prisma.oAuthAuthorizationCode.findMany({
-      where: {
-        user_id: currentUserId,
-        used: true,
-        agent_id: { in: agentIds },
-      },
-      include: {
-        client: { select: { client_id: true, client_name: true } },
-      },
-      orderBy: { createdAt: "desc" },
-    });
 
     for (const row of usedCodes) {
       if (!row.agent_id || lastOAuthByAgentId.has(row.agent_id)) continue;

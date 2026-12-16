@@ -26,20 +26,35 @@ export async function getProjectMembers(
   excludeUserId: number | undefined,
   requestingUserId: number,
 ): Promise<GetProjectMembersResult> {
+  const boardAgentRowsPromise = getBoardAgentMembers(projectId, requestingUserId);
+  void boardAgentRowsPromise.catch(() => undefined);
   const project = await prisma.project.findFirst({
     where: {
       id: projectId,
       status: "Normal",
     },
-    include: {
-      owner: true,
+    select: {
+      owner: {
+        select: {
+          id: true,
+          displayName: true,
+          email: true,
+        },
+      },
       members: {
         where: { agentId: null },
-        include: {
-          user: true,
+        select: {
+          user: {
+            select: {
+              id: true,
+              displayName: true,
+              email: true,
+            },
+          },
         },
       },
     },
+    relationLoadStrategy: "join",
   });
 
   if (!project) {
@@ -65,7 +80,7 @@ export async function getProjectMembers(
       email: u.email ?? "",
     }));
 
-  const boardAgentRows = await getBoardAgentMembers(projectId, requestingUserId);
+  const boardAgentRows = await boardAgentRowsPromise;
   for (const row of boardAgentRows) {
     members.push({
       id: row.agent.id,

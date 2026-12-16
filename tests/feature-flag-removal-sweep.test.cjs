@@ -239,7 +239,7 @@ test("an existing open removal ticket is reused and no second task is created", 
 });
 
 test("the runtime failure key produces a ticket accepted by the real writing rules", async () => {
-  const key = "htpr-9938-cold-ssr-parallel-db";
+  const key = "htpr-7978-ai-chip-events";
   assert.throws(() => validateWriting("agent", {
     title: `Remove feature flag ${key}`,
   }, {}, { houseRules: true }), /Dashed code name/);
@@ -248,7 +248,7 @@ test("the runtime failure key produces a ticket accepted by the real writing rul
     headers: { authorization: "Bearer test-cron-secret" },
   }));
   assert.deepEqual(await response.json(), { filed: 1, keys: [key], failed: [], deferred: 0 });
-  assert.equal(filed[0].title, "Remove the safety switch for HTPR-9938");
+  assert.equal(filed[0].title, "Remove the safety switch for HTPR-7978");
   assert.ok(filed[0].description.includes(`/${key}\"`));
   assert.ok(!filed[0].description.includes(`<code>${key}</code>`));
 });

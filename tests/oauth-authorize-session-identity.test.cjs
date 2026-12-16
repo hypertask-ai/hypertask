@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { NextRequest } = require("next/server");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const root = path.resolve(__dirname, "..");
 const originalSessionSecret = process.env.SESSION_SECRET;
@@ -63,6 +64,8 @@ stubModule(path.join(root, "src/lib/prisma.ts"), {
     },
   },
 });
+
+stubModule(path.join(root, "src/lib/flags.ts"), stubFlags({ "htpr-10312-sign-oauth-success-redirect": true }));
 
 const jiti = require("jiti")(
   path.join(root, "tests/oauth-authorize-session-identity-entry.cjs"),

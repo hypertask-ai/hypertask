@@ -63,7 +63,7 @@ async function main(argv) {
     evidence: result.evidence ?? [],
     error: result.error ?? null,
   })}\n`);
-  if (result.ok === false) process.exitCode = 1;
+  if (result.ok === false) process.exitCode = result.exit ?? 1;
 }
 
 main(process.argv.slice(2)).catch((error) => {

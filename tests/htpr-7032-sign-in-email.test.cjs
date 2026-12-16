@@ -85,7 +85,7 @@ function harness(t, { existingUser = null, modes = {} } = {}) {
 }
 
 function emailLink(email) {
-  return new URL(email.html.match(/<a href="([^"]+)"/)[1])
+  return new URL(email.html.match(/<a [^>]*href="([^"]+)"/)[1].replace(/&amp;/g, '&'))
 }
 
 function assertSafeLink(url) {

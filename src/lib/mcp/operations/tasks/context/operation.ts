@@ -159,6 +159,7 @@ export async function GET(request: NextRequest) {
               select: { id: true, type: true },
             },
           },
+          relationLoadStrategy: 'join',
         }),
         prisma.comment.count({
           where: {
@@ -188,6 +189,7 @@ export async function GET(request: NextRequest) {
           },
           orderBy: { createdAt: 'desc' },
           take: commentLimit,
+          relationLoadStrategy: 'join',
         }),
         prisma.comment.findMany({
           where: {
@@ -222,6 +224,7 @@ export async function GET(request: NextRequest) {
             targetTask: { select: relatedTaskSelect },
           },
           orderBy: { createdAt: 'asc' },
+          relationLoadStrategy: 'join',
         }),
       ]);
 
@@ -232,9 +235,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const [mappedTask] = await nameMovedTicketKeys(ctx.user.id, [
-      mapTaskToMcpGetResponse(task, ctx.user.id, ctx.agentId, ctx.teamScope),
-    ]);
+    const baseMappedTask = mapTaskToMcpGetResponse(task, ctx.user.id, ctx.agentId, ctx.teamScope);
     const comments = recentComments.reverse().map((comment) => {
       const agent = mapVisibleMcpAgent(comment.agent, ctx.user.id, projectId);
       const agentDisplayName = resolvePublicAgentDisplayName({
@@ -253,21 +254,31 @@ export async function GET(request: NextRequest) {
         createdAt: comment.createdAt.toISOString(),
       };
     });
-    const relatedTasks = await Promise.all(relations.map(async (relation) => {
-      const outgoing = relation.sourceTaskId === resolvedTask.id;
-      const relatedTask = outgoing
-        ? relation.targetTask
-        : relation.sourceTask;
+    const [[mappedTask], relatedTasks, refreshedPullRequests, agentActivities, reusedKeyCollisions, skillContext] = await Promise.all([
+      nameMovedTicketKeys(ctx.user.id, [baseMappedTask]),
+      Promise.all(relations.map(async (relation) => {
+        const outgoing = relation.sourceTaskId === resolvedTask.id;
+        const relatedTask = outgoing
+          ? relation.targetTask
+          : relation.sourceTask;
 
-      return {
-        ...await mapRelatedTaskContext(relatedTask, ctx.user.id, relatedTaskAccess),
-        relationType: relation.relationType,
-        direction: outgoing ? 'outgoing' : 'incoming',
-      };
-    }));
-    const pullRequests = (
-      await refreshTaskPullRequests(task.id, task.pullRequests)
-    ).map((pullRequest) => {
+        return {
+          ...await mapRelatedTaskContext(relatedTask, ctx.user.id, relatedTaskAccess),
+          relationType: relation.relationType,
+          direction: outgoing ? 'outgoing' : 'incoming',
+        };
+      })),
+      refreshTaskPullRequests(task.id, task.pullRequests),
+      loadTaskAgentActivities(
+        { id: resolvedTask.id, projectId },
+        ctx.user.id,
+        relatedTaskAccess,
+        true,
+      ),
+      typeof findReusedKeyCollisions === 'function' && (rawTicketNumber || uniqueIndex != null) ? findReusedKeyCollisions(ctx.user, [task], { ticketNumbers: rawTicketNumber ? [rawTicketNumber] : undefined, uniqueIndex, projectId: requestedProjectId }, ctx.agentId, undefined, ctx.teamScope) : Promise.resolve([]),
+      getMcpSkillContext(ctx, projectId, [baseMappedTask.title, baseMappedTask.description, ...comments.map(comment => comment.text)]),
+    ]);
+    const pullRequests = refreshedPullRequests.map((pullRequest) => {
       const lifecycle = pullRequest.lifecycle as PullRequestLifecycle;
       const checkState = pullRequest.checkState as PullRequestCheckState;
       return {
@@ -296,15 +307,6 @@ export async function GET(request: NextRequest) {
         ...legacyPullRequestUrls,
       ]),
     ];
-    const agentActivities = await loadTaskAgentActivities(
-      { id: resolvedTask.id, projectId },
-      ctx.user.id,
-      relatedTaskAccess,
-      true,
-    );
-
-    const reusedKeyCollisions = typeof findReusedKeyCollisions === 'function' && (rawTicketNumber || uniqueIndex != null) ? await findReusedKeyCollisions(ctx.user, [task], { ticketNumbers: rawTicketNumber ? [rawTicketNumber] : undefined, uniqueIndex, projectId: requestedProjectId }, ctx.agentId, undefined, ctx.teamScope) : [];
-
     return NextResponse.json({
       success: true,
       ...(reusedKeyCollisions.length ? { reusedKeyCollisions } : {}),
@@ -321,9 +323,7 @@ export async function GET(request: NextRequest) {
         dueDate: mappedTask.dueDate,
         savedContent: mappedTask.savedContent,
       },
-      skill_context: await getMcpSkillContext(ctx, projectId, [
-        mappedTask.title, mappedTask.description, ...comments.map(comment => comment.text),
-      ]),
+      skill_context: skillContext,
       parent: mappedTask.parent_task ?? null,
       subtasks: mappedTask.sub_tasks,
       relatedTasks,

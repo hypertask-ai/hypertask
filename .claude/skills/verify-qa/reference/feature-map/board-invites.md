@@ -3,7 +3,7 @@
 ## Sub-features
 
 - `board-invites` Board invites.
-- `invite-accept` `/invite` (`src/app/invite/page.tsx`) needs `?key=<invite key>`. No key sends a signed-out visitor to `/login`. A key with no invite row sends a signed-out visitor to `/login` with `project`, `key`, `projectId` and `view` kept, so signing in can still join. A signed-in join that returns 200 opens `/project?id=<projectId>`, and keeps `view` when the link has one. A guest demo cookie is not a member: the page does not redeem it, and the visitor stays on the invite sign-in screen instead of `/` and the guest demo. The page stores `inviteKey`, and `project` plus `projectInvite` when those values are present, for 10080 seconds (`src/app/invite/InviteComp.tsx:16-29`).
+- `invite-accept` `/invite` (`src/app/invite/page.tsx`) needs `?key=<invite key>`. No key sends a signed-in visitor to `/` (which opens `/project?id=<id>`) and sends a signed-out visitor to `/login`. A key with no invite row sends a signed-in visitor to `/` (then `/project?id=<id>`) and sends a signed-out visitor to `/login` with `project`, `key`, `projectId` and `view` kept, so signing in can still join. A signed-in join that returns 200 opens `/project?id=<projectId>`, and keeps `view` when the link has one. A guest demo cookie is not a member: the page does not redeem it, and the visitor stays on the invite sign-in screen instead of `/` and the guest demo. A `nookies_user` cookie without a matching signed `ht_session` is signed out: `src/proxy.ts` clears both cookies and sends the visitor to `/login`, and the page never redeems it. The page stores `inviteKey`, and `project` plus `projectInvite` when those values are present, for 10080 seconds (`src/app/invite/InviteComp.tsx:16-29`).
 
 ## How to get to it (user POV)
 
@@ -36,7 +36,6 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 - Routes trusting an id from the request body (`userId`) instead of the login, or skipping the owner/member check on the board (HTPR-7176 for resend).
 - Resend on an address with no pending invite answers 500 (no invite to resend); not a regression.
 - A signed-in join that does not return 200 leaves the login screen up. This page does not show its own error.
-- The `board-invites` step in `.claude/skills/verify-qa/scripts/feature-map-drive.mjs` still asserts the old landing (`/` then `/demo`) and needs the `/login` landing next; every feature page names that script, so editing it inside a fix drags six unrelated areas into the pull request verifier.
 - A head-verifier journey may land on `/login`: `src/app/login/page.tsx` mounts `src/components/analytics/StoreUTM.tsx` for UTM attribution only. It no longer asks `api.ipify.org` or `api.ipapi.com` for the visitor's IP, so a signed-out journey to `/login` keeps its requests on the app origin (HTPR-9534). Any new third-party call on a page a journey visits fails the verifier's `offOrigin` check; only `cdn.usefathom.com` is quiet in `noteForeign`.
 
 ### What proof to collect

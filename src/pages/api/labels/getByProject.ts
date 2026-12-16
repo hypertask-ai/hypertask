@@ -51,27 +51,15 @@ async function handler(
           id: "desc",
         },
       },
-      _count: {
-        select: {
-          task: {
-            where: {
-              task: {
-                status: "Normal",
-                project: access,
-              },
-            },
-          },
-        },
-      },
     },
     orderBy:{
       value:"asc"
-    }
+    },
   });
   return res.status(200).json(labels.map((label) => ({
     ...label,
     _count: {
-      ...label._count,
+      task: label.task.filter(({ task }) => task.status === "Normal").length,
       archived: label.task.filter(({ task }) => task.status === "Archive").length,
     },
   })));

@@ -3,6 +3,7 @@ import { getInboxAccessibleProjectIds } from "@/utils/controllers/notifications/
 
 export default async function getUserDrafts(userId: number) {
   const [drafts, projectIds] = await Promise.all([prisma.drafts.findMany({
+    relationLoadStrategy: "join",
     where: { userId, type: "Comment", content: { notIn: ["", "<p></p>"] } },
     orderBy: { updatedAt: "desc" },
     include: {

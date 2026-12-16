@@ -33,12 +33,12 @@ const getMyTasks = async (
 ) => {
   try {
     let snoozeEnabled = false;
-    const { json: projects } = await getAllMinimal(
-      userId,
-      "Calendar",
-      includeViewMetadata,
-    );
-    const projectIds = projects.map((project) => project.id);
+    const metadataProjects = includeViewMetadata
+      ? (await getAllMinimal(userId, "Calendar", true)).json
+      : null;
+    const projectIds = metadataProjects
+      ? metadataProjects.map((project) => project.id)
+      : (await getAllMinimal(userId, "IdsAndTitles")).json.map((project) => project.id);
     if (projectIds.length === 0) {
       return {
         sections: [],
@@ -66,6 +66,7 @@ const getMyTasks = async (
       effectiveMyTasksScopes(scopes),
     );
     const tasks = await prisma.task.findMany({
+      relationLoadStrategy: "join",
       where: {
         AND: [
           {
@@ -141,22 +142,16 @@ const getMyTasks = async (
     if (snoozeEnabled) {
       const hideActiveSnoozes = options.showSnoozed !== true;
       if (hideActiveSnoozes) {
-        const hidden = await prisma.assignees.findMany({
-          where: {
-            userId,
-            agentId: null,
-            snoozeUntil: { gt: now },
-            task: {
-              projectId: { in: projectIds },
-              deletedAt: null,
-              status: "Normal",
-              OR: scopeOr,
-            },
-          },
-          select: { snoozeUntil: true },
-        });
         nearestSnoozeUntil = nearestFutureSnoozeUntil(
-          hidden.map((row) => row.snoozeUntil),
+          tasks.flatMap((task) =>
+            (task.assignees ?? [])
+              .filter(
+                (row) =>
+                  row.userId === userId &&
+                  (row.agentId === null || row.agentId === undefined),
+              )
+              .map((row) => row.snoozeUntil),
+          ),
           now,
         );
         for (let index = tasks.length - 1; index >= 0; index -= 1) {
@@ -206,8 +201,8 @@ const getMyTasks = async (
     const grouped = groupMyTasksByBoard(
       tasksWithSections as unknown as MyTasksBoardTask[],
     );
-    const boards: MyTasksBoardMetadata[] = includeViewMetadata
-      ? projects.map((project) => {
+    const boards: MyTasksBoardMetadata[] = metadataProjects
+      ? metadataProjects.map((project) => {
           const memberMap = new Map<
             number,
             { id: number; displayName: string; photoURL: string | null }

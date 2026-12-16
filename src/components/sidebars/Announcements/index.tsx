@@ -13,7 +13,11 @@ import {
 } from "@/models/Announcements/model";
 import { useAnnouncementMute } from "@/hooks/General/useGetUserPreferences";
 import { prefixUseGetAnnouncements } from "@/hooks/MultiPages/Sidebar/useGetAnnouncements";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9064_LATEST_UPDATES_WEEK_FLAG } from "@/lib/flags/definitions/htpr-9064-latest-updates-week";
+import { digestRunLabel, latestUpdatesDayGroups } from "@/lib/rocketDigest/panel";
+import { getJson } from "@/lib/httpClient";
 
 
 const YOUTUBE_URL = "https://www.youtube.com/@hypertasks";
@@ -106,6 +110,7 @@ export const AnnouncementPosts = ({
 }) => {
   const [currentUser] = useRecoilState(currentUserAtom);
   const queryClient = useQueryClient();
+  const weekOfUpdates = useFlag(HTPR_9064_LATEST_UPDATES_WEEK_FLAG);
 
   useEffect(() => {
     const markAllAsRead = async () => {
@@ -126,17 +131,42 @@ export const AnnouncementPosts = ({
     markAllAsRead();
   }, [allPosts?.length, currentUser, queryClient]);
 
-  return (
-    <div className="flex flex-col">
-      {allPosts?.map((post, index) => (
+  const rows: React.ReactNode[] = [];
+  if (weekOfUpdates) {
+    const datedNotes = (allPosts ?? []).map((post) => ({
+      post,
+      createdAt: post.announcement.createdAt,
+    }));
+    for (const group of latestUpdatesDayGroups(datedNotes, new Date())) {
+      rows.push(
+        <div key={`announcement-day-${group.key}`}>
+          <p className="sticky top-0 bg-sidebar pb-1 pt-3 text-micro uppercase tracking-wider text-text-light-gray">
+            {group.label}
+          </p>
+          {group.posts.map((entry) => (
+            <SinglePost
+              post={entry.post}
+              dateISO={entry.createdAt}
+              key={`announcement-sidebar-post-${entry.post.announcementId}`}
+              toggleSidebar={toggleSidebar}
+            />
+          ))}
+        </div>,
+      );
+    }
+  } else {
+    for (const post of allPosts ?? []) {
+      rows.push(
         <SinglePost
           post={post}
-          key={`announcement-sidebar-post-${index}`}
+          key={`announcement-sidebar-post-${post.announcementId}`}
           toggleSidebar={toggleSidebar}
-        />
-      ))}
-    </div>
-  );
+        />,
+      );
+    }
+  }
+
+  return <div className="flex flex-col">{rows}</div>;
 };
 
 const youtubeThumbnail = (slides?: ISlideAnnouncement[]) =>
@@ -163,8 +193,9 @@ const VideoThumbnail = ({ src }: { src: string }) => (
 
 const SinglePost: React.FC<{
   post: IAnnouncement;
+  dateISO?: string;
   toggleSidebar?: () => void;
-}> = ({ post, toggleSidebar }) => {
+}> = ({ post, dateISO, toggleSidebar }) => {
   const [, setShowAnnouncmentSlide] = useRecoilState(announcementSlideAtom);
   const { title, content, blogURL } = post.announcement.body;
   const level = resolveLevel(post.announcement.body);
@@ -180,13 +211,13 @@ const SinglePost: React.FC<{
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           {!post.readAt && (
-            <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#51A4F1]" />
+            <span className="h-[7px] w-[7px] shrink-0 rounded-full [.ht-square-corners_&]:rounded-[4px] bg-hypertasks-header-blue" />
           )}
           <span className="text-content font-semibold text-white-black">
             {title}
           </span>
           <span className="ml-auto shrink-0 text-micro text-text-light-gray">
-            {shortDate(post.createdAt)}
+            {shortDate(dateISO ?? post.createdAt)}
           </span>
         </div>
         {content && (
@@ -227,8 +258,28 @@ const SinglePost: React.FC<{
   );
 };
 
+const useLastDigestRun = (enabled: boolean) =>
+  useQuery<{ lastRunAt: string | null }>({
+    queryKey: ["announcements-last-digest-run"],
+    queryFn: () => getJson<{ lastRunAt: string | null }>("/api/users/announcements/getLastDigestRun"),
+    enabled,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+
+const LastDigestRunLine = () => {
+  const weekOfUpdates = useFlag(HTPR_9064_LATEST_UPDATES_WEEK_FLAG);
+  const { data: lastRun } = useLastDigestRun(weekOfUpdates);
+  return weekOfUpdates && lastRun ? (
+    <p className="mb-3 text-micro text-text-light-gray">
+      {digestRunLabel(lastRun.lastRunAt, new Date())}
+    </p>
+  ) : null;
+};
+
 const ChannelsFooter = () => (
   <div className="border-t border-border xs:px-3 sm:px-6 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+    <LastDigestRunLine />
     <p className="mb-2 text-micro uppercase tracking-wider text-text-light-gray">
       Follow along
     </p>

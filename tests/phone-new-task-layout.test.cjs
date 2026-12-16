@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { load, source } = require("./helpers/flag-files.cjs");
+const { load } = require("./helpers/flag-files.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
@@ -25,30 +25,15 @@ const sheetRule = (selector) => {
   return globals.slice(start, globals.indexOf("}", start) + 1);
 };
 
-test("phone new task layout is an owner and QA improvement flag", () => {
-  const definition = load(
-    "src/lib/flags/definitions/htpr-8029-phone-new-task-layout.ts",
-  ).default;
-  assert.equal(definition.key, "htpr-8029-phone-new-task-layout");
-  assert.equal(definition.kind, "improvement");
-  assert.equal(definition.defaultMode, "OWNER_AND_QA");
-  assert.match(
-    source(),
-    /HTPR_8029_PHONE_NEW_TASK_LAYOUT_FLAG\s*=\s*"htpr-8029-phone-new-task-layout"/,
-  );
-});
-
-test("flag off leaves the phone sheet markers off, including on desktop", () => {
-  assert.match(modal, /useFlag\(HTPR_8029_PHONE_NEW_TASK_LAYOUT_FLAG\)/);
+test("the phone sheet markers switch on for the phone layout only", () => {
   assert.match(
     modal,
-    /data-phone-new-task-sheet=\{Boolean\(isMobile\) && phoneNewTaskLayout \? "on" : undefined\}/,
+    /data-phone-new-task-sheet=\{Boolean\(isMobile\) \? "on" : undefined\}/,
   );
   assert.doesNotMatch(modal, /["'`]phone-new-task-sheet["'`]/);
-  assert.match(description, /useFlag\(HTPR_8029_PHONE_NEW_TASK_LAYOUT_FLAG\)/);
   assert.match(
     description,
-    /data-phone-new-task-card=\{Boolean\(_mbl\) && phoneNewTaskLayout \? "on" : undefined\}/,
+    /data-phone-new-task-card=\{Boolean\(_mbl\) \? "on" : undefined\}/,
   );
 });
 
@@ -57,7 +42,7 @@ test("the phone sheet pads below the status bar, with a floor when the inset is 
     globals,
     /#createTaskModal\[data-phone-new-task-sheet\] #body \{[^}]*padding-top:\s*max\(env\(safe-area-inset-top\),\s*28px\)/,
   );
-  assert.match(modal, /useMobileVisualViewport\(Boolean\(isMobile\) && phoneNewTaskLayout\)/);
+  assert.match(modal, /useMobileVisualViewport\(Boolean\(isMobile\)\)/);
   assert.match(modal, /phoneNewTaskViewportOffsets\(viewport\)/);
 });
 
@@ -81,7 +66,7 @@ test("the dictation row stays inside the text card and docks above the keyboard"
   assert.match(dialog, /bottom:\s*var\(--phone-new-task-keyboard,\s*0px\)/);
   assert.match(
     modal,
-    /data-phone-new-task-keyboard=\{Boolean\(isMobile\) && phoneNewTaskLayout && keyboardOpen \? "on" : undefined\}/,
+    /data-phone-new-task-keyboard=\{Boolean\(isMobile\) && keyboardOpen \? "on" : undefined\}/,
   );
 });
 
