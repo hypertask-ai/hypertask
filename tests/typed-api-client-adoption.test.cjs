@@ -32,6 +32,7 @@ function harness(name, options = {}) {
   const mocks = {
     axios: { default: { isAxiosError: (error) => Boolean(error?.response), get: (...args) => respond("old", ...args), patch: (...args) => respond("patch", ...args), delete: (...args) => respond("delete", ...args) } },
     react,
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/api/typedClient": { listSkills: (...args) => respond("typed-skills", ...args), getBoardMemory: (...args) => respond("typed-memory", ...args) },
     "@/lib/constants/APIRouteConstants": { boardMemoryRoute: "/api/ai/project/memory" },
     "@tanstack/react-query": {

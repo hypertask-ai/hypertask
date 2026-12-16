@@ -16,6 +16,10 @@ import {
   slugifySkill,
 } from "@/app/api/ai/_lib/skillMarkdown";
 import prisma from "@/lib/prisma";
+import {
+  builtInBoardSkillsEnabled,
+  visibleBuiltInBoardSkills,
+} from "@/lib/ai/builtinBoardSkills";
 import { HTPR_7663_SCOPED_AGENT_SKILLS_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 
@@ -71,7 +75,14 @@ export async function GET(request: NextRequest) {
       orderBy: [{ name: "asc" }, { id: "asc" }],
     });
     const [, skills] = await Promise.all([accessPromise, skillsPromise]);
-    return NextResponse.json({ success: true, skills: skills.map(skill => ({ ...skill, status: skill.enabled ? "enabled" : "disabled" })), total: skills.length });
+    const visible = [
+      ...skills,
+      ...visibleBuiltInBoardSkills(
+        skills.map(skill => skill.slug),
+        await builtInBoardSkillsEnabled(userId)
+      ),
+    ];
+    return NextResponse.json({ success: true, skills: visible.map(skill => ({ ...skill, status: skill.enabled ? "enabled" : "disabled" })), total: visible.length });
   } catch (error) {
     const refusal = refusalOf(error);
     if (refusal) return refusalResponse(refusal);
