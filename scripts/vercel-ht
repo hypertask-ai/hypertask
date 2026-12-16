@@ -99,8 +99,8 @@ async function main() {
   const summary = {
     id: deploymentId,
     state: meta.readyState ?? meta.state ?? "",
-    errorCode: meta.errorCode ?? "",
-    errorMessage: meta.errorMessage ?? "",
+    errorCode: redact(meta.errorCode ?? ""),
+    errorMessage: redact(meta.errorMessage ?? ""),
     createdAt: meta.createdAt ?? null,
     sha: meta.meta?.githubCommitSha ?? "",
   };
@@ -120,7 +120,7 @@ async function main() {
     return;
   }
   console.log(`deployment ${summary.id} state ${summary.state}${summary.sha ? ` sha ${summary.sha}` : ""}`);
-  if (summary.errorCode || summary.errorMessage) console.log(`error ${redact(summary.errorCode)} ${redact(summary.errorMessage)}`.trim());
+  if (summary.errorCode || summary.errorMessage) console.log(`error ${summary.errorCode} ${summary.errorMessage}`.trim());
   for (const line of lines) console.log(`${line.time} ${line.type} ${line.text}`);
 }
 

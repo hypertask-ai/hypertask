@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
-const { readFileSync, statSync } = require("node:fs");
+const { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } = require("node:fs");
 const { spawnSync } = require("node:child_process");
+const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 
@@ -38,4 +39,36 @@ test("inspect --logs dry-run plans only read-only GET requests", () => {
   const source = readFileSync(script, "utf8");
   assert.match(source, /method: "GET"/);
   assert.doesNotMatch(source, /method:\s*"(POST|PATCH|PUT|DELETE)"/);
+});
+
+test("inspect --json redacts credentials in deployment error fields", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "vercel-ht-test-"));
+  const preload = path.join(dir, "fetch-stub.cjs");
+  writeFileSync(
+    preload,
+    `globalThis.fetch = async () => ({
+      status: 200,
+      json: async () => ({
+        readyState: "ERROR",
+        errorCode: "DEPLOYMENT_FAILED",
+        errorMessage: ["failed fetching https://", "user", ":", "pass", "@example.com/build?", "token", "=", "abc123 ", "token", "=", "supersecret"].join(""),
+        createdAt: 1700000000000,
+        meta: { githubCommitSha: "deadbeef" },
+      }),
+    });`,
+  );
+  try {
+    const result = spawnSync(process.execPath, ["-r", preload, script, "inspect", "dpl_test123", "--json"], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 15000,
+      env: { PATH: process.env.PATH, HOME: process.env.HOME, VERCEL_TOKEN: "test-token", VERCEL_TEAM_ID: "test-team" },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const output = JSON.parse(result.stdout);
+    assert.equal(output.deployment.errorMessage, "failed fetching <url-with-credentials> token=<redacted>");
+    assert.doesNotMatch(result.stdout, /user:pass|abc123|supersecret/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
