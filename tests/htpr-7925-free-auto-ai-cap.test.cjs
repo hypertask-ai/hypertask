@@ -14,7 +14,7 @@ const FLAG_OWNER_TEAMS = new Set(["flag-team", "byok-team", "comped-pro-team", "
 const SAVED_PLANS = { "byok-team": "BYOK", "comped-pro-team": "Pro", "guest-team": "BYOK" };
 const stubs = {
   "@/lib/redis": { getRedis: async () => currentRedis },
-  "@/lib/flags": stubFlags({ "htpr-7692-allowance-drift-check": false }),
+  "@/lib/flags": stubFlags({}),
   "@/lib/prisma": {
     default: {
       team: {

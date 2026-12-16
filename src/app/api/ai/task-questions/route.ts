@@ -8,7 +8,6 @@ import { getAiDefaultModelContext, resolveAutomaticAiModel , getTeamGatewayApiKe
 import { reportError } from "@/lib/errors/reportError";
 import { cachedInstructionsForUser } from "@/app/api/ai/_lib/promptCache";
 import { renderPrompt } from "@/lib/ai/prompts/registry";
-import { HTPR_7979_ACTION_CHIPS_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { generateText, NoObjectGeneratedError, NoOutputGeneratedError, Output } from "ai";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -70,9 +69,6 @@ type TaskComment = {
 
 export async function POST(request: NextRequest) {
   const flagViewer = await getCurrentUserFromCookies();
-  if (flagViewer?.id && await isFeatureEnabled(HTPR_7979_ACTION_CHIPS_FLAG, flagViewer.id)) {
-    return withAgentScopeRequest(request, () => taskQuestions(request, true));
-  }
   return withAgentScopeRequest(request, () => taskQuestions(request, false));
 }
 

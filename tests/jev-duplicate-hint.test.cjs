@@ -88,8 +88,6 @@ function writerRun({ candidates = [candidate] } = {}) {
     hintCalls,
     prepare: async () => {
       const { taskWriterRequestSchema, prepareTaskWriterRun } = loadModule("src/app/api/ai/_lib/taskWriterRun.ts", {
-        "@/lib/flags/keys": { HTPR_7472_TASK_TEMPLATES_FLAG: "htpr-7472-task-templates" },
-        "@/lib/flags": stubFlags({ "htpr-7472-task-templates": false }),
         "@/lib/ai/prompts/registry": load(path.join(root, "src/lib/ai/prompts/registry.ts")),
         "@/app/api/ai/_lib/promptCache": { cachedInstructionsForUser: async (_userId, { fixed, suffix }) => fixed + suffix },
         "@/lib/prisma": { __esModule: true, default: {

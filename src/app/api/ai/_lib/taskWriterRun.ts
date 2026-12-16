@@ -1,5 +1,4 @@
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
-import { HTPR_7472_TASK_TEMPLATES_FLAG } from "@/lib/flags/keys";
 import { taskWriterDateContext, taskWriterDueDateInstructions } from "@/lib/ai/taskWriterDueDate";
 import type { TaskWriterCustomFieldDefinition } from "@/lib/ai/taskWriterCustomFields";
 import { taskWriteAccessWhere , projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -39,7 +38,6 @@ import {
 import { resolveSkills } from "@/app/api/ai/_lib/skills";
 import { getProjectTeamProviderContext } from "@/app/api/ai/_lib/providerGate";
 import { isAiFeatureEnabled } from "@/lib/systemModelLadder";
-import { isFeatureEnabled } from "@/lib/flags";
 import type { JevDuplicateDraft } from "@/lib/ai/jevDuplicateCheck";
 import { renderPrompt } from "@/lib/ai/prompts/registry";
 import { doneColumnTitles } from "@/lib/doneColumns";
@@ -232,8 +230,7 @@ export async function prepareTaskWriterRun(
   };
   const loadBoardFormat = async () => {
     const enabled = body.aiMode === "AiTaskWriter";
-    const taskTemplatesEnabled = body.aiMode === "AiTaskWriter" &&
-      await isFeatureEnabled(HTPR_7472_TASK_TEMPLATES_FLAG, userId);
+    const taskTemplatesEnabled = false;
     const [customInstructions, customFieldDefinitions] = await Promise.all([
       (enabled || taskTemplatesEnabled) && !body.customInstructions.trim()
         ? import("@/app/api/ai/_lib/customInstructions").then((mod) => mod.loadCustomInstructionText(body.projectId))

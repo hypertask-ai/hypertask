@@ -1,6 +1,5 @@
 import { PlanLimitRefusal } from "@/lib/planLimitsClient";
 import { escapeHtml } from "@/utils/helperFunctions/escapeHtml";
-import { HTPR_6556_MOBILE_DESCRIPTION_FIRST_FLAG } from "@/lib/flags/keys";
 import { creationScreenshotAttachments, guaranteeCreationScreenshots } from "@/lib/media/inlineAgentImages";
 import { hostedScreenshotFiles } from "@/lib/media/hostedScreenshotFiles";
 import { useRecoilValue, useSetRecoilState , useRecoilState } from "@/lib/state";
@@ -81,7 +80,6 @@ import {
   getTaskCreatePerformanceTraceScope,
   type TaskCreateTraceScope,
 } from "@/lib/analytics/productPerformance";
-import { useFlag } from "@/hooks/useFlag";
 import {
   createTaskUploadCount,
   discardUnboundCreateTaskUploads,
@@ -93,9 +91,6 @@ const attachmentButtonId = "create-task-modal-attachmentUpload";
 const TiptapCreateTaskModal = () => {
   const isMbl = useContext(MobileViewContext);
   const isApple = useDeviceContext();
-  const descriptionFirstEnabled = useFlag(
-    HTPR_6556_MOBILE_DESCRIPTION_FIRST_FLAG,
-  );
   const createSubmissionRef = useRef(false);
   const appliedRawWriterPromptsRef = useRef(new Set<string>());
   const {
@@ -1226,7 +1221,7 @@ const TiptapCreateTaskModal = () => {
                     onDrop={onDropHandler}
                     className={cn(
                       "max-h-[60svh] scrollbar-none max-w-full cursor-text pt-2 overflow-y-auto overflow-x-hidden [&_.ProseMirror]:[overflow-wrap:anywhere]",
-                      isMbl && descriptionFirstEnabled ? "min-h-[42svh]" : "min-h-[80px]",
+                      "min-h-[80px]",
                     )}
                     editor={editor}
                   />

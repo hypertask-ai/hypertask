@@ -11,12 +11,10 @@ import HTCButton from "../../TaskDetail/TaskOptions/HTCButton";
 import { IAgent, IProject, ITask, IUser } from "@/models/model";
 import { useFlag } from "@/hooks/useFlag";
 import { cn } from "@/utils/undoActions/helperFuncs";
-import { HTPR_7339_AGENT_PULSE_DOT_FLAG } from "@/lib/flags/definitions/htpr-7339-agent-pulse-dot";
 import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
 import { stackFaces, useCardAgentStatus, type CardAgentStatus } from "@/lib/agentStatus/cardStatus";
 import AgentStatusDot from "@/lib/agentStatus/AgentStatusDot";
-import { agentStatusDotMode, type AgentStatusDotMode } from "@/lib/agentStatus/dot";
-import { useMinuteClock } from "@/lib/agentStatus/minuteClock";
+import { type AgentStatusDotMode } from "@/lib/agentStatus/dot";
 import type { AgentStep } from "@/lib/agentStatus/chip";
 
 const AGENT_STEP_DOT: Partial<Record<AgentStep, string>> = {
@@ -86,20 +84,16 @@ const TaskTopRow: React.FC<ITaskTopRow> = ({
   const isMbl = useContext(MobileViewContext);
 
   const htcButtonCallback = () => updateTaskFocus(task);
-  const agentPulseDot = useFlag(HTPR_7339_AGENT_PULSE_DOT_FLAG);
   const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
   const agentStatus = useCardAgentStatus(task, project);
-  const agentMinute = useMinuteClock(Boolean(task.agentStatus));
-  const agentDotMode = agentPulseDot && agentStatus && task.agentStatus
-    ? agentStatusDotMode(task.agentStatus.at, agentStatus.step, agentMinute)
-    : null;
+  const agentDotMode = null;
   const faces = stackFaces(assignees, agentAssignees, agentStatus?.agentName);
   const unread = notifications?.length > 0 && notifications[0]?.seen === false;
   const stackAvatars: React.ReactNode[] = [];
   const stackFace = (key: string, status: CardAgentStatus | null, avatar: React.ReactNode) => (
     <span key={key} className={cn("relative flex shrink-0", stackAvatars.length > 0 && "ml-[-8px]")}>
       {avatar}
-      {status ? <AgentDot pulse={agentPulseDot} mode={agentDotMode} step={status.step} /> : null}
+      {status ? <AgentDot pulse={false} mode={agentDotMode} step={status.step} /> : null}
     </span>
   );
   for (const assignee of faces.users) {
@@ -112,12 +106,6 @@ const TaskTopRow: React.FC<ITaskTopRow> = ({
     stackAvatars.push(stackFace(`agent-${agent.id}`, status,
       <UserAvatar agentId={agent.id} alt={status ? status.text : `Assigned agent: ${agent.displayName}`}
         name={agent.displayName} photoURL={agent.photoURL} size={20} title={status ? status.text : agent.displayName} />)
-    );
-  }
-  const statusAgentAssigned = faces.agents.some((agent) => agent.displayName === agentStatus?.agentName);
-  if (agentPulseDot && agentStatus && agentDotMode && !statusAgentAssigned) {
-    stackAvatars.push(stackFace("agent-status", agentStatus,
-      <UserAvatar alt={agentStatus.text} name={agentStatus.agentName} size={20} title={agentStatus.text} />)
     );
   }
 

@@ -8,7 +8,6 @@ const boards = [
 
 test('HTPR-8829 Ctrl+J keeps + menu, mic and text Send in the box, pickers below, no shortcut row', async (t) => {
   await withPalette(t, { tab: 'compose', boards, url: '/my-tasks', previousBoard: 'project-7' }, async ({ flags, rerender, input }) => {
-    flags['htpr-8260-ctrlj-composer-keys'] = true;
     await rerender();
     const writer = document.querySelector('[data-compose-task-writer]');
     const row = writer.querySelector('[data-compose-plus-row]');
