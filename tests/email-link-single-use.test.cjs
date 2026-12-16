@@ -45,7 +45,7 @@ function loadTs(relativePath, aliases = {}) {
 }
 
 const legacySignInEmail = loadTs('src/lib/email/signInEmail.ts', {
-  '@/lib/flags': { isFeatureEnabled: async () => false },
+  '@/lib/flags': stubFlags({ 'htpr-9069-email-layout': false }),
   '@/lib/flags/keys': { HTPR_9069_EMAIL_LAYOUT_FLAG: 'htpr-9069-email-layout' },
   '@/utils/htmlEscape': loadTs('src/utils/htmlEscape.ts'),
 })
