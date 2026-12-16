@@ -99,6 +99,7 @@ export async function GET(request: NextRequest) {
   return handleRelatedTasksGet(request, ctx, {
     taskId: task.id,
     limit: limitParam === null ? null : Number(limitParam),
+    resolvedTaskId: true,
   })
 
   })(request)

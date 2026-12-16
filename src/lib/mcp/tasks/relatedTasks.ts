@@ -20,6 +20,7 @@ const MAX_QUERY_LENGTH = 2000
 export type RelatedTasksGetInput = {
   taskId: number | null
   limit: number | null
+  resolvedTaskId?: boolean
 }
 
 export type RelatedTasksDependencies = {
@@ -36,6 +37,14 @@ type RelatedTask = {
 
 function errorResponse(error: string, status: number) {
   return NextResponse.json({ success: false, error }, { status })
+}
+
+const startQuery = <T,>(query: PromiseLike<T>): Promise<T> => {
+  const started = new Promise<T>((resolve, reject) => {
+    query.then(resolve, reject)
+  })
+  started.catch(() => {})
+  return started
 }
 
 function normalizeLimit(limit: number | null | undefined) {
@@ -57,7 +66,7 @@ async function getAccessibleProjectIds(ctx: McpAuthContext) {
 }
 
 async function scopeRelatedRows(ctx: McpAuthContext, rows: TurbopufferTaskRow[]) {
-  if (!ctx.agentId) return rows;
+  if (!ctx.agentId || rows.length === 0) return rows;
   const tasks = await prisma.task.findMany({
     where: {
       id: { in: rows.map(row => Number(row.id)) },
@@ -104,15 +113,19 @@ export async function handleRelatedTasksGet(
   }
 
   try {
-    const resolved = await findTaskByIdentifier(
-      ctx.user,
-      { task_id: input.taskId },
-      ctx.agentId, undefined, ctx.teamScope
-    )
+    const resolved = input.resolvedTaskId
+      ? { id: input.taskId }
+      : await findTaskByIdentifier(
+        ctx.user,
+        { task_id: input.taskId },
+        ctx.agentId, undefined, ctx.teamScope
+      )
     if (!resolved) {
       return errorResponse('Task not found or access denied', 404)
     }
+    const resolvedId = resolved.id
 
+    const accessibleProjectIdsPromise = startQuery(getAccessibleProjectIds(ctx))
     const task = await prisma.task.findFirst({
       where: { id: resolved.id, ...(ctx.agentId || ctx.teamScope != null ? { project: getProjectWhere(ctx.user.id, ctx.agentId, ctx.teamScope) } : {}) },
       select: {
@@ -121,12 +134,13 @@ export async function handleRelatedTasksGet(
           select: { content: true },
         },
       },
+      relationLoadStrategy: 'join',
     })
     if (!task) {
       return errorResponse('Task not found or access denied', 404)
     }
 
-    const accessibleProjectIds = await getAccessibleProjectIds(ctx)
+    const accessibleProjectIds = await accessibleProjectIdsPromise
     if (accessibleProjectIds.length === 0) {
       return NextResponse.json({ success: true, related: [] })
     }
@@ -146,7 +160,7 @@ export async function handleRelatedTasksGet(
       keywordOnly: false,
     })
     const related = (await scopeRelatedRows(ctx, rows))
-      .filter((row) => row.id !== String(resolved.id))
+      .filter((row) => row.id !== String(resolvedId))
       .slice(0, limit)
       .map(mapRelatedTask)
 
