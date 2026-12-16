@@ -8,9 +8,15 @@ import { broadcastTaskChange } from '@/lib/realtime/server'
 import { aiFeedbackSchema, feedbackFingerprint, repeatJoinKey, repeatNoteShape, scrubFeedbackText, scrubFeedbackNote, automaticFeedbackSchema, type AiFeedbackInput, type AutomaticFeedbackInput } from './input'
 import { reserveFeedbackAttempt, reserveFeedbackQuota } from './rateLimit'
 import { filedRecently, quietFixableReports, quietInputRefusal } from './callerFixable'
+import { HTPR_9367_FEEDBACK_REOPEN_FRICTION_FLAG } from '@/lib/flags/definitions/htpr-9367-feedback-reopen-friction'
 
 const PROJECT_ID = 12057
 const SECTION_ID = 34534
+const REOPEN_SECTION_ID = 4389
+const REOPEN_SECTION_TITLE = 'Backlog'
+const FRICTION_LABEL = 'agent-friction'
+const FRICTION_KINDS = new Set(['friction', 'missing', 'idea'])
+const MAX_ERROR_DETAIL = 160
 const MAX_REPORTERS = 10
 
 export class AiFeedbackError extends Error {
@@ -21,6 +27,19 @@ export class AiFeedbackError extends Error {
 
 function reporterLine(label: string, values: string[]): string {
   return `<p>${label}: ${values.map(escapeHtml).join(', ')}</p>`
+}
+
+async function ensureLabel(value: string): Promise<string> {
+  let label = await prisma.label.findFirst({ where: { projectId: PROJECT_ID, value }, select: { id: true } })
+  if (!label) {
+    try {
+      label = await prisma.label.create({ data: { projectId: PROJECT_ID, value }, select: { id: true } })
+    } catch (error) {
+      label = await prisma.label.findFirst({ where: { projectId: PROJECT_ID, value }, select: { id: true } })
+      if (!label) throw error
+    }
+  }
+  return label.id
 }
 
 function reportingNames(content: string, label: string, value?: string): string[] {
@@ -44,22 +63,28 @@ function tallyComment(content: string, marker: string, count: number, displayNam
 
 export type StoredNote = { kind?: string; note?: string }
 
-function description(input: AutomaticFeedbackInput, fingerprint: string, displayName?: string, stored?: StoredNote) {
+function unstoredFreeText(input: AutomaticFeedbackInput, stored?: StoredNote, errorDetail?: string): string {
+  return (input.error !== undefined && !errorDetail) || (input.note !== undefined && !stored?.note)
+    ? '<p>Free text was supplied and not stored, for privacy.</p>'
+    : ''
+}
+
+function description(input: AutomaticFeedbackInput, fingerprint: string, displayName?: string, stored?: StoredNote, errorDetail?: string) {
   const rows = [
     ['Surface', input.surface], ['Tool', input.tool], ['HTTP status', input.status],
-    ['Error code', input.errorCode], ['Field', input.field], ['Category', input.category ?? 'other'],
-    ['Kind', stored?.kind],
+    ['Error code', input.errorCode], ['Field', input.field], ['Error', errorDetail],
+    ['Category', input.category ?? 'other'], ['Kind', stored?.kind],
   ].filter(([, value]) => value !== undefined && value !== '')
   return rows.map(([label, value]) => `<p>${label}: ${escapeHtml(String(value))}</p>`).join('') +
     (stored?.note ? `<p>Note: ${escapeHtml(stored.note)}</p>` : '') +
-    (input.error !== undefined || (input.note !== undefined && !stored?.note) ? '<p>Free text was supplied and not stored, for privacy.</p>' : '') +
+    unstoredFreeText(input, stored, errorDetail) +
     `<p>Fingerprint: ai-fb-${fingerprint.slice(0, 12)}</p><p>Last seen: ${new Date().toISOString()}</p>` +
     reporterLine('Reporting display names', displayName ? [displayName] : []) +
     reporterLine('Clients', input.client ? [input.client] : [])
 }
 
 function preservedDiagnostics(content: string): string {
-  const labels = ['Surface', 'Tool', 'HTTP status', 'Error code', 'Field', 'Category', 'Kind', 'Note']
+  const labels = ['Surface', 'Tool', 'HTTP status', 'Error code', 'Field', 'Error', 'Category', 'Kind', 'Note']
   const rows = labels.flatMap((label) => {
     const match = content.match(new RegExp(`<p>${label}: [^<]*</p>`))
     return match ? [match[0]] : []
@@ -184,7 +209,7 @@ function withCommand(note: string, command?: string): string {
   return !command || short.toLowerCase().includes(command.toLowerCase()) ? short : `${short} (${command})`
 }
 
-export function plainFeedback(input: AutomaticFeedbackInput, fingerprint: string, reporter?: { agentName?: string; ownerName?: string; origin?: 'agent' | 'automatic' }, stored?: StoredNote, shape: 'plain' | 'house' = 'plain') {
+export function plainFeedback(input: AutomaticFeedbackInput, fingerprint: string, reporter?: { agentName?: string; ownerName?: string; origin?: 'agent' | 'automatic' }, stored?: StoredNote, shape: 'plain' | 'house' = 'plain', errorDetail?: string) {
   const surface = { mcp: 'MCP', cli: 'CLI', api: 'API', agent: 'agent connection' }[input.surface]
   const call = `An agent's ${surface} call${input.tool && input.tool !== input.surface ? ` to ${input.tool}` : ''}`
   const failureKind = input.category ?? 'other'
@@ -230,12 +255,12 @@ export function plainFeedback(input: AutomaticFeedbackInput, fingerprint: string
         `<p><strong>Who hit it</strong>: ${escapeHtml(who)}.</p>` +
         `<p><strong>Is it a real bug?</strong> ${escapeHtml(reading)}</p>` +
         `<p><strong>What to do</strong>: ${escapeHtml(action)}</p>` +
-        '<h2>Details for engineers</h2>' + description(input, fingerprint, reporter?.ownerName, stored),
+        '<h2>Details for engineers</h2>' + description(input, fingerprint, reporter?.ownerName, stored, errorDetail),
     }
   }
   const kept = (stored?.kind ? `<p>Kind: ${escapeHtml(stored.kind)}</p>` : '') +
     (stored?.note ? `<p>Note: ${escapeHtml(stored.note)}</p>` : '') +
-    (input.error !== undefined || (input.note !== undefined && !stored?.note) ? '<p>Free text was supplied and not stored, for privacy.</p>' : '')
+    unstoredFreeText(input, stored, errorDetail)
   return {
     title,
     description: '<h2>Problem</h2>' +
@@ -263,6 +288,11 @@ export async function fileAiFeedback(raw: unknown, userId?: number, reporter: { 
   if (!await reserveFeedbackAttempt(userId)) throw new AiFeedbackError(429, 'AI feedback hourly attempt limit reached')
   const reporterId = userId ?? Number(process.env.AI_FEEDBACK_AGENT_USER_ID)
   if (!Number.isSafeInteger(reporterId) || reporterId <= 0) return
+  let reopenFrictionEnabled = false
+  try {
+    const { isFeatureEnabled } = await import('@/lib/flags')
+    if (await isFeatureEnabled(HTPR_9367_FEEDBACK_REOPEN_FRICTION_FLAG, userId ?? reporterId)) reopenFrictionEnabled = true
+  } catch {}
   const input: AutomaticFeedbackInput = { ...parsed.data, client: parsed.data.client?.toLowerCase() }
   let plain = false
   let house = false
@@ -274,9 +304,13 @@ export async function fileAiFeedback(raw: unknown, userId?: number, reporter: { 
     }
     joinPullRequestRepeat = true
   } catch {}
-  const noteAllowed = reporter.origin === 'agent' && (input.kind !== undefined || input.note !== undefined) && await agentNoteAllowed(userId)
+  const internalAgent = reporter.origin === 'agent' && (reopenFrictionEnabled || input.kind !== undefined || input.note !== undefined) && await agentNoteAllowed(userId)
+  const noteAllowed = internalAgent && (input.kind !== undefined || input.note !== undefined)
   const stored: StoredNote | undefined = noteAllowed
     ? { kind: input.kind, note: scrubFeedbackNote(input.note ?? '') || undefined }
+    : undefined
+  const errorDetail = reopenFrictionEnabled && internalAgent && input.error !== undefined
+    ? scrubFeedbackText(input.error).slice(0, MAX_ERROR_DETAIL).trim() || undefined
     : undefined
   const fingerprint = feedbackFingerprint(input, stored)
   const marker = `<p>Fingerprint: ai-fb-${fingerprint.slice(0, 12)}</p>`
@@ -373,6 +407,32 @@ export async function fileAiFeedback(raw: unknown, userId?: number, reporter: { 
         if (!await reserveFeedbackQuota(userId, Boolean(existing))) {
           throw new AiFeedbackError(429, 'AI feedback hourly limit reached')
         }
+        let reopened = false
+        const quietFixable = !existing && reporter.origin === 'automatic' ? await quietFixableReports(userId) : false
+        if (!existing && (quietFixable || reopenFrictionEnabled)) {
+          const closedSelect = { id: true, userId: true, ticketNumber: true, uniqueIndex: true, createdAt: true }
+          let closed = await tx.task.findFirst({
+            where: { ...closedWhere, description_: { is: { content: { contains: marker } } } },
+            orderBy: { id: 'desc' }, select: closedSelect,
+          })
+          if (!closed && tx.comment?.findFirst) {
+            const logged = await tx.comment.findFirst({
+              where: { agentId: null, text: { contains: marker }, task: closedWhere },
+              orderBy: { id: 'desc' }, select: { task: { select: closedSelect } },
+            })
+            closed = logged?.task ?? null
+          }
+          if (closed) {
+            if (quietFixable && filedRecently(closed)) {
+              console.info('AI feedback not filed: the same fingerprint was filed in the last day', { fingerprint: `ai-fb-${fingerprint.slice(0, 12)}`, ticket: closed.ticketNumber })
+              return receipt(closed, true, 0, project.uniqueIdentifier)
+            }
+            if (reopenFrictionEnabled) {
+              existing = closed
+              reopened = true
+            }
+          }
+        }
         const actorId = existing?.userId ?? reporterId
         const tallyMarker = `<p>AI feedback tally: ai-fb-${fingerprint.slice(0, 12)}</p>`
         const tallyWhere = existing
@@ -393,7 +453,7 @@ export async function fileAiFeedback(raw: unknown, userId?: number, reporter: { 
         const keptMarker = Boolean(comment?.text.includes(marker))
         const logText = (text: string) => {
           const logged = house
-            ? text + description(input, fingerprint, displayName, stored)
+            ? text + description(input, fingerprint, displayName, stored, errorDetail)
             : text + preservedDiagnostics(comment?.text ?? '')
           return keptMarker && !logged.includes(marker) ? logged + marker : logged
         }
@@ -415,49 +475,36 @@ export async function fileAiFeedback(raw: unknown, userId?: number, reporter: { 
               await tx.comment.update({ where: { id: created.id }, data: { text, summary: null, activity } })
             }
           }
+          if (reopened && tx.task?.update) {
+            await tx.task.update({
+              where: { id: existing.id },
+              data: {
+                sectionId: REOPEN_SECTION_ID,
+                section: REOPEN_SECTION_TITLE,
+                sectionChangedAt: new Date(),
+                updatedAt: new Date(),
+              },
+            })
+          }
           changedTaskId = existing.id
           return receipt(existing, true, count, project.uniqueIdentifier)
         }
-        const quietFixable = reporter.origin === 'automatic' ? await quietFixableReports(userId) : false
-        const closedSelect = { id: true, userId: true, ticketNumber: true, uniqueIndex: true, createdAt: true }
-        let recentlyClosed = quietFixable
-          ? await tx.task.findFirst({
-            where: { ...closedWhere, description_: { is: { content: { contains: marker } } } },
-            orderBy: { id: 'desc' }, select: closedSelect,
-          })
-          : null
-        if (quietFixable && !recentlyClosed && tx.comment?.findFirst) {
-          const logged = await tx.comment.findFirst({
-            where: { agentId: null, text: { contains: marker }, task: closedWhere },
-            orderBy: { id: 'desc' }, select: { task: { select: closedSelect } },
-          })
-          recentlyClosed = logged?.task ?? null
-        }
-        if (filedRecently(recentlyClosed)) {
-          console.info('AI feedback not filed: the same fingerprint was filed in the last day', { fingerprint: `ai-fb-${fingerprint.slice(0, 12)}`, ticket: recentlyClosed.ticketNumber })
-          return receipt(recentlyClosed, true, 0, project.uniqueIdentifier)
-        }
-        let label = await prisma.label.findFirst({ where: { projectId: PROJECT_ID, value: 'ai-feedback' }, select: { id: true } })
-        if (!label) {
-          try {
-            label = await prisma.label.create({ data: { projectId: PROJECT_ID, value: 'ai-feedback' }, select: { id: true } })
-          } catch (error) {
-            label = await prisma.label.findFirst({ where: { projectId: PROJECT_ID, value: 'ai-feedback' }, select: { id: true } })
-            if (!label) throw error
-          }
+        const labelIds = [await ensureLabel('ai-feedback')]
+        if (reopenFrictionEnabled && stored?.kind && FRICTION_KINDS.has(stored.kind)) {
+          labelIds.push(await ensureLabel(FRICTION_LABEL))
         }
         const count = 1
         const readable = plain || stored?.kind ? plainFeedback(input, fingerprint, {
           agentName: scrubFeedbackText(reporter?.agentName ?? '').slice(0, 60) || undefined,
           ownerName: displayName,
           origin: reporter.origin,
-        }, stored, house ? 'house' : 'plain') : undefined
+        }, stored, house ? 'house' : 'plain', errorDetail) : undefined
         const { task } = await createProvisionedTaskCore({
           creationChannel: "agent",
           title: readable?.title ?? `AI feedback: ${input.surface} ${input.tool ?? input.errorCode ?? input.status ?? 'unexpected-result'}`.slice(0, 80),
-          description: (plain ? readable?.description : undefined) ?? description(input, fingerprint, displayName, stored),
+          description: (plain ? readable?.description : undefined) ?? description(input, fingerprint, displayName, stored, errorDetail),
           userId: actorId, projectId: PROJECT_ID, sectionId: section.id, sectionTitle: section.section_title,
-          projectIdentifier: project.uniqueIdentifier, createDrafts: false, labelIds: [label.id],
+          projectIdentifier: project.uniqueIdentifier, createDrafts: false, labelIds,
           priorityIndex: PriorityConstants.find((priority) => priority.Priority_Value === 'Medium')!.priority_index,
         })
         const text = logText(tallyComment('', tallyMarker, count, displayName, input.client))
