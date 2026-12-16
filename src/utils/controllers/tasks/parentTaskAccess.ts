@@ -25,21 +25,22 @@ export async function assertParentTaskOnBoard(
   if (parents.length === 0) throw new ParentTaskNotFoundError();
   if (childTaskId == null) return;
   const cycleDeleteGuard = await isFeatureEnabled(HTPR_10382_CYCLE_DELETE_GUARD_FLAG, FEATURE_FLAG_OWNER_USER_ID);
-  if (!cycleDeleteGuard) return;
-  if (parentTaskId === childTaskId) throw new ParentTaskCycleError();
-  const cycle = await tx.$queryRaw<{ id: number }[]>`
-    WITH RECURSIVE ancestors AS (
-      SELECT id, "parentTaskId"
-      FROM "Task"
-      WHERE id = ${parentTaskId}
-      UNION
-      SELECT t.id, t."parentTaskId"
-      FROM "Task" t
-      JOIN ancestors a ON t.id = a."parentTaskId"
-    )
-    SELECT id FROM ancestors
-    WHERE id = ${childTaskId}
-    LIMIT 1
-  `;
-  if (cycle.length > 0) throw new ParentTaskCycleError();
+  if (cycleDeleteGuard) {
+    if (parentTaskId === childTaskId) throw new ParentTaskCycleError();
+    const cycle = await tx.$queryRaw<{ id: number }[]>`
+      WITH RECURSIVE ancestors AS (
+        SELECT id, "parentTaskId"
+        FROM "Task"
+        WHERE id = ${parentTaskId}
+        UNION
+        SELECT t.id, t."parentTaskId"
+        FROM "Task" t
+        JOIN ancestors a ON t.id = a."parentTaskId"
+      )
+      SELECT id FROM ancestors
+      WHERE id = ${childTaskId}
+      LIMIT 1
+    `;
+    if (cycle.length > 0) throw new ParentTaskCycleError();
+  }
 }
