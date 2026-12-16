@@ -6,7 +6,7 @@ import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/Ap
 import TableView from "@/components/PageComponents/Kanban/TableView/TableView";
 import useClickOutside from "@/hooks/MultiPages/useClickOutside";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9931_STOP_STARTUP_REFETCHES_FLAG } from "@/lib/flags/keys";
+import { HTPR_9931_STOP_STARTUP_REFETCHES_FLAG, HTPR_9943_DEFER_INBOX_SPLIT_AND_DEDUP_FLAG } from "@/lib/flags/keys";
 import {
   buildMyTasksListUrl,
   createMyTasksReconcileRunner,
@@ -131,6 +131,7 @@ const MyTasks = ({
   const router = useRouter();
   const searchParams = useSearchParams();
   const stopStartupRefetches = useFlag(HTPR_9931_STOP_STARTUP_REFETCHES_FLAG);
+  const deferInboxAndFinalDups = useFlag(HTPR_9943_DEFER_INBOX_SPLIT_AND_DEDUP_FLAG);
   const boardParam = searchParams?.get("board") ?? null;
   const [sections, setSections] = useState(initialSections);
   const [tabs, setTabs] = useState(initialTabs);
@@ -342,7 +343,9 @@ const MyTasks = ({
         .sort((a, b) => a - b)
         .join(",")
     : "";
+  const hasAnyTasks = sections.some((section) => (section.items?.length ?? 0) > 0);
   useEffect(() => {
+    if (deferInboxAndFinalDups && (!hasAnyTasks || views.length === 0)) return;
     const timeZone = browserTimeZone();
     if (!timeZone) return;
     const token = ++overdueCountsFetchToken.current;
@@ -375,6 +378,9 @@ const MyTasks = ({
     overdueCountsVersion,
     overdueViewsKey,
     runningTaskIdsKey,
+    hasAnyTasks,
+    views.length,
+    deferInboxAndFinalDups,
   ]);
 
   const activeView = views.find((view) => view.id === activeViewId);
