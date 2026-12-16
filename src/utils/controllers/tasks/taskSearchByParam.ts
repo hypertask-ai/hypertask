@@ -28,19 +28,21 @@ const taskSearchByParam = async (
           ...projectContentAccessWhere(userid),
         },
         select: {
-          owner: true,
+          owner: { select: { id: true, displayName: true } },
           members: {
             where: { agentId: null },
             select: {
-              user: true,
+              user: { select: { id: true, displayName: true } },
             },
           },
         },
+        relationLoadStrategy: "join",
       }),
       prisma.user.findFirst({
         where: {
           id: hyperAiId,
         },
+        select: { id: true },
       }),
       standalonePagesEnabled(userid),
       Promise.resolve(true),
@@ -98,8 +100,6 @@ const taskSearchByParam = async (
     }));
 
     if (param == "all") {
-      console.log("🤔 ~ taskSearchByParam ~ FETCHING ALL");
-
       const [projects, task, boardAgentRows, pages] = await Promise.all([
         prisma.project.findMany({
           take: 5,
@@ -108,6 +108,7 @@ const taskSearchByParam = async (
               in: projectIds,
             },
           },
+          select: { id: true, title: true, uniqueIdentifier: true },
         }),
         prisma.task.findMany({
           take: 5,
@@ -120,6 +121,13 @@ const taskSearchByParam = async (
           },
           orderBy: {
             updatedAt: "desc",
+          },
+          select: {
+            id: true,
+            title: true,
+            uniqueIndex: true,
+            projectId: true,
+            ticketNumber: true,
           },
         }),
         getBoardAgentMembers(projectId, userid),
@@ -222,6 +230,7 @@ const taskSearchByParam = async (
               },
             ],
           },
+          select: { id: true, title: true, uniqueIdentifier: true },
         }),
         getBoardAgentMembers(projectId, userid),
         fetchMentionPages(projectId, param, standaloneEnabled),
