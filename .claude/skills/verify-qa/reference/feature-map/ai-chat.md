@@ -256,7 +256,7 @@ Send any chat message. The system prompt uses the lean agent instructions and na
 
 `src/app/api/ai/_lib/editorAi.ts` enables the Task Writer funding order; `src/app/api/ai/_lib/tokenPassFallback.ts` tries Token Pass before paid Gateway.
 Verify Auto uses Anthropic credit first, skips disabled Token Pass providers, and raises an urgent alert only when falling back to paid Gateway.
-Hypertask-funded Auto in chat and Task Writer tries Anthropic credit, team-enabled Token Pass models, then paid Vercel Gateway with an urgent funding alert. Customer and agent keys bypass this order. Hosted token pass order tests cover both call modes, key isolation, failed finishes, partial output, and attribution. Open `/settings/ai-usage`, wait for `AI usage`, and compare existing records without paid calls.
+Hypertask-funded Auto in chat and Task Writer tries Anthropic credit, team-enabled Token Pass models, then paid Vercel Gateway with an urgent funding alert. Customer and agent keys bypass this order. Hypertask-funded direct Anthropic calls always enforce per-team monthly and daily spend caps (even without a fallback Gateway key), and settled or replaced direct usage (including failed attempts recorded by `src/app/api/ai/_lib/modelProviderUsage.ts`) stays counted across Gateway resyncs and billed snapshots (`tests/htpr-10377-anthropic-spend-caps.test.cjs`). Hosted token pass order tests cover both call modes, key isolation, failed finishes, partial output, and attribution. Open `/settings/ai-usage`, wait for `AI usage`, and compare existing records without paid calls.
 
 ### Auto model
 
