@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { ComponentProps, CSSProperties } from "react";
 import type { FirstScreenSnapshot } from "@/lib/firstScreen/SurfaceContext";
 import { projectDisplayDate } from "@/lib/firstScreen/display";
 import { ITask } from "@/models/model";
@@ -14,6 +14,9 @@ import { displayedBoardTimeSeconds } from "@/lib/boardTimeTotals";
 import { formatElapsed } from "@/lib/timeDuration";
 import { getTableRowDragData } from "./tableRowDrag";
 import SelectionCheckbox from "@/components/Common/selection-checkbox";
+import { RowCommandDoor, useOpenTaskCommands } from "@/components/Common/RowCommandDoor";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
 import type { TableViewProps } from "./tableViewShared";
 import type { useTableState } from "./useTableState";
 import type { useTableActions } from "./useTableActions";
@@ -46,6 +49,26 @@ type Context = { snapshot?: FirstScreenSnapshot | null; tagGroupingActive: boole
   Pick<ReturnType<typeof useTableState>, "selectedIndex" | "dragOverSectionId" | "currentProjectSectionIds" | "sortState" | "customFieldBySortColumn" | "sectionTitleBySid" | "timeTotals" | "timeNow" | "draggedTaskRef" | "myTasksBulk"> &
   Pick<ReturnType<typeof useTableActions>, "openTask" | "getTicketText" | "clearTaskDrag" | "handleMouseEnter" | "handleMouseLeave"> &
   Pick<ReturnType<typeof useTableColumns>, "frozenColumnOffset" | "gridTemplateColumns" | "visibleColumns">;
+
+const TableRowCommandDoor = ({ task, children, ...rowProps }: ComponentProps<"li"> & { task: ITask }) => {
+  const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
+  const openTaskCommands = useOpenTaskCommands(task);
+  const openCommands = (event?: { preventDefault: () => void; stopPropagation?: () => void }) => {
+    event?.preventDefault();
+    event?.stopPropagation?.();
+    openTaskCommands();
+  };
+  return (
+    <li {...rowProps} className={`${rowProps.className ?? ""}${lightningDoorEnabled ? " pr-8" : ""}`} onContextMenu={lightningDoorEnabled ? openCommands : undefined}>
+      {children}
+      {lightningDoorEnabled ? (
+        <span className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center">
+          <RowCommandDoor onClick={openCommands} />
+        </span>
+      ) : null}
+    </li>
+  );
+};
 
 export function createTableRowRenderer(context: Context) {
   const {
@@ -252,7 +275,8 @@ export function createTableRowRenderer(context: Context) {
     };
 
     return (
-      <li
+      <TableRowCommandDoor
+        task={task}
         id={`inbox-${rowKey}`}
         key={`table-row-${rowKey}`}
         tabIndex={-1}
@@ -271,7 +295,7 @@ export function createTableRowRenderer(context: Context) {
         onMouseEnter={() => handleMouseEnter(flatIndex)}
         onMouseLeave={handleMouseLeave}
         style={{ gridTemplateColumns }}
-        className={`${TABLE_GRID_CLASS} table-view-row group/selection_row items-center gap-2 py-[6px] md:py-[8px] px-[20px] md:px-5 rounded-md md:border-l-4 text-meta md:text-dense outline-none cursor-pointer ${
+        className={`${TABLE_GRID_CLASS} table-view-row group group/selection_row relative items-center gap-2 py-[6px] md:py-[8px] px-[20px] md:px-5 rounded-md md:border-l-4 text-meta md:text-dense outline-none cursor-pointer ${
           selected ? "md:bg-active-elementBg md:border-l-selected-item-border" : "md:border-l-transparent bg-transparent"
         }`}
       >
@@ -289,7 +313,7 @@ export function createTableRowRenderer(context: Context) {
           />
         ) : null}
         {visibleColumns.map((column) => renderCell(column.key))}
-      </li>
+      </TableRowCommandDoor>
     );
   };
   return {

@@ -21,6 +21,8 @@ import { Reply } from "lucide-react";
 import { isTaskDetailEditTarget } from "@/lib/taskDetailEditTarget";
 import { isCommentCreatedByUser } from "@/lib/htc/isCommentCreatedByUser";
 import CommentReactions from "./CommentReactions";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
 
 const CommentReadReceipts = () => {
   const { comment } = useCommentsContext();
@@ -121,6 +123,15 @@ const CommentsContainer = () => {
   const commentId = Number(comment.id);
   const isNewComment = newCommentIds.includes(commentId);
   const isFirstNewComment = isNewComment && newCommentIds[0] === commentId;
+  const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
+  const openCommentCommands = () => {
+    setCurrentId(`comment-${i}`);
+    setShowCommands({
+      show: true,
+      mode: CommandMode.Command,
+      commentIndex: i,
+    });
+  };
   if (!currentUser) return <></>;
 
   if (!_mbl) {
@@ -185,6 +196,7 @@ const CommentsContainer = () => {
         onMouseDownCapture={rememberPressStart}
         onClick={handleSingleTap}
         onDoubleClick={handleDesktopDoubleClick}
+        onContextMenu={lightningDoorEnabled ? (event) => { event.preventDefault(); event.stopPropagation(); openCommentCommands(); } : undefined}
       >
         <Suspense fallback={null}>
           {!comment.activity ? (
@@ -220,14 +232,6 @@ const CommentsContainer = () => {
       </>
     );
   } else {
-    const openCommentCommands = () => {
-      setCurrentId(`comment-${i}`);
-      setShowCommands({
-        show: true,
-        mode: CommandMode.Command,
-        commentIndex: i,
-      });
-    };
     const commentBubble = (
       <div
         data-task-comment-box
@@ -277,7 +281,7 @@ const CommentsContainer = () => {
           </div>
         ) : null}
         <CommentCreatedBy />
-        <SwipeableCommentRow onMore={openCommentCommands}>
+        <SwipeableCommentRow onMore={openCommentCommands} onContextMenu={lightningDoorEnabled ? openCommentCommands : undefined}>
           {commentBubble}
         </SwipeableCommentRow>
       </div>

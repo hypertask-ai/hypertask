@@ -15,6 +15,9 @@ import { useGetAllProjectsMinimal } from "@/hooks/MultiPages/useGetAllProjectsMi
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { listBrowserPages } from "@/lib/pages/browser";
 import { useRecoilValue } from "@/lib/state";
+import { RowCommandDoor, useOpenCommandMenu } from "@/components/Common/RowCommandDoor";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
 import type { IProject, IUser } from "@/models/model";
 import { appShellRailAtom, currentProjectAtom } from "@/store";
 
@@ -26,6 +29,8 @@ export default function PagesListScreen({ currentUser }: { currentUser: IUser })
   const currentProject = useRecoilValue(currentProjectAtom);
   const showRail = useRecoilValue(appShellRailAtom);
   const isMobile = useContext(MobileViewContext);
+  const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
+  const openCommandMenu = useOpenCommandMenu();
   const { data: projects = [] } = useGetAllProjectsMinimal(["projectsAllMinimal"]);
   const availableProjects: IProject[] = Array.isArray(projects) ? projects : [];
   const projectId = Number(searchParams?.get("project_id")) || currentProject?.id;
@@ -132,7 +137,7 @@ export default function PagesListScreen({ currentUser }: { currentUser: IUser })
             {pagesQuery.data?.length === 0 && <p className="text-content text-text-light-gray">No pages found.</p>}
             <div className="w-full" aria-label="Page list">
               {pagesQuery.data?.map((page) => (
-                <div key={page.id} className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 border-b border-light-black-border-1 py-3 text-content">
+                <div key={page.id} className="group relative flex w-full flex-wrap items-center gap-x-4 gap-y-1 border-b border-light-black-border-1 py-3 text-content">
                   <span className="w-36 shrink-0 truncate text-meta text-text-light-gray">{page.project.title}</span>
                   <Link href={`/page/${page.publicId}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 hover:underline">
                     <FileText size={14} strokeWidth={1.75} className="shrink-0 text-icon-dark-gray" />
@@ -140,6 +145,11 @@ export default function PagesListScreen({ currentUser }: { currentUser: IUser })
                   </Link>
                   <span className="max-w-48 truncate text-meta text-text-light-gray" title={page.linkedTasks.map((task) => task.ticketNumber ?? task.title).join(", ")}>{page.linkedTasks.length} linked tickets</span>
                   <span className="text-meta text-text-light-gray">{page.updatedAt ? `edited ${formatDistanceToNow(new Date(page.updatedAt))} ago` : ""}</span>
+                  {lightningDoorEnabled ? (
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center">
+                      <RowCommandDoor onClick={(event) => { event.preventDefault(); event.stopPropagation(); openCommandMenu(); }} />
+                    </span>
+                  ) : null}
                 </div>
               ))}
             </div>
