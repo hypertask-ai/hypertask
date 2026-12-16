@@ -195,9 +195,12 @@ function policyController(name, role, effects, options = {}) {
   const prisma = {
     project: {
       findUnique: record("board", board),
+      findUniqueOrThrow: async () => board,
       findFirst: async args => { effects.push(["board-scope", structuredClone(args)]); return matches(board, args.where) ? board : null; },
       update: record("write-board", board),
     },
+    $transaction: async fn => fn(prisma),
+    $queryRaw: async () => [],
     user: { findUnique: record("user", { id: 42 }) },
     member: {
       findFirst: record("member", options.noMember ? null : { id: 2, userId: 42 }),
@@ -213,7 +216,7 @@ function policyController(name, role, effects, options = {}) {
     favorites: { deleteMany: record("write-favorites", { count: 1 }) },
     task: {
       updateMany: name === "archive" ? async args => {
-        assert.deepEqual(args, { where: { projectId: 15, status: "Normal" }, data: { status: "Archive" } });
+        assert.deepEqual(args, { where: { projectId: 15, status: "Normal" }, data: { status: "Archive", archivedAt: null } });
         return { count: 2 };
       } : record("write-tasks", { count: 2 }),
       findMany: record("tasks", [{ id: 42, title: "Task" }]),
