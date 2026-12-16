@@ -72,13 +72,15 @@ function resolveUntracedAiModel(
         toGatewayAnthropicModelSlug(directModelId, modelOption),
         runtimeProvider,
       ),
+    ];
+    middlewares.push(
       createDirectAnthropicWithGatewayFallbackMiddleware(
         directModelId,
         byokCredential,
         runtimeProvider,
         modelOption,
       ),
-    ];
+    );
     const wrapped = wrapLanguageModel({
       model: directModel as Parameters<typeof wrapLanguageModel>[0]["model"],
       middleware: middlewares,

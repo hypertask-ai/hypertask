@@ -49,8 +49,7 @@ export function hypertaskGatewayFundingSourceForPlan(
   plan: StorePlanKind | undefined,
   fundingSource?: "managed" | "shared",
 ): "managed" | "shared" {
-  if (fundingSource === "managed" || fundingSource === "shared") return fundingSource;
-  return plan === "Pro" || plan === "AI" ? "managed" : "shared";
+  return fundingSource === "managed" || fundingSource === "shared" ? fundingSource : plan === "Pro" || plan === "AI" ? "managed" : "shared";
 }
 
 export function platformAnthropicApiKey(): string | undefined {
