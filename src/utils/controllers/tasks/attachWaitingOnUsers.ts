@@ -27,12 +27,45 @@ export const attachWaitingOnUsers = async <T extends TaskWithWaitingOnUserId>(
       ),
     ),
   ];
-  const users = userIds.length
-    ? await prisma.user.findMany({
-        where: { id: { in: userIds } },
-        select: { id: true, displayName: true, photoURL: true },
-      })
-    : [];
+  const agentIds = viewerUserId == null
+    ? []
+    : [
+        ...new Set(
+          tasks.flatMap((task) => (task.waitingOnAgentId ? [task.waitingOnAgentId] : [])),
+        ),
+      ];
+  const projectIds = agentIds.length === 0
+    ? []
+    : [
+        ...new Set(
+          tasks.flatMap((task) => (task.projectId == null ? [] : [task.projectId])),
+        ),
+      ];
+  const [users, agents] = await Promise.all([
+    userIds.length
+      ? prisma.user.findMany({
+          where: { id: { in: userIds } },
+          select: { id: true, displayName: true, photoURL: true },
+        })
+      : Promise.resolve([]),
+    viewerUserId != null && agentIds.length > 0
+      ? prisma.agent.findMany({
+          where: { id: { in: agentIds } },
+          select: {
+            id: true,
+            displayName: true,
+            photoURL: true,
+            userId: true,
+            visibility: true,
+            members: {
+              where: { projectId: { in: projectIds }, status: "Accepted" },
+              select: { projectId: true },
+            },
+          },
+          relationLoadStrategy: "join",
+        })
+      : Promise.resolve([]),
+  ]);
   const usersById = new Map(users.map((user) => [user.id, user]));
 
   const withUsers = tasks.map((task) => ({
@@ -42,32 +75,7 @@ export const attachWaitingOnUsers = async <T extends TaskWithWaitingOnUserId>(
         ? null
         : (usersById.get(task.waitingOnUserId) ?? null),
   }));
-  if (viewerUserId == null) return withUsers;
-  const agentIds = [
-    ...new Set(
-      withUsers.flatMap((task) => (task.waitingOnAgentId ? [task.waitingOnAgentId] : [])),
-    ),
-  ];
-  if (agentIds.length === 0) return withUsers;
-  const projectIds = [
-    ...new Set(
-      withUsers.flatMap((task) => (task.projectId == null ? [] : [task.projectId])),
-    ),
-  ];
-  const agents = await prisma.agent.findMany({
-    where: { id: { in: agentIds } },
-    select: {
-      id: true,
-      displayName: true,
-      photoURL: true,
-      userId: true,
-      visibility: true,
-      members: {
-        where: { projectId: { in: projectIds }, status: "Accepted" },
-        select: { projectId: true },
-      },
-    },
-  });
+  if (viewerUserId == null || agentIds.length === 0) return withUsers;
   const agentsById = new Map(agents.map((agent) => [agent.id, agent as WaitingAgentRecord]));
   return withUsers.map((task) => presentWaitingAgent(task, agentsById, viewerUserId));
 };

@@ -107,7 +107,7 @@ test("board payload checks access before querying task content", async () => {
     { id: 101 },
   ]);
   assert.deepEqual(calls.find(([name]) => name === "waiting-on-users")[1], [
-    { id: 101, blockingTasks: [] },
+    { id: 101 },
   ]);
   assert.deepEqual(result, {
     status: 200,
@@ -269,20 +269,12 @@ test("default board loading overlaps subtasks and agent status reads with task r
   tasksDeferred.resolve([{ id: 101 }]);
   await tick();
 
-  assert.equal(calls.some(([name]) => name === "agent-status"), false);
-
-  showsDeferred.resolve(false);
-  await tick();
-
   assert.equal(calls.filter(([name]) => name === "agent-status").length, 1);
   assert.equal(calls.filter(([name]) => name === "open-blockers").length, 1);
-  assert.equal(calls.some(([name]) => name === "waiting-on-users"), false);
-
-  blockersDeferred.resolve([{ id: 101, blockingTasks: [] }]);
-  await tick();
-
   assert.equal(calls.filter(([name]) => name === "waiting-on-users").length, 1);
 
+  showsDeferred.resolve(false);
+  blockersDeferred.resolve([{ id: 101, blockingTasks: [] }]);
   agentDeferred.resolve([
     { id: 101, agentStatus: { agentName: "RUNNER 11", at: "2026-10-29T06:00:00.000Z" } },
   ]);
