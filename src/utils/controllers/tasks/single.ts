@@ -692,7 +692,7 @@ export async function updateTaskSingle(
         json: { message: "Parent task not found" },
       };
     }
-    if (error instanceof ParentTaskCycleError) {
+    if (typeof ParentTaskCycleError === "function" && error instanceof ParentTaskCycleError) {
       return {
         status: 400,
         json: { message: error.message },
