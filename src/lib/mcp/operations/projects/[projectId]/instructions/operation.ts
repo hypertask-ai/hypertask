@@ -40,14 +40,16 @@ export async function GET(
   try {
     const { projectId: rawProjectId } = await props.params;
     const projectId = parseProjectId(rawProjectId);
-    await assertProjectAccess(ctx.user.id, projectId, ctx.agentId, ctx.teamScope);
+    const [, haiku55Enabled] = await Promise.all([
+      assertProjectAccess(ctx.user.id, projectId, ctx.agentId, ctx.teamScope),
+      haiku55ModelEnabled(ctx.user.id),
+    ]);
 
     const instruction = await prisma.aI_Custom_Instructions.findFirst({
       where: { projectId },
       include: { attachments: true },
+      relationLoadStrategy: "join",
     });
-
-    const haiku55Enabled = await haiku55ModelEnabled(ctx.user.id);
     const selected = haiku55Enabled ? getAiModelOptionById(instruction?.model_selected, true) : undefined;
     return NextResponse.json({ success: true, instruction: instruction && selected ? {
       ...instruction, model_selected: selected.id, source_selected: selected.source,
