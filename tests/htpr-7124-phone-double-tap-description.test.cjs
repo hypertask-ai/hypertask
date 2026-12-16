@@ -31,6 +31,7 @@ async function renderDescription({ mode = "read-edit-description", isEditable = 
     "@/lib/contexts/mobileContext": { MobileViewContext },
     "@/styles/tiptap.module.scss": { default: {} },
     "./DragHandleTiptap": { default: () => null },
+    "next/dynamic": { default: () => () => null },
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/keys": {},
     "@tiptap/react": { EditorContent: ({ onClick }) => React.createElement("div", { onClick },
