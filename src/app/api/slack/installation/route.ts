@@ -79,9 +79,19 @@ async function updateInstallation(request: NextRequest) {
     }
   }
 
-  const install = await prisma.slackInstall.update({
+  const updated = await prisma.$executeRaw`
+    UPDATE "SlackInstall"
+    SET "defaultProjectId" = ${defaultProjectId}
+    WHERE "teamId" = ${access.teamId}
+  `;
+  if (updated === 0) {
+    return NextResponse.json(
+      { error: "Slack installation not found" },
+      { status: 404 },
+    );
+  }
+  const install = await prisma.slackInstall.findUnique({
     where: { teamId: access.teamId },
-    data: { defaultProjectId },
     select: {
       defaultProjectId: true,
       slackTeamId: true,

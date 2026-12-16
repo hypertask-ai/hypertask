@@ -36,6 +36,7 @@ function serviceHarness() {
   const writes = [];
   const queries = [];
   const tx = {
+    $queryRaw: async () => [{ id: 10 }],
     page: {
       findUnique: async ({ where, include }) => {
         queries.push({ where, include });

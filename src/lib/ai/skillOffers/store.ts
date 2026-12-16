@@ -14,6 +14,7 @@ const offeredKey = (userId: number, projectId: number, pattern: string) =>
 const scanKey = (userId: number, projectId: number) =>
   `ai-skill-offer:scan:${userId}:${projectId}`;
 const logKey = (projectId: number) => `ai-skill-offer:log:${projectId}`;
+const RELEASE_LOCK_SCRIPT = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0";
 
 export type SkillOfferDecision = "drafted" | "dismissed" | "saved";
 
@@ -36,11 +37,8 @@ export async function createSkillOffer(args: {
   offer: VerifiedSkillOffer;
 }): Promise<SkillOfferRecord | null> {
   const redis = await getRedis();
-  const claimed = await redis.set(
-    offeredKey(args.userId, args.projectId, args.offer.key),
-    "1",
-    "NX",
-  );
+  const offered = offeredKey(args.userId, args.projectId, args.offer.key);
+  const claimed = await redis.set(offered, "1", "EX", 60, "NX");
   if (claimed !== "OK") return null;
 
   const record: SkillOfferRecord = {
@@ -53,6 +51,7 @@ export async function createSkillOffer(args: {
     status: "pending",
   };
   await redis.set(offerKey(args.userId, record.id), JSON.stringify(record), "EX", SKILL_OFFER_TTL_SECONDS);
+  await redis.persist(offered);
   return record;
 }
 
@@ -87,6 +86,6 @@ export async function decideSkillOffer(args: {
     await redis.hincrby(logKey(record.projectId), `${record.kind}:${status}`, 1);
     return updated;
   } finally {
-    await redis.del(lockKey).catch(() => undefined);
+    await redis.eval(RELEASE_LOCK_SCRIPT, 1, lockKey, token).catch(() => undefined);
   }
 }

@@ -5,7 +5,8 @@ const test = require("node:test");
 const ts = require("typescript");
 
 const root = path.resolve(__dirname, "..");
-const { buildDescriptionAttachments } = require("./helpers/loadModule.cjs").loadModule("src/hooks/Task Detail/CommentAndDescriptionHooks/saveContentHelpers.ts");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
+const { buildDescriptionAttachments } = loadModule("src/hooks/Task Detail/CommentAndDescriptionHooks/saveContentHelpers.ts");
 const editorSource = fs.readFileSync(
   path.join(root, "src/components/RTE/TipTapTaskDetail.tsx"),
   "utf8",
@@ -14,16 +15,6 @@ const uploadSource = fs.readFileSync(
   path.join(root, "src/components/Common/AttachmentsUpload/index.tsx"),
   "utf8",
 );
-
-function compile(source) {
-  return ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-      esModuleInterop: true,
-    },
-  }).outputText;
-}
 
 function findNode(source, predicate) {
   const file = ts.createSourceFile("component.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -37,68 +28,51 @@ function findNode(source, predicate) {
   return found;
 }
 
-const receiveAttachments = new Function(
-  "setNewCommentAttachments",
-  `${compile("const " + findNode(editorSource, (node) =>
+const receiveAttachments = loadSource(
+  `module.exports = (setNewCommentAttachments) => { const ${findNode(editorSource, (node) =>
     ts.isVariableDeclaration(node) && node.name.getText() === "getAttachments",
-  ))}; return getAttachments;`,
+  )}; return getAttachments; };`,
 );
-const emitAttachments = new Function(
-  "fileItems",
-  "props",
-  compile(findNode(uploadSource, (node) =>
+const emitAttachments = loadSource(
+  `module.exports = (fileItems, props) => { ${findNode(uploadSource, (node) =>
     ts.isExpressionStatement(node) && node.getText().startsWith("props.callback(fileItems.map"),
-  )),
+  )} };`,
 );
-const filesForSave = new Function(
-  "newCommentAttachments",
-  `${compile("const " + findNode(editorSource, (node) =>
+const filesForSave = loadSource(
+  `module.exports = (newCommentAttachments) => { const ${findNode(editorSource, (node) =>
     ts.isVariableDeclaration(node) && node.name.getText() === "currentAttachmentFiles",
-  ))}; return currentAttachmentFiles;`,
+  )}; return currentAttachmentFiles; };`,
 );
 
-const measuredSize = { exports: {} };
-new Function("module", "exports", compile(fs.readFileSync(
-  path.join(root, "src/lib/attachments/measuredSize.ts"),
-  "utf8",
-)))(measuredSize, measuredSize.exports);
-const descriptionFilesForSave = new Function(
-  "currentTask",
-  "measuredSizeNumber",
-  "measuredSizeString",
-  "buildDescriptionAttachments",
-  `${compile("const " + findNode(fs.readFileSync(
+const measuredSize = loadModule("src/lib/attachments/measuredSize.ts");
+const descriptionFilesForSave = loadSource(
+  `module.exports = (currentTask, measuredSizeNumber, measuredSizeString, buildDescriptionAttachments) => { const ${findNode(fs.readFileSync(
     path.join(root, "src/hooks/Task Detail/CommentAndDescriptionHooks/useSaveContent.ts"),
     "utf8",
   ), (node) =>
     ts.isVariableDeclaration(node) && node.name.getText() === "uploadAttachmentsDescription",
-  ))}; return uploadAttachmentsDescription;`,
+  )}; return uploadAttachmentsDescription; };`,
 )(
   { id: 42, description_: { id: "description-42" } },
-  measuredSize.exports.measuredSizeNumber,
-  measuredSize.exports.measuredSizeString,
+  measuredSize.measuredSizeNumber,
+  measuredSize.measuredSizeString,
   buildDescriptionAttachments,
 );
 
 function mountUploader(initialFiles) {
   let state = initialFiles;
-  const loaded = { exports: {} };
-  new Function("module", "exports", "require", compile(fs.readFileSync(
-    path.join(root, "src/components/Common/AttachmentsUpload/FileUploadHandler.tsx"),
-    "utf8",
-  )))(loaded, loaded.exports, (request) => {
-    if (request === "react") return {
+  const loaded = loadModule("src/components/Common/AttachmentsUpload/FileUploadHandler.tsx", {
+    react: {
       useRef: () => ({ current: null }),
       useState: () => [state, (update) => {
         state = typeof update === "function" ? update(state) : update;
       }],
-    };
-    if (request === "@/utils/helperFunctions/helperFunctions") return {
+    },
+    "@/utils/helperFunctions/helperFunctions": {
       processFiles: () => { throw new Error("File processing is not used in this test"); },
-    };
-    throw new Error(`Unexpected dependency: ${request}`);
-  });
-  return () => loaded.exports.useFileUpload(state);
+    },
+  }, { cache: new Map() });
+  return () => loaded.useFileUpload(state);
 }
 
 function roundTrip(initialFiles) {

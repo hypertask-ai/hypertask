@@ -17,7 +17,7 @@ Open `/chat` signed in. Confirm the composer and session list or empty state. Op
 
 ## Gotchas
 
-Docked sidebar chat is `ai-chat.md`, not these routes. Session paging always loads thirty titles at a time from `/api/ai-chat/all-sessions` (`src/hooks/MultiPages/AIChat`, `src/components/AI_CHAT`, `src/app/chat`).
+Docked sidebar chat is `ai-chat.md`, not these routes. Session paging always loads thirty titles at a time from `/api/ai-chat/all-sessions` (`src/hooks/MultiPages/AIChat`, `src/components/AI_CHAT`, `src/app/chat`). Ticket proposal confirmation and dismissal use `src/app/api/agent-chat/[sessionId]/proposals/[proposalId]/route.ts`.
 
 ### What proof to collect
 

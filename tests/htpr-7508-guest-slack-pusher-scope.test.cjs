@@ -50,10 +50,18 @@ function harness({ area, actor = "agent", enforce = true, grant = "none", teamle
     return hydrate(f.tasks.find(row => matches(row, args.where)), args);
   };
   f.prisma.member_Team = { findFirst: async () => null };
+  const slackInstall = { defaultProjectId: project.id, slackTeamId: "slack-team", slackTeamName: "Workspace", teamId: "team" };
   f.prisma.slackInstall = {
     update: async args => { writes.push(args); return { defaultProjectId: args.data.defaultProjectId, slackTeamId: "slack-team", slackTeamName: "Workspace" }; },
-    findUnique: async () => ({ defaultProjectId: project.id, slackTeamId: "slack-team", slackTeamName: "Workspace" }),
+    findUnique: async () => ({ defaultProjectId: slackInstall.defaultProjectId, slackTeamId: slackInstall.slackTeamId, slackTeamName: slackInstall.slackTeamName }),
     deleteMany: async args => { writes.push(args); return { count: 1 }; },
+  };
+  f.prisma.$executeRaw = async (strings, ...values) => {
+    writes.push({ executeRaw: values });
+    const [defaultProjectId, teamId] = values;
+    if (teamId !== slackInstall.teamId) return 0;
+    slackInstall.defaultProjectId = defaultProjectId;
+    return 1;
   };
   const session = () => authenticated ? { id: f.user.id, email: emailMismatch ? "other@example.invalid" : f.user.email, agentId: f.state.ctx.agentId } : null;
   const sessionUser = async () => {
@@ -304,7 +312,7 @@ test("slack: clearing the default, reading and disconnecting keep their human co
   const h = harness({ area: "slack", actor: "member" });
   assert.equal((await h.request({ defaultProjectId: null })).body.install.defaultProjectId, null);
   assert.equal(h.queries.length, 0);
-  assert.equal((await h.request({}, "GET")).body.install.defaultProjectId, h.project.id);
+  assert.equal((await h.request({}, "GET")).body.install.defaultProjectId, null);
   assert.deepEqual(await h.request({}, "DELETE"), { status: 200, body: { success: true } });
 });
 

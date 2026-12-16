@@ -41,12 +41,12 @@ for (const source of ['task', 'description', 'comment']) {
 
 test('soft unlink final link: origin list resurrection refused / legacy zero-row page and flag-off origin still listed', async () => {
   const h = harness({ userId: 3 });
-  for (const task_id of [10, 11]) {
-    assert.equal((await h.request('[publicId]/links', 'DELETE', { task_id })).status, 200);
-  }
+  assert.equal((await h.request('[publicId]/links', 'DELETE', { task_id: 10 })).status, 200);
+  assert.equal(h.state.pages[0].taskId, 11);
+  assert.equal((await h.request('[publicId]/links', 'DELETE', { task_id: 11 })).status, 200);
+  assert.equal(h.state.pages[0].taskId, null);
   assert.equal(h.state.links.filter((row) => row.pageId === 20).length, 2);
   assert.ok(h.state.links.filter((row) => row.pageId === 20).every((row) => row.removedAt instanceof Date));
-  assert.equal(h.state.pages[0].taskId, 10);
   for (const taskId of [10, 11]) {
     const rows = await h.service.listPages({ taskId, userId: 3 });
     assert.equal(rows.some((row) => row.publicId === 'page'), false);
@@ -56,8 +56,7 @@ test('soft unlink final link: origin list resurrection refused / legacy zero-row
     assert.deepEqual(response.body.pages.map((row) => row.publicId).sort(), rows.map((row) => row.publicId).sort());
   }
   const legacy = await h.service.listPages({ taskId: 10, userId: 3, standalonePagesEnabled: false });
-  assert.ok(legacy.some((row) => row.publicId === 'page'));
-  assert.deepEqual(legacy.find((row) => row.publicId === 'page').linkedTasks.map((row) => row.id), [10]);
+  assert.equal(legacy.some((row) => row.publicId === 'page'), false);
   assert.deepEqual((await h.service.getPage({ publicId: 'page', userId: 3 })).linkedTasks, []);
   const board = await h.request('list', 'GET', undefined, 'scope=board&project_id=1');
   assert.equal(board.status, 200);

@@ -71,6 +71,7 @@ export async function verifyTaskAttachmentLinks(
   if (projectId === undefined) throw new TaskAttachmentLinkError("Attachment destination is missing", 400);
 
   let pendingBytes = 0;
+  const kept = new Set<string>();
   for (const { source, key } of objects) {
     const sourceWhere = {
       OR: [
@@ -88,11 +89,15 @@ export async function verifyTaskAttachmentLinks(
           : { commentId: null, descriptionId: { not: null } }),
       },
       select: { id: true },
-    })) continue;
+    })) {
+      kept.add(source);
+      continue;
+    }
     const existing = taskId === undefined ? null : await db.attachment.findFirst({
       where: { ...sourceWhere, taskId },
       select: { id: true },
     });
+    if (existing) kept.add(source);
     const bytes = await getHypertasksObjectSize(key);
     if (bytes === null) throw new TaskAttachmentLinkError("That upload could not be verified", 409);
     try {
@@ -102,14 +107,17 @@ export async function verifyTaskAttachmentLinks(
         ...(inTransaction ? { tx: db } : {}),
       });
     } catch (error) {
-      if (isPlanLimitReachedError(error) && !existing && target.newlyUploadedSources?.includes(source)) {
+      const staged = isPlanLimitReachedError(error)
+        ? new Set(objects.filter((object) => !kept.has(object.source) && target.newlyUploadedSources?.includes(object.source)).map((object) => object.key))
+        : new Set<string>();
+      for (const stagedKey of staged) {
         try {
           if (inTransaction) {
             await getHypertasksS3Client()
-              .deleteObject({ Bucket: HYPERTASKS_S3_BUCKET, Key: key })
+              .deleteObject({ Bucket: HYPERTASKS_S3_BUCKET, Key: stagedKey })
               .promise();
           } else {
-            await discardUnlinkedTaskAttachment(key, true);
+            await discardUnlinkedTaskAttachment(stagedKey, true);
           }
         } catch (cleanupError) {
           console.error("[plan-limit] staged attachment cleanup failed", cleanupError);
