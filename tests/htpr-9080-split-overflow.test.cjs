@@ -1,22 +1,15 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loadModule, findElement } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
-const flag = "htpr-9080-split-overflow";
-
-function preferencesRoute(enabled, body, userId = 985) {
+function preferencesRoute(body, userId = 985) {
   const writes = [];
   const empty = {};
   const route = loadModule("src/app/api/users/preferences/route.ts", {
     "@/lib/ai/htpr7038ModelReset": { ensureHtpr7038ModelReset: async () => "done" },
     "@/lib/auth/currentUser": { loadCurrentUser: async () => ({ userId }) },
-    "@/lib/flags": {
-      isFeatureEnabled: async (key, id) => {
-        if (key !== flag) return false;
-        assert.equal(id, userId);
-        return enabled;
-      },
-    },
+    "@/lib/flags": stubFlags({ "htpr-9686-hide-left-sidebar": false, "htpr-9004-thinking-effort": false }),
     "@/lib/mcp/readJsonBody": { readJsonBody: async () => ({ ok: true, body }) },
     "next/server": { NextResponse: { json: (data, options) => ({ data, status: options?.status ?? 200 }) } },
     "next/headers": empty,
@@ -46,41 +39,27 @@ function preferencesRoute(enabled, body, userId = 985) {
   return { post: () => route.POST({ headers: {} }), writes };
 }
 
-test("Overflow hidden is a new feature that starts at Owner + QA", () => {
-  const { default: definition, HTPR_9080_SPLIT_OVERFLOW_FLAG: exported } = loadModule(
-    "src/lib/flags/definitions/htpr-9080-split-overflow.ts",
-  );
-  assert.equal(exported, flag);
-  assert.equal(definition.key, flag);
-  assert.equal(definition.kind, "feature");
-  assert.equal(definition.defaultMode, "OWNER_AND_QA");
-});
-
-test("split layout refuses anything but a saved boolean, whatever the flag says", async () => {
-  for (const enabled of [false, true]) {
-    for (const value of [null, undefined, "true", 0, [], {}]) {
-      const route = preferencesRoute(enabled, { inboxSplitsOverflowHidden: value });
-      assert.equal((await route.post()).status, 400);
-      assert.deepEqual(route.writes, []);
-    }
+test("split layout refuses anything but a saved boolean", async () => {
+  for (const value of [null, undefined, "true", 0, [], {}]) {
+    const route = preferencesRoute({ inboxSplitsOverflowHidden: value });
+    assert.equal((await route.post()).status, 400);
+    assert.deepEqual(route.writes, []);
   }
 });
 
-test("split layout saves only for the signed-in person and only while the flag is on", async () => {
+test("split layout saves only for the signed-in person", async () => {
   for (const userId of [985, 77]) {
-    for (const enabled of [false, true]) {
-      for (const value of [false, true]) {
-        const route = preferencesRoute(enabled, { inboxSplitsOverflowHidden: value }, userId);
-        assert.equal((await route.post()).status, 200);
-        assert.deepEqual(route.writes, [
-          { where: { userId }, data: enabled ? { inboxSplitsOverflowHidden: value } : {} },
-        ]);
-      }
+    for (const value of [false, true]) {
+      const route = preferencesRoute({ inboxSplitsOverflowHidden: value }, userId);
+      assert.equal((await route.post()).status, 200);
+      assert.deepEqual(route.writes, [
+        { where: { userId }, data: { inboxSplitsOverflowHidden: value } },
+      ]);
     }
   }
 });
 
-function renderModal({ enabled, saved = false, saveWorks = true }) {
+function renderModal({ saved = false, saveWorks = true } = {}) {
   const writes = [];
   const errors = [];
   const SettingsToggle = () => null;
@@ -109,7 +88,6 @@ function renderModal({ enabled, saved = false, saveWorks = true }) {
     "@/components/Modals/Settings/SettingsToggle": {
       default: SettingsToggle,
     },
-    "@/hooks/useFlag": { useFlag: (key) => key === flag && enabled },
     "@/hooks/General/useGetUserPreferences": {
       useGetUserPreferences: () => ({ data: preferences }),
       USER_PREFERENCES_QUERY_KEY: ["user-preferences"],
@@ -139,12 +117,8 @@ function renderModal({ enabled, saved = false, saveWorks = true }) {
   };
 }
 
-test("the Layout section and square toggle appear only with the flag on", async () => {
-  const hidden = renderModal({ enabled: false });
-  assert.equal(hidden.toggle, undefined);
-  hidden.restore();
-
-  const shown = renderModal({ enabled: true, saved: true });
+test("the Layout section and square toggle appear", () => {
+  const shown = renderModal({ saved: true });
   assert.equal(shown.toggle.props.label, "Overflow hidden");
   assert.equal(shown.toggle.props.square, true);
   assert.equal(shown.toggle.props.checked, true);
@@ -152,7 +126,7 @@ test("the Layout section and square toggle appear only with the flag on", async 
 });
 
 test("turning the toggle on saves optimistically and keeps the saved value", async () => {
-  const modal = renderModal({ enabled: true, saved: false, saveWorks: true });
+  const modal = renderModal({ saved: false, saveWorks: true });
   modal.toggle.props.onChange();
   assert.equal(modal.preferences().inboxSplitsOverflowHidden, true);
   await new Promise((resolve) => setImmediate(resolve));
@@ -165,7 +139,7 @@ test("turning the toggle on saves optimistically and keeps the saved value", asy
 });
 
 test("a failed save puts the toggle back and says so", async () => {
-  const modal = renderModal({ enabled: true, saved: false, saveWorks: false });
+  const modal = renderModal({ saved: false, saveWorks: false });
   modal.toggle.props.onChange();
   assert.equal(modal.preferences().inboxSplitsOverflowHidden, true);
   await new Promise((resolve) => setImmediate(resolve));

@@ -35,6 +35,12 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-9027-amoled-toggle",
+  "htpr-9080-split-overflow",
+  "htpr-7962-calendar-control-state",
+  "htpr-8029-phone-new-task-layout",
+  "htpr-9693-dynamic-inbox-favicon",
+  "htpr-9828-time-layout-stability",
   "htpr-9865-quiet-agent-moves",
   "htpr-9697-profile-account-switcher",
   "htpr-9050-section-columns",
