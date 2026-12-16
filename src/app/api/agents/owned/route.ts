@@ -19,6 +19,14 @@ import { ensureDefaultAgentsOnAccessibleTeams } from "@/utils/controllers/agents
 
 const MAX_AGENTS = 200;
 
+const startQuery = <T,>(query: PromiseLike<T>): Promise<T> => {
+  const started = new Promise<T>((resolve, reject) => {
+    query.then(resolve, reject);
+  });
+  started.catch(() => {});
+  return started;
+};
+
 export const runtime = "nodejs";
 
 async function unreadChatCounts(userId: number): Promise<Map<string, number>> {
@@ -57,9 +65,13 @@ export async function GET(request: NextRequest) {
       { status: 401 },
     );
   }
+  const unreadByAgentPromise = startQuery(unreadChatCounts(userId));
+  const lastChatMessageByAgentPromise = startQuery(lastChatMessageAtByAgent(userId));
+  const haiku55EnabledPromise = startQuery(haiku55ModelEnabled(userId));
   if (await isOwnerOrQaUserId(userId)) {
     await ensureDefaultAgentsOnAccessibleTeams(userId, prisma);
   }
+  const slugsPromise = startQuery(ownedAgentSlugs(userId));
   const agents = await prisma.agent.findMany({
     where: { userId },
     orderBy: { createdAt: "desc" },
@@ -101,6 +113,26 @@ export async function GET(request: NextRequest) {
     },
   });
 
+  const agentIds = agents.map((agent) => agent.id);
+  const nativeIds = agents
+    .filter((agent) => agent.runtimeType === "NATIVE")
+    .map((agent) => agent.id);
+  const period = nativeIds.length > 0 ? aiAllowancePeriod() : null;
+  const workingByAgentPromise = startQuery(workingOnByAgent(agentIds, userId));
+  const noticesPromise = period
+    ? startQuery(
+        prisma.notification.findMany({
+          where: {
+            type: "AgentMessage",
+            userId,
+            fromAgentId: { in: nativeIds },
+            createdAt: { gte: new Date(`${period.startDate}T00:00:00.000Z`) },
+          },
+          select: { fromAgentId: true, message: true },
+        }),
+      )
+    : Promise.resolve([]);
+
   const lastComments = agents.length
     ? await prisma.comment.groupBy({
         by: ["agentId"],
@@ -117,33 +149,24 @@ export async function GET(request: NextRequest) {
     ),
   );
 
-  const slugs = await ownedAgentSlugs(userId);
-
-  const workingByAgent = await workingOnByAgent(
-    agents.map((agent) => agent.id),
-    userId,
-  );
-
-  const [unreadByAgent, lastChatMessageByAgent] = await Promise.all([
-    unreadChatCounts(userId),
-    lastChatMessageAtByAgent(userId),
+  const [
+    slugs,
+    workingByAgent,
+    unreadByAgent,
+    lastChatMessageByAgent,
+    notices,
+    haiku55Enabled,
+  ] = await Promise.all([
+    slugsPromise,
+    workingByAgentPromise,
+    unreadByAgentPromise,
+    lastChatMessageByAgentPromise,
+    noticesPromise,
+    haiku55EnabledPromise,
   ]);
 
-  const nativeIds = agents
-    .filter((agent) => agent.runtimeType === "NATIVE")
-    .map((agent) => agent.id);
   const outOfTokensByAgent = new Set<string>();
-  if (nativeIds.length > 0) {
-    const period = aiAllowancePeriod();
-    const notices = await prisma.notification.findMany({
-      where: {
-        type: "AgentMessage",
-        userId,
-        fromAgentId: { in: nativeIds },
-        createdAt: { gte: new Date(`${period.startDate}T00:00:00.000Z`) },
-      },
-      select: { fromAgentId: true, message: true },
-    });
+  if (period) {
     for (const notice of notices) {
       if (!notice.fromAgentId) continue;
       if (
@@ -167,7 +190,6 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const haiku55Enabled = await haiku55ModelEnabled(userId);
   return NextResponse.json({
     success: true,
     agents: agents.map(({ permissions, members, byokApiKeys, ...agent }) => ({

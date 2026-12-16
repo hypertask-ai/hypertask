@@ -15,10 +15,12 @@ const route = taskWriteRoute({
       const { searchQuery } = query;
 
       const projectIds = await fetchidlist(userId);
+      if (projectIds.length === 0) return NextResponse.json([], { status: 200 });
 
       const tasks = searchQuery
         ? await prisma.task.findMany({
             take: 10,
+            relationLoadStrategy: "join",
             where: {
               deletedAt: null,
               dueDate: null,
@@ -60,6 +62,7 @@ const route = taskWriteRoute({
           })
         : await prisma.task.findMany({
             take: 10,
+            relationLoadStrategy: "join",
             where: {
               deletedAt: null,
               dueDate: null,
