@@ -15,7 +15,7 @@ import {
   groupRecentTasksByProject,
 } from "./recentTasksGrouping";
 
-const PROJECT_QUERY_CONCURRENCY = 12;
+const PROJECT_QUERY_CONCURRENCY = 6;
 const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
 const HOUR_IN_MILLISECONDS = 60 * 60 * 1000;
 
@@ -110,13 +110,12 @@ const getRecentTasks = async (
   dateRange: AllTasksDateRange = DEFAULT_ALL_TASKS_DATE_RANGE
 ) => {
   try {
-    const { json: projects } = await getAllMinimal(userId, mode === "Calendar" ? "Calendar" : "IdsAndTitles");
-    const projectIds = projects.map((item) => item.id);
-    if (!projectIds || projectIds.length === 0) {
-      return emptyResult();
-    }
-
     if (mode === "Calendar") {
+      const { json: projects } = await getAllMinimal(userId, "Calendar");
+      const projectIds = projects.map((item) => item.id);
+      if (!projectIds || projectIds.length === 0) {
+        return emptyResult();
+      }
       const tasks = await prisma.task.findMany({
         where: {
           projectId: { in: projectIds },
@@ -157,6 +156,12 @@ const getRecentTasks = async (
         All: { All: tasks as unknown as ITask[] },
         tabs: projects,
       };
+    }
+
+    const { json: projects } = await getAllMinimal(userId, "IdsAndTitles");
+    const projectIds = projects.map((item) => item.id);
+    if (!projectIds || projectIds.length === 0) {
+      return emptyResult();
     }
 
     const include = recentTaskInclude(userId);
