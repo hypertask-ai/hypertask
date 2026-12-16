@@ -22,6 +22,18 @@ import {
 
 const MAX_SUBS_PER_PROJECT = 20
 
+function startQuery<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    const promise = run()
+    promise.catch(() => {})
+    return promise
+  } catch (error) {
+    const rejected = Promise.reject(error)
+    rejected.catch(() => {})
+    return rejected
+  }
+}
+
 function targetAgentId(value: unknown, sessionAgentId: string | null | undefined): string | null {
   if (typeof value !== 'string' || !value.trim()) return null
   const requested = value.trim()
@@ -111,6 +123,11 @@ export async function GET(request: NextRequest) {
       return validationError('project_id is required', 'project_id')
     }
 
+    const subsPromise = startQuery(() => prisma.webhookSubscription.findMany({
+      where: { projectId },
+      orderBy: { createdAt: 'desc' },
+    }))
+
     const project = await prisma.project.findFirst({
       where: { id: projectId, ...getProjectWhere(ctx.user.id, ctx.agentId, ctx.teamScope) },
       select: { id: true },
@@ -122,10 +139,7 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const subs = await prisma.webhookSubscription.findMany({
-      where: { projectId },
-      orderBy: { createdAt: 'desc' },
-    })
+    const subs = await subsPromise
 
     return NextResponse.json({
       success: true,
@@ -265,6 +279,8 @@ export async function POST(request: NextRequest) {
     }
     const events = parsedEvents.events
 
+    const existingCountPromise = startQuery(() => prisma.webhookSubscription.count({ where: { projectId } }))
+
     const project = await prisma.project.findFirst({
       where: { id: projectId, ...getProjectWhere(ctx.user.id, ctx.agentId, ctx.teamScope) },
       select: { id: true },
@@ -276,7 +292,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const existingCount = await prisma.webhookSubscription.count({ where: { projectId } })
+    const existingCount = await existingCountPromise
     if (existingCount >= MAX_SUBS_PER_PROJECT) {
       return validationError(
         `A board may have at most ${MAX_SUBS_PER_PROJECT} webhook subscriptions`,
