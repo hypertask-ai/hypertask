@@ -114,7 +114,8 @@ export async function getMyTasksSummary({
     ...(overdueOnly ? overdueClause : {}),
   };
 
-  const [totals, overdueTotals] = await Promise.all([
+  const capped = Math.min(Math.max(limit, 1), MY_TASKS_MAX_LIMIT);
+  const [totals, overdueTotals, rows] = await Promise.all([
     db.task.groupBy({
       by: ["projectId"],
       where,
@@ -125,6 +126,27 @@ export async function getMyTasksSummary({
       where: { ...where, ...overdueClause },
       _count: { _all: true },
     }),
+    includeTasks
+      ? db.task.findMany({
+          where,
+          select: {
+            id: true,
+            title: true,
+            ticketNumber: true,
+            section: true,
+            dueDate: true,
+            uniqueIndex: true,
+            projectId: true,
+            priority: { select: { Priority_Value: true } },
+          },
+          orderBy: [
+            { dueDate: { sort: "asc", nulls: "last" } },
+            { updatedAt: "desc" },
+          ],
+          take: capped,
+          relationLoadStrategy: "join",
+        })
+      : Promise.resolve([]),
   ]);
 
   const totalByProject = new Map(
@@ -139,28 +161,6 @@ export async function getMyTasksSummary({
     0
   );
   if (total === 0) return empty;
-
-  const capped = Math.min(Math.max(limit, 1), MY_TASKS_MAX_LIMIT);
-  const rows = includeTasks
-    ? await db.task.findMany({
-        where,
-        select: {
-          id: true,
-          title: true,
-          ticketNumber: true,
-          section: true,
-          dueDate: true,
-          uniqueIndex: true,
-          projectId: true,
-          priority: { select: { Priority_Value: true } },
-        },
-        orderBy: [
-          { dueDate: { sort: "asc", nulls: "last" } },
-          { updatedAt: "desc" },
-        ],
-        take: capped,
-      })
-    : [];
 
   const boards: MyTasksSummaryBoard[] = scopedProjects
     .filter((project) => totalByProject.has(project.id))

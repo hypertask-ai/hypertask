@@ -24,6 +24,13 @@ export interface TaskTreeResponse {
 
 const MAX_ANCESTOR_HOPS = 256;
 
+type TreeTaskRow = {
+  id: number;
+  ticketNumber: string | null;
+  title: string;
+  uniqueIndex: number | null;
+};
+
 
 function parseTreeQuery(searchParams: URLSearchParams):
   | {
@@ -88,7 +95,7 @@ async function findRootTaskId(
   userId: number,
   agentId?: string | null,
   teamScope?: AgentTokenTeamScope | null,
-): Promise<{ rootId: number } | { error: string }> {
+): Promise<{ rootId: number; rootTask: TreeTaskRow } | { error: string }> {
   const visited = new Set<number>();
   let currentId = anchorTaskId;
 
@@ -103,7 +110,7 @@ async function findRootTaskId(
         id: currentId,
         project: getProjectWhere(userId, agentId, teamScope),
       },
-      select: { id: true, parentTaskId: true },
+      select: { id: true, parentTaskId: true, ticketNumber: true, title: true, uniqueIndex: true },
     });
 
     if (!task) {
@@ -111,7 +118,7 @@ async function findRootTaskId(
     }
 
     if (task.parentTaskId == null) {
-      return { rootId: task.id };
+      return { rootId: task.id, rootTask: task };
     }
 
     currentId = task.parentTaskId;
@@ -126,8 +133,9 @@ async function buildTreeNode(
   remainingDepth: number | undefined,
   agentId?: string | null,
   teamScope?: AgentTokenTeamScope | null,
+  preloaded?: TreeTaskRow,
 ): Promise<TaskTreeNode> {
-  const task = await prisma.task.findFirst({
+  const task = preloaded ?? (await prisma.task.findFirst({
     where: {
       id: taskId,
       project: getProjectWhere(userId, agentId, teamScope),
@@ -138,7 +146,7 @@ async function buildTreeNode(
       title: true,
       uniqueIndex: true,
     },
-  });
+  }));
 
   if (!task) {
     throw new ApiError("Task not found in tree build", 500);
@@ -165,7 +173,7 @@ async function buildTreeNode(
       status: { not: "Deleted" },
       project: getProjectWhere(userId, agentId, teamScope),
     },
-    select: { id: true },
+    select: { id: true, ticketNumber: true, title: true, uniqueIndex: true },
     orderBy: { uniqueIndex: "asc" },
   });
 
@@ -176,7 +184,7 @@ async function buildTreeNode(
   const nextDepth =
     remainingDepth === undefined ? undefined : remainingDepth - 1;
   const children = await Promise.all(
-    childrenRows.map((row) => buildTreeNode(row.id, userId, nextDepth, agentId, teamScope))
+    childrenRows.map((row) => buildTreeNode(row.id, userId, nextDepth, agentId, teamScope, row))
   );
 
   return { ...node, children };
@@ -241,7 +249,8 @@ export async function GET(request: NextRequest) {
       rootResult.rootId,
       user.id,
       parsed.depth,
-      ctx.agentId, ctx.teamScope
+      ctx.agentId, ctx.teamScope,
+      rootResult.rootTask
     );
 
     const body: TaskTreeResponse = {
