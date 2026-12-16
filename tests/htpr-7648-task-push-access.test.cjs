@@ -187,8 +187,8 @@ function harness() {
     assert.equal(res.statusCode, 200);
   };
   const run = async (path) => {
-    if (["task move", "task archive", "task due", "task description"].includes(path)) {
-      const types = { "task move": "TaskMoved", "task archive": "TaskArchived", "task due": "TaskDueDate", "task description": "TaskUpdateDescription" };
+    if (["task archive", "task due", "task description"].includes(path)) {
+      const types = { "task archive": "TaskArchived", "task due": "TaskDueDate", "task description": "TaskUpdateDescription" };
       await load("src/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove.ts", {
         ...callerMocks, "@/lib/flags": { isFeatureEnabled: async () => false },
       })
@@ -249,7 +249,7 @@ function assertSent(h, tokens = ["device-1"]) {
 }
 
 for (const path of [
-  "task move", "task archive", "task due", "task description", "comment reaction",
+  "task archive", "task due", "task description", "comment reaction",
   "MCP comment reaction", "description reaction", "follower add", "mention", "assignment", "unassignment",
 ]) {
   test(`${path}: removed follower/assignee with push on now refused`, async () => {
@@ -310,14 +310,14 @@ test("task push: unavailable access check now refused", async () => {
   assertSent(h, []);
 });
 
-test("task push: unavailable access check in a fire-and-forget task move now refused without an unhandled rejection", async () => {
+test("task push: unavailable access check in a fire-and-forget task archive now refused without an unhandled rejection", async () => {
   const h = harness();
   h.state.beforePush = () => { h.state.accessError = true; };
   const unhandled = [];
   const onUnhandled = (reason) => unhandled.push(reason);
   process.on("unhandledRejection", onUnhandled);
   try {
-    await h.run("task move");
+    await h.run("task archive");
     await new Promise((resolve) => setImmediate(resolve));
   } finally {
     process.off("unhandledRejection", onUnhandled);

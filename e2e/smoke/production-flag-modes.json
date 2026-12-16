@@ -85,7 +85,6 @@
     "htpr-9829-board-mobile-layout-stability": "EVERYONE",
     "htpr-9830-tabular-chrome-stability": "EVERYONE",
     "htpr-9861-internal-comp-anthropic-first": "OWNER_AND_QA",
-    "htpr-9865-quiet-agent-moves": "EVERYONE",
     "htpr-9869-auth-access-error-handler": "OWNER_AND_QA",
     "htpr-9919-batch-layout-flags": "OWNER_AND_QA",
     "htpr-9921-dedupe-api-storms": "OWNER_AND_QA",
