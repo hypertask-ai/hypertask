@@ -170,7 +170,7 @@ export async function siblingAccountSwitch(
   target: AccountSwitchTarget,
 ): Promise<TicketAccountSwitch> {
   if (process.env.BETTER_AUTH_ENABLED !== "1") return { action: "stay" };
-  if (target.kind === "ticket" && !(await isFeatureEnabled(HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG, currentUserId))) return { action: "stay" };
+  if (!(((target.kind === "board") || await isFeatureEnabled(HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG, currentUserId)))) return { action: "stay" };
   const sessions = await auth.api.listDeviceSessions({ headers });
   const accounts = (Array.isArray(sessions) ? sessions : [])
     .map((row) => ({ userId: Number(row?.user?.id), sessionToken: String(row?.session?.token ?? "") }))
