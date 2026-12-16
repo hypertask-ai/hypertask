@@ -85,3 +85,6 @@ Run the core inbox cycle.
 
 Delete only the task/template fixtures you made
 through product surfaces. Never remove another runner's saved templates.
+
+- HTPR-10416 retired the dead OFF flags in `src/app/api`; task template responses and behavior stay the same.
+- HTPR-10416 retired the dead OFF flags in `src/components/Modals`; the task template settings section stays hidden and other modal behavior stays the same.

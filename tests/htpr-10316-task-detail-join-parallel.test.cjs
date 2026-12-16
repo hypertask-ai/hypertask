@@ -72,17 +72,16 @@ test("fetchTaskDetail joins relations and runs post reads in parallel", async ()
   const detail = await loaded.fetchTaskDetail("project-15", 7, 6);
   assert.equal(calls.findFirst[0][0].relationLoadStrategy, "join");
   assert.equal(events.includes("flag:start"), false);
-  const starts = ["scrub:start", "reactions:start", "attach:start"].map((name) => events.indexOf(name));
-  const ends = ["scrub:end", "reactions:end", "attach:end"].map((name) => events.indexOf(name));
+  const starts = ["scrub:start", "reactions:start"].map((name) => events.indexOf(name));
+  const ends = ["scrub:end", "reactions:end"].map((name) => events.indexOf(name));
   assert.ok(starts.every((index) => index !== -1) && Math.max(...starts) < Math.min(...ends));
   assert.equal(detail.id, 42);
   assert.equal(detail.Task_Summary[0].content, "redacted");
   assert.deepEqual(detail.description_.reactions, reactions);
-  assert.deepEqual(detail.agentStatus, { online: true });
+  assert.equal(detail.agentStatus, null);
   assert.deepEqual(calls.flag, []);
   assert.deepEqual(calls.scrub[0], ["Summary", 42, 6, 15]);
-  assert.equal(calls.attach[0][0][0].id, 42);
-  assert.equal(calls.attach[0][2].projectId, 15);
+  assert.deepEqual(calls.attach, []);
 });
 
 test("fetchTaskDetail returns null without post reads when the task is missing", async () => {

@@ -100,3 +100,5 @@ modal must close without leaving a temporary Back entry. Do not send an AI
 message for this navigation check. The handoff holds on the standalone New
 Task page (`htpr-8172-new-task-ai-navigation` retired, always on), so the
 previous board redirect is gone.
+
+- HTPR-10416 retired the dead OFF flags in `src/components/Common` and `src/components/RTE`; upload and editor behavior stays the same.
