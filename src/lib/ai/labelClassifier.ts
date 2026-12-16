@@ -1,6 +1,5 @@
 import { findSharedAiAllowanceError } from "@/app/api/ai/_lib/allowanceError";
 import { fundedBatchAllowed } from "@/app/api/ai/_lib/aiFunding";
-import { isFeatureEnabled } from "@/lib/flags";
 import { remainingSpendPathEnabled, teamPlanAllowanceEnabled } from "@/app/api/ai/_lib/planAllowancePolicy";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import { configureAiModelUsage ,
@@ -462,7 +461,7 @@ export async function classifyTaskAiLabels(
       select: { userId: true, agentId: true },
     });
     const agentId = trigger.agentId || (trigger.skipAgentCreated ? authored?.agentId : null);
-    if (typeof agentId === "string" && agentId.length > 0 && await isFeatureEnabled("htpr-8904-agent-automatic-ai", authored?.userId ?? 0).catch(() => false)) return;
+    if (typeof agentId === "string" && agentId.length > 0) return;
   }
   const labels = await prisma.label.findMany({
     where: { projectId, ai_prompt: { not: null } },
@@ -592,7 +591,7 @@ export async function backfillAiLabel(labelId: string, userId?: number) {
         : [{ ...task, classificationSnapshot: { inputHash, assigned: isAssigned } }];
     });
   }
-  if (tasks.some((task) => task.agentId) && await isFeatureEnabled("htpr-8904-agent-automatic-ai", userId ?? 0).catch(() => false)) {
+  if (tasks.some((task) => task.agentId)) {
     tasks = tasks.filter((task) => !task.agentId);
   }
   if (tasks.length === 0) return;

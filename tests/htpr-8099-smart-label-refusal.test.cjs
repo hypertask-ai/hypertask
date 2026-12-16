@@ -1,7 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { stubFlags } = require("./helpers/flags.cjs");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
@@ -9,7 +8,7 @@ const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") 
 const output = load(path.join(root, "src/lib/ai/labelClassifierOutput.ts"));
 const allowanceError = load(path.join(root, "src/app/api/ai/_lib/allowanceError.ts"));
 
-function fixture({ error, failAt = "generate", enabled = true } = {}) {
+function fixture({ error, failAt = "generate" } = {}) {
   const errors = [], pending = [], activities = [], broadcasts = [];
   const labels = new Set(["existing"]);
   const updatedAt = new Date("2026-10-27T14:00:00Z");
@@ -52,7 +51,6 @@ function fixture({ error, failAt = "generate", enabled = true } = {}) {
     "@/lib/realtime/server": { broadcastBoardChange: async (projectId) => broadcasts.push(projectId) },
     "@/lib/agentWebhooks/outbox": { persistAgentTaskUpdatedWebhook: async () => [], publishAgentWebhookDeliveries: async () => {} },
     "@/utils/controllers/activities/createLabelActivity": { __esModule: true, default: async ({ status }) => activities.push(status) },
-    "@/lib/flags": stubFlags({ "htpr-8904-agent-automatic-ai": enabled }),
     "@vercel/functions": { waitUntil: (promise) => pending.push(promise) },
     ai: { generateText: async () => { if (error) throw error; return { text: '["bug"]' }; } },
   };
@@ -81,17 +79,15 @@ for (const entry of ["new", "update", "backfill"]) {
     }
   });
   test(`${entry} dispatch preserves successful classification and reports genuine failures`, async () => {
-    for (const enabled of [true]) {
-      const result = await fixture({ enabled }).run(entry);
-      assert.deepEqual(result.labels, entry === "update" ? ["bug"] : ["existing", "bug"]);
-      assert.deepEqual(result.activities, entry === "update" ? ["Assigned", "Removed"] : ["Assigned"]);
-      assert.deepEqual(result.broadcasts, [7283]);
-      assert.deepEqual(result.errors, []);
-      const error = new Error("Provider unavailable");
-      const failed = await fixture({ error, enabled }).run(entry);
-      assert.deepEqual(failed.labels, ["existing"]);
-      assert.equal(failed.errors.length, 1);
-      assert.equal(failed.errors[0].at(-1), error);
-    }
+    const result = await fixture().run(entry);
+    assert.deepEqual(result.labels, entry === "update" ? ["bug"] : ["existing", "bug"]);
+    assert.deepEqual(result.activities, entry === "update" ? ["Assigned", "Removed"] : ["Assigned"]);
+    assert.deepEqual(result.broadcasts, [7283]);
+    assert.deepEqual(result.errors, []);
+    const error = new Error("Provider unavailable");
+    const failed = await fixture({ error }).run(entry);
+    assert.deepEqual(failed.labels, ["existing"]);
+    assert.equal(failed.errors.length, 1);
+    assert.equal(failed.errors[0].at(-1), error);
   });
 }
