@@ -50,9 +50,16 @@ function harness({ area, actor = "agent", enforce = true, grant = "none", teamle
     return hydrate(f.tasks.find(row => matches(row, args.where)), args);
   };
   f.prisma.member_Team = { findFirst: async () => null };
+  const install = { teamId: "team", defaultProjectId: project.id, slackTeamId: "slack-team", slackTeamName: "Workspace" };
+  f.prisma.$executeRaw = async (_strings, ...values) => {
+    const [defaultProjectId, teamId] = values;
+    writes.push({ where: { teamId }, data: { defaultProjectId } });
+    if (teamId !== install.teamId) return 0;
+    install.defaultProjectId = defaultProjectId;
+    return 1;
+  };
   f.prisma.slackInstall = {
-    update: async args => { writes.push(args); return { defaultProjectId: args.data.defaultProjectId, slackTeamId: "slack-team", slackTeamName: "Workspace" }; },
-    findUnique: async () => ({ defaultProjectId: project.id, slackTeamId: "slack-team", slackTeamName: "Workspace" }),
+    findUnique: async () => ({ defaultProjectId: install.defaultProjectId, slackTeamId: install.slackTeamId, slackTeamName: install.slackTeamName }),
     deleteMany: async args => { writes.push(args); return { count: 1 }; },
   };
   const session = () => authenticated ? { id: f.user.id, email: emailMismatch ? "other@example.invalid" : f.user.email, agentId: f.state.ctx.agentId } : null;
