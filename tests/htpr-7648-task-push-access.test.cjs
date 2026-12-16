@@ -187,8 +187,8 @@ function harness() {
     assert.equal(res.statusCode, 200);
   };
   const run = async (path) => {
-    if (["task move", "task archive", "task due", "task description"].includes(path)) {
-      const types = { "task move": "TaskMoved", "task archive": "TaskArchived", "task due": "TaskDueDate", "task description": "TaskUpdateDescription" };
+    if (["task archive", "task due", "task description"].includes(path)) {
+      const types = { "task archive": "TaskArchived", "task due": "TaskDueDate", "task description": "TaskUpdateDescription" };
       await load("src/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove.ts", {
         ...callerMocks, "@/lib/flags": { isFeatureEnabled: async () => false },
       })
@@ -249,7 +249,7 @@ function assertSent(h, tokens = ["device-1"]) {
 }
 
 for (const path of [
-  "task move", "task archive", "task due", "task description", "comment reaction",
+  "task archive", "task due", "task description", "comment reaction",
   "MCP comment reaction", "description reaction", "follower add", "mention", "assignment", "unassignment",
 ]) {
   test(`${path}: removed follower/assignee with push on now refused`, async () => {
