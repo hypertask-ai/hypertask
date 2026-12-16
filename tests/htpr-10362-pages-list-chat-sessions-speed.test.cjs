@@ -24,16 +24,17 @@ function listPagesHarness(row) {
 
 test("listPages selects only links or task based on standalonePagesEnabled and returns linkedTasks", async () => {
   const first = task(101), second = task(102);
+  const { parentPage: _parentPage, ...expectedPage } = basePage;
   const linked = listPagesHarness({ ...basePage, links: [{ task: first }, { task: second }] });
   const linkedResult = await linked.service.listPages({ projectId: 15, userId: 6, standalonePagesEnabled: true });
   assert.equal(Object.hasOwn(linked.selects[0], "links"), true);
   assert.equal(Object.hasOwn(linked.selects[0], "task"), false);
-  assert.deepEqual(linkedResult, [{ ...basePage, linkedTasks: [first, second] }]);
+  assert.deepEqual(linkedResult, [{ ...expectedPage, linkedTasks: [first, second] }]);
   const single = listPagesHarness({ ...basePage, task: first });
   const singleResult = await single.service.listPages({ projectId: 15, userId: 6, standalonePagesEnabled: false });
   assert.equal(Object.hasOwn(single.selects[0], "task"), true);
   assert.equal(Object.hasOwn(single.selects[0], "links"), false);
-  assert.deepEqual(singleResult, [{ ...basePage, linkedTasks: [first] }]);
+  assert.deepEqual(singleResult, [{ ...expectedPage, linkedTasks: [first] }]);
 });
 
 test("pages list route starts flag lookup alongside task lookup", async () => {
