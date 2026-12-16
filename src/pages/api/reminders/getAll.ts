@@ -1,5 +1,6 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next'
+import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -21,11 +22,15 @@ export default  async function handler(
 
   try {
     const filterTrashedTasks = await isFeatureEnabled(HTPR_10381_REMINDERS_TRASH_FILTER_FLAG, session.userId);
+    let taskWhere: Prisma.TaskWhereInput = { project: projectContentAccessWhere(session.userId) };
+    if (filterTrashedTasks) {
+      taskWhere = { status: { not: "Deleted" }, project: projectContentAccessWhere(session.userId) };
+    }
     const reminders = await prisma.reminder.findMany({
         where:{
             userId: session.userId,
             status:"Normal",
-            task: filterTrashedTasks ? { status: { not: "Deleted" }, project: projectContentAccessWhere(session.userId) } : { project: projectContentAccessWhere(session.userId) },
+            task: taskWhere,
             
         },
         include:{
