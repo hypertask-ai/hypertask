@@ -27,7 +27,7 @@ function createHarness() {
     mappings: [{ id: "m1", projectId: 15, fullName: "acme/old-repo", repositoryId: "456", provenance: "installed", installationId: "123", revokedAt: null }],
     prs: [], suites: [], moves: [],
   };
-  const findSuite = (where) => state.suites.find((s) => s.pullRequestId === where.pullRequestId_githubAppId.pullRequestId && s.githubAppId === where.pullRequestId_githubAppId.githubAppId) ?? null;
+  const findSuite = (w) => state.suites.find((s) => s.pullRequestId === w.pullRequestId_githubAppId.pullRequestId && s.githubAppId === w.pullRequestId_githubAppId.githubAppId) ?? null;
   const prisma = {
     project: { findUnique: async () => ({ uniqueIdentifier: "HTPR" }) },
     githubInstallation: { updateMany: async ({ where, data }) => ({ count: state.installations.filter((r) => r.id === where.id && r.revokedAt === null && Object.assign(r, data)).length }) },
@@ -35,15 +35,8 @@ function createHarness() {
       findMany: async ({ where }) => state.mappings.filter((m) => m.revokedAt === null && (!where.OR || where.OR.some((c) => (c.repositoryId && m.repositoryId === c.repositoryId) || (c.fullName && m.fullName === c.fullName)))),
       updateMany: async ({ where, data }) => ({ count: state.mappings.filter((m) => m.revokedAt === null && (!where.installationId || m.installationId === where.installationId) && (!where.repositoryId || (typeof where.repositoryId === "string" ? m.repositoryId === where.repositoryId : where.repositoryId.in?.includes(m.repositoryId))) && (!where.fullName?.not || m.fullName !== where.fullName.not) && Object.assign(m, data)).length }),
     },
-    task: {
-      findMany: async ({ where }) => (where.id.in.includes(100) ? [{ id: 100, projectId: 15, userId: 6, sectionId: 1, riskLevel: "Low" }] : []),
-      findFirst: async () => ({ id: 100, projectId: 15, userId: 6, sectionId: 1, uniqueIndex: 10380, ticketNumber: "HTPR-10380", riskLevel: "Low" }),
-      findUnique: async () => ({ projectId: 15, sectionId: 2, status: "Normal" }),
-    },
-    section: {
-      findFirst: async ({ where }) => ({ id: where.section_title.equals === "QA" ? 2 : 3, section_title: where.section_title.equals }),
-      findUnique: async () => ({ id: 1, projectId: 15, deleted: false, section_title: "Done", isDone: true, autoAssignAgentId: null }),
-    },
+    task: { findMany: async ({ where }) => (where.id.in.includes(100) ? [{ id: 100, projectId: 15, userId: 6, sectionId: 1, riskLevel: "Low" }] : []), findFirst: async () => ({ id: 100, projectId: 15, userId: 6, sectionId: 1, uniqueIndex: 10380, ticketNumber: "HTPR-10380", riskLevel: "Low" }), findUnique: async () => ({ projectId: 15, sectionId: 2, status: "Normal" }) },
+    section: { findFirst: async ({ where }) => ({ id: where.section_title.equals === "QA" ? 2 : 3, section_title: where.section_title.equals }), findUnique: async () => ({ id: 1, projectId: 15, deleted: false, section_title: "Done", isDone: true, autoAssignAgentId: null }) },
     user: { findUnique: async () => ({ id: 1, email: "bot@test.invalid", displayName: "HyperAI", photoURL: null }) },
     comment: { findFirst: async () => null, create: async ({ data }) => data },
     taskPullRequest: {
@@ -52,11 +45,7 @@ function createHarness() {
       createMany: async ({ data }) => (state.prs.some((p) => p.repositoryOwner === data.repositoryOwner && p.repositoryName === data.repositoryName && p.number === data.number) ? { count: 0 } : (state.prs.push({ ...data }), { count: 1 })),
       update: async ({ where, data }) => Object.assign(state.prs.find((p) => p.id === where.id), data),
     },
-    taskPullRequestCheckSuite: {
-      findUnique: async ({ where }) => findSuite(where),
-      upsert: async ({ where, create, update }) => { const row = findSuite(where); return row ? Object.assign(row, update) : (state.suites.push({ ...create }), create); },
-      findMany: async ({ where }) => state.suites.filter((s) => s.pullRequestId === where.pullRequestId && s.headSha === where.headSha),
-    },
+    taskPullRequestCheckSuite: { findUnique: async ({ where }) => findSuite(where), upsert: async ({ where, create, update }) => { const r = findSuite(where); return r ? Object.assign(r, update) : (state.suites.push({ ...create }), create); }, findMany: async ({ where }) => state.suites.filter((s) => s.pullRequestId === where.pullRequestId && s.headSha === where.headSha) },
     $executeRaw: async () => 0, $queryRaw: async () => [], $transaction: async (fn) => fn(prisma),
   };
   const route = loadModule("src/app/api/webhooks/github/route.ts", {
