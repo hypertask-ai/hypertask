@@ -30,6 +30,7 @@
 - `ctrlk-filled-search` The search box uses the same fill as the New Task box and drops the lines above and below it.
 - `ctrlk-neutral-chrome` The Command menu's New badge and the Search Ask AI row label use neutral theme tokens, never purple. The palette frame and the phone comment box use 4px corners. The palette list and the phone sheet contain their own scroll, so the page behind does not move. Code: `src/components/Modals/commands/HTC/`, `src/components/commandModalPanels2.tsx`, `src/components/Modals/Sheets/MobileBottomSheet.tsx`, `src/app/search/SearchChipsInput.tsx`.
 - `desktop-command-center-button` The desktop command center entry and the floating action buttons have accessible names, and the command center quick tip is a button (`src/components/Global/BottomSettings_QuickTips.tsx`).
+- `ctrlk-command-synonyms` With `htpr-9030-htc-command-synonyms` on (Owner + QA), Ctrl+K search also matches plain-language goals through a shipped synonym list, so "dark mode" finds Dark · Graphite and "make a new ticket" finds Create task. Multi-word queries drop filler words such as `on` and `off`, while single-word searches like `off` and `my` keep their keyword matches. Typing makes no network call. Off restores name and keyword matching alone. Sources: `src/hooks/MultiPages/HTC/useHTC.tsx`, `src/lib/htc/commandSynonyms.ts`.
 
 ### Instant row highlight
 
