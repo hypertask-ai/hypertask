@@ -88,27 +88,6 @@ async function confirmProposal(
         where: { id: proposal.id },
         select: chatTicketProposalSelect,
       });
-    const fail = async (message: string, status: number, refusal?: ReturnType<typeof planLimitResponse>["body"]) => {
-      await prisma.chatTicketProposal.updateMany({
-        where: { id: proposal.id, status: "CONFIRMED", taskId: null },
-        data: {
-          status: "FAILED",
-          failureMessage: message.slice(0, 255),
-          failedAt: new Date(),
-        },
-      });
-      notifyOtherTabs();
-      return NextResponse.json(
-        {
-          success: false,
-          error: message,
-          ...refusal,
-          proposal: serializeChatTicketProposal(await reread()),
-        },
-        { status }
-      );
-    };
-
     if (action === "dismiss") {
       await prisma.chatTicketProposal.updateMany({
         where: { id: proposal.id, status: { in: ["PENDING", "FAILED"] } },
@@ -138,6 +117,7 @@ async function confirmProposal(
       });
     }
 
+    const claimedAt = new Date();
     const claimed = await prisma.chatTicketProposal.updateMany({
       where: {
         id: proposal.id,
@@ -146,13 +126,13 @@ async function confirmProposal(
           {
             status: "CONFIRMED",
             taskId: null,
-            confirmedAt: { lt: new Date(Date.now() - CONFIRM_LEASE_MS) },
+            confirmedAt: { lt: new Date(claimedAt.getTime() - CONFIRM_LEASE_MS) },
           },
         ],
       },
       data: {
         status: "CONFIRMED",
-        confirmedAt: new Date(),
+        confirmedAt: claimedAt,
         failureMessage: null,
         failedAt: null,
       },
@@ -163,6 +143,32 @@ async function confirmProposal(
         proposal: serializeChatTicketProposal(await reread()),
       });
     }
+
+    const fail = async (message: string, status: number, refusal?: ReturnType<typeof planLimitResponse>["body"]) => {
+      await prisma.chatTicketProposal.updateMany({
+        where: {
+          id: proposal.id,
+          status: "CONFIRMED",
+          taskId: null,
+          confirmedAt: claimedAt,
+        },
+        data: {
+          status: "FAILED",
+          failureMessage: message.slice(0, 255),
+          failedAt: new Date(),
+        },
+      });
+      notifyOtherTabs();
+      return NextResponse.json(
+        {
+          success: false,
+          error: message,
+          ...refusal,
+          proposal: serializeChatTicketProposal(await reread()),
+        },
+        { status }
+      );
+    };
 
     const projectCheck = await validateProjectAccess(
       proposal.targetProjectId,
@@ -214,7 +220,12 @@ async function confirmProposal(
     }
 
     const attached = await prisma.chatTicketProposal.updateMany({
-      where: { id: proposal.id, taskId: null },
+      where: {
+        id: proposal.id,
+        status: "CONFIRMED",
+        taskId: null,
+        confirmedAt: claimedAt,
+      },
       data: { taskId: task.id },
     });
     if (attached.count === 0) {
@@ -222,6 +233,15 @@ async function confirmProposal(
         where: { id: task.id, project: getProjectWhere(userId, agentId, sessionUser?.teamScope) },
         data: { status: "Archive", archivedAt: new Date() },
       });
+      notifyOtherTabs();
+      return NextResponse.json(
+        {
+          success: false,
+          error: "This proposal changed while the ticket was being created",
+          proposal: serializeChatTicketProposal(await reread()),
+        },
+        { status: 409 }
+      );
     }
 
     notifyOtherTabs();
