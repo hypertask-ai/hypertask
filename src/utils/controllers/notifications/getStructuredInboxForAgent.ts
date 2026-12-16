@@ -45,16 +45,17 @@ export async function getStructuredInboxForAgent(params: {
   teamScope?: AgentTokenTeamScope | null;
 }): Promise<GetStructuredInboxForAgentResult> {
   const { userId, agentId, window } = params;
+  const notificationWhere = params.scopeToAgentBoards || params.teamScope != null
+    ? { AND: [agentInboxVisibilityWhere(userId, window), notificationBoardAccessWhere(userId, agentId, params.teamScope)] }
+    : agentInboxVisibilityWhere(userId, window);
 
   try {
     const agent = await prisma.agent.findFirst({
       where: { id: agentId, userId, revokedAt: null },
       include: {
         notificationsToAgent: {
-          where: params.scopeToAgentBoards || params.teamScope != null
-            ? { AND: [agentInboxVisibilityWhere(userId, window), notificationBoardAccessWhere(userId, agentId, params.teamScope)] }
-            : agentInboxVisibilityWhere(userId, window),
-          include: notificationInboxInclude(userId),
+          where: notificationWhere,
+          select: { id: true },
           orderBy: {
             createdAt: "desc",
           },
@@ -67,13 +68,21 @@ export async function getStructuredInboxForAgent(params: {
       return { ok: false, kind: "not_found" };
     }
 
-    const notifications = agent.notificationsToAgent;
+    const selectedIds = agent.notificationsToAgent.map(({ id }) => id);
+    const notifications = selectedIds.length === 0
+      ? []
+      : await prisma.notification.findMany({
+          where: { AND: [{ id: { in: selectedIds } }, notificationWhere] },
+          include: notificationInboxInclude(userId),
+          orderBy: { createdAt: "desc" },
+          relationLoadStrategy: "join",
+        });
     const structuredData = getInboxTabs(notifications);
 
     return {
       ok: true,
       structuredData,
-      notifications: notifications,
+      notifications,
     };
   } catch {
     return { ok: false, kind: "internal" };
