@@ -112,7 +112,7 @@ test("now refused: the loop guard cookie leaves the plain unavailable page", asy
   assert.deepEqual([app.state.redirects, app.state.listed], [[], 0]);
 });
 
-for (const [pathname, flags, hidden] of [["/project", ["htpr-9819-board-link-auto-switch"], true], ["/detail/project-15/99", ["htpr-9621-auto-switch-account"], true], ["/detail/project-15/99", ["htpr-9819-board-link-auto-switch"], false]]) test(`the unavailable page at ${pathname} with ${flags} ${hidden ? "hides" : "keeps"} the switch button`, () => {
+for (const [pathname, flags, hidden] of [["/project", [], true], ["/project", ["htpr-9621-auto-switch-account"], true], ["/detail/project-15/99", ["htpr-9621-auto-switch-account"], true], ["/detail/project-15/99", [], false]]) test(`the unavailable page at ${pathname} with ${flags} ${hidden ? "hides" : "keeps"} the switch button`, () => {
   const noop = () => {};
   const Page = loader({
     "@/store": {}, "@/lib/state": { useRecoilState: () => [false, noop], useRecoilValue: () => ({ email: "member@example.com" }), useSetRecoilState: () => noop },

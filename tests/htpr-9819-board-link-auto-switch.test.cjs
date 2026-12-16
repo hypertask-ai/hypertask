@@ -8,7 +8,7 @@ const request = (body = { projectId: 42 }, origin = SITE) => new Request(`${SITE
 });
 
 function harness() {
-  const state = { enabled: true, userId: 1, exists: true, status: "Normal", allowed: [2], token: "second", expiresAt: new Date(Date.now() + 60_000), listed: 0, queries: [], activated: [], redirects: [], reloads: 0, requests: 0, claims: 0 };
+  const state = { userId: 1, exists: true, status: "Normal", allowed: [2], token: "second", expiresAt: new Date(Date.now() + 60_000), listed: 0, queries: [], activated: [], redirects: [], reloads: 0, requests: 0, claims: 0 };
   const noop = () => {};
   const mocks = {
     "server-only": {},
@@ -27,7 +27,7 @@ function harness() {
     "@/lib/agents/publicAgent": {}, "@/lib/cycles": {}, "@/lib/agents/visibility": {},
     "@/utils/controllers/notifications/visibleInboxScope": {}, "@/utils/controllers/taskDetail/load": {},
     "@/lib/auth/serverUser": { getServerCookieUser: async () => state.userId ? { id: state.userId } : null },
-    "@/lib/flags": { isFeatureEnabled: async key => key === "htpr-9819-board-link-auto-switch" && state.enabled },
+    "@/lib/flags": { isFeatureEnabled: async (key) => Boolean(key) },
     "@/lib/auth/requestBaseUrl": { getRequestBaseUrl: () => SITE },
     "@/lib/auth/qaLoginRateLimit": { getQaLoginClientIp: () => "203.0.113.4" },
     "@/lib/redis": { getRedis: async () => ({ eval: async () => [++state.claims, state.claims] }) },
@@ -40,7 +40,7 @@ function harness() {
     "@/lib/auth/betterAuthClient": { authClient: { multiSession: { setActive: async ({ sessionToken }) => { state.activated.push(sessionToken); return {}; } } } },
     "@/store": {},
     "@/lib/state": { useRecoilState: () => [false, noop], useRecoilValue: () => ({ id: state.userId }), useSetRecoilState: () => noop },
-    "@/hooks/useFlag": { useFlag: key => key === "htpr-9819-board-link-auto-switch" && state.enabled },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/utils/api/Homepage": {}, "@/lib/firstScreen/returnToFirstBoard": {},
     "@/hooks/MultiPages/HTC/useSignout": { useSignout: () => ({ handleHardReset: noop }) },
     "next/head": { default: () => null }, "lucide-react": { CircleAlert: () => null },
@@ -115,7 +115,7 @@ for (const link of ["/project?id=42&view=table", LINK]) test(`the verified secon
   });
 });
 
-for (const scenario of ["no access", "missing", "invalid", "expired", "archived", "deleted", "flag off", "signed out"]) {
+for (const scenario of ["no access", "missing", "invalid", "expired", "archived", "deleted", "signed out"]) {
   test(`still denied: ${scenario} returns no board information or matching token`, async () => {
     const app = harness();
     if (scenario === "no access") app.state.allowed = [];
@@ -124,14 +124,13 @@ for (const scenario of ["no access", "missing", "invalid", "expired", "archived"
     if (scenario === "expired") app.state.expiresAt = new Date(0);
     if (scenario === "archived") app.state.status = "Archive";
     if (scenario === "deleted") app.state.status = "Deleted";
-    if (scenario === "flag off") app.state.enabled = false;
     if (scenario === "signed out") app.state.userId = null;
     try {
       assert.deepEqual(await (await app.route(request())).json(), { action: "stay" });
-      if (["invalid", "expired", "flag off", "signed out"].includes(scenario)) assert.equal(app.state.queries.length, 0);
-      if (["flag off", "signed out"].includes(scenario)) assert.equal(app.state.listed, 0);
+      if (["invalid", "expired", "signed out"].includes(scenario)) assert.equal(app.state.queries.length, 0);
+      if (scenario === "signed out") assert.equal(app.state.listed, 0);
       await browser(app, async submit => {
-        await submit(app.state.enabled);
+        await submit(true);
         assert.deepEqual(app.state.activated, []);
         assert.deepEqual(app.state.redirects, []);
       });
@@ -139,10 +138,9 @@ for (const scenario of ["no access", "missing", "invalid", "expired", "archived"
   });
 }
 
-for (const enabled of [true, false]) test(`the denied board keeps its normal screen with the flag ${enabled ? "on" : "off"}`, async () => {
+test("the denied board keeps its normal screen", async () => {
   const app = harness();
   app.state.allowed = [];
-  app.state.enabled = enabled;
   const view = mount();
   const oldFetch = global.fetch;
   window.history.replaceState({}, "", "/project?id=42&view=table");
@@ -157,11 +155,9 @@ for (const enabled of [true, false]) test(`the denied board keeps its normal scr
   } finally { global.fetch = oldFetch; view.close(); app.restore(); }
 });
 
-test("flag off skips probing, and the shared freshness guard prevents switch reload loops", async () => {
+test("the shared freshness guard prevents switch reload loops", async () => {
   const app = harness();
   await browser(app, async (submit, storage) => {
-    await submit(false);
-    assert.equal(app.state.requests, 0);
     document.getElementById = () => null;
     await submit(true);
     assert.equal(app.state.requests, 0);
