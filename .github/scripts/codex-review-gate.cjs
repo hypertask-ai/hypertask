@@ -8,30 +8,26 @@ const BADGES = [/\bP([0-9]) Badge/g, /badge\/P([0-9])-/g, /\[P([0-9])\]/g, /\bP(
 
 const isCodex = login => String(login ?? '').replace(/\[bot\]$/, '') === CODEX_LOGIN;
 
-const REVIEWER_MODELS = { claude: /^claude-sonnet/ };
-const REVIEWER_NAMES = { claude: 'Claude Sonnet' };
-const SWITCH_AUTHOR = 'hypertask-runners';
+const { reviewerFromIssues, selectReviewer } = require('./review-fallback.cjs');
+
+const REVIEWER_MODELS = { claude: /^claude-sonnet/, deepseek: /^deepseek-v4\.1-flash$/ };
+const REVIEWER_NAMES = { claude: 'Claude Sonnet', deepseek: 'deepseek-v4.1-flash' };
 const CLAUDE_REVIEW_STATE = /<!-- claude-review:v1 (\{.*?\}) -->/s;
 const SWITCH_LABEL = 'review-switch';
-const SWITCH_STATE = /<!-- review-switch:v1 (\{.*?\}) -->/s;
 
-const isApp = login => String(login ?? '').replace(/\[bot\]$/, '') === SWITCH_AUTHOR;
 const isClaudeReviewAuthor = login => String(login ?? '').replace(/\[bot\]$/, '') === 'github-actions';
 
-function reviewerFromIssues(issues) {
-  for (const issue of issues ?? []) {
-    if (issue.pull_request || !isApp(issue.user?.login)) continue;
-    try {
-      const reviewer = JSON.parse(SWITCH_STATE.exec(String(issue.body ?? ''))?.[1] ?? 'null')?.reviewer;
-      if (reviewer === 'codex' || reviewer === 'claude') return reviewer;
-    } catch {}
-  }
-  return 'codex';
+function reviewModelFor(state, reviewer) {
+  const model = String(state?.model ?? '');
+  if (reviewer === 'claude' && /^deepseek-v4\.1-flash$/.test(model) && state?.reviewer === 'deepseek' && state?.auth === 'opencode' && state?.fallbackFor === 'claude') return 'deepseek';
+  if (!REVIEWER_MODELS[reviewer] || !REVIEWER_MODELS[reviewer].test(model)) return null;
+  if (reviewer === 'claude' && state?.reviewer === 'deepseek') return null;
+  if (reviewer === 'deepseek' && state?.reviewer && state.reviewer !== 'deepseek') return null;
+  return reviewer;
 }
 
 function claudeResultFor(comments, headOid, reviewer) {
-  const modelPattern = REVIEWER_MODELS[reviewer];
-  if (!modelPattern) return null;
+  if (!REVIEWER_MODELS[reviewer]) return null;
   const short = headOid.slice(0, 7);
   for (const comment of [...(comments ?? [])].reverse()) {
     if (!isClaudeReviewAuthor(comment.author)) continue;
@@ -43,10 +39,12 @@ function claudeResultFor(comments, headOid, reviewer) {
     } catch {
       continue;
     }
-    if (state?.sha !== headOid || !modelPattern.test(String(state.model ?? ''))) continue;
+    if (state?.sha !== headOid) continue;
+    const resultModel = reviewModelFor(state, reviewer);
+    if (!resultModel) continue;
     if (!['APPROVE', 'CONCERNS'].includes(state.verdict) || !Number.isInteger(state.blocking) || state.blocking < 0) continue;
     const evidence = comment.url ?? '';
-    const name = REVIEWER_NAMES[reviewer];
+    const name = resultModel === reviewer ? REVIEWER_NAMES[reviewer] : `${REVIEWER_NAMES[resultModel]} fallback for ${REVIEWER_NAMES[reviewer]}`;
     return state.blocking > 0
       ? { state: 'failure', description: `${name} reviewed ${short}: ${state.blocking} blocker/major finding(s)`, evidence }
       : { state: 'success', description: `${name} reviewed ${short}: no blocker/major findings`, evidence };
@@ -315,11 +313,13 @@ async function run({ github, context, core, single = 0 }) {
   const { owner, repo } = context.repo;
   const only = context.payload.pull_request?.number ?? context.payload.issue?.number ?? 0;
   let reviewer = 'codex';
+  const unavailable = String(process.env.REVIEW_UNAVAILABLE ?? '').split(',').map(value => value.trim()).filter(Boolean);
   try {
     const { data } = await github.rest.issues.listForRepo({ owner, repo, labels: SWITCH_LABEL, state: 'open', per_page: 10 });
-    reviewer = reviewerFromIssues(data);
+    reviewer = reviewerFromIssues(data, unavailable);
   } catch (error) {
-    core.warning(`review switch unreadable, using codex: ${error.message}`);
+    reviewer = selectReviewer({ requested: 'codex', unavailable });
+    core.warning(`review switch unreadable, using ${reviewer}: ${error.message}`);
   }
   core.info(`reviewer: ${reviewer}`);
 

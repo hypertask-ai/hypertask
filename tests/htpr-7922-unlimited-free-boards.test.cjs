@@ -10,7 +10,7 @@ function fixture({ personal = false } = {}) {
   const db = {
     $executeRaw: async () => effects.push("lock"),
     $queryRaw: async () => [],
-    task: { count: async () => 250 },
+    task: { count: async () => 250, updateMany: async () => ({ count: 0 }) },
     project: {
       count: async () => boards.filter((board) => board.status === "Normal").length,
       findUniqueOrThrow: async ({ where }) => boards.find((board) => board.id === where.id) ?? boards[0],

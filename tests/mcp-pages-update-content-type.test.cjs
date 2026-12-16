@@ -37,6 +37,7 @@ function harness(contentHtml, { authorized = true, accessible = true } = {}) {
   const indexed = [];
   const reads = [];
   const tx = {
+    $queryRaw: async () => [{ id: 1 }],
     page: {
       findUnique: async (args) => { reads.push(args); return { ...page, _count: { links: 0 } }; },
       updateMany: async ({ where, data }) => {
