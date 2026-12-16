@@ -5,8 +5,6 @@ import { visibleUserInboxWhere } from "@/utils/controllers/notifications/visible
 import { getDecisionComments } from "@/utils/controllers/notifications/decisionTasks";
 import { getInboxTabs } from "@/utils/helperFunctions/helperFunctions";
 import type { INotification } from "@/models/model";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG } from "@/lib/flags/keys";
 
 type InboxResponse = Awaited<ReturnType<typeof notificationGetAll>>;
 type InboxJson = {
@@ -49,7 +47,6 @@ export default async function notificationGetAllWithDecisions(
   principal?: SessionUser,
 ): Promise<InboxResponse> {
   const parsedUserId = parseInt(userId as string);
-  const parallelReads = await isFeatureEnabled(HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG, parsedUserId);
   const readDecisionComments = () => getDecisionComments(parsedUserId, visibleUserInboxWhere(parsedUserId));
   const readDecisionCommentLinkFlag = () => Promise.resolve(true);
   const readRequests = () => getOwnerBoardAccessNotifications(principal?.userId === parsedUserId ? principal : undefined);
@@ -59,19 +56,12 @@ export default async function notificationGetAllWithDecisions(
   let decisionComments: Awaited<ReturnType<typeof getDecisionComments>>;
   let decisionCommentLinkEnabled: boolean;
   let requests: Awaited<ReturnType<typeof getOwnerBoardAccessNotifications>>;
-  if (parallelReads) {
+  {
     [response, decisionComments, decisionCommentLinkEnabled, requests] = await Promise.all([
       notificationGetAll(userId), readDecisionComments(), readDecisionCommentLinkFlag(), readRequests(),
     ]);
     json = response.json as InboxJson;
     if (response.status !== 200 || !Array.isArray(json?.notifications)) return response;
-  } else {
-    response = await notificationGetAll(userId);
-    json = response.json as InboxJson;
-    if (response.status !== 200 || !Array.isArray(json?.notifications)) return response;
-    decisionComments = await readDecisionComments();
-    decisionCommentLinkEnabled = await readDecisionCommentLinkFlag();
-    requests = await readRequests();
   }
   return mergeDecisions(response, json, decisionComments, decisionCommentLinkEnabled, requests);
 }

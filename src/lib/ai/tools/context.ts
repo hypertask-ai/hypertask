@@ -29,6 +29,7 @@ export function createToolContext(
   skillDraftsEnabled = false,
   ticketRows: TicketRowsSink = { executions: [], setGroups: () => undefined },
   docsRoutingEnabled = false,
+  teamSettingsChatEnabled = false,
 ) {
   if (actingAgentId && teamScope === undefined) throw new Error("Agent team scope is unavailable");
   const requestingUserId = user.id;
@@ -85,7 +86,7 @@ export function createToolContext(
       : null;
   };
   const mutateTaskAssignees = createTaskAssigneeMutation({ user, actingAgentId, requestingUserId, confirmationSessionId, bulkPreviewsIssued, bulkScopePreviews });
-  return { provisionalTickets, docsRoutingEnabled, ticketRows, skillDraftsEnabled, bulkScopePreviews, teamScope: teamScope ?? null, inlineAgentImagesEnabled, abortSignal, user, body, send, recordToolExecution, actingAgentId, recordToolStart, heartbeatTurn, requestingUserId, sendStatus, bulkPreviewsIssued, creationScreenshotsUsed, confirmationSessionId, invokeAgentManagementHandler, requireAccountManagementConfirmation, mutateTaskAssignees };
+  return { provisionalTickets, docsRoutingEnabled, teamSettingsChatEnabled, ticketRows, skillDraftsEnabled, bulkScopePreviews, teamScope: teamScope ?? null, inlineAgentImagesEnabled, abortSignal, user, body, send, recordToolExecution, actingAgentId, recordToolStart, heartbeatTurn, requestingUserId, sendStatus, bulkPreviewsIssued, creationScreenshotsUsed, confirmationSessionId, invokeAgentManagementHandler, requireAccountManagementConfirmation, mutateTaskAssignees };
 }
 
 export type TicketRowsSink = { executions: ToolExecution[]; setGroups: (groups: ChatTicketGroupReferences) => void };

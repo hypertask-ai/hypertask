@@ -9,7 +9,8 @@ import { aiFeedbackSchema, feedbackFingerprint, repeatJoinKey, repeatNoteShape, 
 import { reserveFeedbackAttempt, reserveFeedbackQuota } from './rateLimit'
 import { filedRecently, quietFixableReports, quietInputRefusal } from './callerFixable'
 
-const PROJECT_ID = 15
+const PROJECT_ID = 12057
+const SECTION_ID = 34534
 const MAX_REPORTERS = 10
 
 export class AiFeedbackError extends Error {
@@ -309,7 +310,7 @@ export async function fileAiFeedback(raw: unknown, userId?: number, reporter: { 
           prisma.project.findFirst({
             where: { id: PROJECT_ID, status: 'Normal' },
             select: { uniqueIdentifier: true, section: {
-              where: { deleted: false, visibility: true, id: 4389 },
+              where: { deleted: false, visibility: true, id: SECTION_ID },
               take: 1, select: { id: true, section_title: true },
             } },
           }),
@@ -486,5 +487,5 @@ export async function fileAiFeedback(raw: unknown, userId?: number, reporter: { 
 }
 
 function receipt(task: { ticketNumber: string | null; uniqueIndex: number }, deduped: boolean, count: number, projectIdentifier: string) {
-  return { success: true as const, ticketNumber: task.ticketNumber ?? `${projectIdentifier}-${task.uniqueIndex}`, url: `https://app.hypertask.ai/detail/project-15/${task.uniqueIndex}`, deduped, count }
+  return { success: true as const, ticketNumber: task.ticketNumber ?? `${projectIdentifier}-${task.uniqueIndex}`, url: `https://app.hypertask.ai/detail/project-${PROJECT_ID}/${task.uniqueIndex}`, deduped, count }
 }

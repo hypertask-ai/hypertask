@@ -99,6 +99,17 @@ const reportInclude = {
   agent: { select: { displayName: true, photoURL: true } },
 } satisfies Prisma.ReportInclude;
 
+const reportSummarySelect = {
+  id: true,
+  slug: true,
+  title: true,
+  description: true,
+  projectId: true,
+  updatedAt: true,
+  agentId: true,
+  ...reportInclude,
+} satisfies Prisma.ReportSelect;
+
 type ReportWithCreator = Prisma.ReportGetPayload<{ include: typeof reportInclude }>;
 
 export type ReportCreator = {
@@ -107,7 +118,9 @@ export type ReportCreator = {
   photoURL?: string;
 };
 
-function reportCreator(report: ReportWithCreator): ReportCreator {
+function reportCreator(
+  report: Pick<ReportWithCreator, "agentId" | "agent" | "createdBy">
+): ReportCreator {
   if (report.agentId) {
     return {
       kind: "agent",
@@ -253,6 +266,7 @@ export async function getReport({
       project: getProjectWhere(userId, agentId, teamScope),
     },
     include: reportInclude,
+    relationLoadStrategy: "join",
   });
   if (!report) return null;
 
@@ -282,6 +296,7 @@ export async function listReports({
     where: { projectId, ...(teamScope == null ? {} : { project: getProjectWhere(userId, agentId, teamScope) }) },
     include: reportInclude,
     orderBy: { updatedAt: "desc" },
+    relationLoadStrategy: "join",
   });
 }
 
@@ -320,8 +335,9 @@ export async function listAllReportsForUser(userId: number) {
   const [reports, projects] = await Promise.all([
     prisma.report.findMany({
       where: { project: getProjectWhere(userId) },
-      include: reportInclude,
+      select: reportSummarySelect,
       orderBy: { updatedAt: "desc" },
+      relationLoadStrategy: "join",
     }),
     prisma.project.findMany({
       where: getProjectWhere(userId),

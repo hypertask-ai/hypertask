@@ -10,6 +10,7 @@ async function fanOutToEveryUser(announcementId: number, batchSize: number) {
   const results: unknown[] = [];
   let offset = 0;
   let batch: { id: number }[] = [];
+  const seen = new Set<number>();
 
   do {
     batch = await prisma.user.findMany({
@@ -17,10 +18,18 @@ async function fanOutToEveryUser(announcementId: number, batchSize: number) {
       take: batchSize,
       select: { id: true },
     });
-    if (batch.length > 0) {
+    const userIds = batch
+      .map((user) => user.id)
+      .filter((userId) => {
+        if (seen.has(userId)) return false;
+        seen.add(userId);
+        return true;
+      });
+    if (userIds.length > 0) {
       results.push(
         await prisma.userAnnouncement.createMany({
-          data: batch.map((user) => ({ userId: user.id, announcementId })),
+          data: userIds.map((userId) => ({ userId, announcementId })),
+          skipDuplicates: true,
         }),
       );
     }
@@ -51,10 +60,11 @@ export async function createAnnouncement({
   const userAnnouncements = isWelcome
     ? [
         await prisma.userAnnouncement.createMany({
-          data: WELCOME_USER_IDS.map((userId) => ({
+          data: [...new Set(WELCOME_USER_IDS)].map((userId) => ({
             userId,
             announcementId: announcement.id,
           })),
+          skipDuplicates: true,
         }),
       ]
     : await fanOutToEveryUser(announcement.id, batchSize);

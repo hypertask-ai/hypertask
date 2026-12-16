@@ -24,6 +24,7 @@ const CARD_CLASS =
   "my-2 w-[95%] max-w-[760px] overflow-hidden rounded-[4px] border border-border-light-gray-thin bg-cardBackground text-white-black";
 const HEADER_CLASS =
   "flex min-h-9 flex-wrap items-center gap-2 px-2 py-1";
+const HEADER_LINK_CLASS = "flex min-w-0 flex-1 items-center gap-2";
 const ICON_CLASS =
   "flex size-4 shrink-0 items-center justify-center text-text-light-gray";
 const TITLE_CLASS =
@@ -94,11 +95,14 @@ const createInlineIframe = ({
 
 export const createFigmaCardElement = ({
   figmaUrl,
+  openFileLinks = false,
 }: {
   figmaUrl: string;
+  openFileLinks?: boolean;
 }): FigmaCardElement => {
   const safeUrl = parseHttpsFigmaUrl(figmaUrl);
   const cardUrl = safeUrl ? safeUrl.toString() : "";
+  const canOpenFile = openFileLinks && Boolean(safeUrl);
 
   const root: FigmaCardElement = Object.assign(document.createElement("div"), {
     destroy: () => {},
@@ -119,6 +123,7 @@ export const createFigmaCardElement = ({
 
   const header = document.createElement("div");
   header.className = HEADER_CLASS;
+  header.dataset.figmaCardHeader = "true";
 
   const icon = document.createElement("span");
   icon.className = ICON_CLASS;
@@ -160,7 +165,19 @@ export const createFigmaCardElement = ({
   body.dataset.figmaCardBody = "true";
   body.hidden = true;
 
-  header.append(icon, title, tag, open, live, connect);
+  if (canOpenFile) {
+    const headerLink = document.createElement("a");
+    headerLink.className = HEADER_LINK_CLASS;
+    headerLink.dataset.figmaCardHeaderLink = "true";
+    headerLink.href = cardUrl;
+    headerLink.target = "_blank";
+    headerLink.rel = "noopener noreferrer";
+    headerLink.append(icon, title, tag);
+    header.append(headerLink);
+  } else {
+    header.append(icon, title, tag);
+  }
+  header.append(open, live, connect);
   root.append(header, body);
 
   const stopPropagation = (event: Event) => event.stopPropagation();
@@ -231,11 +248,23 @@ export const createFigmaCardElement = ({
     nextGallery.dataset.figmaCardGallery = "true";
 
     images.forEach(({ name, url }, index) => {
-      const frame = document.createElement("button");
-      frame.type = "button";
+      let frame: HTMLAnchorElement | HTMLButtonElement;
+      if (canOpenFile) {
+        const link = document.createElement("a");
+        link.href = cardUrl;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.setAttribute("aria-label", "Open in Figma");
+        frame = link;
+      } else {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.setAttribute("aria-label", "Open Figma preview fullscreen");
+        button.addEventListener("click", () => openFullscreen(index));
+        frame = button;
+      }
       frame.className = FRAME_BUTTON_CLASS;
       frame.dataset.figmaCardFrame = "true";
-      frame.setAttribute("aria-label", "Open Figma preview fullscreen");
 
       const image = document.createElement("img");
       image.src = url;
@@ -250,7 +279,6 @@ export const createFigmaCardElement = ({
       });
 
       frame.append(image);
-      frame.addEventListener("click", () => openFullscreen(index));
       nextGallery.append(frame);
     });
 
@@ -337,8 +365,13 @@ export const createFigmaCardElement = ({
   return root;
 };
 
-export const hydrateFigmaCards = (container: HTMLElement): (() => void) => {
-  const cards: FigmaCardElement[] = [];
+export const hydrateFigmaCards = (
+  container: HTMLElement,
+  options: { openFileLinks?: boolean } | boolean = {},
+): (() => void) => {
+  const openFileLinks =
+    typeof options === "boolean" ? options : options.openFileLinks === true;
+  const cards: { card: FigmaCardElement; placeholder: HTMLElement }[] = [];
 
   container
     .querySelectorAll<HTMLElement>("[data-figma-card-url]")
@@ -351,12 +384,18 @@ export const hydrateFigmaCards = (container: HTMLElement): (() => void) => {
         return;
       }
 
-      const card = createFigmaCardElement({ figmaUrl: trusted.toString() });
-      cards.push(card);
+      const card = createFigmaCardElement({
+        figmaUrl: trusted.toString(),
+        openFileLinks,
+      });
+      cards.push({ card, placeholder });
       placeholder.replaceWith(card);
     });
 
   return () => {
-    cards.forEach((card) => card.destroy());
+    cards.forEach(({ card, placeholder }) => {
+      card.destroy();
+      card.replaceWith(placeholder);
+    });
   };
 };

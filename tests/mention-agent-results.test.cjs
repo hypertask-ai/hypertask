@@ -55,7 +55,7 @@ stubModule("src/lib/prisma.ts", {
   default: {
     project: {
       findMany: async ({ select } = {}) =>
-        select?.id
+        select?.id && !select?.title
           ? state.accessibleProjectIds.map((id) => ({ id }))
           : projects,
       findFirst: async () => ({

@@ -5,7 +5,6 @@ import { randomUUID } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
 import { featureFlagsForUser } from "@/lib/flags";
-import { HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG } from "@/lib/flags/keys";
 import notificationGetAll from "@/utils/controllers/notifications/getAllWithDecisions";
 import { getInboxAccessibleProjectIds } from "@/utils/controllers/notifications/getAccessibleProjectIds";
 import getUserDrafts from "@/utils/controllers/drafts/getUserDrafts";
@@ -30,7 +29,7 @@ export async function readInboxDocument(route: string, displayCookie: string | u
   const cookieDisplay = parseBoardDisplay(displayCookie, user.id);
   if (!cookieDisplay && displayCookie !== undefined) return null;
   const display = cookieDisplay ??
-    (flags[HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG] === true ? defaultBoardDisplay(user.id, { isMobile: requestShowsMobile(await headers()) }) : null);
+    (defaultBoardDisplay(user.id, { isMobile: requestShowsMobile(await headers()) }));
   if (!display?.inbox || typeof display.inbox.nudgeDismissed !== "boolean" || typeof display.inbox.pushEnabled !== "boolean" ||
       !["default", "granted", "denied"].includes(display.inbox.pushPermission)) return null;
   const [response, projectIds, drafts, preferences] = await Promise.all([

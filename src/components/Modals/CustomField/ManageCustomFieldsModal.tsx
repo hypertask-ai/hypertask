@@ -300,7 +300,8 @@ function InlineToggle({
       <span
         className={cn(
           "relative h-[14px] w-[26px] shrink-0 rounded-full [.ht-square-corners_&]:rounded-[4px] transition-colors",
-          checked ? "bg-hypertasks-green" : "bg-hover-active"
+          checked ? "bg-hypertasks-green" : "bg-hover-active",
+          (checked) && "[.amoled_&]:bg-shadcn-primary"
         )}
       >
         <span

@@ -3,7 +3,7 @@
 ## Sub-features
 
 - `pages` Pages, served by `src/app/pages/page.tsx` and `src/app/api/pages/` (`src/app/api/pages/create/route.ts`, `src/app/api/pages/list/route.ts`, `src/app/api/pages/[publicId]/links/route.ts`). Standalone pages are permanently enabled for everyone (`htpr-7298-standalone-pages` retired).
-- `layout-stability` With `htpr-9827-page-layout-stability` on, the Pages header row (`src/app/pages/PagesListScreen.tsx`) stays on one line on a 390px phone: the page count reserves its width and New page never wraps to a second row.
+- `layout-stability` The Pages header row (`src/app/pages/PagesListScreen.tsx`) stays on one line on a 390px phone: the page count reserves its width and New page never wraps to a second row.
 - `snippets` `/snippets` is the Snippets screen. Saved snippets lists each title and a text preview, or No snippets yet. New snippet clears the editor. A title and content, then Create or Save. Delete removes the open snippet.
 - `page-image-gallery` A plain click on a page image that is not a Figma embed preview opens the full-size gallery of that page's images, including images inside an HTML block, and the gallery download control. A modifier-click does not open it. The gallery and the HTML block bridge live in `src/app/page/[publicId]/PageEditor.tsx` and `src/components/RTE/Extensions/HtmlBlock/HtmlCanvasFrame.tsx` (flag retired in Bulk Sweep 16; always on).
 - `smart-page-search` Search pages on the Pages list can return a page whose words differ, from the page index of its text and meaning. Results stay on boards you can open. Archived pages and boards that are not Normal stay out. This is permanent: `htpr-9017-smart-page-search` is retired.
@@ -61,11 +61,11 @@ off, or that has a linked ticket, reads **Back to board** / **Back to task**.
 ### Hands-free drive on production
 
 ```bash
-node .claude/skills/verify-qa/scripts/feature-map-drive.mjs {slug} --dir /tmp/feature-map-drive
+node .claude/skills/verify-qa/scripts/feature-map-drive.mjs pages --dir /tmp/feature-map-drive
 ```
 
 Prints `PASS` or `FAIL` per step, writes `result.json` and screenshots into `--dir`, and ends with
-`{slug} ok`. It refuses any base except `https://app.hypertask.ai`, uses the `qa-login` identities,
+`pages ok`. It refuses any base except `https://app.hypertask.ai`, uses the `qa-login` identities,
 creates only fixtures its own cleanup removes, and never prints a cookie, token or email address.
 
 ## Gotchas

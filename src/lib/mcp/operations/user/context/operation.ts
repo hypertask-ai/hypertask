@@ -45,62 +45,26 @@ export async function GET(request: NextRequest) {
 
     const user = ctx.user
 
-    let agentSummary: {
-      id: string;
-      displayName: string;
-    } | null = null;
-    if (ctx.agentId) {
-      const agentRow = await prisma.agent.findFirst({
+    const [agentRow, ownedTeams, memberRows, projects, agentsByUser] = await Promise.all([
+      ctx.agentId ? prisma.agent.findFirst({
         where: { id: ctx.agentId, userId: user.id, revokedAt: null },
         select: { id: true, displayName: true },
-      });
-      if (agentRow) {
-        agentSummary = {
-          id: agentRow.id,
-          displayName: agentRow.displayName,
-        };
-      }
-    }
-
-    const dbUser = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { accountId: true }
-    })
-
-    const [ownedTeams, memberRows] = await Promise.all([
-      dbUser?.accountId != null && dbUser.accountId.length > 0
-      ? await prisma.team.findMany({
+      }) : Promise.resolve(null),
+      prisma.user.findUnique({
+        where: { id: user.id },
+        select: { accountId: true }
+      }).then((dbUser) => dbUser?.accountId != null && dbUser.accountId.length > 0 ? prisma.team.findMany({
           where: { googleAccountId: dbUser.accountId, ...(ctx.teamScope != null ? { id: ctx.teamScope.teamId } : {}) },
           select: { id: true, title: true }
-        })
-      : [],
-      await prisma.member_Team.findMany({
+        }) : []),
+      prisma.member_Team.findMany({
         where: { userId: user.id, status: 'Accepted', ...(ctx.teamScope != null ? { teamId: ctx.teamScope.teamId } : {}) },
         include: {
           team: { select: { id: true, title: true } }
-        }
-      })
-    ])
-
-
-    const teamById = new Map<string, UserContextTeam>()
-    for (const t of ownedTeams) {
-      teamById.set(t.id, { id: t.id, title: t.title ?? undefined })
-    }
-    for (const row of memberRows) {
-      if (row.team) {
-        teamById.set(row.team.id, {
-          id: row.team.id,
-          title: row.team.title ?? undefined
-        })
-      }
-    }
-
-    const teams: UserContextTeam[] = Array.from(teamById.values()).sort((a, b) =>
-      (a.title ?? a.id).localeCompare(b.title ?? b.id)
-    )
-
-    const projects = await prisma.project.findMany({
+        },
+        relationLoadStrategy: 'join',
+      }),
+      prisma.project.findMany({
       where: {
         status: 'Normal',
         ...getProjectListingWhere(user.id, ctx.agentId, ctx.teamScope),
@@ -142,13 +106,42 @@ export async function GET(request: NextRequest) {
           }
         }
       },
-      orderBy: { title: 'asc' }
-    })
-
-    const agentsByUser = await prisma.agent.findMany({
+      orderBy: { title: 'asc' },
+      relationLoadStrategy: 'join',
+    }),
+      prisma.agent.findMany({
       where: { userId: user.id, ...(ctx.teamScope != null ? { ...agentWithinTeamWhere(ctx.teamScope.teamId), AND: [{ members: { some: { project: getProjectListingWhere(user.id, ctx.agentId, ctx.teamScope) } } }] } : {}) },
       select: { id: true, displayName: true }
-    })
+    }),
+    ]);
+
+    let agentSummary: {
+      id: string;
+      displayName: string;
+    } | null = null;
+    if (agentRow) {
+      agentSummary = {
+        id: agentRow.id,
+        displayName: agentRow.displayName,
+      };
+    }
+
+    const teamById = new Map<string, UserContextTeam>()
+    for (const t of ownedTeams) {
+      teamById.set(t.id, { id: t.id, title: t.title ?? undefined })
+    }
+    for (const row of memberRows) {
+      if (row.team) {
+        teamById.set(row.team.id, {
+          id: row.team.id,
+          title: row.team.title ?? undefined
+        })
+      }
+    }
+
+    const teams: UserContextTeam[] = Array.from(teamById.values()).sort((a, b) =>
+      (a.title ?? a.id).localeCompare(b.title ?? b.id)
+    )
 
     const all_agents = agentsByUser.map(agent => ({
       id: agent.id,

@@ -1,7 +1,7 @@
 
 "use client";
 import { useAiChatAutoOpen } from "@/hooks/General/useAiChatAutoOpen";
-import { HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG, HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG } from "@/lib/flags/keys";
+import { HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG } from "@/lib/flags/keys";
 import { useAccountSwitchShortcut } from "@/hooks/General/useAccountSwitchShortcut";
 import {
   lazy,
@@ -185,7 +185,6 @@ import { useTaskBoxOutlinesFlag } from "@/hooks/useTaskBoxOutlinesFlag";
 import { useInboxLegacyWarm } from "@/hooks/useInboxLegacyWarm";
 import { HTPR_8334_MULTI_CHAT_WINDOWS_FLAG } from "@/lib/flags/definitions/htpr-8334-multi-chat-windows";
 import { isGuestUser } from "@/lib/demo/guest";
-import { HTPR_9693_DYNAMIC_INBOX_FAVICON_FLAG } from "@/lib/flags/definitions/htpr-9693-dynamic-inbox-favicon";
 import InboxFavicon from "../InboxFavicon/InboxFavicon";
 
 import AIChatClosedLayout from "../AI_CHAT/AI_Chat_Closed_Layout";
@@ -343,8 +342,7 @@ export default function GlobalProvider({
   useMobileToastAutoDismiss();
   useMobileToastAutoDismiss(SINGLE_UNDO_TOASTER_ID);
   useTaskBoxOutlinesFlag();
-  const accountSwitchShortcut = useFlag(HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG);
-  useAccountSwitchShortcut(accountSwitchShortcut && authenticatedUserId !== null);
+  useAccountSwitchShortcut(authenticatedUserId !== null);
   const isApple = useDeviceContext();
   const mbl = useContext(MobileViewContext);
   const pathname = usePathname();
@@ -575,7 +573,6 @@ export default function GlobalProvider({
   });
   useGetHyperAI(undefined, { enabled: secondaryStartupEnabled });
   useInboxRealtime(secondaryStartupEnabled ? (currentUser?.id ?? null) : null);
-  const inboxFavicon = useFlag(HTPR_9693_DYNAMIC_INBOX_FAVICON_FLAG);
   const { data: announcementsTQ } = useGetAnnouncements(currentUser?.id, undefined, {
     enabled: secondaryStartupEnabled,
   });
@@ -1370,7 +1367,7 @@ export default function GlobalProvider({
         shouldRenderGlobalCommandMenu(pathname, true) && <HypertasksCommands />}
 
       {authenticatedUserId !== null && showCommands.show && pathname === "/new" && <HypertasksCommands />}
-      {inboxFavicon && <InboxFavicon accountId={currentUser && !isGuestUser(currentUser) ? currentUser.id : 0} enabled={secondaryStartupEnabled} />}
+      {<InboxFavicon accountId={currentUser && !isGuestUser(currentUser) ? currentUser.id : 0} enabled={secondaryStartupEnabled} />}
 
       <BoardStartupContext.Provider
         value={{

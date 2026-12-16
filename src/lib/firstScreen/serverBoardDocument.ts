@@ -4,7 +4,6 @@ import { cache } from "react";
 import { randomUUID } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
-import { HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG } from "@/lib/flags/keys";
 import { featureFlagsForUser } from "@/lib/flags";
 import getBoardTasks from "@/utils/controllers/projects/getBoardTasks";
 import { recordHumanBoardActivity } from "@/lib/ai/humanBoardActivity";
@@ -43,12 +42,12 @@ export async function readBoardDocument(route: string, displayCookie: string | u
   const cookieDisplay = parseBoardDisplay(displayCookie, user.id, { desktopChat: true });
   if (!cookieDisplay && displayCookie !== undefined) return null;
   const display = cookieDisplay ??
-    (flags[HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG] === true ? defaultBoardDisplay(user.id, { isMobile: requestShowsMobile(await headers()) }) : null);
+    (defaultBoardDisplay(user.id, { isMobile: requestShowsMobile(await headers()) }));
   if (!display) return null;
   const projectId = Number(url.searchParams.get("id"));
   if (!Number.isSafeInteger(projectId) || projectId <= 0 || performance.now() > deadline) return null;
   const [response, counts, cardParts] = await Promise.all([
-    getBoardTasks(projectId, user.id, user.id, { parallel: flags[HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG] === true }),
+    getBoardTasks(projectId, user.id, user.id, { parallel: true }),
     notificationGetCount(user.id, principal),
     display.cardParts ? undefined : savedCardParts(user.id),
   ]);

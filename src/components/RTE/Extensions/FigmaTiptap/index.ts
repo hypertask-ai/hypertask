@@ -19,9 +19,15 @@ declare module '@tiptap/core' {
     figma: {
       setFigma: (options: { src: string }) => ReturnType;
       unsetFigma: () => ReturnType;
+      refreshFigmaCards: () => ReturnType;
     };
   }
 }
+
+type FigmaOptions = {
+  HTMLAttributes: Record<string, string>;
+  openFileLinks: boolean | (() => boolean);
+};
 
 const figmaRegex =
   /https:\/\/[\w\.-]+\.?figma.com\/([\w-]+)\/([0-9a-zA-Z]{22,128})(?:\/.*)?$/;
@@ -46,10 +52,23 @@ const prefetchPreview = (src: string) => {
   void request.then(clearSettled, clearSettled);
 };
 
-export const Figma = Node.create({
+export const Figma = Node.create<FigmaOptions>({
   name: 'figma',
   group: 'block',
   atom: true,
+
+  addOptions() {
+    return {
+      HTMLAttributes: {},
+      openFileLinks: false,
+    };
+  },
+
+  addStorage() {
+    return {
+      listeners: new Set<() => void>(),
+    };
+  },
 
   addCommands() {
     return {
@@ -69,6 +88,13 @@ export const Figma = Node.create({
             from: 0,
             to: -1,
           });
+        },
+
+      refreshFigmaCards:
+        () =>
+        () => {
+          this.storage.listeners.forEach((listener: () => void) => listener());
+          return true;
         },
     };
   },
@@ -106,6 +132,10 @@ export const Figma = Node.create({
       dom.setAttribute('contenteditable', 'false');
       let card: FigmaCardElement | null = null;
       let currentSrc = String(node.attrs.src ?? '');
+      const openFileLinks = () =>
+        typeof this.options.openFileLinks === 'function'
+          ? this.options.openFileLinks()
+          : this.options.openFileLinks;
 
       const mount = (src: string) => {
         const figmaUrl = extractFigmaUrlFromEmbedSrc(src);
@@ -114,11 +144,20 @@ export const Figma = Node.create({
           card = null;
           return;
         }
-        const next = createFigmaCardElement({ figmaUrl });
+        const next = createFigmaCardElement({
+          figmaUrl,
+          openFileLinks: openFileLinks(),
+        });
         dom.replaceChildren(next);
         card = next;
       };
+      const refresh = () => {
+        if (!card) return;
+        card.destroy();
+        mount(currentSrc);
+      };
 
+      this.storage.listeners.add(refresh);
       mount(currentSrc);
 
       return {
@@ -138,6 +177,7 @@ export const Figma = Node.create({
           return Boolean(target && dom.contains(target));
         },
         destroy: () => {
+          this.storage.listeners.delete(refresh);
           card?.destroy();
           card = null;
         },

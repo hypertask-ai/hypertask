@@ -89,6 +89,10 @@ function searchCommands(groups, query) {
       useCallback: (callback) => callback, useEffect: () => {},
       useState: (initial) => [initial, (value) => { result = value; }],
     },
+    "@/hooks/useFlag": { useFlag: () => false },
+    "@/lib/flags/definitions/htpr-9030-htc-command-synonyms": {
+      HTPR_9030_HTC_COMMAND_SYNONYMS_FLAG: "htpr-9030-htc-command-synonyms",
+    },
     "@/lib/state": { useRecoilState: () => [{}] },
     "@/store": {},
     "@/utils/getCurrentUser": { getCurrentUserFromCookies: () => ({ id: 6 }) },

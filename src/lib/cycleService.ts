@@ -77,21 +77,22 @@ export const getProjectCycleOverview = async (
   now: Date = new Date(),
   db: CycleDb = prisma,
 ) => {
-  const project = await db.project.findUnique({
-    where: { id: projectId },
-    select: { cyclesEnabled: true },
-  });
-  if (!project) return null;
-
   const today = utcDate(now);
-  const cycles = await db.cycle.findMany({
-    where: {
-      projectId,
-      endDate: { gt: today },
-    },
-    orderBy: { startDate: "asc" },
-    take: CYCLE_WINDOW_SIZE,
-  });
+  const [project, cycles] = await Promise.all([
+    db.project.findUnique({
+      where: { id: projectId },
+      select: { cyclesEnabled: true },
+    }),
+    db.cycle.findMany({
+      where: {
+        projectId,
+        endDate: { gt: today },
+      },
+      orderBy: { startDate: "asc" },
+      take: CYCLE_WINDOW_SIZE,
+    }),
+  ]);
+  if (!project) return null;
   const window = resolveCycleWindow(cycles, today);
   return {
     enabled: project.cyclesEnabled,

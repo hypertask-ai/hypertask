@@ -8,6 +8,7 @@ const { load } = require("./task-route-loader.cjs");
 
 const hooks = {
   useCallback: (callback) => callback,
+  useContext: () => false,
   useEffect: () => {},
   useRef: (current) => ({ current }),
   useMemo: (callback) => callback(),
@@ -87,6 +88,8 @@ function fullScreenNewChat(chat, { sessions = [], activeSession } = {}) {
     "@/lib/aiChat/chatShortcuts": { chatShortcutHint: () => "" },
     "@/components/Modals/OptionPicker": { default: "OptionPicker" },
     "@/lib/flags/definitions/htpr-7766-chat-shortcuts": { HTPR_7766_CHAT_SHORTCUTS_FLAG: "htpr-7766-chat-shortcuts" },
+    "@/lib/flags/definitions/htpr-9302-phone-chat-drawer": { HTPR_9302_PHONE_CHAT_DRAWER_FLAG: "htpr-9302-phone-chat-drawer" },
+    "@/lib/contexts/mobileContext": { MobileViewContext: {} },
     "@/components/AI_CHAT/AI_Tiptap_Container": { AI_Tiptap_Container: "Composer" },
     "@/components/AI_CHAT/MessageList": { MessageList: "Messages" },
     "@/components/AI_CHAT/WelcomeScreen": { WelcomeScreen: "Welcome" },

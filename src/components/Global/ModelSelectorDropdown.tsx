@@ -4,6 +4,8 @@ import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
 import { forcedByokProvider, modelOptionMatchesForcedKey } from "@/lib/ai/forcedTeamKey";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
 import { HTPR_9004_THINKING_EFFORT_FLAG } from "@/lib/flags/definitions/htpr-9004-thinking-effort";
+import { HTPR_8957_CALM_MODEL_PICKER_FLAG } from "@/lib/flags/definitions/htpr-8957-calm-model-picker";
+import { CalmModelFooter } from "@/components/Global/CalmModelFooter";
 import {
   AI_THINKING_EFFORTS,
   type TAiThinkingEffort,
@@ -45,7 +47,6 @@ import { ClassNameValue } from "tailwind-merge";
 import { useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { isGuestCookieUser } from "@/lib/demo/isGuestClient";
 import { isGuestAllowedModelKey } from "@/lib/demo/guestModels";
-
 import {
   MENU_WIDTH_PX,
   MOBILE_MENU_WIDTH_PX,
@@ -69,7 +70,6 @@ import {
   type Submenu,
   type SubmenuPlacement,
 } from "./modelSelectorHelpers";
-
 const AIModelDropDownList = ({
   optionCallback,
   aiSelected,
@@ -89,6 +89,7 @@ const AIModelDropDownList = ({
   onKeyboardClose,
   shortcutHint,
   thinkingControls = false,
+  calm = false,
 }: AIModelDropDownListProps) => {
   const alwaysUseThisKey = useFlag(HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG);
   const grokGemini4Loaded = useFlagLoaded(HTPR_7939_GROK_GEMINI4_MODELS_FLAG);
@@ -126,7 +127,6 @@ const AIModelDropDownList = ({
   const router = useRouter();
   const [isGuest, setIsGuest] = useState(false);
   useEffect(() => setIsGuest(isGuestCookieUser()), []);
-
   const listedIds = useMemo(
     () => new Set(currentOptions.map((option) => option.id)),
     [currentOptions]
@@ -157,6 +157,8 @@ const AIModelDropDownList = ({
     ]
   );
   const thinkingFlag = useFlag(HTPR_9004_THINKING_EFFORT_FLAG);
+  const calmPicker = useFlag(HTPR_8957_CALM_MODEL_PICKER_FLAG);
+  const calmActive = Boolean(calm) && !mobileQuickPicker;
   const { preference: thinkingPreference, setPreference: setThinkingPreference } = useAiThinkingPreference();
   const savedModelAuto = useFlag(HTPR_9019_SAVED_MODEL_AUTO_FLAG);
   const autoOption = currentOptions.find((option) => option.id === AUTO_MODEL_OPTION_ID) ??
@@ -171,6 +173,7 @@ const AIModelDropDownList = ({
     customEndpointModelId: customEndpoint.modelId, defaultContext, haiku55Enabled, haikuDefaultEnabled,
     isGuest, respectTeamAvailability, savedModelAuto, thinkingControls,
   });
+  const calmThinking = calmPicker && calmActive && thinkingFlag && thinkingModelSupported;
   const apiKeysHref =
     respectTeamAvailability && settingsTeamId
       ? getSettingsPath("apiKeys")
@@ -188,16 +191,12 @@ const AIModelDropDownList = ({
     autoSelected, availableOptionsLength: availableOptions.length,
     requestedOptionId: requestedOption.id, selectedOption, optionCallback,
   });
-
   useCloseOnOutsideInteraction({
     isOpen, rootRef, triggerRef, keyboardNavigation, onKeyboardClose, setOpen: setIsOpen, setSubmenu,
   });
-
   useMobileQuickPickerInitialFocus({ mobileQuickPicker, isOpen, menuRef });
-
   const openSubmenu = (nextSubmenu: Submenu) =>
     openSubmenuAt({ nextSubmenu, currentSubmenu: submenu, menuElement: menuRef.current, setSubmenu, setSubmenuPlacement });
-
   const selectModel = (modelKey: TAiModelKey) => {
     const nextOption = getNearestAiModelOption(
       modelKey,
@@ -208,12 +207,10 @@ const AIModelDropDownList = ({
     optionCallback(nextOption);
     setSubmenu(null);
   };
-
   const selectThinkingEffort = (effort: TAiThinkingEffort) => {
     setThinkingPreference({ effort });
     setSubmenu(null);
   };
-
   const selectEffort = (effort: TAiEffort) => {
     const nextOption = getAiModelOption(
       selectedOption.modelKey,
@@ -224,13 +221,10 @@ const AIModelDropDownList = ({
     optionCallback(nextOption);
     setSubmenu(null);
   };
-
   const keyboardProps: KeyboardNavProps = createKeyboardNavProps({
     keyboardNavigation, isOpen, menuRef, onKeyboardClose, setOpen: setIsOpen, setSubmenu, triggerRef,
   });
-
   const submenuPositionClass = submenuPositionClasses[submenuPlacement];
-
   if (mobileQuickPicker) {
     return (
       <div ref={rootRef} className="relative shrink-0 text-left">
@@ -320,7 +314,6 @@ const AIModelDropDownList = ({
               const locked = isGuestLocked || isPremiumLocked;
               const disabled = !option && !locked;
               const selected = !autoSelected && selectedOption.id === catalogOption.id;
-
               return (
                 <button
                   key={quickModelId}
@@ -370,7 +363,6 @@ const AIModelDropDownList = ({
       </div>
     );
   }
-
   return (
     <div ref={rootRef} {...keyboardProps} data-ai-chat-model={keyboardNavigation || undefined} className="relative inline-block min-w-0 max-w-full text-left">
       <button
@@ -416,12 +408,13 @@ const AIModelDropDownList = ({
           strokeWidth={1.75}
         />
       </button>
-
       {isOpen ? (
         <div
           ref={menuRef}
+          data-calm-model-picker={calmPicker && calmActive ? "" : undefined}
           className={cn(
-            "absolute top-[calc(100%+6px)] z-50 w-[250px] max-w-[calc(100vw-16px)] rounded-[4px] bg-modalBackground p-1.5 text-dense text-white-black shadow-[0_8px_30px_rgba(0,0,0,0.45)]",
+            "absolute top-[calc(100%+6px)] z-50 max-w-[calc(100vw-16px)] rounded-[4px] bg-modalBackground p-1.5 text-dense text-white-black shadow-[0_8px_30px_rgba(0,0,0,0.45)]",
+            calmPicker && calmActive ? "flex max-h-[372px] w-[300px] flex-col" : "w-[250px]",
             menuAlign === "right" ? "right-0" : "left-0",
             className
           )}
@@ -447,15 +440,17 @@ const AIModelDropDownList = ({
             </div>
           ) : null}
 
-          <MenuRow
-            label="Model"
-            value={selectedModelLabel ?? "Select model"}
-            expanded={submenu === "model"}
-            onClick={() => openSubmenu("model")}
-          />
-          {submenu === "model" ? (
+          {calmPicker && calmActive ? null : (
+            <MenuRow
+              label="Model"
+              value={selectedModelLabel ?? "Select model"}
+              expanded={submenu === "model"}
+              onClick={() => openSubmenu("model")}
+            />
+          )}
+          {(calmPicker && calmActive) || submenu === "model" ? (
             <div
-              className={cn(
+              className={calmPicker && calmActive ? "min-h-0 overflow-y-auto" : cn(
                 "z-10 max-h-[360px] overflow-y-auto rounded-[4px] bg-modalBackground p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.45)] scrollbar-thin scrollbar-track-transparent scrollbar-thumb-menu-scroll",
                 stackSubmenus
                   ? "relative mt-1 w-full"
@@ -466,12 +461,14 @@ const AIModelDropDownList = ({
                 <SubmenuRow
                   label={autoOption.title}
                   selected={autoSelected}
+                  marker={calmPicker && calmActive ? "auto" : undefined}
                   onClick={() => {
                     optionCallback(autoOption);
                     setSubmenu(null);
                   }}
                 />
               ) : null}
+              {autoOption && calmPicker && calmActive ? <div className="mx-2 my-1 border-t border-border-light-gray-thin" /> : null}
               {AI_PROVIDERS.map((provider) => {
                 const models = aiModelDefinitions.filter(
                   (model) =>
@@ -485,9 +482,11 @@ const AIModelDropDownList = ({
                 if (models.length === 0) return null;
                 return (
                   <div key={provider.key}>
-                    <div className="px-2.5 pb-1 pt-2 text-micro font-semibold uppercase tracking-[0.08em] text-text-light-gray">
-                      {provider.label}
-                    </div>
+                    {calmPicker && calmActive ? null : (
+                      <div className="px-2.5 pb-1 pt-2 text-micro font-semibold uppercase tracking-[0.08em] text-text-light-gray">
+                        {provider.label}
+                      </div>
+                    )}
                     {models.map((model) => {
                       const option = availableOptions.find(
                         (candidate) => candidate.modelKey === model.key
@@ -508,6 +507,8 @@ const AIModelDropDownList = ({
                         <SubmenuRow
                           key={model.key}
                           label={model.label}
+                          aside={calmPicker && calmActive ? provider.label : undefined}
+                          marker={calmPicker && calmActive ? "model" : undefined}
                           priceTier={model.priceTier}
                           selected={!autoSelected && model.key === selectedOption.modelKey}
                           locked={locked}
@@ -540,11 +541,15 @@ const AIModelDropDownList = ({
               })}
               {customEndpoint.configured ? (
                 <div>
-                  <div className="px-2.5 pb-1 pt-2 text-micro font-semibold uppercase tracking-[0.08em] text-text-light-gray">
-                    Custom
-                  </div>
+                  {calmPicker && calmActive ? null : (
+                    <div className="px-2.5 pb-1 pt-2 text-micro font-semibold uppercase tracking-[0.08em] text-text-light-gray">
+                      Custom
+                    </div>
+                  )}
                   <SubmenuRow
                     label={customEndpoint.modelId ?? "Custom endpoint"}
+                    aside={calmPicker && calmActive ? "Custom" : undefined}
+                    marker={calmPicker && calmActive ? "model" : undefined}
                     selected={!autoSelected && selectedOption.source === "custom"}
                     disabled={isByokPlan && !isProviderEnabled("custom")}
                     onClick={() => selectModel("custom")}
@@ -553,6 +558,13 @@ const AIModelDropDownList = ({
               ) : null}
             </div>
           ) : null}
+          {calmPicker && calmActive ? (
+            <CalmModelFooter
+              thinking={calmThinking ? { enabled: thinkingPreference.enabled, efforts: AI_THINKING_EFFORTS, selected: thinkingPreference.effort, label: (effort) => thinkingEffortLabels[effort], onSelect: selectThinkingEffort, onToggle: () => setThinkingPreference({ enabled: !thinkingPreference.enabled }) } : undefined}
+              effort={selectedEfforts.length > 0 && !autoSelected ? { efforts: selectedEfforts, selected: selectedOption.effort, label: (effort) => getAiEffortLabel(selectedOption.modelKey, effort), onSelect: selectEffort } : undefined}
+            />
+          ) : (
+            <>
           {thinkingFlag && thinkingModelSupported ? (
             <>
               <SettingsToggle
@@ -628,7 +640,7 @@ const AIModelDropDownList = ({
             </>
           ) : null}
 
-          <div className="mx-2 my-1 h-px bg-border-light-gray-thin" />
+          <div className="mx-2 my-1 border-t border-border-light-gray-thin" />
           <button
             type="button"
             className="flex w-full items-center justify-between rounded-[4px] px-2.5 py-2 text-left text-text-light-gray transition-colors hover:bg-hoverCardBackground hover:text-white-black disabled:cursor-not-allowed disabled:opacity-45"
@@ -650,6 +662,8 @@ const AIModelDropDownList = ({
             <span>Reset to default</span>
             <RotateCcw size={16} className="text-content" strokeWidth={1.75} />
           </button>
+            </>
+          )}
 
         </div>
       ) : null}
@@ -690,24 +704,30 @@ function MenuRow({
 function SubmenuRow({
   label,
   note,
+  aside,
   priceTier,
   selected,
   disabled = false,
   locked = false,
+  marker,
   onClick,
 }: {
   label: string;
   note?: string;
+  aside?: string;
   priceTier?: 1 | 2 | 3;
   selected: boolean;
   disabled?: boolean;
   locked?: boolean;
+  marker?: "auto" | "model";
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       disabled={disabled}
+      data-calm-auto={marker === "auto" ? "" : undefined}
+      data-calm-model={marker === "model" ? "" : undefined}
       className={cn(
         "flex w-full items-center justify-between gap-2 rounded-[4px] px-2.5 py-2 text-left transition-colors hover:bg-hoverCardBackground disabled:cursor-not-allowed disabled:opacity-45",
         locked && "cursor-pointer opacity-45"
@@ -723,6 +743,7 @@ function SubmenuRow({
         ) : null}
       </span>
       <span className="flex flex-none items-center gap-2">
+        {aside ? <span className="text-text-light-gray">{aside}</span> : null}
         {priceTier ? (
           <span className="font-mono text-micro text-text-light-gray">
             {"$".repeat(priceTier)}
@@ -730,7 +751,8 @@ function SubmenuRow({
         ) : null}
         <Check size={14}
           className={cn(
-            "text-micro text-hypertasks-purple",
+            "text-micro",
+            marker ? "text-white-black" : "text-hypertasks-purple",
             selected ? "opacity-100" : "opacity-0"
           )}
           strokeWidth={1.75}

@@ -62,7 +62,7 @@ test("phone cached composer keeps its draft and focus when Next publishes the de
     assert.equal(composer.value, "Unsent phone comment");
     assert.equal(document.activeElement, composer, "focus survives the pathname update");
     const workspace = document.querySelector("[data-ai-workspace]");
-    assert.equal(workspace.className, "outline-none mobile-tab-bar-content pt-[var(--mobile-top-bar-h)]", "closed phone detail keeps its existing workspace classes");
+    assert.equal(workspace.className, "outline-none mobile-tab-bar-content max-md:pt-[var(--mobile-top-bar-h)]", "closed phone detail keeps its existing workspace classes");
     assert.equal(document.querySelector('[data-testid="chat-panels"]'), null, "closed phone detail still omits chat panels");
     for (const chatOpen of [true, false]) {
       await React.act(async () => render(chatOpen));

@@ -182,7 +182,7 @@ const AppShellRail = ({
     return (
       <button
         onClick={leftSidebar.toggle}
-        className="group fixed left-0 top-1/2 z-sticky flex h-[34px] -translate-y-1/2 w-[16px] items-center justify-center rounded-r-[4px] text-text-light-gray opacity-50 hover:bg-hover-active hover:text-white-black hover:opacity-100 focus-visible:opacity-100"
+        className="group fixed left-0 top-1/2 z-sticky flex max-md:hidden h-[34px] -translate-y-1/2 w-[16px] items-center justify-center rounded-r-[4px] text-text-light-gray opacity-50 hover:bg-hover-active hover:text-white-black hover:opacity-100 focus-visible:opacity-100"
         aria-label="Show left sidebar"
       >
         <><ChevronRight size={14} strokeWidth={1.5} className={defaultIconClass} /><IconoirNavArrowRight size={14} strokeWidth={1.5} className={graphite2IconClass} /></>
@@ -195,7 +195,7 @@ const AppShellRail = ({
     <>
     <aside
       data-inbox-rail={onInbox ? "" : undefined}
-      className={`app-shell-rail fixed left-0 top-0 z-sticky flex h-[100svh] flex-col border-r-[1.3px] border-light-black-border-1 bg-containerBackground py-2 [@media(max-height:540px)]:overflow-y-auto scrollbar-none ${
+      className={`app-shell-rail fixed left-0 top-0 z-sticky flex max-md:hidden h-[100svh] flex-col border-r-[1.3px] border-light-black-border-1 bg-containerBackground py-2 [@media(max-height:540px)]:overflow-y-auto scrollbar-none ${
         wide ? "w-[130px] items-stretch px-1.5" : "w-[48px] items-center"
       }`}
     >

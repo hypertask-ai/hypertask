@@ -51,6 +51,7 @@ import { AttachmentButton } from "./AttachmentButton";
 import { AiComposerTextarea } from "./AiComposerTextarea";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_9004_THINKING_EFFORT_FLAG } from "@/lib/flags/definitions/htpr-9004-thinking-effort";
+import { HTPR_8957_CALM_MODEL_PICKER_FLAG } from "@/lib/flags/definitions/htpr-8957-calm-model-picker";
 import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
 import { ChatScopeChip } from "./ChatScopeChip";
 import { SendMessageButton } from "./SendMessageButton";
@@ -80,6 +81,7 @@ export function AI_Tiptap_Container({
   const sharedShortcuts = useFlag(HTPR_7766_CHAT_SHORTCUTS_FLAG);
   const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
   const thinkingControlsFlag = useFlag(HTPR_9004_THINKING_EFFORT_FLAG);
+  const calmModelPicker = useFlag(HTPR_8957_CALM_MODEL_PICKER_FLAG);
   const agentContextEnabled = !!controlledComposer?.showScope;
   let ticketScopeEnabled = false;
   ticketScopeEnabled = true;
@@ -212,7 +214,25 @@ export function AI_Tiptap_Container({
 
   const composerClassName = resolveComposerClassName({ isMobile: Boolean(isMbl), chatCleanup: chatCleanupEnabled });
 
-  const modelPicker = controlledComposer ? null : (
+  const modelPicker = controlledComposer ? null : calmModelPicker ? (
+    <AIModelDropDownButton
+      keyboardNavigation={sharedShortcuts}
+      shortcutHint={sharedShortcuts ? chatShortcutHint("model") : undefined}
+      onKeyboardClose={() => editor?.commands.focus("end")}
+      optionCallback={dropDownButtonAICallback}
+      aiSelected={currentAiOption}
+      modelTeamId={modelTeamId}
+      modelBilling={modelBilling}
+      currentOptions={displayAiOptions}
+      className={oneComposer ? "bottom-[110%] right-0 left-auto top-auto" : "bottom-[110%] top-auto"}
+      stackSubmenus
+      thinkingControls={thinkingControlsEnabled}
+      calm
+      effortLabelClassName={
+        oneComposer || pathname?.startsWith("/chat") ? undefined : "hidden"
+      }
+    />
+  ) : (
     <AIModelDropDownButton
       keyboardNavigation={sharedShortcuts}
       shortcutHint={sharedShortcuts ? chatShortcutHint("model") : undefined}

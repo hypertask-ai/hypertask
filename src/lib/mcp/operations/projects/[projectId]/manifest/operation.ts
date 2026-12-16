@@ -42,12 +42,13 @@ export async function GET(
       )
     }
 
-    const project = await prisma.project.findFirst({
+    const projectPromise = prisma.project.findFirst({
       where: {
         id: projectId,
         status: 'Normal',
         ...getProjectWhere(ctx.user.id, ctx.agentId, ctx.teamScope),
       },
+      relationLoadStrategy: 'join',
       select: {
         id: true,
         title: true,
@@ -69,6 +70,8 @@ export async function GET(
         },
       },
     })
+    const workLimitsPromise = isFeatureEnabled(HTPR_7975_COLUMN_WORK_LIMITS_FLAG, ctx.user.id)
+    const [project, workLimits] = await Promise.all([projectPromise, workLimitsPromise])
 
     if (!project) {
       return NextResponse.json(
@@ -80,7 +83,6 @@ export async function GET(
       )
     }
 
-    const workLimits = await isFeatureEnabled(HTPR_7975_COLUMN_WORK_LIMITS_FLAG, ctx.user.id);
     return NextResponse.json({
       success: true,
       projectId: project.id,

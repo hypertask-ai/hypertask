@@ -136,7 +136,7 @@ test("labels: recorded lookup and nested task/count scopes retain authenticated 
   assert.equal(matches(h.project, h.queries[0].where), false);
   const query = h.labelQueries[0];
   assert.equal(matches(h.project, query.include.task.where.task.project), false);
-  assert.equal(matches(h.project, query.include._count.select.task.where.task.project), false);
+  assert.equal(query.include._count, undefined);
   assert.equal(matches(h.projects[0], h.queries[0].where), false);
 });
 

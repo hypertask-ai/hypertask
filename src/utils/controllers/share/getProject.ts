@@ -39,6 +39,9 @@ export default async function getProject(shareId: string) {
 
         const projectId = inviteObj.projectId;
 
+        const showsSubtasksPromise = inviteObj.userId ? boardDefaultShowsSubtasks(inviteObj.userId) : Promise.resolve(false);
+        void showsSubtasksPromise.catch(() => undefined);
+
         const loadedProject = await prisma.project.findFirst({
             where: {
                 id: projectId,
@@ -135,9 +138,10 @@ export default async function getProject(shareId: string) {
                 },
                 project_view: getProjectViewBaseInclude({currentUserId:inviteObj.userId}),
             },
+            relationLoadStrategy: "join",
         })
 
-        const showsSubtasks = inviteObj.userId ? await boardDefaultShowsSubtasks(inviteObj.userId) : false;
+        const showsSubtasks = await showsSubtasksPromise;
         const project = sanitizeProjectBoardFilters(loadedProject, undefined, true, showsSubtasks);
         if (!project) {
             return ({

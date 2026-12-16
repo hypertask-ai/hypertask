@@ -9,7 +9,7 @@ const proxy = load('src/proxy.ts', {
   './utils/helperFunctions/helperFunctions': { canAccessTrialPage: () => true },
   '@/lib/auth/sessionEdge': { verifySessionEdge: async () => ({ id: user.id }) },
   '@/lib/auth/sessionRevocation': { isSessionTokenRevoked: async () => false },
-  '@/lib/auth/cookieIdentity': {},
+  '@/lib/auth/cookieIdentity': { verifyCookieIdentity: async () => ({ status: 'verified', id: user.id }) },
   '@/lib/telemetry/signupAnalytics': { recordServerCapture() {} },
 }).default;
 const routeHeaders = ['x-ht-board-document-route', 'x-ht-inbox-document-route', 'x-ht-ticket-document-route'];

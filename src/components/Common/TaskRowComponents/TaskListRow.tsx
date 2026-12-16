@@ -10,8 +10,6 @@ import { Check, Circle } from "lucide-react";
 import TaskRowContainer from "./TaskRowContainer";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import { inboxConfig } from "@/lib/configs/inbox.config";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability";
 
 interface IProps {
   task: ITask;
@@ -39,7 +37,6 @@ export const TaskListRow = (props: IProps) => {
     flushMobilePadding = false,
     compactMobile = false,
   } = props;
-  const tabularTime = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
 
   const isBulkSelected = false;
   const isStarred = !!(task.savedContent && task.savedContent.length > 0);
@@ -103,7 +100,7 @@ export const TaskListRow = (props: IProps) => {
           <span
             className={cn(
               "ml-2 shrink-0 text-[13px] text-text-light-gray",
-              tabularTime ? "tabular-nums" : "",
+              "tabular-nums",
               isOverdue && "text-[#F88F9C]"
             )}
             suppressHydrationWarning
@@ -156,7 +153,7 @@ export const TaskListRow = (props: IProps) => {
             className={cn(
               inboxConfig.bulkSelectionStyling.timestamp(isBulkSelected),
               "flex @md:hidden min-w-fit",
-              tabularTime ? "tabular-nums" : "",
+              "tabular-nums",
               isOverdue && "text-[#F88F9C]"
             )}
             suppressHydrationWarning
@@ -235,7 +232,7 @@ export const TaskListRow = (props: IProps) => {
           className={cn(
             inboxConfig.bulkSelectionStyling.timestamp(isBulkSelected),
             "hidden @md:block @md:min-w-[57px]",
-            tabularTime ? "tabular-nums" : "",
+            "tabular-nums",
             isOverdue && "text-[#F88F9C]"
           )}
           suppressHydrationWarning
@@ -268,7 +265,6 @@ export const SplitTitle = ({
   onClick: any;
 }) => {
   const overdueCount = tab.overdueCount ?? 0;
-  const tabularCount = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
   return (
     <div
       key={tab.project?.toString()}
@@ -294,13 +290,13 @@ export const SplitTitle = ({
         <span className="footer_tags">{tab.project}</span>
 
         {tab.length > 0 && (
-          <p className={cn("font-normal footer_tags text-micro", tabularCount ? "tabular-nums" : "")}>{tab.length}</p>
+          <p className={cn("font-normal footer_tags text-micro", "tabular-nums")}>{tab.length}</p>
         )}
         {overdueCount > 0 ? (
           <span
             data-htpr-6459-my-tasks-overdue-badges=""
             aria-label={`${overdueCount} overdue`}
-            className={cn("font-semibold footer_tags text-micro text-destructive", tabularCount ? "tabular-nums" : "")}
+            className={cn("font-semibold footer_tags text-micro text-destructive", "tabular-nums")}
           >
             {overdueCount}
             <Tooltip text={`${overdueCount} overdue`} left={0} bottom={-34} keyCombination={[]} portal />

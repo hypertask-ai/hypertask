@@ -95,19 +95,20 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const access = await validateProjectAccess(
-      projectId,
-      auth.ctx.user.id,
-      auth.ctx.agentId, auth.ctx.teamScope
-    );
+    const [access, customFields] = await Promise.all([
+      validateProjectAccess(
+        projectId,
+        auth.ctx.user.id,
+        auth.ctx.agentId, auth.ctx.teamScope
+      ),
+      getCustomFieldsForProject(projectId),
+    ]);
     if (access.error) {
       return NextResponse.json(
         { success: false, error: access.error.message },
         { status: access.error.status }
       );
     }
-
-    const customFields = await getCustomFieldsForProject(projectId);
     return NextResponse.json({ success: true, projectId, customFields });
   } catch (error) {
     reportMcpOperationCrash(request, error);

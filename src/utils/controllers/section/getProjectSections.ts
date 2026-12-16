@@ -11,35 +11,38 @@ const sectionGetProjectSections = async (
   currentUserId: number
 ) => {
   try {
-    const loadedProject = await prisma.project.findFirst({
-      where: {
-        id: projectId,
-        ...savedViewBoardAccessWhere(currentUserId),
-      },
-      include: {
-        project_view: {
-          include: {
-            user_project_views: {
-              where: {
-                userId: currentUserId,
+    const [loadedProject, showsSubtasks] = await Promise.all([
+      prisma.project.findFirst({
+        where: {
+          id: projectId,
+          ...savedViewBoardAccessWhere(currentUserId),
+        },
+        include: {
+          project_view: {
+            include: {
+              user_project_views: {
+                where: {
+                  userId: currentUserId,
+                },
+                select: {
+                  appliedView: true,
+                  unsavedView: true,
+                  userId: true,
+                  appliedViewId: true,
+                  unsavedViewId: true,
+                  project_view_id: true,
+                },
               },
-              select: {
-                appliedView: true,
-                unsavedView: true,
-                userId: true,
-                appliedViewId: true,
-                unsavedViewId: true,
-                project_view_id: true,
-              },
+              default_view: true,
             },
-            default_view: true,
           },
         },
-      },
-    });
+        relationLoadStrategy: "join",
+      }),
+      boardDefaultShowsSubtasks(currentUserId),
+    ]);
 
     if (!loadedProject) return { status: 404, json: { message: "Project not found" } };
-    const showsSubtasks = await boardDefaultShowsSubtasks(currentUserId);
     const project = sanitizeProjectBoardFilters(loadedProject, currentUserId, false, showsSubtasks);
     const defaultColumns =
       project?.project_view?.default_view?.board_columns_view;

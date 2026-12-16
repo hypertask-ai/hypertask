@@ -437,7 +437,7 @@ const PageEditor = ({ _page, _user }: PageEditorProps) => {
       {showCommands.show && <HypertasksCommands />}
       {showRail && <AppShellRail variant="global" currentUser={currentUser} />}
 
-      <div className={showRail ? "pl-[var(--app-shell-rail-w,48px)]" : ""}>
+      <div className={showRail ? "md:pl-[var(--app-shell-rail-w,48px)]" : ""}>
         <div
           className={`w-full ${isMobile ? "px-0" : "px-3"}`}
         >

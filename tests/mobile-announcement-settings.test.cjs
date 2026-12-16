@@ -147,7 +147,7 @@ test("the mobile top bar renders no announcements action", () => {
 
     assert.match(html, /aria-label="Commands"/);
     assert.match(html, /<span[^>]*>Commands<\/span>/);
-    assert.match(html, /aria-label="Settings"/);
+    assert.match(html, /aria-label="Switch account"/);
     assert.doesNotMatch(html, /aria-label="Latest updates"/);
   } finally {
     for (const [filename, previous] of stubs) {

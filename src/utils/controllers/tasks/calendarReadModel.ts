@@ -63,6 +63,7 @@ export const getCalendarReadModel = async ({
 }> => {
   const [projects, tasks] = await Promise.all([
     prisma.project.findMany({
+      relationLoadStrategy: "join",
       where: calendarAccessibleProjectWhere(userId),
       orderBy: { id: "asc" },
       select: {
@@ -98,6 +99,7 @@ export const getCalendarReadModel = async ({
       },
     }),
     prisma.task.findMany({
+      relationLoadStrategy: "join",
       where: {
         project: { is: calendarAccessibleProjectWhere(userId) },
         status: "Normal",

@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { NextRequest } = require('next/server');
 const { fixture, ORIGIN, SECRET, CHALLENGE } = require('./helpers/device-pairing.cjs');
+const { stubFlags } = require('./helpers/flags.cjs');
 
 const REDIRECT = 'https://client.example.test/callback';
 
@@ -36,6 +37,7 @@ function oauthFixture() {
   const authorize = f.load('src/app/oauth/authorize/route.ts', {
     'next/headers': { cookies: async () => activeRequest.cookies },
     '@/lib/auth/devicePairingOAuth': paired,
+    '@/lib/flags': stubFlags({ "htpr-10312-sign-oauth-success-redirect": true }),
   });
   const token = f.load('src/app/oauth/token/route.ts', {
     '@/lib/auth/devicePairingOAuth': paired,

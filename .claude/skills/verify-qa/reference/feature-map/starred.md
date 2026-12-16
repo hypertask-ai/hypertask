@@ -54,11 +54,11 @@ With `htpr-8218-comment-pin-star` on, pin a readable comment, then pin it again.
 ### Hands-free drive on production
 
 ```bash
-node .claude/skills/verify-qa/scripts/feature-map-drive.mjs {slug} --dir /tmp/feature-map-drive
+node .claude/skills/verify-qa/scripts/feature-map-drive.mjs starred --dir /tmp/feature-map-drive
 ```
 
 Prints `PASS` or `FAIL` per step, writes `result.json` and screenshots into `--dir`, and ends with
-`{slug} ok`. It refuses any base except `https://app.hypertask.ai`, uses the `qa-login` identities,
+`starred ok`. It refuses any base except `https://app.hypertask.ai`, uses the `qa-login` identities,
 creates only fixtures its own cleanup removes, and never prints a cookie, token or email address.
 
 ## Gotchas
@@ -66,6 +66,8 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 - A saved row index can outlive a removed row or a longer tab, causing
   shortcuts to crash instead of opening or unstarring the remaining item.
 - Star writes must affect only the selected task or comment.
+
+Narrow windows (HTPR-9892, HTPR-10315): `StarredComp.tsx` keeps the rail wrapper mounted, offsets it with `md:pl-[var(--app-shell-rail-w,48px)]`, and switches the desktop and phone back buttons by `md` width classes; the shell top inset is `max-md:` only, so a desktop browser at 390x844 paints the phone layout before hydration with no back-button jump. Check CLS stays near 0 on a desktop User-Agent at 390x844, not just on an iPhone User-Agent.
 
 ### What proof to collect
 

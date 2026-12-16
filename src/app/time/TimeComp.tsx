@@ -11,8 +11,6 @@ import SettingsSectionShell from "@/components/Modals/Settings/SettingsSectionSh
 import ConfirmDialog from "@/components/Modals/Common Modals/ConfirmDialog";
 import MultiSelectDropdown from "@/components/TimeTracking/MultiSelectDropdown";
 import useCurrentUser from "@/hooks/General/useCurrentUserCheckFromCookies";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9828_TIME_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9828-time-layout-stability";
 import type { IUser } from "@/models/model";
 import { useGetAllProjectsMinimal } from "@/hooks/MultiPages/useGetAllProjectsMinimal";
 import { useGetAllTeamMembers } from "@/hooks/MultiPages/useGetAllTeamMembers";
@@ -458,7 +456,7 @@ function ScopeField({
 const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initialUser?: IUser | null; initialCanViewOthers?: boolean }) => {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const layoutStable = useFlag(HTPR_9828_TIME_LAYOUT_STABILITY_FLAG) || initialUser !== null;
+  const layoutStable = true;
   const currentUser = useCurrentUser() ?? initialUser;
   const currentProject = useRecoilValue(currentProjectAtom);
   const isMbl = useContext(MobileViewContext);
@@ -916,7 +914,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
       )}
       <div
         className={
-          appShellRailOn && currentUser ? "pl-[var(--app-shell-rail-w,48px)]" : ""
+          appShellRailOn && currentUser ? "md:pl-[var(--app-shell-rail-w,48px)]" : ""
         }
       >
       <main

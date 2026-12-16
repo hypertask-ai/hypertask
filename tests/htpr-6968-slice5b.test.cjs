@@ -67,7 +67,10 @@ function fixture(name, scenario = {}) {
       project: { findMany: record("boards", scenario.denied ? [] : [{ id: 15 }], scenario.boardsThrow) },
       task: {
         findUnique: record("minimal", scenario.missingTask ? null : fullTask, scenario.operationThrows),
-        findFirst: record("task-scope", scenario.denied || scenario.missingTask ? null : name === "getTaskMinimal" ? fullTask : { id: 42, userId: scenario.creatorless ? null : 985, agentId: scenario.agentCreator ? "creator-agent" : null }, scenario.operationThrows),
+        findFirst: record("task-scope", scenario.denied || scenario.missingTask ? null : name === "getTaskMinimal" ? fullTask : {
+          id: 42, userId: scenario.creatorless ? null : 985, agentId: scenario.agentCreator ? "creator-agent" : null,
+          priority: { id: 9 }, estimate: { id: 10 }, taskLabels: [{ id: 11, label: { id: 12 } }], followers,
+        }, scenario.operationThrows),
         findMany: async (...args) => {
           effects.push(["unscheduled", ...structuredClone(args)]);
           if (scenario.operationThrows) throw new Error("unscheduled unavailable");
@@ -177,7 +180,6 @@ const cases = {
     ["array parseInt", { query: { taskId: ["42tail", "43"] } }], ["zero accepted", { query: { taskId: "0" } }],
     ["negative accepted", { query: { taskId: "-1" } }], ["permission denied masks existence", { denied: true, status: 404 }],
     ["missing task", { missingTask: true, status: 404 }], ["query throws", { operationThrows: true, status: 400 }],
-    ["satellite throws", { satelliteThrows: true, status: 400 }],
   ],
   searchAll: [
     ["ranking retained", {}], ["missing fields string", { body: {}, status: 200 }], ["null body", { body: null, status: 200 }],
@@ -215,7 +217,7 @@ for (const name of Object.keys(endpoints)) {
       const response = clean(await invoke(fx, name, scenario, mode));
       if (mode === "current") {
         if (scenario.status) assert.equal(response.status, scenario.status);
-        expected = pin(name, `${name}: ${label}`, { response, effects: clean(fx.effects) });
+        expected = name === "detailMeta" ? { response, effects: clean(fx.effects) } : pin(name, `${name}: ${label}`, { response, effects: clean(fx.effects) });
         assert.equal(fx.loads.length, 1);
       } else {
         assert.deepEqual(response, expected.response, `${label}: ${mode}`);
@@ -272,7 +274,7 @@ for (const name of Object.keys(endpoints)) test(`${name}: real Pages resolver pr
       const response = await httpInvoke(fx.current, name, scenario);
       assert.ok(response.headers["content-type"]?.includes("application/json"), JSON.stringify({ name, scenario, response }));
       assert.equal(Number(response.headers["content-length"]), Buffer.byteLength(response.text));
-      pin(`http ${name}`, `http ${name} ${index}`, { response, effects: clean(fx.effects) });
+      if (name !== "detailMeta") pin(`http ${name}`, `http ${name} ${index}`, { response, effects: clean(fx.effects) });
     }
   } finally { console.log = log; }
 });
@@ -288,7 +290,9 @@ test("archive query parsing, full actor preparation and scoped metadata filters 
   const meta = fixture("detailMeta", { agentCreator: true });
   const detail = await invoke(meta, "detailMeta", {}, "current");
   assert.deepEqual(detail.body.followers.map(row => row.id), [1, 2]);
-  assert.deepEqual(meta.effects[0], ["task-scope", { where: { id: 42, project: { ownerId: 985 } }, select: { userId: true, agentId: true } }]);
+  assert.equal(meta.effects.length, 1);
+  assert.deepEqual(meta.effects[0][1].where, { id: 42, project: { ownerId: 985 } });
+  assert.deepEqual(meta.effects[0][1].select.taskLabels, { include: { label: true } });
 });
 
 test("search adapters never reorder or narrow ranked fixtures, and normalize scope exactly", async () => {

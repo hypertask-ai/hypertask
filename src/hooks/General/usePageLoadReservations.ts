@@ -54,12 +54,12 @@ export function usePageLoadReservations({
     ? Math.max(aiChatSidebarWidthPx, AI_CHAT_SIDEBAR_MIN_PX)
     : 0;
 
-  const showMobileShellPath =
-    mbl && (authenticatedUserId !== null || Boolean(currentUserId)) && shouldShowMobileTabBar(pathname);
-  const showMobileTabBar = showMobileShellPath && !agentChatHidesMobileShell;
+  const signedIn = authenticatedUserId !== null || Boolean(currentUserId);
+  const mobileShellRoute = signedIn && shouldShowMobileTabBar(pathname);
+  const showMobileShellPath = mbl && mobileShellRoute;
+  const showMobileTabBar = mobileShellRoute && !agentChatHidesMobileShell;
   const showMobileBottomInset =
-    mbl &&
-    (authenticatedUserId !== null || Boolean(currentUserId)) &&
+    signedIn &&
     shouldShowMobileDock(pathname) &&
     !isTicketPagePath(pathname) &&
     !commentComposerOpen &&

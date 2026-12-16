@@ -1,4 +1,3 @@
-import { cookies } from "next/headers";
 import { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -14,7 +13,7 @@ import {
 } from "@/utils/controllers/tasks/getSharedTask";
 import SharedTaskDetailComp from "./SharedTaskDetailComp";
 import SharedTaskPageFooter from "@/components/PageComponents/TaskDetail/SharedTask/Footer/Footer";
-import { IUser } from "@/models/model";
+import { getServerCookieUser } from "@/lib/auth/serverUser";
 
 export async function generateMetadata(props: any): Promise<Metadata> {
   const searchParams = await props.searchParams;
@@ -54,9 +53,6 @@ export default async function Page(
   }
 ) {
   const searchParams = await props.searchParams;
-  const cookieStore = await cookies();
-  let userObjString: any = cookieStore.get("nookies_user");
-
   var initialMap: any = {};
   var comments: any[] | any = [];
   let task: any;
@@ -64,19 +60,12 @@ export default async function Page(
   const shareId = searchParams?.id;
   if (!shareId) redirect("/unauthorized");
   const sharedTask = await getSharedTaskInfo(shareId);
-  let user: IUser | undefined;
   task = sharedTask?.task;
   if (!sharedTask || !isShareLinkLive(sharedTask)) {
     redirect("/unauthorized");
   }
 
-  if (userObjString) {
-    try {
-      user = JSON.parse(decodeURIComponent(userObjString.value));
-    } catch {
-      user = undefined;
-    }
-  }
+  const user = await getServerCookieUser();
 
   if (user) {
     checkBoardMember = await checkIfBoardMember(user.id, sharedTask.projectId);
@@ -95,7 +84,6 @@ export default async function Page(
         shareId={sharedTask.id}
         sharedUserEmail={sharedTask.user.email}
         checkBoardMember={checkBoardMember}
-        user={user}
         stackedOnPhone
       >
         <main translate="no" />
@@ -115,7 +103,6 @@ export default async function Page(
         shareId={sharedTask.id}
         sharedUserEmail={sharedTask.user.email}
         checkBoardMember={checkBoardMember}
-        user={user}
         stackedOnPhone
       >
         <main translate="no">

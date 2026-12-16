@@ -1,5 +1,3 @@
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability";
 import { Plus } from "lucide-react";
 import React, { type ReactNode, useEffect, useRef } from "react";
 
@@ -36,7 +34,6 @@ export function AiChatComposerActionRow({
   sendControl,
 }: AiChatComposerActionRowProps) {
   const overflowRef = useRef<HTMLDetailsElement>(null);
-  const steadyRow = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
 
   useEffect(() => {
     if (!mobile) return;
@@ -92,7 +89,7 @@ export function AiChatComposerActionRow({
       )}
       <div
         data-ai-chat-recorder-row
-        className={`flex items-center justify-center ${recorderRowClassName}${steadyRow ? (mobile ? " min-h-11" : "") : ""}`}
+        className={`flex items-center justify-center ${recorderRowClassName}${(mobile ? " min-h-11" : "")}`}
       >
         {mobile ? (
           <>

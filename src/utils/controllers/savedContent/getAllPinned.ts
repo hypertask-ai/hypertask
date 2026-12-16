@@ -9,7 +9,18 @@ import {
 export const getAllPinned = async (userId: number) => {
   try {
     const projectIds = await fetchProjectIds(userId);
-    const personalPins = await prisma.savedContent.findMany({
+
+    if (projectIds.length === 0) {
+      return {
+        status: 200,
+        json: {
+          personalPins: [],
+          teamPins: [],
+        },
+      };
+    }
+
+    const personalPinsPromise = prisma.savedContent.findMany({
       where: {
         userId,
         commentId: { not: null },
@@ -30,9 +41,10 @@ export const getAllPinned = async (userId: number) => {
           updatedAt: "desc",
         },
       },
+      relationLoadStrategy: "join",
     });
 
-    const teamPins = await prisma.savedContent.findMany({
+    const teamPinsPromise = prisma.savedContent.findMany({
       where: {
         userId: { not: userId },
         commentId: { not: null },
@@ -53,7 +65,13 @@ export const getAllPinned = async (userId: number) => {
           updatedAt: "desc",
         },
       },
+      relationLoadStrategy: "join",
     });
+
+    const [personalPins, teamPins] = await Promise.all([
+      personalPinsPromise,
+      teamPinsPromise,
+    ]);
 
     return {
       status: 200,

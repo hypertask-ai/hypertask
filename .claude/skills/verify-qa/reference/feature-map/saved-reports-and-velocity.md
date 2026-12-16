@@ -4,7 +4,7 @@
 
 - `reports-home` Saved reports and velocity surface.
 - `velocity-page` Saved reports and velocity surface.
-- `layout-stability` With `htpr-9827-page-layout-stability` on, relative times from `src/components/Common/RelativeTime.tsx` render in the server HTML and swap to the browser's text after load, so `/report` card metadata no longer wraps from one line to two.
+- `layout-stability` Relative times from `src/components/Common/RelativeTime.tsx` render in the server HTML and swap to the browser's text after load, so `/report` card metadata no longer wraps from one line to two.
 
 ## How to get to it (user POV)
 
@@ -19,16 +19,18 @@ Open `/report`. Confirm **Reports** and velocity section rows. Open `/report/pro
 ### Hands-free drive on production
 
 ```bash
-node .claude/skills/verify-qa/scripts/feature-map-drive.mjs {slug} --dir /tmp/feature-map-drive
+node .claude/skills/verify-qa/scripts/feature-map-drive.mjs saved-reports-and-velocity --dir /tmp/feature-map-drive
 ```
 
 Prints `PASS` or `FAIL` per step, writes `result.json` and screenshots into `--dir`, and ends with
-`{slug} ok`. It refuses any base except `https://app.hypertask.ai`, uses the `qa-login` identities,
+`saved-reports-and-velocity ok`. It refuses any base except `https://app.hypertask.ai`, uses the `qa-login` identities,
 creates only fixtures its own cleanup removes, and never prints a cookie, token or email address.
 
 ## Gotchas
 
 Velocity slug is not a saved report slug. Agent doors need tokens (`reports-agent-doors.md`).
+
+Narrow windows (HTPR-9892): `ReportsOverview.tsx` offsets the rail with `md:pl-[var(--app-shell-rail-w,48px)]`, so `/report` at 390x844 on a desktop User-Agent shows no rail and no 48px gap on first paint.
 
 ### What proof to collect
 

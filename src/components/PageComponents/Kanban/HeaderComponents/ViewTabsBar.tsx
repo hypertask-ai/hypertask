@@ -16,8 +16,6 @@ import ManageViews from '@/components/Modals/ViewModals/ManageViewsModals'
 import ViewsForBoard from '@/components/Modals/ViewModals/ViewsForBoardModal'
 import { useKanbanModalStatesContext } from '@/lib/contexts/Kanban/KanbanContainer/KanbanModalContext'
 import { getActiveBoardViewId, isBuiltinView } from '@/lib/constants/builtinViews'
-import { useFlag } from '@/hooks/useFlag'
-import { HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG } from '@/lib/flags/definitions/htpr-9829-board-mobile-layout-stability'
 
 interface IProps {
   project: IProject
@@ -29,8 +27,7 @@ const SCROLL_STEP_PX = 160
 
 const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRail = false }) => {
   const isMbl = useContext(MobileViewContext)
-  const singleRowTabs = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG)
-  const wrapsRail = appShellRail && !singleRowTabs
+  const wrapsRail = false
   const activeBuiltinViews = useRecoilValue(activeBuiltinViewsAtom)
   const { saveMyViewOrder } = useViewOrderActions(project.id)
   const { showManageViewsModal, toggleManageViewsModal, showViewsModal, toggleViewsModal } = useKanbanModalStatesContext()
@@ -107,9 +104,7 @@ const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRai
               ref={scrollerRef}
               id="view-tabs-bar"
               className={appShellRail
-                ? singleRowTabs
-                  ? 'flex min-h-[36px] min-w-0 flex-1 flex-nowrap items-center overflow-x-auto scrollbar-none gap-x-6 gap-y-2'
-                  : 'flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-2'
+                ? 'flex min-h-[36px] min-w-0 flex-1 flex-nowrap items-center overflow-x-auto scrollbar-none gap-x-6 gap-y-2'
                 : 'flex items-center gap-1 overflow-x-auto scrollbar-none'}
             >
               {renderedViews.map((view, index) => {
@@ -156,7 +151,7 @@ const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRai
                           dropTargetId === view.id && 'bg-hover-active rounded-sm',
                           appShellRail
                           ? cn(
-                              cn('!cursor-default relative group flex h-8 max-w-full min-w-0 items-center justify-start gap-1 whitespace-nowrap text-content transition-opacity pr-0', singleRowTabs ? 'shrink-0' : ''),
+                              cn('!cursor-default relative group flex h-8 max-w-full min-w-0 items-center justify-start gap-1 whitespace-nowrap text-content transition-opacity pr-0', 'shrink-0'),
                               isActive
                                 ? 'text-white-black'
                                 : 'text-text-light-gray opacity-90 hover:opacity-100'

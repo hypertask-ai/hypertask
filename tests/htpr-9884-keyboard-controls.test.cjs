@@ -15,9 +15,6 @@ const stubs = {
   "@/hooks/Inbox/useInboxZeroStyling": {
     useInboxZeroStyling: () => ({ classes: { textPrimary: "text-primary", textSecondary: "text-secondary" } }),
   },
-  "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability": {
-    HTPR_9830_TABULAR_CHROME_STABILITY_FLAG: "htpr-9830-tabular-chrome-stability",
-  },
   "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
   "@/components/Common/Tooltip": { default: () => null },
   "@/components/Common/UserAvatar": { default: () => null },

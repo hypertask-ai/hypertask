@@ -3,8 +3,6 @@
 import UserAvatar from "@/components/Common/UserAvatar";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { isMobileSearchSubmit, mobileSearchPickerBounds, mobileSearchPickerStyle, watchMobileDockHeight } from "@/lib/search/mobile";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9829-board-mobile-layout-stability";
 import { MentionListRows } from "@/components/AI_CHAT/MentionListComp";
 import { candidateQuery, chipQuery, searchChipText, splitSearchChips } from "@/lib/search/chips";
 import { operatorMatches, parseSearchTokens, SEARCH_OPERATORS, LOGIC_OPERATORS, type Names, type SearchToken } from "@/lib/search/operators";
@@ -34,7 +32,6 @@ function typedFilter(text: string, completion: ReturnType<typeof searchCompletio
 export default function SearchChipsInput({ value, onChange, onRun, boardId, inputRef, recentSearches = [], layoutEnabled: layoutRequested = false, availableBoards = [], onAskAi, showSuggestions = true }: Props) {
   const isMobile = useContext(MobileViewContext);
   const mobileEnabled = isMobile;
-  const stableMobileLayout = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG);
   const [composing, setComposing] = useState(false);
   const composingRef = useRef(false);
   const [mobileBounds, setMobileBounds] = useState<(ReturnType<typeof mobileSearchPickerBounds> & { left: number; width: number }) | null>(null);
@@ -90,8 +87,6 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
     ...((localRows === null || genericPrefix) ? candidates.map((row) => ({ ...row, kind: 'value' as const })) : []),
   ] : localRows ?? candidates;
   const open = !(mobileEnabled && composing) && ((layoutEnabled && tips) || (!dismissed && (layoutEnabled ? focused && showSuggestions && Boolean(value.trim() || tips) : Boolean(picker || tips))));
-  const openRef = useRef(open);
-  openRef.current = open;
   const listId = "search-chip-options";
   const selectedRow = enterRunsSearchEnabled && selectedIndex < 0 ? undefined : rows[selectedIndex] ?? rows[layoutEnabled && !tips ? 1 : 0] ?? rows[0];
   const ghost = open && caretAtEnd && selectedRow && completion?.kind === 'operator' && (!layoutEnabled || selectedRow.kind === 'operator')
@@ -103,7 +98,7 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
       ? selectedRow.name.slice(completion.value.length) : '';
 
   const mobileOverlay = mobileEnabled && focused && Boolean(value.trim() || open);
-  const pickerStyle: React.CSSProperties | undefined = mobileOverlay && mobileBounds ? mobileSearchPickerStyle(mobileBounds) : stableMobileLayout && mobileOverlay ? { position: 'fixed', visibility: 'hidden', pointerEvents: 'none' } : undefined;
+  const pickerStyle: React.CSSProperties | undefined = mobileOverlay && mobileBounds ? mobileSearchPickerStyle(mobileBounds) : (mobileOverlay) ? { position: 'fixed', visibility: 'hidden', pointerEvents: 'none' } : undefined;
 
   useEffect(() => {
     if (!mobileOverlay) { setMobileBounds(null); return; }
@@ -182,8 +177,6 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
     };
     const dismissOnEscape = (event: globalThis.KeyboardEvent) => {
       return;
-      event.preventDefault();
-      setDismissed(true);
     };
     document.addEventListener('pointerdown', dismissOutside);
     document.addEventListener('keydown', dismissOnEscape);
@@ -432,7 +425,7 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
 
   return (
     <div ref={containerRef} className="relative w-full px-4 @md:px-9">
-      <div className={`flex ${stableMobileLayout && mobileEnabled ? "min-h-11" : "min-h-10"} flex-wrap items-center gap-1`} onClick={() => inputRef.current?.focus()}>
+      <div className={`flex ${(mobileEnabled) ? "min-h-11" : "min-h-10"} flex-wrap items-center gap-1`} onClick={() => inputRef.current?.focus()}>
         {chips.map((chip: SearchToken, index: number) => (
           <button
             key={`${chip.start}-${index}`}

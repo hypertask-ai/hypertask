@@ -29,7 +29,7 @@ test("the ticket page load carries its tags in the same shape as the metadata re
   const include = read("src/utils/controllers/taskDetail/load.ts").match(/export function taskDetailInclude[\s\S]*?satisfies Prisma\.TaskInclude/)?.[0];
   assert.ok(include);
   assert.match(include, /\n    taskLabels: \{ include: \{ label: true \} \},/);
-  assert.match(read("src/lib/api/task-writes/detail-meta-read.ts"), /prisma\.taskLabel\.findMany\(\{\s*where: \{ taskId: id \},\s*include: \{ label: true \},/);
+  assert.match(read("src/lib/api/task-writes/detail-meta-read.ts"), /taskLabels: \{ include: \{ label: true \} \},/);
 });
 
 test("ticket detail seeds tags from the loaded ticket", () => {
@@ -107,7 +107,6 @@ const Thread = loadModule("src/components/PageComponents/TaskDetail/CommentAndDe
   "./SettledComposerSlot": { SettledComposerSlot: childrenOnly },
   "@/components/PageComponents/TaskDetail/CommentAndDescription/SettledComposerSlot": { SettledComposerSlot: childrenOnly },
   "@/lib/flags/keys": { HTPR_6899_STABLE_LAYOUT_FLAG: "stable" },
-  "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability": { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG: "htpr-9830-tabular-chrome-stability" },
   "@/lib/contexts/mobileContext": { MobileViewContext },
   "next/dynamic": { default: () => noop },
   "./DescriptionContainer": { default: childrenOnly },

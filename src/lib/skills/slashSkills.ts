@@ -5,6 +5,7 @@ export type SlashSkill = {
   slug: string;
   name: string;
   description: string | null;
+  body: string;
   isProject: boolean;
 };
 
@@ -16,6 +17,7 @@ export type SkillSlashItem = {
   type: "SKILL";
   aliases: string[];
   icon: typeof Sparkles;
+  skill: SlashSkill;
   command: (args: { editor: Editor; range: any }) => void;
 };
 
@@ -70,6 +72,7 @@ export async function fetchSlashSkills(
           slug: String(s.slug),
           name: String(s.name ?? s.slug),
           description: s.description ?? null,
+          body: String(s.body ?? ""),
           isProject: s.projectId != null,
         }));
       const skills = dedupeSkillsBySlug(mapped);
@@ -93,6 +96,7 @@ export function buildSkillSlashItems(skills: SlashSkill[]): SkillSlashItem[] {
     type: "SKILL",
     aliases: [skill.slug, skill.name],
     icon: Sparkles,
+    skill,
     command: ({ editor, range }) => {
       const before =
         range.from > 0

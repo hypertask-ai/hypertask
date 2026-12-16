@@ -7,7 +7,7 @@
 - `agent-budget` An agent JWT or an `htk_` CLI token gets 600 MCP calls a minute.
 - `relaxed-budgets` With `htpr-10150-relaxed-mcp-rate-limits` on, both budgets widen to 600 for human tokens and 2400 for agents and CLI sessions. The flag lives in `src/lib/flags/definitions/htpr-10150-relaxed-mcp-rate-limits.ts` and defaults to Owner + QA, so QA sees the wider budgets and everyone else keeps 120 and 600.
 - `budget-override` `MCP_RATE_LIMIT_PER_MINUTE` and `MCP_AGENT_RATE_LIMIT_PER_MINUTE` win over both the flag and the defaults.
-- `refresh-window` `src/app/api/mcp/token/refresh/route.ts` limits token refreshes per client IP to 10 a minute. With `htpr-10150-relaxed-mcp-rate-limits` on for the caller the ceiling is 120 a minute, and `MCP_REFRESH_RATE_LIMIT_PER_MINUTE` overrides that 120. An opaque `htk_` key carries no user id, so it keeps 10 unless the flag is rolled out to Everyone. Its 429 `Retry-After` is read from the live Redis TTL.
+- `refresh-window` `src/app/api/mcp/token/refresh/route.ts` limits token refreshes per client IP to 10 a minute. With `htpr-10150-relaxed-mcp-rate-limits` on for the caller the ceiling is 120 a minute, and `MCP_REFRESH_RATE_LIMIT_PER_MINUTE` overrides that 120. An opaque `htk_` key carries no user id, so it keeps 10 even at Everyone because `userId === 0` exits before the flag lookup. Its 429 `Retry-After` is read from the live Redis TTL.
 
 ## How to get to it (user POV)
 

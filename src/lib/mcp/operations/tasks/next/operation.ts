@@ -133,21 +133,19 @@ export async function GET(request: NextRequest) {
     const skipParked =
       sectionFilter.sectionId === undefined &&
       !section
-    const doneTitlesByProject = await loadDoneTitlesByProject(
-      [projectId],
-      mcpDoneNameFallback
-    )
-    const projectDoneTitles = doneTitlesByProject.get(projectId)
-    const parkedTitles = skipParked
-      ? (
-          await prisma.section.findMany({
+    const [doneTitlesByProject, parkedSectionRows] = await Promise.all([
+      loadDoneTitlesByProject([projectId], mcpDoneNameFallback),
+      skipParked
+        ? prisma.section.findMany({
             where: { projectId, deleted: false },
             select: { section_title: true },
           })
-        )
-          .map((row) => row.section_title)
-          .filter(parkedSection)
-      : []
+        : Promise.resolve([]),
+    ])
+    const projectDoneTitles = doneTitlesByProject.get(projectId)
+    const parkedTitles = parkedSectionRows
+      .map((row) => row.section_title)
+      .filter(parkedSection)
 
     const sectionIdOutOfRange = findIdParamOutOfRange({ section: sectionFilter.sectionId })
     if (sectionIdOutOfRange) return validationError(idOutOfRangeMessage(sectionIdOutOfRange))

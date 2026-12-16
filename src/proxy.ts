@@ -25,6 +25,7 @@ const CLI_LATEST_VERSION = "1.10.2"
 
 const agentCookieRefusals = new Map<string, number>();
 const HOUR_MS = 60 * 60 * 1000;
+const STATIC_ASSET_EXTENSION_PATTERN = /\.(?:avif|css|gif|ico|jpeg|jpg|js|json|map|mjs|mp3|mp4|otf|pdf|png|svg|ttf|txt|wasm|webm|webmanifest|webp|woff|woff2|xml)$/i;
 
 async function authMiddleware(request: NextRequest, session: Awaited<ReturnType<typeof verifySessionEdge>>) {
   const currentPath = request.nextUrl.pathname;
@@ -165,8 +166,13 @@ async function authMiddleware(request: NextRequest, session: Awaited<ReturnType<
 
   const { isValid, user } = isValidUser(cookies?.value);
 
-  if (isValid && user) {
-    if (!session || Number(session.id) !== Number((user as { id?: unknown }).id)) {
+  if (cookies?.value) {
+    const identity = await verifyCookieIdentity(
+      cookies.value,
+      request.cookies.get('ht_session')?.value,
+      session
+    );
+    if (identity.status === 'forged') {
       const loginUrl = new URL(login, request.url);
       const res = NextResponse.redirect(loginUrl);
       res.cookies.delete('nookies_user');
@@ -435,7 +441,7 @@ export default async function requireAuthMiddleware(request: NextRequest) {
   forwardedHeaders.delete('x-ht-board-document-route');
   forwardedHeaders.delete('x-ht-inbox-document-route');
   forwardedHeaders.delete('x-ht-ticket-document-route');
-  if (!currentPath.startsWith('/api') && currentPath.includes('.')) {
+  if (!currentPath.startsWith('/api') && (currentPath.startsWith('/.well-known/') || STATIC_ASSET_EXTENSION_PATTERN.test(currentPath))) {
     return NextResponse.next({ request: { headers: forwardedHeaders } });
   }
   const response = await authMiddleware(request, session);

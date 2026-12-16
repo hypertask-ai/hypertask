@@ -32,7 +32,7 @@ export function createUpdateSkillTool(context: ToolContext) {
         sendStatus("hypertask_update_skill");
         const skill = await getAccessibleSkill(user.id, input.skill_id);
         const markdown = input.markdown ?? input.raw_markdown;
-        let data: Record<string, string | null>;
+        let data: Record<string, string | boolean | null>;
         if (markdown) {
           data = parseSkillMarkdown(markdown);
         } else {

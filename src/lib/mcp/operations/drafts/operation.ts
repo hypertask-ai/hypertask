@@ -245,7 +245,8 @@ export async function GET(request: NextRequest) {
         task: { select: { ticketNumber: true } },
         user: { select: { id: true, email: true, displayName: true } }
       },
-      orderBy: { updatedAt: 'desc' }
+      orderBy: { updatedAt: 'desc' },
+      relationLoadStrategy: 'join',
     })
 
     const draftList = drafts.map(mapDraftToResponse)

@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { NextRequest } = require("next/server");
 const { load } = require("./task-route-loader.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 function harness({ denied = true, failure, user = { id: 2343 } } = {}) {
   const calls = [];
@@ -21,6 +22,7 @@ function harness({ denied = true, failure, user = { id: 2343 } } = {}) {
   const mocks = {
     "@/lib/prisma": { default: prisma },
     "@/lib/errors/reportError": { reportError: async (report) => calls.push(["report", report]) },
+    "@/lib/flags": stubFlags({ "htpr-7745-builtin-board-skills": false }),
     "@/app/api/ai/_lib/editorAi": { getCurrentUserFromCookies: async () => user },
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: (userId) => ({ members: { some: { userId } } }) },
     "@/utils/controllers/teams/hasTeamMembershipAccess": { hasTeamMembershipAccess: async () => true },

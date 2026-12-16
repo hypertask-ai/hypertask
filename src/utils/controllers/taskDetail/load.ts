@@ -455,10 +455,14 @@ export async function fetchTaskDetail(
     : parseDetailSlug([projectSlug, String(uniqueIndex)]);
   if (!slug) return null;
 
-  const task = await prisma.task.findFirst({
-    where: taskWhere(slug, userId),
-    include: taskDetailInclude(userId, slug.projectId),
-  });
+  const [task, agentPulseEnabled] = await Promise.all([
+    prisma.task.findFirst({
+      where: taskWhere(slug, userId),
+      include: taskDetailInclude(userId, slug.projectId),
+      relationLoadStrategy: "join",
+    }),
+    isFeatureEnabled(HTPR_7339_AGENT_PULSE_DOT_FLAG, userId),
+  ]);
 
   if (!task) return null;
 
@@ -479,18 +483,21 @@ export async function fetchTaskDetail(
     );
   }
   const summaryRow = task.Task_Summary?.[0];
-  if (summaryRow?.content) summaryRow.content = await scrubStoredTaskSummary(summaryRow.content, task.id, userId, task.projectId) ?? summaryRow.content;
-  const reactions = await fetchDescriptionReactions(task.description_?.id ?? "");
   const visibleAgent = projectVisibleTaskAgent(task.agent, userId, task.projectId);
   const waitingAgent = publicWaitingAgent(task.waitingOnAgent, userId, task.projectId);
-  let agentStatus = null;
-  if (await isFeatureEnabled(HTPR_7339_AGENT_PULSE_DOT_FLAG, userId)) {
-    const [withAgentStatus] = await attachAgentStatus([{ id: task.id }], Date.now(), {
-      userId,
-      projectId: task.projectId,
-    });
-    agentStatus = withAgentStatus.agentStatus;
-  }
+  const [scrubbedSummary, reactions, agentStatus] = await Promise.all([
+    summaryRow?.content
+      ? scrubStoredTaskSummary(summaryRow.content, task.id, userId, task.projectId)
+      : Promise.resolve(null),
+    fetchDescriptionReactions(task.description_?.id ?? ""),
+    agentPulseEnabled
+      ? attachAgentStatus([{ id: task.id }], Date.now(), {
+          userId,
+          projectId: task.projectId,
+        }).then(([withAgentStatus]) => withAgentStatus.agentStatus)
+      : Promise.resolve(null),
+  ]);
+  if (summaryRow?.content && scrubbedSummary) summaryRow.content = scrubbedSummary;
   return {
     ...stripForeignTaskRelations(task),
     waitingOnAgentId: waitingAgent ? task.waitingOnAgentId : null,

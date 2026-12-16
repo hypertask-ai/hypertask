@@ -1,11 +1,9 @@
 {
- "detailMeta": "5641c532de279ef7",
  "getArchivedTasks": "d1a5d2e1f558e9d0",
  "getArchivedTasksByProject": "b79e0dc1590bceae",
  "getTask": "f7300aae2fa13e33",
  "getTaskMinimal": "2bac97228222a90a",
  "getUnscheduled": "4c60c457613d17af",
- "http detailMeta": "022fc2bf96325355",
  "http getArchivedTasks": "f98da4206f39aae9",
  "http getArchivedTasksByProject": "ba1f5968d27c950a",
  "http getTask": "5a3cb566d7070a9e",

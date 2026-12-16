@@ -9,7 +9,7 @@ const pages = [
     name: "boards-and-views",
     text: "Board drawings live in `src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx`.\n" +
       "Board routes are `src/app/[...boardURL]/page.tsx`.\n" +
-      "- `calendar-control-state` With `htpr-7962-calendar-control-state` on, the Filter button is named Filter.\n" +
+      "- `calendar-control-state` With `htpr-9101-calendar-control-state` on, the Filter button is named Filter.\n" +
       "Open `/api/invite/reSendInvite` to resend an invite.\n",
   },
   {
@@ -23,7 +23,7 @@ const pages = [
 ];
 
 test("a changed flag definition selects the page whose sub-feature or flag key it names", () => {
-  const chosen = pagesForFiles({ files: ["src/lib/flags/definitions/htpr-7962-calendar-control-state.ts"], pages });
+  const chosen = pagesForFiles({ files: ["src/lib/flags/definitions/htpr-9101-calendar-control-state.ts"], pages });
   assert.deepEqual(chosen.map((item) => item.page), ["boards-and-views"]);
   assert.equal(chosen[0].score, 4);
 });
@@ -34,7 +34,7 @@ test("a changed flag definition selects a page that lists only the slug", () => 
 });
 
 test("a flag key in the diff selects the page that names it", () => {
-  const chosen = pagesForFiles({ files: ["src/utils/controllers/projects/rename.ts"], diff: "+ if (flags.htpr-7962-calendar-control-state)", pages });
+  const chosen = pagesForFiles({ files: ["src/utils/controllers/projects/rename.ts"], diff: "+ if (flags.htpr-9101-calendar-control-state)", pages });
   assert.deepEqual(chosen.map((item) => item.page), ["boards-and-views"]);
 });
 
@@ -76,7 +76,7 @@ test("a feature-named component file selects its page by name", () => {
 });
 
 test("pages carry a score and are ordered by it, then by name", () => {
-  const chosen = pagesForFiles({ files: ["src/lib/flags/definitions/htpr-7962-calendar-control-state.ts", "src/pages/api/queues/inboxReminder.ts"], pages });
+  const chosen = pagesForFiles({ files: ["src/lib/flags/definitions/htpr-9101-calendar-control-state.ts", "src/pages/api/queues/inboxReminder.ts"], pages });
   assert.deepEqual(chosen.map((item) => item.page), ["boards-and-views", "inbox"]);
 });
 

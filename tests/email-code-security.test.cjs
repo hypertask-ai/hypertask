@@ -8,6 +8,8 @@ const ts = require('typescript')
 const { NextRequest } = require('next/server')
 
 const root = path.resolve(__dirname, '..')
+const HTPR_10313_DISABLE_VERIFY_CODE_STATS_FLAG = 'htpr-10313-disable-verify-code-stats'
+const verifyCodeStatsFlag = { HTPR_10313_DISABLE_VERIFY_CODE_STATS_FLAG }
 
 function loadTypescriptModule(relativePath, aliases = {}) {
   aliases = withStubs({
@@ -170,7 +172,7 @@ test('send-email-link never returns authentication secrets', async () => {
       {
         ...straightBoardRouteStubs,
         '@/lib/prisma': { user: { findFirst: async () => null } },
-        '@/lib/flags': stubFlags({ 'htpr-7553-email-straight-board': false }),
+        '@/lib/flags': stubFlags({ 'htpr-7553-email-straight-board': false, 'htpr-9069-email-layout': false }),
         '@/lib/services/verificationCodeService': {
           VerificationCodeService: {
             generateCode: () => '123456',
@@ -183,6 +185,7 @@ test('send-email-link never returns authentication secrets', async () => {
           getRequestBaseUrl: () => 'https://app.hypertask.ai',
         },
         '@/lib/email/sendEmail': { sendEmail: async () => {} },
+        '@/lib/email/signInEmail': { renderSignInEmail: async () => ({ subject: '', html: '' }), legacySignInEmailHtml: () => '' },
       },
     )
     const response = await POST(
@@ -222,7 +225,7 @@ test('send-email-link keeps the stored code when Resend times out', async () => 
       {
         ...straightBoardRouteStubs,
         '@/lib/prisma': { user: { findFirst: async () => null } },
-        '@/lib/flags': stubFlags({ 'htpr-7553-email-straight-board': false }),
+        '@/lib/flags': stubFlags({ 'htpr-7553-email-straight-board': false, 'htpr-9069-email-layout': false }),
         '@/lib/services/verificationCodeService': {
           VerificationCodeService: {
             generateCode: () => '123456',
@@ -239,6 +242,7 @@ test('send-email-link keeps the stored code when Resend times out', async () => 
             throw new Error('Resend API request timed out after 5000ms')
           },
         },
+        '@/lib/email/signInEmail': { renderSignInEmail: async () => ({ subject: '', html: '' }), legacySignInEmailHtml: () => '' },
       }
     )
     const originalConsoleError = console.error
@@ -506,7 +510,10 @@ test('verify-code requires email, reserves capacity, and verifies the bound pair
       clearBetterAuthSessionCookies: () => {},
       sessionCookieOptions: () => ({}),
       signSession: () => 'session',
+      verifySession: () => null,
     },
+    '@/lib/flags': stubFlags({}),
+    '@/lib/flags/definitions/htpr-10313-disable-verify-code-stats': verifyCodeStatsFlag,
     '@/utils/controllers/demo/adoptGuestBoards': { adoptGuestBoards: async () => {} },
     '@/utils/controllers/demo/resolveLoginBoard': { resolveLoginBoard: async () => undefined },
     '@/lib/auth/slimUserCookie': loadTypescriptModule('src/lib/auth/slimUserCookie.ts'),
@@ -614,4 +621,90 @@ test('verify-code requires email, reserves capacity, and verifies the bound pair
   }
   assert.equal(response.status, 500)
   assert.equal(calls.verifications.length, 3)
+})
+
+function loadVerifyCodeRoute(flagEnabled, getStats) {
+  return loadTypescriptModule(
+    'src/app/api/auth/verify-code/route.ts',
+    {
+      '@/lib/onboarding/emails/welcome': { maybeSendWelcomeEmail: async () => 'flag_off' },
+      '@/lib/onboarding/emails/agentNudge': { maybeScheduleAgentNudge: async () => 'flag_off' },
+      '@/lib/auth/signupAttributionContext': { takeSignupCodeContext: async () => null },
+      '@/lib/services/verificationCodeService': {
+        VerificationCodeService: {
+          verifyCode: async () => null,
+          getStats,
+        },
+      },
+      '@/utils/controllers/users/update_or_create_user': async () => null,
+      '@/models/model': {},
+      '@/lib/configs/auth.config': {
+        onboarding: { shouldSkipInteractive: false, skipOnboarding: false },
+        cookies: { theme: 'theme', defaultTheme: 'system' },
+      },
+      '@/utils/controllers/users/autoJoinByEmailDomain': async () => {},
+      '@/utils/controllers/users/provisionFirstWorkspace': {
+        provisionFirstWorkspace: async () => {},
+      },
+      '@/lib/constants/constants': { companyRoleOptions: [], companySizeOptions: [] },
+      '@/lib/prisma': {},
+      '@/lib/auth/requestBaseUrl': { getRequestBaseUrl: () => 'https://app.hypertask.ai' },
+      '@/lib/auth/session': {
+        SESSION_COOKIE: 'ht_session',
+        SESSION_TTL_SECONDS: 1,
+        clearBetterAuthSessionCookies: () => {},
+        sessionCookieOptions: () => ({}),
+        signSession: () => 'session',
+        verifySession: () => null,
+      },
+      '@/lib/flags': stubFlags({ [HTPR_10313_DISABLE_VERIFY_CODE_STATS_FLAG]: flagEnabled }),
+      '@/lib/flags/definitions/htpr-10313-disable-verify-code-stats': verifyCodeStatsFlag,
+      '@/utils/controllers/demo/adoptGuestBoards': { adoptGuestBoards: async () => {} },
+      '@/utils/controllers/demo/resolveLoginBoard': { resolveLoginBoard: async () => undefined },
+      '@/lib/auth/slimUserCookie': { slimUserForCookie: () => ({}) },
+      '@/lib/auth/themeCookie': { seedResponseThemeCookie: () => {} },
+      '@/lib/auth/emailCodeRateLimit': {
+        getEmailCodeClientIp: () => null,
+        claimEmailCodeAttempt: async () => ({ allowed: false }),
+      },
+      '@/lib/telemetry/signupAnalytics': { signupAttributionFromHeaders: () => ({}) },
+      '@/lib/auth/sessionRevocation': { revokeOtherUserSessions: async () => true },
+      '@vercel/functions': { waitUntil: () => {} },
+    }
+  )
+}
+
+test('verify-code GET returns 405 without reading stats when the disable flag is on', async () => {
+  let getStatsCalls = 0
+  const route = loadVerifyCodeRoute(true, async () => {
+    getStatsCalls += 1
+    return {}
+  })
+
+  const response = await route.GET(
+    new NextRequest('https://app.hypertask.ai/api/auth/verify-code')
+  )
+
+  assert.equal(response.status, 405)
+  assert.deepEqual(await response.json(), { error: 'Method not allowed' })
+  assert.equal(getStatsCalls, 0)
+})
+
+test('verify-code GET returns legacy stats when the disable flag is off', async () => {
+  const stats = { total: 3, active: 1 }
+  let getStatsCalls = 0
+  const route = loadVerifyCodeRoute(false, async () => {
+    getStatsCalls += 1
+    return stats
+  })
+
+  const response = await route.GET(
+    new NextRequest('https://app.hypertask.ai/api/auth/verify-code')
+  )
+  const body = await response.json()
+
+  assert.equal(response.status, 200)
+  assert.deepEqual(body.stats, stats)
+  assert.equal(typeof body.currentTime, 'string')
+  assert.equal(getStatsCalls, 1)
 })

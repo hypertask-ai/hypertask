@@ -84,9 +84,8 @@ export async function freeAutomaticAiLimitsEnabled(teamId: string): Promise<bool
 }
 
 export async function remainingSpendPathEnabled(teamId: string): Promise<boolean> {
-  try { if (await isFeatureEnabled("htpr-7394-remaining-ai-spend", (await teamOwner(teamId)).userId)) return true; }
+  try { await teamOwner(teamId); return true; }
   catch { return false; }
-  return false;
 }
 
 const SEATS_HIGH_WATER_SCRIPT = `
