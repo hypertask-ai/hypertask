@@ -193,6 +193,13 @@ function sectionMutationHarness({ role = 'write', human = false, scopeEnforced =
       return { ...row };
     },
   };
+  f.prisma.task.groupBy = async (args) => {
+    const counts = new Map();
+    for (const row of f.tasks.filter(row => matches(row, args.where))) {
+      counts.set(row.section, (counts.get(row.section) ?? 0) + 1);
+    }
+    return [...counts].map(([section, count]) => ({ section, _count: { _all: count } }));
+  };
   f.prisma.task.updateManyAndReturn = async ({ where, data }) => {
     const rows = f.tasks.filter((row) => matches(row, where));
     rows.forEach((row) => Object.assign(row, data));

@@ -148,15 +148,9 @@ test('committed baseline contains measured boxes and complete vertical order for
 
 test('stable cached phone opens allow the intentional unscrolled viewport only with their registered flag on', () => {
   const committed = JSON.parse(fs.readFileSync(path.join(__dirname, '../e2e/smoke/layout-lock.baseline.json'), 'utf8'));
-  const stable = 'htpr-6899-stable-layout';
-  const entries = [{
-    flag: stable,
-    ticket: 'https://app.hypertask.ai/detail/project-15/6899',
-    screen: 'ticket/Mobile',
-    landmarks: ['title', 'description', 'first-comment', 'last-comment', 'composer', 'properties'],
-    reason: 'The ticket asks instantly opened tickets to stop scrolling after load. Cached phone opens now remain at the top instead of automatically scrolling properties above the title and moving comments past the fixed composer; direct opens and flag-off retain production positioning. Independent composer and title hit-target invariants still apply.',
-  }];
+  const entries = JSON.parse(fs.readFileSync(path.join(__dirname, '../e2e/smoke/layout-lock.flag-changes.json'), 'utf8'));
   const expected = committed.viewports.Mobile.screens.ticket;
+  const stable = 'htpr-6899-stable-layout';
   const measured = {
     title: { x: 18, y: 64, width: 274, height: 37 },
     description: { x: 10, y: 534, width: 370, height: 274 },

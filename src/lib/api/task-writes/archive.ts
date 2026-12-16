@@ -17,6 +17,8 @@ import {
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
 import { resolveActingAgent } from "@/lib/auth/resolveActingAgent";
 
+const archiveStatus = z.enum(["Archive", "Normal"]);
+
 const route = taskWriteRoute({
   schema: z.custom<Record<string, any>>((body) => {
     const fields = body as { taskId?: unknown; status?: unknown } | null | undefined;
@@ -26,7 +28,10 @@ const route = taskWriteRoute({
   operation: async ({ taskId, status, agentId, column }, session, request) => {
     const target = z.object({ projectId: z.number().int().positive(), sectionId: z.number().int().positive() }).optional().safeParse(column);
     if (!target.success) return NextResponse.json({ message: "Invalid column" }, { status: 400 });
-    if (target.data && status !== "Archive") {
+    const parsedStatus = archiveStatus.safeParse(status);
+    if (!parsedStatus.success) return NextResponse.json({ message: "Invalid status" }, { status: 400 });
+    const newStatus = parsedStatus.data;
+    if (target.data && newStatus !== "Archive") {
       return NextResponse.json({ message: "Column archive is unavailable" }, { status: 403 });
     }
     const actingUserId = session.userId;
@@ -63,6 +68,17 @@ const route = taskWriteRoute({
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
+    const task = await prisma.task.findUnique({
+      where: { id: taskId },
+      select: { status: true },
+    });
+    if (!task) {
+      return NextResponse.json({ message: "Task not found" }, { status: 404 });
+    }
+    if (task.status !== "Normal" && task.status !== "Archive") {
+      return NextResponse.json({ message: "Task is deleted" }, { status: 400 });
+    }
+
     const user = {
       id: actingUserId,
       displayName: sessionUser.displayName ?? "",
@@ -73,10 +89,10 @@ const route = taskWriteRoute({
     const now = new Date();
     const newTask = {
       id: taskId,
-      status,
-      archivedAt: status === "Archive" ? now : null,
+      status: newStatus,
+      archivedAt: newStatus === "Archive" ? now : null,
       updatedAt: now,
-      dueDate: null,
+      ...(newStatus === "Archive" ? { dueDate: null } : {}),
     };
 
     const { status: writeStatus, json: updatedTask }: any = await updateTaskSingle(
@@ -92,7 +108,7 @@ const route = taskWriteRoute({
       return NextResponse.json(updatedTask, { status: writeStatus });
     }
 
-    if (status === "Archive") {
+    if (newStatus === "Archive") {
       await cancelDueDateJob(taskId, updatedTask.projectId);
     }
 
@@ -103,17 +119,19 @@ const route = taskWriteRoute({
       fromUserId: user.id,
       fromUserDisplayName: user.displayName,
       fromUser: user as IUser,
-      newStatus: status,
+      newStatus,
       fromAgent: agent,
     });
 
-    sendNotificationForTask(
-      user.id,
-      "TaskArchived",
-      taskId,
-      updatedTask.projectId,
-      agent?.id ?? null
-    );
+    if (newStatus === "Archive") {
+      sendNotificationForTask(
+        user.id,
+        "TaskArchived",
+        taskId,
+        updatedTask.projectId,
+        agent?.id ?? null
+      );
+    }
 
     void broadcastBoardChange(updatedTask?.projectId, { originUserId: user.id });
     void broadcastTaskChange(updatedTask?.id ?? taskId, {

@@ -9,6 +9,7 @@ import {
 import {
   modelCostUsd,
   modelPricing,
+  recordDirectAnthropicTeamSpend,
   sharedAiAllowanceErrorMessage,
   teamAllowanceSnapshot,
 } from "@/app/api/ai/_lib/sharedAllowance";
@@ -67,6 +68,9 @@ export async function recordReplacedDirectUsage(modelId: string, usage: { inputT
   );
   await Promise.allSettled([
     recordAnthropicMonthlySpend(costUsd),
+    ...(typeof recordDirectAnthropicTeamSpend === "function"
+      ? [recordDirectAnthropicTeamSpend({ teamId: context?.teamId, feature: context?.feature, costUsd })]
+      : []),
     logAiUsage({
       userId: context?.userId ?? null,
       teamId: context?.teamId,
