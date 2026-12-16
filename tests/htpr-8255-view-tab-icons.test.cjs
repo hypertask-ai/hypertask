@@ -19,7 +19,9 @@ const views = [
 function render(appShellRail) {
   const ViewTabsBar = loader({
     "@/lib/state": { useRecoilValue: () => [] },
-    "@/store": { activeBuiltinViewsAtom: {} },
+    "@/store": { activeBuiltinViewsAtom: {}, boardViewsOverflowHiddenAtom: {} },
+    "@/hooks/useFlag": { useFlag: () => false },
+    "@/lib/flags/definitions/htpr-10399-board-views-wrap-toggle": { HTPR_10399_BOARD_VIEWS_WRAP_TOGGLE_FLAG: "htpr-10399-board-views-wrap-toggle" },
     "@/hooks/Homepage/Views/useKanbanViews": { default: () => ({ switchViewHandler: () => {} }) },
     "@/hooks/Homepage/Views/useRenderedViews": {
       default: () => ({ renderedViews: views, orderedViews: views, viewTaskCounts: new Map() }),
