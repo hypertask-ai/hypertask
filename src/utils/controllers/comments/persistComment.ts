@@ -240,6 +240,15 @@ export async function persistComment(
         },
         data: { status: "Archive", updatedAt: new Date() },
       });
+      if (awakenedReminders.count > 0) {
+        const { syncMyTasksSnoozeFromReminder } = await import('@/utils/controllers/tasks/myTasksSnooze');
+        await syncMyTasksSnoozeFromReminder({
+          userId: resolvedDirectReplyUserId,
+          taskId,
+          snoozeUntil: null,
+          client: tx,
+        });
+      }
       await tx.notification.create({
         data: {
           type: "Mentioned",

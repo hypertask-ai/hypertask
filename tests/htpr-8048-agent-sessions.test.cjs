@@ -148,6 +148,7 @@ test("roster paging reaches session 101 without exposing another team's titles",
       chatSession: {
         findUnique: async () => ({ id: "default-session" }),
         findMany: async (query) => {
+          if (query?.where?.agentSessionKey === "default") return [{ id: "default-session", userId: 6, agentId: "agent" }];
           queries.push(query);
           const rows = sessions.filter((row) => row.userId === query.where.userId && row.agentId === query.where.agentId &&
             query.where.OR.some((condition) => condition.userId === row.userId || condition.teamId?.in.includes(row.teamId)));

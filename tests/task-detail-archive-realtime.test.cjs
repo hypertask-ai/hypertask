@@ -30,6 +30,9 @@ function loadArchiveHandler() {
           findFirst: async () => null,
           findUnique: async () => null,
         },
+        task: {
+          findUnique: async () => ({ status: "Normal" }),
+        },
       },
     },
     "@/lib/auth/getSessionUser": {
@@ -113,12 +116,18 @@ function loadSweepAutoArchives() {
     "@/lib/prisma": {
       __esModule: true,
       default: {
-        $queryRaw: async () => [{ id: TASK_ID, projectId: MEMBER_PROJECT }],
+        $queryRaw: async () => [{ id: TASK_ID, projectId: MEMBER_PROJECT, cutoff: new Date("2026-01-01T00:00:00Z"), autoArchiveAfterDays: 30 }],
         user: {
           findUnique: async () => ({
             id: 332,
             displayName: "HyperAI",
           }),
+        },
+        task: {
+          updateMany: async ({ where, data }) => {
+            updated.push({ newTask: { id: where.id, ...data } });
+            return { count: 1 };
+          },
         },
       },
     },
