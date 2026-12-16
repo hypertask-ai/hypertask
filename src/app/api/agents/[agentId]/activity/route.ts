@@ -96,6 +96,7 @@ async function getAgentActivity(
       },
       orderBy: { createdAt: "desc" },
       take: limit,
+      relationLoadStrategy: "join",
       select: {
         id: true,
         createdAt: true,
@@ -111,6 +112,7 @@ async function getAgentActivity(
       },
       orderBy: { createdAt: "desc" },
       take: limit,
+      relationLoadStrategy: "join",
       select: {
         id: true,
         createdAt: true,
@@ -127,6 +129,7 @@ async function getAgentActivity(
       },
       orderBy: { createdAt: "desc" },
       take: limit,
+      relationLoadStrategy: "join",
       select: {
         id: true,
         createdAt: true,
@@ -143,6 +146,7 @@ async function getAgentActivity(
       },
       orderBy: { createdAt: "desc" },
       take: limit,
+      relationLoadStrategy: "join",
       select: {
         id: true,
         createdAt: true,

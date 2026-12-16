@@ -169,13 +169,35 @@ export async function ensureDefaultAgentsOnAccessibleTeams(
   userId: number,
   database: PrismaClient,
 ): Promise<number> {
-  const boards = await database.project.findMany({
-    where: {
-      teamId: { not: null },
-      ...acceptedHumanBoardWhere(userId),
-    },
-    select: { teamId: true },
-  });
+  const [boards, extraTeams, coveredAgents] = await Promise.all([
+    database.project.findMany({
+      where: {
+        teamId: { not: null },
+        ...acceptedHumanBoardWhere(userId),
+      },
+      select: { teamId: true },
+    }),
+    database.team.findMany({
+      where: accessibleTeamWhere(userId),
+      select: { id: true },
+    }),
+    typeof database.agent.findMany === "function"
+      ? database.agent.findMany({
+          where: {
+            userId,
+            revokedAt: null,
+            archivedAt: null,
+            members: { some: { project: { teamId: { not: null }, status: "Normal" } } },
+          },
+          select: {
+            members: {
+              where: { project: { teamId: { not: null }, status: "Normal" } },
+              select: { project: { select: { teamId: true } } },
+            },
+          },
+        })
+      : Promise.resolve(null),
+  ]);
   const teamIds = [
     ...new Set(
       boards
@@ -183,16 +205,20 @@ export async function ensureDefaultAgentsOnAccessibleTeams(
         .filter((teamId): teamId is string => Boolean(teamId)),
     ),
   ];
-  const extraTeams = await database.team.findMany({
-    where: accessibleTeamWhere(userId),
-    select: { id: true },
-  });
   for (const team of extraTeams) {
     if (!teamIds.includes(team.id)) teamIds.push(team.id);
+  }
+  const coveredTeamIds = new Set<string>();
+  for (const agent of coveredAgents ?? []) {
+    for (const member of agent.members) {
+      const teamId = member.project.teamId;
+      if (teamId) coveredTeamIds.add(teamId);
+    }
   }
 
   let created = 0;
   for (const teamId of teamIds) {
+    if (coveredTeamIds.has(teamId)) continue;
     const result = await ensureDefaultTeamAgent(userId, teamId, database);
     if (result?.created) created += 1;
   }
