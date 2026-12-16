@@ -29,6 +29,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 
 - A dependency upgrade makes firebase-admin load an ESM-only package through `require()` (HTPR-7126: jwks-rsa 4 with jose 6). Vercel then crashes the function before the handler runs, so even requests without a login get the 500 page. Local Node hides it.
 - Loading Firebase Admin at the top of the auth guard, so the owner credential path depends on it.
+- Recipient fanout in `src/utils/controllers/announcements/createAnnouncement.ts` writes `UserAnnouncement` batches idempotently (`skipDuplicates` and deduplicated user ids); rocket-digest runs reuse this path on retries.
 
 ### What proof to collect
 
