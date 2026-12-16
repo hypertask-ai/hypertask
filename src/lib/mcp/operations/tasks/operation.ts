@@ -387,35 +387,21 @@ export async function GET(request: NextRequest) {
           typeof findReusedKeyCollisions === 'function' && (requestedTickets.length > 0 || (uniqueIndex !== null && projectIdForLookup !== null))
             ? findReusedKeyCollisions(user, tasks, { ticketNumbers: requestedTickets, uniqueIndex, projectId: projectIdForLookup }, ctx.agentId, undefined, ctx.teamScope)
             : Promise.resolve([]),
-          Promise.all(tasks.map(task =>
-            task.pullRequests?.length
-              ? refreshTaskPullRequests(task.id, task.pullRequests)
-              : Promise.resolve(task.pullRequests)
-          )),
+          Promise.all(tasks.map(task => task.pullRequests?.length ? refreshTaskPullRequests(task.id, task.pullRequests) : Promise.resolve(task.pullRequests))),
         ])
         const mapTask = async (task: (typeof tasks)[number], index: number) => {
           const pullRequests = refreshedPullRequests[index]
           const detail = withAttachmentDownloadHints(mapTaskToMcpGetResponse(
-            { ...task, pullRequests, _count: { comments: commentCounts.get(task.id) ?? 0 } },
-            user.id,
-            ctx.agentId,
-            ctx.teamScope,
+            { ...task, pullRequests, _count: { comments: commentCounts.get(task.id) ?? 0 } }, user.id, ctx.agentId, ctx.teamScope,
           ), true)
-          const summary = includeAiSummary
-            ? (task as { Task_Summary?: { content: string; updatedAt: Date | null; createdAt: Date }[] }).Task_Summary?.[0]
-            : undefined
+          const summary = includeAiSummary ? (task as { Task_Summary?: { content: string; updatedAt: Date | null; createdAt: Date }[] }).Task_Summary?.[0] : undefined
           const [skillContext, scrubbedSummary] = await Promise.all([
             getMcpSkillContext(ctx, task.projectId, [
               detail.title, detail.description, ...(task.comments ?? []).map(comment => comment.text),
             ]),
-            summary
-              ? scrubStoredTaskSummary(summary.content, task.id, user.id, task.projectId)
-              : Promise.resolve(undefined),
+            summary ? scrubStoredTaskSummary(summary.content, task.id, user.id, task.projectId) : Promise.resolve(undefined),
           ])
-          const mapped = {
-            ...withPreviousTicketNumbers(detail, previousTicketNumbers),
-            skill_context: skillContext,
-          }
+          const mapped = { ...withPreviousTicketNumbers(detail, previousTicketNumbers), skill_context: skillContext }
           if (!includeAiSummary) return mapped
           return {
             ...mapped,

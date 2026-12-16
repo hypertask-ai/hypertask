@@ -19,16 +19,34 @@ async function waitFor(check, count) {
   for (let i = 0; i < 20 && check() < count; i += 1) await settle();
 }
 
-async function runAgentsGet({ access, created }) {
+async function runAgentsGet({ access, created, initialIds = [] }) {
   const calls = { ensure: 0, agentReads: 0 };
   const prisma = {
     team: { findFirst: async () => ({ id: "team" }) },
     agent: {
       findMany: async () => {
         calls.agentReads += 1;
-        return [];
+        return initialIds.map((id) => ({
+          id,
+          createdAt: new Date("2026-01-01"),
+          revokedAt: null,
+          heartbeatAt: null,
+          mcpTokenJti: null,
+          mcpTokenExpiresAt: null,
+          permissions: null,
+          byokApiKeys: [],
+          members: [],
+          userId: 6,
+          displayName: "Agent",
+          visibility: "TEAM",
+          photoURL: null,
+          runtimeType: "EXTERNAL",
+          prompt: null,
+        }));
       },
     },
+    comment: { groupBy: async () => [] },
+    oAuthAuthorizationCode: { findMany: async () => [] },
   };
   const route = loadModule("src/app/api/agents/route.ts", {
     "next/server": { NextResponse: { json: (body, init = {}) => ({ body, status: init.status ?? 200 }) } },
@@ -60,17 +78,22 @@ async function runAgentsGet({ access, created }) {
 }
 
 test("agents GET re-fetches agents only after seeding and skips ensure and agents on 403", async () => {
-  const seeded = await runAgentsGet({ access: true, created: true });
+  const seeded = await runAgentsGet({ access: true, created: true, initialIds: [] });
   assert.equal(seeded.response.status, 200);
   assert.equal(seeded.calls.ensure, 1);
   assert.equal(seeded.calls.agentReads, 2);
 
-  const existing = await runAgentsGet({ access: true, created: false });
+  const existing = await runAgentsGet({ access: true, created: false, initialIds: ["existing"] });
   assert.equal(existing.response.status, 200);
   assert.equal(existing.calls.ensure, 1);
   assert.equal(existing.calls.agentReads, 1);
 
-  const denied = await runAgentsGet({ access: false, created: false });
+  const race = await runAgentsGet({ access: true, created: false, initialIds: [] });
+  assert.equal(race.response.status, 200);
+  assert.equal(race.calls.ensure, 1);
+  assert.equal(race.calls.agentReads, 2);
+
+  const denied = await runAgentsGet({ access: false, created: false, initialIds: [] });
   assert.equal(denied.response.status, 403);
   assert.equal(denied.calls.ensure, 0);
   assert.equal(denied.calls.agentReads, 0);
@@ -215,8 +238,8 @@ test("MCP single task GET runs post-reads in one wave and overlaps skill context
   const response = await pending;
   assert.equal(response.status, 200);
   assert.equal(response.body.success, true);
-  assert.deepEqual(response.body.task.skill_context, { summary: "none", active_skills: [], instructions: "" });
-  assert.deepEqual(response.body.task.ai_summary, {
+  assert.deepEqual(response.body.tasks[0].skill_context, { summary: "none", active_skills: [], instructions: "" });
+  assert.deepEqual(response.body.tasks[0].ai_summary, {
     content: "Redacted summary",
     updated_at: "2026-01-01T00:00:00.000Z",
   });

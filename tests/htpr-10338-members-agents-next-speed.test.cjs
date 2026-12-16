@@ -65,7 +65,7 @@ test("agents GET overlaps setup and post reads, joins relations, and keeps the r
   await waitFor(() => started, 5);
   assert.deepEqual([...started].slice(3).sort(), ["agents", "ensure"]);
   assert.equal(calls.agentFind.relationLoadStrategy, "join");
-  d.ensure.resolve({ id: "default", created: false });
+  d.ensure.resolve({ id: "agent-1", created: false });
   d.agents.resolve([{ id: "agent-1", userId: 9, displayName: "Helper", visibility: "TEAM", photoURL: null, createdAt: new Date("2026-01-01"), revokedAt: null, heartbeatAt: null, mcpTokenJti: null, mcpTokenExpiresAt: null, permissions: null, runtimeType: "EXTERNAL", prompt: null, byokApiKeys: [], members: [{ project: { id: 15, name: "Board", teamId: "team", title: null } }] }]);
   await waitFor(() => started, 7);
   assert.deepEqual([...started].slice(5).sort(), ["groupBy", "oauth"]); assert.deepEqual(calls.oauth.distinct, ["agent_id"]);

@@ -145,7 +145,9 @@ export async function GET(request: NextRequest) {
       : Promise.resolve(null),
     loadAgents(),
   ]);
-  const agents = seeded?.created ? await loadAgents() : initialAgents;
+  const agents = seeded && (seeded.created || !initialAgents.some((agent) => agent.id === seeded.id))
+    ? await loadAgents()
+    : initialAgents;
 
   const scopedAgents = agents.filter(
     (agent) =>
