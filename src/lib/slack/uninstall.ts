@@ -1,4 +1,3 @@
-
 import { decryptSecret } from "@/lib/crypto/byokCipher";
 
 export type SlackInstallRow = {
@@ -22,7 +21,6 @@ export type SlackInstallDb = {
     deleteMany(args: {
       where: {
         id: string;
-        updatedAt?: { lte: Date };
       };
     }): Promise<{ count: number }>;
   };
@@ -100,11 +98,11 @@ export async function deleteSlackInstallForRevocation(
     event.event_ts ?? envelope.event_time ?? Number.NaN,
   );
   if (!Number.isFinite(eventTsSeconds)) return "skipped_missing_timestamp";
+  if (install.updatedAt > new Date(eventTsSeconds * 1000)) {
+    return "skipped_reinstalled";
+  }
   const deleted = await db.slackInstall.deleteMany({
-    where: {
-      id: install.id,
-      updatedAt: { lte: new Date(eventTsSeconds * 1000) },
-    },
+    where: { id: install.id },
   });
   return deleted.count > 0 ? "deleted" : "skipped_reinstalled";
 }
