@@ -93,7 +93,15 @@ export default async function RootLayout(
   const analyticsIsGuest =
     analyticsSession?.email?.endsWith("@demo.hypertask.ai") ?? false;
   const chipEventsFlag = batched ? batched.chipEventsFlag : await isFeatureEnabled(HTPR_7978_AI_CHIP_EVENTS_FLAG, analyticsSession?.id ?? -1);
-  const deferStartupExtras = batched ? Boolean(batched.deferStartupExtras) : await isFeatureEnabled(HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG, analyticsSession?.id ?? -1);
+  const seededDeferStartupExtras =
+    firstScreen?.flags?.values?.[HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG]
+    ?? shellSeed?.flags?.values?.[HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG]
+    ?? flagSeed?.values?.[HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG];
+  const deferStartupExtras = typeof seededDeferStartupExtras === "boolean"
+    ? seededDeferStartupExtras
+    : batched
+      ? false
+      : await isFeatureEnabled(HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG, analyticsSession?.id ?? -1);
 
   const sidebarFirstPaint = batched ? batched.sidebarFirstPaint : analyticsSession ? true : false;
   const sidebarFlags = !analyticsSession || !sidebarFirstPaint ? null : batched ? [batched.keepAiChatClosed, batched.manualChat] : await Promise.all([
