@@ -4,6 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 const { JSDOM } = require("jsdom");
 const ts = require("typescript");
+const { loadSource } = require("./helpers/loadModule.cjs");
 const { load } = require("./helpers/create-view-context.cjs");
 const { loadSharedRoute } = require("./helpers/groupb-route.cjs");
 const { stubFlags } = require("./helpers/flags.cjs");
@@ -52,8 +53,7 @@ function initializer(name) {
   return result.getText(writerSource);
 }
 function evaluate(expression, context) {
-  const compiled = ts.transpileModule(`return (${expression});`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-  return new Function(...Object.keys(context), compiled)(...Object.values(context));
+  return loadSource(`module.exports = (${expression});`, {}, { globals: context });
 }
 function composer() {
   const creates = [], writes = [];

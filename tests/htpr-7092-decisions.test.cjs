@@ -1,30 +1,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
-const Module = require("node:module");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 
 function loadTsModule(relativePath, stubs = {}) {
-  const filename = path.join(root, relativePath);
-  const javascript = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-  }).outputText;
-  const loaded = new Module(filename);
-  loaded.filename = filename;
-  loaded.require = (request) => {
-    if (stubs[request]) return stubs[request];
-    if (request.startsWith("@/")) {
-      const base = path.join("src", request.slice(2));
-      return loadTsModule(fs.existsSync(path.join(root, `${base}.ts`)) ? `${base}.ts` : `${base}/index.ts`);
-    }
-    return require(request);
-  };
-  loaded._compile(javascript, filename);
-  return loaded.exports;
+  return loadModule(relativePath, stubs, { cache: new Map() });
 }
 
 const FLAG = "htpr-7092-decisions";
