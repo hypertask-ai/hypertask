@@ -59,7 +59,7 @@ let removeSubscriptionWatchdog: (() => void) | null = null;
 let removeChannelRestore: (() => void) | null = null;
 let removeAgentMarkerTrap: (() => void) | null = null;
 let connectionGeneration = 0;
-const channelSubscribers = new Map<string, Set<RealtimeChannelSubscriber>>();
+const channelSubscribers: Record<string, RealtimeChannelSubscriber[]> = Object.create(null);
 
 function bindSubscriber(name: string, subscriber: RealtimeChannelSubscriber, client: RealtimeClient): void {
   for (const [event, listener] of subscriber.events) subscriber.channel?.unbind(event, listener);
@@ -71,16 +71,15 @@ function bindSubscriber(name: string, subscriber: RealtimeChannelSubscriber, cli
 
 export function restoreRealtimeChannels(client: RealtimeClient | null): void {
   if (!client) return;
-  for (const [name, group] of channelSubscribers) {
+  for (const [name, group] of Object.entries(channelSubscribers)) {
     for (const subscriber of group) bindSubscriber(name, subscriber, client);
   }
 }
 
 export function retainRealtimeChannel(client: RealtimeClient, name: string) {
   const subscriber: RealtimeChannelSubscriber = { events: [], channel: null, client };
-  const group = channelSubscribers.get(name) ?? new Set<RealtimeChannelSubscriber>();
-  channelSubscribers.set(name, group);
-  group.add(subscriber);
+  const group = channelSubscribers[name] ?? (channelSubscribers[name] = []);
+  group.push(subscriber);
   bindSubscriber(name, subscriber, client);
   return {
     bind(event: string, listener: RealtimeChannelListener) {
@@ -91,11 +90,13 @@ export function retainRealtimeChannel(client: RealtimeClient, name: string) {
       return subscriber.channel?.subscribed === true;
     },
     release() {
-      if (!group.delete(subscriber)) return;
+      const idx = group.indexOf(subscriber);
+      if (idx === -1) return;
+      group.splice(idx, 1);
       for (const [event, listener] of subscriber.events) subscriber.channel?.unbind(event, listener);
       subscriber.channel = null;
-      if (group.size > 0) return;
-      channelSubscribers.delete(name);
+      if (group.length > 0) return;
+      Reflect.deleteProperty(channelSubscribers, name);
       if (client.allChannels().some((channel) => channel.name === name)) client.unsubscribe(name);
       releaseRealtimeClientIfIdle(client);
     },
@@ -524,7 +525,7 @@ export async function connectRealtimeClient(): Promise<RealtimeClient | null> {
           pageTarget: window,
           restoreChannels: () => {
             restoreRealtimeChannels(realtimeClient);
-            return channelSubscribers.size > 0;
+            return Object.keys(channelSubscribers).length > 0;
           },
         });
         removeSubscriptionWatchdog?.();
