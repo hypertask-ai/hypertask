@@ -272,7 +272,7 @@ export async function getOwnerBoardAccessNotifications(principal: Pick<SessionUs
 
 export async function cleanupBoardAccessRequests(now = new Date()) {
   return boardAccessTransaction(async (db) => {
-    const expiringFirst = await isFeatureEnabled(HTPR_10397_SECONDARY_STATE_MACHINES_FLAG, FEATURE_FLAG_OWNER_USER_ID, db).catch(() => false);
+    const expiringFirst = await isFeatureEnabled(HTPR_10397_SECONDARY_STATE_MACHINES_FLAG, FEATURE_FLAG_OWNER_USER_ID, db);
     const rows = await db.agentBoardAccessRequest.findMany({ where: { status: "pending" },
       orderBy: expiringFirst ? [{ expiresAt: "asc" }, { id: "asc" }] : { createdAt: "asc" }, take: 100 });
     for (const candidate of rows) {

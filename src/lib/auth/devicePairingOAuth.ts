@@ -45,7 +45,7 @@ export async function approveOAuthDevicePairing(input: {
   try {
     await approveDevicePairing(input.ownerId, input.browserSecret, flow.id);
   } catch (error) {
-    if (changed.count === 1 && await isFeatureEnabled(HTPR_10397_SECONDARY_STATE_MACHINES_FLAG, input.ownerId).catch(() => false)) {
+    if (changed.count === 1 && await isFeatureEnabled(HTPR_10397_SECONDARY_STATE_MACHINES_FLAG, input.ownerId)) {
       await prisma.devicePairing.updateMany({
         where: { id: flow.id, state: "CLAIMED", challenge: input.challenge },
         data: { state: "PENDING", challenge: null, oauthClientId: null, oauthRedirectUri: null },
