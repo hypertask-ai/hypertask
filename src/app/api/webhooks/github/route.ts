@@ -181,7 +181,6 @@ async function moveTaskForPullRequest(
     stripe_customer_id: "",
     joinedAt: new Date(),
     UserSettingId: "",
-    UserSetting: {} as any,
   };
   const moveResult = await updateTaskSingle(
     {
