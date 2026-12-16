@@ -110,14 +110,14 @@ const stubs = {
       set: async () => "OK",
     }),
   },
-  "@/lib/googleCalendar/oauth": {
+  "./oauth": {
     getGoogleCalendarOAuthConfig: () => ({}),
     GoogleOAuthRequestError: class extends Error {},
     refreshGoogleCalendarToken: async () => {
       throw new Error("unexpected refresh");
     },
   },
-  "@/lib/googleCalendar/client": {
+  "./client": {
     createGoogleCalendar: async () => ({ id: "calendar", summary: "Hypertask" }),
     deleteGoogleCalendarEvent: async (_calendarId, _token, eventId) => {
       deletedEvents.push(eventId);
