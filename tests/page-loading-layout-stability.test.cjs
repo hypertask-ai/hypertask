@@ -102,7 +102,6 @@ test("empty inbox split titles reserve the loaded 32px row and remain hidden on 
     "@/hooks/Inbox/useInboxZeroStyling": { useInboxZeroStyling: () => ({ classes: {} }) },
     "lucide-react": { Circle: noop },
     "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability": { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG: "htpr-9830-tabular-chrome-stability" },
   });
   for (const contentGap of [false, true]) {
     const empty = new JSDOM(renderToString(React.createElement(SplitTitles, { contentGap }))).window.document;
@@ -480,7 +479,6 @@ function threadRender({ hydrated, mobile = false, measured = false, comments = f
     useFlag: () => true,
 
     HTPR_6899_STABLE_LAYOUT_FLAG: "stable",
-    HTPR_9830_TABULAR_CHROME_STABILITY_FLAG: "htpr-9830-tabular-chrome-stability",
     useThreadSettled: () => ({ settled: true, slotRef: () => {} }),
     SettledComposerSlot: ({ children }) => children,
     useTaskContext: () => ({

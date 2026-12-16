@@ -7,7 +7,7 @@
 - `rounded-theme` With `htpr-7328-rounded-theme` on, desktop Appearance and Ctrl+K include Material (follows device). It follows the device light or dark setting. The phone list hides it even when the flag is on. Off removes the choice, and a saved Material preference resolves to the system theme.
 - `appearance-heading-once` Desktop Appearance shows the word Appearance once, at the top of the page, and not again on the card above the theme list. Phone still shows it on the card (`htpr-7870-appearance-heading-once` retired; always on).
 - `amoled-toggle` A settings switch that is on uses the AMOLED primary, hsl(222 9% 46%), instead of green. The custom fields switch in `src/components/Modals/CustomField/ManageCustomFieldsModal.tsx` matches the settings switches. The off position and every other theme stay unchanged.
-- `steady-chrome` With `htpr-9830-tabular-chrome-stability` on, task row times, tab and split counts, phone board counts and AI chat times use same-width digits. `src/app/archived` reserves four digits for each archive tab count. `src/components/AI_CHAT` keeps the phone composer action row 44px tall while its controls load. `src/components/Common` gives the 52px chat attachment thumbnail fixed `width` and `height` and uses same-width digits in task rows and My Tasks tab counts. `src/components/notifications` uses same-width digits in inbox split counts. `src/components/Global` gives phone board picker counts a two-digit width so 9 to 10 does not shift the row. `src/components/PageComponents` reserves the ticket reactions row so the sub-task row and composer stay put. Off restores the current layout.
+- `steady-chrome` Task row times, tab and split counts, phone board counts and AI chat times use same-width digits. `src/app/archived` reserves four digits for each archive tab count. `src/components/AI_CHAT` keeps the phone composer action row 44px tall while its controls load. `src/components/Common` gives the 52px chat attachment thumbnail fixed `width` and `height` and uses same-width digits in task rows and My Tasks tab counts. `src/components/notifications` uses same-width digits in inbox split counts. `src/components/Global` gives phone board picker counts a two-digit width so 9 to 10 does not shift the row. `src/components/PageComponents` reserves the ticket reactions row so the sub-task row and composer stay put.
 
 ## How to get to it (user POV)
 
@@ -31,7 +31,7 @@
 8. On `/settings`, confirm the page title is Settings and the open section is General. Choose Appearance. On desktop, with `htpr-7328-rounded-theme` on, Material (follows device) is in the list and in Ctrl+K. At 390x844 it is absent. Do not need a new theme to prove the row exists; selecting it is the behavior check and must be restored afterward.
 9. Desktop Appearance shows the word Appearance once at the top; at 390x844 the card above the list still says Appearance (`htpr-7870-appearance-heading-once` retired; always on).
 10. In AMOLED, turn on an existing settings switch only if one is already on, or read a switch that is already on. The on track is the inner span of the switch: `[role=switch][aria-checked=true] > span`. The on track uses hsl(222 9% 46%), which computes to `rgb(107, 113, 128)`. The custom fields switch in `src/components/Modals/CustomField/ManageCustomFieldsModal.tsx` uses the same on track colour. Porcelain, Graphite, and Dia keep the green on track. Restore the theme cookie when finished.
-11. With `htpr-9830-tabular-chrome-stability` on, probe an inbox split count and a task row time for `font-variant-numeric: tabular-nums`. On a slow network at 390x844, load `/chat`, `/archived` and a ticket with reactions: the composer, the archive tabs and the sub-task row do not move once painted.
+11. Probe an inbox split count and a task row time for `font-variant-numeric: tabular-nums`. On a slow network at 390x844, load `/chat`, `/archived` and a ticket with reactions: the composer, the archive tabs and the sub-task row do not move once painted.
 
 Live modes: `htpr-8054-graphite-2` OWNER_AND_QA (hidden in isolated preview / plain accounts),
 `htpr-7870-appearance-heading-once` retired (always on),
@@ -85,7 +85,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 - Desktop Appearance still shows Appearance on the card above the theme list (`htpr-7870-appearance-heading-once` retired; always on).
 - Clicking `Graphite 2` in isolated preview or on a plain account fails because `htpr-8054-graphite-2` is `OWNER_AND_QA` and hides that option.
 - An AMOLED settings switch or the custom fields switch that is on does not take the AMOLED primary.
-- A count or time still changes width while `htpr-9830-tabular-chrome-stability` is on, or the archive tabs, phone chat composer or ticket sub-task row jump while loading.
+- A count or time still changes width, or the archive tabs, phone chat composer or ticket sub-task row jump while loading.
 
 ### What proof to collect
 

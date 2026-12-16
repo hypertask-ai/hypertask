@@ -17,10 +17,24 @@ const getTrashByProjectId = async ({ projectId, userId }: { projectId: number; u
                 where: {
                     deletedAt: { not: null },
                 },
-                include: {
+                select: {
+                    id: true,
+                    title: true,
+                    ticketNumber: true,
+                    dueDate: true,
+                    permanentlyDeleteAt: true,
+                    deletedAt: true,
+                    status: true,
+                    projectId: true,
                     priority: true,
                     estimate: true,
-                    user: true
+                    user: {
+                        select: {
+                            id: true,
+                            displayName: true,
+                            email: true,
+                        },
+                    },
                 },
                 orderBy: {
                     deletedAt: "desc",

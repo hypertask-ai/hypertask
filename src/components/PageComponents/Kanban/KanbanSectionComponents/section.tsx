@@ -8,7 +8,6 @@ import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, us
 import { rememberLoadedModule } from "@/lib/boardStartup/loadedModule";
 import { useFlag } from "@/hooks/useFlag";
 import { useHydrated } from "@/hooks/General/useHydrated";
-import { HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9829-board-mobile-layout-stability";
 import { getActiveSubtaskSettingFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
 import { estimatedTaskCardHeight, fittedTaskCardHeight } from "@/lib/boardStartup/taskCardHeight";
 import { useCardParts } from "@/hooks/General/useCardParts";
@@ -73,8 +72,7 @@ const TaskSkeleton = ({ provided, minHeight }: { provided?: DraggableProvided; m
 };
 
 const LoadingTaskSkeleton = () => {
-  const stableHeight = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG);
-  return <TaskSkeleton minHeight={stableHeight ? estimatedTaskCardHeight() : undefined} />;
+  return <TaskSkeleton minHeight={estimatedTaskCardHeight()} />;
 };
 
 export const Section = ({
@@ -135,7 +133,6 @@ export const Section = ({
   const TaskRenderer = seeded ? SeededTask : loadedTask?.default ?? Task;
   const currentProject = project;
   const workLimits = useFlag(HTPR_7975_COLUMN_WORK_LIMITS_FLAG);
-  const stableCardHeight = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG);
   const knownCardParts = useCardParts();
   const cardParts = knownCardParts ?? EMPTY_CARD_PARTS;
   const activeItem = useRecoilValue(activeItemAtom);

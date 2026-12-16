@@ -4,8 +4,6 @@ import type { ReactNode } from "react";
 import { useInboxZeroStyling } from "@/hooks/Inbox/useInboxZeroStyling";
 import type { InboxTabMeta } from "@/utils/helperFunctions/helperFunctions";
 import { Circle } from "lucide-react";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability";
 
 type SplitTitleTab = Pick<
   InboxTabMeta,
@@ -28,7 +26,6 @@ const SplitTitle = ({
   trailingAction?: ReactNode;
 }) => {
   const { classes } = useInboxZeroStyling();
-  const tabularCount = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
 
   const showUnreadDot = showUnseenIndicator && !tab.hasUnseen;
 
@@ -56,7 +53,7 @@ const SplitTitle = ({
 
           {tab.length > 0 && (
             <p
-              className={`font-normal footer_tags text-micro ${classes.textSecondary}${tabularCount ? " tabular-nums" : ""}`}
+              className={`font-normal footer_tags text-micro ${classes.textSecondary}${" tabular-nums"}`}
             >
               {tab.length}
             </p>
