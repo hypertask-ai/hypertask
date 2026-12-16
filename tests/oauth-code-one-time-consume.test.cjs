@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const crypto = require('node:crypto')
 const path = require('node:path')
 const { NextRequest } = require('next/server')
+const { stubFlags } = require('./helpers/flags.cjs')
 
 const root = path.resolve(__dirname, '..')
 process.env.JWT_SECRET = 'oauth-code-race-test-secret-32-characters'
@@ -171,6 +172,7 @@ stubModule('src/lib/prisma.ts', {
   },
 })
 
+stubModule('src/lib/flags.ts', stubFlags({ 'htpr-10376-lock-agent-oauth-scope': false }))
 stubModule('src/lib/mcp/auth.ts', {
   createOAuthToken: (...args) => {
     calls.mintAttempts.push(args)

@@ -12,6 +12,8 @@ export type AgentLifecycleRow = {
   runtimeType: string
   mcpTokenHash: string | null
   mcpTokenJti: string | null
+  credentialTeamId: string | null
+  credentialTeamAccessBinding: string | null
 }
 
 export const LIFECYCLE_SELECT = {
@@ -23,6 +25,8 @@ export const LIFECYCLE_SELECT = {
   runtimeType: true,
   mcpTokenHash: true,
   mcpTokenJti: true,
+  credentialTeamId: true,
+  credentialTeamAccessBinding: true,
 } as const
 
 const isRecordNotFoundError = (error: unknown) =>
@@ -74,11 +78,13 @@ export type AgentLifecycleDeps = {
     mcpTokenHash: string | null
     mcpTokenJti: string | null
   }
+  resolveTeamScope?: (userId: UserId, agent: { credentialTeamId: string | null; credentialTeamAccessBinding: string | null }) => Promise<AgentTokenTeamScope | null>
 }
 
 export type LaunchOwnedAgentResult =
   | { status: 'not_found' }
   | { status: 'owner_missing' }
+  | { status: 'invalid_team_grant' }
   | { status: 'runtime_invalidation_failed' }
   | {
       status: 'ok'
@@ -86,6 +92,25 @@ export type LaunchOwnedAgentResult =
       token: string | null
       alreadyRunning: boolean
     }
+
+async function resolveEffectiveTeamScope(
+  deps: AgentLifecycleDeps,
+  userId: UserId,
+  existing: Pick<AgentLifecycleRow, 'credentialTeamId' | 'credentialTeamAccessBinding'>,
+  tokenTeamScope?: AgentTokenTeamScope
+): Promise<AgentTokenTeamScope | null> {
+  if (Boolean(existing.credentialTeamId) !== Boolean(existing.credentialTeamAccessBinding)) throw new Error('Invalid agent credential team binding')
+  if (tokenTeamScope) {
+    if (existing.credentialTeamId !== null && existing.credentialTeamId !== tokenTeamScope.teamId) throw new Error('Agent credential team grant does not match management scope')
+    return tokenTeamScope
+  }
+  if (existing.credentialTeamId === null && existing.credentialTeamAccessBinding === null) return null
+  const resolved = deps.resolveTeamScope
+    ? await deps.resolveTeamScope(userId, existing)
+    : await (await import('@/lib/auth/agentTeamScope')).resolveAgentTeamScope(userId, existing)
+  if (!resolved) throw new Error('Agent credential team grant is no longer valid')
+  return resolved
+}
 
 export async function launchOwnedAgent(
   database: AgentLifecycleDatabase,
@@ -100,6 +125,18 @@ export async function launchOwnedAgent(
 
   if (existing.revokedAt === null) {
     return { status: 'ok', agent: existing, token: null, alreadyRunning: true }
+  }
+
+  let effectiveTeamScope: AgentTokenTeamScope | null
+  try {
+    effectiveTeamScope = await resolveEffectiveTeamScope(
+      deps,
+      userId,
+      existing,
+      tokenTeamScope
+    )
+  } catch {
+    return { status: 'invalid_team_grant' }
   }
 
   try {
@@ -120,7 +157,7 @@ export async function launchOwnedAgent(
       userId,
       owner.email,
       existing.id,
-      tokenTeamScope
+      effectiveTeamScope ?? undefined
     )
   }
 
@@ -135,8 +172,8 @@ export async function launchOwnedAgent(
       revokedAt: null,
       ...deps.credentialFields(issuedCredential),
       mcpTokenExpiresAt: null,
-      credentialTeamId: tokenTeamScope?.teamId ?? null,
-      credentialTeamAccessBinding: tokenTeamScope?.accessBinding ?? null,
+      credentialTeamId: effectiveTeamScope?.teamId ?? null,
+      credentialTeamAccessBinding: effectiveTeamScope?.accessBinding ?? null,
       runtimeGeneration: { increment: 1 },
     },
   })
