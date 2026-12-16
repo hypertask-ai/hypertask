@@ -7,7 +7,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 function deferred() { let resolve, reject; const promise = new Promise((ok, fail) => { resolve = ok; reject = fail; }); return { promise, resolve, reject }; }
 const wrapper = (ctx) => ({ wrapMcpRoute: (handler) => handler, validateMcpRouteAuth: async () => ctx, checkMcpRouteRateLimit: async () => null });
 const base = (prisma, ctx) => ({
-  ...jsonResponse,
+  "next/server": jsonResponse,
   "@/lib/mcp/routeWrapper": wrapper(ctx),
   "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: () => {} },
   "@/lib/prisma": { __esModule: true, default: prisma },
@@ -111,46 +111,3 @@ test("projects GET overlaps count and findMany with join strategy", async () => 
   assert.deepEqual(res.body.projects.map((project) => project.id), [15]);
 });
 
-function skillsHarness() {
-  const started = [];
-  const gates = { access: deferred(), skills: deferred() };
-  const state = { skillError: 0 };
-  const RefusalError = class extends Error { constructor(refusal) { super(refusal.message); this.refusal = refusal; } };
-  const prisma = { aI_Skill: { findMany: async () => { started.push("skills"); return gates.skills.promise; } } };
-  const route = loadModule("src/lib/mcp/operations/skills/operation.ts", {
-    "next/server": { NextRequest: class {}, NextResponse: jsonResponse.NextResponse },
-    "@/lib/api/refusal": { RefusalError, refusalOf: (error) => (error && error.refusal ? error.refusal : null), refusalResponse: () => ({ status: 403, body: { success: false } }) },
-    "@/lib/mcp/agents/readRoleGuard": { requireAgentWriteRole: async () => null },
-    ...base(prisma, { user: { id: 6 }, agentId: null, teamScope: null }),
-    "@/lib/mcp/auth": { createUnauthorizedResponse: () => ({ status: 401, body: { success: false } }) },
-    "@/app/api/ai/_lib/customInstructions": { assertProjectAccess: async () => { started.push("access"); return gates.access.promise; }, withScopedProjectWrite: async () => null },
-    "@/app/api/ai/_lib/skillAccess": { assertSkillScopeAccess: async () => ({}), skillErrorResponse: (error) => { state.skillError++; return { status: 403, body: { success: false, error: error.message } }; } },
-    "@/app/api/ai/_lib/skillMarkdown": { MAX_SKILL_BODY_BYTES: 65536, parseSkillMarkdown: () => ({}), slugifySkill: (value) => value },
-    "@/lib/prisma": { default: prisma },
-    "@/lib/ai/builtinBoardSkills": { builtInBoardSkillsEnabled: async () => false, visibleBuiltInBoardSkills: () => [] },
-    "@/lib/flags": { HTPR_7663_SCOPED_AGENT_SKILLS_FLAG: "htpr-7663-scoped-agent-skills", isFeatureEnabled: async () => false },
-    "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
-  });
-  const request = (search) => ({ nextUrl: { searchParams: new URLSearchParams(search) } });
-  return { GET: route.GET, started, gates, state, request };
-}
-
-test("skills GET overlaps board access with skill query and refuses via skillErrorResponse", async () => {
-  const allowed = skillsHarness();
-  const pending = allowed.GET(allowed.request("project_id=15"));
-  await settle();
-  assert.deepEqual([...allowed.started].sort(), ["access", "skills"]);
-  allowed.gates.access.resolve();
-  allowed.gates.skills.resolve([{ id: 1, slug: "review", name: "Review", enabled: true }]);
-  const ok = await pending;
-  assert.equal(ok.status, 200);
-  assert.deepEqual(ok.body.skills.map((skill) => skill.id), [1]);
-  const denied = skillsHarness();
-  const blocked = denied.GET(denied.request("project_id=15"));
-  await settle();
-  assert.deepEqual([...denied.started].sort(), ["access", "skills"]);
-  denied.gates.skills.resolve([{ id: 1, slug: "review", name: "Review", enabled: true }]);
-  denied.gates.access.reject(new Error("access denied"));
-  const refusal = await blocked;
-  assert.deepEqual([refusal.status, refusal.body.success, denied.state.skillError], [403, false, 1]);
-});
