@@ -117,8 +117,9 @@ const getBoardTasks = async (
         attachAgentStatus(tasks, Date.now(), { userId, projectId }),
       ]);
       const waitingById = new Map(waitingRows.map((row) => {
-        const fields: WaitingAgentFields = { waitingOnUser: row.waitingOnUser };
-        const extra = row as typeof row & WaitingAgentFields;
+        const fields: Partial<WaitingAgentFields> = {};
+        const extra = row as typeof row & Partial<WaitingAgentFields>;
+        if (Object.hasOwn(row, "waitingOnUser")) fields.waitingOnUser = extra.waitingOnUser;
         if (Object.hasOwn(row, "waitingOnAgent")) fields.waitingOnAgent = extra.waitingOnAgent;
         if (Object.hasOwn(row, "waitingOnAgentId")) fields.waitingOnAgentId = extra.waitingOnAgentId;
         return [row.id, fields] as const;

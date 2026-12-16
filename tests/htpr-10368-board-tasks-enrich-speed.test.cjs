@@ -98,7 +98,7 @@ test("getBoardTasks parallel merge preserves redacted and visible waiting agents
     "@/utils/controllers/tasks/attachAgentStatus": {
       attachAgentStatus: async (tasks) => tasks.map((task) => ({ ...task, agentStatus: null })),
     },
-  });
+  }).default;
 
   const result = await getBoardTasks(15, 6, 6);
 
