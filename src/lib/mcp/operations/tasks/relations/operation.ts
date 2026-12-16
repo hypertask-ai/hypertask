@@ -9,6 +9,11 @@ import prisma from '@/lib/prisma'
 import { buildMcpTaskUrl } from '@/lib/mcp/boards/links'
 import { normalizeTaskRelationType } from '@/lib/mcp/tasks/relationType'
 import {
+  isBlockingRelationType,
+  sameBlockingEdge,
+  wouldCreateBlockingCycle,
+} from '@/lib/tasks/blockingRelationCycle'
+import {
   findTaskByIdentifier,
   taskIdentifierErrorResponse,
   validateTaskIdentifier,
@@ -170,27 +175,71 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const persist = (db: typeof prisma | Prisma.TransactionClient) => db.taskRelations.upsert({
-      where: {
-        sourceTaskId_targetTaskId: {
-          sourceTaskId: sourceTask.id,
-          targetTaskId: targetTask.id,
-        },
-      },
-      create: {
+    const persist = async (db: typeof prisma | Prisma.TransactionClient) => {
+      const candidate = {
         sourceTaskId: sourceTask.id,
         targetTaskId: targetTask.id,
         relationType,
-      },
-      update: { relationType },
-      select: {
+      }
+      if (await wouldCreateBlockingCycle(db, candidate)) return { cycle: true as const }
+      const relationSelect = {
         id: true,
         sourceTaskId: true,
         targetTaskId: true,
         relationType: true,
-      },
-    })
-    const relation = ctx.teamScope == null ? await persist(prisma) : await prisma.$transaction(async tx => {
+      } as const
+      const pairRows = isBlockingRelationType(relationType)
+        ? await db.taskRelations.findMany({
+            where: {
+              OR: [
+                { sourceTaskId: sourceTask.id, targetTaskId: targetTask.id },
+                { sourceTaskId: targetTask.id, targetTaskId: sourceTask.id },
+              ],
+            },
+            select: relationSelect,
+          })
+        : []
+      const hasExactRow = pairRows.some(
+        (row) => row.sourceTaskId === sourceTask.id && row.targetTaskId === targetTask.id,
+      )
+      const reverseEquivalent = hasExactRow
+        ? undefined
+        : pairRows.find(
+            (row) =>
+              row.sourceTaskId === targetTask.id &&
+              row.targetTaskId === sourceTask.id &&
+              sameBlockingEdge(row, candidate),
+          )
+      if (reverseEquivalent) {
+        const relation = await db.taskRelations.update({
+          where: { id: reverseEquivalent.id },
+          data: {
+            sourceTaskId: sourceTask.id,
+            targetTaskId: targetTask.id,
+            relationType,
+          },
+          select: relationSelect,
+        })
+        return { relation }
+      }
+      const relation = await db.taskRelations.upsert({
+        where: {
+          sourceTaskId_targetTaskId: {
+            sourceTaskId: sourceTask.id,
+            targetTaskId: targetTask.id,
+          },
+        },
+        create: {
+          sourceTaskId: sourceTask.id,
+          targetTaskId: targetTask.id,
+          relationType,
+        },
+        update: { relationType },
+        select: relationSelect,
+      })
+      return { relation }
+    }
+    const result = ctx.teamScope == null ? await persist(prisma) : await prisma.$transaction(async tx => {
       for (const id of [sourceTask.id, targetTask.id].sort((a, b) => a - b)) {
         await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${id} FOR UPDATE`
       }
@@ -198,11 +247,14 @@ export async function POST(request: NextRequest) {
         id: { in: [sourceTask.id, targetTask.id] },
         project: getProjectWhere(ctx.user.id, ctx.agentId, ctx.teamScope),
       } })
-      return allowed === 2 ? persist(tx) : null
+      return allowed === 2 ? persist(tx) : { notFound: true as const }
     })
-    if (!relation) return NextResponse.json({ success: false, error: 'Task not found or access denied' }, { status: 404 })
+    if ('cycle' in result) return validationError('Blocking relation would create a dependency cycle')
+    if ('notFound' in result) {
+      return NextResponse.json({ success: false, error: 'Task not found or access denied' }, { status: 404 })
+    }
 
-    return NextResponse.json({ success: true, relation })
+    return NextResponse.json({ success: true, relation: result.relation })
   } catch (error) {
     const refusal = refusalOf(error)
     if (refusal) return refusalResponse(refusal)
