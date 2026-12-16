@@ -26,7 +26,6 @@ function opOf(model, op, select) {
 
 function harness() {
   const state = {
-    enabled: true,
     userId: WRONG,
     sessions: [],
     sessionRows: [],
@@ -38,7 +37,6 @@ function harness() {
     alias: null,
     liveSlug: null,
     taskExists: true,
-    flagChecks: [],
     rateLimitThrows: false,
     sessionLookupThrows: false,
     ticketLookupThrows: false,
@@ -159,16 +157,6 @@ function harness() {
     },
     "@/lib/auth/serverUser": {
       getServerCookieUser: async () => (state.userId == null ? null : { id: state.userId }),
-    },
-    "@/lib/flags": {
-      isFeatureEnabled: async (flag, userId) => {
-        state.flagChecks.push([flag, userId]);
-        if (flag === "htpr-9621-auto-switch-account") return state.enabled;
-        return false;
-      },
-    },
-    "@/lib/flags/definitions/htpr-9621-auto-switch-account": {
-      HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG: "htpr-9621-auto-switch-account",
     },
     "@/lib/flags/definitions/htpr-7339-agent-pulse-dot": {
       HTPR_7339_AGENT_PULSE_DOT_FLAG: "htpr-7339-agent-pulse-dot",
@@ -546,25 +534,7 @@ test("several accounts that can open the ticket show the switcher and name none 
   }
 });
 
-test("the flag off leaves the block page without checking other accounts", async () => {
-  const app = harness();
-  try {
-    app.state.enabled = false;
-    app.state.sessions = [
-      { user: { id: OWNER }, session: { token: OWNER_TOKEN } },
-    ];
-    const response = await app.route(request(ticketBody));
-    assert.deepEqual(await response.json(), { action: "stay" });
-    assert.deepEqual(app.state.flagChecks, [["htpr-9621-auto-switch-account", WRONG]]);
-    assert.equal(app.state.listed, 0);
-    assert.equal(app.state.lookups.length, 0);
-    assert.deepEqual(app.state.activated, []);
-  } finally {
-    app.restore();
-  }
-});
-
-test("the flag provider asks only while that flag is on", () => {
+test("the providers always mount the switch slot and the probe stays behind its gate", () => {
   const stateRoot = fs.readFileSync("src/lib/state.tsx", "utf8");
   const slot = fs.readFileSync("src/lib/auth/ticketAccountSwitchSlot.tsx", "utf8");
   const providers = fs.readFileSync("src/utils/Providers.tsx", "utf8");
@@ -578,15 +548,11 @@ test("the flag provider asks only while that flag is on", () => {
   assert.equal(slot.includes("syncSwitchedAccountTabs(userId"), true);
 });
 
-test("with the flag off neither the slot nor the tab sync runs", () => {
-  const key = load("src/lib/flags/definitions/htpr-9621-auto-switch-account.ts").HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG;
+test("the retired flag always lets the slot run the probe and tab sync", () => {
   const { ticketAccountSwitchFlagOn } = load("src/lib/auth/ticketDetailLocator.ts");
-  const probe = fs.readFileSync("src/lib/auth/ticketAccountSwitchProbe.tsx", "utf8");
-  assert.equal(ticketAccountSwitchFlagOn(undefined), false);
-  assert.equal(ticketAccountSwitchFlagOn({}), false);
-  assert.equal(ticketAccountSwitchFlagOn({ [key]: false }), false);
-  assert.equal(ticketAccountSwitchFlagOn({ "htpr-another-flag": true }), false);
-  assert.equal(ticketAccountSwitchFlagOn({ [key]: true }), true);
+  assert.equal(ticketAccountSwitchFlagOn(undefined), true);
+  assert.equal(ticketAccountSwitchFlagOn({}), true);
+  assert.equal(ticketAccountSwitchFlagOn({ "htpr-another-flag": false }), true);
 });
 
 test("a cross-origin post returns to the ticket without switching", async () => {
@@ -604,7 +570,6 @@ test("a cross-origin post returns to the ticket without switching", async () => 
     assert.equal(page.status, 303);
     assert.equal(locationPath(page), "/detail/project-15/9621");
     assert.equal(cookieHeader(page).includes("ticket-account-switched=1"), false);
-    assert.deepEqual(app.state.flagChecks, []);
     assert.equal(app.state.listed, 0);
     assert.deepEqual(app.state.lookups, []);
     assert.deepEqual(app.state.activated, []);

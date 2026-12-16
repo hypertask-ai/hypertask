@@ -13,10 +13,6 @@ function setup({ user = { id: 985, email: "member@example.com" }, project = { id
       useSetRecoilState: atom => { assert.equal(atom, "switcher"); return value => calls.switcher.push(value); },
       useRecoilState: atom => { assert.equal(atom, "manager"); return [false, setBoardManager]; },
     },
-    "@/hooks/useFlag": { useFlag: key => {
-      assert.equal(key, "htpr-9621-auto-switch-account");
-      return false;
-    } },
     "@/utils/api/Homepage": { getFirstProject: async () => { calls.lookup++; return { data: project }; } },
     "@/hooks/MultiPages/HTC/useSignout": { useSignout: () => ({ handleHardReset: async () => { calls.signOut++; } }) },
     "next/head": { default: () => null },

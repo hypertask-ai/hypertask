@@ -1,4 +1,3 @@
-import { HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG } from "@/lib/flags/definitions/htpr-9621-auto-switch-account";
 
 export type TicketDetailLocator = {
   projectSlug: string;
@@ -105,7 +104,7 @@ export function signedInUserId(): number {
 }
 
 export function ticketAccountSwitchFlagOn(flags: Record<string, boolean> | undefined): boolean {
-  return flags?.[HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG] === true;
+  return true;
 }
 
 function accountLabelFromCookie(): string | null {
