@@ -14,6 +14,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   connectRealtimeClient,
   releaseRealtimeClientIfIdle,
+  retainRealtimeChannel,
 } from "@/lib/realtime/client";
 import {
   FEATURE_FLAGS_EVENT,
@@ -154,20 +155,15 @@ export function FeatureFlagProvider({
         setRealtimeConnected(false);
         return;
       }
-      const channelName = featureFlagsChannel();
-      const channel = client.subscribe(channelName);
+      const channel = retainRealtimeChannel(client, featureFlagsChannel());
       const realtimeUp = () => setRealtimeConnected(true);
       const realtimeDown = () => setRealtimeConnected(false);
       unsubscribe = () => {
-        channel.unbind(FEATURE_FLAGS_EVENT, refresh);
-        channel.unbind("pusher:subscription_succeeded", realtimeUp);
-        channel.unbind("pusher:subscription_error", realtimeDown);
         client.connection.unbind("connected", refresh);
         client.connection.unbind("disconnected", realtimeDown);
         client.connection.unbind("unavailable", realtimeDown);
         client.connection.unbind("failed", realtimeDown);
-        client.unsubscribe(channelName);
-        releaseRealtimeClientIfIdle(client);
+        channel.release();
       };
       channel.bind(FEATURE_FLAGS_EVENT, refresh);
       channel.bind("pusher:subscription_succeeded", realtimeUp);
