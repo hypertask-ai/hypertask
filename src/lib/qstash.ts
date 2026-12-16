@@ -103,8 +103,17 @@ export function withQstashSignature(handler: NextApiHandler): NextApiHandler {
 
 const msgIdKey = (path: string, jobId: string) => `qstash:msgid:${path}:${jobId}`;
 const lockKey = (path: string, jobId: string) => `qstash:lock:${path}:${jobId}`;
+const versionKey = (path: string, jobId: string) => `qstash:version:${path}:${jobId}`;
 const MSGID_TTL_SECONDS = 60 * 60 * 24 * 8;
 const SCHEDULE_LOCK_TTL_SECONDS = 10;
+const SCHEDULE_LOCK_WAIT_MS = 5000;
+const SCHEDULE_LOCK_RETRY_MS = 20;
+const RELEASE_LOCK_SCRIPT =
+  'if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("DEL", KEYS[1]) else return 0 end';
+const STORE_MESSAGE_SCRIPT =
+  'if redis.call("GET", KEYS[1]) == ARGV[1] then redis.call("SET", KEYS[2], ARGV[2], "EX", ARGV[3]) return 1 else return 0 end';
+
+type Redis = Awaited<ReturnType<typeof getRedis>>;
 
 export interface PublishOpts {
   path: string;
@@ -138,26 +147,101 @@ export async function publishJob(opts: PublishOpts) {
   });
 }
 
+async function nextJobVersion(redis: Redis, path: string, jobId: string) {
+  if (typeof redis.incr !== "function") return 0;
+  const key = versionKey(path, jobId);
+  const version = Number(await redis.incr(key));
+  if (typeof redis.expire === "function") await redis.expire(key, MSGID_TTL_SECONDS);
+  return version;
+}
+
+async function currentJobVersion(redis: Redis, path: string, jobId: string) {
+  if (typeof redis.get !== "function") return 0;
+  const value = await redis.get(versionKey(path, jobId));
+  return value ? Number(value) : 0;
+}
+
+async function acquireJobLock(redis: Redis, lock: string, token: string) {
+  if (typeof redis.set !== "function") return false;
+  const deadline = Date.now() + SCHEDULE_LOCK_WAIT_MS;
+  for (;;) {
+    if ((await redis.set(lock, token, "EX", SCHEDULE_LOCK_TTL_SECONDS, "NX")) === "OK") return true;
+    if (Date.now() >= deadline) {
+      throw new Error(`Timed out waiting for QStash job lock: ${lock}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, SCHEDULE_LOCK_RETRY_MS));
+  }
+}
+
+async function releaseJobLock(redis: Redis, lock: string, token: string) {
+  try {
+    if (typeof redis.eval === "function") {
+      await redis.eval(RELEASE_LOCK_SCRIPT, 1, lock, token);
+      return;
+    }
+    if ((await redis.get(lock)) === token) await redis.del(lock);
+  } catch {
+  }
+}
+
+async function cancelMessage(messageId: string) {
+  try {
+    await getQstashClient().messages.cancel([messageId]);
+  } catch {
+  }
+}
+
+async function cancelTrackedMessage(redis: Redis, jobId: string, path: string) {
+  const key = msgIdKey(path, jobId);
+  const messageId = await redis.get(key);
+  if (!messageId) return;
+  await cancelMessage(messageId);
+  await redis.del(key);
+}
+
+async function storeMessageId(redis: Redis, path: string, jobId: string, version: number, messageId: string) {
+  const key = msgIdKey(path, jobId);
+  if (version > 0 && typeof redis.eval === "function") {
+    const stored = await redis.eval(
+      STORE_MESSAGE_SCRIPT,
+      2,
+      versionKey(path, jobId),
+      key,
+      String(version),
+      messageId,
+      String(MSGID_TTL_SECONDS),
+    );
+    return Number(stored) === 1;
+  }
+  if (version > 0 && (await currentJobVersion(redis, path, jobId)) > version) return false;
+  await redis.set(key, messageId, "EX", MSGID_TTL_SECONDS);
+  return true;
+}
+
 export async function scheduleJobById(opts: PublishOpts & { jobId: string }) {
   if (premergeStubEnabled("queue")) return recordPremergeJob(opts);
   const redis = await getRedis();
+  const version = await nextJobVersion(redis, opts.path, opts.jobId);
   const lock = lockKey(opts.path, opts.jobId);
-  const gotLock = await redis.set(lock, "1", "EX", SCHEDULE_LOCK_TTL_SECONDS, "NX");
-  if (gotLock !== "OK") return undefined;
-
+  const token = randomUUID();
+  const locked = await acquireJobLock(redis, lock, token);
   try {
-    await cancelJobById(opts.jobId, opts.path);
+    if (version > 0 && (await currentJobVersion(redis, opts.path, opts.jobId)) > version) {
+      return undefined;
+    }
+    await cancelTrackedMessage(redis, opts.jobId, opts.path);
     const res = await publishJob(opts);
     const messageId = extractMessageId(res);
     if (messageId) {
-      await redis.set(msgIdKey(opts.path, opts.jobId), messageId, "EX", MSGID_TTL_SECONDS);
+      const stored = await storeMessageId(redis, opts.path, opts.jobId, version, messageId);
+      if (!stored) {
+        await cancelMessage(messageId);
+        return undefined;
+      }
     }
     return res;
   } finally {
-    try {
-      await redis.del(lock);
-    } catch {
-    }
+    if (locked) await releaseJobLock(redis, lock, token);
   }
 }
 
@@ -169,12 +253,13 @@ export async function cancelJobById(jobId: string, path: string): Promise<void> 
     return;
   }
   const redis = await getRedis();
-  const key = msgIdKey(path, jobId);
-  const messageId = await redis.get(key);
-  if (!messageId) return;
+  await nextJobVersion(redis, path, jobId);
+  const lock = lockKey(path, jobId);
+  const token = randomUUID();
+  const locked = await acquireJobLock(redis, lock, token);
   try {
-    await getQstashClient().messages.cancel([messageId]);
-  } catch {
+    await cancelTrackedMessage(redis, jobId, path);
+  } finally {
+    if (locked) await releaseJobLock(redis, lock, token);
   }
-  await redis.del(key);
 }

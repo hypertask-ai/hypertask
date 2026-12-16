@@ -1,6 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
+const HTPR_10388_BYOK_OPENAI_EMBEDDINGS_FLAG = "htpr-10388-byok-openai-embeddings";
 
 function comment(id, taskId, createdAt, text = "The launch was delayed by the supplier.") {
   return {
@@ -22,6 +24,10 @@ function searchFixture(rows, { hybrid = false, failHybrid = false } = {}) {
   const queries = [];
   const search = load("src/utils/controllers/turbopuffer/turbopufferHelper.ts", {
     "@/lib/prisma": { default: {} },
+    "@/lib/flags": {
+      HTPR_10388_BYOK_OPENAI_EMBEDDINGS_FLAG,
+      ...stubFlags({ [HTPR_10388_BYOK_OPENAI_EMBEDDINGS_FLAG]: true }),
+    },
     "@/app/api/ai/_lib/aiUsage": { logAiUsage: async () => {} },
     "@/lib/ai/spend/embeddingRoute": {
       embeddingSpendMode: async () => hybrid ? { mode: "customer-key", httpKey: "test-key" } : { mode: "keyword" },

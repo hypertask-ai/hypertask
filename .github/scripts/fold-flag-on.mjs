@@ -1,5 +1,7 @@
 const HOOKS_WITH_DEPS = new Set(["useEffect", "useLayoutEffect", "useMemo", "useCallback"]);
 const FLAG_HOOKS = ["useFlag", "useFlagReady", "useFlagLoaded"];
+const LOAD_HOOKS = ["useFlagReady", "useFlagLoaded"];
+const NO_CANDIDATES = Symbol("no candidates");
 const FLAG_HELPERS = [...FLAG_HOOKS, "isFeatureEnabled", "featureFlagCandidateUserIds"];
 const FLAG_MODULE = /^@\/lib\/flags(?:\/|$)/;
 const PURE_CALLS = new Set(["Number", "String", "Boolean", "parseInt", "Number.isFinite", "Number.isInteger", "Number.parseInt"]);
@@ -152,17 +154,25 @@ function pure(node, ts) {
 }
 
 export function foldFlagOnExtended(filePath, source, symbol, ts, key) {
+  return foldFlagExtended(filePath, source, symbol, ts, key, true);
+}
+
+export function foldFlagOffExtended(filePath, source, symbol, ts, key) {
+  return foldFlagExtended(filePath, source, symbol, ts, key, false);
+}
+
+function foldFlagExtended(filePath, source, symbol, ts, key, target) {
   if (!mentions(source, symbol) && !(key && mentions(source, key))) return source;
   let current = source;
   for (let pass = 0; pass < 5; pass += 1) {
-    const next = foldOnce(filePath, current, symbol, ts, key);
+    const next = foldOnce(filePath, current, symbol, ts, key, target);
     if (next === null || next === current) return next;
     current = next;
   }
   return current;
 }
 
-function foldOnce(filePath, source, symbol, ts, key) {
+function foldOnce(filePath, source, symbol, ts, key, target) {
   const file = parseSource(filePath, source, ts);
   if (!file) return null;
   const aliases = new Map(), declared = [], references = [], edits = [], objectMaps = new Map(), dropped = new Set(), paramReaders = new Map(), readers = new Set(), conditionals = new Map(), foldedConditionals = new Set();
@@ -228,7 +238,10 @@ function foldOnce(filePath, source, symbol, ts, key) {
     if (ts.isCallExpression(call) && ts.isPropertyAccessExpression(call.expression) && call.expression.name.text === "catch") call = strip(call.expression.expression, ts);
     return reads(call, ["isFeatureEnabled"]) || chainedLoader(call);
   };
-  const isAlias = (node) => ts.isIdentifier(node) && isReference(node, ts) && (aliases.get(node.text) ?? []).some((scope) => scope.pos <= node.pos && node.end <= scope.end);
+  const aliasValue = (node) => ts.isIdentifier(node) && isReference(node, ts)
+    ? (aliases.get(node.text) ?? []).find(({ scope }) => scope.pos <= node.pos && node.end <= scope.end)?.value
+    : undefined;
+  const isAlias = (node) => aliasValue(node) !== undefined;
   const finish = (text) => parseSource(filePath, text, ts) && !mentions(text, symbol) && !(key && mentions(text, key)) ? text : null;
   const lineEdit = (node) => {
     const span = statementSpan(source, node.getStart(file), node.getEnd());
@@ -256,27 +269,36 @@ function foldOnce(filePath, source, symbol, ts, key) {
   };
   const simple = (text) => /^[A-Za-z_$][\w$.]*$/.test(text);
   const negated = (text) => simple(text) ? `!${text}` : `!(${text})`;
-  const orValue = (entry, other) => entry.symbolFirst
-    ? `${simple(entry.condition.getText(file)) ? entry.condition.getText(file) : `(${entry.condition.getText(file)})`} || ${other}`
-    : `${negated(entry.condition.getText(file))} || ${other}`;
-  const hookFirst = (entry, hook) => {
+  const conditionText = (entry) => {
     const condition = entry.condition.getText(file);
-    return entry.symbolFirst
-      ? `${hook} || ${simple(condition) ? condition : `(${condition})`}`
-      : `${hook} || ${negated(condition)}`;
+    return simple(condition) ? condition : `(${condition})`;
+  };
+  const combineValue = (entry, other) => {
+    const condition = conditionText(entry), inverse = negated(entry.condition.getText(file));
+    return target
+      ? (entry.symbolFirst ? `${condition} || ${other}` : `${inverse} || ${other}`)
+      : (entry.symbolFirst ? `${inverse} && ${other}` : `${condition} && ${other}`);
+  };
+  const combineHook = (entry, hook, folded) => {
+    const condition = conditionText(entry), inverse = negated(entry.condition.getText(file));
+    return folded
+      ? (entry.symbolFirst ? `${hook} || ${condition}` : `${hook} || ${inverse}`)
+      : (entry.symbolFirst ? `${hook} && ${inverse}` : `${hook} && ${condition}`);
   };
   function base(node) {
     if (ts.isParenthesizedExpression(node)) return base(node.expression);
-    if (ts.isAwaitExpression(node)) return enabledPromise(node.expression) ? true : undefined;
+    if (ts.isAwaitExpression(node)) return enabledPromise(node.expression) ? target : undefined;
     if (ts.isCallExpression(node)) {
-      if (reads(node, [...FLAG_HOOKS, "enabled"])) return true;
+      if (reads(node, LOAD_HOOKS)) return true;
+      if (reads(node, ["useFlag", "enabled"])) return target;
       return isCall(node, "Boolean") && node.arguments.length === 1 ? base(node.arguments[0]) : undefined;
     }
-    return ts.isElementAccessExpression(node) && isSymbol(node.argumentExpression) ? true : undefined;
+    return ts.isElementAccessExpression(node) && isSymbol(node.argumentExpression) ? target : undefined;
   }
   function operand(node) {
     const inner = strip(node, ts);
-    if (inner.kind === ts.SyntaxKind.NullKeyword || (ts.isAwaitExpression(inner) && reads(strip(inner.expression, ts), ["featureFlagCandidateUserIds"]))) return null;
+    if (inner.kind === ts.SyntaxKind.NullKeyword) return null;
+    if (ts.isAwaitExpression(inner) && reads(strip(inner.expression, ts), ["featureFlagCandidateUserIds"])) return target ? null : NO_CANDIDATES;
     return value(node);
   }
   function value(node) {
@@ -293,15 +315,16 @@ function foldOnce(filePath, source, symbol, ts, key) {
       return node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ? left === right : left !== right;
     }
     if (isCall(node, "Boolean") && node.arguments.length === 1) return value(node.arguments[0]);
-    return ts.isIdentifier(node) ? (isAlias(node) ? true : undefined) : base(node);
+    return ts.isIdentifier(node) ? aliasValue(node) : base(node);
   }
   const collect = (node) => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && node.parent?.declarations?.length === 1 && ts.isVariableStatement(node.parent.parent)) {
       const statement = node.parent.parent, object = strip(node.initializer, ts);
       const conditional = conditionalOther(node.initializer);
       if (conditional && node.parent.flags & ts.NodeFlags.Const) conditionals.set(node.name.text, { ...conditional, statement });
-      if (base(node.initializer) === true) {
-        aliases.set(node.name.text, [...(aliases.get(node.name.text) ?? []), scopeOf(statement, ts)]);
+      const folded = base(node.initializer);
+      if (folded !== undefined) {
+        aliases.set(node.name.text, [...(aliases.get(node.name.text) ?? []), { scope: scopeOf(statement, ts), value: folded }]);
         declared.push(node.name); bindings.push({ statement, name: node.name.text });
       } else if (key && node.name.text === symbol && ts.isStringLiteralLike(node.initializer) && node.initializer.text === key &&
           ts.isSourceFile(statement.parent) && node.parent.flags & ts.NodeFlags.Const && !statement.modifiers?.length) bindings.push({ statement, name: node.name.text });
@@ -327,7 +350,7 @@ function foldOnce(filePath, source, symbol, ts, key) {
     if (!call || !ts.isCallExpression(call) || !isCall(call, "isFeatureEnabled") || call.arguments[0] !== found[0]) conditionals.delete(name);
   }
   const shadowed = new Set();
-  for (const [name, scopes] of aliases) for (const scope of scopes) {
+  for (const [name, entries] of aliases) for (const { scope } of entries) {
     const scan = (node) => {
       if (ts.isIdentifier(node) && node.text === name && !declared.includes(node) && node.parent.name === node && DECLARATIONS.some((guard) => ts[guard](node.parent)) && !isReference(node, ts)) shadowed.add(name);
       ts.forEachChild(node, scan);
@@ -336,7 +359,7 @@ function foldOnce(filePath, source, symbol, ts, key) {
   }
   for (const name of shadowed) aliases.delete(name);
   if (shadowed.size) bindings = bindings.filter((binding) => !shadowed.has(binding.name));
-  for (const [name, scopes] of aliases) for (const scope of scopes) {
+  for (const [name, entries] of aliases) for (const { scope } of entries) {
     const scan = (node) => {
       if (ts.isIdentifier(node) && node.text === name && !declared.includes(node)) {
         if (isReference(node, ts)) references.push(node);
@@ -388,7 +411,7 @@ function foldOnce(filePath, source, symbol, ts, key) {
     }
     const start = node.getStart(file), end = node.getEnd();
     const indent = source.slice(source.lastIndexOf("\n", start - 1) + 1, start);
-    edits.push([start, end, [...preserved, `return ${expression.whenTrue.getText(file)};`].join(`\n${indent}`)]);
+    edits.push([start, end, [...preserved, `return ${(target ? expression.whenTrue : expression.whenFalse).getText(file)};`].join(`\n${indent}`)]);
     return true;
   }
   function visit(node) {
@@ -398,7 +421,7 @@ function foldOnce(filePath, source, symbol, ts, key) {
     if (ts.isIfStatement(node)) {
       const test = node.expression;
       if (!node.elseStatement && ts.isPrefixUnaryExpression(test) && test.operator === ts.SyntaxKind.ExclamationToken &&
-          isAlias(test.operand) && ts.isReturnStatement(node.thenStatement) && !node.thenStatement.expression) return lineEdit(node);
+          aliasValue(test.operand) === true && ts.isReturnStatement(node.thenStatement) && !node.thenStatement.expression) return lineEdit(node);
       const folded = value(test);
       if (folded === undefined) return ts.forEachChild(node, visit);
       const kept = folded ? node.thenStatement : node.elseStatement, discarded = folded ? node.elseStatement : node.thenStatement;
@@ -429,14 +452,14 @@ function foldOnce(filePath, source, symbol, ts, key) {
       if (entry) {
         const rest = call.arguments.slice(1).map((item) => item.getText(file)).join(", ");
         const enabled = `await isFeatureEnabled(${entry.other.getText(file)}${rest ? `, ${rest}` : ""})`;
-        edits.push([start, end, `(${orValue(entry, enabled)})`]);
+        edits.push([start, end, `(${combineValue(entry, enabled)})`]);
         foldedConditionals.add(entry);
         return;
       }
     }
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && FLAG_HOOKS.includes(node.expression.text) && node.arguments.length === 1) {
       const entry = conditionalOther(node.arguments[0]);
-      if (entry) return void edits.push([start, end, `(${hookFirst(entry, `${node.expression.text}(${entry.other.getText(file)})`)})`]);
+      if (entry) return void edits.push([start, end, `(${combineHook(entry, `${node.expression.text}(${entry.other.getText(file)})`, LOAD_HOOKS.includes(node.expression.text) || target)})`]);
     }
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && HOOKS_WITH_DEPS.has(node.expression.text) && node.arguments.length >= 2 && ts.isArrayLiteralExpression(node.arguments[1])) {
       const elements = [...node.arguments[1].elements], drop = new Set(elements.flatMap((element, index) => isAlias(element) ? [index] : []));
@@ -444,8 +467,15 @@ function foldOnce(filePath, source, symbol, ts, key) {
       for (const argument of node.arguments) if (argument !== node.arguments[1]) visit(argument);
       return;
     }
-    if (isAlias(node)) return void edits.push([start, end, ts.isShorthandPropertyAssignment(node.parent) ? `${node.text}: true` : "true"]);
-    if (ts.isCallExpression(node) && enabledPromise(node)) return void edits.push([start, end, settlesInAsyncReturn(node) ? "true" : "Promise.resolve(true)"]);
+    if (ts.isJsxExpression(node) && !target && node.expression && !ts.isJsxAttribute(node.parent)) {
+      const expression = strip(node.expression, ts);
+      if (ts.isBinaryExpression(expression) && expression.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && value(expression.left) === false) {
+        const span = wholeLineSpan(source, start, end);
+        return void edits.push(span ? [span[0], span[1], ""] : [start, end, ""]);
+      }
+    }
+    if (isAlias(node)) return void edits.push([start, end, ts.isShorthandPropertyAssignment(node.parent) ? `${node.text}: ${aliasValue(node)}` : String(aliasValue(node))]);
+    if (ts.isCallExpression(node) && enabledPromise(node)) return void edits.push([start, end, settlesInAsyncReturn(node) ? String(target) : `Promise.resolve(${target})`]);
     if ([ts.isCallExpression, ts.isAwaitExpression, ts.isElementAccessExpression, ts.isParenthesizedExpression, ts.isPrefixUnaryExpression].some((guard) => guard(node)) && value(node) !== undefined) {
       return void edits.push([start, end, String(value(node))]);
     }

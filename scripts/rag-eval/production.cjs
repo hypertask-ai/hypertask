@@ -25,6 +25,7 @@ function createProductionRetriever({ rows, index, vectors, bm25Field, cosineRank
     "@/lib/flags": { isFeatureEnabled: async () => true },
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
     "@/app/api/ai/_lib/aiUsage": { logAiUsage: async () => {} },
+    "@/app/api/ai/_lib/aiFundingHelpers": { isVercelAiGatewayKey: (key) => typeof key === "string" && key.trim().startsWith("vck_") },
     "@/lib/ai/spend/embeddingRoute": { embeddingSpendMode: async () => ({ mode: active.mode === "keyword" ? "keyword" : "current" }) },
     "@/lib/turbopuffer": {
       __esModule: true,
