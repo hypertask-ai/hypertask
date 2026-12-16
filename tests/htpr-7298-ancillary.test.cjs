@@ -1,4 +1,6 @@
 const { withStubs } = require("./helpers/stub-map.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
+const HTPR_10388_BYOK_OPENAI_EMBEDDINGS_FLAG = "htpr-10388-byok-openai-embeddings";
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -285,6 +287,11 @@ test("page index includes, rows, schema and namespace contain only page-owned me
   }).turbopufferNamespaces;
   const index = load("src/utils/controllers/turbopuffer/turbopufferHelper.ts", {
     "@/app/api/ai/_lib/aiUsage": { logAiUsage: async () => {} },
+    "@/app/api/ai/_lib/aiFundingHelpers": { isVercelAiGatewayKey: (key) => typeof key === "string" && key.trim().startsWith("vck_") },
+    "@/lib/flags": {
+      HTPR_10388_BYOK_OPENAI_EMBEDDINGS_FLAG,
+      ...stubFlags({ [HTPR_10388_BYOK_OPENAI_EMBEDDINGS_FLAG]: true }),
+    },
     "@/lib/prisma": { default: { page: { findFirst: async (args) => {
       query = args;
       return { ...page, contentText: "Page text", project: { title: "Page board" }, task: null, taskId: null };

@@ -58,26 +58,26 @@ export async function createCustomField(
     try {
       return await prisma.$transaction(
         async (tx) => {
-          const existing = await tx.customField.findUnique({
-            where: { projectId_name: { projectId, name: normalizedName } },
-          });
+          const [existing, fieldCount, last] = await Promise.all([
+            tx.customField.findUnique({
+              where: { projectId_name: { projectId, name: normalizedName } },
+            }),
+            tx.customField.count({
+              where: { projectId },
+            }),
+            tx.customField.findFirst({
+              where: { projectId },
+              orderBy: { ranking: "desc" },
+              select: { ranking: true },
+            }),
+          ]);
           if (existing) return existing;
-
-          const fieldCount = await tx.customField.count({
-            where: { projectId },
-          });
           if (fieldCount >= CUSTOM_FIELDS_PER_PROJECT_MAX) {
             throw new CustomFieldValidationError(
               "name",
               `A board can have at most ${CUSTOM_FIELDS_PER_PROJECT_MAX} custom fields`
             );
           }
-
-          const last = await tx.customField.findFirst({
-            where: { projectId },
-            orderBy: { ranking: "desc" },
-            select: { ranking: true },
-          });
           const nextRanking = last?.ranking
             ? String(parseInt(last.ranking) + 1).padStart(6, "0")
             : "000001";

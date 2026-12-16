@@ -1,12 +1,8 @@
 const { withStubs } = require('./helpers/stub-map.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-const ts = require('typescript');
+const { loadModule } = require('./helpers/loadModule.cjs');
 
-const root = path.resolve(__dirname, '..');
 const servicePath = '@/utils/controllers/pages/pageService';
 const helperPath = '@/lib/mcp/operations/pages/helpers';
 const nextServer = {
@@ -14,23 +10,8 @@ const nextServer = {
 };
 
 function load(file, stubs = {}) {
-  stubs = withStubs({ '@/lib/mcp/operationCrashReport': { reportMcpOperationCrash: () => {} } }, stubs);
-  const filename = path.join(root, file);
-  const code = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  const loaded = { exports: {} };
-  vm.runInNewContext(code, {
-    module: loaded, exports: loaded.exports,
-    require(id) {
-      if (id === "@/lib/planLimits") return { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {} };
-      assert.ok(id in stubs, `Unexpected import: ${id}`);
-      return stubs[id];
-    },
-    URLSearchParams, Date, console,
-    process: { env: {} },
-  }, { filename });
-  return loaded.exports;
+  stubs = withStubs({ '@/lib/mcp/operationCrashReport': { reportMcpOperationCrash: () => {} }, '@/lib/planLimits': { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {} } }, stubs);
+  return loadModule(file, stubs, { cache: new Map(), globals: { process: { env: {} } } });
 }
 
 const fieldError = load('src/lib/mcp/fieldError.ts');

@@ -387,7 +387,7 @@ export async function GET(request: NextRequest) {
           typeof findReusedKeyCollisions === 'function' && (requestedTickets.length > 0 || (uniqueIndex !== null && projectIdForLookup !== null))
             ? findReusedKeyCollisions(user, tasks, { ticketNumbers: requestedTickets, uniqueIndex, projectId: projectIdForLookup }, ctx.agentId, undefined, ctx.teamScope)
             : Promise.resolve([]),
-          Promise.all(tasks.map(task => task.pullRequests?.length ? refreshTaskPullRequests(task.id, task.pullRequests) : Promise.resolve(task.pullRequests))),
+          Promise.all(tasks.map(task => task.pullRequests?.length ? refreshTaskPullRequests(task.id, task.pullRequests, { projectId: task.projectId, userId: user.id }) : Promise.resolve(task.pullRequests))),
         ])
         const mapTask = async (task: (typeof tasks)[number], index: number) => {
           const pullRequests = refreshedPullRequests[index]

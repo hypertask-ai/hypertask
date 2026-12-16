@@ -1,6 +1,8 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
+const HTPR_10388_BYOK_OPENAI_EMBEDDINGS_FLAG = "htpr-10388-byok-openai-embeddings";
 
 function deferred() {
   let resolve;
@@ -330,6 +332,10 @@ function turbopufferHelper({ route, fetchImpl }) {
   process.once("beforeExit", () => { globalThis.fetch = realFetch; });
   const helper = load("src/utils/controllers/turbopuffer/turbopufferHelper.ts", {
     "@/lib/prisma": { default: {} },
+    "@/lib/flags": {
+      HTPR_10388_BYOK_OPENAI_EMBEDDINGS_FLAG,
+      ...stubFlags({ [HTPR_10388_BYOK_OPENAI_EMBEDDINGS_FLAG]: true }),
+    },
     "@/app/api/ai/_lib/aiUsage": { logAiUsage: async () => {} },
     "@/app/api/ai/_lib/boardMemoryContract": { buildCustomInstructionSearchFilters: () => [] },
     "@/utils/controllers/search/rankHits": {
@@ -400,6 +406,7 @@ function driftCron() {
   const comments = [];
   const tasks = [];
   let saved = null;
+  let lock = null;
   const lookedUp = [];
   const later = "2026-11-12T09:00:00.000Z";
   const earlier = "2026-11-10T09:00:00.000Z";
@@ -423,8 +430,21 @@ function driftCron() {
     },
     "@/lib/redis": {
       getRedis: async () => ({
-        get: async () => saved,
-        set: async (_key, value) => { saved = value; },
+        get: async (key) => (key.endsWith(":lock") ? lock : saved),
+        set: async (key, value, ...options) => {
+          if (key.endsWith(":lock")) {
+            if (options.includes("NX") && lock !== null) return null;
+            lock = value;
+            return "OK";
+          }
+          saved = value;
+          return "OK";
+        },
+        eval: async (_script, _count, _key, token) => {
+          if (lock !== token) return 0;
+          lock = null;
+          return 1;
+        },
       }),
     },
     "@/lib/prisma": {
