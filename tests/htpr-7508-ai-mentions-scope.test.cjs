@@ -43,7 +43,7 @@ function harness({ actor = "agent", enforce = true, grant = "none", teamless = f
     selected = selected.slice(0, args.take ?? selected.length).map(row => hydrate(row, args));
     return method === "findMany" ? selected : selected[0] ?? null;
   }
-  f.prisma.project.findMany = async args => read("project", "findMany", args, bypassProducer && args.select?.id);
+  f.prisma.project.findMany = async args => read("project", "findMany", args, bypassProducer && args.select?.id && !args.select?.title);
   f.prisma.project.findFirst = async args => read("project", "findFirst", args);
   f.prisma.task.findMany = async args => read("task", "findMany", args);
   f.prisma.task.findFirst = async args => read("task", "findFirst", args, bypassGate);

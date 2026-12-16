@@ -94,9 +94,10 @@ const handler: NextApiHandler = async (req, res) => {
         { email: { [kind]: value, mode: 'insensitive' as const } },
       ] },
     ] })
-    const recentAssigneesPromise = prisma.assignees.findMany({ where: { task: { projectId: { in: scope } }, assignedAt: { gte: recent } }, select: { userId: true }, orderBy: { assignedAt: 'desc' }, take: 100 })
-    const prefixPromise = prisma.user.findMany({ where: { AND: [where, nameFilter('startsWith')] }, select, orderBy: [{ displayName: 'asc' }, { email: 'asc' }, { id: 'asc' }], take: 100 })
-    const exactPromise = rawTail ? prisma.user.findMany({ where: { AND: [where, { OR: variants.flatMap((part) => [{ displayName: { equals: part, mode: 'insensitive' as const } }, { AND: [{ OR: [{ displayName: null }, { displayName: '' }] }, { email: { equals: part, mode: 'insensitive' as const } }] }, ...(/^\d+$/.test(part) ? [{ id: Number(part) }] : [])]) }] }, select: { id: true, displayName: true, email: true }, orderBy: [{ displayName: 'desc' }, { email: 'desc' }], take: 100 }) : Promise.resolve([])
+    const startQuery = <T,>(query: PromiseLike<T>): Promise<T> => new Promise((resolve, reject) => query.then(resolve, reject))
+    const recentAssigneesPromise = startQuery(prisma.assignees.findMany({ where: { task: { projectId: { in: scope } }, assignedAt: { gte: recent } }, select: { userId: true }, orderBy: { assignedAt: 'desc' }, take: 100 }))
+    const prefixPromise = startQuery(prisma.user.findMany({ where: { AND: [where, nameFilter('startsWith')] }, select, orderBy: [{ displayName: 'asc' }, { email: 'asc' }, { id: 'asc' }], take: 100 }))
+    const exactPromise = rawTail ? startQuery(prisma.user.findMany({ where: { AND: [where, { OR: variants.flatMap((part) => [{ displayName: { equals: part, mode: 'insensitive' as const } }, { AND: [{ OR: [{ displayName: null }, { displayName: '' }] }, { email: { equals: part, mode: 'insensitive' as const } }] }, ...(/^\d+$/.test(part) ? [{ id: Number(part) }] : [])]) }] }, select: { id: true, displayName: true, email: true }, orderBy: [{ displayName: 'desc' }, { email: 'desc' }], take: 100 })) : Promise.resolve([])
     const recentIds = [
       ...await prisma.task.findMany({ where: { projectId: { in: scope }, createdAt: { gte: recent }, project: getProjectWhere(session.userId, session.agentId, session.teamScope) }, select: { userId: true }, orderBy: { createdAt: 'desc' }, take: 100 }),
       ...await recentAssigneesPromise,
