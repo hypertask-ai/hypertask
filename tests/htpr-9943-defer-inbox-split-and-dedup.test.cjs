@@ -33,12 +33,12 @@ test("inbox split preload waits until the defer flag is off", () => {
 });
 test("empty My Tasks skips overdue counts while non-empty still fetches", async () => {
   const source = read("src/app/my-tasks/MyTasks.tsx");
-  const run = async (flagOn, hasTasks) => {
+  const run = async (flagOn, hasTasks, nearestSnoozeUntil = null, coversAllMyTasksScopes = true) => {
     const calls = [];
     const start = source.indexOf("  useEffect(() => {\n    if (deferInboxAndFinalDups");
     const end = source.indexOf("  const activeView", start);
     const [effect] = collectEffects(source.slice(start, end), {
-      deferInboxAndFinalDups: flagOn, hasAnyTasks: hasTasks, views: [{ id: 1 }], browserTimeZone: () => "UTC",
+      deferInboxAndFinalDups: flagOn, hasAnyTasks: hasTasks, nearestSnoozeUntil, coversAllMyTasksScopes, views: [{ id: 1 }], browserTimeZone: () => "UTC",
       myTasksOverdueCountsAPIRoute: "/api/my-tasks/overdue-counts", parseMyTasksViewOverdueCounts: (body) => body,
       overdueCountsFetchToken: { current: 0 }, setRemoteOverdueCounts: () => {}, dateFilterVersion: 0,
       overdueCountsVersion: 0, overdueViewsKey: "", runningTaskIdsKey: "",
@@ -48,7 +48,9 @@ test("empty My Tasks skips overdue counts while non-empty still fetches", async 
     await new Promise((resolve) => setImmediate(resolve));
     return calls;
   };
-  assert.deepEqual(await run(true, false), []);
+  assert.deepEqual(await run(true, false, null, true), []);
+  assert.equal((await run(true, false, null, false)).length, 1);
+  assert.equal((await run(true, false, "2026-12-17T00:00:00.000Z", true)).length, 1);
   assert.equal((await run(true, true)).length, 1);
   assert.equal((await run(false, false)).length, 1);
 });

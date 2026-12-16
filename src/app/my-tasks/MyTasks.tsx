@@ -45,7 +45,7 @@ import {
 } from "@/lib/myTasksOverdueCountUtils";
 import { readMyTasksViewMemory, rememberMyTasksView } from "@/lib/myTasksViewMemory";
 import { browserTimeZone } from "@/lib/myTasksTimeZone";
-import { effectiveMyTasksScopes } from "@/lib/myTasksScopes";
+import { MY_TASKS_SCOPE_VALUES, effectiveMyTasksScopes } from "@/lib/myTasksScopes";
 import type {
   MyTasksBoardMetadata,
   MyTasksSavedView,
@@ -344,8 +344,9 @@ const MyTasks = ({
         .join(",")
     : "";
   const hasAnyTasks = sections.some((section) => (section.items?.length ?? 0) > 0);
+  const coversAllMyTasksScopes = MY_TASKS_SCOPE_VALUES.every((scope) => reconcileScopes.includes(scope));
   useEffect(() => {
-    if (deferInboxAndFinalDups && (!hasAnyTasks || views.length === 0)) return;
+    if (deferInboxAndFinalDups && (views.length === 0 || (!hasAnyTasks && nearestSnoozeUntil == null && coversAllMyTasksScopes))) return;
     const timeZone = browserTimeZone();
     if (!timeZone) return;
     const token = ++overdueCountsFetchToken.current;
@@ -379,6 +380,8 @@ const MyTasks = ({
     overdueViewsKey,
     runningTaskIdsKey,
     hasAnyTasks,
+    nearestSnoozeUntil,
+    coversAllMyTasksScopes,
     views.length,
     deferInboxAndFinalDups,
   ]);
