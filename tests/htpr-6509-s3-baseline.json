@@ -93,25 +93,10 @@
       ],
       "effects": [
         [
-          "title",
-          {
-            "where": {
-              "id": 60
-            },
-            "data": {
-              "title": "New"
-            },
-            "select": {
-              "publicId": true,
-              "id": true,
-              "version": true
-            }
-          }
-        ],
-        [
           "update",
           {
             "id": 60,
+            "title": "New",
             "content": "text",
             "contentType": "html",
             "mode": "replace",
@@ -426,25 +411,10 @@
       ],
       "effects": [
         [
-          "title",
-          {
-            "where": {
-              "id": 60
-            },
-            "data": {
-              "title": "New"
-            },
-            "select": {
-              "publicId": true,
-              "id": true,
-              "version": true
-            }
-          }
-        ],
-        [
           "update",
           {
             "id": 60,
+            "title": "New",
             "content": "text",
             "contentType": "html",
             "mode": "replace",
@@ -460,7 +430,7 @@
         "page": {
           "publicId": "fixture-page",
           "id": 60,
-          "version": 3
+          "version": 4
         }
       },
       "calls": [
@@ -469,19 +439,13 @@
       ],
       "effects": [
         [
-          "title",
+          "update",
           {
-            "where": {
-              "id": 60
-            },
-            "data": {
-              "title": "Only title"
-            },
-            "select": {
-              "publicId": true,
-              "id": true,
-              "version": true
-            }
+            "id": 60,
+            "title": "Only title",
+            "mode": "replace",
+            "userId": 7,
+            "agentId": null
           }
         ]
       ]

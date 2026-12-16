@@ -5,7 +5,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
-import { updateProjectStatus } from "@/utils/controllers/projects/boardQuota";
+import { isDeletedBoardError, updateProjectStatus } from "@/utils/controllers/projects/boardQuota";
 import { requireCrossMessageConfirmation } from "@/lib/ai/bulkConfirmation";
 import { validateProjectAccess } from "@/lib/mcp/tasks/services";
 import { addAgentToBoard } from "@/utils/controllers/agents/boardMembers";
@@ -138,6 +138,7 @@ export function createProjectAdminTool(context: ToolContext) {
               entryPoint: "ai.project_admin.restore",
             });
           } catch (error) {
+            if (isDeletedBoardError(error)) return { success: false, error: "Board not found, or you do not own it" };
             if (isPlanLimitReachedError(error)) return planLimitResponse(error).body;
             throw error;
           }
