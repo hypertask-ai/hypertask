@@ -12,6 +12,7 @@ import { IAgent, IProject, ITask, IUser } from "@/models/model";
 import { useFlag } from "@/hooks/useFlag";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import { HTPR_7339_AGENT_PULSE_DOT_FLAG } from "@/lib/flags/definitions/htpr-7339-agent-pulse-dot";
+import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
 import { stackFaces, useCardAgentStatus, type CardAgentStatus } from "@/lib/agentStatus/cardStatus";
 import AgentStatusDot from "@/lib/agentStatus/AgentStatusDot";
 import { agentStatusDotMode, type AgentStatusDotMode } from "@/lib/agentStatus/dot";
@@ -86,6 +87,7 @@ const TaskTopRow: React.FC<ITaskTopRow> = ({
 
   const htcButtonCallback = () => updateTaskFocus(task);
   const agentPulseDot = useFlag(HTPR_7339_AGENT_PULSE_DOT_FLAG);
+  const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
   const agentStatus = useCardAgentStatus(task, project);
   const agentMinute = useMinuteClock(Boolean(task.agentStatus));
   const agentDotMode = agentPulseDot && agentStatus && task.agentStatus
@@ -147,7 +149,13 @@ const TaskTopRow: React.FC<ITaskTopRow> = ({
           <p className="task-ticket-id font-medium text-micro sm:text-micro leading-4 text-text-light-gray uppercase text-left">{`${ticketNumber}`}</p>
         </span>
 
-        {isMbl ? (
+        {lightningDoorEnabled ? (
+          <div className="relative flex h-6 w-6 shrink-0 items-center justify-center">
+            {isMbl || hover ? (
+              <HTCButton isKanban={true} htcButtonCallback={htcButtonCallback} />
+            ) : null}
+          </div>
+        ) : isMbl ? (
           <></>
         ) : (
           <div className="relative flex h-4 w-[14px] shrink-0 items-center justify-center">

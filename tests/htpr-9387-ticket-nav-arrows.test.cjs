@@ -30,6 +30,7 @@ function render({ mobile = false, current = playlist[0] } = {}) {
     },
     "@/lib/contexts/mobileContext": { MobileViewContext: "mobile" },
     "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/components/Common/Tooltip": { default: () => null },
     "@/lib/state": { useRecoilState: () => [playlist, noop] },
     "@/store": { tasksPlayListAtom: "tasksPlayList" },
