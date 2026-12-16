@@ -259,6 +259,12 @@ function foldOnce(filePath, source, symbol, ts, key) {
   const orValue = (entry, other) => entry.symbolFirst
     ? `${simple(entry.condition.getText(file)) ? entry.condition.getText(file) : `(${entry.condition.getText(file)})`} || ${other}`
     : `${negated(entry.condition.getText(file))} || ${other}`;
+  const hookFirst = (entry, hook) => {
+    const condition = entry.condition.getText(file);
+    return entry.symbolFirst
+      ? `${hook} || ${simple(condition) ? condition : `(${condition})`}`
+      : `${hook} || ${negated(condition)}`;
+  };
   function base(node) {
     if (ts.isParenthesizedExpression(node)) return base(node.expression);
     if (ts.isAwaitExpression(node)) return enabledPromise(node.expression) ? true : undefined;
@@ -430,7 +436,7 @@ function foldOnce(filePath, source, symbol, ts, key) {
     }
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && FLAG_HOOKS.includes(node.expression.text) && node.arguments.length === 1) {
       const entry = conditionalOther(node.arguments[0]);
-      if (entry) return void edits.push([start, end, `(${orValue(entry, `${node.expression.text}(${entry.other.getText(file)})`)})`]);
+      if (entry) return void edits.push([start, end, `(${hookFirst(entry, `${node.expression.text}(${entry.other.getText(file)})`)})`]);
     }
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && HOOKS_WITH_DEPS.has(node.expression.text) && node.arguments.length >= 2 && ts.isArrayLiteralExpression(node.arguments[1])) {
       const elements = [...node.arguments[1].elements], drop = new Set(elements.flatMap((element, index) => isAlias(element) ? [index] : []));

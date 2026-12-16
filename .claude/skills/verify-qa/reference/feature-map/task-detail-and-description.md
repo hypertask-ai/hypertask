@@ -18,7 +18,7 @@
 - `summary-on-view` A ticket change only marks the AI summary out of date. Opening the ticket schedules one refresh, at most once a minute, five seconds later. Stripe checkout marks that team's tickets out of date instead of generating summaries (flag retired in HTPR-10355; always on). It lives in `src/app/api/ai/_lib/taskSummaryFreshness.ts` and `src/app/detail/[...slug]/page.tsx`.
 - `empty-field-labels` An empty Due date shows No due date and an empty Task size shows No size, in the ticket side panel and the new task window (flag retired; always on). The labels live in `src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskInfo.tsx` and `src/components/Modals/CreateTaskGloballyModal/TaskInfoColumnGloballyCreate.tsx`.
 - `new-subtask-button` The sub-task modal always starts with + Create new sub-task, or Create sub-task plus the typed name (flag retired; always on). It lives in `src/components/Modals/SubtaskLinkingModal/SubtaskLinking.tsx`.
-- `agent-automatic-ai` With `htpr-8904-agent-automatic-ai` on (Owner + QA), an agent-authored ticket change skips the automatic ticket summary, comment summary, and smart labels. A person's edit on the same board still runs them. Off restores the agent calls.
+- `agent-automatic-ai` An agent-authored ticket change skips the automatic ticket summary, comment summary, and smart labels (flag retired in HTPR-10359; always on). A person's edit on the same board still runs them. It lives in `src/pages/api/queues/FAST/generateSummary.ts`, `src/pages/api/queues/FAST/generateCommentSummary.ts`, and `src/lib/ai/labelClassifier.ts`.
 - `ctrl-j-write-with-ai` Ctrl+J or Cmd+J in an editable ticket comment, comment edit, or description skips the compose palette and runs the editor's Write with AI toggle. The inline box uses the comment well, the comment-row mic, and a text Rewrite button instead of the purple arrow.
 - `comment-slash-sidebar` With `htpr-7612-comment-slash-sidebar` on (Owner + QA), picking a slash skill in a comment draft removes only the slash command range, keeps the draft unposted, and sends the skill name and instructions, comment draft and ticket title, number and description to the AI chat sidebar. It does not open the inline Write with AI writer. Off keeps the existing comment skill flow. It lives in `src/components/RTE/Extensions/SlashCommands/CommandsList.tsx`, `src/components/RTE/useTaskDetailEditorEvents.tsx`, `src/hooks/MultiPages/AIChat/useCommentToAiChat.ts`, `src/lib/skills/slashSkills.ts` and `src/lib/skills/commentSlashPrompt.ts`.
 - `assignees-agents-first` The ticket side panel and phone property list show Assignees first and Agents second, then ID, Status, Project, Due date, Cycle, Priority, Task size, Tags, custom fields, and Followers in their previous order. The order lives in `src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskInfo.tsx`.
@@ -170,11 +170,10 @@ flag is retired and always on. Repeat with an explicit attachment-only or
 link-only instruction and the image stays a file or a link. Proof:
 `tests/htpr-7514-inline-agent-images.test.cjs`.
 
-With `htpr-8904-agent-automatic-ai` on, an agent-authored change on a
-disposable ticket does not schedule a ticket summary, a comment summary, or
-smart labels. A person editing the same ticket still does. Do not switch
-`htpr-8904-agent-automatic-ai` Off. Off proof:
-`tests/htpr-8904-agent-automatic-ai.test.cjs`.
+An agent-authored change on a disposable ticket does not schedule a ticket
+summary, a comment summary, or smart labels, because the flag is retired and
+always on. A person editing the same ticket still does. Proof:
+`tests/agent-automatic-ai.test.cjs`.
 
 ### Sticky title and the Write with AI box
 

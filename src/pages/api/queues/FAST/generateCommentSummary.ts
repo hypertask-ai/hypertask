@@ -1,5 +1,4 @@
 import { scheduleJobById } from "@/lib/qstash";
-import { isFeatureEnabled } from "@/lib/flags";
 
 export interface IReq {
   commentId: number;
@@ -20,7 +19,7 @@ function buildJobId(commentId: number) {
 
 export default async function scheduleCommentSummaryGeneration(req: IReq) {
   const { commentId } = req;
-  if (!(typeof req.agentId === "string" && req.agentId.length > 0) || !(await isFeatureEnabled("htpr-8904-agent-automatic-ai", req.ownerUserId ?? 0))) {
+  if (!(typeof req.agentId === "string" && req.agentId.length > 0)) {
     const runAt = new Date(new Date().getTime() + 5 * 60000);
 
     const res = await scheduleJobById({

@@ -1228,7 +1228,7 @@
   "tests/htpr-8883-question-context-count.test.cjs": 10,
   "tests/htpr-8889-comment-writing.test.cjs": 136,
   "tests/htpr-8896-skip-taken-work.test.cjs": 436,
-  "tests/htpr-8904-agent-automatic-ai.test.cjs": 317,
+  "tests/agent-automatic-ai.test.cjs": 317,
   "tests/htpr-8905-shared-ticket-writing.test.cjs": 331,
   "tests/htpr-8909-abandoned-work.test.ts": 229,
   "tests/htpr-8926-comment-mic-pattern.test.cjs": 507,
