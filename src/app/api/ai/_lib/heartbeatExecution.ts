@@ -9,8 +9,14 @@ export type HeartbeatExecutionStatus =
   | "running"
   | "completed"
   | "failed"
+  | "paused_allowance"
   | "uncertain"
   | "needs_reconciliation";
+
+export type FailHeartbeatExecutionOptions = {
+  allowedStatuses?: ReadonlyArray<Extract<HeartbeatExecutionStatus, "reserved" | "running">>;
+  requireUnmutated?: boolean;
+};
 
 export type HeartbeatExecutionState = {
   version: 1;
@@ -61,6 +67,9 @@ export const decideHeartbeatRecovery = ({
     return status === "completed" && notificationDelivered
       ? "advance"
       : "deliver";
+  }
+  if (status === "paused_allowance") {
+    return "advance";
   }
   if (status === "needs_reconciliation" && notificationDelivered) {
     return "advance";
@@ -137,6 +146,7 @@ const isExecutionState = (value: unknown): value is HeartbeatExecutionState => {
       "running",
       "completed",
       "failed",
+      "paused_allowance",
       "uncertain",
       "needs_reconciliation",
     ].includes(state.status ?? "") &&
@@ -273,16 +283,28 @@ export const startHeartbeatExecution = async (
   return next;
 };
 
+type ExecutionUpdateResult = {
+  state: HeartbeatExecutionState | null;
+  transitioned: boolean;
+};
+
+const isPreTerminalStatus = (
+  status: HeartbeatExecutionStatus,
+): status is "reserved" | "running" =>
+  status === "reserved" || status === "running";
+
 const updateExecution = async (
   executionId: string,
   update: (state: HeartbeatExecutionState) => HeartbeatExecutionState | null,
-): Promise<HeartbeatExecutionState | null> => {
+): Promise<ExecutionUpdateResult> => {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const stored = await getStoredExecution(executionId);
-    if (!stored) return null;
+    if (!stored) return { state: null, transitioned: false };
     const next = update(stored.state);
-    if (!next) return stored.state;
-    if (await compareAndSet(executionId, stored.raw, next)) return next;
+    if (!next) return { state: stored.state, transitioned: false };
+    if (await compareAndSet(executionId, stored.raw, next)) {
+      return { state: next, transitioned: true };
+    }
   }
   throw new Error("Heartbeat execution state changed concurrently");
 };
@@ -319,15 +341,14 @@ export const completeHeartbeatExecution = async (
 export const failHeartbeatExecution = async (
   executionId: string,
   failure: string,
-): Promise<void> => {
-  await updateExecution(executionId, (state) => {
-    if (
-      ["completed", "failed", "uncertain", "needs_reconciliation"].includes(
-        state.status,
-      )
-    ) {
-      return null;
-    }
+  options?: FailHeartbeatExecutionOptions,
+): Promise<boolean> => {
+  const allowedStatuses = options?.allowedStatuses ?? ["reserved", "running"];
+  const requireUnmutated = options?.requireUnmutated ?? false;
+  const result = await updateExecution(executionId, (state) => {
+    if (!isPreTerminalStatus(state.status)) return null;
+    if (!allowedStatuses.includes(state.status)) return null;
+    if (requireUnmutated && state.mutationStarted) return null;
     return {
       ...state,
       status: "failed",
@@ -335,6 +356,30 @@ export const failHeartbeatExecution = async (
       updatedAt: new Date().toISOString(),
     };
   });
+  return result.transitioned;
+};
+
+export const pauseHeartbeatExecutionForAllowance = async (
+  executionId: string,
+  failure: string,
+): Promise<boolean> => {
+  const result = await updateExecution(executionId, (state) => {
+    if (
+      state.status !== "reserved" &&
+      state.status !== "running" &&
+      state.status !== "failed"
+    ) {
+      return null;
+    }
+    if (state.mutationStarted) return null;
+    return {
+      ...state,
+      status: "paused_allowance",
+      failure: failure.slice(0, 500),
+      updatedAt: new Date().toISOString(),
+    };
+  });
+  return result.transitioned;
 };
 
 export const markHeartbeatExecutionNeedsReconciliation = async (
