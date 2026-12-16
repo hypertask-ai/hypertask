@@ -13,8 +13,10 @@ import {
   getActiveTableSortStackFromProject,
 } from "@/utils/helperFunctions/Views/ViewsHelperFunctions"
 import { ArrowUpDown, Funnel, Layers, MoreHorizontal, Timer } from "lucide-react"
-import OptionPickerModal from "@/components/Modals/OptionPicker"
+import dynamic from "next/dynamic"
 import { useContext, useEffect, useState } from "react"
+import { useFlag } from "@/hooks/useFlag"
+import { HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG } from "@/lib/flags/definitions/htpr-9936-defer-startup-banners-modals"
 import { useKanbanModalStatesContext } from "@/lib/contexts/Kanban/KanbanContainer/KanbanModalContext"
 import { SaveView } from "./SaveViewHeaderKanban"
 import SearchFilter from "./SearchFilter"
@@ -24,8 +26,12 @@ import {
   type TableGroupBy,
 } from "@/lib/table-view/tableGroupByTag"
 import Tooltip from "@/components/Common/Tooltip"
-import TableTagGroupPicker from "./TableTagGroupPicker"
 import { applyTableSortClick } from "@/lib/table-view/tableViewSettings"
+
+const loadOptionPickerModal = () => import("@/components/Modals/OptionPicker")
+const loadTableTagGroupPicker = () => import("./TableTagGroupPicker")
+const OptionPickerModal = dynamic(loadOptionPickerModal, { ssr: false })
+const TableTagGroupPicker = dynamic(loadTableTagGroupPicker, { ssr: false })
 
 const SORT_OPTIONS = [
   { key: "ticket", label: "Ticket" },
@@ -48,6 +54,7 @@ const DESC_SORT = new Set<string>(["priority", "size", "time", "created", "updat
 
 const ShellViewControls = ({ project }: { project: IProject }) => {
   const isMbl = useContext(MobileViewContext)
+  const deferClosedModals = useFlag(HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG)
   const { showSearchTasks, toggleSearchTasks } =
     useKanbanModalStatesContext()
   const setShowCommands = useSetRecoilState(showCommandsAtom)
@@ -86,6 +93,11 @@ const ShellViewControls = ({ project }: { project: IProject }) => {
     window.addEventListener("htpr-8973-open-sort", open)
     return () => window.removeEventListener("htpr-8973-open-sort", open)
   }, [])
+  useEffect(() => {
+    if (deferClosedModals) return
+    void loadOptionPickerModal()
+    void loadTableTagGroupPicker()
+  }, [deferClosedModals])
 
   if (isMbl) return null
 

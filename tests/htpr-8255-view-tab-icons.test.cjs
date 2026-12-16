@@ -21,6 +21,7 @@ function render(appShellRail) {
     "@/lib/state": { useRecoilValue: () => [] },
     "@/store": { activeBuiltinViewsAtom: {}, boardViewsOverflowHiddenAtom: {} },
     "@/hooks/useFlag": { useFlag: () => false },
+    "next/dynamic": { default: () => () => null },
     "@/lib/flags/definitions/htpr-10399-board-views-wrap-toggle": { HTPR_10399_BOARD_VIEWS_WRAP_TOGGLE_FLAG: "htpr-10399-board-views-wrap-toggle" },
     "@/hooks/Homepage/Views/useKanbanViews": { default: () => ({ switchViewHandler: () => {} }) },
     "@/hooks/Homepage/Views/useRenderedViews": {

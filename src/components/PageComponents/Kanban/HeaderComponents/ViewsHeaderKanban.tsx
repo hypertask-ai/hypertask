@@ -1,11 +1,17 @@
 import { IProject } from '@/models/model'
-import React from 'react'
+import dynamic from 'next/dynamic'
+import React, { useEffect } from 'react'
 import { cn } from '@/utils/undoActions/helperFuncs'
-import ViewsForBoard from '@/components/Modals/ViewModals/ViewsForBoardModal'
 import Tooltip from '@/components/Common/Tooltip'
 import { Layers } from 'lucide-react'
+import { useFlag } from '@/hooks/useFlag'
+import { HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG } from '@/lib/flags/definitions/htpr-9936-defer-startup-banners-modals'
 import { useKanbanModalStatesContext } from '@/lib/contexts/Kanban/KanbanContainer/KanbanModalContext'
-import ManageViews from '@/components/Modals/ViewModals/ManageViewsModals'
+
+const loadManageViews = () => import('@/components/Modals/ViewModals/ManageViewsModals')
+const loadViewsForBoard = () => import('@/components/Modals/ViewModals/ViewsForBoardModal')
+const ManageViews = dynamic(loadManageViews, { ssr: false })
+const ViewsForBoard = dynamic(loadViewsForBoard, { ssr: false })
 
 interface IProps {
   currentProject: IProject
@@ -13,8 +19,14 @@ interface IProps {
 const ViewsHeaderKanban: React.FC<IProps> = ({ currentProject }) => {
 
   const {toggleViewsModal, showViewsModal, showManageViewsModal, toggleManageViewsModal} = useKanbanModalStatesContext()
+  const deferClosedModals = useFlag(HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG)
 
-  
+  useEffect(() => {
+    if (deferClosedModals) return
+    void loadManageViews()
+    void loadViewsForBoard()
+  }, [deferClosedModals])
+
   return (
     <>
       <ViewsHeaderIcon 

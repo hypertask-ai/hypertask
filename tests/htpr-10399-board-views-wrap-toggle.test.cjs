@@ -24,6 +24,7 @@ function viewTabsBarHtml({ flagOn, overflowHidden }) {
     "@/store": { activeBuiltinViewsAtom: {}, boardViewsOverflowHiddenAtom },
     "@/hooks/useFlag": { useFlag: () => flagOn },
     [FLAG_MODULE]: FLAG_MOCK,
+    "next/dynamic": { default: () => () => null },
     "@/hooks/Homepage/Views/useKanbanViews": { default: () => ({ switchViewHandler: () => {} }) },
     "@/hooks/Homepage/Views/useRenderedViews": {
       default: () => ({ renderedViews: views, orderedViews: views, viewTaskCounts: new Map() }),
