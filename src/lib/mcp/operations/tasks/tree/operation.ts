@@ -95,7 +95,7 @@ async function findRootTaskId(
   userId: number,
   agentId?: string | null,
   teamScope?: AgentTokenTeamScope | null,
-): Promise<{ rootId: number; rootTask: TreeTaskRow } | { error: string }> {
+): Promise<{ rootId: number; rootTask?: TreeTaskRow } | { error: string }> {
   const visited = new Set<number>();
   let currentId = anchorTaskId;
 
@@ -118,7 +118,10 @@ async function findRootTaskId(
     }
 
     if (task.parentTaskId == null) {
-      return { rootId: task.id, rootTask: task };
+      return {
+        rootId: task.id,
+        rootTask: typeof task.title === "string" ? task : undefined,
+      };
     }
 
     currentId = task.parentTaskId;
