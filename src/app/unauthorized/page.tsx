@@ -18,7 +18,7 @@ const Unauthorized = () => {
     const setShowAccountSwitcher = useSetRecoilState(showAccountSwitcherAtom);
     const pathname = usePathname() ?? '';
     const ticketRoute = pathname.startsWith('/detail/');
-    const autoSwitched = (!ticketRoute || useFlag(HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG)) && (ticketRoute || pathname.startsWith('/project'));
+    const autoSwitched = (useFlag(HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG) || !ticketRoute) && (ticketRoute || pathname.startsWith('/project'));
     useEffect(() => {
         setShowBoardManager(false)
     }, [setShowBoardManager])
