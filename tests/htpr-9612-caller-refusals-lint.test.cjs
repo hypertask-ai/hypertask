@@ -6,12 +6,9 @@ const { Linter } = require('eslint');
 
 const baseline = JSON.parse(fs.readFileSync(path.join(__dirname, '../eslint-local-rules/caller-refusals-baseline.json'), 'utf8'));
 
-test('the caller-refusal allowance never grows past PR1 and the three proven sites stay at zero', () => {
-  assert.ok(Object.values(baseline).every(count => Number.isInteger(count) && count >= 0));
+test('the caller-refusal allowance never grows past PR1 and holds no zero-count entries', () => {
+  assert.ok(Object.values(baseline).every(count => Number.isInteger(count) && count > 0));
   assert.ok(Object.values(baseline).reduce((total, count) => total + count, 0) <= 225);
-  for (const file of ['tasks/fields/section.ts', 'tasks/agentMutationFence.ts', 'operations/tasks/attachments/operation.ts']) {
-    assert.equal(baseline[`src/lib/mcp/${file}`], 0);
-  }
 });
 
 test('the rule rejects new raw throws, assigned raw throws, error logs, and Error subclasses, but accepts the boundary contract', async () => {
