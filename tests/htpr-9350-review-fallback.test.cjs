@@ -103,3 +103,101 @@ test('HTPR-9350 a missing OpenCode secret fails before any network call', async 
     if (previous !== undefined) process.env.OPENCODE_API_KEY = previous;
   }
 });
+
+test('HTPR-9350 an authenticated DeepSeek fallback clears or blocks the gate when the switch is claude', async () => {
+  const fallbackComment = (decided, author = 'github-actions[bot]') => ({ author, url: 'https://example.test/c/fallback', body: decided.comment });
+  const clean = review.parseDeepSeekOutput(200, payload(approveBody), head, { fallbackFor: 'claude' });
+  assert.equal(clean.approval, true);
+  const cleanComment = fallbackComment(clean);
+  const cleared = gate.claudeResultFor([cleanComment], head, 'claude');
+  assert.equal(cleared.state, 'success');
+  assert.match(cleared.description, /deepseek-v4\.1-flash fallback for Claude Sonnet/);
+  assert.equal(gate.evaluate({ headOid: head, reviewer: 'claude', reviews: [], comments: [cleanComment] }).state, 'success');
+
+  const concernedBody = { verdict: 'CONCERNS', summary: 'One major bug.', findings: [finding('major')] };
+  const concerned = review.parseDeepSeekOutput(200, payload(concernedBody), head, { fallbackFor: 'claude' });
+  assert.equal(concerned.approval, false);
+  const concernedResult = gate.evaluate({ headOid: head, reviewer: 'claude', reviews: [], comments: [fallbackComment(concerned)] });
+  assert.equal(concernedResult.state, 'failure');
+  assert.match(concernedResult.description, /1 blocker\/major finding/);
+
+  const spoofedModel = {
+    ...cleanComment,
+    body: cleanComment.body.replace('"reviewer":"deepseek",', '').replace('"fallbackFor":"claude",', ''),
+  };
+  assert.equal(gate.claudeResultFor([spoofedModel], head, 'claude'), null);
+  assert.equal(gate.claudeResultFor([fallbackComment(clean, 'someone-else')], head, 'claude'), null);
+  const wrongFallback = {
+    ...cleanComment,
+    body: cleanComment.body.replace('"fallbackFor":"claude"', '"fallbackFor":"codex"'),
+  };
+  assert.equal(gate.claudeResultFor([wrongFallback], head, 'claude'), null);
+  const directDeepSeek = review.parseDeepSeekOutput(200, payload(approveBody), head);
+  assert.equal(gate.claudeResultFor([fallbackComment(directDeepSeek)], head, 'claude'), null);
+});
+
+test('HTPR-9350 run clears the gate with a DeepSeek fallback while the switch is claude and REVIEW_UNAVAILABLE is unset', async () => {
+  const { run } = require('../.github/scripts/codex-review-gate.cjs');
+  const previous = process.env.REVIEW_UNAVAILABLE;
+  delete process.env.REVIEW_UNAVAILABLE;
+  try {
+    const decided = review.parseDeepSeekOutput(200, payload(approveBody), head, { fallbackFor: 'claude' });
+    const statuses = [];
+    const infos = [];
+    const empty = name => Object.assign(async () => ({ data: [] }), { api: name });
+    const pull = { data: { number: 7, state: 'open', draft: false, head: { sha: head, repo: { full_name: 'o/r' } }, base: { ref: 'production', repo: { full_name: 'o/r' } } } };
+    const github = {
+      graphql: async () => { throw new Error('the gate never reads through GraphQL'); },
+      paginate: async (method, params) => {
+        if (method.api === 'issues.listComments') {
+          return [{ user: { login: 'github-actions[bot]' }, html_url: 'https://example.test/c/fallback', body: decided.comment, created_at: '2026-11-11T11:00:00Z', updated_at: '2026-11-11T11:00:00Z' }];
+        }
+        return [];
+      },
+      rest: {
+        pulls: { list: empty('pulls.list'), listReviews: empty('pulls.listReviews'), listReviewComments: empty('pulls.listReviewComments'), get: async () => pull },
+        issues: {
+          listComments: empty('issues.listComments'),
+          listForRepo: async () => ({ data: [issue('claude')] }),
+          createComment: async args => { statuses.push({ comment: args.body }); },
+        },
+        repos: { listCommitStatusesForRef: empty('repos.listCommitStatusesForRef'), createCommitStatus: async args => { statuses.push(args); } },
+        checks: { listForRef: empty('checks.listForRef'), create: async () => {} },
+      },
+    };
+    const context = { repo: { owner: 'o', repo: 'r' }, payload: {}, serverUrl: 'https://github.test' };
+    await run({ github, context, core: { info: message => infos.push(message), warning: message => infos.push(message) }, single: 7 });
+    assert.ok(infos.includes('reviewer: claude'));
+    const published = statuses.filter(entry => entry.context);
+    assert.ok(published.length > 0);
+    assert.ok(published.every(entry => entry.state === 'success' && entry.sha === head));
+  } finally {
+    if (previous !== undefined) process.env.REVIEW_UNAVAILABLE = previous;
+  }
+});
+
+test('HTPR-9350 malformed DeepSeek findings are rejected and never approve', () => {
+  const major = finding('major');
+  const missingConfidence = { severity: 'major', file: 'a.ts', line: 3, title: 't', details: 'd', evidence: 'e' };
+  const malformed = [
+    { verdict: 'CONCERNS', summary: 'Major bug.', findings: [missingConfidence] },
+    { verdict: 'CONCERNS', summary: 'Bad confidence.', findings: [{ ...major, confidence: 'medium' }] },
+    { verdict: 'CONCERNS', summary: 'Bad severity.', findings: [{ ...major, severity: 'critical' }] },
+    { verdict: 'CONCERNS', summary: 'String finding.', findings: ['a major bug'] },
+    { verdict: 'CONCERNS', summary: 'Bad line.', findings: [{ ...major, line: 0 }] },
+    { verdict: 'CONCERNS', summary: 'Extra field.', findings: [{ ...major, extra: true }] },
+    { verdict: 'CONCERNS', summary: 'Missing title.', findings: [{ ...major, title: undefined }] },
+    { verdict: 'CONCERNS', summary: 'Too many.', findings: Array.from({ length: 21 }, () => major) },
+  ];
+  for (const body of malformed) {
+    const decided = review.parseDeepSeekOutput(200, payload(body), head);
+    assert.equal(decided.ok, false, body.summary);
+    assert.equal(decided.approval, false, body.summary);
+    assert.equal(decided.comment, null, body.summary);
+    assert.match(decided.reason, /schema/, body.summary);
+  }
+  const valid = review.parseDeepSeekOutput(200, payload({ verdict: 'CONCERNS', summary: 'Major bug.', findings: [major] }), head);
+  assert.equal(valid.ok, true);
+  assert.equal(valid.approval, false);
+  assert.equal(valid.review.blocking, 1);
+});
