@@ -72,6 +72,7 @@ const resetSavedHaikuChoicesOnce = cache(async (userId: number): Promise<Htpr703
 });
 
 export const ensureHtpr7038ModelReset = cache(async (userId: number): Promise<Htpr7038ModelResetResult> => {
+  let hadMissingMarker = false;
   if (prisma.htpr9019ModelChoiceAutoDone?.findUnique && prisma.htpr7038ModelChoiceResetDone?.findUnique) {
     try {
       const [autoDone, resetDone] = await Promise.all([
@@ -79,10 +80,21 @@ export const ensureHtpr7038ModelReset = cache(async (userId: number): Promise<Ht
         prisma.htpr7038ModelChoiceResetDone.findUnique({ where: { userId }, select: { userId: true } }),
       ]);
       if (autoDone && resetDone) return "done";
+      hadMissingMarker = true;
     } catch {}
   }
   const switched = await ensureHtpr9019ModelChoiceAuto(userId);
   if (switched === "failed") return "failed";
   const reset = await resetSavedHaikuChoicesOnce(userId);
-  return switched === "switched" ? "reset" : reset;
+  if (switched === "switched" || reset === "reset") return "reset";
+  if (hadMissingMarker && reset === "done" && prisma.htpr9019ModelChoiceAutoDone?.findUnique && prisma.htpr7038ModelChoiceResetDone?.findUnique) {
+    try {
+      const [autoDoneAfter, resetDoneAfter] = await Promise.all([
+        prisma.htpr9019ModelChoiceAutoDone.findUnique({ where: { userId }, select: { userId: true } }),
+        prisma.htpr7038ModelChoiceResetDone.findUnique({ where: { userId }, select: { userId: true } }),
+      ]);
+      if (autoDoneAfter && resetDoneAfter) return "reset";
+    } catch {}
+  }
+  return reset;
 });

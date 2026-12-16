@@ -14,6 +14,7 @@ const getAllTeamsMinimal = async (userId:number) => {
                     json:[]
                 })
             }
+            const ownerPromise = prisma.user.findUnique({where:{id:userId}, select:{accountId:true}})
             const participatingPromise = prisma.member_Team.findMany({
                 where: {
                     userId: parseInt(userId.toString()),
@@ -24,7 +25,7 @@ const getAllTeamsMinimal = async (userId:number) => {
                 relationLoadStrategy: "join"
             })
             void participatingPromise.catch(() => undefined)
-            const owner = await prisma.user.findUnique({where:{id:userId}, select:{accountId:true}})
+            const owner = await ownerPromise
             if (!owner) {
                 return ({
                     status:400,
