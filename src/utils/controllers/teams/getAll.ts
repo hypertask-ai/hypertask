@@ -37,6 +37,7 @@ const getAllTeams = async (userId:number) => {
 
             const [owned_teams, participating_teams] = await Promise.all([
             prisma.team.findMany({
+                relationLoadStrategy: "join",
                 where:{
                     googleAccountId:owner.id
                 },
@@ -79,6 +80,7 @@ const getAllTeams = async (userId:number) => {
             }),
             projectIds.length
                 ? prisma.team.findMany({
+                relationLoadStrategy: "join",
                 where:{
                     projects:{
                         some:{

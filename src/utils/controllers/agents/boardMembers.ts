@@ -60,6 +60,7 @@ export async function getBoardAgentMembers(
   requestingUserId: number,
 ): Promise<BoardAgentMemberRow[]> {
   const rows = await prisma.member.findMany({
+    relationLoadStrategy: "join",
     where: {
       projectId,
       agentId: { not: null },
@@ -79,6 +80,7 @@ export async function getBoardAgentMembers(
 
 export async function getHumanBoardMembers(projectId: number) {
   return prisma.member.findMany({
+    relationLoadStrategy: "join",
     where: {
       projectId,
       agentId: null,
@@ -93,6 +95,7 @@ export async function getAgentTeamIds(agentIds: string[]) {
   if (agentIds.length === 0) return new Map<string, string>();
 
   const memberships = await prisma.member.findMany({
+    relationLoadStrategy: "join",
     where: { agentId: { in: agentIds } },
     orderBy: { id: "asc" },
     select: {

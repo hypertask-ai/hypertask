@@ -29,7 +29,11 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const project = await getAccessibleAgentBoard(projectIdNumber, userId);
+  const [project, boardAgentRows, crossTeamEnabled] = await Promise.all([
+    getAccessibleAgentBoard(projectIdNumber, userId),
+    getBoardAgentMembers(projectIdNumber, userId),
+    crossTeamAgentsEnabled(userId),
+  ]);
   if (!project) {
     return NextResponse.json(
       { success: false, error: "Board not found" },
@@ -37,17 +41,18 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const boardAgentRows = await getBoardAgentMembers(projectIdNumber, userId);
-  const crossTeamEnabled = await crossTeamAgentsEnabled(userId);
-  const teamIdByAgentId = crossTeamEnabled ? null : await getAgentTeamIds(
-    boardAgentRows.map((row) => row.agent.id)
-  );
-  const provenance = !crossTeamEnabled && boardAgentRows.length > 0
-    ? await prisma.agent.findMany({
-        where: { id: { in: boardAgentRows.map((row) => row.agent.id) } },
+  let teamIdByAgentId: Map<string, string> | null = crossTeamEnabled ? null : new Map<string, string>();
+  let provenance: { id: string; crossTeamHomeTeamId: string | null; crossTeamAccessGranted: boolean }[] = [];
+  if (!crossTeamEnabled && boardAgentRows.length > 0) {
+    const agentIds = boardAgentRows.map((row) => row.agent.id);
+    [teamIdByAgentId, provenance] = await Promise.all([
+      getAgentTeamIds(agentIds),
+      prisma.agent.findMany({
+        where: { id: { in: agentIds } },
         select: { id: true, crossTeamHomeTeamId: true, crossTeamAccessGranted: true },
-      })
-    : [];
+      }),
+    ]);
+  }
   for (const agent of provenance) {
     if (agent.crossTeamAccessGranted && agent.crossTeamHomeTeamId) teamIdByAgentId?.set(agent.id, agent.crossTeamHomeTeamId);
   }
