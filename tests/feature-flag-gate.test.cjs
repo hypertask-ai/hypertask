@@ -3855,3 +3855,97 @@ export async function load(userId: string, isAdmin: boolean, items: string) {
   assert.match(result.reason, /removes existing feature flag/);
   assert.doesNotMatch(result.reason, /already on for everyone/);
 });
+
+function offRetiredFlagsSource(keys, serverKeys = keys) {
+  const lines = (list) => list.map((key) => `\n  "${key}",`).join("");
+  return retiredFlagsSource(keys).replace(/const RETIRED_CLIENT_FEATURE_FLAGS = \{[\s\S]*?\} as const;/,
+    `const RETIRED_SERVER_ONLY_OR_OFF_KEYS = new Set([${lines(serverKeys)}\n]);\nconst RETIRED_CLIENT_FEATURE_FLAGS: Record<string, true> = Object.fromEntries([...RETIRED_FEATURE_FLAG_KEYS].filter((key) => !RETIRED_SERVER_ONLY_OR_OFF_KEYS.has(key)).map((key) => [key, true]));`);
+}
+
+const deadPanelSource = (n) => `import { useFlag } from "@/hooks/useFlag";
+import { DEAD_${n}_FLAG } from "@/lib/flags/keys";
+import { NewPanel${n} } from "@/components/NewPanel${n}";
+export function Panel${n}({ extra }: { extra: boolean }) {
+  const deadOn = useFlag(DEAD_${n}_FLAG);
+  if (!deadOn) return <div>{extra ? "old" : "plain"}</div>;
+  return <NewPanel${n} />;
+}
+`;
+
+async function foldDeadPanel(n, key, off) {
+  const { foldFlagOnExtended, foldFlagOffExtended } = await import(pathToFileURL(path.join(root, ".github/scripts/fold-flag-on.mjs")).href);
+  const folded = (off ? foldFlagOffExtended : foldFlagOnExtended)(`src/components/Panel${n}.tsx`, deadPanelSource(n), `DEAD_${n}_FLAG`, require(process.env.FEATURE_FLAG_TYPESCRIPT_PATH), key);
+  assert.ok(folded, key);
+  return folded;
+}
+
+async function deadFlagRetirement(t, flags, { serverKeys, direction, importer = false } = {}) {
+  const { dir, git } = makeRepo(t);
+  perFlagLayout(dir);
+  writeFile(dir, "src/lib/flags.ts", offRetiredFlagsSource([], []));
+  const modes = { "htpr-1-other": "EVERYONE" };
+  flags.forEach(({ key, mode, highRisk }, n) => {
+    const risk = highRisk ? ', releaseRisk: { risk: "small", reason: "Dead panel", highRisk: "access" }' : "";
+    writeFile(dir, `src/lib/flags/definitions/${key}.ts`, `export const DEAD_${n}_FLAG = "${key}";\nexport default { key: DEAD_${n}_FLAG, kind: "feature", defaultMode: "${mode}", shippedOn: "2026-10-01", description: "Dead panel"${risk} } as const;\n`);
+    writeFile(dir, `e2e/smoke/flag-modes/${key}.json`, `{"mode":"${mode}"}\n`);
+    writeFile(dir, `src/components/Panel${n}.tsx`, deadPanelSource(n));
+    writeFile(dir, `src/components/NewPanel${n}.tsx`, `export function NewPanel${n}() {\n  return <section>new</section>;\n}\n`);
+    modes[key] = mode;
+  });
+  if (importer) writeFile(dir, "src/components/Other.tsx", 'import { NewPanel0 } from "./NewPanel0";\nexport const Other = () => <NewPanel0 />;\n');
+  const modesJson = () => `${JSON.stringify({ capturedAt: "2026-11-16T00:00:00.000Z", modes }, null, 2)}\n`;
+  writeFile(dir, "e2e/smoke/production-flag-modes.json", modesJson());
+  const base = commit(git, "base");
+  git(["update-ref", "refs/remotes/origin/production", base]);
+  for (const [n, { key, mode }] of flags.entries()) {
+    const off = (direction ?? (mode === "OFF" ? "off" : "on")) === "off";
+    fs.unlinkSync(path.join(dir, `src/lib/flags/definitions/${key}.ts`));
+    fs.unlinkSync(path.join(dir, `e2e/smoke/flag-modes/${key}.json`));
+    writeFile(dir, `src/components/Panel${n}.tsx`, await foldDeadPanel(n, key, off));
+    if (off) fs.unlinkSync(path.join(dir, `src/components/NewPanel${n}.tsx`));
+    delete modes[key];
+  }
+  const keys = flags.map(({ key }) => key);
+  writeFile(dir, "src/lib/flags.ts", offRetiredFlagsSource(keys, serverKeys ?? flags.filter(({ mode }) => mode === "OFF").map(({ key }) => key)));
+  writeFile(dir, "e2e/smoke/production-flag-modes.json", modesJson());
+  writeFile(dir, "src/prisma/migrations/20261216120000_drop_dead_panels/migration.sql", keys.map((key) => `DELETE FROM "FeatureFlag" WHERE "key" = '${key}';\n`).join(""));
+  const head = commit(git, "retire dead panels");
+  return evaluate("HTPR-2 [FEATURE] retire dead panels", base, head, dir);
+}
+
+const DEAD_A = "htpr-2-dead-alpha", DEAD_B = "htpr-2-dead-beta";
+
+test("a dead OFF flag retirement folds to false, deletes its dead component and passes", async (t) => {
+  const result = await deadFlagRetirement(t, [{ key: DEAD_A, mode: "OFF" }]);
+  assert.equal(result.pass, true, result.reason);
+  assert.equal(result.ownerReview, "exempt-ui");
+  assert.equal(result.reason, `This pull request only removes dead OFF feature flag ${DEAD_A}.`);
+});
+
+test("a bulk dead OFF flag retirement passes", async (t) => {
+  const result = await deadFlagRetirement(t, [{ key: DEAD_A, mode: "OFF" }, { key: DEAD_B, mode: "OFF" }]);
+  assert.equal(result.pass, true, result.reason);
+  assert.equal(result.reason, `This pull request only removes dead OFF feature flag ${DEAD_A}, ${DEAD_B}.`);
+});
+
+const refusedRetirements = {
+  "mixing EVERYONE and OFF flags": [[{ key: DEAD_A, mode: "EVERYONE" }, { key: DEAD_B, mode: "OFF" }]],
+  "a bulk OFF retirement with a high-risk flag": [[{ key: DEAD_A, mode: "OFF", highRisk: true }, { key: DEAD_B, mode: "OFF" }]],
+  "an OFF retirement missing RETIRED_SERVER_ONLY_OR_OFF_KEYS": [[{ key: DEAD_A, mode: "OFF" }], { serverKeys: [] }],
+  "an OFF flag folded to true": [[{ key: DEAD_A, mode: "OFF" }], { direction: "on" }],
+  "deleting a component another file still imports": [[{ key: DEAD_A, mode: "OFF" }], { importer: true }],
+};
+
+for (const [name, [flags, options]] of Object.entries(refusedRetirements)) {
+  test(`the flag gate refuses ${name}`, async (t) => {
+    const result = await deadFlagRetirement(t, flags, options);
+    assert.equal(result.pass, false);
+    assert.match(result.reason, /removes existing feature flag definition/);
+    assert.doesNotMatch(result.reason, /dead OFF feature flag|already on for everyone/);
+  });
+}
+
+test("a single high-risk dead OFF flag retirement passes", async (t) => {
+  const result = await deadFlagRetirement(t, [{ key: DEAD_A, mode: "OFF", highRisk: true }]);
+  assert.equal(result.pass, true, result.reason);
+});
