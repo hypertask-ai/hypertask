@@ -86,8 +86,7 @@ function fixture() {
     revokedToken: model([], 'revoked'), team: model([{ id: 'team', googleAccountId: 'account' }], 'team'), agentRunActivity: model([], 'agentRunActivity'),
     label: model([], 'label'), customField: model([], 'customField'), aI_Custom_Instructions: model([], 'aI_Custom_Instructions'),
     userSetting: { findUnique: async () => null },
-    $transaction: async run => run(prisma),
-    $queryRaw: async () => [],
+    $transaction: async run => run({ ...prisma, $queryRaw: async () => [] }),
   };
   const memberRows = (args = {}) => projects.flatMap(project => project.members.map(member => ({ ...member, projectId: project.id, project }))).filter(row => matches(row, args.where)).map(row => hydrate(row, args));
   prisma.member = {
