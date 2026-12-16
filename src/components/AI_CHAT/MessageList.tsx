@@ -180,7 +180,10 @@ export const MessageList: React.FC<MessageListProps> = ({ sidebarKey, active = t
                 onClick={() => {
                   chipSignal?.({ kind: "clicked", text: choice, index, chipType: "answer-choice" });
                   setAnsweredMessageId(latestAssistantMessage.id);
-                  void handleSendMessage(choice);
+                  const restore = () => setAnsweredMessageId((id) => (id === latestAssistantMessage.id ? null : id));
+                  const sent: boolean | Promise<boolean> = handleSendMessage(choice);
+                  if (sent === false) restore();
+                  else void Promise.resolve(sent).then((accepted) => { if (accepted === false) restore(); }, restore);
                 }}
               >
                 {choice}

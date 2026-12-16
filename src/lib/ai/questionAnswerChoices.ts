@@ -104,6 +104,25 @@ function parseOptionLine(line: string): string | null {
   return null;
 }
 
+const CHOICE_REQUEST = /\b(choose|pick|select)\b/i;
+const CHOICE_QUESTION = /\b(choices?|options?|approaches?|alternatives?)\b/i;
+
+function isExplicitOptionLine(line: string): boolean {
+  const marker = stripListMarker(line) ?? line.trim();
+  return stripExplicitOption(line) !== null || /^[A-Za-z][).:-]\s+\S/.test(marker);
+}
+
+function listAnswersFinalQuestion(lines: string[], start: number, endExclusive: number, questionLine: string): boolean {
+  const question = cleanQuestion(questionLine).toLowerCase();
+  if (startsWithIgnoreCase(question, "which") && isBoundary(question[5])) return true;
+  if (startsWithIgnoreCase(question, "what") && isBoundary(question[4]) && CHOICE_QUESTION.test(question)) return true;
+  if (CHOICE_QUESTION.test(question) && /\b(which|what|prefer|want|choose|pick)\b/.test(question)) return true;
+  let lead = start - 1;
+  while (lead >= 0 && lines[lead] === "") lead -= 1;
+  return (lead >= 0 && CHOICE_REQUEST.test(lines[lead])) ||
+    lines.slice(start, endExclusive).some((line) => line !== "" && isExplicitOptionLine(line));
+}
+
 function trailingOptionBlock(lines: string[], endExclusive: number): { choices: string[]; start: number } {
   let index = endExclusive - 1;
   while (index >= 0 && lines[index] === "") index -= 1;
@@ -222,7 +241,7 @@ export function extractQuestionAnswerChoices(content: string, streaming = false)
   if (isQuestionLine(lines[lastIndex])) {
     questionLine = lines[lastIndex];
     const block = trailingOptionBlock(lines, lastIndex);
-    if (block.choices.length >= MIN_ANSWER_CHOICES) choices = block.choices;
+    if (block.choices.length >= MIN_ANSWER_CHOICES && listAnswersFinalQuestion(lines, block.start, lastIndex, questionLine)) choices = block.choices;
   } else {
     const block = trailingOptionBlock(lines, lastIndex + 1);
     if (block.choices.length < MIN_ANSWER_CHOICES) return [];
