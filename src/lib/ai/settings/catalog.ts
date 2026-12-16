@@ -46,6 +46,23 @@ export const settingsPages = {
   announcements: "Latest updates",
 } as const satisfies Record<SettingsSectionId, string>;
 
+export const teamSettingsPages = {
+  ...settingsPages,
+  notifications: "Mentions, comments, assignments, task updates and due dates, each by email and push; master email notifications. Push notifications on this device stay manual",
+  "board-general": "Column visibility can be switched. Ticket prefix, board notifications, time tracking, archive, restore, delete, and per-column auto-assign stay manual",
+} as const satisfies Record<SettingsSectionId, string>;
+
+export const teamAreas = ["column", "notification-default", "ai-model", "ai-key", "skill", "integration", "agent-token"] as const;
+export const teamAreaPages = {
+  column: "board-general",
+  "notification-default": "notifications",
+  "ai-model": "ai-models",
+  "ai-key": "apiKeys",
+  skill: "skills",
+  integration: "webhooks",
+  "agent-token": "management-keys",
+} as const satisfies Record<(typeof teamAreas)[number], SettingsSectionId>;
+
 export const settingsPageSchema = z.enum(Object.keys(settingsPages) as [keyof typeof settingsPages, ...(keyof typeof settingsPages)[]]);
 export const settingsScopeSchema = z.object({
   section: settingsPageSchema,
@@ -54,7 +71,13 @@ export const settingsScopeSchema = z.object({
 }).strict();
 export type SettingsScope = z.infer<typeof settingsScopeSchema>;
 
-export const settingChangeSchema = z.discriminatedUnion("kind", [
+const teamAreaSettingChangeSchema = z.object({
+  kind: z.literal("team-area"),
+  area: z.enum(teamAreas),
+  target: z.string().trim().min(1).max(80),
+  value: z.boolean(),
+}).strict();
+const settingChangeOptions = [
   z.object({ kind: z.literal("theme"), value: z.enum(["system", "porcelain", "graphite", "graphite-2", "amoled", "dia", "rounded"]) }).strict(),
   z.object({
     kind: z.literal("notification"),
@@ -66,8 +89,11 @@ export const settingChangeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("team-label"), labelId: z.string().uuid().optional(), value: z.string().trim().min(1).max(60), teamId: z.string().min(1).max(64).optional() }).strict(),
   z.object({ kind: z.literal("team-role"), targetUserId: z.number().int().positive(), value: z.enum(["Admin", "Member"]), teamId: z.string().min(1).max(64).optional() }).strict(),
   z.object({ kind: z.literal("team-member"), targetUserId: z.number().int().positive(), value: z.literal("Removed"), teamId: z.string().min(1).max(64).optional() }).strict(),
-]);
-export const boardSettingChangeSchema = z.discriminatedUnion("kind", [settingChangeSchema.options[0], settingChangeSchema.options[1], settingChangeSchema.options[2]]);
+] as const;
+export const settingChangeSchema = z.discriminatedUnion("kind", [...settingChangeOptions, teamAreaSettingChangeSchema]);
+export const legacySettingChangeSchema = z.discriminatedUnion("kind", [...settingChangeOptions]);
+export const boardSettingChangeSchema = z.discriminatedUnion("kind", [settingChangeOptions[0], settingChangeOptions[1], settingChangeOptions[2]]);
+export const boardTeamSettingChangeSchema = z.discriminatedUnion("kind", [settingChangeOptions[0], settingChangeOptions[1], settingChangeOptions[2], teamAreaSettingChangeSchema]);
 export type SettingChange = z.infer<typeof settingChangeSchema>;
 export type TeamSettingChange = Extract<SettingChange, { kind: "team-label" | "team-role" | "team-member" }>;
 export type TeamSettingGrant = { teamId: string; accessBinding: string; expiresAt: number };
@@ -98,12 +124,14 @@ export function settingsScopeFromPath(path: string | null | undefined, projectId
   if (path !== "/settings" && !path?.startsWith("/settings/")) return undefined;
   const section = settingsPageSchema.safeParse((path ?? "").split("/")[2] || "general");
   if (!section.success) return undefined;
-  return { section: section.data, ...(section.data.startsWith("board-") || section.data === "members" ? { projectId } : {}), ...(theme ? { theme } : {}) };
+  const sharesBoard = section.data.startsWith("board-") || section.data === "members" || section.data === "ai-models" || section.data === "apiKeys" || section.data === "skills" || section.data === "webhooks" || section.data === "management-keys";
+  return { section: section.data, ...(sharesBoard ? { projectId } : {}), ...(theme ? { theme } : {}) };
 }
 
 export function assertSettingPage(scope: SettingsScope, change: SettingChange) {
   const allowed = change.kind === "theme" ? scope.section === "appearance"
     : change.kind === "notification" ? scope.section === "notifications"
+      : change.kind === "team-area" ? scope.section === teamAreaPages[change.area] && (change.area === "notification-default" || !!scope.projectId)
       : (scope.section === "board-members" || scope.section === "members") && !!scope.projectId;
   if (!allowed) throw new Error("Open the setting's page before asking for this change.");
 }
@@ -116,7 +144,7 @@ export function settingProposalCard(proposal: SettingProposal): SettingProposalC
     after: proposal.after,
     status: proposal.status,
     path: `/settings/${proposal.scope.section}`,
-    accessChange: ["board-role", "team-role", "team-member"].includes(proposal.change.kind),
+    accessChange: ["board-role", "team-role", "team-member"].includes(proposal.change.kind) || (proposal.change.kind === "team-area" && (proposal.change.area === "ai-key" || proposal.change.area === "agent-token" || proposal.change.area === "integration")),
     ...(proposal.change.kind === "team-member" ? { canUndo: false } : {}),
   };
 }

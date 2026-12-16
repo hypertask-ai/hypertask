@@ -110,6 +110,7 @@ export function buildTools(
   skillDraftsEnabled = false,
   ticketRows?: TicketRowsSink,
   docsRoutingEnabled = false,
+  teamSettingsChatEnabled = false,
 ): ToolSet {
   const context = createToolContext(user, body, send, recordToolExecution, actingAgentId, recordToolStart, heartbeatTurn, abortSignal, inlineAgentImagesEnabled, teamScope, skillDraftsEnabled, ticketRows, docsRoutingEnabled);
   const tools: ToolSet = {
@@ -200,7 +201,7 @@ export function buildTools(
     web_search: createWebSearchTool(context).web_search,
     search_help_docs: createSearchHelpDocsTool(context).search_help_docs,
     hypertask_show_ticket_rows: createShowTicketRowsTool(context).hypertask_show_ticket_rows,
-    hypertask_settings: createSettingsTool(context).hypertask_settings,
+    hypertask_settings: createSettingsTool(context, teamSettingsChatEnabled).hypertask_settings,
   };
 
   Object.seal(tools);

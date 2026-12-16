@@ -2,6 +2,7 @@ import prisma from "@/lib/prisma";
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_7328_ROUNDED_THEME_FLAG } from "@/lib/flags/keys";
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
+import { HTPR_9282_TEAM_SETTINGS_CHAT_FLAG } from "@/lib/flags/definitions/htpr-9282-team-settings-chat";
 import { readThemeVisibility } from "@/lib/themeVisibilityServer";
 import { availableThemeOptions, normalizeThemePreference } from "@/lib/themePreferences";
 import setMemberRole from "@/utils/controllers/projects/setMemberRole";
@@ -9,6 +10,7 @@ import { notificationCategories, notificationCellValue, updateNotificationMatrix
 import { broadcastBoardChange } from "@/lib/realtime/server";
 import { assertSettingPage, isTeamSettingChange, type SettingChange, type SettingProposal, type SettingsScope, type SettingValue } from "./catalog";
 import { applyTeamSettingChange, readTeamSettingChange, readTeamSettingsPage } from "./team";
+import { applyTeamArea, readTeamArea, readTeamAreaPage } from "./teamAreas";
 
 export class SettingChangeRejectedError extends Error {}
 
@@ -55,6 +57,8 @@ export async function readSettingsPage(userId: number, scope: SettingsScope) {
     if (!project) throw new Error("Board not found or access denied.");
     return { board: project.title, ownerId: project.ownerId, canChangeRoles: project.ownerId === userId, members: project.members, ...(await readTeamSettingsPage(userId, scope)) };
   }
+  const teamPage = await isFeatureEnabled(HTPR_9282_TEAM_SETTINGS_CHAT_FLAG, userId) ? await readTeamAreaPage(userId, scope) : null;
+  if (teamPage) return teamPage;
   return { manualOnly: true };
 }
 
@@ -88,6 +92,10 @@ export async function readSettingChange(userId: number, scope: SettingsScope, ch
       value: notificationCellValue(settings.notificationMatrix, settings.notificationPreference ?? "all", change.category, change.channel),
     };
   }
+  if (change.kind === "team-area") {
+    if (!(await isFeatureEnabled(HTPR_9282_TEAM_SETTINGS_CHAT_FLAG, userId))) throw new Error("These team settings are not available for your account.");
+    return readTeamArea(userId, scope, change);
+  }
   const page = await readSettingsPage(userId, scope);
   if (!("canChangeRoles" in page) || !page.canChangeRoles) throw new Error("Only the board owner can change member roles. Open Board settings, Members.");
   if (change.targetUserId === userId || change.targetUserId === page.ownerId) throw new Error("You cannot change your own role or the board owner's role.");
@@ -119,6 +127,12 @@ export async function applySettingChange(proposal: SettingProposal, undo: boolea
     : undefined;
   if (change.kind === "notification") {
     await updateNotificationMatrix(proposal.userId, { category: change.category, channel: change.channel, expected: expected as boolean, value: next as boolean }, receipt);
+    return {};
+  }
+  if (change.kind === "team-area") {
+    if (!(await isFeatureEnabled(HTPR_9282_TEAM_SETTINGS_CHAT_FLAG, proposal.userId))) throw new Error("These team settings are not available for your account.");
+    await applyTeamArea(proposal.userId, scope, change, expected as boolean, next as boolean, receipt);
+    if (change.area === "column" && scope.projectId) void broadcastBoardChange(scope.projectId, { originUserId: proposal.userId });
     return {};
   }
   const result = await setMemberRole(proposal.userId, scope.projectId!, change.targetUserId, next as "Admin" | "Member", expected as "Admin" | "Member", receipt);
