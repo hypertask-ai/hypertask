@@ -15,7 +15,6 @@ const files = [
   "src/components/Modals/StartDate/index.tsx",
   "src/components/Modals/RemindMe/RemindMeComponent.tsx",
   "src/components/Modals/McpToken/hooks/useMcpToken.ts",
-  "src/components/Modals/InteractiveTutorialMobileBlocking/InteractiveTutorialMobileBlocking.tsx",
 ];
 
 function descendants(node, predicate) {

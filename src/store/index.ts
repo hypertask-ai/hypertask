@@ -9,7 +9,6 @@ import type { IAttachment, IProject, ISection, ITask, ITasksPlaylist, ITeamByokA
 import { atom, recoilPersist, selectorFamily } from "@/lib/state";
 import { atomWithStorage, createJSONStorage } from "jotai/utils";
 import type { TDefaultEditFocus, TSectionPayload } from "@/models/CreateTaskModalModels/model";
-import type { ITutorialAtom } from "@/models/InteractiveOnboarding/model";
 import type { IAnnouncement } from "@/models/Announcements/model";
 import { AI_CHAT_SIDEBAR_DEFAULT_PX } from "@/lib/configs/style.config";
 import type { StorePlanKind, StripeBillingInterval } from "@/lib/planFromStripePriceId";
@@ -691,15 +690,6 @@ interface IUploadingDescriptionAtom {
 export const uploadingStateCreateTaskModalAtom = atom<IUploadingDescriptionAtom | undefined> ({
     key:"uploadingStateCreateTaskModalAtom",
     default:undefined,
-})
-
-export const tutorialActiveSceneAtom=atom<ITutorialAtom>({
-  key:"tutorialActiveSceneAtom",
-  default:{
-    index:0,
-    phase:0,
-    currPage:"landing"
-  },
 })
 
 export const newTaskCreatedAtom = atom<ITask | undefined>({

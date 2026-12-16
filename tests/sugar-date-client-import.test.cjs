@@ -6,7 +6,6 @@ const test = require("node:test");
 const root = path.resolve(__dirname, "..");
 const clientDateCallers = [
   "src/hooks/General/useGetTimeOptions.ts",
-  "src/lib/constants/InteractiveOnboarding/constants.ts",
   "src/utils/helperFunctions/dateParse.ts",
 ];
 

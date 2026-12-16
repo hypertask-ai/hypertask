@@ -184,28 +184,3 @@ test("step data keeps movement order, arrow aliases, and fresh move definitions"
     arrowleft: "h", arrowdown: "j", arrowup: "k", arrowright: "l",
   });
 });
-
-test("legacy step factories preserve all 34 handlers and the first scene", () => {
-  const steps = loadModule("tutorialSteps.ts", {
-    "@/lib/constants/InteractiveOnboarding/constants": {},
-    "@/lib/constants/constants": {},
-    "react-hot-toast": {},
-    "@/lib/errors/userError": { notifyError() {} },
-  });
-  const calls = [];
-  let state = { scene0: false };
-  const context = {
-    setSceneState: (update) => { state = update(state); },
-    updateScene: (...args) => calls.push(args),
-    errorShake: () => calls.push("shake"),
-  };
-  const handlers = Object.assign({}, ...Object.values(steps).map((factory) => factory(context)));
-  assert.deepEqual(Object.keys(handlers), Array.from({ length: 34 }, (_, index) => `scene${index}`));
-  const enter = keyboardEvent("Enter");
-  handlers.scene0(enter);
-  assert.equal(state.scene0, true);
-  assert.deepEqual(calls, [[undefined, false, 0]]);
-  assert.deepEqual(enter.calls, ["preventDefault"]);
-  handlers.scene0(keyboardEvent("x"));
-  assert.equal(calls[1], "shake");
-});
