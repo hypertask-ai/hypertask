@@ -1,7 +1,5 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { loadModule } = require("./helpers/loadModule.cjs");
-
 const guards = import("../scripts/check-state-machine-guards.mjs");
 const hits = (findings) => findings.map(({ rule, line }) => [rule, line]);
 
@@ -25,7 +23,7 @@ test("clean code passes every guard, even in a reminders folder", async () => {
   assert.deepEqual(findViolations(clean, "src/utils/controllers/reminders/clean.ts"), []);
 });
 
-test("Wave 1 skill offer lock: a raw redis.del(lockKey) fails and names releaseRedisLock", async () => {
+test("Wave 1 skill offer lock: a raw redis.del(lockKey) fails and names the compare-and-delete fix", async () => {
   const { findViolations } = await guards;
   const broken = `export async function decide(redis, lockKey) {
   try {
@@ -39,7 +37,7 @@ test("Wave 1 skill offer lock: a raw redis.del(lockKey) fails and names releaseR
 }`;
   const findings = findViolations(broken, "src/lib/ai/skillOffers/store.ts");
   assert.deepEqual(hits(findings), [["raw-lock-del", 5], ["raw-lock-del", 6], ["raw-lock-del", 7], ["raw-lock-del", 8]]);
-  assert.match(findings[0].message, /^src\/lib\/ai\/skillOffers\/store\.ts:5: raw-lock-del: .*without checking its token.*Fix: .*releaseRedisLock\(redis, key, token\)/);
+  assert.match(findings[0].message, /^src\/lib\/ai\/skillOffers\/store\.ts:5: raw-lock-del: .*without checking its token.*Fix: .*Lua compare-and-delete script \(eval\) instead of raw redis\.del/);
 });
 
 test("Wave 2 reminder restore: a notification query without agentId: null fails in reminder code only", async () => {
@@ -90,23 +88,4 @@ test("the baseline lets fixed spots pass, fails new ones, and only shrinks", asy
   assert.deepEqual(baselineGrowth(baseline, {}), []);
   assert.deepEqual(baselineGrowth(baseline, { "src/a.ts": { "raw-lock-del": 2 } }), [{ file: "src/a.ts", rule: "raw-lock-del", before: 1, after: 2 }]);
   assert.equal(baselineGrowth(baseline, { "src/b.ts": { "raw-lock-del": 1 } }).length, 1);
-});
-
-test("releaseRedisLock deletes only when the token still matches", async () => {
-  const { releaseRedisLock } = loadModule("src/lib/redisLock.ts");
-  const store = new Map([["lock:a", "mine"]]);
-  const redis = {
-    async eval(script, numKeys, key, token) {
-      assert.match(script, /^if redis\.call\("get", KEYS\[1\]\) == ARGV\[1\] then return redis\.call\("del", KEYS\[1\]\) else return 0 end$/);
-      assert.equal(numKeys, 1);
-      if (store.get(key) !== token) return 0;
-      store.delete(key);
-      return 1;
-    },
-  };
-  assert.equal(await releaseRedisLock(redis, "lock:a", "theirs"), false);
-  assert.equal(store.get("lock:a"), "mine");
-  assert.equal(await releaseRedisLock(redis, "lock:a", "mine"), true);
-  assert.equal(store.has("lock:a"), false);
-  assert.equal(await releaseRedisLock(redis, "lock:a", "mine"), false);
 });

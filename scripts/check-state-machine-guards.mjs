@@ -6,14 +6,13 @@ import parser from "@typescript-eslint/parser";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const BASELINE_FILE = "scripts/state-machine-guards-baseline.json";
-const LOCK_HELPER_FILE = "src/lib/redisLock.ts";
 const REMINDER_PATH = /reminder/i;
 const REMINDER_NOTIFICATION_READS = new Set(["findMany", "findFirst", "findFirstOrThrow", "updateMany", "count"]);
 
 export const RULES = {
   "raw-lock-del": {
     invariant: "a Redis lock is released only by the caller that still owns it, but this deletes the lock key without checking its token, so a slow holder can delete a lock another caller now owns",
-    fix: "store a random token when you set the lock and release it with releaseRedisLock(redis, key, token) from @/lib/redisLock",
+    fix: "store a random token when setting the lock and release it with a Lua compare-and-delete script (eval) instead of raw redis.del",
   },
   "reminder-notification-agent-scope": {
     invariant: "reminder notification queries touch only human inbox rows, but this where clause has no agentId filter, so it also matches agent notifications",
@@ -53,7 +52,7 @@ function ruleFor(call, source, file) {
   const method = memberName(call.callee);
   const model = memberName(unwrap(call.callee.object));
   const [first] = call.arguments;
-  if (method === "del" && file !== LOCK_HELPER_FILE && call.arguments.some((arg) => hasLockWord(source.slice(...arg.range)))) return "raw-lock-del";
+  if (method === "del" && call.arguments.some((arg) => hasLockWord(source.slice(...arg.range)))) return "raw-lock-del";
   if (model === "notification" && REMINDER_NOTIFICATION_READS.has(method) && REMINDER_PATH.test(file)) {
     const where = objectLiteral(property(objectLiteral(first), "where")?.value);
     if (where && !scopesAgent(where)) return "reminder-notification-agent-scope";
