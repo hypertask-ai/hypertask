@@ -12,8 +12,6 @@ import { HTPR_9367_FEEDBACK_REOPEN_FRICTION_FLAG } from '@/lib/flags/definitions
 
 const PROJECT_ID = 12057
 const SECTION_ID = 34534
-const REOPEN_SECTION_ID = 4389
-const REOPEN_SECTION_TITLE = 'Backlog'
 const FRICTION_LABEL = 'agent-friction'
 const FRICTION_KINDS = new Set(['friction', 'missing', 'idea'])
 const MAX_ERROR_DETAIL = 160
@@ -23,6 +21,21 @@ export class AiFeedbackError extends Error {
   constructor(public readonly status: number, message: string) {
     super(message)
   }
+}
+
+type ReopenSection = { id: number; section_title: string }
+
+async function resolveReopenSection(client: Pick<typeof prisma, 'section'>, projectId: number): Promise<ReopenSection | null> {
+  const sections = await client.section.findMany({
+    where: { projectId, deleted: false, visibility: true },
+    select: { id: true, section_title: true, isDone: true },
+    orderBy: [{ ranking: 'asc' }, { id: 'asc' }],
+  })
+  const isDone = (item: { id: number; section_title: string; isDone: boolean | null }) => item.isDone === true || item.section_title.toLowerCase() === 'done'
+  const open = sections.filter((item) => !isDone(item))
+  const backlog = open.find((item) => item.section_title.toLowerCase() === 'backlog')
+  const destination = backlog ?? (projectId === PROJECT_ID ? open.find((item) => item.id === SECTION_ID) : undefined) ?? open[0]
+  return destination ? { id: destination.id, section_title: destination.section_title } : null
 }
 
 function reporterLine(label: string, values: string[]): string {
@@ -353,7 +366,7 @@ export async function fileAiFeedback(raw: unknown, userId?: number, reporter: { 
         const section = project?.section[0]
         if (!project?.uniqueIdentifier || !section) throw new AiFeedbackError(503, 'Feedback destination is not configured')
         const displayName = scrubFeedbackText(user?.displayName ?? '').replace(/,/g, ' ').slice(0, 60) || undefined
-        const ticketSelect = { id: true, userId: true, ticketNumber: true, uniqueIndex: true }
+        const ticketSelect = { id: true, userId: true, ticketNumber: true, uniqueIndex: true, projectId: true }
         let existing = await tx.task.findFirst({ where, select: ticketSelect })
         if (!existing && tx.comment?.findFirst) {
           const logged = await tx.comment.findFirst({
@@ -410,7 +423,7 @@ export async function fileAiFeedback(raw: unknown, userId?: number, reporter: { 
         let reopened = false
         const quietFixable = !existing && reporter.origin === 'automatic' ? await quietFixableReports(userId) : false
         if (!existing && (quietFixable || reopenFrictionEnabled)) {
-          const closedSelect = { id: true, userId: true, ticketNumber: true, uniqueIndex: true, createdAt: true }
+          const closedSelect = { id: true, userId: true, ticketNumber: true, uniqueIndex: true, projectId: true, createdAt: true }
           let closed = await tx.task.findFirst({
             where: { ...closedWhere, description_: { is: { content: { contains: marker } } } },
             orderBy: { id: 'desc' }, select: closedSelect,
@@ -476,15 +489,18 @@ export async function fileAiFeedback(raw: unknown, userId?: number, reporter: { 
             }
           }
           if (reopened && tx.task?.update) {
-            await tx.task.update({
-              where: { id: existing.id },
-              data: {
-                sectionId: REOPEN_SECTION_ID,
-                section: REOPEN_SECTION_TITLE,
-                sectionChangedAt: new Date(),
-                updatedAt: new Date(),
-              },
-            })
+            const reopenSection = await resolveReopenSection(tx, existing.projectId ?? PROJECT_ID)
+            if (reopenSection) {
+              await tx.task.update({
+                where: { id: existing.id },
+                data: {
+                  sectionId: reopenSection.id,
+                  section: reopenSection.section_title,
+                  sectionChangedAt: new Date(),
+                  updatedAt: new Date(),
+                },
+              })
+            }
           }
           changedTaskId = existing.id
           return receipt(existing, true, count, project.uniqueIdentifier)

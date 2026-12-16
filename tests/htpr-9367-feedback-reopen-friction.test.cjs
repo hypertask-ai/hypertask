@@ -6,11 +6,25 @@ const { stubFlags } = require('./helpers/flags.cjs')
 const FLAG = 'htpr-9367-feedback-reopen-friction'
 const internal = { id: 6, email: 'valentin.yeo@gmail.com', displayName: 'Valentin Yeo' }
 
-function setup(flagOn) {
+function setup(flagOn, sectionsByProject = {}) {
   const created = [], comments = [], rows = [], labels = [{ id: 'label-ai', value: 'ai-feedback' }]
   const labelCreates = [], commentUpdates = [], taskUpdates = [], flagReads = []
+  const defaultSections = {
+    12057: [
+      { id: 2, section_title: 'Done', isDone: true },
+      { id: 1, section_title: 'Todo', isDone: false },
+      { id: 3, section_title: 'Backlog', isDone: false },
+    ],
+  }
+  const sectionRows = { ...defaultSections, ...sectionsByProject }
   const db = {
-    section: { findMany: async () => [{ id: 2, section_title: 'Done' }] },
+    section: {
+      findMany: async ({ where }) => {
+        const rows = sectionRows[where.projectId] ?? []
+        if (where.OR) return rows.filter((item) => item.isDone === true || item.section_title === 'Done')
+        return rows
+      },
+    },
     project: { findFirst: async () => ({ uniqueIdentifier: 'HTPR', section: [{ id: 1, section_title: 'Todo' }] }) },
     user: { findUnique: async () => internal },
     label: {
@@ -97,7 +111,7 @@ test('a repeat of a closed feedback fingerprint reopens the ticket to Backlog an
   const f = setup(true)
   const input = { ...serverError, surface: 'mcp' }
   const fp = f.load('src/lib/aiFeedback/input.ts').feedbackFingerprint(input)
-  f.rows.push({ id: 88, section: 'Done', sectionId: 2, userId: 6, ticketNumber: 'HTPR-8100', uniqueIndex: 8100, description: `<p>Fingerprint: ai-fb-${fp.slice(0, 12)}</p>` })
+  f.rows.push({ id: 88, section: 'Done', sectionId: 2, projectId: 12057, userId: 6, ticketNumber: 'HTPR-8100', uniqueIndex: 8100, description: `<p>Fingerprint: ai-fb-${fp.slice(0, 12)}</p>` })
   f.comments.push({ id: 91, taskId: 88, creatorId: 6, agentId: null, text: `<p>AI feedback tally: ai-fb-${fp.slice(0, 12)}</p><p>Seen 3 times</p>` })
   const result = await f.fileAiFeedback(input, 6, { origin: 'agent', agentName: 'Runner' })
   assert.equal(result.success, true)
@@ -110,8 +124,38 @@ test('a repeat of a closed feedback fingerprint reopens the ticket to Backlog an
   assert.match(f.comments[0].text, /Seen 4 times/)
   assert.equal(f.taskUpdates.length, 1)
   assert.equal(f.taskUpdates[0].where.id, 88)
-  assert.equal(f.taskUpdates[0].data.sectionId, 4389)
+  assert.equal(f.taskUpdates[0].data.sectionId, 3)
   assert.equal(f.taskUpdates[0].data.section, 'Backlog')
+  assert.notEqual(f.taskUpdates[0].data.sectionId, 4389)
+})
+
+test('reopen resolves the destination section inside the task board and falls back to its first open section', async () => {
+  const f = setup(true, {
+    12057: [
+      { id: 2, section_title: 'Done', isDone: true },
+      { id: 7, section_title: 'Inbox', isDone: false },
+      { id: 8, section_title: 'Doing', isDone: false },
+    ],
+  })
+  const input = { ...serverError, surface: 'mcp' }
+  const fp = f.load('src/lib/aiFeedback/input.ts').feedbackFingerprint(input)
+  f.rows.push({ id: 88, section: 'Done', sectionId: 2, projectId: 12057, userId: 6, ticketNumber: 'HTPR-8100', uniqueIndex: 8100, description: `<p>Fingerprint: ai-fb-${fp.slice(0, 12)}</p>` })
+  f.comments.push({ id: 91, taskId: 88, creatorId: 6, agentId: null, text: `<p>AI feedback tally: ai-fb-${fp.slice(0, 12)}</p><p>Seen 3 times</p>` })
+  await f.fileAiFeedback(input, 6, { origin: 'agent', agentName: 'Runner' })
+  assert.equal(f.taskUpdates.length, 1)
+  assert.equal(f.taskUpdates[0].data.sectionId, 7)
+  assert.equal(f.taskUpdates[0].data.section, 'Inbox')
+})
+
+test('reopen skips the section update when the task board has no open section', async () => {
+  const f = setup(true, { 12057: [{ id: 2, section_title: 'Done', isDone: true }] })
+  const input = { ...serverError, surface: 'mcp' }
+  const fp = f.load('src/lib/aiFeedback/input.ts').feedbackFingerprint(input)
+  f.rows.push({ id: 88, section: 'Done', sectionId: 2, projectId: 12057, userId: 6, ticketNumber: 'HTPR-8100', uniqueIndex: 8100, description: `<p>Fingerprint: ai-fb-${fp.slice(0, 12)}</p>` })
+  f.comments.push({ id: 91, taskId: 88, creatorId: 6, agentId: null, text: `<p>AI feedback tally: ai-fb-${fp.slice(0, 12)}</p><p>Seen 3 times</p>` })
+  const result = await f.fileAiFeedback(input, 6, { origin: 'agent', agentName: 'Runner' })
+  assert.equal(result.success, true)
+  assert.equal(f.taskUpdates.length, 0)
 })
 
 test('server error reports carry the scrubbed short error detail', async () => {
@@ -140,7 +184,7 @@ test('flag off preserves one label, duplicate filing for closed fingerprints and
   const closed = setup(false)
   const input = { ...serverError, surface: 'mcp' }
   const fp = closed.load('src/lib/aiFeedback/input.ts').feedbackFingerprint(input)
-  closed.rows.push({ id: 88, section: 'Done', sectionId: 2, userId: 6, ticketNumber: 'HTPR-8100', uniqueIndex: 8100, description: `<p>Fingerprint: ai-fb-${fp.slice(0, 12)}</p>` })
+  closed.rows.push({ id: 88, section: 'Done', sectionId: 2, projectId: 12057, userId: 6, ticketNumber: 'HTPR-8100', uniqueIndex: 8100, description: `<p>Fingerprint: ai-fb-${fp.slice(0, 12)}</p>` })
   const result = await closed.fileAiFeedback({ ...input, error: 'private detail' }, 6, { origin: 'agent', agentName: 'Runner' })
   assert.equal(result.deduped, false)
   assert.equal(closed.created.length, 1)
