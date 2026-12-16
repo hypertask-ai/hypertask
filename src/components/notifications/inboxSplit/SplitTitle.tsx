@@ -38,7 +38,7 @@ const SplitTitle = ({
                         justify-start
                         whitespace-nowrap footer_tags_main items-center
                         @md:pr-[10px] @lg:pr-[15px]
-                        text-content flex shrink-0 gap-1 border-0 bg-transparent p-0 text-left
+                        text-content flex shrink-0 gap-1 border-0 bg-transparent text-left
                         focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shadcn-primary`}
         onClick={onClick}
       >
