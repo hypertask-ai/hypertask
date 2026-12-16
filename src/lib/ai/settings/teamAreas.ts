@@ -4,6 +4,7 @@ import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_9282_TEAM_SETTINGS_CHAT_FLAG } from "@/lib/flags/definitions/htpr-9282-team-settings-chat";
 import { AI_PROVIDERS, isAiProviderKey, isByokProviderKey, resolveTeamProviderEnabled } from "@/lib/aiProviders";
 import { applyColumnVisibility, isColumnVisibleInView } from "@/utils/controllers/section/viewColumnVisibility";
+import { withLockedTeamAiSettings } from "@/utils/controllers/teams/updateTeamAiSettingsAtomically";
 import type { ColumnVisibilitySnapshot, SettingChange, SettingsScope } from "./catalog";
 type TeamChange = Extract<SettingChange, { kind: "team-area" }>;
 type Receipt = { id: string; userId: number; proposalId: string; action: string };
@@ -46,10 +47,7 @@ async function applyColumnChange(userId: number, projectId: number, sectionId: n
       const priorColumns = viewColumnEntries(restore.boardColumnsView), priorEntry = priorColumns.find((column) => (column.id ?? column.sectionId) === sectionId);
       const currentColumns = viewColumnEntries(currentView?.board_columns_view);
       const restored = priorEntry ? (currentColumns.some((column) => (column.id ?? column.sectionId) === sectionId) ? currentColumns.map((column) => (column.id ?? column.sectionId) === sectionId ? priorEntry : column) : [...currentColumns, priorEntry]) : currentColumns.filter((column) => (column.id ?? column.sectionId) !== sectionId);
-      if (currentView && restore.createdDraft && JSON.stringify(restored) === JSON.stringify(priorColumns)) {
-        await tx.user_Project_View.updateMany({ where: { unsavedViewId: currentView.id }, data: { unsavedViewId: null } });
-        await tx.view.deleteMany({ where: { id: currentView.id } });
-      } else if (currentView && (await tx.view.updateMany({ where: { id: currentView.id }, data: { board_columns_view: restored as unknown as Prisma.InputJsonValue } })).count !== 1) throw new Error(stale);
+      if (currentView && (await tx.view.updateMany({ where: { id: currentView.id }, data: { board_columns_view: restored as unknown as Prisma.InputJsonValue } })).count !== 1) throw new Error(stale);
       await writeSectionVisibility(tx, sectionId, projectId, restore.sectionVisibility); return undefined;
     }
     const personal = context?.personal ?? null, existing = personal?.unsavedView ?? null, source = personal?.appliedView ?? context?.defaultView ?? null;
@@ -66,7 +64,7 @@ async function applyColumnChange(userId: number, projectId: number, sectionId: n
       else await tx.user_Project_View.create({ data: { userId, project_view_id: context.projectViewId, appliedViewId: null, unsavedViewId: created.id } });
     }
     await writeSectionVisibility(tx, sectionId, projectId, next);
-    return { viewId, boardColumnsView: existing ? priorColumns : baseColumns, sectionVisibility: section.visibility, createdDraft: Boolean(context && !existing) };
+    return { viewId, boardColumnsView: existing ? priorColumns : baseColumns, sectionVisibility: section.visibility };
   }, operation);
 }
 async function board(userId: number, projectId: number) {
@@ -149,13 +147,13 @@ export async function applyTeamArea(userId: number, scope: SettingsScope, change
   const teamId = (await owned(userId, projectId)).team.id;
   if (change.area === "ai-model") {
     if (!isAiProviderKey(change.target)) throw new Error("Unknown AI provider."); const provider = change.target;
-    await commit(async (tx) => {
-      const team = await tx.team.findUnique({ where: { id: teamId }, select: { aiProviderSettings: true } });
-      if (resolveTeamProviderEnabled(team?.aiProviderSettings, provider) !== expected) throw new Error(stale);
-      const stored = providerSettings(team?.aiProviderSettings, provider, next);
+    await withLockedTeamAiSettings(teamId, async (tx, current) => {
+      if (resolveTeamProviderEnabled(current, provider) !== expected) throw new Error(stale);
+      const stored = providerSettings(current, provider, next);
       if (resolveTeamProviderEnabled(stored, provider) !== next) throw new Error("Turn off GDPR safe mode before enabling this provider.");
       await tx.team.update({ where: { id: teamId }, data: { aiProviderSettings: stored as Prisma.InputJsonValue } });
-    }, operation); return undefined;
+      if (operation) await tx.aiSettingOperation.create({ data: operation });
+    }); return undefined;
   }
   if (change.area === "ai-key") { await one((tx) => tx.teamByokApiKey.updateMany({ where: { teamId, provider: change.target, enabled: expected }, data: { enabled: next } }), operation); return undefined; }
   if (change.area === "integration") { await one((tx) => tx.webhookSubscription.updateMany({ where: { id: change.target, ...webhookWhere(teamId), active: expected }, data: { active: next } }), operation); return undefined; }

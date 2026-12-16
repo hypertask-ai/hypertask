@@ -27,7 +27,7 @@ function harness(flag = true) {
     team: { findUnique: async ({ where }) => where.id === state.team.id ? state.team : null, update: async ({ where, data }) => { if (where.id !== state.team.id) throw new Error("missing team"); state.team.aiProviderSettings = data.aiProviderSettings; state.writes += 1; return state.team; } },
     view: viewStore, user_Project_View: userProjectViewStore, section: bag(state.sections), userSetting: bag(state.settings), teamByokApiKey: bag(state.keys), aI_Skill: bag(state.skills), webhookSubscription: bag(state.hooks), betterAuthApiKey: bag(state.tokens),
     aiSettingOperation: { create: async () => { state.receipts += 1; return {}; }, deleteMany: async () => ({ count: 0 }), findFirst: async () => null },
-    $transaction: async (fn) => fn(db),
+    $transaction: async (fn) => fn(db), $queryRaw: async () => [{ aiProviderSettings: state.team.aiProviderSettings }],
   };
   const mocks = {
     "@/lib/prisma": { default: db },
@@ -67,7 +67,7 @@ test("still allowed: the owner previews, applies, and undoes one switch in each 
     assert.equal((await act(h, 6, card.id, "apply", entry.scope)).proposal.status, "applied"); assert.equal(entry.read(h.state), false);
     assert.equal((await act(h, 6, card.id, "undo", entry.scope)).proposal.status, "undone"); assert.equal(entry.read(h.state), true);
   }
-  assert.equal(h.state.writes, cases.length * 2 + 4); assert.equal(h.state.receipts, cases.length * 2);
+  assert.equal(h.state.writes, cases.length * 2 + 3); assert.equal(h.state.receipts, cases.length * 2);
   assert.equal(JSON.stringify(await h.actions.readSettingsPage(6, cases[3].scope)).includes("cipher-secret"), false);
 });
 test("now refused: a member cannot change owner-only switches; still allowed: their column, email switch, and own skill", async () => {
@@ -100,12 +100,12 @@ test("board-scoped webhooks are listed, proposed, switched, and undone", async (
   await act(h, 6, card.id, "undo", scope); assert.equal(boardHook.active, true);
   await assert.rejects(propose(h, 6, sessionId, cases[5], false, teamChange("integration", foreignHookId, false)), /Webhook not found/);
 });
-test("a column hidden in the shared view previews hidden, creates a personal draft, and undo deletes it without touching shared", async () => {
+test("a column hidden in the shared view previews hidden, creates a personal draft, and undo restores the draft without touching shared", async () => {
   const h = harness(), scope = cases[0].scope, shared = [{ id: 5, section_title: "Doing", visibility: false }]; h.state.views[0].board_columns_view = structuredClone(shared);
   assert.equal((await h.actions.readSettingsPage(6, scope)).columns[0].visible, false);
   const card = await propose(h, 6, sessionId, cases[0], true); assert.deepEqual([card.before, card.after], [false, true]);
   await act(h, 6, card.id, "apply", scope); assert.deepEqual(h.state.views[0].board_columns_view, shared); assert.equal(h.state.views.length, 2); assert.equal(h.state.views[1].board_columns_view[0].visibility, true); assert.equal(h.state.sections[0].visibility, true);
-  await act(h, 6, card.id, "undo", scope); assert.deepEqual(h.state.views[0].board_columns_view, shared); assert.equal(h.state.views.length, 1); assert.equal(h.state.userProjectViews[0].unsavedViewId, null); assert.equal(h.state.sections[0].visibility, true);
+  await act(h, 6, card.id, "undo", scope); assert.deepEqual(h.state.views[0].board_columns_view, shared); assert.equal(h.state.views.length, 2); assert.deepEqual(h.state.views[1].board_columns_view, shared); assert.equal(h.state.userProjectViews[0].unsavedViewId, "view-draft-1"); assert.equal(h.state.sections[0].visibility, true);
 });
 test("hiding a column updates only the personal unsaved view and undo restores the exact prior view", async () => {
   const h = harness(), scope = cases[0].scope, original = [{ id: 5, section_title: "Doing", ranking: "A0200", visibility: true }], shared = [{ id: 99, section_title: "Shared", visibility: false }];

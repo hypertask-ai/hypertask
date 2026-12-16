@@ -91,7 +91,6 @@ export type ColumnVisibilitySnapshot = {
   viewId: string | null;
   boardColumnsView: unknown;
   sectionVisibility: boolean;
-  createdDraft?: boolean;
 };
 export type SettingProposal = {
   id: string;

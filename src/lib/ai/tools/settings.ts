@@ -7,7 +7,7 @@ import { withToolErrors } from "./execution";
 import type { ToolContext } from "./context";
 
 export function createSettingsTool(context: ToolContext) {
-  const { teamSettingsChatEnabled = false } = context;
+  const teamSettingsChatEnabled = context.teamSettingsChatEnabled;
   let proposalIssued = false;
   const memberPage = ["members", "board-members"].includes(context.body?.settings_context?.section ?? "");
   return {
