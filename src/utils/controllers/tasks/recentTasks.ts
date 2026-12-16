@@ -38,6 +38,8 @@ const emptyResult = () => ({
   tabs: ["All"],
 });
 
+const recentTaskUserSelect = { id: true, displayName: true, photoURL: true, email: true } satisfies Prisma.UserSelect;
+
 const recentTaskInclude = (userId: number) => ({
   project: {
     select: {
@@ -45,8 +47,8 @@ const recentTaskInclude = (userId: number) => ({
       title: true,
     },
   },
-  user: true,
-  description_: true,
+  user: { select: recentTaskUserSelect },
+  description_: { select: { content: true } },
   _count: {
     select: {
       comments: {
@@ -108,13 +110,12 @@ const getRecentTasks = async (
   dateRange: AllTasksDateRange = DEFAULT_ALL_TASKS_DATE_RANGE
 ) => {
   try {
-    const { json: projects } = await getAllMinimal(userId, "Calendar");
-    const projectIds = projects.map((item) => item.id);
-    if (!projectIds || projectIds.length === 0) {
-      return emptyResult();
-    }
-
     if (mode === "Calendar") {
+      const { json: projects } = await getAllMinimal(userId, "Calendar");
+      const projectIds = projects.map((item) => item.id);
+      if (!projectIds || projectIds.length === 0) {
+        return emptyResult();
+      }
       const tasks = await prisma.task.findMany({
         where: {
           projectId: { in: projectIds },
@@ -133,7 +134,7 @@ const getRecentTasks = async (
               ],
             },
             include: {
-              user: true,
+              user: { select: recentTaskUserSelect },
               agent: { select: publicAgentSelect },
             },
           },
@@ -155,6 +156,12 @@ const getRecentTasks = async (
         All: { All: tasks as unknown as ITask[] },
         tabs: projects,
       };
+    }
+
+    const { json: projects } = await getAllMinimal(userId, "IdsAndTitles");
+    const projectIds = projects.map((item) => item.id);
+    if (!projectIds || projectIds.length === 0) {
+      return emptyResult();
     }
 
     const include = recentTaskInclude(userId);
