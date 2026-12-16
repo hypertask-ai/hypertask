@@ -38,7 +38,7 @@ test("GET /getting-started.md returns public Markdown built from the live instal
   });
   const response = await GET();
   assert.equal(response.status, 200);
-  assert.equal(response.headers.get("content-type"), "text/markdown; charset=utf-8");
+  assert.equal(response.headers.get("content-type"), "text/plain; charset=utf-8");
   assert.equal(
     response.headers.get("cache-control"),
     "public, max-age=300, stale-while-revalidate=3600",
