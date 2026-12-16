@@ -15,6 +15,8 @@ import { stripeCustomerName } from "@/lib/stripeCustomerName";
 import { logPersonal, recordId } from "@/utils/controllers/logs/quietPersonalLog";
 import { isPlanLimitsEnabled, isPlanLimitReachedError } from "@/lib/planLimits";
 import { createBoardFromManifest } from "@/lib/mcp/boards/createBoardFromManifest";
+import { isFeatureEnabled } from "@/lib/flags";
+import { HTPR_10418_STARTER_CARDS_FLAG } from "@/lib/flags/definitions/htpr-10418-starter-cards";
 
 export type OnboardingUser = Pick<User, "id"> &
   Partial<Pick<User, "email" | "displayName" | "stripe_customer_id">>;
@@ -136,6 +138,19 @@ const CONNECT_YOUR_AI_TASK_TITLE = "Connect your AI to Hypertask";
 
 const CONNECT_YOUR_AI_CLI_STEP_BROWSER = "<p><strong>Terminal / CLI:</strong> install with <code>curl -fsSL https://hypertask.ai/install | sh</code>. Windows PowerShell: <code>irm https://hypertask.ai/install.ps1 | iex</code>. Then run <code>hypertask login</code>: it opens your browser to authorize this Hypertask account.</p>";
 
+const TWO_CARD_STARTER_TASKS = [
+  {
+    title: "Try assigning this task to your agent",
+    description:
+      "<p>Connect Claude Code, Cursor, Codex, or ChatGPT in the right sidebar and watch your agent pick up this card live.</p>",
+  },
+  {
+    title: "Press C to add a real task",
+    description:
+      "<p>Press <strong>C</strong> anywhere on the board to add your first real task, or press <strong>Ctrl/Cmd + K</strong> for any board action.</p>",
+  },
+];
+
 const CONNECT_YOUR_AI_TASK = () => ({
   title: CONNECT_YOUR_AI_TASK_TITLE,
   description: [
@@ -209,10 +224,15 @@ export const createOnboardingSampleBoardProject = async (
   if (!(await isPlanLimitsEnabled(exist_user.id))) {
     return createProvisionedOnboardingSampleBoardProject(params);
   }
+  const twoCardStarterEnabled = await isFeatureEnabled(HTPR_10418_STARTER_CARDS_FLAG, exist_user.id);
   const connectAiTask = CONNECT_YOUR_AI_TASK();
   const starterTasks = SEED_STARTER_TASKS
     ? STARTER_BOARD_SECTIONS.flatMap((section, sectionIndex) => section.tasks.map((task) => ({ ...task, sectionIndex, labelNames: [], priority: 0, estimate: 0 })))
     : [];
+  const onboardingTasks = twoCardStarterEnabled
+    ? TWO_CARD_STARTER_TASKS.map((task) => ({ ...task, sectionIndex: 0, labelNames: [], priority: 0, estimate: 0 }))
+    : [{ ...connectAiTask, sectionIndex: 0, labelNames: [], priority: 0, estimate: 0 }];
+  const firstTaskPointerIndex = twoCardStarterEnabled ? 0 : starterTasks.length;
   const result = await createBoardFromManifest({
     teamId: Team.id,
     googleAccountId: googleAccount.id,
@@ -220,10 +240,7 @@ export const createOnboardingSampleBoardProject = async (
       title: boardTitle,
       sections: STARTER_BOARD_SECTIONS.map((section) => ({ title: section.section_title })),
       labels: [],
-      tasks: [
-        ...starterTasks,
-        { ...connectAiTask, sectionIndex: 0, labelNames: [], priority: 0, estimate: 0 },
-      ],
+      tasks: [...starterTasks, ...onboardingTasks],
     },
     userId: exist_user.id,
     userEmail: exist_user.email ?? "",
@@ -231,10 +248,10 @@ export const createOnboardingSampleBoardProject = async (
     creation: {
       method: "seeded",
       channel: "api",
-      firstTaskPointerIndex: starterTasks.length,
+      firstTaskPointerIndex,
     },
   });
-  const pointer = result.tasks[result.tasks.length - 1];
+  const pointer = result.tasks[firstTaskPointerIndex];
   const project = await prisma.project.findUniqueOrThrow({ where: { id: result.board.id } });
   try {
     const hyperAi = await prisma.user.findUnique({ where: { id: generalConfig.hyperAiId } });
@@ -257,6 +274,7 @@ export const createProvisionedOnboardingSampleBoardProject = async ({
   googleAccount: { id: string };
 }) => {
   const uniqueIdentifier = getSequentialLetters(boardTitle);
+  const twoCardStarterEnabled = await isFeatureEnabled(HTPR_10418_STARTER_CARDS_FLAG, exist_user.id);
 
   const Project = await createProvisionedProjectWithStableName({
     ownerId: exist_user.id,
@@ -322,42 +340,55 @@ export const createProvisionedOnboardingSampleBoardProject = async ({
   }
 
   if (firstSection) {
+    const starterCards = twoCardStarterEnabled ? TWO_CARD_STARTER_TASKS : [CONNECT_YOUR_AI_TASK()];
+    let pointerTaskId: number | undefined;
     try {
-      const connectAiTask = CONNECT_YOUR_AI_TASK();
-      const { task } = await createProvisionedTaskCore({
-        creationChannel: "api",
-        title: connectAiTask.title,
-        description: connectAiTask.description,
-        userId: generalConfig.hyperAiId,
-        projectId: Project.id,
-        sectionId: firstSection.id,
-        sectionTitle: firstSection.section_title,
-        projectIdentifier,
-        createDrafts: false,
-        updateTeamActivity: false,
-      });
-      await prisma.project.update({
-        where: { id: Project.id },
-        data: { firstTaskPointerTaskId: task.id, firstTaskPointerSectionId: firstSection.id },
-      });
-      const hyperAi = await prisma.user.findUnique({
-        where: { id: generalConfig.hyperAiId },
-      });
-      if (hyperAi) {
-        await assigneesAssign(
-          hyperAi as unknown as IUser,
-          userIdSchema.parse(exist_user.id),
-          task.id,
-          undefined,
-          undefined,
-          { intent: "assign" }
-        );
+      for (const card of starterCards) {
+        const { task } = await createProvisionedTaskCore({
+          creationChannel: "api",
+          title: card.title,
+          description: card.description,
+          userId: generalConfig.hyperAiId,
+          projectId: Project.id,
+          sectionId: firstSection.id,
+          sectionTitle: firstSection.section_title,
+          projectIdentifier,
+          createDrafts: false,
+          updateTeamActivity: false,
+        });
+        pointerTaskId ??= task.id;
       }
     } catch (error) {
       console.error(
-        `Error creating onboarding task "${CONNECT_YOUR_AI_TASK_TITLE}" (skipping):`,
+        `Error creating onboarding task "${starterCards[0].title}" (skipping):`,
         error
       );
+    }
+    if (pointerTaskId !== undefined) {
+      try {
+        await prisma.project.update({
+          where: { id: Project.id },
+          data: { firstTaskPointerTaskId: pointerTaskId, firstTaskPointerSectionId: firstSection.id },
+        });
+        const hyperAi = await prisma.user.findUnique({
+          where: { id: generalConfig.hyperAiId },
+        });
+        if (hyperAi) {
+          await assigneesAssign(
+            hyperAi as unknown as IUser,
+            userIdSchema.parse(exist_user.id),
+            pointerTaskId,
+            undefined,
+            undefined,
+            { intent: "assign" }
+          );
+        }
+      } catch (error) {
+        console.error(
+          `Error assigning onboarding task "${starterCards[0].title}" (skipping):`,
+          error
+        );
+      }
     }
   }
 

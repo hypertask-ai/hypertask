@@ -85,6 +85,7 @@ function makeHarness({ guestBoard = true, existing = false, memberships = 0, fla
     },
     featureFlag: { findUnique: async ({ where }) => {
       calls.flags.push(where.key)
+      if (where.key === 'htpr-10418-starter-cards') return null
       return flagMode === null ? null : { mode: flagMode }
     } },
   }

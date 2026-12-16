@@ -3,6 +3,9 @@ import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { getAgentConnectCardState } from "@/lib/onboarding/agentConnection";
 import prisma from "@/lib/prisma";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
+import { generalConfig } from "@/lib/configs/general.config";
+
+const STARTER_CARD_TITLES = ["Try assigning this task to your agent", "Press C to add a real task"];
 
 export async function GET(request: NextRequest) {
   const session = await getSessionUser(request.headers);
@@ -23,8 +26,16 @@ export async function GET(request: NextRequest) {
   if (!starterTaskId || !sectionId || project.firstRealTaskCreatedAt) {
     return NextResponse.json({ eligible: false });
   }
+  const accessWhere = projectContentAccessWhere(session.userId, session.agentId, session.teamScope);
   const [realTaskCount, section] = await Promise.all([
-    prisma.task.count({ where: { projectId, id: { not: starterTaskId }, project: projectContentAccessWhere(session.userId, session.agentId, session.teamScope) } }),
+    prisma.task.count({
+      where: {
+        projectId,
+        id: { not: starterTaskId },
+        NOT: { OR: [{ userId: generalConfig.hyperAiId }, { title: { in: STARTER_CARD_TITLES } }] },
+        project: accessWhere,
+      },
+    }),
     prisma.section.findFirst({ where: { id: sectionId, projectId }, select: { id: true } }),
   ]);
   const eligible = !!section && realTaskCount === 0;

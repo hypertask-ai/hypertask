@@ -127,7 +127,7 @@ function routeHarness(overrides = {}) {
     "@/lib/prisma": { __esModule: true, default: {
       project: { findFirst: async (args) => { calls.push(args); assert.deepEqual(args.where, { id: 7, ownerId: state.userId, seeded: true, status: "Normal", AND: [accessWhere] }); return state.project; } },
       task: {
-        count: async ({ where }) => { calls.push({ where }); assert.deepEqual(where, { projectId: 7, id: { not: 71 }, project: accessWhere }); return state.count; },
+        count: async ({ where }) => { calls.push({ where }); assert.deepEqual(where, { projectId: 7, id: { not: 71 }, NOT: { OR: [{ userId: 332 }, { title: { in: ["Try assigning this task to your agent", "Press C to add a real task"] } }] }, project: accessWhere }); return state.count; },
       },
       section: { findFirst: async ({ where }) => { calls.push({ where }); assert.deepEqual(where, { id: 10, projectId: 7 }); return state.section; } },
     } },

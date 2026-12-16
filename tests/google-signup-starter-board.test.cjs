@@ -75,6 +75,7 @@ function makeHarness({ guestBoard = false, ownedBoard = false, memberships = 0, 
       findUnique: async ({ where }) => {
         calls.flags.push(where.key)
         if (failFlag) throw new Error('test flag failure')
+        if (where.key === 'htpr-10418-starter-cards') return null
         return { mode: 'EVERYONE' }
       },
       findMany: async () => [],
