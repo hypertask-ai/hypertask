@@ -24,7 +24,7 @@ function customSkill(slug, extra = {}) {
 
 function harness({ on, rows = [customSkill("review")] }) {
   const base = {
-    "@/lib/prisma": { default: { aI_Skill: { findMany: async () => rows } } },
+    "@/lib/prisma": { default: { aI_Skill: { findMany: async (query) => rows.filter((row) => query?.where?.enabled === undefined || row.enabled === query.where.enabled) } } },
     "@/app/api/ai/_lib/editorAi": { getCurrentUserFromCookies: async () => ({ id: 985 }) },
     "@/app/api/ai/_lib/customInstructions": {
       assertProjectAccess: async () => {},
@@ -134,4 +134,10 @@ test("a board skill with a built-in slug overrides or disables it in every list"
     assert.equal(slugged[0].name, "Board triage rule");
     assert.deepEqual(skills.filter((skill) => skill.builtIn).map((skill) => skill.slug), BUILT_IN_SLUGS.slice(1));
   }
+});
+
+test("an enabled personal skill resolves when a disabled board skill shares its slug", async () => {
+  const h = harness({ on: false, rows: [customSkill("review", { id: 7, enabled: false, projectId: 15, userId: null }), customSkill("review", { id: 8, enabled: true, projectId: null, userId: 985 })] });
+  const resolved = await h.resolveSkills("/review Audit", { userId: 985, projectId: 15 });
+  assert.deepEqual(resolved.skills.map((skill) => skill.id), [8]);
 });

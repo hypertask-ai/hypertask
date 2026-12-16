@@ -70,15 +70,14 @@ export async function resolveSkills(
     }
   }
   const ownedSlugs = new Set(bySlug.keys());
-  const active = new Map(
-    Array.from(bySlug).filter(([, skill]) => skill.enabled !== false)
-  );
-  if (slugs.some(isBuiltInBoardSlug)) {
-    const builtIns = visibleBuiltInBoardSkills(
-      ownedSlugs,
-      await builtInBoardSkillsEnabled(context.userId)
-    );
-    for (const builtIn of builtIns) {
+  const active = new Map(Array.from(bySlug).filter(([, skill]) => skill.enabled !== false));
+  const builtInSlugs = slugs.filter(isBuiltInBoardSlug);
+  if (builtInSlugs.length) {
+    const enabled = await builtInBoardSkillsEnabled(context.userId);
+    const unresolved = enabled ? builtInSlugs.filter((slug) => !ownedSlugs.has(slug)) : [];
+    const disabledSlugs = unresolved.length ? await lookupSkills(unresolved, context, false) : [];
+    const unavailable = new Set([...ownedSlugs, ...disabledSlugs.map((skill) => skill.slug)]);
+    for (const builtIn of visibleBuiltInBoardSkills(unavailable, enabled)) {
       if (slugs.includes(builtIn.slug)) active.set(builtIn.slug, builtIn);
     }
   }
@@ -120,7 +119,7 @@ export async function resolveSkills(
   return { cleanedText, skills, systemPromptAddition };
 }
 
-async function lookupSkills(slugs: string[], context: SkillContext) {
+async function lookupSkills(slugs: string[], context: SkillContext, enabled = true) {
   const [{ default: prisma }, { getProjectWhere }] = await Promise.all([
     import("@/lib/prisma"),
     import("@/utils/controllers/projects/getAllIncludes"),
@@ -128,6 +127,7 @@ async function lookupSkills(slugs: string[], context: SkillContext) {
   if (context.teamScope != null && !context.projectId) throw new AccountSkillAccessError();
   const skills = await prisma.aI_Skill.findMany({
     where: {
+      enabled,
       slug: { in: slugs },
       OR: [
         ...(context.teamScope != null ? [] : [{ userId: context.userId, projectId: null }]),
@@ -143,7 +143,7 @@ async function lookupSkills(slugs: string[], context: SkillContext) {
       ],
     },
   });
-  if (context.teamScope != null) {
+  if (enabled && context.teamScope != null) {
     const missing = slugs.filter((slug) => !skills.some((skill) => skill.slug === slug));
     if (missing.length && await prisma.aI_Skill.findFirst({ where: { userId: context.userId, projectId: null, enabled: true, slug: { in: missing } }, select: { id: true } })) throw new AccountSkillAccessError();
   }

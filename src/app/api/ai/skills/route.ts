@@ -106,7 +106,7 @@ export async function POST(request: NextRequest) {
       data: {
         ...scope,
         ...parsed,
-        enabled: input.enabled,
+        enabled: parsed.enabled ?? input.enabled,
         createdById: user.id,
       },
     });
@@ -150,5 +150,6 @@ function parseCreateInput(input: z.infer<typeof createSchema>) {
     body,
     description: input.description?.trim() || null,
     argumentHint: input.argumentHint?.trim() || null,
+    enabled: input.enabled,
   };
 }

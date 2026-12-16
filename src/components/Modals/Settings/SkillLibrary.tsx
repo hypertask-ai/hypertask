@@ -82,6 +82,14 @@ export default function SkillLibrary({
     void loadSkills();
   }, [loadSkills]);
 
+  const postSkill = (markdown: string) =>
+    axios.post("/api/ai/skills", {
+      markdown,
+      projectId,
+      scope,
+      teamId,
+    });
+
   const saveMarkdown = async () => {
     setSaving(true);
     setError(null);
@@ -89,12 +97,7 @@ export default function SkillLibrary({
       if (editing) {
         await axios.patch(`/api/ai/skills/${editing.id}`, { markdown, teamId });
       } else {
-        await axios.post("/api/ai/skills", {
-          markdown,
-          projectId,
-          scope,
-          teamId,
-        });
+        await postSkill(markdown);
       }
       setMarkdown("");
       setEditing(null);
@@ -149,16 +152,8 @@ export default function SkillLibrary({
     setError(null);
     try {
       if (skill.builtIn) {
-        await axios.post("/api/ai/skills", {
-          scope,
-          projectId,
-          teamId,
-          slug: skill.slug,
-          name: skill.name,
-          description: skill.description,
-          body: skill.body,
-          enabled: !skill.enabled,
-        });
+        const markdown = skillToMarkdown(skill).replace("---\n", "---\nenabled: false\n");
+        await postSkill(markdown);
         await loadSkills();
         return;
       }
@@ -207,7 +202,7 @@ export default function SkillLibrary({
           skills.map((skill) => (
             <div
               className="border-b border-border-light-gray-thin px-2 py-3 last:border-b-0"
-              key={skill.builtIn ? `builtin-${skill.slug}` : skill.id}
+              key={skill.id}
             >
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
