@@ -3949,3 +3949,21 @@ test("a single high-risk dead OFF flag retirement passes", async (t) => {
   const result = await deadFlagRetirement(t, [{ key: DEAD_A, mode: "OFF", highRisk: true }]);
   assert.equal(result.pass, true, result.reason);
 });
+
+test("a refactor retirement of a high-risk-named OFF flag is not a high-risk runtime edit", async (t) => {
+  const { dir, git } = makeRepo(t);
+  perFlagLayout(dir);
+  const key = "htpr-9926-stripe-dead-guards";
+  writeFile(dir, "src/lib/flags.ts", offRetiredFlagsSource([], []));
+  writeFile(dir, `src/lib/flags/definitions/${key}.ts`, `export const RETIRED_FLAG = "${key}";
+export default { key: RETIRED_FLAG, defaultMode: "OFF", shippedOn: "2026-10-09", description: "Stripe dead guards" } as const;`);
+  writeFile(dir, "src/components/Widget.tsx", "export const Widget = () => (\n  <div>\n    <span>alpha</span>\n    <span>beta</span>\n  </div>\n);\n");
+  const base = commit(git, "dead stripe flag");
+  fs.unlinkSync(path.join(dir, `src/lib/flags/definitions/${key}.ts`));
+  writeFile(dir, "src/lib/flags.ts", offRetiredFlagsSource([key]));
+  writeFile(dir, "src/components/Widget.tsx", "export const Widget = () => (\n  <div>\n    <span>beta</span>\n    <span>alpha</span>\n  </div>\n);\n");
+  const head = commit(git, "retire the dead stripe flag");
+  const result = await evaluate("HTPR-9926 [REFACTOR] retire the dead stripe flag", base, head, dir);
+  assert.equal(result.pass, true, result.reason);
+  assert.equal(result.ownerReview, "exempt-ui");
+});

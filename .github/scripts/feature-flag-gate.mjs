@@ -2438,7 +2438,6 @@ function retiredFlagLinesOnly(base, head, keys, mode = "EVERYONE") {
       if (before[1].includes(`"${key}"`) || !body.includes(line)) return false;
       body = body.replace(line, "\n");
     }
-    if (!body.trim() && !before[1].trim()) body = before[1];
     stripped = stripped.replace(pattern, (match) => match.replace(after[1], body));
   }
   return stripped === base;
@@ -2447,6 +2446,7 @@ function retiredFlagLinesOnly(base, head, keys, mode = "EVERYONE") {
 function addedRetiredKeys(base, head) {
   const patterns = [
     /export const RETIRED_FEATURE_FLAG_KEYS = new Set\(\[([\s\S]*?)\]\);/,
+    /const RETIRED_SERVER_ONLY_OR_OFF_KEYS = new Set\(\[([\s\S]*?)\]\);/,
     /const RETIRED_CLIENT_FEATURE_FLAGS = \{([\s\S]*?)\} as const;/,
   ];
   const keys = new Set();
@@ -2466,7 +2466,7 @@ function retiredKeyLinesOnly(diffBase, headSha, path) {
   const head = showAt(headSha, path);
   if (base == null || head == null) return false;
   const keys = addedRetiredKeys(base, head);
-  return keys.length > 0 && retiredFlagLinesOnly(base, head, keys);
+  return keys.length > 0 && (retiredFlagLinesOnly(base, head, keys) || retiredFlagLinesOnly(base, head, keys, "OFF"));
 }
 
 function sameJsonWithoutKey(base, head, keys, defaultModes = new Map(), expectedMode = "EVERYONE") {
