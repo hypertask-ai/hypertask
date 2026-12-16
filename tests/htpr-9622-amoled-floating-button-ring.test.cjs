@@ -5,7 +5,7 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 const COMPONENT = "src/components/Global/MobileFloatingActionButton.tsx";
 const HAIRLINE = "[.amoled_&]:[--bs-border-color:var(--border-light-gray-thin)]";
 const DOCK_BOTTOM =
-  "calc(var(--mobile-dock-h, 0px) + 16px + env(safe-area-inset-bottom))";
+  "calc(max(var(--mobile-dock-h, 0px), calc(65px + env(safe-area-inset-bottom, 0px))) + 16px + env(safe-area-inset-bottom))";
 
 function ringControl() {
   const Button = loadModule(COMPONENT, {
