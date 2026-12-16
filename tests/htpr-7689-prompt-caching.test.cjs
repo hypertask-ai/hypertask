@@ -262,6 +262,7 @@ test("chat uses one server-evaluated decision for prompt ordering and provider c
     "@/lib/ai/tools/compactSchemas": { compactChatToolSchemas: (tools) => tools },
     "@/app/api/ai/_lib/modelProvider": h,
     "@/lib/flags/definitions/htpr-7622-ai-settings": { HTPR_7622_AI_SETTINGS_FLAG: "htpr-7622-ai-settings" },
+    "@/lib/flags/definitions/htpr-9282-team-settings-chat": { HTPR_9282_TEAM_SETTINGS_CHAT_FLAG: "htpr-9282-team-settings-chat" },
     "@/lib/ai/settings/catalog": { settingsPages: {}, settingProposalCard: () => ({}) },
     "./ticketGroups": {},
     "@/lib/ai/tools/showTicketRows": { TICKET_ROWS_PROMPT: "rows prompt" },
