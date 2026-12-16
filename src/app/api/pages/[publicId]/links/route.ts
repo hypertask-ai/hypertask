@@ -51,7 +51,7 @@ async function changeLink(request: NextRequest, { params }: RouteContext, remove
           publicId,
           project: { status: 'Normal', ...taskWriteAccessWhere(userId, null) },
         },
-        select: { id: true, project: { select: { teamId: true } } },
+        select: { id: true, taskId: true, project: { select: { teamId: true } } },
       })
       if (!page) return { error: 'Page not found', status: 404 }
 
@@ -60,6 +60,17 @@ async function changeLink(request: NextRequest, { params }: RouteContext, remove
           where: { pageId: page.id, taskId, removedAt: null },
           data: { removedAt: new Date() },
         })
+        if (page.taskId === taskId) {
+          const nextLink = await tx.pageTaskLink.findFirst({
+            where: { pageId: page.id, removedAt: null, task: { status: { not: 'Deleted' } } },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            select: { taskId: true },
+          })
+          await tx.page.update({
+            where: { id: page.id },
+            data: { taskId: nextLink?.taskId ?? null },
+          })
+        }
       } else {
         const task = await tx.task.findFirst({
           where: {

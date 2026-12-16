@@ -27,6 +27,13 @@ export class PageConflictError extends Error {
   }
 }
 
+export class PageArchivedError extends Error {
+  constructor(pageId: number) {
+    super(`Page with ID ${pageId} is archived`)
+    this.name = 'PageArchivedError'
+  }
+}
+
 export function renderPageContent({
   content,
   contentType,
@@ -158,7 +165,7 @@ export async function createPage({
         where: {
           id: parentPageId,
           projectId: owningProjectId,
-          ...(taskId === undefined ? {} : { OR: [{ taskId }, { links: { some: { taskId } } }] }),
+          ...(taskId === undefined ? {} : { OR: [{ taskId }, { links: { some: { taskId, removedAt: null } } }] }),
         },
         select: { id: true },
       })
@@ -277,9 +284,10 @@ export async function updatePage({
   }
 
   const page = await prisma.$transaction(async (tx) => {
-    if (teamScope != null) await tx.$queryRaw`SELECT id FROM "Page" WHERE id = ${id} FOR UPDATE`
+    await tx.$queryRaw`SELECT id FROM "Page" WHERE id = ${id} FOR UPDATE`
     const current = await tx.page.findUnique({ where: { id, ...(teamScope == null ? {} : { project: getProjectWhere(userId, agentId, teamScope) }) } })
     if (!current) throw new Error(`Page with ID ${id} not found`)
+    if (current.archived) throw new PageArchivedError(id)
 
     if (ifVersion !== undefined && ifVersion !== current.version) {
       throw new PageConflictError(current.version, {
@@ -593,7 +601,7 @@ export async function restorePageVersion({
   teamScope?: AgentTokenTeamScope | null
 }) {
   const page = await prisma.$transaction(async (tx) => {
-    if (teamScope != null) await tx.$queryRaw`SELECT id FROM "Page" WHERE id = ${pageId} FOR UPDATE`
+    await tx.$queryRaw`SELECT id FROM "Page" WHERE id = ${pageId} FOR UPDATE`
     const [current, version] = await Promise.all([
       tx.page.findUnique({ where: { id: pageId, ...(teamScope == null ? {} : { project: getProjectWhere(userId, agentId, teamScope) }) } }),
       tx.docVersion.findFirst({
@@ -606,6 +614,7 @@ export async function restorePageVersion({
     ])
 
     if (!current) throw new Error(`Page with ID ${pageId} not found`)
+    if (current.archived) throw new PageArchivedError(pageId)
     if (!version) {
       throw new Error(`Page version with ID ${versionId} not found for page ${pageId}`)
     }
@@ -644,7 +653,7 @@ export async function archivePage({
   teamScope?: AgentTokenTeamScope | null
 }) {
   const page = await prisma.$transaction(async (tx) => {
-    if (teamScope != null) await tx.$queryRaw`SELECT id FROM "Page" WHERE id = ${id} FOR UPDATE`
+    await tx.$queryRaw`SELECT id FROM "Page" WHERE id = ${id} FOR UPDATE`
     const current = await tx.page.findUnique({ where: { id, ...(teamScope == null ? {} : { project: getProjectWhere(userId, agentId, teamScope) }) } })
     if (!current) throw new Error(`Page with ID ${id} not found`)
     if (current.archived) return current
@@ -659,6 +668,7 @@ export async function archivePage({
       where: { id },
       data: {
         archived: true,
+        version: { increment: 1 },
         updatedAt: new Date(),
       },
     })
