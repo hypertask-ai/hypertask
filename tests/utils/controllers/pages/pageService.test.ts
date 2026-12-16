@@ -37,6 +37,7 @@ async function demo() {
   const snapshots: unknown[] = []
 
   const tx = {
+    $queryRaw: async () => [{ id: 1 }],
     page: {
       findUnique: async () => ({ ...currentPage }),
       update: async ({ data }: { data: Record<string, any> }) => {
