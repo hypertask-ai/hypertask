@@ -138,18 +138,11 @@ const CONNECT_YOUR_AI_TASK_TITLE = "Connect your AI to Hypertask";
 
 const CONNECT_YOUR_AI_CLI_STEP_BROWSER = "<p><strong>Terminal / CLI:</strong> install with <code>curl -fsSL https://hypertask.ai/install | sh</code>. Windows PowerShell: <code>irm https://hypertask.ai/install.ps1 | iex</code>. Then run <code>hypertask login</code>: it opens your browser to authorize this Hypertask account.</p>";
 
-const TWO_CARD_STARTER_TASKS = [
-  {
-    title: "Try assigning this task to your agent",
-    description:
-      "<p>Connect Claude Code, Cursor, Codex, or ChatGPT in the right sidebar and watch your agent pick up this card live.</p>",
-  },
-  {
-    title: "Press C to add a real task",
-    description:
-      "<p>Press <strong>C</strong> anywhere on the board to add your first real task, or press <strong>Ctrl/Cmd + K</strong> for any board action.</p>",
-  },
-];
+const CLEAN_STARTER_CARD = {
+  title: "Try assigning this task to your agent",
+  description:
+    "<p>Connect Claude Code, Cursor, Codex, or ChatGPT in the right sidebar to watch your agent pick up this card. Press <strong>C</strong> anywhere to add your first real task.</p>",
+};
 
 const CONNECT_YOUR_AI_TASK = () => ({
   title: CONNECT_YOUR_AI_TASK_TITLE,
@@ -224,15 +217,13 @@ export const createOnboardingSampleBoardProject = async (
   if (!(await isPlanLimitsEnabled(exist_user.id))) {
     return createProvisionedOnboardingSampleBoardProject(params);
   }
-  const twoCardStarterEnabled = await isFeatureEnabled(HTPR_10418_STARTER_CARDS_FLAG, exist_user.id);
-  const connectAiTask = CONNECT_YOUR_AI_TASK();
+  const cleanStarterCardEnabled = await isFeatureEnabled(HTPR_10418_STARTER_CARDS_FLAG, exist_user.id);
+  const onboardingTask = cleanStarterCardEnabled ? CLEAN_STARTER_CARD : CONNECT_YOUR_AI_TASK();
   const starterTasks = SEED_STARTER_TASKS
     ? STARTER_BOARD_SECTIONS.flatMap((section, sectionIndex) => section.tasks.map((task) => ({ ...task, sectionIndex, labelNames: [], priority: 0, estimate: 0 })))
     : [];
-  const onboardingTasks = twoCardStarterEnabled
-    ? TWO_CARD_STARTER_TASKS.map((task) => ({ ...task, sectionIndex: 0, labelNames: [], priority: 0, estimate: 0 }))
-    : [{ ...connectAiTask, sectionIndex: 0, labelNames: [], priority: 0, estimate: 0 }];
-  const firstTaskPointerIndex = twoCardStarterEnabled ? 0 : starterTasks.length;
+  const onboardingTasks = [{ ...onboardingTask, sectionIndex: 0, labelNames: [], priority: 0, estimate: 0 }];
+  const firstTaskPointerIndex = starterTasks.length;
   const result = await createBoardFromManifest({
     teamId: Team.id,
     googleAccountId: googleAccount.id,
@@ -274,7 +265,7 @@ export const createProvisionedOnboardingSampleBoardProject = async ({
   googleAccount: { id: string };
 }) => {
   const uniqueIdentifier = getSequentialLetters(boardTitle);
-  const twoCardStarterEnabled = await isFeatureEnabled(HTPR_10418_STARTER_CARDS_FLAG, exist_user.id);
+  const cleanStarterCardEnabled = await isFeatureEnabled(HTPR_10418_STARTER_CARDS_FLAG, exist_user.id);
 
   const Project = await createProvisionedProjectWithStableName({
     ownerId: exist_user.id,
@@ -340,7 +331,7 @@ export const createProvisionedOnboardingSampleBoardProject = async ({
   }
 
   if (firstSection) {
-    const starterCards = twoCardStarterEnabled ? TWO_CARD_STARTER_TASKS : [CONNECT_YOUR_AI_TASK()];
+    const starterCards = [cleanStarterCardEnabled ? CLEAN_STARTER_CARD : CONNECT_YOUR_AI_TASK()];
     let pointerTaskId: number | undefined;
     try {
       for (const card of starterCards) {

@@ -8,10 +8,10 @@ export default {
   defaultMode: "EVERYONE",
   shippedOn: "2026-12-16",
   description:
-    "New boards start with two short starter cards instead of one long Connect your AI task: assign a card to your agent, then press C to add a real task.",
+    "New boards start with one concise starter card instead of one long Connect your AI task: assign the card to your agent to watch it pick up a task, then press C to add a real task.",
   releaseRisk: {
     risk: "small",
     reason:
-      "Replaces the single wall-of-text CLI/MCP starter task on newly provisioned boards with two concise starter cards. Off keeps the existing Connect your AI to Hypertask card unchanged.",
+      "Replaces the single wall-of-text CLI/MCP starter task on newly provisioned boards with one concise starter card. Off keeps the existing Connect your AI to Hypertask card unchanged.",
   },
 } as const satisfies FeatureFlagDefinition;
