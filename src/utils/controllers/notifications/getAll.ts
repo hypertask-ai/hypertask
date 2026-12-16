@@ -150,11 +150,19 @@ export async function getInboxNotifications(
   teamScope?: AgentTokenTeamScope | null,
 ) {
   if ((teamScope != null || (agentId && agentScopeEnforced()))) {
-    return client.notification.findMany({
-      where: { AND: [visibleUserInboxWhere(userId), notificationBoardAccessWhere(userId, agentId, teamScope)] },
-      include: notificationInboxInclude(userId, withCachedDescription),
+    const where = { AND: [visibleUserInboxWhere(userId), notificationBoardAccessWhere(userId, agentId, teamScope)] };
+    const selectedRows = await client.notification.findMany({
+      where,
+      select: { id: true },
       distinct: ["taskId", "notification_inviteId"],
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    });
+    if (!selectedRows.length) return [];
+    return client.notification.findMany({
+      include: notificationInboxInclude(userId, withCachedDescription),
+      where: { AND: [{ id: { in: selectedRows.map(({ id }) => id) } }, where] },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      relationLoadStrategy: "join",
     });
   }
   const selectedRows = await client.$queryRaw<{ id: number }[]>(Prisma.sql`
@@ -295,6 +303,7 @@ const notificationGetAll = async (
             },
           },
         },
+        relationLoadStrategy: "join",
       }),
       prisma.userSetting.findUnique({
         where: { userId: parsedUserId },
