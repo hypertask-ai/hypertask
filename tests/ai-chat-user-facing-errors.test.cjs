@@ -2,9 +2,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("./helpers/chat-stream-source.cjs");
 const path = require("node:path");
-const ts = require("typescript");
 const z = require("zod");
-const { loadModule } = require("./helpers/loadModule.cjs");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 
 const routeSource = fs.readFileSync(
   path.join(__dirname, "../src/app/api/ai/chat/stream/route.ts"),
@@ -12,12 +11,7 @@ const routeSource = fs.readFileSync(
 );
 
 function loadToErrorMessage() {
-  const jiti = require("jiti")(__filename, {
-    interopDefault: true,
-    alias: { "@": path.join(__dirname, "..", "src") },
-  });
-  return jiti(path.join(__dirname, "../src/lib/api/errorMessage.ts"))
-    .toErrorMessage;
+  return loadModule("src/lib/api/errorMessage.ts").toErrorMessage;
 }
 
 function loadErrorFormatters(logs = []) {
@@ -26,30 +20,21 @@ function loadErrorFormatters(logs = []) {
   const end = routeSource.indexOf("async function reportHandledChatError", start);
   assert.notEqual(end, -1, "reportHandledChatError must follow the formatters");
 
-  const javascript = ts.transpileModule(routeSource.slice(start, end), {
-    compilerOptions: { target: ts.ScriptTarget.ES2020 },
-  }).outputText;
   const logger = {
     error: (...args) => logs.push(args),
     info: (...args) => logs.push(args),
     warn: (...args) => logs.push(args),
   };
-  return new Function(
-    "console",
-    "z",
-    "toErrorMessage",
-    "classifySafeProviderError",
-    `${javascript}; return { errorMessage, userFacingErrorMessage, requestErrorMessage, ownKeyRejectedMessage, isOwnKeyAuthFailure };`
-  )(logger, z, loadToErrorMessage(), require("./helpers/ai-funding-stub.cjs").createAiFundingStub().classifySafeProviderError);
+  return loadSource(`${routeSource.slice(start, end)}\nmodule.exports = { errorMessage, userFacingErrorMessage, requestErrorMessage, ownKeyRejectedMessage, isOwnKeyAuthFailure };`, {}, { globals: {
+    console: logger,
+    z,
+    toErrorMessage: loadToErrorMessage(),
+    classifySafeProviderError: require("./helpers/ai-funding-stub.cjs").createAiFundingStub().classifySafeProviderError,
+  } });
 }
 
 function loadSettingsScopeSchema() {
-  const jiti = require("jiti")(__filename, {
-    interopDefault: true,
-    alias: { "@": path.join(__dirname, "..", "src") },
-  });
-  return jiti(path.join(__dirname, "../src/lib/ai/settings/catalog.ts"))
-    .settingsScopeSchema;
+  return loadModule("src/lib/ai/settings/catalog.ts").settingsScopeSchema;
 }
 
 function loadChatRequestSchema() {
@@ -58,10 +43,7 @@ function loadChatRequestSchema() {
   const end = routeSource.indexOf("type ChatRequest", start);
   assert.notEqual(end, -1, "ChatRequest must follow the request schema");
 
-  const javascript = ts.transpileModule(routeSource.slice(start, end), {
-    compilerOptions: { target: ts.ScriptTarget.ES2020 },
-  }).outputText;
-  return new Function("z", "settingsScopeSchema", `${javascript}; return chatRequestSchema;`)(z, loadSettingsScopeSchema());
+  return loadSource(`${routeSource.slice(start, end)}\nmodule.exports = { chatRequestSchema };`, {}, { globals: { z, settingsScopeSchema: loadSettingsScopeSchema() } }).chatRequestSchema;
 }
 
 test("LangChain-style streaming errors are replaced with safe retry copy", () => {

@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
+const { loadSource } = require("./helpers/loadModule.cjs");
 
 function loadSetTaskLabels({ existingTaskLabels, activities, deletes, creates, taskRows }) {
   const source = fs.readFileSync(
@@ -22,10 +22,6 @@ function loadSetTaskLabels({ existingTaskLabels, activities, deletes, creates, t
   const snippet = source
     .slice(helperStart, end)
     .replace("export async function", "async function");
-  const javascript = ts.transpileModule(snippet, {
-    compilerOptions: { target: ts.ScriptTarget.ES2020 },
-  }).outputText;
-
   const expectedTaskId = 42;
   const expectedProjectId = 15;
   const prisma = {
@@ -64,22 +60,16 @@ function loadSetTaskLabels({ existingTaskLabels, activities, deletes, creates, t
     }
   }
 
-  return new Function(
-    "resolveLabelIds",
-    "prisma",
-    "createLabelActivity",
-    "emitAgentLabelChangeWebhook",
-    "publishAgentWebhookDeliveries",
-    "TaskProjectScopeError",
-    `${javascript}; return setTaskLabels;`
-  )(
-    resolveLabelIds,
-    prisma,
-    createLabelActivity,
-    emitAgentLabelChangeWebhook,
-    publishAgentWebhookDeliveries,
-    TaskProjectScopeError,
-  );
+  return loadSource(`${snippet}\nmodule.exports = { setTaskLabels };`, {}, {
+    globals: {
+      resolveLabelIds,
+      prisma,
+      createLabelActivity,
+      emitAgentLabelChangeWebhook,
+      publishAgentWebhookDeliveries,
+      TaskProjectScopeError,
+    },
+  }).setTaskLabels;
 }
 
 function taskLabel(labelId) {
