@@ -79,7 +79,8 @@ function harness({
     "@/lib/subscription": { stripe },
     "@/utils/controllers/logs/quietPersonalLog": { logPersonal: async () => {} },
   }).default;
-  return { handler, calls, team: () => team, plans: () => plans };
+  const invoke = async (req = createReq()) => { const res = createRes(); await handler(req, res); return res; };
+  return { handler, invoke, calls, team: () => team, plans: () => plans };
 }
 
 test("cancels Pro, BYOK, AI, and seat plans across active, trialing, and past_due", async () => {
@@ -91,16 +92,11 @@ test("cancels Pro, BYOK, AI, and seat plans across active, trialing, and past_du
       past_due: [{ data: [sub("sub_ai", "past_due", "price_ai_month")], has_more: false }],
     },
   });
-  const res = createRes();
-  await h.handler(createReq(), res);
-  assert.equal(res.statusCode, 200);
-  assert.deepEqual(res.body, { message: "Success", canceledSubscriptionIds: ["sub_pro", "sub_seat", "sub_byok", "sub_ai"] });
+  const res = await h.invoke();
+  assert.deepEqual([res.statusCode, res.body], [200, { message: "Success", canceledSubscriptionIds: ["sub_pro", "sub_seat", "sub_byok", "sub_ai"] }]);
   assert.deepEqual(h.calls.list.map((p) => [p.customer, p.status, "price" in p]), [["cus_1", "active", false], ["cus_1", "trialing", false], ["cus_1", "past_due", false]]);
-  assert.deepEqual(h.calls.cancel, ["sub_pro", "sub_seat", "sub_byok", "sub_ai"]);
-  assert.deepEqual(h.calls.lockTeams, ["team_1"]);
+  assert.deepEqual([h.calls.cancel, h.calls.lockTeams, h.team().activeSubscriptionPlanId, h.team().activeSubscriptionPlanItemId], [["sub_pro", "sub_seat", "sub_byok", "sub_ai"], ["team_1"], null, null]);
   assert.ok(h.calls.assertHeld >= 8);
-  assert.equal(h.team().activeSubscriptionPlanId, null);
-  assert.equal(h.team().activeSubscriptionPlanItemId, null);
   assert.deepEqual(h.plans().map((p) => p.subscriptionStatus), ["canceled", "canceled", "canceled"]);
 });
 
@@ -109,11 +105,8 @@ test("returns 404 when zero cancelable subscriptions exist", async () => {
     team: { id: "team_1", stripe_customer_id: "cus_1", ownerUserId: 6, activeSubscriptionPlanId: null, activeSubscriptionPlanItemId: null },
     plans: [planRow("p1", "sub_old", "canceled")],
   });
-  const res = createRes();
-  await h.handler(createReq(), res);
-  assert.equal(res.statusCode, 404);
-  assert.equal(res.body.message, "No active paid plan or trial found to cancel");
-  assert.deepEqual(h.calls.cancel, []);
+  const res = await h.invoke();
+  assert.deepEqual([res.statusCode, res.body.message, h.calls.cancel], [404, "No active paid plan or trial found to cancel", []]);
 });
 
 test("cancels DB-tracked team subscriptions, skips foreign customers, paginates, and handles already-canceled idempotently", async () => {
@@ -131,12 +124,8 @@ test("cancels DB-tracked team subscriptions, skips foreign customers, paginates,
       return { id, status: "canceled" };
     },
   });
-  const res = createRes();
-  await h.handler(createReq(), res);
-  assert.equal(res.statusCode, 200);
-  assert.deepEqual(h.calls.retrieve, ["sub_db", "sub_foreign"]);
-  assert.deepEqual(h.calls.cancel, ["sub_1", "sub_2", "sub_missing", "sub_db"]);
-  assert.equal(h.team().activeSubscriptionPlanId, null);
+  const res = await h.invoke();
+  assert.deepEqual([res.statusCode, h.calls.retrieve, h.calls.cancel, h.team().activeSubscriptionPlanId], [200, ["sub_db", "sub_foreign"], ["sub_1", "sub_2", "sub_missing", "sub_db"], null]);
 });
 
 test("returns 409 on lock loss or contention and 500 without clearing DB on unexpected Stripe errors", async () => {
@@ -144,21 +133,16 @@ test("returns 409 on lock loss or contention and 500 without clearing DB on unex
     pagesByStatus: { active: [{ data: [sub("sub_pro", "active", "price_pro_month")], has_more: false }] },
     lockImpl: async (_teamId, run) => { let n = 0; return run(() => { if ((n += 1) >= 5) throw new SeatBillingLockLostError(); }, "locked"); },
   });
-  const lostRes = createRes();
-  await lost.handler(createReq(), lostRes);
+  const lostRes = await lost.invoke();
   assert.deepEqual([lostRes.statusCode, lost.calls.cancel, lost.team().activeSubscriptionPlanId], [409, [], "sub_pro"]);
-
   const busy = harness({ lockImpl: async () => { throw new Error("Another seat-billing update is still in progress"); } });
-  const busyRes = createRes();
-  await busy.handler(createReq(), busyRes);
+  const busyRes = await busy.invoke();
   assert.deepEqual([busyRes.statusCode, busy.calls.list], [409, []]);
-
   const err = harness({
     pagesByStatus: { active: [{ data: [sub("sub_pro", "active", "price_pro_month")], has_more: false }] },
     cancelImpl: async () => { throw new Error("Stripe API unavailable"); },
   });
-  const errRes = createRes();
-  await err.handler(createReq(), errRes);
+  const errRes = await err.invoke();
   assert.deepEqual([errRes.statusCode, errRes.ended, err.team().activeSubscriptionPlanId], [500, true, "sub_pro"]);
 });
 
@@ -168,9 +152,7 @@ test("enforces auth, ownership, method boundaries, and flag-off legacy behavior"
     [{}, createReq({ body: { stripe_customer_id: "   " } }), 403], [{}, createReq({ method: "GET" }), 405],
   ]) {
     const h = harness(opts);
-    const res = createRes();
-    await h.handler(req, res);
-    assert.deepEqual([res.statusCode, h.calls.lockTeams], [expected, []]);
+    assert.deepEqual([(await h.invoke(req)).statusCode, h.calls.lockTeams], [expected, []]);
   }
   const prev = [process.env.NEXT_PUBLIC_STRIPE_MONTHLY_PRICE_ID, process.env.NEXT_PUBLIC_STRIPE_YEARLY_PRICE_ID];
   process.env.NEXT_PUBLIC_STRIPE_MONTHLY_PRICE_ID = "price_legacy_month";
@@ -180,8 +162,7 @@ test("enforces auth, ownership, method boundaries, and flag-off legacy behavior"
     if (prev[1] === undefined) delete process.env.NEXT_PUBLIC_STRIPE_YEARLY_PRICE_ID; else process.env.NEXT_PUBLIC_STRIPE_YEARLY_PRICE_ID = prev[1];
   });
   const legacy = harness({ flagEnabled: false });
-  const res = createRes();
-  await legacy.handler(createReq(), res);
+  const res = await legacy.invoke();
   assert.deepEqual([res.statusCode, res.body, legacy.calls.lockTeams], [200, { message: "Success" }, []]);
   assert.deepEqual(legacy.calls.list, [{ customer: "cus_1", price: "price_legacy_month", status: "active" }, { customer: "cus_1", price: "price_legacy_year", status: "active" }]);
 });
