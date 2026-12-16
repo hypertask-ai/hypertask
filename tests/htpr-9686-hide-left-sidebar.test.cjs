@@ -126,7 +126,7 @@ test("the hidden left sidebar reveal button sits in the top-left corner, mirrori
   const rail = read("src/components/PageComponents/Kanban/HeaderComponents/AppShellRail.tsx");
   const chat = read("src/components/AI_CHAT/AI_Chat_Closed_Layout.tsx");
   assert.match(chat, /className="group fixed right-1 top-2 z-sticky flex h-\[20px\] items-center justify-center text-text-light-gray hover:text-white-black/);
-  assert.match(rail, /className="group fixed left-1 top-2 z-sticky flex h-\[20px\] items-center justify-center text-text-light-gray hover:text-white-black/);
+  assert.match(rail, /className="group fixed left-1 top-2 z-sticky flex max-md:hidden h-\[20px\] items-center justify-center text-text-light-gray hover:text-white-black/);
   assert.match(rail, /<ChevronRight size=\{16\} strokeWidth=\{1\.75\} className=\{defaultIconClass\} \/><IconoirNavArrowRight size=\{16\} strokeWidth=\{1\.75\} className=\{graphite2IconClass\} \/>/);
   assert.doesNotMatch(rail, /top-1\/2/);
   assert.doesNotMatch(rail, /opacity-50/);

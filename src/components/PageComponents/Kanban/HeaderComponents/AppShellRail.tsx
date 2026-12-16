@@ -182,7 +182,7 @@ const AppShellRail = ({
     return (
       <button
         onClick={leftSidebar.toggle}
-        className="group fixed left-1 top-2 z-sticky flex h-[20px] items-center justify-center text-text-light-gray hover:text-white-black focus-visible:text-white-black"
+        className="group fixed left-1 top-2 z-sticky flex max-md:hidden h-[20px] items-center justify-center text-text-light-gray hover:text-white-black focus-visible:text-white-black"
         aria-label="Show left sidebar"
       >
         <><ChevronRight size={16} strokeWidth={1.75} className={defaultIconClass} /><IconoirNavArrowRight size={16} strokeWidth={1.75} className={graphite2IconClass} /></>
