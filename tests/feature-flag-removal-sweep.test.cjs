@@ -238,6 +238,23 @@ test("an existing open removal ticket is reused and no second task is created", 
   }
 });
 
+test("a flag re-released mid-sweep never archives the open removal ticket it reused", async () => {
+  const original = prisma.task.findFirst, archived = [];
+  prisma.task.update = async ({ where }) => { archived.push(where.id); return {}; };
+  prisma.task.findFirst = async () => { dueFlags[0].mode = "OWNER_AND_QA"; return { id: 42 }; };
+  try {
+    dueFlags = [{ ...dueFlags[3] }];
+    const response = await GET(new NextRequest("https://app.hypertask.ai/api/cron/feature-flag-removals", {
+      headers: { authorization: "Bearer test-cron-secret" },
+    }));
+    assert.deepEqual(await response.json(), { filed: 0, keys: [], failed: [], deferred: 0 });
+    assert.deepEqual(archived, []);
+  } finally {
+    prisma.task.findFirst = original;
+    delete prisma.task.update;
+  }
+});
+
 test("the runtime failure key produces a ticket accepted by the real writing rules", async () => {
   const key = "htpr-7978-ai-chip-events";
   assert.throws(() => validateWriting("agent", {

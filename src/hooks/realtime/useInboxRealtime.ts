@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   connectRealtimeClient,
   releaseRealtimeClientIfIdle,
+  retainRealtimeChannel,
 } from "@/lib/realtime/client";
 import { INBOX_EVENT, userChannel } from "@/lib/realtime/shared";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
@@ -59,7 +60,7 @@ export function useInboxRealtime(userId: number | null | undefined): void {
       }
 
       const channelName = userChannel(userId);
-      const channel = client.subscribe(channelName);
+      const channel = retainRealtimeChannel(client, channelName);
       const onInboxEvent = createInboxRealtimeEventHandler(refetch);
       channel.bind(INBOX_EVENT, onInboxEvent);
       channel.bind("pusher:subscription_succeeded", catchUp);
@@ -72,11 +73,8 @@ export function useInboxRealtime(userId: number | null | undefined): void {
       client.connection.bind("connected", onConnected);
 
       unsubscribe = () => {
-        channel.unbind(INBOX_EVENT, onInboxEvent);
-        channel.unbind("pusher:subscription_succeeded", catchUp);
         client.connection.unbind("connected", onConnected);
-        client.unsubscribe(channelName);
-        releaseRealtimeClientIfIdle(client);
+        channel.release();
       };
     })();
 

@@ -55,8 +55,9 @@ test('ticket-created origin A active still works / unlinked A refused in favor o
   assert.equal((await h.request('[publicId]')).body.page.task.id, 10);
   assert.equal((await h.request('[publicId]/links', 'DELETE', { task_id: 10 })).status, 200);
   assert.equal((await h.request('[publicId]')).body.page.task.id, 11);
-  assert.equal(h.state.pages[0].taskId, 10, 'unlinking retains the creation origin');
+  assert.equal(h.state.pages[0].taskId, 11, 'unlinking the primary rotates to the remaining active link');
   assert.equal((await h.request('[publicId]/links', 'DELETE', { task_id: 11 })).status, 200);
+  assert.equal(h.state.pages[0].taskId, null);
   assert.equal((await h.request('[publicId]')).body.page.task, null);
 });
 

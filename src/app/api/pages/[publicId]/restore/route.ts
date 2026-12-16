@@ -7,7 +7,7 @@ import { isValidUser } from '@/utils/edgeHelpers'
 import { readJsonBody } from '@/lib/mcp/readJsonBody'
 import { parsePositiveInt } from '@/lib/parsePositiveInt'
 import { loadCurrentUser } from '@/lib/auth/currentUser'
-import { getPage, restorePageVersion } from '@/utils/controllers/pages/pageService'
+import { getPage, PageArchivedError, restorePageVersion } from '@/utils/controllers/pages/pageService'
 
 type RouteContext = { params: Promise<{ publicId: string }> }
 type RestorePageBody = { version_id?: unknown }
@@ -68,6 +68,9 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         },
       })
     } catch (error) {
+      if (error instanceof PageArchivedError) {
+        return NextResponse.json({ error: 'page_archived' }, { status: 409 })
+      }
       if (error instanceof Error && error.message.includes('not found')) {
         return NextResponse.json({ error: 'Version not found' }, { status: 404 })
       }

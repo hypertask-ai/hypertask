@@ -55,12 +55,12 @@ function newestOf(dates: readonly Date[]): Date | null {
   return new Date(Math.max(...dates.map((date) => date.getTime())));
 }
 
-async function claim(key: string, now: Date, seconds: number): Promise<boolean> {
+async function claim(key: string, now: Date | null, seconds: number): Promise<boolean> {
   try {
     const redis = await getRedis();
     return (
       (await redis.set(
-        `${key}:${Math.floor(now.getTime() / (seconds * 1000))}`,
+        now ? `${key}:${Math.floor(now.getTime() / (seconds * 1000))}` : key,
         "1",
         "EX",
         seconds,
@@ -150,6 +150,9 @@ export async function runRocketDigest({
   now?: Date;
 }): Promise<DigestRun> {
   const since = new Date(now.getTime() - BACKFILL_DAYS * DAY_MS);
+  if (!dryRun && !(await claim("rocket-digest:run", null, RUN_CLAIM_SECONDS))) {
+    return { skipped: true, since: since.toISOString(), until: now.toISOString(), shipped: 0, entries: [], cleared: 0, posted: 0 };
+  }
   const outdated = await outdatedDigestEntryIds();
   const announced = await announcedTicketIds(outdated);
   const tickets = await selectShippedTickets(DIGEST_PROJECT_ID, since, now, announced);
@@ -161,17 +164,6 @@ export async function runRocketDigest({
   let posted = 0;
 
   if (!dryRun && (entries.length || outdated.length)) {
-    if (!(await claim("rocket-digest:run", now, RUN_CLAIM_SECONDS))) {
-      return {
-        skipped: true,
-        since: since.toISOString(),
-        until: now.toISOString(),
-        shipped: 0,
-        entries: [],
-        cleared: 0,
-        posted: 0,
-      };
-    }
     for (const entry of entries) {
       await createAnnouncement({ body: announcementBody(entry, now), createdAt: entry.releasedAt });
       posted += 1;

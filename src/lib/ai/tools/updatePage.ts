@@ -1,7 +1,7 @@
 import { standalonePagesEnabled } from "@/utils/controllers/pages/standalonePagesEnabled";
 import { tool } from "ai";
 import { z } from "zod";
-import { getPage, updatePage, PageConflictError } from "@/utils/controllers/pages/pageService";
+import { getPage, updatePage, PageArchivedError, PageConflictError } from "@/utils/controllers/pages/pageService";
 import { storedPageContentType } from "@/utils/controllers/pages/standaloneContent";
 import { validateProjectAccess } from "@/lib/mcp/tasks/services";
 import { getPageUrl } from "@/app/api/mcp/pages/_lib/routeUtils";
@@ -79,6 +79,9 @@ export function createUpdatePageTool(context: ToolContext) {
               current_version: error.currentVersion,
               current_content: htmlToMarkdown(error.currentContent.html),
             };
+          }
+          if (error instanceof PageArchivedError) {
+            return { success: false, error: "page_archived" };
           }
           throw error;
         }
