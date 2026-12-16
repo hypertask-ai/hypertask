@@ -19,6 +19,7 @@ const DATABASE_VERSION = 1;
 const STORE_NAME = "boards";
 const ACCOUNT_INDEX = "accountId";
 const CLEAR_MESSAGE = "clear-board-read-models";
+const CLEARED_MESSAGE = "board-read-models-cleared";
 const DELETE_TIMEOUT_MS = 2_000;
 
 const recordRecency = (record: unknown): string | null => {
@@ -47,6 +48,7 @@ const clearChannel = (() => {
   try {
     const channel = new BroadcastChannel("hypertask-board-read-model-control");
     channel.addEventListener("message", (event) => {
+      if (event.data === CLEARED_MESSAGE) operationsDisabled = false;
       if (event.data !== CLEAR_MESSAGE) return;
       operationGeneration += 1;
       operationsDisabled = true;
@@ -209,10 +211,11 @@ export const clearBoardReadModelRevocation = async (
   projectId: number,
 ): Promise<void> => {
   if (operationsDisabled) return;
+  const startedGeneration = operationGeneration;
   let database: IDBDatabase | null = null;
   try {
     database = await openDatabase();
-    if (!database) return;
+    if (!database || startedGeneration !== operationGeneration) return;
     const transaction = database.transaction(STORE_NAME, "readwrite");
     const transactionComplete = waitForTransaction(transaction);
     const store = transaction.objectStore(STORE_NAME);
@@ -221,6 +224,7 @@ export const clearBoardReadModelRevocation = async (
     record.onsuccess = () => {
       if (!record.result) return;
       if (isBoardReadModelSnapshotV1(record.result, accountId, projectId)) return;
+      if (startedGeneration !== operationGeneration) return;
       store.delete(key);
     };
     await transactionComplete;
@@ -248,7 +252,11 @@ export const clearBoardReadModels = async (): Promise<boolean> => {
       resolve(deleted);
     };
     const timeoutId = setTimeout(() => finish(false), DELETE_TIMEOUT_MS);
-    request.onsuccess = () => finish(true);
+    request.onsuccess = () => {
+      operationsDisabled = false;
+      clearChannel?.postMessage(CLEARED_MESSAGE);
+      finish(true);
+    };
     request.onerror = () => finish(false);
     request.onblocked = () => {
       closeActiveDatabases();
