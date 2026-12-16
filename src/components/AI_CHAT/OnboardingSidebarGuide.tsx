@@ -47,7 +47,11 @@ export function OnboardingSidebarGuide({ projectId, userId, onSend, fallback }: 
   );
   if (connectOverlay.open && !seen) setSeen(true);
   const guideVisible = connectOverlay.open || (seen && connectOverlay.blocked);
-  return sidebarOnboardingEnabled && guideVisible ? <GuideSteps close={connectOverlay.close} onSend={onSend} /> : <>{fallback}</>;
+  const closeGuide = async () => {
+    await connectOverlay.close();
+    setSeen(false);
+  };
+  return sidebarOnboardingEnabled && guideVisible ? <GuideSteps close={closeGuide} onSend={onSend} /> : <>{fallback}</>;
 }
 
 function GuideSteps({ close, onSend }: { close: () => Promise<void>; onSend: Props["onSend"] }) {

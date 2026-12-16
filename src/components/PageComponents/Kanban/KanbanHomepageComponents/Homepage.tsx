@@ -601,6 +601,7 @@ const HomePage = ({
 
   const connectOverlay = useConnectAgentOverlay(_currentProject.id, currentUser.id);
   const sidebarOnboardingEnabled = useFlag(HTPR_10417_SIDEBAR_ONBOARDING_FLAG);
+  const connectOverlayHidesPointer = sidebarOnboardingEnabled ? connectOverlay.open : connectOverlay.blocked;
   const pointerTaskIds = useMemo(() => {
     if ((_currentProject.tasks?.length ?? 0) > 1) return null;
     const ids = new Set((_currentProject.tasks ?? []).map((task) => task.id));
@@ -664,7 +665,7 @@ const HomePage = ({
                     taskIds={pointerTaskIds}
                     ready={tasksHydrated && secondaryStartupEnabled}
                     writable={Number(_currentProject.ownerId) === currentUser.id}
-                    filtered={pointerFiltered || hiddenSectionIndexes.has(index) || connectOverlay.blocked}
+                    filtered={pointerFiltered || hiddenSectionIndexes.has(index) || connectOverlayHidesPointer}
                   />
                 }
               />)}
