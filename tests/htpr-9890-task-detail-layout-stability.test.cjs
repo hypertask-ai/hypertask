@@ -107,7 +107,6 @@ const Thread = loadModule("src/components/PageComponents/TaskDetail/CommentAndDe
   "./SettledComposerSlot": { SettledComposerSlot: childrenOnly },
   "@/components/PageComponents/TaskDetail/CommentAndDescription/SettledComposerSlot": { SettledComposerSlot: childrenOnly },
   "@/lib/flags/keys": { HTPR_6899_STABLE_LAYOUT_FLAG: "stable" },
-  "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability": { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG: "htpr-9830-tabular-chrome-stability" },
   "@/lib/contexts/mobileContext": { MobileViewContext },
   "next/dynamic": { default: () => noop },
   "./DescriptionContainer": { default: childrenOnly },

@@ -1,7 +1,6 @@
 import { useFlag } from "@/hooks/useFlag";
 import AiChatTicketRows from "./AiChatTicketRows";
 import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
-import { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability";
 import AttachmentView from "@/components/Common/AttachmentsView";
 import { IMessageItemProps } from "@/models/AICHATMODELS";
 import { IChatMessage, TCarousalItems } from "@/models/model";
@@ -132,7 +131,6 @@ export const MessageItem: FC<IMessageItemProps> = ({
   editMessage,
 }) => {
   const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
-  const tabularTime = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
   const isMbl = useContext(MobileViewContext);
   const [carouselItems, setCarouselItems] = useState<TCarousalItems>(undefined);
   const attachments = message.attachments;
@@ -180,7 +178,7 @@ export const MessageItem: FC<IMessageItemProps> = ({
           md:group-hover/msg:opacity-100
           ${message.role === "human" ? "justify-end" : "justify-start px-2 "}
           `}>
-            <div className={`text-micro leading-3 opacity-70${tabularTime ? " tabular-nums" : ""}`}>
+            <div className={`text-micro leading-3 opacity-70${" tabular-nums"}`}>
               {formatDateDifference(new Date(message.createdAt))}
             </div>
             <DeliveredMessageActions

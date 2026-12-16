@@ -35,6 +35,9 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-9827-page-layout-stability",
+  "htpr-9829-board-mobile-layout-stability",
+  "htpr-9830-tabular-chrome-stability",
   "htpr-9027-amoled-toggle",
   "htpr-9080-split-overflow",
   "htpr-7962-calendar-control-state",

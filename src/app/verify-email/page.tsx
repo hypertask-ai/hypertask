@@ -5,14 +5,11 @@ import { EmailVerificationContent } from '@/components/EmailVerification/EmailVe
 import { VerificationStatusDisplay } from '@/components/EmailVerification/VerificationStatusDisplay'
 import { useResendVerificationEmail } from '@/hooks/useResendVerificationEmail'
 import { useEmailVerificationStatus } from '@/hooks/useEmailVerificationStatus'
-import { useFlag } from '@/hooks/useFlag'
 
-const CENTERED_WRAPPER = 'min-h-screen bg-pageBackground flex items-center justify-center p-4'
 const ANCHORED_WRAPPER = 'min-h-screen bg-pageBackground flex items-start justify-center p-4 pt-12 sm:pt-20'
 
 const VerifyEmailContent = () => {
   const searchParams = useSearchParams()
-  const stableLayout = useFlag('htpr-9827-page-layout-stability')
   const [email, setEmail] = useState<string>('')
   const { isResending, errorMessage: resendErrorMessage, handleResend } = useResendVerificationEmail()
 
@@ -22,7 +19,7 @@ const VerifyEmailContent = () => {
   const { status, errorMessage, verifyWithToken } = useEmailVerificationStatus({
     token: token || null,
     enablePolling: false,
-    initialStatus: stableLayout && !token ? 'pending' : 'verifying'
+    initialStatus: (!token) ? 'pending' : 'verifying'
   })
 
   useLayoutEffect(() => {
@@ -36,7 +33,7 @@ const VerifyEmailContent = () => {
   }
 
   return (
-    <div className={stableLayout ? ANCHORED_WRAPPER : CENTERED_WRAPPER}>
+    <div className={ANCHORED_WRAPPER}>
       <div className="max-w-md w-full text-center">
         {status === 'pending' ? (
           <EmailVerificationContent
@@ -57,10 +54,9 @@ const VerifyEmailContent = () => {
 }
 
 const VerifyEmailPage = () => {
-  const stableLayout = useFlag('htpr-9827-page-layout-stability')
   return (
     <Suspense fallback={
-      <div className={stableLayout ? ANCHORED_WRAPPER : 'min-h-screen bg-pageBackground flex items-center justify-center'}>
+      <div className={ANCHORED_WRAPPER}>
         <div className="text-white-black">Loading...</div>
       </div>
     }>
