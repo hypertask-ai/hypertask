@@ -403,78 +403,8 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    if (await isFeatureEnabled(HTPR_10376_LOCK_AGENT_OAUTH_SCOPE_FLAG, authCode.user.id)) {
-      if (!authCode.user.email) return NextResponse.json({ error: 'server_error', error_description: 'User data incomplete' }, { status: 500 })
-      if (authCode.firebase_uid !== (authCode.user.uid || String(authCode.user.id))) return NextResponse.json({ error: 'invalid_grant', error_description: 'Authorization code identity does not match' }, { status: 400 })
-      const userEmail = authCode.user.email
-      if (authCode.devicePairingId && authCode.used) {
-        const pairedAgentId = authCode.agent_id ?? undefined
-        const pairedAgent = pairedAgentId ? await prisma.agent.findFirst({ where: { id: pairedAgentId, userId: authCode.user.id, revokedAt: null }, select: { mcpTokenJti: true, credentialTeamId: true, credentialTeamAccessBinding: true } }) : null
-        if (Boolean(pairedAgent?.credentialTeamId) !== Boolean(pairedAgent?.credentialTeamAccessBinding)) return NextResponse.json({ error: 'invalid_grant', error_description: 'The selected agent has an incomplete team grant.' }, { status: 400 })
-        const pairedTokenJti = storedAgentTokenGeneration(pairedAgent) ?? undefined
-        if (!pairedAgentId || !pairedTokenJti) return NextResponse.json({ error: 'invalid_grant', error_description: 'Invalid paired agent' }, { status: 400 })
-        try {
-          const { replayDeviceOAuthCredential } = await import('@/lib/auth/devicePairingOAuth')
-          return tokenResponse(await replayDeviceOAuthCredential(authCode, pairedTokenJti))
-        } catch {
-          return NextResponse.json({ error: 'invalid_grant', error_description: 'Device pairing expired, stopped or already completed' }, { status: 400 })
-        }
-      }
-      let lockedSession: { accessToken: string; expiresIn?: number; refreshToken?: string; analyticsKey?: string | null } | null = null
-      try {
-        for (let attempt = 0; attempt < SERIALIZABLE_ATTEMPTS; attempt += 1) {
-          try {
-            lockedSession = await prisma.$transaction(async (tx) => {
-              await tx.$queryRaw<Array<{ client_id: string }>>`SELECT "client_id" FROM "OAuthClient" WHERE "client_id" = ${authCode.client_id} FOR UPDATE`
-              const lockedRows = await tx.$queryRaw<Array<{ agent_id: string | null; used: boolean; expires_at: Date; devicePairingId: string | null }>>`SELECT "agent_id", "used", "expires_at", "devicePairingId" FROM "OAuthAuthorizationCode" WHERE "code" = ${code as string} FOR UPDATE`
-              const lockedCode = lockedRows[0]
-              if (!lockedCode || lockedCode.used) return null
-              const lockedExpiresAt = lockedCode.expires_at instanceof Date ? lockedCode.expires_at : new Date(lockedCode.expires_at)
-              if (lockedExpiresAt <= new Date()) throw new OAuthGrantValidationError('Authorization code has expired')
-              const lockedAgentId = lockedCode.agent_id ?? undefined
-              if (lockedCode.devicePairingId && !lockedAgentId) throw new OAuthGrantValidationError('Invalid paired agent')
-              const agentGrant = lockedAgentId ? await resolveAgentGrantInTx(tx, lockedAgentId, authCode.user.id) : undefined
-              const consumed = await tx.oAuthAuthorizationCode.updateMany({ where: { code: code as string, used: false }, data: { used: true } })
-              if (consumed.count !== 1) return null
-              await tx.oAuthClient.updateMany({ where: { client_id: authCode.client_id, owner_id: null }, data: { owner_id: authCode.user.id } })
-              const isRefreshCapableMobile = authCode.redirect_uri === MOBILE_REDIRECT_URI && !lockedAgentId && clientSupportsRefresh(client.grant_types)
-              const accessTokenExpirySeconds = isRefreshCapableMobile ? MOBILE_ACCESS_TOKEN_EXPIRY_SECONDS : DEFAULT_ACCESS_TOKEN_EXPIRY_SECONDS
-              try {
-                const accessToken = createOAuthToken(authCode.firebase_uid, authCode.user.id, userEmail, authCode.client_id, accessTokenExpirySeconds, lockedAgentId, agentGrant?.agentTokenJti, agentGrant?.agentTeamScope)
-                if (lockedCode.devicePairingId) {
-                  if (!agentGrant?.agentTokenJti) throw new OAuthAgentGrantError()
-                  const { deliverDeviceOAuthCredential } = await import('@/lib/auth/devicePairingOAuth')
-                  await deliverDeviceOAuthCredential(tx, { ...authCode, agent_id: lockedAgentId ?? null }, agentGrant.agentTokenJti, accessToken)
-                }
-                if (!isRefreshCapableMobile) {
-                  const analyticsKey = authCode.redirect_uri !== MOBILE_REDIRECT_URI ? await enqueueAgentConnection(tx, authCode.user.id, accessToken, "mcp", client.client_name) : null
-                  return { accessToken, expiresIn: lockedAgentId ? undefined : accessTokenExpirySeconds, analyticsKey }
-                }
-                const accessIdentity = accessTokenIdentity(accessToken)
-                const refreshToken = createRefreshToken()
-                await tx.oAuthRefreshToken.create({ data: { tokenHash: refreshTokenHash(refreshToken), familyId: randomUUID(), clientId: authCode.client_id, userId: authCode.user.id, firebaseUid: authCode.firebase_uid, accessTokenJti: accessIdentity.jti, accessTokenExpiresAt: accessIdentity.expiresAt, expiresAt: new Date(Date.now() + REFRESH_TOKEN_EXPIRY_SECONDS * 1000) } })
-                return { accessToken, expiresIn: accessTokenExpirySeconds, refreshToken }
-              } catch (error) { throw new OAuthTokenSigningError(error) }
-            }, { isolationLevel: 'Serializable' })
-            break
-          } catch (error) {
-            if ((error as { code?: string })?.code === 'P2034' && attempt < SERIALIZABLE_ATTEMPTS - 1) continue
-            throw error
-          }
-        }
-        if (!lockedSession) return NextResponse.json({ error: 'invalid_grant', error_description: 'Authorization code has already been used' }, { status: 400 })
-      } catch (error) {
-        if (error instanceof OAuthGrantValidationError) return NextResponse.json({ error: 'invalid_grant', error_description: error.description }, { status: 400 })
-        if (authCode.devicePairingId) return NextResponse.json({ error: 'invalid_grant', error_description: 'Device pairing expired, stopped or already completed' }, { status: 400 })
-        if (error instanceof OAuthTokenSigningError) throw error.originalError
-        console.error('Error marking authorization code as used:', error)
-        return NextResponse.json({ error: 'server_error', error_description: 'Failed to process authorization code' }, { status: 500 })
-      }
-      if (lockedSession.analyticsKey) processAnalyticsIntentSoon(lockedSession.analyticsKey)
-      return tokenResponse(lockedSession.accessToken, lockedSession.expiresIn, lockedSession.refreshToken)
-    }
-
-    const agentId = authCode.agent_id ?? undefined
+    const lockAgentOAuthScope = await isFeatureEnabled(HTPR_10376_LOCK_AGENT_OAUTH_SCOPE_FLAG, authCode.user.id)
+    let agentId = lockAgentOAuthScope ? undefined : authCode.agent_id ?? undefined
     let agentTokenJti: string | undefined
     let agentTeamScope: AgentTokenTeamScope | undefined
     if (agentId) {
@@ -535,20 +465,28 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    if (authCode.devicePairingId && (!agentId || !agentTokenJti)) {
+    if (!lockAgentOAuthScope && authCode.devicePairingId && (!agentId || !agentTokenJti)) {
       return NextResponse.json({ error: 'invalid_grant', error_description: 'Invalid paired agent' }, { status: 400 });
     }
 
-    const isRefreshCapableMobile =
+    let isRefreshCapableMobile =
       authCode.redirect_uri === MOBILE_REDIRECT_URI &&
       !agentId &&
       clientSupportsRefresh(client.grant_types)
-    const accessTokenExpirySeconds = isRefreshCapableMobile
+    let accessTokenExpirySeconds = isRefreshCapableMobile
       ? MOBILE_ACCESS_TOKEN_EXPIRY_SECONDS
       : DEFAULT_ACCESS_TOKEN_EXPIRY_SECONDS
+    let devicePairingId = authCode.devicePairingId
     let session: { accessToken: string; refreshToken?: string; analyticsKey?: string | null } | null = null
 
     try {
+      if (lockAgentOAuthScope && authCode.devicePairingId && authCode.used) {
+        const pairedAgentId = authCode.agent_id ?? undefined
+        const pairedAgent = pairedAgentId ? await prisma.agent.findFirst({ where: { id: pairedAgentId, userId: authCode.user.id, revokedAt: null }, select: { mcpTokenJti: true, credentialTeamId: true, credentialTeamAccessBinding: true } }) : null
+        if (Boolean(pairedAgent?.credentialTeamId) !== Boolean(pairedAgent?.credentialTeamAccessBinding)) return NextResponse.json({ error: 'invalid_grant', error_description: 'The selected agent has an incomplete team grant.' }, { status: 400 })
+        agentTokenJti = storedAgentTokenGeneration(pairedAgent) ?? undefined
+        if (!pairedAgentId || !agentTokenJti) return NextResponse.json({ error: 'invalid_grant', error_description: 'Invalid paired agent' }, { status: 400 })
+      }
       if (authCode.devicePairingId && authCode.used && agentTokenJti) {
         const { replayDeviceOAuthCredential } = await import('@/lib/auth/devicePairingOAuth');
         return tokenResponse(await replayDeviceOAuthCredential(authCode, agentTokenJti));
@@ -563,7 +501,21 @@ export async function POST(request: NextRequest) {
               FOR UPDATE
             `
 
-            if (agentId) {
+            if (lockAgentOAuthScope) {
+              const lockedRows = await tx.$queryRaw<Array<{ agent_id: string | null; used: boolean; expires_at: Date; devicePairingId: string | null }>>`SELECT "agent_id", "used", "expires_at", "devicePairingId" FROM "OAuthAuthorizationCode" WHERE "code" = ${code as string} FOR UPDATE`
+              const lockedCode = lockedRows[0]
+              if (!lockedCode || lockedCode.used) return null
+              const lockedExpiresAt = lockedCode.expires_at instanceof Date ? lockedCode.expires_at : new Date(lockedCode.expires_at)
+              if (lockedExpiresAt <= new Date()) throw new OAuthGrantValidationError('Authorization code has expired')
+              agentId = lockedCode.agent_id ?? undefined
+              devicePairingId = lockedCode.devicePairingId
+              if (devicePairingId && !agentId) throw new OAuthGrantValidationError('Invalid paired agent')
+              const agentGrant = agentId ? await resolveAgentGrantInTx(tx, agentId, authCode.user.id) : undefined
+              agentTokenJti = agentGrant?.agentTokenJti
+              agentTeamScope = agentGrant?.agentTeamScope
+              isRefreshCapableMobile = authCode.redirect_uri === MOBILE_REDIRECT_URI && !agentId && clientSupportsRefresh(client.grant_types)
+              accessTokenExpirySeconds = isRefreshCapableMobile ? MOBILE_ACCESS_TOKEN_EXPIRY_SECONDS : DEFAULT_ACCESS_TOKEN_EXPIRY_SECONDS
+            } else if (agentId) {
               if (
                 agentTeamScope &&
                 !(await isFeatureEnabled(
@@ -633,10 +585,10 @@ export async function POST(request: NextRequest) {
                 agentTokenJti,
                 agentTeamScope
               )
-              if (authCode.devicePairingId) {
+              if (devicePairingId) {
                 if (!agentTokenJti) throw new OAuthAgentGrantError();
                 const { deliverDeviceOAuthCredential } = await import('@/lib/auth/devicePairingOAuth');
-                await deliverDeviceOAuthCredential(tx, authCode, agentTokenJti, accessToken);
+                await deliverDeviceOAuthCredential(tx, lockAgentOAuthScope ? { ...authCode, agent_id: agentId ?? null } : authCode, agentTokenJti, accessToken);
               }
               if (!isRefreshCapableMobile) {
                 const analyticsKey = authCode.redirect_uri !== MOBILE_REDIRECT_URI
@@ -682,6 +634,9 @@ export async function POST(request: NextRequest) {
         )
       }
     } catch (error) {
+      if (error instanceof OAuthGrantValidationError) {
+        return NextResponse.json({ error: 'invalid_grant', error_description: error.description }, { status: 400 })
+      }
       if (authCode.devicePairingId) {
         return NextResponse.json({ error: 'invalid_grant', error_description: 'Device pairing expired, stopped or already completed' }, { status: 400 });
       }

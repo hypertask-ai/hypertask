@@ -93,23 +93,32 @@ export type LaunchOwnedAgentResult =
       alreadyRunning: boolean
     }
 
+type EffectiveTeamScopeResult =
+  | { ok: true; scope: AgentTokenTeamScope | null }
+  | { ok: false }
+
 async function resolveEffectiveTeamScope(
   deps: AgentLifecycleDeps,
   userId: UserId,
   existing: Pick<AgentLifecycleRow, 'credentialTeamId' | 'credentialTeamAccessBinding'>,
   tokenTeamScope?: AgentTokenTeamScope
-): Promise<AgentTokenTeamScope | null> {
-  if (Boolean(existing.credentialTeamId) !== Boolean(existing.credentialTeamAccessBinding)) throw new Error('Invalid agent credential team binding')
+): Promise<EffectiveTeamScopeResult> {
+  if (Boolean(existing.credentialTeamId) !== Boolean(existing.credentialTeamAccessBinding)) return { ok: false }
   if (tokenTeamScope) {
-    if (existing.credentialTeamId !== null && existing.credentialTeamId !== tokenTeamScope.teamId) throw new Error('Agent credential team grant does not match management scope')
-    return tokenTeamScope
+    if (existing.credentialTeamId !== null && existing.credentialTeamId !== tokenTeamScope.teamId) return { ok: false }
+    return { ok: true, scope: tokenTeamScope }
   }
-  if (existing.credentialTeamId === null && existing.credentialTeamAccessBinding === null) return null
-  const resolved = deps.resolveTeamScope
-    ? await deps.resolveTeamScope(userId, existing)
-    : await (await import('@/lib/auth/agentTeamScope')).resolveAgentTeamScope(userId, existing)
-  if (!resolved) throw new Error('Agent credential team grant is no longer valid')
-  return resolved
+  if (existing.credentialTeamId === null && existing.credentialTeamAccessBinding === null) return { ok: true, scope: null }
+  let resolved: AgentTokenTeamScope | null
+  try {
+    resolved = deps.resolveTeamScope
+      ? await deps.resolveTeamScope(userId, existing)
+      : await (await import('@/lib/auth/agentTeamScope')).resolveAgentTeamScope(userId, existing)
+  } catch {
+    return { ok: false }
+  }
+  if (!resolved) return { ok: false }
+  return { ok: true, scope: resolved }
 }
 
 export async function launchOwnedAgent(
@@ -127,17 +136,14 @@ export async function launchOwnedAgent(
     return { status: 'ok', agent: existing, token: null, alreadyRunning: true }
   }
 
-  let effectiveTeamScope: AgentTokenTeamScope | null
-  try {
-    effectiveTeamScope = await resolveEffectiveTeamScope(
-      deps,
-      userId,
-      existing,
-      tokenTeamScope
-    )
-  } catch {
-    return { status: 'invalid_team_grant' }
-  }
+  const resolvedScope = await resolveEffectiveTeamScope(
+    deps,
+    userId,
+    existing,
+    tokenTeamScope
+  )
+  if (!resolvedScope.ok) return { status: 'invalid_team_grant' }
+  const effectiveTeamScope = resolvedScope.scope
 
   try {
     await deps.clearRuntime(existing.id)
