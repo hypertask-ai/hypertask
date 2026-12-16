@@ -66,8 +66,9 @@ export function fundedAllowanceUsd(fundingSource: "managed" | "shared") {
 
 export function fundedAllowanceMiddleware(
   fundingSource: "managed" | "shared",
-  gatewayApiKey: string,
+  gatewayApiKey: string | undefined,
   modelSlug: string,
+  runtimeProvider?: RuntimeProvider,
 ): LanguageModelMiddleware {
   return createSharedAllowanceMiddleware({
     allowanceUsd: fundedAllowanceUsd(fundingSource),
@@ -81,6 +82,9 @@ export function fundedAllowanceMiddleware(
       : undefined,
     gatewayApiKey,
     modelSlug,
+    isDirectAnthropic: runtimeProvider
+      ? () => runtimeProvider.provider === PLATFORM_ANTHROPIC_USAGE_PROVIDER
+      : undefined,
   });
 }
 
@@ -151,7 +155,7 @@ export function gatewayLanguageModel(
   const middlewares: LanguageModelMiddleware[] = [];
   if (enforceAllowance) {
     middlewares.push(
-      fundedAllowanceMiddleware(fundingSource, gatewayApiKey, modelSlug),
+      fundedAllowanceMiddleware(fundingSource, gatewayApiKey, modelSlug, runtimeProvider),
     );
   }
   if (preferDirectAnthropic && isAnthropicModelId(catalogSlug)) {

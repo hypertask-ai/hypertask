@@ -3,7 +3,8 @@ import type { AllowanceDriftContext } from "./sharedAllowance";
 import { getRedis } from "@/lib/redis";
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_7692_BILLED_COST_FLAG } from "@/lib/flags/definitions/htpr-7692-billed-cost";
-import { INCLUDED_WITH_HYPERTASK_GATEWAY_TAG, SYSTEM_AI_FEATURES } from "@/lib/aiUsageClassification";
+import { aiAllowancePeriod } from "@/lib/aiAllowancePolicy";
+import { INCLUDED_WITH_HYPERTASK_GATEWAY_TAG, isSystemAiFeature, SYSTEM_AI_FEATURES } from "@/lib/aiUsageClassification";
 
 export const GATEWAY_BASE_URL = "https://ai-gateway.vercel.sh/v1";
 export const MICRO_USD_PER_USD = 1_000_000;
@@ -99,6 +100,147 @@ export async function gatewaySpendBreakdownMicroUsd(
     visibleMicroUsd: usdToMicroUsd(Math.max(teamUsd - systemUsd, 0)),
   };
 }
+
+export async function readDirectAnthropicSpendMicroUsd(
+  redis: Awaited<ReturnType<typeof getRedis>>,
+  keys: string[],
+): Promise<number> {
+  let total = 0;
+  for (const key of keys) {
+    const raw = await redis.get(key);
+    const parsed = Number(raw ?? 0);
+    if (Number.isSafeInteger(parsed) && parsed > 0) total += parsed;
+  }
+  return total;
+}
+
+export async function directAnthropicScopeSpendMicroUsd(
+  redis: Awaited<ReturnType<typeof getRedis>>,
+  args: { teamId: string; kind: "month" | "day"; period: string },
+): Promise<{ visibleMicroUsd: number; systemMicroUsd: number; totalMicroUsd: number }> {
+  if (args.teamId === "demo") {
+    const demo = await readDirectAnthropicSpendMicroUsd(redis, [
+      `ai-allowance:demo:${args.period}:direct-anthropic`,
+    ]);
+    return { visibleMicroUsd: demo, systemMicroUsd: 0, totalMicroUsd: demo };
+  }
+  if (args.kind === "day") {
+    const day = await readDirectAnthropicSpendMicroUsd(redis, [
+      `ai-allowance:day:${args.period}:${args.teamId}:direct-anthropic`,
+    ]);
+    return { visibleMicroUsd: day, systemMicroUsd: 0, totalMicroUsd: day };
+  }
+  const [visibleMicroUsd, systemMicroUsd] = await Promise.all([
+    readDirectAnthropicSpendMicroUsd(redis, [`ai-allowance:${args.period}:${args.teamId}:direct-anthropic`]),
+    readDirectAnthropicSpendMicroUsd(redis, [`ai-allowance:${args.period}:${args.teamId}:system:direct-anthropic`]),
+  ]);
+  return { visibleMicroUsd, systemMicroUsd, totalMicroUsd: visibleMicroUsd + systemMicroUsd };
+}
+
+export async function recordDirectAnthropicTeamSpend(args: {
+  teamId?: string | null;
+  feature?: string | null;
+  costUsd: number | null | undefined;
+  now?: Date;
+}): Promise<void> {
+  if (!args.teamId || typeof args.costUsd !== "number" || !Number.isFinite(args.costUsd) || args.costUsd <= 0) return;
+  const microUsd = usdToMicroUsd(args.costUsd);
+  if (microUsd <= 0) return;
+  try {
+    const redis = await getRedis();
+    const now = args.now ?? new Date();
+    const month = aiAllowancePeriod(now);
+    const lanePrefix = isSystemAiFeature(args.feature)
+      ? `ai-allowance:${month.key}:${args.teamId}:system`
+      : `ai-allowance:${month.key}:${args.teamId}`;
+    const dayPrefix = `ai-allowance:day:${month.endDate}:${args.teamId}`;
+    const updates: Array<[string, number]> = [
+      [`${lanePrefix}:committed`, month.ttlSeconds],
+      [`${lanePrefix}:direct-anthropic`, month.ttlSeconds],
+      [`${dayPrefix}:committed`, 2 * 86_400],
+      [`${dayPrefix}:direct-anthropic`, 2 * 86_400],
+    ];
+    await Promise.all(
+      updates.map(async ([key, ttl]) => {
+        await redis.incrby(key, microUsd);
+        await redis.expire(key, ttl);
+      }),
+    );
+  } catch {}
+}
+
+export const SETTLE_AND_REMEMBER_SCRIPT = `
+local removed = redis.call("ZREM", KEYS[2], ARGV[1])
+if removed == 0 then return 0 end
+redis.call("INCRBY", KEYS[1], ARGV[2])
+redis.call("EXPIRE", KEYS[1], ARGV[3])
+if ARGV[6] == "1" then
+  local directKey, replaced = string.gsub(KEYS[1], ":committed$", ":direct-anthropic")
+  if replaced > 0 then
+    redis.call("INCRBY", directKey, ARGV[2])
+    redis.call("EXPIRE", directKey, ARGV[3])
+  end
+  redis.call("SET", KEYS[4], ARGV[4], "EX", ARGV[3], "NX")
+  return 1
+end
+redis.call("ZADD", KEYS[3], ARGV[4], ARGV[1] .. "|" .. ARGV[2])
+redis.call("ZREMRANGEBYSCORE", KEYS[3], "-inf", ARGV[5])
+redis.call("EXPIRE", KEYS[3], ARGV[3])
+redis.call("SET", KEYS[4], ARGV[4], "EX", ARGV[3], "NX")
+return 1
+`;
+
+export const RESYNC_TO_GATEWAY_SCRIPT = `
+redis.call("SET", KEYS[3], ARGV[5], "EX", ARGV[4], "NX")
+local journalCoversDelay = tonumber(redis.call("GET", KEYS[3])) <= tonumber(ARGV[3])
+redis.call("ZREMRANGEBYSCORE", KEYS[2], "-inf", ARGV[2])
+local recentlySettled = 0
+for _, member in ipairs(redis.call("ZRANGE", KEYS[2], 0, -1)) do
+  local amount = string.match(member, "|(%d+)$")
+  if amount then recentlySettled = recentlySettled + tonumber(amount) end
+end
+local committed = tonumber(redis.call("GET", KEYS[1]) or "0")
+local legacyPending = KEYS[4] and tonumber(redis.call("GET", KEYS[4]) or "0") or 0
+local directKey, replaced = string.gsub(KEYS[1], ":committed$", ":direct-anthropic")
+local directSpend = replaced > 0 and tonumber(redis.call("GET", directKey) or "0") or 0
+local observed = math.max(tonumber(ARGV[1]) - legacyPending, 0) + directSpend
+local resynced = math.max(observed, committed)
+if journalCoversDelay then
+  resynced = math.max(observed, math.min(committed, observed + recentlySettled))
+end
+redis.call("SET", KEYS[1], resynced, "EX", ARGV[4])
+return committed - resynced
+`;
+
+export const SETTLE_SCOPES_SCRIPT = `
+local scopes = cjson.decode(ARGV[1])
+local removed = 0
+for _, scope in ipairs(scopes) do
+  if redis.call("ZREM", KEYS[scope[2]], ARGV[2]) == 1 then
+    redis.call("INCRBY", KEYS[scope[1]], ARGV[3])
+    redis.call("EXPIRE", KEYS[scope[1]], scope[3])
+    if ARGV[6] == "1" then
+      local directKey, replaced = string.gsub(KEYS[scope[1]], ":committed$", ":direct-anthropic")
+      if replaced > 0 then
+        redis.call("INCRBY", directKey, ARGV[3])
+        redis.call("EXPIRE", directKey, scope[3])
+      end
+    end
+    local lanePrefix = string.match(KEYS[scope[1]], "^(ai%-allowance:%d%d%d%d%-%d%d:.+):committed$")
+    if lanePrefix then
+      local journalKey = lanePrefix .. ":recent-settled"
+      if ARGV[6] ~= "1" then
+        redis.call("ZADD", journalKey, ARGV[4], ARGV[2] .. "|" .. ARGV[3])
+        redis.call("ZREMRANGEBYSCORE", journalKey, "-inf", ARGV[5])
+        redis.call("EXPIRE", journalKey, scope[3])
+      end
+      redis.call("SET", journalKey .. "-since", ARGV[4], "EX", scope[3], "NX")
+    end
+    removed = removed + 1
+  end
+end
+return removed
+`;
 
 export const BILLED_ALLOWANCE_SCOPE_INDEX = "ai-allowance-billed:v1:scopes";
 
@@ -247,8 +389,15 @@ return 0
       await alertBilledFallback(key, saved.funding && saved.funding !== args.funding.provenance ? "funding-changed" : "snapshot-unavailable", period.ttlSeconds);
       return fallback;
     }
-    return { mode: "billed", key, funding: args.funding.provenance,
-      visible: Number(saved.visible), system: Number(saved.system), total: Number(saved.total) };
+    const direct = await directAnthropicScopeSpendMicroUsd(redis, args);
+    return {
+      mode: "billed",
+      key,
+      funding: args.funding.provenance,
+      visible: Number(saved.visible) + direct.visibleMicroUsd,
+      system: Number(saved.system) + direct.systemMicroUsd,
+      total: Number(saved.total) + direct.totalMicroUsd,
+    };
   } catch {
     await alertBilledFallback(key, "redis-unavailable", period.ttlSeconds);
     return fallback;
@@ -310,12 +459,17 @@ for _, scope in ipairs(scopes) do
 end
 for index, scope in ipairs(scopes) do
   local total = 0
+  local direct = 0
   local held = 0
   for _, pair in ipairs(scope.pairs) do
     for _, member in ipairs(redis.call("ZRANGEBYSCORE", KEYS[pair[2]], "-inf", now)) do
       expireReservation(member, KEYS[pair[1]], KEYS[pair[2]], scope.ttlSeconds, now)
     end
     total = total + tonumber(redis.call("GET", KEYS[pair[1]]) or "0")
+    local directKey, replaced = string.gsub(KEYS[pair[1]], ":committed$", ":direct-anthropic")
+    if replaced > 0 then
+      direct = direct + tonumber(redis.call("GET", directKey) or "0")
+    end
     for _, member in ipairs(redis.call("ZRANGE", KEYS[pair[2]], 0, -1)) do
       held = held + reservationHeldAmount(member, KEYS[pair[2]])
     end
@@ -324,7 +478,7 @@ for index, scope in ipairs(scopes) do
   local mode = "v1"
   if scope.source.mode == "billed" and redis.call("HGET", scope.source.key, "funding") == scope.source.funding and redis.call("HGET", scope.source.key, "unusable") ~= "1" and now - tonumber(redis.call("HGET", scope.source.key, "fetchedAt") or "0") <= ${BILLED_SNAPSHOT_MAX_AGE_MS} then
     local billed = redis.call("HGET", scope.source.key, scope.field)
-    if billed then total = tonumber(billed); mode = "billed" end
+    if billed then total = tonumber(billed) + direct; mode = "billed" end
   end
   table.insert(details, {scope = scope.source.key, mode = mode, billed = total, holds = held, requested = amount, cap = scope.cap})
   if total + held + amount > scope.cap and refused == 0 then refused = -index end

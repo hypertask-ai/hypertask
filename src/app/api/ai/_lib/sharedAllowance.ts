@@ -25,13 +25,18 @@ import {
   GATEWAY_REPORT_DELAY_WINDOW_MS,
   MICRO_USD_PER_USD,
   RESERVATION_TTL_MS,
+  RESYNC_TO_GATEWAY_SCRIPT,
+  SETTLE_AND_REMEMBER_SCRIPT,
+  SETTLE_SCOPES_SCRIPT,
   billedAllowancePeriod,
   billedCostEnabled,
   demoGatewaySpendMicroUsd,
+  directAnthropicScopeSpendMicroUsd,
   effectiveAccountingSource,
   finiteNonNegative,
   gatewaySpendBreakdownMicroUsd,
   logBilledRelease,
+  recordDirectAnthropicTeamSpend,
   reserveBilledScopes,
   resolveBilledFunding,
   seedAllowanceScope,
@@ -45,7 +50,7 @@ import {
 export { SharedAiAllowanceExceededError };
 export { SYSTEM_AI_ALLOWANCE_MULTIPLIER, systemLaneCapUsd } from "@/app/api/ai/_lib/freeAutomaticAi";
 export { BILLED_ALLOWANCE_SCOPE_INDEX, billedAllowancePeriod, billedCostEnabled, effectiveAccountingSource,
-  gatewaySpendBreakdownMicroUsd, resolveBilledFunding };
+  gatewaySpendBreakdownMicroUsd, recordDirectAnthropicTeamSpend, resolveBilledFunding };
 export type { BilledFunding, EffectiveAccountingSource } from "./billedAllowance";
 
 const PRICING_CACHE_MS = 15 * 60 * 1000;
@@ -585,41 +590,9 @@ if #expiredBilled > 0 then return {1, committed + pending, reserved, cjson.encod
 return 1
 `;
 
-const SETTLE_AND_REMEMBER_SCRIPT = `
-local removed = redis.call("ZREM", KEYS[2], ARGV[1])
-if removed == 0 then return 0 end
-redis.call("INCRBY", KEYS[1], ARGV[2])
-redis.call("EXPIRE", KEYS[1], ARGV[3])
-redis.call("ZADD", KEYS[3], ARGV[4], ARGV[1] .. "|" .. ARGV[2])
-redis.call("ZREMRANGEBYSCORE", KEYS[3], "-inf", ARGV[5])
-redis.call("EXPIRE", KEYS[3], ARGV[3])
-redis.call("SET", KEYS[4], ARGV[4], "EX", ARGV[3], "NX")
-return 1
-`;
-
-const RESYNC_TO_GATEWAY_SCRIPT = `
-redis.call("SET", KEYS[3], ARGV[5], "EX", ARGV[4], "NX")
-local journalCoversDelay = tonumber(redis.call("GET", KEYS[3])) <= tonumber(ARGV[3])
-redis.call("ZREMRANGEBYSCORE", KEYS[2], "-inf", ARGV[2])
-local recentlySettled = 0
-for _, member in ipairs(redis.call("ZRANGE", KEYS[2], 0, -1)) do
-  local amount = string.match(member, "|(%d+)$")
-  if amount then recentlySettled = recentlySettled + tonumber(amount) end
-end
-local committed = tonumber(redis.call("GET", KEYS[1]) or "0")
-local legacyPending = KEYS[4] and tonumber(redis.call("GET", KEYS[4]) or "0") or 0
-local observed = math.max(tonumber(ARGV[1]) - legacyPending, 0)
-local resynced = math.max(observed, committed)
-if journalCoversDelay then
-  resynced = math.max(observed, math.min(committed, observed + recentlySettled))
-end
-redis.call("SET", KEYS[1], resynced, "EX", ARGV[4])
-return committed - resynced
-`;
-
 async function resyncToGatewaySpend(args: {
   committedKey: string;
-  gatewayApiKey: string;
+  gatewayApiKey?: string;
   journalStartedKey: string;
   lane: AllowanceLane;
   legacyPendingKey: string;
@@ -629,6 +602,7 @@ async function resyncToGatewaySpend(args: {
   redis: Awaited<ReturnType<typeof getRedis>>;
   teamId: string;
 }): Promise<boolean> {
+  if (!args.gatewayApiKey) return false;
   const acquired = await args.redis.set(
     args.lockKey,
     "1",
@@ -723,7 +697,7 @@ async function reconcileLegacySplit(args: {
   }
 }
 
-async function initializeTeamMonth(args: { teamId: string; gatewayApiKey: string }, now = new Date(), tolerateReportFailure = false) {
+async function initializeTeamMonth(args: { teamId: string; gatewayApiKey?: string }, now = new Date(), tolerateReportFailure = false) {
   const month = aiAllowancePeriod(now);
   const keyPrefix = `ai-allowance:${month.key}:${args.teamId}`;
   const visibleCommittedKey = `${keyPrefix}:committed`;
@@ -740,13 +714,26 @@ async function initializeTeamMonth(args: { teamId: string; gatewayApiKey: string
   let initialized = false;
   try {
     if ((await redis.exists(splitInitializedKey)) === 0) {
-      const observedSpend = await gatewaySpendBreakdownMicroUsd(
-        args.gatewayApiKey,
-        args.teamId,
-        month.startDate,
-        month.endDate,
-        tolerateReportFailure ? AbortSignal.timeout(3_000) : undefined,
-      );
+      const gatewaySpend = args.gatewayApiKey
+        ? await gatewaySpendBreakdownMicroUsd(
+            args.gatewayApiKey,
+            args.teamId,
+            month.startDate,
+            month.endDate,
+            tolerateReportFailure ? AbortSignal.timeout(3_000) : undefined,
+          )
+        : { legacySystemMicroUsd: 0, systemMicroUsd: 0, totalMicroUsd: 0, visibleMicroUsd: 0 };
+      const directSpend = await directAnthropicScopeSpendMicroUsd(redis, {
+        teamId: args.teamId,
+        kind: "month",
+        period: month.key,
+      });
+      const observedSpend = {
+        legacySystemMicroUsd: gatewaySpend.legacySystemMicroUsd,
+        systemMicroUsd: gatewaySpend.systemMicroUsd + directSpend.systemMicroUsd,
+        totalMicroUsd: gatewaySpend.totalMicroUsd + directSpend.totalMicroUsd,
+        visibleMicroUsd: gatewaySpend.visibleMicroUsd + directSpend.visibleMicroUsd,
+      };
       initialized =
         Number(
           await redis.eval(
@@ -767,7 +754,7 @@ async function initializeTeamMonth(args: { teamId: string; gatewayApiKey: string
         ) === 1;
     }
 
-    if (!initialized) {
+    if (!initialized && args.gatewayApiKey) {
       await reconcileLegacySplit({
         completedKey: legacyReconcileCompleteKey,
         gatewayApiKey: args.gatewayApiKey,
@@ -791,7 +778,7 @@ async function initializeTeamMonth(args: { teamId: string; gatewayApiKey: string
 
 async function boundDailyOutputTokens(args: {
   dailyUsd: number;
-  gatewayApiKey: string;
+  gatewayApiKey?: string;
   fundingSource?: AllowanceDriftContext["fundingSource"];
   maxOutputTokens?: number;
   pricing: ModelPricing;
@@ -807,8 +794,15 @@ async function boundDailyOutputTokens(args: {
     funding: await resolveBilledFunding(args) }) : null;
   const { month, redis } = await initializeTeamMonth(args, new Date(), source?.mode === "billed");
   const prefix = `ai-allowance:day:${month.endDate}:${args.teamId}`;
-  await seedAllowanceScope(prefix, 2 * 86_400, async () => source?.mode === "billed" ? source.total! :
-    (await gatewaySpendBreakdownMicroUsd(args.gatewayApiKey, args.teamId, month.endDate, month.endDate, args.billed ? AbortSignal.timeout(3_000) : undefined)).totalMicroUsd, args.billed);
+  await seedAllowanceScope(prefix, 2 * 86_400, async () => {
+    if (source?.mode === "billed") return source.total!;
+    const gatewayDay = args.gatewayApiKey
+      ? (await gatewaySpendBreakdownMicroUsd(args.gatewayApiKey, args.teamId, month.endDate, month.endDate, args.billed ? AbortSignal.timeout(3_000) : undefined)).totalMicroUsd
+      : 0;
+    if (!args.billed) return gatewayDay;
+    const directDay = (await directAnthropicScopeSpendMicroUsd(redis, { teamId: args.teamId, kind: "day", period: month.endDate })).totalMicroUsd;
+    return gatewayDay + directDay;
+  }, args.billed);
   if (args.billed && aiAllowancePeriod().endDate !== period.endDate) return boundDailyOutputTokens(args);
   const dailySnapshot = await redis.eval(`
 ${EXPIRE_RESERVATION_SCRIPT}
@@ -816,10 +810,12 @@ ${args.billed ? `for _, member in ipairs(redis.call("ZRANGEBYSCORE", KEYS[2], "-
   expireReservation(member, KEYS[1], KEYS[2], ${2 * 86_400}, ${Date.now()})
 end` : ""}
 local committed = tonumber(redis.call("GET", KEYS[1]) or "0")
+local directKey, replaced = string.gsub(KEYS[1], ":committed$", ":direct-anthropic")
+local direct = replaced > 0 and tonumber(redis.call("GET", directKey) or "0") or 0
 local mode = "v1"
 ${source?.mode === "billed" ? `if redis.call("HGET", KEYS[3], "funding") == ARGV[3] and redis.call("HGET", KEYS[3], "unusable") ~= "1" and ${Date.now()} - tonumber(redis.call("HGET", KEYS[3], "fetchedAt") or "0") <= ${BILLED_SNAPSHOT_MAX_AGE_MS} then
   local billed = redis.call("HGET", KEYS[3], "total")
-  if billed then committed = tonumber(billed); mode = "billed" end
+  if billed then committed = tonumber(billed) + direct; mode = "billed" end
 end` : ""}
 ${args.billed ? `if mode == "v1" and redis.call("EXISTS", (string.gsub(KEYS[1], ":committed$", ":seeded"))) == 0 then return "shadow-uninitialized" end` : ""}
 local remaining = tonumber(ARGV[1]) - committed
@@ -864,7 +860,7 @@ return remaining`}
 
 async function reserveSharedAllowance(args: {
   allowanceUsd: number;
-  gatewayApiKey: string;
+  gatewayApiKey?: string;
   fundingSource?: AllowanceDriftContext["fundingSource"];
   lane: AllowanceLane;
   freeAutomatic?: boolean;
@@ -1016,9 +1012,10 @@ async function commitReservation(
   reservation: AllowanceReservation,
   settledMicroUsd: number,
   reason: HoldReleaseReason = "finish",
+  directAnthropic = false,
 ) {
   if (reservation.scopes) {
-    await settlePlanAllowance(reservation.scopes, settledMicroUsd / MICRO_USD_PER_USD, reason);
+    await settlePlanAllowance(reservation.scopes, settledMicroUsd / MICRO_USD_PER_USD, reason, directAnthropic);
     return;
   }
   const redis = await getRedis();
@@ -1035,6 +1032,7 @@ async function commitReservation(
     String(reservation.ttlSeconds),
     String(now),
     String(now - GATEWAY_REPORT_DELAY_WINDOW_MS),
+    ...(directAnthropic ? ["1"] : []),
   );
   if (Number(removed) > 0 && reservation.billedCall) logBilledRelease(reservation.billedCall, reason);
 }
@@ -1044,6 +1042,7 @@ async function settleReservation(
   usage?: GatewayUsage,
   beforeOutput = false,
   reason: HoldReleaseReason = "finish",
+  directAnthropic = false,
 ) {
   await commitReservation(
     reservation,
@@ -1054,6 +1053,7 @@ async function settleReservation(
       beforeOutput ? reservation.inputOnlyMicroUsd : null,
     ),
     reason,
+    directAnthropic,
   );
 }
 
@@ -1066,12 +1066,13 @@ async function settleAfterInference(
   usage?: GatewayUsage,
   beforeOutput = false,
   reason: HoldReleaseReason = "finish",
+  directAnthropic = false,
 ) {
   try {
-    await settleReservation(reservation, usage, beforeOutput, reason);
+    await settleReservation(reservation, usage, beforeOutput, reason, directAnthropic);
   } catch {
     try {
-      await settleReservation(reservation, undefined, false, reason);
+      await settleReservation(reservation, undefined, false, reason, directAnthropic);
     } catch {
     }
   }
@@ -1079,12 +1080,14 @@ async function settleAfterInference(
 
 export function createSharedAllowanceMiddleware(args: {
   allowanceUsd: number;
-  gatewayApiKey: string;
+  gatewayApiKey?: string;
   fundingSource?: AllowanceDriftContext["fundingSource"];
   modelSlug: string;
   resolvePolicy?: (teamId: string) => Promise<TeamAllowancePolicy>;
   freeAutomaticLimits?: (teamId: string) => Promise<boolean>;
+  isDirectAnthropic?: () => boolean;
 }): LanguageModelMiddleware {
+  const directAnthropic = () => args.isDirectAnthropic?.() === true;
   const beforeCall = async (params: {
     maxOutputTokens?: number;
     prompt: unknown;
@@ -1130,13 +1133,13 @@ export function createSharedAllowanceMiddleware(args: {
       (beat as { unref?: () => void }).unref?.();
       try {
         const result = await doGenerate();
-        await settleAfterInference(reservation, result.usage);
+        await settleAfterInference(reservation, result.usage, false, "finish", directAnthropic());
         return result;
       } catch (error) {
         if (previousModelForFailedStream(args.modelSlug.split("/").at(-1)!, error, false, false, isHaiku55Model(args.modelSlug))) {
           await releaseUnavailableReservation(reservation);
         } else {
-          await settleAfterInference(reservation, undefined, true, "error");
+          await settleAfterInference(reservation, undefined, true, "error", directAnthropic());
         }
         throw error;
       } finally { clearInterval(beat); }
@@ -1153,7 +1156,7 @@ export function createSharedAllowanceMiddleware(args: {
         if (settled) return terminal;
         settled = true;
         cleanup();
-        terminal = settleAfterInference(reservation, usage, beforeOutput, reason);
+        terminal = settleAfterInference(reservation, usage, beforeOutput, reason, directAnthropic());
         return terminal;
       };
       const onAbort = () => { void release("stop", undefined, !hasOutput); };
@@ -1163,7 +1166,7 @@ export function createSharedAllowanceMiddleware(args: {
         cleanup();
         terminal = previousModelForFailedStream(args.modelSlug.split("/").at(-1)!, error, output, false, isHaiku55Model(args.modelSlug))
           ? releaseUnavailableReservation(reservation)
-          : settleAfterInference(reservation, undefined, !output, "error");
+          : settleAfterInference(reservation, undefined, !output, "error", directAnthropic());
         return terminal;
       };
       if (reservation.billedCall) {
@@ -1320,31 +1323,10 @@ if #expiredBilled > 0 then return {1, 0, 0, cjson.encode(expiredBilled)} end
 return 1
 `;
 
-const SETTLE_SCOPES_SCRIPT = `
-local scopes = cjson.decode(ARGV[1])
-local removed = 0
-for _, scope in ipairs(scopes) do
-  if redis.call("ZREM", KEYS[scope[2]], ARGV[2]) == 1 then
-    redis.call("INCRBY", KEYS[scope[1]], ARGV[3])
-    redis.call("EXPIRE", KEYS[scope[1]], scope[3])
-    local lanePrefix = string.match(KEYS[scope[1]], "^(ai%-allowance:%d%d%d%d%-%d%d:.+):committed$")
-    if lanePrefix then
-      local journalKey = lanePrefix .. ":recent-settled"
-      redis.call("ZADD", journalKey, ARGV[4], ARGV[2] .. "|" .. ARGV[3])
-      redis.call("ZREMRANGEBYSCORE", journalKey, "-inf", ARGV[5])
-      redis.call("EXPIRE", journalKey, scope[3])
-      redis.call("SET", journalKey .. "-since", ARGV[4], "EX", scope[3], "NX")
-    end
-    removed = removed + 1
-  end
-end
-return removed
-`;
-
 export async function reservePlanAllowance(args: {
   teamId?: string;
   policy: TeamAllowancePolicy;
-  gatewayApiKey: string;
+  gatewayApiKey?: string;
   fundingSource?: AllowanceDriftContext["fundingSource"];
   amountUsd: number;
   amountMicroUsd?: number;
@@ -1380,8 +1362,15 @@ export async function reservePlanAllowance(args: {
       pendingKey: initialized.legacyPendingKey, writeIndex: args.lane === "system" ? 2 : 1, ttlSeconds: month.ttlSeconds });
     if (args.policy.dailyUsd !== null) {
       const prefix = `ai-allowance:day:${month.endDate}:${args.teamId}`;
-      await seedAllowanceScope(prefix, 2 * 86_400, async () => daySource?.mode === "billed" ? daySource.total! :
-        (await gatewaySpendBreakdownMicroUsd(args.gatewayApiKey, args.teamId!, month.endDate, month.endDate, billed ? AbortSignal.timeout(3_000) : undefined)).totalMicroUsd, billed);
+      await seedAllowanceScope(prefix, 2 * 86_400, async () => {
+        if (daySource?.mode === "billed") return daySource.total!;
+        const gatewayDay = args.gatewayApiKey
+          ? (await gatewaySpendBreakdownMicroUsd(args.gatewayApiKey, args.teamId!, month.endDate, month.endDate, billed ? AbortSignal.timeout(3_000) : undefined)).totalMicroUsd
+          : 0;
+        if (!billed) return gatewayDay;
+        const directDay = (await directAnthropicScopeSpendMicroUsd(await getRedis(), { teamId: args.teamId!, kind: "day", period: month.endDate })).totalMicroUsd;
+        return gatewayDay + directDay;
+      }, billed);
       scopes.push({ reason: "day", cap: usdToMicroUsd(args.policy.dailyUsd), pairs: [pair(prefix)], writeIndex: 1, ttlSeconds: 2 * 86_400 });
     }
   }
@@ -1475,14 +1464,19 @@ export async function reservePlanAllowance(args: {
   return { id, scopes: originalScopes, ...(call ? { billedCall: call } : {}) };
 }
 
-export async function settlePlanAllowance(reservation: PlanAllowanceReservation, actualUsd: number, reason: HoldReleaseReason = "finish"): Promise<void> {
+export async function settlePlanAllowance(
+  reservation: PlanAllowanceReservation,
+  actualUsd: number,
+  reason: HoldReleaseReason = "finish",
+  directAnthropic = false,
+): Promise<void> {
   if (!Number.isFinite(actualUsd) || actualUsd < 0) throw new Error("Invalid settled AI allowance cost");
   const keys: string[] = [];
   const scopes = reservation.scopes.map((scope) => [keys.push(scope.committedKey), keys.push(scope.reservationsKey), scope.ttlSeconds]);
   const redis = await getRedis();
   const now = Date.now();
   const removed = await redis.eval(SETTLE_SCOPES_SCRIPT, keys.length, ...keys, JSON.stringify(scopes), reservation.id, String(usdToMicroUsd(actualUsd)),
-    String(now), String(now - GATEWAY_REPORT_DELAY_WINDOW_MS));
+    String(now), String(now - GATEWAY_REPORT_DELAY_WINDOW_MS), ...(directAnthropic ? ["1"] : []));
   if (Number(removed) > 0 && reservation.billedCall) logBilledRelease(reservation.billedCall, reason);
 }
 

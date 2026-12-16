@@ -87,6 +87,12 @@ function createAiFundingStub(stubs = {}, options = {}) {
     isPlatformAnthropicCredential,
     isBasetenCredential,
     isVercelAiGatewayKey,
+    hypertaskGatewayFundingSourceForPlan: (plan, fundingSource) =>
+      fundingSource === "managed" || fundingSource === "shared"
+        ? fundingSource
+        : plan === "Pro" || plan === "AI"
+          ? "managed"
+          : "shared",
     isAnthropicModelId,
     toDirectAnthropicModelId,
     toGatewayAnthropicModelSlug,
