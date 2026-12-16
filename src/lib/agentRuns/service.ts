@@ -520,6 +520,7 @@ export async function listTaskAgentRunActivities(
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: AGENT_RUN_ACTIVITY_LIST_LIMIT,
+    relationLoadStrategy: "join",
     include: {
       run: { select: { agent: { select: { displayName: true } } } },
     },
