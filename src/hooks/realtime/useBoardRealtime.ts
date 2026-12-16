@@ -4,6 +4,7 @@ import {
   connectRealtimeClient,
   localRealtimeOptedIn,
   releaseRealtimeClientIfIdle,
+  retainRealtimeChannel,
 } from "@/lib/realtime/client";
 import { projectPlanningQueryKey } from "@/lib/projectPlanning";
 import { BOARD_EVENT, boardChannel } from "@/lib/realtime/shared";
@@ -178,8 +179,7 @@ export function useBoardRealtime(
         return;
       }
 
-      const channelName = boardChannel(projectId);
-      const channel = client.subscribe(channelName);
+      const channel = retainRealtimeChannel(client, boardChannel(projectId));
       const onBoardEvent = createBoardRealtimeEventHandler(refetch);
       let initialCatchUpComplete = false;
       const onSubscriptionSucceeded = () => {
@@ -231,16 +231,9 @@ export function useBoardRealtime(
       client.connection.bind("connected", onConnected);
 
       unsubscribe = () => {
-        channel.unbind(BOARD_EVENT, onBoardEvent);
-        channel.unbind(
-          "pusher:subscription_succeeded",
-          onSubscriptionSucceeded,
-        );
-        channel.unbind("pusher:subscription_error", onSubscriptionError);
         client.connection.unbind("state_change", onConnectionStateChange);
         client.connection.unbind("connected", onConnected);
-        client.unsubscribe(channelName);
-        releaseRealtimeClientIfIdle(client);
+        channel.release();
       };
       if (channel.subscribed) onSubscriptionSucceeded();
       onConnectionStateChange({ current: client.connection.state });

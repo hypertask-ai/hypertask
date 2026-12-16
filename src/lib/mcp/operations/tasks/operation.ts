@@ -381,30 +381,32 @@ export async function GET(request: NextRequest) {
           )
         }
 
-        const previousTicketNumbers = await previousTicketNumbersFor(user.id, tasks)
-        const commentCounts = await userCommentCountsByTaskId(tasks.map(task => task.id))
-        const mapTask = async (task: (typeof tasks)[number]) => {
-          const pullRequests = task.pullRequests?.length
-            ? await refreshTaskPullRequests(task.id, task.pullRequests)
-            : task.pullRequests
+        const [previousTicketNumbers, commentCounts, reusedKeyCollisions, refreshedPullRequests] = await Promise.all([
+          previousTicketNumbersFor(user.id, tasks),
+          userCommentCountsByTaskId(tasks.map(task => task.id)),
+          typeof findReusedKeyCollisions === 'function' && (requestedTickets.length > 0 || (uniqueIndex !== null && projectIdForLookup !== null))
+            ? findReusedKeyCollisions(user, tasks, { ticketNumbers: requestedTickets, uniqueIndex, projectId: projectIdForLookup }, ctx.agentId, undefined, ctx.teamScope)
+            : Promise.resolve([]),
+          Promise.all(tasks.map(task => task.pullRequests?.length ? refreshTaskPullRequests(task.id, task.pullRequests, { projectId: task.projectId, userId: user.id }) : Promise.resolve(task.pullRequests))),
+        ])
+        const mapTask = async (task: (typeof tasks)[number], index: number) => {
+          const pullRequests = refreshedPullRequests[index]
           const detail = withAttachmentDownloadHints(mapTaskToMcpGetResponse(
-            { ...task, pullRequests, _count: { comments: commentCounts.get(task.id) ?? 0 } },
-            user.id,
-            ctx.agentId,
-            ctx.teamScope,
+            { ...task, pullRequests, _count: { comments: commentCounts.get(task.id) ?? 0 } }, user.id, ctx.agentId, ctx.teamScope,
           ), true)
-          const mapped = {
-            ...withPreviousTicketNumbers(detail, previousTicketNumbers),
-            skill_context: await getMcpSkillContext(ctx, task.projectId, [
+          const summary = includeAiSummary ? (task as { Task_Summary?: { content: string; updatedAt: Date | null; createdAt: Date }[] }).Task_Summary?.[0] : undefined
+          const [skillContext, scrubbedSummary] = await Promise.all([
+            getMcpSkillContext(ctx, task.projectId, [
               detail.title, detail.description, ...(task.comments ?? []).map(comment => comment.text),
             ]),
-          }
+            summary ? scrubStoredTaskSummary(summary.content, task.id, user.id, task.projectId) : Promise.resolve(undefined),
+          ])
+          const mapped = { ...withPreviousTicketNumbers(detail, previousTicketNumbers), skill_context: skillContext }
           if (!includeAiSummary) return mapped
-          const summary = (task as { Task_Summary?: { content: string; updatedAt: Date | null; createdAt: Date }[] }).Task_Summary?.[0]
           return {
             ...mapped,
             ai_summary: summary ? {
-              content: (await scrubStoredTaskSummary(summary.content, task.id, user.id, task.projectId)) ?? summary.content,
+              content: scrubbedSummary ?? summary.content,
               updated_at: (summary.updatedAt ?? summary.createdAt).toISOString(),
             } : null,
           }
@@ -414,16 +416,12 @@ export async function GET(request: NextRequest) {
         const projectSingleTask = (task: Record<string, unknown>) =>
           singleTaskFields.length ? projectRows([task], parseFields(singleTaskFields))[0] : task
 
-        const reusedKeyCollisions =
-          typeof findReusedKeyCollisions === 'function' && (requestedTickets.length > 0 || (uniqueIndex !== null && projectIdForLookup !== null))
-            ? await findReusedKeyCollisions(user, tasks, { ticketNumbers: requestedTickets, uniqueIndex, projectId: projectIdForLookup }, ctx.agentId, undefined, ctx.teamScope)
-            : []
         const collisionField = reusedKeyCollisions.length ? { reusedKeyCollisions } : {}
 
         if (legacyTicketNumber && !ticketNumbers && tasks.length === 1) {
           return NextResponse.json({
             success: true,
-            task: projectSingleTask(await mapTask(tasks[0])),
+            task: projectSingleTask(await mapTask(tasks[0], 0)),
             ...collisionField,
           })
         }
@@ -546,6 +544,7 @@ export async function GET(request: NextRequest) {
     const includeArchivedBoard = Boolean(namedBoardId)
     const accessibleProjects = await prisma.project.findMany({
       where: {
+        ...(namedBoardId ? { id: namedBoardId } : {}),
         status: includeArchivedBoard ? { in: ['Normal', 'Archive'] } : 'Normal',
         ...getProjectWhere(user.id, ctx.agentId, ctx.teamScope),
       },
@@ -553,7 +552,7 @@ export async function GET(request: NextRequest) {
     })
     const accessibleProjectIds = accessibleProjects.map(p => p.id)
 
-    if (accessibleProjectIds.length === 0) {
+    if (!namedBoardId && accessibleProjectIds.length === 0) {
       return NextResponse.json({
         success: true,
         tasks: [],
@@ -720,7 +719,8 @@ export async function GET(request: NextRequest) {
 
     const totalPromise = prisma.task.count({ where })
     void totalPromise.catch(() => undefined)
-
+    const prefetchedDoneTitles = typeof where.projectId === 'number' ? loadDoneTitlesByProject(new Set([where.projectId]), mcpDoneNameFallback) : null
+    void prefetchedDoneTitles?.catch(() => undefined)
     const tasks = await prisma.task.findMany({
       where,
       select: {
@@ -824,12 +824,11 @@ export async function GET(request: NextRequest) {
         ? { cursor: { id: cursorId }, skip: 1 }
         : { skip: usesCursor ? 0 : offset }),
     })
-
     const uniqueProjects = new Set(tasks.map(t => t.projectId))
     const [total, commentCounts, doneTitlesByProject, tasksWithBlockers, previousTicketNumbers] = await Promise.all([
       totalPromise,
       userCommentCountsByTaskId(tasks.map(task => task.id)),
-      loadDoneTitlesByProject(uniqueProjects, mcpDoneNameFallback),
+      prefetchedDoneTitles ?? loadDoneTitlesByProject(uniqueProjects, mcpDoneNameFallback),
       attachOpenBlockingTasks(
         tasks as Array<(typeof tasks)[number] & TaskWithBlockingRelations>,
       ),

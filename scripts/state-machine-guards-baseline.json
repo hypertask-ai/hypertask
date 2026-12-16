@@ -1,0 +1,11 @@
+{
+  "src/app/api/ai/_lib/taskSummaryFreshness.ts": { "raw-lock-del": 2 },
+  "src/app/api/cron/feature-flag-removals/route.ts": { "task-archive-without-archived-at": 1 },
+  "src/lib/ai/skillOffers/store.ts": { "raw-lock-del": 1 },
+  "src/lib/qstash.ts": { "raw-lock-del": 1 },
+  "src/lib/taskCardActions/writeProbe.ts": { "task-archive-without-archived-at": 1 },
+  "src/pages/api/queues/inboxReminder.ts": { "reminder-notification-agent-scope": 1 },
+  "src/utils/controllers/projects/archiveProject.ts": { "task-archive-without-archived-at": 1 },
+  "src/utils/controllers/projects/boardQuota.ts": { "task-archive-without-archived-at": 1 },
+  "src/utils/controllers/reminders/invokeReminder.ts": { "reminder-notification-agent-scope": 1 }
+}

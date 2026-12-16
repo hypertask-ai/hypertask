@@ -47,11 +47,22 @@ test('list task_id: both modes retain strict safe digit strings, leading zeros a
     }
   }
 });
-test('title-only PATCH keeps invalid if_version/content_type/mode/note ignored in both modes', async () => {
-  for (const mode of ['ON', 'OFF']) for (const [value] of bodyValues) {
+test('title-only PATCH enforces if_version while keeping content_type/mode/note ignored in both modes', async () => {
+  for (const mode of ['ON', 'OFF']) for (const [value, valid] of bodyValues) {
     const result = await run('patch', mode, { body: { title: 'New', if_version: value, content_type: false, mode: [], note: 1 } });
-    assert.equal(result.status, 200);
-    assert.deepEqual(result.calls.map(([name]) => name), ['json', 'get', 'title']);
+    const optionalMissing = value === undefined;
+    if (valid || optionalMissing) {
+      assert.equal(result.status, 200, `${mode}/${String(value)}`);
+      assert.deepEqual(result.calls.map(([name]) => name), ['json', 'get', 'update']);
+      const args = result.calls.find(([name]) => name === 'update')[1];
+      assert.equal(args.title, 'New');
+      assert.equal(args.ifVersion, value);
+      assert.equal(args.content, undefined);
+      assert.equal(args.note, undefined);
+    } else {
+      error(result, 400, 'if_version must be a positive integer');
+      assert.deepEqual(result.calls, [['json', null]]);
+    }
   }
 });
 test('opaque publicId values are never coerced in get, patch, archive, versions or restore', async () => {

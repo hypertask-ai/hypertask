@@ -10,7 +10,11 @@ import {
 import generateRank from "@/utils/generateRank";
 import { FEATURE_FLAG_OWNER_USER_ID, FEATURE_FLAG_QA_USER_ID, isFeatureEnabled } from "@/lib/flags";
 import { HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG } from "@/lib/flags/definitions/htpr-7515-connect-github-per-board";
-import { lookupBoardForGithubRepository } from "@/lib/github/boardRepositoryRouting";
+import { githubRepositoryId } from "@/lib/github/boardConnections";
+import {
+  handleGithubLifecycleWebhook,
+  lookupBoardForGithubRepository,
+} from "@/lib/github/boardRepositoryRouting";
 import {
   isAuthorizedPullRequestAuthor,
   parseGithubPullRequestUrl,
@@ -400,7 +404,8 @@ export async function POST(request: NextRequest) {
     }
 
     const event = request.headers.get("x-github-event");
-    if (event !== "pull_request" && event !== "check_suite") {
+    const lifecycleEvent = event === "installation" || event === "installation_repositories" || event === "repository" ? event : null;
+    if (event !== "pull_request" && event !== "check_suite" && !lifecycleEvent) {
       return NextResponse.json(
         { success: true, ignored: `Unsupported event: ${event ?? "missing"}` },
         { status: 200 },
@@ -413,7 +418,12 @@ export async function POST(request: NextRequest) {
     } catch {
       return invalidPayload("Invalid JSON payload");
     }
-    if (!isRecord(parsedPayload) || !isRecord(parsedPayload.repository)) {
+    if (!isRecord(parsedPayload)) return invalidPayload("Invalid webhook payload");
+    if (lifecycleEvent) {
+      const lifecycle = await handleGithubLifecycleWebhook(lifecycleEvent, parsedPayload);
+      return NextResponse.json(lifecycle.body, { status: lifecycle.status });
+    }
+    if (!isRecord(parsedPayload.repository)) {
       return invalidPayload("Invalid webhook payload");
     }
 
@@ -539,6 +549,7 @@ export async function POST(request: NextRequest) {
           syncCheckSuiteFromWebhook({
             repositoryOwner: repository.owner,
             repositoryName: repository.repository,
+            repositoryId: githubRepositoryId(checkPayload.repository.id) ?? undefined,
             number,
             githubAppId: String(suite.app.id),
             appName: suite.app.name,
@@ -724,16 +735,13 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    if (syncResult.stale) {
+      return NextResponse.json({ success: true, ticketId, ignored: "Stale pull request event" });
+    }
+
     if (!["opened", "reopened", "closed"].includes(payload.action)) {
       return NextResponse.json(
         { success: true, ignored: `Unsupported action: ${payload.action}` },
-        { status: 200 },
-      );
-    }
-
-    if (!ticketId) {
-      return NextResponse.json(
-        { success: true, ignored: "No ticket reference found" },
         { status: 200 },
       );
     }

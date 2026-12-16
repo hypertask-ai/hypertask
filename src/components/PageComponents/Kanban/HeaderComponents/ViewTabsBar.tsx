@@ -5,7 +5,9 @@ import { IProject } from '@/models/model'
 import useKanbanViews from '@/hooks/Homepage/Views/useKanbanViews'
 import useRenderedViews from '@/hooks/Homepage/Views/useRenderedViews'
 import useViewOrderActions from '@/hooks/Homepage/Views/useViewOrderActions'
-import { activeBuiltinViewsAtom } from '@/store'
+import { activeBuiltinViewsAtom, boardViewsOverflowHiddenAtom } from '@/store'
+import { useFlag } from '@/hooks/useFlag'
+import { HTPR_10399_BOARD_VIEWS_WRAP_TOGGLE_FLAG } from '@/lib/flags/definitions/htpr-10399-board-views-wrap-toggle'
 import { MobileViewContext } from '@/lib/contexts/mobileContext'
 import { cn } from '@/utils/undoActions/helperFuncs'
 import { Settings2, ChevronLeft, ChevronRight, House, Lock } from "lucide-react";
@@ -27,7 +29,9 @@ const SCROLL_STEP_PX = 160
 
 const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRail = false }) => {
   const isMbl = useContext(MobileViewContext)
-  const wrapsRail = false
+  const wrapToggleEnabled = useFlag(HTPR_10399_BOARD_VIEWS_WRAP_TOGGLE_FLAG)
+  const overflowHidden = useRecoilValue(boardViewsOverflowHiddenAtom)
+  const wrapsRail = appShellRail && wrapToggleEnabled && !overflowHidden
   const activeBuiltinViews = useRecoilValue(activeBuiltinViewsAtom)
   const { saveMyViewOrder } = useViewOrderActions(project.id)
   const { showManageViewsModal, toggleManageViewsModal, showViewsModal, toggleViewsModal } = useKanbanModalStatesContext()
@@ -104,7 +108,9 @@ const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRai
               ref={scrollerRef}
               id="view-tabs-bar"
               className={appShellRail
-                ? 'flex min-h-[36px] min-w-0 flex-1 flex-nowrap items-center overflow-x-auto scrollbar-none gap-x-6 gap-y-2'
+                ? wrapToggleEnabled && !overflowHidden
+                  ? 'flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-2'
+                  : 'flex min-h-[36px] min-w-0 flex-1 flex-nowrap items-center overflow-x-auto scrollbar-none gap-x-6 gap-y-2'
                 : 'flex items-center gap-1 overflow-x-auto scrollbar-none'}
             >
               {renderedViews.map((view, index) => {
@@ -151,7 +157,7 @@ const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRai
                           dropTargetId === view.id && 'bg-hover-active rounded-sm',
                           appShellRail
                           ? cn(
-                              cn('!cursor-default relative group flex h-8 max-w-full min-w-0 items-center justify-start gap-1 whitespace-nowrap text-content transition-opacity pr-0', 'shrink-0'),
+                              cn('!cursor-default relative group flex h-8 max-w-full min-w-0 items-center justify-start gap-1 whitespace-nowrap text-content transition-opacity pr-0 shrink-0'),
                               isActive
                                 ? 'text-white-black'
                                 : 'text-text-light-gray opacity-90 hover:opacity-100'

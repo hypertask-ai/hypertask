@@ -26,7 +26,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 
 ## Gotchas
 
-`/settings/board/skills` is not the skills editor URL; use `/settings/board-skills` (`board-skills.md`).
+`/settings/board/skills` is not the skills editor URL; use `/settings/board-skills` (`board-skills.md`). Board staleness and stale nudge settings save through `src/app/api/projects/staleness/route.ts`.
 
 ### What proof to collect
 

@@ -49,7 +49,7 @@ export function createTaskDetailKeyboard(context: TaskDetailContext) {
       document.activeElement?.id === taskDetailConfig.modals.htc ||
       !currentTask ||
       Boolean(document.activeElement?.closest(".chatwindow")) ||
-      classNamesToReturnFrom.includes(document?.activeElement?.className as any) ||
+      classNamesToReturnFrom.some((className) => className === document?.activeElement?.className) ||
       document.querySelector("em-emoji-picker") ||
       isRecording ||
       document.activeElement?.id === taskDetailConfig.elementIds.boardManager
@@ -58,8 +58,8 @@ export function createTaskDetailKeyboard(context: TaskDetailContext) {
     const isInsideTipTap = Boolean(
       document.activeElement?.closest(".ProseMirror")
     );
-    const isInputFocused = taskDetailConfig.classNames.inputFocused.includes(
-      (document.activeElement as HTMLElement)?.tagName?.toLowerCase() as any
+    const isInputFocused = taskDetailConfig.classNames.inputFocused.some(
+      (className) => className === document.activeElement?.tagName.toLowerCase()
     );
     if (
       e.key === ";" &&

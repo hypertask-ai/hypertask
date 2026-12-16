@@ -17,6 +17,8 @@ export function githubRepositoryId(value: unknown): string | null {
   return String(value);
 }
 
+const GITHUB_FULL_NAME = /^[a-z0-9_.-]+\/[a-z0-9_.-]+$/;
+
 function mappingMatchesRepository(
   repository: {
     fullName?: unknown;
@@ -40,7 +42,7 @@ function mappingMatchesRepository(
     return false;
   }
   if (typeof repository.fullName !== "string") return false;
-  return mapping.fullName === repository.fullName.toLowerCase();
+  return GITHUB_FULL_NAME.test(repository.fullName.toLowerCase());
 }
 
 export function resolveBoardGithubRepository(

@@ -8,6 +8,7 @@ import { requireRole } from '@/lib/mcp/agents/scopes'
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import {
   getPage,
+  PageArchivedError,
   restorePageVersion,
 } from '@/utils/controllers/pages/pageService'
 import {
@@ -103,6 +104,9 @@ export async function POST(request: NextRequest) {
         },
       })
     } catch (error) {
+      if (error instanceof PageArchivedError) {
+        return NextResponse.json({ error: 'page_archived' }, { status: 409 })
+      }
       if (error instanceof Error && error.message.includes('not found')) {
         const field = error.message.startsWith('Page version')
           ? 'version_id'

@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import {
   connectRealtimeClient,
   releaseRealtimeClientIfIdle,
+  retainRealtimeChannel,
 } from "@/lib/realtime/client";
 import { BOARD_EVENT, boardChannel } from "@/lib/realtime/shared";
 import { useFlag } from "@/hooks/useFlag";
@@ -94,7 +95,7 @@ export function useMyTasksRealtime(
         const subscribedChannels = new Set<string>();
         const channels = projectIds.map((id) => {
           const channelName = boardChannel(id);
-          const channel = client.subscribe(channelName);
+          const channel = retainRealtimeChannel(client, channelName);
           const onBoardEvent = createMyTasksRealtimeEventHandler(() =>
             refresh("event"),
           );
@@ -107,13 +108,7 @@ export function useMyTasksRealtime(
           channel.bind("pusher:subscription_succeeded", onSubscriptionSucceeded);
           channel.bind("pusher:subscription_error", onSubscriptionError);
           if (channel.subscribed) onSubscriptionSucceeded();
-          return {
-            channelName,
-            channel,
-            onBoardEvent,
-            onSubscriptionError,
-            onSubscriptionSucceeded,
-          };
+          return channel;
         });
 
         const onConnected = () => {
@@ -139,22 +134,7 @@ export function useMyTasksRealtime(
         unsubscribe = () => {
           client.connection.unbind("connected", onConnected);
           client.connection.unbind("state_change", onConnectionStateChange);
-          for (const {
-            channelName,
-            channel,
-            onBoardEvent,
-            onSubscriptionError,
-            onSubscriptionSucceeded,
-          } of channels) {
-            channel.unbind(BOARD_EVENT, onBoardEvent);
-            channel.unbind(
-              "pusher:subscription_succeeded",
-              onSubscriptionSucceeded,
-            );
-            channel.unbind("pusher:subscription_error", onSubscriptionError);
-            client.unsubscribe(channelName);
-          }
-          releaseRealtimeClientIfIdle(client);
+          for (const channel of channels) channel.release();
         };
       } catch (error) {
         console.error("[my-tasks] realtime subscribe failed", error);

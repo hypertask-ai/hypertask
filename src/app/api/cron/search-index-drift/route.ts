@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
 import { hasValidCronAuthorization } from "@/lib/cronAuthorization";
@@ -14,6 +15,16 @@ import { DRIFT_STATE_KEY, postSearchIndexDriftCount, runIndexDriftRepair } from 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
+export const DRIFT_LOCK_KEY = `${DRIFT_STATE_KEY}:lock`;
+export const DRIFT_LOCK_TTL_MS = 360_000;
+const RELEASE_LOCK_SCRIPT = `
+if redis.call("get", KEYS[1]) == ARGV[1] then
+  return redis.call("del", KEYS[1])
+end
+return 0
+`;
+
+type DriftRedis = Awaited<ReturnType<typeof getRedis>>;
 
 function readState(raw: string | null): DriftState {
   if (!raw) return emptyDriftState();
@@ -41,11 +52,7 @@ async function publishCount(state: DriftState, found: number, date: string): Pro
   }
 }
 
-export async function GET(request: NextRequest) {
-  if (!hasValidCronAuthorization(request.headers.get("authorization"), process.env.CRON_SECRET)) {
-    return NextResponse.json({ message: "unauthorized" }, { status: 401 });
-  }
-  const redis = await getRedis();
+async function runDriftPass(redis: DriftRedis) {
   const state = readState(await redis.get(DRIFT_STATE_KEY));
   const today = new Date().toISOString().slice(0, 10);
   if (driftPassRecorded(state.results, today)) {
@@ -74,4 +81,22 @@ export async function GET(request: NextRequest) {
     passFound: result.passFound, afterId: finished.afterId, found: finished.found, results: finished.results,
     failed: result.failed,
   });
+}
+
+export async function GET(request: NextRequest) {
+  if (!hasValidCronAuthorization(request.headers.get("authorization"), process.env.CRON_SECRET)) {
+    return NextResponse.json({ message: "unauthorized" }, { status: 401 });
+  }
+  const redis = await getRedis();
+  const lockToken = randomUUID();
+  const acquired = await redis.set(DRIFT_LOCK_KEY, lockToken, "PX", DRIFT_LOCK_TTL_MS, "NX");
+  if (acquired !== "OK") {
+    console.log("[search-index-drift] skipped: drift repair already running");
+    return NextResponse.json({ skipped: "drift repair already running" });
+  }
+  try {
+    return await runDriftPass(redis);
+  } finally {
+    await redis.eval(RELEASE_LOCK_SCRIPT, 1, DRIFT_LOCK_KEY, lockToken).catch(() => undefined);
+  }
 }

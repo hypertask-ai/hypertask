@@ -1,6 +1,8 @@
 import type { OAuthAuthorizationCode, Prisma } from "@prisma/client";
 import { z } from "zod";
 import prisma from "@/lib/prisma";
+import { isFeatureEnabled } from "@/lib/flags";
+import { HTPR_10397_SECONDARY_STATE_MACHINES_FLAG } from "@/lib/flags/definitions/htpr-10397-secondary-state-machines";
 import { decryptSecret, encryptSecret } from "@/lib/crypto/byokCipher";
 import {
   approveDevicePairing, DEVICE_DELIVERY_RETRY_MS, deviceHash, deviceSecretSchema, DevicePairingError,
@@ -40,7 +42,14 @@ export async function approveOAuthDevicePairing(input: {
   if (changed.count !== 1 && (flow.oauthClientId !== input.clientId || flow.oauthRedirectUri !== input.redirectUri || flow.challenge !== input.challenge)) {
     throw new DevicePairingError("invalid_grant");
   }
-  await approveDevicePairing(input.ownerId, input.browserSecret, flow.id);
+  const failure = await approveDevicePairing(input.ownerId, input.browserSecret, flow.id).then(() => null, (error: unknown) => ({ error }));
+  if (failure && changed.count === 1 && await isFeatureEnabled(HTPR_10397_SECONDARY_STATE_MACHINES_FLAG, input.ownerId)) {
+    await prisma.devicePairing.updateMany({
+      where: { id: flow.id, state: "CLAIMED", challenge: input.challenge },
+      data: { state: "PENDING", challenge: null, oauthClientId: null, oauthRedirectUri: null },
+    }).catch(() => undefined);
+  }
+  if (failure) throw failure.error;
   const approved = await ownedDevicePairing(input.ownerId, input.browserSecret, flow.id);
   if (!approved.agentId || approved.state !== "APPROVED") throw new DevicePairingError("invalid_grant");
   return approved;

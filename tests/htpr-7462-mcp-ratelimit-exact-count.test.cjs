@@ -1,23 +1,14 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
-const path = require('node:path')
-const ts = require('typescript')
 const { NextRequest, NextResponse } = require('next/server')
-const root = path.resolve(__dirname, '..')
+const { loadModule, loadSource, root } = require('./helpers/loadModule.cjs')
+const path = require('node:path')
 
 function load(file, stubs, extras = {}, append = '') {
-  const code = ts.transpileModule(fs.readFileSync(path.join(root, file), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
-  }).outputText
-  const mod = { exports: {} }
-  new Function('module', 'exports', 'require', ...Object.keys(extras), code + '\n' + append)(
-    mod, mod.exports, name => {
-      assert.ok(name in stubs, `Unexpected import ${name}`)
-      return stubs[name]
-    }, ...Object.values(extras),
-  )
-  return mod.exports
+  if (!append) return loadModule(file, stubs, { cache: new Map(), globals: extras })
+  const source = fs.readFileSync(path.join(root, file), 'utf8')
+  return loadSource(`${source}\n${append}`, stubs, { globals: extras })
 }
 
 const decision = load('src/lib/mcp/rateLimitDecision.ts', {})

@@ -117,7 +117,7 @@ const { AgentMutationLeaseMissingError } = jiti(path.join(root, "src/lib/mcp/tas
 const { default: upsertTaskDescription } = jiti(path.join(root, "src/utils/controllers/description/common-description-create.ts"));
 const { GET } = jiti(path.join(root, "src/app/api/cron/feature-flag-removals/route.ts"));
 
-let previousSecret;
+let previousSecret, previousCipherSecret;
 test.beforeEach(() => {
   state = {
     flag: { key, mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: new Date("2026-01-01T00:00:00Z") },
@@ -125,10 +125,14 @@ test.beforeEach(() => {
   };
   previousSecret = process.env.CRON_SECRET;
   process.env.CRON_SECRET = "test-cron-secret";
+  previousCipherSecret = process.env.BYOK_CIPHER_SECRET;
+  process.env.BYOK_CIPHER_SECRET = "test-byok-cipher-secret";
 });
 test.afterEach(() => {
   if (previousSecret === undefined) delete process.env.CRON_SECRET;
   else process.env.CRON_SECRET = previousSecret;
+  if (previousCipherSecret === undefined) delete process.env.BYOK_CIPHER_SECRET;
+  else process.env.BYOK_CIPHER_SECRET = previousCipherSecret;
 });
 
 test("the real sweep saves the removal description under an adopted lease and releases it", async (t) => {

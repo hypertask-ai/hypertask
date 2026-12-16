@@ -2,6 +2,7 @@
 
 ## Sub-features
 
+- `board-views-wrap-toggle` With `htpr-10399-board-views-wrap-toggle` on, desktop board view tabs wrap onto new lines by default. Manage views adds an **Overflow hidden** switch (default off) to restore the single-row scrolling bar. Flag off keeps the single scrolling row.
 - `bulk-move-between-boards` Bulk move between boards.
 - `first-agent-connection` First agent connection.
 - `calendar-loading` Calendar loading.
