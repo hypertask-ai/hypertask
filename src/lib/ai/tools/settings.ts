@@ -45,11 +45,7 @@ export function createSettingsTool(context: ToolContext) {
           return { success: true, proposal, message: "Nothing changed yet. Ask the person to review the app's confirmation card and press Apply or Cancel." };
         } catch (error) {
           const parsed = settingChangeSchema.safeParse(input.change).data;
-          const section = teamSettingsChatEnabled && parsed?.kind === "team-area" ? teamAreaPages[parsed.area]
-            : isTeamSettingChange(input.change) ? scope.section
-            : input.change.kind === "theme" ? "appearance"
-            : input.change.kind === "notification" ? "notifications"
-            : "board-members";
+          const section = teamSettingsChatEnabled && parsed?.kind === "team-area" ? teamAreaPages[parsed.area] : isTeamSettingChange(input.change) ? scope.section : input.change.kind === "theme" ? "appearance" : input.change.kind === "notification" ? "notifications" : "board-members";
           context.send("settings", { path: `/settings/${section}` });
           return { success: false, error: error instanceof Error ? error.message : "Could not propose setting change", path: `/settings/${section}` };
         }

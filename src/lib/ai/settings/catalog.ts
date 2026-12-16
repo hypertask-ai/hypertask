@@ -47,21 +47,11 @@ export const settingsPages = {
 } as const satisfies Record<SettingsSectionId, string>;
 
 export const teamSettingsPages = {
-  ...settingsPages,
-  notifications: "Mentions, comments, assignments, task updates and due dates, each by email and push; master email notifications. Push notifications on this device stay manual",
+  ...settingsPages, notifications: "Mentions, comments, assignments, task updates and due dates, each by email and push; master email notifications. Push notifications on this device stay manual",
   "board-general": "Column visibility can be switched. Ticket prefix, board notifications, time tracking, archive, restore, delete, and per-column auto-assign stay manual",
 } as const satisfies Record<SettingsSectionId, string>;
-
 export const teamAreas = ["column", "notification-default", "ai-model", "ai-key", "skill", "integration", "agent-token"] as const;
-export const teamAreaPages = {
-  column: "board-general",
-  "notification-default": "notifications",
-  "ai-model": "ai-models",
-  "ai-key": "apiKeys",
-  skill: "skills",
-  integration: "webhooks",
-  "agent-token": "management-keys",
-} as const satisfies Record<(typeof teamAreas)[number], SettingsSectionId>;
+export const teamAreaPages = { column: "board-general", "notification-default": "notifications", "ai-model": "ai-models", "ai-key": "apiKeys", skill: "skills", integration: "webhooks", "agent-token": "management-keys" } as const satisfies Record<(typeof teamAreas)[number], SettingsSectionId>;
 
 export const settingsPageSchema = z.enum(Object.keys(settingsPages) as [keyof typeof settingsPages, ...(keyof typeof settingsPages)[]]);
 export const settingsScopeSchema = z.object({
@@ -71,12 +61,7 @@ export const settingsScopeSchema = z.object({
 }).strict();
 export type SettingsScope = z.infer<typeof settingsScopeSchema>;
 
-const teamAreaSettingChangeSchema = z.object({
-  kind: z.literal("team-area"),
-  area: z.enum(teamAreas),
-  target: z.string().trim().min(1).max(80),
-  value: z.boolean(),
-}).strict();
+const teamAreaSettingChangeSchema = z.object({ kind: z.literal("team-area"), area: z.enum(teamAreas), target: z.string().trim().min(1).max(80), value: z.boolean() }).strict();
 const settingChangeOptions = [
   z.object({ kind: z.literal("theme"), value: z.enum(["system", "porcelain", "graphite", "graphite-2", "amoled", "dia", "rounded"]) }).strict(),
   z.object({
