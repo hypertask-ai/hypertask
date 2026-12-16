@@ -23,7 +23,7 @@ function loadModule(file, stubs = {}, options = {}) {
     }
     const mod = { exports: {} };
     cache.set(filename, mod);
-    const localRequire = createRequire(filename);
+    const localRequire = createRequire(filename.startsWith(`${root}${path.sep}`) ? filename : path.join(root, "package.json"));
     const stat = fs.statSync(filename);
     const transpileKey = `${filename}\0${stat.mtimeMs}\0${stat.size}`;
     let source = transpileCache.get(transpileKey);
