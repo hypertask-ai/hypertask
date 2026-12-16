@@ -12,6 +12,8 @@ export type AgentLifecycleRow = {
   runtimeType: string
   mcpTokenHash: string | null
   mcpTokenJti: string | null
+  credentialTeamId: string | null
+  credentialTeamAccessBinding: string | null
 }
 
 export const LIFECYCLE_SELECT = {
@@ -23,6 +25,8 @@ export const LIFECYCLE_SELECT = {
   runtimeType: true,
   mcpTokenHash: true,
   mcpTokenJti: true,
+  credentialTeamId: true,
+  credentialTeamAccessBinding: true,
 } as const
 
 const isRecordNotFoundError = (error: unknown) =>
@@ -74,11 +78,13 @@ export type AgentLifecycleDeps = {
     mcpTokenHash: string | null
     mcpTokenJti: string | null
   }
+  resolveTeamScope?: (userId: UserId, agent: { credentialTeamId: string | null; credentialTeamAccessBinding: string | null }) => Promise<AgentTokenTeamScope | null>
 }
 
 export type LaunchOwnedAgentResult =
   | { status: 'not_found' }
   | { status: 'owner_missing' }
+  | { status: 'invalid_team_grant' }
   | { status: 'runtime_invalidation_failed' }
   | {
       status: 'ok'
@@ -86,6 +92,34 @@ export type LaunchOwnedAgentResult =
       token: string | null
       alreadyRunning: boolean
     }
+
+type EffectiveTeamScopeResult =
+  | { ok: true; scope: AgentTokenTeamScope | null }
+  | { ok: false }
+
+async function resolveEffectiveTeamScope(
+  deps: AgentLifecycleDeps,
+  userId: UserId,
+  existing: Pick<AgentLifecycleRow, 'credentialTeamId' | 'credentialTeamAccessBinding'>,
+  tokenTeamScope?: AgentTokenTeamScope
+): Promise<EffectiveTeamScopeResult> {
+  if (Boolean(existing.credentialTeamId) !== Boolean(existing.credentialTeamAccessBinding)) return { ok: false }
+  if (tokenTeamScope) {
+    if (existing.credentialTeamId !== null && existing.credentialTeamId !== tokenTeamScope.teamId) return { ok: false }
+    return { ok: true, scope: tokenTeamScope }
+  }
+  if (existing.credentialTeamId === null && existing.credentialTeamAccessBinding === null) return { ok: true, scope: null }
+  let resolved: AgentTokenTeamScope | null
+  try {
+    resolved = deps.resolveTeamScope
+      ? await deps.resolveTeamScope(userId, existing)
+      : await (await import('@/lib/auth/agentTeamScope')).resolveAgentTeamScope(userId, existing)
+  } catch {
+    return { ok: false }
+  }
+  if (!resolved) return { ok: false }
+  return { ok: true, scope: resolved }
+}
 
 export async function launchOwnedAgent(
   database: AgentLifecycleDatabase,
@@ -101,6 +135,15 @@ export async function launchOwnedAgent(
   if (existing.revokedAt === null) {
     return { status: 'ok', agent: existing, token: null, alreadyRunning: true }
   }
+
+  const resolvedScope = await resolveEffectiveTeamScope(
+    deps,
+    userId,
+    existing,
+    tokenTeamScope
+  )
+  if (!resolvedScope.ok) return { status: 'invalid_team_grant' }
+  const effectiveTeamScope = resolvedScope.scope
 
   try {
     await deps.clearRuntime(existing.id)
@@ -120,7 +163,7 @@ export async function launchOwnedAgent(
       userId,
       owner.email,
       existing.id,
-      tokenTeamScope
+      effectiveTeamScope ?? undefined
     )
   }
 
@@ -135,8 +178,8 @@ export async function launchOwnedAgent(
       revokedAt: null,
       ...deps.credentialFields(issuedCredential),
       mcpTokenExpiresAt: null,
-      credentialTeamId: tokenTeamScope?.teamId ?? null,
-      credentialTeamAccessBinding: tokenTeamScope?.accessBinding ?? null,
+      credentialTeamId: effectiveTeamScope?.teamId ?? null,
+      credentialTeamAccessBinding: effectiveTeamScope?.accessBinding ?? null,
       runtimeGeneration: { increment: 1 },
     },
   })

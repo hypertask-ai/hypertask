@@ -232,14 +232,14 @@ export async function connectGoogleCalendarUser(
       const connectionData = {
         calendarId: calendar.id,
         calendarSummary: calendar.summary,
-        cleanupPending: existing?.cleanupPending ?? false,
+        cleanupPending: false,
         disconnectRequestedAt: null,
         encryptedAccessToken: encryptSecret(authorization.accessToken),
         encryptedRefreshToken: encryptSecret(refreshToken),
         expiresAt: authorization.expiresAt,
         googleEmail: authorization.email,
         googleSubject: authorization.subject,
-        syncEnabled: existing ? !existing.cleanupPending : true,
+        syncEnabled: true,
         syncError: null,
       };
       return await prisma.$transaction(async (tx) => {

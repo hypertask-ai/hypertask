@@ -45,7 +45,14 @@ function fixture() {
       findFirst: async ({ where }) => state.ownBoards.find(board => board.id === where.id) ?? null,
     },
     team: { create: async ({ data }) => { const row = { id: `team-${++state.sequence}`, ...data }; state.teams.push(row); return row; } },
-    $queryRaw: async () => [{ client_id: 'test-client' }],
+    $queryRaw: async (strings, ...values) => {
+      const sql = Array.isArray(strings) ? strings.join('?') : String(strings);
+      if (sql.includes('"OAuthAuthorizationCode"')) {
+        const row = state.codes.find(code => code.code === values[0]);
+        return row ? [{ agent_id: row.agent_id ?? null, used: Boolean(row.used), expires_at: row.expires_at, devicePairingId: row.devicePairingId ?? null }] : [];
+      }
+      return [{ client_id: 'test-client' }];
+    },
     revokedToken: { findFirst: async () => null },
     agent: {
       create: async ({ data }) => { const row = { id: `agent-${++state.sequence}`, revokedAt: null, credentialTeamId: null, credentialTeamAccessBinding: null, runtimeGeneration: 1, ...data }; state.agents.push(row); return row; },

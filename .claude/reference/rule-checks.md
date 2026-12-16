@@ -46,6 +46,7 @@
 | Every app change builds the live site at the production memory cap before merge (pstack `principle-prove-it-works`) | `.github/workflows/ci-tests.yml` | `tests/build-memory-config.test.cjs` |
 | Agent scripts under `.claude/` never query task or comment tables directly | `scripts/check-no-db-ticket-reads.mjs` | `tests/no-db-ticket-reads.test.cjs` |
 | Assignee loops guard `agentId` before treating `userId` as a person | `scripts/check-assignee-agent-identity.mjs` | `tests/assignee-agent-identity.test.cjs` |
+| Redis locks release with a token-checked compare-and-delete script; reminder notification queries scope `agentId`; task archive writes set `archivedAt`; `scripts/state-machine-guards-baseline.json` only shrinks | `scripts/check-state-machine-guards.mjs` | `tests/htpr-10398-state-machine-guards.test.cjs`, `.github/workflows/ci-tests.yml` |
 | Agent startup instructions stay within byte budget with live links, real hook paths and no retired stubs | `scripts/check-agent-docs-hygiene.mjs` | `tests/agent-docs-hygiene.test.cjs` |
 | A closed, unmerged pull request returns a review card to In Progress; another open pull request, Done, QA or Backlog keeps the card where it is | `.github/workflows/ci-tests.yml` | `tests/htpr-10274-board-sync-wip-brake.test.cjs` |
 | An agent starts no new board 15 work while it holds more than three cards across AI Review and QA; read failures fail open, `VCC_ALLOW_WIP_OVERFLOW=1` bypasses | `.claude/skills/vcc/bin/vcc` | `tests/htpr-10274-board-sync-wip-brake.test.cjs` |

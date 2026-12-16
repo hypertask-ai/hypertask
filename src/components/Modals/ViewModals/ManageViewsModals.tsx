@@ -351,7 +351,7 @@ const ManageViews: React.FC<Props> = ({ toggle }) => {
                                         onClick={() => setShowEmptyViewTabs((prev) => !prev)}
                                         className={`relative h-[18px] w-[32px] cursor-pointer rounded-full [.ht-square-corners_&]:rounded-[4px] transition-colors ${showEmptyViewTabs ? "bg-active-elementBg" : "bg-hover-active"}`}
                                     >
-                                        <div className={`absolute top-[2px] h-[14px] w-[14px] rounded-full [.ht-square-corners_&]:rounded-[2px] bg-white-black transition-transform ${showEmptyViewTabs ? "translate-x-[16px]" : "translate-x-[2px]"}`} />
+                                        <div className={`absolute left-0 top-[2px] h-[14px] w-[14px] rounded-full [.ht-square-corners_&]:rounded-[2px] bg-white-black transition-transform ${showEmptyViewTabs ? "translate-x-[16px]" : "translate-x-[2px]"}`} />
                                     </div>
                                 </div>
                             )}
@@ -362,13 +362,13 @@ const ManageViews: React.FC<Props> = ({ toggle }) => {
                                     aria-label="Overflow hidden"
                                     aria-checked={boardViewsOverflowHidden}
                                     onClick={() => setBoardViewsOverflowHidden((prev) => !prev)}
-                                    className="mx-1.5 flex h-[36px] w-[calc(100%-0.75rem)] items-center justify-between rounded-sm px-3 text-dense"
+                                    className="mx-1.5 flex h-[36px] w-[calc(100%-0.75rem)] items-center justify-between rounded-sm px-3 text-left text-dense"
                                 >
                                     <span>Overflow hidden</span>
                                     <span
                                         className={`relative h-[18px] w-[32px] cursor-pointer rounded-full [.ht-square-corners_&]:rounded-[4px] transition-colors ${boardViewsOverflowHidden ? "bg-active-elementBg" : "bg-hover-active"}`}
                                     >
-                                        <span className={`absolute top-[2px] h-[14px] w-[14px] rounded-full [.ht-square-corners_&]:rounded-[2px] bg-white-black transition-transform ${boardViewsOverflowHidden ? "translate-x-[16px]" : "translate-x-[2px]"}`} />
+                                        <span className={`absolute left-0 top-[2px] h-[14px] w-[14px] rounded-full [.ht-square-corners_&]:rounded-[2px] bg-white-black transition-transform ${boardViewsOverflowHidden ? "translate-x-[16px]" : "translate-x-[2px]"}`} />
                                     </span>
                                 </button>
                             )}
