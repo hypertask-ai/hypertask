@@ -17,6 +17,7 @@ const stubs = {
   '@/hooks/MultiPages/useClickOutside': { default: noop },
   '@/lib/tours/context/TourContext': { useTourContext: () => ({ endTour: noop }) },
   '@/components/RTE/Components/AudioButton': { AudioButton: () => null },
+  '@/hooks/useFlag': { useFlag: () => false },
   '@/lib/contexts/Multipages/CreateTaskGloballyContexts/useContextCreateTaskModal': { useContextCreateTaskModal: () => context },
 };
 const cache = new Map();

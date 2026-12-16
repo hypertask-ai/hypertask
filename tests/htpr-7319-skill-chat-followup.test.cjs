@@ -48,6 +48,7 @@ function load(file, mocks = {}, sourceRoot = root) {
     if (id === "@/lib/contexts/mobileContext") return { MobileViewContext: require("react").createContext(false) };
     if (id === "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen") return { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG: "htpr-8032-phone-chat-fullscreen" };
     if (id === "@/lib/flags/definitions/htpr-8043-answer-buttons") return { HTPR_8043_ANSWER_BUTTONS_FLAG: "htpr-8043-answer-buttons" };
+    if (id === "@/lib/flags/definitions/htpr-9626-mobile-mic-first") return { HTPR_9626_MOBILE_MIC_FIRST_FLAG: "htpr-9626-mobile-mic-first" };
     if (id === "@/lib/ai/questionAnswerChoices") return { extractQuestionAnswerChoices: () => [] };
     if (id.startsWith("@/") || id.startsWith(".")) throw new Error(`Unstubbed ${file}: ${id}`);
     return require(id);
