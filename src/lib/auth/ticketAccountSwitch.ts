@@ -2,7 +2,6 @@ import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG } from "@/lib/flags/definitions/htpr-9621-auto-switch-account";
-import { HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG } from "@/lib/flags/definitions/htpr-9819-board-link-auto-switch";
 import { auth } from "@/lib/auth/betterAuth";
 import { ticketDetailLocator } from "@/lib/auth/ticketDetailLocator";
 import { getSessionSecret } from "@/lib/auth/session";
@@ -171,8 +170,7 @@ export async function siblingAccountSwitch(
   target: AccountSwitchTarget,
 ): Promise<TicketAccountSwitch> {
   if (process.env.BETTER_AUTH_ENABLED !== "1") return { action: "stay" };
-  const flag = target.kind === "board" ? HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG : HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG;
-  if (!(await isFeatureEnabled(flag, currentUserId))) return { action: "stay" };
+  if (target.kind === "ticket" && !(await isFeatureEnabled(HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG, currentUserId))) return { action: "stay" };
   const sessions = await auth.api.listDeviceSessions({ headers });
   const accounts = (Array.isArray(sessions) ? sessions : [])
     .map((row) => ({ userId: Number(row?.user?.id), sessionToken: String(row?.session?.token ?? "") }))

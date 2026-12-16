@@ -1,7 +1,6 @@
 "use client"
 import { currentUserAtom, showAccountSwitcherAtom, showBoardManagerAtom } from '@/store';
 import { useFlag } from '@/hooks/useFlag';
-import { HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG } from '@/lib/flags/definitions/htpr-9819-board-link-auto-switch';
 import { HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG } from '@/lib/flags/definitions/htpr-9621-auto-switch-account';
 import { getFirstProject } from '@/utils/api/Homepage';
 import { returnToFirstBoard } from '@/lib/firstScreen/returnToFirstBoard';
@@ -19,7 +18,8 @@ const Unauthorized = () => {
     const setShowAccountSwitcher = useSetRecoilState(showAccountSwitcherAtom);
     const pathname = usePathname() ?? '';
     const ticketRoute = pathname.startsWith('/detail/');
-    const autoSwitched = useFlag(ticketRoute ? HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG : HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG) && (ticketRoute || pathname.startsWith('/project'));
+    const ticketAutoSwitched = useFlag(HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG);
+    const autoSwitched = ticketRoute ? ticketAutoSwitched : pathname.startsWith('/project');
     useEffect(() => {
         setShowBoardManager(false)
     }, [setShowBoardManager])
