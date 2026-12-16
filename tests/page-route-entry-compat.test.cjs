@@ -319,25 +319,10 @@ const baseline = {
         }
       ],
       [
-        "title",
-        {
-          "where": {
-            "id": 60
-          },
-          "data": {
-            "title": "New"
-          },
-          "select": {
-            "publicId": true,
-            "id": true,
-            "version": true
-          }
-        }
-      ],
-      [
         "update",
         {
           "id": 60,
+          "title": "New",
           "content": "<p>new</p>",
           "contentType": "html",
           "mode": "replace",
@@ -495,7 +480,7 @@ if (require.main === module) {
       assert.equal(conflict.status, 409);
       assert.equal(conflict.text, '{"error":"version_conflict","current_version":4,"current_html":"<p>fresh</p>"}');
       assert.deepEqual(conflict.headers, headers);
-      assert.deepEqual(conflict.calls.map(([name]) => name), ['json', 'get', 'title', 'update']);
+      assert.deepEqual(conflict.calls.map(([name]) => name), ['json', 'get', 'update']);
       error(await run('restore', mode, { versionMissing: true }), 404, 'Version not found');
     }
   });
