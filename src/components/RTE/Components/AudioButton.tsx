@@ -27,6 +27,7 @@ import type {
   DictationCoordinator,
   DictationLease,
 } from "@/lib/dictationCoordinator";
+import * as dictation from "./audioDictationLifecycle";
 
 interface IProp {
   callbackHandler: (text: string, setContent?: boolean) => void;
@@ -59,14 +60,6 @@ interface IProp {
 
 const DEVICE_STORAGE_KEY = "ht-dictation-deviceId";
 const MIN_BLOB_BYTES = 1200;
-
-type DictationPhase =
-  | "idle"
-  | "starting"
-  | "recording"
-  | "stopping"
-  | "transcribing"
-  | "closed";
 
 type AudioCtor = typeof AudioContext;
 const getAudioContextCtor = (): AudioCtor | undefined =>
@@ -178,9 +171,7 @@ export const AudioButton = ({
   const miniCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const menuWrapRef = useRef<HTMLDivElement | null>(null);
   const dictationLeaseRef = useRef<DictationLease | null>(null);
-  const phaseRef = useRef<DictationPhase>("idle");
-  const attemptRef = useRef(0);
-  const mountedRef = useRef(true);
+  const lifecycle = useRef(dictation.createDictationLifecycle()).current;
 
   const recordingRef = useRef(false);
   const menuOpenRef = useRef(false);
@@ -220,10 +211,7 @@ export const AudioButton = ({
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       usedFallback = true;
     }
-    if (!isCurrent()) {
-      stream.getTracks().forEach((t) => t.stop());
-      return null;
-    }
+    if (!isCurrent()) { stream.getTracks().forEach((t) => t.stop()); return null; }
     if (usedFallback) {
       setSelectedDeviceId(null);
       selectedDeviceIdRef.current = null;
@@ -235,29 +223,18 @@ export const AudioButton = ({
     streamRef.current = stream;
     try {
       const Ctor = getAudioContextCtor();
-      if (Ctor) {
-        if (!audioContextRef.current || audioContextRef.current.state === "closed") {
-          audioContextRef.current = new Ctor();
-        }
-        const ac = audioContextRef.current;
-        if (ac.state === "suspended") await ac.resume();
-        if (!isCurrent()) {
-          if (streamRef.current === stream) stopStream();
-          else stream.getTracks().forEach((t) => t.stop());
-          return null;
-        }
-        const graph = openDictationGraph(ac, stream, routedCaptureRef.current);
-        analyserRef.current = graph.analyser;
-        recordStreamRef.current = graph.recordStream;
-      } else {
-        recordStreamRef.current = stream;
+      if (!Ctor) { recordStreamRef.current = stream; return stream; }
+      if (!audioContextRef.current || audioContextRef.current.state === "closed") {
+        audioContextRef.current = new Ctor();
       }
-    } catch (error) {
-      if (streamRef.current === stream) stopStream();
-      else stream.getTracks().forEach((t) => t.stop());
-      throw error;
-    }
-    return stream;
+      const ac = audioContextRef.current;
+      if (ac.state === "suspended") await ac.resume();
+      if (!isCurrent()) { dictation.discardStream(stream, streamRef.current, stopStream); return null; }
+      const graph = openDictationGraph(ac, stream, routedCaptureRef.current);
+      analyserRef.current = graph.analyser;
+      recordStreamRef.current = graph.recordStream;
+      return stream;
+    } catch (error) { dictation.discardStream(stream, streamRef.current, stopStream); throw error; }
   };
 
   const computeLevel = (): number => {
@@ -353,51 +330,29 @@ export const AudioButton = ({
   };
 
   const resetToIdle = () => {
-    const open = phaseRef.current !== "closed";
-    if (open) {
-      phaseRef.current = "idle";
-      setRecording(false);
-      setIsProcessing(false);
-      onProcessingChange?.(false);
+    if (dictation.resetToIdle(lifecycle)) {
+      setRecording(false); setIsProcessing(false); onProcessingChange?.(false);
       if (!dictationCoordinator) toggleRecording(false);
     }
-    attemptRef.current += 1;
     recordingRef.current = false;
     shouldImprove.current = false;
-    audioChunksRef.current = [];
-    mediaRecorderRef.current = null;
+    audioChunksRef.current = []; mediaRecorderRef.current = null;
     stopStream();
     releaseDictationLease();
   };
 
   const startRecording = async (improve: boolean = false) => {
-    if (phaseRef.current !== "idle" || !activeRef.current || disabled) return;
+    if (lifecycle.phase !== "idle" || !activeRef.current || disabled) return;
     const lease = dictationCoordinator?.acquire();
     if (dictationCoordinator && !lease) return;
-    const attempt = attemptRef.current + 1;
-    attemptRef.current = attempt;
-    phaseRef.current = "starting";
-    if (lease) dictationLeaseRef.current = lease;
-    const isCurrent = () =>
-      attemptRef.current === attempt &&
-      phaseRef.current === "starting" &&
-      mountedRef.current &&
-      activeRef.current &&
-      (!lease || Boolean(dictationCoordinator?.owns(lease)));
+    const attempt = dictation.beginAttempt(lifecycle); if (lease) dictationLeaseRef.current = lease;
+    const isCurrent = () => dictation.isAttemptCurrent(lifecycle, attempt, activeRef.current, !dictationCoordinator || Boolean(lease && dictationCoordinator.owns(lease)));
     try {
       shouldImprove.current = improve;
       const stream = await ensureStream(selectedDeviceIdRef.current, isCurrent);
-      if (!stream) {
-        if (attemptRef.current === attempt) resetToIdle();
-        else releaseDictationLease(lease);
-        return;
-      }
-      if (!isCurrent()) {
-        if (streamRef.current === stream) stopStream();
-        else stream.getTracks().forEach((t) => t.stop());
-        releaseDictationLease(lease);
-        if (attemptRef.current === attempt) resetToIdle();
-        return;
+      if (!stream || !isCurrent()) {
+        if (stream) dictation.discardStream(stream, streamRef.current, stopStream);
+        if (dictation.isAttempt(lifecycle, attempt)) resetToIdle(); else releaseDictationLease(lease); return;
       }
 
       audioChunksRef.current = [];
@@ -423,56 +378,34 @@ export const AudioButton = ({
       gainRef.current = 3;
       menuOpenRef.current = false;
       setMenuOpen(false);
-      phaseRef.current = "recording";
+      dictation.markRecording(lifecycle);
       recordingRef.current = true;
       setRecording(true);
       if (!dictationCoordinator) toggleRecording(true);
       ensureLoop();
     } catch (error) {
-      if (attemptRef.current === attempt) {
-        if (phaseRef.current !== "closed") {
-          console.error("dictation: could not start recording", error);
-          notifyError(error, { action: "start-dictation", fallback: "Microphone unavailable - check mic permissions", bucket: "user" });
-        }
-        resetToIdle();
-      } else {
-        releaseDictationLease(lease);
-      }
+      if (!dictation.isAttempt(lifecycle, attempt)) { releaseDictationLease(lease); return; }
+      if (!dictation.isClosed(lifecycle)) { console.error("dictation: could not start recording", error); notifyError(error, { action: "start-dictation", fallback: "Microphone unavailable - check mic permissions", bucket: "user" }); }
+      resetToIdle();
     }
   };
 
   const stopRecording = (send = false) => {
-    const phase = phaseRef.current;
-    if (phase === "starting") {
-      resetToIdle();
-      return;
-    }
-    if (phase !== "recording") return;
+    const action = dictation.requestStop(lifecycle, send);
+    if (action === "ignore") return; if (action === "reset") { resetToIdle(); return; }
     const mediaRecorder = mediaRecorderRef.current;
     recordingRef.current = false;
     setRecording(false);
     if (!dictationCoordinator) toggleRecording(false);
-
-    if (!mediaRecorder) {
-      resetToIdle();
-      return;
-    }
-    phaseRef.current = send ? "transcribing" : "stopping";
-    if (send) {
-      onProcessingChange?.(true);
-      setIsProcessing(true);
-    }
-
+    if (!mediaRecorder) { resetToIdle(); return; }
+    if (send) { onProcessingChange?.(true); setIsProcessing(true); }
     const onStop = () => {
       mediaRecorder.removeEventListener("stop", onStop);
       const blobType = mediaRecorder.mimeType || "audio/webm";
       const audioBlob = new Blob(audioChunksRef.current, { type: blobType });
       stopStream();
       mediaRecorderRef.current = null;
-      if (phaseRef.current === "closed") {
-        releaseDictationLease();
-        return;
-      }
+      if (dictation.isClosed(lifecycle)) { releaseDictationLease(); return; }
       if (!send || audioBlob.size < MIN_BLOB_BYTES) {
         if (send && routedCaptureRef.current && audioBlob.size < MIN_BLOB_BYTES) {
           notifyError(null, { action: "dictation-no-speech", fallback: "No speech captured. Check the microphone and try again.", bucket: "user" });
@@ -482,19 +415,12 @@ export const AudioButton = ({
       }
       sendAudioToServer(audioBlob, dictationLeaseRef.current);
     };
-
     mediaRecorder.addEventListener("stop", onStop);
     try {
       mediaRecorder.requestData();
     } catch {
     }
-    try {
-      mediaRecorder.stop();
-    } catch (error) {
-      mediaRecorder.removeEventListener("stop", onStop);
-      console.error("dictation: could not stop recording", error);
-      resetToIdle();
-    }
+    dictation.stopRecorderSafely(mediaRecorder, onStop, resetToIdle);
   };
 
   const closeHandler = () => stopRecording(false);
@@ -540,7 +466,7 @@ export const AudioButton = ({
       }
 
       const canDeliver = () =>
-        phaseRef.current !== "closed" &&
+        !dictation.isClosed(lifecycle) &&
         activeRef.current &&
         (!dictationCoordinator || Boolean(lease && dictationCoordinator.owns(lease)));
 
@@ -579,11 +505,7 @@ export const AudioButton = ({
       console.error("dictation: audio processing failed", error);
       notifyError(error, { action: "transcribe-dictation", fallback: "Dictation failed. Try again." });
     } finally {
-      if (phaseRef.current !== "closed") {
-        phaseRef.current = "idle";
-        setIsProcessing(false);
-        onProcessingChange?.(false);
-      }
+      if (dictation.finishTranscription(lifecycle)) { setIsProcessing(false); onProcessingChange?.(false); }
       mediaRecorderRef.current = null;
       shouldImprove.current = false;
       audioChunksRef.current = [];
@@ -641,23 +563,13 @@ export const AudioButton = ({
   }, []);
 
   useEffect(() => {
-    mountedRef.current = true;
-    if (phaseRef.current === "closed") phaseRef.current = "idle";
+    dictation.mount(lifecycle);
     return () => {
-      const phase = phaseRef.current;
-      mountedRef.current = false;
-      phaseRef.current = "closed";
-      attemptRef.current += 1;
+      const phase = dictation.unmount(lifecycle);
       if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
-      const mediaRecorder = mediaRecorderRef.current;
-      mediaRecorderRef.current = null;
-      if (phase === "recording" && mediaRecorder) {
-        try {
-          mediaRecorder.stop();
-        } catch {
-        }
-      }
+      const mediaRecorder = mediaRecorderRef.current; mediaRecorderRef.current = null;
+      if (phase === "recording") dictation.stopRecorderQuietly(mediaRecorder);
       stopStream();
       releaseDictationLease();
       const ac = audioContextRef.current;
@@ -707,7 +619,7 @@ export const AudioButton = ({
 
   useEffect(() => {
     if (active) return;
-    if (phaseRef.current === "starting" || recordingRef.current) closeHandler();
+    if (dictation.isStarting(lifecycle) || recordingRef.current) closeHandler();
     closeMenu();
   }, [active]);
 
