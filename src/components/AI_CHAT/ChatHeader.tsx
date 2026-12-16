@@ -1,4 +1,5 @@
 import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
+import { HTPR_9302_PHONE_CHAT_DRAWER_FLAG } from "@/lib/flags/definitions/htpr-9302-phone-chat-drawer";
 import { ChatScopeControl } from "./AI_Tiptap_Container";
 import { AgentSidebarChatCommands } from "./AgentSidebarChatCommands";
 import type { SidebarChatContext } from "@/app/agents/chat/agentChatTypes";
@@ -162,6 +163,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
     ? <Loader2 size={16} className="shrink-0 animate-spin" role="status" aria-label="Chat running" />
     : null;
   const isMbl = useContext(MobileViewContext);
+  const phonePastChatDrawerEnabled = useFlag(HTPR_9302_PHONE_CHAT_DRAWER_FLAG);
   const isApple = useDeviceContext();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isOverflowOpen, setIsOverflowOpen] = useState(false);
@@ -272,11 +274,13 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
       setIsDropdownOpen(false);
       sidebarChats?.onStartAgentSession?.(agentView);
     };
-    return (
+    const menu = (
       <div
-        id="ai-chat-session-history"
-        className={cn("absolute mt-2 w-64 max-w-[calc(100vw-1rem)] overflow-y-auto bg-modalBackground scrollbar-none z-popup", headerMenus ? "max-h-[75svh] rounded-[4px] p-1 shadow-[0_8px_30px_rgba(0,0,0,0.45)]" : "max-h-[min(60svh,15rem)] rounded-md shadow-lg", alignmentClass)}
-        style={headerMenus && historyMaxHeight ? { maxHeight: historyMaxHeight } : undefined}
+        id="ai-chat-session-history" role={phonePastChatDrawerEnabled && isMbl ? "dialog" : undefined} aria-modal={phonePastChatDrawerEnabled && isMbl ? true : undefined} aria-label={phonePastChatDrawerEnabled && isMbl ? "Past chats" : undefined}
+        className={cn("overflow-y-auto bg-modalBackground scrollbar-none z-popup", phonePastChatDrawerEnabled && isMbl
+          ? "fixed inset-y-0 left-0 flex h-full w-[min(20rem,85vw)] flex-col pt-[max(0.25rem,env(safe-area-inset-top))] pr-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] pl-[max(0.25rem,env(safe-area-inset-left))] shadow-[0_8px_30px_rgba(0,0,0,0.45)]"
+          : cn("absolute mt-2 w-64 max-w-[calc(100vw-1rem)]", headerMenus ? "max-h-[75svh] rounded-[4px] p-1 shadow-[0_8px_30px_rgba(0,0,0,0.45)]" : "max-h-[min(60svh,15rem)] rounded-md shadow-lg", alignmentClass))}
+        style={!(phonePastChatDrawerEnabled && isMbl) && headerMenus && historyMaxHeight ? { maxHeight: historyMaxHeight } : undefined}
         onScroll={(event) => {
           const menu = event.currentTarget;
           if ((hasMoreSessions) && !isLoadingMoreSessions && menu.scrollTop + menu.clientHeight >= menu.scrollHeight - 40) {
@@ -415,6 +419,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
         {!agentView && hasMoreSessions && <div ref={historyEndRef} className="h-1" aria-hidden />}
       </div>
     );
+    return phonePastChatDrawerEnabled && isMbl ? <><div aria-hidden="true" className="fixed inset-0 z-popup bg-black/40" onPointerDown={() => setIsDropdownOpen(false)} />{menu}</> : menu;
   };
 
   const historyButton = (
