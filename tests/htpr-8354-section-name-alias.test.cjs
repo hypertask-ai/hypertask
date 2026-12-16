@@ -23,7 +23,13 @@ function harness({ sections = [BUGS, DOCS] } = {}) {
       findMany: async () => sections,
       findFirst: async () => ({ id: BUGS.id, projectId: PROJECT_ID, deleted: false }),
     },
-    task: { count: async () => 7 },
+    task: {
+      count: async () => 7,
+      groupBy: async () => [
+        { section: BUGS.section_title, _count: { _all: 7 } },
+        { section: DOCS.section_title, _count: { _all: 2 } },
+      ],
+    },
   };
   const mocks = {
     "next/server": { NextResponse: { json: (body, init = {}) => ({ status: init.status ?? 200, body }) } },
