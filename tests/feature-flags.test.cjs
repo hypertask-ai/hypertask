@@ -614,8 +614,8 @@ test("declared flags remain listed with ticket details and can be changed", asyn
 
   const changed = await flags.setFeatureFlagMode("htpr-9861-internal-comp-anthropic-first", "EVERYONE");
   assert.equal(changed.mode, "EVERYONE");
-  assert.match(changed.description, /Free teams/);
-  assert.equal(changed.ticketUrl, "https://app.hypertask.ai/detail/project-15/7925");
+  assert.match(changed.description, /comped team/);
+  assert.equal(changed.ticketUrl, "https://app.hypertask.ai/detail/project-15/9861");
   assert.equal(await flags.isFeatureEnabled("htpr-9861-internal-comp-anthropic-first", 7), true);
 });
 

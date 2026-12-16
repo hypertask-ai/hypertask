@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const DAY_MS = 86_400_000;
 const PAUSED = "Automatic summaries are paused for this month on the Free plan.";
@@ -13,9 +14,7 @@ const FLAG_OWNER_TEAMS = new Set(["flag-team", "byok-team", "comped-pro-team", "
 const SAVED_PLANS = { "byok-team": "BYOK", "comped-pro-team": "Pro", "guest-team": "BYOK" };
 const stubs = {
   "@/lib/redis": { getRedis: async () => currentRedis },
-  "@/lib/flags": {
-    isFeatureEnabled: async () => false,
-  },
+  "@/lib/flags": stubFlags({ "htpr-7692-allowance-drift-check": false }),
   "@/lib/prisma": {
     default: {
       team: {
@@ -197,7 +196,7 @@ function freshBoard() {
   return nextBoard;
 }
 
-function middleware({ fundingSource = "shared", allowanceUsd = 1 }) {
+function middleware({ fundingSource = "shared", allowanceUsd = 1 } = {}) {
   return createSharedAllowanceMiddleware({
     allowanceUsd,
     fundingSource,
