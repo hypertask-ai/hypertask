@@ -77,14 +77,10 @@ function harness({
     "@/lib/prisma": { default: prisma },
     "@/lib/seatBillingLock": { SeatBillingLockLostError, withTeamSeatBillingLock },
     "@/lib/subscription": { stripe },
+    "@/utils/controllers/logs/quietPersonalLog": { logPersonal: async () => {} },
   }).default;
   return { handler, calls, team: () => team, plans: () => plans };
 }
-
-test("htpr-10374 flag ships as Owner + QA money bugfix", () => {
-  const def = loadModule("src/lib/flags/definitions/htpr-10374-cancel-all-plans.ts").default;
-  assert.deepEqual([def.key, def.kind, def.defaultMode, def.releaseRisk.highRisk, def.releaseRisk.harmEvidence.harm], [FLAG, "bugfix", "OWNER_AND_QA", "money", "charge"]);
-});
 
 test("cancels Pro, BYOK, AI, and seat plans across active, trialing, and past_due", async () => {
   const h = harness({

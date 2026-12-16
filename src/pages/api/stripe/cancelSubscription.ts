@@ -52,6 +52,19 @@ async function listCancelableIds(customerId: string, assertHeld: () => void) {
   return ids;
 }
 
+async function handleLegacyCancelSubscription(stripeCustomerId: string, res: NextApiResponse) {
+  try {
+    for (const price of [process.env.NEXT_PUBLIC_STRIPE_MONTHLY_PRICE_ID, process.env.NEXT_PUBLIC_STRIPE_YEARLY_PRICE_ID]) {
+      const listed = await stripe.subscriptions.list({ customer: stripeCustomerId, price, status: "active" });
+      for (const sub of listed.data) await stripe.subscriptions.cancel(sub.id);
+    }
+    return res.status(200).json({ message: "Success" });
+  } catch {
+    console.error("[stripe/cancelSubscription] request failed");
+    return res.status(500).end();
+  }
+}
+
 export default async function checkoutsSessionHandler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method && req.method !== "POST") return res.status(405).json({ message: "Method not allowed" });
 
@@ -72,16 +85,7 @@ export default async function checkoutsSessionHandler(req: NextApiRequest, res: 
 
   const cancelAllPlansEnabled = await isFeatureEnabled(HTPR_10374_CANCEL_ALL_PLANS_FLAG, session.userId);
   if (!cancelAllPlansEnabled) {
-    try {
-      for (const price of [process.env.NEXT_PUBLIC_STRIPE_MONTHLY_PRICE_ID, process.env.NEXT_PUBLIC_STRIPE_YEARLY_PRICE_ID]) {
-        const listed = await stripe.subscriptions.list({ customer: stripeCustomerId, price, status: "active" });
-        for (const sub of listed.data) await stripe.subscriptions.cancel(sub.id);
-      }
-      return res.status(200).json({ message: "Success" });
-    } catch {
-      console.error("[stripe/cancelSubscription] request failed");
-      return res.status(500).end();
-    }
+    return handleLegacyCancelSubscription(stripeCustomerId, res);
   }
 
   try {
