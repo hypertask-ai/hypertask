@@ -9,7 +9,7 @@ import { aiChatAutoOpenPageAtom, aiChatAutoOpenSuppressedAtom, aiChatPinnedAtom,
 import { useFlag } from "@/hooks/useFlag";
 import { chatNavigationKey, readChatNavigationState, writeChatNavigationState } from "@/lib/aiChat/chatNavigationState";
 import { aiChatAutoOpenPage } from "@/lib/aiChat/autoOpenPreferences";
-import { guestAutoOpenAllowed, sidebarOnboardingAutoOpenAllowed, signedInBoardAutoOpenAllowed } from "@/lib/aiChat/guestAutoOpen";
+import { guestAutoOpenAllowed, markSidebarOnboardingWelcome, sidebarOnboardingAutoOpenAllowed, signedInBoardAutoOpenAllowed } from "@/lib/aiChat/guestAutoOpen";
 import { useConnectAgentOverlay } from "@/hooks/useConnectAgentOverlay";
 import { useAiChatOpenPreferences, useSyncAiChatOpenPreferences } from "./useAiChatOpenPreferences";
 import { useKeepChatClosed } from "./useKeepChatClosed";
@@ -37,6 +37,8 @@ export function useAiChatAutoOpen(mobile: boolean) {
   const embeddedTicketPath = useRecoilValue(aiChatEmbeddedTicketPathAtom);
   const pathname = embeddedTicketPath ?? route;
   const search = useSearchParams();
+  if (typeof window !== "undefined" && sidebarOnboardingEnabled && search?.get("welcome_ai") === "1")
+    markSidebarOnboardingWelcome(Number(search?.get("id") || board?.id || 0));
   const [newTicketPath, setNewTicketPath] = useRecoilState(aiChatNewTicketPathAtom);
   const [suppressed, setSuppressed] = useRecoilState(aiChatAutoOpenSuppressedAtom);
   const pinned = useRecoilValue(aiChatPinnedAtom) === true;

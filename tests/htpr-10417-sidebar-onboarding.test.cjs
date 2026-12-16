@@ -17,6 +17,14 @@ test("the sidebar opens itself only for signed-in members on a desktop board", (
   for (const patch of [{ mobile: true }, { user: { id: 986, uid: "guest_abc" } }, { user: null }, { user: { uid: "member-uid" } }, { page: "aiChatOpenTickets" }, { page: null }])
     assert.equal(sidebarOnboardingAutoOpenAllowed({ ...board, ...patch }), false);
 });
+test("welcome landing marks and clears a board", () => {
+  const store = loadModule("src/lib/aiChat/guestAutoOpen.ts");
+  assert.equal(store.hasSidebarOnboardingWelcome(15), false);
+  store.markSidebarOnboardingWelcome(15);
+  assert.equal(store.hasSidebarOnboardingWelcome(15), true);
+  store.clearSidebarOnboardingWelcome(15);
+  assert.equal(store.hasSidebarOnboardingWelcome(15), false);
+});
 function welcomeMarkup({ flagOn, pathname = "/project", guest = false }) {
   const { WelcomeScreen } = loadModule("src/components/AI_CHAT/WelcomeScreen.tsx", {
     "@/hooks/useFlag": { useFlag: (key) => key === flagKey && flagOn },

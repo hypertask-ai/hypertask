@@ -43,3 +43,18 @@ export function sidebarOnboardingAutoOpenAllowed({
   if (mobile || page !== "aiChatOpenBoards" || !user?.id) return false;
   return !isGuestUser(user);
 }
+
+const welcomeBoards = new Set<number>();
+const welcomeListeners = new Set<() => void>();
+function notifyWelcome() { queueMicrotask(() => welcomeListeners.forEach((listener) => listener())); }
+export function markSidebarOnboardingWelcome(projectId: number): void {
+  if (projectId > 0 && !welcomeBoards.has(projectId)) { welcomeBoards.add(projectId); notifyWelcome(); }
+}
+export function clearSidebarOnboardingWelcome(projectId: number): void {
+  if (welcomeBoards.delete(projectId)) notifyWelcome();
+}
+export function hasSidebarOnboardingWelcome(projectId: number): boolean { return welcomeBoards.has(projectId); }
+export function subscribeSidebarOnboardingWelcome(listener: () => void): () => void {
+  welcomeListeners.add(listener);
+  return () => { welcomeListeners.delete(listener); };
+}

@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useConnectAgentOverlay } from "@/hooks/useConnectAgentOverlay";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_10417_SIDEBAR_ONBOARDING_FLAG } from "@/lib/flags/definitions/htpr-10417-sidebar-onboarding";
+import { clearSidebarOnboardingWelcome, hasSidebarOnboardingWelcome, subscribeSidebarOnboardingWelcome } from "@/lib/aiChat/guestAutoOpen";
 
 const ConnectAIOnboardingScreen = lazy(() =>
   import("@/components/PageComponents/Onboarding/Screens/ConnectAIOnboardingScreen").then((module) => ({ default: module.ConnectAIOnboardingScreen })),
@@ -42,12 +43,14 @@ export function OnboardingSidebarGuide({ projectId, userId, onSend, fallback }: 
   const sidebarOnboardingEnabled = useFlag(HTPR_10417_SIDEBAR_ONBOARDING_FLAG);
   const queryClient = useQueryClient();
   const connectOverlay = useConnectAgentOverlay(projectId, userId, sidebarOnboardingEnabled);
+  const welcomeRequested = useSyncExternalStore(subscribeSidebarOnboardingWelcome, () => hasSidebarOnboardingWelcome(projectId), () => false);
   const [seen, setSeen] = useState(
     () => queryClient.getQueryData<{ eligible?: boolean }>(["connect-agent-overlay", userId, projectId])?.eligible === true,
   );
   if (connectOverlay.open && !seen) setSeen(true);
-  const guideVisible = connectOverlay.open || (seen && connectOverlay.blocked);
+  const guideVisible = connectOverlay.open || welcomeRequested || (seen && connectOverlay.blocked);
   const closeGuide = async () => {
+    clearSidebarOnboardingWelcome(projectId);
     await connectOverlay.close();
     setSeen(false);
   };
