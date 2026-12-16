@@ -225,8 +225,33 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
       )
     }
 
+    const project = await prisma.project.findFirst({
+      where: {
+        id: projectId,
+        status: 'Normal',
+        ...getProjectWhere(user.id, ctx.agentId, ctx.teamScope),
+      },
+      select: {
+        id: true
+      }
+    })
+
+    if (!project) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Project not found or access denied'
+        },
+        { status: 404 }
+      )
+    }
+
     const searchParams = request.nextUrl.searchParams
     const includeHidden = searchParams.get('include_hidden') === 'true'
+
+    const parsedListQuery = readListQuery(searchParams)
+    if (parsedListQuery.error) return parsedListQuery.error
+    const listQuery = parsedListQuery.listQuery
 
     const where: any = {
       projectId,
@@ -237,17 +262,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
       where.visibility = true
     }
 
-    const [project, sections, groupedCounts] = await Promise.all([
-      prisma.project.findFirst({
-        where: {
-          id: projectId,
-          status: 'Normal',
-          ...getProjectWhere(user.id, ctx.agentId, ctx.teamScope),
-        },
-        select: {
-          id: true
-        }
-      }),
+    const [sections, groupedCounts] = await Promise.all([
       prisma.section.findMany({
         where,
         select: {
@@ -270,27 +285,13 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
         where: {
           projectId,
           status: 'Normal',
-          project: getProjectWhere(user.id, ctx.agentId, ctx.teamScope),
+            project: getProjectWhere(user.id, ctx.agentId, ctx.teamScope),
         },
         _count: {
           _all: true
         }
       })
     ])
-
-    if (!project) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Project not found or access denied'
-        },
-        { status: 404 }
-      )
-    }
-
-    const parsedListQuery = readListQuery(searchParams)
-    if (parsedListQuery.error) return parsedListQuery.error
-    const listQuery = parsedListQuery.listQuery
 
     const countsBySection = new Map<string, number>(
       groupedCounts.map((row) => [row.section, row._count._all] as const)

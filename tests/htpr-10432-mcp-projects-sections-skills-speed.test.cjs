@@ -13,20 +13,23 @@ const base = (prisma, ctx) => ({
   "@/lib/prisma": { __esModule: true, default: prisma },
 });
 
-function sectionsHarness({ project = { id: 15 }, listQueryError = false } = {}) {
-  const calls = { count: 0, groupBy: [], readList: 0 };
+function sectionsHarness({ listQueryError = false } = {}) {
+  const started = [];
+  const calls = { count: 0, findMany: [], groupBy: [], readList: 0 };
+  const gates = { project: deferred(), list: deferred(), groupBy: deferred() };
   const sections = [
     { id: 1, section_title: "Bugs", projectId: 15, visibility: true, deleted: false, ranking: "a", isDone: null, autoAssignUserId: null, autoAssignAgentId: null },
     { id: 2, section_title: "Docs", projectId: 15, visibility: true, deleted: false, ranking: "b", isDone: true, autoAssignUserId: null, autoAssignAgentId: null },
   ];
   const prisma = {
-    project: { findFirst: async () => project },
-    section: { findMany: async () => sections },
+    project: { findFirst: async () => { started.push("project"); return gates.project.promise; } },
+    section: { findMany: async (args) => { started.push("findMany"); calls.findMany.push(args); return gates.list.promise; } },
     task: {
       count: async () => { calls.count++; return 99; },
       groupBy: async (args) => {
+        started.push("groupBy");
         calls.groupBy.push(args);
-        return [{ section: "Bugs", _count: { _all: 3 } }, { section: "Docs", _count: { _all: 1 } }, { section: "Other", _count: { _all: 5 } }];
+        return gates.groupBy.promise;
       },
     },
   };
@@ -42,22 +45,35 @@ function sectionsHarness({ project = { id: 15 }, listQueryError = false } = {}) 
     },
   });
   const request = (search = "") => ({ nextUrl: { searchParams: new URLSearchParams(search) }, headers: new Headers(), json: async () => ({}) });
-  return { GET: route.GET, calls, request, params: { params: Promise.resolve({ projectId: "15" }) } };
+  return { GET: route.GET, calls, request, params: { params: Promise.resolve({ projectId: "15" }) }, started, gates, sections };
 }
 
-test("sections GET batches counts in one groupBy and keeps 404 before query validation", async () => {
+test("sections GET loads project first then overlaps findMany and groupBy in one wave", async () => {
   const h = sectionsHarness();
-  const res = await h.GET(h.request("include_hidden=true&sort=-updatedAt"), h.params);
+  const pending = h.GET(h.request("include_hidden=true&sort=-updatedAt"), h.params);
+  await settle();
+  assert.deepEqual(h.started, ["project"]);
+  h.gates.project.resolve({ id: 15 });
+  await settle();
+  assert.deepEqual(h.started, ["project", "findMany", "groupBy"]);
+  h.gates.list.resolve(h.sections);
+  h.gates.groupBy.resolve([{ section: "Bugs", _count: { _all: 3 } }, { section: "Docs", _count: { _all: 1 } }, { section: "Other", _count: { _all: 5 } }]);
+  const res = await pending;
   assert.equal(res.status, 200);
   assert.equal(h.calls.count, 0);
   assert.equal(h.calls.groupBy.length, 1);
   assert.deepEqual(h.calls.groupBy[0], { by: ["section"], where: { projectId: 15, status: "Normal", project: { ownerId: 6, teamId: null } }, _count: { _all: true } });
   assert.deepEqual(res.body.sections.map(({ section_title, name, taskCount }) => [section_title, name, taskCount]), [["Bugs", "Bugs", 3], ["Docs", "Docs", 1]]);
-  const denied = sectionsHarness({ project: null, listQueryError: true });
-  const missing = await denied.GET(denied.request("sort=-updatedAt"), denied.params);
+  const denied = sectionsHarness({ listQueryError: true });
+  const blocked = denied.GET(denied.request("sort=-updatedAt"), denied.params);
+  await settle();
+  denied.gates.project.resolve(null);
+  const missing = await blocked;
   assert.equal(missing.status, 404);
+  assert.deepEqual(denied.started, ["project"]);
+  assert.equal(denied.calls.findMany.length, 0);
+  assert.equal(denied.calls.groupBy.length, 0);
   assert.equal(denied.calls.readList, 0);
-  assert.equal(denied.calls.groupBy.length, 1);
 });
 
 function projectsHarness() {
