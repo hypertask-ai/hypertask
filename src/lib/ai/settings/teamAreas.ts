@@ -8,19 +8,23 @@ import type { ColumnVisibilitySnapshot, SettingChange, SettingsScope } from "./c
 type TeamChange = Extract<SettingChange, { kind: "team-area" }>;
 type Receipt = { id: string; userId: number; proposalId: string; action: string };
 type Tx = Prisma.TransactionClient;
-type ColumnStore = Pick<Tx, "project" | "section" | "view">;
+type ColumnStore = Pick<Tx, "project" | "section" | "view" | "user_Project_View">;
 type ViewColumnEntry = { id?: number; sectionId?: number; section_title?: string; title?: string; ranking?: string; visibility?: boolean };
 const stale = "This setting changed since the preview. Ask for a fresh proposal.", unavailable = "These team settings are not available for your account.";
 const listed = new Set(["board-general", "ai-models", "apiKeys", "skills", "webhooks", "management-keys"]);
-const viewSelect = { select: { id: true, board_columns_view: true } }, sectionSelect = { select: { id: true, section_title: true, ranking: true, visibility: true } };
+const sectionSelect = { select: { id: true, section_title: true, ranking: true, visibility: true } };
 const webhookWhere = (teamId: string): Prisma.WebhookSubscriptionWhereInput => ({ OR: [{ teamId, projectId: null }, { project: { teamId } }] });
 const viewColumnEntries = (value: unknown): ViewColumnEntry[] => Array.isArray(value) ? value.filter((entry): entry is ViewColumnEntry => typeof entry === "object" && entry !== null) : [];
 const columnVisibleIn = (columns: unknown, sectionId: number, fallback: boolean) => viewColumnEntries(columns).length ? isColumnVisibleInView(viewColumnEntries(columns), sectionId) : fallback;
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+async function viewContext(store: ColumnStore, userId: number, projectId: number) {
+  const project = await store.project.findFirst({ where: { id: projectId }, select: { project_view: { select: { id: true, default_view: true, user_project_views: { where: { userId }, select: { id: true, appliedView: true, unsavedView: true } } } } } });
+  const projectView = project?.project_view, personal = projectView?.user_project_views?.[0] ?? null;
+  return projectView ? { projectViewId: projectView.id, personal, defaultView: projectView.default_view ?? null } : null;
+}
 async function applicableView(store: ColumnStore, userId: number, projectId: number): Promise<{ id: string; board_columns_view: Prisma.JsonValue | null } | null> {
-  const project = await store.project.findFirst({ where: { id: projectId }, select: { project_view: { select: { default_view: viewSelect, user_project_views: { where: { userId }, select: { appliedView: viewSelect, unsavedView: viewSelect } } } } } });
-  const personal = project?.project_view?.user_project_views?.[0];
-  return personal?.unsavedView ?? personal?.appliedView ?? project?.project_view?.default_view ?? null;
+  const context = await viewContext(store, userId, projectId);
+  return context?.personal?.unsavedView ?? context?.personal?.appliedView ?? context?.defaultView ?? null;
 }
 async function boardColumnEntries(store: ColumnStore, projectId: number): Promise<ViewColumnEntry[]> {
   const sections = await store.section.findMany({ where: { projectId, deleted: false }, ...sectionSelect, orderBy: [{ ranking: "asc" }, { id: "asc" }] });
@@ -33,19 +37,36 @@ async function applyColumnChange(userId: number, projectId: number, sectionId: n
   return commit(async (tx) => {
     const section = await tx.section.findFirst({ where: { id: sectionId, projectId, deleted: false }, ...sectionSelect });
     if (!section) throw new Error("Column not found.");
-    const view = await applicableView(tx, userId, projectId);
+    const context = await viewContext(tx, userId, projectId);
+    const view = context?.personal?.unsavedView ?? context?.personal?.appliedView ?? context?.defaultView ?? null;
     if (columnVisibleIn(view?.board_columns_view, section.id, section.visibility) !== expected) throw new Error(stale);
     if (restore) {
-      if (restore.viewId && (await tx.view.updateMany({ where: { id: restore.viewId }, data: { board_columns_view: restore.boardColumnsView === null ? Prisma.JsonNull : restore.boardColumnsView as Prisma.InputJsonValue } })).count !== 1) throw new Error(stale);
+      const currentView = restore.viewId ? await tx.view.findFirst({ where: { id: restore.viewId } }) : null;
+      if (restore.viewId && !currentView) throw new Error(stale);
+      const priorColumns = viewColumnEntries(restore.boardColumnsView), priorEntry = priorColumns.find((column) => (column.id ?? column.sectionId) === sectionId);
+      const currentColumns = viewColumnEntries(currentView?.board_columns_view);
+      const restored = priorEntry ? (currentColumns.some((column) => (column.id ?? column.sectionId) === sectionId) ? currentColumns.map((column) => (column.id ?? column.sectionId) === sectionId ? priorEntry : column) : [...currentColumns, priorEntry]) : currentColumns.filter((column) => (column.id ?? column.sectionId) !== sectionId);
+      if (currentView && restore.createdDraft && JSON.stringify(restored) === JSON.stringify(priorColumns)) {
+        await tx.user_Project_View.updateMany({ where: { unsavedViewId: currentView.id }, data: { unsavedViewId: null } });
+        await tx.view.deleteMany({ where: { id: currentView.id } });
+      } else if (currentView && (await tx.view.updateMany({ where: { id: currentView.id }, data: { board_columns_view: restored as unknown as Prisma.InputJsonValue } })).count !== 1) throw new Error(stale);
       await writeSectionVisibility(tx, sectionId, projectId, restore.sectionVisibility); return undefined;
     }
-    const priorViewColumns = view?.board_columns_view ?? null;
-    if (view) {
-      const columns = viewColumnEntries(view.board_columns_view), currentColumns = columns.length ? columns : await boardColumnEntries(tx, projectId);
-      if ((await tx.view.updateMany({ where: { id: view.id }, data: { board_columns_view: applyColumnVisibility(currentColumns, section, next) as unknown as Prisma.InputJsonValue } })).count !== 1) throw new Error(stale);
+    const personal = context?.personal ?? null, existing = personal?.unsavedView ?? null, source = personal?.appliedView ?? context?.defaultView ?? null;
+    const priorColumns = viewColumnEntries(existing ? existing.board_columns_view : source?.board_columns_view);
+    const baseColumns = priorColumns.length ? priorColumns : await boardColumnEntries(tx, projectId);
+    const nextColumns = applyColumnVisibility(baseColumns, section, next) as unknown as Prisma.InputJsonValue;
+    let viewId = existing?.id ?? null;
+    if (existing) {
+      if ((await tx.view.updateMany({ where: { id: existing.id }, data: { board_columns_view: nextColumns } })).count !== 1) throw new Error(stale);
+    } else if (context) {
+      const created = await tx.view.create({ data: { ...(source ?? {}), id: undefined, createdAt: undefined, userId, project_view_id: context.projectViewId, title: null, slug: null, lastUsedAt: null, visibility: "Private", board_columns_view: nextColumns } as unknown as Prisma.ViewUncheckedCreateInput });
+      viewId = created.id;
+      if (personal) await tx.user_Project_View.updateMany({ where: { id: personal.id }, data: { unsavedViewId: created.id, appliedViewId: personal.appliedView?.id ?? null } });
+      else await tx.user_Project_View.create({ data: { userId, project_view_id: context.projectViewId, appliedViewId: null, unsavedViewId: created.id } });
     }
     await writeSectionVisibility(tx, sectionId, projectId, next);
-    return { viewId: view?.id ?? null, boardColumnsView: priorViewColumns, sectionVisibility: section.visibility };
+    return { viewId, boardColumnsView: existing ? priorColumns : baseColumns, sectionVisibility: section.visibility, createdDraft: Boolean(context && !existing) };
   }, operation);
 }
 async function board(userId: number, projectId: number) {
