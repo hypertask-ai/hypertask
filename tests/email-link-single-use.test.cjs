@@ -44,6 +44,12 @@ function loadTs(relativePath, aliases = {}) {
   return loaded.exports
 }
 
+const legacySignInEmail = loadTs('src/lib/email/signInEmail.ts', {
+  '@/lib/flags': { isFeatureEnabled: async () => false },
+  '@/lib/flags/keys': { HTPR_9069_EMAIL_LAYOUT_FLAG: 'htpr-9069-email-layout' },
+  '@/utils/htmlEscape': loadTs('src/utils/htmlEscape.ts'),
+})
+
 function makeRedis() {
   const values = new Map()
   const calls = []
@@ -82,7 +88,7 @@ function makeHarness(redis = makeRedis()) {
   }
   const aliases = {
     '@/lib/prisma': prisma,
-    '@/lib/flags': { ...stubFlags({ 'htpr-7553-email-straight-board': false }), featureFlagCandidateUserIds: async () => [] },
+    '@/lib/flags': { ...stubFlags({ 'htpr-7553-email-straight-board': false, 'htpr-9069-email-layout': false }), featureFlagCandidateUserIds: async () => [] },
     '@/utils/controllers/users/update_or_create_user': updateUser,
     '@/utils/controllers/users/findUserByEmail': { findUserByEmail: (email) => prisma.user.findFirst({ where: { email } }) },
     '@/lib/configs/auth.config': { onboarding: { shouldSkipInteractive: true, skipOnboarding: true } },
@@ -104,6 +110,7 @@ function makeHarness(redis = makeRedis()) {
     } },
     '@/lib/auth/safeReturnTo': loadTs('src/lib/auth/safeReturnTo.ts'),
     '@/lib/email/sendEmail': { sendEmail: async (args) => { calls.emails.push(args) } },
+    '@/lib/email/signInEmail': legacySignInEmail,
     '@/lib/flags/definitions/htpr-7294-daily-funnel-probe': { HTPR_7294_DAILY_FUNNEL_PROBE_FLAG: 'htpr-7294-daily-funnel-probe' },
     '@/lib/funnelProbe/inbox': { isProbeRecipientEmail: () => false, storeProbeVerificationLink: async () => {} },
     '@/lib/funnelProbe/signupGuard': { gateProbeInstantSignup: async () => ({ ok: true }) },
