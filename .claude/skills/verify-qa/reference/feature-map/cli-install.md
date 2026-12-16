@@ -3,6 +3,7 @@
 ## Sub-features
 
 - `cli-install-commands-and-login` CLI install commands and login.
+- `two-card-starter-board` With `htpr-10418-starter-cards` on (Owner + QA), newly provisioned boards (`src/utils/controllers/users/completeOnboardingStep.ts`) seed two concise starter cards in To Do instead of the single long Connect your AI card, and `src/app/api/projects/first-task-pointer/route.ts` ignores seeded starter cards when checking whether the owner has added a real task.
 - `team-scoped-management-keys` With `htpr-6542-team-scoped-management-keys` on, Settings > Connect > Management keys can limit a new Management or Usage key to one team. Whole-account keys keep account-wide access. Full access stays whole-account only.
 
 ## How to get to it (user POV)
@@ -54,7 +55,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 
 Settings CLI screenshots (desktop and phone, four themes when the layout changed), the llms.txt lines, and the install transcript with the version or checksum line. For login, collect redacted JSON/human output, exit status, elapsed fallback time and confirmation the token stayed saved, never its value.
 
-Onboarding starter task: only a board created after the deploy carries the Terminal / CLI sentence. Before merge there is no user path to it: the seeded fixture user already owns three boards, so board creation answers 403 `Free plan includes 3 boards. Upgrade to create more.`, and no seeded board holds the starter task. The proof before merge is `tests/htpr-7549-starter-task.test.cjs`. Production QA after the deploy, never the pre-merge verifier, reads that sentence on a newly signed-up account's first board and requires bare `hypertask login` opening the browser while `htpr-9530-onboarding-cli-browser-login` is on.
+Onboarding starter task: only a board created after the deploy carries the Terminal / CLI sentence. With `htpr-10418-starter-cards` on (`src/utils/controllers/users/completeOnboardingStep.ts` and `src/app/api/projects/first-task-pointer/route.ts`), fresh boards instead start with two concise starter cards ("Try assigning this task to your agent" and "Press C to add a real task") while keeping first-task eligibility active until the owner adds a real task. Before merge there is no user path to it: the seeded fixture user already owns three boards, so board creation answers 403 `Free plan includes 3 boards. Upgrade to create more.`, and no seeded board holds the starter task. The proof before merge is `tests/htpr-7549-starter-task.test.cjs` and `tests/htpr-10418-starter-cards.test.cjs`. Production QA after the deploy, never the pre-merge verifier, reads that sentence on a newly signed-up account's first board and requires bare `hypertask login` opening the browser while `htpr-9530-onboarding-cli-browser-login` is on.
 
 ### Cleanup
 
