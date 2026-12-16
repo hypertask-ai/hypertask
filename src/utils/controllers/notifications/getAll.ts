@@ -302,30 +302,6 @@ const notificationGetAll = async (
       }),
       !agentId && isFeatureEnabled(HTPR_9055_NEEDS_YOU_FLAG, parsedUserId),
     ]);
-    const waitingTaskCommentCounts = await userCommentCountsByTaskId(waitingTasks.map((task) => task.id));
-    const blockedTasks = waitingTasks.map((task) => ({
-      ...task,
-      _count: { comments: waitingTaskCommentCounts.get(task.id) ?? 0 },
-    }));
-    const humanFacingCommentRows = actorActivityRows.some((row) => row.type === "Comment" && row.fromAgentId)
-      ? await prisma.notification.findMany({
-          where: {
-            ...inboxWhere,
-            type: "Comment",
-            taskId: { in: notifications.flatMap((row) => row.taskId == null ? [] : [row.taskId]) },
-            fromAgentId: { not: null },
-            task: { assignees: { some: { userId: parsedUserId, agentId: null } } },
-            comment: { kind: { in: ["question", "qa", "done"] } },
-          },
-          include: {
-            comment: { select: { id: true, text: true, kind: true } },
-            fromUser: { select: { displayName: true, photoURL: true } },
-            fromAgent: { select: { displayName: true, photoURL: true } },
-          },
-          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-          distinct: ["taskId", "fromAgentId"],
-        })
-      : [];
     const activeNotificationTypeRows = normalizeInboxActorActivityRows(
       actorActivityRows,
     );
@@ -343,7 +319,7 @@ const notificationGetAll = async (
     const pageUserIds = activeNotificationTypeRows.flatMap((row) =>
       row.fromUserId != null ? [row.fromUserId] : []
     );
-    const waitingOnSetByUserIds = blockedTasks.flatMap((task) =>
+    const waitingOnSetByUserIds = waitingTasks.flatMap((task) =>
       task.waitingOnSetById ? [task.waitingOnSetById] : []
     );
     const actorAndWaitingUserIds = Array.from(
@@ -359,28 +335,141 @@ const notificationGetAll = async (
           )
       )
     );
+    const allCommentCountTaskIds = Array.from(
+      new Set([...taskIds, ...waitingTasks.map((task) => task.id)])
+    );
+    const humanFacingCommentRowsPromise = actorActivityRows.some((row) => row.type === "Comment" && row.fromAgentId)
+      ? prisma.notification.findMany({
+          where: {
+            ...inboxWhere,
+            type: "Comment",
+            taskId: { in: notifications.flatMap((row) => row.taskId == null ? [] : [row.taskId]) },
+            fromAgentId: { not: null },
+            task: { assignees: { some: { userId: parsedUserId, agentId: null } } },
+            comment: { kind: { in: ["question", "qa", "done"] } },
+          },
+          include: {
+            comment: { select: { id: true, text: true, kind: true } },
+            fromUser: { select: { displayName: true, photoURL: true } },
+            fromAgent: { select: { displayName: true, photoURL: true } },
+          },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          distinct: ["taskId", "fromAgentId"],
+        })
+      : Promise.resolve([]);
+    const pageAgentsPromise = pageAgentIds.length
+      ? prisma.agent.findMany({
+          where: { id: { in: pageAgentIds } },
+          select: {
+            id: true,
+            permissions: true,
+            displayName: true,
+            photoURL: true,
+          },
+        })
+      : Promise.resolve([]);
+    const actorAndWaitingUsersPromise = actorAndWaitingUserIds.length
+      ? prisma.user.findMany({
+          where: { id: { in: actorAndWaitingUserIds } },
+          select: { id: true, displayName: true, photoURL: true, email: true },
+        })
+      : Promise.resolve([]);
+    const countsPromise = userCommentCountsByTaskId(allCommentCountTaskIds);
+    const unreadCountsPromise = (async () => {
+      const unreadCountByTaskId = new Map<number, number>();
+      if (taskIds.length) {
+        const readStates = await prisma.taskReadState.findMany({
+          where: {
+            userId: parsedUserId,
+            taskId: { in: taskIds },
+          },
+          select: {
+            taskId: true,
+            lastReadAt: true,
+          },
+        });
 
-    const [actorEnrichment, counts] = await Promise.all([
-      (async () => {
-        const [pageAgents, actorAndWaitingUsers] = await Promise.all([
-          pageAgentIds.length
-            ? prisma.agent.findMany({
-                where: { id: { in: pageAgentIds } },
-                select: {
-                  id: true,
-                  permissions: true,
-                  displayName: true,
-                  photoURL: true,
+        const taskIdsWithReadState = new Set(
+          readStates.map((readState) => readState.taskId)
+        );
+        const taskIdsWithoutReadState = taskIds.filter(
+          (taskId) => !taskIdsWithReadState.has(taskId)
+        );
+
+        const [unreadCommentCounts, unreadNotificationCounts] =
+          await Promise.all([
+          readStates.length
+            ? prisma.comment.groupBy({
+                by: ["taskId"],
+                where: {
+                  AND: [
+                    {
+                      OR: readStates.map((readState) => ({
+                        taskId: readState.taskId,
+                        createdAt: { gt: readState.lastReadAt },
+                      })),
+                    },
+                    {
+                      OR: [
+                        { creatorId: null },
+                        { creatorId: { not: parsedUserId } },
+                        { agentId: { not: null } },
+                      ],
+                    },
+                  ],
+                  activity: { equals: Prisma.DbNull },
                 },
+                _count: { _all: true },
               })
             : Promise.resolve([]),
-          actorAndWaitingUserIds.length
-            ? prisma.user.findMany({
-                where: { id: { in: actorAndWaitingUserIds } },
-                select: { id: true, displayName: true, photoURL: true, email: true },
+          taskIdsWithoutReadState.length
+            ? prisma.notification.groupBy({
+                by: ["taskId"],
+                where: {
+                  status: "Normal",
+                  userId: parsedUserId,
+                  agentId: null,
+                  seen: false,
+                  taskId: { in: taskIdsWithoutReadState },
+                  NOT: visibleUserInboxWhere(parsedUserId).NOT,
+                  ...(agentId || teamScope != null ? { AND: [notificationBoardAccessWhere(parsedUserId, agentId, teamScope)] } : {}),
+                },
+                _count: { _all: true },
               })
             : Promise.resolve([]),
         ]);
+
+        unreadCommentCounts.forEach((row) => {
+          unreadCountByTaskId.set(row.taskId, row._count._all);
+        });
+
+        unreadNotificationCounts.forEach((row) => {
+          if (row.taskId != null) {
+            unreadCountByTaskId.set(row.taskId, row._count._all);
+          }
+        });
+      }
+
+      return { unreadCountByTaskId };
+    })();
+    const [
+      humanFacingCommentRows,
+      pageAgents,
+      actorAndWaitingUsers,
+      counts,
+      unreadCounts,
+    ] = await Promise.all([
+      humanFacingCommentRowsPromise,
+      pageAgentsPromise,
+      actorAndWaitingUsersPromise,
+      countsPromise,
+      unreadCountsPromise,
+    ]);
+    const blockedTasks = waitingTasks.map((task) => ({
+      ...task,
+      _count: { comments: counts.get(task.id) ?? 0 },
+    }));
+    const actorEnrichment = await (async () => {
         const mutedAgentIds = new Set(
           pageAgents
             .filter(
@@ -557,85 +646,7 @@ const notificationGetAll = async (
           mutedTypesByTaskId,
           waitingOnSetByUserMap,
         };
-      })(),
-      (async () => {
-        const unreadCountByTaskId = new Map<number, number>();
-        if (taskIds.length) {
-          const readStates = await prisma.taskReadState.findMany({
-            where: {
-              userId: parsedUserId,
-              taskId: { in: taskIds },
-            },
-            select: {
-              taskId: true,
-              lastReadAt: true,
-            },
-          });
-
-          const taskIdsWithReadState = new Set(
-            readStates.map((readState) => readState.taskId)
-          );
-          const taskIdsWithoutReadState = taskIds.filter(
-            (taskId) => !taskIdsWithReadState.has(taskId)
-          );
-
-          const [unreadCommentCounts, unreadNotificationCounts] =
-            await Promise.all([
-            readStates.length
-              ? prisma.comment.groupBy({
-                  by: ["taskId"],
-                  where: {
-                    AND: [
-                      {
-                        OR: readStates.map((readState) => ({
-                          taskId: readState.taskId,
-                          createdAt: { gt: readState.lastReadAt },
-                        })),
-                      },
-                      {
-                        OR: [
-                          { creatorId: null },
-                          { creatorId: { not: parsedUserId } },
-                          { agentId: { not: null } },
-                        ],
-                      },
-                    ],
-                    activity: { equals: Prisma.DbNull },
-                  },
-                  _count: { _all: true },
-                })
-              : Promise.resolve([]),
-            taskIdsWithoutReadState.length
-              ? prisma.notification.groupBy({
-                  by: ["taskId"],
-                  where: {
-                    status: "Normal",
-                    userId: parsedUserId,
-                    agentId: null,
-                    seen: false,
-                    taskId: { in: taskIdsWithoutReadState },
-                    NOT: visibleUserInboxWhere(parsedUserId).NOT,
-                    ...(agentId || teamScope != null ? { AND: [notificationBoardAccessWhere(parsedUserId, agentId, teamScope)] } : {}),
-                  },
-                  _count: { _all: true },
-                })
-              : Promise.resolve([]),
-          ]);
-
-          unreadCommentCounts.forEach((row) => {
-            unreadCountByTaskId.set(row.taskId, row._count._all);
-          });
-
-          unreadNotificationCounts.forEach((row) => {
-            if (row.taskId != null) {
-              unreadCountByTaskId.set(row.taskId, row._count._all);
-            }
-          });
-        }
-
-        return { unreadCountByTaskId };
-      })(),
-    ]);
+    })();
     const {
       earnerRows,
       humanFacingCommentsByTask,
@@ -644,7 +655,7 @@ const notificationGetAll = async (
       mutedTypesByTaskId,
       waitingOnSetByUserMap,
     } = actorEnrichment;
-    const { unreadCountByTaskId } = counts;
+    const { unreadCountByTaskId } = unreadCounts;
     const enrichedNotifications = actorEnrichment.notificationsWithActors.map((notification) => ({
       ...notification,
       ...(typeof notification.taskId === "number" && Number.isFinite(notification.taskId)
