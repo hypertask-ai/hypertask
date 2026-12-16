@@ -155,13 +155,17 @@ export async function GET(request: NextRequest) {
         : {}),
     }
     const orderBy: Prisma.ProjectOrderByWithRelationInput = { [sortBy]: sortOrder }
+    const scopedWhere: Prisma.ProjectWhereInput = {
+      ...where,
+      AND: [getProjectListingWhere(user.id, ctx.agentId, ctx.teamScope)],
+    }
 
     const [total, projects] = await Promise.all([
       prisma.project.count({
-      where: { ...where, AND: [getProjectListingWhere(user.id, ctx.agentId, ctx.teamScope)] },
+      where: scopedWhere,
     }),
       prisma.project.findMany({
-      where: { ...where, AND: [getProjectListingWhere(user.id, ctx.agentId, ctx.teamScope)] },
+      where: scopedWhere,
       select: {
         id: true,
         title: true,
