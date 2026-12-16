@@ -1,5 +1,3 @@
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9732_TOKEN_PASS_ORDER_FLAG } from "@/lib/flags/definitions/htpr-9732-token-pass-order";
 import type { LanguageModelV4, LanguageModelV4CallOptions } from "@ai-sdk/provider";
 import type { LanguageModelMiddleware } from "ai";
 import { createFundingGatewayLanguageModel, reportAiFundingIncident } from "@/app/api/ai/_lib/aiFunding";
@@ -15,10 +13,7 @@ export function createTokenPassFallbackMiddleware(
     const context = runtime.usageContext;
     const userId = context?.userId;
     if (!context?.autoTokenPassModels || !userId) return null;
-    try {
-      if (await isFeatureEnabled(HTPR_9732_TOKEN_PASS_ORDER_FLAG, userId)) return context.autoTokenPassModels;
-    } catch {}
-    return null;
+    return context.autoTokenPassModels;
   };
   const reportPaidFallback = () => {
     runtime.provider = "gateway";
