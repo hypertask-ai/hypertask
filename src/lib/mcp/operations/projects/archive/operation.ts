@@ -85,7 +85,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, project: updated })
   } catch (error) {
-    if (isDeletedBoardError(error)) {
+    if (isDeletedBoardError?.(error)) {
       return NextResponse.json({ success: false, error: 'Board not found, or you do not own it' }, { status: 404 })
     }
     if (isPlanLimitReachedError(error)) {

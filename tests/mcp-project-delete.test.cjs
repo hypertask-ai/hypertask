@@ -9,7 +9,7 @@ function loadRoute({ authenticated = true, accessible = true, result } = {}) {
     "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope,
     "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: () => {} },
     "@/lib/planLimits": { isPlanLimitReachedError: () => false, planLimitResponse: () => ({ status: 402, body: {} }) },
-    "@/utils/controllers/projects/boardQuota": { isDeletedBoardError: () => false, updateProjectStatus: async (projectId, status, actor) => {
+    "@/utils/controllers/projects/boardQuota": { updateProjectStatus: async (projectId, status, actor) => {
       statusCalls.push({ projectId, status, actor });
       return { id: projectId, status };
     } },
