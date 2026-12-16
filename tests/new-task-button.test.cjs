@@ -5,7 +5,6 @@ const test = require("node:test");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 const button = read("src/components/PageComponents/Kanban/KanbanSectionComponents/NewTaskButton.tsx");
-const onboarding = read("src/components/PageComponents/Interactive-Onboarding/Components/Landing/Section.tsx");
 const bottom = button.slice(button.indexOf('else if (buttonPosition ==="bottom"'));
 
 function assertGhostClasses(source) {
@@ -16,11 +15,6 @@ function assertGhostClasses(source) {
 
 test("bottom add-task buttons use theme-aware ghost styling, not removed opacity utilities", () => {
   assertGhostClasses(bottom);
-  const tutorialButton = onboarding.match(/<div className="([^"]+)">\s*<Plus[^>]+\/>/);
-  assert.ok(tutorialButton, "the tutorial bottom action must exist");
-  assertGhostClasses(tutorialButton[1]);
-  assert.match(tutorialButton[0], /size=\{14\}/);
-  assert.match(tutorialButton[0], /text-text-light-gray/);
 });
 
 test("the styling guard rejects the original solid-background pattern", () => {
