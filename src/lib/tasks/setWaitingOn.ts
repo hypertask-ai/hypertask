@@ -101,7 +101,7 @@ export async function setTaskWaitingOn({
       });
 
   const data: Prisma.TaskUncheckedUpdateInput = {};
-  let staleGuard: Prisma.TaskWhereInput = {};
+  let staleGuard: { waitingOnUserId?: null } = {};
   if (blockerCommentId !== undefined) data.blockerCommentId = blockerCommentId;
   if (userId !== undefined) {
     data.waitingOnUserId = userId;

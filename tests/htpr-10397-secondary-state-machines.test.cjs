@@ -147,7 +147,10 @@ test("a skill offer decision never releases a lock another request now holds", a
   const values = new Map([["ai-skill-offer:9:o1", { value: JSON.stringify({ id: "o1", userId: 9, projectId: 1, kind: "memory", status: "pending" }) }]]);
   const store = skillOfferStore(values);
   const get = values.get.bind(values);
-  values.get = (key) => (key === "ai-skill-offer:9:o1" && values.set("ai-skill-offer:lock:9:o1", { value: "other" }), get(key));
+  values.get = (key) => {
+    if (key === "ai-skill-offer:9:o1") values.set("ai-skill-offer:lock:9:o1", { value: "other" });
+    return get(key);
+  };
   assert.equal((await store.decideSkillOffer({ userId: 9, id: "o1", decision: "dismissed" })).status, "dismissed");
   assert.equal(get("ai-skill-offer:lock:9:o1").value, "other");
 });
