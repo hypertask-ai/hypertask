@@ -1,5 +1,4 @@
 import { scheduleJobById } from "@/lib/qstash";
-import { isFeatureEnabled } from "@/lib/flags";
 import { markTaskSummaryStale, resolveTaskSummaryOwner, taskSummaryOnViewEnabled } from "@/app/api/ai/_lib/taskSummaryFreshness";
 
 export interface IReq {
@@ -24,7 +23,7 @@ export default async function scheduleTaskSummaryGeneration(req: IReq) {
   const { taskId, agentId } = req;
   const summaryOnView = await taskSummaryOnViewEnabled(await resolveTaskSummaryOwner(taskId));
   if (summaryOnView && (await markTaskSummaryStale(taskId))) return;
-  if (!(typeof agentId === "string" && agentId.length > 0) || !(await isFeatureEnabled("htpr-8904-agent-automatic-ai", req.ownerUserId ?? 0))) {
+  if (!(typeof agentId === "string" && agentId.length > 0)) {
     if (req.activityOnlyOwnerId) {
       return;
     }
