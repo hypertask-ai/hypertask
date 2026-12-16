@@ -35,20 +35,19 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
       )
     }
 
-    const [access, labels] = await Promise.all([
-      validateProjectAccess(projectId, user.id, ctx.agentId, ctx.teamScope),
-      prisma.label.findMany({
-        where: { projectId },
-        select: { id: true, value: true },
-        orderBy: { value: 'asc' },
-      }),
-    ])
+    const access = await validateProjectAccess(projectId, user.id, ctx.agentId, ctx.teamScope)
     if (access.error) {
       return NextResponse.json(
         { success: false, error: access.error.message },
         { status: access.error.status }
       )
     }
+
+    const labels = await prisma.label.findMany({
+      where: { projectId },
+      select: { id: true, value: true },
+      orderBy: { value: 'asc' },
+    })
     const mapped = labels.map((label) => ({ id: label.id, name: label.value || '' }))
 
     const parsedListQuery = readListQuery(
