@@ -7,7 +7,6 @@ import prisma from "@/lib/prisma";
 import { type LanguageModel } from "ai";
 import { type AiProviderOptions, type AiModelCredential, type AiGatewayTags, configureAiModelUsage, isCustomEndpointConfig, isVercelAiGatewayKey } from "@/app/api/ai/_lib/modelProvider";
 import { tokenPassModelsForSettings } from "@/app/api/ai/_lib/tokenPassOrder";
-import { HTPR_9732_TOKEN_PASS_ORDER_FLAG } from "@/lib/flags/definitions/htpr-9732-token-pass-order";
 import { isCustomerPaidCredential } from "@/app/api/ai/_lib/aiFunding";
 import { type TAiModelOption, type AiDefaultModelContext, preferredAiModelOption, getDefaultAiModelOptionForPlan, isLunaBlockedForPlan, getAiModelOptionById, getAiModelDefinition, isOpenAiOnlyPaidTeam, isGrokGemini4ModelKey } from "@/lib/aiModelOptions";
 import type { StorePlanKind } from "@/lib/planFromStripePriceId";
@@ -360,9 +359,7 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       selection.modelOption,
       gatewayTags
     );
-    if (autoSelected && await import("@/lib/flags")
-      .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_9732_TOKEN_PASS_ORDER_FLAG, dbUser.id))
-      .catch(() => false)) {
+    if (autoSelected) {
       configureAiModelUsage(resolvedModel.model, {
         autoTokenPassModels: tokenPassModelsForSettings(teamProviderSettings),
       });

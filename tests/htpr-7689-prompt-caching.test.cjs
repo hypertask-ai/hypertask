@@ -303,7 +303,6 @@ test("only an ownership-checked chat session becomes a trusted cache scope", asy
     const lookups = [];
     const turn = load("src/lib/ai/chatStream/turnModel.ts", {
       "@/app/api/ai/_lib/tokenPassOrder": {},
-      "@/lib/flags/definitions/htpr-9732-token-pass-order": { HTPR_9732_TOKEN_PASS_ORDER_FLAG: "htpr-9732-token-pass-order" },
       "@/lib/ai/htpr7038ModelReset": { ensureHtpr7038ModelReset: async () => {} },
       "@/lib/flags/keys": {},
       "@/app/api/ai/_lib/autoModel": { isAutoRequest: () => false },
