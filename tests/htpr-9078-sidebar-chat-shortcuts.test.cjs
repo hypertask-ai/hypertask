@@ -176,11 +176,7 @@ test("the shortcuts panel sits beside the open chat", () => {
   const Component = loadModule("src/components/sidebars/keyboardShortcuts.tsx", {
     react: React,
     "lucide-react": require("lucide-react"),
-    "@/lib/flags/keys": {
-      HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG: "htpr-9620-account-switch-shortcut",
-    },
     "@/lib/keyboard/sidebarChatTyping": typing,
-    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/state": { useRecoilValue: () => false, useRecoilState: () => [true, () => {}] },
     "@/store": { appShellRailAtom: {}, showShortcutsAtom: {} },
     "./BackDropContainer": { __esModule: true, default: BackDrop },

@@ -65,6 +65,7 @@
 - `chip-starters` With `htpr-9031-chip-starters` on, starter questions in a new chat sit at the bottom left, just above the message box, only as wide as their text, in the regular chat font with 4px corners.
 - `answer-buttons` With `htpr-8043-answer-buttons` on (Owner + QA), the latest assistant message that asks a question with 2 to 4 clear choices shows clickable answer buttons directly beneath it in `src/components/AI_CHAT/MessageList.tsx`. Choices come from `src/lib/ai/questionAnswerChoices.ts`. Tapping one sends that answer and logs it through `src/lib/ai/chipEvents.ts`. Off keeps the current transcript.
 - `jev-auto-model-shadow` With `htpr-9048-jev-auto-model-shadow` on, every Auto turn also asks Jev which effort fits and logs that guess beside Auto's choice. The person still sees Auto's model.
+- `chat-board-skills` With `htpr-7881-chat-board-scope` on (Owner + QA), picking a board in full-screen `/chat` loads that board's skills in the `/` menu (`src/components/RTE/Extensions/SlashCommands/CommandsList.tsx`). With `All boards` picked, the `/` menu lists personal skills and shows one line asking to pick a board for board skills. Off keeps today's menu.
 - `older-rail-folded` The full-screen chat rail starts with Older folded shut and Today and Previous 7 days open. Opening or folding a group is saved (flag retired; always on).
 
 ## How to get to it (user POV)

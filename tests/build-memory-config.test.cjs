@@ -62,7 +62,7 @@ for (const smoke of [false, true]) {
       if (posthog) assert.equal(config.env.POSTHOG_RELEASE_ID, "build-memory-test-release");
       assert.equal(config.experimental.webpackBuildWorker, true);
       assert.equal(config.experimental.webpackMemoryOptimizations, true);
-      assert.equal(config.experimental.agentUpgrade, false);
+      assert.notEqual(config.experimental.agentUpgrade, false);
       assert.equal(typeof config.webpack, "function");
       assert.equal(config.turbopack.resolveAlias["vfile-message"], path.resolve(__dirname, "..", "src/lib/vendor/vfile-message.mjs"));
       assert.equal(config.experimental.cpus, 1);
@@ -103,13 +103,24 @@ test("production webpack keeps no filesystem cache to flush at the end of a comp
   );
 });
 
-test("production builds do not stop on the Next advisory feed", () => {
-  assert.match(
+test("production builds keep Next's security advisory check enabled on a patched Next", () => {
+  assert.doesNotMatch(
     source,
-    /agentUpgrade: false/,
-    "a build-time network advisory check must not fail the production build: " +
-      "next 16.4.2's security nudge exited 1 after a complete build on 2026-11-24 (HTPR-8459)",
+    /agentUpgrade\s*:\s*false/,
+    "next.config.js must not disable Next's build-time security advisory check (HTPR-9654)",
   );
+  const lock = JSON.parse(readFileSync(path.join(__dirname, "..", "package-lock.json"), "utf8"));
+  const version = lock.packages?.["node_modules/next"]?.version;
+  assert.equal(typeof version, "string", "package-lock.json records the installed next version");
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(version);
+  assert.ok(match, `next version ${version} parses as major.minor.patch`);
+  const [major, minor, patch] = match.slice(1).map(Number);
+  const fixed = [16, 4, 5];
+  const isFixed =
+    major > fixed[0] ||
+    (major === fixed[0] &&
+      (minor > fixed[1] || (minor === fixed[1] && patch >= fixed[2])));
+  assert.ok(isFixed, `next ${version} must be at least 16.4.5 for GHSA-mfr8-8qww-v76h`);
 });
 
 test("production build heap cap leaves half the build machine for native memory", () => {

@@ -36,6 +36,8 @@ export const FEATURE_FLAG_QA_USER = {
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-7394-remaining-ai-spend",
+  "htpr-9620-account-switch-shortcut",
+  "htpr-9938-cold-ssr-parallel-db",
   "htpr-9827-page-layout-stability",
   "htpr-9829-board-mobile-layout-stability",
   "htpr-9830-tabular-chrome-stability",

@@ -8,6 +8,7 @@ export type ParsedSkillMarkdown = {
   argumentHint: string | null;
   body: string;
   slug: string;
+  enabled?: boolean;
 };
 
 export function slugifySkill(value: string) {
@@ -56,6 +57,7 @@ export function parseSkillMarkdown(
     argumentHint: fields["argument-hint"]?.trim() || null,
     body: trimmedBody,
     slug,
+    ...(fields.enabled === "false" ? { enabled: false } : {}),
   };
 }
 
