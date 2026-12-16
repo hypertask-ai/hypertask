@@ -100,6 +100,31 @@ export async function gatewaySpendBreakdownMicroUsd(
   };
 }
 
+export async function readDirectAnthropicMicroUsd(
+  redis: Awaited<ReturnType<typeof getRedis>>,
+  key: string,
+): Promise<number> {
+  const parsed = Number(await redis.get(key) ?? 0);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 0;
+}
+
+export async function directAnthropicScopeSpendMicroUsd(
+  redis: Awaited<ReturnType<typeof getRedis>>,
+  args: { teamId: string; kind: "month" | "day"; period: string },
+): Promise<{ visibleMicroUsd: number; systemMicroUsd: number; totalMicroUsd: number }> {
+  if (args.teamId === "demo" || args.kind === "day") {
+    const totalMicroUsd = await readDirectAnthropicMicroUsd(redis, args.teamId === "demo"
+      ? `ai-allowance:demo:${args.period}:direct-anthropic`
+      : `ai-allowance:day:${args.period}:${args.teamId}:direct-anthropic`);
+    return { visibleMicroUsd: totalMicroUsd, systemMicroUsd: 0, totalMicroUsd };
+  }
+  const [visibleMicroUsd, systemMicroUsd] = await Promise.all([
+    readDirectAnthropicMicroUsd(redis, `ai-allowance:${args.period}:${args.teamId}:direct-anthropic`),
+    readDirectAnthropicMicroUsd(redis, `ai-allowance:${args.period}:${args.teamId}:system:direct-anthropic`),
+  ]);
+  return { visibleMicroUsd, systemMicroUsd, totalMicroUsd: visibleMicroUsd + systemMicroUsd };
+}
+
 export const BILLED_ALLOWANCE_SCOPE_INDEX = "ai-allowance-billed:v1:scopes";
 
 export type BilledFunding = { apiKey: string; provenance: string };
@@ -247,8 +272,11 @@ return 0
       await alertBilledFallback(key, saved.funding && saved.funding !== args.funding.provenance ? "funding-changed" : "snapshot-unavailable", period.ttlSeconds);
       return fallback;
     }
+    const direct = await directAnthropicScopeSpendMicroUsd(redis, args);
     return { mode: "billed", key, funding: args.funding.provenance,
-      visible: Number(saved.visible), system: Number(saved.system), total: Number(saved.total) };
+      visible: Number(saved.visible) + direct.visibleMicroUsd,
+      system: Number(saved.system) + direct.systemMicroUsd,
+      total: Number(saved.total) + direct.totalMicroUsd };
   } catch {
     await alertBilledFallback(key, "redis-unavailable", period.ttlSeconds);
     return fallback;
@@ -310,12 +338,15 @@ for _, scope in ipairs(scopes) do
 end
 for index, scope in ipairs(scopes) do
   local total = 0
+  local direct = 0
   local held = 0
   for _, pair in ipairs(scope.pairs) do
     for _, member in ipairs(redis.call("ZRANGEBYSCORE", KEYS[pair[2]], "-inf", now)) do
       expireReservation(member, KEYS[pair[1]], KEYS[pair[2]], scope.ttlSeconds, now)
     end
     total = total + tonumber(redis.call("GET", KEYS[pair[1]]) or "0")
+    local directKey, replaced = string.gsub(KEYS[pair[1]], ":committed$", ":direct-anthropic")
+    if replaced > 0 then direct = direct + tonumber(redis.call("GET", directKey) or "0") end
     for _, member in ipairs(redis.call("ZRANGE", KEYS[pair[2]], 0, -1)) do
       held = held + reservationHeldAmount(member, KEYS[pair[2]])
     end
@@ -324,7 +355,7 @@ for index, scope in ipairs(scopes) do
   local mode = "v1"
   if scope.source.mode == "billed" and redis.call("HGET", scope.source.key, "funding") == scope.source.funding and redis.call("HGET", scope.source.key, "unusable") ~= "1" and now - tonumber(redis.call("HGET", scope.source.key, "fetchedAt") or "0") <= ${BILLED_SNAPSHOT_MAX_AGE_MS} then
     local billed = redis.call("HGET", scope.source.key, scope.field)
-    if billed then total = tonumber(billed); mode = "billed" end
+    if billed then total = tonumber(billed) + direct; mode = "billed" end
   end
   table.insert(details, {scope = scope.source.key, mode = mode, billed = total, holds = held, requested = amount, cap = scope.cap})
   if total + held + amount > scope.cap and refused == 0 then refused = -index end

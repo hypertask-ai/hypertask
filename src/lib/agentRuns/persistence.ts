@@ -1,6 +1,7 @@
 import type { BoardKnowledgePrincipal } from "@/lib/rag/retrieveBoardKnowledge";
 import { lockAgentMutationFence, lockTaskTeamScope } from "@/lib/mcp/tasks/agentMutationFence";
 import { chatContentScopeWhere } from "@/lib/agents/chatContentScope";
+import { sharedTeamAgentChatWhere } from "@/lib/agents/teamChat";
 import type { AgentRun, Prisma } from "@prisma/client";
 import {
   AgentRunNotActiveError,
@@ -146,7 +147,14 @@ export async function persistAgentRunSelection(
     where: {
       id: input.runId,
       agentId: input.agentId,
-      agent: { userId: input.selectedById },
+      ...(input.context.chatSessionId
+        ? {
+            OR: [
+              { agent: { userId: input.selectedById } },
+              { chatSession: sharedTeamAgentChatWhere(input.selectedById) },
+            ],
+          }
+        : { agent: { userId: input.selectedById } }),
       ...input.context,
     },
   });

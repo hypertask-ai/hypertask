@@ -35,6 +35,7 @@ function header({ mobile = false, notifications = 1, status = "Normal" } = {}) {
     "@/store": { showCommandsAtom: "commands" },
     "@/models/enums": { CommandMode: { Command: "Command" } },
     "@/hooks/MultiPages/HTC/useDarkMode": () => ({ effectiveTheme: "dark" }),
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/hooks/Task Detail/useArchiveAndNavigate": () => ({ markAsDone: noop, navigateToNextTask: noop }),
     "./ShareTaskButton": "Share",
   };
