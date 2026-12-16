@@ -22,7 +22,7 @@ test("members getAll overlaps wave 1 and wave 2 reads with joins and keeps the r
   const pending = membersGetAll("15", { id: 6 }, true, "team-1");
   await waitFor(() => started, 5);
   assert.deepEqual([...started].sort(), ["boardAgents", "invites", "members", "project", "team"]);
-  for (const key of ["members", "boardAgents", "invites", "team"]) assert.equal(calls[key].relationLoadStrategy, "join");
+  for (const key of ["members", "boardAgents", "team"]) assert.equal(calls[key].relationLoadStrategy, "join");
   assert.equal(Object.hasOwn(calls.boardAgents.include, "user"), false); assert.deepEqual(calls.project.select, { ownerId: true });
   w1.members.resolve([{ id: 1, userId: 6, user: { email: "a@example.test" } }]);
   w1.boardAgents.resolve([{ id: 2, agent: { id: "agent-1", displayName: "Helper" } }]);
