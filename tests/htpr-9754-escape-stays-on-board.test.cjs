@@ -7,7 +7,6 @@ const { QueryClient } = require("@tanstack/react-query");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const locator = loadModule("src/lib/auth/ticketDetailLocator.ts");
-const { HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG } = loadModule("src/lib/flags/definitions/htpr-9621-auto-switch-account.ts");
 const FIX_FLAG_KEY = "htpr-9754-escape-stays-on-board";
 
 const ticket = "/detail/project-7049/6515";
@@ -26,10 +25,7 @@ function returnToBoard(t, { fixOn }) {
   };
   const switcher = [];
   const client = new QueryClient();
-  client.setQueryData(["feature-flags", userId], {
-    [HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG]: true,
-    [FIX_FLAG_KEY]: fixOn,
-  });
+  client.setQueryData(["feature-flags", userId], { [FIX_FLAG_KEY]: fixOn });
   const store = { set: (_atom, value) => switcher.push(value) };
   const { TicketAccountSwitchProbe } = loadModule("src/lib/auth/ticketAccountSwitchProbe.tsx", {
     "next/navigation": { usePathname: () => ticket },

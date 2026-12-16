@@ -104,19 +104,19 @@ test("folds every layout flag still declared in the real layoutFlags module", as
 
 const HOOK_TERNARY = `import { useFlag } from "@/hooks/useFlag";
 import { HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG } from "@/lib/flags/definitions/htpr-9819-board-link-auto-switch";
-import { HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG } from "@/lib/flags/definitions/htpr-9621-auto-switch-account";
+import { HTPR_7339_AGENT_PULSE_DOT_FLAG } from "@/lib/flags/definitions/htpr-7339-agent-pulse-dot";
 export const Unauthorized = () => {
   const pathname = usePathname() ?? "";
   const ticketRoute = pathname.startsWith("/detail/");
-  const autoSwitched = useFlag(ticketRoute ? HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG : HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG) && (ticketRoute || pathname.startsWith("/project"));
+  const autoSwitched = useFlag(ticketRoute ? HTPR_7339_AGENT_PULSE_DOT_FLAG : HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG) && (ticketRoute || pathname.startsWith("/project"));
   return autoSwitched;
 };`;
 
 const AWAITED_TERNARY = `import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG } from "@/lib/flags/definitions/htpr-9621-auto-switch-account";
+import { HTPR_7339_AGENT_PULSE_DOT_FLAG } from "@/lib/flags/definitions/htpr-7339-agent-pulse-dot";
 import { HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG } from "@/lib/flags/definitions/htpr-9819-board-link-auto-switch";
 export async function siblingAccountSwitch(target: { kind: string }, currentUserId: number) {
-  const flag = target.kind === "board" ? HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG : HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG;
+  const flag = target.kind === "board" ? HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG : HTPR_7339_AGENT_PULSE_DOT_FLAG;
   if (!(await isFeatureEnabled(flag, currentUserId))) return { action: "stay" };
   return { action: "switch" };
 }`;
@@ -125,11 +125,11 @@ test("rule G folds useFlag over a conditional key without putting the hook behin
   const file = "src/app/unauthorized/page.tsx";
   const second = await fold(file, HOOK_TERNARY, "HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG", "htpr-9819-board-link-auto-switch");
   missing(second, ["HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG", "htpr-9819-board-link-auto-switch"]);
-  present(second, ["useFlag(HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG)", "!ticketRoute"]);
+  present(second, ["useFlag(HTPR_7339_AGENT_PULSE_DOT_FLAG)", "!ticketRoute"]);
   assert.doesNotMatch(second, /useFlag\([^)]*\?/);
-  assert.match(second, /const autoSwitched = \(useFlag\(HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG\) \|\| !ticketRoute\) &&/);
-  const first = await fold(file, HOOK_TERNARY, "HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG", "htpr-9621-auto-switch-account");
-  missing(first, ["HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG", "htpr-9621-auto-switch-account"]);
+  assert.match(second, /const autoSwitched = \(useFlag\(HTPR_7339_AGENT_PULSE_DOT_FLAG\) \|\| !ticketRoute\) &&/);
+  const first = await fold(file, HOOK_TERNARY, "HTPR_7339_AGENT_PULSE_DOT_FLAG", "htpr-7339-agent-pulse-dot");
+  missing(first, ["HTPR_7339_AGENT_PULSE_DOT_FLAG", "htpr-7339-agent-pulse-dot"]);
   assert.doesNotMatch(first, /useFlag\([^)]*\?/);
   assert.match(first, /const autoSwitched = \(useFlag\(HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG\) \|\| ticketRoute\) &&/);
 });
@@ -138,8 +138,8 @@ test("rule H folds a ternary flag const read by isFeatureEnabled and drops the d
   const file = "src/lib/auth/ticketAccountSwitch.ts";
   const board = await fold(file, AWAITED_TERNARY, "HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG", "htpr-9819-board-link-auto-switch");
   missing(board, ["HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG", "htpr-9819-board-link-auto-switch", "const flag ="]);
-  present(board, ['(target.kind === "board") || await isFeatureEnabled(HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG, currentUserId)']);
-  const account = await fold(file, AWAITED_TERNARY, "HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG", "htpr-9621-auto-switch-account");
-  missing(account, ["HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG", "htpr-9621-auto-switch-account", "const flag ="]);
+  present(board, ['(target.kind === "board") || await isFeatureEnabled(HTPR_7339_AGENT_PULSE_DOT_FLAG, currentUserId)']);
+  const account = await fold(file, AWAITED_TERNARY, "HTPR_7339_AGENT_PULSE_DOT_FLAG", "htpr-7339-agent-pulse-dot");
+  missing(account, ["HTPR_7339_AGENT_PULSE_DOT_FLAG", "htpr-7339-agent-pulse-dot", "const flag ="]);
   present(account, ["!(target.kind === \"board\") || await isFeatureEnabled(HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG, currentUserId)"]);
 });

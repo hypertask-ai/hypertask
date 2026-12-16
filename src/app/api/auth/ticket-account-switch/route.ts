@@ -25,8 +25,6 @@ import {
 import { auth } from "@/lib/auth/betterAuth";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
 import { getRequestBaseUrl } from "@/lib/auth/requestBaseUrl";
-import { HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG } from "@/lib/flags/definitions/htpr-9621-auto-switch-account";
-import { isFeatureEnabled } from "@/lib/flags";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -114,7 +112,7 @@ export async function POST(request: Request) {
   if (!trustedMutationOrigin(request)) return finish(request, page, "stay", locator);
   const user = await getServerCookieUser();
   if (!user) return finish(request, page, "stay", locator);
-  const enabled = projectId ? true : await isFeatureEnabled(HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG, user.id);
+  const enabled = true;
   if (!enabled || (!locator && !projectId)) return finish(request, page, "stay", locator);
 
   const clientIp = getTicketAccountSwitchClientIp(request);

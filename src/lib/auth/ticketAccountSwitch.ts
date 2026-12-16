@@ -1,7 +1,5 @@
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG } from "@/lib/flags/definitions/htpr-9621-auto-switch-account";
 import { auth } from "@/lib/auth/betterAuth";
 import { ticketDetailLocator } from "@/lib/auth/ticketDetailLocator";
 import { getSessionSecret } from "@/lib/auth/session";
@@ -170,7 +168,6 @@ export async function siblingAccountSwitch(
   target: AccountSwitchTarget,
 ): Promise<TicketAccountSwitch> {
   if (process.env.BETTER_AUTH_ENABLED !== "1") return { action: "stay" };
-  if (!(((target.kind === "board") || await isFeatureEnabled(HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG, currentUserId)))) return { action: "stay" };
   const sessions = await auth.api.listDeviceSessions({ headers });
   const accounts = (Array.isArray(sessions) ? sessions : [])
     .map((row) => ({ userId: Number(row?.user?.id), sessionToken: String(row?.session?.token ?? "") }))

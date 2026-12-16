@@ -14,7 +14,6 @@ function harness({ open = [3], sessions = [3, 2], verified = { 2: "t2", 3: "t3" 
     "next/headers": { cookies: async () => ({ get: (name) => (guard && name === "ht-account-switch-tried" ? { value: "1" } : undefined) }), headers: async () => new Headers() },
     "next/navigation": { redirect: (url) => state.redirects.push(url) },
     "@/lib/auth/serverUser": { getServerCookieUser: async () => ({ id: 1 }) },
-    "@/lib/flags": { isFeatureEnabled: async () => true },
     "@/lib/auth/requestBaseUrl": { getRequestBaseUrl: () => SITE },
     "@/lib/auth/ticketAccountSwitchRateLimit": { getTicketAccountSwitchClientIp: () => "203.0.113.4", claimTicketAccountSwitchAttempt: async () => ({ allowed: true }) },
     "@/lib/auth/betterAuth": { auth: { api: {
@@ -112,18 +111,18 @@ test("now refused: the loop guard cookie leaves the plain unavailable page", asy
   assert.deepEqual([app.state.redirects, app.state.listed], [[], 0]);
 });
 
-for (const [pathname, flags, hidden] of [["/project", [], true], ["/project", ["htpr-9621-auto-switch-account"], true], ["/detail/project-15/99", ["htpr-9621-auto-switch-account"], true], ["/detail/project-15/99", [], false]]) test(`the unavailable page at ${pathname} with ${flags} ${hidden ? "hides" : "keeps"} the switch button`, () => {
+for (const pathname of ["/project", "/detail/project-15/99"]) test(`the unavailable page at ${pathname} hides the switch button`, () => {
   const noop = () => {};
   const Page = loader({
     "@/store": {}, "@/lib/state": { useRecoilState: () => [false, noop], useRecoilValue: () => ({ email: "member@example.com" }), useSetRecoilState: () => noop },
-    "@/hooks/useFlag": { useFlag: (key) => flags.includes(key) }, "@/utils/api/Homepage": {}, "@/hooks/MultiPages/HTC/useSignout": { useSignout: () => ({}) },
+    "@/utils/api/Homepage": {}, "@/hooks/MultiPages/HTC/useSignout": { useSignout: () => ({}) },
     "next/head": { default: () => null }, "next/navigation": { useRouter: () => ({}), usePathname: () => pathname },
   })("src/app/unauthorized/page.tsx").default;
   const view = mount();
   try {
     view.render(React.createElement(Page));
     assert.match(view.container.textContent, /Signed in as member@example\.com/);
-    assert.equal(/Switch account/.test(view.container.textContent), !hidden);
+    assert.equal(/Switch account/.test(view.container.textContent), false);
   } finally { view.close(); }
 });
 
