@@ -630,7 +630,7 @@ async function patchAgent(
             runtimeGeneration: { increment: 1 },
           },
         });
-        await releaseRevokedAgentWork(tx, existing.id);
+        await releaseRevokedAgentWork(tx, existing.id, user.id);
       });
       await clearRuntimeBestEffort();
     }

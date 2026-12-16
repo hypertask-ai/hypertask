@@ -167,6 +167,7 @@ async function demo() {
     let revokeUpdate: Record<string, any> | undefined
     let runCloseUpdate: Record<string, any> | undefined
     let leaseDelete: Record<string, any> | undefined
+    prismaMock.featureFlag.findUnique = async () => ({ mode: 'EVERYONE' })
     prismaMock.agent.updateMany = async (args: Record<string, any>) => { revokeUpdate = args; return { count: 1 } }
     prismaMock.agentRun.updateMany = async (args: Record<string, any>) => { runCloseUpdate = args; return { count: 1 } }
     prismaMock.taskLease.deleteMany = async (args: Record<string, any>) => { leaseDelete = args; return { count: 1 } }

@@ -133,7 +133,7 @@ export async function revokeAgentForUser(
       where: { id: agent.id, userId: user.id, revokedAt: null, ...agentScope },
       data: { revokedAt, ...agentTokenCredentialFields(null), runtimeGeneration: { increment: 1 } },
     })
-    if (result.count === 1) await releaseRevokedAgentWork(tx, agent.id)
+    if (result.count === 1) await releaseRevokedAgentWork(tx, agent.id, user.id)
     return result
   })
   if (updated.count !== 1) {

@@ -4,6 +4,7 @@ import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { refreshBoardForAgentRun } from "@/lib/agentStatus/boardRefresh";
 import { lockAgentMutationFence, lockTaskTeamScope } from "@/lib/mcp/tasks/agentMutationFence";
 import prisma from "@/lib/prisma";
+import { HTPR_10378_STALE_AGENT_RUN_CLEANUP_FLAG as FLAG, isFeatureEnabled } from "@/lib/flags";
 import { AGENT_CHAT_EVENT, broadcast, broadcastTaskComment, userChannel } from "@/lib/realtime/server";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { AGENT_TASK_RUN_EXPIRE_AFTER_MS, AgentRunActivityConflictError, NONTERMINAL_AGENT_RUN_STATUSES, agentRunActivityMatchesInput, serializeAgentRunActivity, type AgentRunActivityInput, type SerializedAgentRunActivity } from "./model";
@@ -32,7 +33,7 @@ export async function recordAgentLogThought(
     recordAgentBoardScopeMiss(task.projectId, "write");
     const openRun = await tx.agentRun.findFirst({ where: { agentId, taskId: task.id, chatSessionId: null, status: { in: NONTERMINAL_AGENT_RUN_STATUSES } }, select: { id: true, lastActivityAt: true } });
     let liveRun = openRun;
-    if (openRun && openRun.lastActivityAt <= expiredBefore) {
+    if (openRun && openRun.lastActivityAt <= expiredBefore && await isFeatureEnabled(FLAG, principal.userId)) {
       await tx.agentRun.updateMany({ where: { id: openRun.id, status: { in: NONTERMINAL_AGENT_RUN_STATUSES } }, data: { status: "STOPPED" } });
       liveRun = null;
     }
