@@ -22,7 +22,10 @@ export default  async function handler(
         where:{
             userId: session.userId,
             status:"Normal",
-            task: { project: projectContentAccessWhere(session.userId) },
+            task: {
+                status: { not: "Deleted" },
+                project: projectContentAccessWhere(session.userId),
+            },
             
         },
         include:{

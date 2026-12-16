@@ -20,6 +20,13 @@ const route = taskWriteRoute({
 
     const accessResponse = await boardAccessNotificationWrite(session, notificationId, body.taskId, { status: "Normal" });
     if (accessResponse) return accessResponse;
+    const [target] = await prisma.notification.findMany({
+      where: { id: notificationId, userId },
+      select: { id: true, agentId: true },
+    });
+    if (target?.agentId != null) {
+      return NextResponse.json({ message: "Notification not found" }, { status: 404 })
+    }
     const { count } = await prisma.notification.updateMany({
       where: { id: notificationId, userId },
       data: {
@@ -34,9 +41,26 @@ const route = taskWriteRoute({
       where: { id: notificationId }
     })
 
+    const siblingRows = updatedNotification.taskId == null
+      ? []
+      : await prisma.notification.findMany({
+          where: {
+            id: { not: updatedNotification.id },
+            type: updatedNotification.type,
+            userId: updatedNotification.userId,
+            taskId: updatedNotification.taskId,
+          },
+          select: { id: true, agentId: true },
+        });
+    const agentSiblingIds = siblingRows
+      .filter((row) => row.agentId != null)
+      .map(({ id }) => id);
+
     await prisma.notification.updateMany({
       where: {
-        id: { not: updatedNotification.id },
+        id: agentSiblingIds.length > 0
+          ? { notIn: [updatedNotification.id, ...agentSiblingIds] }
+          : { not: updatedNotification.id },
         type: updatedNotification.type,
         userId: updatedNotification.userId,
         taskId: updatedNotification.taskId,
