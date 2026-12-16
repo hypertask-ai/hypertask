@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
 const { QueryClient } = require("@tanstack/react-query");
+const { loadSource } = require("./helpers/loadModule.cjs");
 const { notifyInto } = require("./helpers/notify-error-toasts.cjs");
 
 const source = fs.readFileSync(
@@ -21,9 +22,6 @@ function visit(node) {
 }
 visit(file);
 assert.equal(declarations.length, names.size);
-const javascript = ts.transpileModule(declarations.join("\n"), {
-  compilerOptions: { target: ts.ScriptTarget.ES2020 },
-}).outputText;
 
 function deferred() {
   let resolve, reject;
@@ -73,10 +71,11 @@ function setup(t, { updating = false, pending = true } = {}) {
     setEditSection: () => {}, title: "Renamed column", ticketsFinished: false,
     notifyError: notifyInto(state.errors), console: { log: () => {} },
   };
-  const actions = new Function(...Object.keys(bindings), `${javascript}\nreturn {
+  const actions = loadSource(`${declarations.join("\n")}
+module.exports = {
     confirm: confirmDelete,
     rename: () => queueSave(() => handleSectionUpdateVis(sections[0], "RENAME")),
-  };`)(...Object.values(bindings));
+  };`, {}, { globals: bindings });
   return { ...actions, queryClient, state, keys, before, network, renameNetwork, queue };
 }
 

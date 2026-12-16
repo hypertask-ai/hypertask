@@ -1,40 +1,17 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const { createRequire } = require("node:module");
-const ts = require("typescript");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
 const { clsx } = require("clsx");
 const { twMerge } = require("tailwind-merge");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 const MobileViewContext = React.createContext(false);
 const empty = () => null;
 
 function loadComponent(relativePath, stubs) {
-  const filename = path.join(root, relativePath);
-  const javascript = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    fileName: filename,
-    transformers: { before: [() => (source) => ts.factory.updateSourceFile(source, [
-      ...source.statements.filter(ts.isImportDeclaration),
-      ...source.statements.filter((statement) => !ts.isImportDeclaration(statement)),
-    ])] },
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      jsx: ts.JsxEmit.ReactJSX,
-      esModuleInterop: true,
-    },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("module", "exports", "require", javascript)(
-    loaded,
-    loaded.exports,
-    (request) => stubs[request] ?? createRequire(filename)(request),
-  );
-  return loaded.exports.default;
+  return loadModule(relativePath, stubs).default;
 }
 
 const shared = {
