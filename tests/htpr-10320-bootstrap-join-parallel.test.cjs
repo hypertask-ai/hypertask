@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 test("getAllTeamsSidebarOptimized joins team relations and filters teams without projects", async () => {
   let query;
@@ -25,6 +26,7 @@ test("getUserAnnouncements reads user and announcements concurrently and joins u
   let started = 0;
   const observed = [];
   const loaded = loadModule("src/utils/controllers/users/getAnnouncements.ts", {
+    "@/lib/flags": stubFlags({ "htpr-9064-latest-updates-week": false }),
     "@/lib/prisma": {
       default: {
         user: {
@@ -62,6 +64,7 @@ test("getUserAnnouncements reads user and announcements concurrently and joins u
 test("getUserAnnouncements returns null without touching user announcements when the user is missing", async () => {
   const calls = [];
   const loaded = loadModule("src/utils/controllers/users/getAnnouncements.ts", {
+    "@/lib/flags": stubFlags({ "htpr-9064-latest-updates-week": false }),
     "@/lib/prisma": {
       default: {
         user: { findUnique: async () => null },

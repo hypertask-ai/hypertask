@@ -4,6 +4,7 @@ import { sanitizeProjectViewBoardFilters } from "@/utils/helperFunctions/Views/B
 
 const getProjectView = async (projectId: number, currentUserId: number) => {
   const project_view_updated = await prisma.project_View.findFirst({
+    relationLoadStrategy: "join",
     where: { projectId, project: savedViewBoardAccessWhere(currentUserId) },
     include: {
       user_project_views: {
