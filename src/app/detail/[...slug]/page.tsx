@@ -10,7 +10,7 @@ import {
 import { Metadata } from "next";
 import { getServerCookieUser, requireServerCookieUser } from "@/lib/auth/serverUser";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
-import { HTPR_7848_SUMMARY_ON_VIEW_FLAG, HTPR_7925_FREE_AUTO_AI_CAP_FLAG, isFeatureEnabled } from "@/lib/flags";
+import { HTPR_7925_FREE_AUTO_AI_CAP_FLAG, isFeatureEnabled } from "@/lib/flags";
 
 
 import { redirect } from "next/navigation";
@@ -125,9 +125,7 @@ export default async function Page(
     console.warn("[humanBoardActivity] Switch lookup failed", task.id, error);
   }
   try {
-    if (await isFeatureEnabled(HTPR_7848_SUMMARY_ON_VIEW_FLAG, task.userId)) {
-      waitUntil(requestTaskSummaryRefreshOnView({ taskId: task.id, ownerUserId: task.userId }).catch(() => undefined));
-    }
+    waitUntil(requestTaskSummaryRefreshOnView({ taskId: task.id, ownerUserId: task.userId }).catch(() => undefined));
   } catch (error) {
     console.warn("[task-summary] Switch lookup failed", task.id, error);
   }

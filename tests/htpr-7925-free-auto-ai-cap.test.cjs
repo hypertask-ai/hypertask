@@ -431,10 +431,8 @@ test("flag on: a direct /detail load records a person's board visit before the s
     "@/lib/auth/serverUser": { getServerCookieUser: async () => viewer, requireServerCookieUser: async () => viewer },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
     "@/lib/flags": {
-      HTPR_7848_SUMMARY_ON_VIEW_FLAG: "htpr-7848-summary-on-view",
       HTPR_7925_FREE_AUTO_AI_CAP_FLAG: "htpr-7925-free-auto-ai-cap",
-      isFeatureEnabled: async (key, userId) => key === "htpr-7848-summary-on-view" ||
-        (key === "htpr-7925-free-auto-ai-cap" && userId === FLAG_OWNER && ownerFlagOn),
+      isFeatureEnabled: async (key, userId) => key === "htpr-7925-free-auto-ai-cap" && userId === FLAG_OWNER && ownerFlagOn,
     },
     "next/navigation": { redirect: () => { throw new Error("unexpected redirect"); } },
     "@/lib/prisma": { default: {} },

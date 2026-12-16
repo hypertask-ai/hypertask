@@ -15,7 +15,7 @@
 - `cached-static-first` A cached ticket paints the saved description before the rich editor loads, then mounts the editor after paint. A warm editor keeps the immediate path (flag retired; always on). The paint path is `src/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/DescriptonBody.tsx` and `src/components/RTE/TaskDetailEditorPanels.tsx`, and the route wrapper that settles the editor is `src/app/detail/[...slug]/useTaskDetailInitialScroll.tsx`.
 - `inline-agent-images` An agent image write embeds the image in the description or comment (flag retired in HTPR-10290; always on). Attachment only, link only, or inline_images false keeps the file or link. It lives in `src/lib/media`, `src/lib/mcp/operations/comments`, `src/lib/mcp/operations/tasks/attachments`, `src/lib/mcp-server/tools`, `src/lib/ai/chatStream`, `src/app/api/ai/_lib`, and `src/components/Modals/commands/HTC`.
 - `ticket-first-screen` A full ticket page seeds that account's flags and board display preferences into the HTML before the first client render. An RSC request or a missing display cookie skips the seed (flag retired in HTPR-9261; always on). The seed is read in `src/lib/firstScreen/serverTicketShell.ts` and validated in `src/lib/firstScreen/ticketShell.ts`.
-- `summary-on-view` With `htpr-7848-summary-on-view` on (Owner + QA), a ticket change only marks the AI summary out of date. Opening the ticket schedules one refresh, at most once a minute, five seconds later. Stripe checkout marks that team's tickets out of date instead of generating summaries. Off keeps the scheduled runs.
+- `summary-on-view` A ticket change only marks the AI summary out of date. Opening the ticket schedules one refresh, at most once a minute, five seconds later. Stripe checkout marks that team's tickets out of date instead of generating summaries (flag retired in HTPR-10355; always on).
 - `empty-field-labels` An empty Due date shows No due date and an empty Task size shows No size, in the ticket side panel and the new task window (flag retired; always on). The labels live in `src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskInfo.tsx` and `src/components/Modals/CreateTaskGloballyModal/TaskInfoColumnGloballyCreate.tsx`.
 - `new-subtask-button` The sub-task modal always starts with + Create new sub-task, or Create sub-task plus the typed name (flag retired; always on). It lives in `src/components/Modals/SubtaskLinkingModal/SubtaskLinking.tsx`.
 - `agent-automatic-ai` With `htpr-8904-agent-automatic-ai` on (Owner + QA), an agent-authored ticket change skips the automatic ticket summary, comment summary, and smart labels. A person's edit on the same board still runs them. Off restores the agent calls.
@@ -132,10 +132,10 @@ UNREACHABLE. Changing a ticket only marks the summary out of date. Opening
 that ticket schedules a summary five seconds later and spends the AI
 allowance, which this map does not spend merely to force a summary. A
 finished Stripe checkout changes a live team's plan. Do not start a
-checkout and do not change a plan. Do not switch
-`htpr-7848-summary-on-view` Off. Closest proof is
-`tests/htpr-7848-summary-on-view.test.cjs`, including the test
-`a checkout marks in-scope tickets and asks for the backfill otherwise`.
+checkout and do not change a plan. Summary on view is always on since the
+flag retired in HTPR-10355. Closest proof is the summary-on-view test file,
+including its case where nothing changed starts no run and many opens make
+exactly one.
 
 A signed-in person who opens a ticket directly (`src/app/detail/[...slug]/page.tsx`)
 marks that board active for `htpr-7925-free-auto-ai-cap` before the page
@@ -324,7 +324,7 @@ off proof. When the live mode is already Off, that screen is the off proof
 and the on state is unreached. A flag with no named test uses this same rule.
 
 Do not start a Stripe checkout and do not change a live team's plan to
-prove `htpr-7848-summary-on-view`. Do not open a stale ticket to force a
+prove the summary-on-view schedule. Do not open a stale ticket to force a
 summary, and do not spend an AI allowance on a summary or a smart label.
 Delete disposable tasks, drafts, chat sessions, and time entries in the
 product UI. Stop any timer this run started before deleting it.
