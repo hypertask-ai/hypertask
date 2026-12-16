@@ -34,6 +34,22 @@ interface Command {
   currentProjectId?: number | null;
 }
 
+const getSlashCommandsMode = (editor: Editor): string => {
+  const { storage } = editor;
+  if (typeof storage === "object" && storage !== null && "slashCommands" in storage) {
+    const { slashCommands } = storage;
+    if (
+      typeof slashCommands === "object" &&
+      slashCommands !== null &&
+      "mode" in slashCommands &&
+      typeof slashCommands.mode === "string"
+    ) {
+      return slashCommands.mode;
+    }
+  }
+  return "";
+};
+
 const selectAnDelete = (editor: Editor, range: any) => {
   editor?.chain().focus().deleteRange(range).run();
   editor.commands.selectAll();
@@ -329,7 +345,7 @@ const getSuggestionItems = (query: { query: string; editor: any }) => {
         setTimeout(() => {
           document
             .getElementById(
-              (editor.storage as any).slashCommands.mode + "-" + "attachmentUpload"
+              getSlashCommandsMode(editor) + "-" + "attachmentUpload"
             )
             ?.click();
         }, 2);
@@ -408,7 +424,7 @@ const getSuggestionItems = (query: { query: string; editor: any }) => {
         setTimeout(() => {
           document
             .getElementById(
-              (editor.storage as any).slashCommands.mode + "-" + "attachmentUpload"
+              getSlashCommandsMode(editor) + "-" + "attachmentUpload"
             )
             ?.click();
         }, 2);
