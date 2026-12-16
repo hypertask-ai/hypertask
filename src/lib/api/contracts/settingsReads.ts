@@ -32,6 +32,8 @@ export const skillResponseSchema = z.looseObject({
   body: z.string(),
   sourceUrl: z.string().nullable(),
   enabled: z.boolean(),
+  builtIn: z.boolean().optional(),
+  version: z.number().int().optional(),
   createdById: z.number().int().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),

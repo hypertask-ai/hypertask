@@ -4,6 +4,8 @@ import axios from "axios";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { listSkills } from "@/lib/api/typedClient";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_7745_BUILTIN_BOARD_SKILLS_FLAG } from "@/lib/flags/definitions/htpr-7745-builtin-board-skills";
 
 import SettingsCard from "./SettingsCard";
 import SettingsToggle from "./SettingsToggle";
@@ -20,6 +22,7 @@ type Skill = {
   body: string;
   sourceUrl: string | null;
   enabled: boolean;
+  builtIn?: boolean;
 };
 type PreviewSkill = Omit<Skill, "id" | "projectId" | "userId" | "enabled">;
 
@@ -47,6 +50,7 @@ export default function SkillLibrary({
   const [preview, setPreview] = useState<PreviewSkill[]>([]);
   const [selectedSlugs, setSelectedSlugs] = useState<Set<string>>(new Set());
   const [importing, setImporting] = useState(false);
+  const builtInsEnabled = useFlag(HTPR_7745_BUILTIN_BOARD_SKILLS_FLAG);
 
   const params = useMemo(
     () => ({ ...(projectId ? { projectId } : {}), ...(teamId ? { teamId } : {}) }),
@@ -62,7 +66,9 @@ export default function SkillLibrary({
       const response = await fetchSkills();
       setSkills(
         response.data.skills.filter((skill) =>
-          scope === "project" ? skill.projectId === projectId : skill.userId !== null
+          skill.builtIn
+            ? builtInsEnabled && scope === "project"
+            : scope === "project" ? skill.projectId === projectId : skill.userId !== null
         )
       );
     } catch (requestError) {
@@ -70,7 +76,7 @@ export default function SkillLibrary({
     } finally {
       setLoading(false);
     }
-  }, [fetchSkills, projectId, scope]);
+  }, [builtInsEnabled, fetchSkills, projectId, scope]);
 
   useEffect(() => {
     void loadSkills();
@@ -142,6 +148,20 @@ export default function SkillLibrary({
   const updateEnabled = async (skill: Skill) => {
     setError(null);
     try {
+      if (skill.builtIn) {
+        await axios.post("/api/ai/skills", {
+          scope,
+          projectId,
+          teamId,
+          slug: skill.slug,
+          name: skill.name,
+          description: skill.description,
+          body: skill.body,
+          enabled: !skill.enabled,
+        });
+        await loadSkills();
+        return;
+      }
       await axios.patch(`/api/ai/skills/${skill.id}`, {
         enabled: !skill.enabled,
         teamId,
@@ -172,6 +192,11 @@ export default function SkillLibrary({
   return (
     <div className="flex w-full flex-col gap-8">
       {error && <p className="text-dense font-medium text-red-400">{error}</p>}
+      {builtInsEnabled && skills.some((skill) => skill.builtIn) && (
+        <p className="px-2 text-text-light-gray">
+          Built-in skills: copy one to edit it, or switch it off to hide it.
+        </p>
+      )}
 
       <SettingsCard title="Library">
         {loading ? (
@@ -182,7 +207,7 @@ export default function SkillLibrary({
           skills.map((skill) => (
             <div
               className="border-b border-border-light-gray-thin px-2 py-3 last:border-b-0"
-              key={skill.id}
+              key={skill.builtIn ? `builtin-${skill.slug}` : skill.id}
             >
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
@@ -213,20 +238,22 @@ export default function SkillLibrary({
                 <button
                   className={buttonClass}
                   onClick={() => {
-                    setEditing(skill);
+                    setEditing(skill.builtIn ? null : skill);
                     setMarkdown(skillToMarkdown(skill));
                   }}
                   type="button"
                 >
-                  Edit
+                  {skill.builtIn ? "Copy to edit" : "Edit"}
                 </button>
-                <button
-                  className={buttonClass}
-                  onClick={() => void deleteSkill(skill)}
-                  type="button"
-                >
-                  Delete
-                </button>
+                {!skill.builtIn && (
+                  <button
+                    className={buttonClass}
+                    onClick={() => void deleteSkill(skill)}
+                    type="button"
+                  >
+                    Delete
+                  </button>
+                )}
               </div>
             </div>
           ))
