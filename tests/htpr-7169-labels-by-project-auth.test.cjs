@@ -65,7 +65,8 @@ test("owner and member read labels, with foreign-board tasks filtered out", asyn
     assert.equal(res.body[0].task.length, 1);
     assert.equal(res.body[0].task[0].task.projectId, 15);
     const labelsQuery = calls.find(([kind]) => kind === "labels")[1];
-    assert.ok(labelsQuery.include._count.select.task.where.task.project.OR);
+    assert.ok(labelsQuery.include.task.where.task.project.OR);
+    assert.equal(res.body[0]._count.task, 1);
   }
 });
 

@@ -346,7 +346,7 @@ export async function GET(request: NextRequest) {
             select: { id: true, type: true },
           },
         }
-        const tasks = await prisma.task.findMany({ where, include })
+        const tasks = await prisma.task.findMany({ where, include, relationLoadStrategy: "join" })
         const requestedTickets = ticketNumbers ?? (legacyTicketNumber ? [legacyTicketNumber] : [])
         const missingTickets = requestedTickets.filter(number => !tasks.some(task => task.ticketNumber === number))
         const aliasTargets = await Promise.all([
@@ -362,6 +362,7 @@ export async function GET(request: NextRequest) {
           tasks.push(...await prisma.task.findMany({
             where: { id: { in: aliasIds }, status: { not: 'Deleted' }, project: getProjectWhere(user.id, ctx.agentId, ctx.teamScope) },
             include,
+            relationLoadStrategy: "join",
           }))
         }
 
@@ -717,7 +718,8 @@ export async function GET(request: NextRequest) {
       orderBy.push({ updatedAt: 'desc' }, { id: 'asc' })
     }
 
-    const total = await prisma.task.count({ where })
+    const totalPromise = prisma.task.count({ where })
+    void totalPromise.catch(() => undefined)
 
     const tasks = await prisma.task.findMany({
       where,
@@ -817,22 +819,24 @@ export async function GET(request: NextRequest) {
         relatedFromTasks: blockedByRelationsInclude(user.id, ctx.agentId, ctx.teamScope),
       },
       orderBy,
+      relationLoadStrategy: "join",
       take: limit,
       ...(cursorId
         ? { cursor: { id: cursorId }, skip: 1 }
         : { skip: usesCursor ? 0 : offset }),
     })
 
-
-    const commentCounts = await userCommentCountsByTaskId(tasks.map(task => task.id))
     const uniqueProjects = new Set(tasks.map(t => t.projectId))
-    const doneTitlesByProject = await loadDoneTitlesByProject(uniqueProjects, mcpDoneNameFallback)
+    const [total, commentCounts, doneTitlesByProject, tasksWithBlockers, previousTicketNumbers] = await Promise.all([
+      totalPromise,
+      userCommentCountsByTaskId(tasks.map(task => task.id)),
+      loadDoneTitlesByProject(uniqueProjects, mcpDoneNameFallback),
+      attachOpenBlockingTasks(
+        tasks as Array<(typeof tasks)[number] & TaskWithBlockingRelations>,
+      ),
+      previousTicketNumbersFor(user.id, tasks),
+    ])
     const uniqueSections = new Set(tasks.map(t => t.section).filter(Boolean))
-
-    const tasksWithBlockers = await attachOpenBlockingTasks(
-      tasks as Array<(typeof tasks)[number] & TaskWithBlockingRelations>,
-    )
-    const previousTicketNumbers = await previousTicketNumbersFor(user.id, tasks)
 
     const taskList: TaskListItem[] = tasksWithBlockers.map(task => {
       recordAgentBoardScopeMiss(task.projectId, "read");
