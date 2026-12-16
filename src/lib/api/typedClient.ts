@@ -16,12 +16,15 @@ import {
 } from "@/lib/api/contracts/taskReads";
 import type { BoardDetailBody, TaskCycleQuery } from "@/lib/api/contracts/taskReads";
 import { apiReadErrorSchema,
+  aiChatChangeLogResponseSchema,
   boardMemoryResponseSchema,
   skillsListResponseSchema,
 } from "@/lib/api/contracts/settingsReads";
 
 import { boardMemoryRoute } from "@/lib/constants/APIRouteConstants";
 import type {
+  AiChatChangeLogQuery,
+  AiChatChangeLogResponse,
   BoardMemoryResponse,
   SkillsListQuery,
   SkillsListResponse,
@@ -50,6 +53,20 @@ export async function listSkills(params: SkillsListQuery): Promise<JsonResponse<
     response.data = result.data;
   } else {
     console.warn("Typed API contract mismatch: listSkills", result.error.issues);
+  }
+  return response;
+}
+
+export async function getAiChatChangeLog(params: AiChatChangeLogQuery): Promise<JsonResponse<AiChatChangeLogResponse>> {
+  const query = new URLSearchParams({ teamId: params.teamId });
+  const response = await getJsonWithResponse<AiChatChangeLogResponse>(`/api/teams/ai-chat-change-log?${query}`, {
+    headers: { "X-Hypertask-Client": "htpr-6925" },
+  });
+  const result = aiChatChangeLogResponseSchema.safeParse(response.data);
+  if (result.success) {
+    response.data = result.data;
+  } else {
+    console.warn("Typed API contract mismatch: getAiChatChangeLog", result.error.issues);
   }
   return response;
 }

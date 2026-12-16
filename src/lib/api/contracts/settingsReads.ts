@@ -43,7 +43,30 @@ export const skillsListResponseSchema = z.looseObject({
   skills: z.array(skillResponseSchema),
 });
 
+export const aiChatChangeLogQuerySchema = z.object({
+  teamId: z.string().trim().min(1),
+});
+
+export const aiChatChangeLogEntrySchema = z.looseObject({
+  id: z.number().int(),
+  when: z.string(),
+  who: z.number().int().nullable(),
+  whoName: z.string(),
+  action: z.string(),
+  what: z.string(),
+  from: z.union([z.string(), z.boolean()]),
+  to: z.union([z.string(), z.boolean()]),
+});
+
+export const aiChatChangeLogResponseSchema = z.looseObject({
+  entries: z.array(aiChatChangeLogEntrySchema),
+});
+
 export const apiReadErrorSchema = z.looseObject({ error: z.string() });
+
+export type AiChatChangeLogQuery = z.input<typeof aiChatChangeLogQuerySchema>;
+export type AiChatChangeLogEntry = z.output<typeof aiChatChangeLogEntrySchema>;
+export type AiChatChangeLogResponse = z.output<typeof aiChatChangeLogResponseSchema>;
 
 export type BoardMemoryQuery = z.input<typeof boardMemoryQuerySchema>;
 export type BoardMemoryResponse = z.output<typeof boardMemoryResponseSchema>;
