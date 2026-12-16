@@ -2,6 +2,10 @@ import { tool } from "ai";
 import { z } from "zod";
 import { assertProjectAccess } from "@/app/api/ai/_lib/customInstructions";
 import prisma from "@/lib/prisma";
+import {
+  builtInBoardSkillsEnabled,
+  visibleBuiltInBoardSkills,
+} from "@/lib/ai/builtinBoardSkills";
 import { HTPR_7663_SCOPED_AGENT_SKILLS_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { withToolErrors } from "@/lib/ai/tools/execution";
@@ -42,10 +46,17 @@ export function createListSkillsTool(context: ToolContext) {
           },
           orderBy: [{ name: "asc" }, { id: "asc" }],
         });
+        const visible = [
+          ...skills,
+          ...visibleBuiltInBoardSkills(
+            skills.map((skill) => skill.slug),
+            await builtInBoardSkillsEnabled(user.id)
+          ),
+        ];
         return sanitizeForJson({
           success: true,
-          skills,
-          total: skills.length,
+          skills: visible,
+          total: visible.length,
         });
       }),
     }),
