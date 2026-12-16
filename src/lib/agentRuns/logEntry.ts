@@ -21,6 +21,12 @@ export async function recordAgentLogThought(
 ): Promise<RecordAgentLogThoughtResult> {
   if (!principal.agentId) return { status: "unreachable" };
   const agentId = principal.agentId;
+  if (!(await isFeatureEnabled(FLAG, principal.userId))) {
+    const { createRuntimeAgentRun, createAgentRunActivity } = await import("./service");
+    const run = await createRuntimeAgentRun(principal, { taskId, title: null, source: "runtime" });
+    const legacy = run ? await createAgentRunActivity(principal, run.id, input, idempotencyKey) : null;
+    return legacy ? { status: "written", activity: legacy.activity, duplicate: legacy.duplicate } : { status: "unreachable" };
+  }
   const expiredBefore = new Date(now.getTime() - AGENT_TASK_RUN_EXPIRE_AFTER_MS);
   const outcome = await prisma.$transaction(async (tx) => {
     await lockAgentMutationFence(tx, taskId);
@@ -33,7 +39,7 @@ export async function recordAgentLogThought(
     recordAgentBoardScopeMiss(task.projectId, "write");
     const openRun = await tx.agentRun.findFirst({ where: { agentId, taskId: task.id, chatSessionId: null, status: { in: NONTERMINAL_AGENT_RUN_STATUSES } }, select: { id: true, lastActivityAt: true } });
     let liveRun = openRun;
-    if (openRun && openRun.lastActivityAt <= expiredBefore && await isFeatureEnabled(FLAG, principal.userId)) {
+    if (openRun && openRun.lastActivityAt <= expiredBefore) {
       await tx.agentRun.updateMany({ where: { id: openRun.id, status: { in: NONTERMINAL_AGENT_RUN_STATUSES } }, data: { status: "STOPPED" } });
       liveRun = null;
     }
