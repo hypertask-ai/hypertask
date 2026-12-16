@@ -381,30 +381,32 @@ export async function GET(request: NextRequest) {
           )
         }
 
-        const previousTicketNumbers = await previousTicketNumbersFor(user.id, tasks)
-        const commentCounts = await userCommentCountsByTaskId(tasks.map(task => task.id))
-        const mapTask = async (task: (typeof tasks)[number]) => {
-          const pullRequests = task.pullRequests?.length
-            ? await refreshTaskPullRequests(task.id, task.pullRequests)
-            : task.pullRequests
+        const [previousTicketNumbers, commentCounts, reusedKeyCollisions, refreshedPullRequests] = await Promise.all([
+          previousTicketNumbersFor(user.id, tasks),
+          userCommentCountsByTaskId(tasks.map(task => task.id)),
+          typeof findReusedKeyCollisions === 'function' && (requestedTickets.length > 0 || (uniqueIndex !== null && projectIdForLookup !== null))
+            ? findReusedKeyCollisions(user, tasks, { ticketNumbers: requestedTickets, uniqueIndex, projectId: projectIdForLookup }, ctx.agentId, undefined, ctx.teamScope)
+            : Promise.resolve([]),
+          Promise.all(tasks.map(task => task.pullRequests?.length ? refreshTaskPullRequests(task.id, task.pullRequests) : Promise.resolve(task.pullRequests))),
+        ])
+        const mapTask = async (task: (typeof tasks)[number], index: number) => {
+          const pullRequests = refreshedPullRequests[index]
           const detail = withAttachmentDownloadHints(mapTaskToMcpGetResponse(
-            { ...task, pullRequests, _count: { comments: commentCounts.get(task.id) ?? 0 } },
-            user.id,
-            ctx.agentId,
-            ctx.teamScope,
+            { ...task, pullRequests, _count: { comments: commentCounts.get(task.id) ?? 0 } }, user.id, ctx.agentId, ctx.teamScope,
           ), true)
-          const mapped = {
-            ...withPreviousTicketNumbers(detail, previousTicketNumbers),
-            skill_context: await getMcpSkillContext(ctx, task.projectId, [
+          const summary = includeAiSummary ? (task as { Task_Summary?: { content: string; updatedAt: Date | null; createdAt: Date }[] }).Task_Summary?.[0] : undefined
+          const [skillContext, scrubbedSummary] = await Promise.all([
+            getMcpSkillContext(ctx, task.projectId, [
               detail.title, detail.description, ...(task.comments ?? []).map(comment => comment.text),
             ]),
-          }
+            summary ? scrubStoredTaskSummary(summary.content, task.id, user.id, task.projectId) : Promise.resolve(undefined),
+          ])
+          const mapped = { ...withPreviousTicketNumbers(detail, previousTicketNumbers), skill_context: skillContext }
           if (!includeAiSummary) return mapped
-          const summary = (task as { Task_Summary?: { content: string; updatedAt: Date | null; createdAt: Date }[] }).Task_Summary?.[0]
           return {
             ...mapped,
             ai_summary: summary ? {
-              content: (await scrubStoredTaskSummary(summary.content, task.id, user.id, task.projectId)) ?? summary.content,
+              content: scrubbedSummary ?? summary.content,
               updated_at: (summary.updatedAt ?? summary.createdAt).toISOString(),
             } : null,
           }
@@ -414,16 +416,12 @@ export async function GET(request: NextRequest) {
         const projectSingleTask = (task: Record<string, unknown>) =>
           singleTaskFields.length ? projectRows([task], parseFields(singleTaskFields))[0] : task
 
-        const reusedKeyCollisions =
-          typeof findReusedKeyCollisions === 'function' && (requestedTickets.length > 0 || (uniqueIndex !== null && projectIdForLookup !== null))
-            ? await findReusedKeyCollisions(user, tasks, { ticketNumbers: requestedTickets, uniqueIndex, projectId: projectIdForLookup }, ctx.agentId, undefined, ctx.teamScope)
-            : []
         const collisionField = reusedKeyCollisions.length ? { reusedKeyCollisions } : {}
 
         if (legacyTicketNumber && !ticketNumbers && tasks.length === 1) {
           return NextResponse.json({
             success: true,
-            task: projectSingleTask(await mapTask(tasks[0])),
+            task: projectSingleTask(await mapTask(tasks[0], 0)),
             ...collisionField,
           })
         }
