@@ -37,10 +37,13 @@ export const attachAgentStatus = async <T extends TaskWithId>(
               displayName: true,
               userId: true,
               visibility: true,
-              members: { select: { projectId: true } },
+              members: viewer?.projectId !== undefined
+                ? { where: { projectId: viewer.projectId }, select: { projectId: true } }
+                : { select: { projectId: true } },
             },
           },
         },
+        relationLoadStrategy: "join",
       })
     : [];
   const byTask = new Map<number, AgentStatusSummary>();

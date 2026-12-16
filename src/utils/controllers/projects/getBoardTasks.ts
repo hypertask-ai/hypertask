@@ -13,13 +13,19 @@ import {
 } from "./getAllIncludes";
 import { sanitizeProjectBoardFilters } from "@/utils/helperFunctions/Views/BoardFilterSanitizer";
 import { boardDefaultShowsSubtasks } from "@/lib/savedViews/boardDefaultSubtasks";
-import { attachWaitingOnUsers } from "@/utils/controllers/tasks/attachWaitingOnUsers";
+import { attachWaitingOnUsers, type WaitingOnUserSummary } from "@/utils/controllers/tasks/attachWaitingOnUsers";
 import {
   attachOpenBlockingTasks,
   type TaskWithBlockingRelations,
 } from "@/utils/controllers/tasks/attachOpenBlockingTasks";
 
 type AgentStatusRead = ReturnType<typeof attachAgentStatus>;
+
+type WaitingAgentFields = {
+  waitingOnUser: WaitingOnUserSummary | null;
+  waitingOnAgent?: { id: string; displayName: string | null; photoURL: string | null } | null;
+  waitingOnAgentId?: string | null;
+};
 
 const withAgentStatus = <T extends { id: number }>(tasks: T[], rows: Awaited<AgentStatusRead>) => {
   const agentStatusById = new Map(
@@ -90,28 +96,42 @@ const getBoardTasks = async (
       },
       relationLoadStrategy: "join",
     });
-    const showsSubtasks = await showsSubtasksRead;
-    const agentStatusRead: AgentStatusRead | undefined = parallel
-      ? attachAgentStatus(tasks, Date.now(), { userId, projectId })
-      : undefined;
-    void agentStatusRead?.catch(() => undefined);
-
-    const tasksWithOpenBlockers = await attachOpenBlockingTasks(
-      tasks as Array<(typeof tasks)[number] & TaskWithBlockingRelations>,
-    );
-    const tasksWithWaitingOnUsers = await attachWaitingOnUsers(
-      tasksWithOpenBlockers,
-      currentUserId ?? userId,
-    );
-
-    const tasksWithAgentStatus = agentStatusRead
-      ? withAgentStatus(tasksWithWaitingOnUsers, await agentStatusRead)
-      : await attachAgentStatus(tasksWithWaitingOnUsers, Date.now(), {
-        userId,
-        projectId,
+    const enrichTasks = async () => {
+      if (!parallel) {
+        const tasksWithOpenBlockers = await attachOpenBlockingTasks(
+          tasks as Array<(typeof tasks)[number] & TaskWithBlockingRelations>,
+        );
+        const tasksWithWaitingOnUsers = await attachWaitingOnUsers(
+          tasksWithOpenBlockers,
+          currentUserId ?? userId,
+        );
+        const agentStatusRows = await attachAgentStatus(tasksWithWaitingOnUsers, Date.now(), {
+          userId,
+          projectId,
+        });
+        return withAgentStatus(tasksWithWaitingOnUsers, agentStatusRows);
+      }
+      const [tasksWithOpenBlockers, waitingRows, agentStatusRows] = await Promise.all([
+        attachOpenBlockingTasks(tasks as Array<(typeof tasks)[number] & TaskWithBlockingRelations>),
+        attachWaitingOnUsers(tasks, currentUserId ?? userId),
+        attachAgentStatus(tasks, Date.now(), { userId, projectId }),
+      ]);
+      const waitingById = new Map(waitingRows.map((row) => {
+        const fields: WaitingAgentFields = { waitingOnUser: row.waitingOnUser };
+        const extra = row as typeof row & WaitingAgentFields;
+        if (Object.hasOwn(row, "waitingOnAgent")) fields.waitingOnAgent = extra.waitingOnAgent;
+        if (Object.hasOwn(row, "waitingOnAgentId")) fields.waitingOnAgentId = extra.waitingOnAgentId;
+        return [row.id, fields] as const;
+      }));
+      const tasksWithWaitingOnUsers = tasksWithOpenBlockers.map((task) => {
+        const waiting = waitingById.get(task.id);
+        return waiting ? { ...task, ...waiting } : task;
       });
+      return withAgentStatus(tasksWithWaitingOnUsers, agentStatusRows);
+    };
+    const tasksWithAgentStatus = await enrichTasks();
 
-    const scopedShowsSubtasks = showsSubtasks ?? await boardDefaultShowsSubtasks(currentUserId ?? userId);
+    const scopedShowsSubtasks = (await showsSubtasksRead) ?? await boardDefaultShowsSubtasks(currentUserId ?? userId);
     const sanitizedProject = sanitizeProjectBoardFilters(project, currentUserId ?? userId, false, scopedShowsSubtasks);
     const { allViews = [], ...projectView } =
       sanitizedProject.project_view ?? {};
