@@ -2,12 +2,9 @@ const { withStubs, straightBoardRouteStubs } = require('./helpers/stub-map.cjs')
 const { stubFlags } = require('./helpers/flags.cjs')
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const ts = require('typescript')
 const { NextRequest } = require('next/server')
+const { loadModule } = require('./helpers/loadModule.cjs')
 
-const root = path.resolve(__dirname, '..')
 const HTPR_10313_DISABLE_VERIFY_CODE_STATS_FLAG = 'htpr-10313-disable-verify-code-stats'
 const verifyCodeStatsFlag = { HTPR_10313_DISABLE_VERIFY_CODE_STATS_FLAG }
 
@@ -20,23 +17,7 @@ function loadTypescriptModule(relativePath, aliases = {}) {
     '@/utils/controllers/users/findUserByEmail': { findUserByEmail: async () => null },
   }, aliases)
 
-  const filename = path.join(root, relativePath)
-  const source = fs.readFileSync(filename, 'utf8')
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText
-  const module_ = { exports: {} }
-  const localRequire = (specifier) => aliases[specifier] ?? require(specifier)
-  new Function('require', 'module', 'exports', javascript)(
-    localRequire,
-    module_,
-    module_.exports,
-  )
-  return module_.exports
+  return loadModule(relativePath, aliases, { cache: new Map() })
 }
 
 function makeVerificationCodeStore() {

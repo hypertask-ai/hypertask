@@ -3,10 +3,10 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
-const ts = require('typescript');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 require('tsx/cjs');
+const { loadModule, loadSource } = require('./helpers/loadModule.cjs');
 const { parseBoardDisplay, isSavedCookieDisplay, enforcedDisplaySeeder, legacyDisplaySeeder } = require('../src/lib/firstScreen/boardDisplay.ts');
 const { DEFAULT_TABLE_COLUMNS } = require('../src/utils/helperFunctions/Views/TableColumnsHelperFunctions.ts');
 const { AI_CHAT_SIDEBAR_MIN_PX } = require('../src/lib/configs/style.config.ts');
@@ -18,15 +18,8 @@ const display = { version: 1, accountId: 985, timeZone: 'UTC', locale: 'en-US', 
     chatWidth: 517, chatSidebarMode: true } };
 const parse = (value = display, options = { desktopChat: true }) => parseBoardDisplay(JSON.stringify(value), 985, options);
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
-const transpile = source => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React,
-  target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
 function load(file, mocks) {
-  const exports = {};
-  new Function('require', 'exports', transpile(read(file)))(name => {
-    assert.ok(Object.hasOwn(mocks, name), name);
-    return mocks[name];
-  }, exports);
-  return exports;
+  return loadModule(file, mocks, { cache: new Map() });
 }
 
 test('desktop open and pinned chat require explicit opt-in with saved geometry; phones keep their existing path', () => {
@@ -92,7 +85,9 @@ test('board snapshot seeds width and sidebar mode before server render while leg
   const source = read('src/utils/Providers.tsx');
   const body = source.slice(source.indexOf('const savedPreferenceInitialValues ='), source.indexOf('const inboxInitialValues ='));
   const names = [...new Set(body.match(/\b\w+Atom\b/g))];
-  const initial = new Function(...names, 'isSavedCookieDisplay', 'enforcedDisplaySeeder', 'legacyDisplaySeeder', transpile(body) + '\nreturn boardInitialValues;')(...names, isSavedCookieDisplay, enforcedDisplaySeeder, legacyDisplaySeeder);
+  const initial = loadSource(`${body}\nmodule.exports = boardInitialValues;`, {}, {
+    globals: { ...Object.fromEntries(names.map(name => [name, name])), isSavedCookieDisplay, enforcedDisplaySeeder, legacyDisplaySeeder },
+  });
   const snapshot = board => ({ display: { ...display, board }, data: { user: { id: 985 }, projects: { updatedProjects: [{ id: 15 }] } },
     selection: { surface: 'board' } });
   for (const chatSidebarMode of [true, false]) {
@@ -109,9 +104,9 @@ test('reservation latch requires the flagged authenticated desktop board snapsho
   const start = source.indexOf('  const [reserveBoardChat, setReserveBoardChat]');
   assert.notEqual(start, -1);
   const body = source.slice(start, source.indexOf('  const setShowAiChatInterface', start));
-  const render = new Function('useState', 'useEffect', 'firstScreen', 'pathname', 'mbl', 'authenticatedUserId',
-    'chatAutoOpenReady', 'keepChatClosed', 'aiChatPinned', 'openAiChatByDefault', 'aiChatAutoOpenSuppressed', 'showAiChatInterface',
-    'aiChatOpenSwitchesEnabled', transpile(body) + '\nreturn reserveBoardChat;');
+  const render = loadSource(`module.exports = (useState, useEffect, firstScreen, pathname, mbl, authenticatedUserId,
+    chatAutoOpenReady, keepChatClosed, aiChatPinned, openAiChatByDefault, aiChatAutoOpenSuppressed, showAiChatInterface,
+    aiChatOpenSwitchesEnabled) => {\n${body}\nreturn reserveBoardChat;\n};`);
   const snapshot = { scope: { route: '/project' } };
   const initial = { firstScreen: snapshot, pathname: '/project', mbl: false, authenticatedUserId: 985,
     chatAutoOpenReady: true, keepChatClosed: false, aiChatPinned: false, openAiChatByDefault: true, aiChatAutoOpenSuppressed: false, showAiChatInterface: false };
@@ -140,8 +135,7 @@ test('reservation latch requires the flagged authenticated desktop board snapsho
     assert.equal(update(), false);
   }
   const guard = source.slice(source.indexOf('  let reserveFlaggedBoardChat'), source.indexOf('  const { sidebarWidthPx'));
-  const reserve = new Function('reserveBoardChat', 'aiChatOpenSwitchesEnabled',
-    transpile(guard) + '\nreturn reserveFlaggedBoardChat;');
+  const reserve = loadSource(`module.exports = (reserveBoardChat, aiChatOpenSwitchesEnabled) => {\n${guard}\nreturn reserveFlaggedBoardChat;\n};`);
   assert.equal(reserve(true, false), true);
   assert.equal(reserve(false, false), false);
   assert.equal(reserve(true, true), false);
@@ -181,7 +175,9 @@ test('board and inbox snapshots carry keep-chat-closed before hydration without 
   ]) {
     const body = source.slice(source.indexOf(start), source.indexOf(end));
     const names = [...new Set(body.match(/\b\w+Atom\b/g))];
-    const initial = new Function(...names, 'isSavedCookieDisplay', 'enforcedDisplaySeeder', 'legacyDisplaySeeder', transpile(body) + `\nreturn ${name};`)(...names, isSavedCookieDisplay, enforcedDisplaySeeder, legacyDisplaySeeder);
+    const initial = loadSource(`${body}\nmodule.exports = ${name};`, {}, {
+      globals: { ...Object.fromEntries(names.map(name => [name, name])), isSavedCookieDisplay, enforcedDisplaySeeder, legacyDisplaySeeder },
+    });
     for (const keepChatClosed of [undefined, false, true]) {
       const values = new Map(initial({ display: { ...display, board: { ...display.board, keepChatClosed } },
         data: { user: { id: 985 }, projects: { updatedProjects: [{ id: 15 }] } }, selection: { surface: 'board' } }));

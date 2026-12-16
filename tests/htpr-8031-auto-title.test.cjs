@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const path = require('node:path');
 const { load } = require('./helpers/create-view-context.cjs');
+const { loadSource } = require('./helpers/loadModule.cjs');
 const jiti = require('jiti')(__filename, { alias: { '@': path.resolve(__dirname, '../src') }, fsCache: false });
 const properties = jiti('../src/app/api/ai/_lib/taskWriterProperties.ts');
 const httpClient = jiti('../src/lib/httpClient.ts');
@@ -71,8 +72,7 @@ function callback(name, context) {
   }
   visit(source);
   assert.ok(expression, `missing production callback ${name}`);
-  const compiled = ts.transpileModule(`return (${expression.getText(source)});`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-  return new Function(...Object.keys(context), compiled)(...Object.values(context));
+  return loadSource(`module.exports = (${expression.getText(source)});`, {}, { globals: context });
 }
 
 function titleClient({ reply = '<h1 id="ai-generated-task-title">Check delivery</h1>', status = 200, fetchReply } = {}) {

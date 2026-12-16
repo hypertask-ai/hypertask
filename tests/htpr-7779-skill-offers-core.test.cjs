@@ -76,6 +76,8 @@ function fakeRedis() {
     },
     get: async (key) => values.get(key) ?? null,
     del: async (key) => { values.delete(key); return 1; },
+    eval: async (_script, _count, key, token) => (values.get(key) === token ? Number(values.delete(key)) : 0),
+    persist: async () => 1,
     hincrby: async (key, field, increment) => {
       const hash = hashes.get(key) ?? new Map();
       const next = (hash.get(field) ?? 0) + increment;

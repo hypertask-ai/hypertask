@@ -54,6 +54,7 @@ export async function GET(request: NextRequest) {
   }
 
   let result: NextResponse | null = null;
+  const lease = { held: true };
   try {
     await prisma.$transaction(
       async (tx) => {
@@ -67,10 +68,10 @@ export async function GET(request: NextRequest) {
           result = NextResponse.json({ skipped: "sweep already running", filed: 0 });
           return;
         }
-        result = await sweep();
+        result = await sweep(lease);
       },
       { timeout: 120_000, maxWait: 10_000 },
-    );
+    ).finally(() => { lease.held = false; });
   } catch (error) {
     if (!result) throw error;
     console.error("[feature-flags] sweep lock transaction failed after the sweep ran", error);
@@ -78,7 +79,7 @@ export async function GET(request: NextRequest) {
   return result ?? NextResponse.json({ skipped: "sweep did not run", filed: 0 });
 }
 
-async function sweep() {
+async function sweep(lease: { held: boolean }) {
   await prisma.featureFlag.updateMany({
     where: { key: { in: FEATURE_FLAG_KEYS }, removalTaskId: PENDING_REMOVAL_TASK_ID },
     data: { removalTaskId: null },
@@ -126,6 +127,7 @@ async function sweep() {
   const filed: string[] = [];
   const failed: string[] = [];
   for (const flag of due) {
+    if (!lease.held) break;
     if (!flag.releasedAt) continue;
     const cutoff = new Date(Date.now() - removalWindowForFlag({ key: flag.key }) * 24 * 60 * 60 * 1000);
     const claimed = await prisma.featureFlag.updateMany({
@@ -187,7 +189,7 @@ async function sweep() {
       });
       if (recorded.count === 0) {
         console.warn(`[feature-flags] ${flag.key} was re-released while its removal ticket was filed`);
-        await prisma.task
+        if (!existing) await prisma.task
           .update({ where: { id: taskId }, data: { status: "Archive" } })
           .catch((error) =>
             console.error(`[feature-flags] failed to archive stale removal ticket for ${flag.key}`, error),

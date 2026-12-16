@@ -4,6 +4,7 @@ import {
   setOwnedAgentVisibility,
 } from '@/lib/agents/visibility'
 import { clearAgentRuntimeSnapshot } from '@/lib/agents/runtimeState'
+import { resolveAgentTeamScope } from '@/lib/auth/agentTeamScope'
 import { isFeatureEnabled } from '@/lib/flags'
 import { HTPR_9364_AGENT_SELF_PROFILE_FLAG } from '@/lib/flags/definitions/htpr-9364-agent-self-profile'
 import {
@@ -54,6 +55,7 @@ export const agentLifecycleDeps: AgentLifecycleDeps = {
     createMcpToken(userId, email, undefined, agentId, teamScope),
   clearRuntime: (agentId) => clearAgentRuntimeSnapshot(agentId),
   credentialFields: (token) => agentTokenCredentialFields(token),
+  resolveTeamScope: (userId, agent) => resolveAgentTeamScope(userId, agent),
 }
 
 const notFound = () =>
@@ -437,6 +439,12 @@ export async function handlePatchAgentRequest(
       return NextResponse.json(
         { success: false, error: 'User not found' },
         { status: 404 }
+      )
+    }
+    if (result.status === 'invalid_team_grant') {
+      return NextResponse.json(
+        { success: false, error: 'Agent team grant is no longer valid' },
+        { status: 403 }
       )
     }
     currentAgent = result.agent

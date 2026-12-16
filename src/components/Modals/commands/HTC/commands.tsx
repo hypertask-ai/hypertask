@@ -271,7 +271,7 @@ const Commands = (props: Props) => {
   );
   const hoveredCommand = useRef<CommandIdentity | null>(null);
   const debounceTimeout = useRef<NodeJS.Timeout | null>(null);
-  const commandRef = useRef<HTMLDivElement>(null);
+  const commandRef = useRef<HTMLLIElement>(null);
   const lastgClick = useRef<number | null>(null);
 
   const [modal, setModal] = useState<boolean>(isOpen);
@@ -389,7 +389,7 @@ const Commands = (props: Props) => {
 
     debounceTimeout.current = setTimeout(() => {
       if (hoveredCommand.current && commandRef.current) {
-        (commandRef.current as HTMLDivElement)?.blur();
+        commandRef.current?.blur();
         hoveredCommand.current = null;
       }
     }, 100);

@@ -11,6 +11,18 @@ import { validateProjectAccess } from '@/lib/mcp/tasks/services'
 import { resolveTaskIdOnly, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask'
 import { htmlToMarkdown } from '@/utils/controllers/pages/htmlToMarkdown'
 
+function startQuery<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    const promise = run()
+    promise.catch(() => {})
+    return promise
+  } catch (error) {
+    const rejected = Promise.reject(error)
+    rejected.catch(() => {})
+    return rejected
+  }
+}
+
 export async function GET(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
   try {
@@ -41,6 +53,19 @@ export async function GET(request: NextRequest) {
       )
     }
 
+    const versionsPromise = prisma.docVersion?.findMany ? startQuery(() => prisma.docVersion.findMany({
+      where: { entityType: 'task_description', entityId: taskId },
+      orderBy: [{ version: 'desc' }, { createdAt: 'desc' }],
+      select: {
+        id: true,
+        version: true,
+        contentHtml: true,
+        authorId: true,
+        agentId: true,
+        note: true,
+        createdAt: true,
+      },
+    })) : null
     const task = await prisma.task.findUnique({
       where: { id: taskId, project: getProjectWhere(ctx.user.id, ctx.agentId, ctx.teamScope) },
       select: { projectId: true },
@@ -52,7 +77,7 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const versions = await prisma.docVersion.findMany({
+    const versions = versionsPromise ? await versionsPromise : await prisma.docVersion.findMany({
       where: { entityType: 'task_description', entityId: taskId },
       orderBy: [{ version: 'desc' }, { createdAt: 'desc' }],
       select: {

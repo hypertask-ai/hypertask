@@ -143,3 +143,123 @@ test("rule H folds a ternary flag const read by isFeatureEnabled and drops the d
   missing(account, ["HTPR_7339_AGENT_PULSE_DOT_FLAG", "htpr-7339-agent-pulse-dot", "const flag ="]);
   present(account, ["!(target.kind === \"board\") || await isFeatureEnabled(HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG, currentUserId)"]);
 });
+
+const foldOff = async (file, source, symbol, key) => {
+  codemod ??= await import(pathToFileURL(path.join(root, ".github/scripts/fold-flag-on.mjs")).href);
+  const folded = await codemod.foldFlagOffExtended(file, source, symbol, typescript, key);
+  assert.ok(folded, `off fold failed for ${key}`);
+  return folded;
+};
+
+const OFF_PANEL = `import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9000_DEAD_FLAG } from "@/lib/flags/definitions/htpr-9000-dead";
+import { NewPanel } from "@/components/NewPanel";
+export function Panel({ items, extra }: { items: string[]; extra: boolean }) {
+  const deadOn = useFlag(HTPR_9000_DEAD_FLAG);
+  const label = deadOn ? "new" : "old";
+  const inverse = !deadOn ? "legacy" : "fresh";
+  const both = deadOn && extra;
+  const either = deadOn || extra;
+  const keep = !deadOn && extra;
+  const always = !deadOn || extra;
+  if (deadOn) {
+    items.push("new");
+  } else {
+    items.push("old");
+  }
+  if (deadOn) items.push("only-new");
+  if (!deadOn) {
+    items.push("only-old");
+  }
+  return (
+    <div>
+      {deadOn && <NewPanel />}
+      <button disabled={deadOn && extra}>go</button>
+      <span>{label}{inverse}{String(both)}{String(either)}{String(keep)}{String(always)}</span>
+    </div>
+  );
+}`;
+
+const OFF_RETURNS = `import { isFeatureEnabled } from "@/lib/flags";
+import { HTPR_9001_DEAD_FLAG } from "@/lib/flags/keys";
+export async function load(userId: number) {
+  if (await isFeatureEnabled(HTPR_9001_DEAD_FLAG, userId)) return "new";
+  const legacy = await loadLegacy(userId);
+  return legacy;
+}
+export async function guard(userId: number) {
+  if (!(await isFeatureEnabled(HTPR_9001_DEAD_FLAG, userId))) return "blocked";
+  return "open";
+}
+export async function either(userId: number, extra: boolean) {
+  return (await isFeatureEnabled(HTPR_9001_DEAD_FLAG, userId)) || extra;
+}`;
+
+const OFF_READY = `import { useFlag, useFlagReady } from "@/hooks/useFlag";
+import { HTPR_9002_DEAD_FLAG } from "@/lib/flags/keys";
+export function View() {
+  const ready = useFlagReady(HTPR_9002_DEAD_FLAG);
+  const on = useFlag(HTPR_9002_DEAD_FLAG);
+  if (!ready) return null;
+  return on ? "new" : "old";
+}`;
+
+const CANDIDATES = `import { featureFlagCandidateUserIds } from "@/lib/flags";
+import { HTPR_9003_DEAD_FLAG } from "@/lib/flags/keys";
+export async function audience() {
+  const everyone = (await featureFlagCandidateUserIds(HTPR_9003_DEAD_FLAG)) === null;
+  return everyone;
+}`;
+
+test("off fold keeps the flag-off side of ifs, ternaries, logical operators and JSX guards", async () => {
+  const folded = await foldOff("src/components/Panel.tsx", OFF_PANEL, "HTPR_9000_DEAD_FLAG", "htpr-9000-dead");
+  missing(folded, ["HTPR_9000_DEAD_FLAG", "htpr-9000-dead", "useFlag", "deadOn", "NewPanel", '"new"', '"fresh"', '"only-new"']);
+  present(folded, ['const label = "old";', 'const inverse = "legacy";', "const both = false;", "const either = extra;", "const keep = extra;",
+    "const always = true;", '  items.push("old");\n', '  items.push("only-old");\n', "<button disabled={false}>go</button>", "<span>"]);
+  assert.doesNotMatch(folded, /\n\s*\n\s*<button/);
+  assert.equal(await foldOff("src/components/Panel.tsx", folded, "HTPR_9000_DEAD_FLAG", "htpr-9000-dead"), folded);
+});
+
+test("off fold removes flag-on returns and keeps flag-off returns", async () => {
+  const folded = await foldOff("src/lib/load.ts", OFF_RETURNS, "HTPR_9001_DEAD_FLAG", "htpr-9001-dead");
+  missing(folded, ["HTPR_9001_DEAD_FLAG", "isFeatureEnabled", '"new"', '"open"']);
+  present(folded, ["const legacy = await loadLegacy(userId);", 'return "blocked";', "return extra;"]);
+});
+
+test("off fold treats ready and loaded hooks as loaded while the flag reads false", async () => {
+  const folded = await foldOff("src/components/View.tsx", OFF_READY, "HTPR_9002_DEAD_FLAG", "htpr-9002-dead");
+  missing(folded, ["HTPR_9002_DEAD_FLAG", "useFlag", "if (!ready)", '"new"']);
+  present(folded, ['return "old";']);
+});
+
+test("candidate user ids fold to everyone when on and to nobody when off", async () => {
+  const on = await fold("src/lib/audience.ts", CANDIDATES, "HTPR_9003_DEAD_FLAG", "htpr-9003-dead");
+  present(on, ["const everyone = true;"]);
+  const off = await foldOff("src/lib/audience.ts", CANDIDATES, "HTPR_9003_DEAD_FLAG", "htpr-9003-dead");
+  missing(off, ["HTPR_9003_DEAD_FLAG", "featureFlagCandidateUserIds"]);
+  present(off, ["const everyone = false;"]);
+});
+
+test("off fold of conditional flag keys keeps hooks unconditional and drops the ternary const", async () => {
+  const file = "src/app/unauthorized/page.tsx";
+  const second = await foldOff(file, HOOK_TERNARY, "HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG", "htpr-9819-board-link-auto-switch");
+  missing(second, ["HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG", "htpr-9819-board-link-auto-switch"]);
+  assert.match(second, /const autoSwitched = \(useFlag\(HTPR_7339_AGENT_PULSE_DOT_FLAG\) && ticketRoute\) &&/);
+  const first = await foldOff(file, HOOK_TERNARY, "HTPR_7339_AGENT_PULSE_DOT_FLAG", "htpr-7339-agent-pulse-dot");
+  missing(first, ["HTPR_7339_AGENT_PULSE_DOT_FLAG", "htpr-7339-agent-pulse-dot"]);
+  assert.match(first, /const autoSwitched = \(useFlag\(HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG\) && !ticketRoute\) &&/);
+  const auth = "src/lib/auth/ticketAccountSwitch.ts";
+  const board = await foldOff(auth, AWAITED_TERNARY, "HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG", "htpr-9819-board-link-auto-switch");
+  missing(board, ["HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG", "const flag ="]);
+  present(board, ['!(target.kind === "board") && await isFeatureEnabled(HTPR_7339_AGENT_PULSE_DOT_FLAG, currentUserId)']);
+  const account = await foldOff(auth, AWAITED_TERNARY, "HTPR_7339_AGENT_PULSE_DOT_FLAG", "htpr-7339-agent-pulse-dot");
+  missing(account, ["HTPR_7339_AGENT_PULSE_DOT_FLAG", "const flag ="]);
+  present(account, ['(target.kind === "board") && await isFeatureEnabled(HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG, currentUserId)']);
+});
+
+test("on and off folds of the same flag disagree", async () => {
+  const on = await fold("src/components/Panel.tsx", OFF_PANEL, "HTPR_9000_DEAD_FLAG", "htpr-9000-dead");
+  present(on, ['const label = "new";', "<NewPanel />"]);
+  const off = await foldOff("src/components/Panel.tsx", OFF_PANEL, "HTPR_9000_DEAD_FLAG", "htpr-9000-dead");
+  assert.notEqual(on, off);
+});

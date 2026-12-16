@@ -47,5 +47,57 @@ export async function lookupBoardForGithubRepository(repository: {
   );
   if (!mapping) return null;
 
+  if (mapping.provenance === "installed" && mapping.repositoryId !== null && mapping.fullName !== fullName && typeof prisma.boardGithubRepository.updateMany === "function") {
+    try {
+      await prisma.boardGithubRepository.updateMany({ where: { projectId: boardId, repositoryId: mapping.repositoryId, provenance: "installed", revokedAt: null }, data: { fullName } });
+      return { boardId, mapping: { ...mapping, fullName } };
+    } catch (error) { console.warn("[GitHub webhook] Could not update renamed repository mapping.", { boardId, repositoryId: mapping.repositoryId, error }); }
+  }
+
   return { boardId, mapping };
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+
+export async function handleGithubLifecycleWebhook(
+  event: "installation" | "installation_repositories" | "repository",
+  payload: Record<string, unknown>,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const action = typeof payload.action === "string" ? payload.action : null;
+  if (event === "installation" || event === "installation_repositories") {
+    const installationId = isRecord(payload.installation) ? githubRepositoryId(payload.installation.id) : null;
+    if (!installationId || !action) return { status: 400, body: { success: false, error: `Invalid ${event.replace("_", " ")} payload` } };
+    if (action !== (event === "installation" ? "deleted" : "removed")) return { status: 200, body: { success: true, ignored: `Unsupported action: ${action}` } };
+    const revokedAt = new Date();
+    if (event === "installation") {
+      const result = await prisma.$transaction(async (tx) => ({
+        revokedInstallations: (await tx.githubInstallation.updateMany({ where: { id: installationId, revokedAt: null }, data: { revokedAt } })).count,
+        revokedRepositories: (await tx.boardGithubRepository.updateMany({ where: { installationId, provenance: "installed", revokedAt: null }, data: { revokedAt } })).count,
+      }));
+      return { status: 200, body: { success: true, installationId, ...result } };
+    }
+    if (!Array.isArray(payload.repositories_removed)) return { status: 400, body: { success: false, error: "Invalid installation repositories payload" } };
+    const ids = [...new Set(payload.repositories_removed.map((r) => (isRecord(r) ? githubRepositoryId(r.id) : null)).filter((id): id is string => id !== null))];
+    const removed = ids.length ? (await prisma.boardGithubRepository.updateMany({ where: { installationId, provenance: "installed", revokedAt: null, repositoryId: { in: ids } }, data: { revokedAt } })).count : 0;
+    return { status: 200, body: { success: true, installationId, removed } };
+  }
+  if (!isRecord(payload.repository) || !action) return { status: 400, body: { success: false, error: "Invalid repository payload" } };
+  if (action !== "renamed" && action !== "transferred") return { status: 200, body: { success: true, ignored: `Unsupported action: ${action}` } };
+  const repositoryId = githubRepositoryId(payload.repository.id);
+  const fullName = typeof payload.repository.full_name === "string" ? payload.repository.full_name.toLowerCase() : "";
+  if (!repositoryId || !/^[a-z0-9_.-]+\/[a-z0-9_.-]+$/.test(fullName)) return { status: 400, body: { success: false, error: "Invalid repository payload" } };
+  if (payload.repository.fork === true) return { status: 200, body: { success: true, ignored: "Fork repository ignored" } };
+  const [owner, repository] = fullName.split("/");
+  let updatedRepositories = 0;
+  try { updatedRepositories = (await prisma.boardGithubRepository.updateMany({ where: { repositoryId, provenance: "installed", revokedAt: null, fullName: { not: fullName } }, data: { fullName } })).count; }
+  catch (error) { console.warn("[GitHub webhook] Could not sync renamed repository mapping.", { repositoryId, error }); }
+  let updatedPullRequests = 0;
+  const pullRequests = await prisma.taskPullRequest.findMany({ where: { githubRepositoryId: repositoryId, OR: [{ repositoryOwner: { not: owner } }, { repositoryName: { not: repository } }] }, select: { id: true, number: true } });
+  for (const pr of pullRequests) {
+    try {
+      await prisma.taskPullRequest.update({ where: { id: pr.id }, data: { repositoryOwner: owner, repositoryName: repository, url: `https://github.com/${owner}/${repository}/pull/${pr.number}` } });
+      updatedPullRequests += 1;
+    } catch (error) { console.warn("[GitHub webhook] Could not sync renamed pull request link.", { pullRequestId: pr.id, error }); }
+  }
+  return { status: 200, body: { success: true, repositoryId, updatedRepositories, updatedPullRequests } };
 }
