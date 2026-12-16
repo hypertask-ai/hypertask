@@ -72,7 +72,17 @@ const resetSavedHaikuChoicesOnce = cache(async (userId: number): Promise<Htpr703
 });
 
 export const ensureHtpr7038ModelReset = cache(async (userId: number): Promise<Htpr7038ModelResetResult> => {
+  if (prisma.htpr9019ModelChoiceAutoDone?.findUnique && prisma.htpr7038ModelChoiceResetDone?.findUnique) {
+    try {
+      const [autoDone, resetDone] = await Promise.all([
+        prisma.htpr9019ModelChoiceAutoDone.findUnique({ where: { userId }, select: { userId: true } }),
+        prisma.htpr7038ModelChoiceResetDone.findUnique({ where: { userId }, select: { userId: true } }),
+      ]);
+      if (autoDone && resetDone) return "done";
+    } catch {}
+  }
   const switched = await ensureHtpr9019ModelChoiceAuto(userId);
   if (switched === "failed") return "failed";
-  return resetSavedHaikuChoicesOnce(userId);
+  const reset = await resetSavedHaikuChoicesOnce(userId);
+  return switched === "switched" ? "reset" : reset;
 });
