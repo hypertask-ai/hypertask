@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { JSDOM } = require("jsdom");
 const { loadModule: load } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 async function seed({ sample = false } = {}) {
   const tasks = [];
@@ -30,7 +31,7 @@ async function seed({ sample = false } = {}) {
     "../tasks/createTaskCore": { createProvisionedTaskCore: async (options) => { tasks.push(options); return { task: { id: 71 } }; } },
     "../assignees/assign": { __esModule: true, default: async (...args) => assignments.push(args) },
     "@/lib/stripeCustomerName": { stripeCustomerName() {} },
-    "@/lib/flags": { isFeatureEnabled: async () => false },
+    "@/lib/flags": stubFlags({ "htpr-10418-starter-cards": false }),
     "@/lib/flags/definitions/htpr-10418-starter-cards": { HTPR_10418_STARTER_CARDS_FLAG: "htpr-10418-starter-cards" },
   });
   await createOnboardingSampleBoardProject({ exist_user: { id: 2343 }, boardTitle: "MyBoard", Team: { id: "team", title: "MyTeam" }, googleAccount: { id: "google" } });

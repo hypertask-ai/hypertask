@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const FLAG = "htpr-10418-starter-cards";
 const STARTER_CARD_ONE = {
@@ -57,7 +58,7 @@ function onboardingHarness({ twoCardStarter, sample }) {
     },
     "../assignees/assign": { __esModule: true, default: async (...args) => assignments.push(args) },
     "@/lib/stripeCustomerName": { stripeCustomerName() {} },
-    "@/lib/flags": { isFeatureEnabled: async (key, userId) => { assert.equal(key, FLAG); assert.equal(userId, 2343); return twoCardStarter; } },
+    "@/lib/flags": stubFlags({ [FLAG]: (key, userId) => { assert.equal(key, FLAG); assert.equal(userId, 2343); return twoCardStarter; } }),
     "@/lib/flags/definitions/htpr-10418-starter-cards": { HTPR_10418_STARTER_CARDS_FLAG: FLAG },
   });
   return {
@@ -74,13 +75,13 @@ function onboardingHarness({ twoCardStarter, sample }) {
   };
 }
 
-test("flag definition ships as an Owner + QA small improvement", () => {
+test("flag definition ships as an Everyone small improvement", () => {
   const definitions = loadModule("src/lib/flags/definitions/htpr-10418-starter-cards.ts");
   const definition = definitions.default;
   assert.equal(definitions.HTPR_10418_STARTER_CARDS_FLAG, FLAG);
   assert.equal(definition.key, FLAG);
   assert.equal(definition.kind, "improvement");
-  assert.equal(definition.defaultMode, "OWNER_AND_QA");
+  assert.equal(definition.defaultMode, "EVERYONE");
   assert.equal(definition.shippedOn, "2026-12-16");
   assert.equal(definition.releaseRisk.risk, "small");
   assert.match(definition.releaseRisk.reason, /Off keeps the existing Connect your AI to Hypertask card unchanged/);

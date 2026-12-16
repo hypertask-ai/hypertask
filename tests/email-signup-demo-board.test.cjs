@@ -85,7 +85,7 @@ function makeHarness({ guestBoard = true, existing = false, memberships = 0, fla
     },
     featureFlag: { findUnique: async ({ where }) => {
       calls.flags.push(where.key)
-      if (where.key === 'htpr-10418-starter-cards') return null
+      if (where.key === 'htpr-10418-starter-cards') return { mode: 'OFF' }
       return flagMode === null ? null : { mode: flagMode }
     } },
   }
@@ -94,6 +94,7 @@ function makeHarness({ guestBoard = true, existing = false, memberships = 0, fla
     '@/lib/auth/getSessionUser': {},
     '@/lib/agentRuns/model': {},
     '@/lib/flags/keys': loadFlags('src/lib/flags/keys.ts'),
+    '@/lib/flags/definitions/htpr-10418-starter-cards': loadFlags('src/lib/flags/definitions/htpr-10418-starter-cards.ts'),
     '@/lib/auth/session': {
       SESSION_COOKIE: 'ht_session', SESSION_TTL_SECONDS: 3600,
       verifySession: (token) => token === 'guest-session' ? { id: guestId } : null,
