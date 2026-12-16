@@ -4,11 +4,7 @@ import prisma from "@/lib/prisma";
 import { IFCMReqBody } from "@/models/model";
 import { sendDataNewCommentFCM } from "../../FCM";
 import checkReminderAndCreateNotification from "./check-reminder_create-notification";
-import { sendEmailNotification } from "../sendNotification";
-import { shouldNotify } from "../shouldNotify";
 import { format, isValid } from "date-fns";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9865_QUIET_AGENT_MOVES_FLAG } from "@/lib/flags/definitions/htpr-9865-quiet-agent-moves";
 interface ICreateNotification {
   taskId: number;
   projectId: number;
@@ -16,14 +12,6 @@ interface ICreateNotification {
   userId: number;
   type: NotificationType;
   fromAgentId?: string | null;
-}
-
-interface ITaskMoveEmailBody {
-  senderName: string;
-  newSectionTitle: string;
-  taskLink: string;
-  emailTo: string;
-  taskTitle: string;
 }
 
 const sendNotificationForTask = async (
@@ -72,18 +60,9 @@ async function notifyUsers(
   fromAgentId: string | null | undefined,
   type: NotificationType,
 ) {
-  if (type === "TaskMoved") {
-    const recipients = [];
-    for (const userId of userIds) {
-      if (!await isFeatureEnabled(HTPR_9865_QUIET_AGENT_MOVES_FLAG, userId)) {
-        recipients.push(userId);
-      }
-    }
-    userIds = recipients;
-    if (userIds.length === 0) return true;
-  }
+  if (type === "TaskMoved") return true;
 
-  if (fromAgentId && (type === "TaskMoved" || type === "TaskUpdateDescription")) return true;
+  if (fromAgentId && type === "TaskUpdateDescription") return true;
 
   const spamming = await avoidSpamNotification(userIds, task.id);
   const bouncing = !spamming && (await isBounceBackNotification(task, type));
@@ -105,32 +84,8 @@ async function notifyUsers(
     });
 
     let body: IFCMReqBody;
-    let emailBody: ITaskMoveEmailBody | undefined;
 
     switch (type) {
-      case "TaskMoved": {
-        emailBody = {
-          senderName: notificationCreated?.fromUser?.displayName ?? "",
-          newSectionTitle: task?.section ?? "",
-          taskLink:
-            process.env.NEXT_PUBLIC_BASEURL +
-            "/" +
-            `detail/project-${task?.projectId}/${task?.uniqueIndex}`,
-          emailTo: notificationCreated?.user?.email ?? "",
-          taskTitle: task?.title ?? "",
-        };
-        body = {
-          type: "taskMoved",
-          notificationTitle: `${notificationCreated.fromUser?.displayName} moved a task `,
-          notificationBody: `"${task?.title}" moved to "${task?.section}"`,
-          devices,
-          payload: notificationCreated,
-          taskId: task.id,
-          taskTitle: task?.title ?? "",
-          afterAppDomain: `detail/project-${task?.projectId}/${task?.uniqueIndex}`,
-        };
-        break;
-      }
       case "TaskArchived": {
         const archivebody = task?.status === "Archive" ? "archived" : "unarchived";
         body = {
@@ -186,11 +141,7 @@ async function notifyUsers(
 
     await emailAndDeviceNotification(
       spamming || bouncing,
-      notificationCreated,
-      task,
-      userId,
       body,
-      emailBody,
     );
   }
   return true;
@@ -198,27 +149,9 @@ async function notifyUsers(
 
 async function emailAndDeviceNotification(
   spamming: boolean,
-  notificationCreated: any,
-  task: any,
-  userId: number,
   fcmBody: IFCMReqBody,
-  emailBody?: ITaskMoveEmailBody,
 ) {
   if (spamming) return;
-  if (
-    emailBody &&
-    await shouldNotify(userId, "TaskMoved", "email")
-  ) {
-    sendEmailNotification("TaskMove", {
-      sender: emailBody.senderName,
-      recipient: emailBody.emailTo,
-      title: emailBody.taskTitle,
-      link: emailBody.taskLink,
-      section: emailBody.newSectionTitle,
-      userId,
-      taskId: task?.id,
-    });
-  }
   sendDataNewCommentFCM(fcmBody);
 }
 

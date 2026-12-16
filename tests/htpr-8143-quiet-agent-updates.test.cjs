@@ -16,7 +16,6 @@ function loadDispatch() {
       subscribedDevices: { findMany: async () => [] },
     } },
     "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-      if (key === "htpr-9865-quiet-agent-moves") return false;
       flagReads.push({ key, userId });
       return true;
     } },
@@ -42,15 +41,15 @@ for (const type of ["TaskMoved", "TaskUpdateDescription"]) {
     assert.deepEqual(emails, []);
     assert.deepEqual(flagReads, []);
   });
-
-  test(`human ${type}: unchanged delivery without a flag read`, async () => {
-    const { dispatch, notifications, pushes, flagReads } = loadDispatch();
-    assert.equal(await dispatch(6, type, 99, 7049), true);
-    assert.deepEqual(notifications.map(({ userId, fromAgentId, type }) => [userId, fromAgentId, type]), [[985, undefined, type], [4037, undefined, type]]);
-    assert.equal(pushes.length, 2);
-    assert.deepEqual(flagReads, []);
-  });
 }
+
+test("human TaskUpdateDescription: unchanged delivery without a flag read", async () => {
+  const { dispatch, notifications, pushes, flagReads } = loadDispatch();
+  assert.equal(await dispatch(6, "TaskUpdateDescription", 99, 7049), true);
+  assert.deepEqual(notifications.map(({ userId, fromAgentId, type }) => [userId, fromAgentId, type]), [[985, undefined, "TaskUpdateDescription"], [4037, undefined, "TaskUpdateDescription"]]);
+  assert.equal(pushes.length, 2);
+  assert.deepEqual(flagReads, []);
+});
 
 for (const type of ["TaskArchived", "TaskDueDate"]) {
   test(`agent ${type}: unaffected by quiet moves and description edits`, async () => {
