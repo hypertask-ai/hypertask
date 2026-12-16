@@ -1,7 +1,7 @@
 
 import prisma from "@/lib/prisma";
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
-import { updateProjectStatus } from "./boardQuota";
+import { isDeletedBoardError, updateProjectStatus } from "./boardQuota";
 import getFirst from "./getFirst";
 import isProjectAdmin from "./isProjectAdmin";
 
@@ -30,65 +30,43 @@ const archiveProject = async(projectId:number, userId:number) =>{
       }
 
 
-    if (project.status === "Normal") {
-    console.log ("--------------------------- Arhciving all the notifications ---------------------")
-    await prisma.notification.updateMany({
-        where:{
-            projectId:projectId
-        },
-        data:{
-            status:"Archive"
-        }
-    })
-    console.log ("================= notifications Archived. =================")
-    }
-
-
-    console.log ("--------------------------- Arhciving THE ACTUAL PROJECT ---------------------")
+      if (project.status === "Deleted") {
+        return { status: 400, json: { message: "Deleted boards cannot be archived or restored." } };
+      }
 
     if (project.status==="Normal"){
-      await prisma.task.updateMany({
-        where: { projectId: project.id, status: "Normal" },
-        data: { status: "Archive" },
-      });
-      const updated_project = await prisma.project.update({
-          where:{
-              id:project.id
-          },
-          data:{
-              status:"Archive"
-          }
-      })
+      await updateProjectStatus(project.id, "Archive", {
+        actorUserId: userId,
+        entryPoint: "projects.archiveProject.archive",
+      }, { archiveNotifications: true, omitSelect: true });
       await prisma.favorites.deleteMany({
         where:{
           projectId: project.id,
         }
       })
       const firstProject = await getFirst(userId, { withTasks: true })
-      console.log("🚀 ~ file: archiveProject.ts:55 ~ archiveProject ~ updated_project:", updated_project)
       return ({
         status:200,
         json:{message:"Success", firstProject: firstProject.json}
       })
-      
+
     }
     else{
-      const updated_project = await updateProjectStatus(project.id, "Normal", {
+      await updateProjectStatus(project.id, "Normal", {
         actorUserId: userId,
         entryPoint: "projects.archiveProject.restore",
-      });
-      await prisma.notification.updateMany({ where: { projectId }, data: { status: "Archive" } });
-    console.log("🚀 ~ file: archiveProject.ts:55 ~ archiveProject ~ updated_project:", updated_project)
-  
+      }, { archiveNotifications: true });
     }
 
-    
       return ({
         status:200,
         json:{message:"Success"}
       })
 
     } catch (error) {
+      if (isDeletedBoardError(error)) {
+        return { status: 400, json: { message: error.message } };
+      }
       if (isPlanLimitReachedError(error)) {
         const refusal = planLimitResponse(error);
         return { status: refusal.status, json: refusal.body };
