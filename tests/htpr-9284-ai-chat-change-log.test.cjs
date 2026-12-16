@@ -122,7 +122,14 @@ test("the team owner gets strictly team-scoped parsed entries with people names"
     ],
   });
   assert.deepEqual(state.logCalls, [{
-    where: { type: "Team", status: "Normal", log: { contains: '"event":"ai_team_setting"' } },
+    where: {
+      type: "Team",
+      status: "Normal",
+      AND: [
+        { log: { contains: '"event":"ai_team_setting"' } },
+        { log: { contains: '"teamId":"team-1"' } },
+      ],
+    },
     orderBy: { createdAt: "desc" },
     take: 100,
     select: { id: true, log: true, createdAt: true },

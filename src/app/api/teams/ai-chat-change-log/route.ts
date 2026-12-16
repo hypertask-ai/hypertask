@@ -51,7 +51,14 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Only the team owner can read this log" }, { status: 403, headers: NO_STORE });
   }
   const rows = await prisma.logs.findMany({
-    where: { type: LogType.Team, status: Status.Normal, log: { contains: '"event":"ai_team_setting"' } },
+    where: {
+      type: LogType.Team,
+      status: Status.Normal,
+      AND: [
+        { log: { contains: '"event":"ai_team_setting"' } },
+        { log: { contains: `"teamId":${JSON.stringify(teamId)}` } },
+      ],
+    },
     orderBy: { createdAt: "desc" },
     take: 100,
     select: { id: true, log: true, createdAt: true },
