@@ -1,6 +1,8 @@
-import { useContext, useEffect, useLayoutEffect, useRef } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
+import { HTPR_8043_ANSWER_BUTTONS_FLAG } from "@/lib/flags/definitions/htpr-8043-answer-buttons";
+import { extractQuestionAnswerChoices } from "@/lib/ai/questionAnswerChoices";
 import { signalAiChip } from "@/lib/ai/chipEvents";
 import { composeIntroTaskId } from "@/lib/ai/composeIntroTaskId";
 import { MessageItem } from "./MessageItem";
@@ -39,7 +41,9 @@ export const MessageList: React.FC<MessageListProps> = ({ sidebarKey, active = t
   const scrollKey = navigationScrollKey ?? sidebarKey ?? currentSession?.id ?? "";
   const messages = currentSession?.messages ?? [];
   const lastMessage = messages[messages.length - 1];
+  const [answeredMessageId, setAnsweredMessageId] = useState<string | null>(null);
   const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
+  const answerButtonsEnabled = useFlag(HTPR_8043_ANSWER_BUTTONS_FLAG);
   const isMbl = useContext(MobileViewContext);
   const actionChipsEnabled = useFlag(HTPR_7979_ACTION_CHIPS_FLAG);
   const originalNoteState = useRecoilValue(composeTaskOriginalNoteAtom);
@@ -55,6 +59,11 @@ export const MessageList: React.FC<MessageListProps> = ({ sidebarKey, active = t
   const chipEventsEnabled = useFlag(HTPR_7978_AI_CHIP_EVENTS_FLAG);
   let chipSignal: typeof signalAiChip | undefined;
   if (chipEventsEnabled) chipSignal = signalAiChip;
+  const latestAssistantMessage = lastMessage?.role === "assistant" && lastMessage.isDelivered && !isTyping && lastMessage.id !== answeredMessageId ? lastMessage : null;
+  const latestAssistantMessageId = latestAssistantMessage?.id ?? "";
+  let answerChoices: string[] = [];
+  if (answerButtonsEnabled && latestAssistantMessage) answerChoices = extractQuestionAnswerChoices(latestAssistantMessage.content ?? "", !latestAssistantMessage.isDelivered || isTyping);
+  const answerChoicesKey = answerChoices.join("\n");
   const pendingFollowupState = useRecoilValue(composeTaskSkillFollowupAtom);
   let pendingFollowup: typeof pendingFollowupState = null;
   pendingFollowup = pendingFollowupState;
@@ -95,6 +104,11 @@ export const MessageList: React.FC<MessageListProps> = ({ sidebarKey, active = t
     chipSignal({ kind: "shown", surface: "new-ticket-questions", chipType, chips: newTicketQuestions, taskId: newTicketId ?? null });
     return () => chipSignal({ kind: "dismiss", surface: "new-ticket-questions" });
   }, [chipSignal, active, hidden, showTicketQuestions, newTicketId, newTicketQuestionsKey, chipType]);
+  useEffect(() => {
+    if (!chipSignal || !active || hidden || !latestAssistantMessageId || !answerChoicesKey) return;
+    chipSignal({ kind: "shown", surface: "answer-choices", chipType: "answer-choice", chips: answerChoices, taskId: newTicketId ?? null });
+    return () => chipSignal({ kind: "dismiss", surface: "answer-choices" });
+  }, [chipSignal, active, hidden, latestAssistantMessageId, answerChoicesKey, newTicketId]);
 
   useLayoutEffect(() => {
     registerMessageListRef(messageListRef.current);
@@ -156,6 +170,24 @@ export const MessageList: React.FC<MessageListProps> = ({ sidebarKey, active = t
             editMessage={editMessage}
           />
         ))}
+        {answerButtonsEnabled && latestAssistantMessage && answerChoices.length > 0 && (
+          <div className="flex flex-col gap-2 px-2" data-answer-choices>
+            {answerChoices.map((choice, index) => (
+              <button
+                key={`${index}-${choice}`}
+                type="button"
+                className="bg-kanban-active-cardbg hover:bg-hover-active rounded-[4px] p-2 text-meta text-left w-full"
+                onClick={() => {
+                  chipSignal?.({ kind: "clicked", text: choice, index, chipType: "answer-choice" });
+                  setAnsweredMessageId(latestAssistantMessage.id);
+                  void handleSendMessage(choice);
+                }}
+              >
+                {choice}
+              </button>
+            ))}
+          </div>
+        )}
         {(waitingForSkillFollowup || (showTicketQuestions && ticketQuestions.isLoading)) && (
           <div className="flex justify-start px-2 py-1">
             <TypingIndicator />
