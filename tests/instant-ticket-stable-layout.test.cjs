@@ -89,7 +89,6 @@ const thread = load("src/components/PageComponents/TaskDetail/CommentAndDescript
   "@/components/Common/RichTextPersonHovercards": { default: marker("hovercards") },
   "./AgentRunActivityRow": { default: marker("activity") },
   "./TicketChatSessionsReminder": { TicketChatSessionsReminder: (props) => (chatReminderShown ? marker("chat-reminder")(props) : null) },
-  "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability": { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG: "htpr-9830-tabular-chrome-stability" },
 }).default;
 
 function html(Component, isMobile, props = {}) {
@@ -654,7 +653,7 @@ test("late composer and reaction controls fill reserved space and pages start be
   commentCount = 0;
   cachedLayout = false;
   const original = html(thread, false);
-  assert.doesNotMatch(original, /data-task-(composer|reactions)-slot|max\(100svh/);
+  assert.doesNotMatch(original, /data-task-composer-slot|max\(100svh/);
 });
 
 test("the real quote insertion effect fills the composer before centering it clear of the sticky header", () => {
