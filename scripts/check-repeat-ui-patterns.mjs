@@ -10,27 +10,64 @@ const RULE_ID = "repeat-ui/patterns";
 const paddingMessage = "Remove p-0 when using directional padding; Bootstrap .p-0 !important overrides it";
 const thumbMessage = "Add left-0 to absolute switch thumbs inside <button> so centered button text-align does not shift the thumb";
 
-function classTokens(node, seen = new WeakSet(), tokens = []) {
-  if (!node || typeof node !== "object" || seen.has(node)) return tokens;
-  seen.add(node);
-  if (node.type === "Literal" && typeof node.value === "string") {
-    tokens.push(...node.value.split(/\s+/).filter(Boolean));
-    return tokens;
-  }
-  if (node.type === "TemplateElement") {
-    tokens.push(...String(node.value.cooked ?? node.value.raw).split(/\s+/).filter(Boolean));
-    return tokens;
-  }
-  if (node.type === "JSXElement" || node.type === "JSXFragment") return tokens;
-  for (const [key, child] of Object.entries(node)) {
-    if (["parent", "loc", "range", "tokens", "comments"].includes(key)) continue;
-    if (Array.isArray(child)) {
-      for (const item of child) classTokens(item, seen, tokens);
-    } else {
-      classTokens(child, seen, tokens);
+const splitTokens = (value) => String(value).split(/\s+/).filter(Boolean);
+const combineSets = (left, right) => left.flatMap((a) => right.map((b) => [...a, ...b]));
+
+function nodeClassSets(node) {
+  if (!node || typeof node !== "object") return [[]];
+  switch (node.type) {
+    case "Literal":
+      return [typeof node.value === "string" ? splitTokens(node.value) : []];
+    case "TemplateLiteral":
+      return node.quasis.reduce(
+        (sets, quasi, index) => {
+          const withQuasi = combineSets(sets, [splitTokens(quasi.value.cooked ?? quasi.value.raw)]);
+          const expression = node.expressions[index];
+          return expression ? combineSets(withQuasi, nodeClassSets(expression)) : withQuasi;
+        },
+        [[]],
+      );
+    case "ConditionalExpression":
+      return [...nodeClassSets(node.consequent), ...nodeClassSets(node.alternate)];
+    case "LogicalExpression": {
+      const left = nodeClassSets(node.left);
+      const right = nodeClassSets(node.right);
+      if (node.operator === "&&") return [...combineSets(left, right), ...left];
+      if (node.operator === "||") return [...left, ...right];
+      if (node.operator === "??") return [...left, ...right];
+      return combineSets(left, right);
     }
+    case "BinaryExpression":
+      return node.operator === "+"
+        ? combineSets(nodeClassSets(node.left), nodeClassSets(node.right))
+        : [[]];
+    case "CallExpression":
+      return node.arguments.reduce((sets, argument) => combineSets(sets, nodeClassSets(argument)), [[]]);
+    case "ArrayExpression":
+      return node.elements.reduce((sets, element) => combineSets(sets, nodeClassSets(element)), [[]]);
+    case "JSXExpressionContainer":
+      return nodeClassSets(node.expression);
+    case "TSAsExpression":
+    case "TSNonNullExpression":
+    case "TSInstantiationExpression":
+    case "ParenthesizedExpression":
+      return nodeClassSets(node.expression);
+    default:
+      return [[]];
   }
-  return tokens;
+}
+
+function classSets(node) {
+  if (node?.type === "JSXExpressionContainer") return nodeClassSets(node.expression);
+  return nodeClassSets(node);
+}
+
+function hasPaddingConflict(tokens) {
+  return tokens.includes("p-0") && tokens.some(isDirectionalPadding);
+}
+
+function hasSwitchThumbConflict(tokens) {
+  return tokens.some(isAbsolute) && tokens.some(isTranslateX) && !tokens.some(isLeftAnchor);
 }
 
 const baseToken = (token) => token.slice(token.lastIndexOf(":") + 1);
@@ -81,8 +118,7 @@ const rule = {
     return {
       JSXAttribute(node) {
         if (node.name?.name !== "className") return;
-        const tokens = classTokens(node.value);
-        if (tokens.includes("p-0") && tokens.some(isDirectionalPadding)) {
+        if (classSets(node.value).some(hasPaddingConflict)) {
           context.report({ node, messageId: "paddingConflict" });
         }
       },
@@ -90,8 +126,7 @@ const rule = {
         if (!insideSwitchButton(node)) return;
         const attribute = classNameAttribute(node.openingElement);
         if (!attribute) return;
-        const tokens = classTokens(attribute.value);
-        if (tokens.some(isAbsolute) && tokens.some(isTranslateX) && !tokens.some(isLeftAnchor)) {
+        if (classSets(attribute.value).some(hasSwitchThumbConflict)) {
           context.report({ node: attribute, messageId: "switchThumb" });
         }
       },

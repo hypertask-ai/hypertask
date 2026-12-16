@@ -45,6 +45,22 @@ test("HTPR-10409: left-[...] anchors pass and non-button switches are out of sco
   assert.deepEqual(repeatUiFindings(divSwitch, "src/components/Probe.tsx"), []);
 });
 
+test("HTPR-9610: mutually exclusive padding branches do not conflict", async () => {
+  const { repeatUiFindings } = await load();
+  const responsive = `<input className={isMobile ? "px-4 py-0" : "p-0"} />`;
+  assert.deepEqual(repeatUiFindings(responsive, "src/components/Probe.tsx"), []);
+});
+
+test("HTPR-9610: conditional padding inside template and cn still flags real conflicts", async () => {
+  const { repeatUiFindings } = await load();
+  const templateConflict = `<div className={\`p-0 \${cond ? "px-4" : ""}\`} />`;
+  assert.equal(repeatUiFindings(templateConflict, "src/components/Probe.tsx").length, 1);
+  const cnConflict = `<div className={cn("p-0", cond ? "px-4" : "")} />`;
+  assert.equal(repeatUiFindings(cnConflict, "src/components/Probe.tsx").length, 1);
+  const staticConflict = `<div className="p-0 @md:pr-[10px]" />`;
+  assert.equal(repeatUiFindings(staticConflict, "src/components/Probe.tsx").length, 1);
+});
+
 test("the changed-files ratchet allows untouched legacy debt and fails a new violation", async () => {
   const { newRepeatUiFindings } = await load();
   const legacy = `<button role="switch"><span className="absolute top-[2px] translate-x-[16px]" /></button>`;
