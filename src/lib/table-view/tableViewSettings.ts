@@ -103,3 +103,162 @@ export const hideColumnOnView = (
   ...views,
   [viewId]: hideTableColumn(resolveTableColumns(views[viewId] ?? null), key),
 });
+
+export type StoredTableView = {
+  id: string;
+  table_sort_column: string | null;
+  table_sort_direction: string | null;
+  table_sort_stack: TableSortLevel[] | null;
+  table_columns: TableColumnSettings | null;
+};
+
+export type TableBoard = {
+  defaultViewId: string;
+  appliedViewId: string | null;
+  unsavedViewId: string | null;
+  views: StoredTableView[];
+};
+
+export type TableSettingsPersist = {
+  persistStack: boolean;
+  persistColumns: boolean;
+  table_sort_column: string | null;
+  table_sort_direction: string | null;
+  table_sort_stack: TableSortLevel[] | null;
+  table_columns: TableColumnSettings | null;
+};
+
+export const tableSettingsTargetIds = (input: {
+  viewId: string;
+  appliedViewId: string | null;
+  defaultViewId: string | null;
+  unsavedViewId: string | null;
+}): string[] => {
+  const ids = [input.viewId];
+  const draftCoversView = input.unsavedViewId != null
+    && input.unsavedViewId !== input.viewId
+    && (input.appliedViewId === input.viewId
+      || (input.appliedViewId == null && input.defaultViewId === input.viewId));
+  if (draftCoversView && input.unsavedViewId) ids.push(input.unsavedViewId);
+  return ids;
+};
+
+export const tableSettingsPatch = (settings: TableSettingsPersist): Partial<StoredTableView> => ({
+  ...(settings.persistStack ? {
+    table_sort_column: settings.table_sort_column,
+    table_sort_direction: settings.table_sort_direction,
+    table_sort_stack: settings.table_sort_stack,
+  } : {}),
+  ...(settings.persistColumns ? {
+    table_columns: settings.table_columns,
+  } : {}),
+});
+
+export const commitTableSettings = (
+  board: TableBoard,
+  viewId: string,
+  settings: TableSettingsPersist,
+): TableBoard => {
+  const ids = new Set(tableSettingsTargetIds({
+    viewId,
+    appliedViewId: board.appliedViewId,
+    defaultViewId: board.defaultViewId,
+    unsavedViewId: board.unsavedViewId,
+  }));
+  const patch = tableSettingsPatch(settings);
+  return {
+    ...board,
+    views: board.views.map((view) => ids.has(view.id) ? { ...view, ...patch } : view),
+  };
+};
+
+export const switchTableBoard = (board: TableBoard, nextViewId: string): TableBoard => ({
+  ...board,
+  appliedViewId: nextViewId === board.defaultViewId ? null : nextViewId,
+  unsavedViewId: null,
+  views: board.unsavedViewId
+    ? board.views.filter((view) => view.id !== board.unsavedViewId)
+    : board.views,
+});
+
+export const projectFromTableBoard = (board: TableBoard) => {
+  const view = (id: string | null) => board.views.find((item) => item.id === id) ?? null;
+  return {
+    project_view: {
+      default_view: view(board.defaultViewId),
+      user_project_views: [{
+        appliedView: board.appliedViewId ? view(board.appliedViewId) : null,
+        unsavedView: board.unsavedViewId ? view(board.unsavedViewId) : null,
+      }],
+    },
+  };
+};
+
+const TRANSIENT_TAB_VIEW_PREFIX = "tab-unsaved:";
+const TABLE_SETTING_FIELDS = [
+  "table_sort_column",
+  "table_sort_direction",
+  "table_sort_stack",
+  "table_columns",
+] as const;
+
+const pickTableSettings = (source: Record<string, any>): Record<string, any> => {
+  const picked: Record<string, any> = {};
+  for (const field of TABLE_SETTING_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(source, field)) picked[field] = source[field];
+  }
+  return picked;
+};
+
+export const mergeTableViewSettingsResponse = (
+  currentProjectView: Record<string, any> | null | undefined,
+  serverProjectView: Record<string, any>,
+): Record<string, any> => {
+  const row = currentProjectView?.user_project_views?.[0];
+  const transientView = row?.unsavedView;
+  const transientId = typeof transientView?.id === "string" && transientView.id.startsWith(TRANSIENT_TAB_VIEW_PREFIX)
+    ? transientView.id
+    : typeof row?.unsavedViewId === "string" && row.unsavedViewId.startsWith(TRANSIENT_TAB_VIEW_PREFIX)
+      ? row.unsavedViewId
+      : null;
+  if (!currentProjectView || !row || !transientView || !transientId) return serverProjectView;
+
+  const baseViewId = transientId.slice(TRANSIENT_TAB_VIEW_PREFIX.length);
+  const serverRow = serverProjectView?.user_project_views?.[0];
+  const serverViews = [
+    ...(Array.isArray(serverProjectView?.allViews) ? serverProjectView.allViews : []),
+    serverProjectView?.default_view,
+    serverRow?.appliedView,
+    serverRow?.unsavedView,
+  ].filter((view): view is Record<string, any> => Boolean(view) && typeof view === "object");
+  const sourceView = serverViews.find((view) => view.id === baseViewId)
+    ?? (baseViewId === "default"
+      ? serverProjectView?.default_view
+        ?? serverViews.find((view) => view.id === serverProjectView?.default_view_id)
+      : undefined);
+  if (!sourceView) return currentProjectView;
+
+  const patch = pickTableSettings(sourceView);
+  const patched = (view: Record<string, any>) => ({ ...view, ...patch });
+  const currentViews = currentProjectView.user_project_views;
+  const mergedRow = {
+    ...row,
+    appliedView: row.appliedView?.id === sourceView.id ? patched(row.appliedView) : row.appliedView,
+    unsavedView: { ...transientView, ...patch },
+  };
+
+  return {
+    ...currentProjectView,
+    ...(Array.isArray(currentProjectView.allViews)
+      ? {
+          allViews: currentProjectView.allViews.map((view: Record<string, any>) =>
+            view.id === sourceView.id ? patched(view) : view,
+          ),
+        }
+      : {}),
+    ...(currentProjectView.default_view?.id === sourceView.id
+      ? { default_view: patched(currentProjectView.default_view) }
+      : {}),
+    user_project_views: [mergedRow, ...currentViews.slice(1)],
+  };
+};
