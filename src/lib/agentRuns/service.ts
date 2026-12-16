@@ -2,6 +2,7 @@ import { lockAgentMutationFence, lockTaskTeamScope } from "@/lib/mcp/tasks/agent
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { chatContentScopeWhere } from "@/lib/agents/chatContentScope";
+import { sharedTeamAgentChatRunWhere } from "@/lib/agents/teamChat";
 import crypto from "crypto";
 import {
   AgentRunActivityType,
@@ -115,7 +116,7 @@ export function browserMutationIsSameOrigin(request: NextRequest): boolean {
   return origin === requestOrigin.origin;
 }
 
-async function accessibleRunWhere(principal: AgentRunPrincipal, id: string, db: Pick<Prisma.TransactionClient, "project" | "task"> = prisma) {
+async function accessibleRunWhere(principal: AgentRunPrincipal, id: string, db: Pick<Prisma.TransactionClient, "project" | "task"> = prisma): Promise<Prisma.AgentRunWhereInput> {
   return {
     id,
     ...(principal.agentId
@@ -128,6 +129,11 @@ async function accessibleRunWhere(principal: AgentRunPrincipal, id: string, db: 
         }
       : { agent: { userId: principal.userId } }),
   };
+}
+
+async function findAccessibleRun<T>(principal: AgentRunPrincipal, id: string, db: Pick<Prisma.TransactionClient, "project" | "task">, find: (where: Prisma.AgentRunWhereInput) => Promise<T | null>) {
+  const shared = sharedTeamAgentChatRunWhere(principal, id);
+  return (await find(await accessibleRunWhere(principal, id, db))) ?? (shared ? find(shared) : null);
 }
 
 export async function createRuntimeAgentRun(
@@ -226,9 +232,8 @@ export async function readAgentRun(
   now = new Date(),
 ) {
   return prisma.$transaction(async (tx) => {
-    let run = await tx.agentRun.findFirst({
-      where: await accessibleRunWhere(principal, id, tx),
-    });
+    const findRun = (where: Prisma.AgentRunWhereInput) => tx.agentRun.findFirst({ where });
+    let run = await findAccessibleRun(principal, id, tx, findRun);
     if (!run) return null;
 
     const staleBefore = new Date(now.getTime() - AGENT_RUN_STALE_AFTER_MS);
@@ -244,9 +249,7 @@ export async function readAgentRun(
       if (stale.count === 1) {
         run = { ...run, status: "STALE" };
       } else {
-        run = await tx.agentRun.findFirst({
-          where: await accessibleRunWhere(principal, id, tx),
-        });
+        run = await findAccessibleRun(principal, id, tx, findRun);
         if (!run) return null;
       }
     }
@@ -270,8 +273,8 @@ export async function stopAgentRun(
   finalStatus: Extract<AgentRunStatus, "DONE" | "STOPPED"> = "STOPPED",
 ) {
   const result = await prisma.$transaction(async (tx) => {
-    const run = (await tx.agentRun.findFirst({
-      where: await accessibleRunWhere(principal, id, tx),
+    const findRun = (where: Prisma.AgentRunWhereInput) => tx.agentRun.findFirst({
+      where,
       include: {
         task: {
           select: {
@@ -282,7 +285,8 @@ export async function stopAgentRun(
           },
         },
       },
-    })) as RunWithContext | null;
+    });
+    const run = (await findAccessibleRun(principal, id, tx, findRun)) as RunWithContext | null;
     if (!run) return null;
     if (run.taskId != null) await lockTaskTeamScope(tx, run.taskId, principal.userId, principal.agentId, principal.teamScope);
     else if (principal.teamScope != null) {
@@ -306,9 +310,7 @@ export async function stopAgentRun(
       },
     });
     if (stopped.count === 0) {
-      const current = await tx.agentRun.findFirst({
-        where: await accessibleRunWhere(principal, id, tx),
-      });
+      const current = await findAccessibleRun(principal, id, tx, findRun);
       return current
         ? { run: serializeAgentRun(current), deliveryIds: [] as string[] }
         : null;
@@ -385,8 +387,8 @@ async function findActivityRun(
   principal: AgentRunPrincipal,
   id: string,
 ): Promise<ActivityRunWithContext | null> {
-  return prisma.agentRun.findFirst({
-    where: await accessibleRunWhere(principal, id),
+  const findRun = (where: Prisma.AgentRunWhereInput) => prisma.agentRun.findFirst({
+    where,
     include: {
       agent: {
         select: {
@@ -398,7 +400,8 @@ async function findActivityRun(
       task: { select: { id: true, userId: true, projectId: true } },
       chatSession: { select: { id: true, userId: true } },
     },
-  }) as Promise<ActivityRunWithContext | null>;
+  });
+  return findAccessibleRun(principal, id, prisma, findRun) as Promise<ActivityRunWithContext | null>;
 }
 
 function isUniqueConstraintError(error: unknown): boolean {
@@ -487,8 +490,8 @@ export async function listAgentRunActivities(
   principal: AgentRunPrincipal,
   id: string,
 ) {
-  const run = await prisma.agentRun.findFirst({
-    where: await accessibleRunWhere(principal, id),
+  const run = await findAccessibleRun(principal, id, prisma, (where) => prisma.agentRun.findFirst({
+    where,
     select: {
       task: { select: { projectId: true } },
       activities: {
@@ -496,7 +499,7 @@ export async function listAgentRunActivities(
         take: AGENT_RUN_ACTIVITY_LIST_LIMIT,
       },
     },
-  });
+  }));
   if (run?.task) recordAgentBoardScopeMiss(run.task.projectId, "read");
   return run?.activities.reverse().map(serializeAgentRunActivity) ?? null;
 }
