@@ -87,6 +87,7 @@ async function mountBoardRealtime(t, { stopStartupRefetches }) {
     "@/lib/realtime/client": {
       connectRealtimeClient: async () => client,
       releaseRealtimeClientIfIdle() {},
+      retainRealtimeChannel: require("./helpers/realtimeClientStub.cjs"),
       localRealtimeOptedIn: () => false,
     },
     "@/lib/realtime/shared": { BOARD_EVENT: "board:changed", boardChannel: (id) => `private-board-${id}` },
@@ -174,7 +175,7 @@ function mountMyTasksRealtime(t, stopStartupRefetches) {
       },
       useRef: (initial) => ({ current: initial }),
     },
-    "@/lib/realtime/client": { connectRealtimeClient: async () => client, releaseRealtimeClientIfIdle() {} },
+    "@/lib/realtime/client": { connectRealtimeClient: async () => client, releaseRealtimeClientIfIdle() {}, retainRealtimeChannel: require("./helpers/realtimeClientStub.cjs") },
     "@/lib/realtime/shared": { BOARD_EVENT: "board:changed", boardChannel: (id) => `private-project-${id}` },
   });
   return { cleanups, connection, useMyTasksRealtime, cleanupDom };

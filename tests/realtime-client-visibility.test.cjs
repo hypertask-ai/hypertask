@@ -871,7 +871,8 @@ test("visibility restores retained channels after watchdog eviction", () => {
   const documentTarget = fakeDocument("visible");
   const pageTarget = fakeEventTarget();
   const received = [];
-  retainRealtimeChannel(client, "private-user-6").bind("inbox:changed", () => received.push("event"));
+  const retained = retainRealtimeChannel(client, "private-user-6");
+  retained.bind("inbox:changed", () => received.push("event"));
   const stopWatchdog = installRealtimeSubscriptionWatchdog({ client, clearTimer: timers.clearTimer, setTimer: timers.setTimer });
   assert.equal(timers.pendingCount(), 0);
   const stopLifecycle = installRealtimeVisibilityLifecycle({
@@ -895,6 +896,7 @@ test("visibility restores retained channels after watchdog eviction", () => {
   assert.deepEqual(received, ["event"]);
   stopLifecycle();
   stopWatchdog();
+  retained.release();
 });
 
 test("shared channel unsubscribes only after its last subscriber releases", () => {
