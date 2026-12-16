@@ -15,6 +15,8 @@ import { useFlag } from "@/hooks/useFlag"
 import { HTPR_7978_AI_CHIP_EVENTS_FLAG } from "@/lib/flags/keys"
 import { useHydrated } from "@/hooks/General/useHydrated"
 import { HTPR_9031_CHIP_STARTERS_FLAG } from "@/lib/flags/definitions/htpr-9031-chip-starters"
+import { HTPR_10417_SIDEBAR_ONBOARDING_FLAG } from "@/lib/flags/definitions/htpr-10417-sidebar-onboarding"
+import { OnboardingSidebarGuide } from "./OnboardingSidebarGuide"
 
 type TaskSessionSummary = {
   id: string;
@@ -123,6 +125,7 @@ export const WelcomeScreen = () => {
   const taskId = isDetailPage ? inViewObject?.taskId : undefined;
   const chipEventsEnabled = useFlag(HTPR_7978_AI_CHIP_EVENTS_FLAG);
   const chipStartersEnabled = useFlag(HTPR_9031_CHIP_STARTERS_FLAG);
+  const sidebarOnboardingEnabled = useFlag(HTPR_10417_SIDEBAR_ONBOARDING_FLAG);
   const editTaskId = useRecoilValue(aiChatEditTaskIdAtom);
   const isEditMode = Boolean(taskId) && editTaskId === taskId;
   const taskSummaryAction = taskSummaryActionFor(taskId);
@@ -385,7 +388,7 @@ export const WelcomeScreen = () => {
       </div>
     )
 
-  return (
+  const boardWelcome = (
     <div className={chipStartersEnabled ? "flex flex-grow text-white-black flex-col items-start justify-end h-full px-3 pb-2" : "flex flex-grow text-white-black flex-col items-center justify-center h-full px-10 py-4"}>
       <div className={chipStartersEnabled ? "flex flex-col items-start gap-2 max-w-full" : "flex flex-col gap-2 w-full max-w-md"}>
         {suggestions.map((suggestion, index) => (
@@ -400,4 +403,17 @@ export const WelcomeScreen = () => {
       </div>
     </div>
   )
+
+  if (sidebarOnboardingEnabled && !isDemo && !isFullScreenChat && currentProject?.id && currentUser?.id)
+    return (
+      <OnboardingSidebarGuide
+        key={`${currentUser.id}:${currentProject.id}`}
+        projectId={currentProject.id}
+        userId={currentUser.id}
+        onSend={(prompt) => handleSendMessage(prompt)}
+        fallback={boardWelcome}
+      />
+    )
+
+  return boardWelcome
 }

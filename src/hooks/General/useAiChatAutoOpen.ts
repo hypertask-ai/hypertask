@@ -2,13 +2,15 @@
 
 import { useEffect, useRef } from "react";
 import { HTPR_7983_FREE_MODE_SIGNUP_FLAG } from "@/lib/flags/definitions/htpr-7983-free-mode-signup";
+import { HTPR_10417_SIDEBAR_ONBOARDING_FLAG } from "@/lib/flags/definitions/htpr-10417-sidebar-onboarding";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { aiChatAutoOpenPageAtom, aiChatAutoOpenSuppressedAtom, aiChatPinnedAtom, aiChatExplicitOpenAtAtom, aiChatEmbeddedTicketPathAtom, aiChatNewTicketPathAtom, currentUserAtom, currentProjectAtom, showAIChatInterfaceAtom } from "@/store";
 import { useFlag } from "@/hooks/useFlag";
 import { chatNavigationKey, readChatNavigationState, writeChatNavigationState } from "@/lib/aiChat/chatNavigationState";
 import { aiChatAutoOpenPage } from "@/lib/aiChat/autoOpenPreferences";
-import { guestAutoOpenAllowed, signedInBoardAutoOpenAllowed } from "@/lib/aiChat/guestAutoOpen";
+import { guestAutoOpenAllowed, sidebarOnboardingAutoOpenAllowed, signedInBoardAutoOpenAllowed } from "@/lib/aiChat/guestAutoOpen";
+import { useConnectAgentOverlay } from "@/hooks/useConnectAgentOverlay";
 import { useAiChatOpenPreferences, useSyncAiChatOpenPreferences } from "./useAiChatOpenPreferences";
 import { useKeepChatClosed } from "./useKeepChatClosed";
 
@@ -22,6 +24,7 @@ function pageChangedSinceLastVisit(previous: string | null, lastSaved: string | 
 
 export function useAiChatAutoOpen(mobile: boolean) {
   const guestAutoOpenEnabled = useFlag(HTPR_7983_FREE_MODE_SIGNUP_FLAG);
+  const sidebarOnboardingEnabled = useFlag(HTPR_10417_SIDEBAR_ONBOARDING_FLAG);
   useSyncAiChatOpenPreferences();
   const { enabled, ready, flagReady, values } = useAiChatOpenPreferences();
   const { keepChatClosed, ready: keepChatClosedReady } = useKeepChatClosed();
@@ -54,7 +57,9 @@ export function useAiChatAutoOpen(mobile: boolean) {
   const fullScreenReturnPage = useRef<string | null>(null);
   const manualOpen = !embeddedTicketPath && (search?.get("newTaskAi") === "1" || search?.get("welcome_ai") === "1" || search?.has("agentSidebar") === true);
   const guestAutoOpen = chatAutoOpenAllowed && guestAutoOpenEnabled && guestAutoOpenAllowed({ user, page, mobile });
-  const allowed = chatAutoOpenAllowed && (guestAutoOpen || signedInBoardAutoOpenAllowed({
+  const sidebarOnboardingEligible = sidebarOnboardingEnabled && sidebarOnboardingAutoOpenAllowed({ user, page, mobile });
+  const sidebarOnboarding = useConnectAgentOverlay(board?.id ?? 0, user?.id ?? 0, sidebarOnboardingEligible);
+  const allowed = chatAutoOpenAllowed && (guestAutoOpen || sidebarOnboarding.open || signedInBoardAutoOpenAllowed({
     manualChat: true, page, mobile, savedPreference: page ? values[page] : false, pinned,
   }));
 

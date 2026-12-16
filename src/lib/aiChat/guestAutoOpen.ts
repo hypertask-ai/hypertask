@@ -30,3 +30,16 @@ export function signedInBoardAutoOpenAllowed({
   if (manualChat || page === null) return false;
   return savedPreference || (pinned && !mobile);
 }
+
+export function sidebarOnboardingAutoOpenAllowed({
+  user,
+  page,
+  mobile,
+}: {
+  user: { id?: number | null; uid?: string | null } | null | undefined;
+  page: AiChatAutoOpenKey | null;
+  mobile: boolean;
+}): boolean {
+  if (mobile || page !== "aiChatOpenBoards" || !user?.id) return false;
+  return !isGuestUser(user);
+}
