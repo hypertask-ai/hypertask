@@ -566,6 +566,25 @@ test("a pick that covers most of the suite runs the whole suite", () => {
   }
 });
 
+test("a 30,000-character template literal does not overflow the stack", () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const { execFileSync } = require("node:child_process");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "select-long-literal-"));
+  try {
+    fs.mkdirSync(path.join(dir, "tests"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "tests/huge-template.test.cjs"), `const BLOB = \`${"x".repeat(30000)}\`;\n`);
+    const output = execFileSync(process.execPath, [
+      "--input-type=module",
+      "-e",
+      `import { reaches } from ${JSON.stringify(scriptUrl)}; const result = reaches("tests/huge-template.test.cjs", ["src/lib/example.ts"]); process.stdout.write(String(result !== null));`,
+    ], { cwd: dir, encoding: "utf8" });
+    assert.equal(output, "true");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("a test added by the same PR does not count as coverage", async () => {
   const selected = await select([
     "tests/select-tests.test.cjs",

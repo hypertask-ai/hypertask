@@ -48,7 +48,7 @@ const ALWAYS = [
 ];
 
 const EXTENSIONS = ["", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".json"];
-const LITERAL_RE = /"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g;
+const LITERAL_RE = /"((?:[^"\\\n]+|\\.)*)"|'((?:[^'\\\n]+|\\.)*)'|`((?:[^`\\]+|\\.)*)`/g;
 const JOIN_RE = /\b(?:path\.)?(?:join|resolve)\(/g;
 const STATIC_ARGUMENT = String.raw`\s*(?:["'\x60)]|(?:path\.)?(?:join|resolve)\(|process\.env\.FEATURE_FLAG_TYPESCRIPT_PATH\s*\))`;
 const DYNAMIC_RE = new RegExp(String.raw`\b(?:require|import)\((?!${STATIC_ARGUMENT})`);
