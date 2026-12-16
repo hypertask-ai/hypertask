@@ -15,7 +15,7 @@ import {
   groupRecentTasksByProject,
 } from "./recentTasksGrouping";
 
-const PROJECT_QUERY_CONCURRENCY = 6;
+const PROJECT_QUERY_CONCURRENCY = 12;
 const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
 const HOUR_IN_MILLISECONDS = 60 * 60 * 1000;
 
@@ -38,6 +38,8 @@ const emptyResult = () => ({
   tabs: ["All"],
 });
 
+const recentTaskUserSelect = { id: true, displayName: true, photoURL: true, email: true } satisfies Prisma.UserSelect;
+
 const recentTaskInclude = (userId: number) => ({
   project: {
     select: {
@@ -45,8 +47,8 @@ const recentTaskInclude = (userId: number) => ({
       title: true,
     },
   },
-  user: true,
-  description_: true,
+  user: { select: recentTaskUserSelect },
+  description_: { select: { content: true } },
   _count: {
     select: {
       comments: {
@@ -108,7 +110,7 @@ const getRecentTasks = async (
   dateRange: AllTasksDateRange = DEFAULT_ALL_TASKS_DATE_RANGE
 ) => {
   try {
-    const { json: projects } = await getAllMinimal(userId, "Calendar");
+    const { json: projects } = await getAllMinimal(userId, mode === "Calendar" ? "Calendar" : "IdsAndTitles");
     const projectIds = projects.map((item) => item.id);
     if (!projectIds || projectIds.length === 0) {
       return emptyResult();
@@ -133,7 +135,7 @@ const getRecentTasks = async (
               ],
             },
             include: {
-              user: true,
+              user: { select: recentTaskUserSelect },
               agent: { select: publicAgentSelect },
             },
           },

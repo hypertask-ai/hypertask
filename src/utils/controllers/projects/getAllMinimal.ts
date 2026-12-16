@@ -89,7 +89,7 @@ export const extraMinimalProjectWhere = (
 
 const getAllMinimal = async (
   userId: number,
-  mode?: "ExtraMinimal" | "Calendar",
+  mode?: "ExtraMinimal" | "Calendar" | "IdsAndTitles",
   includeCalendarLabels = true,
 ) => {
   try {
@@ -132,6 +132,16 @@ const getAllMinimal = async (
           },
         },
       });
+    } else if (mode === "IdsAndTitles") {
+      projects = await prisma.project.findMany({
+        where: extraMinimalProjectWhere(userId),
+        orderBy: { id: "asc" },
+        select: {
+          id: true,
+          title: true,
+        },
+      });
+      return { status: 200, json: projects };
     } else {
       projects = await prisma.project.findMany({
         relationLoadStrategy: "join",

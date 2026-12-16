@@ -53,9 +53,11 @@ export async function GET(request: NextRequest) {
       && !await isFeatureEnabled(HTPR_7663_SCOPED_AGENT_SKILLS_FLAG, userId).catch(() => false)) {
       throw new RefusalError({ status: 403, reason: "forbidden", message: "Account-global skills access denied" });
     }
-    if (projectId) await assertProjectAccess(userId, projectId, ctx.agentId, ctx.teamScope);
+    const accessPromise = projectId
+      ? assertProjectAccess(userId, projectId, ctx.agentId, ctx.teamScope)
+      : Promise.resolve();
 
-    const skills = await prisma.aI_Skill.findMany({
+    const skillsPromise = prisma.aI_Skill.findMany({
       where: {
         OR: [
           ...(ctx.teamScope != null ? [] : [{ userId, projectId: null }]),
@@ -68,6 +70,7 @@ export async function GET(request: NextRequest) {
       },
       orderBy: [{ name: "asc" }, { id: "asc" }],
     });
+    const [, skills] = await Promise.all([accessPromise, skillsPromise]);
     return NextResponse.json({ success: true, skills: skills.map(skill => ({ ...skill, status: skill.enabled ? "enabled" : "disabled" })), total: skills.length });
   } catch (error) {
     const refusal = refusalOf(error);
