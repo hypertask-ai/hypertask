@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { readFileSync, rmSync, writeFileSync } = require("node:fs");
+const { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
+const { tmpdir } = require("node:os");
 const { join, resolve } = require("node:path");
 const { spawnSync } = require("node:child_process");
 
@@ -112,28 +113,24 @@ test("TypeScript suppression comments are forbidden only in the four clean core 
   }]);
 });
 
-test("the probe file stays outside the TypeScript program", () => {
-  const tsconfig = JSON.parse(readFileSync(join(root, "tsconfig.json"), "utf8"));
-  assert.ok(tsconfig.include.includes("**/*.tsx"), "tsc globs tsx files");
-  assert.ok(
-    (tsconfig.exclude ?? []).includes(probePath),
-    `${probePath} exists only while this suite runs, so tsc must not glob it`,
-  );
-});
-
-test("Oxlint reports a handed-over rule in the repository", () => {
-  const probe = join(root, probePath);
-  writeFileSync(probe, 'export function Probe() {\n  return <div children="text" />;\n}\n');
+test("Oxlint reports a handed-over rule outside the repository tree", () => {
+  const tmpDir = mkdtempSync(join(tmpdir(), "oxlint-overlap-"));
+  const probe = join(tmpDir, "oxlint-overlap-probe.tsx");
   try {
-    const result = spawnSync(join(root, "node_modules/.bin/oxlint"), [probePath], {
-      cwd: root,
-      encoding: "utf8",
-    });
+    writeFileSync(probe, 'export function Probe() {\n  return <div children="text" />;\n}\n');
+    assert.ok(resolve(probe).startsWith(`${resolve(tmpdir())}/`), "probe must stay under os.tmpdir()");
+    assert.equal(existsSync(join(root, probePath)), false, `${probePath} must never be written in the repo`);
+    const result = spawnSync(
+      join(root, "node_modules/.bin/oxlint"),
+      ["--config", join(root, ".oxlintrc.json"), probe],
+      { cwd: root, encoding: "utf8" },
+    );
     const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
     assert.notEqual(result.status, 0, output);
     assert.match(output, /no-children-prop/, output);
+    assert.equal(existsSync(join(root, probePath)), false, `${probePath} must never be written in the repo`);
     console.log("oxlint probe: caught react/no-children-prop");
   } finally {
-    rmSync(probe, { force: true });
+    rmSync(tmpDir, { recursive: true, force: true });
   }
 });
