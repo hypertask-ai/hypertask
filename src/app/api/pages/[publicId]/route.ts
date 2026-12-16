@@ -3,7 +3,6 @@ import { checkRestRateLimit } from '@/lib/api/rateLimit'
 import { cookies } from 'next/headers'
 import { NextRequest, NextResponse } from 'next/server'
 
-import prisma from '@/lib/prisma'
 import { isValidUser } from '@/utils/edgeHelpers'
 import { readJsonBody } from '@/lib/mcp/readJsonBody'
 import { parsePositiveInt } from '@/lib/parsePositiveInt'
@@ -11,6 +10,7 @@ import { loadCurrentUser } from '@/lib/auth/currentUser'
 import { storedPageContentType } from '@/utils/controllers/pages/standaloneContent'
 import {
   getPage,
+  PageArchivedError,
   PageConflictError,
   type PageContentType,
   type PageUpdateMode,
@@ -142,7 +142,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     }
 
     let ifVersion: number | undefined
-    if (hasContent && body.if_version !== undefined) {
+    if (body.if_version !== undefined) {
       const parsedVersion = typeof body.if_version === 'number' ? parsePositiveInt(body.if_version, { safe: false, max: Infinity }) : null
       if (parsedVersion === null) {
         return NextResponse.json(
@@ -164,35 +164,22 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     }
 
     try {
-      let page = {
-        publicId: existingPage.publicId,
+      const page = await updatePage({
         id: existingPage.id,
-        version: existingPage.version,
-      }
-
-      if (hasTitle) {
-        page = await prisma.page.update({
-          where: { id: existingPage.id },
-          data: { title: body.title as string },
-          select: { publicId: true, id: true, version: true },
-        })
-      }
-
-      if (hasContent) {
-        page = await updatePage({
-          id: existingPage.id,
-          content: body.content as string,
-          contentType: await storedPageContentType({
-            content: body.content as string,
-            contentType: contentType as PageContentType,
-          }),
-          mode: mode as PageUpdateMode,
-          ifVersion,
-          note: body.note as string | undefined,
-          userId,
-          agentId: null,
-        })
-      }
+        title: hasTitle ? body.title as string : undefined,
+        content: hasContent ? body.content as string : undefined,
+        contentType: hasContent
+          ? await storedPageContentType({
+              content: body.content as string,
+              contentType: contentType as PageContentType,
+            })
+          : undefined,
+        mode: mode as PageUpdateMode,
+        ifVersion,
+        note: typeof body.note === 'string' ? body.note : undefined,
+        userId,
+        agentId: null,
+      })
 
       return NextResponse.json({
         page: {
@@ -211,6 +198,9 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
           },
           { status: 409 }
         )
+      }
+      if (error instanceof PageArchivedError) {
+        return NextResponse.json({ error: 'page_archived' }, { status: 409 })
       }
       throw error
     }

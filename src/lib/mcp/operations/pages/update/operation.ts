@@ -10,6 +10,7 @@ import { htmlToMarkdown } from '@/utils/controllers/pages/htmlToMarkdown'
 import { storedPageContentType } from '@/utils/controllers/pages/standaloneContent'
 import {
   getPage,
+  PageArchivedError,
   PageConflictError,
   type PageContentType,
   type PageUpdateMode,
@@ -220,6 +221,9 @@ export async function POST(request: NextRequest) {
           },
           { status: 409 }
         )
+      }
+      if (error instanceof PageArchivedError) {
+        return NextResponse.json({ error: 'page_archived' }, { status: 409 })
       }
       throw error
     }
