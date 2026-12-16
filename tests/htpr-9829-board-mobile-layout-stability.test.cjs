@@ -33,11 +33,11 @@ test("skeleton cards take the real card height instead of 100px", () => {
   assert.match(section, /kanban-column-count text-meta font-medium tabular-nums/);
 });
 
-test("the board view tabs stay on one scrollable row", () => {
+test("the board view tabs scroll on one row when wrapping is off", () => {
   const bar = read("src/components/PageComponents/Kanban/HeaderComponents/ViewTabsBar.tsx");
-  assert.match(bar, /const wrapsRail = false/);
+  assert.match(bar, /const wrapsRail = appShellRail && wrapToggleEnabled && !overflowHidden/);
   assert.match(bar, /'flex min-h-\[36px\] min-w-0 flex-1 flex-nowrap items-center overflow-x-auto scrollbar-none /);
-  assert.match(bar, /'shrink-0'\)/);
+  assert.match(bar, /wrapsRail \? '' : 'shrink-0'\)/);
   assert.match(bar, /\{!wrapsRail && canScrollRight && \(/);
 });
 
