@@ -27,7 +27,7 @@ test("priority then updated both survive a reload", () => {
   const header = applyTableSortClick([], "priority", false, "desc", true);
   const withUpdated = applyTableSortClick(header, "updated", true, "desc", true);
   const reloaded = sanitizeTableSortStack(JSON.parse(JSON.stringify(withUpdated)));
-  assert.deepEqual(reloaded.map((level) => level.column), ["priority", "updated"]);
+  assert.deepEqual(reloaded.map((level: { column: string }) => level.column), ["priority", "updated"]);
   assert.equal(storedTableSortStack(reloaded)?.length, 2);
 });
 
@@ -69,15 +69,15 @@ const settings = {
   persistStack: true, persistColumns: true, table_sort_column: "priority", table_sort_direction: "desc",
   table_sort_stack: sortStack, table_columns: hideColumnOnView({ inbox: null }, "inbox", "due").inbox,
 };
-const board = (appliedViewId) => ({
+const board = (appliedViewId: string | null) => ({
   defaultViewId: "default", appliedViewId, unsavedViewId: "draft",
   views: ["default", "inbox", "draft"].map((id) => ({
     id, table_sort_column: null, table_sort_direction: null, table_sort_stack: null, table_columns: null,
   })),
 });
-const read = (value) => {
+const read = (value: unknown) => {
   const project = projectFromTableBoard(value);
-  return { sort: getActiveTableSortStackFromProject(project).map((level) => level.column), due: resolveTableColumns(getActiveTableColumnsFromProject(project)).keys.includes("due") };
+  return { sort: getActiveTableSortStackFromProject(project).map((level: { column: string }) => level.column), due: resolveTableColumns(getActiveTableColumnsFromProject(project)).keys.includes("due") };
 };
 test("leaving a view and coming back keeps its sort and columns", () => {
   const away = switchTableBoard(commitTableSettings(board("inbox"), "inbox", settings), "default");
@@ -92,7 +92,7 @@ test("the default view keeps its sort and columns after opening another view", (
 
 const transientBoardFilters = { matchFilters: "ANY", addedFilters: [{ type: "Labels", searchPayload: [{ id: "red" }] }] };
 const savedColumns = hideColumnOnView({ inbox: null }, "inbox", "due").inbox;
-const transientFixture = (serverTableView) => {
+const transientFixture = (serverTableView: Record<string, unknown>) => {
   const viewA = { id: "view-a", slug: "view-a", userId: 6, visibility: "Private", board_filters: { matchFilters: "ALL", addedFilters: [] }, table_group_by: null };
   const viewB = { id: "view-b", slug: "view-b", userId: 6, visibility: "Private", board_filters: { matchFilters: "ALL", addedFilters: [] } };
   const current = {
