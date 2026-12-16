@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const yaml = require("js-yaml");
+const { loadModule } = require("./helpers/loadModule.cjs");
 process.env.GITHUB_RUN_ATTEMPT = "1";
 const script = new URL("../.github/scripts/posthog-error-monitor.mjs", `file://${__filename}`);
 function response(body, status = 200) { return { ok: status >= 200 && status < 300, status, json: async () => body }; }
@@ -39,11 +40,7 @@ test("nightly canary throws on production, polls for the PostHog ticket, then mo
   assert.equal(state.calls[0].options.headers["x-posthog-canary"], "yper4-331-123-1");
   const closeBody = JSON.parse(state.calls.find((call) => call.url.endsWith("/tasks/update")).options.body);
   assert.deepEqual(closeBody, { task_id: 100, sectionId: 777 });
-  const ts = require("typescript");
-  const vm = require("node:vm");
-  const code = ts.transpileModule(readFileSync(new URL("../src/lib/mcp/tasks/fields/validateFields.ts", `file://${__filename}`), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-  const mod = { exports: {} };
-  const stubs = {
+  const mod = loadModule("src/lib/mcp/tasks/fields/validateFields.ts", {
     "next/server": require("next/server"),
     "@/lib/mcp/tasks/validators": {},
     "@/lib/mcp/normalizeBlockHtml": {},
@@ -53,11 +50,10 @@ test("nightly canary throws on production, polls for the PostHog ticket, then mo
     "@/lib/mcp/tasks/updateFields": { hasSingleTaskUpdate: (body) => body.title !== undefined || body.description !== undefined || body.parent_task_id !== undefined },
     "@/lib/pullRequests/githubPullRequests": {},
     "@/lib/flags": { isFeatureEnabled: async () => false },
-  };
-  vm.runInNewContext(code, { module: mod, exports: mod.exports, require: (id) => stubs[id] || require(id), console });
-  const valid = await mod.exports.validateTaskUpdateFields(closeBody, false);
+  }, { cache: new Map() });
+  const valid = await mod.validateTaskUpdateFields(closeBody, false);
   assert.equal(valid instanceof Response, false);
-  const invalid = await mod.exports.validateTaskUpdateFields({ task_id: 100, section_id: 777 }, false);
+  const invalid = await mod.validateTaskUpdateFields({ task_id: 100, section_id: 777 }, false);
   assert.equal(invalid.status, 400);
   assert.equal(state.calls.at(-1).options.method, "PATCH");
   assert.deepEqual(JSON.parse(state.calls.at(-1).options.body), { status: "resolved" });

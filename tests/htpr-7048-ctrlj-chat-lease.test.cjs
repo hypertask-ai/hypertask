@@ -1,13 +1,10 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
 const { execFileSync } = require("node:child_process");
 const test = require("node:test");
-const ts = require("typescript");
 const { z } = require("zod");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 const { stubFlags } = require("./helpers/flags.cjs");
 const agentId = "00000000-0000-4000-8000-000000000001";
 const taskSession = "00000000-0000-4000-8000-000000000002";
@@ -16,28 +13,14 @@ const streamId = "00000000-0000-4000-8000-000000000004";
 const assistantId = "00000000-0000-4000-8000-000000000005";
 
 function load(relativePath, stubs, globals = {}) {
-  const filename = path.join(root, relativePath);
-  const source = process.env.HTPR_7048_BASE && relativePath.startsWith("src/app/api/ai/chat/")
-    ? execFileSync("git", ["show", `${process.env.HTPR_7048_BASE}:${relativePath}`], { cwd: root, encoding: "utf8" })
-    : fs.readFileSync(filename, "utf8");
-  const code = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: false },
-  }).outputText;
-  const loadedModule = { exports: {} };
-  vm.runInNewContext(code, {
-    module: loadedModule, exports: loadedModule.exports,
-    require(id) {
-      if (Object.hasOwn(stubs, id)) return stubs[id];
-      if (id === "@/lib/api/errorMessage") return load("src/lib/api/errorMessage.ts", {});
-      if (id === "./taskWriterSkills") return require("jiti")(__filename, { fsCache: false })(path.join(root, "src/lib/ai/taskWriterSkills.ts"));
-      if (id === "@/lib/media/inlineAgentImages") return require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true })(path.join(root, "src/lib/media/inlineAgentImages.ts"));
-      if (id.startsWith("node:")) return require(id);
-      throw new Error(`Unstubbed import: ${id}`);
-    },
-    Response, ReadableStream, TextEncoder, TextDecoder, AbortController,
-    setTimeout, clearTimeout, setInterval, clearInterval, console, ...globals,
-  }, { filename });
-  return loadedModule.exports;
+  if (!process.env.HTPR_7048_BASE || !relativePath.startsWith("src/app/api/ai/chat/")) return loadModule(relativePath, stubs, { cache: new Map(), globals });
+  const source = execFileSync("git", ["show", `${process.env.HTPR_7048_BASE}:${relativePath}`], { cwd: __dirname, encoding: "utf8" });
+  return loadSource(source, {
+    "@/lib/api/errorMessage": loadModule("src/lib/api/errorMessage.ts", {}, { cache: new Map() }),
+    "./taskWriterSkills": loadModule("src/lib/ai/taskWriterSkills.ts", {}, { cache: new Map() }),
+    "@/lib/media/inlineAgentImages": loadModule("src/lib/media/inlineAgentImages.ts", {}, { cache: new Map() }),
+    ...stubs,
+  }, { cache: new Map(), globals });
 }
 
 function memoryRedis() {

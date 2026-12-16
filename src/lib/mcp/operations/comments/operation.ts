@@ -420,6 +420,7 @@ export async function GET(request: NextRequest) {
       prisma.comment.findMany({
         where: commentWhere,
         include: commentInclude(user.id, task.projectId),
+        relationLoadStrategy: 'join',
         orderBy: [
           { [sortField]: effectiveSortOrder },
           { id: effectiveSortOrder },

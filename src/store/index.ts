@@ -162,6 +162,11 @@ export const showEmptyViewTabsAtom = atom<boolean>({
     default: false,
     effects_UNSTABLE: [persistAtom],
 });
+export const boardViewsOverflowHiddenAtom = atom<boolean>({
+    key: "boardViewsOverflowHidden",
+    default: false,
+    effects_UNSTABLE: [persistAtom],
+});
 export const appShellRailAtom = atom<boolean>({
     key: "appShellRail",
     default: true,

@@ -5,6 +5,7 @@ const ts = require("typescript");
 const http = require("node:http");
 const { apiResolver } = require("next/dist/server/api-utils/node/api-resolver");
 const { load } = require("./task-route-loader.cjs");
+const { loadSource } = require("./helpers/loadModule.cjs");
 const { pins } = require("./helpers/htpr-6992-pins.cjs");
 const pin = pins("a1-slice5");
 const slice5Routes = {
@@ -191,19 +192,18 @@ test("single GET and DELETE use the real controller's full relation query and pe
   const parsed = ts.createSourceFile("single.ts", source, ts.ScriptTarget.Latest, true);
   const functions = parsed.statements.filter(node => ts.isFunctionDeclaration(node) && ["getTaskSingle", "deleteTaskSingle"].includes(node.name?.text));
   assert.equal(functions.length, 2);
-  const compiled = ts.transpileModule(functions.map(node => node.getText(parsed)).join("\n"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const queries = [], deletes = [], exports = {};
+  const queries = [], deletes = [];
   const task = {
     ...fullTask,
     parentTask: { ...fullTask.parentTask, projectId: 15, subTasks: fullTask.parentTask.subTasks.map(row => ({ ...row, projectId: 15 })) },
   };
   let deletion = "success";
-  new Function("prisma", "permanentlyDeleteTask", "stripForeignTaskRelations", "singleTaskReadInclude", "exports", compiled)(
-    { task: { findUnique: async query => { queries.push(query); return task; } } },
-    async (...args) => { deletes.push(args); return deletion; },
-    load("src/lib/tasks/sameBoardRelations.ts", {}).stripForeignTaskRelations,
-    load("src/utils/controllers/tasks/singleTaskFieldHelpers.ts").singleTaskReadInclude, exports,
-  );
+  const exports = loadSource(functions.map(node => node.getText(parsed)).join("\n"), {}, { globals: {
+    prisma: { task: { findUnique: async query => { queries.push(query); return task; } } },
+    permanentlyDeleteTask: async (...args) => { deletes.push(args); return deletion; },
+    stripForeignTaskRelations: load("src/lib/tasks/sameBoardRelations.ts", {}).stripForeignTaskRelations,
+    singleTaskReadInclude: load("src/utils/controllers/tasks/singleTaskFieldHelpers.ts").singleTaskReadInclude,
+  } });
   assert.deepEqual(await exports.getTaskSingle(42), { status: 200, json: task });
   assert.deepEqual(queries, [{ where: { id: 42 }, include: {
     taskLabels: { select: { label: true, labelId: true, id: true, taskId: true } }, estimate: true, priority: true,

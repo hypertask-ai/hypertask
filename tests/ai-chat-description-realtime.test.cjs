@@ -3,6 +3,7 @@ const fs = require("./helpers/chat-stream-source.cjs");
 const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
+const { loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const route = ts.createSourceFile(
@@ -48,13 +49,7 @@ function loadExecute(toolName, dependencies) {
   ].map((name) => findNode((node) =>
     ts.isFunctionDeclaration(node) && node.name?.text === name,
   ).getText(route));
-  const javascript = ts.transpileModule(
-    `${helpers.join("\n")}\nconst execute = ${execute.initializer.getText(route)};`,
-    { compilerOptions: { target: ts.ScriptTarget.ES2020 } },
-  ).outputText;
-  return new Function(...Object.keys(dependencies), `${javascript}\nreturn execute;`)(
-    ...Object.values(dependencies),
-  );
+  return loadSource(`${helpers.join("\n")}\nconst execute = ${execute.initializer.getText(route)};\nmodule.exports = { execute };`, {}, { globals: dependencies }).execute;
 }
 
 const USER_ID = 7;
@@ -196,11 +191,8 @@ test("reconstructed progressive completion saves its generated patch, not the or
     ts.isVariableDeclaration(node) && node.name.getText(route) === "update" &&
     node.initializer?.getText(route).includes("expectedDescription: \"\""),
   );
-  const javascript = ts.transpileModule(
-    `async function run() { return ${declaration.initializer.getText(route)}; }`,
-    { compilerOptions: { target: ts.ScriptTarget.ES2020 } },
-  ).outputText;
-  const result = await new Function(...Object.keys(bindings), `${javascript}\nreturn run();`)(...Object.values(bindings));
+  const { run } = loadSource(`async function run() { return ${declaration.initializer.getText(route)}; }\nmodule.exports = { run };`, {}, { globals: bindings });
+  const result = await run();
   assert.equal(result.success, true);
   assert.deepEqual(writes, [{
     patch: { id: TASK_ID, title: "Generated title", description: content },
