@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const loadReal = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
@@ -261,25 +262,10 @@ test("new report payloads use only error diagnostics and literal route/stage met
 
 function loadRoute(relativePath, stubs, logs = []) {
   stubs = { "@/lib/planLimits": { isPlanLimitReachedError: () => false }, ...stubs };
-  const filename = path.join(root, relativePath);
-  const javascript = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const routeModule = { exports: {} };
-  require("node:vm").runInNewContext(javascript, {
-    module: routeModule,
-    exports: routeModule.exports,
-    require: (name) => {
-      assert.ok(Object.hasOwn(stubs, name), `Missing stub for ${name}`);
-      return stubs[name];
-    },
-    console: { error: (...args) => logs.push(["error", ...args]), warn: (...args) => logs.push(["warn", ...args]) },
-    Error,
-    Response,
-    ReadableStream,
-    TextEncoder,
-  }, { filename });
-  return routeModule.exports;
+  return loadModule(relativePath, stubs, {
+    cache: new Map(),
+    globals: { console: { error: (...args) => logs.push(["error", ...args]), warn: (...args) => logs.push(["warn", ...args]) } },
+  });
 }
 
 function routeStubs(error, reports) {

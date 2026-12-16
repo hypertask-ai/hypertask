@@ -2,22 +2,12 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
 function loadSectionServices({ memberCheck, agentOnBoard }) {
-  const source = ts.transpileModule(
-    read("src/lib/mcp/sections/services.ts"),
-    {
-      compilerOptions: {
-        esModuleInterop: true,
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2020,
-      },
-    },
-  ).outputText;
   const updateCalls = [];
   const prisma = {
     project: {
@@ -50,28 +40,24 @@ function loadSectionServices({ memberCheck, agentOnBoard }) {
       };
     },
   };
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", source)(
-    mod,
-    mod.exports,
-    (request) => {
-      const stubs = {
-        "@/lib/prisma": prisma,
-        "@/utils/controllers/projects/getAllIncludes": {
-          getProjectWhere: () => ({}),
-        },
-        "@/utils/controllers/section/sectionService": sectionService,
-        "@/lib/mcp/tasks/services": {
-          validateProjectMemberIds: memberCheck,
-        },
-        "@/utils/controllers/agents/boardMembers": {
-          isAgentOnBoard: agentOnBoard,
-        },
-      };
-      return stubs[request] ?? require(request);
+  const service = loadModule(
+    "src/lib/mcp/sections/services.ts",
+    {
+      "@/lib/prisma": prisma,
+      "@/utils/controllers/projects/getAllIncludes": {
+        getProjectWhere: () => ({}),
+      },
+      "@/utils/controllers/section/sectionService": sectionService,
+      "@/lib/mcp/tasks/services": {
+        validateProjectMemberIds: memberCheck,
+      },
+      "@/utils/controllers/agents/boardMembers": {
+        isAgentOnBoard: agentOnBoard,
+      },
     },
+    { cache: new Map() },
   );
-  return { ...mod.exports, updateCalls };
+  return { ...service, updateCalls };
 }
 
 test("MCP section updates store and return a user auto-assignee", async () => {
