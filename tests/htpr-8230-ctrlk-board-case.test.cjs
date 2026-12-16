@@ -17,6 +17,7 @@ test('Ctrl+K board name search answers a lowercase query and a capitalized query
     global.IS_REACT_ACT_ENVIRONMENT = true;
 
     const useHTC = loadModule('src/hooks/MultiPages/HTC/useHTC.tsx', {
+      '@/hooks/useFlag': { useFlag: () => false },
       '@/lib/state': { useRecoilState: atom => React.useState(atom.default) },
       '@/store': { currentProjectAtom: { default: null }, frequentlyUsedHTCAton: { default: {} } },
       '@/utils/getCurrentUser': { getCurrentUserFromCookies: () => null },
