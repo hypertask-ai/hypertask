@@ -91,7 +91,7 @@ export async function spawnNextRecurrence(
     await prisma.task
       .updateMany({
         where: { id: taskId, recurrence: null },
-        data: { recurrence: rule },
+        data: { recurrence: rule, ...(!task.dueDate && anchorDate ? { dueDate: anchorDate } : {}) },
       })
       .catch(() => undefined);
     if (isPlanLimitReachedError(error)) {

@@ -101,6 +101,7 @@ export async function setTaskWaitingOn({
       });
 
   const data: Prisma.TaskUncheckedUpdateInput = {};
+  let staleGuard: Prisma.TaskWhereInput = {};
   if (blockerCommentId !== undefined) data.blockerCommentId = blockerCommentId;
   if (userId !== undefined) {
     data.waitingOnUserId = userId;
@@ -117,11 +118,12 @@ export async function setTaskWaitingOn({
     } else if (userId === undefined && task.waitingOnUserId == null) {
       data.waitingOnSetById = null;
       data.waitingOnSetAt = null;
+      staleGuard = { waitingOnUserId: null };
     }
   }
 
   const taskUpdate = {
-    where: { id: taskId },
+    where: { id: taskId, ...staleGuard },
     data,
     select: {
       id: true,
@@ -151,17 +153,22 @@ export async function setTaskWaitingOn({
     },
   };
 
+  const staleConflict = (error: unknown) => {
+    if ((error as { code?: string })?.code === "P2025") return null;
+    throw error;
+  };
   let updatedTask;
   if (clearsBlocker) {
     updatedTask = await prisma.$transaction(async (tx) => {
       const updated = await tx.task.update(taskUpdate);
       await createActivity({ taskId, activityBody, transaction: tx });
       return updated;
-    });
+    }).catch(staleConflict);
   } else {
-    updatedTask = await prisma.task.update(taskUpdate);
-    if (userId !== undefined || waitingAgentId !== undefined) await createActivity({ taskId, activityBody });
+    updatedTask = await prisma.task.update(taskUpdate).catch(staleConflict);
+    if (updatedTask && (userId !== undefined || waitingAgentId !== undefined)) await createActivity({ taskId, activityBody });
   }
+  if (!updatedTask) return { status: 409, body: { message: "Waiting on changed while you were editing it. Try again." } };
 
   void broadcastBoardChange(task.projectId, { originUserId: currentUser.id });
   if (blockerCommentId !== undefined) void broadcastTaskChange(taskId, { originUserId: currentUser.id });
