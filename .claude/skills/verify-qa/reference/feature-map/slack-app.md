@@ -11,6 +11,7 @@
 
 - Open `/add-to-slack` to read the install overview and requested scopes. The page is always on.
 - Open `/slack/support`, or click Slack app support on the install page (`src/app/slack/support/page.tsx`, `src/app/add-to-slack/page.tsx`). The support page and the install page's Privacy policy, Terms, and Slack app support links are always on. `htpr-6921-slack-marketplace` is retired.
+- Slack event ingestion, installation updates, and thread summary sweeps run through `src/app/api/slack/events/route.ts`, `src/app/api/slack/installation/route.ts`, and `src/app/api/cron/slack-thread-summaries/route.ts`.
 - Sign in and open Settings > Slack (`/settings/slack`), select an accessible Hypertask team, and choose Connect Slack. This uses `/api/slack/install?teamId=<team-id>` to redirect to Slack OAuth. The install overview also offers an Add to Slack authorization link.
 - Open `/integrations` while signed in. Read the Slack card. Leave Discord and Microsoft Teams disabled. Do not press Connect Slack on a read-only run.
 - Open `/settings/slack/link` while signed in and without a link token. The page says the link is invalid and tells you to run `/ht connect` in Slack. Do not submit Connect account. A `status=linked` visit is the success screen and can be closed.

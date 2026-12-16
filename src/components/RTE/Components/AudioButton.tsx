@@ -27,6 +27,7 @@ import type {
   DictationCoordinator,
   DictationLease,
 } from "@/lib/dictationCoordinator";
+import * as dictation from "./audioDictationLifecycle";
 
 interface IProp {
   callbackHandler: (text: string, setContent?: boolean) => void;
@@ -170,6 +171,7 @@ export const AudioButton = ({
   const miniCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const menuWrapRef = useRef<HTMLDivElement | null>(null);
   const dictationLeaseRef = useRef<DictationLease | null>(null);
+  const lifecycle = useRef(dictation.createDictationLifecycle()).current;
 
   const recordingRef = useRef(false);
   const menuOpenRef = useRef(false);
@@ -195,9 +197,11 @@ export const AudioButton = ({
 
   const ensureStream = async (
     deviceId: string | null,
-  ): Promise<MediaStream> => {
+    isCurrent: () => boolean = () => true,
+  ): Promise<MediaStream | null> => {
     stopStream();
     let stream: MediaStream;
+    let usedFallback = false;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
         audio: deviceId ? { deviceId: { exact: deviceId } } : true,
@@ -205,6 +209,10 @@ export const AudioButton = ({
     } catch (error) {
       if (!deviceId) throw error;
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      usedFallback = true;
+    }
+    if (!isCurrent()) { stream.getTracks().forEach((t) => t.stop()); return null; }
+    if (usedFallback) {
       setSelectedDeviceId(null);
       selectedDeviceIdRef.current = null;
       try {
@@ -213,21 +221,20 @@ export const AudioButton = ({
       }
     }
     streamRef.current = stream;
-
-    const Ctor = getAudioContextCtor();
-    if (Ctor) {
+    try {
+      const Ctor = getAudioContextCtor();
+      if (!Ctor) { recordStreamRef.current = stream; return stream; }
       if (!audioContextRef.current || audioContextRef.current.state === "closed") {
         audioContextRef.current = new Ctor();
       }
       const ac = audioContextRef.current;
       if (ac.state === "suspended") await ac.resume();
+      if (!isCurrent()) { dictation.discardStream(stream, streamRef.current, stopStream); return null; }
       const graph = openDictationGraph(ac, stream, routedCaptureRef.current);
       analyserRef.current = graph.analyser;
       recordStreamRef.current = graph.recordStream;
-    } else {
-      recordStreamRef.current = stream;
-    }
-    return stream;
+      return stream;
+    } catch (error) { dictation.discardStream(stream, streamRef.current, stopStream); throw error; }
   };
 
   const computeLevel = (): number => {
@@ -323,28 +330,29 @@ export const AudioButton = ({
   };
 
   const resetToIdle = () => {
+    if (dictation.resetToIdle(lifecycle)) {
+      setRecording(false); setIsProcessing(false); onProcessingChange?.(false);
+      if (!dictationCoordinator) toggleRecording(false);
+    }
     recordingRef.current = false;
-    setRecording(false);
-    if (!dictationCoordinator) toggleRecording(false);
-    setIsProcessing(false);
     shouldImprove.current = false;
-    audioChunksRef.current = [];
+    audioChunksRef.current = []; mediaRecorderRef.current = null;
     stopStream();
     releaseDictationLease();
   };
 
   const startRecording = async (improve: boolean = false) => {
-    if (!activeRef.current || disabled || recordingRef.current || isProcessing) return;
+    if (lifecycle.phase !== "idle" || !activeRef.current || disabled) return;
     const lease = dictationCoordinator?.acquire();
     if (dictationCoordinator && !lease) return;
-    if (lease) dictationLeaseRef.current = lease;
+    const attempt = dictation.beginAttempt(lifecycle); if (lease) dictationLeaseRef.current = lease;
+    const isCurrent = () => dictation.isAttemptCurrent(lifecycle, attempt, activeRef.current, !dictationCoordinator || Boolean(lease && dictationCoordinator.owns(lease)));
     try {
       shouldImprove.current = improve;
-      const stream = await ensureStream(selectedDeviceIdRef.current);
-      if (!activeRef.current || (lease && !dictationCoordinator?.owns(lease))) {
-        stopStream();
-        releaseDictationLease(lease);
-        return;
+      const stream = await ensureStream(selectedDeviceIdRef.current, isCurrent);
+      if (!stream || !isCurrent()) {
+        if (stream) dictation.discardStream(stream, streamRef.current, stopStream);
+        if (dictation.isAttempt(lifecycle, attempt)) resetToIdle(); else releaseDictationLease(lease); return;
       }
 
       audioChunksRef.current = [];
@@ -370,60 +378,49 @@ export const AudioButton = ({
       gainRef.current = 3;
       menuOpenRef.current = false;
       setMenuOpen(false);
+      dictation.markRecording(lifecycle);
       recordingRef.current = true;
       setRecording(true);
       if (!dictationCoordinator) toggleRecording(true);
       ensureLoop();
     } catch (error) {
-      console.error("dictation: could not start recording", error);
-      notifyError(error, { action: "start-dictation", fallback: "Microphone unavailable - check mic permissions", bucket: "user" });
+      if (!dictation.isAttempt(lifecycle, attempt)) { releaseDictationLease(lease); return; }
+      if (!dictation.isClosed(lifecycle)) { console.error("dictation: could not start recording", error); notifyError(error, { action: "start-dictation", fallback: "Microphone unavailable - check mic permissions", bucket: "user" }); }
       resetToIdle();
     }
   };
 
   const stopRecording = (send = false) => {
+    const action = dictation.requestStop(lifecycle, send);
+    if (action === "ignore") return; if (action === "reset") { resetToIdle(); return; }
     const mediaRecorder = mediaRecorderRef.current;
     recordingRef.current = false;
     setRecording(false);
     if (!dictationCoordinator) toggleRecording(false);
-
-    if (!mediaRecorder) {
-      stopStream();
-      releaseDictationLease();
-      return;
-    }
-    if (send) {
-      onProcessingChange?.(true);
-      setIsProcessing(true);
-    }
-
+    if (!mediaRecorder) { resetToIdle(); return; }
+    if (send) { onProcessingChange?.(true); setIsProcessing(true); }
     const onStop = () => {
       mediaRecorder.removeEventListener("stop", onStop);
       const blobType = mediaRecorder.mimeType || "audio/webm";
       const audioBlob = new Blob(audioChunksRef.current, { type: blobType });
       stopStream();
-
+      mediaRecorderRef.current = null;
+      if (dictation.isClosed(lifecycle)) { releaseDictationLease(); return; }
       if (!send || audioBlob.size < MIN_BLOB_BYTES) {
         if (send && routedCaptureRef.current && audioBlob.size < MIN_BLOB_BYTES) {
           notifyError(null, { action: "dictation-no-speech", fallback: "No speech captured. Check the microphone and try again.", bucket: "user" });
         }
-        onProcessingChange?.(false);
-        setIsProcessing(false);
-        audioChunksRef.current = [];
-        mediaRecorderRef.current = null;
-        shouldImprove.current = false;
-        releaseDictationLease();
+        resetToIdle();
         return;
       }
       sendAudioToServer(audioBlob, dictationLeaseRef.current);
     };
-
     mediaRecorder.addEventListener("stop", onStop);
     try {
       mediaRecorder.requestData();
     } catch {
     }
-    mediaRecorder.stop();
+    dictation.stopRecorderSafely(mediaRecorder, onStop, resetToIdle);
   };
 
   const closeHandler = () => stopRecording(false);
@@ -469,6 +466,7 @@ export const AudioButton = ({
       }
 
       const canDeliver = () =>
+        !dictation.isClosed(lifecycle) &&
         activeRef.current &&
         (!dictationCoordinator || Boolean(lease && dictationCoordinator.owns(lease)));
 
@@ -507,7 +505,7 @@ export const AudioButton = ({
       console.error("dictation: audio processing failed", error);
       notifyError(error, { action: "transcribe-dictation", fallback: "Dictation failed. Try again." });
     } finally {
-      setIsProcessing(false);
+      if (dictation.finishTranscription(lifecycle)) { setIsProcessing(false); onProcessingChange?.(false); }
       mediaRecorderRef.current = null;
       shouldImprove.current = false;
       audioChunksRef.current = [];
@@ -565,9 +563,13 @@ export const AudioButton = ({
   }, []);
 
   useEffect(() => {
+    dictation.mount(lifecycle);
     return () => {
+      const phase = dictation.unmount(lifecycle);
       if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
+      const mediaRecorder = mediaRecorderRef.current; mediaRecorderRef.current = null;
+      if (phase === "recording") dictation.stopRecorderQuietly(mediaRecorder);
       stopStream();
       releaseDictationLease();
       const ac = audioContextRef.current;
@@ -617,7 +619,7 @@ export const AudioButton = ({
 
   useEffect(() => {
     if (active) return;
-    if (recordingRef.current) closeHandler();
+    if (dictation.isStarting(lifecycle) || recordingRef.current) closeHandler();
     closeMenu();
   }, [active]);
 
