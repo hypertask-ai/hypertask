@@ -88,15 +88,35 @@ export function isAuthorizedPullRequestAuthor(
   );
 }
 
-export function isStaleCheckSuiteObservation(
-  existing: { headSha: string; sourceUpdatedAt: Date } | null,
-  incoming: { headSha: string; sourceUpdatedAt: Date },
+const CHECK_SUITE_STATUS_RANK: Record<string, number> = { queued: 1, requested: 1, waiting: 1, pending: 1, in_progress: 2, completed: 3 };
+
+export function isStalePullRequestObservation(
+  existing: { lifecycle: string; headSha: string | null; title: string; url: string; repositoryOwner?: string; repositoryName?: string; sourceUpdatedAt: Date | null },
+  incoming: { lifecycle: PullRequestLifecycle; action: "opened" | "reopened" | "synchronize" | "closed"; headSha: string; title: string; url: string; repositoryOwner?: string; repositoryName?: string; sourceUpdatedAt: Date },
 ): boolean {
-  return Boolean(
-    existing &&
-      existing.headSha === incoming.headSha &&
-      existing.sourceUpdatedAt >= incoming.sourceUpdatedAt,
-  );
+  if (existing.lifecycle === "merged" && incoming.lifecycle !== "merged") return true;
+  if (!existing.sourceUpdatedAt) return false;
+  const delta = incoming.sourceUpdatedAt.getTime() - existing.sourceUpdatedAt.getTime();
+  if (delta !== 0) return delta < 0;
+  if (existing.lifecycle !== "merged" && incoming.lifecycle === "merged") return false;
+  if (existing.lifecycle === "open" && incoming.lifecycle === "closed") return false;
+  if (existing.lifecycle === "closed" && incoming.lifecycle === "open") return incoming.action !== "reopened";
+  const repoChanged = existing.repositoryOwner !== undefined && incoming.repositoryOwner !== undefined && (existing.repositoryOwner !== incoming.repositoryOwner || existing.repositoryName !== incoming.repositoryName);
+  const metadataChanged = incoming.title !== existing.title || incoming.url !== existing.url || repoChanged;
+  return existing.lifecycle === "open" && incoming.lifecycle === "open"
+    ? incoming.action === "opened" || (incoming.headSha === existing.headSha && !metadataChanged)
+    : !metadataChanged;
+}
+
+export function isStaleCheckSuiteObservation(
+  existing: { headSha: string; sourceUpdatedAt: Date; status?: string; conclusion?: string | null } | null,
+  incoming: { headSha: string; sourceUpdatedAt: Date; status?: string; conclusion?: string | null },
+): boolean {
+  if (!existing || existing.headSha !== incoming.headSha) return false;
+  const delta = incoming.sourceUpdatedAt.getTime() - existing.sourceUpdatedAt.getTime();
+  if (delta !== 0) return delta < 0;
+  const [eRank, iRank] = [CHECK_SUITE_STATUS_RANK[existing.status ?? ""] ?? 0, CHECK_SUITE_STATUS_RANK[incoming.status ?? ""] ?? 0];
+  return iRank <= eRank && !(iRank === eRank && incoming.status === "completed" && !existing.conclusion && Boolean(incoming.conclusion));
 }
 
 export function checkStateFromSuites(
