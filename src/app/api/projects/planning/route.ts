@@ -63,16 +63,17 @@ const projectIdFrom = (value: unknown) => {
 };
 
 const planningResponse = async (projectId: number, userId: number, agentId?: string) => {
-  const project = await prisma.project.findFirst({
+  const projectPromise = prisma.project.findFirst({
     where: { id: projectId, ...getProjectWhere(userId), AND: [getProjectWhere(userId, agentId)] },
     select: planningSelect,
+    relationLoadStrategy: "join",
   });
-  if (!project) return null;
-
-  const [canManage, cycles] = await Promise.all([
+  const [project, canManage, cycles] = await Promise.all([
+    projectPromise,
     isProjectAdmin(userId, projectId),
     getProjectCycleOverview(projectId),
   ]);
+  if (!project) return null;
 
   return {
     ...project,
