@@ -3,7 +3,11 @@ import prisma from "@/lib/prisma";
 import { mutateAndSyncSeatBilling } from "@/lib/syncSeatBilling";
 import getFirst from "../projects/getFirst";
 
-type LeaveTeamMutationStatus = "success" | "not_found" | "forbidden";
+type LeaveTeamMutationStatus =
+  | "success"
+  | "not_found"
+  | "forbidden"
+  | "owner_cannot_leave";
 
 export async function leaveTeam(
   teamId: string,
@@ -35,6 +39,29 @@ export async function leaveTeam(
           if (!isOwner && !isLeavingSelf) {
             return {
               value: "forbidden" as LeaveTeamMutationStatus,
+              sync: false,
+            };
+          }
+          if (team.googleAccount.userId === userId) {
+            return {
+              value: "owner_cannot_leave" as LeaveTeamMutationStatus,
+              sync: false,
+            };
+          }
+
+          const membership = await tx.member_Team.findFirst({
+            where: {
+              userId,
+              teamId,
+              ...(isLeavingSelf
+                ? {}
+                : { team: { googleAccount: { userId: requestingUserId } } }),
+            },
+            select: { status: true },
+          });
+          if (!membership) {
+            return {
+              value: "success" as LeaveTeamMutationStatus,
               sync: false,
             };
           }
@@ -85,24 +112,27 @@ export async function leaveTeam(
 
           console.log("🤔 ~ Team exit status: REMOVED FROM TEAM.");
 
-          assertHeld();
-          const updatedTeam = await tx.team.updateMany({
-            where: {
-              id: teamId,
-              ...(isLeavingSelf
-                ? {}
-                : { googleAccount: { userId: requestingUserId } }),
-            },
-            data: { totalSeats: { decrement: 1 } },
-          });
-          if (updatedTeam.count !== 1) {
-            throw new Error("Team ownership changed during member removal");
+          const decrementSeat = membership.status === "Accepted";
+          if (decrementSeat) {
+            assertHeld();
+            const updatedTeam = await tx.team.updateMany({
+              where: {
+                id: teamId,
+                ...(isLeavingSelf
+                  ? {}
+                  : { googleAccount: { userId: requestingUserId } }),
+              },
+              data: { totalSeats: { decrement: 1 } },
+            });
+            if (updatedTeam.count !== 1) {
+              throw new Error("Team ownership changed during member removal");
+            }
           }
           await onRemoved?.(tx);
 
           return {
             value: "success" as LeaveTeamMutationStatus,
-            sync: true,
+            sync: decrementSeat,
           };
         });
         assertHeld();
@@ -120,10 +150,16 @@ export async function leaveTeam(
         json: { message: "Only the team owner can remove members" },
       };
     }
+    if (mutationStatus === "owner_cannot_leave") {
+      return {
+        status: 400,
+        json: { message: "Team owner cannot be removed from the team" },
+      };
+    }
 
     console.log("🤔 ~ Team exit status: TEAM SEATS DECREMENTED.");
 
-    const firstProject = await getFirst(userId, { withTasks: true });
+    const firstProject = await getFirst(requestingUserId, { withTasks: true });
     return {
       status: 200,
       json: { message: "Success", firstProject },
