@@ -1,0 +1,71 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const yaml = require('js-yaml');
+const { eligible, markers, markerBody, blockedPaths, MAX_FIXES } = require('../.github/scripts/review-fix/review-fix.cjs');
+
+const root = path.join(__dirname, '..');
+const source = fs.readFileSync(path.join(root, '.github/workflows/review-fix.yml'), 'utf8');
+const workflow = yaml.load(source);
+const repo = 'hypertask-ai/hypertask';
+const sha = 'a'.repeat(40);
+const pr = overrides => ({
+  state: 'open', draft: false, base: { ref: 'production' }, head: { sha, ref: 'fix', repo: { full_name: repo } },
+  user: { login: 'hypertask-runners[bot]' }, labels: [], ...overrides,
+});
+const red = [{ context: 'pstack-verifier', state: 'failure', description: 'FAIL' }];
+const bot = body => ({ user: { login: 'github-actions[bot]' }, body });
+const step = name => workflow.jobs.fix.steps.find(item => item.name === name);
+
+test('a red review or verifier failure starts the workflow on ubuntu-latest', () => {
+  assert.deepEqual(workflow.on.workflow_run, { workflows: ['pstack-verifier'], types: ['completed'] });
+  assert.deepEqual(workflow.on.pull_request_review, { types: ['submitted'] });
+  assert.ok(workflow.on.workflow_dispatch && workflow.on.schedule);
+  for (const job of Object.values(workflow.jobs)) assert.equal(job['runs-on'], 'ubuntu-latest');
+  assert.doesNotMatch(source, /self-hosted/);
+  const checkouts = workflow.jobs.fix.steps.filter(item => String(item.uses ?? '').startsWith('actions/checkout@'));
+  assert.equal(checkouts.length, 2);
+  assert.equal(checkouts[0].with.ref, 'production');
+  assert.equal(checkouts[0].with.path, 'trusted');
+  assert.equal(checkouts[1].with.ref, '${{ matrix.pull.sha }}');
+  assert.equal(checkouts[1].with.path, 'pr');
+  for (const checkout of checkouts) assert.equal(checkout.with['persist-credentials'], false);
+});
+
+test('Claude edits files only and never receives the push token', () => {
+  const fix = step('Fix with file tools only');
+  assert.deepEqual(Object.keys(fix.env), ['CLAUDE_CODE_OAUTH_TOKEN']);
+  assert.match(fix.run, /--tools Read,Edit,Write,Glob,Grep /);
+  assert.match(fix.run, /--allowedTools Read,Edit,Write,Glob,Grep /);
+  assert.match(fix.run, /--safe-mode /);
+  assert.doesNotMatch(fix.run, /\bBash\b|dangerously-skip-permissions/);
+  const push = step('Apply, commit and push the validated patch');
+  assert.equal(push.env.PUSH_TOKEN, '${{ secrets.AUTOMERGE_TOKEN }}');
+  assert.equal(Object.keys(push.env).filter(key => key.includes('TOKEN')).sort().join(','), 'CLAUDE_CODE_OAUTH_TOKEN,PUSH_TOKEN');
+  assert.deepEqual(workflow.jobs.fix.steps.filter(item => JSON.stringify(item).includes('AUTOMERGE_TOKEN')).map(item => item.name), ['Apply, commit and push the validated patch']);
+});
+
+test('a head is tried once and a pull request gets at most three fix commits', () => {
+  assert.equal(eligible({ pr: pr(), statuses: red, comments: [], repo }), '');
+  assert.equal(eligible({ pr: pr(), statuses: [{ context: 'pstack-verifier', state: 'success' }], comments: [], repo }), 'no red review or verifier failure');
+  assert.equal(eligible({ pr: pr(), statuses: [], comments: [], reviews: [{ commit_id: sha, state: 'CHANGES_REQUESTED', user: { login: 'chatgpt-codex-connector[bot]' } }], repo }), '');
+  assert.equal(eligible({ pr: pr(), statuses: [], comments: [], reviewComments: [{ commit_id: sha, line: 4, path: 'a.ts', user: { login: 'chatgpt-codex-connector[bot]' }, body: 'P1 fix this' }], repo }), '');
+  assert.match(eligible({ pr: pr(), statuses: red, comments: [bot(markerBody({ sha, pushed: false, note: 'n' }))], repo }), /already tried/);
+  const many = Array.from({ length: MAX_FIXES }, (_, index) => bot(markerBody({ sha: String(index + 1).repeat(40), pushed: true, note: 'n' })));
+  assert.match(eligible({ pr: pr(), statuses: red, comments: many, repo }), /3 fix commits/);
+  assert.deepEqual(markers([{ user: { login: 'someone' }, body: markerBody({ sha, pushed: true, note: 'n' }) }]), []);
+});
+
+test('a patch touching workflows or sensitive auth, billing or secret paths is refused', () => {
+  for (const file of ['.github/workflows/ci-tests.yml', '.github/scripts/x.cjs', 'src/lib/auth/session.ts', 'src/app/api/stripe/webhook/route.ts', 'src/app/api/settings/billing/route.ts', '.env.local', 'secrets/key.txt', 'src/app/api/ai/_lib/aiFunding.ts']) {
+    assert.equal(blockedPaths([file]).includes(file), true, file);
+  }
+  assert.deepEqual(blockedPaths(['src/app/page.tsx', 'tests/foo.test.cjs', './src/lib/tasks/title.ts']), []);
+});
+
+test('cancellation never marks a head tried and pushes lease the head they started from', () => {
+  assert.equal(step('Record the attempt').if, 'success() || failure()');
+  assert.deepEqual(workflow.jobs.fix.concurrency, { group: 'review-fix-pr-${{ matrix.pull.number }}', 'cancel-in-progress': false });
+  assert.equal(step('Apply, commit and push the validated patch').env.EXPECTED_SHA, '${{ matrix.pull.sha }}');
+});
