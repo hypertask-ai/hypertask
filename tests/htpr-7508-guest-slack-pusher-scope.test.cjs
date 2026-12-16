@@ -309,9 +309,10 @@ test("slack: Accepted agent grant cannot widen the original human board predicat
 
 test("slack: clearing the default, reading and disconnecting keep their human contract", async () => {
   const h = harness({ area: "slack", actor: "member" });
+  assert.equal((await h.request({}, "GET")).body.install.defaultProjectId, h.project.id);
   assert.equal((await h.request({ defaultProjectId: null })).body.install.defaultProjectId, null);
   assert.equal(h.queries.length, 0);
-  assert.equal((await h.request({}, "GET")).body.install.defaultProjectId, h.project.id);
+  assert.equal((await h.request({}, "GET")).body.install.defaultProjectId, null);
   assert.deepEqual(await h.request({}, "DELETE"), { status: 200, body: { success: true } });
 });
 
