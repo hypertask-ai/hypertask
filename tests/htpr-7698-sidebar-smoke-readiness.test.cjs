@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
+const { loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
@@ -30,21 +30,15 @@ function smoke() {
     toBe: expected => assert.equal(locator, expected, message),
   });
   expect.poll = callback => ({ toBe: async expected => assert.equal(await callback(), expected) });
-  const js = ts.transpileModule(read("e2e/smoke/agent-sidebar-chats.spec.ts"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("require", "module", "exports", `${js}\nexports.open = open; exports.choose = choose; exports.dismissConversationsOutside = dismissConversationsOutside; exports.setFixture = value => { fixture = value; };`)(name => {
-    if (name === "@playwright/test") return { test: register, expect };
-    if (name === "node:fs") return { ...require("node:fs"), readFileSync: (file, encoding) => file.endsWith("agent-sidebar-fixture.json") ? JSON.stringify(fixture) : require("node:fs").readFileSync(file, encoding) };
-    if (name.startsWith("node:")) return require(name);
-    if (name === "./lib/appReady") return { test: register, expect };
-    if (name === "./lib/realtime") return { withRealtime: value => value };
-    if (name === "./lib/layout-lock-scroll") return {};
-    assert.fail(`Unexpected dependency: ${name}`);
-  }, loaded, loaded.exports);
-  loaded.exports.setFixture(fixture);
-  return { ...loaded.exports, use, beforeEach };
+  const loaded = loadSource(`${read("e2e/smoke/agent-sidebar-chats.spec.ts")}\nexports.open = open; exports.choose = choose; exports.dismissConversationsOutside = dismissConversationsOutside; exports.setFixture = value => { fixture = value; };`, {
+    "@playwright/test": { test: register, expect },
+    "node:fs": { ...fs, readFileSync: (file, encoding) => file.endsWith("agent-sidebar-fixture.json") ? JSON.stringify(fixture) : fs.readFileSync(file, encoding) },
+    "./lib/appReady": { test: register, expect },
+    "./lib/realtime": { withRealtime: value => value },
+    "./lib/layout-lock-scroll": {},
+  });
+  loaded.setFixture(fixture);
+  return { ...loaded, use, beforeEach };
 }
 
 test("sidebar diagnostics identify non-agent API failures without bodies or query credentials", async () => {

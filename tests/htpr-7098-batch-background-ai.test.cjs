@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { createJiti } = require("jiti");
+const { loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const load = createJiti(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false, interopDefault: true });
@@ -211,9 +212,6 @@ test("stale label batch verdicts reclassify current content once (live QA run 2)
 test("label verdict reports only content mismatches as stale, including edits before the lock", async () => {
   const classifier = read("src/lib/ai/labelClassifier.ts");
   const source = classifier.slice(classifier.indexOf("export async function applyAiLabelVerdict"), classifier.indexOf("export async function classifyLabelItemInstantly"));
-  const { transpileModule, ModuleKind } = require("typescript");
-  const { runInNewContext } = require("node:vm");
-  const compiled = transpileModule(source, { compilerOptions: { module: ModuleKind.CommonJS } }).outputText;
   const snapshotAt = new Date("2026-10-11T12:00:00Z");
   const task = { title: "Fix invoice", description: "Customer asks", updatedAt: snapshotAt };
   const changedTitle = { ...task, title: "Fix invoice!" };
@@ -233,24 +231,24 @@ test("label verdict reports only content mismatches as stale, including edits be
     { current: changedTitle, contentHash: undefined },
   ]) {
     let labelReads = 0;
-    const context = {
-      exports: {},
-      labelTaskContentHash: jobs.labelTaskContentHash,
-      convertHtmlToText: (text) => text,
-      isFeatureEnabled: async () => true,
-      withholdBugFromErrorLog: (ids) => ids,
-      prisma: {
-        task: { findFirst: async () => "current" in scenario ? scenario.current : task },
-        label: { findMany: async () => scenario.labels ?? [{ id: "L1", ai_prompt: "Billing" }] },
-        $transaction: async (fn) => fn({
-          $queryRaw: async () => scenario.lockIds ?? [{ id: 7 }],
-          task: { findUnique: async () => "locked" in scenario ? scenario.locked : task },
-          taskLabel: { findMany: async () => { labelReads += 1; return []; } },
-        }),
+    const { applyAiLabelVerdict } = loadSource(source, {}, {
+      globals: {
+        labelTaskContentHash: jobs.labelTaskContentHash,
+        convertHtmlToText: (text) => text,
+        isFeatureEnabled: async () => true,
+        withholdBugFromErrorLog: (ids) => ids,
+        prisma: {
+          task: { findFirst: async () => "current" in scenario ? scenario.current : task },
+          label: { findMany: async () => scenario.labels ?? [{ id: "L1", ai_prompt: "Billing" }] },
+          $transaction: async (fn) => fn({
+            $queryRaw: async () => scenario.lockIds ?? [{ id: 7 }],
+            task: { findUnique: async () => "locked" in scenario ? scenario.locked : task },
+            taskLabel: { findMany: async () => { labelReads += 1; return []; } },
+          }),
+        },
       },
-    };
-    runInNewContext(compiled, context);
-    const result = await context.exports.applyAiLabelVerdict({ ...args, ...("contentHash" in scenario ? { contentHash: scenario.contentHash } : {}) });
+    });
+    const result = await applyAiLabelVerdict({ ...args, ...("contentHash" in scenario ? { contentHash: scenario.contentHash } : {}) });
     assert.equal(result, scenario.expected);
     if (scenario.expected === "stale") assert.equal(labelReads, 0);
   }
