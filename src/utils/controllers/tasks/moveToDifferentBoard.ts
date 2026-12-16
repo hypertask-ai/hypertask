@@ -362,11 +362,12 @@ function filterMovedTree(task: any, movedIds: Set<number>): any | null {
   return { ...task, subTasks };
 }
 
-export async function duplicateTags(taskId: number, newProjectId: number, labelIdByValue = new Map<string, number>()) {
+export async function duplicateTags(taskId: number, newProjectId: number, labelIdByValue = new Map<string, string>()) {
   const taskLabels = await prisma.taskLabel.findMany({ where: { taskId }, include: { label: true } });
   for (const taskLabel of taskLabels) {
     await prisma.taskLabel.delete({ where: { id: taskLabel.id } });
     const value = taskLabel.label.value;
+    if (!value) continue;
     const cached = labelIdByValue.get(value);
     if (cached !== undefined) {
       await prisma.taskLabel.create({ data: { taskId, labelId: cached } });
@@ -454,7 +455,7 @@ export async function cleanupTaskAndNestedSubtasks(task: any, newProjectId: numb
       ])
     )
   );
-  const labelIdByValue = new Map<string, number>();
+  const labelIdByValue = new Map<string, string>();
   for (const taskId of allTaskIds) await duplicateTags(taskId, newProjectId, labelIdByValue);
 }
 

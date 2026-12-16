@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const root = path.resolve(__dirname, "..");
 const { resolveListImport, mergeGetAllIncludesStub } = require("./helpers/mcp-task-list-blocking-stubs.cjs");
@@ -39,7 +40,7 @@ function load(file, stubs = {}) {
 }
 const relations = load("src/lib/tasks/sameBoardRelations.ts");
 const parentAccess = load("src/utils/controllers/tasks/parentTaskAccess.ts", {
-  "@/lib/flags": { FEATURE_FLAG_OWNER_USER_ID: 6, isFeatureEnabled: async () => true },
+  "@/lib/flags": { FEATURE_FLAG_OWNER_USER_ID: 6, ...stubFlags({ "htpr-10382-cycle-delete-guard": true }) },
   "@/lib/flags/definitions/htpr-10382-cycle-delete-guard": { HTPR_10382_CYCLE_DELETE_GUARD_FLAG: "htpr-10382-cycle-delete-guard" },
 });
 const mutation = load("src/lib/mcp/tasks/humanMutationOverride.ts");

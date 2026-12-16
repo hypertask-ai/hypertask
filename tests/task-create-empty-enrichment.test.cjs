@@ -6,6 +6,7 @@ const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
 const { loadSharedRoute } = require("./helpers/groupb-route.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const root = path.resolve(__dirname, "..");
 
@@ -136,7 +137,7 @@ function loadCreateRoute() {
   const sharedRoute = loadSharedRoute(async () => ({ userId: 6 }));
   const stubs = {
     "@/utils/controllers/tasks/parentTaskAccess": execute(compile("src/utils/controllers/tasks/parentTaskAccess.ts"), {
-      "@/lib/flags": { FEATURE_FLAG_OWNER_USER_ID: 6, isFeatureEnabled: async () => true },
+      "@/lib/flags": { FEATURE_FLAG_OWNER_USER_ID: 6, ...stubFlags({ "htpr-10382-cycle-delete-guard": true }) },
       "@/lib/flags/definitions/htpr-10382-cycle-delete-guard": { HTPR_10382_CYCLE_DELETE_GUARD_FLAG: "htpr-10382-cycle-delete-guard" },
     }),
     "@/lib/auth/desktopCliTokenUser": { getDesktopCliTokenUser: async () => null, logDesktopCliAuthorization() {} },
