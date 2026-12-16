@@ -31,7 +31,7 @@ function inviteLinkComponent(atoms) {
   const start = source.indexOf("const inviteRequested =");
   const end = source.indexOf("const readyBoardRender =", start);
   assert.ok(start >= 0 && end > start, "Load the real invite hooks and effect, not a copied implementation");
-  const code = compile(`
+  const code = `
     const { useEffect, useRef, useState } = React;
     const { useRecoilState, useRecoilValue, useSetRecoilState } = state;
     const { showCommandsAtom, currentProjectAtom } = atoms;
@@ -42,7 +42,7 @@ function inviteLinkComponent(atoms) {
       ${source.slice(start, end)}
       return null;
     }
-  `);
+  `;
   return loadSource(`${code}\nmodule.exports = InviteLink;`, {}, { globals: {
     React, state, atoms, CommandMode, getNextRouterAwareHistoryState,
   } });
