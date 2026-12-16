@@ -457,6 +457,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
 
   if (isMbl) {
     return (
+      <>
       <div
         data-ai-chat-mobile-header
         className={phoneChatFullscreen
@@ -501,14 +502,6 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
             <ChevronDown size={14} strokeWidth={1.75} aria-hidden />
           </div>}
         </div>
-        {phoneChatFullscreen && !pathname?.startsWith("/chat") && (!sidebarChats || sidebarChats.target.kind === "ai") && (
-          <ChatScopeControl
-            mobile
-            compact
-            ticketScopeEnabled={true}
-            onRestoreFocus={() => editor?.commands.focus("end")}
-          />
-        )}
         {agentsButton}
         <div className="relative shrink-0" ref={dropdownRef}>
           {historyButton}
@@ -524,6 +517,17 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
           <SquarePen size={20} strokeWidth={1.75} />
         </button>
       </div>
+      {phoneChatFullscreen && !pathname?.startsWith("/chat") && (!sidebarChats || sidebarChats.target.kind === "ai") && (
+        <div className="flex shrink-0 items-center justify-end px-2 pb-1 text-white-black">
+          <ChatScopeControl
+            mobile
+            compact
+            ticketScopeEnabled={true}
+            onRestoreFocus={() => editor?.commands.focus("end")}
+          />
+        </div>
+      )}
+      </>
     );
   }
 
