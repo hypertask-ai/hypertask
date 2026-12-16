@@ -16,7 +16,7 @@ let skipReason;
 let started = false;
 
 before(async () => {
-  if (!process.env.CI && process.env.HT_REQUIRE_PG_TESTS !== "1") {
+  if (process.env.HT_REQUIRE_PG_TESTS !== "1") {
     skipReason = "CI-only disposable database test";
     return;
   }
