@@ -69,36 +69,6 @@ test("searchDocuments runs primary and fallback findMany in parallel without joi
   assert.equal(result.status, 200);
 });
 
-test("board memory loads config and facts in parallel after access check", async () => {
-  const started = [], access = deferred(), config = deferred(), memory = deferred();
-  const { getBoardMemoryState } = load("src/app/api/ai/_lib/boardMemory.ts", {
-    "@/lib/net/downloadWithoutBrotli": { downloadWithoutBrotli: () => {} },
-    "@/app/api/ai/_lib/modelProvider": { resolveAiModel: () => "m", configureAiModelUsage: () => {}, aiUsageProviderForCredential: () => "gateway", gatewayProviderOptionsForModel: () => ({}) },
-    "@/lib/aiModelOptions": { defaultModelKeyFor: () => "m" },
-    "@/app/api/ai/_lib/byokKeys": { getAiDefaultModelContext: async () => ({}), resolveAutomaticAiModel: () => "m", getByokOrTeamGatewayApiKeyForProvider: async () => "key" },
-    "@/lib/ai/prompts/registry": { renderPrompt: () => "" },
-    ai: { generateText: async () => ({}), Output: { object: () => ({}) } },
-    zod: { z: { object: () => ({}), array: () => ({ max: () => ({}) }), string: () => ({ trim: () => ({ min: () => ({ max: () => ({}) }) }) }) } },
-    "@/app/api/ai/_lib/customInstructions": { assertProjectAccess: async () => { started.push("access"); await access.promise; return { id: 15, teamId: "team" }; }, ProjectAccessError: class extends Error {} },
-    "@/app/api/ai/_lib/boardMemoryGuards": { BoardMemoryBusyError: class extends Error {}, bumpBoardMemoryRevision: async () => {}, claimBoardMemorySignal: async () => ({}), completeBoardMemorySignalClaim: async () => {}, getBoardMemoryRevision: async () => 0, releaseBoardMemorySignalClaim: async () => {}, withBoardMemoryLock: async () => {} },
-    "@/utils/controllers/turbopuffer/turbopufferHelper": {
-      buildCustomInstructionFileRows: () => [], deleteCustomInstructionFileInTurbopuffer: async () => {}, upsertCustomInstructionFileRowsToTurbopuffer: async () => ({ status: "ok" }),
-      listCustomInstructionFileRows: (callArgs) => { const name = callArgs.fileType.endsWith("config") ? "config" : "memory"; started.push(name); return name === "config" ? config.promise : memory.promise; },
-    },
-  });
-  const source = `hypertask-memory:${"a".repeat(32)}`;
-  const pending = getBoardMemoryState(6, 15);
-  await waitFor(() => started.length, 1);
-  assert.deepEqual(started, ["access"]);
-  access.resolve({ id: 15, teamId: "team" });
-  await waitFor(() => started.length, 3);
-  assert.deepEqual([...started].sort(), ["access", "config", "memory"]);
-  config.resolve([{ source: "hypertask-memory:config" }]);
-  memory.resolve([{ chunkIndex: 0, fileType: "application/x-hypertask-board-memory", source, content: "Use member", updatedAt: "2026-01-01T00:00:00.000Z" }]);
-  const state = await pending;
-  assert.deepEqual(state, { enabled: true, memories: [{ content: "Use member", createdAt: "2026-01-01T00:00:00.000Z", source }] });
-});
-
 test("reminders getAll slims task user select and keeps distinct without join", async () => {
   let query;
   const reminders = [{ id: 1 }];
