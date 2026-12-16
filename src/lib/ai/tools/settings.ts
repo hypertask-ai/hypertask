@@ -6,7 +6,8 @@ import { boardSettingChangeSchema, boardTeamSettingChangeSchema, isTeamSettingCh
 import { withToolErrors } from "./execution";
 import type { ToolContext } from "./context";
 
-export function createSettingsTool(context: ToolContext, teamSettingsChatEnabled = false) {
+export function createSettingsTool(context: ToolContext) {
+  const { teamSettingsChatEnabled = false } = context;
   let proposalIssued = false;
   const memberPage = ["members", "board-members"].includes(context.body?.settings_context?.section ?? "");
   return {
