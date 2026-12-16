@@ -170,7 +170,7 @@ test("taskSearchByParam search uses joined owner loading and slim project and us
   );
 });
 
-test("labels getByProject uses joined loading and keeps the 200 label payload", async () => {
+test("labels getByProject computes counts from task rows and keeps the 200 label payload", async () => {
   const calls = { labelFindMany: [] };
   const prisma = {
     project: {
@@ -186,8 +186,9 @@ test("labels getByProject uses joined loading and keeps the 200 label payload", 
             task: [
               { task: { id: 11, status: "Normal" } },
               { task: { id: 12, status: "Archive" } },
+              { task: { id: 13, status: "Normal" } },
             ],
-            _count: { task: 1 },
+            _count: { task: 99 },
           },
         ];
       },
@@ -226,9 +227,10 @@ test("labels getByProject uses joined loading and keeps the 200 label payload", 
 
   assert.equal(res.statusCode, 200);
   const labelQuery = calls.labelFindMany[0];
-  assert.equal(labelQuery.relationLoadStrategy, "join");
+  assert.equal(labelQuery.relationLoadStrategy, undefined);
+  assert.equal(labelQuery.include._count, undefined);
   assert.deepEqual(labelQuery.orderBy, { value: "asc" });
   assert.equal(res.body.length, 1);
-  assert.equal(res.body[0]._count.task, 1);
+  assert.equal(res.body[0]._count.task, 2);
   assert.equal(res.body[0]._count.archived, 1);
 });
