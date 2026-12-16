@@ -33,12 +33,12 @@ const getMyTasks = async (
 ) => {
   try {
     let snoozeEnabled = false;
-    const { json: projects } = await getAllMinimal(
-      userId,
-      "Calendar",
-      includeViewMetadata,
-    );
-    const projectIds = projects.map((project) => project.id);
+    const metadataProjects = includeViewMetadata
+      ? (await getAllMinimal(userId, "Calendar", true)).json
+      : null;
+    const projectIds = metadataProjects
+      ? metadataProjects.map((project) => project.id)
+      : (await getAllMinimal(userId, "IdsAndTitles")).json.map((project) => project.id);
     if (projectIds.length === 0) {
       return {
         sections: [],
@@ -201,8 +201,8 @@ const getMyTasks = async (
     const grouped = groupMyTasksByBoard(
       tasksWithSections as unknown as MyTasksBoardTask[],
     );
-    const boards: MyTasksBoardMetadata[] = includeViewMetadata
-      ? projects.map((project) => {
+    const boards: MyTasksBoardMetadata[] = metadataProjects
+      ? metadataProjects.map((project) => {
           const memberMap = new Map<
             number,
             { id: number; displayName: string; photoURL: string | null }
