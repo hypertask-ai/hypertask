@@ -41,6 +41,7 @@ import {
   Search,
   SquarePen,
   Trash2,
+  X,
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -395,6 +396,12 @@ export default function Chat({ initialSessionId }: ChatProps) {
   const phoneChatDrawer = useFlag(HTPR_9302_PHONE_CHAT_DRAWER_FLAG);
   const isMbl = useContext(MobileViewContext);
   const [phoneRailOpen, setPhoneRailOpen] = useState(false);
+  const historyTriggerRef = useRef<HTMLButtonElement>(null), wasPhoneRailOpen = useRef(false);
+  const phoneRailDialogOpen = phoneChatDrawer && isMbl && phoneRailOpen;
+  useEffect(() => {
+    if (phoneRailDialogOpen) wasPhoneRailOpen.current = true;
+    else if (wasPhoneRailOpen.current) { wasPhoneRailOpen.current = false; historyTriggerRef.current?.focus(); }
+  }, [phoneRailDialogOpen]);
   const [searchQuery, setSearchQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const [searchIndex, setSearchIndex] = useState(0);
@@ -661,6 +668,7 @@ export default function Chat({ initialSessionId }: ChatProps) {
           : "relative hidden h-full shrink-0 flex-col border-r border-light-black-border-1 bg-modalBackground md:flex"}
         style={phoneChatDrawer && isMbl && phoneRailOpen ? undefined : { width: clampFullScreenChatRailWidth(railWidthPx) }}
       >
+        {phoneChatDrawer && isMbl && <div className="flex justify-end px-1 pt-1"><button type="button" aria-label="Close past chats" onClick={() => setPhoneRailOpen(false)} className="flex h-11 w-11 touch-manipulation items-center justify-center rounded-[4px] text-icon-dark-gray transition-colors hover:bg-hover-active hover:text-white-black"><X size={16} strokeWidth={1.75} aria-hidden /></button></div>}
         <div className="p-3">
           <button
             type="button"
@@ -752,7 +760,7 @@ export default function Chat({ initialSessionId }: ChatProps) {
               {currentSession?.title ?? "AI Chat"}
             </h1>
             {phoneChatDrawer && isMbl && (
-              <button type="button" onClick={() => setPhoneRailOpen((open) => !open)} aria-label="Chat history" aria-expanded={phoneRailOpen} aria-controls="ai-chat-phone-history"
+              <button type="button" ref={historyTriggerRef} onClick={() => setPhoneRailOpen((open) => !open)} aria-label="Chat history" aria-expanded={phoneRailOpen} aria-controls="ai-chat-phone-history"
                 className="flex h-11 w-11 touch-manipulation items-center justify-center rounded-[4px] text-icon-dark-gray transition-colors hover:bg-hover-active hover:text-white-black">
                 <History size={20} strokeWidth={1.75} />
               </button>

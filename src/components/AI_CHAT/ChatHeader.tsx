@@ -188,6 +188,12 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
   const dropdownRef = useRef<HTMLDivElement>(null);
   const overflowRef = useRef<HTMLDivElement>(null);
   const historyEndRef = useRef<HTMLDivElement>(null);
+  const historyTriggerRef = useRef<HTMLButtonElement>(null), wasPastChatDrawerOpen = useRef(false);
+  const pastChatDrawerOpen = phonePastChatDrawerEnabled && isMbl && isDropdownOpen;
+  useEffect(() => {
+    if (pastChatDrawerOpen) wasPastChatDrawerOpen.current = true;
+    else if (wasPastChatDrawerOpen.current) { wasPastChatDrawerOpen.current = false; historyTriggerRef.current?.focus(); }
+  }, [pastChatDrawerOpen]);
   useEffect(() => {
     const chatHeight = headerRef.current?.parentElement?.clientHeight;
     setHistoryMaxHeight(isDropdownOpen && chatHeight ? Math.round(chatHeight * 0.75) : undefined);
@@ -303,6 +309,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
           options[next]?.scrollIntoView?.({ block: "nearest" });
         }}
       >
+        {phonePastChatDrawerEnabled && isMbl && <div className="flex justify-end px-1 pt-1"><button type="button" aria-label="Close past chats" onClick={() => setIsDropdownOpen(false)} className="flex h-11 w-11 touch-manipulation items-center justify-center rounded-[4px] text-icon-dark-gray transition-colors hover:bg-hover-active hover:text-white-black"><X size={16} strokeWidth={1.75} aria-hidden /></button></div>}
         {agentView && sidebarChats && (
           <div
             ref={agentViewRef}
@@ -423,7 +430,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
   };
 
   const historyButton = (
-    <button type="button" onMouseDown={sidebarChats ? (event) => event.stopPropagation() : undefined}
+    <button type="button" ref={historyTriggerRef} onMouseDown={sidebarChats ? (event) => event.stopPropagation() : undefined}
       onClick={() => { if (sidebarChats) { closeConversations(); closeAgents(); setIsOverflowOpen(false); } setIsDropdownOpen((open) => !open); }}
       aria-label="Chat history" aria-controls="ai-chat-session-history" aria-expanded={isDropdownOpen}
       className={isMbl

@@ -165,6 +165,12 @@ test("phone flag on closes the past-chat drawer on backdrop tap and Escape", asy
       document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
     assert.equal(view.container.querySelector('[role="dialog"][aria-label="Past chats"]'), null);
+    await openHeaderHistory(view);
+    const closePastChats = view.container.querySelector('[aria-label="Close past chats"]');
+    assert.ok(closePastChats);
+    await view.click(closePastChats);
+    assert.equal(view.container.querySelector('[role="dialog"][aria-label="Past chats"]'), null);
+    assert.equal(document.activeElement, view.container.querySelector('[aria-label="Chat history"]'));
   } finally {
     await view.cleanup();
   }
@@ -174,8 +180,8 @@ async function mountFullScreenChat({ mobile, drawer }) {
   const { cleanup: cleanupDom } = setupDom("https://app.hypertask.ai/chat");
   const stamp = new Date().toISOString();
   const chats = [
-    { id: "chat-budget", title: "Budget review", createdAt: stamp, updatedAt: stamp },
-    { id: "chat-launch", title: "Launch plan", createdAt: stamp, updatedAt: stamp },
+    { id: "chat-budget", title: "Budget review", createdAt: stamp, updatedAt: stamp, hasMessages: true },
+    { id: "chat-launch", title: "Launch plan", createdAt: stamp, updatedAt: stamp, hasMessages: true },
   ];
   const selected = [];
   const noop = () => {};
@@ -261,6 +267,7 @@ test("phone /chat opens the past-chat drawer, switches chats and closes it", asy
     assert.match(drawer.className, /\bfixed\b/);
     assert.match(drawer.textContent, /New chat/);
     assert.match(drawer.textContent, /Launch plan/);
+    assert.ok(drawer.querySelector('[aria-label="Close past chats"]'));
     const launch = [...drawer.querySelectorAll("li > div > button")].find((row) => row.textContent.includes("Launch plan"));
     assert.ok(launch);
     await view.click(launch);
