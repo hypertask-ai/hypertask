@@ -4,10 +4,26 @@ const test = require('node:test');
 const { loadModule } = require('./helpers/loadModule.cjs');
 
 const { getAllCommands } = loadModule('src/components/Modals/commands/HTC/AllCommands.ts');
+const { boardCommands } = loadModule('src/components/Modals/commands/HTC/domains/boardCommands.ts');
 
 const palettes = {
   board: getAllCommands({ context: 'Others' }),
   task: getAllCommands({ context: 'Task', taskOptions: { isKanban: false, isMyTasks: false } }),
+  todoBoard: [
+    ...getAllCommands({ context: 'Others' }),
+    {
+      group: 'Boards',
+      commandLists: boardCommands({
+        projects: [{ id: 9030, title: 'To Do' }],
+        currentProject: null,
+        onMyTasks: false,
+        myTasksViewsEnabled: false,
+        myTasksScopesEnabled: false,
+        columnArchiveEnabled: false,
+        context: 'Others',
+      }),
+    },
+  ],
 };
 
 const loadSearch = (synonymsEnabled) => {
@@ -93,10 +109,17 @@ test('multi-word goals ignore the filler words on and off', () => {
   assert.equal(topKey(withSynonyms, 'board', 'switch off dark mode'), 'darkTheme');
 });
 
-test('a query of filler words alone lists no commands', () => {
+test('a query of filler words alone still runs literal matching and keeps the handover', () => {
   const results = withSynonyms('board', 'the a to');
-  assert.deepEqual(results, []);
+  assert.ok(results.some((command) => command.key === 'searchTasksHandover'));
   assert.ok(withSynonyms('board', 'invite').length > 0);
+});
+
+test('filler-word board names keep their literal match and the task search handover', () => {
+  const results = withSynonyms('todoBoard', 'To Do');
+  assert.equal(topCommandKey(withSynonyms, 'todoBoard', 'To Do'), 'gotoBoard-9030');
+  assert.ok(results.some((command) => command.key === 'searchTasksHandover'));
+  assert.equal(topKey(withSynonyms, 'board', 'switch on dark mode'), 'darkTheme');
 });
 
 test('matching runs on the shipped list and never calls the network', () => {

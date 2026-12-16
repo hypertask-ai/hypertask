@@ -94,10 +94,16 @@ const useHTC = (
   const collectResults = useCallback((searchTerm: string, synonymsEnabled: boolean) => {
     const tokens = searchTerm.toLowerCase().trim().split(/\s+/).filter(Boolean);
     if (tokens.length === 0) return emptyQueryCommands;
-    const searched = synonymsEnabled && tokens.length > 1
+    const fillerStrippedTokens = synonymsEnabled && tokens.length > 1
       ? tokens.filter((token) => !FILLER_WORDS.has(token))
-      : tokens;
-    if (searched.length === 0) return [{ group: "Results", commandLists: [] }];
+      : [];
+
+    const scoreTokens = (command: ICommandList, synonyms: string, candidateTokens: string[]) => {
+      if (candidateTokens.length === 0) return null;
+      const tokenScores = candidateTokens.map((token) => scoreToken(command, token, synonyms));
+      if (tokenScores.some((score) => score === 0)) return null;
+      return tokenScores.reduce<number>((sum, score) => sum + score, 0);
+    };
 
     const seen = new Set<string>();
     const ranked = allCommands_
@@ -111,8 +117,14 @@ const useHTC = (
       })
       .map((command) => {
         const synonyms = synonymsEnabled ? commandSynonymText(command.key) : "";
-        const tokenScores = searched.map((token) => scoreToken(command, token, synonyms));
-        if (tokenScores.some((score) => score === 0)) return null;
+        const literalScore = scoreTokens(command, synonyms, tokens);
+        const fillerScore = scoreTokens(command, synonyms, fillerStrippedTokens);
+        const matchScore = literalScore === null
+          ? fillerScore
+          : fillerScore === null
+            ? literalScore
+            : Math.max(literalScore, fillerScore);
+        if (matchScore === null) return null;
 
         const usage = frequentlyUsed[command.key];
         const frecencyBoost = getHTCFrecencyScore(
@@ -121,7 +133,7 @@ const useHTC = (
         );
         return {
           command,
-          score: tokenScores.reduce<number>((sum, score) => sum + score, 0) + frecencyBoost,
+          score: matchScore + frecencyBoost,
         };
       })
       .filter((result): result is { command: ICommandList; score: number } => result !== null)
