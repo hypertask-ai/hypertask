@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 function deferred() {
   let resolve;
@@ -98,7 +99,7 @@ test("task templates GET overlaps project access with template and section reads
       NextResponse: { json: (body, init = {}) => ({ body, status: init.status ?? 200 }) },
     },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 42 }) },
-    "@/lib/flags": { isFeatureEnabled: async () => true },
+    "@/lib/flags": stubFlags({}),
     "@/lib/flags/keys": { HTPR_7472_TASK_TEMPLATES_FLAG: "htpr-7472-task-templates" },
     "@/lib/prisma": { default: prisma },
     "@/utils/controllers/projects/getAllIncludes": {
@@ -178,7 +179,7 @@ test("task templates GET returns 404 without reading labels when the project is 
       NextResponse: { json: (body, init = {}) => ({ body, status: init.status ?? 200 }) },
     },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 42 }) },
-    "@/lib/flags": { isFeatureEnabled: async () => true },
+    "@/lib/flags": stubFlags({}),
     "@/lib/flags/keys": { HTPR_7472_TASK_TEMPLATES_FLAG: "htpr-7472-task-templates" },
     "@/lib/prisma": { default: prisma },
     "@/utils/controllers/projects/getAllIncludes": {
