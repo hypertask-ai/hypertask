@@ -5,7 +5,7 @@ const hookId = "11111111-1111-4111-8111-111111111111", boardHookId = "22222222-2
 const secrets = ["cipher-secret", "whsec-secret", "ht_live_secret"];
 function harness(flag = true) {
   const state = {
-    flag, writes: 0, receipts: 0, records: new Map(), userProjectViews: [], drafts: 0, team: { id: "team-1", aiProviderSettings: {}, googleAccount: { userId: 6 } }, members: [{ userId: 42, status: "Accepted", agentId: null }],
+    flag, writes: 0, receipts: 0, logs: [], records: new Map(), userProjectViews: [], drafts: 0, team: { id: "team-1", aiProviderSettings: {}, googleAccount: { userId: 6 } }, members: [{ userId: 42, status: "Accepted", agentId: null }],
     sections: [{ id: 5, projectId: 15, deleted: false, visibility: true, section_title: "Doing" }], settings: [{ userId: 6, notification: true }, { userId: 42, notification: true }],
     keys: [{ teamId: "team-1", provider: "openai", enabled: true, ciphertext: "cipher-secret" }], tokens: [{ id: 3, teamId: "team-1", enabled: true, name: "Ops", key: "ht_live_secret" }],
     skills: [{ id: 8, userId: 6, projectId: null, enabled: true, name: "Ship" }, { id: 9, userId: 42, projectId: null, enabled: true, name: "Notes" }],
@@ -26,7 +26,7 @@ function harness(flag = true) {
     project: { findFirst: async ({ where, select }) => !where.OR ? (where.id === 15 ? { project_view: { id: "project-view-1", default_view: state.views.find((view) => view.id === "view-default") ?? null, user_project_views: state.userProjectViews.filter((row) => row.userId === select?.project_view?.select?.user_project_views?.where?.userId).map((row) => ({ id: row.id, appliedView: state.views.find((view) => view.id === row.appliedViewId) ?? null, unsavedView: state.views.find((view) => view.id === row.unsavedViewId) ?? null })) } } : null) : where.id === 15 && (where.OR[0].ownerId === 6 || state.members.some((member) => member.userId === where.OR[0].ownerId && member.status === "Accepted" && member.agentId === null)) ? { id: 15, team: state.team } : null },
     team: { findUnique: async ({ where }) => where.id === state.team.id ? state.team : null, update: async ({ where, data }) => { if (where.id !== state.team.id) throw new Error("missing team"); state.team.aiProviderSettings = data.aiProviderSettings; state.writes += 1; return state.team; } },
     view: viewStore, user_Project_View: userProjectViewStore, section: bag(state.sections), userSetting: bag(state.settings), teamByokApiKey: bag(state.keys), aI_Skill: bag(state.skills), webhookSubscription: bag(state.hooks), betterAuthApiKey: bag(state.tokens),
-    aiSettingOperation: { create: async () => { state.receipts += 1; return {}; }, deleteMany: async () => ({ count: 0 }), findFirst: async () => null },
+    aiSettingOperation: { create: async () => { state.receipts += 1; return {}; }, deleteMany: async () => ({ count: 0 }), findFirst: async () => null }, logs: { create: async ({ data }) => { state.logs.push(data); return {}; } },
     $transaction: async (fn) => fn(db), $queryRaw: async () => [{ aiProviderSettings: state.team.aiProviderSettings }],
   };
   const mocks = {
@@ -68,6 +68,10 @@ test("still allowed: the owner previews, applies, and undoes one switch in each 
     assert.equal((await act(h, 6, card.id, "undo", entry.scope)).proposal.status, "undone"); assert.equal(entry.read(h.state), true);
   }
   assert.equal(h.state.writes, cases.length * 2 + 4); assert.equal(h.state.receipts, cases.length * 2); assert.equal(h.state.team.aiProviderSettings.openai, true);
+  const logs = h.state.logs.map((row) => ({ ...row, entry: JSON.parse(row.log) }));
+  assert.equal(logs.length, 8); assert.equal(new Set(logs.map((row) => row.entry.what)).size, 4);
+  assert.deepEqual([...new Set(logs.map((row) => [row.type, row.status, row.LoggedById, row.entry.event, row.entry.teamId, row.entry.kind, row.entry.who, typeof row.entry.proposalId === "string" && row.entry.proposalId.length > 0].join("|")))], ["Team|Normal|6|ai_team_setting|team-1|team-area|6|true"]);
+  assert.deepEqual(logs.map((row) => [row.entry.action, row.entry.from, row.entry.to]), ["apply", "undo", "apply", "undo", "apply", "undo", "apply", "undo"].map((action, index) => [action, index % 2 === 0, index % 2 === 1]));
   assert.equal(JSON.stringify(await h.actions.readSettingsPage(6, cases[3].scope)).includes("cipher-secret"), false);
 });
 test("now refused: a member cannot change owner-only switches; still allowed: their column, email switch, and own skill", async () => {

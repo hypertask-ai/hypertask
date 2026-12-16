@@ -5,6 +5,9 @@ import { teamAiFeatureModelsQueryKey } from "@/lib/aiModelPreferences";
 
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
+import { HTPR_9284_AI_CHAT_CHANGE_LOG_FLAG } from "@/lib/flags/definitions/htpr-9284-ai-chat-change-log";
+import { useRecoilValue } from "@/lib/state";
+import { currentUserAtom } from "@/store";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
 import axios from "axios";
 import { useEffect, useMemo, useState } from "react";
@@ -45,6 +48,7 @@ import { cn } from "@/utils/undoActions/helperFuncs";
 import SettingsCard from "./SettingsCard";
 import SettingsSectionShell from "./SettingsSectionShell";
 import SettingsToggle from "./SettingsToggle";
+import AiChatChangeLogCard from "./AiChatChangeLogCard";
 import { useSettingsTeam } from "./useSettingsTeam";
 
 type FeatureModelRow = {
@@ -313,6 +317,8 @@ function DictationProviderDropdown({
 
 const AiFeaturesSection = () => {
   const grokGemini4Enabled = useFlag(HTPR_7939_GROK_GEMINI4_MODELS_FLAG);
+  const changeLogEnabled = useFlag(HTPR_9284_AI_CHAT_CHANGE_LOG_FLAG);
+  const currentUser = useRecoilValue(currentUserAtom);
   const haikuDefaultEnabled = true;
   const haiku55Enabled = true;
   const gatedModelOptions = grokGemini4Enabled
@@ -323,7 +329,8 @@ const AiFeaturesSection = () => {
     ? ticketModelOptions.filter((option) => isAiModelOptionVisible(option, true, true, true))
     : ticketModelOptions.filter((option) => isAiModelOptionVisible(option, false, true, true));
   const queryClient = useQueryClient();
-  const { teamId, billing } = useSettingsTeam();
+  const { teamId, billing, ownerAndMembers } = useSettingsTeam();
+  const changeLogTeamId = currentUser?.id && ownerAndMembers.owner?.id === currentUser.id ? teamId ?? null : null;
   const credentialContext = useAiDefaultModelContext(teamId);
   const defaultContext = { ...credentialContext, haikuDefaultEnabled, plan: billing?.storePlanId, hasByok: hasHaikuByokProviderFlags(billing?.byokProviderFlags) };
   const {
@@ -660,6 +667,7 @@ const AiFeaturesSection = () => {
       ) : (
         renderFeatureSections(rows, true)
       )}
+      {changeLogEnabled && changeLogTeamId ? <AiChatChangeLogCard teamId={changeLogTeamId} /> : null}
     </SettingsSectionShell>
   );
 };

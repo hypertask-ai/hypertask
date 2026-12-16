@@ -161,6 +161,7 @@ function harness({ savedAuto = false, plan = "Free", saved = null, teamByok = fa
     "@/lib/aiModelOptions": catalog, "@/lib/aiProviders": providers, "@/lib/systemModelLadder": ladder,
     "@/lib/aiModelPreferences": load(path.join(root, "src/lib/aiModelPreferences.ts")),
     "@/app/api/ai/_lib/modelProvider": modelApi,
+    "@/app/api/ai/_lib/tokenPassOrder": load(path.join(root, "src/app/api/ai/_lib/tokenPassOrder.ts")),
     "@/app/api/ai/_lib/planGate": gate, "@/app/api/ai/_lib/byokKeys": byok,
     "@/app/api/ai/_lib/providerGate": providerGate,
     "@/app/api/ai/_lib/promptCache": { cachedInstructionsForUser: async (_userId, args) => `${args.fixed}${args.suffix ?? ""}` },

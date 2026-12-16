@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { LogType, Status, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_9282_TEAM_SETTINGS_CHAT_FLAG } from "@/lib/flags/definitions/htpr-9282-team-settings-chat";
@@ -63,8 +63,10 @@ async function board(userId: number, projectId: number) {
 async function owned(userId: number, projectId: number) { const project = await board(userId, projectId); if (project.team.googleAccount.userId !== userId) throw new Error("Only the team owner can change this setting."); return project; }
 function numericId(target: string) { const id = /^[1-9]\d*$/.test(target) ? Number(target) : NaN; if (!Number.isSafeInteger(id)) throw new Error("Choose a listed item."); return id; }
 function providerSettings(settings: unknown, provider: string, enabled: boolean) { const current = isRecord(settings) ? { ...settings } : {}, bag = current.providers; return isRecord(bag) ? { ...current, providers: { ...bag, [provider]: enabled } } : { ...current, [provider]: enabled }; }
-async function commit<T>(write: (tx: Tx) => Promise<T>, operation?: Receipt) { return prisma.$transaction(async (tx) => { const result = await write(tx); if (operation) await tx.aiSettingOperation.create({ data: operation }); return result; }); }
-async function one(write: (tx: Tx) => Promise<{ count: number }>, operation?: Receipt) { await commit(async (tx) => { if ((await write(tx)).count !== 1) throw new Error(stale); return true; }, operation); }
+function teamAuditRow(receipt: Receipt, teamId: string, label: string, change: TeamChange, from: boolean, to: boolean) { return { type: LogType.Team, status: Status.Normal, LoggedById: receipt.userId, log: JSON.stringify({ event: "ai_team_setting", action: receipt.action, who: receipt.userId, what: label, kind: change.kind, from, to, teamId, proposalId: receipt.proposalId }) }; }
+async function record(tx: Tx, operation: Receipt, audit?: (receipt: Receipt) => ReturnType<typeof teamAuditRow>) { await tx.aiSettingOperation.create({ data: operation }); if (audit) await tx.logs.create({ data: audit(operation) }); }
+async function commit<T>(write: (tx: Tx) => Promise<T>, operation?: Receipt, audit?: Parameters<typeof record>[2]) { return prisma.$transaction(async (tx) => { const result = await write(tx); if (operation) await record(tx, operation, audit); return result; }); }
+async function one(write: (tx: Tx) => Promise<{ count: number }>, operation?: Receipt, audit?: Parameters<typeof record>[2]) { await commit(async (tx) => { if ((await write(tx)).count !== 1) throw new Error(stale); return true; }, operation, audit); }
 export async function readTeamAreaPage(userId: number, scope: SettingsScope) {
   if (!listed.has(scope.section) || !(await isFeatureEnabled(HTPR_9282_TEAM_SETTINGS_CHAT_FLAG, userId)) || !scope.projectId) return null;
   if (scope.section === "skills") return { skills: await prisma.aI_Skill.findMany({ where: { userId, projectId: null }, select: { id: true, name: true, enabled: true }, orderBy: { id: "asc" } }) };
@@ -114,12 +116,13 @@ export async function readTeamArea(userId: number, scope: SettingsScope, change:
   if (!token) throw new Error("Management key not found."); return { label: `${token.name || "Management key"} enabled`, value: token.enabled };
 }
 export async function applyTeamArea(userId: number, scope: SettingsScope, change: TeamChange, expected: boolean, next: boolean, operation?: Receipt, restore?: ColumnVisibilitySnapshot): Promise<ColumnVisibilitySnapshot | undefined> {
-  if ((await readTeamArea(userId, scope, change)).value !== expected) throw new Error(stale);
+  const current = await readTeamArea(userId, scope, change); if (current.value !== expected) throw new Error(stale);
   if (change.area === "notification-default") { await one((tx) => tx.userSetting.updateMany({ where: { userId, notification: expected }, data: { notification: next } }), operation); return undefined; }
   const projectId = scope.projectId; if (!projectId) throw new Error("Select a board first.");
   if (change.area === "column") return applyColumnChange(userId, projectId, numericId(change.target), expected, next, operation, restore);
   if (change.area === "skill") { await one((tx) => tx.aI_Skill.updateMany({ where: { id: numericId(change.target), userId, projectId: null, enabled: expected }, data: { enabled: next } }), operation); return undefined; }
   const teamId = (await owned(userId, projectId)).team.id;
+  const audit = (receipt: Receipt) => teamAuditRow(receipt, teamId, current.label, change, expected, next);
   if (change.area === "ai-model") {
     if (!isAiProviderKey(change.target)) throw new Error("Unknown AI provider."); const provider = change.target;
     await withLockedTeamAiSettings(teamId, async (tx, current) => {
@@ -127,7 +130,7 @@ export async function applyTeamArea(userId: number, scope: SettingsScope, change
       const stored = providerSettings(current, provider, next);
       if (resolveTeamProviderEnabled(stored, provider) !== next) throw new Error("Turn off GDPR safe mode before enabling this provider.");
       await tx.team.update({ where: { id: teamId }, data: { aiProviderSettings: stored as Prisma.InputJsonValue } });
-      if (operation) await tx.aiSettingOperation.create({ data: operation });
+      if (operation) await record(tx, operation, audit);
     }); return undefined;
   }
   if (change.area === "ai-key") {
@@ -146,10 +149,10 @@ export async function applyTeamArea(userId: number, scope: SettingsScope, change
       const aiProvider = getAiProviderByByokKey(provider);
       const key = next && aiProvider ? await tx.teamByokApiKey.findFirst({ where: { teamId, provider }, select: { enabled: true, ciphertext: true } }) : null;
       if (aiProvider && key?.enabled && key.ciphertext?.trim()) await tx.team.update({ where: { id: teamId }, data: { aiProviderSettings: providerSettings(current, aiProvider.key, true) as Prisma.InputJsonValue } });
-      if (operation) await tx.aiSettingOperation.create({ data: operation });
+      if (operation) await record(tx, operation, audit);
     });
     return undefined;
   }
-  if (change.area === "integration") { await one((tx) => tx.webhookSubscription.updateMany({ where: { id: change.target, ...webhookWhere(teamId), active: expected }, data: { active: next } }), operation); return undefined; }
-  await one((tx) => tx.betterAuthApiKey.updateMany({ where: { id: numericId(change.target), teamId, enabled: expected }, data: { enabled: next } }), operation); return undefined;
+  if (change.area === "integration") { await one((tx) => tx.webhookSubscription.updateMany({ where: { id: change.target, ...webhookWhere(teamId), active: expected }, data: { active: next } }), operation, audit); return undefined; }
+  await one((tx) => tx.betterAuthApiKey.updateMany({ where: { id: numericId(change.target), teamId, enabled: expected }, data: { enabled: next } }), operation, audit); return undefined;
 }

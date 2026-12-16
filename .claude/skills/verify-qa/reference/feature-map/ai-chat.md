@@ -43,6 +43,7 @@
 - `ai-settings` With `htpr-7622-ai-settings` on, personal AI chat beside an open Settings page can propose one change on that page. Apply and Undo go through the app card.
 - `ai-team-settings` With `htpr-7769-ai-team-settings` also on, chat on Members or Board members can propose board label create or rename, a board role, or removing a team member, only on the team that owns the open board.
 - `ai-team-settings-chat` With `htpr-9282-team-settings-chat` on (Owner + QA), the settings side chat can propose one reversible switch for column visibility, the email notification switch, an AI provider, an existing own key, an own skill, a webhook, or a management key. Owner-only switches stay owner-only. Off keeps those pages manual.
+- `ai-chat-change-log` With `htpr-9284-ai-chat-change-log` on (Owner + QA), Team settings > AI features shows the team owner a read-only list of AI chat team setting changes (who, what, from -> to, when) from `src/app/api/teams/ai-chat-change-log/route.ts`, rendered by `src/components/Modals/Settings/AiChatChangeLogCard.tsx` inside `src/components/Modals/Settings/AiFeaturesSection.tsx`. Non-owners get 403 on the log endpoint; Off hides the card.
 - `ai-chat-open-switches` The three per-person auto-open switches are stored and validated by `POST /api/users/preferences` (flag `htpr-7650-ai-chat-open-switches` retired).
 - `prompt-caching` Prompt caching is permanent: Claude gateway chat uses automatic caching and OpenAI gateway chat uses a session cache key. Stable rules stay before live context (flag `htpr-7689-prompt-caching` retired; always on).
 - `deepseek-flash-fast` The picker lists DeepSeek V4.1 Flash Fast. Saved and requested choices of it are kept.
@@ -255,7 +256,7 @@ Send any chat message. The system prompt uses the lean agent instructions and na
 
 `src/app/api/ai/_lib/editorAi.ts` enables the Task Writer funding order; `src/app/api/ai/_lib/tokenPassFallback.ts` tries Token Pass before paid Gateway.
 Verify Auto uses Anthropic credit first, skips disabled Token Pass providers, and raises an urgent alert only when falling back to paid Gateway.
-With `htpr-9732-token-pass-order` on, Hypertask-funded Auto in chat and Task Writer tries Anthropic credit, team-enabled Token Pass models, then paid Vercel Gateway with an urgent funding alert. Customer and agent keys bypass this order; Off preserves direct-to-paid behavior. Hosted `tests/htpr-9732-token-pass-order.test.cjs` covers both call modes, key isolation, failed finishes, partial output, attribution and flag-read failure. Open `/settings/ai-usage`, wait for `AI usage`, and compare existing records without paid calls.
+Hypertask-funded Auto in chat and Task Writer tries Anthropic credit, team-enabled Token Pass models, then paid Vercel Gateway with an urgent funding alert. Customer and agent keys bypass this order. Hosted token pass order tests cover both call modes, key isolation, failed finishes, partial output, and attribution. Open `/settings/ai-usage`, wait for `AI usage`, and compare existing records without paid calls.
 
 ### Auto model
 
