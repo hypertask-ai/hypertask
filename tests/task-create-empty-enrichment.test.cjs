@@ -135,7 +135,10 @@ function loadCreateRoute() {
   };
   const sharedRoute = loadSharedRoute(async () => ({ userId: 6 }));
   const stubs = {
-    "@/utils/controllers/tasks/parentTaskAccess": execute(compile("src/utils/controllers/tasks/parentTaskAccess.ts"), {}),
+    "@/utils/controllers/tasks/parentTaskAccess": execute(compile("src/utils/controllers/tasks/parentTaskAccess.ts"), {
+      "@/lib/flags": { FEATURE_FLAG_OWNER_USER_ID: 6, isFeatureEnabled: async () => true },
+      "@/lib/flags/definitions/htpr-10382-cycle-delete-guard": { HTPR_10382_CYCLE_DELETE_GUARD_FLAG: "htpr-10382-cycle-delete-guard" },
+    }),
     "@/lib/auth/desktopCliTokenUser": { getDesktopCliTokenUser: async () => null, logDesktopCliAuthorization() {} },
     "@/lib/api/task-writes/route": sharedRoute,
     "./route": sharedRoute,

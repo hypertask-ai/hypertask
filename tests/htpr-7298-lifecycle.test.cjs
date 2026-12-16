@@ -235,7 +235,7 @@ function harness({ tasks = [task(20)], pages = [page(10)], links = [link(10, 20)
     "@/lib/cycleService": { CycleAssignmentError: class extends Error {} },
     "@/utils/controllers/notifications/broadcastInboxForTask": { broadcastInboxForTask: noop },
   };
-  stubs = withStubs({ "@/lib/flags": { isFeatureEnabled: async () => false } }, stubs);
+  stubs = withStubs({ "@/lib/flags": { FEATURE_FLAG_OWNER_USER_ID: 6, isFeatureEnabled: async () => false }, "@/lib/flags/definitions/htpr-10382-cycle-delete-guard": { HTPR_10382_CYCLE_DELETE_GUARD_FLAG: "htpr-10382-cycle-delete-guard" } }, stubs);
   const single = load("src/utils/controllers/tasks/single.ts", stubs);
   const mover = load("src/utils/controllers/tasks/moveToDifferentBoard.ts", {
     "@/lib/prisma": stubs["@/lib/prisma"], "@prisma/client": client,

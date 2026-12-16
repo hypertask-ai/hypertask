@@ -1,4 +1,6 @@
 import type { Prisma } from "@prisma/client";
+import { FEATURE_FLAG_OWNER_USER_ID, isFeatureEnabled } from "@/lib/flags";
+import { HTPR_10382_CYCLE_DELETE_GUARD_FLAG } from "@/lib/flags/definitions/htpr-10382-cycle-delete-guard";
 
 export class ParentTaskNotFoundError extends Error {}
 
@@ -22,6 +24,8 @@ export async function assertParentTaskOnBoard(
   `;
   if (parents.length === 0) throw new ParentTaskNotFoundError();
   if (childTaskId == null) return;
+  const cycleDeleteGuard = await isFeatureEnabled(HTPR_10382_CYCLE_DELETE_GUARD_FLAG, FEATURE_FLAG_OWNER_USER_ID);
+  if (!cycleDeleteGuard) return;
   if (parentTaskId === childTaskId) throw new ParentTaskCycleError();
   const cycle = await tx.$queryRaw<{ id: number }[]>`
     WITH RECURSIVE ancestors AS (

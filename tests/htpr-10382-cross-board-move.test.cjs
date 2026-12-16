@@ -1,5 +1,6 @@
 const test = require("node:test"), assert = require("node:assert/strict");
-const { load } = require("./task-route-loader.cjs"), prismaClient = require("@prisma/client");
+const { load } = require("./task-route-loader.cjs"), prismaClient = require("@prisma/client"), { stubFlags } = require("./helpers/flags.cjs");
+const cycleFlag = { HTPR_10382_CYCLE_DELETE_GUARD_FLAG: "htpr-10382-cycle-delete-guard" };
 const noop = async () => {};
 function loadMover(prisma, extra = {}) {
   return load("src/utils/controllers/tasks/moveToDifferentBoard.ts", {
@@ -31,7 +32,10 @@ for (const [label, rows, cycles, valid] of [
   ["three-node cycle", [{ id: 1, projectId: 10, parentTaskId: null }, { id: 2, projectId: 10, parentTaskId: 1 }, { id: 3, projectId: 10, parentTaskId: 2 }, { id: 4, projectId: 10, parentTaskId: null }], [[3, 10, 1]], [[1, 4], [2, 3]]],
 ]) {
   test(`parentTaskId rejects a ${label} and allows valid parents`, async () => {
-    const access = load("src/utils/controllers/tasks/parentTaskAccess.ts", {}), tx = cycleTx(rows);
+    const access = load("src/utils/controllers/tasks/parentTaskAccess.ts", {
+      "@/lib/flags": { FEATURE_FLAG_OWNER_USER_ID: 6, ...stubFlags({ "htpr-10382-cycle-delete-guard": true }) },
+      "@/lib/flags/definitions/htpr-10382-cycle-delete-guard": cycleFlag,
+    }), tx = cycleTx(rows);
     for (const [parentId, projectId, childId] of cycles) {
       await assert.rejects(access.assertParentTaskOnBoard(tx, parentId, projectId, childId), (error) => error instanceof access.ParentTaskCycleError);
     }
@@ -56,7 +60,8 @@ test("nested task loading and subtask deletion stop on a parent cycle", async ()
   const deletion = load("src/utils/controllers/tasks/invokeTaskDelete.ts", {
     "@/lib/prisma": { __esModule: true, default: deletionPrisma }, "@/lib/db/softDeleteReads": { anyStatus: {} },
     "@/lib/mcp/tasks/agentMutationFence": { assertAgentAssignmentChangeAllowed: noop, cancelAgentMutationLeaseForHumanOverride: noop },
-    "@prisma/client": prismaClient, "@/lib/flags": { HTPR_10124_ATOMIC_TASK_CLEANUP_FLAG: "x", isFeatureEnabled: async () => false },
+    "@prisma/client": prismaClient, "@/lib/flags": { HTPR_10124_ATOMIC_TASK_CLEANUP_FLAG: "x", ...stubFlags({ "htpr-10382-cycle-delete-guard": true }) },
+    "@/lib/flags/definitions/htpr-10382-cycle-delete-guard": cycleFlag,
     "@/utils/controllers/notifications/broadcastInboxForTask": { broadcastInboxForTask: noop },
     "../turbopuffer/turbopufferHelper": { deleteManyCommentsInTurbopuffer: noop, deleteTaskInTurbopuffer: () => {} },
   });

@@ -66,7 +66,10 @@ test("a nested move payload no longer reaches the caller as [object Object]", ()
 function loadDeleteController(deleteOutcome) {
   const stubs = {
     "@/lib/tasks/sameBoardRelations": load("src/lib/tasks/sameBoardRelations.ts", {}),
-    "@/utils/controllers/tasks/parentTaskAccess": load("src/utils/controllers/tasks/parentTaskAccess.ts", {}),
+    "@/utils/controllers/tasks/parentTaskAccess": load("src/utils/controllers/tasks/parentTaskAccess.ts", {
+      "@/lib/flags": { FEATURE_FLAG_OWNER_USER_ID: 6, isFeatureEnabled: async () => true },
+      "@/lib/flags/definitions/htpr-10382-cycle-delete-guard": { HTPR_10382_CYCLE_DELETE_GUARD_FLAG: "htpr-10382-cycle-delete-guard" },
+    }),
     "@/lib/telemetry/analyticsIntents": { enqueueAnalyticsIntent: async () => "intent-key", processAnalyticsIntentSoon: () => {}, enqueueOutsideSaveAndProcessSoon: async (enqueue) => { await enqueue() } },
     "@/lib/telemetry/activationOccurrences": { enqueueAgentTaskCompletion: async () => null },
     "@/lib/mcp/tasks/agentDoneLifecycle": load("src/lib/mcp/tasks/agentDoneLifecycle.ts", {

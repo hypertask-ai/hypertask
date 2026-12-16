@@ -38,7 +38,10 @@ function load(file, stubs = {}) {
   return mod.exports;
 }
 const relations = load("src/lib/tasks/sameBoardRelations.ts");
-const parentAccess = load("src/utils/controllers/tasks/parentTaskAccess.ts");
+const parentAccess = load("src/utils/controllers/tasks/parentTaskAccess.ts", {
+  "@/lib/flags": { FEATURE_FLAG_OWNER_USER_ID: 6, isFeatureEnabled: async () => true },
+  "@/lib/flags/definitions/htpr-10382-cycle-delete-guard": { HTPR_10382_CYCLE_DELETE_GUARD_FLAG: "htpr-10382-cycle-delete-guard" },
+});
 const mutation = load("src/lib/mcp/tasks/humanMutationOverride.ts");
 const noop = async () => undefined;
 class KnownRequestError extends Error {}
