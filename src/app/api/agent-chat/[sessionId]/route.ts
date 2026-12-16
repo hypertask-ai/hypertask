@@ -31,6 +31,14 @@ const PARKED_NOTICE_WHERE: Prisma.ChatMessageWhereInput = {
 
 const MAX_HISTORY_PAGE = 200;
 
+const startQuery = <T,>(query: PromiseLike<T>): Promise<T> => {
+  const started = new Promise<T>((resolve, reject) => {
+    query.then(resolve, reject);
+  });
+  started.catch(() => {});
+  return started;
+};
+
 function unreadSince(
   sessionId: string,
   userId: number,
@@ -100,16 +108,23 @@ export async function GET(
     }
 
     const activityRowsEnabled = sidebarChatProjectId(request.headers) === undefined;
+    const subscriptionPromise = startQuery(
+      prisma.agentWebhookSubscription.findUnique({
+        where: { agentId: access.agentId },
+        select: { active: true, events: true },
+      }),
+    );
     await readAgentChatTurn(
       { userId, agentId: null, displayName: "Hypertask user", source: "browser" },
       session.id,
     ).catch((error) => console.warn("[agent-chat] turn reconcile failed", session.id, error));
-    const [pageRows, activity] = await Promise.all([
+    const [pageRows, activity, participant] = await Promise.all([
       prisma.chatMessage.findMany({
         where: { sessionId: session.id },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: limit + 1,
         ...(before ? { cursor: { id: before }, skip: 1 } : {}),
+        relationLoadStrategy: "join",
         include: { ticketProposal: { select: chatTicketProposalSelect } },
       }),
       activityRowsEnabled && !before
@@ -119,6 +134,7 @@ export async function GET(
             userId,
           })
         : Promise.resolve([]),
+      before ? Promise.resolve(null) : ensureChatParticipant(session.id, userId),
     ]);
     const hasMore = pageRows.length > limit;
     const messageRows = hasMore ? pageRows.slice(0, limit) : pageRows;
@@ -130,9 +146,6 @@ export async function GET(
             message.content === AGENT_CHAT_PARKED_MESSAGE),
       );
 
-    const participant = before
-      ? null
-      : await ensureChatParticipant(session.id, userId);
     const [unreadCount, participants, subscription] = await Promise.all([
       participant
         ? unreadSince(
@@ -146,16 +159,14 @@ export async function GET(
         : prisma.chatSessionParticipant.findMany({
             where: { sessionId: session.id },
             orderBy: { joinedAt: "asc" },
+            relationLoadStrategy: "join",
             select: {
               userId: true,
               joinedAt: true,
               user: { select: { displayName: true, email: true } },
             },
           }),
-      prisma.agentWebhookSubscription.findUnique({
-        where: { agentId: access.agentId },
-        select: { active: true, events: true },
-      }),
+      subscriptionPromise,
     ]);
     const viewer = participant
       ? { draft: participant.draft, unreadCount: unreadCount ?? 0 }

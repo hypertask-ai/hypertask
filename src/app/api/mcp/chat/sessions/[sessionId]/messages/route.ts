@@ -75,10 +75,25 @@ export async function GET(
         },
         orderBy: { createdAt: 'desc' },
         take: TRANSCRIPT_LIMIT,
+        select: { id: true, role: true, content: true, context: true, createdAt: true },
       })
     ).reverse()
 
-    const readableContextIds = await readableAgentChatContextIds(prisma, { userId: ctx.user.id, agentId: tokenAgentId, teamScope: ctx.teamScope }, messages)
+    const latestMessage = messages[messages.length - 1]
+    const needsActivity =
+      latestMessage?.role === 'human' &&
+      asksForAgentActivity(latestMessage.content)
+    const [readableContextIds, activity] = await Promise.all([
+      readableAgentChatContextIds(prisma, { userId: ctx.user.id, agentId: tokenAgentId, teamScope: ctx.teamScope }, messages),
+      needsActivity
+        ? listAgentChatActivity({
+            agentId: tokenAgentId,
+            sessionId: session.id,
+            userId: ctx.user.id,
+            teamScope: ctx.teamScope,
+          })
+        : Promise.resolve(null),
+    ])
     const normalMessages = messages.map(({ id, role, content, context, createdAt }) => ({
       id,
       role,
@@ -86,18 +101,8 @@ export async function GET(
       ...(readableContextIds.has(id) && role === 'human' && context ? { context } : {}),
       createdAt,
     }))
-    const latestMessage = messages[messages.length - 1]
     let transcript: Array<Record<string, unknown>> = normalMessages
-    if (
-      latestMessage?.role === 'human' &&
-      asksForAgentActivity(latestMessage.content)
-    ) {
-      const activity = await listAgentChatActivity({
-        agentId: tokenAgentId,
-        sessionId: session.id,
-        userId: ctx.user.id,
-        teamScope: ctx.teamScope,
-      })
+    if (activity) {
       const activityContext = activityContextMessages(
         activity,
         Math.min(ACTIVITY_CONTEXT_LIMIT, TRANSCRIPT_LIMIT - 1)

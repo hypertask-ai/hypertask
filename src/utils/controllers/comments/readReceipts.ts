@@ -24,13 +24,22 @@ export async function filterCommentReadReceipts<T extends CommentWithSeen>(
   viewerId: number,
   viewerSharesReadReceipts?: boolean,
 ): Promise<T[]> {
+  if (comments.length === 0) return [];
   if (viewerSharesReadReceipts === false) {
     return comments.map((comment) => keepOnlySelf(comment, viewerId));
   }
 
   const seenUserIds = new Set<number>();
+  let hasOtherSeenUser = false;
   for (const comment of comments) {
-    for (const userId of comment.seen ?? []) seenUserIds.add(userId);
+    for (const userId of comment.seen ?? []) {
+      seenUserIds.add(userId);
+      if (userId !== viewerId) hasOtherSeenUser = true;
+    }
+  }
+
+  if (!hasOtherSeenUser) {
+    return comments.map((comment) => keepOnlySelf(comment, viewerId));
   }
 
   const relevantUserIds = new Set(seenUserIds);
