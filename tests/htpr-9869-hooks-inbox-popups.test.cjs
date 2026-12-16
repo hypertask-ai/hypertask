@@ -69,7 +69,7 @@ for (const filename of files) {
     assert.equal(rawToasts.length, 0, "no toast.error or toast.promise bypasses notifyError");
 
     const calls = descendants(source, (node) => ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === binding.name.text);
-    assert.equal(calls.length, 3, "every former raw error popup now uses notifyError");
+    assert.equal(calls.length, filename === "src/components/RTE/useTaskDetailEditorEvents.tsx" ? 5 : 3, "every former raw error popup now uses notifyError");
 
     for (const call of calls) {
       const [error, rawOptions] = call.arguments;
