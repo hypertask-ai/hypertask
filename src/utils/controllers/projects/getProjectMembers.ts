@@ -33,12 +33,24 @@ export async function getProjectMembers(
       id: projectId,
       status: "Normal",
     },
-    include: {
-      owner: true,
+    select: {
+      owner: {
+        select: {
+          id: true,
+          displayName: true,
+          email: true,
+        },
+      },
       members: {
         where: { agentId: null },
-        include: {
-          user: true,
+        select: {
+          user: {
+            select: {
+              id: true,
+              displayName: true,
+              email: true,
+            },
+          },
         },
       },
     },
