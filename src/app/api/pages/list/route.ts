@@ -70,6 +70,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'task_id must be a positive integer' }, { status: 400 })
     }
 
+    const standalonePromise = standalonePagesEnabled(userId)
     const task = await prisma.task.findFirst({
       where: {
         id: taskId,
@@ -82,7 +83,7 @@ export async function GET(request: NextRequest) {
     })
     if (!task) return NextResponse.json({ error: 'Task not found' }, { status: 404 })
 
-    const pages = (await listPages({ taskId, userId, standalonePagesEnabled: await standalonePagesEnabled(userId), agentId: null })).map((page) => ({
+    const pages = (await listPages({ taskId, userId, standalonePagesEnabled: await standalonePromise, agentId: null })).map((page) => ({
       publicId: page.publicId,
       id: page.id,
       title: page.title,

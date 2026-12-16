@@ -78,6 +78,7 @@ async function pagedSessions(request: NextRequest, userId: number, ticketRowsEna
   const snapshot = cursor?.snapshot ?? randomUUID();
   const cacheKey = `ai-chat:session-page:${userId}:${scope.taskId ?? ""}:${scope.projectId ?? ""}:${emptyOnly}:${snapshot}`;
   let ids: string[];
+  let cacheWrite: Promise<unknown> | null = null;
   if (cursor) {
     const cached = await (await getRedis()).get(cacheKey);
     if (!cached) return NextResponse.json(
@@ -90,17 +91,20 @@ async function pagedSessions(request: NextRequest, userId: number, ticketRowsEna
       where, select: { id: true }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
     })).map(({ id }) => id);
     if (ids.length > limit) {
-      await (await getRedis()).set(cacheKey, JSON.stringify(ids), "EX", 15 * 60);
+      cacheWrite = Promise.resolve(getRedis()).then((redis) => redis.set(cacheKey, JSON.stringify(ids), "EX", 15 * 60));
     }
   }
   const offset = cursor?.offset ?? 0;
   const pageIds = ids.slice(offset, offset + limit);
-  const rows = pageIds.length ? await prisma.chatSession.findMany({
-    relationLoadStrategy: "join",
-    where: { ...where, id: { in: pageIds } },
-    select: summarySelect,
-    take: limit,
-  }) : [];
+  const [rows] = await Promise.all([
+    pageIds.length ? prisma.chatSession.findMany({
+      relationLoadStrategy: "join",
+      where: { ...where, id: { in: pageIds } },
+      select: summarySelect,
+      take: limit,
+    }) : Promise.resolve([]),
+    cacheWrite ?? Promise.resolve(),
+  ]);
   const byId = new Map(rows.map((row) => [row.id, row]));
   const page = pageIds.flatMap((id) => {
     const row = byId.get(id);
@@ -133,6 +137,7 @@ export async function GET(request: NextRequest) {
       const access = await loadSidebarChatRequest(request, sessionId);
       if (!access.ok) return NextResponse.json({ success: false, error: access.error }, { status: access.status });
       const session = await prisma.chatSession.findFirst({
+        relationLoadStrategy: "join",
         where: { id: sessionId, userId, agent: { runtimeType: "NATIVE" } },
         include: transcriptInclude,
       });

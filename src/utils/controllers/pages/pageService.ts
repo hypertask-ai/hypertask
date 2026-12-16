@@ -358,7 +358,7 @@ export async function listPages({
       ...(userId === undefined ? {} : getProjectWhere(userId, agentId, teamScope)),
     },
   }
-  const listSelect = {
+  const baseListSelect = {
     id: true,
     publicId: true,
     title: true,
@@ -367,12 +367,20 @@ export async function listPages({
     projectId: true,
     project: { select: { id: true, title: true } },
     updatedAt: true,
-    task: { where: taskWhere, select: pageTaskSelect },
-    links: {
-      where: { removedAt: null, task: taskWhere },
-      select: { task: { select: pageTaskSelect } },
-      orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }],
-    },
+  } satisfies Prisma.PageSelect
+  const listSelect = {
+    ...baseListSelect,
+    ...(standalonePagesEnabled
+      ? {
+          links: {
+            where: { removedAt: null, task: taskWhere },
+            select: { task: { select: pageTaskSelect } },
+            orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }],
+          },
+        }
+      : {
+          task: { where: taskWhere, select: pageTaskSelect },
+        }),
   } satisfies Prisma.PageSelect
   const accessWhere: Prisma.PageWhereInput = {
     archived,
@@ -382,9 +390,13 @@ export async function listPages({
     ...(projectId === undefined ? {} : { projectId }),
     project: { status: 'Normal', ...(userId === undefined ? {} : getProjectWhere(userId, agentId, teamScope)) },
   }
-  type ListedPage = Prisma.PageGetPayload<{ select: typeof listSelect }>
+  type ListedTask = Prisma.TaskGetPayload<{ select: typeof pageTaskSelect }>
+  type ListedPage = Prisma.PageGetPayload<{ select: typeof baseListSelect }> & {
+    links?: { task: ListedTask }[]
+    task?: ListedTask | null
+  }
   const toListed = (pages: ListedPage[]) => pages.map(({ links, task, parentPage, ...page }) => {
-    const linkedTasks = standalonePagesEnabled ? links.map(({ task }) => task) : (task ? [task] : [])
+    const linkedTasks = standalonePagesEnabled ? (links ?? []).map(({ task: linked }) => linked) : (task ? [task] : [])
     return { ...page, parentPageId: parentPage?.projectId === page.projectId ? page.parentPageId : null, linkedTasks }
   })
   const trimmedQuery = query?.trim() ?? ''
