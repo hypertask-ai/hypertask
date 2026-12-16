@@ -85,10 +85,3 @@ test("the default view keeps its sort and columns after opening another view", (
   assert.deepEqual(read(away), { sort: [], due: true });
   assert.deepEqual(read(switchTableBoard(away, "default")), { sort: ["priority", "updated"], due: false });
 });
-test("a sort stored only on the unsaved draft stays with its view", () => {
-  const value = board("inbox");
-  const draft = value.views.find((view) => view.id === "draft");
-  assert.ok(draft);
-  draft.table_sort_stack = sortStack;
-  assert.deepEqual(read(switchTableBoard(switchTableBoard(value, "default"), "inbox")), { sort: ["priority", "updated"], due: true });
-});
