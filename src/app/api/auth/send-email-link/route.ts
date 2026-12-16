@@ -7,11 +7,13 @@ import { parseSafeReturnTo } from '@/lib/auth/safeReturnTo'
 import { getSessionUser } from '@/lib/auth/getSessionUser'
 import { getRequestBaseUrl } from '@/lib/auth/requestBaseUrl'
 import { sendEmail } from '@/lib/email/sendEmail'
+import { legacySignInEmailHtml, renderSignInEmail } from '@/lib/email/signInEmail'
 import prisma from '@/lib/prisma'
 import { findUserByEmail } from '@/utils/controllers/users/findUserByEmail'
 import { isFeatureEnabled } from '@/lib/flags'
 import {
   HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG,
+  HTPR_9069_EMAIL_LAYOUT_FLAG,
 } from '@/lib/flags/keys'
 import {
   finishStraightBoardEmailSignup,
@@ -30,7 +32,7 @@ const JWT_AUDIENCE = process.env.JWT_AUDIENCE || 'email-link'
 const LINK_EXPIRY_MINUTES = 15
 const CODE_EXPIRY_MINUTES = 30
 
-type EmailVariant = { correctExpiry: boolean, firstTime: boolean }
+type EmailVariant = { correctExpiry: boolean, firstTime: boolean, recipientId: number }
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY
 const EMAIL_FROM = process.env.EMAIL_FROM || 'noreply@hypertask.ai'
@@ -68,66 +70,26 @@ async function sendEmailWithResend(to: string, link: string, code: string, varia
     ? 'Confirm your email to land on your board, where people and AI agents work together.'
     : 'Choose your preferred sign-in method below'
 
+  const emailInput = {
+    heading,
+    introduction,
+    link,
+    code,
+    linkMinutes: variant.correctExpiry ? LINK_EXPIRY_MINUTES : 30,
+    codeMinutes: variant.correctExpiry ? CODE_EXPIRY_MINUTES : 15,
+    recipientId: variant.recipientId,
+  }
+  const styledLayout = await isFeatureEnabled(HTPR_9069_EMAIL_LAYOUT_FLAG, variant.recipientId)
+  const html = styledLayout
+    ? (await renderSignInEmail(emailInput)).html
+    : legacySignInEmailHtml(emailInput)
+
   await sendEmail({
     to,
     from: `Hypertask <${EMAIL_FROM}>`,
     subject: heading,
-    html: `
-          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #f9fafb; padding: 40px 20px;">
-            <div style="background-color: white; border-radius: 12px; padding: 40px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);">
-              <div style="text-align: center; margin-bottom: 32px;">
-                <h1 style="color: #111827; font-size: 24px; font-weight: 600; margin: 0;">${heading}</h1>
-                <p style="color: #6b7280; font-size: 16px; margin: 16px 0 0 0;">${introduction}</p>
-              </div>
-              
-              <!-- Option 1: Magic Link -->
-              <div style="margin-bottom: 32px;">
-                <h3 style="color: #374151; font-size: 18px; font-weight: 500; margin: 0 0 16px 0;">🎯 Quick Sign-in Link</h3>
-                <p style="color: #6b7280; font-size: 14px; margin: 0 0 16px 0;">Click the button below to sign in instantly:</p>
-                <div style="text-align: center;">
-                  <a href="${link}" 
-                     style="background-color: #2563eb; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; display: inline-block; font-weight: 600; font-size: 16px; transition: background-color 0.2s;">
-                    Sign In with Link
-                  </a>
-                </div>
-                <p style="color: #9ca3af; font-size: 12px; margin: 12px 0 0 0; text-align: center;">
-                  This link expires in ${variant.correctExpiry ? LINK_EXPIRY_MINUTES : 30} minutes
-                </p>
-              </div>
-              
-              <!-- Option 2: Verification Code -->
-              <div style="margin-bottom: 32px;">
-                <h3 style="color: #374151; font-size: 18px; font-weight: 500; margin: 0 0 16px 0;">🔐 Verification Code</h3>
-                <p style="color: #6b7280; font-size: 14px; margin: 0 0 16px 0;">Or enter this code manually on the sign-in page:</p>
-                <div style="text-align: center; margin: 20px 0;">
-                  <div style="background-color: #f3f4f6; border: 2px solid #e5e7eb; border-radius: 8px; padding: 16px; display: inline-block; min-width: 120px;">
-                    <span style="font-family: 'Courier New', monospace; font-size: 24px; font-weight: 600; color: #111827; letter-spacing: 4px;">${code}</span>
-                  </div>
-                </div>
-                <p style="color: #9ca3af; font-size: 12px; margin: 12px 0 0 0; text-align: center;">
-                  This code expires in ${variant.correctExpiry ? CODE_EXPIRY_MINUTES : 15} minutes
-                </p>
-              </div>
-              
-              <!-- Fallback Link -->
-              <div style="border-top: 1px solid #e5e7eb; padding-top: 24px; text-align: center;">
-                <p style="color: #6b7280; font-size: 14px; margin: 0 0 16px 0;">
-                  Having trouble? Copy and paste this link into your browser:
-                </p>
-                <a href="${link}" style="color: #2563eb; font-size: 14px; word-break: break-all;">${link}</a>
-              </div>
-              
-              <!-- Footer -->
-              <div style="margin-top: 32px; padding-top: 24px; border-top: 1px solid #e5e7eb; text-align: center;">
-                <p style="color: #9ca3af; font-size: 12px; margin: 0;">
-                  If you didn't request this email, you can safely ignore it.
-                </p>
-              </div>
-            </div>
-          </div>
-        `,
+    html,
   })
-
   console.log('✅ Email sent via Resend with both link and code')
 }
 
@@ -261,8 +223,9 @@ export async function POST(request: NextRequest) {
     if (signupContextId) await bindSignupCodeContext(normalizedEmail, verificationCode, signupContextId)
 
     const firstTime = !existingUser
+    const recipientId = existingUser?.id ?? 0
 
-    await sendEmailWithLink(normalizedEmail, signInLink, verificationCode, { correctExpiry: true, firstTime })
+    await sendEmailWithLink(normalizedEmail, signInLink, verificationCode, { correctExpiry: true, firstTime, recipientId })
 
     return NextResponse.json({
       success: true,
