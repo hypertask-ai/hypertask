@@ -32,6 +32,7 @@ const handler: NextApiHandler = async (req, res) => {
       select: { googleAccount: { select: { userId: true } } },
     }),
     prisma.member_Team.findMany({
+      relationLoadStrategy: "join",
       where: { teamId, status: "Accepted" },
       select: { user: true },
     }),

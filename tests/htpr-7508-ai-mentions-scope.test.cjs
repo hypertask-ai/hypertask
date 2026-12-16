@@ -172,7 +172,7 @@ for (const param of ["all", "Board"]) {
       const res = await h.request("mention", { param });
       assert.equal(res.statusCode, 200);
       const ownerQuery = h.queries.find(query => query.method === "findFirst");
-      const projectQuery = h.queries.find(query => query.model === "project" && !query.select);
+      const projectQuery = h.queries.find(query => query.model === "project" && query.select?.title);
       assert.ok(ownerQuery);
       assert.ok(projectQuery);
       assert.equal(matches(h.project, ownerQuery.where), !enforce);
@@ -246,7 +246,7 @@ test("mention all: IDs, Normal people lookup, task deletion/update filters, orde
   const h = harness({ actor: "owner" });
   await allowed(h, variants[0]);
   const owner = h.queries.find(query => query.method === "findFirst");
-  const projects = h.queries.find(query => query.model === "project" && !query.select);
+  const projects = h.queries.find(query => query.model === "project" && query.select?.title);
   const tasks = h.queries.find(query => query.model === "task");
   assert.equal(matches({ ...h.project, status: "Archive" }, owner.where), false);
   assert.equal(matches({ ...h.project, id: 999 }, owner.where), false);
@@ -263,7 +263,7 @@ test("mention all: IDs, Normal people lookup, task deletion/update filters, orde
 test("named mentions: title/identifier/word alternatives stay conjoined with ID and agent scope", async () => {
   const h = harness({ grant: "accepted" });
   await allowed(h, variants[1]);
-  const query = h.queries.find(query => query.model === "project" && !query.select);
+  const query = h.queries.find(query => query.model === "project" && query.select?.title);
   assert.equal(query.take, 5);
   assert.equal(query.where.OR.length, 4);
   assert.equal(matches({ ...h.project, title: "Unrelated", uniqueIdentifier: "other" }, query.where), false);
@@ -272,7 +272,7 @@ test("named mentions: title/identifier/word alternatives stay conjoined with ID 
   assert.equal(matches({ ...h.project, members: [] }, query.where), false);
   const multiword = await h.request("mention", { param: "Board 2128" });
   assert.equal(multiword.statusCode, 200);
-  const wordsQuery = h.queries.filter(query => query.model === "project" && !query.select).at(-1);
+  const wordsQuery = h.queries.filter(query => query.model === "project" && query.select?.title).at(-1);
   assert.equal(matches({ ...h.project, title: "2128 Board" }, wordsQuery.where), true);
   assert.equal(matches({ ...h.project, title: "Board" }, wordsQuery.where), false);
 });
