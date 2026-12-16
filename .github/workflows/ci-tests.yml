@@ -714,14 +714,18 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          set +e
           tsc_log="$RUNNER_TEMP/tsc-shadow-baseline.log"
           tsgo_log="$RUNNER_TEMP/tsgo-shadow.log"
+          tsgo_prefix="$RUNNER_TEMP/tsgo-prefix"
+          npm install --prefix "$tsgo_prefix" --no-audit --no-fund --silent @typescript/native-preview@7.0.0-dev.20260707.2
+          tsgo_bin="$tsgo_prefix/node_modules/.bin/tsgo"
           tsc_started=$(date +%s%3N)
           npx tsc --noEmit > "$tsc_log" 2>&1
           tsc_status=$?
           tsc_ms=$(( $(date +%s%3N) - tsc_started ))
           tsgo_started=$(date +%s%3N)
-          npx --yes @typescript/native-preview@7.0.0-dev.20260707.2 --noEmit > "$tsgo_log" 2>&1
+          "$tsgo_bin" --noEmit > "$tsgo_log" 2>&1
           tsgo_status=$?
           tsgo_ms=$(( $(date +%s%3N) - tsgo_started ))
           if cmp -s "$tsc_log" "$tsgo_log"; then

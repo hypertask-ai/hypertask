@@ -35,6 +35,27 @@ test("HTPR-9560 shadow job runs pinned tsgo against tsc and prints timing plus p
   assert.match(step.run, /tsgo_ms/);
 });
 
+test("HTPR-9560 captures failing compiler statuses instead of exiting under errexit", () => {
+  const ci = workflow();
+  const run = comparison(ci).run;
+  assert.match(run, /^\s*set \+e\s*$/m);
+  const noErrexit = run.slice(run.search(/^\s*set \+e\s*$/m));
+  assert.match(noErrexit, /npx tsc --noEmit[^\n]*\n\s*tsc_status=\$\?/);
+  assert.match(noErrexit, /\$tsgo_bin"? --noEmit[^\n]*\n\s*tsgo_status=\$\?/);
+});
+
+test("HTPR-9560 installs the shadow compiler before starting its timer", () => {
+  const ci = workflow();
+  const run = comparison(ci).run;
+  const installAt = run.search(/npm install[^\n]*@typescript\/native-preview@7\.0\.0-dev\.\d{8}\.\d+/);
+  const tsgoTimerAt = run.search(/tsgo_started=\$\(date \+%s%3N\)/);
+  assert.ok(installAt >= 0, "the shadow compiler is installed explicitly");
+  assert.ok(tsgoTimerAt >= 0, "the tsgo timer exists");
+  assert.ok(installAt < tsgoTimerAt, "install happens before the tsgo timer starts");
+  const timedBlock = run.slice(tsgoTimerAt);
+  assert.doesNotMatch(timedBlock, /npx[^\n]*@typescript\/native-preview/);
+});
+
 test("HTPR-9560 leaves the existing required type check unchanged", () => {
   const ci = workflow();
   const checks = ci.jobs["ci-checks"];
