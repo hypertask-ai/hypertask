@@ -310,14 +310,14 @@ test("task push: unavailable access check now refused", async () => {
   assertSent(h, []);
 });
 
-test("task push: unavailable access check in a fire-and-forget task move now refused without an unhandled rejection", async () => {
+test("task push: unavailable access check in a fire-and-forget task archive now refused without an unhandled rejection", async () => {
   const h = harness();
   h.state.beforePush = () => { h.state.accessError = true; };
   const unhandled = [];
   const onUnhandled = (reason) => unhandled.push(reason);
   process.on("unhandledRejection", onUnhandled);
   try {
-    await h.run("task move");
+    await h.run("task archive");
     await new Promise((resolve) => setImmediate(resolve));
   } finally {
     process.off("unhandledRejection", onUnhandled);
