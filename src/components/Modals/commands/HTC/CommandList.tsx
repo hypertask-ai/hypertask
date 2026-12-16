@@ -28,7 +28,7 @@ const CommandList: React.FC<CommandListProps> = ({ onClickHandler, commandLists,
                             data-command-key={command.key}
                             role={inline ? "option" : undefined}
                             aria-selected={inline ? selectedCommand === command : undefined}
-                            ref={commandRef as any}
+                            ref={commandRef}
                             onMouseLeave={handleMouseLeave}
                             onMouseEnter={() => handleMouseEnter(command, index, groupIndex)}
                             className={isMobile

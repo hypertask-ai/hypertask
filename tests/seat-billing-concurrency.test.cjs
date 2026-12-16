@@ -665,14 +665,12 @@ test("the Redis lease serializes two callers and releases only its token", async
   assert.equal(values.size, 0);
 });
 
-test("a unique-conflict loser reuses the winning team membership", async () => {
+test("an existing accepted membership is reused without consuming a seat", async () => {
   const member = { id: "member_1", user: { displayName: "Member" } };
   const result = await ensureTeamMembership(
     { googleAccountId: "account_1", teamId: "team_1", userId: 42 },
     {
-      create: async () => {
-        throw { code: "P2002", meta: { target: ["userId", "teamId"] } };
-      },
+      createMany: async () => ({ count: 0 }),
       updateMany: async () => ({ count: 0 }),
       findUnique: async () => member,
     },
@@ -681,25 +679,17 @@ test("a unique-conflict loser reuses the winning team membership", async () => {
   assert.deepEqual(result, { created: false, member });
 });
 
-test("an unrelated unique conflict is not mistaken for a membership race", async () => {
-  const conflict = { code: "P2002", meta: { target: ["id"] } };
-
+test("a missing membership after a skipped insert throws", async () => {
   await assert.rejects(
     ensureTeamMembership(
       { googleAccountId: "account_1", teamId: "team_1", userId: 42 },
       {
-        create: async () => {
-          throw conflict;
-        },
-        updateMany: async () => {
-          throw new Error("must not update after an unrelated conflict");
-        },
-        findUnique: async () => {
-          throw new Error("must not query after an unrelated conflict");
-        },
+        createMany: async () => ({ count: 0 }),
+        updateMany: async () => ({ count: 0 }),
+        findUnique: async () => null,
       },
     ),
-    (error) => error === conflict,
+    /team_membership_missing/,
   );
 });
 
@@ -712,9 +702,7 @@ test("an invited membership is atomically promoted and becomes billable once", a
   const result = await ensureTeamMembership(
     { googleAccountId: "account_1", teamId: "team_1", userId: 42 },
     {
-      create: async () => {
-        throw { code: "P2002", meta: { target: ["userId", "teamId"] } };
-      },
+      createMany: async () => ({ count: 0 }),
       updateMany: async () => ({ count: 1 }),
       findUnique: async () => member,
     },

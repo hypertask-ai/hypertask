@@ -26,6 +26,7 @@ const lanes = [
   "paid-api-cost-notes",
   "paid-api-tooling",
   "skip-metadata",
+  "state-machine-guards",
   "typescript",
 ];
 const launchedBeforeTests = ["board-registration-boundaries", "github-comments", "no-archived-repo", "paid-api-tooling", "no-db-ticket-reads", "agent-docs-hygiene"];

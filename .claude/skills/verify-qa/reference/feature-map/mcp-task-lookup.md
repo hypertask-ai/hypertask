@@ -18,7 +18,7 @@
 
 ## Driving it with agent-browser
 
-1. Doctor: confirm the merge deployment succeeded and a QA account is signed in on `/my-tasks`.
+1. Doctor: confirm the merge deployment succeeded and a QA account is signed in on `/my-tasks`. That route prints the visible title text `My Tasks` above `[data-testid="my-tasks-list"]`; it never prints this feature page's heading or a help page heading. A read-only sign-in check opens `/my-tasks`, clicks the real `Sort My Tasks` button, and expects the visible text `My Tasks`; it fails if the route, the title, the toolbar button, or the list shell is gone. Never expect the page heading, a documentation title, or help wording on `/my-tasks`.
 2. Use an agent or QA account's own bearer token, never Valentin's. Send `tools/list`, then `tools/call` with a unique user agent.
 3. Call `get` with `ticket_number` as one string (`"HTPR-1234"`) and as a list (`["HTPR-1234"]`); both must return the ticket. A success result carries no `isError` key; assert on the returned task. A refusal carries `isError: true` and a message at HTTP 200.
 4. Call `get` with `task_id` as one number and as a list.

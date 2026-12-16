@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function fixture({ failed = false, activity = false } = {}) {
   const posts = [], cache = [], invalidations = [], errors = [];
@@ -65,15 +66,7 @@ test("failed comment writes leave the previous marker and caches unchanged", asy
 });
 
 function renderComment({ mobile, blockerCommentId }) {
-  const fs = require("node:fs");
-  const path = require("node:path");
-  const ts = require("typescript");
   const noop = () => {};
-  const filename = path.join(__dirname, "../src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/CommentsContainer.tsx");
-  const source = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
-    fileName: filename,
-  }).outputText;
   const mocks = {
     react: { Suspense: "suspense", useContext: () => mobile, useMemo: (fn) => fn(), useRef: (current) => ({ current }) },
     "react/jsx-runtime": require("react/jsx-runtime"),
@@ -96,13 +89,8 @@ function renderComment({ mobile, blockerCommentId }) {
     "lucide-react": { Reply: "reply" },
     "./CommentOptions": { CommentOptions: "options" },
   };
-  const exports = {};
-  new Function("require", "exports", source)((name) => {
-    if (Object.hasOwn(mocks, name)) return mocks[name];
-    assert.ok(["./CommentBodyDesktop", "./CommentCreatedBy", "./CommentText", "./CommentTaskActivity", "./CommentOptions/ReplyToComment", "./SwipeableCommentRow", "./CommentReactions"].includes(name), `Unexpected dependency: ${name}`);
-    return name;
-  }, exports);
-  return exports.default();
+  const componentStubs = Object.fromEntries(["./CommentBodyDesktop", "./CommentCreatedBy", "./CommentText", "./CommentTaskActivity", "./CommentOptions/ReplyToComment", "./SwipeableCommentRow", "./CommentReactions"].map((name) => [name, name]));
+  return loadModule("src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/CommentsContainer.tsx", { ...mocks, ...componentStubs }).default();
 }
 
 function commentBoxes(element) {

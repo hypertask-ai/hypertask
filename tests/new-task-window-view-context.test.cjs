@@ -4,6 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
 const { load } = require("./helpers/create-view-context.cjs");
+const { loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const hookPath = "src/hooks/MultiPages/Tasks/useCreateTaskModalStates.ts";
@@ -23,10 +24,7 @@ function initializer(file, name) {
 }
 
 function evaluate(expression, context) {
-  const compiled = ts.transpileModule(`return (${expression});`, {
-    compilerOptions: { target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  return new Function(...Object.keys(context), compiled)(...Object.values(context));
+  return loadSource(`module.exports = (${expression});`, {}, { globals: context });
 }
 
 const constants = load("src/lib/constants/constants.ts", {
