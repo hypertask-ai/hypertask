@@ -27,7 +27,6 @@ import { getServerCookieUser } from "@/lib/auth/serverUser";
 import { getRequestBaseUrl } from "@/lib/auth/requestBaseUrl";
 import { HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG } from "@/lib/flags/definitions/htpr-9621-auto-switch-account";
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG } from "@/lib/flags/definitions/htpr-9819-board-link-auto-switch";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -115,9 +114,6 @@ export async function POST(request: Request) {
   if (!trustedMutationOrigin(request)) return finish(request, page, "stay", locator);
   const user = await getServerCookieUser();
   if (!user) return finish(request, page, "stay", locator);
-  if (projectId && !(await isFeatureEnabled(HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG, user.id))) {
-    return finish(request, page, "stay", locator);
-  }
   const enabled = projectId ? true : await isFeatureEnabled(HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG, user.id);
   if (!enabled || (!locator && !projectId)) return finish(request, page, "stay", locator);
 

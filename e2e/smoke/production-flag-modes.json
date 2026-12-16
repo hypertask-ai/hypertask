@@ -69,7 +69,6 @@
     "htpr-9625-agents-join-boards": "OWNER_AND_QA",
     "htpr-9686-hide-left-sidebar": "OWNER_AND_QA",
     "htpr-9816-mcp-code-mode": "OWNER_AND_QA",
-    "htpr-9819-board-link-auto-switch": "EVERYONE",
     "htpr-9861-internal-comp-anthropic-first": "OWNER_AND_QA",
     "htpr-9869-auth-access-error-handler": "OWNER_AND_QA",
     "htpr-9919-batch-layout-flags": "OWNER_AND_QA",
