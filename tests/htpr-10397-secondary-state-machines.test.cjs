@@ -154,3 +154,54 @@ test("a skill offer decision never releases a lock another request now holds", a
   assert.equal((await store.decideSkillOffer({ userId: 9, id: "o1", decision: "dismissed" })).status, "dismissed");
   assert.equal(get("ai-skill-offer:lock:9:o1").value, "other");
 });
+
+test("a failed OAuth device approval releases its claim back to pending", async () => {
+  const updates = [];
+  const db = { devicePairing: { updateMany: async (args) => { updates.push(args); return { count: 1 }; } } };
+  const { approveOAuthDevicePairing } = load("src/lib/auth/devicePairingOAuth.ts", {
+    "@/lib/prisma": { default: db }, "@/lib/flags": { isFeatureEnabled: async (key) => key === "htpr-10397-secondary-state-machines" },
+    "@/lib/flags/definitions/htpr-10397-secondary-state-machines": { HTPR_10397_SECONDARY_STATE_MACHINES_FLAG: "htpr-10397-secondary-state-machines" },
+    "@/lib/crypto/byokCipher": { encryptSecret: (value) => value, decryptSecret: (value) => value },
+    "./devicePairing": { approveDevicePairing: async () => { throw new Error("approve failed"); }, DEVICE_DELIVERY_RETRY_MS: 1000,
+      deviceHash: (value) => value, deviceSecretSchema: { safeParse: () => ({ success: true }) }, DevicePairingError: class extends Error {},
+      ownedDevicePairing: async () => ({ id: "flow-1", expiresAt: new Date(Date.now() + 60_000), oauthClientId: "c", oauthRedirectUri: "r", challenge: "ch" }) },
+  });
+  await assert.rejects(approveOAuthDevicePairing({ ownerId: 7, browserSecret: "secret", flowId: "flow-1", clientId: "c", redirectUri: "r", challenge: "ch", clientName: "client" }), /approve failed/);
+  assert.deepEqual(updates[1], { where: { id: "flow-1", state: "CLAIMED", challenge: "ch" }, data: { state: "PENDING", challenge: null, oauthClientId: null, oauthRedirectUri: null } });
+});
+
+test("board access cleanup expires the oldest requests first when the flag is on", async () => {
+  const orders = [];
+  const db = { $executeRaw: async () => 1, agentBoardAccessRequest: {
+    findMany: async ({ orderBy }) => { orders.push(orderBy); return []; }, deleteMany: async () => ({ count: 0 }),
+  } };
+  db.$transaction = async (run) => run(db);
+  const { cleanupBoardAccessRequests } = load("src/lib/agents/boardAccessRequests/service.ts", {
+    "@/lib/prisma": { default: db },
+    "@/lib/flags": { FEATURE_FLAG_MODE_LOCK_NAMESPACE: 1, FEATURE_FLAG_OWNER_USER_ID: 1, isFeatureEnabled: async (key) => key === "htpr-10397-secondary-state-machines" },
+    "@/lib/flags/definitions/htpr-10397-secondary-state-machines": { HTPR_10397_SECONDARY_STATE_MACHINES_FLAG: "htpr-10397-secondary-state-machines" },
+    "@/lib/flags/definitions/htpr-7582-agent-access-request": { HTPR_7582_AGENT_ACCESS_REQUEST_FLAG: "htpr-7582-agent-access-request" },
+    "@/lib/mcp/managementKeyTeamScope": {}, "@/utils/controllers/agents/boardMembers": {}, "@/utils/controllers/agents/teamScope": {}, "@/lib/realtime/server": {},
+  });
+  await cleanupBoardAccessRequests();
+  assert.ok(Array.isArray(orders[0]) && orders[0][0].expiresAt === "asc");
+});
+
+test("a cross-tab clear fences a pending revocation cleanup", async () => {
+  const saved = [global.BroadcastChannel, global.indexedDB];
+  const listeners = [];
+  let request, transactionCalled = false;
+  global.BroadcastChannel = class { addEventListener(_type, fn) { listeners.push(fn); } postMessage() {} };
+  global.indexedDB = { open() { request = {}; return request; } };
+  try {
+    const readModel = load("src/lib/boardSync/indexedDbReadModel.ts");
+    const pending = readModel.clearBoardReadModelRevocation(1, 2);
+    listeners.forEach((fn) => fn({ data: "clear-board-read-models" }));
+    request.result = { close() {}, transaction() { transactionCalled = true; } };
+    request.onsuccess();
+    await pending;
+    assert.equal(transactionCalled, false);
+  } finally {
+    [global.BroadcastChannel, global.indexedDB] = saved;
+  }
+});
