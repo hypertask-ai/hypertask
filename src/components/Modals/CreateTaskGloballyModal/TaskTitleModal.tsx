@@ -7,12 +7,16 @@ import useAutosizeTextArea from '@/hooks/General/useAutosizeTextarea';
 import { useDeviceContext } from '@/lib/contexts/deviceContext';
 import { DIV_ID_CONSTANTS } from '@/lib/configs/general.config';
 import { useTourContext } from '@/lib/tours/context/TourContext';
-import { X } from 'lucide-react';
+import { ArrowRight, X } from 'lucide-react';
 import { AudioButton } from '@/components/RTE/Components/AudioButton';
 import { hasDescriptionContent } from '@/lib/ai/autoDescriptionSuggestion';
+import { useFlag } from '@/hooks/useFlag';
+import { HTPR_9626_MOBILE_MIC_FIRST_FLAG } from '@/lib/flags/definitions/htpr-9626-mobile-mic-first';
 
 const TaskTitleModal = ({ mobileCompact = false, mobileTitleVisible = true }: { mobileCompact?: boolean; mobileTitleVisible?: boolean }) => {
     const _mbl = useContext(MobileViewContext);
+    const phoneMicFirstFlag = useFlag(HTPR_9626_MOBILE_MIC_FIRST_FLAG);
+    const phoneMicFirst = Boolean(_mbl && phoneMicFirstFlag);
     const { dynamicElementRef } = useSetStickyHeight()
     const textAreaRef = useRef<HTMLTextAreaElement>(null);
     const isApple = useDeviceContext()
@@ -162,7 +166,7 @@ const TaskTitleModal = ({ mobileCompact = false, mobileTitleVisible = true }: { 
                                         id="create-task-title-audio-button"
                                         toggleRecording={toggleRecording}
                                         globalRecording={isRecording}
-                                        hasText={hasSavableContent}
+                                        hasText={phoneMicFirst ? false : hasSavableContent}
                                         dictationCoordinator={dictationCoordinator}
                                         disabled={isGeneratingTitle}
                                         ariaLabel="Dictate task title"
@@ -171,6 +175,21 @@ const TaskTitleModal = ({ mobileCompact = false, mobileTitleVisible = true }: { 
                                         className="h-11 w-11 shrink-0 justify-center"
                                         wrapperClassName="shrink-0"
                                     />
+                                )}
+                                {phoneMicFirst && formValues.title.trim().length > 0 && (
+                                    <button
+                                        type="button"
+                                        data-mobile-title-confirm
+                                        aria-label="Confirm title"
+                                        onClick={() => {
+                                            textAreaRef.current?.blur()
+                                            setEditMode("Description")
+                                            setCurrentFocusedElement("Description")
+                                        }}
+                                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[4px] bg-shadcn-primary text-primary-foreground"
+                                    >
+                                        <ArrowRight size={20} strokeWidth={2} aria-hidden="true" />
+                                    </button>
                                 )}
                     </div>
                     {_mbl && !mobileCompact && (

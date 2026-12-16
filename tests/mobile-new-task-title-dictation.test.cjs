@@ -39,6 +39,9 @@ stubSourceModule("src/lib/contexts/deviceContext.tsx", {
 stubSourceModule("src/lib/state.tsx", {
   useRecoilValue: () => null,
 });
+stubSourceModule("src/hooks/useFlag.tsx", {
+  useFlag: () => false,
+});
 stubSourceModule("src/store/index.ts", {
   currentProjectAtom: {},
 });

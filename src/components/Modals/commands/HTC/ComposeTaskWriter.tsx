@@ -35,6 +35,7 @@ import { matchComposeTaskBoard } from "@/lib/ai/composeTaskBoard";
 import type { CommandFocusProxy } from "@/components/commandTypes";
 import { useSkillSlashMenu } from "@/components/PageComponents/TaskDetail/AI Task Writer/useSkillSlashMenu";
 import { HTPR_8260_CTRLJ_COMPOSER_KEYS_FLAG } from "@/lib/flags/definitions/htpr-8260-ctrlj-composer-keys";
+import { HTPR_9626_MOBILE_MIC_FIRST_FLAG } from "@/lib/flags/definitions/htpr-9626-mobile-mic-first";
 import { composeWriterFooterKeys } from "@/lib/configs/composeWriterFooterKeys";
 import { resolveComposeBoardTarget } from "./composeBoardTarget";
 import { ChatScopeChip } from "@/components/AI_CHAT/ChatScopeChip";
@@ -64,6 +65,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   const newTaskWindow = true;
   const footerButtonClassName = "rounded-[4px] transition hover:bg-hover-active hover:text-white-black focus-visible:bg-hover-active focus-visible:outline-none";
   const composerKeysEnabled = useFlag(HTPR_8260_CTRLJ_COMPOSER_KEYS_FLAG);
+  const phoneMicFirstFlag = useFlag(HTPR_9626_MOBILE_MIC_FIRST_FLAG);
   const stopDictationButtonId = "compose-task-stop-dictation";
   const cancelDictationButtonId = "compose-task-cancel-dictation";
   const createAfterDictation = useRef(false);
@@ -86,6 +88,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   const dictating = newTaskWindow && (recording || transcribing);
   const mobile = Boolean(useContext(MobileViewContext));
   const phoneTaskWriterSheet = mobile && active;
+  const phoneMicFirst = phoneMicFirstFlag && phoneTaskWriterSheet;
   const plusLayout = Boolean(newTaskWindow && !mobile && !phoneTaskWriterSheet);
   const tabPaletteCycleActive = plusLayout;
   const composerKeysLayout = Boolean(composerKeysEnabled && newTaskWindow && !plusLayout);
@@ -521,11 +524,11 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   const dictationControl = newTaskWindow && (
     <div className={composerKeysLayout && dictating ? "hidden" : undefined}>
       <AudioButton id="compose-task-audio-button" ariaLabel="Start dictation" editor={null}
-        defaultContent={text} hasText={Boolean(text.trim())} toggleRecording={(on: boolean) => {
+        defaultContent={text} hasText={phoneMicFirst ? false : Boolean(text.trim())} toggleRecording={(on: boolean) => {
           if (on) dictationDelivered.current = false;
           setRecording(on);
         }} onProcessingChange={setTranscribing}
-        disabled={!active || addingImages} projectId={targetBoardId} mobilePrimaryTone="primary" mobilePresentation="compact"
+        disabled={!active || addingImages} projectId={targetBoardId} mobilePrimaryTone={phoneMicFirst ? "default" : "primary"} mobilePresentation={phoneMicFirst ? "prominent" : "compact"}
         {...(plusLayout ? { compactListeningPill: true, primaryMic: true, hideDevicePicker: true, stopButtonId: stopDictationButtonId, hoverTooltip: { text: "Dictate", keyCombination: [isApple ? "CMD" : "CTRL", "SHIFT", "D"] } } : {})}
         {...(composerKeysLayout ? { hoverTooltip: { text: "Dictate", keyCombination: [isApple ? "CMD" : "CTRL", "SHIFT", "D"] }, stopButtonId: stopDictationButtonId, cancelButtonId: cancelDictationButtonId } : {})}
         callbackHandler={(transcript, replace) => {
@@ -672,10 +675,10 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
                 {composerKeysLayout && boardControl}
                 <TaskWriterModelPicker project={targetBoard} mobile={mobile} className="bottom-[110%] top-auto" />
                 {!recording && <AttachmentButton disabled={addingImages || dictating} mobile={mobile} onClick={handleAttachmentClick} />}
-                {!composerKeysLayout && dictationControl}
+                {!composerKeysLayout && !phoneMicFirst && dictationControl}
                 {!composerKeysLayout && boardControl}
               </div>
-              <div className={composerKeysLayout ? "flex shrink-0 items-center gap-2" : "flex items-center"}>
+              <div className={composerKeysLayout || phoneMicFirst ? "flex shrink-0 items-center gap-2" : "flex items-center"}>
                 {composerKeysLayout && dictating && (
                   <div className="flex items-center rounded-[4px] bg-hover-active pl-2 pr-1 text-dense text-white-black max-sm:min-h-11">
                     <button type="button" aria-label="Stop dictation" disabled={transcribing}
@@ -691,8 +694,13 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
                     </button>
                   </div>
                 )}
-                {composerKeysLayout && dictationControl}
-                {composerKeysEnabled && newTaskWindow ? (
+                {composerKeysLayout && !phoneMicFirst && dictationControl}
+                {phoneMicFirst && dictationControl}
+                {phoneMicFirstFlag && phoneTaskWriterSheet ? (
+                  text.trim() ? (
+                    <SendMessageButton disabled={addingImages || waitingForBoards || dictating || !text.trim()} mobile={mobile} onClick={() => void send()} />
+                  ) : null
+                ) : composerKeysEnabled && newTaskWindow ? (
                   <button type="button" aria-label="Create task" disabled={addingImages || waitingForBoards || dictating || !text.trim()}
                     onClick={() => void send()}
                     className="rounded-[4px] bg-shadcn-primary px-3 py-1 text-dense font-medium text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 max-sm:min-h-11">
