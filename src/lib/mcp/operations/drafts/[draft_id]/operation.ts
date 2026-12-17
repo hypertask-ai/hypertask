@@ -47,7 +47,8 @@ async function findDraftWithAccess(draftId: number, userId: number) {
           }
         }
       }
-    }
+    },
+    relationLoadStrategy: "join",
   })
 }
 
@@ -155,7 +156,8 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ dra
       include: {
         task: { select: { ticketNumber: true } },
         user: { select: { id: true, email: true, displayName: true } }
-      }
+      },
+      relationLoadStrategy: "join",
     })
 
     const response: UpdateDraftResponse = {
