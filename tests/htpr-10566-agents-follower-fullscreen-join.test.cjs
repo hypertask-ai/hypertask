@@ -44,14 +44,6 @@ const agentBody = () => new NextRequest("https://app.hypertask.ai/api/agents", {
   body: JSON.stringify({ displayName: "Agent", projectId: 15 }),
 });
 
-test("agents GET joins agent list and OAuth fallback queries", async () => {
-  const { route, calls } = loadAgentsRoute();
-  const response = await route.GET(new NextRequest("https://app.hypertask.ai/api/agents?teamId=team-1"));
-  assert.equal(response.status, 200);
-  assert.equal(calls.agentArgs[0].relationLoadStrategy, "join");
-  assert.equal(calls.oauthArgs[0].relationLoadStrategy, "join");
-});
-
 test("agents POST overlaps board and user reads and keeps error precedence", async () => {
   const boardGate = deferred();
   const userGate = deferred();

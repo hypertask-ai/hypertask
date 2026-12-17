@@ -75,7 +75,7 @@ function loadAgentsRoute({ access = true } = {}) {
   return { route, calls };
 }
 
-test("agents GET joins both list queries", async () => {
+test("agents GET keeps defaults without relationLoadStrategy on both list queries", async () => {
   const { route, calls } = loadAgentsRoute();
   const response = await route.GET(new NextRequest("https://app.hypertask.ai/api/agents?teamId=team-1"));
   assert.equal(response.status, 200);
@@ -87,9 +87,9 @@ test("agents GET joins both list queries", async () => {
   assert.equal(body.agents[0].role, "write");
   assert.deepEqual(body.agents[0].boards, []);
   assert.equal(calls.agentArgs.length, 1);
-  assert.equal(calls.agentArgs[0].relationLoadStrategy, "join");
+  assert.equal(Object.hasOwn(calls.agentArgs[0], "relationLoadStrategy"), false);
   assert.equal(calls.oauthArgs.length, 1);
-  assert.equal(calls.oauthArgs[0].relationLoadStrategy, "join");
+  assert.equal(Object.hasOwn(calls.oauthArgs[0], "relationLoadStrategy"), false);
   assert.deepEqual(calls.oauthArgs[0].distinct, ["agent_id"]);
 });
 

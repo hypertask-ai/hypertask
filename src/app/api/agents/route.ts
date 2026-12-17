@@ -91,7 +91,6 @@ export async function GET(request: NextRequest) {
   };
 
   const loadAgents = () => prisma.agent.findMany({
-    relationLoadStrategy: "join",
     where: {
       AND: [
         boardAgentVisibilityWhere(currentUserId),
@@ -209,7 +208,6 @@ export async function GET(request: NextRequest) {
             ) AS latest
           `.then((rows): OAuthRow[] => rows.map((row) => ({ agent_id: row.agent_id, clientId: row.client_id, clientName: row.client_name, createdAt: row.createdAt })))
         : prisma.oAuthAuthorizationCode.findMany({
-            relationLoadStrategy: "join",
             where: { user_id: currentUserId, used: true, agent_id: { in: agentIds } },
             include: { client: { select: { client_id: true, client_name: true } } },
             orderBy: { createdAt: "desc" },
