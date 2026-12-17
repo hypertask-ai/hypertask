@@ -26,22 +26,22 @@ function acceptedHumanBoardWhere(userId: number): Prisma.ProjectWhereInput {
   };
 }
 
+function accessibleNormalBoardWhere(userId: number): Prisma.ProjectWhereInput {
+  return {
+    status: "Normal",
+    OR: [
+      { ownerId: userId },
+      { members: { some: { userId, agentId: null } } },
+    ],
+  };
+}
+
 function accessibleTeamWhere(userId: number): Prisma.TeamWhereInput {
   return {
     OR: [
       { googleAccount: { is: { userId } } },
       { members: { some: { userId, status: "Accepted" } } },
-      {
-        projects: {
-          some: {
-            status: "Normal",
-            OR: [
-              { ownerId: userId },
-              { members: { some: { userId, agentId: null } } },
-            ],
-          },
-        },
-      },
+      { projects: { some: accessibleNormalBoardWhere(userId) } },
     ],
   };
 }
@@ -51,24 +51,20 @@ async function findTeamAccessBoard(
   userId: number,
   teamId: string,
 ) {
-  const canUseTeam = await database.team.findFirst({
-    where: { id: teamId, ...accessibleTeamWhere(userId) },
-    select: { id: true },
-  });
+  const [canUseTeam, board] = await Promise.all([
+    database.team.findFirst({
+      where: { id: teamId, ...accessibleTeamWhere(userId) },
+      select: { id: true },
+    }),
+    database.project.findFirst({
+      where: { teamId, ...accessibleNormalBoardWhere(userId) },
+      select: { id: true },
+      orderBy: { id: "desc" },
+    }),
+  ]);
   if (!canUseTeam) return null;
 
-  return database.project.findFirst({
-    where: {
-      teamId,
-      status: "Normal",
-      OR: [
-        { ownerId: userId },
-        { members: { some: { userId, agentId: null } } },
-      ],
-    },
-    select: { id: true },
-    orderBy: { id: "desc" },
-  });
+  return board;
 }
 
 async function findActiveOwnedAgentOnTeam(
@@ -169,18 +165,14 @@ export async function ensureDefaultAgentsOnAccessibleTeams(
   userId: number,
   database: PrismaClient,
 ): Promise<number> {
-  const [boards, extraTeams, coveredAgents] = await Promise.all([
+  const [boardTeams, coveredAgents] = await Promise.all([
     database.project.findMany({
       distinct: ["teamId"],
       where: {
         teamId: { not: null },
-        ...acceptedHumanBoardWhere(userId),
+        ...accessibleNormalBoardWhere(userId),
       },
       select: { teamId: true },
-    }),
-    database.team.findMany({
-      where: accessibleTeamWhere(userId),
-      select: { id: true },
     }),
     typeof database.agent.findMany === "function"
       ? database.agent.findMany({
@@ -201,14 +193,11 @@ export async function ensureDefaultAgentsOnAccessibleTeams(
   ]);
   const teamIds = [
     ...new Set(
-      boards
+      boardTeams
         .map((board) => board.teamId)
         .filter((teamId): teamId is string => Boolean(teamId)),
     ),
   ];
-  for (const team of extraTeams) {
-    if (!teamIds.includes(team.id)) teamIds.push(team.id);
-  }
   const coveredTeamIds = new Set<string>();
   for (const agent of coveredAgents ?? []) {
     for (const member of agent.members) {
@@ -217,11 +206,10 @@ export async function ensureDefaultAgentsOnAccessibleTeams(
     }
   }
 
-  let created = 0;
-  for (const teamId of teamIds) {
-    if (coveredTeamIds.has(teamId)) continue;
-    const result = await ensureDefaultTeamAgent(userId, teamId, database);
-    if (result?.created) created += 1;
-  }
-  return created;
+  const results = await Promise.all(
+    teamIds
+      .filter((teamId) => !coveredTeamIds.has(teamId))
+      .map((teamId) => ensureDefaultTeamAgent(userId, teamId, database)),
+  );
+  return results.filter((result) => result?.created).length;
 }
