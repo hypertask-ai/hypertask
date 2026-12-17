@@ -39,7 +39,7 @@ export function useAiChatAutoOpen(mobile: boolean) {
   const search = useSearchParams();
   const isWelcomeQuery = search?.get("welcome_ai") === "1";
   const welcomeBoardId = Number(search?.get("id") || board?.id || 0);
-  const handledWelcomeBoards = useRef<Set<number>>(new Set());
+  const handledWelcomeBoards = useRef<Record<number, boolean>>({});
   if (typeof window !== "undefined" && isWelcomeQuery)
     markSidebarOnboardingWelcome(welcomeBoardId);
   const [newTicketPath, setNewTicketPath] = useRecoilState(aiChatNewTicketPathAtom);
@@ -78,13 +78,13 @@ export function useAiChatAutoOpen(mobile: boolean) {
       restoreVisit.current = pageKey;
       attemptedRestore.current = null;
     } else if (previousPage.current !== pageKey) restoreVisit.current = null;
-    if (isWelcomeQuery && welcomeBoardId > 0) handledWelcomeBoards.current.delete(welcomeBoardId);
-    const welcomeOpen = !embeddedTicketPath && welcomeBoardId > 0 && hasSidebarOnboardingWelcome(welcomeBoardId) && !handledWelcomeBoards.current.has(welcomeBoardId);
+    if (isWelcomeQuery && welcomeBoardId > 0) handledWelcomeBoards.current[welcomeBoardId] = false;
+    const welcomeOpen = !embeddedTicketPath && welcomeBoardId > 0 && hasSidebarOnboardingWelcome(welcomeBoardId) && !handledWelcomeBoards.current[welcomeBoardId];
     const savedOpen = readChatNavigationState(navigationKey).open;
     const restorePanel = chatAutoOpenAllowed && navigationKey && page && page !== "aiChatOpenNewTickets" && !manualOpen && !welcomeOpen && typeof savedOpen === "boolean" &&
       restoreVisit.current === pageKey && attemptedRestore.current !== navigationPageKey;
     if (navigationKey && page && restoreVisit.current === pageKey) attemptedRestore.current = navigationPageKey;
-    if (!manualOpen && welcomeOpen) handledWelcomeBoards.current.add(welcomeBoardId);
+    if (!manualOpen && welcomeOpen) handledWelcomeBoards.current[welcomeBoardId] = true;
     previousRoute.current = route;
     const returningFromFullScreen = (previousPage.current ?? lastPage)?.startsWith(`${user.id}:/chat`);
     const changed = pageChangedSinceLastVisit(previousPage.current, lastPage, pageKey, true);
