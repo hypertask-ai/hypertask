@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     return invalidSelection();
   }
 
-  const section = await (prisma.section as any).findFirst({
+  const section = await prisma.section.findFirst({
     where: {
       id: sectionId,
       deleted: false,
