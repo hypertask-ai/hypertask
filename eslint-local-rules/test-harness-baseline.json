@@ -92,7 +92,6 @@
   "tests/htpr-7687-allowance-resync.test.cjs": 1,
   "tests/htpr-7730-deepseek-flash-fast.test.cjs": 3,
   "tests/htpr-7748-model-canary.test.cjs": 1,
-  "tests/htpr-7854-thinking-opt-in.test.cjs": 3,
   "tests/htpr-8013-sidebar-width.test.cjs": 5,
   "tests/hydration-layout.test.cjs": 6,
   "tests/inbound-email-comment-resume.test.cjs": 2,
