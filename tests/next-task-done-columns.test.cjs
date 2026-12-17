@@ -1,8 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
 const path = require('node:path')
-const ts = require('typescript')
+const { loadModule } = require('./helpers/loadModule.cjs')
 
 const root = path.resolve(__dirname, '..')
 const jiti = require('jiti')(
@@ -20,17 +19,6 @@ const { columnRole } = jiti(
   path.join(root, 'src/lib/mcp/boards/columnRole.ts')
 )
 const listParams = jiti(path.join(root, 'src/lib/mcp/listParams.ts'))
-const routeSource = fs.readFileSync(
-  path.join(root, 'src/lib/mcp/operations/tasks/next/operation.ts'),
-  'utf8'
-)
-const routeJavascript = ts.transpileModule(routeSource, {
-  compilerOptions: {
-    esModuleInterop: true,
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText
 
 function task({
   id,
@@ -150,7 +138,6 @@ function loadRoute({ tasks, sectionsByProject, agentId = null }) {
       ])
     )
   }
-  const routeModule = { exports: {} }
   const mockRequire = (request) => {
     if (request === '@/lib/mcp/operationCrashReport') return { reportMcpOperationCrash: () => {} }
     if (request === '@/lib/mcp/routeWrapper') return require('./helpers/mcp-route-wrapper.cjs').loadRouteWrapper({ '@/lib/mcp/auth': mockRequire('@/lib/mcp/auth') })
@@ -203,13 +190,12 @@ function loadRoute({ tasks, sectionsByProject, agentId = null }) {
     throw new Error(`Unexpected import: ${request}`)
   }
 
-  new Function('module', 'exports', 'require', routeJavascript)(
-    routeModule,
-    routeModule.exports,
-    mockRequire
+  const routeModule = loadModule(
+    'src/lib/mcp/operations/tasks/next/operation.ts',
+    new Proxy({}, { has: () => true, get: (_target, request) => mockRequire(request) })
   )
 
-  return { GET: routeModule.exports.GET, doneTitleLoads, taskQueries }
+  return { GET: routeModule.GET, doneTitleLoads, taskQueries }
 }
 
 async function callNext(GET, query = {}) {
