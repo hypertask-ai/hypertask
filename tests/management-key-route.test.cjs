@@ -2,32 +2,14 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
 const { NextRequest } = require("next/server");
+const { stubModule: stubCached } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const routePath = "src/app/api/mcp/admin/keys/route.ts";
-const stubbedPaths = [
-  routePath,
-  "src/lib/mcp/auth.ts",
-  "src/lib/auth/betterAuth.ts",
-  "src/lib/flags.ts",
-  "src/lib/mcp/managementKeyTeamScope.ts",
-  "src/lib/prisma.ts",
-];
-const originalModules = new Map(
-  stubbedPaths.map((relativePath) => {
-    const filename = path.join(root, relativePath);
-    return [filename, require.cache[filename]];
-  }),
-);
+const harness = { after: (fn) => test.after(fn) };
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  stubCached(harness, relativePath, exports);
 }
 
 let context = {
@@ -130,16 +112,6 @@ test.beforeEach(() => {
   featureEnabled = true;
   linkedKeys.length = 0;
   listQueries.length = 0;
-});
-
-test.after(() => {
-  for (const [filename, original] of originalModules) {
-    if (original) {
-      require.cache[filename] = original;
-    } else {
-      delete require.cache[filename];
-    }
-  }
 });
 
 test("key inventory hides team keys while rollout is off", serial, async () => {

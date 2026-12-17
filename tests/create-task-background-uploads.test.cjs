@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const jiti = require("jiti")(__filename, {
@@ -421,8 +422,8 @@ test("task detail renders upload progress, failure, and a working Retry", async 
   const previousNavigator = global.navigator;
   const previousActEnvironment = global.IS_REACT_ACT_ENVIRONMENT;
   const previousCssLoader = require.extensions[".css"];
-  const uploadsPath = path.join(root, "src/lib/createTaskAttachmentUploads.ts");
-  const previousUploadsModule = require.cache[uploadsPath];
+  let restoreUploads = () => {};
+  const harness = { after: (fn) => { restoreUploads = fn; } };
   const dom = new JSDOM("<!doctype html><div id='root'></div>", {
     url: "https://app.hypertask.ai/detail/project-15/99",
   });
@@ -436,12 +437,7 @@ test("task detail renders upload progress, failure, and a working Retry", async 
     global.navigator = dom.window.navigator;
     global.IS_REACT_ACT_ENVIRONMENT = true;
     require.extensions[".css"] = () => undefined;
-    require.cache[uploadsPath] = {
-      id: uploadsPath,
-      filename: uploadsPath,
-      loaded: true,
-      exports: uploads,
-    };
+    stubModule(harness, "src/lib/createTaskAttachmentUploads.ts", uploads);
 
     const load = require("jiti")(__filename, {
       interopDefault: true,
@@ -532,7 +528,6 @@ test("task detail renders upload progress, failure, and a working Retry", async 
     else global.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
     if (previousCssLoader === undefined) delete require.extensions[".css"];
     else require.extensions[".css"] = previousCssLoader;
-    if (previousUploadsModule === undefined) delete require.cache[uploadsPath];
-    else require.cache[uploadsPath] = previousUploadsModule;
+    restoreUploads();
   }
 });

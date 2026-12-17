@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 
@@ -16,13 +17,7 @@ const {
 } = jiti(path.join(root, "src/utils/controllers/tasks/recentTasksGrouping.ts"));
 
 const stubModule = (relativePath, exports) => {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  stubCached({ after() {} }, relativePath, exports);
 };
 
 const loadRecentTasksController = ({ projects, findMany }) => {
@@ -31,7 +26,7 @@ const loadRecentTasksController = ({ projects, findMany }) => {
   const controllerPath = "src/utils/controllers/tasks/recentTasks.ts";
 
   for (const relativePath of [prismaPath, projectsPath, controllerPath]) {
-    delete require.cache[path.join(root, relativePath)];
+    reloadModule(relativePath);
   }
   stubModule(prismaPath, { default: { task: { findMany } } });
   stubModule(projectsPath, {
@@ -43,7 +38,7 @@ const loadRecentTasksController = ({ projects, findMany }) => {
     controller,
     cleanup: () => {
       for (const relativePath of [prismaPath, projectsPath, controllerPath]) {
-        delete require.cache[path.join(root, relativePath)];
+        reloadModule(relativePath);
       }
     },
   };

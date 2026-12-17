@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const { createJiti } = require("jiti");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 let row = null;
@@ -54,20 +55,8 @@ const prisma = {
 prisma.$transaction = async (callback) => callback(prisma);
 prisma.$executeRaw = async () => 0;
 
-const prismaPath = path.join(root, "src/lib/prisma.ts");
-require.cache[prismaPath] = {
-  id: prismaPath,
-  filename: prismaPath,
-  loaded: true,
-  exports: { __esModule: true, default: prisma },
-};
-const authPath = path.join(root, "src/lib/auth/getSessionUser.ts");
-require.cache[authPath] = {
-  id: authPath,
-  filename: authPath,
-  loaded: true,
-  exports: { getSessionUser: async () => ({ userId: sessionUserId }) },
-};
+stubModule({ after() {} }, "src/lib/prisma.ts", { __esModule: true, default: prisma });
+stubModule({ after() {} }, "src/lib/auth/getSessionUser.ts", { getSessionUser: async () => ({ userId: sessionUserId }) });
 const jiti = createJiti(__filename, { interopDefault: true, alias: { "@": path.join(root, "src"), react: require.resolve("react") } });
 const flags = jiti(path.join(root, "src/lib/flags.ts"));
 const definitions = require("./helpers/flag-files.cjs").definitions();
