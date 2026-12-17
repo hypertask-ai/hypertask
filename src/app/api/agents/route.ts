@@ -167,37 +167,65 @@ export async function GET(request: NextRequest) {
   >();
 
   if (agentIds.length > 0) {
+    type CommentRow = { agentId: string | null; createdAt: Date | string | null };
+    type OAuthRow = { agent_id: string | null; clientId: string; clientName: string | null; createdAt: Date | string };
+    const toIso = (value: Date | string) => (value instanceof Date ? value : new Date(value)).toISOString();
+    const raw = typeof prisma.$queryRaw === "function";
     const [lastPosts, usedCodes] = await Promise.all([
-      prisma.comment.groupBy({
-        by: ["agentId"],
-        where: { agentId: { in: agentIds }, task: { project: { teamId } } },
-        _max: { createdAt: true },
-      }),
-      prisma.oAuthAuthorizationCode.findMany({
-        where: {
-          user_id: currentUserId,
-          used: true,
-          agent_id: { in: agentIds },
-        },
-        include: {
-          client: { select: { client_id: true, client_name: true } },
-        },
-        orderBy: { createdAt: "desc" },
-        distinct: ["agent_id"],
-      }),
+      raw
+        ? prisma.$queryRaw<{ agentId: string; createdAt: Date | string }[]>`
+            SELECT a."agentId", latest."createdAt"
+            FROM unnest(${agentIds}::text[]) AS a("agentId")
+            CROSS JOIN LATERAL (
+              SELECT c."createdAt"
+              FROM "Comment" c
+              INNER JOIN "Task" t ON t."id" = c."taskId"
+              INNER JOIN "Project" p ON p."id" = t."projectId"
+              WHERE c."agentId" = a."agentId"
+                AND p."teamId" = ${teamId}
+              ORDER BY c."createdAt" DESC
+              LIMIT 1
+            ) AS latest
+          `.then((rows): CommentRow[] => rows.map((row) => ({ agentId: row.agentId, createdAt: row.createdAt })))
+        : prisma.comment.groupBy({
+            by: ["agentId"],
+            where: { agentId: { in: agentIds }, task: { project: { teamId } } },
+            _max: { createdAt: true },
+          }).then((rows): CommentRow[] => rows.map((row) => ({ agentId: row.agentId, createdAt: row._max.createdAt }))),
+      raw
+        ? prisma.$queryRaw<{ agent_id: string; client_id: string; client_name: string | null; createdAt: Date | string }[]>`
+            SELECT a."agent_id", latest."client_id", latest."client_name", latest."createdAt"
+            FROM unnest(${agentIds}::text[]) AS a("agent_id")
+            CROSS JOIN LATERAL (
+              SELECT code."client_id", client."client_name", code."createdAt"
+              FROM "OAuthAuthorizationCode" code
+              INNER JOIN "OAuthClient" client ON client."client_id" = code."client_id"
+              WHERE code."user_id" = ${currentUserId}
+                AND code."used" = true
+                AND code."agent_id" = a."agent_id"
+              ORDER BY code."createdAt" DESC
+              LIMIT 1
+            ) AS latest
+          `.then((rows): OAuthRow[] => rows.map((row) => ({ agent_id: row.agent_id, clientId: row.client_id, clientName: row.client_name, createdAt: row.createdAt })))
+        : prisma.oAuthAuthorizationCode.findMany({
+            where: { user_id: currentUserId, used: true, agent_id: { in: agentIds } },
+            include: { client: { select: { client_id: true, client_name: true } } },
+            orderBy: { createdAt: "desc" },
+            distinct: ["agent_id"],
+          }).then((rows): OAuthRow[] => rows.map((row) => ({ agent_id: row.agent_id, clientId: row.client.client_id, clientName: row.client.client_name, createdAt: row.createdAt }))),
     ]);
 
     for (const row of lastPosts) {
-      if (!row.agentId || !row._max.createdAt) continue;
-      lastPostedByAgentId.set(row.agentId, row._max.createdAt.toISOString());
+      if (!row.agentId || !row.createdAt) continue;
+      lastPostedByAgentId.set(row.agentId, toIso(row.createdAt));
     }
 
     for (const row of usedCodes) {
       if (!row.agent_id || lastOAuthByAgentId.has(row.agent_id)) continue;
       lastOAuthByAgentId.set(row.agent_id, {
-        clientId: row.client.client_id,
-        clientName: row.client.client_name,
-        lastAuthorizedAt: row.createdAt.toISOString(),
+        clientId: row.clientId,
+        clientName: row.clientName,
+        lastAuthorizedAt: toIso(row.createdAt),
       });
     }
   }
