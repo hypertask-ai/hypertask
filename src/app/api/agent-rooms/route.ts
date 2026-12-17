@@ -21,6 +21,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
   }
   const projects = await prisma.project.findMany({
+    relationLoadStrategy: "join",
     where: { status: "Normal", ...getProjectWhere(userId) },
     orderBy: [{ title: "asc" }, { name: "asc" }],
     select: {

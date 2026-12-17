@@ -17,6 +17,7 @@ export async function workingOnByAgent(
   if (agentIds.length === 0) return new Map();
 
   const leases = await prisma.taskLease.findMany({
+    relationLoadStrategy: "join",
     where: {
       agentId: { in: agentIds },
       expiresAt: { gt: new Date() },

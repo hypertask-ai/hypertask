@@ -31,8 +31,8 @@ test("ensureDefaultAgentsOnAccessibleTeams starts board, team and agent lookups 
 });
 
 test("owned route starts independent reads eagerly and keeps the response shape", async () => {
-  const events = [], raws = [];
-  const owner = deferred(), slugs = deferred(), agents = deferred(), comments = deferred();
+  const events = [];
+  const owner = deferred(), agents = deferred(), comments = deferred(), raw = deferred();
   const agent = {
     id: "native-1", displayName: "Native", visibility: "Public", photoURL: null, prompt: "hi", modelOptionId: "m1",
     createdAt: new Date("2026-10-01T00:00:00.000Z"), revokedAt: null, archivedAt: null, heartbeatAt: null,
@@ -40,12 +40,15 @@ test("owned route starts independent reads eagerly and keeps the response shape"
     members: [{ project: { id: 15, name: "Board", title: "Board title", team: { id: "team-1", title: "Team" } } }],
   };
   const db = {
-    $queryRaw: (strings) => {
-      const pending = deferred(); raws.push(pending);
-      events.push(strings.join("").includes('MAX(m."createdAt")') ? "raw.lastChat" : "raw.unread");
-      return pending.promise;
+    $queryRaw: () => {
+      events.push("raw.chatSummary");
+      return raw.promise;
     },
-    agent: { findMany: () => { events.push("agents"); return agents.promise; } },
+    agent: { findMany: (args) => {
+      assert.equal(args.relationLoadStrategy, "join");
+      events.push("agents");
+      return agents.promise;
+    } },
     comment: { groupBy: () => { events.push("comments"); return comments.promise; } },
     notification: { findMany: (args) => {
       assert.deepEqual(args.where.fromAgentId, { in: ["native-1"] });
@@ -59,7 +62,7 @@ test("owned route starts independent reads eagerly and keeps the response shape"
     "@/utils/controllers/agents/ensureDefaultTeamAgent": { ensureDefaultAgentsOnAccessibleTeams: async () => { events.push("seed"); return 0; } },
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
     "@/app/api/ai/_lib/planGate": { haiku55ModelEnabled: async () => { events.push("haiku"); return true; } },
-    "@/lib/agents/ownedSlugs": { ownedAgentSlugs: () => { events.push("slugs"); return slugs.promise; } },
+    "@/lib/agents/ownedSlugs": { ownedAgentSlugs: () => { events.push("slugs"); return Promise.resolve(new Map()); } },
     "@/lib/agents/working": { workingOnByAgent: () => { events.push("working"); return Promise.resolve(new Map([["native-1", { ticket: "HTPR-1" }]])); } },
     "@/lib/agents/maskAgentProviderKey": { maskAgentProviderKey: () => null },
     "@/lib/aiAllowancePolicy": { aiAllowancePeriod: () => ({ startDate: "2026-10-01", key: "2026-10" }), parseAllowanceTeamStamp: () => "team-1" },
@@ -69,18 +72,16 @@ test("owned route starts independent reads eagerly and keeps the response shape"
   });
   const responsePromise = route.GET(new NextRequest("https://example.test/api/agents/owned"));
   await tick();
-  assert.deepEqual(events.slice(0, 4), ["raw.unread", "raw.lastChat", "haiku", "owner"]);
+  assert.deepEqual(events.slice(0, 4), ["raw.chatSummary", "haiku", "owner", "agents"]);
   owner.resolve(true);
   await tick();
   assert.ok(events.includes("seed"));
-  assert.ok(events.indexOf("slugs") < events.indexOf("agents"));
-  slugs.resolve(new Map([["native-1", "native-slug"]]));
   agents.resolve([agent]);
   await tick();
   assert.deepEqual(events.slice(-3), ["working", "notices", "comments"]);
+  assert.ok(!events.includes("slugs"));
   comments.resolve([{ agentId: "native-1", _max: { createdAt: new Date("2026-10-20T00:00:00.000Z") } }]);
-  raws[0].resolve([{ agentId: "native-1", unread: 3n }]);
-  raws[1].resolve([{ agentId: "native-1", lastMessageAt: new Date("2026-10-28T12:00:00.000Z") }]);
+  raw.resolve([{ agentId: "native-1", unread: 3n, lastMessageAt: new Date("2026-10-28T12:00:00.000Z") }]);
   const response = await responsePromise;
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
@@ -88,7 +89,7 @@ test("owned route starts independent reads eagerly and keeps the response shape"
     agents: [{
       id: "native-1", displayName: "Native", visibility: "Public", photoURL: null, prompt: "hi", modelOptionId: "m1",
       createdAt: "2026-10-01T00:00:00.000Z", revokedAt: null, archivedAt: null, heartbeatAt: null,
-      runtimeType: "NATIVE", providerKey: null, slug: "native-slug",
+      runtimeType: "NATIVE", providerKey: null, slug: "native",
       lastPostedAt: "2026-10-20T00:00:00.000Z", lastChatMessageAt: "2026-10-28T12:00:00.000Z",
       working: { ticket: "HTPR-1" }, unreadCount: 3, outOfTokens: true, postsToImportant: false,
       boards: [{ id: 15, name: "Board title", teamId: "team-1", teamName: "Team" }],
