@@ -31,6 +31,46 @@ const startQuery = <T,>(query: PromiseLike<T>): Promise<T> => {
 
 export const runtime = "nodejs";
 
+async function loadOwnedAgentLastCommentsRaw(
+  agentIds: string[],
+  userId: number,
+): Promise<{ agentId: string | null; createdAt: Date | null }[]> {
+  const rows = await prisma.$queryRaw<
+    { agentId: string; createdAt: Date | string | null }[]
+  >`
+    SELECT a."agentId", latest."createdAt"
+    FROM unnest(${agentIds}::text[]) AS a("agentId")
+    CROSS JOIN LATERAL (
+      SELECT c."createdAt"
+      FROM "Comment" c
+      INNER JOIN "Task" t ON t."id" = c."taskId"
+      INNER JOIN "Project" p ON p."id" = t."projectId"
+      WHERE c."agentId" = a."agentId"
+        AND (
+          p."ownerId" = ${userId}
+          OR EXISTS (
+            SELECT 1
+            FROM "Member" m
+            WHERE m."projectId" = p."id"
+              AND m."userId" = ${userId}
+              AND m."agentId" IS NULL
+          )
+        )
+      ORDER BY c."createdAt" DESC
+      LIMIT 1
+    ) AS latest
+  `;
+  return rows.map((row) => ({
+    agentId: row.agentId,
+    createdAt:
+      row.createdAt == null
+        ? null
+        : row.createdAt instanceof Date
+          ? row.createdAt
+          : new Date(row.createdAt),
+  }));
+}
+
 async function chatSummaryByAgent(userId: number): Promise<{
   unreadByAgent: Map<string, number>;
   lastChatMessageByAgent: Map<string, Date>;
@@ -148,61 +188,25 @@ export async function GET(request: NextRequest) {
     : Promise.resolve([]);
 
   type LastCommentRow = { agentId: string | null; createdAt: Date | null };
-  const useRawLatestComments =
-    typeof prisma.$queryRaw === "function" && !crossTeamRequestFence();
+  const loadLastCommentsGroupBy = () =>
+    prisma.comment.groupBy({
+        by: ["agentId"],
+        where: {
+          agentId: { in: agents.map((agent) => agent.id) },
+          task: { project: getProjectWhere(userId) },
+        },
+        _max: { createdAt: true },
+      });
   const lastCommentsPromise: Promise<LastCommentRow[]> = agents.length
     ? startQuery(
-        useRawLatestComments
-          ? prisma.$queryRaw<
-              { agentId: string; createdAt: Date | string | null }[]
-            >`
-                SELECT a."agentId", latest."createdAt"
-                FROM unnest(${agentIds}::text[]) AS a("agentId")
-                CROSS JOIN LATERAL (
-                  SELECT c."createdAt"
-                  FROM "Comment" c
-                  INNER JOIN "Task" t ON t."id" = c."taskId"
-                  INNER JOIN "Project" p ON p."id" = t."projectId"
-                  WHERE c."agentId" = a."agentId"
-                    AND (
-                      p."ownerId" = ${userId}
-                      OR EXISTS (
-                        SELECT 1
-                        FROM "Member" m
-                        WHERE m."projectId" = p."id"
-                          AND m."userId" = ${userId}
-                          AND m."agentId" IS NULL
-                      )
-                    )
-                  ORDER BY c."createdAt" DESC
-                  LIMIT 1
-                ) AS latest
-              `.then((rows) =>
-                rows.map((row) => ({
-                  agentId: row.agentId,
-                  createdAt:
-                    row.createdAt == null
-                      ? null
-                      : row.createdAt instanceof Date
-                        ? row.createdAt
-                        : new Date(row.createdAt),
-                })),
-              )
-          : prisma.comment
-              .groupBy({
-                by: ["agentId"],
-                where: {
-                  agentId: { in: agentIds },
-                  task: { project: getProjectWhere(userId) },
-                },
-                _max: { createdAt: true },
-              })
-              .then((rows) =>
-                rows.map((row) => ({
-                  agentId: row.agentId,
-                  createdAt: row._max?.createdAt ?? null,
-                })),
-              ),
+        typeof prisma.$queryRaw === "function" && !crossTeamRequestFence()
+          ? loadOwnedAgentLastCommentsRaw(agentIds, userId)
+          : loadLastCommentsGroupBy().then((rows) =>
+              rows.map((row) => ({
+                agentId: row.agentId,
+                createdAt: row._max?.createdAt ?? null,
+              })),
+            ),
       )
     : Promise.resolve([]);
 
