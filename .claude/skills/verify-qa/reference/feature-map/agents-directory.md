@@ -17,6 +17,10 @@
 
 Open `/agents` and confirm **Agents** renders. Open `/wiki/agents` and confirm heading **Universal agent onboarding**. Open `/agents/chat` and confirm the roster (`agent-chat-roster` overlap is intentional).
 
+`node .claude/skills/verify-qa/scripts/agents-directory-drive.mjs <folder> --base http://127.0.0.1:3100 --state <storageState.json>`
+opens `/agents`, asserts the heading and settled list, and saves a screenshot. It prints `agents-directory ok`;
+`--break heading` must print `negative control ok`. Loopback only.
+
 ## Gotchas
 
 Do not create or revoke agents unless using throwaway fixtures from `agents-board-access.md`.
