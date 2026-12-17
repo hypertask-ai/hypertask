@@ -16,6 +16,7 @@ import {
 import {
   isBoardEmptySectionSetting,
   PERSONAL_EMPTY_SECTIONS_UPDATE_MODE,
+  TABLE_SETTINGS_UPDATE_MODE,
   TBoardEmptySections,
   TBoardSortingLevel,
   TBoardSortingViewMode,
@@ -41,6 +42,7 @@ import {
   getActiveTableSortFromProject,
   getActiveTableSortStackFromProject,
   getActiveTableColumnsFromProject,
+  stableTableViewId,
   getViewFromProject,
   getProjectForViewMutation,
   enqueueBoardViewMutation,
@@ -67,7 +69,11 @@ import {
   isBuiltinView,
 } from "@/lib/constants/builtinViews";
 import { useRouter } from "next/navigation";
-import type { TableColumnSettings, TableSortLevel } from "@/lib/table-view/tableViewSettings";
+import {
+  mergeTableViewSettingsResponse,
+  type TableColumnSettings,
+  type TableSortLevel,
+} from "@/lib/table-view/tableViewSettings";
 import { reconcileActiveBoardQuery } from "@/lib/boardSync/reconcileActiveBoardQuery";
 
 let emptySectionMutationId = 0
@@ -114,7 +120,10 @@ const useKanbanViews = (project: IProject | null) => {
     setBoardLayout(savedBoardLayoutToClient(preference) ?? boardLayoutPreference);
   };
 
-  const cacheUpdateHandler = (response: any, updateType: IViewAPI) => {
+  const cacheUpdateHandler = (
+    response: any,
+    updateType: IViewAPI & { preserveTransientTableView?: boolean },
+  ) => {
     if (!project) return;
     const { allData, projectToUpdateIndex } = getProjectIdxAndAllData(
       project.id
@@ -150,13 +159,16 @@ const useKanbanViews = (project: IProject | null) => {
           : updateType.view?.slug
       );
     }
-    updateProjectView(projectToUpdateIndex, response.data);
+    const nextProjectView = updateType.preserveTransientTableView
+      ? mergeTableViewSettingsResponse(projectToUpdate.project_view, response.data)
+      : response.data;
+    updateProjectView(projectToUpdateIndex, nextProjectView);
   };
 
   const apiAndCacheHandler = async (
     apiURL: string,
     body: any,
-    updateType: IViewAPI
+    updateType: IViewAPI & { preserveTransientTableView?: boolean }
   ) => {
     const response = await postJsonWithResponse(apiURL, body);
     if (response.status !== 200) return;
@@ -406,28 +418,61 @@ const useKanbanViews = (project: IProject | null) => {
     project,
   );
 
+  const saveOwnedTableSettings = (
+    project: IProject,
+    viewSettings: {
+      table_sort_column?: string | null;
+      table_sort_direction?: string | null;
+      table_sort_stack?: TableSortLevel[] | null;
+      table_columns?: TableColumnSettings | null;
+    },
+  ) => {
+    const viewId = stableTableViewId(project);
+    if (!viewId) {
+      return apiHandler(
+        (queuedProject) => buildUnsavedBody(queuedProject, viewSettings),
+        project,
+      );
+    }
+    return enqueueBoardViewMutation(project.id, async () => {
+      try {
+        await apiAndCacheHandler(updateViewAPIRoute, {
+          projectId: project.id,
+          viewId,
+          updateMode: TABLE_SETTINGS_UPDATE_MODE,
+          view_settings: viewSettings,
+        }, { call: "update", preserveTransientTableView: true });
+      } catch (error) {
+        notifyError(error, { action: "save-table-settings", fallback: "Table settings could not be saved" });
+      }
+    });
+  };
+
   const setTableSortViewAndReturn = async (
     project: IProject,
     tableSort: TTableSort,
     stack?: TableSortLevel[] | null,
-  ) => apiHandler(
-    (queuedProject) => buildUnsavedBody(queuedProject, {
-      table_sort_column: tableSort?.column ?? null,
-      table_sort_direction: tableSort?.direction ?? null,
-      ...(stack === undefined ? {} : { table_sort_stack: stack ?? [] }),
-    }),
-    project,
-  );
+  ) => {
+    if (stack !== undefined) {
+      return saveOwnedTableSettings(project, {
+        table_sort_column: tableSort?.column ?? null,
+        table_sort_direction: tableSort?.direction ?? null,
+        table_sort_stack: stack ?? [],
+      });
+    }
+    return apiHandler(
+      (queuedProject) => buildUnsavedBody(queuedProject, {
+        table_sort_column: tableSort?.column ?? null,
+        table_sort_direction: tableSort?.direction ?? null,
+      }),
+      project,
+    );
+  };
 
   const setTableColumnsViewAndReturn = async (
     project: IProject,
     columns: TableColumnSettings | null,
-  ) => apiHandler(
-    (queuedProject) => buildUnsavedBody(queuedProject, {
-      table_columns: columns,
-    }),
-    project,
-  );
+  ) => saveOwnedTableSettings(project, { table_columns: columns });
 
   const setTableGroupByViewAndReturn = async (
     project: IProject,

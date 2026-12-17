@@ -103,6 +103,10 @@ Prints `PASS` or `FAIL` per step, writes `result.json` and screenshots into `--d
 `trash-and-permanent-delete ok`. It refuses any base except `https://app.hypertask.ai`, uses the `qa-login` identities,
 creates only fixtures its own cleanup removes, and never prints a cookie, token or email address.
 
+`node .claude/skills/verify-qa/scripts/trash-and-permanent-delete-drive.mjs <folder> --base http://127.0.0.1:3100 --state <storageState.json>`
+trashes its fixture, asserts the `/trash/<boardId>` heading and `#trash-0` row, and saves a screenshot.
+It prints `trash-and-permanent-delete ok`; `--break heading` must print `negative control ok`. Loopback only.
+
 ## Gotchas
 
 - Permanent delete on the trash page stays a human write. The agent archive and delete routes let an agent archive or move a ticket to Trash. It does not call `DELETE /api/tasks/deleteTask`. `htpr-8231-agent-archive-done` allows Archive out of a Done column and still refuses Deleted. Drive permanent delete as the QA human account.

@@ -4,12 +4,10 @@ const path = require('node:path');
 const test = require('node:test');
 const ts = require('typescript');
 const { notifyInto } = require('./helpers/notify-error-toasts.cjs');
+const { loadModule, loadSource } = require('./helpers/loadModule.cjs');
 
 const root = path.resolve(__dirname, '..');
 const modal = fs.readFileSync(path.join(root, 'src/components/RTE/TiptapCreateTaskModal.tsx'), 'utf8');
-const compile = (source) => ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-}).outputText;
 const parsed = ts.createSourceFile('modal.tsx', modal, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 function declaration(name) {
   let found;
@@ -65,7 +63,7 @@ function mount() {
     divIds: { wrapperId: 'modal' }, toast, notifyError: notifyInto(errors), console: { log: () => {} },
   };
   const names = ['onFilesSelected', 'onUploadFailed', 'getAttachments', 'handleFileDrop', 'callbackAttachments', 'resetComposerAfterCreate', 'CtrlEnterHandler'];
-  const render = () => new Function(...Object.keys(context), `${compile(names.map(declaration).join('\n'))}; return { ${names.join(', ')} };`)(...Object.values(context));
+  const render = () => loadSource(`${names.map(declaration).join('\n')}\nmodule.exports = { ${names.join(', ')} };`, {}, { tsx: true, globals: context });
   const handlers = render();
   return {
     ...handlers, created, errors, state, context,
@@ -126,15 +124,12 @@ for (const method of ['handleFileUpload', 'handleDroppedFiles']) {
   test(`${method} registers the file before asynchronous preparation or preview`, async () => {
     let finish;
     const processing = new Promise((resolve) => { finish = resolve; });
-    const loaded = { exports: {} };
-    const source = fs.readFileSync(path.join(root, 'src/components/Common/AttachmentsUpload/FileUploadHandler.tsx'), 'utf8');
-    new Function('module', 'exports', 'require', compile(source))(loaded, loaded.exports, (request) => {
-      if (request === 'react') return { useRef: () => ({ current: null }), useState: () => [[], () => {}] };
-      if (request === '@/utils/helperFunctions/helperFunctions') return { processFiles: () => processing };
-      throw new Error(`Unexpected dependency: ${request}`);
-    });
+    const { useFileUpload } = loadModule('src/components/Common/AttachmentsUpload/FileUploadHandler.tsx', {
+      react: { useRef: () => ({ current: null }), useState: () => [[], () => {}] },
+      '@/utils/helperFunctions/helperFunctions': { processFiles: () => processing },
+    }, { cache: new Map() });
     const selected = [];
-    const hook = loaded.exports.useFileUpload([], (files) => selected.push(...files));
+    const hook = useFileUpload([], (files) => selected.push(...files));
     const file = new File(['hello'], 'before-preview.txt');
     const result = hook[method](method === 'handleFileUpload' ? { target: { files: [file] } } : [file]);
     assert.deepEqual(selected, [file], 'registration must be synchronous');

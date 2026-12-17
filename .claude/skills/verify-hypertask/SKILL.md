@@ -7,8 +7,9 @@ pstack: 0.15.43
 
 # Verify Hypertask
 
-One verification skill for `https://app.hypertask.ai`. `verify-qa`, `verify-visual`,
-`verify-design` and `verify-on-phone` are pointers here. Built on Lauren Tan's verification
+The one verification skill for `https://app.hypertask.ai`. Legacy `verify-qa`,
+`verify-design` and `verify-on-phone` asset folders keep the maps, recipes and helpers that
+named workflows run; they carry no `SKILL.md` entry point. Built on Lauren Tan's verification
 pattern: drive the app the way a user does, then leave evidence a second person can read
 without you.
 
@@ -44,7 +45,7 @@ State lives in `~/.local/state/ht-verify/default` (`HT_VERIFY_RUN` overrides), s
 | `.claude/skills/verify-hypertask/bin/ht-verify api <method> <path> [--data] [--confirm] [--dry-run]` | an authenticated call through the run's cookies; a write needs `--confirm`; 401 means the state expired, a 403 is a route's flag/role/origin refusal |
 | `.claude/skills/verify-hypertask/bin/ht-verify logs [--dev\|--browser] [--lines] [--grep]` | the dev or browser log shows what happened |
 | `.claude/skills/verify-hypertask/bin/ht-verify flags list\|show <key>\|set ...` | flag state, and a switch only through ht-flag's approval path, never Off |
-| `.claude/skills/verify-hypertask/bin/ht-verify drive <area> [--base] [--state] [--board]` | one hands-free area (board, task, comments, flags, ctrl-j, ai-chat, inbox) step by step |
+| `.claude/skills/verify-hypertask/bin/ht-verify drive <area> [--base] [--state] [--board]` | one hands-free area (board, task, comments, flags, ctrl-j, ai-chat, command-palette, my-tasks, trash-and-permanent-delete, agents-directory, inbox) step by step |
 
 ```bash
 .claude/skills/verify-hypertask/bin/ht-verify up && .claude/skills/verify-hypertask/bin/ht-verify seed
@@ -423,7 +424,7 @@ Every script below is executable and is invoked exactly as shown.
 | `.claude/skills/verify-qa/scripts/fixture-cleanup <state> <taskId...>` | deletes only fixtures the run created, through product surfaces |
 | `.claude/skills/verify-qa/scripts/evidence-prune` | ages out old build debris; dry-run unless `--apply` |
 
-`verify-qa` and `verify-design` scripts are owned by
+Legacy `verify-qa` and `verify-design` helper folders are owned by
 `.github/workflows/ship-scripts-tests.yml`, which runs their tests on these paths; keep the
 paths and the tests together if they move. The skill pack eval
 `.claude/skills/evals/run-evals.sh` checks that every `SKILL.md` is indexed, that each INDEX

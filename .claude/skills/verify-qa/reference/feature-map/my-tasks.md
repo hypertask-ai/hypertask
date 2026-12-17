@@ -52,6 +52,10 @@ Prints `PASS` or `FAIL` per step, writes `result.json` and screenshots into `--d
 `my-tasks ok`. It refuses any base except `https://app.hypertask.ai`, uses the `qa-login` identities,
 creates only fixtures its own cleanup removes, and never prints a cookie, token or email address.
 
+`node .claude/skills/verify-qa/scripts/my-tasks-drive.mjs <folder> --base http://127.0.0.1:3100 --state <storageState.json>`
+loads `/my-tasks`, asserts the title and list shell and the absent board-tab row, and saves a screenshot.
+It prints `my-tasks ok`; `--break title` must print `negative control ok`. Loopback only.
+
 ## Gotchas
 
 - Controls nobody asked for showing up on top of the table, like the

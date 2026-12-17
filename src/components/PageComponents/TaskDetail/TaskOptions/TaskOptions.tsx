@@ -9,12 +9,9 @@ import ShareTaskButton from "./ShareTaskButton";
 import HTCButton from "./HTCButton";
 import { getTaskDetailHeaderActions } from "@/lib/taskDetailArchiveActions";
 import TaskMovement from "../TaskMovement";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
 
 const TaskOptions = ({ showNavigation = false }: { showNavigation?: boolean } = {}) => {
   const { currentTask, currentItemInTasksPlaylist } = useTaskContext();
-  const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
   const { markAsDone, navigateToNextTask, navigateToPreviousTask } = useArchiveAndNavigate();
   const hasNotifications = !!(
     currentTask?._count?.notifications && currentTask?._count?.notifications > 0
@@ -32,7 +29,6 @@ const TaskOptions = ({ showNavigation = false }: { showNavigation?: boolean } = 
         {headerActions.includes("archive") && (
           <MarkTaskAsDone markAsDone={markAsDone} />
         )}
-        {lightningDoorEnabled ? <HTCButton /> : null}
       </div>
     );
   }

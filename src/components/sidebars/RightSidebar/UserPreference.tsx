@@ -1,5 +1,4 @@
 import axios from "axios";
-import { notifyError } from "@/lib/errors/userError";
 import { ComponentType, useEffect, useRef, useState } from "react";
 import { useRecoilState } from "@/lib/state";
 import { useQueryClient } from "@tanstack/react-query";
@@ -19,7 +18,6 @@ import {
   ScrollSetting,
 } from "@prisma/client";
 import { userPreferencesRoute } from "@/lib/constants/APIRouteConstants";
-import { useFlag } from "@/hooks/useFlag";
 
 interface IUserPreferences {
   displayAvatar: DisplayAvatar;
@@ -43,18 +41,10 @@ const UserPreferenceSidebar = ({
 } = {}) => {
   const queryClient = useQueryClient();
   const { data, isFetching } = useGetUserPreferences();
-  const autoTaskDescriptionsEnabled = useFlag("htpr-6177-auto-task-descriptions");
-  const autoDescriptionUpdateQueue = useRef(Promise.resolve());
-  const autoDescriptionUpdateVersion = useRef(0);
   const autoDescriptionUpdatesPending = useRef(0);
-  const autoDescriptionConfirmedValue = useRef(
-    data.autoDescriptionSuggestions ?? true,
-  );
 
   useEffect(() => {
     if (!isFetching && autoDescriptionUpdatesPending.current === 0) {
-      autoDescriptionConfirmedValue.current =
-        data.autoDescriptionSuggestions ?? true;
     }
   }, [data.autoDescriptionSuggestions, isFetching]);
 
@@ -66,7 +56,6 @@ const UserPreferenceSidebar = ({
     useRecoilState(showTaskHistoryAtom);
   const shareReadReceipts = data.shareReadReceipts ?? false;
   const playGifs = data.playGifs ?? true;
-  const autoDescriptionSuggestions = data.autoDescriptionSuggestions ?? true;
   const advanceOnSend = data.inboxAdvanceOnSend ?? true;
   const dictationLanguage = data.dictationLanguage ?? DEFAULT_DICTATION_LANGUAGE;
 
@@ -128,66 +117,6 @@ const UserPreferenceSidebar = ({
     updateUserPreferences({ playGifs: nextPlayGifs });
   };
 
-  const handleAutoDescriptionSuggestionsSetting = () => {
-    const updateVersion = ++autoDescriptionUpdateVersion.current;
-    autoDescriptionUpdatesPending.current += 1;
-    void queryClient.cancelQueries({ queryKey: USER_PREFERENCES_QUERY_KEY });
-    let nextValue = true;
-    queryClient.setQueryData<IUserPreferences>(
-      USER_PREFERENCES_QUERY_KEY,
-      (previous) => {
-        nextValue = !(
-          previous?.autoDescriptionSuggestions ??
-          data.autoDescriptionSuggestions ??
-          true
-        );
-        return {
-          ...(previous ?? data),
-          autoDescriptionSuggestions: nextValue,
-        };
-      },
-    );
-    autoDescriptionUpdateQueue.current = autoDescriptionUpdateQueue.current
-      .catch(() => undefined)
-      .then(async () => {
-        try {
-          const result = await saveAutoDescriptionPreference(nextValue);
-          if (result.ok) {
-            autoDescriptionConfirmedValue.current = nextValue;
-            if (updateVersion === autoDescriptionUpdateVersion.current) {
-              queryClient.setQueryData<IUserPreferences>(
-                USER_PREFERENCES_QUERY_KEY,
-                (previous) => ({
-                  ...(previous ?? data),
-                  autoDescriptionSuggestions: nextValue,
-                }),
-              );
-            }
-            return;
-          }
-          if (updateVersion !== autoDescriptionUpdateVersion.current) return;
-
-          notifyError(result.error, { action: "update-description-suggestions", fallback: "Could not update description suggestions" });
-          try {
-            await queryClient.invalidateQueries(
-              { queryKey: USER_PREFERENCES_QUERY_KEY },
-              { throwOnError: true },
-            );
-          } catch {
-            queryClient.setQueryData<IUserPreferences>(
-              USER_PREFERENCES_QUERY_KEY,
-              (previous) => ({
-                ...(previous ?? data),
-                autoDescriptionSuggestions:
-                  autoDescriptionConfirmedValue.current,
-              }),
-            );
-          }
-        } finally {
-          autoDescriptionUpdatesPending.current -= 1;
-        }
-      });
-  };
 
   const handleReadReceiptsSetting = () => {
     const nextShareReadReceipts = !shareReadReceipts;
@@ -201,21 +130,6 @@ const UserPreferenceSidebar = ({
     updateUserPreferences({ shareReadReceipts: nextShareReadReceipts });
   };
 
-  const saveAutoDescriptionPreference = async (
-    value: boolean,
-  ): Promise<{ ok: true } | { ok: false; error?: unknown }> => {
-    try {
-      const response = await axios.post(userPreferencesRoute, {
-        autoDescriptionSuggestions: value,
-      });
-      return response.status === 200 && Boolean(response.data.settings)
-        ? { ok: true }
-        : { ok: false };
-    } catch (error) {
-      console.log("🚀 ~ saveAutoDescriptionPreference ~ error:", error);
-      return { ok: false, error };
-    }
-  };
 
   const updateUserPreferences = async (
     toUpdate: Partial<IUserPreferences>,
@@ -270,16 +184,6 @@ const UserPreferenceSidebar = ({
         checked={playGifs}
         onChange={handlePlayGifsSetting}
       />
-      {autoTaskDescriptionsEnabled && (
-        <ToggleComponent
-          label="Suggest descriptions from task titles"
-          description="Show an AI draft below empty task descriptions"
-          inputId="auto-description-suggestions-toggle"
-          value={autoDescriptionSuggestions}
-          checked={autoDescriptionSuggestions}
-          onChange={handleAutoDescriptionSuggestionsSetting}
-        />
-      )}
       <ToggleComponent
         label="Show task history"
         inputId="flexSwitchShowTaskHistory"

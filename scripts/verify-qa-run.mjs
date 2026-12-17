@@ -36,6 +36,14 @@ export const HANDS_FREE_DRIVES = [
   { script: 'comments-drive-live.mjs', label: 'Comments drive, blocked post', args: ['--break', 'post'], expect: 'negative control ok' },
   { script: 'flags-drive-live.mjs', label: 'Flags drive', args: [], expect: 'flags ok' },
   { script: 'flags-drive-live.mjs', label: 'Flags drive, accepted switch', args: ['--break', 'refusal'], expect: 'negative control ok' },
+  { script: 'command-palette-drive.mjs', label: 'Command palette drive', args: [], expect: 'command-palette ok' },
+  { script: 'command-palette-drive.mjs', label: 'Command palette drive, swallowed Ctrl+K', args: ['--break', 'shortcut'], expect: 'negative control ok' },
+  { script: 'my-tasks-drive.mjs', label: 'My Tasks drive', args: [], expect: 'my-tasks ok' },
+  { script: 'my-tasks-drive.mjs', label: 'My Tasks drive, hidden title', args: ['--break', 'title'], expect: 'negative control ok' },
+  { script: 'trash-and-permanent-delete-drive.mjs', label: 'Trash drive', args: [], expect: 'trash-and-permanent-delete ok' },
+  { script: 'trash-and-permanent-delete-drive.mjs', label: 'Trash drive, hidden heading', args: ['--break', 'heading'], expect: 'negative control ok' },
+  { script: 'agents-directory-drive.mjs', label: 'Agents directory drive', args: [], expect: 'agents-directory ok' },
+  { script: 'agents-directory-drive.mjs', label: 'Agents directory drive, hidden heading', args: ['--break', 'heading'], expect: 'negative control ok' },
 ]
 
 async function runHandsFreeDrives(base, out) {

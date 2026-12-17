@@ -72,7 +72,6 @@ const { getSequentialLetters } = jiti(path.join(root, "src/utils/helperFunctions
 const prefix = load("src/lib/projectPrefix.ts", {
   "@/utils/helperFunctions/helperFunctions": { getSequentialLetters },
 });
-const agentPulseDotKey = "htpr-7339-agent-pulse-dot";
 function matches(row, where) {
   if (!row) return false;
   return Object.entries(where).every(([key, value]) => {
@@ -842,13 +841,13 @@ test("round 2: shared detail loader resolves ticket identifiers but preserves nu
     f.tasks[0].pullRequests = [];
     const task = await f.detail.fetchTaskDetail("project-15", identifier, 6);
     assert.equal(task?.id ?? null, 101);
-    assert.deepEqual(f.flagCalls, [[agentPulseDotKey, 6]]);
+    assert.deepEqual(f.flagCalls, []);
   }
   for (const identifier of [123, "123"]) {
     const f = lookups();
     f.tasks[0].pullRequests = [];
     assert.equal((await f.detail.fetchTaskDetail("project-15", identifier, 6)).id, 101);
-    assert.deepEqual(f.flagCalls, [[agentPulseDotKey, 6]]);
+    assert.deepEqual(f.flagCalls, []);
     assert.equal(f.taskQueries.length, 1);
     assert.equal(f.aliasQueries(), 0);
   }

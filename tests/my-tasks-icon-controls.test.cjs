@@ -7,6 +7,7 @@ const React = require("react");
 const { act } = React;
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const flag = "htpr-6938-my-tasks-icon-controls";
@@ -45,26 +46,7 @@ const overrides = {
 };
 const cache = new Map();
 function load(file) {
-  if (cache.has(file)) return cache.get(file);
-  const exports = {};
-  cache.set(file, exports);
-  const js = ts.transpileModule(read(file), { fileName: file, compilerOptions: {
-    module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true,
-  } }).outputText;
-  new Function("require", "exports", "React", js)((specifier) => {
-    if (overrides[specifier]) return { __esModule: true, ...overrides[specifier] };
-    if (specifier.endsWith(".scss")) return {};
-    if (specifier.startsWith("@/") || specifier.startsWith(".")) {
-      const base = specifier.startsWith("@/") ? `src/${specifier.slice(2)}` :
-        path.relative(root, path.resolve(path.dirname(path.join(root, file)), specifier));
-      const target = [base, `${base}.tsx`, `${base}.ts`, `${base}/index.tsx`, `${base}/index.ts`]
-        .find((candidate) => fs.existsSync(path.join(root, candidate)) && fs.statSync(path.join(root, candidate)).isFile());
-      assert.ok(target, specifier);
-      return load(target);
-    }
-    return require(specifier);
-  }, exports, React);
-  return exports;
+  return loadModule(file, overrides, { cache });
 }
 const Controls = load(controlsFile).default;
 const Tabs = load(tabsFile).default;
@@ -175,9 +157,7 @@ test("production tab picks persist the selected view and retain board scope chec
   }
   visit(source);
   assert.ok(expression);
-  const js = ts.transpileModule(`const select = ${expression}; select(selected);`, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS },
-  }).outputText;
+  const runSelect = loadSource(`module.exports = ({ selected, boardParam, pickedView, currentUser, views, rememberMyTasksView, parseMyTasksViewConfig, DEFAULT_MY_TASKS_VIEW_CONFIG, setActiveViewId, updateViewConfig, setFilterOpen, replaceParams }) => {\nconst select = ${expression};\nselect(selected);\n};`, {}, { tsx: true });
   const run = (selected, boardParam = "2") => {
     const writes = [], urls = [], selectedIds = [];
     const context = { selected, boardParam, pickedView: { current: false }, currentUser: { id: 985 },
@@ -185,7 +165,7 @@ test("production tab picks persist the selected view and retain board scope chec
       rememberMyTasksView: (...args) => writes.push(args), parseMyTasksViewConfig: (value) => value,
       DEFAULT_MY_TASKS_VIEW_CONFIG, setActiveViewId: (id) => selectedIds.push(id), updateViewConfig: noop,
       setFilterOpen: noop, replaceParams: (changes) => urls.push(changes) };
-    new Function(...Object.keys(context), js)(...Object.values(context));
+    runSelect(context);
     return { writes, urls, selectedIds };
   };
   assert.deepEqual(run(7), { writes: [[985, { viewId: 7, defaultViewId: 5 }]], urls: [{ viewId: 7, boardId: null }], selectedIds: [7] });
@@ -219,8 +199,8 @@ function restoreEffect() {
   }
   visit(source);
   assert.ok(effect);
-  const js = ts.transpileModule(`const effect = ${effect}; effect();`, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-  return (context) => new Function(...Object.keys(context), js)(...Object.values(context));
+  const runRestore = loadSource(`module.exports = ({ boardTabsHidden, iconControlsEnabled, viewsFeatureEnabled, memoryRestored, currentUser, readMyTasksViewMemory, views, entryParams, pickedView, pickedBoard, activeViewId, viewParam, observedViewParam, setActiveViewId, updateViewConfig, parseMyTasksViewConfig, DEFAULT_MY_TASKS_VIEW_CONFIG, replaceBoardParam, replaceParams }) => {\nconst effect = ${effect};\neffect();\n};`, {}, { tsx: true });
+  return (context) => runRestore(context);
 }
 
 test("production restore honors explicit URLs, defaults, removed views, flag loading, and stable board IDs", () => {

@@ -5,10 +5,10 @@ const test = require("node:test");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
 const { createJiti } = require("jiti");
 const { chromium } = require("@playwright/test");
 const { compile } = require("@tailwindcss/node");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") } });
@@ -17,17 +17,7 @@ const shortcuts = jiti(path.join(root, "src/lib/constants/shortcuts.ts"));
 const evidenceDir = process.env.SHORTCUTS_PHONE_EVIDENCE_DIR;
 
 function loadComponent(file, dependencies) {
-  const source = fs.readFileSync(path.join(root, file), "utf8");
-  const js = ts.transpileModule(source, {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  const exports = {};
-  new Function("require", "exports", js)((name) => {
-    if (name === "react/jsx-runtime") return require(name);
-    assert.ok(name in dependencies, `Unexpected dependency ${name}`);
-    return dependencies[name];
-  }, exports);
-  return exports.default;
+  return loadModule(file, dependencies, { cache: new Map() }).default;
 }
 
 function createComponent(enabled, apple = true, setShowShortcuts = () => {}) {

@@ -4,6 +4,7 @@ const path = require('node:path');
 const { createJiti } = require('jiti');
 const { JSDOM } = require('jsdom');
 const { loadSharedRoute } = require('./helpers/groupb-route.cjs');
+const { stubFlags } = require('./helpers/flags.cjs');
 const root = path.resolve(__dirname, '..');
 
 async function withWriter(config, check) {
@@ -304,7 +305,7 @@ function loadCreateGlobal(stubs) {
   for (const key of Object.keys(writing)) if (!(key in stubs)) stubs[key] = writing[key];
   stubs['@/lib/media/inlineAgentImages.server'] = { inlineAgentImagesForUser: async (html) => html };
   stubs["@/lib/auth/agentScope"] = require("./helpers/agent-board-scope.cjs").enforcedScope;
-  stubs['@/utils/controllers/tasks/parentTaskAccess'] = createJiti(__filename)(path.join(root, 'src/utils/controllers/tasks/parentTaskAccess.ts'));
+  stubs['@/utils/controllers/tasks/parentTaskAccess'] = require('./helpers/loadModule.cjs').loadModule('src/utils/controllers/tasks/parentTaskAccess.ts', { '@/lib/flags': { FEATURE_FLAG_OWNER_USER_ID: 6, ...stubFlags({ 'htpr-10382-cycle-delete-guard': false }) }, '@/lib/flags/definitions/htpr-10382-cycle-delete-guard': { HTPR_10382_CYCLE_DELETE_GUARD_FLAG: 'htpr-10382-cycle-delete-guard' } });
   const real = new Set(['next/server', 'zod', 'better-auth/cookies']);
   const code = require('typescript').transpileModule(require('node:fs').readFileSync(path.join(root, 'src/lib/api/task-writes/create-global.ts'), 'utf8'), {
     compilerOptions: { esModuleInterop: true, module: require('typescript').ModuleKind.CommonJS },

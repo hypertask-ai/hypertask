@@ -10,13 +10,10 @@ const TiptapCreateTaskModal = dynamic(()=>import("@/components/RTE/TiptapCreateT
 import useClickOutside from '@/hooks/MultiPages/useClickOutside';
 import { DIV_ID_CONSTANTS, TOUR_TARGET_CONSTANTS } from '@/lib/configs/general.config';
 import BaseCommentAndDescriptionContainer from '@/components/PageComponents/TaskDetail/CommentAndDescription/BaseCommentAndDescriptionContainer';
-import { useFlag } from '@/hooks/useFlag';
-import { HTPR_6556_MOBILE_DESCRIPTION_FIRST_FLAG } from '@/lib/flags/keys';
 
 const DescriptionCreateTaskModal = () => {
     const _mbl = useContext(MobileViewContext);
-    const descriptionFirstEnabled = useFlag(HTPR_6556_MOBILE_DESCRIPTION_FIRST_FLAG);
-    const descriptionFirstMobile = Boolean(_mbl && descriptionFirstEnabled);
+    const descriptionFirstMobile = false;
     const currentUser = useCurrentUser()
     const { currentFocusedElement, editMode, formValues, setEditMode, setCurrentFocusedElement, handleChange } = useContextCreateTaskModal()
 

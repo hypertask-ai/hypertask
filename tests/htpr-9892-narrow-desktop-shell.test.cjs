@@ -78,7 +78,6 @@ function settingsMarkup({ mbl, section }) {
   const SettingsShell = loadModule("src/components/Modals/Settings/SettingsShell.tsx", {
     "@/lib/flags/definitions/htpr-7622-ai-settings": { HTPR_7622_AI_SETTINGS_FLAG: "htpr-7622-ai-settings" },
     "@/lib/flags/definitions/htpr-7515-connect-github-per-board": { HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG: "htpr-7515" },
-    "@/lib/flags/keys": { HTPR_7472_TASK_TEMPLATES_FLAG: "htpr-7472" },
     "@/lib/ai/settings/catalog": { settingsScopeFromPath: () => null },
     "@/lib/ai/settings/client": { subscribeAiSettingsEvents: () => noop },
     "@/hooks/useFlag": { useFlag: () => true, useFlagReady: () => true },
