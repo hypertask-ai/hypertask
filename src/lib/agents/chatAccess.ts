@@ -182,76 +182,29 @@ export async function loadUserAgentChatSession<
   select,
   sidebarProjectId,
   actingAgentId,
-  verifiedSidebarBoard,
-  verifiedAgent,
-  preloadedTeamIds,
-  preloadedSession,
 }: {
   sessionId: string;
   userId: number;
   sidebarProjectId?: number;
   actingAgentId?: string | null;
   select: TSelect;
-  verifiedSidebarBoard?: boolean;
-  verifiedAgent?: { id: string; userId: number; crossTeamHomeTeamId: string | null };
-  preloadedTeamIds?: readonly string[];
-  preloadedSession?: { id: string; userId: number; agentId: string | null; teamId: string | null };
 }): Promise<ChatAccessResult<ChatSessionOf<TSelect>>> {
-  if (
-    verifiedAgent &&
-    preloadedSession &&
-    preloadedSession.id === sessionId &&
-    preloadedSession.agentId === verifiedAgent.id &&
-    (sidebarProjectId === undefined || verifiedSidebarBoard) &&
-    preloadedTeamIds !== undefined &&
-    Object.keys(select).length === 0
-  ) {
-    if (verifiedAgent.crossTeamHomeTeamId != null &&
-        (verifiedAgent.userId !== userId || (actingAgentId && actingAgentId !== verifiedAgent.id))) return notFound;
-    const allowed =
-      preloadedSession.userId === userId ||
-      (preloadedSession.teamId != null && preloadedTeamIds.includes(preloadedSession.teamId)) ||
-      (verifiedAgent.crossTeamHomeTeamId != null && verifiedAgent.userId === userId);
-    if (!allowed) return notFound;
-    return {
-      ok: true,
-      session: { id: preloadedSession.id, agentId: verifiedAgent.id } as ChatSessionOf<TSelect>,
-      agentId: verifiedAgent.id,
-      sharedConversationEnabled: verifiedAgent.crossTeamHomeTeamId == null,
-    };
-  }
-  const [identity, teamIds, board] = await Promise.all([
-    findChatSession(
-      { id: sessionId, agentId: { not: null } },
-      { agent: { select: { userId: true, crossTeamHomeTeamId: true } } },
-    ),
-    preloadedTeamIds === undefined ? userTeamIds(userId) : Promise.resolve(preloadedTeamIds),
-    sidebarProjectId !== undefined && !verifiedSidebarBoard
-      ? loadSidebarChatBoard(userId, sidebarProjectId, actingAgentId)
-      : Promise.resolve(undefined),
-  ]);
+  const identity = await findChatSession(
+    { id: sessionId, agentId: { not: null } },
+    { agent: { select: { userId: true, crossTeamHomeTeamId: true } } },
+  );
   if (!identity?.agentId || !identity.agent) return notFound;
   if (identity.agent.crossTeamHomeTeamId != null &&
       (identity.agent.userId !== userId || actingAgentId && actingAgentId !== identity.agentId)) return notFound;
-  if (sidebarProjectId !== undefined) {
-    if (!verifiedSidebarBoard && !board) return notFound;
-    if (verifiedAgent?.id !== identity.agentId) {
-      const sidebarAgent = await prisma.agent.findFirst({
-        where: {
-          id: identity.agentId,
-          revokedAt: null,
-          archivedAt: null,
-          ...accessibleAgentWhere(userId),
-          members: { some: { projectId: sidebarProjectId, status: "Accepted" } },
-          AND: [{ OR: [{ crossTeamHomeTeamId: null }, { userId }] }],
-        },
-        select: { id: true, userId: true, displayName: true },
-      });
-      if (!sidebarAgent) return notFound;
-    }
-  }
+  if (sidebarProjectId !== undefined && !(await loadSidebarChatAgent(
+    userId, sidebarProjectId, identity.agentId, actingAgentId,
+  ))) return notFound;
   const session = await findChatSession(
-    userAgentChatSessionWhere(sessionId, userId, teamIds),
+    userAgentChatSessionWhere(
+      sessionId,
+      userId,
+      await userTeamIds(userId),
+    ),
     select,
   );
   if (!session?.agentId) return notFound;

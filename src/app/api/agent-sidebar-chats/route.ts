@@ -52,8 +52,10 @@ export async function GET(request: NextRequest) {
   if (!board) return respond({ error: "Board not found" }, 404);
   if (before && !agentId) return respond({ error: "Agent sessions unavailable" }, 404);
   if (agents.length === 0) return respond({ success: true, agents: [] });
+  const activeSince = new Date(Date.now() - AGENT_STATUS_MAX_AGE_MS);
+  const agentIds = agents.map((agent) => agent.id);
   const [agentTeamIds, defaultSessions, runs] = await Promise.all([
-    getAgentTeamIds(agents.map((agent) => agent.id)),
+    getAgentTeamIds(agentIds),
     prisma.chatSession.findMany({
       where: {
         agentSessionKey: "default",
@@ -61,15 +63,22 @@ export async function GET(request: NextRequest) {
       },
       select: { id: true, userId: true, agentId: true, teamId: true },
     }),
-    prisma.agentRun.findMany({
-      where: {
-        agentId: { in: agents.map((agent) => agent.id) },
-        status: "ACTIVE",
-        lastActivityAt: { gte: new Date(Date.now() - AGENT_STATUS_MAX_AGE_MS) },
-      },
-      select: { agentId: true },
-      distinct: ["agentId"],
-    }),
+    typeof prisma.$queryRaw === "function"
+      ? prisma.$queryRaw<{ agentId: string }[]>(Prisma.sql`
+          SELECT DISTINCT "agentId" FROM "AgentRun"
+          WHERE "agentId" = ANY(${agentIds}::text[])
+            AND "status" = 'ACTIVE'
+            AND "lastActivityAt" >= ${activeSince}
+        `)
+      : prisma.agentRun.findMany({
+          where: {
+            agentId: { in: agentIds },
+            status: "ACTIVE",
+            lastActivityAt: { gte: activeSince },
+          },
+          select: { agentId: true },
+          distinct: ["agentId"],
+        }),
   ]);
   const defaultSessionByKey = new Map(defaultSessions.map((session) => [`${session.userId}:${session.agentId}`, session]));
   const working = new Set(runs.map((run) => run.agentId));
@@ -80,15 +89,13 @@ export async function GET(request: NextRequest) {
       const access = await loadUserAgentChatSession({
         sessionId: session.id, userId: viewer.userId, sidebarProjectId: projectId,
         actingAgentId: viewer.agentId, select: {},
-        verifiedSidebarBoard: true, verifiedAgent: agent, preloadedTeamIds: teamIds, preloadedSession: session,
       });
       if (!access.ok) return null;
     } else if (agent.userId !== viewer.userId &&
       !teamIds.includes(agentTeamIds.get(agent.id) ?? "")) return null;
     if (before) {
       const access = await loadUserAgentChatSession({ sessionId: before, userId: viewer.userId,
-        sidebarProjectId: projectId, actingAgentId: viewer.agentId, select: {},
-        verifiedSidebarBoard: true, preloadedTeamIds: teamIds });
+        sidebarProjectId: projectId, actingAgentId: viewer.agentId, select: {} });
       if (!access.ok || access.agentId !== agent.id) return null;
     }
     return { agent, session };
