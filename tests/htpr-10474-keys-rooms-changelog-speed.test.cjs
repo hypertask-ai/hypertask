@@ -17,7 +17,10 @@ test("keys GET joins keys and overlaps team scope lookup", async () => {
       validateManagementOrSessionAuth: async () => ({ user: { id: 7 }, agentId: null }),
     },
     "@/lib/auth/betterAuth": { auth: { api: {} } },
-    "@/lib/flags": stubFlags({ "htpr-6542-team-scoped-management-keys": true }),
+    "@/lib/flags": {
+      HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG: "htpr-6542-team-scoped-management-keys",
+      ...stubFlags({ "htpr-6542-team-scoped-management-keys": true }),
+    },
     "@/lib/mcp/managementPermissions": { parseManagementPermissions: (p) => p },
     "@/lib/mcp/managementKeyTeamScope": {
       TEAM_MANAGEMENT_KEY_PREFIX: "httk_",
@@ -77,7 +80,7 @@ test("pending room deliveries join message relations", async () => {
     "@/lib/mcp/routeWrapper": {
       wrapMcpRoute: (fn) => fn,
       checkMcpRouteRateLimit: async () => null,
-      validateMcpRouteAuth: async () => ({ agentId: "agent-1", userId: 7, teamScope: null }),
+      validateMcpRouteAuth: async () => ({ user: { id: 7 }, agentId: "agent-1", teamScope: null }),
     },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
     "@/lib/prisma": {
