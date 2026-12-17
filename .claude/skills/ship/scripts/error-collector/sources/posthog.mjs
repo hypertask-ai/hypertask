@@ -88,8 +88,18 @@ function queries(since, until) {
   };
 }
 
+function posthogToken(env) {
+  const readonly = env.POSTHOG_READONLY_API_KEY?.trim();
+  if (readonly) return readonly;
+  try {
+    return key('posthog', 'POSTHOG_READONLY_API_KEY', env);
+  } catch {}
+  const full = env.POSTHOG_FULL_API_KEY?.trim();
+  return full || key('posthog', 'POSTHOG_FULL_API_KEY', env);
+}
+
 export async function fetch({ since, until, env }) {
-  const token = key('posthog', 'POSTHOG_FULL_API_KEY', env);
+  const token = posthogToken(env);
   const projects = new Set([key('posthog', 'POSTHOG_PROJECT_ID', env), key('posthog', 'POSTHOG_SERVER_PROJECT_ID', env)]);
   const sql = queries(since, until);
   const output = [];
