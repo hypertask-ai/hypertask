@@ -3,6 +3,7 @@ const test = require("node:test");
 const { ESLint, Linter } = require("eslint");
 const path = require("node:path");
 const radiusBaseline = require("../eslint-local-rules/radius-baseline.json");
+const styleGuideSuppressions = require("../eslint-local-rules/style-guide-suppressions.json");
 
 const pluginPromise = import("../eslint-local-rules/style-guide.mjs");
 
@@ -166,7 +167,12 @@ test("radius allowance is per file and reports only later violations beyond its 
 });
 
 test("radius allowance does not combine with legacy ESLint suppressions", async () => {
-  const filename = "src/app/[...boardURL]/error.tsx";
+  const filename = Object.keys(radiusBaseline).find(
+    (candidate) =>
+      radiusBaseline[candidate] > 0 &&
+      styleGuideSuppressions[candidate]?.["hypertask-style/no-forbidden-utilities"]?.count === 1,
+  );
+  assert.ok(filename, "expected a file with radius baseline > 0 and exactly 1 legacy no-forbidden-utilities suppression");
   const eslint = new ESLint({
     applySuppressions: true,
     suppressionsLocation: path.resolve("eslint-local-rules/style-guide-suppressions.json"),
