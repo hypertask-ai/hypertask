@@ -2,6 +2,7 @@ const assert = require('node:assert/strict')
 const path = require('node:path')
 const test = require('node:test')
 const { NextRequest } = require('next/server')
+const { loadModule } = require('./helpers/loadModule.cjs')
 
 const root = path.resolve(__dirname, '..')
 const jiti = require('jiti')(__filename, {
@@ -15,57 +16,19 @@ const {
 } = jiti(path.join(root, 'src/lib/mcp/ai/sessionHandler.ts'))
 
 const SESSION_ID = '11111111-1111-4111-8111-111111111111'
-let dependencyEntry = 0
 
-function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
-}
-
-function loadProductionDependencies(prisma) {
-  const stubbedModules = [
-    'src/app/api/mcp/ai/sessions/_dependencies.ts',
-    'src/lib/prisma.ts',
-    'src/lib/mcp/auth.ts',
-    'src/lib/mcp/agents/scopes.ts',
-    'src/lib/mcp/tasks/services.ts',
-    'src/utils/controllers/projects/getAllIncludes.ts',
-    'src/lib/storage/uploadTaskAttachmentToS3.ts',
-  ]
-  const originalCache = new Map(Object.entries(require.cache))
-  stubbedModules.forEach((relativePath) => delete require.cache[path.join(root, relativePath)])
-  stubModule('src/lib/prisma.ts', { default: prisma })
-  stubModule('src/lib/mcp/auth.ts', {
-    checkMcpRateLimit: async () => null,
-    validateMcpAuth: async () => null,
-  })
-  stubModule('src/lib/mcp/agents/scopes.ts', { requireRole: async () => null })
-  stubModule('src/lib/mcp/tasks/services.ts', {
-    validateProjectAccess: async () => ({ error: null }),
-  })
-  stubModule('src/utils/controllers/projects/getAllIncludes.ts', { getProjectWhere: () => ({}) })
-  stubModule('src/lib/storage/uploadTaskAttachmentToS3.ts', {
-    deleteTaskAttachmentFromS3: async () => {},
-  })
-
-  const restore = () => {
-    for (const filename of Object.keys(require.cache)) {
-      if (!originalCache.has(filename)) delete require.cache[filename]
-    }
-    for (const [filename, cachedModule] of originalCache) require.cache[filename] = cachedModule
-  }
-
-  try {
-    const loadDependencies = require('jiti')(
-      path.join(root, `tests/android-ai-session-dependencies-${++dependencyEntry}.cjs`),
-      { interopDefault: true, alias: { '@': path.join(root, 'src') }, cache: false },
-    )
-    const loaded = loadDependencies(path.join(root, 'src/app/api/mcp/ai/sessions/_dependencies.ts'))
-    return { dependencies: loaded.aiSessionDependencies, restore }
-  } catch (error) {
-    restore()
-    throw error
-  }
+function withProductionDependencies(prisma, check) {
+  return check(loadModule('src/app/api/mcp/ai/sessions/_dependencies.ts', {
+    '@/lib/prisma': { default: prisma },
+    '@/lib/mcp/auth': {
+      checkMcpRateLimit: async () => null,
+      validateMcpAuth: async () => null,
+    },
+    '@/lib/mcp/agents/scopes': { requireRole: async () => null },
+    '@/lib/mcp/tasks/services': { validateProjectAccess: async () => ({ error: null }) },
+    '@/utils/controllers/projects/getAllIncludes': { getProjectWhere: () => ({}) },
+    '@/lib/storage/uploadTaskAttachmentToS3': { deleteTaskAttachmentFromS3: async () => {} },
+  }).aiSessionDependencies)
 }
 
 function collectionRequest(method = 'GET', body, search = '') {
@@ -183,9 +146,7 @@ test('reads session history without requiring a database transaction', async () 
       count: async () => 1,
     },
   }
-  const { dependencies, restore } = loadProductionDependencies(prisma)
-
-  try {
+  await withProductionDependencies(prisma, async (dependencies) => {
     const context = { user: { id: 6 }, agentId: null, teamScope: null }
     const listed = await dependencies.list(context, 25, 5)
     const history = await dependencies.messages(context, SESSION_ID, 40, 80)
@@ -214,9 +175,7 @@ test('reads session history without requiring a database transaction', async () 
       sessionId: SESSION_ID,
       session: { userId: 6, id: SESSION_ID, ...audience },
     })
-  } finally {
-    restore()
-  }
+  })
 })
 
 test('creates a deterministic session only after validating board access', async () => {

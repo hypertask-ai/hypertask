@@ -1,14 +1,6 @@
 const assert = require("node:assert/strict");
-const path = require("node:path");
 const test = require("node:test");
-
-const root = path.resolve(__dirname, "..");
-let entryId = 0;
-
-function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-}
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function loadService({ cycles = [], enabled = false, sections = [], tasks = [] } = {}) {
   const state = {
@@ -159,22 +151,13 @@ function loadService({ cycles = [], enabled = false, sections = [], tasks = [] }
       : [];
   };
 
-  for (const relativePath of [
-    "src/lib/cycleService.ts",
-    "src/lib/prisma.ts",
-    "src/lib/realtime/server.ts",
-  ]) {
-    delete require.cache[path.join(root, relativePath)];
-  }
-  stubModule("src/lib/prisma.ts", { default: db });
-  stubModule("src/lib/realtime/server.ts", {
-    broadcastBoardChange: (projectId) => state.broadcasts.push(projectId),
+  const service = loadModule("src/lib/cycleService.ts", {
+    "@/lib/prisma": { default: db },
+    "@/lib/realtime/server": {
+      broadcastBoardChange: (projectId) => state.broadcasts.push(projectId),
+    },
   });
-  const jiti = require("jiti")(
-    path.join(root, `tests/jiti-cycle-service-${++entryId}.cjs`),
-    { alias: { "@": path.join(root, "src") }, cache: false, interopDefault: true },
-  );
-  return { ...jiti(path.join(root, "src/lib/cycleService.ts")), db, state };
+  return { ...service, db, state };
 }
 
 const cycle = (id, number, startDate, endDate) => ({

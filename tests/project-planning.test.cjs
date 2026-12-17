@@ -2,24 +2,13 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
 const { NextRequest } = require("next/server");
+const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 let jitiEntryId = 0;
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-}
-
-function resetModules(relativePaths) {
-  for (const relativePath of relativePaths) {
-    delete require.cache[path.join(root, relativePath)];
-  }
+  stubCached({ after() {} }, relativePath, exports);
 }
 
 function loadTs(relativePath) {
@@ -70,15 +59,7 @@ function loadRoute({ admin = true, project = undefined, session = { userId: 6 } 
     statusCreated: [],
   };
 
-  resetModules([
-    "src/app/api/projects/planning/route.ts",
-    "src/lib/auth/getSessionUser.ts",
-    "src/lib/cycleService.ts",
-    "src/lib/prisma.ts",
-    "src/lib/realtime/server.ts",
-    "src/utils/controllers/projects/getAllIncludes.ts",
-    "src/utils/controllers/projects/isProjectAdmin.ts",
-  ]);
+  reloadModule("src/app/api/projects/planning/route.ts");
   stubModule("src/lib/auth/getSessionUser.ts", {
     getSessionUser: async () => session,
   });

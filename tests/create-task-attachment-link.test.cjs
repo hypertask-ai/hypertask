@@ -1,18 +1,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 let loadId = 0;
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  stubCached({ after() {} }, relativePath, exports);
 }
 
 function loadLinker({
@@ -81,17 +76,7 @@ function loadLinker({
   };
 
   const linkerPath = path.join(root, "src/lib/storage/linkTaskAttachment.ts");
-  delete require.cache[linkerPath];
-  delete require.cache[path.join(root, "src/lib/prisma.ts")];
-  delete require.cache[path.join(
-    root,
-    "src/utils/controllers/projects/getAllIncludes.ts",
-  )];
-  delete require.cache[path.join(root, "src/lib/storage/hypertasksS3.ts")];
-  delete require.cache[path.join(
-    root,
-    "src/lib/storage/uploadTaskAttachmentToS3.ts",
-  )];
+  reloadModule(linkerPath);
   stubModule("src/lib/planLimits.ts", { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertProjectTicketRoom: async () => {}, assertTicketRoom: async () => {} });
   stubModule("src/lib/prisma.ts", { default: prisma });
   stubModule("src/utils/controllers/projects/getAllIncludes.ts", {

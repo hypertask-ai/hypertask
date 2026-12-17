@@ -2,13 +2,13 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
 const { NextRequest } = require("next/server");
+const { stubModule: stubCached } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const routePath = "src/app/api/admin/team-comp/route.ts";
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubCached({ after() {} }, relativePath, exports);
 }
 
 const OWNER = { id: 6, email: "valentin.yeo@gmail.com" };

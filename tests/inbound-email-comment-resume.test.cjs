@@ -1,18 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 let entryId = 0;
-
-function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-}
-
-function resetModule(relativePath) {
-  delete require.cache[path.join(root, relativePath)];
-}
 
 function loadService() {
   const jiti = require("jiti")(
@@ -250,11 +242,8 @@ test("a failed inbound reply resumes its comment without repeating durable effec
     },
   };
 
-  resetModule("src/utils/controllers/comments/createCommentService.ts");
-  resetModule("src/utils/controllers/comments/inboundEmailReceipt.ts");
   for (const [relativePath, exports] of Object.entries(modules)) {
-    resetModule(relativePath);
-    stubModule(relativePath, exports);
+    stubModule({ after() {} }, relativePath, exports);
   }
 
   const createCommentService = loadService();

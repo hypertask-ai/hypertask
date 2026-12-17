@@ -11,10 +11,9 @@ const { JSDOM } = require("jsdom");
 const { QueryClient, QueryClientProvider, notifyManager } = require("@tanstack/react-query");
 notifyManager.setScheduler(queueMicrotask);
 const { useStore } = require("jotai");
+const { stubModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
-const realtimePath = path.join(root, "src/lib/realtime/client.ts");
-require.cache[realtimePath] = { id: realtimePath, filename: realtimePath, loaded: true,
-  exports: { connectRealtimeClient: async () => null, releaseRealtimeClientIfIdle() {} } };
+stubModule({ after() {} }, "src/lib/realtime/client.ts", { connectRealtimeClient: async () => null, releaseRealtimeClientIfIdle() {} });
 const { atom, selectorFamily, StateRoot, useRecoilValue, useSetRecoilState } = require("../src/lib/state.tsx");
 const { FeatureFlagProvider, useFlag, featureFlagsQueryKey } = require("../src/hooks/useFlag.tsx");
 const { projectBoardFirstScreen } = require("../src/lib/firstScreen/boardView.ts");
