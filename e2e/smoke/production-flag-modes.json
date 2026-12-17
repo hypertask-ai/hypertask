@@ -11,7 +11,6 @@
     "htpr-6542-team-scoped-management-keys": "OWNER_AND_QA",
     "htpr-7146-agent-scope-enforce": "OFF",
     "htpr-7294-daily-funnel-probe": "OWNER_AND_QA",
-    "htpr-7328-rounded-theme": "OFF",
     "htpr-7515-connect-github-per-board": "OWNER_AND_QA",
     "htpr-7552-agent-code-signin": "OWNER_AND_QA",
     "htpr-7553-email-straight-board": "OWNER_AND_QA",

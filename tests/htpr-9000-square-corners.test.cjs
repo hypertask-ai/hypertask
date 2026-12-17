@@ -68,7 +68,6 @@ function rootClassesAfterListener({ stored, squareCorners, graphite2 = true, dar
     querySelector: () => null,
   };
   const flags = {
-    "htpr-7328-rounded-theme": true,
     "htpr-8054-graphite-2": graphite2,
     [FLAG]: squareCorners,
   };
@@ -81,7 +80,6 @@ function rootClassesAfterListener({ stored, squareCorners, graphite2 = true, dar
       react: { useEffect: (effect) => effect() },
       "@/hooks/useThemeVisibility": { useThemeVisibility: () => ({ restore: false, loaded: true }) },
       "@/hooks/useFlag": { useFlag: (key) => flags[key] === true, useFlagLoaded: () => true },
-      "@/lib/flags/keys": { HTPR_7328_ROUNDED_THEME_FLAG: "htpr-7328-rounded-theme" },
       "@/lib/flags/definitions/htpr-8054-graphite-2": { HTPR_8054_GRAPHITE_2_FLAG: "htpr-8054-graphite-2" },
       "@/lib/flags/definitions/htpr-9000-square-corners": { HTPR_9000_SQUARE_CORNERS_FLAG: FLAG },
     });
@@ -97,11 +95,6 @@ test("flag on marks Light, AMOLED and Graphite 2 for 4px corners, never the Roun
     assert.ok(on.classes.has(SQUARE_CORNERS_CLASS), `${theme} should use 4px corners`);
     const off = rootClassesAfterListener({ stored, squareCorners: false });
     assert.equal(off.classes.has(SQUARE_CORNERS_CLASS), false, `${theme} keeps round corners with the flag off`);
-  }
-  for (const dark of [false, true]) {
-    const rounded = rootClassesAfterListener({ stored: "rounded", squareCorners: true, graphite2: false, dark });
-    assert.equal(rounded.theme, dark ? "rounded-dark" : "rounded-light");
-    assert.equal(rounded.classes.has(SQUARE_CORNERS_CLASS), false);
   }
 });
 

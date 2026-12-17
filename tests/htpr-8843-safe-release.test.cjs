@@ -15,7 +15,6 @@ const HELD = {
   "htpr-7622-ai-settings": "access",
   "htpr-7663-scoped-agent-skills": "access",
   "htpr-8231-agent-archive-done": "access",
-  "htpr-7328-rounded-theme": undefined,
   "htpr-7146-agent-scope-enforce": "access",
 };
 
@@ -45,8 +44,6 @@ test("reversible flags ship to everyone and the release migration names each one
     assert.equal(definition.releaseRisk.reason.trim().length > 0, true, key);
   }
 
-  const theme = byKey.get("htpr-7328-rounded-theme");
-  assert.equal(theme.releaseRisk.reason.toLowerCase().includes("theme"), true);
   const enforce = byKey.get("htpr-7146-agent-scope-enforce");
   assert.equal(enforce.defaultMode, "OFF");
 

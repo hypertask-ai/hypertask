@@ -249,13 +249,13 @@ test("server document gates Graphite 2 without changing other saved themes", asy
 });
 
 test("command entry refuses disabled themes while preserving every allowed choice", () => {
-  for (const enabled of [false, true]) for (const rounded of [false, true]) {
+  for (const enabled of [false, true]) {
     const writes = [];
     let dispatch;
     const { default: Commands } = load("src/components/commands.tsx", {
       "@/hooks/useThemeVisibility": { useThemeVisibility: () => ({ restore: false, loaded: true }) },
-      "@/hooks/useFlag": { useFlag: key => key === flag ? enabled : key === "rounded" && rounded },
-      "@/lib/flags/keys": { HTPR_7328_ROUNDED_THEME_FLAG: "rounded" },
+      "@/hooks/useFlag": { useFlag: key => key === flag ? enabled : key === "rounded" },
+      "@/lib/flags/keys": {},
       react: { useEffect() {} },
       "./useCommandsState": { useCommandsState: () => ({ showCommands: { show: false }, currentUser: { id: 985 }, switchToTheme: theme => writes.push(theme) }) },
       "./boardCommandActions": { createBoardCommandActions: () => ({}) },
@@ -268,7 +268,7 @@ test("command entry refuses disabled themes while preserving every allowed choic
     });
     Commands({});
     for (const theme of ["graphite-2", "rounded", "graphite", "porcelain", "amoled", "dia", "system"]) dispatch.switchToTheme(theme);
-    assert.deepEqual(writes, [enabled ? "graphite-2" : "system", rounded ? "rounded" : "system", "graphite", "porcelain", "amoled", "dia", "system"]);
+    assert.deepEqual(writes, [enabled ? "graphite-2" : "system", "system", "graphite", "porcelain", "amoled", "dia", "system"]);
   }
 });
 

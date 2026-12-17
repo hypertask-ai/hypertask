@@ -5,7 +5,6 @@ const { definitions } = require('./helpers/flag-files.cjs');
 
 const keys = {
   chipEventsFlag: 'htpr-7978-ai-chip-events',
-  roundedEnabled: 'htpr-7328-rounded-theme',
   graphite2Enabled: 'htpr-8054-graphite-2',
 };
 
@@ -45,6 +44,7 @@ function fixture() {
     async serial(userId, isMobile) {
       const result = {};
       for (const [name, key] of Object.entries(keys)) result[name] = await flags.isFeatureEnabled(key, userId ?? -1);
+      result.roundedEnabled = false;
       result.ticketShellEnabled = true;
       result.phoneZoom = isMobile;
       result.sidebarFirstPaint = userId !== null;
