@@ -97,7 +97,7 @@ export async function POST(
         },
         select: { id: true }
       })
-    ]
+    ] as const
     const [dbUser, team, membership] = await Promise.all(preconditionReads)
 
     if (!dbUser) {
