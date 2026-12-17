@@ -63,6 +63,13 @@ function harness({ area, actor = "agent", enforce = true, grant = "none", teamle
     slackInstall.defaultProjectId = defaultProjectId;
     return 1;
   };
+  f.prisma.$queryRaw = async (strings, ...values) => {
+    writes.push({ queryRaw: values });
+    const [defaultProjectId, teamId] = values;
+    if (teamId !== slackInstall.teamId) return [];
+    slackInstall.defaultProjectId = defaultProjectId;
+    return [{ defaultProjectId: slackInstall.defaultProjectId, slackTeamId: slackInstall.slackTeamId, slackTeamName: slackInstall.slackTeamName }];
+  };
   const session = () => authenticated ? { id: f.user.id, email: emailMismatch ? "other@example.invalid" : f.user.email, agentId: f.state.ctx.agentId } : null;
   const sessionUser = async () => {
     if (!authenticated) return null;

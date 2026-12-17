@@ -37,17 +37,20 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Invalid project ID" }, { status: 400 });
   }
 
-  if (!(await accessibleProject(session.userId, projectId))) {
+  const [project, mute] = await Promise.all([
+    accessibleProject(session.userId, projectId),
+    prisma.projectMute.findUnique({
+      where: { projectId_userId: { projectId, userId: session.userId } },
+      select: { id: true },
+    }),
+  ]);
+
+  if (!project) {
     return NextResponse.json(
       { error: "Board not found or access denied" },
       { status: 404 },
     );
   }
-
-  const mute = await prisma.projectMute.findUnique({
-    where: { projectId_userId: { projectId, userId: session.userId } },
-    select: { id: true },
-  });
 
   return NextResponse.json({ muted: Boolean(mute) });
 }
