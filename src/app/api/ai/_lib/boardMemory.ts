@@ -1,22 +1,25 @@
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
-import { resolveAiModel as resolveLegacyAiModel } from "@/app/api/ai/_lib/modelProvider";
-import { defaultModelKeyFor } from "@/lib/aiModelOptions";
-import { getAiDefaultModelContext, resolveAutomaticAiModel } from "@/app/api/ai/_lib/byokKeys";
-import { configureAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
-import { renderPrompt } from "@/lib/ai/prompts/registry";
-import { generateText, Output } from "ai";
-import { z } from "zod";
-
-import { getByokOrTeamGatewayApiKeyForProvider } from "@/app/api/ai/_lib/byokKeys";
 import {
-  assertProjectAccess,
-  ProjectAccessError,
-} from "@/app/api/ai/_lib/customInstructions";
-import {
+  resolveAiModel as resolveLegacyAiModel,
+  configureAiModelUsage,
   aiUsageProviderForCredential,
   gatewayProviderOptionsForModel,
   type AiGatewayTags,
 } from "@/app/api/ai/_lib/modelProvider";
+import { defaultModelKeyFor } from "@/lib/aiModelOptions";
+import {
+  getAiDefaultModelContext,
+  resolveAutomaticAiModel,
+  getByokOrTeamGatewayApiKeyForProvider,
+} from "@/app/api/ai/_lib/byokKeys";
+import { renderPrompt } from "@/lib/ai/prompts/registry";
+import { generateText, Output } from "ai";
+import { z } from "zod";
+
+import {
+  assertProjectAccess,
+  ProjectAccessError,
+} from "@/app/api/ai/_lib/customInstructions";
 import {
   BOARD_MEMORY_CONFIG_FILE_TYPE,
   BOARD_MEMORY_CONFIG_SOURCE,

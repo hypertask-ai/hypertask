@@ -1,7 +1,14 @@
 import { fetchWithoutBrotli } from "@/lib/net/fetchWithoutBrotli";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import type { Prisma } from "@prisma/client";
-import { resolveAiModel as resolveLegacyAiModel , configureAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
+import {
+  resolveAiModel as resolveLegacyAiModel,
+  configureAiModelUsage,
+  aiUsageProviderForCredential,
+  gatewayProviderOptionsForModel,
+  isAiGatewayEnabled,
+  type AiGatewayTags,
+} from "@/app/api/ai/_lib/modelProvider";
 import { defaultModelKeyFor } from "@/lib/aiModelOptions";
 import { getAiDefaultModelContext, resolveAutomaticAiModel , getByokOrTeamGatewayApiKeyForProvider } from "@/app/api/ai/_lib/byokKeys";
 import { renderPrompt } from "@/lib/ai/prompts/registry";
@@ -26,12 +33,6 @@ import {
   isBoardMemoryFactRow,
   isReservedBoardMemoryFileType,
 } from "@/app/api/ai/_lib/boardMemoryContract";
-import {
-  aiUsageProviderForCredential,
-  gatewayProviderOptionsForModel,
-  isAiGatewayEnabled,
-  type AiGatewayTags,
-} from "@/app/api/ai/_lib/modelProvider";
 
 const CUSTOM_INSTRUCTION_MODEL = "gpt-6-luna";
 const CUSTOM_INSTRUCTION_VISION_MODEL = "gpt-6.2-sol";
