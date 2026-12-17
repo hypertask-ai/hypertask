@@ -32,6 +32,7 @@ export async function getTaskWithNestedSubtasks(taskId: number, visited = new Se
     include: {
       subTasks: { include: { subTasks: true } },
     },
+    relationLoadStrategy: "join",
   });
   if (!task) return null;
   if (task.subTasks?.length > 0) {
@@ -56,6 +57,7 @@ async function getNewTaskRanking(sectionId: number, projectId: number) {
   const lastTask = await prisma.task.findFirst({
     where: { sectionId, projectId },
     orderBy: { ranking: "asc" },
+    select: { ranking: true },
   });
   return generateRank(undefined, lastTask?.ranking);
 }
@@ -166,6 +168,7 @@ async function syncTaskPagesInTx(
   const pages = await tx.page.findMany({
     where: { id: { in: pageIds } },
     include: { links: true },
+    relationLoadStrategy: "join",
   });
   const movingIds = pages
     .filter((page) => {
@@ -205,6 +208,7 @@ async function detachSplitPageHierarchy(taskIds: number[]) {
     const pages = await tx.page.findMany({
       where: { OR: [{ id: { in: pageIds } }, { parentPageId: { in: pageIds } }] },
       include: { parentPage: { select: { projectId: true } } },
+      relationLoadStrategy: "join",
     });
     const splitIds = pages.filter((page) => page.parentPage && page.parentPage.projectId !== page.projectId)
       .map((page) => page.id);
@@ -227,14 +231,17 @@ async function moveAllSubtasksRecursively(
   agentId?: string | null,
   teamScope?: AgentTokenTeamScope | null,
   movedTaskIds: number[] = [],
+  sectionTitle?: string,
 ): Promise<MoveTaskToDifferentBoardResult> {
-  const section = await prisma.section.findUnique({ where: { id: sectionId } });
+  const resolvedSectionTitle = sectionTitle === undefined
+    ? (await prisma.section.findUnique({ where: { id: sectionId } }))?.section_title ?? ""
+    : sectionTitle;
   for (const subtask of subtasks) {
     const result = await moveTaskWithDestinationIdentity({
       taskId: subtask.id,
       projectId,
       sectionId,
-      sectionTitle: section?.section_title ?? "",
+      sectionTitle: resolvedSectionTitle,
       projectIdentifier,
       parentTaskId,
       currentUser,
@@ -259,7 +266,8 @@ async function moveAllSubtasksRecursively(
         currentUser,
         agentId,
         teamScope,
-        movedTaskIds
+        movedTaskIds,
+        resolvedSectionTitle
       );
       if (!nested.success) return nested;
     }
@@ -284,38 +292,6 @@ async function handleTeamSwitchForTaskRecursively(task: any, currentUserId: numb
   if (task.subTasks?.length > 0) {
     await Promise.all(
       task.subTasks.map((st: any) => handleTeamSwitchForTaskRecursively(st, currentUserId, newProject))
-    );
-  }
-}
-
-async function updateTaskRelatedData(taskId: number, projectId: number, sectionId: number) {
-  await Promise.all([
-    prisma.estimate.updateMany({ where: { taskId }, data: { projectId, sectionId } }),
-    prisma.priority.updateMany({ where: { taskId }, data: { projectId, sectionId } }),
-  ]);
-}
-
-async function updateTaskRelatedDataRecursively(task: any, projectId: number, sectionId: number) {
-  await updateTaskRelatedData(task.id, projectId, sectionId);
-  if (task.subTasks?.length > 0) {
-    await Promise.all(
-      task.subTasks.map((st: any) => updateTaskRelatedDataRecursively(st, projectId, sectionId))
-    );
-  }
-}
-
-async function updateSavedContent(taskId: number, newProjectId: number, oldProjectId: number) {
-  await prisma.savedContent.updateMany({
-    where: { taskId, projectId: oldProjectId },
-    data: { projectId: newProjectId },
-  });
-}
-
-async function updateAllSavedContentRecursively(task: any, newProjectId: number, oldProjectId: number) {
-  await updateSavedContent(task.id, newProjectId, oldProjectId);
-  if (task.subTasks?.length > 0) {
-    await Promise.all(
-      task.subTasks.map((st: any) => updateAllSavedContentRecursively(st, newProjectId, oldProjectId))
     );
   }
 }
@@ -363,7 +339,7 @@ function filterMovedTree(task: any, movedIds: Set<number>): any | null {
 }
 
 export async function duplicateTags(taskId: number, newProjectId: number, labelIdByValue = new Map<string, string>()) {
-  const taskLabels = await prisma.taskLabel.findMany({ where: { taskId }, include: { label: true } });
+  const taskLabels = await prisma.taskLabel.findMany({ where: { taskId }, include: { label: true }, relationLoadStrategy: "join" });
   for (const taskLabel of taskLabels) {
     await prisma.taskLabel.delete({ where: { id: taskLabel.id } });
     const value = taskLabel.label.value;
@@ -414,23 +390,26 @@ export async function unAssignMembersNotInNewBoard(taskId: number, newProjectId:
   const unallowedAssigneeIds = assignees.filter((a) => !isAllowed(a)).map((a) => a.id);
   const unallowedFollowerIds = followers.filter((f) => !isAllowed(f)).map((f) => f.id);
 
-  if (unallowedAssigneeIds.length > 0) {
-    await prisma.assignees.deleteMany({
-      where: { id: { in: unallowedAssigneeIds } },
-    });
-  }
-
-  if (unallowedFollowerIds.length > 0) {
-    await prisma.follower.deleteMany({
-      where: { id: { in: unallowedFollowerIds } },
-    });
-  }
-
-  if (assignees.length > 0) await prisma.assignees.updateMany({ where: { taskId }, data: { snoozeUntil: null } });
   const waitingOn: { waitingOnUserId?: null; waitingOnAgentId?: null } = {};
   if (task?.waitingOnUserId != null && !allowed.humanIds.has(task.waitingOnUserId)) waitingOn.waitingOnUserId = null;
   if (task?.waitingOnAgentId != null && !allowed.agentIds.has(task.waitingOnAgentId)) waitingOn.waitingOnAgentId = null;
-  if (Object.keys(waitingOn).length > 0) await prisma.task.update({ where: { id: taskId }, data: waitingOn });
+
+  await Promise.all([
+    (async () => {
+      if (unallowedAssigneeIds.length > 0) {
+        await prisma.assignees.deleteMany({
+          where: { id: { in: unallowedAssigneeIds } },
+        });
+      }
+      if (assignees.length > 0) await prisma.assignees.updateMany({ where: { taskId }, data: { snoozeUntil: null } });
+    })(),
+    unallowedFollowerIds.length > 0
+      ? prisma.follower.deleteMany({ where: { id: { in: unallowedFollowerIds } } })
+      : Promise.resolve(),
+    Object.keys(waitingOn).length > 0
+      ? prisma.task.update({ where: { id: taskId }, data: waitingOn })
+      : Promise.resolve(),
+  ]);
 }
 
 export async function cleanupTaskAndNestedSubtasks(task: any, newProjectId: number) {
@@ -607,7 +586,8 @@ export async function moveTaskToDifferentBoard(
       currentUser,
       agentId,
       teamScope,
-      movedTaskIds
+      movedTaskIds,
+      section?.section_title ?? ""
     );
     if (!movedSubtasks.success) failure = movedSubtasks;
   }
@@ -620,21 +600,23 @@ export async function moveTaskToDifferentBoard(
     return { success: true, task: updatedTask };
   }
   taskToMove = filterMovedTree(taskToMove, new Set(movedTaskIds)) ?? taskToMove;
+  const movedIds = getAllTaskIdsRecursively(taskToMove);
+  const movedTaskIdFilter = movedIds.length === 1 ? movedIds[0] : { in: movedIds };
   try {
-  await detachSplitPageHierarchy(getAllTaskIdsRecursively(taskToMove));
-
   const isTeamSwitch = currentProject?.teamId !== newProject?.teamId;
   if (isTeamSwitch) {
     await handleTeamSwitchForTaskRecursively(taskToMove, currentUser.id, newProject);
   }
   await Promise.all([
-    updateTaskRelatedDataRecursively(taskToMove, targetProjectId, targetSectionId),
+    detachSplitPageHierarchy(movedIds),
+    prisma.estimate.updateMany({ where: { taskId: movedTaskIdFilter }, data: { projectId: targetProjectId, sectionId: targetSectionId } }),
+    prisma.priority.updateMany({ where: { taskId: movedTaskIdFilter }, data: { projectId: targetProjectId, sectionId: targetSectionId } }),
+    prisma.savedContent.updateMany({ where: { taskId: movedTaskIdFilter, projectId: currentProjectId }, data: { projectId: targetProjectId } }),
     updateDueDateQueueRecursively(taskToMove, currentProjectId, targetProjectId),
-    updateAllSavedContentRecursively(taskToMove, targetProjectId, currentProjectId),
     cleanupTaskAndNestedSubtasks(taskToMove, targetProjectId),
   ]);
 
-  for (const movedTaskId of getAllTaskIdsRecursively(taskToMove)) {
+  for (const movedTaskId of movedIds) {
     const autoAssigned = await autoAssignForSection({
       taskId: movedTaskId,
       projectId: targetProjectId,
