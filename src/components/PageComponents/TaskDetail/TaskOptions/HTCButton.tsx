@@ -29,7 +29,8 @@ const HTCButton = ({
     return (
       <CommandDoorButton
         variant={isKanban ? "item" : "bar"}
-        className="text-text-light-gray hover:text-white-black"
+        ariaLabel={isKanban ? "Card commands" : "Task commands"}
+        className={isKanban ? "text-text-light-gray hover:text-white-black" : "-m-1.5 text-text-light-gray hover:text-white-black"}
         tooltipLeft={isKanban ? -225 : -235}
         tooltipBottom={isKanban ? 30 : -45}
         onClick={(e) => {
