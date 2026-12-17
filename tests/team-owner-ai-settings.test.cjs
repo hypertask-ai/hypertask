@@ -110,7 +110,7 @@ test("accepted team members can read only masked BYOK state", () => {
 
   assert.match(
     byokGetSource,
-    /where: \{ userId: user\.id, status: "Accepted" \}/,
+    /where: \{ userId: (?:session\.userId|user\.id), status: "Accepted" \}/,
   );
   assert.match(byokGetSource, /maskedKey = maskByokSecret/);
   assert.doesNotMatch(byokGetSource, /apiKey\s*[:,]/);

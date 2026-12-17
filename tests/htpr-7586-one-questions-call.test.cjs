@@ -1,35 +1,25 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 const intro = { taskId: 43, content: "I created QASA-43 from your note. Want me to refine it?" };
 const newQuestions = ["Which boards get the sidebar first?", "Add steps for the empty sidebar"];
 const genericQuestions = ["What is blocking this ticket?", "Who should take the next step?"];
 
 function load(file, mocks) {
-  const compiled = ts.transpileModule(fs.readFileSync(path.join(root, file), "utf8"), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  const mod = { exports: {} };
-  new Function("require", "module", "exports", compiled)((name) => {
-    if (Object.hasOwn(mocks, name)) return { __esModule: true, ...mocks[name] };
-    if (name === "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen") return { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG: "htpr-8032-phone-chat-fullscreen" };
-    if (name === "@/lib/flags/definitions/htpr-8043-answer-buttons") return { HTPR_8043_ANSWER_BUTTONS_FLAG: "htpr-8043-answer-buttons" };
-    if (name === "@/lib/flags/definitions/htpr-10417-sidebar-onboarding") return { HTPR_10417_SIDEBAR_ONBOARDING_FLAG: "htpr-10417-sidebar-onboarding" };
-    if (name === "./OnboardingSidebarGuide") return { OnboardingSidebarGuide: () => null };
-    if (name === "@/lib/ai/questionAnswerChoices") return { extractQuestionAnswerChoices: () => [] };
-    if (name === "@/lib/contexts/mobileContext") return { MobileViewContext: React.createContext(false) };
-    if (name.startsWith("@/") || name.startsWith("./")) throw new Error(`Unstubbed dependency: ${name}`);
-    return require(name);
-  }, mod, mod.exports);
-  return mod.exports;
+  return loadModule(file, {
+    "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen": { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG: "htpr-8032-phone-chat-fullscreen" },
+    "@/lib/flags/definitions/htpr-8043-answer-buttons": { HTPR_8043_ANSWER_BUTTONS_FLAG: "htpr-8043-answer-buttons" },
+    "@/lib/flags/definitions/htpr-10417-sidebar-onboarding": { HTPR_10417_SIDEBAR_ONBOARDING_FLAG: "htpr-10417-sidebar-onboarding" },
+    "./OnboardingSidebarGuide": { OnboardingSidebarGuide: () => null },
+    "@/lib/ai/questionAnswerChoices": { extractQuestionAnswerChoices: () => [] },
+    "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
+    ...mocks,
+  });
 }
 
 async function withSidebar(options, check) {

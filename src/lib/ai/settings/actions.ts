@@ -1,6 +1,5 @@
 import prisma from "@/lib/prisma";
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7328_ROUNDED_THEME_FLAG } from "@/lib/flags/keys";
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
 import { readThemeVisibility } from "@/lib/themeVisibilityServer";
 import { availableThemeOptions, normalizeThemePreference } from "@/lib/themePreferences";
@@ -17,7 +16,7 @@ export async function readSettingsPage(userId: number, scope: SettingsScope) {
   if (scope.section === "appearance") {
     const [graphite2, rounded, visibility] = await Promise.all([
       isFeatureEnabled(HTPR_8054_GRAPHITE_2_FLAG, userId),
-      isFeatureEnabled(HTPR_7328_ROUNDED_THEME_FLAG, userId),
+      Promise.resolve(false),
       readThemeVisibility(userId),
     ]);
     return { theme: normalizeThemePreference(scope.theme, true, visibility.restore || graphite2, visibility.restore) ?? "system", options: availableThemeOptions(rounded, graphite2, visibility) };
@@ -69,7 +68,7 @@ export async function readSettingChange(userId: number, scope: SettingsScope, ch
     if (!visibility.restore && graphite2 && (["graphite", "dia", "rounded"].includes(String(destination)) || (destination === "system" && change.value === "system"))) {
       throw new Error("Theme is not available for your account.");
     }
-    if (destination === "rounded" && !(await isFeatureEnabled(HTPR_7328_ROUNDED_THEME_FLAG, userId))) {
+    if (destination === "rounded") {
       throw new Error("Material theme is not available for your account.");
     }
     if (destination === "graphite-2" && !graphite2) {
@@ -115,7 +114,7 @@ export async function applySettingChange(proposal: SettingProposal, undo: boolea
     return {};
   }
   if (change.kind === "theme") {
-    if (next === "rounded" && !(await isFeatureEnabled(HTPR_7328_ROUNDED_THEME_FLAG, proposal.userId))) throw new Error("Material theme is not available for your account.");
+    if (next === "rounded") throw new Error("Material theme is not available for your account.");
     return { theme: next as SettingsScope["theme"] };
   }
   const receipt = operation

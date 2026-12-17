@@ -5,6 +5,7 @@ const { QueryClient } = require("@tanstack/react-query");
 const { refreshTaskDetailReadAfterWrite } = require("jiti")(__filename, { alias: { "@": path.resolve(__dirname, "../src") }, interopDefault: true })(path.resolve(__dirname, "../src/lib/taskDetailReads.ts"));
 const test = require("node:test");
 const ts = require("typescript");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 const React = require("react");
 const { JSDOM } = require("jsdom");
 const { createRoot } = require("react-dom/client");
@@ -13,21 +14,7 @@ const hotToast = require("react-hot-toast");
 const root = path.resolve(__dirname, "..");
 const mobileContext = React.createContext(false);
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const compile = (source) => ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
-}).outputText;
-function load(file, mocks) {
-  const mod = { exports: {} };
-  new Function("require", "module", "exports", compile(read(file)))(
-    (key) => {
-      if (Object.hasOwn(mocks, key)) return { __esModule: true, ...mocks[key] };
-      if (key.startsWith("@/lib/flags/")) return require("./helpers/flag-files.cjs").load(`src/${key.slice(2)}.ts`);
-      if (key.startsWith("@/")) throw new Error(`Unstubbed dependency: ${key}`);
-      return require(key);
-    }, mod, mod.exports,
-  );
-  return mod.exports;
-}
+const load = (file, mocks) => loadModule(file, mocks);
 function boardActions(env) {
   const file = "src/hooks/MultiPages/useUpdateTaskInBoards.tsx";
   const source = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -41,7 +28,7 @@ function boardActions(env) {
   }
   visit(source);
   assert.equal(found.size, names.length);
-  return new Function(...Object.keys(env), compile(names.map(name => found.get(name)).join("\n")) + `\nreturn {${names.join(",")}};`)(...Object.values(env));
+  return loadSource(`${names.map(name => found.get(name)).join("\n")}\nmodule.exports = {${names.join(",")}};`, {}, { globals: env });
 }
 const undoToast = load("src/components/undoToast/index.tsx", {
   "@/lib/contexts/mobileContext": { MobileViewContext: mobileContext },

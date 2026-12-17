@@ -21,6 +21,7 @@ const noop = () => {};
 const box = ({ children }) => React.createElement("div", null, children);
 const overrides = {
   "react": React,
+  "next/dynamic": { default: () => () => null },
   "@/hooks/useFlag": { useFlag: (key) => key === flag ? enabled : true },
   "@/hooks/MultiPages/useClickOutside": { default: noop },
   "@/lib/configs/general.config": { MOBILE_TARGET: "min-h-11 min-w-11" },

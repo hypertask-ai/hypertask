@@ -40,10 +40,12 @@ function gatedValue(file, name, bindings, extraNames = [], flagName) {
   return evaluate(`(() => { ${statements.map((node) => node.getText(source)).join("\n")} return ${name}; })()`, bindings);
 }
 
-function groups(showHistory, roundedEnabled = false, isMobile = false, kanbanSelectAllEnabled, removeImageGeneration = false) {
+const visibility = { restore: false, loaded: true };
+
+function groups(showHistory, graphite2Enabled = false, isMobile = false, kanbanSelectAllEnabled, removeImageGeneration = false) {
   const getCommands = gatedValue(palette, "getCommands", {
-    getAllCommands, useCallback: (callback) => callback, roundedEnabled, isMobile, keepAiChatClosedKeywords: "", aiChatAutoOpenCommandName: "", blockerCommentEnabled: false, shareKeyLabels: false, removeImageGeneration, graphite2Enabled: false, visibility: { restore: false, loaded: true },
-  }, ["getThemeCommands", "getLegacyCommands"], "roundedEnabled || graphite2Enabled || visibility.restore || !visibility.loaded");
+    getAllCommands, useCallback: (callback) => callback, isMobile, keepAiChatClosedKeywords: "", aiChatAutoOpenCommandName: "", blockerCommentEnabled: false, shareKeyLabels: false, removeImageGeneration, graphite2Enabled, visibility,
+  }, ["getThemeCommands", "getLegacyCommands"], "(graphite2Enabled) || visibility.restore || !visibility.loaded");
   return getCommands({ context: "Task", kanbanSelectAllEnabled, taskOptions: { showHistory, isKanban: false } });
 }
 
@@ -64,11 +66,11 @@ function searchCommands(commandGroups, query) {
   return result.flatMap((group) => group.commandLists);
 }
 
-for (const roundedEnabled of [false, true]) {
+for (const graphite2Enabled of [false, true]) {
   for (const isMobile of [false, true]) {
     for (const shown of [false, true]) {
-      test(`rounded ${roundedEnabled}, mobile ${isMobile}, log ${shown ? "shown" : "hidden"}: name, aliases and shortcut`, () => {
-        const commandGroups = groups(shown, roundedEnabled, isMobile);
+      test(`graphite 2 ${graphite2Enabled}, mobile ${isMobile}, log ${shown ? "shown" : "hidden"}: name, aliases and shortcut`, () => {
+        const commandGroups = groups(shown, graphite2Enabled, isMobile);
         const matches = commandGroups.flatMap((group) => group.commandLists).filter((command) => command.key === "toggleHistory");
         assert.equal(matches.length, 1);
         const command = matches[0];
@@ -90,23 +92,17 @@ test("the palette memoizes the registry and keeps selection and theme arguments 
   assert.match(memo.text, /buildPaletteCommands\(/);
   assert.match(read("src/components/Modals/commands/HTC/buildPaletteCommands.ts"), /getCommands\(\{[\s\S]*?\.\.\.contextOptions,/);
   assert.ok(memo.declaration.initializer.arguments[1].elements.some((node) => node.getText(memo.source) === "getCommands"));
-  for (const roundedEnabled of [false, true]) {
+  for (const graphite2Enabled of [false, true]) {
     for (const isMobile of [false, true]) {
       for (const kanbanSelectAllEnabled of [false, true]) {
-        const commandGroups = groups(false, roundedEnabled, isMobile, kanbanSelectAllEnabled);
+        const options = { context: "Task", kanbanSelectAllEnabled, taskOptions: { showHistory: false, isKanban: false } };
+        const commandGroups = groups(false, graphite2Enabled, isMobile, kanbanSelectAllEnabled);
         const commands = commandGroups.flatMap((group) => group.commandLists);
         assert.ok(commands.some((command) => command.key === "lightTheme"));
         assert.ok(commands.some((command) => command.key === "amoledTheme"));
-        assert.deepEqual(commandGroups, getAllCommands(
-          { context: "Task", kanbanSelectAllEnabled, taskOptions: { showHistory: false, isKanban: false } },
-          kanbanSelectAllEnabled,
-          roundedEnabled && !isMobile,
-          "",
-          "",
-          false,
-          true,
-          true,
-        ));
+        assert.deepEqual(commandGroups, graphite2Enabled
+          ? getAllCommands(options, kanbanSelectAllEnabled, false, "", "", false, true, true, true, visibility)
+          : getAllCommands(options, kanbanSelectAllEnabled, false, "", "", false, true, true));
       }
     }
   }
@@ -170,8 +166,8 @@ test("shared commands default to showing image settings", () => {
 });
 
 test("image settings command is gone from both palette modes", () => {
-  for (const roundedEnabled of [false, true]) {
-    const commands = groups(false, roundedEnabled, false, false)
+  for (const graphite2Enabled of [false, true]) {
+    const commands = groups(false, graphite2Enabled, false, false)
       .flatMap((group) => group.commandLists);
     assert.equal(commands.some((command) => command.key === "settingsAiFeaturesImageGeneration"), false);
   }

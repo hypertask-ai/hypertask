@@ -160,6 +160,7 @@ const box = ({ children }) => React.createElement("div", null, children);
 const overrides = {
   "react": React,
   "reactstrap": { ModalBody: box },
+  "next/dynamic": { default: () => () => null },
   "@/hooks/useFlag": { useFlag: () => true },
   "@/hooks/MultiPages/useClickOutside": { default: noop },
   "@/hooks/General/useHandleMouse": { default: ({ setSelectedIndex }) => ({ handleMouseEnter: setSelectedIndex, handleMouseLeave: noop, handleMouseMove: noop, elRef: React.useRef(null) }) },

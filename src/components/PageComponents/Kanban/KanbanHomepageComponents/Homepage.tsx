@@ -1,4 +1,7 @@
 import { BoardCardDataProvider } from "../KanbanTaskComponents/BoardCardData";
+import dynamic from "next/dynamic";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG } from "@/lib/flags/definitions/htpr-9936-defer-startup-banners-modals";
 import { updateSection as writeSection } from "@/lib/api/typedClient";
 
 import React, { useCallback, useContext, useMemo, useRef, useState } from "react";
@@ -37,13 +40,9 @@ import useHandleKeyDownOperations from "@/hooks/Homepage/useHandleKeyDownOperati
 import { useKanbanModalStatesContext } from "@/lib/contexts/Kanban/KanbanContainer/KanbanModalContext";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import useSubTask from "@/hooks/SubTask/useSubTask";
-import ConfirmTaskDelete from "@/components/Modals/confirmDeleteModals/confirmtTaskDelete";
 import { TBoardSortingViewMode } from "@/models/Views/model";
-import BoardEmptyState from "./BoardEmptyState";
 import { useConnectAgentOverlay } from "@/hooks/useConnectAgentOverlay";
-import { useFlag } from "@/hooks/useFlag";
 import { HTPR_10417_SIDEBAR_ONBOARDING_FLAG } from "@/lib/flags/definitions/htpr-10417-sidebar-onboarding";
-import { ConnectAgentOverlay } from "@/components/PageComponents/Onboarding/ConnectAgentOverlay";
 import FirstTaskPointer from "../KanbanSectionComponents/FirstTaskPointer";
 import { detectEmptyBoardState } from "@/utils/helperFunctions/Views/BoardEmptyStateHelper";
 import { getAppliedSearchedTasks } from "@/utils/helperFunctions/Views/SearchFilterHelperFunction";
@@ -64,10 +63,7 @@ import globalConstants from "@/lib/constants";
 import { useBoardRunningTimers } from "@/hooks/Task Detail/useTimeTracking";
 import { useGetAllMembersForAssign } from "@/hooks/MultiPages/useGetMembersForAssignees";
 import { useBoardStartup } from "@/lib/contexts/boardStartupContext";
-import {
-  KanbanBulkSelectionProvider,
-} from "@/lib/contexts/Kanban/BulkSelectionContext";
-import KanbanBulkActionBar from "./KanbanBulkActionBar";
+import { KanbanBulkSelectionProvider, useKanbanBulkSelection } from "@/lib/contexts/Kanban/BulkSelectionContext";
 import { selectBoardMembers, selectBulkSelectionItems, useArchiveNotification, useTaskFieldUpdates, useUpdateParentTask } from "./useKanbanHomepageActions";
 import { useHiddenSectionIndexes, useHomepageSecondaryActions } from "./useHomepageSecondaryActions";
 import { useBoardScrollRestore } from "@/hooks/Kanban/useBoardScrollRestore";
@@ -75,6 +71,16 @@ import { useMobileBoardZoom } from "@/hooks/Kanban/useMobileBoardZoom";
 import { useLongPressTouchSensor } from "@/hooks/Kanban/useLongPressTouchSensor";
 import { useBoardEdgeAutoScroll } from "@/hooks/Kanban/useBoardEdgeAutoScroll";
 import { BOARD_OVERVIEW_SCALE } from "@/hooks/Kanban/mobileBoardGestures";
+
+const ConfirmTaskDelete = dynamic(() => import("@/components/Modals/confirmDeleteModals/confirmtTaskDelete"), { ssr: false });
+const BoardEmptyState = dynamic(() => import("./BoardEmptyState"), { ssr: false });
+const ConnectAgentOverlay = dynamic(() => import("@/components/PageComponents/Onboarding/ConnectAgentOverlay").then((module) => module.ConnectAgentOverlay), { ssr: false });
+const KanbanBulkActionBar = dynamic(() => import("./KanbanBulkActionBar"), { ssr: false });
+const BoardBulkActionBar = ({ defer }: { defer: boolean }) => {
+  const { selectedCount } = useKanbanBulkSelection();
+  if (defer && selectedCount === 0) return null;
+  return <KanbanBulkActionBar />;
+};
 
 const BOARD_SENSORS = [
   useMouseSensor,
@@ -600,6 +606,7 @@ const HomePage = ({
     : null;
 
   const connectOverlay = useConnectAgentOverlay(_currentProject.id, currentUser.id);
+  const deferStartupBannersModals = useFlag(HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG);
   const sidebarOnboardingEnabled = useFlag(HTPR_10417_SIDEBAR_ONBOARDING_FLAG);
   const connectOverlayHidesPointer = sidebarOnboardingEnabled ? connectOverlay.open : connectOverlay.blocked;
   const pointerTaskIds = useMemo(() => {
@@ -741,7 +748,7 @@ const HomePage = ({
           </Droppable>
         )}
       </DragDropContext>
-      <KanbanBulkActionBar />
+      <BoardBulkActionBar defer={deferStartupBannersModals} />
       {showCommands.show && (
         <React.Suspense fallback={null}>
           <HypertasksCommands contextOptions={createContextOptionsForHTC()} />

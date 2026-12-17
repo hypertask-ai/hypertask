@@ -5,7 +5,7 @@ const { load } = require("./task-route-loader.cjs");
 
 function harness() {
   const state = {
-    enabled: true, rounded: true, graphite2: true, visibility: { restore: false, loaded: true },
+    enabled: true, graphite2: true, visibility: { restore: false, loaded: true },
     session: { userId: 6, source: "better-auth", teamScope: null },
     ownerId: 6,
     members: [
@@ -72,8 +72,7 @@ function harness() {
     "@/lib/themeVisibilityServer": { readThemeVisibility: async () => state.visibility },
     "@/lib/prisma": { default: db },
     "@/lib/redis": { getRedis: async () => redis },
-    "@/lib/flags": { isFeatureEnabled: async (key) => key === "rounded" ? state.rounded : key === "htpr-8054-graphite-2" ? state.graphite2 : state.enabled },
-    "@/lib/flags/keys": { HTPR_7328_ROUNDED_THEME_FLAG: "rounded" },
+    "@/lib/flags": { isFeatureEnabled: async (key) => key === "htpr-8054-graphite-2" ? state.graphite2 : state.enabled },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => state.session },
     "@/lib/agentRuns/service": { browserMutationIsSameOrigin: (request) => request.headers.get("origin") === request.nextUrl.origin },
     "@/utils/controllers/users/fetch_preferences": { invalidateUserPreferenceCache: async () => {} },
@@ -526,19 +525,6 @@ test("parallel Apply clicks mutate once and the saved card reloads as applied; C
   assert.equal((await cancelled.json()).proposal.status, "cancelled");
 });
 
-test("Material theme's own availability flag is respected on proposal and Undo", async () => {
-  const h = harness();
-  h.state.graphite2 = false;
-  h.state.rounded = false;
-  await assert.rejects(h.proposals.createSettingProposal(6, sessionId, themeScope, { kind: "theme", value: "rounded" }), /not available/);
-  h.state.rounded = true;
-  const card = await h.proposals.createSettingProposal(6, sessionId, { ...themeScope, theme: "rounded" }, themeChange);
-  const applied = await h.proposals.actOnSettingProposal(6, card.id, "apply", { ...themeScope, theme: "rounded" });
-  assert.equal(applied.theme, "amoled");
-  h.state.rounded = false;
-  await assert.rejects(h.proposals.actOnSettingProposal(6, card.id, "undo", { ...themeScope, theme: "amoled" }), /not available/);
-});
-
 test("theme: a repeat of a completed Apply re-sends the destination cookie instead of failing", async () => {
   const h = harness();
   const card = await h.proposals.createSettingProposal(6, sessionId, themeScope, themeChange);
@@ -561,21 +547,6 @@ test("theme: a lost Apply response can be retried after the commit marker is los
   assert.equal(retried.status, 200);
   assert.equal(retried.cookies.get("theme").value, "amoled");
   assert.equal((await retried.json()).proposal.status, "applied");
-});
-
-test("Undo from Material restores an available theme after Material is disabled", async () => {
-  const h = harness();
-  h.state.graphite2 = false;
-  const card = await h.proposals.createSettingProposal(6, sessionId, themeScope, { kind: "theme", value: "rounded" });
-  const applied = await h.route.POST(request({ id: card.id, action: "apply", scope: themeScope }));
-  assert.equal(applied.status, 200);
-  assert.equal(applied.cookies.get("theme").value, "rounded");
-  h.state.rounded = false;
-  const undone = await h.route.POST(request({ id: card.id, action: "undo", scope: themeScope }, { theme: "rounded" }));
-  assert.equal(undone.status, 200);
-  assert.equal((await undone.json()).proposal.status, "undone");
-  assert.equal(undone.cookies.get("theme").value, "porcelain");
-  assert.equal(h.state.writes, 0);
 });
 
 test("the tool catalog keeps every tool, including the settings tool, and only the chat stream narrows it", () => {
@@ -793,7 +764,7 @@ test("Graphite 2 disabled blocks apply and undo destinations, without blocking e
   h.state.graphite2 = false;
   const page = await h.actions.readSettingsPage(6, themeScope);
   assert.equal(page.options.some((option) => option.value === "graphite-2"), false);
-  assert.deepEqual(page.options.map((option) => option.value), ["system", "porcelain", "graphite", "amoled", "dia", "rounded"]);
+  assert.deepEqual(page.options.map((option) => option.value), ["system", "porcelain", "graphite", "amoled", "dia"]);
   const blocked = await h.route.POST(request({ id: card.id, action: "apply", scope: themeScope }));
   assert.equal(blocked.status, 409);
   assert.match((await blocked.json()).error, /Graphite 2 theme is not available/);
@@ -830,10 +801,10 @@ test("retirement rejects old destinations and canonicalizes legacy cookies", asy
   }
 });
 
-test("retirement disabled preserves legacy themes and Material flag", async () => {
+test("retirement disabled preserves legacy themes", async () => {
   const h = harness();
   h.state.graphite2 = false;
-  assert.deepEqual((await h.actions.readSettingsPage(6, themeScope)).options.map(x => x.value), ["system", "porcelain", "graphite", "amoled", "dia", "rounded"]);
+  assert.deepEqual((await h.actions.readSettingsPage(6, themeScope)).options.map(x => x.value), ["system", "porcelain", "graphite", "amoled", "dia"]);
   const card = await h.proposals.createSettingProposal(6, sessionId, { section: "appearance", theme: "graphite" }, { kind: "theme", value: "dia" });
   const apply = await h.route.POST(request({ id: card.id, action: "apply", scope: themeScope }, { theme: "dark" }));
   assert.equal(apply.status, 200);
@@ -841,14 +812,12 @@ test("retirement disabled preserves legacy themes and Material flag", async () =
   const undo = await h.route.POST(request({ id: card.id, action: "undo", scope: themeScope }, { theme: "dia" }));
   assert.equal(undo.status, 200);
   assert.equal(undo.cookies.get("theme").value, "graphite");
-  h.state.rounded = false;
-  assert.deepEqual((await h.actions.readSettingsPage(6, themeScope)).options.map(x => x.value), ["system", "porcelain", "graphite", "amoled", "dia"]);
 });
 
 test("restored theme choices and disabled switches apply to AI settings", async () => {
   const h = harness();
   h.state.visibility = { restore: true, loaded: true, system: true, porcelain: true, graphite: true, amoled: true, dia: true };
-  assert.deepEqual((await h.actions.readSettingsPage(6, themeScope)).options.map(option => option.value), ["system", "porcelain", "graphite", "graphite-2", "amoled", "dia", "rounded"]);
+  assert.deepEqual((await h.actions.readSettingsPage(6, themeScope)).options.map(option => option.value), ["system", "porcelain", "graphite", "graphite-2", "amoled", "dia"]);
   const scope = { section: "appearance", theme: "graphite" };
   const card = await h.proposals.createSettingProposal(6, sessionId, scope, { kind: "theme", value: "dia" });
   assert.equal(card.before, "graphite");

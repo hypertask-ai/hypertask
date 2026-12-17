@@ -327,6 +327,7 @@ const notificationGetAll = async (
           },
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           distinct: ["taskId", "fromAgentId"],
+          relationLoadStrategy: "join",
         })
       : Promise.resolve([]);
     const activeNotificationTypeRows = normalizeInboxActorActivityRows(
@@ -550,6 +551,7 @@ const notificationGetAll = async (
                 fromUser: { select: { displayName: true, photoURL: true } },
                 fromAgent: { select: { displayName: true, photoURL: true } },
               },
+              relationLoadStrategy: "join",
             })
           : [];
         return {

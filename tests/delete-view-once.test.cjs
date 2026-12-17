@@ -4,24 +4,15 @@ const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
-const { load } = require("./task-route-loader.cjs");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 const { savedViewBoardAccessWhere, matches } = require("./helpers/htpr-7166-fixture.cjs");
 
 const root = path.resolve(__dirname, "..");
+const load = loadModule;
 
-function component(file, mocks, source = fs.readFileSync(path.join(root, file), "utf8")) {
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX },
-    fileName: file,
-  }).outputText;
-  const mod = { exports: {} };
-  new Function("require", "module", "exports", compiled)((specifier) => {
-    if (!Object.hasOwn(mocks, specifier)) return require(specifier);
-    const mock = mocks[specifier];
-    return Object.hasOwn(mock, "default") ? { __esModule: true, ...mock } : mock;
-  }, mod, mod.exports);
-  return mod.exports.default;
+function component(file, mocks, source) {
+  if (source !== undefined) return loadSource(source, mocks, { tsx: true }).default;
+  return loadModule(file, mocks).default;
 }
 
 async function clickDelete(status = 200, repeated = false, baseline = false) {

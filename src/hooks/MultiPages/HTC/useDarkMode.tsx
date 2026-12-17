@@ -15,16 +15,14 @@ import {
 
 import { useFlag } from "@/hooks/useFlag";
 import { useMobileView } from "@/lib/contexts/mobileContext";
-import { HTPR_7328_ROUNDED_THEME_FLAG } from "@/lib/flags/keys";
 
 const useDarkMode = () => {
   const visibility = useThemeVisibility();
-  const roundedEnabled = useFlag(HTPR_7328_ROUNDED_THEME_FLAG);
   const graphite2Enabled = useFlag(HTPR_8054_GRAPHITE_2_FLAG);
   const isMobile = useMobileView();
   const router = useRouter();
   const cookies = parseClientCookies();
-  const cookieTheme = normalizeThemePreference(cookies.theme, roundedEnabled, graphite2Enabled, visibility.restore);
+  const cookieTheme = normalizeThemePreference(cookies.theme, false, graphite2Enabled, visibility.restore);
 
   const [systemTheme, setSystemTheme] = useState<"light" | "dark">("light");
 
@@ -46,7 +44,7 @@ const useDarkMode = () => {
   }, [router]);
 
   const resolvedTheme = resolveThemePreference(
-    cookieTheme === "rounded" && isMobile ? "system" : visibility.restore ? availableThemePreference(cookieTheme, roundedEnabled, graphite2Enabled, visibility) : cookieTheme,
+    cookieTheme === "rounded" && isMobile ? "system" : visibility.restore ? availableThemePreference(cookieTheme, false, graphite2Enabled, visibility) : cookieTheme,
     systemTheme,
   );
   const effectiveTheme =
@@ -55,8 +53,8 @@ const useDarkMode = () => {
       : "light";
 
   const setTheme = (theme: ThemePreference) => {
-    if (!visibility.loaded || (visibility.restore && !availableThemeOptions(roundedEnabled && !isMobile, graphite2Enabled, visibility).some((option) => option.value === theme))) return;
-    setClientCookie("theme", normalizeThemePreference(theme, roundedEnabled, graphite2Enabled, visibility.restore) ?? "system", {
+    if (!visibility.loaded || (visibility.restore && !availableThemeOptions(false, graphite2Enabled, visibility).some((option) => option.value === theme))) return;
+    setClientCookie("theme", normalizeThemePreference(theme, false, graphite2Enabled, visibility.restore) ?? "system", {
       maxAge: 600 * 60 * 24 * 7,
       path: "/",
     });
@@ -69,7 +67,7 @@ const useDarkMode = () => {
       setTheme(preferred);
       return;
     }
-    const options = availableThemeOptions(roundedEnabled && !isMobile, graphite2Enabled, visibility);
+    const options = availableThemeOptions(false, graphite2Enabled, visibility);
     const opposite = (theme: ThemePreference) =>
       resolvedThemeDomMetadata[resolveThemePreference(theme, systemTheme)].classes.includes("dark") !== (effectiveTheme === "dark");
     const next = options.find((option) => option.value === preferred && opposite(option.value))

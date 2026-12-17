@@ -1,5 +1,6 @@
 'use client'
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { useRecoilValue } from '@/lib/state'
 import { IProject } from '@/models/model'
 import useKanbanViews from '@/hooks/Homepage/Views/useKanbanViews'
@@ -8,16 +9,20 @@ import useViewOrderActions from '@/hooks/Homepage/Views/useViewOrderActions'
 import { activeBuiltinViewsAtom, boardViewsOverflowHiddenAtom } from '@/store'
 import { useFlag } from '@/hooks/useFlag'
 import { HTPR_10399_BOARD_VIEWS_WRAP_TOGGLE_FLAG } from '@/lib/flags/definitions/htpr-10399-board-views-wrap-toggle'
+import { HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG } from '@/lib/flags/definitions/htpr-9936-defer-startup-banners-modals'
 import { MobileViewContext } from '@/lib/contexts/mobileContext'
 import { cn } from '@/utils/undoActions/helperFuncs'
 import { Settings2, ChevronLeft, ChevronRight, House, Lock } from "lucide-react";
 import { ViewVisibility } from "@prisma/client";
 
 import Tooltip from '@/components/Common/Tooltip'
-import ManageViews from '@/components/Modals/ViewModals/ManageViewsModals'
-import ViewsForBoard from '@/components/Modals/ViewModals/ViewsForBoardModal'
 import { useKanbanModalStatesContext } from '@/lib/contexts/Kanban/KanbanContainer/KanbanModalContext'
 import { getActiveBoardViewId, isBuiltinView } from '@/lib/constants/builtinViews'
+
+const loadManageViews = () => import('@/components/Modals/ViewModals/ManageViewsModals')
+const loadViewsForBoard = () => import('@/components/Modals/ViewModals/ViewsForBoardModal')
+const ManageViews = dynamic(loadManageViews, { ssr: false })
+const ViewsForBoard = dynamic(loadViewsForBoard, { ssr: false })
 
 interface IProps {
   project: IProject
@@ -30,6 +35,7 @@ const SCROLL_STEP_PX = 160
 const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRail = false }) => {
   const isMbl = useContext(MobileViewContext)
   const wrapToggleEnabled = useFlag(HTPR_10399_BOARD_VIEWS_WRAP_TOGGLE_FLAG)
+  const deferClosedModals = useFlag(HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG)
   const overflowHidden = useRecoilValue(boardViewsOverflowHiddenAtom)
   const wrapsRail = appShellRail && wrapToggleEnabled && !overflowHidden
   const activeBuiltinViews = useRecoilValue(activeBuiltinViewsAtom)
@@ -59,6 +65,12 @@ const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRai
     order.splice(targetIndex, 0, moved)
     void saveMyViewOrder(order)
   }, [defaultViewId, orderedViews, saveMyViewOrder])
+
+  useEffect(() => {
+    if (deferClosedModals) return
+    void loadManageViews()
+    void loadViewsForBoard()
+  }, [deferClosedModals])
 
   useEffect(() => {
     const el = scrollerRef.current

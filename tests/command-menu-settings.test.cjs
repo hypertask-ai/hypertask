@@ -6,6 +6,7 @@ const ts = require("typescript");
 const React = require("react");
 const { JSDOM } = require("jsdom");
 const { createJiti } = require("jiti");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") } });
@@ -27,10 +28,7 @@ function findNode(file, predicate) {
 }
 
 function evaluate(source, bindings) {
-  const js = ts.transpileModule(`const boundary = (${source});`, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React },
-  }).outputText;
-  return new Function(...Object.keys(bindings), `${js}; return boundary;`)(...Object.values(bindings));
+  return loadSource(`module.exports = (${source});`, {}, { globals: bindings, tsx: true });
 }
 
 function effect(file, handlerName, bindings) {
@@ -165,15 +163,30 @@ test("Escape closes the real command menu without closing settings, then closes 
 
 test("My Tasks navigation uses the real dispatcher from a settings palette and closes it", () => {
   function load(file) {
-    const source = fs.readFileSync(path.join(root, file), "utf8");
-    const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-    const loaded = { exports: {} };
-    new Function("require", "module", "exports", js)((name) => {
-      if (name === "@/models/enums") return { CommandMode };
-      if (name === "@/lib/constants") return jiti(path.join(root, "src/lib/constants/index.ts"));
-      return {};
-    }, loaded, loaded.exports);
-    return loaded.exports;
+    return loadModule(file, {
+      "@/models/enums": { CommandMode },
+      "@/models/model": {},
+      "@/lib/constants": jiti(path.join(root, "src/lib/constants/index.ts")),
+      "@/lib/api/typedClient": {},
+      "axios": {},
+      "react-hot-toast": {},
+      "@/lib/errors/userError": {},
+      "@/utils/api/Homepage": {},
+      "@/utils/api/Inbox": {},
+      "@/lib/tutorial/learnTutorialState": {},
+      "@/utils/helperFunctions/Views/ViewsHelperFunctions": {},
+      "@/hooks/Task Detail/useTimeTracking": {},
+      "@/utils/branchName": {},
+      "@/lib/utils/clipboard": {},
+      "@/lib/agents/chatPaletteCommands": {},
+      "@/hooks/Kanban/mobileBoardGestures": {},
+      "@/lib/constants/aiEvents": {},
+      "@/lib/tours/types": {},
+      "./Modals/Settings/settingsNavigation": {},
+      "@/lib/snippets": {},
+      "@/lib/timeQuickLog": {},
+      "@/lib/aiChatDisplayMode": {},
+    });
   }
   const pushes = [];
   let closed = 0;

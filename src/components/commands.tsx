@@ -1,5 +1,4 @@
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
-import { HTPR_7328_ROUNDED_THEME_FLAG } from "@/lib/flags/keys";
 import { renderCommandModals1 } from "./commandModalPanels1";
 import { renderCommandModals2 } from "./commandModalPanels2";
 
@@ -65,7 +64,6 @@ import "./Modals/commands/HTC/AllCommands";
 const HypertasksCommands = ({ callbackHandler, contextOptions, focusProxy }: IHTCProps) => {
   let agentSidebarChatsEnabled = false;
   agentSidebarChatsEnabled = true;
-  const roundedEnabled = useFlag(HTPR_7328_ROUNDED_THEME_FLAG);
   const graphite2Enabled = useFlag(HTPR_8054_GRAPHITE_2_FLAG);
   const newTaskWindow = true;
   const {
@@ -130,13 +128,11 @@ const HypertasksCommands = ({ callbackHandler, contextOptions, focusProxy }: IHT
     ...({ ticketPrefixEnabled: true }),
   });
   let switchCommandTheme = switchToTheme;
-  if (!roundedEnabled || !graphite2Enabled) {
-    switchCommandTheme = (theme) => switchToTheme(
-      (theme === "rounded" && !roundedEnabled) || (theme === "graphite-2" && !graphite2Enabled)
+  switchCommandTheme = (theme) => switchToTheme(
+      (theme === "rounded") || (theme === "graphite-2" && !graphite2Enabled)
         ? "system"
         : theme
     );
-  }
   let dispatchCommentFunction = commentFunctionHandler;
   const {
   handleAction,
