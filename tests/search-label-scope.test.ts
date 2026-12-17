@@ -82,7 +82,7 @@ test('scope intersects picked boards with access, including multiple and inacces
     const result = await lookup({ boards }, { labels })
     assert.deepEqual(result.body.candidates.map((row: any) => row.id).sort(), [...expected].sort())
     assert.ok(result.labelQueries.every((query) => !query.where.projectId.in.includes(999)))
-    assert.equal(result.countQueries.length, 1)
+    assert.equal(result.countQueries.length, expected.length ? 1 : 0)
   }
 })
 
