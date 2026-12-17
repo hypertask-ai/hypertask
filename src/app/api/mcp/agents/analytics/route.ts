@@ -1,5 +1,6 @@
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
+import { Prisma } from '@prisma/client'
 
 import prisma from '@/lib/prisma'
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
@@ -57,6 +58,49 @@ export async function GET(request: NextRequest) {
         { success: false, error: 'Project not found or access denied' },
         { status: 404 }
       )
+    }
+
+    if (typeof prisma.$queryRaw === 'function') {
+      const resolvedDoneTitles = doneColumnTitles(project.section, mcpDoneNameFallback)
+      const perAgent = new Map<string, { agentId: string; displayName: string | null; tasksTotal: number; tasksDone: number; tasksOpen: number }>()
+      const rows = await prisma.$queryRaw<Array<{ agentId: string; section: string | null; displayName: string | null; count: number }>>(Prisma.sql`
+        SELECT
+          t."agentId" AS "agentId",
+          t."section" AS section,
+          a."displayName" AS "displayName",
+          COUNT(*)::int AS count
+        FROM "Task" t
+        LEFT JOIN "Agent" a ON a.id = t."agentId"
+        WHERE t."projectId" = ${projectId}
+          AND t."agentId" IS NOT NULL
+          AND t.status <> 'Deleted'::"Status"
+          ${since ? Prisma.sql`AND t."createdAt" >= ${since}` : Prisma.empty}
+        GROUP BY t."agentId", t."section", a."displayName"
+      `)
+      for (const r of rows) {
+        if (!r.agentId) continue
+        const count = Number(r.count)
+        const done = isDoneColumn(r.section, resolvedDoneTitles, mcpDoneNameFallback)
+        const existing = perAgent.get(r.agentId) ?? {
+          agentId: r.agentId,
+          displayName: r.displayName ?? null,
+          tasksTotal: 0,
+          tasksDone: 0,
+          tasksOpen: 0,
+        }
+        existing.tasksTotal += count
+        if (done) existing.tasksDone += count
+        else existing.tasksOpen += count
+        perAgent.set(r.agentId, existing)
+      }
+      const fleet = [...perAgent.values()]
+        .sort((x, y) => y.tasksDone - x.tasksDone || y.tasksTotal - x.tasksTotal)
+      return NextResponse.json({
+        success: true,
+        projectId,
+        agentCount: fleet.length,
+        fleet,
+      })
     }
 
     const rows = await prisma.task.groupBy({
