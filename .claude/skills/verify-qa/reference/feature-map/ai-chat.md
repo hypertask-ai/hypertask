@@ -53,7 +53,7 @@
 - `chat-prompt-lean` The chat system prompt drops repeated instructions and names the tools this turn can call (flag retired; always on).
 - `auto-model` Auto is the default model and each AI job picks inside the models that team has enabled.
 - `grok-gemini4-models` With `htpr-7939-grok-gemini4-models` on, the pickers list Grok 4.7 and Gemini 4 Argon. Off hides them and saved or requested choices use the plan default.
-- `ai-chip-events` With `htpr-7978-ai-chip-events` on, suggestion chips log shown, clicked, ignored and the next typed text, with the board and chip type. The screen does not change.
+- `ai-chip-events` Suggestion chips log shown, clicked, ignored and the next typed text, with the board and chip type. The recorder mounts in `src/app/layout.tsx`, the endpoint is `src/app/api/ai/chip-events/route.ts`, and the screen does not change (flag retired; always on).
 - `chat-cleanup` The floating and sidebar composer puts the microphone left of a word Send and shows a Dictation pill, with no sparkle or purple.
 - `full-screen-chat-cleanup` `/chat` uses a title-only header, the microphone left of a text Send button, a plain placeholder, 4px corners and tighter list rows.
 - `ai-chat-one-composer` Full-screen, sidebar and floating chat share one text box. The plus menu and microphone sit inside it with Send. The board picker and model picker sit below (flag retired; always on).
@@ -270,7 +270,7 @@ With `htpr-7939-grok-gemini4-models` on, open the model picker and the Settings 
 
 ### Chip event log
 
-With `htpr-7978-ai-chip-events` on, open a new chat so suggestion chips show, click one, ignore another, then type your own next message. The screen looks the same. The client records shown, clicked, ignored and next_typed, each with the board and the chip type, through `src/lib/ai/chipEvents.ts`. Off records none of those events.
+Open a new chat so suggestion chips show, click one, ignore another, then type your own next message. The screen looks the same. The client records shown, clicked, ignored and next_typed, each with the board and the chip type, through `src/lib/ai/chipEvents.ts`. Chip reads live in `src/components/AI_CHAT/WelcomeScreen.tsx`, `src/components/AI_CHAT/MessageList.tsx` and `src/hooks/MultiPages/AIChat/useAiChat.ts` (flag retired; always on).
 
 ### Sidebar and floating composer
 
