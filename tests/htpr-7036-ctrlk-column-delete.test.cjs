@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
 const { load } = require("./task-route-loader.cjs");
+const { loadSource } = require("./helpers/loadModule.cjs");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 const columnFile = "src/components/Modals/commands/manageColumn.tsx";
@@ -18,9 +19,6 @@ function visit(node) {
 }
 visit(tree);
 assert.equal(declarations.length, 3);
-const clientCode = ts.transpileModule(declarations.join("\n"), {
-  compilerOptions: { target: ts.ScriptTarget.ES2022 },
-}).outputText;
 
 function fixture({ enabled = true, last = false, empty = false, denied = false, noAuth = false } = {}) {
   const sections = [
@@ -122,7 +120,7 @@ function fixture({ enabled = true, last = false, empty = false, denied = false, 
       queryClient: { getQueryData: () => undefined, setQueryData() {}, refetchQueries: async (...args) => refetches.push(args), invalidateQueries: async () => {} },
       console: { log() {} }, notifyError() {},
     };
-    return new Function(...Object.keys(bindings), `${clientCode}\nreturn handleSectionUpdateVis;`)(...Object.values(bindings));
+    return loadSource(`${declarations.join("\n")}\nmodule.exports = handleSectionUpdateVis;`, {}, { globals: bindings });
   };
   const visibleCards = () => tasks.filter((task) => task.status === "Normal" && task.projectId === 15
     && sections.some((section) => !section.deleted && section.id === task.sectionId));

@@ -2,44 +2,31 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { createRequire } = require("node:module");
-const ts = require("typescript");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const hotToast = require("react-hot-toast");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 
 const rootDir = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(rootDir, file), "utf8");
 const mobileContext = React.createContext(false);
 const mobileTarget = read("src/lib/configs/general.config.ts").match(/export const MOBILE_TARGET =\s*"([^"]+)"/)[1];
-function load(relativePath, stubs = {}, source = read(relativePath)) {
-  const filename = path.join(rootDir, relativePath);
-  const compiled = ts.transpileModule(source, {
-    fileName: filename,
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("require", "module", "exports", compiled)(
-    (key) => stubs[key] ?? createRequire(filename)(key), loaded, loaded.exports,
-  );
-  return loaded.exports;
-}
-const undo = load("src/components/undoToast/index.tsx", {
+const undo = loadModule("src/components/undoToast/index.tsx", {
   "@/lib/contexts/mobileContext": { MobileViewContext: mobileContext },
   "@/lib/configs/general.config": { MOBILE_TARGET: mobileTarget },
   "@/lib/toastIdsToDismiss": { toastIdsToDismiss: () => ({ toasts: [], undoToasts: [] }) },
   "@/lib/constants/appShellRail": { APP_SHELL_RAIL_OFFSET: "calc(var(--app-shell-rail-w, 48px) + 8px)" },
 });
-const { useMobileToastAutoDismiss } = load("src/components/undoToast/useMobileToastAutoDismiss.ts");
+const { useMobileToastAutoDismiss } = loadModule("src/components/undoToast/useMobileToastAutoDismiss.ts");
 const globalSource = read("src/components/ProviderGlobal/GloablProviders.tsx");
 const toasterMarkup = globalSource.slice(globalSource.indexOf("      <Toaster"), globalSource.indexOf("      {showGlobalCreateHTCTask.show && ("));
-const { Toasts } = load("src/components/ProviderGlobal/GloablProviders.tsx", {
+const { Toasts } = loadSource(`import { Toaster } from "react-hot-toast";
+import { SingleUndoToaster } from "@/components/undoToast";
+export function Toasts({mbl, appShellRailOn}) { return <>${toasterMarkup}</>; }`, {
   "react-hot-toast": hotToast,
   "@/components/undoToast": undo,
-}, `import { Toaster } from "react-hot-toast";
-import { SingleUndoToaster } from "@/components/undoToast";
-export function Toasts({mbl, appShellRailOn}) { return <>${toasterMarkup}</>; }`);
+}, { tsx: true });
 
 async function fixture(t, { mobile = false, rail = true } = {}) {
   const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "https://example.test" });
