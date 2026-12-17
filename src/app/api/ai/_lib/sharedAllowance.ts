@@ -835,9 +835,9 @@ return remaining`}
   let lower = Math.min(MIN_DAILY_OUTPUT_TOKENS, upper);
   const estimate = (maxOutputTokens: number) => estimateReservationMicroUsd({ ...args, maxOutputTokens });
   if (estimate(MIN_DAILY_OUTPUT_TOKENS) > remaining) {
-    if (args.billed) console.info(JSON.stringify({ event: "ai-allowance-billed-decision", ...args.call,
+    if (args.billed) console.info("[ai-allowance] billed decision", { event: "ai-allowance-billed-decision", ...args.call,
       decision: "refuse", scope: source!.key, mode: Array.isArray(dailySnapshot) ? dailySnapshot[3] : source!.mode, billed: Number(Array.isArray(dailySnapshot) ? dailySnapshot[1] : 0),
-      holds: Number(Array.isArray(dailySnapshot) ? dailySnapshot[2] : 0), requested: estimate(MIN_DAILY_OUTPUT_TOKENS), cap: usdToMicroUsd(args.dailyUsd) }));
+      holds: Number(Array.isArray(dailySnapshot) ? dailySnapshot[2] : 0), requested: estimate(MIN_DAILY_OUTPUT_TOKENS), cap: usdToMicroUsd(args.dailyUsd) });
     if (args.observe && Array.isArray(dailySnapshot)) await recordAllowanceRefusal({
       teamId: args.teamId, reason: "day", lane: args.lane, cap: usdToMicroUsd(args.dailyUsd),
       committed: Number(dailySnapshot[1]), liveHolds: Number(dailySnapshot[2]),
@@ -977,9 +977,9 @@ async function reserveSharedAllowance(args: {
     if (retry) throw new Error(`AI allowance unavailable: ${billedDecision.retry}`);
     return reserveSharedAllowance(args, true);
   }
-  if (billedDecision) for (const detail of billedDecision.details) console.info(JSON.stringify({
+  if (billedDecision) for (const detail of billedDecision.details) console.info("[ai-allowance] billed decision", {
     event: "ai-allowance-billed-decision", ...call, decision: accepted ? "allow" : "refuse", ...detail,
-  }));
+  });
   if (!accepted) {
     if (observe && Array.isArray(decision)) await recordAllowanceRefusal({
       teamId: args.teamId, reason: "month", lane: args.lane,
@@ -1441,9 +1441,9 @@ export async function reservePlanAllowance(args: {
     if (retry) throw new Error(`AI allowance unavailable: ${billedDecision.retry}`);
     return reservePlanAllowance({ ...args, billed }, true);
   }
-  if (billedDecision) for (const detail of billedDecision.details) console.info(JSON.stringify({
+  if (billedDecision) for (const detail of billedDecision.details) console.info("[ai-allowance] billed decision", {
     event: "ai-allowance-billed-decision", ...call, decision: accepted === 1 ? "allow" : "refuse", ...detail,
-  }));
+  });
   if (accepted !== 1) {
     const refused = scopes[-accepted - 1];
     if (!refused) throw new Error("Invalid AI allowance reservation response");

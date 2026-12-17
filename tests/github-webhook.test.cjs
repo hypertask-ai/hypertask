@@ -784,7 +784,7 @@ test("merged pull requests reconcile QA and developer agent assignments", async 
         assert.deepEqual(result.existingAssignees, existingAssignees);
         assert.equal(result.response.status, 200);
         assert.equal(result.body.success, true);
-        assert.match(result.warnings.flat().join(" "), /Task 57334.*400.*Agent is not a member of this board/);
+        assert.match(warningText(result), /"taskId":57334.*"status":400.*Agent is not a member of this board/);
       });
 
       for (const status of [400, 403, 404, 409, 500]) {
@@ -796,7 +796,7 @@ test("merged pull requests reconcile QA and developer agent assignments", async 
           assert.equal(result.currentSectionId, 5511);
           assert.equal(result.response.status, 200);
           assert.equal(result.assignmentChanges.length, 1);
-          assert.match(result.warnings.flat().join(" "), new RegExp(`Task 36637.*${status}.*Assignment rejected`));
+          assert.match(warningText(result), new RegExp(`"taskId":36637.*"status":${status}.*Assignment rejected`));
         });
       }
 
@@ -812,7 +812,7 @@ test("merged pull requests reconcile QA and developer agent assignments", async 
           assert.equal(result.response.status, 200);
           assert.equal(result.assignmentChanges.length, 2);
           assert.deepEqual(result.taskEvents, [36637]);
-          assert.match(result.warnings.flat().join(" "), new RegExp(`Task 36637.*${status}.*Removal rejected`));
+          assert.match(warningText(result), new RegExp(`"taskId":36637.*"status":${status}.*Removal rejected`));
         });
       }
 
@@ -831,7 +831,7 @@ test("merged pull requests reconcile QA and developer agent assignments", async 
           });
           assert.equal(result.response.status, 200);
           assert.equal(result.currentSectionId, 5511);
-          assert.match(result.warnings.flat().join(" "), /Task 36637.*exception.*Assignment service unavailable/);
+          assert.match(warningText(result), /status exception.*"taskId":36637.*Assignment service unavailable/);
           assert.deepEqual(result.taskEvents, [36637]);
         });
       }
@@ -842,7 +842,7 @@ test("merged pull requests reconcile QA and developer agent assignments", async 
           assert.equal(result.moves.length, 1);
           assert.equal(result.currentSectionId, 5511);
           assert.equal(result.response.status, 200);
-          assert.match(result.warnings.flat().join(" "), new RegExp(`Task 36637.*exception.*QA ${readFailure} read failed`));
+          assert.match(warningText(result), new RegExp(`status exception.*"taskId":36637.*QA ${readFailure} read failed`));
         });
       }
 
@@ -1164,6 +1164,13 @@ async function runAuthorScenario(payload, mode = "linked", event = "pull_request
   }
 }
 
+function warningText(result) {
+  return result.warnings
+    .flat()
+    .map((part) => typeof part === "string" ? part : JSON.stringify(part))
+    .join(" ");
+}
+
 function assertNoAuthorWrites(result) {
   assert.deepEqual(result.syncCalls, []);
   assert.deepEqual(result.checkCalls, []);
@@ -1180,7 +1187,8 @@ function assertUnauthorizedAuthor(result, authorId = 987654321) {
   });
   assertNoAuthorWrites(result);
   assert.deepEqual(result.logs, [[
-    `[GitHub webhook] Unauthorized PR author: board=15 repo=hypertask-ai/hypertask pr=5952 authorId=${authorId}`,
+    "[GitHub webhook] Unauthorized PR author",
+    { boardId: 15, repo: "hypertask-ai/hypertask", pr: 5952, authorId },
   ]]);
 }
 

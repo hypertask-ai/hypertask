@@ -41,7 +41,7 @@ const accessibleTask = (taskId: number, userId: number, agentId?: string) =>
   });
 
 const serverError = (operation: "load" | "update", error: unknown) => {
-  console.error(`[task-cycle] ${operation} failed`, error);
+  console.error("[task-cycle] cycle operation failed", { operation, error });
   return jsonError(operation === "load" ? "Unable to load cycles" : "Unable to update cycle", 500);
 };
 

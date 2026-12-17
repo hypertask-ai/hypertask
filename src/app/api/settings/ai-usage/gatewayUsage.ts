@@ -550,7 +550,7 @@ export const computePersonalTeamSharePct = async ({
       teamSpendUsd,
     );
   } catch (error) {
-    console.error(`Error loading personal AI usage for team ${teamId}:`, error);
+    console.error("[ai-usage] Error loading personal AI usage", { teamId, error });
     return responseForSpend([], 0);
   }
 };
