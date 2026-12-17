@@ -1,4 +1,4 @@
-import type { ISection } from "@/models/model";
+import type { ISection, IProject, ITask } from "@/models/model";
 import { addDays, endOfDay, endOfWeek, startOfDay, startOfWeek } from "date-fns";
 import {
   addDaysInTimeZone,
@@ -7,9 +7,7 @@ import {
   wallTimeInTimeZone,
 } from "@/lib/myTasksTimeZone";
 import type { IPrioritiesConstants } from "@/lib/constants/constants";
-import { compareMyTasksByDueDate } from "@/lib/myTasksGrouping";
-import { countMyTasksOverdue } from "@/lib/myTasksGrouping";
-import type { IProject, ITask } from "@/models/model";
+import { compareMyTasksByDueDate, countMyTasksOverdue } from "@/lib/myTasksGrouping";
 import {
   hasMigratableFlatFilters,
   migrateFlatFiltersToFilterSettings,

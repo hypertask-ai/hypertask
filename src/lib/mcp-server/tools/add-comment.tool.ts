@@ -2,8 +2,8 @@ import { getMcpExecutionContext } from "@/lib/mcp/operationContext";
 import {
   validateAndSanitizeAddCommentCrudInput,
   getAddCommentCrudBaseSchema,
+  validateAndSanitizeAddCommentInput,
 } from '../validations/comment.validation';
-import { validateAndSanitizeAddCommentInput } from '../validations/comment.validation';
 import { CommentService } from '../lib/services/comment.service';
 import { executeWithService } from '../utils/executeWithService';
 import { TOOL_METADATA } from '../config/tool-metadata';

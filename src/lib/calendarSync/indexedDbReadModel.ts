@@ -1,4 +1,3 @@
-import type { CalendarSyncPayloadV1 } from "./contract";
 import {
   calendarReadModelKey,
   createCalendarReadModelSnapshot,
@@ -6,6 +5,7 @@ import {
   materializeCalendarReadModelSnapshot,
   shouldReplaceCalendarReadModelSnapshot,
   type CalendarReadModelSnapshotV1,
+  type CalendarSyncPayloadV1,
 } from "./contract";
 import type { CalendarVisibleRange } from "./range";
 import { createSerializedLatestWriteQueue } from "./writeQueue";

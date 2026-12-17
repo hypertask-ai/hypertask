@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { hasUnpairedUtf16Surrogate } from '../../mcp/attachments/filename';
-import { isAllowedMime, normalizeMime } from '../../mcp/attachments/constants';
-import { MCP_ATTACHMENT_MAX_INLINE_BYTES } from '../../mcp/attachments/constants';
+import { isAllowedMime, normalizeMime, MCP_ATTACHMENT_MAX_INLINE_BYTES } from '../../mcp/attachments/constants';
 import { bufferMatchesDeclaredMime } from '../../mcp/attachments/magicBytes';
 import {
   assertNoDuplicateValidatedFiles,

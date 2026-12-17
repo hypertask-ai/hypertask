@@ -8,8 +8,7 @@ import type {
   ListSectionsResponse,
   CreateSectionResponse,
 } from './project.service';
-import type { ListTasksResponse } from './task.service';
-import type { TaskListItem } from './task.service';
+import type { ListTasksResponse, TaskListItem } from './task.service';
 import { buildPaginationMetadata } from '../../utils/pagination';
 import { appendListQueryParams } from '@/lib/mcp/listQuery';
 

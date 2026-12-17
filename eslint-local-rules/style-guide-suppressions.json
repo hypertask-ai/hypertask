@@ -2332,87 +2332,12 @@
       "count": 2
     }
   },
-  "src/lib/ai/chatStream/modelReply.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/lib/ai/chatStream/modelTurn.ts": {
-    "import/no-duplicates": {
-      "count": 3
-    }
-  },
-  "src/lib/ai/chatStream/title.ts": {
-    "import/no-duplicates": {
-      "count": 4
-    }
-  },
-  "src/lib/ai/labelClassifier.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/lib/ai/tools/createTask.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/lib/api/task-writes/create-global.ts": {
-    "import/no-duplicates": {
-      "count": 3
-    }
-  },
-  "src/lib/api/typedClient.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
   "src/lib/auth/devicePairing.ts": {
     "import/no-duplicates": {
       "count": 2
     }
   },
-  "src/lib/calendarSync/indexedDbReadModel.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
   "src/lib/contexts/TaskDetail/DescriptionProvider.tsx": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/lib/firstScreen/serverBoardDocument.ts": {
-    "import/no-duplicates": {
-      "count": 4
-    }
-  },
-  "src/lib/mcp-server/lib/services/section.service.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/lib/mcp-server/lib/services/view.service.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/lib/mcp-server/stateless-http.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/lib/mcp-server/tools/add-comment.tool.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/lib/mcp-server/validations/attachment.validation.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/lib/mcp-server/validations/view.validation.ts": {
     "import/no-duplicates": {
       "count": 2
     }
@@ -2448,16 +2373,6 @@
     }
   },
   "src/lib/mcp/operations/view/[viewId]/operation.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/lib/myTasksFiltering.ts": {
-    "import/no-duplicates": {
-      "count": 4
-    }
-  },
-  "src/lib/search/rankedWhere.ts": {
     "import/no-duplicates": {
       "count": 2
     }

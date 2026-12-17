@@ -1,5 +1,4 @@
-import type { SortingMode } from "@prisma/client";
-import type { SubtaskSetting } from "@prisma/client";
+import type { SortingMode, SubtaskSetting } from "@prisma/client";
 import type { IApiClient } from "../../types/index";
 import { logger } from "../../utils/logger";
 import { generateCorrelationId } from "../../utils/correlation";

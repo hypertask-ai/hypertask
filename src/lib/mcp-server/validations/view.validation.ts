@@ -1,7 +1,6 @@
 
 import { z } from 'zod';
-import { SORTING_MODES } from '@/models/Views/model';
-import { SUBTASK_SETTINGS } from '@/models/Views/model';
+import { SORTING_MODES, SUBTASK_SETTINGS } from '@/models/Views/model';
 import { getConfig } from '../config/index';
 import {
   createTaskIdentificationArraySchema,
