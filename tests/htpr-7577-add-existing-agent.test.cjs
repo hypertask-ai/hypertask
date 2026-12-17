@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
 const { stubFlags } = require("./helpers/flags.cjs")
+const { stubModule, reloadModule } = require("./helpers/loadModule.cjs")
 
 function controllerHarness({ owner = false, member = true, ownsAgent = true, revoked = false, agentTeamId = "team-a" } = {}) {
   const created = [];
@@ -244,7 +245,6 @@ async function withPicker({ agents, addError } = {}, run) {
   const { JSDOM } = require("jsdom");
   const { createJiti } = require("jiti");
   const root = path.resolve(__dirname, "..");
-  const cached = new Map(Object.entries(require.cache));
   const names = ["React", "window", "document", "HTMLElement", "IS_REACT_ACT_ENVIRONMENT"];
   const previous = new Map(names.map((name) => [name, Object.getOwnPropertyDescriptor(global, name)]));
   const calls = [];
@@ -255,10 +255,8 @@ async function withPicker({ agents, addError } = {}, run) {
   let closes = 0;
   let reactRoot;
   let dom;
-  const stub = (file, exports) => {
-    const filename = file.startsWith("src/") ? path.join(root, file) : require.resolve(file);
-    require.cache[filename] = { id: filename, filename, loaded: true, exports };
-  };
+  const stub = (file, exports) =>
+    stubModule({ after() {} }, file.startsWith("src/") ? file : require.resolve(file), exports);
   try {
     dom = new JSDOM('<div id="root"></div>', { url: "https://app.hypertask.ai/settings/board/agents" });
     dom.window.HTMLElement.prototype.scrollIntoView = () => undefined;
@@ -267,7 +265,7 @@ async function withPicker({ agents, addError } = {}, run) {
       Object.defineProperty(global, name, { configurable: true, writable: true, value });
     }
     stub("src/lib/state.tsx", { useRecoilValue: () => ({ id: 42 }) });
-    stub("src/hooks/useFlag.ts", { useFlag: () => false });
+    stub("src/hooks/useFlag.tsx", { useFlag: () => false });
     stub("src/store/index.ts", { currentUserAtom: {} });
     stub("src/hooks/MultiPages/useAgents.ts", {
       boardAgentsQueryKey: (id) => ["boardAgents", id],
@@ -302,7 +300,7 @@ async function withPicker({ agents, addError } = {}, run) {
       HintKey: ({ children }) => React.createElement("kbd", null, children),
     });
     const filename = path.join(root, "src/components/Modals/Settings/AddExistingAgentPicker.tsx");
-    delete require.cache[filename];
+    reloadModule("src/components/Modals/Settings/AddExistingAgentPicker.tsx");
     const jiti = createJiti(__filename, { interopDefault: true, jsx: true, fsCache: false, alias: { "@": path.join(root, "src") } });
     const Picker = jiti(filename).default;
     const container = document.getElementById("root");
@@ -326,10 +324,6 @@ async function withPicker({ agents, addError } = {}, run) {
       if (reactRoot) await React.act(async () => reactRoot.unmount());
     } finally {
       dom?.window.close();
-      for (const filename of Object.keys(require.cache)) {
-        if (!cached.has(filename)) delete require.cache[filename];
-      }
-      for (const [filename, value] of cached) require.cache[filename] = value;
       for (const [name, descriptor] of previous) {
         if (descriptor === undefined) delete global[name];
         else Object.defineProperty(global, name, descriptor);

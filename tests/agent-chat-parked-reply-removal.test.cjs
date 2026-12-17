@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const fs = require("node:fs");
 const { createJiti } = require("jiti");
+const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
 
 process.env.NEXT_PUBLIC_BASEURL = "https://app.hypertask.ai";
 
@@ -14,8 +15,7 @@ const jiti = require("jiti")(
 const model = jiti(path.join(root, "src/lib/agentRuns/model.ts"));
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubCached({ after() {} }, relativePath, exports);
 }
 
 let db = null;
@@ -109,7 +109,7 @@ function loadMessageRoute({
     root,
     "src/app/api/agent-chat/[sessionId]/messages/route.ts",
   );
-  delete require.cache[routePath];
+  reloadModule(routePath);
   const route = createJiti(
     path.join(root, `tests/agent-chat-parked-reply-route-${++routeLoad}.cjs`),
     { alias: { "@": path.join(root, "src") }, interopDefault: true },
@@ -256,7 +256,7 @@ function loadTranscriptRoute() {
     root,
     "src/app/api/mcp/chat/sessions/[sessionId]/messages/route.ts",
   );
-  delete require.cache[routePath];
+  reloadModule(routePath);
   const route = createJiti(
     path.join(root, `tests/agent-chat-parked-reply-mcp-${++routeLoad}.cjs`),
     { alias: { "@": path.join(root, "src") }, interopDefault: true },
@@ -361,7 +361,7 @@ function loadHistoryRoute({
   });
 
   const routePath = path.join(root, "src/app/api/agent-chat/[sessionId]/route.ts");
-  delete require.cache[routePath];
+  reloadModule(routePath);
   const route = createJiti(
     path.join(root, `tests/agent-chat-parked-reply-get-${++routeLoad}.cjs`),
     { alias: { "@": path.join(root, "src") }, interopDefault: true },

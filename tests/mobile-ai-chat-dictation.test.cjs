@@ -5,6 +5,7 @@ const React = require("react");
 const { act } = React;
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
+const { stubModule: stubCached } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const jiti = require("jiti")(
@@ -21,20 +22,13 @@ const { mobileMicPresentation } = jiti(
     "src/components/RTE/Components/mobileAudioButtonPresentation.ts",
   ),
 );
-const originalCache = new Map(Object.entries(require.cache));
 const TestChatContext = React.createContext(undefined);
 let pathname = "/project";
 
-const stubModule = (filename, exports) => {
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-};
+const stubModule = (filename, exports) =>
+  stubCached({ after() {} }, filename, exports);
 const stubSourceModule = (relativePath, exports) =>
-  stubModule(path.join(root, relativePath), exports);
+  stubModule(relativePath, exports);
 
 const stubEditor = {
   isEmpty: false,
@@ -156,13 +150,6 @@ stubSourceModule("src/components/RTE/Components/AudioButton.tsx", {
 const { AI_Tiptap_Container } = jiti(
   path.join(root, "src/components/AI_CHAT/AI_Tiptap_Container.tsx"),
 );
-
-for (const filename of Object.keys(require.cache)) {
-  if (!originalCache.has(filename)) delete require.cache[filename];
-}
-for (const [filename, cachedModule] of originalCache) {
-  require.cache[filename] = cachedModule;
-}
 
 const chatContextValue = (isRecording, isEmpty = true, overrides = {}) => ({
   tiptapKeydown: () => {},

@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { matches } = require("./helpers/htpr-7166-fixture.cjs");
+const { stubModule, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 let loadId = 0;
@@ -43,25 +44,12 @@ const legacyView = {
   },
 };
 
-const stubModule = (relativePath, exports) => {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-};
-
 const loadRoute = (relativePath, stubs) => {
-  delete require.cache[path.join(root, relativePath)];
-  delete require.cache[path.join(root, "src/lib/api/project-writes/views/delete-rename-view.ts")];
-  delete require.cache[path.join(
-    root,
-    "src/utils/controllers/projects/views/boardFilterWriteLock.ts",
-  )];
+  reloadModule(relativePath);
+  reloadModule("src/lib/api/project-writes/views/delete-rename-view.ts");
+  reloadModule("src/utils/controllers/projects/views/boardFilterWriteLock.ts");
   for (const [stubPath, exports] of Object.entries(stubs)) {
-    stubModule(stubPath, exports);
+    stubModule({ after() {} }, stubPath, exports);
   }
 
   const jiti = require("jiti")(
