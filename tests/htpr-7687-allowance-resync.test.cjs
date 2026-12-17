@@ -19,9 +19,7 @@ function stubModule(relativePath, exports) {
 
 let client;
 stubModule("src/lib/redis.ts", { getRedis: async () => client });
-stubModule("src/lib/flags.ts", stubFlags({
-  "htpr-7692-billed-cost": false,
-}));
+stubModule("src/lib/flags.ts", stubFlags({}));
 
 const jiti = require("jiti")(path.join(root, "tests/htpr-7687-allowance-resync.cjs"), {
   interopDefault: true,

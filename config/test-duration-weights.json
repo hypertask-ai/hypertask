@@ -893,7 +893,6 @@
   "tests/htpr-7690-inbox-hydration-floor.test.cjs": 1,
   "tests/htpr-7691-idempotent-archive.test.cjs": 1578,
   "tests/htpr-7692-allowance-drift.test.cjs": 336,
-  "tests/htpr-7692-billed-cost.test.cjs": 412,
   "tests/htpr-7693-bulk-scope-confirmation.test.cjs": 129,
   "tests/htpr-7695-column-reveal-ahead.test.cjs": 1,
   "tests/htpr-7696-description-box-chain.test.cjs": 168,

@@ -75,8 +75,10 @@ Sources: `src/lib/ai/dailyAiSpend.ts`,
 
 The paid allowance drift checker and background billed-snapshot refresh are
 removed by YPER4-873. The old allowance-drift endpoint and
-five-minute schedule no longer exist. Do not turn on either existing
-HTPR-7692 switch for verification.
+five-minute schedule no longer exist. `htpr-7692-allowance-drift-check` and
+`htpr-7692-billed-cost` are retired, and `billedCostEnabled` in
+`src/app/api/ai/_lib/billedAllowance.ts` always returns false. Do not turn on
+either switch for verification.
 
 The hourly `/api/cron/ai-spend` endpoint requires the existing cron authority.
 It sums today's and yesterday's non-BYOK, nonnegative saved `AiUsage.costUsd` records in UTC.
