@@ -3,7 +3,13 @@ import { warnIfAllowanceRefused } from "@/app/api/ai/_lib/allowanceRefusal";
 import { taskWriterSkillsSchema, MAX_SKILL_INPUT_LENGTH } from "@/lib/ai/taskWriterSkills";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { withAgentScopeRequest } from "@/lib/auth/agentScope";
-import { resolveAiModel as resolveLegacyAiModel , configureAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
+import {
+  resolveAiModel as resolveLegacyAiModel,
+  configureAiModelUsage,
+  providerOptionsForAiModel,
+  aiUsageProviderForCredential,
+  type AiGatewayTags,
+} from "@/app/api/ai/_lib/modelProvider";
 import { getAiDefaultModelContext, resolveAutomaticAiModel , getTeamGatewayApiKey } from "@/app/api/ai/_lib/byokKeys";
 import { reportError } from "@/lib/errors/reportError";
 import { cachedInstructionsForUser } from "@/app/api/ai/_lib/promptCache";
@@ -13,11 +19,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { getCurrentUserFromCookies } from "@/app/api/ai/_lib/editorAi";
-import {
-  providerOptionsForAiModel,
-  aiUsageProviderForCredential,
-  type AiGatewayTags,
-} from "@/app/api/ai/_lib/modelProvider";
 import {
   convertHtmlToText,
   isSessionNoise,

@@ -1,17 +1,20 @@
 import { createHash } from "node:crypto";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import { warnIfAllowanceRefused } from "@/app/api/ai/_lib/allowanceRefusal";
-import { resolveAiModel as resolveLegacyAiModel } from "@/app/api/ai/_lib/modelProvider";
-import { getAiDefaultModelContext, resolveAutomaticAiModel } from "@/app/api/ai/_lib/byokKeys";
-import { configureAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
-import { renderPrompt } from "@/lib/ai/prompts/registry";
-import { generateText } from "ai";
-
-import { getTeamGatewayApiKey } from "@/app/api/ai/_lib/byokKeys";
 import {
+  resolveAiModel as resolveLegacyAiModel,
+  configureAiModelUsage,
   providerOptionsForAiModel,
   aiUsageProviderForCredential,
 } from "@/app/api/ai/_lib/modelProvider";
+import {
+  getAiDefaultModelContext,
+  resolveAutomaticAiModel,
+  getTeamGatewayApiKey,
+} from "@/app/api/ai/_lib/byokKeys";
+import { renderPrompt } from "@/lib/ai/prompts/registry";
+import { generateText } from "ai";
+
 import { convertHtmlToText } from "@/app/api/ai/_lib/taskContent";
 import { resolveSystemModel } from "@/app/api/ai/_lib/systemModelLadder";
 import prisma from "@/lib/prisma";

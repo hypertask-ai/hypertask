@@ -1,5 +1,11 @@
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
-import { resolveAiModel as resolveLegacyAiModel , configureAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
+import {
+  resolveAiModel as resolveLegacyAiModel,
+  configureAiModelUsage,
+  providerOptionsForAiModel,
+  aiUsageProviderForCredential,
+  type AiGatewayTags,
+} from "@/app/api/ai/_lib/modelProvider";
 import { getAiDefaultModelContext, resolveAutomaticAiModel , getTeamGatewayApiKey } from "@/app/api/ai/_lib/byokKeys";
 import { renderPrompt } from "@/lib/ai/prompts/registry";
 import { generateText, NoObjectGeneratedError, Output } from "ai";
@@ -18,11 +24,6 @@ import {
   redactSharedPrivateWaitingActivities,
   scrubStoredTaskSummary,
 } from "@/lib/tasks/redactWaitingActivities";
-import {
-  providerOptionsForAiModel,
-  aiUsageProviderForCredential,
-  type AiGatewayTags,
-} from "@/app/api/ai/_lib/modelProvider";
 import {
   resolveSystemModel,
   type SystemModel,

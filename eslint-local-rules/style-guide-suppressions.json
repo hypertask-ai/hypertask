@@ -121,57 +121,7 @@
       "count": 4
     }
   },
-  "src/app/api/ai/_lib/boardMemory.ts": {
-    "import/no-duplicates": {
-      "count": 4
-    }
-  },
-  "src/app/api/ai/_lib/commentSummaries.ts": {
-    "import/no-duplicates": {
-      "count": 5
-    }
-  },
-  "src/app/api/ai/_lib/customInstructions.ts": {
-    "import/no-duplicates": {
-      "count": 4
-    }
-  },
-  "src/app/api/ai/_lib/editorAi.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/app/api/ai/_lib/taskSummaries.ts": {
-    "import/no-duplicates": {
-      "count": 4
-    }
-  },
-  "src/app/api/ai/_lib/taskWriterRun.ts": {
-    "import/no-duplicates": {
-      "count": 7
-    }
-  },
-  "src/app/api/ai/hyper-mentioned/route.ts": {
-    "import/no-duplicates": {
-      "count": 4
-    }
-  },
-  "src/app/api/ai/task-questions/route.ts": {
-    "import/no-duplicates": {
-      "count": 4
-    }
-  },
   "src/app/api/auth/instant-signup/route.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/app/api/cron/native-agent-heartbeat/route.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/app/api/ops/funnel-probe-inbox/route.ts": {
     "import/no-duplicates": {
       "count": 2
     }
@@ -2375,41 +2325,6 @@
   "src/components/undoToast/index.tsx": {
     "hypertask-style/no-raw-tailwind-colors": {
       "count": 2
-    }
-  },
-  "src/hooks/Homepage/useHandleKeyDownOperations.ts": {
-    "import/no-duplicates": {
-      "count": 5
-    }
-  },
-  "src/hooks/MultiPages/AIChat/useAiChat.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/hooks/MultiPages/AIChat/useAiTiptap.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/hooks/MultiPages/HTC/useDarkMode.tsx": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/hooks/MultiPages/Tasks/useCreateTaskModalStates.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/hooks/MultiPages/useFunnelCookies.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/hooks/MultiPages/useUpdateTaskInBoards.tsx": {
-    "import/no-duplicates": {
-      "count": 3
     }
   },
   "src/lib/agentWebhooks/outbox.ts": {
