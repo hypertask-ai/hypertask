@@ -44,6 +44,7 @@ import { withActivityMetadata } from '@/lib/mcp/comments/activityMetadata'
 import { hasVisibleContent } from '@/lib/mcp/comments/contentPresence'
 import type { TaskAgentLogEntry } from '@/lib/agentRuns/taskAgentLog'
 import { requireRole } from '@/lib/mcp/agents/scopes'
+import { RefusalError, ServerError } from '@/lib/api/refusal'
 
 import { buildMcpTaskUrl } from '@/lib/mcp/boards/links'
 import {
@@ -172,9 +173,13 @@ export type AddCommentResponse = {
 
 type AgentLogEntry = { principal: AgentLogPrincipal; text: string }
 
-class AgentLogUnavailableError extends Error {}
+class AgentLogUnavailableError extends ServerError {}
 
-class AgentLogBoardMemberError extends Error {}
+class AgentLogBoardMemberError extends RefusalError {
+  constructor(message: string) {
+    super({ status: 403, reason: 'forbidden', message })
+  }
+}
 
 const COMMENT_LIST_FIELDS = [
   'id',
@@ -488,7 +493,6 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     const identifierResponse = taskIdentifierErrorResponse(error)
     if (identifierResponse) return identifierResponse
-    console.error('Error getting comments:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       {
@@ -1199,7 +1203,6 @@ export async function POST(request: NextRequest) {
         { status: 409 }
       )
     }
-    console.error('Error adding comment:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       {

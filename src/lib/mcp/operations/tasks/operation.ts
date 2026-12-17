@@ -195,7 +195,6 @@ function parseNonNegativeIntegerParam(searchParams: URLSearchParams, name: strin
 
 export async function GET(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
-  let userObj: {id: number, email: string} | null = null
   try {
     const rateLimited = await checkMcpRateLimit(request)
     if (rateLimited) return rateLimited
@@ -204,7 +203,6 @@ export async function GET(request: NextRequest) {
       return await mcpUnauthorizedResponse(request)
     }
     const user = ctx.user;
-    userObj = user
     const searchParams = request.nextUrl.searchParams
     const query = Object.fromEntries(searchParams)
     console.log('[MCP] tasks', {
@@ -921,11 +919,6 @@ export async function GET(request: NextRequest) {
     const identifierResponse = taskIdentifierErrorResponse(error)
     if (identifierResponse) return identifierResponse
     reportMcpOperationCrash(request, error)
-    console.error('[MCP] tasks', {
-      user: userObj,
-      error,
-      message: error instanceof Error ? error.message : String(error),
-    })
     return NextResponse.json(
       {
         success: false,
