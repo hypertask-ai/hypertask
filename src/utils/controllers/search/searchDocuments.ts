@@ -65,8 +65,8 @@ export async function searchDocuments(
     const primaryWhere = { ...where, id: { in: rankedIds.slice(0, 50) } };
     const fallbackArgs = { where, orderBy: [{ updatedAt: 'desc' as const }, { id: 'asc' as const }], take: 50 };
     const [primary, fallback]: [SearchRow[], SearchRow[]] = await Promise.all([
-      rankedIds.length ? prisma.task.findMany({ where: primaryWhere, select }) : Promise.resolve([]),
-      !parsed.text && !commentMode ? prisma.task.findMany({ ...fallbackArgs, select }) : Promise.resolve([]),
+      rankedIds.length ? prisma.task.findMany({ where: primaryWhere, select, relationLoadStrategy: "join" }) : Promise.resolve([]),
+      !parsed.text && !commentMode ? prisma.task.findMany({ ...fallbackArgs, select, relationLoadStrategy: "join" }) : Promise.resolve([]),
     ]);
     const rankedPrimary = primary.toSorted((a, b) => rankedIds.indexOf(a.id) - rankedIds.indexOf(b.id));
     const ranked = [...rankedPrimary, ...fallback].map((row) => {

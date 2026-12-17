@@ -47,7 +47,7 @@ for (const [label, parsed, query] of [
   });
 }
 
-test("searchDocuments runs primary and fallback findMany in parallel without join", async () => {
+test("searchDocuments runs primary and fallback findMany in parallel with join", async () => {
   const started = [], calls = [], primary = deferred(), fallback = deferred();
   const row = { ...taskRow(), description_: { content: "text" }, status: "Normal", userId: 6, user: { displayName: "Person", email: "person@test" }, assignees: [], taskLabels: [] };
   const { searchDocuments } = load("src/utils/controllers/search/searchDocuments.ts", {
@@ -64,7 +64,7 @@ test("searchDocuments runs primary and fallback findMany in parallel without joi
   });
   const pending = searchDocuments(6, "assignee:me", [15], "Normal");
   await waitFor(() => started.length, 2);
-  assert.deepEqual([...started].sort(), ["fallback", "primary"]); assert.ok(calls.every((call) => !Object.hasOwn(call, "relationLoadStrategy")));
+  assert.deepEqual([...started].sort(), ["fallback", "primary"]); assert.ok(calls.every((call) => call.relationLoadStrategy === "join"));
   primary.resolve([row]); fallback.resolve([]);
   const result = await pending;
   assert.equal(result.status, 200);

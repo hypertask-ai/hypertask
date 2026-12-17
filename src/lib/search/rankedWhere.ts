@@ -5,6 +5,28 @@ import { searchComments, searchTasks } from '@/utils/controllers/turbopuffer/tur
 import { commentHasPhrases, commenterWhere, resultKinds, searchFilterWhere } from './filters'
 import type { ParsedSearch } from './operators'
 
+function hasSoleKey(value: unknown, key: string): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && Object.keys(value).length === 1 && key in value
+}
+
+function isPositiveCommentsSome(value: unknown) {
+  if (!hasSoleKey(value, 'comments')) return false
+  const comments = value.comments
+  return typeof comments === 'object' && comments !== null && Object.keys(comments).length === 1 && 'some' in comments
+}
+
+function stripPositiveCommentWhere(where: Prisma.TaskWhereInput): Prisma.TaskWhereInput {
+  if (!Array.isArray(where.AND)) return where
+  return {
+    ...where,
+    AND: where.AND.filter((entry) => {
+      if (!hasSoleKey(entry, 'OR')) return true
+      const or = entry.OR
+      return !(Array.isArray(or) && or.length > 0 && or.every(isPositiveCommentsSome))
+    }),
+  }
+}
+
 export async function rankedSearchWhere(
   parsed: ParsedSearch,
   projectIds: number[],
@@ -25,9 +47,12 @@ export async function rankedSearchWhere(
   const commenters = parsed.filters.commenter?.filter(({ negated }) => !negated) ?? []
   const commentMode = allowComments && (commenters.length > 0 || (commentOnly && !parsed.text))
   if (commentMode) {
+    const words = parsed.text.trim() ? parsed.text.trim().split(/\s+/) : []
+    const hasLikeMeta = [...words, ...phrases.map(({ value }) => value)].some((part) => /[%_\\]/.test(part))
     const matching = commenterWhere(commenters, parsed.text, phrases)
     const effectiveWhere: Prisma.TaskWhereInput = { ...where, AND: [...((where.AND ?? []) as Prisma.TaskWhereInput[]), { comments: { some: matching } }] }
     const taskWhere: Prisma.TaskWhereInput = { AND: [effectiveWhere, extraWhere] }
+    const commentTaskWhere: Prisma.TaskWhereInput = { AND: [stripPositiveCommentWhere(where), extraWhere] }
     let cursorValid = true
     let page: { taskId: number }[]
     if (taskOrderBy) {
@@ -37,7 +62,7 @@ export async function rankedSearchWhere(
       })).map(({ id }) => ({ taskId: id }))
     } else {
       const anchor = cursorId ? await prisma.comment.findFirst({
-        where: { ...matching, taskId: cursorId, task: taskWhere },
+        where: { ...matching, taskId: cursorId, task: commentTaskWhere },
         select: { createdAt: true }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       }) : null
       cursorValid = !cursorId || Boolean(anchor)
@@ -46,17 +71,76 @@ export async function rankedSearchWhere(
         { createdAt: { _max: { equals: anchor.createdAt } }, taskId: { lt: cursorId } },
       ] } : undefined
       const groups = cursorValid ? await prisma.comment.groupBy({
-        by: ['taskId'], where: { ...matching, task: taskWhere },
+        by: ['taskId'], where: { ...matching, task: commentTaskWhere },
         _max: { createdAt: true }, having,
         orderBy: [{ _max: { createdAt: 'desc' } }, { taskId: 'desc' }], take: limit,
       }) : []
       page = groups
     }
-    const comments = await Promise.all(page.map(({ taskId }) => prisma.comment.findFirst({
-      where: { ...matching, taskId, task: taskWhere },
-      select: { id: true, taskId: true, commentText: true, text: true, createdAt: true, creator: { select: { displayName: true, email: true } } },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    })))
+    const comments = page.length > 0 && typeof prisma.$queryRaw === 'function' && !hasLikeMeta
+      ? await (async () => {
+          const conditions: Prisma.Sql[] = [
+            Prisma.sql`c."taskId" = p.task_id`,
+            Prisma.sql`c."activity" IS NULL`,
+          ]
+          if (commenters.length > 0) {
+            const branches = commenters.map(({ value, userIds }) => {
+              const name = value.replace(/^@/, '').trim()
+              const id = /^\d+$/.test(name) && Number.isSafeInteger(Number(name)) && Number(name) > 0 ? Number(name) : null
+              if (id !== null) return Prisma.sql`c."creatorId" = ${id}`
+              if (userIds !== undefined) return userIds.length > 0 ? Prisma.sql`c."creatorId" = ANY(${userIds}::int[])` : Prisma.sql`FALSE`
+              return Prisma.sql`(LOWER(u."displayName") = LOWER(${name}) OR LOWER(u.email) = LOWER(${name}))`
+            })
+            conditions.push(Prisma.sql`(${Prisma.join(branches, ' OR ')})`)
+          }
+          for (const word of words) {
+            const pat = `%${word}%`
+            conditions.push(Prisma.sql`(c."commentText" ILIKE ${pat} OR c.text ILIKE ${pat})`)
+          }
+          for (const { value, negated } of phrases) {
+            const pat = `%${value}%`
+            conditions.push(negated
+              ? Prisma.sql`NOT (COALESCE(c."commentText", '') ILIKE ${pat} OR COALESCE(c.text, '') ILIKE ${pat})`
+              : Prisma.sql`(c."commentText" ILIKE ${pat} OR c.text ILIKE ${pat})`)
+          }
+          const pageTaskIds = page.map(({ taskId }) => taskId)
+          const rawRows = await prisma.$queryRaw<{
+            id: number
+            taskId: number
+            commentText: string | null
+            text: string | null
+            createdAt: Date
+            creatorDisplayName: string | null
+            creatorEmail: string | null
+          }[]>(Prisma.sql`
+            SELECT latest.id, latest."taskId", latest."commentText", latest.text, latest."createdAt", latest."creatorDisplayName", latest."creatorEmail"
+            FROM UNNEST(${pageTaskIds}::int[]) WITH ORDINALITY AS p(task_id, ord)
+            CROSS JOIN LATERAL (
+              SELECT c.id, c."taskId", c."commentText", c.text, c."createdAt", u."displayName" AS "creatorDisplayName", u.email AS "creatorEmail"
+              FROM "Comment" c
+              LEFT JOIN "User" u ON u.id = c."creatorId"
+              WHERE ${Prisma.join(conditions, ' AND ')}
+              ORDER BY c."createdAt" DESC, c.id DESC
+              LIMIT 1
+            ) latest
+            ORDER BY p.ord ASC
+          `)
+          return rawRows.map((row) => ({
+            id: row.id,
+            taskId: row.taskId,
+            commentText: row.commentText ?? '',
+            text: row.text ?? '',
+            createdAt: row.createdAt,
+            creator: row.creatorDisplayName != null || row.creatorEmail != null
+              ? { displayName: row.creatorDisplayName, email: row.creatorEmail ?? '' }
+              : null,
+          }))
+        })()
+      : await Promise.all(page.map(({ taskId }) => prisma.comment.findFirst({
+          where: { ...matching, taskId, task: commentTaskWhere },
+          select: { id: true, taskId: true, commentText: true, text: true, createdAt: true, creator: { select: { displayName: true, email: true } } },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        })))
     for (const comment of comments) {
       if (!comment) continue
       rankedIds.push(comment.taskId)
