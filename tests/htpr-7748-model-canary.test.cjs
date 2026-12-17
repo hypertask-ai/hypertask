@@ -5,7 +5,7 @@ const path = require("node:path");
 const { stubModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const stub = (file, exports) => {
-  stubModule({ after() {} }, file, exports);
+  stubModule({ after() {} }, path.join(root, file), exports);
 };
 const TEAM = "qa-owned-team";
 const KEY = "vck_synthetic_canary_internal_credential";
