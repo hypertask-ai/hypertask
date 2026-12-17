@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const path = require('node:path');
+const { stubModule } = require('./helpers/loadModule.cjs');
 require('tsx/cjs');
 const React = require('react');
 const { renderToString } = require('react-dom/server');
@@ -8,7 +8,6 @@ const { QueryClient, QueryClientProvider } = require('@tanstack/react-query');
 const { adoptInboxDocument, excludeInboxDocumentRestore } = require('../src/lib/firstScreen/inboxAdoption.ts');
 const { currentInboxReadModelRevision, observeInboxReadModelRevision, compareInboxReadModelRevisions } = require('../src/lib/inboxSync/revision.ts');
 const { updateInboxOptimistically } = require('../src/lib/inboxSync/optimistic.ts');
-const root = path.resolve(__dirname, '..');
 const now = '2026-10-05T00:00:00.000Z';
 const rows = [{ id: 1, taskId: 1, userId: 985, projectId: 15, type: 'Comment', seen: false, status: 'Normal', createdAt: now,
   task: { id: 1, projectId: 15, title: 'Server row', status: 'Normal' }, project: { id: 15, title: 'Board', name: 'Board' } }];
@@ -68,17 +67,16 @@ test('future-dated persisted rows, drafts, identities and flags cannot replace a
   assert.equal(persisted.clientState.queries.length, keys.length, 'restoration input is untouched');
 });
 
-const mock = (name, exports) => { const id = name.startsWith('src/') ? path.join(root, name) : require.resolve(name); require.cache[id] = { id, filename: id, loaded: true, exports }; };
 let activeSnapshot = snapshot;
-mock('next/navigation', { useSearchParams: () => new URLSearchParams() });
-mock('src/hooks/General/useHydrated.ts', { useHydrated: () => false });
-mock('src/lib/firstScreen/SurfaceContext.tsx', { useFirstScreenSurface: () => activeSnapshot });
-const { useGetNotifications } = require('../src/hooks/Inbox/useGetNotifications.ts');
-function ReadInbox() {
-  const q = useGetNotifications(985);
-  return React.createElement('output', null, q.data.notifications.map(row => row.task.title).join('|'));
-}
-test('the normal query key supplies the very first SSR render despite the legacy hydrating guard', () => {
+test('the normal query key supplies the very first SSR render despite the legacy hydrating guard', (t) => {
+  stubModule(t, 'next/navigation', { useSearchParams: () => new URLSearchParams() });
+  stubModule(t, 'src/hooks/General/useHydrated.ts', { useHydrated: () => false });
+  stubModule(t, 'src/lib/firstScreen/SurfaceContext.tsx', { useFirstScreenSurface: () => activeSnapshot });
+  const { useGetNotifications } = require('../src/hooks/Inbox/useGetNotifications.ts');
+  const ReadInbox = () => {
+    const q = useGetNotifications(985);
+    return React.createElement('output', null, q.data.notifications.map(row => row.task.title).join('|'));
+  };
   const c = client(); try {
     adoptInboxDocument(c, snapshot); activeSnapshot = snapshot;
     assert.equal(renderToString(React.createElement(QueryClientProvider, { client: c }, React.createElement(ReadInbox))), '<output>Server row</output>');

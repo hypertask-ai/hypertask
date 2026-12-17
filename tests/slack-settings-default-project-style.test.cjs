@@ -4,22 +4,12 @@ const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const test = require("node:test");
 const { createJiti } = require("jiti");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
-const stubs = new Map();
 
-function stubModule(filename, exports) {
-  stubs.set(filename, require.cache[filename]);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-}
-
-test("Slack default project select uses the flat settings control style", () => {
-  stubModule(require.resolve("@tanstack/react-query"), {
+test("Slack default project select uses the flat settings control style", (t) => {
+  stubModule(t, "@tanstack/react-query", {
     useQuery: () => ({
       data: {
         install: {
@@ -36,27 +26,30 @@ test("Slack default project select uses the flat settings control style", () => 
       setQueryData: () => {},
     }),
   });
-  stubModule(require.resolve("next/navigation"), {
+  stubModule(t, "next/navigation", {
     useSearchParams: () => new URLSearchParams(),
   });
-  stubModule(path.join(root, "src/components/Modals/Settings/SettingsCard.tsx"), {
+  stubModule(t, "src/components/Modals/Settings/SettingsCard.tsx", {
     default: ({ children }) => React.createElement("div", null, children),
   });
   stubModule(
-    path.join(root, "src/components/Modals/Settings/SettingsBillingRow.tsx"),
+    t,
+    "src/components/Modals/Settings/SettingsBillingRow.tsx",
     {
       BillingActionRow: ({ action }) => React.createElement("div", null, action),
       settingsActionButtonClass: "",
     },
   );
   stubModule(
-    path.join(root, "src/components/Modals/Settings/SettingsSectionShell.tsx"),
+    t,
+    "src/components/Modals/Settings/SettingsSectionShell.tsx",
     {
       default: ({ children }) => React.createElement("section", null, children),
     },
   );
   stubModule(
-    path.join(root, "src/components/Modals/Settings/useSettingsTeam.ts"),
+    t,
+    "src/components/Modals/Settings/useSettingsTeam.ts",
     {
       useSettingsTeam: () => ({
         projects: [{ id: 1, name: "Project", teamId: "team-1" }],
@@ -85,10 +78,6 @@ test("Slack default project select uses the flat settings control style", () => 
     assert.ok(select, "default project select should render for a connected workspace");
     assert.doesNotMatch(select, /\bshadow(?:-|\[)/);
   } finally {
-    for (const [filename, previous] of stubs) {
-      if (previous === undefined) delete require.cache[filename];
-      else require.cache[filename] = previous;
-    }
     if (previousReact === undefined) delete global.React;
     else global.React = previousReact;
   }

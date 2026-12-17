@@ -4,6 +4,7 @@ const React = require("react");
 const { JSDOM } = require("jsdom");
 const test = require("node:test");
 const jitiModule = require("jiti");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const contextPath = path.join(
@@ -15,19 +16,13 @@ const clickOutsidePath = path.join(
   "src/hooks/MultiPages/useClickOutside.ts",
 );
 
-const stubModule = (filename, exports) => {
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-};
-
-test("collapsed summary tooltip escapes the clipped teaser header", async () => {
+test("collapsed summary tooltip escapes the clipped teaser header", async (t) => {
   const previousWindow = global.window;
   const previousDocument = global.document;
   const previousReact = global.React;
   const previousNavigator = global.navigator;
   const previousActEnvironment = global.IS_REACT_ACT_ENVIRONMENT;
   const previousScssLoader = require.extensions[".scss"];
-  const previousContextModule = require.cache[contextPath];
-  const previousClickOutsideModule = require.cache[clickOutsidePath];
   const dom = new JSDOM("<!doctype html><div id='root'></div>", {
     url: "https://app.hypertask.ai/detail/project-15/5706",
   });
@@ -41,13 +36,13 @@ test("collapsed summary tooltip escapes the clipped teaser header", async () => 
     global.navigator = dom.window.navigator;
     global.IS_REACT_ACT_ENVIRONMENT = true;
     require.extensions[".scss"] = () => {};
-    stubModule(contextPath, {
+    stubModule(t, contextPath, {
       useTaskContext: () => ({
         isSummaryExpanded: expanded,
         setIsSummaryExpand: () => {},
       }),
     });
-    stubModule(clickOutsidePath, { default: () => {} });
+    stubModule(t, clickOutsidePath, { default: () => {} });
 
     const jiti = jitiModule.createJiti
       ? jitiModule.createJiti(__filename, {
@@ -113,9 +108,5 @@ test("collapsed summary tooltip escapes the clipped teaser header", async () => 
     else global.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
     if (previousScssLoader === undefined) delete require.extensions[".scss"];
     else require.extensions[".scss"] = previousScssLoader;
-    if (previousContextModule === undefined) delete require.cache[contextPath];
-    else require.cache[contextPath] = previousContextModule;
-    if (previousClickOutsideModule === undefined) delete require.cache[clickOutsidePath];
-    else require.cache[clickOutsidePath] = previousClickOutsideModule;
   }
 });
