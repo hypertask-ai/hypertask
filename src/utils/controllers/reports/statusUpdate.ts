@@ -143,8 +143,9 @@ export async function generateStatusUpdateReport({
 
   const { priorStart, windowStart } = velocityWindow(now, range);
 
-  const [tasks, comments, recentlyMoved] = await Promise.all([
+  const [tasks, comments] = await Promise.all([
     prisma.task.findMany({
+      relationLoadStrategy: "join",
       where: {
         projectId,
         project: getProjectWhere(userId, actingAgentId, teamScope),
@@ -158,6 +159,8 @@ export async function generateStatusUpdateReport({
       },
       select: {
         id: true,
+        ticketNumber: true,
+        title: true,
         createdAt: true,
         updatedAt: true,
         sectionChangedAt: true,
@@ -173,7 +176,9 @@ export async function generateStatusUpdateReport({
       _count: { _all: true },
       _max: { createdAt: true },
     }),
-    prisma.task.findMany({
+  ]);
+
+  const recentMovedQuery = {
       where: {
         projectId,
         project: getProjectWhere(userId, actingAgentId, teamScope),
@@ -184,8 +189,13 @@ export async function generateStatusUpdateReport({
       select: { ticketNumber: true, title: true, section: true, status: true },
       orderBy: { sectionChangedAt: "desc" },
       take: 60,
-    }),
-  ]);
+  };
+
+  const recentlyMoved = tasks
+    .filter((task) => task.sectionChangedAt >= recentMovedQuery.where.sectionChangedAt.gte)
+    .sort((a, b) => b.sectionChangedAt.getTime() - a.sectionChangedAt.getTime())
+    .slice(0, recentMovedQuery.take)
+    .map(({ ticketNumber, title, section, status }) => ({ ticketNumber, title, section, status }));
 
   const taskRows: VelocityTaskRow[] = tasks.map((task) => ({
     id: task.id,

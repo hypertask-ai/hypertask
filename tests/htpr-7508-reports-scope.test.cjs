@@ -138,7 +138,7 @@ for (const area of ["status-update", "velocity"]) {
   test(`${area}: recorded task queries independently refuse ungranted agent data in ENFORCE`, async () => {
     const h = harness(area, { bypassProjectGate: true });
     assert.equal((await h.request()).status, 200);
-    assert.equal(h.taskQueries.length, area === "velocity" ? 1 : 2);
+    assert.equal(h.taskQueries.length, 1);
     assert.ok(h.taskResults.every(rows => rows.length === 0));
     for (const query of h.taskQueries) assert.equal(matches(h.tasks[2], query.where), false);
   });
@@ -154,14 +154,8 @@ for (const area of ["status-update", "velocity"]) {
       assert.equal(matches({ ...task, status: "Deleted" }, query.where), false);
       assert.equal(matches({ ...task, status: "Archive", updatedAt: new Date(), sectionChangedAt: new Date() }, query.where), true);
       assert.equal(matches({ ...task, status: "Archive", updatedAt: new Date(0), sectionChangedAt: new Date(0) }, query.where), false);
-      if (index === 0) {
-        assert.equal(matches({ ...task, status: "Normal", updatedAt: new Date(0), sectionChangedAt: new Date(0) }, query.where), true);
-        assert.equal(matches({ ...task, status: "Archive", updatedAt: new Date(), sectionChangedAt: new Date(0) }, query.where), true);
-      } else {
-        assert.equal(query.take, 60);
-        assert.deepEqual(query.orderBy, { sectionChangedAt: "desc" });
-        assert.equal(matches({ ...task, sectionChangedAt: new Date(0) }, query.where), false);
-      }
+      assert.equal(matches({ ...task, status: "Normal", updatedAt: new Date(0), sectionChangedAt: new Date(0) }, query.where), true);
+      assert.equal(matches({ ...task, status: "Archive", updatedAt: new Date(), sectionChangedAt: new Date(0) }, query.where), true);
       assert.equal(matches({ ...task, project: { ...h.project, teamId: null } }, query.where), false);
       const members = h.project.members;
       h.project.members = [];

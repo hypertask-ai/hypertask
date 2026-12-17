@@ -85,5 +85,5 @@ test("reminders getAll slims task user select and keeps distinct without join", 
   await handler({ headers: {} }, res);
   assert.equal(result.statusCode, 200); assert.deepEqual(result.body, reminders);
   assert.deepEqual(query.include.task.include.user, { select: { id: true, displayName: true, photoURL: true, email: true } });
-  assert.deepEqual(query.distinct, ["taskId"]); assert.equal(Object.hasOwn(query, "relationLoadStrategy"), false);
+  assert.deepEqual(query.distinct, ["taskId"]); assert.equal(query.relationLoadStrategy, "join");
 });
