@@ -331,6 +331,7 @@ With `htpr-10417-sidebar-onboarding` on, sign up a fresh account and open its fi
 
 In that guide, clicking Connect my coding agent from `/project?id={id}&welcome_ai=1` shows One-prompt setup above the connect screen with a Copy prompt button (accessible name Copy agent prompt) that reads Copied for 1.5s and puts the getting-started prompt on the clipboard.
 When the agent connects, the connect screen goes away and stops polling; Agent connected shows a closed Setup · connected section with Copy prompt, a Start first task button that sends a starter prompt and closes the guide, and Dismiss guide.
+The `e2e/smoke/onboarding-sidebar.spec.ts` browser smoke automates desktop and mobile checks for `/getting-started.md` and the Variant A sidebar guide.
 
 ### Jev's effort guess
 
