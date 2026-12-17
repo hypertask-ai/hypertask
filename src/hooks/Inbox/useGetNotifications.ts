@@ -28,8 +28,6 @@ import {
 } from "@/lib/inboxSync/revision";
 import { filterInboxReadModelByProjectAccess } from "@/lib/inboxSync/contract";
 import { isStaleInboxHydration } from "@/lib/inboxSync/hydrationStaleness";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9055_NEEDS_YOU_FLAG } from "@/lib/flags/definitions/htpr-9055-needs-you";
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import { getInboxDocument } from "@/lib/firstScreen/inboxDocument";
@@ -461,11 +459,10 @@ export const useGetNotifications = (userId: number) => {
     return startedAtRef.current;
   }, [userId]);
   const queryKey = useMemo(() => inboxDataQueryKey(userId), [userId]);
-  const needsYouEnabled = useFlag(HTPR_9055_NEEDS_YOU_FLAG);
   const selectInbox = useCallback((payload: InboxQueryPayload) => {
-    if (needsYouEnabled || !payload.notifications.some((notice) => notice.needsYouEnabled)) return payload;
+    if (!payload.notifications.some((notice) => notice.needsYouEnabled)) return payload;
     return { ...payload, ...buildInboxQueryCache(payload.notifications.map((notice) => ({ ...notice, needsYouEnabled: false })), payload.splitsNoImportant, payload.showImportantSplit) };
-  }, [needsYouEnabled]);
+  }, []);
   useEffect(() => {
     if (hydrated || document) return;
     void queryClient.prefetchQuery({

@@ -1,7 +1,7 @@
 const test = require("node:test"), assert = require("node:assert/strict"), ai = require("ai");
 const { stubFlags } = require("./helpers/flags.cjs"), { loadModule } = require("./helpers/loadModule.cjs");
 const TEAM = "htpr-10377-team", CAP_USD = 5, CAP_MICRO_USD = 5_000_000, MANAGED_KEY = "vck_fixture_managed_10377", PLATFORM_ANTHROPIC_KEY = "sk-ant-platform-10377", JOURNAL_OLD_ENOUGH_MS = 26 * 60 * 1000;
-let billedEnabled = false, gatewayFunding, gatewayState; const client = fakeRedis();
+let gatewayFunding, gatewayState; const client = fakeRedis();
 const originalFetch = global.fetch, originalEnv = Object.fromEntries(["NODE_ENV", "VERCEL_ENV", "AI_GATEWAY_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_MONTHLY_CREDIT_USD"].map((key) => [key, process.env[key]]));
 function installFetch() { global.fetch = async (url) => {
     const value = String(url); if (value.endsWith("/models")) return new Response(JSON.stringify({ data: [{ id: "test/model", pricing: { input: "0", output: "0.00005" } }, { id: "anthropic/claude-sonnet-5.5", pricing: { input: "0.000003", output: "0.000015" } }] }));
@@ -97,18 +97,22 @@ function fakeRedis() { const values = new Map(), hashes = new Map(), sorted = ne
         values.set(keys[2], String(pending - fromPending)); values.set(keys[0], String(n(keys[0]) - fromVisible)); values.set(keys[1], String(n(keys[1]) + fromPending + fromVisible)); values.set(keys[3], args[0]); if (args[2] === "1") values.set(keys[4], "1"); return fromPending + fromVisible;
       }
       if (script.includes('redis.call("DEL"')) return values.get(keys[0]) === args[0] ? Number(values.delete(keys[0])) : 0;
+      if (script.includes('local visible = redis.call("GET", KEYS[1])')) {
+        if (!values.has(keys[0]) && !values.has(keys[1])) return null;
+        return Number(values.get(keys[0]) ?? 0) + Number(values.get(keys[1]) ?? 0) + Number(values.get(keys[2]) ?? 0);
+      }
       throw new Error(`Unsupported fake Redis script: ${script.slice(0, 80)}`);
     },
   };
   return client;
 }
-const allowanceFlags = stubFlags({ "htpr-7692-billed-cost": () => billedEnabled });
+const allowanceFlags = stubFlags({});
 const sharedAllowance = loadModule("src/app/api/ai/_lib/sharedAllowance.ts", { "@/lib/redis": { getRedis: async () => client }, "@/lib/flags": allowanceFlags, "@/app/api/ai/_lib/byokKeys": { getTeamGatewayFunding: async () => gatewayFunding }, "@/lib/errors/reportError": { reportError: async () => {} } });
 const policyLib = loadModule("src/lib/aiAllowancePolicy.ts"), { aiAllowancePeriod } = policyLib;
 const catalog = loadModule("src/lib/aiModelOptions.ts"), providers = loadModule("src/lib/aiProviders.ts"), fallbackLib = loadModule("src/app/api/ai/chat/stream/modelFallback.ts"), forcedTeamKey = loadModule("src/lib/ai/forcedTeamKey.ts"), autoModel = loadModule("src/app/api/ai/_lib/autoModel.ts"), usageClassification = loadModule("src/lib/aiUsageClassification.ts"), customEndpoint = loadModule("src/lib/ai/customEndpoint.ts");
 const monthPrefix = (teamId = TEAM) => `ai-allowance:${aiAllowancePeriod().key}:${teamId}`;
 async function resetTeam(teamId = TEAM) {
-  await client.flushall(); sharedAllowance.resetGatewayPricingCacheForTests(); billedEnabled = false;
+  await client.flushall(); sharedAllowance.resetGatewayPricingCacheForTests();
   const prefix = monthPrefix(teamId); gatewayFunding = { source: "managed", apiKey: MANAGED_KEY, managedKeyId: "managed-row-10377", managedKeyUpdatedAt: "2026-10-01T00:00:00Z" }; gatewayState = { reportCalls: 0, monthSpendUsd: 0, daySpendUsd: 0, systemSpendUsd: 0 };
   await client.mset(`${prefix}:system-split-v1`, String(Date.now()), `${prefix}:legacy-reconcile-complete`, "1", `${prefix}:committed`, "0", `${prefix}:system:committed`, "0");
 }
@@ -132,19 +136,17 @@ test("direct-Anthropic ledger survives $0 Gateway resync and plan overcount recl
   gatewayState.monthSpendUsd = 1; const admitted = await reserve(0.5); assert.equal(gatewayState.reportCalls, 2); assert.equal(await client.get(`${prefix}:committed`), "3000000");
   await sharedAllowance.settlePlanAllowance(admitted, 0.5, "finish", true); await assert.rejects(reserve(1.6), (error) => error instanceof sharedAllowance.SharedAiAllowanceExceededError && error.reason === "month");
 });
-test("billed monthly and daily caps, snapshots and clamping include direct-Anthropic spend", async () => {
-  await resetTeam(); billedEnabled = true; const monthly = { mode: "plan", monthlyUsd: 1, dailyUsd: null, demoGlobal: false };
+test("billed accounting stays off and v1 monthly and daily caps include direct-Anthropic spend", async () => {
+  await resetTeam(); const monthly = { mode: "plan", monthlyUsd: 1, dailyUsd: null, demoGlobal: false };
   const mw = allowanceMiddleware({ allowanceUsd: 1, resolvePolicy: async () => monthly }); gatewayState.monthSpendUsd = 0; await generate(mw, { tokens: 18_000 });
-  const funding = await sharedAllowance.resolveBilledFunding({ teamId: TEAM, gatewayApiKey: MANAGED_KEY, fundingSource: "managed" });
-  const source = await sharedAllowance.effectiveAccountingSource({ teamId: TEAM, kind: "month", period: aiAllowancePeriod().key, funding }); assert.equal(source.mode, "billed"); assert.equal(source.total, 900_000);
-  const snapshot = await sharedAllowance.teamAllowanceSnapshot(TEAM, 1, monthly, { userId: 985, gatewayApiKey: MANAGED_KEY, fundingSource: "managed", billed: true }); assert.equal(snapshot.usedUsd, 0.9);
-  const monthlyReserve = (amountUsd) => sharedAllowance.reservePlanAllowance({ teamId: TEAM, policy: monthly, gatewayApiKey: MANAGED_KEY, fundingSource: "managed", amountUsd, userId: 985, billed: true });
+  assert.equal(await sharedAllowance.billedCostEnabled(985), false);
+  const snapshot = await sharedAllowance.teamAllowanceSnapshot(TEAM, 1, monthly, { userId: 985, gatewayApiKey: MANAGED_KEY, fundingSource: "managed" }); assert.equal(snapshot.usedUsd, 0.9);
+  const monthlyReserve = (amountUsd) => sharedAllowance.reservePlanAllowance({ teamId: TEAM, policy: monthly, gatewayApiKey: MANAGED_KEY, fundingSource: "managed", amountUsd, userId: 985 });
   await assert.rejects(monthlyReserve(0.2), (error) => error instanceof sharedAllowance.SharedAiAllowanceExceededError && error.reason === "month"); await sharedAllowance.settlePlanAllowance(await monthlyReserve(0.05), 0, "finish", true);
-  await resetTeam(); billedEnabled = true; const daily = { mode: "plan", monthlyUsd: 1, dailyUsd: 0.25, demoGlobal: false };
-  const dailyReserve = (amountUsd) => sharedAllowance.reservePlanAllowance({ teamId: TEAM, policy: daily, gatewayApiKey: MANAGED_KEY, fundingSource: "managed", amountUsd, userId: 985, billed: true });
+  await resetTeam(); const daily = { mode: "plan", monthlyUsd: 1, dailyUsd: 0.25, demoGlobal: false };
+  const dailyReserve = (amountUsd) => sharedAllowance.reservePlanAllowance({ teamId: TEAM, policy: daily, gatewayApiKey: MANAGED_KEY, fundingSource: "managed", amountUsd, userId: 985 });
   await sharedAllowance.settlePlanAllowance(await dailyReserve(0.05), 0.24, "finish", true);
-  const dayFunding = await sharedAllowance.resolveBilledFunding({ teamId: TEAM, gatewayApiKey: MANAGED_KEY, fundingSource: "managed" }), daySource = await sharedAllowance.effectiveAccountingSource({ teamId: TEAM, kind: "day", period: aiAllowancePeriod().endDate, funding: dayFunding });
-  assert.equal(daySource.mode, "billed"); assert.equal(daySource.total, 240_000); await assert.rejects(dailyReserve(0.02), (error) => error instanceof sharedAllowance.SharedAiAllowanceExceededError && error.reason === "day");
+  await assert.rejects(dailyReserve(0.02), (error) => error instanceof sharedAllowance.SharedAiAllowanceExceededError && error.reason === "day");
   let generated = 0; const dailyMw = allowanceMiddleware({ allowanceUsd: 1, resolvePolicy: async () => daily });
   await assert.rejects(generate(dailyMw, { maxOutputTokens: 16_000, doGenerate: async () => { generated += 1; return { content: [], usage: { inputTokens: { total: 0 }, outputTokens: { total: 1 } } }; } }), (error) => error instanceof sharedAllowance.SharedAiAllowanceExceededError && error.reason === "day"); assert.equal(generated, 0);
 });

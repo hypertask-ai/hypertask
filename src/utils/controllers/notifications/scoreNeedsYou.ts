@@ -1,6 +1,4 @@
 import prisma from "@/lib/prisma";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9055_NEEDS_YOU_FLAG } from "@/lib/flags/definitions/htpr-9055-needs-you";
 import { getTeamGatewayFunding, isOurGatewayKey, resolveTeamByokApiKey } from "@/app/api/ai/_lib/byokKeys";
 import { storePlanIdForProject } from "@/app/api/ai/_lib/planGate";
 import { isOwnKeyOnlySettings } from "@/lib/ai/forcedTeamKey";
@@ -10,7 +8,7 @@ import { needsYouScore } from "@/lib/ai/needsYouScore";
 import { canReadTaskNow } from "@/lib/access/canReadTaskNow";
 
 export async function scoreNeedsYouInbox(userId: number) {
-  if (!await isFeatureEnabled(HTPR_9055_NEEDS_YOU_FLAG, userId)) return 0;
+  { return 0; }
   const rows = await prisma.notification.findMany({
     where: {
       userId, agentId: null, status: "Normal", archivedAt: null, taskId: { not: null },

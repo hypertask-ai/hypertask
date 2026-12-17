@@ -135,11 +135,11 @@ test("task detail wires the guard to task lifecycle and every delayed mobile scr
   const mountPositioning = sourceBetween(
     source,
     "useEffect(() => {\n    const generation = initialScrollGenerationRef.current;\n    const runInitialPositioning",
-    "useEffect(stableLayout"
+    "useEffect(false ?"
   );
   const unreadPositioning = sourceBetween(
     source,
-    "useEffect(stableLayout",
+    "useEffect(false ?",
     "  useEffect(() => {\n    if (embedded) return;"
   );
   const unreadDependencyStart = unreadPositioning?.lastIndexOf("}, [") ?? -1;
@@ -170,7 +170,7 @@ test("task detail wires the guard to task lifecycle and every delayed mobile scr
   );
   assert.match(mountPositioning, /runInitialPositioning\(scrollToElement\)/);
   assert.match(mountPositioning, /runInitialPositioning\(\(\) =>\s*focusOn/);
-  assert.match(mountPositioning, /\}, \[_parsedTask\.id, stableLayout, cachedLayout\]\);$/);
+  assert.match(mountPositioning, /\}, \[_parsedTask\.id, cachedLayout\]\);$/);
   assert.match(mountPositioning, /useEffect\(\(\) => \{/);
   assert.doesNotMatch(mountPositioning, /scrollWindowToBottomMobile/);
   assert.match(unreadPositioning, /initialScrollGuard\.allows\(generation\)/);

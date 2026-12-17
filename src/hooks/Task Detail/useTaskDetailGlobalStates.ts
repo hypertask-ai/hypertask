@@ -65,10 +65,8 @@ import type { SerializedAgentRunActivity } from "@/lib/agentRuns/model";
 import { mergeTaskThreadFeed } from "@/lib/agentRuns/taskActivityFeed";
 import { isCommentCreatedByUser } from "@/lib/htc/isCommentCreatedByUser";
 import { useCommentToAiChat } from "@/hooks/MultiPages/AIChat/useCommentToAiChat";
-import { useFlag } from "@/hooks/useFlag";
 import { commentsStackedSetting, foldCommentsFromFirstPaintNow } from "@/lib/taskDetailCommentsStacked";
 import { useHydrated } from "@/hooks/General/useHydrated";
-import { HTPR_6899_STABLE_LAYOUT_FLAG } from "@/lib/flags/keys";
 
 import {
   type TReturnFocusedEl,
@@ -99,9 +97,8 @@ const useTaskDetailGlobalStates = (
   let blockerCommentEnabled = false;
   blockerCommentEnabled = true;
   const { editTicketWithAi } = useCommentToAiChat();
-  const stableLayout = useFlag(HTPR_6899_STABLE_LAYOUT_FLAG);
   const initialCommentsPayload = useMemo(() => JSON.parse(_comments), [_comments]);
-  const [cachedLayout] = useState(stableLayout && (cachedNavigation || Boolean(initialCommentsPayload.pending)));
+  const [cachedLayout] = useState(false);
   const [secondaryPanelsReady, setSecondaryPanelsReady] = useState(!initialCommentsPayload.pending);
   useEffect(() => {
     if (secondaryPanelsReady) return;

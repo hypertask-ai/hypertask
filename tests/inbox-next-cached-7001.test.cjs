@@ -1,14 +1,13 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const { execFileSync } = require("node:child_process");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
 const query = require("@tanstack/react-query");
 const { QueryClient } = query;
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const jiti = require("jiti").createJiti(__filename, { alias: { "@": path.join(root, "src") } });
@@ -20,18 +19,16 @@ const href = task => `/detail/project-${task.projectId}/${task.uniqueIndex}`;
 const inboxKey = id => ["inbox", "data", id];
 
 function compile(file, mocks) {
-  const source = process.env.INBOX_NAVIGATION_BASELINE && file.endsWith("useHypertasksNavigate.ts")
-    ? execFileSync("git", ["show", `origin/production:${file}`], { cwd: root, encoding: "utf8" })
-    : fs.readFileSync(path.join(root, file), "utf8");
-  const compiled = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-  const exports = {};
-  new Function("require", "exports", compiled)(name => {
-    if (name === "@/lib/taskDetailReads") return jiti(path.join(root, "src/lib/taskDetailReads.ts"));
-    if (name === "@/hooks/useFlag") return { ...mocks[name], useFlagReady: () => true, useFlag: key => key === flags.HTPR_7009_DEDUPE_TASK_DETAIL_READS_FLAG ? false : mocks[name].useFlag(key) };
-    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-    return mocks[name];
-  }, exports);
-  return exports.default;
+  const stubs = {
+    ...mocks,
+    "@/lib/taskDetailReads": jiti(path.join(root, "src/lib/taskDetailReads.ts")),
+    "@/hooks/useFlag": { ...mocks["@/hooks/useFlag"], useFlagReady: () => true, useFlag: key => key === flags.HTPR_7009_DEDUPE_TASK_DETAIL_READS_FLAG ? false : mocks["@/hooks/useFlag"].useFlag(key) },
+  };
+  if (process.env.INBOX_NAVIGATION_BASELINE && file.endsWith("useHypertasksNavigate.ts")) {
+    const source = execFileSync("git", ["show", `origin/production:${file}`], { cwd: root, encoding: "utf8" });
+    return loadSource(source, stubs, { tsx: file.endsWith(".tsx") }).default;
+  }
+  return loadModule(file, stubs).default;
 }
 
 function fixture(t, { authenticatedId = 2343, inboxAccountId = 2343, cached = true, upload = false, realDetail = false } = {}) {

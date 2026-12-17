@@ -2,13 +2,13 @@
 
 ## Sub-features
 
-- `needs-you` With `htpr-9055-needs-you` at Owner + QA, open `/inbox?split=Needs%20you`: one row per ticket, ordered by action priority first and stored score as the tiebreak, across dates. Click, Enter, next-ticket, reload, archive and undo preserve ranking; ordinary tabs and flag-off order stay unchanged.
+- `needs-you` `htpr-9055-needs-you` was retired in HTPR-10430 with the switch Off, so the Needs you split, its scoring and its cron route are gone and the inbox ranks by the ordinary order. While the switch existed: with `htpr-9055-needs-you` at Owner + QA, open `/inbox?split=Needs%20you`: one row per ticket, ordered by action priority first and stored score as the tiebreak, across dates. Click, Enter, next-ticket, reload, archive and undo preserve ranking; ordinary tabs and flag-off order stay unchanged.
   Own-AI teams send nothing; outages use rules; reads never call models. Record daily cost and before/after inbox-read timings. Another runner compares Light, AMOLED and Graphite 2.
 - `quiet-agent-moves-and-description-edits` Quiet agent moves and description edits.
 - `blocked-by-you-bulk-archive` Blocked by you bulk archive.
 - `boundary-keyboard-jumps` Boundary keyboard jumps.
 - `typed-comments-from-your-own-agent` Typed comments from your own agent.
-- `archive-safe` Archive safe.
+- `archive-safe` Archive safe. `htpr-8046-archive-safe` was retired in HTPR-10430 with the switch Off, so the safe preview and safe archive writes (`src/app/api/notifications/inbox-zero/preview/route.ts`, `src/app/api/notifications/inbox-zero/execute/route.ts`) are gone and ordinary preview and archive are the only path.
 - `phone-undo-toast` Phone undo toast.
 - `keyboard-focus-with-a-parked-pointer` Keyboard focus with a parked pointer.
 - `select-all-stays-inside-the-open-tab` Select all stays inside the open tab.

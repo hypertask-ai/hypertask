@@ -17,7 +17,7 @@ const { getCurrentProject } = load("src/utils/helperFunctions/helperFunctions.ts
   "@/lib/media/heicToJpeg": {},
 });
 
-function fixture({ allowed = true, enabled = true } = {}) {
+function fixture({ allowed = true } = {}) {
   const section = { id: 11, projectId: 15, section_title: "In Progress", ranking: "A1", visibility: true, deleted: false, isDone: false, wipLimit: 3, autoAssignUserId: null, autoAssignAgentId: null };
   const writes = [];
   const prisma = {
@@ -31,7 +31,6 @@ function fixture({ allowed = true, enabled = true } = {}) {
   prisma.$transaction = async (run) => run(prisma);
   const mocks = {
     "@/lib/prisma": { default: prisma },
-    "@/lib/flags": { isFeatureEnabled: async () => enabled },
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
     "@/utils/controllers/notifications/agentFirstTaskEmail": {},
     "@/lib/telemetry/activationOccurrences": {},
@@ -42,17 +41,17 @@ function fixture({ allowed = true, enabled = true } = {}) {
   return { section, writes, update: (newSection) => update(985, 11, newSection) };
 }
 
-test("column limits save, clear, and survive unrelated edits through the shared controller", async () => {
+test("column limits refuse writes while ordinary edits preserve the stored limit", async () => {
   const f = fixture();
   const saved = await f.update({ wipLimit: 2 });
-  assert.equal(saved.status, 200);
-  assert.equal(saved.json.wipLimit, 2);
+  assert.equal(saved.status, 403);
+  assert.deepEqual(f.writes, []);
   const reordered = await f.update({ ranking: "A2" });
   assert.equal(reordered.status, 200);
-  assert.equal(f.section.wipLimit, 2);
+  assert.equal(f.section.wipLimit, 3);
   const cleared = await f.update({ wipLimit: null });
-  assert.equal(cleared.status, 200);
-  assert.equal(cleared.json.wipLimit, null);
+  assert.equal(cleared.status, 403);
+  assert.equal(f.section.wipLimit, 3);
 });
 
 test("invalid column limits cannot reach storage", async () => {
@@ -67,7 +66,11 @@ test("column limits retain board permission checks", async () => {
   const denied = fixture({ allowed: false });
   assert.equal((await denied.update({ wipLimit: 2 })).status, 403);
   assert.deepEqual(denied.writes, []);
-  assert.equal((await fixture().update({ wipLimit: 2 })).status, 200);
+  const allowed = fixture();
+  const result = await allowed.update({ wipLimit: 2 });
+  assert.equal(result.status, 403);
+  assert.match(result.json.message, /not enabled/);
+  assert.deepEqual(allowed.writes, []);
 });
 
 test("limits count all active work, exclude archive and trash, and warn only above the limit", () => {
@@ -110,7 +113,7 @@ test("the rendered board sections retain limits through task grouping", () => {
 });
 
 test("flag Off refuses limit writes without blocking ordinary column edits", async () => {
-  const f = fixture({ enabled: false });
+  const f = fixture();
   assert.equal((await f.update({ wipLimit: 2 })).status, 403);
   assert.deepEqual(f.writes, []);
   assert.equal((await f.update({ ranking: "A2", wipLimit: 3 })).status, 200);

@@ -104,7 +104,6 @@ function fixture(options = {}) {
     "@/lib/onboarding/emails/agentFirstTask": { renderAgentFirstTaskEmail: ({ taskTitle }) => ({ subject: "First task", html: taskTitle }) },
   });
   const service = load(serviceFile, {
-    "@/lib/flags/definitions/htpr-7975-column-work-limits": require("./task-route-loader.cjs").load("src/lib/flags/definitions/htpr-7975-column-work-limits.ts", {}),
     "@/lib/flags": { isFeatureEnabled: async () => true },
     "@/lib/api/contracts/sectionWrites": require("./task-route-loader.cjs").load("src/lib/api/contracts/sectionWrites.ts", {}),
     "@/lib/prisma": { __esModule: true, default: prisma },
