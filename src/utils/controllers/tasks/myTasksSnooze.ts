@@ -2,6 +2,15 @@ import prisma from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { parseMyTasksSnoozeUntil } from "@/lib/myTasksSnooze";
 import { userCanAccessTask } from "@/utils/controllers/tasks/assertTaskAccess";
+import { withTaskInboxWriteLock } from "@/lib/taskCardActions/writeLocks";
+import { nextReminderRevision } from "@/utils/controllers/reminders/revision";
+import {
+  cancelInboxReminderJob,
+  cancelInboxReminderRevisionJob,
+  cancelLegacyInboxReminderJobIfSafe,
+  scheduleInboxReminderJob,
+} from "@/pages/api/queues/inboxQueue";
+import type { IReminder } from "@/models/model";
 
 export type SetMyTasksSnoozeResult =
   | {
@@ -55,7 +64,7 @@ export async function setMyTasksSnooze(args: {
 
     const task = await prisma.task.findFirst({
       where: { id: assignment.taskId, deletedAt: null, status: "Normal" },
-      select: { id: true },
+      select: { id: true, projectId: true },
     });
     if (!task) {
       return { ok: false, status: 404, error: "Task not found" };
@@ -65,23 +74,110 @@ export async function setMyTasksSnooze(args: {
       return { ok: false, status: 403, error: "Forbidden" };
     }
 
-    const updated = await prisma.assignees.updateMany({
-      where: {
-        id: assignment.id,
-        userId: args.userId,
-        agentId: null,
-      },
-      data: { snoozeUntil: parsed.snoozeUntil },
+    const snoozeUntil = parsed.snoozeUntil;
+    const saved = await withTaskInboxWriteLock(assignment.taskId, async (tx) => {
+      const updated = await tx.assignees.updateMany({
+        where: {
+          id: assignment.id,
+          userId: args.userId,
+          agentId: null,
+        },
+        data: { snoozeUntil },
+      });
+      if (updated.count !== 1) {
+        return { conflict: true as const };
+      }
+
+      const existing = await tx.reminder.findMany({
+        where: { userId: args.userId, taskId: assignment.taskId },
+        orderBy: { id: "asc" },
+      });
+      const active = existing.filter((item) => item.status === "Normal");
+
+      if (snoozeUntil === null) {
+        if (active.length === 0) {
+          return {
+            conflict: false as const,
+            archived: [],
+            previous: null,
+            reminder: null,
+          };
+        }
+        const writeRevision = nextReminderRevision(existing);
+        await tx.reminder.updateMany({
+          where: {
+            userId: args.userId,
+            taskId: assignment.taskId,
+            status: "Normal",
+          },
+          data: { status: "Archive", updatedAt: writeRevision },
+        });
+        return {
+          conflict: false as const,
+          archived: active,
+          previous: null,
+          reminder: null,
+        };
+      }
+
+      const writeRevision = nextReminderRevision(existing);
+      if (active.length > 1) {
+        await tx.reminder.updateMany({
+          where: { id: { in: active.slice(1).map((item) => item.id) } },
+          data: { status: "Archive", updatedAt: writeRevision },
+        });
+      }
+      const previous = active[0] ?? null;
+      const reminder = previous
+        ? await tx.reminder.update({
+            where: { id: previous.id },
+            data: {
+              projectId: task.projectId,
+              remindAt: snoozeUntil,
+              updatedAt: writeRevision,
+              invokeCondition: "DurationComplete",
+            },
+          })
+        : await tx.reminder.create({
+            data: {
+              userId: args.userId,
+              taskId: assignment.taskId,
+              projectId: task.projectId,
+              remindAt: snoozeUntil,
+              updatedAt: writeRevision,
+              invokeCondition: "DurationComplete",
+            },
+          });
+      return {
+        conflict: false as const,
+        archived: active.slice(1),
+        previous,
+        reminder,
+      };
     });
-    if (updated.count !== 1) {
+
+    if (saved.conflict) {
       return { ok: false, status: 409, error: "Assignment changed; retry" };
+    }
+
+    await cancelInboxReminderJob(args.userId, assignment.taskId);
+    for (const reminder of saved.archived) {
+      await cancelInboxReminderRevisionJob(reminder as unknown as IReminder);
+    }
+    await cancelInboxReminderRevisionJob(saved.previous as unknown as IReminder | null);
+    await cancelLegacyInboxReminderJobIfSafe(args.userId, assignment.taskId);
+    if (saved.reminder && snoozeUntil) {
+      await scheduleInboxReminderJob(
+        saved.reminder as unknown as IReminder,
+        snoozeUntil,
+      );
     }
 
     return {
       ok: true,
       assignmentId: assignment.id,
       taskId: assignment.taskId,
-      snoozeUntil: parsed.snoozeUntil ? parsed.snoozeUntil.toISOString() : null,
+      snoozeUntil: snoozeUntil ? snoozeUntil.toISOString() : null,
     };
   } catch (error) {
     console.error("[myTasksSnooze] set failed", error);
@@ -94,15 +190,23 @@ export async function syncMyTasksSnoozeFromReminder(args: {
   taskId: number;
   snoozeUntil: Date | string | null;
   client?: Prisma.TransactionClient | typeof prisma;
+  snoozeUntilAtOrBefore?: Date | string | null;
 }): Promise<void> {
   const client = args.client ?? prisma;
   const parsed = parseMyTasksSnoozeUntil(args.snoozeUntil);
   if (!parsed.ok) return;
+  const cutoff = args.snoozeUntilAtOrBefore == null
+    ? null
+    : new Date(args.snoozeUntilAtOrBefore);
+  const validCutoff = cutoff && Number.isFinite(cutoff.getTime()) ? cutoff : null;
   await client.assignees.updateMany({
     where: {
       userId: args.userId,
       taskId: args.taskId,
       agentId: null,
+      ...(parsed.snoozeUntil === null && validCutoff
+        ? { snoozeUntil: { lte: validCutoff } }
+        : {}),
     },
     data: { snoozeUntil: parsed.snoozeUntil },
   });

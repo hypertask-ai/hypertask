@@ -85,17 +85,30 @@ function fixture({ enabled = true, fallbackEnabled = true, existing = true, mute
     },
     task: {
       findFirst: async ({ where, select }) => {
+        assert.deepEqual(select, { id: true });
+        if (where.status?.not === "Deleted" && !where.project) {
+          assert.deepEqual(where, { id: 99, status: { not: "Deleted" } });
+          return { id: 99 };
+        }
         assert.deepEqual(where, {
           id: 99, projectId: 15, status: { not: "Deleted" }, project: projectWhere,
-          notifications: { none: { userId: 7 } },
+          notifications: {
+            none: { userId: 7, agentId: null, status: { not: "Deleted" } },
+          },
         });
-        assert.deepEqual(select, { id: true });
         return access && !muted && rows.length === 0 ? { id: 99 } : null;
       },
     },
     assignees: {
       updateMany: async ({ where, data }) => {
-        assert.deepEqual(where, { userId: 7, taskId: 99, agentId: null });
+        assert.equal(where.userId, 7);
+        assert.equal(where.taskId, 99);
+        assert.equal(where.agentId, null);
+        if (data.snoozeUntil === null) {
+          assert.equal(where.snoozeUntil.lte.getTime(), remindAt.getTime());
+        } else {
+          assert.equal(where.snoozeUntil, undefined);
+        }
         calls.snoozes.push(data);
         Object.assign(assignment, data);
         return { count: 1 };

@@ -51,6 +51,7 @@ async function clickDelete(status = 200, repeated = false, baseline = false) {
       "@/hooks/useFlag": { useFlag: () => false },
       "@/lib/flags/definitions/htpr-10399-board-views-wrap-toggle": { HTPR_10399_BOARD_VIEWS_WRAP_TOGGLE_FLAG: "htpr-10399-board-views-wrap-toggle" },
       "@/lib/flags/keys": {},
+      "@/lib/table-view/tableViewSettings": { mergeTableViewSettingsResponse: (_cur, next) => next },
       "@/lib/table-view/tableGroupByTag": {
         getActiveTableGroupByFromProject: () => "column",
         buildTableSectionsGroupedByTag: sections => sections,

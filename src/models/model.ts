@@ -124,6 +124,7 @@ export interface IUser {
   tasksSharing?: ITaskShare[];
   savedContent?: ISavedContent[];
 }
+export type IUserActor = Omit<IUser, "UserSetting"> & { UserSetting?: IUser["UserSetting"] };
 
 export interface IFollowers {
   id: string;

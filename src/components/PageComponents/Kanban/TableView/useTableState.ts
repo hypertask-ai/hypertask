@@ -20,7 +20,7 @@ import { useRouter } from "next/navigation";
 import { type TableRowDragData } from "./tableRowDrag";
 import { tableSectionKey, tableSectionNumber } from "./tableCreateTask";
 import { useFlag } from "@/hooks/useFlag";
-import { getActiveTableColumnsFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
+import { getActiveTableColumnsFromProject, stableTableViewId } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
 import { HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG } from "@/lib/flags/keys";
 import {
   buildTableSectionsForGrouping,
@@ -42,10 +42,7 @@ export function useTableState(context: Context) {
   } = context;
 
   const showEmptyViewColumns = useFlag(HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG);
-  const tableViewId =
-    _currentProject?.project_view?.user_project_views?.[0]?.unsavedView?.id ??
-    _currentProject?.project_view?.user_project_views?.[0]?.appliedView?.id ??
-    _currentProject?.project_view?.default_view?.id;
+  const tableViewId = stableTableViewId(_currentProject);
   const queryClient = useQueryClient();
   const myTasksSnoozeEnabled = Boolean(myTasksSnoozeActive);
   const router = useRouter();
@@ -216,6 +213,13 @@ export function useTableState(context: Context) {
   } = useKanbanViews(_currentProject);
   const lastSavedColumns = useRef("");
   const pendingColumnsWrite = useRef<(() => void) | null>(null);
+  const columnsOwnerId = useRef<string | null>(tableViewId);
+  useEffect(() => {
+    if (columnsOwnerId.current === tableViewId) return;
+    pendingColumnsWrite.current?.();
+    pendingColumnsWrite.current = null;
+    columnsOwnerId.current = tableViewId;
+  }, [tableViewId]);
   useEffect(() => {
     if (myTasksColumnsControlled || !tableViewId || !_currentProject) return;
     if (!accountColumns || accountColumns.viewId !== tableViewId) return;
@@ -250,7 +254,7 @@ export function useTableState(context: Context) {
     _currentProject?.project_view?.user_project_views?.[0]?.appliedView?.id ??
     _currentProject?.project_view?.default_view?.id;
   useEffect(() => {
-    if (sortAccount != null && sortAccount.viewId === activeSortViewId && sortAccount.sort) {
+    if (sortAccount != null && sortAccount.viewId === tableViewId && sortAccount.sort) {
       setSortState(sortAccount.sort as SortState);
       return;
     }
@@ -258,11 +262,11 @@ export function useTableState(context: Context) {
       myTasksSort ? resolveMyTasksSortState(myTasksSort) : resolveSortState(_currentProject, true),
     );
   }, [
-    activeSortViewId,
     myTasksSort?.direction,
     myTasksSort?.field,
     myTasksSortKey,
     sortAccount,
+    tableViewId,
     _currentProject,
   ]);
   useEffect(() => {
