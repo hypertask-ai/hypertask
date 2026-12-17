@@ -1,44 +1,22 @@
 const assert = require("node:assert/strict");
-const fs = require("./refactored-module-source.cjs");
 const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 
 function loadTypeScriptModule(filename, stubs) {
-  const source = fs.readFileSync(filename, "utf8");
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-    fileName: filename,
-  }).outputText;
-  const loadedModule = { exports: {} };
-  const localRequire = (request) => stubs[request] ?? {
+  const defaults = {
     "@/hooks/useFlag": { useFlag: () => false, useFlagReady: () => true },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/lib/flags/keys": {},
     "@/lib/taskDetailReads": {},
-  }[request] ?? require(request);
-
-  new Function(
-    "module",
-    "exports",
-    "require",
-    "__filename",
-    "__dirname",
-    javascript,
-  )(
-    loadedModule,
-    loadedModule.exports,
-    localRequire,
-    filename,
-    path.dirname(filename),
-  );
-  return loadedModule.exports;
+  };
+  const strict = new Proxy(stubs, {
+    has: (_target, request) => request in stubs || request in defaults,
+    get: (target, request) => target[request] ?? defaults[request],
+  });
+  return loadModule(filename, strict);
 }
 
 function createEventTarget(properties = {}) {

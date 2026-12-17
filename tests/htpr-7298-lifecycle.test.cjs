@@ -2,33 +2,30 @@ const { withStubs } = require("./helpers/stub-map.cjs");
 const { stubFlags } = require("./helpers/flags.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 const noop = async () => undefined;
 const client = {
   Prisma: { join: (ids) => [...ids], PrismaClientKnownRequestError: class extends Error {} },
   Status: { Normal: "Normal", Archive: "Archive", Deleted: "Deleted" },
 };
-const javascript = new Map();
 function load(file, stubs) {
   stubs = withStubs({ "@/lib/agents/writing": require("./task-route-loader.cjs").load("src/lib/agents/writing.ts", {}) }, stubs);
   stubs = withStubs({ "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope }, stubs);
   stubs = withStubs({ "./singleTaskFieldHelpers": require("./task-route-loader.cjs").load("src/utils/controllers/tasks/singleTaskFieldHelpers.ts", stubs) }, stubs);
   stubs = withStubs({ "./singleTaskHelpers": require("./task-route-loader.cjs").load("src/utils/controllers/tasks/singleTaskHelpers.ts", stubs) }, stubs);
-  if (!javascript.has(file)) javascript.set(file, ts.transpileModule(fs.readFileSync(path.join(root, file), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText);
-  const mod = { exports: {} };
-  vm.runInNewContext(javascript.get(file), {
-    module: mod, exports: mod.exports, Date,
-    console: { log() {}, info() {}, warn() {}, error() {} },
-    require: (id) => { if (id === "@/lib/planLimits") return { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {} }; assert.ok(id in stubs, `Unexpected import: ${id}`); return stubs[id]; },
-  }, { filename: file });
-  return mod.exports;
+  const strict = new Proxy(stubs, {
+    has(target, id) {
+      if (id === "@/lib/planLimits") return true;
+      assert.ok(id in target, `Unexpected import: ${id}`);
+      return true;
+    },
+    get(target, id) {
+      if (id === "@/lib/planLimits") return { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {} };
+      return target[id];
+    },
+  });
+  return loadModule(file, strict);
 }
 
 function task(id, extra = {}) {
