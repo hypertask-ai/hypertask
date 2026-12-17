@@ -6,6 +6,7 @@ import { PrismaClient } from "@prisma/client"
 import upsertTaskDescription from "../description/common-description-create";
 import prisma from "@/lib/prisma";
 import { logPersonal } from "@/utils/controllers/logs/quietPersonalLog";
+import { waitUntil } from "@vercel/functions";
 import { scheduleClassifyNewTaskAiLabels } from "@/lib/ai/labelClassifier";
 import { getNextUniqueTaskIndex } from "./getNextUniqueTaskIndex";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -144,10 +145,8 @@ const create = async ({title, description, section, userId, ranking, projectId,s
 
                 const created = await createTaskWithBoardWebhookOutbox(prisma, taskCreatedActor, async (tx) => {
                   await tx.$executeRaw`SELECT pg_advisory_xact_lock(${TASK_UNIQUE_INDEX_ADVISORY_LOCK_CLASS}::int, ${projectId}::int)`;
-                  const [getProject, nextUniqueIndex] = await Promise.all([
-                    tx.project.findUnique({ where: { id: projectId }, select: { uniqueIdentifier: true, firstTaskPointerTaskId: true } }),
-                    getNextUniqueTaskIndex(projectId, tx),
-                  ]);
+                  const getProject = await tx.project.findUnique({ where: { id: projectId }, select: { uniqueIdentifier: true, firstTaskPointerTaskId: true } });
+                  const nextUniqueIndex = await getNextUniqueTaskIndex(projectId, tx);
                   const row = await tx.task.create({
                     data: {
                         ...body,
@@ -178,10 +177,8 @@ const create = async ({title, description, section, userId, ranking, projectId,s
             else{
                 const created = await createTaskWithBoardWebhookOutbox(prisma, taskCreatedActor, async (tx) => {
                   await tx.$executeRaw`SELECT pg_advisory_xact_lock(${TASK_UNIQUE_INDEX_ADVISORY_LOCK_CLASS}::int, ${projectId}::int)`;
-                  const [getProject, nextUniqueIndex] = await Promise.all([
-                    tx.project.findUnique({ where: { id: projectId }, select: { uniqueIdentifier: true, firstTaskPointerTaskId: true } }),
-                    getNextUniqueTaskIndex(projectId, tx),
-                  ]);
+                  const getProject = await tx.project.findUnique({ where: { id: projectId }, select: { uniqueIdentifier: true, firstTaskPointerTaskId: true } });
+                  const nextUniqueIndex = await getNextUniqueTaskIndex(projectId, tx);
                   const row = await tx.task.create({
                     data: {
                         ...body,
@@ -211,11 +208,12 @@ const create = async ({title, description, section, userId, ranking, projectId,s
                     actingUserId: currentUser.id,
                 }),
                 prisma.drafts.create({data:{taskId:task.id,userId:userId, type:"Description", projectId:projectId, saved:false, content:"" }}),
-                prisma.drafts.create({data:{taskId:task.id,userId:userId, type:"Comment", projectId:projectId, saved:false }}),
-                import("@/utils/controllers/turbopuffer/turbopufferHelper")
-                    .then(({ upsertTaskToTurbopuffer }) => upsertTaskToTurbopuffer(task.id))
-                    .catch((error) => console.error("[task-create] search indexing failed", { taskId: task.id, error })),
+                prisma.drafts.create({data:{taskId:task.id,userId:userId, type:"Comment", projectId:projectId, saved:false }})
             ])
+            waitUntil((async () => {
+                const { upsertTaskToTurbopuffer } = await import("@/utils/controllers/turbopuffer/turbopufferHelper");
+                await upsertTaskToTurbopuffer(task.id);
+            })().catch((error) => console.error("[task-create] search indexing failed", { taskId: task.id, error })));
             scheduleClassifyNewTaskAiLabels(task.id, projectId)
 
             const autoAssigned = await autoAssignForSection({

@@ -24,7 +24,6 @@ function barrier(expected, label) {
 function taskHarness({ index, countValue = 1, overlapSection = false } = {}) {
   const events = [];
   let countCalls = 0;
-  const arriveLockReads = barrier(2, "project and unique index");
   const arriveSectionCount = overlapSection ? barrier(2, "section and count") : null;
   const arriveCreateWave = barrier(5, "post-create");
   const tx = {
@@ -34,7 +33,6 @@ function taskHarness({ index, countValue = 1, overlapSection = false } = {}) {
     project: {
       findUnique: async () => {
         events.push("findUnique");
-        await arriveLockReads();
         return { uniqueIdentifier: "TEST", firstTaskPointerTaskId: null };
       },
     },
@@ -91,6 +89,7 @@ function taskHarness({ index, countValue = 1, overlapSection = false } = {}) {
     },
   };
   const create = loadModule("src/utils/controllers/tasks/create.ts", {
+    "@vercel/functions": { waitUntil: () => undefined },
     "@/lib/planLimits": { isPlanLimitReachedError: () => false, planLimitResponse: () => ({ status: 400, body: {} }) },
     "@/lib/auth/agentScope": { recordAgentBoardScopeMiss: () => undefined },
     "@/utils/controllers/projects/archivedBoardTickets": { ArchivedBoardTicketError: class extends Error {}, assertBoardTakesNewTickets: async () => undefined },
@@ -110,7 +109,6 @@ function taskHarness({ index, countValue = 1, overlapSection = false } = {}) {
     "./getNextUniqueTaskIndex": {
       getNextUniqueTaskIndex: async () => {
         events.push("allocate");
-        await arriveLockReads();
         return 42;
       },
     },
@@ -181,7 +179,7 @@ function projectHarness({ teamExists, boardLimitReached }) {
   return { create, events, teamCalls: () => teamCalls, quotaCalls: () => quotaCalls };
 }
 
-test("task create skips count for non-first index and overlaps transaction reads and the post-create wave", async () => {
+test("task create skips count for non-first index and overlaps the post-create wave", async () => {
   const h = taskHarness({ index: 1 });
   const result = await h.create({
     title: "Speed task",
@@ -198,7 +196,7 @@ test("task create skips count for non-first index and overlaps transaction reads
   assert.equal(result.status, 200);
   assert.equal(h.countCalls(), 0);
   assert.ok(h.events.indexOf("lock") < h.events.indexOf("findUnique"));
-  assert.ok(h.events.indexOf("lock") < h.events.indexOf("allocate"));
+  assert.ok(h.events.indexOf("findUnique") < h.events.indexOf("allocate"));
   for (const event of ["teamActivity", "logCreated", "publish", "draft:Description", "draft:Comment"]) {
     assert.ok(h.events.includes(event), `missing ${event}`);
   }
