@@ -16,6 +16,7 @@ export async function markQuietAgentMentions<T extends QuietCandidate>(
     comment: { groupBy: (args: any) => Promise<any[]> };
     notification: { findMany: (args: any) => Promise<any[]> };
     assignees?: { findMany: (args: any) => Promise<any[]> };
+    $queryRaw?: (...args: any[]) => Promise<any[]>;
   },
   viewerId: number,
   rows: T[],
@@ -25,21 +26,42 @@ export async function markQuietAgentMentions<T extends QuietCandidate>(
   const taskIds = Array.from(
     new Set(agentMentions.flatMap((row) => (row.taskId == null ? [] : [row.taskId]))),
   );
-  const own: { taskId: number; _max: { createdAt: Date | null } }[] = taskIds.length
-    ? await db.comment.groupBy({
-        by: ["taskId"],
-        where: {
-          taskId: { in: taskIds },
-          creatorId: viewerId,
-          agentId: null,
-          activity: { equals: Prisma.DbNull },
-        },
-        _max: { createdAt: true },
-      })
+  const own: { taskId: number; createdAt: Date | null }[] = taskIds.length
+    ? typeof db.$queryRaw === "function"
+      ? (await db.$queryRaw`
+          SELECT t."taskId", latest."createdAt"
+          FROM unnest(${taskIds}::int[]) AS t("taskId")
+          CROSS JOIN LATERAL (
+            SELECT c."createdAt"
+            FROM "Comment" c
+            WHERE c."taskId" = t."taskId"
+              AND c."creatorId" = ${viewerId}
+              AND c."agentId" IS NULL
+              AND c."activity" IS NULL
+            ORDER BY c."createdAt" DESC
+            LIMIT 1
+          ) AS latest
+        `).map((row: { taskId: number; createdAt: Date | string }) => ({
+          taskId: row.taskId,
+          createdAt: row.createdAt instanceof Date ? row.createdAt : new Date(row.createdAt),
+        }))
+      : (await db.comment.groupBy({
+          by: ["taskId"],
+          where: {
+            taskId: { in: taskIds },
+            creatorId: viewerId,
+            agentId: null,
+            activity: { equals: Prisma.DbNull },
+          },
+          _max: { createdAt: true },
+        })).map((group) => ({
+          taskId: group.taskId,
+          createdAt: group._max.createdAt,
+        }))
     : [];
   const answeredAt = new Map<number, number>();
-  for (const group of own) {
-    if (group._max.createdAt) answeredAt.set(group.taskId, group._max.createdAt.getTime());
+  for (const entry of own) {
+    if (entry.createdAt) answeredAt.set(entry.taskId, entry.createdAt.getTime());
   }
   const candidates = rows.filter((row) => isQuietAgentMention(row, answeredAt));
   if (candidates.length === 0) return rows;

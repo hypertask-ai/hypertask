@@ -6,6 +6,7 @@ import prisma from "@/lib/prisma";
 import { userCommentCountsByTaskId } from "@/utils/controllers/tasks/userCommentCounts";
 import { getInboxTabs } from "@/utils/helperFunctions/helperFunctions";
 import { markQuietAgentMentions } from "@/utils/controllers/notifications/quietOwnerInbox";
+import { loadUnreadCommentCounts } from "@/utils/controllers/notifications/unreadCommentCounts";
 import { inboxConfig } from "@/lib/configs/inbox.config";
 import { generalConfig } from "@/lib/configs/general.config";
 import type { AgentScopes } from "@/lib/mcp/agents/scopes";
@@ -587,30 +588,7 @@ const notificationGetAll = async (
 
           const [unreadCommentCounts, unreadNotificationCounts] =
             await Promise.all([
-            readStates.length
-              ? prisma.comment.groupBy({
-                  by: ["taskId"],
-                  where: {
-                    AND: [
-                      {
-                        OR: readStates.map((readState) => ({
-                          taskId: readState.taskId,
-                          createdAt: { gt: readState.lastReadAt },
-                        })),
-                      },
-                      {
-                        OR: [
-                          { creatorId: null },
-                          { creatorId: { not: parsedUserId } },
-                          { agentId: { not: null } },
-                        ],
-                      },
-                    ],
-                    activity: { equals: Prisma.DbNull },
-                  },
-                  _count: { _all: true },
-                })
-              : Promise.resolve([]),
+            loadUnreadCommentCounts({ prisma, readStates, parsedUserId }),
             taskIdsWithoutReadState.length
               ? prisma.notification.groupBy({
                   by: ["taskId"],
@@ -629,7 +607,7 @@ const notificationGetAll = async (
           ]);
 
           unreadCommentCounts.forEach((row) => {
-            unreadCountByTaskId.set(row.taskId, row._count._all);
+            unreadCountByTaskId.set(row.taskId, row.count);
           });
 
           unreadNotificationCounts.forEach((row) => {
