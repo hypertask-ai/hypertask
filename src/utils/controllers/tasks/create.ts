@@ -99,11 +99,21 @@ const create = async ({title, description, section, userId, ranking, projectId,s
             await assertBoardTakesNewTickets(allowedProject, currentUser.id);
 
             recordAgentBoardScopeMiss(allowedProject.id, "write");
-            const sectionExists = await prisma.section.findFirst({
-                where:{
-                    id:sectionId
-                }
-            })
+            const [sectionExists, count] = await Promise.all([
+                prisma.section.findFirst({
+                    where:{
+                        id:sectionId
+                    }
+                }),
+                index == 0
+                    ? prisma.task.count({
+                        where:{
+                            sectionId:sectionId,
+                            status:"Normal"
+                        }
+                    })
+                    : Promise.resolve(0),
+            ])
             console.log("🚀 ~ create ~ sectionExists:", sectionExists)
 
             if (!sectionExists) 
@@ -118,12 +128,6 @@ const create = async ({title, description, section, userId, ranking, projectId,s
 
             let task;
             let boardWebhookDeliveryIds: string[] = [];
-            const count  = await prisma.task.count({
-                where:{
-                    sectionId:sectionId,
-                    status:"Normal"
-                }
-            })
             const body = {title,
                 description,
                 section,
@@ -169,7 +173,6 @@ const create = async ({title, description, section, userId, ranking, projectId,s
                 }, "web", null, projectId)
                 task = created.result
                 boardWebhookDeliveryIds = created.boardWebhookDeliveryIds
-                await recordTeamTaskCreated(task.project.teamId)
             }
             else{
                 const created = await createTaskWithBoardWebhookOutbox(prisma, taskCreatedActor, async (tx) => {
@@ -193,12 +196,11 @@ const create = async ({title, description, section, userId, ranking, projectId,s
                 }, "web", null, projectId)
                 task = created.result
                 boardWebhookDeliveryIds = created.boardWebhookDeliveryIds
-                await recordTeamTaskCreated(task.project.teamId)
             }
-            await logPersonal(userId, "create task", { projectId, sectionId, taskId: task.id, outcome: "created" }, body)
-            await publishBoardWebhookDeliveries(boardWebhookDeliveryIds)
-            
             await Promise.all([
+                recordTeamTaskCreated(task.project.teamId),
+                logPersonal(userId, "create task", { projectId, sectionId, taskId: task.id, outcome: "created" }, body),
+                publishBoardWebhookDeliveries(boardWebhookDeliveryIds),
                 upsertTaskDescription({
                     content: "",
                     taskId: task.id,
