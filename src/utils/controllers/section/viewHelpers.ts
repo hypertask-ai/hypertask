@@ -35,12 +35,12 @@ async function updateBoardViewColumns(
     })
     const needsFallback = views.some((view) => !Array.isArray(view.board_columns_view) || view.board_columns_view.length === 0)
     const fallbackColumns = needsFallback ? await boardColumnsForProject(projectId, tx) : []
-    await Promise.all(views.map((view) => {
+    await Promise.all(views.map(async (view) => {
       const stored = Array.isArray(view.board_columns_view) && view.board_columns_view.length > 0
-        ? (view.board_columns_view as ISection[])
+        ? (view.board_columns_view as unknown as ISection[])
         : fallbackColumns
       const columns = mapColumns(stored)
-      return tx.view.update({
+      await tx.view.update({
         where: { id: view.id },
         data: { board_columns_view: columns as unknown as Prisma.InputJsonValue }
       })
