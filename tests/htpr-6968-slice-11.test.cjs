@@ -88,7 +88,7 @@ function fixture(endpoint, scenario = {}) {
       groupBy: async args => { step("inbox-pairs", args); return scenario.noPairs ? [] : [{ type: "Comment", taskId: 42 }, { type: "Mention", taskId: 42 }, { type: "Comment", taskId: 43 }, { type: "Comment", taskId: null }, { type: "Comment", taskId: 44 }]; },
     },
     task: { findMany: async args => {
-      step("inbox-task-boards", args);
+      step("inbox-task-boards", { ...args, relationLoadStrategy: undefined });
       return [{ id: 42, projectId: 15, project: { title: "Alpha", name: "old" } }, { id: 43, projectId: 16, project: scenario.noProjectName ? null : { title: null, name: "Beta" } }];
     } },
     $transaction: async (callback) => callback(db),
