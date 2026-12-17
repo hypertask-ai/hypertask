@@ -35,7 +35,6 @@ function load(file, mocks = {}, sourceRoot = root) {
     if (id === "@/lib/api/errorMessage") return load("src/lib/api/errorMessage.ts", {});
     if (["./taskWriterSkills", "@/lib/ai/taskWriterSkills"].includes(id)) return metadata;
     if (id === "@/lib/flags/keys") return keys;
-    if (id === "@/lib/flags/definitions/htpr-7736-chat-follows-task") return jiti(path.join(root, "src/lib/flags/definitions/htpr-7736-chat-follows-task.ts"));
     if (id === "@/lib/analytics/productPerformance") return { beginTaskCreatePerformanceTrace: () => null, completeTaskCreatePerformanceTrace: () => {}, completeTaskCreatePerformanceTraceAfterPaint: () => {} };
     if (id === "@/components/Common/ComposerPlusActions") return { ComposerPlusActions: () => null };
     if (id === "@/components/Global/ModelSelectorDropdown") return { TaskWriterModelPicker: () => null, useTaskWriterModel: () => undefined };

@@ -144,10 +144,9 @@ test("members GET overlaps access validation with member read and hides members 
   assert.equal(Object.hasOwn(response.body, "members"), false);
 });
 
-test("getBoardHygiene loads project reads, overlaps flag with counts, and skips all reads on denial", async () => {
+test("getBoardHygiene loads project reads, overlaps counts, and skips all reads on denial", async () => {
   const started = [];
   const projectCalls = [];
-  const flagGate = deferred();
   const countGate = deferred();
   const openGate = deferred();
   const staleGate = deferred();
@@ -187,12 +186,6 @@ test("getBoardHygiene loads project reads, overlaps flag with counts, and skips 
   const { getBoardHygiene } = loadModule(
     "src/utils/controllers/projects/hygiene.ts",
     {
-      "@/lib/flags": stubFlags({
-        "htpr-7975-column-work-limits": () => {
-          started.push("flag");
-          return flagGate.promise;
-        },
-      }),
       "@/lib/prisma": { default: prisma },
       "./getAllIncludes": {
         getProjectWhere: () => ({ ownerId: 6 }),
@@ -200,16 +193,15 @@ test("getBoardHygiene loads project reads, overlaps flag with counts, and skips 
     },
   );
   const pending = getBoardHygiene(15, 6, null, null);
-  await waitFor(() => started, 5);
-  assert.deepEqual([...started].sort(), ["count", "flag", "open", "project", "stale"]);
+  await waitFor(() => started, 4);
+  assert.deepEqual([...started].sort(), ["count", "open", "project", "stale"]);
   assert.equal(projectCalls[0].relationLoadStrategy, undefined);
-  flagGate.resolve(true);
   countGate.resolve(10);
   openGate.resolve([{ sectionId: 1, _count: { _all: 9 } }]);
   staleGate.resolve([{ sectionId: 1, _count: { _all: 2 } }]);
   const report = await pending;
   assert.equal(report.untaggedOpenTickets, 10);
-  assert.equal(report.columns[0].wipLimit, 4);
+  assert.equal(report.columns[0].wipLimit, null);
   started.length = 0;
   projectFound = false;
   assert.equal(await getBoardHygiene(15, 6, null, null), null);

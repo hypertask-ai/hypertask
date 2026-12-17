@@ -8,14 +8,11 @@ import { useFileUpload } from "@/components/Common/AttachmentsUpload/FileUploadH
 import { shouldBlockAiDueToByokProvider } from "@/lib/byokSelectedProviderGate";
 import { isGuestCookieUser } from "@/lib/demo/isGuestClient";
 import type { useAiChatState } from "./useAiChatState";
-import { HTPR_7736_CHAT_FOLLOWS_TASK_FLAG } from "@/lib/flags/definitions/htpr-7736-chat-follows-task";
-import { useFlag } from "@/hooks/useFlag";
 import type { QueuedAiChatMessage, SessionMessageQueue } from "@/lib/aiChat/sessionMessageQueue";
 
 type Context = { navigationKey?: string | null; parallelStreams?: SessionStreams; agentSidebarChatsEnabled: boolean; persistentQueue?: SessionMessageQueue } & Pick<ReturnType<typeof useAiChatState>, "sessionIntentGenerationRef" | "sessionSetupRef" | "resolvedBoardSessionRef" | "clearMessageQueue" | "selectSessionInHistory" | "createSession" | "showGeneralChatInHistory" | "editor" | "isFullScreenChat" | "setDockedChatScope" | "currentProject" | "previousProjectIdRef" | "deleteSessionInHistory" | "manualChat" | "messageQueueRef" | "setQueuedMessages" | "sendInFlightRef" | "modelBilling" | "currentAiOption" | "pathname" | "currentUser" | "taskId" | "sessionsRef" | "dockedChatScope" | "sessionContextKey" | "chatHistoryReadyRef" | "aiChatBoardSessionMap" | "setAiChatBoardSessionMap" | "setRecentChatBoardIds" | "shouldLoadChatHistory" | "resolveHistorySession" | "getDisplayedSession" | "sessionPagingEnabled">;
 
 export function useAiChatSessions(context: Context) {
-  const followsTaskNavigation = useFlag(HTPR_7736_CHAT_FOLLOWS_TASK_FLAG);
   const {
   navigationKey, parallelStreams, sessionIntentGenerationRef, sessionSetupRef, resolvedBoardSessionRef, clearMessageQueue, selectSessionInHistory,
   createSession, showGeneralChatInHistory, editor, isFullScreenChat, setDockedChatScope, currentProject, previousProjectIdRef,
@@ -204,7 +201,7 @@ export function useAiChatSessions(context: Context) {
         const created = await createSession(() => sessionIntentGenerationRef.current === generation);
         return sessionIntentGenerationRef.current === generation ? created : undefined;
       }
-      if (followsTaskNavigation && !isFullScreenChat) {
+      if (false) {
         const selected = getDisplayedSession();
         return selected?.userId === userId ? selected : undefined;
       }
@@ -387,7 +384,7 @@ export function useAiChatSessions(context: Context) {
     sessionContextKey,
     selectSessionInHistory,
     setAiChatBoardSessionMap,
-    taskId, manualChat, sessionPagingEnabled, parallelStreams, resolveHistorySession, getDisplayedSession, followsTaskNavigation,
+    taskId, manualChat, sessionPagingEnabled, parallelStreams, resolveHistorySession, getDisplayedSession,
   ]);
 
   useEffect(() => {

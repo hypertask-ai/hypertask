@@ -37,7 +37,7 @@ function chat({ fullscreen = true } = {}) {
   };
   const { useAiChatSessions } = load("src/hooks/MultiPages/AIChat/useAiChatSessions.ts", {
     react: hooks,
-    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-7736-chat-follows-task" },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/lib/ai/composeIntroTaskId": { composeIntroTaskId: () => undefined },
     "@/lib/agents/chatViewerState": { getNativeSidebarChat: () => null },
