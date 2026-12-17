@@ -55,6 +55,7 @@ async function handler(
     orderBy:{
       value:"asc"
     },
+    relationLoadStrategy: "join",
   });
   return res.status(200).json(labels.map((label) => ({
     ...label,
