@@ -35,11 +35,6 @@
       "count": 1
     }
   },
-  "src/app/[...boardURL]/error.tsx": {
-    "tailwindcss/no-custom-classname": {
-      "count": 5
-    }
-  },
   "src/app/agents/AgentsRegister.tsx": {
     "hypertask-style/no-raw-tailwind-colors": {
       "count": 1
@@ -176,7 +171,7 @@
   },
   "src/app/inbox/Inbox.tsx": {
     "tailwindcss/no-custom-classname": {
-      "count": 13
+      "count": 10
     }
   },
   "src/app/inbox/agent/AgentInbox.tsx": {
@@ -225,7 +220,7 @@
   },
   "src/app/my-tasks/MyTasks.tsx": {
     "tailwindcss/no-custom-classname": {
-      "count": 6
+      "count": 1
     }
   },
   "src/app/my-tasks/MyTasksKanbanFilterModal.tsx": {
@@ -320,7 +315,7 @@
       "count": 1
     },
     "tailwindcss/no-custom-classname": {
-      "count": 9
+      "count": 6
     }
   },
   "src/app/share/SharedTaskDetailComp.tsx": {
@@ -425,9 +420,6 @@
   "src/components/AI_CHAT/MessageItem.tsx": {
     "hypertask-style/no-forbidden-utilities": {
       "count": 1
-    },
-    "tailwindcss/no-custom-classname": {
-      "count": 5
     }
   },
   "src/components/Common/AttachmentsUpload/AttachmentControls.tsx": {
@@ -559,9 +551,6 @@
       "count": 2
     },
     "hypertask-style/no-unapproved-color-literals": {
-      "count": 1
-    },
-    "tailwindcss/no-custom-classname": {
       "count": 1
     }
   },
@@ -733,11 +722,6 @@
   "src/components/Modals/FilterModals/SelectFilters/FilterHTC.tsx": {
     "tailwindcss/no-custom-classname": {
       "count": 1
-    }
-  },
-  "src/components/Modals/GuestLoginModal/index.tsx": {
-    "tailwindcss/no-custom-classname": {
-      "count": 4
     }
   },
   "src/components/Modals/InteractiveTutorialMobileBlocking/InteractiveTutorialMobileBlocking.tsx": {
@@ -912,7 +896,7 @@
   },
   "src/components/Modals/Settings/SettingsShell.tsx": {
     "tailwindcss/no-custom-classname": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/Modals/Settings/SettingsTeamPicker.tsx": {
@@ -999,11 +983,6 @@
     },
     "hypertask-style/no-raw-tailwind-colors": {
       "count": 5
-    }
-  },
-  "src/components/Modals/TrialPlan/TrialPlanComponents.tsx": {
-    "tailwindcss/no-custom-classname": {
-      "count": 2
     }
   },
   "src/components/Modals/ViewModals/ManageViewsModals.tsx": {
@@ -1188,7 +1167,7 @@
   },
   "src/components/PageComponents/Interactive-Onboarding/Components/Landing/Section.tsx": {
     "tailwindcss/no-custom-classname": {
-      "count": 4
+      "count": 3
     }
   },
   "src/components/PageComponents/Interactive-Onboarding/Components/Landing/Task.tsx": {
@@ -1361,19 +1340,14 @@
       "count": 1
     }
   },
-  "src/components/PageComponents/Kanban/KanbanHomepageComponents/KanbanBulkActionBar.tsx": {
-    "tailwindcss/no-custom-classname": {
-      "count": 1
-    }
-  },
   "src/components/PageComponents/Kanban/KanbanSectionComponents/NewTaskButton.tsx": {
     "tailwindcss/no-custom-classname": {
-      "count": 3
+      "count": 2
     }
   },
   "src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx": {
     "tailwindcss/no-custom-classname": {
-      "count": 7
+      "count": 5
     }
   },
   "src/components/PageComponents/Kanban/KanbanTaskComponents/ProgressiveTaskPlaceholder.tsx": {
@@ -1384,9 +1358,6 @@
   "src/components/PageComponents/Kanban/KanbanTaskComponents/TaskDraggableContainer.tsx": {
     "hypertask-style/no-unapproved-color-literals": {
       "count": 3
-    },
-    "tailwindcss/no-custom-classname": {
-      "count": 1
     }
   },
   "src/components/PageComponents/Kanban/KanbanTaskComponents/TaskTopRow.tsx": {
@@ -1399,7 +1370,7 @@
   },
   "src/components/PageComponents/Kanban/TableView/TableColumnsPicker.tsx": {
     "tailwindcss/no-custom-classname": {
-      "count": 4
+      "count": 3
     }
   },
   "src/components/PageComponents/Kanban/TableView/TableTaskRow.tsx": {
@@ -1607,11 +1578,6 @@
       "count": 1
     }
   },
-  "src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/SwipeableCommentRow.tsx": {
-    "tailwindcss/no-custom-classname": {
-      "count": 1
-    }
-  },
   "src/components/PageComponents/TaskDetail/CommentAndDescription/Common/CreatedBy.tsx": {
     "hypertask-style/no-unapproved-color-literals": {
       "count": 2
@@ -1687,11 +1653,6 @@
       "count": 1
     }
   },
-  "src/components/PageComponents/TaskDetail/TaskMovement.tsx": {
-    "tailwindcss/no-custom-classname": {
-      "count": 1
-    }
-  },
   "src/components/PageComponents/TaskDetail/TaskOptions/ArchiveTaskNotifications.tsx": {
     "hypertask-style/no-unapproved-color-literals": {
       "count": 1
@@ -1755,11 +1716,6 @@
     }
   },
   "src/components/PageComponents/Trash/TaskRow.tsx": {
-    "tailwindcss/no-custom-classname": {
-      "count": 1
-    }
-  },
-  "src/components/PageComponents/Trial/TrialCard.tsx": {
     "tailwindcss/no-custom-classname": {
       "count": 1
     }
@@ -1935,9 +1891,6 @@
   "src/components/notifications/NotificationRow.tsx": {
     "hypertask-style/no-unapproved-color-literals": {
       "count": 2
-    },
-    "tailwindcss/no-custom-classname": {
-      "count": 2
     }
   },
   "src/components/notifications/assigned.tsx": {
@@ -2026,9 +1979,6 @@
   "src/components/sidebars/keyboardShortcuts.tsx": {
     "hypertask-style/no-unapproved-color-literals": {
       "count": 1
-    },
-    "tailwindcss/no-custom-classname": {
-      "count": 2
     }
   },
   "src/components/sidebars/leftSidebar.tsx": {
