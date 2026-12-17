@@ -13,22 +13,21 @@ import {
   descriptionVersionsResponseSchema,
   taskCycleQuerySchema,
   taskCycleResponseSchema,
+  type BoardDetailBody,
+  type TaskCycleQuery,
 } from "@/lib/api/contracts/taskReads";
-import type { BoardDetailBody, TaskCycleQuery } from "@/lib/api/contracts/taskReads";
 import { apiReadErrorSchema,
   aiChatChangeLogResponseSchema,
   boardMemoryResponseSchema,
   skillsListResponseSchema,
+  type AiChatChangeLogQuery,
+  type AiChatChangeLogResponse,
+  type BoardMemoryResponse,
+  type SkillsListQuery,
+  type SkillsListResponse,
 } from "@/lib/api/contracts/settingsReads";
 
 import { boardMemoryRoute } from "@/lib/constants/APIRouteConstants";
-import type {
-  AiChatChangeLogQuery,
-  AiChatChangeLogResponse,
-  BoardMemoryResponse,
-  SkillsListQuery,
-  SkillsListResponse,
-} from "@/lib/api/contracts/settingsReads";
 
 export async function getBoardMemory(projectId: number): Promise<JsonResponse<BoardMemoryResponse>> {
   const response = await getJsonWithResponse<BoardMemoryResponse>(`${boardMemoryRoute}?${new URLSearchParams({ projectId: String(projectId) })}`, {

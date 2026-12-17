@@ -1,11 +1,8 @@
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
-import { resolveAiModel as resolveLegacyAiModel } from "@/app/api/ai/_lib/modelProvider";
+import { resolveAiModel as resolveLegacyAiModel, aiUsageProviderForCredential, configureAiModelUsage, type AiGatewayTags, isAiGatewayEnabled, providerOptionsForAiModel } from "@/app/api/ai/_lib/modelProvider";
 import { defaultModelKeyFor } from "@/lib/aiModelOptions";
-import { resolveAiFallbackCredential, getAiDefaultModelContext, resolveAutomaticAiModel } from "@/app/api/ai/_lib/byokKeys";
-import { getByokOrTeamGatewayApiKeyForProvider } from "@/app/api/ai/_lib/byokKeys";
-import { aiUsageProviderForCredential, configureAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
+import { resolveAiFallbackCredential, getAiDefaultModelContext, resolveAutomaticAiModel, getByokOrTeamGatewayApiKeyForProvider } from "@/app/api/ai/_lib/byokKeys";
 import { renderPrompt } from "@/lib/ai/prompts/registry";
-import { type AiGatewayTags, isAiGatewayEnabled, providerOptionsForAiModel } from "@/app/api/ai/_lib/modelProvider";
 import { generateText } from "ai";
 
 function titleReasoningApi(): Pick<typeof import("@/app/api/ai/_lib/reasoningEffort"), "applyReasoningToParams" | "CHAT_TITLE_MAX_OUTPUT_TOKENS"> | null {
