@@ -49,6 +49,7 @@ import { useHydrated } from "@/hooks/General/useHydrated";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 
 import { isGuestUser } from "@/lib/demo/guest";
+import { markSidebarOnboardingWelcome } from "@/lib/aiChat/guestAutoOpen";
 import NoBoardsEmptyState from "./NoBoardsEmptyState";
 
 
@@ -640,6 +641,16 @@ useEffect(() => {
 ])
 
 useEffect(() => {
+  if (searchParams?.get("welcome_ai") !== "1" || welcomeAiHandledRef.current) return;
+  const projectId = Number(searchParams.get("id") || slugs || 0);
+  if (projectId > 0) markSidebarOnboardingWelcome(projectId);
+  welcomeAiHandledRef.current = true;
+  setAiChatAutoOpenSuppressed(false);
+  setAiChatExplicitOpenAt(Date.now());
+  setShowAiChatInterface(true);
+}, [searchParams, slugs, welcomeAiHandledRef, setAiChatAutoOpenSuppressed, setAiChatExplicitOpenAt, setShowAiChatInterface]);
+
+useEffect(() => {
   if (!searchParams || !slugs || surfaceInitializedFor !== surfaceInitializationKey) return;
   if (window.location.pathname.startsWith("/detail/") && window.history.state?.cachedTaskDetail) return;
   if (boardSwitchIntentHoldsAddressRepair(Number(slugs))) return;
@@ -656,11 +667,9 @@ useEffect(() => {
   const params = new URLSearchParams(searchParams.toString());
   let shouldReplaceUrl = false;
 
-  if (params.get("welcome_ai") === "1" && !welcomeAiHandledRef.current) {
-    welcomeAiHandledRef.current = true;
-    setAiChatAutoOpenSuppressed(false);
-    setAiChatExplicitOpenAt(Date.now());
-    setShowAiChatInterface(true);
+  if (params.get("welcome_ai") === "1") {
+    markSidebarOnboardingWelcome(currentProject.id);
+    if (!welcomeAiHandledRef.current) { welcomeAiHandledRef.current = true; setAiChatAutoOpenSuppressed(false); setAiChatExplicitOpenAt(Date.now()); setShowAiChatInterface(true); }
   }
 
   if (params.has("welcome_ai")) {

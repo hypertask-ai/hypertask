@@ -9,7 +9,7 @@ import { aiChatAutoOpenPageAtom, aiChatAutoOpenSuppressedAtom, aiChatPinnedAtom,
 import { useFlag } from "@/hooks/useFlag";
 import { chatNavigationKey, readChatNavigationState, writeChatNavigationState } from "@/lib/aiChat/chatNavigationState";
 import { aiChatAutoOpenPage } from "@/lib/aiChat/autoOpenPreferences";
-import { guestAutoOpenAllowed, markSidebarOnboardingWelcome, sidebarOnboardingAutoOpenAllowed, signedInBoardAutoOpenAllowed } from "@/lib/aiChat/guestAutoOpen";
+import { guestAutoOpenAllowed, hasSidebarOnboardingWelcome, markSidebarOnboardingWelcome, sidebarOnboardingAutoOpenAllowed, signedInBoardAutoOpenAllowed } from "@/lib/aiChat/guestAutoOpen";
 import { useConnectAgentOverlay } from "@/hooks/useConnectAgentOverlay";
 import { useAiChatOpenPreferences, useSyncAiChatOpenPreferences } from "./useAiChatOpenPreferences";
 import { useKeepChatClosed } from "./useKeepChatClosed";
@@ -37,8 +37,11 @@ export function useAiChatAutoOpen(mobile: boolean) {
   const embeddedTicketPath = useRecoilValue(aiChatEmbeddedTicketPathAtom);
   const pathname = embeddedTicketPath ?? route;
   const search = useSearchParams();
-  if (typeof window !== "undefined" && sidebarOnboardingEnabled && search?.get("welcome_ai") === "1")
-    markSidebarOnboardingWelcome(Number(search?.get("id") || board?.id || 0));
+  const isWelcomeQuery = search?.get("welcome_ai") === "1";
+  const welcomeBoardId = Number(search?.get("id") || board?.id || 0);
+  const handledWelcomeBoards = useRef<Record<number, boolean>>({});
+  if (typeof window !== "undefined" && isWelcomeQuery)
+    markSidebarOnboardingWelcome(welcomeBoardId);
   const [newTicketPath, setNewTicketPath] = useRecoilState(aiChatNewTicketPathAtom);
   const [suppressed, setSuppressed] = useRecoilState(aiChatAutoOpenSuppressedAtom);
   const pinned = useRecoilValue(aiChatPinnedAtom) === true;
@@ -57,7 +60,7 @@ export function useAiChatAutoOpen(mobile: boolean) {
   const autoOpenedPage = useRef<string | null>(null);
   const navigationPageKey = `${navigationKey}:${pageKey}`;
   const fullScreenReturnPage = useRef<string | null>(null);
-  const manualOpen = !embeddedTicketPath && (search?.get("newTaskAi") === "1" || search?.get("welcome_ai") === "1" || search?.has("agentSidebar") === true);
+  const manualOpen = !embeddedTicketPath && (search?.get("newTaskAi") === "1" || isWelcomeQuery || search?.has("agentSidebar") === true);
   const guestAutoOpen = chatAutoOpenAllowed && guestAutoOpenEnabled && guestAutoOpenAllowed({ user, page, mobile });
   const sidebarOnboardingEligible = sidebarOnboardingEnabled && sidebarOnboardingAutoOpenAllowed({ user, page, mobile });
   const sidebarOnboarding = useConnectAgentOverlay(board?.id ?? 0, user?.id ?? 0, sidebarOnboardingEligible);
@@ -75,10 +78,13 @@ export function useAiChatAutoOpen(mobile: boolean) {
       restoreVisit.current = pageKey;
       attemptedRestore.current = null;
     } else if (previousPage.current !== pageKey) restoreVisit.current = null;
+    if (isWelcomeQuery && welcomeBoardId > 0) handledWelcomeBoards.current[welcomeBoardId] = false;
+    const welcomeOpen = !embeddedTicketPath && welcomeBoardId > 0 && hasSidebarOnboardingWelcome(welcomeBoardId) && !handledWelcomeBoards.current[welcomeBoardId];
     const savedOpen = readChatNavigationState(navigationKey).open;
-    const restorePanel = chatAutoOpenAllowed && navigationKey && page && page !== "aiChatOpenNewTickets" && !manualOpen && typeof savedOpen === "boolean" &&
+    const restorePanel = chatAutoOpenAllowed && navigationKey && page && page !== "aiChatOpenNewTickets" && !manualOpen && !welcomeOpen && typeof savedOpen === "boolean" &&
       restoreVisit.current === pageKey && attemptedRestore.current !== navigationPageKey;
     if (navigationKey && page && restoreVisit.current === pageKey) attemptedRestore.current = navigationPageKey;
+    if (!manualOpen && welcomeOpen) handledWelcomeBoards.current[welcomeBoardId] = true;
     previousRoute.current = route;
     const returningFromFullScreen = (previousPage.current ?? lastPage)?.startsWith(`${user.id}:/chat`);
     const changed = pageChangedSinceLastVisit(previousPage.current, lastPage, pageKey, true);
@@ -95,7 +101,7 @@ export function useAiChatAutoOpen(mobile: boolean) {
       fullScreenReturnPage.current = pageKey;
     }
 
-    if (!page || manualOpen || fullScreenReturnPage.current === pageKey) return;
+    if (!page || manualOpen || welcomeOpen || fullScreenReturnPage.current === pageKey) return;
     if (restorePanel && typeof savedOpen === "boolean") {
       restoredPage.current = navigationPageKey;
       pendingOpenRestore.current = savedOpen;
@@ -112,7 +118,7 @@ export function useAiChatAutoOpen(mobile: boolean) {
     autoOpenedPage.current = pageKey;
     setExplicitOpenAt(null);
     setOpen(true);
-  }, [navigationKey, navigationPageKey, route, enabled, ready, savedSwitchesReadyForOpen, pathname, pageKey, page, newTicketPath, manualOpen, allowed, chatAutoOpenAllowed, mobile, user?.id, guestAutoOpen, suppressed, setSuppressed, setOpen, setExplicitOpenAt, setNewTicketPath, lastPage, setLastPage]);
+  }, [navigationKey, navigationPageKey, route, enabled, ready, savedSwitchesReadyForOpen, pathname, pageKey, page, newTicketPath, manualOpen, isWelcomeQuery, embeddedTicketPath, welcomeBoardId, allowed, chatAutoOpenAllowed, mobile, user?.id, guestAutoOpen, suppressed, setSuppressed, setOpen, setExplicitOpenAt, setNewTicketPath, lastPage, setLastPage]);
 
   useEffect(() => {
     if (!enabled || !ready || !savedSwitchesReadyForOpen || !navigationKey || !page || manualOpen) return;
