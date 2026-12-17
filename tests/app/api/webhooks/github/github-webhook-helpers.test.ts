@@ -23,6 +23,7 @@ function demo() {
   assert.equal(repositoryParts('invalid/repo/extra'), null)
   assert.equal(escapeHtml('<a&b>'), '&lt;a&amp;b&gt;')
   assert.equal(isValidCheckSuitePayload(null), false)
+  assert.equal(isValidCheckSuitePayload({ head_sha: 'abc' }), false)
   assert.equal(
     isValidCheckSuitePayload({
       app: { id: 1, name: 'ci' },
