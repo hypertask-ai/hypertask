@@ -16,6 +16,7 @@ import { boardDefaultShowsSubtasks } from "@/lib/savedViews/boardDefaultSubtasks
 import { attachWaitingOnUsers, type WaitingOnUserSummary } from "@/utils/controllers/tasks/attachWaitingOnUsers";
 import {
   attachOpenBlockingTasks,
+  type PreloadedSectionsByProject,
   type TaskWithBlockingRelations,
 } from "@/utils/controllers/tasks/attachOpenBlockingTasks";
 
@@ -34,6 +35,18 @@ const withAgentStatus = <T extends { id: number }>(tasks: T[], rows: Awaited<Age
   return tasks.map((task) =>
     agentStatusById.has(task.id) ? { ...task, agentStatus: agentStatusById.get(task.id) ?? null } : task,
   );
+};
+
+const preloadedSectionsFor = (
+  project: { id: number; section?: unknown },
+): PreloadedSectionsByProject | undefined => {
+  if (!Array.isArray(project.section)) return undefined;
+  return new Map([
+    [
+      project.id,
+      project.section as Array<{ section_title: string; isDone?: boolean | null }>,
+    ],
+  ]);
 };
 
 const getBoardTasks = async (
@@ -96,10 +109,12 @@ const getBoardTasks = async (
       },
       relationLoadStrategy: "join",
     });
+    const preloadedSections = preloadedSectionsFor(project);
     const enrichTasks = async () => {
       if (!parallel) {
         const tasksWithOpenBlockers = await attachOpenBlockingTasks(
           tasks as Array<(typeof tasks)[number] & TaskWithBlockingRelations>,
+          preloadedSections,
         );
         const tasksWithWaitingOnUsers = await attachWaitingOnUsers(
           tasksWithOpenBlockers,
@@ -112,7 +127,10 @@ const getBoardTasks = async (
         return withAgentStatus(tasksWithWaitingOnUsers, agentStatusRows);
       }
       const [tasksWithOpenBlockers, waitingRows, agentStatusRows] = await Promise.all([
-        attachOpenBlockingTasks(tasks as Array<(typeof tasks)[number] & TaskWithBlockingRelations>),
+        attachOpenBlockingTasks(
+          tasks as Array<(typeof tasks)[number] & TaskWithBlockingRelations>,
+          preloadedSections,
+        ),
         attachWaitingOnUsers(tasks, currentUserId ?? userId),
         attachAgentStatus(tasks, Date.now(), { userId, projectId }),
       ]);
