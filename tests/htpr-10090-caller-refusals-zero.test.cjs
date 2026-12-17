@@ -6,13 +6,9 @@ const refusal = load('src/lib/api/refusal.ts', {
   '@/lib/planLimits': { isPlanLimitReachedError: () => false },
 });
 
-test('caller-refusal baseline retains only six allowances in the three SHA-pinned agent-scope files', () => {
-  assert.equal(Object.values(baseline).reduce((sum, count) => sum + count, 0), 6);
-  assert.deepEqual(baseline, {
-    'src/lib/mcp/operations/comments/operation.ts': 4,
-    'src/lib/mcp/operations/tasks/operation.ts': 1,
-    'src/lib/mcp/operations/tasks/search/operation.ts': 1,
-  });
+test('caller-refusal baseline has zero allowances after clearing the last three files', () => {
+  assert.equal(Object.values(baseline).reduce((sum, count) => sum + count, 0), 0);
+  assert.deepEqual(baseline, {});
 });
 
 test('forwarded refusals retain status, code and message while server faults stay separate', async () => {
