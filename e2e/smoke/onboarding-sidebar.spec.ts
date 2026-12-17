@@ -38,11 +38,12 @@ test('Variant A HyperAI onboarding sidebar opens without blocking popup', async 
   await page.getByRole('button', { name: /Back to choices/ }).click()
   await page.getByRole('button', { name: 'Connect my coding agent', exact: true }).click()
   await expect(page.getByText(/One-prompt setup|Agent connected/)).toBeVisible()
-  await page.getByRole('button', { name: /Back to choices/ }).click()
   if (process.env.BROWSER_SMOKE_PR && process.env.SMOKE_POSTDEPLOY !== '1') {
     await page.route(/\/api\/users\/ai-connection-status\?mode=overlay$/, (route) =>
       route.request().method() === 'POST' ? route.fulfill({ status: 200, json: { ok: true } }) : route.continue(),
     )
+    await page.goto(`${boardPath}${boardPath.includes('?') ? '&' : '?'}welcome_ai=1`, { waitUntil: 'load' })
+    await expect(page.getByText(GUIDE_PROMPT)).toBeVisible({ timeout: 20_000 })
     await page.getByRole('button', { name: 'Just let me look around', exact: true }).click()
     await expect(page.getByText(GUIDE_PROMPT)).toBeHidden()
   }
