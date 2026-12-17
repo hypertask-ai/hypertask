@@ -3384,9 +3384,10 @@ function galleryModes(include, mode = "EVERYONE") {
   return `${JSON.stringify({ capturedAt: "2026-11-16T00:00:00.000Z", modes: body }, null, 2)}\n`;
 }
 
-function galleryRemovalRepo(t, { ui = galleryUiBase, server = galleryServerBase, mode = "EVERYONE" } = {}) {
+function galleryRemovalRepo(t, { ui = galleryUiBase, server = galleryServerBase, mode = "EVERYONE", layoutLock } = {}) {
   const { dir, git } = makeRepo(t);
   perFlagLayout(dir);
+  if (layoutLock !== undefined) writeFile(dir, "e2e/smoke/layout-lock.flag-changes.json", `${JSON.stringify(layoutLock, null, 2)}\n`);
   writeFile(dir, "src/lib/flags.ts", retiredFlagsSource(""));
   writeFile(dir, `src/lib/flags/definitions/${GALLERY_KEY}.ts`, `export const GALLERY_FLAG = "${GALLERY_KEY}";\nexport default { key: GALLERY_FLAG, description: "Gallery", shippedOn: "2026-10-09" } as const;\n`);
   writeFile(dir, "e2e/smoke/production-flag-modes.json", galleryModes(true, mode));
@@ -3400,7 +3401,8 @@ function galleryRemovalRepo(t, { ui = galleryUiBase, server = galleryServerBase,
   return { dir, git, base };
 }
 
-function commitGalleryRemoval(dir, git, { ui = galleryUiHead, server = galleryServerHead, mode = "EVERYONE" } = {}) {
+function commitGalleryRemoval(dir, git, { ui = galleryUiHead, server = galleryServerHead, mode = "EVERYONE", layoutLock } = {}) {
+  if (layoutLock !== undefined) writeFile(dir, "e2e/smoke/layout-lock.flag-changes.json", `${JSON.stringify(layoutLock, null, 2)}\n`);
   fs.unlinkSync(path.join(dir, `src/lib/flags/definitions/${GALLERY_KEY}.ts`));
   fs.unlinkSync(path.join(dir, `e2e/smoke/flag-modes/${GALLERY_KEY}.json`));
   writeFile(dir, "src/lib/flags.ts", retiredFlagsSource(GALLERY_KEY));
@@ -3421,6 +3423,34 @@ test("a pull request that only removes one flag already on for everyone passes",
   assert.equal(result.pass, true, result.reason);
   assert.equal(result.ownerReview, "exempt-ui");
   assert.equal(result.reason, `This pull request only removes feature flag ${GALLERY_KEY}, already on for everyone.`);
+});
+
+const layoutEntry = (flag, screen, reason) => ({
+  flag,
+  ticket: "https://app.hypertask.ai/detail/project-15/6556",
+  screen,
+  landmarks: ["title"],
+  reason,
+});
+
+test("a flag retirement may remove its own layout-lock flag-changes entry", async (t) => {
+  const baseLayout = [layoutEntry(GALLERY_KEY, "ticket/Mobile", "Retired."), layoutEntry("htpr-1-other", "board/Desktop", "Keep.")];
+  const headLayout = [layoutEntry("htpr-1-other", "board/Desktop", "Keep.")];
+  const { dir, git, base } = galleryRemovalRepo(t, { layoutLock: baseLayout });
+  const result = await evaluate("HTPR-2 [FEATURE] remove the gallery switch", base, commitGalleryRemoval(dir, git, { layoutLock: headLayout }), dir);
+  assert.equal(result.pass, true, result.reason);
+  assert.equal(result.reason, `This pull request only removes feature flag ${GALLERY_KEY}, already on for everyone.`);
+});
+
+test("a flag retirement may not change or remove another flag's layout-lock flag-changes entry", async (t) => {
+  const baseLayout = [layoutEntry(GALLERY_KEY, "ticket/Mobile", "Retired."), layoutEntry("htpr-1-other", "board/Desktop", "Keep.")];
+  const modified = [layoutEntry("htpr-1-other", "board/Desktop", "Changed.")];
+  const removed = [];
+  for (const headLayout of [modified, removed]) {
+    const { dir, git, base } = galleryRemovalRepo(t, { layoutLock: baseLayout });
+    const result = await evaluate("HTPR-2 [FEATURE] remove the gallery switch", base, commitGalleryRemoval(dir, git, { layoutLock: headLayout }), dir);
+    assert.equal(result.pass, false);
+  }
 });
 
 function batchRemovalRepo(t, keys) {
