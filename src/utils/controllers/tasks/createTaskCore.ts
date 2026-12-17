@@ -164,6 +164,7 @@ async function createTaskCoreWithWriter(options: CreateTaskCoreOptions, writeTas
                 uniqueIndex,
                 ticketNumber: `${projectIdentifier}-${uniqueIndex}`,
             },
+            relationLoadStrategy: "join",
             include: {
                 project: {
                     select: {
