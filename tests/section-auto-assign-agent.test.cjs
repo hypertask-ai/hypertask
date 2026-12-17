@@ -1,9 +1,8 @@
-const identity = require("./helpers/loadModule.cjs").loadModule("src/lib/identity.ts");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("./refactored-module-source.cjs");
 const path = require("node:path");
-const ts = require("typescript");
 const { createJiti } = require("jiti");
 
 const root = path.resolve(__dirname, "..");
@@ -209,22 +208,6 @@ test("column auto-assign stores either a person or a board agent", () => {
 });
 
 test("moving into an agent-configured section uses the agent-only assignment path", async () => {
-  const compile = (file) => ts.transpileModule(read(file), {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-  const load = (javascript, stubs) => {
-    const mod = { exports: {} };
-    new Function("module", "exports", "require", javascript)(
-      mod,
-      mod.exports,
-      (request) => stubs[request] ?? (request === "@/lib/identity" ? identity : require(request)),
-    );
-    return mod.exports;
-  };
   const assignedOwnerIds = [];
   const prisma = {
     section: {
@@ -300,10 +283,7 @@ test("moving into an agent-configured section uses the agent-only assignment pat
       assertAgentAssignmentChangeAllowed: async () => {},
     },
   };
-  const { default: assign } = load(
-    compile("src/utils/controllers/assignees/assign.ts"),
-    assignStubs,
-  );
+  const { default: assign } = loadModule("src/utils/controllers/assignees/assign.ts", assignStubs);
   const controllerStubs = {
     "@/lib/prisma": {
       __esModule: true,
@@ -314,10 +294,7 @@ test("moving into an agent-configured section uses the agent-only assignment pat
       default: assign,
     },
   };
-  const { autoAssignForSection } = load(
-    compile("src/utils/controllers/assignees/autoAssignForSection.ts"),
-    controllerStubs,
-  );
+  const { autoAssignForSection } = loadModule("src/utils/controllers/assignees/autoAssignForSection.ts", controllerStubs);
 
   const currentUser = { id: 6 };
   await autoAssignForSection({
@@ -483,23 +460,6 @@ test("manage columns replaces its editor modal with the auto-assignee picker", (
 });
 
 test("creating a task in an agent-configured column auto-assigns the agent", async () => {
-  const compile = (file) => ts.transpileModule(read(file), {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-  const load = (javascript, stubs) => {
-    const mod = { exports: {} };
-    new Function("module", "exports", "require", javascript)(
-      mod,
-      mod.exports,
-      (request) => stubs[request] ?? (request === "@/lib/identity" ? identity : require(request)),
-    );
-    return mod.exports;
-  };
-
   const assignCalls = [];
   let assignmentResponse = { status: 200, json: {} };
   const prisma = {
@@ -533,8 +493,8 @@ test("creating a task in an agent-configured column auto-assigns the agent", asy
           : null,
     },
   };
-  const { autoAssignForSection } = load(
-    compile("src/utils/controllers/assignees/autoAssignForSection.ts"),
+  const { autoAssignForSection } = loadModule(
+    "src/utils/controllers/assignees/autoAssignForSection.ts",
     {
       "@/lib/prisma": { __esModule: true, default: prisma },
       "./assign": {
@@ -598,29 +558,13 @@ test("creating a task in an agent-configured column auto-assigns the agent", asy
 });
 
 test("a missing task does not trigger column auto-assignment", async () => {
-  const compile = (file) => ts.transpileModule(read(file), {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-  const load = (javascript, stubs) => {
-    const mod = { exports: {} };
-    new Function("module", "exports", "require", javascript)(
-      mod,
-      mod.exports,
-      (request) => stubs[request] ?? (request === "@/lib/identity" ? identity : require(request)),
-    );
-    return mod.exports;
-  };
   const prisma = {
     task: { findUnique: async () => null },
     section: { findUnique: async () => null },
   };
   let assignCalls = 0;
-  const { autoAssignForSection } = load(
-    compile("src/utils/controllers/assignees/autoAssignForSection.ts"),
+  const { autoAssignForSection } = loadModule(
+    "src/utils/controllers/assignees/autoAssignForSection.ts",
     {
       "@/lib/prisma": { __esModule: true, default: prisma },
       "./assign": {
@@ -646,22 +590,6 @@ test("a missing task does not trigger column auto-assignment", async () => {
 });
 
 test("an archived task does not trigger column auto-assignment", async () => {
-  const compile = (file) => ts.transpileModule(read(file), {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-  const load = (javascript, stubs) => {
-    const mod = { exports: {} };
-    new Function("module", "exports", "require", javascript)(
-      mod,
-      mod.exports,
-      (request) => stubs[request] ?? (request === "@/lib/identity" ? identity : require(request)),
-    );
-    return mod.exports;
-  };
   let sectionReads = 0;
   let assignCalls = 0;
   const prisma = {
@@ -684,8 +612,8 @@ test("an archived task does not trigger column auto-assignment", async () => {
       },
     },
   };
-  const { autoAssignForSection } = load(
-    compile("src/utils/controllers/assignees/autoAssignForSection.ts"),
+  const { autoAssignForSection } = loadModule(
+    "src/utils/controllers/assignees/autoAssignForSection.ts",
     {
       "@/lib/prisma": { __esModule: true, default: prisma },
       "./assign": {

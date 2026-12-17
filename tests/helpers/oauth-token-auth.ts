@@ -1,16 +1,12 @@
-import fs from 'node:fs'
-import path from 'node:path'
-import vm from 'node:vm'
 import { randomUUID } from 'node:crypto'
-import ts from 'typescript'
 import { betterAuth, type BetterAuthOptions } from 'better-auth'
 import { prismaAdapter } from 'better-auth/adapters/prisma'
 import * as cipher from '../../src/lib/auth/oauthTokenCipher'
 import { withOAuthTokenStorage } from '../../src/lib/auth/oauthTokenStorage'
 import { oauthTokenPrisma } from './oauth-token-prisma'
+import { loadModule } from './loadModule.cjs'
 
 export function productionAuthOptions(db: unknown = {}): BetterAuthOptions {
-  const filename = path.resolve(__dirname, '../../src/lib/auth/betterAuth.ts')
   const inertPlugin = () => ({})
   const mocks: Record<string, unknown> = {
     'better-auth': { betterAuth: (options: BetterAuthOptions) => options },
@@ -27,13 +23,8 @@ export function productionAuthOptions(db: unknown = {}): BetterAuthOptions {
     '@/lib/prisma': { __esModule: true, default: db },
     'crypto': { randomUUID },
   }
-  const output = { exports: {} as { auth: BetterAuthOptions } }
-  const compiled = ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
-  vm.runInNewContext(compiled, {
-    module: output, exports: output.exports, process, console,
-    require: (specifier: string) => mocks[specifier] ?? {},
-  }, { filename })
-  return output.exports.auth
+  const stubs = new Proxy(mocks, { has: () => true, get: (target, key) => Reflect.get(target, key) ?? {} })
+  return loadModule('src/lib/auth/betterAuth.ts', stubs).auth
 }
 
 export async function oauthAuthFixture(transaction = false) {

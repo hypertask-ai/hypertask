@@ -1,18 +1,15 @@
 const path = require("node:path");
-const Module = require("node:module");
 
 const root = path.resolve(__dirname, "../..");
 const routePath = path.join(root, "src/lib/mcp/operations/comments/operation.ts");
+const { loadModule } = require("./loadModule.cjs");
 
 const {
   mcpVisibleAgentSelect,
   mapVisibleMcpAgent,
-  transpile,
 } = require(path.join(root, "tests/helpers/load-mcp-agents.cjs"));
 
 function loadRoute(comments) {
-  const javascript = transpile(routePath);
-
   let commentFindManyQuery;
   const prisma = {
     agentRunActivity: { findMany: async () => [] },
@@ -102,8 +99,6 @@ function loadRoute(comments) {
     "@/lib/mcp/listQuery": require('../task-route-loader.cjs').load('src/lib/mcp/listQuery.ts', {}),
     "@/lib/mcp/readListQuery": require('../task-route-loader.cjs').load('src/lib/mcp/readListQuery.ts', {}),
   };
-  const loaded = new Module(routePath);
-  loaded.filename = routePath;
   stubs['@/lib/agents/writing'] = require('../task-route-loader.cjs').load('src/lib/agents/writing.ts', {})
   stubs['@/lib/agents/writingEnforcement'] = require('./stub-map.cjs').enforcementFor(stubs['@/lib/agents/writing'])
   stubs['./agentChatterRouting'] = require('../task-route-loader.cjs').load('src/lib/mcp/operations/comments/agentChatterRouting.ts', {})
@@ -112,14 +107,12 @@ function loadRoute(comments) {
     '@/lib/prisma': { __esModule: true, default: prisma },
     '@/utils/controllers/projects/getAllIncludes': {},
   })
-  loaded.require = (request) => request === "@/lib/mcp/routeWrapper"
-      ? require("./mcp-route-wrapper.cjs").loadRouteWrapper(stubs)
-      : stubs[request] ?? require(request);
+  stubs["@/lib/mcp/routeWrapper"] = require("./mcp-route-wrapper.cjs").loadRouteWrapper(stubs);
   stubs["@/lib/mcp/comments/visibleReactionAgents"] =
-    require("./visible-reaction-agents.cjs").loadVisibleReactionAgentsModule(loaded.require);
-  loaded._compile(javascript, routePath);
+    require("./visible-reaction-agents.cjs").loadVisibleReactionAgentsModule((request) => stubs[request] ?? require(request));
+  const route = loadModule(routePath, stubs);
   return {
-    get: (params) => loaded.exports.GET({ nextUrl: { searchParams: new URLSearchParams(params) } }),
+    get: (params) => route.GET({ nextUrl: { searchParams: new URLSearchParams(params) } }),
     getQuery: () => commentFindManyQuery,
   };
 }
