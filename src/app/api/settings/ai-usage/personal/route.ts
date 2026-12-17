@@ -28,6 +28,7 @@ export async function GET(request: Request) {
   }
 
   const team = await prisma.team.findUnique({
+    relationLoadStrategy: "join",
     where: { id: teamId },
     select: {
       googleAccount: { select: { userId: true } },
@@ -57,13 +58,15 @@ export async function GET(request: Request) {
       ...team.members.map((member) => member.userId),
     ]),
   );
-  const users = isOwner
-    ? await prisma.user.findMany({
-        where: { id: { in: memberIds } },
-        select: { displayName: true, email: true, id: true },
-      })
-    : [];
-  const funding = await getTeamGatewayFunding({ trustedTeamId: teamId });
+  const [users, funding] = await Promise.all([
+    isOwner
+      ? prisma.user.findMany({
+          where: { id: { in: memberIds } },
+          select: { displayName: true, email: true, id: true },
+        })
+      : Promise.resolve([]),
+    getTeamGatewayFunding({ trustedTeamId: teamId }),
+  ]);
   const policy = await resolveTeamAllowancePolicy(teamId, funding?.source ?? "shared");
   const usage = await computePersonalTeamSharePct({
     includeSystemUsage: policy.mode === "plan",

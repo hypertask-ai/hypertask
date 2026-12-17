@@ -39,15 +39,29 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Team not found' }, { status: 404 })
     }
 
-    const dbUser = await prisma.user.findUnique({
-      where: { id: ctx.user.id },
-      select: {
-        id: true,
-        email: true,
-        displayName: true,
-        accountId: true,
-      },
-    })
+    const [dbUser, team, membership] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: ctx.user.id },
+        select: {
+          id: true,
+          email: true,
+          displayName: true,
+          accountId: true,
+        },
+      }),
+      prisma.team.findUnique({
+        where: { id: teamId },
+        select: { id: true, googleAccountId: true },
+      }),
+      prisma.member_Team.findFirst({
+        where: {
+          userId: ctx.user.id,
+          teamId,
+          status: 'Accepted',
+        },
+        select: { id: true },
+      }),
+    ])
 
     if (!dbUser) {
       return NextResponse.json(
@@ -59,11 +73,6 @@ export async function GET(request: NextRequest) {
         { status: 404 }
       )
     }
-
-    const team = await prisma.team.findUnique({
-      where: { id: teamId },
-      select: { id: true, googleAccountId: true },
-    })
 
     if (!team) {
       return NextResponse.json(
@@ -77,14 +86,6 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const membership = await prisma.member_Team.findFirst({
-      where: {
-        userId: ctx.user.id,
-        teamId: team.id,
-        status: 'Accepted',
-      },
-      select: { id: true },
-    })
     const ownsTeam =
       dbUser.accountId != null &&
       dbUser.accountId === team.googleAccountId
@@ -101,7 +102,7 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const agents = await getTeamAgentPresence(team.id, { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope })
+    const agents = await getTeamAgentPresence(team.id, { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }, { teamVerified: true })
     return NextResponse.json({ success: true, agents })
   } catch (error) {
     if (error instanceof TeamAgentPresenceNotFoundError) {
