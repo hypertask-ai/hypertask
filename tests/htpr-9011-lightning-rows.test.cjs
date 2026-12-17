@@ -69,6 +69,7 @@ test("RowCommandDoor renders the shared item CommandDoorButton and opens command
       default: (props) => React.createElement("button", {
         "data-variant": props.variant,
         "data-hidden": String(props.hiddenUntilHover),
+        "aria-label": props.ariaLabel,
         onClick: props.onClick,
       }),
     },
@@ -80,6 +81,8 @@ test("RowCommandDoor renders the shared item CommandDoorButton and opens command
   const row = renderToStaticMarkup(React.createElement(RowCommandDoor, { onClick() {} }));
   assert.match(row, /data-variant="item"/);
   assert.match(row, /data-hidden="true"/);
+  assert.match(row, /aria-label="Row commands"/);
+  assert.doesNotMatch(row, /aria-label="Commands"/);
 
   let openTaskCommands;
   let openCommandMenu;

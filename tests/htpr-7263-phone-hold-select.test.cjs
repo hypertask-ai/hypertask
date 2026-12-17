@@ -21,7 +21,7 @@ function fixture(t, { mobile = true, overview = false } = {}) {
   let currentMobile = mobile;
   const load = loader({
     "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/state": { useSetRecoilState: () => noop, useRecoilValue: () => null },
+    "@/lib/state": { useSetRecoilState: () => noop, useRecoilValue: () => null, useRecoilState: () => [null, noop] },
     "@/store": {},
     "@/lib/contexts/mobileContext": { MobileViewContext },
     "@/utils/helperFunctions/helperFunctions": { returnIfModalOrInputActive: () => false },

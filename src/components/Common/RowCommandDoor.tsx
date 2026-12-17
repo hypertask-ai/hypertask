@@ -57,6 +57,7 @@ export const RowCommandDoor = ({
 }) => (
   <CommandDoorButton
     variant="item"
+    ariaLabel="Row commands"
     hiddenUntilHover
     className={className}
     tooltipLeft={tooltipLeft}

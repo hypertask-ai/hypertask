@@ -59,6 +59,8 @@ const sandbox = {
   module: { exports: {} }, exports: {}, require, styles: {}, cn: () => '',
   formatDateDifference: () => '', Check: () => null,
   LabelWrapper: ({ children }: { children: React.ReactNode }) => children,
+  useFlag: () => false, HTPR_9005_LIGHTNING_DOOR_FLAG: 'htpr-9005-lightning-door',
+  RowCommandDoor: () => null, useOpenTaskCommands: () => () => {},
 }
 vm.runInNewContext(compiled, sandbox)
 const TaskListRow = sandbox.module.exports as React.ComponentType<any>
