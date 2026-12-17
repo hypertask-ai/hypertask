@@ -2,24 +2,16 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { createJiti } = require("jiti");
+const { stubModule, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
+const cleanup = { after: (fn) => test.after(fn) };
 let entryNumber = 0;
 
-function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-}
-
 function loadOutbox() {
-  delete require.cache[path.join(root, "src/lib/agentWebhooks/outbox.ts")];
-  stubModule("src/lib/prisma.ts", { default: {} });
-  stubModule("src/lib/agentWebhooks/queue.ts", {
+  reloadModule("src/lib/agentWebhooks/outbox.ts");
+  stubModule(cleanup, "src/lib/prisma.ts", { default: {} });
+  stubModule(cleanup, "src/lib/agentWebhooks/queue.ts", {
     queueAgentWebhookDelivery: async () => {},
   });
   const jiti = createJiti(

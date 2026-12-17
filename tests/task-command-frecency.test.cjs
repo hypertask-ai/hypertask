@@ -5,6 +5,7 @@ const { JSDOM } = require("jsdom");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { createJiti } = require("jiti");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const modulePath = (relativePath) => path.join(root, relativePath);
@@ -27,20 +28,6 @@ const taskContext = {
     isPinned: false,
     isStarred: false,
   },
-};
-
-const setMock = (filename, exports) => {
-  const previous = require.cache[filename];
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-  return () => {
-    if (previous === undefined) delete require.cache[filename];
-    else require.cache[filename] = previous;
-  };
 };
 
 const { recordHTCCommandUsage } = createJiti(__filename)(
@@ -93,7 +80,8 @@ test("command usage updates immutably and keeps the archive toggle excluded", ()
   );
 });
 
-test("task comment commands remember usage without changing their pinned order", async () => {
+test("task comment commands remember usage without changing their pinned order", async (t) => {
+  const setMock = (filename, exports) => stubModule(t, filename, exports);
   const dom = new JSDOM('<div id="root"></div>', {
     url: "https://app.hypertask.ai/detail/project-15/5971",
   });
@@ -111,7 +99,6 @@ test("task comment commands remember usage without changing their pinned order",
     ]),
   );
   const previousScssLoader = require.extensions[".scss"];
-  const cleanups = [];
   let reactRoot;
   let savedUsage = {
     editcomment: {
@@ -143,11 +130,10 @@ test("task comment commands remember usage without changing their pinned order",
       module.exports = {};
     };
 
-    cleanups.push(
-      setMock(modulePath("src/store/index.ts"), atoms),
+    setMock(modulePath("src/store/index.ts"), atoms);
       setMock(modulePath("src/store/currentPageActions.ts"), {
         currentPageActionsAtom: { default: null },
-      }),
+      });
       setMock(modulePath("src/lib/state.tsx"), {
         useRecoilState: (atom) => {
           const [value, setValue] = React.useState(
@@ -164,14 +150,14 @@ test("task comment commands remember usage without changing their pinned order",
         },
         useRecoilValue: (atom) => atom.default,
         useSetRecoilState: () => () => {},
-      }),
+      });
       setMock(require.resolve("next/navigation"), {
         useRouter: () => ({ push() {} }),
         usePathname: () => "/detail/project-15/5971",
-      }),
+      });
       setMock(require.resolve("reactstrap"), {
         ModalBody: ({ children }) => React.createElement("div", null, children),
-      }),
+      });
       setMock(
         modulePath("src/components/Common/CommonModalComponents/index.tsx"),
         {
@@ -185,7 +171,7 @@ test("task comment commands remember usage without changing their pinned order",
               ref: () => {},
             }),
         },
-      ),
+      );
       setMock(
         modulePath("src/components/Modals/commands/HTC/CommandGroup.tsx"),
         {
@@ -214,7 +200,7 @@ test("task comment commands remember usage without changing their pinned order",
               ),
             ),
         },
-      ),
+      );
       setMock(modulePath("src/hooks/MultiPages/HTC/useHTC.tsx"), {
         __esModule: true,
         default: (commandGroups) => ({
@@ -229,11 +215,11 @@ test("task comment commands remember usage without changing their pinned order",
           currentCommandIndex: 0,
           setSelectedCommand: () => {},
         }),
-      }),
+      });
       setMock(
         modulePath("src/hooks/RecoilRoot/useHypertasksRecoilStates.ts"),
         { __esModule: true, default: () => ({ resetShowCommands: () => {} }) },
-      ),
+      );
       setMock(
         modulePath(
           "src/utils/helperFunctions/Views/ViewsHelperFunctions.ts",
@@ -242,31 +228,30 @@ test("task comment commands remember usage without changing their pinned order",
           getActiveEmptySectionSettingFromProject: () => "Shown",
           getActiveStalenessFromProject: () => false,
         },
-      ),
+      );
       setMock(
         modulePath(
           "src/components/PageComponents/Interactive-Onboarding/Components/TutorialTip.tsx",
         ),
         { __esModule: true, default: () => null },
-      ),
+      );
       setMock(modulePath("src/lib/contexts/TourContext.tsx"), {
         useTourContext: () => ({ endTour: () => {} }),
-      }),
+      });
       setMock(
         modulePath("src/hooks/MultiPages/useGetAllProjectsMinimal.ts"),
         { useGetAllProjectsMinimal: () => ({ data: [] }) },
-      ),
+      );
       setMock(modulePath("src/lib/contexts/mobileContext.tsx"), {
         MobileViewContext: React.createContext(false),
-      }),
+      });
       setMock(modulePath("src/components/Modals/Sheets/index.ts"), {
         MobileBottomSheet: ({ children }) => React.createElement("div", null, children),
-      }),
+      });
       setMock(
         modulePath("src/components/Modals/commands/HTC/ComposeTaskWriter.tsx"),
         { __esModule: true, default: () => null },
-      ),
-    );
+      );
 
     const jiti = createJiti(__filename, {
       alias: { "@": path.join(root, "src") },
@@ -315,7 +300,6 @@ test("task comment commands remember usage without changing their pinned order",
     try {
       if (reactRoot) await React.act(async () => reactRoot.unmount());
     } finally {
-      for (const cleanup of cleanups.reverse()) cleanup();
       if (previousScssLoader === undefined) delete require.extensions[".scss"];
       else require.extensions[".scss"] = previousScssLoader;
       dom.window.close();

@@ -5,8 +5,10 @@ const React = require("react");
 const { act } = React;
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
+const cleanup = { after: (fn) => test.after(fn) };
 const jiti = require("jiti")(__filename, {
   interopDefault: true,
   jsx: true,
@@ -19,18 +21,9 @@ const { createDictationCoordinator } = jiti(
   path.join(root, "src/lib/dictationCoordinator.ts"),
 );
 
-const originalCache = new Map(Object.entries(require.cache));
 let createTaskModalValue;
-const stubModule = (filename, exports) => {
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-};
 const stubSourceModule = (relativePath, exports) =>
-  stubModule(path.join(root, relativePath), exports);
+  stubModule(cleanup, relativePath, exports);
 
 stubSourceModule("src/components/Common/Tooltip.tsx", { default: () => null });
 stubSourceModule("src/lib/contexts/deviceContext.tsx", {
@@ -72,13 +65,6 @@ const taskTitleModule = jiti(
   path.join(root, "src/components/Modals/CreateTaskGloballyModal/TaskTitleModal.tsx"),
 );
 const TaskTitleModal = taskTitleModule.default ?? taskTitleModule;
-
-for (const filename of Object.keys(require.cache)) {
-  if (!originalCache.has(filename)) delete require.cache[filename];
-}
-for (const [filename, cachedModule] of originalCache) {
-  require.cache[filename] = cachedModule;
-}
 
 const withDom = async (callback) => {
   const dom = new JSDOM("<!doctype html><div id='root'></div>", {
