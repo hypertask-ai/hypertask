@@ -3,9 +3,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const { execFileSync } = require("node:child_process");
-const ts = require("typescript");
 const { QueryClient } = require("@tanstack/react-query");
 const { createJiti } = require("jiti");
+const { loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") } });
@@ -18,7 +18,6 @@ function navigateHook(queryClient, router, userId = 2343, authenticatedId = user
   const source = process.env.CACHED_DETAIL_BASELINE
     ? execFileSync("git", ["show", `origin/production:${relativePath}`], { cwd: root, encoding: "utf8" })
     : fs.readFileSync(path.join(root, relativePath), "utf8");
-  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
   const mocks = {
     "@/lib/constants": { default: {} },
     "@/lib/constants/constants": { REACT_QUERY_KEYS: {} },
@@ -33,12 +32,7 @@ function navigateHook(queryClient, router, userId = 2343, authenticatedId = user
     "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },
     "@/lib/analytics/taskDetailReadiness": { taskDetailEntryPathForRoute: () => "board", markTaskDetailNavigationStart: () => {} },
   };
-  const loaded = { exports: {} };
-  new Function("require", "module", "exports", js)((name) => {
-    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-    return mocks[name];
-  }, loaded, loaded.exports);
-  return loaded.exports.default();
+  return loadSource(source, mocks).default();
 }
 
 function historyFixture(t) {
@@ -174,7 +168,6 @@ test("card Links defer normal clicks to the cached navigator and preserve modifi
   const source = process.env.CACHED_DETAIL_BASELINE
     ? execFileSync("git", ["show", `origin/production:${relativePath}`], { cwd: root, encoding: "utf8" })
     : fs.readFileSync(path.join(root, relativePath), "utf8");
-  const compiled = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
   const mocks = {
     "react": { __esModule: true, default: React, useContext: () => false, useCallback: (callback) => callback },
     "react/jsx-runtime": require("react/jsx-runtime"),
@@ -183,13 +176,9 @@ test("card Links defer normal clicks to the cached navigator and preserve modifi
     "@/lib/contexts/mobileContext": { MobileViewContext: {} },
     "@/utils/undoActions/helperFuncs": { cn: (...classes) => classes.filter(Boolean).join(" ") },
   };
-  const exportsObject = {};
-  new Function("require", "exports", compiled)((name) => {
-    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-    return mocks[name];
-  }, exportsObject);
+  const { default: TaskDraggableContainer } = loadSource(source, mocks, { tsx: true });
   let opens = 0;
-  const card = exportsObject.default({ taskHref: "/detail/project-6859/43", children: "Cached ticket", openDetail: () => opens++ });
+  const card = TaskDraggableContainer({ taskHref: "/detail/project-6859/43", children: "Cached ticket", openDetail: () => opens++ });
   const link = card.props.children.find((child) => child?.type === "a");
   assert.equal(typeof link.props.onClick, "function", "card Links must suppress Next's duplicate route navigation");
   for (const modifiers of [{}, { ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }]) {
@@ -201,7 +190,7 @@ test("card Links defer normal clicks to the cached navigator and preserve modifi
     assert.equal(stopped, Object.keys(modifiers).length !== 0, "modified clicks keep native browser behavior");
   }
   assert.equal(opens, 1);
-  const rerendered = exportsObject.default({ taskHref: "/detail/project-6859/43", children: "Cached ticket", openDetail: () => opens++ });
+  const rerendered = TaskDraggableContainer({ taskHref: "/detail/project-6859/43", children: "Cached ticket", openDetail: () => opens++ });
   const rerenderedLink = rerendered.props.children.find((child) => child?.type === "a");
   assert.equal(typeof rerenderedLink.props.onClick, "function", "rerendered Links must still defer to the parent navigator");
   let prevented = false;
@@ -238,13 +227,8 @@ test("background history refreshes preserve the mounted cached detail, but route
     "@/lib/constants/constants": { REACT_QUERY_KEYS: { uploadStates: ["Uploading_States"] } },
   };
   const source = fs.readFileSync(path.join(root, "src/components/PageComponents/TaskDetail/CachedTaskDetailNavigation.tsx"), "utf8");
-  const compiled = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-  const exportsObject = {};
-  new Function("require", "exports", compiled)((name) => {
-    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-    return mocks[name];
-  }, exportsObject);
-  const render = (accountId = 2343) => exportsObject.default({ accountId, children: "Original route" });
+  const { default: CachedTaskDetailNavigation } = loadSource(source, mocks, { tsx: true });
+  const render = (accountId = 2343) => CachedTaskDetailNavigation({ accountId, children: "Original route" });
   queryClient.setQueryData(cache.cachedTaskDetailKey(2343, 42), task);
   history.state.cachedTaskDetail = { accountId: 2343, taskId: 42, projectId: 6859, uniqueIndex: 43 };
   const first = render();

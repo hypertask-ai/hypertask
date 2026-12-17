@@ -3,6 +3,7 @@ const { assert, session, id } = require('./ai-chat-session-fixture.cjs');
 const flag = 'htpr-6971-chat-history-paging';
 const cacheKey = 'chat-history-paging';
 const { load } = require('./task-route-loader.cjs');
+const { loadModule } = require('./helpers/loadModule.cjs');
 const React = require('react');
 const query = require('@tanstack/react-query');
 const { JSDOM } = require('jsdom');
@@ -95,11 +96,7 @@ async function withHistory(config, check) {
       '@/lib/aiChatDisplayMode': { buildFullScreenChatPath: (_, sessionId) => `/chat/${sessionId}`, resolveFullScreenChatReturnPath: () => '/my-tasks' },
       'next/navigation': { useRouter: () => ({ replace() {} }), useSearchParams: () => new URLSearchParams() },
     };
-    const ts = require('typescript');
-    const compiled = ts.transpileModule(require('node:fs').readFileSync('src/app/chat/Chat.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
-    const loaded = { exports: {} };
-    new Function('require', 'module', 'exports', compiled)((name) => mocks[name] ?? require(name), loaded, loaded.exports);
-    Chat = loaded.exports.default;
+    Chat = loadModule('src/app/chat/Chat.tsx', new Proxy({}, { has: () => true, get: (_target, name) => mocks[name] ?? require(name) })).default;
   }
   function Probe() { history = useSessionAndChatHistory(taskId, config.historyEnabled ?? true, config.taskScoped ?? taskId !== undefined, config.preserveSelection ?? false);
     if (useAiChatSessions) {
@@ -458,7 +455,6 @@ test('summary dedupe refuses stale page metadata over optimistic newer updates',
 });
 
 test('real history menu pages on end visibility/scroll, preserves list order and exposes failure', async () => {
-  const fs = require('node:fs'), path = require('node:path'), ts = require('typescript');
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/chat' });
   const original = ['window', 'document', 'navigator', 'IS_REACT_ACT_ENVIRONMENT', 'IntersectionObserver'].map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]);
   global.window = dom.window; global.document = dom.window.document; global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -498,12 +494,9 @@ test('real history menu pages on end visibility/scroll, preserves list order and
     '@/lib/state': { useRecoilState: () => [false, () => {}] }, '@/store': {},
     '@/lib/errors/userError': { notifyError() {} },
   };
-  const filename = path.join(__dirname, '../src/components/AI_CHAT/ChatHeader.tsx');
-  const compiled = ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
-  const loaded = { exports: {} };
-  new Function('require', 'module', 'exports', compiled)((name) => mocks[name] ?? require(name), loaded, loaded.exports);
+  const { ChatHeader } = loadModule('src/components/AI_CHAT/ChatHeader.tsx', new Proxy({}, { has: () => true, get: (_target, name) => mocks[name] ?? require(name) }));
   const root = require('react-dom/client').createRoot(document.getElementById('root'));
-  const render = () => React.act(async () => root.render(React.createElement(loaded.exports.ChatHeader)));
+  const render = () => React.act(async () => root.render(React.createElement(ChatHeader)));
   try {
     await render();
     await React.act(async () => document.querySelector('button[title]').click());

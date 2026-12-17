@@ -2,11 +2,9 @@ const { withStubs } = require("./helpers/stub-map.cjs");
 const { withModelProviderModules } = require("./helpers/model-provider-modules.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
 const ai = require("ai");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
 const catalog = load(path.join(root, "src/lib/aiModelOptions.ts"));
@@ -16,21 +14,13 @@ const composer = load(path.join(root, "src/app/api/android/ai/composer/config.ts
 const keys = load(path.join(root, "src/lib/flags/keys.ts"));
 const option = catalog.getAiModelOptionById("claude-haiku-5-5");
 
-function moduleWithStubs(relativePath, stubs, extra = "") {
+function moduleWithStubs(relativePath, stubs) {
   stubs = { "./tokenPassFallback": { createTokenPassFallbackMiddleware: () => ({ specificationVersion: "v4" }) }, "@/app/api/ai/_lib/tokenPassOrder": load(path.join(root, "src/app/api/ai/_lib/tokenPassOrder.ts")), ...stubs };
   stubs = withStubs({ "@/lib/net/fetchWithoutBrotli": { fetchWithoutBrotli: async () => { throw new Error("Unexpected network request"); } }, "@/lib/net/downloadWithoutBrotli": { downloadWithoutBrotli: undefined }, "@/lib/flags/keys": keys, "@/lib/flags": { isFeatureEnabled: async () => false }, "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" }, "@/lib/taskWriterPickerAuto": { taskWriterPickerOption: () => null }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, "@/lib/flags/definitions/htpr-7732-baseten-byok": { HTPR_7732_BASETEN_BYOK_FLAG: "htpr-7732-baseten-byok" }, "@/lib/flags/definitions/htpr-8049-always-use-this-key": { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG: "htpr-8049-always-use-this-key" }, "@/lib/ai/forcedTeamKey": load(path.join(root, "src/lib/ai/forcedTeamKey.ts")), "@/lib/mcp/attachments/magicBytes": load(path.join(root, "src/lib/mcp/attachments/magicBytes.ts")) }, stubs);
-  const filename = path.join(root, relativePath);
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loadedModule = { exports: {} };
   const requireModule = withModelProviderModules((id) => stubs[id] ?? (id === "@/lib/ai/htpr7038ModelReset" ? { ensureHtpr7038ModelReset: async () => false } : require(id)), { process, performance, setTimeout, clearTimeout, ReadableStream, Response, console });
-  vm.runInNewContext(code + extra, {
-    module: loadedModule, exports: loadedModule.exports,
-    require: requireModule,
-    process, performance, setTimeout, clearTimeout, ReadableStream, Response, console,
-  }, { filename });
-  return loadedModule.exports;
+  return loadModule(relativePath, new Proxy({}, { has: () => true, get: (_target, id) => requireModule(id) }), {
+    globals: { process, performance, setTimeout, clearTimeout, ReadableStream, Response, console },
+  });
 }
 
 function harness({ flagError = false, userId = 985, input = 100, output = 20, anthropicFactory, unavailableHaiku = false, unavailableStatus = 404, streamFailure = "throw" } = {}) {

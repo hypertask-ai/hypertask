@@ -8,9 +8,9 @@ const { once } = require("node:events");
 process.env.FEATURE_FLAG_TYPESCRIPT_PATH = require.resolve("typescript");
 const root = path.resolve(__dirname, "..");
 const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true, fsCache: false });
+const { loadModule, stubModule } = require("./helpers/loadModule.cjs");
 const stub = (file, exports) => {
-  const filename = path.join(root, file);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubModule({ after() {} }, path.join(root, file), exports);
 };
 let redis;
 let flag = true;
@@ -736,18 +736,10 @@ function moduleWithStubs(file, stubs) {
   if (!stubs["@/app/api/ai/_lib/aiFunding"]) {
     stubs = { ...stubs, "@/app/api/ai/_lib/aiFunding": createAiFundingStub(stubs) };
   }
-  const ts = require("typescript");
-  const filename = path.join(root, file);
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const loaded = { exports: {} };
   const requireModule = withModelProviderModules((id) => id in stubs ? stubs[id] : id.startsWith("@/") || id.startsWith("./") ? {} : require(id), { process, Error, Response, Request, URL, URLSearchParams, AbortController, console, Date, performance, setTimeout, clearTimeout });
-  require("node:vm").runInNewContext(code, {
-    module: loaded, exports: loaded.exports,
-    require: requireModule,
-    Error, Response, Request, URL, URLSearchParams, AbortController, console, Date, performance, setTimeout, clearTimeout, process,
-    fetch: (...args) => global.fetch(...args),
-  }, { filename });
-  return loaded.exports;
+  return loadModule(file, new Proxy({}, { has: () => true, get: (_target, id) => requireModule(id) }), {
+    globals: { Error, Response, Request, URL, URLSearchParams, AbortController, console, Date, performance, setTimeout, clearTimeout, process, fetch: (...args) => global.fetch(...args) },
+  });
 }
 
 test("month/day/demo refusals map through wrapped chat errors by type and reason", async () => {
