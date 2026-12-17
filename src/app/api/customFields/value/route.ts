@@ -65,9 +65,6 @@ async function setCustomFieldValue(request: NextRequest) {
       return NextResponse.json({ error: "Task not found" }, { status: 404 });
     }
 
-    const customFieldPromise = getCustomFieldForProjectById(task.projectId, fieldId);
-    customFieldPromise.catch(() => {});
-
     const project = await prisma.project.findFirst({
       where: {
         id: task.projectId,
@@ -80,7 +77,7 @@ async function setCustomFieldValue(request: NextRequest) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const customField = await customFieldPromise;
+    const customField = await getCustomFieldForProjectById(task.projectId, fieldId);
     if (!customField) {
       return NextResponse.json(
         { error: "Custom field not found on the task's project" },

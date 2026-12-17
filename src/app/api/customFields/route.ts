@@ -67,8 +67,6 @@ export async function GET(request: NextRequest) {
     }
 
     const projectId = parseInt(projectIdStr);
-    const fieldsPromise = getCustomFieldsForProject(projectId);
-    fieldsPromise.catch(() => {});
 
     const project = await prisma.project.findFirst({
       where: { id: projectId, ...getProjectWhere(user.id) },
@@ -78,7 +76,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const fields = await fieldsPromise;
+    const fields = await getCustomFieldsForProject(projectId);
     return NextResponse.json(fields);
   } catch (error) {
     console.error("GET /api/customFields error:", error);
