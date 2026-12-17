@@ -1,18 +1,15 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { stubModule, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
+const cleanup = { after: (fn) => test.after(fn) };
 let jitiEntryId = 0;
-
-function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-}
 
 function resetModules(relativePaths) {
   for (const relativePath of relativePaths) {
-    delete require.cache[path.join(root, relativePath)];
+    reloadModule(relativePath);
   }
 }
 
@@ -59,18 +56,18 @@ function loadHandler({
     "src/lib/agentWebhooks/outbox.ts",
   ]);
 
-  stubModule("src/lib/agentWebhooks/commentReaction.ts", {
+  stubModule(cleanup, "src/lib/agentWebhooks/commentReaction.ts", {
     prepareCommentReactionWebhook: async () => null,
     persistCommentReactionWebhook: async () => [],
   });
-  stubModule("src/lib/agentWebhooks/outbox.ts", {
+  stubModule(cleanup, "src/lib/agentWebhooks/outbox.ts", {
     publishAgentWebhookDeliveries: async () => {},
   });
 
-  stubModule("src/lib/auth/getSessionUser.ts", {
+  stubModule(cleanup, "src/lib/auth/getSessionUser.ts", {
     getSessionUser: async () => session,
   });
-  stubModule("src/utils/controllers/tasks/assertTaskAccess.ts", {
+  stubModule(cleanup, "src/utils/controllers/tasks/assertTaskAccess.ts", {
     userCanAccessTaskContent: async (...args) => {
       calls.access.push(args);
       return canAccessTask;
@@ -105,16 +102,17 @@ function loadHandler({
       $executeRaw: async (_sql, _namespace, id) => { calls.locks.push(id); },
       $transaction: async (fn) => fn(db),
   };
-  stubModule("src/lib/prisma.ts", { default: db });
-  stubModule("src/lib/realtime/server.ts", {
+  stubModule(cleanup, "src/lib/prisma.ts", { default: db });
+  stubModule(cleanup, "src/lib/realtime/server.ts", {
     broadcastTaskComment: async (...args) => {
       calls.broadcast.push(args);
     },
   });
-  stubModule("src/utils/controllers/FCM/index.ts", {
+  stubModule(cleanup, "src/utils/controllers/FCM/index.ts", {
     sendDataNewCommentFCM: async () => {},
   });
   stubModule(
+    cleanup,
     "src/utils/controllers/notifications/creation-service/check-reminder_create-notification.ts",
     {
       default: async (...args) => {

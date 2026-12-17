@@ -4,7 +4,9 @@ const { test } = require('node:test')
 const React = require('react')
 const { JSDOM } = require('jsdom')
 const { createJiti } = require('jiti')
+const { stubModule } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
+const cleanup = { after: (fn) => test.after(fn) }
 
 test('chip picker opens, selects with keyboard, runs, and removes on Backspace', async (t) => {
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/search' })
@@ -12,12 +14,6 @@ test('chip picker opens, selects with keyboard, runs, and removes on Backspace',
   const previous = globals.map((name) => [name, Object.getOwnPropertyDescriptor(global, name)])
   Object.assign(global, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true })
   Object.defineProperty(global, 'navigator', { value: dom.window.navigator, configurable: true, writable: true })
-  const stubs = []
-  const stub = (file, exports) => {
-    const filename = path.join(root, file)
-    stubs.push([filename, require.cache[filename]])
-    require.cache[filename] = { id: filename, filename, loaded: true, exports }
-  }
   const calls = []
   let fail = false
   let resolveLookup
@@ -39,9 +35,9 @@ test('chip picker opens, selects with keyboard, runs, and removes on Backspace',
   }
   let reactRoot
   try {
-    stub('src/hooks/useFlag.tsx', { useFlag: () => false })
-    stub('src/lib/configs/search.config.ts', { searchConfig: { elementIds: { input: { id: 'search-input', placeholder: 'Search' } } } })
-    stub('src/components/AI_CHAT/MentionListComp.tsx', {
+    stubModule(cleanup, 'src/hooks/useFlag.tsx', { useFlag: () => false })
+    stubModule(cleanup, 'src/lib/configs/search.config.ts', { searchConfig: { elementIds: { input: { id: 'search-input', placeholder: 'Search' } } } })
+    stubModule(cleanup, 'src/components/AI_CHAT/MentionListComp.tsx', {
       MentionListRows: ({ id, items, selectedIndex, selectItem, optionIdPrefix, isLoading, loadingLabel }) => React.createElement('div', { id, role: 'listbox' },
         isLoading ? loadingLabel : items.map((item, index) => React.createElement('button', {
           key: index, id: `${optionIdPrefix}-${index}`, role: 'option',
@@ -236,10 +232,6 @@ test('chip picker opens, selects with keyboard, runs, and removes on Backspace',
     })
   } finally {
     if (reactRoot) await React.act(async () => reactRoot.unmount())
-    for (const [filename, prior] of stubs.reverse()) {
-      if (prior === undefined) delete require.cache[filename]
-      else require.cache[filename] = prior
-    }
     for (const [name, descriptor] of previous) {
       if (descriptor) Object.defineProperty(global, name, descriptor)
       else delete global[name]

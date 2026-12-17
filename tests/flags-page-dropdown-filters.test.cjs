@@ -6,22 +6,19 @@ const React = require("react");
 const { JSDOM } = require("jsdom");
 const { createJiti } = require("jiti");
 const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
+const { stubModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
+const cleanup = { after: (fn) => test.after(fn) };
 const queryKey = ["admin-feature-flags"];
-const stub = (relative, exports) => {
-  const filename = path.join(root, relative);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-};
-stub("src/hooks/useFlag.tsx", {
+stubModule(cleanup, "src/hooks/useFlag.tsx", {
   ADMIN_FEATURE_FLAGS_QUERY_KEY: queryKey,
   FEATURE_FLAGS_QUERY_PREFIX: ["feature-flags"],
   useFlag: () => true,
 });
-stub("src/styles/linksModal.module.scss", { __esModule: true, default: {} });
+stubModule(cleanup, "src/styles/linksModal.module.scss", { __esModule: true, default: {} });
 const box = ({ children }) => React.createElement("div", null, children);
-const reactstrapPath = require.resolve("reactstrap");
-require.cache[reactstrapPath] = { id: reactstrapPath, filename: reactstrapPath, loaded: true, exports: { ModalBody: box } };
-stub("src/components/Common/CommonModalComponents/index.tsx", {
+stubModule(cleanup, "reactstrap", { ModalBody: box });
+stubModule(cleanup, "src/components/Common/CommonModalComponents/index.tsx", {
   ModalContainerCustom: ({ id, children }) => React.createElement("div", { id, role: "dialog" }, children),
   ModalListContainer: box,
   ModalHeaderComp: ({ header }) => React.createElement("h2", null, header),
@@ -31,7 +28,7 @@ stub("src/components/Common/CommonModalComponents/index.tsx", {
 const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true, fsCache: false, jsx: { runtime: "automatic" } });
 const releaseRisk = jiti(path.join(root, "src/lib/flags/releaseRisk.ts"));
 const keys = ["fixture-none", "fixture-small", "fixture-new"];
-stub("src/lib/flags/releaseRisk.ts", {
+stubModule(cleanup, "src/lib/flags/releaseRisk.ts", {
   ...releaseRisk,
   FEATURE_FLAG_RELEASE_RISKS: Object.fromEntries(keys.map((key, index) => [key, { risk: ["none", "small", "new"][index], reason: "Fixture risk" }])),
 });

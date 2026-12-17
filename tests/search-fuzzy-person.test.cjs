@@ -1,7 +1,9 @@
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const { test } = require('node:test')
+const { stubModule } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
+const cleanup = { after: (fn) => test.after(fn) }
 let state
 const people = [
   { id: 1, displayName: 'Valentin Yeo', email: 'owner@example.com', boards: [7] },
@@ -82,10 +84,7 @@ const mocks = new Map([
   ['src/lib/mcp/agents.ts', { mcpVisibleAgentSelect: () => ({}), mapVisibleMcpAgent: () => null }],
   ['src/utils/controllers/turbopuffer/turbopufferHelper.ts', { searchPreviewText: (text) => text }],
 ])
-for (const [file, exports] of mocks) {
-  const filename = path.join(root, file)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
-}
+for (const [file, exports] of mocks) stubModule(cleanup, file, exports)
 const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false, interopDefault: true })
 const { parseSearchWithNames, parseSearchWithChipNames } = jiti(path.join(root, 'src/lib/search/serverOperators.ts'))
 const { searchFilterWhere } = jiti(path.join(root, 'src/lib/search/filters.ts'))

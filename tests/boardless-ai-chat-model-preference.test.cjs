@@ -7,14 +7,15 @@ const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
 const axios = require("axios");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
+const cleanup = { after: (fn) => test.after(fn) };
 const jiti = require("jiti")(__filename, {
   interopDefault: true,
   jsx: true,
   alias: { "@": path.join(root, "src") },
 });
-const originalCache = new Map(Object.entries(require.cache));
 const currentProjectAtom = {};
 const currentUserAtom = {};
 let project = null;
@@ -27,47 +28,39 @@ const fullTeams = {
   "team-other": { id: "team-other", subscriptionPlan: [] },
 };
 const writes = [];
-const stub = (relativePath, exports) => {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-};
-stub("src/lib/httpClient.ts", {
+stubModule(cleanup, "src/lib/httpClient.ts", {
   getJson: async (url) => fullTeams[new URL(url, "https://app.hypertask.ai").searchParams.get("teamId")],
   postJson: async (url, body) => { writes.push({ url, body }); return { status: 200, data: {} }; },
   postJsonWithResponse: async (url, body) => { writes.push({ url, body }); return { status: 200, data: {} }; },
 });
-stub("src/lib/state.tsx", {
+stubModule(cleanup, "src/lib/state.tsx", {
   useRecoilValue: (atom) => atom === currentProjectAtom ? project : { id: 42 },
   useSetRecoilState: () => () => {},
 });
-stub("src/store/index.ts", { currentProjectAtom, currentUserAtom, selectedSettingsTeamIdAtom: {} });
-stub("src/hooks/General/useCurrentBoardBilling.ts", {
+stubModule(cleanup, "src/store/index.ts", { currentProjectAtom, currentUserAtom, selectedSettingsTeamIdAtom: {} });
+stubModule(cleanup, "src/hooks/General/useCurrentBoardBilling.ts", {
   useCurrentBoardBilling: () => boardBilling,
 });
-stub("src/hooks/MultiPages/useGetAllTeamsMinimal.ts", {
+stubModule(cleanup, "src/hooks/MultiPages/useGetAllTeamsMinimal.ts", {
   useGetAllTeamsMinimal: () => ({ data: teams }),
 });
-stub("src/lib/lastBoardTeam.ts", { getLastBoardTeam: () => lastTeamId });
-stub("src/hooks/useFlag.tsx", {
+stubModule(cleanup, "src/lib/lastBoardTeam.ts", { getLastBoardTeam: () => lastTeamId });
+stubModule(cleanup, "src/hooks/useFlag.tsx", {
   useFlag: () => false,
   useFlagLoaded: () => true,
 });
-stub("src/hooks/General/useGetUserPreferences.tsx", {
+stubModule(cleanup, "src/hooks/General/useGetUserPreferences.tsx", {
   USER_PREFERENCES_QUERY_KEY: ["preferences"],
   useGetUserPreferences: () => ({ data: { aiModelPreferences: preferences } }),
 });
-stub("src/hooks/useTeamAiProviders.ts", {
+stubModule(cleanup, "src/hooks/useTeamAiProviders.ts", {
   useTeamAiProviders: () => ({ enabledProviders: ["openai", "google", "deepseek", "anthropic"], isLoading: false }),
 });
-stub("src/hooks/useTeamCustomEndpoint.ts", {
+stubModule(cleanup, "src/hooks/useTeamCustomEndpoint.ts", {
   useTeamCustomEndpoint: () => ({ configured: false, isLoading: false }),
 });
-stub("src/lib/demo/isGuestClient.ts", { isGuestCookieUser: () => false });
-const navigationPath = require.resolve("next/navigation");
-require.cache[navigationPath] = {
-  id: navigationPath, filename: navigationPath, loaded: true,
-  exports: { useRouter: () => ({ push: () => {} }) },
-};
+stubModule(cleanup, "src/lib/demo/isGuestClient.ts", { isGuestCookieUser: () => false });
+stubModule(cleanup, "next/navigation", { useRouter: () => ({ push: () => {} }) });
 const { default: ModelSelectorDropdown } = jiti(
   path.join(root, "src/components/Global/ModelSelectorDropdown.tsx"),
 );
@@ -80,12 +73,6 @@ const { aiModelOptions, getAiModelOptionById } = jiti(
 const { useAiModelPreference } = jiti(
   path.join(root, "src/hooks/General/useAiModelPreference.ts"),
 );
-for (const filename of Object.keys(require.cache)) {
-  if (!originalCache.has(filename)) delete require.cache[filename];
-}
-for (const [filename, cachedModule] of originalCache) {
-  require.cache[filename] = cachedModule;
-}
 
 async function withChat(run) {
   const dom = new JSDOM("<!doctype html><div id='root'></div>", {

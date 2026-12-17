@@ -2,12 +2,10 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
 const { createJiti } = require("jiti");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
-const stubModule = (relativePath, exports) => {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-};
+const cleanup = { after: (fn) => test.after(fn) };
 
 let userId = 7;
 let reads = 0;
@@ -19,7 +17,7 @@ let broadcastFails = false;
 let authFails = false;
 class FeatureFlagInputError extends Error {}
 
-stubModule("src/lib/flags.ts", {
+stubModule(cleanup, "src/lib/flags.ts", {
   FEATURE_FLAG_MODES: ["OWNER_ONLY", "OWNER_AND_QA", "EVERYONE", "OFF"],
   FEATURE_FLAG_OWNER_USER_ID: 6,
   FeatureFlagInputError,
@@ -64,13 +62,13 @@ stubModule("src/lib/flags.ts", {
   },
   featureFlagsForUser: async (id) => ({ example: id === 6 }),
 });
-stubModule("src/lib/auth/getSessionUser.ts", {
+stubModule(cleanup, "src/lib/auth/getSessionUser.ts", {
   getSessionUser: async () => {
     if (authFails) throw new Error("auth unavailable");
     return userId ? { userId } : null;
   },
 });
-stubModule("src/lib/realtime/server.ts", {
+stubModule(cleanup, "src/lib/realtime/server.ts", {
   broadcastFeatureFlagsChange: async () => {
     broadcasts += 1;
     if (broadcastFails) throw new Error("realtime unavailable");

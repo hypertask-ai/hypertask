@@ -1,8 +1,10 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
+const { stubModule, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
+const cleanup = { after: (fn) => test.after(fn) };
 let entryId = 0;
 
 function matchesWhere(row, where) {
@@ -115,19 +117,15 @@ function fixture({ enabled = true, fallbackEnabled = true, existing = true, mute
       },
     },
   };
-  function stub(relativePath, exports) {
-    const filename = path.join(root, relativePath);
-    require.cache[filename] = { id: filename, filename, loaded: true, exports };
-  }
-  stub("src/lib/prisma.ts", { default: database });
-  stub("src/lib/auth/getSessionUser.ts", { getSessionUser: async () => ({ userId: 7 }) });
-  stub("src/lib/flags.ts", { isFeatureEnabled: async () => enabled || fallbackEnabled });
-  stub("src/utils/controllers/tasks/assertTaskAccess.ts", { userCanAccessTask: async () => access });
-  stub("src/lib/taskCardActions/writeLocks.ts", {
+  stubModule(cleanup, "src/lib/prisma.ts", { default: database });
+  stubModule(cleanup, "src/lib/auth/getSessionUser.ts", { getSessionUser: async () => ({ userId: 7 }) });
+  stubModule(cleanup, "src/lib/flags.ts", { isFeatureEnabled: async () => enabled || fallbackEnabled });
+  stubModule(cleanup, "src/utils/controllers/tasks/assertTaskAccess.ts", { userCanAccessTask: async () => access });
+  stubModule(cleanup, "src/lib/taskCardActions/writeLocks.ts", {
     TASK_INBOX_REMINDER_LOCK_CLASS: 1_446_420_610,
     withTaskInboxWriteLock: async (_taskId, callback) => callback(database),
   });
-  stub("src/pages/api/queues/inboxQueue.ts", {
+  stubModule(cleanup, "src/pages/api/queues/inboxQueue.ts", {
     cancelInboxReminderJob: async () => {},
     cancelInboxReminderRevisionJob: async () => {},
     cancelLegacyInboxReminderJobIfSafe: async () => {},
@@ -137,7 +135,7 @@ function fixture({ enabled = true, fallbackEnabled = true, existing = true, mute
     "src/pages/api/queues/inboxReminder.ts",
     "src/utils/controllers/reminders/invokeReminder.ts",
     "src/utils/controllers/tasks/myTasksSnooze.ts",
-  ]) delete require.cache[path.join(root, relativePath)];
+  ]) reloadModule(relativePath);
   const jiti = require("jiti")(path.join(root, `tests/jiti-remind-7064-${++entryId}.cjs`), {
     interopDefault: true, alias: { "@": path.join(root, "src") }, cache: false,
   });

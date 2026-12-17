@@ -4,7 +4,9 @@ const { test } = require('node:test')
 const React = require('react')
 const { JSDOM } = require('jsdom')
 const { createJiti } = require('jiti')
+const { stubModule } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
+const cleanup = { after: (fn) => test.after(fn) }
 
 test('real search input and reused list work keyboard-only', async (t) => {
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/search' })
@@ -15,12 +17,6 @@ test('real search input and reused list work keyboard-only', async (t) => {
   dom.window.HTMLElement.prototype.detachEvent = () => {}
   const scrolled = []
   dom.window.HTMLElement.prototype.scrollIntoView = function () { scrolled.push(this.id) }
-  const stubs = []
-  const stub = (file, exports) => {
-    const filename = path.join(root, file)
-    stubs.push([filename, require.cache[filename]])
-    require.cache[filename] = { id: filename, filename, loaded: true, exports }
-  }
   const requests = []
   global.fetch = async (url) => {
     const params = new URL(url, 'https://example.test').searchParams
@@ -31,9 +27,9 @@ test('real search input and reused list work keyboard-only', async (t) => {
   }
   let reactRoot
   try {
-    stub('src/hooks/useFlag.tsx', { useFlag: () => false })
-    stub('src/lib/configs/search.config.ts', { searchConfig: { elementIds: { input: { id: 'search-input', placeholder: 'Search' } } } })
-    stub('src/utils/undoActions/helperFuncs.ts', { cn: (...values) => values.filter(Boolean).join(' ') })
+    stubModule(cleanup, 'src/hooks/useFlag.tsx', { useFlag: () => false })
+    stubModule(cleanup, 'src/lib/configs/search.config.ts', { searchConfig: { elementIds: { input: { id: 'search-input', placeholder: 'Search' } } } })
+    stubModule(cleanup, 'src/utils/undoActions/helperFuncs.ts', { cn: (...values) => values.filter(Boolean).join(' ') })
     const SearchChipsInput = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, jsx: true })(path.join(root, 'src/app/search/SearchChipsInput.tsx')).default
     const runs = []
     const Harness = () => {
@@ -212,10 +208,6 @@ test('real search input and reused list work keyboard-only', async (t) => {
     })
   } finally {
     if (reactRoot) await React.act(async () => reactRoot.unmount())
-    for (const [filename, prior] of stubs.reverse()) {
-      if (prior === undefined) delete require.cache[filename]
-      else require.cache[filename] = prior
-    }
     for (const [key, descriptor] of previous) {
       if (descriptor) Object.defineProperty(global, key, descriptor)
       else delete global[key]

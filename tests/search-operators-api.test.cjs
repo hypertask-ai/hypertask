@@ -1,7 +1,9 @@
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const { test } = require('node:test')
+const { stubModule } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
+const cleanup = { after: (fn) => test.after(fn) }
 let state
 function eligible(row, where) {
   if (where.projectId && !(where.projectId.in ?? [where.projectId]).includes(row.projectId)) return false
@@ -57,10 +59,7 @@ const mocks = new Map([
     turbopufferGetDocuments: async () => { state.legacyCalls++; return { status: 200 } },
   }],
 ])
-for (const [file, exports] of mocks) {
-  const filename = path.join(root, file)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
-}
+for (const [file, exports] of mocks) stubModule(cleanup, file, exports)
 const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false, interopDefault: true })
 const handler = jiti(path.join(root, 'src/pages/api/search/document.ts')).default
 function response() {
