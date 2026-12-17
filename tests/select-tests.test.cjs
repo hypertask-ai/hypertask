@@ -571,15 +571,17 @@ test("a 30,000-character template literal does not overflow the stack", () => {
   const os = require("node:os");
   const { execFileSync } = require("node:child_process");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "select-long-literal-"));
+  const put = (rel, text) => {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), text);
+  };
   try {
-    fs.mkdirSync(path.join(dir, "tests"), { recursive: true });
-    fs.writeFileSync(path.join(dir, "tests/huge-template.test.cjs"), `const BLOB = \`${"x".repeat(30000)}\`;\n`);
-    const output = execFileSync(process.execPath, [
-      "--input-type=module",
-      "-e",
-      `import { reaches } from ${JSON.stringify(scriptUrl)}; const result = reaches("tests/huge-template.test.cjs", ["src/lib/example.ts"]); process.stdout.write(String(result !== null));`,
-    ], { cwd: dir, encoding: "utf8" });
-    assert.equal(output, "true");
+    put("scripts/test-inventory.mjs", fs.readFileSync(path.join(root, "scripts/test-inventory.mjs"), "utf8"));
+    put(".github/scripts/select-tests.mjs", fs.readFileSync(path.join(root, ".github/scripts/select-tests.mjs"), "utf8"));
+    put("src/lib/example.ts", "export const example = 1;\n");
+    put("tests/huge-template.test.cjs", `require("../src/lib/example.ts");\nconst BLOB = \`${"x".repeat(30000)}\`;\n`);
+    const output = execFileSync(process.execPath, [".github/scripts/select-tests.mjs", "src/lib/example.ts"], { cwd: dir, encoding: "utf8" }).trim();
+    assert.ok(output === "ALL" || output.split("\n").includes("tests/huge-template.test.cjs"));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
