@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {
   chooseReviewSectionName,
   escapeHtml,
+  isRecord,
   isValidCheckSuitePayload,
   isValidPullRequestPayload,
   repositoryParts,
@@ -13,6 +14,8 @@ function demo() {
   assert.equal(chooseReviewSectionName('Low'), 'AI Review')
   assert.equal(chooseReviewSectionName(null), 'AI Review')
   assert.equal(chooseReviewSectionName(undefined), 'AI Review')
+  assert.equal(isRecord({ ok: true }), true)
+  assert.equal(isRecord(null), false)
   assert.deepEqual(repositoryParts('Hypertask-AI/Hypertask'), {
     owner: 'hypertask-ai',
     repository: 'hypertask',
