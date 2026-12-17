@@ -96,6 +96,7 @@ const checkReminderAndCreateNotification = async (
               },
             },
           },
+          relationLoadStrategy: "join",
         });
         await (database === prisma
           ? invokeReminder(reminderFound)
@@ -123,6 +124,7 @@ const checkReminderAndCreateNotification = async (
             },
           },
         },
+        relationLoadStrategy: "join",
       });
       return notification;
     }

@@ -39,10 +39,12 @@ async function reconcileAgentChatTurn(
     const session =
       (await tx.chatSession.findFirst({
         where: { id: sessionId, userId: principal.userId, agentId: { not: null } },
+        relationLoadStrategy: "join",
         select: turnSessionSelect,
       })) ??
       (await tx.chatSession.findFirst({
         where: { id: sessionId, ...sharedTeamAgentChatWhere(principal.userId) },
+        relationLoadStrategy: "join",
         select: turnSessionSelect,
       }));
     if (!session) return null;

@@ -16,6 +16,7 @@ const tabsFile = "src/app/my-tasks/MyTasksViewTabs.tsx";
 const shellFile = "src/components/PageComponents/Kanban/HeaderComponents/ShellViewControls.tsx";
 const splitFile = "src/components/Common/TaskRowComponents/TaskListRow.tsx";
 const tasksFile = "src/app/my-tasks/MyTasks.tsx";
+const actionsFile = "src/app/my-tasks/useMyTasksViewActions.ts";
 let enabled = false;
 const noop = () => {};
 const box = ({ children }) => React.createElement("div", null, children);
@@ -149,13 +150,15 @@ test("saved-view and board-split overdue badges expose N overdue and portal hove
 });
 
 test("production tab picks persist the selected view and retain board scope checks", () => {
-  const source = ts.createSourceFile(tasksFile, read(tasksFile), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let expression;
-  function visit(node) {
-    if (ts.isVariableDeclaration(node) && node.name.getText(source) === "selectView") expression = node.initializer.getText(source);
-    ts.forEachChild(node, visit);
+  for (const file of [tasksFile, actionsFile]) {
+    const source = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    function visit(node) {
+      if (ts.isVariableDeclaration(node) && node.name.getText(source) === "selectView") expression = node.initializer.getText(source);
+      ts.forEachChild(node, visit);
+    }
+    visit(source);
   }
-  visit(source);
   assert.ok(expression);
   const runSelect = loadSource(`module.exports = ({ selected, boardParam, pickedView, currentUser, views, rememberMyTasksView, parseMyTasksViewConfig, DEFAULT_MY_TASKS_VIEW_CONFIG, setActiveViewId, updateViewConfig, setFilterOpen, replaceParams }) => {\nconst select = ${expression};\nselect(selected);\n};`, {}, { tsx: true });
   const run = (selected, boardParam = "2") => {
@@ -232,8 +235,9 @@ test("production restore honors explicit URLs, defaults, removed views, flag loa
   assert.deepEqual(run({ viewId: 7, defaultViewId: 5 }, { pickedView: { current: true } }).calls, []);
   assert.deepEqual(run(memory, { pickedBoard: { current: true } }).calls, [{ viewId: 7 }], "a remembered board is never restored");
   const source = read(tasksFile);
-  assert.match(source, /const selectView[\s\S]*rememberMyTasksView\(currentUser.id/);
+  const actions = read(actionsFile);
+  assert.match(actions, /const selectView[\s\S]*rememberMyTasksView\(currentUser.id/);
   assert.match(source, /const updateSplit[\s\S]*rememberMyTasksView\(currentUser.id, \{ boardId: sources\[nextIndex - 1\]\?\.projectId/);
-  assert.match(source, /patchView\(viewId, \{ isDefault: true \}\);\s+rememberMyTasksView/);
+  assert.match(actions, /patchView\(viewId, \{ isDefault: true \}\);\s+rememberMyTasksView/);
   assert.match(source, /getMyTasksSplitIndex\(boardSplitSources, boardParam\)/);
 });

@@ -187,7 +187,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
         if (writerBrain && writerBrainIds.length) {
           await mutateTaskLabels(taskId, projectId, { add: writerBrainIds, skipIfPresent: [...writerBrain.ids] }, labelActor, actingAgent);
         }
-        result.json.taskLabels = await prisma.taskLabel.findMany({ where: { taskId }, include: { label: true } });
+        result.json.taskLabels = await prisma.taskLabel.findMany({ where: { taskId }, include: { label: true }, relationLoadStrategy: "join" });
       }
       if (customFields.length) {
         const { saveWriterCustomFieldValues } = await import("@/utils/controllers/customFields");
@@ -278,14 +278,16 @@ const route = (requestStartedAt: number) => taskWriteRoute({
           message: `User(s) ${memberCheck.invalidIds.join(", ")} are not members of this project and cannot be assigned.`,
         }, { status: 400, headers: responseHeaders });
       }
-      for (const assigneeAgentId of agentAssigneeIds) {
-        const onBoard = await isAgentOnBoard(projectId, assigneeAgentId);
-        if (!onBoard) {
-          return NextResponse.json({
-            message:
-              "Agent is not a member of this board. Add the agent to the board before assigning.",
-          }, { status: 400, headers: responseHeaders });
-        }
+      const onBoardResults = await Promise.all(
+        agentAssigneeIds.map((assigneeAgentId) =>
+          isAgentOnBoard(projectId, assigneeAgentId),
+        ),
+      );
+      if (onBoardResults.some((onBoard) => !onBoard)) {
+        return NextResponse.json({
+          message:
+            "Agent is not a member of this board. Add the agent to the board before assigning.",
+        }, { status: 400, headers: responseHeaders });
       }
     }
     let normalizedSectionId: number | null = null;
@@ -424,6 +426,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
             parentTask: true,
             description_: true,
           },
+          relationLoadStrategy: "join",
         });
         const createdPriority = initialPriority
           ? await tx.priority.create({
@@ -437,6 +440,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
                 addedByAgentId: agentId,
               },
               include: { addedByAgent: true },
+              relationLoadStrategy: "join",
             })
           : undefined;
         const defaultEstimate = initializeWriterDefaults ? await tx.estimate.create({
@@ -455,6 +459,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
           ? await tx.taskLabel.findMany({
               where: { taskId: task.id },
               include: { label: true },
+              relationLoadStrategy: "join",
             })
           : null;
         const createdAssignments: Awaited<
@@ -533,41 +538,51 @@ const route = (requestStartedAt: number) => taskWriteRoute({
     if (!newTask) {
       return NextResponse.json({ message: "Failed to create task" }, { status: 400, headers: responseHeaders });
     }
-    if (customFields.length) {
-      const { saveWriterCustomFieldValues } = await import("@/utils/controllers/customFields");
-      await saveWriterCustomFieldValues(newTask.id, customFields);
-    }
     const taskCreatedAt = performance.now();
     const description_ = newTask.description_;
-    if (priorityCreated) {
-      await createPriorityActivity(newTask, currentUser, priorityCreated);
-    }
-    if (estimate && !initializeWriterDefaults) {
-      const { estimate: newEstimate } =
-        await createEstimateAndActivity(newTask, currentUser, estimate, agentId);
-      estimateCreated = newEstimate;
-    }
-    if (dueDate) {
-      const { scheduleDueDateJob } = await import("@/pages/api/queues/duedateQueue");
-      await scheduleDueDateJob(
-        { taskId: newTask.id, projectId: newTask.projectId },
-        new Date(dueDate),
-      );
-    }
-    if (Array.isArray(relationsToAdd) && relationsToAdd.length > 0) {
-      const { addRelatedTasks } = await import(
-        "@/utils/controllers/tasks/addRelatedTasks"
-      );
-      relatedTasks = await addRelatedTasks(
-        {
-          relatedTasks: relationsToAdd,
-          currentTaskId: newTask.id,
-        },
-        currentUser.id,
-        agentId,
-        session.teamScope
-      );
-    }
+    await Promise.all([
+      customFields.length
+        ? (async () => {
+            const { saveWriterCustomFieldValues } = await import("@/utils/controllers/customFields");
+            await saveWriterCustomFieldValues(newTask.id, customFields);
+          })()
+        : Promise.resolve(),
+      priorityCreated
+        ? createPriorityActivity(newTask, currentUser, priorityCreated)
+        : Promise.resolve(),
+      estimate && !initializeWriterDefaults
+        ? createEstimateAndActivity(newTask, currentUser, estimate, agentId).then(
+            ({ estimate: newEstimate }) => {
+              estimateCreated = newEstimate;
+            },
+          )
+        : Promise.resolve(),
+      dueDate
+        ? (async () => {
+            const { scheduleDueDateJob } = await import("@/pages/api/queues/duedateQueue");
+            await scheduleDueDateJob(
+              { taskId: newTask.id, projectId: newTask.projectId },
+              new Date(dueDate),
+            );
+          })()
+        : Promise.resolve(),
+      Array.isArray(relationsToAdd) && relationsToAdd.length > 0
+        ? (async () => {
+            const { addRelatedTasks } = await import(
+              "@/utils/controllers/tasks/addRelatedTasks"
+            );
+            relatedTasks = await addRelatedTasks(
+              {
+                relatedTasks: relationsToAdd,
+                currentTaskId: newTask.id,
+              },
+              currentUser.id,
+              agentId,
+              session.teamScope
+            );
+          })()
+        : Promise.resolve(),
+    ]);
     if (Array.isArray(urlsToAdd) && urlsToAdd.length > 0) {
       const { default: addIntoTaskDesc } = await import(
         "@/utils/controllers/urls/addIntoTaskDesc"
@@ -588,21 +603,23 @@ const route = (requestStartedAt: number) => taskWriteRoute({
         throw error;
       }
     }
-    for (const assignment of assignmentsCreated) {
-      await createAssigneeActivityAndNotification(
-        currentUser,
-        newTask.id,
-        newTask.projectId,
-        assignment,
-        agentId,
-      );
-    }
     console.log(
       "🚀 ~ consthandler:NextApiHandler= ~ tagsCreated:",
       tagsCreated
     );
-    await logPersonal(session.userId, "task description", { taskId: newTask.id }, description);
-    await publishBoardWebhookDeliveries(boardWebhookDeliveryIds);
+    await Promise.all([
+      ...assignmentsCreated.map((assignment) =>
+        createAssigneeActivityAndNotification(
+          currentUser,
+          newTask.id,
+          newTask.projectId,
+          assignment,
+          agentId,
+        ),
+      ),
+      logPersonal(session.userId, "task description", { taskId: newTask.id }, description),
+      publishBoardWebhookDeliveries(boardWebhookDeliveryIds),
+    ]);
     schedulePostCreateWork({
       task: newTask,
       userId,

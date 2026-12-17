@@ -6,7 +6,8 @@ const ts = require("typescript");
 
 const files = {
   "src/lib/contexts/Kanban/BulkSelectionContext.tsx": 6,
-  "src/app/my-tasks/MyTasks.tsx": 6,
+  "src/app/my-tasks/MyTasks.tsx": 2,
+  "src/app/my-tasks/useMyTasksViewActions.ts": 4,
   "src/lib/contexts/MyTasks/BulkSelectionContext.tsx": 5,
   "src/components/AI_CHAT/chatHeaderHelpers.ts": 3,
   "src/hooks/MultiPages/AIChat/aiChatSend.ts": 4,
@@ -83,15 +84,15 @@ for (const [filename, expected] of Object.entries(files)) {
 }
 
 test("My Tasks view requests keep the HTTP status and body on thrown errors", () => {
-  const source = parse("src/app/my-tasks/MyTasks.tsx");
-  const helper = descendants(source, (node) => ts.isVariableDeclaration(node) && node.name.text === "responseError")[0];
+  const sources = ["src/app/my-tasks/MyTasks.tsx", "src/app/my-tasks/useMyTasksViewActions.ts"].map(parse);
+  const helper = sources.flatMap((source) => descendants(source, (node) => ts.isVariableDeclaration(node) && node.name.text === "responseError"))[0];
   assert.ok(helper && ts.isArrowFunction(helper.initializer), "defines the response error helper");
   const assign = descendants(helper.initializer, (node) => ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
     && node.expression.expression.text === "Object" && node.expression.name.text === "assign")[0];
   assert.ok(assign, "attaches metadata to the thrown error");
   assert.ok(carriesHttpStatus(assign.arguments[1]), "carries response.status");
   assert.ok(descendants(assign.arguments[1], (node) => ts.isShorthandPropertyAssignment(node) && node.name.text === "data").length > 0, "carries the response body");
-  const throws = descendants(source, (node) => ts.isThrowStatement(node) && ts.isAwaitExpression(node.expression)
-    && ts.isCallExpression(node.expression.expression) && node.expression.expression.expression.text === "responseError");
+  const throws = sources.flatMap((source) => descendants(source, (node) => ts.isThrowStatement(node) && ts.isAwaitExpression(node.expression)
+    && ts.isCallExpression(node.expression.expression) && node.expression.expression.expression.text === "responseError"));
   assert.equal(throws.length, 4, "every failed view or refresh request throws the status-carrying error");
 });
