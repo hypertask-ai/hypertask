@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
 const { NextRequest } = require("next/server");
+const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const hashApiKeyForProvider = (value) => `hashed:${value}`;
@@ -15,20 +16,12 @@ const paths = [
   "src/lib/auth/getSessionUser.ts",
   "src/utils/controllers/logs/createLog.ts",
 ];
-const originalCache = new Map(Object.entries(require.cache));
-
 function clear(relativePath) {
-  delete require.cache[path.join(root, relativePath)];
+  reloadModule(relativePath);
 }
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  stubCached({ after() {} }, relativePath, exports);
 }
 
 paths.forEach(clear);
@@ -232,15 +225,6 @@ function rawRequest(body, token) {
     body,
   });
 }
-
-test.after(() => {
-  for (const filename of Object.keys(require.cache)) {
-    if (!originalCache.has(filename)) delete require.cache[filename];
-  }
-  for (const [filename, original] of originalCache) {
-    require.cache[filename] = original;
-  }
-});
 
 test("the session-authenticated owner path permits creating a usage key", serial, async () => {
   session = { userId: 6 };

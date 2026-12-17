@@ -3,19 +3,14 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { NextRequest } = require("next/server");
+const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
 let jitiEntryId = 0;
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  stubCached({ after() {} }, relativePath, exports);
 }
 
 function loadSettingsRoute(session) {
@@ -25,7 +20,7 @@ function loadSettingsRoute(session) {
     "src/lib/mcp/webhooks/workspaceManagement.ts",
   ];
   for (const relativePath of modulePaths) {
-    delete require.cache[path.join(root, relativePath)];
+    reloadModule(relativePath);
   }
 
   const calls = [];
@@ -75,7 +70,7 @@ function loadDeniedWorkspaceService() {
     "src/lib/mcp/webhooks/workspaceManagement.ts",
   ];
   for (const relativePath of modulePaths) {
-    delete require.cache[path.join(root, relativePath)];
+    reloadModule(relativePath);
   }
 
   let ownerLookups = 0;

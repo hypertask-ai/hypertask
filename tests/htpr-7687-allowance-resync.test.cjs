@@ -6,6 +6,7 @@ const { spawn, spawnSync } = require("node:child_process");
 const Redis = require("ioredis");
 
 const { stubFlags } = require("./helpers/flags.cjs");
+const { stubModule: stubCached } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const TEAM = "drifted-team";
@@ -13,8 +14,7 @@ const CAP_USD = 5;
 const CAP_MICRO_USD = CAP_USD * 1_000_000;
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubCached({ after() {} }, relativePath, exports);
 }
 
 let client;

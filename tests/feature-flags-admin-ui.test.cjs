@@ -5,11 +5,12 @@ const React = require("react");
 const { JSDOM } = require("jsdom");
 const { createJiti } = require("jiti");
 const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
+const { stubModule: stubCached } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const QUERY_KEY = ["admin-feature-flags"];
 function stub(filename, exports) {
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubCached({ after() {} }, filename, exports);
 }
 let owner = true;
 let reads = 0;

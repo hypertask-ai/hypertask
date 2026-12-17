@@ -4,6 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 const { NextRequest } = require("next/server");
 const { createJiti } = require("jiti");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const originalFigmaClientId = process.env.FIGMA_CLIENT_ID;
 const originalFigmaClientSecret = process.env.FIGMA_CLIENT_SECRET;
@@ -20,8 +21,7 @@ let connectionSummary;
 let connectionUserId;
 let disconnectedUserId;
 function stub(file, exports) {
-  const filename = path.join(root, file);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubModule({ after() {} }, file, exports);
 }
 stub("src/lib/auth/getSessionUser.ts", {
   getSessionUser: async () => {

@@ -3,6 +3,7 @@ const path = require("node:path");
 const test = require("node:test");
 const { NextRequest } = require("next/server");
 const { createJiti } = require("jiti");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const originalFetch = global.fetch;
@@ -18,8 +19,7 @@ let handler;
 let configured;
 
 function stub(file, exports) {
-  const filename = path.join(root, file);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubModule({ after() {} }, file, exports);
 }
 
 stub("src/lib/figma/oauth.ts", {

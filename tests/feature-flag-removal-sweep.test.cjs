@@ -3,6 +3,7 @@ const path = require("node:path");
 const test = require("node:test");
 const { createJiti } = require("jiti");
 const { NextRequest } = require("next/server");
+const { stubModule: stubCached } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const protectedKey = "htpr-6072-shallow-board-switch";
@@ -72,8 +73,7 @@ const prisma = {
   $queryRaw: async () => [{ acquired: true }],
 };
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubCached({ after() {} }, relativePath, exports);
 }
 stubModule("src/lib/prisma.ts", { __esModule: true, default: prisma });
 stubModule("src/lib/auth/getSessionUser.ts", { getSessionUser: async () => null });
