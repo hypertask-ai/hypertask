@@ -17,8 +17,6 @@ import {
 import { useGetSelectionDetails, getPopoverCoordinates, setClipboard } from ".";
 
 import { MenuArgs, SetMenuOpen, TargetSelector } from "./types";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_6899_STABLE_LAYOUT_FLAG } from "@/lib/flags/keys";
 
 const ARROW_WIDTH = 10;
 const ARROW_HEIGHT = 5;
@@ -57,7 +55,6 @@ function HighlightMenu({
   zIndex = 999999999,
   ...props
 }: MainArgs) {
-  const stableLayout = useFlag(HTPR_6899_STABLE_LAYOUT_FLAG);
   const selection = useGetSelectionDetails(target);
   const [menuOpen, setMenuOpen] = useState<SetMenuOpen>(null);
   const clientRect = getPopoverCoordinates(selection?.range);
@@ -126,7 +123,7 @@ function HighlightMenu({
       <div
         className="Popover"
         ref={refs.setFloating}
-        style={stableLayout ? { ...getFloatingStylesOverride(), pointerEvents: "auto" } : getFloatingStylesOverride()}
+        style={(getFloatingStylesOverride())}
         aria-labelledby={headingId}
         {...getFloatingProps()}
         onMouseDown={(e) => {

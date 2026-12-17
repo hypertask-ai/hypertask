@@ -10,7 +10,6 @@ const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const task = { id: 42, projectId: 6859, uniqueIndex: 43, title: "Cached title", description_: { content: "<p>Cached description</p>" } };
 let providerPayload;
-let stableLayoutEnabled = true;
 const mocks = {
   "react": React,
   "react/jsx-runtime": require("react/jsx-runtime"),
@@ -18,7 +17,7 @@ const mocks = {
   "@/lib/state": { useRecoilValue: () => ({ id: 2343 }) },
   "@/store": { currentUserAtom: {} },
   "@/hooks/General/useGetUserPreferences": { useGetUserPreferences: () => ({ data: { commentsStacked: false, scrollSetting: "Bottom" } }) },
-  "@/hooks/useFlag": { useFlagReady: () => true, useFlag: (key) => { if (["htpr-7395-cached-static-first", "htpr-7009-dedupe-task-detail-reads"].includes(key)) return false; assert.equal(key, "htpr-6899-stable-layout"); return stableLayoutEnabled; } },
+  "@/hooks/useFlag": { useFlagReady: () => true, useFlag: () => false },
   "@/lib/flags/keys": { HTPR_7395_CACHED_STATIC_FIRST_FLAG: "htpr-7395-cached-static-first", HTPR_7009_DEDUPE_TASK_DETAIL_READS_FLAG: "htpr-7009-dedupe-task-detail-reads", HTPR_6899_STABLE_LAYOUT_FLAG: "htpr-6899-stable-layout" },
   "@/lib/taskDetailReads": require("jiti").createJiti(__filename, {
     alias: { "@": path.join(root, "src") },
@@ -63,18 +62,8 @@ test("existing client detail renders cached title and body before task, preferen
   assert.match(html, /Cached title/);
   assert.match(html, /Cached description/);
   assert.doesNotMatch(html, /Loading|spinner/);
-  assert.equal(providerPayload.cachedNavigation, true, "cached layout must not depend on whether comments are already in the query cache");
+  assert.equal(providerPayload.cachedNavigation, false, "cached navigation stays off with the retired stable-layout flag");
   client.clear();
-});
-
-test("stable-layout flag off keeps cached content available without opting into the stable layout", (t) => {
-  stableLayoutEnabled = false;
-  const client = new query.QueryClient();
-  t.after(() => { stableLayoutEnabled = true; client.clear(); });
-  const html = renderToString(React.createElement(query.QueryClientProvider, { client }, React.createElement(Detail, { taskId: 42, projectId: 6859, uniqueIndex: 43, initialTask: task, embedded: false })));
-  assert.match(html, /Cached title/);
-  assert.match(html, /Cached description/);
-  assert.equal(providerPayload.cachedNavigation, false);
 });
 
 test("server permission denials remove cached content, while a network outage retains it", async (t) => {

@@ -1,7 +1,5 @@
 "use client";
-import { useFlag } from "@/hooks/useFlag";
 import { useHydrated } from "@/hooks/General/useHydrated";
-import { HTPR_6899_STABLE_LAYOUT_FLAG } from "@/lib/flags/keys";
 import { useThreadSettled } from "@/hooks/Task Detail/useThreadSettled";
 import React, { Suspense, useContext, useEffect, useMemo } from "react";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
@@ -60,7 +58,6 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
   const _mbl = useContext(MobileViewContext);
   const { uploadingDescription, comments, stacked } =
     useDescriptionAndCommentsContext();
-  const stableLayout = useFlag(HTPR_6899_STABLE_LAYOUT_FLAG);
   const {
     currentTask,
     secondaryPanelsReady,
@@ -144,7 +141,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
         data-ticket-initial-scroll-ready={newCommentsSnapshotReady && !serverRowsShown}
         style={{
           height: _mbl && (!cachedLayout || numberOfComments || numberOfUploadingComments) ? `${virtualizer.getTotalSize()}px` : undefined,
-          ...(stableLayout && cachedLayout && _mbl ? {
+          ...(false && _mbl ? {
             minHeight: `max(100svh, ${numberOfComments || numberOfUploadingComments ? virtualizer.getTotalSize() : 0}px)`,
           } : {
             minHeight: !_mbl && (!cachedLayout || numberOfComments || numberOfUploadingComments) ? `${virtualizer.getTotalSize()}px` : undefined,
@@ -276,11 +273,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
       {!cachedLayout && !_mbl && secondaryPanelsReady !== false && (
         <SettledComposerSlot settled={threadSettled} slotRef={composerSlotRef}><Suspense fallback={null}><NewCommentComponent /></Suspense></SettledComposerSlot>
       )}
-      {cachedLayout && !_mbl && (stableLayout ? (
-        <div data-task-composer-slot className="flow-root min-h-[168px]">
-          {secondaryPanelsReady !== false && <Suspense fallback={null}><NewCommentComponent /></Suspense>}
-        </div>
-      ) : secondaryPanelsReady !== false && <Suspense fallback={null}><NewCommentComponent /></Suspense>)}
+      {cachedLayout && !_mbl && ((secondaryPanelsReady !== false && <Suspense fallback={null}><NewCommentComponent /></Suspense>))}
       {cachedLayout && !uploadingDescription && !hasDraft && <DescriptionPages />}
       {cachedLayout && _mbl && currentTask && (
         <TaskInfoLateDetails currentTask={currentTask} removeRelationHandler={removeRelationHandler} />

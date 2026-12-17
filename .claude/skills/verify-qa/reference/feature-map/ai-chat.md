@@ -112,7 +112,7 @@ UNREACHABLE, alongside the closest live owner read and route-entry tests.
 
 ### Following another ticket
 
-With `htpr-7736-chat-follows-task` enabled, pin the sidebar open on a QA
+`htpr-7736-chat-follows-task` was retired in HTPR-10430 with the switch Off, so the sidebar keeps one separate conversation per ticket. While it existed, with the flag enabled, pin the sidebar open on a QA
 account's ticket. Send a unique marker, then use Next task or a ticket link
 in the reply. The same conversation and marker must remain visible. Send
 again and inspect `/api/ai/chat/stream`: `session_id` must stay the same,

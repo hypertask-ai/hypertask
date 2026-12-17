@@ -1,4 +1,3 @@
-import { HTPR_7975_COLUMN_WORK_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7975-column-work-limits";
 
 
 import dynamic from "next/dynamic";
@@ -6,7 +5,6 @@ import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import { getViewAppliedArchivedTasks } from "@/utils/helperFunctions/Views/ArchivedTasksHelper";
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { rememberLoadedModule } from "@/lib/boardStartup/loadedModule";
-import { useFlag } from "@/hooks/useFlag";
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { getActiveSubtaskSettingFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
 import { estimatedTaskCardHeight, fittedTaskCardHeight } from "@/lib/boardStartup/taskCardHeight";
@@ -132,7 +130,6 @@ export const Section = ({
   const [loadedTask] = useState(() => (seeded || !hydrated ? null : firstDrawTask));
   const TaskRenderer = seeded ? SeededTask : loadedTask?.default ?? Task;
   const currentProject = project;
-  const workLimits = useFlag(HTPR_7975_COLUMN_WORK_LIMITS_FLAG);
   const knownCardParts = useCardParts();
   const cardParts = knownCardParts ?? EMPTY_CARD_PARTS;
   const activeItem = useRecoilValue(activeItemAtom);
@@ -481,8 +478,8 @@ export const Section = ({
             >
               <TitleAndTasks
                 itemLen={section.items?.length ?? 0}
-                wipLimit={workLimits ? section.wipLimit : null}
-                wipCount={!workLimits || section.wipLimit == null ? 0 : getManageColumnRows([section], currentProject.tasks)[0].taskCount}
+                wipLimit={(null)}
+                wipCount={true ? 0 : getManageColumnRows([section], currentProject.tasks)[0].taskCount}
                 title={section.section_title}
                 id={section.sectionId!}
               />
