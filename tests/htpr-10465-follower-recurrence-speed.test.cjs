@@ -1,6 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
+
+const SELF_FOLLOW_FLAG = "yper4-651-self-follow-quiet";
 
 function gate(values) {
   const started = [];
@@ -42,8 +45,8 @@ function loadFollower(o = {}) {
     "@/utils/controllers/FCM": { sendDataNewCommentFCM: async () => {} },
     "@/utils/controllers/notifications/creation-service/check-reminder_create-notification": { default: async () => { calls.push("notification"); return null; } },
     "@/utils/controllers/notifications/createAgentMentionNotification": { createAgentMentionNotification: async () => { calls.push("mention"); } },
-    "@/lib/flags": { isFeatureEnabled: async () => { calls.push("flags"); return (await val(o.flagsEnabled)) ?? false; } },
-    "@/lib/flags/definitions/yper4-651-self-follow-quiet": { YPER4_651_SELF_FOLLOW_QUIET_FLAG: "self-follow" },
+    "@/lib/flags": stubFlags({ [SELF_FOLLOW_FLAG]: async () => { calls.push("flags"); return (await val(o.flagsEnabled)) ?? false; } }),
+    "@/lib/flags/definitions/yper4-651-self-follow-quiet": { YPER4_651_SELF_FOLLOW_QUIET_FLAG: SELF_FOLLOW_FLAG },
   });
   return { run: createFollowerService, calls };
 }
