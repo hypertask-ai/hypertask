@@ -101,6 +101,24 @@ test("the same checker rejects Haiku 4.5 and 5.5 when both are visible", () => {
   );
 });
 
+test("saved picks of older Sol models resolve to the 6.2 model of the same class", () => {
+  const saved = {
+    "gpt-6.1-sol": "gpt-6.2-sol",
+    "gpt-6.1-sol-light": "gpt-6.2-sol-light",
+    "gpt-6.1-sol-high": "gpt-6.2-sol-high",
+    "gpt-6-sol": "gpt-6.2-sol",
+    "gpt-5.6-sol": "gpt-6.2-sol",
+  };
+  const resolved = Object.entries(saved).map(([id, expected]) => {
+    const option = catalog.getAiModelOptionById(id);
+    assert.ok(option, id);
+    assert.equal(option.id, expected, id);
+    assert.equal(catalog.getAiModelDefinition(option.modelKey).modelClass, "gpt-sol", id);
+    return option;
+  });
+  assertUniqueModelClasses(resolved);
+});
+
 test("saved picks of older Claude models resolve to the 5.5 model of the same class", () => {
   const saved = {
     "claude-haiku-4.5": "claude-haiku",

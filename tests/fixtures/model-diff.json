@@ -26,7 +26,8 @@
       { "id": "moonshotai/kimi-k3.1-pro", "type": "language", "pricing": { "input": "0.000003" } },
       { "id": "alibaba/qwen3.8-plus", "type": "language", "pricing": { "input": "0.000001" } },
       { "id": "anthropic/claude-sonnet-5.6", "type": "language", "pricing": { "input": "0.000003" } },
-      { "id": "openai/gpt-6.2-sol", "type": "language", "pricing": { "input": "0.000006" } },
+      { "id": "openai/gpt-6.2-sol", "type": "language", "pricing": { "input": "0.000002", "output": "0.00001" } },
+      { "id": "openai/gpt-6.3-sol", "type": "language", "pricing": { "input": "0.000006" } },
       { "id": "openai/gpt-image-2", "type": "image" }
     ]
   },

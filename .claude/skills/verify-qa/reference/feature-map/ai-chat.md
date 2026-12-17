@@ -437,6 +437,13 @@ The Haiku 4.5 retirement ([HTPR-7940](https://app.hypertask.ai/detail/project-15
 was proven this way: a saved `claude-haiku-4.5` chat pick loaded Haiku 5.5 and
 the chat request carried `claude-haiku-5-5`.
 
+The Sol 6.1 to 6.2 upgrade ([HTPR-9458](https://app.hypertask.ai/detail/project-15/9458))
+uses the same saved-pick migration in `src/lib/aiModelOptions.ts`, keeps the
+provider model string on `src/app/api/ai/_lib/editorAi.ts` and
+`src/app/api/ai/_lib/customInstructions.ts`, and falls back through
+`src/app/api/ai/chat/stream/modelFallback.ts`. A saved `gpt-6.1-sol-high` pick
+loads Sol 6.2 High and the picker lists one Sol model.
+
 ### On-demand tool discovery
 
 Common ticket and inbox operations stay immediately available (flag retired;

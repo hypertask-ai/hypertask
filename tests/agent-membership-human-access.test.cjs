@@ -3,6 +3,7 @@ const { test, before, after } = require("node:test");
 const { Prisma } = require("@prisma/client");
 const { PGlite } = require("@electric-sql/pglite");
 const { load } = require("./task-route-loader.cjs");
+const { loadSource } = require("./helpers/loadModule.cjs");
 
 const userId = 2343;
 const agent = { id: "qa-agent", userId, revokedAt: null };
@@ -284,10 +285,9 @@ test("remaining legacy human member predicates reject agent-only rows without ch
       if (ts.isPropertyAssignment(node) && node.name.getText(source) === "members" && ts.isObjectLiteralExpression(node.initializer)) {
         const some = node.initializer.properties.find(property => property.name?.getText(source) === "some");
         if (some && ts.isPropertyAssignment(some) && ts.isObjectLiteralExpression(some.initializer)) {
-          const compiled = ts.transpileModule(`return (${some.initializer.getText(source)});`, {
-            compilerOptions: { target: ts.ScriptTarget.ES2022 },
-          }).outputText;
-          const predicate = new Function("userId", "user", "currentUser", "reminder", compiled)(userId, { id: userId }, { id: userId }, { userId });
+          const predicate = loadSource(`export default (${some.initializer.getText(source)});`, {}, {
+            globals: { userId, user: { id: userId }, currentUser: { id: userId }, reminder: { userId } },
+          }).default;
           assert.equal(matches(projects[0].members[0], predicate), false, file);
           assert.equal(matches(projects[1].members[0], predicate), true, file);
           predicates++;

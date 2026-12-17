@@ -38,7 +38,7 @@ test("approved examples are discovered, with one finding per model class and no 
   assert.equal(findings.some((finding) => finding.model === "claude-haiku-4.5"), false);
   assert.equal(findings.find((finding) => finding.model.endsWith("/qwen3.8-plus")).modelClass, "qwen-plus");
   assert.equal(findings.find((finding) => finding.model.endsWith("/claude-sonnet-5.6")).action, "ship automatically");
-  assert.equal(findings.find((finding) => finding.model.endsWith("/gpt-6.2-sol")).action, "waits for HTPR-7746");
+  assert.equal(findings.find((finding) => finding.model.endsWith("/gpt-6.3-sol")).action, "waits for HTPR-7746");
   assert.equal(findings.find((finding) => finding.model.endsWith("/gpt-6-astra")).action, "ask Valentin before shipping");
   assert.equal(findings.filter((finding) => finding.model.includes("claude-sonnet")).length, 1);
   assert.ok(!findings.some((finding) => finding.model.includes("image")));

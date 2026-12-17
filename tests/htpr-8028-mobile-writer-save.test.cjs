@@ -2,9 +2,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
 const { execFileSync } = require('node:child_process');
 const ts = require('typescript');
+const { loadSource } = require('./helpers/loadModule.cjs');
 const root = path.resolve(__dirname, '..');
 const modalPath = 'src/components/RTE/TiptapCreateTaskModal.tsx';
 const writerPath = 'src/components/PageComponents/TaskDetail/AI Task Writer/AITaskWriterContainer.tsx';
@@ -16,9 +16,11 @@ function find(node, predicate) {
   if (predicate(node)) return node;
   return ts.forEachChild(node, child => find(child, predicate));
 }
+function runStatements(code, context) {
+  return loadSource(code, {}, { globals: context });
+}
 function run(code, context) {
-  const js = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
-  return vm.runInNewContext(js, context);
+  return runStatements(`export default (${code});`, context).default;
 }
 function declaration(ast, name) {
   const node = find(ast, n => ts.isVariableDeclaration(n) && n.name.getText(ast) === name);
@@ -40,7 +42,7 @@ test('phone Save with writer uses the existing draft; desktop keeps command rout
       shouldShowAiTaskWriter: false, aiPromptRef: {}, setHasOpenedClassicForm() {}, editMode: 'Description', setEditMode() {},
       setShouldShowAITaskWriter: update => { writerOpen = update(writerOpen); },
     };
-    run(`const mobileWriterSave = ${declaration(ast, 'mobileWriterSave')}; const newTaskWindow = ${declaration(ast, 'newTaskWindow')}; const toggleAiTaskWriterVisibility = ${declaration(ast, 'toggleAiTaskWriterVisibility')}; const toggleAiTaskWriter = ${declaration(ast, 'toggleAiTaskWriter')}; toggleAiTaskWriter();`, context);
+    runStatements(`const mobileWriterSave = ${declaration(ast, 'mobileWriterSave')}; const newTaskWindow = ${declaration(ast, 'newTaskWindow')}; const toggleAiTaskWriterVisibility = ${declaration(ast, 'toggleAiTaskWriterVisibility')}; const toggleAiTaskWriter = ${declaration(ast, 'toggleAiTaskWriter')}; toggleAiTaskWriter();`, context);
     assert.equal(writerOpen, mobile);
     assert.equal(commands.length, mobile ? 0 : 1);
   }

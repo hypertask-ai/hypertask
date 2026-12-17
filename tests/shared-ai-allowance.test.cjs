@@ -1205,7 +1205,7 @@ test("unpriced successor tiers use explicit floors rather than cheap predecessor
     for (const [slug, expected] of [
       ["openai/gpt-6-luna", 50],
       ["openai/gpt-6-sol", 100],
-      ["openai/gpt-6.1-sol", 100],
+      ["openai/gpt-6.2-sol", 100],
       ["anthropic/claude-opus-5.5", 150],
     ]) {
       const redis = fakeRedis();
@@ -1351,7 +1351,7 @@ test("price tiers two and three are premium while tier one stays included", () =
   assert.equal(isPremiumAiModelKey("gemini-3.5-flash-lite"), false);
   assert.equal(isPremiumAiModelKey("gpt-6-luna"), true);
   assert.equal(isPremiumAiModelKey("gpt-6.1-terra"), true);
-  assert.equal(isPremiumAiModelKey("gpt-6.1-sol"), true);
+  assert.equal(isPremiumAiModelKey("gpt-6.2-sol"), true);
 });
 
 test("Luna is included on Free plans while other premium models stay gated", async () => {
@@ -1365,7 +1365,7 @@ test("Luna is included on Free plans while other premium models stay gated", asy
     "src/app/api/ai/_lib/planGate.ts",
   );
   const luna = getAiModelOptionById("gpt-6-luna");
-  const sol = getAiModelOptionById("gpt-6.1-sol");
+  const sol = getAiModelOptionById("gpt-6.2-sol");
 
   assert.equal(getDefaultAiModelOptionForPlan("Free", false).id, "gpt-6-luna");
   assert.equal(isPremiumAiModelDefinition(getAiModelDefinition("gpt-6-luna"), true), false);

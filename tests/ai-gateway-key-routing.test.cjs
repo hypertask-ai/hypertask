@@ -139,7 +139,7 @@ test("platform-managed team gateway key is used without byokProviderFlags", asyn
 
   const selected = await selectTaskWriterModel({
     sourceSelected: "openai",
-    modelSelected: "gpt-6.1-sol",
+    modelSelected: "gpt-6.2-sol",
     byokProviderFlags: [],
     projectId,
     userId,
@@ -500,7 +500,7 @@ test("premium team inference fails closed when the team has no dedicated key", a
   await assert.rejects(
     selectTaskWriterModel({
       sourceSelected: "openai",
-      modelSelected: "gpt-6.1-sol",
+      modelSelected: "gpt-6.2-sol",
       byokProviderFlags: [],
       projectId,
       userId,
@@ -757,12 +757,12 @@ test("task writer option ids map to provider options and legacy model strings fa
 
   const gptThinking = await selectTaskWriterModel({
     sourceSelected: "openai",
-    modelSelected: "gpt-6.1-sol-high",
+    modelSelected: "gpt-6.2-sol-high",
     byokProviderFlags: [],
     teamContext,
   });
   assert.equal(gptThinking.provider, "openai");
-  assert.equal(gptThinking.modelId, "gpt-6.1-sol");
+  assert.equal(gptThinking.modelId, "gpt-6.2-sol");
   assert.deepEqual(gptThinking.providerOptions?.openai, {
     reasoningEffort: "high",
   });
@@ -805,7 +805,7 @@ test("task writer option ids map to provider options and legacy model strings fa
   await assert.rejects(
     selectTaskWriterModel({
       sourceSelected: "openai",
-      modelSelected: "gpt-6.1-sol",
+      modelSelected: "gpt-6.2-sol",
       byokProviderFlags: [],
       teamContext: { teamId: "team_free", settings: {} },
     }),
@@ -958,8 +958,9 @@ test("retired model options keep their saved variant and price tier", () => {
   for (const [oldBase, newBase, suffixes] of [
     ["gpt-5.6-luna", "gpt-6-luna", ["", "-light", "-high"]],
     ["gpt-5.6-terra", "gpt-6.1-terra", ["", "-light", "-high"]],
-    ["gpt-5.6-sol", "gpt-6.1-sol", ["", "-light", "-high"]],
-    ["gpt-6-sol", "gpt-6.1-sol", ["", "-light", "-high"]],
+    ["gpt-5.6-sol", "gpt-6.2-sol", ["", "-light", "-high"]],
+    ["gpt-6-sol", "gpt-6.2-sol", ["", "-light", "-high"]],
+    ["gpt-6.1-sol", "gpt-6.2-sol", ["", "-light", "-high"]],
     ["claude-opus-5", "claude-opus-5-5", ["-instant", "-thinking"]],
     ["claude-sonnet-5", "claude-sonnet-5-5", ["-instant", "-thinking"]],
   ]) {
@@ -970,12 +971,12 @@ test("retired model options keep their saved variant and price tier", () => {
     }
   }
   assert.equal(getAiModelOptionById("gpt-6-luna")?.id, "gpt-6-luna");
-  assert.equal(getAiModelOptionById("gpt-5.5-instant")?.id, "gpt-6.1-sol-light");
-  assert.equal(getAiModelOptionById("gpt-5.5-thinking")?.id, "gpt-6.1-sol-high");
+  assert.equal(getAiModelOptionById("gpt-5.5-instant")?.id, "gpt-6.2-sol-light");
+  assert.equal(getAiModelOptionById("gpt-5.5-thinking")?.id, "gpt-6.2-sol-high");
   assert.equal(getAiModelOptionById("kimi-k2.6")?.id, "kimi-k3.1-pro");
   assert.equal(getAiModelDefinition("gpt-6-luna").priceTier, 2);
   assert.equal(getAiModelDefinition("gpt-6.1-terra").priceTier, 2);
-  assert.equal(getAiModelDefinition("gpt-6.1-sol").priceTier, 3);
+  assert.equal(getAiModelDefinition("gpt-6.2-sol").priceTier, 3);
   assert.equal(getAiModelDefinition("claude-opus-5-5").priceTier, 3);
 });
 
@@ -1018,9 +1019,9 @@ test("model and effort dimensions resolve every supported provider configuration
     ["gpt-6.1-terra", "light", openAiReasoning("low")],
     ["gpt-6.1-terra", "standard", openAiReasoning("medium")],
     ["gpt-6.1-terra", "high", openAiReasoning("high")],
-    ["gpt-6.1-sol", "light", openAiReasoning("low")],
-    ["gpt-6.1-sol", "standard", openAiReasoning("medium")],
-    ["gpt-6.1-sol", "high", openAiReasoning("high")],
+    ["gpt-6.2-sol", "light", openAiReasoning("low")],
+    ["gpt-6.2-sol", "standard", openAiReasoning("medium")],
+    ["gpt-6.2-sol", "high", openAiReasoning("high")],
     ["claude-sonnet-5-5", "light", claudeThinking("disabled", "low")],
     ["claude-sonnet-5-5", "high", claudeThinking("adaptive", "high")],
     ["claude-opus-5-5", "light", claudeThinking("disabled", "low")],
@@ -1050,13 +1051,14 @@ test("model and effort dimensions resolve every supported provider configuration
   }
 
   const legacyDimensions = {
-    "gpt-5.5-instant": ["gpt-6.1-sol", "light"],
-    "gpt-5.5-thinking": ["gpt-6.1-sol", "high"],
+    "gpt-5.5-instant": ["gpt-6.2-sol", "light"],
+    "gpt-5.5-thinking": ["gpt-6.2-sol", "high"],
     "gpt-5.6-luna": ["gpt-6-luna", "standard"],
     "gpt-5.6-terra": ["gpt-6.1-terra", "standard"],
     "gpt-6.1-terra": ["gpt-6.1-terra", "standard"],
-    "gpt-6-sol": ["gpt-6.1-sol", "standard"],
-    "gpt-6.1-sol": ["gpt-6.1-sol", "standard"],
+    "gpt-6-sol": ["gpt-6.2-sol", "standard"],
+    "gpt-6.1-sol": ["gpt-6.2-sol", "standard"],
+    "gpt-6.2-sol": ["gpt-6.2-sol", "standard"],
     "gpt-6-luna": ["gpt-6-luna", "standard"],
     "claude-sonnet-5-instant": ["claude-sonnet-5-5", "light"],
     "claude-sonnet-5-thinking": ["claude-sonnet-5-5", "high"],
