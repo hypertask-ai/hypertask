@@ -2,8 +2,10 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
 const { createJiti } = require("jiti");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
+const cleanup = { after: (fn) => test.after(fn) };
 let accountGeneration = 0;
 let row;
 let refreshError;
@@ -17,16 +19,11 @@ class GoogleOAuthRequestError extends Error {
   }
 }
 
-function stub(file, exports) {
-  const filename = path.join(root, file);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-}
-
-stub("src/lib/crypto/byokCipher.ts", {
+stubModule(cleanup, "src/lib/crypto/byokCipher.ts", {
   decryptSecret: (value) => value,
   encryptSecret: (value) => value,
 });
-stub("src/lib/flags.ts", {
+stubModule(cleanup, "src/lib/flags.ts", {
   isFeatureEnabled: async () => true,
 });
 const googleCalendarConnection = {
@@ -57,21 +54,21 @@ const prisma = {
   googleCalendarConnection,
   user,
 };
-stub("src/lib/prisma.ts", { default: prisma });
-stub("src/lib/redis.ts", {
+stubModule(cleanup, "src/lib/prisma.ts", { default: prisma });
+stubModule(cleanup, "src/lib/redis.ts", {
   getRedis: async () => ({
     eval: async () => 1,
     set: async () => "OK",
   }),
 });
-stub("src/lib/googleCalendar/client.ts", {
+stubModule(cleanup, "src/lib/googleCalendar/client.ts", {
   createGoogleCalendar: async () => ({ id: "new-calendar", summary: "Hypertask" }),
   googleCalendarExists: async () => true,
   throwAfterGoogleCalendarCleanup: async (_calendarId, _accessToken, error) => {
     throw error;
   },
 });
-stub("src/lib/googleCalendar/oauth.ts", {
+stubModule(cleanup, "src/lib/googleCalendar/oauth.ts", {
   getGoogleCalendarOAuthConfig: () => ({}),
   GoogleOAuthRequestError,
   refreshGoogleCalendarToken: async () => {

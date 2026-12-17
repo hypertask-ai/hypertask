@@ -2,10 +2,11 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
 const { createJiti } = require("jiti");
+const { stubModule, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
-const policyPath = path.join(root, "src/lib/planLimits.ts");
-require.cache[policyPath] = { id: policyPath, filename: policyPath, loaded: true, exports: { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertProjectTicketRoom: async () => {}, assertTicketRoom: async () => {} } };
+const cleanup = { after: (fn) => test.after(fn) };
+stubModule(cleanup, "src/lib/planLimits.ts", { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertProjectTicketRoom: async () => {}, assertTicketRoom: async () => {} });
 const jiti = createJiti(__filename, {
   alias: { "@": path.join(root, "src") }, interopDefault: true,
 });
@@ -143,7 +144,7 @@ test("task creation rolls back when its outbox row cannot be written", async () 
   assert.deepEqual(committedDeliveries, []);
 });
 
-test("an escalation comment rolls back when task.escalated cannot persist", async () => {
+test("an escalation comment rolls back when task.escalated cannot persist", async (t) => {
   const committedComments = [];
   const committedDeliveries = [];
   const task = {
@@ -200,62 +201,50 @@ test("an escalation comment rolls back when task.escalated cannot persist", asyn
     "src/utils/controllers/comments/createCommentService.ts",
     "src/lib/flags.ts",
   ];
-  const originalCache = new Map(Object.entries(require.cache));
-  const stubModule = (relativePath, exports) => {
-    const filename = path.join(root, relativePath);
-    require.cache[filename] = { id: filename, filename, loaded: true, exports };
-  };
 
-  try {
-    for (const relativePath of stubbedPaths) delete require.cache[path.join(root, relativePath)];
-    stubModule("src/lib/prisma.ts", { default: db });
-    stubModule("src/utils/controllers/FCM/index.ts", { sendDataOnlyFcm: () => undefined });
-    stubModule("src/utils/controllers/comments/processMentions.ts", {
-      getMentionedAgentIdsFromCommentText: () => [],
-      getMentionedUserIdsFromCommentText: () => [],
-      processMentionsFromCommentText: async () => undefined,
-    });
-    stubModule("src/utils/controllers/tasks/single.ts", { updateTaskSingle: async () => task });
-    stubModule("src/lib/flags.ts", { isFeatureEnabled: async () => true });
-    const serviceJiti = createJiti(
-      path.join(root, "tests/task-created-webhook-atomicity-service.cjs"),
-      { alias: { "@": path.join(root, "src") }, cache: false, interopDefault: true },
-    );
-    const { createCommentService } = serviceJiti(
-      path.join(root, "src/utils/controllers/comments/createCommentService.ts"),
-    );
+  for (const relativePath of stubbedPaths) reloadModule(relativePath);
+  stubModule(t, "src/lib/prisma.ts", { default: db });
+  stubModule(t, "src/utils/controllers/FCM/index.ts", { sendDataOnlyFcm: () => undefined });
+  stubModule(t, "src/utils/controllers/comments/processMentions.ts", {
+    getMentionedAgentIdsFromCommentText: () => [],
+    getMentionedUserIdsFromCommentText: () => [],
+    processMentionsFromCommentText: async () => undefined,
+  });
+  stubModule(t, "src/utils/controllers/tasks/single.ts", { updateTaskSingle: async () => task });
+  stubModule(t, "src/lib/flags.ts", { isFeatureEnabled: async () => true });
+  const serviceJiti = createJiti(
+    path.join(root, "tests/task-created-webhook-atomicity-service.cjs"),
+    { alias: { "@": path.join(root, "src") }, cache: false, interopDefault: true },
+  );
+  const { createCommentService } = serviceJiti(
+    path.join(root, "src/utils/controllers/comments/createCommentService.ts"),
+  );
 
-    await assert.rejects(
-      createCommentService({
-        text: "Blocked on infrastructure",
-        creatorId: 6,
-        taskId: task.id,
-        ownerId: 6,
-        currentUser: { id: 6, displayName: "Bug Dev" },
-        processTaskReferences: false,
-        trustedCaller: true,
-        extraBoardWebhookEvents: [
-          {
-            event: "task.escalated",
-            data: {
-              task: {
-                id: task.id, ticketNumber: task.ticketNumber,
-                projectId: task.projectId, title: task.title,
-              },
-              reason: "Blocked on infrastructure",
-              actor: { userId: 6, agentId: null },
+  await assert.rejects(
+    createCommentService({
+      text: "Blocked on infrastructure",
+      creatorId: 6,
+      taskId: task.id,
+      ownerId: 6,
+      currentUser: { id: 6, displayName: "Bug Dev" },
+      processTaskReferences: false,
+      trustedCaller: true,
+      extraBoardWebhookEvents: [
+        {
+          event: "task.escalated",
+          data: {
+            task: {
+              id: task.id, ticketNumber: task.ticketNumber,
+              projectId: task.projectId, title: task.title,
             },
+            reason: "Blocked on infrastructure",
+            actor: { userId: 6, agentId: null },
           },
-        ],
-      }),
-      /escalation outbox unavailable/,
-    );
-  } finally {
-    for (const filename of Object.keys(require.cache)) {
-      if (!originalCache.has(filename)) delete require.cache[filename];
-    }
-    for (const [filename, cachedModule] of originalCache) require.cache[filename] = cachedModule;
-  }
+        },
+      ],
+    }),
+    /escalation outbox unavailable/,
+  );
 
   assert.deepEqual(committedComments, []);
   assert.deepEqual(committedDeliveries, []);
