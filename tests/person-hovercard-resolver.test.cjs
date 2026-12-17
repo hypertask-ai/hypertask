@@ -1,39 +1,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-
-function compile(relativePath) {
-  const source = fs.readFileSync(path.join(root, relativePath), "utf8");
-  return ts.transpileModule(source, {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-}
-
-function execute(javascript, stubs) {
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", javascript)(
-    mod,
-    mod.exports,
-    (request) => stubs[request] ?? require(request),
-  );
-  return mod.exports;
-}
-
-const controller = execute(
-  compile("src/utils/controllers/members/personHovercard.ts"),
-  { "@/lib/prisma": { __esModule: true, default: {} } },
-);
+const controller = loadModule("src/utils/controllers/members/personHovercard.ts", {
+  "@/lib/prisma": { __esModule: true, default: {} },
+});
 
 test("agent hovercards build an agent-page link without linking people", () => {
-  const { agentPageHref } = execute(compile("src/lib/agents/pageHref.ts"), {});
+  const { agentPageHref } = loadModule("src/lib/agents/pageHref.ts");
 
   assert.equal(
     agentPageHref({
@@ -224,7 +198,7 @@ test("resolver requires exact board membership and a non-revoked agent", async (
 
 test("route requires a signed session before resolving a person", async () => {
   let resolverCalls = 0;
-  const route = execute(compile("src/pages/api/members/personHovercard.ts"), {
+  const route = loadModule("src/pages/api/members/personHovercard.ts", {
     "@/lib/auth/getSessionUser": { getSessionUser: async () => null },
     "@/lib/auth/desktopCliTokenUser": { logDesktopCliResponse() {} },
     "@/utils/controllers/members/personHovercard": {
@@ -261,7 +235,7 @@ test("route requires a signed session before resolving a person", async () => {
 
 test("route passes the signed user id and parsed subject to the resolver", async () => {
   let resolverArgs;
-  const route = execute(compile("src/pages/api/members/personHovercard.ts"), {
+  const route = loadModule("src/pages/api/members/personHovercard.ts", {
     "@/lib/auth/getSessionUser": { getSessionUser: async headers => headers.get("cookie") === "ht_session=signed" ? { userId: 23, source: "legacy" } : null },
     "@/lib/auth/desktopCliTokenUser": { logDesktopCliResponse() {} },
     "@/utils/controllers/members/personHovercard": {
@@ -306,7 +280,7 @@ test("route passes the signed user id and parsed subject to the resolver", async
 });
 
 test("route parser rejects lossy ids and preserves exact subject kinds", () => {
-  const route = execute(compile("src/pages/api/members/personHovercard.ts"), {
+  const route = loadModule("src/pages/api/members/personHovercard.ts", {
     "@/lib/auth/getSessionUser": { getSessionUser: async () => null },
     "@/lib/auth/desktopCliTokenUser": { logDesktopCliResponse() {} },
     "@/utils/controllers/members/personHovercard": {
@@ -357,7 +331,7 @@ test("route parser rejects lossy ids and preserves exact subject kinds", () => {
 });
 
 test("React Query key isolates viewer, board, kind, and exact id", () => {
-  const hook = execute(compile("src/hooks/MultiPages/usePersonHovercard.ts"), {
+  const hook = loadModule("src/hooks/MultiPages/usePersonHovercard.ts", {
     "@tanstack/react-query": { useQuery: (options) => options },
     "@/lib/state": { useRecoilValue: () => ({ id: 6 }) },
     "@/store": { currentUserAtom: {} },

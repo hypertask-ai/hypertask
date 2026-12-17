@@ -6,7 +6,7 @@ const ts = require("typescript");
 const { z } = require("zod");
 const { Output } = require("ai");
 const { createJiti } = require("jiti");
-const { load } = require("./helpers/create-view-context.cjs");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
 const dates = jiti(path.join(root, "src/lib/ai/taskWriterDueDate.ts"));
@@ -40,7 +40,7 @@ function harness({ tasks = drafts, failAt = [], sonnet = true, malformed = false
     createSseErrorResponse: (error, status) => Response.json({ error }, { status }),
     SSE_HEADERS: { "content-type": "text/event-stream" }, sseFrame: () => "event: error\n",
   };
-  const run = load("src/app/api/ai/_lib/taskWriterRun.ts", {
+  const run = loadModule("src/app/api/ai/_lib/taskWriterRun.ts", {
     "@/lib/rag/authorizeIndexedRows": { authorizeIndexedRows: async (taskRows, commentRows, principal) => {
       assert.equal(principal?.teamScope == null, true);
       return { taskRows, commentRows };
@@ -70,7 +70,7 @@ function harness({ tasks = drafts, failAt = [], sonnet = true, malformed = false
     "@/utils/controllers/turbopuffer/turbopufferHelper": { searchTasks: async () => [] },
     "@/app/api/ai/_lib/promptCache": { cachedInstructionsForUser: async (_userId, args) => `${args.fixed}${args.suffix ?? ""}` },
   });
-  const route = load("src/app/api/ai/task-writer/route.ts", {
+  const route = loadModule("src/app/api/ai/task-writer/route.ts", {
     "@/app/api/ai/_lib/sharedAllowance": { sharedAiAllowanceErrorMessage: () => null },
     "@/lib/net/downloadWithoutBrotli": { downloadWithoutBrotli: undefined },
     zod: { z },
@@ -93,7 +93,7 @@ function harness({ tasks = drafts, failAt = [], sonnet = true, malformed = false
     "@/app/api/ai/_lib/taskWriterRun": run,
     "@/app/api/ai/_lib/taskWriterProperties": { ...properties, extractTaskWriterProperties: html => ({ description: html }), hasUsableTaskWriterDraft: () => true, TASK_WRITER_EMPTY_DRAFT_MESSAGE: "" },
   });
-  const composer = load("src/lib/ai/composeTask.ts", {
+  const composer = loadModule("src/lib/ai/composeTask.ts", {
     "@/lib/ai/taskWriterTicketType": ticketTypes,
     "@/lib/media/browserRenderableImage": { isBrowserRenderableImage: () => false },
     "@/lib/httpClient": { getJson: async () => ({ sectionId: 12, section: "Todo", ranking: "a" }) },
@@ -269,19 +269,20 @@ test("batch result escapes model titles instead of injecting HTML", () => {
   assert.match(message, /&lt;script&gt;/);
 });
 
-function compileComposerSend() {
-  if (compileComposerSend.cached) return compileComposerSend.cached;
-  const source = fs.readFileSync(path.join(root, "src/components/Modals/commands/HTC/ComposeTaskWriter.tsx"), "utf8");
-  const ast = ts.createSourceFile("writer.tsx", source, ts.ScriptTarget.Latest, true);
-  let send;
-  function visit(node) {
-    if (ts.isVariableDeclaration(node) && node.name.getText(ast) === "send") send = node.initializer.getText(ast);
-    ts.forEachChild(node, visit);
+function compileComposerSend(globals) {
+  if (!compileComposerSend.source) {
+    const source = fs.readFileSync(path.join(root, "src/components/Modals/commands/HTC/ComposeTaskWriter.tsx"), "utf8");
+    const ast = ts.createSourceFile("writer.tsx", source, ts.ScriptTarget.Latest, true);
+    let send;
+    function visit(node) {
+      if (ts.isVariableDeclaration(node) && node.name.getText(ast) === "send") send = node.initializer.getText(ast);
+      ts.forEachChild(node, visit);
+    }
+    visit(ast);
+    assert.ok(send);
+    compileComposerSend.source = `export default ${send};`;
   }
-  visit(ast);
-  assert.ok(send);
-  compileComposerSend.cached = ts.transpileModule(`return (${send});`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-  return compileComposerSend.cached;
+  return loadSource(compileComposerSend.source, {}, { globals, tsx: true }).default;
 }
 
 test("actual composer send caches every saved ticket and publishes the complete result in the existing intro", async () => {
@@ -303,7 +304,7 @@ test("actual composer send caches every saved ticket and publishes the complete 
     updateActiveItemAndItemInView() {}, setScope() {}, setSidebar() {}, setSuppressed() {}, setExplicitOpen() {}, setShowChat() {},
     router: { push: url => navigations.push(url) },
   };
-  await new Function(...Object.keys(context), compileComposerSend())(...Object.values(context))();
+  await compileComposerSend(context)();
   assert.deepEqual(questionsTaskIds, []);
   assert.deepEqual(cache, result.tasks);
   assert.equal(intros[0].content, h.composeTaskAssistantMessage("HTPR-101", false, false, result));
@@ -338,7 +339,7 @@ test("a saved Ctrl+J task opens from the copy already in hand", async () => {
       queryClient: {},
       router: { push: (url) => navigations.push(url) },
     };
-    await new Function(...Object.keys(context), compileComposerSend())(...Object.values(context))();
+    await compileComposerSend(context)();
     return { navigations, cacheOpens };
   }
   const hit = await run({ cacheHit: true });
