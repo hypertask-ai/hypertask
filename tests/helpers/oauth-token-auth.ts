@@ -24,7 +24,8 @@ export function productionAuthOptions(db: unknown = {}): BetterAuthOptions {
     'crypto': { randomUUID },
   }
   const stubs = new Proxy(mocks, { has: () => true, get: (target, key) => Reflect.get(target, key) ?? {} })
-  return loadModule('src/lib/auth/betterAuth.ts', stubs).auth
+  const loaded = loadModule<{ auth: BetterAuthOptions }>('src/lib/auth/betterAuth.ts', stubs)
+  return loaded.auth
 }
 
 export async function oauthAuthFixture(transaction = false) {
