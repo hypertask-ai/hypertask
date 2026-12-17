@@ -1,14 +1,18 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
+const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const optionId = "deepseek-v4.1-flash-fast";
 const gatewaySlug = "deepseek/deepseek-v4.1-flash-1017-fast";
-const originalCache = new Map(Object.entries(require.cache));
 let jitiEntryId = 0;
+const loaded = new Set();
+let cleanups = [];
+let stubContext = { after() {} };
 
 function loadTs(relativePath) {
+  loaded.add(relativePath);
   const jiti = require("jiti")(
     path.join(root, `tests/jiti-deepseek-flash-fast-${++jitiEntryId}.cjs`),
     { interopDefault: true, fsCache: false, alias: { "@": path.join(root, "src") } },
@@ -17,15 +21,19 @@ function loadTs(relativePath) {
 }
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  loaded.add(relativePath);
+  stubCached(stubContext, relativePath, exports);
 }
 
+test.beforeEach(() => {
+  cleanups = [];
+  stubContext = { after(fn) { cleanups.push(fn); } };
+});
+
 test.afterEach(() => {
-  for (const filename of Object.keys(require.cache)) {
-    if (!originalCache.has(filename)) delete require.cache[filename];
-  }
-  for (const [filename, cached] of originalCache) require.cache[filename] = cached;
+  for (const restore of cleanups.splice(0)) restore();
+  for (const relativePath of loaded) reloadModule(relativePath);
+  loaded.clear();
 });
 
 test("Flash Fast is a distinct gateway option immediately after snapshot-pinned Flash", () => {

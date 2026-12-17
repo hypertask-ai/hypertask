@@ -4,7 +4,7 @@ const path = require('node:path')
 const { test } = require('node:test')
 const React = require('react')
 const { JSDOM } = require('jsdom')
-const { createJiti } = require('jiti')
+const { loadModule } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
 
 async function withSearch(t, config, check) {
@@ -16,9 +16,16 @@ async function withSearch(t, config, check) {
   dom.window.HTMLElement.prototype.attachEvent = () => {}
   dom.window.HTMLElement.prototype.detachEvent = () => {}
   dom.window.HTMLElement.prototype.scrollIntoView = () => {}
-  const cached = new Map(Object.entries(require.cache))
-  const stub = (filename, exports) => { require.cache[filename] = { id: filename, filename, loaded: true, exports } }
-  const source = (file, exports) => stub(path.join(root, file), exports)
+  const stubs = {}
+  const source = (file, exports) => {
+    const base = file.replace(/^src\//, '').replace(/\.tsx?$/, '').replace(/\/index$/, '')
+    const keys = [`@/${base}`]
+    if (file === 'src/app/search/search-autocomplete.css') keys.push('./search-autocomplete.css')
+    if (file === 'src/hooks/MultiPages/useGetAllProjectsMinimal.ts') keys.push('../MultiPages/useGetAllProjectsMinimal')
+    if (file === 'src/hooks/RecoilRoot/useHypertasksRecoilStates.ts') keys.push('../RecoilRoot/useHypertasksRecoilStates')
+    if (file === 'src/hooks/Search/useSearchCache.ts') keys.push('./useSearchCache')
+    for (const key of keys) stubs[key] = exports
+  }
   if (config.storedHistory !== undefined) sessionStorage.setItem('htpr-6879-search-history', config.storedHistory)
   const flags = {}
   Object.assign(flags, config.flags)
@@ -68,14 +75,13 @@ async function withSearch(t, config, check) {
     source('src/lib/constants/APIRouteConstants.ts', { searchDocumentsRoute: '/api/search/document' })
     source('src/lib/constants/keyboard-handler.ts', { KeyCodes: { ARROW_DOWN: 40, ARROW_UP: 38, ENTER: 13, ESCAPE: 27, J: 74, K: 75, TAB: 9 } })
     const post = (_url, body) => new Promise((resolve) => requests.push({ body, resolve }))
-    stub(require.resolve('axios'), { default: { post }, post })
+    stubs.axios = { default: { post }, post }
     source('src/lib/httpClient.ts', { postJsonWithResponse: post })
-    stub(require.resolve('next/navigation'), { useSearchParams: () => new URLSearchParams(dom.window.location.search), useRouter: () => ({ replace(url) { navigations.push(url) }, push() {}, back() { navigations.push('back') } }) })
-    stub(require.resolve('@tanstack/react-query'), { useQueryClient: () => ({ invalidateQueries() {}, setQueryData(_key, data) { cache.history = data.history } }) })
-    const jiti = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false, jsx: { runtime: 'automatic' } })
-    const { useSearch } = jiti(path.join(root, 'src/hooks/Search/useSearch.ts'))
+    stubs['next/navigation'] = { useSearchParams: () => new URLSearchParams(dom.window.location.search), useRouter: () => ({ replace(url) { navigations.push(url) }, push() {}, back() { navigations.push('back') } }) }
+    stubs['@tanstack/react-query'] = { useQueryClient: () => ({ invalidateQueries() {}, setQueryData(_key, data) { cache.history = data.history } }) }
+    const { useSearch } = loadModule('src/hooks/Search/useSearch.ts', stubs)
     source('src/hooks/Search/useSearch.ts', { useSearch: (...args) => { state = useSearch(...args); return state } })
-    const SearchComp = jiti(path.join(root, 'src/app/search/SearchComp.tsx')).default
+    const SearchComp = loadModule('src/app/search/SearchComp.tsx', stubs).default
     reactRoot = require('react-dom/client').createRoot(document.getElementById('root'))
     let counter = 0
     const render = async (query = config.query ?? '', reset = false) => React.act(async () => {
@@ -102,8 +108,6 @@ async function withSearch(t, config, check) {
   } finally {
     t.mock.timers.reset()
     if (reactRoot) await React.act(async () => reactRoot.unmount())
-    for (const key of Object.keys(require.cache)) if (!cached.has(key)) delete require.cache[key]
-    for (const [key, value] of cached) require.cache[key] = value
     for (const [key, descriptor] of globals) {
       if (descriptor) Object.defineProperty(global, key, descriptor)
       else delete global[key]

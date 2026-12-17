@@ -2,13 +2,14 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
 const { NextRequest } = require("next/server");
+const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
+const stubContext = { after() {} };
 let entryId = 0;
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubCached(stubContext, relativePath, exports);
 }
 
 function loadRoute({ enabled = true, session = { userId: 6 }, task = undefined } = {}) {
@@ -52,7 +53,7 @@ function loadRoute({ enabled = true, session = { userId: 6 }, task = undefined }
     "src/utils/controllers/projects/getAllIncludes.ts",
     "src/utils/controllers/tasks/single.ts",
   ]) {
-    delete require.cache[path.join(root, relativePath)];
+    reloadModule(relativePath);
   }
   stubModule("src/lib/auth/getSessionUser.ts", { getSessionUser: async () => session });
   stubModule("src/lib/cycleService.ts", {

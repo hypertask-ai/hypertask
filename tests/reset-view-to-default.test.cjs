@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 let entryId = 0;
@@ -12,15 +13,11 @@ const stubbedModulePaths = [
   "src/utils/controllers/projects/views/viewsHelperAPIfunctions.ts",
 ];
 
+const stubContext = { after() {} };
+
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  delete require.cache[filename];
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  reloadModule(relativePath);
+  stubCached(stubContext, relativePath, exports);
 }
 
 function response() {
@@ -95,7 +92,7 @@ function loadRoute({
   };
 
   for (const relativePath of stubbedModulePaths) {
-    delete require.cache[path.join(root, relativePath)];
+    reloadModule(relativePath);
   }
   stubModule("src/lib/auth/getSessionUser.ts", {
     getSessionUser: async () => ({ userId: 6, source: "better-auth" }),

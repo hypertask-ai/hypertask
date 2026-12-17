@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { createJiti } = require("jiti");
+const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const load = (relativePath) =>
@@ -14,15 +15,10 @@ const { mergeTaskThreadFeed, safeAgentRunActivityLink } = load(
   "src/lib/agentRuns/taskActivityFeed.ts",
 );
 
+const stubContext = { after() {} };
 let routeLoadId = 0;
 const stub = (relativePath, exports) => {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  stubCached(stubContext, relativePath, exports);
 };
 
 const loadCommentsRoute = ({ getSessionUser, commentsGetByTask }) => {
@@ -32,7 +28,7 @@ const loadCommentsRoute = ({ getSessionUser, commentsGetByTask }) => {
     default: commentsGetByTask,
   });
   const filename = path.join(root, "src/pages/api/comments/getByTask.ts");
-  delete require.cache[filename];
+  reloadModule("src/pages/api/comments/getByTask.ts");
   return createJiti(
     path.join(root, `tests/task-agent-run-activity-feed-${++routeLoadId}.cjs`),
     { alias: { "@": path.join(root, "src") }, interopDefault: true },

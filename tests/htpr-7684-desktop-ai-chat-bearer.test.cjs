@@ -4,6 +4,7 @@ const path = require("node:path");
 const jwt = require("jsonwebtoken");
 const { NextRequest } = require("next/server");
 const { load } = require("./task-route-loader.cjs");
+const { stubModule: stubCached } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const SIGNING_KEY_ENV = "JWT_" + "SECRET";
@@ -16,9 +17,10 @@ delete process.env.REDIS_URL;
 const owner = { id: 6, email: "owner@example.test", displayName: "Owner" };
 const agentId = "44444444-4444-4444-8444-444444444444";
 
+const stubContext = { after() {} };
+
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubCached(stubContext, relativePath, exports);
 }
 
 const state = {
