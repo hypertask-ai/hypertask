@@ -76,20 +76,16 @@ export async function createFollowerService(params: {
       return { status: 201, body: "Task owner cannot be added as follower." };
     }
 
-    const assignee = await prisma.assignees.findFirst({
-      where: {
-        userId,
-        taskId,
-        agentId,
-      },
-    });
+    const [assignee, boardAccess, existingFollower] = await Promise.all([
+      prisma.assignees.findFirst({ where: { userId, taskId, agentId } }),
+      checkIfBoardMember(userId, task.projectId),
+      prisma.follower.findFirst({ where: { userId, taskId, agentId } }),
+    ]);
 
     if (assignee) {
       await notifyAgentMention();
       return { status: 201, body: "User/Agent exists as an assignee." };
     }
-
-    const boardAccess = await checkIfBoardMember(userId, task.projectId);
 
     if (boardAccess === 201) {
       return {
@@ -100,14 +96,6 @@ export async function createFollowerService(params: {
     if (boardAccess !== 200) {
       return { status: 404, body: { message: "Board not found." } };
     }
-
-    const existingFollower = await prisma.follower.findFirst({
-      where: {
-        userId,
-        taskId,
-        agentId,
-      },
-    });
 
     if (existingFollower) {
       await notifyAgentMention();
@@ -126,44 +114,40 @@ export async function createFollowerService(params: {
       },
     });
 
-    const devices = await prisma.subscribedDevices.findMany({
-      where: {
-        userId: userId,
-      },
-    });
-
-    const mentionedBy = await prisma.user.findFirst({
-      where: {
-        id: mentionById,
-      },
-    });
-
     const notificationTargetUserId = agent ? agent.userId : userId;
-    let suppressSelfFollowNotification = false;
-    if (notificationTargetUserId === mentionById && !fromAgentId) {
-      const { isFeatureEnabled } = await import("@/lib/flags");
-      suppressSelfFollowNotification = await isFeatureEnabled(
-        YPER4_651_SELF_FOLLOW_QUIET_FLAG,
-        mentionById,
-      );
-    }
-    const notification = suppressSelfFollowNotification
-      ? undefined
-      : await checkReminderAndCreateNotification(
-          notificationTargetUserId,
-          newFollower.task.projectId,
-          taskId,
-          {
-            userId: notificationTargetUserId,
-            fromUserId: mentionById,
-            type: "AddedToFollowerInTask",
-            taskId,
-            projectId: newFollower.task.projectId,
-            ...(agentId ? { agentId: agentId } : {}),
-          },
-        );
+    const devicesPromise = !agentId
+      ? prisma.subscribedDevices.findMany({ where: { userId: userId } })
+      : Promise.resolve([]);
+    const mentionedByPromise = !agentId
+      ? prisma.user.findFirst({ where: { id: mentionById } })
+      : Promise.resolve(null);
+    const suppressSelfFollowPromise =
+      notificationTargetUserId === mentionById && !fromAgentId
+        ? import("@/lib/flags").then(({ isFeatureEnabled }) =>
+            isFeatureEnabled(YPER4_651_SELF_FOLLOW_QUIET_FLAG, mentionById),
+          )
+        : Promise.resolve(false);
+    const [devices, mentionedBy, suppressSelfFollowNotification] =
+      await Promise.all([devicesPromise, mentionedByPromise, suppressSelfFollowPromise]);
 
-    await notifyAgentMention();
+    const [notification] = await Promise.all([
+      suppressSelfFollowNotification
+        ? Promise.resolve(undefined)
+        : checkReminderAndCreateNotification(
+            notificationTargetUserId,
+            newFollower.task.projectId,
+            taskId,
+            {
+              userId: notificationTargetUserId,
+              fromUserId: mentionById,
+              type: "AddedToFollowerInTask",
+              taskId,
+              projectId: newFollower.task.projectId,
+              ...(agentId ? { agentId: agentId } : {}),
+            },
+          ),
+      notifyAgentMention(),
+    ]);
 
     if (notification && !agentId) {
       const body: IFCMReqBody = {
