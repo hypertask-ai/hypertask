@@ -296,7 +296,7 @@ test("saved overrides naming retired fast-ladder slugs upgrade to their successo
 test("feature override is ignored when its model is outside the ladder", () => {
   assert.deepEqual(
     resolveSystemModel("questionSuggestions", {
-      featureModels: { questionSuggestions: "openai/gpt-6.1-sol" },
+      featureModels: { questionSuggestions: "openai/gpt-6.2-sol" },
     }),
     { provider: "google", model: "google/gemini-3.5-flash-lite" },
   );

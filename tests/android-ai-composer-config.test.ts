@@ -27,7 +27,7 @@ test("composer offers Luna as the free default", () => {
   });
 
   assert.equal(result.models.some((model) => model.id === "gpt-6-luna"), true);
-  assert.equal(result.models.some((model) => model.id === "gpt-6.1-sol"), false);
+  assert.equal(result.models.some((model) => model.id === "gpt-6.2-sol"), false);
   assert.equal(result.selectedModelId, "gpt-6-luna");
 });
 
@@ -50,7 +50,7 @@ test("composer keeps premium models gated on free boards even when a key is stor
     providersWithByok: new Set(["openai"]),
   });
 
-  assert.equal(result.models.some((model) => model.id === "gpt-6.1-sol"), false);
+  assert.equal(result.models.some((model) => model.id === "gpt-6.2-sol"), false);
 });
 
 test("composer keeps premium models available when that provider has BYOK", () => {
@@ -61,7 +61,7 @@ test("composer keeps premium models available when that provider has BYOK", () =
     providersWithByok: new Set(["openai"]),
   });
 
-  assert.equal(result.models.some((model) => model.id === "gpt-6.1-sol"), true);
+  assert.equal(result.models.some((model) => model.id === "gpt-6.2-sol"), true);
   assert.equal(
     result.models.some((model) => model.id === "claude-opus-5-5-thinking"),
     false,

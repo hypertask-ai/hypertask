@@ -34,7 +34,7 @@ import {
 } from "@/app/api/ai/_lib/modelProvider";
 
 const CUSTOM_INSTRUCTION_MODEL = "gpt-6-luna";
-const CUSTOM_INSTRUCTION_VISION_MODEL = "gpt-6.1-sol";
+const CUSTOM_INSTRUCTION_VISION_MODEL = "gpt-6.2-sol";
 const MAX_DIRECT_TEXT_CHARS = 80_000;
 
 type ProcessUrlResult = {
