@@ -6,6 +6,7 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { Client } = require('pg')
 const { load } = require('./task-route-loader.cjs')
+const { reloadModule } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
 const { normalizeDbConnectionString } = load('src/lib/dbConnectionString.ts', {})
 const tick = () => new Promise(resolve => setImmediate(resolve))
@@ -48,15 +49,14 @@ test('pg parser preserves original SSL config and rewritten URLs emit no warning
   process.on('warning', onWarning)
   try {
     for (const mode of ['prefer', 'require', 'verify-ca']) {
-      const file = require.resolve('pg-connection-string')
-      delete require.cache[file]
+      reloadModule('pg-connection-string')
       const { parse } = require('pg-connection-string')
       const url = `${PG}fake@example.test/db?sslmode=${mode}`
       const original = parse(url)
       await tick()
       assert.match(warnings.at(-1), /SECURITY WARNING: The SSL modes/)
       warnings.length = 0
-      delete require.cache[file]
+      reloadModule('pg-connection-string')
       const rewritten = require('pg-connection-string').parse(normalizeDbConnectionString(url))
       await tick()
       assert.deepEqual(rewritten.ssl, original.ssl)

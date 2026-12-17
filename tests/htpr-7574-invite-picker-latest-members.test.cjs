@@ -5,8 +5,10 @@ const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const { createJiti } = require("jiti");
+const { stubModule: cacheModule, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
+const cleanup = { after: (fn) => test.after(fn) };
 const grok = { id: "grok", displayName: "Grok Bot", revokedAt: null };
 const membersResponse = (boardAgents = []) => ({
   members: [],
@@ -16,7 +18,7 @@ const membersResponse = (boardAgents = []) => ({
 });
 
 async function withInvitePicker(run) {
-  const cached = new Map(Object.entries(require.cache));
+  const cached = new Set(Object.keys(require.cache));
   const globals = [
     "React", "window", "document", "HTMLElement", "fetch", "IS_REACT_ACT_ENVIRONMENT",
   ];
@@ -32,12 +34,7 @@ async function withInvitePicker(run) {
   let reactRoot;
   let dom;
 
-  const stubModule = (file, exports) => {
-    const filename = file.startsWith("src/")
-      ? path.join(root, file)
-      : require.resolve(file);
-    require.cache[filename] = { id: filename, filename, loaded: true, exports };
-  };
+  const stubModule = (file, exports) => cacheModule(cleanup, file, exports);
   const passthrough = ({ children }) => React.createElement("div", null, children);
   const unexpected = () => assert.fail("Unexpected network or notification side effect");
   const props = {
@@ -120,7 +117,7 @@ async function withInvitePicker(run) {
     });
 
     const componentPath = path.join(root, "src/components/Modals/commands/inviteMember.tsx");
-    delete require.cache[componentPath];
+    reloadModule(componentPath);
     const jiti = createJiti(__filename, {
       interopDefault: true,
       jsx: true,
@@ -154,9 +151,8 @@ async function withInvitePicker(run) {
     } finally {
       dom?.window.close();
       for (const filename of Object.keys(require.cache)) {
-        if (!cached.has(filename)) delete require.cache[filename];
+        if (!cached.has(filename)) reloadModule(filename);
       }
-      for (const [filename, previous] of cached) require.cache[filename] = previous;
       for (const [name, descriptor] of previousGlobals) {
         if (descriptor === undefined) delete global[name];
         else Object.defineProperty(global, name, descriptor);

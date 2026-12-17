@@ -1,8 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { stubModule: cacheModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
+const cleanup = { after: (fn) => test.after(fn) };
 const originalSessionSecret = process.env.SESSION_SECRET;
 const originalJwtSecret = process.env.JWT_SECRET;
 process.env.DATABASE_URL = "postgresql://unused:unused@localhost:5432/unused";
@@ -10,12 +12,7 @@ process.env.SESSION_SECRET = "server-user-auth-test-secret";
 delete process.env.JWT_SECRET;
 
 function stubModule(filename, exports) {
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  cacheModule(cleanup, filename, exports);
 }
 
 let requestCookies = {};

@@ -2,8 +2,10 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
 const { createJiti } = require("jiti");
+const { stubModule, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
+const cleanup = { after: (fn) => test.after(fn) };
 let entryId = 0;
 
 function deferred() {
@@ -79,13 +81,12 @@ function fixture({ empty = false, hold = false } = {}) {
     taskReadState: { findMany: (args) => read("readStates", args, [{ taskId: 1, lastReadAt: readAt }]) },
     comment: { groupBy: (args) => read("comments", args, [{ taskId: 1, _count: { _all: 2 } }]) },
   };
-  const filename = path.join(root, "src/lib/prisma.ts");
-  require.cache[filename] = { id: filename, filename, loaded: true, exports: { default: prisma } };
+  stubModule(cleanup, "src/lib/prisma.ts", { default: prisma });
   const jiti = createJiti(path.join(root, `tests/inbox-concurrency-${++entryId}.cjs`), {
     alias: { "@": path.join(root, "src") }, interopDefault: true, fsCache: false,
   });
   const controllerPath = path.join(root, "src/utils/controllers/notifications/getAll.ts");
-  delete require.cache[controllerPath];
+  reloadModule(controllerPath);
   const loaded = jiti(controllerPath);
   return { run: () => (loaded.default ?? loaded)("2343"), calls, gates, representatives, earner };
 }
