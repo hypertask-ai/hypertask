@@ -7,7 +7,7 @@ import { parseClientCookies } from "@/lib/clientCookies";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { TaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 import { useFileUpload } from "@/components/Common/AttachmentsUpload/FileUploadHandler";
-import axios from "axios";
+import { getJson } from "@/lib/httpClient";
 import { isEmptyComposeTarget } from "@/lib/ai/composeTaskTarget";
 import AudioButton from "@/components/RTE/Components/AudioButton";
 import { getShortcutDisplay } from "@/lib/utils/keyboardShortcuts";
@@ -357,7 +357,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
       const detail = window.location.pathname.match(/^\/detail\/project-(\d+)\/(\d+)$/);
       if (newTaskWindow && !destinationProject && detail && inView?.taskId &&
           targetBoardId === Number(detail[1])) {
-        const { data: task } = await axios.get("/api/tasks/single", { params: { id: inView.taskId } });
+        const task = await getJson(`/api/tasks/single?id=${inView.taskId}`);
         if (task.projectId === Number(detail[1]) && task.uniqueIndex === Number(detail[2]) && isEmptyComposeTarget(task)) {
           existingTaskId = task.id;
         }

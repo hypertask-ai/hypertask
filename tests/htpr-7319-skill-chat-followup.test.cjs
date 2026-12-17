@@ -349,7 +349,7 @@ async function withCompose(options, check) {
     "@/lib/clientCookies": { parseClientCookies: () => ({}), setClientCookie() {}, destroyClientCookie() {} },
     "@/lib/contexts/mobileContext": { MobileViewContext: mobileContext }, "@/lib/contexts/TaskDetail/TaskProvider": { TaskContext: taskContext },
     "@/components/Common/AttachmentsUpload/FileUploadHandler": { useFileUpload: () => ({ fileItems: [], files: [], fileInputRef: { current: null } }) },
-    axios: { default: { get: async () => ({ data: { ...task, title: "", description_: { content: "" }, comments: [], attachments: [] } }) } },
+    "@/lib/httpClient": { getJson: async () => ({ ...task, title: "", description_: { content: "" }, comments: [], attachments: [] }) },
     "@/lib/ai/composeTaskTarget": { isEmptyComposeTarget: () => true },
     "@/components/RTE/Components/AudioButton": { default: () => null },
     "@/lib/utils/keyboardShortcuts": { getShortcutDisplay: () => [] },

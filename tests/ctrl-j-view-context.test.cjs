@@ -109,7 +109,7 @@ async function send(api, { currentProject = project(), destinationProject, pathn
     taskContextRef: { current: null }, newTaskWindow: Boolean(existingTaskId), destinationProject,
     window: { location: { pathname, href: `https://app.hypertask.ai${pathname}${pathname === "/project" ? "?id=15" : ""}` } },
     inView: existingTaskId ? { taskId: existingTaskId } : null,
-    axios: { get: async () => ({ data: { id: existingTaskId, projectId: 15, uniqueIndex: 1 } }) },
+    getJson: async () => ({ id: existingTaskId, projectId: 15, uniqueIndex: 1 }),
     isEmptyComposeTarget: () => true, composeTaskBoardId: api.composeTaskBoardId,
     parseCookies: () => ({ previousBoard: "project-15|&|todo" }), lastUsedBoards: {},
     user: { id: 985 }, currentProject, globalAPIHandlers: { getAllProjectsMinimal: async () => [project()] }, mounted,
