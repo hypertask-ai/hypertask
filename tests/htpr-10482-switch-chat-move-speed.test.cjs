@@ -96,5 +96,6 @@ test("HTPR-10482: bulk board move overlaps precondition reads and keeps source 4
   source = null; section = null;
   const refused = await loaded.POST(body);
   assert.equal(refused.status, 404);
-  assert.match(refused.body.message, /Source board unavailable/);
+  const refusedBody = await refused.json();
+  assert.match(refusedBody.message, /Source board unavailable/);
 });

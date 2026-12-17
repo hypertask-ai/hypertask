@@ -75,7 +75,7 @@ export async function POST(
     if (ctx.teamScope != null && (teamId !== ctx.teamScope.teamId || !ctx.teamScope.accessBinding?.trim())) {
       return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
     }
-    const [dbUser, team, membership] = await Promise.all([
+    const preconditionReads = [
       prisma.user.findUnique({
         where: { id: user.id },
         select: {
@@ -97,7 +97,8 @@ export async function POST(
         },
         select: { id: true }
       })
-    ])
+    ]
+    const [dbUser, team, membership] = await Promise.all(preconditionReads)
 
     if (!dbUser) {
       return NextResponse.json(
