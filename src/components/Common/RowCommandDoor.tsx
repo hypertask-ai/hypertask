@@ -2,18 +2,12 @@
 
 import type { MouseEvent } from "react";
 import { CommandMode } from "@/models/enums";
+import type { ITask } from "@/models/model";
 import { useRecoilState } from "@/lib/state";
 import { activeItemAtom, inViewObjectAtom, showCommandsAtom } from "@/store";
 import CommandDoorButton from "./CommandDoorButton";
 
-export type CommandDoorTask = {
-  id: number;
-  projectId?: number | null;
-  sectionId?: number | null;
-  ticketNumber?: string | null;
-  section?: string | null;
-  title?: string | null;
-};
+export type CommandDoorTask = Pick<ITask, "id"> & Partial<Pick<ITask, "projectId" | "sectionId" | "ticketNumber" | "section" | "title" | "status" | "parentTaskId" | "subTasks" | "savedContent" | "notifications" | "_count" | "project">>;
 
 export function useOpenTaskCommands(task?: CommandDoorTask | null) {
   const [, setActiveItem] = useRecoilState(activeItemAtom);
@@ -31,9 +25,15 @@ export function useOpenTaskCommands(task?: CommandDoorTask | null) {
         taskTicketNumber: task.ticketNumber ?? null,
       });
     }
+    const taskOptions = task && {
+      isApple: false, isArchived: task.status === "Archive", hasNotifications: !!(task._count?.notifications || task.notifications?.length),
+      isKanban: true, isMyTasks: true, hasSubtasks: !!task.subTasks?.length, hasParent: task.parentTaskId != null,
+      isStarred: !!task.savedContent?.length, timeTrackingEnabled: !!task.project?.timeTrackingEnabled,
+    };
     setShowCommands({
       show: true,
       mode: CommandMode.Command,
+      ...(task ? { rowTask: { taskId: task.id, projectId: task.projectId ?? null, sectionId: task.sectionId ?? null, taskOptions } } : {}),
       ...(commentIndex === undefined ? {} : { commentIndex }),
     });
   };

@@ -9,6 +9,11 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
 const FLAG = "htpr-9005-lightning-door";
+const commandMode = new Proxy({}, { get: (_target, name) => (typeof name === "string" ? name : undefined) });
+const { getTaskCommands } = loadModule("src/components/Modals/commands/HTC/taskCommands.ts", {
+  "@/models/enums": { CommandMode: commandMode }, "@/models/model": {}, "./HTCTypes": {},
+  "@/lib/shortcuts/shareTaskShortcuts": { shareTaskShortcutKeys: () => [] },
+});
 
 const doorFiles = [
   "src/components/PageComponents/Kanban/TableView/TableTaskRow.tsx",
@@ -99,6 +104,12 @@ test("RowCommandDoor renders the shared item CommandDoorButton and opens command
     openCommandMenu = useOpenCommandMenu();
     return null;
   };
+  const rowTask = {
+    taskId: 42, projectId: 7, sectionId: 3, taskOptions: {
+      isApple: false, isArchived: false, hasNotifications: false, isKanban: true, isMyTasks: true,
+      hasSubtasks: false, hasParent: false, isStarred: false, timeTrackingEnabled: false,
+    },
+  };
   renderToStaticMarkup(React.createElement(Harness));
   openTaskCommands();
   assert.deepEqual(calls, [
@@ -111,14 +122,23 @@ test("RowCommandDoor renders the shared item CommandDoorButton and opens command
       taskTitle: "Lightning rows",
       taskTicketNumber: "HTPR-7",
     }],
-    ["show", { show: true, mode: "Command" }],
+    ["show", { show: true, mode: "Command", rowTask }],
   ]);
   calls.length = 0;
   openTaskCommands(2);
-  assert.deepEqual(calls[2], ["show", { show: true, mode: "Command", commentIndex: 2 }]);
+  assert.deepEqual(calls[2], ["show", { show: true, mode: "Command", rowTask, commentIndex: 2 }]);
   calls.length = 0;
   openCommandMenu();
   assert.deepEqual(calls, [["show", { show: true, mode: "Command" }]]);
+  const keys = getTaskCommands({
+    context: "Task",
+    task: { taskId: rowTask.taskId, projectId: rowTask.projectId, sectionId: rowTask.sectionId },
+    taskOptions: rowTask.taskOptions,
+  }).commandLists.map((command) => command.key);
+  assert.ok(keys.includes("moveToColumn") && keys.includes("archiveTask"));
+  const stateSource = read("src/components/useCommandsState.ts");
+  assert.match(stateSource, /rowTask[\s\S]{0,300}context: "Task" as const/);
+  assert.match(stateSource, /!showCommands\.show && rowTask/);
 });
 
 test("feature map documents the new rows and right-click menu", () => {
