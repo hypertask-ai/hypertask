@@ -14,6 +14,10 @@ const drives = [
   "task-drive-live.mjs",
   "comments-drive-live.mjs",
   "flags-drive-live.mjs",
+  "command-palette-drive.mjs",
+  "my-tasks-drive.mjs",
+  "trash-and-permanent-delete-drive.mjs",
+  "agents-directory-drive.mjs",
 ];
 
 test("hands-free drives parse and refuse any non-loopback base", () => {
@@ -48,6 +52,10 @@ test("each drive is linked from its feature page and the hosted journey", async 
   assert.match(read(".claude/skills/verify-qa/reference/feature-map/task-detail-and-description.md"), /scripts\/task-drive-live\.mjs[\s\S]*task ok[\s\S]*negative control ok/);
   assert.match(read(".claude/skills/verify-qa/reference/feature-map/comments-and-mentions.md"), /scripts\/comments-drive-live\.mjs[\s\S]*comments ok[\s\S]*negative control ok/);
   assert.match(read(".claude/skills/verify-qa/reference/feature-map/feature-flags-api.md"), /scripts\/flags-drive-live\.mjs[\s\S]*flags ok[\s\S]*negative control ok/);
+  assert.match(read(".claude/skills/verify-qa/reference/feature-map/command-palette.md"), /scripts\/command-palette-drive\.mjs[\s\S]*command-palette ok[\s\S]*negative control ok/);
+  assert.match(read(".claude/skills/verify-qa/reference/feature-map/my-tasks.md"), /scripts\/my-tasks-drive\.mjs[\s\S]*my-tasks ok[\s\S]*negative control ok/);
+  assert.match(read(".claude/skills/verify-qa/reference/feature-map/trash-and-permanent-delete.md"), /scripts\/trash-and-permanent-delete-drive\.mjs[\s\S]*trash-and-permanent-delete ok[\s\S]*negative control ok/);
+  assert.match(read(".claude/skills/verify-qa/reference/feature-map/agents-directory.md"), /scripts\/agents-directory-drive\.mjs[\s\S]*agents-directory ok[\s\S]*negative control ok/);
   const { HANDS_FREE_DRIVES } = await import(path.join(root, "scripts/verify-qa-run.mjs"));
   assert.deepEqual([...new Set(HANDS_FREE_DRIVES.map((drive) => drive.script))].sort(), [...drives].sort());
   assert.equal(HANDS_FREE_DRIVES.filter((drive) => drive.expect === "negative control ok").length, drives.length);
