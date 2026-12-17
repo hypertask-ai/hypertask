@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
+import type { TestContext } from 'node:test'
 import path from 'node:path'
 import { createJiti } from 'jiti'
 import { NextRequest } from 'next/server'
 import type { McpAuthContext } from '../src/lib/mcp/auth/types'
 import type { AgentRole } from '../src/lib/mcp/agents/scopes'
+import { stubModule } from './helpers/loadModule.cjs'
 
 const { matches } = require('./helpers/agent-board-scope.cjs')
 const { stubFlags } = require('./helpers/flags.cjs')
@@ -62,18 +64,8 @@ const stubs = {
   },
   'src/utils/controllers/projects/boardQuota.ts': { BoardLimitReachedError: class extends Error {} },
 }
-const originals = new Map<string, NodeJS.Module | undefined>()
-for (const [file, exports] of Object.entries(stubs)) {
-  const filename = path.join(root, file)
-  originals.set(filename, require.cache[filename])
-  require.cache[filename] = { id: filename, filename, loaded: true, exports } as NodeJS.Module
-}
-after(() => {
-  for (const [filename, original] of originals) {
-    if (original) require.cache[filename] = original
-    else delete require.cache[filename]
-  }
-})
+const cleanup: Pick<TestContext, 'after'> = { after: (fn) => after(fn as any) }
+for (const [file, exports] of Object.entries(stubs)) stubModule(cleanup, file, exports)
 const { POST } = jiti(path.join(root, 'src/lib/mcp/operations/teams/[teamId]/boards/operation.ts')) as any
 const { checkAgentBoardDelegation } = jiti(path.join(root, 'src/lib/mcp/agents/delegatedAccess.ts')) as any
 

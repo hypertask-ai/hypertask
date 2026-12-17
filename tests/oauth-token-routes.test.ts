@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { after, afterEach, beforeEach, test } from 'node:test'
+import type { TestContext } from 'node:test'
 import path from 'node:path'
 import { createJiti } from 'jiti'
 import { NextRequest, NextResponse } from 'next/server'
 import type { McpAuthContext } from '../src/lib/mcp/auth/types'
 import { encodeOAuthToken, OAUTH_TOKEN_PREFIX } from '../src/lib/auth/oauthTokenCipher'
 import { oauthTokenPrisma } from './helpers/oauth-token-prisma'
+import { stubModule } from './helpers/loadModule.cjs'
 
 const root = path.resolve(__dirname, '..')
 const jiti = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false })
@@ -23,15 +25,8 @@ const stubs = {
     validateManagementOrSessionAuth: async (_request: unknown, required: string) => { authCalls++; action = required; return context },
   },
 }
-const originals = new Map<string, NodeJS.Module | undefined>()
-for (const [file, exports] of Object.entries(stubs)) {
-  const filename = path.join(root, file)
-  originals.set(filename, require.cache[filename])
-  require.cache[filename] = { id: filename, filename, loaded: true, exports } as NodeJS.Module
-}
-after(() => {
-  for (const [filename, original] of originals) { if (original) require.cache[filename] = original; else delete require.cache[filename] }
-})
+const cleanup: Pick<TestContext, 'after'> = { after: (fn) => after(fn as any) }
+for (const [file, exports] of Object.entries(stubs)) stubModule(cleanup, file, exports)
 const { POST } = jiti(path.join(root, 'src/app/api/admin/better-auth-oauth-tokens/route.ts')) as any
 const { GET } = jiti(path.join(root, 'src/app/api/cron/oauth-token-sweep/route.ts')) as any
 let oldRoot: string | undefined

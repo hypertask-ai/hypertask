@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { createHmac } = require("node:crypto");
+const { stubModule, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 let jitiEntryId = 0;
@@ -15,6 +16,8 @@ function loadTs(relativePath) {
 }
 
 async function withStubbedGithubRoute(stubbedModules, run) {
+  const restorers = [];
+  const context = { after: (fn) => restorers.push(fn) };
   const paths = [...new Set([
     ...Object.keys(stubbedModules),
     "src/lib/github/boardRepositoryRouting.ts",
@@ -22,16 +25,7 @@ async function withStubbedGithubRoute(stubbedModules, run) {
     "src/utils/controllers/agents/boardMembers.ts",
     "src/lib/agents/visibility.ts",
     "src/lib/pullRequests/syncTaskPullRequests.ts",
-  ])].map((relativePath) => path.join(root, relativePath));
-  const routePath = path.join(root, "src/app/api/webhooks/github/route.ts");
-  const previous = new Map(
-    [...paths, routePath].map((modulePath) => [
-      modulePath,
-      require.cache[modulePath],
-    ])
-  );
-
-  for (const modulePath of [...paths, routePath]) delete require.cache[modulePath];
+  ])];
   const resolvedModules = {
     "src/lib/flags.ts": {
       FEATURE_FLAG_OWNER_USER_ID: 6,
@@ -40,23 +34,19 @@ async function withStubbedGithubRoute(stubbedModules, run) {
     },
     ...stubbedModules,
   };
+  const clearedPaths = paths
+    .filter((relativePath) => !(relativePath in resolvedModules))
+    .concat("src/app/api/webhooks/github/route.ts");
+  for (const relativePath of clearedPaths) reloadModule(relativePath);
   for (const [relativePath, exports] of Object.entries(resolvedModules)) {
-    const modulePath = path.join(root, relativePath);
-    require.cache[modulePath] = {
-      id: modulePath,
-      filename: modulePath,
-      loaded: true,
-      exports,
-    };
+    stubModule(context, relativePath, exports);
   }
 
   try {
     return await run(loadTs("src/app/api/webhooks/github/route.ts"));
   } finally {
-    for (const [modulePath, cachedModule] of previous) {
-      if (cachedModule) require.cache[modulePath] = cachedModule;
-      else delete require.cache[modulePath];
-    }
+    for (const restore of restorers) restore();
+    for (const relativePath of clearedPaths) reloadModule(relativePath);
   }
 }
 
