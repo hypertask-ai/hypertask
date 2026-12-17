@@ -942,44 +942,43 @@ async function teamOpenRouterEnabled(lookup: ByokLookupContext) {
   return resolveTeamProviderEnabled(team?.aiProviderSettings, "openrouter");
 }
 
-export async function getOpenAiOnlyDefaultContext(lookup: ByokLookupContext, plan?: AiDefaultModelContext["plan"], suppliedFlags?: ByokProviderFlag[] | null) {
+export async function getOpenAiOnlyDefaultContext(lookup: ByokLookupContext, plan?: AiDefaultModelContext["plan"], suppliedFlags?: ByokProviderFlag[] | null, prefetchedKeys?: Partial<Record<"claude" | "gateway" | "openrouter", Promise<string | undefined>>>) {
   const storePlanId = plan ?? await storePlanIdForProject(lookup.projectId, normalizeTeamId(lookup.trustedTeamId ?? lookup.teamId));
   if (storePlanId !== "Pro" && storePlanId !== "AI") return { openaiOnlyDefaultEnabled: true, hasDirectOpenAiKey: false, hasClaudeRoute: false };
   const teamLookup: ByokLookupContext = { ...lookup, agentId: null };
-  const requestKey = (provider: TByokProviderKey) => getByokApiKeyForProvider(provider, suppliedFlags, lookup, { resolveWithoutFlag: true });
-  const [storedTeamKey, claudeKey, gatewayKey, openrouterKey, openRouterEnabled, managedGatewayKey, lunaCredential] = await Promise.all([
+  const requestKey = (provider: "claude" | "gateway" | "openrouter") => prefetchedKeys?.[provider] ?? getByokApiKeyForProvider(provider, suppliedFlags, lookup, { resolveWithoutFlag: true });
+  const [storedTeamKey, claudeKey, gatewayKey, openrouterKey, managedGatewaySecret, lunaCredential] = await Promise.all([
     getByokApiKeyForProvider("openai", undefined, teamLookup, { resolveWithoutFlag: true }),
-    requestKey("claude"), requestKey("gateway"), requestKey("openrouter"), teamOpenRouterEnabled(lookup),
+    requestKey("claude"), requestKey("gateway"), requestKey("openrouter"),
     resolveTeamByokSecret(MANAGED_TEAM_GATEWAY_PROVIDER, teamLookup),
     getByokOrTeamGatewayApiKeyForModelOption(getAiModelOptionById("gpt-6-luna")!, suppliedFlags, lookup).catch((error) => {
       if (error instanceof ForcedTeamKeyError) return undefined;
       throw error;
     }),
   ]);
-  const hasClaudeRoute = Boolean(claudeKey) || Boolean(gatewayKey) || (Boolean(openrouterKey) && openRouterEnabled) || isVercelAiGatewayKey(storedTeamKey) || isVercelAiGatewayKey(managedGatewayKey);
+  const hasClaudeRoute = Boolean(claudeKey) || Boolean(gatewayKey) || (Boolean(openrouterKey) && await teamOpenRouterEnabled(lookup)) || isVercelAiGatewayKey(storedTeamKey) || isVercelAiGatewayKey(managedGatewaySecret);
   const lunaRunsOnStoredDirectTeamKey = typeof storedTeamKey === "string" && !isVercelAiGatewayKey(storedTeamKey) && lunaCredential === storedTeamKey;
   return { openaiOnlyDefaultEnabled: true, hasDirectOpenAiKey: lunaRunsOnStoredDirectTeamKey, hasClaudeRoute };
 }
 
 export async function getAiDefaultModelContext(lookup: ByokLookupContext, haiku55Enabled?: boolean, plan?: AiDefaultModelContext["plan"], suppliedFlags?: ByokProviderFlag[] | null) {
-  const haikuDefaultEnabled = true;
-  const enabled = haikuDefaultEnabled || (haiku55Enabled ?? (await haiku55ModelEnabled?.(lookup.userId) ?? false));
+  const haikuDefaultEnabled = true; const enabled = true;
   const [backgroundClaudeEnabled, storePlanId, ownModelsOnly] = await Promise.all([
-    backgroundClaudeModelEnabled?.(lookup.userId) ?? Promise.resolve(false),
-    plan != null ? Promise.resolve(plan) : (enabled ? storePlanIdForProject(lookup.projectId, normalizeTeamId(lookup.trustedTeamId ?? lookup.teamId)) : Promise.resolve("Free" as const)),
+    Promise.resolve(backgroundClaudeModelEnabled?.(lookup.userId)).then((v) => v ?? false),
+    plan !== undefined ? Promise.resolve(plan) : storePlanIdForProject(lookup.projectId, normalizeTeamId(lookup.trustedTeamId ?? lookup.teamId)),
     autoModelEnabled(lookup.userId),
   ]);
-  const byokPromise = (async () => {
-    if (!(enabled && storePlanId && storePlanId !== "Free")) return undefined;
-    const [internalComp, claude, gateway, openrouter] = await Promise.all([
-      internalCompAnthropicCredit(lookup, undefined, storePlanId), getByokApiKeyForProvider("claude", undefined, lookup, { resolveWithoutFlag: true }),
-      getByokApiKeyForProvider("gateway", undefined, lookup, { resolveWithoutFlag: true }), getByokApiKeyForProvider("openrouter", undefined, lookup, { resolveWithoutFlag: true }),
-    ]);
-    if (internalComp) return undefined;
-    for (const [provider, credential] of [["claude", claude], ["gateway", gateway], ["openrouter", openrouter]] as const) if (credential) return { provider, credential };
-    return undefined;
-  })();
-  const [byok, openAiOnlyContext, anthropicDisabled] = await Promise.all([byokPromise, getOpenAiOnlyDefaultContext(lookup, storePlanId, suppliedFlags), backgroundClaudeEnabled ? isAnthropicDisabledForLookup(lookup) : Promise.resolve(false)]);
+  const canCheckByok = Boolean(storePlanId && storePlanId !== "Free");
+  const sharedKeys = canCheckByok ? { claude: getByokApiKeyForProvider("claude", undefined, lookup, { resolveWithoutFlag: true }), gateway: getByokApiKeyForProvider("gateway", undefined, lookup, { resolveWithoutFlag: true }), openrouter: getByokApiKeyForProvider("openrouter", undefined, lookup, { resolveWithoutFlag: true }) } : undefined;
+  const [compCredit, anthropicDisabled, claudeCred, gatewayCred, openrouterCred, openAiOnlyContext] = await Promise.all([
+    canCheckByok ? internalCompAnthropicCredit(lookup, undefined, storePlanId) : Promise.resolve(null),
+    backgroundClaudeEnabled ? isAnthropicDisabledForLookup(lookup) : Promise.resolve(false),
+    sharedKeys ? sharedKeys.claude : Promise.resolve(undefined),
+    sharedKeys ? sharedKeys.gateway : Promise.resolve(undefined),
+    sharedKeys ? sharedKeys.openrouter : Promise.resolve(undefined),
+    getOpenAiOnlyDefaultContext(lookup, storePlanId, suppliedFlags, suppliedFlags === undefined ? sharedKeys : undefined),
+  ]);
+  const byok = canCheckByok && !compCredit ? (claudeCred ? { provider: "claude" as const, credential: claudeCred } : gatewayCred ? { provider: "gateway" as const, credential: gatewayCred } : openrouterCred ? { provider: "openrouter" as const, credential: openrouterCred } : undefined) : undefined;
   return { haiku55Enabled: enabled, haikuDefaultEnabled, backgroundClaudeEnabled, anthropicDisabled, plan: storePlanId, hasByok: Boolean(byok), byok, ownModelsOnly, ...openAiOnlyContext };
 }
 
