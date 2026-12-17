@@ -141,6 +141,7 @@ test("the board view tab count keeps digit-width steady", () => {
     },
     "@/lib/constants/builtinViews": { getActiveBoardViewId: () => "plain", isBuiltinView: () => false },
     "@/hooks/useFlag": { useFlag: () => false },
+    "next/dynamic": { default: () => () => null },
     "@prisma/client": { ViewVisibility: { Private: "Private", Shared: "Shared" } },
   })("src/components/PageComponents/Kanban/HeaderComponents/ViewTabsBar.tsx").default;
   const dom = staticDocument(React.createElement(ViewTabsBar, {
