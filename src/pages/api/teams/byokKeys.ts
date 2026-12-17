@@ -107,34 +107,24 @@ const handler: NextApiHandler = async (
   if (!session) {
     return res.status(401).json({ message: "Unauthorized" });
   }
-  const row = await prisma.user.findUnique({
-    where: { id: session.userId },
-    select: { id: true, accountId: true },
-  });
+  const getTeamId = req.method === "GET" && typeof req.query.teamId === "string" ? req.query.teamId.trim() : "";
+  const [row, team, basetenEnabled] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: session.userId },
+      select: { id: true, accountId: true },
+    }),
+    getTeamId ? prisma.team.findUnique({ relationLoadStrategy: "join", where: { id: getTeamId }, select: { googleAccount: { select: { userId: true } }, googleAccountId: true, members: { where: { userId: session.userId, status: "Accepted" }, select: { id: true }, take: 1 } } }) : Promise.resolve(null),
+    getTeamId ? isFeatureEnabled(HTPR_7732_BASETEN_BYOK_FLAG, session.userId) : Promise.resolve(false),
+  ]);
   if (!row) {
     return res.status(401).json({ message: "Unauthorized" });
   }
   const user = { id: row.id, accountId: row.accountId ?? undefined };
 
   if (req.method === "GET") {
-    const teamId =
-      typeof req.query.teamId === "string" ? req.query.teamId.trim() : "";
-    if (!teamId) {
+    if (!getTeamId) {
       return res.status(400).json({ message: "teamId required" });
     }
-
-    const team = await prisma.team.findUnique({
-      where: { id: teamId },
-      select: {
-        googleAccount: { select: { userId: true } },
-        googleAccountId: true,
-        members: {
-          where: { userId: user.id, status: "Accepted" },
-          select: { id: true },
-          take: 1,
-        },
-      },
-    });
 
     if (!team) return res.status(404).json({ message: "Team not found" });
 
@@ -145,11 +135,11 @@ const handler: NextApiHandler = async (
     if (!canView) return res.status(403).json({ message: "Forbidden" });
 
     const snapshot = await withLockedTeamAiSettings(
-      teamId,
+      getTeamId,
       async (transaction, aiProviderSettings) => ({
         aiProviderSettings,
         rows: await transaction.teamByokApiKey.findMany({
-          where: { teamId },
+          where: { teamId: getTeamId },
           select: { provider: true, enabled: true, ciphertext: true, alwaysUse: true },
         }),
       }),
@@ -167,7 +157,6 @@ const handler: NextApiHandler = async (
       ]),
     );
 
-    const basetenEnabled = await isFeatureEnabled(HTPR_7732_BASETEN_BYOK_FLAG, user.id);
     const visibleProviders = BYOK_PROVIDER_KEYS.filter(
       (provider) =>
         (provider !== "baseten" || basetenEnabled) &&
