@@ -9,7 +9,7 @@ const match = (t, r) => assert.match(t, r);
 const noMatch = (t, r) => assert.doesNotMatch(t, r);
 
 function createSql() {
-  const sql = (strings, values) => {
+  const sql = (strings, ...values) => {
     let text = "";
     const flat = [];
     strings.forEach((part, i) => {
@@ -86,7 +86,7 @@ test("archived tasks meta collapses groupBy and project lookup into one SQL quer
 
 test("archived tasks meta SQL applies the archive board scope for archived boards", async () => {
   const { tasksGetArchivedTasksMeta: meta, calls } = archivedMetaModule({ useSql: true, rows: [] });
-  deep(await meta(985, null, "archive"), { status: 200, json: { total: 0, byProject: [] } });
+  deep(await meta(985, null, "archived"), { status: 200, json: { total: 0, byProject: [] } });
   eq(calls.queries.length, 1);
   match(calls.queries[0].text, /p\.status = 'Archive'::"Status"/); noMatch(calls.queries[0].text, /t\."projectId" = \?/);
 });
