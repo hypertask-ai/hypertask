@@ -1,4 +1,5 @@
 import { aiModelDefinitions } from "./aiModelDefinitions";
+import { RETIRED_OPTION_ID_ALIASES } from "./aiModelAliases";
 import type { TAiProviderKey } from "@/lib/aiProviders";
 import type { StorePlanKind } from "@/lib/planFromStripePriceId";
 
@@ -558,51 +559,6 @@ export function isLunaBlockedForPlan(
   if (modelOption?.modelKey !== LUNA_FREE_MODEL_KEY) return false;
   return storePlanId === "BYOK" && !hasEligibleByokCredential;
 }
-
-const RETIRED_OPTION_ID_ALIASES: Record<string, TAiModelOptionId> = {
-  "gpt-5.6-terra": "gpt-6.1-terra",
-  "gpt-5.6-terra-light": "gpt-6.1-terra-light",
-  "gpt-5.6-terra-high": "gpt-6.1-terra-high",
-  "gpt-5.6-luna": "gpt-6-luna",
-  "gpt-5.6-luna-light": "gpt-6-luna-light",
-  "gpt-5.6-luna-high": "gpt-6-luna-high",
-  "gpt-6.1-sol": "gpt-6.2-sol",
-  "gpt-6.1-sol-light": "gpt-6.2-sol-light",
-  "gpt-6.1-sol-high": "gpt-6.2-sol-high",
-  "gpt-5.6-sol": "gpt-6.2-sol",
-  "gpt-5.6-sol-light": "gpt-6.2-sol-light",
-  "gpt-5.6-sol-high": "gpt-6.2-sol-high",
-  "gpt-6-sol": "gpt-6.2-sol",
-  "gpt-6-sol-light": "gpt-6.2-sol-light",
-  "gpt-6-sol-high": "gpt-6.2-sol-high",
-  "gpt-5.5": "gpt-6.2-sol",
-  "gpt-5.5-instant": "gpt-6.2-sol-light",
-  "gpt-5.5-thinking": "gpt-6.2-sol-high",
-  "gpt-5.4-mini": "gpt-6-luna",
-  "claude-opus-5-instant": "claude-opus-5-5-instant",
-  "claude-opus-5-thinking": "claude-opus-5-5-thinking",
-  "claude-sonnet-5-instant": "claude-sonnet-5-5-instant",
-  "claude-sonnet-5-thinking": "claude-sonnet-5-5-thinking",
-  "deepseek-v4-flash": "deepseek-v4.1-flash",
-  "deepseek/deepseek-v4-flash": "deepseek-v4.1-flash",
-  "deepseek/deepseek-v4.1-flash": "deepseek-v4.1-flash",
-  "kimi-k2.6": "kimi-k3.1-pro",
-  "kimi-k3": "kimi-k3.1-pro",
-  "moonshotai/kimi-k3": "kimi-k3.1-pro",
-  "qwen3.7-plus": "qwen3.8-max",
-  "alibaba/qwen3.7-plus": "qwen3.8-max",
-  "glm-5.2": "glm-5.3-flash",
-  "gemini-3.1-flash-lite": "gemini-3.5-flash-lite",
-  "gemini-3.5-flash": "gemini-3.8-flash",
-  "gemini-3.6-flash": "gemini-3.8-flash",
-  "claude-opus-4-8-instant": "claude-opus-5-5-instant",
-  "claude-opus-4-8-thinking": "claude-opus-5-5-thinking",
-  "grok-4.1-fast-instant": "gpt-6-luna",
-  "grok-4.1-fast-thinking": "gpt-6-luna",
-  "grok-4.20-instant": "gpt-6-luna",
-  "grok-4.20-thinking": "gpt-6-luna",
-  "grok-4.5": "gpt-6-luna",
-};
 
 const LEGACY_CLAUDE_OPTION_ID = /^claude-(haiku|sonnet|opus)-(?!5[.-]5(?:$|-))/;
 
