@@ -14,6 +14,7 @@ export async function spawnNextRecurrence(
   actingAgentId?: string | null,
 ): Promise<number | null> {
   const task = await prisma.task.findUnique({
+    relationLoadStrategy: "join",
     where: { id: taskId },
     include: {
       description_: { select: { content: true } },
@@ -27,24 +28,20 @@ export async function spawnNextRecurrence(
   if (!task?.recurrence || !isRecurrenceRule(task.recurrence)) return null;
   const rule = task.recurrence;
 
-  const sections = await prisma.section.findMany({
-    where: { projectId: task.projectId, deleted: false, visibility: true },
-    orderBy: { ranking: "asc" },
-    select: { id: true, section_title: true, isDone: true },
-  });
+  const labelIds = task.taskLabels.map((tl) => tl.labelId);
+  const [sections, liveLabels] = await Promise.all([
+    prisma.section.findMany({
+      where: { projectId: task.projectId, deleted: false, visibility: true },
+      orderBy: { ranking: "asc" },
+      select: { id: true, section_title: true, isDone: true },
+    }),
+    labelIds.length > 0
+      ? prisma.label.findMany({ where: { id: { in: labelIds }, projectId: task.projectId }, select: { id: true } })
+      : Promise.resolve([]),
+  ]);
   const target = sections.find((s) => columnRoleFor(s) !== "done");
   if (!target) return null;
-
-  const labelIds = task.taskLabels.map((tl) => tl.labelId);
-  const liveLabelIds =
-    labelIds.length > 0
-      ? (
-          await prisma.label.findMany({
-            where: { id: { in: labelIds }, projectId: task.projectId },
-            select: { id: true },
-          })
-        ).map((label) => label.id)
-      : [];
+  const liveLabelIds = liveLabels.map((label) => label.id);
 
   const claimed = await prisma.task.updateMany({
     where: { id: taskId, recurrence: rule },
@@ -107,21 +104,15 @@ export async function spawnNextRecurrence(
     throw error;
   }
 
-  if (task.assignees.length > 0) {
-    await prisma.assignees.createMany({
-      data: task.assignees.map((a) => ({
-        taskId: newTask.id,
-        userId: a.userId,
-        agentId: a.agentId,
-      })),
-      skipDuplicates: true,
-    });
-  }
-
-  await scheduleDueDateJob(
-    { taskId: newTask.id, projectId: task.projectId },
-    nextDue,
-  );
+  await Promise.all([
+    task.assignees.length > 0
+      ? prisma.assignees.createMany({
+          data: task.assignees.map((a) => ({ taskId: newTask.id, userId: a.userId, agentId: a.agentId })),
+          skipDuplicates: true,
+        })
+      : Promise.resolve(),
+    scheduleDueDateJob({ taskId: newTask.id, projectId: task.projectId }, nextDue),
+  ]);
   void broadcastBoardChange(task.projectId);
   return newTask.id;
 }
