@@ -75,6 +75,9 @@ async function run(operation, requestedMode = 'OFF', options = {}) {
           agent_display_name: 'Agent',
         }]);
       }
+      if (Array.isArray(strings) && strings.join("").includes('FROM "Comment"')) {
+        return record('commentsRaw', [{ projectId: values[0] }], []);
+      }
       return [];
     },
     $transaction: async (work) => typeof work === 'function'
@@ -1685,27 +1688,10 @@ const baseline = {
         ]
       ],
       [
-        "comments",
+        "commentsRaw",
         [
           {
-            "by": [
-              "creatorId"
-            ],
-            "where": {
-              "createdAt": {
-                "gte": "2026-09-07T00:00:00.000Z",
-                "lte": "2026-10-06T08:00:00.000Z"
-              },
-              "task": {
-                "projectId": 15
-              }
-            },
-            "_count": {
-              "_all": true
-            },
-            "_max": {
-              "createdAt": true
-            }
+            "projectId": 15
           }
         ]
       ]

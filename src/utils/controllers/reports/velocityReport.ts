@@ -1,5 +1,4 @@
 import prisma from "@/lib/prisma";
-import { Prisma } from "@prisma/client";
 import {
   buildVelocityReport,
   resolveVelocityRange,
@@ -137,7 +136,7 @@ async function loadVelocityCommentActivity(
   if (typeof prisma.$queryRaw === "function") {
     const rows = await prisma.$queryRaw<
       Array<{ creatorId: number; count: number; lastCommentAt: Date }>
-    >(Prisma.sql`
+    >`
       SELECT
         c."creatorId" AS "creatorId",
         COUNT(*)::int AS "count",
@@ -150,7 +149,7 @@ async function loadVelocityCommentActivity(
         AND c."createdAt" >= ${windowStart}
         AND c."createdAt" <= ${now}
       GROUP BY c."creatorId"
-    `);
+    `;
     return rows.map((row) => ({
       userId: Number(row.creatorId),
       comments: Number(row.count),

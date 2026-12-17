@@ -3,7 +3,6 @@ const test = require("node:test");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
-const sqlStub = { Prisma: { sql: (strings, ...values) => ({ text: strings.join("?"), values }) } };
 
 test("velocity route starts session and current user lookups concurrently", async () => {
   const started = [];
@@ -39,7 +38,6 @@ function velocityHarness(prisma) {
     },
     "@/lib/doneColumns": { doneColumnTitles: () => [], isDoneByName: () => false },
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
-    "@prisma/client": sqlStub,
   });
   return { mod, calls };
 }
@@ -51,7 +49,7 @@ test("velocity reports use indexed joined SQL when queryRaw is available", async
   let query;
   let grouped = 0;
   const { mod, calls } = velocityHarness({
-    $queryRaw: async (value) => { query = value; return [{ creatorId: 7, count: 2, lastCommentAt: last }]; },
+    $queryRaw: async (strings, ...values) => { query = { text: strings.join("?"), values }; return [{ creatorId: 7, count: 2, lastCommentAt: last }]; },
     comment: { groupBy: async () => { grouped += 1; return []; } },
   });
   await mod.loadVelocityReport(args);
