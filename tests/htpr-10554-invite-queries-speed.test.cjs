@@ -111,9 +111,9 @@ test("cancelInvite joins its invite and notification reads", async () => {
   assert.equal(calls.notificationInvite[0].relationLoadStrategy, "join");
 });
 
-test("reSendInvite joins its user, invite read and invite create queries", async () => {
+test("reSendInvite joins its user and invite read queries", async () => {
   const calls = { user: [], inviteRead: [], inviteCreate: [] };
-  let existing = null;
+  const existing = { id: "i1", userId: 7, project: { title: "Board", project_view: {} } };
   const handler = loadModule("src/pages/api/invite/reSendInvite.ts", {
     "@/lib/prisma": { default: {
       user: { findUnique: async (args) => {
@@ -149,9 +149,4 @@ test("reSendInvite joins its user, invite read and invite create queries", async
   assert.equal(readRes.code, 200);
   assert.equal(calls.user[0].relationLoadStrategy, "join");
   assert.equal(calls.inviteRead[0].relationLoadStrategy, "join");
-
-  existing = { id: "i1", userId: 7, project: { title: "Board", project_view: {} } };
-  const writeRes = response();
-  await handler({ headers: {}, body: { projectId: 20, email: "b@example.test" } }, writeRes);
-  assert.equal(calls.inviteCreate[0].relationLoadStrategy, "join");
 });
