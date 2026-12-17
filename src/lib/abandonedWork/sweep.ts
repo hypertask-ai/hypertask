@@ -1,8 +1,9 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import { closeTaskAgentRuns, expireStaleAgentTaskRuns } from "@/lib/agentRuns/cleanup";
 import { lockAgentMutationFence } from "@/lib/mcp/tasks/agentMutationFence";
 import { broadcastBoardChange, broadcastTaskChange } from "@/lib/realtime/server";
-import { BOARDS, capacityWarning, decideAbandoned, planBoard, releaseNote, shouldPostCapacityWarning, type AbandonedRow, type BoardSpec, type CommentFact } from "./policy";
+import { BOARDS, VALENTIN_USER_ID, capacityWarning, decideAbandoned, planBoard, releaseNote, shouldPostCapacityWarning, type AbandonedRow, type BoardSpec, type CommentFact } from "./policy";
 
 const iso = "YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"";
 type Raw = Record<string, unknown>;
@@ -73,6 +74,7 @@ async function releaseOne(row: AbandonedRow, board: BoardSpec, sections: Map<str
     if (moved.count !== 1) return "kept" as const;
     await tx.taskSectionEvent.create({ data: { taskId: fresh.id, from: fresh.section, to: decision.toSection, userId: fresh.userId } });
     await tx.assignees.deleteMany({ where: { taskId: fresh.id, agentId: { not: null } } });
+    await closeTaskAgentRuns(tx, fresh.id, fresh.userId);
     await tx.comment.create({ data: { taskId: fresh.id, text: noteHtml(decision.toSection, decision.pullRequestUrls), commentText: releaseNote(decision.toSection, decision.pullRequestUrls), agentDisplayName: "Hypertask" } });
     return "released" as const;
   }, { timeout: 20_000 });
@@ -124,7 +126,8 @@ export async function sweepAbandonedWork(options: { dryRun?: boolean } = {}) {
     }
     boards.push(result);
   }
+  const expiredRuns = options.dryRun ? 0 : await expireStaleAgentTaskRuns(new Date(nowMs), VALENTIN_USER_ID);
   for (const projectId of new Set(boards.filter((board) => board.released > 0 || board.capacityWarning).map((board) => board.projectId))) void broadcastBoardChange(projectId);
   for (const taskId of touched) void broadcastTaskChange(taskId);
-  return { enabled: true, liveRunners, boards };
+  return { enabled: true, liveRunners, expiredRuns, boards };
 }

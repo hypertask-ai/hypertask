@@ -7,16 +7,11 @@ const { AGENT_LOG_NOTE, AGENT_LOG_NO_FILES } = load('src/lib/mcp/operations/comm
 function agentRunsStubs(calls, { reachable = true } = {}) {
   return {
     '@/lib/agentRuns/service': {
-      createRuntimeAgentRun: async (...args) => {
-        calls.runs.push(args)
-        return reachable ? { id: 'run-1' } : null
-      },
-      createAgentRunActivity: async (...args) => {
-        calls.activities.push(args)
-        return { activity: {
-          id: 'activity-1', runId: args[1], type: args[2].type.toLowerCase(),
-          text: args[2].text, createdAt: '2026-10-19T12:00:00.000Z',
-        } }
+      recordAgentLogThought: async (principal, taskId, input, idempotencyKey) => {
+        calls.runs.push([principal, { taskId, title: null, source: 'runtime' }])
+        if (!reachable) return { status: 'unreachable' }
+        calls.activities.push([principal, 'run-1', input, idempotencyKey])
+        return { status: 'written', duplicate: false, activity: { id: 'activity-1', runId: 'run-1', type: input.type.toLowerCase(), text: input.text, createdAt: '2026-10-19T12:00:00.000Z' } }
       },
     },
   }

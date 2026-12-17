@@ -3,6 +3,7 @@ import { withAgentScopeRequest } from "@/lib/auth/agentScope";
 import { NextRequest, NextResponse } from "next/server";
 import { changeTeamAgentRole } from "@/utils/controllers/agents/changeTeamAgentRole";
 import prisma from "@/lib/prisma";
+import { releaseRevokedAgentWork } from "@/lib/agentRuns/cleanup";
 import {
   agentTokenCredentialFields,
   agentTokenMatchesStored,
@@ -619,14 +620,17 @@ async function patchAgent(
         });
       }
     } else if (revokedAt) {
-      await prisma.agent.update({
-        where: { id: existing.id },
-        data: {
-          revokedAt,
-          ...agentTokenCredentialFields(null),
-          mcpTokenExpiresAt: null,
-          runtimeGeneration: { increment: 1 },
-        },
+      await prisma.$transaction(async (tx) => {
+        await tx.agent.update({
+          where: { id: existing.id },
+          data: {
+            revokedAt,
+            ...agentTokenCredentialFields(null),
+            mcpTokenExpiresAt: null,
+            runtimeGeneration: { increment: 1 },
+          },
+        });
+        await releaseRevokedAgentWork(tx, existing.id, user.id);
       });
       await clearRuntimeBestEffort();
     }

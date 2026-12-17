@@ -50,12 +50,10 @@ export async function writeAgentLogEntry({ principal, taskId, text, idempotencyK
   text: string
   idempotencyKey: string | null
 }): Promise<AgentLogWrite> {
-  const { createRuntimeAgentRun, createAgentRunActivity } = await import('@/lib/agentRuns/service')
+  const { recordAgentLogThought } = await import('@/lib/agentRuns/service')
   const { parseAgentRunActivityInput } = await import('@/lib/agentRuns/model')
-  const run = await createRuntimeAgentRun(principal, { taskId, title: null, source: 'runtime' })
-  if (!run) return { status: 'unreachable' }
-  const result = await createAgentRunActivity(principal, run.id, parseAgentRunActivityInput({ type: 'thought', text }), idempotencyKey)
-  if (!result) return { status: 'failed' }
+  const result = await recordAgentLogThought(principal, taskId, parseAgentRunActivityInput({ type: 'thought', text }), idempotencyKey)
+  if (result.status !== 'written') return result
   const { id, runId, type, text: storedText, createdAt } = result.activity
   return { status: 'written', activity: { id, runId, type, text: storedText, createdAt } }
 }
