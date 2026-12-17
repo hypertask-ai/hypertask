@@ -186,6 +186,7 @@ export function createListTasksTool(context: ToolContext) {
               },
               relatedFromTasks: blockedByRelationsInclude(user.id),
             },
+            relationLoadStrategy: "join",
             orderBy,
             take: input.limit,
             skip: input.offset,

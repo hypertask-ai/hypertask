@@ -115,6 +115,7 @@ export function createSearchTasksTool(context: ToolContext) {
               createdAt: true,
               agent: { select: mcpVisibleAgentSelect(user.id) },
             },
+            relationLoadStrategy: "join",
             ...(recency
               ? recencyOrder
               : turbopufferIds.length > 0
