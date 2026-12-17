@@ -6,6 +6,7 @@ const { refreshTaskDetailReadAfterWrite } = require("jiti")(__filename, { alias:
 const test = require("node:test");
 const ts = require("typescript");
 const { load } = require("./task-route-loader.cjs");
+const { loadSource } = require("./helpers/loadModule.cjs");
 const fixtures = require("./fixtures/typed-task-writes.json");
 const root = path.resolve(__dirname, "..");
 const schemas = load("src/lib/api/contracts/taskWrites.ts", {});
@@ -225,8 +226,7 @@ function declaration(file, name, env) {
   }
   visit(tree); assert.ok(found, `${file}: ${name}`);
   const text = ts.isFunctionDeclaration(found) ? found.getText(tree) : `const ${found.getText(tree)};`;
-  const compiled = ts.transpileModule(text, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
-  return new Function(...Object.keys(env), `${compiled}\nreturn ${name};`)(...Object.values(env));
+  return loadSource(`${text}\nmodule.exports = ${name};`, {}, { globals: env });
 }
 test(`label permanent typed adoption: optimistic toggle before one write, rollback on error`, async () => {
   const calls = [], original = [{ id: "label-1", check: false }];
