@@ -15,13 +15,10 @@ export const dynamic = "force-dynamic";
 const noStoreHeaders = { "Cache-Control": "private, no-store" };
 
 export async function GET(request: NextRequest) {
-  const cookieStore = await cookies();
   const currentUser = await loadCurrentUser(request.headers, true).catch(() => null);
   const { isValid, user } = currentUser
     ? { isValid: true, user: currentUser.user }
-    : isValidUser(
-    cookieStore.get("nookies_user")?.value,
-  );
+    : isValidUser((await cookies()).get("nookies_user")?.value);
   if (!isValid || !user?.id) {
     return NextResponse.json(
       { success: false, error: "Unauthorized" },

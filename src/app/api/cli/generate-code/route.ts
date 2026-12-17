@@ -9,14 +9,10 @@ export const runtime = 'nodejs';
 
 export async function POST(request: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const userCookie = cookieStore.get('nookies_user');
-    
-
     const currentUser = await loadCurrentUser(request.headers, true).catch(() => null);
     const { isValid, user } = currentUser
       ? { isValid: true, user: currentUser.user }
-      : isValidUser(userCookie?.value);
+      : isValidUser((await cookies()).get('nookies_user')?.value);
     
     if (!isValid || !user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
