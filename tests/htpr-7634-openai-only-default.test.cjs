@@ -1,9 +1,7 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
 const ai = require("ai");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const { createAiFundingStub } = require("./helpers/ai-funding-stub.cjs");
 const { withModelProviderModules } = require("./helpers/model-provider-modules.cjs");
 const root = path.resolve(__dirname, "..");
@@ -27,21 +25,11 @@ const output = "<p>Draft</p>";
 function moduleWithStubs(file, stubs) {
   stubs = { "@/app/api/ai/_lib/skillAccess": { AccountSkillAccessError: class extends Error {} }, "@/utils/controllers/teams/aiProviderSettingsView": load(path.join(root, "src/utils/controllers/teams/aiProviderSettingsView.ts")), "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, "@/lib/ai/forcedTeamKey": load(path.join(root, "src/lib/ai/forcedTeamKey.ts")), ...stubs };
   if (!stubs["@/app/api/ai/_lib/aiFunding"]) stubs["@/app/api/ai/_lib/aiFunding"] = createAiFundingStub(stubs);
-  const filename = path.join(root, file);
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loadedModule = { exports: {} };
   const processStub = { env: { AI_GATEWAY_API_KEY: sharedKey } };
-  const requireModule = withModelProviderModules((id) => stubs[id] ?? (id.startsWith("@/") || id.startsWith("./") ? {} : require(id)), { process: processStub, performance, setTimeout, clearTimeout, ReadableStream, Response, Headers, TextEncoder, Error });
-  vm.runInNewContext(code, {
-    module: loadedModule, exports: loadedModule.exports,
-    require: requireModule,
-    process: processStub,
-    performance, setTimeout, clearTimeout, ReadableStream, Response, Headers, TextEncoder, Error,
-    console: { log() {}, info() {}, warn() {}, error() {} },
-  }, { filename });
-  return loadedModule.exports;
+  const requireModule = withModelProviderModules((id) => stubs[id] ?? (id.startsWith("@/") || id.startsWith("./") ? {} : require(id)), { process: processStub });
+  return loadModule(file, new Proxy({}, { has: () => true, get: (_target, id) => requireModule(id) }), {
+    globals: { process: processStub, console: { log() {}, info() {}, warn() {}, error() {} } },
+  });
 }
 
 function harness({ plan = "Pro", saved = null, teamByok = false, managed = false, openai = false, openaiGateway = false, gateway = false, openrouter = false, agentProvider = null, agentCiphertext = null, agentKeys = {}, agentId = null, settings = {} } = {}) {
