@@ -78,10 +78,10 @@ test("owned route starts independent reads eagerly and keeps the response shape"
   assert.ok(events.includes("seed"));
   agents.resolve([agent]);
   await tick();
-  assert.deepEqual(events.slice(-3), ["working", "notices", "comments"]);
+  assert.deepEqual(events.slice(-3), ["working", "notices", "raw.chatSummary"]);
   assert.ok(!events.includes("slugs"));
   comments.resolve([{ agentId: "native-1", _max: { createdAt: new Date("2026-10-20T00:00:00.000Z") } }]);
-  raw.resolve([{ agentId: "native-1", unread: 3n, lastMessageAt: new Date("2026-10-28T12:00:00.000Z") }]);
+  raw.resolve([{ agentId: "native-1", unread: 3n, lastMessageAt: new Date("2026-10-28T12:00:00.000Z"), createdAt: new Date("2026-10-20T00:00:00.000Z") }]);
   const response = await responsePromise;
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {

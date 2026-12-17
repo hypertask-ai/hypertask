@@ -52,7 +52,9 @@ function ownedRoute(userId) {
     agent: { findMany: async ({ where }) => { assert.deepEqual(where, { userId }); return [agent]; } },
     comment: { groupBy: async () => [] },
     $queryRaw: async (strings, ...values) => {
-      queries.push({ sql: strings.join("?"), values });
+      const sql = strings.join("?");
+      queries.push({ sql, values });
+      if (/FROM "Comment"/.test(sql)) return [{ agentId: "chat", createdAt: new Date("2026-10-20T12:00:00Z") }];
       return [{ agentId: "chat", unread: 2n, lastMessageAt: new Date("2026-10-28T12:00:00Z") }];
     },
   };
@@ -83,8 +85,8 @@ test("owned GET always returns participant-scoped last chat timestamps and unrea
   assert.deepEqual(data.agents.map(({ id, lastChatMessageAt, unreadCount }) => ({ id, lastChatMessageAt, unreadCount })), [
     { id: "chat", lastChatMessageAt: "2026-10-28T12:00:00.000Z", unreadCount: 2 },
   ]);
-  assert.equal(queries.length, 1);
-  const [query] = queries;
+  assert.equal(queries.length, 2);
+  const [query] = queries.filter((entry) => /ChatSessionParticipant/.test(entry.sql));
   assert.match(query.sql, /WHERE p\."userId" = \?/);
   assert.match(query.sql, /FILTER/);
   assert.match(query.sql, /MAX\(m\."createdAt"\)/);
