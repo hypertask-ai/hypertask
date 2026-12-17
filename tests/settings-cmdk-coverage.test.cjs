@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
+const { loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const settingsDir = "src/components/Modals/Settings";
@@ -307,8 +308,7 @@ for (const { keys, flag, dependency = flag, file, uiFlag } of gatedCommands) {
       });
       assert.equal(setup.length - start, 2, `${derivedDependency}: missing derived command gate setup`);
     }
-    const js = ts.transpileModule(`${setup.join("\n")} const filter = ${predicate.getText()};`, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-    const evaluate = () => new Function(...Object.keys(bindings), `${js}; return filter;`)(...Object.values(bindings));
+    const evaluate = () => loadSource(`${setup.join("\n")}\nconst filter = ${predicate.getText()};\nmodule.exports = filter;`, {}, { globals: bindings });
     for (const key of keys) {
       assert.ok(commands.some((command) => command.key === key), `Missing gated settings command ${key}`);
       assert.equal(evaluate()({ key, commandMode: "Setting" }), false, `${key} visible while flag off`);

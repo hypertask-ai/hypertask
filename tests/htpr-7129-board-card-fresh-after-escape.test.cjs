@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { flushSync } = require("react-dom");
@@ -14,14 +14,19 @@ const jiti = require("jiti").createJiti(__filename, { fsCache: false, interopDef
 const flags = jiti(path.join(root, "src/lib/flags/keys.ts"));
 
 const load = (rel, mocks) => {
-  const source = fs.readFileSync(path.join(root, rel), "utf8");
-  const compiled = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText;
-  const loaded = { exports: {} };
-  new Function("require", "module", "exports", compiled)((name) => {
-    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-    return mocks[name];
-  }, loaded, loaded.exports);
-  return loaded.exports;
+  const guarded = new Proxy(mocks, {
+    has(target, name) {
+      assert.ok(Object.hasOwn(target, name), `Unexpected dependency: ${String(name)}`);
+      return true;
+    },
+    get(target, name) {
+      return target[name];
+    },
+    getOwnPropertyDescriptor(target, name) {
+      return Object.hasOwn(target, name) ? { value: target[name], enumerable: true, configurable: true, writable: true } : undefined;
+    },
+  });
+  return loadModule(rel, guarded);
 };
 
 const inView = { taskId: 77, taskProjectId: 5, sectionId: 9 };
@@ -229,7 +234,7 @@ async function boardReturn(t) {
   assert.ok(historyScript);
   let settleTraversal = null;
   window.addEventListener("popstate", () => { if (settleTraversal) { const done = settleTraversal; settleTraversal = null; setImmediate(done); } }, true);
-  new Function("window", "CustomEvent", historyScript)(window, window.CustomEvent);
+  loadSource(historyScript, {}, { globals: { window, CustomEvent: window.CustomEvent } });
   const cache = jiti(path.join(root, "src/lib/navigation/cachedTaskDetail.ts"));
   const client = new rq.QueryClient({ defaultOptions: { queries: { retry: false } } });
   let loads = 0, aborts = 0, boardMounts = 0;

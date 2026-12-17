@@ -4,6 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
 const { load } = require("./task-route-loader.cjs");
+const { loadSource } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const client = load("src/lib/api/typedClient.ts", {});
 const section = { id: 12, projectId: 15, section_title: "Next", visibility: true, deleted: false, ranking: "A0150", isDone: null };
@@ -110,8 +111,7 @@ function declaration(file, name, env) {
     ts.forEachChild(node, visit);
   }
   visit(tree); assert.ok(found, `${file}: ${name}`);
-  const compiled = ts.transpileModule(`const ${found.getText(tree)};`, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
-  return new Function(...Object.keys(env), `${compiled}\nreturn ${name};`)(...Object.values(env));
+  return loadSource(`const ${found.getText(tree)};\nmodule.exports = { ${name} };`, {}, { globals: env })[name];
 }
 test(`read helpers identical switches, null guards and swallowed rejection`, async () => {
   const calls = []; let failure = false;
