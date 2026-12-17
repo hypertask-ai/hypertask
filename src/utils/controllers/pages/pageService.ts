@@ -307,22 +307,23 @@ export async function updatePage({
           mode,
         })
 
-    await createPageSnapshot(tx, current, { userId, agentId, note })
-
-    const result = await tx.page.updateMany({
-      where: { id, version: current.version },
-      data: {
-        ...(title === undefined ? {} : { title }),
-        ...(nextContent === null
-          ? {}
-          : {
-              contentHtml: nextContent.html,
-              contentText: nextContent.text,
-            }),
-        version: { increment: 1 },
-        updatedAt: new Date(),
-      },
-    })
+    const [, result] = await Promise.all([
+      createPageSnapshot(tx, current, { userId, agentId, note }),
+      tx.page.updateMany({
+        where: { id, version: current.version },
+        data: {
+          ...(title === undefined ? {} : { title }),
+          ...(nextContent === null
+            ? {}
+            : {
+                contentHtml: nextContent.html,
+                contentText: nextContent.text,
+              }),
+          version: { increment: 1 },
+          updatedAt: new Date(),
+        },
+      }),
+    ])
     if (result.count === 0) {
       const fresh = await tx.page.findUnique({ where: { id } })
       throw new PageConflictError(fresh?.version ?? current.version, {
