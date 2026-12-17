@@ -17,15 +17,23 @@ const commentsGetByTask = async (
     });
     if (!task) return { status: 404, json: { message: "Task not found" } };
 
-    const [comments, lastReadAt, agentRunActivities] = await Promise.all([
+    const viewerSettingPromise = prisma.userSetting?.findUnique
+      ? prisma.userSetting.findUnique({
+          where: { userId },
+          select: { shareReadReceipts: true },
+        })
+      : Promise.resolve(undefined);
+    const [comments, lastReadAt, agentRunActivities, viewerSetting] = await Promise.all([
       fetchCommentsForTask(parsedTaskId, userId),
       getTaskReadStateLastReadAt(parsedTaskId, userId),
       listTaskAgentRunActivities(userId, parsedTaskId).catch((error) => {
         console.error("[agent-run] task activity load failed", error);
         return [];
       }),
+      viewerSettingPromise,
     ]);
-    const filteredComments = await filterCommentReadReceipts(comments, userId);
+    const viewerSharesReadReceipts = viewerSetting === undefined ? undefined : Boolean(viewerSetting?.shareReadReceipts);
+    const filteredComments = await filterCommentReadReceipts(comments, userId, viewerSharesReadReceipts);
     return {
       status: 200,
       json: { comments: filteredComments, lastReadAt, agentRunActivities },

@@ -136,10 +136,11 @@ export async function getCustomFieldById(fieldId: string) {
 
 export async function deleteCustomField(fieldId: string) {
   return prisma.$transaction(async (tx) => {
-    const field = await tx.customField.findUnique({ where: { id: fieldId } });
+    const [field, deletedValues] = await Promise.all([
+      tx.customField.findUnique({ where: { id: fieldId } }),
+      tx.customFieldValue.count({ where: { fieldId } }),
+    ]);
     if (!field) return null;
-
-    const deletedValues = await tx.customFieldValue.count({ where: { fieldId } });
     await tx.customField.delete({ where: { id: fieldId } });
     return { field, deletedValues };
   });
@@ -306,9 +307,7 @@ export async function saveWriterCustomFieldValues(
   taskId: number,
   values: { fieldId: string; value: string | number }[]
 ) {
-  for (const { fieldId, value } of values) {
-    await upsertCustomFieldValue(fieldId, taskId, value).catch((error) => {
-      console.error("[task-writer] custom field save failed", { taskId, fieldId, error });
-    });
-  }
+  await Promise.all(values.map(({ fieldId, value }) => upsertCustomFieldValue(fieldId, taskId, value).catch((error) => {
+    console.error("[task-writer] custom field save failed", { taskId, fieldId, error });
+  })));
 }

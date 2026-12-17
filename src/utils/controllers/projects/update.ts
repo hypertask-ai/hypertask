@@ -80,16 +80,18 @@ const updateProject = async (
     if (!trimmedTitle || trimmedTitle.length > 200) {
       return { status: 400, json: { message: "projectId must be a positive integer and title must be between 1 and 200 characters" } };
     }
-    const exists = await prisma.project.findFirst({
-      where: { id: projectId, status: { not: "Deleted" } },
-      select: { id: true, uniqueIdentifier: true },
-    });
-    if (!exists) return { status: 404, json: { message: "Board not found" } };
     const accessWhere = taskWriteAccessWhere(currentUser.id, agentId, teamScope);
-    const allowed = await prisma.project.findFirst({
-      where: { id: projectId, status: { not: "Deleted" }, ...accessWhere },
-      select: { id: true },
-    });
+    const [exists, allowed] = await Promise.all([
+      prisma.project.findFirst({
+        where: { id: projectId, status: { not: "Deleted" } },
+        select: { id: true, uniqueIdentifier: true },
+      }),
+      prisma.project.findFirst({
+        where: { id: projectId, status: { not: "Deleted" }, ...accessWhere },
+        select: { id: true },
+      }),
+    ]);
+    if (!exists) return { status: 404, json: { message: "Board not found" } };
     if (!allowed) return { status: 403, json: { message: "Not allowed to rename this board" } };
     if (uniqueIdentifier != null && uniqueIdentifier !== exists.uniqueIdentifier) {
       return await changeProjectPrefix(projectId, uniqueIdentifier, currentUser, agentId, {
