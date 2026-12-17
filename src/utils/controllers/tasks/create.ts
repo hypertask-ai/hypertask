@@ -103,7 +103,8 @@ const create = async ({title, description, section, userId, ranking, projectId,s
                 prisma.section.findFirst({
                     where:{
                         id:sectionId
-                    }
+                    },
+                    select: { id: true, section_title: true }
                 }),
                 index == 0
                     ? prisma.task.count({
@@ -166,7 +167,8 @@ const create = async ({title, description, section, userId, ranking, projectId,s
                         priority:true,
                         project:{select:{teamId:true}},
                         taskLabels:{include:{label:true}}
-                    }
+                    },
+                    relationLoadStrategy: "join",
                   })
                   await persistAgentTaskCreatedPending(tx, row.id)
                   return { taskId: row.id, firstTaskPointerTaskId: getProject?.firstTaskPointerTaskId ?? null, result: row, webhookTask: buildWebhookTaskSnapshot(row, sectionExists.section_title) }
@@ -189,7 +191,8 @@ const create = async ({title, description, section, userId, ranking, projectId,s
                         priority:true,
                         project:{select:{teamId:true}},
                         taskLabels:{include:{label:true}}
-                    }
+                    },
+                    relationLoadStrategy: "join",
                   })
                   await persistAgentTaskCreatedPending(tx, row.id)
                   return { taskId: row.id, firstTaskPointerTaskId: getProject?.firstTaskPointerTaskId ?? null, result: row, webhookTask: buildWebhookTaskSnapshot(row, sectionExists.section_title) }

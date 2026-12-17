@@ -89,6 +89,7 @@ export async function updateTaskSingle(
         id: newTask.id,
       },
       include: { description_: { select: { content: true } } },
+      relationLoadStrategy: "join",
     });
     console.log("🤔 ~ updateTaskSingle ~ oldTask:", oldTask);
 
@@ -201,6 +202,7 @@ export async function updateTaskSingle(
         const currentState = await tx.task.findUnique({
           where: { id: newTask.id },
           include: { description_: { select: { content: true } } },
+          relationLoadStrategy: "join",
         });
         if (!currentState) throw new Error("Task not found");
         if (
@@ -423,6 +425,7 @@ export async function updateTaskSingle(
           where: taskUpdateWhere(newTask.id, options),
           data: updateData,
           include: taskInclude,
+          relationLoadStrategy: "join",
         });
         if (currentState.projectId !== updatedTask.projectId) {
           await options.onProjectChangedInTx?.(tx, currentState, updatedTask);
@@ -517,6 +520,7 @@ export async function updateTaskSingle(
           updatedTask = await tx.task.findUniqueOrThrow({
             where: { id: newTask.id },
             include: taskInclude,
+            relationLoadStrategy: "join",
           });
         }
         let sections: { id: number; section_title: string }[] = [];
@@ -759,6 +763,7 @@ export async function getTaskSingle(taskId: number) {
     const task = await prisma.task.findUnique({
       where: { id: taskId },
       include: singleTaskReadInclude,
+      relationLoadStrategy: "join",
     });
     return {
       status: 200,
