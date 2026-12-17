@@ -2583,6 +2583,54 @@ function deadSourceFile({ diffBase, headSha, path, rows, tokens }) {
   return importersAt(headSha, path).length === 0;
 }
 
+function relatedRetiredKeysOnly(diffBase, headSha, path, keys) {
+  const base = showAt(diffBase, path);
+  const head = showAt(headSha, path);
+  if (base == null || head == null) return false;
+  let before, after;
+  try {
+    before = parseFlagFile(base, path);
+    after = parseFlagFile(head, path);
+  } catch {
+    return false;
+  }
+  if (before.identifier !== after.identifier || before.definition.key !== after.definition.key) return false;
+  const { related: beforeRelated, ...beforeFields } = before.definition;
+  const { related: afterRelated, ...afterFields } = after.definition;
+  if (JSON.stringify(beforeFields) !== JSON.stringify(afterFields)) return false;
+  if (!beforeRelated || !beforeRelated.some((key) => keys.includes(key))) return false;
+  const remaining = beforeRelated.filter((key) => !keys.includes(key));
+  if (!remaining.length) return afterRelated === undefined;
+  return Array.isArray(afterRelated) && JSON.stringify(afterRelated) === JSON.stringify(remaining);
+}
+
+function stripStringLiteralAsConst(filePath, source) {
+  if (!/\.tsx?$/.test(filePath)) return source;
+  const kind = filePath.endsWith(".tsx") ? typescript.ScriptKind.TSX : typescript.ScriptKind.TS;
+  const file = typescript.createSourceFile(filePath, source, typescript.ScriptTarget.Latest, true, kind);
+  if (file.parseDiagnostics.length) return source;
+  const edits = [];
+  const literalOf = (node) => {
+    while (typescript.isParenthesizedExpression(node)) node = node.expression;
+    return typescript.isStringLiteral(node) || typescript.isNoSubstitutionTemplateLiteral(node) ? node : null;
+  };
+  const scan = (node) => {
+    if (typescript.isAsExpression(node) && typescript.isTypeReferenceNode(node.type) &&
+      typescript.isIdentifier(node.type.typeName) && node.type.typeName.text === "const") {
+      const literal = literalOf(node.expression);
+      if (literal) {
+        let outer = node;
+        while (typescript.isParenthesizedExpression(outer.parent)) outer = outer.parent;
+        edits.push([outer.getStart(file), outer.getEnd(), literal.getText(file)]);
+        return;
+      }
+    }
+    typescript.forEachChild(node, scan);
+  };
+  scan(file);
+  return edits.length ? applyEdits(source, edits) : source;
+}
+
 function singleFlagRemoval({ diffBase, headSha, keys }) {
   const symbols = [];
   const defaultModes = new Map();
@@ -2626,6 +2674,10 @@ function singleFlagRemoval({ diffBase, headSha, keys }) {
     if (definitionPaths.includes(row.path)) {
       if (row.status !== "D") return null;
       sawDefinitions.add(row.path);
+      continue;
+    }
+    if (/^src\/lib\/flags\/definitions\/[^/]+\.ts$/.test(row.path)) {
+      if (row.status !== "M" || !relatedRetiredKeysOnly(diffBase, headSha, row.path, keys)) return null;
       continue;
     }
     if (row.path === modesPath) {
@@ -2682,7 +2734,10 @@ function singleFlagRemoval({ diffBase, headSha, keys }) {
     const matchesForce = folded != null && folded === head && folded !== base;
     const extended = matchesForce ? folded : symbols.reduce((cur, symbol, index) => cur == null ? null : fold(row.path, cur, symbol, typescript, keys[index]), base);
     const matchesExtended = extended != null && extended === head && extended !== base;
-    if (!matchesForce && !matchesExtended) return null;
+    if (!matchesForce && !matchesExtended) {
+      const strippedHead = stripStringLiteralAsConst(row.path, head);
+      if (strippedHead == null || strippedHead === head || strippedHead === base || (strippedHead !== folded && strippedHead !== extended)) return null;
+    }
   }
   const keysInModes = keys.filter((key) => Object.hasOwn(baseModes, key));
   if (keysInModes.length > 0) {
