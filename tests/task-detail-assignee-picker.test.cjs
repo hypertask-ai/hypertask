@@ -1,33 +1,21 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const React = require("react");
 
 const root = path.resolve(__dirname, "..");
 const noop = () => null;
 const reads = require("jiti")(__filename, { alias: { "@": path.join(root, "src") } })(path.join(root, "src/lib/taskDetailReads.ts"));
 function load(relative, dependencies, exportName = "default") {
-  const source = fs.readFileSync(path.join(root, relative), "utf8");
-  const js = ts.transpileModule(source, {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  const exports = {};
-  for (const dependency of Object.values(dependencies)) {
-    if (dependency && "default" in dependency) dependency.__esModule = true;
-  }
-  new Function("require", "exports", js)((name) => {
-    if (name === "@/lib/taskDetailReads" && !(name in dependencies)) return reads;
-    if (name === "@/hooks/useFlag" && name in dependencies) return { ...dependencies[name], useFlagReady: () => true };
-    if (name === "react" || name === "react/jsx-runtime") return require(name);
-    if (name === "@/hooks/useFlag" && !(name in dependencies)) return { useFlag: () => false, useFlagReady: () => true };
-    if (name === "@/lib/flags/keys") return { ...dependencies[name], HTPR_7009_DEDUPE_TASK_DETAIL_READS_FLAG: "htpr-7009-dedupe-task-detail-reads" };
-    assert.ok(name in dependencies, `Unexpected dependency ${name}`);
-    return dependencies[name];
-  }, exports);
-  return exportName ? exports[exportName] : exports;
+  const loaded = loadModule(relative, {
+    "@/lib/taskDetailReads": reads,
+    ...dependencies,
+    "@/hooks/useFlag": { ...(dependencies["@/hooks/useFlag"] ?? { useFlag: () => false }), useFlagReady: () => true },
+    "@/lib/flags/keys": { ...(dependencies["@/lib/flags/keys"] ?? {}), HTPR_7009_DEDUPE_TASK_DETAIL_READS_FLAG: "htpr-7009-dedupe-task-detail-reads" },
+  });
+  return exportName ? loaded[exportName] : loaded;
 }
 
 async function withPicker(t, { initialAssignees = [], rejectSave = false, holdSave = false, loadPath = "realtime" } = {}) {

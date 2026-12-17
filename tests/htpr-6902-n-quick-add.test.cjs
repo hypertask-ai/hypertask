@@ -5,6 +5,7 @@ const test = require("node:test");
 const React = require("react");
 const { JSDOM } = require("jsdom");
 const ts = require("typescript");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const boardPath = "src/hooks/Homepage/useHandleKeyDownOperations.ts";
@@ -13,15 +14,7 @@ const tablePath = "src/components/PageComponents/Kanban/TableView/";
 const source = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
 function load(file, mocks = {}) {
-  const compiled = ts.transpileModule(source(file), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("require", "module", "exports", compiled)(
-    (name) => name in mocks ? { __esModule: true, ...mocks[name] } : require(name),
-    loaded, loaded.exports,
-  );
-  return loaded.exports;
+  return loadModule(file, mocks);
 }
 
 async function fixture(run) {
@@ -359,9 +352,9 @@ test("global quick-add hints always include N", () => {
   }
   visit(ast);
   assert.ok(initializer && prop);
-  const hints = new Function("KanbanTipsConstants", `const boardTips = ${initializer}; return ${prop};`);
   const original = { key: ["C"], hint: "add task" };
-  assert.deepEqual(hints([original]), [original, { key: ["N"], hint: "quick add" }]);
+  const hints = loadSource(`const boardTips = ${initializer}; export default ${prop};`, {}, { globals: { KanbanTipsConstants: [original] }, tsx: true }).default;
+  assert.deepEqual(hints, [original, { key: ["N"], hint: "quick add" }]);
 });
 
 test("N opens the hovered column, Shift+C is cut, hints read N", async () => fixture(async ({ dom, reactRoot, press }) => {

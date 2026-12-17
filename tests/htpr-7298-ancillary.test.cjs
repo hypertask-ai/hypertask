@@ -2,35 +2,24 @@ const { withStubs } = require("./helpers/stub-map.cjs");
 const { stubFlags } = require("./helpers/flags.cjs");
 const HTPR_10388_BYOK_OPENAI_EMBEDDINGS_FLAG = "htpr-10388-byok-openai-embeddings";
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 
-const root = path.resolve(__dirname, "..");
 const noop = () => {};
 function load(file, mocks = {}, runtime = {}) {
-  mocks = withStubs({ "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope }, mocks);
-  const target = { exports: {} };
-  const compiled = ts.transpileModule(fs.readFileSync(path.join(root, file), "utf8"), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  new Function("require", "module", "exports", "process", "fetch", compiled)((id) => {
-    if (id === "@/lib/planLimits") return { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {} };
-    if (id === "@/lib/storage/verifyTaskAttachmentLinks") return { verifyTaskAttachmentLinks: async () => new Map() };
-    if (id === "./turbopufferFormatHelpers") return load("src/utils/controllers/turbopuffer/turbopufferFormatHelpers.ts", mocks, runtime);
-    if (id === "./turbopufferSchemas") return load("src/utils/controllers/turbopuffer/turbopufferSchemas.ts", mocks, runtime);
-    if (id === "./turbopufferCustomInstructions") return load("src/utils/controllers/turbopuffer/turbopufferCustomInstructions.ts", mocks, runtime);
-    if (id === "./turbopufferQueryHelpers") return load("src/utils/controllers/turbopuffer/turbopufferQueryHelpers.ts", mocks, runtime);
-    if (id === "./turbopufferRowBuilders") return load("src/utils/controllers/turbopuffer/turbopufferRowBuilders.ts", mocks, runtime);
-    if (id in mocks) return { __esModule: true, ...mocks[id] };
-    assert.ok(!id.startsWith("@/") && !id.startsWith("."), `Unexpected import: ${id}`);
-    return require(id);
-  }, target, target.exports, { env: runtime.env ?? {} }, runtime.fetch ?? (() => { throw new Error("Unexpected network request"); }));
-  return target.exports;
+  return loadModule(file, withStubs({
+    "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope,
+    "@/lib/planLimits": { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {} },
+    "@/lib/storage/verifyTaskAttachmentLinks": { verifyTaskAttachmentLinks: async () => new Map() },
+  }, mocks), {
+    globals: {
+      process: { env: runtime.env ?? {} },
+      fetch: runtime.fetch ?? (() => { throw new Error("Unexpected network request"); }),
+    },
+  });
 }
 
 const access = load("src/utils/controllers/projects/getAllIncludes.ts", {
