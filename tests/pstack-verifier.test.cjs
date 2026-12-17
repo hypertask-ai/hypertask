@@ -827,6 +827,42 @@ test("status 500 on the first goto fails", async () => {
   assert.equal(decide({ model: { verdict: "PASS", notes: "" }, plan: body, evidence: evidence({ steps: run.steps, navigations: run.navigations }), binding }).verdict, "FAIL");
 });
 
+test("goto waits for load and networkidle after a 2xx document", async () => {
+  const { runPlan } = await load();
+  const settle = async () => ({ settled: true, label: "" });
+  const calls = [];
+  const page = {
+    on() {},
+    url: () => "http://127.0.0.1:3100/",
+    async goto(url) { return { status: () => 200, url: () => url }; },
+    async waitForLoadState(state, options) { calls.push([state, options]); },
+    async screenshot() {},
+  };
+  const body = plan([{ op: "goto", path: "/" }]);
+  const run = await runPlan({ page, plan: body, base: "http://127.0.0.1:3100", projectId: "1", shotsDir: "/tmp", navigations: [], settle });
+  assert.equal(run.steps[0].ok, true);
+  assert.deepEqual(calls, [["load", { timeout: 8000 }], ["networkidle", { timeout: 3000 }]]);
+  const failingCalls = [];
+  const failing = {
+    ...page,
+    async waitForLoadState(state, options) { failingCalls.push([state, options]); throw new Error("timeout"); },
+  };
+  const tolerated = await runPlan({ page: failing, plan: body, base: "http://127.0.0.1:3100", projectId: "1", shotsDir: "/tmp", navigations: [], settle });
+  assert.equal(tolerated.steps[0].ok, true);
+  assert.deepEqual(failingCalls, [["load", { timeout: 8000 }], ["networkidle", { timeout: 3000 }]]);
+  const failedCalls = [];
+  const failedPage = {
+    on() {},
+    url: () => "http://127.0.0.1:3100/",
+    async goto(url) { return { status: () => 500, url: () => url }; },
+    async waitForLoadState(state, options) { failedCalls.push([state, options]); },
+    async screenshot() {},
+  };
+  const failed = await runPlan({ page: failedPage, plan: body, base: "http://127.0.0.1:3100", projectId: "1", shotsDir: "/tmp", navigations: [] });
+  assert.equal(failed.steps[0].ok, false);
+  assert.deepEqual(failedCalls, []);
+});
+
 test("a plan with no step results is not a pass", async () => {
   const { decide } = await load();
   const actions = [{ op: "click", text: "Add" }, { op: "shot", name: "after" }];
