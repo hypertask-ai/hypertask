@@ -33,7 +33,7 @@ const parseBoardScope = (value: string | string[] | undefined): ArchiveBoardScop
 };
 
 const boardScopeStatusSql = (boardScope: ArchiveBoardScope) => {
-  if (boardScope === "all") return Prisma.empty;
+  if (boardScope === "all") return Prisma.sql`AND p.status <> 'Deleted'::"Status"`;
   if (boardScope === "active") {
     return Prisma.sql`AND p.status = 'Normal'::"Status"`;
   }
