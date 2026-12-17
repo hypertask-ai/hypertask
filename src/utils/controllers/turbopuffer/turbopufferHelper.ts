@@ -286,6 +286,7 @@ export async function upsertTaskToTurbopuffer(taskId: number, options?: { strict
         id: taskId,
       },
       include: turbopufferTaskInclude,
+      relationLoadStrategy: "join",
     });
 
     if (!task) return;
@@ -329,6 +330,7 @@ export async function upsertCommentToTurbopuffer(commentId: number) {
         id: commentId,
       },
       include: turbopufferCommentInclude,
+      relationLoadStrategy: "join",
     });
 
     if (!comment) return;
@@ -366,6 +368,7 @@ export async function upsertPageToTurbopuffer(pageId: number) {
         archived: false,
       },
       include: turbopufferPageInclude,
+      relationLoadStrategy: "join",
     });
 
     if (!page) return;
@@ -406,6 +409,7 @@ export async function upsertAllCommentsToTurbopuffer(taskId: number, options?: {
     const allComments = await prisma.comment.findMany({
       where: { taskId },
       include: turbopufferCommentInclude,
+      relationLoadStrategy: "join",
     });
 
     const commentRows = allComments
