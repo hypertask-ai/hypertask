@@ -1,5 +1,3 @@
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9055_NEEDS_YOU_FLAG } from "@/lib/flags/definitions/htpr-9055-needs-you";
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { agentScopeEnforced } from "@/lib/auth/agentScope";
 import { notificationBoardAccessWhere } from "@/utils/controllers/notifications/boardAccess";
@@ -309,7 +307,7 @@ const notificationGetAll = async (
         where: { userId: parsedUserId },
         select: { notificationMatrix: true },
       }),
-      !agentId && isFeatureEnabled(HTPR_9055_NEEDS_YOU_FLAG, parsedUserId),
+      !agentId && Promise.resolve(false),
     ]);
     const waitingTaskCommentCountsPromise = userCommentCountsByTaskId(waitingTasks.map((task) => task.id));
     const humanFacingCommentRowsPromise = actorActivityRows.some((row) => row.type === "Comment" && row.fromAgentId)

@@ -35,7 +35,7 @@ test("Inbox dynamically loads rare modals and keeps the bulk reminder closed unt
   assert.doesNotMatch(source, /import InboxZeroSheet from /);
   assert.doesNotMatch(source, /import ManageSplitsModal from /);
   assert.doesNotMatch(source, /import RemindMeInbox from /);
-  assert.match(source, /const InboxZeroSheet = dynamic\(\(\) => import\("@\/components\/notifications\/InboxZeroSheet"\), \{ ssr: false \}\);/);
+  assert.doesNotMatch(source, /InboxZeroSheet/);
   assert.match(source, /const ManageSplitsModal = dynamic\(\(\) => import\("@\/components\/notifications\/ManageSplitsModal"\), \{ ssr: false \}\);/);
   assert.match(source, /const RemindMeInbox = dynamic\(\(\) => import\("@\/components\/notifications\/inboxSplit\/RemindMeInbox"\), \{ ssr: false \}\);/);
   assert.match(source, /const deferStartupExtras = useFlag\(HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG\);/);

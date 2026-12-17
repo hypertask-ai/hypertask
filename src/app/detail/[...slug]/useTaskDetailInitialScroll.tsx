@@ -4,9 +4,7 @@ import { initialTicketPosition } from "@/lib/taskDetail/initialTicketPosition";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import { descriptionContainerId } from "@/lib/constants/TaskDetail";
 import type { TaskDetailKeyboardContext } from "./TaskDetailKeyboardContext";
-import { useFlag } from "@/hooks/useFlag";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
-import { HTPR_6899_STABLE_LAYOUT_FLAG } from "@/lib/flags/keys";
 import { getTiptapEditorForMode } from "@/lib/snippets";
 function deferredDescriptionEditorSettled(scope: ParentNode) {
   const editor = getTiptapEditorForMode("read-edit-description");
@@ -16,7 +14,6 @@ function deferredDescriptionEditorSettled(scope: ParentNode) {
 }
 const deferredEditorReadyCheck = (applies: boolean | undefined) => applies ? deferredDescriptionEditorSettled : null;
 export function useTaskDetailInitialScroll(context: TaskDetailKeyboardContext) {
-  const stableLayout = useFlag(HTPR_6899_STABLE_LAYOUT_FLAG);
   const { cachedLayout, cachedEditorAfterPaint, newCommentsLastReadAt, liveRowsPendingFor, descriptionStart } = useTaskContext();
   const deferredEditorReady = deferredEditorReadyCheck((cachedEditorAfterPaint) && !cachedLayout);
   const waitsForLiveRows = liveRowsPendingFor(descriptionStart === "server");
@@ -154,9 +151,9 @@ export function useTaskDetailInitialScroll(context: TaskDetailKeyboardContext) {
         return () => clearTimeout(timeout);
       }
     }
-  }, [_parsedTask.id, stableLayout, cachedLayout]);
+  }, [_parsedTask.id, cachedLayout]);
 
-  useEffect(stableLayout && cachedLayout ? () => {} : () => {
+  useEffect(false ? () => {} : () => {
     const generation = initialScrollGenerationRef.current;
     const runInitialPositioning = (callback: () => void) =>
       initialScrollGuard.run(generation, callback);
@@ -253,7 +250,6 @@ export function useTaskDetailInitialScroll(context: TaskDetailKeyboardContext) {
     position,
     defaultCommentFocus,
     cachedLayout,
-    stableLayout,
     scrollSetting,
     scrollElementRef,
     scrollWindowToBottomMobile,
