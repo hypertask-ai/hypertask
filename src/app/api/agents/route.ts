@@ -91,6 +91,7 @@ export async function GET(request: NextRequest) {
   };
 
   const loadAgents = () => prisma.agent.findMany({
+    relationLoadStrategy: "join",
     where: {
       AND: [
         boardAgentVisibilityWhere(currentUserId),
@@ -208,6 +209,7 @@ export async function GET(request: NextRequest) {
             ) AS latest
           `.then((rows): OAuthRow[] => rows.map((row) => ({ agent_id: row.agent_id, clientId: row.client_id, clientName: row.client_name, createdAt: row.createdAt })))
         : prisma.oAuthAuthorizationCode.findMany({
+            relationLoadStrategy: "join",
             where: { user_id: currentUserId, used: true, agent_id: { in: agentIds } },
             include: { client: { select: { client_id: true, client_name: true } } },
             orderBy: { createdAt: "desc" },
@@ -325,7 +327,13 @@ export async function POST(request: NextRequest) {
   const prompt = runtimeType === "NATIVE" && promptText ? promptText : undefined;
   const projectId = parsed.data.projectId;
 
-  const project = await getAccessibleAgentBoard(projectId, currentUserId);
+  const [project, dbUser] = await Promise.all([
+    getAccessibleAgentBoard(projectId, currentUserId),
+    prisma.user.findUnique({
+      where: { id: currentUserId },
+      select: { email: true },
+    }),
+  ]);
   if (!project) {
     return NextResponse.json(
       { success: false, error: "Board not found" },
@@ -339,11 +347,6 @@ export async function POST(request: NextRequest) {
       { status: 400 },
     );
   }
-
-  const dbUser = await prisma.user.findUnique({
-    where: { id: currentUserId },
-    select: { email: true },
-  });
   if (!dbUser) {
     return NextResponse.json(
       { success: false, error: "User not found" },
