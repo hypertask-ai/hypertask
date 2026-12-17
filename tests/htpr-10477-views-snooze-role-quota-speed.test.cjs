@@ -97,7 +97,7 @@ test("HTPR-10477: setMemberRole starts project and member reads together and kee
   const projectGate = deferred();
   const memberGate = deferred();
   const started = [];
-  const module = loadModule("src/utils/controllers/projects/setMemberRole.ts", {
+  const setMemberRoleModule = loadModule("src/utils/controllers/projects/setMemberRole.ts", {
     "@/lib/prisma": {
       default: {
         project: {
@@ -119,7 +119,7 @@ test("HTPR-10477: setMemberRole starts project and member reads together and kee
       HTPR_7769_AI_TEAM_SETTINGS_FLAG: "htpr-7769-ai-team-settings",
     },
   });
-  const pending = module.default(1, 15, 42, "Admin");
+  const pending = setMemberRoleModule.default(1, 15, 42, "Admin");
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(started, ["project", "member"]);
   projectGate.resolve({ id: 15, ownerId: 2 });
