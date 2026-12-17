@@ -5,6 +5,7 @@ const React = require("react");
 const { act } = React;
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const jiti = require("jiti")(__filename, {
@@ -13,16 +14,9 @@ const jiti = require("jiti")(__filename, {
   alias: { "@": path.join(root, "src") },
 });
 
-const stubModule = (filename, exports) => {
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-};
+const cleanup = { after: (fn) => test.after(fn) };
 const stubSourceModule = (relativePath, exports) =>
-  stubModule(path.join(root, relativePath), exports);
+  stubModule(cleanup, relativePath, exports);
 
 const flagValues = {};
 const tableViewProps = [];
@@ -55,7 +49,7 @@ stubSourceModule("src/store/index.ts", {
   showCommandsAtom: { show: false },
   myTasksTableColumnsPickerRequestAtom: {},
 });
-stubModule(require.resolve("next/navigation"), {
+stubModule(cleanup, "next/navigation", {
   useRouter: () => ({
     back: () => { backCalls += 1; },
     replace: () => {},

@@ -1,8 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
+const cleanup = { after: (fn) => test.after(fn) };
 const now = new Date("2026-10-02T12:00:00Z");
 const row = {
   id: "cli-pr-81",
@@ -26,16 +28,10 @@ const metadata = {
 };
 const calls = { writes: [], reads: [], fetches: [], broadcasts: [] };
 const scheduled = [];
-const functionsPath = require.resolve("@vercel/functions");
-require.cache[functionsPath] = {
-  id: functionsPath, filename: functionsPath, loaded: true,
-  exports: { waitUntil: (promise) => scheduled.push(promise) },
-};
-const realtimePath = path.join(root, "src/lib/realtime/server.ts");
-require.cache[realtimePath] = {
-  id: realtimePath, filename: realtimePath, loaded: true,
-  exports: { broadcastTaskChange: async (taskId) => calls.broadcasts.push(taskId) },
-};
+stubModule(cleanup, "@vercel/functions", { waitUntil: (promise) => scheduled.push(promise) });
+stubModule(cleanup, "src/lib/realtime/server.ts", {
+  broadcastTaskChange: async (taskId) => calls.broadcasts.push(taskId),
+});
 let task = null;
 let current = row;
 let updateCount = 1;
@@ -55,13 +51,7 @@ const db = {
     findUnique: async () => current,
   },
 };
-const prismaPath = path.join(root, "src/lib/prisma.ts");
-require.cache[prismaPath] = {
-  id: prismaPath,
-  filename: prismaPath,
-  loaded: true,
-  exports: { default: db },
-};
+stubModule(cleanup, "src/lib/prisma.ts", { default: db });
 const jiti = require("jiti")(__filename, {
   interopDefault: true,
   alias: { "@": path.join(root, "src") },

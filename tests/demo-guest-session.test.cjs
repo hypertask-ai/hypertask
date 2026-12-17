@@ -1,8 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { stubModule, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
+const cleanup = { after: (fn) => test.after(fn) };
 const calls = {
   provisionGuest: [],
   provisionGuestBoard: [],
@@ -13,15 +15,9 @@ let currentProject = null;
 let provisionError = null;
 let regenerationError = null;
 
-function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  delete require.cache[filename];
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+function stub(relativePath, exports) {
+  reloadModule(relativePath);
+  stubModule(cleanup, relativePath, exports);
 }
 
 class NextRequest extends Request {
@@ -59,20 +55,14 @@ class NextResponse {
   }
 }
 
-const nextServerPath = require.resolve("next/server");
-require.cache[nextServerPath] = {
-  id: nextServerPath,
-  filename: nextServerPath,
-  loaded: true,
-  exports: { NextRequest, NextResponse },
-};
+stubModule(cleanup, "next/server", { NextRequest, NextResponse });
 
-stubModule("src/lib/flags.ts", { isFeatureEnabled: async () => false });
-stubModule("src/lib/demo/slidingWindow.ts", { consumeDemoWindow: async () => ({ allowed: true, retryAfter: 0 }) });
-stubModule("src/lib/auth/betterAuth.ts", {
+stub("src/lib/flags.ts", { isFeatureEnabled: async () => false });
+stub("src/lib/demo/slidingWindow.ts", { consumeDemoWindow: async () => ({ allowed: true, retryAfter: 0 }) });
+stub("src/lib/auth/betterAuth.ts", {
   auth: { handler: async () => new Response(null, { status: 204 }) },
 });
-stubModule("src/lib/auth/session.ts", {
+stub("src/lib/auth/session.ts", {
   SESSION_COOKIE: "ht_session",
   sessionCookieOptions: (maxAge) => ({
     httpOnly: true,
@@ -84,21 +74,21 @@ stubModule("src/lib/auth/session.ts", {
   signSession: () => "signed-guest-session",
   verifySession: () => currentSession,
 });
-stubModule("src/lib/demo/guest.ts", {
+stub("src/lib/demo/guest.ts", {
   GUEST_SESSION_TTL_SECONDS: 86_400,
   isGuestUser: (user) => user?.uid?.startsWith("guest_") ?? false,
 });
-stubModule("src/lib/auth/getSessionUser.ts", {
+stub("src/lib/auth/getSessionUser.ts", {
   getSessionUser: async () =>
     currentSession ? { userId: currentSession.id, source: "legacy" } : null,
 });
 
 class DemoBoardGenerationUnavailableError extends Error {}
 
-stubModule("src/lib/demo/generateDemoBoard.ts", {
+stub("src/lib/demo/generateDemoBoard.ts", {
   DemoBoardGenerationUnavailableError,
 });
-stubModule("src/lib/demo/provisionGuest.ts", {
+stub("src/lib/demo/provisionGuest.ts", {
   provisionGuest: async (purpose) => {
     calls.provisionGuest.push(purpose);
     if (provisionError) throw provisionError;
@@ -124,7 +114,7 @@ stubModule("src/lib/demo/provisionGuest.ts", {
     };
   },
 });
-stubModule("src/lib/prisma.ts", {
+stub("src/lib/prisma.ts", {
   default: {
     user: { findUnique: async () => currentUser },
     project: { findFirst: async () => currentProject },

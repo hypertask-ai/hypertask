@@ -4,14 +4,15 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const { NextRequest } = require("next/server");
 const { stubFlags } = require("./helpers/flags.cjs");
-
+const { stubModule: registerStub } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
+const cleanup = { after: (fn) => test.after(fn) };
 const originalSessionSecret = process.env.SESSION_SECRET;
 process.env.SESSION_SECRET = "oauth-authorize-consent-test-secret";
 
 function stubModule(filename, exports) {
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  registerStub(cleanup, filename, exports);
 }
 
 let requestCookies = {};

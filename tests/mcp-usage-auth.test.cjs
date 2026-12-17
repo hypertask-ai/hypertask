@@ -3,39 +3,17 @@ const { createHash } = require("node:crypto");
 const path = require("node:path");
 const test = require("node:test");
 const { NextRequest } = require("next/server");
+const { stubModule: registerStub } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
+const cleanup = { after: (fn) => test.after(fn) };
 const regularBearerToken = ["regular", "bearer", "fixture"].join("-");
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  registerStub(cleanup, relativePath, exports);
 }
 
 const authPath = "src/lib/mcp/auth.ts";
-const stubbedPaths = [
-  authPath,
-  "src/lib/telemetry/activationOccurrences.ts",
-  "src/lib/prisma.ts",
-  "src/lib/auth/betterAuth.ts",
-  "src/lib/redis.ts",
-  "src/lib/apiKeys.ts",
-  "src/lib/auth/getSessionUser.ts",
-  "src/lib/flags.ts",
-  "src/lib/mcp/managementKeyTeamScope.ts",
-  "src/utils/controllers/logs/createLog.ts",
-];
-const originalModules = new Map(
-  stubbedPaths.map((relativePath) => {
-    const filename = path.join(root, relativePath);
-    return [filename, require.cache[filename]];
-  }),
-);
 
 const permissionsByToken = new Map();
 const rateLimitKeys = [];
@@ -137,33 +115,18 @@ const jiti = require("jiti")(
   },
 );
 
-const restoreModules = () => {
-  for (const [filename, original] of originalModules) {
-    if (original) {
-      require.cache[filename] = original;
-    } else {
-      delete require.cache[filename];
-    }
-  }
-};
-
 let checkMcpRateLimit;
 let extractBearerToken;
 let isManagementKeyToken;
 let validateMcpAuth;
 let validateUsageReadAuth;
-try {
-  ({
-    checkMcpRateLimit,
-    extractBearerToken,
-    isManagementKeyToken,
-    validateMcpAuth,
-    validateUsageReadAuth,
-  } = jiti(path.join(root, authPath)));
-} catch (error) {
-  restoreModules();
-  throw error;
-}
+({
+  checkMcpRateLimit,
+  extractBearerToken,
+  isManagementKeyToken,
+  validateMcpAuth,
+  validateUsageReadAuth,
+} = jiti(path.join(root, authPath)));
 
 function request(token = "htmk_test", userAgent) {
   return new NextRequest("https://app.hypertask.ai/api/mcp/usage", {
@@ -173,8 +136,6 @@ function request(token = "htmk_test", userAgent) {
     },
   });
 }
-
-test.after(restoreModules);
 
 test.beforeEach(() => {
   permissionsByToken.clear();

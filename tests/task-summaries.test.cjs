@@ -1,27 +1,17 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { stubModule: registerStub } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
+const cleanup = { after: (fn) => test.after(fn) };
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  registerStub(cleanup, relativePath, exports);
 }
 
 function stubPackage(name, exports) {
-  const filename = require.resolve(name, { paths: [root] });
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  registerStub(cleanup, name, exports);
 }
 
 function loadTaskSummaries() {
