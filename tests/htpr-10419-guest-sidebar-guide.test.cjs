@@ -4,14 +4,14 @@ const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
 const { loadModule } = require("./helpers/loadModule.cjs");
-const flagKey = "htpr-10419-guest-sidebar-guide";
-const flagModule = { HTPR_10419_GUEST_SIDEBAR_GUIDE_FLAG: flagKey };
+const flagKey = "htpr-10417-sidebar-onboarding";
+const flagModule = { HTPR_10417_SIDEBAR_ONBOARDING_FLAG: flagKey };
 const seedTitles = ["Press Ctrl+K: every action is one keystroke away", "Ask the AI to build this board for you", "Hypertask CLI", "Hypertask MCP"];
 const seedBoard = { tasks: seedTitles.map((title) => ({ title })) };
 
 test("the flag is a feature that starts at Owner + QA", () => {
-  const { default: flag, HTPR_10419_GUEST_SIDEBAR_GUIDE_FLAG: exported } = loadModule("src/lib/flags/definitions/htpr-10419-guest-sidebar-guide.ts");
-  assert.deepEqual([exported, flag.key, flag.kind, flag.defaultMode, flag.shippedOn, flag.releaseRisk.risk], [flagKey, flagKey, "feature", "OWNER_AND_QA", "2026-12-17", "new"]);
+  const { default: flag, HTPR_10417_SIDEBAR_ONBOARDING_FLAG: exported } = loadModule("src/lib/flags/definitions/htpr-10417-sidebar-onboarding.ts");
+  assert.deepEqual([exported, flag.key, flag.kind, flag.defaultMode, flag.shippedOn, flag.releaseRisk.risk], [flagKey, flagKey, "feature", "OWNER_AND_QA", "2026-12-16", "new"]);
 });
 
 test("board progress is false on the untouched seed board and true once the visitor adds cards or sends a starter", () => {
@@ -54,9 +54,8 @@ function loadWelcome({ flagOn, pathname = "/project", guest = true, boardBuild =
     "@/lib/demo/isGuestClient": { isGuestCookieUser: () => guest }, "@/lib/demo/guestBoardBuild": { isGuestBoardBuild: () => boardBuild },
     "./GuestBoardSpotlight": { GuestBoardSpotlight: () => React.createElement("i", { "data-spotlight": "" }) }, "@/utils/generateTime": { default: () => "now" },
     "./taskSummaryAction": { taskSummaryActionFor: () => null },
-    "@/lib/flags/definitions/htpr-10417-sidebar-onboarding": { HTPR_10417_SIDEBAR_ONBOARDING_FLAG: "htpr-10417-sidebar-onboarding" },
+    "@/lib/flags/definitions/htpr-10417-sidebar-onboarding": flagModule,
     "./OnboardingSidebarGuide": { OnboardingSidebarGuide: () => null },
-    "@/lib/flags/definitions/htpr-10419-guest-sidebar-guide": flagModule,
     "./GuestOnboardingSidebarGuide": { GuestOnboardingSidebarGuide: ({ project, fallback }) => React.createElement("section", { "data-guest-guide": project.id }, fallback) },
   });
   return WelcomeScreen;

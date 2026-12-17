@@ -24,7 +24,6 @@ function load(file, mocks) {
     if (name === "@/lib/flags/definitions/htpr-8043-answer-buttons") return { HTPR_8043_ANSWER_BUTTONS_FLAG: "htpr-8043-answer-buttons" };
     if (name === "@/lib/flags/definitions/htpr-10417-sidebar-onboarding") return { HTPR_10417_SIDEBAR_ONBOARDING_FLAG: "htpr-10417-sidebar-onboarding" };
     if (name === "./OnboardingSidebarGuide") return { OnboardingSidebarGuide: () => null };
-    if (name === "@/lib/flags/definitions/htpr-10419-guest-sidebar-guide") return { HTPR_10419_GUEST_SIDEBAR_GUIDE_FLAG: "htpr-10419-guest-sidebar-guide" };
     if (name === "./GuestOnboardingSidebarGuide") return { GuestOnboardingSidebarGuide: () => null };
     if (name === "@/lib/ai/questionAnswerChoices") return { extractQuestionAnswerChoices: () => [] };
     if (name === "@/lib/contexts/mobileContext") return { MobileViewContext: React.createContext(false) };
