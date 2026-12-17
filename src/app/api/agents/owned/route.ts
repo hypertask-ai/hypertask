@@ -76,7 +76,6 @@ export async function GET(request: NextRequest) {
     ),
   );
   const queryOwnedAgents = () => prisma.agent.findMany({
-    relationLoadStrategy: "join",
     where: { userId },
     orderBy: { createdAt: "desc" },
     take: MAX_AGENTS,

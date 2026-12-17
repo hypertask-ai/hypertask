@@ -34,12 +34,10 @@ export async function POST(request: NextRequest) {
 
 async function setCustomFieldValue(request: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const userCookie = cookieStore.get("nookies_user");
     const currentUser = await loadCurrentUser(request.headers, true).catch(() => null);
     const { isValid, user } = currentUser
       ? { isValid: true, user: currentUser.user }
-      : isValidUser(userCookie?.value);
+      : isValidUser((await cookies()).get("nookies_user")?.value);
 
     if (!isValid || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -79,10 +77,7 @@ async function setCustomFieldValue(request: NextRequest) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const customField = await getCustomFieldForProjectById(
-      task.projectId,
-      fieldId
-    );
+    const customField = await getCustomFieldForProjectById(task.projectId, fieldId);
     if (!customField) {
       return NextResponse.json(
         { error: "Custom field not found on the task's project" },

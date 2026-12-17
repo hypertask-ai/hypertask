@@ -77,7 +77,7 @@ test("ensureDefaultAgentsOnAccessibleTeams dedupes teams and joins agent members
   });
   assert.equal(await ensureDefaultAgentsOnAccessibleTeams(7, db), 0);
   assert.deepEqual(calls.find(([name]) => name === "project")[1].distinct, ["teamId"]);
-  assert.equal(calls.find(([name]) => name === "agent")[1].relationLoadStrategy, "join");
+  assert.equal(Object.hasOwn(calls.find(([name]) => name === "agent")[1], "relationLoadStrategy"), false);
 });
 
 test("owned route re-fetches agents after seeding", async () => {
