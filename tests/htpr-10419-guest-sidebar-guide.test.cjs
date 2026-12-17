@@ -42,6 +42,33 @@ test("guide shows three labelled choices and the save prompt only after board pr
   assert.ok(progressed.includes('aria-label="Save board free"'));
 });
 
+test("the save prompt still shows after choosing to explore the sample board", async () => {
+  const dom = new JSDOM('<div id="root"></div>');
+  const keys = ["window", "document", "IS_REACT_ACT_ENVIRONMENT"];
+  const previous = new Map(keys.map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]));
+  for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true })) Object.defineProperty(global, key, { configurable: true, writable: true, value });
+  const { createRoot } = require("react-dom/client");
+  try {
+    const { GuestOnboardingSidebarGuide } = loadModule("src/components/AI_CHAT/GuestOnboardingSidebarGuide.tsx", {
+      "@/lib/state": { useSetRecoilState: () => () => {} },
+      "@/store": { showGuestLoginAtom: "showGuestLogin" },
+    });
+    const fallback = React.createElement("p", { id: "fallback" }, "Demo chips");
+    const render = (project) => React.createElement(GuestOnboardingSidebarGuide, { project, onSend: async () => true, fallback });
+    const root = createRoot(dom.window.document.getElementById("root"));
+    await React.act(async () => root.render(render(seedBoard)));
+    await React.act(async () => dom.window.document.querySelector('[aria-label="Just explore the sample board"]').click());
+    assert.ok(dom.window.document.getElementById("fallback"));
+    assert.equal(dom.window.document.querySelector('[aria-label="Save board free"]'), null);
+    await React.act(async () => root.render(render({ tasks: [...seedBoard.tasks, { title: "Ship the pricing page" }] })));
+    assert.ok(dom.window.document.getElementById("fallback"));
+    assert.ok(dom.window.document.querySelector('[aria-label="Save board free"]'));
+    await React.act(async () => root.unmount());
+  } finally {
+    for (const [key, descriptor] of previous) descriptor ? Object.defineProperty(global, key, descriptor) : delete global[key];
+  }
+});
+
 function loadWelcome({ flagOn, pathname = "/project", guest = true, boardBuild = false }) {
   const { WelcomeScreen } = loadModule("src/components/AI_CHAT/WelcomeScreen.tsx", {
     "@/hooks/useFlag": { useFlag: (key) => key === flagKey && flagOn },

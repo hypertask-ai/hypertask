@@ -41,7 +41,22 @@ export function GuestOnboardingSidebarGuide({ project, onSend, fallback }: Props
     return () => clearTimeout(timer);
   }, [copied]);
 
-  if (step === "explore") return <>{fallback}</>;
+  const saveBar = hasGuestBoardProgress(project, starterSent) && (
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-[4px] border-thin border-border-light-gray-thin bg-kanban-active-cardbg p-2">
+      <p className="min-w-0 text-meta text-white-black">Your board is ready. Save it free to keep every card.</p>
+      <button type="button" aria-label="Save board free" className="min-h-8 rounded-[4px] px-2 text-meta text-white-black hover:bg-hover-active" onClick={() => setShowGuestLogin(true)}>
+        Save board free
+      </button>
+    </div>
+  );
+
+  if (step === "explore")
+    return (
+      <div className="flex h-full min-w-0 flex-grow flex-col text-white-black">
+        <div className="min-h-0 flex-grow">{fallback}</div>
+        {saveBar && <div className="px-3 pb-2">{saveBar}</div>}
+      </div>
+    );
 
   const sendStarter = async (prompt: string) => {
     if (sendingRef.current) return;
@@ -72,14 +87,7 @@ export function GuestOnboardingSidebarGuide({ project, onSend, fallback }: Props
 
   return (
     <div className="flex h-full min-w-0 flex-grow flex-col justify-end gap-2 overflow-y-auto px-3 pb-2 text-white-black">
-      {hasGuestBoardProgress(project, starterSent) && (
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-[4px] border-thin border-border-light-gray-thin bg-kanban-active-cardbg p-2">
-          <p className="min-w-0 text-meta text-white-black">Your board is ready. Save it free to keep every card.</p>
-          <button type="button" aria-label="Save board free" className="min-h-8 rounded-[4px] px-2 text-meta text-white-black hover:bg-hover-active" onClick={() => setShowGuestLogin(true)}>
-            Save board free
-          </button>
-        </div>
-      )}
+      {saveBar}
       {step === "choose" && (
         <>
           <p className="px-2 text-content">Try your board live. What do you want to build?</p>
