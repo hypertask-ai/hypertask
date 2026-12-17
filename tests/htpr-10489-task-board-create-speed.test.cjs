@@ -140,45 +140,6 @@ function taskHarness({ index, countValue = 1, overlapSection = false } = {}) {
   return { create, events, countCalls: () => countCalls };
 }
 
-function projectHarness({ teamExists, boardLimitReached }) {
-  const events = [];
-  const arrive = barrier(2, "team and board limit");
-  let teamCalls = 0;
-  let quotaCalls = 0;
-  const prisma = {
-    user: { findUnique: async () => ({ id: 7, accountId: "acct-1" }) },
-    team: {
-      findFirst: async () => {
-        teamCalls += 1;
-        events.push("team");
-        await arrive();
-        return teamExists ? { googleAccountId: "acct-1" } : null;
-      },
-    },
-  };
-  const create = loadModule("src/utils/controllers/projects/create.ts", {
-    "@/lib/telemetry/savedWork": { enqueueBoardCreated: async () => "key", processAnalyticsIntentSoon: () => undefined },
-    "@prisma/client": { LogType: { Board: "Board" }, Prisma: {}, Status: { Normal: "Normal" } },
-    "../logs/createLog": { default: () => undefined },
-    "@/models/model": {},
-    "@/lib/prisma": { default: prisma },
-    "@/lib/planLimits": { assertBoardRoom: async () => undefined, isPlanLimitReachedError: () => false, planLimitResponse: () => ({ status: 400, body: {} }) },
-    "@/lib/projectPrefix": { normalizeProjectPrefix: (value) => value, suggestProjectPrefix: () => "BRD" },
-    "@/utils/helperFunctions/Views/ViewsHelperFunctions": { buildDefaultTitle: () => "View" },
-    "@/utils/helperFunctions/Views/FilterHelperFunctions": { defaultFilterSettings: {} },
-    "./boardQuota": {
-      FREE_BOARD_LIMIT_MESSAGE: "Free board limit reached",
-      isBoardLimitReached: async () => {
-        quotaCalls += 1;
-        events.push("quota");
-        await arrive();
-        return boardLimitReached;
-      },
-    },
-  }).default;
-  return { create, events, teamCalls: () => teamCalls, quotaCalls: () => quotaCalls };
-}
-
 test("task create skips count for non-first index and overlaps the post-create wave", async () => {
   const h = taskHarness({ index: 1 });
   const result = await h.create({
@@ -220,20 +181,4 @@ test("task create with index zero overlaps section existence and task count", as
   assert.equal(h.countCalls(), 1);
   assert.ok(h.events.includes("section"));
   assert.ok(h.events.includes("count"));
-});
-
-test("board create overlaps team lookup and quota check while keeping team denial first", async () => {
-  const denied = projectHarness({ teamExists: false, boardLimitReached: true });
-  const deniedResult = await denied.create(7, "Board", "team-1", "acct-1", "BRD");
-  assert.equal(deniedResult.status, 403);
-  assert.deepEqual(deniedResult.json, { message: "You cannot create boards in this team" });
-  assert.equal(denied.teamCalls(), 1);
-  assert.equal(denied.quotaCalls(), 1);
-
-  const quota = projectHarness({ teamExists: true, boardLimitReached: true });
-  const quotaResult = await quota.create(7, "Board", "team-1", "acct-1", "BRD");
-  assert.equal(quotaResult.status, 403);
-  assert.deepEqual(quotaResult.json, { message: "Free board limit reached" });
-  assert.equal(quota.teamCalls(), 1);
-  assert.equal(quota.quotaCalls(), 1);
 });
