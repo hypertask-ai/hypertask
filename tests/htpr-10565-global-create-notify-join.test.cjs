@@ -1,24 +1,6 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
-const root = path.resolve(__dirname, "..");
-
-function compile(relativePath) {
-  return ts.transpileModule(
-    fs.readFileSync(path.join(root, relativePath), "utf8"),
-    { compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } },
-  ).outputText;
-}
-
-function execute(javascript, stubs) {
-  const localRequire = (request) =>
-    Object.prototype.hasOwnProperty.call(stubs, request) ? stubs[request] : require(request);
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", javascript)(mod, mod.exports, localRequire);
-  return mod.exports;
-}
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function gate(expected) {
   let count = 0;
@@ -34,8 +16,8 @@ function gate(expected) {
 test("notification creation joins relation loads on both reminder paths", async () => {
   const createCalls = [];
   const prisma = {};
-  const mod = execute(
-    compile("src/utils/controllers/notifications/creation-service/check-reminder_create-notification.ts"),
+  const mod = loadModule(
+    "src/utils/controllers/notifications/creation-service/check-reminder_create-notification.ts",
     {
       "@/lib/prisma": { __esModule: true, default: prisma },
       "@/utils/controllers/reminders/invokeReminder": { __esModule: true, default: async () => undefined },
@@ -61,7 +43,7 @@ test("notification creation joins relation loads on both reminder paths", async 
 });
 
 test("team membership joins user on insert and promote paths", async () => {
-  const { ensureTeamMembership } = execute(compile("src/lib/teamMembership.ts"), {
+  const { ensureTeamMembership } = loadModule("src/lib/teamMembership.ts", {
     "@/lib/prisma": { __esModule: true, default: { member_Team: {} } },
   });
   const findCalls = [];
@@ -153,7 +135,7 @@ test("global create joins relation loads and overlaps post-create enrichers", as
     },
     "./route": { taskWriteRoute: (options) => async (request, session) => options.operation(request.body, session, request) },
   };
-  const { POST } = execute(compile("src/lib/api/task-writes/create-global.ts"), stubs);
+  const { POST } = loadModule("src/lib/api/task-writes/create-global.ts", stubs);
   const body = {
     title: "Fast create", userId: 6, projectId: 15, ranking: "rank", sectionId: 9,
     tags: [{ id: "label-1" }], assignees: [{ id: 6 }], relationsToAdd: [], urlsToAdd: [],

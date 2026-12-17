@@ -243,15 +243,10 @@ const route = (requestStartedAt: number) => taskWriteRoute({
       const assigneeUserIds: number[] = [];
       const agentAssigneeIds: string[] = [];
       let hasInvalidAssignee = false;
-      const agentAssignees = (assignees as (IUser | IAgent)[]).filter(isAgentAssignee);
-      const agentOwnerIds = await Promise.all(
-        agentAssignees.map((assignee) => getActiveAgentOwnerId(assignee.id)),
-      );
-      let agentOwnerIndex = 0;
       for (const assignee of assignees as (IUser | IAgent)[]) {
         if (isAgentAssignee(assignee)) {
           agentAssigneeIds.push(assignee.id);
-          const agentOwnerId = agentOwnerIds[agentOwnerIndex++];
+          const agentOwnerId = await getActiveAgentOwnerId(assignee.id);
           if (agentOwnerId != null) {
             assigneeUserIds.push(agentOwnerId);
             normalizedAssignees.push({
