@@ -106,12 +106,14 @@ export async function listAgentRoom(roomId: string, now = new Date(), principal?
     prisma.agentRoom.findUnique({
       where: { id: roomId },
       include: { project: { select: { id: true, name: true, title: true } } },
+      relationLoadStrategy: "join",
     }),
     prisma.agentRoomMessage.findMany({
       where: { roomId, ...messageScope },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: AGENT_ROOM_TRANSCRIPT_LIMIT,
       include: roomMessageInclude,
+      relationLoadStrategy: "join",
     }),
     prisma.member.findMany({
       where: {
@@ -131,6 +133,7 @@ export async function listAgentRoom(roomId: string, now = new Date(), principal?
           },
         },
       },
+      relationLoadStrategy: "join",
     }),
     prisma.agentRoomMessage.count({
       where: {
@@ -150,6 +153,7 @@ export async function listAgentRoom(roomId: string, now = new Date(), principal?
         messageId: true,
         agent: { select: { id: true, displayName: true } },
       },
+      relationLoadStrategy: "join",
     }),
   ]);
   if (!room) throw new AgentRoomError("Room not found", 404);
@@ -229,6 +233,7 @@ export async function createHumanAgentRoomMessage(input: {
         createdAt: now,
       },
       include: roomMessageInclude,
+      relationLoadStrategy: "join",
     });
     await tx.agentRoomDelivery.create({
       data: { messageId: message.id, agentId: productBot.agentId },
@@ -276,6 +281,7 @@ export async function createAgentRoomReply(input: {
         authorAgentId: input.agentId,
       },
       include: roomMessageInclude,
+      relationLoadStrategy: "join",
     });
     if (existing) {
       if (input.principal?.teamScope != null && existing.taskId != null && !await tx.task.findFirst({ where: { id: existing.taskId, project: projectContentAccessWhere(input.principal.userId, input.principal.agentId, input.principal.teamScope) }, select: { id: true } })) throw new AgentRoomError("Message not found", 404);
@@ -295,6 +301,7 @@ export async function createAgentRoomReply(input: {
         },
       },
       include: { message: true },
+      relationLoadStrategy: "join",
     });
     if (
       !delivery ||
@@ -361,6 +368,7 @@ export async function createAgentRoomReply(input: {
         createdAt: now,
       },
       include: roomMessageInclude,
+      relationLoadStrategy: "join",
     });
     await tx.agentRoomDelivery.update({
       where: { id: delivery.id },
@@ -398,6 +406,7 @@ export async function createAgentRoomReply(input: {
           agent: { revokedAt: null, archivedAt: null },
         },
         select: { agent: { select: { id: true, displayName: true } } },
+        relationLoadStrategy: "join",
       })
     ).flatMap(({ agent }) => (agent ? [agent] : []));
     const addressed = mentionedRoomAgents(text, boardAgents, input.agentId);
