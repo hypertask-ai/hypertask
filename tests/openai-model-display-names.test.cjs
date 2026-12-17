@@ -13,7 +13,7 @@ const { buildByokTestRequest } = load(path.join(root, "src/app/api/settings/byok
 const models = [
   ["gpt-6-luna", "Luna 6"],
   ["gpt-6.1-terra", "Terra 6.1"],
-  ["gpt-6.1-sol", "Sol 6.1"],
+  ["gpt-6.2-sol", "Sol 6.2"],
 ];
 
 test("every GPT definition keeps its key and displays name before version", () => {
