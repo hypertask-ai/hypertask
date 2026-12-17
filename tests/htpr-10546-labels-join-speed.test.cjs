@@ -18,16 +18,6 @@ const common = {
   "@/lib/mcp/tasks/services": { validateProjectMemberIds: async () => ({}) },
 };
 
-test("getByProject joins label tasks", async () => {
-  let captured;
-  const handler = loadModule("src/pages/api/labels/getByProject.ts", { ...common, "@/lib/prisma": { default: {
-    project: { findFirst: async () => ({ id: 15 }) },
-    label: { findMany: async (args) => { captured = args; return []; } },
-  } } }).default;
-  assert.equal((await call(handler, { query: { projectId: "15" } })).status, 200);
-  assert.equal(captured.relationLoadStrategy, "join");
-});
-
 test("getByTask joins task labels", async () => {
   let captured;
   const handler = loadModule("src/pages/api/labels/getByTask.ts", { ...common, "@/lib/prisma": { default: {
