@@ -14,27 +14,28 @@ export async function openAgentChat({ userId, agentId, sidebarProjectId, actingA
 }) {
   const denied = { ok: false as const, status: 404, error: "Agent not found" };
   if ((sessionId || newSession) && sidebarProjectId === undefined) return denied;
-  if (sidebarProjectId !== undefined && !(await loadSidebarChatAgent(userId, sidebarProjectId, agentId, actingAgentId))) return denied;
-  const agent = await prisma.agent.findFirst({
-    where: {
-      id: agentId,
-      revokedAt: null,
-      ...accessibleAgentWhere(userId),
-      AND: [{ OR: [{ crossTeamHomeTeamId: null }, { userId }] }],
-    },
-    select: { id: true, displayName: true, userId: true, crossTeamHomeTeamId: true },
-  });
-  if (!agent || agent.crossTeamHomeTeamId != null &&
+  const [sidebarAgent, agent] = await Promise.all([
+    sidebarProjectId !== undefined ? loadSidebarChatAgent(userId, sidebarProjectId, agentId, actingAgentId) : Promise.resolve(true),
+    prisma.agent.findFirst({
+      where: {
+        id: agentId,
+        revokedAt: null,
+        ...accessibleAgentWhere(userId),
+        AND: [{ OR: [{ crossTeamHomeTeamId: null }, { userId }] }],
+      },
+      select: { id: true, displayName: true, userId: true, crossTeamHomeTeamId: true },
+    }),
+  ]);
+  if (!sidebarAgent || !agent || agent.crossTeamHomeTeamId != null &&
       (agent.userId !== userId || actingAgentId && actingAgentId !== agent.id)) {
     return denied;
   }
 
-  const agentTeamIds = await getAgentTeamIds([agent.id]);
+  const [agentTeamIds, teamIds] = await Promise.all([
+    getAgentTeamIds([agent.id]),
+    agent.userId !== userId ? userTeamIds(userId) : Promise.resolve([]),
+  ]);
   const teamId = agentTeamIds.get(agent.id) ?? null;
-  const teamIds =
-    agent.userId !== userId
-      ? await userTeamIds(userId)
-      : [];
   const mayOpen =
     agent.userId === userId ||
     (agent.crossTeamHomeTeamId == null &&

@@ -75,15 +75,30 @@ export async function POST(
     if (ctx.teamScope != null && (teamId !== ctx.teamScope.teamId || !ctx.teamScope.accessBinding?.trim())) {
       return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
     }
-    const dbUser = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: {
-        id: true,
-        email: true,
-        displayName: true,
-        accountId: true
-      }
-    })
+    const preconditionReads = [
+      prisma.user.findUnique({
+        where: { id: user.id },
+        select: {
+          id: true,
+          email: true,
+          displayName: true,
+          accountId: true
+        }
+      }),
+      prisma.team.findUnique({
+        where: { id: teamId },
+        select: { id: true, googleAccountId: true }
+      }),
+      prisma.member_Team.findFirst({
+        where: {
+          userId: user.id,
+          teamId,
+          status: 'Accepted'
+        },
+        select: { id: true }
+      })
+    ] as const
+    const [dbUser, team, membership] = await Promise.all(preconditionReads)
 
     if (!dbUser) {
       return NextResponse.json(
@@ -97,11 +112,6 @@ export async function POST(
       )
     }
 
-    const team = await prisma.team.findUnique({
-      where: { id: teamId },
-      select: { id: true, googleAccountId: true }
-    })
-
     if (!team) {
       return NextResponse.json(
         {
@@ -114,15 +124,6 @@ export async function POST(
         { status: 404 }
       )
     }
-
-    const membership = await prisma.member_Team.findFirst({
-      where: {
-        userId: user.id,
-        teamId: team.id,
-        status: 'Accepted'
-      },
-      select: { id: true }
-    })
 
     const ownsTeam =
       dbUser.accountId != null && dbUser.accountId === team.googleAccountId
