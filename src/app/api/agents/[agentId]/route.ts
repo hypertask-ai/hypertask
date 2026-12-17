@@ -22,10 +22,13 @@ import {
   clearAgentRuntimeSnapshot,
   filterRuntimeSnapshotToBoards,
   MAX_RUNTIME_QUEUE_ITEMS,
-  type AgentRuntimeQueueItem,
   readAgentRuntimeSnapshot,
   selectAgentOperationsQueue,
 } from "@/lib/agents/runtimeState";
+import {
+  buildAgentDetailsPayload,
+  buildInferredAgentQueue,
+} from "./agentDetailsHelpers";
 import {
   deleteOwnedAgent,
   type AgentManagementDatabase,
@@ -326,95 +329,34 @@ async function getAgentDetails(
           },
         })
       : [];
-  const inferredQueue: AgentRuntimeQueueItem[] = runtimeIsCurrent
-    ? []
-    : inferredTasks
-        .map((task) => ({
-          ticket: task.ticketNumber ?? `Task ${task.uniqueIndex}`,
-          title: task.title,
-          url: `/detail/project-${task.projectId}/${task.uniqueIndex}`,
-          boardId: task.projectId,
-          boardName: task.project.title ?? task.project.name,
-          section: task.section,
-          state: working?.ticket === task.ticketNumber ? "running" : "pending",
-          reason: "assignment",
-          priority: task.priority?.Priority_Value ?? null,
-          dueAt: task.dueDate?.toISOString() ?? null,
-          startedAt:
-            working?.ticket === task.ticketNumber ? working.since : null,
-        }));
-  const operations = selectAgentOperationsQueue({
-    snapshot: runtimeSnapshot,
-    inferredQueue,
-    health: runtimeHealth,
-    enabled: !agent.revokedAt,
-  });
+  const inferredQueue = buildInferredAgentQueue({ runtimeIsCurrent, inferredTasks, working });
+  const operations = selectAgentOperationsQueue({ snapshot: runtimeSnapshot, inferredQueue, health: runtimeHealth, enabled: !agent.revokedAt });
+  const boardAccess = buildAgentBoardAccess(
+    accessibleBoards.map((project) => ({
+      id: project.id,
+      name: project.title ?? project.name,
+      teamId: project.team?.id ?? null,
+      teamName: project.team?.title ?? null,
+    })),
+    boardIds,
+    agent.crossTeamAccessGranted && agent.crossTeamHomeTeamId
+      ? [agent.crossTeamHomeTeamId]
+      : allMemberships.map(({ project }) => project.teamId),
+  ).map((board) => crossTeamEnabled && !board.member ? {
+    ...board,
+    canChange: eligibleBoardIds.has(board.id),
+    unavailableReason: eligibleBoardIds.has(board.id)
+      ? null
+      : board.unavailableReason ?? "Agent cannot join this board",
+  } : board);
 
-  return NextResponse.json({
-    success: true,
-    agent: {
-      ...agentFields,
-      slug: resolved?.slug ?? agent.id,
-      lastPostedAt: lastPosted._max.createdAt?.toISOString() ?? null,
-      working: working ?? null,
-      hasMcpToken: Boolean(mcpTokenJti),
-      boards: members.map(({ project }) => ({
-        id: project.id,
-        name: project.title ?? project.name,
-        teamId: project.team?.id ?? null,
-        teamName: project.team?.title ?? null,
-      })),
-      boardAccess: buildAgentBoardAccess(
-        accessibleBoards.map((project) => ({
-          id: project.id,
-          name: project.title ?? project.name,
-          teamId: project.team?.id ?? null,
-          teamName: project.team?.title ?? null,
-        })),
-        boardIds,
-        agent.crossTeamAccessGranted && agent.crossTeamHomeTeamId
-          ? [agent.crossTeamHomeTeamId]
-          : allMemberships.map(({ project }) => project.teamId),
-      ).map((board) => crossTeamEnabled && !board.member ? {
-        ...board,
-        canChange: eligibleBoardIds.has(board.id),
-        unavailableReason: eligibleBoardIds.has(board.id)
-          ? null
-          : board.unavailableReason ?? "Agent cannot join this board",
-      } : board),
-      postsToImportant:
-        (permissions as AgentScopes | null)?.postsToImportant !== false,
-      createdAt: agent.createdAt.toISOString(),
-      revokedAt: agent.revokedAt ? agent.revokedAt.toISOString() : null,
-      archivedAt: agent.archivedAt ? agent.archivedAt.toISOString() : null,
-      heartbeatAt: agent.heartbeatAt ? agent.heartbeatAt.toISOString() : null,
-      operations: {
-        source: operations.source,
-        health: runtimeHealth,
-        snapshot: runtimeSnapshot,
-        queue: operations.queue,
-        sourceBreakdown,
-        counts: {
-          sourceTotal,
-          eligiblePool,
-          workerQueue:
-            operations.source === "runtime"
-              ? operations.queue.length
-              : inferredQueue.length,
-          assigned: assignedCount,
-          unowned: unownedCount,
-          specialistOwned: specialistOwnedCount,
-          processedUnowned: processedUnownedCount,
-          directMentions:
-            operations.source === "runtime"
-              ? operations.queue.filter(
-                  (item) => item.reason === "direct_mention",
-                ).length
-              : 0,
-        },
-      },
-    },
+  const details = buildAgentDetailsPayload({
+    agentFields, slug: resolved?.slug ?? agent.id, lastPostedAt: lastPosted._max.createdAt, working,
+    mcpTokenJti, members, boardAccess, permissions, createdAt: agent.createdAt, revokedAt: agent.revokedAt,
+    archivedAt: agent.archivedAt, heartbeatAt: agent.heartbeatAt, operations, runtimeHealth, runtimeSnapshot,
+    sourceBreakdown, inferredQueue, counts: { sourceTotal, eligiblePool, assigned: assignedCount, unowned: unownedCount, specialistOwned: specialistOwnedCount, processedUnowned: processedUnownedCount },
   });
+  return NextResponse.json({ success: true, agent: details });
 }
 
 export async function PATCH(
