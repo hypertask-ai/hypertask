@@ -25,11 +25,11 @@ export function useOpenTaskCommands(task?: CommandDoorTask | null) {
         taskTicketNumber: task.ticketNumber ?? null,
       });
     }
-    const taskOptions = task && {
+    const taskOptions = task ? {
       isApple: false, isArchived: task.status === "Archive", hasNotifications: !!(task._count?.notifications || task.notifications?.length),
       isKanban: true, isMyTasks: true, hasSubtasks: !!task.subTasks?.length, hasParent: task.parentTaskId != null,
       isStarred: !!task.savedContent?.length, timeTrackingEnabled: !!task.project?.timeTrackingEnabled,
-    };
+    } : undefined;
     setShowCommands({
       show: true,
       mode: CommandMode.Command,
