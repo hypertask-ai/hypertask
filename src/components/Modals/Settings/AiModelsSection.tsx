@@ -1,7 +1,7 @@
 "use client";
 
-import axios from "axios";
 import { useEffect, useState } from "react";
+import { postJson } from "@/lib/httpClient";
 import { useQueryClient } from "@tanstack/react-query";
 import { useFlag } from "@/hooks/useFlag";
 import { notifyError } from "@/lib/errors/userError";
@@ -62,7 +62,7 @@ const AiModelsSection = () => {
     setSavingProvider(provider.key);
 
     try {
-      const { data } = await axios.post<{ providers: TeamAiProviderRow[] }>(
+      const data = await postJson<{ providers: TeamAiProviderRow[] }>(
         "/api/teams/aiProviderSettings",
         { teamId, provider: provider.key, enabled },
       );
@@ -81,7 +81,7 @@ const AiModelsSection = () => {
     if (!teamId || !canManage) return;
     setSavingSafeMode(true);
     try {
-      const { data } = await axios.post<{
+      const data = await postJson<{
         gdprSafeMode: boolean;
         providers: TeamAiProviderRow[];
       }>("/api/teams/aiProviderSettings", { teamId, gdprSafeMode: enabled });

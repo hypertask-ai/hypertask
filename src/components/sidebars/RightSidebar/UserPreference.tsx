@@ -1,5 +1,5 @@
-import axios from "axios";
 import { ComponentType, useEffect, useRef, useState } from "react";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { useRecoilState } from "@/lib/state";
 import { useQueryClient } from "@tanstack/react-query";
 import { ToggleSwitch, ToggleSwitchProps } from "./Single section items";
@@ -135,7 +135,7 @@ const UserPreferenceSidebar = ({
     toUpdate: Partial<IUserPreferences>,
   ) => {
     try {
-      const response = await axios.post(userPreferencesRoute, toUpdate);
+      const response = await postJsonWithResponse(userPreferencesRoute, toUpdate);
       if (response.status === 200 && response.data.settings) {
         queryClient.setQueryData(USER_PREFERENCES_QUERY_KEY, (prev) => ({
           ...(prev ?? data),

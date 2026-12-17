@@ -1,6 +1,5 @@
 import BackDropContainer from "../BackDropContainer";
 import { useEffect, useState } from "react";
-import axios from "axios";
 import Link from "next/link";
 import { useRecoilState } from "@/lib/state";
 import { announcementSlideAtom, currentUserAtom } from "@/store";
@@ -17,7 +16,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_9064_LATEST_UPDATES_WEEK_FLAG } from "@/lib/flags/definitions/htpr-9064-latest-updates-week";
 import { digestRunLabel, latestUpdatesDayGroups } from "@/lib/rocketDigest/panel";
-import { getJson } from "@/lib/httpClient";
+import { getJson, postJson } from "@/lib/httpClient";
 
 
 const YOUTUBE_URL = "https://www.youtube.com/@hypertasks";
@@ -123,7 +122,7 @@ export const AnnouncementPosts = ({
             ? previous.map((post) => (post.readAt ? post : { ...post, readAt }))
             : previous
       );
-      await axios.post("/api/users/announcements/getUserAnnouncements", {
+      await postJson("/api/users/announcements/getUserAnnouncements", {
         userId: currentUser.id,
         announcementIds: allPosts.map((a) => a.announcementId),
       });

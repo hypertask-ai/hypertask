@@ -8,7 +8,7 @@ import { X } from "lucide-react";
 import { ModalBody } from "reactstrap";
 import { useRecoilState } from "@/lib/state";
 import { useGetAllFavorites } from "@/hooks/MultiPages/useGetAllFavorites";
-import axios from "axios";
+import { postJson, putJson } from "@/lib/httpClient";
 import { useQueryClient } from "@tanstack/react-query";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { ModalContainerCustom, ModalHeaderComp } from "@/components/Common/CommonModalComponents";
@@ -76,10 +76,10 @@ interface IProps {
                 }
                 console.log("🚀 ~ file: index.tsx:95 ~ setFavorites ~ body:", body)
                 if (existingIndex !== -1) {
-                  await axios.put("/api/favorites/addEditFavorites",body) 
+                  await putJson("/api/favorites/addEditFavorites",body) 
                   
                 } else {
-                  await axios.post("/api/favorites/addEditFavorites",body)
+                  await postJson("/api/favorites/addEditFavorites",body)
                     
                 }
                 queryClient.refetchQueries({queryKey:["getAllFavorites"]});
@@ -219,7 +219,7 @@ const TeamsDropDown = (
                     index:indexKey,
                     projectId:-1
                 }
-                    await axios.put("/api/favorites/addEditFavorites",body) 
+                    await putJson("/api/favorites/addEditFavorites",body) 
                     queryClient.refetchQueries({queryKey:["getAllFavorites"]});
                     setNewFavorite(null, undefined,undefined)
            } 
