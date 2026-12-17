@@ -123,7 +123,7 @@ test("draft publish joins its lookup", async () => {
     task: { projectId: 15, project: { ownerId: 6, members: [] } },
   };
   const prisma = {
-    drafts: { findUnique: async args => { calls.push(args); return draft; } },
+    drafts: { findUnique: async args => { calls.push(args); return draft; }, delete: async () => ({}) },
     task: { findUnique: async () => ({ userId: 6 }) }, user: { findUnique: async () => ({ id: 6, email: "a@b.test", displayName: "User", photoURL: null }) },
   };
   const { POST } = load("src/lib/mcp/operations/drafts/[draft_id]/publish/operation.ts", {
