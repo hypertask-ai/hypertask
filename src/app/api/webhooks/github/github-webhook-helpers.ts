@@ -63,6 +63,142 @@ export function chooseReviewSectionName(
   return riskLevel === "High" ? "Valentin Review" : "AI Review";
 }
 
+export interface GithubPullRequestPayload {
+  action: string;
+  repository: {
+    id: number;
+    full_name: string;
+    private: boolean;
+    fork: boolean;
+  };
+  pull_request: {
+    user: { id: number };
+    id: number;
+    number: number;
+    title: string;
+    body: string | null;
+    html_url: string;
+    author_association: string;
+    merged: boolean;
+    state: string;
+    updated_at: string;
+    head: {
+      ref: string;
+      sha: string;
+    };
+    base: {
+      repo: {
+        id: number;
+        full_name: string;
+      };
+    };
+  };
+}
+
+export interface GithubCheckSuitePayload {
+  action: string;
+  repository: {
+    id: number;
+    full_name: string;
+    private: boolean;
+    fork: boolean;
+  };
+  check_suite: {
+    app: { id: number; name: string };
+    head_sha: string;
+    status: string;
+    conclusion: string | null;
+    updated_at: string;
+    pull_requests: Array<{
+      number: number;
+      base: { repo: { full_name: string } };
+    }>;
+  };
+}
+
+export type WebhookTask = {
+  id: number;
+  projectId: number;
+  userId: number;
+  sectionId: number | null;
+  riskLevel: "Low" | "Medium" | "High" | null;
+};
+
+export const MERGED_PULL_REQUEST_SECTION = "QA" as const;
+export type PullRequestTargetSection =
+  | ReturnType<typeof chooseReviewSectionName>
+  | typeof MERGED_PULL_REQUEST_SECTION
+  | "In Progress"
+  | null;
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+export function repositoryParts(fullName: unknown) {
+  if (typeof fullName !== "string") return null;
+  const [owner, repository, ...extra] = fullName.toLowerCase().split("/");
+  return owner && repository && extra.length === 0
+    ? { owner, repository }
+    : null;
+}
+
+export function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
+export function isValidCheckSuitePayload(rawSuite: unknown): boolean {
+  return (
+    isRecord(rawSuite) &&
+    isRecord(rawSuite.app) &&
+    typeof rawSuite.app.id === "number" &&
+    typeof rawSuite.app.name === "string" &&
+    typeof rawSuite.head_sha === "string" &&
+    typeof rawSuite.status === "string" &&
+    (rawSuite.conclusion === null ||
+      typeof rawSuite.conclusion === "string") &&
+    typeof rawSuite.updated_at === "string" &&
+    Array.isArray(rawSuite.pull_requests) &&
+    rawSuite.pull_requests.every(
+      (pullRequest) =>
+        isRecord(pullRequest) &&
+        Number.isInteger(pullRequest.number) &&
+        isRecord(pullRequest.base) &&
+        isRecord(pullRequest.base.repo) &&
+        typeof pullRequest.base.repo.full_name === "string",
+    )
+  );
+}
+
+export function isValidPullRequestPayload(rawPullRequest: unknown): boolean {
+  return (
+    isRecord(rawPullRequest) &&
+    isRecord(rawPullRequest.user) &&
+    typeof rawPullRequest.user.id === "number" &&
+    Number.isSafeInteger(rawPullRequest.user.id) &&
+    rawPullRequest.user.id > 0 &&
+    Number.isInteger(rawPullRequest.id) &&
+    Number.isInteger(rawPullRequest.number) &&
+    typeof rawPullRequest.title === "string" &&
+    (rawPullRequest.body === null ||
+      typeof rawPullRequest.body === "string") &&
+    typeof rawPullRequest.html_url === "string" &&
+    typeof rawPullRequest.merged === "boolean" &&
+    typeof rawPullRequest.state === "string" &&
+    typeof rawPullRequest.updated_at === "string" &&
+    isRecord(rawPullRequest.head) &&
+    typeof rawPullRequest.head.ref === "string" &&
+    typeof rawPullRequest.head.sha === "string" &&
+    isRecord(rawPullRequest.base) &&
+    isRecord(rawPullRequest.base.repo) &&
+    Number.isInteger(rawPullRequest.base.repo.id) &&
+    typeof rawPullRequest.base.repo.full_name === "string"
+  );
+}
+
 const REVIEW_SECTION_NAMES = ["AI Review", "Valentin Review"] as const;
 
 export function closedUnmergedSectionName(input: {
