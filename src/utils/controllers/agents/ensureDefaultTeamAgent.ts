@@ -171,6 +171,7 @@ export async function ensureDefaultAgentsOnAccessibleTeams(
 ): Promise<number> {
   const [boards, extraTeams, coveredAgents] = await Promise.all([
     database.project.findMany({
+      distinct: ["teamId"],
       where: {
         teamId: { not: null },
         ...acceptedHumanBoardWhere(userId),
@@ -183,6 +184,7 @@ export async function ensureDefaultAgentsOnAccessibleTeams(
     }),
     typeof database.agent.findMany === "function"
       ? database.agent.findMany({
+          relationLoadStrategy: "join",
           where: {
             userId,
             revokedAt: null,

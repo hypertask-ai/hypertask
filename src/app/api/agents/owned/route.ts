@@ -5,6 +5,7 @@ import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import type { AgentScopes } from "@/lib/mcp/agents/scopes";
 import { workingOnByAgent } from "@/lib/agents/working";
 import { ownedAgentSlugs } from "@/lib/agents/ownedSlugs";
+import { assignAgentSlugs } from "@/lib/agents/slug";
 import { maskAgentProviderKey } from "@/lib/agents/maskAgentProviderKey";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import {
@@ -29,24 +30,20 @@ const startQuery = <T,>(query: PromiseLike<T>): Promise<T> => {
 
 export const runtime = "nodejs";
 
-async function unreadChatCounts(userId: number): Promise<Map<string, number>> {
-  const rows = await prisma.$queryRaw<{ agentId: string; unread: bigint }[]>`
-    SELECT s."agentId" AS "agentId", COUNT(m.id) AS unread
-    FROM "ChatSessionParticipant" p
-    JOIN "ChatSession" s ON s.id = p."sessionId"
-    JOIN "ChatMessage" m ON m."sessionId" = s.id
-    WHERE p."userId" = ${userId}
-      AND s."agentId" IS NOT NULL
-      AND m."createdAt" > COALESCE(p."lastReadAt", p."joinedAt")
-      AND (m."authorUserId" IS NULL OR m."authorUserId" <> ${userId})
-    GROUP BY s."agentId"
-  `;
-  return new Map(rows.map((row) => [row.agentId, Number(row.unread)]));
-}
-
-async function lastChatMessageAtByAgent(userId: number): Promise<Map<string, Date>> {
-  const rows = await prisma.$queryRaw<{ agentId: string; lastMessageAt: Date }[]>`
-    SELECT s."agentId" AS "agentId", MAX(m."createdAt") AS "lastMessageAt"
+async function chatSummaryByAgent(userId: number): Promise<{
+  unreadByAgent: Map<string, number>;
+  lastChatMessageByAgent: Map<string, Date>;
+}> {
+  const rows = await prisma.$queryRaw<
+    { agentId: string; unread: bigint; lastMessageAt: Date }[]
+  >`
+    SELECT
+      s."agentId" AS "agentId",
+      COUNT(m.id) FILTER (
+        WHERE m."createdAt" > COALESCE(p."lastReadAt", p."joinedAt")
+          AND (m."authorUserId" IS NULL OR m."authorUserId" <> ${userId})
+      ) AS unread,
+      MAX(m."createdAt") AS "lastMessageAt"
     FROM "ChatSessionParticipant" p
     JOIN "ChatSession" s ON s.id = p."sessionId"
     JOIN "ChatMessage" m ON m."sessionId" = s.id
@@ -54,7 +51,13 @@ async function lastChatMessageAtByAgent(userId: number): Promise<Map<string, Dat
       AND s."agentId" IS NOT NULL
     GROUP BY s."agentId"
   `;
-  return new Map(rows.map((row) => [row.agentId, row.lastMessageAt]));
+  const unreadByAgent = new Map<string, number>();
+  const lastChatMessageByAgent = new Map<string, Date>();
+  for (const row of rows) {
+    unreadByAgent.set(row.agentId, Number(row.unread));
+    lastChatMessageByAgent.set(row.agentId, row.lastMessageAt);
+  }
+  return { unreadByAgent, lastChatMessageByAgent };
 }
 
 export async function GET(request: NextRequest) {
@@ -65,14 +68,15 @@ export async function GET(request: NextRequest) {
       { status: 401 },
     );
   }
-  const unreadByAgentPromise = startQuery(unreadChatCounts(userId));
-  const lastChatMessageByAgentPromise = startQuery(lastChatMessageAtByAgent(userId));
+  const chatSummaryPromise = startQuery(chatSummaryByAgent(userId));
   const haiku55EnabledPromise = startQuery(haiku55ModelEnabled(userId));
-  if (await isOwnerOrQaUserId(userId)) {
-    await ensureDefaultAgentsOnAccessibleTeams(userId, prisma);
-  }
-  const slugsPromise = startQuery(ownedAgentSlugs(userId));
-  const agents = await prisma.agent.findMany({
+  const seedPromise = startQuery(
+    isOwnerOrQaUserId(userId).then((eligible) =>
+      eligible ? ensureDefaultAgentsOnAccessibleTeams(userId, prisma) : 0,
+    ),
+  );
+  const queryOwnedAgents = () => prisma.agent.findMany({
+    relationLoadStrategy: "join",
     where: { userId },
     orderBy: { createdAt: "desc" },
     take: MAX_AGENTS,
@@ -112,6 +116,16 @@ export async function GET(request: NextRequest) {
       },
     },
   });
+  const initialAgentsPromise = startQuery(queryOwnedAgents());
+  const [seededCount, initialAgents] = await Promise.all([
+    seedPromise,
+    initialAgentsPromise,
+  ]);
+  const agents = seededCount > 0 ? await queryOwnedAgents() : initialAgents;
+  const slugsPromise =
+    agents.length < MAX_AGENTS
+      ? Promise.resolve(assignAgentSlugs(agents))
+      : startQuery(ownedAgentSlugs(userId));
 
   const agentIds = agents.map((agent) => agent.id);
   const nativeIds = agents
@@ -152,18 +166,17 @@ export async function GET(request: NextRequest) {
   const [
     slugs,
     workingByAgent,
-    unreadByAgent,
-    lastChatMessageByAgent,
+    chatSummary,
     notices,
     haiku55Enabled,
   ] = await Promise.all([
     slugsPromise,
     workingByAgentPromise,
-    unreadByAgentPromise,
-    lastChatMessageByAgentPromise,
+    chatSummaryPromise,
     noticesPromise,
     haiku55EnabledPromise,
   ]);
+  const { unreadByAgent, lastChatMessageByAgent } = chatSummary;
 
   const outOfTokensByAgent = new Set<string>();
   if (period) {

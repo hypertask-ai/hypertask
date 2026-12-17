@@ -53,9 +53,7 @@ function ownedRoute(userId) {
     comment: { groupBy: async () => [] },
     $queryRaw: async (strings, ...values) => {
       queries.push({ sql: strings.join("?"), values });
-      return strings.join("").includes('MAX(m."createdAt")')
-        ? [{ agentId: "chat", lastMessageAt: new Date("2026-10-28T12:00:00Z") }]
-        : [{ agentId: "chat", unread: 2n }];
+      return [{ agentId: "chat", unread: 2n, lastMessageAt: new Date("2026-10-28T12:00:00Z") }];
     },
   };
   const route = load("src/app/api/agents/owned/route.ts", {
@@ -85,11 +83,12 @@ test("owned GET always returns participant-scoped last chat timestamps and unrea
   assert.deepEqual(data.agents.map(({ id, lastChatMessageAt, unreadCount }) => ({ id, lastChatMessageAt, unreadCount })), [
     { id: "chat", lastChatMessageAt: "2026-10-28T12:00:00.000Z", unreadCount: 2 },
   ]);
-  assert.equal(queries.length, 2);
-  for (const query of queries) {
-    assert.match(query.sql, /WHERE p\."userId" = \?/);
-    assert.deepEqual(query.values, query.sql.includes('MAX(m."createdAt")') ? [2343] : [2343, 2343]);
-  }
+  assert.equal(queries.length, 1);
+  const [query] = queries;
+  assert.match(query.sql, /WHERE p\."userId" = \?/);
+  assert.match(query.sql, /FILTER/);
+  assert.match(query.sql, /MAX\(m\."createdAt"\)/);
+  assert.deepEqual(query.values, [2343, 2343]);
 });
 
 test("owned GET still refuses anonymous requests before querying chat data", async () => {
