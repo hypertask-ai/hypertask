@@ -4,11 +4,11 @@ const path = require("node:path");
 const { createHash } = require("node:crypto");
 const ai = require("ai");
 const { MockLanguageModelV4 } = require("ai/test");
+const { stubModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true, fsCache: false });
 const stub = (file, exports) => {
-  const filename = path.join(root, file);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubModule({ after() {} }, file, exports);
 };
 let redis, flag, guest, flagCalls, modelCalls, logs, provisionCalls, gatewayKeys;
 let monthSpend, daySpend, demoSpend, redisFailure, aggregateCalls, reports;
@@ -42,11 +42,10 @@ const model = new MockLanguageModelV4({
     } }) };
   },
 });
-const aiPath = require.resolve("ai");
-require.cache[aiPath].exports = { ...ai, createGateway: ({ apiKey }) => {
+stubModule({ after() {} }, "ai", { ...ai, createGateway: ({ apiKey }) => {
   gatewayKeys.push(apiKey);
   return () => model;
-} };
+} });
 class NextRequest extends Request {
   constructor(url, init) {
     super(url, init);
@@ -61,8 +60,7 @@ class NextResponse {
     return response;
   }
 }
-const next = require.resolve("next/server");
-require.cache[next] = { id: next, filename: next, loaded: true, exports: { NextRequest, NextResponse } };
+stubModule({ after() {} }, "next/server", { NextRequest, NextResponse });
 stub("src/lib/flags.ts", { isFeatureEnabled: async (key, userId) => {
   if (key !== "htpr-7324-plan-ai-caps") return false;
   flagCalls.push(userId);

@@ -4,19 +4,14 @@ const crypto = require('node:crypto')
 const path = require('node:path')
 const { NextRequest } = require('next/server')
 const { stubFlags } = require('./helpers/flags.cjs')
+const { stubModule: stubCached } = require('./helpers/loadModule.cjs')
 
 const root = path.resolve(__dirname, '..')
 process.env.JWT_SECRET = 'oauth-code-race-test-secret-32-characters'
 process.env.JWT_ISSUER = 'hypertask'
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath)
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  }
+  stubCached({ after() {} }, relativePath, exports)
 }
 
 const verifier = 'oauth-race-code-verifier-with-sufficient-length'

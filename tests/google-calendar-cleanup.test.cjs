@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const { createJiti } = require("jiti");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 let connection;
@@ -29,8 +30,7 @@ let insertedEvents;
 let updatedEvents;
 
 function stub(file, exports) {
-  const filename = path.join(root, file);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubModule({ after() {} }, file, exports);
 }
 
 const googleCalendarConnection = {

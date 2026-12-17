@@ -5,11 +5,11 @@ const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const { NextRequest, NextResponse } = require("next/server");
 const { createJiti } = require("jiti");
+const { stubModule: stubCached } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubCached({ after() {} }, relativePath, exports);
 }
 const loadDefinitions = createJiti(__filename, { interopDefault: true });
 const definitions = [...loadDefinitions(path.join(root, "src/lib/flags/definitions.ts")).FEATURE_FLAG_DEFINITIONS];

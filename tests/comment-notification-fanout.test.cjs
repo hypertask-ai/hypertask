@@ -1,17 +1,17 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 let entryId = 0;
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubCached({ after() {} }, relativePath, exports);
 }
 
 function resetModule(relativePath) {
-  delete require.cache[path.join(root, relativePath)];
+  reloadModule(relativePath);
 }
 
 function matchesId(filter, value) {
