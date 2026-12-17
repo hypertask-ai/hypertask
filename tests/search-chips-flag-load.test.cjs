@@ -4,6 +4,7 @@ const { test } = require('node:test')
 const React = require('react')
 const { JSDOM } = require('jsdom')
 const { createJiti } = require('jiti')
+const { stubModule } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
 
 test('URL searches preserve operators and chip keyboard ownership', async (t) => {
@@ -19,12 +20,6 @@ test('URL searches preserve operators and chip keyboard ownership', async (t) =>
   global.IS_REACT_ACT_ENVIRONMENT = true
   dom.window.HTMLElement.prototype.attachEvent = () => {}
   dom.window.HTMLElement.prototype.detachEvent = () => {}
-  const stubs = []
-  const stub = (file, exports) => {
-    const filename = path.join(root, file)
-    stubs.push([filename, require.cache[filename]])
-    require.cache[filename] = { id: filename, filename, loaded: true, exports }
-  }
   let resultMode = false
   let pickerOpen = false
   let searchState
@@ -32,34 +27,28 @@ test('URL searches preserve operators and chip keyboard ownership', async (t) =>
   let backs = 0
   let reactRoot
   try {
-    stub('src/lib/configs/search.config.ts', { searchConfig: { responseMessages: { default: '', fail: 'No results', error: 'Error' }, elementIds: { input: { id: 'search-input' }, history: { id: 'search-history' } }, handleKeyDown: { classNamesToReturnFrom: [] } } })
-    stub('src/hooks/useFlag.tsx', { useFlagReady: () => true, useFlag: () => false })
-    stub('src/lib/contexts/deviceContext.tsx', { useDeviceContext: () => false })
+    stubModule(t, 'src/lib/configs/search.config.ts', { searchConfig: { responseMessages: { default: '', fail: 'No results', error: 'Error' }, elementIds: { input: { id: 'search-input' }, history: { id: 'search-history' } }, handleKeyDown: { classNamesToReturnFrom: [] } } })
+    stubModule(t, 'src/hooks/useFlag.tsx', { useFlagReady: () => true, useFlag: () => false })
+    stubModule(t, 'src/lib/contexts/deviceContext.tsx', { useDeviceContext: () => false })
     const allProjects = [{ id: 7, title: 'Visible' }]
-    stub('src/hooks/MultiPages/useGetAllProjectsMinimal.ts', { useGetAllProjectsMinimal: () => ({ data: allProjects }) })
-    stub('src/hooks/RecoilRoot/useHypertasksRecoilStates.ts', { default: () => ({ toggleShowCommands: () => {} }) })
-    stub('src/lib/state.tsx', { useRecoilState: () => [{ show: false }, () => {}] })
-    stub('src/store/index.ts', { inViewObjectAtom: {}, SearchTaskIndexAtom: {}, showCommandsAtom: {}, tasksPlayListAtom: {} })
-    stub('src/hooks/Search/useSearchCache.ts', { useGetSearchCache: () => ({ data: { history: [] } }) })
-    stub('src/lib/constants/index.ts', { default: { multipleKeys: {}, gThenKeyDelay: 500 } })
-    stub('src/lib/constants/APIRouteConstants.ts', { searchDocumentsRoute: '/api/search/document' })
-    stub('src/lib/constants/keyboard-handler.ts', { KeyCodes: { ARROW_DOWN: 40, ARROW_UP: 38, ESCAPE: 27 } })
-    const axiosPath = require.resolve('axios')
-    stubs.push([axiosPath, require.cache[axiosPath]])
+    stubModule(t, 'src/hooks/MultiPages/useGetAllProjectsMinimal.ts', { useGetAllProjectsMinimal: () => ({ data: allProjects }) })
+    stubModule(t, 'src/hooks/RecoilRoot/useHypertasksRecoilStates.ts', { default: () => ({ toggleShowCommands: () => {} }) })
+    stubModule(t, 'src/lib/state.tsx', { useRecoilState: () => [{ show: false }, () => {}] })
+    stubModule(t, 'src/store/index.ts', { inViewObjectAtom: {}, SearchTaskIndexAtom: {}, showCommandsAtom: {}, tasksPlayListAtom: {} })
+    stubModule(t, 'src/hooks/Search/useSearchCache.ts', { useGetSearchCache: () => ({ data: { history: [] } }) })
+    stubModule(t, 'src/lib/constants/index.ts', { default: { multipleKeys: {}, gThenKeyDelay: 500 } })
+    stubModule(t, 'src/lib/constants/APIRouteConstants.ts', { searchDocumentsRoute: '/api/search/document' })
+    stubModule(t, 'src/lib/constants/keyboard-handler.ts', { KeyCodes: { ARROW_DOWN: 40, ARROW_UP: 38, ESCAPE: 27 } })
     const post = async (_url, body) => {
       posts.push(body)
       return resultMode ? { status: 200, data: { processedData: { All: [
         { taskId: 1, projectId: 7, taskTitle: 'One' }, { taskId: 2, projectId: 7, taskTitle: 'Two' },
       ] }, tabs: ['All'] } } : { status: 204 }
     }
-    require.cache[axiosPath] = { id: axiosPath, filename: axiosPath, loaded: true, exports: { default: { post }, post } }
-    stub('src/lib/httpClient.ts', { postJsonWithResponse: post })
-    const navigationPath = require.resolve('next/navigation')
-    stubs.push([navigationPath, require.cache[navigationPath]])
-    require.cache[navigationPath] = { id: navigationPath, filename: navigationPath, loaded: true, exports: { useRouter: () => ({ replace() {}, push() {}, back() { backs++ } }) } }
-    const queryPath = require.resolve('@tanstack/react-query')
-    stubs.push([queryPath, require.cache[queryPath]])
-    require.cache[queryPath] = { id: queryPath, filename: queryPath, loaded: true, exports: { useQueryClient: () => ({ invalidateQueries() {}, setQueryData() {} }) } }
+    stubModule(t, 'axios', { default: { post }, post })
+    stubModule(t, 'src/lib/httpClient.ts', { postJsonWithResponse: post })
+    stubModule(t, 'next/navigation', { useRouter: () => ({ replace() {}, push() {}, back() { backs++ } }) })
+    stubModule(t, '@tanstack/react-query', { useQueryClient: () => ({ invalidateQueries() {}, setQueryData() {} }) })
     const { useSearch } = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true })(path.join(root, 'src/hooks/Search/useSearch.ts'))
     const Search = ({ term }) => {
       searchState = useSearch(term)
@@ -101,10 +90,6 @@ test('URL searches preserve operators and chip keyboard ownership', async (t) =>
     })
   } finally {
     if (reactRoot) await React.act(async () => { reactRoot.unmount() })
-    for (const [filename, prior] of stubs.reverse()) {
-      if (prior === undefined) delete require.cache[filename]
-      else require.cache[filename] = prior
-    }
     for (const [name, descriptor] of previous) {
       if (descriptor) Object.defineProperty(global, name, descriptor)
       else delete global[name]

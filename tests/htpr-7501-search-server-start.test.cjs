@@ -3,26 +3,20 @@ const assert = require('node:assert/strict')
 const path = require('node:path')
 const { test } = require('node:test')
 const { createJiti } = require('jiti')
+const { stubModule } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
 
-async function withModules(stubs, run) {
-  const cached = new Map(Object.entries(require.cache))
-  const stub = (filename, exports) => { require.cache[filename] = { id: filename, filename, loaded: true, exports } }
-  try {
-    for (const [file, exports] of Object.entries(stubs)) stub(file.startsWith('/') ? file : path.join(root, file), exports)
-    const jiti = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false, jsx: { runtime: 'automatic' } })
-    return await run(jiti)
-  } finally {
-    for (const key of Object.keys(require.cache)) if (!cached.has(key)) delete require.cache[key]
-    for (const [key, value] of cached) require.cache[key] = value
-  }
+function withModules(t, stubs, run) {
+  for (const [file, exports] of Object.entries(stubs)) stubModule(t, file, exports)
+  const jiti = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false, jsx: { runtime: 'automatic' } })
+  return run(jiti)
 }
 
-test('the search page starts the server search only on a full page load for the signed-in user', async () => {
+test('the search page starts the server search only on a full page load for the signed-in user', async (t) => {
   const started = []
   let rsc = null
   let sessionUserId = 985
-  await withModules({
+  await withModules(t, {
     [require.resolve('next/headers', { paths: [root] })]: {
       cookies: async () => ({ get: () => ({ value: JSON.stringify({ id: 985 }) }) }),
       headers: async () => new Headers(rsc ? { rsc } : {}),
@@ -49,11 +43,11 @@ test('the search page starts the server search only on a full page load for the 
   })
 })
 
-test('the server search uses the same board list and arguments as the page search, and returns plain JSON', async () => {
+test('the server search uses the same board list and arguments as the page search, and returns plain JSON', async (t) => {
   const calls = []
   let boards = { status: 200, json: [{ id: 7 }, { id: 9 }, { id: 7 }] }
   const result = { status: 200, json: { processedData: { All: [{ taskId: 1, updatedAt: new Date('2026-10-21T00:00:00Z'), missing: undefined }] }, tabs: ['All'] } }
-  await withModules({
+  await withModules(t, {
     'src/utils/controllers/projects/getAllMinimal.ts': { default: async (userId, mode) => { calls.push(['boards', userId, mode]); return boards } },
     'src/utils/controllers/search/searchDocuments.ts': { searchDocuments: async (...args) => { calls.push(['search', ...args]); return result } },
   }, async (jiti) => {

@@ -6,6 +6,7 @@ const { JSDOM } = require("jsdom");
 const { hydrateRoot } = require("react-dom/client");
 const { renderToString } = require("react-dom/server");
 const { createJiti } = require("jiti");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const user = { id: 6651001, displayName: "Local test user", UserSettingId: "local" };
@@ -14,7 +15,7 @@ const noop = () => {};
 const emptyFavorites = [];
 
 for (const mobile of [false, true]) {
-  test(`app shell hydrates its saved user on ${mobile ? "mobile" : "desktop"}`, async () => {
+  test(`app shell hydrates its saved user on ${mobile ? "mobile" : "desktop"}`, async (t) => {
     const globals = ["window", "document", "navigator", "IS_REACT_ACT_ENVIRONMENT"];
     const previousGlobals = globals.map((name) => [name, Object.getOwnPropertyDescriptor(global, name)]);
     const modules = new Map([
@@ -26,22 +27,16 @@ for (const mobile of [false, true]) {
       ["src/hooks/useFlag.tsx", { useFlag: () => false }],
       ["src/hooks/MultiPages/useGetAllFavorites.ts", { useGetAllFavorites: () => ({ data: emptyFavorites }) }],
     ]);
-    const previousModules = [];
     let reactRoot;
     let dom;
     try {
       for (const name of globals) delete global[name];
-      for (const [relative, exports] of modules) {
-        const filename = path.join(root, relative);
-        previousModules.push([filename, require.cache[filename]]);
-        require.cache[filename] = { id: filename, filename, loaded: true, exports };
-      }
+      for (const [relative, exports] of modules) stubModule(t, relative, exports);
       const navigation = path.join(root, "node_modules/next/navigation.js");
-      previousModules.push([navigation, require.cache[navigation]]);
-      require.cache[navigation] = {
-        id: navigation, filename: navigation, loaded: true,
-        exports: { usePathname: () => "/search", useSearchParams: () => new URLSearchParams() },
-      };
+      stubModule(t, navigation, {
+        usePathname: () => "/search",
+        useSearchParams: () => new URLSearchParams(),
+      });
       const useGlobalProvider = createJiti(__filename, {
         interopDefault: true,
         alias: { "@": path.join(root, "src"), "next/navigation": navigation },
@@ -76,10 +71,6 @@ for (const mobile of [false, true]) {
     } finally {
       if (reactRoot) await React.act(async () => reactRoot.unmount());
       dom?.window.close();
-      for (const [filename, previous] of previousModules) {
-        if (previous) require.cache[filename] = previous;
-        else delete require.cache[filename];
-      }
       for (const [name, descriptor] of previousGlobals) {
         if (descriptor) Object.defineProperty(global, name, descriptor);
         else delete global[name];
