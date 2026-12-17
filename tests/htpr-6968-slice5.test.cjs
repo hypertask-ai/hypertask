@@ -210,7 +210,7 @@ test("single GET and DELETE use the real controller's full relation query and pe
     description_: { select: { content: true } },
     subTasks: { where: { status: { not: "Deleted" } }, orderBy: { createdAt: "asc" } },
     parentTask: { include: { subTasks: { where: { status: { not: "Deleted" } } } } },
-  } }]);
+  }, relationLoadStrategy: "join" }]);
   assert.deepEqual(await exports.deleteTaskSingle(42, 985), { status: 200, json: { id: 42 } });
   deletion = "conflict";
   assert.deepEqual(await exports.deleteTaskSingle(42, 985), { status: 409, json: { message: "Task is being restored or permanently deleted" } });
