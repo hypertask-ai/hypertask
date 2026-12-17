@@ -107,7 +107,7 @@ Changed sites (line references in the committed version):
 | Site | Change |
 | --- | --- |
 | `scripts/premerge-local.sh:116`, `:131`, `:235` | EXIT cleanup; source copy, npm and Next build in disposable `/tmp` scratch; report the original checkout's commit. Small private logs/metadata stay in the original state folder. |
-| `.claude/skills/verify-qa/SKILL.md:24`, `:116` | Manual build scratch lifecycle and storage/installer rules; remove dependency-reuse advice that would bypass scratch. |
+| `.claude/skills/verify-hypertask/SKILL.md` | Manual build scratch lifecycle and storage/installer rules; remove dependency-reuse advice that would bypass scratch. |
 | `.claude/skills/fix-slow-page/SKILL.md:25` | Baseline/candidate/profile builds use trapped scratch; copy small outputs only. |
 | `.claude/skills/speed-analyst/SKILL.md:26` | Same rule for performance experiments using the shared speed-check pack. |
 | `.claude/skills/wireframe/SKILL.md:25` | HTML/PNG evidence only; any separate app build uses scratch. |

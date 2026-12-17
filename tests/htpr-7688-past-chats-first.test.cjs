@@ -239,7 +239,12 @@ function roster() {
     "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
     "@/lib/prisma": { default: {
       agent: { findMany: async () => rosterAgents },
-      chatSession: { findUnique: async ({ where }) => ({ id: where.userId_agentId.agentId }), findMany: async () => [] },
+      chatSession: {
+        findUnique: async ({ where }) => ({ id: where.userId_agentId.agentId }),
+        findMany: async (query) => query?.where?.agentSessionKey === "default"
+          ? rosterAgents.map(agent => ({ id: agent.id, userId: agent.userId, agentId: agent.id }))
+          : [],
+      },
       agentRun: { findMany: async query => {
         queries.push(query);
         return runs.filter(run => query.where.agentId.in.includes(run.agentId) && run.status === query.where.status && run.lastActivityAt >= query.where.lastActivityAt.gte);
@@ -276,7 +281,7 @@ test("roster batches authorized agent IDs once and marks only fresh ACTIVE runs 
   assert.deepEqual(view.flagReads, [["htpr-7742-agent-chat-all", 6]]);
   assert.equal(view.queries.length, 1);
   const query = view.queries[0];
-  assert.deepEqual(query.where.agentId.in, ["working", "quiet", "stale", "done"]);
+  assert.deepEqual(query.where.agentId.in, ["working", "quiet", "stale", "done", "denied", "foreign-native"]);
   assert.equal(query.where.status, "ACTIVE");
   assert.ok(query.where.lastActivityAt.gte.getTime() >= before - chip.AGENT_STATUS_MAX_AGE_MS);
   assert.ok(query.where.lastActivityAt.gte.getTime() <= after - chip.AGENT_STATUS_MAX_AGE_MS);

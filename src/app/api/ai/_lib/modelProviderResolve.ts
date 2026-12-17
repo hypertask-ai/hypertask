@@ -64,17 +64,15 @@ function resolveUntracedAiModel(
       provider: PLATFORM_ANTHROPIC_USAGE_PROVIDER,
     };
     const fallbackGatewayKey = byokCredential.fallbackGatewayApiKey;
-    const fundingSource = byokCredential.gatewayFundingSource;
-    const middlewares: LanguageModelMiddleware[] = [];
-    if (fallbackGatewayKey && fundingSource) {
-      middlewares.push(
-        fundedAllowanceMiddleware(
-          fundingSource,
-          fallbackGatewayKey,
-          toGatewayAnthropicModelSlug(directModelId, modelOption),
-        ),
-      );
-    }
+    const fundingSource = byokCredential.gatewayFundingSource ?? "shared";
+    const middlewares: LanguageModelMiddleware[] = [
+      fundedAllowanceMiddleware(
+        fundingSource,
+        fallbackGatewayKey,
+        toGatewayAnthropicModelSlug(directModelId, modelOption),
+        runtimeProvider,
+      ),
+    ];
     middlewares.push(
       createDirectAnthropicWithGatewayFallbackMiddleware(
         directModelId,
@@ -88,9 +86,7 @@ function resolveUntracedAiModel(
       middleware: middlewares,
     });
     runtimeProviderOverrides.set(wrapped, runtimeProvider);
-    if (fallbackGatewayKey && fundingSource) {
-      allowanceFundedModels.set(wrapped, fundedAllowanceUsd(fundingSource));
-    }
+    allowanceFundedModels.set(wrapped, fundedAllowanceUsd(fundingSource));
     return wrapped;
   }
 

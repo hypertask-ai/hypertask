@@ -1,7 +1,7 @@
 import type { Prisma, Task } from "@prisma/client";
 import type { AgentWebhookTaskChanges } from "@/lib/agentWebhooks/events";
 import type { ITaskUpdateDescriptionActivity } from "@/models/ActivityModels";
-import type { IUser } from "@/models/model";
+import type { IUserActor } from "@/models/model";
 import { taskLifecycleTimestampChanges } from "@/lib/mcp/tasks/humanMutationOverride";
 import type { UpdateTaskSingleOptions } from "./singleTaskHelpers";
 
@@ -98,7 +98,7 @@ export function taskFieldChanges(currentState: Task, updatedTask: Task, sections
   return { changes, agentChanges };
 }
 
-export function descriptionActivityBody(currentUser: IUser, fullUser: { photoURL: string | null } | null, actingAgent: ITaskUpdateDescriptionActivity["data"]["fromAgent"]) {
+export function descriptionActivityBody(currentUser: IUserActor, fullUser: { photoURL: string | null } | null, actingAgent: ITaskUpdateDescriptionActivity["data"]["fromAgent"]) {
   const userForActivity = fullUser
     ? { ...currentUser, photoURL: fullUser.photoURL ?? undefined }
     : currentUser;

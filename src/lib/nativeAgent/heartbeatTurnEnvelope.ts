@@ -1,9 +1,13 @@
-import { SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE } from "@/lib/aiAllowancePolicy";
+import {
+  DAILY_AI_ALLOWANCE_EXCEEDED_MESSAGE,
+  SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE,
+} from "@/lib/aiAllowancePolicy";
 
 const HEARTBEAT_TURN_SUFFIX = /\n<!--ht-heartbeat:v1:([A-Za-z0-9_-]+)-->\s*$/;
 
-export const streamStoppedOnSpentAllowance = (
+const findAllowanceErrorFrame = (
   streamBody: string,
+  expectedContent: string,
 ): { periodKey: string | null; teamId: string | null } | null => {
   const lines = streamBody.split("\n");
   for (const [index, line] of lines.entries()) {
@@ -22,7 +26,7 @@ export const streamStoppedOnSpentAllowance = (
       allowancePeriod?: unknown;
       allowanceTeamId?: unknown;
     };
-    if (frame.content !== SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE) continue;
+    if (frame.content !== expectedContent) continue;
     return {
       periodKey:
         typeof frame.allowancePeriod === "string" && frame.allowancePeriod
@@ -36,6 +40,12 @@ export const streamStoppedOnSpentAllowance = (
   }
   return null;
 };
+
+export const streamStoppedOnSpentAllowance = (streamBody: string) =>
+  findAllowanceErrorFrame(streamBody, SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE);
+
+export const streamStoppedOnDailyAllowance = (streamBody: string) =>
+  findAllowanceErrorFrame(streamBody, DAILY_AI_ALLOWANCE_EXCEEDED_MESSAGE);
 
 export type HeartbeatTurnMetadata = {
   version: 1;

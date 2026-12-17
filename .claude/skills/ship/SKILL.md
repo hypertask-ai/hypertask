@@ -48,8 +48,6 @@ Keep the ticket **In Progress** while you work, including CI, review fixes, merg
 | Clean | [clean-up](../clean-up/SKILL.md) | `ship-check cleaned` passes |
 | Reflect | [reflect](../reflect/SKILL.md), once after the last ticket | Accepted proposals handled, or skip reason in activity |
 
-Reused UI needs no new wireframe. New component files require Valentin's design approval naming them. Follow house rules for Figma frames and images. Design QA for any design-pass, Figma or visible UI ticket uses [verify-hypertask](../verify-hypertask/SKILL.md); a different runner marks its checklist. Do not implement before required approval. Ordinary ai-review work must not use interrogate. Money, access, security, and irreversible-data decisions use the valentin-review lane.
-
 ## Stay active until Done
 
 Nobody prompts a runner again after its turn ends. Ending the turn while CI, review bots, merge, deploy, or QA are pending stops the ticket. Keep working from claim to Done. To wait, run one bounded watcher, such as `gh pr checks <pr> --watch --interval 300`, then act on what it reports. Stop early only for a blocker or a Valentin Question from the exceptions below.
@@ -61,9 +59,8 @@ The done comment lists every decision you made on Valentin's behalf, one line ea
 An agent driving more than one PR owns its loop from this repo. No lead session nudges it.
 
 1. Write the exit predicate before the first round: a check a machine can run, such as "these N PRs are merged, the verifier is green, the live behaviour is proven". Keep iterating until it passes. A plateau is not the end; change approach instead.
-2. Wake mechanism: https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/autonomous-run.md. Hypertask uses a background watcher on merges and ref moves, an hourly heartbeat when nothing can wake it, and never polls a successful merge more often than that.
-3. Write one decision row per round in the ticket's checkpoint file: what changed, whether the predicate moved, what runs next.
-4. Merge gating: https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/shipping.md. Hypertask uses the queue merger in `.claude/skills/ship/scripts/` with `--queue <file>` or `--label <label>` on the pinned head, never with `--admin`, printing one JSON document per round. The merger consults the repository's configured verifier GitHub status before each squash.
+2. Write one decision row per round in the ticket's checkpoint file: what changed, whether the predicate moved, what runs next.
+3. Merge gating: https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/shipping.md. Hypertask uses the queue merger in `.claude/skills/ship/scripts/` with `--queue <file>` or `--label <label>` on the pinned head, never with `--admin`, printing one JSON document per round. The merger consults the repository's configured verifier GitHub status before each squash.
 
 ## Scripted chores
 
@@ -78,8 +75,6 @@ Install the merged executable to `~/.local/lib/hypertask/ship-chores/ship-chores
 The runner itself runs Codex gpt-6.1-sol at medium effort and delegates by default, with helpers in the background. Code edits: `hax --provider=codex --model=gpt-6.1-terra --effort=medium --no-session -p "<task>"`. Lookups, logs and summaries: `hax --provider=codex --model=gpt-6-luna --effort=low --no-session -p "<task>"`. Sol high (`--model=gpt-6.1-sol --effort=high`) only for hard bugs, security and money.
 
 ## Release completion
-
-CI is the test gate. Push the branch; never run tests or builds on the VPS. Tests run in CI on the PR. A killed local check, SIGKILL, or exit 137 is not a blocker: push and let CI prove it. Never mark a ticket blocked on HT Product Lead for a killed local test. An independent release error needs its own `Blocker:` line before moving the ticket.
 
 On board 15, **Flag: Everyone**, **Flag: Only Me + QA**, and **No Flag** are completed states. Close a verified restricted release in its declared mode without widening the flag. **Flag: Off** is not done. Other columns follow the board's `isDone` metadata.
 
@@ -107,8 +102,6 @@ Write agent activity at claim, fix, PR, checks green, merge, deploy, and QA; at 
 Human comments are for decisions, QA, and completion. Claims, releases, handoffs, status, session names, and resume commands belong in agent activity only. Use the shared `tickets` rules and the appropriate `--kind`. Before waiting on CI, a helper, deployment, or a person, post the required agent activity record through `vcc activity add` with separate **Next**, **Helpers**, **Branch/PR**, and **Outputs** lines. Include the resume command. Do not message another session.
 
 Save every QA run, including failures, under the ticket's evidence folder outside the worktree. Write the checklist first. Evidence checklist: https://github.com/cursor/plugins/blob/main/pstack/skills/show-me-your-work/SKILL.md. Mark each case green, red, or UNREACHABLE with evidence; reds include steps and actual behavior. Record account ID and role, never credentials. Use verify-hypertask's screenshot, video, and proof contract. Publish a self-contained HTML report as a ticket page, never on hypertask.app. Post one QA summary with the report link and key attachments. No bare "tests green" claims.
-
-After successful live proof, explain the user-visible problem and changed result before Done. Link the PR and report. Put the flag's dedicated link last in its ticket description, preserving other text; use the same link whenever naming it. Make the required release announcement with Valentin's mention. Follow [flag policy](../../../AGENTS.md#feature-flags-for-new-user-facing-behavior), not historical defaults in old comments.
 
 ## Switching flags from a session (YPER4-215)
 

@@ -99,7 +99,7 @@ export async function sweepValentinWaitingOn(): Promise<number> {
       if (!inWaitingColumn && !answered && task.waitingOnSetById !== null &&
         (!departure || (explicitWaitSetAt && departure.timestamp < explicitWaitSetAt))) continue;
       await tx.task.update({
-        where: { id: task.id },
+        where: { id: task.id, waitingOnUserId: task.waitingOnUserId, waitingOnSetById: task.waitingOnSetById, waitingOnAgentId: null },
         data: shouldWait
           ? { waitingOnUserId: VALENTIN_USER_ID, waitingOnSetById: null, waitingOnSetAt: new Date() }
           : { waitingOnUserId: null, waitingOnSetById: null, waitingOnSetAt: null },

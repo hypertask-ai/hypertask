@@ -1,4 +1,6 @@
 import prisma from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
+import { accessibleAgentChatTurnWhere, sharedTeamAgentChatWhere } from "@/lib/agents/teamChat";
 import {
   AGENT_CHAT_STOPPED_MESSAGE,
   AGENT_CHAT_TIMEOUT_MESSAGE,
@@ -21,22 +23,28 @@ async function reconcileAgentChatTurn(
 ) {
   if (principal.source !== "browser") return null;
   const result = await prisma.$transaction(async (tx) => {
-    const [lockedSession] = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM "ChatSession" WHERE id = ${sessionId} AND "userId" = ${principal.userId} AND "agentId" IS NOT NULL FOR UPDATE`;
+    const [lockedSession] = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM "ChatSession" WHERE id = ${sessionId} AND "agentId" IS NOT NULL FOR UPDATE`;
     if (!lockedSession) return null;
-    const session = await tx.chatSession.findFirst({
-      where: { id: sessionId, userId: principal.userId, agentId: { not: null } },
-      select: {
-        messages: {
-          orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1,
-          select: { id: true, role: true, createdAt: true, isDelivered: true },
-        },
-        agentRuns: {
-          where: { status: { in: NONTERMINAL_AGENT_RUN_STATUSES } },
-          orderBy: [{ lastActivityAt: "desc" }, { id: "desc" }], take: 1,
-          include: { activities: { where: { type: "ELICITATION", selectedAt: null }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1 } },
-        },
+    const turnSessionSelect = {
+      messages: {
+        orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }], take: 1,
+        select: { id: true, role: true, createdAt: true, isDelivered: true },
       },
-    });
+      agentRuns: {
+        where: { status: { in: NONTERMINAL_AGENT_RUN_STATUSES } },
+        orderBy: [{ lastActivityAt: "desc" as const }, { id: "desc" as const }], take: 1,
+        include: { activities: { where: { type: "ELICITATION" as const, selectedAt: null }, orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }], take: 1 } },
+      },
+    } satisfies Prisma.ChatSessionSelect;
+    const session =
+      (await tx.chatSession.findFirst({
+        where: { id: sessionId, userId: principal.userId, agentId: { not: null } },
+        select: turnSessionSelect,
+      })) ??
+      (await tx.chatSession.findFirst({
+        where: { id: sessionId, ...sharedTeamAgentChatWhere(principal.userId) },
+        select: turnSessionSelect,
+      }));
     if (!session) return null;
     const message = session.messages[0];
     if (message?.role !== "human" || !message.isDelivered) return stop ? null : { awaiting: false };
@@ -99,7 +107,7 @@ async function reconcileAgentChatTurn(
 export async function readAgentChatTurn(principal: AgentRunPrincipal, sessionId: string, now = new Date()) {
   if (principal.source !== "browser") return null;
   const latest = await prisma.chatMessage.findFirst({
-    where: { sessionId, session: { userId: principal.userId, agentId: { not: null } } },
+    where: { sessionId, session: accessibleAgentChatTurnWhere(principal.userId) },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: { role: true, isDelivered: true, createdAt: true },
   });

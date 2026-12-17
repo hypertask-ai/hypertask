@@ -19,6 +19,8 @@ export const BANNED_FILES = [
   ".claude/skills/design-lead/SKILL.md",
   ".claude/skills/figma-design/SKILL.md",
   ".claude/skills/verify-on-phone/SKILL.md",
+  ".claude/skills/verify-qa/SKILL.md",
+  ".claude/skills/verify-design/SKILL.md",
   ".claude/skills/verify-visual/SKILL.md",
   "CONTEXT.md",
   "GATES-HYCI-205.md",
