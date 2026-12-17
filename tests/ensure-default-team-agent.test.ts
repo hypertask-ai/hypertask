@@ -43,6 +43,8 @@ type FakeState = {
   creates: number;
   locks: string[];
   onLock?: () => void;
+  onAgentFindFirst?: (teamId: string) => Promise<void> | void;
+  agentLookups?: string[];
 };
 
 type Where = Record<string, unknown>;
@@ -77,6 +79,12 @@ function collectOrBranches(where: Where): Where[] {
 
 function requestedTeamId(where: Where): string | null {
   return typeof where.teamId === "string" ? where.teamId : null;
+}
+
+function agentLookupTeamId(where: Where): string | null {
+  const some = asRecord(asRecord(where.members)?.some);
+  const project = asRecord(some?.project);
+  return typeof project?.teamId === "string" ? project.teamId : null;
 }
 
 function accessUserId(where: Where): number | null {
@@ -118,20 +126,31 @@ function boardMatchesAccess(
 
 function fakeDatabase(state: FakeState) {
   const agent = {
-    findFirst: async ({ where }: { where: { userId: number } }) => {
+    findFirst: async ({ where }: { where: Where }) => {
+      const teamId = agentLookupTeamId(where);
+      if (teamId) {
+        state.agentLookups ??= [];
+        state.agentLookups.push(teamId);
+        await state.onAgentFindFirst?.(teamId);
+      }
       const match = state.agents.find(
         (row) =>
           row.userId === where.userId &&
           row.revokedAt === null &&
           row.archivedAt === null &&
-          row.teamId === TEAM,
+          row.teamId === teamId,
       );
       return match ? { id: match.id } : null;
     },
     create: async ({
       data,
     }: {
-      data: { displayName: string; userId: number; runtimeType: string };
+      data: {
+        displayName: string;
+        userId: number;
+        runtimeType: string;
+        boardHomeTeamId?: string;
+      };
     }) => {
       assert.equal(data.displayName, DEFAULT_SEEDED_AGENT_NAME);
       assert.equal(data.runtimeType, "NATIVE");
@@ -142,7 +161,7 @@ function fakeDatabase(state: FakeState) {
         userId: data.userId,
         revokedAt: null,
         archivedAt: null,
-        teamId: TEAM,
+        teamId: data.boardHomeTeamId ?? TEAM,
       });
       return { id };
     },
@@ -161,7 +180,9 @@ function fakeDatabase(state: FakeState) {
       });
       if (anyMemberUserId != null && !requiresAccepted) {
         const teamId = requestedTeamId(where);
+        const requiresTeam = asRecord(where.teamId)?.not === null;
         const board = state.boards.find((row) => {
+          if (requiresTeam && !row.teamId) return false;
           if (teamId && row.teamId !== teamId) return false;
           if (row.ownerId === anyMemberUserId) return true;
           return row.members.some(
@@ -181,6 +202,20 @@ function fakeDatabase(state: FakeState) {
     findMany: async ({ where }: { where: Where }) => {
       const userId = accessUserId(where);
       if (userId == null) return [];
+      const requiresTeam = asRecord(where.teamId)?.not === null;
+      if (requiresTeam) {
+        return state.boards
+          .filter(
+            (row) =>
+              Boolean(row.teamId) &&
+              (row.ownerId === userId ||
+                row.members.some(
+                  (member) =>
+                    member.userId === userId && member.agentId === null,
+                )),
+          )
+          .map((board) => ({ teamId: board.teamId }));
+      }
       return state.boards
         .filter((row) => boardMatchesAccess(row, where, userId))
         .map((board) => ({ teamId: board.teamId }));
@@ -528,4 +563,64 @@ test("covers a team the caller can use without an accepted board row", async () 
     fakeDatabase(state) as unknown as PrismaClient,
   );
   assert.equal(created, 1);
+});
+
+
+test("skips accessible teams that have no accessible normal board", async () => {
+  const state: FakeState = {
+    agents: [],
+    boards: [],
+    teams: [
+      { id: "team-without-boards", ownerUserId: OWNER, acceptedMemberIds: [] },
+    ],
+    members: [],
+    creates: 0,
+    locks: [],
+  };
+  const created = await ensureDefaultAgentsOnAccessibleTeams(
+    OWNER,
+    fakeDatabase(state) as unknown as PrismaClient,
+  );
+  assert.equal(created, 0);
+  assert.deepEqual(state.agentLookups ?? [], []);
+  assert.deepEqual(state.locks, []);
+});
+
+test("seeds uncovered teams in parallel", async () => {
+  const teamA = "team-a";
+  const teamB = "team-b";
+  const state: FakeState = {
+    agents: [],
+    boards: [
+      { id: 1, teamId: teamA, ownerId: OWNER, members: [] },
+      { id: 2, teamId: teamB, ownerId: OWNER, members: [] },
+    ],
+    members: [],
+    creates: 0,
+    locks: [],
+  };
+  let releaseB: (() => void) | undefined;
+  const bStarted = new Promise<void>((resolve) => {
+    releaseB = resolve;
+  });
+  let overlapped = false;
+  state.onAgentFindFirst = async (teamId) => {
+    if (teamId === teamA) {
+      await Promise.race([
+        bStarted.then(() => {
+          overlapped = true;
+        }),
+        new Promise<void>((resolve) => setTimeout(resolve, 250)),
+      ]);
+    } else if (teamId === teamB) {
+      releaseB?.();
+    }
+  };
+  const created = await ensureDefaultAgentsOnAccessibleTeams(
+    OWNER,
+    fakeDatabase(state) as unknown as PrismaClient,
+  );
+  assert.equal(created, 2);
+  assert.equal(overlapped, true);
+  assert.deepEqual([...new Set(state.agentLookups)].sort(), [teamA, teamB]);
 });
