@@ -19,7 +19,6 @@ import useRenderedViews from "@/hooks/Homepage/Views/useRenderedViews";
 import useViewOrderActions from "@/hooks/Homepage/Views/useViewOrderActions";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
-import axios from "axios";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { asViewOrder, sortViewsByOrder } from "@/utils/helperFunctions/Views/ViewOrderHelperFunctions";
 import { BUILTIN_VIEWS, BUILTIN_VIEW_IDS, getViewToActivateWhenHidden, isBuiltinView, viewTabPreferenceKey, type BoardView } from "@/lib/constants/builtinViews";
@@ -200,7 +199,7 @@ const ManageViews: React.FC<Props> = ({ toggle }) => {
             setDisplayedViews((views) => views.filter((item) => item.id !== view.id))
             return true
         } catch (error) {
-            if (axios.isAxiosError(error) && error.response?.status === 404) {
+            if ((error as { response?: { status?: number } })?.response?.status === 404) {
                 setDisplayedViews((views) => views.filter((item) => item.id !== view.id))
                 void queryClient.refetchQueries({ queryKey: ["projectsAll"] })
                 return true

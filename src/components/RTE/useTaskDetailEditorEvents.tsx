@@ -9,7 +9,7 @@ import { useEffect, useLayoutEffect } from "react";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
 import useClickOutside from "@/hooks/MultiPages/useClickOutside";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { AI_TASK_WRITER_EVENT, AITaskWriterEventDetail } from "../PageComponents/TaskDetail/TopRow/CreateSummaryButton";
 import { AI_SUGGEST_REPLY_ENDPOINT, AI_SUGGEST_REPLY_EVENT } from "@/lib/constants/aiEvents";
 import { OPEN_EMOJI_GIF_PICKER_EVENT } from "./Components/EmojiGifPicker";
@@ -193,7 +193,7 @@ export function useTaskDetailEditorEvents(context: TaskDetailEditorPresentation)
           behavior: "smooth",
           block: "start",
         });
-        const response = await axios.post(
+        const response = await postJsonWithResponse(
           AI_SUGGEST_REPLY_ENDPOINT,
           { taskId: currentTask.id },
           { signal: abortController.signal }
@@ -217,7 +217,7 @@ export function useTaskDetailEditorEvents(context: TaskDetailEditorPresentation)
         toast.success("Reply draft ready — review, edit, then send or delete.");
       } catch (error) {
         toast.dismiss(loadingToast);
-        if (!axios.isCancel(error)) {
+        if ((error as Error)?.name !== "AbortError") {
           notifyError(error, { action: "suggest-comment-reply", fallback: "Could not generate a reply suggestion" });
         }
       } finally {

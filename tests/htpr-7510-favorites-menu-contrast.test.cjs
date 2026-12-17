@@ -26,10 +26,10 @@ test("favorites menu: contrast classes, slots, scrolling and selection", async (
     "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
     "@/components/Common/CommonModalComponents": { ModalContainerCustom: box, ModalHeaderComp: box },
     "reactstrap": { ModalBody: box },
-    "axios": { default: {
-      post: async (...args) => writes.push(["post", ...args]),
-      put: async (...args) => writes.push(["put", ...args]),
-    } },
+    "@/lib/httpClient": {
+      postJson: async (...args) => writes.push(["post", ...args]),
+      putJson: async (...args) => writes.push(["put", ...args]),
+    },
   });
   const originalRect = HTMLElement.prototype.getBoundingClientRect;
   const originalScroll = HTMLElement.prototype.scrollIntoView;

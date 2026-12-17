@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import axios from "axios";
 import { useQuery } from "@tanstack/react-query";
+import { getJson } from "@/lib/httpClient";
 import { useSettingsTeam } from "./useSettingsTeam";
 
 interface TaskTemplate {
@@ -20,9 +20,7 @@ const BoardTaskTemplatesSection = () => {
   const { data, isLoading, isError } = useQuery({
     queryKey,
     enabled: false,
-    queryFn: async () => (await axios.get<{ templates: TaskTemplate[] }>("/api/task-templates", {
-      params: { projectId: project!.id },
-    })).data,
+    queryFn: () => getJson<{ templates: TaskTemplate[] }>(`/api/task-templates?projectId=${project!.id}`),
   });
 
   if (!project) return null;
