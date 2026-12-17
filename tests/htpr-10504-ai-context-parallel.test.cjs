@@ -1,6 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
+const { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG, HTPR_7732_BASETEN_BYOK_FLAG, HTPR_7939_GROK_GEMINI4_MODELS_FLAG } = loadModule("src/lib/flags/keys.ts");
 
 const providers = loadModule("src/lib/aiProviders.ts");
 const catalog = loadModule("src/lib/aiModelOptions.ts");
@@ -45,7 +47,7 @@ function loadByok({ rows = {}, compEnabled = false, backgroundClaude = async () 
   } };
   const api = loadModule("src/app/api/ai/_lib/byokKeys.ts", {
     "@/lib/prisma": prisma,
-    "@/lib/flags": { isFeatureEnabled: async () => false },
+    "@/lib/flags": stubFlags({ [HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG]: false, [HTPR_7732_BASETEN_BYOK_FLAG]: false }),
     "@/lib/crypto/byokCipher": { decryptByokSecret: (value) => value },
     "@/app/api/ai/_lib/modelProvider": { isVercelAiGatewayKey: (key) => typeof key === "string" && key.startsWith("vck_"), registerManagedGatewayKey: () => {} },
     "@/lib/aiModelOptions": catalog,
@@ -73,10 +75,11 @@ function loadByok({ rows = {}, compEnabled = false, backgroundClaude = async () 
 test("AI default context overlaps plan reads and shares provider lookups once", async () => {
   const probe = overlapProbe(3);
   const results = [];
+  let planCalls = 0;
   const { api, reads } = loadByok({
     rows: { openai: "sk-openai", claude: "sk-claude", gateway: "sk-gateway", openrouter: "sk-openrouter" },
     backgroundClaude: async () => { results.push(await probe("background")); return false; },
-    planForProject: async () => { results.push(await probe("plan")); return "Pro"; },
+    planForProject: async () => { if (++planCalls === 1) results.push(await probe("plan")); return "Pro"; },
     autoModel: async () => { results.push(await probe("auto")); return false; },
   });
   const context = await api.getAiDefaultModelContext({ trustedTeamId: "team", userId: 7 });
@@ -110,7 +113,7 @@ test("aiFeatureModels GET overlaps user and flag reads and custom endpoint with 
   const route = loadModule("src/pages/api/teams/aiFeatureModels.ts", {
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
     "@/lib/prisma": { default: { user: { findUnique: async () => { userResults.push(await sessionProbe("user")); return { id: 7, accountId: "acct" }; } } } },
-    "@/lib/flags": { isFeatureEnabled: async () => { userResults.push(await sessionProbe("flag")); return false; } },
+    "@/lib/flags": stubFlags({ [HTPR_7939_GROK_GEMINI4_MODELS_FLAG]: async () => { userResults.push(await sessionProbe("flag")); return false; } }),
     "@/app/api/ai/_lib/planGate": { haiku55ModelEnabled: async () => { userResults.push(await sessionProbe("haiku")); return true; } },
     "@/app/api/ai/_lib/byokKeys": {
       resolveTeamCustomEndpoint: async () => { contextResults.push(await contextProbe("endpoint")); return undefined; },

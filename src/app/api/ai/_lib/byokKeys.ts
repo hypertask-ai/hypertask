@@ -971,7 +971,7 @@ export async function getAiDefaultModelContext(lookup: ByokLookupContext, haiku5
   const canCheckByok = Boolean(storePlanId && storePlanId !== "Free");
   const sharedKeys = canCheckByok ? { claude: getByokApiKeyForProvider("claude", undefined, lookup, { resolveWithoutFlag: true }), gateway: getByokApiKeyForProvider("gateway", undefined, lookup, { resolveWithoutFlag: true }), openrouter: getByokApiKeyForProvider("openrouter", undefined, lookup, { resolveWithoutFlag: true }) } : undefined;
   const [compCredit, anthropicDisabled, claudeCred, gatewayCred, openrouterCred, openAiOnlyContext] = await Promise.all([
-    canCheckByok ? internalCompAnthropicCredit(lookup) : Promise.resolve(null),
+    canCheckByok ? internalCompAnthropicCredit(lookup, undefined, storePlanId) : Promise.resolve(null),
     backgroundClaudeEnabled ? isAnthropicDisabledForLookup(lookup) : Promise.resolve(false),
     sharedKeys ? sharedKeys.claude : Promise.resolve(undefined),
     sharedKeys ? sharedKeys.gateway : Promise.resolve(undefined),
