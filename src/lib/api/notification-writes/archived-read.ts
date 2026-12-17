@@ -32,6 +32,14 @@ const parseBoardScope = (value: string | string[] | undefined): ArchiveBoardScop
     : "active";
 };
 
+const boardScopeStatusSql = (boardScope: ArchiveBoardScope) => {
+  if (boardScope === "all") return Prisma.empty;
+  if (boardScope === "active") {
+    return Prisma.sql`AND p.status = 'Normal'::"Status"`;
+  }
+  return Prisma.sql`AND p.status = 'Archive'::"Status"`;
+};
+
 const archivedInboxProjectWhere = (
   userId: number,
   boardScope: ArchiveBoardScope
@@ -85,6 +93,45 @@ const getArchivedInboxMeta = async (
   projectId?: number | null,
   boardScope: ArchiveBoardScope = "active"
 ) => {
+  if (typeof prisma.$queryRaw === "function") {
+    const rows = await prisma.$queryRaw<Array<{ projectId: number; name: string | null; count: number }>>(Prisma.sql`
+      SELECT
+        p.id AS "projectId",
+        COALESCE(p.title, p.name) AS name,
+        COUNT(DISTINCT (n."type", n."taskId"))::int AS count
+      FROM "Notification" n
+      INNER JOIN "Task" t ON t.id = n."taskId"
+      INNER JOIN "Project" p ON p.id = t."projectId"
+      WHERE n."userId" = ${userId}
+        AND n.status = 'Archive'::"Status"
+        AND n."agentId" IS NULL
+        AND n."taskId" IS NOT NULL
+        ${boardScopeStatusSql(boardScope)}
+        AND (
+          p."ownerId" = ${userId}
+          OR EXISTS (
+            SELECT 1 FROM "Member" m
+            WHERE m."projectId" = p.id AND m."userId" = ${userId} AND m."agentId" IS NULL
+          )
+        )
+        ${projectId ? Prisma.sql`AND t."projectId" = ${projectId}` : Prisma.empty}
+        AND NOT EXISTS (
+          SELECT 1 FROM "Reminder" r
+          WHERE r."taskId" = t.id AND r.status = 'Normal'::"Status"
+        )
+      GROUP BY p.id, p.title, p.name
+    `);
+    const byProject = rows
+      .map((row) => ({
+        projectId: Number(row.projectId),
+        name: row.name ?? `Project ${Number(row.projectId)}`,
+        count: Number(row.count),
+      }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+    const total = byProject.reduce((sum, item) => sum + item.count, 0);
+    return { total, byProject };
+  }
+
   const pairs = await prisma.notification.groupBy({
     by: ["type", "taskId"],
     where: getArchivedInboxWhere(userId, projectId, boardScope),
@@ -97,6 +144,7 @@ const getArchivedInboxMeta = async (
   }
   const tasks = pairsPerTask.size
     ? await prisma.task.findMany({
+        relationLoadStrategy: "join",
         where: {
           id: { in: Array.from(pairsPerTask.keys()) },
           project: archivedInboxProjectWhere(userId, boardScope),
@@ -158,6 +206,49 @@ const getRoute = taskWriteRoute({
         boardScope
       );
       return notificationWriteJson(meta, 200);
+    }
+
+    if (typeof prisma.$queryRaw === "function" && !parsedCursor && !parsedQuery) {
+      const idRows = await prisma.$queryRaw<Array<{ id: number }>>(Prisma.sql`
+        SELECT id
+        FROM (
+          SELECT DISTINCT ON (n."type", n."taskId")
+            n.id,
+            n."archivedAt"
+          FROM "Notification" n
+          INNER JOIN "Task" t ON t.id = n."taskId"
+          INNER JOIN "Project" p ON p.id = t."projectId"
+          WHERE n."userId" = ${userId}
+            AND n.status = 'Archive'::"Status"
+            AND n."agentId" IS NULL
+            AND n."taskId" IS NOT NULL
+            ${boardScopeStatusSql(boardScope)}
+            AND (
+              p."ownerId" = ${userId}
+              OR EXISTS (
+                SELECT 1 FROM "Member" m
+                WHERE m."projectId" = p.id AND m."userId" = ${userId} AND m."agentId" IS NULL
+              )
+            )
+            ${parsedProjectId ? Prisma.sql`AND t."projectId" = ${parsedProjectId}` : Prisma.empty}
+            AND NOT EXISTS (
+              SELECT 1 FROM "Reminder" r
+              WHERE r."taskId" = t.id AND r.status = 'Normal'::"Status"
+            )
+          ORDER BY n."type", n."taskId", n."archivedAt" DESC NULLS LAST, n.id DESC
+        ) deduped
+        ORDER BY deduped."archivedAt" DESC NULLS LAST, deduped.id DESC
+        LIMIT ${ARCHIVED_INBOX_PAGE_SIZE}
+      `);
+      const ids = idRows.map((row) => Number(row.id)).filter((id) => Number.isSafeInteger(id) && id > 0);
+      if (ids.length === 0) return notificationWriteJson([], 200);
+      const notificationsToReturn = await prisma.notification.findMany({
+        relationLoadStrategy: "join",
+        where: { id: { in: ids } },
+        orderBy: archivedInboxOrderBy,
+        include: notificationInboxInclude(userId),
+      });
+      return notificationWriteJson(notificationsToReturn, 200);
     }
 
     const notificationsToReturn = await prisma.notification.findMany({
