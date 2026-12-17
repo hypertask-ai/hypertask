@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
 const { createJiti } = require("jiti");
+const { stubModule: stubCached } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const userId = 1000;
@@ -17,9 +18,10 @@ let agentId = null;
 let preparationError = null;
 let inferenceCalls = 0;
 
+const stubContext = { after() {} };
+
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubCached(stubContext, relativePath, exports);
 }
 
 stubModule("src/lib/prisma.ts", {
@@ -84,11 +86,11 @@ stubModule("src/lib/mcp/routeWrapper.ts", {
 stubModule("src/lib/mcp/auth.ts", { createUnauthorizedResponse: () => Response.json({}, { status: 401 }) });
 
 const ai = require("ai");
-require.cache[require.resolve("ai")].exports = {
+stubCached(stubContext, "ai", {
   ...ai,
   generateText: async () => { inferenceCalls += 1; throw new Error("Unexpected inference"); },
   streamText: () => { inferenceCalls += 1; throw new Error("Unexpected inference"); },
-};
+});
 const load = createJiti(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true, fsCache: false });
 const harness = load(path.join(root, "src/app/api/ai/_lib/taskWriterRun.ts"));
 stubModule("src/app/api/ai/_lib/taskWriterRun.ts", {

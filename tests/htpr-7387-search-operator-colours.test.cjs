@@ -2,6 +2,7 @@ const assert = require('node:assert/strict')
 const path = require('node:path')
 const { readFileSync } = require('node:fs')
 const { test } = require('node:test')
+const { stubModule: stubCached } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
 const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false, interopDefault: true })
 const { parseSearchTokens, SEARCH_OPERATORS, LOGIC_OPERATORS } = jiti(path.join(root, 'src/lib/search/operators.ts'))
@@ -123,7 +124,7 @@ test('four new tips describe operators and plain text without inventing phrase o
   assert.deepEqual(operatorSuggestions('exclude', true, true), [])
 })
 
-test('existing input keeps autocomplete on and accepts priority/type suggestions', async () => {
+test('existing input keeps autocomplete on and accepts priority/type suggestions', async (t) => {
   const React = require('react')
   const { JSDOM } = require('jsdom')
   const { createJiti } = require('jiti')
@@ -134,12 +135,7 @@ test('existing input keeps autocomplete on and accepts priority/type suggestions
   dom.window.HTMLElement.prototype.scrollIntoView = () => {}
   dom.window.HTMLElement.prototype.attachEvent = () => {}
   dom.window.HTMLElement.prototype.detachEvent = () => {}
-  const stubs = []
-  const stub = (file, exports) => {
-    const filename = path.join(root, file)
-    stubs.push([filename, require.cache[filename]])
-    require.cache[filename] = { id: filename, filename, loaded: true, exports }
-  }
+  const stub = (file, exports) => stubCached(t, file, exports)
   const flags = new Set()
   const requests = []
   const runs = []
@@ -207,10 +203,6 @@ test('existing input keeps autocomplete on and accepts priority/type suggestions
     assert.ok(requests.every((url) => !/operator=(priority|type)/.test(url)))
   } finally {
     if (reactRoot) await React.act(async () => reactRoot.unmount())
-    for (const [filename, prior] of stubs.reverse()) {
-      if (prior === undefined) delete require.cache[filename]
-      else require.cache[filename] = prior
-    }
     for (const [name, descriptor] of previous) {
       if (descriptor) Object.defineProperty(global, name, descriptor)
       else delete global[name]

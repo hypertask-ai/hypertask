@@ -1,37 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-
-const root = path.resolve(__dirname, "..");
-let jitiEntryId = 0;
-
-const redisModulePath = path.join(root, "src/lib/redis.ts");
-const storeModulePath = path.join(
-  root,
-  "src/lib/mcp/idempotency/idempotencyStore.ts",
-);
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function loadStore(getRedis) {
-  delete require.cache[redisModulePath];
-  delete require.cache[storeModulePath];
-
-  require.cache[redisModulePath] = {
-    id: redisModulePath,
-    filename: redisModulePath,
-    loaded: true,
-    exports: { getRedis },
-  };
-
-  const jiti = require("jiti")(
-    path.join(root, `tests/mcp-idempotency-jiti-${++jitiEntryId}.cjs`),
-    {
-      interopDefault: true,
-      alias: { "@": path.join(root, "src") },
-      cache: false,
-    },
-  );
-
-  return jiti(storeModulePath);
+  return loadModule("src/lib/mcp/idempotency/idempotencyStore.ts", {
+    "@/lib/redis": { getRedis },
+  });
 }
 
 test("normalizes idempotency keys", () => {

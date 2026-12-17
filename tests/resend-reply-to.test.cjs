@@ -2,8 +2,10 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 const path = require("node:path");
+const { stubModule: stubCached } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
+const stubContext = { after() {} };
 const jiti = require("jiti")(
   path.join(root, "tests/resend-reply-to-jiti.cjs"),
   {
@@ -14,13 +16,7 @@ const jiti = require("jiti")(
 );
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  stubCached(stubContext, relativePath, exports);
 }
 
 test("the shared Resend mailer forwards Reply-To and bounds the request", async () => {

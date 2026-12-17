@@ -6,34 +6,31 @@ const React = require("react");
 const { act } = React;
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
+const { stubModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
-const stub = (relative, exports) => {
-  const filename = relative.startsWith("src/") ? path.join(root, relative) : require.resolve(relative);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-};
 let pathname = "/my-tasks";
 let memberQueryEnabled;
 let changeBoardSearch;
 const noop = () => {};
 const box = ({ children }) => React.createElement("div", null, children);
 const members = { members: [], owner: null };
-stub("src/hooks/useFlag.tsx", { useFlagLoaded: () => true, useFlag: () => true });
-stub("src/lib/state.tsx", {
+stubModule(test, "src/hooks/useFlag.tsx", { useFlagLoaded: () => true, useFlag: () => true });
+stubModule(test, "src/lib/state.tsx", {
   useRecoilValue: (atom) => atom?.default ?? null,
   useSetRecoilState: () => noop,
   useRecoilState: (atom) => React.useState(atom?.default ?? {}),
 });
-stub("src/store/index.ts", {
+stubModule(test, "src/store/index.ts", {
   boardLayoutAtom: { default: "table" }, calendarSettingsAtom: { default: {} },
   frequentlyUsedHTCAton: { default: {} }, currentProjectAtom: { default: null },
 });
-stub("src/store/currentPageActions.ts", { currentPageActionsAtom: { default: null } });
-stub("src/lib/configs/general.config.ts", { MOBILE_TARGET: "min-h-11 min-w-11", generalConfig: {} });
-stub("src/utils/helperFunctions/Views/ViewsHelperFunctions.ts", { getActiveEmptySectionSettingFromProject: () => "Shown", getActiveStalenessFromProject: () => false });
-stub("src/utils/helperFunctions/Views/FilterHelperFunctions.ts", { defaultFilterSettings: { matchFilters: "ANY", addedFilters: [] } });
-stub("src/styles/linksModal.module.scss", {});
-stub("reactstrap", { ModalBody: box });
-stub("src/components/Common/CommonModalComponents/index.tsx", {
+stubModule(test, "src/store/currentPageActions.ts", { currentPageActionsAtom: { default: null } });
+stubModule(test, "src/lib/configs/general.config.ts", { MOBILE_TARGET: "min-h-11 min-w-11", generalConfig: {} });
+stubModule(test, "src/utils/helperFunctions/Views/ViewsHelperFunctions.ts", { getActiveEmptySectionSettingFromProject: () => "Shown", getActiveStalenessFromProject: () => false });
+stubModule(test, "src/utils/helperFunctions/Views/FilterHelperFunctions.ts", { defaultFilterSettings: { matchFilters: "ANY", addedFilters: [] } });
+stubModule(test, "src/styles/linksModal.module.scss", {});
+stubModule(test, "reactstrap", { ModalBody: box });
+stubModule(test, "src/components/Common/CommonModalComponents/index.tsx", {
   ModalContainerCustom: box, ModalListContainer: box, ModalHintBar: () => null,
   ModalHeaderComp: ({ header }) => React.createElement("h2", null, header),
   ModalInput: ({ value, placeholder, onChange }) => {
@@ -42,36 +39,36 @@ stub("src/components/Common/CommonModalComponents/index.tsx", {
   },
   ModalRowElementContainer: ({ children, onClick, id, role, onKeyDown, "aria-checked": checked }) => React.createElement("button", { onClick, id, role, onKeyDown, "aria-checked": checked }, children),
 });
-stub("src/hooks/MultiPages/useGetMembersForAssignees.ts", { useGetAllMembersForAssign: (_key, _id, _data, options) => {
+stubModule(test, "src/hooks/MultiPages/useGetMembersForAssignees.ts", { useGetAllMembersForAssign: (_key, _id, _data, options) => {
   memberQueryEnabled = options?.enabled;
   return { data: members };
 } });
-stub("src/hooks/Task Detail/useAssignTaskUser.ts", { useAssignTaskUser: () => noop });
-stub("src/components/Common/UserAvatar.tsx", { default: () => React.createElement("img", { alt: "person" }) });
-stub("next/navigation", { useRouter: () => ({ push() {} }), usePathname: () => pathname });
-stub("src/hooks/RecoilRoot/useHypertasksRecoilStates.ts", { default: () => ({ resetShowCommands: noop }) });
-stub("src/lib/contexts/TourContext.tsx", { useTourContext: () => ({ endTour: noop }) });
-stub("src/hooks/MultiPages/useGetAllProjectsMinimal.ts", { useGetAllProjectsMinimal: () => ({ data: [{ id: 1, title: "Alpha" }] }) });
-stub("src/components/PageComponents/Interactive-Onboarding/Components/TutorialTip.tsx", { default: () => null });
-stub("src/components/Modals/Sheets/index.ts", { MobileBottomSheet: box });
-stub("src/components/Modals/commands/HTC/ComposeTaskWriter.tsx", { default: () => null });
-stub("src/components/Modals/commands/HTC/AllCommands.ts", {
+stubModule(test, "src/hooks/Task Detail/useAssignTaskUser.ts", { useAssignTaskUser: () => noop });
+stubModule(test, "src/components/Common/UserAvatar.tsx", { default: () => React.createElement("img", { alt: "person" }) });
+stubModule(test, "next/navigation", { useRouter: () => ({ push() {} }), usePathname: () => pathname });
+stubModule(test, "src/hooks/RecoilRoot/useHypertasksRecoilStates.ts", { default: () => ({ resetShowCommands: noop }) });
+stubModule(test, "src/lib/contexts/TourContext.tsx", { useTourContext: () => ({ endTour: noop }) });
+stubModule(test, "src/hooks/MultiPages/useGetAllProjectsMinimal.ts", { useGetAllProjectsMinimal: () => ({ data: [{ id: 1, title: "Alpha" }] }) });
+stubModule(test, "src/components/PageComponents/Interactive-Onboarding/Components/TutorialTip.tsx", { default: () => null });
+stubModule(test, "src/components/Modals/Sheets/index.ts", { MobileBottomSheet: box });
+stubModule(test, "src/components/Modals/commands/HTC/ComposeTaskWriter.tsx", { default: () => null });
+stubModule(test, "src/components/Modals/commands/HTC/AllCommands.ts", {
   getAllCommands: () => [], getMobileCommandGroups: (groups) => groups, getBoardMenuCommands: (groups) => groups,
 });
-stub("src/components/Modals/commands/HTC/cardSettingsCommand.ts", { withCardSettingsCommand: (groups) => groups });
-stub("src/hooks/MultiPages/HTC/useHTC.tsx", { default: (groups) => {
+stubModule(test, "src/components/Modals/commands/HTC/cardSettingsCommand.ts", { withCardSettingsCommand: (groups) => groups });
+stubModule(test, "src/hooks/MultiPages/HTC/useHTC.tsx", { default: (groups) => {
   return {
     keyword: "", filterCommands: groups, hoveredGroup: 0, selectedCommand: null,
     onKeyChange: noop, handleCommandSelect: noop, setHoveredGroupIndex: noop, setCurrentCommandIndex: noop, setSelectedCommand: noop,
   };
 } });
-stub("src/components/Modals/commands/HTC/CommandGroup.tsx", { default: ({ filterCommands, onClickHandler }) =>
+stubModule(test, "src/components/Modals/commands/HTC/CommandGroup.tsx", { default: ({ filterCommands, onClickHandler }) =>
   filterCommands.map((group) => React.createElement("section", { key: group.group, "data-group": group.group },
     group.commandLists.map((command) => React.createElement("button", { key: command.key, "data-mode": command.commandMode, onClick: () => onClickHandler(command) }, command.name)))) });
-stub("src/components/Modals/FilterModals/SelectFilters/FilterHTC.tsx", { default: ({ extraFilters }) => React.createElement("div", { "data-filters": true }, extraFilters) });
+stubModule(test, "src/components/Modals/FilterModals/SelectFilters/FilterHTC.tsx", { default: ({ extraFilters }) => React.createElement("div", { "data-filters": true }, extraFilters) });
 const jiti = require("jiti")(__filename, { interopDefault: true, jsx: { runtime: "automatic" }, alias: { "@": path.join(root, "src") } });
 global.React = React;
-stub("src/hooks/MultiPages/Filters/useFilterView.ts", { useFilterView: () => ({
+stubModule(test, "src/hooks/MultiPages/Filters/useFilterView.ts", { useFilterView: () => ({
   keyword: "", onKeyChange: noop, selectedIndex: 0, setSelectedIndex: noop,
   filteredCommands: [], activeFilters: { matchFilters: "ANY", addedFilters: [] },
 }) });
