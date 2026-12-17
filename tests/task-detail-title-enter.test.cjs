@@ -3,30 +3,23 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
 const React = require("react");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const noop = () => null;
 
-function load(relative, dependencies, exportName = "default") {
-  const source = fs.readFileSync(path.join(root, relative), "utf8");
-  const js = ts.transpileModule(source, {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  const exports = {};
-  for (const dependency of Object.values(dependencies)) {
-    if (dependency && "default" in dependency) dependency.__esModule = true;
+function load(relative, dependencies = {}, exportName = "default") {
+  const stubs = { ...dependencies };
+  if (!("@/lib/taskDetailReads" in stubs)) stubs["@/lib/taskDetailReads"] = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true })(path.join(root, "src/lib/taskDetailReads.ts"));
+  if ("@/hooks/useFlag" in stubs) {
+    const useFlag = stubs["@/hooks/useFlag"];
+    stubs["@/hooks/useFlag"] = { ...useFlag, useFlagReady: () => true, useFlag: key => key === "htpr-7009-dedupe-task-detail-reads" ? false : useFlag.useFlag(key) };
+  } else {
+    stubs["@/hooks/useFlag"] = { useFlag: () => false, useFlagReady: () => true };
   }
-  new Function("require", "exports", js)((name) => {
-    if (name === "@/lib/taskDetailReads" && !(name in dependencies)) return require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true })(path.join(root, "src/lib/taskDetailReads.ts"));
-    if (name === "@/hooks/useFlag" && name in dependencies) return { ...dependencies[name], useFlagReady: () => true, useFlag: key => key === "htpr-7009-dedupe-task-detail-reads" ? false : dependencies[name].useFlag(key) };
-    if (name === "react" || name === "react/jsx-runtime") return require(name);
-    if (name === "@/hooks/useFlag" && !(name in dependencies)) return { useFlag: () => false, useFlagReady: () => true };
-    if (name === "@/lib/flags/keys") return { ...dependencies[name], HTPR_7009_DEDUPE_TASK_DETAIL_READS_FLAG: "htpr-7009-dedupe-task-detail-reads" };
-    assert.ok(name in dependencies, `Unexpected dependency ${name}`);
-    return dependencies[name];
-  }, exports);
+  stubs["@/lib/flags/keys"] = { ...stubs["@/lib/flags/keys"], HTPR_7009_DEDUPE_TASK_DETAIL_READS_FLAG: "htpr-7009-dedupe-task-detail-reads" };
+  const exports = loadModule(relative, stubs, { cache: new Map() });
   return exportName ? exports[exportName] : exports;
 }
 
