@@ -58,48 +58,6 @@ test("duplicateTags joins label loads", async () => {
   assert.equal(queries[0].relationLoadStrategy, "join");
 });
 
-test("unAssignMembersNotInNewBoard runs follower and waitingOn writes alongside assignee writes", async () => {
-  const started = [];
-  let release;
-  const gate = new Promise((resolve) => {
-    release = resolve;
-  });
-  const prisma = {
-    assignees: {
-      findMany: async () => [{ id: 1, userId: 9, agentId: null }],
-      deleteMany: async () => {
-        started.push("assignee-delete");
-        await gate;
-      },
-    },
-    follower: {
-      findMany: async () => [{ id: 2, userId: 9, agentId: null }],
-      deleteMany: async () => {
-        started.push("follower-delete");
-      },
-    },
-    task: {
-      findUnique: async () => ({ waitingOnUserId: 9, waitingOnAgentId: null }),
-      update: async () => {
-        started.push("waitingOn-update");
-        return {};
-      },
-    },
-  };
-  const mover = loadMover(prisma);
-  let settled = false;
-  const pending = mover
-    .unAssignMembersNotInNewBoard(20, 2, { humanIds: new Set([1]), agentIds: new Set() })
-    .then(() => {
-      settled = true;
-    });
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(settled, false);
-  assert.deepEqual(started.slice().sort(), ["assignee-delete", "follower-delete", "waitingOn-update"]);
-  release();
-  await pending;
-});
-
 test("moveTaskToDifferentBoard joins page queries, selects ranking, reuses section title, and batches related updates", async () => {
   const tree = {
     20: { id: 20, projectId: 1, userId: 7, parentTaskId: null, subTasks: [{ id: 21, subTasks: [] }] },

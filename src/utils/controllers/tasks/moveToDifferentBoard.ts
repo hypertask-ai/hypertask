@@ -390,26 +390,23 @@ export async function unAssignMembersNotInNewBoard(taskId: number, newProjectId:
   const unallowedAssigneeIds = assignees.filter((a) => !isAllowed(a)).map((a) => a.id);
   const unallowedFollowerIds = followers.filter((f) => !isAllowed(f)).map((f) => f.id);
 
+  if (unallowedAssigneeIds.length > 0) {
+    await prisma.assignees.deleteMany({
+      where: { id: { in: unallowedAssigneeIds } },
+    });
+  }
+
+  if (unallowedFollowerIds.length > 0) {
+    await prisma.follower.deleteMany({
+      where: { id: { in: unallowedFollowerIds } },
+    });
+  }
+
+  if (assignees.length > 0) await prisma.assignees.updateMany({ where: { taskId }, data: { snoozeUntil: null } });
   const waitingOn: { waitingOnUserId?: null; waitingOnAgentId?: null } = {};
   if (task?.waitingOnUserId != null && !allowed.humanIds.has(task.waitingOnUserId)) waitingOn.waitingOnUserId = null;
   if (task?.waitingOnAgentId != null && !allowed.agentIds.has(task.waitingOnAgentId)) waitingOn.waitingOnAgentId = null;
-
-  await Promise.all([
-    (async () => {
-      if (unallowedAssigneeIds.length > 0) {
-        await prisma.assignees.deleteMany({
-          where: { id: { in: unallowedAssigneeIds } },
-        });
-      }
-      if (assignees.length > 0) await prisma.assignees.updateMany({ where: { taskId }, data: { snoozeUntil: null } });
-    })(),
-    unallowedFollowerIds.length > 0
-      ? prisma.follower.deleteMany({ where: { id: { in: unallowedFollowerIds } } })
-      : Promise.resolve(),
-    Object.keys(waitingOn).length > 0
-      ? prisma.task.update({ where: { id: taskId }, data: waitingOn })
-      : Promise.resolve(),
-  ]);
+  if (Object.keys(waitingOn).length > 0) await prisma.task.update({ where: { id: taskId }, data: waitingOn });
 }
 
 export async function cleanupTaskAndNestedSubtasks(task: any, newProjectId: number) {
