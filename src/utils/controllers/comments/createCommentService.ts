@@ -148,6 +148,7 @@ export async function createCommentService(params: CreateCommentParams) {
         },
       },
     },
+    relationLoadStrategy: "join",
   });
 
   if (!task) {

@@ -20,7 +20,7 @@ export async function toggleSavedContent({ userId, agentId = null, taskId, proje
   };
 
   return withTaskStarWriteLock(taskId, async (tx) => {
-    const checkSave = await tx.savedContent.findFirst({ where: whereClause });
+    const checkSave = await tx.savedContent.findFirst({ where: whereClause, select: { id: true } });
     if (checkSave) {
       await tx.savedContent.deleteMany({ where: whereClause });
       return { status: 201 as const };
@@ -33,6 +33,7 @@ export async function toggleSavedContent({ userId, agentId = null, taskId, proje
         task: includeSavedContentComment(userId, !isPrivateTaskStar),
         comment: { include: { creator: true } },
       },
+      relationLoadStrategy: "join",
     });
     return { status: 200 as const, saved };
   });

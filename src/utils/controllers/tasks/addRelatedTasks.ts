@@ -63,6 +63,7 @@ export const addRelatedTasks = async (relations: any, userId: number, agentId?: 
           },
         },
       },
+      relationLoadStrategy: "join",
     });
 
     if (!currentTask)
@@ -90,6 +91,7 @@ export const addRelatedTasks = async (relations: any, userId: number, agentId?: 
         console.log("🚀 ~ addRelatedTasks ~ taskToFind:", taskToFind);
 
         if (taskToFind) {
+          if (taskToFind.id === currentTask.id) continue;
           if (
             currentTask.parentTaskId !== taskToFind.id &&
             currentTask.subTasks.every(
@@ -98,7 +100,7 @@ export const addRelatedTasks = async (relations: any, userId: number, agentId?: 
           ) {
             const relationType: TaskRelationType =
               related.relationType ?? "RelatedTo";
-            const existingRelation = await prisma.taskRelations.findFirst({
+            const existingRelationPromise = prisma.taskRelations.findFirst({
               where: {
                 OR: [
                   {
@@ -111,36 +113,30 @@ export const addRelatedTasks = async (relations: any, userId: number, agentId?: 
                   },
                 ],
               },
-              include: {
-                targetTask: {
-                  select: {
-                    title: true,
-                    id: true,
-                  },
-                },
-                sourceTask: {
-                  select: {
-                    title: true,
-                    id: true,
-                  },
-                },
+              select: {
+                id: true,
+                relationType: true,
+                sourceTaskId: true,
+                targetTaskId: true,
               },
             });
+            const cyclePromise = isBlockingRelationType(relationType)
+              ? wouldCreateBlockingCycle(prisma, {
+                  sourceTaskId: currentTask.id,
+                  targetTaskId: taskToFind.id,
+                  relationType,
+                })
+              : Promise.resolve(false);
+            const [existingRelation, wouldCreateCycle] = await Promise.all([
+              existingRelationPromise,
+              cyclePromise,
+            ]);
             console.log(
               "🚀 ~ addRelatedTasks ~ existingRelation:",
               existingRelation
             );
 
-            if (taskToFind.id === currentTask.id) continue;
-
-            if (
-              isBlockingRelationType(relationType) &&
-              (await wouldCreateBlockingCycle(prisma, {
-                sourceTaskId: currentTask.id,
-                targetTaskId: taskToFind.id,
-                relationType,
-              }))
-            ) {
+            if (wouldCreateCycle) {
               return {
                 status: 400,
                 json: { message: "Blocking relation would create a dependency cycle" },
@@ -157,6 +153,7 @@ export const addRelatedTasks = async (relations: any, userId: number, agentId?: 
                 include: {
                   targetTask: true,
                 },
+                relationLoadStrategy: "join",
               });
 
               relationAdded.push(relation);
@@ -177,6 +174,7 @@ export const addRelatedTasks = async (relations: any, userId: number, agentId?: 
                 include: {
                   targetTask: true,
                 },
+                relationLoadStrategy: "join",
               });
 
               relationAdded.push(relation);
