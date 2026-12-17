@@ -585,32 +585,54 @@ const notificationGetAll = async (
             (taskId) => !taskIdsWithReadState.has(taskId)
           );
 
+          const rsTaskIds = readStates.map((readState) => readState.taskId);
+          const rsLastReadAts = readStates.map((readState) => readState.lastReadAt);
           const [unreadCommentCounts, unreadNotificationCounts] =
             await Promise.all([
             readStates.length
-              ? prisma.comment.groupBy({
-                  by: ["taskId"],
-                  where: {
-                    AND: [
-                      {
-                        OR: readStates.map((readState) => ({
-                          taskId: readState.taskId,
-                          createdAt: { gt: readState.lastReadAt },
-                        })),
-                      },
-                      {
-                        OR: [
-                          { creatorId: null },
-                          { creatorId: { not: parsedUserId } },
-                          { agentId: { not: null } },
-                        ],
-                      },
-                    ],
-                    activity: { equals: Prisma.DbNull },
-                  },
-                  _count: { _all: true },
-                })
-              : Promise.resolve([]),
+              ? typeof prisma.$queryRaw === "function"
+                ? (await prisma.$queryRaw<{ taskId: number; count: number }[]>`
+                    SELECT rs."taskId", counts."cnt"::int AS "count"
+                    FROM unnest(${rsTaskIds}::int[], ${rsLastReadAts}::timestamptz[]) AS rs("taskId", "lastReadAt")
+                    CROSS JOIN LATERAL (
+                      SELECT COUNT(*)::int AS "cnt"
+                      FROM "Comment" c
+                      WHERE c."taskId" = rs."taskId"
+                        AND c."createdAt" > rs."lastReadAt"
+                        AND c."activity" IS NULL
+                        AND (
+                          c."creatorId" IS NULL
+                          OR c."creatorId" <> ${parsedUserId}
+                          OR c."agentId" IS NOT NULL
+                        )
+                    ) AS counts
+                    WHERE counts."cnt" > 0
+                  `).map((row) => ({ taskId: row.taskId, count: row.count }))
+                : prisma.comment.groupBy({
+                    by: ["taskId"],
+                    where: {
+                      AND: [
+                        {
+                          OR: readStates.map((readState) => ({
+                            taskId: readState.taskId,
+                            createdAt: { gt: readState.lastReadAt },
+                          })),
+                        },
+                        {
+                          OR: [
+                            { creatorId: null },
+                            { creatorId: { not: parsedUserId } },
+                            { agentId: { not: null } },
+                          ],
+                        },
+                      ],
+                      activity: { equals: Prisma.DbNull },
+                    },
+                    _count: { _all: true },
+                  }).then((rows) =>
+                    rows.map((row) => ({ taskId: row.taskId, count: row._count._all })),
+                  )
+              : Promise.resolve([] as { taskId: number; count: number }[]),
             taskIdsWithoutReadState.length
               ? prisma.notification.groupBy({
                   by: ["taskId"],
@@ -629,7 +651,7 @@ const notificationGetAll = async (
           ]);
 
           unreadCommentCounts.forEach((row) => {
-            unreadCountByTaskId.set(row.taskId, row._count._all);
+            unreadCountByTaskId.set(row.taskId, row.count);
           });
 
           unreadNotificationCounts.forEach((row) => {
