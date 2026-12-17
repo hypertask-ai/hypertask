@@ -6,21 +6,14 @@ const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { createPortal } = require("react-dom");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const base = "src/components/PageComponents/TaskDetail/CommentAndDescription/";
-function compile(file, mocks = {}, source = fs.readFileSync(path.join(root, file), "utf8")) {
-  const exports = {};
-  const js = ts.transpileModule(source, {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  new Function("require", "exports", js)((name) => {
-    if (name === "react" || name === "react/jsx-runtime") return require(name);
-    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-    return "default" in mocks[name] ? { __esModule: true, ...mocks[name] } : mocks[name];
-  }, exports);
-  return exports;
+function compile(file, mocks = {}, source) {
+  return source === undefined
+    ? loadModule(file, mocks, { cache: new Map() })
+    : loadSource(source, mocks, { cache: new Map(), tsx: true });
 }
 const editTarget = compile("src/lib/taskDetailEditTarget.ts");
 const doubleTap = compile("src/hooks/MultiPages/useDoubleTap.ts");

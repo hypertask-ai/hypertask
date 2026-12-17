@@ -7,7 +7,7 @@
 - `skill-chat-followup` Ctrl+J that used a skill opens AI chat at once (`htpr-7319-skill-chat-followup` retired; always on). The first message still says it created the ticket from your note, then adds how that skill changed the ticket.
 - `scoped-agent-skills` With `htpr-7663-scoped-agent-skills` on, a team-bound agent can list board skills on readable boards in its team without a project id. Off, that list is refused.
 - `chat-skill-drafts` AI chat shows a full skill draft and saves it only after you approve that draft in a new message (flag retired; always on).
-- `skill-offers` With `htpr-7779-skill-offers` on, the same instruction repeated on one board can show one Skill suggestion card. Off hides the card and stops counting.
+- `skill-offers` Retired at OFF. The repeated-instruction Skill suggestion card is gone and chat does not count repeated instructions.
 - `builtin-board-skills` With `htpr-7745-builtin-board-skills` on, `GET /api/ai/skills?projectId=<board>`, `GET /api/mcp/skills`, `hypertask_list_skills` and `/slug` resolution include the five built-in starter skills (inbox triage, board triage, catch me up, decisions, write a ticket) from `src/lib/ai/builtinBoardSkills.ts`; a board skill with the same slug overrides or disables the built-in. Settings renders them as Built-in rows and copies an edit through `src/components/Modals/Settings/SkillLibrary.tsx` (`src/app/api/ai/skills/route.ts`).
 - `skill-runs-in-sidebar` Picking a `/slug` in a ticket comment runs it in the AI chat sidebar with the ticket and the comment draft (flag retired; always on).
 
@@ -61,7 +61,7 @@ permission and write routes.
 
 ### A repeated instruction becomes a skill offer
 
-The card is `htpr-7779-skill-offers`. Off, no card appears, and chat
+The card `htpr-7779-skill-offers` is retired at OFF. No card appears, and chat
 does not count repeated instructions.
 
 On a private QA board, sign in as user 985 and start three separate
@@ -75,8 +75,7 @@ reason for skill or board memory.
 Dismiss with **Not now**: the card must say it will not be suggested
 again, and the next qualifying chat turn on that board must show no
 card. A second pattern must not appear in the same six hours on that
-board. Check `GET /api/ai/skill-offers?id=<id>` returns only your own
-offer, and that another account gets 403 or 404.
+board, and another account must never see the offer.
 
 **Draft it** must send one chat message and the usual skill draft must
 follow, with nothing saved until you approve. **Save board rule** on a

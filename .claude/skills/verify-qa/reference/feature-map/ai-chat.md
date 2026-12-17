@@ -358,6 +358,10 @@ Record route statuses, proposal states and ticket links, plus desktop and
 phone screenshots. Remove only the recorded Sandbox tickets, session and
 agent created by this run, through the app APIs.
 
+### Skill suggestion card
+
+`htpr-7779-skill-offers` is retired at OFF. `src/components/AI_CHAT/MessageItem.tsx` renders no Skill suggestion card, `src/lib/ai/skillOffers/offer.ts` stops counting repeated instructions, and the retired skill-offer handler is removed from `src/app/api`.
+
 ### Manual chat control
 
 Flag `htpr-8088-manual-chat` is retired and always on. The docked chat opens only

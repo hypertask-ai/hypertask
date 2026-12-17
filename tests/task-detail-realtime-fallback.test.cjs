@@ -1,48 +1,18 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const { preserveTaskAssigneesChangedDuringFetch } = require("jiti")(__filename)(path.join(root, "src/lib/realtime/taskDetailRefresh.ts"));
 
 function loadHook(stubs) {
-  const filename = path.join(
-    root,
-    "src/hooks/realtime/useTaskCommentsRealtime.ts",
-  );
-  const source = fs.readFileSync(filename, "utf8");
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-    fileName: filename,
-  }).outputText;
-  const loadedModule = { exports: {} };
-  const localRequire = (request) => stubs[request] ?? {
+  return loadModule("src/hooks/realtime/useTaskCommentsRealtime.ts", {
     "@/hooks/useFlag": { useFlag: () => false, useFlagReady: () => true },
     "@/lib/flags/keys": {},
     "@/lib/taskDetailReads": {},
-  }[request] ?? require(request);
-
-  new Function(
-    "module",
-    "exports",
-    "require",
-    "__filename",
-    "__dirname",
-    javascript,
-  )(
-    loadedModule,
-    loadedModule.exports,
-    localRequire,
-    filename,
-    path.dirname(filename),
-  );
-  return loadedModule.exports;
+    ...stubs,
+  }, { cache: new Map() });
 }
 
 function createEventTarget(properties = {}) {
