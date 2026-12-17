@@ -74,13 +74,29 @@ const handler: NextApiHandler = async (req, res) => {
     const scope = activeBoardId ? [activeBoardId] : ids
     scope.push(...ids.filter((id) => !scope.includes(id)))
     const recent = new Date(Date.now() - 90 * 86400000)
-    const where = { OR: [
+    const fallbackWhere = { OR: [
       ...(activeBoardId ? [{ members: { some: { projectId: activeBoardId } } }] : []),
       { members: { some: { projectId: { in: ids } } } },
       { tasks: { some: { projectId: { in: scope }, ...(!activeBoardId ? { createdAt: { gte: recent } } : {}) } } },
       { assignees: { some: { task: { projectId: { in: scope } }, ...(!activeBoardId ? { assignedAt: { gte: recent } } : {}) } } },
       ...(operator === 'commenter' ? [{ comments: { some: { activity: { equals: Prisma.DbNull }, task: { projectId: { in: scope }, status: { in: ['Normal' as const, 'Archive' as const] } } } } }] : []),
     ] }
+    const scopedUserRows = typeof prisma.$queryRaw === 'function'
+      ? await prisma.$queryRaw<{ id: number }[]>(Prisma.sql`
+          SELECT "userId" AS id FROM "Member" WHERE "projectId" = ANY(${ids}::int[])
+          UNION
+          SELECT "userId" AS id FROM "Task" WHERE "projectId" = ANY(${scope}::int[])${activeBoardId ? Prisma.empty : Prisma.sql` AND "createdAt" >= ${recent}`}
+          UNION
+          SELECT a."userId" AS id FROM "Assignees" a INNER JOIN "Task" t ON t.id = a."taskId" WHERE t."projectId" = ANY(${scope}::int[])${activeBoardId ? Prisma.empty : Prisma.sql` AND a."assignedAt" >= ${recent}`}${operator === 'commenter' ? Prisma.sql`
+          UNION
+          SELECT c."creatorId" AS id FROM "Comment" c INNER JOIN "Task" t ON t.id = c."taskId" WHERE c."creatorId" IS NOT NULL AND c."activity" IS NULL AND t."projectId" = ANY(${scope}::int[]) AND t."status" IN ('Normal'::"Status", 'Archive'::"Status")` : Prisma.empty}
+        `)
+      : null
+    const eligibleUserIds = Array.isArray(scopedUserRows)
+      ? [...new Set(scopedUserRows.map((row) => Number(row.id)).filter((id) => Number.isSafeInteger(id) && id > 0))]
+      : null
+    if (eligibleUserIds && eligibleUserIds.length === 0) return res.status(200).json({ candidates: [] })
+    const where: Prisma.UserWhereInput = eligibleUserIds ? { id: { in: eligibleUserIds } } : fallbackWhere
     const select = {
       id: true, displayName: true, email: true,
       members: { where: { projectId: activeBoardId ?? { in: ids } }, select: { projectId: true }, take: 1 },
