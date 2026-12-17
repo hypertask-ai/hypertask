@@ -1555,6 +1555,7 @@ const baseline = {
         "project",
         [
           {
+            "relationLoadStrategy": "join",
             "where": {
               "id": 15,
               "AND": [
@@ -1635,6 +1636,7 @@ const baseline = {
         "tasks",
         [
           {
+            "relationLoadStrategy": "join",
             "where": {
               "projectId": 15,
               "project": {

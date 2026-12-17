@@ -30,6 +30,7 @@ export async function loadVelocityReport({
   now = new Date(),
 }: LoadVelocityReportArgs): Promise<VelocityReport | null> {
   const project = await prisma.project.findFirst({
+    relationLoadStrategy: "join",
     where: {
       id: projectId,
       ...getProjectWhere(userId, null, teamScope),
@@ -63,6 +64,7 @@ export async function loadVelocityReport({
 
   const [tasks, comments] = await Promise.all([
     prisma.task.findMany({
+      relationLoadStrategy: "join",
       where: {
         projectId,
         project: getProjectWhere(actingUserId, actingAgentId, teamScope),
