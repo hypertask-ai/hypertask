@@ -1,8 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
 const path = require('node:path')
-const ts = require('typescript')
+const { loadModule } = require('./helpers/loadModule.cjs')
 
 const root = path.resolve(__dirname, '..')
 const jiti = require('jiti')(__filename, {
@@ -15,18 +14,6 @@ const {
   mapMcpCommentReaction,
   reactionAgentIds,
 } = jiti(path.join(root, 'src/lib/mcp/comments/reactionResponse.ts'))
-
-const routeSource = fs.readFileSync(
-  path.join(root, 'src/lib/mcp/operations/comments/operation.ts'),
-  'utf8'
-)
-const routeJavascript = ts.transpileModule(routeSource, {
-  compilerOptions: {
-    esModuleInterop: true,
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText
 
 function loadCommentsRoute({
   authContext = { user: { id: 6 }, agentId: null, teamScope: null },
@@ -175,7 +162,6 @@ function loadCommentsRoute({
       findUnique: async () => ({ id: 6, email: 'owner@example.test', displayName: 'Valentin Yeo' }),
     },
   }
-  const routeModule = { exports: {} }
   const modules = {
     '@/utils/controllers/projects/getAllIncludes': require('./helpers/agent-board-scope.cjs').access,
     '@/lib/media/inlineAgentImages.server': { inlineAgentImagesForUser: async (html) => html },
@@ -276,15 +262,18 @@ function loadCommentsRoute({
   modules['@/lib/mcp/comments/visibleReactionAgents'] =
     require('./helpers/visible-reaction-agents.cjs').loadVisibleReactionAgentsModule(mockRequire)
 
-  new Function('module', 'exports', 'require', routeJavascript)(
-    routeModule,
-    routeModule.exports,
-    mockRequire
-  )
+  const resolveStub = (request) => {
+    try { return mockRequire(request) } catch { return undefined }
+  }
+  const stubs = new Proxy({}, {
+    has: (_target, request) => Boolean(resolveStub(String(request))),
+    get: (_target, request) => resolveStub(String(request)),
+  })
+  const route = loadModule('src/lib/mcp/operations/comments/operation.ts', stubs)
 
   return {
-    GET: routeModule.exports.GET,
-    POST: routeModule.exports.POST,
+    GET: route.GET,
+    POST: route.POST,
     commentsFixture,
     queryCalls,
     resolverCalls,

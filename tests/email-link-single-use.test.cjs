@@ -5,7 +5,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
-const ts = require('typescript')
+const { loadModule } = require('./helpers/loadModule.cjs')
 const jwt = require('jsonwebtoken')
 const React = require('react')
 const { renderToString } = require('react-dom/server')
@@ -25,23 +25,7 @@ function loadTs(relativePath, aliases = {}) {
     '@/hooks/useFlag': { useFlag: () => false },
     '@/lib/auth/getSessionUser': { getSessionUser: async () => null },
   }, aliases)
-
-  const javascript = ts.transpileModule(fs.readFileSync(path.join(root, relativePath), 'utf8'), {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-      jsx: ts.JsxEmit.ReactJSX,
-    },
-  }).outputText
-  const loaded = { exports: {} }
-  new Function('require', 'module', 'exports', javascript)(
-    (specifier) => {
-      const value = aliases[specifier] ?? require(specifier)
-      return value?.default ? { __esModule: true, ...value } : value
-    }, loaded, loaded.exports,
-  )
-  return loaded.exports
+  return loadModule(relativePath, aliases)
 }
 
 const legacySignInEmail = loadTs('src/lib/email/signInEmail.ts', {
