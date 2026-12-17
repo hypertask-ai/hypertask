@@ -68,9 +68,30 @@ const route = taskWriteRoute({
     const restoreInbox = archiveStatus === "Normal";
 
     const taskEntries = validEntries.filter(({ notificationId }) => !accessIds.has(Number(notificationId)));
-    const notificationIdList = taskEntries.map(({ notificationId }) => notificationId);
-    const taskIds = [...new Set(taskEntries.map(({ taskId }) => taskId).filter(Boolean))];
+    const agentOwnedRows = taskEntries.length > 0
+      ? await prisma.notification.findMany({
+          where: { id: { in: taskEntries.map(({ notificationId }) => Number(notificationId)) }, userId: session.userId },
+          select: { id: true, agentId: true },
+        })
+      : [];
+    const agentOwnedIds = new Set(agentOwnedRows.filter((row) => row.agentId != null).map(({ id }) => id));
+    const humanEntries = taskEntries.filter(({ notificationId }) => !agentOwnedIds.has(Number(notificationId)));
+    const notificationIdList = humanEntries.map(({ notificationId }) => notificationId);
+    const taskIds = [...new Set(humanEntries.map(({ taskId }) => taskId).filter(Boolean))];
     const archivedAt = restoreInbox ? null : new Date();
+    const siblingAgentIds = !restoreInbox && taskIds.length > 0
+      ? (await prisma.notification.findMany({
+          where: {
+            taskId: { in: taskIds },
+            userId: session.userId,
+            status: { not: "Deleted" },
+          },
+          select: { id: true, agentId: true },
+        }))
+          .filter((row) => row.agentId != null)
+          .map(({ id }) => id)
+      : [];
+    const siblingExclusions = [...new Set([...notificationIdList, ...siblingAgentIds])];
 
     const result = await prisma.$transaction(async (tx) => {
       const archived = await tx.notification.updateMany({
@@ -89,7 +110,7 @@ const route = taskWriteRoute({
           where: {
             taskId: { in: taskIds },
             userId: session.userId,
-            id: { notIn: notificationIdList },
+            id: { notIn: siblingExclusions },
             status: { not: "Deleted" },
           },
           data: {

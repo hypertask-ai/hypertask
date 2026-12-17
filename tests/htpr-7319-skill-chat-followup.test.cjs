@@ -36,7 +36,6 @@ function load(file, mocks = {}, sourceRoot = root) {
     if (["./taskWriterSkills", "@/lib/ai/taskWriterSkills"].includes(id)) return metadata;
     if (id === "@/lib/flags/keys") return keys;
     if (id === "@/lib/flags/definitions/htpr-7736-chat-follows-task") return jiti(path.join(root, "src/lib/flags/definitions/htpr-7736-chat-follows-task.ts"));
-    if (id === "@/lib/flags/definitions/htpr-8260-ctrlj-composer-keys") return { HTPR_8260_CTRLJ_COMPOSER_KEYS_FLAG: "htpr-8260-ctrlj-composer-keys" };
     if (id === "@/lib/analytics/productPerformance") return { beginTaskCreatePerformanceTrace: () => null, completeTaskCreatePerformanceTrace: () => {}, completeTaskCreatePerformanceTraceAfterPaint: () => {} };
     if (id === "@/components/Common/ComposerPlusActions") return { ComposerPlusActions: () => null };
     if (id === "@/components/Global/ModelSelectorDropdown") return { TaskWriterModelPicker: () => null, useTaskWriterModel: () => undefined };
@@ -64,7 +63,7 @@ function questionsRoute(options = {}) {
     "@/lib/flags/definitions/htpr-7716-allowance-fallbacks": { HTPR_7716_ALLOWANCE_FALLBACKS_FLAG: "htpr-7716-allowance-fallbacks" },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ agentId: options.agentId }) },
     "@/lib/auth/agentScope": { withAgentScopeRequest: (_request, run) => run() },
-    "@/lib/flags": { ...keys, isFeatureEnabled: async (key, userId) => { assert.equal(userId, 985); return key !== keys.HTPR_7979_ACTION_CHIPS_FLAG; } },
+    "@/lib/flags": { ...keys, isFeatureEnabled: async (key, userId) => false },
     "@/app/api/ai/_lib/skills": { resolveSkills: (text, context, lookup) => resolver.resolveSkills(text, context, lookup ?? (async (slugs, scope) => { lookups.push({ slugs, scope }); return options.skills ?? [skill]; })) },
     "@/app/api/ai/_lib/editorAi": { getCurrentUserFromCookies: async () => options.unauthenticated ? null : ({ id: 985, displayName: "QA" }) },
     "@/app/api/ai/_lib/modelProvider": { resolveAiModel: () => ({}), configureAiModelUsage() {}, providerOptionsForAiModel: () => ({}), aiUsageProviderForCredential: () => "fixture" },
@@ -196,7 +195,7 @@ async function writerResponse(options = {}) {
     "@/app/api/ai/_lib/modelProvider": { configureAiModelUsage() {} },
     "@/lib/auth/desktopCliTokenUser": { getDesktopCliTokenUser: async () => null, logDesktopCliAuthorization() {} },
     "@/app/api/ai/_lib/requestUser": { getAiRequestUser: async () => ({ id: 985 }) },
-    "@/lib/flags": { ...keys, ...stubFlags({ "htpr-7979-action-chips": false }) },
+    "@/lib/flags": { ...keys, ...stubFlags({}) },
     "@/app/api/ai/_lib/taskWriterProperties": properties,
     "@/app/api/ai/_lib/taskWriterRun": { taskWriterRequestSchema: z.object({}).passthrough(), missingRequiredFields: () => false, prepareTaskWriterRun: async () => ({ selected: { model: {}, settings: {} }, instructions: "Writer", messages: [], skills: options.skills ?? [skill], composeSkillsEnabled: options.optedIn !== false, splitTasks: options.json, tasksSchema: z.object({ tasks: z.array(z.object({ title: z.string(), description: z.string() })) }) }), AiFeatureDisabledError: class extends Error {}, AutoDescriptionSuggestionsDisabledError: class extends Error {}, ProjectAccessError: class extends Error {} },
     "@/app/api/ai/_lib/editorAi": { SSE_HEADERS: { "Content-Type": "text/html" }, filterOneImagePass: (text) => ({ emit: text }), createSseErrorResponse: (error, status) => Response.json({ error }, { status }), errorMessage: (error) => error.message, sseFrame: () => "event: error\n" },

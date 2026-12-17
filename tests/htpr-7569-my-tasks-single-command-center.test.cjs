@@ -4,6 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
 const { createJiti } = require("jiti");
+const { loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") } });
@@ -33,14 +34,9 @@ function initializer(file, name) {
 }
 
 function evaluate(expression, bindings) {
-  const js = ts.transpileModule(`const result = (${expression});`, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2020 },
-  }).outputText;
-  return new Function("require", "exports", ...Object.keys(bindings), `${js}; return result;`)((id) => {
-    assert.equal(id, "react/jsx-runtime");
-    const jsx = (type, props) => ({ type, props });
-    return { jsx, jsxs: jsx };
-  }, {}, ...Object.values(bindings));
+  return loadSource(`module.exports = (${expression});`, {
+    "react/jsx-runtime": { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) },
+  }, { tsx: true, globals: bindings });
 }
 
 function commandHostExpressions(file) {

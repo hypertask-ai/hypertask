@@ -2488,6 +2488,18 @@ function sameJsonWithoutKey(base, head, keys, defaultModes = new Map(), expected
   }
 }
 
+function sameLayoutLockWithoutKeys(base, head, keys) {
+  try {
+    const before = JSON.parse(base);
+    const after = JSON.parse(head);
+    if (!Array.isArray(before) || !Array.isArray(after)) return false;
+    const removed = before.some((entry) => keys.includes(entry?.flag));
+    return removed && JSON.stringify(before.filter((entry) => !keys.includes(entry?.flag))) === JSON.stringify(after);
+  } catch {
+    return false;
+  }
+}
+
 function diffRows(diffBase, headSha) {
   return git(["-c", "core.quotePath=false", "diff", "--name-status", "--no-renames", `${diffBase}...${headSha}`])
     .split("\n").filter(Boolean).map((row) => {
@@ -2619,6 +2631,10 @@ function singleFlagRemoval({ diffBase, headSha, keys }) {
     if (row.path === modesPath) {
       if (row.status !== "M" || !sameJsonWithoutKey(showAt(diffBase, modesPath), showAt(headSha, modesPath), keys, defaultModes, expectedMode)) return null;
       sawModes = true;
+      continue;
+    }
+    if (row.path === "e2e/smoke/layout-lock.flag-changes.json") {
+      if (row.status !== "M" || !sameLayoutLockWithoutKeys(showAt(diffBase, row.path), showAt(headSha, row.path), keys)) return null;
       continue;
     }
     if (row.path === FLAG_CEILING_PATH) {

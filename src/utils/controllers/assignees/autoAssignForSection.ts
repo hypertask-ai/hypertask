@@ -1,6 +1,6 @@
 import { agentIdSchema, userIdSchema } from "@/lib/identity";
 import prisma from "@/lib/prisma";
-import { IUser } from "@/models/model";
+import { IUser, IUserActor } from "@/models/model";
 import assigneesAssign from "./assign";
 
 type AutoAssignResult = "ready" | "pending";
@@ -11,7 +11,7 @@ type AutoAssignForSectionProps = {
   taskId: number;
   projectId: number;
   sectionId: number | null;
-  currentUser?: IUser | null;
+  currentUser?: IUserActor | null;
   currentUserId?: number | null;
   agentAssignerId?: string | null;
 };

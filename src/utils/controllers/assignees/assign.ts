@@ -1,7 +1,7 @@
 import { userIdSchema, type AgentId, type UserId, type AssigneeIdentity } from "@/lib/identity";
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { sendDataNewCommentFCM } from "../FCM";
-import { IAssignees, IFCMReqBody, ITask, IUser } from "@/models/model";
+import { IAssignees, IFCMReqBody, ITask, IUser, IUserActor } from "@/models/model";
 import prisma from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import createAssignedActivity, {
@@ -54,7 +54,7 @@ export function isAssigneeUniqueIndexError(error: unknown): boolean {
 }
 
 const assigneesAssign = async (
-  currentUser: IUser,
+  currentUser: IUserActor,
   userId: UserId | null | undefined,
   taskId: number,
   agentId?: AgentId,
@@ -373,7 +373,7 @@ interface ICreateAssigneeProps {
     title: string;
     ticketNumber: string | null;
   };
-  currentUser: IUser;
+  currentUser: IUserActor;
   agentId?: AgentId;
   agentAssignerId?: AgentId;
   assigneeIntent: "Assigned" | "Unassigned";
