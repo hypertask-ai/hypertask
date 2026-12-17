@@ -3,9 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const { PassThrough } = require('node:stream');
-const { createRequire } = require('node:module');
 const { execFileSync } = require('node:child_process');
-const ts = require('typescript');
+const { loadModule } = require('./helpers/loadModule.cjs');
 require('tsx/cjs');
 const React = require('react');
 const { renderToString, renderToPipeableStream } = require('react-dom/server');
@@ -57,28 +56,16 @@ const mocks = {
   '@/hooks/General/useGetUserDrafts': { USER_DRAFTS_QUERY_KEY: id => ['userDrafts', id] },
   '@/hooks/General/useCardParts': { useCardParts: () => require('../src/lib/kanban/cardParts.ts').ALL_CARD_PARTS },
 };
-function load(file) {
-  if (cache.has(file)) return cache.get(file).exports;
-  const loadedModule = { exports: {} }; cache.set(file, loadedModule);
-  const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
-    fileName: file,
-    transformers: { before: [() => source => ts.factory.updateSourceFile(source, [
-      ...source.statements.filter(ts.isImportDeclaration), ...source.statements.filter(s => !ts.isImportDeclaration(s)),
-    ])] },
-    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
-  }).outputText;
-  new Function('require', 'module', 'exports', code)(id => {
-    if (mocks[id]) return mocks[id];
-    if (/Tooltip$|RemindMeComponent$|HTCButton$/.test(id)) return { __esModule: true, default: () => null };
-    if (id.startsWith('@/') || id.startsWith('.')) {
-      const base = id.startsWith('@/') ? path.join(root, 'src', id.slice(2)) : path.resolve(path.dirname(file), id);
-      const target = [base + '.tsx', base + '.ts', path.join(base, 'index.tsx'), path.join(base, 'index.ts')].find(fs.existsSync);
-      assert.ok(target, `resolve ${id}`); return load(target);
-    }
-    return createRequire(file)(id);
-  }, loadedModule, loadedModule.exports);
-  return loadedModule.exports;
-}
+const stub = id => typeof id === 'string' && /Tooltip$|RemindMeComponent$|HTCButton$/.test(id) ? { __esModule: true, default: () => null } : undefined;
+const stubs = new Proxy(mocks, {
+  has: (target, id) => id in target || stub(id) !== undefined,
+  get: (target, id) => id in target ? target[id] : stub(id),
+  getOwnPropertyDescriptor: (target, id) => {
+    const value = id in target ? target[id] : stub(id);
+    return value === undefined ? undefined : { value, enumerable: true, configurable: true, writable: true };
+  },
+});
+const load = file => loadModule(file, stubs, { cache });
 const { FirstScreenSurfaceProvider, useFirstScreenSurface } = load(path.join(root, 'src/lib/firstScreen/SurfaceContext.tsx'));
 const Card = load(path.join(root, 'src/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard.tsx')).default;
 const Row = load(path.join(root, 'src/components/notifications/NotificationRow.tsx')).default;
