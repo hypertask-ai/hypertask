@@ -144,16 +144,19 @@ const handler: NextApiHandler = async (
     new Headers(req.headers as Record<string, string>)
   );
   if (!session) return res.status(401).json({ message: "Unauthorized" });
-  const row = await prisma.user.findUnique({
-    where: { id: session.userId },
-    select: { id: true, accountId: true },
-  });
+  const user = { id: session.userId, accountId: undefined as string | undefined };
+  const [row, grokGemini4Enabled, haiku55Enabled] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: session.userId },
+      select: { id: true, accountId: true },
+    }),
+    import("@/lib/flags")
+      .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_7939_GROK_GEMINI4_MODELS_FLAG, user.id))
+      .catch(() => false),
+    haiku55ModelEnabled(user.id),
+  ]);
   if (!row) return res.status(401).json({ message: "Unauthorized" });
-  const user = { id: row.id, accountId: row.accountId ?? undefined };
-  const grokGemini4Enabled = await import("@/lib/flags")
-    .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_7939_GROK_GEMINI4_MODELS_FLAG, user.id))
-    .catch(() => false);
-  const haiku55Enabled = await haiku55ModelEnabled(user.id);
+  user.accountId = row.accountId ?? undefined;
 
   if (req.method === "GET") {
     const teamId =
@@ -169,10 +172,11 @@ const handler: NextApiHandler = async (
       return res.status(lookup.status).json({ message: lookup.message });
     }
 
-    const customEndpointConfigured = Boolean(
-      await resolveTeamCustomEndpoint({ trustedTeamId: teamId }),
-    );
-    const defaultContext = await getAiDefaultModelContext({ trustedTeamId: teamId, userId: user.id }, haiku55Enabled);
+    const [customEndpoint, defaultContext] = await Promise.all([
+      resolveTeamCustomEndpoint({ trustedTeamId: teamId }),
+      getAiDefaultModelContext({ trustedTeamId: teamId, userId: user.id }, haiku55Enabled),
+    ]);
+    const customEndpointConfigured = Boolean(customEndpoint);
     return res
       .status(200)
       .json(featureModelsResponse(lookup.settings, customEndpointConfigured, haiku55Enabled, defaultContext, grokGemini4Enabled));

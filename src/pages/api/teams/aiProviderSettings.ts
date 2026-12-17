@@ -51,12 +51,16 @@ const handler: NextApiHandler = async (
       return res.status(lookup.status).json({ message: lookup.message });
     }
 
-    const { openaiOnlyDefaultEnabled, hasDirectOpenAiKey, hasClaudeRoute } = await getOpenAiOnlyDefaultContext({ trustedTeamId: teamId, userId: user.id }).catch(() => ({ openaiOnlyDefaultEnabled: false, hasDirectOpenAiKey: false, hasClaudeRoute: false }));
+    const [defaultModelContext, ownerName] = await Promise.all([
+      getOpenAiOnlyDefaultContext({ trustedTeamId: teamId, userId: user.id }).catch(() => ({ openaiOnlyDefaultEnabled: false, hasDirectOpenAiKey: false, hasClaudeRoute: false })),
+      lookup.canManage ? Promise.resolve(null) : teamOwnerName(lookup.ownerUserId),
+    ]);
+    const { openaiOnlyDefaultEnabled, hasDirectOpenAiKey, hasClaudeRoute } = defaultModelContext;
     return res.status(200).json({
       canManage: lookup.canManage,
       defaultModelContext: { openaiOnlyDefaultEnabled, hasDirectOpenAiKey, hasClaudeRoute },
       gdprSafeMode: isGdprSafeModeEnabled(lookup.settings),
-      ownerName: lookup.canManage ? null : await teamOwnerName(lookup.ownerUserId),
+      ownerName,
       ownKeyOnly: isOwnKeyOnlySettings(lookup.settings),
       providers: providerRows(lookup.settings),
     });

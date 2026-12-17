@@ -946,41 +946,40 @@ export async function getOpenAiOnlyDefaultContext(lookup: ByokLookupContext, pla
   const storePlanId = plan ?? await storePlanIdForProject(lookup.projectId, normalizeTeamId(lookup.trustedTeamId ?? lookup.teamId));
   if (storePlanId !== "Pro" && storePlanId !== "AI") return { openaiOnlyDefaultEnabled: true, hasDirectOpenAiKey: false, hasClaudeRoute: false };
   const teamLookup: ByokLookupContext = { ...lookup, agentId: null };
-  const storedTeamKey = await getByokApiKeyForProvider("openai", undefined, teamLookup, { resolveWithoutFlag: true });
   const requestKey = (provider: TByokProviderKey) => getByokApiKeyForProvider(provider, suppliedFlags, lookup, { resolveWithoutFlag: true });
-  const hasClaudeRoute = Boolean(await requestKey("claude")) ||
-    Boolean(await requestKey("gateway")) ||
-    (Boolean(await requestKey("openrouter")) && await teamOpenRouterEnabled(lookup)) ||
-    isVercelAiGatewayKey(storedTeamKey) ||
-    isVercelAiGatewayKey(await resolveTeamByokSecret(MANAGED_TEAM_GATEWAY_PROVIDER, teamLookup));
-  let lunaCredential: AiModelCredential | undefined;
-  try {
-    lunaCredential = await getByokOrTeamGatewayApiKeyForModelOption(getAiModelOptionById("gpt-6-luna")!, suppliedFlags, lookup);
-  } catch (error) {
-    if (!(error instanceof ForcedTeamKeyError)) throw error;
-  }
+  const [storedTeamKey, claudeKey, gatewayKey, openrouterKey, openRouterEnabled, managedGatewayKey, lunaCredential] = await Promise.all([
+    getByokApiKeyForProvider("openai", undefined, teamLookup, { resolveWithoutFlag: true }),
+    requestKey("claude"), requestKey("gateway"), requestKey("openrouter"), teamOpenRouterEnabled(lookup),
+    resolveTeamByokSecret(MANAGED_TEAM_GATEWAY_PROVIDER, teamLookup),
+    getByokOrTeamGatewayApiKeyForModelOption(getAiModelOptionById("gpt-6-luna")!, suppliedFlags, lookup).catch((error) => {
+      if (error instanceof ForcedTeamKeyError) return undefined;
+      throw error;
+    }),
+  ]);
+  const hasClaudeRoute = Boolean(claudeKey) || Boolean(gatewayKey) || (Boolean(openrouterKey) && openRouterEnabled) || isVercelAiGatewayKey(storedTeamKey) || isVercelAiGatewayKey(managedGatewayKey);
   const lunaRunsOnStoredDirectTeamKey = typeof storedTeamKey === "string" && !isVercelAiGatewayKey(storedTeamKey) && lunaCredential === storedTeamKey;
   return { openaiOnlyDefaultEnabled: true, hasDirectOpenAiKey: lunaRunsOnStoredDirectTeamKey, hasClaudeRoute };
 }
 
 export async function getAiDefaultModelContext(lookup: ByokLookupContext, haiku55Enabled?: boolean, plan?: AiDefaultModelContext["plan"], suppliedFlags?: ByokProviderFlag[] | null) {
   const haikuDefaultEnabled = true;
-  const backgroundClaudeEnabled = await backgroundClaudeModelEnabled?.(lookup.userId) ?? false;
   const enabled = haikuDefaultEnabled || (haiku55Enabled ?? (await haiku55ModelEnabled?.(lookup.userId) ?? false));
-  const storePlanId = plan ?? (enabled ? await storePlanIdForProject(lookup.projectId, normalizeTeamId(lookup.trustedTeamId ?? lookup.teamId)) : "Free");
-  let byok: { provider: "claude" | "gateway" | "openrouter"; credential: string } | undefined;
-  if (enabled && storePlanId && storePlanId !== "Free" && !(await internalCompAnthropicCredit(lookup, undefined, storePlanId))) {
-    for (const provider of ["claude", "gateway", "openrouter"] as const) {
-      const credential = await getByokApiKeyForProvider(provider, undefined, lookup, { resolveWithoutFlag: true });
-      if (credential) {
-        byok = { provider, credential };
-        break;
-      }
-    }
-  }
-  const openAiOnlyContext = await getOpenAiOnlyDefaultContext(lookup, storePlanId, suppliedFlags);
-  const anthropicDisabled = backgroundClaudeEnabled && await isAnthropicDisabledForLookup(lookup);
-  const ownModelsOnly = await autoModelEnabled(lookup.userId);
+  const [backgroundClaudeEnabled, storePlanId, ownModelsOnly] = await Promise.all([
+    backgroundClaudeModelEnabled?.(lookup.userId) ?? Promise.resolve(false),
+    plan != null ? Promise.resolve(plan) : (enabled ? storePlanIdForProject(lookup.projectId, normalizeTeamId(lookup.trustedTeamId ?? lookup.teamId)) : Promise.resolve("Free" as const)),
+    autoModelEnabled(lookup.userId),
+  ]);
+  const byokPromise = (async () => {
+    if (!(enabled && storePlanId && storePlanId !== "Free")) return undefined;
+    const [internalComp, claude, gateway, openrouter] = await Promise.all([
+      internalCompAnthropicCredit(lookup, undefined, storePlanId), getByokApiKeyForProvider("claude", undefined, lookup, { resolveWithoutFlag: true }),
+      getByokApiKeyForProvider("gateway", undefined, lookup, { resolveWithoutFlag: true }), getByokApiKeyForProvider("openrouter", undefined, lookup, { resolveWithoutFlag: true }),
+    ]);
+    if (internalComp) return undefined;
+    for (const [provider, credential] of [["claude", claude], ["gateway", gateway], ["openrouter", openrouter]] as const) if (credential) return { provider, credential };
+    return undefined;
+  })();
+  const [byok, openAiOnlyContext, anthropicDisabled] = await Promise.all([byokPromise, getOpenAiOnlyDefaultContext(lookup, storePlanId, suppliedFlags), backgroundClaudeEnabled ? isAnthropicDisabledForLookup(lookup) : Promise.resolve(false)]);
   return { haiku55Enabled: enabled, haikuDefaultEnabled, backgroundClaudeEnabled, anthropicDisabled, plan: storePlanId, hasByok: Boolean(byok), byok, ownModelsOnly, ...openAiOnlyContext };
 }
 
