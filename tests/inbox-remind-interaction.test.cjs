@@ -1,10 +1,10 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
 const test = require("node:test");
 const ts = require("typescript");
 const React = require("react");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 const { act } = React;
 const { createRoot } = require("react-dom/client");
 const { createPortal } = require("react-dom");
@@ -24,15 +24,13 @@ function visit(node) {
 }
 visit(inboxSource);
 assert.ok(clickCapture, "exercise the real enclosing Inbox Link capture handler");
-const captureModule = { exports: {} };
-vm.runInNewContext(ts.transpileModule(`export function handler(notification, openTask, globalIndex) { return ${clickCapture}; }`, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports: captureModule.exports });
+const { handler: captureHandler } = loadSource(`export function handler(notification, openTask, globalIndex) { return ${clickCapture}; }`);
 
 function fixture(mobile, shortcutPeers = false) {
   const dom = new JSDOM('<div id="root"></div>', { url: "https://app.hypertask.ai/inbox?split=All" });
   global.window = dom.window;
   global.document = dom.window.document;
   global.IS_REACT_ACT_ENVIRONMENT = true;
-  const cache = new Map();
   const requests = [];
   const navigation = [];
   const inView = { taskId: 6946, taskProjectId: 7049 };
@@ -84,36 +82,14 @@ function fixture(mobile, shortcutPeers = false) {
       ModalRowElementContainer: ({ children, onClick, onMouseEnter, id, role }) => React.createElement("li", { onClick, onMouseEnter, id, role }, children),
     },
   };
-  function load(relative) {
-    const file = path.join(root, relative);
-    if (cache.has(file)) return cache.get(file).exports;
-    const compiledModule = { exports: {} };
-    cache.set(file, compiledModule);
-    const code = ts.transpileModule(fs.readFileSync(file, "utf8"), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2020, esModuleInterop: true }, fileName: file,
-    }).outputText;
-    const localRequire = (id) => {
-      if (Object.hasOwn(mocks, id)) return { __esModule: true, ...mocks[id] };
-      if (id.startsWith("@/") || id.startsWith(".")) {
-        const base = id.startsWith("@/") ? `src/${id.slice(2)}` : path.relative(root, path.resolve(path.dirname(file), id));
-        const alias = "@/" + base.slice(4);
-        if (Object.hasOwn(mocks, alias)) return { __esModule: true, ...mocks[alias] };
-        const resolved = [base + ".tsx", base + ".ts"].find((name) => fs.existsSync(path.join(root, name)));
-        assert.ok(resolved, `resolve ${id}`);
-        return load(resolved);
-      }
-      return require(id);
-    };
-    vm.runInNewContext(code, { module: compiledModule, exports: compiledModule.exports, require: localRequire, React, document, window, URLSearchParams, setTimeout, clearTimeout, console }, { filename: file });
-    return compiledModule.exports;
-  }
+  const load = (relative) => loadModule(path.join(root, relative), mocks);
   const Remind = load("src/components/notifications/inboxSplit/RemindMeInbox.tsx").default;
   const Row = load("src/components/Common/TaskRowComponents/TaskRowContainer.tsx").default;
   const reactRoot = createRoot(document.getElementById("root"));
   act(() => reactRoot.render(React.createElement(React.Fragment, null,
     shortcutPeers && React.createElement(Remind, { show: false }),
     shortcutPeers && React.createElement(Remind, { show: true, mode: "Bulk" }),
-    React.createElement("a", { href: "/detail/project-7049/6946", onClickCapture: captureModule.exports.handler({ type: "TaskMovedToInbox" }, () => navigation.push("task detail"), 0) },
+    React.createElement("a", { href: "/detail/project-7049/6946", onClickCapture: captureHandler({ type: "TaskMovedToInbox" }, () => navigation.push("task detail"), 0) },
       React.createElement(Row, { divId: 1, divType: "inbox", index: 0, selected: true, openTask: () => navigation.push("task detail") },
         React.createElement("span", { id: "title" }, "Own QA task"), React.createElement(Remind, { show: true }))))));
   const click = async (el) => {

@@ -1,8 +1,6 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
 const prompt = load(path.join(root, "src/app/api/ai/_lib/taskWriterPrompt.ts"));
@@ -12,23 +10,7 @@ const failure = load(path.join(root, "src/utils/helperFunctions/describeTaskWrit
 const message = "Could not write this task, try again";
 
 function moduleWithStubs(file, stubs, globals = {}) {
-  const filename = path.join(root, file);
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React },
-  }).outputText;
-  const loadedModule = { exports: {} };
-  vm.runInNewContext(code, {
-    module: loadedModule, exports: loadedModule.exports,
-    require: (id) => {
-      if (id in stubs) return stubs[id];
-      if (id === "@/lib/api/errorMessage") return moduleWithStubs("src/lib/api/errorMessage.ts", {});
-      if (id.startsWith("@/") || id.startsWith("./")) return {};
-      return require(id);
-    },
-    ReadableStream, Response, TextEncoder, TextDecoder, Error, AbortController,
-    console: { log() {}, info() {}, warn() {}, error() {} }, ...globals,
-  }, { filename });
-  return loadedModule.exports;
+  return loadModule(file, stubs, { globals });
 }
 
 function harness({ output = "", finishReason = "stop", mode = "task_writer" } = {}) {
