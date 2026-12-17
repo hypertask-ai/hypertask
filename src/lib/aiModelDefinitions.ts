@@ -16,9 +16,9 @@ export const aiModelDefinitions: TAiModelDefinition[] = [
     priceTier: 2,
   },
   {
-    key: "gpt-6.1-sol",
+    key: "gpt-6.2-sol",
     modelClass: "gpt-sol",
-    label: "Sol 6.1",
+    label: "Sol 6.2",
     provider: "openai",
     priceTier: 3,
     premium: true,
