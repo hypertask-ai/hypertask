@@ -34,7 +34,8 @@ const create = async (userId: number, title: string, teamId: string, googleAccou
     const user = await prisma.user.findUnique({
       where: {
         id: userId
-      }
+      },
+      select: { id: true, accountId: true }
     })
     if (!user) {
       return ({
@@ -135,6 +136,7 @@ const create = async (userId: number, title: string, teamId: string, googleAccou
         },
         section: true,
       },
+      relationLoadStrategy: "join",
     });
     createProjectViewAndCreateDefault({projectId:project.id, userId})
     if (!hasPrefix) {
@@ -199,7 +201,8 @@ export async function createProjectViewAndCreateDefault(
           }
         }
       }
-    }
+    },
+    relationLoadStrategy: "join",
   })
 
   if (!project_view.default_view_id){
@@ -221,31 +224,32 @@ export async function createProjectViewAndCreateDefault(
       }
     })
 
-    const lastviewused = await db.view_Last_Used.upsert({
-      create:{
-          userId:userId,
-          viewId:view.id,
-          lastUsedAt:currentDate
-      },
-      update:{
-          lastUsedAt:currentDate
-      },
-      where:{
-          user_view_last_used:{
-              userId:userId,
-              viewId:view.id,
-          }
-      }
-  })
-
-    await db.project_View.update({
-      where:{
-        projectId
-      },
-      data:{
-        default_view_id:view.id
-      }
-    })
+    await Promise.all([
+      db.view_Last_Used.upsert({
+        create:{
+            userId:userId,
+            viewId:view.id,
+            lastUsedAt:currentDate
+        },
+        update:{
+            lastUsedAt:currentDate
+        },
+        where:{
+            user_view_last_used:{
+                userId:userId,
+                viewId:view.id,
+            }
+        }
+      }),
+      db.project_View.update({
+        where:{
+          projectId
+        },
+        data:{
+          default_view_id:view.id
+        }
+      })
+    ])
     console.log("🚀 ~ created === view:", view.title)
 
   }
@@ -264,6 +268,7 @@ export async function updateUniqueIdentifier(teamId: string, title: string, proj
         { uniqueIdentifier: { equals: candidate, mode: "insensitive" }, status: { not: "Deleted" } },
         { prefixAliases: { some: { prefix: { equals: candidate, mode: "insensitive" } } } },
       ] },
+      select: { id: true },
     });
     for (let i = 1; clash; i++) {
       const suffix = String(i);
@@ -276,6 +281,7 @@ export async function updateUniqueIdentifier(teamId: string, title: string, proj
           { uniqueIdentifier: { equals: candidate, mode: "insensitive" }, status: { not: "Deleted" } },
           { prefixAliases: { some: { prefix: { equals: candidate, mode: "insensitive" } } } },
         ] },
+        select: { id: true },
       });
     }
 

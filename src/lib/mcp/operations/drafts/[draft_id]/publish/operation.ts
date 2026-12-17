@@ -35,7 +35,8 @@ async function findDraftWithAccess(draftId: number, userId: number) {
           }
         }
       }
-    }
+    },
+    relationLoadStrategy: "join",
   })
 }
 
