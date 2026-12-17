@@ -153,6 +153,7 @@ function harness({ savedAuto = false, plan = "Free", saved = null, teamByok = fa
   });
   const editor = moduleWithStubs("src/app/api/ai/_lib/editorAi.ts", {
     ...providerStubs,
+    "./editorAiPrompts": load(path.join(root, "src/app/api/ai/_lib/editorAiPrompts.ts")),
     "@/app/api/ai/_lib/autoModel": { autoForcedProvider: async () => null, autoModelEnabled: async () => savedAuto, isAutoRequest: (id) => id?.trim() === catalog.AUTO_MODEL_OPTION_ID, pickAutoModelOption: () => savedAuto ? catalog.getAiModelOptionById("gpt-6-luna") : null },
     "@/lib/ai/htpr7038ModelReset": { ensureHtpr7038ModelReset: async () => "disabled" },
     "@/lib/prisma": prisma, "@/lib/flags": flags, "@/lib/flags/keys": keys,
