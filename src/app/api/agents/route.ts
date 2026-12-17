@@ -167,8 +167,8 @@ export async function GET(request: NextRequest) {
   >();
 
   if (agentIds.length > 0) {
-    type CommentRow = { agentId: string; createdAt: Date | string };
-    type OAuthRow = { agent_id: string; clientId: string; clientName: string | null; createdAt: Date | string };
+    type CommentRow = { agentId: string | null; createdAt: Date | string | null };
+    type OAuthRow = { agent_id: string | null; clientId: string; clientName: string | null; createdAt: Date | string };
     const toIso = (value: Date | string) => (value instanceof Date ? value : new Date(value)).toISOString();
     const raw = typeof prisma.$queryRaw === "function";
     const [lastPosts, usedCodes] = await Promise.all([
