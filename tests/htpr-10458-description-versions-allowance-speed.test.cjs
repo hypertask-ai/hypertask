@@ -76,7 +76,7 @@ test("allowance policy joins team reads and skips user lookup when joined uid is
   assert.equal((await policy.resolveTeamAllowancePolicy("team-paid", "managed")).monthlyUsd, 10);
   plan = "BYOK";
   assert.equal((await policy.resolveTeamAllowancePolicy("team-byok", "shared")).monthlyUsd, 5);
-  assert.equal(teamSelects.length, 3);
+  assert.equal(teamSelects.length, 5);
   assert.ok(teamSelects.every((value) => value.relationLoadStrategy === "join"));
   assert.ok(teamSelects.some((value) => !value.select.members));
   assert.ok(teamSelects.some((value) => value.select.members && !value.select.subscriptionPlan));
