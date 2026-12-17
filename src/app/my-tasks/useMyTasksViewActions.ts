@@ -19,6 +19,7 @@ export const responseError = async (response: Response, fallback: string): Promi
 
 type MyTasksViewActionsInput = {
   activeView: MyTasksSavedView | undefined;
+  activeViewId: number | null;
   baselineConfig: MyTasksViewConfig;
   boardParam: string | null;
   currentUser: IUser;
@@ -35,7 +36,7 @@ type MyTasksViewActionsInput = {
   views: MyTasksSavedView[];
 };
 
-export function useMyTasksViewActions({ activeView, baselineConfig, boardParam, currentUser, pickedView, replaceParams, saveRequestToken, setActiveViewId, setFilterOpen, setViewBusy, setViewConfig, setViews, updateViewConfig, viewConfig, views }: MyTasksViewActionsInput) {
+export function useMyTasksViewActions({ activeView, activeViewId, baselineConfig, boardParam, currentUser, pickedView, replaceParams, saveRequestToken, setActiveViewId, setFilterOpen, setViewBusy, setViewConfig, setViews, updateViewConfig, viewConfig, views }: MyTasksViewActionsInput) {
   const selectView = (viewId: number | null) => {
     pickedView.current = true;
     rememberMyTasksView(currentUser.id, {
@@ -149,6 +150,26 @@ export function useMyTasksViewActions({ activeView, baselineConfig, boardParam, 
     }
   };
 
+  const deleteView = async (viewId: number) => {
+    setViewBusy(true);
+    try {
+      const response = await fetch(myTasksViewAPIRoute(viewId), {
+        method: "DELETE",
+      });
+      if (!response.ok) throw await responseError(response, "Unable to delete view");
+      setViews((current) => current.filter((view) => view.id !== viewId));
+      if (activeViewId === viewId) {
+        setActiveViewId(null);
+        updateViewConfig(parseMyTasksViewConfig(DEFAULT_MY_TASKS_VIEW_CONFIG));
+        replaceParams({ viewId: null });
+      }
+    } catch (error) {
+      notifyError(error, { action: "delete-my-tasks-view", fallback: "Unable to delete view" });
+    } finally {
+      setViewBusy(false);
+    }
+  };
+
   const resetView = () => updateViewConfig(baselineConfig);
   const updateViewSort = useCallback(
     (sort: MyTasksViewConfig["sort"]) =>
@@ -156,5 +177,5 @@ export function useMyTasksViewActions({ activeView, baselineConfig, boardParam, 
     [updateViewConfig],
   );
 
-  return { selectView, createView, patchView, saveView, renameView, setDefaultView, resetView, updateViewSort };
+  return { selectView, createView, patchView, saveView, deleteView, renameView, setDefaultView, resetView, updateViewSort };
 }

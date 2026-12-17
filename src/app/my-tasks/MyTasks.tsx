@@ -17,16 +17,12 @@ import { MyTasksBulkSelectionProvider } from "@/lib/contexts/MyTasks/BulkSelecti
 import MyTasksBulkActionBar from "@/components/PageComponents/MyTasks/MyTasksBulkActionBar";
 import { PriorityConstants, type IPrioritiesConstants } from "@/lib/constants/constants";
 import { MOBILE_TARGET } from "@/lib/configs/general.config";
-import {
-  myTasksOverdueCountsAPIRoute,
-  myTasksViewAPIRoute,
-} from "@/lib/constants/APIRouteConstants";
+import { myTasksOverdueCountsAPIRoute } from "@/lib/constants/APIRouteConstants";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useRecoilState, useRecoilValue } from "@/lib/state";
 import {
   countMyTasksOverdue,
   getMyTasksSplitIndex,
-  splitTabOverdueCounts,
 } from "@/lib/myTasksGrouping";
 import {
   EMPTY_MY_TASKS_VIEW_OVERDUE_COUNTS,
@@ -73,17 +69,10 @@ import TableColumnsPicker from "@/components/PageComponents/Kanban/TableView/Tab
 import MyTasksViewControls from "./MyTasksViewControls";
 import MyTasksViewTabs from "./MyTasksViewTabs";
 import { useMyTasksDerivedState } from "./useMyTasksDerivedState";
+import { useMyTasksFilterHandlers } from "./useMyTasksFilterHandlers";
 import { responseError, useMyTasksViewActions } from "./useMyTasksViewActions";
-import type { SerializableFilterSettings } from "@/lib/filterSettingsMutations";
-import {
-  emptyFilterSettings,
-  migrateFlatFiltersToFilterSettings,
-} from "@/lib/filterSettingsMutations";
+import { migrateFlatFiltersToFilterSettings } from "@/lib/filterSettingsMutations";
 import { useRunningTimers } from "@/hooks/Task Detail/useTimeTracking";
-import type {
-  CalendarLabelSummary,
-  CalendarUserSummary,
-} from "@/lib/calendarSync/contract";
 
 interface IProps {
   sections: ISection[];
@@ -374,7 +363,7 @@ const MyTasks = ({
 
   const {
     activeView, baselineConfig, dirty, groupBy, availableBoards, boardSplitSources,
-    runtimeContext, allTasksForBoardTabs, filteredSections, totalCount, tabLength, viewOverdueCounts,
+    runtimeContext, allTasksForBoardTabs, filteredSections, totalCount, tabLength, tabOverdue, viewOverdueCounts,
   } = useMyTasksDerivedState({ views, activeViewId, viewConfig, sections, prioritySelection, boards, runningTimerEntries, splitIndex, dateFilterVersion, remoteOverdueCounts });
 
   const activeTabs = useMemo(() => {
@@ -554,6 +543,7 @@ const MyTasks = ({
   const {
     selectView,
     saveView,
+    deleteView,
     createView,
     renameView,
     setDefaultView,
@@ -561,6 +551,7 @@ const MyTasks = ({
     updateViewSort,
   } = useMyTasksViewActions({
     activeView,
+    activeViewId,
     baselineConfig,
     boardParam,
     currentUser,
@@ -576,26 +567,6 @@ const MyTasks = ({
     viewConfig,
     views,
   });
-
-  const deleteView = async (viewId: number) => {
-    setViewBusy(true);
-    try {
-      const response = await fetch(myTasksViewAPIRoute(viewId), {
-        method: "DELETE",
-      });
-      if (!response.ok) throw await responseError(response, "Unable to delete view");
-      setViews((current) => current.filter((view) => view.id !== viewId));
-      if (activeViewId === viewId) {
-        setActiveViewId(null);
-        updateViewConfig(parseMyTasksViewConfig(DEFAULT_MY_TASKS_VIEW_CONFIG));
-        replaceParams({ viewId: null });
-      }
-    } catch (error) {
-      notifyError(error, { action: "delete-my-tasks-view", fallback: "Unable to delete view" });
-    } finally {
-      setViewBusy(false);
-    }
-  };
 
   const openTableColumnsPicker = useCallback(() => {
     if (!tableColumnsFeatureEnabled) return;
@@ -621,37 +592,22 @@ const MyTasks = ({
     setColumnsPickerOpen(true);
   }, [columnsPickerRequest, tableColumnsFeatureEnabled]);
 
-  const splitOverdueCounts = useMemo(
-    () =>
-      splitTabOverdueCounts(
-        groupBy,
-        allTasksForBoardTabs,
-        availableBoards,
-        filteredSections,
-        new Date(),
-      ),
-    [
-      allTasksForBoardTabs,
-      availableBoards,
-      dateFilterVersion,
-      filteredSections,
-      groupBy,
-    ],
-  );
-
-  const tabOverdue = (index: number) => splitOverdueCounts[index] ?? 0;
-
   const sectionOverdueCounts = useMemo(
     () => (visibleSections.map((section) => countMyTasksOverdue(section.items, new Date()))),
     [dateFilterVersion, visibleSections],
   );
 
-  const togglePriority = (priority: IPrioritiesConstants) =>
-    setPrioritySelection((current) =>
-      current.some((p) => p.priority_index === priority.priority_index)
-        ? current.filter((p) => p.priority_index !== priority.priority_index)
-        : [...current, priority]
-    );
+  const {
+    myTasksFilterMembers,
+    myTasksFilterLabels,
+    onFilterSettingsChange,
+    onClearAllFilters,
+    onClearNotStarred,
+  } = useMyTasksFilterHandlers({
+    boards,
+    updateViewConfig,
+    setPrioritySelection,
+  });
 
   const splitTitles = activeTabs.map((item, index) => (
     <SplitTitle
@@ -770,87 +726,6 @@ const MyTasks = ({
     </div>
   );
 
-
-  const myTasksFilterMembers = useMemo<CalendarUserSummary[]>(() => {
-    const map = new Map<number, CalendarUserSummary>();
-    for (const board of boards) {
-      for (const member of board.members ?? []) {
-        map.set(member.id, {
-          id: member.id,
-          displayName: member.displayName,
-          photoURL: member.photoURL,
-        });
-      }
-    }
-    return [...map.values()];
-  }, [boards]);
-
-  const myTasksFilterLabels = useMemo<CalendarLabelSummary[]>(() => {
-    return boards.flatMap((board) =>
-      board.labels.map((label) => ({
-        id: label.id,
-        value: label.name,
-        projectId: board.id,
-      })),
-    );
-  }, [boards]);
-
-  const onFilterSettingsChange = useCallback(
-    (next: SerializableFilterSettings) => {
-      updateViewConfig((current) => {
-        const hasStarredFilter = next.addedFilters.some(
-          (filter) => filter.type === "Starred",
-        );
-        const keepNotStarred =
-          current.filters.starred === false && !hasStarredFilter;
-        return {
-          ...current,
-          filters: {
-            ...current.filters,
-            priorityIds: [],
-            labelIds: [],
-            sizeIds: [],
-            starred: keepNotStarred ? false : null,
-            dueDate: null,
-            createdRange: null,
-            updatedRange: null,
-          },
-          filterSettings: next,
-        };
-      });
-    },
-    [updateViewConfig],
-  );
-
-  const onClearAllFilters = useCallback(() => {
-    updateViewConfig((current) => ({
-      ...current,
-      filters: {
-        ...current.filters,
-        priorityIds: [],
-        labelIds: [],
-        sizeIds: [],
-        starred: null,
-        dueDate: null,
-        createdRange: null,
-        updatedRange: null,
-        sectionIds: [],
-        showDone: false,
-        showSnoozed: false,
-      },
-      filterSettings: emptyFilterSettings(),
-    }));
-  }, [updateViewConfig]);
-
-  const onClearNotStarred = useCallback(() => {
-    updateViewConfig((current) => ({
-      ...current,
-      filters: {
-        ...current.filters,
-        starred: null,
-      },
-    }));
-  }, [updateViewConfig]);
 
   return (
     <>

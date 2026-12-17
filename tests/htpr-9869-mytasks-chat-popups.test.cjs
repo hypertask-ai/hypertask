@@ -6,8 +6,8 @@ const ts = require("typescript");
 
 const files = {
   "src/lib/contexts/Kanban/BulkSelectionContext.tsx": 6,
-  "src/app/my-tasks/MyTasks.tsx": 2,
-  "src/app/my-tasks/useMyTasksViewActions.ts": 4,
+  "src/app/my-tasks/MyTasks.tsx": 1,
+  "src/app/my-tasks/useMyTasksViewActions.ts": 5,
   "src/lib/contexts/MyTasks/BulkSelectionContext.tsx": 5,
   "src/components/AI_CHAT/chatHeaderHelpers.ts": 3,
   "src/hooks/MultiPages/AIChat/aiChatSend.ts": 4,
