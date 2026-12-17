@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
 import { chatContentScopeWhere } from "./chatContentScope";
 import prisma from "@/lib/prisma";
@@ -24,7 +24,9 @@ const taskSelect = {
 type AgentChatActivityDatabase = Pick<
   PrismaClient,
   "agentRun" | "agentRunActivity" | "comment"
->;
+> & {
+  $queryRaw?: typeof prisma.$queryRaw;
+};
 
 type ActivityTask = {
   id: number;
@@ -353,36 +355,50 @@ export async function listAgentChatActivity(
     },
   } satisfies Prisma.TaskSelect;
 
-  const [runs, activities, timelineRows] = await Promise.all([
-    db.agentRun.findMany({
-      where: { agentId: input.agentId, task: visibleTask },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take: limit,
-      select: { id: true, title: true, createdAt: true, task: { select: taskSelect } },
-    }),
-    db.agentRunActivity.findMany({
-      where: {
-        type: { not: "RESPONSE" },
-        run: { is: visibleRunWhere },
-      },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take: limit,
-      select: {
-        id: true,
-        runId: true,
-        type: true,
-        text: true,
-        link: true,
-        options: true,
-        selectedValue: true,
-        selectedLabel: true,
-        selectedAt: true,
-        selectedById: true,
-        createdAt: true,
-        run: { select: { task: { select: taskSelect } } },
-      },
-    }),
-    db.comment.findMany({
+  const loadTimelineRows = async () => {
+    if (typeof db.$queryRaw === "function") {
+      const involvedRows = await db.$queryRaw<Array<{ id: number }>>(Prisma.sql`
+        SELECT DISTINCT "taskId" AS id FROM "AgentRun" WHERE "agentId" = ${input.agentId} AND "taskId" IS NOT NULL
+        UNION
+        SELECT DISTINCT "taskId" AS id FROM "TaskSession" WHERE "agentId" = ${input.agentId}
+        UNION
+        SELECT DISTINCT "taskId" AS id FROM "Comment" WHERE "agentId" = ${input.agentId}
+      `);
+      const involvedTaskIds = involvedRows
+        .map((row) => Number(row.id))
+        .filter((id) => Number.isSafeInteger(id) && id > 0);
+      if (involvedTaskIds.length === 0) return [];
+      return db.comment.findMany({
+        relationLoadStrategy: "join",
+        where: {
+          taskId: { in: involvedTaskIds },
+          task: {
+            project: projectWhere,
+            status: { not: "Deleted" },
+            deletedAt: null,
+          },
+          OR: [
+            { activity: { path: ["type"], equals: "TaskPullRequest" } },
+            { activity: { path: ["type"], equals: "TaskMove" } },
+            { agentId: input.agentId, OR: selectedCommentWhere },
+            { agentId: { not: null }, OR: qaCommentWhere },
+          ],
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: limit * TIMELINE_OVERFETCH,
+        select: {
+          id: true,
+          createdAt: true,
+          text: true,
+          commentText: true,
+          agentId: true,
+          activity: true,
+          task: { select: timelineTaskSelect },
+        },
+      });
+    }
+    return db.comment.findMany({
+      relationLoadStrategy: "join",
       where: {
         task: {
           project: projectWhere,
@@ -412,7 +428,41 @@ export async function listAgentChatActivity(
         activity: true,
         task: { select: timelineTaskSelect },
       },
+    });
+  };
+
+  const [runs, activities, timelineRows] = await Promise.all([
+    db.agentRun.findMany({
+      relationLoadStrategy: "join",
+      where: { agentId: input.agentId, task: visibleTask },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: limit,
+      select: { id: true, title: true, createdAt: true, task: { select: taskSelect } },
     }),
+    db.agentRunActivity.findMany({
+      relationLoadStrategy: "join",
+      where: {
+        type: { not: "RESPONSE" },
+        run: { is: visibleRunWhere },
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: limit,
+      select: {
+        id: true,
+        runId: true,
+        type: true,
+        text: true,
+        link: true,
+        options: true,
+        selectedValue: true,
+        selectedLabel: true,
+        selectedAt: true,
+        selectedById: true,
+        createdAt: true,
+        run: { select: { task: { select: taskSelect } } },
+      },
+    }),
+    loadTimelineRows(),
   ]).catch((cause: unknown) => {
     throw new Error("Failed to load Agent Chat activity", { cause });
   });

@@ -114,6 +114,9 @@ export async function GET(
         select: { active: true, events: true },
       }),
     );
+    const agentChatAllFlagPromise = startQuery(
+      isFeatureEnabled(HTPR_7742_AGENT_CHAT_ALL_FLAG, userId),
+    );
     await readAgentChatTurn(
       { userId, agentId: null, displayName: "Hypertask user", source: "browser" },
       session.id,
@@ -174,7 +177,7 @@ export async function GET(
     const deliveryMode = agentChatDeliveryMode({
       heartbeatAt: session.agent?.heartbeatAt ?? null,
       subscription,
-    }, new Date(), await isFeatureEnabled(HTPR_7742_AGENT_CHAT_ALL_FLAG, userId));
+    }, new Date(), await agentChatAllFlagPromise);
 
     return NextResponse.json({
       success: true,

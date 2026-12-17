@@ -104,16 +104,19 @@ export async function listAgentRoom(roomId: string, now = new Date(), principal?
   const { start, end } = roomBudgetWindow(now);
   const [room, messages, agents, turnsUsed, pending] = await Promise.all([
     prisma.agentRoom.findUnique({
+      relationLoadStrategy: "join",
       where: { id: roomId },
       include: { project: { select: { id: true, name: true, title: true } } },
     }),
     prisma.agentRoomMessage.findMany({
+      relationLoadStrategy: "join",
       where: { roomId, ...messageScope },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: AGENT_ROOM_TRANSCRIPT_LIMIT,
       include: roomMessageInclude,
     }),
     prisma.member.findMany({
+      relationLoadStrategy: "join",
       where: {
         project: { agentRoom: { id: roomId } },
         status: "Accepted",
@@ -141,6 +144,7 @@ export async function listAgentRoom(roomId: string, now = new Date(), principal?
       },
     }),
     prisma.agentRoomDelivery.findMany({
+      relationLoadStrategy: "join",
       where: {
         handledAt: null,
         message: { roomId, stoppedAt: null, ...messageScope },
