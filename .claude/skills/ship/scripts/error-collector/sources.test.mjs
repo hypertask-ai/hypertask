@@ -192,6 +192,23 @@ test('PostHog recorded aggregate exceptions are summary-only and query identical
   assert.throws(() => posthog.parseExceptions({ ...fixtures.posthog, hasMore: true }));
 });
 
+test('HTPR-10449: PostHog prefers POSTHOG_READONLY_API_KEY and falls back to POSTHOG_FULL_API_KEY', async () => {
+  const readonlyBin = join(home, 'readonly-bin');
+  const fallbackBin = join(home, 'fallback-bin');
+  mkdirSync(readonlyBin);
+  mkdirSync(fallbackBin);
+  writeFileSync(join(readonlyBin, 'stack-key'), `#!${process.execPath}\nconst variable = process.argv[3];\nif (variable.includes('PROJECT_ID')) console.log('236160');\nelse if (variable === 'POSTHOG_FULL_API_KEY') process.exit(1);\nelse if (variable === 'POSTHOG_READONLY_API_KEY') console.log('readonly-credential');\nelse process.exit(1);\n`, { mode: 0o700 });
+  writeFileSync(join(fallbackBin, 'stack-key'), `#!${process.execPath}\nconst variable = process.argv[3];\nif (variable.includes('PROJECT_ID')) console.log('236160');\nelse if (variable === 'POSTHOG_READONLY_API_KEY') process.exit(1);\nelse if (variable === 'POSTHOG_FULL_API_KEY') console.log('full-credential');\nelse process.exit(1);\n`, { mode: 0o700 });
+  let calls = mockHTTP([[200, fixtures.posthog], [200, { results: [] }], [200, { results: [] }]]);
+  await posthog.fetch({ ...context, env: { HOME: home, PATH: readonlyBin } });
+  assert.equal(calls.length, 3);
+  assert.equal(calls[0].headers.Authorization, 'Bearer readonly-credential');
+  calls = mockHTTP([[200, fixtures.posthog], [200, { results: [] }], [200, { results: [] }]]);
+  await posthog.fetch({ ...context, env: { HOME: home, PATH: fallbackBin } });
+  assert.equal(calls.length, 3);
+  assert.equal(calls[0].headers.Authorization, 'Bearer full-credential');
+});
+
 test('summary-only event never enters fingerprints/pending, search or tickets, even mixed with ticketable same fingerprint', async () => {
   const root = join(home, 'summary-state');
   const summary = { service: 'posthog', board: 15, message: 'exception', route: '/api', ts: until, count: 4, ticket: false };
