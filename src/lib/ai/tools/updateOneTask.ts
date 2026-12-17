@@ -87,18 +87,19 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
       }
     }
 
-    const userObj = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { id: true, email: true, displayName: true, photoURL: true },
-    });
+    const [userObj, oldTask] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: user.id },
+        select: { id: true, email: true, displayName: true, photoURL: true },
+      }),
+      prisma.task.findUnique({
+        where: { id: task.id },
+        select: { section: true, sectionId: true, status: true, dueDate: true },
+      }),
+    ]);
     if (!userObj) return { success: false, error: "User not found" };
-    const activityUser = buildActivityUser(userObj);
-
-    const oldTask = await prisma.task.findUnique({
-      where: { id: task.id },
-      select: { section: true, sectionId: true, status: true, dueDate: true },
-    });
     if (!oldTask) return { success: false, error: "Task not found" };
+    const activityUser = buildActivityUser(userObj);
 
     const patch: Record<string, unknown> = { id: task.id };
     if (input.title !== undefined) patch.title = input.title;
@@ -259,6 +260,7 @@ export function createTaskUpdater(context: ToolContext, input: z.infer<typeof up
 
     const finalTask = await prisma.task.findUnique({
       where: { id: task.id },
+      relationLoadStrategy: "join",
       include: taskDetailInclude(user.id),
     });
     if (!finalTask) {

@@ -242,6 +242,7 @@ export function createAddCommentTool(context: ToolContext) {
 
           const commentWithAttachments = await prisma.comment.findUnique({
             where: { id: comment.id },
+            relationLoadStrategy: "join",
             include: commentInclude(user.id, taskWithOwner.projectId),
           });
 
