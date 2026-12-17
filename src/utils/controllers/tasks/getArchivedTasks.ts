@@ -96,6 +96,43 @@ export const tasksGetArchivedTasksMeta = async (
   boardScope: ArchiveBoardScope = "active"
 ) => {
   try {
+    if (typeof prisma.$queryRaw === "function") {
+      const boardScopeSql =
+        boardScope === "all"
+          ? Prisma.sql`AND p.status <> 'Deleted'::"Status"`
+          : boardScope === "active"
+            ? Prisma.sql`AND p.status = 'Normal'::"Status"`
+            : Prisma.sql`AND p.status = 'Archive'::"Status"`;
+      const rows = await prisma.$queryRaw<Array<{ projectId: number; name: string | null; count: number }>>(Prisma.sql`
+        SELECT
+          p.id AS "projectId",
+          COALESCE(p.title, p.name) AS name,
+          COUNT(*)::int AS count
+        FROM "Task" t
+        INNER JOIN "Project" p ON p.id = t."projectId"
+        WHERE t.status = 'Archive'::"Status"
+          ${projectId ? Prisma.sql`AND t."projectId" = ${projectId}` : Prisma.empty}
+          ${boardScopeSql}
+          AND (
+            p."ownerId" = ${userId}
+            OR EXISTS (
+              SELECT 1 FROM "Member" m
+              WHERE m."projectId" = p.id AND m."userId" = ${userId} AND m."agentId" IS NULL
+            )
+          )
+        GROUP BY p.id, p.title, p.name
+      `);
+      const byProject = rows
+        .map((row) => ({
+          projectId: Number(row.projectId),
+          name: row.name ?? `Project ${Number(row.projectId)}`,
+          count: Number(row.count),
+        }))
+        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+      const total = byProject.reduce((sum, item) => sum + item.count, 0);
+      return { status: 200, json: { total, byProject } };
+    }
+
     const where = getArchivedTasksWhere(userId, projectId, boardScope);
     const grouped = await prisma.task.groupBy({
       by: ["projectId"],

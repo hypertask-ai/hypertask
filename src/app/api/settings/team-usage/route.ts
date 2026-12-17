@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
 import prisma from "@/lib/prisma";
 import { gatewayBillingPeriodRange } from "../ai-usage/gatewayUsage";
@@ -14,6 +15,39 @@ export async function GET() {
   }
 
   try {
+    if (typeof prisma.$queryRaw === "function") {
+      const { startDate, endDate } = gatewayBillingPeriodRange();
+      const rangeStart = new Date(`${startDate}T00:00:00.000Z`);
+      const rangeEnd = new Date(`${endDate}T23:59:59.999Z`);
+      const rows = await prisma.$queryRaw<Array<{ teamId: string; total: bigint | number }>>(Prisma.sql`
+        SELECT
+          u."teamId" AS "teamId",
+          COALESCE(SUM(u."totalTokens"), 0)::bigint AS total
+        FROM "AiUsage" u
+        INNER JOIN (
+          SELECT DISTINCT p."teamId" AS id
+          FROM "Project" p
+          WHERE p."teamId" IS NOT NULL
+            AND p.status = 'Normal'::"Status"
+            AND (
+              p."ownerId" = ${user.id}
+              OR EXISTS (
+                SELECT 1 FROM "Member" m
+                WHERE m."projectId" = p.id AND m."userId" = ${user.id}
+              )
+            )
+        ) accessible_teams ON accessible_teams.id = u."teamId"
+        WHERE u."createdAt" >= ${rangeStart}
+          AND u."createdAt" <= ${rangeEnd}
+        GROUP BY u."teamId"
+      `);
+      const usage: Record<string, number> = {};
+      for (const row of rows) {
+        if (row.teamId) usage[row.teamId] = Number(row.total ?? 0);
+      }
+      return NextResponse.json({ usage });
+    }
+
     const teams = await prisma.team.findMany({
       where: {
         projects: {
