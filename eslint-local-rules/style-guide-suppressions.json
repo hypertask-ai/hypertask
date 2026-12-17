@@ -36,9 +36,6 @@
     }
   },
   "src/app/[...boardURL]/error.tsx": {
-    "hypertask-style/no-forbidden-utilities": {
-      "count": 1
-    },
     "tailwindcss/no-custom-classname": {
       "count": 5
     }
@@ -142,9 +139,6 @@
     },
     "hypertask-style/no-raw-tailwind-colors": {
       "count": 6
-    },
-    "hypertask-style/no-unapproved-color-literals": {
-      "count": 12
     }
   },
   "src/app/detail/[...slug]/TaskDetailPanels.tsx": {
@@ -208,14 +202,6 @@
       "count": 3
     }
   },
-  "src/app/login/Login-2-AB-test/index.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 1
-    },
-    "hypertask-style/no-unapproved-color-literals": {
-      "count": 1
-    }
-  },
   "src/app/login/LoginComponent.tsx": {
     "hypertask-style/no-unapproved-color-literals": {
       "count": 1
@@ -250,14 +236,6 @@
   "src/app/my-tasks/MyTasksViewTabs.tsx": {
     "tailwindcss/no-custom-classname": {
       "count": 1
-    }
-  },
-  "src/app/oauth/success/page.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 6
-    },
-    "hypertask-style/no-unapproved-color-literals": {
-      "count": 7
     }
   },
   "src/app/page.tsx": {
@@ -338,9 +316,6 @@
     }
   },
   "src/app/search/SearchComp.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 2
-    },
     "hypertask-style/no-unapproved-color-literals": {
       "count": 1
     },
@@ -385,11 +360,6 @@
   "src/app/trial-plan-confirmation/TrialPlan.tsx": {
     "tailwindcss/no-custom-classname": {
       "count": 1
-    }
-  },
-  "src/app/verify-email/page.tsx": {
-    "hypertask-style/no-forbidden-utilities": {
-      "count": 2
     }
   },
   "src/components/AI_CHAT/AI_Chat_Closed_Layout.tsx": {
@@ -456,16 +426,8 @@
     "hypertask-style/no-forbidden-utilities": {
       "count": 1
     },
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 3
-    },
     "tailwindcss/no-custom-classname": {
       "count": 5
-    }
-  },
-  "src/components/AI_CHAT/TypingIndicator.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 6
     }
   },
   "src/components/Common/AttachmentsUpload/AttachmentControls.tsx": {
@@ -487,9 +449,6 @@
     }
   },
   "src/components/Common/AttachmentsUpload/SingleFileInputPreview.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 1
-    },
     "tailwindcss/no-custom-classname": {
       "count": 4
     }
@@ -537,9 +496,6 @@
   "src/components/Common/ReactTooltip.tsx": {
     "hypertask-style/no-forbidden-utilities": {
       "count": 1
-    },
-    "hypertask-style/no-unapproved-color-literals": {
-      "count": 1
     }
   },
   "src/components/Common/TaskRowComponents/TaskListRow.tsx": {
@@ -555,22 +511,6 @@
       "count": 1
     }
   },
-  "src/components/Common/Tooltip.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 4
-    },
-    "hypertask-style/no-unapproved-color-literals": {
-      "count": 2
-    }
-  },
-  "src/components/Common/kbd.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 2
-    },
-    "hypertask-style/no-unapproved-color-literals": {
-      "count": 1
-    }
-  },
   "src/components/Common/selection-checkbox.tsx": {
     "tailwindcss/no-custom-classname": {
       "count": 1
@@ -579,14 +519,6 @@
   "src/components/EmailVerification/EmailVerificationContent.tsx": {
     "hypertask-style/no-forbidden-utilities": {
       "count": 2
-    },
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 4
-    }
-  },
-  "src/components/EmailVerification/VerificationStatusDisplay.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 13
     }
   },
   "src/components/ErrorBoundary/RootErrorBoundary.tsx": {
@@ -615,9 +547,6 @@
   "src/components/Global/MobileHeaderStrip.tsx": {
     "hypertask-style/no-forbidden-utilities": {
       "count": 1
-    },
-    "hypertask-style/no-unapproved-color-literals": {
-      "count": 1
     }
   },
   "src/components/Global/MobileTabBar.tsx": {
@@ -639,11 +568,6 @@
   "src/components/Global/NotificationCountBadge.tsx": {
     "hypertask-style/no-unapproved-color-literals": {
       "count": 1
-    }
-  },
-  "src/components/Global/NotificationPromoteBanner.tsx": {
-    "hypertask-style/no-unapproved-color-literals": {
-      "count": 6
     }
   },
   "src/components/Input/AutoResizableTextArea.tsx": {
@@ -753,14 +677,6 @@
       "count": 4
     }
   },
-  "src/components/Modals/CommentOptionsModal/CommentOptionModal.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 2
-    },
-    "hypertask-style/no-unapproved-color-literals": {
-      "count": 1
-    }
-  },
   "src/components/Modals/CreateLabel/CreateLabel.tsx": {
     "tailwindcss/no-custom-classname": {
       "count": 1
@@ -804,11 +720,6 @@
       "count": 1
     }
   },
-  "src/components/Modals/EmailVerificationModal/index.tsx": {
-    "hypertask-style/no-forbidden-utilities": {
-      "count": 1
-    }
-  },
   "src/components/Modals/FilterModals/AssigneeFilters/index.tsx": {
     "tailwindcss/no-custom-classname": {
       "count": 1
@@ -825,9 +736,6 @@
     }
   },
   "src/components/Modals/GuestLoginModal/index.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 2
-    },
     "tailwindcss/no-custom-classname": {
       "count": 4
     }
@@ -900,9 +808,6 @@
   "src/components/Modals/McpToken/components/ExternalConnectionsList.tsx": {
     "hypertask-style/no-raw-tailwind-colors": {
       "count": 2
-    },
-    "hypertask-style/no-unapproved-color-literals": {
-      "count": 3
     }
   },
   "src/components/Modals/McpToken/components/McpServerUrlSection.tsx": {
@@ -976,11 +881,6 @@
     }
   },
   "src/components/Modals/Settings/AccountsSection.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 3
-    }
-  },
-  "src/components/Modals/Settings/AiUsageSection.tsx": {
     "hypertask-style/no-raw-tailwind-colors": {
       "count": 3
     }
@@ -1084,9 +984,6 @@
     }
   },
   "src/components/Modals/TaskOptions/TaskOptionsModal.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 2
-    },
     "hypertask-style/no-unapproved-color-literals": {
       "count": 1
     }
@@ -1102,15 +999,9 @@
     },
     "hypertask-style/no-raw-tailwind-colors": {
       "count": 5
-    },
-    "hypertask-style/no-unapproved-color-literals": {
-      "count": 10
     }
   },
   "src/components/Modals/TrialPlan/TrialPlanComponents.tsx": {
-    "hypertask-style/no-unapproved-color-literals": {
-      "count": 2
-    },
     "tailwindcss/no-custom-classname": {
       "count": 2
     }
@@ -1247,9 +1138,6 @@
   "src/components/PageComponents/Calendar/task-card.tsx": {
     "hypertask-style/no-forbidden-utilities": {
       "count": 1
-    },
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 2
     }
   },
   "src/components/PageComponents/Calendar/week-view.tsx": {
@@ -1260,9 +1148,6 @@
   "src/components/PageComponents/Interactive-Onboarding/Components/Footer/Footer.tsx": {
     "hypertask-style/no-raw-tailwind-colors": {
       "count": 6
-    },
-    "hypertask-style/no-unapproved-color-literals": {
-      "count": 2
     },
     "tailwindcss/no-custom-classname": {
       "count": 5
@@ -1302,12 +1187,6 @@
     }
   },
   "src/components/PageComponents/Interactive-Onboarding/Components/Landing/Section.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 1
-    },
-    "hypertask-style/no-unapproved-color-literals": {
-      "count": 1
-    },
     "tailwindcss/no-custom-classname": {
       "count": 4
     }
@@ -1346,12 +1225,6 @@
     }
   },
   "src/components/PageComponents/Interactive-Onboarding/Components/Sidebar/Sidebar.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 4
-    },
-    "hypertask-style/no-unapproved-color-literals": {
-      "count": 2
-    },
     "tailwindcss/no-custom-classname": {
       "count": 3
     }
@@ -1427,9 +1300,6 @@
     }
   },
   "src/components/PageComponents/Kanban/HeaderComponents/InviteHeaderKanban.tsx": {
-    "hypertask-style/no-unapproved-color-literals": {
-      "count": 2
-    },
     "tailwindcss/no-custom-classname": {
       "count": 5
     }
@@ -1443,9 +1313,6 @@
     }
   },
   "src/components/PageComponents/Kanban/HeaderComponents/SaveViewHeaderKanban.tsx": {
-    "hypertask-style/no-unapproved-color-literals": {
-      "count": 2
-    },
     "tailwindcss/no-custom-classname": {
       "count": 1
     }
@@ -1462,9 +1329,6 @@
   },
   "src/components/PageComponents/Kanban/HeaderComponents/ViewTabsBar.tsx": {
     "hypertask-style/no-forbidden-utilities": {
-      "count": 2
-    },
-    "hypertask-style/no-raw-tailwind-colors": {
       "count": 2
     },
     "tailwindcss/no-custom-classname": {
@@ -1503,24 +1367,13 @@
     }
   },
   "src/components/PageComponents/Kanban/KanbanSectionComponents/NewTaskButton.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 1
-    },
     "tailwindcss/no-custom-classname": {
       "count": 3
     }
   },
   "src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 18
-    },
     "tailwindcss/no-custom-classname": {
       "count": 7
-    }
-  },
-  "src/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 4
     }
   },
   "src/components/PageComponents/Kanban/KanbanTaskComponents/ProgressiveTaskPlaceholder.tsx": {
@@ -1688,11 +1541,6 @@
       "count": 2
     }
   },
-  "src/components/PageComponents/TaskDetail/CommentAndDescription/AgentRunActivityRow.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 1
-    }
-  },
   "src/components/PageComponents/TaskDetail/CommentAndDescription/BaseCommentAndDescriptionContainer.tsx": {
     "tailwindcss/no-custom-classname": {
       "count": 1
@@ -1705,14 +1553,6 @@
   },
   "src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/CommentCreatedBy.tsx": {
     "hypertask-style/no-raw-tailwind-colors": {
-      "count": 1
-    }
-  },
-  "src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/CommentEmojiTooltip.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 2
-    },
-    "hypertask-style/no-unapproved-color-literals": {
       "count": 1
     }
   },
@@ -1768,9 +1608,6 @@
     }
   },
   "src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/SwipeableCommentRow.tsx": {
-    "hypertask-style/no-unapproved-color-literals": {
-      "count": 1
-    },
     "tailwindcss/no-custom-classname": {
       "count": 1
     }
@@ -1846,17 +1683,11 @@
     }
   },
   "src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskInfo.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 6
-    },
     "tailwindcss/no-custom-classname": {
       "count": 1
     }
   },
   "src/components/PageComponents/TaskDetail/TaskMovement.tsx": {
-    "hypertask-style/no-forbidden-utilities": {
-      "count": 1
-    },
     "tailwindcss/no-custom-classname": {
       "count": 1
     }
@@ -1929,9 +1760,6 @@
     }
   },
   "src/components/PageComponents/Trial/TrialCard.tsx": {
-    "hypertask-style/no-unapproved-color-literals": {
-      "count": 4
-    },
     "tailwindcss/no-custom-classname": {
       "count": 1
     }
@@ -2090,9 +1918,6 @@
     }
   },
   "src/components/notifications/InboxDraftRow.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 2
-    },
     "tailwindcss/no-custom-classname": {
       "count": 3
     }
@@ -2116,17 +1941,11 @@
     }
   },
   "src/components/notifications/assigned.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 4
-    },
     "tailwindcss/no-custom-classname": {
       "count": 3
     }
   },
   "src/components/notifications/comment.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 4
-    },
     "hypertask-style/no-unapproved-color-literals": {
       "count": 1
     },
@@ -2216,19 +2035,8 @@
     "hypertask-style/no-forbidden-utilities": {
       "count": 1
     },
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 4
-    },
-    "hypertask-style/no-unapproved-color-literals": {
-      "count": 2
-    },
     "tailwindcss/no-custom-classname": {
       "count": 3
-    }
-  },
-  "src/components/undoToast/index.tsx": {
-    "hypertask-style/no-raw-tailwind-colors": {
-      "count": 2
     }
   },
   "src/lib/agentWebhooks/outbox.ts": {
