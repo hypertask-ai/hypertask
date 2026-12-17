@@ -17,6 +17,8 @@ import { useHydrated } from "@/hooks/General/useHydrated"
 import { HTPR_9031_CHIP_STARTERS_FLAG } from "@/lib/flags/definitions/htpr-9031-chip-starters"
 import { HTPR_10417_SIDEBAR_ONBOARDING_FLAG } from "@/lib/flags/definitions/htpr-10417-sidebar-onboarding"
 import { OnboardingSidebarGuide } from "./OnboardingSidebarGuide"
+import { HTPR_10419_GUEST_SIDEBAR_GUIDE_FLAG } from "@/lib/flags/definitions/htpr-10419-guest-sidebar-guide"
+import { GuestOnboardingSidebarGuide } from "./GuestOnboardingSidebarGuide"
 
 type TaskSessionSummary = {
   id: string;
@@ -126,6 +128,7 @@ export const WelcomeScreen = () => {
   const chipEventsEnabled = useFlag(HTPR_7978_AI_CHIP_EVENTS_FLAG);
   const chipStartersEnabled = useFlag(HTPR_9031_CHIP_STARTERS_FLAG);
   const sidebarOnboardingEnabled = useFlag(HTPR_10417_SIDEBAR_ONBOARDING_FLAG);
+  const guestSidebarGuideEnabled = useFlag(HTPR_10419_GUEST_SIDEBAR_GUIDE_FLAG);
   const editTaskId = useRecoilValue(aiChatEditTaskIdAtom);
   const isEditMode = Boolean(taskId) && editTaskId === taskId;
   const taskSummaryAction = taskSummaryActionFor(taskId);
@@ -366,8 +369,8 @@ export const WelcomeScreen = () => {
     );
   }
 
-  if (boardBuild)
-    return (
+  const guestGuide = guestSidebarGuideEnabled && isDemo && !isFullScreenChat
+  const boardBuildWelcome = boardBuild ? (
       <div className="flex flex-grow text-white-black flex-col items-center justify-center h-full px-10 py-4">
         <div className="flex flex-col gap-2 w-full max-w-md">
           <p className="px-2 text-meta">What are you working on?</p>
@@ -384,9 +387,10 @@ export const WelcomeScreen = () => {
             </button>
           ))}
         </div>
-        <GuestBoardSpotlight onReveal={() => editor?.commands.focus("end")} />
+        {!guestGuide && <GuestBoardSpotlight onReveal={() => editor?.commands.focus("end")} />}
       </div>
-    )
+    ) : null
+  if (boardBuildWelcome && !guestGuide) return boardBuildWelcome
 
   const boardWelcome = (
     <div className={chipStartersEnabled ? "flex flex-grow text-white-black flex-col items-start justify-end h-full px-3 pb-2" : "flex flex-grow text-white-black flex-col items-center justify-center h-full px-10 py-4"}>
@@ -403,6 +407,9 @@ export const WelcomeScreen = () => {
       </div>
     </div>
   )
+
+  if (guestGuide)
+    return <GuestOnboardingSidebarGuide project={currentProject} onSend={(prompt) => handleSendMessage(prompt)} fallback={boardBuildWelcome ?? boardWelcome} />
 
   if (sidebarOnboardingEnabled && !isDemo && !isFullScreenChat && currentProject?.id && currentUser?.id)
     return (

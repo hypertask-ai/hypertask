@@ -62,6 +62,7 @@ function welcome(editTaskId = 123) {
     "./taskSummaryAction": { taskSummaryActionFor: () => ({ label: "Summarize the current task", prompt: "summary" }) },
     "@/lib/flags/definitions/htpr-9031-chip-starters": { HTPR_9031_CHIP_STARTERS_FLAG: "htpr-9031-chip-starters" },
     "@/lib/flags/definitions/htpr-10417-sidebar-onboarding": { HTPR_10417_SIDEBAR_ONBOARDING_FLAG: "htpr-10417-sidebar-onboarding" },
+    "@/lib/flags/definitions/htpr-10419-guest-sidebar-guide": { HTPR_10419_GUEST_SIDEBAR_GUIDE_FLAG: "htpr-10419-guest-sidebar-guide" }, "./GuestOnboardingSidebarGuide": { GuestOnboardingSidebarGuide: () => null },
     "./OnboardingSidebarGuide": { OnboardingSidebarGuide: () => null },
   });
   return { element: WelcomeScreen(), sent };

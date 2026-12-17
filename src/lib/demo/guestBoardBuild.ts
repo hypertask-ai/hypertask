@@ -33,6 +33,13 @@ export function isGuestBoardBuild(project: IProject | null): boolean {
   return isGuestCookieUser();
 }
 
+export function hasGuestBoardProgress(project: Pick<IProject, "tasks"> | null, starterSent = false): boolean {
+  if (starterSent) return true;
+  const tasks = project?.tasks;
+  if (!Array.isArray(tasks)) return false;
+  return tasks.length !== GUEST_SEED_TASK_TITLES.length || tasks.some((task) => !GUEST_SEED_TASK_TITLES.includes(task.title));
+}
+
 export async function generateGuestBoard(purpose: string): Promise<string> {
   const response = await fetch("/api/demo/guest", {
     method: "POST",
