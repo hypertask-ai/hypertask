@@ -6,22 +6,16 @@ const { act } = React;
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const { DOMParser: ProseMirrorDOMParser, Schema } = require("@tiptap/pm/model");
+const { stubModule: stubCached } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
-const originalCache = new Map(Object.entries(require.cache));
 const toastErrors = [];
 const toastSuccesses = [];
 
-const stubModule = (filename, exports) => {
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-};
+const stubModule = (filename, exports) =>
+  stubCached({ after() {} }, filename, exports);
 const stubSourceModule = (relativePath, exports) =>
-  stubModule(path.join(root, relativePath), exports);
+  stubModule(relativePath, exports);
 
 stubModule(require.resolve("react-hot-toast"), {
   default: {
@@ -76,13 +70,6 @@ const inlineDraftAiModule = jiti(
 );
 const InlineDraftAiFloat = inlineDraftAiModule.default ?? inlineDraftAiModule;
 const { hasPendingNewerMobileInput } = inlineDraftAiModule;
-
-for (const filename of Object.keys(require.cache)) {
-  if (!originalCache.has(filename)) delete require.cache[filename];
-}
-for (const [filename, cachedModule] of originalCache) {
-  require.cache[filename] = cachedModule;
-}
 
 const schema = new Schema({
   nodes: {

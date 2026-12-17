@@ -2,26 +2,17 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 
+const { stubModule, reloadModule } = require("./helpers/loadModule.cjs");
+
 const root = path.resolve(__dirname, "..");
 let jitiEntryId = 0;
 
-function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  delete require.cache[filename];
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-}
-
 function loadContextModule(prisma, getProjectWhere = () => ({})) {
   const helperPath = "src/app/api/ai/_lib/chatTeamContext.ts";
-  delete require.cache[path.join(root, helperPath)];
-  stubModule("src/lib/auth/agentScope.ts", require("./helpers/agent-board-scope.cjs").enforcedScope);
-  stubModule("src/lib/prisma.ts", { default: prisma });
-  stubModule("src/utils/controllers/projects/getAllIncludes.ts", {
+  reloadModule(helperPath);
+  stubModule({ after() {} }, "src/lib/auth/agentScope.ts", require("./helpers/agent-board-scope.cjs").enforcedScope);
+  stubModule({ after() {} }, "src/lib/prisma.ts", { default: prisma });
+  stubModule({ after() {} }, "src/utils/controllers/projects/getAllIncludes.ts", {
     getProjectWhere,
   });
   const jiti = require("jiti")(
