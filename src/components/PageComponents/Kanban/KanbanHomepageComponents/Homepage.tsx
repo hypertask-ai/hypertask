@@ -49,7 +49,7 @@ import { getAppliedSearchedTasks } from "@/utils/helperFunctions/Views/SearchFil
 import { useGetArchivedTasksOnBoard } from "@/hooks/Homepage/useGetArchivedTasksOnBoard";
 import { useShowArchivedOnBoard } from "@/hooks/Homepage/useShowArchivedOnBoard";
 import { useBoardRealtime } from "@/hooks/realtime/useBoardRealtime";
-import axios from "axios";
+import { postJson } from "@/lib/httpClient";
 import useKanbanViews from "@/hooks/Homepage/Views/useKanbanViews";
 import useRevealFocusOnViewSwitch from "@/hooks/Homepage/Views/useRevealFocusOnViewSwitch";
 import { getActiveBoardViewId } from "@/lib/constants/builtinViews";
@@ -513,7 +513,7 @@ const HomePage = ({
       const failures: ITask[] = [];
       const successes: ITask[] = [];
       try {
-        const { data } = await axios.post<{ archivedIds: number[] }>("/api/tasks/bulk-archive", {
+        const data = await postJson<{ archivedIds: number[] }>("/api/tasks/bulk-archive", {
           ids: tasks.map((task) => task.id), projectId: _currentProject.id,
         });
         const archivedIds = new Set(data.archivedIds);

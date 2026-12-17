@@ -47,7 +47,7 @@ test('one batch request, exact failed cards, one successful Undo and pending hid
     useCallback: fn => fn, _currentProject: { id: 15 }, currentUser: { id: 985 }, queryClient: {},
     setPendingBulkArchiveIds: update => { pending = typeof update === 'function' ? update(pending) : update; },
     getBulkSourceSectionId: task => task.sectionId, removeFromListWithStatus: async () => {},
-    axios: { post: async (url, body) => { calls.push([url, body]); return { data: { archivedIds: tasks.slice(0, 49).map(t => t.id) } }; } },
+    postJson: async (url, body) => { calls.push([url, body]); return { archivedIds: tasks.slice(0, 49).map(t => t.id) }; },
     refreshTaskDetailReadAfterWrite: () => {}, registerArchiveUndo: (text, data) => undos.push({ text, data }),
     reconcileActiveBoardTasks: async () => { reconciling(); await reconcile; },
   });
@@ -69,7 +69,7 @@ test('failed batch restores failure selection without an Undo or stuck pending I
     useCallback: fn => fn, _currentProject: { id: 15 }, currentUser: { id: 985 }, queryClient: {},
     setPendingBulkArchiveIds: update => { pending = update(pending); },
     getBulkSourceSectionId: task => task.sectionId, removeFromListWithStatus: async () => {},
-    axios: { post: async () => { throw Error('connection lost'); } },
+    postJson: async () => { throw Error('connection lost'); },
     refreshTaskDetailReadAfterWrite: () => assert.fail('no confirmed archive'), registerArchiveUndo: () => assert.fail('no successful Undo'),
     reconcileActiveBoardTasks: async () => { reconciled = true; },
   });

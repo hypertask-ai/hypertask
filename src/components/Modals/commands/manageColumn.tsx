@@ -22,7 +22,7 @@ import {
 } from "@hello-pangea/dnd";
 
 import { ModalContainerCustom } from "@/components/Common/CommonModalComponents";
-import axios from "axios";
+import { postJson } from "@/lib/httpClient";
 import { notifyError } from "@/lib/errors/userError";
 import useKanbanViews from "@/hooks/Homepage/Views/useKanbanViews";
 import { getActiveEmptySectionSettingFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
@@ -326,12 +326,12 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
     } catch (error) {
       console.log("🚀 ~ handleSectionUpdateVis ~ error:", error);
       rollbackDelete?.();
+      const response = (error as { response?: { status?: number; data?: { code?: string; message?: unknown } } } | null)?.response;
       if (
         saveMode === "DELETE" &&
-        axios.isAxiosError(error) &&
-        error.response?.status === 400 &&
-        error.response.data?.code === "LAST_COLUMN_HAS_CARDS" &&
-        typeof error.response.data.message === "string"
+        response?.status === 400 &&
+        response.data?.code === "LAST_COLUMN_HAS_CARDS" &&
+        typeof response.data.message === "string"
       ) {
         notifyError(error, { action: "delete-column", fallback: "Column could not be deleted" });
       } else if (saveMode === "LIMIT") {
@@ -356,7 +356,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
     const sectionId = editSection.id ?? editSection.sectionId;
     if (!sectionId) return;
     try {
-      await axios.post("/api/sections/view-visibility", { sectionId, visible });
+      await postJson("/api/sections/view-visibility", { sectionId, visible });
     } catch (error) {
       notifyError(error, { action: "set-column-visibility-all-views", fallback: visible ? "Column could not be shown in all views" : "Column could not be hidden in all views" });
       return;
@@ -524,7 +524,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
     autoAssignUserId: number | null,
   ) => {
     try {
-      await axios.post("/api/sections/auto-assign", {
+      await postJson("/api/sections/auto-assign", {
         sectionId,
         autoAssignUserId,
         autoAssignAgentId: null,
@@ -557,7 +557,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
     autoAssignAgentId: string,
   ) => {
     try {
-      await axios.post("/api/sections/auto-assign", {
+      await postJson("/api/sections/auto-assign", {
         sectionId,
         autoAssignUserId: null,
         autoAssignAgentId,

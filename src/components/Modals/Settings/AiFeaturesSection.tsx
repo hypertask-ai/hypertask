@@ -9,7 +9,7 @@ import { HTPR_9284_AI_CHAT_CHANGE_LOG_FLAG } from "@/lib/flags/definitions/htpr-
 import { useRecoilValue } from "@/lib/state";
 import { currentUserAtom } from "@/store";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
-import axios from "axios";
+import { getJson, postJson } from "@/lib/httpClient";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown } from "lucide-react";
@@ -348,9 +348,8 @@ const AiFeaturesSection = () => {
     queryKey,
     enabled: Boolean(teamId),
     queryFn: async () => {
-      const { data } = await axios.get<FeatureModelsResponse>(
-        "/api/teams/aiFeatureModels",
-        { params: { teamId } },
+      const data = await getJson<FeatureModelsResponse>(
+        `/api/teams/aiFeatureModels?teamId=${teamId}`,
       );
       return data;
     },
@@ -467,7 +466,7 @@ const AiFeaturesSection = () => {
     setSavingFeature(feature);
 
     try {
-      const { data } = await axios.post<FeatureModelsResponse>(
+      const data = await postJson<FeatureModelsResponse>(
         "/api/teams/aiFeatureModels",
         { teamId, feature, ...body },
       );
@@ -518,7 +517,7 @@ const AiFeaturesSection = () => {
 
     setSavingFeature("reset");
     try {
-      const { data } = await axios.post<FeatureModelsResponse>(
+      const data = await postJson<FeatureModelsResponse>(
         "/api/teams/aiFeatureModels",
         { teamId, reset: true },
       );
