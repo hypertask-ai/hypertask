@@ -1,10 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const { load } = require("./task-route-loader.cjs");
-const root = path.resolve(__dirname, "..");
 
 function service() {
   const sessions = [{ id: "default-session", userId: 6, agentId: "agent", agentSessionKey: "default", teamId: "team", title: "Runner" }];
@@ -76,8 +73,6 @@ function picker({ agentsOnly = true, agents = [{ id: "agent", displayName: "Runn
   const noop = () => {};
   const react = { useContext: () => false, useEffect: noop, useMemo: (fn) => fn(), useRef: (current) => slots[cursor++] ??= { current },
     useState: (initial) => { const index = cursor++; if (!(index in slots)) slots[index] = initial; return [slots[index], (next) => { slots[index] = typeof next === "function" ? next(slots[index]) : next; }]; } };
-  const source = fs.readFileSync(path.join(root, "src/components/AI_CHAT/AgentSidebarChatCommands.tsx"), "utf8");
-  const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
   const mocks = {
     react, "react/jsx-runtime": require("react/jsx-runtime"),
     "lucide-react": require("lucide-react"),
@@ -88,8 +83,12 @@ function picker({ agentsOnly = true, agents = [{ id: "agent", displayName: "Runn
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => ({ sessions: [], hasMoreSessions: false }) },
   };
-  const loadedModule = { exports: {} };
-  new Function("require", "module", "exports", compiled)((name) => { assert.ok(name in mocks, name); return { __esModule: true, ...mocks[name] }; }, loadedModule, loadedModule.exports);
+  const stubs = new Proxy(mocks, {
+    has(target, name) { assert.ok(Object.hasOwn(target, name), String(name)); return true; },
+    get: (target, name) => ({ __esModule: true, ...target[name] }),
+    getOwnPropertyDescriptor: (target, name) => Object.hasOwn(target, name) ? { value: { __esModule: true, ...target[name] }, enumerable: true, configurable: true, writable: true } : undefined,
+  });
+  const loadedModule = { exports: loadModule("src/components/AI_CHAT/AgentSidebarChatCommands.tsx", stubs) };
   function find(element) {
     if (!element || typeof element !== "object") return null;
     if (element.type === "CommandList") return element.props;

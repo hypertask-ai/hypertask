@@ -3,7 +3,7 @@ const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const migrations = path.join(root, "src/prisma/migrations");
@@ -122,22 +122,16 @@ function rawSql(strings, values) {
 }
 
 function loadReset(prisma, redis) {
-  const source = fs.readFileSync(path.join(root, "src/lib/ai/htpr7038ModelReset.ts"), "utf8");
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-  }).outputText;
-  const loadedModule = { exports: {} };
   const stubs = {
     react: { cache: (fn) => fn },
     "@/lib/prisma": { __esModule: true, default: prisma },
     "@/lib/redis": { getRedis: async () => redis },
     "@/lib/ai/htpr9019ModelChoiceAuto": { ensureHtpr9019ModelChoiceAuto: async () => "done" },
   };
-  new Function("module", "exports", "require", javascript)(loadedModule, loadedModule.exports, (id) => {
-    assert.ok(stubs[id], "reset has only mocked server dependencies");
-    return stubs[id];
+  const strict = new Proxy(stubs, {
+    has(target, id) { assert.ok(Object.hasOwn(target, id), "reset has only mocked server dependencies"); return true; },
   });
-  return loadedModule.exports.ensureHtpr7038ModelReset;
+  return loadModule("src/lib/ai/htpr7038ModelReset.ts", strict).ensureHtpr7038ModelReset;
 }
 
 function loadPreferences(reset, prisma, userId) {
@@ -154,12 +148,11 @@ function loadPreferences(reset, prisma, userId) {
     "@/lib/aiModelPreferences": load(path.join(root, "src/lib/aiModelPreferences.ts")),
     "@/lib/aiModelOptions": load(path.join(root, "src/lib/aiModelOptions.ts")),
   };
-  const loadedModule = { exports: {} };
-  const javascript = ts.transpileModule(fs.readFileSync(path.join(root, "src/app/api/users/preferences/route.ts"), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  new Function("module", "exports", "require", javascript)(loadedModule, loadedModule.exports, (id) => stubs[id] ?? {});
-  return loadedModule.exports.POST;
+  const permissive = new Proxy(stubs, {
+    has: () => true,
+    get: (target, id) => target[id] ?? {},
+  });
+  return loadModule("src/app/api/users/preferences/route.ts", permissive).POST;
 }
 
 function database(container, admin, afterRowLock = async () => {}) {
