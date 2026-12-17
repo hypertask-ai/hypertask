@@ -3,8 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const ai = require("ai");
 const { z } = require("zod");
 const root = path.resolve(__dirname, "..");
@@ -26,19 +25,27 @@ const optionalModule = (file) => fs.existsSync(path.join(root, file)) ? load(pat
 const fieldTools = () => optionalModule("src/lib/ai/taskWriterCustomFields.ts");
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
+const domParser = new (require("jsdom").JSDOM)("").window.DOMParser;
+const quietConsole = { log() {}, info() {}, warn() {}, error() {} };
+const moduleGlobals = { DOMParser: domParser, console: quietConsole };
+
 function moduleWithStubs(file, stubs) {
-  if (!("@/lib/auth/agentScope" in stubs)) stubs = withStubs({ "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope }, stubs);
-  const filename = path.join(root, file);
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loadedModule = { exports: {} };
-  vm.runInNewContext(code, {
-    module: loadedModule, exports: loadedModule.exports, Error, Date, AbortController, Response, Headers, ReadableStream, TextEncoder, TextDecoder, DOMParser: new (require("jsdom").JSDOM)("").window.DOMParser, fetch: (...args) => global.fetch(...args), performance,
-    console: { log() {}, info() {}, warn() {}, error() {} },
-    require: (id) => {
-      if (id in stubs) return stubs[id];
-      if (id === "@/app/api/ai/_lib/aiErrorReport") return moduleWithStubs("src/app/api/ai/_lib/aiErrorReport.ts", stubs);
+  const merged = "@/lib/auth/agentScope" in stubs ? stubs : withStubs({ "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope }, stubs);
+  const proxy = new Proxy(merged, {
+    has(target, id) {
+      if (id in target) return true;
+      if ([
+        "@/app/api/ai/_lib/aiErrorReport", "@/lib/api/errorMessage", "@/lib/planLimits", "@/lib/storage/verifyTaskAttachmentLinks",
+        "@/lib/net/downloadWithoutBrotli", "@/app/api/ai/_lib/skillAccess", "@/lib/auth/agentScope", "@/lib/ai/taskWriterSkills",
+        "./taskWriterSkills", "@/lib/media/inlineAgentImages.server", "@/lib/media/inlineAgentImages", "@/lib/ai/prompts/registry",
+        "@/lib/ai/taskWriterCustomFields", "./taskWriterCustomFields",
+      ].includes(id)) return true;
+      if (id.startsWith("@/") || id.startsWith("./")) throw new Error(`Unstubbed dependency ${id} in ${file}`);
+      return false;
+    },
+    get(target, id) {
+      if (id in target) return target[id];
+      if (id === "@/app/api/ai/_lib/aiErrorReport") return moduleWithStubs("src/app/api/ai/_lib/aiErrorReport.ts", merged);
       if (id === "@/lib/api/errorMessage") return moduleWithStubs("src/lib/api/errorMessage.ts", {});
       if (id === "@/lib/planLimits") return { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false };
       if (id === "@/lib/storage/verifyTaskAttachmentLinks") return { verifyTaskAttachmentLinks: async () => new Map() };
@@ -50,11 +57,10 @@ function moduleWithStubs(file, stubs) {
       if (id === "@/lib/media/inlineAgentImages") return load(path.join(root, "src/lib/media/inlineAgentImages.ts"));
       if (id === "@/lib/ai/prompts/registry") return load(path.join(root, "src/lib/ai/prompts/registry.ts"));
       if (["@/lib/ai/taskWriterCustomFields", "./taskWriterCustomFields"].includes(id)) return fieldTools();
-      if (id.startsWith("@/") || id.startsWith("./")) throw new Error(`Unstubbed dependency ${id} in ${file}`);
-      return require(id);
+      return target[id];
     },
-  }, { filename });
-  return loadedModule.exports;
+  });
+  return loadModule(file, proxy, { globals: moduleGlobals });
 }
 
 function harness(options = {}) {

@@ -1,12 +1,11 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const { z } = require("zod");
 const root = path.resolve(__dirname, "..");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false, interopDefault: true });
@@ -25,33 +24,42 @@ const followup = "/deeper (Deeper 深く) supplied a writing template. Observed 
 const task = { id: 43, uniqueIndex: 7319, projectId: 15, sectionId: 7, ticketNumber: "HTPR-7319", title: "Retry checkout", userId: 985, section: "Todo", status: "Normal", project: { teamId: "team", team: { aiProviderSettings: {} } }, description_: { content: savedDescription }, assignees: [], comments: [] };
 const deferred = () => { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; };
 
-function load(file, mocks = {}, sourceRoot = root) {
-  const compiled = ts.transpileModule(fs.readFileSync(path.join(sourceRoot, file), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
-  }).outputText;
-  const mod = { exports: {} };
-  new Function("require", "module", "exports", compiled)((id) => {
-    if (Object.hasOwn(mocks, id)) return { __esModule: true, ...mocks[id] };
-    if (id === "@/lib/api/errorMessage") return load("src/lib/api/errorMessage.ts", {});
-    if (["./taskWriterSkills", "@/lib/ai/taskWriterSkills"].includes(id)) return metadata;
-    if (id === "@/lib/flags/keys") return keys;
-    if (id === "@/lib/analytics/productPerformance") return { beginTaskCreatePerformanceTrace: () => null, completeTaskCreatePerformanceTrace: () => {}, completeTaskCreatePerformanceTraceAfterPaint: () => {} };
-    if (id === "@/components/Common/ComposerPlusActions") return { ComposerPlusActions: () => null };
-    if (id === "@/components/Global/ModelSelectorDropdown") return { TaskWriterModelPicker: () => null, useTaskWriterModel: () => undefined };
-    if (id === "@/lib/configs/composeWriterFooterKeys") return jiti(path.join(root, "src/lib/configs/composeWriterFooterKeys.ts"));
-    if (id === "@/lib/net/downloadWithoutBrotli") return { downloadWithoutBrotli: undefined };
-    if (id === "@/lib/ai/prompts/registry") return registry;
-    if (id === "@/lib/ai/chipEvents") return { signalAiChip: () => {} };
-    if (id === "@/lib/ai/composeIntroTaskId") return { composeIntroTaskId: () => undefined };
-    if (id === "@/lib/contexts/mobileContext") return { MobileViewContext: require("react").createContext(false) };
-    if (id === "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen") return { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG: "htpr-8032-phone-chat-fullscreen" };
-    if (id === "@/lib/flags/definitions/htpr-8043-answer-buttons") return { HTPR_8043_ANSWER_BUTTONS_FLAG: "htpr-8043-answer-buttons" };
-    if (id === "@/lib/flags/definitions/htpr-9626-mobile-mic-first") return { HTPR_9626_MOBILE_MIC_FIRST_FLAG: "htpr-9626-mobile-mic-first" };
-    if (id === "@/lib/ai/questionAnswerChoices") return { extractQuestionAnswerChoices: () => [] };
-    if (id.startsWith("@/") || id.startsWith(".")) throw new Error(`Unstubbed ${file}: ${id}`);
-    return require(id);
-  }, mod, mod.exports);
-  return mod.exports;
+function load(file, mocks = {}) {
+  const stubs = new Proxy(mocks, {
+    has(target, id) {
+      if (Object.hasOwn(target, id) || [
+        "@/lib/api/errorMessage", "./taskWriterSkills", "@/lib/ai/taskWriterSkills", "@/lib/flags/keys",
+        "@/lib/analytics/productPerformance", "@/components/Common/ComposerPlusActions", "@/components/Global/ModelSelectorDropdown",
+        "@/lib/configs/composeWriterFooterKeys", "@/lib/net/downloadWithoutBrotli", "@/lib/ai/prompts/registry",
+        "@/lib/ai/chipEvents", "@/lib/ai/composeIntroTaskId", "@/lib/contexts/mobileContext",
+        "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen", "@/lib/flags/definitions/htpr-8043-answer-buttons",
+        "@/lib/flags/definitions/htpr-9626-mobile-mic-first", "@/lib/ai/questionAnswerChoices",
+      ].includes(id)) return true;
+      if (id.startsWith("@/") || id.startsWith(".")) throw new Error(`Unstubbed ${file}: ${id}`);
+      return false;
+    },
+    get(target, id) {
+      if (Object.hasOwn(target, id)) return target[id];
+      if (id === "@/lib/api/errorMessage") return load("src/lib/api/errorMessage.ts");
+      if (["./taskWriterSkills", "@/lib/ai/taskWriterSkills"].includes(id)) return metadata;
+      if (id === "@/lib/flags/keys") return keys;
+      if (id === "@/lib/analytics/productPerformance") return { beginTaskCreatePerformanceTrace: () => null, completeTaskCreatePerformanceTrace: () => {}, completeTaskCreatePerformanceTraceAfterPaint: () => {} };
+      if (id === "@/components/Common/ComposerPlusActions") return { ComposerPlusActions: () => null };
+      if (id === "@/components/Global/ModelSelectorDropdown") return { TaskWriterModelPicker: () => null, useTaskWriterModel: () => undefined };
+      if (id === "@/lib/configs/composeWriterFooterKeys") return jiti(path.join(root, "src/lib/configs/composeWriterFooterKeys.ts"));
+      if (id === "@/lib/net/downloadWithoutBrotli") return { downloadWithoutBrotli: undefined };
+      if (id === "@/lib/ai/prompts/registry") return registry;
+      if (id === "@/lib/ai/chipEvents") return { signalAiChip: () => {} };
+      if (id === "@/lib/ai/composeIntroTaskId") return { composeIntroTaskId: () => undefined };
+      if (id === "@/lib/contexts/mobileContext") return { MobileViewContext: require("react").createContext(false) };
+      if (id === "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen") return { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG: "htpr-8032-phone-chat-fullscreen" };
+      if (id === "@/lib/flags/definitions/htpr-8043-answer-buttons") return { HTPR_8043_ANSWER_BUTTONS_FLAG: "htpr-8043-answer-buttons" };
+      if (id === "@/lib/ai/questionAnswerChoices") return { extractQuestionAnswerChoices: () => [] };
+      if (id === "@/lib/flags/definitions/htpr-9626-mobile-mic-first") return { HTPR_9626_MOBILE_MIC_FIRST_FLAG: "htpr-9626-mobile-mic-first" };
+      return target[id];
+    },
+  });
+  return loadModule(file, stubs);
 }
 
 function questionsRoute(options = {}) {
