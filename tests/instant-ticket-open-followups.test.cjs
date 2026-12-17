@@ -8,19 +8,18 @@ const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const ts = require("typescript");
 const { QueryClient } = require("@tanstack/react-query");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const cache = require("jiti").createJiti(__filename, { alias: { "@": path.join(root, "src") } })(path.join(root, "src/lib/navigation/cachedTaskDetail.ts"));
 const navigationPath = "src/components/PageComponents/TaskDetail/CachedTaskDetailNavigation.tsx";
 const task = { id: 42, projectId: 7049, uniqueIndex: 31, status: "Normal", title: "Cached title", description_: { content: "Cached body" } };
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-function compile(source, mocks) {
-  const exports = {};
-  const js = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-  new Function("require", "exports", js)((name) => {
-    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-    return mocks[name];
-  }, exports);
-  return exports;
+function load(file, mocks) {
+  const stubs = new Proxy(mocks, {
+    has(target, name) { assert.ok(Object.hasOwn(target, name), `Unexpected dependency: ${String(name)}`); return true; },
+    get: (target, name) => target[name],
+  });
+  return loadModule(file, stubs);
 }
 function domFixture(t) {
   const dom = new JSDOM('<div id="root"></div>', { url: "https://app.hypertask.ai/project?id=7049" });
@@ -58,8 +57,7 @@ test("navigation: back restores board rows and forward restores the cached detai
   const client = new QueryClient();
   t.after(() => client.clear());
   let nextPath = "/project";
-  const source = read(navigationPath);
-  const Navigation = compile(source, navigationMocks(client, () => nextPath)).default;
+  const Navigation = load(navigationPath, navigationMocks(client, () => nextPath)).default;
   const renderer = createRoot(document.getElementById("root"));
   const board = React.createElement("ul", { id: "board" }, React.createElement("li", null, "Board row"));
   await React.act(async () => renderer.render(React.createElement(Navigation, { accountId: 985 }, board)));
@@ -96,7 +94,7 @@ test("navigation: server hydration ignores browser-only cached history", (t) => 
   t.after(() => client.clear());
   client.setQueryData(cache.cachedTaskDetailKey(985, 42), task);
   window.history.replaceState({ cachedTaskDetail: { accountId: 985, taskId: 42, projectId: 7049, uniqueIndex: 31 } }, "", "/detail/project-7049/31");
-  const Navigation = compile(read(navigationPath), navigationMocks(client, () => "/detail/project-7049/31")).default;
+  const Navigation = load(navigationPath, navigationMocks(client, () => "/detail/project-7049/31")).default;
   assert.equal(renderToString(React.createElement(Navigation, { accountId: 985 }, "Production route")), "Production route");
 });
 
@@ -104,9 +102,7 @@ test("quiet: phone board placeholders reserve height but show no bars or pulse",
   const source = ts.createSourceFile("section.tsx", read("src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const declaration = source.statements.find((statement) => ts.isVariableStatement(statement) && statement.declarationList.declarations.some((item) => item.name.getText(source) === "TaskSkeleton"));
   assert.ok(declaration);
-  const code = ts.transpileModule(`${declaration.getText(source)}\nexport default TaskSkeleton;`, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-  const exports = {};
-  new Function("require", "exports", code)(require, exports);
+  const exports = loadSource(`${declaration.getText(source)}\nexport default TaskSkeleton;`, {}, { tsx: true });
   const quiet = renderToString(React.createElement(exports.default));
   assert.match(quiet, /min-h-\[100px\]/);
   assert.doesNotMatch(quiet, /animate-pulse|bg-gray-300/);
@@ -133,7 +129,7 @@ test("quiet: deferred activity/comments suspend without loading text", () => {
     "@/hooks/useFlag": { useFlag: (key) => false },
     "@/lib/flags/definitions/htpr-9005-lightning-door": { HTPR_9005_LIGHTNING_DOOR_FLAG: "htpr-9005-lightning-door" },
     "@/lib/flags/keys": require("./helpers/flag-files.cjs").load("src/lib/flags/keys.ts"),
-    "@/lib/taskDetailEditTarget": compile(read("src/lib/taskDetailEditTarget.ts"), {}),
+    "@/lib/taskDetailEditTarget": load("src/lib/taskDetailEditTarget.ts", {}),
     "@/lib/htc/isCommentCreatedByUser": { isCommentCreatedByUser: () => false },
     "@/components/Common/AttachmentsView": { __esModule: true, default: noop },
   };
@@ -141,7 +137,7 @@ test("quiet: deferred activity/comments suspend without loading text", () => {
   mocks["./CommentOptions"] = { CommentOptions: noop };
   mocks["./CommentReactions"] = { __esModule: true, default: noop };
   mocks["./CommentTaskActivity"] = { __esModule: true, default: () => { throw new Promise(() => {}); } };
-  const Comments = compile(read("src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/CommentsContainer.tsx"), mocks).default;
+  const Comments = load("src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/CommentsContainer.tsx", mocks).default;
   const quiet = renderToString(React.createElement(Comments));
   assert.doesNotMatch(quiet, /loading\.\.\./);
 });
@@ -168,7 +164,7 @@ test("quiet: contact hover waits for final content on detail routes, retaining e
     "lucide-react": { Check: () => null, Copy: () => null },
   };
   for (const name of ["offset", "flip", "shift", "useFocus", "useDismiss", "useRole"]) mocks["@floating-ui/react"][name] = noop;
-  const loaded = compile(read("src/components/Common/PersonHovercard.tsx"), mocks);
+  const loaded = load("src/components/Common/PersonHovercard.tsx", mocks);
   const Surface = loaded.PersonHovercardSurface;
   const props = { projectId: 7049, subject: { kind: "user", id: 985 }, externallyOpen: true };
   const render = (extra = {}) => renderToString(React.createElement(Surface, { ...props, ...extra }));
@@ -231,7 +227,7 @@ test("warm: press and idle share a retryable warmup; only idle skips slow connec
   ];
   for (const chunk of chunks) Object.defineProperty(mocks, chunk, { get: () => { loaded.push(chunk); return {}; } });
   mocks["@/components/RTE/Extensions/lazyEmojiData"] = { ensureEmojiData: () => { emojiLoads++; return failWarm ? Promise.reject(new Error("chunk load failed")) : Promise.resolve(); } };
-  const Navigation = compile(read(navigationPath), mocks).default;
+  const Navigation = load(navigationPath, mocks).default;
   const mount = (accountId = 985) => {
     effects.length = 0;
     Navigation({ accountId, children: "Board" });
@@ -336,7 +332,7 @@ test("cold click: the source page stays visible until the lazy viewer resolves, 
   const mocks = navigationMocks(client, () => "/project");
   const detail = mocks["@/components/Modals/SwipeUnread/EmbeddedTaskDetail"];
   Object.defineProperty(mocks, "@/components/Modals/SwipeUnread/EmbeddedTaskDetail", { get: () => { imports++; return pending; } });
-  const Navigation = compile(read(navigationPath), mocks).default;
+  const Navigation = load(navigationPath, mocks).default;
   const renderer = createRoot(document.getElementById("root"));
   const board = React.createElement("ul", { id: "board" }, React.createElement("li", null, "Board row"));
   await React.act(async () => renderer.render(React.createElement(Navigation, { accountId: 985 }, board)));
@@ -365,7 +361,7 @@ test("cold click: Back before the viewer import finishes does not reopen the tic
   const mocks = navigationMocks(client, () => "/project");
   const detail = mocks["@/components/Modals/SwipeUnread/EmbeddedTaskDetail"];
   mocks["@/components/Modals/SwipeUnread/EmbeddedTaskDetail"] = pending;
-  const Navigation = compile(read(navigationPath), mocks).default;
+  const Navigation = load(navigationPath, mocks).default;
   const renderer = createRoot(document.getElementById("root"));
   const board = React.createElement("div", { id: "board" }, "Board row");
   await React.act(async () => renderer.render(React.createElement(Navigation, { accountId: 985 }, board)));
@@ -383,7 +379,7 @@ test("cold click: Back before the viewer import finishes does not reopen the tic
 
 test("warm: a cold desktop reaction chunk cannot delay the title/body or change its reserved layout", () => {
   const noop = () => null;
-  const Header = compile(read("src/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/TopRow/DescriptionTopRight.tsx"), {
+  const Header = load("src/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/TopRow/DescriptionTopRight.tsx", {
     react: { __esModule: true, default: React, ...React },
     "react/jsx-runtime": require("react/jsx-runtime"),
     "next/dynamic": { __esModule: true, default: () => () => { throw new Promise(() => {}); } },

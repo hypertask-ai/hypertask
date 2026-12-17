@@ -1,25 +1,23 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
 const { JSDOM } = require("jsdom");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 const noop = () => {};
 
 function load(file, mocks = {}) {
-  const loaded = { exports: {} };
-  const js = ts.transpileModule(fs.readFileSync(path.join(root, file), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
-    fileName: file,
-  }).outputText;
-  new Function("require", "module", "exports", js)(name => {
-    if (name === "react/jsx-runtime") return require(name);
-    assert.ok(Object.hasOwn(mocks, name), `Unexpected dependency ${name}`);
-    return { __esModule: true, ...mocks[name] };
-  }, loaded, loaded.exports);
-  return loaded.exports;
+  const stubs = new Proxy(mocks, {
+    has(target, name) {
+      if (name === "react/jsx-runtime" || Object.hasOwn(target, name)) return true;
+      throw new assert.AssertionError({ message: `Unexpected dependency ${String(name)}` });
+    },
+    get: (target, name) => name === "react/jsx-runtime" ? require(name) : { __esModule: true, ...target[name] },
+    getOwnPropertyDescriptor: (target, name) => {
+      if (name === "react/jsx-runtime") return { value: require(name), enumerable: true, configurable: true, writable: true };
+      return Object.hasOwn(target, name) ? { value: { __esModule: true, ...target[name] }, enumerable: true, configurable: true, writable: true } : undefined;
+    },
+  });
+  return loadModule(file, stubs);
 }
 
 const displayMode = load("src/lib/aiChatDisplayMode.ts");

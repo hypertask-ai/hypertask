@@ -1,38 +1,15 @@
 const { straightBoardRouteStubs } = require('./helpers/stub-map.cjs')
+const { loadModule } = require('./helpers/loadModule.cjs')
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const ts = require('typescript')
 const { NextRequest } = require('next/server')
 process.env.JWT_SECRET = 'test-only-signup-identity-secret'
 process.env.RESEND_API_KEY = ''
-const root = path.resolve(__dirname, '..')
 process.env.POSTHOG_SERVER_PROJECT_TOKEN = 'test-only'
 
-function loader(aliases = {}, transform = (_file, source) => source) {
+function loader(aliases = {}) {
   const cache = new Map()
-  function load(relative) {
-    if (cache.has(relative)) return cache.get(relative).exports
-    const loaded = { exports: {} }
-    cache.set(relative, loaded)
-    const javascript = ts.transpileModule(transform(relative, fs.readFileSync(path.join(root, relative), 'utf8')), {
-      compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
-    }).outputText
-    new Function('require', 'module', 'exports', javascript)((specifier) => {
-      if (specifier in aliases) return aliases[specifier]
-      let local
-      if (specifier.startsWith('@/')) local = `src/${specifier.slice(2)}`
-      else if (specifier.startsWith('.')) local = path.join(path.dirname(relative), specifier)
-      if (local) {
-        const filename = ['', '.ts', '.tsx'].map((suffix) => local + suffix).find((file) => fs.existsSync(path.join(root, file)) && fs.statSync(path.join(root, file)).isFile())
-        if (filename) return load(filename)
-      }
-      return require(specifier)
-    }, loaded, loaded.exports)
-    return loaded.exports
-  }
-  return load
+  return (relative) => loadModule(relative, aliases, { cache })
 }
 
 function harness({ enabled = true, redisFailure = false, existing = false } = {}) {

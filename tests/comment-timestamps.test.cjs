@@ -3,7 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const ts = require('typescript')
+const { loadModule } = require('./helpers/loadModule.cjs')
 
 const root = path.resolve(__dirname, '..')
 const editedAt = new Date('2026-10-12T06:00:00.000Z')
@@ -16,24 +16,22 @@ const json = (body, init = {}) => ({ body: JSON.parse(JSON.stringify(body)), sta
 function load(relativePath, modules = {}) {
   modules = withStubs({ "@/lib/agents/writing": require("./task-route-loader.cjs").load("src/lib/agents/writing.ts", {}) }, modules)
   modules = withStubs({ '@/lib/auth/agentScope': require('./helpers/agent-board-scope.cjs').enforcedScope, '@/lib/mcp/operationCrashReport': { reportMcpOperationCrash: () => {} }, '@/lib/mcp/agents/readRoleGuard': { requireAgentWriteRole: async () => null }, '@/lib/flags': { isFeatureEnabled: async () => true }, '@/lib/flags/keys': {} }, modules)
-  const source = fs.readFileSync(path.join(root, relativePath), 'utf8')
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
-  }).outputText
-  const loadedModule = { exports: {} }
-  new Function('module', 'exports', 'require', 'Date', javascript)(loadedModule, loadedModule.exports, (name) => {
-    if (name === '@/lib/api/refusal') return require('./task-route-loader.cjs').load('src/lib/api/refusal.ts', {})
-    if (name === './agentChatterRouting') return load('src/lib/mcp/operations/comments/agentChatterRouting.ts')
-    if (name === './agentLog') return load('src/lib/mcp/operations/comments/agentLog.ts')
-    if (name === '@/lib/mcp/skills/context') return require('./helpers/mcp-skill-context.cjs')
-    if (name in modules) return modules[name]
-    if (name === "@/lib/planLimits") return { isPlanLimitReachedError: () => false }
-    if (name === "@/lib/storage/verifyTaskAttachmentLinks") return { verifyTaskAttachmentLinks: async () => new Map() }
-    if (name === "@/lib/media/inlineAgentImages.server") return { inlineAgentImagesForUser: async (html) => html }
-    if (name === "@/lib/mcp/comments/contentPresence") return require('jiti')(__filename, { interopDefault: true })(path.join(root, 'src/lib/mcp/comments/contentPresence.ts'))
-    throw new Error(`Unexpected import: ${name}`)
-  }, FixedDate)
-  return loadedModule.exports
+  const stubs = new Proxy({}, {
+    has: () => true,
+    get: (_target, name) => {
+      if (name === '@/lib/api/refusal') return require('./task-route-loader.cjs').load('src/lib/api/refusal.ts', {})
+      if (name === './agentChatterRouting') return load('src/lib/mcp/operations/comments/agentChatterRouting.ts')
+      if (name === './agentLog') return load('src/lib/mcp/operations/comments/agentLog.ts')
+      if (name === '@/lib/mcp/skills/context') return require('./helpers/mcp-skill-context.cjs')
+      if (name in modules) return modules[name]
+      if (name === "@/lib/planLimits") return { isPlanLimitReachedError: () => false }
+      if (name === "@/lib/storage/verifyTaskAttachmentLinks") return { verifyTaskAttachmentLinks: async () => new Map() }
+      if (name === "@/lib/media/inlineAgentImages.server") return { inlineAgentImagesForUser: async (html) => html }
+      if (name === "@/lib/mcp/comments/contentPresence") return require('jiti')(__filename, { interopDefault: true })(path.join(root, 'src/lib/mcp/comments/contentPresence.ts'))
+      throw new Error(`Unexpected import: ${name}`)
+    },
+  })
+  return loadModule(relativePath, stubs, { globals: { Date: FixedDate } })
 }
 
 const { normalizeBlockHtml } = require('jiti')(__filename, { interopDefault: true })(path.join(root, 'src/lib/mcp/normalizeBlockHtml.ts'))
