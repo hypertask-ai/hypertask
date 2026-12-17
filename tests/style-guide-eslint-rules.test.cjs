@@ -170,9 +170,9 @@ test("radius allowance does not combine with legacy ESLint suppressions", async 
   const filename = Object.keys(radiusBaseline).find(
     (candidate) =>
       radiusBaseline[candidate] > 0 &&
-      styleGuideSuppressions[candidate]?.["hypertask-style/no-forbidden-utilities"],
+      styleGuideSuppressions[candidate]?.["hypertask-style/no-forbidden-utilities"]?.count === 1,
   );
-  assert.ok(filename, "expected a file present in both radius-baseline.json and style-guide-suppressions.json");
+  assert.ok(filename, "expected a file with radius baseline > 0 and exactly 1 legacy no-forbidden-utilities suppression");
   const eslint = new ESLint({
     applySuppressions: true,
     suppressionsLocation: path.resolve("eslint-local-rules/style-guide-suppressions.json"),
