@@ -128,7 +128,8 @@ export const generateCommentsHandler = async (taskId: number, commentIds: number
         }
       },
 
-    }
+    },
+    relationLoadStrategy: "join",
   })
   if (!taskFromDB) return 
   const body = buildTaskPayloadForAI(taskFromDB)
@@ -194,6 +195,7 @@ async function getComments(taskId: number, commentIdsToGet: number[], userId: nu
           }
         },
       },
+      relationLoadStrategy: "join",
     })
     return comments
   }
@@ -220,7 +222,8 @@ async function getComments(taskId: number, commentIdsToGet: number[], userId: nu
             taskId: true
           }
         },
-      }
+      },
+      relationLoadStrategy: "join",
     })
     return comments
   }
