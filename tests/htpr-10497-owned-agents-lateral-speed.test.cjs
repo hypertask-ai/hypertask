@@ -62,6 +62,7 @@ test("HTPR-10497: owned agents GET runs the lateral top-1 comment query without 
   assert.equal(harness.calls.groupBy, 0);
   const commentQuery = harness.calls.raw.find((call) => /FROM "Comment"/.test(call.sql));
   assert.match(commentQuery.sql, /CROSS JOIN LATERAL[\s\S]*ORDER BY c\."createdAt" DESC[\s\S]*LIMIT 1/);
+  assert.match(commentQuery.sql, /p\."teamId" IS NOT NULL/);
   assert.deepEqual(commentQuery.values.slice(0, 2), [["agent-1"], 6]);
 });
 
@@ -71,6 +72,6 @@ test("HTPR-10497: owned agents GET falls back to groupBy when the request is fen
   assert.equal(response.status, 200);
   assert.equal((await response.json()).agents[0].lastPostedAt, expectedLastPostedAt);
   assert.equal(harness.calls.groupBy, 1);
-  assert.equal(harness.calls.projectWhere, 1);
+  assert.equal(harness.calls.projectWhere, 2);
   assert.equal(harness.calls.raw.some((call) => /FROM "Comment"/.test(call.sql)), false);
 });

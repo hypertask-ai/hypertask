@@ -46,6 +46,7 @@ async function loadOwnedAgentLastCommentsRaw(
       INNER JOIN "Task" t ON t."id" = c."taskId"
       INNER JOIN "Project" p ON p."id" = t."projectId"
       WHERE c."agentId" = a."agentId"
+        AND p."teamId" IS NOT NULL
         AND (
           p."ownerId" = ${userId}
           OR EXISTS (
