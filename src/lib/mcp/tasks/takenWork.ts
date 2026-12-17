@@ -1,5 +1,5 @@
 import { DecisionRequestStatus, type Prisma } from "@prisma/client";
-import { NONTERMINAL_AGENT_RUN_STATUSES } from "@/lib/agentRuns/model";
+import { AGENT_TASK_RUN_EXPIRE_AFTER_MS, NONTERMINAL_AGENT_RUN_STATUSES } from "@/lib/agentRuns/model";
 import { blockerStillOpen } from "@/lib/mcp/tasks/blockerStillOpen";
 
 type RecordedBlocker = {
@@ -10,6 +10,7 @@ type RecordedBlocker = {
 
 export function takenWorkWhere(
   callerAgentId: string | null,
+  now: Date = new Date(),
 ): Prisma.TaskWhereInput {
   return {
     pullRequests: { none: { lifecycle: "open" } },
@@ -17,6 +18,8 @@ export function takenWorkWhere(
     agentRuns: {
       none: {
         status: { in: NONTERMINAL_AGENT_RUN_STATUSES },
+        lastActivityAt: { gt: new Date(now.getTime() - AGENT_TASK_RUN_EXPIRE_AFTER_MS) },
+        agent: { revokedAt: null },
         ...(callerAgentId ? { NOT: { agentId: callerAgentId } } : {}),
       },
     },

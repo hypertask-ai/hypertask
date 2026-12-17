@@ -67,6 +67,9 @@ async function withSearch({ mobile = true, delayed = false, hydrate = false, app
     '@/store': { aiChatPendingPromptAtom: {}, appShellRailAtom: {}, showCommandsAtom },
     '@/components/ProviderGlobal/useGlobalUIState': { useGlobalUIState: () => ({ openAIChatInterface() {} }) },
     '@/components/PageComponents/Kanban/HeaderComponents/AppShellRail': () => null,
+    '@/hooks/useFlag': { useFlag: () => false },
+    '@/lib/flags/definitions/htpr-9005-lightning-door': { HTPR_9005_LIGHTNING_DOOR_FLAG: 'htpr-9005-lightning-door' },
+    '@/components/Common/RowCommandDoor': { RowCommandDoor: () => null, useOpenTaskCommands: () => () => {} },
     './SearchChipsInput': ({ value }) => React.createElement('input', { id: 'search-input', value, readOnly: true }),
     './search-autocomplete.css': {},
   };

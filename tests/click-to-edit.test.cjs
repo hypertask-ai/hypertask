@@ -96,6 +96,7 @@ async function mount(t, { surface, mobile = false, guest = false, collapsed = fa
     "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => React.useContext(Task) },
     "@/lib/contexts/mobileContext": { MobileViewContext: Mobile },
     "@/hooks/useFlag": { useFlag: () => false },
+    "@/lib/flags/definitions/htpr-9005-lightning-door": { HTPR_9005_LIGHTNING_DOOR_FLAG: "htpr-9005-lightning-door" },
     "@/lib/taskDetailEditTarget": editTarget,
     "@/hooks/MultiPages/useDoubleTap": doubleTap,
     "@/lib/constants/TaskDetail": { descriptionContainerId: "description-container", DELIBERATE_DOUBLE_CLICK_MS: 500 },

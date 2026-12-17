@@ -32,7 +32,7 @@ const snapshot = { schemaVersion: 1, buildVersion: 'test', scope: { accountId: 9
   completeness: 'complete', projectsCompleteness: 'active-board-only',
   selection: { view: 'default', surface: 'board', split: 0, focus: null }, data: {} };
 const atoms = Object.fromEntries(['currentUserAtom', 'currentProjectAtom', 'mobileTopBarTitleAtom', 'activeBuiltinViewsAtom',
-  'agentChatMobileFullscreenAtom', 'mobileCommentComposerOpenAtom', 'showCommandsAtom'].map(key => [key, state.atom({ key: `ssr2-${key}`, default: key === 'activeBuiltinViewsAtom' ? {} : null })]));
+  'agentChatMobileFullscreenAtom', 'mobileCommentComposerOpenAtom', 'showCommandsAtom', 'activeItemAtom', 'inViewObjectAtom'].map(key => [key, state.atom({ key: `ssr2-${key}`, default: key === 'activeBuiltinViewsAtom' ? {} : null })]));
 const mobile = React.createContext(false);
 const cache = new Map();
 const mocks = {

@@ -1,6 +1,6 @@
-const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
+const { withStubs } = require("./helpers/stub-map.cjs");
 
 const root = path.resolve(__dirname, "..");
 const actor = {
@@ -13,38 +13,17 @@ const actor = {
   user: { id: 42, email: "person@example.com", displayName: "Person", photoURL: null },
 };
 
+const defaults = {
+  "@/lib/planLimits": { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertProjectTicketRoom: async () => {}, assertTicketRoom: async () => {} },
+  "@/lib/planLimitNotifications": { notifyPlanLimitOwner: async () => {} },
+  "@/utils/controllers/tasks/userCommentCounts": { userCommentCountsByTaskId: async () => new Map() },
+  "@/lib/flags": { isFeatureEnabled: async () => false },
+  "@/lib/prisma": { __esModule: true, default: new Proxy({}, { get: () => { throw new Error("Unexpected database access in test"); } }) },
+  "@/lib/redis": { getRedis: async () => { throw new Error("Unexpected Redis access in test"); } },
+};
+
 function loadTs(relativePath, mocks = {}) {
-  const cache = new Map();
-  function load(filename) {
-    if (cache.has(filename)) return cache.get(filename).exports;
-    const javascript = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-      compilerOptions: {
-        esModuleInterop: true,
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2022,
-      },
-    }).outputText;
-    const mod = { exports: {} };
-    cache.set(filename, mod);
-    const defaults = {
-      "@/lib/planLimits": { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertProjectTicketRoom: async () => {}, assertTicketRoom: async () => {} },
-      "@/lib/planLimitNotifications": { notifyPlanLimitOwner: async () => {} },
-      "@/utils/controllers/tasks/userCommentCounts": { userCommentCountsByTaskId: async () => new Map() },
-      "@/lib/flags": { isFeatureEnabled: async () => false },
-      "@/lib/prisma": { __esModule: true, default: new Proxy({}, { get: () => { throw new Error("Unexpected database access in test"); } }) },
-      "@/lib/redis": { getRedis: async () => { throw new Error("Unexpected Redis access in test"); } },
-    };
-    new Function("require", "module", "exports", javascript)((specifier) => {
-      if (specifier in mocks) return mocks[specifier];
-      if (Object.hasOwn(defaults, specifier)) return defaults[specifier];
-      if (specifier.startsWith("@/")) return load(path.join(root, "src", `${specifier.slice(2)}.ts`));
-      if (specifier.startsWith(".")) return load(path.resolve(path.dirname(filename), `${specifier}.ts`));
-      if (!specifier.startsWith(".") && !specifier.startsWith("@/") && !specifier.startsWith("src/") && !specifier.startsWith("scripts/") && !path.isAbsolute(specifier)) return require(specifier);
-      throw new Error(`Missing module: ${specifier} from ${filename}`);
-    }, mod, mod.exports);
-    return mod.exports;
-  }
-  return load(path.join(root, relativePath));
+  return loadModule(relativePath, withStubs(defaults, mocks));
 }
 
 function memoryRedis() {

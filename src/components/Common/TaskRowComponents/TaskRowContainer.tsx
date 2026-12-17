@@ -12,6 +12,7 @@ children: ReactNode;
  index: number;
  divType:"inbox"|"trash",
  className?:string
+ onContextMenu?: React.MouseEventHandler<HTMLDivElement>;
 }
 
 const TaskRowContainer = <T,>({
@@ -25,6 +26,7 @@ children,
  index,
  className,
  divType,
+ onContextMenu,
 }: TaskRowContainerProps<T>) => {
 
 const defaultClassName = ""
@@ -35,6 +37,7 @@ return (
       onClick={openTask}
       onMouseLeave={handleMouseLeave}
       onMouseEnter={() => handleMouseEnter && handleMouseEnter(index)}
+      onContextMenu={onContextMenu}
       ref={taskRef}
       suppressContentEditableWarning
       key={index}

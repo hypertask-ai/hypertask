@@ -203,7 +203,7 @@ export async function GET(request: NextRequest) {
             blockerCommentId: null,
           }
         : {}),
-      ...takenWorkWhere(ctx.agentId ?? null),
+      ...takenWorkWhere(ctx.agentId ?? null, now),
     }
 
     const tasks = await prisma.task.findMany({

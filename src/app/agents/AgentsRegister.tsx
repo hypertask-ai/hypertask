@@ -18,6 +18,9 @@ import AgentSelect, { AgentOption } from "./AgentSelect";
 import McpClientEvalPanel from "./McpClientEvalPanel";
 import WorkingSpinner from "./WorkingSpinner";
 import AgentAvatar from "@/components/Agents/AgentAvatar";
+import { RowCommandDoor, useOpenCommandMenu } from "@/components/Common/RowCommandDoor";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
 import {
   agentFiltersToQuery,
   viewAgents,
@@ -174,9 +177,11 @@ export function AgentCard({
       : "External runtime";
   const cardBoards = agent.boards ?? [];
   const [webhookOpen, setWebhookOpen] = useState(false);
+  const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
+  const openCommandMenu = useOpenCommandMenu();
 
   return (
-    <div className="relative bg-cardBackground rounded-[4px] p-4 shadow-md hover:bg-hoverCardBackground transition-colors">
+    <div className="group relative bg-cardBackground rounded-[4px] p-4 shadow-md hover:bg-hoverCardBackground transition-colors">
       <Link
         href={`/agents/${agent.slug ?? agent.id}`}
         aria-label={`Open ${agent.displayName}`}
@@ -221,6 +226,11 @@ export function AgentCard({
             />
           </button>
         )}
+        {lightningDoorEnabled ? (
+          <div className="relative z-20">
+            <RowCommandDoor onClick={(event) => { event.preventDefault(); event.stopPropagation(); openCommandMenu(); }} />
+          </div>
+        ) : null}
         <div className="relative z-20">
           <AgentSwitch agent={agent} onToggle={onToggle} pending={pending} />
         </div>

@@ -8,6 +8,7 @@ import {
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import { hasManagementWritePermission } from '@/lib/mcp/managementPermissions'
 import { agentWithinTeamWhere } from '@/lib/mcp/managementKeyTeamScope'
+import { releaseRevokedAgentWork } from '@/lib/agentRuns/cleanup'
 import prisma from '@/lib/prisma'
 import { NextRequest, NextResponse } from 'next/server'
 
@@ -127,18 +128,13 @@ export async function revokeAgentForUser(
   }
 
   const revokedAt = new Date()
-  const updated = await prisma.agent.updateMany({
-    where: {
-      id: agent.id,
-      userId: user.id,
-      revokedAt: null,
-      ...agentScope,
-    },
-    data: {
-      revokedAt,
-      ...agentTokenCredentialFields(null),
-      runtimeGeneration: { increment: 1 },
-    },
+  const updated = await prisma.$transaction(async (tx) => {
+    const result = await tx.agent.updateMany({
+      where: { id: agent.id, userId: user.id, revokedAt: null, ...agentScope },
+      data: { revokedAt, ...agentTokenCredentialFields(null), runtimeGeneration: { increment: 1 } },
+    })
+    if (result.count === 1) await releaseRevokedAgentWork(tx, agent.id, user.id)
+    return result
   })
   if (updated.count !== 1) {
     const current = await prisma.agent.findFirst({

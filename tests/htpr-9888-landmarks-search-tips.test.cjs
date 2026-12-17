@@ -90,7 +90,7 @@ test("the search screen keeps one landmark, its heading and steady-width split c
     "@/lib/aiChatDisplayMode": { buildFullScreenChatPath: () => "/chat" },
     "@/lib/search/autocomplete": { highlightedSearchSnippet: () => [], highlightedTitle: () => null },
     "@/components/Labels/LabelWrapper": { default: ({ children }) => children },
-    "@/lib/state": { useRecoilValue: () => false, useSetRecoilState: () => () => {} },
+    "@/lib/state": { useRecoilValue: () => false, useSetRecoilState: () => () => {}, useRecoilState: () => [null, () => {}] },
     "@/store": { aiChatPendingPromptAtom: {}, appShellRailAtom: {}, showCommandsAtom: {} },
     "@/components/ProviderGlobal/useGlobalUIState": { useGlobalUIState: () => ({ openAIChatInterface() {} }) },
     "@/components/PageComponents/Kanban/HeaderComponents/AppShellRail": { default: () => null },

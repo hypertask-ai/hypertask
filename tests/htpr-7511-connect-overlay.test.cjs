@@ -248,7 +248,8 @@ test("integration wires pointer blocking, keeps the inline card removed, and opt
   const home = read("src/components/PageComponents/Kanban/KanbanHomepageComponents/Homepage.tsx");
   const landing = read("src/app/[...boardURL]/LandingPage.tsx");
   const screen = read("src/components/PageComponents/Onboarding/Screens/ConnectAIOnboardingScreen.tsx");
-  assert.match(home, /filtered=\{pointerFiltered \|\| hiddenSectionIndexes.has\(index\) \|\| connectOverlay.blocked\}/);
+  assert.match(home, /filtered=\{pointerFiltered \|\| hiddenSectionIndexes.has\(index\) \|\| connectOverlayHidesPointer\}/);
+  assert.match(home, /const connectOverlayHidesPointer = sidebarOnboardingEnabled \? connectOverlay.open : connectOverlay.blocked;/);
   assert.match(home, /const connectOverlayActive = connectOverlay.open/);
   assert.match(home, /\{!connectOverlayActive && inlineConnectCard\}/);
   assert.match(home, /\{connectOverlayActive && \(/);

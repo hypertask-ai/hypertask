@@ -328,5 +328,10 @@
     "maxUsdPerDay": 0,
     "reason": "HTPR-10312 moves the existing same-origin POST /api/oauth/authorization-code/agent fetch from page.tsx into OAuthSuccessClient.tsx so page.tsx can verify redirect signatures server-side. No provider, model or paid API call.",
     "source": "https://app.hypertask.ai/detail/project-15/10312"
+  },
+  "src/components/AI_CHAT/OnboardingSidebarGuide.tsx:3d79660d3cda2af904fc3d19a8b66b03ac6f8ae2d4e482b034484687a719d346": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-10417 posts to Hypertask's own same-origin /api/users/ai-connection-status?mode=overlay route when a user dismisses or finishes the sidebar onboarding guide. No paid provider, model, or external API is called.",
+    "source": "https://app.hypertask.ai/detail/project-15/10417"
   }
 }

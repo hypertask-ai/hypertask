@@ -131,6 +131,7 @@ test("quiet: deferred activity/comments suspend without loading text", () => {
     "@/lib/constants/TaskDetail": {},
     "lucide-react": { Reply: noop },
     "@/hooks/useFlag": { useFlag: (key) => false },
+    "@/lib/flags/definitions/htpr-9005-lightning-door": { HTPR_9005_LIGHTNING_DOOR_FLAG: "htpr-9005-lightning-door" },
     "@/lib/flags/keys": require("./helpers/flag-files.cjs").load("src/lib/flags/keys.ts"),
     "@/lib/taskDetailEditTarget": compile(read("src/lib/taskDetailEditTarget.ts"), {}),
     "@/lib/htc/isCommentCreatedByUser": { isCommentCreatedByUser: () => false },

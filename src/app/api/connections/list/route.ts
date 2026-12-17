@@ -6,9 +6,8 @@ import prisma from "@/lib/prisma";
 
 export async function GET(request: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const userCookie = cookieStore.get("nookies_user");
     const currentUser = await loadCurrentUser(request.headers, true).catch(() => null);
+    const userCookie = currentUser ? undefined : (await cookies()).get("nookies_user");
     const { isValid, user } = currentUser
       ? { isValid: true, user: currentUser.user }
       : isValidUser(userCookie?.value);
@@ -25,6 +24,8 @@ export async function GET(request: NextRequest) {
         user_id: user.id,
         used: true,
       },
+      distinct: ["client_id"],
+      relationLoadStrategy: "join",
       include: {
         client: true,
         agent: { select: { displayName: true } },

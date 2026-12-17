@@ -30,54 +30,64 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    await prisma.$transaction(async (tx) => {
-      const settings = await tx.userSetting.findUnique({
+    const [initialSettings, accessibleProjectIds] = await Promise.all([
+      prisma.userSetting.findUnique({
         where: { userId: session.userId },
         select: { calendarViews: true },
-      });
-      if (
-        !isCalendarViewsPreference(settings?.calendarViews) ||
-        settings.calendarViews.views.length === 0
-      ) {
-        return;
-      }
+      }),
+      getAccessibleCalendarProjectIds(session.userId),
+    ]);
 
-      const legacyPreference = settings.calendarViews;
-      await tx.calendar_View.createMany({
-        data: legacyPreference.views.map((view) => ({
-          id: view.id,
-          userId: session.userId,
-          title: view.title,
-          visibility: "Private",
-          projectIds: view.checkedProjects,
-          taskFilters: view.taskFilters as Prisma.InputJsonValue,
-          settings: view.settings as Prisma.InputJsonValue,
-          sort:
-            view.sort === null
-              ? Prisma.DbNull
-              : (view.sort as Prisma.InputJsonValue),
-        })),
-        skipDuplicates: true,
-      });
-      await tx.userSetting.updateMany({
-        where: {
-          userId: session.userId,
-          calendarViews: {
-            equals: legacyPreference as Prisma.InputJsonValue,
+    const initialCalendarViews = initialSettings?.calendarViews;
+    if (
+      isCalendarViewsPreference(initialCalendarViews) &&
+      initialCalendarViews.views.length > 0
+    ) {
+      await prisma.$transaction(async (tx) => {
+        const settings = await tx.userSetting.findUnique({
+          where: { userId: session.userId },
+          select: { calendarViews: true },
+        });
+        if (
+          !isCalendarViewsPreference(settings?.calendarViews) ||
+          settings.calendarViews.views.length === 0
+        ) {
+          return;
+        }
+
+        const legacyPreference = settings.calendarViews;
+        await tx.calendar_View.createMany({
+          data: legacyPreference.views.map((view) => ({
+            id: view.id,
+            userId: session.userId,
+            title: view.title,
+            visibility: "Private",
+            projectIds: view.checkedProjects,
+            taskFilters: view.taskFilters as Prisma.InputJsonValue,
+            settings: view.settings as Prisma.InputJsonValue,
+            sort:
+              view.sort === null
+                ? Prisma.DbNull
+                : (view.sort as Prisma.InputJsonValue),
+          })),
+          skipDuplicates: true,
+        });
+        await tx.userSetting.updateMany({
+          where: {
+            userId: session.userId,
+            calendarViews: {
+              equals: legacyPreference as Prisma.InputJsonValue,
+            },
           },
-        },
-        data: {
-          calendarViews: {
-            ...legacyPreference,
-            views: [],
-          } as Prisma.InputJsonValue,
-        },
+          data: {
+            calendarViews: {
+              ...legacyPreference,
+              views: [],
+            } as Prisma.InputJsonValue,
+          },
+        });
       });
-    });
-
-    const accessibleProjectIds = await getAccessibleCalendarProjectIds(
-      session.userId,
-    );
+    }
     const accessibleProjectIdSet = new Set(accessibleProjectIds);
     const candidates = await prisma.calendar_View.findMany({
       where: {

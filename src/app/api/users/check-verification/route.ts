@@ -16,7 +16,12 @@ export async function GET(request: NextRequest) {
 
     const user = await prisma.user.findUnique({
       where: { id: parseInt(userId) },
-      include: { UserSetting: true },
+      relationLoadStrategy: "join",
+      select: {
+        id: true,
+        email: true,
+        UserSetting: { select: { isVerified: true } },
+      },
     })
     await logPersonal(user?.id ?? null, 'check-verification user', { userId: user?.id ?? null, email: user?.email ?? null, }, user)
     if (!user) {

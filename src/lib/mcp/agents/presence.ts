@@ -39,15 +39,18 @@ function classifyPresence(lastSeenAt: Date, now: number): AgentPresenceStatus {
 export async function getTeamAgentPresence(
   teamId: string,
   caller?: { userId: number; agentId?: string | null; teamScope?: AgentTokenTeamScope | null },
+  options?: { teamVerified?: boolean },
 ): Promise<TeamAgentPresence[]> {
   if (caller?.teamScope != null && caller.teamScope.teamId !== teamId) throw new TeamAgentPresenceNotFoundError(teamId)
-  const team = await prisma.team.findUnique({
-    where: { id: teamId },
-    select: { id: true, googleAccountId: true },
-  })
+  if (!options?.teamVerified) {
+    const team = await prisma.team.findUnique({
+      where: { id: teamId },
+      select: { id: true, googleAccountId: true },
+    })
 
-  if (!team) {
-    throw new TeamAgentPresenceNotFoundError(teamId)
+    if (!team) {
+      throw new TeamAgentPresenceNotFoundError(teamId)
+    }
   }
 
   const projects = await prisma.project.findMany({
@@ -55,8 +58,12 @@ export async function getTeamAgentPresence(
     select: { id: true },
   })
   const projectIds = projects.map((project) => project.id)
+  if (projectIds.length === 0) return []
 
-  const sessions = await prisma.taskSession.findMany({
+  const now = Date.now()
+  const nowDate = new Date(now)
+  const sessionsPromise = prisma.taskSession.findMany({
+    relationLoadStrategy: 'join',
     where: {
       agentId: { not: null },
       task: { projectId: { in: projectIds }, ...((caller?.teamScope != null || (caller?.agentId && agentScopeEnforced())) ? { project: projectContentAccessWhere(caller.userId, caller.agentId, caller.teamScope) } : {}) },
@@ -76,20 +83,8 @@ export async function getTeamAgentPresence(
     },
   })
 
-  type PresenceSession = (typeof sessions)[number]
-  const latestByAgent = new Map<string, PresenceSession>()
-
-  for (const session of sessions) {
-    if (!session.agentId || !session.agent) continue
-
-    if (!latestByAgent.has(session.agentId)) {
-      latestByAgent.set(session.agentId, session)
-    }
-  }
-
-  const now = Date.now()
-  const nowDate = new Date(now)
-  const leases = await prisma.taskLease.findMany({
+  const leasesPromise = prisma.taskLease.findMany({
+    relationLoadStrategy: 'join',
     where: {
       agentId: { not: null },
       expiresAt: { gt: nowDate },
@@ -110,6 +105,19 @@ export async function getTeamAgentPresence(
       },
     },
   })
+
+  const [sessions, leases] = await Promise.all([sessionsPromise, leasesPromise])
+
+  type PresenceSession = (typeof sessions)[number]
+  const latestByAgent = new Map<string, PresenceSession>()
+
+  for (const session of sessions) {
+    if (!session.agentId || !session.agent) continue
+
+    if (!latestByAgent.has(session.agentId)) {
+      latestByAgent.set(session.agentId, session)
+    }
+  }
 
   type PresenceLease = (typeof leases)[number]
   const currentTaskByAgent = new Map<string, PresenceLease>()

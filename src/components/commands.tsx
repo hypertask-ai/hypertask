@@ -228,7 +228,7 @@ const HypertasksCommands = ({ callbackHandler, contextOptions, focusProxy }: IHT
         kanbanBulkSelection,
         bulkSelection, bulkTasks, bulkActionProjectId,
         _activeTaskAssignees, toggleAssignModal, taskProject, updateAutoAssignHandler, createBoard,
-        createColumn, contextOptions, toggleManageColumns, updateBoard, reSendInvite,
+        createColumn, contextOptions: paletteContextOptions, toggleManageColumns, updateBoard, reSendInvite,
         cancelInvite, inviteNewMemberHandlerLocal, removeMemberLocal, addAgentToBoardLocal, removeAgentFromBoardLocal,
         callbackProjectId, toggleBoardSortingHandler, togglePriorityModal, toggleEstimateModal, setShowCommands,
         setCommandMode, toggleLabelModal, myTasksSnoozeEnabled, togglRemindMeModal, toggleSubTaskSettingsHandler,

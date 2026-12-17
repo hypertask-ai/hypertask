@@ -3,6 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { INBOX_QUERY_KEY } from "@/lib/inboxQueryKeys";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7582_AGENT_ACCESS_REQUEST_FLAG } from "@/lib/flags/definitions/htpr-7582-agent-access-request";
+import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
+import { RowCommandDoor, useOpenTaskCommands } from "@/components/Common/RowCommandDoor";
 import type { BoardAccessReceipt } from "@/lib/agents/boardAccessRequests/contracts";
 import { INotification, TRemoveFromInboxMode } from "@/models/model";
 import formatDateDifference from "@/utils/generateTime";
@@ -49,6 +51,8 @@ const NotificationRow = (props: Props) => {
     const isPhone = useMobileView();
     const narrowInboxTabs = !isPhone;
     const flipMentionHierarchy = false;
+    const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
+    const openTaskCommands = useOpenTaskCommands(notification.task);
 
     const handleClick = () => {
         openTask("view", notification)
@@ -64,8 +68,9 @@ const NotificationRow = (props: Props) => {
             handleMouseEnter={handleMouseEnter}
             handleMouseLeave={handleMouseLeave}
             openTask={handleClick}
-            className={`relative flex cursor-pointer  ${"md:space-x-4"}  py-[8px]   px-[20px] md:px-0 ${"rounded-[4px]"}
-                ${narrowInboxTabs ? "@container" : ""} justify-between w-full flex-col md:flex-row`}
+            onContextMenu={lightningDoorEnabled ? (event) => { event.preventDefault(); event.stopPropagation(); openTaskCommands(); } : undefined}
+            className={`group relative flex cursor-pointer  ${"md:space-x-4"}  py-[8px]   px-[20px] md:px-0 ${"rounded-[4px]"}
+                ${narrowInboxTabs ? "@container" : ""} ${lightningDoorEnabled ? "pr-8" : ""} justify-between w-full flex-col md:flex-row`}
         >
 
             <div className={cn('flex md:space-x-6', 'md:w-[180px] md:min-w-[180px] md:max-w-[180px] md:shrink-0')}>
@@ -112,6 +117,11 @@ const NotificationRow = (props: Props) => {
                     <RemindMeInbox color={inboxConfig.bulkSelectionStyling.archive_reminder_icon(isIbxSlctd)} height={18} width={18} show={selected} />
                 </div>}
             </div>
+            {lightningDoorEnabled ? (
+                <span className="absolute right-2 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center">
+                    <RowCommandDoor onClick={(event) => { event.preventDefault(); event.stopPropagation(); openTaskCommands(); }} />
+                </span>
+            ) : null}
         </TaskRowContainer>
 
     )
