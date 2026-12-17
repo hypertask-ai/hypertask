@@ -3,7 +3,10 @@ const test = require("node:test");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
+const fs = require("node:fs");
+const path = require("node:path");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 const flagKey = "htpr-10417-sidebar-onboarding";
 const flagModule = { HTPR_10417_SIDEBAR_ONBOARDING_FLAG: flagKey };
 test("the flag is a feature that starts at Owner + QA", () => {
@@ -51,7 +54,7 @@ test("flag off keeps today's welcome and flag on hands it to the guide", () => {
   assert.match(on, /What should I work on next\?/);
   for (const scope of [{ pathname: "/chat" }, { pathname: "/demo/board" }, { guest: true }]) assert.doesNotMatch(welcomeMarkup({ flagOn: true, ...scope }), /data-guide/);
 });
-function loadGuide({ flagOn = true, open = true, blocked = open, cachedEligible = false, close = async () => {} } = {}) {
+function loadGuide({ flagOn = true, open = true, blocked = open, cachedEligible = false, close = async () => {}, store } = {}) {
   const overlayCalls = [];
   const { OnboardingSidebarGuide } = loadModule("src/components/AI_CHAT/OnboardingSidebarGuide.tsx", {
     "@/hooks/useFlag": { useFlag: (key) => key === flagKey && flagOn },
@@ -59,6 +62,7 @@ function loadGuide({ flagOn = true, open = true, blocked = open, cachedEligible 
     "@tanstack/react-query": { useQueryClient: () => ({ getQueryData: () => (cachedEligible ? { eligible: true } : undefined) }) },
     "@/hooks/useConnectAgentOverlay": { useConnectAgentOverlay: (...args) => { overlayCalls.push(args); return { open, blocked, close }; } },
     "@/components/PageComponents/Onboarding/Screens/ConnectAIOnboardingScreen": { ConnectAIOnboardingScreen: () => React.createElement("div", { id: "connect-screen" }) },
+    ...(store ? { "@/lib/aiChat/guestAutoOpen": store } : {}),
   });
   return { OnboardingSidebarGuide, overlayCalls };
 }
@@ -132,4 +136,30 @@ test("Connect my coding agent shows the shared connect screen with a way back", 
     await click("Back to choices");
     assert.ok(document.body.textContent.includes("Connect my coding agent"));
   });
+});
+test("a welcome recorded before the flag turns on still shows the guide once the flag is on", async () => {
+  const store = loadModule("src/lib/aiChat/guestAutoOpen.ts");
+  store.markSidebarOnboardingWelcome(15);
+  await withGuideDom({ guide: { flagOn: false, open: false, blocked: false, store } }, async ({ document }) => {
+    assert.ok(document.body.textContent.includes("Today's suggestions"));
+    assert.ok(!document.body.textContent.includes("Your board is live"));
+  });
+  await withGuideDom({ guide: { flagOn: true, open: false, blocked: false, store } }, async ({ document }) => {
+    assert.ok(document.body.textContent.includes("Your board is live"));
+  });
+});
+test("welcome landing records the board before the URL cleanup and keeps the sidebar open", () => {
+  const landing = read("src/app/[...boardURL]/LandingPage.tsx");
+  assert.match(landing, /import \{ markSidebarOnboardingWelcome \} from "@\/lib\/aiChat\/guestAutoOpen";/);
+  const block = landing.slice(landing.indexOf('if (params.get("welcome_ai") === "1"'));
+  const markPos = block.indexOf("markSidebarOnboardingWelcome(currentProject.id)");
+  assert.ok(markPos >= 0);
+  assert.ok(markPos < block.indexOf('params.delete("welcome_ai")'));
+  const hook = read("src/hooks/General/useAiChatAutoOpen.ts");
+  assert.match(hook, /import \{[^}]*hasSidebarOnboardingWelcome[^}]*markSidebarOnboardingWelcome[^}]*\} from "@\/lib\/aiChat\/guestAutoOpen";/);
+  assert.match(hook, /const welcomeBoardId = Number\(search\?\.get\("id"\) \|\| board\?\.id \|\| 0\);/);
+  assert.match(hook, /if \(typeof window !== "undefined" && search\?\.get\("welcome_ai"\) === "1"\)\s*\n\s*markSidebarOnboardingWelcome\(welcomeBoardId\);/);
+  assert.doesNotMatch(hook, /sidebarOnboardingEnabled && search\?\.get\("welcome_ai"\)/);
+  const manualOpen = hook.split("\n").find((line) => line.includes("const manualOpen ="));
+  assert.match(manualOpen, /welcomeBoardId > 0 && hasSidebarOnboardingWelcome\(welcomeBoardId\)/);
 });

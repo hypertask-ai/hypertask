@@ -9,7 +9,7 @@ import { aiChatAutoOpenPageAtom, aiChatAutoOpenSuppressedAtom, aiChatPinnedAtom,
 import { useFlag } from "@/hooks/useFlag";
 import { chatNavigationKey, readChatNavigationState, writeChatNavigationState } from "@/lib/aiChat/chatNavigationState";
 import { aiChatAutoOpenPage } from "@/lib/aiChat/autoOpenPreferences";
-import { guestAutoOpenAllowed, markSidebarOnboardingWelcome, sidebarOnboardingAutoOpenAllowed, signedInBoardAutoOpenAllowed } from "@/lib/aiChat/guestAutoOpen";
+import { guestAutoOpenAllowed, hasSidebarOnboardingWelcome, markSidebarOnboardingWelcome, sidebarOnboardingAutoOpenAllowed, signedInBoardAutoOpenAllowed } from "@/lib/aiChat/guestAutoOpen";
 import { useConnectAgentOverlay } from "@/hooks/useConnectAgentOverlay";
 import { useAiChatOpenPreferences, useSyncAiChatOpenPreferences } from "./useAiChatOpenPreferences";
 import { useKeepChatClosed } from "./useKeepChatClosed";
@@ -37,8 +37,9 @@ export function useAiChatAutoOpen(mobile: boolean) {
   const embeddedTicketPath = useRecoilValue(aiChatEmbeddedTicketPathAtom);
   const pathname = embeddedTicketPath ?? route;
   const search = useSearchParams();
-  if (typeof window !== "undefined" && sidebarOnboardingEnabled && search?.get("welcome_ai") === "1")
-    markSidebarOnboardingWelcome(Number(search?.get("id") || board?.id || 0));
+  const welcomeBoardId = Number(search?.get("id") || board?.id || 0);
+  if (typeof window !== "undefined" && search?.get("welcome_ai") === "1")
+    markSidebarOnboardingWelcome(welcomeBoardId);
   const [newTicketPath, setNewTicketPath] = useRecoilState(aiChatNewTicketPathAtom);
   const [suppressed, setSuppressed] = useRecoilState(aiChatAutoOpenSuppressedAtom);
   const pinned = useRecoilValue(aiChatPinnedAtom) === true;
@@ -57,7 +58,7 @@ export function useAiChatAutoOpen(mobile: boolean) {
   const autoOpenedPage = useRef<string | null>(null);
   const navigationPageKey = `${navigationKey}:${pageKey}`;
   const fullScreenReturnPage = useRef<string | null>(null);
-  const manualOpen = !embeddedTicketPath && (search?.get("newTaskAi") === "1" || search?.get("welcome_ai") === "1" || search?.has("agentSidebar") === true);
+  const manualOpen = !embeddedTicketPath && (search?.get("newTaskAi") === "1" || search?.get("welcome_ai") === "1" || (welcomeBoardId > 0 && hasSidebarOnboardingWelcome(welcomeBoardId)) || search?.has("agentSidebar") === true);
   const guestAutoOpen = chatAutoOpenAllowed && guestAutoOpenEnabled && guestAutoOpenAllowed({ user, page, mobile });
   const sidebarOnboardingEligible = sidebarOnboardingEnabled && sidebarOnboardingAutoOpenAllowed({ user, page, mobile });
   const sidebarOnboarding = useConnectAgentOverlay(board?.id ?? 0, user?.id ?? 0, sidebarOnboardingEligible);

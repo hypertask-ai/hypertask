@@ -49,6 +49,7 @@ import { useHydrated } from "@/hooks/General/useHydrated";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 
 import { isGuestUser } from "@/lib/demo/guest";
+import { markSidebarOnboardingWelcome } from "@/lib/aiChat/guestAutoOpen";
 import NoBoardsEmptyState from "./NoBoardsEmptyState";
 
 
@@ -658,6 +659,7 @@ useEffect(() => {
 
   if (params.get("welcome_ai") === "1" && !welcomeAiHandledRef.current) {
     welcomeAiHandledRef.current = true;
+    markSidebarOnboardingWelcome(currentProject.id);
     setAiChatAutoOpenSuppressed(false);
     setAiChatExplicitOpenAt(Date.now());
     setShowAiChatInterface(true);
