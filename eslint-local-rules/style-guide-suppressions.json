@@ -108,11 +108,6 @@
       "count": 1
     }
   },
-  "src/app/agents/chat/page.tsx": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
   "src/app/all-tasks/AllTasks.tsx": {
     "hypertask-style/no-raw-tailwind-colors": {
       "count": 2
@@ -355,11 +350,6 @@
       "count": 7
     }
   },
-  "src/app/search/SearchChipsInput.tsx": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
   "src/app/search/SearchComp.tsx": {
     "hypertask-style/no-raw-tailwind-colors": {
       "count": 2
@@ -426,9 +416,6 @@
   "src/components/AI_CHAT/AI_Chat_Sidebar.tsx": {
     "hypertask-style/no-unapproved-color-literals": {
       "count": 1
-    },
-    "import/no-duplicates": {
-      "count": 2
     },
     "tailwindcss/no-custom-classname": {
       "count": 1
@@ -1184,9 +1171,6 @@
     }
   },
   "src/components/Modals/commands/HTC/commands.tsx": {
-    "import/no-duplicates": {
-      "count": 5
-    },
     "tailwindcss/no-custom-classname": {
       "count": 1
     }
@@ -1561,9 +1545,6 @@
   "src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx": {
     "hypertask-style/no-raw-tailwind-colors": {
       "count": 18
-    },
-    "import/no-duplicates": {
-      "count": 2
     },
     "tailwindcss/no-custom-classname": {
       "count": 7
