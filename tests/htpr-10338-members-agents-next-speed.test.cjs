@@ -38,7 +38,7 @@ test("members getAll overlaps wave 1 and wave 2 reads with joins and keeps the r
   assert.deepEqual(result.json.emailsInvited, ["b@example.test"]); assert.deepEqual(result.json.teamMembers.map((row) => row.id), [3, -1]);
 });
 
-test("agents GET overlaps setup and post reads, joins relations, and keeps the response shape", async () => {
+test("agents GET overlaps setup and post reads, avoids lateral joins, and keeps the response shape", async () => {
   const started = []; const calls = {};
   const d = { ownerQa: deferred(), crossTeam: deferred(), ensure: deferred(), teamFind: deferred(), agents: deferred(), groupBy: deferred(), oauth: deferred() };
   const prisma = {
@@ -64,12 +64,12 @@ test("agents GET overlaps setup and post reads, joins relations, and keeps the r
   d.ownerQa.resolve(true); d.crossTeam.resolve(true); d.teamFind.resolve({ id: "team" });
   await waitFor(() => started, 5);
   assert.deepEqual([...started].slice(3).sort(), ["agents", "ensure"]);
-  assert.equal(calls.agentFind.relationLoadStrategy, "join");
+  assert.equal(calls.agentFind.relationLoadStrategy, undefined);
   d.ensure.resolve({ id: "agent-1", created: false });
   d.agents.resolve([{ id: "agent-1", userId: 9, displayName: "Helper", visibility: "TEAM", photoURL: null, createdAt: new Date("2026-01-01"), revokedAt: null, heartbeatAt: null, mcpTokenJti: null, mcpTokenExpiresAt: null, permissions: null, runtimeType: "EXTERNAL", prompt: null, byokApiKeys: [], members: [{ project: { id: 15, name: "Board", teamId: "team", title: null } }] }]);
   await waitFor(() => started, 7);
   assert.deepEqual([...started].slice(5).sort(), ["groupBy", "oauth"]); assert.deepEqual(calls.oauth.distinct, ["agent_id"]);
-  assert.equal(calls.oauth.relationLoadStrategy, "join");
+  assert.equal(calls.oauth.relationLoadStrategy, undefined);
   d.groupBy.resolve([]); d.oauth.resolve([{ agent_id: "agent-1", client: { client_id: "client-1", client_name: "Client" }, createdAt: new Date("2026-01-02") }]);
   const response = await pending;
   assert.equal(response.status, 200); assert.equal(response.body.success, true);

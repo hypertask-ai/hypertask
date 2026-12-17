@@ -12,17 +12,17 @@ const MCP_CLIENT_EVAL_REPORT_URL =
 
 const REPORT_CACHE_TTL_MS = 300_000;
 
-let reportCache: { url: string; report: McpClientEvalReport; expiresAt: number } | null = null;
-let reportInFlight: { url: string; promise: Promise<McpClientEvalReport> } | null = null;
+let reportCache: { report: McpClientEvalReport; expiresAt: number } | null = null;
+let reportInFlight: Promise<McpClientEvalReport> | null = null;
 
-async function fetchPublishedReport(url: string): Promise<McpClientEvalReport> {
+async function fetchPublishedReport(): Promise<McpClientEvalReport> {
   try {
-    const response = await fetch(url, {
+    const response = await fetch(MCP_CLIENT_EVAL_REPORT_URL, {
       cache: "no-store",
     });
     if (response.ok) {
       const report = (await response.json()) as McpClientEvalReport;
-      reportCache = { url, report, expiresAt: Date.now() + REPORT_CACHE_TTL_MS };
+      reportCache = { report, expiresAt: Date.now() + REPORT_CACHE_TTL_MS };
       return report;
     }
   } catch {
@@ -31,19 +31,18 @@ async function fetchPublishedReport(url: string): Promise<McpClientEvalReport> {
 }
 
 async function loadPublishedReport(): Promise<McpClientEvalReport> {
-  const url = process.env.MCP_CLIENT_EVAL_REPORT_URL || MCP_CLIENT_EVAL_REPORT_URL;
-  if (reportCache && reportCache.url === url && reportCache.expiresAt > Date.now()) {
+  if (reportCache && reportCache.expiresAt > Date.now()) {
     return reportCache.report;
   }
-  if (reportInFlight && reportInFlight.url === url) {
-    return reportInFlight.promise;
+  if (reportInFlight) {
+    return reportInFlight;
   }
-  const promise = fetchPublishedReport(url).finally(() => {
-    if (reportInFlight?.promise === promise) {
+  const promise = fetchPublishedReport().finally(() => {
+    if (reportInFlight === promise) {
       reportInFlight = null;
     }
   });
-  reportInFlight = { url, promise };
+  reportInFlight = promise;
   return promise;
 }
 
