@@ -7,6 +7,7 @@ import { withRealtime } from './lib/realtime'
 import { tieredId } from './lib/tier'
 import { createShareLink, createTask, deleteTask } from './lib/api'
 import { BOARD_DISPLAY_COOKIE, parseBoardDisplay } from '../../src/lib/firstScreen/boardDisplay'
+import { registerOnboardingSidebarSmoke } from './lib/onboardingSidebarSmoke'
 
 const PREFLIGHT_FILE = path.join(__dirname, '.state', 'preflight.json')
 const APPLICATION_FAILURE_FILE = path.join(__dirname, '.state', 'application-failure.json')
@@ -780,3 +781,5 @@ test('column heading stays above scrolled cards', { tag: ['@id:kanban-sticky-hea
   expect(result.cardOverlaps).toBe(true)
   expect(result.titleOnTop).toBe(true)
 })
+
+registerOnboardingSidebarSmoke()

@@ -2,20 +2,17 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { readFileSync } = require('node:fs')
 
-const config = readFileSync('playwright.config.smoke.ts', 'utf8')
-const spec = readFileSync('e2e/smoke/onboarding-sidebar.spec.ts', 'utf8')
+const prodSpec = readFileSync('e2e/smoke/prod.spec.ts', 'utf8')
+const spec = readFileSync('e2e/smoke/lib/onboardingSidebarSmoke.ts', 'utf8')
 
-test('onboarding sidebar smoke rides both Desktop and Mobile projects', () => {
-  for (const project of ['Desktop', 'Mobile']) {
-    const line = config.split('\n').find((item) => item.includes(`name: '${project}'`) && item.includes('testMatch:'))
-    assert.ok(line, project)
-    assert.match(line, /onboarding-sidebar/)
-    assert.match(line, /\\\.spec\\\.ts/)
-  }
+test('onboarding sidebar smoke is registered in prod.spec.ts for PR and post-deploy runs', () => {
+  assert.match(prodSpec, /import \{ registerOnboardingSidebarSmoke \} from '\.\/lib\/onboardingSidebarSmoke'/)
+  assert.match(prodSpec, /^registerOnboardingSidebarSmoke\(\)$/m)
+  assert.match(spec, /export function registerOnboardingSidebarSmoke\(\)/)
 })
 
 test('onboarding sidebar smoke covers the getting-started guide, Variant A choices and mobile overflow', () => {
-  assert.match(spec, /from '\.\/lib\/appReady'/)
+  assert.match(spec, /from '\.\.\/lib\/appReady'/)
   assert.match(spec, /\/getting-started\.md/)
   assert.match(spec, /welcome_ai=1/)
   assert.match(spec, /\.modal\.show/)
@@ -26,7 +23,8 @@ test('onboarding sidebar smoke covers the getting-started guide, Variant A choic
   assert.match(spec, /scrollWidth <= window\.innerWidth \+ 1/)
 })
 
-test('onboarding sidebar smoke stays read-only on production post-deploy runs', () => {
+test('onboarding sidebar smoke handles already-connected QA accounts and stays read-only on post-deploy', () => {
+  assert.match(spec, /One-prompt setup|Agent connected/)
   const guard = spec.indexOf("if (process.env.BROWSER_SMOKE_PR && process.env.SMOKE_POSTDEPLOY !== '1')")
   assert.ok(guard > 0)
   const dismiss = spec.slice(guard)
