@@ -8,7 +8,6 @@ import { IdempotencyAccessError ,
   withIdempotency,
 } from "@/lib/mcp/idempotency/idempotencyStore"
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
-import type { AttachmentFileInput } from "@/lib/mcp-server/validations/attachment.validation";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, mcpRouteUnauthorizedResponse as mcpUnauthorizedResponse, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
@@ -16,7 +15,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { withPublicWaitingActivities } from '@/lib/tasks/redactWaitingActivities'
 
-import type { McpAgentSummary } from '@/lib/mcp/agents'
 import {
   getMcpSessionAgentSummary,
   mapVisibleMcpAgent,
@@ -28,7 +26,6 @@ import {
   persistUrlsForComment,
 } from '@/utils/controllers/urls/extractUrlsFromContent'
 import { convertPlainTextMentionsToHtml, resolveTextMentions } from '@/utils/controllers/comments/processMentions'
-import type { RawMentionInput } from '@/utils/controllers/comments/resolveMentionInputs'
 import { createCommentService } from '@/utils/controllers/comments/createCommentService'
 import { AgentInvocationNotPendingError } from '@/utils/controllers/comments/agentInvocationCorrelation'
 import { findTaskByIdentifier, taskIdentifierErrorResponse, validateTaskIdentifier } from '@/lib/mcp/tasks/resolveTask'
@@ -42,7 +39,6 @@ import { buildFieldError } from '@/lib/mcp/fieldError'
 import { CONTENT_TYPE_ALLOWED_VALUES } from '@/lib/mcp/tasks/validators'
 import { withActivityMetadata } from '@/lib/mcp/comments/activityMetadata'
 import { hasVisibleContent } from '@/lib/mcp/comments/contentPresence'
-import type { TaskAgentLogEntry } from '@/lib/agentRuns/taskAgentLog'
 import { requireRole } from '@/lib/mcp/agents/scopes'
 import { RefusalError, ServerError } from '@/lib/api/refusal'
 
@@ -51,13 +47,12 @@ import {
   commentReactionInclude,
   mapMcpCommentReaction,
   reactionAgentIds,
-  type McpCommentReaction,
   type VisibleReactionAgents,
 } from '@/lib/mcp/comments/reactionResponse'
 import { loadVisibleReactionAgents } from '@/lib/mcp/comments/visibleReactionAgents'
 import { overlayDurableAgentDisplayName } from '@/lib/agents/publicAgent'
 import { COMMENT_KINDS, parseCommentKind, routeComment, type CommentKind } from './agentChatterRouting'
-import { AGENT_LOG_NOTE, AGENT_LOG_NO_FILES, prepareAgentLogEntry, writeAgentLogEntry, type AgentLogPrincipal } from './agentLog'
+import { AGENT_LOG_NOTE, AGENT_LOG_NO_FILES, prepareAgentLogEntry, writeAgentLogEntry } from './agentLog'
 import {
   assertKnownProjectionFields,
   ListQueryParseError,
@@ -67,111 +62,24 @@ import {
 } from '@/lib/mcp/listQuery'
 import { readListQuery } from '@/lib/mcp/readListQuery'
 
-export interface CommentItem {
-  id: number
-  text: string
-  commentText: string
-  createdAt: string
-  editedAt: string | null
-  editedBy: { userId: number; agentId: string | null; isAgent?: true } | null
-  type?: 'comment' | 'activity'
-  kind: string | null
-  activity?: Prisma.JsonValue | null
-  creatorId?: number
-  creator?: {
-    id: number
-    email: string
-    displayName?: string
-  }
-  agent?: McpAgentSummary
-  agent_display_name?: string
-  attachments?: Array<{
-    id: number
-    fileName: string
-    fileType: string
-    fileSize: number | string
-    fileSource: string
-  }>
-  reactions?: McpCommentReaction[]
-}
+import {
+  COMMENT_LIST_ACTIVITY_FIELDS,
+  COMMENT_LIST_FIELDS,
+  type AddCommentRequest,
+  type AddCommentResponse,
+  type AgentLogEntry,
+  type CommentItem,
+  type ListCommentsResponse,
+  type McpMentionInput,
+} from './commentResponse'
 
-export interface ListCommentsResponse {
-  skill_context: Awaited<ReturnType<typeof getMcpSkillContext>>
-  success: boolean
-  comments: CommentItem[]
-  total: number
-  limit: number
-  offset: number
-  nextCursor?: string | null
-  agent_activity?: TaskAgentLogEntry[]
-}
-
-export interface McpMentionInput {
-  user_id?: number
-  agent_id?: string
-  display_name: string
-}
-
-export interface AddCommentRequest {
-  dry_run?: boolean
-  kind?: CommentKind
-  task_id?: number
-  ticket_number?: string
-  unique_index?: number
-  text: string
-  attachments?: AttachmentFileInput[]
-  inline_images?: boolean
-  content_type?: 'html' | 'markdown'
-  project_id?: number
-  images?: string[]
-  has_attachments?: boolean
-  mentions?: RawMentionInput[]
-  reply_to_comment_id?: number
-  reply_to_invocation_id?: number
-}
-
-export type AddCommentResponse = {
-  success: boolean
-  routedTo: 'comments'
-  visibleToPeople: true
-  url: string
-  idempotent_replayed?: true
-  agent?: McpAgentSummary
-  comment: {
-    kind: string | null
-    id: number
-    text: string
-    createdAt: string
-    editedAt: string | null
-    editedBy: { userId: number; agentId: string | null; isAgent?: true } | null
-    creatorId?: number
-    agent?: McpAgentSummary
-    agent_display_name?: string
-    attachments?: Array<{
-      id: number
-      fileName: string
-      fileType: string
-      fileSize: string
-      fileSource?: string
-    }>
-  }
-} | {
-  success: boolean
-  routedTo: 'log'
-  visibleToPeople: false
-  notice: string
-  url: string
-  idempotent_replayed?: true
-  activity: {
-    id: string
-    runId: string
-    type: string
-    text: string
-    createdAt: string
-  }
-}
-
-type AgentLogEntry = { principal: AgentLogPrincipal; text: string }
+export type {
+  AddCommentRequest,
+  AddCommentResponse,
+  CommentItem,
+  ListCommentsResponse,
+  McpMentionInput,
+} from './commentResponse'
 
 class AgentLogUnavailableError extends ServerError {}
 
@@ -180,24 +88,6 @@ class AgentLogBoardMemberError extends RefusalError {
     super({ status: 403, reason: 'forbidden', message })
   }
 }
-
-const COMMENT_LIST_FIELDS = [
-  'id',
-  'text',
-  'commentText',
-  'createdAt',
-  'editedAt',
-  'editedBy',
-  'kind',
-  'creatorId',
-  'creator',
-  'agent',
-  'agent_display_name',
-  'attachments',
-  'reactions',
-] as const
-
-const COMMENT_LIST_ACTIVITY_FIELDS = ['type', 'activity'] as const
 
 const commentInclude = (userId: number, projectId: number) => ({
   creator: {
