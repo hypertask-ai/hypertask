@@ -27,10 +27,6 @@ function stripPositiveCommentWhere(where: Prisma.TaskWhereInput): Prisma.TaskWhe
   }
 }
 
-function escapeLikePattern(value: string) {
-  return value.replace(/[\\%_]/g, '\\$&')
-}
-
 export async function rankedSearchWhere(
   parsed: ParsedSearch,
   projectIds: number[],
@@ -51,6 +47,8 @@ export async function rankedSearchWhere(
   const commenters = parsed.filters.commenter?.filter(({ negated }) => !negated) ?? []
   const commentMode = allowComments && (commenters.length > 0 || (commentOnly && !parsed.text))
   if (commentMode) {
+    const words = parsed.text.trim() ? parsed.text.trim().split(/\s+/) : []
+    const hasLikeMeta = [...words, ...phrases.map(({ value }) => value)].some((part) => /[%_\\]/.test(part))
     const matching = commenterWhere(commenters, parsed.text, phrases)
     const effectiveWhere: Prisma.TaskWhereInput = { ...where, AND: [...((where.AND ?? []) as Prisma.TaskWhereInput[]), { comments: { some: matching } }] }
     const taskWhere: Prisma.TaskWhereInput = { AND: [effectiveWhere, extraWhere] }
@@ -79,7 +77,7 @@ export async function rankedSearchWhere(
       }) : []
       page = groups
     }
-    const comments = page.length > 0 && typeof prisma.$queryRaw === 'function'
+    const comments = page.length > 0 && typeof prisma.$queryRaw === 'function' && !hasLikeMeta
       ? await (async () => {
           const conditions: Prisma.Sql[] = [
             Prisma.sql`c."taskId" = p.task_id`,
@@ -95,16 +93,15 @@ export async function rankedSearchWhere(
             })
             conditions.push(Prisma.sql`(${Prisma.join(branches, ' OR ')})`)
           }
-          const words = parsed.text.trim() ? parsed.text.trim().split(/\s+/) : []
           for (const word of words) {
-            const pat = `%${escapeLikePattern(word)}%`
-            conditions.push(Prisma.sql`(c."commentText" ILIKE ${pat} ESCAPE '\\' OR c.text ILIKE ${pat} ESCAPE '\\')`)
+            const pat = `%${word}%`
+            conditions.push(Prisma.sql`(c."commentText" ILIKE ${pat} OR c.text ILIKE ${pat})`)
           }
           for (const { value, negated } of phrases) {
-            const pat = `%${escapeLikePattern(value)}%`
+            const pat = `%${value}%`
             conditions.push(negated
-              ? Prisma.sql`NOT (COALESCE(c."commentText", '') ILIKE ${pat} ESCAPE '\\' OR COALESCE(c.text, '') ILIKE ${pat} ESCAPE '\\')`
-              : Prisma.sql`(c."commentText" ILIKE ${pat} ESCAPE '\\' OR c.text ILIKE ${pat} ESCAPE '\\')`)
+              ? Prisma.sql`NOT (COALESCE(c."commentText", '') ILIKE ${pat} OR COALESCE(c.text, '') ILIKE ${pat})`
+              : Prisma.sql`(c."commentText" ILIKE ${pat} OR c.text ILIKE ${pat})`)
           }
           const pageTaskIds = page.map(({ taskId }) => taskId)
           const rawRows = await prisma.$queryRaw<{

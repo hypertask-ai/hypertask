@@ -127,7 +127,7 @@ test('comment-only enumeration requires a matching comment in the task where, pa
   const result = await rankedSearchWhere(parse('type:comment'), [7], 'Normal', 50, {}, undefined, true)
   const needs = (where) => where.AND.some((part) => part.comments?.some?.activity)
   assert.ok(needs(result.where), 'returned where (used for MCP total and paging) requires a comment')
-  assert.ok(needs(calls.groupBy[0].where.task.AND[0]), 'page query requires a comment')
+  assert.ok(Boolean(calls.groupBy[0].where.activity), 'page query requires a comment')
   const sorted = await rankedSearchWhere(parse('type:comment'), [7], 'Normal', 50, {}, undefined, true, [{ updatedAt: 'desc' }])
   assert.ok(needs(sorted.where))
   const ticketOnly = await rankedSearchWhere(parse('type:ticket'), [7], 'Normal', 50, {}, undefined, true)

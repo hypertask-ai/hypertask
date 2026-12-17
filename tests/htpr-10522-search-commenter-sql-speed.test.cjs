@@ -158,7 +158,7 @@ test("ranked comment mode strips redundant positive comment task groups and batc
   assert.equal(second.createdAt, createdAt[1]);
 });
 
-test("ranked comment mode phrase negation emits coalesce not and escapes wildcard patterns", async () => {
+test("ranked comment mode phrase negation emits coalesce not on the single batched query", async () => {
   const rawQueries = [];
   const prisma = {
     comment: {
@@ -175,18 +175,60 @@ test("ranked comment mode phrase negation emits coalesce not and escapes wildcar
     text: "hello",
     filters: {
       commenter: [{ value: "1", negated: false }],
-      phrase: [{ value: "50%_off", negated: true }],
+      phrase: [{ value: "login page", negated: true }],
     },
   };
   await rankedSearchWhere(parsed, [7], "Normal");
   assert.equal(rawQueries.length, 1);
   const sql = sqlText(rawQueries[0]);
+  assert.ok(sql.includes("CROSS JOIN LATERAL"));
   assert.ok(sql.includes("NOT (COALESCE(c.\"commentText\", '') ILIKE"));
   assert.ok(sql.includes("COALESCE(c.text, '') ILIKE"));
-  assert.ok(sql.includes("ESCAPE"));
+  assert.equal(sql.includes("ESCAPE"), false);
   const values = sqlValues(rawQueries[0]);
-  assert.ok(values.includes("%50\\%\\_off%"));
+  assert.ok(values.includes("%login page%"));
   assert.ok(values.includes("%hello%"));
+});
+
+test("ranked comment mode falls back to Prisma findFirst when text or phrases contain LIKE metacharacters", async () => {
+  for (const filters of [
+    { commenter: [{ value: "1", negated: false }] },
+    { commenter: [{ value: "1", negated: false }], phrase: [{ value: "release_notes", negated: false }] },
+    { commenter: [{ value: "1", negated: false }], phrase: [{ value: "50%_off", negated: true }] },
+    { commenter: [{ value: "1", negated: false }], phrase: [{ value: "back\\slash", negated: false }] },
+  ]) {
+    const rawQueries = [];
+    const findFirstCalls = [];
+    const groupByCalls = [];
+    const prisma = {
+      comment: {
+        findFirst: (args) => {
+          findFirstCalls.push(args);
+          if (args.where.taskId === undefined) return Promise.resolve(null);
+          return Promise.resolve({
+            id: 21, taskId: args.where.taskId, commentText: "Latest needle", text: "",
+            createdAt: new Date("2026-10-05T00:00:00.000Z"),
+            creator: { displayName: "Alice", email: "alice@test" },
+          });
+        },
+        groupBy: async (args) => {
+          groupByCalls.push(args);
+          return [{ taskId: 11 }];
+        },
+      },
+      $queryRaw: async (query) => {
+        rawQueries.push(query);
+        return [];
+      },
+    };
+    const rankedSearchWhere = createRankedSearch(prisma);
+    const text = filters.phrase && !filters.phrase.some(({ value }) => value === "release_notes") ? "hello" : "release_notes";
+    await rankedSearchWhere({ text, filters }, [7], "Normal");
+    assert.equal(rawQueries.length, 0);
+    assert.equal(groupByCalls.length, 1);
+    assert.equal(findFirstCalls.length, 1);
+    assert.deepEqual(findFirstCalls[0].where, { ...groupByCalls[0].where, taskId: 11 });
+  }
 });
 
 test("searchDocuments joins task relations on primary and fallback reads", async () => {
