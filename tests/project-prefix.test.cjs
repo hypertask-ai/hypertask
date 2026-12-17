@@ -3,66 +3,60 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const Module = require("node:module");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 
 const { loadSharedRoute } = require("./helpers/groupb-route.cjs");
 
 const root = path.resolve(__dirname, "..");
-const blockingListStubs = require("./helpers/mcp-task-list-blocking-stubs.cjs");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
 function load(file, stubs = {}) {
-  stubs = withStubs({ "@/lib/identity": require("./task-route-loader.cjs").load("src/lib/identity.ts", {}), "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope, "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: () => {} } }, stubs);
+  const merged = withStubs({ "@/lib/identity": require("./task-route-loader.cjs").load("src/lib/identity.ts", {}), "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope, "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: () => {} } }, stubs);
   if (/src\/lib\/flags\/(?:keys|definitions)\.ts$/.test(file)) return require("./helpers/flag-files.cjs").load(file);
-  const filename = path.join(root, file);
-  const javascript = ts.transpileModule(read(file), {
-    compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
-  }).outputText;
-  const mod = new Module(filename);
-  mod.filename = filename;
-  mod.require = request => {
-    if (request === "./loadHelpers") return require("./helpers/loadModule.cjs").loadModule("src/utils/controllers/taskDetail/loadHelpers.ts", stubs);
-    if (request === "@/lib/api/refusal") return require("./helpers/loadModule.cjs").loadModule("src/lib/api/refusal.ts", { "@/lib/planLimits": { isPlanLimitReachedError: () => false } });
-    if (request === "@/lib/mcp/routeWrapper") return require("./helpers/mcp-route-wrapper.cjs").loadRouteWrapper(stubs);
-    if (request === "@/lib/api/task-writes/route") return loadSharedRoute(stubs["@/lib/auth/getSessionUser"]?.getSessionUser);
-    if (request === "@/lib/tasks/sameBoardRelations") return load("src/lib/tasks/sameBoardRelations.ts");
-    const listImport = blockingListStubs.resolveListImport(request);
-    if (listImport !== undefined) return listImport;
-    if (request in stubs) {
-      const value = stubs[request];
-      if (request === "@/utils/controllers/projects/getAllIncludes") {
-        return blockingListStubs.mergeGetAllIncludesStub(value);
+  const specials = [
+    "./loadHelpers", "@/lib/api/refusal", "@/lib/mcp/routeWrapper", "@/lib/api/task-writes/route", "@/lib/tasks/sameBoardRelations",
+    "@/lib/mcp/skills/context", "@/lib/planLimits", "@/lib/storage/verifyTaskAttachmentLinks", "@/lib/net/contentEncoding",
+    "@/lib/tasks/ticketNumber", "@/lib/auth/agentCookieBridgeRoutes", "@/lib/telemetry/signupAnalytics", "@/lib/mcp/listParams",
+    "@/lib/doneColumns", "@/lib/mcp/boards/columnRole", "@/utils/controllers/notifications/inboxZero", "@/lib/mcp/tasks/previousTicketNumbers",
+  ];
+  const proxy = new Proxy(merged, {
+    has(target, request) {
+      return request in target || specials.includes(request);
+    },
+    get(target, request) {
+      if (request in target) return target[request];
+      if (request === "./loadHelpers") return loadModule("src/utils/controllers/taskDetail/loadHelpers.ts", merged);
+      if (request === "@/lib/api/refusal") return loadModule("src/lib/api/refusal.ts", { "@/lib/planLimits": { isPlanLimitReachedError: () => false } });
+      if (request === "@/lib/mcp/routeWrapper") return require("./helpers/mcp-route-wrapper.cjs").loadRouteWrapper(merged);
+      if (request === "@/lib/api/task-writes/route") return loadSharedRoute(merged["@/lib/auth/getSessionUser"]?.getSessionUser);
+      if (request === "@/lib/tasks/sameBoardRelations") return load("src/lib/tasks/sameBoardRelations.ts");
+      if (request === "@/lib/mcp/skills/context") return require("./helpers/mcp-skill-context.cjs");
+      if (request === "@/lib/planLimits") return { isPlanLimitReachedError: () => false, assertBoardRoom: async () => {}, assertTaskCountTransition: async () => {}, isPlanLimitsEnabled: async () => false };
+      if (request === "@/lib/storage/verifyTaskAttachmentLinks") return { verifyTaskAttachmentLinks: async () => new Map() };
+      if (request === "@/lib/net/contentEncoding") return load("src/lib/net/contentEncoding.ts");
+      if (request === "@/lib/tasks/ticketNumber") return load("src/lib/tasks/ticketNumber.ts");
+      if (request === "@/lib/auth/agentCookieBridgeRoutes") return load("src/lib/auth/agentCookieBridgeRoutes.ts");
+      if (request === "@/lib/telemetry/signupAnalytics") return { recordServerCapture: () => {} };
+      if (request === "@/lib/mcp/listParams") return load("src/lib/mcp/listParams.ts", {});
+      if (request === "@/lib/doneColumns") return load("src/lib/doneColumns.ts", {});
+      if (request === "@/lib/mcp/boards/columnRole") return load("src/lib/mcp/boards/columnRole.ts", {});
+      if (request === "@/utils/controllers/notifications/inboxZero") {
+        return { loadDoneTitlesByProject: async (projectIds) => new Map([...projectIds].map((id) => [id, new Set()])) };
       }
-      return value;
-    }
-    if (request === "@/lib/mcp/skills/context") return require("./helpers/mcp-skill-context.cjs");
-    if (request === "@/lib/planLimits") return { isPlanLimitReachedError: () => false, assertBoardRoom: async () => {}, assertTaskCountTransition: async () => {}, isPlanLimitsEnabled: async () => false };
-    if (request === "@/lib/storage/verifyTaskAttachmentLinks") return { verifyTaskAttachmentLinks: async () => new Map() };
-    if (request === "@/lib/net/contentEncoding") return load("src/lib/net/contentEncoding.ts");
-    if (request === "@/lib/tasks/ticketNumber") return load("src/lib/tasks/ticketNumber.ts");
-    if (request === "@/lib/auth/agentCookieBridgeRoutes") return load("src/lib/auth/agentCookieBridgeRoutes.ts");
-    if (request === "@/lib/telemetry/signupAnalytics") return { recordServerCapture: () => {} };
-    if (request === "@/lib/mcp/listParams") return load("src/lib/mcp/listParams.ts", {});
-    if (request === "@/lib/doneColumns") return load("src/lib/doneColumns.ts", {});
-    if (request === "@/lib/mcp/boards/columnRole") return load("src/lib/mcp/boards/columnRole.ts", {});
-    if (request === "@/utils/controllers/notifications/inboxZero") {
-      return { loadDoneTitlesByProject: async (projectIds) => new Map([...projectIds].map((id) => [id, new Set()])) };
-    }
-    if (request === "@/lib/mcp/tasks/previousTicketNumbers") {
-      return {
-        previousTicketNumbersFor: async () => undefined,
-        withPreviousTicketNumbers: (task) => task,
-        nameMovedTicketKeys: async (_userId, tasks) => tasks,
-      };
-    }
-    if (["@prisma/client", "react", "react/jsx-runtime", "next/server", "zod"].includes(request)) return require(request);
-    throw new Error(`Unexpected import ${request} in ${file}`);
-  };
-  mod._compile(javascript, filename);
-  return mod.exports;
+      if (request === "@/lib/mcp/tasks/previousTicketNumbers") {
+        return {
+          previousTicketNumbersFor: async () => undefined,
+          withPreviousTicketNumbers: (task) => task,
+          nameMovedTicketKeys: async (_userId, tasks) => tasks,
+        };
+      }
+      return target[request];
+    },
+  });
+  return loadModule(file, proxy);
 }
+
 function loadPagesRoute(sharedFile, stubs) {
   const shared = load(sharedFile, stubs);
   return loadSharedRoute(stubs["@/lib/auth/getSessionUser"].getSessionUser).taskWriteHandler({ POST: async () => shared.POST });

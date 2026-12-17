@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("./refactored-module-source.cjs");
 const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const jiti = require("jiti")(__filename, {
@@ -19,33 +19,6 @@ const { clearStoredSubscriptionEntitlement: clearEntitlement } = jiti(
 );
 const { storePlanIdForTeam } = jiti(path.join(root, "src/app/api/ai/_lib/planGate.ts"));
 const HTPR_9926_PLAN_STATE_GUARDS_FLAG = "htpr-9926-plan-state-guards";
-const controllerSource = fs.readFileSync(
-  path.join(
-    root,
-    "src/utils/controllers/stripe/webhook/onSubscriptionUpdated.ts",
-  ),
-  "utf8",
-);
-const controllerJavascript = ts.transpileModule(controllerSource, {
-  compilerOptions: {
-    esModuleInterop: true,
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
-
-const checkoutSuccessSource = fs.readFileSync(
-  path.join(root, "src/utils/controllers/stripe/webhook/onCheckoutSuccess.ts"),
-  "utf8",
-);
-const checkoutSuccessJavascript = ts.transpileModule(checkoutSuccessSource, {
-  compilerOptions: {
-    esModuleInterop: true,
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
-
 function loadController(prisma, options = {}) {
   const guardEnabled = options.guardEnabled ?? true;
   const withTeamSeatBillingLock =
@@ -73,13 +46,10 @@ function loadController(prisma, options = {}) {
         key === HTPR_9926_PLAN_STATE_GUARDS_FLAG && guardEnabled,
     },
   };
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", controllerJavascript)(
-    mod,
-    mod.exports,
-    (request) => stubs[request] ?? require(request),
-  );
-  return mod.exports.default;
+  return loadModule("src/utils/controllers/stripe/webhook/onSubscriptionUpdated.ts", new Proxy(stubs, {
+    has: (target, request) => target[request] !== undefined,
+    get: (target, request) => target[request],
+  })).default;
 }
 
 function stripeSubscription(id, status, trial = false) {
@@ -172,13 +142,10 @@ function loadCheckoutSuccess(prisma, stripe, onSubscriptionUpdated) {
       applySubscriptionUpdatedWithTeamLockHeld: onSubscriptionUpdated,
     },
   };
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", checkoutSuccessJavascript)(
-    mod,
-    mod.exports,
-    (request) => stubs[request] ?? require(request),
-  );
-  return mod.exports.default;
+  return loadModule("src/utils/controllers/stripe/webhook/onCheckoutSuccess.ts", new Proxy(stubs, {
+    has: (target, request) => target[request] !== undefined,
+    get: (target, request) => target[request],
+  })).default;
 }
 
 function checkoutReplayHarness({ activeId = null, storedPlans = [] } = {}) {
