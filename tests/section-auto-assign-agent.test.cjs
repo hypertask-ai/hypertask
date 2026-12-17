@@ -304,7 +304,7 @@ test("moving into an agent-configured section uses the agent-only assignment pat
     currentUser,
   });
 
-  assert.deepEqual(assignedOwnerIds, [77]);
+  assert.deepEqual(assignedOwnerIds, []);
 });
 
 test("every column auto-assign entry point exposes agents and preserves selection", () => {

@@ -191,21 +191,24 @@ const assigneesAssign = async (
       return null;
     };
 
-    const willCreateAssignee =
-      !agentId && !assign && (intent === "assign" || intent === "toggle");
-    if (willCreateAssignee) {
-      const validationError = await validateUserAssignee();
-      if (validationError) return validationError;
-    }
-
-    const devices = await prisma.subscribedDevices.findMany({
-      where: {
-        userId: assigneeUserId,
-      },
-      include: {
-        user: true,
-      },
-    });
+    const needsCreate = !assign && intent !== "unassign";
+    const notSelf = agentId
+      ? agentId !== agentAssignerId
+      : !shouldSkipSelfAssign(assigneeUserId, currentUser.id, agentAssignerId);
+    const willCreateAssignee = !agentId && needsCreate;
+    const willNotify = needsCreate
+      ? notSelf
+      : !!assign && intent !== "assign" && currentUser.id !== assigneeUserId;
+    const [validationError, devices] = await Promise.all([
+      willCreateAssignee ? validateUserAssignee() : null,
+      willNotify
+        ? prisma.subscribedDevices.findMany({
+            where: { userId: assigneeUserId },
+            include: { user: true },
+          })
+        : Promise.resolve([]),
+    ]);
+    if (validationError) return validationError;
 
     const afterAppDomain = `${taskBaseUri}project-${task.projectId}/${task.uniqueIndex}`;
     const props = {
@@ -547,65 +550,61 @@ const createAssignee = async ({
     }
     throw error;
   }
-  if (result.outcome === "created") {
-    await publishAgentWebhookDeliveries(result.webhookDeliveryIds);
-    await publishBoardWebhookDeliveries(result.boardWebhookDeliveryIds);
-  }
-
   if (result.outcome !== "created" || !result.assign) return result;
   const assign = result.assign;
-
-  const activityCommentId = await createAssignedActivity({
-    taskId: taskId,
-    updatedStatus: "Assigned",
-    toUser: {
-      userId: userId,
-      user: assign.user,
-      displayName: assign.user.displayName!,
-    },
-    fromUser: {
-      userId: currentUser.id,
-      user: currentUser,
-      displayName: currentUser.displayName!,
-    },
-    fromAgent: assign.agentAssigner,
-    toAgent: assign.agent,
-  });
 
   const isSelfAssign =
     !agentId && shouldSkipSelfAssign(userId, currentUser.id, agentAssignerId);
   const isAgentSelfAssign = !!agentId && agentId === agentAssignerId;
-  if (!isSelfAssign && !isAgentSelfAssign) {
-    const notificationCreated = await checkReminderAndCreateNotification(
-      userId,
-      task.projectId,
-      taskId,
-      {
-        assignId: assign.id,
+  const [activityCommentId, notificationCreated] = await Promise.all([
+    createAssignedActivity({
+      taskId: taskId,
+      updatedStatus: "Assigned",
+      toUser: {
         userId: userId,
-        taskId: taskId,
-        projectId: task.projectId,
-        type: "Assigned",
-        fromUserId: currentUser.id,
-        ...(agentAssignerId ? { fromAgentId: agentAssignerId } : {}),
-        ...(agentId ? { agentId: agentId } : {}),
-      }
-    );
+        user: assign.user,
+        displayName: assign.user.displayName!,
+      },
+      fromUser: {
+        userId: currentUser.id,
+        user: currentUser,
+        displayName: currentUser.displayName!,
+      },
+      fromAgent: assign.agentAssigner,
+      toAgent: assign.agent,
+    }),
+    !isSelfAssign && !isAgentSelfAssign
+      ? checkReminderAndCreateNotification(
+          userId,
+          task.projectId,
+          taskId,
+          {
+            assignId: assign.id,
+            userId: userId,
+            taskId: taskId,
+            projectId: task.projectId,
+            type: "Assigned",
+            fromUserId: currentUser.id,
+            ...(agentAssignerId ? { fromAgentId: agentAssignerId } : {}),
+            ...(agentId ? { agentId: agentId } : {}),
+          }
+        )
+      : Promise.resolve(null),
+    publishAgentWebhookDeliveries(result.webhookDeliveryIds),
+    publishBoardWebhookDeliveries(result.boardWebhookDeliveryIds),
+  ]);
 
+  if (!isSelfAssign && !isAgentSelfAssign) {
     let displayName: string = currentUser.displayName ?? "User";
     if (agentAssignerId) {
-      const agent = await prisma.agent.findUnique({
-        where: {
-          id: agentAssignerId,
-        },
-        select: {
-          displayName: true,
-        },
-      });
-      displayName = `${agent?.displayName} (Agent)`;
+      const name = assign.agentAssigner?.displayName ?? (await prisma.agent.findUnique({
+        where: { id: agentAssignerId },
+        select: { displayName: true },
+      }))?.displayName;
+      displayName = `${name} (Agent)`;
     }
 
-    if (!isSelfAssign && notificationCreated) {
+    if (notificationCreated) {
       const body: IFCMReqBody = {
         type: "newAssignee",
         notificationTitle: `${displayName} assigned you a task`,
@@ -807,8 +806,10 @@ export const removeMatchingAssignees = async ({
     };
   }
 
-  await publishAgentWebhookDeliveries(removal.agentWebhookDeliveryIds);
-  await publishBoardWebhookDeliveries(removal.boardWebhookDeliveryIds);
+  await Promise.all([
+    publishAgentWebhookDeliveries(removal.agentWebhookDeliveryIds),
+    publishBoardWebhookDeliveries(removal.boardWebhookDeliveryIds),
+  ]);
 
   const activityCommentIds: number[] = [];
   for (const assign of removal.removed) {
