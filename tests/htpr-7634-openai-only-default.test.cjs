@@ -144,6 +144,7 @@ function harness({ plan = "Pro", saved = null, teamByok = false, managed = false
   });
   const editor = moduleWithStubs("src/app/api/ai/_lib/editorAi.ts", {
     ...providerStubs,
+    "./editorAiPrompts": load(path.join(root, "src/app/api/ai/_lib/editorAiPrompts.ts")),
     "@/lib/ai/htpr7038ModelReset": { ensureHtpr7038ModelReset: async () => "disabled" },
     "@/lib/prisma": prisma, "@/lib/flags": flags, "@/lib/flags/keys": keys,
     "@/lib/aiModelOptions": catalog, "@/lib/aiProviders": providers, "@/lib/systemModelLadder": ladder,

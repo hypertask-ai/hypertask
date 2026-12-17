@@ -3,9 +3,10 @@ const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const magicBytes = loadModule("src/lib/mcp/attachments/magicBytes.ts");
+const editorAiPrompts = loadModule("src/app/api/ai/_lib/editorAiPrompts.ts", { "@/lib/mcp/attachments/magicBytes": magicBytes });
 const stubs = new Proxy({}, {
   has: (_target, id) => id.startsWith("@/") || id.startsWith("./"),
-  get: (_target, id) => (id === "@/lib/mcp/attachments/magicBytes" ? magicBytes : {}),
+  get: (_target, id) => (id === "@/lib/mcp/attachments/magicBytes" ? magicBytes : id === "./editorAiPrompts" ? editorAiPrompts : {}),
 });
 const { createTaskWriterUserContent } = loadModule("src/app/api/ai/_lib/editorAi.ts", stubs);
 

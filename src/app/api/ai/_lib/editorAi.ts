@@ -1,16 +1,18 @@
 import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
 import { ensureHtpr7038ModelReset } from "@/lib/ai/htpr7038ModelReset";
-export { escapeHtml, extractHtmlBlocks, extractImgSrcs, filterOneImagePass, normalizeTiptapOutput, reattachHtmlBlocks, reinjectMissingImages, stripCodeFences, NVC_STYLE_RULE, HOUSE_OUTPUT_STYLE, TASK_AUTHORING_STYLE, TASK_AUTHORING_WEB_STYLE, createTaskAuthoringStyle, createPromptForTiptapForwardSlash, createKanbanSystemPrompt, createTaskAndModelContext, createUploadedDocumentsContext, createTaskWriterPromptParts } from "./editorAiPrompts";
+export { escapeHtml, extractHtmlBlocks, extractImgSrcs, filterOneImagePass, normalizeTiptapOutput, reattachHtmlBlocks, reinjectMissingImages, stripCodeFences, NVC_STYLE_RULE, HOUSE_OUTPUT_STYLE, TASK_AUTHORING_STYLE, TASK_AUTHORING_WEB_STYLE, createTaskAuthoringStyle, createPromptForTiptapForwardSlash, createKanbanSystemPrompt, createTaskAndModelContext, createUploadedDocumentsContext, createTaskWriterPromptParts, SSE_HEADERS, sseFrame, createSseErrorResponse, sleep, filePartFromTaskWriterFile, createTaskWriterUserContent, taskRowToContext, commentRowToContext } from "./editorAiPrompts";
+export type { ProviderId, CookieUser, TaskWriterFile, SelectedModel } from "./editorAiPrompts";
+import { taskRowToContext, commentRowToContext, type ProviderId, type CookieUser, type TaskWriterFile, type SelectedModel } from "./editorAiPrompts";
 import { cookies, headers } from "next/headers";
 import type { LanguageModelV4 } from "@ai-sdk/provider";
-import { wrapLanguageModel, type FilePart, type LanguageModel, type ToolSet, type UserContent } from "ai";
+import { wrapLanguageModel, type ToolSet } from "ai";
 import {
   createAnthropicWebSearchTool,
   createOpenAiWebSearchTool,
   isCustomerPaidCredential,
   isPlatformAnthropicCredential,
 } from "@/app/api/ai/_lib/aiFunding";
-import { searchComments, searchTasks, type TurbopufferCommentRow, type TurbopufferTaskRow } from "@/utils/controllers/turbopuffer/turbopufferHelper";
+import { searchComments, searchTasks, type TurbopufferTaskRow } from "@/utils/controllers/turbopuffer/turbopufferHelper";
 import { retrieveCustomInstructionFileContext } from "@/app/api/ai/_lib/customInstructions";
 import {
   configureAiModelUsage,
@@ -42,7 +44,6 @@ import { assertModelAllowedForPlan, haiku55ModelEnabled, storePlanIdForProject }
 import { excludeLoadedTaskRows } from "@/app/api/ai/_lib/taskWriterPrompt";
 import { mergeTaskWriterContextBudget } from "@/app/api/ai/_lib/taskWriterBoardResearch";
 import prisma from "@/lib/prisma";
-import { bufferMatchesDeclaredMime } from "@/lib/mcp/attachments/magicBytes";
 async function nativeSearchForSelection(provider: string, apiKey: unknown, teamId?: unknown) {
   if (isPlatformAnthropicCredential(apiKey)) {
     const team = typeof teamId === "string" ? teamId : "";
@@ -61,45 +62,6 @@ async function nativeSearchForSelection(provider: string, apiKey: unknown, teamI
   }
   return (provider === "claude" || provider === "openai") && !(on && !(Boolean(key) && !ours));
 }
-
-export const SSE_HEADERS = {
-  "Content-Type": "text/event-stream",
-  "Cache-Control": "no-cache",
-  Connection: "keep-alive",
-  "X-Accel-Buffering": "no",
-};
-
-export type ProviderId =
-  "claude" | "openai" | "openrouter" | "gateway" | "custom";
-
-export type CookieUser = {
-  source?: "cli-bearer";
-  id?: number;
-  email?: string;
-  displayName?: string;
-};
-
-export type TaskWriterFile = {
-  fileName?: string | null;
-  url?: string | null;
-  base64?: string | null;
-  data?: string | null;
-  mimeType?: string | null;
-  type?: string | null;
-};
-
-export type SelectedModel = {
-  provider: ProviderId;
-  usageProvider: string;
-  modelId: string;
-  model: LanguageModel;
-  providerOptions?: AiProviderOptions;
-  settings: {
-    temperature?: number;
-    maxOutputTokens?: number;
-  };
-  tools?: ToolSet;
-};
 
 const DEFAULT_PROVIDER: ProviderId = "openai";
 const DEFAULT_MODEL = "gpt-6-luna";
@@ -153,32 +115,12 @@ export async function getCurrentUserFromCookies(): Promise<CookieUser | null> {
   }
 }
 
-export function sseFrame(
-  event: string,
-  data: Record<string, unknown> | string
-) {
-  const payload = typeof data === "string" ? data : JSON.stringify(data);
-  return `event: ${event}\ndata: ${payload}\n\n`;
-}
-
-export function createSseErrorResponse(message: string, status = 401) {
-  return new Response(
-    sseFrame("error", { content: message }) +
-      sseFrame("done", { status: "error" }),
-    { status, headers: SSE_HEADERS }
-  );
-}
-
 export function errorMessage(error: unknown) {
   const allowanceMessage = sharedAiAllowanceErrorMessage(error);
   if (allowanceMessage) return allowanceMessage;
   if (error instanceof Error) return error.message;
   if (typeof error === "string") return error;
   return "Sorry, an error occurred while processing your request.";
-}
-
-export function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 export function normalizeProvider(sourceSelected?: string | null): ProviderId {
@@ -931,93 +873,6 @@ export async function selectTaskWriterModel(args: {
   });
   inheritAiModelUsage(selected.model, selectedModel.model);
   return selected;
-}
-
-const MODEL_IMAGE_MEDIA_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
-
-function modelImageMediaType(base64: string): string | null {
-  const head = Buffer.from(base64.slice(0, 24), "base64");
-  return MODEL_IMAGE_MEDIA_TYPES.find((mediaType) => bufferMatchesDeclaredMime(head, mediaType)) ?? null;
-}
-
-function inlineFilePart(
-  data: string,
-  mediaType: string,
-  filename?: string | null
-): FilePart | null {
-  const readableMediaType = mediaType.startsWith("image/") ? modelImageMediaType(data) : mediaType;
-  if (!readableMediaType) return null;
-  return {
-    type: "file",
-    mediaType: readableMediaType,
-    filename: filename ?? undefined,
-    data: { type: "data", data },
-  };
-}
-
-export function filePartFromTaskWriterFile(
-  file: TaskWriterFile
-): FilePart | null {
-  const raw = file.url || file.base64 || file.data;
-  if (!raw) return null;
-  const mediaType = file.mimeType || file.type || "application/octet-stream";
-  const dataUrl = /^data:([^;,]+)?(;base64)?,(.*)$/i.exec(raw);
-  if (dataUrl) return inlineFilePart(dataUrl[3] || "", mediaType, file.fileName);
-
-  const looksBase64 =
-    /^[A-Za-z0-9+/=\s]+$/.test(raw) && raw.replace(/\s/g, "").length > 100;
-  if (looksBase64 && !raw.startsWith("http")) {
-    return inlineFilePart(raw.replace(/\s/g, ""), mediaType, file.fileName);
-  }
-
-  try {
-    return {
-      type: "file",
-      mediaType,
-      filename: file.fileName ?? undefined,
-      data: new URL(raw),
-    };
-  } catch {
-    return null;
-  }
-}
-
-export function createTaskWriterUserContent(
-  input: string,
-  files: TaskWriterFile[]
-): UserContent {
-  const fileParts = files
-    .map(filePartFromTaskWriterFile)
-    .filter((part): part is FilePart => part !== null);
-  if (fileParts.length === 0) return input;
-  return [{ type: "text", text: input }, ...fileParts];
-}
-
-function taskRowToContext(row: TurbopufferTaskRow) {
-  return [
-    `taskId:${row.uniqueIndex}`,
-    `projectId:${row.projectId}`,
-    row.ticketNumber ? `ticketNumber:${row.ticketNumber}` : "",
-    row.title ? `title:${row.title}` : "",
-    row.descriptionText ? `description:${row.descriptionText}` : "",
-    row.status ? `status:${row.status}` : "",
-    row.projectTitle ? `project:${row.projectTitle}` : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
-}
-
-function commentRowToContext(row: TurbopufferCommentRow) {
-  return [
-    `taskId:${row.taskUniqueIndex}`,
-    `projectId:${row.projectId}`,
-    `commentId:${row.id}`,
-    row.taskTicketNumber ? `ticketNumber:${row.taskTicketNumber}` : "",
-    row.taskTitle ? `taskTitle:${row.taskTitle}` : "",
-    row.commentText ? `comment:${row.commentText}` : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
 }
 
 export async function retrieveTaskWriterContext(args: {

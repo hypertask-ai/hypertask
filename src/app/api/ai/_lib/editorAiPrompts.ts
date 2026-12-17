@@ -2,6 +2,10 @@ import { renderPrompt } from "@/lib/ai/prompts/registry";
 import { I_HAVE_ADHD_SKILL, STRUCTURED_WRITING_STYLE, UNSLOP_SKILL, WEB_WRITING_SKILL } from "@/app/api/ai/_lib/writingSkills";
 import { createTaskWriterSystemPromptTemplate, wrapTaskWriterContext } from "@/app/api/ai/_lib/taskWriterPrompt";
 import { createBoardTemplatesBlock, type BoardTemplateContext } from "@/app/api/ai/_lib/boardTemplateContext";
+import { bufferMatchesDeclaredMime } from "@/lib/mcp/attachments/magicBytes";
+import type { FilePart, LanguageModel, ToolSet, UserContent } from "ai";
+import type { AiProviderOptions } from "@/app/api/ai/_lib/modelProvider";
+import type { TurbopufferCommentRow, TurbopufferTaskRow } from "@/utils/controllers/turbopuffer/turbopufferHelper";
 
 export const NVC_STYLE_RULE = renderPrompt("nvc-style-rule");
 
@@ -272,6 +276,152 @@ export function extractImgSrcs(htmlText: string) {
     if (src) srcs.add(src.trim());
   }
   return srcs;
+}
+
+export const SSE_HEADERS = {
+  "Content-Type": "text/event-stream",
+  "Cache-Control": "no-cache",
+  Connection: "keep-alive",
+  "X-Accel-Buffering": "no",
+};
+
+export type ProviderId =
+  "claude" | "openai" | "openrouter" | "gateway" | "custom";
+
+export type CookieUser = {
+  source?: "cli-bearer";
+  id?: number;
+  email?: string;
+  displayName?: string;
+};
+
+export type TaskWriterFile = {
+  fileName?: string | null;
+  url?: string | null;
+  base64?: string | null;
+  data?: string | null;
+  mimeType?: string | null;
+  type?: string | null;
+};
+
+export type SelectedModel = {
+  provider: ProviderId;
+  usageProvider: string;
+  modelId: string;
+  model: LanguageModel;
+  providerOptions?: AiProviderOptions;
+  settings: {
+    temperature?: number;
+    maxOutputTokens?: number;
+  };
+  tools?: ToolSet;
+};
+
+export function sseFrame(
+  event: string,
+  data: Record<string, unknown> | string
+) {
+  const payload = typeof data === "string" ? data : JSON.stringify(data);
+  return `event: ${event}\ndata: ${payload}\n\n`;
+}
+
+export function createSseErrorResponse(message: string, status = 401) {
+  return new Response(
+    sseFrame("error", { content: message }) +
+      sseFrame("done", { status: "error" }),
+    { status, headers: SSE_HEADERS }
+  );
+}
+
+export function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+const MODEL_IMAGE_MEDIA_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+
+function modelImageMediaType(base64: string): string | null {
+  const head = Buffer.from(base64.slice(0, 24), "base64");
+  return MODEL_IMAGE_MEDIA_TYPES.find((mediaType) => bufferMatchesDeclaredMime(head, mediaType)) ?? null;
+}
+
+function inlineFilePart(
+  data: string,
+  mediaType: string,
+  filename?: string | null
+): FilePart | null {
+  const readableMediaType = mediaType.startsWith("image/") ? modelImageMediaType(data) : mediaType;
+  if (!readableMediaType) return null;
+  return {
+    type: "file",
+    mediaType: readableMediaType,
+    filename: filename ?? undefined,
+    data: { type: "data", data },
+  };
+}
+
+export function filePartFromTaskWriterFile(
+  file: TaskWriterFile
+): FilePart | null {
+  const raw = file.url || file.base64 || file.data;
+  if (!raw) return null;
+  const mediaType = file.mimeType || file.type || "application/octet-stream";
+  const dataUrl = /^data:([^;,]+)?(;base64)?,(.*)$/i.exec(raw);
+  if (dataUrl) return inlineFilePart(dataUrl[3] || "", mediaType, file.fileName);
+
+  const looksBase64 =
+    /^[A-Za-z0-9+/=\s]+$/.test(raw) && raw.replace(/\s/g, "").length > 100;
+  if (looksBase64 && !raw.startsWith("http")) {
+    return inlineFilePart(raw.replace(/\s/g, ""), mediaType, file.fileName);
+  }
+
+  try {
+    return {
+      type: "file",
+      mediaType,
+      filename: file.fileName ?? undefined,
+      data: new URL(raw),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function createTaskWriterUserContent(
+  input: string,
+  files: TaskWriterFile[]
+): UserContent {
+  const fileParts = files
+    .map(filePartFromTaskWriterFile)
+    .filter((part): part is FilePart => part !== null);
+  if (fileParts.length === 0) return input;
+  return [{ type: "text", text: input }, ...fileParts];
+}
+
+export function taskRowToContext(row: TurbopufferTaskRow) {
+  return [
+    `taskId:${row.uniqueIndex}`,
+    `projectId:${row.projectId}`,
+    row.ticketNumber ? `ticketNumber:${row.ticketNumber}` : "",
+    row.title ? `title:${row.title}` : "",
+    row.descriptionText ? `description:${row.descriptionText}` : "",
+    row.status ? `status:${row.status}` : "",
+    row.projectTitle ? `project:${row.projectTitle}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+export function commentRowToContext(row: TurbopufferCommentRow) {
+  return [
+    `taskId:${row.taskUniqueIndex}`,
+    `projectId:${row.projectId}`,
+    `commentId:${row.id}`,
+    row.taskTicketNumber ? `ticketNumber:${row.taskTicketNumber}` : "",
+    row.taskTitle ? `taskTitle:${row.taskTitle}` : "",
+    row.commentText ? `comment:${row.commentText}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export function filterOneImagePass(text: string, allowedSrcs: Set<string>) {
