@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const calls = [];
@@ -50,15 +51,8 @@ function rowsForStatus(status, archivedRows, openRows) {
   if (status === "Normal") return openRows;
   return [...archivedRows, ...openRows];
 }
-const helperPath = path.join(
-  root,
-  "src/utils/controllers/turbopuffer/turbopufferHelper.ts"
-);
-require.cache[helperPath] = {
-  id: helperPath,
-  filename: helperPath,
-  loaded: true,
-  exports: {
+const loadDocuments = (t) => {
+  stubModule(t, "src/utils/controllers/turbopuffer/turbopufferHelper.ts", {
     searchTasks: async (params) => {
       calls.push(["searchTasks", params]);
       return commentOnly ? [] : rowsForStatus(params.status, [archivedTask], [openTask]);
@@ -67,19 +61,18 @@ require.cache[helperPath] = {
       calls.push(["searchComments", params]);
       return rowsForStatus(params.status, [], [openComment]);
     },
-  },
+  });
+  const jiti = require("jiti")(__filename, {
+    alias: { "@": path.join(root, "src") },
+    cache: false,
+    interopDefault: true,
+  });
+  return jiti(path.join(root, "src/utils/controllers/search/document.ts"))
+    .turbopufferGetDocuments;
 };
 
-const jiti = require("jiti")(__filename, {
-  alias: { "@": path.join(root, "src") },
-  cache: false,
-  interopDefault: true,
-});
-const { turbopufferGetDocuments } = jiti(
-  path.join(root, "src/utils/controllers/search/document.ts")
-);
-
-test("ranked search fetches archived rows and still pins the title match", async () => {
+test("ranked search fetches archived rows and still pins the title match", async (t) => {
+  const turbopufferGetDocuments = loadDocuments(t);
   calls.length = 0;
   const result = await turbopufferGetDocuments("inbox icon", [15], "Normal", {
     contextProjectId: 15,
@@ -103,7 +96,8 @@ test("ranked search fetches archived rows and still pins the title match", async
   );
 });
 
-test("archived-only ranked search keeps the archive filter", async () => {
+test("archived-only ranked search keeps the archive filter", async (t) => {
+  const turbopufferGetDocuments = loadDocuments(t);
   calls.length = 0;
   const result = await turbopufferGetDocuments("inbox icon", [15], "Archive", {
     contextProjectId: 15,
@@ -125,7 +119,8 @@ test("archived-only ranked search keeps the archive filter", async () => {
   );
 });
 
-test("ranked ticket search pins an archived ticket first", async () => {
+test("ranked ticket search pins an archived ticket first", async (t) => {
+  const turbopufferGetDocuments = loadDocuments(t);
   const result = await turbopufferGetDocuments("HTPR-6365", [15], "Normal", {
     contextProjectId: 15,
     applyRelevanceCut: true,
@@ -136,7 +131,8 @@ test("ranked ticket search pins an archived ticket first", async () => {
 
 console.log("ranked archive search checks passed");
 
-test('free-text comment results return the indexed author only for match highlights', async () => {
+test('free-text comment results return the indexed author only for match highlights', async (t) => {
+  const turbopufferGetDocuments = loadDocuments(t);
   commentOnly = true;
   try {
     const legacy = await turbopufferGetDocuments('inbox icon', [15], 'Normal');

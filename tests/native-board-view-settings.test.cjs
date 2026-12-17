@@ -1,29 +1,24 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const { stubModule, reloadModule } = require('./helpers/loadModule.cjs');
 
 const root = path.resolve(__dirname, '..');
-const prismaPath = path.join(root, 'src/lib/prisma.ts');
 const settingsPath = path.join(root, 'src/lib/mcp/views/nativeBoardSettings.ts');
 
-function loadSettings(sections = []) {
-  delete require.cache[settingsPath];
-  require.cache[prismaPath] = {
-    id: prismaPath,
-    filename: prismaPath,
-    loaded: true,
-    exports: {
-      default: {
-        section: {
-          findMany: async (args) => {
-            assert.equal(args.where.projectId, 15);
-            assert.equal(args.where.deleted, false);
-            return sections;
-          },
+function loadSettings(t, sections = []) {
+  reloadModule(settingsPath);
+  stubModule(t, 'src/lib/prisma.ts', {
+    default: {
+      section: {
+        findMany: async (args) => {
+          assert.equal(args.where.projectId, 15);
+          assert.equal(args.where.deleted, false);
+          return sections;
         },
       },
     },
-  };
+  });
   const jiti = require('jiti')(__filename, {
     interopDefault: true,
     alias: { '@': path.join(root, 'src') },
@@ -32,8 +27,8 @@ function loadSettings(sections = []) {
   return jiti(settingsPath);
 }
 
-test('normalizes a bounded native filter projection', () => {
-  const { normalizeNativeBoardFilters } = loadSettings();
+test('normalizes a bounded native filter projection', (t) => {
+  const { normalizeNativeBoardFilters } = loadSettings(t);
   const result = normalizeNativeBoardFilters({
     matchFilters: 'ALL',
     addedFilters: [
@@ -134,12 +129,12 @@ test('normalizes a bounded native filter projection', () => {
   }));
 });
 
-test('canonicalizes visible columns from current board sections', async () => {
+test('canonicalizes visible columns from current board sections', async (t) => {
   const sections = [
     { id: 1, section_title: 'Inbox', projectId: 15, ranking: 'A', isDone: false, deleted: false },
     { id: 2, section_title: 'Done', projectId: 15, ranking: 'B', isDone: true, deleted: false },
   ];
-  const { canonicalBoardColumns } = loadSettings(sections);
+  const { canonicalBoardColumns } = loadSettings(t, sections);
   const columns = await canonicalBoardColumns(15, [2]);
   assert.deepEqual(columns.map(({ id, title, visibility }) => ({ id, title, visibility })), [
     { id: 1, title: 'Inbox', visibility: false },

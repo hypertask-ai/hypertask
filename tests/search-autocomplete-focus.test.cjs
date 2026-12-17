@@ -3,9 +3,10 @@ const path = require('node:path')
 const { test } = require('node:test')
 const React = require('react')
 const { JSDOM } = require('jsdom')
+const { stubModule } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
 
-test('suggestions retain writing focus; result arrows leave it so Enter opens the selection', async () => {
+test('suggestions retain writing focus; result arrows leave it so Enter opens the selection', async (t) => {
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/search' })
   const previous = ['window', 'document', 'navigator', 'HTMLElement', 'localStorage', 'IS_REACT_ACT_ENVIRONMENT'].map((key) => [key, Object.getOwnPropertyDescriptor(global, key)])
   Object.assign(global, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, localStorage: dom.window.localStorage, IS_REACT_ACT_ENVIRONMENT: true })
@@ -13,12 +14,7 @@ test('suggestions retain writing focus; result arrows leave it so Enter opens th
   dom.window.HTMLElement.prototype.attachEvent = () => {}
   dom.window.HTMLElement.prototype.detachEvent = () => {}
   dom.window.HTMLElement.prototype.scrollIntoView = () => {}
-  const stubs = []
-  const stub = (filename, exports) => {
-    stubs.push([filename, require.cache[filename]])
-    require.cache[filename] = { id: filename, filename, loaded: true, exports }
-  }
-  const source = (file, exports) => stub(path.join(root, file), exports)
+  const source = (file, exports) => stubModule(t, file, exports)
   let state
   let reactRoot
   const requests = []
@@ -52,10 +48,10 @@ test('suggestions retain writing focus; result arrows leave it so Enter opens th
         { taskId: 2, projectId: 7, uniqueIndex: 2, taskTitle: 'Two', highlight: {} },
       ] }, tabs: ['All'] } }
     }
-    stub(require.resolve('axios'), { default: { post }, post })
+    stubModule(t, 'axios', { default: { post }, post })
     source('src/lib/httpClient.ts', { postJsonWithResponse: post })
-    stub(require.resolve('next/navigation'), { useSearchParams: () => new URLSearchParams(dom.window.location.search), useRouter: () => ({ replace() {}, push(url) { opened.push(url) }, back() {} }) })
-    stub(require.resolve('@tanstack/react-query'), { useQueryClient: () => ({ invalidateQueries() {}, setQueryData() {} }) })
+    stubModule(t, 'next/navigation', { useSearchParams: () => new URLSearchParams(dom.window.location.search), useRouter: () => ({ replace() {}, push(url) { opened.push(url) }, back() {} }) })
+    stubModule(t, '@tanstack/react-query', { useQueryClient: () => ({ invalidateQueries() {}, setQueryData() {} }) })
     const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false, jsx: { runtime: 'automatic' } })
     const { useSearch } = jiti(path.join(root, 'src/hooks/Search/useSearch.ts'))
     const SearchChipsInput = jiti(path.join(root, 'src/app/search/SearchChipsInput.tsx')).default
@@ -147,10 +143,6 @@ test('suggestions retain writing focus; result arrows leave it so Enter opens th
     assert.ok(document.querySelector('#search-chip-options [role="option"]').textContent.includes('login'), 'the actual search page passes saved history into Tips')
   } finally {
     if (reactRoot) await React.act(async () => reactRoot.unmount())
-    for (const [filename, prior] of stubs.reverse()) {
-      if (prior === undefined) delete require.cache[filename]
-      else require.cache[filename] = prior
-    }
     for (const [key, descriptor] of previous) {
       if (descriptor) Object.defineProperty(global, key, descriptor)
       else delete global[key]

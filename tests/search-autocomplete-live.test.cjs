@@ -3,6 +3,7 @@ const path = require('node:path')
 const { test } = require('node:test')
 const React = require('react')
 const { JSDOM } = require('jsdom')
+const { stubModule } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
 
 test('search waits for submission, rejects stale results, and exposes submitted history in Tips', async (t) => {
@@ -13,12 +14,7 @@ test('search waits for submission, rejects stale results, and exposes submitted 
   dom.window.HTMLElement.prototype.attachEvent = () => {}
   dom.window.HTMLElement.prototype.detachEvent = () => {}
   dom.window.HTMLElement.prototype.scrollIntoView = () => {}
-  const stubs = []
-  const stub = (filename, exports) => {
-    stubs.push([filename, require.cache[filename]])
-    require.cache[filename] = { id: filename, filename, loaded: true, exports }
-  }
-  const source = (file, exports) => stub(path.join(root, file), exports)
+  const source = (file, exports) => stubModule(t, file, exports)
   const requests = []
   const navigations = []
   let state
@@ -45,10 +41,10 @@ test('search waits for submission, rejects stale results, and exposes submitted 
     source('src/lib/constants/APIRouteConstants.ts', { searchDocumentsRoute: '/api/search/document' })
     source('src/lib/constants/keyboard-handler.ts', { KeyCodes: { ARROW_DOWN: 40, ARROW_UP: 38, ENTER: 13, ESCAPE: 27 } })
     const post = (_url, body) => new Promise((resolve) => requests.push({ body, resolve }))
-    stub(require.resolve('axios'), { default: { post }, post })
+    stubModule(t, 'axios', { default: { post }, post })
     source('src/lib/httpClient.ts', { postJsonWithResponse: post })
-    stub(require.resolve('next/navigation'), { useRouter: () => ({ replace(url) { navigations.push(url) }, push() {}, back() {} }) })
-    stub(require.resolve('@tanstack/react-query'), { useQueryClient: () => ({ invalidateQueries() {}, setQueryData(_key, data) { history = data.history; updateCache(data) } }) })
+    stubModule(t, 'next/navigation', { useRouter: () => ({ replace(url) { navigations.push(url) }, push() {}, back() {} }) })
+    stubModule(t, '@tanstack/react-query', { useQueryClient: () => ({ invalidateQueries() {}, setQueryData(_key, data) { history = data.history; updateCache(data) } }) })
     const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false, jsx: { runtime: 'automatic' } })
     const { useSearch } = jiti(path.join(root, 'src/hooks/Search/useSearch.ts'))
     const SearchChipsInput = jiti(path.join(root, 'src/app/search/SearchChipsInput.tsx')).default
@@ -128,10 +124,6 @@ test('search waits for submission, rejects stale results, and exposes submitted 
   } finally {
     t.mock.timers.reset()
     if (reactRoot) await React.act(async () => reactRoot.unmount())
-    for (const [filename, prior] of stubs.reverse()) {
-      if (prior === undefined) delete require.cache[filename]
-      else require.cache[filename] = prior
-    }
     for (const [key, descriptor] of previous) {
       if (descriptor) Object.defineProperty(global, key, descriptor)
       else delete global[key]
