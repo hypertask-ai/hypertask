@@ -87,6 +87,7 @@ export async function POST(request: NextRequest) {
   const name = parsed.data.name?.trim().slice(0, TEMPLATE_NAME_MAX) ?? "";
 
   const task = await prisma.task.findFirst({
+    relationLoadStrategy: "join",
     where: { id: taskId, project: { ...getProjectWhere(session.userId) } },
     include: {
       description_: { select: { content: true } },

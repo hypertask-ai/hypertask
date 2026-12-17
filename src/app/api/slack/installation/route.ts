@@ -22,17 +22,29 @@ const defaultProjectIdSchema = z.union([z.number(), z.string()])
   .pipe(z.number().int().positive().max(2147483647)).nullable();
 
 export async function GET(request: NextRequest) {
-  const access = await getAuthorizedTeam(request.nextUrl.searchParams.get("teamId"));
-  if (access instanceof NextResponse) return access;
-
-  const install = await prisma.slackInstall.findUnique({
-    where: { teamId: access.teamId },
-    select: {
-      defaultProjectId: true,
-      slackTeamId: true,
-      slackTeamName: true,
-    },
-  });
+  const user = await getServerCookieUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const parsed = teamIdSchema.safeParse(request.nextUrl.searchParams.get("teamId"));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "teamId required" }, { status: 400 });
+  }
+  const teamId = parsed.data;
+  const [allowed, install] = await Promise.all([
+    hasTeamMembershipAccess(user.id, teamId),
+    prisma.slackInstall.findUnique({
+      where: { teamId },
+      select: {
+        defaultProjectId: true,
+        slackTeamId: true,
+        slackTeamName: true,
+      },
+    }),
+  ]);
+  if (!allowed) {
+    return NextResponse.json({ error: "Team access denied" }, { status: 403 });
+  }
   return NextResponse.json({ install });
 }
 
@@ -79,25 +91,19 @@ async function updateInstallation(request: NextRequest) {
     }
   }
 
-  const updated = await prisma.$executeRaw`
+  const rows = await prisma.$queryRaw<{ defaultProjectId: number | null; slackTeamId: string; slackTeamName: string }[]>`
     UPDATE "SlackInstall"
     SET "defaultProjectId" = ${defaultProjectId}
     WHERE "teamId" = ${access.teamId}
+    RETURNING "defaultProjectId", "slackTeamId", "slackTeamName"
   `;
-  if (updated === 0) {
+  const install = rows[0] ?? null;
+  if (!install) {
     return NextResponse.json(
       { error: "Slack installation not found" },
       { status: 404 },
     );
   }
-  const install = await prisma.slackInstall.findUnique({
-    where: { teamId: access.teamId },
-    select: {
-      defaultProjectId: true,
-      slackTeamId: true,
-      slackTeamName: true,
-    },
-  });
   return NextResponse.json({ install });
 }
 
