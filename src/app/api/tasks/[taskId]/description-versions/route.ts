@@ -38,6 +38,7 @@ async function getDescriptionVersions(_request: NextRequest, { params }: RouteCo
     }
 
     const task = await prisma.task.findFirst({
+      relationLoadStrategy: 'join',
       where: {
         ...taskAccessWhere(userId, taskId, { agentId: actingAgentId, projectStatus: 'Normal' }),
         AND: [{ project: getProjectWhere(userId) }],
@@ -48,8 +49,8 @@ async function getDescriptionVersions(_request: NextRequest, { params }: RouteCo
       },
     })
     if (!task) return jsonError('Task not found', 404)
-
     const versionRows = await prisma.docVersion.findMany({
+      relationLoadStrategy: 'join',
       where: { entityType: 'task_description', entityId: taskId },
       orderBy: [{ version: 'desc' }],
       take: MAX_DESCRIPTION_VERSIONS + 1,

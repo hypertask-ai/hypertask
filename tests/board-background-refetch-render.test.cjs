@@ -6,7 +6,7 @@ const test = require("node:test");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 
 const board = {
   id: 1,
@@ -167,17 +167,7 @@ const moduleMocks = {
   "./NoBoardsEmptyState": { __esModule: true, default: noopComponent },
 };
 
-const source = fs.readFileSync(path.join(__dirname, "../src/app/[...boardURL]/LandingPage.tsx"), "utf8");
-const compiled = ts.transpileModule(source, {
-  compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText;
-const landingModule = { exports: {} };
-new Function("require", "module", "exports", compiled)(
-  createRefactoredModuleRequire(path.join(__dirname, "../src/app/[...boardURL]"), moduleMocks),
-  landingModule,
-  landingModule.exports,
-);
-const LandingPage = landingModule.exports.default;
+const LandingPage = loadModule("src/app/[...boardURL]/LandingPage.tsx", moduleMocks).default;
 
 test("a background refetch with temporarily missing data keeps the rendered board", async () => {
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "https://app.hypertask.ai/project?id=1&view=default" });
@@ -217,7 +207,6 @@ const workspaceStart = providerSource.indexOf("<BoardStartupContext.Provider");
 const workspaceEnd = providerSource.indexOf("</BoardStartupContext.Provider>", workspaceStart);
 assert.ok(workspaceStart >= 0 && workspaceEnd > workspaceStart);
 const workspace = providerSource.slice(workspaceStart, workspaceEnd + "</BoardStartupContext.Provider>".length);
-const shellModule = { exports: {} };
 const shellSource = `
   const { Suspense } = require("react");
   const { BoardStartupContext, ChatRuntimeHost, ChatRuntime, AIChatPanels,
@@ -272,11 +261,7 @@ for (const chatMounted of [false, true]) {
       FullScreenChatLoading: noopComponent,
       ChatWindowStackMount: noopComponent,
     };
-    const compiledShell = ts.transpileModule(shellSource, {
-      compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
-    }).outputText;
-    new Function("require", "exports", "dependencies", compiledShell)(require, shellModule.exports, dependencies);
-    const Workspace = shellModule.exports.Workspace;
+    const { Workspace } = loadSource(shellSource, {}, { tsx: true, globals: { dependencies } });
     const root = createRoot(document.getElementById("root"));
     const render = () => root.render(React.createElement(
       Workspace, { layoutFlagsEnabled, chatMounted },

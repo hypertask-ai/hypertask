@@ -1,16 +1,8 @@
 const { withStubs } = require("./helpers/stub-map.cjs");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const Module = require("node:module");
-const ts = require("typescript");
 
-const root = path.resolve(__dirname, "..");
-const {
-  resolveListImport,
-  mergeGetAllIncludesStub,
-} = require("./helpers/mcp-task-list-blocking-stubs.cjs");
 const oldSlug = { projectId: 15, uniqueIndex: 6641 };
 const currentTask = {
   id: 44769, projectId: 20, uniqueIndex: 6814, ticketNumber: "NEW-6814", status: "Normal",
@@ -18,50 +10,33 @@ const currentTask = {
 };
 
 function load(relativePath, stubs) {
-  stubs = withStubs({ "@/lib/identity": require("./task-route-loader.cjs").load("src/lib/identity.ts", {}), "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope, "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: () => {} } }, stubs);
-  const filename = path.join(root, relativePath);
-  const javascript = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: {
-      esModuleInterop: true, module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX,
-    },
-  }).outputText;
-  const loaded = new Module(filename);
-  loaded.filename = filename;
-  loaded.require = (request) => {
-    if (request === "./loadHelpers") return require("./helpers/loadModule.cjs").loadModule("src/utils/controllers/taskDetail/loadHelpers.ts", stubs);
-    if (request === "@/lib/api/refusal") return require("./helpers/loadModule.cjs").loadModule("src/lib/api/refusal.ts", { "@/lib/planLimits": { isPlanLimitReachedError: () => false } });
-    if (request === "@/lib/mcp/routeWrapper") return require("./helpers/mcp-route-wrapper.cjs").loadRouteWrapper(stubs);
-    if (request === "@/lib/tasks/sameBoardRelations") return load("src/lib/tasks/sameBoardRelations.ts", {});
-    if (request in stubs) return stubs[request];
-    if (request === "@/lib/mcp/skills/context") return require("./helpers/mcp-skill-context.cjs");
-    if (request === "@/lib/mcp/listParams") return load("src/lib/mcp/listParams.ts", {});
-    if (request === "@/lib/doneColumns") return load("src/lib/doneColumns.ts", {});
-    if (request === "@/lib/mcp/boards/columnRole") return load("src/lib/mcp/boards/columnRole.ts", {});
-    if (request === "@/utils/controllers/notifications/inboxZero") {
-      return { loadDoneTitlesByProject: async (projectIds) => new Map([...projectIds].map((id) => [id, new Set()])) };
-    }
-    const listImport = resolveListImport(request);
-    if (listImport !== undefined) return listImport;
-    if (request in stubs) {
-      const value = stubs[request];
-      if (request === "@/utils/controllers/projects/getAllIncludes") {
-        return mergeGetAllIncludesStub(value);
-      }
-      return value;
-    }
-    if (request === "@/lib/mcp/tasks/previousTicketNumbers") {
-      return {
-        previousTicketNumbersFor: async () => undefined,
-        withPreviousTicketNumbers: (task) => task,
-        nameMovedTicketKeys: async (_userId, tasks) => tasks,
-      };
-    }
-    if (["@prisma/client", "react", "react/jsx-runtime"].includes(request)) return require(request);
-    throw new Error(`Unexpected dependency: ${request}`);
+  stubs = withStubs({ "@/lib/identity": loadModule("src/lib/identity.ts"), "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope, "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: () => {} } }, stubs);
+  const resolved = new Map();
+  const specials = {
+    "./loadHelpers": () => loadModule("src/utils/controllers/taskDetail/loadHelpers.ts", stubs),
+    "@/lib/api/refusal": () => loadModule("src/lib/api/refusal.ts", { "@/lib/planLimits": { isPlanLimitReachedError: () => false } }),
+    "@/lib/mcp/routeWrapper": () => require("./helpers/mcp-route-wrapper.cjs").loadRouteWrapper(stubs),
+    "@/lib/tasks/sameBoardRelations": () => load("src/lib/tasks/sameBoardRelations.ts", {}),
+    "@/lib/mcp/skills/context": () => require("./helpers/mcp-skill-context.cjs"),
+    "@/lib/mcp/listParams": () => load("src/lib/mcp/listParams.ts", {}),
+    "@/lib/doneColumns": () => load("src/lib/doneColumns.ts", {}),
+    "@/lib/mcp/boards/columnRole": () => load("src/lib/mcp/boards/columnRole.ts", {}),
+    "@/utils/controllers/notifications/inboxZero": () => ({ loadDoneTitlesByProject: async (projectIds) => new Map([...projectIds].map((id) => [id, new Set()])) }),
+    "@/lib/mcp/tasks/previousTicketNumbers": () => ({
+      previousTicketNumbersFor: async () => undefined,
+      withPreviousTicketNumbers: (task) => task,
+      nameMovedTicketKeys: async (_userId, tasks) => tasks,
+    }),
   };
-  loaded._compile(javascript, filename);
-  return loaded.exports;
+  const resolveSpecial = (request) => {
+    if (!resolved.has(request)) resolved.set(request, specials[request]());
+    return resolved.get(request);
+  };
+  const combined = new Proxy(Object.create(null), {
+    has: (_target, request) => request in specials || request in stubs,
+    get: (_target, request) => request in specials ? resolveSpecial(request) : stubs[request],
+  });
+  return loadModule(relativePath, combined);
 }
 
 function fixture({ tasks = [currentTask], visibleProjects = [20], agentId = null, aliases } = {}) {
@@ -118,7 +93,7 @@ function fixture({ tasks = [currentTask], visibleProjects = [20], agentId = null
     "@/lib/prisma": { __esModule: true, default: prisma },
     "@/lib/pullRequests/taskPullRequests": { refreshTaskPullRequests: async (_taskId, pullRequests) => pullRequests },
     "@/utils/controllers/projects/getAllIncludes": {
-      projectContentAccessWhere: require("./task-route-loader.cjs").load("src/utils/controllers/projects/getAllIncludes.ts", {
+      projectContentAccessWhere: loadModule("src/utils/controllers/projects/getAllIncludes.ts", {
         "@/lib/agents/publicAgent": {}, "@/lib/cycles": {}, "@/lib/agents/visibility": {},
         "@/utils/controllers/notifications/visibleInboxScope": {},
       }).projectContentAccessWhere,

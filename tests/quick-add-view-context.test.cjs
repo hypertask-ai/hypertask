@@ -4,6 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
 const { load } = require("./helpers/create-view-context.cjs");
+const { loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const emptyFilters = { addedFilters: [], matchFilters: "ALL" };
@@ -251,7 +252,10 @@ test("modal always inherits filtered view defaults and preserves selected tags",
   const project = { project_view: { user_project_views: [{ appliedView: { board_filters: activeFilters } }] } };
   const calls = [];
   const getDefaults = active => { calls.push(active); return defaults.getNewTaskViewDefaults(active); };
-  const evaluate = new Function("createTaskModal", "_currentProject", "getNewTaskViewDefaults", "getActiveFiltersFromProject", "createDefaultFormValues", ts.transpileModule(`return (${expression})();`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText);
+  const evaluate = (createTaskModal, _currentProject, getNewTaskViewDefaults, getActiveFiltersFromProject, createDefaultFormValues) =>
+    loadSource(`export default (${expression})();`, {}, {
+      globals: { createTaskModal, _currentProject, getNewTaskViewDefaults, getActiveFiltersFromProject, createDefaultFormValues },
+    }).default;
   const { createDefaultFormValues } = load("src/hooks/MultiPages/Tasks/createTaskModalStateHelpers.ts", { "@/utils/helperFunctions/Views/ViewsHelperFunctions": viewHelpers, "@/utils/helperFunctions/Views/NewTaskViewDefaults": { getNewTaskViewDefaults: getDefaults }, "@/lib/createTaskFormDate": { normalizeCreateTaskFormDate: value => value } });
   const form = evaluate({}, project, getDefaults, viewHelpers.getActiveFiltersFromProject, createDefaultFormValues);
   assert.deepEqual(calls, [activeFilters]);
@@ -259,7 +263,10 @@ test("modal always inherits filtered view defaults and preserves selected tags",
   assert.deepEqual(form.assignees, assignees);
   assert.deepEqual(form.priority, priority);
   assert.deepEqual(form.estimate, estimate);
-  const switchTags = new Function("formValuesRef", "editedViewFieldsRef", "boardChanged", "viewDefaults", `return (${switchExpression});`);
+  const switchTags = (formValuesRef, editedViewFieldsRef, boardChanged, viewDefaults) =>
+    loadSource(`export default (${switchExpression});`, {}, {
+      globals: { formValuesRef, editedViewFieldsRef, boardChanged, viewDefaults },
+    }).default;
   const viewDefaults = defaults.getNewTaskViewDefaults(activeFilters);
   assert.deepEqual(switchTags({ current: form }, { current: {} }, true, viewDefaults), labels);
   assert.deepEqual(switchTags({ current: { tags: [] } }, { current: { tags: true } }, true, viewDefaults), []);
