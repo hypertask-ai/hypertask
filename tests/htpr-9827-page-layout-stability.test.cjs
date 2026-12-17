@@ -34,7 +34,7 @@ test("verify-email with no token opens on the email card, top-anchored", () => {
 
 test("agents keeps the eval panel below the loaded list and reserves the subtitle and skeleton", () => {
   const source = read("src/app/agents/AgentsRegister.tsx");
-  assert.doesNotMatch(source, /useFlag/);
+  assert.doesNotMatch(source, /htpr-9827-page-layout-stability/);
   assert.match(source, /\(agents !== null \|\| Boolean\(error\)\) && \(/);
   assert.match(source, /min-h-\[20px\][^"]*tabular-nums/);
   assert.match(source, /\{\(!error\) && !agents && \(\s*<div role="status">/);

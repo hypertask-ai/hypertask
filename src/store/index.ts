@@ -5,7 +5,7 @@ import type { DisplayDate } from "@/components/Modals/RemindMe/RemindMeComponent
 import type { Tgroup } from "@/components/sidebars/leftSidebar";
 import type { IFilterSettings } from "@/models/Filters/model";
 import { CommandMode } from "@/models/enums";
-import type { IAttachment, IProject, ISection, ITask, ITasksPlaylist, ITeamByokApiKey, TDeviceTypes } from "@/models/model";
+import type { IAttachment, IAllCommands, IProject, ISection, ITask, ITasksPlaylist, ITeamByokApiKey, TDeviceTypes } from "@/models/model";
 import { atom, recoilPersist, selectorFamily } from "@/lib/state";
 import { atomWithStorage, createJSONStorage } from "jotai/utils";
 import type { TDefaultEditFocus, TSectionPayload } from "@/models/CreateTaskModalModels/model";
@@ -53,7 +53,8 @@ export interface IShowHypertaskHTC {
     composeProject?: IProject,
     composeOnCreated?: () => void | Promise<void>,
     payload?: any,
-    commentIndex?: number
+    commentIndex?: number,
+    rowTask?: { taskId: number; projectId?: number | null; sectionId?: number | null; taskOptions?: IAllCommands["taskOptions"] };
 }
 
 export interface AllKanbanData {

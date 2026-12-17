@@ -90,6 +90,7 @@ export function useCommandsState(context: Context) {
     kanbanSelectAllEnabled: kanbanSelectAllEnabled && !!kanbanBulkSelection,
     bulkMoveBoardEnabled: !!kanbanBulkSelection,
   });
+  const rowTask = showCommands.rowTask;
   const paletteContextOptions = hasBulkSelection
     ? {
         ...contextOptions,
@@ -100,6 +101,13 @@ export function useCommandsState(context: Context) {
         bulkMoveBoardEnabled: !!bulkBoardCommands?.commandLists.some((command) => command.key === "bulkMoveToBoard"),
         kanbanSelectAllEnabled: kanbanSelectAllEnabled && !!kanbanBulkSelection,
       }
+    : rowTask
+      ? {
+          ...contextOptions,
+          context: "Task" as const,
+          task: rowTask.projectId == null ? undefined : { taskId: rowTask.taskId, projectId: rowTask.projectId, sectionId: rowTask.sectionId ?? null },
+          taskOptions: rowTask.taskOptions ?? contextOptions?.taskOptions,
+        }
     : contextOptions && {
         ...contextOptions,
         commentOptions: contextOptions.commentOptions && {
@@ -107,6 +115,9 @@ export function useCommandsState(context: Context) {
           blockerCommentEnabled: contextOptions.commentOptions.blockerCommentEnabled,
         },
       };
+  useEffect(() => {
+    if (!showCommands.show && rowTask) setShowCommands((prev) => ({ ...prev, rowTask: undefined }));
+  }, [showCommands.show, rowTask, setShowCommands]);
 
   const [commandMode, setCommandMode] = useState<CommandMode>(showCommands.mode);
   const inboxZeroRules =

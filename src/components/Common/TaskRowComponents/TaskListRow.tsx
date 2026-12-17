@@ -8,6 +8,9 @@ import formatDateDifference, {
 } from "@/utils/generateTime";
 import { Check, Circle } from "lucide-react";
 import TaskRowContainer from "./TaskRowContainer";
+import { RowCommandDoor, useOpenTaskCommands } from "@/components/Common/RowCommandDoor";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import { inboxConfig } from "@/lib/configs/inbox.config";
 
@@ -39,6 +42,8 @@ export const TaskListRow = (props: IProps) => {
   } = props;
 
   const isBulkSelected = false;
+  const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
+  const openTaskCommands = useOpenTaskCommands(task);
   const isStarred = !!(task.savedContent && task.savedContent.length > 0);
   const isSeen =
     task.notifications && task.notifications.length > 0
@@ -71,15 +76,17 @@ export const TaskListRow = (props: IProps) => {
       handleMouseEnter={handleMouseEnter}
       handleMouseLeave={handleMouseLeave}
       openTask={handleClick}
+      onContextMenu={lightningDoorEnabled ? (event) => { event.preventDefault(); event.stopPropagation(); openTaskCommands(); } : undefined}
       className={cn(
-        "flex cursor-pointer @md:space-x-8 @md:py-[8px] @md:px-5 rounded-md justify-between w-full @md:flex-row @md:border-l-4",
+        "group relative flex cursor-pointer @md:space-x-8 @md:py-[8px] @md:px-5 rounded-md justify-between w-full @md:flex-row @md:border-l-4",
         compactMobile
           ? "flex-row items-baseline gap-2 border-b border-border-light-gray-thin px-0 py-[9px] @md:items-stretch @md:gap-0 @md:border-b-0"
           : "flex-col px-[20px] py-[8px]",
         flushMobilePadding && "px-0",
         selected
           ? "@md:bg-active-elementBg @md:border-l-selected-item-border"
-          : "@md:border-l-transparent bg-transparent"
+          : "@md:border-l-transparent bg-transparent",
+        lightningDoorEnabled && "pr-8 @md:pr-8"
       )}
     >
       {compactMobile && (
@@ -245,6 +252,11 @@ export const TaskListRow = (props: IProps) => {
             : task.updatedAt && formatDateDifference(task.updatedAt)}
         </span>
       </div>
+      {lightningDoorEnabled ? (
+        <span className="absolute right-2 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center">
+          <RowCommandDoor onClick={(event) => { event.preventDefault(); event.stopPropagation(); openTaskCommands(); }} />
+        </span>
+      ) : null}
     </TaskRowContainer>
   );
 };

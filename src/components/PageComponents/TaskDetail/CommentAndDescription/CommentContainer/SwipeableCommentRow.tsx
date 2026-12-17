@@ -9,9 +9,11 @@ const MOVE_CANCEL_PX = 10;
 const SwipeableCommentRow = ({
   children,
   onMore,
+  onContextMenu,
 }: {
   children: ReactNode;
   onMore: () => void;
+  onContextMenu?: () => void;
 }) => {
   const blockClick = useRef(false);
   const longPressTimer = useRef<number | null>(null);
@@ -69,6 +71,7 @@ const SwipeableCommentRow = ({
       onPointerCancel={clearLongPress}
       onContextMenu={(event) => {
         event.preventDefault();
+        onContextMenu?.();
       }}
       onClickCapture={(event) => {
         if (!blockClick.current) return;
