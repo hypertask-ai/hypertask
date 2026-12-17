@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { NextRequest } = require("next/server");
 
 function deferred() {
   let resolve;
@@ -9,9 +10,7 @@ function deferred() {
 }
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
-const jsonResponse = (body, init = {}) => ({ body, status: init.status ?? 200 });
 const slackMocks = (overrides = {}) => ({
-  "next/server": { NextResponse: { json: jsonResponse } },
   "@/lib/auth/agentScope": { withAgentScopeRequest: (_request, run) => run() },
   "@/lib/auth/getSessionUser": { getSessionUser: async () => null },
   "@/lib/auth/serverUser": { getServerCookieUser: async () => ({ id: 9 }) },
@@ -26,7 +25,6 @@ test("project mute GET overlaps project access and mute lookup and returns 404 w
   const projectGate = deferred();
   const muteGate = deferred();
   const route = loadModule("src/app/api/notifications/project-mute/route.ts", {
-    "next/server": { NextResponse: { json: jsonResponse } },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
     "@/lib/prisma": {
@@ -36,14 +34,14 @@ test("project mute GET overlaps project access and mute lookup and returns 404 w
       },
     },
   });
-  const pending = route.GET({ headers: new Headers(), nextUrl: { searchParams: new URLSearchParams("projectId=15") } });
+  const pending = route.GET(new NextRequest("https://app.hypertask.ai/api/notifications/project-mute?projectId=15"));
   await settle();
   assert.deepEqual(started.sort(), ["mute", "project"]);
   projectGate.resolve(null);
   muteGate.resolve({ id: 1 });
   const response = await pending;
   assert.equal(response.status, 404);
-  assert.deepEqual(response.body, { error: "Board not found or access denied" });
+  assert.deepEqual(await response.json(), { error: "Board not found or access denied" });
 });
 
 test("slack install GET overlaps membership and installation reads and returns 403 when membership is false", async () => {
@@ -58,14 +56,14 @@ test("slack install GET overlaps membership and installation reads and returns 4
       default: { slackInstall: { findUnique: async () => { started.push("install"); return installGate.promise; } } },
     },
   }));
-  const pending = route.GET({ nextUrl: { searchParams: new URLSearchParams("teamId=team") } });
+  const pending = route.GET(new NextRequest("https://app.hypertask.ai/api/slack/installation?teamId=team"));
   await settle();
   assert.deepEqual(started.sort(), ["install", "membership"]);
   membershipGate.resolve(false);
   installGate.resolve({ defaultProjectId: null, slackTeamId: "S", slackTeamName: "N" });
   const response = await pending;
   assert.equal(response.status, 403);
-  assert.deepEqual(response.body, { error: "Team access denied" });
+  assert.deepEqual(await response.json(), { error: "Team access denied" });
 });
 
 test("slack install PATCH updates and returns the installation with one $queryRaw RETURNING call", async () => {
@@ -82,12 +80,13 @@ test("slack install PATCH updates and returns the installation with one $queryRa
       },
     },
   }));
-  const response = await route.PATCH({
-    headers: new Headers(),
-    json: async () => ({ teamId: "team", defaultProjectId: null }),
-  });
+  const response = await route.PATCH(new NextRequest("https://app.hypertask.ai/api/slack/installation", {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ teamId: "team", defaultProjectId: null }),
+  }));
   assert.equal(response.status, 200);
-  assert.deepEqual(response.body, { install: { defaultProjectId: null, slackTeamId: "S", slackTeamName: "N" } });
+  assert.deepEqual(await response.json(), { install: { defaultProjectId: null, slackTeamId: "S", slackTeamName: "N" } });
   assert.equal(queries.length, 1);
   assert.match(queries[0].sql, /RETURNING "defaultProjectId", "slackTeamId", "slackTeamName"/);
   assert.equal(findUniqueCalls, 0);
@@ -96,8 +95,7 @@ test("slack install PATCH updates and returns the installation with one $queryRa
 test("task template POST joins task relations", async () => {
   let findArgs;
   const route = loadModule("src/app/api/task-templates/route.ts", {
-    "next/server": { NextResponse: { json: jsonResponse } },
-    "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 42 }) },
+      "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 42 }) },
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
     "@/lib/taskTemplatePrefill": { findTaskTemplateTargetSection: () => null, taskTemplateSectionWhere: () => ({}) },
     "@/lib/api/bodySchemas": {
@@ -116,7 +114,11 @@ test("task template POST joins task relations", async () => {
       },
     },
   });
-  const response = await route.POST({ headers: new Headers(), json: async () => ({}) });
+  const response = await route.POST(new NextRequest("https://app.hypertask.ai/api/task-templates", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({}),
+  }));
   assert.equal(response.status, 200);
   assert.equal(findArgs.relationLoadStrategy, "join");
 });
@@ -124,8 +126,7 @@ test("task template POST joins task relations", async () => {
 test("mcp agent analytics GET joins project relations", async () => {
   let projectArgs;
   const route = loadModule("src/app/api/mcp/agents/analytics/route.ts", {
-    "next/server": { NextResponse: { json: jsonResponse } },
-    "@/lib/mcp/routeWrapper": {
+      "@/lib/mcp/routeWrapper": {
       wrapMcpRoute: (handler) => handler,
       checkMcpRouteRateLimit: async () => null,
       validateMcpRouteAuth: async () => ({ user: { id: 1 }, agentId: null, teamScope: null }),
@@ -141,7 +142,7 @@ test("mcp agent analytics GET joins project relations", async () => {
       },
     },
   });
-  const response = await route.GET({ nextUrl: { searchParams: new URLSearchParams("project_id=15") } });
+  const response = await route.GET(new NextRequest("https://app.hypertask.ai/api/mcp/agents/analytics?project_id=15"));
   assert.equal(response.status, 200);
   assert.equal(projectArgs.relationLoadStrategy, "join");
 });
