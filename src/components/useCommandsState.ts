@@ -3,7 +3,7 @@ import { useRecoilState, useRecoilValue } from "@/lib/state";
 import { activeSectionIdAtom, activeItemAtom, currentProjectAtom, showCommandsAtom, inViewObjectAtom, showQuickTipsAtom, showShortcutsAtom, showAIChatInterfaceAtom, isAiChatSidebarModeAtom, aiChatAutoOpenSuppressedAtom, aiChatExplicitOpenAtAtom, aiChatPinnedAtom, agentToEditAtom, showTaskHistoryAtom, toggleAllCommentsSignalAtom, archiveBoardScopeAtom, boardLayoutAtom, boardZoomedOutAtom, tableVisibleColumnsAtom, myTasksTableColumnsPickerRequestAtom, appShellRailAtom, appShellRailExpandedAtom, calendarSettingsAtom } from "@/store";
 import { CommandMode } from "@/models/enums";
 import { IAgent, IUser } from "@/models/model";
-import axios from "axios";
+import { getJson } from "@/lib/httpClient";
 import { useRouter, usePathname } from "next/navigation";
 import { notifyError } from "@/lib/errors/userError";
 import { parseClientCookies } from "@/lib/clientCookies";
@@ -333,9 +333,8 @@ export function useCommandsState(context: Context) {
     if (commandMode !== CommandMode.NewTaskFromTemplate || !_currentProject?.id) return;
     const projectId = _currentProject.id;
     let cancelled = false;
-    axios
-      .get(`/api/task-templates?projectId=${projectId}`)
-      .then(({ data }) => {
+    getJson(`/api/task-templates?projectId=${projectId}`)
+      .then((data) => {
         if (cancelled) return;
         setTaskTemplatePicker({
           projectId,
