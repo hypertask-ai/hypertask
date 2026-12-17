@@ -96,11 +96,11 @@ function GuideSteps({ close, onSend }: { close: () => Promise<void>; onSend: Pro
       {step === "choose" && (
         <>
           <p className="px-2 text-content">Your board is live. How do you want to start?</p>
-          <button type="button" className={choiceClass} onClick={() => setStep("connect")}>
+          <button type="button" aria-label="Connect my coding agent" className={choiceClass} onClick={() => setStep("connect")}>
             <span className="text-content text-white-black">Connect my coding agent</span>
             <span className="text-meta text-text-light-gray">Claude Code, Cursor, Codex, or ChatGPT in one command</span>
           </button>
-          <button type="button" className={choiceClass} onClick={() => setStep("build")}>
+          <button type="button" aria-label="Build a board for my project" className={choiceClass} onClick={() => setStep("build")}>
             <span className="text-content text-white-black">Build a board for my project</span>
             <span className="text-meta text-text-light-gray">Tell me one sentence and I will populate real tasks</span>
           </button>
