@@ -20,7 +20,6 @@ import { MOBILE_TARGET } from "@/lib/configs/general.config";
 import {
   myTasksOverdueCountsAPIRoute,
   myTasksViewAPIRoute,
-  myTasksViewsAPIRoute,
 } from "@/lib/constants/APIRouteConstants";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useRecoilState, useRecoilValue } from "@/lib/state";
@@ -74,6 +73,7 @@ import TableColumnsPicker from "@/components/PageComponents/Kanban/TableView/Tab
 import MyTasksViewControls from "./MyTasksViewControls";
 import MyTasksViewTabs from "./MyTasksViewTabs";
 import { useMyTasksDerivedState } from "./useMyTasksDerivedState";
+import { responseError, useMyTasksViewActions } from "./useMyTasksViewActions";
 import type { SerializableFilterSettings } from "@/lib/filterSettingsMutations";
 import {
   emptyFilterSettings,
@@ -100,11 +100,6 @@ const MY_TASKS_SORTING_MODE = "DueDate" as TBoardSortingViewMode;
 const EMPTY_ACCESSIBLE_PROJECT_IDS: number[] = [];
 const EMPTY_MY_TASKS_BOARDS: MyTasksBoardMetadata[] = [];
 const EMPTY_MY_TASKS_VIEWS: MyTasksSavedView[] = [];
-
-const responseError = async (response: Response, fallback: string): Promise<Error> => {
-  const data = await response.json().catch(() => null);
-  return Object.assign(new Error(typeof data?.error === "string" ? data.error : fallback), { status: response.status, response: { status: response.status, data } });
-};
 
 const MyTasks = ({
   sections: initialSections,
@@ -556,118 +551,31 @@ const MyTasks = ({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [activeSplit, activeTabs.length, filterOpen, router, showCommands.show, updateSplit]);
 
-  const selectView = (viewId: number | null) => {
-    pickedView.current = true;
-    rememberMyTasksView(currentUser.id, {
-      viewId, defaultViewId: views.find((view) => view.isDefault)?.id ?? null,
-    });
-    const view = views.find((candidate) => candidate.id === viewId);
-    const nextConfig = parseMyTasksViewConfig(
-      view?.config ?? DEFAULT_MY_TASKS_VIEW_CONFIG,
-    );
-    setActiveViewId(view?.id ?? null);
-    updateViewConfig(nextConfig);
-    setFilterOpen(false);
-    const currentBoardId = boardParam ? Number(boardParam) : null;
-    const boardStillVisible =
-      currentBoardId === null ||
-      nextConfig.boardIds === null ||
-      nextConfig.boardIds.includes(currentBoardId);
-    replaceParams({
-      viewId: view?.id ?? null,
-      ...(!boardStillVisible ? { boardId: null } : {}),
-    });
-  };
-
-  const createView = async (name: string) => {
-    setViewBusy(true);
-    try {
-      const response = await fetch(myTasksViewsAPIRoute, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, config: viewConfig }),
-      });
-      if (!response.ok) throw await responseError(response, "Unable to create view");
-      const body = (await response.json()) as { view: MyTasksSavedView };
-      const created = { ...body.view, config: parseMyTasksViewConfig(body.view.config) };
-      setViews((current) => [...current, created]);
-      setActiveViewId(created.id);
-      pickedView.current = true;
-      rememberMyTasksView(currentUser.id, { viewId: created.id, defaultViewId: views.find((view) => view.isDefault)?.id ?? null });
-      updateViewConfig(created.config);
-      replaceParams({ viewId: created.id });
-    } catch (error) {
-      notifyError(error, { action: "create-my-tasks-view", fallback: "Unable to create view" });
-    } finally {
-      setViewBusy(false);
-    }
-  };
-
-  const patchView = async (
-    viewId: number,
-    update: Partial<Pick<MyTasksSavedView, "name" | "isDefault" | "config">>,
-  ): Promise<MyTasksSavedView> => {
-    const response = await fetch(myTasksViewAPIRoute(viewId), {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(update),
-    });
-    if (!response.ok) throw await responseError(response, "Unable to update view");
-    const body = (await response.json()) as { view: MyTasksSavedView };
-    return { ...body.view, config: parseMyTasksViewConfig(body.view.config) };
-  };
-
-  const saveView = async () => {
-    if (!activeView) return;
-    const requestToken = ++saveRequestToken.current;
-    setViewBusy(true);
-    try {
-      const saved = await patchView(activeView.id, { config: viewConfig });
-      setViews((current) =>
-        current.map((view) => (view.id === saved.id ? saved : view)),
-      );
-      if (requestToken !== saveRequestToken.current) return;
-      setViewConfig(saved.config);
-    } catch (error) {
-      if (requestToken === saveRequestToken.current) {
-        notifyError(error, { action: "save-my-tasks-view", fallback: "Unable to save view" });
-      }
-    } finally {
-      setViewBusy(false);
-    }
-  };
-
-  const renameView = async (viewId: number, name: string) => {
-    setViewBusy(true);
-    try {
-      const saved = await patchView(viewId, { name });
-      setViews((current) =>
-        current.map((view) => (view.id === saved.id ? saved : view)),
-      );
-    } catch (error) {
-      notifyError(error, { action: "rename-my-tasks-view", fallback: "Unable to rename view" });
-    } finally {
-      setViewBusy(false);
-    }
-  };
-
-  const setDefaultView = async (viewId: number) => {
-    setViewBusy(true);
-    try {
-      const saved = await patchView(viewId, { isDefault: true });
-      rememberMyTasksView(currentUser.id, { viewId, defaultViewId: viewId });
-      setViews((current) =>
-        current.map((view) => ({
-          ...(view.id === saved.id ? saved : view),
-          isDefault: view.id === saved.id,
-        })),
-      );
-    } catch (error) {
-      notifyError(error, { action: "set-default-my-tasks-view", fallback: "Unable to set default view" });
-    } finally {
-      setViewBusy(false);
-    }
-  };
+  const {
+    selectView,
+    saveView,
+    createView,
+    renameView,
+    setDefaultView,
+    resetView,
+    updateViewSort,
+  } = useMyTasksViewActions({
+    activeView,
+    baselineConfig,
+    boardParam,
+    currentUser,
+    pickedView,
+    replaceParams,
+    saveRequestToken,
+    setActiveViewId,
+    setFilterOpen,
+    setViewBusy,
+    setViewConfig,
+    setViews,
+    updateViewConfig,
+    viewConfig,
+    views,
+  });
 
   const deleteView = async (viewId: number) => {
     setViewBusy(true);
@@ -689,14 +597,6 @@ const MyTasks = ({
     }
   };
 
-  const resetView = () => updateViewConfig(baselineConfig);
-  const updateViewSort = useCallback(
-    (sort: MyTasksViewConfig["sort"]) =>
-      updateViewConfig((current) => ({ ...current, sort })),
-    [updateViewConfig],
-  );
-
-  
   const openTableColumnsPicker = useCallback(() => {
     if (!tableColumnsFeatureEnabled) return;
     setColumnsPickerOpen(true);
