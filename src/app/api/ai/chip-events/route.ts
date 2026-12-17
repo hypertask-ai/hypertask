@@ -4,7 +4,6 @@ import { z } from "zod";
 import { getCurrentUserFromCookies } from "@/app/api/ai/_lib/editorAi";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { AI_CHIP_EVENTS, AI_CHIP_MAX_CHIPS, AI_CHIP_SURFACES, AI_CHIP_TEXT_LIMIT, AI_CHIP_TYPES } from "@/lib/ai/chipEvents";
-import { HTPR_7978_AI_CHIP_EVENTS_FLAG, isFeatureEnabled } from "@/lib/flags";
 import prisma from "@/lib/prisma";
 import { recordAiChipEvent } from "@/lib/telemetry/aiChatObservability";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -30,7 +29,6 @@ const chipEventSchema = z.object({
 export async function POST(request: NextRequest) {
   const viewer = await getCurrentUserFromCookies();
   if (!viewer?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!await isFeatureEnabled(HTPR_7978_AI_CHIP_EVENTS_FLAG, viewer.id)) return new NextResponse(null, { status: 204 });
 
   const parsed = chipEventSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });

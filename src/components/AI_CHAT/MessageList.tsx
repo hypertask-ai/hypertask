@@ -12,7 +12,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { composeTaskQuestionsTaskIdAtom, composeTaskSkillFollowupAtom, inViewObjectAtom } from "@/store";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7978_AI_CHIP_EVENTS_FLAG } from "@/lib/flags/keys";
 
 import { readChatNavigationState, writeChatNavigationState } from "@/lib/aiChat/chatNavigationState";
 
@@ -51,9 +50,8 @@ export const MessageList: React.FC<MessageListProps> = ({ sidebarKey, active = t
   let newTicketId = currentSession?.taskId;
   const lastMessageIsIntro = false;
   const sessionIsAnotherTicket = (Boolean(viewedTaskId)) && viewedTaskId !== newTicketId;
-  const chipEventsEnabled = useFlag(HTPR_7978_AI_CHIP_EVENTS_FLAG);
   let chipSignal: typeof signalAiChip | undefined;
-  if (chipEventsEnabled) chipSignal = signalAiChip;
+  chipSignal = signalAiChip;
   const latestAssistantMessage = lastMessage?.role === "assistant" && lastMessage.isDelivered && !isTyping && lastMessage.id !== answeredMessageId ? lastMessage : null;
   const latestAssistantMessageId = latestAssistantMessage?.id ?? "";
   let answerChoices: string[] = [];

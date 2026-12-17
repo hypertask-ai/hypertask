@@ -4,7 +4,6 @@ const { loadModule } = require('./helpers/loadModule.cjs');
 const { definitions } = require('./helpers/flag-files.cjs');
 
 const keys = {
-  chipEventsFlag: 'htpr-7978-ai-chip-events',
   graphite2Enabled: 'htpr-8054-graphite-2',
 };
 
@@ -46,6 +45,7 @@ function fixture() {
       for (const [name, key] of Object.entries(keys)) result[name] = await flags.isFeatureEnabled(key, userId ?? -1);
       result.roundedEnabled = false;
       result.ticketShellEnabled = true;
+      result.chipEventsFlag = true;
       result.phoneZoom = isMobile;
       result.sidebarFirstPaint = userId !== null;
       result.flagReaderSubscribe = true;
@@ -89,7 +89,7 @@ test('wrong-account and incomplete seeds fall back to one batch, or the next com
   const values = await f.flags.featureFlagsForUser(985);
   const complete = { flags: { accountId: 985, values } };
   const wrong = { flags: { accountId: 6, values } };
-  const partial = { flags: { accountId: 985, values: { ...values, [keys.chipEventsFlag]: undefined } } };
+  const partial = { flags: { accountId: 985, values: { ...values, [keys.graphite2Enabled]: undefined } } };
   const expected = await f.serial(985, true);
   assert.deepEqual(await f.resolveLayoutFlags(985, true, [wrong, partial]), expected);
   assert.deepEqual(f.calls, [985]);
@@ -102,10 +102,9 @@ test('sidebar children follow their own flags and theme restore still gates visi
   const f = fixture();
   f.set('EVERYONE', 'valentin@hypertask.ai');
   const values = await f.flags.featureFlagsForUser(985);
-  values[keys.chipEventsFlag] = false;
   values['htpr-8710-restore-themes'] = false;
   const result = await f.resolveLayoutFlags(985, true, [{ flags: { accountId: 985, values } }]);
-  assert.equal(result.chipEventsFlag, false);
+  assert.equal(result.chipEventsFlag, true);
   assert.equal(result.keepAiChatClosed, true);
   assert.equal(result.manualChat, true);
   assert.equal(result.autoOpenSwitches, true);

@@ -86,7 +86,7 @@ test("rule F keeps the awaited argument of a folded conditional return", async (
 test("folds every layout flag still declared in the real layoutFlags module", async (t) => {
   const file = "src/lib/firstScreen/layoutFlags.ts", absolute = path.join(root, file), retired = [];
   if (!fs.existsSync(absolute)) return t.skip("module removed");
-  const keys = ["htpr-7978-ai-chip-events"];
+  const keys = ["htpr-8054-graphite-2"];
   let current = fs.readFileSync(absolute, "utf8");
   for (const key of keys) {
     const definition = path.join(root, `src/lib/flags/definitions/${key}.ts`);
@@ -99,7 +99,8 @@ test("folds every layout flag still declared in the real layoutFlags module", as
   }
   if (!retired.length) return t.skip("every layout flag is retired");
   retired.forEach((key) => assert.ok(!current.includes(key), key));
-  present(current, ["enabled(layoutFlagKeys.roundedEnabled)"]);
+  present(current, ["enabled(layoutFlagKeys.restore)", "enabled(themeFlagKeys.system)"]);
+  missing(current, ["roundedEnabled: enabled", "chipEventsFlag: enabled"]);
 });
 
 const HOOK_TERNARY = `import { useFlag } from "@/hooks/useFlag";

@@ -1,14 +1,10 @@
 import "server-only";
 import { featureFlagsForUser, RETIRED_FEATURE_FLAG_KEYS } from "@/lib/flags";
-import {
-  HTPR_7978_AI_CHIP_EVENTS_FLAG,
-} from "@/lib/flags/keys";
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
 import { HTPR_8710_RESTORE_THEMES_FLAG, themeFlagKeys } from "@/lib/themeFlags";
 import type { FirstScreenFlags } from "./contract";
 
 const layoutFlagKeys = {
-  chipEventsFlag: HTPR_7978_AI_CHIP_EVENTS_FLAG,
   graphite2Enabled: HTPR_8054_GRAPHITE_2_FLAG,
   restore: HTPR_8710_RESTORE_THEMES_FLAG,
   ...themeFlagKeys,
@@ -30,7 +26,7 @@ export async function resolveLayoutFlags(
   return {
     phoneZoom: isMobile,
     ticketShellEnabled: true,
-    chipEventsFlag: enabled(layoutFlagKeys.chipEventsFlag),
+    chipEventsFlag: true,
     sidebarFirstPaint,
     keepAiChatClosed: sidebarFirstPaint,
     manualChat: sidebarFirstPaint,

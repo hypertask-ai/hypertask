@@ -11,7 +11,6 @@ import { useAiChatAttachments } from "./useAiChatAttachments";
 import { createAiChatSend } from "./aiChatSend";
 import { useAiChatPresentation } from "./useAiChatPresentation";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7978_AI_CHIP_EVENTS_FLAG } from "@/lib/flags/keys";
 import { signalAiChip } from "@/lib/ai/chipEvents";
 
 import { useRecoilState } from "@/lib/state";
@@ -33,7 +32,6 @@ export function useAiChat(windowScope?: AiChatWindowScope) {
   agentSidebarChatsEnabled = true;
   const [editTaskId, setEditTaskId] = useRecoilState(aiChatEditTaskIdAtom);
   const [sendSettledVersion, setSendSettledVersion] = useState(0);
-  const chipEventsEnabled = useFlag(HTPR_7978_AI_CHIP_EVENTS_FLAG);
   const {
   lastWorkspaceFocusRef, queryClient, currentUser, currentProject,
   showAiChatInterface, setShowAIChat, setAiChatAutoOpenSuppressed, setAiChatExplicitOpenAt, aiChatExplicitOpenAt,
@@ -86,7 +84,7 @@ export function useAiChat(windowScope?: AiChatWindowScope) {
     setIsRecording, addMessageToSessionQuery, scopedProjectId, ensureSessionForCurrentBoard,
   });
   let chipSendSignal: typeof signalAiChip | undefined;
-  if (chipEventsEnabled) chipSendSignal = signalAiChip;
+  chipSendSignal = signalAiChip;
   let sendTicketScope = false;
   sendTicketScope = ticketScopeSelected;
   const {
