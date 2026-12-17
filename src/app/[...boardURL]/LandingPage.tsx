@@ -669,12 +669,7 @@ useEffect(() => {
 
   if (params.get("welcome_ai") === "1") {
     markSidebarOnboardingWelcome(currentProject.id);
-    if (!welcomeAiHandledRef.current) {
-      welcomeAiHandledRef.current = true;
-      setAiChatAutoOpenSuppressed(false);
-      setAiChatExplicitOpenAt(Date.now());
-      setShowAiChatInterface(true);
-    }
+    if (!welcomeAiHandledRef.current) { welcomeAiHandledRef.current = true; setAiChatAutoOpenSuppressed(false); setAiChatExplicitOpenAt(Date.now()); setShowAiChatInterface(true); }
   }
 
   if (params.has("welcome_ai")) {
