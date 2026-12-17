@@ -57,8 +57,10 @@ function inboxHarness({ raw }) {
     agent: { findMany: async () => [] },
     user: { findMany: async () => [] },
   };
-  if (raw) prisma.$queryRaw = async (strings, ...values) => {
-    calls.raw.push({ sql: strings.join(" ? "), values });
+  if (raw) prisma.$queryRaw = async (query) => {
+    const sql = typeof query?.sql === "string" ? query.sql : String(query);
+    const values = Array.isArray(query?.values) ? query.values : [];
+    calls.raw.push({ sql, values });
     return [{ taskId: 42, count: 2 }];
   };
   const { default: getAll } = loadModule("src/utils/controllers/notifications/getAll.ts", {

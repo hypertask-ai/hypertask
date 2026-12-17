@@ -50,12 +50,14 @@ function fixture({ empty = false, hold = false } = {}) {
   };
   const prisma = {
     featureFlag: { findUnique: async () => ({ mode: "OFF" }) },
-    $queryRaw: async (query) => query.sql.includes("AS selected")
-      ? representatives.map(({ id }) => ({ id }))
-      : representatives.flatMap((row) => [
-          { taskId: row.taskId, type: row.type, fromAgentId: row.fromAgentId, fromUserId: row.fromUserId, createdAt },
-          ...(row.taskId === 1 ? [{ taskId: 1, type: "Mentioned", fromAgentId: null, fromUserId: human.id, createdAt: readAt }] : []),
-        ]),
+    $queryRaw: async (query) => {
+      if (query.sql.includes("AS selected")) return representatives.map(({ id }) => ({ id }));
+      if (query.sql.includes("FROM \"Comment\"")) return read("comments", query, [{ taskId: 1, count: 2 }]);
+      return representatives.flatMap((row) => [
+        { taskId: row.taskId, type: row.type, fromAgentId: row.fromAgentId, fromUserId: row.fromUserId, createdAt },
+        ...(row.taskId === 1 ? [{ taskId: 1, type: "Mentioned", fromAgentId: null, fromUserId: human.id, createdAt: readAt }] : []),
+      ]);
+    },
     notification: {
       findMany: async (args) => {
         if (args.where.AND?.some((clause) => clause.id)) return representatives;
@@ -115,7 +117,8 @@ function assertResults(result, f) {
   const readCall = f.calls.find(({ name }) => name === "readStates");
   assert.deepEqual(readCall.args.where, { userId: 2343, taskId: { in: [1, 2] } });
   const commentCall = f.calls.find(({ name }) => name === "comments");
-  assert.deepEqual(commentCall.args.where.AND[0].OR, [{ taskId: 1, createdAt: { gt: readAt } }]);
+  assert.ok(commentCall.args.sql.includes("CROSS JOIN LATERAL"));
+  assert.deepEqual(commentCall.args.values, [[1], [readAt], 2343]);
   assert.deepEqual(f.calls.find(({ name }) => name === "unread").args.where.taskId, { in: [2] });
 }
 
