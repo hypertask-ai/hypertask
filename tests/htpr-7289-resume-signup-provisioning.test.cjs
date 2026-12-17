@@ -1,35 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const ts = require('typescript')
-
-const root = path.resolve(__dirname, '..')
-
-function loader(aliases) {
-  const cache = new Map()
-  function load(relative) {
-    if (cache.has(relative)) return cache.get(relative).exports
-    const loaded = { exports: {} }
-    cache.set(relative, loaded)
-    const javascript = ts.transpileModule(fs.readFileSync(path.join(root, relative), 'utf8'), {
-      compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-    }).outputText
-    new Function('require', 'module', 'exports', javascript)((specifier) => {
-      if (specifier in aliases) return aliases[specifier]
-      let local
-      if (specifier.startsWith('@/')) local = `src/${specifier.slice(2)}`
-      else if (specifier.startsWith('.')) local = path.join(path.dirname(relative), specifier)
-      if (local) {
-        const filename = ['.ts', '.tsx', ''].map((suffix) => local + suffix).find((file) => fs.existsSync(path.join(root, file)) && fs.statSync(path.join(root, file)).isFile())
-        if (filename) return load(filename)
-      }
-      return require(specifier)
-    }, loaded, loaded.exports)
-    return loaded.exports
-  }
-  return load
-}
+const { loadModule } = require('./helpers/loadModule.cjs')
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -79,14 +50,14 @@ function stripeFake({ earlier = null } = {}) {
 
 function loadProvisioning(db, stripe) {
   const created = []
-  const load = loader({
+  const provisioning = loadModule('src/utils/controllers/users/provisionNewUser.ts', {
     '@prisma/client': { LogType: { Signup: 'Signup' }, Status: { Normal: 'Normal' } },
     '@/lib/prisma': db.client,
     '@/lib/subscription': { stripe },
     '../logs/createLog': (log) => { created.push(log); return Promise.resolve() },
     './autoJoinByEmailDomain': async () => {},
   })
-  return { ...load('src/utils/controllers/users/provisionNewUser.ts'), createdLogs: created }
+  return { ...provisioning, createdLogs: created }
 }
 
 const provisionArgs = { userId: 7, email: 'new@example.test', displayName: 'New', photoURL: 'p', stripeCustomerNameEmail: 'new@example.test', shouldSkipInteractive: false, skipOnboarding: false, isVerified: true }
@@ -174,7 +145,7 @@ function loadResume({ user, provisionError = null }) {
   let current = { ...user }
   const client = { user: { findUnique: async () => current && { ...current } } }
   const prisma = client
-  const load = loader({
+  const resume = loadModule('src/utils/controllers/users/resumeIncompleteSignup.ts', {
     '@/lib/prisma': prisma,
     '@/lib/telemetry/analyticsIntents': { enqueueOutsideSaveAndProcessSoon: async (work) => work() },
     '@/lib/telemetry/signupCompleted': { enqueueSignupCompleted: async (db, input) => { assert.equal(db, prisma); calls.signups.push(input); return 'signup-intent' } },
@@ -184,7 +155,7 @@ function loadResume({ user, provisionError = null }) {
       current = { ...current, stripe_customer_id: 'cus_done' }
     } },
   })
-  return { ...load('src/utils/controllers/users/resumeIncompleteSignup.ts'), calls }
+  return { ...resume, calls }
 }
 
 const resumeArgs = {
@@ -242,7 +213,7 @@ test('a resume that fails again leaves the account incomplete, signs in and reco
 test('the legacy sign-in resumes an existing account before its usual updates', async () => {
   const resumed = []
   const user = { id: 7, uid: 'u7', email: 'new@example.test', UserSetting: null }
-  const load = loader({
+  const userModule = loadModule('src/utils/controllers/users/update_or_create_user.ts', {
     '@/lib/telemetry/signupIdentityLink': { recordSignupIdentityLink: async () => null },
     '@/lib/prisma': {
       googleAccount: { findFirst: async () => null },
@@ -257,7 +228,7 @@ test('the legacy sign-in resumes an existing account before its usual updates', 
     './findUserByEmail': { findUserByEmail: async () => user },
     './resumeIncompleteSignup': { resumeIncompleteSignup: async (input) => { resumed.push(input); return true } },
   })
-  const update_or_create_user = load('src/utils/controllers/users/update_or_create_user.ts').default
+  const update_or_create_user = userModule.default
   const originalLog = console.log
   console.log = () => {}
   try {

@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { createJiti } = require("jiti");
+const { loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
@@ -278,7 +279,6 @@ test("every board_columns_view write is locked and read inside its transaction",
 
 test("the column editor always offers both all-view actions", () => {
   const ts = require("typescript");
-  const React = require("react");
   const { renderToStaticMarkup } = require("react-dom/server");
   const source = read("src/components/Modals/commands/manageColumn.tsx");
   const tree = ts.createSourceFile("manageColumn.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -292,13 +292,14 @@ test("the column editor always offers both all-view actions", () => {
   }
   visit(tree);
   assert.equal(rows.length, 1, "the actions must be direct children of the edit view, not conditional");
-  const code = ts.transpileModule(`const row = (${rows[0].getText(tree)});`, {
-    compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
   const actions = [];
-  const row = new Function("React", "describeViewsShowingColumn", "viewCounts", "queueSave", "setVisibilityInAllViews", `${code}\nreturn row;`)(
-    React, describeViewsShowingColumn, { visible: 1, total: 3 }, (run) => run(), (visible) => actions.push(visible),
-  );
+  const row = loadSource(`export default (${rows[0].getText(tree)});`, {}, {
+    tsx: true,
+    globals: {
+      describeViewsShowingColumn, viewCounts: { visible: 1, total: 3 }, queueSave: (run) => run(),
+      setVisibilityInAllViews: (visible) => actions.push(visible),
+    },
+  }).default;
   const html = renderToStaticMarkup(row);
   assert.match(html, /Visible in 1 of 3 views/);
   assert.match(html, /Show in all views/);
