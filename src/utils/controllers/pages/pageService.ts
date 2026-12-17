@@ -410,12 +410,13 @@ export async function listPages({
   })
   const trimmedQuery = query?.trim() ?? ''
   if (!trimmedQuery) {
-    const pages = await prisma.page.findMany({ where: accessWhere, select: listSelect, orderBy: { updatedAt: 'desc' } })
+    const pages = await prisma.page.findMany({ relationLoadStrategy: 'join', where: accessWhere, select: listSelect, orderBy: { updatedAt: 'desc' } })
     return toListed(pages)
   }
 
   const [literalMatches, rankedIds] = await Promise.all([
     prisma.page.findMany({
+      relationLoadStrategy: 'join',
       where: {
         ...accessWhere,
         OR: [
@@ -434,9 +435,10 @@ export async function listPages({
 
   const literalMatchIds = new Set(literalMatches.map((page) => page.id))
   const missingRankedIds = rankedIds.filter((id) => !literalMatchIds.has(id))
-  if (missingRankedIds.length === 0) return toListed(literalMatches.slice(0, PAGE_SEARCH_RESULT_LIMIT))
+  if (literalMatches.length >= PAGE_SEARCH_RESULT_LIMIT || missingRankedIds.length === 0) return toListed(literalMatches.slice(0, PAGE_SEARCH_RESULT_LIMIT))
 
   const rankedPages = await prisma.page.findMany({
+    relationLoadStrategy: 'join',
     where: { ...accessWhere, id: { in: missingRankedIds } },
     select: listSelect,
   })
@@ -540,7 +542,7 @@ export async function searchPages({
   } satisfies Prisma.PageSelect
   const toResult = ({ task, ...page }: Prisma.PageGetPayload<{ select: typeof select }>) => ({ ...page, taskId: task?.id ?? null })
   const [literalMatches, rankedIds] = await Promise.all([
-    prisma.page.findMany({ where: literalWhere, select, orderBy: { updatedAt: 'desc' } }),
+    prisma.page.findMany({ relationLoadStrategy: 'join', where: literalWhere, select, orderBy: { updatedAt: 'desc' } }),
     userId === undefined
       ? Promise.resolve<number[]>([])
       : indexedPageIds(normalizedQuery, projectIds, userId),
@@ -549,9 +551,9 @@ export async function searchPages({
 
   const literalMatchIds = new Set(literalMatches.map((page) => page.id))
   const missingRankedIds = rankedIds.filter((id) => !literalMatchIds.has(id))
-  if (missingRankedIds.length === 0) return literalMatches.slice(0, PAGE_SEARCH_RESULT_LIMIT).map(toResult)
+  if (literalMatches.length >= PAGE_SEARCH_RESULT_LIMIT || missingRankedIds.length === 0) return literalMatches.slice(0, PAGE_SEARCH_RESULT_LIMIT).map(toResult)
 
-  const rankedPages = await prisma.page.findMany({ where: { ...accessiblePage, id: { in: missingRankedIds } }, select })
+  const rankedPages = await prisma.page.findMany({ relationLoadStrategy: 'join', where: { ...accessiblePage, id: { in: missingRankedIds } }, select })
   const rankById = new Map(rankedIds.map((id, rank) => [id, rank]))
   const ordered = [
     ...literalMatches,
