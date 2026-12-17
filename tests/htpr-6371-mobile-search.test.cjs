@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const { test } = require('node:test')
+const { stubModule } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
 const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false, interopDefault: true })
 const { mobileSearchPickerBounds, isMobileSearchSubmit } = jiti(path.join(root, 'src/lib/search/mobile.ts'))
@@ -66,12 +67,6 @@ test('real input, composition and native beforeinput events complete phone chips
   dom.window.HTMLElement.prototype.attachEvent = () => {}
   dom.window.HTMLElement.prototype.detachEvent = () => {}
   dom.window.HTMLElement.prototype.scrollIntoView = () => {}
-  const stubs = []
-  const stub = (file, exports) => {
-    const filename = path.join(root, file)
-    stubs.push([filename, require.cache[filename]])
-    require.cache[filename] = { id: filename, filename, loaded: true, exports }
-  }
   let reactRoot
   const requests = []
   const runs = []
@@ -81,9 +76,9 @@ test('real input, composition and native beforeinput events complete phone chips
     return { ok: true, json: async () => ({ candidates: [{ id: operator === 'in' ? 7 : 985, name: operator === 'in' ? 'Fixture board' : 'Fixture person' }] }) }
   }
   try {
-    stub('src/hooks/useFlag.tsx', { useFlag: () => true })
-    stub('src/lib/contexts/mobileContext.tsx', { MobileViewContext: React.createContext(true) })
-    stub('src/components/Common/UserAvatar.tsx', { default: () => null })
+    stubModule(t, 'src/hooks/useFlag.tsx', { useFlag: () => true })
+    stubModule(t, 'src/lib/contexts/mobileContext.tsx', { MobileViewContext: React.createContext(true) })
+    stubModule(t, 'src/components/Common/UserAvatar.tsx', { default: () => null })
     const Component = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false, jsx: { runtime: 'automatic' } })(path.join(root, 'src/app/search/SearchChipsInput.tsx')).default
     const Harness = () => {
       const [value, setValue] = React.useState('')
@@ -124,7 +119,6 @@ test('real input, composition and native beforeinput events complete phone chips
     assert.equal(document.activeElement, field)
   } finally {
     if (reactRoot) await React.act(async () => reactRoot.unmount())
-    for (const [filename, entry] of stubs) { if (entry) require.cache[filename] = entry; else delete require.cache[filename] }
     for (const [key, descriptor] of previous) { if (descriptor) Object.defineProperty(global, key, descriptor); else delete global[key] }
     dom.window.close()
   }

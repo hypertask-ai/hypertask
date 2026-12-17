@@ -6,6 +6,8 @@ const React = require("react");
 const { JSDOM } = require("jsdom");
 const { createJiti } = require("jiti");
 
+const { stubModule } = require("./helpers/loadModule.cjs");
+
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const flag = "htpr-6950-tooltip-top-layer";
@@ -17,18 +19,13 @@ function sourceFiles(directory) {
   });
 }
 
-test("every moved tooltip renders the top-layer portal", async () => {
+test("every moved tooltip renders the top-layer portal", async (t) => {
   const dom = new JSDOM("<!doctype html><div id='root'></div><button id='external'>External anchor</button>", { url: "https://app.hypertask.ai/project" });
   const globals = new Map();
   const browserGlobals = {
     window: dom.window, document: dom.window.document, navigator: dom.window.navigator,
     HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
     getComputedStyle: dom.window.getComputedStyle, React, IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const cached = new Map(Object.entries(require.cache));
-  const stub = (file, exports) => {
-    const filename = file.startsWith("src/") ? path.join(root, file) : require.resolve(file);
-    require.cache[filename] = { id: filename, filename, loaded: true, exports };
   };
   let reactRoot;
   try {
@@ -37,14 +34,14 @@ test("every moved tooltip renders the top-layer portal", async () => {
       Object.defineProperty(global, key, { configurable: true, writable: true, value });
     }
     window.HTMLElement.prototype.showPopover = function () { this.dataset.topLayer = "shown"; };
-    stub("src/utils/undoActions/helperFuncs.ts", { cn: (...classes) => require("tailwind-merge").twMerge(require("clsx").clsx(classes)) });
-    stub("src/utils/helperFunctions/helperFunctions.ts", { formatDateToGMT: () => "5 October 2026, 12:00 GMT", convertToPlain: (text) => text });
-    stub("src/utils/generateTime.ts", { default: () => "just now" });
-    stub("src/components/Common/UserAvatar.tsx", { default: () => React.createElement("span", null, "Avatar") });
-    stub("src/hooks/MultiPages/usePersonHovercard.ts", { usePersonHovercard: () => ({ isFetching: false, isError: false, data: { kind: "user", displayName: "Ada", email: "ada@example.test" } }) });
-    stub("next/navigation", { usePathname: () => "/project", useRouter: () => ({ replace: assert.fail }) });
-    stub("src/lib/state.tsx", { useSetRecoilState: () => assert.fail });
-    stub("src/store/index.ts", {});
+    stubModule(t, "src/utils/undoActions/helperFuncs.ts", { cn: (...classes) => require("tailwind-merge").twMerge(require("clsx").clsx(classes)) });
+    stubModule(t, "src/utils/helperFunctions/helperFunctions.ts", { formatDateToGMT: () => "5 October 2026, 12:00 GMT", convertToPlain: (text) => text });
+    stubModule(t, "src/utils/generateTime.ts", { default: () => "just now" });
+    stubModule(t, "src/components/Common/UserAvatar.tsx", { default: () => React.createElement("span", null, "Avatar") });
+    stubModule(t, "src/hooks/MultiPages/usePersonHovercard.ts", { usePersonHovercard: () => ({ isFetching: false, isError: false, data: { kind: "user", displayName: "Ada", email: "ada@example.test" } }) });
+    stubModule(t, "next/navigation", { usePathname: () => "/project", useRouter: () => ({ replace: assert.fail }) });
+    stubModule(t, "src/lib/state.tsx", { useSetRecoilState: () => assert.fail });
+    stubModule(t, "src/store/index.ts", {});
     const jiti = createJiti(__filename, { interopDefault: true, fsCache: false, alias: { "@": path.join(root, "src") }, jsx: { runtime: "automatic" } });
     const load = (file) => jiti(path.join(root, file));
     const Tooltip = load("src/components/Common/Tooltip.tsx").default;
@@ -108,8 +105,6 @@ test("every moved tooltip renders the top-layer portal", async () => {
     }
   } finally {
     if (reactRoot) await React.act(async () => reactRoot.unmount());
-    for (const key of Object.keys(require.cache)) if (!cached.has(key)) delete require.cache[key];
-    for (const [key, value] of cached) require.cache[key] = value;
     for (const [key, descriptor] of globals) {
       if (descriptor) Object.defineProperty(global, key, descriptor);
       else delete global[key];
