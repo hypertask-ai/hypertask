@@ -25,6 +25,7 @@ const lanes = [
   "oxlint",
   "paid-api-cost-notes",
   "paid-api-tooling",
+  "repeat-ui-patterns",
   "skip-metadata",
   "state-machine-guards",
   "typescript",

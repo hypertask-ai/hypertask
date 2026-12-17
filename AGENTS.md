@@ -3,6 +3,7 @@
 Ship lane: protected
 
 Start with `/ship` and the [skills index](.claude/skills/INDEX.md).
+Prove app behavior with [verify-hypertask](.claude/skills/verify-hypertask/SKILL.md).
 Load each skill at its step.
 Read references before acting.
 Command paths are repo-relative.

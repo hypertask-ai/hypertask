@@ -262,49 +262,53 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
       where.visibility = true
     }
 
-    const sections = await prisma.section.findMany({
-      where,
-      select: {
-        id: true,
-        section_title: true,
-        projectId: true,
-        visibility: true,
-        deleted: true,
-        ranking: true,
-        isDone: true,
-        autoAssignUserId: true,
-        autoAssignAgentId: true
-      },
-      orderBy: {
-        ranking: 'asc'
-      }
-    })
-
-    const sectionList: SectionListItem[] = await Promise.all(
-      sections.map(async (section) => {
-        const taskCount = await prisma.task.count({
-          where: {
-            projectId: projectId,
-            section: section.section_title,
-            status: 'Normal',
+    const [sections, groupedCounts] = await Promise.all([
+      prisma.section.findMany({
+        where,
+        select: {
+          id: true,
+          section_title: true,
+          projectId: true,
+          visibility: true,
+          deleted: true,
+          ranking: true,
+          isDone: true,
+          autoAssignUserId: true,
+          autoAssignAgentId: true
+        },
+        orderBy: {
+          ranking: 'asc'
+        }
+      }),
+      prisma.task.groupBy({
+        by: ['section'],
+        where: {
+          projectId,
+          status: 'Normal',
             project: getProjectWhere(user.id, ctx.agentId, ctx.teamScope),
-          }
-        })
-
-        return {
-          id: section.id,
-          section_title: section.section_title,
-          ...({ name: section.section_title }),
-          projectId: section.projectId,
-          visibility: section.visibility,
-          deleted: section.deleted,
-          ranking: section.ranking,
-          isDone: section.isDone,
-          autoAssign: section.autoAssignAgentId ?? section.autoAssignUserId ?? null,
-          taskCount
+        },
+        _count: {
+          _all: true
         }
       })
+    ])
+
+    const countsBySection = new Map<string, number>(
+      groupedCounts.map((row) => [row.section, row._count._all] as const)
     )
+
+    const sectionList: SectionListItem[] = sections.map((section) => ({
+      id: section.id,
+      section_title: section.section_title,
+      ...({ name: section.section_title }),
+      projectId: section.projectId,
+      visibility: section.visibility,
+      deleted: section.deleted,
+      ranking: section.ranking,
+      isDone: section.isDone,
+      autoAssign: section.autoAssignAgentId ?? section.autoAssignUserId ?? null,
+      taskCount: countsBySection.get(section.section_title) ?? 0
+    }))
 
     const projected = listQuery
       ? tryApplyCollectionQuery(sectionList, listQuery, {

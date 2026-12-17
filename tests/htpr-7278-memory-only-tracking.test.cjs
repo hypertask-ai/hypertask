@@ -28,7 +28,8 @@ test("memory-only never records sessions, even for demo guests", () => {
   assert.equal(recordsSessions({ isGuest: true }, "localStorage+cookie"), true);
   assert.equal(recordsSessions({ isGuest: false }, "localStorage+cookie"), false);
   assert.equal((analytics.match(/startSessionRecording\(\)/g) ?? []).length, 2);
-  assert.equal((analytics.match(/if \(recordsSessions\(identity, [^)]+\)\) posthog\.startSessionRecording\(\)/g) ?? []).length, 2);
+  assert.equal((analytics.match(/startSessionRecordingWhenAllowed\(posthog, identity, /g) ?? []).length, 2);
+  assert.match(analytics, /if \(!recordsSessions\(identity, persistence\)\) return;/);
 });
 
 test("error capture stays on", () => {

@@ -74,13 +74,12 @@ export async function GET(request: NextRequest) {
       },
       orderBy: [{ name: "asc" }, { id: "asc" }],
     });
-    const [, skills] = await Promise.all([accessPromise, skillsPromise]);
+    const [, skills, builtInEnabled] = await Promise.all([
+      accessPromise, skillsPromise, builtInBoardSkillsEnabled(userId),
+    ]);
     const visible = [
       ...skills,
-      ...visibleBuiltInBoardSkills(
-        skills.map(skill => skill.slug),
-        await builtInBoardSkillsEnabled(userId)
-      ),
+      ...visibleBuiltInBoardSkills(skills.map(skill => skill.slug), builtInEnabled),
     ];
     return NextResponse.json({ success: true, skills: visible.map(skill => ({ ...skill, status: skill.enabled ? "enabled" : "disabled" })), total: visible.length });
   } catch (error) {

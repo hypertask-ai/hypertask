@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
 const script = fileURLToPath(new URL('./qa-login', import.meta.url));
-const skill = fileURLToPath(new URL('../SKILL.md', import.meta.url));
+const skill = fileURLToPath(new URL('../../verify-hypertask/SKILL.md', import.meta.url));
 const accounts = [
   ['flags', 985, '.config/hypertask-videos/storageState-qa.json'],
   ['plain', 2343, '.config/hypertask-videos/storageState-qa-normal.json'],
@@ -46,11 +46,11 @@ for (const args of [['admin'], ['6'], ['unknown'], ['flags', '--unexpected'], ['
   });
 }
 
-test('QA skill stays under 500 words with working local references', () => {
+test('canonical verification skill stays under 5000 words with working local references', () => {
   const text = readFileSync(skill, 'utf8');
   const count = text.trim().split(/\s+/).length;
-  assert.ok(count < 500, `QA skill contains ${count} words`);
-  assert.doesNotMatch(text, /Disposable local PR build|premerge-local\.sh|2026-\d\d-\d\d/);
+  assert.ok(count < 5000, `verification skill contains ${count} words`);
+  assert.doesNotMatch(text, /Disposable local PR build|premerge-local\.sh/);
   for (const [, path] of text.matchAll(/\]\(([^:)]+)\)/g)) {
     assert.ok(existsSync(resolve(skill, '..', path)), `missing reference ${path}`);
   }

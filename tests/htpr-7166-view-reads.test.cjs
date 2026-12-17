@@ -1,7 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const ts = require('typescript');
+const { loadModule } = require('./helpers/loadModule.cjs');
 const { fixture } = require('./helpers/htpr-7166-fixture.cjs');
 
 for (const [name, options] of Object.entries({ outsider: {}, Invited: { member: 'Invited' }, removed: {} })) {
@@ -102,11 +101,13 @@ for (const [name, options, allowed] of [
   assert.deepEqual(h.effects, allowed ? ['transaction', 'section-create', 'fanout'] : []);
 });
 test('unused identity-trusting server actions are absent from the actual module exports', () => {
-  const source = fs.readFileSync('src/app/[...boardURL]/serverActions.tsx', 'utf8');
-  const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const mod = { exports: {} };
-  new Function('require', 'module', 'exports', compiled)(() => ({}), mod, mod.exports);
-  assert.deepEqual(Object.keys(mod.exports).sort(), ['getAllSubTasks']);
+  const mod = loadModule('src/app/[...boardURL]/serverActions.tsx', {
+    '@/lib/prisma': {},
+    'next/headers': {},
+    '@/lib/auth/getSessionUser': {},
+    '@/utils/controllers/projects/getAllIncludes': {},
+  }, { cache: new Map() });
+  assert.deepEqual(Object.keys(mod).sort(), ['getAllSubTasks']);
 });
 
 for (const base of ['omitted', null]) test(`unsaved ${base} base cannot inherit private/default or cross-container draft settings`, async () => {

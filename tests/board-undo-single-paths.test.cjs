@@ -9,23 +9,17 @@ const React = require("react");
 const { JSDOM } = require("jsdom");
 const { createRoot } = require("react-dom/client");
 const hotToast = require("react-hot-toast");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const mobileContext = React.createContext(false);
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const compile = (source) => ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
-}).outputText;
-const undoModule = { exports: {} };
-new Function("require", "module", "exports", compile(read("src/components/undoToast/index.tsx")))(
-  (key) => ({
-    "@/lib/contexts/mobileContext": { MobileViewContext: mobileContext },
-    "@/lib/configs/general.config": { MOBILE_TARGET: "min-h-[44px] min-w-[44px]" },
-    "@/lib/toastIdsToDismiss": { toastIdsToDismiss: () => ({ toasts: [], undoToasts: [] }) },
-    "@/lib/constants/appShellRail": { APP_SHELL_RAIL_OFFSET: "48px" },
-  }[key] ?? require(key)), undoModule, undoModule.exports,
-);
-const undo = undoModule.exports;
+const undo = loadModule("src/components/undoToast/index.tsx", {
+  "@/lib/contexts/mobileContext": { MobileViewContext: mobileContext },
+  "@/lib/configs/general.config": { MOBILE_TARGET: "min-h-[44px] min-w-[44px]" },
+  "@/lib/toastIdsToDismiss": { toastIdsToDismiss: () => ({ toasts: [], undoToasts: [] }) },
+  "@/lib/constants/appShellRail": { APP_SHELL_RAIL_OFFSET: "48px" },
+}, { cache: new Map() });
 
 function declaration(file, name) {
   const source = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -39,7 +33,8 @@ function declaration(file, name) {
   return ts.isFunctionDeclaration(found) ? found.getText(source) : `const ${found.getText(source)};`;
 }
 function load(file, names, env) {
-  return new Function(...Object.keys(env), compile(names.map((name) => declaration(file, name)).join("\n")) + `\nreturn {${names.join(",")}};`)(...Object.values(env));
+  const source = names.map((name) => declaration(file, name)).join("\n");
+  return loadSource(`${source}\nmodule.exports = { ${names.join(", ")} };`, {}, { tsx: true, globals: env });
 }
 async function fixture(t) {
   const dom = new JSDOM("<div id='root'></div>", { url: "https://example.test" });
@@ -173,7 +168,7 @@ test(`plain Z uses registered undo and dismisses the named card`, async (t) => {
   let registeredCalls = 0; let legacyCalls = 0;
   await f.run(async () => {
     const id = f.register({ id: 1 }, "Undo task archive");
-    const handler = new Function("e", "undoData", "undoLatest", "undoHandler", compile(branch));
+    const handler = loadSource(`module.exports = (e, undoData, undoLatest, undoHandler) => {\n${branch}\n};`, {}, { tsx: true });
     handler({ keyCode: 90 }, [{ id: 1, toastId: id }], async () => { registeredCalls++; hotToast.toast.dismiss(id); }, async () => { legacyCalls++; hotToast.toast("Undo remove"); });
     await Promise.resolve();
   });

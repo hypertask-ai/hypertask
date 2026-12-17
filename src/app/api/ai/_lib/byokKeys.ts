@@ -48,7 +48,7 @@ import {
 } from "@/lib/ai/customEndpoint";
 import { autoModelEnabled } from "@/app/api/ai/_lib/autoModel";
 import {
-  getAnthropicMonthlyCreditState,
+  getAnthropicMonthlyCreditState, hypertaskGatewayFundingSourceForPlan,
   isCustomerPaidCredential,
   isPlatformAnthropicCredential,
   platformAnthropicApiKey,
@@ -612,7 +612,7 @@ export async function getTeamGatewayApiKey(lookup?: ByokLookupContext) {
   return (await getTeamGatewayFunding(lookup))?.apiKey;
 }
 
-async function internalCompAnthropicCredit(lookup?: ByokLookupContext, modelId?: string) {
+async function internalCompAnthropicCredit(lookup?: ByokLookupContext, modelId?: string, plan?: AiDefaultModelContext["plan"]) {
   const teamId = await resolveLookupTeamId(lookup);
   const enabled = await import("@/app/api/ai/_lib/internalCompAnthropicFirst")
     .then(({ internalCompAnthropicFirstEnabled }) => internalCompAnthropicFirstEnabled(teamId, lookup?.userId ?? undefined))
@@ -622,7 +622,7 @@ async function internalCompAnthropicCredit(lookup?: ByokLookupContext, modelId?:
   const hypertaskSource = funding && funding.source !== "customer" ? funding.source : undefined;
   const { route, credential, anthropicCredit } = await resolveHypertaskAnthropicCredential({
     fallbackGatewayApiKey: hypertaskSource ? funding?.apiKey : undefined,
-    gatewayFundingSource: hypertaskSource,
+    gatewayFundingSource: hypertaskGatewayFundingSourceForPlan(plan ?? await resolveLookupPlan(lookup), hypertaskSource),
     modelId, teamId, userId: lookup?.userId,
   });
   if (route !== "hypertask-anthropic" || !isPlatformAnthropicCredential(credential)) return null;
@@ -635,7 +635,7 @@ export async function resolveAutoFundingContext(
   plan: AiDefaultModelContext["plan"],
   flags?: ByokProviderFlag[] | null,
 ): Promise<{ payer: "customer" | "hypertask"; byokProviderFlags: ByokProviderFlag[] }> {
-  if (plan === "Free" || await internalCompAnthropicCredit(lookup)) return { payer: "hypertask", byokProviderFlags: [] };
+  if (plan === "Free" || await internalCompAnthropicCredit(lookup, undefined, plan)) return { payer: "hypertask", byokProviderFlags: [] };
   const resolvedFlags = await Promise.all(BYOK_PROVIDER_KEYS.filter((provider) => provider !== "custom").map(async (provider) => {
     const credential = await getByokApiKeyForProvider(provider, flags, lookup, { resolveWithoutFlag: true });
     return { provider, enabled: isCustomerPaidCredential(credential, process.env.AI_GATEWAY_API_KEY?.trim(), isOurGatewayKey) };
@@ -689,7 +689,7 @@ export async function resolveAiFundingForRequest(args: {
   const plan = await resolveLookupPlan(args.lookup);
   if (!plan) return undefined;
 
-  const internalComp = isAnthropic ? await internalCompAnthropicCredit(args.lookup, args.modelOption?.model) : null;
+  const internalComp = isAnthropic ? await internalCompAnthropicCredit(args.lookup, args.modelOption?.model, plan) : null;
   if (internalComp) return { plan, ...internalComp };
 
   const byokApiKey =
@@ -722,7 +722,7 @@ export async function resolveAiFundingForRequest(args: {
   }
 
   const teamId = await resolveLookupTeamId(args.lookup);
-  const hypertaskSource = funding?.source;
+  const hypertaskSource = hypertaskGatewayFundingSourceForPlan(plan, funding?.source);
   const resolvedAnthropic = isAnthropic
     ? await resolveHypertaskAnthropicCredential({
         fallbackGatewayApiKey: funding?.apiKey,
@@ -791,7 +791,7 @@ export async function getByokOrTeamGatewayApiKey(
 
   const plan = await resolveLookupPlan(lookup);
   if (!plan) return undefined;
-  const internalComp = provider === "claude" ? await internalCompAnthropicCredit(lookup) : null;
+  const internalComp = provider === "claude" ? await internalCompAnthropicCredit(lookup, undefined, plan) : null;
   if (internalComp) return internalComp.credential;
   const byokApiKey =
     plan === "Free"
@@ -834,7 +834,7 @@ export async function getByokOrTeamGatewayApiKey(
     const teamId = await resolveLookupTeamId(lookup);
     const resolved = await resolveHypertaskAnthropicCredential({
       fallbackGatewayApiKey: funding?.apiKey,
-      gatewayFundingSource: funding?.source,
+      gatewayFundingSource: hypertaskGatewayFundingSourceForPlan(plan, funding?.source),
       teamId,
       userId: lookup?.userId,
     });
@@ -969,7 +969,7 @@ export async function getAiDefaultModelContext(lookup: ByokLookupContext, haiku5
   const enabled = haikuDefaultEnabled || (haiku55Enabled ?? (await haiku55ModelEnabled?.(lookup.userId) ?? false));
   const storePlanId = plan ?? (enabled ? await storePlanIdForProject(lookup.projectId, normalizeTeamId(lookup.trustedTeamId ?? lookup.teamId)) : "Free");
   let byok: { provider: "claude" | "gateway" | "openrouter"; credential: string } | undefined;
-  if (enabled && storePlanId && storePlanId !== "Free" && !(await internalCompAnthropicCredit(lookup))) {
+  if (enabled && storePlanId && storePlanId !== "Free" && !(await internalCompAnthropicCredit(lookup, undefined, storePlanId))) {
     for (const provider of ["claude", "gateway", "openrouter"] as const) {
       const credential = await getByokApiKeyForProvider(provider, undefined, lookup, { resolveWithoutFlag: true });
       if (credential) {

@@ -32,8 +32,10 @@ async function run(operation, requestedMode = 'OFF', options = {}) {
     currentVersion = 4;
     currentContent = { html: '<p>fresh</p>' };
   }
+  class PageArchivedError extends Error {}
   const service = {
     PageConflictError,
+    PageArchivedError,
     createPage: async (args) => { record('create', args); return page; },
     listPages: async (args) => { record('list', args); return [page]; },
     searchPages: async (args) => { record('search', args); return [{ ...page, contentText: 'x'.repeat(220) }]; },
@@ -319,25 +321,10 @@ const baseline = {
         }
       ],
       [
-        "title",
-        {
-          "where": {
-            "id": 60
-          },
-          "data": {
-            "title": "New"
-          },
-          "select": {
-            "publicId": true,
-            "id": true,
-            "version": true
-          }
-        }
-      ],
-      [
         "update",
         {
           "id": 60,
+          "title": "New",
           "content": "<p>new</p>",
           "contentType": "html",
           "mode": "replace",
@@ -495,7 +482,7 @@ if (require.main === module) {
       assert.equal(conflict.status, 409);
       assert.equal(conflict.text, '{"error":"version_conflict","current_version":4,"current_html":"<p>fresh</p>"}');
       assert.deepEqual(conflict.headers, headers);
-      assert.deepEqual(conflict.calls.map(([name]) => name), ['json', 'get', 'title', 'update']);
+      assert.deepEqual(conflict.calls.map(([name]) => name), ['json', 'get', 'update']);
       error(await run('restore', mode, { versionMissing: true }), 404, 'Version not found');
     }
   });

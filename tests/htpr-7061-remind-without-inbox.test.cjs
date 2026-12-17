@@ -59,7 +59,9 @@ function fixture({ access = true, muted = false, existing = false } = {}) {
           projectId: 15,
           status: { not: "Deleted" },
           project: projectWhere,
-          notifications: { none: { userId: 7 } },
+          notifications: {
+            none: { userId: 7, agentId: null, status: { not: "Deleted" } },
+          },
         });
         assert.deepEqual(select, { id: true });
         return access && !muted && rows.length === 0 ? { id: 99 } : null;

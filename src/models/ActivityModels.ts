@@ -1,12 +1,12 @@
 import { Status } from "@prisma/client";
-import { IAgent, IEstimate, IPriority, IUser } from "./model";
+import { IAgent, IEstimate, IPriority, IUser, IUserActor } from "./model";
 
 export interface ITaskMoveActivity {
   type: "TaskMove";
   data: {
     fromUserId: number;
     fromUserDisplayName: string;
-    fromUser?: IUser;
+    fromUser?: IUserActor;
     fromAgent?: IAgent | null;
     toSection?: {
       sectionId: number | null;
@@ -30,7 +30,7 @@ export interface ITaskUpdateDescriptionActivity {
   data: {
     fromUserId: number;
     fromUserDisplayName: string;
-    fromUser?: IUser;
+    fromUser?: IUserActor;
     fromAgent?: {
       id: string;
       userId: number;
