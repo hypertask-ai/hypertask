@@ -5,6 +5,8 @@ const React = require("react");
 const { JSDOM } = require("jsdom");
 const { QueryClient, QueryClientProvider, useQuery, notifyManager, defaultScheduler } = require("@tanstack/react-query");
 
+const { stubModule, reloadModule } = require("./helpers/loadModule.cjs");
+
 const root = path.resolve(__dirname, "..");
 
 for (const scenario of [
@@ -29,12 +31,7 @@ for (const scenario of [
     dom.window.HTMLElement.prototype.attachEvent = () => {};
     dom.window.HTMLElement.prototype.detachEvent = () => {};
     dom.window.HTMLElement.prototype.scrollIntoView = () => {};
-    const stubs = [];
-    const stub = (filename, exports) => {
-      stubs.push([filename, require.cache[filename]]);
-      require.cache[filename] = { id: filename, filename, loaded: true, exports };
-    };
-    const source = (file, exports) => stub(path.join(root, file), exports);
+    const source = (file, exports) => stubModule(t, file, exports);
     const projects = [{ id: 7, title: "Visible" }, { id: 9, title: "Other" }];
     let resolveBoards;
     let rejectBoards;
@@ -66,17 +63,15 @@ for (const scenario of [
         const task = { taskId: 1, projectId: 7, uniqueIndex: 1, taskTitle: body.searchQuery };
         return { status: 200, data: { processedData: { All: [task], Visible: [task] }, tabs: ["All", "Visible"] } };
       };
-      stub(require.resolve("axios"), { default: { post }, post });
+      stubModule(t, "axios", { default: { post }, post });
       source("src/lib/httpClient.ts", { postJsonWithResponse: post });
-      stub(require.resolve("next/navigation"), { useRouter: () => ({ replace(url) { if (scenario.modern) navigate(new URL(url, dom.window.location.href).searchParams.get("searchTerm") ?? ""); }, push() {}, back() {} }) });
+      stubModule(t, "next/navigation", { useRouter: () => ({ replace(url) { if (scenario.modern) navigate(new URL(url, dom.window.location.href).searchParams.get("searchTerm") ?? ""); }, push() {}, back() {} }) });
       const toast = { error: (message) => errors.push(message) };
-      stub(require.resolve("react-hot-toast"), { default: toast, ...toast });
+      stubModule(t, "react-hot-toast", { default: toast, ...toast });
       const hookPath = path.join(root, "src/hooks/Search/useSearch.ts");
-      stubs.push([hookPath, require.cache[hookPath]]);
-      delete require.cache[hookPath];
+      reloadModule("src/hooks/Search/useSearch.ts");
       const inputPath = path.join(root, "src/app/search/SearchChipsInput.tsx");
-      stubs.push([inputPath, require.cache[inputPath]]);
-      delete require.cache[inputPath];
+      reloadModule("src/app/search/SearchChipsInput.tsx");
       const jiti = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true, fsCache: false, jsx: { runtime: "automatic" } });
       const { useSearch } = jiti(hookPath);
       const SearchChipsInput = jiti(inputPath).default;
@@ -118,10 +113,6 @@ for (const scenario of [
     } finally {
       if (reactRoot) await React.act(async () => reactRoot.unmount());
       client.clear();
-      for (const [filename, prior] of stubs.reverse()) {
-        if (prior === undefined) delete require.cache[filename];
-        else require.cache[filename] = prior;
-      }
       for (const [key, descriptor] of previous) {
         if (descriptor) Object.defineProperty(global, key, descriptor);
         else delete global[key];

@@ -5,20 +5,11 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const test = require("node:test");
 const { createJiti } = require("jiti");
 
+const { stubModule } = require("./helpers/loadModule.cjs");
+
 const root = path.resolve(__dirname, "..");
-const stubs = new Map();
 
-function stubModule(filename, exports) {
-  stubs.set(filename, require.cache[filename]);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-}
-
-test("billing shows the active BYOK plan when an older row comes first", () => {
+test("billing shows the active BYOK plan when an older row comes first", (t) => {
   const byokPriceId = "price_test_byok";
   const previousByokPriceId =
     process.env.NEXT_PUBLIC_STRIPE_MONTHLY_PRICE_ID_BYOK;
@@ -49,18 +40,19 @@ test("billing shows the active BYOK plan when an older row comes first", () => {
     totalSeats: 1,
   };
 
-  stubModule(path.join(root, "src/components/Modals/OptionPicker/index.tsx"), { default: () => null });
-  stubModule(path.join(root, "src/hooks/useFlag.tsx"), { useFlag: () => false });
-  stubModule(path.join(root, "src/lib/state.tsx"), { useRecoilValue: () => null });
-  stubModule(path.join(root, "src/store/index.ts"), { currentUserAtom: {} });
-  stubModule(require.resolve("next/navigation"), {
+  stubModule(t, "src/components/Modals/OptionPicker/index.tsx", { default: () => null });
+  stubModule(t, "src/hooks/useFlag.tsx", { useFlag: () => false });
+  stubModule(t, "src/lib/state.tsx", { useRecoilValue: () => null });
+  stubModule(t, "src/store/index.ts", { currentUserAtom: {} });
+  stubModule(t, "next/navigation", {
     useRouter: () => ({ push: () => {}, refresh: () => {} }),
   });
-  stubModule(path.join(root, "src/components/Modals/Settings/SettingsCard.tsx"), {
+  stubModule(t, "src/components/Modals/Settings/SettingsCard.tsx", {
     default: ({ children }) => React.createElement("div", null, children),
   });
   stubModule(
-    path.join(root, "src/components/Modals/Settings/SettingsBillingRow.tsx"),
+    t,
+    "src/components/Modals/Settings/SettingsBillingRow.tsx",
     {
       BillingActionRow: ({ action, label }) =>
         React.createElement("div", null, label, action),
@@ -75,13 +67,15 @@ test("billing shows the active BYOK plan when an older row comes first", () => {
     },
   );
   stubModule(
-    path.join(root, "src/components/Modals/Settings/SettingsSectionShell.tsx"),
+    t,
+    "src/components/Modals/Settings/SettingsSectionShell.tsx",
     {
       default: ({ children }) => React.createElement("section", null, children),
     },
   );
   stubModule(
-    path.join(root, "src/components/Modals/Settings/useSettingsTeam.ts"),
+    t,
+    "src/components/Modals/Settings/useSettingsTeam.ts",
     {
       useSettingsTeam: () => ({
         billing: deriveTeamBilling(team),
@@ -110,10 +104,6 @@ test("billing shows the active BYOK plan when an older row comes first", () => {
       /<span>Billing cycle<\/span><span>month<\/span>/,
     );
   } finally {
-    for (const [filename, previous] of stubs) {
-      if (previous === undefined) delete require.cache[filename];
-      else require.cache[filename] = previous;
-    }
     if (previousReact === undefined) delete global.React;
     else global.React = previousReact;
     if (previousByokPriceId === undefined) {

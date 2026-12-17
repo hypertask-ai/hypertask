@@ -6,32 +6,37 @@ const { JSDOM } = require("jsdom");
 const { createJiti } = require("jiti");
 const { addYears, format } = require("date-fns");
 
+const { stubModule } = require("./helpers/loadModule.cjs");
+
 const root = path.resolve(__dirname, "..");
 const TEAM_ID = "11111111-1111-4111-8111-111111111111";
 
-function stub(filename, exports) {
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+let owner = true;
+
+function loadAdmin(t) {
+  stubModule(t, "src/lib/flags.ts", {
+    FEATURE_FLAG_OWNER_USER_ID: 6,
+    isFeatureFlagOwner: async () => owner,
+  });
+  stubModule(t, "next/headers", { headers: async () => new Headers() });
+  stubModule(t, "next/navigation", { notFound: () => { throw new Error("NOT_FOUND"); } });
+  const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true, fsCache: false, jsx: { runtime: "automatic" } });
+  return {
+    Page: jiti(path.join(root, "src/app/admin/comp/page.tsx")).default,
+    Admin: jiti(path.join(root, "src/app/admin/comp/TeamCompAdmin.tsx")).default,
+  };
 }
 
-let owner = true;
-stub(path.join(root, "src/lib/flags.ts"), {
-  FEATURE_FLAG_OWNER_USER_ID: 6,
-  isFeatureFlagOwner: async () => owner,
-});
-stub(require.resolve("next/headers"), { headers: async () => new Headers() });
-stub(require.resolve("next/navigation"), { notFound: () => { throw new Error("NOT_FOUND"); } });
-const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true, fsCache: false, jsx: { runtime: "automatic" } });
-const Page = jiti(path.join(root, "src/app/admin/comp/page.tsx")).default;
-const Admin = jiti(path.join(root, "src/app/admin/comp/TeamCompAdmin.tsx")).default;
-
-test("server page requires owner identity", async () => {
+test("server page requires owner identity", async (t) => {
+  const { Page, Admin } = loadAdmin(t);
   owner = false;
   await assert.rejects(Page(), /NOT_FOUND/);
   owner = true;
   assert.equal((await Page()).type, Admin);
 });
 
-test("admin finds teams by name or ID, shows state, defaults expiry one year ahead, sets and clears", async () => {
+test("admin finds teams by name or ID, shows state, defaults expiry one year ahead, sets and clears", async (t) => {
+  const { Admin } = loadAdmin(t);
   const dom = new JSDOM('<div id="root"></div>', { url: "https://app.hypertask.ai/admin/comp" });
   const names = ["window", "document", "HTMLElement", "navigator", "IS_REACT_ACT_ENVIRONMENT", "fetch"];
   const previous = names.map((name) => [name, Object.getOwnPropertyDescriptor(global, name)]);

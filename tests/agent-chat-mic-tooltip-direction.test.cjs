@@ -6,63 +6,47 @@ const { act } = React;
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 
-const root = path.resolve(__dirname, "..");
-const jiti = require("jiti")(__filename, {
-  interopDefault: true,
-  jsx: true,
-  alias: { "@": path.join(root, "src") },
-});
+const { stubModule } = require("./helpers/loadModule.cjs");
 
-const originalCache = new Map(Object.entries(require.cache));
-const stubModule = (filename, exports) => {
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-};
-const stubSourceModule = (relativePath, exports) =>
-  stubModule(path.join(root, relativePath), exports);
+const root = path.resolve(__dirname, "..");
 
 const tooltipProps = [];
-stubSourceModule("src/components/Common/Tooltip.tsx", {
-  default: (props) => {
-    tooltipProps.push(props);
-    return null;
-  },
-});
-stubSourceModule("src/lib/contexts/deviceContext.tsx", {
-  useDeviceContext: () => false,
-});
-stubSourceModule("src/lib/state.tsx", {
-  useRecoilValue: () => null,
-});
-stubSourceModule("src/store/index.ts", {
-  currentProjectAtom: {},
-});
-stubSourceModule("src/utils/undoActions/helperFuncs.ts", {
-  cn: (...args) => args.filter(Boolean).join(" "),
-});
-stubModule(require.resolve("react-hot-toast"), {
-  default: { error: () => {} },
-});
 
-const { MobileViewContext } = jiti(
-  path.join(root, "src/lib/contexts/mobileContext.tsx"),
-);
-const { AudioButton: RealAudioButton } = jiti(
-  path.join(root, "src/components/RTE/Components/AudioButton.tsx"),
-);
-
-for (const filename of Object.keys(require.cache)) {
-  if (!originalCache.has(filename)) delete require.cache[filename];
-}
-for (const [filename, cachedModule] of originalCache) {
-  require.cache[filename] = cachedModule;
+function loadAudioButton(t) {
+  stubModule(t, "src/components/Common/Tooltip.tsx", {
+    default: (props) => {
+      tooltipProps.push(props);
+      return null;
+    },
+  });
+  stubModule(t, "src/lib/contexts/deviceContext.tsx", {
+    useDeviceContext: () => false,
+  });
+  stubModule(t, "src/lib/state.tsx", {
+    useRecoilValue: () => null,
+  });
+  stubModule(t, "src/store/index.ts", {
+    currentProjectAtom: {},
+  });
+  stubModule(t, "src/utils/undoActions/helperFuncs.ts", {
+    cn: (...args) => args.filter(Boolean).join(" "),
+  });
+  stubModule(t, "react-hot-toast", {
+    default: { error: () => {} },
+  });
+  const jiti = require("jiti")(__filename, {
+    interopDefault: true,
+    jsx: true,
+    alias: { "@": path.join(root, "src") },
+  });
+  return {
+    MobileViewContext: jiti(path.join(root, "src/lib/contexts/mobileContext.tsx")).MobileViewContext,
+    RealAudioButton: jiti(path.join(root, "src/components/RTE/Components/AudioButton.tsx")).AudioButton,
+  };
 }
 
-const renderMic = (id) => {
+const renderMic = (t, id) => {
+  const { MobileViewContext, RealAudioButton } = loadAudioButton(t);
   const dom = new JSDOM(
     "<!doctype html><html><body><div id='root'></div></body></html>",
     { url: "https://app.hypertask.ai/" },
@@ -127,10 +111,10 @@ const renderMic = (id) => {
   return bottoms;
 };
 
-test("agent chat mic tooltips open upward", () => {
-  assert.deepEqual(renderMic("agent-chat-audio-button"), [45, 80]);
+test("agent chat mic tooltips open upward", (t) => {
+  assert.deepEqual(renderMic(t, "agent-chat-audio-button"), [45, 80]);
 });
 
-test("other mics keep their downward tooltips", () => {
-  assert.deepEqual(renderMic("create-comment-audio-button"), [-45, -80]);
+test("other mics keep their downward tooltips", (t) => {
+  assert.deepEqual(renderMic(t, "create-comment-audio-button"), [-45, -80]);
 });

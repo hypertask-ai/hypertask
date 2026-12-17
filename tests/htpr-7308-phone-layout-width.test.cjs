@@ -6,6 +6,8 @@ const { JSDOM } = require("jsdom");
 const { createRoot } = require("react-dom/client");
 const { createJiti } = require("jiti");
 
+const { stubModule } = require("./helpers/loadModule.cjs");
+
 const root = path.resolve(__dirname, "..");
 const jiti = createJiti(__filename, {
   alias: { "@": path.join(root, "src") },
@@ -50,27 +52,20 @@ async function withPhoneBrowser({ visibleWidth, layoutWidth }, run) {
 }
 
 const flagState = { loaded: true, on: true };
-const useFlagFile = path.join(root, "src/hooks/useFlag.tsx");
-function loadModules() {
-  const previous = require.cache[useFlagFile];
-  require.cache[useFlagFile] = {
-    id: useFlagFile, filename: useFlagFile, loaded: true,
-    exports: { useFlag: () => flagState.loaded && flagState.on, useFlagLoaded: () => flagState.loaded },
+function loadModules(t) {
+  stubModule(t, "src/hooks/useFlag.tsx", {
+    useFlag: () => flagState.loaded && flagState.on,
+    useFlagLoaded: () => flagState.loaded,
+  });
+  return {
+    ...jiti(path.join(root, "src/lib/contexts/mobileContext.tsx")),
+    FlagBridge: jiti(path.join(root, "src/lib/contexts/MobileViewFlagBridge.tsx")).default,
   };
-  try {
-    return {
-      ...jiti(path.join(root, "src/lib/contexts/mobileContext.tsx")),
-      FlagBridge: jiti(path.join(root, "src/lib/contexts/MobileViewFlagBridge.tsx")).default,
-    };
-  } finally {
-    if (previous) require.cache[useFlagFile] = previous;
-    else delete require.cache[useFlagFile];
-  }
 }
 
-async function renderLayout(screen, { flagLoaded = true, initialIsMobile = false } = {}, afterRender) {
+async function renderLayout(t, screen, { flagLoaded = true, initialIsMobile = false } = {}, afterRender) {
   Object.assign(flagState, { loaded: flagLoaded });
-  const { default: MobileViewProvider, MobileViewContext, FlagBridge } = loadModules();
+  const { default: MobileViewProvider, MobileViewContext, FlagBridge } = loadModules(t);
   const seen = [];
   function Layout() {
     const isPhone = React.useContext(MobileViewContext);
@@ -91,31 +86,31 @@ async function renderLayout(screen, { flagLoaded = true, initialIsMobile = false
   return { text, seen };
 }
 
-test("a phone page zoomed out to 780px still gets the phone layout, so no desktop chat sidebar opens", async () => {
-  const { text } = await renderLayout({ visibleWidth: 780, layoutWidth: 390 });
+test("a phone page zoomed out to 780px still gets the phone layout, so no desktop chat sidebar opens", async (t) => {
+  const { text } = await renderLayout(t, { visibleWidth: 780, layoutWidth: 390 });
   assert.equal(text, "phone");
 });
 
-test("while flags are still loading, a zoomed-out phone never flips to the desktop layout", async () => {
-  const { seen } = await renderLayout({ visibleWidth: 780, layoutWidth: 390 }, { flagLoaded: false });
+test("while flags are still loading, a zoomed-out phone never flips to the desktop layout", async (t) => {
+  const { seen } = await renderLayout(t, { visibleWidth: 780, layoutWidth: 390 }, { flagLoaded: false });
   const firstPhoneRender = seen.indexOf(true);
   assert.notEqual(firstPhoneRender, -1);
   assert.deepEqual(seen.slice(firstPhoneRender).filter((isPhone) => !isPhone), []);
 });
 
-test("still allowed: a 1440px desktop keeps the desktop layout", async () => {
-  const { text } = await renderLayout({ visibleWidth: 1440, layoutWidth: 1440 }, { initialIsMobile: true });
+test("still allowed: a 1440px desktop keeps the desktop layout", async (t) => {
+  const { text } = await renderLayout(t, { visibleWidth: 1440, layoutWidth: 1440 }, { initialIsMobile: true });
   assert.equal(text, "desktop");
 });
 
-test("still allowed: a plain 390px phone keeps the phone layout", async () => {
-  const { text } = await renderLayout({ visibleWidth: 390, layoutWidth: 390 });
+test("still allowed: a plain 390px phone keeps the phone layout", async (t) => {
+  const { text } = await renderLayout(t, { visibleWidth: 390, layoutWidth: 390 });
   assert.equal(text, "phone");
 });
 
-test("narrowing a desktop window below 768px switches to the phone layout and back", async () => {
+test("narrowing a desktop window below 768px switches to the phone layout and back", async (t) => {
   const states = [];
-  await renderLayout({ visibleWidth: 1440, layoutWidth: 1440 }, {}, async (resize) => {
+  await renderLayout(t, { visibleWidth: 1440, layoutWidth: 1440 }, {}, async (resize) => {
     states.push(document.getElementById("root").textContent);
     await resize({ visibleWidth: 700, layoutWidth: 700 });
     states.push(document.getElementById("root").textContent);
