@@ -104,7 +104,6 @@ export async function GET(request: NextRequest) {
       ],
     },
     orderBy: { createdAt: "desc" },
-    relationLoadStrategy: "join",
     select: {
       id: true,
       displayName: true,
@@ -185,7 +184,6 @@ export async function GET(request: NextRequest) {
         },
         orderBy: { createdAt: "desc" },
         distinct: ["agent_id"],
-        relationLoadStrategy: "join",
       }),
     ]);
 

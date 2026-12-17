@@ -10,17 +10,40 @@ const MCP_CLIENT_EVAL_REPORT_URL =
   process.env.MCP_CLIENT_EVAL_REPORT_URL ||
   "https://raw.githubusercontent.com/hypertask-ai/hypertask/eval-reports/latest.json";
 
-async function loadPublishedReport(): Promise<McpClientEvalReport> {
+const REPORT_CACHE_TTL_MS = 300_000;
+
+let reportCache: { report: McpClientEvalReport; expiresAt: number } | null = null;
+let reportInFlight: Promise<McpClientEvalReport> | null = null;
+
+async function fetchPublishedReport(): Promise<McpClientEvalReport> {
   try {
     const response = await fetch(MCP_CLIENT_EVAL_REPORT_URL, {
       cache: "no-store",
     });
     if (response.ok) {
-      return (await response.json()) as McpClientEvalReport;
+      const report = (await response.json()) as McpClientEvalReport;
+      reportCache = { report, expiresAt: Date.now() + REPORT_CACHE_TTL_MS };
+      return report;
     }
   } catch {
   }
   return latest as McpClientEvalReport;
+}
+
+async function loadPublishedReport(): Promise<McpClientEvalReport> {
+  if (reportCache && reportCache.expiresAt > Date.now()) {
+    return reportCache.report;
+  }
+  if (reportInFlight) {
+    return reportInFlight;
+  }
+  const promise = fetchPublishedReport().finally(() => {
+    if (reportInFlight === promise) {
+      reportInFlight = null;
+    }
+  });
+  reportInFlight = promise;
+  return promise;
 }
 
 export async function GET(request: NextRequest) {

@@ -63,7 +63,7 @@ export async function GET(request: NextRequest) {
         return { found: false, messages: [], readableContextIds: new Set<string>() };
       }
 
-      const subscription = await tx.agentWebhookSubscription.findUnique({
+      const subscription = unanswered ? null : await tx.agentWebhookSubscription.findUnique({
         where: { agentId: agentId },
         select: { active: true, events: true },
       });
@@ -114,7 +114,7 @@ export async function GET(request: NextRequest) {
         JOIN delivered ON delivered."id" = pending."id"
         ORDER BY pending."createdAt" ASC, pending."id" ASC
       `;
-      const readableContextIds = await readableAgentChatContextIds(tx, { userId: agent.userId, agentId, teamScope: ctx.teamScope }, messages);
+      const readableContextIds = messages.length > 0 ? await readableAgentChatContextIds(tx, { userId: agent.userId, agentId, teamScope: ctx.teamScope }, messages) : new Set<string>();
       return { found: true, messages, readableContextIds };
     }, { maxWait: 5000, ...(ctx.teamScope != null ? { isolationLevel: Prisma.TransactionIsolationLevel.Serializable } : {}) });
     let result: Awaited<ReturnType<typeof loadPending>>;
