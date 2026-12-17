@@ -4,28 +4,23 @@ const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const test = require("node:test");
 const jitiModule = require("jiti");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const modulePath = (relativePath) => path.join(root, relativePath);
 
-test("Settings renders announcement controls and posts", () => {
+test("Settings renders announcement controls and posts", (t) => {
   const previousReact = global.React;
-  const stubs = new Map();
   let announcementToggle;
   let toggleMuteCalls = 0;
-  const stubModule = (relativePath, exports) => {
-    const filename = modulePath(relativePath);
-    stubs.set(filename, require.cache[filename]);
-    require.cache[filename] = { id: filename, filename, loaded: true, exports };
-  };
 
   try {
     global.React = React;
-    stubModule("src/lib/state.tsx", {
+    stubModule(t, "src/lib/state.tsx", {
       useRecoilValue: () => ({ id: 6 }),
     });
-    stubModule("src/store/index.ts", { currentUserAtom: {} });
-    stubModule("src/hooks/General/useGetUserPreferences.tsx", {
+    stubModule(t, "src/store/index.ts", { currentUserAtom: {} });
+    stubModule(t, "src/hooks/General/useGetUserPreferences.tsx", {
       useAnnouncementMute: () => ({
         muted: false,
         toggleMute: () => {
@@ -33,17 +28,17 @@ test("Settings renders announcement controls and posts", () => {
         },
       }),
     });
-    stubModule("src/hooks/MultiPages/Sidebar/useGetAnnouncements.ts", {
+    stubModule(t, "src/hooks/MultiPages/Sidebar/useGetAnnouncements.ts", {
       useGetAnnouncements: () => ({ data: [{ id: 1, readAt: null }] }),
     });
-    stubModule("src/components/sidebars/Announcements/index.tsx", {
+    stubModule(t, "src/components/sidebars/Announcements/index.tsx", {
       AnnouncementPosts: ({ allPosts }) =>
         React.createElement("div", { "data-announcement-count": allPosts.length }),
     });
-    stubModule("src/components/Modals/Settings/SettingsCard.tsx", {
+    stubModule(t, "src/components/Modals/Settings/SettingsCard.tsx", {
       default: ({ children }) => React.createElement("div", null, children),
     });
-    stubModule("src/components/Modals/Settings/SettingsSectionShell.tsx", {
+    stubModule(t, "src/components/Modals/Settings/SettingsSectionShell.tsx", {
       default: ({ children, title }) =>
         React.createElement(
           "section",
@@ -52,7 +47,7 @@ test("Settings renders announcement controls and posts", () => {
           children,
         ),
     });
-    stubModule("src/components/Modals/Settings/SettingsToggle.tsx", {
+    stubModule(t, "src/components/Modals/Settings/SettingsToggle.tsx", {
       default: ({ checked, label, onChange }) => {
         announcementToggle = onChange;
         return React.createElement("input", {
@@ -87,36 +82,26 @@ test("Settings renders announcement controls and posts", () => {
     announcementToggle();
     assert.equal(toggleMuteCalls, 1);
   } finally {
-    for (const [filename, previous] of stubs) {
-      if (previous === undefined) delete require.cache[filename];
-      else require.cache[filename] = previous;
-    }
     if (previousReact === undefined) delete global.React;
     else global.React = previousReact;
   }
 });
 
-test("the mobile top bar renders no announcements action", () => {
+test("the mobile top bar renders no announcements action", (t) => {
   const previousReact = global.React;
-  const stubs = new Map();
-  const stubModule = (relativePath, exports) => {
-    const filename = modulePath(relativePath);
-    stubs.set(filename, require.cache[filename]);
-    require.cache[filename] = { id: filename, filename, loaded: true, exports };
-  };
 
   try {
     global.React = React;
-    stubModule("src/lib/state.tsx", { useSetRecoilState: () => () => {} });
-    stubModule("src/store/index.ts", { calendarBoardsSidebarOpenAtom: {} });
-    stubModule("src/hooks/RecoilRoot/useHypertasksRecoilStates.ts", {
+    stubModule(t, "src/lib/state.tsx", { useSetRecoilState: () => () => {} });
+    stubModule(t, "src/store/index.ts", { calendarBoardsSidebarOpenAtom: {} });
+    stubModule(t, "src/hooks/RecoilRoot/useHypertasksRecoilStates.ts", {
       default: () => ({ toggleShowCommands: () => {} }),
     });
-    stubModule("src/components/Modals/Settings/settingsNavigation.ts", {
+    stubModule(t, "src/components/Modals/Settings/settingsNavigation.ts", {
       useSettingsNavigation: () => ({ openSettings: () => {} }),
     });
-    stubModule("src/lib/configs/general.config.ts", { MOBILE_TARGET: "target" });
-    stubModule("src/components/Common/UserAvatar.tsx", {
+    stubModule(t, "src/lib/configs/general.config.ts", { MOBILE_TARGET: "target" });
+    stubModule(t, "src/components/Common/UserAvatar.tsx", {
       default: ({ alt }) => React.createElement("span", { "aria-label": alt }),
     });
 
@@ -150,10 +135,6 @@ test("the mobile top bar renders no announcements action", () => {
     assert.match(html, /aria-label="Switch account"/);
     assert.doesNotMatch(html, /aria-label="Latest updates"/);
   } finally {
-    for (const [filename, previous] of stubs) {
-      if (previous === undefined) delete require.cache[filename];
-      else require.cache[filename] = previous;
-    }
     if (previousReact === undefined) delete global.React;
     else global.React = previousReact;
   }

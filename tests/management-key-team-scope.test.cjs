@@ -1,34 +1,24 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
-const prismaPath = path.join(root, "src/lib/prisma.ts");
-const originalPrisma = require.cache[prismaPath];
-require.cache[prismaPath] = {
-  id: prismaPath,
-  filename: prismaPath,
-  loaded: true,
-  exports: { default: {} },
+const loadScope = (t) => {
+  stubModule(t, "src/lib/prisma.ts", { default: {} });
+  const jiti = require("jiti")(
+    path.join(root, "tests/management-key-team-scope.test.cjs"),
+    {
+      alias: { "@": path.join(root, "src") },
+      cache: false,
+      interopDefault: true,
+    },
+  );
+  return jiti(path.join(root, "src/lib/mcp/managementKeyTeamScope.ts"));
 };
 
-const jiti = require("jiti")(
-  path.join(root, "tests/management-key-team-scope.test.cjs"),
-  {
-    alias: { "@": path.join(root, "src") },
-    cache: false,
-    interopDefault: true,
-  },
-);
-const { agentWithinTeamWhere, getManagementKeyTeam, listManagementKeyTeams } =
-  jiti(path.join(root, "src/lib/mcp/managementKeyTeamScope.ts"));
-
-test.after(() => {
-  if (originalPrisma) require.cache[prismaPath] = originalPrisma;
-  else delete require.cache[prismaPath];
-});
-
-test("team choices include owned and accepted member teams", async () => {
+test("team choices include owned and accepted member teams", async (t) => {
+  const { listManagementKeyTeams } = loadScope(t);
   let query;
   const database = {
     team: {
@@ -60,7 +50,8 @@ test("team choices include owned and accepted member teams", async () => {
   ]);
 });
 
-test("team lookup binds the exact accepted membership", async () => {
+test("team lookup binds the exact accepted membership", async (t) => {
+  const { getManagementKeyTeam } = loadScope(t);
   let query;
   const database = {
     team: {
@@ -97,7 +88,8 @@ test("team lookup binds the exact accepted membership", async () => {
   });
 });
 
-test("owner bindings change after an ownership transfer generation advances", async () => {
+test("owner bindings change after an ownership transfer generation advances", async (t) => {
+  const { getManagementKeyTeam } = loadScope(t);
   let generation = 0;
   const database = {
     team: {
@@ -120,7 +112,8 @@ test("owner bindings change after an ownership transfer generation advances", as
   assert.notEqual(original.accessBinding, returned.accessBinding);
 });
 
-test("member bindings change after a membership grant generation advances", async () => {
+test("member bindings change after a membership grant generation advances", async (t) => {
+  const { getManagementKeyTeam } = loadScope(t);
   let generation = 0;
   const database = {
     team: {
@@ -145,7 +138,8 @@ test("member bindings change after a membership grant generation advances", asyn
   assert.notEqual(original.accessBinding, returned.accessBinding);
 });
 
-test("agent scope excludes empty, teamless, and mixed-team agents", () => {
+test("agent scope excludes empty, teamless, and mixed-team agents", (t) => {
+  const { agentWithinTeamWhere } = loadScope(t);
   assert.deepEqual(agentWithinTeamWhere("team-a"), {
     members: {
       some: { project: { teamId: "team-a" } },
