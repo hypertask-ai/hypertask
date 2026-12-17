@@ -14,6 +14,7 @@ export type InboxActorActivityRow = {
   fromAgentId: string | null;
   fromUserId: number | null;
   createdAt: Date;
+  hasDirectReply?: boolean;
 };
 
 export type InboxActorProfile = {

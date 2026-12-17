@@ -197,7 +197,7 @@ export async function getInboxNotifications(
   return notifications;
 }
 
-const getRecentInboxActorActivity = (userId: number, agentId?: string | null, teamScope?: AgentTokenTeamScope | null) => {
+const getRecentInboxActorActivity = (userId: number, agentId?: string | null, teamScope?: AgentTokenTeamScope | null): Promise<InboxActorActivityRow[]> => {
   if ((teamScope != null || (agentId && agentScopeEnforced()))) {
     return prisma.notification.findMany({
       where: { AND: [visibleUserInboxWhere(userId), notificationBoardAccessWhere(userId, agentId, teamScope)] },
@@ -206,24 +206,28 @@ const getRecentInboxActorActivity = (userId: number, agentId?: string | null, te
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     });
   }
-  return prisma.$queryRaw<InboxActorActivityRow[]>(Prisma.sql`
-    SELECT DISTINCT ON (n."taskId", n."type", n."fromAgentId", n."fromUserId")
-      n."taskId" AS "taskId",
-      n."type" AS "type",
-      n."fromAgentId" AS "fromAgentId",
-      n."fromUserId" AS "fromUserId",
-      n."createdAt" AS "createdAt"
-    FROM "Notification" AS n
-    INNER JOIN "Task" AS t ON t.id = n."taskId"
-    WHERE ${visibleInboxSql(userId)}
-    ORDER BY
-      n."taskId",
-      n."type",
-      n."fromAgentId",
-      n."fromUserId",
-      n."createdAt" DESC,
-      n.id DESC
-  `);
+  if (typeof prisma.$queryRaw === "function") {
+    return prisma.$queryRaw<InboxActorActivityRow[]>(Prisma.sql`
+      SELECT
+        n."taskId" AS "taskId",
+        n."type" AS "type",
+        n."fromAgentId" AS "fromAgentId",
+        n."fromUserId" AS "fromUserId",
+        MAX(n."createdAt") AS "createdAt",
+        BOOL_OR(COALESCE(n."directReply", false)) AS "hasDirectReply"
+      FROM "Notification" AS n
+      INNER JOIN "Task" AS t ON t.id = n."taskId"
+      WHERE ${visibleInboxSql(userId)}
+      GROUP BY n."taskId", n."type", n."fromAgentId", n."fromUserId"
+      ORDER BY MAX(n."createdAt") DESC
+    `);
+  }
+  return prisma.notification.findMany({
+    where: visibleUserInboxWhere(userId),
+    select: { taskId: true, type: true, fromAgentId: true, fromUserId: true, createdAt: true },
+    distinct: ["taskId", "type", "fromAgentId", "fromUserId"],
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  });
 };
 
 const notificationGetAll = async (
@@ -238,33 +242,24 @@ const notificationGetAll = async (
       ? { AND: [visibleUserInboxWhere(parsedUserId), notificationBoardAccessWhere(parsedUserId, agentId, teamScope)] }
       : visibleUserInboxWhere(parsedUserId);
     const includeAgentWaiting = Boolean(agentId);
+    const isScopedInbox = Boolean(teamScope != null || (agentId && agentScopeEnforced()));
     const [
       notifications,
       actorActivityRows,
-      directReplyRows,
-      hyperAiInvites,
+      directReplyRowsFromWave1,
       waitingTasks,
       userSetting,
       needsYouEnabled,
     ] = await Promise.all([
       getInboxNotifications(parsedUserId, prisma, options, agentId, teamScope),
       getRecentInboxActorActivity(parsedUserId, agentId, teamScope),
-      prisma.notification.findMany({
-        where: { ...inboxWhere, directReply: true },
-        select: { taskId: true, type: true, fromAgentId: true },
-        distinct: ["taskId", "type", "fromAgentId"],
-      }),
-      prisma.notification.findMany({
-        where: {
-          userId: generalConfig.hyperAiId,
-          fromUserId: parsedUserId,
-          type: "Mentioned",
-          taskId: { not: null },
-          ...(agentId || teamScope != null ? { AND: [notificationBoardAccessWhere(parsedUserId, agentId, teamScope)] } : {}),
-        },
-        select: { taskId: true },
-        distinct: ["taskId"],
-      }),
+      isScopedInbox
+        ? prisma.notification.findMany({
+            where: { ...inboxWhere, directReply: true },
+            select: { taskId: true, type: true, fromAgentId: true },
+            distinct: ["taskId", "type", "fromAgentId"],
+          })
+        : Promise.resolve(null),
       prisma.task.findMany({
         where: {
           ...(includeAgentWaiting
@@ -310,6 +305,17 @@ const notificationGetAll = async (
       }),
       !agentId && Promise.resolve(false),
     ]);
+    const directReplyRows = directReplyRowsFromWave1 !== null
+      ? directReplyRowsFromWave1
+      : actorActivityRows.every((row) => typeof row.hasDirectReply === "boolean")
+        ? actorActivityRows
+            .filter((row) => row.hasDirectReply)
+            .map(({ taskId, type, fromAgentId }) => ({ taskId, type, fromAgentId }))
+        : await prisma.notification.findMany({
+            where: { ...inboxWhere, directReply: true },
+            select: { taskId: true, type: true, fromAgentId: true },
+            distinct: ["taskId", "type", "fromAgentId"],
+          });
     const waitingTaskCommentCountsPromise = userCommentCountsByTaskId(waitingTasks.map((task) => task.id));
     const humanFacingCommentRowsPromise = actorActivityRows.some((row) => row.type === "Comment" && row.fromAgentId)
       ? prisma.notification.findMany({
@@ -333,6 +339,16 @@ const notificationGetAll = async (
       : Promise.resolve([]);
     const activeNotificationTypeRows = normalizeInboxActorActivityRows(
       actorActivityRows,
+    );
+    const hyperAiTaskIds = Array.from(
+      new Set(
+        activeNotificationTypeRows
+          .filter(
+            (row): row is typeof row & { taskId: number } =>
+              row.fromUserId === generalConfig.hyperAiId && row.taskId != null,
+          )
+          .map((row) => row.taskId),
+      ),
     );
     const splitsNoImportant = getSplitsNoImportant(
       userSetting?.notificationMatrix
@@ -367,7 +383,7 @@ const notificationGetAll = async (
 
     const [actorEnrichment, counts, waitingTaskCommentCounts] = await Promise.all([
       (async () => {
-        const [pageAgents, actorAndWaitingUsers, humanFacingCommentRows] = await Promise.all([
+        const [pageAgents, actorAndWaitingUsers, humanFacingCommentRows, hyperAiInvites] = await Promise.all([
           pageAgentIds.length
             ? prisma.agent.findMany({
                 where: { id: { in: pageAgentIds } },
@@ -386,6 +402,19 @@ const notificationGetAll = async (
               })
             : Promise.resolve([]),
           humanFacingCommentRowsPromise,
+          hyperAiTaskIds.length
+            ? prisma.notification.findMany({
+                where: {
+                  userId: generalConfig.hyperAiId,
+                  fromUserId: parsedUserId,
+                  type: "Mentioned",
+                  taskId: { in: hyperAiTaskIds },
+                  ...(agentId || teamScope != null ? { AND: [notificationBoardAccessWhere(parsedUserId, agentId, teamScope)] } : {}),
+                },
+                select: { taskId: true },
+                distinct: ["taskId"],
+              })
+            : Promise.resolve([]),
         ]);
         const mutedAgentIds = new Set(
           pageAgents
