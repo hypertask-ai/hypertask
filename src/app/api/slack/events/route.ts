@@ -184,6 +184,7 @@ export async function POST(request: NextRequest) {
         project: { teamId: install.teamId },
       },
       select: { id: true, project: { select: { teamId: true } } },
+      relationLoadStrategy: "join",
     });
     matchedTaskIds = filterSlackTaskIdsForTeam(matches, install.teamId);
   }

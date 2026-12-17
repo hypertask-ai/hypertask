@@ -192,40 +192,41 @@ export function createSectionTool(context: ToolContext) {
           return { success: false, error: "Project not found or access denied" };
         }
 
-        const sections = await prisma.section.findMany({
-          where: {
-            projectId: input.project_id,
-            deleted: false,
-            ...(input.include_hidden ? {} : { visibility: true }),
-          },
-          select: {
-            id: true,
-            section_title: true,
-            projectId: true,
-            visibility: true,
-            deleted: true,
-            ranking: true,
-          },
-          orderBy: { ranking: "asc" },
-        });
-
-        const sectionList = await Promise.all(
-          sections.map(async (section) => ({
-            id: section.id,
-            section_title: section.section_title,
-            projectId: section.projectId,
-            visibility: section.visibility,
-            deleted: section.deleted,
-            ranking: section.ranking,
-            taskCount: await prisma.task.count({
-              where: {
-                projectId: input.project_id,
-                section: section.section_title,
-                status: "Normal",
-              },
-            }),
-          }))
+        const [sections, taskCountRows] = await Promise.all([
+          prisma.section.findMany({
+            where: {
+              projectId: input.project_id,
+              deleted: false,
+              ...(input.include_hidden ? {} : { visibility: true }),
+            },
+            select: {
+              id: true,
+              section_title: true,
+              projectId: true,
+              visibility: true,
+              deleted: true,
+              ranking: true,
+            },
+            orderBy: { ranking: "asc" },
+          }),
+          prisma.task.groupBy({
+            by: ["section"],
+            where: { projectId: input.project_id, status: "Normal" },
+            _count: { _all: true },
+          }),
+        ]);
+        const taskCountBySection = new Map<string, number>(
+          taskCountRows.map((row) => [row.section, row._count._all]),
         );
+        const sectionList = sections.map((section) => ({
+          id: section.id,
+          section_title: section.section_title,
+          projectId: section.projectId,
+          visibility: section.visibility,
+          deleted: section.deleted,
+          ranking: section.ranking,
+          taskCount: taskCountBySection.get(section.section_title) ?? 0,
+        }));
 
         return sanitizeForJson({
           success: true,
