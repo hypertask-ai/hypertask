@@ -114,9 +114,7 @@ export async function generateAndStoreTaskSummary(
   } catch (error) {
     if (error instanceof SummaryGenerationTimeoutError) {
       releaseLease = false;
-      console.warn(
-        `[taskSummaries] Retaining timed-out task ${taskId} lease until TTL expiry`,
-      );
+      console.warn("[taskSummaries] Retaining timed-out task lease until TTL expiry", { taskId });
     }
     throw error;
   } finally {
@@ -183,9 +181,7 @@ async function generateAndStoreTaskSummaryWithLease(
   );
   if (!systemModel) return null;
   if (!task.project.teamId) {
-    console.error(
-      `[taskSummaries] Skipping task ${taskId}: task has no owning team`,
-    );
+    console.error("[taskSummaries] Skipping task: task has no owning team", { taskId });
     return null;
   }
 
@@ -196,16 +192,11 @@ async function generateAndStoreTaskSummaryWithLease(
       trustedTeamId: task.project.teamId,
     });
   } catch (error) {
-    console.error(
-      `[taskSummaries] Skipping task ${taskId}: team gateway key lookup failed for ${task.project.teamId}`,
-      error,
-    );
+    console.error("[taskSummaries] Skipping task: team gateway key lookup failed", { taskId, teamId: task.project.teamId, error });
     return null;
   }
   if (!gatewayApiKey) {
-    console.error(
-      `[taskSummaries] Skipping task ${taskId}: no dedicated gateway key for team ${task.project.teamId}`,
-    );
+    console.error("[taskSummaries] Skipping task: no dedicated gateway key for team", { taskId, teamId: task.project.teamId });
     return null;
   }
   const gatewayTags: AiGatewayTags = {
@@ -284,9 +275,7 @@ async function generateAndStoreTaskSummaryWithLease(
     throw error;
   }
   if (!generated) {
-    console.error(
-      `[taskSummaries] Keeping the existing summary for task ${taskId}: no valid summary could be recovered`,
-    );
+    console.error("[taskSummaries] Keeping the existing summary: no valid summary could be recovered", { taskId });
     return null;
   }
 
@@ -333,17 +322,12 @@ async function acquireSummaryLease(
       "NX",
     );
     if (acquired !== "OK") {
-      console.log(
-        `[taskSummaries] Skipping duplicate generation for task ${taskId}: another worker holds the lease`,
-      );
+      console.log("[taskSummaries] Skipping duplicate generation: another worker holds the lease", { taskId });
       return "busy";
     }
     return { redis, key, token };
   } catch (error) {
-    console.error(
-      `[taskSummaries] Deferring task ${taskId}: summary deduplication is unavailable`,
-      error,
-    );
+    console.error("[taskSummaries] Deferring task: summary deduplication is unavailable", { taskId, error });
     throw new SummaryConcurrencyUnavailableError(taskId, error);
   }
 }
@@ -382,10 +366,7 @@ async function releaseSummaryLease(lease: SummaryLease) {
       lease.token,
     );
   } catch (error) {
-    console.error(
-      `[taskSummaries] Summary lease ${lease.key} will expire automatically`,
-      error,
-    );
+    console.error("[taskSummaries] Summary lease will expire automatically", { key: lease.key, error });
   }
 }
 

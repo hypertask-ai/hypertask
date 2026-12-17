@@ -72,10 +72,7 @@ export async function GET() {
       try {
         funding = await getTeamGatewayFunding({ trustedTeamId: team.id });
       } catch (error) {
-        console.error(
-          `Error resolving AI Gateway key for team ${team.id}:`,
-          error,
-        );
+        console.error("[ai-usage] Error resolving AI Gateway key", { teamId: team.id, error });
       }
 
       const policy = await resolveTeamAllowancePolicy(team.id, funding?.source ?? "shared");

@@ -47,7 +47,7 @@ async function publishCount(state: DriftState, found: number, date: string): Pro
     const posted = await postSearchIndexDriftCount(found, date);
     return posted ? { ...state, countPostedOn: date } : state;
   } catch (error) {
-    console.log(`[search-index-drift] count post failed ${String((error as Error)?.message ?? error).slice(0, 200)}`);
+    console.log("[search-index-drift] count post failed", { error: String((error as Error)?.message ?? error).slice(0, 200) });
     return state;
   }
 }
@@ -59,7 +59,7 @@ async function runDriftPass(redis: DriftRedis) {
     const recorded = state.results.find((pass) => pass.date === today)?.found ?? 0;
     const posted = await publishCount(state, recorded, today);
     if (posted.countPostedOn !== state.countPostedOn) await redis.set(DRIFT_STATE_KEY, JSON.stringify(posted));
-    console.log(`[search-index-drift] pass complete drift ${recorded} already recorded for ${today}`);
+    console.log("[search-index-drift] pass complete, drift already recorded for today", { drift: recorded, today });
     return NextResponse.json({ skipped: "pass recorded today", today, drift: recorded, results: posted.results });
   }
   const result = await runIndexDriftRepair(state, {
@@ -70,11 +70,9 @@ async function runDriftPass(redis: DriftRedis) {
     : result.state;
   await redis.set(DRIFT_STATE_KEY, JSON.stringify(finished));
   const progress = `scanned ${result.scanned} reindexed ${result.reindexed} cursor ${result.state.afterId} found ${result.state.found} failed ${result.failed.length}`;
-  console.log(result.passComplete
-    ? `[search-index-drift] pass complete drift ${result.passFound} ${progress}`
-    : `[search-index-drift] pass open ${progress}`);
+  console.log("[search-index-drift] pass progress", { passComplete: result.passComplete, drift: result.passFound, progress });
   for (const failure of result.failed.slice(0, 5)) {
-    console.log(`[search-index-drift] write failed task ${failure.id} ${failure.stage} ${failure.message}`);
+    console.log("[search-index-drift] write failed task", { taskId: failure.id, stage: failure.stage, message: failure.message });
   }
   return NextResponse.json({
     scanned: result.scanned, reindexed: result.reindexed, passComplete: result.passComplete,

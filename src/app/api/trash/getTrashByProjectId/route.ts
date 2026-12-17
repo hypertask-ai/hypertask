@@ -18,7 +18,7 @@ async function handler(request: NextRequest) {
     if (!response) return NextResponse.json({ message: "Project not found" }, { status: 404 });
     return NextResponse.json(response);
   } catch (error) {
-    console.log(error);
+    console.log("[trash] getTrashByProjectId failed", { error });
     return NextResponse.json(error, { status: 500 });
   }
 }

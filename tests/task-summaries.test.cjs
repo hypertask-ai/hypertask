@@ -313,8 +313,8 @@ test("task summary and description verdict share one model request", async () =>
   generationError = { name: "TimeoutError" };
   const logged = { error: [], warn: [] };
   const { error: consoleError, warn: consoleWarn } = console;
-  console.error = (...args) => logged.error.push(args.join(" "));
-  console.warn = (...args) => logged.warn.push(args.join(" "));
+  console.error = (...args) => logged.error.push(args.map((part) => typeof part === "string" ? part : JSON.stringify(part)).join(" "));
+  console.warn = (...args) => logged.warn.push(args.map((part) => typeof part === "string" ? part : JSON.stringify(part)).join(" "));
   try {
     await assert.rejects(
       () => generateAndStoreTaskSummary(42, { force: true }),
@@ -330,6 +330,8 @@ test("task summary and description verdict share one model request", async () =>
   assert.equal(summaryWrites.length, 2);
   assert.equal(descriptionWrites.length, 2);
   assert.equal(redisValues.has("ai-summary:lock:42"), true);
-  assert.deepEqual(logged.warn, ["[taskSummaries] Retaining timed-out task 42 lease until TTL expiry"]);
+  assert.equal(logged.warn.length, 1);
+  assert.match(logged.warn[0], /^\[taskSummaries\] Retaining timed-out task lease until TTL expiry/);
+  assert.match(logged.warn[0], /\{"taskId":42\}/);
   assert.equal(logged.error.some((line) => line.includes("Retaining timed-out")), false);
 });

@@ -8,5 +8,5 @@ export const POST = createResendEventsHandler({
       "svix-timestamp": headers.get("svix-timestamp") ?? "",
       "svix-signature": headers.get("svix-signature") ?? "",
     }),
-  log: (message) => console.error(message),
+  log: (message) => console.error("[resend-events] webhook event", { message }),
 });

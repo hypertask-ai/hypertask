@@ -195,6 +195,9 @@ test("production route verifies real signatures and logs using console.error", a
   } finally {
     console.error = previousError;
   }
-  assert.deepEqual(logs, [["[email-event] email.failed: Blocked <email>"]]);
+  assert.deepEqual(logs, [[
+    "[resend-events] webhook event",
+    { message: "[email-event] email.failed: Blocked <email>" },
+  ]]);
   assertPrivateFieldsAbsent(logs);
 });

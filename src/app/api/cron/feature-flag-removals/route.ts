@@ -188,11 +188,11 @@ async function sweep(lease: { held: boolean }) {
         data: { removalTaskId: taskId },
       });
       if (recorded.count === 0) {
-        console.warn(`[feature-flags] ${flag.key} was re-released while its removal ticket was filed`);
+        console.warn("[feature-flags] flag was re-released while its removal ticket was filed", { key: flag.key });
         if (!existing) await prisma.task
           .update({ where: { id: taskId }, data: { status: "Archive" } })
           .catch((error) =>
-            console.error(`[feature-flags] failed to archive stale removal ticket for ${flag.key}`, error),
+            console.error("[feature-flags] failed to archive stale removal ticket", { key: flag.key, error }),
           );
         continue;
       }
@@ -205,7 +205,7 @@ async function sweep(lease: { held: boolean }) {
         })
         .catch(() => {});
       failed.push(flag.key);
-      console.error(`[feature-flags] removal ticket failed for ${flag.key}`, error);
+      console.error("[feature-flags] removal ticket failed", { key: flag.key, error });
     }
   }
 

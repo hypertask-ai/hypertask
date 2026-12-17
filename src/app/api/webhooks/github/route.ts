@@ -125,16 +125,11 @@ async function isTaskInDoneColumn(task: WebhookTask): Promise<boolean> {
       select: { section_title: true, isDone: true },
     });
   } catch (error) {
-    console.warn(
-      `[GitHub webhook] Could not read the section of task ${task.id}.`,
-      error,
-    );
+    console.warn("[GitHub webhook] Could not read the section of task", { taskId: task.id, error });
     return false;
   }
   if (!current || columnRoleFor(current) !== "done") return false;
-  console.log(
-    `[GitHub webhook] Task ${task.id} is in Done; merged PR does not move it.`,
-  );
+  console.log("[GitHub webhook] Task is in Done; merged PR does not move it", { taskId: task.id });
   return true;
 }
 
@@ -151,9 +146,7 @@ async function moveTaskForPullRequest(
     },
   });
   if (!section) {
-    console.warn(
-      `[GitHub webhook] Board ${task.projectId} has no ${targetSectionName} section; task ${task.id} was not moved.`,
-    );
+    console.warn("[GitHub webhook] Board has no target section; task was not moved", { boardId: task.projectId, targetSectionName, taskId: task.id });
     return false;
   }
   if (section.id === task.sectionId) return false;
@@ -211,9 +204,7 @@ async function moveTaskForPullRequest(
     },
   );
   if (moveResult.status === 409) {
-    console.warn(
-      `[GitHub webhook] Task ${task.id} has an active write; its automatic move to ${targetSectionName} was skipped.`,
-    );
+    console.warn("[GitHub webhook] Task has an active write; its automatic move was skipped", { taskId: task.id, targetSectionName });
     return false;
   }
   if (moveResult.status !== 200) throw new Error("Task move failed");
@@ -285,9 +276,7 @@ async function reconcileMergedPullRequestAssignees(
 
     const qaAgentId = qaSection.autoAssignAgentId;
     if (!qaAgentId) {
-      console.warn(
-        `[GitHub webhook] QA section ${qaSection.section_title} has no agent auto-assignee; task ${task.id} assignments were not changed.`,
-      );
+      console.warn("[GitHub webhook] QA section has no agent auto-assignee; task assignments were not changed", { section: qaSection.section_title, taskId: task.id });
       return false;
     }
 
@@ -306,10 +295,11 @@ async function reconcileMergedPullRequestAssignees(
       { ...mutationOptions, intent: "assign" },
     );
     if (qaAssignment.status !== 200) {
-      console.warn(
-        `[GitHub webhook] Task ${task.id} QA assignment cleanup was skipped (status ${qaAssignment.status}):`,
-        "message" in qaAssignment.json ? qaAssignment.json.message : "Unknown assignment failure",
-      );
+      console.warn("[GitHub webhook] QA assignment cleanup was skipped", {
+        taskId: task.id,
+        status: qaAssignment.status,
+        message: "message" in qaAssignment.json ? qaAssignment.json.message : "Unknown assignment failure",
+      });
       return false;
     }
 
@@ -331,22 +321,24 @@ async function reconcileMergedPullRequestAssignees(
         { ...mutationOptions, intent: "unassign" },
       );
       if (removal.status !== 200) {
-        console.warn(
-          `[GitHub webhook] Task ${task.id} outgoing agent ${assignment.agentId} cleanup was skipped (status ${removal.status}):`,
-          "message" in removal.json
+        console.warn("[GitHub webhook] Outgoing agent cleanup was skipped", {
+          taskId: task.id,
+          agentId: assignment.agentId,
+          status: removal.status,
+          message: "message" in removal.json
             ? removal.json.message
             : "Unknown unassignment failure",
-        );
+        });
         return changed;
       }
       changed = true;
     }
     return changed;
   } catch (error) {
-    console.warn(
-      `[GitHub webhook] Task ${task.id} QA assignment cleanup was skipped (status exception):`,
-      error instanceof Error ? error.message : String(error),
-    );
+    console.warn("[GitHub webhook] QA assignment cleanup was skipped (status exception)", {
+      taskId: task.id,
+      error: error instanceof Error ? error.message : String(error),
+    });
     return changed;
   }
 }
@@ -614,9 +606,12 @@ export async function POST(request: NextRequest) {
         pullRequest.author_association,
       )
     ) {
-      console.log(
-        `[GitHub webhook] Unauthorized PR author: board=${boardId} repo=${repositoryFullName} pr=${pullRequest.number} authorId=${authorId}`,
-      );
+      console.log("[GitHub webhook] Unauthorized PR author", {
+        boardId,
+        repo: repositoryFullName,
+        pr: pullRequest.number,
+        authorId,
+      });
       return NextResponse.json({
         success: true,
         ignored: "Pull request author is not authorized for board",
@@ -628,9 +623,7 @@ export async function POST(request: NextRequest) {
       select: { uniqueIdentifier: true },
     });
     if (!board?.uniqueIdentifier) {
-      console.error(
-        `[GitHub webhook] Board ${boardId} has no ticket identifier; event was ignored.`,
-      );
+      console.error("[GitHub webhook] Board has no ticket identifier; event was ignored", { boardId });
       return NextResponse.json({
         success: true,
         ignored: "Repository board has no ticket identifier",
@@ -840,10 +833,7 @@ export async function POST(request: NextRequest) {
           originUserId: generalConfig.hyperAiId,
         });
       } catch (error) {
-        console.warn(
-          `[GitHub webhook] Task ${task.id} moved, but a follow-up side effect failed.`,
-          error,
-        );
+        console.warn("[GitHub webhook] Task moved, but a follow-up side effect failed", { taskId: task.id, error });
       }
     }
 
@@ -856,10 +846,7 @@ export async function POST(request: NextRequest) {
           originUserId: generalConfig.hyperAiId,
         });
       } catch (error) {
-        console.warn(
-          `[GitHub webhook] Task ${task.id} assignments changed, but realtime delivery failed.`,
-          error,
-        );
+        console.warn("[GitHub webhook] Task assignments changed, but realtime delivery failed", { taskId: task.id, error });
       }
     }
     if (assignmentsChanged && !moved) {
@@ -871,10 +858,7 @@ export async function POST(request: NextRequest) {
           originUserId: generalConfig.hyperAiId,
         });
       } catch (error) {
-        console.warn(
-          `[GitHub webhook] Task ${task.id} assignments changed, but realtime delivery failed.`,
-          error,
-        );
+        console.warn("[GitHub webhook] Task assignments changed, but realtime delivery failed", { taskId: task.id, error });
       }
     }
 

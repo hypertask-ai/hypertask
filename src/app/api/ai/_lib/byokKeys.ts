@@ -1002,11 +1002,11 @@ export function resolveAutomaticAiModel(
           const sameModelRetry = !params.abortSignal?.aborted && Boolean(await backgroundClaudeModelEnabled?.(context.lookup.userId));
           if (params.abortSignal?.aborted || !previousModelForFailedStream(modelId, error, false, false, true, sameModelRetry)) throw error;
           if (sameModelRetry) {
-            console.warn(`[ai-model-fallback] ${modelId} retry on the same model`);
+            console.warn("[ai-model-fallback] retry on the same model", { model: modelId });
             try {
               return await doGenerate();
             } catch (retryError) {
-              console.error(`[ai-model-fallback] ${modelId} failed again; not switching to another model`);
+              console.error("[ai-model-fallback] failed again; not switching to another model", { model: modelId });
               throw retryError;
             }
           }
@@ -1024,7 +1024,7 @@ export function resolveAutomaticAiModel(
             () => getByokOrTeamGatewayApiKeyForModelOption(option, undefined, context.lookup), error,
           );
           if (fallbackRunsOnOurOwnGatewayKey(fallbackCredential)) {
-            console.warn(`[ai-model-fallback] ${modelId} failed; ${option.model} would run on our own gateway key, so the error stands`);
+            console.warn("[ai-model-fallback] failed; fallback would run on our own gateway key, so the error stands", { model: modelId, fallback: option.model });
             throw error;
           }
           const fallback = resolveAiModel("openai", option.model, fallbackCredential, option);
