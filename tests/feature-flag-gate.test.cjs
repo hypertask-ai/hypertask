@@ -3384,9 +3384,10 @@ function galleryModes(include, mode = "EVERYONE") {
   return `${JSON.stringify({ capturedAt: "2026-11-16T00:00:00.000Z", modes: body }, null, 2)}\n`;
 }
 
-function galleryRemovalRepo(t, { ui = galleryUiBase, server = galleryServerBase, mode = "EVERYONE", layoutLock } = {}) {
+function galleryRemovalRepo(t, { ui = galleryUiBase, server = galleryServerBase, mode = "EVERYONE", layoutLock, otherDefinition } = {}) {
   const { dir, git } = makeRepo(t);
   perFlagLayout(dir);
+  if (otherDefinition !== undefined) writeFile(dir, "src/lib/flags/definitions/htpr-1-other.ts", otherDefinition);
   if (layoutLock !== undefined) writeFile(dir, "e2e/smoke/layout-lock.flag-changes.json", `${JSON.stringify(layoutLock, null, 2)}\n`);
   writeFile(dir, "src/lib/flags.ts", retiredFlagsSource(""));
   writeFile(dir, `src/lib/flags/definitions/${GALLERY_KEY}.ts`, `export const GALLERY_FLAG = "${GALLERY_KEY}";\nexport default { key: GALLERY_FLAG, description: "Gallery", shippedOn: "2026-10-09" } as const;\n`);
@@ -3401,8 +3402,9 @@ function galleryRemovalRepo(t, { ui = galleryUiBase, server = galleryServerBase,
   return { dir, git, base };
 }
 
-function commitGalleryRemoval(dir, git, { ui = galleryUiHead, server = galleryServerHead, mode = "EVERYONE", layoutLock } = {}) {
+function commitGalleryRemoval(dir, git, { ui = galleryUiHead, server = galleryServerHead, mode = "EVERYONE", layoutLock, otherDefinition } = {}) {
   if (layoutLock !== undefined) writeFile(dir, "e2e/smoke/layout-lock.flag-changes.json", `${JSON.stringify(layoutLock, null, 2)}\n`);
+  if (otherDefinition !== undefined) writeFile(dir, "src/lib/flags/definitions/htpr-1-other.ts", otherDefinition);
   fs.unlinkSync(path.join(dir, `src/lib/flags/definitions/${GALLERY_KEY}.ts`));
   fs.unlinkSync(path.join(dir, `e2e/smoke/flag-modes/${GALLERY_KEY}.json`));
   writeFile(dir, "src/lib/flags.ts", retiredFlagsSource(GALLERY_KEY));
@@ -3431,6 +3433,39 @@ const layoutEntry = (flag, screen, reason) => ({
   screen,
   landmarks: ["title"],
   reason,
+});
+
+const otherFlagDefinition = (related, extra = "") => `export const OTHER_FLAG = "htpr-1-other";\nexport default { key: OTHER_FLAG, description: "Fixture", shippedOn: "2026-10-09"${related === undefined ? "" : `, related: ${JSON.stringify(related)}`}${extra} } as const;\n`;
+
+test("a flag retirement may prune the retired key from another flag definition's related array", async (t) => {
+  for (const [baseRelated, headRelated] of [
+    [[GALLERY_KEY, "htpr-1-neighbor"], ["htpr-1-neighbor"]],
+    [[GALLERY_KEY], undefined],
+  ]) {
+    const { dir, git, base } = galleryRemovalRepo(t, { otherDefinition: otherFlagDefinition(baseRelated) });
+    const result = await evaluate("HTPR-2 [FEATURE] remove the gallery switch", base, commitGalleryRemoval(dir, git, {
+      otherDefinition: otherFlagDefinition(headRelated),
+    }), dir);
+    assert.equal(result.pass, true, result.reason);
+    assert.equal(result.reason, `This pull request only removes feature flag ${GALLERY_KEY}, already on for everyone.`);
+  }
+});
+
+test("a flag retirement may not make any other change to another flag definition", async (t) => {
+  const changedDescription = otherFlagDefinition(["htpr-1-neighbor"], "").replace('"Fixture"', '"Changed"');
+  for (const headDefinition of [
+    changedDescription,
+    otherFlagDefinition(["htpr-1-neighbor", "htpr-1-added"]),
+    otherFlagDefinition([GALLERY_KEY]),
+    otherFlagDefinition([]),
+  ]) {
+    const { dir, git, base } = galleryRemovalRepo(t, { otherDefinition: otherFlagDefinition([GALLERY_KEY, "htpr-1-neighbor"]) });
+    const result = await evaluate("HTPR-2 [FEATURE] remove the gallery switch", base, commitGalleryRemoval(dir, git, {
+      otherDefinition: headDefinition,
+    }), dir);
+    assert.equal(result.pass, false);
+    assert.match(result.reason, /removes existing feature flag definition/);
+  }
 });
 
 test("a flag retirement may remove its own layout-lock flag-changes entry", async (t) => {
@@ -3647,6 +3682,55 @@ test("the multi-pass auth fold still fails with an unrelated edit", async (t) =>
   const result = await evaluate("HTPR-2 [FEATURE] retire the send email link switch", base, head, dir);
   assert.equal(result.pass, false);
   assert.match(result.reason, /removes existing feature flag/);
+});
+
+test("a flag retirement may annotate a folded string literal result as const in TypeScript files", async (t) => {
+  const { foldFlagOnExtended } = await import(pathToFileURL(path.join(root, ".github/scripts/fold-flag-on.mjs")).href);
+  const ts = require(process.env.FEATURE_FLAG_TYPESCRIPT_PATH);
+  const server = `import { isFeatureEnabled } from "@/lib/flags";
+import { GALLERY_FLAG } from "@/lib/flags/keys";
+export async function load(userId: string, items: string): Promise<"WATCH" | "ENFORCE"> {
+  const galleryEnabled = await isFeatureEnabled(GALLERY_FLAG, userId);
+  return galleryEnabled ? "ENFORCE" : "WATCH";
+}
+`;
+  const folded = foldFlagOnExtended("src/app/api/gallery/route.ts", server, "GALLERY_FLAG", ts, GALLERY_KEY);
+  assert.match(folded, /return "ENFORCE";/);
+  for (const headServer of [
+    folded.replace(/return "ENFORCE";/, 'return "ENFORCE" as const;'),
+    folded.replace(/return "ENFORCE";/, 'return ("ENFORCE" as const);'),
+  ]) {
+    const { dir, git, base } = galleryRemovalRepo(t, { server });
+    const result = await evaluate("HTPR-2 [FEATURE] remove the gallery switch", base, commitGalleryRemoval(dir, git, {
+      server: headServer,
+    }), dir);
+    assert.equal(result.pass, true, result.reason);
+  }
+});
+
+test("a flag retirement may not use as const to hide an unrelated or non-literal change", async (t) => {
+  const { foldFlagOnExtended } = await import(pathToFileURL(path.join(root, ".github/scripts/fold-flag-on.mjs")).href);
+  const ts = require(process.env.FEATURE_FLAG_TYPESCRIPT_PATH);
+  const server = `import { isFeatureEnabled } from "@/lib/flags";
+import { GALLERY_FLAG } from "@/lib/flags/keys";
+export async function load(userId: string, items: string): Promise<"WATCH" | "ENFORCE"> {
+  const galleryEnabled = await isFeatureEnabled(GALLERY_FLAG, userId);
+  return galleryEnabled ? "ENFORCE" : "WATCH";
+}
+`;
+  const folded = foldFlagOnExtended("src/app/api/gallery/route.ts", server, "GALLERY_FLAG", ts, GALLERY_KEY);
+  for (const headServer of [
+    `${folded.replace(/return "ENFORCE";/, 'return "ENFORCE" as const;')}\nexport const unrelated = 1 as const;\n`,
+    folded.replace(/return "ENFORCE";/, 'return "OTHER" as const;'),
+    folded.replace(/return "ENFORCE";/, 'return (mode as const);'),
+  ]) {
+    const { dir, git, base } = galleryRemovalRepo(t, { server });
+    const result = await evaluate("HTPR-2 [FEATURE] remove the gallery switch", base, commitGalleryRemoval(dir, git, {
+      server: headServer,
+    }), dir);
+    assert.equal(result.pass, false);
+    assert.match(result.reason, /removes existing feature flag/);
+  }
 });
 
 test("the flag folder folds strict comparisons, negations and useFlagLoaded reads", async () => {
