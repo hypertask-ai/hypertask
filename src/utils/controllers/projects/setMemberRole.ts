@@ -31,11 +31,21 @@ const setMemberRole = async (
       });
     }
 
-    const project = await prisma.project.findUnique({
-      where: {
-        id: projectId,
-      },
-    });
+    const [project, member] = await Promise.all([
+      prisma.project.findUnique({
+        where: {
+          id: projectId,
+        },
+      }),
+      prisma.member.findFirst({
+        where: {
+          userId: targetUserId,
+          projectId,
+          status: "Accepted",
+          agentId: null,
+        },
+      }),
+    ]);
 
     if (!project) {
       return ({
@@ -64,15 +74,6 @@ const setMemberRole = async (
         json: { message: "Cannot change project owner role" },
       });
     }
-
-    const member = await prisma.member.findFirst({
-      where: {
-        userId: targetUserId,
-        projectId,
-        status: "Accepted",
-        agentId: null,
-      },
-    });
 
     if (!member) {
       return ({

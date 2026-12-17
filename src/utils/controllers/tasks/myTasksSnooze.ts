@@ -62,15 +62,18 @@ export async function setMyTasksSnooze(args: {
       return { ok: false, status: 404, error: "Assignment not found" };
     }
 
-    const task = await prisma.task.findFirst({
-      where: { id: assignment.taskId, deletedAt: null, status: "Normal" },
-      select: { id: true, projectId: true },
-    });
+    const [task, canAccess] = await Promise.all([
+      prisma.task.findFirst({
+        where: { id: assignment.taskId, deletedAt: null, status: "Normal" },
+        select: { id: true, projectId: true },
+      }),
+      userCanAccessTask(args.userId, assignment.taskId),
+    ]);
     if (!task) {
       return { ok: false, status: 404, error: "Task not found" };
     }
 
-    if (!(await userCanAccessTask(args.userId, assignment.taskId))) {
+    if (!canAccess) {
       return { ok: false, status: 403, error: "Forbidden" };
     }
 
