@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createRequire } from 'node:module'
 import path from 'node:path'
 import { createJiti } from 'jiti'
 import { candidateQuery } from '../src/lib/search/chips'
 import { parseSearchQuery } from '../src/lib/search/operators'
+import { stubModule } from './helpers/loadModule.cjs'
 
-const require = createRequire(import.meta.url)
 const root = path.resolve(__dirname, '..')
 type Label = { id: string; value: string; projectId: number }
 type Link = { labelId: string; task: { projectId: number; status: string } }
@@ -65,8 +64,7 @@ for (const [file, exports] of [
     } },
   } }],
 ] as const) {
-  const filename = path.join(root, file)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports } as NodeModule
+  stubModule({ after() {} }, file, exports)
 }
 const jiti = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false })
 const handler = jiti(path.join(root, 'src/pages/api/search/values.ts')).default as any

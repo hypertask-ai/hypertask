@@ -4,15 +4,18 @@ const { test } = require('node:test')
 const React = require('react')
 const { JSDOM } = require('jsdom')
 const { createJiti } = require('jiti')
+const { stubModule, reloadModule } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
 
 async function withRuntime(config, check) {
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/search' })
   const globals = ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT'].map((key) => [key, Object.getOwnPropertyDescriptor(global, key)])
   Object.assign(global, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true })
-  const cached = new Map(Object.entries(require.cache))
-  const stub = (filename, exports) => { require.cache[filename] = { id: filename, filename, loaded: true, exports } }
-  const source = (file, exports) => stub(path.join(root, file), exports)
+  const cached = new Set(Object.keys(require.cache))
+  const restorers = []
+  const stubContext = { after: (fn) => restorers.push(fn) }
+  const stub = (filename, exports) => stubModule(stubContext, filename, exports)
+  const source = (file, exports) => stub(file, exports)
   let pathname = config.pathname ?? '/search'
   let pending = config.prompt
   let setter
@@ -50,8 +53,8 @@ async function withRuntime(config, check) {
     })
   } finally {
     if (reactRoot) await React.act(async () => reactRoot.unmount())
-    for (const key of Object.keys(require.cache)) if (!cached.has(key)) delete require.cache[key]
-    for (const [key, value] of cached) require.cache[key] = value
+    for (const restore of restorers) restore()
+    for (const key of Object.keys(require.cache)) if (!cached.has(key)) reloadModule(key)
     for (const [key, descriptor] of globals) {
       if (descriptor) Object.defineProperty(global, key, descriptor)
       else delete global[key]
@@ -228,9 +231,11 @@ test('legacy handoff does not wipe an unsent draft or send its attachments', asy
 })
 
 test('search server gate uses the authenticated identity, fails closed and passes fullscreen to the existing component', async () => {
-  const cached = new Map(Object.entries(require.cache))
-  const stub = (filename, exports) => { require.cache[filename] = { id: filename, filename, loaded: true, exports } }
-  const source = (file, exports) => stub(path.join(root, file), exports)
+  const cached = new Set(Object.keys(require.cache))
+  const restorers = []
+  const stubContext = { after: (fn) => restorers.push(fn) }
+  const stub = (filename, exports) => stubModule(stubContext, filename, exports)
+  const source = (file, exports) => stub(file, exports)
   let userId = 985
   try {
     stub(require.resolve('next/headers'), { cookies: async () => ({ get: () => ({ value: JSON.stringify({ id: 985 }) }) }), headers: async () => new Headers() })
@@ -247,17 +252,16 @@ test('search server gate uses the authenticated identity, fails closed and passe
       assert.equal(unmatched.props.children.props.askAiFullscreenEnabled, false)
     }
   } finally {
-    for (const key of Object.keys(require.cache)) if (!cached.has(key)) delete require.cache[key]
-    for (const [key, value] of cached) require.cache[key] = value
+    for (const restore of restorers) restore()
+    for (const key of Object.keys(require.cache)) if (!cached.has(key)) reloadModule(key)
   }
 })
 
 test('the reused sender adds the question first and streams the reply without sending or clearing a saved composer', async () => {
-  const cached = new Map(Object.entries(require.cache))
-  const source = (file, exports) => {
-    const filename = path.join(root, file)
-    require.cache[filename] = { id: filename, filename, loaded: true, exports }
-  }
+  const cached = new Set(Object.keys(require.cache))
+  const restorers = []
+  const stubContext = { after: (fn) => restorers.push(fn) }
+  const source = (file, exports) => stubModule(stubContext, file, exports)
   const originalFetch = global.fetch
   try {
     source('src/lib/mcp/bearerAuth.ts', { mcpAuthorizationHeaders: () => ({}) })
@@ -331,7 +335,7 @@ test('the reused sender adds the question first and streams the reply without se
     }
   } finally {
     global.fetch = originalFetch
-    for (const key of Object.keys(require.cache)) if (!cached.has(key)) delete require.cache[key]
-    for (const [key, value] of cached) require.cache[key] = value
+    for (const restore of restorers) restore()
+    for (const key of Object.keys(require.cache)) if (!cached.has(key)) reloadModule(key)
   }
 })

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createRequire } from 'node:module'
 import path from 'node:path'
 import { createJiti } from 'jiti'
 import { NextRequest } from 'next/server'
@@ -8,8 +7,8 @@ import * as keys from '../src/lib/flags/keys'
 import { parseSearchQuery, parseSearchTokens } from '../src/lib/search/operators'
 import { candidateQuery, searchChipText, splitSearchChips } from '../src/lib/search/chips'
 import { operatorSuggestions, searchCompletion, SEARCH_TIPS, searchFilterType } from '../src/lib/search/autocomplete'
+import { stubModule } from './helpers/loadModule.cjs'
 
-const require = createRequire(import.meta.url)
 const root = path.resolve(__dirname, '..')
 let state: any
 const people: any[] = [
@@ -144,8 +143,7 @@ for (const [file, exports] of [
     searchComments: async () => { state.indexCalls++; return state.indexComments },
   }],
 ] as const) {
-  const filename = path.join(root, file)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports } as NodeModule
+  stubModule({ after() {} }, file, exports)
 }
 const jiti = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false })
 const { parseSearchWithNames, parseSearchWithChipNames } = jiti(path.join(root, 'src/lib/search/serverOperators.ts')) as any
