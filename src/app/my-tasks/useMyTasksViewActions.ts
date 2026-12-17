@@ -12,10 +12,10 @@ import {
   parseMyTasksViewConfig,
 } from "@/models/MyTasksView";
 
-export async function responseError(response: Response, fallback: string): Promise<Error> {
+export const responseError = async (response: Response, fallback: string): Promise<Error> => {
   const data = await response.json().catch(() => null);
   return Object.assign(new Error(typeof data?.error === "string" ? data.error : fallback), { status: response.status, response: { status: response.status, data } });
-}
+};
 
 type MyTasksViewActionsInput = {
   activeView: MyTasksSavedView | undefined;
