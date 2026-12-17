@@ -778,3 +778,5 @@ message merely to verify navigation.
 - Choose Floating window and add two chats: three top-level frames do not intersect at 1920x1032; narrow screens use rows. Drag, resize, close and focus each independently.
 - Primary Sidebar removes extra windows, not conversations. Minimized restore buttons share one bottom row with horizontal scrolling. Restore and reload: saved secondary conversations stay separate.
 - Record both modes and phone at 390x844 in Light, AMOLED and Graphite 2; compare failure captures, not an invented frame. Layout-flag Off retains the old primary panel and positions. No model reply needed.
+
+- HTPR-10416 retired the dead OFF flags in `src/components/AI_CHAT` and `src/components/sidebars`; chat and sidebar behavior stays the same.

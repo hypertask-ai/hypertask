@@ -195,7 +195,6 @@ test("the card tag row leaves agent status to the avatar stack", () => {
     "react/jsx-runtime": require("react/jsx-runtime"),
     "react-icons/fa6": { FaRobot: Empty },
     "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/definitions/htpr-7339-agent-pulse-dot": { HTPR_7339_AGENT_PULSE_DOT_FLAG: "htpr-7339-agent-pulse-dot" },
     "@/lib/agentStatus/AgentStatusChip": { __esModule: true, default: AgentStatusChip },
     "./BoardCardData": { useBoardCardData: () => null },
     "@/hooks/Task Detail/useTimeTracking": {

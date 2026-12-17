@@ -4,7 +4,7 @@ const { fail, localEnv, parseArgs, readJson, repoRoot, run, runDir } = require("
 const usage = `ht-verify drive <area> [--base URL] [--state PATH] [--board ID] [--dir DIR] [--phone]
 
 Usage:
-  ht-verify drive board|task|comments|flags|ctrl-j|ai-chat [--base URL] [--state PATH] [--board ID] [--dir DIR]
+  ht-verify drive board|task|comments|flags|ctrl-j|ai-chat|command-palette|my-tasks|trash-and-permanent-delete|agents-directory [--base URL] [--state PATH] [--board ID] [--dir DIR]
   ht-verify drive inbox [--phone] [--dir DIR]
 
   board     columns render, the seeded card is visible, a drag survives reload
@@ -13,6 +13,10 @@ Usage:
   flags     flag states load, and a switch without an agent token is refused
   ctrl-j    Control+j opens the writer without submitting
   ai-chat   the AI chat panel opens and answers from the stub
+  command-palette  Ctrl+K opens the palette with Search and New Task
+  my-tasks  the title and list shell render without the dropped board tabs
+  trash-and-permanent-delete  a trashed fixture shows under the board trash heading
+  agents-directory  the Agents heading and settled list render
   inbox     the production inbox cycle (inbox-cycle-live.mjs)
 
 Wraps the hands-free drives in .claude/skills/verify-qa/scripts, which only run
@@ -31,6 +35,10 @@ const AREAS = {
   flags: "flags-drive-live.mjs",
   "ctrl-j": "ctrl-j-drive.mjs",
   "ai-chat": "ai-chat-drive.mjs",
+  "command-palette": "command-palette-drive.mjs",
+  "my-tasks": "my-tasks-drive.mjs",
+  "trash-and-permanent-delete": "trash-and-permanent-delete-drive.mjs",
+  "agents-directory": "agents-directory-drive.mjs",
   inbox: "inbox-cycle-live.mjs",
 };
 

@@ -83,7 +83,7 @@ export function createNextTasksTool(context: ToolContext) {
             isNot: { expiresAt: { gt: now } },
           },
           ...(actingAgentId ? otherAgentAssigneeWhere(actingAgentId) : {}),
-          ...takenWorkWhere(actingAgentId),
+          ...takenWorkWhere(actingAgentId, now),
         };
 
         const scanLimit = 500;

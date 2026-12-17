@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const { stubFlags } = require("./helpers/flags.cjs");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
@@ -23,7 +24,10 @@ function load(file, stubs = {}) {
   return loadModule(file, stubs, { cache: new Map() });
 }
 const relations = load("src/lib/tasks/sameBoardRelations.ts");
-const parentAccess = load("src/utils/controllers/tasks/parentTaskAccess.ts");
+const parentAccess = load("src/utils/controllers/tasks/parentTaskAccess.ts", {
+  "@/lib/flags": { FEATURE_FLAG_OWNER_USER_ID: 6, ...stubFlags({ "htpr-10382-cycle-delete-guard": true }) },
+  "@/lib/flags/definitions/htpr-10382-cycle-delete-guard": { HTPR_10382_CYCLE_DELETE_GUARD_FLAG: "htpr-10382-cycle-delete-guard" },
+});
 const mutation = load("src/lib/mcp/tasks/humanMutationOverride.ts");
 const noop = async () => undefined;
 class KnownRequestError extends Error {}
@@ -31,8 +35,14 @@ const client = { Prisma: { PrismaClientKnownRequestError: KnownRequestError, sql
 
 function lockingRead(calls, parents) {
   return async (strings, ...values) => {
-    calls.locks.push({ sql: strings.join("?"), values });
-    assert.match(strings.join("?"), /SELECT id FROM "Task"[\s\S]*WHERE id = \? AND "projectId" = \?[\s\S]*status <> 'Deleted'[\s\S]*FOR SHARE/);
+    const sql = strings.join("?");
+    if (/WITH RECURSIVE/i.test(sql)) {
+      calls.cycles ??= [];
+      calls.cycles.push(values);
+      return [];
+    }
+    calls.locks.push({ sql, values });
+    assert.match(sql, /SELECT id FROM "Task"[\s\S]*WHERE id = \? AND "projectId" = \?[\s\S]*status <> 'Deleted'[\s\S]*FOR SHARE/);
     const [id, projectId] = values;
     return parents.some((parent) => parent.id === id && parent.projectId === projectId && parent.status !== "Deleted") ? [{ id }] : [];
   };

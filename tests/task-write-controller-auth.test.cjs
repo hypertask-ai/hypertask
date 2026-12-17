@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const Module = require("node:module");
 const path = require("node:path");
 const ts = require("typescript");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const root = path.resolve(__dirname, "..");
 const USER_ID = 6;
@@ -154,7 +155,9 @@ function loadUpdateController(
     } },
     $executeRaw: async () => {},
     $queryRaw: async (strings, parentId, parentProjectId) => {
-      assert.match(strings.join("?"), /SELECT id FROM "Task"[\s\S]*FOR SHARE/);
+      const sql = strings.join("?");
+      if (/WITH RECURSIVE/i.test(sql)) return [];
+      assert.match(sql, /SELECT id FROM "Task"[\s\S]*FOR SHARE/);
       return parentTasks.filter(parent => parent.id === parentId && parent.projectId === parentProjectId && parent.status !== "Deleted").map(({ id }) => ({ id }));
     },
     project: { findUnique: async ({ where }) => ({ uniqueIdentifier: where.id === MEMBER_PROJECT ? "M" : "S" }) },
@@ -272,7 +275,10 @@ function loadUpdateController(
   };
   const stubs = {
     "@/lib/tasks/sameBoardRelations": execute(compile("src/lib/tasks/sameBoardRelations.ts"), {}),
-    "@/utils/controllers/tasks/parentTaskAccess": execute(compile("src/utils/controllers/tasks/parentTaskAccess.ts"), {}),
+    "@/utils/controllers/tasks/parentTaskAccess": execute(compile("src/utils/controllers/tasks/parentTaskAccess.ts"), {
+      "@/lib/flags": { FEATURE_FLAG_OWNER_USER_ID: 6, ...stubFlags({ "htpr-10382-cycle-delete-guard": true }) },
+      "@/lib/flags/definitions/htpr-10382-cycle-delete-guard": { HTPR_10382_CYCLE_DELETE_GUARD_FLAG: "htpr-10382-cycle-delete-guard" },
+    }),
     "@/lib/telemetry/analyticsIntents": { enqueueAnalyticsIntent: async () => "intent-key", processAnalyticsIntentSoon: () => {}, enqueueOutsideSaveAndProcessSoon: async (enqueue) => { await enqueue() } },
     "@/lib/telemetry/activationOccurrences": { captureActivationOccurrence: async () => null, enqueueAgentTaskCompletion: async () => null },
     "@/lib/prisma": { __esModule: true, default: prisma },
@@ -889,6 +895,7 @@ function loadMoveController({
     assignees: { findMany: async () => [] },
     follower: { findMany: async () => [] },
     taskLabel: { findMany: async () => [] },
+    member: { findMany: async () => [] },
   };
   const pageTx = { page: { findMany: async () => {
     assert.equal(calls.transactionActive, true);

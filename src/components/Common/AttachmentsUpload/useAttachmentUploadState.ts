@@ -5,8 +5,6 @@ import { useEditorState } from "@tiptap/react";
 import { mobileEditorTriggerText } from "./mobileCommentComposer";
 import { useFileUpload } from "./FileUploadHandler";
 import { discardUnboundCreateTaskUploads } from "@/lib/createTaskAttachmentUploads";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_6556_MOBILE_DESCRIPTION_FIRST_FLAG } from "@/lib/flags/keys";
 import type { AttachmentUploadInput } from "./attachmentUploadTypes";
 
 type Context = Pick<AttachmentUploadInput, "props">;
@@ -44,7 +42,6 @@ export function useAttachmentUploadState(context: Context) {
     backgroundTaskUploads = false,
   } = props;
   const _mbl = useContext(MobileViewContext);
-  const descriptionFirstEnabled = useFlag(HTPR_6556_MOBILE_DESCRIPTION_FIRST_FLAG);
   const hasText =
     (useEditorState({
       editor,
@@ -230,7 +227,7 @@ export function useAttachmentUploadState(context: Context) {
   handleCallback, sendOnClick, status, showDeleteComment, onCancelEditComment,
   toggleAiTaskWriter, audioTiptapCallback, toggleRecording, isRecording, isAiTaskWriterOpen,
   hideComposerDictation, dictationCoordinator, mobileExistingEdit, onCancelMobileEdit, backgroundTaskUploads,
-  _mbl, descriptionFirstEnabled, hasText, hasSavableContent, audioProcessing,
+  _mbl, descriptionFirstEnabled: false, hasText, hasSavableContent, audioProcessing,
   setAudioProcessing, mobileUploadPending, setMobileUploadPending, mobileAttachmentBridgePending, setMobileAttachmentBridgePending,
   mobileEditSaving, fileItems, fileInputRef, handleFileUpload, removeFile,
   removeAttachment, mobileCommentActionsRef, mobileCommentActionsTriggerRef, mobileEditPersistedSourcesRef, mobileEditBridgeAttachmentCountsRef,

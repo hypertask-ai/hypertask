@@ -1,7 +1,7 @@
 import { useKeepAiChatClosed } from "@/hooks/General/useKeepAiChatClosed";
 import { Suspense, useContext, useEffect, useRef, useState } from "react";
 import { useRecoilValue, useSetRecoilState } from "@/lib/state";
-import { currentProjectAtom, currentUserAtom, lastUsedBoardsAtom, composeTaskChatIntroAtom, composeTaskSkillFollowupAtom, composeTaskQuestionsTaskIdAtom, composeTaskOriginalNoteAtom, showAIChatInterfaceAtom, isAiChatSidebarModeAtom, aiChatAutoOpenSuppressedAtom, aiChatExplicitOpenAtAtom, aiChatNewTicketPathAtom, dockedChatScopeAtom, inViewObjectAtom } from "@/store";
+import { currentProjectAtom, currentUserAtom, lastUsedBoardsAtom, composeTaskChatIntroAtom, composeTaskSkillFollowupAtom, composeTaskQuestionsTaskIdAtom, showAIChatInterfaceAtom, isAiChatSidebarModeAtom, aiChatAutoOpenSuppressedAtom, aiChatExplicitOpenAtAtom, aiChatNewTicketPathAtom, dockedChatScopeAtom, inViewObjectAtom } from "@/store";
 import { useRouter } from "next/navigation";
 import { parseClientCookies } from "@/lib/clientCookies";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
@@ -18,7 +18,6 @@ import { SendMessageButton } from "@/components/AI_CHAT/SendMessageButton";
 import { AiComposerTextarea } from "@/components/AI_CHAT/AiComposerTextarea";
 import FullScreenChatLoading from "@/components/AI_CHAT/FullScreenChatLoading";
 import Tooltip from "@/components/Common/Tooltip";
-import { HTPR_7979_ACTION_CHIPS_FLAG } from "@/lib/flags/keys";
 import { HintKey } from "@/components/Common/CommonModalComponents";
 import { extractPastedImageFiles } from "@/utils/aiChat/extractPastedImageFiles";
 import { composeTaskBoardId, composeTaskAssistantMessage, createComposedTask, requestComposeSkillFollowup, type ComposeTaskStage } from "@/lib/ai/composeTask";
@@ -34,7 +33,6 @@ import { useFlag } from "@/hooks/useFlag";
 import { matchComposeTaskBoard } from "@/lib/ai/composeTaskBoard";
 import type { CommandFocusProxy } from "@/components/commandTypes";
 import { useSkillSlashMenu } from "@/components/PageComponents/TaskDetail/AI Task Writer/useSkillSlashMenu";
-import { HTPR_8260_CTRLJ_COMPOSER_KEYS_FLAG } from "@/lib/flags/definitions/htpr-8260-ctrlj-composer-keys";
 import { HTPR_9626_MOBILE_MIC_FIRST_FLAG } from "@/lib/flags/definitions/htpr-9626-mobile-mic-first";
 import { composeWriterFooterKeys } from "@/lib/configs/composeWriterFooterKeys";
 import { resolveComposeBoardTarget } from "./composeBoardTarget";
@@ -61,10 +59,8 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   chatAutoOpenAllowed.current = false;
   let skillFollowupEnabled = false;
   skillFollowupEnabled = true;
-  const actionChipsEnabled = useFlag(HTPR_7979_ACTION_CHIPS_FLAG);
   const newTaskWindow = true;
   const footerButtonClassName = "rounded-[4px] transition hover:bg-hover-active hover:text-white-black focus-visible:bg-hover-active focus-visible:outline-none";
-  const composerKeysEnabled = useFlag(HTPR_8260_CTRLJ_COMPOSER_KEYS_FLAG);
   const phoneMicFirstFlag = useFlag(HTPR_9626_MOBILE_MIC_FIRST_FLAG);
   const stopDictationButtonId = "compose-task-stop-dictation";
   const cancelDictationButtonId = "compose-task-cancel-dictation";
@@ -91,7 +87,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   const phoneMicFirst = phoneMicFirstFlag && phoneTaskWriterSheet;
   const plusLayout = Boolean(newTaskWindow && !mobile && !phoneTaskWriterSheet);
   const tabPaletteCycleActive = plusLayout;
-  const composerKeysLayout = Boolean(composerKeysEnabled && newTaskWindow && !plusLayout);
+  const composerKeysLayout = false;
   const [text, setText] = useState("");
   const [inputFocused, setInputFocused] = useState(false);
   const [writing, setWriting] = useState(false);
@@ -125,7 +121,6 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   const setPendingFollowup = useSetRecoilState(composeTaskSkillFollowupAtom);
   const setIntro = useSetRecoilState(composeTaskChatIntroAtom);
   const setQuestionsTaskId = useSetRecoilState(composeTaskQuestionsTaskIdAtom);
-  const setOriginalNote = useSetRecoilState(composeTaskOriginalNoteAtom);
   const setNewTicketPath = useSetRecoilState(aiChatNewTicketPathAtom);
   const setShowChat = useSetRecoilState(showAIChatInterfaceAtom);
   const setSidebar = useSetRecoilState(isAiChatSidebarModeAtom);
@@ -434,7 +429,6 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
       if (mobile && newTaskWindow) await onCreated();
       const content = composeTaskAssistantMessage(task.ticketNumber ?? `${project.uniqueIdentifier ?? "TASK"}-${task.uniqueIndex}`, writerFailed, Boolean(existingTaskId), splitResult ? { tasks: splitResult, failedTitles } : undefined, writerFailureReason);
       if (/ from your note\. Want me to refine it\?/.test(content)) {
-        if (actionChipsEnabled) setOriginalNote({ taskId: task.id, note: text });
         setQuestionsTaskId(task.id);
       }
       if (skillFollowupEnabled && !writerFailed && skills?.length) {
@@ -700,12 +694,6 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
                   text.trim() ? (
                     <SendMessageButton disabled={addingImages || waitingForBoards || dictating || !text.trim()} mobile={mobile} onClick={() => void send()} />
                   ) : null
-                ) : composerKeysEnabled && newTaskWindow ? (
-                  <button type="button" aria-label="Create task" disabled={addingImages || waitingForBoards || dictating || !text.trim()}
-                    onClick={() => void send()}
-                    className="rounded-[4px] bg-shadcn-primary px-3 py-1 text-dense font-medium text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 max-sm:min-h-11">
-                    Create
-                  </button>
                 ) : (
                   <SendMessageButton disabled={addingImages || waitingForBoards || dictating || !text.trim()} mobile={mobile} onClick={() => void send()} />
                 )}

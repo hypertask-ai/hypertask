@@ -100,7 +100,6 @@ test("task templates GET overlaps project access with template and section reads
     },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 42 }) },
     "@/lib/flags": stubFlags({}),
-    "@/lib/flags/keys": { HTPR_7472_TASK_TEMPLATES_FLAG: "htpr-7472-task-templates" },
     "@/lib/prisma": { default: prisma },
     "@/utils/controllers/projects/getAllIncludes": {
       getProjectWhere: () => ({}),
@@ -180,7 +179,6 @@ test("task templates GET returns 404 without reading labels when the project is 
     },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 42 }) },
     "@/lib/flags": stubFlags({}),
-    "@/lib/flags/keys": { HTPR_7472_TASK_TEMPLATES_FLAG: "htpr-7472-task-templates" },
     "@/lib/prisma": { default: prisma },
     "@/utils/controllers/projects/getAllIncludes": {
       getProjectWhere: () => ({}),

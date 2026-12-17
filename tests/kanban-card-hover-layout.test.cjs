@@ -71,7 +71,6 @@ const TaskTopRow = loadComponent(
     "@/components/Common/UserAvatar": empty,
     "../../TaskDetail/TaskOptions/HTCButton": HTCButton,
     "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/definitions/htpr-7339-agent-pulse-dot": { HTPR_7339_AGENT_PULSE_DOT_FLAG: "htpr-7339-agent-pulse-dot" },
     "@/lib/agentStatus/cardStatus": { useCardAgentStatus: () => null, stackFaces: (users, agents) => ({ users, agents }) },
     "@/lib/agentStatus/AgentStatusDot": empty,
     "@/lib/agentStatus/dot": { agentStatusDotMode: () => null },

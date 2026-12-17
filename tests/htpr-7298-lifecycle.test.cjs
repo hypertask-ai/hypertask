@@ -165,6 +165,16 @@ function harness({ tasks = [task(20)], pages = [page(10)], links = [link(10, 20)
         if (onPageLock) await onPageLock(state);
         return rows.map(({ id }) => ({ id }));
       }
+      if (sql.includes("ancestors")) {
+        const [parentId, childId] = values;
+        const ancestors = new Set([parentId]);
+        let current = state.tasks.find((row) => row.id === parentId)?.parentTaskId;
+        while (current != null && !ancestors.has(current)) {
+          ancestors.add(current);
+          current = state.tasks.find((row) => row.id === current)?.parentTaskId;
+        }
+        return ancestors.has(childId) ? [{ id: childId }] : [];
+      }
       if (sql.includes("WITH RECURSIVE")) {
         const ids = new Set([values[0]]);
         for (let changed = true; changed;) {
@@ -180,6 +190,7 @@ function harness({ tasks = [task(20)], pages = [page(10)], links = [link(10, 20)
   const empty = { updateMany: async () => ({ count: 0 }), deleteMany: async () => ({ count: 0 }), findMany: async () => [] };
   const prisma = {
     ...tx,
+    member: { findMany: async () => [] },
     project: { findUnique: async () => ({ teamId: "team", uniqueIdentifier: "B", owner: { uid: "guest_fixture" } }), findFirst: async () => ({ id: 2 }) },
     section: { findUnique: async () => ({ id: 3, projectId: 2, section_title: "Todo" }) },
     $transaction: async (callback) => {
@@ -197,7 +208,7 @@ function harness({ tasks = [task(20)], pages = [page(10)], links = [link(10, 20)
   let stubs = {
     "@/lib/prisma": { __esModule: true, default: prisma }, "@prisma/client": client,
     "@/lib/tasks/sameBoardRelations": {},
-    "@/utils/controllers/tasks/parentTaskAccess": { assertParentTaskOnBoard: noop, ParentTaskNotFoundError: class extends Error {} },
+    "@/utils/controllers/tasks/parentTaskAccess": { assertParentTaskOnBoard: noop, ParentTaskNotFoundError: class extends Error {}, ParentTaskCycleError: class extends Error {} },
     "@/lib/telemetry/analyticsIntents": { processAnalyticsIntentSoon: noop },
     "@/lib/telemetry/activationOccurrences": { enqueueAgentTaskCompletion: noop },
     "../activities/createActivity": { default: noop, __esModule: true },
@@ -224,7 +235,7 @@ function harness({ tasks = [task(20)], pages = [page(10)], links = [link(10, 20)
     "@/lib/cycleService": { CycleAssignmentError: class extends Error {} },
     "@/utils/controllers/notifications/broadcastInboxForTask": { broadcastInboxForTask: noop },
   };
-  stubs = withStubs({ "@/lib/flags": { isFeatureEnabled: async () => false } }, stubs);
+  stubs = withStubs({ "@/lib/flags": { FEATURE_FLAG_OWNER_USER_ID: 6, HTPR_10124_ATOMIC_TASK_CLEANUP_FLAG: "htpr-10124-atomic-task-cleanup", ...stubFlags({ "htpr-10124-atomic-task-cleanup": false, "htpr-10382-cycle-delete-guard": false }) }, "@/lib/flags/definitions/htpr-10382-cycle-delete-guard": { HTPR_10382_CYCLE_DELETE_GUARD_FLAG: "htpr-10382-cycle-delete-guard" } }, stubs);
   const single = load("src/utils/controllers/tasks/single.ts", stubs);
   const mover = load("src/utils/controllers/tasks/moveToDifferentBoard.ts", {
     "@/lib/prisma": stubs["@/lib/prisma"], "@prisma/client": client,

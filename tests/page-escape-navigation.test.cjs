@@ -1,17 +1,14 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
 const { Editor } = require("@tiptap/core");
 const { StarterKit } = require("@tiptap/starter-kit");
 const { Plugin, PluginKey } = require("@tiptap/pm/state");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const extensions = [StarterKit];
 
-const root = path.resolve(__dirname, "..");
 const noop = () => {};
 let editor;
 let router;
@@ -43,22 +40,11 @@ const mocks = {
   }) },
 };
 
-function load(relativePath) {
-  if (/src\/lib\/flags\/(?:keys|definitions)\.ts$/.test(relativePath)) return require("./helpers/flag-files.cjs").load(relativePath);
-  const target = { exports: {} };
-  const compiled = ts.transpileModule(fs.readFileSync(path.join(root, relativePath), "utf8"), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  new Function("require", "module", "exports", compiled)(
-    (specifier) => specifier in mocks ? { __esModule: true, ...mocks[specifier] } : require(specifier), target, target.exports,
-  );
-  return target.exports;
-}
-mocks["@/lib/flags/keys"] = load("src/lib/flags/keys.ts");
-mocks["@/utils/helperFunctions/isContentCarouselImage"] = load("src/utils/helperFunctions/isContentCarouselImage.ts");
-const pageReturn = load("src/lib/navigation/pageReturn.ts");
+mocks["@/lib/flags/keys"] = loadModule("src/lib/flags/keys.ts", mocks);
+mocks["@/utils/helperFunctions/isContentCarouselImage"] = loadModule("src/utils/helperFunctions/isContentCarouselImage.ts", mocks);
+const pageReturn = loadModule("src/lib/navigation/pageReturn.ts", mocks);
 mocks["@/lib/navigation/pageReturn"] = pageReturn;
-const PageEditor = load("src/app/page/[publicId]/PageEditor.tsx").default;
+const PageEditor = loadModule("src/app/page/[publicId]/PageEditor.tsx", mocks).default;
 
 async function withPage(options, run) {
   const dom = new JSDOM('<div id="root"></div>', { url: "https://app.hypertask.ai/page/example" });

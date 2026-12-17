@@ -345,3 +345,7 @@ Check mobile and desktop, empty descriptions, and existing comments. Confirm
 comment AI and New Task compose retain their own behavior. The inline writer is
 always on; the previous sidebar routing is gone. Delete disposable QA
 tasks and drafts after verification. Never use Valentin's browser or login.
+
+- HTPR-10416 retired the dead OFF flags in `src/components/PageComponents`; ticket detail behavior stays the same.
+
+- Retired dead OFF flag references in `src/components/Common/PersonHovercard.tsx` and `src/components/sidebars/RightSidebar/UserPreference.tsx`.

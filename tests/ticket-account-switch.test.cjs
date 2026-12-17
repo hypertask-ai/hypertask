@@ -158,9 +158,6 @@ function harness() {
     "@/lib/auth/serverUser": {
       getServerCookieUser: async () => (state.userId == null ? null : { id: state.userId }),
     },
-    "@/lib/flags/definitions/htpr-7339-agent-pulse-dot": {
-      HTPR_7339_AGENT_PULSE_DOT_FLAG: "htpr-7339-agent-pulse-dot",
-    },
     "@/lib/auth/betterAuth": { auth },
     "@/lib/prisma": { default: prisma },
     "@prisma/client": {

@@ -5,8 +5,6 @@ import { assertFreeAutomaticBoardActive, systemLaneCapUsd } from "@/app/api/ai/_
 import type { ImageModelMiddleware, LanguageModelMiddleware } from "ai";
 
 import { getRedis } from "@/lib/redis";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7692_ALLOWANCE_DRIFT_CHECK_FLAG } from "@/lib/flags/definitions/htpr-7692-allowance-drift-check";
 import { isHaiku55Model } from "@/lib/aiModelOptions";
 import { previousModelForFailedStream } from "@/app/api/ai/chat/stream/modelFallback";
 import {
@@ -112,28 +110,7 @@ async function observeAllowanceAttempt(args: {
   policy: { mode: "legacy" | "plan"; monthlyUsd: number; demoGlobal?: boolean };
 }): Promise<boolean> {
   try {
-    if (!await isFeatureEnabled(HTPR_7692_ALLOWANCE_DRIFT_CHECK_FLAG, 0)) return false;
-    if (!args.teamId) return Boolean(args.policy.demoGlobal);
-    const redis = await getRedis();
-    const month = aiAllowancePeriod().key;
-    const context: AllowanceDriftContext = {
-      mode: args.policy.mode, monthlyUsd: args.policy.monthlyUsd,
-      fundingSource: args.fundingSource ?? "unknown",
-    };
-    await redis.eval(`
-redis.call("SADD", KEYS[1], ARGV[1])
-redis.call("EXPIRE", KEYS[1], ARGV[3])
-local context = cjson.decode(ARGV[2])
-local previous = redis.call("GET", KEYS[2])
-if previous then
-  local saved = cjson.decode(previous)
-  if saved.fundingChanged or saved.fundingSource ~= context.fundingSource then context.fundingChanged = true end
-end
-redis.call("SET", KEYS[2], cjson.encode(context), "EX", ARGV[3])
-return 1
-`, 2, `ai-allowance-drift:${month}:active`, `ai-allowance-drift:${month}:${args.teamId}:context`,
-      args.teamId, JSON.stringify(context), String(allowanceDriftTtl()));
-    return true;
+    return false;
   } catch {
     return false;
   }

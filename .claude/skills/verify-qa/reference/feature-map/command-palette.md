@@ -94,6 +94,10 @@ browser-smoke stack (`scripts/verify-qa <branch> hands-free-drives` runs it
 hosted). `--break shortcut` swallows Ctrl+J on purpose; the run must then end
 with `negative control ok`.
 
+`node .claude/skills/verify-qa/scripts/command-palette-drive.mjs <folder> --base http://127.0.0.1:3100 --state <storageState.json>`
+presses Ctrl+K on `/my-tasks`, asserts the palette search and Search/New Task entries, and saves a screenshot.
+It prints `command-palette ok`; `--break shortcut` must print `negative control ok`.
+
 **Known harness gap (2026-11-20).** That script is stale for the QA 985
 default: it demands `[aria-label="Create task"]` and a footer matching
 `/(ctrl|cmd) enter create/`, but the plus composer renders a `Send` control and

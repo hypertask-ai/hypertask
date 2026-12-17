@@ -6,7 +6,7 @@ const vm = require("node:vm");
 const ts = require("typescript");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const flag = "htpr-7692-allowance-drift-check", target = "htpr-7742-agent-chat-all";
+const flag = "htpr-10124-atomic-task-cleanup", target = "htpr-7742-agent-chat-all";
 function load(file, mocks = {}, modules = new Map()) {
   if (modules.has(file)) return modules.get(file).exports;
   const javascript = ts.transpileModule(read(file), { compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
@@ -365,7 +365,7 @@ test("registry and uncached flag reads and writes do not load optional cache plu
       return mocks[name];
     }, module_, module_.exports);
     const flags = module_.exports;
-    assert.equal(flags.defaultFeatureFlagMode(flag), "EVERYONE");
+    assert.equal(flags.defaultFeatureFlagMode(flag), "OWNER_AND_QA");
     assert.equal(await flags.isFeatureEnabled(target, 7), true);
     assert.equal(await flags.featureFlagCandidateUserIds(target), null);
     assert.equal((await flags.setFeatureFlagKeep(target, true)).keep, true);
@@ -378,7 +378,7 @@ test("registry and uncached flag reads and writes do not load optional cache plu
 });
 test("flag cache miss, hit, TTL and per-tick single-flight preserve raw modes and authorization", async () => {
   const h = flagHarness();
-  assert.equal(h.flags.defaultFeatureFlagMode(flag), "EVERYONE");
+  assert.equal(h.flags.defaultFeatureFlagMode(flag), "OWNER_AND_QA");
   assert.equal((await h.flags.listFeatureFlagModes()).find((row) => row.key === flag).kind, "bugfix");
   h.tables = 0;
   await h.flags.withFeatureFlagSnapshot(async () => { assert.deepEqual(await Promise.all([h.flags.isFeatureEnabled(target, 7), h.flags.isFeatureEnabled(flag, 0)]), [true, true]); });

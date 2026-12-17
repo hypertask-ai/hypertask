@@ -102,7 +102,7 @@ function fakeRedis() { const values = new Map(), hashes = new Map(), sorted = ne
   };
   return client;
 }
-const allowanceFlags = stubFlags({ "htpr-7692-allowance-drift-check": false, "htpr-7692-billed-cost": () => billedEnabled });
+const allowanceFlags = stubFlags({ "htpr-7692-billed-cost": () => billedEnabled });
 const sharedAllowance = loadModule("src/app/api/ai/_lib/sharedAllowance.ts", { "@/lib/redis": { getRedis: async () => client }, "@/lib/flags": allowanceFlags, "@/app/api/ai/_lib/byokKeys": { getTeamGatewayFunding: async () => gatewayFunding }, "@/lib/errors/reportError": { reportError: async () => {} } });
 const policyLib = loadModule("src/lib/aiAllowancePolicy.ts"), { aiAllowancePeriod } = policyLib;
 const catalog = loadModule("src/lib/aiModelOptions.ts"), providers = loadModule("src/lib/aiProviders.ts"), fallbackLib = loadModule("src/app/api/ai/chat/stream/modelFallback.ts"), forcedTeamKey = loadModule("src/lib/ai/forcedTeamKey.ts"), autoModel = loadModule("src/app/api/ai/_lib/autoModel.ts"), usageClassification = loadModule("src/lib/aiUsageClassification.ts"), customEndpoint = loadModule("src/lib/ai/customEndpoint.ts");
