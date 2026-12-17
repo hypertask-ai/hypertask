@@ -2,23 +2,18 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { createJiti } = require("jiti");
+const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 let loadId = 0;
 
 function stub(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  stubCached({ after() {} }, relativePath, exports);
 }
 
 function loadOutbox(enabled = true) {
   const outboxPath = path.join(root, "src/lib/agentWebhooks/outbox.ts");
-  delete require.cache[outboxPath];
+  reloadModule(outboxPath);
   stub("src/lib/prisma.ts", { default: {} });
   stub("src/lib/flags.ts", {
     isFeatureEnabled: async () => enabled,
@@ -268,7 +263,7 @@ test("triggers create permanent runs without a flag row", async () => {
 
 test("queued run payloads deliver without a flag row", async () => {
   const deliveryPath = path.join(root, "src/lib/agentWebhooks/delivery.ts");
-  delete require.cache[deliveryPath];
+  reloadModule(deliveryPath);
   let posts = 0;
   const row = {
     id: "delivery-1",
@@ -320,7 +315,7 @@ test("queued run payloads deliver without a flag row", async () => {
 
 function loadService({ rows, validateAuth, sessionUser } = {}) {
   const servicePath = path.join(root, "src/lib/agentRuns/service.ts");
-  delete require.cache[servicePath];
+  reloadModule(servicePath);
   const stopEvents = [];
   const published = [];
   const agentRuns = rows ?? [];
@@ -566,7 +561,7 @@ test("the MCP webhook tool accepts chat and lifecycle event names", () => {
 
 test("webhook updates preserve visible run subscriptions without a flag row", async () => {
   const managementPath = path.join(root, "src/lib/agentWebhooks/management.ts");
-  delete require.cache[managementPath];
+  reloadModule(managementPath);
   const existing = {
     id: "subscription-1",
     agentId: "agent-1",

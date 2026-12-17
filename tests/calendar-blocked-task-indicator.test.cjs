@@ -5,22 +5,18 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
 const test = require("node:test");
 const jitiModule = require("jiti");
+const { stubModule: stubCached } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const modulePath = (relativePath) => path.join(root, relativePath);
-const stubs = new Map();
+const restores = [];
 
 const stubModule = (relativePath, exports) => {
-  const filename = modulePath(relativePath);
-  stubs.set(filename, require.cache[filename]);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubCached({ after: (callback) => restores.push(callback) }, relativePath, exports);
 };
 
 const restoreStubs = () => {
-  for (const [filename, previous] of stubs) {
-    if (previous === undefined) delete require.cache[filename];
-    else require.cache[filename] = previous;
-  }
+  while (restores.length) restores.pop()();
 };
 
 const blockingUser = {
@@ -150,29 +146,22 @@ test("mobile agenda cards show the blocked indicator", () => {
 });
 
 test("calendar cards show person and task blockers in month, week, and day views", () => {
-  const dndPath = require.resolve("@hello-pangea/dnd");
-  const previousDnd = require.cache[dndPath];
   const previousReact = global.React;
   const navigations = [];
 
   try {
     global.React = React;
-    require.cache[dndPath] = {
-      id: dndPath,
-      filename: dndPath,
-      loaded: true,
-      exports: {
-        Draggable: ({ children }) =>
-          children(
-            {
-              innerRef: () => {},
-              draggableProps: { style: {} },
-              dragHandleProps: {},
-            },
-            { isDragging: false, isDropAnimating: false },
-          ),
-      },
-    };
+    stubModule("@hello-pangea/dnd", {
+      Draggable: ({ children }) =>
+        children(
+          {
+            innerRef: () => {},
+            draggableProps: { style: {} },
+            dragHandleProps: {},
+          },
+          { isDragging: false, isDropAnimating: false },
+        ),
+    });
     stubModule("src/lib/state.tsx", { useRecoilValue: () => ({ id: 15 }) });
     stubModule("src/store/index.ts", { currentProjectAtom: {} });
     stubModule("src/hooks/MultiPages/Route/useHypertasksNavigate.ts", {
@@ -181,11 +170,10 @@ test("calendar cards show person and task blockers in month, week, and day views
       }),
     });
     stubModule("src/components/Common/Tooltip.tsx", { default: () => null });
-    stubModule("src/components/Common/UserAvatar.tsx", { default: () => null });
-    require.cache[modulePath("src/components/Common/UserAvatar.tsx")].exports = {
+    stubModule("src/components/Common/UserAvatar.tsx", {
       default: ({ name }) =>
         React.createElement("span", { "data-user-avatar": name }),
-    };
+    });
     stubModule(
       "src/components/Modals/TaskPriority/PriorityLabelComponent.tsx",
       { default: () => null },
@@ -202,11 +190,6 @@ test("calendar cards show person and task blockers in month, week, and day views
       renderAssigneeAvatars: () => null,
     });
     stubModule("src/lib/contexts/Calendar/calendar.context.tsx", {
-      useCalendarContext: () => ({ projects: [], setCurrentTask: () => {} }),
-    });
-    require.cache[
-      modulePath("src/lib/contexts/Calendar/calendar.context.tsx")
-    ].exports = {
       useCalendarContext: () => ({
         projects: [
           {
@@ -220,7 +203,7 @@ test("calendar cards show person and task blockers in month, week, and day views
         ],
         setCurrentTask: () => {},
       }),
-    };
+    });
 
     const jiti = jitiModule.createJiti
       ? jitiModule.createJiti(__filename, {
@@ -373,8 +356,6 @@ test("calendar cards show person and task blockers in month, week, and day views
     assert.deepEqual(navigations, [[15, 1606], [15, 1606], [15, 1606]]);
   } finally {
     restoreStubs();
-    if (previousDnd === undefined) delete require.cache[dndPath];
-    else require.cache[dndPath] = previousDnd;
     if (previousReact === undefined) delete global.React;
     else global.React = previousReact;
   }

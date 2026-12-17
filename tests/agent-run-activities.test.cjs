@@ -2,18 +2,13 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { createJiti } = require("jiti");
+const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 let loadId = 0;
 
 function stub(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  stubCached({ after() {} }, relativePath, exports);
 }
 
 function load(relativePath) {
@@ -513,7 +508,7 @@ function loadService({
     },
   });
   const servicePath = "src/lib/agentRuns/service.ts";
-  for (const p of [servicePath, "src/lib/agentRuns/chatTurn.ts"]) delete require.cache[path.join(root, p)];
+  for (const p of [servicePath, "src/lib/agentRuns/chatTurn.ts"]) reloadModule(p);
   return {
     service: load(servicePath),
     db,
@@ -1111,7 +1106,7 @@ function loadAtomicCommentService(
     stub(relativePath, exports);
   }
   const servicePath = "src/utils/controllers/comments/createCommentService.ts";
-  delete require.cache[path.join(root, servicePath)];
+  reloadModule(servicePath);
   return load(servicePath).createCommentService;
 }
 
@@ -2094,19 +2089,13 @@ test("mention processing stops when a delivery checkpoint loses its lease", asyn
     SESSION_COOKIE: "session",
     signSession: () => "signed",
   });
-  const axiosPath = require.resolve("axios");
-  require.cache[axiosPath] = {
-    id: axiosPath,
-    filename: axiosPath,
-    loaded: true,
-    exports: {
-      default: {
-        post: async (...args) => mentionCalls.push(args),
-      },
+  stubCached({ after() {} }, "axios", {
+    default: {
+      post: async (...args) => mentionCalls.push(args),
     },
-  };
+  });
   const processorPath = "src/utils/controllers/comments/processMentions.ts";
-  delete require.cache[path.join(root, processorPath)];
+  reloadModule(processorPath);
   const { processMentionsFromCommentText } = load(processorPath);
 
   await assert.rejects(

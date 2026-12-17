@@ -5,6 +5,7 @@ const test = require("node:test");
 const React = require("react");
 const { JSDOM } = require("jsdom");
 const { createJiti } = require("jiti");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
@@ -70,7 +71,8 @@ async function withTooltipFixture(check) {
     "src/utils/helperFunctions/helperFunctions.ts": { convertToPlain: (text) => text, formatDateToGMT: () => "5 October 2026, 12:00 GMT" },
     "src/utils/undoActions/helperFuncs.ts": { cn: (...classes) => classes.filter(Boolean).join(" ") },
   };
-  const previousModules = Object.keys(stubs).map((file) => require.cache[path.join(root, file)]);
+  const restores = [];
+  const stubContext = { after: (callback) => restores.push(callback) };
   let reactRoot;
   try {
     global.window = dom.window;
@@ -89,10 +91,7 @@ async function withTooltipFixture(check) {
       observe(element) { this.elements.add(element); }
       disconnect() { this.elements.clear(); }
     };
-    Object.entries(stubs).forEach(([file, exports]) => {
-      const filename = path.join(root, file);
-      require.cache[filename] = { id: filename, filename, loaded: true, exports };
-    });
+    Object.entries(stubs).forEach(([file, exports]) => stubModule(stubContext, file, exports));
     const jiti = createJiti(__filename, { interopDefault: true, jsx: true, alias: { "@": path.join(root, "src") } });
     const container = document.getElementById("root");
     reactRoot = require("react-dom/client").createRoot(container);
@@ -109,11 +108,7 @@ async function withTooltipFixture(check) {
       if (previousGlobals[index]) Object.defineProperty(global, key, previousGlobals[index]);
       else delete global[key];
     });
-    Object.keys(stubs).forEach((file, index) => {
-      const filename = path.join(root, file);
-      if (previousModules[index]) require.cache[filename] = previousModules[index];
-      else delete require.cache[filename];
-    });
+    for (const callback of restores) callback();
   }
 }
 
@@ -348,12 +343,8 @@ test("real tooltip components escape clipped and transformed ancestors without c
   const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "https://app.hypertask.ai" });
   const globalKeys = ["window", "document", "React", "IS_REACT_ACT_ENVIRONMENT"];
   const previousGlobals = globalKeys.map((key) => Object.getOwnPropertyDescriptor(global, key));
-  const stubPaths = [
-    "src/utils/undoActions/helperFuncs.ts",
-    "src/utils/helperFunctions/helperFunctions.ts",
-    "src/styles/_tooltip-portal.scss",
-  ].map((file) => path.join(root, file));
-  const previousModules = stubPaths.map((file) => require.cache[file]);
+  const restores = [];
+  const stubContext = { after: (callback) => restores.push(callback) };
   let reactRoot;
   try {
     global.window = dom.window;
@@ -367,16 +358,11 @@ test("real tooltip components escape clipped and transformed ancestors without c
     dom.window.Element.prototype.matches = function (selector) {
       return selector === ":popover-open" ? this.dataset.topLayer === "shown" : nativeMatches.call(this, selector);
     };
-    stubPaths.forEach((file, index) => {
-      require.cache[file] = {
-        id: file, filename: file, loaded: true,
-        exports: [
-          { cn: (...classes) => classes.filter(Boolean).join(" ") },
-          { formatDateToGMT: () => "5 October 2026, 12:00 GMT" },
-          { default: { portal: "tooltip-portal" } },
-        ][index],
-      };
-    });
+    [
+      ["src/utils/undoActions/helperFuncs.ts", { cn: (...classes) => classes.filter(Boolean).join(" ") }],
+      ["src/utils/helperFunctions/helperFunctions.ts", { formatDateToGMT: () => "5 October 2026, 12:00 GMT" }],
+      ["src/styles/_tooltip-portal.scss", { default: { portal: "tooltip-portal" } }],
+    ].forEach(([file, exports]) => stubModule(stubContext, file, exports));
     const jiti = createJiti(__filename, { interopDefault: true, jsx: true, alias: { "@": path.join(root, "src") } });
     const Tooltip = jiti(path.join(root, "src/components/Common/Tooltip.tsx")).default;
     const ReactTooltip = jiti(path.join(root, "src/components/Common/ReactTooltip.tsx")).default;
@@ -469,9 +455,6 @@ test("real tooltip components escape clipped and transformed ancestors without c
       if (previousGlobals[index]) Object.defineProperty(global, key, previousGlobals[index]);
       else delete global[key];
     });
-    stubPaths.forEach((file, index) => {
-      if (previousModules[index]) require.cache[file] = previousModules[index];
-      else delete require.cache[file];
-    });
+    for (const callback of restores) callback();
   }
 });

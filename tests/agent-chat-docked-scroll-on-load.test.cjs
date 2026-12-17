@@ -7,6 +7,7 @@ const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const { createRoot } = require("react-dom/client");
 const { createJiti } = require("jiti");
+const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 
@@ -49,9 +50,8 @@ async function renderReloadAndMeasure({ historyOnFirstPaint = false, sidebar = f
   const statePath = path.join(root, "src/lib/state.tsx");
   const navigationPath = path.join(root, "src/lib/aiChat/chatNavigationState.ts");
   const stubbed = [contextPath, itemPath, typingPath, listPath, storePath, statePath, navigationPath];
-  const previousModules = new Map(
-    stubbed.map((filename) => [filename, require.cache[filename]]),
-  );
+  const restores = [];
+  const stubContext = { after: (callback) => restores.push(callback) };
   let reactRoot;
 
   const listBox = { clientHeight: 300, messageHeight: 100 };
@@ -80,7 +80,7 @@ async function renderReloadAndMeasure({ historyOnFirstPaint = false, sidebar = f
       observe(target) { this.targets.add(target); }
       disconnect() { observers.delete(this); }
     };
-    for (const filename of stubbed) delete require.cache[filename];
+    for (const filename of stubbed) reloadModule(filename);
 
     const context = {
       chatMounted: false,
@@ -119,25 +119,15 @@ async function renderReloadAndMeasure({ historyOnFirstPaint = false, sidebar = f
       isTyping: false,
     };
 
-    require.cache[contextPath] = {
-      id: contextPath,
-      filename: contextPath,
-      loaded: true,
-      exports: { useAiChatContext: () => context },
-    };
+    stubCached(stubContext, contextPath, { useAiChatContext: () => context });
     for (const [filename, name] of [
       [itemPath, "MessageItem"],
       [typingPath, "TypingIndicator"],
     ]) {
-      require.cache[filename] = {
-        id: filename,
-        filename,
-        loaded: true,
-        exports: {
-          [name]: ({ message: item }) =>
-            React.createElement("div", null, item?.content ?? ""),
-        },
-      };
+      stubCached(stubContext, filename, {
+        [name]: ({ message: item }) =>
+          React.createElement("div", null, item?.content ?? ""),
+      });
     }
 
     for (const [filename, exports] of [
@@ -145,7 +135,7 @@ async function renderReloadAndMeasure({ historyOnFirstPaint = false, sidebar = f
       [storePath, { composeTaskQuestionsTaskIdAtom: "questionsTaskId" }],
       [statePath, { useRecoilValue: () => null, useSetRecoilState: () => () => {} }],
     ]) {
-      require.cache[filename] = { id: filename, filename, loaded: true, exports };
+      stubCached(stubContext, filename, exports);
     }
 
     const jiti = createJiti(__filename, {
@@ -235,10 +225,7 @@ async function renderReloadAndMeasure({ historyOnFirstPaint = false, sidebar = f
     try {
       if (reactRoot) await React.act(async () => reactRoot.unmount());
     } finally {
-      for (const [filename, previous] of previousModules) {
-        if (previous === undefined) delete require.cache[filename];
-        else require.cache[filename] = previous;
-      }
+      for (const callback of restores) callback();
       dom.window.close();
       for (const [name, descriptor] of previousGlobals) {
         if (descriptor) Object.defineProperty(global, name, descriptor);
