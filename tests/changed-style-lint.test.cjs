@@ -210,3 +210,11 @@ test("class-map keys are inspected without treating CSS property names as classe
   assert.deepEqual(lintStyles('<div className={clsx({"text-micro": active})} />', "src/Probe.tsx"), []);
   assert.deepEqual(lintStyles('<div style={{color: "var(--text)"}} />', "src/Probe.tsx"), []);
 });
+
+test("helper function expressions in style are dynamic and ignored", async () => {
+  const { lintStyles } = await implementation;
+  assert.deepEqual(lintStyles('const getFloatingStylesOverride = () => ({ left: 10, zIndex: 1 }); <div style={(getFloatingStylesOverride())} />', "src/Probe.tsx"), []);
+  assert.equal(lintStyles('const getStyles = function () { return { color: "#333B47", fontSize: 11 }; }; <div style={getStyles()} />', "src/Probe.tsx").length, 0);
+  assert.ok(lintStyles('const style = { color: "#333B47", fontSize: 11 }; <div style={style} />', "src/Probe.tsx").length > 0);
+  assert.ok(lintStyles('<div style={{ color: "#333B47", fontSize: 11 }} />', "src/Probe.tsx").length > 0);
+});
