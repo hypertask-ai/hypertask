@@ -30,91 +30,21 @@ import { updateTaskSingle } from "@/utils/controllers/tasks/single";
 import assigneesAssign from "@/utils/controllers/assignees/assign";
 import type { IUser } from "@/models/model";
 import {
+  MERGED_PULL_REQUEST_SECTION,
   chooseReviewSectionName,
   closedUnmergedTargetSection,
+  escapeHtml,
   extractTicketId,
+  isRecord,
+  isValidCheckSuitePayload,
+  isValidPullRequestPayload,
+  repositoryParts,
   verifyGithubSignature,
+  type GithubCheckSuitePayload,
+  type GithubPullRequestPayload,
+  type PullRequestTargetSection,
+  type WebhookTask,
 } from "./github-webhook-helpers";
-
-interface GithubPullRequestPayload {
-  action: string;
-  repository: {
-    id: number;
-    full_name: string;
-    private: boolean;
-    fork: boolean;
-  };
-  pull_request: {
-    user: { id: number };
-    id: number;
-    number: number;
-    title: string;
-    body: string | null;
-    html_url: string;
-    author_association: string;
-    merged: boolean;
-    state: string;
-    updated_at: string;
-    head: {
-      ref: string;
-      sha: string;
-    };
-    base: {
-      repo: {
-        id: number;
-        full_name: string;
-      };
-    };
-  };
-}
-
-interface GithubCheckSuitePayload {
-  action: string;
-  repository: {
-    id: number;
-    full_name: string;
-    private: boolean;
-    fork: boolean;
-  };
-  check_suite: {
-    app: { id: number; name: string };
-    head_sha: string;
-    status: string;
-    conclusion: string | null;
-    updated_at: string;
-    pull_requests: Array<{
-      number: number;
-      base: { repo: { full_name: string } };
-    }>;
-  };
-}
-
-type WebhookTask = {
-  id: number;
-  projectId: number;
-  userId: number;
-  sectionId: number | null;
-  riskLevel: "Low" | "Medium" | "High" | null;
-};
-
-const MERGED_PULL_REQUEST_SECTION = "QA" as const;
-type PullRequestTargetSection =
-  | ReturnType<typeof chooseReviewSectionName>
-  | typeof MERGED_PULL_REQUEST_SECTION
-  | "In Progress"
-  | null;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function repositoryParts(fullName: unknown) {
-  if (typeof fullName !== "string") return null;
-  const [owner, repository, ...extra] = fullName.toLowerCase().split("/");
-  return owner && repository && extra.length === 0
-    ? { owner, repository }
-    : null;
-}
 
 async function isTaskInDoneColumn(task: WebhookTask): Promise<boolean> {
   if (task.sectionId === null) return false;
@@ -371,13 +301,6 @@ async function broadcastPullRequestChanges(
   }
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-}
-
 export async function POST(request: NextRequest) {
   try {
     const rawBody = await request.text();
@@ -448,54 +371,11 @@ export async function POST(request: NextRequest) {
     }
 
     if (event === "check_suite") {
-      const rawSuite = parsedPayload.check_suite;
-      if (
-        !isRecord(rawSuite) ||
-        !isRecord(rawSuite.app) ||
-        typeof rawSuite.app.id !== "number" ||
-        typeof rawSuite.app.name !== "string" ||
-        typeof rawSuite.head_sha !== "string" ||
-        typeof rawSuite.status !== "string" ||
-        (rawSuite.conclusion !== null &&
-          typeof rawSuite.conclusion !== "string") ||
-        typeof rawSuite.updated_at !== "string" ||
-        !Array.isArray(rawSuite.pull_requests) ||
-        !rawSuite.pull_requests.every(
-          (pullRequest) =>
-            isRecord(pullRequest) &&
-            Number.isInteger(pullRequest.number) &&
-            isRecord(pullRequest.base) &&
-            isRecord(pullRequest.base.repo) &&
-            typeof pullRequest.base.repo.full_name === "string",
-        )
-      ) {
+      if (!isValidCheckSuitePayload(parsedPayload.check_suite)) {
         return invalidPayload("Invalid check suite payload");
       }
     } else {
-      const rawPullRequest = parsedPayload.pull_request;
-      if (
-        !isRecord(rawPullRequest) ||
-        !isRecord(rawPullRequest.user) ||
-        typeof rawPullRequest.user.id !== "number" ||
-        !Number.isSafeInteger(rawPullRequest.user.id) ||
-        rawPullRequest.user.id <= 0 ||
-        !Number.isInteger(rawPullRequest.id) ||
-        !Number.isInteger(rawPullRequest.number) ||
-        typeof rawPullRequest.title !== "string" ||
-        (rawPullRequest.body !== null &&
-          typeof rawPullRequest.body !== "string") ||
-        typeof rawPullRequest.html_url !== "string" ||
-        typeof rawPullRequest.merged !== "boolean" ||
-        typeof rawPullRequest.state !== "string" ||
-        typeof rawPullRequest.updated_at !== "string" ||
-        !isRecord(rawPullRequest.head) ||
-        typeof rawPullRequest.head.ref !== "string" ||
-        typeof rawPullRequest.head.sha !== "string" ||
-        !isRecord(rawPullRequest.base) ||
-        !isRecord(rawPullRequest.base.repo) ||
-        !Number.isInteger(rawPullRequest.base.repo.id) ||
-        typeof rawPullRequest.base.repo.full_name !== "string"
-      ) {
+      if (!isValidPullRequestPayload(parsedPayload.pull_request)) {
         return invalidPayload("Invalid pull request payload");
       }
     }
