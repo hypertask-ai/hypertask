@@ -2,19 +2,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { stubModule, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
+const cleanup = { after: (fn) => test.after(fn) };
 let loadId = 0;
-
-const stubModule = (relativePath, exports) => {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-};
 
 const loadHelper = ({ existingLabelIds, smartLabels = [], savedViews = [] }) => {
   const events = [];
@@ -47,12 +39,9 @@ const loadHelper = ({ existingLabelIds, smartLabels = [], savedViews = [] }) => 
   const prisma = {
     $transaction: async (operation) => operation(tx),
   };
-  delete require.cache[path.join(root, "src/lib/prisma.ts")];
-  delete require.cache[path.join(
-    root,
-    "src/utils/controllers/projects/views/boardFilterWriteLock.ts",
-  )];
-  stubModule("src/lib/prisma.ts", { default: prisma });
+  reloadModule("src/lib/prisma.ts");
+  reloadModule("src/utils/controllers/projects/views/boardFilterWriteLock.ts");
+  stubModule(cleanup, "src/lib/prisma.ts", { default: prisma });
   const jiti = require("jiti")(
     path.join(root, `tests/board-filter-write-lock-${++loadId}.cjs`),
     {

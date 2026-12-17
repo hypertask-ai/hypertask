@@ -3,12 +3,10 @@ const assert = require('node:assert/strict')
 const path = require('node:path')
 const { z } = require('zod')
 const { root, loader } = require('./htpr-6927-fixtures.cjs')
-const stub = (file, exports) => {
-  const filename = path.join(root, file)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
-}
-stub('src/lib/prisma.ts', { __esModule: true, default: {} })
-stub('src/lib/auth/getSessionUser.ts', { getSessionUser: async () => null })
+const { stubModule } = require('./helpers/loadModule.cjs')
+const cleanup = { after: (fn) => test.after(fn) }
+stubModule(cleanup, 'src/lib/prisma.ts', { __esModule: true, default: {} })
+stubModule(cleanup, 'src/lib/auth/getSessionUser.ts', { getSessionUser: async () => null })
 const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false })
 const { MCP_TOOLS } = jiti(path.join(root, 'src/lib/mcp-server/tools/index.ts'))
 const { resolvePortableTools } = jiti(path.join(root, 'src/lib/mcp-server/listQueryContract.ts'))

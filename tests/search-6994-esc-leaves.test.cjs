@@ -4,7 +4,9 @@ const { test } = require('node:test')
 const React = require('react')
 const { JSDOM } = require('jsdom')
 const { createJiti } = require('jiti')
+const { stubModule, reloadModule } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
+const cleanup = { after: (fn) => test.after(fn) }
 
 async function withSearch(t, config, check) {
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/search' })
@@ -15,9 +17,9 @@ async function withSearch(t, config, check) {
   dom.window.HTMLElement.prototype.attachEvent = () => {}
   dom.window.HTMLElement.prototype.detachEvent = () => {}
   dom.window.HTMLElement.prototype.scrollIntoView = () => {}
-  const cached = new Map(Object.entries(require.cache))
-  const stub = (filename, exports) => { require.cache[filename] = { id: filename, filename, loaded: true, exports } }
-  const source = (file, exports) => stub(path.join(root, file), exports)
+  const cached = new Set(Object.keys(require.cache))
+  const stub = (filename, exports) => stubModule(cleanup, filename, exports)
+  const source = (file, exports) => stubModule(cleanup, file, exports)
   if (config.storedHistory !== undefined) sessionStorage.setItem('htpr-6879-search-history', config.storedHistory)
   const flags = { ...config.flags }
   const requests = []
@@ -72,6 +74,7 @@ async function withSearch(t, config, check) {
     stub(require.resolve('@tanstack/react-query'), { useQueryClient: () => ({ invalidateQueries() {}, setQueryData(_key, data) { cache.history = data.history } }) })
     const jiti = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false, jsx: { runtime: 'automatic' } })
     const { useSearch } = jiti(path.join(root, 'src/hooks/Search/useSearch.ts'))
+    reloadModule('src/hooks/Search/useSearch.ts')
     source('src/hooks/Search/useSearch.ts', { useSearch: (...args) => { state = useSearch(...args); return state } })
     const SearchComp = jiti(path.join(root, 'src/app/search/SearchComp.tsx')).default
     reactRoot = require('react-dom/client').createRoot(document.getElementById('root'))
@@ -97,8 +100,7 @@ async function withSearch(t, config, check) {
   } finally {
     t.mock.timers.reset()
     if (reactRoot) await React.act(async () => reactRoot.unmount())
-    for (const key of Object.keys(require.cache)) if (!cached.has(key)) delete require.cache[key]
-    for (const [key, value] of cached) require.cache[key] = value
+    for (const key of Object.keys(require.cache)) if (!cached.has(key)) reloadModule(key)
     for (const [key, descriptor] of globals) {
       if (descriptor) Object.defineProperty(global, key, descriptor)
       else delete global[key]

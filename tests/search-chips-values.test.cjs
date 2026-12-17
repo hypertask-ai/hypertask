@@ -1,7 +1,9 @@
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const { test } = require('node:test')
+const { stubModule } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
+const cleanup = { after: (fn) => test.after(fn) }
 let state
 const matches = (row, filter) => {
   if (filter.AND) return filter.AND.every((part) => matches(row, part))
@@ -63,10 +65,7 @@ const mocks = new Map([
     } },
   } }],
 ])
-for (const [file, exports] of mocks) {
-  const filename = path.join(root, file)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
-}
+for (const [file, exports] of mocks) stubModule(cleanup, file, exports)
 const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false, interopDefault: true })
 const handler = jiti(path.join(root, 'src/pages/api/search/values.ts')).default
 const person = (id, name) => ({ id, displayName: name, email: `${id}@example.com`, members: [{ projectId: 7 }], tasks: [], assignees: [] })

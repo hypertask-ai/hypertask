@@ -2,18 +2,14 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { createJiti } = require("jiti");
+const { stubModule, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
+const cleanup = { after: (fn) => test.after(fn) };
 let loadId = 0;
 
 function stub(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  stubModule(cleanup, relativePath, exports);
 }
 
 function loadRoute({ principal = null, createRun = async () => null } = {}) {
@@ -31,7 +27,7 @@ function loadRoute({ principal = null, createRun = async () => null } = {}) {
     root,
     "src/lib/mcp/operations/agents/[agentId]/operation.ts",
   );
-  delete require.cache[filename];
+  reloadModule(filename);
   return createJiti(
     path.join(root, `tests/runtime-agent-runs-${++loadId}.cjs`),
     { alias: { "@": path.join(root, "src") }, interopDefault: true },
@@ -60,7 +56,7 @@ function loadStopRoute({
     root,
     "src/app/api/mcp/agents/runs/[id]/stop/route.ts",
   );
-  delete require.cache[filename];
+  reloadModule(filename);
   return createJiti(
     path.join(root, `tests/runtime-agent-run-stop-${++loadId}.cjs`),
     { alias: { "@": path.join(root, "src") }, interopDefault: true },
