@@ -96,11 +96,13 @@ export default  async function handler(
 
         const labelToCheck = labelsBefore.find((row) => row.labelId === labelId) ?? null;
         let projectId = task.projectId;
+        let taskLabels;
 
         if (!labelToCheck) {
           const labelAssigned = await tx.taskLabel.create({
             data: { labelId, taskId },
             include: { label: true },
+            relationLoadStrategy: "join",
           });
           await createLabelActivity({
             userObj,
@@ -109,6 +111,7 @@ export default  async function handler(
             status: "Assigned",
             transaction: tx,
           });
+          taskLabels = [...labelsBefore, labelAssigned];
         } else {
           await tx.taskLabel.delete({ where: { id: labelToCheck.id } });
           await createLabelActivity({
@@ -118,13 +121,8 @@ export default  async function handler(
             status: "Removed",
             transaction: tx,
           });
+          taskLabels = labelsBefore.filter((row) => row !== labelToCheck);
         }
-
-        const taskLabels = await tx.taskLabel.findMany({
-          where: { taskId },
-          include: { label: true },
-          relationLoadStrategy: "join",
-        });
         const agentWebhookDeliveryIds = await persistAgentTaskUpdatedWebhook(tx, {
           taskId,
           actor: {

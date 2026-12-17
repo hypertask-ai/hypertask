@@ -83,7 +83,7 @@ test("assignLabel joins labelsBefore and skips duplicate findFirst", async () =>
   assert.equal((await invoke(loaded.default, { taskId: 42, labelId: 9 })).status, 200);
   const findMany = queries.filter((q) => !q.raw);
   assert.equal(findMany[0].relationLoadStrategy, "join");
-  assert.equal(findMany[1].relationLoadStrategy, "join");
+  assert.equal(findMany.length, 1);
   assert.equal(findFirstCalled, false);
 });
 

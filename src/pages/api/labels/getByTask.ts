@@ -24,7 +24,8 @@ export default  async function handler(
         where:{
             taskId:parseInt(taskId as string)
         },
-        include:{label:true}
+        include:{label:true},
+        relationLoadStrategy: "join",
     })
     return res.status(200).json(taskLabels)
 
