@@ -25,6 +25,7 @@ export async function getTeamAiSettingsForViewer(
   const team = await prisma.team.findFirst({
     where: teamAiSettingsViewerWhere(userId, accountId, teamId),
     select: { aiProviderSettings: true, ...teamOwnerSelect },
+    relationLoadStrategy: "join",
   });
 
   if (team) {
