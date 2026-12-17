@@ -23,7 +23,7 @@ test("only the team owner reaches the team-wide list and member rows", () => {
 
   assert.match(list, /googleAccount: \{ userId: user\.id \}/);
   assert.doesNotMatch(list, /members: \{ some/, "team members stay out");
-  assert.match(usage, /isTeamOwner &&\s*\n\s*!customerFunded\s*\n\s*\? await loadMemberSpendRows\(/);
+  assert.match(usage, /isTeamOwner &&\s*\n\s*!customerFunded\s*\n\s*\? loadMemberSpendRows\(/);
   assert.match(usage, /buildGatewayMemberSpendRows\(/);
 });
 

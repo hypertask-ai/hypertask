@@ -291,6 +291,7 @@ const loadMemberSpendRows = async (
 ): Promise<PercentageRow[]> => {
   try {
     const team = await prisma.team.findUnique({
+      relationLoadStrategy: "join",
       where: { id: teamId },
       select: {
         googleAccount: { select: { userId: true } },
@@ -340,6 +341,7 @@ export async function GET(request: Request) {
   }
 
   const team = await prisma.team.findUnique({
+    relationLoadStrategy: "join",
     where: { id: teamId },
     select: {
       googleAccount: { select: { userId: true } },
@@ -392,8 +394,10 @@ export async function GET(request: Request) {
 
   const now = new Date();
   const { endDate, startDate } = gatewayBillingPeriodRange(now);
-  const policy = await resolveTeamAllowancePolicy(teamId, funding.source);
-  const allowanceUsd = policy.mode === "plan" ? policy.monthlyUsd : teamAiAllowanceUsd(await storePlanIdForProject(null, teamId));
+  const policyPromise = resolveTeamAllowancePolicy(teamId, funding.source);
+  policyPromise.catch(() => {});
+  const billedPromise = funding.source !== "customer" ? billedCostEnabled(user.id) : Promise.resolve(false);
+  billedPromise.catch(() => {});
   const baseReportParams = {
     end_date: endDate,
     start_date: startDate,
@@ -474,13 +478,16 @@ export async function GET(request: Request) {
       );
     }
 
-    const [dailyPayload, modelPayload, tagPayload, breakdown] =
+    const [dailyPayload, modelPayload, tagPayload, breakdown, policy, billed] =
       await Promise.all([
         dailyReportResponse.json(),
         modelReportResponse.json(),
         tagReportResponse.json(),
         breakdownPromise,
+        policyPromise,
+        billedPromise,
       ]);
+    const allowanceUsd = policy.mode === "plan" ? policy.monthlyUsd : teamAiAllowanceUsd(await storePlanIdForProject(null, teamId));
     const totalPlatformUsd = Math.max(
       aggregateGatewayTeamUsage(dailyPayload).totalCost,
       0,
@@ -489,9 +496,15 @@ export async function GET(request: Request) {
       aggregateGatewaySystemSpend(tagPayload),
       totalPlatformUsd,
     );
-    const billed = funding.source !== "customer" && await billedCostEnabled(user.id);
-    const snapshot = policy.mode === "plan" || billed ? await teamAllowanceSnapshot(teamId, allowanceUsd, policy,
-      { userId: user.id, gatewayApiKey: funding.apiKey, fundingSource: funding.source === "customer" ? undefined : funding.source, billed }) : undefined;
+    const customerFunded = funding.source === "customer";
+    const snapshotPromise = policy.mode === "plan" || billed ? teamAllowanceSnapshot(teamId, allowanceUsd, policy,
+      { userId: user.id, gatewayApiKey: funding.apiKey, fundingSource: funding.source === "customer" ? undefined : funding.source, billed }) : Promise.resolve(undefined);
+    const membersPromise =
+      isTeamOwner &&
+      !customerFunded
+        ? loadMemberSpendRows(teamId, tagPayload, totalPlatformUsd)
+        : Promise.resolve([]);
+    const [snapshot, members] = await Promise.all([snapshotPromise, membersPromise]);
     const gatewayUsedUsd = policy.mode === "plan" ? totalPlatformUsd : Math.max(totalPlatformUsd - systemUsedUsd, 0);
     const usedUsd = policy.mode === "plan" || billed ? snapshot?.usedUsd ?? (billed ? gatewayUsedUsd : null) : gatewayUsedUsd;
     const pct = usedUsd === null ? 0 : Math.round((usedUsd / allowanceUsd) * 100);
@@ -515,13 +528,6 @@ export async function GET(request: Request) {
       aggregateGatewayByModel(modelPayload),
       breakdown?.directByokModels ?? [],
     );
-    const customerFunded = funding.source === "customer";
-    const members =
-      isTeamOwner &&
-      !customerFunded
-        ? await loadMemberSpendRows(teamId, tagPayload, totalPlatformUsd)
-        : [];
-
     return NextResponse.json({
       configured: true,
       fundingSource: funding.source,

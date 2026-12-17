@@ -184,7 +184,6 @@ export async function ensureDefaultAgentsOnAccessibleTeams(
     }),
     typeof database.agent.findMany === "function"
       ? database.agent.findMany({
-          relationLoadStrategy: "join",
           where: {
             userId,
             revokedAt: null,

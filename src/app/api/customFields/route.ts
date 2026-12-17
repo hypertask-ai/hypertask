@@ -46,14 +46,16 @@ const requiredFieldsResponse = () =>
 const fieldIdResponse = () =>
   NextResponse.json({ error: "fieldId required" }, { status: 400 });
 
+async function resolveRouteUser(request: NextRequest) {
+  const currentUser = await loadCurrentUser(request.headers, true).catch(() => null);
+  if (currentUser) return { isValid: true, user: currentUser.user };
+  const cookieStore = await cookies();
+  return isValidUser(cookieStore.get("nookies_user")?.value);
+}
+
 export async function GET(request: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const userCookie = cookieStore.get("nookies_user");
-    const currentUser = await loadCurrentUser(request.headers, true).catch(() => null);
-    const { isValid, user } = currentUser
-      ? { isValid: true, user: currentUser.user }
-      : isValidUser(userCookie?.value);
+    const { isValid, user } = await resolveRouteUser(request);
 
     if (!isValid || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -65,6 +67,8 @@ export async function GET(request: NextRequest) {
     }
 
     const projectId = parseInt(projectIdStr);
+    const fieldsPromise = getCustomFieldsForProject(projectId);
+    fieldsPromise.catch(() => {});
 
     const project = await prisma.project.findFirst({
       where: { id: projectId, ...getProjectWhere(user.id) },
@@ -74,7 +78,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const fields = await getCustomFieldsForProject(projectId);
+    const fields = await fieldsPromise;
     return NextResponse.json(fields);
   } catch (error) {
     console.error("GET /api/customFields error:", error);
@@ -84,12 +88,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const userCookie = cookieStore.get("nookies_user");
-    const currentUser = await loadCurrentUser(request.headers, true).catch(() => null);
-    const { isValid, user } = currentUser
-      ? { isValid: true, user: currentUser.user }
-      : isValidUser(userCookie?.value);
+    const { isValid, user } = await resolveRouteUser(request);
 
     if (!isValid || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -134,12 +133,7 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const userCookie = cookieStore.get("nookies_user");
-    const currentUser = await loadCurrentUser(request.headers, true).catch(() => null);
-    const { isValid, user } = currentUser
-      ? { isValid: true, user: currentUser.user }
-      : isValidUser(userCookie?.value);
+    const { isValid, user } = await resolveRouteUser(request);
 
     if (!isValid || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -193,12 +187,7 @@ export async function PATCH(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const userCookie = cookieStore.get("nookies_user");
-    const currentUser = await loadCurrentUser(request.headers, true).catch(() => null);
-    const { isValid, user } = currentUser
-      ? { isValid: true, user: currentUser.user }
-      : isValidUser(userCookie?.value);
+    const { isValid, user } = await resolveRouteUser(request);
 
     if (!isValid || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

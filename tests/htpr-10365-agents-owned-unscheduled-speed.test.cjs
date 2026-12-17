@@ -45,7 +45,7 @@ test("owned route starts independent reads eagerly and keeps the response shape"
       return raw.promise;
     },
     agent: { findMany: (args) => {
-      assert.equal(args.relationLoadStrategy, "join");
+      assert.equal(Object.hasOwn(args, "relationLoadStrategy"), false);
       events.push("agents");
       return agents.promise;
     } },
