@@ -1,54 +1,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 const agentId = "8f4e8f0c-cc2d-4ee1-9e98-98f6ff32008f";
 const unknownAgentId = "3eb7d9b1-4a30-47f8-8b5d-57ff78d72b1c";
 const viewId = "9c62b6f8-c80c-4ab4-ab6a-76caaf5f95c6";
-let jitiEntryId = 0;
-
-const stubbedModulePaths = [
-  "src/lib/prisma.ts",
-  "src/lib/realtime/server.ts",
-  "src/lib/mcp/tasks/services.ts",
-  "src/lib/mcp/views/services.ts",
-  "src/utils/controllers/projects/views/viewsHelperAPIfunctions.ts",
-  "src/utils/controllers/projects/views/boardFilterWriteLock.ts",
-];
-
-function resetModules() {
-  for (const relativePath of stubbedModulePaths) {
-    delete require.cache[path.join(root, relativePath)];
-  }
-}
-
-function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-}
-
-function loadViewSchemas() {
-  const jiti = require("jiti")(
-    path.join(root, `tests/view-agent-validation-jiti-${++jitiEntryId}.cjs`),
-    {
-      interopDefault: true,
-      alias: { "@": path.join(root, "src") },
-      cache: false,
-    },
-  );
-  return jiti(
-    path.join(root, "src/lib/mcp-server/validations/view.validation.ts"),
-  );
-}
 
 function loadCreateView({ agents = [], users = [] } = {}) {
-  resetModules();
   const viewCreateCalls = [];
   const agentFindManyCalls = [];
 
@@ -82,46 +40,35 @@ function loadCreateView({ agents = [], users = [] } = {}) {
       },
   };
   prismaStub.$transaction = async (operation) => operation(prismaStub);
-  stubModule("src/lib/prisma.ts", { default: prismaStub });
-  stubModule("src/utils/controllers/projects/views/boardFilterWriteLock.ts", {
-    acquireBoardFilterWriteLock: async () => undefined,
-    assertViewIsNotManagedSmartSplit: async () => undefined,
-    validateBoardFilterLabelReferences: async () => undefined,
-    withBoardFilterWriteLock: async (_projectId, _filters, operation) => operation(prismaStub),
-  });
-  stubModule("src/lib/mcp/tasks/services.ts", {
-    matchLabelIds: () => ({ ids: [], unresolved: [] }),
-    validateProjectAccess: async () => ({}),
-    validateProjectMemberIds: async (_projectId, userIds) => ({
-      invalidIds: userIds.filter((id) => !users.some((user) => user.id === id)),
-      error: null,
-    }),
-  });
-  stubModule("src/lib/realtime/server.ts", {
-    broadcastBoardChange: () => undefined,
-  });
-  stubModule(
-    "src/utils/controllers/projects/views/viewsHelperAPIfunctions.ts",
-    { getUniqueSlug: async () => null },
-  );
-
-  const jiti = require("jiti")(
-    path.join(root, `tests/view-agent-service-jiti-${++jitiEntryId}.cjs`),
-    {
-      interopDefault: true,
-      alias: { "@": path.join(root, "src") },
-      cache: false,
+  const { createView } = loadModule("src/lib/mcp/views/services.ts", {
+    "@/lib/prisma": { default: prismaStub },
+    "@/utils/controllers/projects/views/boardFilterWriteLock": {
+      acquireBoardFilterWriteLock: async () => undefined,
+      assertViewIsNotManagedSmartSplit: async () => undefined,
+      validateBoardFilterLabelReferences: async () => undefined,
+      withBoardFilterWriteLock: async (_projectId, _filters, operation) => operation(prismaStub),
     },
-  );
-  const { createView } = jiti(
-    path.join(root, "src/lib/mcp/views/services.ts"),
-  );
+    "@/lib/mcp/tasks/services": {
+      matchLabelIds: () => ({ ids: [], unresolved: [] }),
+      validateProjectAccess: async () => ({}),
+      validateProjectMemberIds: async (_projectId, userIds) => ({
+        invalidIds: userIds.filter((id) => !users.some((user) => user.id === id)),
+        error: null,
+      }),
+    },
+    "@/lib/realtime/server": {
+      broadcastBoardChange: () => undefined,
+    },
+    "@/utils/controllers/projects/views/viewsHelperAPIfunctions": {
+      getUniqueSlug: async () => null,
+    },
+  });
 
   return { createView, viewCreateCalls, agentFindManyCalls };
 }
 
 test("create and update view validation accept agent UUIDs and reject garbage", () => {
-  const { CreateViewInputSchema, UpdateViewInputSchema } = loadViewSchemas();
+  const { CreateViewInputSchema, UpdateViewInputSchema } = loadModule("src/lib/mcp-server/validations/view.validation.ts");
 
   assert.equal(
     CreateViewInputSchema.safeParse({
