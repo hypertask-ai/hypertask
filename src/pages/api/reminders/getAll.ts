@@ -27,6 +27,7 @@ export default  async function handler(
       taskWhere = { status: { not: "Deleted" }, project: projectContentAccessWhere(session.userId) };
     }
     const reminders = await prisma.reminder.findMany({
+        relationLoadStrategy: "join",
         where:{
             userId: session.userId,
             status:"Normal",
