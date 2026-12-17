@@ -1,11 +1,7 @@
 {
   "tests/agent-actor-archive.test.cjs": 4,
-  "tests/agent-chat-docked-scroll-on-load.test.cjs": 6,
   "tests/agent-provider-key.test.cjs": 3,
-  "tests/agent-run-activities.test.cjs": 5,
-  "tests/agent-runs.test.cjs": 5,
   "tests/ai-welcome-hydration.test.cjs": 6,
-  "tests/calendar-blocked-task-indicator.test.cjs": 6,
   "tests/cmdk-version.test.cjs": 1,
   "tests/compose-task-palette.test.cjs": 4,
   "tests/compose-task-writer.test.cjs": 13,
@@ -47,7 +43,6 @@
   "tests/task-route-loader.cjs": 1,
   "tests/task-write-controller-auth.test.cjs": 4,
   "tests/time-report-followups.test.cjs": 4,
-  "tests/tooltip-layering.test.cjs": 6,
   "tests/upload-session-sources.test.cjs": 9,
   "tests/vfile-message-lockdown.test.cjs": 2,
   "tests/visual-regression.test.cjs": 1
