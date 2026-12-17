@@ -11,8 +11,10 @@ await driveMain("my-tasks", process.argv.slice(2), { title: "My Tasks title and 
   });
   await page.goto("/my-tasks?realtime=on", { waitUntil: "domcontentloaded" });
   const titleVisible = await page.locator('[data-testid="my-tasks-title"]').first().waitFor({ state: "visible", timeout: 30_000 }).then(() => true, () => false);
-  const list = await page.locator('[data-testid="my-tasks-list"]').count();
+  const listLocator = page.locator('[data-testid="my-tasks-list"]');
+  const listVisible = await listLocator.first().waitFor({ state: "visible", timeout: 30_000 }).then(() => true, () => false);
+  const list = await listLocator.count();
   const splits = await page.locator('[data-testid="my-tasks-splits-desktop"], [data-testid="my-tasks-splits-phone"]').count();
   await page.screenshot({ path: path.join(dir, "01-my-tasks-1440x900.png") });
-  step("My Tasks title and list render", titleVisible && list === 1 && splits === 0, { titleVisible, list, splits, url: page.url() });
+  step("My Tasks title and list render", titleVisible && listVisible && list === 1 && splits === 0, { titleVisible, listVisible, list, splits, url: page.url() });
 });
