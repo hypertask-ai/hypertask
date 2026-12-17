@@ -42,20 +42,24 @@ const checkReminderAndCreateNotification = async (
 
   console.log("🚀 ~ checkReminderAndCreateNotification: payload:", payload);
 
-    if (!payload?.agentId && await isProjectMuted(userId, projectId, database)) {
-      return undefined;
+    let reminderFound: Awaited<ReturnType<typeof prisma.reminder.findFirst>> = null;
+    if (!payload?.agentId) {
+      const [muted, found] = await Promise.all([
+        isProjectMuted(userId, projectId, database),
+        typeof database.reminder?.findFirst === "function"
+          ? database.reminder.findFirst({
+              where: {
+                userId: userId,
+                projectId: projectId,
+                taskId: taskId,
+                status: "Normal",
+              },
+            })
+          : Promise.resolve(null),
+      ]);
+      if (muted) return undefined;
+      reminderFound = found;
     }
-
-    const reminderFound = payload?.agentId
-      ? null
-      : await database.reminder.findFirst({
-          where: {
-            userId: userId,
-            projectId: projectId,
-            taskId: taskId,
-            status: "Normal",
-          },
-        });
 
     if (reminderFound) {
       console.log(
@@ -158,21 +162,21 @@ const createNotificationChunk = async (
   payload: BatchNotificationPayload,
 ): Promise<void> => {
   const deliveredUserIds = await withTaskInboxWriteLock(taskId, async (tx) => {
-    const unmutedUserIds = await filterProjectMutedUserIds(
-      userIds,
-      projectId,
-      tx,
-    );
+    if (userIds.length === 0) return [];
+    const [unmutedUserIds, reminders] = await Promise.all([
+      filterProjectMutedUserIds(userIds, projectId, tx),
+      typeof tx.reminder?.findMany === "function"
+        ? tx.reminder.findMany({
+            where: {
+              userId: { in: userIds },
+              projectId,
+              taskId,
+              status: "Normal",
+            },
+          })
+        : Promise.resolve([]),
+    ]);
     if (unmutedUserIds.length === 0) return [];
-
-    const reminders = await tx.reminder.findMany({
-      where: {
-        userId: { in: unmutedUserIds },
-        projectId,
-        taskId,
-        status: "Normal",
-      },
-    });
     const reminderByUserId = new Map<number, (typeof reminders)[number]>();
     for (const reminder of reminders) {
       if (!reminderByUserId.has(reminder.userId)) {
@@ -191,12 +195,14 @@ const createNotificationChunk = async (
     });
 
     const delivered: number[] = [];
+    const pending: Promise<unknown>[] = [];
     for (const userId of unmutedUserIds) {
       if (isSnoozed(userId)) continue;
       const reminder = reminderByUserId.get(userId);
-      if (reminder) await invokeReminder(reminder, tx);
+      if (reminder) pending.push(invokeReminder(reminder, tx));
       delivered.push(userId);
     }
+    await Promise.all(pending);
     return delivered;
   });
 

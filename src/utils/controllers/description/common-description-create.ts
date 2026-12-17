@@ -43,27 +43,39 @@ const upsertTaskDescription = async (
       { teamScope: data.teamScope },
     );
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(${TASK_DESCRIPTION_VERSION_LOCK_CLASS}::int, ${taskId}::int)`;
-    const existing = await tx.description.findUnique({
-      where: { taskId },
-      select: { content: true },
-    });
+    const [existing, priorVersions] = await Promise.all([
+      tx.description.findUnique({
+        where: { taskId },
+        select: { content: true },
+      }),
+      typeof tx.docVersion?.count === "function"
+        ? tx.docVersion.count({
+            where: { entityType: "task_description", entityId: taskId },
+          })
+        : Promise.resolve(0),
+    ]);
 
     const oldContent = existing?.content ?? data.previousContent ?? "";
     if (existing && oldContent !== content) {
-      const priorVersions = await tx.docVersion.count({
-        where: { entityType: "task_description", entityId: taskId },
-      });
-      await tx.docVersion.create({
-        data: {
-          entityType: "task_description",
-          entityId: taskId,
-          version: priorVersions + 1,
-          contentHtml: oldContent,
-          contentText: stripHtml(oldContent),
-          authorId: actingUserId,
-          agentId: agentId ?? null,
-        },
-      });
+      const [, updated] = await Promise.all([
+        tx.docVersion.create({
+          data: {
+            entityType: "task_description",
+            entityId: taskId,
+            version: priorVersions + 1,
+            contentHtml: oldContent,
+            contentText: stripHtml(oldContent),
+            authorId: actingUserId,
+            agentId: agentId ?? null,
+          },
+        }),
+        tx.description.upsert({
+          where: { taskId },
+          update: { content },
+          create: { content, taskId, creatorId, agentId },
+        }),
+      ]);
+      return updated;
     }
 
     return tx.description.upsert({

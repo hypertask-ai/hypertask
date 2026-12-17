@@ -24,22 +24,26 @@ export async function findPrefixAliasTasks(
     status: { not: "Deleted" },
     project: { AND: [projectAccess, { status: { not: "Deleted" } }] },
   };
-  const tasks = await prisma.task.findMany({
-    where: { ...identity, ...taskAccess },
-    select: { id: true, projectId: true, uniqueIndex: true },
-    orderBy: [{ projectId: "asc" }, { id: "asc" }],
-    take: 2,
-  });
-  const moved = await prisma.taskNumberAlias.findMany({
-    where: { ...identity, task: taskAccess },
-    select: { projectId: true, task: { select: { id: true, projectId: true, uniqueIndex: true } } },
-    orderBy: [{ projectId: "asc" }, { id: "asc" }],
-  });
+  const [tasks, moved] = await Promise.all([
+    prisma.task.findMany({
+      where: { ...identity, ...taskAccess },
+      select: { id: true, projectId: true, uniqueIndex: true },
+      orderBy: [{ projectId: "asc" }, { id: "asc" }],
+      take: 2,
+    }),
+    prisma.taskNumberAlias.findMany({
+      relationLoadStrategy: "join",
+      where: { ...identity, task: taskAccess },
+      select: { projectId: true, task: { select: { id: true, projectId: true, uniqueIndex: true } } },
+      orderBy: [{ projectId: "asc" }, { id: "asc" }],
+    }),
+  ]);
   if (!moved.length) return tasks;
   const reused = await prisma.task.findMany({
     where: { ...identity, status: { not: "Deleted" } },
     select: { projectId: true },
   });
-  const available = moved.filter(alias => !reused.some(task => task.projectId === alias.projectId));
+  const reusedProjectIds = new Set(reused.map((task) => task.projectId));
+  const available = moved.filter((alias) => !reusedProjectIds.has(alias.projectId));
   return [...new Map([...tasks, ...available.map(alias => alias.task)].map(task => [task.id, task])).values()].slice(0, 2);
 }
