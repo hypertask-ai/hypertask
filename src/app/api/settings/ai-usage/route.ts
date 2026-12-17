@@ -167,11 +167,11 @@ const loadAiUsageBreakdown = async (
     if (typeof prisma.$queryRaw === "function") {
       const rows = scopeProjectIds
         ? await prisma.$queryRaw<GroupingSetRow[]>`
-            SELECT GROUPING(feature, "projectId", "taskId", "agentId", provider, model)::int AS grouping, feature, "projectId", "taskId", "agentId", provider, model, SUM("totalTokens")::int AS "totalTokens"
+            SELECT GROUPING(feature, "projectId", "taskId", "agentId", provider, model)::int AS grouping, feature, "projectId", "taskId", "agentId", provider, model, SUM("totalTokens") AS "totalTokens"
             FROM "AiUsage" WHERE "teamId" = ${teamId} AND "createdAt" >= ${start} AND "createdAt" <= ${end} AND "projectId" = ANY(${scopeProjectIds}::int[])
             GROUP BY GROUPING SETS ((feature), ("projectId"), ("taskId"), ("agentId"), (provider, model))`
         : await prisma.$queryRaw<GroupingSetRow[]>`
-            SELECT GROUPING(feature, "projectId", "taskId", "agentId", provider, model)::int AS grouping, feature, "projectId", "taskId", "agentId", provider, model, SUM("totalTokens")::int AS "totalTokens"
+            SELECT GROUPING(feature, "projectId", "taskId", "agentId", provider, model)::int AS grouping, feature, "projectId", "taskId", "agentId", provider, model, SUM("totalTokens") AS "totalTokens"
             FROM "AiUsage" WHERE "teamId" = ${teamId} AND "createdAt" >= ${start} AND "createdAt" <= ${end}
             GROUP BY GROUPING SETS ((feature), ("projectId"), ("taskId"), ("agentId"), (provider, model))`;
       const groupRows = (grouping: number) => rows.filter((row) => Number(row.grouping) === grouping);

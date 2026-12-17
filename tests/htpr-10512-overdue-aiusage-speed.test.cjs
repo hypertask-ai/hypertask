@@ -58,8 +58,8 @@ function loadUsage(withRaw) {
     team: { findUnique: async () => ({ googleAccount: { userId: 7 }, googleAccountId: null }) },
     aiUsage: {
       groupBy: async () => ((counts.groupBy += 1), []),
-      ...(withRaw ? { $queryRaw: async (strings) => (counts.raw += 1, sql = strings.join(" "), [{ grouping: 31, feature: "chat", projectId: null, taskId: null, agentId: null, provider: null, model: null, totalTokens: 4 }]) } : {}),
     },
+    ...(withRaw ? { $queryRaw: async (strings) => (counts.raw += 1, sql = strings.join(" "), [{ grouping: 31, feature: "chat", projectId: null, taskId: null, agentId: null, provider: null, model: null, totalTokens: 4 }]) } : {}),
     project: { findMany: async () => ((counts.project += 1), []) },
     task: { findMany: async () => ((counts.task += 1), []) },
     agent: { findMany: async () => ((counts.agent += 1), []) },
