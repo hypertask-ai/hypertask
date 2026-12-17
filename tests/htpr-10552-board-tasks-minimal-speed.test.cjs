@@ -3,6 +3,15 @@ const test = require("node:test");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
+const doneColumns = loadModule("src/lib/doneColumns.ts");
+const columnRole = loadModule("src/lib/mcp/boards/columnRole.ts");
+const blockerStillOpen = loadModule("src/lib/mcp/tasks/blockerStillOpen.ts", {
+  "@/lib/doneColumns": doneColumns,
+  "@/lib/mcp/boards/columnRole": columnRole,
+});
+const blockingTasks = loadModule("src/lib/blockingTasks.ts", {
+  "@/lib/mcp/tasks/blockerStillOpen": blockerStillOpen,
+});
 
 test("attachOpenBlockingTasks skips section reads for preloaded projects and queries missing ones", async () => {
   const sectionCalls = [];
@@ -19,6 +28,8 @@ test("attachOpenBlockingTasks skips section reads for preloaded projects and que
     "src/utils/controllers/tasks/attachOpenBlockingTasks.ts",
     {
       "@/lib/prisma": { __esModule: true, default: prisma },
+      "@/lib/doneColumns": doneColumns,
+      "@/lib/blockingTasks": blockingTasks,
       "@/utils/controllers/notifications/inboxZero": {
         loadDoneTitlesByProject: async (projectIds, nameFallback, db) => {
           loaderCalls.push([...projectIds]);
@@ -85,6 +96,8 @@ test("attachOpenBlockingTasks reads no sections when every blocker project is pr
     "src/utils/controllers/tasks/attachOpenBlockingTasks.ts",
     {
       "@/lib/prisma": { __esModule: true, default: prisma },
+      "@/lib/doneColumns": doneColumns,
+      "@/lib/blockingTasks": blockingTasks,
       "@/utils/controllers/notifications/inboxZero": {
         loadDoneTitlesByProject: async () => {
           loaderCalls += 1;
