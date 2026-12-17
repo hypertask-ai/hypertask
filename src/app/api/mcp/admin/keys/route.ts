@@ -57,38 +57,38 @@ export async function GET(request: NextRequest) {
       HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG,
       ctx.user.id
     )
-    const rows = await prisma.betterAuthApiKey.findMany({
-      where: {
-        userId: ctx.user.id,
-        prefix: teamScopedKeysEnabled
-          ? { in: [MANAGEMENT_KEY_PREFIX, TEAM_MANAGEMENT_KEY_PREFIX] }
-          : MANAGEMENT_KEY_PREFIX,
-        ...(scopedTeamId ? { teamId: scopedTeamId } : {}),
-      },
-      orderBy: { createdAt: 'desc' },
-      select: {
-        id: true,
-        name: true,
-        start: true,
-        permissions: true,
-        enabled: true,
-        lastRequest: true,
-        expiresAt: true,
-        createdAt: true,
-        prefix: true,
-        team: { select: { id: true, title: true } },
-      },
-    })
-
-    let teams: Awaited<ReturnType<typeof listManagementKeyTeams>> = []
-    if (teamScopedKeysEnabled) {
-      if (scopedTeamId) {
-        const scopedTeam = await getManagementKeyTeam(ctx.user.id, scopedTeamId)
-        if (scopedTeam) teams = [scopedTeam]
-      } else {
-        teams = await listManagementKeyTeams(ctx.user.id)
-      }
-    }
+    const [rows, teams] = await Promise.all([
+      prisma.betterAuthApiKey.findMany({
+        relationLoadStrategy: 'join',
+        where: {
+          userId: ctx.user.id,
+          prefix: teamScopedKeysEnabled
+            ? { in: [MANAGEMENT_KEY_PREFIX, TEAM_MANAGEMENT_KEY_PREFIX] }
+            : MANAGEMENT_KEY_PREFIX,
+          ...(scopedTeamId ? { teamId: scopedTeamId } : {}),
+        },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          name: true,
+          start: true,
+          permissions: true,
+          enabled: true,
+          lastRequest: true,
+          expiresAt: true,
+          createdAt: true,
+          prefix: true,
+          team: { select: { id: true, title: true } },
+        },
+      }),
+      !teamScopedKeysEnabled
+        ? Promise.resolve([])
+        : scopedTeamId
+          ? getManagementKeyTeam(ctx.user.id, scopedTeamId).then((team) =>
+              team ? [team] : []
+            )
+          : listManagementKeyTeams(ctx.user.id),
+    ])
 
     return NextResponse.json({
       success: true,

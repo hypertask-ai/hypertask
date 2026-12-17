@@ -29,6 +29,7 @@ export async function listManagementKeyTeams(
   database: TeamScopeDatabase = prisma,
 ): Promise<ManagementKeyTeam[]> {
   const teams = await database.team.findMany({
+    relationLoadStrategy: "join",
     where: teamAccessWhere(userId),
     select: {
       id: true,
@@ -51,6 +52,7 @@ export async function getManagementKeyTeam(
   database: TeamScopeDatabase = prisma,
 ): Promise<ManagementKeyTeamGrant | null> {
   const team = await database.team.findFirst({
+    relationLoadStrategy: "join",
     where: { id: teamId, ...teamAccessWhere(userId) },
     select: {
       id: true,

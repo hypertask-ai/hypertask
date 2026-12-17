@@ -33,17 +33,24 @@ export async function GET(request: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE });
   }
-  if (!(await isFeatureEnabled(HTPR_9284_AI_CHAT_CHANGE_LOG_FLAG, user.id))) {
-    return NextResponse.json({ error: "Not available" }, { status: 404, headers: NO_STORE });
-  }
   const teamId = request.nextUrl.searchParams.get("teamId")?.trim() ?? "";
   if (!teamId) {
+    if (!(await isFeatureEnabled(HTPR_9284_AI_CHAT_CHANGE_LOG_FLAG, user.id))) {
+      return NextResponse.json({ error: "Not available" }, { status: 404, headers: NO_STORE });
+    }
     return NextResponse.json({ error: "teamId is required" }, { status: 400, headers: NO_STORE });
   }
-  const team = await prisma.team.findUnique({
-    where: { id: teamId },
-    select: { id: true, googleAccount: { select: { userId: true } } },
-  });
+  const [enabled, team] = await Promise.all([
+    isFeatureEnabled(HTPR_9284_AI_CHAT_CHANGE_LOG_FLAG, user.id),
+    prisma.team.findUnique({
+      relationLoadStrategy: "join",
+      where: { id: teamId },
+      select: { id: true, googleAccount: { select: { userId: true } } },
+    }),
+  ]);
+  if (!enabled) {
+    return NextResponse.json({ error: "Not available" }, { status: 404, headers: NO_STORE });
+  }
   if (!team) {
     return NextResponse.json({ error: "Team not found" }, { status: 404, headers: NO_STORE });
   }
