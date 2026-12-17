@@ -36,7 +36,8 @@ test("empty My Tasks skips overdue counts while non-empty still fetches", async 
   const run = async (flagOn, hasTasks, nearestSnoozeUntil = null, coversAllMyTasksScopes = true) => {
     const calls = [];
     const start = source.indexOf("  useEffect(() => {\n    if (deferInboxAndFinalDups");
-    const end = source.indexOf("  const activeView", start);
+    const endText = "    deferInboxAndFinalDups,\n  ]);";
+    const end = source.indexOf(endText, start) + endText.length;
     const [effect] = collectEffects(source.slice(start, end), {
       deferInboxAndFinalDups: flagOn, hasAnyTasks: hasTasks, nearestSnoozeUntil, coversAllMyTasksScopes, views: [{ id: 1 }], browserTimeZone: () => "UTC",
       myTasksOverdueCountsAPIRoute: "/api/my-tasks/overdue-counts", parseMyTasksViewOverdueCounts: (body) => body,
