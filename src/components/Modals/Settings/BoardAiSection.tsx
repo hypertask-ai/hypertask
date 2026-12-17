@@ -1,7 +1,7 @@
 "use client";
 
 import { PropsWithChildren, useEffect, useState } from "react";
-import axios from "axios";
+import { getJson } from "@/lib/httpClient";
 import { useQuery } from "@tanstack/react-query";
 import AICustomPromptInput from "@/components/Modals/AICustomPrompt/AICustomPromptInput";
 import ActionRow from "@/components/Modals/AICustomPrompt/ActionRow";
@@ -45,12 +45,11 @@ export const BoardAiSettingsProvider = ({
     isLoading,
   } = useQuery({
     queryKey: ["board-ai-custom-instructions", boardId],
-    queryFn: async () => {
-      const response = await axios.get<IAiCustomInstructions | null>(
-        "/api/ai/project/customInstruction",
-        { params: { projectId: boardId } },
+    queryFn: () => {
+      const params = new URLSearchParams({ projectId: String(boardId) });
+      return getJson<IAiCustomInstructions | null>(
+        `/api/ai/project/customInstruction?${params}`,
       );
-      return response.data;
     },
     enabled: Boolean(boardId),
   });
