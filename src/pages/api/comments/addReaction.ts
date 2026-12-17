@@ -32,23 +32,26 @@ const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse
                     message: "taskId and commentId must be ids, and unified and emoji must be non-empty.",
                 });
             }
-            if (!(await userCanAccessTaskContent(userId, taskId))) {
+            const reactionNames = Array.isArray(names) ? names : [];
+            const webhookInput = { commentId, reactorUserId: userId, reactorIsAgent: false, emoji, added: true };
+            const [canAccess, commentExists, preparedWebhook] = await Promise.all([
+                userCanAccessTaskContent(userId, taskId),
+                prisma.comment.findFirst({
+                    where: {
+                        id: commentId,
+                        taskId: taskId,
+                        task: { project: taskWriteAccessWhere(userId, session.agentId, session.teamScope) },
+                    },
+                    select: { id: true },
+                }),
+                prepareCommentReactionWebhook(webhookInput),
+            ]);
+            if (!canAccess) {
                 return res.status(403).json({ message: "Forbidden" });
             }
-            const commentExists = await prisma.comment.findFirst({
-                where: {
-                    id: commentId,
-                    taskId: taskId,
-                    task: { project: taskWriteAccessWhere(userId, session.agentId, session.teamScope) },
-                },
-                select: { id: true },
-            });
             if (!commentExists) {
                 return res.status(404).json({ message: "Comment not found" });
             }
-            const reactionNames = Array.isArray(names) ? names : [];
-            const webhookInput = { commentId, reactorUserId: userId, reactorIsAgent: false, emoji, added: true };
-            const preparedWebhook = await prepareCommentReactionWebhook(webhookInput);
             const result = await prisma.$transaction(async (tx) => {
                 await lockCommentReactions(tx, commentId);
                 const where = { unified, commentId, userId, agentId: null };

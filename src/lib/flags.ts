@@ -35,6 +35,7 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7978-ai-chip-events",
   "htpr-7692-billed-cost",
   "htpr-6899-stable-layout",
   "htpr-7736-chat-follows-task",

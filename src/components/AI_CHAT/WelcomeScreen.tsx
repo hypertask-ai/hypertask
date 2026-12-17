@@ -12,7 +12,6 @@ import { GuestBoardSpotlight } from "./GuestBoardSpotlight"
 import formatDateDifference from "@/utils/generateTime"
 import { taskSummaryActionFor } from "./taskSummaryAction"
 import { useFlag } from "@/hooks/useFlag"
-import { HTPR_7978_AI_CHIP_EVENTS_FLAG } from "@/lib/flags/keys"
 import { useHydrated } from "@/hooks/General/useHydrated"
 import { HTPR_9031_CHIP_STARTERS_FLAG } from "@/lib/flags/definitions/htpr-9031-chip-starters"
 import { HTPR_10417_SIDEBAR_ONBOARDING_FLAG } from "@/lib/flags/definitions/htpr-10417-sidebar-onboarding"
@@ -123,7 +122,6 @@ export const WelcomeScreen = () => {
   const currentProject = useRecoilValue(currentProjectAtom) as IProject | null;
   const sections = currentProject?.sections ?? null;
   const taskId = isDetailPage ? inViewObject?.taskId : undefined;
-  const chipEventsEnabled = useFlag(HTPR_7978_AI_CHIP_EVENTS_FLAG);
   const chipStartersEnabled = useFlag(HTPR_9031_CHIP_STARTERS_FLAG);
   const sidebarOnboardingEnabled = useFlag(HTPR_10417_SIDEBAR_ONBOARDING_FLAG);
   const editTaskId = useRecoilValue(aiChatEditTaskIdAtom);
@@ -279,7 +277,7 @@ export const WelcomeScreen = () => {
   const shownKey = JSON.stringify([shownSurface, shownType, shownChips]);
   const shownProjectId = currentProject?.id ?? null;
   useEffect(() => {
-    if (!hydrated || !chipEventsEnabled) return;
+    if (!hydrated) return;
     const controls: { chipType: string; label: string }[] = [];
     if (taskId && !isEditMode) {
       if (taskSummaryAction) controls.push({ chipType: "summary-action", label: taskSummaryAction.label });
@@ -287,10 +285,10 @@ export const WelcomeScreen = () => {
     }
     signalAiChip({ kind: "shown", surface: shownSurface, chipType: shownType, chips: shownChips, projectId: shownProjectId, taskId: taskId ?? null, controls });
     return () => signalAiChip({ kind: "dismiss", surface: shownSurface });
-  }, [hydrated, chipEventsEnabled, shownKey, shownProjectId, taskId, Boolean(taskSummaryAction), shownGenerated.length > 0 && !taskQuestions.isLoading]);
+  }, [hydrated, shownKey, shownProjectId, taskId, Boolean(taskSummaryAction), shownGenerated.length > 0 && !taskQuestions.isLoading]);
 
   const clickChip = (sent: string, index: number, chipType: string, label?: string) => {
-    if (chipEventsEnabled) signalAiChip({ kind: "clicked", text: sent, index, chipType, label });
+    signalAiChip({ kind: "clicked", text: sent, index, chipType, label });
     handleSendMessage(sent);
   };
 

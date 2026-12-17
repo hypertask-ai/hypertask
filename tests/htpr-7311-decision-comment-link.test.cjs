@@ -2,32 +2,18 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const Module = require("node:module");
 const ts = require("typescript");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const inboxFile = "src/components/notifications/inboxSplit/index.tsx";
 const navigationFile = "src/hooks/Task Detail/useArchiveAndNavigate.ts";
-const compilerOptions = { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 };
 
-function loadTsModule(file, stubs = {}) {
-  const filename = path.join(root, file);
-  const loaded = new Module(filename);
-  loaded.filename = filename;
-  loaded.require = (request) => {
-    if (Object.hasOwn(stubs, request)) return stubs[request];
-    if (request.startsWith("@/")) return loadTsModule(`src/${request.slice(2)}.ts`, stubs);
-    return require(request);
-  };
-  loaded._compile(ts.transpileModule(read(file), { compilerOptions }).outputText, filename);
-  return loaded.exports;
-}
-
-const { pickDecisionComments, withDecisionCommentAnchor } = loadTsModule("src/lib/inboxDecisions.ts");
-const { inboxConfig, decisionsSplitName } = loadTsModule("src/lib/configs/inbox.config.ts");
-const { buildInboxTasksPlaylist } = require("./task-route-loader.cjs").load("src/lib/inbox/inboxTasksPlaylist.ts", {});
-const archiveNavigation = loadTsModule("src/lib/taskDetailArchiveNavigation.ts");
+const { pickDecisionComments, withDecisionCommentAnchor } = loadModule("src/lib/inboxDecisions.ts");
+const { inboxConfig, decisionsSplitName } = loadModule("src/lib/configs/inbox.config.ts");
+const { buildInboxTasksPlaylist } = loadModule("src/lib/inbox/inboxTasksPlaylist.ts");
+const archiveNavigation = loadModule("src/lib/taskDetailArchiveNavigation.ts");
 const at = (hour) => new Date(`2026-10-21T${String(hour).padStart(2, "0")}:00:00Z`);
 const question = (commentId, hour, taskId = 1) => ({ taskId, commentId, text: "<p><strong>Question:</strong> proceed?</p>", commentText: null, createdAt: at(hour) });
 
@@ -50,10 +36,7 @@ function expression(file, name) {
 }
 
 function evaluate(source, environment) {
-  const javascript = ts.transpileModule(`module.exports = (${source});`, { compilerOptions }).outputText;
-  const loaded = { exports: {} };
-  new Function("module", ...Object.keys(environment), javascript)(loaded, ...Object.values(environment));
-  return loaded.exports;
+  return loadSource(`export default (${source});`, {}, { globals: environment }).default;
 }
 
 test("latest unanswered Question mentioning the viewer wins regardless of query order", () => {
@@ -108,7 +91,7 @@ test("server scopes mentions to any viewer, ignores agent replies, and uses only
       return replies.filter((reply) => reply.creatorId === args.where.creatorId && reply.agentId === args.where.agentId && reply.activity === null);
     } },
   };
-  const { getDecisionComments } = loadTsModule("src/utils/controllers/notifications/decisionTasks.ts", {
+  const { getDecisionComments } = loadModule("src/utils/controllers/notifications/decisionTasks.ts", {
     "@/lib/prisma": { __esModule: true, default: db },
     "@/lib/flags": { isFeatureEnabled: async (key) => key !== "htpr-8205-agent-clear-blocker" },
   });
@@ -120,7 +103,7 @@ test("server scopes mentions to any viewer, ignores agent replies, and uses only
 test("the Decisions response always carries question ids", async () => {
   const untouched = { id: "3", taskId: 2 };
   const original = { status: 200, json: { notifications: [{ id: "1", taskId: 1 }, { id: "2", taskId: 1 }, untouched] } };
-  const { default: getAll } = loadTsModule("src/utils/controllers/notifications/getAllWithDecisions.ts", {
+  const { default: getAll } = loadModule("src/utils/controllers/notifications/getAllWithDecisions.ts", {
     "@/lib/agents/boardAccessRequests/service": { getOwnerBoardAccessNotifications: async () => [] },
     "@/utils/controllers/notifications/getAll": { __esModule: true, default: async () => original },
     "@/utils/controllers/notifications/visibleInboxScope": { visibleUserInboxWhere: () => ({ userId: 42 }) },

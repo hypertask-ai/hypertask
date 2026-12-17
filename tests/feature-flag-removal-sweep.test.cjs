@@ -256,7 +256,7 @@ test("a flag re-released mid-sweep never archives the open removal ticket it reu
 });
 
 test("the runtime failure key produces a ticket accepted by the real writing rules", async () => {
-  const key = "htpr-7978-ai-chip-events";
+  const key = "htpr-7766-chat-shortcuts";
   assert.throws(() => validateWriting("agent", {
     title: `Remove feature flag ${key}`,
   }, {}, { houseRules: true }), /Dashed code name/);
@@ -265,7 +265,7 @@ test("the runtime failure key produces a ticket accepted by the real writing rul
     headers: { authorization: "Bearer test-cron-secret" },
   }));
   assert.deepEqual(await response.json(), { filed: 1, keys: [key], failed: [], deferred: 0 });
-  assert.equal(filed[0].title, "Remove the safety switch for HTPR-7978");
+  assert.equal(filed[0].title, "Remove the safety switch for HTPR-7766");
   assert.ok(filed[0].description.includes(`/${key}\"`));
   assert.ok(!filed[0].description.includes(`<code>${key}</code>`));
 });

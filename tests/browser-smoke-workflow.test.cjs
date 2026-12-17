@@ -110,7 +110,10 @@ test("required browser smoke clicks its seeded ticket under live modes and the i
   const snapshot = JSON.parse(snapshotSource);
   assert.equal(snapshot.source, "https://app.hypertask.ai/api/admin/flags");
   assert.ok(Number.isFinite(Date.parse(snapshot.capturedAt)));
-  assert.ok(Object.values(snapshot.modes).includes("EVERYONE"), "released flags cannot all default off");
+  assert.ok(
+    Object.values(snapshot.modes).some((mode) => mode !== "OFF"),
+    "released flags cannot all default off",
+  );
   for (const mode of Object.values(snapshot.modes)) {
     assert.ok(["OFF", "OWNER_ONLY", "OWNER_AND_QA", "EVERYONE"].includes(mode));
   }

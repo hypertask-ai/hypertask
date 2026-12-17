@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
+const { loadSource } = require("./helpers/loadModule.cjs");
 
 const workerThreads = require("node:worker_threads");
 if (typeof workerThreads.markAsUncloneable !== "function") {
@@ -11,18 +11,6 @@ if (typeof workerThreads.markAsUncloneable !== "function") {
 }
 const { JSDOM } = require("jsdom");
 
-const source = readRefactoredSource(
-  path.join(__dirname, "../src/lib/demo/guestDescriptionEdit.ts"),
-  "utf8",
-);
-const javascript = ts.transpileModule(source, {
-  compilerOptions: {
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
-const module_ = { exports: {} };
-new Function("module", "exports", javascript)(module_, module_.exports);
 const {
   dispatchGuestDescriptionEditRequest,
   GUEST_DESCRIPTION_EDITOR_ID,
@@ -30,7 +18,12 @@ const {
   shouldEnterGuestDescriptionEdit,
   subscribeGuestDescriptionEditRequests,
   syncGuestDescriptionEditorState,
-} = module_.exports;
+} = loadSource(
+  readRefactoredSource(
+    path.join(__dirname, "../src/lib/demo/guestDescriptionEdit.ts"),
+    "utf8",
+  ),
+);
 
 const click = (overrides = {}) =>
   shouldEnterGuestDescriptionEdit({

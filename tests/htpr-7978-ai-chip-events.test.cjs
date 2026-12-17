@@ -3,8 +3,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { load } = require('./task-route-loader.cjs');
-
-const flagKey = 'htpr-7978-ai-chip-events';
 const { createAiChipRecorder } = load('src/lib/ai/chipEvents.ts', {});
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
@@ -78,7 +76,7 @@ test('a second message after a typed one is not logged again', () => {
   assert.equal(events.filter(e => e.event === 'next_typed').length, 1);
 });
 
-function route({ enabled = true, viewer = { id: 42 }, task = { id: 5, projectId: 9 }, project = { id: 9 } } = {}) {
+function route({ viewer = { id: 42 }, task = { id: 5, projectId: 9 }, project = { id: 9 } } = {}) {
   const recorded = [];
   const queries = [];
   const mocks = {
@@ -92,7 +90,6 @@ function route({ enabled = true, viewer = { id: 42 }, task = { id: 5, projectId:
     },
     '@/app/api/ai/_lib/editorAi': { getCurrentUserFromCookies: async () => viewer },
     '@/lib/auth/getSessionUser': { getSessionUser: async () => ({ agentId: undefined }) },
-    '@/lib/flags': { HTPR_7978_AI_CHIP_EVENTS_FLAG: flagKey, isFeatureEnabled: async (key, userId) => key === flagKey && userId === 42 && enabled },
     '@/lib/prisma': { default: {
       task: { findFirst: async args => { queries.push(['task', args]); return task; } },
       project: { findFirst: async args => { queries.push(['project', args]); return project; } },
@@ -105,13 +102,6 @@ function route({ enabled = true, viewer = { id: 42 }, task = { id: 5, projectId:
 
 const request = body => ({ headers: new Headers(), json: async () => body });
 const base = { event: 'clicked', surface: 'welcome-board', chipType: 'suggested', chips: ['A'], chipIndex: 0, chipText: 'A' };
-
-test('flag off logs nothing and answers 204', async () => {
-  const h = route({ enabled: false });
-  const res = await h.POST(request({ ...base, projectId: 9 }));
-  assert.equal(res.status, 204);
-  assert.deepEqual(h.recorded, []);
-});
 
 test('signed-out callers are refused', async () => {
   const h = route({ viewer: null });
@@ -210,11 +200,11 @@ test('hidden or inactive ticket questions never signal shown', () => {
   assert.match(list, /kind: "dismiss", surface: "new-ticket-questions"/);
 });
 
-test('every UI entry reads the chip events flag and the recorder is not a new component file', () => {
-  for (const file of ['src/components/AI_CHAT/WelcomeScreen.tsx', 'src/components/AI_CHAT/MessageList.tsx', 'src/hooks/MultiPages/AIChat/useAiChat.ts']) {
-    assert.match(read(file), /useFlag\(HTPR_7978_AI_CHIP_EVENTS_FLAG\)/, file);
+test('no UI entry reads a chip events flag and the recorder is not a new component file', () => {
+  for (const file of ['src/components/AI_CHAT/WelcomeScreen.tsx', 'src/components/AI_CHAT/MessageList.tsx', 'src/hooks/MultiPages/AIChat/useAiChat.ts', 'src/app/layout.tsx']) {
+    assert.ok(!read(file).includes('HTPR_7978_AI_CHIP_EVENTS_FLAG'), file);
   }
-  assert.match(read('src/app/layout.tsx'), /isFeatureEnabled\(HTPR_7978_AI_CHIP_EVENTS_FLAG/);
+  assert.match(read('src/app/layout.tsx'), /<AiChipEventRecorder \/>/);
   assert.match(read('src/hooks/MultiPages/AIChat/aiChatSend.ts'), /chipSendSignal\?\.\(/);
   assert.equal(fs.existsSync(path.join(__dirname, '..', 'src/components/AI_CHAT/AiChipEventRecorder.tsx')), false);
   assert.equal(fs.existsSync(path.join(__dirname, '..', 'src/lib/ai/AiChipEventRecorder.tsx')), true);
@@ -225,9 +215,4 @@ test('summary and ask all log ignored when the chat is left without a choice', (
   r.handle(shown(['A'], { controls: [{ chipType: 'summary-action', label: 'Summarize' }] }));
   r.leave();
   assert.deepEqual(events.map(e => [e.event, e.chipType]), [['shown', 'suggested'], ['shown', 'summary-action'], ['ignored', 'suggested'], ['ignored', 'summary-action']]);
-});
-
-test('the layout reads the guest status before it checks the chip events flag', () => {
-  const layout = read('src/app/layout.tsx');
-  assert.ok(layout.indexOf('const analyticsIsGuest') < layout.indexOf('chipEventsFlag &&'));
 });

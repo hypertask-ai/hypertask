@@ -31,7 +31,7 @@ test("dry run lists flags past their window and a rerun files nothing new", () =
     capturedAt: "2026-10-22T00:00:00.000Z",
     modes: {
       "htpr-3533-google-calendar": "EVERYONE",
-      "htpr-7978-ai-chip-events": "EVERYONE",
+      "htpr-7939-grok-gemini4-models": "EVERYONE",
       "htpr-9861-internal-comp-anthropic-first": "EVERYONE",
       "htpr-9921-dedupe-api-storms": "EVERYONE",
       "htpr-7766-chat-shortcuts": "EVERYONE",
@@ -57,7 +57,7 @@ test("dry run lists flags past their window and a rerun files nothing new", () =
   assert.equal(report.filed, 0);
   assert.equal(report.deferred, 0);
   assert.equal(report.ticketsPerRun, 10);
-  assert.deepEqual(report.missingSince, ["htpr-7978-ai-chip-events"]);
+  assert.deepEqual(report.missingSince, ["htpr-7939-grok-gemini4-models"]);
   assert.deepEqual(report.wouldFile.map((item) => [item.key, item.windowDays]), [
     ["htpr-9861-internal-comp-anthropic-first", 14],
     ["htpr-9921-dedupe-api-storms", 7],
