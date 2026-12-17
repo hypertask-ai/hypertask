@@ -1027,6 +1027,10 @@ async function perform(page, action, base, projectId, navigations, taskId, beare
     const status = Number(typeof response?.status === "function" ? response.status() : response?.status) || 0;
     recordNav(navigations, typeof response?.url === "function" ? response.url() : target, status);
     if (!(status >= 200 && status < 400)) throw new Error(`document status ${status}`);
+    if (typeof page.waitForLoadState === "function") {
+      await page.waitForLoadState("load", { timeout: 8000 }).catch(() => {});
+      await page.waitForLoadState("networkidle", { timeout: 3000 }).catch(() => {});
+    }
     return;
   }
   if (action.op === "click" || action.op === "fill") {
