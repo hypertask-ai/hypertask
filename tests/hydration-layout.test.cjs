@@ -8,6 +8,7 @@ const { renderToString } = require("react-dom/server");
 const { Provider, createStore } = require("jotai");
 const { createJiti } = require("jiti");
 const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const jiti = createJiti(__filename, {
@@ -128,17 +129,14 @@ const queryCases = [
 ];
 
 for (const [name, filename, exported, args, key, placeholder] of queryCases) {
-  test(`${name} observers hide an already-populated cache until their own hydration completes`, async () => {
+  test(`${name} observers hide an already-populated cache until their own hydration completes`, async (t) => {
     const stubs = new Map([
       ["src/utils/api/Homepage/index.ts", { getAllTeamsForLSidebar: async () => [] }],
-      ["src/utils/api/global.ts", { __esModule: true, default: { getAllProjectsMinimal: async () => [] } }],
+      ["src/utils/api/global/index.ts", { __esModule: true, default: { getAllProjectsMinimal: async () => [] } }],
       ["src/lib/appShellBootstrap/client.ts", { consumeEarlyAppShellBootstrapSlice: async () => null }],
     ]);
-    const previous = [];
     for (const [relative, exports] of stubs) {
-      const file = path.join(root, relative);
-      previous.push([file, require.cache[file]]);
-      require.cache[file] = { id: file, filename: file, loaded: true, exports };
+      stubModule(t, relative, exports);
     }
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     let hydratedRoot;
@@ -174,10 +172,6 @@ for (const [name, filename, exported, args, key, placeholder] of queryCases) {
       serverClient.clear();
     } finally {
       client.clear();
-      for (const [file, cached] of previous) {
-        if (cached) require.cache[file] = cached;
-        else delete require.cache[file];
-      }
     }
   });
 }
@@ -226,13 +220,10 @@ async function hydrateStreamedConsumer(wrap, useValue, serverValue, clientValue,
   }
 }
 
-test("a late flag consumer hydrates the server branch after its provider publishes flags", async () => {
-  const realtimeFile = path.join(root, "src/lib/realtime/client.ts");
-  const previousRealtime = require.cache[realtimeFile];
-  require.cache[realtimeFile] = {
-    id: realtimeFile, filename: realtimeFile, loaded: true,
-    exports: { connectRealtimeClient: async () => null, releaseRealtimeClientIfIdle: () => {} },
-  };
+test("a late flag consumer hydrates the server branch after its provider publishes flags", async (t) => {
+  stubModule(t, "src/lib/realtime/client.ts", {
+    connectRealtimeClient: async () => null, releaseRealtimeClientIfIdle: () => {},
+  });
   const serverClient = new QueryClient();
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   let activeClient = serverClient;
@@ -248,8 +239,6 @@ test("a late flag consumer hydrates the server branch after its provider publish
   } finally {
     serverClient.clear();
     client.clear();
-    if (previousRealtime) require.cache[realtimeFile] = previousRealtime;
-    else delete require.cache[realtimeFile];
   }
 });
 

@@ -1,13 +1,12 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
+const { stubModule: registerStub, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const modulePath = (relativePath) => path.join(root, relativePath);
-const stubModule = (relativePath, exports) => {
-  const filename = modulePath(relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-};
+const cleanup = { after: (fn) => test.after(fn) };
+const stubModule = (relativePath, exports) => registerStub(cleanup, relativePath, exports);
 
 function loadService(storedComment) {
   const calls = {
@@ -91,7 +90,7 @@ function loadService(storedComment) {
     "src/utils/controllers/comments/readReceipts.ts",
     "src/lib/ai/hyperAiConfirmation.ts",
   ]) {
-    delete require.cache[modulePath(relativePath)];
+    reloadModule(relativePath);
   }
 
   stubModule("src/lib/storage/verifyTaskAttachmentLinks.ts", { verifyTaskAttachmentLinks: async () => new Map() });

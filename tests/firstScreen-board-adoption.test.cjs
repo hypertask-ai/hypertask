@@ -2,10 +2,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
+const { stubModule } = require('./helpers/loadModule.cjs');
 require('tsx/cjs');
-const navigationId = require.resolve('next/navigation');
-require.cache[navigationId] = { id: navigationId, filename: navigationId, loaded: true,
-  exports: { usePathname: () => '/project', useSearchParams: () => new URLSearchParams('id=15'), useRouter: () => ({ replace() {} }) } };
+const cleanup = { after: (fn) => test.after(fn) };
+stubModule(cleanup, 'next/navigation', { usePathname: () => '/project', useSearchParams: () => new URLSearchParams('id=15'), useRouter: () => ({ replace() {} }) });
 const { QueryClient } = require('@tanstack/react-query');
 const { adoptBoardDocument, excludeBoardDocumentRestore } = require('../src/lib/firstScreen/boardAdoption.ts');
 const { getBoardDocument, mergeBoardDocumentProjects } = require('../src/lib/firstScreen/boardDocument.ts');

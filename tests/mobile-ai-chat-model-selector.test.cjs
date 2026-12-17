@@ -5,14 +5,18 @@ const React = require("react");
 const { act } = React;
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
+const { stubModule: registerStub } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
+const cleanup = { after: (fn) => test.after(fn) };
+const stubModule = (specifier, exports) => registerStub(cleanup, specifier, exports);
+const stubSourceModule = (relativePath, exports) =>
+  stubModule(path.join(root, relativePath), exports);
 const jiti = require("jiti")(__filename, {
   interopDefault: true,
   jsx: true,
   alias: { "@": path.join(root, "src") },
 });
-const originalCache = new Map(Object.entries(require.cache));
 let billing = { teamId: "team-1", storePlanId: "Pro", byokProviderFlags: [] };
 let enabledProviders = [
   "openai",
@@ -24,17 +28,6 @@ let enabledProviders = [
   "google",
 ];
 const pushedRoutes = [];
-
-const stubModule = (filename, exports) => {
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-};
-const stubSourceModule = (relativePath, exports) =>
-  stubModule(path.join(root, relativePath), exports);
 
 stubSourceModule("src/hooks/General/useCurrentBoardBilling.ts", {
   useCurrentBoardBilling: () => billing,
@@ -86,13 +79,6 @@ const {
   getMobileAiChatModelLabel,
   MOBILE_AI_CHAT_QUICK_MODEL_IDS,
 } = jiti(path.join(root, "src/lib/aiModelOptions.ts"));
-
-for (const filename of Object.keys(require.cache)) {
-  if (!originalCache.has(filename)) delete require.cache[filename];
-}
-for (const [filename, cachedModule] of originalCache) {
-  require.cache[filename] = cachedModule;
-}
 
 const selectedOption = (id) => {
   const option = getAiModelOptionById(id);

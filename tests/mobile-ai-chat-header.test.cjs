@@ -5,27 +5,20 @@ const React = require("react");
 const { act } = React;
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
+const { stubModule: registerStub } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
+const cleanup = { after: (fn) => test.after(fn) };
+const stubModule = (specifier, exports) => registerStub(cleanup, specifier, exports);
+const stubSourceModule = (relativePath, exports) =>
+  stubModule(path.join(root, relativePath), exports);
 const jiti = require("jiti")(__filename, {
   interopDefault: true,
   jsx: true,
   alias: { "@": path.join(root, "src") },
 });
-const originalCache = new Map(Object.entries(require.cache));
 const TestChatContext = React.createContext(undefined);
 const toastErrors = [];
-
-const stubModule = (filename, exports) => {
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-};
-const stubSourceModule = (relativePath, exports) =>
-  stubModule(path.join(root, relativePath), exports);
 
 stubModule(require.resolve("next/navigation"), {
   useRouter: () => ({ push: () => {} }),
@@ -92,13 +85,6 @@ const { MobileViewContext } = jiti(
 const { ChatHeader } = jiti(
   path.join(root, "src/components/AI_CHAT/ChatHeader.tsx"),
 );
-
-for (const filename of Object.keys(require.cache)) {
-  if (!originalCache.has(filename)) delete require.cache[filename];
-}
-for (const [filename, cachedModule] of originalCache) {
-  require.cache[filename] = cachedModule;
-}
 
 function deferred() {
   let resolve;

@@ -5,27 +5,20 @@ const React = require("react");
 const { act } = React;
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
+const cleanup = { after: (fn) => test.after(fn) };
 const jiti = require("jiti")(__filename, {
   interopDefault: true,
   jsx: { runtime: "automatic", importSource: "react" },
   alias: { "@": path.join(root, "src") },
 });
 
-const stubModule = (filename, exports) => {
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-};
-
-stubModule(path.join(root, "src/lib/state.tsx"), {
+stubModule(cleanup, "src/lib/state.tsx", {
   useRecoilValue: () => ({ weekStartsOn: "monday" }),
 });
-stubModule(path.join(root, "src/store/index.ts"), {
+stubModule(cleanup, "src/store/index.ts", {
   calendarSettingsAtom: {},
 });
 
