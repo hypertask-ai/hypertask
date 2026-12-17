@@ -2,14 +2,13 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
 const { NextRequest } = require("next/server");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const routePath = path.join(
   root,
   "src/app/api/connections/[clientId]/route.ts",
 );
-const prismaPath = path.join(root, "src/lib/prisma.ts");
-const sessionPath = path.join(root, "src/lib/auth/getSessionUser.ts");
 const jiti = require("jiti")(__filename, {
   interopDefault: true,
   alias: { "@": path.join(root, "src") },
@@ -124,18 +123,8 @@ function loadRoute({
 
   activePrisma = prisma;
   activeSessionUserId = sessionUserId;
-  require.cache[prismaPath] = {
-    id: prismaPath,
-    filename: prismaPath,
-    loaded: true,
-    exports: { __esModule: true, default: prismaProxy },
-  };
-  require.cache[sessionPath] = {
-    id: sessionPath,
-    filename: sessionPath,
-    loaded: true,
-    exports: sessionProxy,
-  };
+  stubModule({ after() {} }, "src/lib/prisma.ts", { __esModule: true, default: prismaProxy });
+  stubModule({ after() {} }, "src/lib/auth/getSessionUser.ts", sessionProxy);
 
   const { DELETE } = jiti(routePath);
   return { DELETE, calls };

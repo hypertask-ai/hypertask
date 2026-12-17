@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 let jitiEntryId = 0;
@@ -10,13 +11,12 @@ function modulePath(relativePath) {
 }
 
 function stubModule(relativePath, exports) {
-  const filename = modulePath(relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubCached({ after() {} }, relativePath, exports);
 }
 
 function resetModules(relativePaths) {
   for (const relativePath of relativePaths) {
-    delete require.cache[modulePath(relativePath)];
+    reloadModule(relativePath);
   }
 }
 
