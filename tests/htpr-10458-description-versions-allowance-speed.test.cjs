@@ -2,17 +2,14 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const deferred = () => { let resolve; const promise = new Promise((done) => { resolve = done; }); return { promise, resolve }; };
-const settle = () => new Promise((resolve) => setImmediate(resolve));
-
-test("description versions starts task and version reads in parallel with join and 404s without agent lookup", async () => {
+test("description versions loads task access first, joins both reads, and 404s without version or agent lookup", async () => {
   const started = [];
-  const gates = { task: deferred(), versions: deferred() };
   const args = {};
+  let taskResult = { id: 12, description_: { content: "" } };
   let agentCalls = 0;
   const prisma = {
-    task: { findFirst: async (value) => { started.push("task"); args.task = value; return gates.task.promise; } },
-    docVersion: { findMany: async (value) => { started.push("versions"); args.versions = value; return gates.versions.promise; } },
+    task: { findFirst: async (value) => { started.push("task"); args.task = value; return taskResult; } },
+    docVersion: { findMany: async (value) => { started.push("versions"); args.versions = value; return []; } },
     agent: { findMany: async () => { agentCalls += 1; return []; } },
   };
   const { GET } = loadModule("src/app/api/tasks/[taskId]/description-versions/route.ts", {
@@ -25,15 +22,23 @@ test("description versions starts task and version reads in parallel with join a
     "@/lib/parsePositiveInt": { parsePositiveInt: () => 12 },
     "@/utils/controllers/tasks/assertTaskAccess": { taskAccessWhere: () => ({}) },
   });
-  const pending = GET({ headers: new Headers() }, { params: Promise.resolve({ taskId: "12" }) });
-  await settle();
-  assert.deepEqual([...started].sort(), ["task", "versions"]);
+
+  const accessible = await GET({ headers: new Headers() }, { params: Promise.resolve({ taskId: "12" }) });
+  assert.equal(accessible.status, 200);
+  assert.deepEqual(started, ["task", "versions"]);
   assert.equal(args.task.relationLoadStrategy, "join");
   assert.equal(args.versions.relationLoadStrategy, "join");
-  gates.task.resolve(null);
-  gates.versions.resolve([]);
-  const response = await pending;
-  assert.equal(response.status, 404);
+
+  started.length = 0;
+  delete args.task;
+  delete args.versions;
+  agentCalls = 0;
+  taskResult = null;
+  const missing = await GET({ headers: new Headers() }, { params: Promise.resolve({ taskId: "12" }) });
+  assert.equal(missing.status, 404);
+  assert.deepEqual(started, ["task"]);
+  assert.equal(args.task.relationLoadStrategy, "join");
+  assert.equal(args.versions, undefined);
   assert.equal(agentCalls, 0);
 });
 
