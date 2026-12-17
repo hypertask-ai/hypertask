@@ -1,18 +1,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const path = require('node:path');
-const { createJiti } = require('jiti');
 const { JSDOM } = require('jsdom');
-const root = path.resolve(__dirname, '..');
+const { loadModule } = require('./helpers/loadModule.cjs');
 
 async function withWriter(config, check) {
-  const cached = new Map(Object.entries(require.cache));
   const dom = new JSDOM('');
   const saved = ['DOMParser', 'fetch'].map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]);
-  const source = (file, exports) => {
-    const filename = path.join(root, file);
-    require.cache[filename] = { id: filename, filename, loaded: true, exports };
-  };
   const defaults = [], writes = [], creates = [], linked = [], uploaded = [];
   global.DOMParser = dom.window.DOMParser;
   global.fetch = async (url, options) => {
@@ -22,23 +15,25 @@ async function withWriter(config, check) {
     return { ok: config.writerOk ?? true, text: async () => config.html ?? '<h1 id="ai-generated-task-title">Fix checkout spacing</h1><p>Match the screenshot.</p>' };
   };
   try {
-    source('src/lib/deriveCurrentBoardBilling.ts', { deriveCurrentBoardBilling: () => ({ byokProviderFlags: [] }) });
-    source('src/lib/createTaskAttachmentUploads.ts', {
-      startCreateTaskUpload(file) {
-        uploaded.push(file);
-        return { id: file.name, promise: config.uploadFails ? Promise.reject(new Error('Upload failed')) : Promise.resolve({ url: `https://files.hypertask.app/${file.name}` }) };
+    const stubs = {
+      '@/lib/deriveCurrentBoardBilling': { deriveCurrentBoardBilling: () => ({ byokProviderFlags: [] }) },
+      '@/lib/createTaskAttachmentUploads': {
+        startCreateTaskUpload(file) {
+          uploaded.push(file);
+          return { id: file.name, promise: config.uploadFails ? Promise.reject(new Error('Upload failed')) : Promise.resolve({ url: `https://files.hypertask.app/${file.name}` }) };
+        },
+        createTaskUploadById() {}, retryCreateTaskUpload() {},
+        bindCreateTaskUploads(taskId, files) { linked.push({ taskId, files }); },
       },
-      createTaskUploadById() {}, retryCreateTaskUpload() {},
-      bindCreateTaskUploads(taskId, files) { linked.push({ taskId, files }); },
-    });
-    source('src/utils/api/global/apiHelpers/createTaskGloballycontroller.ts', { default: async (body) => {
-      creates.push(body);
-      if (config.onCreate) await config.onCreate(body);
-      if (config.createThrows) throw new Error('Create failed');
-      if (config.createFails) return { error: true };
-      if (config.missingTask) return { error: false, resposne: {} };
-      return { resposne: { newTask: { id: 91, uniqueIndex: 44, projectId: body.projectId, sectionId: body.sectionId, ticketNumber: 'QASA-44' } } };
-    } });
+      '@/utils/api/global/apiHelpers/createTaskGloballycontroller': { default: async (body) => {
+        creates.push(body);
+        if (config.onCreate) await config.onCreate(body);
+        if (config.createThrows) throw new Error('Create failed');
+        if (config.createFails) return { error: true };
+        if (config.missingTask) return { error: false, resposne: {} };
+        return { resposne: { newTask: { id: 91, uniqueIndex: 44, projectId: body.projectId, sectionId: body.sectionId, ticketNumber: 'QASA-44' } } };
+      } },
+    };
     const axios = { get: async (_url, options) => {
       defaults.push(options.params);
       if (options.params.sectionId !== undefined) {
@@ -47,26 +42,22 @@ async function withWriter(config, check) {
       }
       return { data: config.defaults ?? { sectionId: 12, section: 'Todo', ranking: 'a' } };
     } };
-    source('src/lib/httpClient.ts', { getJson: async (url) => {
+    stubs['axios'] = { default: axios };
+    stubs['@/lib/httpClient'] = { getJson: async (url) => {
       const params = Object.fromEntries(new URL(url, 'https://test.local').searchParams);
       for (const key of ['projectId', 'sectionId']) if (key in params) params[key] = Number(params[key]);
       return (await axios.get(url.split('?')[0], { params })).data;
-    } });
-    const axiosPath = require.resolve('axios');
-    require.cache[axiosPath] = { id: axiosPath, filename: axiosPath, loaded: true, exports: { default: axios } };
-    const jiti = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false });
-    const api = jiti(path.join(root, 'src/lib/ai/composeTask.ts'));
+    } };
+    const api = loadModule('src/lib/ai/composeTask.ts', stubs);
     const project = { id: 7, section: config.sections ?? [{ id: 12, section_title: 'Bugs' }, { id: 13, section_title: 'Improvements' }, { id: 14, section_title: 'Features' }], uniqueIdentifier: 'QASA', teamId: 'team-a', ai_custom_instructions: [{ customInstruction: 'Use our board template', source_selected: 'openai', model_selected: 'board-model' }] };
     await check({ ...api, defaults, writes, creates, linked, uploaded, project });
   } finally {
-    for (const key of Object.keys(require.cache)) if (!cached.has(key)) delete require.cache[key];
-    for (const [key, value] of cached) require.cache[key] = value;
     for (const [key, descriptor] of saved) descriptor ? Object.defineProperty(global, key, descriptor) : delete global[key];
     dom.window.close();
   }
 }
 
-const types = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false })(path.join(root, 'src/lib/ai/taskWriterTicketType.ts'));
+const types = loadModule('src/lib/ai/taskWriterTicketType.ts');
 const span = (value) => `<span id="ai-generated-task-type" style="display:none">${value}</span>`;
 const typed = (value, extra = '') => ({
   ok: true,

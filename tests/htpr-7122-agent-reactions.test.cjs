@@ -1,25 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const { createJiti } = require("jiti");
-
-const root = path.resolve(__dirname, "..");
-let loads = 0;
-
-function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-}
-
-function loadTs(relativePath, { stubs = false } = {}) {
-  delete require.cache[path.join(root, relativePath)];
-  const jiti = createJiti(path.join(root, `tests/htpr-7122-loader-${++loads}.cjs`), {
-    alias: { "@": path.join(root, "src") },
-    interopDefault: true,
-    ...(stubs ? {} : { fsCache: false, moduleCache: false }),
-  });
-  return jiti(path.join(root, relativePath));
-}
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function fakeTx(rows) {
   let nextId = rows.length + 1;
@@ -69,7 +50,7 @@ const ownerThumb = () => ({
 });
 
 test("an agent's reaction is saved as the agent, next to its owner's own", async () => {
-  const { writeCommentReaction } = loadTs("src/lib/mcp/comments/reactionStore.ts");
+  const { writeCommentReaction } = loadModule("src/lib/mcp/comments/reactionStore.ts");
   const tx = fakeTx([ownerThumb()]);
   const result = await writeCommentReaction(tx, {
     commentId: 7, taskId: 42, userId: 6, agent: RUNNER, emoji: "\u{1F44D}", active: true,
@@ -81,7 +62,7 @@ test("an agent's reaction is saved as the agent, next to its owner's own", async
 });
 
 test("an agent removing its reaction keeps the owner's reaction", async () => {
-  const { writeCommentReaction } = loadTs("src/lib/mcp/comments/reactionStore.ts");
+  const { writeCommentReaction } = loadModule("src/lib/mcp/comments/reactionStore.ts");
   const tx = fakeTx([ownerThumb()]);
   const input = { commentId: 7, taskId: 42, userId: 6, agent: RUNNER, emoji: "\u{1F44D}" };
   await writeCommentReaction(tx, { ...input, active: true });
@@ -95,7 +76,7 @@ test("an agent removing its reaction keeps the owner's reaction", async () => {
 });
 
 test("a person's API reaction never revives or removes their agent's row", async () => {
-  const { writeCommentReaction } = loadTs("src/lib/mcp/comments/reactionStore.ts");
+  const { writeCommentReaction } = loadModule("src/lib/mcp/comments/reactionStore.ts");
   const tx = fakeTx([{ ...ownerThumb(), id: "agent-row", agentId: RUNNER.id, agentDisplayName: "Runner 5" }]);
   const input = { commentId: 7, taskId: 42, userId: 6, agent: null, emoji: "\u{1F44D}" };
   const added = await writeCommentReaction(tx, { ...input, active: true });
@@ -112,7 +93,6 @@ test("the web emoji click only ever finds and deletes the person's own rows", as
   const seed = (...seeded) => {
     rows.splice(0, rows.length, ...seeded);
   };
-  stubModule("src/lib/auth/agentScope.ts", { withAgentScopeRequest: (_req, run) => run() });
   const db = {
       $executeRaw: async () => 0,
       $transaction: async (run) => run(db),
@@ -126,21 +106,23 @@ test("the web emoji click only ever finds and deletes the person's own rows", as
         },
       },
   };
-  stubModule("src/lib/prisma.ts", { default: db });
-  stubModule("src/models/model.ts", {});
-  stubModule("src/utils/controllers/FCM/index.ts", { sendDataNewCommentFCM: async () => {} });
-  stubModule("src/utils/controllers/notifications/creation-service/check-reminder_create-notification.ts", {});
-  stubModule("src/lib/realtime/server.ts", { broadcastTaskComment: async () => {} });
-  stubModule("src/utils/controllers/comments/readReceipts.ts", { omitCommentSeen: (comment) => comment });
-  stubModule("src/lib/agentWebhooks/commentReaction.ts", {
-    prepareCommentReactionWebhook: async () => null,
-    persistCommentReactionWebhook: async () => [],
+  const { default: handler } = loadModule("src/pages/api/comments/addReaction.ts", {
+    "@/lib/auth/agentScope": { withAgentScopeRequest: (_req, run) => run() },
+    "@/lib/prisma": { default: db },
+    "@/models/model": {},
+    "@/utils/controllers/FCM": { sendDataNewCommentFCM: async () => {} },
+    "@/utils/controllers/notifications/creation-service/check-reminder_create-notification": {},
+    "@/lib/realtime/server": { broadcastTaskComment: async () => {} },
+    "@/utils/controllers/comments/readReceipts": { omitCommentSeen: (comment) => comment },
+    "@/lib/agentWebhooks/commentReaction": {
+      prepareCommentReactionWebhook: async () => null,
+      persistCommentReactionWebhook: async () => [],
+    },
+    "@/lib/agentWebhooks/outbox": { publishAgentWebhookDeliveries: async () => {} },
+    "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 6 }) },
+    "@/utils/controllers/tasks/assertTaskAccess": { userCanAccessTaskContent: async () => true },
+    "@/utils/controllers/projects/getAllIncludes": { taskWriteAccessWhere: () => ({}) },
   });
-  stubModule("src/lib/agentWebhooks/outbox.ts", { publishAgentWebhookDeliveries: async () => {} });
-  stubModule("src/lib/auth/getSessionUser.ts", { getSessionUser: async () => ({ userId: 6 }) });
-  stubModule("src/utils/controllers/tasks/assertTaskAccess.ts", { userCanAccessTaskContent: async () => true });
-  stubModule("src/utils/controllers/projects/getAllIncludes.ts", { taskWriteAccessWhere: () => ({}) });
-  const { default: handler } = loadTs("src/pages/api/comments/addReaction.ts", { stubs: true });
   const base = { taskId: 42, commentId: 7, emoji: "\u{1F44D}", unified: "1f44d", userId: 6 };
   const click = async (body) => {
     const res = { statusCode: 0, status(code) { this.statusCode = code; return this; }, json(payload) { this.body = payload; return this; } };
@@ -159,7 +141,7 @@ test("the web emoji click only ever finds and deletes the person's own rows", as
 });
 
 test("a reaction write response hides agents, and survives a rejected agent lookup", async () => {
-  const { mapReactionWriteResult } = loadTs("src/lib/mcp/comments/reactionResponse.ts");
+  const { mapReactionWriteResult } = loadModule("src/lib/mcp/comments/reactionResponse.ts");
   const agentRow = { createdAt, id: "r1", emoji: "👍", userId: 6, agentId: RUNNER.id, agentDisplayName: "Runner 5" };
   const human = { createdAt, id: "r2", emoji: "👍", userId: 7, agentId: null, agentDisplayName: null };
   const result = { changed: true, reaction: agentRow, reactions: [agentRow, human] };
@@ -191,7 +173,7 @@ test("a reaction write response hides agents, and survives a rejected agent look
 });
 
 test("MCP reads mark an agent reaction and never attach the owner's user", () => {
-  const { mapMcpCommentReaction, reactionAgentIds, commentReactionInclude } = loadTs(
+  const { mapMcpCommentReaction, reactionAgentIds, commentReactionInclude } = loadModule(
     "src/lib/mcp/comments/reactionResponse.ts",
   );
   assert.equal(commentReactionInclude.select.agentId, true);
@@ -214,7 +196,7 @@ test("MCP reads mark an agent reaction and never attach the owner's user", () =>
 });
 
 test("the tooltip names the agent, even for the agent's owner", () => {
-  const { reactorsLabel } = loadTs(
+  const { reactorsLabel } = loadModule(
     "src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/reactorsLabel.ts",
   );
   const runner = { id: null, displayName: "Runner 5 (agent)" };
@@ -227,20 +209,21 @@ test("the tooltip names the agent, even for the agent's owner", () => {
 
 test("a reaction webhook event carries the reacting agent as its actor", async () => {
   const actorInputs = [];
-  stubModule("src/lib/prisma.ts", { default: {} });
-  stubModule("src/lib/flags.ts", { isFeatureEnabled: async () => true });
-  stubModule("src/lib/agentWebhooks/outbox.ts", {
-    resolveAgentWebhookActor: async (_tx, input) => {
-      actorInputs.push(input);
-      return { userId: input.userId, agentId: input.agentId, displayName: "Runner 5" };
+  const mod = loadModule("src/lib/agentWebhooks/commentReaction.ts", {
+    "@/lib/prisma": { default: {} },
+    "@/lib/flags": { isFeatureEnabled: async () => true },
+    "./outbox": {
+      resolveAgentWebhookActor: async (_tx, input) => {
+        actorInputs.push(input);
+        return { userId: input.userId, agentId: input.agentId, displayName: "Runner 5" };
+      },
+      persistAgentWebhookEvents: async (_tx, input) => {
+        assert.equal(input.actor.agentId, RUNNER.id);
+        return ["d1"];
+      },
+      publishAgentWebhookDeliveries: async () => {},
     },
-    persistAgentWebhookEvents: async (_tx, input) => {
-      assert.equal(input.actor.agentId, RUNNER.id);
-      return ["d1"];
-    },
-    publishAgentWebhookDeliveries: async () => {},
   });
-  const mod = loadTs("src/lib/agentWebhooks/commentReaction.ts", { stubs: true });
   const prepared = {
     agentId: "agent-other",
     comment: { id: 55, text: "x", task: { id: 9, projectId: 15, ticketNumber: "HTPR-7122", title: "T" } },
