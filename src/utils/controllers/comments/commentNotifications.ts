@@ -1,6 +1,5 @@
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
-import type { CommentDependencies } from './commentCreationTypes';
-import type { CreateCommentParams } from './commentCreationTypes';
+import type { CommentDependencies, CreateCommentParams } from './commentCreationTypes';
 
 export async function resolveCommentRecipientUserIds(
   dependencies: CommentDependencies,

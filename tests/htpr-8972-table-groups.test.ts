@@ -1,14 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ITask } from "../src/models/model";
-import { buildTableSectionsGroupedByTag } from "../src/lib/table-view/tableGroupByTag";
+import { buildTableSectionsGroupedByTag, parseTableCollapsedSections, serializeTableCollapsedSections, tableTaskRowKey } from "../src/lib/table-view/tableGroupByTag";
 import { getSortComparator } from "../src/components/PageComponents/Kanban/TableView/tableViewShared";
 import { shouldFlattenSortedRows } from "../src/components/PageComponents/Kanban/TableView/tableSortFlatten";
-import {
-  parseTableCollapsedSections,
-  serializeTableCollapsedSections,
-  tableTaskRowKey,
-} from "../src/lib/table-view/tableGroupByTag";
 import { getTableRowDragData } from "../src/components/PageComponents/Kanban/TableView/tableRowDrag";
 
 test("the flatten helper keeps its My Tasks rule and the fold flag decides on a board", () => {

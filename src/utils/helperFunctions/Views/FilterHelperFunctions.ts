@@ -4,7 +4,7 @@ import { getFromLocalStorage, setInLocalStorage, returnSortedItems } from "@/uti
 import { IPrioritiesConstants, IEstimateConstants } from "@/lib/constants/constants";
 import { buildViewId, getActiveFiltersFromProject } from "./ViewsHelperFunctions";
 import { daysSince, stalenessLevel } from "@/lib/staleness";
-import { addDays, endOfDay, endOfMonth, endOfWeek, isSameDay, startOfDay, startOfMonth, startOfWeek, subDays } from "date-fns";
+import { addDays, endOfDay, endOfMonth, endOfWeek, format, isSameDay, startOfDay, startOfMonth, startOfWeek, subDays } from "date-fns";
 import {
   BuiltinViewContext,
   BuiltinViewId,
@@ -466,8 +466,6 @@ export function applyFilters(
   });
 }
 
-
-import { format } from 'date-fns';
 
 export const renderDynamicDateRange = (option: { isDynamic: any; dynamicRange: string; }, calculateDynamicDateRange: (arg0: any) => any, className = "text-text-light-gray text-meta") => {
   if (!option?.isDynamic || !option?.dynamicRange || option.dynamicRange === "ANY") {

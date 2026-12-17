@@ -2377,52 +2377,7 @@
       "count": 2
     }
   },
-  "src/lib/slack/chat.ts": {
-    "import/no-duplicates": {
-      "count": 5
-    }
-  },
-  "src/lib/slack/taskCreate.ts": {
-    "import/no-duplicates": {
-      "count": 5
-    }
-  },
-  "src/lib/slack/threadSummary.ts": {
-    "import/no-duplicates": {
-      "count": 5
-    }
-  },
-  "src/pages/api/ai/project/customInstruction.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/pages/api/queues/duedateQueue.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/pages/api/queues/inboxQueue.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/pages/api/teams/aiFeatureModels.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
   "src/utils/Providers.tsx": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/utils/controllers/comments/commentNotifications.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/utils/controllers/comments/persistComment.ts": {
     "import/no-duplicates": {
       "count": 2
     }
@@ -2430,41 +2385,6 @@
   "src/utils/controllers/reports/statusUpdate.ts": {
     "import/no-duplicates": {
       "count": 5
-    }
-  },
-  "src/utils/helperFunctions/Views/BoardEmptyStateHelper.ts": {
-    "import/no-duplicates": {
-      "count": 3
-    }
-  },
-  "src/utils/helperFunctions/Views/FilterHelperFunctions.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "tests/ci-image-sources.test.cjs": {
-    "no-redeclare": {
-      "count": 1
-    }
-  },
-  "tests/editor-writing-assistance.test.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "tests/fixtures/typed-api-client-contract.ts": {
-    "import/no-duplicates": {
-      "count": 8
-    }
-  },
-  "tests/htpr-8972-table-groups.test.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "tests/mcp-transports.test.ts": {
-    "import/no-duplicates": {
-      "count": 2
     }
   }
 }

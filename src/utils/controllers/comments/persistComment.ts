@@ -1,6 +1,5 @@
-import type { CommentDependencies } from './commentCreationTypes';
+import type { CommentDependencies, CreateCommentParams } from './commentCreationTypes';
 import type { WebhookDelivery } from "@/lib/mcp/webhooks/events";
-import type { CreateCommentParams } from './commentCreationTypes';
 import { findCommentWebhookAgentIds } from './agentCommentFanout';
 
 const INBOUND_PROCESSING_LEASE_MS = 5 * 60_000;
