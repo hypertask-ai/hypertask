@@ -1,5 +1,9 @@
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import prisma from "@/lib/prisma";
+import {
+  isBlockingRelationType,
+  wouldCreateBlockingCycle,
+} from "@/lib/tasks/blockingRelationCycle";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 
 export const taskRelationTypes = [
@@ -129,6 +133,20 @@ export const addRelatedTasks = async (relations: any, userId: number, agentId?: 
 
             if (taskToFind.id === currentTask.id) continue;
 
+            if (
+              isBlockingRelationType(relationType) &&
+              (await wouldCreateBlockingCycle(prisma, {
+                sourceTaskId: currentTask.id,
+                targetTaskId: taskToFind.id,
+                relationType,
+              }))
+            ) {
+              return {
+                status: 400,
+                json: { message: "Blocking relation would create a dependency cycle" },
+              };
+            }
+
             if (!existingRelation) {
               const relation = await prisma.taskRelations.create({
                 data: {
@@ -143,15 +161,17 @@ export const addRelatedTasks = async (relations: any, userId: number, agentId?: 
 
               relationAdded.push(relation);
             } else if (
-              existingRelation.sourceTaskId === currentTask.id &&
-              existingRelation.targetTaskId === taskToFind.id &&
-              existingRelation.relationType !== relationType
+              existingRelation.relationType !== relationType ||
+              existingRelation.sourceTaskId !== currentTask.id ||
+              existingRelation.targetTaskId !== taskToFind.id
             ) {
               const relation = await prisma.taskRelations.update({
                 where: {
                   id: existingRelation.id,
                 },
                 data: {
+                  sourceTaskId: currentTask.id,
+                  targetTaskId: taskToFind.id,
                   relationType: relationType,
                 },
                 include: {

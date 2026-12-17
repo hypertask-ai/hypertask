@@ -496,6 +496,7 @@ test("empty saved descriptions keep the existing editor path and real phone and 
       "./DragHandleTiptap": { default: () => null },
       "@/hooks/useFlag": { useFlag: () => enabled },
       "@/lib/flags/keys": {},
+      "next/dynamic": { default: () => () => null },
     }).default;
     for (const isMbl of [true, false]) {
       const html = renderToStaticMarkup(React.createElement(MobileViewContext.Provider, { value: isMbl }, React.createElement(TiptapEditor)));

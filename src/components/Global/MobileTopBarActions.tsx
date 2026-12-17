@@ -13,6 +13,8 @@ import { MOBILE_TARGET } from "@/lib/configs/general.config";
 import UserAvatar from "@/components/Common/UserAvatar";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7983_FREE_MODE_SIGNUP_FLAG } from "@/lib/flags/definitions/htpr-7983-free-mode-signup";
+import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
+import CommandDoorButton from "@/components/Common/CommandDoorButton";
 import { isGuestUser } from "@/lib/demo/guest";
 
 const MobileTopBarActions = ({
@@ -28,6 +30,7 @@ const MobileTopBarActions = ({
   const setShowGuestLogin = useSetRecoilState(showGuestLoginAtom);
   const setShowAccountSwitcher = useSetRecoilState(showAccountSwitcherAtom);
   const freeModeSignupEnabled = useFlag(HTPR_7983_FREE_MODE_SIGNUP_FLAG);
+  const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
   const guestVisitor = isGuestUser(currentUser);
   const { toggleShowCommands } = useHypertasksRecoilStates();
   const profileLabel = "Switch account";
@@ -57,6 +60,16 @@ const MobileTopBarActions = ({
         </button>
       )}
 
+      {lightningDoorEnabled ? (
+        <CommandDoorButton
+          variant="bar"
+          label="Commands"
+          ariaLabel="Commands"
+          className={`${MOBILE_TARGET} gap-1 px-1 text-white-black`}
+          onClick={() => toggleShowCommands()}
+        />
+      ) : null}
+      {!lightningDoorEnabled && (
       <button
         type="button"
         aria-label="Commands"
@@ -66,6 +79,7 @@ const MobileTopBarActions = ({
         <CommandIcon size={17} strokeWidth={1.75} />
         <span className="text-meta">Commands</span>
       </button>
+      )}
 
       <button
         type="button"

@@ -33,7 +33,7 @@ With `htpr-10313-disable-verify-code-stats` on (`OWNER_AND_QA`), `GET /api/auth/
 `agent-browser`, headless, against production, signed in with a saved
 storage state passed as `--state` (the plan files are in `INDEX.md`'s
 "Plan accounts" section; flag checks use the two files named in
-`verify-qa/SKILL.md`). Don't drive the OAuth consent screen or mint your own
+`verify-hypertask/SKILL.md`). Don't drive the OAuth consent screen or mint your own
 JWT; use the saved session cookies like every other verification does.
 Confirm the `nookies_user` cookie lands and the app boots into a board, not a
 blank shell.

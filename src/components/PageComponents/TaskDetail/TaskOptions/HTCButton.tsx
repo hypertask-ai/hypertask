@@ -1,12 +1,15 @@
 import React, { useContext } from "react";
 import Image from "next/image";
 import Tooltip from "@/components/Common/Tooltip";
+import CommandDoorButton from "@/components/Common/CommandDoorButton";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { useRecoilState } from "@/lib/state";
 import { showCommandsAtom } from "@/store";
 import { CommandMode } from "@/models/enums";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import useDarkMode from "@/hooks/MultiPages/HTC/useDarkMode";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
 
 const HTCButton = ({
   isKanban = false,
@@ -20,6 +23,24 @@ const HTCButton = ({
   const isMobile = useContext(MobileViewContext);
   const { effectiveTheme } = useDarkMode();
   const isApple = useDeviceContext();
+  const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
+
+  if (lightningDoorEnabled)
+    return (
+      <CommandDoorButton
+        variant={isKanban ? "item" : "bar"}
+        ariaLabel={isKanban ? "Card commands" : "Task commands"}
+        className={isKanban ? "text-text-light-gray hover:text-white-black" : "-m-1.5 text-text-light-gray hover:text-white-black"}
+        tooltipLeft={isKanban ? -225 : -235}
+        tooltipBottom={isKanban ? 30 : -45}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (htcButtonCallback) htcButtonCallback();
+          setShowCommands({ show: true, mode: CommandMode.Command });
+        }}
+      />
+    );
 
   if (isMobile)
     return (

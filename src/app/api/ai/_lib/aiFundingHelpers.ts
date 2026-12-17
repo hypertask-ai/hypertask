@@ -45,6 +45,13 @@ export function isVercelAiGatewayKey(apiKey: unknown): apiKey is string {
   return typeof apiKey === "string" && apiKey.trim().startsWith("vck_");
 }
 
+export function hypertaskGatewayFundingSourceForPlan(
+  plan: StorePlanKind | undefined,
+  fundingSource?: "managed" | "shared",
+): "managed" | "shared" {
+  return fundingSource === "managed" || fundingSource === "shared" ? fundingSource : plan === "Pro" || plan === "AI" ? "managed" : "shared";
+}
+
 export function platformAnthropicApiKey(): string | undefined {
   return process.env[PLATFORM_ANTHROPIC_ENV_VAR]?.trim() || undefined;
 }

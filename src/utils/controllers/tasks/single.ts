@@ -9,7 +9,7 @@ import { isTaskSaveTimeout, taskSaveBudget, taskSaveTimeoutResult, taskSaveTrans
 import { assertParentTaskOnBoard, ParentTaskCycleError, ParentTaskNotFoundError } from "@/utils/controllers/tasks/parentTaskAccess";
 import { enqueueAgentTaskCompletion } from "@/lib/telemetry/activationOccurrences";
 import prisma from "@/lib/prisma";
-import { IUser } from "@/models/model";
+import { IUserActor } from "@/models/model";
 import { Prisma, Status } from "@prisma/client";
 import createActivity from "../activities/createActivity";
 import {
@@ -70,7 +70,7 @@ class OpenObservationGateError extends Error {}
 
 export async function updateTaskSingle(
   newTask: any,
-  currentUser: IUser,
+  currentUser: IUserActor,
   agentId?: string | null,
   options: UpdateTaskSingleOptions = {},
 ): Promise<UpdateTaskSingleResult> {

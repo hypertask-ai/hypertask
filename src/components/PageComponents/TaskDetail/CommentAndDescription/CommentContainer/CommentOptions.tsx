@@ -15,6 +15,9 @@ import { CommandMode } from "@/models/enums";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { MoreHorizontal, ThumbsUp } from "lucide-react";
 import { thumbsUpEmoji } from "@/lib/constants/constants";
+import CommandDoorButton from "@/components/Common/CommandDoorButton";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
 
 export const CommentOptions = ({
   isCurrentUserCreator,
@@ -26,6 +29,7 @@ export const CommentOptions = ({
   const isApple = useDeviceContext();
   const [_, setShowCommands] = useRecoilState(showCommandsAtom);
   const [currentUser] = useRecoilState(currentUserAtom);
+  const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
   const className = useMemo(
     () =>
       "cursor-pointer relative group transition-opacity ease-in-out duration-100 rounded-lg [.ht-square-corners_&]:rounded-[4px] xs:mb-[5px] sm:mb-0",
@@ -101,6 +105,26 @@ export const CommentOptions = ({
           </div>
         )}
 
+        {lightningDoorEnabled ? (
+          <div className="relative -my-1 flex h-6 w-6 items-center justify-center">
+            <CommandDoorButton
+              variant="item"
+              ariaLabel="Comment commands"
+              hiddenUntilHover
+              className="text-icon-dark-gray hover:text-white-black"
+              tooltipLeft={-235}
+              tooltipBottom={-45}
+              onClick={() =>
+                setShowCommands({
+                  show: true,
+                  mode: CommandMode.Command,
+                  commentIndex: i,
+                })
+              }
+            />
+          </div>
+        ) : null}
+        {!lightningDoorEnabled && (
         <div
           className={cn(
             className,
@@ -130,6 +154,7 @@ export const CommentOptions = ({
             />
           )}
         </div>
+        )}
         <CreatedAtCard stacked={isStacked} createdAt={comment.createdAt} />
       </div>
     </>

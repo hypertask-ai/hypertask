@@ -3,6 +3,7 @@ import { lockTaskTeamScope } from "@/lib/mcp/tasks/agentMutationFence"
 import type { NotificationType, Prisma } from '@prisma/client'
 import { broadcastInboxChange } from '@/lib/realtime/server'
 import checkReminderAndCreateNotification from '@/utils/controllers/notifications/creation-service/check-reminder_create-notification'
+import { syncMyTasksSnoozeFromReminder } from '@/utils/controllers/tasks/myTasksSnooze'
 import { withTaskInboxWriteLock } from './writeLocks'
 
 type InboxIdentity = {
@@ -98,7 +99,7 @@ export async function setTaskMovedToInboxState(
         data: { status: 'Archive', archivedAt },
       })
       if (input.agentId == null) {
-        await tx.reminder.updateMany({
+        const archivedReminders = await tx.reminder.updateMany({
           where: {
             userId: input.userId,
             taskId: input.taskId,
@@ -107,6 +108,14 @@ export async function setTaskMovedToInboxState(
           },
           data: { status: 'Archive', updatedAt: archivedAt },
         })
+        if (archivedReminders.count > 0) {
+          await syncMyTasksSnoozeFromReminder({
+            userId: input.userId,
+            taskId: input.taskId,
+            snoozeUntil: null,
+            client: tx,
+          })
+        }
       }
     }
     return (await tx.notification.findFirst({
