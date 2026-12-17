@@ -32,6 +32,7 @@ export async function updateCommentService(params: UpdateCommentParams) {
   const text = normalizeBlockHtml(inputText)
 
   const comment = await prisma.comment.findFirst({
+    relationLoadStrategy: 'join',
     where: { id: commentId, creatorId: userId, task: { project: projectContentAccessWhere(userId, agentId, teamScope) } },
     select: { id: true, taskId: true, text: true, task: { select: { projectId: true, userId: true } } }
   })
@@ -144,24 +145,26 @@ export async function updateCommentService(params: UpdateCommentParams) {
         creator: { select: { id: true, email: true, displayName: true } },
         agent: { select: publicAgentSelect },
         attachments: true
-      }
+      },
+      relationLoadStrategy: 'join',
     })
   })
-
-  await scheduleCommentSummaryGeneration({ commentId, agentId: agentId ?? null, ownerUserId: comment.task.userId }).catch((err) =>
-    console.warn('[updateCommentService] comment summary schedule failed:', err)
-  )
 
   upsertCommentToTurbopuffer(commentId)
   scheduleTaskSummaryGeneration({ taskId: comment.taskId, agentId: agentId ?? null, ownerUserId: comment.task.userId })
 
-  await processMentionsFromCommentText({
-    text,
-    commentId,
-    taskId: comment.taskId,
-    projectId: comment.task.projectId,
-    mentionedBy: userId
-  })
+  await Promise.all([
+    scheduleCommentSummaryGeneration({ commentId, agentId: agentId ?? null, ownerUserId: comment.task.userId }).catch((err) =>
+      console.warn('[updateCommentService] comment summary schedule failed:', err)
+    ),
+    processMentionsFromCommentText({
+      text,
+      commentId,
+      taskId: comment.taskId,
+      projectId: comment.task.projectId,
+      mentionedBy: userId
+    }),
+  ])
 
   return omitCommentSeen(updatedComment)
 }

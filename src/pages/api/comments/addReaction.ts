@@ -63,6 +63,7 @@ const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse
                 const reaction = await tx.reaction.create({
                     data: { unified, commentId, userId, taskId, names: reactionNames, emoji },
                     include: { user: true, comment: { include: { creator: true } }, task: true },
+                    relationLoadStrategy: "join",
                 });
                 const deliveryIds = preparedWebhook
                     ? await persistCommentReactionWebhook(tx, preparedWebhook, webhookInput)
@@ -72,12 +73,14 @@ const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse
             if (result.reaction) {
                 const reaction = result.reaction;
                 const afterAppDomain = `detail/project-${reaction.task.projectId}/${reaction.task.uniqueIndex}`;
-                if (reaction.userId !== reaction.comment?.creatorId) {
-                    await notifySafely(reaction, afterAppDomain, userId);
-                }
-                await publishAgentWebhookDeliveries(result.deliveryIds).catch((error) => {
-                    console.error("[comment-reaction] agent webhook publish failed", error);
-                });
+                await Promise.all([
+                    reaction.userId !== reaction.comment?.creatorId
+                        ? notifySafely(reaction, afterAppDomain, userId)
+                        : Promise.resolve(),
+                    publishAgentWebhookDeliveries(result.deliveryIds).catch((error) => {
+                        console.error("[comment-reaction] agent webhook publish failed", error);
+                    }),
+                ]);
                 void broadcastTaskComment(taskId, { originUserId: userId });
                 return res.status(200).json({ ...reaction,
                     comment: reaction.comment ? omitCommentSeen(reaction.comment) : reaction.comment });
