@@ -39,6 +39,7 @@ export async function GET(request: NextRequest) {
           select: {
             id: true, userId: true, displayName: true, photoURL: true,
             runtimeType: true, heartbeatAt: true, runtimeGeneration: true,
+            crossTeamHomeTeamId: true,
             agentWebhookSubscription: { select: { active: true, events: true } },
           },
           relationLoadStrategy: "join",
@@ -50,28 +51,37 @@ export async function GET(request: NextRequest) {
   if (!board) return respond({ error: "Board not found" }, 404);
   if (before && !agentId) return respond({ error: "Agent sessions unavailable" }, 404);
   if (agents.length === 0) return respond({ success: true, agents: [] });
+  const activeSince = new Date(Date.now() - AGENT_STATUS_MAX_AGE_MS);
+  const agentIds = agents.map((agent) => agent.id);
   const [agentTeamIds, defaultSessions, runs] = await Promise.all([
-    getAgentTeamIds(agents.map((agent) => agent.id)),
+    getAgentTeamIds(agentIds),
     prisma.chatSession.findMany({
       where: {
         agentSessionKey: "default",
         OR: agents.map((agent) => ({ userId: agent.userId, agentId: agent.id })),
       },
-      select: { id: true, userId: true, agentId: true },
+      select: { id: true, userId: true, agentId: true, teamId: true },
     }),
-    prisma.agentRun.findMany({
-      where: {
-        agentId: { in: agents.map((agent) => agent.id) },
-        status: "ACTIVE",
-        lastActivityAt: { gte: new Date(Date.now() - AGENT_STATUS_MAX_AGE_MS) },
-      },
-      select: { agentId: true },
-      distinct: ["agentId"],
-    }),
+    typeof prisma.$queryRaw === "function"
+      ? prisma.$queryRaw<{ agentId: string }[]>`
+          SELECT DISTINCT "agentId" FROM "AgentRun"
+          WHERE "agentId" = ANY(${agentIds}::text[])
+            AND "status" = 'ACTIVE'
+            AND "lastActivityAt" >= ${activeSince}
+        `
+      : prisma.agentRun.findMany({
+          where: {
+            agentId: { in: agentIds },
+            status: "ACTIVE",
+            lastActivityAt: { gte: activeSince },
+          },
+          select: { agentId: true },
+          distinct: ["agentId"],
+        }),
   ]);
   const defaultSessionByKey = new Map(defaultSessions.map((session) => [`${session.userId}:${session.agentId}`, session]));
   const working = new Set(runs.map((run) => run.agentId));
-  const roster = await Promise.all(agents.map(async (agent) => {
+  const authorized = (await Promise.all(agents.map(async (agent) => {
     if (agent.runtimeType === "NATIVE" && agent.userId !== viewer.userId) return null;
     const session = defaultSessionByKey.get(`${agent.userId}:${agent.id}`) ?? null;
     if (session) {
@@ -87,14 +97,46 @@ export async function GET(request: NextRequest) {
         sidebarProjectId: projectId, actingAgentId: viewer.agentId, select: {} });
       if (!access.ok || access.agentId !== agent.id) return null;
     }
-    const sessions = await prisma.chatSession.findMany({
+    return { agent, session };
+  }))).filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+  type SessionRow = { id: string; title: string | null; updatedAt: Date; createdAt: Date };
+  let sessionsByAgent: Map<string, SessionRow[]>;
+  if (!before && authorized.length > 1 && typeof prisma.$queryRaw === "function") {
+    const userIds = authorized.map(({ agent }) => agent.userId);
+    const agentIds = authorized.map(({ agent }) => agent.id);
+    const rows = await prisma.$queryRaw<{ ownerUserId: number; agentId: string; id: string; title: string | null; updatedAt: Date; createdAt: Date }[]>`
+      SELECT a."ownerUserId", a."agentId", s."id", s."title", s."updatedAt", s."createdAt"
+      FROM unnest(${userIds}::int[], ${agentIds}::text[]) AS a("ownerUserId", "agentId")
+      CROSS JOIN LATERAL (
+        SELECT cs."id", cs."title", cs."updatedAt", cs."createdAt"
+        FROM "ChatSession" cs
+        WHERE cs."userId" = a."ownerUserId"
+          AND cs."agentId" = a."agentId"
+          AND (cs."userId" = ${viewer.userId} OR cs."teamId" = ANY(${teamIds}::text[]))
+        ORDER BY cs."updatedAt" DESC, cs."id" ASC
+        LIMIT 51
+      ) AS s
+    `;
+    sessionsByAgent = new Map();
+    for (const row of rows) {
+      const key = `${row.ownerUserId}:${row.agentId}`;
+      const list = sessionsByAgent.get(key) ?? [];
+      list.push({ id: row.id, title: row.title, updatedAt: row.updatedAt, createdAt: row.createdAt });
+      sessionsByAgent.set(key, list);
+    }
+  } else {
+    const lists = await Promise.all(authorized.map(({ agent }) => prisma.chatSession.findMany({
       where: { userId: agent.userId, agentId: agent.id,
         OR: [{ userId: viewer.userId }, { teamId: { in: teamIds } }] },
       orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
       take: 51,
       ...(before ? { cursor: { id: before }, skip: 1 } : {}),
       select: { id: true, title: true, updatedAt: true, createdAt: true },
-    });
+    })));
+    sessionsByAgent = new Map(authorized.map(({ agent }, index) => [`${agent.userId}:${agent.id}`, lists[index]]));
+  }
+  const authorizedAgents = authorized.map(({ agent, session }) => {
+    const sessions = sessionsByAgent.get(`${agent.userId}:${agent.id}`) ?? [];
     return {
       id: agent.id, displayName: agent.displayName, photoURL: agent.photoURL,
       runtimeType: agent.runtimeType, sessionId: session?.id ?? null,
@@ -102,8 +144,7 @@ export async function GET(request: NextRequest) {
       status: working.has(agent.id) ? "working" : null,
       deliveryMode: agentChatDeliveryMode({ heartbeatAt: agent.heartbeatAt, subscription: agent.agentWebhookSubscription }, new Date(), chatAllEnabled),
     };
-  }));
-  const authorizedAgents = roster.filter((agent) => agent !== null);
+  });
   return respond({ success: true, agents: authorizedAgents });
 }
 
