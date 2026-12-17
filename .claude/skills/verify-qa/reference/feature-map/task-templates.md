@@ -88,3 +88,5 @@ through product surfaces. Never remove another runner's saved templates.
 
 - HTPR-10416 retired the dead OFF flags in `src/app/api`; task template responses and behavior stay the same.
 - HTPR-10416 retired the dead OFF flags in `src/components/Modals`; the task template settings section stays hidden and other modal behavior stays the same.
+
+- Retired dead OFF flag references in `src/components/Modals/Settings/BoardTaskTemplatesSection.tsx`.

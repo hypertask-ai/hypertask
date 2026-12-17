@@ -102,3 +102,5 @@ Task page (`htpr-8172-new-task-ai-navigation` retired, always on), so the
 previous board redirect is gone.
 
 - HTPR-10416 retired the dead OFF flags in `src/components/Common` and `src/components/RTE`; upload and editor behavior stays the same.
+
+- Retired dead OFF flag references in `src/components/Modals/CreateTaskGloballyModal/DescriptionCreateTaskModal.tsx`.
