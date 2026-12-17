@@ -67,7 +67,16 @@ async function run(operation, requestedMode = 'OFF', options = {}) {
     user: { update: fn('userUpdate', actor), findUnique: fn('userFind', ({ where }) => options.noUserRow ? null : { id: where.id, displayName: 'Actor', email: 'actor@fixture.invalid', UserSetting: null, userPicture: null }) }, revokedToken: { upsert: fn('tokenRevoke', {}) },
     userSetting: { update: fn('preferencesUpdate', { playGifs: false }), findUnique: fn('preferencesFind', null) },
     agent: { findFirst: fn('agent', { id: agentId, userId, displayName: 'Agent' }) },
-    $queryRaw: async () => [],
+    $queryRaw: async (strings, ...values) => {
+      if (Array.isArray(strings) && strings.join("").includes('"OAuthAuthorizationCode"')) {
+        return record('authCodesRaw', [{ userId: values[0] }], [{
+          client_id: 'client-1', client_name: 'Client', createdAt: new Date(now),
+          lastAuthorized: new Date(now), owner_id: profileId, agent_id: agentId,
+          agent_display_name: 'Agent',
+        }]);
+      }
+      return [];
+    },
     $transaction: async (work) => typeof work === 'function'
       ? record('transaction', ['callback'], await work(prisma))
       : arrayTransaction(work),
@@ -629,26 +638,10 @@ const baseline = {
     ],
     "calls": [
       [
-        "authCodes",
+        "authCodesRaw",
         [
           {
-            "where": {
-              "user_id": 985,
-              "used": true
-            },
-            "distinct": ["client_id"],
-            "relationLoadStrategy": "join",
-            "include": {
-              "client": true,
-              "agent": {
-                "select": {
-                  "displayName": true
-                }
-              }
-            },
-            "orderBy": {
-              "createdAt": "desc"
-            }
+            "userId": 985
           }
         ]
       ]
