@@ -34,6 +34,15 @@ function applyEdits(source, edits) {
   }
   return next;
 }
+function dedupeNestedCleanupEdits(edits) {
+  const deletions = edits.filter(([, , text]) => text === ""), seen = new Set();
+  return edits.filter(([start, end, text]) => {
+    const key = `${start}:${end}:${text}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return !deletions.some(([outerStart, outerEnd]) => outerStart <= start && end <= outerEnd && (outerStart < start || end < outerEnd));
+  });
+}
 function dropElements(elements, drop, file) {
   const kept = elements.map((_, index) => index).filter((index) => !drop.has(index));
   if (!kept.length) return null;
@@ -434,7 +443,10 @@ function foldOnce(filePath, source, symbol, ts, key, target) {
     }
     if (ts.isConditionalExpression(node)) {
       const folded = value(node.condition);
-      if (folded !== undefined) return swap(node, folded ? node.whenTrue : node.whenFalse, needsWrap(node));
+      if (folded !== undefined) {
+        const kept = folded ? node.whenTrue : node.whenFalse;
+        return swap(node, kept, needsWrap(node) || (ts.isArrowFunction(node.parent) && node.parent.body === node && ts.isObjectLiteralExpression(strip(kept, ts))));
+      }
       const branch = value(node.whenTrue);
       if (branch !== undefined && branch === value(node.whenFalse) && pure(node.condition, ts)) return void edits.push([start, end, String(branch)]);
       return ts.forEachChild(node, visit);
@@ -614,7 +626,7 @@ function foldOnce(filePath, source, symbol, ts, key, target) {
     }
     if (failed) return null;
     if (!cleanup.length) return finish(current);
-    current = applyEdits(current, cleanup);
+    current = applyEdits(current, dedupeNestedCleanupEdits(cleanup));
     if (current == null) return null;
   }
   return finish(current);

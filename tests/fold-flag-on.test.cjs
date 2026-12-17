@@ -1,0 +1,53 @@
+process.env.FEATURE_FLAG_TYPESCRIPT_PATH ||= require.resolve("typescript");
+const assert = require("node:assert/strict"), test = require("node:test"), path = require("node:path");
+const { pathToFileURL } = require("node:url");
+const root = path.join(__dirname, ".."), typescript = require(process.env.FEATURE_FLAG_TYPESCRIPT_PATH);
+let codemod;
+
+const foldOff = async (file, source, symbol, key) => {
+  codemod ??= await import(pathToFileURL(path.join(root, ".github/scripts/fold-flag-on.mjs")).href);
+  return codemod.foldFlagOffExtended(file, source, symbol, typescript, key);
+};
+
+const NESTED_HELPER = `import { useEffect, useRef, useState } from "react";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9001_DEAD_HELPER_FLAG } from "@/lib/flags/definitions/htpr-9001-dead-helper";
+
+const DeadHelper = ({ id }: { id: string }) => {
+  const enabled = useFlag(HTPR_9001_DEAD_HELPER_FLAG);
+  const [busy, setBusy] = useState(false);
+  const processing = useRef(false);
+  useEffect(() => {
+    processing.current = enabled;
+  }, [enabled, busy]);
+  if (!enabled) return null;
+  return <span>{id}{busy ? "busy" : "idle"}</span>;
+};
+
+export function Panel({ ids }: { ids: string[] }) {
+  const offers = useFlag(HTPR_9001_DEAD_HELPER_FLAG);
+  return <div>{offers && ids.map((id) => <DeadHelper key={id} id={id} />)}</div>;
+}
+`;
+
+const ARROW_OBJECT = `import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9002_PANEL_FLAG } from "@/lib/flags/definitions/htpr-9002-panel";
+export function Panel({ ids }: { ids: string[] }) {
+  const flag = useFlag(HTPR_9002_PANEL_FLAG);
+  const cards = useMemo(() => !flag ? { html: "x", ids: [] } : ids.map((id) => id), [flag]);
+  return <div>{cards.ids.length}</div>;
+}
+`;
+
+test("folding off drops a dead helper whose cleanup edits sit inside its deletion span", async () => {
+  const folded = await foldOff("src/components/Panel.tsx", NESTED_HELPER, "HTPR_9001_DEAD_HELPER_FLAG", "htpr-9001-dead-helper");
+  assert.ok(folded, "off fold failed for htpr-9001-dead-helper");
+  ["DeadHelper", "HTPR_9001_DEAD_HELPER_FLAG", "useFlag", "useState", "useEffect", "useRef"].forEach((item) => assert.ok(!folded.includes(item), item));
+  assert.match(folded, /export function Panel\(\{ ids \}: \{ ids: string\[\] \}\) \{\n\s+return <div><\/div>;\n\}/);
+});
+
+test("folding off keeps parentheses when an arrow body becomes an object literal", async () => {
+  const folded = await foldOff("src/components/Panel.tsx", ARROW_OBJECT, "HTPR_9002_PANEL_FLAG", "htpr-9002-panel");
+  assert.ok(folded, "off fold failed for htpr-9002-panel");
+  assert.match(folded, /useMemo\(\(\) => \(\{ html: "x", ids: \[\] \}\), \[\]\)/);
+});
