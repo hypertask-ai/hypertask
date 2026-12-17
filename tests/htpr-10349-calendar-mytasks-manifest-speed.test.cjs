@@ -56,7 +56,7 @@ test("getMyTasks uses lightweight ids only when view metadata is off", async () 
   await loaded.default(7, true, undefined, { throwOnError: true });
   assert.deepEqual(calls, [
     [7, "IdsAndTitles"],
-    [7, "Calendar", true],
+    [7, "MyTasks"],
   ]);
 });
 

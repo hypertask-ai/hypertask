@@ -34,7 +34,7 @@ const getMyTasks = async (
   try {
     let snoozeEnabled = false;
     const metadataProjects = includeViewMetadata
-      ? (await getAllMinimal(userId, "Calendar", true)).json
+      ? (await getAllMinimal(userId, "MyTasks")).json
       : null;
     const projectIds = metadataProjects
       ? metadataProjects.map((project) => project.id)
@@ -48,17 +48,26 @@ const getMyTasks = async (
       };
     }
 
+    const preloadedSections =
+      metadataProjects &&
+      metadataProjects.every((project) =>
+        Array.isArray((project as { section?: unknown }).section),
+      )
+        ? metadataProjects.flatMap((project) => project.section)
+        : null;
     const taskSectionsPromise = includeViewMetadata
-      ? prisma.section.findMany({
-          where: { projectId: { in: projectIds }, deleted: false },
-          orderBy: [{ projectId: "asc" }, { ranking: "asc" }],
-          select: {
-            id: true,
-            projectId: true,
-            section_title: true,
-            isDone: true,
-          },
-        })
+      ? preloadedSections !== null
+        ? Promise.resolve(preloadedSections)
+        : prisma.section.findMany({
+            where: { projectId: { in: projectIds }, deleted: false },
+            orderBy: [{ projectId: "asc" }, { ranking: "asc" }],
+            select: {
+              id: true,
+              projectId: true,
+              section_title: true,
+              isDone: true,
+            },
+          })
       : Promise.resolve([]);
 
     const scopeOr = buildMyTasksScopeOr(
@@ -136,6 +145,12 @@ const getMyTasks = async (
       },
     });
     const taskSections = await taskSectionsPromise;
+    const sectionsByProjectId = new Map<number, typeof taskSections>();
+    for (const section of taskSections) {
+      const rows = sectionsByProjectId.get(section.projectId);
+      if (rows) rows.push(section);
+      else sectionsByProjectId.set(section.projectId, [section]);
+    }
     snoozeEnabled = options.snoozeEnabled === true;
     const now = new Date();
     let nearestSnoozeUntil: string | null = null;
@@ -236,9 +251,7 @@ const getMyTasks = async (
           return {
             id: project.id,
             title: project.title ?? project.name,
-            sections: taskSections
-              .filter((section) => section.projectId === project.id)
-              .map((section) => ({
+            sections: (sectionsByProjectId.get(project.id) ?? []).map((section) => ({
                 id: section.id,
                 title: section.section_title,
                 isDone: section.isDone,

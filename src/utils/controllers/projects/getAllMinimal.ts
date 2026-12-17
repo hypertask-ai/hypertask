@@ -182,6 +182,35 @@ async function loadStandardMinimalProjects(
   }
 }
 
+type MyTasksMinimalProject = {
+  id: number;
+  name: string;
+  title: string | null;
+  owner: {
+    id: number;
+    displayName: string | null;
+    photoURL: string | null;
+  } | null;
+  members: Array<{
+    user: {
+      id: number;
+      displayName: string | null;
+      photoURL: string | null;
+    } | null;
+  }>;
+  labels: Array<{ id: string; value: string | null }>;
+  section: Array<{
+    id: number;
+    projectId: number;
+    section_title: string;
+    isDone: boolean | null;
+  }>;
+};
+
+async function getAllMinimal(
+  userId: number,
+  mode: "MyTasks",
+): Promise<{ status: number; json: MyTasksMinimalProject[] }>;
 async function getAllMinimal(
   userId: number,
   mode: "IdsAndTitles",
@@ -193,9 +222,43 @@ async function getAllMinimal(
 ): ReturnType<typeof loadStandardMinimalProjects>;
 async function getAllMinimal(
   userId: number,
-  mode?: "ExtraMinimal" | "Calendar" | "IdsAndTitles",
+  mode?: "ExtraMinimal" | "Calendar" | "MyTasks" | "IdsAndTitles",
   includeCalendarLabels = true,
 ) {
+  if (mode === "MyTasks") {
+    try {
+      if (!userId) {
+        return { status: 400, json: [] };
+      }
+      const projects = await prisma.project.findMany({
+        relationLoadStrategy: "join",
+        where: extraMinimalProjectWhere(userId),
+        orderBy: { id: "asc" },
+        select: {
+          id: true,
+          name: true,
+          title: true,
+          owner: { select: { id: true, displayName: true, photoURL: true } },
+          members: {
+            where: { agentId: null },
+            select: {
+              user: { select: { id: true, displayName: true, photoURL: true } },
+            },
+          },
+          labels: { select: { id: true, value: true } },
+          section: {
+            where: { deleted: false },
+            orderBy: { ranking: "asc" },
+            select: { id: true, projectId: true, section_title: true, isDone: true },
+          },
+        },
+      });
+      return { status: 200, json: projects };
+    } catch (error) {
+      console.log("🚀 ~ getAllMinimal ~ error:", error);
+      return { status: 400, json: [] };
+    }
+  }
   if (mode === "IdsAndTitles") {
     try {
       if (!userId) {
