@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const noop = async () => {};
 
@@ -57,7 +58,7 @@ test("turbopuffer upserts join all indexed relation reads", async () => {
   };
   const helper = loadModule("src/utils/controllers/turbopuffer/turbopufferHelper.ts", {
     "@/lib/prisma": { default: prisma },
-    "@/lib/flags": { isFeatureEnabled: async () => false },
+    "@/lib/flags": stubFlags({}),
     "@/app/api/ai/_lib/aiUsage": { logAiUsage: noop },
     "@/app/api/ai/_lib/aiFundingHelpers": { isVercelAiGatewayKey: () => false },
     "@/app/api/ai/_lib/boardMemoryContract": { buildCustomInstructionSearchFilters: () => [] },
