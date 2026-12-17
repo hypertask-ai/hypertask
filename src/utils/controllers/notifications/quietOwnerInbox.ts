@@ -58,6 +58,7 @@ export async function markQuietAgentMentions<T extends QuietCandidate>(
         createdAt: true,
         comment: { select: { text: true } },
       },
+      relationLoadStrategy: "join",
     }),
     db.assignees
       ? db.assignees.findMany({
