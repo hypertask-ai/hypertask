@@ -24,8 +24,10 @@ export async function GET(request: NextRequest) {
 }
 
 async function getVelocityReport(request: NextRequest) {
-  const session = await getSessionUser(request.headers).catch(() => null);
-  const currentUser = await loadCurrentUser(request.headers, true).catch(() => null);
+  const [session, currentUser] = await Promise.all([
+    getSessionUser(request.headers).catch(() => null),
+    loadCurrentUser(request.headers, true).catch(() => null),
+  ]);
   const cookieUser = currentUser
     ? currentUser.user
     : await getCurrentUserFromCookies();

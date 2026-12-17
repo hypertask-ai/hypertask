@@ -1,7 +1,9 @@
 import prisma from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 import {
   buildVelocityReport,
   resolveVelocityRange,
+  type VelocityCommentRow,
   type VelocityReport,
   type VelocityTaskRow,
   velocityWindow,
@@ -89,15 +91,7 @@ export async function loadVelocityReport({
         },
       },
     }),
-    prisma.comment.groupBy({
-      by: ["creatorId"],
-      where: {
-        createdAt: { gte: windowStart, lte: now },
-        task: { projectId },
-      },
-      _count: { _all: true },
-      _max: { createdAt: true },
-    }),
+    loadVelocityCommentActivity(projectId, windowStart, now),
   ]);
 
   const taskRows: VelocityTaskRow[] = tasks.map((task) => ({
@@ -123,17 +117,7 @@ export async function loadVelocityReport({
 
   return buildVelocityReport(
     taskRows,
-    comments.flatMap((comment) =>
-      comment.creatorId === null || comment._max.createdAt === null
-        ? []
-        : [
-            {
-              userId: comment.creatorId,
-              comments: comment._count._all,
-              lastCommentAt: comment._max.createdAt,
-            },
-          ]
-    ),
+    comments,
     Array.from(memberMap.values()),
     now,
     range,
@@ -142,5 +126,58 @@ export async function loadVelocityReport({
       hotDays: project.staleHotDays,
     },
     doneColumnTitles(project.section, isDoneByName)
+  );
+}
+
+async function loadVelocityCommentActivity(
+  projectId: number,
+  windowStart: Date,
+  now: Date
+): Promise<VelocityCommentRow[]> {
+  if (typeof prisma.$queryRaw === "function") {
+    const rows = await prisma.$queryRaw<
+      Array<{ creatorId: number; count: number; lastCommentAt: Date }>
+    >(Prisma.sql`
+      SELECT
+        c."creatorId" AS "creatorId",
+        COUNT(*)::int AS "count",
+        MAX(c."createdAt") AS "lastCommentAt"
+      FROM "Comment" AS c
+      INNER JOIN "Task" AS t ON t.id = c."taskId"
+      WHERE t."projectId" = ${projectId}
+        AND t.status <> 'Deleted'::"Status"
+        AND c."creatorId" IS NOT NULL
+        AND c."createdAt" >= ${windowStart}
+        AND c."createdAt" <= ${now}
+      GROUP BY c."creatorId"
+    `);
+    return rows.map((row) => ({
+      userId: Number(row.creatorId),
+      comments: Number(row.count),
+      lastCommentAt:
+        row.lastCommentAt instanceof Date
+          ? row.lastCommentAt
+          : new Date(row.lastCommentAt),
+    }));
+  }
+  const comments = await prisma.comment.groupBy({
+    by: ["creatorId"],
+    where: {
+      createdAt: { gte: windowStart, lte: now },
+      task: { projectId },
+    },
+    _count: { _all: true },
+    _max: { createdAt: true },
+  });
+  return comments.flatMap((comment) =>
+    comment.creatorId === null || comment._max.createdAt === null
+      ? []
+      : [
+          {
+            userId: comment.creatorId,
+            comments: comment._count._all,
+            lastCommentAt: comment._max.createdAt,
+          },
+        ]
   );
 }

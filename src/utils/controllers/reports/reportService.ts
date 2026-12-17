@@ -179,6 +179,7 @@ export async function createReport({
         agentId: agentId ?? null,
       },
       include: reportInclude,
+      relationLoadStrategy: "join",
     })
     return teamScope != null ? await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${projectId} FOR UPDATE`;
@@ -242,6 +243,7 @@ export async function updateReport({
     where: { id: report.id, ...(teamScope == null ? {} : { project: getProjectWhere(userId, agentId, teamScope) }) },
     data,
     include: reportInclude,
+    relationLoadStrategy: "join",
   });
 }
 
