@@ -1,11 +1,9 @@
 const { withStubs } = require("./helpers/stub-map.cjs");
-const { withModelProviderModules } = require("./helpers/model-provider-modules.cjs");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
 const root = path.resolve(__dirname, "..");
 const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
 const reasoning = load(path.join(root, "src/app/api/ai/_lib/reasoningEffort.ts"));
@@ -162,22 +160,10 @@ test("each provider gets its own option shape for every feature effort", () => {
 });
 
 function loadTs(relativePath, stubs) {
-  const filename = path.join(root, relativePath);
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loadedModule = { exports: {} };
-  vm.runInNewContext(code, {
-    module: loadedModule,
-    exports: loadedModule.exports,
-    require: (id) => stubs[id] ?? require(id),
-    process, performance, console,
-  }, { filename });
-  return loadedModule.exports;
+  return loadModule(relativePath, stubs);
 }
 
 function loadProvider({ reasoningModule } = {}) {
-  const filename = path.join(root, "src/app/api/ai/_lib/modelProvider.ts");
   const extra = { "./tokenPassFallback": { createTokenPassFallbackMiddleware: () => ({ specificationVersion: "v4" }) } };
   const stubs = withStubs({
     "@/lib/net/fetchWithoutBrotli": { fetchWithoutBrotli: async () => { throw new Error("Unexpected network request"); } },
@@ -200,18 +186,7 @@ function loadProvider({ reasoningModule } = {}) {
   }, extra);
   extra["@/app/api/ai/_lib/aiFunding"] = require("./helpers/ai-funding-stub.cjs").createAiFundingStub(stubs);
   extra["@/app/api/ai/_lib/reasoningEffort"] = reasoningModule ?? loadTs("src/app/api/ai/_lib/reasoningEffort.ts", stubs);
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loadedModule = { exports: {} };
-  const requireModule = withModelProviderModules((id) => stubs[id] ?? require(id), { process, performance, console });
-  vm.runInNewContext(code, {
-    module: loadedModule,
-    exports: loadedModule.exports,
-    require: requireModule,
-    process, performance, console,
-  }, { filename });
-  return loadedModule.exports;
+  return loadModule("src/app/api/ai/_lib/modelProvider.ts", stubs);
 }
 
 async function sent(api, { flagContext, modelId, params }) {
@@ -316,17 +291,8 @@ test("chat title always caps output at 64 tokens", async () => {
     },
     ai: { generateText: async (args) => { captured = args; return { text: "Weekly plan" }; } },
   };
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loadedModule = { exports: {} };
-  vm.runInNewContext(code, {
-    module: loadedModule,
-    exports: loadedModule.exports,
-    require: (id) => stubs[id] ?? require(id),
-    process, console,
-  }, { filename });
-  const title = await loadedModule.exports.generateConversationTitle("Plan the week", "Plan the week", "fixture", { userId: 7 }, { userId: 7 });
+  const loadedModule = loadModule(filename, stubs);
+  const title = await loadedModule.generateConversationTitle("Plan the week", "Plan the week", "fixture", { userId: 7 }, { userId: 7 });
   assert.equal(title, "Weekly plan");
   assert.equal(configured.reasoningFeature, "chat-title");
   assert.equal(captured.providerOptions.gateway.tags[0], "chat");
