@@ -1,13 +1,10 @@
 const { withStubs } = require('./helpers/stub-map.cjs')
+const { loadModule } = require('./helpers/loadModule.cjs')
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const ts = require('typescript')
 const React = require('react')
 const { renderToStaticMarkup } = require('react-dom/server')
 
-const root = path.resolve(__dirname, '..')
 const userId = 100
 const guestId = 900
 const connectTaskTitle = 'Connect your AI to Hypertask'
@@ -23,14 +20,7 @@ function loadTs(relativePath, aliases) {
   }, aliases)
 
   if (/src\/lib\/flags\/(?:keys|definitions)\.ts$/.test(relativePath)) return require("./helpers/flag-files.cjs").load(relativePath);
-  const javascript = ts.transpileModule(fs.readFileSync(path.join(root, relativePath), 'utf8'), {
-    compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
-  }).outputText
-  const loaded = { exports: {} }
-  new Function('require', 'module', 'exports', javascript)(
-    (specifier) => aliases[specifier] ?? require(specifier), loaded, loaded.exports,
-  )
-  return loaded.exports
+  return loadModule(relativePath, aliases)
 }
 
 function makeHarness({ guestBoard = false, ownedBoard = false, memberships = 0, teamMemberships = 0, failProvision = false, failFlag = false } = {}) {

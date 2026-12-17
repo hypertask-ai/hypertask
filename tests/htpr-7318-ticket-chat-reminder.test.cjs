@@ -1,17 +1,14 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const { load: loadSource } = require("./task-route-loader.cjs");
 const { matches } = require("./helpers/agent-board-scope.cjs");
 const audience = loadSource("src/lib/agents/chatContentScope.ts", { "@/lib/prisma": {}, "@/utils/controllers/projects/getAllIncludes": {} });
 
-const root = path.resolve(__dirname, "..");
 const noop = () => {};
 const fixture = [
   { id: "old", title: "Older conversation", userId: 985, taskId: 43, updatedAt: "2024-01-01T12:00:00Z", messages: [{}] },
@@ -24,17 +21,17 @@ const fixture = [
 ];
 
 function load(file, mocks = {}) {
-  const compiled = ts.transpileModule(fs.readFileSync(path.join(root, file), "utf8"), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-    fileName: file,
-  }).outputText;
-  const mod = { exports: {} };
-  new Function("require", "module", "exports", compiled)((name) => {
-    if (Object.hasOwn(mocks, name)) return { __esModule: true, ...mocks[name] };
-    if (name.startsWith("@/") || name.startsWith(".")) throw new Error(`Unstubbed dependency in ${file}: ${name}`);
-    return require(name);
-  }, mod, mod.exports);
-  return mod.exports;
+  const stubs = new Proxy(mocks, {
+    has(target, name) {
+      if (typeof name !== "string") return false;
+      if (Object.hasOwn(target, name)) return true;
+      if (name.startsWith("@/") || name.startsWith(".")) throw new Error(`Unstubbed dependency in ${file}: ${name}`);
+      return false;
+    },
+    get: (target, name) => ({ __esModule: true, ...target[name] }),
+    getOwnPropertyDescriptor: (target, name) => Object.hasOwn(target, name) ? { value: { __esModule: true, ...target[name] }, enumerable: true, configurable: true, writable: true } : undefined,
+  });
+  return loadModule(file, stubs);
 }
 
 function route({ viewer = 985, sessions = fixture } = {}) {

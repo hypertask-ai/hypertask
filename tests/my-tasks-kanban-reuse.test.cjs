@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 const React = require("react");
 const { act } = React;
 const { createRoot } = require("react-dom/client");
@@ -113,10 +114,7 @@ test("commands cached by search disappear when the route leaves My Tasks", () =>
   }
   visit(source);
   assert.ok(expression);
-  const js = ts.transpileModule(`const result = ${expression.getText(source)};`, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  const evaluate = new Function("onMyTasks", "filterCommands", "removeImageGeneration", `${js}; return result;`);
+  const evaluate = loadSource(`module.exports = (onMyTasks, filterCommands, removeImageGeneration) => ${expression.getText(source)};`, {}, { tsx: true });
   const keys = ["myTasksScope", "myTasksInvolvement", "myTasksSort", "myTasksGroup", "otherCommand"];
   const groups = [{ commandLists: keys.map((key) => ({ key })) }];
   const result = (route) => evaluate(route, groups, false)[0].commandLists.map((row) => row.key);
@@ -193,24 +191,16 @@ const overrides = {
   },
 };
 const cache = new Map();
+const loadStubs = new Proxy(overrides, {
+  has: (target, specifier) => typeof specifier === "string" && (specifier.endsWith(".scss") || specifier in target),
+  get: (target, specifier) => specifier.endsWith(".scss") ? {} : { __esModule: true, ...target[specifier] },
+  getOwnPropertyDescriptor: (target, specifier) => {
+    const value = specifier.endsWith(".scss") ? {} : specifier in target ? { __esModule: true, ...target[specifier] } : undefined;
+    return value === undefined ? undefined : { value, enumerable: true, configurable: true, writable: true };
+  },
+});
 function load(file) {
-  if (cache.has(file)) return cache.get(file);
-  const filename = path.join(root, file);
-  const exports = {};
-  cache.set(file, exports);
-  const js = ts.transpileModule(read(file), { fileName: file, compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
-  new Function("require", "exports", "React", js)((specifier) => {
-    if (overrides[specifier]) return { __esModule: true, ...overrides[specifier] };
-    if (specifier.endsWith(".scss")) return {};
-    if (specifier.startsWith("@/") || specifier.startsWith(".")) {
-      const base = specifier.startsWith("@/") ? `src/${specifier.slice(2)}` : path.relative(root, path.resolve(path.dirname(filename), specifier));
-      const target = [base, `${base}.tsx`, `${base}.ts`, `${base}/index.tsx`, `${base}/index.ts`].find((candidate) => fs.existsSync(path.join(root, candidate)) && fs.statSync(path.join(root, candidate)).isFile());
-      assert.ok(target, `Missing import ${specifier}`);
-      return load(target);
-    }
-    return require(specifier);
-  }, exports, React);
-  return exports;
+  return loadModule(path.join(root, file), loadStubs, { cache, globals: { React } });
 }
 const Controls = load(controlsFile).default;
 const Tabs = load(tabsFile).default;
