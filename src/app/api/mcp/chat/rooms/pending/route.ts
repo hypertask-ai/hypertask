@@ -28,6 +28,7 @@ export async function GET(request: NextRequest) {
     }
 
     const deliveries = await prisma.agentRoomDelivery.findMany({
+      relationLoadStrategy: "join",
       where: {
         agentId: ctx.agentId,
         agent: { revokedAt: null, archivedAt: null },
