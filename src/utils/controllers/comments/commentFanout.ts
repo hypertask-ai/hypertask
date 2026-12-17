@@ -24,8 +24,10 @@ export async function fanOutCommentNotifications(context: CommentFanoutContext) 
     agentRunActivity || agentRunSelection || agentRunReplayComment,
   );
   if (agentRunReplayComment?.notificationsCompletedAt) {
-    await publishAgentWebhookDeliveries(webhookDeliveryIds);
-    await publishBoardWebhookDeliveries(boardWebhookDeliveryIds);
+    await Promise.all([
+      publishAgentWebhookDeliveries(webhookDeliveryIds),
+      publishBoardWebhookDeliveries(boardWebhookDeliveryIds),
+    ]);
     return comment;
   }
   let agentRunCommentNotificationClaim: {
@@ -253,10 +255,17 @@ export async function fanOutCommentNotifications(context: CommentFanoutContext) 
       throw error;
     });
 
-    if (isAgentRunComment) await renewNotificationClaim();
-    await publishAgentWebhookDeliveries(webhookDeliveryIds);
-    if (isAgentRunComment) await renewNotificationClaim();
-    await publishBoardWebhookDeliveries(boardWebhookDeliveryIds);
+    if (isAgentRunComment) {
+      await renewNotificationClaim();
+      await publishAgentWebhookDeliveries(webhookDeliveryIds);
+      await renewNotificationClaim();
+      await publishBoardWebhookDeliveries(boardWebhookDeliveryIds);
+    } else {
+      await Promise.all([
+        publishAgentWebhookDeliveries(webhookDeliveryIds),
+        publishBoardWebhookDeliveries(boardWebhookDeliveryIds),
+      ]);
+    }
     agentRunCommentNotificationClaim = await deliverCommentNotifications(
       context, agentRunCommentNotificationClaim, agentRunCommentNotificationState,
       notificationDeliveryKeys, renewNotificationClaim, checkpointNotificationDelivery,
