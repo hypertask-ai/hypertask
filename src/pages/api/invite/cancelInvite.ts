@@ -25,7 +25,8 @@ export default  async function handler(
     if (access === "missing") return res.status(404).json({message:"Invite not found"})
     if (access !== "ok") return res.status(403).json({message:"Forbidden"})
 
-      const invite = await prisma.invite.findFirst({where:{emails:{has:email}, projectId: parsedProjectId}, 
+      const invite = await prisma.invite.findFirst({where:{emails:{has:email}, projectId: parsedProjectId},
+        relationLoadStrategy: "join",
         include:{
           Notification_Invite:{
             include:{
@@ -68,7 +69,8 @@ export const cancelInvite = async (inviteId:string, email:string, projectId:numb
     where:{
       inviteId:inviteId
     },
-    include:{notification:true}
+    include:{notification:true},
+    relationLoadStrategy: "join",
   })
   console.log("🚀 ~ notification_invite:", notification_invite_)
   try {
