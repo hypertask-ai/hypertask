@@ -33,6 +33,7 @@ export async function ensureTeamMembership(
     const member = await store.findUnique({
       where: membershipWhere(input.userId, input.teamId),
       include: { user: true },
+      relationLoadStrategy: "join",
     });
     if (!member) throw new Error("team_membership_missing");
     return { created: true, member };
@@ -48,6 +49,7 @@ export async function ensureTeamMembership(
   const member = await store.findUnique({
     where: membershipWhere(input.userId, input.teamId),
     include: { user: true },
+    relationLoadStrategy: "join",
   });
   if (!member) throw new Error("team_membership_missing");
   return { created: promoted.count === 1, member };
