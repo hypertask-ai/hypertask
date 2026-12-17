@@ -1,4 +1,4 @@
-import { IUser } from "@/models/model";
+import { IUserActor } from "@/models/model";
 import createActivity from "./createActivity";
 import { ITaskMoveActivity } from "@/models/ActivityModels";
 import { Prisma } from "@prisma/client";
@@ -8,7 +8,7 @@ import {
 } from "./taskMoveCollapse";
 
 export interface TaskMovedActivityProps {
-  userObj: IUser;
+  userObj: IUserActor;
   toSectionId: number | null;
   toSection_title: string;
   fromSectionId: number | null;

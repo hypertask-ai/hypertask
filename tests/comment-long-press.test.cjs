@@ -1,9 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const fs = require("node:fs");
-const ts = require("typescript");
 const { createJiti } = require("jiti");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const jiti = createJiti(__filename, {
@@ -21,24 +20,18 @@ const { isCommentCreatedByUser } = jiti(
 );
 
 test("comment long press cancels on movement, release or unmount", (t) => {
-  const source = fs.readFileSync(path.join(root,
-    "src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/SwipeableCommentRow.tsx"), "utf8");
-  const js = ts.transpileModule(source, {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
-  }).outputText;
   let cleanup;
-  const mocks = {
-    react: {
-      useRef: (current) => ({ current }),
-      useEffect: (effect) => { cleanup = effect(); },
+  const { default: SwipeableCommentRow } = loadModule(
+    "src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/SwipeableCommentRow.tsx",
+    {
+      react: {
+        useRef: (current) => ({ current }),
+        useEffect: (effect) => { cleanup = effect(); },
+      },
+      "react/jsx-runtime": require("react/jsx-runtime"),
     },
-    "react/jsx-runtime": require("react/jsx-runtime"),
-  };
-  const exports = {};
-  new Function("require", "exports", js)((name) => {
-    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-    return mocks[name];
-  }, exports);
+    { cache: new Map() },
+  );
   const previousWindow = global.window;
   t.after(() => { global.window = previousWindow; });
   let timer;
@@ -51,7 +44,7 @@ test("comment long press cancels on movement, release or unmount", (t) => {
     clearTimeout: () => { timer = null; },
   };
   let opened = 0;
-  const row = exports.default({ children: "Comment", onMore: () => { opened++; } });
+  const row = SwipeableCommentRow({ children: "Comment", onMore: () => { opened++; } });
   const { props } = row;
   const press = { pointerType: "touch", pointerId: 1, clientX: 0, clientY: 0 };
   assert.equal(props.children, "Comment");

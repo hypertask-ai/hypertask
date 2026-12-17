@@ -21,6 +21,9 @@ import Goback from "@/assets/gobackicon.svg";
 const loadInboxSplit = () => import("@/components/notifications/inboxSplit");
 const ClientInboxSplit = dynamic(loadInboxSplit, { ssr: false });
 const SeededInboxSplit = dynamic(() => import("@/components/notifications/inboxSplit"));
+const InboxZeroSheet = dynamic(() => import("@/components/notifications/InboxZeroSheet"), { ssr: false });
+const ManageSplitsModal = dynamic(() => import("@/components/notifications/ManageSplitsModal"), { ssr: false });
+const RemindMeInbox = dynamic(() => import("@/components/notifications/inboxSplit/RemindMeInbox"), { ssr: false });
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import FirstScreenMobileChrome from "@/components/Global/FirstScreenMobileChrome";
 
@@ -58,9 +61,9 @@ import {
   useBulkSelectionContext,
 } from "@/lib/contexts/Inbox/BulkSelectionContext";
 import { ArchiveNotificationIcon } from "@/lib/IconsLocal";
-import RemindMeInbox from "@/components/notifications/inboxSplit/RemindMeInbox";
 import { InboxSelectedCount } from "@/app/inbox/InboxSelectedCount";
 import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG } from "@/lib/flags/keys";
 import { inboxConfig } from "@/lib/configs/inbox.config";
 import { useInboxZeroStyling } from "@/hooks/Inbox/useInboxZeroStyling";
 import { useGetUserDrafts } from "@/hooks/General/useGetUserDrafts";
@@ -69,13 +72,11 @@ import useHypertasksNavigate from "@/hooks/MultiPages/Route/useHypertasksNavigat
 
 import { useWarmProjectsAllQuery } from "@/hooks/Homepage/useGetBoards";
 import SplitTitle from "@/components/notifications/inboxSplit/SplitTitle";
-import InboxZeroSheet from "@/components/notifications/InboxZeroSheet";
 import { DEFAULT_INBOX_ZERO_RULES, type InboxZeroRules } from "@/lib/inboxZero";
 import { HTPR_8046_ARCHIVE_SAFE_FLAG } from "@/lib/flags/definitions/htpr-8046-archive-safe";
 import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/AppShellRail";
 import { useMobileView } from "@/lib/contexts/mobileContext";
 import InboxNotifyNudge from "@/components/notifications/InboxNotifyNudge";
-import ManageSplitsModal from "@/components/notifications/ManageSplitsModal";
 import GuestAuthLinks from "@/components/PageComponents/Kanban/HeaderComponents/GuestAuthLinks";
 import {
   restoreInboxAfterUndo,
@@ -100,6 +101,7 @@ const Inbox = ({
   originProject: string;
 }) => {
   const archiveSafeEnabled = useFlag(HTPR_8046_ARCHIVE_SAFE_FLAG);
+  const deferStartupExtras = useFlag(HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG);
   const [archiveSafeRules, setArchiveSafeRules] = useState<InboxZeroRules | null>(null);
   const bulkBlockedInbox = true;
   const snapshot = useFirstScreenSurface(currentUser.id);
@@ -386,6 +388,7 @@ const Inbox = ({
               hidden={isMbl}
               SelectedCount={InboxSelectedCount}
               trailingAction={archiveSafeEnabled ? archiveSafeAction : null}
+              deferStartupExtras={deferStartupExtras}
             >
               {_notificationsTQ?.structuredData?.tabs.map(
                 (tab: InboxTabMeta, index: number, tabs: InboxTabMeta[]) => (
@@ -575,6 +578,7 @@ interface IProps {
   hidden?: boolean;
   SelectedCount?: typeof InboxSelectedCount | null;
   trailingAction?: ReactNode;
+  deferStartupExtras?: boolean;
 }
 const SplitTitlesContainer: FC<IProps> = ({
   children,
@@ -583,6 +587,7 @@ const SplitTitlesContainer: FC<IProps> = ({
   hidden = false,
   SelectedCount = null,
   trailingAction,
+  deferStartupExtras = false,
 }) => {
   const { data: preferences } = useGetUserPreferences();
   const overflowHidden = preferences?.inboxSplitsOverflowHidden === true;
@@ -677,15 +682,17 @@ const SplitTitlesContainer: FC<IProps> = ({
         </button>
       )}
       {trailingAction}
-      <ButtonGroup SelectedCount={SelectedCount} />
+      <ButtonGroup SelectedCount={SelectedCount} deferStartupExtras={deferStartupExtras} />
     </div>
   );
 };
 
 const ButtonGroup = ({
   SelectedCount,
+  deferStartupExtras = false,
 }: {
   SelectedCount: typeof InboxSelectedCount | null;
+  deferStartupExtras?: boolean;
 }) => {
   const { selectedIdsArray, handleBulkArchive } = useBulkSelectionContext();
 
@@ -720,21 +727,23 @@ const ButtonGroup = ({
           />
         </button>
 
-        <div className="relative group">
-          <Tooltip
-            left={inboxConfig.tooltipOffsets.bulkReminder.left}
-            bottom={inboxConfig.tooltipOffsets.bulkReminder.bottom}
-            text={`Set reminder for ${selectedIdsArray.length} selected messages`}
-            keyCombination={inboxConfig.keybindings.remindSelected}
-          />
-          <RemindMeInbox
-            height={inboxConfig.bulkSelectIconSize}
-            width={inboxConfig.bulkSelectIconSize}
-            show={true}
-            mode="Bulk"
-            shouldShowToolTip={false}
-          />
-        </div>
+        {(!deferStartupExtras || selectedIdsArray.length > 0) && (
+          <div className="relative group">
+            <Tooltip
+              left={inboxConfig.tooltipOffsets.bulkReminder.left}
+              bottom={inboxConfig.tooltipOffsets.bulkReminder.bottom}
+              text={`Set reminder for ${selectedIdsArray.length} selected messages`}
+              keyCombination={inboxConfig.keybindings.remindSelected}
+            />
+            <RemindMeInbox
+              height={inboxConfig.bulkSelectIconSize}
+              width={inboxConfig.bulkSelectIconSize}
+              show={true}
+              mode="Bulk"
+              shouldShowToolTip={false}
+            />
+          </div>
+        )}
       </div>
 
       <GuestAuthLinks />

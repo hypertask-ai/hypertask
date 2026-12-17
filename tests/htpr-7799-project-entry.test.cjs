@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const ts = require("typescript");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
+const { loadSource } = require("./helpers/loadModule.cjs");
 
 const read = file => fs.readFileSync(file, "utf8");
 const boards = [
@@ -110,8 +111,7 @@ function renderBoardContent(overrides) {
     retryBoardHydration: () => {}, boardAccessKey: "182:408",
     ...overrides,
   };
-  const js = ts.transpileModule(statements.at(-1).getText(tree), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-  return new Function("require", "exports", ...Object.keys(values), js)(require, {}, ...Object.values(values));
+  return loadSource(`module.exports = () => { ${statements.at(-1).getText(tree)} };`, { "react/jsx-runtime": require("react/jsx-runtime") }, { tsx: true, globals: values })();
 }
 
 test("board denial, request failure and missing-account data render existing unavailable UI, never black", () => {

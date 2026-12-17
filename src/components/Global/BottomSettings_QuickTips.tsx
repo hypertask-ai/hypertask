@@ -223,6 +223,7 @@ const BottomSettings_QuickTips = ({
           {lightningDoorEnabled ? (
             <CommandDoorButton
               variant="bar"
+              ariaLabel="Quick commands"
               className={`${CLASS_NAME_CONSTANTS.BOTTOM_HTC} bg-active-elementBg self-end mb-[1rem] mr-[1rem] text-white-black`}
               tooltipLeft={tooltipConfig.settings.htc_button.left}
               tooltipBottom={tooltipConfig.settings.htc_button.bottom}

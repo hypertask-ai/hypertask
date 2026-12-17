@@ -11,7 +11,6 @@ import { subMinutes } from "date-fns"
 import type { NextApiRequest, NextApiResponse } from 'next'
 import prisma from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
-import checkReminderAndCreateNotification from "@/utils/controllers/notifications/creation-service/check-reminder_create-notification";
 import { nextReminderRevision } from "@/utils/controllers/reminders/revision";
 import { userCanAccessTask } from "@/utils/controllers/tasks/assertTaskAccess";
 import { syncMyTasksSnoozeFromReminder } from "@/utils/controllers/tasks/myTasksSnooze";
@@ -81,9 +80,21 @@ export default  async function handler(
               },
             })
         await tx.notification.updateMany({
-          where: { userId, taskId, status: "Normal" },
+          where: { userId, taskId, status: "Normal", agentId: null },
           data: { status: "Archive", archivedAt: new Date() },
         })
+        if (remindTask === false) {
+          await tx.notification.create({
+            data: {
+              userId,
+              taskId,
+              projectId,
+              type: "TaskReminder",
+              status: "Archive",
+              fromUserId: userId,
+            },
+          })
+        }
         if (hideOnMyTasks) {
           await syncMyTasksSnoozeFromReminder({
             userId,
@@ -94,22 +105,6 @@ export default  async function handler(
         }
         return { reminder: saved, previous }
       })
-
-      if(remindTask === false){
-        await checkReminderAndCreateNotification(
-          userId,
-          projectId,
-          taskId,
-          {
-            userId:userId,
-            taskId:taskId,
-            projectId: projectId,
-            type:"TaskReminder",
-            status:"Archive",
-            fromUserId: userId,
-          }
-        );
-      }
 
 
       await cancelInboxReminderJob(userId, taskId)

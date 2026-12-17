@@ -37,7 +37,7 @@ async function authMiddleware(request: NextRequest, session: Awaited<ReturnType<
   const isAuthRoute = currentPath === '/api/auth' || currentPath.startsWith('/api/auth/');
   const isCookieFreeEndpoint = [
     '/oauth/token', '/oauth/register', '/oauth/revoke',
-    '/mcp', '/sse', '/message', '/mcp-health',
+    '/mcp', '/sse', '/message', '/mcp-health', '/getting-started.md',
   ].includes(currentPath) || currentPath.startsWith('/.well-known');
   if (!isMcpBearer && !isAuthRoute && !isCookieFreeEndpoint && await isSessionTokenRevoked(
     request.cookies.get('ht_session')?.value,
@@ -86,6 +86,10 @@ async function authMiddleware(request: NextRequest, session: Awaited<ReturnType<
   }
 
   if (currentPath.startsWith('/developers')) {
+    return NextResponse.next();
+  }
+
+  if (currentPath === '/getting-started.md') {
     return NextResponse.next();
   }
 
@@ -441,7 +445,11 @@ export default async function requireAuthMiddleware(request: NextRequest) {
   forwardedHeaders.delete('x-ht-board-document-route');
   forwardedHeaders.delete('x-ht-inbox-document-route');
   forwardedHeaders.delete('x-ht-ticket-document-route');
-  if (!currentPath.startsWith('/api') && (currentPath.startsWith('/.well-known/') || STATIC_ASSET_EXTENSION_PATTERN.test(currentPath))) {
+  if (!currentPath.startsWith('/api') && (
+    currentPath === '/getting-started.md' ||
+    currentPath.startsWith('/.well-known/') ||
+    STATIC_ASSET_EXTENSION_PATTERN.test(currentPath)
+  )) {
     return NextResponse.next({ request: { headers: forwardedHeaders } });
   }
   const response = await authMiddleware(request, session);

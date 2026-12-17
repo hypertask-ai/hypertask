@@ -4,21 +4,12 @@ const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 function load(file, mocks = {}) {
-  const mod = { exports: {} };
-  const compiled = ts.transpileModule(read(file), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  new Function("require", "module", "exports", compiled)((name) => {
-    if (Object.hasOwn(mocks, name)) return { __esModule: true, ...mocks[name] };
-    if (name.startsWith("@/") || name.startsWith("./")) throw new Error(`Unstubbed dependency: ${name}`);
-    return require(name);
-  }, mod, mod.exports);
-  return mod.exports;
+  return loadModule(file, mocks, { cache: new Map() });
 }
 const hookReact = { ...React, useMemo: (factory) => factory(), useRef: (value) => ({ current: value }), useEffect: (effect) => effect(), useState: (value) => [value, () => {}] };
 

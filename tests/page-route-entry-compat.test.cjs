@@ -32,8 +32,10 @@ async function run(operation, requestedMode = 'OFF', options = {}) {
     currentVersion = 4;
     currentContent = { html: '<p>fresh</p>' };
   }
+  class PageArchivedError extends Error {}
   const service = {
     PageConflictError,
+    PageArchivedError,
     createPage: async (args) => { record('create', args); return page; },
     listPages: async (args) => { record('list', args); return [page]; },
     searchPages: async (args) => { record('search', args); return [{ ...page, contentText: 'x'.repeat(220) }]; },

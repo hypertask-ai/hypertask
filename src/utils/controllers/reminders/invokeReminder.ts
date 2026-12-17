@@ -26,6 +26,12 @@ const invokeReminderWithClient = async (
   const currentDate = new Date();
   console.log("🚀 ~ currentDate:", currentDate)
 
+  const task = await client.task.findFirst({
+    where: { id: reminder.taskId, status: { not: "Deleted" } },
+    select: { id: true },
+  });
+  if (!task) return "skipped";
+
   const claimed = await client.reminder.updateMany({
     where: {
       id: reminder.id,
@@ -117,6 +123,8 @@ const restoreReminderNotifications = async (
         userId: reminder.userId,
         taskId: reminder.taskId,
         projectId: reminder.projectId,
+        agentId: null,
+        status: { not: "Deleted" },
         project: projectWhere,
       },
       orderBy:{
@@ -149,7 +157,13 @@ const restoreReminderNotifications = async (
         projectId: reminder.projectId,
         status: { not: "Deleted" },
         project: projectWhere,
-        notifications: { none: { userId: reminder.userId } },
+        notifications: {
+          none: {
+            userId: reminder.userId,
+            agentId: null,
+            status: { not: "Deleted" },
+          },
+        },
       },
       select: { id: true },
     });
@@ -174,6 +188,7 @@ const restoreReminderNotifications = async (
     taskId: reminder.taskId,
     snoozeUntil: null,
     client,
+    snoozeUntilAtOrBefore: reminder.remindAt ?? null,
   });
 };
 

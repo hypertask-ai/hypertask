@@ -41,7 +41,7 @@ const prisma = {
   chatSession: {
     findFirst: async ({ where }) => matches(session, where) ? session : null,
     findUnique: async () => session,
-    findMany: async () => [],
+    findMany: async (query) => query?.where?.agentSessionKey === "default" ? (session ? [session] : []) : [],
     upsert: async () => { writes.push("open"); return session; },
     update: async () => session,
     updateMany: async () => { throw new Error("Sidebar must not rewrite canonical team scope"); },
