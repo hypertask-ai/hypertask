@@ -1,35 +1,31 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { readFileSync } = require('node:fs')
+const { loadModule } = require('./helpers/loadModule.cjs')
 
-const prodSpec = readFileSync('e2e/smoke/prod.spec.ts', 'utf8')
-const spec = readFileSync('e2e/smoke/lib/onboardingSidebarSmoke.ts', 'utf8')
+const {
+  GETTING_STARTED_MARKERS,
+  buildOnboardingWelcomeUrl,
+  missingGettingStartedMarkers,
+  shouldRunOnboardingDismissCheck,
+} = loadModule('e2e/smoke/lib/onboardingSidebarSmoke.ts')
 
-test('onboarding sidebar smoke is registered in prod.spec.ts for PR and post-deploy runs', () => {
-  assert.match(prodSpec, /import \{ registerOnboardingSidebarSmoke \} from '\.\/lib\/onboardingSidebarSmoke'/)
-  assert.match(prodSpec, /^registerOnboardingSidebarSmoke\(\)$/m)
-  assert.match(spec, /export function registerOnboardingSidebarSmoke\(\)/)
+test('onboarding welcome URL keeps existing query parameters', () => {
+  assert.equal(buildOnboardingWelcomeUrl('/project?id=15'), '/project?id=15&welcome_ai=1')
+  assert.equal(buildOnboardingWelcomeUrl('/project'), '/project?welcome_ai=1')
 })
 
-test('onboarding sidebar smoke covers the getting-started guide, Variant A choices and mobile overflow', () => {
-  assert.match(spec, /from '\.\.\/lib\/appReady'/)
-  assert.match(spec, /\/getting-started\.md/)
-  assert.match(spec, /welcome_ai=1/)
-  assert.match(spec, /\.modal\.show/)
-  for (const choice of ['Connect my coding agent', 'Build a board for my project', 'Just let me look around']) {
-    assert.ok(spec.includes(choice), choice)
-  }
-  assert.match(spec, /testInfo\.project\.name === 'Mobile'/)
-  assert.match(spec, /scrollWidth <= window\.innerWidth \+ 1/)
+test('getting-started markers report only the markers that are missing', () => {
+  assert.deepEqual(missingGettingStartedMarkers(GETTING_STARTED_MARKERS.join('\n')), [])
+  assert.deepEqual(missingGettingStartedMarkers('# Hypertask Agent Getting Started\nhypertask status'), [
+    'hypertask login',
+    'read-only',
+  ])
 })
 
-test('onboarding sidebar smoke handles already-connected QA accounts and stays read-only on post-deploy', () => {
-  assert.match(spec, /One-prompt setup|Agent connected/)
-  const guard = spec.indexOf("if (process.env.BROWSER_SMOKE_PR && process.env.SMOKE_POSTDEPLOY !== '1')")
-  assert.ok(guard > 0)
-  const dismiss = spec.slice(guard)
-  assert.ok(dismiss.includes('\\/api\\/users\\/ai-connection-status'))
-  assert.match(dismiss, /mode=overlay/)
-  assert.match(dismiss, /Just let me look around/)
-  assert.match(dismiss, /toBeHidden\(\)/)
+test('onboarding dismiss check runs only for PR runs outside post-deploy', () => {
+  assert.equal(shouldRunOnboardingDismissCheck({ BROWSER_SMOKE_PR: '1', SMOKE_POSTDEPLOY: '1' }), false)
+  assert.equal(shouldRunOnboardingDismissCheck({}), false)
+  assert.equal(shouldRunOnboardingDismissCheck({ SMOKE_POSTDEPLOY: '0' }), false)
+  assert.equal(shouldRunOnboardingDismissCheck({ BROWSER_SMOKE_PR: '1' }), true)
+  assert.equal(shouldRunOnboardingDismissCheck({ BROWSER_SMOKE_PR: '1', SMOKE_POSTDEPLOY: '0' }), true)
 })
