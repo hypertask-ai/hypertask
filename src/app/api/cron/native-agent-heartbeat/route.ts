@@ -675,7 +675,7 @@ async function runHeartbeat(request: NextRequest) {
       }
     } catch (error) {
       failures.push(`${agent.id}: ${errorText(error)}`);
-      console.error(`native agent heartbeat failed for ${agent.id}`, error);
+      console.error("native agent heartbeat failed", { agentId: agent.id, error });
     }
   }
 

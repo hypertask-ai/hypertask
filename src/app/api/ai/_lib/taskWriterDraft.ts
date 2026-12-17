@@ -79,7 +79,7 @@ export async function generateTaskWriterDraft(
       : { title: null, description: draftHtml };
 
   const parsedAt = Date.now();
-  console.info(`[ai/task-writer] stages ${JSON.stringify({
+  console.info("[ai/task-writer] stages", {
     projectId: body.projectId,
     requestKind: body.requestKind,
     model: selected.modelId,
@@ -88,7 +88,7 @@ export async function generateTaskWriterDraft(
     ...(onPrepared ? { publishMs: Math.round(generationStartedAt - preparedAt) } : {}),
     parseMs: Math.round(parsedAt - generatedAt),
     totalMs: Math.round(parsedAt - startedAt),
-  })}`);
+  });
 
   if (validateDraft && !hasUsableTaskWriterDraft(properties.description)) {
     return { success: false as const, error: TASK_WRITER_EMPTY_DRAFT_MESSAGE };

@@ -41,10 +41,10 @@ async function isAllowanceLimitMessage(message: string) {
 
 async function logTaskWriterFailure(label: string, error: unknown) {
   if (await isAllowanceLimitMessage(errorMessage(error))) {
-    console.warn(`[ai/task-writer] refused: included AI allowance used up (${label})`);
+    console.warn("[ai/task-writer] refused: included AI allowance used up", { label });
     return true;
   }
-  console.error(`[ai/task-writer] ${label}`);
+  console.error("[ai/task-writer] failed", { label });
   return false;
 }
 

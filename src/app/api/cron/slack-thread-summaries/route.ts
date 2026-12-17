@@ -168,7 +168,7 @@ export async function GET(request: NextRequest) {
       summarized += 1;
     } catch (error) {
       failures.push(thread.id);
-      console.error(`Slack thread summary failed for ${thread.id}`, error);
+      console.error("Slack thread summary failed", { threadId: thread.id, error });
     } finally {
       if (redis && !leaseTransferred) {
         await releaseSummaryLease(redis, thread.id, leaseToken);

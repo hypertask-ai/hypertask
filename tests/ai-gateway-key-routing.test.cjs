@@ -1673,12 +1673,12 @@ test(`editor models retry unavailable ${currentModel} once before output, but no
   const selected = await selectTaskWriterModel(options);
   const originalWarn = console.warn;
   const warnings = [];
-  console.warn = (message) => warnings.push(message);
+  console.warn = (...args) => warnings.push(args);
   try {
     assert.equal((await selected.model.doGenerate({ prompt: [] })).content[0].text, "OK");
     assert.deepEqual(calls, [currentModel, previousModel]);
     assert.equal(selected.modelId, previousModel);
-    assert.equal(warnings[0], `[ai-model-fallback] ${currentModel} -> ${previousModel}: 404`);
+    assert.deepEqual(warnings[0], ["[ai-model-fallback] falling back", { model: currentModel, fallback: previousModel, status: "404" }]);
     calls.length = 0;
     const editor = await selectTiptapModel(options);
     await editor.model.doGenerate({ prompt: [] });

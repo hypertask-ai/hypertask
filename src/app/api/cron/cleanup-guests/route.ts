@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
       }
       const guestId = chunk[index];
       failures.push(guestId);
-      console.error(`guest cleanup failed for user ${guestId}`, result.reason);
+      console.error("guest cleanup failed", { guestId, reason: result.reason });
     });
   }
 

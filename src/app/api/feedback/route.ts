@@ -303,10 +303,10 @@ export async function POST(request: NextRequest) {
     );
     deliveries.forEach((delivery, index) => {
       if (delivery.status === "rejected") {
-        console.error(
-          `Feedback inbox delivery failed for user ${recipientIds[index]}`,
-          delivery.reason
-        );
+        console.error("Feedback inbox delivery failed", {
+          userId: recipientIds[index],
+          reason: delivery.reason,
+        });
       }
     });
 

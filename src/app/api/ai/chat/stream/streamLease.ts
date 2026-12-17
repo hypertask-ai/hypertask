@@ -155,10 +155,7 @@ export async function releaseAiChatStreamLease(lease: AiChatStreamLease) {
       );
     }
   } catch (error) {
-    console.error(
-      `[ai/chat/stream] lease ${lease.key} will expire automatically`,
-      error,
-    );
+    console.error("[ai/chat/stream] lease will expire automatically", { key: lease.key, error });
   }
 }
 
