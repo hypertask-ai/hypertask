@@ -21,7 +21,6 @@ import Goback from "@/assets/gobackicon.svg";
 const loadInboxSplit = () => import("@/components/notifications/inboxSplit");
 const ClientInboxSplit = dynamic(loadInboxSplit, { ssr: false });
 const SeededInboxSplit = dynamic(() => import("@/components/notifications/inboxSplit"));
-const InboxZeroSheet = dynamic(() => import("@/components/notifications/InboxZeroSheet"), { ssr: false });
 const ManageSplitsModal = dynamic(() => import("@/components/notifications/ManageSplitsModal"), { ssr: false });
 const RemindMeInbox = dynamic(() => import("@/components/notifications/inboxSplit/RemindMeInbox"), { ssr: false });
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
@@ -63,7 +62,6 @@ import {
 import { ArchiveNotificationIcon } from "@/lib/IconsLocal";
 import { InboxSelectedCount } from "@/app/inbox/InboxSelectedCount";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG } from "@/lib/flags/keys";
 import { inboxConfig } from "@/lib/configs/inbox.config";
 import { useInboxZeroStyling } from "@/hooks/Inbox/useInboxZeroStyling";
 import { useGetUserDrafts } from "@/hooks/General/useGetUserDrafts";
@@ -72,8 +70,8 @@ import useHypertasksNavigate from "@/hooks/MultiPages/Route/useHypertasksNavigat
 
 import { useWarmProjectsAllQuery } from "@/hooks/Homepage/useGetBoards";
 import SplitTitle from "@/components/notifications/inboxSplit/SplitTitle";
-import { DEFAULT_INBOX_ZERO_RULES, type InboxZeroRules } from "@/lib/inboxZero";
-import { HTPR_8046_ARCHIVE_SAFE_FLAG } from "@/lib/flags/definitions/htpr-8046-archive-safe";
+import { type InboxZeroRules } from "@/lib/inboxZero";
+import { HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG, HTPR_9943_DEFER_INBOX_SPLIT_AND_DEDUP_FLAG } from "@/lib/flags/keys";
 import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/AppShellRail";
 import { useMobileView } from "@/lib/contexts/mobileContext";
 import InboxNotifyNudge from "@/components/notifications/InboxNotifyNudge";
@@ -100,7 +98,7 @@ const Inbox = ({
   homepageRouter: string;
   originProject: string;
 }) => {
-  const archiveSafeEnabled = useFlag(HTPR_8046_ARCHIVE_SAFE_FLAG);
+  const deferInboxSplit = useFlag(HTPR_9943_DEFER_INBOX_SPLIT_AND_DEDUP_FLAG);
   const deferStartupExtras = useFlag(HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG);
   const [archiveSafeRules, setArchiveSafeRules] = useState<InboxZeroRules | null>(null);
   const bulkBlockedInbox = true;
@@ -159,7 +157,9 @@ const Inbox = ({
     }
   }, [showCommands.show, HypertasksCommands]);
   useEffect(() => {
-    void loadInboxSplit().catch(() => {});
+    if (!deferInboxSplit) void loadInboxSplit().catch(() => {});
+  }, [deferInboxSplit]);
+  useEffect(() => {
     document.addEventListener("pointerdown", warmCommands, { capture: true, passive: true });
     document.addEventListener("touchstart", warmCommands, { capture: true, passive: true });
     document.addEventListener("keydown", warmCommands, true);
@@ -241,7 +241,7 @@ const Inbox = ({
   } = useInboxPageRuntime({
     router, queryParams, notifications: _notificationsTQ, trigger, setTrigger, setGlobalFocus, setInitialIndexReset,
     initialIndexReset, inboxSearch, visibleNotifications, rows: _notifications, inboxDocument, setRows: _setNotifications,
-    setFirstRows: setNotifications, setSelected: setSelectedInbox, drafts, archiveSafeEnabled, globalFocus,
+    setFirstRows: setNotifications, setSelected: setSelectedInbox, drafts, archiveSafeEnabled: false, globalFocus,
     currentUser, queryClient, archiveNotificationGetter, undoHandler, undoAction, toggleCreateTaskGlobally,
   });
 
@@ -281,29 +281,10 @@ const Inbox = ({
   };
 
   const { isInboxZero } = useInboxZeroStyling();
-  const archiveSafeAction = canArchiveSafe ? (
-      <button
-        type="button"
-        className={`shrink-0 rounded px-3 text-dense text-text-light-gray hover:bg-hover-active ${isMbl ? "min-h-[44px]" : "min-h-8"}`}
-        onClick={() => setArchiveSafeRules({
-          ...DEFAULT_INBOX_ZERO_RULES,
-          safeUpdates: {
-            taskIds: (_notificationsTQ?.structuredData?.data[globalFocus.currSplit] ?? [])
-              .flatMap((notification) => notification.taskId == null ? [] : [notification.taskId]),
-            agentOnly: activeSplit !== "Updates",
-          },
-        })}
-      >
-        Archive safe
-      </button>
-  ) : null;
 
   return (
     <>
       <FirstScreenMobileChrome currentUser={currentUser} />
-      {archiveSafeEnabled && archiveSafeRules && (
-        <InboxZeroSheet initialRules={archiveSafeRules} onClose={() => setArchiveSafeRules(null)} />
-      )}
       <input
         ref={commandFocusProxy}
         id="inbox-command-focus-proxy"
@@ -387,7 +368,7 @@ const Inbox = ({
               narrowLayout={true}
               hidden={isMbl}
               SelectedCount={InboxSelectedCount}
-              trailingAction={archiveSafeEnabled ? archiveSafeAction : null}
+              trailingAction={null}
               deferStartupExtras={deferStartupExtras}
             >
               {_notificationsTQ?.structuredData?.tabs.map(
@@ -512,7 +493,7 @@ const Inbox = ({
                 tabs={_notificationsTQ?.structuredData?.tabs ?? []}
                 activeIndex={globalFocus.currSplit}
                 onSelect={navigateTabs}
-                trailingAction={archiveSafeEnabled ? archiveSafeAction : null}
+                trailingAction={null}
               />
             )}
             </SplitTabsUnlessInboxZero>

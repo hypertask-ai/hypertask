@@ -7,7 +7,6 @@ const axios = require("axios");
 const { load } = require("./task-route-loader.cjs");
 const { loadSource } = require("./helpers/loadModule.cjs");
 const { notifyInto } = require("./helpers/notify-error-toasts.cjs");
-const { stubFlags } = require("./helpers/flags.cjs");
 
 const message = "This is the board's last column. Move or delete its cards first.";
 const code = "LAST_COLUMN_HAS_CARDS";
@@ -35,7 +34,6 @@ function serverFixture() {
       project: { findFirst: async () => ({ id: 15 }) },
       task: { count: async () => cards.length },
     } },
-    "@/lib/flags": stubFlags({ "htpr-7975-column-work-limits": false }),
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({ ownerId: 985 }) },
     "@/utils/controllers/notifications/agentFirstTaskEmail": {},
     "@/lib/telemetry/savedWork": { enqueueColumnCreated: async () => "column-key", enqueueColumnRenamed: async () => "rename-key", processAnalyticsIntentSoon: () => {} },

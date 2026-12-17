@@ -40,7 +40,7 @@ async function withHistory(config, check) {
   const { useSessionAndChatHistory } = load('src/hooks/MultiPages/AIChat/useSessionAndChatHistory.ts', {
     "@/lib/aiChat/chatNavigationState": { ...require("./task-route-loader.cjs").load("src/lib/aiChat/chatNavigationState.ts", {}), chatNavigationKey: () => null, readChatNavigationState: () => ({}), writeChatNavigationState() {} },
     "./useChatSessionSelection": require("./task-route-loader.cjs").load("src/hooks/MultiPages/AIChat/useChatSessionSelection.ts", { "@/lib/aiChat/chatNavigationState": { ...require("./task-route-loader.cjs").load("src/lib/aiChat/chatNavigationState.ts", {}), chatNavigationKey: () => null, readChatNavigationState: () => ({}), writeChatNavigationState() {} }, }),
-    '@/hooks/useFlag': { useFlag: (key) => key === flag ? enabled : key === 'htpr-7736-chat-follows-task' ? !!config.followsTask : key === 'htpr-6929-compose-task-writer' && !!config.compose },
+    '@/hooks/useFlag': { useFlag: (key) => key === flag ? enabled : key === 'htpr-6929-compose-task-writer' && !!config.compose },
     '@/lib/state': { useRecoilValue: (atom) => atom === 'user' ? user : atom === 'followup' ? config.pendingFollowup : null, useRecoilState: (atom) => atom === 'intro' ? [intro, (next) => { intro = next; }] : [null, () => {}] },
     '@/store': { currentUserAtom: 'user', composeTaskChatIntroAtom: 'intro', composeTaskSkillFollowupAtom: 'followup' },
     '@/utils/api/ai_chat': { ...wire, AI_Chat_API: api },
@@ -51,7 +51,7 @@ async function withHistory(config, check) {
   const parallelStreams = config.preserveSelection ? load('src/lib/aiChat/sessionStreams.ts', {}).createSessionStreams(() => {}) : undefined;
   const useAiChatSessions = config.boardMap ? load('src/hooks/MultiPages/AIChat/useAiChatSessions.ts', {
     "@/lib/aiChat/chatNavigationState": { ...require("./task-route-loader.cjs").load("src/lib/aiChat/chatNavigationState.ts", {}), chatNavigationKey: () => null, readChatNavigationState: () => ({}), writeChatNavigationState() {} },
-    '@/hooks/useFlag': { useFlag: (key) => key === 'htpr-7736-chat-follows-task' ? !!config.followsTask : key === flag && enabled },
+    '@/hooks/useFlag': { useFlag: (key) => key === flag && enabled },
     '@/lib/constants': { default: {} }, '@/lib/contexts/deviceContext': { useDeviceContext: () => false },
     '@/components/Common/AttachmentsUpload/FileUploadHandler': { useFileUpload: () => ({}) },
     '@/lib/byokSelectedProviderGate': { shouldBlockAiDueToByokProvider: () => false },
@@ -1269,94 +1269,11 @@ test('chat orchestration passes server paging availability into resolution and s
 
 
 for (const paging of [true]) {
-  test(`task navigation retains the selected conversation and New chat remains explicit (paging ${paging})`, async () => {
-    await withHistory({ on: paging, followsTask: true, pathname: '/detail/project-4/91', taskId: 91, boardMap: {}, rows: [session(1, { taskId: 91 }), session(2, { taskId: 92 })] }, async ({ history, resolver, setTask, render, flush }) => {
-      assert.equal(history().currentSession.id, id(1));
-      setTask(92); await render();
-      assert.equal(history().currentSession.id, id(1));
-      assert.equal((await resolver().ensureSessionForCurrentBoard()).id, id(1));
-      await React.act(async () => { await resolver().startNewSession(); }); await flush();
-      assert.notEqual(history().currentSession.id, id(1));
-      assert.equal(history().currentSession.taskId, 92);
-    });
-  });
   test(`separate task conversations stay separate (paging ${paging})`, async () => {
     await withHistory({ on: paging, pathname: '/detail/project-4/91', taskId: 91, rows: [session(1, { taskId: 91 }), session(2, { taskId: 92 })] }, async ({ history, setTask, render }) => {
       assert.equal(history().currentSession.id, id(1));
       setTask(92); await render();
       assert.equal(history().currentSession.id, id(2));
-    });
-  });
-  test(`new ticket introduction keeps its own conversation (paging ${paging})`, async () => {
-    await withHistory({ on: paging, followsTask: true, compose: true, pathname: '/detail/project-4/91', taskId: 91, rows: [session(1, { taskId: 91 }), session(2, { taskId: 92, messages: [] })] }, async ({ history, setTask, setIntro, render }) => {
-      setTask(92); setIntro({ taskId: 92, content: 'Created this ticket' }); await render();
-      assert.equal(history().currentSession.id, id(2));
-      assert.ok(history().currentSession.messages.some(message => message.content === 'Created this ticket'));
-      setTask(93); await render();
-      assert.equal(history().currentSession.id, id(2));
-    });
-  });
-}
-
-for (const paging of [true]) {
-  test(`following tasks never retains another account's conversation (paging ${paging})`, async () => {
-    await withHistory({ on: paging, followsTask: true, pathname: '/detail/project-4/91', taskId: 91, rows: [session(1, { taskId: 91 }), session(2, { userId: 7, taskId: 91 })] }, async ({ history, setUser, render }) => {
-      assert.equal(history().currentSession.id, id(1));
-      setUser({ id: 7, uid: 'user-7' }); await render();
-      assert.equal(history().currentSession.id, id(2));
-      assert.equal(history().currentSession.userId, 7);
-    });
-  });
-}
-
-for (const paging of [true]) {
-  test(`following tasks opens the latest conversation after reload (paging ${paging})`, async () => {
-    await withHistory({ on: paging, followsTask: true, pathname: '/detail/project-4/92', taskId: 92, rows: [session(1, { taskId: 91 }), session(2, { taskId: 92 })] }, async ({ history }) => {
-      assert.equal(history().currentSession.id, id(1));
-      assert.ok(history().currentSession.messages.length > 0);
-    });
-  });
-}
-
-for (const paging of [true]) {
-  test(`following tasks leaves the first conversation explicit on an empty account (paging ${paging})`, async () => {
-    await withHistory({ on: paging, followsTask: true, pathname: '/detail/project-4/91', taskId: 91, boardMap: {}, rows: [] }, async ({ history, resolver, requests }) => {
-      assert.equal(history().currentSession, undefined);
-      assert.equal(requests.filter(([type]) => type === 'create').length, 0);
-      assert.equal(await resolver().ensureSessionForCurrentBoard(0), undefined);
-      assert.equal(requests.filter(([type]) => type === 'create').length, 0);
-    });
-  });
-}
-
-for (const empty of [false, true]) {
-  test(`following tasks initializes when the ticket resolves after history loads (empty ${empty})`, async () => {
-    await withHistory({ followsTask: true, taskScoped: true, pathname: '/detail/project-4/91', rows: empty ? [] : [session(1, { taskId: 91 })] }, async ({ history, requests, setTask, render }) => {
-      assert.equal(history().historySessions.length, empty ? 0 : 1);
-      assert.equal(requests.filter(([type]) => type === 'page').length, 1);
-      assert.equal(history().currentSession, undefined);
-      assert.equal(requests.some(([type]) => type === 'create'), false);
-      setTask(91); await render();
-      assert.equal(history().currentSession?.taskId, empty ? undefined : 91, 'resolving the ticket selects its existing conversation');
-      assert.equal(requests.some(([type]) => type === 'create'), false);
-    });
-  });
-}
-
-for (const paging of [true]) {
-  test(`returning to a pending ticket introduction restores its conversation (paging ${paging})`, async () => {
-    const seen = [];
-    await withHistory({ on: paging, followsTask: true, pendingFollowup: { taskId: 91 }, pathname: '/detail/project-4/91', taskId: 91, rows: [session(1, { taskId: 91 })], observe: (history, taskId) => seen.push([taskId, history.currentSession?.taskId]) }, async ({ history, setTask, render, flush }) => {
-      assert.equal(history().currentSession.id, id(1));
-      setTask(92); await render();
-      assert.equal(history().currentSession.id, id(1));
-      await React.act(async () => { await history().startNewSession(); }); await flush();
-      assert.equal(history().currentSession.taskId, 92);
-      seen.length = 0;
-      setTask(91); await render();
-      assert.equal(history().currentSession.id, id(1));
-      assert.equal(history().currentSession.taskId, 91);
-      assert.ok(seen.every(([taskId, sessionTaskId]) => taskId !== 91 || sessionTaskId === undefined || sessionTaskId === 91), 'pending ticket must never expose the other conversation');
     });
   });
 }

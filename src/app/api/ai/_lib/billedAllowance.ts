@@ -1,8 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { AllowanceDriftContext } from "./sharedAllowance";
 import { getRedis } from "@/lib/redis";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7692_BILLED_COST_FLAG } from "@/lib/flags/definitions/htpr-7692-billed-cost";
 import { INCLUDED_WITH_HYPERTASK_GATEWAY_TAG, SYSTEM_AI_FEATURES } from "@/lib/aiUsageClassification";
 
 export const GATEWAY_BASE_URL = "https://ai-gateway.vercel.sh/v1";
@@ -142,7 +140,7 @@ export type HoldReleaseReason = "finish" | "stop" | "error" | "eof" | "expiry" |
 
 export async function billedCostEnabled(userId: number | null): Promise<boolean> {
   try {
-    return await isFeatureEnabled(HTPR_7692_BILLED_COST_FLAG, userId ?? 0);
+    return false;
   } catch {
     return false;
   }

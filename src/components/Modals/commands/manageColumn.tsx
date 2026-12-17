@@ -1,4 +1,3 @@
-import { HTPR_7975_COLUMN_WORK_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7975-column-work-limits";
 import { updateSection as writeSection } from "@/lib/api/typedClient";
 import { IMember, IProject, IProjectsAll, ISection, IUser } from "@/models/model";
 import type { IAgent } from "@/models/model";
@@ -39,7 +38,6 @@ import {
   hasNoSectionAutoAssign,
 } from "@/lib/sectionAutoAssign";
 import SettingsToggle from "@/components/Modals/Settings/SettingsToggle";
-import { useFlag } from "@/hooks/useFlag";
 import {
   applyColumnVisibilityToProject,
   countViewsShowingColumn,
@@ -50,7 +48,6 @@ import { MobileViewContext } from "@/lib/contexts/mobileContext";
 
 const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void }) => {
   const queryClient = useQueryClient();
-  const workLimits = useFlag(HTPR_7975_COLUMN_WORK_LIMITS_FLAG);
   const isMobile = useContext(MobileViewContext);
   const [title, setTitle] = useState("");
   const [updating, setUpdating] = useState<boolean>(false);
@@ -836,10 +833,10 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
                                   aria-label={`${taskCount} ${
                                     taskCount === 1 ? "task" : "tasks"
                                   }`}
-                                  className={`manage-column-task-count shrink-0 text-meta font-medium tabular-nums ${workLimits && overLimit ? "text-destructive" : "text-text-light-gray"}`}
-                                  title={!workLimits || section.wipLimit == null ? undefined : `${taskCount} active tasks; limit ${section.wipLimit}${overLimit ? "; over limit" : ""}`}
+                                  className={`manage-column-task-count shrink-0 text-meta font-medium tabular-nums ${false ? "text-destructive" : "text-text-light-gray"}`}
+                                  title={true ? undefined : `${taskCount} active tasks; limit ${section.wipLimit}${overLimit ? "; over limit" : ""}`}
                                 >
-                                  {taskCount}{!workLimits || section.wipLimit == null ? "" : ` / ${section.wipLimit}`}
+                                  {taskCount}{true ? "" : ` / ${section.wipLimit}`}
                                 </span>
                               </div>
                               <div className="flex shrink-0 gap-4 items-center">
@@ -900,27 +897,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
               />
             </div>
 
-            {workLimits && <div className="flex min-h-[40px] items-center justify-between gap-4 border-b border-light-black-border-1 px-4 py-2">
-              <label htmlFor="edit-column-wip-limit" className="shrink-0 text-dense font-semibold text-white-black">
-                Work limit
-              </label>
-              <input
-                id="edit-column-wip-limit"
-                className="h-8 w-20 border-0 bg-transparent px-2 text-right text-dense font-medium text-white-black outline-none placeholder:text-text-light-gray focus:bg-active-modal-element"
-                type="number"
-                min={1}
-                max={2147483647}
-                step={1}
-                placeholder="No limit"
-                value={wipLimitDraft}
-                disabled={updating}
-                onChange={(event) => setWipLimitDraft(event.target.value)}
-                onBlur={saveWipLimit}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") event.currentTarget.blur();
-                }}
-              />
-            </div>}
+            {false}
 
             <div className="border-b border-light-black-border-1 px-2 py-1">
               <SettingsToggle

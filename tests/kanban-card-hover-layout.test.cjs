@@ -185,7 +185,6 @@ function loadCard() {
     "@/hooks/useFlag": { useFlag: () => false },
     "@/hooks/General/useCardParts": { useCardParts: () => loader()("src/lib/kanban/cardParts.ts").ALL_CARD_PARTS },
     "@/lib/flags/keys": {},
-    "@/lib/flags/definitions/htpr-7975-column-work-limits": {},
     "@/lib/firstScreen/SurfaceContext": { useFirstScreenSurface: () => null },
     "@/utils/helperFunctions/Views/ViewsHelperFunctions": { getActiveStalenessFromProject: () => false },
     "@/utils/undoActions/helperFuncs": { cn },

@@ -35,6 +35,12 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7692-billed-cost",
+  "htpr-6899-stable-layout",
+  "htpr-7736-chat-follows-task",
+  "htpr-7975-column-work-limits",
+  "htpr-8046-archive-safe",
+  "htpr-9055-needs-you",
   "htpr-9621-auto-switch-account",
   "htpr-7925-free-auto-ai-cap",
   "htpr-8904-agent-automatic-ai",
@@ -205,6 +211,12 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-8260-ctrlj-composer-keys",
 ]);
 const RETIRED_SERVER_ONLY_OR_OFF_KEYS = new Set([
+  "htpr-7692-billed-cost",
+  "htpr-6899-stable-layout",
+  "htpr-7736-chat-follows-task",
+  "htpr-7975-column-work-limits",
+  "htpr-8046-archive-safe",
+  "htpr-9055-needs-you",
   "htpr-9063-comment-audience",
   "htpr-6934-server-first-screen",
   "htpr-6160-inbox-archive-cluster",

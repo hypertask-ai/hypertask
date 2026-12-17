@@ -7,7 +7,6 @@ import { HTPR_7582_AGENT_ACCESS_REQUEST_FLAG } from "@/lib/flags/definitions/htp
 
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import { NEEDS_YOU_SPLIT } from "@/lib/inbox/needsYou";
-import { HTPR_9055_NEEDS_YOU_FLAG } from "@/lib/flags/definitions/htpr-9055-needs-you";
 import type { INotification } from "@/models/model";
 import { useRouter } from "next/navigation";
 import { ReactNode, useContext, useEffect, useRef, useState } from "react";
@@ -123,8 +122,7 @@ const InboxSplit = ({
   const bulkBlockedInbox = true;
   const [showSubtaskLinkingModal, setShowSubtaskLinkingModal] = useState<boolean>(false);
   const currentUser = useCurrentUser() ?? inboxDocument?.data.user;
-  const needsYouEnabled = useFlag(HTPR_9055_NEEDS_YOU_FLAG);
-  const rankedSplit = needsYouEnabled ? selectedSplit === NEEDS_YOU_SPLIT : false;
+  const rankedSplit = false;
   let decisionCommentLinks = false;
   decisionCommentLinks = selectedSplit === decisionsSplitName;
   const { navigate, navigateToTask } = useHypertasksNavigate();
@@ -611,7 +609,7 @@ const InboxSplit = ({
       showCommands.show, globalFocus.currIdx, lastgClick, selectedCount],
   });
 
-  if (selectedSplit === NEEDS_YOU_SPLIT && !needsYouEnabled) return null;
+  if (selectedSplit === NEEDS_YOU_SPLIT) return null;
   return (
     <>
       <div

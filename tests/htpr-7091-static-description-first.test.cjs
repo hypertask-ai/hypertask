@@ -1,9 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const React = require("react");
 const { renderToString } = require("react-dom/server");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const dir = path.join(root, "src/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer");
@@ -14,7 +14,6 @@ const jiti = createJiti(__filename, {
   interopDefault: true,
   alias: { "@": path.join(root, "src") },
 });
-const read = (file) => fs.readFileSync(path.join(dir, file), "utf8");
 const { isPlainDescriptionHtml, toEditorHtml } = jiti(path.join(dir, "staticDescriptionHtml.ts"));
 
 const EDITOR = {
@@ -107,21 +106,9 @@ test("linkified content stays in the static subset", () => {
   assert.equal(isPlainDescriptionHtml(linkifyHtml("<p>see https://example.com/x now</p>")), true);
 });
 
-const ts = require("typescript");
 const noop = () => {};
 const styleNames = new Proxy({}, { get: (_, name) => (name === "__esModule" ? true : String(name)) });
-function load(file, mocks) {
-  const compiled = ts.transpileModule(read(file), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const mod = { exports: {} };
-  new Function("require", "module", "exports", compiled)(
-    (specifier) => mocks[specifier] ?? (specifier.startsWith("@/")
-      ? jiti(path.join(root, "src", specifier.slice(2))) : require(specifier)),
-    mod, mod.exports,
-  );
-  return mod.exports;
-}
+const load = (file, mocks) => loadModule(path.join(dir, file), mocks);
 const shellMocks = {
   "next/navigation": { useRouter: () => ({ push: noop }), useSearchParams: () => new URLSearchParams() },
   "@/styles/tiptap.module.scss": { __esModule: true, default: styleNames },

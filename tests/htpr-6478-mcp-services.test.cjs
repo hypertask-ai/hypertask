@@ -1,8 +1,9 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
+const os = require('node:os')
 const path = require('node:path')
-const ts = require('typescript')
+const { loadModule, stubModule } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
 const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false })
 const load = (file) => jiti(path.join(root, file))
@@ -26,8 +27,7 @@ function backend(endpoint, options = {}) {
   throw new Error(`Unexpected operation ${url.pathname}`)
 }
 function stub(file, exports) {
-  const filename = path.join(root, file)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
+  stubModule({ after() {} }, path.join(root, file), exports)
 }
 stub('src/lib/flags.ts', { isFeatureEnabled: async () => false })
 stub('src/lib/prisma.ts', { default: {} })
@@ -54,6 +54,17 @@ const { MCP_TOOLS } = load('src/lib/mcp-server/tools/index.ts')
 const { selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
 const { resolvePortableTools } = load('src/lib/mcp-server/listQueryContract.ts')
 const snapshots = require('./fixtures/mcp-6478/legacy-tools.json')
+const snapshotRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-6478-'))
+function mirror(from, to, copy) {
+  fs.mkdirSync(to, { recursive: true })
+  for (const entry of fs.readdirSync(from)) {
+    if (entry === copy) fs.cpSync(path.join(from, entry), path.join(to, entry), { recursive: true })
+    else fs.symlinkSync(path.join(from, entry), path.join(to, entry))
+  }
+}
+mirror(path.join(root, 'src'), path.join(snapshotRoot, 'src'), 'lib')
+for (const [file, source] of Object.entries(snapshots)) fs.writeFileSync(path.join(snapshotRoot, 'src/lib/mcp-server', file), source)
+process.on('exit', () => fs.rmSync(snapshotRoot, { recursive: true, force: true }))
 const token = 'fixture-token'
 const invocation = { requestId: 'request-fixture', clientFingerprint: 'fixture-principal' }
 function legacyRequest(endpoint, options = {}) {
@@ -68,14 +79,7 @@ function legacyRequest(endpoint, options = {}) {
   return Promise.resolve(data)
 }
 function legacyLoad(file, overrides = {}) {
-  const source = ts.transpileModule(snapshots[file], { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText
-  const loadedModule = { exports: {} }
-  const filename = path.join(root, 'src/lib/mcp-server', file)
-  new Function('module', 'exports', 'require', source)(loadedModule, loadedModule.exports, (name) => {
-    if (name in overrides) return overrides[name]
-    return name.startsWith('.') ? jiti(path.resolve(path.dirname(filename), name)) : name.startsWith('@/') ? jiti(path.join(root, 'src', name.slice(2))) : require(name)
-  })
-  return loadedModule.exports
+  return loadModule(path.join(snapshotRoot, 'src/lib/mcp-server', file), overrides)
 }
 const oldExecutor = legacyLoad('utils/executeWithService.ts', { '../lib/api-client': { createApiClient: () => ({ makeRequest: legacyRequest }) } })
 const cases = [

@@ -47,8 +47,6 @@ function scrollHarness({ mobile = false, fromInbox = false, scrollSetting = "Bot
   if (deepLink && deepLink !== "hash") params.set(config.searchParams[deepLink], deepLink === "commentId" ? "comment-77" : "true");
   const mocks = {
     react: { useEffect: callback => effects.push(callback), useLayoutEffect: callback => layouts.push(callback), useCallback: callback => callback },
-    "@/hooks/useFlag": { useFlag: () => cachedLayout },
-    "@/lib/flags/keys": { HTPR_6899_STABLE_LAYOUT_FLAG: "stable" },
     "@/lib/taskDetail/initialTicketPosition": { initialTicketPosition },
     "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => ({ cachedLayout, newCommentsLastReadAt: lastReadAt, descriptionStart: "live", liveRowsPendingFor: () => false }) },
     "@/lib/configs/taskDetail.config": { __esModule: true, default: config },
@@ -148,12 +146,6 @@ for (const mobile of [false, true]) {
     }
   });
 }
-
-test("cached stable-layout opens remain untouched", () => {
-  const h = scrollHarness({ cachedLayout: true, lastReadAt: null, unread: true });
-  h.ready(); h.flush();
-  assert.deepEqual(h.movement, []);
-});
 
 test("top positioning cancels an existing bottom scroll", () => {
   const h = scrollHarness({ lastReadAt: null });

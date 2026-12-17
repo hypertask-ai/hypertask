@@ -9,8 +9,6 @@ import { mergeRealtimeTaskDetail, preserveTaskAssigneesChangedDuringFetch, shoul
 
 import TaskDetail from "@/app/detail/[...slug]/TaskDetailComp";
 import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_6899_STABLE_LAYOUT_FLAG } from "@/lib/flags/keys";
 import globalConstants from "@/lib/constants";
 import { FollowersProvider } from "@/lib/contexts/TaskDetail/FollowersProvider";
 import { TasksProvider } from "@/lib/contexts/TaskDetail/TaskProvider";
@@ -86,7 +84,6 @@ const EmbeddedTaskDetail = ({
   const currentUser = useRecoilValue(currentUserAtom);
   const queryClient = useQueryClient();
   const { data: preferences } = useGetUserPreferences();
-  const stableLayoutFlag = useFlag(HTPR_6899_STABLE_LAYOUT_FLAG);
   const currentTaskRef = useRef<ITask | null>(initialTask ?? null);
   const assigneeSnapshotRef = useRef<{ assignees: ITask["assignees"] } | null>(null);
   const taskQuery = useQuery({
@@ -158,7 +155,7 @@ const EmbeddedTaskDetail = ({
       parsedTask={serializedTask}
       scrollSetting={preferences.scrollSetting}
       embedded={embedded}
-      cachedNavigation={!embedded && stableLayoutFlag}
+      cachedNavigation={false}
       cachedEditorAfterPaint={!embedded}
       scrollElementRef={scrollElementRef}
     >
