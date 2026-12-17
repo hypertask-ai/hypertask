@@ -2,20 +2,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { NextRequest } = require("next/server");
+const { stubModule, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
+const cleanup = { after: (fn) => test.after(fn) };
 let jitiEntryId = 0;
-
-function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  delete require.cache[filename];
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-}
 
 function loadRoute({ agentId = "agent-1", records } = {}) {
   const calls = { queries: [], userInbox: 0 };
@@ -47,11 +38,9 @@ function loadRoute({ agentId = "agent-1", records } = {}) {
     "src/utils/controllers/projects/getAllIncludes.ts",
     "src/lib/configs/general.config.ts",
   ];
-  for (const dependency of dependencies) {
-    delete require.cache[path.join(root, dependency)];
-  }
+  for (const dependency of dependencies) reloadModule(dependency);
 
-  stubModule("src/lib/mcp/auth.ts", {
+  stubModule(cleanup, "src/lib/mcp/auth.ts", {
     checkMcpRateLimit: async () => null,
     validateMcpAuth: async () => ({
       user: { id: 6, email: "owner@example.test" },
@@ -60,16 +49,17 @@ function loadRoute({ agentId = "agent-1", records } = {}) {
     createUnauthorizedResponse: () =>
       new Response(JSON.stringify({ success: false }), { status: 401 }),
   });
-  stubModule("src/lib/mcp/agents.ts", {
+  stubModule(cleanup, "src/lib/mcp/agents.ts", {
     getMcpSessionAgentSummary: async () => null,
   });
-  stubModule("src/utils/controllers/notifications/getAll.ts", {
+  stubModule(cleanup, "src/utils/controllers/notifications/getAll.ts", {
     default: async () => {
       calls.userInbox += 1;
       return { status: 200, json: { structuredData: {}, notifications: [] } };
     },
   });
   stubModule(
+    cleanup,
     "src/utils/controllers/notifications/getStructuredInboxForAgent.ts",
     {
       getStructuredInboxForAgent: async () => ({
@@ -79,7 +69,7 @@ function loadRoute({ agentId = "agent-1", records } = {}) {
       }),
     },
   );
-  stubModule("src/lib/prisma.ts", {
+  stubModule(cleanup, "src/lib/prisma.ts", {
     default: {
       notification: {
         findMany: async (query) => {
@@ -115,12 +105,12 @@ function loadRoute({ agentId = "agent-1", records } = {}) {
       },
     },
   });
-  stubModule("src/utils/controllers/projects/getAllIncludes.ts", {
+  stubModule(cleanup, "src/utils/controllers/projects/getAllIncludes.ts", {
     getProjectListingWhere: (userId, actingAgentId) => ({
       accessibleBy: { userId, actingAgentId },
     }),
   });
-  stubModule("src/lib/configs/general.config.ts", {
+  stubModule(cleanup, "src/lib/configs/general.config.ts", {
     generalConfig: { hyperAiId: 332 },
   });
 

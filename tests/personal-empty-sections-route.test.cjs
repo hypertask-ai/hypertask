@@ -1,9 +1,10 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
-const originalCache = new Map(Object.entries(require.cache));
+const cleanup = { after: (fn) => test.after(fn) };
 let activeFixture;
 
 const prisma = {
@@ -21,35 +22,25 @@ const prisma = {
   },
 };
 
-function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-}
-
 class BoardFilterError extends Error {}
-stubModule("src/lib/prisma.ts", { __esModule: true, default: prisma });
-stubModule("src/lib/realtime/server.ts", { broadcastBoardChange: () => undefined });
-stubModule("src/models/Views/model.ts", {
+stubModule(cleanup, "src/lib/prisma.ts", { __esModule: true, default: prisma });
+stubModule(cleanup, "src/lib/realtime/server.ts", { broadcastBoardChange: () => undefined });
+stubModule(cleanup, "src/models/Views/model.ts", {
   isBoardEmptySectionSetting: (value) => value === "Show" || value === "Hidden",
   PERSONAL_EMPTY_SECTIONS_UPDATE_MODE: "personal-empty-sections",
 });
-stubModule("src/utils/controllers/projects/views/viewsHelperAPIfunctions.ts", {
+stubModule(cleanup, "src/utils/controllers/projects/views/viewsHelperAPIfunctions.ts", {
   __esModule: true,
   default: async () => ({}),
 });
-stubModule("src/utils/helperFunctions/Views/BoardFilterSanitizer.ts", {
+stubModule(cleanup, "src/utils/helperFunctions/Views/BoardFilterSanitizer.ts", {
   sanitizeBoardFilters: (value) => value,
 });
-stubModule("src/utils/helperFunctions/Views/ViewsHelperFunctions.ts", {
+stubModule(cleanup, "src/utils/helperFunctions/Views/ViewsHelperFunctions.ts", {
   sanitizeBoardLayout: (value) => value,
   sanitizeTableSort: () => ({ column: null, direction: null }),
 });
-stubModule("src/lib/auth/getSessionUser.ts", {
+stubModule(cleanup, "src/lib/auth/getSessionUser.ts", {
   getSessionUser: async (headers) => {
     const cookie = headers?.get?.("cookie") ?? "";
     const match = /(?:^|;\s*)ht_session=(\d+)(?:;|$)/.exec(cookie);
@@ -57,7 +48,7 @@ stubModule("src/lib/auth/getSessionUser.ts", {
     return { userId: Number(match[1]), source: "legacy", needsBridge: true };
   },
 });
-stubModule("src/utils/controllers/projects/views/boardFilterWriteLock.ts", {
+stubModule(cleanup, "src/utils/controllers/projects/views/boardFilterWriteLock.ts", {
   assertViewIsNotManagedSmartSplit: async () => undefined,
   ManagedSmartSplitMutationError: BoardFilterError,
   MissingBoardFilterLabelError: BoardFilterError,
@@ -89,15 +80,6 @@ function loadHandler({ targetView = { id: "speed" } } = {}) {
     },
   };
 }
-
-test.after(() => {
-  for (const filename of Object.keys(require.cache)) {
-    if (!originalCache.has(filename)) delete require.cache[filename];
-  }
-  for (const [filename, original] of originalCache) {
-    require.cache[filename] = original;
-  }
-});
 
 function response() {
   const result = { statusCode: null, body: null };

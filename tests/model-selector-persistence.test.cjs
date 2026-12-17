@@ -7,23 +7,21 @@ const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const { QueryClient, QueryClientProvider, useQueryClient } = require("@tanstack/react-query");
 const axios = require("axios");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
+const cleanup = { after: (fn) => test.after(fn) };
 const jiti = require("jiti")(__filename, {
   interopDefault: true,
   jsx: true,
   alias: { "@": path.join(root, "src") },
 });
-const originalCache = new Map(Object.entries(require.cache));
 const providers = ["openai", "anthropic", "google", "deepseek"];
 let enabledProviders = providers;
 let providersLoading = false;
 let endpointLoading = false;
 let hydrated = true;
-const stub = (filename, exports) => {
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-};
-const stubSource = (file, exports) => stub(path.join(root, file), exports);
+const stubSource = (file, exports) => stubModule(cleanup, file, exports);
 const httpWrites = [];
 stubSource("src/lib/httpClient.ts", {
   getJson: async () => ({}),
@@ -54,15 +52,11 @@ stubSource("src/lib/realtime/client.ts", {
   releaseRealtimeClientIfIdle: () => {},
 });
 stubSource("src/lib/demo/isGuestClient.ts", { isGuestCookieUser: () => false });
-stub(require.resolve("next/navigation"), { useRouter: () => ({ push: () => {} }) });
+stubModule(cleanup, "next/navigation", { useRouter: () => ({ push: () => {} }) });
 const { default: ModelSelectorDropdown } = jiti(path.join(root, "src/components/Global/ModelSelectorDropdown.tsx"));
 const { useAiModelPreference } = jiti(path.join(root, "src/hooks/General/useAiModelPreference.ts"));
 const { FeatureFlagProvider, featureFlagsQueryKey } = jiti(path.join(root, "src/hooks/useFlag.tsx"));
 const { aiModelOptions, getAiModelOptionById } = jiti(path.join(root, "src/lib/aiModelOptions.ts"));
-for (const filename of Object.keys(require.cache)) {
-  if (!originalCache.has(filename)) delete require.cache[filename];
-}
-for (const [filename, cached] of originalCache) require.cache[filename] = cached;
 
 const flagValues = (haiku) => ({});
 
