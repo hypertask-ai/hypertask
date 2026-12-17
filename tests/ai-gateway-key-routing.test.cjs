@@ -2,15 +2,16 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const ai = require("ai");
-require.cache[require.resolve("ai")].exports = {
+stubCached({ after() {} }, "ai", {
   ...ai,
   wrapLanguageModel: (options) => Object.assign(ai.wrapLanguageModel(options), {
     config: options.model.config,
   }),
-};
+});
 let jitiEntryId = 0;
 
 const stubbedModulePaths = [
@@ -34,18 +35,12 @@ const stubbedModulePaths = [
 
 function resetModules() {
   for (const relativePath of stubbedModulePaths) {
-    delete require.cache[path.join(root, relativePath)];
+    reloadModule(relativePath);
   }
 }
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  stubCached({ after() {} }, relativePath, exports);
 }
 
 function stubPlan(plan = "Pro") {

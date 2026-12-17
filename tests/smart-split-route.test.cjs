@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 let loadId = 0;
@@ -19,13 +20,7 @@ const stubbedPaths = [
 ];
 
 const stubModule = (relativePath, exports) => {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  stubCached({ after() {} }, relativePath, exports);
 };
 
 const loadHandler = ({
@@ -37,7 +32,7 @@ const loadHandler = ({
   onBoardFilterLock = () => undefined,
 }) => {
   for (const relativePath of stubbedPaths) {
-    delete require.cache[path.join(root, relativePath)];
+    reloadModule(relativePath);
   }
 
   let transactionCommitted = false;

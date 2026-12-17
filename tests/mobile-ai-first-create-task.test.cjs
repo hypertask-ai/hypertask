@@ -5,6 +5,7 @@ const test = require("node:test");
 const React = require("react");
 const { JSDOM } = require("jsdom");
 const { createJiti } = require("jiti");
+const { stubModule: stubCached } = require("./helpers/loadModule.cjs");
 
 const root = path.join(__dirname, "..");
 const read = (relativePath) =>
@@ -288,9 +289,8 @@ test("board create entry points keep the classic form and explicit AI shortcut",
     [require.resolve("next/navigation"), { useRouter: () => ({}) }],
     [require.resolve("jotai"), { useStore: () => ({ get: () => null }) }],
   ]);
-  const previousModules = new Map(
-    [...moduleMocks].map(([filename]) => [filename, require.cache[filename]]),
-  );
+  let releaseModules = () => {};
+  const harness = { after: (fn) => { releaseModules = fn; } };
   const createCalls = [];
   const sectionPayload = {
     sectionId: 9190,
@@ -311,12 +311,7 @@ test("board create entry points keep the classic form and explicit AI shortcut",
     global.KeyboardEvent = testDom.window.KeyboardEvent;
     global.IS_REACT_ACT_ENVIRONMENT = true;
     for (const [filename, exports] of moduleMocks) {
-      require.cache[filename] = {
-        id: filename,
-        filename,
-        loaded: true,
-        exports,
-      };
+      stubCached(harness, filename, exports);
     }
 
     const hookJiti = createJiti(__filename, {
@@ -445,10 +440,7 @@ test("board create entry points keep the classic form and explicit AI shortcut",
     ]);
   } finally {
     if (reactRoot) await React.act(async () => reactRoot.unmount());
-    for (const [filename, previous] of previousModules) {
-      if (previous === undefined) delete require.cache[filename];
-      else require.cache[filename] = previous;
-    }
+    releaseModules();
     testDom.window.close();
     for (const [name, descriptor] of previousGlobals) {
       if (descriptor === undefined) delete global[name];

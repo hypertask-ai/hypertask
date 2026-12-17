@@ -4,11 +4,9 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { z } = require('zod')
 const Ajv = require('ajv')
+const { stubModule: stubCached } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
-const stubModule = (file, exports) => {
-  const filename = path.join(root, file)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
-}
+const stubModule = (file, exports) => stubCached({ after() {} }, file, exports)
 let mode = null
 let authUserId = 985
 let caller = {}

@@ -33,15 +33,10 @@ const {
   mergeInlineDraftAiDictation,
 } = jiti(path.join(root, "src/components/RTE/Components/inlineDraftAi.ts"));
 
-const originalCache = new Map(Object.entries(require.cache));
-const stubModule = (filename, exports) => {
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-};
+const { stubModule: stubCached } = require("./helpers/loadModule.cjs");
+let releaseHarness = () => {};
+const harness = { after: (fn) => { releaseHarness = fn; } };
+const stubModule = (filename, exports) => stubCached(harness, filename, exports);
 const stubSourceModule = (relativePath, exports) =>
   stubModule(path.join(root, relativePath), exports);
 
@@ -102,12 +97,7 @@ test.after(() => {
   else global.React = previousGlobalReact;
 });
 
-for (const filename of Object.keys(require.cache)) {
-  if (!originalCache.has(filename)) delete require.cache[filename];
-}
-for (const [filename, cachedModule] of originalCache) {
-  require.cache[filename] = cachedModule;
-}
+releaseHarness();
 
 test("inline draft AI prompt clicks do not bubble back to the comment editor", async (t) => {
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>");

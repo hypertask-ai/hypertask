@@ -4,11 +4,11 @@ const { createHash } = require("node:crypto");
 const test = require("node:test");
 const { NextRequest, NextResponse } = require("next/server");
 const { createJiti } = require("jiti");
+const { stubModule: stubCached } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubCached({ after() {} }, relativePath, exports);
 }
 
 stubModule("src/lib/auth/agentScope.ts", {

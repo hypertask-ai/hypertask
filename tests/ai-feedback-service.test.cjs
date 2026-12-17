@@ -1,11 +1,9 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
+const { stubModule } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
-const stub = (file, exports) => {
-  const filename = path.join(root, file)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
-}
+const stub = (file, exports) => stubModule({ after() {} }, file, exports)
 let rows, created, updates, comments, commentCreates, descriptionWrites, labelCreated, taskQuery, projectQuery, userQuery, failWrite, configured, failFlag, partialWriteFailure
 let bucketCounts, lockQueue, lockKeys, attempts, activeRedis, prismaCalls, flagCalls, onQuota, labelError, labelRace, onLock, onTaskCreate, transactionError, onQueued, openTransactions, transactionRecords
 const redis = {
@@ -123,8 +121,7 @@ stub('src/utils/controllers/comments/createCommentService.ts', { createCommentSe
 } })
 stub('src/lib/realtime/server.ts', { broadcastTaskChange: async () => {} })
 let pending = []
-const vercelPath = require.resolve('@vercel/functions')
-require.cache[vercelPath] = { id: vercelPath, filename: vercelPath, loaded: true, exports: { waitUntil: (promise) => pending.push(promise) } }
+stubModule({ after() {} }, '@vercel/functions', { waitUntil: (promise) => pending.push(promise) })
 const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false })
 const { fileAiFeedback } = jiti('../src/lib/aiFeedback/report.ts')
 const { reserveFeedbackAttempt, reserveFeedbackQuota, FEEDBACK_QUOTA_SCRIPT } = jiti('../src/lib/aiFeedback/rateLimit.ts')
