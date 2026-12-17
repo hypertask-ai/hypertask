@@ -3,25 +3,21 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const task = { id: 42, projectId: 15, uniqueIndex: 43, description_: { content: "Cached body" } };
 
-function compile(source, mocks) {
-  const exports = {};
-  const js = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-  new Function("require", "exports", js)((name) => {
-    if (name === "@/lib/taskDetailReads" && !(name in mocks)) return require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true })(path.join(root, "src/lib/taskDetailReads.ts"));
-    if (name === "@/hooks/useFlag" && name in mocks) return { ...mocks[name], useFlagReady: () => true, useFlag: key => key === "htpr-7009-dedupe-task-detail-reads" ? false : mocks[name].useFlag(key) };
-    if (name === "@/lib/flags/keys") return { ...mocks[name], HTPR_7009_DEDUPE_TASK_DETAIL_READS_FLAG: "htpr-7009-dedupe-task-detail-reads" };
-    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-    return mocks[name];
-  }, exports);
-  return exports;
+function compile(relativePath, mocks) {
+  const stubs = { ...mocks };
+  const useFlag = stubs["@/hooks/useFlag"];
+  if (useFlag) stubs["@/hooks/useFlag"] = { ...useFlag, useFlagReady: () => true, useFlag: key => key === "htpr-7009-dedupe-task-detail-reads" ? false : useFlag.useFlag(key) };
+  stubs["@/lib/flags/keys"] = { ...stubs["@/lib/flags/keys"], HTPR_7009_DEDUPE_TASK_DETAIL_READS_FLAG: "htpr-7009-dedupe-task-detail-reads" };
+  return loadModule(relativePath, stubs);
 }
 
 const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
-const { inboxConfig } = compile(read("src/lib/configs/inbox.config.ts"), {});
-const { withDecisionCommentAnchor } = compile(read("src/lib/inboxDecisions.ts"), {
+const { inboxConfig } = compile("src/lib/configs/inbox.config.ts", {});
+const { withDecisionCommentAnchor } = compile("src/lib/inboxDecisions.ts", {
   "@/lib/configs/inbox.config": { inboxConfig },
 });
 
@@ -32,7 +28,7 @@ test("creator hydration enables description quoting without changing the frozen 
   const Editor = noop;
   const HighlightMenu = () => null;
   const QuoteButton = () => null;
-  const Body = compile(read("src/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/DescriptonBody.tsx"), {
+  const Body = compile("src/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/DescriptonBody.tsx", {
     react: { useContext: () => false, useMemo: (fn) => fn(), useCallback: (fn) => fn },
     "react/jsx-runtime": require("react/jsx-runtime"),
     "@/components/Common/AttachmentsView": { __esModule: true, default: noop },
@@ -73,7 +69,6 @@ test("creator hydration enables description quoting without changing the frozen 
 });
 
 test("cached network and HTTP refresh failures retry in place, while embedded behavior is unchanged", () => {
-  const source = read("src/components/Modals/SwipeUnread/EmbeddedTaskDetail.tsx");
   for (const embedded of [false, true]) {
     for (const error of [new TypeError("Failed to fetch"), new Error("Unable to load task")]) {
       const effects = [];
@@ -89,7 +84,7 @@ test("cached network and HTTP refresh failures retry in place, while embedded be
         clearTimeout: id => { cancellations.push(id); timers.delete(id); },
       };
       try {
-        const Detail = compile(source, {
+        const Detail = compile("src/components/Modals/SwipeUnread/EmbeddedTaskDetail.tsx", {
           react: { useRef: (initial) => ({ current: initial }), useEffect: (effect) => effects.push(effect) },
           "react/jsx-runtime": require("react/jsx-runtime"),
           "@tanstack/react-query": { useQueryClient: () => ({}), useQuery: ({ queryKey }) => queryKey[0] === "comments" ? {} : { data: task, error, isError: true, refetch: () => retries.push(task.id) } },
@@ -148,17 +143,28 @@ assert.ok(clickCapture);
 
 test("explicit inbox mouse rows use cached navigation with their own task and retain side effects", async () => {
   const notification = { id: "7", type: "Mentioned", projectId: 15, task, commentId: 12, decisionCommentId: 30 };
-  const js = ts.transpileModule(`${declarations.join("\n")}\nreturn openTask;`, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
   {
     const pushes = [];
     const navigations = [];
     const seen = [];
     const playlists = [];
-    const open = new Function("decisionCommentLinks", "withDecisionCommentAnchor", "selectedKeyboardRow", "disableNotificationSideEffects", "disableInboxFlow", "markSeenOnOpen", "buildUniqueTasksPlaylist", "_notifications", "setTasksPlayList", "buildQueryParams", "commentIdHash", "inboxConfig", "router", "markTaskDetailNavigationStart", "navigateToTask", js)(
-      false, withDecisionCommentAnchor, { item: { kind: "notification", notification: { ...notification, task: { ...task, id: 99 } } } }, false, false,
-      (row) => seen.push(row), () => [task], [notification], (list) => playlists.push(list), () => "", (id) => `#comment-${id}`,
-      inboxConfig, { push: (url) => pushes.push(url) }, () => {}, (...args) => navigations.push(args),
-    );
+    const open = loadSource(`${declarations.join("\n")}\nmodule.exports = openTask;`, {}, { globals: {
+      decisionCommentLinks: false,
+      withDecisionCommentAnchor,
+      selectedKeyboardRow: { item: { kind: "notification", notification: { ...notification, task: { ...task, id: 99 } } } },
+      disableNotificationSideEffects: false,
+      disableInboxFlow: false,
+      markSeenOnOpen: (row) => seen.push(row),
+      buildUniqueTasksPlaylist: () => [task],
+      _notifications: [notification],
+      setTasksPlayList: (list) => playlists.push(list),
+      buildQueryParams: () => "",
+      commentIdHash: (id) => `#comment-${id}`,
+      inboxConfig,
+      router: { push: (url) => pushes.push(url) },
+      markTaskDetailNavigationStart: () => {},
+      navigateToTask: (...args) => navigations.push(args),
+    } });
     await open("view", notification);
     assert.deepEqual(seen, [notification]);
     assert.deepEqual(playlists, [[task]]);
@@ -169,15 +175,26 @@ test("explicit inbox mouse rows use cached navigation with their own task and re
 
 test("Decisions mouse rows anchor the decision comment with cached navigation", async () => {
   const notification = { id: "7", type: "Mentioned", projectId: 15, task, commentId: 12, decisionCommentId: 30 };
-  const js = ts.transpileModule(`${declarations.join("\n")}\nreturn openTask;`, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
   {
     const pushes = [];
     const navigations = [];
-    const open = new Function("decisionCommentLinks", "withDecisionCommentAnchor", "selectedKeyboardRow", "disableNotificationSideEffects", "disableInboxFlow", "markSeenOnOpen", "buildUniqueTasksPlaylist", "_notifications", "setTasksPlayList", "buildQueryParams", "commentIdHash", "inboxConfig", "router", "markTaskDetailNavigationStart", "navigateToTask", js)(
-      true, withDecisionCommentAnchor, null, true, false,
-      () => {}, () => [task], [notification], () => {}, () => "", inboxConfig.urls.commentHash,
-      inboxConfig, { push: (url) => pushes.push(url) }, () => {}, (...args) => navigations.push(args),
-    );
+    const open = loadSource(`${declarations.join("\n")}\nmodule.exports = openTask;`, {}, { globals: {
+      decisionCommentLinks: true,
+      withDecisionCommentAnchor,
+      selectedKeyboardRow: null,
+      disableNotificationSideEffects: true,
+      disableInboxFlow: false,
+      markSeenOnOpen: () => {},
+      buildUniqueTasksPlaylist: () => [task],
+      _notifications: [notification],
+      setTasksPlayList: () => {},
+      buildQueryParams: () => "",
+      commentIdHash: inboxConfig.urls.commentHash,
+      inboxConfig,
+      router: { push: (url) => pushes.push(url) },
+      markTaskDetailNavigationStart: () => {},
+      navigateToTask: (...args) => navigations.push(args),
+    } });
     await open("view", notification);
     assert.deepEqual(pushes, []);
     assert.deepEqual(navigations, [[15, 43, "push", "?inboxFlow=true#comment-30", task]]);
@@ -185,8 +202,7 @@ test("Decisions mouse rows anchor the decision comment with cached navigation", 
 });
 
 test("inbox Link clicks open once, preserve modified browser clicks and row controls, and leave invitations untouched", () => {
-  const js = ts.transpileModule(`export function handler(notification, openTask, globalIndex) { return ${clickCapture}; }`, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-  const handler = compile(js, {}).handler;
+  const handler = loadSource(`export function handler(notification, openTask, globalIndex) { return ${clickCapture}; }`).handler;
   const notification = { type: "Mentioned", task };
   const opens = [];
   const onClick = handler(notification, (...args) => opens.push(args), 3);
