@@ -41,6 +41,8 @@ import ConfirmTaskDelete from "@/components/Modals/confirmDeleteModals/confirmtT
 import { TBoardSortingViewMode } from "@/models/Views/model";
 import BoardEmptyState from "./BoardEmptyState";
 import { useConnectAgentOverlay } from "@/hooks/useConnectAgentOverlay";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_10417_SIDEBAR_ONBOARDING_FLAG } from "@/lib/flags/definitions/htpr-10417-sidebar-onboarding";
 import { ConnectAgentOverlay } from "@/components/PageComponents/Onboarding/ConnectAgentOverlay";
 import FirstTaskPointer from "../KanbanSectionComponents/FirstTaskPointer";
 import { detectEmptyBoardState } from "@/utils/helperFunctions/Views/BoardEmptyStateHelper";
@@ -598,6 +600,8 @@ const HomePage = ({
     : null;
 
   const connectOverlay = useConnectAgentOverlay(_currentProject.id, currentUser.id);
+  const sidebarOnboardingEnabled = useFlag(HTPR_10417_SIDEBAR_ONBOARDING_FLAG);
+  const connectOverlayHidesPointer = sidebarOnboardingEnabled ? connectOverlay.open : connectOverlay.blocked;
   const pointerTaskIds = useMemo(() => {
     if ((_currentProject.tasks?.length ?? 0) > 1) return null;
     const ids = new Set((_currentProject.tasks ?? []).map((task) => task.id));
@@ -661,7 +665,7 @@ const HomePage = ({
                     taskIds={pointerTaskIds}
                     ready={tasksHydrated && secondaryStartupEnabled}
                     writable={Number(_currentProject.ownerId) === currentUser.id}
-                    filtered={pointerFiltered || hiddenSectionIndexes.has(index) || connectOverlay.blocked}
+                    filtered={pointerFiltered || hiddenSectionIndexes.has(index) || connectOverlayHidesPointer}
                   />
                 }
               />)}
@@ -743,9 +747,9 @@ const HomePage = ({
           <HypertasksCommands contextOptions={createContextOptionsForHTC()} />
         </React.Suspense>
       )}
-      {connectOverlayActive && (
+      {connectOverlayActive && (sidebarOnboardingEnabled ? null : (
           <ConnectAgentOverlay key={`${currentUser.id}:${_currentProject.id}`} sectionId={overlaySectionId} onClose={connectOverlay.close} />
-        )}
+        ))}
       {showDeleteTaskModal && tasksToDelete && <ConfirmTaskDelete confirmDelete={deleteTaskHandler} content={`Clicking confirm will delete this task${tasksToDelete?.length>1?' and its associated sub-tasks':''}! Task can be recovered within 30 days.`} loading={loading}/>}
       </>
     </KanbanBulkSelectionProvider>
