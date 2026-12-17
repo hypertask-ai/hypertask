@@ -5,16 +5,6 @@ import sortByStringParam from '@/utils/sortByParam'
 import { buildViewColumnEntry } from './viewColumnEntry'
 import { applyColumnVisibility } from './viewColumnVisibility'
 
-const boardColumnsForView = async (
-  tx: Prisma.TransactionClient,
-  projectId: number,
-  stored: unknown
-): Promise<ISection[]> => {
-  const columns = Array.isArray(stored) ? (stored as ISection[]) : []
-  if (columns.length > 0) return columns
-  return boardColumnsForProject(projectId, tx)
-}
-
 export const boardColumnsForProject = async (
   projectId: number,
   tx: Prisma.TransactionClient = prisma
@@ -43,15 +33,18 @@ async function updateBoardViewColumns(
       where: { ...where, project_view: { projectId } },
       select: { id: true, board_columns_view: true }
     })
-    for (const view of views) {
-      const columns = mapColumns(
-        await boardColumnsForView(tx, projectId, view.board_columns_view)
-      )
+    const needsFallback = views.some((view) => !Array.isArray(view.board_columns_view) || view.board_columns_view.length === 0)
+    const fallbackColumns = needsFallback ? await boardColumnsForProject(projectId, tx) : []
+    await Promise.all(views.map(async (view) => {
+      const stored = Array.isArray(view.board_columns_view) && view.board_columns_view.length > 0
+        ? (view.board_columns_view as unknown as ISection[])
+        : fallbackColumns
+      const columns = mapColumns(stored)
       await tx.view.update({
         where: { id: view.id },
         data: { board_columns_view: columns as unknown as Prisma.InputJsonValue }
       })
-    }
+    }))
   }, { timeout: 20000, maxWait: 10000 })
 }
 

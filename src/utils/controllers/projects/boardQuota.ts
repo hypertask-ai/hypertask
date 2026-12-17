@@ -36,6 +36,7 @@ export function isOverFreeBoardLimit(
 
 export async function hasPaidPlan(userId: number): Promise<boolean> {
   const teams = await prisma.team.findMany({
+    relationLoadStrategy: "join",
     where: {
       OR: [{ googleAccount: { userId } }, { members: { some: { userId } } }],
     },
