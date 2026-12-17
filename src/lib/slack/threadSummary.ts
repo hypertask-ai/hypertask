@@ -1,14 +1,12 @@
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
-import { resolveAiModel as resolveLegacyAiModel } from "@/app/api/ai/_lib/modelProvider";
-import { getAiDefaultModelContext, resolveAutomaticAiModel } from "@/app/api/ai/_lib/byokKeys";
-import { configureAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
-import { generateText, Output } from "ai";
-
-import { getTeamGatewayApiKey } from "@/app/api/ai/_lib/byokKeys";
 import {
+  resolveAiModel as resolveLegacyAiModel,
+  configureAiModelUsage,
   providerOptionsForAiModel,
   aiUsageProviderForCredential,
 } from "@/app/api/ai/_lib/modelProvider";
+import { getAiDefaultModelContext, resolveAutomaticAiModel, getTeamGatewayApiKey } from "@/app/api/ai/_lib/byokKeys";
+import { generateText, Output } from "ai";
 import { resolveSystemModel } from "@/lib/systemModelLadder";
 import { callSlackApi } from "@/lib/slack/api";
 import {

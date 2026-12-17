@@ -1,13 +1,50 @@
-import type { AI_Skill } from "@prisma/client";
+import type { AI_Skill, Cycle, DocVersion, Task, Priority, Estimate, TaskLabel, Assignees, Section, Notification } from "@prisma/client";
 import type { z } from "zod";
 import type { getBoardMemoryState } from "@/app/api/ai/_lib/boardMemory";
-import { getBoardMemory, listSkills } from "@/lib/api/typedClient";
+import {
+  getBoardMemory,
+  listSkills,
+  getDescriptionVersions,
+  getTaskCycle,
+  getBoardDetail,
+  descriptionVersionsRoute,
+  taskCycleRoute,
+  boardDetailRoute,
+  setTaskPriority,
+  setTaskEstimate,
+  setTaskDueDate,
+  setTaskStartDate,
+  setTaskWaitingOn,
+  assignTaskUser,
+  assignTaskLabel,
+  moveTask,
+  readMoveTaskResponse,
+  taskPriorityRoute,
+  taskEstimateRoute,
+  taskDueDateRoute,
+  taskStartDateRoute,
+  taskWaitingOnRoute,
+  taskAssigneeRoute,
+  taskLabelRoute,
+  moveTaskRoute,
+  createSection,
+  updateSection,
+  setNotificationSeen,
+  unarchiveNotification,
+  archiveNotifications,
+  toggleNotificationArchive,
+  sectionCreateRoute,
+  sectionUpdateRoute,
+  notificationSeenRoute,
+  notificationUnarchiveRoute,
+  notificationBulkArchiveRoute,
+} from "@/lib/api/typedClient";
 import {
   boardMemoryResponseSchema,
   skillsListResponseSchema,
   skillResponseSchema,
+  type SkillsListQuery,
 } from "@/lib/api/contracts/settingsReads";
-import type { SkillsListQuery } from "@/lib/api/contracts/settingsReads";
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
 type Assert<T extends true> = T;
@@ -43,8 +80,6 @@ void getBoardMemory<{ arbitrary: true }>(15);
 const invalidDate: z.output<typeof skillResponseSchema>["createdAt"] = new Date();
 void invalidDate;
 
-import type { Cycle, DocVersion, Task } from "@prisma/client";
-import { getDescriptionVersions, getTaskCycle, getBoardDetail, descriptionVersionsRoute, taskCycleRoute, boardDetailRoute } from "@/lib/api/typedClient";
 import { descriptionVersionsResponseSchema, taskCycleResponseSchema, boardDetailResponseSchema, cycleResponseSchema, taskRelationSchema } from "@/lib/api/contracts/taskReads";
 
 type JsonCycle = Omit<Cycle, "startDate" | "endDate" | "rolledOverAt" | "createdAt"> & { startDate: string; endDate: string; rolledOverAt: string | null };
@@ -81,8 +116,6 @@ void getBoardDetail<{ arbitrary: true }>({ projectId: 15, userId: 985 });
 // @ts-expect-error route path params are inferred
 void descriptionVersionsRoute.path({ taskId: "12" });
 
-import type { Priority, Estimate, TaskLabel, Assignees } from "@prisma/client";
-import { setTaskPriority, setTaskEstimate, setTaskDueDate, setTaskStartDate, setTaskWaitingOn, assignTaskUser, assignTaskLabel, moveTask, readMoveTaskResponse, taskPriorityRoute, taskEstimateRoute, taskDueDateRoute, taskStartDateRoute, taskWaitingOnRoute, taskAssigneeRoute, taskLabelRoute, moveTaskRoute } from "@/lib/api/typedClient";
 import { taskPropertyResponseSchema, waitingOnResponseSchema, priorityResponseSchema, estimateResponseSchema, assigneeResponseSchema, labelResponseSchema } from "@/lib/api/contracts/taskWrites";
 
 type JsonPriority = Omit<Priority, "createdAt"> & { createdAt: string };
@@ -124,8 +157,6 @@ void setTaskPriority<{ arbitrary: true }>({ taskId: 12, priority_index: 1, Prior
 const wrongWriteDate: z.output<typeof taskPropertyResponseSchema>["dueDate"] = new Date();
 void wrongWriteDate;
 
-import type { Section, Notification } from "@prisma/client";
-import { createSection, updateSection, setNotificationSeen, unarchiveNotification, archiveNotifications, toggleNotificationArchive, sectionCreateRoute, sectionUpdateRoute, notificationSeenRoute, notificationUnarchiveRoute, notificationBulkArchiveRoute } from "@/lib/api/typedClient";
 import { sectionResponseSchema } from "@/lib/api/contracts/sectionWrites";
 import { notificationResponseSchema } from "@/lib/api/contracts/notificationWrites";
 

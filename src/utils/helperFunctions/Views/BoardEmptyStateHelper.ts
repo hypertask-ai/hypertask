@@ -1,7 +1,5 @@
 import { IProject, ISection } from "@/models/model";
-import { getActiveColumnsViewFromProject } from "./ViewsHelperFunctions";
-import { getActiveFiltersFromProject } from "./ViewsHelperFunctions";
-import { getActiveEmptySectionSettingFromProject } from "./ViewsHelperFunctions";
+import { getActiveColumnsViewFromProject, getActiveFiltersFromProject, getActiveEmptySectionSettingFromProject } from "./ViewsHelperFunctions";
 
 export type EmptyStateCause =
   | "no_columns"

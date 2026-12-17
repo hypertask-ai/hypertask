@@ -14,9 +14,8 @@ import prisma from "@/lib/prisma";
 import { executeSlackAction, type SlackAction } from "@/lib/slack/actions";
 import { runAsLinkedSlackUser } from "@/lib/slack/authorization";
 import { loadSlackChatContext, saveSlackChatTurn, saveSlackAssistantContext } from "@/lib/slack/assistant";
-import type { SlackEvent } from "@/lib/slack/eventRouting";
 import { errorBlock, textBlock } from "@/lib/slack/blocks";
-import { extractSlackMentionText } from "@/lib/slack/eventRouting";
+import { extractSlackMentionText, type SlackEvent } from "@/lib/slack/eventRouting";
 import {
   postSlackEphemeralMessage,
   postSlackMessage,

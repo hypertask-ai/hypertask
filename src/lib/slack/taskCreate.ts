@@ -1,16 +1,14 @@
 import { isPlanLimitReachedError } from "@/lib/planLimits";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
-import { resolveAiModel as resolveLegacyAiModel } from "@/app/api/ai/_lib/modelProvider";
-import { getAiDefaultModelContext, resolveAutomaticAiModel } from "@/app/api/ai/_lib/byokKeys";
-import { configureAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
-import { generateText, Output } from "ai";
-import { z } from "zod";
-
-import { getTeamGatewayApiKey } from "@/app/api/ai/_lib/byokKeys";
 import {
+  resolveAiModel as resolveLegacyAiModel,
+  configureAiModelUsage,
   providerOptionsForAiModel,
   aiUsageProviderForCredential,
 } from "@/app/api/ai/_lib/modelProvider";
+import { getAiDefaultModelContext, resolveAutomaticAiModel, getTeamGatewayApiKey } from "@/app/api/ai/_lib/byokKeys";
+import { generateText, Output } from "ai";
+import { z } from "zod";
 import { decryptSecret } from "@/lib/crypto/byokCipher";
 import { createTask } from "@/lib/mcp/tasks/services";
 import { buildTaskLink } from "@/lib/mcp-server/utils/task-link";
