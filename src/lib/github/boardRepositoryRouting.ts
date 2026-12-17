@@ -93,11 +93,15 @@ export async function handleGithubLifecycleWebhook(
   catch (error) { console.warn("[GitHub webhook] Could not sync renamed repository mapping.", { repositoryId, error }); }
   let updatedPullRequests = 0;
   const pullRequests = await prisma.taskPullRequest.findMany({ where: { githubRepositoryId: repositoryId, OR: [{ repositoryOwner: { not: owner } }, { repositoryName: { not: repository } }] }, select: { id: true, number: true } });
-  for (const pr of pullRequests) {
+  const updates = await Promise.all(pullRequests.map(async (pr) => {
     try {
       await prisma.taskPullRequest.update({ where: { id: pr.id }, data: { repositoryOwner: owner, repositoryName: repository, url: `https://github.com/${owner}/${repository}/pull/${pr.number}` } });
-      updatedPullRequests += 1;
-    } catch (error) { console.warn("[GitHub webhook] Could not sync renamed pull request link.", { pullRequestId: pr.id, error }); }
-  }
+      return 1;
+    } catch (error) {
+      console.warn("[GitHub webhook] Could not sync renamed pull request link.", { pullRequestId: pr.id, error });
+      return 0;
+    }
+  }));
+  updatedPullRequests = updates.reduce((sum, count) => sum + count, 0);
   return { status: 200, body: { success: true, repositoryId, updatedRepositories, updatedPullRequests } };
 }
