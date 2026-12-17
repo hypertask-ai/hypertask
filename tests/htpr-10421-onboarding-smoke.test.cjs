@@ -30,7 +30,7 @@ test('onboarding sidebar smoke stays read-only on production post-deploy runs', 
   const guard = spec.indexOf("if (process.env.BROWSER_SMOKE_PR && process.env.SMOKE_POSTDEPLOY !== '1')")
   assert.ok(guard > 0)
   const dismiss = spec.slice(guard)
-  assert.ok(dismiss.includes('/api/users/ai-connection-status'))
+  assert.ok(dismiss.includes('\\/api\\/users\\/ai-connection-status'))
   assert.match(dismiss, /mode=overlay/)
   assert.match(dismiss, /Just let me look around/)
   assert.match(dismiss, /toBeHidden\(\)/)
