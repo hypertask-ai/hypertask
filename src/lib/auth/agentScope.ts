@@ -1,7 +1,6 @@
 import { withCrossTeamContext, setCrossTeamRequestFence, crossTeamRequestFence } from "@/lib/auth/crossTeamContext";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { withFeatureFlagSnapshot } from "@/lib/flags/modeCache";
-import { HTPR_7146_AGENT_SCOPE_ENFORCE_FLAG } from "@/lib/flags/keys";
 import { recordServerCapture } from "@/lib/telemetry/signupAnalytics";
 
 type Scope = {
@@ -30,11 +29,10 @@ export function agentScopeMode(ownerUserId: number): Promise<"WATCH" | "ENFORCE"
   const scope = scopes.getStore();
   const read = async () => {
     try {
-      const { isFeatureEnabled } = await import("@/lib/flags");
-      return await isFeatureEnabled(HTPR_7146_AGENT_SCOPE_ENFORCE_FLAG, ownerUserId) ? "ENFORCE" : "WATCH";
+      return "WATCH" as const;
     } catch {
       console.warn("[agent-board-scope] flag read failed; using WATCH");
-      return "WATCH";
+      return "WATCH" as const;
     }
   };
   return scope ? (scope.mode ??= read()) : read();

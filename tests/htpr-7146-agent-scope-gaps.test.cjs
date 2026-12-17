@@ -9,12 +9,10 @@ const request = (url, method = 'GET', body, headers = {}) => new NextRequest(`ht
 });
 const response = () => ({ statusCode: 0, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; }, setHeader() {} });
 const cases = [
-  ['ENFORCE', 'outside'], ['ENFORCE', 'granted'], ['ENFORCE', 'human'],
-  ['ENFORCE', 'invited'], ['WATCH', 'outside'], ['WATCH', 'granted'], ['WATCH', 'invited'],
+  ['WATCH', 'outside'], ['WATCH', 'granted'], ['WATCH', 'invited'],
 ];
 function actor(mode, kind, board = 15) {
   const f = fixture();
-  f.state.enforce = mode === 'ENFORCE';
   f.agent.permissions.role = 'admin';
   if (kind === 'human') f.state.ctx.agentId = null;
   if (kind === 'outside') f.projects.find(p => p.id === board).members = [];
@@ -54,15 +52,14 @@ for (const [mode, kind] of cases) {
       assert.equal(removed.status, 200);
       assert.deepEqual((await removed.json()).agent.project_ids, kind === 'human' ? [2128, 4060] : [4060]);
       assert.deepEqual(f.writes, ['add', 'remove']);
-      if (mode === 'WATCH') assert.ok(f.state.events.some(e => e.properties.projectId === 2128 && e.properties.action === 'read'));
+      assert.ok(f.state.events.some(e => e.properties.projectId === 2128 && e.properties.action === 'read'));
     }
-    if (mode === 'ENFORCE') assert.deepEqual(f.state.events, []);
   });
 
   test(`flags GET/PATCH ${mode} ${kind}: titles and approval are board scoped before locks`, async () => {
     const f = actor(mode, kind);
-    const key = 'htpr-7146-agent-scope-enforce';
-    f.tasks[0].uniqueIndex = 7146;
+    const key = 'htpr-7328-rounded-theme';
+    f.tasks[0].uniqueIndex = 7328;
     let lockCount = 0;
     f.prisma.$queryRaw = async () => { lockCount++; return [{ id: 123 }]; };
     f.prisma.$executeRaw = async () => 0;
@@ -100,7 +97,7 @@ for (const [mode, kind] of cases) {
     assert.equal(get.status, 200);
     const allowed = kind === 'granted';
     assert.equal((await get.json()).flag.ticketTitle, allowed ? 'Task 15' : null);
-    const patch = await route.PATCH(request('/api/mcp/flags', 'PATCH', { key, mode: 'OFF', reason: 'https://app.hypertask.ai/detail/project-15/7146#comment-123' }));
+    const patch = await route.PATCH(request('/api/mcp/flags', 'PATCH', { key, mode: 'OFF', reason: 'https://app.hypertask.ai/detail/project-15/7328#comment-123' }));
     assert.equal(patch.status, allowed ? 200 : 403);
     assert.equal(lockCount, allowed ? 2 : 0);
     assert.equal(f.writes.length, allowed ? 1 : 0);
@@ -108,7 +105,7 @@ for (const [mode, kind] of cases) {
     assertNoScopeMiss(f, 15, 'read');
     assertNoScopeMiss(f, 15, 'write');
     comment.task = f.tasks[2];
-    const foreign = await route.PATCH(request('/api/mcp/flags', 'PATCH', { key, mode: 'OFF', reason: 'https://app.hypertask.ai/detail/project-15/7146#comment-123' }));
+    const foreign = await route.PATCH(request('/api/mcp/flags', 'PATCH', { key, mode: 'OFF', reason: 'https://app.hypertask.ai/detail/project-15/7328#comment-123' }));
     assert.equal(foreign.status, 403);
     assert.equal(lockCount, allowed ? 2 : 0, 'a foreign comment must be refused before locks');
     assert.equal(f.writes.length, allowed ? 1 : 0);
@@ -167,7 +164,7 @@ for (const [mode, kind] of cases) {
     f.user.agents.push({ ...f.agent, id: 'second-agent' });
     f.state.ctx.agentId = 'second-agent';
     const other = await invoke();
-    const sharedKey = kind === 'human' && mode === 'WATCH';
+    const sharedKey = kind === 'human';
     assert.equal(other.status, 200);
     assert.equal((await other.json()).idempotent_replayed, sharedKey ? true : undefined);
     assert.deepEqual(f.writes, sharedKey ? ['create'] : ['create', 'create']);
@@ -230,7 +227,7 @@ test('native tool execution refuses a board the agent was not given and still op
     return allowed;
   } } }, () => {}, undefined, { userId: 6, agentId: f.agent.id });
   assert.equal((await tools.scoped.execute()).id, 4060);
-  assert.equal(f.state.flagReads, 1);
+  assert.equal(f.state.flagReads, 0);
 });
 
 test('chat team context adapter initializes WATCH for an internal session agent', async () => {
@@ -241,7 +238,7 @@ test('chat team context adapter initializes WATCH for an internal session agent'
   const resolve = f.load('src/app/api/ai/_lib/chatTeamContext.ts').resolveChatTeamContext;
   const result = await resolve({ userId: 6, sessionId: 'agent-session' });
   assert.equal(result.teamId, 'team');
-  assert.equal(f.state.flagReads, 1);
+  assert.equal(f.state.flagReads, 0);
 });
 
 test('Pages comment adapter refuses a board the body agent was not given and still returns a granted task', async () => {
@@ -259,7 +256,7 @@ test('Pages comment adapter refuses a board the body agent was not given and sti
   const res = response();
   await handler({ url: '/api/comments/create', method: 'POST', headers: {}, body: { text: 'Test', creatorId: 6, taskId: 150, ownerId: 6, agentId: f.agent.id, kind: 'qa' } }, res);
   assert.equal(res.body.id, 40600);
-  assert.equal(f.state.flagReads, 1);
+  assert.equal(f.state.flagReads, 0);
 });
 
 test('Pages delete-reminder refuses a board the signed agent was not given and still updates a granted task', async () => {
@@ -279,7 +276,7 @@ test('Pages delete-reminder refuses a board the signed agent was not given and s
   await handler({ url: '/api/queues/tasks/taskDeleteReminder', method: 'POST', headers: {}, cookies: {}, body: { taskId: 40600, agentId: f.agent.id } }, allowed);
   assert.equal(allowed.statusCode, 200);
   assert.equal(allowed.body.id, 40600);
-  assert.equal(f.state.flagReads, 2);
+  assert.equal(f.state.flagReads, 0);
 });
 
 test('proposal adapter refuses a target board the session agent was not given', async () => {
@@ -308,7 +305,7 @@ test('proposal adapter refuses a target board the session agent was not given', 
   const result = await route.POST(request('/api/agent-chat/session/proposals/proposal', 'POST', { action: 'confirm' }), { params: Promise.resolve({ sessionId: 'session', proposalId: 'proposal' }) });
   assert.equal(result.status, 404);
   assert.equal(checked, true);
-  assert.equal(f.state.flagReads, 1);
+  assert.equal(f.state.flagReads, 0);
 });
 
 test('mention adapter prepares the internal bridge body agent even with an owner-only signed cookie', async () => {
@@ -322,7 +319,7 @@ test('mention adapter prepares the internal bridge body agent even with an owner
   }).default;
   const res = response();
   await handler({ url: '/api/comments/createMention', method: 'POST', headers: {}, body: { taskId: 150, projectId: 15, userId: 99, fromAgentId: f.agent.id } }, res);
-  assert.equal(f.state.flagReads, 1);
+  assert.equal(f.state.flagReads, 0);
   assert.equal(res.statusCode, 404);
   assert.deepEqual(f.state.events, []);
   const allowed = response();

@@ -155,13 +155,12 @@ test('historical inbox rows check both their notification board and current task
 });
 
 const { configureActor } = require('./helpers/agent-board-scope.cjs');
-for (const mode of ['WATCH', 'ENFORCE']) {
+for (const mode of ['WATCH']) {
   for (const kind of ['granted', 'zero', 'pending', 'revoked', 'other-owner', 'human']) {
     for (const action of ['read', 'write', 'comment', 'search', 'list']) {
       for (const board of [15, 2128]) {
         test(`predicate grid ${mode} ${kind} ${action} board ${board}`, async () => {
           const f = fixture();
-          f.state.enforce = mode === 'ENFORCE';
           configureActor(f, kind);
           const helper = action === 'write' || action === 'comment' ? 'taskWriteAccessWhere' : 'getProjectWhere';
           await f.run({ url: `/api/mcp/tasks/${action}?content=never-log`, method: ['write', 'comment'].includes(action) ? 'POST' : 'GET' }, async () => {
@@ -219,7 +218,7 @@ test('WATCH mode and Accepted grants are request-cached; miss capture is ids-onl
       for (let i = 0; i < 100; i++) f.scope.recordAgentBoardScopeMiss(2128);
       f.scope.recordAgentBoardScopeMiss(15);
       f.scope.recordAgentBoardScopeMiss(2128, 'write');
-      assert.equal(f.state.flagReads, 1);
+      assert.equal(f.state.flagReads, 0);
       assert.equal(f.state.grantReads, 1);
     });
     await f.run(req, async () => f.scope.recordAgentBoardScopeMiss(2128));
@@ -232,30 +231,13 @@ test('WATCH mode and Accepted grants are request-cached; miss capture is ids-onl
   } finally { Date.now = originalNow; }
 });
 
-test('flag-read failure still limits an agent that already has boards and leaves a zero-board agent open', async () => {
+test('WATCH mode limits an agent that already has boards and leaves a zero-board agent open', async () => {
   const f = fixture();
-  f.state.flagError = new Error('private flag failure');
-  const warnings = [];
-  const warn = console.warn;
-  console.warn = (...args) => warnings.push(args);
-  try {
-    await f.run({ url: '/api/mcp/tasks' }, async () => assert.equal(f.scope.agentScopeEnforced(), true));
-    f.projects.forEach(project => { project.members = []; });
-    await f.run({ url: '/api/mcp/tasks/open' }, async () => assert.equal(f.scope.agentScopeEnforced(), false));
-  } finally { console.warn = warn; }
-  assert.deepEqual(warnings, [
-    ['[agent-board-scope] flag read failed; using WATCH'],
-    ['[agent-board-scope] flag read failed; using WATCH'],
-  ]);
-  f.state.flagError = null;
-  f.state.enforce = false;
+  await f.run({ url: '/api/mcp/tasks' }, async () => assert.equal(f.scope.agentScopeEnforced(), true));
+  f.projects.forEach(project => { project.members = []; });
+  await f.run({ url: '/api/mcp/tasks/open' }, async () => assert.equal(f.scope.agentScopeEnforced(), false));
   f.prisma.member.findMany = async () => { throw new Error('grants unavailable'); };
   await assert.rejects(f.run({ url: '/api/mcp/tasks' }, async () => {}), /grants unavailable/);
-});
-
-test('scope flag is registered as default OFF for everyone', () => {
-  const flags = require('./helpers/flag-files.cjs').load(require('node:path').resolve(__dirname, '../src/lib/flags/definitions.ts'));
-  assert.equal(flags.FEATURE_FLAG_DEFINITIONS.find(row => row.key === 'htpr-7146-agent-scope-enforce').defaultMode, 'OFF');
 });
 
 test('agents with accepted boards only see those boards in notifications, task trees and presence while the flag is off', async () => {
@@ -303,7 +285,7 @@ test('concurrent requests have independent mode/grant snapshots and nested wrapp
       f.scope.recordAgentBoardScopeMiss(board);
     });
   })));
-  assert.equal(f.state.flagReads, 2);
+  assert.equal(f.state.flagReads, 0);
   assert.equal(f.state.grantReads, 2);
   assert.equal(f.state.events.length, 1);
   assert.equal(f.state.events[0].properties.route, '/api/mcp/projects/2128');

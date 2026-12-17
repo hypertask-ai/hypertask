@@ -9,7 +9,6 @@
     "htpr-10265-agent-self-join": "OWNER_AND_QA",
     "htpr-10287-device-login-unpin": "OWNER_AND_QA",
     "htpr-6542-team-scoped-management-keys": "OWNER_AND_QA",
-    "htpr-7146-agent-scope-enforce": "OFF",
     "htpr-7294-daily-funnel-probe": "OWNER_AND_QA",
     "htpr-7328-rounded-theme": "OFF",
     "htpr-7515-connect-github-per-board": "OWNER_AND_QA",
