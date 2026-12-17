@@ -7,7 +7,7 @@ const { JSDOM } = require("jsdom");
 const { hydrateRoot } = require("react-dom/client");
 const { renderToString } = require("react-dom/server");
 const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
-const ts = require("typescript");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const noop = () => null;
 const serverNow = Date.parse("2026-01-20T23:59:59.900Z");
@@ -18,12 +18,10 @@ const REACT_MARKERS = ["<!-- -->", "<!--$-->", "<!--/$-->", "<!--$?-->", "<!--$!
 const withoutReactMarkers = html => REACT_MARKERS.reduce((text, marker) => text.split(marker).join(""), html);
 
 function load(relative, mocks = {}) {
-  const compiled = ts.transpileModule(fs.readFileSync(path.join(process.env.HTPR_7380_SOURCE_ROOT || root, relative), "utf8"), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const exports = {};
-  new Function("require", "exports", compiled)((name) => name in mocks ? { __esModule: true, ...mocks[name] } : require(name), exports);
-  return exports;
+  if (process.env.HTPR_7380_SOURCE_ROOT) {
+    return loadSource(fs.readFileSync(path.join(process.env.HTPR_7380_SOURCE_ROOT, relative), "utf8"), mocks, { cache: new Map(), tsx: true });
+  }
+  return loadModule(relative, mocks, { cache: new Map() });
 }
 
 const hydrated = load("src/hooks/General/useHydrated.ts");

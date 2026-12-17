@@ -3,10 +3,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
-const Module = require('node:module');
 const React = require('react');
 const { JSDOM } = require('jsdom');
 const ts = require('typescript');
+const { loadModule, loadSource } = require('./helpers/loadModule.cjs');
 
 const root = path.resolve(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
@@ -46,18 +46,10 @@ function inboxCommandHost() {
   `;
 }
 
-function load(relative, dependencies = {}, source = read(relative)) {
-  const filename = path.join(root, relative);
-  const mod = new Module(filename, module);
-  mod.require = (id) => {
-    if (Object.hasOwn(dependencies, id)) return dependencies[id];
-    if (id === 'react' || id === 'react/jsx-runtime') return require(id);
-    throw new Error(`Unexpected dependency in ${relative}: ${id}`);
-  };
-  mod._compile(ts.transpileModule(source, { compilerOptions: {
-    jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true,
-  } }).outputText, filename);
-  return mod.exports;
+function load(relative, dependencies = {}, source) {
+  return source === undefined
+    ? loadModule(relative, dependencies, { cache: new Map() })
+    : loadSource(source, dependencies, { cache: new Map(), tsx: true });
 }
 
 async function withInbox({ apple = false, pathname = '/inbox' } = {}, check) {
