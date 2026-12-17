@@ -148,6 +148,107 @@ test("a welcome recorded before the flag turns on still shows the guide once the
     assert.ok(document.body.textContent.includes("Your board is live"));
   });
 });
+async function withAutoOpen(run) {
+  const dom = new JSDOM('<div id="root"></div>', { url: "https://app.hypertask.ai/project?id=15" });
+  const keys = ["window", "document", "navigator", "HTMLElement", "IS_REACT_ACT_ENVIRONMENT"];
+  const previous = new Map(keys.map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]));
+  const values = { window: dom.window, document: dom.window.document, navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true };
+  for (const [key, value] of Object.entries(values)) Object.defineProperty(global, key, { configurable: true, writable: true, value });
+  const { createRoot } = require("react-dom/client");
+  const root = createRoot(dom.window.document.getElementById("root"));
+  const store = loadModule("src/lib/aiChat/guestAutoOpen.ts");
+  const navigation = loadModule("src/lib/aiChat/chatNavigationState.ts", {});
+  const atoms = Object.fromEntries(["currentUserAtom", "currentProjectAtom", "aiChatAutoOpenPageAtom", "aiChatNewTicketPathAtom", "aiChatAutoOpenSuppressedAtom", "aiChatPinnedAtom", "showAIChatInterfaceAtom", "aiChatExplicitOpenAtAtom", "aiChatEmbeddedTicketPathAtom"].map((name) => [name, name]));
+  const stateValues = new Map([
+    [atoms.currentUserAtom, { id: 985, uid: "member-uid" }],
+    [atoms.currentProjectAtom, { id: 15 }],
+    [atoms.aiChatAutoOpenPageAtom, null],
+    [atoms.aiChatNewTicketPathAtom, null],
+    [atoms.aiChatAutoOpenSuppressedAtom, false],
+    [atoms.aiChatPinnedAtom, false],
+    [atoms.showAIChatInterfaceAtom, false],
+    [atoms.aiChatExplicitOpenAtAtom, null],
+    [atoms.aiChatEmbeddedTicketPathAtom, null],
+  ]);
+  const listeners = new Set();
+  const write = (atom, next) => {
+    const value = typeof next === "function" ? next(stateValues.get(atom) ?? null) : next;
+    if (Object.is(value, stateValues.get(atom))) return;
+    stateValues.set(atom, value);
+    listeners.forEach((listener) => listener());
+  };
+  const setters = new Map();
+  const setter = (atom) => {
+    if (!setters.has(atom)) setters.set(atom, (next) => write(atom, next));
+    return setters.get(atom);
+  };
+  const state = {
+    useRecoilValue: (atom) => React.useSyncExternalStore(
+      (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
+      () => stateValues.get(atom) ?? null,
+    ),
+    useRecoilState: (atom) => [state.useRecoilValue(atom), setter(atom)],
+    useSetRecoilState: setter,
+  };
+  let pathname = "/project";
+  let search = new URLSearchParams();
+  let version = 0;
+  const { loader } = require("./helpers/htpr-7260-ui.cjs");
+  const load = loader({
+    "@/store": atoms,
+    "@/lib/state": state,
+    "@/hooks/useFlag": { useFlag: () => false },
+    "next/navigation": { usePathname: () => pathname, useSearchParams: () => search },
+    "@/lib/aiChat/chatNavigationState": navigation,
+    "@/lib/aiChat/guestAutoOpen": store,
+    "@/hooks/useConnectAgentOverlay": { useConnectAgentOverlay: () => ({ open: false, blocked: false, close: async () => {} }) },
+    "./useAiChatOpenPreferences": { useSyncAiChatOpenPreferences() {}, useAiChatOpenPreferences: () => ({ enabled: true, ready: true, flagReady: true, values: { aiChatOpenBoards: true, aiChatOpenTickets: true, aiChatOpenNewTickets: true } }) },
+    "./useKeepChatClosed": { useKeepChatClosed: () => ({ keepChatClosed: false, ready: true }) },
+  });
+  const { useAiChatAutoOpen } = load("src/hooks/General/useAiChatAutoOpen.ts");
+  function Probe() {
+    useAiChatAutoOpen(false);
+    return null;
+  }
+  const flush = async () => { await React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); }); };
+  const renderAt = async (nextPathname, query) => {
+    pathname = nextPathname;
+    search = new URLSearchParams(query);
+    version += 1;
+    await React.act(async () => root.render(React.createElement(Probe, { version })));
+    await flush();
+  };
+  const set = async (atom, value) => {
+    await React.act(async () => write(atom, value));
+    await flush();
+  };
+  try {
+    await run({ renderAt, set, store, navigation, atoms, stateValues });
+  } finally {
+    await React.act(async () => root.unmount());
+    dom.window.close();
+    for (const [key, descriptor] of previous) descriptor ? Object.defineProperty(global, key, descriptor) : delete global[key];
+  }
+}
+test("welcome handoff marks the board, skips the saved closed sidebar once, then persists later toggles with the flag off", async () => {
+  await withAutoOpen(async ({ renderAt, set, store, navigation, atoms, stateValues }) => {
+    store.clearSidebarOnboardingWelcome(15);
+    const key = navigation.chatNavigationKey(985, 15);
+    navigation.writeChatNavigationState(key, { open: false });
+    await renderAt("/project", "welcome_ai=1&id=15");
+    assert.equal(store.hasSidebarOnboardingWelcome(15), true);
+    await set(atoms.showAIChatInterfaceAtom, true);
+    await renderAt("/project", "id=15");
+    assert.equal(stateValues.get(atoms.showAIChatInterfaceAtom), true);
+    assert.equal(navigation.readChatNavigationState(key).open, true);
+    await renderAt("/settings/profile", "id=15");
+    await set(atoms.showAIChatInterfaceAtom, false);
+    await renderAt("/project", "id=15");
+    assert.equal(stateValues.get(atoms.showAIChatInterfaceAtom), true);
+    await set(atoms.showAIChatInterfaceAtom, false);
+    assert.equal(navigation.readChatNavigationState(key).open, false);
+  });
+});
 test("welcome landing records the board before the URL cleanup and keeps the sidebar open", () => {
   const landing = read("src/app/[...boardURL]/LandingPage.tsx");
   assert.match(landing, /import \{ markSidebarOnboardingWelcome \} from "@\/lib\/aiChat\/guestAutoOpen";/);
@@ -157,9 +258,15 @@ test("welcome landing records the board before the URL cleanup and keeps the sid
   assert.ok(markPos < block.indexOf('params.delete("welcome_ai")'));
   const hook = read("src/hooks/General/useAiChatAutoOpen.ts");
   assert.match(hook, /import \{[^}]*hasSidebarOnboardingWelcome[^}]*markSidebarOnboardingWelcome[^}]*\} from "@\/lib\/aiChat\/guestAutoOpen";/);
+  assert.match(hook, /const isWelcomeQuery = search\?\.get\("welcome_ai"\) === "1";/);
   assert.match(hook, /const welcomeBoardId = Number\(search\?\.get\("id"\) \|\| board\?\.id \|\| 0\);/);
-  assert.match(hook, /if \(typeof window !== "undefined" && search\?\.get\("welcome_ai"\) === "1"\)\s*\n\s*markSidebarOnboardingWelcome\(welcomeBoardId\);/);
-  assert.doesNotMatch(hook, /sidebarOnboardingEnabled && search\?\.get\("welcome_ai"\)/);
+  assert.match(hook, /if \(typeof window !== "undefined" && isWelcomeQuery\)\s*\n\s*markSidebarOnboardingWelcome\(welcomeBoardId\);/);
+  assert.doesNotMatch(hook, /sidebarOnboardingEnabled && (?:isWelcomeQuery|search\?\.get\("welcome_ai"\))/);
   const manualOpen = hook.split("\n").find((line) => line.includes("const manualOpen ="));
-  assert.match(manualOpen, /welcomeBoardId > 0 && hasSidebarOnboardingWelcome\(welcomeBoardId\)/);
+  assert.ok(manualOpen);
+  assert.doesNotMatch(manualOpen, /hasSidebarOnboardingWelcome/);
+  assert.match(manualOpen, /isWelcomeQuery/);
+  assert.match(hook, /const handledWelcomeBoards = useRef<Set<number>>\(new Set\(\)\);/);
+  assert.match(hook, /const welcomeOpen = !embeddedTicketPath && welcomeBoardId > 0 && hasSidebarOnboardingWelcome\(welcomeBoardId\) && !handledWelcomeBoards\.current\.has\(welcomeBoardId\);/);
+  assert.match(hook, /if \(!manualOpen && welcomeOpen\) handledWelcomeBoards\.current\.add\(welcomeBoardId\);/);
 });
