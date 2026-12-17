@@ -3,7 +3,9 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
+const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
 let jitiEntryId = 0;
+const stubContext = { after() {} };
 
 const stubbedModulePaths = [
   "src/lib/prisma.ts",
@@ -16,18 +18,12 @@ const stubbedModulePaths = [
 
 function resetModules() {
   for (const relativePath of stubbedModulePaths) {
-    delete require.cache[path.join(root, relativePath)];
+    reloadModule(relativePath);
   }
 }
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  stubCached(stubContext, path.join(root, relativePath), exports);
 }
 
 function loadUpdateView(storedBoardFilters) {

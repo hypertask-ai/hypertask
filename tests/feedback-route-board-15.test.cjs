@@ -4,10 +4,12 @@ const path = require('node:path')
 const { NextRequest } = require('next/server')
 
 const root = path.resolve(__dirname, '..')
+const { stubModule: stubCached } = require('./helpers/loadModule.cjs')
+
+const stubContext = { after() {} }
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
+  stubCached(stubContext, path.join(root, relativePath), exports)
 }
 
 const calls = { sectionWhere: null, labelFindWheres: [], labelCreates: [], createTaskCoreArgs: null }
@@ -16,7 +18,7 @@ stubModule('src/lib/auth/getSessionUser.ts', {
   getSessionUser: async () => ({ userId: 6 }),
 })
 
-stubModule('src/lib/prisma.ts', {
+const prismaModule = {
   default: {
     user: {
       findUnique: async () => ({ id: 6, displayName: 'Valentin', email: 'v@example.test' }),
@@ -50,7 +52,8 @@ stubModule('src/lib/prisma.ts', {
       create: async () => ({ id: 1 }),
     },
   },
-})
+}
+stubModule('src/lib/prisma.ts', prismaModule)
 
 stubModule('src/lib/realtime/server.ts', {
   broadcastInboxChange: async () => {},
@@ -108,7 +111,7 @@ test('feedback submission routes to board 15, renamed Backlog, labeled user-feed
 })
 
 test('feedback submission creates both labels when they do not exist yet', async () => {
-  const prismaStub = require.cache[path.join(root, 'src/lib/prisma.ts')].exports.default
+  const prismaStub = prismaModule.default
   const originalFindFirst = prismaStub.label.findFirst
   prismaStub.label.findFirst = async () => null
   calls.labelCreates.length = 0
@@ -130,7 +133,7 @@ test('feedback submission creates both labels when they do not exist yet', async
 })
 
 test('feedback submission tags brain-medium on a new ticket', async () => {
-  const prismaStub = require.cache[path.join(root, 'src/lib/prisma.ts')].exports.default
+  const prismaStub = prismaModule.default
   const originalFindFirst = prismaStub.label.findFirst
   prismaStub.label.findFirst = async (args) => {
     if (args.where.value === 'brain-medium') return { id: 'label-brain-medium' }
@@ -152,7 +155,7 @@ test('feedback submission tags brain-medium on a new ticket', async () => {
 })
 
 test('feedback submission creates brain-medium when that label is missing', async () => {
-  const prismaStub = require.cache[path.join(root, 'src/lib/prisma.ts')].exports.default
+  const prismaStub = prismaModule.default
   const originalFindFirst = prismaStub.label.findFirst
   prismaStub.label.findFirst = async (args) => {
     if (args.where.value === 'user-feedback') return { id: 'label-user-feedback' }

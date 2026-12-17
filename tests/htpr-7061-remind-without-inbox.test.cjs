@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
 const { stubFlags } = require("./helpers/flags.cjs");
+const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 let entryId = 0;
@@ -68,10 +69,9 @@ function fixture({ access = true, muted = false, existing = false } = {}) {
       },
     },
   };
-  function stub(relativePath, exports) {
-    const filename = path.join(root, relativePath);
-    require.cache[filename] = { id: filename, filename, loaded: true, exports };
-  }
+  const stub = (relativePath, exports) => {
+    stubCached({ after() {} }, path.join(root, relativePath), exports);
+  };
   stub("src/lib/prisma.ts", { default: database });
   stub("src/lib/auth/getSessionUser.ts", { getSessionUser: async () => ({ userId: 7 }) });
   stub("src/lib/flags.ts", stubFlags({}));
@@ -91,7 +91,7 @@ function fixture({ access = true, muted = false, existing = false } = {}) {
     default: async (_userId, _projectId, _taskId, payload) => database.notification.create({ data: payload }),
   });
   for (const relativePath of ["src/pages/api/queues/inboxReminder.ts", "src/utils/controllers/reminders/invokeReminder.ts"]) {
-    delete require.cache[path.join(root, relativePath)];
+    reloadModule(relativePath);
   }
   const jiti = require("jiti")(path.join(root, `tests/jiti-remind-7061-${++entryId}.cjs`), {
     interopDefault: true,

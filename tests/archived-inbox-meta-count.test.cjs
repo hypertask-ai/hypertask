@@ -3,11 +3,12 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
+const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
 let jitiEntryId = 0;
+const stubContext = { after() {} };
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubCached(stubContext, path.join(root, relativePath), exports);
 }
 
 const projects = {
@@ -51,7 +52,7 @@ function loadHandler() {
     "src/lib/prisma.ts",
     "src/utils/controllers/notifications/getAll.ts",
   ]) {
-    delete require.cache[path.join(root, relativePath)];
+    reloadModule(relativePath);
   }
   stubModule("src/utils/controllers/notifications/getAll.ts", {
     notificationInboxInclude: () => ({}),
