@@ -144,7 +144,7 @@ test("overdue counts push the cutoff into the task query and exit early when non
   assert.equal(query.where.AND[0].deletedAt, null);
   assert.equal(query.where.AND[0].status, "Normal");
   assert.deepEqual(query.omit, { description: true, descriptionJson: true });
-  assert.deepEqual(query.include.description_, { select: { content: true } });
+  assert.equal("description_" in query.include, false);
   assert.equal("description" in query.include, false);
   assert.equal("descriptionJson" in query.include, false);
 
