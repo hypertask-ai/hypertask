@@ -2,6 +2,8 @@ import { createRequire } from 'node:module';
 import { existsSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isPurple, isRoundMarker, radiusVerdict } from './design-lib.mjs';
+import landing from '../../verify-on-phone/scripts/landing-check.cjs';
+const { isStaleSignInLanding } = landing;
 const repoPackage = fileURLToPath(new URL('../../../../package.json', import.meta.url));
 const repoModules = fileURLToPath(new URL('../../../../node_modules', import.meta.url));
 const require = createRequire(existsSync(repoModules) ? repoPackage : '/home/valentin/projects/hypertask/package.json');
@@ -21,7 +23,7 @@ try {
         await page.waitForLoadState('networkidle',{timeout:30000}).catch(()=>{});
         await page.waitForTimeout(3000);
         const landed = page.url();
-        if (/login|signin|sign-in/i.test(new URL(landed).pathname)) throw new Error(`login page ${landed}; refresh QA state`);
+        if (isStaleSignInLanding(url, landed)) throw new Error(`login page ${landed}; refresh QA state`);
         if (new URL(landed).href !== new URL(url).href && allow !== 'yes') throw new Error(`requested ${url}, landed ${landed}; check access or use --allow-redirect`);
         if (doctor === 'yes') console.log(`url ok: ${landed}`);
         const resolved = await page.locator('html').getAttribute('data-theme');

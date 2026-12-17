@@ -1,6 +1,8 @@
 import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import landing from "./landing-check.cjs";
+const { isStaleSignInLanding } = landing;
 
 const repoPackage = fileURLToPath(new URL("../../../../package.json", import.meta.url));
 const repoModules = fileURLToPath(new URL("../../../../node_modules", import.meta.url));
@@ -32,7 +34,7 @@ try {
     await page.waitForLoadState("networkidle", { timeout: 30000 }).catch(() => {});
     await page.waitForTimeout(3000);
     const landed = page.url();
-    if (/login|signin|sign-in/.test(landed)) {
+    if (isStaleSignInLanding(url, landed)) {
       throw new Error(`The browser landed on a login page (${landed}), so the auth state at ${statePath} is stale and the shot is not evidence. Do this next: Refresh that state file with the login recipe in .claude/skills/verify-qa/reference/logins.md, then re-run.`);
     }
     if (!landed.includes(requestedPath) && allowRedirect !== "yes") {

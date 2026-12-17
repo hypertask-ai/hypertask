@@ -19,6 +19,7 @@ on:
       - 'scripts/premerge-local-*.mjs'
       - '.claude/skills/verify-hypertask/bin/**'
       - '.claude/skills/verify-qa/scripts/**'
+      - '.claude/skills/verify-on-phone/**'
       - '.claude/skills/verify-design/**'
       - '.claude/skills/wireframe/**'
       - 'tailwind.config.ts'
@@ -106,6 +107,7 @@ jobs:
           python3 .claude/skills/verify-qa/scripts/evidence-prune.test.py
           node --test .claude/skills/verify-qa/scripts/qa-identity.test.mjs .claude/skills/verify-qa/scripts/qa-login.test.mjs
           node --test .claude/skills/verify-design/scripts/design-check.test.mjs
+          node --test .claude/skills/verify-on-phone/scripts/landing-check.test.mjs
           node --test .claude/skills/verify-qa/scripts/qa-teams.test.mjs
           node --test .claude/skills/verify-qa/scripts/fixture-cleanup.test.mjs
           node --test .claude/skills/verify-hypertask/bin/*.test.mjs .claude/skills/verify-hypertask/bin/lib/*.test.mjs .claude/skills/verify-hypertask/bin/lib/commands/*.test.mjs

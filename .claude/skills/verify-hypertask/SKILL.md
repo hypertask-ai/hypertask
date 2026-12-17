@@ -234,10 +234,10 @@ flag must be on for the account in that state or you photograph the old UI, so n
 account and the flag in the ticket comment. `--viewport 1440x900` gives the desktop viewport
 and user agent, `--theme porcelain|graphite|graphite-2|amoled|dia` sets one theme, `--dry-run`
 prints the command without a browser, and `--allow-redirect` accepts a redirect away from the
-requested path, labels the shot `UNVERIFIED`, and never permits a login landing. Both shooters
-refuse an address whose path says sign-in, even when that page is the one you asked for
-(https://app.hypertask.ai/detail/project-15/9462). For those pages prove the state with the
-served HTML and name the missing screenshot in the ticket. A missing or stale state file makes
+requested path, labels the shot `UNVERIFIED`, and never permits a login landing from a page
+outside sign-in. Both shooters photograph a requested sign-in page when the browser stays on
+that path; a missing or stale session that bounces another page to sign-in still fails loud.
+A missing or stale state file makes
 the script fail loud; repair it through
 [logins](../verify-qa/reference/logins.md) and never invent a login flow. Attach
 the shot with `vcc comment add <TICKET> --kind qa --attach <out.png>`, never as a markdown
