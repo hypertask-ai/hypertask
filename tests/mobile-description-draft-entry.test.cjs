@@ -1,12 +1,11 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const test = require("node:test");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const boardHref = "/project?id=6859";
@@ -14,21 +13,29 @@ const taskHref = "/detail/project-6859/43";
 const task = { id: 52406, projectId: 6859, uniqueIndex: 43, description_: { content: "<p>Published</p>" } };
 const draft = { type: "Description", content: "<p>Unsaved draft</p>" };
 
+function stubsFor(mocks) {
+  const react = mocks.react ?? React;
+  const jsxRuntime = require("react/jsx-runtime");
+  const valueFor = (name) => name === "react" ? react : name === "react/jsx-runtime" ? jsxRuntime : mocks[name];
+  return new Proxy(mocks, {
+    has(target, name) {
+      if (name === "react" || name === "react/jsx-runtime") return true;
+      assert.ok(typeof name === "string" && name in target, `Unexpected dependency: ${String(name)}`);
+      return true;
+    },
+    get: (target, name) => valueFor(name),
+    getOwnPropertyDescriptor: (target, name) => {
+      if (name in target || name === "react" || name === "react/jsx-runtime") return { value: valueFor(name), enumerable: true, configurable: true, writable: true };
+      return undefined;
+    },
+  });
+}
+
 function load(relativePath, mocks = {}) {
-  const source = process.env.MOBILE_DESCRIPTION_BASELINE
-    ? execFileSync("git", ["show", `${process.env.MOBILE_DESCRIPTION_BASELINE === "1" ? "HEAD" : process.env.MOBILE_DESCRIPTION_BASELINE}:${relativePath}`], { cwd: root, encoding: "utf8" })
-    : fs.readFileSync(path.join(root, relativePath), "utf8");
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("require", "module", "exports", compiled)((name) => {
-    if (name === "react") return mocks.react ?? React;
-    if (name === "react/jsx-runtime") return require(name);
-    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-    return mocks[name];
-  }, loaded, loaded.exports);
-  return loaded.exports;
+  const stubs = stubsFor(mocks);
+  if (!process.env.MOBILE_DESCRIPTION_BASELINE) return loadModule(path.join(root, relativePath), stubs);
+  const source = execFileSync("git", ["show", `${process.env.MOBILE_DESCRIPTION_BASELINE === "1" ? "HEAD" : process.env.MOBILE_DESCRIPTION_BASELINE}:${relativePath}`], { cwd: root, encoding: "utf8" });
+  return loadSource(source, stubs, { tsx: relativePath.endsWith(".tsx") });
 }
 
 async function fixture(t, { mobile = true, hasDraft = false, hasDraftInit = false, cachedLayout = true } = {}) {
