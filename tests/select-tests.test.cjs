@@ -408,8 +408,8 @@ test("small source changes select fewer than 500 tests without an opaque baselin
 
 test("flag definition changes still reach shared module-loader hosts", async () => {
   const { reaches } = await import(scriptUrl);
-  const changed = "src/lib/flags/definitions/htpr-8260-ctrlj-composer-keys.ts";
-  const host = "tests/feature-flags-htpr-8260.test.cjs";
+  const changed = "src/lib/flags/definitions/htpr-7692-billed-cost.ts";
+  const host = "tests/htpr-7692-billed-cost.test.cjs";
   const result = reaches(host, [changed]);
   assert.notEqual(result, null);
   assert.ok(result.hit.has(changed) || result.weak.has(changed));

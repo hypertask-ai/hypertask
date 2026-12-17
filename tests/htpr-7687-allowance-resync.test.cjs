@@ -20,7 +20,6 @@ function stubModule(relativePath, exports) {
 let client;
 stubModule("src/lib/redis.ts", { getRedis: async () => client });
 stubModule("src/lib/flags.ts", stubFlags({
-  "htpr-7692-allowance-drift-check": false,
   "htpr-7692-billed-cost": false,
 }));
 

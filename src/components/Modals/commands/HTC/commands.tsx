@@ -180,7 +180,6 @@ const Commands = (props: Props) => {
   const githubConnectEnabled = useFlag(HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG);
   let hiddenGithubCommandKey: string | null = "settingsGithub";
   if (githubConnectEnabled) hiddenGithubCommandKey = null;
-  const autoTaskDescriptionsEnabled = useFlag("htpr-6177-auto-task-descriptions");
   const currentPageActions = useRecoilValue(currentPageActionsAtom);
   const pageActions = isMobile && currentPageActions &&
     pathname === `/page/${currentPageActions.publicId}`
@@ -200,7 +199,7 @@ const Commands = (props: Props) => {
       selectedTasksFirst, pinCommentActions, pageActions, pagesEnabled: true, standalonePages: true, pathname,
       isMobile, onAgentChat, onCalendar, onMyTasks, showByokApiKeys, hiddenBasetenCommandKey,
       hiddenAlwaysUseCommandKey, hiddenXaiCommandKeys, hiddenGithubCommandKey,
-      autoTaskDescriptionsEnabled, isTicketPrefixCommandVisible, hideLeftSidebar,
+      autoTaskDescriptionsEnabled: false, isTicketPrefixCommandVisible, hideLeftSidebar,
       leftSidebarName: hideLeftSidebar && appShellRailOn && !isMobile
         ? leftSidebarCommandName(isRailHiddenOnPage()) : "",
     });
@@ -219,7 +218,6 @@ const Commands = (props: Props) => {
     hiddenBasetenCommandKey,
     hiddenAlwaysUseCommandKey,
     hiddenXaiCommandKeys,
-    autoTaskDescriptionsEnabled,
     currentProject,
     frequentlyUsed,
     isMobile,

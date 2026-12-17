@@ -26,7 +26,6 @@ stubModule("src/app/api/ai/_lib/providerGate.ts", {
 });
 stubModule("src/lib/systemModelLadder.ts", {});
 stubModule("src/lib/flags.ts", {
-  AUTO_TASK_DESCRIPTIONS_FLAG: "htpr-6177-auto-task-descriptions",
   isFeatureEnabled: async (key, userId) => {
     featureFlagChecks.push({ key, userId });
     return autoTaskDescriptionsEnabled;

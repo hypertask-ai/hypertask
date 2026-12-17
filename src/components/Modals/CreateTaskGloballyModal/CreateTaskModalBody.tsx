@@ -21,8 +21,6 @@ import { DIV_ID_CONSTANTS } from '@/lib/configs/general.config'
 import { KeyCodes } from '@/lib/constants/keyboard-handler'
 import { armBackDismiss, closeBackDismissBeforeNavigation } from '@/lib/mobile/backDismiss'
 import { usePathname, useRouter } from 'next/navigation'
-import { useFlag } from '@/hooks/useFlag'
-import { HTPR_6556_MOBILE_DESCRIPTION_FIRST_FLAG } from '@/lib/flags/keys'
 const Tooltip = dynamic(() => import("@/components/Common/Tooltip"), { ssr: false })
 
 const attachmentButtonId = "create-task-modal-attachmentUpload"
@@ -81,8 +79,7 @@ const CreateTaskModalBody: React.FC<IProps> = ({ }) => {
         toggleMoveModal, toggleShowSizeModal, toggleDueDateModal,
         toggleShowTagsModal, togglePriorityModal, toggleProjectsModal,
     } = useContextCreateTaskInfoColumn()
-    const descriptionFirstEnabled = useFlag(HTPR_6556_MOBILE_DESCRIPTION_FIRST_FLAG)
-    const descriptionFirstMobile = Boolean(_mbl && descriptionFirstEnabled)
+    const descriptionFirstMobile = false
     const [expandedMobileSection, setExpandedMobileSection] = useState<"title" | "properties" | null>(null)
     const descriptionFocusSet = useRef(false)
 
