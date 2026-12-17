@@ -26,10 +26,25 @@ export default  async function handler(
     if (!session) {
       return res.status(401).json({ message: "Unauthorized" });
     }
-    const userRow = await prisma.user.findUnique({
-      where: { id: session.userId },
-      select: { id: true, displayName: true },
-    });
+    const {taskId, projectId, value, ai_prompt, CreateLabelAndReturn} = req.body;
+    const hasLabelIdentity = Boolean(projectId && value);
+    const [userRow, memberCheck, check] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: session.userId },
+        select: { id: true, displayName: true },
+      }),
+      hasLabelIdentity ? validateProjectMemberIds(projectId, [session.userId]) : Promise.resolve(null),
+      hasLabelIdentity
+        ? prisma.label.findFirst({
+            where: {
+              AND: [
+                { projectId: projectId },
+                { value: value },
+              ],
+            },
+          })
+        : Promise.resolve(null),
+    ]);
     if (!userRow) {
       return res.status(401).json({ message: "Unauthorized" });
     }
@@ -37,8 +52,6 @@ export default  async function handler(
       id: userRow.id,
       displayName: userRow.displayName ?? undefined,
     } as IUser;
-
-    const {taskId, projectId, value, ai_prompt, CreateLabelAndReturn} = req.body;
     if (!projectId || !value) return res.status(400).json({message:"Missing Required Information"})
     if (typeof ai_prompt === "string" && ai_prompt.length > MAX_AI_PROMPT_LENGTH) {
       return res.status(400).json({ message: "ai_prompt is too long" });
@@ -46,20 +59,9 @@ export default  async function handler(
     const aiPrompt = typeof ai_prompt === "string" && ai_prompt.trim()
       ? ai_prompt.trim()
       : null;
-    const memberCheck = await validateProjectMemberIds(projectId, [userObj.id]);
-    if (memberCheck.error || memberCheck.invalidIds?.length) {
+    if (memberCheck?.error || memberCheck?.invalidIds?.length) {
       return res.status(403).json({ message: "Forbidden" });
     }
-
-
-    const check = await prisma.label.findFirst({
-        where:{
-            AND:[
-                {projectId:projectId},
-                {value:value}
-            ]
-        }
-    })
     if (check) return res.status(400).json({message:"Duplicate found"})
     
 
@@ -99,6 +101,7 @@ export default  async function handler(
         const labelsBefore = await tx.taskLabel.findMany({
           where: { taskId },
           select: { label: { select: { id: true, value: true } } },
+          relationLoadStrategy: "join",
         });
         const createdLabel = await tx.label.create({
           data: {
@@ -124,6 +127,7 @@ export default  async function handler(
         const taskLabels = await tx.taskLabel.findMany({
           where: { taskId },
           include: { label: true },
+          relationLoadStrategy: "join",
         });
         if (!labelToCheck) {
           throw new Error("Created label was not attached to the task");

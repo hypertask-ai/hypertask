@@ -91,12 +91,10 @@ export default  async function handler(
         const labelsBefore = await tx.taskLabel.findMany({
           where: { taskId },
           include: { label: true },
+          relationLoadStrategy: "join",
         });
 
-        const labelToCheck = await tx.taskLabel.findFirst({
-          where: { taskId, labelId },
-          include: { label: true },
-        });
+        const labelToCheck = labelsBefore.find((row) => row.labelId === labelId) ?? null;
         let projectId = task.projectId;
 
         if (!labelToCheck) {
@@ -125,6 +123,7 @@ export default  async function handler(
         const taskLabels = await tx.taskLabel.findMany({
           where: { taskId },
           include: { label: true },
+          relationLoadStrategy: "join",
         });
         const agentWebhookDeliveryIds = await persistAgentTaskUpdatedWebhook(tx, {
           taskId,
