@@ -1,25 +1,8 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
-const root = path.resolve(__dirname, "..");
+const { loadModule: load } = require("./helpers/loadModule.cjs");
 const noop = () => {};
 const tick = () => new Promise(resolve => setImmediate(resolve));
-
-function load(file, mocks = {}) {
-  const loaded = { exports: {} };
-  const js = ts.transpileModule(fs.readFileSync(path.join(root, file), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
-    fileName: file,
-  }).outputText;
-  new Function("require", "module", "exports", js)((name) => {
-    if (name === "react/jsx-runtime") return require(name);
-    assert.ok(Object.hasOwn(mocks, name), `Unexpected dependency ${name}`);
-    return { __esModule: true, ...mocks[name] };
-  }, loaded, loaded.exports);
-  return loaded.exports;
-}
 
 const chip = load("src/lib/agentStatus/chip.ts");
 const availability = load("src/lib/agents/chatAvailability.ts");
