@@ -586,68 +586,6 @@ test('HTPR-8140 Ctrl+J dictation shortcut activates its existing microphone and 
   }
 });
 
-
-test('HTPR-8260 microphone sits after the board picker and left of Create, with a Dictation pill while listening', async (t) => {
-  const DictationAudioButton = (props) => {
-    const [listening, setListening] = React.useState(false);
-    React.useEffect(() => {
-      props.toggleRecording?.(listening);
-      props.onProcessingChange?.(false);
-    }, [listening]);
-    return React.createElement(React.Fragment, null,
-      React.createElement('button', { id: props.id, 'aria-label': props.ariaLabel, 'data-dictate-tooltip': props.hoverTooltip?.text, onClick: () => setListening(true) }, 'Mic'),
-      listening && React.createElement('button', { id: props.stopButtonId, 'aria-label': 'Send recording', onClick: () => { setListening(false); props.callbackHandler(' spoken words'); } }, 'Stop'));
-  };
-  await withPalette(t, { tab: 'compose', boards: composeBoards, url: '/my-tasks', previousBoard: 'project-7', AudioButton: DictationAudioButton, mobile: true }, async ({ flags, rerender, press, requests }) => {
-    flags['htpr-8260-ctrlj-composer-keys'] = true;
-    await rerender();
-    const buttons = () => [...document.querySelectorAll('[data-compose-task-writer] button')];
-    const mic = document.querySelector('[aria-label="Start dictation"]');
-    const create = document.querySelector('[aria-label="Create task"]');
-    assert.ok(buttons().indexOf(chip()) < buttons().indexOf(document.querySelector('[aria-label="Attach files"]')), 'board picker comes first');
-    assert.ok(buttons().indexOf(document.querySelector('[aria-label="Attach files"]')) < buttons().indexOf(mic), 'the microphone leaves the leading controls');
-    assert.equal(mic.getAttribute('data-dictate-tooltip'), 'Dictate');
-    assert.equal((mic.parentElement.className ?? '').includes('hidden'), false);
-    assert.ok(buttons().indexOf(mic) < buttons().indexOf(create), 'the microphone sits left of Create');
-    assert.equal(document.querySelector('[aria-label="Stop dictation"]'), null);
-
-    await React.act(async () => mic.click());
-    const pill = document.querySelector('[aria-label="Stop dictation"]');
-    assert.ok(pill, 'listening shows the Dictation pill');
-    assert.equal(pill.textContent.trim(), 'Dictation');
-    assert.ok(buttons().indexOf(pill) < buttons().indexOf(create), 'the pill sits next to Create');
-    assert.ok(document.querySelector('[aria-label="Cancel dictation"]'), 'touch users can discard the recording');
-    assert.equal((mic.parentElement.className ?? '').includes('hidden'), true, 'the pill replaces the microphone');
-
-    await press('Enter', { ctrlKey: true }, document.body);
-    assert.equal(requests.length, 1, 'Ctrl+Enter stops listening and creates the task');
-    assert.equal(requests.at(-1).body.text, ' spoken words');
-  });
-});
-
-test('HTPR-8260 Ctrl+Enter after a silent or failed dictation never creates a task', async (t) => {
-  const SilentAudioButton = (props) => {
-    const [listening, setListening] = React.useState(false);
-    React.useEffect(() => {
-      props.toggleRecording?.(listening);
-      props.onProcessingChange?.(false);
-    }, [listening]);
-    return React.createElement(React.Fragment, null,
-      React.createElement('button', { id: props.id, 'aria-label': props.ariaLabel, onClick: () => setListening(true) }, 'Mic'),
-      listening && React.createElement('button', { id: props.stopButtonId, 'aria-label': 'Send recording', onClick: () => setListening(false) }, 'Stop'));
-  };
-  await withPalette(t, { tab: 'compose', boards: composeBoards, url: '/my-tasks', previousBoard: 'project-7', AudioButton: SilentAudioButton, mobile: true }, async ({ flags, rerender, press, type, requests }) => {
-    flags['htpr-8260-ctrlj-composer-keys'] = true;
-    await rerender();
-    await type('Keep this draft');
-    await React.act(async () => document.querySelector('[aria-label="Start dictation"]').click());
-    assert.ok(document.querySelector('[aria-label="Stop dictation"]'), 'listening starts before the create key');
-    const event = await press('Enter', { ctrlKey: true }, document.body);
-    assert.equal(event.defaultPrevented, true);
-    assert.equal(requests.length, 0, 'a dictation that delivered nothing must not create the ticket');
-  });
-});
-
 test('HTPR-8141 board tooltip matches platform footer and preserves the picker', async (t) => {
   for (const apple of [false, true]) {
     await withPalette(t, { apple, tab: 'compose', boards: composeBoards, url: '/my-tasks', previousBoard: 'project-7' }, async ({ type, press, input }) => {

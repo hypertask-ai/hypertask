@@ -6,6 +6,7 @@ const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const ts = require("typescript");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 let pathname = "/project";
@@ -27,20 +28,11 @@ const mocks = {
   "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
   "@/utils/undoActions/helperFuncs": { cn: (...parts) => parts.filter(Boolean).join(" ") },
 };
-function load(relativePath) {
-  const exports = {};
-  const source = fs.readFileSync(path.join(root, relativePath), "utf8");
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  new Function("require", "exports", compiled)((name) => mocks[name] ?? require(name), exports);
-  return exports;
-}
-const context = load("src/lib/contexts/Multipages/AI_Agent/chatContext.ts");
+const context = loadModule("src/lib/contexts/Multipages/AI_Agent/chatContext.ts", mocks);
 mocks["@/lib/contexts/Multipages/AI_Agent/chatContext"] = context;
-const ChatRuntimeHost = load("src/components/ProviderGlobal/ChatRuntimeHost.tsx").default;
-const AIChatClosedLayout = load("src/components/AI_CHAT/AI_Chat_Closed_Layout.tsx").default;
-const FullScreenChatLoading = load("src/components/AI_CHAT/FullScreenChatLoading.tsx").default;
+const ChatRuntimeHost = loadModule("src/components/ProviderGlobal/ChatRuntimeHost.tsx", mocks).default;
+const AIChatClosedLayout = loadModule("src/components/AI_CHAT/AI_Chat_Closed_Layout.tsx", mocks).default;
+const FullScreenChatLoading = loadModule("src/components/AI_CHAT/FullScreenChatLoading.tsx", mocks).default;
 const queryClient = new (require("@tanstack/react-query").QueryClient)();
 mocks["@tanstack/react-query"] = { useQueryClient: () => queryClient };
 mocks["@/components/Modals/SwipeUnread/EmbeddedTaskDetail"] = { __esModule: true, default: () => null };
@@ -49,7 +41,7 @@ mocks["@/lib/navigation/cachedTaskDetail"] = require("jiti").createJiti(__filena
 })(path.join(root, "src/lib/navigation/cachedTaskDetail.ts"));
 mocks["@/utils/helperFunctions/helperFunctions"] = { returnIfModalOrInputActive: () => false };
 mocks["@/lib/constants/constants"] = { REACT_QUERY_KEYS: { uploadStates: ["Uploading_States"] } };
-const CachedTaskDetailNavigation = load("src/components/PageComponents/TaskDetail/CachedTaskDetailNavigation.tsx").default;
+const CachedTaskDetailNavigation = loadModule("src/components/PageComponents/TaskDetail/CachedTaskDetailNavigation.tsx", mocks).default;
 
 const globalSource = ts.createSourceFile("GloablProviders.tsx", fs.readFileSync(path.join(root, "src/components/ProviderGlobal/GloablProviders.tsx"), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 let shell;
@@ -61,7 +53,7 @@ function visit(node) {
 }
 visit(globalSource);
 assert.ok(shell && mountPolicy, "the actual global chat shell must be exercised");
-const compiledShell = ts.transpileModule(`
+const Shell = loadSource(`
 export function Shell({ pathname, children, ChatRuntime }) {
   const isFullScreenChat = pathname.startsWith('/chat');
   const isTaskDetailPage = pathname.startsWith('/detail');
@@ -79,9 +71,7 @@ export function Shell({ pathname, children, ChatRuntime }) {
   const AIChatPanels = () => null;
   const multiChatWindowsEnabled = false;
   return (${shell});
-}`, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-const shellExports = {};
-new Function("require", "exports", "ChatRuntimeHost", "AIChatClosedLayout", "FullScreenChatLoading", "Suspense", "CachedTaskDetailNavigation", "ChatWindowStackMount", compiledShell)(require, shellExports, ChatRuntimeHost, AIChatClosedLayout, FullScreenChatLoading, React.Suspense, CachedTaskDetailNavigation, () => null);
+}`, {}, { tsx: true, globals: { ChatRuntimeHost, AIChatClosedLayout, FullScreenChatLoading, Suspense: React.Suspense, CachedTaskDetailNavigation, ChatWindowStackMount: () => null } }).Shell;
 
 for (const mobile of [true, false]) {
   test(`${mobile ? "phone" : "desktop"} ticket shell renders immediately while chat is pending and does not remount when it resolves`, async () => {
@@ -113,7 +103,7 @@ for (const mobile of [true, false]) {
     };
     const render = (route, children) => {
       pathname = route;
-      reactRoot.render(React.createElement(mocks["@/lib/contexts/mobileContext"].MobileViewContext.Provider, { value: mobile }, React.createElement(shellExports.Shell, { pathname: route, ChatRuntime: Runtime }, children)));
+      reactRoot.render(React.createElement(mocks["@/lib/contexts/mobileContext"].MobileViewContext.Provider, { value: mobile }, React.createElement(Shell, { pathname: route, ChatRuntime: Runtime }, children)));
     };
     try {
       await React.act(async () => render("/project", React.createElement("div", null, "Todo")));
@@ -142,11 +132,11 @@ mocks["@/utils/helperFunctions/TaskDetail"] = { wrapBlockQuote: (text) => `<bloc
 mocks["@/store"] = { showAIChatInterfaceAtom: "open", aiChatAutoOpenSuppressedAtom: "suppressed", aiChatExplicitOpenAtAtom: "explicit" };
 const writes = [];
 mocks["@/lib/state"] = { useRecoilValue: () => null, useSetRecoilState: (atom) => (value) => writes.push([atom, value]), useRecoilState: (atom) => [false, (value) => writes.push([atom, value])] };
-const { useCommentToAiChat } = load("src/hooks/MultiPages/AIChat/useCommentToAiChat.ts");
+const { useCommentToAiChat } = loadModule("src/hooks/MultiPages/AIChat/useCommentToAiChat.ts", mocks);
 mocks["@/lib/configs/taskDetail.config"] = { __esModule: true, default: { elementIds: { commentInput: "comment-input" } } };
 mocks["@/lib/constants/TaskDetail"] = {};
 mocks["@/lib/constants/constants"] = {};
-const { useTaskDetailCommandActions } = load("src/app/detail/[...slug]/useTaskDetailCommandActions.tsx");
+const { useTaskDetailCommandActions } = loadModule("src/app/detail/[...slug]/useTaskDetailCommandActions.tsx", mocks);
 
 test("ticket AI commands triggered before the runtime is ready wait without blocking ticket rendering or dropping the action", async () => {
   const dom = new JSDOM("<div id='root'></div>", { url: "https://app.hypertask.ai/detail/project-6859/43" });

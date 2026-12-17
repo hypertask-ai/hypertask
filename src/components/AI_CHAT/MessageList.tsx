@@ -10,9 +10,9 @@ import { TypingIndicator } from "./TypingIndicator";
 import { useAiChatContext } from "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context";
 import { useQuery } from "@tanstack/react-query";
 import { useRecoilValue, useSetRecoilState } from "@/lib/state";
-import { composeTaskOriginalNoteAtom, composeTaskQuestionsTaskIdAtom, composeTaskSkillFollowupAtom, inViewObjectAtom } from "@/store";
+import { composeTaskQuestionsTaskIdAtom, composeTaskSkillFollowupAtom, inViewObjectAtom } from "@/store";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7978_AI_CHIP_EVENTS_FLAG, HTPR_7979_ACTION_CHIPS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7978_AI_CHIP_EVENTS_FLAG } from "@/lib/flags/keys";
 
 import { readChatNavigationState, writeChatNavigationState } from "@/lib/aiChat/chatNavigationState";
 
@@ -45,16 +45,11 @@ export const MessageList: React.FC<MessageListProps> = ({ sidebarKey, active = t
   const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
   const answerButtonsEnabled = useFlag(HTPR_8043_ANSWER_BUTTONS_FLAG);
   const isMbl = useContext(MobileViewContext);
-  const actionChipsEnabled = useFlag(HTPR_7979_ACTION_CHIPS_FLAG);
-  const originalNoteState = useRecoilValue(composeTaskOriginalNoteAtom);
   const lastMessageLooksLikeIntro = lastMessage?.role === "assistant" && isSavedOrLocalComposeIntro(lastMessage.content ?? "");
   let introTaskId = composeIntroTaskId(lastMessage?.id);
-  if (actionChipsEnabled && introTaskId === undefined && lastMessageLooksLikeIntro) introTaskId = originalNoteState?.taskId;
   const viewedTaskId = useRecoilValue(inViewObjectAtom)?.taskId;
   let newTicketId = currentSession?.taskId;
-  const introIsViewedTicket = introTaskId !== undefined && introTaskId === viewedTaskId;
-  if (actionChipsEnabled && introTaskId !== undefined && (!newTicketId || introIsViewedTicket)) newTicketId = introTaskId;
-  const lastMessageIsIntro = actionChipsEnabled && introTaskId !== undefined;
+  const lastMessageIsIntro = false;
   const sessionIsAnotherTicket = (Boolean(viewedTaskId)) && viewedTaskId !== newTicketId;
   const chipEventsEnabled = useFlag(HTPR_7978_AI_CHIP_EVENTS_FLAG);
   let chipSignal: typeof signalAiChip | undefined;
@@ -72,7 +67,6 @@ export const MessageList: React.FC<MessageListProps> = ({ sidebarKey, active = t
   const showTicketQuestions = !waitingForSkillFollowup && Boolean(newTicketId) && !sessionIsAnotherTicket && (messages.length === 1 || lastMessageIsIntro) &&
     lastMessageLooksLikeIntro;
   let originalNote: string | undefined;
-  if (actionChipsEnabled && originalNoteState?.taskId === newTicketId) originalNote = originalNoteState?.note;
   const ticketQuestions = useQuery({
     queryKey: ["task-questions", "new-ticket", newTicketId],
     queryFn: async (): Promise<{ questions: string[]; chipType?: "action-chip" }> => {
@@ -84,7 +78,6 @@ export const MessageList: React.FC<MessageListProps> = ({ sidebarKey, active = t
       });
       if (!response.ok) throw new Error("Failed to load new ticket questions");
       const body: { questions: string[]; chipType?: "action-chip" } = await response.json();
-      if (actionChipsEnabled) body.chipType = "action-chip";
       return body;
     },
     staleTime: 10 * 60 * 1000,

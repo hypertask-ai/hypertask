@@ -5,6 +5,7 @@ const path = require("node:path");
 const ts = require("typescript");
 const axios = require("axios");
 const { load } = require("./task-route-loader.cjs");
+const { loadSource } = require("./helpers/loadModule.cjs");
 const { notifyInto } = require("./helpers/notify-error-toasts.cjs");
 const { stubFlags } = require("./helpers/flags.cjs");
 
@@ -22,9 +23,7 @@ function visit(node) {
 }
 visit(tree);
 assert.equal(declarations.length, 4);
-const clientCode = ts.transpileModule(declarations.join("\n"), {
-  compilerOptions: { target: ts.ScriptTarget.ES2022 },
-}).outputText;
+const clientSource = `${declarations.join("\n")}\nmodule.exports = confirmDelete;`;
 
 function serverFixture() {
   const section = { id: 91, projectId: 15, section_title: "Todo", deleted: false };
@@ -114,7 +113,7 @@ function clientFixture({ response, succeeds = false } = {}) {
     },
     console: { log() {} }, notifyError: notifyInto(toasts),
   };
-  const confirmDelete = new Function(...Object.keys(bindings), `${clientCode}\nreturn confirmDelete;`)(...Object.values(bindings));
+  const confirmDelete = loadSource(clientSource, {}, { globals: bindings });
   return { confirmDelete, toasts, requests, observedColumns, refetches, cache, columnsKey, cards, current: () => current };
 }
 

@@ -39,6 +39,7 @@ function loadMove(updateTaskSingle) {
     drafts: { deleteMany: noCount },
     reminder: { deleteMany: noCount },
     taskLabel: { findMany: noRows },
+    member: { findMany: noRows },
   };
   const { moveTaskToDifferentBoard } = load("src/utils/controllers/tasks/moveToDifferentBoard.ts", {
     "@prisma/client": { Prisma: { join: () => { throw new Error("page lock was not part of this move"); } } },

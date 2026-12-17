@@ -64,6 +64,7 @@ const MobileTopBarActions = ({
         <CommandDoorButton
           variant="bar"
           label="Commands"
+          ariaLabel="Commands"
           className={`${MOBILE_TARGET} gap-1 px-1 text-white-black`}
           onClick={() => toggleShowCommands()}
         />

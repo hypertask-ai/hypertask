@@ -106,9 +106,10 @@ export const CommentOptions = ({
         )}
 
         {lightningDoorEnabled ? (
-          <div className="relative flex h-6 w-6 items-center justify-center">
+          <div className="relative -my-1 flex h-6 w-6 items-center justify-center">
             <CommandDoorButton
               variant="item"
+              ariaLabel="Comment commands"
               hiddenUntilHover
               className="text-icon-dark-gray hover:text-white-black"
               tooltipLeft={-235}

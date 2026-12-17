@@ -12,6 +12,7 @@ export type CommandDoorButtonProps = {
   onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   variant?: "item" | "bar";
   label?: string;
+  ariaLabel?: string;
   className?: string;
   disabled?: boolean;
   hiddenUntilHover?: boolean;
@@ -23,6 +24,7 @@ const CommandDoorButton = ({
   onClick,
   variant = "bar",
   label,
+  ariaLabel = "Commands",
   className,
   disabled = false,
   hiddenUntilHover = false,
@@ -36,7 +38,7 @@ const CommandDoorButton = ({
   return lightningDoorEnabled ? (
     <button
       type="button"
-      aria-label="Commands"
+      aria-label={ariaLabel}
       onClick={onClick}
       disabled={disabled}
       className={cn(

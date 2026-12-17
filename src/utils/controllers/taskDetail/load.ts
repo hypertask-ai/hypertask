@@ -13,7 +13,6 @@ import {
   publicAgentSelect,
   sanitizeAgentCredentials,
 } from "@/lib/agents/publicAgent";
-import { isFeatureEnabled } from "@/lib/flags";
 import {
   accessibleAgentMembershipWhere,
   boardAgentVisibilityWhere,
@@ -22,7 +21,6 @@ import { visibleUserInboxWhere } from "@/utils/controllers/notifications/visible
 import { visibleWaitingOnActivity } from "@/lib/tasks/waitingOnActivitySql";
 import { scrubStoredTaskSummary } from "@/lib/tasks/redactWaitingActivities";
 import { attachAgentStatus } from "@/utils/controllers/tasks/attachAgentStatus";
-import { HTPR_7339_AGENT_PULSE_DOT_FLAG } from "@/lib/flags/definitions/htpr-7339-agent-pulse-dot";
 import {
   applyDurableAgentAttribution,
   parseDetailSlug,
@@ -462,7 +460,7 @@ export async function fetchTaskDetail(
       include: taskDetailInclude(userId, slug.projectId),
       relationLoadStrategy: "join",
     }),
-    isFeatureEnabled(HTPR_7339_AGENT_PULSE_DOT_FLAG, userId),
+    Promise.resolve(false),
   ]);
 
   if (!task) return null;

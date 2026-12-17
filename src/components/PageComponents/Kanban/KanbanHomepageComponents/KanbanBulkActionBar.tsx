@@ -83,6 +83,7 @@ const KanbanBulkActionBar = () => {
         <CommandDoorButton
           variant="bar"
           label="Commands"
+          ariaLabel="Bulk commands"
           disabled={isProcessing}
           className="bg-active-elementBg px-3 text-content text-white-black transition-colors hover:bg-hover-active"
           tooltipLeft={-120}

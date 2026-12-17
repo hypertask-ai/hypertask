@@ -6,14 +6,13 @@ const ts = require("typescript");
 const React = require("react");
 const { JSDOM } = require("jsdom");
 const { createStore, Provider } = require("jotai");
-const { loadModule: load } = require("./helpers/loadModule.cjs");
+const { loadModule: load, loadSource } = require("./helpers/loadModule.cjs");
 const { load: loadRoute } = require("./task-route-loader.cjs");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 const { CommandMode } = loadRoute("src/models/enums.ts", {});
 const { getNextRouterAwareHistoryState } = loadRoute("src/lib/navigation/nextHistoryState.ts", {});
 const state = load("src/lib/state.tsx", { "@/hooks/General/useHydrated": { useHydrated: () => true } });
-const compile = (source) => ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
 
 function sourceNode(file, predicate) {
   const tree = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -32,7 +31,7 @@ function inviteLinkComponent(atoms) {
   const start = source.indexOf("const inviteRequested =");
   const end = source.indexOf("const readyBoardRender =", start);
   assert.ok(start >= 0 && end > start, "Load the real invite hooks and effect, not a copied implementation");
-  const code = compile(`
+  const code = `
     const { useEffect, useRef, useState } = React;
     const { useRecoilState, useRecoilValue, useSetRecoilState } = state;
     const { showCommandsAtom, currentProjectAtom } = atoms;
@@ -43,10 +42,10 @@ function inviteLinkComponent(atoms) {
       ${source.slice(start, end)}
       return null;
     }
-  `);
-  return new Function("React", "state", "atoms", "CommandMode", "getNextRouterAwareHistoryState", `${code}\nreturn InviteLink;`)(
+  `;
+  return loadSource(`${code}\nmodule.exports = InviteLink;`, {}, { globals: {
     React, state, atoms, CommandMode, getNextRouterAwareHistoryState,
-  );
+  } });
 }
 
 async function withInvite(options, check) {
@@ -57,12 +56,12 @@ async function withInvite(options, check) {
   const root = createRoot(document.getElementById("root"));
   const store = createStore();
   const commandDeclaration = sourceNode("src/store/index.ts", (node, tree) => ts.isVariableDeclaration(node) && node.name.getText(tree) === "showCommandsAtom");
-  const showCommandsAtom = new Function("atom", "CommandMode", compile(`return ${commandDeclaration.slice(commandDeclaration.indexOf("=") + 1)};`))(state.atom, CommandMode);
+  const showCommandsAtom = loadSource(`module.exports = ${commandDeclaration.slice(commandDeclaration.indexOf("=") + 1)};`, {}, { globals: { atom: state.atom, CommandMode } });
   const currentProjectAtom = state.atom({ key: "invite-link-project", default: { id: 7 } });
   const InviteLink = inviteLinkComponent({ showCommandsAtom, currentProjectAtom });
   const resetEffect = sourceNode("src/components/ProviderGlobal/GloablProviders.tsx", (node, tree) =>
     ts.isCallExpression(node) && node.expression.getText(tree) === "useEffect" && node.arguments[0]?.getText(tree).trim() === "() => {\n    resetShowCommands();\n  }");
-  const useStartupReset = new Function("useEffect", "resetShowCommands", "pathname", compile(resetEffect));
+  const useStartupReset = loadSource(`module.exports = (useEffect, resetShowCommands, pathname) => { ${resetEffect} };`, {}, {});
   const writes = [];
   const visibleModes = [];
   const strips = [];

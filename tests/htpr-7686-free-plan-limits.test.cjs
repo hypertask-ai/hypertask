@@ -648,6 +648,7 @@ function moveFixture(options = {}) {
   h.db.section = { findUnique: async () => ({ id: 9, projectId: options.targetId ?? 15, section_title: "Todo" }) };
   h.db.page = { findMany: async () => [] };
   h.db.member_Team = { findFirst: async () => ({ id: 1 }) };
+  h.db.member = { findMany: async () => [] };
   for (const name of ["estimate", "priority", "savedContent", "drafts", "reminder", "notification", "assignees", "follower", "taskLabel"]) {
     h.db[name] = { findMany: async () => [], updateMany: async () => {}, deleteMany: async () => {} };
   }

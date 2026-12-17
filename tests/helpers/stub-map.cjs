@@ -52,9 +52,6 @@ const agentPulseDotStubs = {
   "@/utils/controllers/tasks/attachAgentStatus": {
     attachAgentStatus: async (tasks) => tasks.map((task) => ({ ...task, agentStatus: null })),
   },
-  "@/lib/flags/definitions/htpr-7339-agent-pulse-dot": {
-    HTPR_7339_AGENT_PULSE_DOT_FLAG: "htpr-7339-agent-pulse-dot",
-  },
 };
 
 const waitingActivityStubs = {
