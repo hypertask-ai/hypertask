@@ -21,8 +21,6 @@ const handler: NextApiHandler = async (req, res) => {
   if (!session) {
     return res.status(401).json({ message: "Unauthorized" });
   }
-  const user = await loadSessionUserRecord(session.userId);
-
   try {
     const { taskId, estimate_index, estimate_value, agentId: requestedAgentId } = req.body;
     if (!taskId || !estimate_value) {
@@ -42,17 +40,22 @@ const handler: NextApiHandler = async (req, res) => {
       }
     }
 
-    const agent = agentId
-      ? await prisma.agent.findUnique({
-          where: { id: agentId },
-          select: {
-            id: true,
-            userId: true,
-            displayName: true,
-            photoURL: true,
-          },
-        })
-      : null;
+    const [user, agent] = estimate_index === 0
+      ? [null, null]
+      : await Promise.all([
+          loadSessionUserRecord(session.userId),
+          agentId
+            ? prisma.agent.findUnique({
+                where: { id: agentId },
+                select: {
+                  id: true,
+                  userId: true,
+                  displayName: true,
+                  photoURL: true,
+                },
+              })
+            : null,
+        ]);
 
     const mutate = async (database: typeof prisma | Prisma.TransactionClient) => {
       const task = await database.task.findFirst({
@@ -65,6 +68,7 @@ const handler: NextApiHandler = async (req, res) => {
           ),
         },
         include: { estimate: true },
+        relationLoadStrategy: "join",
       });
 
       if (!task) {
@@ -85,7 +89,7 @@ const handler: NextApiHandler = async (req, res) => {
             taskId,
             sectionId: task.sectionId ?? -1,
             projectId: task.projectId,
-            addedByUserId: user.id,
+            addedByUserId: user!.id,
             estimate_index,
             estimate_value,
             addedByAgentId: agentId ?? undefined,
@@ -93,7 +97,7 @@ const handler: NextApiHandler = async (req, res) => {
         });
 
         createEstimateActivity({
-          fromUser: user,
+          fromUser: user!,
           taskId,
           toEstimate: { estimate, estimate_value, estimate_index },
           fromAgent: agent,
@@ -104,7 +108,7 @@ const handler: NextApiHandler = async (req, res) => {
         const updatedEstimate = await database.estimate.update({
           where: { id: task.estimate.id },
           data: {
-            addedByUserId: user.id,
+            addedByUserId: user!.id,
             estimate_index,
             estimate_value,
             updatedAt: new Date(),
@@ -113,7 +117,7 @@ const handler: NextApiHandler = async (req, res) => {
         });
 
         createEstimateActivity({
-          fromUser: user,
+          fromUser: user!,
           taskId,
           toEstimate: { estimate: updatedEstimate, estimate_value, estimate_index },
           fromEstimate: {
