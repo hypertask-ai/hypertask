@@ -1,10 +1,8 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
 const { JSDOM } = require("jsdom");
 const { load } = require("./task-route-loader.cjs");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const hooks = {
   useCallback: (callback) => callback,
@@ -39,7 +37,7 @@ function chat({ fullscreen = true } = {}) {
   };
   const { useAiChatSessions } = load("src/hooks/MultiPages/AIChat/useAiChatSessions.ts", {
     react: hooks,
-    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-7736-chat-follows-task" },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/lib/ai/composeIntroTaskId": { composeIntroTaskId: () => undefined },
     "@/lib/agents/chatViewerState": { getNativeSidebarChat: () => null },
@@ -70,7 +68,6 @@ function fullScreenNewChat(chat, { sessions = [], activeSession } = {}) {
   const navigations = [];
   let refIndex = 0;
   let effects = [];
-  const file = path.join(__dirname, "../src/app/chat/Chat.tsx");
   const mocks = {
     "./chatRailHelpers": require("./helpers/loadModule.cjs").loadModule("src/app/chat/chatRailHelpers.ts"),
     react: {
@@ -114,14 +111,7 @@ function fullScreenNewChat(chat, { sessions = [], activeSession } = {}) {
       useSearchParams: () => new URLSearchParams("return_to=%2Fmy-tasks"),
     },
   };
-  const compiled = ts.transpileModule(fs.readFileSync(file, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("require", "module", "exports", compiled)((name) => {
-    assert.ok(Object.hasOwn(mocks, name), `Unexpected dependency ${name}`);
-    return mocks[name];
-  }, loaded, loaded.exports);
+  const loaded = { exports: loadModule("src/app/chat/Chat.tsx", mocks) };
   const findButton = (element) => {
     if (!element || typeof element !== "object") return;
     if (element.type === "button" && [element.props.children].flat(Infinity).some((child) => child?.props?.children === "New chat")) return element;

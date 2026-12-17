@@ -1,5 +1,3 @@
-import { HTPR_7975_COLUMN_WORK_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7975-column-work-limits";
-import { isFeatureEnabled } from "@/lib/flags";
 import prisma from "@/lib/prisma";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
 import { boardHygieneReport } from "@/lib/boardHygiene";
@@ -19,7 +17,7 @@ export async function getBoardHygiene(projectId: number, userId: number, agentId
   if (!project) return null;
   const openSectionIds = project.section.filter(section => columnRoleFor(section) !== "done").map(section => section.id);
   const [workLimits, untaggedOpenTickets, openCounts, staleCounts] = await Promise.all([
-    isFeatureEnabled(HTPR_7975_COLUMN_WORK_LIMITS_FLAG, userId),
+    Promise.resolve(false),
     prisma.task.count({
       where: { projectId, status: "Normal", OR: [{ sectionId: { in: openSectionIds } }, { sectionId: null }], taskLabels: { none: {} } },
     }),

@@ -1,5 +1,3 @@
-import { HTPR_7975_COLUMN_WORK_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7975-column-work-limits";
-import { isFeatureEnabled } from '@/lib/flags'
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types'
 import type { Task } from '@prisma/client'
 import prisma from '@/lib/prisma'
@@ -167,7 +165,7 @@ export async function updateSection(input: UpdateSectionInput): Promise<UpdateSe
       return { status: 403, json: { message: 'User does not have permission to update this section' } }
     }
 
-    if (wipLimit !== undefined && wipLimit !== existing.wipLimit && !(await isFeatureEnabled(HTPR_7975_COLUMN_WORK_LIMITS_FLAG, userId))) {
+    if (wipLimit !== undefined && wipLimit !== existing.wipLimit && !(false)) {
       return { status: 403, json: { message: 'Column work limits are not enabled' } }
     }
 

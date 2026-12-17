@@ -4,7 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
@@ -49,14 +49,7 @@ test("quick-entry growth preserves single-line titles and existing create/cancel
     "@/lib/configs/general.config": { MOBILE_TARGET: read("src/lib/configs/general.config.ts").match(/export const MOBILE_TARGET =\s*"([^"]+)"/)[1] },
     "react-hot-toast": { default: (message) => toasts.push(message) },
   };
-  const compiled = ts.transpileModule(read("src/components/Common/newTask.tsx"), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("require", "module", "exports", compiled)(
-    (specifier) => mocks[specifier] ? { __esModule: true, ...mocks[specifier] } : require(specifier), loaded, loaded.exports,
-  );
-  const NewTask = loaded.exports.default;
+  const NewTask = loadModule("src/components/Common/newTask.tsx", mocks).default;
   const Harness = () => {
     [title, setTitle] = React.useState("");
     const [open, setOpen] = React.useState(true);

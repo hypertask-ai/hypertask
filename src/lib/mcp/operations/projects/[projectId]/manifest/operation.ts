@@ -1,5 +1,3 @@
-import { HTPR_7975_COLUMN_WORK_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7975-column-work-limits";
-import { isFeatureEnabled } from "@/lib/flags";
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
@@ -70,7 +68,7 @@ export async function GET(
         },
       },
     })
-    const workLimitsPromise = isFeatureEnabled(HTPR_7975_COLUMN_WORK_LIMITS_FLAG, ctx.user.id)
+    const workLimitsPromise = Promise.resolve(false)
     const [project, workLimits] = await Promise.all([projectPromise, workLimitsPromise])
 
     if (!project) {

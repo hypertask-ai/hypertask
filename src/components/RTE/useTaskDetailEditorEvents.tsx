@@ -1,6 +1,5 @@
 import { useFlag } from "@/hooks/useFlag";
 import { useCommentToAiChat } from "@/hooks/MultiPages/AIChat/useCommentToAiChat";
-import { HTPR_6899_STABLE_LAYOUT_FLAG } from "@/lib/flags/keys";
 import { HTPR_7612_COMMENT_SLASH_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-7612-comment-slash-sidebar";
 import { buildCommentSkillPrompt, COMMENT_SLASH_SKILL_EVENT, type CommentSlashSkillEventDetail } from "@/lib/skills/commentSlashPrompt";
 import { useSetRecoilState } from "@/lib/state";
@@ -23,7 +22,6 @@ type AIGeneratedAttachment = {
 };
 import type { TaskDetailEditorPresentation } from "./taskDetailEditorPresentation";
 export function useTaskDetailEditorEvents(context: TaskDetailEditorPresentation) {
-  const stableLayout = useFlag(HTPR_6899_STABLE_LAYOUT_FLAG);
   const commentSlashSidebar = useFlag(HTPR_7612_COMMENT_SLASH_SIDEBAR_FLAG);
   const { setShouldShowAITaskWriter, shouldTriggerAiTaskWriter, mode, reply, editor, isMbl, isSelected, handleFocus, shouldShowFullAiTaskWriter, divIds, calculatePopoverPosition, updateDrafts, editorContent, setEditorContent, defaultContent, resetDraft, discardDraft, setResetDraft, id, setAiTriggerData, currentTask, suggestReplyAbortRef, shouldShowInlineDraftAiRef, setTrigger, setEmojiGifPicker, handleOutsideClickDescription, handleOutsideClickComment } = context;
 
@@ -65,7 +63,7 @@ export function useTaskDetailEditorEvents(context: TaskDetailEditorPresentation)
       }
     }
   };
-  useEffect(stableLayout ? () => insertReply("center", "auto") : insertReply, [editor, reply]);
+  useEffect((insertReply), [editor, reply]);
 
   useEffect(() => {
     if (!shouldShowFullAiTaskWriter) return;

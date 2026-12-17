@@ -229,8 +229,7 @@ on the account's own board, revert it to the account's default state.
 
 ### Column limits and card age
 
-https://app.hypertask.ai/detail/project-15/7975 is controlled by
-`htpr-7975-column-work-limits`, default Everyone. Off hides the limit
+https://app.hypertask.ai/detail/project-15/7975 was controlled by `htpr-7975-column-work-limits`, retired in HTPR-10430 with the switch Off: the limit editor (`src/components/Modals/commands/manageColumn.tsx`), the count denominator and the server limit writes are gone, so saved limits stay stored but nothing enforces or shows them. Off hides the limit
 editor and count denominator, refuses limit writes on the server, and
 restores stale-only ages without deleting saved limits.
 

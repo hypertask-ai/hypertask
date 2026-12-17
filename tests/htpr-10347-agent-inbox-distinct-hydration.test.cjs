@@ -1,14 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
-const { stubFlags } = require("./helpers/flags.cjs");
-
-const flags = stubFlags({ "htpr-9055-needs-you": false });
 
 function inboxStubs(prisma) {
   return {
     "@/lib/prisma": { default: prisma },
-    "@/lib/flags": flags,
     "@/lib/auth/agentScope": { agentScopeEnforced: () => true },
     "@/utils/controllers/notifications/boardAccess": {
       notificationBoardAccessWhere: () => ({ boardAccess: true }),

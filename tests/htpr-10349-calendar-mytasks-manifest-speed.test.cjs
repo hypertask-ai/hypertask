@@ -1,7 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
-const { stubFlags } = require("./helpers/flags.cjs");
 
 test("getCalendarReadModel joins both project and task reads", async () => {
   const projectQueries = [];
@@ -61,15 +60,13 @@ test("getMyTasks uses lightweight ids only when view metadata is off", async () 
   ]);
 });
 
-test("manifest joins the project read and overlaps it with the flag check", async () => {
+test("manifest joins the project read and works without column limits", async () => {
   let releaseProject;
   const projectGate = new Promise((resolve) => {
     releaseProject = resolve;
   });
   const projectQueries = [];
   let findFirstCalls = 0;
-  let flagCalls = 0;
-  const flag = "htpr-7975-column-work-limits";
   const loaded = loadModule(
     "src/lib/mcp/operations/projects/[projectId]/manifest/operation.ts",
     {
@@ -83,16 +80,6 @@ test("manifest joins the project read and overlaps it with the flag check", asyn
             },
           },
         },
-      },
-      "@/lib/flags": stubFlags({
-        [flag]: (key) => {
-          assert.equal(key, flag);
-          flagCalls += 1;
-          return false;
-        },
-      }),
-      "@/lib/flags/definitions/htpr-7975-column-work-limits": {
-        HTPR_7975_COLUMN_WORK_LIMITS_FLAG: flag,
       },
       "@/lib/mcp/routeWrapper": {
         wrapMcpRoute: (handler) => handler,
@@ -117,11 +104,10 @@ test("manifest joins the project read and overlaps it with the flag check", asyn
     { nextUrl: new URL("http://localhost/api/mcp/projects/15/manifest") },
     { params: Promise.resolve({ projectId: "15" }) },
   );
-  for (let attempt = 0; attempt < 20 && !(findFirstCalls === 1 && flagCalls === 1); attempt += 1) {
+  for (let attempt = 0; attempt < 20 && findFirstCalls !== 1; attempt += 1) {
     await new Promise((resolve) => setImmediate(resolve));
   }
   assert.equal(findFirstCalls, 1);
-  assert.equal(flagCalls, 1);
   assert.equal(projectQueries[0].relationLoadStrategy, "join");
   releaseProject(null);
   const response = await pending;

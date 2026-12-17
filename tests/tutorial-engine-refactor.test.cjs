@@ -1,31 +1,11 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const vm = require("node:vm");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const hooksRoot = path.join(__dirname, "../src/hooks/General");
 
-function loadModule(file, mocks, globals = {}, cache = new Map()) {
-  const filename = path.join(hooksRoot, file);
-  if (cache.has(filename)) return cache.get(filename);
-  const exports = {};
-  cache.set(filename, exports);
-  const source = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-  }).outputText;
-  vm.runInNewContext(source, {
-    exports,
-    require: (name) => {
-      if (Object.hasOwn(mocks, name)) return mocks[name];
-      if (name.startsWith(".")) return loadModule(`${name}.ts`, mocks, globals, cache);
-      throw new Error(`Unexpected import: ${name}`);
-    },
-    ...globals,
-  }, { filename });
-  return exports;
-}
+const loadHook = (file, mocks, globals = {}) => loadModule(path.join(hooksRoot, file), mocks, { globals });
 
 function keyboardEvent(key, extra = {}) {
   const calls = [];
@@ -52,7 +32,7 @@ for (const capture of [undefined, true]) {
       addEventListener: (...args) => calls.push(["add", ...args]),
       removeEventListener: (...args) => calls.push(["remove", ...args]),
     };
-    const { useTutorialEngine } = loadModule("useTutorialEngine.ts", {
+    const { useTutorialEngine } = loadHook("useTutorialEngine.ts", {
       react: { useEffect: (effect, deps) => {
         assert.equal(deps, dependencies);
         cleanup = effect();
@@ -84,7 +64,7 @@ for (const capture of [undefined, true]) {
 }
 
 test("inactive engine setup registers nothing and has no cleanup", () => {
-  const { useTutorialEngine } = loadModule("useTutorialEngine.ts", {
+  const { useTutorialEngine } = loadHook("useTutorialEngine.ts", {
     react: { useEffect: (effect) => assert.equal(effect(), undefined) },
   });
   useTutorialEngine(() => undefined, []);
@@ -97,7 +77,7 @@ function learnKeyboard(scene) {
     getElementById: () => null,
     querySelector: () => null,
   };
-  const handlers = loadModule("learnTutorialKeyboardHandlers.ts", {
+  const handlers = loadHook("learnTutorialKeyboardHandlers.ts", {
     "@/lib/tutorial/learnTutorialState": { canOpenLearnTutorialTask: () => false },
   }, { document });
   const context = {
@@ -166,7 +146,7 @@ test("movement Enter remains blocked until verified task focus", () => {
 });
 
 test("step data keeps movement order, arrow aliases, and fresh move definitions", () => {
-  const { getLearnTutorialBoardMove, learnTutorialReleasedHints } = loadModule("learnTutorialSteps.ts", {});
+  const { getLearnTutorialBoardMove, learnTutorialReleasedHints } = loadHook("learnTutorialSteps.ts", {});
   for (const [scene, verifiedBoardMoves, direction, keys] of [
     ["moveAcross", [], "right", ["l", "arrowright"]],
     ["moveAcross", ["right"], "left", ["h", "arrowleft"]],
@@ -186,7 +166,7 @@ test("step data keeps movement order, arrow aliases, and fresh move definitions"
 });
 
 test("legacy step factories preserve all 34 handlers and the first scene", () => {
-  const steps = loadModule("tutorialSteps.ts", {
+  const steps = loadHook("tutorialSteps.ts", {
     "@/lib/constants/InteractiveOnboarding/constants": {},
     "@/lib/constants/constants": {},
     "react-hot-toast": {},
