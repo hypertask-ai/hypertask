@@ -7,12 +7,10 @@ import jwt from 'jsonwebtoken'
 
 export async function POST(request: NextRequest) {
   try {
-    const cookieStore = await cookies()
-    const userCookie = cookieStore.get('nookies_user')
     const currentUser = await loadCurrentUser(request.headers, true).catch(() => null)
     const { isValid, user } = currentUser
       ? { isValid: true, user: currentUser.user }
-      : isValidUser(userCookie?.value)
+      : isValidUser((await cookies()).get('nookies_user')?.value)
 
     if (!isValid || !user || !user.id) {
       return NextResponse.json(
@@ -35,6 +33,7 @@ export async function POST(request: NextRequest) {
     })
 
     let tokenRevoked = false
+    const cookieStore = await cookies()
     const mcpTokenCookie = cookieStore.get('mcp_token')
     if (mcpTokenCookie?.value) {
       try {
