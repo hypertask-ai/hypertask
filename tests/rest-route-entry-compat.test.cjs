@@ -636,6 +636,8 @@ const baseline = {
               "user_id": 985,
               "used": true
             },
+            "distinct": ["client_id"],
+            "relationLoadStrategy": "join",
             "include": {
               "client": true,
               "agent": {
