@@ -5,9 +5,9 @@ const { load } = require("./task-route-loader.cjs");
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const deferred = () => { let resolve; const promise = new Promise((done) => { resolve = done; }); return { promise, resolve }; };
 
-test("ensureDefaultAgentsOnAccessibleTeams starts board, team and agent lookups in parallel", async () => {
+test("ensureDefaultAgentsOnAccessibleTeams starts board and agent lookups in parallel without a team scan", async () => {
   const events = [], checked = [];
-  const boards = deferred(), teams = deferred(), agents = deferred();
+  const boards = deferred(), agents = deferred();
   const tx = {
     $queryRaw: async () => [{ lock_result: "t" }],
     agent: { findFirst: async () => null, create: async () => ({ id: "created-agent" }) },
@@ -15,16 +15,15 @@ test("ensureDefaultAgentsOnAccessibleTeams starts board, team and agent lookups 
   };
   const db = {
     project: { findMany: () => { events.push("project"); return boards.promise; }, findFirst: async () => ({ id: 15 }) },
-    team: { findMany: () => { events.push("team"); return teams.promise; } },
+    team: { findMany: () => { throw new Error("boardless teams must not be scanned"); } },
     agent: { findMany: () => { events.push("agent"); return agents.promise; }, findFirst: async ({ where }) => { checked.push(where.members.some.project.teamId); return null; } },
     $transaction: async (fn) => fn(tx),
   };
   const { ensureDefaultAgentsOnAccessibleTeams } = load("src/utils/controllers/agents/ensureDefaultTeamAgent.ts", { "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) } });
   const run = ensureDefaultAgentsOnAccessibleTeams(7, db);
   await tick();
-  assert.deepEqual(events, ["project", "team", "agent"]);
+  assert.deepEqual(events, ["project", "agent"]);
   boards.resolve([{ teamId: "covered" }, { teamId: "uncovered" }]);
-  teams.resolve([{ id: "covered" }, { id: "uncovered" }]);
   agents.resolve([{ members: [{ project: { teamId: "covered" } }] }]);
   assert.equal(await run, 1);
   assert.deepEqual(checked, ["uncovered"]);
