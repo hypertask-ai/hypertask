@@ -260,7 +260,7 @@ if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("DEL", KEYS[1]) 
 return 0
 `, 1, lease, token);
           saved = await redis.hgetall(key);
-          console.info(JSON.stringify({ event: "ai-allowance-billed-refresh", teamId: args.teamId, scope: key, mode: usable() ? "billed" : "v1", billed: Number(saved.total ?? 0), outcome }));
+          console.info("ai-allowance-billed-refresh", { teamId: args.teamId, scope: key, mode: usable() ? "billed" : "v1", billed: Number(saved.total ?? 0), outcome });
         }
       } else {
         saved = await redis.hgetall(key);
@@ -282,7 +282,7 @@ return 0
 }
 
 export function logBilledRelease(call: BilledCall, reason: HoldReleaseReason) {
-  console.info(JSON.stringify({ event: "ai-allowance-billed-release", ...call, reason }));
+  console.info("ai-allowance-billed-release", { ...call, reason });
 }
 
 export const EXPIRE_RESERVATION_SCRIPT = `

@@ -80,7 +80,7 @@ for (const surface of ["task-questions", "commentSummaries"]) {
     }
     assert.deepEqual(errors, []);
     const tag = surface === "task-questions" ? "ai/task-questions" : surface;
-    assert.deepEqual(warnings, Array.from({ length: 3 }, () => [`[${tag}] refused: included AI allowance used up`]));
+    assert.deepEqual(warnings, Array.from({ length: 3 }, () => ["[ai] refused: included AI allowance used up", { route: tag }]));
   });
 
   test(`${surface}: real failures still report and log errors`, async (t) => {

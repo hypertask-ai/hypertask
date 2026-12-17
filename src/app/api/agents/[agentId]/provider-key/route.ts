@@ -80,10 +80,7 @@ export async function GET(
       try {
         maskedKey = maskByokSecret(decryptByokSecret(ciphertext));
       } catch (error) {
-        console.error(
-          `[agent provider-key] decrypt failed for provider=${row.provider}`,
-          error,
-        );
+        console.error("[agent provider-key] decrypt failed", { provider: row.provider, error });
       }
     }
     return {

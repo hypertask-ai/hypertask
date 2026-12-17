@@ -890,7 +890,7 @@ export async function selectTaskWriterModel(args: {
     );
     if (previous && previous.model === selected.modelId) {
       fellBack = true;
-      console.warn(`[ai-model-fallback] ${selected.modelId} retry on the same model: ${previous.status}`);
+      console.warn("[ai-model-fallback] retry on the same model", { model: selected.modelId, status: previous.status });
       return {
         model: selectedModel.model as LanguageModelV4,
         providerOptions: selected.providerOptions,
@@ -900,7 +900,8 @@ export async function selectTaskWriterModel(args: {
     if (!previous || (previous.model === "gpt-6-luna" && !resolveTeamProviderEnabled(teamContext.settings, "openai"))) return null;
     fellBack = true;
     console.warn(
-      `[ai-model-fallback] ${selected.modelId} -> ${previous.model}: ${previous.status}`,
+      "[ai-model-fallback] falling back",
+      { model: selected.modelId, fallback: previous.model, status: previous.status },
     );
     const fallbackCredential = await resolveAiFallbackCredential(async () =>
       previous.model === "gpt-6-luna" && !isVercelAiGatewayKey(byokApiKey)
