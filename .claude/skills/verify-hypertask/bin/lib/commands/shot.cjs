@@ -2,6 +2,7 @@ const { existsSync } = require("node:fs");
 const path = require("node:path");
 const { dryRun, fail, localEnv, parseArgs, repoRoot, run, stateFile } = require("../context.cjs");
 const { withPage } = require("../session.cjs");
+const { isSignInPath } = require("../../../../verify-on-phone/scripts/landing-check.cjs");
 
 const usage = `ht-verify shot <url> --out <absolute.png> - signed-in screenshot with a landing check
 
@@ -57,7 +58,7 @@ module.exports = {
     if (!path.isAbsolute(values.out)) fail(`--out must be absolute, got ${values.out}`, "Prefix it with $PWD, for example --out \"$PWD/board.png\".", "usage", 2);
     if (values.session) {
       return withPage(async (page, session) => {
-        if (/\/login|\/signin|\/sign-in/i.test(page.url()) && !values["allow-redirect"]) {
+        if (isSignInPath(page.url())) {
           fail("session landed on login", "Fix the session auth state before taking a shot.", "failed");
         }
         await page.screenshot({ path: values.out, type: "png" });
