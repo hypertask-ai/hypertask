@@ -37,7 +37,8 @@ async function getDescriptionVersions(_request: NextRequest, { params }: RouteCo
       return jsonError('taskId must be a positive integer', 400)
     }
 
-    const task = await prisma.task.findFirst({
+    const taskPromise = prisma.task.findFirst({
+      relationLoadStrategy: 'join',
       where: {
         ...taskAccessWhere(userId, taskId, { agentId: actingAgentId, projectStatus: 'Normal' }),
         AND: [{ project: getProjectWhere(userId) }],
@@ -47,9 +48,8 @@ async function getDescriptionVersions(_request: NextRequest, { params }: RouteCo
         description_: { select: { content: true } },
       },
     })
-    if (!task) return jsonError('Task not found', 404)
-
-    const versionRows = await prisma.docVersion.findMany({
+    const versionRowsPromise = prisma.docVersion.findMany({
+      relationLoadStrategy: 'join',
       where: { entityType: 'task_description', entityId: taskId },
       orderBy: [{ version: 'desc' }],
       take: MAX_DESCRIPTION_VERSIONS + 1,
@@ -63,6 +63,8 @@ async function getDescriptionVersions(_request: NextRequest, { params }: RouteCo
         createdAt: true,
       },
     })
+    const [task, versionRows] = await Promise.all([taskPromise, versionRowsPromise])
+    if (!task) return jsonError('Task not found', 404)
     const hasMore = versionRows.length > MAX_DESCRIPTION_VERSIONS
     const versions = versionRows.slice(0, MAX_DESCRIPTION_VERSIONS)
 

@@ -25,12 +25,14 @@ async function teamOwner(teamId: string): Promise<{ userId: number; uid?: string
   const cached = owners.get(teamId);
   if (cached && cached.expiresAt > Date.now()) return cached;
   const team = await prisma.team.findUnique({
+    relationLoadStrategy: "join",
     where: { id: teamId },
     select: { googleAccount: { select: { userId: true } }, compedUntil: true, compedPlan: true },
   });
   if (!team?.googleAccount?.userId) throw new Error("AI allowance team owner is unavailable");
   const userId = team.googleAccount.userId;
-  const owner = { userId, compedPro: teamCompPlan(team) === "Pro", expiresAt: Date.now() + POLICY_CACHE_TTL_MS };
+  const uid = (team.googleAccount as { user?: { uid?: string } }).user?.uid;
+  const owner = { userId, ...(uid === undefined ? {} : { uid }), compedPro: teamCompPlan(team) === "Pro", expiresAt: Date.now() + POLICY_CACHE_TTL_MS };
   owners.set(teamId, owner);
   return owner;
 }
@@ -102,6 +104,7 @@ async function cachedPaidSeats(teamId: string, month: string, byok: boolean): Pr
 
 async function teamMembers(teamId: string): Promise<number> {
   const team = await prisma.team.findUnique({
+    relationLoadStrategy: "join",
     where: { id: teamId },
     select: {
       googleAccount: { select: { userId: true } },
@@ -117,6 +120,7 @@ async function teamMembers(teamId: string): Promise<number> {
 
 async function paidSeats(teamId: string): Promise<number> {
   const team = await prisma.team.findUnique({
+    relationLoadStrategy: "join",
     where: { id: teamId },
     select: {
       id: true,
