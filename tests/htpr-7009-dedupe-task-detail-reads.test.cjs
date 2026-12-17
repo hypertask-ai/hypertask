@@ -2,8 +2,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
 const axios = require("axios");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const { QueryClient, QueryObserver } = require("@tanstack/react-query");
 const root = path.resolve(__dirname, "..");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true });
@@ -13,16 +13,10 @@ const commentsRefresh = jiti(path.join(root, "src/lib/realtime/taskCommentsRefre
 const constants = jiti(path.join(root, "src/lib/constants"));
 const settle = async () => { for (let i = 0; i < 12; i++) await new Promise(resolve => setImmediate(resolve)); };
 
-function load(file, mocks, source = fs.readFileSync(path.join(root, file), "utf8")) {
-  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
-  const exports = {};
-  new Function("require", "exports", js)(name => {
-    if (name in mocks) return mocks[name];
-    if (name === "@/lib/taskDetailReads") return reads;
-    if (name.startsWith("@/")) return jiti(path.join(root, "src", name.slice(2)));
-    return require(name);
-  }, exports);
-  return exports;
+function load(file, mocks) {
+  const stubs = { ...mocks };
+  if (!("@/lib/taskDetailReads" in stubs)) Object.defineProperty(stubs, "@/lib/taskDetailReads", { get: () => reads });
+  return loadModule(file, stubs);
 }
 
 function harness(t, enabled = true) {
@@ -61,7 +55,7 @@ function harness(t, enabled = true) {
   const prefetch = targets => load("src/hooks/Task Detail/usePrefetchTaskDetail.ts", mocks).usePrefetchTaskDetailTargets({ userId })(targets);
   const field = name => load("src/lib/useTaskDetailMetaField.ts", mocks).useTaskDetailMetaField(name, [{ priority: "priority", estimate: "estimate", labels: "taskLabels", followers: "followersFor:" }[name], 42], 42, () => axios.get("/api/tasks/detailMeta?taskId=42").then(r => r.data[name]), []);
   const comments = initialData => load("src/hooks/Task Detail/useGetComments.ts", mocks).useGetAllComments([constants.CommentsTQPrefixKey, 42], 42, userId, initialData);
-  const embedded = source => load("src/components/Modals/SwipeUnread/EmbeddedTaskDetail.tsx", {
+  const embedded = () => load("src/components/Modals/SwipeUnread/EmbeddedTaskDetail.tsx", {
     ...mocks,
     "@/lib/state": { useRecoilValue: () => ({ id: userId }) },
     "@/store": { currentUserAtom: {} },
@@ -70,7 +64,7 @@ function harness(t, enabled = true) {
     "@/app/detail/[...slug]/TaskDetailComp": { __esModule: true, default: () => null },
     "@/lib/contexts/TaskDetail/TaskProvider": { TasksProvider: () => null },
     "@/lib/contexts/TaskDetail/FollowersProvider": { FollowersProvider: () => null },
-  }, source).default({ taskId: 42, projectId: 15, uniqueIndex: 42, initialTask: task(), embedded: false });
+  }).default({ taskId: 42, projectId: 15, uniqueIndex: 42, initialTask: task(), embedded: false });
   return { client, counts, mocks, prefetch, field, comments, embedded, task, meta, tick: () => intervals.forEach(callback => callback()), version: value => { version = value; }, user: value => { userId = value; }, ready: value => { ready = value; } };
 }
 
