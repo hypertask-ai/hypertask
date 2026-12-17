@@ -3,13 +3,10 @@ const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
 const { stubFlags } = require("./helpers/flags.cjs");
 
-const prismaSql = { sql: (strings, ...values) => ({ text: strings.join("?"), values }) };
-
 function loadRoute(prisma, accessCalls) {
   return loadModule("src/app/api/agent-sidebar-chats/route.ts", {
     "next/server": { NextRequest: class {}, NextResponse: { json: (body, init = {}) => ({ body, status: init.status ?? 200 }) } },
     "@/lib/agentStatus/chip": { AGENT_STATUS_MAX_AGE_MS: 300000 },
-    "@prisma/client": { Prisma: prismaSql },
     "@/lib/prisma": { default: prisma },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 6 }) },
     "@/lib/agents/chatAccess": {
@@ -47,9 +44,10 @@ test("agent sidebar chats batches active runs and session lists with SQL when ra
     agent: { findMany: async () => agents },
     chatSession: { findMany: async (args) => { if (args.where.agentSessionKey === "default") return defaults; sessionQueries.push(args); return []; } },
     agentRun: { findMany: async () => { agentRunCalls += 1; return []; } },
-    $queryRaw: async (query) => {
-      rawCalls.push(query);
-      if (query.text.includes("CROSS JOIN LATERAL")) {
+    $queryRaw: async (strings, ...values) => {
+      const text = strings.join("?");
+      rawCalls.push({ text, values });
+      if (text.includes("CROSS JOIN LATERAL")) {
         const rows = Array.from({ length: 51 }, (_, index) => ({
           ownerUserId: 6, agentId: "agent-1", id: `s1-${index}`, title: `One ${index}`, updatedAt: new Date(100 - index), createdAt: new Date(index),
         }));

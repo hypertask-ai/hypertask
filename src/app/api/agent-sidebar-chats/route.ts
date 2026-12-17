@@ -1,5 +1,4 @@
 import { AGENT_STATUS_MAX_AGE_MS } from "@/lib/agentStatus/chip";
-import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
@@ -64,12 +63,12 @@ export async function GET(request: NextRequest) {
       select: { id: true, userId: true, agentId: true, teamId: true },
     }),
     typeof prisma.$queryRaw === "function"
-      ? prisma.$queryRaw<{ agentId: string }[]>(Prisma.sql`
+      ? prisma.$queryRaw<{ agentId: string }[]>`
           SELECT DISTINCT "agentId" FROM "AgentRun"
           WHERE "agentId" = ANY(${agentIds}::text[])
             AND "status" = 'ACTIVE'
             AND "lastActivityAt" >= ${activeSince}
-        `)
+        `
       : prisma.agentRun.findMany({
           where: {
             agentId: { in: agentIds },
@@ -105,7 +104,7 @@ export async function GET(request: NextRequest) {
   if (!before && authorized.length > 1 && typeof prisma.$queryRaw === "function") {
     const userIds = authorized.map(({ agent }) => agent.userId);
     const agentIds = authorized.map(({ agent }) => agent.id);
-    const rows = await prisma.$queryRaw<{ ownerUserId: number; agentId: string; id: string; title: string | null; updatedAt: Date; createdAt: Date }[]>(Prisma.sql`
+    const rows = await prisma.$queryRaw<{ ownerUserId: number; agentId: string; id: string; title: string | null; updatedAt: Date; createdAt: Date }[]>`
       SELECT a."ownerUserId", a."agentId", s."id", s."title", s."updatedAt", s."createdAt"
       FROM unnest(${userIds}::int[], ${agentIds}::text[]) AS a("ownerUserId", "agentId")
       CROSS JOIN LATERAL (
@@ -117,7 +116,7 @@ export async function GET(request: NextRequest) {
         ORDER BY cs."updatedAt" DESC, cs."id" ASC
         LIMIT 51
       ) AS s
-    `);
+    `;
     sessionsByAgent = new Map();
     for (const row of rows) {
       const key = `${row.ownerUserId}:${row.agentId}`;
