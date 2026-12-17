@@ -7,6 +7,7 @@ import { useConnectAgentOverlay } from "@/hooks/useConnectAgentOverlay";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_10417_SIDEBAR_ONBOARDING_FLAG } from "@/lib/flags/definitions/htpr-10417-sidebar-onboarding";
 import { AGENT_ONBOARDING_PROMPT, COPY_FEEDBACK_MS } from "@/lib/onboarding/agentPromptCopy";
+import { writeTextToClipboard } from "@/lib/utils/clipboard";
 import { clearSidebarOnboardingWelcome, hasSidebarOnboardingWelcome, subscribeSidebarOnboardingWelcome } from "@/lib/aiChat/guestAutoOpen";
 
 const ConnectAIOnboardingScreen = lazy(() =>
@@ -68,11 +69,7 @@ function CopyPromptButton() {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(AGENT_ONBOARDING_PROMPT);
-    } catch {
-      return;
-    }
+    if (!(await writeTextToClipboard(AGENT_ONBOARDING_PROMPT))) return;
     clearTimeout(timer.current);
     setCopied(true);
     timer.current = setTimeout(() => setCopied(false), COPY_FEEDBACK_MS);
