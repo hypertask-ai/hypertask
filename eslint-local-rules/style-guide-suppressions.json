@@ -43,11 +43,6 @@
       "count": 5
     }
   },
-  "src/app/[...boardURL]/useLandingSectionState.ts": {
-    "import/no-duplicates": {
-      "count": 3
-    }
-  },
   "src/app/agents/AgentsRegister.tsx": {
     "hypertask-style/no-raw-tailwind-colors": {
       "count": 1
@@ -153,9 +148,6 @@
     }
   },
   "src/app/detail/[...slug]/TaskDetailPanels.tsx": {
-    "import/no-duplicates": {
-      "count": 2
-    },
     "tailwindcss/no-custom-classname": {
       "count": 2
     }
@@ -209,11 +201,6 @@
     },
     "hypertask-style/no-unapproved-color-literals": {
       "count": 2
-    }
-  },
-  "src/app/layout.tsx": {
-    "import/no-duplicates": {
-      "count": 3
     }
   },
   "src/app/login/EmailAuth/EmailAuthComponents.tsx": {
@@ -356,9 +343,6 @@
     },
     "hypertask-style/no-unapproved-color-literals": {
       "count": 1
-    },
-    "import/no-duplicates": {
-      "count": 2
     },
     "tailwindcss/no-custom-classname": {
       "count": 9
@@ -1021,11 +1005,6 @@
       "count": 1
     }
   },
-  "src/components/Modals/Settings/PlansSection.tsx": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
   "src/components/Modals/Settings/SettingsBoardPicker.tsx": {
     "hypertask-style/no-forbidden-utilities": {
       "count": 1
@@ -1126,9 +1105,6 @@
     },
     "hypertask-style/no-unapproved-color-literals": {
       "count": 10
-    },
-    "import/no-duplicates": {
-      "count": 2
     }
   },
   "src/components/Modals/TrialPlan/TrialPlanComponents.tsx": {
@@ -1163,11 +1139,6 @@
   "src/components/Modals/commands/HTC/CommandGroup.tsx": {
     "tailwindcss/no-custom-classname": {
       "count": 1
-    }
-  },
-  "src/components/Modals/commands/HTC/ComposeTaskWriter.tsx": {
-    "import/no-duplicates": {
-      "count": 5
     }
   },
   "src/components/Modals/commands/HTC/commands.tsx": {
@@ -1522,9 +1493,6 @@
     }
   },
   "src/components/PageComponents/Kanban/KanbanHomepageComponents/Homepage.tsx": {
-    "import/no-duplicates": {
-      "count": 2
-    },
     "tailwindcss/no-custom-classname": {
       "count": 1
     }
@@ -1794,11 +1762,6 @@
       "count": 1
     }
   },
-  "src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/InnerHTMLComment.tsx": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
   "src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/NewCommentComponent.tsx": {
     "hypertask-style/no-unapproved-color-literals": {
       "count": 1
@@ -1855,11 +1818,6 @@
   "src/components/PageComponents/TaskDetail/CommentAndDescription/UploadingDescription/index.tsx": {
     "tailwindcss/no-custom-classname": {
       "count": 1
-    }
-  },
-  "src/components/PageComponents/TaskDetail/CommentAndDescription/index.tsx": {
-    "import/no-duplicates": {
-      "count": 2
     }
   },
   "src/components/PageComponents/TaskDetail/SharedTask/CommentsAndDescription/Description/DescriptionContainer.tsx": {
@@ -1941,9 +1899,6 @@
     }
   },
   "src/components/PageComponents/TaskDetail/TopRow/BaseTitleContainer.tsx": {
-    "import/no-duplicates": {
-      "count": 2
-    },
     "tailwindcss/no-custom-classname": {
       "count": 2
     }
@@ -1954,9 +1909,6 @@
     }
   },
   "src/components/PageComponents/TaskDetail/TopRow/TaskDetailTitleContainer.tsx": {
-    "import/no-duplicates": {
-      "count": 2
-    },
     "tailwindcss/no-custom-classname": {
       "count": 1
     }
@@ -1969,9 +1921,6 @@
   "src/components/PageComponents/TaskDetail/TopRow/TaskTitle.tsx": {
     "hypertask-style/no-unapproved-color-literals": {
       "count": 1
-    },
-    "import/no-duplicates": {
-      "count": 2
     }
   },
   "src/components/PageComponents/Trash/TaskRow.tsx": {
@@ -1988,9 +1937,6 @@
     }
   },
   "src/components/ProviderGlobal/GloablProviders.tsx": {
-    "import/no-duplicates": {
-      "count": 4
-    },
     "tailwindcss/no-custom-classname": {
       "count": 1
     }
@@ -2123,16 +2069,6 @@
       "count": 9
     }
   },
-  "src/components/RTE/TaskDetailEditorPanels.tsx": {
-    "import/no-duplicates": {
-      "count": 3
-    }
-  },
-  "src/components/RTE/Tiptap.ts": {
-    "import/no-duplicates": {
-      "count": 4
-    }
-  },
   "src/components/RTE/TiptapCreateTaskModal.tsx": {
     "import/no-duplicates": {
       "count": 7
@@ -2143,11 +2079,6 @@
       "count": 4
     }
   },
-  "src/components/boardCommandActions.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
   "src/components/commandModalCallbacks.ts": {
     "import/no-duplicates": {
       "count": 2
@@ -2156,11 +2087,6 @@
   "src/components/commandModalPanels2.tsx": {
     "tailwindcss/no-custom-classname": {
       "count": 1
-    }
-  },
-  "src/components/commands.tsx": {
-    "import/no-duplicates": {
-      "count": 2
     }
   },
   "src/components/notifications/InboxDraftRow.tsx": {
@@ -2239,9 +2165,6 @@
     "hypertask-style/no-unapproved-color-literals": {
       "count": 3
     },
-    "import/no-duplicates": {
-      "count": 2
-    },
     "tailwindcss/no-custom-classname": {
       "count": 11
     }
@@ -2313,11 +2236,6 @@
       "count": 2
     }
   },
-  "src/lib/auth/devicePairing.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
   "src/lib/contexts/TaskDetail/DescriptionProvider.tsx": {
     "import/no-duplicates": {
       "count": 2
@@ -2334,11 +2252,6 @@
     }
   },
   "src/lib/mcp/operations/reports/create/operation.ts": {
-    "import/no-duplicates": {
-      "count": 2
-    }
-  },
-  "src/lib/mcp/operations/tasks/create/operation.ts": {
     "import/no-duplicates": {
       "count": 2
     }
