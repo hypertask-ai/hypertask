@@ -1,17 +1,19 @@
 "use client";
 
-import { lazy, Suspense, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { Check, Copy } from "lucide-react";
 import { useConnectAgentOverlay } from "@/hooks/useConnectAgentOverlay";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_10417_SIDEBAR_ONBOARDING_FLAG } from "@/lib/flags/definitions/htpr-10417-sidebar-onboarding";
+import { AGENT_ONBOARDING_PROMPT, COPY_FEEDBACK_MS } from "@/lib/onboarding/agentPromptCopy";
 import { clearSidebarOnboardingWelcome, hasSidebarOnboardingWelcome, subscribeSidebarOnboardingWelcome } from "@/lib/aiChat/guestAutoOpen";
 
 const ConnectAIOnboardingScreen = lazy(() =>
   import("@/components/PageComponents/Onboarding/Screens/ConnectAIOnboardingScreen").then((module) => ({ default: module.ConnectAIOnboardingScreen })),
 );
 
-type Step = "choose" | "connect" | "build";
+type Step = "choose" | "connect" | "build" | "connected";
 
 type Props = {
   projectId: number;
@@ -29,6 +31,10 @@ const BOARD_STARTERS = [
 const choiceClass =
   "flex w-full min-w-0 flex-col items-start gap-0.5 rounded-[4px] border-thin border-border-light-gray-thin bg-kanban-active-cardbg p-2 text-left hover:bg-hover-active focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-icon-dark-gray disabled:opacity-50";
 const backClass = "self-start min-h-8 px-2 text-meta text-text-light-gray hover:text-white-black";
+const cardClass = "flex min-w-0 flex-col gap-2 rounded-[4px] border-thin border-border-light-gray-thin bg-kanban-active-cardbg p-2";
+const primaryClass =
+  "flex min-h-8 w-full min-w-0 items-center justify-center gap-1.5 rounded-[4px] border-thin border-border-light-gray-thin px-2 text-content text-white-black hover:bg-hover-active focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-icon-dark-gray disabled:opacity-50";
+const FIRST_TASK_PROMPT = "Show me my board and suggest my first task.";
 
 function subscribeToVisibility(onChange: () => void) {
   document.addEventListener("visibilitychange", onChange);
@@ -55,6 +61,29 @@ export function OnboardingSidebarGuide({ projectId, userId, onSend, fallback }: 
     setSeen(false);
   };
   return sidebarOnboardingEnabled && guideVisible ? <GuideSteps close={closeGuide} onSend={onSend} /> : <>{fallback}</>;
+}
+
+function CopyPromptButton() {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(AGENT_ONBOARDING_PROMPT);
+    } catch {
+      return;
+    }
+    clearTimeout(timer.current);
+    setCopied(true);
+    timer.current = setTimeout(() => setCopied(false), COPY_FEEDBACK_MS);
+  };
+  const Icon = copied ? Check : Copy;
+  return (
+    <button type="button" aria-label="Copy agent prompt" className={primaryClass} onClick={() => void copy()}>
+      <Icon className="size-4 shrink-0" aria-hidden />
+      <span aria-live="polite">{copied ? "Copied" : "Copy prompt"}</span>
+    </button>
+  );
 }
 
 function GuideSteps({ close, onSend }: { close: () => Promise<void>; onSend: Props["onSend"] }) {
@@ -112,11 +141,33 @@ function GuideSteps({ close, onSend }: { close: () => Promise<void>; onSend: Pro
       {step === "connect" && (
         <>
           {backToChoices}
+          <div className={cardClass}>
+            <div className="flex min-w-0 flex-col">
+              <span className="text-content text-white-black">One-prompt setup</span>
+              <span className="text-meta text-text-light-gray">Paste into Claude Code, Codex, or Cursor</span>
+            </div>
+            <CopyPromptButton />
+          </div>
           <div className="min-w-0">
             <Suspense fallback={null}>
-              <ConnectAIOnboardingScreen compact visible={pageVisible} overlay onConnected={() => void dismiss()} onNextScreen={() => void dismiss()} />
+              <ConnectAIOnboardingScreen compact visible={pageVisible} overlay onConnected={() => setStep("connected")} onNextScreen={() => void dismiss()} />
             </Suspense>
           </div>
+        </>
+      )}
+      {step === "connected" && (
+        <>
+          <p className="px-2 text-content">Agent connected</p>
+          <details className={cardClass}>
+            <summary className="cursor-pointer text-meta text-text-light-gray">Setup · connected</summary>
+            <CopyPromptButton />
+          </details>
+          <button type="button" aria-label="Start first task" className={primaryClass} disabled={dismissing} onClick={() => void sendStarter(FIRST_TASK_PROMPT)}>
+            Start first task
+          </button>
+          <button type="button" aria-label="Dismiss guide" className={backClass} disabled={dismissing} onClick={() => void dismiss()}>
+            Dismiss guide
+          </button>
         </>
       )}
       {step === "build" && (
