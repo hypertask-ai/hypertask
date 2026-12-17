@@ -793,7 +793,7 @@ test("review: the ticket prefix payload reaches both command create paths", asyn
       const actions = load("src/components/generalCommandActions.ts", {
         "@/lib/api/typedClient": {},
         "@/models/enums": {},
-        axios: { post: async (url, body) => { posts.push([url, body]); return { data: { id: 15 } }; } },
+        "@/lib/httpClient": { postJson: async (url, body) => { posts.push([url, body]); return { id: 15 }; } },
         "react-hot-toast": {},
         "@/lib/errors/userError": { notifyError: error => { throw error; } },
         "@/utils/api/Homepage": { createTeam: async () => ({ data: { id: "new-team", googleAccountId: "new-account" } }) },

@@ -1,7 +1,7 @@
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
-import axios from "axios";
+import { getJsonWithResponse } from "@/lib/httpClient";
 
 import {
   createShareLookupUrl,
@@ -14,7 +14,7 @@ const getTaskData = async (match: HypertaskUrlMatch): Promise<string> => {
     let response;
 
     if (match.type === "detail") {
-      response = await axios.get(
+      response = await getJsonWithResponse(
         `/api/tasks/getTask?project=project-${match.id}&uniqueIndex=${match.projectId}`
       );
 
@@ -25,7 +25,7 @@ const getTaskData = async (match: HypertaskUrlMatch): Promise<string> => {
           : title?.trim();
       }
     } else if (match.type === "share") {
-      response = await axios.get(createShareLookupUrl(match.id));
+      response = await getJsonWithResponse(createShareLookupUrl(match.id));
 
       if (response.status === 200 && response.data) {
         const { ticketNumber, title } = response.data.taskShared.task;

@@ -2,7 +2,7 @@
 
 import { appendTitleDictation } from "@/components/Modals/CreateTaskGloballyModal/titleDictation";
 import { IProject, ITask } from "@/models/model";
-import axios from "axios";
+import { postJson } from "@/lib/httpClient";
 import { useCallback, useEffect, type KeyboardEvent } from "react";
 import type { useAgentChatRoster } from "./useAgentChatRoster";
 import type { useAgentChatSend } from "./useAgentChatSend";
@@ -98,14 +98,14 @@ export function useAgentChatComposer({
     const timeout = setTimeout(
       async () => {
         try {
-          const res = await axios.post("/api/tasks/searchAll", {
+          const res = await postJson("/api/tasks/searchAll", {
             projectIds,
             ...(mentionQuery.trim()
               ? { searchQuery: mentionQuery.trim() }
               : { mode: "recent" }),
           });
           if (!active || myGen !== mentionSearchGenRef.current) return;
-          const results = Array.isArray(res.data) ? res.data : [];
+          const results = Array.isArray(res) ? res : [];
           setMentionResults(results.slice(0, 8));
           setMentionIndex(0);
         } catch {
