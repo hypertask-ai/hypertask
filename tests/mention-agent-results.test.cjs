@@ -3,10 +3,11 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
+const { stubModule: stubCached } = require("./helpers/loadModule.cjs");
+const stubContext = { after() {} };
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubCached(stubContext, path.join(root, relativePath), exports);
 }
 
 const agentRows = [

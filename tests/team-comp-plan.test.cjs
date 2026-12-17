@@ -3,7 +3,9 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
+const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
 let entryId = 0;
+const stubContext = { after() {} };
 
 const stubbedModulePaths = [
   "src/app/api/ai/_lib/byokKeys.ts",
@@ -15,8 +17,7 @@ const stubbedModulePaths = [
 ];
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubCached(stubContext, path.join(root, relativePath), exports);
 }
 
 function loadTs(relativePath) {
@@ -52,7 +53,7 @@ const payingPro = {
 
 function stubPrisma(teamRow, byokLookups = []) {
   for (const relativePath of stubbedModulePaths) {
-    delete require.cache[path.join(root, relativePath)];
+    reloadModule(relativePath);
   }
   stubModule("src/app/api/ai/_lib/planAllowancePolicy.ts", { teamPlanAllowanceEnabled: async () => false });
   stubModule("src/lib/prisma.ts", {
