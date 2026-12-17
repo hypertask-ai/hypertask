@@ -42,11 +42,11 @@ const handler: NextApiHandler = async (req, res) => {
       where: scope, select: { id: true, value: true, projectId: true },
       orderBy: [{ value: 'asc' }, { id: 'asc' }],
     })
-    const counts = await prisma.taskLabel.groupBy({
+    const counts = labels.length ? await prisma.taskLabel.groupBy({
       by: ['labelId'],
       where: { labelId: { in: labels.map((label) => label.id) }, task: { status: 'Normal', projectId: scope.projectId } },
       _count: { _all: true },
-    })
+    }) : []
     const countById = new Map(counts.map((row) => [row.labelId, row._count._all]))
     candidates = labels.map((label) => ({
       id: label.id, name: label.value ?? '', count: countById.get(label.id) ?? 0,
@@ -96,7 +96,7 @@ const handler: NextApiHandler = async (req, res) => {
     ] })
     const startQuery = <T,>(query: PromiseLike<T>): Promise<T> => new Promise((resolve, reject) => query.then(resolve, reject))
     const recentAssigneesPromise = startQuery(prisma.assignees.findMany({ where: { task: { projectId: { in: scope } }, assignedAt: { gte: recent } }, select: { userId: true }, orderBy: { assignedAt: 'desc' }, take: 100 }))
-    const prefixPromise = startQuery(prisma.user.findMany({ where: { AND: [where, nameFilter('startsWith')] }, select, orderBy: [{ displayName: 'asc' }, { email: 'asc' }, { id: 'asc' }], take: 100 }))
+    const prefixPromise = startQuery(prisma.user.findMany({ relationLoadStrategy: 'join', where: { AND: [where, nameFilter('startsWith')] }, select, orderBy: [{ displayName: 'asc' }, { email: 'asc' }, { id: 'asc' }], take: 100 }))
     const exactPromise = rawTail ? startQuery(prisma.user.findMany({ where: { AND: [where, { OR: variants.flatMap((part) => [{ displayName: { equals: part, mode: 'insensitive' as const } }, { AND: [{ OR: [{ displayName: null }, { displayName: '' }] }, { email: { equals: part, mode: 'insensitive' as const } }] }, ...(/^\d+$/.test(part) ? [{ id: Number(part) }] : [])]) }] }, select: { id: true, displayName: true, email: true }, orderBy: [{ displayName: 'desc' }, { email: 'desc' }], take: 100 })) : Promise.resolve([])
     const recentIds = [
       ...await prisma.task.findMany({ where: { projectId: { in: scope }, createdAt: { gte: recent }, project: getProjectWhere(session.userId, session.agentId, session.teamScope) }, select: { userId: true }, orderBy: { createdAt: 'desc' }, take: 100 }),
@@ -104,13 +104,17 @@ const handler: NextApiHandler = async (req, res) => {
     ].map((row) => row.userId)
     const uniqueRecentIds = [...new Set(recentIds)]
     const prefix = await prefixPromise
+    const prefixIds = new Set(prefix.map((person) => person.id))
+    const missingRecentIds = (!value && prefix.length < 100)
+      ? []
+      : uniqueRecentIds.filter((id) => !prefixIds.has(id))
     const [recentPeople, contains] = await Promise.all([
-      uniqueRecentIds.length ? prisma.user.findMany({ where: { AND: [where, { id: { in: uniqueRecentIds } }] }, select, take: 200 }) : Promise.resolve([]),
-      prefix.length < 100 && value ? prisma.user.findMany({ where: { AND: [where, nameFilter('contains'), { NOT: nameFilter('startsWith') }] }, select, orderBy: [{ displayName: 'asc' }, { email: 'asc' }, { id: 'asc' }], take: 100 - prefix.length }) : Promise.resolve([]),
+      missingRecentIds.length ? prisma.user.findMany({ relationLoadStrategy: 'join', where: { AND: [where, { id: { in: missingRecentIds } }] }, select, take: 200 }) : Promise.resolve([]),
+      prefix.length < 100 && value ? prisma.user.findMany({ relationLoadStrategy: 'join', where: { AND: [where, nameFilter('contains'), { NOT: nameFilter('startsWith') }] }, select, orderBy: [{ displayName: 'asc' }, { email: 'asc' }, { id: 'asc' }], take: 100 - prefix.length }) : Promise.resolve([]),
     ])
     const seen = new Set([...prefix, ...contains].map((person) => person.id))
     const fuzzy = value.length >= 2 && seen.size < 10 ? await prisma.user.findMany({
-      where: { AND: [where, ...[...new Set(value)].map((letter) => ({ OR: [
+      relationLoadStrategy: 'join', where: { AND: [where, ...[...new Set(value)].map((letter) => ({ OR: [
         { displayName: { contains: letter, mode: 'insensitive' as const } },
         { AND: [{ OR: [{ displayName: null }, { displayName: '' }] }, { email: { contains: letter, mode: 'insensitive' as const } }] },
       ] }))] }, select,
