@@ -2,8 +2,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
 const ts = require("typescript");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const emailFile = "src/utils/controllers/notifications/agentFirstTaskEmail.ts";
@@ -11,25 +11,8 @@ const templateFile = "src/lib/onboarding/emails/agentFirstTask.ts";
 const boardFile = "src/app/[...boardURL]/LandingPage.tsx";
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
-function load(file, stubs = {}) {
-  if (/src\/lib\/flags\/(?:keys|definitions)\.ts$/.test(file)) return require("./helpers/flag-files.cjs").load(file);
-  const javascript = ts.transpileModule(read(file), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
-  }).outputText;
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", javascript)(mod, mod.exports, (request) => {
-    if (Object.hasOwn(stubs, request)) return stubs[request];
-    const resolved = request.startsWith("@/")
-      ? `src/${request.slice(2)}`
-      : request.startsWith(".") ? path.join(path.dirname(file), request) : null;
-    if (resolved) return load(`${resolved}.ts`, stubs);
-    throw new Error(`Unstubbed external dependency: ${request}`);
-  });
-  return mod.exports;
-}
-
 function templates() {
-  return load(templateFile, {
+  return loadModule(templateFile, {
     "./commentPreview": { commentPreview: () => "" },
     "./mentionText": { mentionQuoteHtml: () => "" },
   });
@@ -99,7 +82,7 @@ function fixture(options = {}) {
       try { return await callback(tx); } finally { release(); }
     },
   };
-  const { scheduleAgentFirstTaskEmail } = load(emailFile, {
+  const { scheduleAgentFirstTaskEmail } = loadModule(emailFile, {
     "@vercel/functions": { waitUntil: (work) => {
       calls.scheduled.push(work);
       if (options.schedulerFailure) throw new Error("No request context");
@@ -284,7 +267,7 @@ function inviteEffect(overrides = {}) {
   const start = source.indexOf('const inviteRequested = searchParams?.get("invite") === "1"');
   const end = source.indexOf("const readyBoardRender =", start);
   assert.ok(start > 0 && end > start);
-  const code = ts.transpileModule(source.slice(start, end), { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
+  const code = source.slice(start, end);
   assert.doesNotMatch(code, /HTPR_7028_FIRST_TASK_EMAIL_FLAG/);
   const calls = [];
   const context = {
@@ -305,7 +288,7 @@ function inviteEffect(overrides = {}) {
     getNextRouterAwareHistoryState: (state) => state,
     ...overrides,
   };
-  vm.runInNewContext(code, context);
+  loadSource(code, {}, { globals: context });
   return JSON.parse(JSON.stringify(calls));
 }
 

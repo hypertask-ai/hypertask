@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { load } = require("./task-route-loader.cjs");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const { matches, hydrate } = require("./helpers/agent-board-scope.cjs");
 
 const createdAt = new Date("2026-10-27T10:00:00Z");
@@ -65,8 +65,8 @@ function harness({ rows = [agent()], ownerAccess = true, access = true, userId =
     "@/lib/aiModelOptions": { aiModelDefinitions: [], aiImageModelDefinitions: [] },
     "../search/document": { turbopufferFetchMentionTasks: async () => [] },
   };
-  const teamRoute = load("src/app/api/agents/route.ts", mocks);
-  const allRoute = load("src/app/api/agents/all/route.ts", mocks);
+  const teamRoute = loadModule("src/app/api/agents/route.ts", mocks);
+  const allRoute = loadModule("src/app/api/agents/all/route.ts", mocks);
   return {
     rows, calls, mocks,
     team: () => teamRoute.GET({ headers: new Headers(), url: `http://localhost/api/agents?teamId=${target.teamId}` }),
@@ -118,8 +118,8 @@ test("candidate expansion excludes guests, foreign owners, private identities, r
 
 test("existing mention and assignment entry points expose Mini Boss after explicit grant, not before", async () => {
   const h = harness();
-  const mention = load("src/utils/controllers/tasks/taskSearchByParam.ts", h.mocks).default;
-  const assignment = load("src/pages/api/members/getAllForAssignees.ts", h.mocks).default;
+  const mention = loadModule("src/utils/controllers/tasks/taskSearchByParam.ts", h.mocks).default;
+  const assignment = loadModule("src/pages/api/members/getAllForAssignees.ts", h.mocks).default;
   async function assignedAgents() {
     let status;
     let body;
@@ -139,7 +139,7 @@ test("existing mention and assignment entry points expose Mini Boss after explic
   assert.deepEqual((await assignedAgents()).map(row => row.id), ["mini-boss"]);
 });
 
-const { addExistingAgentGroups } = load("src/lib/agents/addExistingAgentGroups.ts", {});
+const { addExistingAgentGroups } = loadModule("src/lib/agents/addExistingAgentGroups.ts", {});
 for (const enabled of [false, true]) {
   test(`existing picker group permits cross-team identities only with flag ${enabled}`, () => {
     const rows = [agent()].map(row => ({ ...row, boards: [{ ...original, teamName: "Factory" }] }));
@@ -172,9 +172,6 @@ test("board list excludes a pending cross-team invitation", async () => {
 });
 
 function pickerHarness() {
-  const fs = require("node:fs");
-  const path = require("node:path");
-  const ts = require("typescript");
   let query;
   let groupArgs;
   const rows = [agent(), agent("foreign-bound", { credentialTeamId: "factory" })]
@@ -202,18 +199,7 @@ function pickerHarness() {
     "@/lib/state": { useRecoilValue: () => ({ id: 6 }) },
     "@/store": { currentUserAtom: {} },
   };
-  const filename = path.resolve(__dirname, "../src/components/Modals/Settings/AddExistingAgentPicker.tsx");
-  const compiled = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
-    fileName: filename,
-  }).outputText;
-  const loadedModule = { exports: {} };
-  new Function("require", "module", "exports", compiled)(specifier => {
-    if (Object.hasOwn(mocks, specifier)) return { __esModule: true, ...mocks[specifier] };
-    assert.equal(specifier, "react/jsx-runtime");
-    return require(specifier);
-  }, loadedModule, loadedModule.exports);
-  loadedModule.exports.default({ projectId: 4060, boardName: "Agents & Infra", boardTeamId: "hypertask", onClose() {} });
+  loadModule("src/components/Modals/Settings/AddExistingAgentPicker.tsx", mocks).default({ projectId: 4060, boardName: "Agents & Infra", boardTeamId: "hypertask", onClose() {} });
   return { query, groupArgs, rows };
 }
 
@@ -307,7 +293,7 @@ function detailHarness({ changes = {}, targetMembership = null, actingAgentId = 
       MAX_RUNTIME_QUEUE_ITEMS: 10,
     },
   };
-  const route = load("src/app/api/agents/[agentId]/route.ts", mocks);
+  const route = loadModule("src/app/api/agents/[agentId]/route.ts", mocks);
   return {
     projectQueries, flags,
     get: () => route.GET({ headers: new Headers(), url: "http://localhost/api/agents/mini-boss" }, {

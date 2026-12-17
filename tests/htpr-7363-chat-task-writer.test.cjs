@@ -3,8 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const ai = require("ai");
 const { z } = require("zod");
 const root = path.resolve(__dirname, "..");
@@ -19,28 +18,14 @@ const output = '<h1 id="ai-generated-task-title">Writer title</h1><p>Writer body
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 function moduleWithStubs(file, stubs) {
-  stubs = withStubs({ "@/lib/net/downloadWithoutBrotli": { downloadWithoutBrotli: undefined }, "@/app/api/ai/_lib/skillAccess": { AccountSkillAccessError: class extends Error {} }, "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope }, stubs);
-  const filename = path.join(root, file);
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loadedModule = { exports: {} };
-  vm.runInNewContext(code, {
-    module: loadedModule, exports: loadedModule.exports, Error, Date, AbortController,
-    console: { log() {}, info() {}, warn() {}, error() {} },
-    require: (id) => {
-      if (id in stubs) return stubs[id];
-      if (id === "@/lib/api/errorMessage") return moduleWithStubs("src/lib/api/errorMessage.ts", {});
-      if (id === "@/lib/planLimits") return { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false };
-      if (id === "@/lib/storage/verifyTaskAttachmentLinks") return { verifyTaskAttachmentLinks: async () => new Map() };
-      if (id === "@/lib/media/inlineAgentImages.server") return { inlineAgentImagesForUser: async (html) => html, hostInlineScreenshots: async (shots) => shots };
-      if (id === "@/lib/media/inlineAgentImages") return load(path.join(root, "src/lib/media/inlineAgentImages.ts"));
-      if (id === "@/lib/ai/prompts/registry") return load(path.join(root, "src/lib/ai/prompts/registry.ts"));
-      if (id.startsWith("@/") || id.startsWith("./")) throw new Error(`Unstubbed dependency ${id} in ${file}`);
-      return require(id);
-    },
-  }, { filename });
-  return loadedModule.exports;
+  return loadModule(file, withStubs({
+    "@/lib/net/downloadWithoutBrotli": { downloadWithoutBrotli: undefined },
+    "@/app/api/ai/_lib/skillAccess": { AccountSkillAccessError: class extends Error {} },
+    "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope,
+    "@/lib/planLimits": { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false },
+    "@/lib/storage/verifyTaskAttachmentLinks": { verifyTaskAttachmentLinks: async () => new Map() },
+    "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (html) => html, hostInlineScreenshots: async (shots) => shots },
+  }, stubs));
 }
 
 function harness(options = {}) {

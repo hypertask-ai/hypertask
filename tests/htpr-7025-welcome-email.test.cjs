@@ -2,30 +2,12 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
 const { NextRequest } = require("next/server");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 process.env.SESSION_SECRET = "welcome-email-test-only-signing-secret";
-
-function load(file, mocks = {}) {
-  if (/src\/lib\/flags\/(?:keys|definitions)\.ts$/.test(file)) return require("./helpers/flag-files.cjs").load(file);
-  const javascript = ts.transpileModule(read(file), {
-    compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-  }).outputText;
-  const module_ = { exports: {} };
-  const importModule = (name) => {
-    if (Object.hasOwn(mocks, name)) return { __esModule: true, ...mocks[name] };
-    if (!name.startsWith("@/") && !name.startsWith(".")) return require(name);
-    const target = name.startsWith("@/") ? `src/${name.slice(2)}` : path.join(path.dirname(file), name);
-    const resolved = [target, `${target}.ts`, `${target}.tsx`].find((candidate) => fs.existsSync(path.join(root, candidate)) && fs.statSync(path.join(root, candidate)).isFile());
-    assert.ok(resolved, `Missing test import ${name}`);
-    return load(resolved, mocks);
-  };
-  new Function("require", "module", "exports", javascript)(importModule, module_, module_.exports);
-  return module_.exports;
-}
 
 function harness() {
   const user = { id: 3001, uid: "email_test", email: "new@yopmail.com", joinedAt: new Date("2026-10-09T00:00:00Z"), emailVerified: true, UserSetting: { notification: true, notificationPreference: "all", isVerified: true } };
@@ -66,7 +48,7 @@ function harness() {
     "@/lib/flags": { FEATURE_FLAG_QA_USER_ID: 985, isFeatureEnabled: async (flag, id) => { flagReads.push([flag, id]); throw new Error("Feature flag service must not be called"); } },
     "@/lib/email/sendEmail": { sendEmail: async (options) => { sends.push(options); if (state.failSend) throw new Error("Provider unavailable"); return { id: "mail-1" }; } },
   };
-  const welcome = load("src/lib/onboarding/emails/welcome.ts", mocks);
+  const welcome = loadModule("src/lib/onboarding/emails/welcome.ts", mocks);
   async function send(opts) {
     const original = console.error;
     console.error = (...args) => errors.push(args);
@@ -107,7 +89,7 @@ test("successful welcome uses shared MCP command, board, unsubscribe, lease and 
   const h = harness();
   assert.equal(await h.send(), "sent");
   const mail = h.sends[0];
-  const { MCP_ADD_COMMAND } = load("src/lib/onboarding/installCommands.ts");
+  const { MCP_ADD_COMMAND } = loadModule("src/lib/onboarding/installCommands.ts");
   assert.equal(mail.subject, "Your board is ready. Connect Claude Code in 30 seconds.");
   for (const text of ["Your Hypertask board is live", MCP_ADD_COMMAND, "Claude Code: run this, then type /mcp to sign in.", "Settings > Connect > MCP", "Then ask your agent to pick up the top task on your board.", "Open my board: https://app.hypertask.ai/project?id=42", "Unsubscribe: https://app.hypertask.ai/api/notifications/unsubscribe?token="]) assert.ok(mail.text.includes(text), text);
   assert.ok(mail.html.includes(MCP_ADD_COMMAND));
@@ -145,7 +127,7 @@ test("welcome tracks only accepted delivery and does not await analytics", async
   let releaseAnalytics;
   const analytics = new Promise((resolve) => { releaseAnalytics = resolve; });
   h.mocks["@/lib/telemetry/activationAnalytics"].trackActivation = (...args) => { h.captures.push(args); return analytics; };
-  const sending = load("src/lib/onboarding/emails/welcome.ts", h.mocks).maybeSendWelcomeEmail(h.state.user.id);
+  const sending = loadModule("src/lib/onboarding/emails/welcome.ts", h.mocks).maybeSendWelcomeEmail(h.state.user.id);
   try {
     await started;
     assert.deepEqual(h.captures, [], "pending delivery must not emit");
@@ -245,7 +227,7 @@ test("board selection uses explicit, then earliest owned, then membership, then 
 });
 
 test("shared layout escapes script tags in either case and leaves text readable", () => {
-  const { renderOnboardingEmail } = load("src/lib/onboarding/emails/layout.ts");
+  const { renderOnboardingEmail } = loadModule("src/lib/onboarding/emails/layout.ts");
   for (const tag of ["script", "SCRIPT"]) {
     const raw = `<${tag}>"&'</${tag}>`;
     assert.ok(raw.toLowerCase().includes("<script"));
@@ -262,7 +244,7 @@ test("shared layout escapes script tags in either case and leaves text readable"
 });
 
 test("shared layout code block has light fallback and dark-mode contrast", () => {
-  const { renderOnboardingEmail } = load("src/lib/onboarding/emails/layout.ts");
+  const { renderOnboardingEmail } = loadModule("src/lib/onboarding/emails/layout.ts");
   const { html } = renderOnboardingEmail({ subject: "Test", heading: "Test", paragraphs: ["Run this"], code: "claude mcp add", cta: { label: "Open", url: "https://app.hypertask.ai" } });
   const token = (theme, name) => read(`src/styles/tailwindThemes/${theme}.css`).match(new RegExp(`${name}:\\s*(#[a-f0-9]+);`, "i"))[1];
   const lightSurface = token("porcelain", "--bg-comment-description"), lightText = token("porcelain", "--color-white-black");
@@ -274,7 +256,7 @@ test("shared layout code block has light fallback and dark-mode contrast", () =>
 });
 
 test("sendEmail uses HTTP idempotency header, not email body headers; existing calls unchanged", async () => {
-  const { sendEmail } = load("src/lib/email/sendEmail.ts");
+  const { sendEmail } = loadModule("src/lib/email/sendEmail.ts");
   const previous = global.fetch; const calls = [];
   global.fetch = async (_, options) => { calls.push(options); return Response.json({ id: "email" }); };
   try {
@@ -308,7 +290,7 @@ test("native hooks exclude bridge and refresh, and schedule after legacy cookies
   for (const endpoint of ["/callback/google", "/magic-link/verify", "/sign-in/email-otp", "/sign-in/email", "/sign-in/social", "/passkey/verify-authentication", "/bridge-legacy-session", "/bridge", "/get-session", "/demo-session"]) {
     const events = [];
     let userFound = true;
-    const pluginModule = load("src/lib/auth/legacyCookiePlugin.ts", {
+    const pluginModule = loadModule("src/lib/auth/legacyCookiePlugin.ts", {
       "@/lib/flags": { isFeatureEnabled: async () => true },
       "@/lib/constants/constants": { companySizeOptions: ["Just me"], companyRoleOptions: ["Founder"] },
       "@/utils/controllers/users/provisionFirstWorkspace": { provisionFirstWorkspace: async () => { await Promise.resolve(); events.push("provisioned"); } },
@@ -353,7 +335,7 @@ test("native hooks exclude bridge and refresh, and schedule after legacy cookies
 test("QA arming requires fixed QA identity, matching email, same origin and a new inbox without feature flags", async () => {
   const values = [], flagReads = [], userQueries = [];
   const state = { id: 985, email: "valentin@hypertask.ai", existingEmail: "Existing@MAIL.TM" };
-  const { POST } = load("src/app/api/onboarding/emails/qa-arm/route.ts", {
+  const { POST } = loadModule("src/app/api/onboarding/emails/qa-arm/route.ts", {
     "@/lib/auth/getSessionUser": { getSessionUser: async () => state.id ? { userId: state.id } : null },
     "@/lib/prisma": { default: { user: {
       findUnique: async () => ({ email: state.email }),
