@@ -20,15 +20,17 @@ export const POST = taskWriteRoute({
     if (sourceProjectId === projectId) {
       return NextResponse.json({ message: "Choose another board" }, { status: 400 });
     }
-    const source = await prisma.project.findFirst({
-      where: { id: sourceProjectId, ...taskWriteAccessWhere(session.userId, session.agentId, session.teamScope) },
-      select: { id: true },
-    });
+    const [source, section] = await Promise.all([
+      prisma.project.findFirst({
+        where: { id: sourceProjectId, ...taskWriteAccessWhere(session.userId, session.agentId, session.teamScope) },
+        select: { id: true },
+      }),
+      prisma.section.findFirst({
+        where: { id: sectionId, projectId, deleted: false, visibility: true, project: taskWriteAccessWhere(session.userId, session.agentId, session.teamScope) },
+        select: { id: true },
+      }),
+    ]);
     if (!source) return NextResponse.json({ message: "Source board unavailable. Check your access." }, { status: 404 });
-    const section = await prisma.section.findFirst({
-      where: { id: sectionId, projectId, deleted: false, visibility: true, project: taskWriteAccessWhere(session.userId, session.agentId, session.teamScope) },
-      select: { id: true },
-    });
     if (!section) return NextResponse.json({ message: "Destination column unavailable. Check your access and choose a visible column." }, { status: 404 });
     const selected = [...new Set(ids)];
     const tasks = await prisma.task.findMany({

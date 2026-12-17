@@ -24,25 +24,27 @@ const route = taskWriteRoute({
     const select = { project_view: { select: { id: true, projectId: true, default_view_id: true } } } as const;
     const notFound = () => viewWriteJson({ message: "View not found on this board" }, 404);
     try {
-      if (!await prisma.view.findFirst({ where, select })) return notFound();
+      if (!await prisma.view.findFirst({ relationLoadStrategy: "join", where, select })) return notFound();
       const switched = await prisma.$transaction(async tx => {
         await acquireBoardFilterWriteLock(tx, projectId);
-        const view = await tx.view.findFirst({ where, select });
+        const view = await tx.view.findFirst({ relationLoadStrategy: "join", where, select });
         if (!view) return false;
         const pv = view.project_view;
         const appliedViewId = pv.default_view_id === newViewId ? null : newViewId;
-        const state = await tx.user_Project_View.upsert({
-          create: { userId, project_view_id: pv.id, appliedViewId },
-          update: { appliedViewId },
-          where: { user_project: { userId, project_view_id: pv.id } },
-        });
         const currentDate = new Date();
-        await tx.view.update({ where, data: { lastUsedAt: currentDate } });
-        await tx.view_Last_Used.upsert({
-          create: { userId, viewId: newViewId, lastUsedAt: currentDate },
-          update: { lastUsedAt: currentDate },
-          where: { user_view_last_used: { userId, viewId: newViewId } },
-        });
+        const [state] = await Promise.all([
+          tx.user_Project_View.upsert({
+            create: { userId, project_view_id: pv.id, appliedViewId },
+            update: { appliedViewId },
+            where: { user_project: { userId, project_view_id: pv.id } },
+          }),
+          tx.view.update({ where, data: { lastUsedAt: currentDate } }),
+          tx.view_Last_Used.upsert({
+            create: { userId, viewId: newViewId, lastUsedAt: currentDate },
+            update: { lastUsedAt: currentDate },
+            where: { user_view_last_used: { userId, viewId: newViewId } },
+          }),
+        ]);
         if (state.unsavedViewId) {
           const draft = await tx.view.findFirst({ where: { id: state.unsavedViewId, userId, project_view_id: pv.id } });
           if (draft) await tx.view.delete({ where: { id: draft.id, userId, project_view_id: pv.id, project_view: { project: savedViewBoardAccessWhere(userId) } } });
