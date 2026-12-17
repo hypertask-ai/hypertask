@@ -38,6 +38,7 @@ function welcomeMarkup({ flagOn, pathname = "/project", guest = false }) {
     "./GuestBoardSpotlight": { GuestBoardSpotlight: () => null }, "@/utils/generateTime": { default: () => "now" },
     "./taskSummaryAction": { taskSummaryActionFor: () => null },
     "@/lib/flags/definitions/htpr-10417-sidebar-onboarding": flagModule,
+    "./GuestOnboardingSidebarGuide": { GuestOnboardingSidebarGuide: () => null },
     "./OnboardingSidebarGuide": { OnboardingSidebarGuide: ({ projectId, userId, fallback }) => React.createElement("section", { "data-guide": `${userId}:${projectId}` }, fallback) },
   });
   return renderToStaticMarkup(React.createElement(WelcomeScreen));

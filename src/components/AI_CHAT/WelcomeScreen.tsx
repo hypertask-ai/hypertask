@@ -17,6 +17,7 @@ import { useHydrated } from "@/hooks/General/useHydrated"
 import { HTPR_9031_CHIP_STARTERS_FLAG } from "@/lib/flags/definitions/htpr-9031-chip-starters"
 import { HTPR_10417_SIDEBAR_ONBOARDING_FLAG } from "@/lib/flags/definitions/htpr-10417-sidebar-onboarding"
 import { OnboardingSidebarGuide } from "./OnboardingSidebarGuide"
+import { GuestOnboardingSidebarGuide } from "./GuestOnboardingSidebarGuide"
 
 type TaskSessionSummary = {
   id: string;
@@ -366,8 +367,9 @@ export const WelcomeScreen = () => {
     );
   }
 
-  if (boardBuild)
-    return (
+  const guestGuide = sidebarOnboardingEnabled && isDemo && !isFullScreenChat
+  if (boardBuild) {
+    const boardBuildWelcome = (
       <div className="flex flex-grow text-white-black flex-col items-center justify-center h-full px-10 py-4">
         <div className="flex flex-col gap-2 w-full max-w-md">
           <p className="px-2 text-meta">What are you working on?</p>
@@ -384,9 +386,13 @@ export const WelcomeScreen = () => {
             </button>
           ))}
         </div>
-        <GuestBoardSpotlight onReveal={() => editor?.commands.focus("end")} />
+        {!guestGuide && <GuestBoardSpotlight onReveal={() => editor?.commands.focus("end")} />}
       </div>
-    )
+    );
+    return guestGuide
+      ? <GuestOnboardingSidebarGuide project={currentProject} onSend={(prompt) => handleSendMessage(prompt)} fallback={boardBuildWelcome} />
+      : boardBuildWelcome;
+  }
 
   const boardWelcome = (
     <div className={chipStartersEnabled ? "flex flex-grow text-white-black flex-col items-start justify-end h-full px-3 pb-2" : "flex flex-grow text-white-black flex-col items-center justify-center h-full px-10 py-4"}>
@@ -403,6 +409,9 @@ export const WelcomeScreen = () => {
       </div>
     </div>
   )
+
+  if (guestGuide)
+    return <GuestOnboardingSidebarGuide project={currentProject} onSend={(prompt) => handleSendMessage(prompt)} fallback={boardWelcome} />
 
   if (sidebarOnboardingEnabled && !isDemo && !isFullScreenChat && currentProject?.id && currentUser?.id)
     return (
