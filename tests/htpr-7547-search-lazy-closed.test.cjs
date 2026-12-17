@@ -1,11 +1,9 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
-const Module = require('node:module');
 const React = require('react');
 const { JSDOM } = require('jsdom');
-const ts = require('typescript');
+const { loadModule } = require('./helpers/loadModule.cjs');
 
 const root = path.resolve(__dirname, '..');
 
@@ -30,11 +28,10 @@ async function withSearch({ mobile = true, delayed = false, hydrate = false, app
   let pendingEnter;
   const showCommandsAtom = {};
   function realModule(relative, dependencies = {}) {
-    const filename = path.join(root, relative);
-    const mod = new Module(filename, module);
-    mod.require = (id) => Object.hasOwn(dependencies, id) ? dependencies[id] : require(id);
-    mod._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, filename);
-    return mod.exports;
+    return loadModule(relative, new Proxy(dependencies, {
+      has: () => true,
+      get: (target, key) => Reflect.has(target, key) ? Reflect.get(target, key) : require(key),
+    }));
   }
   const stubs = {
     '@/styles/search.module.scss': { links_modal: 'links_modal', list_container: 'list_container', links_list: 'links_list' },
@@ -79,31 +76,30 @@ async function withSearch({ mobile = true, delayed = false, hydrate = false, app
     '@/models/enums': { CommandMode: { Command: 0 } },
   });
   const filename = path.join(root, 'src/app/search/SearchComp.tsx');
-  const mod = new Module(filename, module);
-  mod.filename = filename;
-  mod.paths = module.paths;
-  mod.require = (id) => {
-    if (id === '@/components/commands') {
-      imports++;
-      const failImport = importFailures-- > 0;
-      const commands = { __esModule: true, default: ({ contextOptions, callbackHandler, focusProxy }) => {
-        renders++;
-        if (suspendPanel && !released) throw wait;
-        bufferedInput = focusProxy?.current?.value;
-        pendingEnter = focusProxy?.pendingEnter;
-        return React.createElement('button', { id: 'commands', onClick: () => callbackHandler(!contextOptions.searchOptions.includeArchived, 'ToggleArchivedSearchResults') }, `Archived: ${contextOptions.searchOptions.includeArchived}`);
-      } };
-      if (failImport && !delayed) throw new Error('Command import failed');
-      return delayed ? { __esModule: true, then: (resolve, reject) => wait.then(() => failImport ? reject(new Error('Command import failed')) : resolve(commands)) } : commands;
-    }
-    if (Object.hasOwn(stubs, id)) return stubs[id];
-    if (id === 'react' || id === 'react/jsx-runtime') return require(id);
-    throw new Error(`Unexpected SearchComp dependency: ${id}`);
-  };
+  const moduleStubs = new Proxy(stubs, {
+    has: () => true,
+    get: (target, id) => {
+      if (id === '@/components/commands') {
+        imports++;
+        const failImport = importFailures-- > 0;
+        const commands = { __esModule: true, default: ({ contextOptions, callbackHandler, focusProxy }) => {
+          renders++;
+          if (suspendPanel && !released) throw wait;
+          bufferedInput = focusProxy?.current?.value;
+          pendingEnter = focusProxy?.pendingEnter;
+          return React.createElement('button', { id: 'commands', onClick: () => callbackHandler(!contextOptions.searchOptions.includeArchived, 'ToggleArchivedSearchResults') }, `Archived: ${contextOptions.searchOptions.includeArchived}`);
+        } };
+        if (failImport && !delayed) throw new Error('Command import failed');
+        return delayed ? { __esModule: true, then: (resolve, reject) => wait.then(() => failImport ? reject(new Error('Command import failed')) : resolve(commands)) } : commands;
+      }
+      if (Reflect.has(target, id)) return Reflect.get(target, id);
+      if (id === 'react' || id === 'react/jsx-runtime') return require(id);
+      throw new Error(`Unexpected SearchComp dependency: ${String(id)}`);
+    },
+  });
   let reactRoot;
   try {
-    mod._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText, filename);
-    const SearchComp = mod.exports.default;
+    const SearchComp = loadModule(filename, moduleStubs).default;
     function Page() {
       useCommandCenterShortcut(shortcuts ? 2343 : null, apple, pathname, false, false, () => setCommandsState((prev) => ({ show: !prev.show, mode: 0 })));
       return React.createElement(React.Suspense, { fallback: React.createElement('div', { id: 'outer-fallback' }, 'Search hidden') },

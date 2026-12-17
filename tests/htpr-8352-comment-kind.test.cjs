@@ -1,20 +1,17 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const Module = require("node:module");
 
 const root = path.resolve(__dirname, "..");
 const routePath = path.join(root, "src/lib/mcp/operations/comments/operation.ts");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const {
   mcpVisibleAgentSelect,
   mapVisibleMcpAgent,
-  transpile,
 } = require(path.join(root, "tests/helpers/load-mcp-agents.cjs"));
 
 function loadRoute(comments, listQuery = null) {
-  const javascript = transpile(routePath);
-
   let commentFindManyQuery;
   const prisma = {
     comment: {
@@ -92,8 +89,6 @@ function loadRoute(comments, listQuery = null) {
     "@/lib/mcp/listQuery": require("./task-route-loader.cjs").load("src/lib/mcp/listQuery.ts", {}),
     "@/lib/mcp/readListQuery": { readListQuery: () => ({ listQuery }) },
   };
-  const loaded = new Module(routePath);
-  loaded.filename = routePath;
   stubs["./agentChatterRouting"] = require("./task-route-loader.cjs").load(
     "src/lib/mcp/operations/comments/agentChatterRouting.ts",
     {},
@@ -106,14 +101,11 @@ function loadRoute(comments, listQuery = null) {
   stubs["@/lib/agents/writingEnforcement"] = require("./helpers/stub-map.cjs").enforcementFor(
     stubs["@/lib/agents/writing"],
   );
-  loaded.require = (request) =>
-    request === "@/lib/mcp/routeWrapper"
-      ? require("./helpers/mcp-route-wrapper.cjs").loadRouteWrapper(stubs)
-      : stubs[request] ?? require(request);
+  stubs["@/lib/mcp/routeWrapper"] = require("./helpers/mcp-route-wrapper.cjs").loadRouteWrapper(stubs);
   stubs["@/lib/mcp/comments/visibleReactionAgents"] =
-    require("./helpers/visible-reaction-agents.cjs").loadVisibleReactionAgentsModule(loaded.require);
-  loaded._compile(javascript, routePath);
-  return { GET: loaded.exports.GET, getQuery: () => commentFindManyQuery };
+    require("./helpers/visible-reaction-agents.cjs").loadVisibleReactionAgentsModule((request) => stubs[request] ?? require(request));
+  const route = loadModule(routePath, stubs);
+  return { GET: route.GET, getQuery: () => commentFindManyQuery };
 }
 
 const createdAt = new Date("2026-11-03T07:00:00.000Z");

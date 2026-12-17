@@ -2,6 +2,11 @@ import type { TestContext } from "node:test";
 
 type Stubs = Record<string, unknown>;
 
+type LoadOptions = {
+  cache?: Map<string, unknown>;
+  globals?: Record<string, unknown>;
+};
+
 type Element = {
   type: unknown;
   props?: Record<string, unknown> & { children?: unknown };
@@ -11,7 +16,7 @@ export function loadModule(
   file: "src/lib/analytics/fathom.ts",
   stubs?: Stubs,
 ): typeof import("../../src/lib/analytics/fathom");
-export function loadModule<T = unknown>(file: string, stubs?: Stubs): T;
+export function loadModule<T = unknown>(file: string, stubs?: Stubs, options?: LoadOptions): T;
 export function stubModule(
   context: Pick<TestContext, "after">,
   specifier: string,

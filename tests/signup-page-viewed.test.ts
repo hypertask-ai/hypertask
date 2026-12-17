@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import fs from "node:fs";
-import path from "node:path";
-import vm from "node:vm";
 import { randomUUID } from "node:crypto";
-import ts from "typescript";
+import { loadModule } from "./helpers/loadModule.cjs";
 
 function harness() {
   const cache = new Map<string, any>();
@@ -80,31 +77,30 @@ function harness() {
     "@/lib/appShellBootstrap/client": { buildEarlyAppShellBootstrapScript: () => "" },
     "@/components/analytics/StoreUTM": { default: "UTMCookieHandler" },
     "@/app/login/LoginComponent": { default: "LoginComponent" },
+    "./LoginComponent": { default: "LoginComponent" },
+    "@/styles/globals.scss": {},
+    "@/styles/tailwindThemes/rounded.css": {},
+    "@/styles/tailwindThemes/graphite-2.css": {},
+    "../../tokens.css": {},
   };
+  const moduleCache = new Map();
   function load(file: string): any {
-    const absolute = path.resolve(file);
-    if (cache.has(absolute)) return cache.get(absolute);
-    const loaded = { exports: {} };
-    cache.set(absolute, loaded.exports);
-    const compiled = ts.transpileModule(fs.readFileSync(absolute, "utf8"), {
-      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
-    }).outputText;
-    const requireMock = (name: string) => {
-      if (name.endsWith(".css") || name.endsWith(".scss")) return {};
-      if (name.startsWith(".")) name = "@/" + path.relative(path.resolve("src"), path.resolve(path.dirname(absolute), name)).replace(/\.[jt]sx?$/, "");
-      if (name in mocks) return { __esModule: true, ...mocks[name] };
-      if (name.startsWith("@/")) {
-        const target = "src/" + name.slice(2);
-        return load(fs.existsSync(target + ".ts") ? target + ".ts" : target + ".tsx");
-      }
-      throw Error(`Unmocked dependency: ${name}`);
-    };
-    vm.runInNewContext(`(function(require,module,exports){${compiled}\n})`, {
-      window, document: { title: "Login" }, performance, crypto: { randomUUID }, console,
-      process: { env: { NODE_ENV: "test", NEXT_PUBLIC_POSTHOG_KEY: "mock-local-only" } },
-      setTimeout: (callback: () => any) => { initialize = callback; return 1; }, clearTimeout: () => {},
-    })(requireMock, loaded, loaded.exports);
-    return loaded.exports;
+    if (cache.has(file)) return cache.get(file);
+    const loaded = loadModule(file, mocks, {
+      cache: moduleCache,
+      globals: {
+        window,
+        document: { title: "Login" },
+        performance,
+        crypto: { randomUUID },
+        console,
+        process: { env: { NODE_ENV: "test", NEXT_PUBLIC_POSTHOG_KEY: "mock-local-only" } },
+        setTimeout: (callback: () => any) => { initialize = callback; return 1; },
+        clearTimeout: () => {},
+      },
+    });
+    cache.set(file, loaded);
+    return loaded;
   }
   let previousComponent: any;
   function render(Component: any, props: any, remount = false) {
