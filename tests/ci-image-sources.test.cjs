@@ -9,9 +9,9 @@ const reference = ({ image, tag, digest }) => `ghcr.io/hypertask-ai/ci-${image}:
 const ecr = ["public", "ecr", "aws"].join(".");
 const hub = ["docker", "io"].join(".");
 const quay = ["quay", "io/soketi/soketi"].join(".");
-const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const forbidden = new RegExp(
-  `(?:${escape(ecr)}|${escape(hub)}|${escape(quay)})[^\\s"'\x60<>]*|(?<![a-z0-9_/-])(?:postgres|redis|node|soketi):(?:[0-9][a-z0-9_.-]*|latest)\\b`,
+  `(?:${escapeRegExp(ecr)}|${escapeRegExp(hub)}|${escapeRegExp(quay)})[^\\s"'\x60<>]*|(?<![a-z0-9_/-])(?:postgres|redis|node|soketi):(?:[0-9][a-z0-9_.-]*|latest)\\b`,
   "gi",
 );
 
