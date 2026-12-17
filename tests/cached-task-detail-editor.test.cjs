@@ -7,23 +7,28 @@ const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const ts = require("typescript");
 const { createJiti } = require("jiti");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") } });
 const refresh = jiti(path.join(root, "src/lib/realtime/taskDetailRefresh.ts"));
 const flags = jiti(path.join(root, "src/lib/flags/keys.ts"));
 const task = { id: 42, projectId: 6859, uniqueIndex: 43, title: "Cached", description_: { content: "Cached body" } };
 
-function compile(source, mocks) {
-  const exports = {};
-  const js = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-  new Function("require", "exports", js)((name) => {
-    if (name === "@/lib/taskDetailReads" && !(name in mocks)) return require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true })(path.join(root, "src/lib/taskDetailReads.ts"));
-    if (name === "@/hooks/useFlag" && name in mocks) return { ...mocks[name], useFlagReady: () => true, useFlag: key => key === "htpr-7009-dedupe-task-detail-reads" ? false : mocks[name].useFlag(key) };
-    if (name === "@/lib/flags/keys") return { ...mocks[name], HTPR_7009_DEDUPE_TASK_DETAIL_READS_FLAG: "htpr-7009-dedupe-task-detail-reads" };
-    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-    return mocks[name];
-  }, exports);
-  return exports;
+const taskDetailReads = loadModule("src/lib/taskDetailReads.ts");
+function compile(mocks) {
+  return loadModule("src/components/Modals/SwipeUnread/EmbeddedTaskDetail.tsx", {
+    ...mocks,
+    "@/lib/taskDetailReads": mocks["@/lib/taskDetailReads"] ?? taskDetailReads,
+    "@/hooks/useFlag": {
+      ...mocks["@/hooks/useFlag"],
+      useFlagReady: () => true,
+      useFlag: key => key === "htpr-7009-dedupe-task-detail-reads" ? false : mocks["@/hooks/useFlag"].useFlag(key),
+    },
+    "@/lib/flags/keys": {
+      ...mocks["@/lib/flags/keys"],
+      HTPR_7009_DEDUPE_TASK_DETAIL_READS_FLAG: "htpr-7009-dedupe-task-detail-reads",
+    },
+  });
 }
 
 const source = ts.createSourceFile("hook.ts", fs.readFileSync(path.join(root, "src/hooks/Task Detail/CommentAndDescriptionHooks/useCommentAndDescriptions.ts"), "utf8"), ts.ScriptTarget.Latest, true);
@@ -35,7 +40,7 @@ const relevant = statements.filter((node) => {
     (text.startsWith("useEffect(") && /\}, \[(currentTask|_parsedTask)\?\.description_/.test(text));
 });
 assert.equal(relevant.length, 5, "the initializer, preservation guard and all three sync effects must be exercised");
-const syncJs = ts.transpileModule(`
+const syncExports = loadSource(`
   export function useSync(context) {
     const { currentTask, _parsedTask, setDescription, hasDraft, hasDraftInit, editMode, uploadingDescription } = context;
     const { useState, useEffect } = React;
@@ -43,9 +48,7 @@ const syncJs = ts.transpileModule(`
     ${relevant.map((node) => node.getText(source)).join("\n")}
     return { descriptionAttachments, setDescriptionAttachments };
   }
-`, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-const syncExports = {};
-new Function("exports", "React", "refresh", syncJs)(syncExports, React, refresh);
+`, {}, { globals: { React, refresh } });
 
 async function mount(t) {
   const dom = new JSDOM("<div id='root'></div>", { url: "https://app.hypertask.ai/detail/project-6859/43" });
@@ -134,7 +137,7 @@ test("cached refresh keeps parsedTask stable while updating metadata and preserv
     "@/utils/api/Task Detail": { fetchCommentsHelper: () => assert.fail("comments must not block cached rendering") },
     "@/app/detail/[...slug]/TaskDetailComp": { __esModule: true, default: () => null },
   };
-  const Detail = compile(fs.readFileSync(path.join(root, "src/components/Modals/SwipeUnread/EmbeddedTaskDetail.tsx"), "utf8"), mocks).default;
+  const Detail = compile(mocks).default;
   const element = () => React.createElement(Detail, { taskId: 42, projectId: 6859, uniqueIndex: 43, initialTask: task, embedded: false });
   await render(element());
   for (const [index, protectedState] of protectedStates.entries()) {
@@ -169,7 +172,7 @@ test("cached refresh failures retry in place during edits, drafts, uploads and i
   let retries = 0;
   const refetch = async () => { retries += 1; };
   const Provider = ({ children }) => React.createElement(Context.Provider, { value: editor }, children);
-  const Detail = compile(fs.readFileSync(path.join(root, "src/components/Modals/SwipeUnread/EmbeddedTaskDetail.tsx"), "utf8"), {
+  const Detail = compile({
     react: React,
     "react/jsx-runtime": require("react/jsx-runtime"),
     "@tanstack/react-query": { useQueryClient: () => ({}), useQuery: ({ queryKey }) => queryKey[0] === "cached-task-detail" ? { data: task, error, refetch } : {} },
@@ -235,7 +238,7 @@ test("cached detail bounds refresh retries, resets on success and preserves acce
   let editor = {};
   let retries = 0;
   const refetch = async () => { retries++; };
-  const Detail = compile(fs.readFileSync(path.join(root, "src/components/Modals/SwipeUnread/EmbeddedTaskDetail.tsx"), "utf8"), {
+  const Detail = compile({
     react: React,
     "react/jsx-runtime": require("react/jsx-runtime"),
     "@tanstack/react-query": { useQueryClient: () => ({}), useQuery: ({ queryKey }) => queryKey[0] === "cached-task-detail" ? { data: task, error, refetch } : {} },
