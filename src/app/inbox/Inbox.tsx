@@ -63,7 +63,6 @@ import {
 import { ArchiveNotificationIcon } from "@/lib/IconsLocal";
 import { InboxSelectedCount } from "@/app/inbox/InboxSelectedCount";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG } from "@/lib/flags/keys";
 import { inboxConfig } from "@/lib/configs/inbox.config";
 import { useInboxZeroStyling } from "@/hooks/Inbox/useInboxZeroStyling";
 import { useGetUserDrafts } from "@/hooks/General/useGetUserDrafts";
@@ -74,6 +73,7 @@ import { useWarmProjectsAllQuery } from "@/hooks/Homepage/useGetBoards";
 import SplitTitle from "@/components/notifications/inboxSplit/SplitTitle";
 import { DEFAULT_INBOX_ZERO_RULES, type InboxZeroRules } from "@/lib/inboxZero";
 import { HTPR_8046_ARCHIVE_SAFE_FLAG } from "@/lib/flags/definitions/htpr-8046-archive-safe";
+import { HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG, HTPR_9943_DEFER_INBOX_SPLIT_AND_DEDUP_FLAG } from "@/lib/flags/keys";
 import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/AppShellRail";
 import { useMobileView } from "@/lib/contexts/mobileContext";
 import InboxNotifyNudge from "@/components/notifications/InboxNotifyNudge";
@@ -101,6 +101,7 @@ const Inbox = ({
   originProject: string;
 }) => {
   const archiveSafeEnabled = useFlag(HTPR_8046_ARCHIVE_SAFE_FLAG);
+  const deferInboxSplit = useFlag(HTPR_9943_DEFER_INBOX_SPLIT_AND_DEDUP_FLAG);
   const deferStartupExtras = useFlag(HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG);
   const [archiveSafeRules, setArchiveSafeRules] = useState<InboxZeroRules | null>(null);
   const bulkBlockedInbox = true;
@@ -159,7 +160,9 @@ const Inbox = ({
     }
   }, [showCommands.show, HypertasksCommands]);
   useEffect(() => {
-    void loadInboxSplit().catch(() => {});
+    if (!deferInboxSplit) void loadInboxSplit().catch(() => {});
+  }, [deferInboxSplit]);
+  useEffect(() => {
     document.addEventListener("pointerdown", warmCommands, { capture: true, passive: true });
     document.addEventListener("touchstart", warmCommands, { capture: true, passive: true });
     document.addEventListener("keydown", warmCommands, true);

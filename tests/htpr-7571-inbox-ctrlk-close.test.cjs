@@ -38,6 +38,7 @@ function inboxCommandHost() {
     export default function InboxCommands({ isApple }) {
       const notificationsQuery = { isFetched: false };
       const loadInboxSplit = () => Promise.resolve();
+      const deferInboxSplit = false;
       const htcCallbackHandler = () => {};
       ${source.slice(start, end)}
       return <>${proxy.getText(tree)}${boundary.getText(tree)}</>;
