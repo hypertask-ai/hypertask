@@ -166,7 +166,7 @@ const assigneesAssign = async (
 
     const matchingAssignees = await prisma.assignees.findMany({
       where: assigneeWhere,
-      include: assigneeInclude,
+      include: assigneeInclude, relationLoadStrategy: "join",
     });
     const assign = matchingAssignees[0] ?? null;
 
@@ -204,7 +204,7 @@ const assigneesAssign = async (
       willNotify
         ? prisma.subscribedDevices.findMany({
             where: { userId: assigneeUserId },
-            include: { user: true },
+            include: { user: true }, relationLoadStrategy: "join",
           })
         : Promise.resolve([]),
     ]);
@@ -326,6 +326,16 @@ const assigneesAssign = async (
       }
     }
 
+    if (assignmentOutcome === "stale-task") {
+      return {
+        status: 409,
+        json: {
+          message: "Task changed before the assignment could be applied.",
+          assignStatus: "Conflict" as const,
+          assignmentOutcome,
+        },
+      };
+    }
     const assignees = await prisma.assignees.findMany({
       where: {
         taskId: taskId,
@@ -337,18 +347,8 @@ const assigneesAssign = async (
       include: {
         user: true,
         agent: { select: publicAgentSelect },
-      },
+      }, relationLoadStrategy: "join",
     });
-    if (assignmentOutcome === "stale-task") {
-      return {
-        status: 409,
-        json: {
-          message: "Task changed before the assignment could be applied.",
-          assignStatus: "Conflict" as const,
-          assignmentOutcome,
-        },
-      };
-    }
 
     return {
       status: 200,
@@ -478,7 +478,7 @@ const createAssignee = async ({
         agentAssigner: {
           select: assigneeAgentSelect,
         },
-      },
+      }, relationLoadStrategy: "join",
     });
     const follower = await tx.follower.findFirst({
       where: { userId, taskId },
@@ -734,7 +734,7 @@ export const removeMatchingAssignees = async ({
         agentAssigner: {
           select: assigneeAgentSelect,
         },
-      },
+      }, relationLoadStrategy: "join",
     });
     if (liveAssigns.length === 0) {
       return {
@@ -816,7 +816,7 @@ export const removeMatchingAssignees = async ({
     try {
       const activityCommentId = await finishRemovingAssignee({
         afterAppDomain,
-        devices: agentIds ? await prisma.subscribedDevices.findMany({ where: { userId: assign.userId }, include: { user: true } }) : devices,
+        devices: agentIds ? await prisma.subscribedDevices.findMany({ where: { userId: assign.userId }, include: { user: true }, relationLoadStrategy: "join" }) : devices,
         taskId,
         userId: userIdSchema.parse(assign.userId),
         task,
@@ -1116,7 +1116,7 @@ export const clearHumanAssignees = async (
                   agentAssigner: {
                     select: { id: true, userId: true, photoURL: true, displayName: true },
                   },
-                },
+                }, relationLoadStrategy: "join",
               });
               if (current.length > 0 && !agentAssignerId) {
                 await cancelAgentMutationLeaseForHumanOverride(
@@ -1173,7 +1173,7 @@ export const clearHumanAssignees = async (
                 include: {
                   user: true,
                   agent: { select: publicAgentSelect },
-                },
+                }, relationLoadStrategy: "join",
               });
               return { removed: current, remaining, boardWebhookDeliveryIds };
             },
@@ -1204,7 +1204,7 @@ export const clearHumanAssignees = async (
       try {
         const devices = await prisma.subscribedDevices.findMany({
           where: { userId: assign.userId },
-          include: { user: true },
+          include: { user: true }, relationLoadStrategy: "join",
         });
         await finishRemovingAssignee({
           afterAppDomain,
