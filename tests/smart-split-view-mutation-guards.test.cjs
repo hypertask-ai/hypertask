@@ -1,9 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-
-const root = path.resolve(__dirname, "..");
-let loadId = 0;
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 class ManagedSmartSplitMutationError extends Error {
   constructor() {
@@ -12,38 +9,16 @@ class ManagedSmartSplitMutationError extends Error {
   }
 }
 
-const stubModule = (relativePath, exports) => {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-};
-
-const load = (relativePath, stubs) => {
-  delete require.cache[path.join(root, relativePath)];
-  for (const filename of Object.keys(require.cache)) {
-    if (filename.startsWith(path.join(root, "src/lib/api/"))) {
-      delete require.cache[filename];
-    }
-  }
-  for (const [stubPath, exports] of Object.entries(stubs)) {
-    delete require.cache[path.join(root, stubPath)];
-    stubModule(stubPath, exports);
-  }
-
-  const jiti = require("jiti")(
-    path.join(root, `tests/smart-split-view-mutation-${++loadId}.cjs`),
-    {
-      interopDefault: true,
-      alias: { "@": path.join(root, "src") },
-      cache: false,
-    },
+const load = (relativePath, stubs) =>
+  loadModule(
+    relativePath,
+    Object.fromEntries(
+      Object.entries(stubs).map(([stubPath, exports]) => [
+        `@/${stubPath.slice(4).replace(/\.ts$/, "")}`,
+        exports,
+      ]),
+    ),
   );
-  return jiti(path.join(root, relativePath));
-};
 
 const response = () => {
   const result = { statusCode: null, body: null };

@@ -1,38 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-
-const root = path.resolve(__dirname, "..");
-let jitiEntryId = 0;
-
-function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
-}
-
-function resetModules(relativePaths) {
-  for (const relativePath of relativePaths) {
-    delete require.cache[path.join(root, relativePath)];
-  }
-}
-
-function loadTs(relativePath) {
-  const jiti = require("jiti")(
-    path.join(root, `tests/jiti-inbox-undo-${++jitiEntryId}.cjs`),
-    {
-      interopDefault: true,
-      alias: { "@": path.join(root, "src") },
-      cache: false,
-    },
-  );
-  const loaded = jiti(path.join(root, relativePath));
-  return typeof loaded === "function" ? loaded : loaded.default ?? loaded;
-}
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function makeRes() {
   const res = {
@@ -79,23 +47,14 @@ function makeNotificationStub(row) {
 async function loadMarkAsDone({ row }) {
   const stub = makeNotificationStub(row);
   const broadcasts = [];
-  resetModules([
-    "src/pages/api/notifications/markAsDone.ts",
-    "src/lib/api/notification-writes/mark-done.ts",
-    "src/lib/auth/getSessionUser.ts",
-    "src/lib/api/task-writes/route.ts",
-    "src/lib/realtime/server.ts",
-    "src/lib/prisma.ts",
-  ]);
-  stubModule("src/lib/auth/getSessionUser.ts", {
-    getSessionUser: async () => ({ userId: 6 }),
-  });
-  stubModule("src/lib/realtime/server.ts", {
-    broadcastInboxChange: async (...args) => broadcasts.push(args),
-    socketIdFromHeader: () => null,
-  });
-  stubModule("src/lib/prisma.ts", { default: { notification: stub.notification } });
-  const handler = loadTs("src/pages/api/notifications/markAsDone.ts");
+  const handler = loadModule("src/pages/api/notifications/markAsDone.ts", {
+    "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 6 }) },
+    "@/lib/realtime/server": {
+      broadcastInboxChange: async (...args) => broadcasts.push(args),
+      socketIdFromHeader: () => null,
+    },
+    "@/lib/prisma": { default: { notification: stub.notification } },
+  }).default;
   return { handler, calls: stub.calls, broadcasts };
 }
 
@@ -116,23 +75,14 @@ async function loadArchiveBulk() {
       return fn(prisma);
     },
   };
-  resetModules([
-    "src/pages/api/notifications/(un)archiveBulk.ts",
-    "src/lib/api/notification-writes/archive-bulk.ts",
-    "src/lib/auth/getSessionUser.ts",
-    "src/lib/api/task-writes/route.ts",
-    "src/lib/realtime/server.ts",
-    "src/lib/prisma.ts",
-  ]);
-  stubModule("src/lib/auth/getSessionUser.ts", {
-    getSessionUser: async () => ({ userId: 6 }),
-  });
-  stubModule("src/lib/realtime/server.ts", {
-    broadcastInboxChange: async () => undefined,
-    socketIdFromHeader: () => null,
-  });
-  stubModule("src/lib/prisma.ts", { default: prisma });
-  const handler = loadTs("src/pages/api/notifications/(un)archiveBulk.ts");
+  const handler = loadModule("src/pages/api/notifications/(un)archiveBulk.ts", {
+    "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 6 }) },
+    "@/lib/realtime/server": {
+      broadcastInboxChange: async () => undefined,
+      socketIdFromHeader: () => null,
+    },
+    "@/lib/prisma": { default: prisma },
+  }).default;
   return { handler, calls };
 }
 

@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const { createJiti } = require("jiti");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 let sent = [];
@@ -17,8 +18,7 @@ let viewUserIds;
 const board = { id: 42, title: "R&D #1 + Q? 日本語 %26", name: "project-42", owner: { email: "owner@example.test" } };
 
 function stub(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubModule({ after() {} }, relativePath, exports);
 }
 
 stub("src/lib/flags.ts", {
@@ -63,14 +63,12 @@ stub("src/utils/controllers/invite/getInvite.ts", { default: (...args) => invite
 stub("src/utils/controllers/members/invite.ts", { default: async (...args) => { redeemed = args; return { status: 200 }; } });
 stub("src/app/invite/InviteComp.tsx", { default: () => null });
 stub("src/lib/auth/serverUser.ts", { getServerCookieUser: async () => serverUser });
-const headersPath = require.resolve("next/headers");
-require.cache[headersPath] = { id: headersPath, filename: headersPath, loaded: true, exports: {
+stubModule({ after() {} }, "next/headers", {
   cookies: async () => ({ get: () => undefined }),
-} };
-const navigationPath = require.resolve("next/navigation");
-require.cache[navigationPath] = { id: navigationPath, filename: navigationPath, loaded: true, exports: {
+});
+stubModule({ after() {} }, "next/navigation", {
   redirect: (url) => { throw Object.assign(new Error(url), { digest: "NEXT_REDIRECT" }); },
-} };
+});
 
 const jiti = createJiti(__filename, { interopDefault: true, jsx: { runtime: "automatic" }, alias: { "@": path.join(root, "src") } });
 const { generateInviteLink, addMemberController } = jiti(path.join(root, "src/pages/api/invite/createInviteLink.ts"));
