@@ -6,6 +6,7 @@ import {
 } from "@/lib/mcp/tasks/agentMutationFence";
 import { Prisma } from "@prisma/client";
 import { HTPR_10124_ATOMIC_TASK_CLEANUP_FLAG, isFeatureEnabled } from "@/lib/flags";
+import { HTPR_10382_CYCLE_DELETE_GUARD_FLAG } from "@/lib/flags/definitions/htpr-10382-cycle-delete-guard";
 import { broadcastInboxForTask } from "@/utils/controllers/notifications/broadcastInboxForTask";
 import {
   deleteManyCommentsInTurbopuffer,
@@ -303,7 +304,12 @@ async function deleteClaimedTaskTreeAtomically(
   return "success";
 }
 
-const invokeTaskDelete = async (taskId: number, claim: HardDeleteClaim) => {
+const invokeTaskDelete = async (taskId: number, claim: HardDeleteClaim, visited = new Set<number>()) => {
+  const cycleDeleteGuard = await isFeatureEnabled(HTPR_10382_CYCLE_DELETE_GUARD_FLAG, claim.ownerUserId);
+  if (cycleDeleteGuard) {
+    if (visited.has(taskId)) return "success";
+    visited.add(taskId);
+  }
   const independentDeletes = [
     deleteReactions,
     deleteAttachments,
@@ -330,7 +336,7 @@ const invokeTaskDelete = async (taskId: number, claim: HardDeleteClaim) => {
   const results = await Promise.all(independentDeletes.map((fn) => fn(taskId)));
   if (results.includes("error")) return "error";
 
-  if ((await deleteSubTasks(taskId, claim)) === "error") return "error";
+  if ((await deleteSubTasks(taskId, claim, cycleDeleteGuard ? visited : undefined)) === "error") return "error";
   if ((await deleteTASK(taskId, claim)) === "error") return "error";
 
   return "success";
@@ -712,7 +718,7 @@ const deleteNotifications = async (taskId: number) => {
   }
 };
 
-const deleteSubTasks = async (taskId: number, claim: HardDeleteClaim) => {
+export const deleteSubTasks = async (taskId: number, claim: HardDeleteClaim, visited = new Set<number>()) => {
   console.log("------------ deleting Subtasks ==");
   try {
     const task = await prisma.task.findUnique({
@@ -729,7 +735,8 @@ const deleteSubTasks = async (taskId: number, claim: HardDeleteClaim) => {
     if (task?.subTasks && task.subTasks.length > 0) {
       for (const subTask of task.subTasks) {
         if (!claim.taskIds.includes(subTask.id)) return "error";
-        if ((await invokeTaskDelete(subTask.id, claim)) === "error")
+        if (visited.has(subTask.id)) continue;
+        if ((await invokeTaskDelete(subTask.id, claim, visited)) === "error")
           return "error";
       }
     }

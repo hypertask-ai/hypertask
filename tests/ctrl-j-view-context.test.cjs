@@ -6,6 +6,7 @@ const { JSDOM } = require("jsdom");
 const ts = require("typescript");
 const { load } = require("./helpers/create-view-context.cjs");
 const { loadSharedRoute } = require("./helpers/groupb-route.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const root = path.resolve(__dirname, "..");
 const emptyFilters = { addedFilters: [], matchFilters: "ALL" };
@@ -212,7 +213,10 @@ test("existing create validation rejects foreign labels, users and agents before
     const created = load("src/lib/api/task-writes/create-global.ts", {
       "@/lib/storage/verifyTaskAttachmentLinks": { verifyTaskAttachmentLinks: async () => new Map() },
       "@/lib/planLimits": { isPlanLimitsEnabled: async () => false, isPlanLimitReachedError: () => false },
-      "@/utils/controllers/tasks/parentTaskAccess": load("src/utils/controllers/tasks/parentTaskAccess.ts", {}),
+      "@/utils/controllers/tasks/parentTaskAccess": load("src/utils/controllers/tasks/parentTaskAccess.ts", {
+        "@/lib/flags": { FEATURE_FLAG_OWNER_USER_ID: 6, ...stubFlags({ "htpr-10382-cycle-delete-guard": true }) },
+        "@/lib/flags/definitions/htpr-10382-cycle-delete-guard": { HTPR_10382_CYCLE_DELETE_GUARD_FLAG: "htpr-10382-cycle-delete-guard" },
+      }),
       "./route": sharedRoute,
       "./create-global-effects": {
         isAgentAssignee: person => typeof person.id === "string", getActiveAgentOwnerId: async () => 42,

@@ -111,6 +111,7 @@ function moveHarness(targetBoard) {
     reminder: { deleteMany: async () => undefined },
     assignees: { findMany: async () => [], deleteMany: async () => undefined },
     member_Team: { findFirst: async () => null },
+    member: { findMany: async () => [] },
     follower: { findMany: async () => [], deleteMany: async () => undefined },
     taskLabel: { findMany: async () => [] },
   };
