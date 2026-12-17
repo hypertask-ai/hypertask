@@ -106,6 +106,7 @@ const getArchivedInboxMeta = async (
         AND n.status = 'Archive'::"Status"
         AND n."agentId" IS NULL
         AND n."taskId" IS NOT NULL
+        AND t.status <> 'Deleted'::"Status"
         ${boardScopeStatusSql(boardScope)}
         AND (
           p."ownerId" = ${userId}
@@ -222,6 +223,7 @@ const getRoute = taskWriteRoute({
             AND n.status = 'Archive'::"Status"
             AND n."agentId" IS NULL
             AND n."taskId" IS NOT NULL
+            AND t.status <> 'Deleted'::"Status"
             ${boardScopeStatusSql(boardScope)}
             AND (
               p."ownerId" = ${userId}

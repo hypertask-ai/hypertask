@@ -180,6 +180,24 @@ test("meta mode uses one grouped SQL query and sorts by count then name", async 
   });
 });
 
+test("raw archived list and meta queries exclude trashed tasks", async () => {
+  for (const query of [{}, { mode: "meta" }]) {
+    const rawQueries = [];
+    const prisma = {
+      $queryRaw: async (sql) => {
+        rawQueries.push(sql);
+        return [];
+      },
+      notification: { findMany: async () => [] },
+    };
+    const result = await call(routeFor(prisma), query);
+
+    assert.equal(result.status, 200);
+    assert.equal(rawQueries.length, 1);
+    assert.ok(sqlText(rawQueries[0]).includes(`t.status <> 'Deleted'::"Status"`));
+  }
+});
+
 test("meta mode without raw queries keeps grouped fallback and joins task boards", async () => {
   const groupByCalls = [];
   const taskCalls = [];
