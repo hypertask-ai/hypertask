@@ -222,6 +222,7 @@ const ShellViewControls = ({ project }: { project: IProject }) => {
       {lightningDoorEnabled ? (
         <CommandDoorButton
           variant="bar"
+          ariaLabel="Board menu"
           className="text-text-light-gray hover:text-white-black"
           tooltipLeft={-88}
           tooltipBottom={-34}
