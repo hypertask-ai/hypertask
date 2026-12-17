@@ -4,19 +4,14 @@ const crypto = require('node:crypto')
 const path = require('node:path')
 const jwt = require('jsonwebtoken')
 const { NextRequest } = require('next/server')
+const { stubModule: stubCached } = require('./helpers/loadModule.cjs')
 
 const root = path.resolve(__dirname, '..')
 process.env.JWT_SECRET = 'oauth-agent-route-test-secret-32-characters'
 process.env.JWT_ISSUER = 'hypertask'
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath)
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  }
+  stubCached({ after() {} }, relativePath, exports)
 }
 
 const agentId = 'a9ced00e-1c88-4c9d-a5a4-497b5c494759'

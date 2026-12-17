@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { createJiti } = require("jiti");
+const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
 
 process.env.NEXT_PUBLIC_BASEURL = "https://app.hypertask.ai";
 
@@ -16,13 +17,7 @@ const { buildAgentChatBrief } = jiti(
 
 let routeEntry = 0;
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  stubCached({ after() {} }, relativePath, exports);
 }
 
 function loadMessageRoute({
@@ -107,7 +102,7 @@ function loadMessageRoute({
     root,
     "src/app/api/agent-chat/[sessionId]/messages/route.ts",
   );
-  delete require.cache[routePath];
+  reloadModule(routePath);
   const routeJiti = createJiti(
     path.join(root, `tests/agent-chat-brief-route-${++routeEntry}.cjs`),
     {

@@ -2,10 +2,10 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { stubModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const stub = (file, exports) => {
-  const filename = fs.realpathSync(path.join(root, file));
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubModule({ after() {} }, file, exports);
 };
 const TEAM = "qa-owned-team";
 const KEY = "vck_synthetic_canary_internal_credential";

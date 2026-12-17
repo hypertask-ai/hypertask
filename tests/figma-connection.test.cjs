@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
 const { createJiti } = require("jiti");
+const { stubModule } = require("./helpers/loadModule.cjs");
 
 const originalCipherSecret = process.env.BYOK_CIPHER_SECRET;
 const originalFigmaClientId = process.env.FIGMA_CLIENT_ID;
@@ -112,13 +113,7 @@ const prisma = {
     }
   },
 };
-const prismaPath = path.join(root, "src/lib/prisma.ts");
-require.cache[prismaPath] = {
-  id: prismaPath,
-  filename: prismaPath,
-  loaded: true,
-  exports: { __esModule: true, default: prisma },
-};
+stubModule({ after() {} }, "src/lib/prisma.ts", { __esModule: true, default: prisma });
 const jiti = createJiti(__filename, {
   interopDefault: true,
   alias: { "@": path.join(root, "src") },

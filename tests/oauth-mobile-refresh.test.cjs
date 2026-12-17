@@ -5,6 +5,7 @@ const path = require('node:path')
 const jwt = require('jsonwebtoken')
 const { NextRequest } = require('next/server')
 const { stubFlags } = require('./helpers/flags.cjs')
+const { stubModule: stubCached } = require('./helpers/loadModule.cjs')
 
 const root = path.resolve(__dirname, '..')
 process.env.JWT_SECRET = 'oauth-mobile-refresh-test-secret-32-chars'
@@ -13,8 +14,7 @@ process.env.JWT_OAUTH_AUDIENCE = 'hypertask-native-test'
 process.env.SESSION_SECRET = 'oauth-mobile-refresh-session-test-secret'
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
+  stubCached({ after() {} }, relativePath, exports)
 }
 
 const verifier = 'mobile-refresh-code-verifier-with-sufficient-length'

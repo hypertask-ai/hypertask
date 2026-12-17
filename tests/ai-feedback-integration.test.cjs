@@ -4,10 +4,10 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { NextRequest } = require('next/server')
 const { z } = require('zod')
+const { stubModule } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
 const stub = (file, exports) => {
-  const filename = path.join(root, file)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
+  stubModule({ after() {} }, file, exports)
 }
 let userId = 985, authorized = true, files = [], pending = [], clientNames = new Map(), quotaCount = 0, attemptCount = 0, comments = []
 let registeredTools = [], coreBlock, coreThrow = false, catalogEnabled = false, lockBlock, transactionError, onLockAttempt
@@ -55,8 +55,7 @@ stub('src/lib/mcp/auth.ts', {
 stub('src/lib/mcp/directOperationClient.ts', { createDirectOperationClient: () => ({}) })
 stub('src/lib/telemetry/mcpSseAnalytics.ts', { recordLegacyMcpRequest: () => {} })
 stub('src/lib/mcp-server/legacy-sse.ts', { isLegacySseRequest: () => false })
-const vercelPath = require.resolve('@vercel/functions')
-require.cache[vercelPath] = { id: vercelPath, filename: vercelPath, loaded: true, exports: { waitUntil: (promise) => pending.push(promise) } }
+stubModule({ after() {} }, '@vercel/functions', { waitUntil: (promise) => pending.push(promise) })
 const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false })
 const { reportFeedbackTool } = jiti('../src/lib/mcp-server/tools/report-feedback.tool.ts')
 registeredTools.push(reportFeedbackTool)
