@@ -15,12 +15,8 @@ const registry = load(path.join(root, "src/lib/ai/prompts/registry.ts"));
 const shortRule = registry.renderPrompt("task-writer-short-style-rule");
 
 async function prepare({ aiMode = "AiTaskWriter", boardRules = "BOARD_RULES_SENTINEL", templates = [], note = "Fix the login button" }) {
-  const checks = [];
   const stubs = {
-    "@/lib/flags": { ...keys, isFeatureEnabled: async (key, userId) => {
-      checks.push([key, userId]);
-      return false;
-    } },
+    "@/lib/flags": { ...keys, isFeatureEnabled: async (key, userId) => false },
     "@/lib/ai/prompts/registry": registry,
     "@/app/api/ai/_lib/promptCache": { cachedInstructionsForUser: async (_userId, { fixed, suffix }) => fixed + suffix },
     "@/lib/prisma": { __esModule: true, default: {
@@ -52,15 +48,15 @@ async function prepare({ aiMode = "AiTaskWriter", boardRules = "BOARD_RULES_SENT
   };
   const { taskWriterRequestSchema, prepareTaskWriterRun } = loadModule("src/app/api/ai/_lib/taskWriterRun.ts", stubs);
   const body = taskWriterRequestSchema.parse({ projectId: 15, PROMPT: note, customInstructions: boardRules, aiMode });
-  return { run: await prepareTaskWriterRun(body, 985), checks };
+  return { run: await prepareTaskWriterRun(body, 985) };
 }
 
 test("the writer prompt always ends with the short task-writer rule", async () => {
-  const { run, checks } = await prepare({});
+  const { run } = await prepare({});
   assert.ok(run.instructions.endsWith(shortRule));
   assert.equal(run.instructions.split(shortRule).length, 2);
   assert.match(run.messages[0].content, /BOARD_RULES_SENTINEL/);
-  assert.match(run.messages[0].content, /Fix the login button/); assert.ok(checks.length > 0);
+  assert.match(run.messages[0].content, /Fix the login button/);
 });
 
 test("A/B board instructions and templates stay in the user message beside the two-condition rule", async () => {

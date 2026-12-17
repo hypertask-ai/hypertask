@@ -31,7 +31,6 @@ function harness() {
     },
     zod: { z },
     "next/server": { NextResponse: { json: (body, options) => Response.json(body, options) } },
-    "@/lib/flags": { HTPR_7979_ACTION_CHIPS_FLAG: "htpr-7979-action-chips", isFeatureEnabled: async () => false },
     "@/lib/ai/prompts/registry": { renderPrompt },
     "@/app/api/ai/_lib/modelProvider": {
       resolveAiModel: () => model, configureAiModelUsage: () => {},

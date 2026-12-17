@@ -195,6 +195,14 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-7850-label-backfill-skip-unchanged", "htpr-8099-smart-label-refusal", "yper4-915-error-log-never-bug", "htpr-7061-remind-without-inbox",
   "htpr-7064-inbox-remind-returns", "htpr-5993-optimistic-task-uploads", "htpr-6175-quick-entry-cards", "htpr-6369-search-operators",
   "htpr-6514-comment-long-press", "htpr-6860-mobile-page-hide-dock", "htpr-6861-mobile-page-back-row", "htpr-6885-single-undo-toast",
+  "htpr-6177-auto-task-descriptions",
+  "htpr-6556-mobile-description-first",
+  "htpr-7339-agent-pulse-dot",
+  "htpr-7472-task-templates",
+  "htpr-7692-allowance-drift-check",
+  "htpr-7737-agent-hover-chat",
+  "htpr-7979-action-chips",
+  "htpr-8260-ctrlj-composer-keys",
 ]);
 const RETIRED_SERVER_ONLY_OR_OFF_KEYS = new Set([
   "htpr-9063-comment-audience",
@@ -214,6 +222,14 @@ const RETIRED_SERVER_ONLY_OR_OFF_KEYS = new Set([
   "htpr-7284-activation-completed",
   "htpr-7367-server-description-first",
   "htpr-7133-mcp-ratelimit-fast",
+  "htpr-6177-auto-task-descriptions",
+  "htpr-6556-mobile-description-first",
+  "htpr-7339-agent-pulse-dot",
+  "htpr-7472-task-templates",
+  "htpr-7692-allowance-drift-check",
+  "htpr-7737-agent-hover-chat",
+  "htpr-7979-action-chips",
+  "htpr-8260-ctrlj-composer-keys",
 ]);
 const RETIRED_CLIENT_FEATURE_FLAGS: Record<string, true> = Object.fromEntries([...RETIRED_FEATURE_FLAG_KEYS].filter((key) => !RETIRED_SERVER_ONLY_OR_OFF_KEYS.has(key)).map((key) => [key, true]));
 

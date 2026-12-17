@@ -18,7 +18,6 @@ const files = [
   "src/hooks/General/useUndo.tsx",
   "src/hooks/General/tutorialSteps.ts",
   "src/hooks/Calendar/useCalendarDragDrop.ts",
-  "src/components/sidebars/RightSidebar/UserPreference.tsx",
   "src/components/notifications/inboxSplit/index.tsx",
   "src/components/notifications/InboxDraftRow.tsx",
   "src/components/commandModalPanels2.tsx",

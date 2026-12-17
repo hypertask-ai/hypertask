@@ -28,7 +28,6 @@ stub("src/lib/flags.ts", { featureFlagCandidateUserIds: async (key) => {
   assert.equal(key, FLAG); return enabled ? restricted ? [6, 985] : null : [];
 }, isFeatureEnabled: async (key, actor) => {
   if (key === FLAG) { flagActors.push(actor); return enabled && (!restricted || actor === 985); }
-  if (key === "htpr-7692-allowance-drift-check") return drift;
   return false;
 } });
 stub("src/app/api/ai/_lib/byokKeys.ts", { getTeamGatewayFunding: async (lookup, options) => {

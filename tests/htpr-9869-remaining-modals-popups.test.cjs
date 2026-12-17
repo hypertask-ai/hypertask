@@ -11,7 +11,6 @@ const files = [
   "src/components/Modals/SwipeUnread/SwipeUnread.tsx",
   "src/components/Modals/Settings/TeamAgentsSection.tsx",
   "src/components/Modals/Settings/McpTokenControls.tsx",
-  "src/components/Modals/Settings/BoardTaskTemplatesSection.tsx",
   "src/components/Modals/Settings/BoardPlanningSection.tsx",
   "src/components/Modals/Settings/AddExistingAgentPicker.tsx",
   "src/components/Modals/MobileBlockingOverlay/MobileBlockingOverlay.tsx",
