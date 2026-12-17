@@ -579,7 +579,7 @@ test('priority and estimate keep human access and refuse a body agent on a board
         assert.equal(queries.length, allowed ? 1 : 0);
         assert.equal(f.state.events.length, 0);
         if (allowed) {
-          assert.deepEqual(Object.keys(queries[0]).sort(), ['include', 'where']);
+          assert.deepEqual(Object.keys(queries[0]).sort(), ['include', 'relationLoadStrategy', 'where']);
           f.projects[2].ownerId = 7;
           f.projects[2].owner = { id: 7, agents: [] };
           f.writes.length = 0;

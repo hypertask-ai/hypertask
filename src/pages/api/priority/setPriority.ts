@@ -20,8 +20,6 @@ const handler: NextApiHandler = async (req, res) => {
   if (!session) {
     return res.status(401).json({ message: "Unauthorized" });
   }
-  const user = await loadSessionUserRecord(session.userId);
-
   try {
     const { taskId, priority_index, Priority_Value, agentId: requestedAgentId } = req.body;
     if (!taskId || !Priority_Value)
@@ -40,9 +38,15 @@ const handler: NextApiHandler = async (req, res) => {
       }
     }
 
-    const agent = agentId
-      ? await prisma.agent.findUnique({ where: { id: agentId } })
-      : null;
+    const [user, agent] = await Promise.all([
+      loadSessionUserRecord(session.userId),
+      agentId
+        ? prisma.agent.findUnique({
+            where: { id: agentId },
+            select: { id: true, userId: true, displayName: true, photoURL: true },
+          })
+        : null,
+    ]);
 
     const mutate = async (database: typeof prisma | Prisma.TransactionClient) => {
       const task = await database.task.findFirst({
@@ -55,6 +59,7 @@ const handler: NextApiHandler = async (req, res) => {
           ),
         },
         include: { priority: true },
+        relationLoadStrategy: "join",
       });
 
       if (!task) return { status: 404, body: { message: "Task not found" } };
