@@ -54,6 +54,18 @@ type ModelGroupRow = {
   model: string;
   provider: string;
 };
+type GroupingSetRow = {
+  grouping: number | bigint;
+  feature: string | null;
+  projectId: number | null;
+  taskId: number | null;
+  agentId: string | null;
+  provider: string | null;
+  model: string | null;
+  totalTokens: number | bigint | null;
+};
+
+const GROUPING_BY = { feature: 31, project: 47, task: 55, agent: 59, model: 60 };
 
 type AiUsageResponse = {
   configured: boolean;
@@ -127,44 +139,77 @@ const loadAiUsageBreakdown = async (
   scopeProjectIds?: number[],
 ): Promise<AiUsageBreakdown | null> => {
   try {
+    if (scopeProjectIds && scopeProjectIds.length === 0) {
+      return {
+        agents: [],
+        boards: [],
+        directByokModels: [],
+        features: [],
+        tasks: [],
+      };
+    }
+    const start = new Date(`${startDate}T00:00:00.000Z`);
+    const end = new Date(`${endDate}T23:59:59.999Z`);
     const where = {
       teamId,
       ...(scopeProjectIds
         ? { projectId: { in: scopeProjectIds } }
         : {}),
-      createdAt: {
-        gte: new Date(`${startDate}T00:00:00.000Z`),
-        lte: new Date(`${endDate}T23:59:59.999Z`),
-      },
+      createdAt: { gte: start, lte: end },
     };
 
-    const [byFeature, byProject, byTask, byAgent, byModel] = await Promise.all([
-      prisma.aiUsage.groupBy({
-        by: ["feature"],
-        where,
-        _sum: { totalTokens: true },
-      }),
-      prisma.aiUsage.groupBy({
-        by: ["projectId"],
-        where,
-        _sum: { totalTokens: true },
-      }),
-      prisma.aiUsage.groupBy({
-        by: ["taskId"],
-        where,
-        _sum: { totalTokens: true },
-      }),
-      prisma.aiUsage.groupBy({
-        by: ["agentId"],
-        where,
-        _sum: { totalTokens: true },
-      }),
-      prisma.aiUsage.groupBy({
-        by: ["provider", "model"],
-        where,
-        _sum: { totalTokens: true },
-      }),
-    ]);
+    let byFeature: FeatureGroupRow[];
+    let byProject: ProjectGroupRow[];
+    let byTask: TaskGroupRow[];
+    let byAgent: AgentGroupRow[];
+    let byModel: ModelGroupRow[];
+
+    if (typeof prisma.$queryRaw === "function") {
+      const rows = scopeProjectIds
+        ? await prisma.$queryRaw<GroupingSetRow[]>`
+            SELECT GROUPING(feature, "projectId", "taskId", "agentId", provider, model)::int AS grouping, feature, "projectId", "taskId", "agentId", provider, model, SUM("totalTokens") AS "totalTokens"
+            FROM "AiUsage" WHERE "teamId" = ${teamId} AND "createdAt" >= ${start} AND "createdAt" <= ${end} AND "projectId" = ANY(${scopeProjectIds}::int[])
+            GROUP BY GROUPING SETS ((feature), ("projectId"), ("taskId"), ("agentId"), (provider, model))`
+        : await prisma.$queryRaw<GroupingSetRow[]>`
+            SELECT GROUPING(feature, "projectId", "taskId", "agentId", provider, model)::int AS grouping, feature, "projectId", "taskId", "agentId", provider, model, SUM("totalTokens") AS "totalTokens"
+            FROM "AiUsage" WHERE "teamId" = ${teamId} AND "createdAt" >= ${start} AND "createdAt" <= ${end}
+            GROUP BY GROUPING SETS ((feature), ("projectId"), ("taskId"), ("agentId"), (provider, model))`;
+      const groupRows = (grouping: number) => rows.filter((row) => Number(row.grouping) === grouping);
+      const tokens = (row: GroupingSetRow) => Number(row.totalTokens ?? 0);
+      byFeature = groupRows(GROUPING_BY.feature).map((row) => ({ feature: row.feature ?? "", _sum: { totalTokens: tokens(row) } }));
+      byProject = groupRows(GROUPING_BY.project).map((row) => ({ projectId: row.projectId, _sum: { totalTokens: tokens(row) } }));
+      byTask = groupRows(GROUPING_BY.task).map((row) => ({ taskId: row.taskId, _sum: { totalTokens: tokens(row) } }));
+      byAgent = groupRows(GROUPING_BY.agent).map((row) => ({ agentId: row.agentId, _sum: { totalTokens: tokens(row) } }));
+      byModel = groupRows(GROUPING_BY.model).map((row) => ({ model: row.model ?? "", provider: row.provider ?? "" }));
+    } else {
+      [byFeature, byProject, byTask, byAgent, byModel] = await Promise.all([
+        prisma.aiUsage.groupBy({
+          by: ["feature"],
+          where,
+          _sum: { totalTokens: true },
+        }),
+        prisma.aiUsage.groupBy({
+          by: ["projectId"],
+          where,
+          _sum: { totalTokens: true },
+        }),
+        prisma.aiUsage.groupBy({
+          by: ["taskId"],
+          where,
+          _sum: { totalTokens: true },
+        }),
+        prisma.aiUsage.groupBy({
+          by: ["agentId"],
+          where,
+          _sum: { totalTokens: true },
+        }),
+        prisma.aiUsage.groupBy({
+          by: ["provider", "model"],
+          where,
+          _sum: { totalTokens: true },
+        }),
+      ]);
+    }
 
     const usageProjectIds = byProject.flatMap((row: ProjectGroupRow) =>
       row.projectId === null ? [] : [row.projectId],
@@ -176,28 +221,17 @@ const loadAiUsageBreakdown = async (
       row.agentId === null ? [] : [row.agentId],
     );
     const [projects, tasks, agents] = await Promise.all([
-      prisma.project.findMany({
-        where: { id: { in: usageProjectIds } },
-        select: { id: true, title: true, name: true },
-      }),
-      prisma.task.findMany({
-        where: {
-          id: { in: taskIds },
-          project: {
-            teamId,
-            ...(scopeProjectIds
-              ? { id: { in: scopeProjectIds } }
-              : {}),
-          },
-        },
-        select: { id: true, ticketNumber: true, title: true },
-      }),
-      prisma.agent.findMany({
-        where: {
-          id: { in: agentIds },
-          members: {
-            some: {
-              status: "Accepted",
+      usageProjectIds.length === 0
+        ? Promise.resolve([])
+        : prisma.project.findMany({
+            where: { id: { in: usageProjectIds } },
+            select: { id: true, title: true, name: true },
+          }),
+      taskIds.length === 0
+        ? Promise.resolve([])
+        : prisma.task.findMany({
+            where: {
+              id: { in: taskIds },
               project: {
                 teamId,
                 ...(scopeProjectIds
@@ -205,10 +239,27 @@ const loadAiUsageBreakdown = async (
                   : {}),
               },
             },
-          },
-        },
-        select: { id: true, displayName: true },
-      }),
+            select: { id: true, ticketNumber: true, title: true },
+          }),
+      agentIds.length === 0
+        ? Promise.resolve([])
+        : prisma.agent.findMany({
+            where: {
+              id: { in: agentIds },
+              members: {
+                some: {
+                  status: "Accepted",
+                  project: {
+                    teamId,
+                    ...(scopeProjectIds
+                      ? { id: { in: scopeProjectIds } }
+                      : {}),
+                  },
+                },
+              },
+            },
+            select: { id: true, displayName: true },
+          }),
     ]);
     const projectLabels = new Map(
       projects.map((project) => [

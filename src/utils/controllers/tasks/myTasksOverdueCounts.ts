@@ -14,14 +14,17 @@ import {
   type MyTasksViewOverdueCounts,
 } from "@/lib/myTasksOverdueCounts";
 import {
-  MY_TASKS_SCOPE_VALUES,
+  DEFAULT_MY_TASKS_SCOPES,
   buildMyTasksScopeOr,
   effectiveMyTasksScopes,
   type MyTasksScope,
 } from "@/lib/myTasksScopes";
 import { listRunning } from "@/lib/timeTracking";
 import type { IFilterRuntimeContext } from "@/models/Filters/model";
-import type { MyTasksSavedView } from "@/models/MyTasksView";
+import {
+  parseMyTasksViewConfig,
+  type MyTasksSavedView,
+} from "@/models/MyTasksView";
 
 const taskIdsForScope = async (
   userId: number,
@@ -40,6 +43,7 @@ const taskIdsForScope = async (
 export async function loadMyTasksScopeMembership(
   userId: number,
   taskIds: number[],
+  neededScopes?: MyTasksScope[],
 ): Promise<MyTasksScopeMembership> {
   if (taskIds.length === 0) {
     return {
@@ -48,9 +52,15 @@ export async function loadMyTasksScopeMembership(
       mentionedIds: new Set<number>(),
     };
   }
+  const wantsWatching = !neededScopes || neededScopes.includes("watching");
+  const wantsMentioned = !neededScopes || neededScopes.includes("mentioned");
   const [watchingIds, mentionedIds] = await Promise.all([
-    taskIdsForScope(userId, taskIds, "watching"),
-    taskIdsForScope(userId, taskIds, "mentioned"),
+    wantsWatching
+      ? taskIdsForScope(userId, taskIds, "watching")
+      : Promise.resolve(new Set<number>()),
+    wantsMentioned
+      ? taskIdsForScope(userId, taskIds, "mentioned")
+      : Promise.resolve(new Set<number>()),
   ]);
   return { userId, watchingIds, mentionedIds };
 }
@@ -80,10 +90,6 @@ export async function getMyTasksOverdueCounts(
   const overdueCutoff = args.timeZone
     ? myTasksDayBounds(now, args.timeZone).todayStart
     : startOfDay(now);
-  const scopeOr = buildMyTasksScopeOr(
-    args.userId,
-    effectiveMyTasksScopes([...MY_TASKS_SCOPE_VALUES]),
-  );
   const viewsPromise = args.viewsPromise ?? Promise.resolve(args.views ?? []);
   const [projects, running, views] = await Promise.all([
     prisma.project.findMany({
@@ -93,6 +99,35 @@ export async function getMyTasksOverdueCounts(
     listRunning(args.userId),
     viewsPromise,
   ]);
+  const parsedViews = views.map((view) =>
+    parseMyTasksViewConfig(view.config),
+  );
+  const neededScopeSet = new Set<MyTasksScope>(
+    effectiveMyTasksScopes(DEFAULT_MY_TASKS_SCOPES),
+  );
+  for (const config of parsedViews) {
+    for (const scope of effectiveMyTasksScopes(
+      config.scopes ?? DEFAULT_MY_TASKS_SCOPES,
+    )) {
+      neededScopeSet.add(scope);
+    }
+  }
+  const neededScopes = [...neededScopeSet];
+  const scopeOr = buildMyTasksScopeOr(args.userId, neededScopes);
+  const needsRichRelations = parsedViews.some((config) => {
+    const filters = config.filters;
+    return (
+      filters.priorityIds.length > 0 ||
+      filters.labelIds.length > 0 ||
+      filters.sizeIds.length > 0 ||
+      filters.starred !== null ||
+      (args.applyFilterSettings &&
+        Boolean(
+          config.filterSettings &&
+            Object.keys(config.filterSettings).length > 0,
+        ))
+    );
+  });
   const projectIds = projects.map((project) => project.id);
   if (projectIds.length === 0) {
     return emptyCountsForViews(views);
@@ -124,9 +159,6 @@ export async function getMyTasksOverdueCounts(
           staleHotDays: true,
         },
       },
-      priority: true,
-      estimate: true,
-      description_: { select: { content: true } },
       assignees: {
         where: {
           OR: [
@@ -153,20 +185,35 @@ export async function getMyTasksOverdueCounts(
           },
         },
       },
-      taskLabels: { include: { label: true } },
-      customFieldValues: {
-        select: { fieldId: true, value: true, numericValue: true },
-      },
-      savedContent: { where: { userId: args.userId, commentId: null } },
-      _count: {
-        select: { comments: { where: { creatorId: { not: null } } } },
-      },
-      notifications: {
-        where: { status: "Normal", userId: args.userId },
-        select: { seen: true, id: true, userId: true, taskId: true, type: true },
-        take: 1,
-        orderBy: { createdAt: "desc" },
-      },
+      ...(needsRichRelations
+        ? {
+            priority: true,
+            estimate: true,
+            description_: { select: { content: true } },
+            taskLabels: { include: { label: true } },
+            customFieldValues: {
+              select: { fieldId: true, value: true, numericValue: true },
+            },
+            savedContent: {
+              where: { userId: args.userId, commentId: null },
+            },
+            _count: {
+              select: { comments: { where: { creatorId: { not: null } } } },
+            },
+            notifications: {
+              where: { status: "Normal", userId: args.userId },
+              select: {
+                seen: true,
+                id: true,
+                userId: true,
+                taskId: true,
+                type: true,
+              },
+              take: 1,
+              orderBy: { createdAt: "desc" },
+            },
+          }
+        : {}),
     },
   });
   if (overdueTasks.length === 0) {
@@ -190,6 +237,7 @@ export async function getMyTasksOverdueCounts(
     loadMyTasksScopeMembership(
       args.userId,
       overdueTasks.map((task) => task.id),
+      neededScopes,
     ),
   ]);
 
