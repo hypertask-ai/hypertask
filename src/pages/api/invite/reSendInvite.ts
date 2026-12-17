@@ -30,6 +30,7 @@ export default  async function handler(
     const user = await prisma.user.findUnique({
       where: { id: session.userId },
       select: { id: true, displayName: true, email: true, userPicture: { select: { nameSet: true, displayName: true } } },
+      relationLoadStrategy: "join",
     });
     if (!user) {
       return res.status(401).json({ message: "Unauthorized" });
@@ -38,9 +39,12 @@ export default  async function handler(
     const {projectId: rawProjectId, email} = req.body;
     const projectId = Number(rawProjectId)
     if (!Number.isInteger(projectId) || !email) return res.status(400).json({message:"Missing required information"})
-    const allowed = await getMemberAndOwner(projectId)
+    const [allowed, emailStatus] = await Promise.all([
+      getMemberAndOwner(projectId),
+      unverifiedEmailAccount(user.id),
+    ])
     if (!Array.isArray(allowed) || !allowed.includes(user.id)) return res.status(403).json({message:"Forbidden"})
-    if ((await unverifiedEmailAccount(user.id)) !== "allowed") return res.status(403).json({ message: "Please confirm your email before inviting people." });
+    if (emailStatus !== "allowed") return res.status(403).json({ message: "Please confirm your email before inviting people." });
     const userId = user.id
 
       var invite:any = undefined
@@ -51,6 +55,7 @@ export default  async function handler(
           },
           projectId
         },
+        relationLoadStrategy: "join",
         include:{
           project:{
             include:{
@@ -79,6 +84,7 @@ export default  async function handler(
               expired:false
 
           },
+          relationLoadStrategy: "join",
           include:{
             project:{
               include:{

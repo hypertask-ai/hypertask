@@ -6,29 +6,33 @@ import { getProjectViewInclude } from "@/utils/controllers/projects/getAll"
 import { getViewFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions"
 import { unverifiedEmailAccount } from "@/lib/auth/unverifiedEmailAccount"
 
-export const getInviteFromProjectId = async(projectId:number, userId: number)=>{
-        if ((await unverifiedEmailAccount(userId)) !== "allowed") return
-        const project = await prisma.project.findUnique({
-            where:{
-                id:projectId
-            },
-            include:{
-                project_view:getProjectViewInclude({currentUserId: userId}),
-            }
-        })
+export const getInviteFromProjectId = async(projectId:number, userId: number, options?: { emailVerified?: boolean })=>{
+        if (options?.emailVerified !== true && (await unverifiedEmailAccount(userId)) !== "allowed") return
+        const [project, invite] = await Promise.all([
+            prisma.project.findUnique({
+                where:{
+                    id:projectId
+                },
+                include:{
+                    project_view:getProjectViewInclude({currentUserId: userId}),
+                },
+                relationLoadStrategy: "join",
+            }),
+            prisma.invite.findFirst({
+                where:{
+                    projectId,
+                    uses:{
+                        lte:0
+                    },
+                    emails:undefined,
+                    key:"public",
+                    expired:false
+                },
+                include:{project:{select:{name:true}}},
+                relationLoadStrategy: "join",
+            }),
+        ])
         if (!project) return 
-       const invite = await prisma.invite.findFirst({
-        where:{
-            projectId,
-            uses:{
-                lte:0
-            },
-            emails:undefined,
-            key:"public",
-            expired:false
-        },
-        include:{project:{select:{name:true}}},
-    })
     console.log("🚀 ~ invite:", invite)
     
 
@@ -47,6 +51,7 @@ export const getInviteFromProjectId = async(projectId:number, userId: number)=>{
                 userId:project?.ownerId
             },
             include:{project:{select:{name:true}}},
+            relationLoadStrategy: "join",
         })
         const analyticsKey = await enqueueInviteSent(tx, newInvite, "link", userId);
         return { newInvite, analyticsKey };

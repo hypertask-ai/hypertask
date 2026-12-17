@@ -28,16 +28,21 @@ export default  async function handler(
         const projectId = parseInt(projectIdFromParam as string)
         if (!projectId) return res.status(400).json({message:"Missing required information"})
         if ((await unverifiedEmailAccount(session.userId)) !== "allowed") return res.status(403).json({ message: "Please confirm your email before inviting people." });
-        const project = await prisma.project.findFirst({
-            where:{
-                id:projectId,
-                ...((session.agentId || session.teamScope) ? projectContentAccessWhere(session.userId, session.agentId, session.teamScope) : {})
-            }
-        })
+        const [project, allowed] = await Promise.all([
+            prisma.project.findFirst({
+                where:{
+                    id:projectId,
+                    ...((session.agentId || session.teamScope) ? projectContentAccessWhere(session.userId, session.agentId, session.teamScope) : {})
+                },
+                select:{
+                    id:true
+                }
+            }),
+            getMemberAndOwner(projectId),
+        ])
         if (!projectId || !project) return res.status(400).json({message:"Missing required information"})
-        const allowed = await getMemberAndOwner(projectId)
         if (!Array.isArray(allowed) || !allowed.includes(session.userId)) return res.status(403).json({message:"Forbidden"})
-        const response = await getInviteFromProjectId(projectId, session.userId)
+        const response = await getInviteFromProjectId(projectId, session.userId, { emailVerified: true })
         if (!response) throw "Error"
         else return res.status(200).json(response)
     }
@@ -55,7 +60,8 @@ export default  async function handler(
             },
             include:{
                 project_view:getProjectViewInclude({currentUserId: session.userId}),
-            }
+            },
+            relationLoadStrategy: "join",
         })
         if (!projectId || !project) return res.status(400).json({message:"Missing required information"})
         const allowed = await getMemberAndOwner(projectId)
@@ -89,6 +95,7 @@ export default  async function handler(
                     key:"public"
                 },
                 include:{project:{select:{name:true}}},
+                relationLoadStrategy: "join",
             })
             const analyticsKey = await enqueueInviteSent(tx, newInvite, "link", session.userId);
             return { newInvite, analyticsKey };
