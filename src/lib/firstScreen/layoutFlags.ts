@@ -1,7 +1,7 @@
 import "server-only";
 import { featureFlagsForUser, RETIRED_FEATURE_FLAG_KEYS } from "@/lib/flags";
 import {
-  HTPR_7978_AI_CHIP_EVENTS_FLAG, HTPR_7328_ROUNDED_THEME_FLAG,
+  HTPR_7978_AI_CHIP_EVENTS_FLAG,
 } from "@/lib/flags/keys";
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
 import { HTPR_8710_RESTORE_THEMES_FLAG, themeFlagKeys } from "@/lib/themeFlags";
@@ -9,7 +9,6 @@ import type { FirstScreenFlags } from "./contract";
 
 const layoutFlagKeys = {
   chipEventsFlag: HTPR_7978_AI_CHIP_EVENTS_FLAG,
-  roundedEnabled: HTPR_7328_ROUNDED_THEME_FLAG,
   graphite2Enabled: HTPR_8054_GRAPHITE_2_FLAG,
   restore: HTPR_8710_RESTORE_THEMES_FLAG,
   ...themeFlagKeys,
@@ -36,7 +35,7 @@ export async function resolveLayoutFlags(
     keepAiChatClosed: sidebarFirstPaint,
     manualChat: sidebarFirstPaint,
     autoOpenSwitches: sidebarFirstPaint,
-    roundedEnabled: enabled(layoutFlagKeys.roundedEnabled),
+    roundedEnabled: false,
     graphite2Enabled: enabled(layoutFlagKeys.graphite2Enabled),
     visibility: {
       restore, loaded: true,

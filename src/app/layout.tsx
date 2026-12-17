@@ -19,7 +19,7 @@ import authConfig from "@/lib/configs/auth.config";
 import { DIV_ID_CONSTANTS } from "@/lib/configs/general.config";
 import { inter } from "@/lib/fonts/inter";
 import { newsreader } from "@/lib/fonts/newsreader";
-import { HTPR_7978_AI_CHIP_EVENTS_FLAG, HTPR_7328_ROUNDED_THEME_FLAG, HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7978_AI_CHIP_EVENTS_FLAG, HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG } from "@/lib/flags/keys";
 import { isFeatureEnabled } from "@/lib/flags";
 import { ibmPlexSans } from "@/lib/fonts/ibmPlexSans";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
@@ -120,7 +120,7 @@ export default async function RootLayout(
   };
   const themeUserId = analyticsSession?.id ?? -1;
   const [roundedEnabled, graphite2Enabled, visibility] = batched ? [batched.roundedEnabled, batched.graphite2Enabled, batched.visibility] as const : await Promise.all([
-    isFeatureEnabled(HTPR_7328_ROUNDED_THEME_FLAG, themeUserId),
+    Promise.resolve(false),
     isFeatureEnabled(HTPR_8054_GRAPHITE_2_FLAG, themeUserId),
     readThemeVisibility(themeUserId),
   ]);

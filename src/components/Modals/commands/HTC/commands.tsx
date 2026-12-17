@@ -39,7 +39,7 @@ import { CommandGroup, ICommandList } from "./HTCTypes";
 import CommandGroups from "./CommandGroup";
 import useHTC from "@/hooks/MultiPages/HTC/useHTC";
 import type { CommandFocusProxy } from "@/components/commandTypes";
-import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG, HTPR_7328_ROUNDED_THEME_FLAG,
+import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG,
 } from "@/lib/flags/keys";
 import { HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG } from "@/lib/flags/definitions/htpr-7515-connect-github-per-board";
 import { ModalContainerCustom, ModalInput } from "@/components/Common/CommonModalComponents";
@@ -144,22 +144,21 @@ const Commands = (props: Props) => {
   let blockerCommentEnabled = false;
   blockerCommentEnabled = true;
   const visibility = useThemeVisibility();
-  const roundedEnabled = useFlag(HTPR_7328_ROUNDED_THEME_FLAG);
   const graphite2Enabled = useFlag(HTPR_8054_GRAPHITE_2_FLAG);
   let aiChatAutoOpenCommandName = "";
   aiChatAutoOpenCommandName = "Settings: AI chat auto-open";
   let keepAiChatClosedKeywords = "";
   keepAiChatClosedKeywords = "keep ai chat closed always";
   const getThemeCommands = useCallback(
-    (options?: IAllCommands) => getAllCommands(options, options?.kanbanSelectAllEnabled, roundedEnabled && !isMobile, keepAiChatClosedKeywords, aiChatAutoOpenCommandName, blockerCommentEnabled, true, true, graphite2Enabled, visibility),
-    [roundedEnabled, isMobile, keepAiChatClosedKeywords, aiChatAutoOpenCommandName, blockerCommentEnabled, graphite2Enabled, visibility]
+    (options?: IAllCommands) => getAllCommands(options, options?.kanbanSelectAllEnabled, false, keepAiChatClosedKeywords, aiChatAutoOpenCommandName, blockerCommentEnabled, true, true, graphite2Enabled, visibility),
+    [isMobile, keepAiChatClosedKeywords, aiChatAutoOpenCommandName, blockerCommentEnabled, graphite2Enabled, visibility]
   );
   const getLegacyCommands = useCallback(
     (options?: IAllCommands) => getAllCommands(options, options?.kanbanSelectAllEnabled, false, keepAiChatClosedKeywords, aiChatAutoOpenCommandName, blockerCommentEnabled, true, true),
     [keepAiChatClosedKeywords, aiChatAutoOpenCommandName, blockerCommentEnabled]
   );
   let getCommands = getLegacyCommands;
-  if (roundedEnabled || graphite2Enabled || visibility.restore || !visibility.loaded) getCommands = getThemeCommands;
+  if ((graphite2Enabled) || visibility.restore || !visibility.loaded) getCommands = getThemeCommands;
   const excludeTicketPrefixCommand = useCallback(
     (command: ICommandList) => command.key !== "settingsBoardTicketPrefix",
     []

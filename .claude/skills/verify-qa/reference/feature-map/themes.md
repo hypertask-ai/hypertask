@@ -4,7 +4,7 @@
 
 - `icon-source` Icon source.
 - `settings-screen` `/settings` is the Settings screen. With no section it opens General. Appearance is the Profile item on this screen.
-- `rounded-theme` With `htpr-7328-rounded-theme` on, desktop Appearance and Ctrl+K include Material (follows device). It follows the device light or dark setting. The phone list hides it even when the flag is on. Off removes the choice, and a saved Material preference resolves to the system theme.
+- `theme-choices` Desktop Appearance (`src/components/Modals/Settings/AppearanceSection.tsx`) and Ctrl+K (`src/components/commands.tsx`) offer the same always-on themes. `src/lib/ai/settings/actions.ts` rejects the Material theme on the server, `src/lib/contexts/ThemeListener.tsx` resolves a saved Material preference to the system theme, and `src/lib/firstScreen/layoutFlags.ts` reports Material as off on the first paint (`htpr-7328-rounded-theme` retired; Material removed).
 - `appearance-heading-once` Desktop Appearance shows the word Appearance once, at the top of the page, and not again on the card above the theme list. Phone still shows it on the card (`htpr-7870-appearance-heading-once` retired; always on).
 - `amoled-toggle` A settings switch that is on uses the AMOLED primary, hsl(222 9% 46%), instead of green. The custom fields switch in `src/components/Modals/CustomField/ManageCustomFieldsModal.tsx` matches the settings switches. The off position and every other theme stay unchanged.
 - `steady-chrome` Task row times, tab and split counts, phone board counts and AI chat times use same-width digits. `src/app/archived` reserves four digits for each archive tab count. `src/components/AI_CHAT` keeps the phone composer action row 44px tall while its controls load. `src/components/Common` gives the 52px chat attachment thumbnail fixed `width` and `height` and uses same-width digits in task rows and My Tasks tab counts. `src/components/notifications` uses same-width digits in inbox split counts. `src/components/Global` gives phone board picker counts a two-digit width so 9 to 10 does not shift the row. `src/components/PageComponents` reserves the ticket reactions row so the sub-task row and composer stay put.
@@ -28,19 +28,19 @@
 5. Expand and collapse the desktop rail. Every visible rail glyph is Iconoir; other themes retain their original icons.
 6. Repeat the four existing themes, desktop and phone. Compare palette and typography against before-change captures. Nothing is removed, hidden or moved by the new theme.
 7. With `htpr-8054-graphite-2` off, both pickers hide Graphite 2. A saved Graphite 2 cookie resolves to the system theme without being overwritten. Do not switch production flags for this test; cover the off path in the focused theme tests and record the live mode.
-8. On `/settings`, confirm the page title is Settings and the open section is General. Choose Appearance. On desktop, with `htpr-7328-rounded-theme` on, Material (follows device) is in the list and in Ctrl+K. At 390x844 it is absent. Do not need a new theme to prove the row exists; selecting it is the behavior check and must be restored afterward.
+8. On `/settings`, confirm the page title is Settings and the open section is General. Choose Appearance. On desktop, Material (follows device) is absent from the list and from Ctrl+K. A saved Material theme (`src/hooks/MultiPages/HTC/useDarkMode.tsx`, `src/app/layout.tsx`) resolves to the system theme on load.
 9. Desktop Appearance shows the word Appearance once at the top; at 390x844 the card above the list still says Appearance (`htpr-7870-appearance-heading-once` retired; always on).
 10. In AMOLED, turn on an existing settings switch only if one is already on, or read a switch that is already on. The on track is the inner span of the switch: `[role=switch][aria-checked=true] > span`. The on track uses hsl(222 9% 46%), which computes to `rgb(107, 113, 128)`. The custom fields switch in `src/components/Modals/CustomField/ManageCustomFieldsModal.tsx` uses the same on track colour. Porcelain, Graphite, and Dia keep the green on track. Restore the theme cookie when finished.
 11. Probe an inbox split count and a task row time for `font-variant-numeric: tabular-nums`. On a slow network at 390x844, load `/chat`, `/archived` and a ticket with reactions: the composer, the archive tabs and the sub-task row do not move once painted.
 
 Live modes: `htpr-8054-graphite-2` OWNER_AND_QA (hidden in isolated preview / plain accounts),
 `htpr-7870-appearance-heading-once` retired (always on),
-`htpr-7328-rounded-theme` OFF.
+`htpr-7328-rounded-theme` retired (Material removed).
 
 ```bash
 ht-verify open /settings/appearance --wait body
 # title Settings; sidebar Profile > Appearance; always-on list: Follow system, Light · Porcelain,
-# Dark · Graphite, OLED black · AMOLED, Paper · Dia. Graphite 2 appears only for Owner + QA; Material is absent while 7328 is OFF.
+# Dark · Graphite, OLED black · AMOLED, Paper · Dia. Graphite 2 appears only for Owner + QA; Material is retired.
 ht-verify click 'text="Dark · Graphite"'
 ht-verify probe html --attr data-theme          # graphite
 ht-verify probe --cookie theme                   # graphite (read after a reload; see gotcha)
@@ -79,7 +79,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 - A saved theme reverts on reload or flashes the system palette.
 - New CSS leaks into Graphite or Porcelain.
 - Mobile first-screen preferences reject a newly supported theme.
-- Material is expected on the phone, or a saved Material choice is left in place after the check.
+- Material is expected on the phone, or a saved Material choice is left in place after the check, after `htpr-7328-rounded-theme` retired.
 - Reading the on-track colour from the switch button returns `rgba(0, 0, 0, 0)`: the visible track is the button's inner span.
 - `ht-verify probe --cookie theme` straight after a pick has reported the cookie absent while `html[data-theme]` already changed; reload the page and probe again before calling the cookie wrong.
 - Desktop Appearance still shows Appearance on the card above the theme list (`htpr-7870-appearance-heading-once` retired; always on).
