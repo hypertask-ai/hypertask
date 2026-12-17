@@ -62,6 +62,7 @@ export function createGetCommentsForTaskTool(context: ToolContext) {
           prisma.comment.findMany({
             where: commentWhere,
             include: commentInclude(user.id, task.projectId),
+            relationLoadStrategy: "join",
             orderBy: { createdAt: input.sort_order },
             take: input.limit,
             skip: input.offset,
