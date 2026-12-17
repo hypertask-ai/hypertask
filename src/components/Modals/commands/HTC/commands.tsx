@@ -55,8 +55,7 @@ import { useTourContext } from "@/lib/contexts/TourContext";
 import {
   recordHTCCommandUsage,
 } from "./htcFrecency";
-import { findCommandPosition } from "./commandSelection";
-import type { CommandIdentity } from "./commandSelection";
+import { findCommandPosition, type CommandIdentity } from "./commandSelection";
 import { useGetAllProjectsMinimal } from "@/hooks/MultiPages/useGetAllProjectsMinimal";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { MobileBottomSheet } from "@/components/Modals/Sheets";
