@@ -253,7 +253,7 @@ export async function isMissingSubscriptionItemForTeam(
   }
   const matchPrefixedRequestId = await isFeatureEnabled(
     HTPR_10572_STRIPE_REQUEST_ID_PREFIX_FLAG,
-    billingUserId ?? null,
+    billingUserId ?? 0,
   );
   if (matchPrefixedRequestId) {
     return true;
