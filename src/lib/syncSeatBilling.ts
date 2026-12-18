@@ -3,6 +3,11 @@ import type { Prisma } from "@prisma/client";
 import type Stripe from "stripe";
 
 import { clearStoredSubscriptionEntitlement } from "@/lib/clearStoredSubscriptionEntitlement";
+import {
+  FEATURE_FLAG_OWNER_USER_ID,
+  HTPR_10572_STRIPE_REQUEST_ID_PREFIX_FLAG,
+  isFeatureEnabled,
+} from "@/lib/flags";
 import prisma from "@/lib/prisma";
 import { completePendingStripeCancellation } from "@/lib/pendingStripeSubscriptionCancellation";
 import { stripe } from "@/lib/subscription";
@@ -195,12 +200,16 @@ const productionAdapter: SeatBillingAdapter = {
     }),
 };
 
-function isMissingSubscriptionItem(error: unknown): boolean {
+function isMissingSubscriptionItem(
+  error: unknown,
+  allowRequestIdPrefix = false,
+): boolean {
   if (!error || typeof error !== "object") return false;
   const candidate = error as {
     code?: unknown;
     message?: unknown;
     param?: unknown;
+    raw?: { message?: unknown };
     rawType?: unknown;
     type?: unknown;
   };
@@ -208,15 +217,43 @@ function isMissingSubscriptionItem(error: unknown): boolean {
     candidate.code === "resource_missing" ||
     (candidate.code === undefined &&
       (candidate.rawType === "invalid_request_error" ||
-        candidate.type === "invalid_request_error"));
+        candidate.type === "invalid_request_error" ||
+        (allowRequestIdPrefix &&
+          candidate.type === "StripeInvalidRequestError")));
+  const message =
+    allowRequestIdPrefix && typeof candidate.raw?.message === "string"
+      ? candidate.raw.message
+      : candidate.message;
+  const messageAllows =
+    typeof message === "string" &&
+    (allowRequestIdPrefix
+      ? /^(?:\[req_[A-Za-z0-9_]+\]\s+)?(?:Invalid subscription_item id:|No such subscription(?:_| )item:)/.test(
+          message,
+        )
+      : /^(?:Invalid subscription_item id:|No such subscription(?:_| )item:)/.test(
+          message,
+        ));
   return (
     codeAllows &&
     (candidate.param === undefined || candidate.param === "id") &&
-    typeof candidate.message === "string" &&
-    /^(?:Invalid subscription_item id:|No such subscription(?:_| )item:)/.test(
-      candidate.message,
-    )
+    messageAllows
   );
+}
+
+async function shouldTreatAsMissingSubscriptionItem(
+  error: unknown,
+): Promise<boolean> {
+  if (isMissingSubscriptionItem(error, false)) {
+    return true;
+  }
+  const matchPrefixedRequestId = await isFeatureEnabled(
+    HTPR_10572_STRIPE_REQUEST_ID_PREFIX_FLAG,
+    FEATURE_FLAG_OWNER_USER_ID,
+  );
+  if (matchPrefixedRequestId) {
+    return isMissingSubscriptionItem(error, true);
+  }
+  return false;
 }
 
 async function skipBecauseStripeRevokedAccess(
@@ -288,6 +325,7 @@ async function retrieveCurrentSubscriptionItem(
   let retrievalError: unknown = new Error(
     "Stored subscription item pointers disagree",
   );
+  let retrievalErrorWasMissing = false;
   if (team.activeSubscriptionPlanItemId === activePlan.subscriptionItemId) {
     try {
       const item = await adapter.retrieveSubscriptionItem(itemId);
@@ -302,7 +340,8 @@ async function retrieveCurrentSubscriptionItem(
         "Stored subscription item does not belong to the active plan",
       );
     } catch (error) {
-      if (!isMissingSubscriptionItem(error)) throw error;
+      if (!(await shouldTreatAsMissingSubscriptionItem(error))) throw error;
+      retrievalErrorWasMissing = true;
       retrievalError = error;
     }
   }
@@ -325,7 +364,11 @@ async function retrieveCurrentSubscriptionItem(
   );
   const currentItem = priceMatches.length === 1 ? priceMatches[0] : undefined;
   if (!currentItem) {
-    if (items.length === 0 && isMissingSubscriptionItem(retrievalError)) {
+    if (
+      items.length === 0 &&
+      (retrievalErrorWasMissing ||
+        (await shouldTreatAsMissingSubscriptionItem(retrievalError)))
+    ) {
       throw new OrphanedSubscriptionItemError(itemId, subscriptionId);
     }
     throw retrievalError;
