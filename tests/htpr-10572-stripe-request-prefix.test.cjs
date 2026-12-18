@@ -30,7 +30,6 @@ function loadBilling(enabled) {
     },
     "@/lib/errors/reportError": { reportError: async () => {} },
     "@/lib/flags": {
-      FEATURE_FLAG_OWNER_USER_ID: 6,
       HTPR_10572_STRIPE_REQUEST_ID_PREFIX_FLAG: FLAG_KEY,
       ...stubFlags({ [FLAG_KEY]: enabled }),
     },
@@ -43,6 +42,7 @@ const team = {
   activeSubscriptionPlanItemId: "si_P9J8BizWsFrcUF",
   stripe_customer_id: "cus_1",
   compedUntil: null,
+  googleAccount: { userId: 6 },
   subscriptionPlan: [
     {
       id: "plan_1",
@@ -64,12 +64,12 @@ const prefixedError = {
 };
 const passthrough = async (_teamId, run) => run(() => {});
 
-function makeAdapter({ list }) {
+function makeAdapter({ list, team: teamFixture = team }) {
   const calls = { repair: [], failures: [] };
   return {
     calls,
     adapter: {
-      findTeam: async () => team,
+      findTeam: async () => teamFixture,
       resolveQuantity: async (_teamId, seats) => seats,
       retrieveSubscriptionItem: async () => {
         throw prefixedError;
@@ -139,4 +139,26 @@ test("flag off keeps the legacy failure for prefixed missing item errors", async
   );
   assert.equal(calls.failures.length, 1);
   assert.equal(calls.repair.length, 0);
+});
+
+test("flag scope follows the team's billing user rather than the owner id", async () => {
+  const seenUserIds = [];
+  const { reconcileSeatBillingForTeam } = loadBilling((_key, userId) => {
+    seenUserIds.push(userId);
+    return userId === 6;
+  });
+  const owned = makeAdapter({ list: async () => [] });
+  assert.equal(
+    await reconcileSeatBillingForTeam("team_1", owned.adapter, passthrough),
+    "SKIPPED",
+  );
+  const customer = makeAdapter({
+    list: async () => [],
+    team: { ...team, googleAccount: { userId: 42 } },
+  });
+  assert.equal(
+    await reconcileSeatBillingForTeam("team_2", customer.adapter, passthrough),
+    "Error",
+  );
+  assert.deepEqual(seenUserIds, [6, 42]);
 });

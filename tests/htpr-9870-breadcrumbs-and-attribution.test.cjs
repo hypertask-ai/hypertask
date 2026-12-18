@@ -187,7 +187,6 @@ test("seat billing failures report as server errors and reach PostHog with trust
     "@/lib/seatBillingLock": {},
     "@/utils/controllers/stripe/webhook/subscriptionEntitlement": {},
     "@/lib/flags": {
-      FEATURE_FLAG_OWNER_USER_ID: 6,
       HTPR_10572_STRIPE_REQUEST_ID_PREFIX_FLAG: "htpr-10572-stripe-request-id-prefix",
       ...stubFlags({ "htpr-10572-stripe-request-id-prefix": true }),
     },

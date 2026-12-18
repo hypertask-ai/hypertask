@@ -4,7 +4,6 @@ import type Stripe from "stripe";
 
 import { clearStoredSubscriptionEntitlement } from "@/lib/clearStoredSubscriptionEntitlement";
 import {
-  FEATURE_FLAG_OWNER_USER_ID,
   HTPR_10572_STRIPE_REQUEST_ID_PREFIX_FLAG,
   isFeatureEnabled,
 } from "@/lib/flags";
@@ -37,6 +36,7 @@ type SeatBillingTeam = {
   activeSubscriptionPlanItemId: string | null;
   stripe_customer_id: string | null;
   compedUntil: Date | null;
+  googleAccount?: { userId: number } | null;
   subscriptionPlan: Array<{
     id: string;
     teamId: string;
@@ -114,6 +114,7 @@ const productionAdapter: SeatBillingAdapter = {
         activeSubscriptionPlanItemId: true,
         stripe_customer_id: true,
         compedUntil: true,
+        googleAccount: { select: { userId: true } },
         subscriptionPlan: {
           select: {
             id: true,
@@ -240,18 +241,22 @@ function isMissingSubscriptionItem(
   );
 }
 
-async function shouldTreatAsMissingSubscriptionItem(
+export async function isMissingSubscriptionItemForTeam(
   error: unknown,
+  billingUserId?: number | null,
 ): Promise<boolean> {
   if (isMissingSubscriptionItem(error, false)) {
     return true;
   }
+  if (!isMissingSubscriptionItem(error, true)) {
+    return false;
+  }
   const matchPrefixedRequestId = await isFeatureEnabled(
     HTPR_10572_STRIPE_REQUEST_ID_PREFIX_FLAG,
-    FEATURE_FLAG_OWNER_USER_ID,
+    billingUserId ?? null,
   );
   if (matchPrefixedRequestId) {
-    return isMissingSubscriptionItem(error, true);
+    return true;
   }
   return false;
 }
@@ -340,7 +345,7 @@ async function retrieveCurrentSubscriptionItem(
         "Stored subscription item does not belong to the active plan",
       );
     } catch (error) {
-      if (!(await shouldTreatAsMissingSubscriptionItem(error))) throw error;
+      if (!(await isMissingSubscriptionItemForTeam(error, team.googleAccount?.userId ?? null))) throw error;
       retrievalErrorWasMissing = true;
       retrievalError = error;
     }
@@ -364,11 +369,7 @@ async function retrieveCurrentSubscriptionItem(
   );
   const currentItem = priceMatches.length === 1 ? priceMatches[0] : undefined;
   if (!currentItem) {
-    if (
-      items.length === 0 &&
-      (retrievalErrorWasMissing ||
-        (await shouldTreatAsMissingSubscriptionItem(retrievalError)))
-    ) {
+    if (items.length === 0 && retrievalErrorWasMissing) {
       throw new OrphanedSubscriptionItemError(itemId, subscriptionId);
     }
     throw retrievalError;
