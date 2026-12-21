@@ -178,7 +178,7 @@ export async function handleLegacySseRequest(
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(incoming.body),
-              }), incoming.authInfo, catalog, { sessionId: transport.sessionId }))
+              }), incoming.authInfo, catalog, { sessionId: transport.sessionId, surface: 'legacy_sse' }))
               if (rpcResponse.status !== 202) await transport.send(await rpcResponse.json())
             } else {
               await transport.handleMessage(incoming.body, { authInfo: incoming.authInfo })
