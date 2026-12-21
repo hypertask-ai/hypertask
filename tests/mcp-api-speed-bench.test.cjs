@@ -35,6 +35,10 @@ test('contract snapshot diffs catch status, header, missing key and body leaks',
   const leak = snap({ success: true, projects: [{ id: 1, title: 'private board' }] });
   assert.ok(diffContractSnapshots(base, leak).some(diff => diff.includes('body')));
 });
+test('single report summary renders median metrics and noise', async () => {
+  const { formatSingleReportMarkdown } = await helpers;
+  assert.ok(formatSingleReportMarkdown(report([100, 110])).includes('| projects | 10.0/20.0/105.0 | 10.0 |'));
+});
 test('comparison gates p99 past the noise floor and fails on errors or empty work', async () => {
   const { evaluateComparison } = await helpers;
   const passes = evaluateComparison(report([100, 130]), report([120, 130]));

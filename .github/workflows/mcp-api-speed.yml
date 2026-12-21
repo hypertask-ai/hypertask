@@ -100,10 +100,11 @@ jobs:
           serving() { [[ $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/login) == 200 ]]; }
           start_server() { (cd "app-$1" && exec setsid npx next start -H 127.0.0.1 -p 3100 > "$GITHUB_WORKSPACE/report/server-$1.log" 2>&1) & server=$!; for attempt in {1..60}; do serving && break; kill -0 "$server"; sleep 2; done; serving; }
           stop_server() { kill -- -"$server"; for attempt in {1..30}; do curl -s -o /dev/null http://127.0.0.1:3100/login || return 0; sleep 1; done; echo "::error::$1 server still answers on port 3100"; return 1; }
-          measure() { start_server "$1"; (cd app-candidate && BENCH_REVISION=$(git -C "../app-$1" rev-parse HEAD) node scripts/speed/mcp-api-bench.mjs --base-url http://127.0.0.1:3100 --fixture "$fixture" --rps "$RPS" --duration "$DURATION" --runs "$RUNS" --out "$GITHUB_WORKSPACE/report/$1.json"); status=$?; stop_server "$1"; return $status; }
+          measure() { start_server "$1"; status=0; (cd app-candidate && BENCH_REVISION=$(git -C "../app-$1" rev-parse HEAD) node scripts/speed/mcp-api-bench.mjs --base-url http://127.0.0.1:3100 --fixture "$fixture" --rps "$RPS" --duration "$DURATION" --runs "$RUNS" --out "$GITHUB_WORKSPACE/report/$1.json") || status=$?; stop_server "$1"; return $status; }
           start_server candidate
-          (cd app-candidate && node scripts/speed/mcp-api-bench.mjs --base-url http://127.0.0.1:3100 --fixture "$fixture" --seed-only)
+          seed_status=0; (cd app-candidate && node scripts/speed/mcp-api-bench.mjs --base-url http://127.0.0.1:3100 --fixture "$fixture" --seed-only) || seed_status=$?
           stop_server candidate
+          if [ "$seed_status" -ne 0 ]; then exit "$seed_status"; fi
           if [ "$COMPARE_BASE" = true ]; then measure base; fi
           measure candidate
       - if: inputs.compare_base
@@ -113,6 +114,9 @@ jobs:
           args=(--compare ../report/base.json --out ../report/candidate.json); if [ "$GATE" = 'true' ]; then args+=(--gate); fi
           status=0; node scripts/speed/mcp-api-bench.mjs "${args[@]}" > ../report/comparison.md || status=$?
           cat ../report/comparison.md >> "$GITHUB_STEP_SUMMARY"; exit "$status"
+      - if: "!inputs.compare_base"
+        working-directory: app-candidate
+        run: node scripts/speed/mcp-api-bench.mjs --summary ../report/candidate.json | tee ../report/baseline.md >> "$GITHUB_STEP_SUMMARY"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: { name: mcp-api-speed-report, path: report, if-no-files-found: warn }

@@ -16,7 +16,12 @@ export function parseServerTiming(header) {
   for (const part of String(header ?? '').split(',')) {
     const [rawName, ...attrs] = part.trim().split(';'), name = rawName?.trim();
     if (!name) continue;
-    const attr = key => attrs.map(item => new RegExp(`^${key}="?([^"]*)"?$`).exec(item.trim())).find(Boolean)?.[1], dur = attr('dur'), desc = attr('desc');
+    const attr = key => {
+      const prefix = `${key}=`;
+      const hit = attrs.map(item => item.trim()).find(item => item.startsWith(prefix));
+      return hit ? hit.slice(prefix.length).replace(/^"|"$/g, '') : undefined;
+    };
+    const dur = attr('dur'), desc = attr('desc');
     if (name === 'db_q') { if (dur !== undefined) out.dbQueryMs = Number(dur); if (desc !== undefined) out.dbQueries = Number(desc); }
     else if (name === 'db_max' && dur !== undefined) out.dbMaxMs = Number(dur);
     else if (phases[name] && dur !== undefined) out[phases[name]] = Number(dur);
@@ -77,10 +82,10 @@ async function parseBody(response, rpcId) {
 async function mintToken(baseUrl, caller) {
   const cookie = caller.cookies.filter(item => ['ht_session', 'nookies_user'].includes(item.name)).map(item => `${item.name}=${item.value}`).join('; ');
   const response = await localFetch(baseUrl, '/api/mcp/token', { method: 'POST', headers: { Cookie: cookie } });
-  if (!response.ok) throw new Error(`Token mint ${caller.email}: HTTP ${response.status}`);
+  if (!response.ok) throw new Error(`Token mint ${caller.id}: HTTP ${response.status}`);
   const data = await response.json(); if (typeof data.token !== 'string' || !data.token) throw new Error('Token mint: missing token'); return data.token;
 }
-function workCount(body) { if (!body || typeof body !== 'object') return 0; const tools = body.result?.tools ?? body.tools; return (body.tasks?.length ?? 0) + (body.projects?.length ?? 0) + (body.comments?.length ?? 0) + (Array.isArray(tools) ? tools.length : 0) + (body.boards?.reduce((sum, board) => sum + (board.tasks?.length ?? 0), 0) ?? 0); }
+function workCount(body) { if (!body || typeof body !== 'object') return 0; const tools = body.result?.tools ?? body.tools; return (body.tasks?.length ?? 0) + (body.task ? 1 : 0) + (body.projects?.length ?? 0) + (body.comments?.length ?? 0) + (Array.isArray(tools) ? tools.length : 0) + (body.boards?.reduce((sum, board) => sum + (board.tasks?.length ?? 0), 0) ?? 0); }
 async function boardTasks(baseUrl, token, boardId) { const response = await localFetch(baseUrl, `/api/mcp/tasks?project_id=${boardId}&limit=100`, { headers: authHeaders(token) }); if (!response.ok) throw new Error(`Board read: HTTP ${response.status}`); return (await response.json()).tasks ?? []; }
 async function seedTasks(baseUrl, token, fixture) {
   for (const [boardIndex, board] of fixture.boards.entries()) {
@@ -88,7 +93,7 @@ async function seedTasks(baseUrl, token, fixture) {
     for (let index = 0; index < 10; index++) {
       const title = `MCP speed seed ${board.id} ${index}`;
       if (titles.has(title)) continue;
-      const response = await localFetch(baseUrl, '/api/mcp/tasks/create', { method: 'POST', headers: { ...authHeaders(token), 'Content-Type': 'application/json' }, body: JSON.stringify({ project_id: board.id, section_id: board.columns?.[0]?.id, title, description: `Seeded task ${index} for the MCP API speed benchmark.`, priority: index % 5, assignee: [(boardIndex * 10 + index) % 2 ? fixture.callers.member.id : fixture.callers.owner.id] }) });
+      const response = await localFetch(baseUrl, '/api/mcp/tasks/create', { method: 'POST', headers: { ...authHeaders(token), 'Content-Type': 'application/json' }, body: JSON.stringify({ project_id: board.id, section_id: board.columns?.[0]?.id, title, description: `Seeded task ${index} for the MCP API speed benchmark.`, priority: index % 5, assignee_ids: [(boardIndex * 10 + index) % 2 ? fixture.callers.member.id : fixture.callers.owner.id] }) });
       if (!response.ok) throw new Error(`Seed task create: HTTP ${response.status}`);
     }
   }
@@ -125,10 +130,11 @@ function loadTargets(tokens, fixture, taskIds) {
   return targets;
 }
 async function measureRun(baseUrl, tokens, targets, rps, durationSeconds, runIndex) {
+  const byEndpoint = Object.fromEntries(ENDPOINTS.map(name => [name, targets.filter(item => item.endpoint === name)]));
   const samples = Object.fromEntries(ENDPOINTS.map(name => [name, []])), errors = Object.fromEntries(ENDPOINTS.map(name => [name, 0])), works = Object.fromEntries(ENDPOINTS.map(name => [name, 0])), timings = Object.fromEntries(ENDPOINTS.map(name => [name, Object.fromEntries(TIMING_FIELDS.map(field => [field, []]))]));
   const total = Math.max(ENDPOINTS.length, Math.round(rps * durationSeconds)), interval = 1000 / rps, startedAt = performance.now(), pending = [];
   for (let index = 0; index < total; index++) {
-    const target = targets[(index + runIndex) % targets.length], wait = startedAt + index * interval - performance.now();
+    const endpoint = ENDPOINTS[(index + runIndex) % ENDPOINTS.length], group = byEndpoint[endpoint], target = group[(Math.floor(index / ENDPOINTS.length) + runIndex) % group.length], wait = startedAt + index * interval - performance.now();
     if (wait > 1) await new Promise(resolve => setTimeout(resolve, wait));
     pending.push((async () => {
       const started = performance.now();
@@ -143,10 +149,20 @@ async function measureRun(baseUrl, tokens, targets, rps, durationSeconds, runInd
     })());
   }
   await Promise.all(pending);
-  return { endpoints: Object.fromEntries(ENDPOINTS.map(name => [name, { ...computePercentiles(samples[name]), errors: errors[name], workCount: works[name], serverTiming: Object.fromEntries(TIMING_FIELDS.map(field => [field, average(timings[name][field])])) }])) };
+  return { endpoints: Object.fromEntries(ENDPOINTS.map(name => { const pct = computePercentiles(samples[name]); return [name, { p50Ms: pct.p50, p95Ms: pct.p95, p99Ms: pct.p99, errors: errors[name], workCount: works[name], serverTiming: Object.fromEntries(TIMING_FIELDS.map(field => [field, average(timings[name][field])])) }]; })) };
+}
+export function formatSingleReportMarkdown(report) {
+  const names = endpointNames(report), rows = ['# MCP API speed baseline', `Revision: ${report.revision ?? 'unknown'} · CPU: ${report.environment?.cpu ?? 'unknown'} (${report.environment?.cores ?? '?'} cores)`, '| Endpoint | p50/p95/p99 ms | Noise % | db_q ms/q · auth_db ms | Errors | Work |', '| --- | --- | ---: | --- | ---: | ---: |'];
+  for (const name of names) {
+    const runs = report.runs.map(run => run.endpoints[name]), p99s = runs.map(item => item.p99Ms), noise = Math.abs(Math.max(...p99s) - Math.min(...p99s)) / Math.max(1, Math.min(...p99s)) * 100;
+    const triple = ['p50Ms', 'p95Ms', 'p99Ms'].map(field => median(runs.map(item => item[field])).toFixed(1)).join('/');
+    rows.push(`| ${name} | ${triple} | ${noise.toFixed(1)} | ${median(runs.map(item => item.serverTiming?.dbQueryMs ?? 0)).toFixed(1)}/${median(runs.map(item => item.serverTiming?.dbQueries ?? 0)).toFixed(1)} · ${median(runs.map(item => item.serverTiming?.authDbMs ?? 0)).toFixed(1)} | ${runs.reduce((s, item) => s + item.errors, 0)} | ${runs.reduce((s, item) => s + item.workCount, 0)} |`);
+  }
+  return rows.join('\n') + '\n';
 }
 async function main() {
-  const { values: options } = parseArgs({ options: { compare: { type: 'string' }, out: { type: 'string' }, gate: { type: 'boolean', default: false }, 'base-url': { type: 'string' }, fixture: { type: 'string' }, 'seed-only': { type: 'boolean', default: false }, rps: { type: 'string' }, duration: { type: 'string' }, runs: { type: 'string' } } });
+  const { values: options } = parseArgs({ options: { compare: { type: 'string' }, summary: { type: 'string' }, out: { type: 'string' }, gate: { type: 'boolean', default: false }, 'base-url': { type: 'string' }, fixture: { type: 'string' }, 'seed-only': { type: 'boolean', default: false }, rps: { type: 'string' }, duration: { type: 'string' }, runs: { type: 'string' } } });
+  if (options.summary) { console.log(formatSingleReportMarkdown(JSON.parse(await readFile(options.summary, 'utf8')))); return; }
   if (options.compare && options.out) {
     const result = evaluateComparison(JSON.parse(await readFile(options.compare, 'utf8')), JSON.parse(await readFile(options.out, 'utf8')));
     console.log(result.markdown);
@@ -154,7 +170,7 @@ async function main() {
     if (options.gate && !result.ok) process.exitCode = 1;
     return;
   }
-  if (!options.out || !options['base-url'] || !options.fixture) throw new Error('--base-url <url> --fixture <contract-fixture.json> --out <json> are required');
+  if (!options['base-url'] || !options.fixture || (!options['seed-only'] && !options.out)) throw new Error('--base-url <url> --fixture <contract-fixture.json> (--seed-only or --out <json>) are required');
   const baseUrl = assertLoopbackUrl(options['base-url']).origin, fixture = JSON.parse(await readFile(options.fixture, 'utf8')), callers = fixture.callers ?? {};
   if (!callers.owner || !callers.member || !callers.guest || fixture.boards?.length !== 2) throw new Error('Contract fixture with owner, member, guest and two boards required');
   const tokens = { owner: await mintToken(baseUrl, callers.owner) };
