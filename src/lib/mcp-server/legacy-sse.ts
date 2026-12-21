@@ -1,6 +1,8 @@
 import { boardAccessCatalog } from "./board-access-catalog";
 import { observeFeedbackTools } from '@/lib/aiFeedback/automatic'
 import { rememberFeedbackClient } from '@/lib/aiFeedback/clientInfo'
+import { feedbackClient } from '@/lib/aiFeedback/input'
+import { recordMcpAnalytics } from '@/lib/telemetry/mcpAnalytics'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js'
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js'
@@ -8,7 +10,13 @@ import type { ServerResponse } from 'node:http'
 import { PassThrough, Readable } from 'node:stream'
 import crypto from 'node:crypto'
 import { publishLegacySse, publishLegacySseAcrossProcesses, subscribeLegacySseAcrossProcesses } from './legacySseBus'
-import { handleStatelessMcpRequest, MCP_SERVER_INFO, type PortableTool } from './stateless-http'
+import {
+  DEFAULT_PROTOCOL_VERSION,
+  handleStatelessMcpRequest,
+  MCP_SERVER_INFO,
+  STATELESS_PROTOCOL_VERSIONS,
+  type PortableTool,
+} from './stateless-http'
 import { selectMcpTools } from './consolidated-tools'
 import { appendCodeModeTools } from './code-mode'
 import { appendAgentChatTools } from './tools/chat-inbox.tool'
@@ -158,9 +166,12 @@ export async function handleLegacySseRequest(
             const method = (incoming.body as { method?: unknown } | null)?.method
             const userId = Number(incoming.authInfo.clientId)
             const ctx = incoming.authInfo.extra?.mcpAuthContext as McpAuthContext | undefined
+            const initParams = method === 'initialize'
+              ? (incoming.body as { params?: { protocolVersion?: unknown; clientInfo?: { name?: unknown; version?: unknown } } }).params
+              : undefined
+            const initStartedAt = method === 'initialize' ? Date.now() : 0
             if (method === 'initialize') {
-              const params = (incoming.body as { params?: { clientInfo?: { name?: unknown } } }).params
-              rememberFeedbackClient(incoming.authInfo.token, params?.clientInfo?.name, userId)
+              rememberFeedbackClient(incoming.authInfo.token, initParams?.clientInfo?.name, userId)
             }
             if (method === 'tools/list' || method === 'tools/call') {
               const presenceTool = getAgentPresenceTool()
@@ -178,10 +189,32 @@ export async function handleLegacySseRequest(
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(incoming.body),
-              }), incoming.authInfo, catalog, { sessionId: transport.sessionId }))
+              }), incoming.authInfo, catalog, { sessionId: transport.sessionId, surface: 'legacy_sse' }))
               if (rpcResponse.status !== 202) await transport.send(await rpcResponse.json())
             } else {
               await transport.handleMessage(incoming.body, { authInfo: incoming.authInfo })
+              if (method === 'initialize') {
+                const clientName = feedbackClient(initParams?.clientInfo?.name)
+                const clientVersion = typeof initParams?.clientInfo?.version === 'string' ? initParams.clientInfo.version : undefined
+                const requestedVersion = typeof initParams?.protocolVersion === 'string' ? initParams.protocolVersion : undefined
+                const protocolVersion = requestedVersion && (STATELESS_PROTOCOL_VERSIONS as readonly string[]).includes(requestedVersion)
+                  ? requestedVersion
+                  : DEFAULT_PROTOCOL_VERSION
+                try {
+                  recordMcpAnalytics({
+                    event: '$mcp_initialize',
+                    distinctId: crypto.createHash('sha256').update(incoming.authInfo.token).digest('hex'),
+                    durationMs: Date.now() - initStartedAt,
+                    protocolVersion,
+                    serverName: MCP_SERVER_INFO.name,
+                    serverVersion: MCP_SERVER_INFO.version,
+                    surface: 'legacy_sse',
+                    sessionId: transport.sessionId,
+                    ...(clientName ? { clientName } : {}),
+                    ...(clientVersion ? { clientVersion } : {}),
+                  })
+                } catch {}
+              }
             }
           } catch {
             status = 400

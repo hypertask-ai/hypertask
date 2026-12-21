@@ -1,6 +1,13 @@
-import { rememberFeedbackClient } from '@/lib/aiFeedback/clientInfo'
+import { getFeedbackClient, rememberFeedbackClient } from '@/lib/aiFeedback/clientInfo'
 import { feedbackClient } from '@/lib/aiFeedback/input'
 import { queueAiFeedback } from '@/lib/aiFeedback/automatic'
+import { recordMcpAnalytics, safeMcpInputKeys } from '@/lib/telemetry/mcpAnalytics'
+import type {
+  McpAnalyticsErrorType,
+  McpAnalyticsEventName,
+  McpAnalyticsInput,
+  McpAnalyticsSurface,
+} from '@/lib/telemetry/mcpAnalytics'
 import crypto from 'node:crypto'
 import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
@@ -123,9 +130,60 @@ export type StatelessMcpOptions = {
   sessionId?: string
   clientName?: string
   unknownToolHint?: boolean
+  surface?: McpAnalyticsSurface
+  recordAnalytics?: (input: McpAnalyticsInput) => void
 }
 
 const deferredByRequest = new WeakMap<Request, true>()
+
+function declaredInputKeys(tool: PortableTool): ReadonlySet<string> | undefined {
+  const properties = tool.inputSchema?.properties
+  if (properties && typeof properties === 'object' && !Array.isArray(properties)) {
+    return new Set(Object.keys(properties))
+  }
+  const shape = tool.parameters?.shape
+  return shape && typeof shape === 'object' ? new Set(Object.keys(shape)) : undefined
+}
+
+function emitMcpAnalytics(
+  options: StatelessMcpOptions,
+  auth: StatelessMcpAuth,
+  input: {
+    event: McpAnalyticsEventName
+    durationMs: number
+    protocolVersion: string
+    clientName?: string
+    clientVersion?: string
+    toolName?: string
+    listedToolNames?: readonly string[]
+    inputKeys?: readonly string[]
+    isError?: boolean
+    errorType?: McpAnalyticsErrorType
+  },
+): void {
+  const clientName = input.clientName ?? options.clientName
+  try {
+    const recorder = options.recordAnalytics ?? recordMcpAnalytics
+    recorder({
+      event: input.event,
+      distinctId: crypto.createHash('sha256').update(auth.token).digest('hex'),
+      durationMs: input.durationMs,
+      protocolVersion: input.protocolVersion,
+      serverName: MCP_SERVER_INFO.name,
+      serverVersion: MCP_SERVER_INFO.version,
+      surface: options.surface ?? 'streamable_http',
+      ...(clientName ? { clientName } : {}),
+      ...(input.clientVersion ? { clientVersion: input.clientVersion } : {}),
+      ...(options.sessionId ? { sessionId: options.sessionId } : {}),
+      ...(input.toolName ? { toolName: input.toolName } : {}),
+      ...(input.listedToolNames ? { listedToolNames: input.listedToolNames } : {}),
+      ...(input.inputKeys !== undefined ? { inputKeys: input.inputKeys } : {}),
+      ...(input.isError !== undefined ? { isError: input.isError } : {}),
+      ...(input.errorType ? { errorType: input.errorType } : {}),
+      ...(!clientName ? { resolveClientName: () => getFeedbackClient(auth.token) } : {}),
+    })
+  } catch {}
+}
 
 function jsonRpcError(id: JsonRpcId, code: number, message: string, data?: unknown) {
   return {
@@ -212,18 +270,28 @@ async function dispatchMethod(
   options: StatelessMcpOptions,
 ): Promise<unknown> {
   const id = (message.id ?? null) as JsonRpcId
+  const startedAt = Date.now()
   const method = typeof message.method === 'string' ? message.method : ''
   const params = objectParams(message.params)
+  const protocolVersion = protocolVersionFrom(request, params.protocolVersion)
   const deferred = deferredByRequest.has(request)
 
   switch (method) {
     case 'initialize': {
-      const clientName = feedbackClient(objectParams(params.clientInfo).name)
+      const clientInfo = objectParams(params.clientInfo)
+      const clientName = feedbackClient(clientInfo.name)
       if (clientName) {
         options.clientName = clientName
         rememberFeedbackClient(auth.token, clientName, Number(auth.clientId))
       }
-      const protocolVersion = protocolVersionFrom(request, params.protocolVersion)
+      const clientVersion = typeof clientInfo.version === 'string' ? clientInfo.version : undefined
+      emitMcpAnalytics(options, auth, {
+        event: '$mcp_initialize',
+        durationMs: Date.now() - startedAt,
+        protocolVersion,
+        ...(clientName ? { clientName } : {}),
+        ...(clientVersion ? { clientVersion } : {}),
+      })
       return jsonRpcResult(id, {
         protocolVersion,
         capabilities: {
@@ -235,33 +303,40 @@ async function dispatchMethod(
     }
     case 'ping':
       return jsonRpcResult(id, {})
-    case 'tools/list':
+    case 'tools/list': {
       if (!tools.some((tool) => !tool.hidden && tool.name !== SEARCH_TOOLS_NAME && tool.name !== DESCRIBE_TOOL_NAME)) queueAiFeedback({ surface: 'mcp', tool: 'tools/list', errorCode: 'empty-tools-list' }, Number(auth.clientId))
-      if (deferred) {
-        const metaOnly = new URL(request.url).searchParams.get('tools') === 'meta'
-        if (metaOnly) {
-          return jsonRpcResult(id, {
-            tools: listMetaTools(tools),
-          })
-        }
-        return jsonRpcResult(id, {
-          tools: listToolsDeferred(tools),
-        })
-      }
-      return jsonRpcResult(id, {
-        tools: tools.filter((tool) => !tool.hidden).map((tool) => ({
-          name: tool.name,
-          description: tool.description,
-          inputSchema: tool.inputSchema ?? jsonSchemaFor(tool.parameters),
-          ...(tool.annotations ? { annotations: tool.annotations } : {}),
-          ...(tool.outputSchema ? { outputSchema: tool.outputSchema } : {}),
-          ...(tool.input_examples?.length ? { input_examples: tool.input_examples } : {}),
-        })),
+      const listedTools = deferred
+        ? new URL(request.url).searchParams.get('tools') === 'meta'
+          ? listMetaTools(tools)
+          : listToolsDeferred(tools)
+        : tools.filter((tool) => !tool.hidden).map((tool) => ({
+            name: tool.name,
+            description: tool.description,
+            inputSchema: tool.inputSchema ?? jsonSchemaFor(tool.parameters),
+            ...(tool.annotations ? { annotations: tool.annotations } : {}),
+            ...(tool.outputSchema ? { outputSchema: tool.outputSchema } : {}),
+            ...(tool.input_examples?.length ? { input_examples: tool.input_examples } : {}),
+          }))
+      emitMcpAnalytics(options, auth, {
+        event: '$mcp_tools_list',
+        durationMs: Date.now() - startedAt,
+        protocolVersion,
+        listedToolNames: listedTools.map((tool) => tool.name),
       })
+      return jsonRpcResult(id, { tools: listedTools })
+    }
     case 'tools/call': {
       const name = typeof params.name === 'string' ? params.name : ''
       const tool = tools.find((candidate) => candidate.name === name)
       if (!tool) {
+        emitMcpAnalytics(options, auth, {
+          event: '$mcp_unknown_tool',
+          durationMs: Date.now() - startedAt,
+          protocolVersion,
+          ...(name ? { toolName: name } : {}),
+          isError: true,
+          errorType: 'unknown_tool',
+        })
         const names = tools.map((candidate) => candidate.name)
         const advertisesSchemas = tools.some((candidate) => candidate.inputSchema)
         if (options.unknownToolHint) {
@@ -276,16 +351,37 @@ async function dispatchMethod(
         return jsonRpcError(id, -32602, `Unknown tool: ${name || '(missing)'}`)
       }
       const rawArgs = params.arguments === undefined ? {} : params.arguments
+      const inputKeys = safeMcpInputKeys(rawArgs, declaredInputKeys(tool))
       if (tool.outputSchema) {
-        return jsonRpcResult(id, await executeToolResult(tool, rawArgs, auth.token, {
+        const result = await executeToolResult(tool, rawArgs, auth.token, {
           requestId: id === null ? crypto.randomUUID() : String(id),
           clientFingerprint: crypto.createHash('sha256').update(auth.token).digest('hex'),
           ...(options.sessionId ? { sessionId: options.sessionId } : {}),
           ...(options.clientName ? { clientName: options.clientName } : {}),
-        }))
+        })
+        const errorType: McpAnalyticsErrorType | undefined = result.isError ? 'tool_error' : undefined
+        emitMcpAnalytics(options, auth, {
+          event: '$mcp_tool_call',
+          durationMs: Date.now() - startedAt,
+          protocolVersion,
+          toolName: tool.name,
+          ...(inputKeys !== undefined ? { inputKeys } : {}),
+          isError: result.isError === true,
+          ...(errorType ? { errorType } : {}),
+        })
+        return jsonRpcResult(id, result)
       }
       const parsed = tool.parameters.safeParse(tool.normalizeArguments ? tool.normalizeArguments(rawArgs) : rawArgs)
       if (!parsed.success) {
+        emitMcpAnalytics(options, auth, {
+          event: '$mcp_tool_call',
+          durationMs: Date.now() - startedAt,
+          protocolVersion,
+          toolName: tool.name,
+          ...(inputKeys !== undefined ? { inputKeys } : {}),
+          isError: true,
+          errorType: 'invalid_arguments',
+        })
         return jsonRpcError(id, -32602, 'Invalid tool arguments', parsed.error.flatten())
       }
       const requestId = id === null ? crypto.randomUUID() : String(id)
@@ -295,6 +391,14 @@ async function dispatchMethod(
           clientFingerprint: crypto.createHash('sha256').update(auth.token).digest('hex'),
           ...(options.sessionId ? { sessionId: options.sessionId } : {}),
           ...(options.clientName ? { clientName: options.clientName } : {}),
+        })
+        emitMcpAnalytics(options, auth, {
+          event: '$mcp_tool_call',
+          durationMs: Date.now() - startedAt,
+          protocolVersion,
+          toolName: tool.name,
+          ...(inputKeys !== undefined ? { inputKeys } : {}),
+          isError: false,
         })
         if (deferred) {
           const structured = parseStructuredContent(text)
@@ -309,6 +413,15 @@ async function dispatchMethod(
           content: [{ type: 'text', text }],
         })
       } catch (error) {
+        emitMcpAnalytics(options, auth, {
+          event: '$mcp_tool_call',
+          durationMs: Date.now() - startedAt,
+          protocolVersion,
+          toolName: tool.name,
+          ...(inputKeys !== undefined ? { inputKeys } : {}),
+          isError: true,
+          errorType: 'exception',
+        })
         const messageText = error instanceof Error ? error.message : 'Tool failed'
         return jsonRpcResult(id, {
           content: [{ type: 'text', text: messageText }],
