@@ -1,0 +1,18 @@
+# REST tasks and boards
+
+## Sub-features
+- Board list: `GET /api/mcp/projects` returns `{ success, projects }`.
+- Task list: `GET /api/mcp/tasks?limit=5` returns `{ success, tasks }`, newest updated first.
+- My tasks: `GET /api/mcp/tasks/mine?limit=5` returns `{ success, total, boards }` for the token's agent or user.
+- Validation: a bad `sort_order` returns 400 with `success: false`.
+
+## How to get to it (user POV)
+An agent sends `Authorization: Bearer <agent token>` to `https://app.hypertask.ai/api/mcp/...`, or uses the `hypertask` CLI, which calls the same routes.
+
+## Driving it with ht-verify-api
+`ht-verify-api drive rest-tasks-boards --base-url <url> --out .evidence/HTPR-N` proves a 200 with arrays, a 401 without a token, and a 400 on `sort_order=invalid`.
+
+## Gotchas
+- Routes wrapped by `wrapMcpRoute` send `Server-Timing`. The check runs only on responses that carry the header.
+- An agent token sees only the boards that agent was added to. An empty `projects` array still passes, but the ticket should say it was empty.
+- Rate limits return 429. Wait and rerun, and never loop.
