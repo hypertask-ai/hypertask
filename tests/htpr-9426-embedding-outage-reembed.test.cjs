@@ -5,6 +5,7 @@ const { stubFlags } = require("./helpers/flags.cjs");
 const HTPR_10388_BYOK_OPENAI_EMBEDDINGS_FLAG = "htpr-10388-byok-openai-embeddings";
 
 const OUTAGE_BODY = JSON.stringify({ error: { message: "Service temporarily unavailable. Please try again shortly.", type: "service_unavailable_error" } });
+const TIMEOUT_BODY = JSON.stringify({ error: { message: "The operation was timeout.", type: "AI_APICallError" } });
 
 function taskRow() {
   return {
@@ -45,7 +46,7 @@ function pageRow() {
   return { id: "5", title: "Roadmap", contentText: "Q1", projectId: 15, projectTitle: "Product", updatedAt: "2026-11-17T13:32:00.000Z", searchText: "Roadmap Q1" };
 }
 
-function setup(t, { route, status }) {
+function setup(t, { route, status, statuses }) {
   const writes = [];
   const warnings = [];
   const errors = [];
@@ -69,11 +70,13 @@ function setup(t, { route, status }) {
   t.mock.method(console, "warn", (...args) => { warnings.push(args.map(String).join(" ")); });
   t.mock.method(console, "error", (...args) => { errors.push(args.map(String).join(" ")); });
   t.mock.method(globalThis, "setTimeout", (resolve) => { resolve(); return 0; });
+  const sequence = statuses ?? [status];
   let calls = 0;
   t.mock.method(globalThis, "fetch", async () => {
     calls += 1;
-    if (status === 200) return Response.json({ data: [{ index: 0, embedding: Array(1536).fill(0.1) }] });
-    return new Response(OUTAGE_BODY, { status });
+    const current = sequence[Math.min(calls - 1, sequence.length - 1)];
+    if (current === 200) return Response.json({ data: [{ index: 0, embedding: Array(1536).fill(0.1) }] });
+    return new Response(current === 408 ? TIMEOUT_BODY : OUTAGE_BODY, { status: current });
   });
   return { helper, writes, warnings, errors, calls: () => calls };
 }
@@ -98,6 +101,35 @@ for (const route of [{ mode: "current" }, { mode: "customer-key", httpKey: "team
     assert.match(run.warnings[0], /\(503\)/);
   });
 }
+
+test("a 408 timeout during comment upsert retries, then writes a keyword row marked for repair and logs a warning, not an error", async (t) => {
+  const run = setup(t, { route: { mode: "current" }, status: 408 });
+
+  await run.helper.upsertCommentRowsToTurbopuffer([commentRow()]);
+
+  assert.equal(run.calls(), 5, "the comment write retried the provider five times");
+  assert.deepEqual(run.writes.map((write) => write.name), ["comments"]);
+  const [written] = run.writes[0].upsert_rows;
+  assert.equal(written.keywordOnly, true);
+  assert.equal(written.vector[0], 1);
+  assert.equal(written.vector.length, 1536);
+  assert.deepEqual(run.errors, [], "a timeout the repair fixes is a warning, not an error");
+  assert.equal(run.warnings.length, 1);
+  assert.match(run.warnings[0], /\(408\)/);
+});
+
+test("a transient 408 timeout succeeds with real vectors on retry and logs nothing", async (t) => {
+  const run = setup(t, { route: { mode: "current" }, statuses: [408, 200] });
+
+  await run.helper.upsertCommentRowsToTurbopuffer([commentRow()]);
+
+  assert.equal(run.calls(), 2, "the 408 retried once and the retry succeeded");
+  const [written] = run.writes[0].upsert_rows;
+  assert.equal(written.keywordOnly, false);
+  assert.deepEqual(written.vector.slice(0, 3), [0.1, 0.1, 0.1]);
+  assert.deepEqual(run.warnings, []);
+  assert.deepEqual(run.errors, []);
+});
 
 test("a healthy embedding writes the real vector and clears the repair marker", async (t) => {
   const run = setup(t, { route: { mode: "current" }, status: 200 });

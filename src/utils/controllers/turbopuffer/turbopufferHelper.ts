@@ -230,7 +230,7 @@ async function embedBatchWithRetry(
         const error = new Error(
           `OpenAI embeddings request failed (${response.status}): ${responseText}`
         );
-        if (response.status === 429 || response.status >= 500) {
+        if (response.status === 408 || response.status === 429 || response.status >= 500) {
           lastError = error;
           continue;
         }
