@@ -1738,7 +1738,7 @@ jobs:
         run: |
           set -euo pipefail
           CLI_BINARY="$RUNNER_TEMP/hypertask-native"
-          curl --fail --location --silent --show-error \
+          curl --fail --location --silent --show-error --retry 4 --retry-delay 2 --retry-all-errors \
             "https://github.com/hypertask-ai/cli/releases/download/v${TRUSTED_CLI_BINARY_VERSION}/hypertask-linux-x86_64" \
             --output "$CLI_BINARY"
           echo "$TRUSTED_CLI_BINARY_SHA256  $CLI_BINARY" | sha256sum --check
@@ -3011,7 +3011,7 @@ jobs:
           cp config/parity/runner/package.json config/parity/runner/package-lock.json "$PARITY_TMP/"
           npm ci --prefix "$PARITY_TMP" --ignore-scripts --no-audit --no-fund
           CLI_BINARY="$PARITY_TMP/hypertask-native"
-          curl --fail --location --silent --show-error \
+          curl --fail --location --silent --show-error --retry 4 --retry-delay 2 --retry-all-errors \
             "https://github.com/hypertask-ai/cli/releases/download/v${TRUSTED_CLI_BINARY_VERSION}/hypertask-linux-x86_64" \
             --output "$CLI_BINARY"
           if ! echo "$TRUSTED_CLI_BINARY_SHA256  $CLI_BINARY" | sha256sum --check; then
