@@ -10,6 +10,9 @@ export const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS",
 const BODY_METHODS = new Set(["POST", "PUT", "PATCH"]);
 const DYNAMIC_SEGMENT = /^\[(\.\.\.)?([^\]]+)\]$/;
 const JSON_OBJECT = { "application/json": { schema: { type: "object" } } };
+const JSON_BODY_READ = /\b(?:request|req)\.json\(\)|readJsonBody|readMcpRouteJsonBody/;
+const OPERATION_IMPORT = /from\s+["'](@\/lib\/mcp\/operations\/[^"']+)["']/g;
+const SUCCESS_RESPONSES = { 200: "Successful response", 201: "Created", 202: "Accepted", 204: "No Content" };
 const UNMAPPED_TAG = { name: "unmapped", description: "Routes without a canonical parity job" };
 const ERROR_RESPONSES = {
   400: ["BadRequest", "The request is malformed or fails validation"],
@@ -64,9 +67,11 @@ export function discoverRoutes(root = defaultRoot) {
     .map((file) => {
       const relative = path.relative(base, path.dirname(file)).split(path.sep).join("/");
       const route = relative ? `/api/mcp/${relative}` : "/api/mcp";
-      const methods = extractRouteMethods(fs.readFileSync(file, "utf8"));
+      const source = fs.readFileSync(file, "utf8");
+      const methods = extractRouteMethods(source);
       if (methods.length === 0) throw new Error(`No HTTP method export found in ${path.relative(root, file)}`);
-      return { route, methods };
+      const operations = Array.from(source.matchAll(OPERATION_IMPORT), ([, spec]) => path.join(root, "src", `${spec.slice(2)}.ts`));
+      return { route, methods, sources: [source, ...operations.map((operation) => fs.readFileSync(operation, "utf8"))] };
     })
     .sort((left, right) => byCodeUnit(left.route, right.route));
 }
@@ -84,7 +89,20 @@ function operationId(method, route) {
   return [method.toLowerCase(), ...words].join("_");
 }
 
-function buildOperation(method, route, job) {
+function handlerSource(sources, method) {
+  const start = new RegExp(`^export\\s+(?:async\\s+)?(?:function\\*?|const|let|var)\\s+${method}\\b`);
+  return sources.flatMap((text) => text.split(/^(?=export\b)/m).filter((chunk) => start.test(chunk))).join("\n");
+}
+
+function successResponses(handler, sources) {
+  const statuses = [...new Set(Array.from(handler.matchAll(/\bstatus:\s*(20[0124])\b/g), ([, status]) => status))];
+  const whole = sources.join("\n");
+  if (statuses.length === 0 && /status:\s*404\b/.test(whole) && !/\.json\(|status:\s*2\d\d/.test(whole)) return {};
+  const content = (status) => (status === "204" ? {} : { content: JSON_OBJECT });
+  return Object.fromEntries((statuses.length > 0 ? statuses : ["200"]).map((status) => [status, { description: SUCCESS_RESPONSES[status], ...content(status) }]));
+}
+
+function buildOperation(method, route, job, sources) {
   const tag = job ? job.id : UNMAPPED_TAG.name;
   const operation = {
     operationId: operationId(method, route),
@@ -92,11 +110,12 @@ function buildOperation(method, route, job) {
     description: job ? job.title : UNMAPPED_TAG.description,
     tags: [tag],
   };
-  if (BODY_METHODS.has(method)) {
+  const handler = handlerSource(sources, method);
+  if (BODY_METHODS.has(method) || JSON_BODY_READ.test(handler)) {
     operation.requestBody = { required: false, content: JSON_OBJECT };
   }
   operation.responses = {
-    200: { description: "Successful response", content: JSON_OBJECT },
+    ...successResponses(handler, sources),
     ...Object.fromEntries(
       Object.entries(ERROR_RESPONSES).map(([status, [name]]) => [status, { $ref: `#/components/responses/${name}` }]),
     ),
@@ -110,7 +129,7 @@ export function buildOpenApiSpec({ root = defaultRoot } = {}) {
   const jobFor = jobMatcher(contract);
   const usedTags = new Map();
   const paths = {};
-  for (const { route, methods } of discoverRoutes(root)) {
+  for (const { route, methods, sources } of discoverRoutes(root)) {
     const jobs = new Map(methods.map((method) => [method, jobFor(`${method} ${route}`)]));
     const fallbackJob = [...jobs.values()].find(Boolean);
     const item = {};
@@ -120,7 +139,7 @@ export function buildOpenApiSpec({ root = defaultRoot } = {}) {
       const job = jobs.get(method) ?? fallbackJob;
       const tag = job ? { name: job.id, description: job.title } : UNMAPPED_TAG;
       usedTags.set(tag.name, tag);
-      item[method.toLowerCase()] = buildOperation(method, route, job);
+      item[method.toLowerCase()] = buildOperation(method, route, job, sources);
     }
     paths[nextRouteToOpenApiPath(route)] = item;
   }
