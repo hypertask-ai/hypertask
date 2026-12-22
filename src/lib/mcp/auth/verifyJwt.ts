@@ -212,6 +212,11 @@ async function timeDbRead<T>(options: ValidateMcpAuthOptions, read: () => Promis
   }
 }
 
+function settledValue<T>(result: PromiseSettledResult<T>): T {
+  if (result.status === 'rejected') throw result.reason
+  return result.value
+}
+
 export async function validateJwtToken(token: string, options: ValidateMcpAuthOptions = {}): Promise<McpAuthContext | null> {
   const log = options.boundedLogging ? boundedMcpAuthLog : console.log
   const verifyStarted = performance.now()
@@ -226,41 +231,73 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
     : undefined
 
   try {
-    let userId: number | null = null
-    let email: string | null = null
+    const userId: number | null = decoded.userId && typeof decoded.userId === 'number' ? decoded.userId : null
+    const email: string | null = !userId && decoded.sub && typeof decoded.sub === 'string' ? decoded.sub.toLowerCase() : null
+    if (!userId && !email) return null
 
-    if (decoded.userId && typeof decoded.userId === 'number') {
-      userId = decoded.userId
-    } else if (decoded.sub && typeof decoded.sub === 'string') {
-      email = decoded.sub.toLowerCase()
-    } else {
-      return null
+    const userSelect = { id: true, email: true, displayName: true, mcpTokensRevokedAt: true }
+    const readOAuthClient = async (clientId: string) => prisma.oAuthClient.findUnique({
+      where: { client_id: clientId },
+      select: { client_id: true },
+    })
+    const revocationJtisFor = (ownerId: number) => {
+      const jtis = tokenRevocationJtis(ownerId, token, decoded)
+      if (isOAuthAccessToken && oauthClientId === undefined) jtis.push(oauthLegacyRevocationJti(ownerId))
+      return jtis
     }
+    const readRevokedToken = async (ownerId: number) => prisma.revokedToken.findFirst({
+      where: {
+        user_id: ownerId,
+        jti: { in: revocationJtisFor(ownerId) },
+      },
+    })
+    const readAgent = async (ownerId: number, id: string, agentTeamId?: string, deviceUnpinEnabled = false) => prisma.agent.findFirst({
+      where: {
+        id,
+        userId: ownerId,
+        revokedAt: null,
+        ...(agentTeamId
+          ? deviceUnpinEnabled
+            ? { OR: [agentWithinTeamWhere(agentTeamId), { devicePairingId: { not: null } }, { issuedDevicePairing: { isNot: null } }] }
+            : agentWithinTeamWhere(agentTeamId)
+          : {}),
+      },
+      select: {
+        id: true,
+        displayName: true,
+        mcpTokenHash: true,
+        mcpTokenJti: true,
+        devicePairingId: true,
+        issuedDevicePairing: { select: { id: true } },
+        runtimeGeneration: true,
+        credentialTeamId: true,
+        credentialTeamAccessBinding: true,
+        permissions: true,
+      },
+    })
 
-    let user
-    if (userId) {
-      user = await timeDbRead(options, () => prisma.user.findUnique({
-        where: { id: userId },
-        select: {
-          id: true,
-          email: true,
-          displayName: true,
-          mcpTokensRevokedAt: true,
-        }
-      }))
-    } else if (email) {
-      user = await timeDbRead(options, () => prisma.user.findFirst({
-        where: { email },
-        select: {
-          id: true,
-          email: true,
-          displayName: true,
-          mcpTokensRevokedAt: true,
-        }
-      }))
-    } else {
-      return null
-    }
+    const rawAgentId = decoded.agentId
+    const rawAgentTeamId = decoded[AGENT_TEAM_ID_CLAIM]
+    const rawAgentTeamAccessBinding = decoded[AGENT_TEAM_ACCESS_BINDING_CLAIM]
+    const hasAgentTeamScope =
+      rawAgentTeamId !== undefined || rawAgentTeamAccessBinding !== undefined
+
+    const batch = userId
+      ? await timeDbRead(options, () => Promise.allSettled([
+          (async () => prisma.user.findUnique({ where: { id: userId }, select: userSelect }))(),
+          typeof oauthClientId === 'string' ? readOAuthClient(oauthClientId) : null,
+          readRevokedToken(userId),
+          !hasAgentTeamScope && typeof rawAgentId === 'string' && rawAgentId.trim().length > 0
+            ? readAgent(userId, rawAgentId)
+            : null,
+        ]))
+      : null
+
+    const user = batch
+      ? settledValue(batch[0])
+      : email
+        ? await timeDbRead(options, () => prisma.user.findFirst({ where: { email }, select: userSelect }))
+        : null
 
     if (options.failureSnapshot) options.failureSnapshot.user = user ?? null
     if (!user) {
@@ -270,10 +307,9 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
     if (isOAuthAccessToken) {
       if (oauthClientId === null) return null
       if (oauthClientId !== undefined) {
-        const client = await timeDbRead(options, () => prisma.oAuthClient.findUnique({
-          where: { client_id: oauthClientId },
-          select: { client_id: true },
-        }))
+        const client = batch
+          ? settledValue(batch[1])
+          : await timeDbRead(options, () => readOAuthClient(oauthClientId))
         if (options.failureSnapshot) options.failureSnapshot.oauthClient = client
         if (!client) {
           log('[MCP Auth] OAuth client was removed')
@@ -282,16 +318,9 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
       }
     }
 
-    const revocationJtis = tokenRevocationJtis(user.id, token, decoded)
-    if (isOAuthAccessToken && oauthClientId === undefined) {
-      revocationJtis.push(oauthLegacyRevocationJti(user.id))
-    }
-    const revokedToken = await timeDbRead(options, () => prisma.revokedToken.findFirst({
-      where: {
-        user_id: user.id,
-        jti: { in: revocationJtis },
-      },
-    }))
+    const revokedToken = batch
+      ? settledValue(batch[2])
+      : await timeDbRead(options, () => readRevokedToken(user.id))
 
     if (options.failureSnapshot) options.failureSnapshot.revokedToken = revokedToken
     if (revokedToken) {
@@ -323,14 +352,9 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
     let agentRuntimeGeneration: number | null = null
     let agentRole: AgentRole | undefined
     let agentTokenGeneration: string | null = null
-    const rawAgentId = decoded.agentId
     if (Object.hasOwn(decoded, "agentId") && (typeof rawAgentId !== "string" || rawAgentId.trim().length === 0)) {
       return null
     }
-    const rawAgentTeamId = decoded[AGENT_TEAM_ID_CLAIM]
-    const rawAgentTeamAccessBinding = decoded[AGENT_TEAM_ACCESS_BINDING_CLAIM]
-    const hasAgentTeamScope =
-      rawAgentTeamId !== undefined || rawAgentTeamAccessBinding !== undefined
     if (
       hasAgentTeamScope &&
       (typeof rawAgentId !== 'string' ||
@@ -364,30 +388,9 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
         const { HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG } = await import('@/lib/flags/definitions/htpr-10287-device-login-unpin')
         if (await isFeatureEnabled(HTPR_10287_DEVICE_LOGIN_UNPIN_FLAG, user.id)) deviceUnpinEnabled = true
       }
-      const agent = await timeDbRead(options, () => prisma.agent.findFirst({
-        where: {
-          id: rawAgentId,
-          userId: user.id,
-          revokedAt: null,
-          ...(agentTeamId
-            ? deviceUnpinEnabled
-              ? { OR: [agentWithinTeamWhere(agentTeamId), { devicePairingId: { not: null } }, { issuedDevicePairing: { isNot: null } }] }
-              : agentWithinTeamWhere(agentTeamId)
-            : {}),
-        },
-        select: {
-          id: true,
-          displayName: true,
-          mcpTokenHash: true,
-          mcpTokenJti: true,
-          devicePairingId: true,
-          issuedDevicePairing: { select: { id: true } },
-          runtimeGeneration: true,
-          credentialTeamId: true,
-          credentialTeamAccessBinding: true,
-          permissions: true,
-        },
-      }))
+      const agent = batch && !agentTeamId
+        ? settledValue(batch[3])
+        : await timeDbRead(options, () => readAgent(user.id, rawAgentId, agentTeamId, deviceUnpinEnabled))
       if (!agent) {
         log('[MCP Auth] Invalid or revoked agent on token:', rawAgentId)
         return null
