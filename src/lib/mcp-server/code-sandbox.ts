@@ -11,10 +11,20 @@ export const CODE_MODE_LIMITS = Object.freeze({
   stackBytes: 256 * 1024,
 })
 
+let cachedModulePromise: ReturnType<typeof newQuickJSWASMModuleFromVariant> | undefined
+
+function getQuickJsModule() {
+  cachedModulePromise ??= newQuickJSWASMModuleFromVariant(variant).catch((error: unknown) => {
+    cachedModulePromise = undefined
+    throw error
+  })
+  return cachedModulePromise
+}
+
 export async function executeCodeSandbox(code: string, call: (name: string, args: unknown, index: number) => Promise<unknown>): Promise<unknown> {
   if (code.length > CODE_MODE_LIMITS.maxCodeLength) throw new Error('Code Mode script is too long')
   const runInCallerContext = AsyncLocalStorage.snapshot()
-  const runtime = (await newQuickJSWASMModuleFromVariant(variant)).newRuntime()
+  const runtime = (await getQuickJsModule()).newRuntime()
   runtime.setMemoryLimit(CODE_MODE_LIMITS.memoryBytes)
   runtime.setMaxStackSize(CODE_MODE_LIMITS.stackBytes)
   const deadline = Date.now() + CODE_MODE_LIMITS.timeoutMs

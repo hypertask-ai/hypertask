@@ -19,12 +19,17 @@ const executeParameters = z.object({
   code: z.string().min(1).max(CODE_MODE_LIMITS.maxCodeLength).describe('Async JavaScript body; await hypertask.call(name, args) and return a JSON-serializable value'),
 }).strict()
 
-export async function appendCodeModeTools(tools: readonly PortableTool[], userId: number): Promise<readonly PortableTool[]> {
+export function isLeanCodeModeRequest(request: Request): boolean {
+  const isCode = (value: string | null) => value?.trim().toLowerCase() === 'code'
+  return isCode(new URL(request.url).searchParams.get('mode')) || isCode(request.headers.get('X-MCP-Mode'))
+}
+
+export async function appendCodeModeTools(tools: readonly PortableTool[], userId: number, options: { lean?: boolean } = {}): Promise<readonly PortableTool[]> {
   try {
     if (!await isFeatureEnabled(HTPR_9816_MCP_CODE_MODE_FLAG, userId)) return tools
   } catch { return tools }
   const catalog = tools.filter((tool) => !tool.hidden && tool.name !== CODE_SEARCH_NAME && tool.name !== CODE_EXECUTE_NAME)
-  return [...tools, {
+  return [...(options.lean ? [] : tools), {
     name: CODE_SEARCH_NAME,
     description: 'Search the caller-accessible MCP operation specs by query and resource category. Returns names, short descriptions and complete input schemas for hypertask.call.',
     parameters: searchParameters,

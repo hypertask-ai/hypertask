@@ -15,7 +15,7 @@ import { extractBearerToken, validateMcpAuth } from '@/lib/mcp/auth'
 import { hasAnyManagementPermission } from '@/lib/mcp/managementPermissions'
 import { resolvePortableTools } from './listQueryContract'
 import { selectMcpTools } from './consolidated-tools'
-import { appendCodeModeTools } from './code-mode'
+import { appendCodeModeTools, isLeanCodeModeRequest } from './code-mode'
 import { appendAgentChatTools } from './tools/chat-inbox.tool'
 import { getAgentRole } from '@/lib/mcp/agents/scopes'
 import { releaseFlagSnapshotUnless, upstashFlagAudience, withFeatureFlagSnapshot as withUpstashFlagAudience } from '@/lib/flags/modeCache'
@@ -150,7 +150,7 @@ export async function mcpHandler(request: Request): Promise<Response> {
         true,
         true,
         true,
-      ), ctx), ctx.user.id), ctx.user.id)
+      ), ctx), ctx.user.id), ctx.user.id, { lean: isLeanCodeModeRequest(working) })
       if (isLegacySseRequest(working)) {
         return handleLegacySseRequest(working, authInfo, resolvedTools, portableTools)
       }
