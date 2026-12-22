@@ -125,3 +125,19 @@ test('the MCP handler serves the lean list for ?mode=code and X-MCP-Mode, and th
   assert.ok(full.length > 2 && full.includes('hypertask_tasks'))
   assert.deepEqual(full.slice(-2), [SEARCH, EXECUTE])
 })
+
+test('the real MCP HTTP handler lists exactly the two Code Mode tools with full input schemas for ?mode=code', async () => {
+  const { handleMcpHttp } = loadModule('src/lib/mcp-server/mcp-http.ts', { 'server-only': {}, '@/lib/mcp/auth': { extractBearerToken: () => 'fixture' } })
+  const lean = await appendCodeModeTools(tools, 1, { lean: true })
+  const response = await handleMcpHttp(new Request('https://x.invalid/mcp?mode=code', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer fixture', 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+  }), { authenticate: async () => ({ token: 'fixture', clientId: '7', scopes: [] }), tools: lean })
+  const { result } = await response.json()
+  assert.deepEqual(result.tools.map((entry) => entry.name), [SEARCH, EXECUTE])
+  const [search, execute] = result.tools
+  for (const key of ['query', 'category', 'limit']) assert.ok(key in search.inputSchema.properties, key)
+  assert.ok('code' in execute.inputSchema.properties)
+  assert.ok(execute.inputSchema.required.includes('code'))
+})

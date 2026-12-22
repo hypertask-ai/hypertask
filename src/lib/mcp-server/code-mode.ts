@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { isFeatureEnabled } from '@/lib/flags'
 import { HTPR_9816_MCP_CODE_MODE_FLAG } from '@/lib/flags/definitions/htpr-9816-mcp-code-mode'
-import { describeToolCatalog, searchToolCatalog } from './deferred-tools'
+import { describeToolCatalog, jsonSchemaFor, searchToolCatalog } from './deferred-tools'
 import { executeCodeSandbox, CODE_MODE_LIMITS } from './code-sandbox'
 import { executeToolResult } from './tool-response'
 import type { PortableTool } from './stateless-http'
@@ -33,6 +33,7 @@ export async function appendCodeModeTools(tools: readonly PortableTool[], userId
     name: CODE_SEARCH_NAME,
     description: 'Search the caller-accessible MCP operation specs by query and resource category. Returns names, short descriptions and complete input schemas for hypertask.call.',
     parameters: searchParameters,
+    inputSchema: jsonSchemaFor(searchParameters),
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     outputSchema: { type: 'object', properties: { tools: { type: 'array', items: { type: 'object' } } }, required: ['tools'] },
     execute: async (args) => {
@@ -47,6 +48,7 @@ export async function appendCodeModeTools(tools: readonly PortableTool[], userId
     name: CODE_EXECUTE_NAME,
     description: 'Run an async JavaScript body in an isolated runtime exposing only hypertask.call(name, args). Return JSON. No Node, files, environment, network, imports or dynamic code generation. Maximum 25 serialized tool calls, 5 seconds, 16 MiB memory, 262144 JSON characters per boundary. Uses existing caller permissions; cannot invoke Code Mode recursively. Not a transaction: completed or in-flight writes are not rolled back on error or timeout; check before retrying.',
     parameters: executeParameters,
+    inputSchema: jsonSchemaFor(executeParameters),
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     outputSchema: { type: 'object', properties: { result: {} }, required: ['result'] },
     execute: async (args, token, invocation) => {
