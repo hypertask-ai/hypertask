@@ -10,7 +10,7 @@ const skillsDir = path.join(root, ".claude/skills");
 const canonical = ".claude/skills/verify-hypertask/SKILL.md";
 const mapFolder = ".claude/skills/verify-qa/reference/feature-map";
 
-test("verify-hypertask is the only verification skill entry point", () => {
+test("verify-hypertask stays the app verification entry point beside verify-mcp-api", () => {
   assert.ok(existsSync(path.join(root, canonical)));
   assert.match(read(canonical), /^---\nname: verify-hypertask\ndescription: .+\n---/);
   for (const retired of ["verify-qa", "verify-design", "verify-on-phone", "verify-visual"]) {
@@ -20,7 +20,7 @@ test("verify-hypertask is the only verification skill entry point", () => {
     .filter((entry) => entry.isDirectory() && entry.name.startsWith("verify"))
     .filter((entry) => existsSync(path.join(skillsDir, entry.name, "SKILL.md")))
     .map((entry) => entry.name);
-  assert.deepEqual(candidates, ["verify-hypertask"]);
+  assert.deepEqual(candidates, ["verify-hypertask", "verify-mcp-api"]);
 });
 
 test("INDEX, AGENTS and the hygiene gate point at the one skill", () => {

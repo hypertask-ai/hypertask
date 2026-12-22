@@ -37,6 +37,8 @@ Read the "when to load" column, open that SKILL.md, and follow it, including its
 | update-docs | Before the PR (user-visible change) | .claude/skills/update-docs/SKILL.md |
 | verify-hypertask | The one verification skill: local before the PR (390x844 shot), Visual Regression before a UI merge, production after deploy, design QA against the ticket frame | .claude/skills/verify-hypertask/SKILL.md |
 
+API and MCP proof (REST `/api/mcp/*`, MCP `/mcp`, OAuth discovery, Code Mode) uses `.claude/skills/verify-mcp-api/SKILL.md` alongside verify-hypertask.
+
 Performance reviews use the official shared pstack installation, not repository copies. Before reporting measurements, load `~/.agents/skills/principle-explain-the-number/SKILL.md` and `~/.agents/skills/benchmark-checklist/SKILL.md`. Install or repair pstack from its official source if either path is missing; never copy its contents into this repository.
 
 Design work uses the shared `figma-design` and `design-lead` skills under `~/.agents/skills/`. When a change touches auth, billing, or user data, `fix-bug` also reads `.claude/skills/fix-bug/reference/security-findings.md`.

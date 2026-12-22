@@ -1,0 +1,145 @@
+#!/usr/bin/env node
+const { mkdirSync, writeFileSync } = require("node:fs");
+const path = require("node:path");
+const { parseArgs } = require("node:util");
+
+const AREAS = ["rest-tasks-boards", "mcp-tools", "auth-oauth", "code-mode"];
+const PROTOCOL_VERSIONS = ["2026-07-28", "2025-11-25", "2025-03-26"];
+const CODE_SEARCH = "hypertask_code_search";
+const CODE_EXECUTE = "hypertask_code_execute";
+const KEPT_HEADERS = ["content-type", "server-timing", "www-authenticate", "mcp-protocol-version"];
+const INIT = { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "ht-verify-api", version: "1" } };
+const token = process.env.HYPERTASKS_JWT_TOKEN || "";
+
+function redact(value, space) {
+  const text = JSON.stringify(value, null, space).replace(/Bearer (?!realm=)[\w.~+/=-]+/g, "Bearer [redacted]");
+  return token ? text.split(token).join("[redacted]") : text;
+}
+
+function fail(code, message) {
+  return Object.assign(new Error(message), { code });
+}
+
+function requireToken() {
+  if (!token) throw fail("missing_token", "HYPERTASKS_JWT_TOKEN is not set; export your own agent token");
+}
+
+async function call(base, method, route, { auth = true, body } = {}) {
+  const headers = { accept: "application/json, text/event-stream" };
+  if (auth && token) headers.authorization = `Bearer ${token}`;
+  if (body) headers["content-type"] = "application/json";
+  const started = performance.now();
+  const response = await fetch(new URL(route, base), {
+    method, headers, body: body && JSON.stringify(body), redirect: "manual", signal: AbortSignal.timeout(30000),
+  });
+  const text = await response.text();
+  let json = null;
+  try { json = JSON.parse(text.startsWith("event:") ? text.split("\ndata: ")[1] : text); } catch {}
+  const kept = Object.fromEntries(KEPT_HEADERS.filter((name) => response.headers.has(name)).map((name) => [name, response.headers.get(name)]));
+  return { status: response.status, ms: Math.round(performance.now() - started), headers: kept, json };
+}
+
+let rpcId = 0;
+const rpc = (base, method, params, auth = true) => call(base, "POST", "/mcp", { auth, body: { jsonrpc: "2.0", id: ++rpcId, method, params } });
+const rpcOk = (r) => r.status === 200 && !r.json?.error && r.json?.result !== undefined && r.json.result.isError !== true;
+
+function toolValue(r) {
+  const result = r.json?.result;
+  if (result?.structuredContent) return result.structuredContent;
+  try { return JSON.parse(result?.content?.find((item) => item.type === "text")?.text); } catch { return null; }
+}
+
+async function initialize(base, t) {
+  const init = await rpc(base, "initialize", INIT);
+  const version = init.json?.result?.protocolVersion;
+  t("mcp initialize", rpcOk(init) && PROTOCOL_VERSIONS.includes(version), init, { protocolVersion: version, server: init.json?.result?.serverInfo?.name });
+}
+
+async function doctor(base, t) {
+  const unauth = await call(base, "GET", "/api/mcp/projects", { auth: false });
+  t("unauthenticated projects 401", unauth.status === 401, unauth);
+  const meta = await call(base, "GET", "/.well-known/oauth-protected-resource", { auth: false });
+  t("oauth protected resource 200", meta.status === 200 && typeof meta.json?.resource === "string", meta);
+  if (!token) return t("authenticated checks", true, null, { skipped: "HYPERTASKS_JWT_TOKEN is not set" });
+  const projects = await call(base, "GET", "/api/mcp/projects");
+  t("projects 200", projects.status === 200 && projects.json?.success === true, projects);
+  await initialize(base, t);
+}
+
+const drives = {
+  async "rest-tasks-boards"(base, t) {
+    requireToken();
+    const projects = await call(base, "GET", "/api/mcp/projects");
+    t("projects list", projects.status === 200 && Array.isArray(projects.json?.projects), projects, { count: projects.json?.projects?.length });
+    const tasks = await call(base, "GET", "/api/mcp/tasks?limit=5");
+    t("tasks list", tasks.status === 200 && Array.isArray(tasks.json?.tasks), tasks, { count: tasks.json?.tasks?.length });
+    const mine = await call(base, "GET", "/api/mcp/tasks/mine?limit=5");
+    t("my tasks", mine.status === 200 && Array.isArray(mine.json?.boards), mine, { total: mine.json?.total, boards: mine.json?.boards?.length });
+    const unauth = await call(base, "GET", "/api/mcp/tasks?limit=5", { auth: false });
+    t("unauthenticated 401", unauth.status === 401, unauth);
+    const bad = await call(base, "GET", "/api/mcp/tasks?limit=5&sort_order=invalid");
+    t("bad sort_order 400", bad.status === 400 && bad.json?.success === false, bad);
+    const timings = [projects, tasks, mine, bad].map((r) => r.headers["server-timing"]).filter(Boolean);
+    if (timings.length) t("server-timing has durations", timings.every((value) => /dur=[\d.]+/.test(value)), null, { seen: timings.length });
+  },
+  async "mcp-tools"(base, t) {
+    requireToken();
+    await initialize(base, t);
+    const list = await rpc(base, "tools/list", {});
+    const tools = list.json?.result?.tools ?? [];
+    const badSchemas = tools.filter((tool) => tool?.inputSchema?.type !== "object").map((tool) => tool?.name);
+    t("tools/list", rpcOk(list) && tools.length > 0 && badSchemas.length === 0, list, { count: tools.length, badSchemas });
+    const unauth = await rpc(base, "tools/list", {}, false);
+    t("unauthenticated 401", unauth.status === 401, unauth);
+  },
+  async "auth-oauth"(base, t) {
+    const meta = await call(base, "GET", "/.well-known/oauth-protected-resource", { auth: false });
+    const servers = meta.json?.authorization_servers;
+    t("protected resource metadata", meta.status === 200 && typeof meta.json?.resource === "string" && Array.isArray(servers) && servers.length > 0, meta, { resource: meta.json?.resource, authorization_servers: servers });
+    const unauth = await rpc(base, "initialize", INIT, false);
+    const challenge = unauth.headers["www-authenticate"] ?? "";
+    t("mcp 401 bearer challenge", unauth.status === 401 && challenge.startsWith("Bearer ") && challenge.includes("resource_metadata="), unauth);
+  },
+  async "code-mode"(base, t) {
+    requireToken();
+    const list = await rpc(base, "tools/list", {});
+    const names = (list.json?.result?.tools ?? []).map((tool) => tool?.name);
+    const exposed = { search: names.includes(CODE_SEARCH), execute: names.includes(CODE_EXECUTE) };
+    t("tools/list", rpcOk(list), list, { exposed });
+    if (exposed.search !== exposed.execute) return t("code mode tools exposed together", false, null, exposed);
+    if (!exposed.search) return t("code mode not exposed for caller", true, null, { exposed: false, executed: false });
+    const search = await rpc(base, "tools/call", { name: CODE_SEARCH, arguments: { query: "tasks", limit: 3 } });
+    const found = toolValue(search)?.tools;
+    t("code search returns specs", rpcOk(search) && Array.isArray(found) && found.length > 0, search, { tools: found?.map((tool) => tool?.name) });
+    const run = await rpc(base, "tools/call", { name: CODE_EXECUTE, arguments: { code: "return 1 + 1" } });
+    t("code execute returns 2", rpcOk(run) && toolValue(run)?.result === 2, run, { exposed: true, executed: true });
+  },
+};
+
+async function main() {
+  const { values, positionals } = parseArgs({ allowPositionals: true, strict: false, options: { "base-url": { type: "string" }, out: { type: "string" } } });
+  const [command, area] = positionals;
+  const base = values["base-url"];
+  const checks = [];
+  const t = (name, ok, r, extra = {}) => checks.push({ name, ok: Boolean(ok), ...(r ? { status: r.status, ms: r.ms, headers: r.headers } : {}), ...extra });
+  let error = null;
+  try {
+    if (!base || !(command === "doctor" || (command === "drive" && AREAS.includes(area) && values.out))) {
+      throw fail("usage", `usage: ht-verify-api doctor --base-url <url> [--out <dir>] | drive <${AREAS.join("|")}> --base-url <url> --out <dir>`);
+    }
+    await (command === "doctor" ? doctor : drives[area])(base, t);
+  } catch (e) {
+    error = { code: e.code ?? "request_failed", message: e.message };
+  }
+  const ok = !error && checks.length > 0 && checks.every((check) => check.ok);
+  let evidence = null;
+  if (values.out && error?.code !== "usage") {
+    mkdirSync(values.out, { recursive: true });
+    evidence = path.resolve(values.out, `${command === "doctor" ? "doctor" : area}.json`);
+    writeFileSync(evidence, redact({ command: positionals.join(" "), ok, target: base, at: new Date().toISOString(), checks, error }, 2) + "\n");
+  }
+  console.log(redact({ command: positionals.join(" "), ok, target: base ?? null, data: { tokenPresent: Boolean(token), checks }, evidence, error }));
+  process.exitCode = ["usage", "missing_token"].includes(error?.code) ? 2 : ok ? 0 : 1;
+}
+
+main();
