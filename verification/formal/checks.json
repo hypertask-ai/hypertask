@@ -112,6 +112,24 @@
       "properties": [
         {"name": "AcquisitionNotReplayed", "expect": "violated", "witness": ["PollStart", "OtherReleases", "PollAcquire", "CallbackFail", "PollAcquire"]}
       ]
+    },
+    "code-mode-sandbox": {
+      "spec": "verification/formal/code-mode-sandbox/CodeModeSandbox.tla",
+      "config": "verification/formal/code-mode-sandbox/CodeModeSandbox.cfg",
+      "properties": [
+        {"name": "NoRecursiveCodeMode", "expect": "holds"},
+        {"name": "CallsWithinCap", "expect": "holds"},
+        {"name": "CallerScopeOnly", "expect": "holds"},
+        {"name": "NoPostDeadlineDispatch", "expect": "holds"}
+      ]
+    },
+    "code-mode-sandbox-bug": {
+      "spec": "verification/formal/code-mode-sandbox/CodeModeSandbox.tla",
+      "config": "verification/formal/code-mode-sandbox/BugNoRecursionOrDeadlineGuard.cfg",
+      "properties": [
+        {"name": "NoRecursiveCodeMode", "expect": "violated", "witness": ["Submit", "Dispatch"]},
+        {"name": "NoPostDeadlineDispatch", "expect": "violated", "witness": ["Submit", "DeadlinePasses", "Dispatch"]}
+      ]
     }
   }
 }
