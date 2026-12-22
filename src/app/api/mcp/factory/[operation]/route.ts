@@ -1,13 +1,11 @@
+import { wrapMcpRoute } from "@/lib/mcp/routeWrapper";
+
 export const dynamic = "force-dynamic";
 
-function notFound() {
+async function notFound() {
   return new Response(null, { status: 404 });
 }
 
-export async function GET() {
-  return notFound();
-}
+export const GET = wrapMcpRoute(notFound);
 
-export async function POST() {
-  return notFound();
-}
+export const POST = wrapMcpRoute(notFound);

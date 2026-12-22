@@ -6,7 +6,7 @@ import { projectContentAccessWhere } from '@/utils/controllers/projects/getAllIn
 import { toggleSavedContent } from '@/utils/controllers/savedContent/toggleSavedContent';
 
 export function commentSaveOperation(mode: 'pin' | 'star') {
-  return wrapMcpRoute(createCommentSaveHandler({
+  return createCommentSaveHandler({
     mode,
     checkRateLimit: checkMcpRouteRateLimit,
     validateAuth: validateMcpRouteAuth,
@@ -25,7 +25,7 @@ export function commentSaveOperation(mode: 'pin' | 'star') {
       const result = await toggleSavedContent({ ...target, userId: ctx.user.id, agentId: ctx.agentId ?? null, type: selectedMode === 'pin' ? 'Public' : 'Private' });
       return result.status === 200;
     },
-  }));
+  });
 }
 
-export const POST = commentSaveOperation('pin');
+export const POST = wrapMcpRoute(commentSaveOperation('pin'));

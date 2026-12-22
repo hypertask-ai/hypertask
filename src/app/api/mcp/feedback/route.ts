@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { validateMcpAuth, mcpUnauthorizedResponse } from '@/lib/mcp/auth'
+import { wrapMcpRoute, validateMcpRouteAuth, mcpRouteUnauthorizedResponse } from '@/lib/mcp/routeWrapper'
 import { AiFeedbackError, fileAiFeedback } from '@/lib/aiFeedback/report'
 
-export async function POST(request: NextRequest) {
-  const ctx = await validateMcpAuth(request, { deferManagementPermissionCheck: true })
-  if (!ctx) return mcpUnauthorizedResponse(request)
+export const POST = wrapMcpRoute(async (request: NextRequest) => {
+  const ctx = await validateMcpRouteAuth(request, { deferManagementPermissionCheck: true })
+  if (!ctx) return mcpRouteUnauthorizedResponse(request)
   const body = await request.json().catch(() => null)
   try {
     return NextResponse.json(await fileAiFeedback(body, ctx.user.id, { origin: 'agent', agentName: ctx.agentDisplayName }))
@@ -12,4 +12,4 @@ export async function POST(request: NextRequest) {
     if (error instanceof AiFeedbackError) return NextResponse.json({ success: false, error: error.message }, { status: error.status })
     return NextResponse.json({ success: false, error: 'Unable to file AI feedback' }, { status: 503 })
   }
-}
+})
