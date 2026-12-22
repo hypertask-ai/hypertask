@@ -10,6 +10,7 @@ import { annotationsForActions } from './config/tool-annotations'
 import type { AgentRole } from '@/lib/mcp/agents/scopes'
 import { runAsAgent } from './utils/actAsAgent'
 import { AuthorizationError, ValidationError } from './utils/errors'
+import { frozenJsonSchema, memoizeFor } from './jsonSchemaCache'
 
 export type ToolCaller = { managementPermissions?: ManagementPermissions; agent?: boolean; teamScoped?: boolean; agentRole?: AgentRole; actAsAgent?: boolean }
 type Action = { tool: string; legacy_action?: string; read_only: boolean; permission: string; as_agent?: 'board' | 'owner' }
@@ -41,12 +42,17 @@ function canCall(action: Action, caller: ToolCaller): boolean {
 }
 
 function inputSchema(tool: PortableTool, action: Action, boardAlias = false, actAsAgent = false): Record<string, unknown> {
+  const asAgent = actAsAgent && Boolean(action.as_agent)
+  return frozenJsonSchema(tool.parameters, `input:${Boolean(action.legacy_action)}:${boardAlias}:${asAgent}`, () => buildInputSchema(tool, action, boardAlias, asAgent))
+}
+
+function buildInputSchema(tool: PortableTool, action: Action, boardAlias: boolean, asAgent: boolean): Record<string, unknown> {
   const schema = z.toJSONSchema(tool.parameters, { target: 'draft-7', unrepresentable: 'any', io: 'input' }) as Record<string, unknown>
   delete schema.$schema
   const properties = schema.properties as Record<string, unknown>
   schema.properties = Object.fromEntries(Object.entries(properties).filter(([key]) => key !== 'action' || !action.legacy_action).map(([key, value]) => [RENAMED_PARAMETERS[key] ?? key, value]))
   if (Array.isArray(schema.required)) schema.required = schema.required.filter((key) => key !== 'action' || !action.legacy_action).map((key) => RENAMED_PARAMETERS[String(key)] ?? key)
-  if (actAsAgent && action.as_agent) (schema.properties as Record<string, unknown>).as_agent = { type: 'string', format: 'uuid' }
+  if (asAgent) (schema.properties as Record<string, unknown>).as_agent = { type: 'string', format: 'uuid' }
   function document(value: unknown) {
     if (!value || typeof value !== 'object') return
     const node = value as Record<string, unknown>
@@ -218,7 +224,7 @@ export function selectMcpTools(
     if (!names.length) return []
     const sameNameLegacy = byName.get(definition.name)
     const legacyShape = sameNameLegacy ? Object.fromEntries(Object.entries(sameNameLegacy.parameters.shape).filter(([key]) => key !== 'action').map(([key, schema]) => [key, z.optional(schema as z.ZodType)])) : {}
-    const parameters = z.object({
+    const parameters = memoizeFor(sameNameLegacy?.parameters ?? definition, `parameters:${definition.name}:${names.join(',')}:${pageAlias}`, () => z.object({
       ...legacyShape,
       action: (definition.name === 'hypertask_report_feedback' ? z.enum(names as [string, ...string[]]).default('report') : z.enum(names as [string, ...string[]])).describe('Operation to perform on this resource.'),
       input: z.record(z.string(), z.unknown()).default({}).describe('Action-specific fields documented in the corresponding input schema.'),
@@ -226,13 +232,14 @@ export function selectMcpTools(
       limit: z.number().int().min(1).max(50).default(20).describe('Maximum rows per read collection; default 20, maximum 50.'),
       offset: z.number().int().min(0).default(0).describe('Rows to skip for paginated or locally bounded reads; default 0. Prefer an input cursor when supplied.'),
       ...(pageAlias ? { page: z.number().int().min(1).optional().describe('1-based page number; page 1 is the first page. An offset that equals the page start is accepted; any other offset is refused.') } : {}),
-    }).strict()
-    const baseSchema = z.toJSONSchema(parameters, { target: 'draft-7', io: 'input' }) as Record<string, unknown>
-    delete baseSchema.$schema
-    if (sameNameLegacy) {
-      const properties = baseSchema.properties as Record<string, unknown>
+    }).strict())
+    const baseSchema = frozenJsonSchema(parameters, 'base', () => {
+      const schema = z.toJSONSchema(parameters, { target: 'draft-7', io: 'input' }) as Record<string, unknown>
+      delete schema.$schema
+      const properties = schema.properties as Record<string, unknown>
       for (const key of Object.keys(legacyShape)) delete properties[key]
-    }
+      return schema
+    })
     const properties = baseSchema.properties as Record<string, Record<string, unknown>>
     const schema = flatSchema ? {
       ...baseSchema,
@@ -320,7 +327,7 @@ export function selectMcpTools(
           }
           if (action.read_only && supportsLimit) {
             const requestedLimit = input.limit === undefined ? args.limit : Number(z.object({ limit: tool.parameters.shape.limit }).parse({ limit: input.limit }).limit)
-            const limitSchema = z.toJSONSchema(tool.parameters.shape.limit, { unrepresentable: 'any', io: 'input' }) as { maximum?: number }
+            const limitSchema = frozenJsonSchema(tool.parameters.shape.limit, 'limit', () => z.toJSONSchema(tool.parameters.shape.limit, { unrepresentable: 'any', io: 'input' }) as { maximum?: number })
             maximum = limitSchema.maximum ?? 50
             readLimit = Math.min(requestedLimit, args.limit, maximum)
           }

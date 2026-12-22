@@ -12,6 +12,7 @@ import {
   getListTasksInputSchema,
 } from './validations/task.validation'
 import { withListQueryDescription } from './listQueryDescriptions'
+import { memoizeFor } from './jsonSchemaCache'
 
 export {
   LIST_QUERY_DESCRIPTION_SUFFIX,
@@ -39,7 +40,7 @@ export function resolvePortableTools(
     const parametersFactory = LIST_QUERY_PARAMETER_FACTORIES[tool.name]
     return {
       ...tool,
-      parameters: parametersFactory ? parametersFactory() : tool.parameters,
+      parameters: parametersFactory ? memoizeFor(LIST_QUERY_PARAMETER_FACTORIES, tool.name, parametersFactory) : tool.parameters,
       description: withListQueryDescription(tool.name, tool.description),
     }
   })
