@@ -202,11 +202,10 @@ test('original response does not wait for filing, and reporting rejection cannot
   assert.equal(files.length, 1)
 })
 
-test('all REST handlers adopt the shared failure boundary or are constant 404/not-found routes', () => {
+test('all REST handlers adopt the shared failure boundary', () => {
   const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => entry.isDirectory() ? walk(path.join(dir, entry.name)) : [path.join(dir, entry.name)])
   for (const file of walk(path.join(root, 'src/app/api/mcp')).filter((file) => file.endsWith('route.ts'))) {
     const source = fs.readFileSync(file, 'utf8')
-    if (file.includes('/feedback/') || file.includes('/cli-error/') || file.includes('/factory/')) continue
     if (source.includes('wrapMcpRoute')) continue
     const match = source.match(/from ['"](@\/lib\/mcp\/operations\/[^'"]+)['"]/) ?? source.match(/export \{ [^}]+ \} from ['"](@\/lib\/mcp\/[^'"]+)['"]/)
     assert.ok(match, path.relative(root, file))
