@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const { z } = require('zod')
 const quickjs = require('quickjs-emscripten-core')
 const { loadModule } = require('./helpers/loadModule.cjs')
+const { stubFlags } = require('./helpers/flags.cjs')
 
 const SEARCH = 'hypertask_code_search', EXECUTE = 'hypertask_code_execute'
 const state = { enabled: true, loads: 0, failNextLoad: false, calls: [] }
@@ -18,7 +19,7 @@ const loadSandbox = () => loadModule('src/lib/mcp-server/code-sandbox.ts', {
 })
 const sandbox = loadSandbox()
 const { appendCodeModeTools, isLeanCodeModeRequest } = loadModule('src/lib/mcp-server/code-mode.ts', {
-  '@/lib/flags': { isFeatureEnabled: async () => { if (state.enabled instanceof Error) throw state.enabled; return state.enabled } },
+  '@/lib/flags': stubFlags({ 'htpr-9816-mcp-code-mode': () => { if (state.enabled instanceof Error) throw state.enabled; return state.enabled } }),
   './code-sandbox': sandbox,
 })
 const tool = (name, extra = {}) => ({
@@ -115,7 +116,7 @@ test('the MCP handler serves the lean list for ?mode=code and X-MCP-Mode, and th
     '@/lib/mcp/auth': { extractBearerToken: () => 'fixture', validateMcpAuth: async () => ({ user: { id: 7 } }) },
     '@/lib/aiFeedback/automatic': { observeFeedbackTools: (list) => list, queueAiFeedback: () => {} },
     '@/lib/telemetry/mcpSseAnalytics': { recordLegacyMcpRequest: () => {} },
-    '@/lib/flags': { isFeatureEnabled: async () => true },
+    '@/lib/flags': stubFlags({ 'htpr-9816-mcp-code-mode': true }),
     './mcp-http': { handleMcpHttp: async (_request, { tools: served }) => Response.json(served.filter((entry) => !entry.hidden).map(({ name }) => name)) },
   })('src/lib/mcp-server/handler.ts')
   const names = async (url, headers = {}) => (await mcpHandler(new Request(url, { method: 'POST', body: '{}', headers: { Authorization: 'Bearer fixture', ...headers } }))).json()
