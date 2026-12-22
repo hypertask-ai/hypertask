@@ -7,6 +7,7 @@ import {
   summaryForToolName,
 } from './config/tool-summaries'
 import { TOOL_OUTPUT_SCHEMA, withSharedDefs } from './schema-defs'
+import { frozenJsonSchema } from './jsonSchemaCache'
 
 import type { PortableTool } from './stateless-http'
 
@@ -24,9 +25,11 @@ export function firstSentence(text: string): string {
 
 export function jsonSchemaFor(parameters: z.ZodType): Record<string, unknown> {
   try {
-    const schema = z.toJSONSchema(parameters, { target: 'draft-7' }) as Record<string, unknown>
-    delete schema.$schema
-    return schema
+    return frozenJsonSchema(parameters, 'draft-7', () => {
+      const schema = z.toJSONSchema(parameters, { target: 'draft-7' }) as Record<string, unknown>
+      delete schema.$schema
+      return schema
+    })
   } catch {
     return { type: 'object', additionalProperties: true }
   }

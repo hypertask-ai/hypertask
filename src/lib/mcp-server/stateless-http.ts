@@ -12,7 +12,7 @@ import crypto from 'node:crypto'
 import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js'
-import { listToolsDeferred, parseStructuredContent, toolsForConnect, listMetaTools } from './deferred-tools'
+import { jsonSchemaFor, listToolsDeferred, parseStructuredContent, toolsForConnect, listMetaTools } from './deferred-tools'
 import { executeToolResult, toolErrorResult } from './tool-response'
 import { unknownToolMessage } from './nearest-tool'
 import { SEARCH_TOOLS_NAME, DESCRIBE_TOOL_NAME } from './config/tool-summaries'
@@ -113,16 +113,6 @@ function protocolVersionFrom(request: Request, requested?: unknown): string {
     return header
   }
   return DEFAULT_PROTOCOL_VERSION
-}
-
-function jsonSchemaFor(parameters: z.ZodType): Record<string, unknown> {
-  try {
-    const schema = z.toJSONSchema(parameters, { target: 'draft-7' }) as Record<string, unknown>
-    delete schema.$schema
-    return schema
-  } catch {
-    return { type: 'object', additionalProperties: true }
-  }
 }
 
 export type StatelessMcpOptions = {

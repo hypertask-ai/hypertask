@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 const ENDPOINTS = ['projects', 'tasks-project', 'tasks-by-id', 'tasks-mine', 'comments', 'mcp-tools'];
 const TIMING_FIELDS = ['dbQueryMs', 'dbQueries', 'dbMaxMs', 'authDbMs'];
+const WARMUP_SECONDS = 2;
 const VOLATILE = new Set(['createdAt', 'updatedAt', 'sectionChangedAt', 'lastUsedAt', 'lastActiveAt', 'expiresAt', 'timestamp']);
 const median = values => { const sorted = [...values].sort((a, b) => a - b), middle = Math.floor(sorted.length / 2); return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2; };
 const average = values => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
@@ -87,13 +88,14 @@ async function mintToken(baseUrl, caller) {
 }
 function workCount(body) { if (!body || typeof body !== 'object') return 0; const tools = body.result?.tools ?? body.tools; return (body.tasks?.length ?? 0) + (body.task ? 1 : 0) + (body.projects?.length ?? 0) + (body.comments?.length ?? 0) + (Array.isArray(tools) ? tools.length : 0) + (body.boards?.reduce((sum, board) => sum + (board.tasks?.length ?? 0), 0) ?? 0); }
 async function boardTasks(baseUrl, token, boardId) { const response = await localFetch(baseUrl, `/api/mcp/tasks?project_id=${boardId}&limit=100`, { headers: authHeaders(token) }); if (!response.ok) throw new Error(`Board read: HTTP ${response.status}`); return (await response.json()).tasks ?? []; }
+export function seedTaskBody(fixture, boardIndex, index) { const board = fixture.boards[boardIndex]; return { project_id: board.id, section_id: board.columns?.[0]?.id, title: `MCP speed seed ${board.id} ${index}`, description: `Seeded task ${index} for the MCP API speed benchmark.`, priority: index % 5, assignee: [(boardIndex * 10 + index) % 2 ? fixture.callers.member.id : fixture.callers.owner.id] }; }
 async function seedTasks(baseUrl, token, fixture) {
   for (const [boardIndex, board] of fixture.boards.entries()) {
     const titles = new Set((await boardTasks(baseUrl, token, board.id)).map(task => task.title));
     for (let index = 0; index < 10; index++) {
-      const title = `MCP speed seed ${board.id} ${index}`;
-      if (titles.has(title)) continue;
-      const response = await localFetch(baseUrl, '/api/mcp/tasks/create', { method: 'POST', headers: { ...authHeaders(token), 'Content-Type': 'application/json' }, body: JSON.stringify({ project_id: board.id, section_id: board.columns?.[0]?.id, title, description: `Seeded task ${index} for the MCP API speed benchmark.`, priority: index % 5, assignee_ids: [(boardIndex * 10 + index) % 2 ? fixture.callers.member.id : fixture.callers.owner.id] }) });
+      const body = seedTaskBody(fixture, boardIndex, index);
+      if (titles.has(body.title)) continue;
+      const response = await localFetch(baseUrl, '/api/mcp/tasks/create', { method: 'POST', headers: { ...authHeaders(token), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (!response.ok) throw new Error(`Seed task create: HTTP ${response.status}`);
     }
   }
@@ -181,6 +183,7 @@ async function main() {
   const seeded = []; for (const board of fixture.boards) seeded.push(...(await boardTasks(baseUrl, tokens.owner, board.id)).map(task => task.id));
   const firstBoard = fixture.boards[0], taskIds = [...new Set([firstBoard.task.id, fixture.boards[1].task.id, ...seeded.slice(0, 8)])];
   const contract = await snapshotContract(baseUrl, tokens, firstBoard.id, firstBoard.task.id), targets = loadTargets(tokens, fixture, taskIds), runReports = [];
+  await measureRun(baseUrl, tokens, targets, rps, WARMUP_SECONDS, 0);
   for (let run = 0; run < runs; run++) runReports.push(await measureRun(baseUrl, tokens, targets, rps, durationSeconds, run));
   const drift = diffContractSnapshots(contract, await snapshotContract(baseUrl, tokens, firstBoard.id, firstBoard.task.id));
   if (drift.length) throw new Error(`Contract drifted under load: ${drift.join('; ')}`);
