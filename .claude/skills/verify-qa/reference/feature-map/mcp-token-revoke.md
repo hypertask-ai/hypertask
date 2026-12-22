@@ -7,7 +7,7 @@
 ## How to get to it (user POV)
 
 - Settings > Connect > MCP (`/settings/mcp`) and Settings > REST API: the TOKEN card (`src/components/Modals/Settings/McpTokenControls.tsx`, wired from `src/components/Modals/Settings/McpSection.tsx` and `src/components/Modals/Settings/ApiSection.tsx` via `src/components/Modals/McpToken/hooks/useMcpConnections.ts` and `src/components/Modals/McpToken/hooks/useMcpToken.ts`) shows **Token active**, the expiry, and **Copy**, **Revoke**, **Renew**. The same section shows **Connect your AI** for each client.
-- The MCP tool `hypertask_revoke_token` (one token, or `revoke_all`), and `/api/mcp/token` revoke.
+- The MCP tool `hypertask_tokens` with `action: "revoke"` (one token, or `revoke_all`), and `/api/mcp/token` revoke.
 
 ### Which account to test on
 

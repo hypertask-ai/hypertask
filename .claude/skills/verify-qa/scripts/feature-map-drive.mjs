@@ -538,7 +538,7 @@ const featureRuns = {
       const cancel = await api("owner", "POST", "/api/invite/cancelInvite", { projectId: INVITE_BOARD, email });
       step("the throwaway invite is cancelled", created ? cancel.status === 200 || cancel.status === 404 : true, { status: cancel.status });
       const after = await api("owner", "GET", `/api/members/getAll?projectId=${INVITE_BOARD}`);
-      step("the cancellation is gone from the member list", !(after.json?.emailsInvited ?? []).some((row) => (typeof row === "string" ? row : row?.email) === email), { status: after.status });
+      step("the cancellation is gone from the member list", after.status === 200 && !(after.json?.emailsInvited ?? []).some((row) => (typeof row === "string" ? row : row?.email) === email), { status: after.status });
     }
     await withBrowser(null, async ({ page }) => {
       const chain = [];
@@ -1108,7 +1108,7 @@ const featureRuns = {
       step("the templates section or its fallback renders", /Task templates|Custom instructions/i.test(body), { url: nav.url, sample: body.slice(0, 160) });
       await shot(page, dir, "task-templates-settings-1440x900.png");
     });
-    step("the on-state editor needs htpr-7472-task-templates on", null, "runners never switch flags; the read-only API above drives what the flag does not gate");
+    step("htpr-7472-task-templates is retired OFF", null, "the templates editor is disabled; the read-only API above drives the remaining surface");
   },
 
   "themes": async (dir, step) => {

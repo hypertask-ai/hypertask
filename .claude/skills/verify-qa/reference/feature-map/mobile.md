@@ -54,11 +54,9 @@ shoot production with `phone-shot.sh` and `--state`.
 Every phone screen must hold six rules at 390x844 touch: tap targets >= 44x44 (avatars and status dots exempt), inputs >= 16px, corners 0/2/4px, no horizontal overflow or unellipsized clipping, no purple outside AI, and a standard right-bound mic on every text field.
 Readiness landmarks: `board-kanban` `.kanban-column-title`, `board-table` `.table-view-header`, `calendar` `.mobile-calendar`, `my-tasks` `[data-testid="my-tasks-list"]`, `search` `#search-input`, `inbox` `[data-testid="inbox-panel"]`, `task-detail` `#title-input`, `ai-chat-sheet`/`ai-chat-full` `#ai-chat-tiptap-editor`, `commands-search` `#htc-mobile-search`, `commands-new-task` `[aria-label="Describe the task"]`, `new-task-modal` `#createTaskModal`, `board-switcher`/`view-switcher` `#mobile-board-option-<id>`/`#mobile-board-view-picker`, `settings-menu`/`settings-general` `#settings-display-name`.
 
-For the New Task title, open a sandbox board at 390x844, press `C`, expand
-`Title: Add`, then tap the title field, type and save. Check the textarea itself
+For the New Task title, open a sandbox board at 390x844, press `C`, tap the title field (always directly visible; `htpr-6556-mobile-description-first` retired OFF), type and save. Check the textarea itself
 has height >=24px and `elementFromPoint` at its centre hits it; the
-`htpr-6556-mobile-description-first` layout allowance must not mask a collapsed
-input. Repeat on desktop to check
+`htpr-6556-mobile-description-first` is retired OFF; the expander was removed. Repeat on desktop to check
 the unchanged desktop path (https://app.hypertask.ai/detail/project-15/6970).
 
 For description-only New Task creation (`/new?id=<private QA board>`), leave the

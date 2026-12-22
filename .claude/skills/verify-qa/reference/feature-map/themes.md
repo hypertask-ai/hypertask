@@ -33,7 +33,7 @@
 10. In AMOLED, turn on an existing settings switch only if one is already on, or read a switch that is already on. The on track is the inner span of the switch: `[role=switch][aria-checked=true] > span`. The on track uses hsl(222 9% 46%), which computes to `rgb(107, 113, 128)`. The custom fields switch in `src/components/Modals/CustomField/ManageCustomFieldsModal.tsx` uses the same on track colour. Porcelain, Graphite, and Dia keep the green on track. Restore the theme cookie when finished.
 11. Probe an inbox split count and a task row time for `font-variant-numeric: tabular-nums`. On a slow network at 390x844, load `/chat`, `/archived` and a ticket with reactions: the composer, the archive tabs and the sub-task row do not move once painted.
 
-Live modes: `htpr-8054-graphite-2` OWNER_AND_QA (hidden in isolated preview / plain accounts),
+Live modes: `htpr-8054-graphite-2` defines `defaultMode: "EVERYONE"` in code while `e2e/smoke/flag-modes/htpr-8054-graphite-2.json` pins it to `OWNER_AND_QA` in isolated preview,
 `htpr-7870-appearance-heading-once` retired (always on),
 `htpr-7328-rounded-theme` retired (Material removed).
 

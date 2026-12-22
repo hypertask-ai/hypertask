@@ -5,7 +5,7 @@
 - `test-teams-for-every-plan` Test teams for every plan.
 - `start-plan-trial-duration` Start plan trial duration.
 - `free-ticket-admission` Free ticket admission.
-- `free-plan-limits-copy` Free plan limits are permanent; there is no switch. `src/components/Modals/Settings/PlansSection.tsx` sets `planLimits: true` when it builds the Plans Free card, and `src/components/Modals/TrialPlan/TrialPlanComponents.tsx` sets `planLimits: true` for the trial comparison, so both list `Up to 2 GB attachment storage per team`. The retired `htpr-7924-free-storage-2gb` key reads true for every account, so the 2 GB cap applies everywhere.
+- `free-plan-limits-copy` Free plan limits are permanent; there is no switch. `src/components/Modals/Settings/PlansSection.tsx` sets `planLimits: true` when it builds the Plans Free card (`Up to 2 GB attachment storage per team`). The trial comparison in `src/components/Modals/TrialPlan/TrialPlanComponents.tsx` shows BYOK/Pro, not a Free 2 GB row. `htpr-7938`, `htpr-7686` and `htpr-7923` are retired ON: the 14-day trial and unlimited Free boards/tickets are unconditional.
 - `cancellation-and-failed-payment-admission` Cancellation and failed-payment admission.
 - `free-board-admission` Free board admission.
 - `dedicated-billing-portal` Dedicated billing portal.
@@ -26,7 +26,7 @@
 - Free plan limits are permanent, so every environment shows the same Free card. The Plans Free card lists `Up to 2 GB attachment storage per team`. The rollout switch `htpr-7686-free-plan-limits` was retired, so nothing depends on a saved flag row. The proof is `GET /api/flags` answering 200 with `"htpr-7924-free-storage-2gb":true`. That call does not change the page URL, so the expect list stays empty.
 - Plans is its own sidebar entry at `/settings/plans`, not the Manage subscription row. On phone the settings sidebar is hidden, so open `/settings/plans` by URL. `/pricing` is a legacy entry that defaults to Plans. Its `preSelect` query also routes `API Keys` to Bring your own key, `Billing` to Billing, `Members` to Team > Members, and `Settings` to Profile > General.
 - `Manage` on the Manage subscription row and Update under Billing > Payment both open the Stripe customer portal and leave the app, so a read-only check presses neither. The portal card is titled **Payment**
-  and its row shows the saved card (`src/components/Modals/Settings/BillingSection.tsx:401-413`).
+  and its row shows the saved card (`src/components/Modals/Settings/BillingSection.tsx:413-427`).
 
 ### Test teams for every plan
 

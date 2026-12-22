@@ -53,7 +53,7 @@ version (`2026-07-28`, `2025-11-25`, `2025-03-26`). Without a token, those check
 | `rest-tasks-boards` | projects and `tasks?limit=5` answer 200 with arrays, `tasks/mine?limit=5` with `boards`; no token gets 401; `sort_order=invalid` gets 400; `Server-Timing` carries `dur=` when sent |
 | `mcp-tools` | `initialize`, then `tools/list` has at least one tool, and every `inputSchema.type` is `object`; no token gets 401 |
 | `auth-oauth` | resource metadata names `resource` and `authorization_servers`; `/mcp` without a token gets 401 with a `Bearer` `WWW-Authenticate` carrying `resource_metadata=` |
-| `code-mode` | whether both Code Mode tools are listed for the caller; if they are, a read-only `hypertask_code_search` and `hypertask_code_execute` with `return 1 + 1` must return `{ "result": 2 }` |
+| `code-mode` | whether both Code Mode tools are listed for the caller; if they are, a read-only `hypertask_code_search` and `hypertask_code_execute` with `return 1 + 1` must return `{ "result": 2 }`, and a lean `?mode=code` / `X-MCP-Mode: code` `tools/list` must return exactly those two tools |
 
 Each feature file under [features/](features/README.md) lists the sub-features and gotchas.
 A drive sends only reads, or the sandboxed `1 + 1`. To prove a write, use your own

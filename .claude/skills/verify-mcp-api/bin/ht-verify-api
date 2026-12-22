@@ -24,10 +24,11 @@ function requireToken() {
   if (!token) throw fail("missing_token", "HYPERTASKS_JWT_TOKEN is not set; export your own agent token");
 }
 
-async function call(base, method, route, { auth = true, body } = {}) {
+async function call(base, method, route, { auth = true, body, headers: extraHeaders } = {}) {
   const headers = { accept: "application/json, text/event-stream" };
   if (auth && token) headers.authorization = `Bearer ${token}`;
   if (body) headers["content-type"] = "application/json";
+  if (extraHeaders) Object.assign(headers, extraHeaders);
   const started = performance.now();
   const response = await fetch(new URL(route, base), {
     method, headers, body: body && JSON.stringify(body), redirect: "manual", signal: AbortSignal.timeout(30000),
@@ -113,6 +114,8 @@ const drives = {
     t("code search returns specs", rpcOk(search) && Array.isArray(found) && found.length > 0, search, { tools: found?.map((tool) => tool?.name) });
     const run = await rpc(base, "tools/call", { name: CODE_EXECUTE, arguments: { code: "return 1 + 1" } });
     t("code execute returns 2", rpcOk(run) && toolValue(run)?.result === 2, run, { exposed: true, executed: true });
+    const lean = await call(base, "POST", "/mcp", { body: { jsonrpc: "2.0", id: ++rpcId, method: "tools/list", params: {} }, headers: { "x-mcp-mode": "code" } }); const leanNames = (lean.json?.result?.tools ?? []).map((tool) => tool?.name);
+    t("lean code mode returns two tools", rpcOk(lean) && leanNames.length === 2 && leanNames.includes(CODE_SEARCH) && leanNames.includes(CODE_EXECUTE), lean, { tools: leanNames });
   },
 };
 

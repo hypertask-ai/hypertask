@@ -368,23 +368,14 @@ agent created by this run, through the app APIs.
 Flag `htpr-8088-manual-chat` is retired and always on. The docked chat opens only
 when the user opens it and closes only when the user closes it. Moving between
 tickets, boards, My Tasks and Inbox leaves it as it was, and it keeps the same
-conversation across those pages inside one team. The one automatic case left:
-creating a ticket opens the chat while **Open AI chat on newly created tickets**
-is on (Settings, Task page); switching that off keeps it closed. The other two
-switches are hidden, and a first paint reserves no chat
-width for a chat the user did not open. Reload in the same tab keeps the open
-or closed state through `sessionStorage` key `ht:aiChatOpen`. Prove it at
-1440x900 and 390x844: open the chat, click through three tickets and a board,
-then reload once with it open and once with it closed, and create one ticket
-with the switch on and one with it off. With the flag off, the previous
-automatic opening comes back.
+conversation across those pages inside one team. All three auto-open switches are hidden in `src/components/Modals/Settings/TaskPageSection.tsx`; first paint reserves no chat width. Reload keeps the open or closed state through `sessionStorage` key `ht:aiChatOpen`. Prove at 1440x900 and 390x844 across three tickets and a board, reloading open and closed.
 
 ### Floating chat outline
 
 Open chat from a task, use the overflow menu's **Floating window**, then
 navigate to Inbox and reopen chat if navigation closed it. The row reads
 **Sidebar** while the chat is already floating
-(`src/components/AI_CHAT/ChatHeader.tsx:778`). In AMOLED the
+(`src/components/AI_CHAT/ChatHeader.tsx:642`). In AMOLED the
 floating window has a quiet 1px outline and 5px corners, including the outer
 phone sheet. Capture 1440x900 and 390x844 over the inbox. Compare the window
 size with the outline disabled; it must not change. Porcelain, Graphite and
@@ -439,11 +430,11 @@ was proven this way: a saved `claude-haiku-4.5` chat pick loaded Haiku 5.5 and
 the chat request carried `claude-haiku-5-5`.
 
 The Sol 6.1 to 6.2 upgrade ([HTPR-9458](https://app.hypertask.ai/detail/project-15/9458))
-uses the same saved-pick migration in `src/lib/aiModelOptions.ts`, keeps the
+uses the same saved-pick migration in `src/lib/aiModelAliases.ts`, keeps the
 provider model string on `src/app/api/ai/_lib/editorAi.ts` and
 `src/app/api/ai/_lib/customInstructions.ts`, and falls back through
 `src/app/api/ai/chat/stream/modelFallback.ts`. A saved `gpt-6.1-sol-high` pick
-loads Sol 6.2 High and the picker lists one Sol model.
+loads "GPT Sol 6.2 High" and the picker lists one Sol model.
 
 ### On-demand tool discovery
 
@@ -616,18 +607,7 @@ do not substitute mocked SDK results for a live heartbeat.
 
 ### Agent hovercard Chat action
 
-On a QA-owned ticket, hover an agent mention and an assigned agent.
-The existing person hovercard offers **Chat**. Select it with the sidebar
-closed and open: the chosen agent's conversation must appear without leaving
-the ticket. Preserve `inboxFlow=true` and other existing query parameters.
-Switch to another conversation, then select the same agent again; the new
-selection must win over a previously handled `sidebarAgent` deep link.
-Reload and confirm the selected agent is restored. The separate profile
-link still opens the agent page; human contact cards retain Copy email.
-Loading, error and unavailable-board states must not offer an unusable action.
-Check desktop and phone in all four themes. Do not send messages or wake
-agents merely to verify selection. `htpr-7737-agent-hover-chat` Off removes
-only this shortcut, preserving existing sidebar and profile navigation.
+Retired OFF (`htpr-7737-agent-hover-chat`): no Chat button appears on the agent hovercard; existing sidebar and profile navigation stay.
 
 ### Agent sessions in the sidebar
 

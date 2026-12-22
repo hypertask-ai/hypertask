@@ -18,7 +18,7 @@
 - `reminders-list` Open `/reminders` while signed in. The heading is Reminders. Each row shows the task owner, the board, the title, the ticket number, and Remind me with the relative time. Click or Enter opens the ticket. The check control, tooltip Remind now, or E sends that reminder into the inbox. The toast says Please check your inbox! The sweep skips reminders whose task is Deleted (`src/pages/api/queues/sweep.ts`; `htpr-9896-skip-deleted-reminders` retired in Bulk Sweep 17; always on).
 - `inbox-decisions` Inbox shows a Decisions split. It lists visible mentions whose comment has a line starting with `Question:`. A later comment you write yourself removes that ticket. A comment from an agent does not. Each board also shows a Decisions view for tickets in UX Sign-off, or in a column named with your name and then Review (`src/utils/controllers/notifications`, `src/hooks/Homepage/Views`; flag `htpr-7092-decisions` retired in Bulk Sweep 29; always on).
 - `inbox-selected-count` The inbox header shows the selected count beside the bulk archive button. The text is the number, then selected. It appears only when at least one row is selected (flag retired in Bulk Sweep 16; always on).
-- `task-waiting-on` With `htpr-7723-task-waiting-on` on, an agent can set or clear Blocked by person. The write is POST `/api/mcp/tasks/waiting-on` with a board-member `userId`. Send `userId` null to clear. The CLI door is `task waiting-on`. Flag off returns 404 for that agent write. The in-app Blocked by person modal still saves.
+- `task-waiting-on` `htpr-7723-task-waiting-on` retired ON: an agent can set or clear Blocked by person. The write is POST `/api/mcp/tasks/waiting-on` with a board-member `userId`. Send `userId` null to clear. The CLI door is `task waiting-on`. The in-app Blocked by person modal still saves.
 - `agent-clear-blocker` An agent that clears a blocker comment must send a reason. The ticket note names who cleared the blocker and includes the reason. That clear removes the ticket from the asked person's Decisions list (`src/app/detail/[...slug]`; flag retired; always on).
 - `inbox-row-fill` A desktop inbox row gives the sender a fixed 180px column and the ticket number a fixed 72px slot. The preview fills the space before the task chips. It joins the leading comment or the reason, the latest human comment when that text differs, and the description when it differs from the title. The joiner is a middle dot. A reason with no other text can show `No comments or description yet` (flag retired in Bulk Sweep 16; always on).
 - `phone-layout-width` A phone whose page could zoom out past 768px gets the phone layout instead of the desktop chat sidebar (`src/components/notifications/NotificationRow.tsx`, `htpr-7308-phone-layout-width` retired in Bulk Sweep 16; always on).
@@ -62,7 +62,7 @@ and that archiving/undo works.
 
 - **Core inbox cycle (YPER4-629), every app deploy and before any flag goes to Everyone:** `node .claude/skills/verify-qa/scripts/inbox-cycle-live.mjs <folder>` as QA 985 seeds three reminders on QA Sandbox, opens one by click, sends a comment with Ctrl+Enter, presses J and E, opens one by Enter, and prints `inbox-cycle ok`. The same cycle runs in the required `browser-smoke` check (`e2e/smoke/inbox-cycle.spec.ts`) with every flag on and with live-like modes. On 2026-11-20 it printed `inbox-cycle ok` with five steps PASS.
 - `/inbox` on 2026-11-20 rendered splits Important, All, Updates and Agents for 985. Needs you, Blocked by you and Decisions appear only when their flag is on and there are rows, so their absence in an empty account is not a failure. `/reminders` showed the Reminders heading and six `Remind me` rows. `/inbox/agent/<id>` titled the tab `<agent display name> Inbox`; an unknown id redirected to `/inbox?split=Important`.
-- Archive safe is only an entry point while `htpr-8046-archive-safe` is on. It is currently off for 985, so its whole drive block is verified-unreachable until an Owner + QA hold turns it on; the closest real check is the hidden entry point.
+- Archive safe is retired OFF (`htpr-8046-archive-safe`); `safeUpdates` always returns 404. Ordinary preview and archive are the only path.
 - Open Decisions by click, Enter, and Inbox Next: each ticket jumps to and highlights its latest unanswered Question mentioning the viewer (`htpr-7311-decision-comment-link` retired; always on); other splits keep existing navigation. https://app.hypertask.ai/detail/project-15/7311
 
 ### Agent inbox
@@ -97,10 +97,10 @@ Confirm the header reads `2 selected` beside bulk archive. Clear the selection a
 
 ### Waiting on a person or an agent
 
-With `htpr-7723-task-waiting-on` on, POST `/api/mcp/tasks/waiting-on` as an agent with a member `userId`.
+POST `/api/mcp/tasks/waiting-on` as an agent with a member `userId` (`htpr-7723-task-waiting-on` retired ON).
 Setting or clearing a blocker comment is always on: `src/components/useCommandsState.ts` keeps the BlockerComment command without a flag gate.
 Confirm the ticket shows Blocked by that person. POST `userId` null and confirm the clear.
-With the flag off, the same agent write returns 404. The in-app modal still saves.
+The in-app modal still saves.
 POST an accepted board-member `agentId` and no person.
 Open that agent's inbox and confirm the ticket is in Blocked by you.
 GET `/api/mcp/inbox/list?waiting_on=me` as that agent and confirm the same ticket.
@@ -181,7 +181,7 @@ The PR check runs on a disposable loopback app, and the live script on QA Sandbo
 
 ### Blocked by you bulk archive
 
-With `htpr-7970-bulk-blocked-inbox` on, select several blocked rows using the existing checkboxes, then archive.
+With `htpr-7970-bulk-blocked-inbox` on (retired ON), select several blocked rows using the existing checkboxes, then archive.
 Also test Select all with 20 blocked rows. They must disappear immediately and
 stay gone after reload. Undo must restore them without clearing the blocker.
 Test a mixed selection containing a real notification and a blocked row for the
@@ -196,17 +196,15 @@ The first shortcut must focus and reveal the first displayed row; the second
 must focus and reveal the last. Repeat in Important and Blocked by you:
 their displayed date order differs. Include a draft at a boundary when present.
 Neither shortcut may reorder rows or scroll a hidden split. J/K and Enter must
-continue from the newly focused row. With `htpr-8083-inbox-boundaries` off,
-the previous raw-notification boundary behavior remains.
+continue from the newly focused row.
 
 ### Typed comments from your own agent
 
-With `htpr-8090-assignee-inbox` on, assign a sandbox ticket to the QA
+With `htpr-8090-assignee-inbox` on (retired ON), assign a sandbox ticket to the QA
 account as a person. Post a `kind: qa`, `done` or `question` comment using
 that account's own agent, without mentioning the person. The comment must
 create one human inbox item even with quiet-owner mode on. An agent-only
-assignment is not a human assignment. With the flag off, quiet-owner mode
-keeps its previous behavior. Untyped agent chatter and the person's own
+assignment is not a human assignment. Untyped agent chatter and the person's own
 human comments stay quiet. Check the Important split, not only All or Agents: typed comments for an
 explicit human assignee must earn the ordinary Important slot. A newer agent
 move must not hide that comment. Keep agent identity, Important permission,
@@ -218,17 +216,7 @@ Email recipients must not change: this restoration is inbox-only.
 
 ### Archive safe
 
-With `htpr-8046-archive-safe` on, select Updates, Important or Agents and click
-**Archive safe**. The sheet that opens is headed **Archive safe**, not Get to
-Inbox Zero, and shows the eligible count before anything is archived. Cancel
-leaves the Inbox unchanged. Confirm, reload,
-then undo the batch and reload again. Only moves, edits and their structured agent activity may disappear; Important
-and Agents require agent-only events. Mentions, comments (including human replies),
-assignments, reminders, direct replies, blocked tickets, assigned tickets, pending
-decisions and tickets containing questions or mentions stay. Historical questions
-are conservatively kept too. A new protected event between preview and confirm
-must refresh the preview instead of archiving. Flag off hides the entry point and
-the server refuses the safe rule; ordinary Inbox Zero remains available.
+Retired OFF (`htpr-8046-archive-safe`): the entry point is hidden and `safeUpdates` always returns 404. Ordinary Inbox Zero remains available.
 
 ### Phone undo toast
 
@@ -243,28 +231,27 @@ four themes. Desktop placement and content stay unchanged.
 
 ### Keyboard focus with a parked pointer
 
-With `htpr-8142-inbox-keyboard-focus` on, leave the pointer over the list
+With `htpr-8142-inbox-keyboard-focus` on (retired ON), leave the pointer over the list
 while J/K scroll through five blocked rows mixed with ordinary notifications.
 Repeat on a short list and a 200-row Important list. Each displayed row must be
 visited once in order, in both directions. Scrolling a different row under the
 stationary pointer must not change selection. Moving the pointer must still
 focus its row. Open a blocked row, archive it, Undo, and reload: the blocker
-stays set and the row returns. Flag off retains mouse-enter focus.
+stays set and the row returns.
 
 ### Select all stays inside the open tab
 
-With `htpr-8148-inbox-tab-selection` on, keep messages in at least two
+With `htpr-8148-inbox-tab-selection` on (retired ON), keep messages in at least two
 splits, select one row, then click the existing group-header checkbox.
 The selected count must equal the open split, not All. Click again to clear.
 Repeat with Ctrl+A (Cmd+A on Mac). Ctrl+Shift+A remains explicitly global.
 Archive the selected split, reload, and verify every unselected message remains.
 Existing ticket-wide archive and Undo behavior stays unchanged.
-Flag off retains the previous global checkbox behavior.
 
 ### AI inbox triage command
 
 AI chat pages the whole inbox and archives only a listed, confirmed batch
-(`htpr-8045-inbox-batches` retired; always on). With `htpr-8044-triage-inbox` on, press
+(`htpr-8045-inbox-batches` retired; always on). With `htpr-8044-triage-inbox` retired ON, press
 Ctrl+K, search **Triage inbox**, then press Enter in the palette field. A fresh full-screen human chat opens
 with the triage request; an agent-selected conversation is never reused. No new panel or archive engine is involved.
 Enter from the palette field must never open the highlighted inbox ticket; a click on the row also opens the chat.
@@ -278,18 +265,16 @@ reload the inbox, then ask **Undo** and prove the entire batch returns.
 Questions and review decisions remain linked in the report. Treat ticket
 claims about money or outages as unverified, not current facts.
 
-Turn either flag off in an isolated flag-provider test: the new command
-must disappear, but **Clear inbox to zero** and the other Inbox commands
-must remain. Demo/tutorial palettes must not launch real inbox triage.
+Demo/tutorial palettes must not launch real inbox triage.
 Keep a draft in the chat composer and verify opening the command never
 sends or clears that draft. Capture the existing palette and full-screen chat at
 1440x900 and 390x844 in Porcelain, Graphite, AMOLED and Dia.
 
 ### Blocker list API
 
-With `htpr-8200-blocker-list` enabled, GET `/api/mcp/inbox/list?waiting_on=me` with an MCP token. `waiting_on` is `me` or a positive user ID. Repeat `projectId` or `project` for numeric board IDs; both names combine. Optional `state` is `waiting`, `answered`, or `no-question`. The response is `{ success: true, blockers: [...], total }`; each row has `id`, `ticketNumber`, `url`, `title`, `projectId`, `boardTitle`, `section`, `priority`, `waitingSince`, `blockerCommentId`, `question`, `recommendation`, and `state`. Missing values are null. No state filter returns all three states.
+With `htpr-8200-blocker-list` retired ON, GET `/api/mcp/inbox/list?waiting_on=me` with an MCP token. `waiting_on` is `me` or a positive user ID. Repeat `projectId` or `project` for numeric board IDs; both names combine. Optional `state` is `waiting`, `answered`, or `no-question`. The response is `{ success: true, blockers: [...], total }`; each row has `id`, `ticketNumber`, `url`, `title`, `projectId`, `boardTitle`, `section`, `priority`, `waitingSince`, `blockerCommentId`, `question`, `recommendation`, and `state`. Missing values are null. No state filter returns all three states.
 
-On a sandbox board, mark a Question on a normal ticket waiting on the target person. Verify waiting, then have the target person comment on the ticket or react to the marked Question and verify answered. An agent acting for that person must not answer it. Remove or replace the marker with a non-question and verify no-question. Check repeated board filters and each state filter. Repeat with a human, scoped agent and scoped token; inaccessible boards must never appear, even when requested explicitly. Management tokens get 403. Invalid filters get 400; a disabled flag gets 404. Restore sandbox changes after checking.
+On a sandbox board, mark a Question on a normal ticket waiting on the target person. Verify waiting, then have the target person comment on the ticket or react to the marked Question and verify answered. An agent acting for that person must not answer it. Remove or replace the marker with a non-question and verify no-question. Check repeated board filters and each state filter. Repeat with a human, scoped agent and scoped token; inaccessible boards must never appear, even when requested explicitly. Management tokens get 403. Invalid filters get 400. Restore sandbox changes after checking.
 
 ### Proof for the inbox routes and flags above
 

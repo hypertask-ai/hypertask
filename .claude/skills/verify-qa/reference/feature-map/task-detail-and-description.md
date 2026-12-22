@@ -7,7 +7,7 @@
 - `description-ai-draft-review` Description AI draft review (`src/components/RTE/useTaskDetailEditorWriter.tsx`).
 - `time-reports` Signed-in `/time` (`src/app/time/page.tsx`) is the Time reports screen. Scope by team, board, date range, and user when the report allows other people. Group by day, task, or user. Export CSV, add a time entry, and pause, resume, or stop a running timer.
 - `local-writing-assistance` A lowercase letter typed at a paragraph start or after sentence punctuation is capitalized in an editable editor when the browser does not do it.
-- `auto-task-descriptions` With `htpr-6177-auto-task-descriptions` on, Settings, Task page, shows Suggest descriptions from task titles. The line under it is Show an AI draft below empty task descriptions. The saved preference defaults on. The command list includes Settings: Suggest descriptions from task titles.
+- `auto-task-descriptions` Retired OFF (`htpr-6177-auto-task-descriptions`): the Settings toggle was removed and the `auto-description` request kind is rejected.
 - `autocap-undo` With local writing assistance on, Backspace, Ctrl+Z, or Cmd+Z right after that automatic capital restores the lowercase letter. The changed letter stays underlined for 1800ms.
 - `unread-ticket-opens-top` A ticket with no deep link opens at the description when it was never read, at the first unread comment when one exists, and at the newest comment otherwise.
 - `steady-info-card` The phone ticket keeps one info card pinned above the comments while the label query settles, so the card and the rows below it do not jump between paints. The detail route area `src/app/detail` reads the ticket's own labels at first paint (`src/app/detail/[...slug]/useTaskDetailState.tsx`, `src/components/PageComponents/TaskDetail/CommentAndDescription/index.tsx`; `htpr-9890-task-detail-layout-stability` retired in Bulk Sweep 17; always on).
@@ -24,7 +24,7 @@
 - `assignees-agents-first` The ticket side panel and phone property list show Assignees first and Agents second, then ID, Status, Project, Due date, Cycle, Priority, Task size, Tags, custom fields, and Followers in their previous order. The order lives in `src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskInfo.tsx`.
 - `right-column` The ticket side panel keeps Status and Project, shows the other fields only when they have a value, and adds Add field. Add field opens the command list of the empty fields. The ticket ID sits in that panel under ID and copies on click (flag retired; always on).
 - `sticky-title` The ticket title bar stays put and, once the page is scrolled, draws a 1px line under it. On a phone that line uses the border token that stays visible in dark themes. The bar is `src/components/PageComponents/TaskDetail/TopRow/BaseTitleContainer.tsx` and `src/components/PageComponents/TaskDetail/TopRow/CreateSummaryButton.tsx`.
-- `ai-box-outline` With `htpr-9025-ai-box-outline` on (Owner + QA), the Write with AI box in the description and comment editors gets a 1px outline in the editor border colour. Size and corners stay the same. Off removes that outline.
+- `ai-box-outline` Always on (`htpr-9025-ai-box-outline` retired ON): the Write with AI box in the description and comment editors gets a 1px outline in the editor border colour. Size and corners stay the same.
 - `jump-to-top` With `htpr-8998-jump-to-top` on (Owner + QA), a long ticket shows a minimalist Jump to top button in `src/components/PageComponents/TaskDetail/JumpToTopButton.tsx` once scrolled past 320px. Clicking it or pressing G twice scrolls back to the top, and hovering shows the GG tooltip. Off hides the button and leaves the existing gg shortcut alone. It mounts from `src/app/detail/[...slug]/TaskDetailPanels.tsx`.
 
 ## How to get to it (user POV)
@@ -36,8 +36,7 @@ Time reports are `https://app.hypertask.ai/time` for a signed-in account.
 The page title is Time. Back returns to the previous screen.
 
 The description, comments, title, side panel, sub-task modal, and Write with
-AI box are on that ticket. Suggest descriptions from task titles is in
-Settings, Task page. The new-task window uses the same empty Due date and
+AI box are on that ticket. The new-task window uses the same empty Due date and
 Task size labels.
 
 ## Driving it with agent-browser
@@ -57,11 +56,7 @@ Run hosted with `scripts/verify-qa <branch> hands-free-drives`.
 API preview: `POST /api/mcp/tasks/create` with `{"project_id": <id>, "title": "Markdown unwrap check", "description": "<p>**Bold** item</p>"}` answers 200 and the created task's `description` holds `<strong>Bold</strong>`. Never call `POST /api/mcp/comments` without a valid `task_id` and `kind`, which answers 400.
 
 Read each flag's live mode with `ht-verify flags show <key>` before calling a row
-(Owner + QA). On 2026-11-20 this read EVERYONE while its row here says
-Owner + QA: `htpr-9025-ai-box-outline`. For an EVERYONE flag the live off state is
-unreachable and the test named in that row is the off proof, not a flag switch.
-`htpr-6177-auto-task-descriptions` read OFF, so its on screen is the unreached
-state.
+(Owner + QA). `htpr-9025-ai-box-outline` is retired ON and `htpr-6177-auto-task-descriptions` retired OFF.
 
 ### Time reports
 
@@ -88,14 +83,7 @@ lowercase letter returns, and the capital was underlined.
 
 ### Suggest descriptions from task titles
 
-With `htpr-6177-auto-task-descriptions` on, open Settings, Task page. The
-toggle Suggest descriptions from task titles is present and defaults on.
-Ctrl+K or Cmd+K lists Settings: Suggest descriptions from task titles. The
-task-writer request kind auto-description is rejected with Automatic
-description suggestions are turned off, so do not expect a draft to appear
-under an empty description from that request. Do not switch
-`htpr-6177-auto-task-descriptions` Off. The Settings toggle is a preference,
-not the flag. Follow the Batch 3 proof rule for the flag's live mode.
+Retired OFF (`htpr-6177-auto-task-descriptions`): the Settings toggle is removed and the task-writer request kind `auto-description` is rejected with "Automatic description suggestions are turned off".
 
 ### Where a ticket opens
 
@@ -186,10 +174,7 @@ editor's Write with AI toggle runs. The inline box uses the comment well,
 the comment-row mic, and a text Rewrite button. Press Ctrl+J or Cmd+J again
 inside the box and it closes.
 
-With `htpr-9025-ai-box-outline` on, that same box has a 1px outline in the
-editor border colour. The corners and the controls do not move. Do not
-switch `htpr-9025-ai-box-outline` Off. Follow the Batch 3 proof rule. No
-test covers this flag off.
+The same box has a 1px outline in the editor border colour (`htpr-9025-ai-box-outline` retired ON). The corners and the controls do not move. No test covers this flag off.
 
 
 ## Gotchas
@@ -280,8 +265,7 @@ or description schedules `scheduleClassifyTaskAiLabels`. Use only disposable
 verify saved text and existing labels survive. Save the create/update responses
 and label readback. Never change funding, plans or keys to exhaust an allowance.
 
-Smart-label backfills remember completed matching and nonmatching verdicts when
-`htpr-7850-label-backfill-skip-unchanged` is on. A repeat skips unchanged inputs
+Smart-label backfills remember completed matching and nonmatching verdicts (`htpr-7850-label-backfill-skip-unchanged` retired ON). A repeat skips unchanged inputs
 only while label membership still matches the verdict. Changed content, prompt,
 or membership remains eligible; unfinished batches are not cached. Off or an
 unavailable flag store retains repeat inference. Batch results superseded by a
@@ -295,7 +279,7 @@ server-side AI usage records before and after repeated backfills. Do not assume
 a public usage API exists. Record live coverage as UNREACHABLE if backfill
 triggering or usage records are unavailable.
 
-With `htpr-8099-smart-label-refusal` on, typed daily/monthly allowance refusals
+With `htpr-8099-smart-label-refusal` retired ON, typed daily/monthly allowance refusals
 skip classification without clearing labels or raising server-error alerts.
 Real provider faults still report. Exercise direct and wrapped refusals, funding
 lookup failure, success, Off and unavailable flag-store cases through the
@@ -337,7 +321,7 @@ task you created (the smoke prefix is `QA_TASK_PREFIX` in
 ### Description AI draft review
 
 Open a disposable task's
-**Edit with AI** button. Also check Ctrl+J / Cmd+J from the focused description
+**Write with AI** button. Also check Ctrl+J / Cmd+J from the focused description
 and targeted description AI events. The existing inline writer opens without
 requesting a draft automatically. Submit only when authorized, review multiple
 versions, apply one, save, and reload to confirm the chosen description persists.
