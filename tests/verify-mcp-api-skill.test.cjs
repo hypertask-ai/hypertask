@@ -39,8 +39,9 @@ function fixture() {
     let raw = "";
     for await (const chunk of req) raw += chunk;
     const { id, method, params } = JSON.parse(raw);
+    const lean = url.searchParams.get("mode") === "code" || req.headers["x-mcp-mode"] === "code";
     const result = method === "initialize" ? { protocolVersion: params.protocolVersion, capabilities: { tools: { listChanged: false } }, serverInfo: { name: "hyperTask", version: "1.0.0" } }
-      : method === "tools/list" ? { tools: ["hypertask_tasks", "hypertask_code_search", "hypertask_code_execute"].map((name) => ({ name, description: TOKEN, inputSchema: { type: "object" } })) }
+      : method === "tools/list" ? { tools: (lean ? ["hypertask_code_search", "hypertask_code_execute"] : ["hypertask_tasks", "hypertask_code_search", "hypertask_code_execute"]).map((name) => ({ name, description: TOKEN, inputSchema: { type: "object" } })) }
       : params.name === "hypertask_code_search" ? { structuredContent: { tools: [{ name: "hypertask_tasks" }] }, content: [{ type: "text", text: "{}" }] }
       : { structuredContent: { result: 2 }, content: [{ type: "text", text: JSON.stringify({ result: 2 }) }] };
     json(res, 200, { jsonrpc: "2.0", id, result }, { "mcp-protocol-version": params?.protocolVersion ?? "2025-11-25" });

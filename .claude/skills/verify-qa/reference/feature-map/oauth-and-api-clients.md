@@ -14,7 +14,7 @@ OAuth: `/oauth/login`, `/oauth/consent`, `/oauth/success` (`login.md`). Connect 
 
 `agent-browser` or `ht-verify`, headless, `https://app.hypertask.ai/...?realtime=on`, QA state `~/.config/hypertask-videos/storageState-qa.json`.
 
-Signed out, `/oauth/login?returnTo=%2Finbox` must land on `/login?returnTo=%2Finbox`. Open `/oauth/consent` without token: **Connection request expired**. Open `/settings/mcp` and `/settings/api` signed in; read TOKEN and docs cards without minting or revoking tokens.
+Signed out, `/oauth/login?returnTo=%2Finbox` must land on `/login?returnTo=%2Finbox`. Open `/oauth/consent` without token: **Connection request expired**. Open `/settings/mcp` and `/settings/api` signed in; read the "Token" and "Connected Clients" cards (with "Read the MCP docs") on `/settings/mcp`, and "Authentication" and "Documentation" on `/settings/api`, without minting or revoking tokens.
 
 ## Gotchas
 

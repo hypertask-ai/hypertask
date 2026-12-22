@@ -2,7 +2,7 @@
 
 ## How a customer reaches it
 
-The Visual Regression job in a pull request's GitHub checks (`.github/workflows/visual-regression.yml`). It builds the base and the head, seeds the same disposable board, and compares Porcelain screenshots of board, task-detail, comment-box, ctrl-j and inbox on desktop and phone (`e2e/visual/visual.spec.ts`, `scripts/visual-regression-ci.mjs`). This is infrastructure, with no app UI or account writes.
+The push to production, scheduled, and dispatched runs of `.github/workflows/visual-regression.yml`. It builds the base and the head, seeds the same disposable board, and compares Porcelain screenshots of board, task-detail, comment-box, ctrl-j and inbox on desktop and phone (`e2e/visual/visual.spec.ts`, `scripts/visual-regression-ci.mjs`). PR visual checks moved to `visual-compare` in `.github/workflows/ci-tests.yml`. This is infrastructure, with no app UI or account writes.
 
 ## How to drive it
 
@@ -19,7 +19,7 @@ Read the run log for the per-screen lines (`[desktop] › ... › inbox (Ns)`). 
 
 ## What proof to collect
 
-Run ids, conclusions and head SHAs of three consecutive green runs; the log lines with per-screen capture times; the downloaded `visual-regression` artifact PNG for the screen in question. Doctor: merge SHA production deployment success. Record no credentials.
+Run ids, conclusions and head SHAs of three consecutive green runs; the log lines with per-screen capture times; the downloaded `visual-baseline-*`, `visual-regression-diffs`, or `verify-qa-*` artifact PNG for the screen in question. Doctor: merge SHA production deployment success. Record no credentials.
 
 For timing-only instrumentation, one successful PR run and one successful released-code dispatch suffice; three runs remain required for flake fixes. Save the five-row phase table and its matching log line. Sum the five phase durations and compare with GitHub's `Build and capture base, then compare head` step timestamps; the gap must be at most 30 seconds. Record whether the rendered summary was actually reachable; log reconciliation and exact-output tests do not prove visual observation of GitHub's table.
 
@@ -33,4 +33,4 @@ Nothing to clean: dispatched runs write only GitHub artifacts.
 
 Use `scripts/verify-qa <pushed-branch> inbox-cycle`; the helper mints a Runner App token and resolves the branch to its pushed SHA. To verify workflow changes before release, pass that branch again as the third argument. After release, omit it to use the production workflow.
 
-Require doctor PASS with a disposable non-production identity, eight passing inbox steps, screenshots, and a successful artifact upload. Run `inbox-cycle-broken` separately: doctor must pass, the missing reminder assertion must fail, the job must fail, and evidence must still upload. Record full job and doctor/journey times separately. Verify the existing production push and PR visual routes remain enabled, while named journeys use their own non-cancelling concurrency group. Never run both controls concurrently; one hosted slot is shared globally. This proves fixture behavior, not production delivery or real AI quality.
+Require doctor PASS with a disposable non-production identity, eight passing inbox steps, screenshots, and a successful artifact upload. Run `inbox-cycle-broken` separately: doctor must pass, the missing reminder assertion must fail, the job must fail, and evidence must still upload. Record full job and doctor/journey times separately. Verify the production push, schedule, and dispatch visual routes remain enabled, while named journeys use their own non-cancelling concurrency group. PR visual checks live in `visual-compare` in `.github/workflows/ci-tests.yml`. Never run both controls concurrently; one hosted slot is shared globally. This proves fixture behavior, not production delivery or real AI quality.

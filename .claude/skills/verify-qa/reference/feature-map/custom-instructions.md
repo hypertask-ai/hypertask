@@ -36,7 +36,7 @@ Verified on production 2026-11-20, board 7049:
 8. The Save POST is `/api/ai/project/customInstruction`. A missing projectId
    answers 101 and an invisible board answers 404; the UI only treats 200 as
    success. An empty string is a valid save, not an error.
-9. The command-palette entry is `AICustomInstruction`; it is not a task command
+9. The command-palette entry is `"Settings: Custom instructions"`; it is not a task command
    menu item.
 10. Capture desktop and phone in Light, AMOLED and Graphite 2; compare controls
     and layout against production before the fix. Run the core inbox cycle

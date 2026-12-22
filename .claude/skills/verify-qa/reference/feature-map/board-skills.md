@@ -9,7 +9,7 @@
 - `chat-skill-drafts` AI chat shows a full skill draft and saves it only after you approve that draft in a new message (flag retired; always on).
 - `skill-offers` Retired at OFF. The repeated-instruction Skill suggestion card is gone and chat does not count repeated instructions.
 - `builtin-board-skills` With `htpr-7745-builtin-board-skills` on, `GET /api/ai/skills?projectId=<board>`, `GET /api/mcp/skills`, `hypertask_list_skills` and `/slug` resolution include the five built-in starter skills (inbox triage, board triage, catch me up, decisions, write a ticket) from `src/lib/ai/builtinBoardSkills.ts`; a board skill with the same slug overrides or disables the built-in. Settings renders them as Built-in rows and copies an edit through `src/components/Modals/Settings/SkillLibrary.tsx` (`src/app/api/ai/skills/route.ts`).
-- `skill-runs-in-sidebar` Picking a `/slug` in a ticket comment runs it in the AI chat sidebar with the ticket and the comment draft (flag retired; always on).
+- `skill-runs-in-sidebar` Picking a `/slug` in a ticket comment runs it in the AI chat sidebar with `htpr-7612-comment-slash-sidebar` on (Owner + QA), sending the structured `buildCommentSkillPrompt` prompt (skill, draft, ticket title, number and description). Off keeps the existing comment skill flow.
 
 ## How to get to it (user POV)
 
@@ -61,26 +61,7 @@ permission and write routes.
 
 ### A repeated instruction becomes a skill offer
 
-The card `htpr-7779-skill-offers` is retired at OFF. No card appears, and chat
-does not count repeated instructions.
-
-On a private QA board, sign in as user 985 and start three separate
-sidebar chats on that board. In each chat, give the same standing
-instruction in your own words five times in total, for example "put the
-ticket id next to the title, not in the body". The fifth message must be
-followed by one card under the reply: "Skill suggestion", the count of
-times you said it, the number of chats, your own quoted words, and one
-reason for skill or board memory.
-
-Dismiss with **Not now**: the card must say it will not be suggested
-again, and the next qualifying chat turn on that board must show no
-card. A second pattern must not appear in the same six hours on that
-board, and another account must never see the offer.
-
-**Draft it** must send one chat message and the usual skill draft must
-follow, with nothing saved until you approve. **Save board rule** on a
-memory suggestion must fail with a clear message while board memory is
-off, and write the rule into Settings > Board > Memory once it is on.
+Retired at OFF (`htpr-7779-skill-offers`): no card appears and chat does not count repeated instructions.
 
 ### Skill follow-up after Ctrl+J
 
@@ -90,8 +71,7 @@ opens before the follow-up returns. While it is loading, the thread
 shows a typing indicator and the ticket chips wait. The first assistant
 message still starts with "I created" and the ticket id "from your
 note. Want me to refine it?" and then adds the skill explanation.
-A failed follow-up leaves that generic greeting. Flag off keeps the
-generic greeting and still opens chat.
+A failed follow-up leaves that generic greeting. Flag retired; always on.
 
 ### Team-bound skill list
 
@@ -105,10 +85,7 @@ board with the flag on or off.
 
 ### Run a comment skill in the sidebar
 
-On a ticket, open the comment box. Type `/` and pick a skill. The AI
-chat sidebar opens and the first message is `/slug` plus the current
-comment text. The comment skill writer stays closed. If chat is already
-sending, the toast says "Could not run the skill. Please try again."
+This is gated by `htpr-7612-comment-slash-sidebar` (Owner + QA). With it on, on a ticket open the comment box, type `/` and pick a skill: the slash range clears, the draft stays unposted, and the AI chat sidebar opens with the structured `buildCommentSkillPrompt` prompt (skill, draft, ticket title, number and description). The inline writer stays closed. If chat is already sending, the toast says "Could not run the skill. Please try again." Off keeps the existing comment skill flow.
 
 ### Hands-free drive on production
 

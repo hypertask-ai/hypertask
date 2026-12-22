@@ -8,14 +8,7 @@
 
 Settings > Board > Task templates, or
 `https://app.hypertask.ai/settings/board-task-templates`.
-Use QA 985 on sandbox board 7049. The ticket flag is
-`htpr-7472-task-templates`; verify its declared live mode first.
-
-Live mode on 2026-11-20 was OFF. The settings section is then absent:
-`/settings/board-task-templates` falls back to the board's Custom instructions
-page. Read the mode before judging the section: `ht-verify flags show
-htpr-7472-task-templates`. The route still answers, and only PATCH is gated
-when the flag is off, so the API below is the drive while the flag is OFF.
+Use QA 985 on sandbox board 7049. `htpr-7472-task-templates` is retired OFF: PATCH returns 403, `/settings/board-task-templates` redirects to `board-ai`, and there is no active flag to inspect. The read-only GET API below still answers.
 
 ## Driving it with agent-browser
 
@@ -33,10 +26,9 @@ when the flag is off, so the API below is the drive while the flag is OFF.
    and title pattern, estimated ICE parts, and no unfinished placeholders.
    Save the draft and reload the task to prove persistence.
 6. Repeat an ordinary edit request: it must not invent marketing copy.
-   Write with AI keeps its existing behavior. With the flag off, the new
-   settings section is absent and existing authoring stays unchanged.
+   Write with AI keeps its existing behavior.
 
-Worked on production, 2026-11-20, QA 985, board 7049, flag OFF:
+Worked on production, 2026-11-20, QA 985, board 7049:
 
 ```bash
 ht-verify api GET "/api/task-templates?projectId=7049" --state "$QA_STATE"
@@ -44,7 +36,7 @@ ht-verify api GET "/api/task-templates?projectId=7049" --state "$QA_STATE"
 ht-verify api POST /api/task-templates --data '{"taskId":<task>}' --confirm --state "$QA_STATE"
 # 200 {success:true, template:{id:7, name:"<task title>"}}
 ht-verify api PATCH /api/task-templates --data '{"templateId":7,"projectId":7049,"name":"renamed"}' --confirm --state "$QA_STATE"
-# 403 {success:false, error:"Task template editing is turned off"} while the flag is OFF
+# 403 {success:false, error:"Task template editing is turned off"} (retired OFF)
 ht-verify api DELETE /api/task-templates --data '{"templateId":7,"projectId":7049}' --confirm --state "$QA_STATE"   # 200 {success:true}
 curl -s -w '\n%{http_code}\n' -X PATCH -H 'content-type: application/json' -d '{"id":"x"}' "https://app.hypertask.ai/api/task-templates?projectId=7049"
 # 401 {success:false, error:"Unauthorized"}
@@ -52,9 +44,7 @@ ht-verify api GET "/api/task-templates?projectId=abc" --state "$QA_STATE"   # 40
 ```
 
 The full on-state drive (settings editor, rename with reload, cancel an edit,
-stale-save 409) is `verified-unreachable: htpr-7472-task-templates is OFF and
-runners do not switch flags; tried /settings/board-task-templates (fell back to
-Custom instructions) and the API above`.
+stale-save 409) is `verified-unreachable: htpr-7472-task-templates is retired OFF; tried /settings/board-task-templates (redirected to board-ai) and the API above`.
 
 ### Hands-free drive on production
 

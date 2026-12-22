@@ -6,7 +6,7 @@
 
 ## How to get to it (user POV)
 
-Board tab: `/settings/board-general` through `/settings/board-files` (`settingsNavigation.ts:165-187`). `/settings/board` and `/settings/board/<section>` redirect to `/settings/<section>` (`src/app/settings/board/[[...section]]/page.tsx:18-27`).
+Board tab: only the six `BOARD_SECTIONS` (`board-general`, `board-ai`, `board-skills`, `board-files`, `board-members`, `board-agents`) redirect to `/settings/<section>` (`src/app/settings/board/[[...section]]/page.tsx:18-27`); `board-planning`, `board-staleness` and `board-memory` redirect to `/settings/board-general`, and `board-task-templates` redirects to `/settings/board-ai`.
 
 ## Driving it with agent-browser
 

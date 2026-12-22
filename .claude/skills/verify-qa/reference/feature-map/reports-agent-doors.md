@@ -8,7 +8,7 @@
 
 ## How to get to it (user POV)
 
-Two MCP read and write doors on the existing `hypertask_report` tool, both backed by the same computation the board report screen uses.
+Two MCP read and write doors on the existing `hypertask_reports` tool, both backed by the same computation the board report screen uses.
 
 - Board speed report numbers: `GET /api/mcp/reports/velocity?project_id=<id>` (action `velocity`). Flag `htpr-8219-velocity-report`.
 - Board status update draft: `POST /api/mcp/reports/status-update` with `{ project_id, range }` (action `status_update`). Flag `htpr-8219-status-update-door`. It writes the same saved `status-update` report the board report screen's button writes.

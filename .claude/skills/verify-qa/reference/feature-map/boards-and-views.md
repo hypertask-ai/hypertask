@@ -25,13 +25,13 @@
 - `board-settings-route` `/settings/board` redirects into board settings. The path may name board-general, board-ai, board-skills, board-files, board-members, or board-agents. Any other section, and a bare `/settings/board`, opens board general.
 - `google-calendar-sync` Settings, Calendar shows a Google Calendar card. Connect starts the link. Disconnect starts removal.
 - `ticket-prefix` Create Board shows Ticket prefix, and Board, General lets an editor change it (flag retired; always on). A prefix is 2 to 5 letters or numbers and starts with a letter. The hint says tickets read like PREFIX-123 and old IDs keep working. A prefix already used on another board in the team is refused.
-- `agent-pulse-dot` With `htpr-7339-agent-pulse-dot` on for Owner + QA, the agent chip on a board card and in the ticket header shows a 6px dot. It pulses while the agent is working and holds the waiting colour while the step is waiting for you. A stale status hides the chip. Off hides the dot. The chip text stays.
+- `agent-pulse-dot` Retired OFF (`htpr-7339-agent-pulse-dot`); `pulse={false}`. The agent chip keeps its text and renders no pulse dot.
 - `desktop-server-board` A desktop first load draws the board when chat is open or pinned, and the chat column width is already reserved (flag retired; always on).
 - `github-per-board` With `htpr-7515-connect-github-per-board` on for Owner + QA, Commands lists Connect GitHub and Settings keeps the GitHub section. Off hides that command and sends the GitHub settings section back to MCP. Existing pull-request routing stays.
 - `first-task-pointer` For the owner, a writable unfiltered seeded column that still has only the starter task shows Write your first task here. The button opens the compose palette. A real task, a filter, or a read-only board hides it.
-- `persist-size-once` With `htpr-7555-persist-size-once` on, unchanged saved query data is not measured again on every cache event. There is no screen. Off measures on every event. Same filters and the same byte limit.
-- `board-shortcut-from-device` With `htpr-7588-board-shortcut-from-device` on, G then B (Go to task board) opens the board at once when that board is already in the list on the device, and refreshes the list in the background. Off waits for a fresh list on every press.
-- `board-cards-first-draw` With `htpr-7644-board-cards-first-draw` on, a column whose card code is already loaded draws real cards on the first draw. Off draws the placeholder first.
+- `persist-size-once` Always on (flag `htpr-7555-persist-size-once` retired): unchanged saved query data is not measured again on every cache event. There is no screen. Same filters and the same byte limit.
+- `board-shortcut-from-device` Always on (flag `htpr-7588-board-shortcut-from-device` retired): G then B (Go to task board) opens the board at once when that board is already in the list on the device, and refreshes the list in the background.
+- `board-cards-first-draw` Always on (flag `htpr-7644-board-cards-first-draw` retired): a column whose card code is already loaded draws real cards on the first draw.
 - `board-card-data-once` The board reads drafts and running timers once and shares them with every card, and each card takes its Draft mark from the board. The choice is fixed when the board opens (flag retired; always on). Drives `src/components/PageComponents/Kanban/KanbanHomepageComponents/Homepage.tsx`, `src/components/PageComponents/Kanban/KanbanTaskComponents/TaskTagsRow.tsx` and `src/components/PageComponents/Kanban/KanbanTaskComponents/task.tsx`.
 - `calendar-control-state` The calendar Filter button is named Filter, off or Filter, N active, and Sort is named Sort, off or Sort, by the mode. The active icon colour on this page stays the raw blue.
 - `section-not-filter` An agent task list or search accepts filter.section_not as column titles to leave out. Combining it with filter.section, section, or section_id returns a validation refusal (`htpr-8536-section-not-filter` retired in Bulk Sweep 24; always on).
@@ -136,7 +136,7 @@ Google Calendar: Settings, Calendar. The Google Calendar card shows Connect or D
 
 Ticket prefix: Create Board shows Ticket prefix, and Board, General shows the same field (flag retired; always on). Blur saves. The hint names PREFIX-123 and says old IDs keep working. A duplicate prefix in the team is refused. Restore the QA board's prefix.
 
-Agent pulse: with `htpr-7339-agent-pulse-dot` on, a fresh working agent shows a pulsing 6px dot on the card chip and the ticket header. Waiting for you holds the waiting colour and does not pulse. A stale status shows no chip. Off, the text remains and the dot is gone.
+Agent pulse: retired OFF (`htpr-7339-agent-pulse-dot`, `pulse={false}`). The chip shows text only, with no dot.
 
 Desktop first paint: reload a desktop board while chat is open or pinned. The board is in the first response, with the chat column space reserved (the retired desktop-server-board flag is always on).
 
@@ -144,11 +144,11 @@ GitHub on a board: with `htpr-7515-connect-github-per-board` on, Ctrl+K lists Co
 
 First task: a new owner's seeded board shows Write your first task here under the starter column. The button opens compose. Add a real task and the pointer leaves.
 
-Saved cache size: `htpr-7555-persist-size-once` has no screen. On, an unchanged query is not measured again. Off, every cache event measures it. Compare the two paths in the persist check, not in the browser.
+Saved cache size: `htpr-7555-persist-size-once` retired ON (always on). There is no screen. Compare the persist check, not the browser.
 
-G then B: with `htpr-7588-board-shortcut-from-device` on, press G then B while the board list is already loaded. The board opens without waiting for a new list request. Off, the same keys wait for the list.
+G then B: retired ON (always on). Press G then B while the board list is already loaded. The board opens without waiting for a new list request.
 
-First card draw: with `htpr-7644-board-cards-first-draw` on, reload a board whose card code is cached. The first paint is the real card, not the grey placeholder. Off, the placeholder comes first.
+First card draw: retired ON (always on). Reload a board whose card code is cached. The first paint is the real card, not the grey placeholder.
 
 Shared card data: reload and confirm Draft marks and running timers still match, with one drafts read and one timers read for the board.
 
@@ -214,13 +214,13 @@ Capture waiting and connected states at 1440x900 and 390x844. Confirm only the f
 
 ### Calendar loading
 
-https://app.hypertask.ai/detail/project-15/7397: Calendar is its own route (`/calendar`, rail button "Go to calendar"), so a view switch remounts the page. Behind `htpr-7397-calendar-loading-shell` (bugfix, Everyone) the hydration guard from HTPR-6664 shows the app rail and a muted "Loading calendar…" line instead of a bare full-page "Loading...". A screenshot timed by hand misses this window; install a `MutationObserver` before clicking the rail and record the rail count and position on every mutation, with an Inbox switch as the control. Also fetch the `/calendar` HTML (the server render must contain the rail) and watch the console for React hydration errors (#418, #423, #425), which is how a timezone mismatch from HTPR-6664 would come back. On a phone the server draws the rail and the client swaps to the mobile Calendar; check for no hydration errors there too. The reusable script is `~/.local/state/vcc-evidence/HTPR-7397/calendar-shell-check.mjs` (`BASE`, `STATE`, `OUT` env vars).
+https://app.hypertask.ai/detail/project-15/7397: Calendar is its own route (`/calendar`, rail button "Go to calendar"), so a view switch remounts the page. Always on (`htpr-7397-calendar-loading-shell` retired): the hydration guard from HTPR-6664 shows the app rail and a muted "Loading calendar…" line instead of a bare full-page "Loading...". A screenshot timed by hand misses this window; install a `MutationObserver` before clicking the rail and record the rail count and position on every mutation, with an Inbox switch as the control. Also fetch the `/calendar` HTML (the server render must contain the rail) and watch the console for React hydration errors (#418, #423, #425), which is how a timezone mismatch from HTPR-6664 would come back. On a phone the server draws the rail and the client swaps to the mobile Calendar; check for no hydration errors there too. The reusable script is `~/.local/state/vcc-evidence/HTPR-7397/calendar-shell-check.mjs` (`BASE`, `STATE`, `OUT` env vars).
 
 ### Bulk selection on the board
 
 https://app.hypertask.ai/detail/project-15/7260 provides board select all (flag retired; always on). With nothing editable focused, Ctrl/Cmd+A selects every visible card; X toggles the focused card and Shift-click selects a range inside one column. The bottom bar shows the count, Archive, Assign, Tags and Move icons (44px targets on phones), Open actions and Esc. Ctrl+K with a selection lists the "N selected tasks" group first: Move to column, Assign, Set tags, Archive, Select all on board, Select all in this column, Clear selection; no Frequently used group, and Delete board or Delete column never appear under Frequently used. Ctrl+A inside a text field must keep native text selection. Move a few cards on a disposable board and reload to prove the move saved; confirm the bar always shows the counted selection actions, never the old "Esc to clear" label.
 
-https://app.hypertask.ai/detail/project-15/7263 adds phone selection (`htpr-7263-phone-hold-select` retired in Bulk Sweep 21; always on). Hold a card for the existing 900 ms and release within 5 px to toggle its shared selection and show the existing checkboxes and action bar. With a selection, tapping another card toggles it; after deselecting the last card, taps open details again. Hold then move beyond 5 px to drag without changing selection. Scrolling before the hold, pinch, cancellation and column dragging must not select. Desktop pointer behavior is unchanged. Verify phone jitter, scrolling, hold-release, hold-move, checkbox taps and clearing the bar on a real touch device before release.
+https://app.hypertask.ai/detail/project-15/7263 adds phone selection (`htpr-7263-phone-hold-select` retired in Bulk Sweep 21; always on). Hold a card for the existing 900 ms and release within 5 px to toggle its shared selection and show the selection action bar. With a selection, tapping another card toggles it; after deselecting the last card, taps open details again. Hold then move beyond 5 px to drag without changing selection. Scrolling before the hold, pinch, cancellation and column dragging must not select. Desktop pointer behavior is unchanged. Verify phone jitter, scrolling, hold-release, hold-move, selection taps and clearing the bar on a real touch device before release.
 
 ### Cleanup
 
@@ -229,24 +229,14 @@ on the account's own board, revert it to the account's default state.
 
 ### Column limits and card age
 
-https://app.hypertask.ai/detail/project-15/7975 was controlled by `htpr-7975-column-work-limits`, retired in HTPR-10430 with the switch Off: the limit editor (`src/components/Modals/commands/manageColumn.tsx`), the count denominator and the server limit writes are gone, so saved limits stay stored but nothing enforces or shows them. Off hides the limit
-editor and count denominator, refuses limit writes on the server, and
-restores stale-only ages without deleting saved limits.
+https://app.hypertask.ai/detail/project-15/7975 was controlled by `htpr-7975-column-work-limits`, retired OFF in HTPR-10430: the limit editor (`src/components/Modals/commands/manageColumn.tsx`), the count denominator and the server limit writes are gone (`wipLimit: null`), so saved limits stay stored but nothing enforces or shows them.
 
-Open Commands, Manage board columns, then a column's settings. Set **Work
-limit** to a positive whole number, leave the field, and reload the board.
-The existing column count shows active tasks / limit. Above the limit it
-turns red; its accessible label says **over limit**. It remains advisory:
-creating or moving a task is never blocked. Archived and deleted tasks do
-not count. A saved view or filter must not hide the board's total workload.
-Clear the field to remove the limit; reload to prove it stayed cleared.
-
-Settings → Board → Staleness controls the board's age display, warning
+Open Commands, Manage board columns and confirm no **Work limit** editor appears. Settings → Board → Staleness controls the board's age display, warning
 and hot thresholds, and stale reminders. With Staleness enabled, cards
 show days on board and in column, including fresh cards in muted text;
 warning and hot cards retain their existing amber and red treatment.
 Check both desktop and phone in all four themes. Restore the QA board's
-original limit and staleness settings after the run.
+original staleness settings after the run.
 
 ### Board hygiene report
 
@@ -262,9 +252,7 @@ stored. Only a public view filtering solely one tag covers that tag.
 Private views and views with extra filters never hide missing shared views.
 Open means Normal tickets outside done/deleted columns; null-column
 tickets count toward untagged. Idle means no ticket update for seven days.
-With `htpr-7975-column-work-limits` on, the report uses saved column
-limits and counts how many columns exceed them. Off retains unknown
-limits; `null` is unknown, not zero. Confirm other boards return 404 for outsiders.
+Column limits are retired OFF (`htpr-7975-column-work-limits`), so the report retains unknown limits; `null` is unknown, not zero. Confirm other boards return 404 for outsiders.
 
 Use a QA-owned scratch board for known labels and tickets. Compare label
 and view lists before and after reading. This report never repairs data.
@@ -304,7 +292,7 @@ Focus must stop when Done empties, not jump to AI Review. Reload and read
 Check a single archive and Undo restore the same fixture. Manual keyboard
 navigation into AI Review must still work. Capture desktop and phone
 shots, plus the main path video. Delete only the created fixtures and
-columns afterward. Flag: `htpr-8039-archive-column-boundary` (bugfix, Everyone).
+columns afterward. `htpr-8039-archive-column-boundary` is retired ON (always on).
 
 ### MCP permanent board deletion
 
@@ -405,7 +393,7 @@ and controller tests as the closest checks.
 
 ### Card hover layout
 
-https://app.hypertask.ai/detail/project-15/8629 covers the always-on card hover layout (`htpr-8629-kanban-hover-layout` retired): the card lives at `src/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard.tsx`. In porcelain, AMOLED and graphite-2, compare card ID, title, parent row and notification positions before and during hover; none should move. Check plain, active and blocked cards, including column edges: the hover checkbox must not cover content or clip. Click it, use X on a focused card, and check selected and selection-mode cards retain their inset checkbox. Capture each theme on an isolated fixture. Board mutation toasts and the shared move picker live at `src/components/undoToast/index.tsx` and `src/components/Modals/MoveTaskToBoard/index.tsx`.
+https://app.hypertask.ai/detail/project-15/8629 covers the always-on card hover layout (`htpr-8629-kanban-hover-layout` retired): the card lives at `src/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard.tsx`. In porcelain, AMOLED and graphite-2, compare card ID, title, parent row and notification positions before and during hover; none should move. Check plain, active and blocked cards, including column edges: no hover checkbox renders (`selectionControl={null}`; border-only selection is always on), so nothing covers content or clips. Use X on a focused card, and check selected and selection-mode cards keep the one-pixel border. Capture each theme on an isolated fixture. Board mutation toasts and the shared move picker live at `src/components/undoToast/index.tsx` and `src/components/Modals/MoveTaskToBoard/index.tsx`.
 
 ### Card People visibility (HTPR-9026)
 
