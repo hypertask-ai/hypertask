@@ -229,7 +229,7 @@ test("integration uses committed fenced task state and excludes trusted backgrou
   assert.match(source, /if \(!options.trustedCaller\) \{\s*scheduleAgentFirstTaskEmail\(taskBeforeWrite, task, currentUser.id, agentId\);/);
   assert.doesNotMatch(source, /await scheduleAgentFirstTaskEmail/);
   assert.match(read("src/lib/mcp/tasks/updateTask.ts"), /ctx.agentId \? \{ agentId: ctx.agentId \}/);
-  assert.match(read("src/lib/mcp/auth/verifyJwt.ts"), /id: rawAgentId,\s*userId: user.id,\s*revokedAt: null/);
+  assert.match(read("src/lib/mcp/auth/verifyJwt.ts"), /id,\s*userId: ownerId,\s*revokedAt: null/);
   assert.match(read("src/lib/api/task-writes/update.ts"), /updateTaskSingle\(newTask, currentUser, actingAgentId, \{\s*teamScope: session\.teamScope\b/);
 });
 
