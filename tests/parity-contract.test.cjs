@@ -663,6 +663,24 @@ test("trusted parity workflows pin the current native CLI and carry no transitio
   );
   assert.doesNotMatch(verifierSource, /NEXT|expectedLock|structuredClone/);
   assertNativeBinaryVerified(verifierLogicalCommands, "verifier");
+
+  const downloadCurl = 'curl --fail --location --silent --show-error --retry 4 --retry-delay 2 --retry-all-errors "https://github.com/hypertask-ai/cli/releases/download/v${TRUSTED_CLI_BINARY_VERSION}/hypertask-linux-x86_64" --output "$CLI_BINARY"';
+  const downloadCurls = [
+    ".github/workflows/ci-tests.yml",
+    ".github/workflows/parity-contract-trusted.yml",
+  ]
+    .flatMap((relative) =>
+      fs
+        .readFileSync(path.join(root, relative), "utf8")
+        .replace(/\\\n\s*/g, "")
+        .split("\n"),
+    )
+    .map((line) => line.trim().replace(/\s+/g, " "))
+    .filter((line) => line.includes("releases/download/"));
+  assert.equal(downloadCurls.length, 3);
+  for (const curl of downloadCurls) {
+    assert.equal(curl, downloadCurl);
+  }
 });
 
 function assertNativeBinaryVerified(logicalCommands, label) {
@@ -680,7 +698,7 @@ function assertNativeBinaryVerified(logicalCommands, label) {
   assert.ok(download >= 0 && download < verify && verify < execution, label);
   assert.equal(
     logicalCommands[download],
-    'curl --fail --location --silent --show-error "https://github.com/hypertask-ai/cli/releases/download/v${TRUSTED_CLI_BINARY_VERSION}/hypertask-linux-x86_64" --output "$CLI_BINARY"',
+    'curl --fail --location --silent --show-error --retry 4 --retry-delay 2 --retry-all-errors "https://github.com/hypertask-ai/cli/releases/download/v${TRUSTED_CLI_BINARY_VERSION}/hypertask-linux-x86_64" --output "$CLI_BINARY"',
     label,
   );
   assert.equal(
