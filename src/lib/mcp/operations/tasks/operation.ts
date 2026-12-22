@@ -826,7 +826,7 @@ export async function GET(request: NextRequest) {
     const [total, commentCounts, doneTitlesByProject, tasksWithBlockers, previousTicketNumbers] = await Promise.all([
       totalPromise,
       userCommentCountsByTaskId(tasks.map(task => task.id)),
-      prefetchedDoneTitles ?? loadDoneTitlesByProject(uniqueProjects, mcpDoneNameFallback),
+      tasks.length === 0 ? new Map<number, Set<string>>() : prefetchedDoneTitles ?? loadDoneTitlesByProject(uniqueProjects, mcpDoneNameFallback),
       attachOpenBlockingTasks(
         tasks as Array<(typeof tasks)[number] & TaskWithBlockingRelations>,
       ),
