@@ -1,6 +1,6 @@
 ---
 name: formal-verification
-description: "Model-check the state machines where a bug costs money, loses a customer's event, or loses a chat message: seat quantity reconciliation under the Redis lease, board webhook delivery retries, and the AI chat send queue. Use for /formal-verification, 'is the seat billing still correct', 'recheck the model', or any change to the files listed under Checks."
+description: "Model-check the state machines where a bug costs money, loses a customer's event, or loses a chat message, or lets MCP Code Mode escape the caller's permissions: seat quantity reconciliation under the Redis lease, board webhook delivery retries, the AI chat send queue, and the Code Mode sandbox bridge. Use for /formal-verification, 'is the seat billing still correct', 'recheck the model', or any change to the files listed under Checks."
 ---
 
 # Formal verification
@@ -31,6 +31,7 @@ Read every result, pass or fail, with the pstack `/statechart` skill. It turns e
 | seat-billing | `verification/formal/seat-billing/SeatBilling.tla` | `src/lib/syncSeatBilling.ts`, `src/lib/seatBillingLock.ts` | this branch |
 | webhook-retry | `verification/formal/webhook-retry/BoardWebhook.tla` | `src/lib/mcp/webhooks/outboxDelivery.ts`, `src/lib/mcp/webhooks/queue.ts`, `src/lib/mcp/webhooks/events.ts` | HTPR-9466 |
 | chat-send-queue | `verification/formal/chat-send-queue/ChatSendQueue.tla` | `src/lib/aiChat/sessionMessageQueue.ts`, `src/lib/aiChat/queuedMessageOrder.ts`, `src/hooks/MultiPages/AIChat/aiChatSend.ts`, `src/hooks/MultiPages/AIChat/useAiChatSessions.ts`, `src/app/api/ai-chat/add-message/route.ts`, `src/app/api/mcp/chat/pending/route.ts` | HTPR-9617 |
+| code-mode-sandbox | `verification/formal/code-mode-sandbox/CodeModeSandbox.tla` | `src/lib/mcp-server/code-mode.ts`, `src/lib/mcp-server/code-sandbox.ts` | HTPR-10585 |
 
 ### seat-billing
 
@@ -152,6 +153,29 @@ Three mutations were run against this model to prove the properties can fail. Ea
 `timeout 900 node verification/formal/chat-send-queue/repro.cjs` drives the real queue and send hooks through the failed-send and chat-switch traces, and the timestamp helper through the 7785 trace. Its `lookupInsertBugReplay` deliberately replays the old split lookup and insert. The real-route Postgres test is the before/after proof of the fixed race.
 
 Bounds: two messages in one chat, a second chat that holds none, one send at a time, one in-flight message with its originating session captured separately from the displayed chat, one poll with the single transaction slot held and at most two transaction attempts. Time is modelled in 1000 ms ticks: the current model passes 5 ticks of `maxWait`, the pre-fix variant 2. The model assumes the poll's `P2028` either arrives before the callback or while it runs, and combines the reply lookup and human-row insert in `Accept`. Only `BugLookupRace.cfg` separates them, allowing a reply to commit in between. Its `lookedUp` and `lookupStamp` reset on each send attempt, so a retry reads again. Not covered: attachment preparation failing between the composer and the queue, Stop before the server accepts the send, parallel streams, the 2 second drain interval and its retry delays, a reload that rehydrates the queue from sessionStorage, the `FOR UPDATE` wait inside the transaction, the agent heartbeat refresh, and the delivery write itself.
+
+### code-mode-sandbox
+
+| Property | State | In plain words |
+|---|---|---|
+| `NoRecursiveCodeMode` | holds | A bridged call never runs `hypertask_code_search` or `hypertask_code_execute`. |
+| `CallsWithinCap` | holds | No more than `maxCalls` tool calls start, however many promises the script fires at once. |
+| `CallerScopeOnly` | holds | Every started call names a tool in the caller's catalog: not hidden, not another caller's. |
+| `NoPostDeadlineDispatch` | holds | No queued call starts once the deadline passed or the sandbox tore down. |
+
+| Action | Code |
+|---|---|
+| `Submit` | the `call` bridge: the `!active \|\| Date.now() >= deadline` throw, then `++calls > maxCalls`, then chaining onto `queue` |
+| `Drop` | the queued operation returning on `!active \|\| Date.now() >= deadline` |
+| `Refuse` | the `call` callback in `code-mode.ts` throwing on a Code Mode name or a name missing from `catalog` |
+| `Dispatch`, `Complete` | `executeToolResult` starting the tool, then its result returning; the guard, the lookup and the start run in one synchronous turn |
+| `DeadlinePasses`, `TearDown` | `Date.now()` reaching `deadline`; the outer `finally` setting `active = false` on any exit |
+
+`CodeModeSandbox.cfg` runs the code as it is. `BugNoRecursionOrDeadlineGuard.cfg` turns off three constants at once: `CatalogExcludesCode` (the line that builds `catalog` without the Code Mode tools), `RejectCodeNames` (the explicit recursion throw) and `DeadlineGuard` (both deadline checks). Recursion then reaches `hypertask_code_search` by `Submit`, `Dispatch`; a call queued before the deadline starts after it by `Submit`, `DeadlinePasses`, `Dispatch`. Either recursion guard alone keeps `NoRecursiveCodeMode`.
+
+Two mutations of a copy prove the other properties can fail: chaining every call regardless of `maxCalls` breaks `CallsWithinCap` on the third `Dispatch`; a lookup that also finds hidden and foreign tools breaks `CallerScopeOnly` by `Submit`, `Dispatch`.
+
+Bounds: one caller tool, two Code Mode tools, one hidden and one foreign tool, `maxCalls` 2 and 3 submissions, one call in flight at a time because the bridge chains every call onto one promise. The script may submit, throw or finish at any step while `active`. Not covered: QuickJS isolation itself, memory, stack and JSON size limits, result delivery back into the context, flag or permission changes after the catalog snapshot, and rollback of in-flight writes.
 
 ## When a covered file changes
 
