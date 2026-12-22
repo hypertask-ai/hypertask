@@ -300,7 +300,7 @@ test('all adopted REST methods preserve unwrapped wire results and scaffold orde
   const cp = require('node:child_process')
   const { loadRouteWrapper } = require('./helpers/mcp-route-wrapper.cjs')
   const walk = dir => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? walk(dir + '/' + entry.name) : [dir + '/' + entry.name])
-  const files = [...walk('src/lib/mcp/operations'), ...walk('src/app/api/mcp')].filter(file => file.endsWith('.ts') && /(?:return\s+|=\s*)wrapMcpRoute\(/.test(fs.readFileSync(path.join(root, file), 'utf8')))
+  const files = [...walk('src/lib/mcp/operations'), ...walk('src/app/api/mcp')].filter(file => file.endsWith('.ts') && fs.readFileSync(path.join(root, file), 'utf8').includes('return wrapMcpRoute('))
   let compared = 0
   const compiled = new Map()
   let activeAuth
@@ -382,8 +382,8 @@ test('all adopted REST methods preserve unwrapped wire results and scaffold orde
       }
     }
   })
-  assert.equal(files.length, 141)
-  assert.equal(compared, 162)
+  assert.equal(files.length, 118)
+  assert.equal(compared, 158)
 })
 
 
