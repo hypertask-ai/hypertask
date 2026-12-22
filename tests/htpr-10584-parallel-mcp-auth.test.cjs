@@ -7,10 +7,11 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 process.env.JWT_SECRET = "htpr-10584-parallel-auth-secret-32-chars";
 process.env.JWT_ISSUER = "hypertask";
 const TEAM_FLAG = "htpr-6542-team-scoped-management-keys";
+const PARALLEL_FLAG = "htpr-10584-parallel-mcp-auth";
 const AGENT_ID = "0e8b3f7a-3c55-4a43-9d64-6f6a2b1f1c10";
 const USER = { id: 7, email: "owner@example.test", displayName: "Owner", mcpTokensRevokedAt: null };
 
-function harness({ user = USER, revoked = null, client = { client_id: "client-1" }, agent = null, agentError = null, gated = false } = {}) {
+function harness({ user = USER, revoked = null, client = { client_id: "client-1" }, agent = null, agentError = null, gated = false, parallel = true } = {}) {
   const started = [], gates = [], agentWheres = [];
   let clock = 0;
   const settle = (name, value, error) => {
@@ -31,7 +32,15 @@ function harness({ user = USER, revoked = null, client = { client_id: "client-1"
   };
   const auth = loadModule("src/lib/mcp/auth/verifyJwt.ts", {
     "@/lib/prisma": { default: prisma },
-    "@/lib/flags": { HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG: TEAM_FLAG, isFeatureEnabled: async () => false },
+    "@/lib/flags": {
+      HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG: TEAM_FLAG,
+      HTPR_10584_PARALLEL_MCP_AUTH_FLAG: PARALLEL_FLAG,
+      isFeatureEnabled: async (key) => {
+        if (key !== PARALLEL_FLAG) return false;
+        if (parallel instanceof Error) throw parallel;
+        return parallel;
+      },
+    },
     "@/lib/mcp/managementKeyTeamScope": { agentWithinTeamWhere: () => ({}), getManagementKeyTeam: async () => null },
     "@/utils/controllers/logs/createLog": { default: async () => {} },
   }, { globals: { performance: { now: () => ++clock } } });
@@ -82,6 +91,23 @@ test("agent JWT issues user, revokedToken and agent reads before any resolves, t
   assert.equal(timings.dbMs, 1);
 });
 
+for (const parallel of [false, new Error("flag store down")]) {
+  test(`agent JWT reads one at a time when the flag is ${parallel ? "unreadable" : "off"}`, async () => {
+    const { token, row } = agentToken();
+    const h = harness({ gated: true, agent: row, parallel });
+    const timings = {};
+    const pending = h.auth.validateJwtToken(token, { timings });
+    for (const expected of [["user"], ["user", "revokedToken"], ["user", "revokedToken", "agent"]]) {
+      await tick();
+      assert.deepEqual(h.started, expected);
+      h.release();
+    }
+    const ctx = await pending;
+    assert.deepEqual([ctx.user.id, ctx.agentId, ctx.agentTokenGeneration], [USER.id, AGENT_ID, row.mcpTokenJti]);
+    assert.equal(timings.dbMs, 3);
+  });
+}
+
 test("OAuth JWT reads the client in the same batch", async () => {
   const h = harness({ gated: true });
   const pending = h.auth.validateJwtToken(h.auth.createOAuthToken("subject", USER.id, USER.email, "client-1"));
@@ -114,10 +140,10 @@ const refusals = [
   ["revoked token while the agent read fails", () => ({ ...agentToken(), opts: { revoked: { jti: "gone" }, agentError: new Error("db down") } }), ["verifiedJwt", "user", "revokedToken"], "token_revoked"],
 ];
 
-for (const [name, setup, keys, reason] of refusals) {
-  test(`refuses ${name} with the same snapshot and reason`, async () => {
+for (const [name, setup, keys, reason] of refusals) for (const parallel of [true, false]) {
+  test(`refuses ${name} with the same snapshot and reason (flag ${parallel ? "on" : "off"})`, async () => {
     const { token, row, opts } = setup();
-    const h = harness({ agent: row, ...opts });
+    const h = harness({ agent: row, parallel, ...opts });
     const snapshot = {};
     assert.equal(await h.auth.validateJwtToken(token, { failureSnapshot: snapshot }), null);
     assert.deepEqual(Object.keys(snapshot), keys);

@@ -5,7 +5,7 @@ import { randomUUID, createHash } from 'crypto';
 import createLog from '@/utils/controllers/logs/createLog';
 import { LogType, Prisma, Status } from '@prisma/client';
 import { isOAuthAccessTokenPayload, JWT_LEGACY_OAUTH_AUDIENCE, JWT_OAUTH_AUDIENCE, JWT_OAUTH_ISSUER, oauthClientIdFromPayload, OAUTH_CLIENT_ID_CLAIM, oauthLegacyRevocationJti } from '@/lib/mcp/oauthTokenContract';
-import { HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG, isFeatureEnabled } from '@/lib/flags';
+import { HTPR_10584_PARALLEL_MCP_AUTH_FLAG, HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG, isFeatureEnabled } from '@/lib/flags';
 import { agentWithinTeamWhere, getManagementKeyTeam } from '@/lib/mcp/managementKeyTeamScope';
 import type { AgentRole, AgentScopes } from '@/lib/mcp/agents/scopes';
 import type { AgentTokenTeamScope, McpAuthContext, ValidateMcpAuthOptions } from './types';
@@ -282,7 +282,11 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
     const hasAgentTeamScope =
       rawAgentTeamId !== undefined || rawAgentTeamAccessBinding !== undefined
 
-    const batch = userId
+    let parallelReads = false
+    try {
+      if (userId && await isFeatureEnabled(HTPR_10584_PARALLEL_MCP_AUTH_FLAG, userId)) parallelReads = true
+    } catch {}
+    const batch = userId && parallelReads
       ? await timeDbRead(options, () => Promise.allSettled([
           (async () => prisma.user.findUnique({ where: { id: userId }, select: userSelect }))(),
           typeof oauthClientId === 'string' ? readOAuthClient(oauthClientId) : null,
@@ -295,7 +299,9 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
 
     const user = batch
       ? settledValue(batch[0])
-      : email
+      : userId
+        ? await timeDbRead(options, () => prisma.user.findUnique({ where: { id: userId }, select: userSelect }))
+        : email
         ? await timeDbRead(options, () => prisma.user.findFirst({ where: { email }, select: userSelect }))
         : null
 
