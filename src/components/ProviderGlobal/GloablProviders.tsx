@@ -132,6 +132,7 @@ import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import useHypertasksNavigate from "@/hooks/MultiPages/Route/useHypertasksNavigate";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { isFavoriteBoardShortcut } from "@/lib/constants/shortcuts";
+import { useFavoriteBoardDoubleTap } from "@/hooks/General/useFavoriteBoardDoubleTap";
 import { sidebarChatTypingBlocksShortcuts, sidebarChatTypingCapture } from "@/lib/keyboard/sidebarChatTyping";
 import { isControlQFocusShortcut } from "@/lib/aiChat/chatFocusShortcut";
 import { shouldRenderGlobalCommandMenu } from "@/lib/constants/commandCenterShortcut";
@@ -644,6 +645,7 @@ export default function GlobalProvider({
     isStraightBoardAccount(currentUser as StraightBoardAccount | null) && !isGuestUser(currentUser);
   const straightBoardSignupOn = useFlag(HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG);
   const emailVerificationBlocking = showEmailVerificationModal && !enrolledStraightBoard;
+  useFavoriteBoardDoubleTap({ favorites, isApple, pathname, blocked: showTrialModal || emailVerificationBlocking });
 
   const navigateFromGlobalGShortcut = useCallback(
     async (action: GlobalGShortcutAction) => {
@@ -745,7 +747,6 @@ export default function GlobalProvider({
     if (!areGlobalShortcutsEnabled(pathname)) return;
     if (favorites && !pathname?.startsWith("/project")) {
       if (isFavoriteBoardShortcut(e, isApple)) {
-        e.preventDefault();
         const digit = parseInt(e.code.replace("Digit", ""));
         const index = favorites?.findIndex(
           (favorite) => favorite.index === digit,
@@ -1247,7 +1248,6 @@ export default function GlobalProvider({
     handleKeyUp,
     showTrialModal,
   ]);
-
 
   return (
     <div className="scrollbar-none text-white-black">

@@ -4,6 +4,8 @@ import { newQuickJSWASMModuleFromVariant, type QuickJSDeferredPromise } from 'qu
 
 export const CODE_MODE_LIMITS = Object.freeze({
   timeoutMs: 5000,
+  guestCpuMs: 250,
+  maxConcurrent: 8,
   maxCalls: 25,
   maxCodeLength: 16_384,
   maxJsonLength: 262_144,
@@ -20,6 +22,31 @@ function getQuickJsModule() {
   })
   return cachedModulePromise
 }
+
+export const guestSource = (code: string) => `
+      (() => {
+        "use strict";
+        const bridge = globalThis.__call;
+        delete globalThis.__call;
+        const stringify = JSON.stringify;
+        const parse = JSON.parse;
+        for (const fn of [function () {}, async function () {}, function* () {}, async function* () {}]) {
+          Object.defineProperty(Object.getPrototypeOf(fn), 'constructor', { value: undefined });
+        }
+        for (const name of ['eval', 'Function']) {
+          Object.defineProperty(globalThis, name, { value: undefined, writable: false, configurable: false });
+        }
+        Object.setPrototypeOf(globalThis, null);
+        const hypertask = Object.freeze(Object.assign(Object.create(null), {
+          call: Object.freeze(async (name, args = {}) => parse(await bridge(name, stringify(args))))
+        }));
+        Object.defineProperty(globalThis, 'hypertask', { value: hypertask, writable: false, configurable: false });
+      })();
+      ((stringify) => {
+        "use strict";
+        return (async () => stringify((await (async () => {\n${code}\n})()) ?? null))();
+      })(JSON.stringify)
+    `
 
 export async function executeCodeSandbox(code: string, call: (name: string, args: unknown, index: number) => Promise<unknown>): Promise<unknown> {
   if (code.length > CODE_MODE_LIMITS.maxCodeLength) throw new Error('Code Mode script is too long')
@@ -72,30 +99,7 @@ export async function executeCodeSandbox(code: string, call: (name: string, args
   context.setProp(context.global, '__call', bridge)
   bridge.dispose()
   try {
-    const result = context.unwrapResult(context.evalCode(`
-      (() => {
-        "use strict";
-        const bridge = globalThis.__call;
-        delete globalThis.__call;
-        const stringify = JSON.stringify;
-        const parse = JSON.parse;
-        for (const fn of [function () {}, async function () {}, function* () {}, async function* () {}]) {
-          Object.defineProperty(Object.getPrototypeOf(fn), 'constructor', { value: undefined });
-        }
-        for (const name of ['eval', 'Function']) {
-          Object.defineProperty(globalThis, name, { value: undefined, writable: false, configurable: false });
-        }
-        Object.setPrototypeOf(globalThis, null);
-        const hypertask = Object.freeze(Object.assign(Object.create(null), {
-          call: Object.freeze(async (name, args = {}) => parse(await bridge(name, stringify(args))))
-        }));
-        Object.defineProperty(globalThis, 'hypertask', { value: hypertask, writable: false, configurable: false });
-      })();
-      ((stringify) => {
-        "use strict";
-        return (async () => stringify((await (async () => {\n${code}\n})()) ?? null))();
-      })(JSON.stringify)
-    `, 'mcp-code-mode.js'))
+    const result = context.unwrapResult(context.evalCode(guestSource(code), 'mcp-code-mode.js'))
     try {
       while (true) {
         if (failure) throw failure

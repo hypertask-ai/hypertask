@@ -1,7 +1,8 @@
 import { useContext, useEffect, useRef } from 'react'
-import { useRecoilValue } from '@/lib/state'
+import { useRecoilState, useRecoilValue } from '@/lib/state'
 import { IProject } from '@/models/model'
-import { activeBuiltinViewsAtom, appShellRailAtom, hiddenViewTabIdsAtom, showBoardManagerAtom, showCommandsAtom } from '@/store'
+import { activeBuiltinViewsAtom, appShellRailAtom, firstViewRequestAtom, hiddenViewTabIdsAtom, showBoardManagerAtom, showCommandsAtom } from '@/store'
+import { notifyError } from '@/lib/errors/userError'
 import { returnIfModalOrInputActive } from '@/utils/helperFunctions/helperFunctions'
 import useKanbanViews from './useKanbanViews'
 import useRenderedViews from './useRenderedViews'
@@ -15,6 +16,7 @@ const useViewCyclingShortcuts = (project: IProject | null) => {
   const showCommands = useRecoilValue(showCommandsAtom)
   const activeBuiltinViews = useRecoilValue(activeBuiltinViewsAtom)
   const hiddenViewTabIds = useRecoilValue(hiddenViewTabIdsAtom)
+  const [firstViewRequest, setFirstViewRequest] = useRecoilState(firstViewRequestAtom)
   const isMbl = useContext(MobileViewContext)
   const appShellRailOn = useRecoilValue(appShellRailAtom) && !isMbl
   const leavingHiddenView = useRef<string | null>(null)
@@ -33,6 +35,18 @@ const useViewCyclingShortcuts = (project: IProject | null) => {
       if (leavingHiddenView.current === leaveKey) leavingHiddenView.current = null
     })
   }, [activeBuiltinViews, project, switchViewHandler, viewToLeaveTo])
+
+  useEffect(() => {
+    if (!project || firstViewRequest?.projectId !== project.id) return
+    if (!Array.isArray(project.project_view?.allViews)) return
+    setFirstViewRequest(null)
+    const firstView = views[0]
+    if (!firstView || Date.now() > firstViewRequest.expiresAt) return
+    if (firstView.id === getActiveBoardViewId(project, activeBuiltinViews)) return
+    void switchViewHandler(firstView).catch((error) => {
+      notifyError(error, { action: 'open-first-view', fallback: 'The first view could not be opened' })
+    })
+  }, [activeBuiltinViews, firstViewRequest, project, setFirstViewRequest, switchViewHandler, views])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

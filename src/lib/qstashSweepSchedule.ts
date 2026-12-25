@@ -67,7 +67,9 @@ export async function ensureSweepScheduleOnStartup() {
   } catch (error) {
     await redis
       .set(claimKey, "failed", "EX", STARTUP_REGISTRATION_RETRY_SECONDS)
-      .catch(() => undefined);
+      .catch((markError: unknown) => {
+        console.warn("%s", "[qstash] sweep schedule retry marker failed", markError);
+      });
     throw error;
   }
 }
