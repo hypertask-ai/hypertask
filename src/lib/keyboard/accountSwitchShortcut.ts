@@ -58,15 +58,18 @@ const SWITCH_CONFIRMATION_KEY = "account-switch-confirmation";
 export const rememberSwitchConfirmation = (account: { name: string | null; email: string | null }) => {
   try {
     window.sessionStorage.setItem(SWITCH_CONFIRMATION_KEY, account.email ?? account.name ?? "another account");
-  } catch {}
+  } catch (error) {
+    console.warn("[account-switch] confirmation not saved", error);
+  }
 };
 
 export const takeSwitchConfirmation = (): string | null => {
   try {
-    const label = window.sessionStorage.getItem(SWITCH_CONFIRMATION_KEY);
-    window.sessionStorage.removeItem(SWITCH_CONFIRMATION_KEY);
-    return label && `Switched to ${label}`;
-  } catch {
+    const label = window.sessionStorage?.getItem(SWITCH_CONFIRMATION_KEY);
+    window.sessionStorage?.removeItem(SWITCH_CONFIRMATION_KEY);
+    return label ? `Switched to ${label}` : null;
+  } catch (error) {
+    console.warn("[account-switch] confirmation not read", error);
     return null;
   }
 };

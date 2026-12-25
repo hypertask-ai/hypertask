@@ -208,7 +208,7 @@ const SwitchAccountModal: React.FC<ISwitchAccountModal> = ({ closeHandler }) => 
       <ModalContainerCustom
         id="switch-account-modal" isOpen={true} toggle={dismiss}
         keyboard={false} shouldCloseOnClickOutside={true} backdrop="static"
-        className="paletteModalSizing sm:min-w-[560px] sm:top-[24%] sm:max-h-fit"
+        className="max-sm:mt-[calc(max(env(safe-area-inset-top),28px)+0.5rem)] sm:min-w-[560px] sm:top-[24%] sm:max-h-fit"
       >
         <ModalBody className="p-0 rounded-[4px]">
           <div className="flex w-full p-2">
