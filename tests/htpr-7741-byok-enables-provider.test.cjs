@@ -74,7 +74,7 @@ for (const [provider, model] of [
   ["deepseek", "deepseek-v4.1-flash"],
   ["moonshot", "kimi-k3.1-pro"],
   ["zhipu", "glm-5.3-flash"],
-  ["alibaba", "qwen3.8-max"],
+  ["alibaba", "qwen4-max"],
 ]) {
   test(`saving an enabled ${provider} key keeps its selected model instead of substituting a fallback`, async () => {
     const h = harness();

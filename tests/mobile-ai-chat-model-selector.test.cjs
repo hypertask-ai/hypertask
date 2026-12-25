@@ -192,7 +192,7 @@ test("mobile model gauge offers Haiku 5.5 plus the four approved choices and pre
 
     const claude = selectedOption("claude-sonnet-5-5-thinking");
     await act(async () => reactRoot.render(renderPicker(claude)));
-    assert.equal(getMobileAiChatModelLabel(claude), "Sonnet 5.5 · Thinking");
+    assert.equal(getMobileAiChatModelLabel(claude), "Sonnet 5.6 · Thinking");
     await act(async () => trigger.click());
     assert.equal(
       [...container.querySelectorAll('[role="menuitemradio"]')].filter(

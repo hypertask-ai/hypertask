@@ -31,15 +31,15 @@ function assertPickerModelsListed(sources) {
 
 test("approved examples are discovered, with one finding per model class and no stale Haiku left", () => {
   const findings = report().findings;
-  for (const model of ["claude-fable-5.1", "gpt-6-astra", "qwen3.8-plus"]) {
+  for (const model of ["claude-fable-5.1", "qwen3.8-plus"]) {
     assert.ok(findings.some((finding) => finding.model.endsWith(`/${model}`)), model);
   }
   assert.equal(findings.filter((finding) => finding.kind === "stale").length, 0);
   assert.equal(findings.some((finding) => finding.model === "claude-haiku-4.5"), false);
   assert.equal(findings.find((finding) => finding.model.endsWith("/qwen3.8-plus")).modelClass, "qwen-plus");
-  assert.equal(findings.find((finding) => finding.model.endsWith("/claude-sonnet-5.6")).action, "ship automatically");
-  assert.equal(findings.find((finding) => finding.model.endsWith("/gpt-6.3-sol")).action, "waits for HTPR-7746");
-  assert.equal(findings.find((finding) => finding.model.endsWith("/gpt-6-astra")).action, "ask Valentin before shipping");
+  assert.equal(findings.find((finding) => finding.model.endsWith("/claude-sonnet-5.7")).action, "ship automatically");
+  assert.equal(findings.find((finding) => finding.model.endsWith("/gpt-6.4-sol")).action, "waits for HTPR-7746");
+  assert.equal(findings.find((finding) => finding.model.endsWith("/claude-fable-5.1")).action, "ask Valentin before shipping");
   assert.equal(findings.filter((finding) => finding.model.includes("claude-sonnet")).length, 1);
   assert.ok(!findings.some((finding) => finding.model.includes("image")));
   assert.ok(!findings.some((finding) => /gemini-4-argon|grok-4\.7/.test(finding.model)));
@@ -98,20 +98,20 @@ test("saved gateway fixture groups offered serving variants without new classes 
 
 test("a newer serving variant follows the existing new-version path once per family", () => {
   const sources = structuredClone(fixture);
-  sources.gateway.data.push({ id: "anthropic/claude-opus-5.6-fast", type: "language" },
-    { id: "anthropic/claude-opus-5.6-reasoning-beta", type: "language" });
+  sources.gateway.data.push({ id: "anthropic/claude-opus-5.7-fast", type: "language" },
+    { id: "anthropic/claude-opus-5.7-reasoning-beta", type: "language" });
   const findings = diffModels(catalog, sources).findings.filter((finding) =>
     identity(finding.model).family === identity("anthropic/claude-opus-5.5").family);
   assert.equal(findings.length, 1);
   assert.equal(findings[0].kind, "new-version");
-  assert.equal(findings[0].model, "anthropic/claude-opus-5.6-fast");
+  assert.equal(findings[0].model, "anthropic/claude-opus-5.7-fast");
   assert.equal(findings[0].modelClass, "claude-opus");
-  assert.deepEqual(findings[0].current, ["claude-opus-5-5"]);
+  assert.deepEqual(findings[0].current, ["claude-opus-5-6"]);
 });
 
 test("picker membership assertion rejects a missing gateway model (positive and negative controls)", () => {
   assertPickerModelsListed(fixture);
-  for (const id of ["openai/gpt-6-luna", "deepseek/deepseek-v4.1-flash-1017", "deepseek/deepseek-v4.1-flash-1017-fast"]) {
+  for (const id of ["openai/gpt-6-luna", "deepseek/deepseek-v4.1-flash-1214", "deepseek/deepseek-v4.1-flash-1017-fast"]) {
     const missing = structuredClone(fixture);
     missing.gateway.data = missing.gateway.data.filter((model) => model.id !== id);
     assert.throws(() => assertPickerModelsListed(missing), /Every picker model/, id);
@@ -161,8 +161,8 @@ test("premium is strictly over $5/M; unknown prices never permit an unconditiona
     [" ", "ship automatically when the gateway price is at most $5 per million"],
     [false, "ship automatically when the gateway price is at most $5 per million"]]) {
     const sources = structuredClone(fixture);
-    sources.gateway.data.find((row) => row.id === "anthropic/claude-sonnet-5.6").pricing.input = input;
-    assert.equal(diffModels(catalog, sources).findings.find((finding) => finding.model.endsWith("/claude-sonnet-5.6")).action, expected);
+    sources.gateway.data.find((row) => row.id === "anthropic/claude-sonnet-5.7").pricing.input = input;
+    assert.equal(diffModels(catalog, sources).findings.find((finding) => finding.model.endsWith("/claude-sonnet-5.7")).action, expected);
   }
   assert.deepEqual(identity("anthropic/claude-sonnet-5-6-20261024"), identity("claude-sonnet-5.6"));
   assert.throws(() => readCatalog("export const aiModelDefinitions = [];"), /Cannot read/);
@@ -202,7 +202,7 @@ test("watcher creates one board-15 ticket, then deduplicates by stable title eve
   assert.equal(requests.filter(([, options]) => options.method === "POST").length, 1);
   assert.equal(requests.filter(([, options]) => options.method === "GET").length, 2);
   assert.ok(requests[0][0].includes("status=open"));
-  assert.equal(ticketFor(finding).title, ticketFor({ ...finding, action: "changed", current: [], model: "claude-sonnet-5-6-20261024" }).title);
+  assert.equal(ticketFor(finding).title, ticketFor({ ...finding, action: "changed", current: [], model: "claude-sonnet-5-7-20261024" }).title);
 });
 
 test("rollup marker and title come from the sorted model set, and the check date is in the description", () => {

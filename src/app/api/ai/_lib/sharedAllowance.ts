@@ -386,7 +386,7 @@ export async function modelPricing(modelSlug: string): Promise<ModelPricing> {
     if (pricing) return pricing;
   }
   const tier = /^openai\/gpt-6(?:\.\d+)?-(luna|sol)$/.exec(modelSlug)?.[1]
-    ?? (/^anthropic\/claude-opus-5[.-]5$/.test(modelSlug) ? "opus" : null);
+    ?? (/^anthropic\/claude-opus-5[.-]\d+$/.test(modelSlug) ? "opus" : null);
   if (tier) {
     const floor = tier === "luna"
       ? { inputUsdPerToken: 0.00001, outputUsdPerToken: 0.00004 }

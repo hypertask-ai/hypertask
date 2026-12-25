@@ -16,16 +16,16 @@ export type TAiModelKey =
   | "gpt-6-luna"
   | "gpt-6.1-terra"
   | "gpt-6.2-sol"
-  | "claude-sonnet-5-5"
-  | "claude-opus-5-5"
+  | "claude-sonnet-5-6"
+  | "claude-opus-5-6"
   | "deepseek-v4.1-flash"
   | "deepseek-v4.1-flash-fast"
   | "deepseek-v4-pro"
   | "kimi-k2.5"
   | "kimi-k3.1-pro"
-  | "qwen3.8-max"
+  | "qwen4-max"
   | "qwen3.8-max-prime"
-  | "glm-5.3"
+  | "glm-5.4"
   | "glm-5.3-flash"
   | "gemini-3.5-flash-lite"
   | "gemini-3.8-flash"
@@ -47,18 +47,18 @@ export type TAiModelOptionId =
   | "gpt-6.2-sol"
   | "gpt-6.2-sol-light"
   | "gpt-6.2-sol-high"
-  | "claude-sonnet-5-5-instant"
-  | "claude-sonnet-5-5-thinking"
-  | "claude-opus-5-5-instant"
-  | "claude-opus-5-5-thinking"
+  | "claude-sonnet-5-6-instant"
+  | "claude-sonnet-5-6-thinking"
+  | "claude-opus-5-6-instant"
+  | "claude-opus-5-6-thinking"
   | "deepseek-v4.1-flash"
   | "deepseek-v4.1-flash-fast"
   | "deepseek-v4-pro"
   | "kimi-k2.5"
   | "kimi-k3.1-pro"
-  | "qwen3.8-max"
+  | "qwen4-max"
   | "qwen3.8-max-prime"
-  | "glm-5.3"
+  | "glm-5.4"
   | "glm-5.3-flash"
   | "gemini-3.5-flash-lite"
   | "gemini-3.8-flash"
@@ -108,8 +108,8 @@ export { aiModelDefinitions };
 export const aiImageModelDefinitions: TAiImageModelDefinition[] = [
   {
     key: "nano-banana",
-    label: "Nano Banana",
-    gatewayModel: "google/gemini-3-pro-image",
+    label: "Nano Banana 3",
+    gatewayModel: "google/gemini-nano-banana-3",
     provider: "google",
     generation: "language",
     premium: true,
@@ -246,14 +246,14 @@ export const aiModelOptions: TAiModelOption[] = [
     providerOptions: { openai: { reasoningEffort: "high" } },
   },
   {
-    id: "claude-opus-5-5-instant",
+    id: "claude-opus-5-6-instant",
     source: "claude",
-    title: "Opus 5.5 Instant",
-    model: "claude-opus-5.5",
-    directModel: "claude-opus-5-5",
+    title: "Opus 5.6 Instant",
+    model: "claude-opus-5.6",
+    directModel: "claude-opus-5-6",
     desc: "Fast premium Claude",
     reasoning: "instant",
-    modelKey: "claude-opus-5-5",
+    modelKey: "claude-opus-5-6",
     effort: "light",
     providerOptions: {
       anthropic: {
@@ -263,14 +263,14 @@ export const aiModelOptions: TAiModelOption[] = [
     },
   },
   {
-    id: "claude-opus-5-5-thinking",
+    id: "claude-opus-5-6-thinking",
     source: "claude",
-    title: "Opus 5.5 Thinking",
-    model: "claude-opus-5.5",
-    directModel: "claude-opus-5-5",
+    title: "Opus 5.6 Thinking",
+    model: "claude-opus-5.6",
+    directModel: "claude-opus-5-6",
     desc: "Deep reasoning",
     reasoning: "thinking",
-    modelKey: "claude-opus-5-5",
+    modelKey: "claude-opus-5-6",
     effort: "high",
     providerOptions: {
       anthropic: {
@@ -280,14 +280,14 @@ export const aiModelOptions: TAiModelOption[] = [
     },
   },
   {
-    id: "claude-sonnet-5-5-instant",
+    id: "claude-sonnet-5-6-instant",
     source: "claude",
-    title: "Sonnet 5.5 Instant",
-    model: "claude-sonnet-5.5",
-    directModel: "claude-sonnet-5-5",
+    title: "Sonnet 5.6 Instant",
+    model: "claude-sonnet-5.6",
+    directModel: "claude-sonnet-5-6",
     desc: "Fast Claude replies",
     reasoning: "instant",
-    modelKey: "claude-sonnet-5-5",
+    modelKey: "claude-sonnet-5-6",
     effort: "light",
     providerOptions: {
       anthropic: {
@@ -297,14 +297,14 @@ export const aiModelOptions: TAiModelOption[] = [
     },
   },
   {
-    id: "claude-sonnet-5-5-thinking",
+    id: "claude-sonnet-5-6-thinking",
     source: "claude",
-    title: "Sonnet 5.5 Thinking",
-    model: "claude-sonnet-5.5",
-    directModel: "claude-sonnet-5-5",
+    title: "Sonnet 5.6 Thinking",
+    model: "claude-sonnet-5.6",
+    directModel: "claude-sonnet-5-6",
     desc: "Adaptive reasoning",
     reasoning: "thinking",
-    modelKey: "claude-sonnet-5-5",
+    modelKey: "claude-sonnet-5-6",
     effort: "high",
     providerOptions: {
       anthropic: {
@@ -330,7 +330,7 @@ export const aiModelOptions: TAiModelOption[] = [
     id: "deepseek-v4.1-flash",
     source: "gateway",
     title: "DeepSeek V4.1 Flash",
-    model: "deepseek/deepseek-v4.1-flash-1017",
+    model: "deepseek/deepseek-v4.1-flash-1214",
     directModel: "deepseek-flash",
     desc: "Cheapest general model",
     reasoning: "instant",
@@ -373,13 +373,13 @@ export const aiModelOptions: TAiModelOption[] = [
     modelKey: "kimi-k3.1-pro",
   },
   {
-    id: "qwen3.8-max",
+    id: "qwen4-max",
     source: "gateway",
-    title: "Qwen3.8 Max",
-    model: "alibaba/qwen3.8-max",
+    title: "Qwen4 Max",
+    model: "alibaba/qwen4-max",
     desc: "Strong general model",
     reasoning: "instant",
-    modelKey: "qwen3.8-max",
+    modelKey: "qwen4-max",
   },
   {
     id: "qwen3.8-max-prime",
@@ -391,13 +391,13 @@ export const aiModelOptions: TAiModelOption[] = [
     modelKey: "qwen3.8-max-prime",
   },
   {
-    id: "glm-5.3",
+    id: "glm-5.4",
     source: "gateway",
-    title: "GLM-5.3",
-    model: "zai/glm-5.3",
+    title: "GLM-5.4",
+    model: "zai/glm-5.4",
     desc: "GLM flagship, 1M context",
     reasoning: "thinking",
-    modelKey: "glm-5.3",
+    modelKey: "glm-5.4",
   },
   {
     id: "glm-5.3-flash",
@@ -560,17 +560,16 @@ export function isLunaBlockedForPlan(
   return storePlanId === "BYOK" && !hasEligibleByokCredential;
 }
 
-const LEGACY_CLAUDE_OPTION_ID = /^claude-(haiku|sonnet|opus)-(?!5[.-]5(?:$|-))/;
-
 export function upgradeLegacyClaudeOptionId(id: string): string {
-  const match = LEGACY_CLAUDE_OPTION_ID.exec(id);
-  if (!match) return id;
-  if (match[1] === "haiku") return "claude-haiku-5-5";
-  return `claude-${match[1]}-5-5-${id.includes("thinking") ? "thinking" : "instant"}`;
+  const family = /^claude-(?:haiku|sonnet|opus)(?=-)/.exec(id)?.[0];
+  const current = aiModelDefinitions.find((model) => model.modelClass === family)?.key;
+  if (!current || id === current || id.startsWith(`${current}-`)) return id;
+  if (family === "claude-haiku") return current;
+  return `${current}-${id.includes("thinking") ? "thinking" : "instant"}`;
 }
 
 export function isClaude55Model(modelId: string): boolean {
-  return /(?:^|\/)claude-(?:haiku|sonnet|opus)-5[.-]5(?:-\d{8})?$/.test(modelId);
+  return /(?:^|\/)claude-(?:haiku|sonnet|opus)-5[.-][5-9](?:-\d{8})?$/.test(modelId);
 }
 
 export function getAiModelOptionById(
@@ -673,6 +672,7 @@ export function resolveAiImageModelMention(
   return aiImageModelDefinitions.find(
     (model) =>
       model.label.toLowerCase() === normalized ||
+      model.label.toLowerCase().replace(/ \d+$/, "") === normalized ||
       model.key.toLowerCase() === normalized
   );
 }
@@ -733,7 +733,7 @@ export function isGrokGemini4ModelKey(modelKey: string | null | undefined): bool
 }
 
 export function isHtpr8207ModelKey(modelKey: string | null | undefined): boolean {
-  return modelKey === "glm-5.3" || modelKey === "gemini-3.1-pro-preview";
+  return modelKey === "glm-5.4" || modelKey === "gemini-3.1-pro-preview";
 }
 
 export function isAiModelOptionVisible(
