@@ -127,6 +127,7 @@ export async function createBoardFromManifest(
 
   const project = await prisma.project.findUniqueOrThrow({
     where: { id: projectId },
+    relationLoadStrategy: 'join',
     include: {
       owner: true,
       team: { select: { title: true } }
@@ -134,28 +135,31 @@ export async function createBoardFromManifest(
   })
 
   try {
-    await createProjectViewAndCreateDefault({ projectId, userId })
-    await updateUniqueIdentifier(teamId, manifest.title, projectId)
+    await Promise.all([
+      createProjectViewAndCreateDefault({ projectId, userId }),
+      updateUniqueIdentifier(teamId, manifest.title, projectId)
+    ])
 
-    const projectRow = await prisma.project.findUniqueOrThrow({
-      where: { id: projectId },
-      select: {
-        id: true,
-        title: true,
-        name: true,
-        uniqueIdentifier: true,
-        teamId: true
-      }
-    })
+    const [projectRow, sectionRows] = await Promise.all([
+      prisma.project.findUniqueOrThrow({
+        where: { id: projectId },
+        select: {
+          id: true,
+          title: true,
+          name: true,
+          uniqueIdentifier: true,
+          teamId: true
+        }
+      }),
+      prisma.section.findMany({
+        where: { projectId, deleted: false },
+        orderBy: { ranking: 'asc' }
+      })
+    ])
 
     if (!projectRow.uniqueIdentifier) {
       throw new ServerError('Could not assign project unique identifier')
     }
-
-    const sectionRows = await prisma.section.findMany({
-      where: { projectId, deleted: false },
-      orderBy: { ranking: 'asc' }
-    })
 
     const titleToSection = new Map(sectionRows.map((s) => [s.section_title, s]))
     const sectionIdByIndex = manifest.sections.map((s, idx) => {
@@ -242,20 +246,16 @@ export async function createBoardFromManifest(
       })
     }
 
-    const sectionsWithCounts: CreateBoardSectionResult[] = await Promise.all(
-      sectionRows.map(async (sec) => ({
-        id: sec.id,
-        section_title: sec.section_title,
-        ranking: sec.ranking,
-        taskCount: await prisma.task.count({
-          where: {
-            projectId,
-            section: sec.section_title,
-            status: 'Normal'
-          }
-        })
-      }))
-    )
+    const taskCountBySectionId = new Map<number, number>()
+    for (const task of tasksOut) {
+      taskCountBySectionId.set(task.sectionId, (taskCountBySectionId.get(task.sectionId) ?? 0) + 1)
+    }
+    const sectionsWithCounts: CreateBoardSectionResult[] = sectionRows.map((sec) => ({
+      id: sec.id,
+      section_title: sec.section_title,
+      ranking: sec.ranking,
+      taskCount: taskCountBySectionId.get(sec.id) ?? 0
+    }))
 
     const result: CreateBoardFromManifestResult = {
       board: {
@@ -371,6 +371,7 @@ async function createManifestBoardAtomically(
             estimate_index: estimate.estimate_index, estimate_value: estimate.estimate_value,
           } } } : {}),
         },
+        relationLoadStrategy: "join",
         include: { priority: true, estimate: true, project: true, parentTask: true, description_: true },
       })
       await persistAgentTaskCreatedPending(tx, created.id)
@@ -423,13 +424,15 @@ async function createManifestBoardAtomically(
     publishBoardWebhookDeliveries(committed.deliveryIds),
     (async () => {
       const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, email: true, displayName: true, photoURL: true } })
-      for (const task of committed.createdTasks) {
-        if (task.priority) await createPriorityActivity(task, user as IUser, task.priority)
-        if (task.estimate) await createEstimateActivity({
+      await Promise.all(committed.createdTasks.flatMap((task) => {
+        const work = []
+        if (task.priority) work.push(createPriorityActivity(task, user as IUser, task.priority))
+        if (task.estimate) work.push(createEstimateActivity({
           fromUser: user as IUser, taskId: task.id,
           toEstimate: { ...task.estimate, estimate: task.estimate as unknown as IEstimate },
-        })
-      }
+        }))
+        return work
+      }))
     })(),
     ...committed.createdTasks.filter((task) => task.dueDate).map(async (task) => {
       const { scheduleDueDateJob } = await import('@/pages/api/queues/duedateQueue')
