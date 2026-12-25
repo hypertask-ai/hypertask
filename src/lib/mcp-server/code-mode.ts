@@ -32,7 +32,7 @@ export async function appendCodeModeTools(tools: readonly PortableTool[], userId
   const catalog = tools.filter((tool) => !tool.hidden && tool.name !== CODE_SEARCH_NAME && tool.name !== CODE_EXECUTE_NAME)
   return [...(options.lean ? [] : tools), {
     name: CODE_SEARCH_NAME,
-    description: 'Search the caller-accessible MCP operations in plain words, for example "create a task". Returns ranked tools with matchedActions and compact inputFields per action; call hypertask.call(name, { action, input }) with those fields inside input. A tool without matchedActions takes its inputSchema fields directly. Search a tool name plus an action for every field of that action.',
+    description: 'Search the caller-accessible MCP operations in plain words, for example "create a task". Returns ranked tools with matchedActions and compact inputFields per action; call hypertask.call(name, { action, input }) with those fields inside input. Beside input, reads also take response_format ("concise" by default; "detailed" adds descriptions and full fields), limit (default 20, maximum 50), offset and page. A tool without matchedActions takes its inputSchema fields directly. Search a tool name plus an action for every field of that action.',
     parameters: searchParameters,
     inputSchema: jsonSchemaFor(searchParameters),
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },

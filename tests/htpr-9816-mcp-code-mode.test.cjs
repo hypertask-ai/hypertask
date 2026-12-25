@@ -265,6 +265,11 @@ test('exact tool names rank first and a named action returns every input field',
   assert.equal(inputFields.create.fields.title, 'string')
   assert.match(inputFields.create.fields.priority, /1=Urgent/)
 })
+test('the search tool documents the call options that sit beside input', async () => {
+  const { appendCodeModeTools } = loadCatalogModule('src/lib/mcp-server/code-mode.ts')
+  const [search] = await appendCodeModeTools(realCatalog(), 985, { lean: true })
+  for (const option of ['response_format', 'detailed', 'limit', 'offset', 'page']) assert.ok(search.description.includes(option), option)
+})
 test('search never names actions the caller cannot use', async () => {
   const { tools } = await searchCatalog({ query: 'hypertask_tasks' }, { caller: { agent: true, agentRole: 'read' } })
   assert.ok(tools[0].matchedActions.includes('list'))
