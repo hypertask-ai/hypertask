@@ -325,7 +325,13 @@ export async function POST(request: NextRequest) {
   const prompt = runtimeType === "NATIVE" && promptText ? promptText : undefined;
   const projectId = parsed.data.projectId;
 
-  const project = await getAccessibleAgentBoard(projectId, currentUserId);
+  const [project, dbUser] = await Promise.all([
+    getAccessibleAgentBoard(projectId, currentUserId),
+    prisma.user.findUnique({
+      where: { id: currentUserId },
+      select: { email: true },
+    }),
+  ]);
   if (!project) {
     return NextResponse.json(
       { success: false, error: "Board not found" },
@@ -339,11 +345,6 @@ export async function POST(request: NextRequest) {
       { status: 400 },
     );
   }
-
-  const dbUser = await prisma.user.findUnique({
-    where: { id: currentUserId },
-    select: { email: true },
-  });
   if (!dbUser) {
     return NextResponse.json(
       { success: false, error: "User not found" },

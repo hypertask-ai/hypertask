@@ -32,6 +32,7 @@ export async function createFollowerService(params: {
 
     const agent = agentId
       ? await prisma.agent.findFirst({
+          select: { id: true, userId: true },
           where: {
             id: agentId,
             revokedAt: null,
@@ -77,9 +78,9 @@ export async function createFollowerService(params: {
     }
 
     const [assignee, boardAccess, existingFollower] = await Promise.all([
-      prisma.assignees.findFirst({ where: { userId, taskId, agentId } }),
+      prisma.assignees.findFirst({ select: { id: true }, where: { userId, taskId, agentId } }),
       checkIfBoardMember(userId, task.projectId),
-      prisma.follower.findFirst({ where: { userId, taskId, agentId } }),
+      prisma.follower.findFirst({ select: { id: true }, where: { userId, taskId, agentId } }),
     ]);
 
     if (assignee) {
@@ -103,6 +104,7 @@ export async function createFollowerService(params: {
     }
 
     const newFollower = await prisma.follower.create({
+      relationLoadStrategy: "join",
       data: {
         userId,
         taskId,
@@ -119,7 +121,7 @@ export async function createFollowerService(params: {
       ? prisma.subscribedDevices.findMany({ where: { userId: userId } })
       : Promise.resolve([]);
     const mentionedByPromise = !agentId
-      ? prisma.user.findFirst({ where: { id: mentionById } })
+      ? prisma.user.findFirst({ select: { displayName: true }, where: { id: mentionById } })
       : Promise.resolve(null);
     const suppressSelfFollowPromise =
       notificationTargetUserId === mentionById && !fromAgentId
