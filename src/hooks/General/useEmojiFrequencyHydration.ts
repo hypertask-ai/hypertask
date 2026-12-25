@@ -34,6 +34,8 @@ export const useEmojiFrequencyHydration = (enabled = true) => {
         window.localStorage.removeItem("emoji-mart.last");
       }
       hydrated.current = true;
-    } catch {}
+    } catch (error) {
+      console.warn("%s", "Could not store the emoji history", error);
+    }
   }, [dataUpdatedAt, preferences?.emojiFrequency]);
 };
