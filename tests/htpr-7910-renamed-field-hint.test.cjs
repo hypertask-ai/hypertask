@@ -56,6 +56,7 @@ test("the handler names the documented field for the retired flag either way", a
       "@/lib/telemetry/mcpSseAnalytics": { recordLegacyMcpRequest: () => {} },
       "@/lib/aiFeedback/automatic": { observeFeedbackTools: (tools) => tools },
       "@/lib/mcp/auth": {
+        checkMcpRateLimit: async () => null,
         extractBearerToken: (header) => header?.replace(/^Bearer /, ""),
         validateMcpAuth: async () => ({ user: { id: 985 }, agentId: null }),
       },

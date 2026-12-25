@@ -31,6 +31,7 @@ function setup({ handshakeMode = null, reason, revoked = false } = {}) {
     './report': { fileAiFeedback: async (input) => feedback.push(input) },
     './tools': { MCP_TOOLS: [] },
     '@/lib/mcp/auth': {
+      checkMcpRateLimit: async () => null,
       extractBearerToken,
       validateMcpAuth: async (request) => request.headers.get('Authorization') === 'Bearer valid-token' ? { user: { id: 7 } } : null,
     },

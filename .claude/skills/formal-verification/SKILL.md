@@ -31,7 +31,7 @@ Read every result, pass or fail, with the pstack `/statechart` skill. It turns e
 | seat-billing | `verification/formal/seat-billing/SeatBilling.tla` | `src/lib/syncSeatBilling.ts`, `src/lib/seatBillingLock.ts` | this branch |
 | webhook-retry | `verification/formal/webhook-retry/BoardWebhook.tla` | `src/lib/mcp/webhooks/outboxDelivery.ts`, `src/lib/mcp/webhooks/queue.ts`, `src/lib/mcp/webhooks/events.ts` | HTPR-9466 |
 | chat-send-queue | `verification/formal/chat-send-queue/ChatSendQueue.tla` | `src/lib/aiChat/sessionMessageQueue.ts`, `src/lib/aiChat/queuedMessageOrder.ts`, `src/hooks/MultiPages/AIChat/aiChatSend.ts`, `src/hooks/MultiPages/AIChat/useAiChatSessions.ts`, `src/app/api/ai-chat/add-message/route.ts`, `src/app/api/mcp/chat/pending/route.ts` | HTPR-9617 |
-| code-mode-sandbox | `verification/formal/code-mode-sandbox/CodeModeSandbox.tla` | `src/lib/mcp-server/code-mode.ts`, `src/lib/mcp-server/code-sandbox.ts` | HTPR-10585 |
+| code-mode-sandbox | `verification/formal/code-mode-sandbox/CodeModeSandbox.tla` | `src/lib/mcp-server/code-mode.ts`, `src/lib/mcp-server/code-sandbox.ts`, `src/lib/mcp-server/code-sandbox-worker.ts` | HTPR-10657 |
 
 ### seat-billing
 
@@ -165,11 +165,11 @@ Bounds: two messages in one chat, a second chat that holds none, one send at a t
 
 | Action | Code |
 |---|---|
-| `Submit` | the `call` bridge: the `!active \|\| Date.now() >= deadline` throw, then `++calls > maxCalls`, then chaining onto `queue` |
-| `Drop` | the queued operation returning on `!active \|\| Date.now() >= deadline` |
+| `Submit` | the `call` bridge in `code-sandbox-worker.ts`: `++calls > maxCalls`, then the message the host chains onto `queue`; a message after the deadline is chained and then dropped |
+| `Drop` | `dispatch` in `code-sandbox.ts` returning on `!active \|\| Date.now() >= deadline` |
 | `Refuse` | the `call` callback in `code-mode.ts` throwing on a Code Mode name or a name missing from `catalog` |
 | `Dispatch`, `Complete` | `executeToolResult` starting the tool, then its result returning; the guard, the lookup and the start run in one synchronous turn |
-| `DeadlinePasses`, `TearDown` | `Date.now()` reaching `deadline`; the outer `finally` setting `active = false` on any exit |
+| `DeadlinePasses`, `TearDown` | `Date.now()` reaching `deadline`; the outer `finally` setting `active = false` and terminating the worker on any exit, the CPU budget included |
 
 `CodeModeSandbox.cfg` runs the code as it is. `BugNoRecursionOrDeadlineGuard.cfg` turns off three constants at once: `CatalogExcludesCode` (the line that builds `catalog` without the Code Mode tools), `RejectCodeNames` (the explicit recursion throw) and `DeadlineGuard` (both deadline checks). Recursion then reaches `hypertask_code_search` by `Submit`, `Dispatch`; a call queued before the deadline starts after it by `Submit`, `DeadlinePasses`, `Dispatch`. Either recursion guard alone keeps `NoRecursiveCodeMode`.
 

@@ -45,7 +45,7 @@ export async function appendCodeModeTools(tools: readonly PortableTool[], userId
     },
   }, {
     name: CODE_EXECUTE_NAME,
-    description: 'Run an async JavaScript body in an isolated runtime exposing only hypertask.call(name, args). Return JSON. No Node, files, environment, network, imports or dynamic code generation. Maximum 25 serialized tool calls, 5 seconds, 16 MiB memory, 262144 JSON characters per boundary. Uses existing caller permissions; cannot invoke Code Mode recursively. Not a transaction: completed or in-flight writes are not rolled back on error or timeout; check before retrying.',
+    description: 'Run an async JavaScript body in an isolated runtime exposing only hypertask.call(name, args). Return JSON. No Node, files, environment, network, imports or dynamic code generation. Maximum 25 serialized tool calls, 5 seconds, 250 ms of script CPU, 16 MiB memory, 262144 JSON characters per boundary. Uses existing caller permissions; cannot invoke Code Mode recursively. Not a transaction: completed or in-flight writes are not rolled back on error or timeout; check before retrying.',
     parameters: executeParameters,
     inputSchema: jsonSchemaFor(executeParameters),
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },

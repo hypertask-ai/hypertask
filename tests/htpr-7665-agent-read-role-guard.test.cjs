@@ -419,6 +419,7 @@ test("a read agent can still do MCP JSON-RPC initialize and tools/list (the guar
     react: { cache: (fn) => fn },
     "./tools": { MCP_TOOLS: [] },
     "@/lib/mcp/auth": {
+      checkMcpRateLimit: async () => null,
       extractBearerToken: (header) => header?.match(/^Bearer\s+(.+)$/i)?.[1] ?? null,
       validateMcpAuth: async () => readAgent,
     },

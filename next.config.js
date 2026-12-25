@@ -57,6 +57,11 @@ const nextConfig = {
   // The public onboarding page reads this markdown relative to process.cwd().
   outputFileTracingIncludes: {
     "/wiki/agents": ["./src/app/wiki/agents/agents.md"],
+    "(?<!/api)/(mcp|sse|message)(?!s)": [
+      "./src/lib/mcp-server/code-sandbox-worker.ts",
+      "./node_modules/@jitl/quickjs-*/**/*",
+      "./node_modules/quickjs-emscripten-core/**/*",
+    ],
   },
   productionBrowserSourceMaps: true,
   reactStrictMode: false,

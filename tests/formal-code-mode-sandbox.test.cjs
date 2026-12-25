@@ -8,6 +8,7 @@ const root = path.join(__dirname, "..");
 const covered = [
   "src/lib/mcp-server/code-mode.ts",
   "src/lib/mcp-server/code-sandbox.ts",
+  "src/lib/mcp-server/code-sandbox-worker.ts",
   "verification/formal/checks.json",
   "verification/formal/code-mode-sandbox/CodeModeSandbox.tla",
   "verification/formal/code-mode-sandbox/CodeModeSandbox.cfg",
