@@ -43,6 +43,7 @@ import useSubTask from "@/hooks/SubTask/useSubTask";
 import { TBoardSortingViewMode } from "@/models/Views/model";
 import { useConnectAgentOverlay } from "@/hooks/useConnectAgentOverlay";
 import { HTPR_10417_SIDEBAR_ONBOARDING_FLAG } from "@/lib/flags/definitions/htpr-10417-sidebar-onboarding";
+import { HTPR_10662_FINISHED_FIRST_CARDS_FLAG } from "@/lib/flags/definitions/htpr-10662-finished-first-cards";
 import FirstTaskPointer from "../KanbanSectionComponents/FirstTaskPointer";
 import { detectEmptyBoardState } from "@/utils/helperFunctions/Views/BoardEmptyStateHelper";
 import { getAppliedSearchedTasks } from "@/utils/helperFunctions/Views/SearchFilterHelperFunction";
@@ -63,6 +64,7 @@ import globalConstants from "@/lib/constants";
 import { useBoardRunningTimers } from "@/hooks/Task Detail/useTimeTracking";
 import { useGetAllMembersForAssign } from "@/hooks/MultiPages/useGetMembersForAssignees";
 import { useBoardStartup } from "@/lib/contexts/boardStartupContext";
+import { reservedColumnTracks } from "@/lib/boardStartup/columnTracks";
 import { KanbanBulkSelectionProvider, useKanbanBulkSelection } from "@/lib/contexts/Kanban/BulkSelectionContext";
 import { selectBoardMembers, selectBulkSelectionItems, useArchiveNotification, useTaskFieldUpdates, useUpdateParentTask } from "./useKanbanHomepageActions";
 import { useHiddenSectionIndexes, useHomepageSecondaryActions } from "./useHomepageSecondaryActions";
@@ -608,6 +610,7 @@ const HomePage = ({
   const connectOverlay = useConnectAgentOverlay(_currentProject.id, currentUser.id);
   const deferStartupBannersModals = useFlag(HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG);
   const sidebarOnboardingEnabled = useFlag(HTPR_10417_SIDEBAR_ONBOARDING_FLAG);
+  const reservesColumns = useFlag(HTPR_10662_FINISHED_FIRST_CARDS_FLAG);
   const connectOverlayHidesPointer = sidebarOnboardingEnabled ? connectOverlay.open : connectOverlay.blocked;
   const pointerTaskIds = useMemo(() => {
     if ((_currentProject.tasks?.length ?? 0) > 1) return null;
@@ -728,6 +731,8 @@ const HomePage = ({
               maxWidth: "none",
               height: `${100 / BOARD_OVERVIEW_SCALE}%`,
               maxHeight: `${100 / BOARD_OVERVIEW_SCALE}%`,
+            } : reservesColumns && !_mbl ? {
+              gridTemplateColumns: reservedColumnTracks(visibleSectionCount, appShellRailOn),
             } : undefined}
             className={`
               ${_mbl ?
