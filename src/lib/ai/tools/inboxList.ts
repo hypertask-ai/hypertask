@@ -150,6 +150,7 @@ export function createInboxListTool(context: ToolContext) {
             prisma.notification.count({ where }),
             prisma.notification.findMany({
               include: notificationInboxInclude(user.id),
+              relationLoadStrategy: "join",
               where,
               orderBy: [{ archivedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
               take: limit,
