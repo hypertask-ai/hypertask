@@ -16,7 +16,6 @@ stubModule('src/lib/prisma.ts', { __esModule: true, default: {
 } })
 stubModule('src/lib/auth/getSessionUser.ts', { getSessionUser: async () => null })
 stubModule('src/lib/mcp/auth.ts', {
-  checkMcpRateLimit: async () => null,
   extractBearerToken: (header) => header?.replace(/^Bearer /, ''),
   validateMcpAuth: async () => ({ user: { id: authUserId }, agentId: caller.agent ? 'agent-example' : null,
     ...(caller.managementPermissions ? { management: { permissions: caller.managementPermissions, ...(caller.teamScoped ? { teamId: 'team-example' } : {}) } } : {}),

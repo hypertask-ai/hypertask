@@ -68,7 +68,7 @@ test('authenticated HTTP requests advertise the flat schema', async () => {
     'server-only': {},
     './tools': { MCP_TOOLS: legacy },
     './code-mode': { appendCodeModeTools: async (tools) => tools, isLeanCodeModeRequest: () => false },
-    '@/lib/mcp/auth': { checkMcpRateLimit: async () => null, extractBearerToken: () => 'fixture', validateMcpAuth: async () => ({ user: { id: 7 } }) },
+    '@/lib/mcp/auth': { extractBearerToken: () => 'fixture', validateMcpAuth: async () => ({ user: { id: 7 } }) },
     '@/lib/aiFeedback/automatic': { observeFeedbackTools: (tools) => tools, queueAiFeedback: () => {} },
     '@/lib/telemetry/mcpSseAnalytics': { recordLegacyMcpRequest: () => {} },
     '@/lib/flags': { isFeatureEnabled: async () => true },

@@ -111,7 +111,7 @@ test('handler keeps scoped annotated tools without consulting the retired switch
     './tools': { MCP_TOOLS: legacy },
     '@/lib/prisma': { __esModule: true, default: {} },
     '@/lib/telemetry/mcpSseAnalytics': { recordLegacyMcpRequest: () => {} },
-    '@/lib/mcp/auth': { ...overrides['@/lib/mcp/auth'], validateMcpAuth: async () => auth, checkMcpRateLimit: async () => null },
+    '@/lib/mcp/auth': { ...overrides['@/lib/mcp/auth'], validateMcpAuth: async () => auth },
     '@/lib/mcp/agents/scopes': { getAgentRole: async () => 'read' },
     '@/lib/flags': { isFeatureEnabled: async (key, id) => { calls.push([key, id]); assert.notEqual(key, 'htpr-6927-mcp-v2'); return false } },
   })('src/lib/mcp-server/handler.ts').mcpHandler

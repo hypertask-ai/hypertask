@@ -113,7 +113,7 @@ test('the MCP handler serves the lean list for ?mode=code and X-MCP-Mode, and th
   const { mcpHandler } = loader({
     'server-only': {},
     './tools': { MCP_TOOLS: loadModule('src/lib/mcp-server/listQueryContract.ts', stubs, options).resolvePortableTools(MCP_TOOLS) },
-    '@/lib/mcp/auth': { checkMcpRateLimit: async () => null, extractBearerToken: () => 'fixture', validateMcpAuth: async () => ({ user: { id: 7 } }) },
+    '@/lib/mcp/auth': { extractBearerToken: () => 'fixture', validateMcpAuth: async () => ({ user: { id: 7 } }) },
     '@/lib/aiFeedback/automatic': { observeFeedbackTools: (list) => list, queueAiFeedback: () => {} },
     '@/lib/telemetry/mcpSseAnalytics': { recordLegacyMcpRequest: () => {} },
     '@/lib/flags': stubFlags({ 'htpr-9816-mcp-code-mode': true }),

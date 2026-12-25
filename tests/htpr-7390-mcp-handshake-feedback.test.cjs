@@ -18,7 +18,6 @@ function setup(mode = null) {
     react: { cache: (fn) => fn },
     './tools': { MCP_TOOLS: [] },
     '@/lib/mcp/auth': {
-      checkMcpRateLimit: async () => null,
       extractBearerToken: (header) => header?.match(/^Bearer\s+(.+)$/i)?.[1] ?? null,
       validateMcpAuth: async (request) => request.headers.get('Authorization') === 'Bearer valid-token' ? { user: { id: 7 } } : null,
     },

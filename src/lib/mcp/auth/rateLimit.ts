@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isFeatureEnabled } from '@/lib/flags';
 import {
   HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG,
 } from '@/lib/flags/keys';
-import { HTPR_10657_MCP_ABUSE_LIMITS_FLAG } from '@/lib/flags/definitions/htpr-10657-mcp-abuse-limits';
 import { createHash } from 'crypto';
 import { getRedis } from '@/lib/redis';
 import { decideMcpRateLimit, MCP_RATE_LIMIT_WINDOW_SECONDS } from '@/lib/mcp/rateLimitDecision';
@@ -177,21 +175,17 @@ export function classifyMcpRateLimitCount(
 export async function checkMcpRateLimit(
   request: NextRequest,
   resolveAuth?: () => Promise<McpAuthContext | null>,
-  callerKey?: string,
 ): Promise<NextResponse | null> {
   if (getMcpOperationContext(request)?.rateLimitChecked) return null
-  const token = extractBearerToken(request.headers.get('Authorization')) ?? ''
-  if (!token && !callerKey) return null
+  const token = extractBearerToken(request.headers.get('Authorization'))
+  if (!token) return null
 
   let key: string | undefined
   try {
-    if (callerKey && typeof isFeatureEnabled === 'function') {
-      if (!(await isFeatureEnabled(HTPR_10657_MCP_ABUSE_LIMITS_FLAG, authenticatedUserId(await resolveAuthContext(resolveAuth))))) return null
-    }
-    const callerHash = createHash('sha256').update(callerKey ?? token).digest('hex')
+    const tokenHash = createHash('sha256').update(token).digest('hex')
     const nowSeconds = Math.floor(Date.now() / 1000)
     const windowStartSeconds = Math.floor(nowSeconds / MCP_RATE_LIMIT_WINDOW_SECONDS) * MCP_RATE_LIMIT_WINDOW_SECONDS
-    key = `mcp:ratelimit:${callerHash}:${windowStartSeconds}`
+    key = `mcp:ratelimit:${tokenHash}:${windowStartSeconds}`
 
     if (localWindowStart !== windowStartSeconds) {
       localCounts.clear()

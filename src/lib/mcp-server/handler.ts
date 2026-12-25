@@ -11,7 +11,7 @@ import {
   readRequestBytesWithCap,
 } from '@/lib/mcp/attachments/readRequestBody'
 import { MCP_ATTACHMENT_MAX_REQUEST_BYTES } from '@/lib/mcp/attachments/constants'
-import { checkMcpRateLimit, extractBearerToken, validateMcpAuth } from '@/lib/mcp/auth'
+import { extractBearerToken, validateMcpAuth } from '@/lib/mcp/auth'
 import { hasAnyManagementPermission } from '@/lib/mcp/managementPermissions'
 import { resolvePortableTools } from './listQueryContract'
 import { selectMcpTools } from './consolidated-tools'
@@ -25,6 +25,7 @@ import { NextRequest } from 'next/server'
 import { withMcpExecutionContext } from '@/lib/mcp/operationContext'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import { handleMcpHttp } from './mcp-http'
+import { mcpTransportRetryAfter } from './mcpTransportRateLimit'
 import {
   handleStatelessMcpRequest,
   mcpRateLimitedResponse,
@@ -68,13 +69,6 @@ async function verifyToken(_request: Request, bearerToken?: string): Promise<Aut
     expiresAt,
     extra: { agent: Boolean(ctx.agentId), mcpAuthContext: ctx },
   }
-}
-
-function transportCallerKey(request: Request, bearer: string | null, ctx: McpAuthContext | undefined): string {
-  if (ctx?.agentId) return `mcp-http:agent:${ctx.agentId}`
-  if (ctx) return `mcp-http:${bearer?.startsWith('htk_') ? 'cli' : 'user'}:${ctx.user.id}`
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || request.headers.get('x-real-ip')
-  return `mcp-http:ip:${ip ?? 'unknown'}`
 }
 
 async function boundMcpRequest(request: Request): Promise<Request> {
@@ -122,10 +116,8 @@ export async function mcpHandler(request: Request): Promise<Response> {
 
     const bearer = extractBearerToken(working.headers.get('Authorization'))
     const authInfo = await verifyToken(working, bearer ?? undefined)
-    const callerContext = authInfo?.extra?.mcpAuthContext as McpAuthContext | undefined
-    const callerKey = transportCallerKey(working, bearer, callerContext)
-    const limited = await checkMcpRateLimit(new NextRequest(working.url, { headers: working.headers }), async () => callerContext ?? null, callerKey)
-    if (limited) return mcpRateLimitedResponse(limited.headers.get('Retry-After') ?? '60')
+    const retryAfter = await mcpTransportRetryAfter(working, bearer, authInfo?.extra?.mcpAuthContext as McpAuthContext | undefined)
+    if (retryAfter) return mcpRateLimitedResponse(retryAfter)
     if (!authInfo) {
       if (bearer) queueMcpAuthFailure(working)
       return mcpUnauthorizedResponse(working)
