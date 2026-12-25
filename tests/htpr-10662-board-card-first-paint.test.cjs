@@ -7,19 +7,19 @@ const { EMPTY_CARD_PARTS } = loadModule("src/lib/kanban/cardParts.ts");
 
 const layout = (isMobile) => ({ parts: EMPTY_CARD_PARTS, isMobile, collapseEmptyRow: true, subtaskSetting: "None" });
 const cards = (count, title = "Short title") => Array.from({ length: count }, (_, id) => ({ id, title }));
-const TALL_SCREEN = 1400;
+const TALL_SCREEN_AND_ONE_SCROLL = 2800;
 
-test("the finished cards cover a tall screen before the board wakes up", () => {
+test("the finished cards cover a tall screen and one scroll before the board wakes up", () => {
   for (const title of ["Short title", "A long title that wraps over several lines ".repeat(4)]) {
     const tasks = cards(500, title);
     const count = firstPaintCardCount(tasks, 0, layout(false));
     const height = tasks.slice(0, count).reduce((sum, task) => sum + fittedTaskCardHeight(task, layout(false)) + 16, 0);
-    assert.ok(height >= TALL_SCREEN, `${count} cards cover ${height}px`);
+    assert.ok(height >= TALL_SCREEN_AND_ONE_SCROLL, `${count} cards cover ${height}px`);
   }
 });
 
 test("a very long column keeps the light version for cards far below the screen", () => {
-  assert.ok(firstPaintCardCount(cards(500), 0, layout(false)) < 40);
+  assert.ok(firstPaintCardCount(cards(500), 0, layout(false)) < 60);
 });
 
 test("a short column draws every card finished", () => {
