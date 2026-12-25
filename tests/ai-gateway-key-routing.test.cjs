@@ -962,7 +962,7 @@ test("retired model options keep their saved variant and price tier", () => {
     for (const suffix of suffixes) {
       const option = getAiModelOptionById(oldBase + suffix);
       assert.equal(option?.id, newBase + suffix);
-      assert.equal(option?.model, newBase.replace(/^(claude-(?:opus|sonnet)-5)-5$/, "$1.5"));
+      assert.equal(option?.model, newBase.replace(/^(claude-(?:opus|sonnet)-5)-6$/, "$1.6"));
     }
   }
   assert.equal(getAiModelOptionById("gpt-6-luna")?.id, "gpt-6-luna");
