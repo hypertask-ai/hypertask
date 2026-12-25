@@ -29,7 +29,9 @@ import {
 import { FREE_TEAM_AI_ALLOWANCE_USD, PAID_TEAM_AI_ALLOWANCE_USD } from "@/lib/aiAllowancePolicy";
 import { isHaiku45Model, resolveHaikuModelId, type TAiModelOption } from "@/lib/aiModelOptions";
 import { createTokenPassFallbackMiddleware } from "./tokenPassFallback";
+import { PLATFORM_GOOGLE_USAGE_PROVIDER, toDirectGoogleModelId } from "./modelProviderGoogleCredit";
 import { createHypertaskGatewayAnthropicFirstMiddleware } from "./modelProviderAnthropicFirst";
+import { createHypertaskGatewayGoogleFirstMiddleware } from "./modelProviderGoogleFirst";
 import { allowanceFundedModels, runtimeProviderOverrides } from "./modelProviderState";
 import { createGatewayFailureReportingMiddleware, failedFinishReason, wrapAnthropicStreamWithFallback } from "./modelProviderStream";
 import { traceLanguageModel } from "./modelProviderTracing";
@@ -85,7 +87,8 @@ export function fundedAllowanceMiddleware(
     gatewayApiKey,
     modelSlug,
     isDirectAnthropic: runtimeProvider
-      ? () => runtimeProvider.provider === PLATFORM_ANTHROPIC_USAGE_PROVIDER
+      ? () => runtimeProvider.provider === PLATFORM_ANTHROPIC_USAGE_PROVIDER ||
+        runtimeProvider.provider === PLATFORM_GOOGLE_USAGE_PROVIDER
       : undefined,
   });
 }
@@ -206,6 +209,12 @@ export function gatewayLanguageModel(
   if (preferDirectAnthropic && isAnthropicModelId(catalogSlug)) {
     middlewares.push(
       createHypertaskGatewayAnthropicFirstMiddleware(catalogSlug, gatewayApiKey, fundingSource, runtimeProvider),
+    );
+  }
+  const directGoogleModelId = toDirectGoogleModelId(catalogSlug);
+  if (directGoogleModelId) {
+    middlewares.push(
+      createHypertaskGatewayGoogleFirstMiddleware(catalogSlug, directGoogleModelId, fundingSource, runtimeProvider),
     );
   }
   middlewares.push(
