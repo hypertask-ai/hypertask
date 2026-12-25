@@ -2730,7 +2730,8 @@ jobs:
       - name: Install pinned Chromium and fonts once
         if: steps.scope.outputs.visual_needed != 'false'
         run: |
-          npm exec --yes --package=@playwright/test@1.64.0 -- playwright install chromium
+          version=$(jq -er '.packages["node_modules/@playwright/test"].version' head/package-lock.json)
+          npm exec --yes --package="@playwright/test@$version" -- playwright install chromium
           node head/.github/scripts/browser-font-cache.mjs
       # HYCI-106: a saved screen belongs to the fonts Chromium resolved for the
       # screens, not to the runner image that rolls without warning and not to every

@@ -5,7 +5,7 @@ import { chromium } from "playwright";
 const BASE = "https://app.hypertask.ai";
 const INBOX_SECRET = process.env.CRON_SECRET || "";
 const REPORT_TOKEN = process.env.HYPERTASK_MCP_TOKEN || "";
-const PARENT_TICKET = process.env.FUNNEL_PROBE_PARENT_TICKET || "MARK-164";
+const PARENT_TICKET = process.env.FUNNEL_PROBE_PARENT_TICKET || "HTPR-7294";
 const OWNER = process.env.FUNNEL_PROBE_OWNER || "HT Product Lead";
 const TASK_TITLES = ["Probe task one", "Probe task two", "Probe task three"];
 const steps = [];
@@ -68,15 +68,15 @@ async function postReport(passed, runId) {
       token: REPORT_TOKEN,
       body: {
         ticket_number: PARENT_TICKET,
-        project_id: 2108,
+        project_id: 15,
         text: `${header}<ul>${lines}</ul>${footer}`,
         content_type: "html",
       },
     });
-    record("mark-164 report", response.ok, response.ok ? "posted" : `HTTP ${response.status}`);
+    record("ticket report", response.ok, response.ok ? "posted" : `HTTP ${response.status}`);
     return response.ok;
   } catch (error) {
-    record("mark-164 report", false, error?.message || String(error));
+    record("ticket report", false, error?.message || String(error));
     return false;
   }
 }

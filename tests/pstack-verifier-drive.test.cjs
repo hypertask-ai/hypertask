@@ -77,7 +77,7 @@ test("the phone lane starts while the desktop lane is still loading", { skip: br
 
 test("viewport plans open the existing Auto and phone Gauge controls", { skip: browserSkip }, async () => {
   const { parsePlan, drivePlan } = await loadVerifier();
-  const html = `<style>@media(min-width:600px){#phone{display:none}}@media(max-width:599px){#desktop{display:none}}</style>
+  const html = `<meta name="viewport" content="width=device-width, initial-scale=1"><style>@media(min-width:600px){#phone{display:none}}@media(max-width:599px){#desktop{display:none}}</style>
     <button id="desktop" onclick="document.querySelector('output').textContent='Desktop models'">Auto</button>
     <button id="phone" aria-label="Choose AI model. Current: Auto" onclick="document.querySelector('output').textContent='Phone models'">◴</button><output></output>`;
   const server = createServer((request, response) => {
@@ -93,7 +93,7 @@ test("viewport plans open the existing Auto and phone Gauge controls", { skip: b
       desktop: lists("Auto", "Desktop models"), phone: lists("Choose AI model. Current: Auto", "Phone models"),
     } }));
     const plan = { ...parsed, viewports: ["desktop", "phone"], journeys: [{ ...parsed, journey: "change:primary" }] };
-    const result = await drivePlan({ browser, plan, base: `http://127.0.0.1:${server.address().port}`, shotsRoot: path.join(work, "shots") });
+    const result = await drivePlan({ browser, projectId: "1", plan, base: `http://127.0.0.1:${server.address().port}`, shotsRoot: path.join(work, "shots") });
     assert.deepEqual(result.journeys.map((run) => run.viewport), ["desktop", "phone"]);
     for (const run of result.journeys) {
       assert.ok(run.steps.every((step) => step.ok), JSON.stringify(run.steps));
