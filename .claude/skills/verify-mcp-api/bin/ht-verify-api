@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-const { randomUUID } = require("node:crypto");
+const { randomInt, randomUUID } = require("node:crypto");
 const { mkdirSync, writeFileSync } = require("node:fs");
 const path = require("node:path");
 const { parseArgs } = require("node:util");
@@ -19,6 +19,9 @@ const CALL_CAP = 25;
 const MISSING_ID = 999999999;
 const PROBE_TAG = "[VERIFY-API-PROBE]";
 const RATE_SAMPLES = 3;
+const CLEANUP_ATTEMPTS = 3;
+const MAX_RETRY_SECONDS = 60;
+const UNTIMED_TOKEN = /^(htk_|htmk_|httk_)/;
 const KEPT_HEADERS = /^(content-type|server-timing|www-authenticate|mcp-protocol-version|retry-after|(x-)?ratelimit.*)$/i;
 const RATE_HEADERS = /^((x-)?ratelimit.*|retry-after)$/i;
 const STACK_TRACE = /\bat [^"]{0,200}\.[cm]?[jt]sx?:\d+:\d+|node_modules|webpack-internal|\/var\/task|PrismaClient/;
@@ -280,8 +283,17 @@ async function checkRestErrors(base, t) {
 const createTaskOn = (base, body, key) => call(base, "POST", "/api/mcp/tasks/create", { body, headers: { "idempotency-key": key } });
 const addCommentOn = (base, body, key) => call(base, "POST", "/api/mcp/comments", { body, headers: { "idempotency-key": key } });
 
+async function callThroughRateLimit(...request) {
+  for (let attempt = 1; ; attempt++) {
+    const r = await call(...request);
+    if (r.status !== 429 || attempt === CLEANUP_ATTEMPTS) return r;
+    const seconds = Math.min(Number(r.headers["retry-after"] ?? 1) || 0, MAX_RETRY_SECONDS);
+    await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+  }
+}
+
 async function probeTaskIds(base, projectId, title) {
-  const r = await call(base, "GET", `/api/mcp/tasks?project_id=${projectId}&limit=100&sort_by=id&sort_order=desc`);
+  const r = await callThroughRateLimit(base, "GET", `/api/mcp/tasks?project_id=${projectId}&limit=100&sort_by=id&sort_order=desc`);
   if (r.status !== 200 || !Array.isArray(r.json?.tasks)) throw fail("probe_lookup_failed", `probe task lookup answered ${r.status}`);
   return r.json.tasks.filter((task) => task.title === title).map((task) => task.id);
 }
@@ -292,13 +304,15 @@ async function trashProbes(base, t, projectId, title, created) {
   const listed = await attempt(() => probeTaskIds(base, projectId, title));
   const ids = [...new Set([...created, ...(listed ?? [])])];
   const trashed = [];
+  const deleteStatuses = {};
   for (const id of ids) {
-    const r = await attempt(() => call(base, "POST", "/api/mcp/tasks/delete", { body: { task_id: id } }));
+    const r = await attempt(() => callThroughRateLimit(base, "POST", "/api/mcp/tasks/delete", { body: { task_id: id } }));
+    deleteStatuses[id] = r?.status ?? null;
     if (r?.status === 200 && r.json?.task?.status === "Deleted") trashed.push(id);
   }
   const remaining = await attempt(() => probeTaskIds(base, projectId, title));
   const leftovers = [...new Set([...ids.filter((id) => !trashed.includes(id)), ...(remaining ?? [])])];
-  t("cleanup trashed every probe task", errors.length === 0 && leftovers.length === 0, null, { title, trashed, leftovers, errors });
+  t("cleanup trashed every probe task", errors.length === 0 && leftovers.length === 0, null, { title, trashed, leftovers, deleteStatuses, errors });
 }
 
 async function proveTaskReplay(base, t, body, created) {
@@ -370,7 +384,11 @@ const drives = {
     const unauth = await call(base, "GET", "/api/mcp/tasks?limit=5", { auth: false });
     t("unauthenticated 401", unauth.status === 401 && leaksIn(unauth.text).length === 0, unauth);
     const timing = serverTiming(tasks);
-    t("server-timing on tasks list", timing.total !== undefined, tasks, { totalMs: timing.total ?? null, authDbMs: timing.auth_db ?? null });
+    const untimed = UNTIMED_TOKEN.test(token);
+    t("server-timing on tasks list", untimed || timing.total !== undefined, tasks, {
+      totalMs: timing.total ?? null, authDbMs: timing.auth_db ?? null,
+      ...(untimed ? { skipped: "the server sends no Server-Timing for opaque tokens" } : {}),
+    });
     await checkPagination(base, t);
     await checkRestErrors(base, t);
   },
@@ -404,7 +422,7 @@ const drives = {
     const exposed = { search: names.includes(CODE_SEARCH), execute: names.includes(CODE_EXECUTE) };
     t("tools/list", rpcOk(list), list, { exposed });
     if (exposed.search !== exposed.execute) return t("code mode tools exposed together", false, null, exposed);
-    if (!exposed.search) return t("code mode not exposed for caller", true, null, { exposed: false, executed: false });
+    if (!exposed.search) return t("code mode exposed for caller", false, null, { exposed: false, executed: false });
     for (const [via, options] of [["?mode=code", { route: "/mcp?mode=code" }], ["X-MCP-Mode", { headers: { "x-mcp-mode": "code" } }]]) {
       const lean = await rpc(base, "tools/list", {}, options);
       const leanNames = toolNames(lean);
@@ -435,7 +453,7 @@ const drives = {
   },
   async "write-idempotency"(base, t, { projectId }) {
     requireToken();
-    const run = randomUUID();
+    const run = String(randomInt(1e11, 1e12));
     const title = `${PROBE_TAG} ${run}`;
     const created = new Set();
     try {

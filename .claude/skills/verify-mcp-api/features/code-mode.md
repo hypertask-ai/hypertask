@@ -25,6 +25,6 @@ An MCP client lists tools on `/mcp`. Both tools appear only when the `htpr-9816-
 - Searches use the default limit, so the sizes match what an agent pays.
 - The multi-step read needs at least one board the token can see.
 - The cap probe calls a tool that does not exist, so it costs no board reads.
-- If the flag is off, the drive passes with `exposed: false, executed: false`. A ticket that needs Code Mode must treat that as unproven.
+- If the flag is off for the caller, the drive fails with `exposed: false, executed: false`, because nothing was proven.
 - Execute is not a transaction. Never prove a write through it on a customer board.
 - Recursive Code Mode calls are refused by design.

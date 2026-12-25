@@ -20,7 +20,7 @@ An agent sends `Authorization: Bearer <agent token>` to `https://app.hypertask.a
 | `bad sort_order 400`, `missing task 404`, `inaccessible board refused` | `envelope` (`success: false` plus a string `error`), `leaks` |
 
 ## Gotchas
-- `Server-Timing` is sent only for JWT agent tokens. Opaque `htk_`, `htmk_` and `httk_` tokens skip the wrapper, so the timing check fails with them.
+- `Server-Timing` is sent only for JWT agent tokens. Opaque `htk_`, `htmk_` and `httk_` tokens skip the wrapper, so the timing check shows `skipped` with them.
 - Pagination sorts by `id`. The default `updatedAt` order moves while people work and would show false duplicates.
 - `exercised: false` means the token sees fewer than 5 tasks. Treat pagination as unproven.
 - An agent token sees only the boards that agent was added to. An empty `projects` array still passes, but the ticket should say it was empty.

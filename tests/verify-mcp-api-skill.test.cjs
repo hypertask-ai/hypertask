@@ -35,12 +35,13 @@ test("the search battery holds 30 distinct phrases with expected tools", () => {
   assert.ok(broadQueries.includes("tasks"));
 });
 
-const HEALTHY = { discover: true, replay: true, search: "ranked", stackTrace: false };
+const HEALTHY = { discover: true, replay: true, search: "ranked", stackTrace: false, codeMode: true, throttledDeletes: 0 };
 const ANNOTATIONS = { readOnlyHint: true, destructiveHint: false };
+const COMMIT_ID = /\b(?=[0-9a-f]*[a-f])(?=[0-9a-f]*[0-9])[0-9a-f]{7,40}\b/;
 const LEAN = ["hypertask_code_search", "hypertask_code_execute"];
 
 function fixture(behavior) {
-  const state = { requests: 0, tasks: [], comments: [], trashed: [], replays: new Map(), nextId: 1000 };
+  const state = { requests: 0, tasks: [], comments: [], trashed: [], replays: new Map(), nextId: 1000, throttledDeletes: behavior.throttledDeletes };
   const json = (res, status, body, headers = {}) => res.writeHead(status, { "content-type": "application/json", ...headers }).end(JSON.stringify(body));
   const once = (req, produce) => {
     const key = req.headers["idempotency-key"];
@@ -100,10 +101,12 @@ function fixture(behavior) {
       return { success: true, task };
     }));
     if (url.pathname === "/api/mcp/tasks/delete") {
+      if (state.throttledDeletes-- > 0) return json(res, 429, { success: false, error: "Rate limited" }, { "retry-after": "0" });
       state.trashed.push(body.task_id);
       return json(res, 200, { success: true, task: { id: body.task_id, status: "Deleted" } });
     }
     if (url.pathname === "/api/mcp/comments" && req.method === "GET") return json(res, 200, { success: true, comments: state.comments });
+    if (url.pathname === "/api/mcp/comments" && COMMIT_ID.test(body.text)) return json(res, 400, { success: false, error: "Technical details belong in the agent log" });
     if (url.pathname === "/api/mcp/comments") return json(res, 200, once(req, () => {
       const comment = { id: state.nextId++, text: body.text, commentText: body.text };
       state.comments.push(comment);
@@ -113,7 +116,7 @@ function fixture(behavior) {
     const reply = (result) => json(res, 200, { jsonrpc: "2.0", id, result }, { "mcp-protocol-version": params?.protocolVersion ?? "2025-11-25" });
     const lean = url.searchParams.get("mode") === "code" || req.headers["x-mcp-mode"] === "code";
     if (method === "initialize") return reply({ protocolVersion: params.protocolVersion === "2025-06-18" ? "2025-03-26" : params.protocolVersion, capabilities: { tools: { listChanged: false } }, serverInfo: { name: "hyperTask", version: "1.0.0" } });
-    if (method === "tools/list") return reply({ tools: (lean ? LEAN : ["hypertask_tasks", ...LEAN]).map((name) => ({ name, description: TOKEN, inputSchema: { type: "object" }, annotations: ANNOTATIONS })) });
+    if (method === "tools/list") return reply({ tools: (lean ? LEAN : ["hypertask_tasks", ...(behavior.codeMode ? LEAN : [])]).map((name) => ({ name, description: TOKEN, inputSchema: { type: "object" }, annotations: ANNOTATIONS })) });
     if (method === "tools/call") return reply(runTool(params));
     if (method === "server/discover" && behavior.discover) return reply({ supportedVersions: ["2026-07-28"] });
     return json(res, 200, { jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${method}` } });
@@ -193,6 +196,19 @@ test("write-idempotency trashes its probe, and both tasks when a replay duplicat
   assert.equal(broken.state.tasks.length, 2);
   assert.deepEqual(broken.state.trashed.sort(), broken.state.tasks.map((task) => task.id).sort());
   assert.equal(check("cleanup trashed every probe task").ok, true);
+});
+
+test("code-mode fails when the caller cannot see Code Mode", async (t) => {
+  const { run } = await startFixture(t, { codeMode: false });
+  const { code, failed } = await run(driveArgs("code-mode"));
+  assert.equal(code, 1);
+  assert.deepEqual(failed, ["code mode exposed for caller"]);
+});
+
+test("write-idempotency cleanup waits out a rate limit", async (t) => {
+  const { state, run } = await startFixture(t, { throttledDeletes: 2 });
+  assert.equal((await run(driveArgs("write-idempotency"))).code, 0);
+  assert.deepEqual(state.trashed, state.tasks.map((task) => task.id));
 });
 
 test("write-idempotency without a sandbox project sends nothing", async (t) => {
