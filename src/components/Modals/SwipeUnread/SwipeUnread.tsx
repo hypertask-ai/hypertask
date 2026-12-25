@@ -221,7 +221,9 @@ const SwipeUnread = ({ userId, onClose }: SwipeUnreadProps) => {
         "Notification"
       )
         .then(() => queryClient.invalidateQueries({ queryKey: INBOX_QUERY_KEY }))
-        .catch(() => {});
+        .catch((error: unknown) => {
+          console.warn("[swipe-unread] archive on close failed", error instanceof Error ? error.message : String(error));
+        });
     };
   }, [queryClient, userId]);
 

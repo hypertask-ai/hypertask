@@ -24,7 +24,8 @@ export const TaskSummaryMobile: React.FC<IProps> = ({ markdown }) => {
       if (perfParam === "1") window.localStorage.setItem("ht_perf", "1");
       else if (perfParam === "0") window.localStorage.removeItem("ht_perf");
       stored = window.localStorage.getItem("ht_perf") === "1";
-    } catch {
+    } catch (error) {
+      console.warn("[summary-sheet] perf preference storage unavailable", error instanceof Error ? error.message : String(error));
     }
     setPerfDebug(perfParam === "1" || stored);
   }, []);
