@@ -16,6 +16,7 @@ export type TAiModelKey =
   | "gpt-6-luna"
   | "gpt-6.1-terra"
   | "gpt-6.2-sol"
+  | "gpt-6.3-astra"
   | "claude-sonnet-5-6"
   | "claude-opus-5-6"
   | "deepseek-v4.1-flash"
@@ -47,6 +48,9 @@ export type TAiModelOptionId =
   | "gpt-6.2-sol"
   | "gpt-6.2-sol-light"
   | "gpt-6.2-sol-high"
+  | "gpt-6.3-astra"
+  | "gpt-6.3-astra-light"
+  | "gpt-6.3-astra-high"
   | "claude-sonnet-5-6-instant"
   | "claude-sonnet-5-6-thinking"
   | "claude-opus-5-6-instant"
@@ -242,6 +246,39 @@ export const aiModelOptions: TAiModelOption[] = [
     desc: "Deep Sol reasoning",
     reasoning: "thinking",
     modelKey: "gpt-6.2-sol",
+    effort: "high",
+    providerOptions: { openai: { reasoningEffort: "high" } },
+  },
+  {
+    id: "gpt-6.3-astra",
+    source: "openai",
+    title: "GPT Astra 6.3",
+    model: "gpt-6.3-astra",
+    desc: "OpenAI top tier",
+    reasoning: "thinking",
+    modelKey: "gpt-6.3-astra",
+    effort: "standard",
+    providerOptions: { openai: { reasoningEffort: "medium" } },
+  },
+  {
+    id: "gpt-6.3-astra-light",
+    source: "openai",
+    title: "GPT Astra 6.3 Light",
+    model: "gpt-6.3-astra",
+    desc: "Fastest Astra replies",
+    reasoning: "instant",
+    modelKey: "gpt-6.3-astra",
+    effort: "light",
+    providerOptions: { openai: { reasoningEffort: "low" } },
+  },
+  {
+    id: "gpt-6.3-astra-high",
+    source: "openai",
+    title: "GPT Astra 6.3 High",
+    model: "gpt-6.3-astra",
+    desc: "Deep Astra reasoning",
+    reasoning: "thinking",
+    modelKey: "gpt-6.3-astra",
     effort: "high",
     providerOptions: { openai: { reasoningEffort: "high" } },
   },

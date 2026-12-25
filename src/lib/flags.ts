@@ -35,6 +35,14 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-8710-restore-themes",
+  "htpr-8710-theme-amoled",
+  "htpr-8710-theme-dia",
+  "htpr-8710-theme-graphite",
+  "htpr-8710-theme-porcelain",
+  "htpr-8710-theme-system",
+  "htpr-9921-dedupe-api-storms",
+  "htpr-10397-secondary-state-machines",
   "htpr-7978-ai-chip-events",
   "htpr-7692-billed-cost",
   "htpr-6899-stable-layout",

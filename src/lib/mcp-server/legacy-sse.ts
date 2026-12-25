@@ -11,10 +11,9 @@ import { PassThrough, Readable } from 'node:stream'
 import crypto from 'node:crypto'
 import { publishLegacySse, publishLegacySseAcrossProcesses, subscribeLegacySseAcrossProcesses } from './legacySseBus'
 import {
-  DEFAULT_PROTOCOL_VERSION,
   handleStatelessMcpRequest,
   MCP_SERVER_INFO,
-  STATELESS_PROTOCOL_VERSIONS,
+  negotiateProtocolVersion,
   type PortableTool,
 } from './stateless-http'
 import { selectMcpTools } from './consolidated-tools'
@@ -197,9 +196,7 @@ export async function handleLegacySseRequest(
                 const clientName = feedbackClient(initParams?.clientInfo?.name)
                 const clientVersion = typeof initParams?.clientInfo?.version === 'string' ? initParams.clientInfo.version : undefined
                 const requestedVersion = typeof initParams?.protocolVersion === 'string' ? initParams.protocolVersion : undefined
-                const protocolVersion = requestedVersion && (STATELESS_PROTOCOL_VERSIONS as readonly string[]).includes(requestedVersion)
-                  ? requestedVersion
-                  : DEFAULT_PROTOCOL_VERSION
+                const protocolVersion = negotiateProtocolVersion(requestedVersion)
                 try {
                   recordMcpAnalytics({
                     event: '$mcp_initialize',

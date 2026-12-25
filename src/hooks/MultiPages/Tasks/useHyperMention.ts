@@ -1,5 +1,3 @@
-import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/keys";
-import { useFlag } from "@/hooks/useFlag";
 import { hasHaikuByokProviderFlags } from "@/lib/byokSelectedProviderGate";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
 import { useMcpToken, ensureMcpToken } from "@/components/Modals/McpToken/hooks/useMcpToken";
@@ -48,10 +46,9 @@ interface IPostImageGeneration {
 }
 
 export function useHyperMention() {
-  const dedupe = useFlag(HTPR_9921_DEDUPE_API_STORMS_FLAG);
   const haikuDefaultEnabled = true;
   const haiku55Enabled = true;
-  const { token: eagerToken } = useMcpToken(!dedupe, !dedupe);
+  const { token: eagerToken } = useMcpToken(false, false);
   const queryClient = useQueryClient();
   const currentBoardBilling = useCurrentBoardBilling();
   const defaultBilling = currentBoardBilling;
@@ -105,7 +102,7 @@ export function useHyperMention() {
     );
 
     try {
-      const token = dedupe ? await ensureMcpToken(queryClient) : eagerToken;
+      const token = await ensureMcpToken(queryClient);
       const response = await fetch("/api/ai/hyper-mentioned", {
         method: "POST",
         headers: {
@@ -163,7 +160,7 @@ export function useHyperMention() {
     }
 
     try {
-      const token = dedupe ? await ensureMcpToken(queryClient) : eagerToken;
+      const token = await ensureMcpToken(queryClient);
       const response = await fetch("/api/ai/generate-image", {
         method: "POST",
         headers: {

@@ -29,6 +29,7 @@ jobs:
       - name: Check offline discovery and deduplication fixtures
         run: |
           node --test tests/model-diff.test.cjs
+          node --test tests/model-auto-update.test.cjs
           node --test tests/model-watch-allowlist.test.cjs
       - name: Discover model changes
         env:
@@ -41,3 +42,51 @@ jobs:
         env:
           HYPERTASK_MCP_TOKEN: ${{ secrets.HYPERTASK_MCP_TOKEN }}
         run: node .github/scripts/ai-model-watch.cjs "$RUNNER_TEMP/model-diff.json"
+
+  update:
+    if: github.ref == 'refs/heads/production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      BRANCH: automation/ai-model-update
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: ^24.22.1
+          check-latest: true
+      - name: Apply newer versions of existing model classes
+        id: apply
+        run: |
+          node scripts/model-auto-update.mjs --apply | tee "$RUNNER_TEMP/updates.md"
+          git diff --quiet || echo "changed=true" >> "$GITHUB_OUTPUT"
+      - name: Run the model unit tests
+        id: tests
+        if: steps.apply.outputs.changed == 'true'
+        continue-on-error: true
+        run: |
+          npm ci --ignore-scripts
+          node --test tests/model-auto-update.test.cjs tests/model-diff.test.cjs tests/model-class-unique.test.cjs
+      - name: Open or update the pull request
+        if: steps.apply.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTS: ${{ steps.tests.outcome }}
+        run: |
+          { printf '## What changed\n'; cat "$RUNNER_TEMP/updates.md"; printf '\n## Verification\nModel unit tests: %s\n' "$TESTS"; } > "$RUNNER_TEMP/body.md"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          gh auth setup-git
+          git switch -c "$BRANCH"
+          git commit -am 'feat(ai): update models to their newest versions'
+          git push --force origin "$BRANCH"
+          number=$(gh pr list --head "$BRANCH" --base production --state open --json number --jq '.[0].number')
+          if [ -n "$number" ]; then gh pr edit "$number" --body-file "$RUNNER_TEMP/body.md"
+          else gh pr create --head "$BRANCH" --base production --title 'feat(ai): update models to their newest versions' --body-file "$RUNNER_TEMP/body.md"; fi
+          [ "$TESTS" = success ]

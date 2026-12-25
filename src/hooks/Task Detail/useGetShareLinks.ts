@@ -1,5 +1,3 @@
-import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/keys";
-import { useFlag } from "@/hooks/useFlag";
 import { getTaskShareLink } from "@/utils/api/Task Detail";
 import { useQuery } from "@tanstack/react-query";
 
@@ -17,11 +15,10 @@ export const useGetTaskShareLinks = (
   initialData?: any,
   enabled = true
 ) => {
-  const dedupe = useFlag(HTPR_9921_DEDUPE_API_STORMS_FLAG);
   return useQuery({
     ...taskShareLinkQuery(taskId, projectId, userId),
     refetchOnMount: true,
-    ...(dedupe ? { staleTime: 5 * MINUTE } : {}),
+    staleTime: 5 * MINUTE,
     enabled,
   });
 };
