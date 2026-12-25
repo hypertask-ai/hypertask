@@ -50,6 +50,65 @@ test("new route without req.json passes", async () => {
   assert.deepEqual(messages, []);
 });
 
+const route = "src/app/api/example-handler/route.ts";
+const schemaImport = 'import { bodySchema } from "@/lib/parse/schema";\n';
+const unvalidated = {
+  "renamed request parameter":
+    "export async function POST(incoming) { return Response.json(await incoming.json()); }",
+  "renamed parameter in an arrow handler":
+    "export const POST = async (incoming: Request) => Response.json(await incoming.json());",
+  "renamed parameter in a wrapped handler":
+    "export const POST = wrapX(async (incoming) => Response.json(await incoming.json()));",
+  "renamed parameter in a handler passed by name":
+    "async function save(incoming: Request) { return Response.json(await incoming.json()); }\nexport const POST = wrapX(save);",
+  "renamed parameter in an aliased export":
+    "async function save(incoming: Request) { return Response.json(await incoming.json()); }\nexport { save as POST };",
+  "unrelated JSON.parse":
+    "export async function POST(req) { const seen = JSON.parse(cached); return Response.json([seen, await req.json()]); }",
+  "unrelated schema import":
+    `${schemaImport}export async function POST(req) { return Response.json(await req.json()); }`,
+  "auth helper named validate":
+    "export async function POST(req) { const user = await validateMcpAuth(req); return Response.json([user, await req.json()]); }",
+  "number parsing":
+    "export async function POST(req) { const { id } = await req.json(); return Response.json([parseInt(id), Number.parseInt(id), Date.parse(id)]); }",
+  "validation in a sibling handler":
+    `${schemaImport}export async function PATCH(req) { return Response.json(bodySchema.parse(await req.json())); }\nexport async function POST(req) { return Response.json(await req.json()); }`,
+  "raw read in a shared helper used by an unvalidated handler":
+    `${schemaImport}const read = (request) => request.json();\nexport async function PATCH(req) { return Response.json(bodySchema.parse(await read(req))); }\nexport async function POST(req) { return Response.json(await read(req)); }`,
+};
+
+for (const [name, source] of Object.entries(unvalidated)) {
+  test(`fails: ${name}`, async () => {
+    const messages = await lint(source, route);
+    assert.deepEqual(messages.map((entry) => entry.ruleId), [ruleId]);
+  });
+}
+
+test("an unvalidated POST is the call reported beside a validated PATCH", async () => {
+  const messages = await lint(
+    `${schemaImport}export async function PATCH(req) {\n  return Response.json(bodySchema.parse(await req.json()));\n}\nexport async function POST(req) {\n  return Response.json(await req.json());\n}`,
+    route,
+  );
+  assert.deepEqual(messages.map((entry) => entry.line), [6]);
+});
+
+const validated = {
+  "renamed parameter through safeParse":
+    `${schemaImport}export async function POST(incoming) { return Response.json(bodySchema.safeParse(await incoming.json())); }`,
+  "local helper that validates":
+    `${schemaImport}const read = async (request) => bodySchema.parse(await request.json());\nexport const POST = wrapX(async (incoming) => Response.json(await read(incoming)));`,
+  "named parser given the body":
+    "export async function POST(incoming) { let body; body = await incoming.json(); return Response.json(parseInput(body)); }",
+  "json read from an upstream response":
+    "export async function POST(incoming) { const response = await fetch(url); return Response.json(await response.json()); }",
+};
+
+for (const [name, source] of Object.entries(validated)) {
+  test(`passes: ${name}`, async () => {
+    assert.deepEqual(await lint(source, route), []);
+  });
+}
+
 test("baseline-listed route exceeding its allowance fails", async () => {
   const baseline = JSON.parse(
     fs.readFileSync(path.join(root, "eslint-local-rules/api-boundary-schema-baseline.json"), "utf8"),
