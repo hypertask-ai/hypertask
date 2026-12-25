@@ -22,7 +22,10 @@ export function AgentConnectCard({ projectId, userId }: { projectId: number; use
         if (!controller.signal.aborted) {
           setState({ identity, show: !data.connected && !data.dismissed && data.boardId === projectId });
         }
-      }).catch(() => undefined);
+      }).catch((statusError: unknown) => {
+        if (controller.signal.aborted) return;
+        console.warn("[onboarding] agent connection status check failed", statusError instanceof Error ? statusError.message : String(statusError));
+      });
     load();
     const intervalId = setInterval(load, 60_000);
     return () => {

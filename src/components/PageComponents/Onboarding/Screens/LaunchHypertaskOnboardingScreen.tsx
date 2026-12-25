@@ -38,7 +38,8 @@ export const LaunchHypertaskOnboardingScreen = () => {
       if (res.status === 200) {
         return `/detail/project-${res.data.taskShared.projectId}/${res.data.taskShared.task.uniqueIndex}`;
       }
-    } catch {
+    } catch (sharedTaskError) {
+      console.warn("[onboarding] shared task lookup failed", sharedTaskError instanceof Error ? sharedTaskError.message : String(sharedTaskError));
     }
     return "/";
   };
