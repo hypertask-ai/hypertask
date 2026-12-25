@@ -1,7 +1,12 @@
 import { parse, NodeType, type HTMLElement, type Node } from "node-html-parser";
 
 export const FLAG_CHAT_RECORD_AGENT_ID = "9b0f3a93-5e88-4093-b558-cad1c229bc51";
-export const FLAG_CHAT_RECORD = /^(?:@(?:valentin yeo|ht product lead)\b[\s,:-]*)?valentin said in chat \((\d{4}-\d{2}-\d{2})\):\s*"([^"]*)"(?:(?:[\s\p{P}]+switch\s+[a-z0-9]+(?:-[a-z0-9]+)*\s+to\s+(?:only\s+me|owner\s*\+\s*qa|everyone|off)(?![\w-]))+[\s\p{P}]*|\.)?$/u;
+export const FLAG_CHAT_RECORD_AGENT_IDS: readonly string[] = [
+  FLAG_CHAT_RECORD_AGENT_ID,
+  "27e94f72-2923-4651-8e2e-fed2a964bea8",
+  "789cde5e-cb1a-4311-9607-0e8f1dca15b3",
+];
+export const FLAG_CHAT_RECORD = /^(?:@(?:valentin yeo|ht product lead|ht flags lead)\b[\s,:-]*)?valentin said in chat \((\d{4}-\d{2}-\d{2})\):\s*"([^"]*)"(?:(?:[\s\p{P}]+switch\s+[a-z0-9]+(?:-[a-z0-9]+)*\s+to\s+(?:only\s+me|owner\s*\+\s*qa|everyone|off)(?![\w-]))+[\s\p{P}]*|\.)?$/u;
 
 export function normalizeVisibleText(html: string): string {
   return parse(html).text.normalize("NFKC")
@@ -10,7 +15,7 @@ export function normalizeVisibleText(html: string): string {
     .toLowerCase().replace(/\s+/g, " ").trim();
 }
 
-const CHAT_HEADER = /^(?:@(?:valentin yeo|ht product lead)\b[\s,:-]*)?valentin said in chat \((\d{4}-\d{2}-\d{2})\):$/u;
+const CHAT_HEADER = /^(?:@(?:valentin yeo|ht product lead|ht flags lead)\b[\s,:-]*)?valentin said in chat \((\d{4}-\d{2}-\d{2})\):$/u;
 const BLOCK_TAIL = /^(?:\.|[\s\p{P}]*(?:switch\s+[a-z0-9]+(?:-[a-z0-9]+)*\s+to\s+(?:only\s+me|owner\s*\+\s*qa|everyone|off)(?![\w-]))(?:[\s\p{P}]+switch\s+[a-z0-9]+(?:-[a-z0-9]+)*\s+to\s+(?:only\s+me|owner\s*\+\s*qa|everyone|off)(?![\w-]))*[\s\p{P}]*)?$/u;
 
 function collectChatParts(node: Node, parts: Array<{ kind: "text" | "quote"; text: string }>) {
@@ -53,7 +58,7 @@ export function parseFlagChatRecord(html: string): { date: string; quote: string
 
 export function classifyAnswer(text: string): "yes" | "no" | "unclear" {
   const answer = text.normalize("NFKC").replace(/[‘’]/g, "'").toLowerCase().replace(/\s+/g, " ").trim()
-    .replace(/^@(?:valentin yeo|ht product lead)\b[\s,:-]*/, "");
+    .replace(/^@(?:valentin yeo|ht product lead|ht flags lead)\b[\s,:-]*/, "");
   const tokens = answer.match(/[\p{L}\p{N}']+|👍|👎/gu) ?? [];
   const words = tokens.join(" ");
   const answerWords = tokens.filter((token) => token !== "👍" && token !== "👎");

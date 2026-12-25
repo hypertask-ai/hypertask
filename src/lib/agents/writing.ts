@@ -1,5 +1,5 @@
 import { parse } from 'node-html-parser'
-import { FLAG_CHAT_RECORD, normalizeVisibleText } from '@/lib/flags/approvalWords'
+import { parseFlagChatRecord, strictSwitchRequest } from '@/lib/flags/approvalWords'
 import { MAX_CHECK_TEXT_LENGTH, dropBlockquotes, stripTags } from '@/lib/text/safeHtmlText.mjs'
 
 const ROBOT_STATUS = /(^|[\s.])(Next|Helpers|Branch\/PR|Branch|PR|Outputs|Claimed|Claim|Released|Resume|Session|tmux|Worktree|Ledger)\s*:/i
@@ -95,15 +95,21 @@ function ruleById(id: string): AgentWritingRule {
   return rule
 }
 
-const FLAG_RECORD_RULES = new Set(['dashed-code-name', 'plain-valentin-quote'])
-
-function isFlagSwitchRecord(line: string): boolean {
-  const words = normalizeVisibleText(line)
-  return FLAG_CHAT_RECORD.test(words) && /\bswitch\s+[a-z0-9]+(?:-[a-z0-9]+)*\s+to\s/.test(words)
+function isFlagSwitchChatRecord(text: string): boolean {
+  const record = parseFlagChatRecord(text)
+  return record !== null && /\bswitch\s+[a-z0-9]+(?:-[a-z0-9]+)*\s+to\s/.test(record.tail)
 }
 
-function lineHit(id: string, line: string): Hit | null {
-  if (FLAG_RECORD_RULES.has(id) && isFlagSwitchRecord(line)) return null
+function isStrictSwitchQuestion(line: string): boolean {
+  return strictSwitchRequest(line, true) !== null
+}
+
+function lineHit(id: string, line: string, fieldFlagRecord = false): Hit | null {
+  const flagRecord = fieldFlagRecord || isFlagSwitchChatRecord(line)
+  const flagQuestion = isStrictSwitchQuestion(line)
+  if (id === 'dashed-code-name' && (flagRecord || flagQuestion)) return null
+  if (id === 'plain-valentin-quote' && (flagRecord || flagQuestion)) return null
+  if (id === 'sentence-length' && flagRecord) return null
   const plain = line.replace(/https?:\/\/\S+/g, 'LINK')
   if (id === 'robot-status') {
     const status = plain.match(ROBOT_STATUS) ?? plain.match(BARE_GATE_LABEL)
@@ -224,14 +230,16 @@ export function assertAgentWriting(
     const old = previous[field]
     const unchanged = new Set(typeof old === 'string' && old.length <= MAX_CHECK_TEXT_LENGTH ? lines(old) : [])
     const fresh = lines(value).filter((line) => !unchanged.has(line))
+    const fieldFlagRecord = isFlagSwitchChatRecord(value)
     for (const line of fresh) {
       for (const rule of lineRules) {
         if (!context.houseRules && HOUSE_RULES.has(rule.id)) continue
-        const hit = lineHit(rule.id, line)
+        const hit = lineHit(rule.id, line, fieldFlagRecord)
         if (hit) fail(field, rule.id, hit)
       }
     }
-    if (context.houseRules && fresh.some((line) => labelPattern('Question').test(line))) {
+    const standaloneSwitchQuestion = fresh.length > 0 && fresh.every((line) => isStrictSwitchQuestion(line))
+    if (context.houseRules && !standaloneSwitchQuestion && fresh.some((line) => labelPattern('Question').test(line))) {
       for (const rule of fieldRules) {
         const hit = rule.id === 'question-shape' ? questionHit(value) : null
         if (hit) fail(field, rule.id, hit)
