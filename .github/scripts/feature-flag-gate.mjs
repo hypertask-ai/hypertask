@@ -2844,9 +2844,9 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
   const tag = titleMatch?.[2] ?? null;
   const requiresFlag = !autoRevert && (highRiskFiles.length > 0 || layoutHydrationFiles.length > 0);
   if (GUARDED_TAGS.has(normalizePolicyToken(tag)) && !autoRevert && !hasAiChatLabel(labels)) {
-    if (ownerAndQaRiskFiles.length > 0) {
+    if (highRiskFiles.length > 0) {
       return failure(
-        `[${tag}] touches money or customer-email code (${ownerAndQaRiskFiles.slice(0, 5).join(", ")}), ` +
+        `[${tag}] touches money, access, permanent deletion or customer email code (${highRiskFiles.slice(0, 5).join(", ")}), ` +
         `so [${tag}] cannot exempt it. Define a ticket-specific flag and gate the change.`,
       );
     }
