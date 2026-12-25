@@ -61,7 +61,8 @@ function sendInBackground(report: ReturnType<typeof buildMcpCrashReport>) {
   })
   try {
     waitUntil(delivery)
-  } catch {
+  } catch (waitUntilError) {
+    console.warn('%s', '[MCP] crash report left without a keep-alive', waitUntilError)
   }
 }
 
