@@ -8,7 +8,7 @@ const mock = (name, exports) => {
   const id = name.startsWith('src/') ? path.join(root, name) : require.resolve(name);
   require.cache[id] = { id, filename: id, loaded: true, exports };
 };
-let cookieValues = {}, requestUserAgent = '', response, calls = [], delay = 0, failRead = false, patientLabels = false, savedParts, preferenceReads = [];
+let cookieValues = {}, requestUserAgent = '', response, calls = [], delay = 0, failRead = false, savedParts, preferenceReads = [];
 const user = { id: 985, uid: 'qa', displayName: 'QA', email: 'qa@example.invalid', stripe_customer_id: 'billing-secret',
   UserSetting: { id: 1, onboardingTourStatus: true, snippets: 'private-settings' } };
 const Module = require('node:module');
@@ -22,7 +22,7 @@ mock('src/lib/auth/getSessionUser.ts', { getSessionUser: async () => {
 } });
 mock('src/lib/agents/boardAccessRequests/service.ts', { getOwnerBoardAccessNotifications: async () => [] });
 mock('src/lib/prisma.ts', { __esModule: true, default: { user: { findUnique: async ({ where }) => where.id === user.id ? user : null } } });
-mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 985); return { 'other-flag': true, 'htpr-10662-first-paint-labels': patientLabels }; } });
+mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 985); return { 'other-flag': true }; } });
 mock('src/utils/controllers/projects/getBoardTasks.ts', { __esModule: true, default: async (...args) => {
   calls.push(args); if (failRead) throw Error('Disposable read failure');
   if (delay) await new Promise(resolve => setTimeout(resolve, delay)); return response;
@@ -49,7 +49,7 @@ const fixture = { project: { id: 15, title: 'Authorized board', section: [{ id: 
   tasks: [{ id: 1, title: 'Authorized card', projectId: 15, sectionId: 1, ranking: 'A0100', status: 'Normal',
     taskLabels: [], assignees: [], notifications: [], subTasks: [], description_: { content: '<p>API-flagged instant open</p>' } }], allViews: [] };
 function reset() {
-  patientLabels = false; requestUserAgent = ''; savedParts = undefined; preferenceReads = []; calls = []; delay = 0; failRead = false; response = { status: 200, json: structuredClone(fixture) };
+  requestUserAgent = ''; savedParts = undefined; preferenceReads = []; calls = []; delay = 0; failRead = false; response = { status: 200, json: structuredClone(fixture) };
   cookieValues = { nookies_user: JSON.stringify({ id: 985 }), ht_session: signSession({ id: 985, email: user.email }), [BOARD_DISPLAY_COOKIE]: JSON.stringify(display) };
 }
 
@@ -203,41 +203,17 @@ test('a display cookie without card parts gets the saved card parts from the ser
   assert.deepEqual(preferenceReads, [985, 985]);
 });
 
-test('a cold card parts read is used while it still fits the first paint deadline', async () => {
+test('a slow saved card parts read never costs the server first paint', async () => {
   reset();
-  patientLabels = true;
-  savedParts = { priority: true, people: false };
-  const preferences = require.cache[path.join(root, 'src/utils/controllers/users/fetch_preferences.ts')].exports;
-  const original = preferences.fetchUserPreferenceController;
-  preferences.fetchUserPreferenceController = async id => {
-    await new Promise(resolve => setTimeout(resolve, 400));
-    return original(id);
-  };
+  const slow = require.cache[path.join(root, 'src/utils/controllers/users/fetch_preferences.ts')].exports;
+  const original = slow.fetchUserPreferenceController;
+  slow.fetchUserPreferenceController = () => new Promise(() => {});
   try {
     const snapshot = await readBoardDocument('/project?id=15', JSON.stringify(display), performance.now() + 800);
-    assert.deepEqual(snapshot.display.cardParts, ['priority']);
-    patientLabels = false;
-    const impatient = await readBoardDocument('/project?id=15', JSON.stringify(display), performance.now() + 800);
-    assert.equal(impatient.display.cardParts, undefined);
+    assert.ok(snapshot);
+    assert.equal(snapshot.display.cardParts, undefined);
   } finally {
-    preferences.fetchUserPreferenceController = original;
-  }
-});
-
-test('a slow saved card parts read never costs the server first paint', async () => {
-  for (const patient of [false, true]) {
-    reset();
-    patientLabels = patient;
-    const slow = require.cache[path.join(root, 'src/utils/controllers/users/fetch_preferences.ts')].exports;
-    const original = slow.fetchUserPreferenceController;
-    slow.fetchUserPreferenceController = () => new Promise(() => {});
-    try {
-      const snapshot = await readBoardDocument('/project?id=15', JSON.stringify(display), performance.now() + 800);
-      assert.ok(snapshot);
-      assert.equal(snapshot.display.cardParts, undefined);
-    } finally {
-      slow.fetchUserPreferenceController = original;
-    }
+    slow.fetchUserPreferenceController = original;
   }
 });
 

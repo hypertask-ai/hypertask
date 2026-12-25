@@ -5,7 +5,6 @@ import { randomUUID } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
 import { featureFlagsForUser } from "@/lib/flags";
-import { HTPR_10662_FIRST_PAINT_LABELS_FLAG } from "@/lib/flags/keys";
 import getBoardTasks from "@/utils/controllers/projects/getBoardTasks";
 import { recordHumanBoardActivity } from "@/lib/ai/humanBoardActivity";
 import notificationGetCount from "@/utils/controllers/notifications/getCountWithBoardAccessRequests";
@@ -18,16 +17,14 @@ import { hydrateBoardSections, hydrateBoardWithPayload, type BoardTasksPayload }
 import { pinProjectViewToUrl, projectBoardFirstScreen } from "./boardView";
 
 const SAVED_CARD_PARTS_TIMEOUT_MS = 300;
-const PATIENT_CARD_PARTS_TIMEOUT_MS = 600;
-const BOARD_ASSEMBLY_RESERVE_MS = 100;
 
-async function savedCardParts(userId: number, timeout: number) {
+async function savedCardParts(userId: number) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const read = fetchUserPreferenceController(userId).then(({ status, res }) => status === 500
     ? undefined
     : shownCardParts(resolveCardParts("cardParts" in res ? res.cardParts : undefined, undefined) ?? DEFAULT_CARD_PARTS));
   try {
-    return await Promise.race([read, new Promise<undefined>((resolve) => { timer = setTimeout(() => resolve(undefined), timeout); })]);
+    return await Promise.race([read, new Promise<undefined>((resolve) => { timer = setTimeout(() => resolve(undefined), SAVED_CARD_PARTS_TIMEOUT_MS); })]);
   } finally {
     clearTimeout(timer);
   }
@@ -49,13 +46,10 @@ export async function readBoardDocument(route: string, displayCookie: string | u
   if (!display) return null;
   const projectId = Number(url.searchParams.get("id"));
   if (!Number.isSafeInteger(projectId) || projectId <= 0 || performance.now() > deadline) return null;
-  const cardPartsTimeout = flags[HTPR_10662_FIRST_PAINT_LABELS_FLAG] === true
-    ? Math.min(PATIENT_CARD_PARTS_TIMEOUT_MS, deadline - performance.now() - BOARD_ASSEMBLY_RESERVE_MS)
-    : SAVED_CARD_PARTS_TIMEOUT_MS;
   const [response, counts, cardParts] = await Promise.all([
     getBoardTasks(projectId, user.id, user.id, { parallel: true }),
     notificationGetCount(user.id, principal),
-    display.cardParts ? undefined : savedCardParts(user.id, cardPartsTimeout),
+    display.cardParts ? undefined : savedCardParts(user.id),
   ]);
   if (performance.now() > deadline || response.status !== 200 || !("tasks" in response.json) ||
       counts.status !== 200 || !("all" in counts.json) || !("unseen" in counts.json)) return null;
