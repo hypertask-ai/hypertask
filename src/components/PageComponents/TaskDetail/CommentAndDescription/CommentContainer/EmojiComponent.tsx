@@ -9,9 +9,8 @@ import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { createPortal } from "react-dom";
 import { getFixedOverlayPosition } from "@/lib/emojiPickerPosition";
 
-// eslint-disable-next-line react/display-name
 const EmojiComponent = memo(
-  ({
+  function EmojiComponent({
     commentId,
     initialCount,
     reaction,
@@ -29,7 +28,7 @@ const EmojiComponent = memo(
       commentId?: number
     ) => Promise<void> | any;
     emojiFinder: (unicodeValue: any) => string;
-  }) => {
+  }) {
     const _mbl = useContext(MobileViewContext);
     const tooltipTrigger = useRef<HTMLDivElement>(null);
     const [isHovered, setIsHovered] = useState(false);

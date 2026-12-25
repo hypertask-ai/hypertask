@@ -1,5 +1,3 @@
-/* eslint-disable jsx-a11y/alt-text */
-
 import { settledPreviewFor } from "@/lib/media/heicToJpeg";
 import React, { useState, useEffect, useCallback } from "react";
 import { Modal, ModalBody, Container } from "reactstrap";
@@ -179,6 +177,7 @@ const ImageGallery = (props: IProps) => {
             <div className="d-flex h-full items-center justify-content-center ">
               {selectedFile.type.startsWith("image/") ? (
                 <img
+                  alt={selectedFile.name}
                   loading="lazy"
                   className="image-fluid object-contain carousel-image max-w-[84vw] max-h-[84%]"
                   src={
