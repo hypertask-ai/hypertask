@@ -102,6 +102,6 @@ export async function handleGithubLifecycleWebhook(
       return 0;
     }
   }));
-  updatedPullRequests = updates.reduce((sum, count) => sum + count, 0);
+  updatedPullRequests = updates.reduce<number>((sum, count) => sum + count, 0);
   return { status: 200, body: { success: true, repositoryId, updatedRepositories, updatedPullRequests } };
 }
