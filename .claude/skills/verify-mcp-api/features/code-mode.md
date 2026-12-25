@@ -9,9 +9,22 @@
 An MCP client lists tools on `/mcp`. Both tools appear only when the `htpr-9816-mcp-code-mode` flag is on for the caller.
 
 ## Driving it with ht-verify-api
-`ht-verify-api drive code-mode --base-url <url> --out .evidence/HTPR-N` reports `exposed`. When the tools are listed, it searches `tasks` and executes `return 1 + 1`, which must return `{ "result": 2 }`. It also sends `tools/list` with `X-MCP-Mode: code` and checks it returns exactly those two tools.
+`ht-verify-api drive code-mode --base-url <url> --out .evidence/HTPR-N`
+
+| Check | Evidence fields |
+|---|---|
+| `lean code mode via ?mode=code`, `via X-MCP-Mode` | `tools`, `bytes`, `estimatedTokens`, `limitBytes` 4096 |
+| `code search top-3 hit rate` | `phrases`, `hits`, `hitRate`, `required` 0.95, `misses` |
+| `code search responses under byte cap` | `maxBytes`, `limitBytes` 8192, `oversized`, and `results` per query |
+| `code execute multi-step read` | `result.steps` must be 2: list boards, then list that board's tasks |
+| `code execute sandbox isolation` | `globals`, `reached` (must be empty) |
+| `code execute call cap` | `result.accepted` must be 25, then a refusal |
+| `code execute reports errors` | `leaks`; the script's own error message must come back |
 
 ## Gotchas
+- Searches use the default limit, so the sizes match what an agent pays.
+- The multi-step read needs at least one board the token can see.
+- The cap probe calls a tool that does not exist, so it costs no board reads.
 - If the flag is off, the drive passes with `exposed: false, executed: false`. A ticket that needs Code Mode must treat that as unproven.
 - Execute is not a transaction. Never prove a write through it on a customer board.
 - Recursive Code Mode calls are refused by design.
