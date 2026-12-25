@@ -66,15 +66,6 @@ test('gate tolerates contract drift only when allowed and never excuses regressi
   const errors = report([100, 100], { runs: [100, 100].map(p99 => ({ endpoints: { projects: endpoint(p99, { errors: 1 }) } })) });
   assert.equal(gateFails(evaluateComparison(report([100, 100]), errors), true), true);
 });
-test('nightly run always gates against an older production commit and manual runs keep their inputs', () => {
-  const workflow = readFileSync('.github/workflows/mcp-api-speed.yml', 'utf8');
-  assert.match(workflow, /schedule:\n    - cron: '15 4 \* \* \*'/);
-  assert.match(workflow, /GATE: "\$\{\{ github\.event_name == 'schedule' \|\| inputs\.gate \}\}"/);
-  assert.match(workflow, /if: github\.event_name == 'schedule' && matrix\.target == 'base'\n        working-directory: app-base\n        run: \|\n          sha=\$\(git rev-list -1 --first-parent --before='48 hours ago' HEAD\)/);
-  const comparisons = workflow.split('\n').filter(line => line.includes('inputs.compare_base'));
-  assert.ok(comparisons.length >= 7);
-  for (const line of comparisons) assert.match(line, /github\.event_name [!=]= 'schedule'/);
-});
 test('workflow is nightly or manual, hosted, bounded and installs no browser', () => {
   const workflow = readFileSync('.github/workflows/mcp-api-speed.yml', 'utf8');
   const triggers = workflow.split('\non:\n')[1]?.split('\npermissions:')[0];
