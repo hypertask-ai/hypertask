@@ -474,16 +474,8 @@ export const aiModelOptions: TAiModelOption[] = [
     reasoning: "instant",
     modelKey: "gemini-4-argon",
   },
-  {
-    id: "gemini-4-neon",
-    source: "gateway",
-    title: "Gemini 4 Neon",
-    model: "google/gemini-4-neon",
-    directModel: "gemini-4-neon",
-    desc: "Flagship Gemini 4 reasoning",
-    reasoning: "thinking",
-    modelKey: "gemini-4-neon",
-  },
+  { id: "gemini-4-neon", source: "gateway", title: "Gemini 4 Neon", model: "google/gemini-4-neon",
+    directModel: "gemini-4-neon", desc: "Flagship Gemini 4 reasoning", reasoning: "thinking", modelKey: "gemini-4-neon" },
   {
     id: "gemini-3.1-pro-preview",
     source: "gateway",

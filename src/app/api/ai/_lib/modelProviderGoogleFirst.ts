@@ -12,10 +12,13 @@ import type { RuntimeProvider } from "./modelProviderTypes";
 import { recordReplacedDirectUsage } from "./modelProviderUsage";
 
 function directGoogleParams(params: LanguageModelV4CallOptions): LanguageModelV4CallOptions {
-  const thinking = params.providerOptions?.google?.thinkingConfig as { thinkingLevel?: string } | undefined;
+  const thinking = params.providerOptions?.google?.thinkingConfig as
+    | { thinkingLevel?: string; thinkingBudget?: number }
+    | undefined;
+  const effort = thinking?.thinkingBudget === 0 ? "none" : thinking?.thinkingLevel;
   return {
     ...params,
-    providerOptions: thinking ? { openai: { reasoningEffort: thinking.thinkingLevel ?? "low" } } : {},
+    providerOptions: effort ? { openai: { reasoningEffort: effort } } : {},
   };
 }
 
