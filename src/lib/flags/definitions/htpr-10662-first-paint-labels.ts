@@ -5,7 +5,7 @@ export const HTPR_10662_FIRST_PAINT_LABELS_FLAG = "htpr-10662-first-paint-labels
 export default {
   key: HTPR_10662_FIRST_PAINT_LABELS_FLAG,
   kind: "bugfix",
-  defaultMode: "OWNER_AND_QA",
+  defaultMode: "EVERYONE",
   shippedOn: "2026-12-26",
   description:
     "Lets the first board paint wait a little longer for your saved card labels, so labels no longer arrive late and push cards down.",
