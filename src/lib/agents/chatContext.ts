@@ -1,4 +1,5 @@
-import type { Prisma } from "@prisma/client";
+import type { Agent, Prisma, User } from "@prisma/client";
+import { ok, parseProjectId, parseTaskId, userIdSchema, type ProjectId, type TaskId } from "@/lib/ids";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
 
@@ -34,11 +35,11 @@ type ContextReader = Pick<Prisma.TransactionClient, "project" | "task">;
 
 export async function readableAgentChatContextIds(
   db: ContextReader,
-  recipient: { userId: number; agentId: string | null; teamScope?: AgentTokenTeamScope | null },
+  recipient: { userId: User["id"]; agentId: Agent["id"] | null; teamScope?: AgentTokenTeamScope | null },
   messages: Array<{ id: string; context?: Prisma.JsonValue | null }>,
 ): Promise<Set<string>> {
   const readable = new Set<string>();
-  const targets = new Map<string, { projectId: number; taskId: number | null }>();
+  const targets = new Map<string, { projectId: ProjectId; taskId: TaskId | null }>();
   for (const message of messages) {
     const context = message.context;
     if (!context || typeof context !== "object" || Array.isArray(context)) {
@@ -50,13 +51,13 @@ export async function readableAgentChatContextIds(
       readable.add(message.id);
       continue;
     }
-    targets.set(message.id, {
-      projectId: stored.project_id,
-      taskId: typeof stored.task_id === "number" ? stored.task_id : null,
-    });
+    const projectId = parseProjectId(stored.project_id);
+    const taskId = typeof stored.task_id === "number" ? parseTaskId(stored.task_id) : ok(null);
+    if (!projectId.ok || !taskId.ok) continue;
+    targets.set(message.id, { projectId: projectId.value, taskId: taskId.value });
   }
   if (targets.size === 0) return readable;
-  const access = projectContentAccessWhere(recipient.userId, recipient.agentId, recipient.teamScope);
+  const access = projectContentAccessWhere(userIdSchema.parse(recipient.userId), recipient.agentId, recipient.teamScope);
   const projectIds = [...new Set([...targets.values()].map((target) => target.projectId))];
   const readableProjects = new Set(
     (await db.project.findMany({ where: { id: { in: projectIds }, ...access }, select: { id: true } })).map((project) => project.id),
