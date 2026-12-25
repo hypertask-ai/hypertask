@@ -125,7 +125,7 @@ async function negotiateProtocol(base, t, requested) {
     "io.modelcontextprotocol/clientCapabilities": {},
   };
   const discover = await rpc(base, "server/discover", { _meta }, { headers });
-  t(`protocol ${requested} server/discover`, rpcOk(discover), discover, {
+  t(`protocol ${requested} discovery`, rpcOk(discover), discover, {
     supportedVersions: discover.json?.result?.supportedVersions ?? null,
     rpcError: discover.json?.error?.code ?? null,
   });

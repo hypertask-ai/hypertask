@@ -14,7 +14,7 @@ A client such as Claude, Cursor or Codex adds `https://mcp.hypertask.ai/mcp` (th
 | Check | Evidence fields |
 |---|---|
 | `protocol <version> negotiation` | `requested`, `returned`, `claimed` |
-| `protocol 2026-07-28 server/discover` | `supportedVersions`, `rpcError`; runs only when the version was claimed |
+| `protocol 2026-07-28 discovery` | `supportedVersions`, `rpcError`; runs only when the version was claimed |
 | `tools/list size default`, `meta`, `code` | `route`, `count`, `bytes`, `estimatedTokens` (bytes / 4), and `honored` for `meta` |
 | `tools/list schemas`, `tool annotations` | `badSchemas`, `missing`, `contradictory` |
 | `redacted error: <case>` | `errored`, `leaks` (caller token, canary secret, stack trace, secret pattern) |

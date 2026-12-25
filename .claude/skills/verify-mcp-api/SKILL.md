@@ -73,7 +73,7 @@ own test board, never a customer board. Cleanup runs in a `finally` block, and
 ### A red drive can be the right answer
 
 A claimed protocol is not proof. If `initialize` returns `2026-07-28` but
-`server/discover` answers `Method not found`, `mcp-tools` fails. Report that as a product
+the server's discover method answers `Method not found`, `mcp-tools` fails. Report that as a product
 gap. Never loosen a check to make a drive pass.
 
 ## Evidence

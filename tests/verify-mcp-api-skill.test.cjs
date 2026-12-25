@@ -161,7 +161,7 @@ test("mcp-tools fails when a claimed protocol has no server/discover", async (t)
   const { run } = await startFixture(t, { discover: false });
   const { code, failed } = await run(driveArgs("mcp-tools"));
   assert.equal(code, 1);
-  assert.deepEqual(failed, ["protocol 2026-07-28 server/discover"]);
+  assert.deepEqual(failed, ["protocol 2026-07-28 discovery"]);
 });
 
 test("mcp-tools fails when an error carries a stack trace", async (t) => {
