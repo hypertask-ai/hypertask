@@ -1,3 +1,4 @@
+import { projectIdSchema, taskIdSchema } from '@/lib/ids';
 import { createCommentSaveHandler } from '@/lib/mcp/comments/commentSaveHandler';
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard';
 import { wrapMcpRoute, validateMcpRouteAuth, checkMcpRouteRateLimit } from '@/lib/mcp/routeWrapper';
@@ -19,7 +20,7 @@ export function commentSaveOperation(mode: 'pin' | 'star') {
         },
         select: { id: true, taskId: true, task: { select: { projectId: true } } },
       });
-      return comment ? { commentId: comment.id, taskId: comment.taskId, projectId: comment.task.projectId } : null;
+      return comment ? { commentId, taskId: taskIdSchema.parse(comment.taskId), projectId: projectIdSchema.parse(comment.task.projectId) } : null;
     },
     toggle: async (ctx, target, selectedMode) => {
       const result = await toggleSavedContent({ ...target, userId: ctx.user.id, agentId: ctx.agentId ?? null, type: selectedMode === 'pin' ? 'Public' : 'Private' });

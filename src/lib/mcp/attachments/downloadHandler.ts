@@ -1,3 +1,4 @@
+import { parseTaskId, type TaskId } from '@/lib/ids';
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams';
 import { NextRequest, NextResponse } from 'next/server';
 
@@ -19,8 +20,8 @@ export type AttachmentDownloadDependencies<TContext> = {
   checkRateLimit: (request: NextRequest) => Promise<Response | null>;
   validateAuth: (request: NextRequest) => Promise<TContext | null>;
   authorizeRead: (context: TContext) => Promise<Response | null>;
-  findTask: (context: TContext, taskId: number) => Promise<DownloadTask | null>;
-  findAttachment: (taskId: number, attachmentId: number) => Promise<DownloadAttachment | null>;
+  findTask: (context: TContext, taskId: TaskId) => Promise<DownloadTask | null>;
+  findAttachment: (taskId: TaskId, attachmentId: number) => Promise<DownloadAttachment | null>;
   fetchAttachment: (url: string, signal: AbortSignal) => Promise<DownloadedAttachment>;
   normalizeMime: (value: string) => string;
   isStorageFetchError: (error: unknown) => boolean;
@@ -67,15 +68,16 @@ export function createAttachmentDownloadHandler<TContext>(
     const scopeError = await dependencies.authorizeRead(context);
     if (scopeError) return scopeError;
 
-    const taskId = Number(request.nextUrl.searchParams.get('task_id'));
+    const parsedTaskId = parseTaskId(Number(request.nextUrl.searchParams.get('task_id')));
     const attachmentId = Number(request.nextUrl.searchParams.get('attachment_id'));
-    if (!Number.isSafeInteger(taskId) || taskId <= 0 || !Number.isSafeInteger(attachmentId) || attachmentId <= 0) {
+    if (!parsedTaskId.ok || !Number.isSafeInteger(attachmentId) || attachmentId <= 0) {
       return NextResponse.json(
         { success: false, error: 'task_id and attachment_id must be positive integers.' },
         { status: 400 }
       );
     }
 
+    const taskId = parsedTaskId.value;
     const outOfRange = findIdParamOutOfRange({ task_id: taskId, attachment_id: attachmentId });
     if (outOfRange) {
       return NextResponse.json(
@@ -85,14 +87,15 @@ export function createAttachmentDownloadHandler<TContext>(
     }
 
     const task = await dependencies.findTask(context, taskId);
-    if (!task) {
+    const authorizedTaskId = parseTaskId(task?.id);
+    if (!authorizedTaskId.ok) {
       return NextResponse.json(
         { success: false, error: 'Task not found or access denied' },
         { status: 404 }
       );
     }
 
-    const attachment = await dependencies.findAttachment(task.id, attachmentId);
+    const attachment = await dependencies.findAttachment(authorizedTaskId.value, attachmentId);
     if (!attachment) {
       return NextResponse.json(
         { success: false, error: 'Attachment not found or access denied' },
