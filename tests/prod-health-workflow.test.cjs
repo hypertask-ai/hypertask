@@ -103,6 +103,13 @@ case "$url" in
       fi
     fi
     ;;
+  https://api.github.com/repos/*/actions/workflows/vercel-prebuilt-deploy.yml/runs*)
+    body=\$(printf '{"workflow_runs":[{"status":"%s"}]}' "\${HC_PREBUILT_STATUS:-completed}")
+    ;;
+  https://api.github.com/repos/*/statuses/*)
+    status="201"
+    body='{"state":"success"}'
+    ;;
   https://api.vercel.com/v10/projects/*/promote/*)
     printf '%s' "\$url" > "\$RUNNER_TEMP/promoted"
     body='{"ok":true}'
@@ -367,6 +374,45 @@ test("a commit with no deployment exits clean as an ignored build", async () => 
   assert.doesNotMatch(result.stdout, /Production healthy/);
   assert.equal(promoted, null);
 });
+
+const NO_DEPLOYMENT_YET = {
+  HC_DEPLOYMENTS_JSON: '{"deployments":[{"uid":"deploy-other","state":"READY","meta":{"githubCommitSha":"other"}}]}',
+  HC_DEPLOYMENTS_JSON_AFTER: '{"deployments":[{"uid":"deploy-prebuilt","state":"READY","meta":{"githubCommitSha":"__SHA__"}}]}',
+  HC_DEPLOYMENTS_AFTER_READS: "25",
+  GITHUB_TOKEN: "stub-github-token",
+  GITHUB_REPOSITORY: "test/repo",
+  GITHUB_RUN_ID: "1",
+};
+
+test("an active prebuilt deploy keeps the wait open until READY and publishes the gate", async () => {
+  const { result, promoted, outputs } = await runHealthCheck("ok ok healthy", {
+    ...NO_DEPLOYMENT_YET,
+    HC_PREBUILT_STATUS: "in_progress",
+  });
+
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /\[12\] prebuilt deploy still running/);
+  assert.match(result.stdout, /\[25\] deployment state: READY/);
+  assert.match(result.stdout, /Production healthy/);
+  assert.match(result.stdout, /Published prod-health-gate success/);
+  assert.match(outputs, /live=true/);
+  assert.equal(promoted, null);
+});
+
+for (const [name, extraEnv] of [
+  ["a completed prebuilt run", { HC_PREBUILT_STATUS: "completed" }],
+  ["no GitHub token", { HC_PREBUILT_STATUS: "in_progress", GITHUB_TOKEN: "" }],
+]) {
+  test(`${name} ends the wait at attempt 12 without a gate status`, async () => {
+    const { result } = await runHealthCheck("ok ok healthy", { ...NO_DEPLOYMENT_YET, ...extraEnv });
+
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.match(result.stdout, /\[12\] deployment state: NOTFOUND/);
+    assert.doesNotMatch(result.stdout, /\[13\] deployment state/);
+    assert.match(result.stdout, /No production deployment for/);
+    assert.doesNotMatch(result.stdout, /prod-health-gate/);
+  });
+}
 
 for (const [name, extraEnv] of [
   ["a non-JSON deployment response", { HC_DEPLOYMENTS_JSON: "<html>unavailable</html>" }],
