@@ -7,7 +7,7 @@ import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, us
 import { rememberLoadedModule } from "@/lib/boardStartup/loadedModule";
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { getActiveSubtaskSettingFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
-import { estimatedTaskCardHeight, fittedTaskCardHeight } from "@/lib/boardStartup/taskCardHeight";
+import { estimatedTaskCardHeight, firstPaintCardCount, fittedTaskCardHeight } from "@/lib/boardStartup/taskCardHeight";
 import { useCardParts } from "@/hooks/General/useCardParts";
 import { EMPTY_CARD_PARTS } from "@/lib/kanban/cardParts";
 const taskModule = rememberLoadedModule(() => import("../KanbanTaskComponents/task"));
@@ -41,6 +41,7 @@ import {
 import { CommandMode } from "@/models/enums";
 import { getManageColumnRows } from "@/components/Modals/commands/manageColumnTaskCounts";
 import ProgressiveTaskPlaceholder from "../KanbanTaskComponents/ProgressiveTaskPlaceholder";
+import TaskCardPreview from "../KanbanTaskComponents/TaskCardPreview";
 import useHypertasksNavigate from "@/hooks/MultiPages/Route/useHypertasksNavigate";
 import {
   boardCardsCanDraw,
@@ -163,6 +164,9 @@ export const Section = ({
     isMobile: isMbl,
     collapseEmptyRow: true,
   };
+  const firstPaintCards = progressiveRendering
+    ? firstPaintCardCount(section.items ?? [], index, cardLayout)
+    : 0;
   const shouldWarmInitialTasks = shouldWarmInitialBoardTasks({
     isMobile: isMbl,
     progressiveRendering,
@@ -524,6 +528,11 @@ export const Section = ({
                   taskModuleFailed,
                   shouldRenderTask,
                 });
+                const blockingUser =
+                  task.waitingOnUser ??
+                  (task.waitingOnUserId != null
+                    ? membersById.get(task.waitingOnUserId)
+                    : undefined);
                 return (
                   <Draggable
                     shouldRespectForcePress={false}
@@ -539,6 +548,17 @@ export const Section = ({
                           minHeight={
                             fittedTaskCardHeight(task, cardLayout)
                           }
+                        />
+                      ) : renderMode === "placeholder" && !taskModuleFailed && i < firstPaintCards ? (
+                        <TaskCardPreview
+                          task={task}
+                          project={currentProject}
+                          currentSetting={cardLayout.subtaskSetting}
+                          blockingUser={blockingUser}
+                          provided={provided}
+                          snapshot={snapshot}
+                          onReveal={revealTask}
+                          onOpen={openTask}
                         />
                       ) : renderMode === "placeholder" ? (
                         <ProgressiveTaskPlaceholder
@@ -564,15 +584,10 @@ export const Section = ({
                           sectionId={section.sectionId!}
                           index={i}
                           project={currentProject}
-                          currentSetting={currentSetting}
+                          currentSetting={cardLayout.subtaskSetting}
                           dragProvided={provided}
                           dragSnapshot={snapshot}
-                          blockingUser={
-                            task.waitingOnUser ??
-                            (task.waitingOnUserId != null
-                              ? membersById.get(task.waitingOnUserId)
-                              : undefined)
-                          }
+                          blockingUser={blockingUser}
                         />
                       )
                     }

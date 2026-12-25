@@ -88,6 +88,11 @@ function card(provided) {
     toggleDueDate: noop, toggleDelete: noop, markTaskAsDone: noop, archiveNotificationCallback: noop, handleStarTask: noop,
     eHandler: noop, onParentTaskClick: noop, onSubtaskClick: noop });
 }
+const CardPreview = load(path.join(root, 'src/components/PageComponents/Kanban/KanbanTaskComponents/TaskCardPreview.tsx')).default;
+function cardPreview(provided, handlers = {}) {
+  return React.createElement(CardPreview, { task, project, provided, currentSetting: 'None',
+    snapshot: { isDragging: false, isDropAnimating: false }, onReveal: noop, onOpen: noop, ...handlers });
+}
 function board() {
   return React.createElement(DragDropContext, { onDragEnd: noop }, React.createElement(Droppable, { droppableId: '0' }, provided =>
     React.createElement('section', { ...provided.droppableProps, ref: provided.innerRef },
@@ -303,3 +308,14 @@ test('integration retains the old import/readiness path, offscreen policy and gl
 });
 
 }
+
+test('the first painted board card is the finished card, on desktop and phone', () => {
+  const provided = { innerRef: noop, draggableProps: { style: {} }, dragHandleProps: {} };
+  for (const phone of [false, true]) {
+    const finished = renderToString(wrap(card(provided), snapshot, phone));
+    const firstPaint = renderToString(wrap(cardPreview(provided), snapshot, phone));
+    assert.match(firstPaint, / data-progressive-task-id="6934"/);
+    assert.equal(firstPaint.replace(' data-progressive-task-id="6934"', ''), finished);
+    assert.match(firstPaint, /Same real card/);
+  }
+});
