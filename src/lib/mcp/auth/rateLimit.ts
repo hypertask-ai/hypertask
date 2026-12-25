@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isFeatureEnabled } from '@/lib/flags';
 import {
   HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG,
 } from '@/lib/flags/keys';
@@ -184,8 +185,7 @@ export async function checkMcpRateLimit(
 
   let key: string | undefined
   try {
-    if (callerKey) {
-      const { isFeatureEnabled } = await import('@/lib/flags')
+    if (callerKey && typeof isFeatureEnabled === 'function') {
       if (!(await isFeatureEnabled(HTPR_10657_MCP_ABUSE_LIMITS_FLAG, authenticatedUserId(await resolveAuthContext(resolveAuth))))) return null
     }
     const callerHash = createHash('sha256').update(callerKey ?? token).digest('hex')
