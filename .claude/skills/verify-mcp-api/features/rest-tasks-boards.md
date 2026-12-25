@@ -10,9 +10,10 @@
 An agent sends `Authorization: Bearer <agent token>` to `https://app.hypertask.ai/api/mcp/...`, or uses the `hypertask` CLI, which calls the same routes.
 
 ## Driving it with ht-verify-api
-`ht-verify-api drive rest-tasks-boards --base-url <url> --out .evidence/HTPR-N` proves a 200 with arrays, a 401 without a token, and a 400 on `sort_order=invalid`.
+`ht-verify-api drive rest-tasks-boards --base-url <url> --out .evidence/HTPR-N` proves a 200 with arrays, a 401 without a token, a 400 on `sort_order=invalid`, the `total` and `auth_db` phases of `Server-Timing`, and no repeated ids across two pages.
 
 ## Gotchas
-- Routes wrapped by `wrapMcpRoute` send `Server-Timing`. The check runs only on responses that carry the header.
+- `Server-Timing` is sent only for JWT agent tokens. Opaque `htk_`, `htmk_` and `httk_` tokens show `skipped`.
+- Pagination sorts by `id`, because `updatedAt` moves while people work. `exercised: false` means it is unproven.
 - An agent token sees only the boards that agent was added to. An empty `projects` array still passes, but the ticket should say it was empty.
 - Rate limits return 429. Wait and rerun, and never loop.
