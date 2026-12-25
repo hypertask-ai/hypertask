@@ -42,12 +42,7 @@
       "owner": "@valentinyeo",
       "expires": "2027-06-03"
     },
-    "src/app/api/mcp/agents/runs/[id]/activities/[activityId]/select/route.ts": {
-      "rule": "api-boundary-schema/require-parsed-json",
-      "owner": "@valentinyeo",
-      "expires": "2027-06-03"
-    },
-    "src/app/api/mcp/agents/runs/[id]/activities/route.ts": {
+    "src/app/api/cli/token-exchange/route.ts": {
       "rule": "api-boundary-schema/require-parsed-json",
       "owner": "@valentinyeo",
       "expires": "2027-06-03"
@@ -93,11 +88,6 @@
       "expires": "2027-06-03"
     },
     "src/app/api/mcp/tasks/escalate/route.ts": {
-      "rule": "api-boundary-schema/require-parsed-json",
-      "owner": "@valentinyeo",
-      "expires": "2027-06-03"
-    },
-    "src/app/api/mcp/tasks/evidence/route.ts": {
       "rule": "api-boundary-schema/require-parsed-json",
       "owner": "@valentinyeo",
       "expires": "2027-06-03"
