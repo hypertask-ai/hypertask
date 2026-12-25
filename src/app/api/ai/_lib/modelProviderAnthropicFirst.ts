@@ -2,8 +2,10 @@ import { wrapLanguageModel, type LanguageModelMiddleware } from "ai";
 import {
   classifySafeProviderError,
   createFundingAnthropicLanguageModel,
+  isPaidVercelGatewayFallbackAllowed,
   isPlatformAnthropicCredential,
   PLATFORM_ANTHROPIC_USAGE_PROVIDER,
+  recordAnthropicCreditExhausted,
   reportAiFundingIncident,
   resolveHypertaskAnthropicCredential,
   toDirectAnthropicModelId,
@@ -12,6 +14,9 @@ import { failedFinishReason, wrapAnthropicStreamWithFallback } from "./modelProv
 import type { RuntimeProvider } from "./modelProviderTypes";
 import { recordReplacedDirectUsage } from "./modelProviderUsage";
 
+const DIRECT_ANTHROPIC_UNAVAILABLE_MESSAGE =
+  "Direct Anthropic AI credit is unavailable and paid Vercel Gateway fallback is disabled";
+
 export function createHypertaskGatewayAnthropicFirstMiddleware(
   modelSlug: string,
   gatewayApiKey: string,
@@ -19,12 +24,14 @@ export function createHypertaskGatewayAnthropicFirstMiddleware(
   runtimeProvider: RuntimeProvider,
 ): LanguageModelMiddleware {
   const directModelId = toDirectAnthropicModelId(modelSlug);
-  const reportDirectError = (error: unknown) => {
+  const reportDirectError = async (error: unknown) => {
+    const errorClass = classifySafeProviderError(error);
+    if (errorClass === "credit_exhausted") await recordAnthropicCreditExhausted();
     void reportAiFundingIncident({
       cause: "anthropic_error",
       provider: "anthropic",
       fundingSource,
-      errorClass: classifySafeProviderError(error),
+      errorClass,
     });
   };
   const tryDirect = async () => {
@@ -44,32 +51,38 @@ export function createHypertaskGatewayAnthropicFirstMiddleware(
   return {
     specificationVersion: "v4",
     wrapGenerate: async ({ doGenerate, params }) => {
+      const allowPaidGateway = isPaidVercelGatewayFallbackAllowed();
       const direct = await tryDirect();
       if (!direct) {
+        if (!allowPaidGateway) throw new Error(DIRECT_ANTHROPIC_UNAVAILABLE_MESSAGE);
         runtimeProvider.provider = "gateway";
         return doGenerate();
       }
       runtimeProvider.provider = PLATFORM_ANTHROPIC_USAGE_PROVIDER;
       runtimeProvider.modelId = undefined;
+      let result: Awaited<ReturnType<typeof direct.doGenerate>>;
       try {
-        const result = await direct.doGenerate(params);
-        const failure = failedFinishReason(result);
-        if (!failure) return result;
-        reportDirectError(failure);
-        if (params.abortSignal?.aborted) return result;
-        await recordReplacedDirectUsage(directModelId, result.usage, runtimeProvider.usageContext);
-        runtimeProvider.provider = "gateway";
-        return doGenerate();
+        result = await direct.doGenerate(params);
       } catch (error) {
         if (params.abortSignal?.aborted) throw error;
+        await reportDirectError(error);
+        if (!allowPaidGateway) throw new Error(DIRECT_ANTHROPIC_UNAVAILABLE_MESSAGE);
         runtimeProvider.provider = "gateway";
-        reportDirectError(error);
         return doGenerate();
       }
+      const failure = failedFinishReason(result);
+      if (!failure) return result;
+      await reportDirectError(failure);
+      if (params.abortSignal?.aborted) return result;
+      await recordReplacedDirectUsage(directModelId, result.usage, runtimeProvider.usageContext);
+      if (!allowPaidGateway) throw new Error(DIRECT_ANTHROPIC_UNAVAILABLE_MESSAGE);
+      runtimeProvider.provider = "gateway";
+      return doGenerate();
     },
     wrapStream: async ({ doStream, params }) => {
       const direct = await tryDirect();
       if (!direct) {
+        if (!isPaidVercelGatewayFallbackAllowed()) throw new Error(DIRECT_ANTHROPIC_UNAVAILABLE_MESSAGE);
         runtimeProvider.provider = "gateway";
         return doStream();
       }
@@ -78,6 +91,7 @@ export function createHypertaskGatewayAnthropicFirstMiddleware(
       return wrapAnthropicStreamWithFallback(
         () => direct.doStream(params),
         () => {
+          if (!isPaidVercelGatewayFallbackAllowed()) throw new Error(DIRECT_ANTHROPIC_UNAVAILABLE_MESSAGE);
           runtimeProvider.provider = "gateway";
           return doStream();
         },

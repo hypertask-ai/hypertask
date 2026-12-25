@@ -29,6 +29,7 @@ const ENV_KEYS = [
   "AI_GATEWAY_API_KEY",
   "ANTHROPIC_API_KEY",
   "ANTHROPIC_MONTHLY_CREDIT_USD",
+  "HYPERTASK_ALLOW_PAID_VERCEL_GATEWAY_FALLBACK",
   "ERROR_BOARD_PROJECT_ID",
 ];
 
@@ -72,6 +73,7 @@ function createHarness({
   anthropicApiKey = PLATFORM_ANTHROPIC_KEY,
   anthropicSpentUsd = 0,
   anthropicLimitUsd = 200,
+  allowPaidGatewayFallback = false,
   byokRows = {},
   agentRows = {},
   beforePrice = async () => {},
@@ -91,6 +93,8 @@ function createHarness({
   process.env.ANTHROPIC_MONTHLY_CREDIT_USD = String(anthropicLimitUsd);
   if (anthropicApiKey) process.env.ANTHROPIC_API_KEY = anthropicApiKey;
   else delete process.env.ANTHROPIC_API_KEY;
+  if (allowPaidGatewayFallback) process.env.HYPERTASK_ALLOW_PAID_VERCEL_GATEWAY_FALLBACK = "true";
+  else delete process.env.HYPERTASK_ALLOW_PAID_VERCEL_GATEWAY_FALLBACK;
 
   const providerCalls = [];
   const reportedErrors = [];
@@ -466,46 +470,145 @@ test("a specific model picked by the user is respected even when Auto prefers Cl
   }
 });
 
-test("when monthly Anthropic credit is used up, Hypertask-paid calls fall back to gateway, succeed, and file exactly one urgent report per cause per day", async (t) => {
-  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-11-25T10:00:00Z") });
-  const h = createHarness({
-    plan: "Pro",
-    byokRows: { managed_gateway: MANAGED_KEY },
-    anthropicSpentUsd: 200,
-    anthropicLimitUsd: 200,
-  });
-  try {
-    const pick = auto.pickAutoModelOption({ feature: "taskWriter", settings: {}, plan: "Pro" });
+test("local Anthropic spend above the $200 estimate never locks out direct Anthropic (HTPR-10560)", async () => {
+  for (const spent of [200.54, 500]) {
+    const h = createHarness({
+      plan: "Pro",
+      byokRows: { managed_gateway: MANAGED_KEY },
+      anthropicSpentUsd: spent,
+      anthropicLimitUsd: 200,
+    });
+    try {
+      const credit = await h.aiFunding.getAnthropicMonthlyCreditState();
+      assert.equal(credit.available, true, `$${spent}: local spend estimate must not mark Anthropic unavailable`);
+      assert.equal(credit.fallbackReason, null);
+      assert.equal(credit.spentUsd, spent);
+      assert.equal(credit.limitUsd, 200);
+      assert.equal(credit.remainingUsd, 0);
 
-    for (let i = 0; i < 3; i += 1) {
+      const pick = auto.pickAutoModelOption({ feature: "taskWriter", settings: {}, plan: "Pro" });
       const cred = await h.byokKeys.getByokOrTeamGatewayApiKeyForModelOption(pick, [], {
         trustedTeamId: "team-1",
         userId: 985,
       });
-      assert.equal(cred, MANAGED_KEY);
+      assert.equal(h.aiFunding.isPlatformAnthropicCredential(cred), true);
+      assert.equal(cred.apiKey, PLATFORM_ANTHROPIC_KEY);
       const model = h.modelProvider.resolveAiModel(pick.source, pick.model, cred, pick);
       const result = await model.doGenerate({ prompt: [] });
-      assert.match(result.content[0].text, /^ok:gateway:/);
+      await h.flush();
+
+      assert.equal(h.providerCalls.length, 1);
+      assert.equal(h.providerCalls[0].provider, "anthropic");
+      assert.equal(h.providerCalls[0].apiKey, PLATFORM_ANTHROPIC_KEY);
+      assert.match(result.content[0].text, /^ok:anthropic:/);
+      assert.equal(h.usageRows[0].provider, "platform:anthropic");
+      assert.equal(h.reportedErrors.length, 0);
+    } finally {
+      h.restore();
     }
-    await h.flush();
+  }
+});
 
-    assert.equal(h.providerCalls.length, 3);
-    assert.ok(h.providerCalls.every((call) => call.provider === "gateway"));
-    assert.equal(h.reportedErrors.length, 1, "exactly one report per cause per day");
-    assert.equal(h.reportedErrors[0].urgent, true);
-    assert.equal(h.reportedErrors[0].dedupeSeconds, 86400);
-    assert.equal(h.reportedErrors[0].extra.cause, "anthropic_credit_exhausted");
-    assert.equal(h.reportedErrors[0].extra.anthropicSpentUsd, 200);
-    assert.match(h.reportedErrors[0].message, /\$200\.00/);
-
-    t.mock.timers.setTime(new Date("2026-11-26T01:00:00Z").getTime());
-    const nextDayCred = await h.byokKeys.getByokOrTeamGatewayApiKeyForModelOption(pick, [], {
+test("real Anthropic credit exhaustion starts a short cooldown and never calls paid Vercel Gateway by default", async () => {
+  const h = createHarness({
+    plan: "Pro",
+    byokRows: { managed_gateway: MANAGED_KEY },
+    anthropicSpentUsd: 30.34,
+    anthropicError: Object.assign(new Error("credit balance is too low"), { statusCode: 402 }),
+  });
+  try {
+    const pick = auto.pickAutoModelOption({ feature: "taskWriter", settings: {}, plan: "Pro" });
+    const cred = await h.byokKeys.getByokOrTeamGatewayApiKeyForModelOption(pick, [], {
       trustedTeamId: "team-1",
       userId: 985,
     });
-    assert.equal(nextDayCred, MANAGED_KEY);
+    assert.equal(h.aiFunding.isPlatformAnthropicCredential(cred), true);
+    assert.equal(cred.fallbackGatewayApiKey, undefined);
+    const model = h.modelProvider.resolveAiModel(pick.source, pick.model, cred, pick);
+    await assert.rejects(model.doGenerate({ prompt: [] }), /credit_exhausted/);
     await h.flush();
-    assert.equal(h.reportedErrors.length, 2, "next UTC day produces one fresh report");
+
+    assert.deepEqual(h.providerCalls.map((call) => call.provider), ["anthropic"]);
+    assert.equal(h.usageRows.length, 1);
+    assert.equal(h.usageRows[0].provider, "platform:anthropic");
+    assert.equal(h.usageRows[0].outcome, "failed");
+    assert.ok(h.reportedErrors.some((report) => report.urgent && report.extra?.cause === "anthropic_error"));
+
+    const credit = await h.aiFunding.getAnthropicMonthlyCreditState();
+    assert.equal(credit.available, false);
+    assert.equal(credit.fallbackReason, "anthropic_credit_exhausted");
+    assert.equal(credit.spentUsd, 30.34);
+    assert.equal(credit.configured, true);
+    assert.equal(credit.limitUsd, 200);
+    assert.equal(credit.remainingUsd, 169.66);
+
+    const afterCooldown = new Date(Date.now() + h.aiFunding.ANTHROPIC_CREDIT_EXHAUSTED_COOLDOWN_SECONDS * 1000 + 1000);
+    const expired = await h.aiFunding.getAnthropicMonthlyCreditState(afterCooldown);
+    assert.equal(expired.available, true);
+    assert.equal(expired.fallbackReason, null);
+
+    const cooldownCred = await h.byokKeys.getByokOrTeamGatewayApiKeyForModelOption(pick, [], {
+      trustedTeamId: "team-1",
+      userId: 985,
+    });
+    assert.equal(cooldownCred, undefined, "paid gateway credential must be withheld while cooldown is active");
+    await h.flush();
+    assert.ok(h.reportedErrors.some((report) => report.urgent && report.extra?.cause === "anthropic_credit_exhausted"));
+
+    h.modelProvider.registerManagedGatewayKey(MANAGED_KEY);
+    const gatewayModel = h.modelProvider.resolveAiModel("claude", "claude-haiku-5-5", MANAGED_KEY);
+    await assert.rejects(
+      gatewayModel.doGenerate({ prompt: [] }),
+      /Direct Anthropic AI credit is unavailable and paid Vercel Gateway fallback is disabled/,
+    );
+    await h.flush();
+    assert.deepEqual(h.providerCalls.map((call) => call.provider), ["anthropic"]);
+    assert.equal(h.providerCalls.filter((call) => call.provider === "gateway").length, 0);
+  } finally {
+    h.restore();
+  }
+});
+
+test("real Anthropic credit exhaustion falls back to gateway only when explicitly allowed", async () => {
+  const h = createHarness({
+    plan: "Pro",
+    byokRows: { managed_gateway: MANAGED_KEY },
+    anthropicSpentUsd: 30.34,
+    allowPaidGatewayFallback: true,
+    anthropicError: Object.assign(new Error("credit balance is too low"), { statusCode: 402 }),
+  });
+  try {
+    const pick = auto.pickAutoModelOption({ feature: "taskWriter", settings: {}, plan: "Pro" });
+    const cred = await h.byokKeys.getByokOrTeamGatewayApiKeyForModelOption(pick, [], {
+      trustedTeamId: "team-1",
+      userId: 985,
+    });
+    assert.equal(h.aiFunding.isPlatformAnthropicCredential(cred), true);
+    assert.equal(cred.fallbackGatewayApiKey, MANAGED_KEY);
+    const model = h.modelProvider.resolveAiModel(pick.source, pick.model, cred, pick);
+    const result = await model.doGenerate({ prompt: [] });
+    await h.flush();
+
+    assert.deepEqual(h.providerCalls.map((call) => call.provider), ["anthropic", "gateway"]);
+    assert.match(result.content[0].text, /^ok:gateway:/);
+    assert.deepEqual(h.usageRows.map((row) => [row.provider, row.outcome]), [["gateway", "ok"]]);
+    const credit = await h.aiFunding.getAnthropicMonthlyCreditState();
+    assert.equal(credit.available, false);
+    assert.equal(credit.fallbackReason, "anthropic_credit_exhausted");
+
+    const nextCred = await h.byokKeys.getByokOrTeamGatewayApiKeyForModelOption(pick, [], {
+      trustedTeamId: "team-1",
+      userId: 985,
+    });
+    assert.equal(nextCred, MANAGED_KEY);
+    await h.flush();
+    assert.ok(h.reportedErrors.some((report) => report.urgent && report.extra?.cause === "anthropic_credit_exhausted"));
+    const nextModel = h.modelProvider.resolveAiModel(pick.source, pick.model, nextCred, pick);
+    const nextResult = await nextModel.doGenerate({ prompt: [] });
+    await h.flush();
+    assert.match(nextResult.content[0].text, /^ok:gateway:/);
+    assert.equal(h.providerCalls.filter((call) => call.provider === "anthropic").length, 1);
+    assert.equal(h.providerCalls.filter((call) => call.provider === "gateway").length, 2);
   } finally {
     h.restore();
   }
@@ -516,6 +619,7 @@ test("direct Anthropic runtime error falls back automatically to Vercel Gateway,
     plan: "Pro",
     byokRows: { managed_gateway: MANAGED_KEY },
     anthropicSpentUsd: 12.5,
+    allowPaidGatewayFallback: true,
     anthropicError: Object.assign(new Error("Anthropic 529 overloaded"), { statusCode: 529 }),
   });
   try {
@@ -574,7 +678,7 @@ test("the team allowance caps direct Anthropic calls, runs before the call, and 
 
     assert.match(result.content[0].text, /^ok:anthropic:/);
     assert.equal(h.allowanceCalls.length, 1, "one reservation must cover the direct Anthropic call");
-    assert.equal(h.allowanceCalls[0].gatewayApiKey, MANAGED_KEY);
+    assert.equal(h.allowanceCalls[0].gatewayApiKey, undefined, "paid gateway key is withheld unless fallback is explicitly allowed");
     assert.equal(h.allowanceCalls[0].fundingSource, "managed");
     assert.equal(h.fundingOrder[0], "allowance", "the cap must run before the direct Anthropic call");
     assert.equal(h.providerCalls.filter((call) => call.provider === "gateway").length, 0);
@@ -588,6 +692,7 @@ test("a Hypertask-paid Claude credential tags the gateway fallback with the owni
     plan: "Pro",
     byokRows: { managed_gateway: MANAGED_KEY },
     anthropicSpentUsd: 10,
+    allowPaidGatewayFallback: true,
     anthropicError: Object.assign(new Error("Anthropic 529 overloaded"), { statusCode: 529 }),
   });
   try {
@@ -625,6 +730,7 @@ test("direct Anthropic stream error after initial metadata chunk falls back seam
     plan: "Pro",
     byokRows: { managed_gateway: MANAGED_KEY },
     anthropicSpentUsd: 5,
+    allowPaidGatewayFallback: true,
     anthropicStreamChunks: [
       { type: "stream-start", warnings: [] },
       { type: "response-metadata", id: "msg_1" },
@@ -666,6 +772,7 @@ test("a failed finish chunk before any content falls back to the gateway and rep
     plan: "Pro",
     byokRows: { managed_gateway: MANAGED_KEY },
     anthropicSpentUsd: 4,
+    allowPaidGatewayFallback: true,
     anthropicStreamChunks: [
       { type: "stream-start", warnings: [] },
       { type: "finish", finishReason: { unified: "error" } },
@@ -700,6 +807,7 @@ test("a non-streaming generation that finishes with an error falls back to the g
     plan: "Pro",
     byokRows: { managed_gateway: MANAGED_KEY },
     anthropicSpentUsd: 6,
+    allowPaidGatewayFallback: true,
     anthropicFinish: "error",
   });
   try {
@@ -733,6 +841,7 @@ for (const route of ["platform-credential", "managed-gateway"]) {
       const error = Object.assign(new Error("overloaded"), { statusCode: 529 });
       const h = createHarness({
         anthropicSpentUsd: 8,
+        allowPaidGatewayFallback: true,
         anthropicStreamChunks: [
           { type: "stream-start", warnings: [] },
           { type: "text-start", id: "direct-text" },
@@ -832,6 +941,7 @@ for (const route of ["platform-credential", "managed-gateway"]) {
       const started = new Promise((resolve) => { pricingStarted = resolve; });
       const h = createHarness({
         anthropicSpentUsd: 6,
+        allowPaidGatewayFallback: true,
         anthropicFinish: "error",
         anthropicStreamChunks: [{
           type: "finish", finishReason: { unified: "error" },
@@ -904,7 +1014,7 @@ for (const route of ["platform-credential", "managed-gateway"]) {
 
 for (const mode of ["generate", "stream"]) {
   test(`a resolved gateway ${mode} error finish files an urgent incident without charging Anthropic`, async () => {
-    const h = createHarness({ anthropicSpentUsd: 200, gatewayFinish: "error" });
+    const h = createHarness({ anthropicSpentUsd: 200, anthropicApiKey: "", allowPaidGatewayFallback: true, gatewayFinish: "error" });
     try {
       h.modelProvider.registerManagedGatewayKey(MANAGED_KEY);
       const model = h.modelProvider.resolveAiModel("claude", "claude-sonnet-5-5", MANAGED_KEY);
@@ -994,6 +1104,8 @@ for (const provider of ["anthropic", "gateway"]) {
       ];
       const h = createHarness({
         anthropicSpentUsd: provider === "gateway" ? 200 : 0,
+        anthropicApiKey: provider === "gateway" ? "" : PLATFORM_ANTHROPIC_KEY,
+        allowPaidGatewayFallback: provider === "gateway",
         ...(provider === "anthropic"
           ? mode === "generate" || mode === "stream-start" ? { anthropicError: error } : { anthropicStreamChunks: chunks }
           : mode === "generate" || mode === "stream-start" ? { gatewayError: error } : { gatewayStreamChunks: chunks }),
@@ -1112,9 +1224,8 @@ test("generation failure reports exclude credential-derived model metadata and p
   }
 });
 
-test("funded batches stay off the gateway while the monthly Anthropic credit can serve them", async () => {
-  const available = createHarness({ anthropicSpentUsd: 10 });
-  const exhausted = createHarness({ anthropicSpentUsd: 200 });
+test("funded batches stay off the gateway while direct Anthropic can serve or paid fallback is disabled", async () => {
+  const available = createHarness({ anthropicSpentUsd: 10, allowPaidGatewayFallback: true });
   try {
     assert.equal(
       await available.aiFunding.fundedBatchAllowed({ gatewayApiKey: MANAGED_KEY, fundingSource: "managed", teamId: "team-1", userId: 985 }),
@@ -1126,23 +1237,40 @@ test("funded batches stay off the gateway while the monthly Anthropic credit can
       true,
       "a customer key batch is unchanged",
     );
-    assert.equal(
-      await exhausted.aiFunding.fundedBatchAllowed({ gatewayApiKey: MANAGED_KEY, fundingSource: "managed", teamId: "team-1", userId: 985 }),
-      true,
-      "batching resumes on the gateway once the credit is spent",
-    );
-    assert.match(
-      read("src/lib/ai/labelClassifier.ts"),
-      /fundedBatchAllowed\(\{ gatewayApiKey: gatewayKey/,
-    );
-    assert.match(
-      read("src/lib/slack/threadSummaryBatch.ts"),
-      /fundedBatchAllowed\(\{ gatewayApiKey, fundingSource/,
-    );
   } finally {
     available.restore();
+  }
+
+  const exhausted = createHarness({ anthropicSpentUsd: 200 });
+  try {
+    assert.equal(
+      await exhausted.aiFunding.fundedBatchAllowed({ gatewayApiKey: MANAGED_KEY, fundingSource: "managed", teamId: "team-1", userId: 985 }),
+      false,
+      "local spend above the estimate never enables paid gateway batches by default",
+    );
+  } finally {
     exhausted.restore();
   }
+
+  const gatewayOnly = createHarness({ anthropicSpentUsd: 200, anthropicApiKey: "", allowPaidGatewayFallback: true });
+  try {
+    assert.equal(
+      await gatewayOnly.aiFunding.fundedBatchAllowed({ gatewayApiKey: MANAGED_KEY, fundingSource: "managed", teamId: "team-1", userId: 985 }),
+      true,
+      "paid gateway batches only run when explicitly allowed and direct Anthropic is unavailable",
+    );
+  } finally {
+    gatewayOnly.restore();
+  }
+
+  assert.match(
+    read("src/lib/ai/labelClassifier.ts"),
+    /fundedBatchAllowed\(\{ gatewayApiKey: gatewayKey/,
+  );
+  assert.match(
+    read("src/lib/slack/threadSummaryBatch.ts"),
+    /fundedBatchAllowed\(\{ gatewayApiKey, fundingSource/,
+  );
 });
 
 test("Auto keeps a paid team's own key route in play instead of forcing Claude", () => {
@@ -1164,6 +1292,7 @@ test("missing ANTHROPIC_API_KEY falls back to gateway, succeeds, and reports onc
   const missing = createHarness({
     plan: "Free",
     anthropicApiKey: "",
+    allowPaidGatewayFallback: true,
     byokRows: {},
   });
   try {
@@ -1190,6 +1319,7 @@ test("missing ANTHROPIC_API_KEY falls back to gateway, succeeds, and reports onc
   const gatewayDown = createHarness({
     plan: "Pro",
     anthropicApiKey: "",
+    allowPaidGatewayFallback: true,
     byokRows: { managed_gateway: MANAGED_KEY },
     gatewayError: Object.assign(new Error("Gateway credit balance depleted"), { statusCode: 402 }),
   });

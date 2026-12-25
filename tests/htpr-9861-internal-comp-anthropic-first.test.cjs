@@ -104,16 +104,34 @@ test("internal comped team Haiku shortcut in Task Writer and Chat skips leftover
   assert.deepEqual(await off.defaultByok(), { provider: "claude", credential: CLAUDE_KEY });
 });
 
-for (const [name, setup] of [["no platform Anthropic key", { anthropicKey: null }], ["the monthly credit used up", { credit: "0" }]]) {
-  test(`internal comped team with ${name} keeps paying with its saved keys`, async (t) => {
-    const h = harness(t, { teamId: INTERNAL_TEAM, flagOn: true, byokRows: { deepseek: DEEPSEEK_KEY, claude: CLAUDE_KEY }, ...setup });
-    const funding = await h.autoFunding();
-    assert.equal(funding.payer, "customer");
-    assert.ok(funding.byokProviderFlags.some((flag) => flag.provider === "deepseek" && flag.enabled));
-    assert.deepEqual(await h.defaultByok(), { provider: "claude", credential: CLAUDE_KEY });
-    assert.equal(await h.claudeKey(), CLAUDE_KEY);
-  });
-}
+test("internal comped team with no platform Anthropic key keeps paying with its saved keys", async (t) => {
+  const h = harness(t, { teamId: INTERNAL_TEAM, flagOn: true, byokRows: { deepseek: DEEPSEEK_KEY, claude: CLAUDE_KEY }, anthropicKey: null });
+  const funding = await h.autoFunding();
+  assert.equal(funding.payer, "customer");
+  assert.ok(funding.byokProviderFlags.some((flag) => flag.provider === "deepseek" && flag.enabled));
+  assert.deepEqual(await h.defaultByok(), { provider: "claude", credential: CLAUDE_KEY });
+  assert.equal(await h.claudeKey(), CLAUDE_KEY);
+});
+
+test("internal comped team with a zero local credit estimate still uses gifted platform Anthropic", async (t) => {
+  const h = harness(t, { teamId: INTERNAL_TEAM, flagOn: true, byokRows: { deepseek: DEEPSEEK_KEY, claude: CLAUDE_KEY }, credit: "0" });
+  const funding = await h.autoFunding();
+  assert.equal(funding.payer, "hypertask");
+  const decision = await h.decision();
+  assert.equal(decision.route, "hypertask-anthropic");
+  assert.equal(decision.credential.apiKey, PLATFORM_ANTHROPIC_KEY);
+  assert.equal((await h.haikuKey()).apiKey, PLATFORM_ANTHROPIC_KEY);
+});
+
+test("internal comped team returns to saved keys only after real Anthropic credit exhaustion", async (t) => {
+  const h = harness(t, { teamId: INTERNAL_TEAM, flagOn: true, byokRows: { deepseek: DEEPSEEK_KEY, claude: CLAUDE_KEY } });
+  await h.aiFunding.recordAnthropicCreditExhausted();
+  const funding = await h.autoFunding();
+  assert.equal(funding.payer, "customer");
+  assert.ok(funding.byokProviderFlags.some((flag) => flag.provider === "deepseek" && flag.enabled));
+  assert.deepEqual(await h.defaultByok(), { provider: "claude", credential: CLAUDE_KEY });
+  assert.equal(await h.claudeKey(), CLAUDE_KEY);
+});
 
 test("internal comped team with the flag off keeps leftover keys first", async (t) => {
   const h = harness(t, { teamId: INTERNAL_TEAM, flagOn: false, byokRows: { deepseek: DEEPSEEK_KEY, claude: CLAUDE_KEY } });

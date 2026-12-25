@@ -5,6 +5,7 @@ import type { TByokProviderKey } from "@/lib/aiProviders";
 export const PLATFORM_ANTHROPIC_ENV_VAR = "ANTHROPIC_API_KEY";
 export const PLATFORM_ANTHROPIC_CREDIT_ENV_VAR = "ANTHROPIC_MONTHLY_CREDIT_USD";
 export const DEFAULT_ANTHROPIC_MONTHLY_CREDIT_USD = 200;
+export const PLATFORM_ALLOW_PAID_VERCEL_GATEWAY_FALLBACK_ENV_VAR = "HYPERTASK_ALLOW_PAID_VERCEL_GATEWAY_FALLBACK";
 
 export type PlatformAnthropicCredential = {
   kind: "platform-anthropic";
@@ -54,6 +55,12 @@ export function hypertaskGatewayFundingSourceForPlan(
 
 export function platformAnthropicApiKey(): string | undefined {
   return process.env[PLATFORM_ANTHROPIC_ENV_VAR]?.trim() || undefined;
+}
+
+export function isPaidVercelGatewayFallbackAllowed(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return env[PLATFORM_ALLOW_PAID_VERCEL_GATEWAY_FALLBACK_ENV_VAR]?.trim().toLowerCase() === "true";
 }
 
 export function anthropicMonthlyCreditLimitUsd(): number {
