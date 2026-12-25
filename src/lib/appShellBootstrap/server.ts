@@ -1,5 +1,3 @@
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/keys";
 import getAllMinimal from "@/utils/controllers/projects/getAllMinimal";
 import getAllTeamsSidebarOptimized from "@/utils/controllers/teams/getAllSidebarOptimized";
 import getUserById from "@/utils/controllers/users/getById";
@@ -61,7 +59,7 @@ export const getAppShellBootstrap = async (
       const result = await getAllMinimal(accountId, "ExtraMinimal");
       return result.status === 200 ? result.json : undefined;
     }),
-    resolveSlice(async () => getHyperUser(await isFeatureEnabled(HTPR_9921_DEDUPE_API_STORMS_FLAG, accountId))),
+    resolveSlice(async () => getHyperUser(true)),
     resolveSlice(() => getUserAnnouncements(accountId)),
     resolveSlice(async () => {
       const result = await getAllTeamsSidebarOptimized(accountId);

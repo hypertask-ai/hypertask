@@ -155,7 +155,7 @@ test("bugfix flags are due after 7 days while money and data-deletion stay at 14
   dueFlags = [
     { key: "htpr-7742-agent-chat-all", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
     { key: "htpr-9861-internal-comp-anthropic-first", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
-    { key: "htpr-9921-dedupe-api-storms", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
+    { key: "htpr-9000-square-corners", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
     { key: "htpr-7766-chat-shortcuts", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
     { key: "yper4-651-self-follow-quiet", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
   ];
@@ -165,12 +165,12 @@ test("bugfix flags are due after 7 days while money and data-deletion stay at 14
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
     filed: 2,
-    keys: ["htpr-9921-dedupe-api-storms", "yper4-651-self-follow-quiet"],
+    keys: ["htpr-9000-square-corners", "yper4-651-self-follow-quiet"],
     failed: [],
     deferred: 0,
   });
   assert.deepEqual(filed.map(({ title }) => title), [
-    "Remove the safety switch for HTPR-9921",
+    "Remove the safety switch for HTPR-9000",
     "Remove the safety switch for YPER4-651",
   ]);
   assert.ok(filed.every((ticket) => ticket.description.includes("more than 7 days")));
@@ -183,7 +183,7 @@ test("money and data-deletion flags file after 14 days and a 6 day bugfix does n
   dueFlags = [
     { key: "htpr-7742-agent-chat-all", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: fifteenDaysAgo },
     { key: "htpr-9861-internal-comp-anthropic-first", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: fifteenDaysAgo },
-    { key: "htpr-9921-dedupe-api-storms", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(6) },
+    { key: "htpr-9000-square-corners", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(6) },
     { key: "htpr-7766-chat-shortcuts", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: fifteenDaysAgo },
   ];
   const response = await GET(new NextRequest("https://app.hypertask.ai/api/cron/feature-flag-removals", {
@@ -196,12 +196,12 @@ test("money and data-deletion flags file after 14 days and a 6 day bugfix does n
     "htpr-9861-internal-comp-anthropic-first",
   ]);
   assert.ok(filed.every((ticket) => ticket.description.includes("more than 14 days")));
-  assert.equal(filed.some((ticket) => ticket.title.includes("htpr-9921-dedupe-api-storms")), false);
+  assert.equal(filed.some((ticket) => ticket.title.includes("htpr-9000-square-corners")), false);
 });
 
 test("a recorded removal ticket is not filed again", async () => {
   dueFlags = [{
-    key: "htpr-9921-dedupe-api-storms",
+    key: "htpr-9000-square-corners",
     mode: "EVERYONE",
     keep: false,
     removalTaskId: 99,
