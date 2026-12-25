@@ -42,8 +42,10 @@ export function useTaskDetailModalActions(getContext: () => TaskDetailContext) {
 
   const setDueDateCallback = (date: Date | undefined) => {
     if (!currentTask) return;
-    // @ts-expect-error Spreading a nullable task produces optional required ITask fields.
-    setCurrentTask((old) => ({ ...old, dueDate: date }));
+    setCurrentTask((old) => {
+      if (!old) return old;
+      return { ...old, dueDate: date };
+    });
   };
 
   const toggleDueDate = (refresh?: boolean) =>
@@ -69,8 +71,10 @@ export function useTaskDetailModalActions(getContext: () => TaskDetailContext) {
         });
       if (currentUser?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, currentTask.id, { status: taskDetailConfig.taskStatus.deleted });
       console.log("🚀 ~ deleteTask ~ response:", response);
-      // @ts-expect-error Spreading a nullable task produces optional required ITask fields.
-      setCurrentTask((old) => ({ ...old, status: taskDetailConfig.taskStatus.deleted }));
+      setCurrentTask((old) => {
+        if (!old) return old;
+        return { ...old, status: taskDetailConfig.taskStatus.deleted };
+      });
       await queryClient.refetchQueries({ queryKey: [taskDetailConfig.queryKeys.projectsAll] });
       navigate("Replace", `/project?id=${currentTask.projectId}`);
     } catch (error: any) {
@@ -122,8 +126,8 @@ export function useTaskDetailModalActions(getContext: () => TaskDetailContext) {
   const removeRelationHandler = async (relationId: number) => {
     const response = await removeRelation(relationId);
     if (response) {
-      // @ts-expect-error Spreading a nullable task produces optional required ITask fields.
       setCurrentTask((prev) => {
+        if (!prev) return prev;
         return {
           ...prev,
           relatedFromTasks: prev?.relatedFromTasks?.filter(

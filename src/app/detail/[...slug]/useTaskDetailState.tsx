@@ -10,8 +10,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useGetPriorityForTask } from "@/hooks/MultiPages/useGetPriorityForTask";
 import { useGetEstimateForTask } from "@/hooks/MultiPages/useGetEstimateForTask";
 import { useGetAllTaskLabels } from "@/hooks/MultiPages/useGetAllTaskLabels";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/keys";
 import { useUndoContext } from "@/hooks/General/useUndo";
 import UpdateKanban from "@/hooks/MultiPages/useUpdateTaskInBoards";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
@@ -184,16 +182,14 @@ export function useTaskDetailState({
     _parsedTask.id,
     _parsedTask?.estimate
   );
-  const dedupe = useFlag(HTPR_9921_DEDUPE_API_STORMS_FLAG);
   const { data: sharedLink } = useGetTaskShareLinks(
     _parsedTask.id,
     _parsedTask.projectId,
     currentUser?.id!,
     undefined,
-    nonEssentialReady && !dedupe
+    false
   );
   const resolveShareId = async (sharedId: string) => {
-    if (!dedupe) return sharedId;
     try {
       const link = await queryClient.fetchQuery({
         ...taskShareLinkQuery(_parsedTask.id, _parsedTask.projectId, currentUser?.id!),

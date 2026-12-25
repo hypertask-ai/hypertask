@@ -38,6 +38,7 @@ export const EXEMPTIONS = {
   "scripts/brain-tag-eval.cjs": { max: 6, reason: "manual tag-quality eval run by hand against an operator key, with no CI or agent path", owner: "@valentinyeo", expires: "2027-06-30" },
   "scripts/brain-tag-grok-eval.cjs": { max: 3, reason: "manual tag-quality eval run by hand against an operator key, with no CI or agent path", owner: "@valentinyeo", expires: "2027-06-30" },
   "scripts/jev-inbox-eval.cjs": { max: 3, reason: "manual inbox-triage eval run by hand against the approved capped OpenRouter key, with no CI path", owner: "@valentinyeo", expires: "2027-06-30" },
+  "scripts/model-auto-update.mjs": { max: 1, reason: "free public model-list discovery requested on HTPR-10627; sends no key and makes no inference call" },
   "scripts/model-diff": { max: 5, reason: "free provider model-list discovery for the daily catalog audit" },
   "scripts/pstack-verifier-eval.mjs": { max: 1, reason: "verifier evaluation harness that reads the approved capped OpenRouter key by hand" },
   "scripts/pstack-verifier-job.sh": { max: 1, reason: "runs the approved cross-model verifier with the capped OpenRouter key" },

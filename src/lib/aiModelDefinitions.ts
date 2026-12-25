@@ -24,6 +24,14 @@ export const aiModelDefinitions: TAiModelDefinition[] = [
     premium: true,
   },
   {
+    key: "gpt-6.3-astra",
+    modelClass: "gpt-astra",
+    label: "Astra 6.3",
+    provider: "openai",
+    priceTier: 3,
+    premium: true,
+  },
+  {
     key: "claude-opus-5-6",
     modelClass: "claude-opus",
     label: "Opus 5.6",

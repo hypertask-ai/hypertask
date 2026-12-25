@@ -21,11 +21,15 @@ function createTaskDetailCommandActions(getContext: () => TaskDetailContext, blo
     else if (mode === taskDetailConfig.commandModes.acceptTask)
       return moveTaskToNextColumn(payload);
     else if (mode === taskDetailConfig.commandModes.dueDate)
-      // @ts-expect-error Spreading a nullable task produces optional required ITask fields.
-      setCurrentTask((old) => ({ ...old, dueDate: payload }));
+      setCurrentTask((old) => {
+        if (!old) return old;
+        return { ...old, dueDate: payload };
+      });
     else if (mode === taskDetailConfig.commandModes.assignees)
-      // @ts-expect-error Spreading a nullable task produces optional required ITask fields.
-      setCurrentTask((old) => ({ ...old, assignees: payload }));
+      setCurrentTask((old) => {
+        if (!old) return old;
+        return { ...old, assignees: payload };
+      });
     else if (mode === "WaitingOn")
       setCurrentTask((old) => {
         if (!old) return old;

@@ -1,13 +1,10 @@
 import "server-only";
 import { featureFlagsForUser, RETIRED_FEATURE_FLAG_KEYS } from "@/lib/flags";
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
-import { HTPR_8710_RESTORE_THEMES_FLAG, themeFlagKeys } from "@/lib/themeFlags";
 import type { FirstScreenFlags } from "./contract";
 
 const layoutFlagKeys = {
   graphite2Enabled: HTPR_8054_GRAPHITE_2_FLAG,
-  restore: HTPR_8710_RESTORE_THEMES_FLAG,
-  ...themeFlagKeys,
 };
 
 export async function resolveLayoutFlags(
@@ -21,7 +18,6 @@ export async function resolveLayoutFlags(
   const values = seed?.flags.values ?? await featureFlagsForUser(accountId);
   const enabled = (key: string) => !RETIRED_FEATURE_FLAG_KEYS.has(key) && values[key] === true;
   const sidebarFirstPaint = userId !== null;
-  const restore = enabled(layoutFlagKeys.restore);
 
   return {
     phoneZoom: isMobile,
@@ -34,12 +30,12 @@ export async function resolveLayoutFlags(
     roundedEnabled: false,
     graphite2Enabled: enabled(layoutFlagKeys.graphite2Enabled),
     visibility: {
-      restore, loaded: true,
-      system: restore && enabled(themeFlagKeys.system),
-      porcelain: restore && enabled(themeFlagKeys.porcelain),
-      graphite: restore && enabled(themeFlagKeys.graphite),
-      amoled: restore && enabled(themeFlagKeys.amoled),
-      dia: restore && enabled(themeFlagKeys.dia),
+      restore: true, loaded: true,
+      system: true,
+      porcelain: true,
+      graphite: true,
+      amoled: true,
+      dia: true,
     },
     flagReaderSubscribe: true,
     firstVisitFlagSeedFlag: userId !== null,

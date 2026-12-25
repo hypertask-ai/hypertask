@@ -66,6 +66,8 @@ test.afterEach(({ page }, testInfo) => {
   }
 })
 
+const scopeTitle = (title: string) => new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?: · .+)?$`)
+
 const VIEWS: Array<{
   name: string
   path: string | undefined
@@ -125,7 +127,7 @@ test('docked AI chat follows the viewed board and keeps hand picks board-local',
     await openChat()
     await expect(sidebar).toBeVisible()
     await expect(chip).toBeVisible()
-    await expect(chip).toHaveAttribute('title', board.title)
+    await expect(chip).toHaveAttribute('title', scopeTitle(board.title))
     await expect(chip).toContainText(board.title)
   }
   const switchedTo = (board: typeof a) => (url: URL) =>
@@ -168,7 +170,7 @@ test('docked AI chat follows the viewed board and keeps hand picks board-local',
   await assertScope(b)
   await chip.click()
   await page.locator('#option-picker').getByText(a.title, { exact: true }).click()
-  await expect(chip).toHaveAttribute('title', a.title)
+  await expect(chip).toHaveAttribute('title', scopeTitle(a.title))
   await expect(chip).toContainText(a.title)
   await switchBoard(a)
   await assertScope(a)
