@@ -2,6 +2,7 @@ import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
 import { NextRequest } from 'next/server';
 import { validateMcpAuth, checkMcpRateLimit } from '@/lib/mcp/auth';
 import { requireRole } from '@/lib/mcp/agents/scopes';
+import { projectIdSchema, taskIdSchema, userIdSchema } from '@/lib/ids';
 import prisma from '@/lib/prisma';
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes';
 import { findTaskByIdentifier } from '@/lib/mcp/tasks/resolveTask';
@@ -123,7 +124,7 @@ export const POST = wrapMcpRoute(createCommentReactionHandler({
   checkRateLimit: checkMcpRateLimit,
   validateAuth: validateMcpAuth,
   authorizeWrite: async (ctx) => ctx.agentId ? requireRole(ctx, 'write') : null,
-  actorUserId: (ctx) => ctx.user.id,
+  actorUserId: (ctx) => userIdSchema.parse(ctx.user.id),
   findTarget: async (ctx, commentId) => {
     const comment = await prisma.comment.findUnique({
       where: { id: commentId, task: { project: getProjectWhere(ctx.user.id, ctx.agentId, ctx.teamScope) } },
@@ -143,9 +144,9 @@ export const POST = wrapMcpRoute(createCommentReactionHandler({
     );
     if (!task) return null;
     return {
-      commentId: comment.id,
-      taskId: comment.taskId,
-      projectId: comment.task.projectId,
+      commentId,
+      taskId: taskIdSchema.parse(comment.taskId),
+      projectId: projectIdSchema.parse(comment.task.projectId),
       creatorId: comment.creatorId,
       text: comment.text,
       taskUniqueIndex: comment.task.uniqueIndex,
