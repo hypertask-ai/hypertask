@@ -1,3 +1,6 @@
+import type { Agent } from "@prisma/client";
+import type { AgentId } from "@/lib/ids";
+
 function activityFromAgent(activityBody: unknown): Record<string, unknown> | null {
   if (activityBody === null || typeof activityBody !== "object") return null;
   const data = (activityBody as Record<string, unknown>).data;
@@ -7,9 +10,13 @@ function activityFromAgent(activityBody: unknown): Record<string, unknown> | nul
   return fromAgent as Record<string, unknown>;
 }
 
-export function activityAgentId(activityBody: unknown): string | null {
+function isAgentId(id: unknown): id is AgentId {
+  return typeof id === "string" && id.length > 0;
+}
+
+export function activityAgentId(activityBody: unknown): AgentId | null {
   const id = activityFromAgent(activityBody)?.id;
-  return typeof id === "string" && id.length > 0 ? id : null;
+  return isAgentId(id) ? id : null;
 }
 
 export function activityAgentDisplayName(activityBody: unknown): string | null {
@@ -26,9 +33,4 @@ export const actingAgentSelect = {
   photoURL: true,
 } as const;
 
-export type ActingAgent = {
-  id: string;
-  userId: number;
-  displayName: string;
-  photoURL: string | null;
-};
+export type ActingAgent = Pick<Agent, keyof typeof actingAgentSelect>;
