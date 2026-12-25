@@ -264,3 +264,101 @@ test("on and off folds of the same flag disagree", async () => {
   const off = await foldOff("src/components/Panel.tsx", OFF_PANEL, "HTPR_9000_DEAD_FLAG", "htpr-9000-dead");
   assert.notEqual(on, off);
 });
+
+const SPREAD_QUERY = `import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9003_DEDUPE_FLAG, HTPR_9004_BATCH_FLAG } from "@/lib/flags/keys";
+export const useHyper = (initialData?: unknown) => {
+  const dedupe = useFlag(HTPR_9003_DEDUPE_FLAG);
+  const batch = useFlag(HTPR_9004_BATCH_FLAG);
+  return useQuery({
+    queryKey: ["hyper-ai"],
+    ...(batch
+      ? { ...(initialData ? { initialData } : {}), staleTime: Infinity, retry: false }
+      : {
+          initialData: initialData ?? [],
+          ...(dedupe ? { initialData, staleTime: 60 * 60 * 1000 } : {}),
+        }),
+  });
+};
+`;
+
+test("on fold flattens an object spread and drops the earlier duplicate key", async () => {
+  const deduped = await fold("src/hooks/useHyper.ts", SPREAD_QUERY, "HTPR_9003_DEDUPE_FLAG", "htpr-9003-dedupe");
+  missing(deduped, ["HTPR_9003_DEDUPE_FLAG", "dedupe", "initialData ?? []"]);
+  present(deduped, ["      : {\n          initialData, staleTime: 60 * 60 * 1000,\n        }),\n"]);
+  const batched = await fold("src/hooks/useHyper.ts", deduped, "HTPR_9004_BATCH_FLAG", "htpr-9004-batch");
+  missing(batched, ["useFlag", "batch", "60 * 60"]);
+  present(batched, ['    queryKey: ["hyper-ai"],\n    ...(initialData ? { initialData } : {}), staleTime: Infinity, retry: false,\n  });']);
+});
+
+for (const [name, literal, expected] of [
+  ["a logical spread", "{ x, ...(on && { a }) }", "{ x, a }"],
+  ["a key set again after the spread", "{ ...(on ? { a: 1, b: 2 } : {}), a: 3 }", "{ b: 2, a: 3 }"],
+  ["an empty kept spread", "{ x, ...(on ? {} : { a }) }", "{ x }"],
+  ["two folded spreads sharing a key", "{ ...(on ? { a: 1 } : {}), x, ...(on ? { a: 2 } : {}) }", "{ x, a: 2 }"],
+  ["a duplicate whose value has side effects", "{ a: load(), ...(on ? { a: 1 } : {}) }", "{ a: load(), ...({ a: 1 }) }"],
+  ["an unrelated conditional spread", "{ a: 1, ...(x ? { a: 2 } : {}), b: on ? 1 : 2 }", "{ a: 1, ...(x ? { a: 2 } : {}), b: 1 }"],
+]) {
+  test(`on fold of ${name} keeps the same object`, async () => {
+    const source = `import { useFlag } from "@/hooks/useFlag";\nimport { HTPR_9005_SPREAD_FLAG } from "@/lib/flags/keys";\nexport function build(x, a) {\n  const on = useFlag(HTPR_9005_SPREAD_FLAG);\n  return ${literal};\n}\n`;
+    assert.equal(await fold("src/hooks/build.ts", source, "HTPR_9005_SPREAD_FLAG", "htpr-9005-spread"), `export function build(x, a) {\n  return ${expected};\n}\n`);
+  });
+}
+
+const inline = async (source, helper) => {
+  codemod ??= await import(pathToFileURL(path.join(root, ".github/scripts/fold-flag-on.mjs")).href);
+  return codemod.inlineFlagHelper("src/lib/reader.ts", source, "src/lib/themeFlags.ts", helper, (specifier) => specifier === "@/lib/themeFlags", typescript);
+};
+const THEME_HELPER = 'import { SYSTEM_FLAG } from "@/lib/flags/definitions/htpr-2-system";\nexport const themeFlagKeys = { system: SYSTEM_FLAG } as const;\n';
+
+test("a flag-only helper inlines to its flag symbols and any other use is refused", async () => {
+  const reader = (body) => `import { themeFlagKeys } from "@/lib/themeFlags";\n${body}\n`;
+  assert.equal(await inline(reader("export const read = () => useFlag(themeFlagKeys.system);"), THEME_HELPER),
+    'import { SYSTEM_FLAG } from "@/lib/themeFlags";\nexport const read = () => useFlag(SYSTEM_FLAG);\n');
+  for (const body of ["export const all = Object.values(themeFlagKeys);", "export const one = themeFlagKeys[name];", "export const gone = themeFlagKeys.missing;"]) {
+    assert.equal(await inline(reader(body), THEME_HELPER), null, body);
+  }
+  const source = reader("export const read = () => useFlag(themeFlagKeys.system);");
+  assert.equal(await inline(source, `${THEME_HELPER}export function track() { return send(); }\n`), source);
+});
+
+const REAL_THEME_HELPER = `import { HTPR_8710_RESTORE_THEMES_FLAG } from "@/lib/flags/definitions/htpr-8710-restore-themes";
+import { HTPR_8710_THEME_SYSTEM_FLAG } from "@/lib/flags/definitions/htpr-8710-theme-system";
+import { HTPR_8710_THEME_DIA_FLAG } from "@/lib/flags/definitions/htpr-8710-theme-dia";
+export const themeFlagKeys = { system: HTPR_8710_THEME_SYSTEM_FLAG, dia: HTPR_8710_THEME_DIA_FLAG } as const;
+export { HTPR_8710_RESTORE_THEMES_FLAG };
+`;
+const THEME_IMPORT = 'import { HTPR_8710_RESTORE_THEMES_FLAG, themeFlagKeys } from "@/lib/themeFlags";';
+const REAL_THEME_READERS = {
+  "src/hooks/useThemeVisibility.ts": `import { useMemo } from "react";\nimport { useFlag, useFlagLoaded } from "@/hooks/useFlag";\n${THEME_IMPORT}
+export function useThemeVisibility() {
+  const restore = useFlag(HTPR_8710_RESTORE_THEMES_FLAG);
+  const restoreLoaded = useFlagLoaded(HTPR_8710_RESTORE_THEMES_FLAG);
+  const system = useFlag(themeFlagKeys.system);
+  const dia = useFlag(themeFlagKeys.dia);
+  const systemLoaded = useFlagLoaded(themeFlagKeys.system);
+  const diaLoaded = useFlagLoaded(themeFlagKeys.dia);
+  const loaded = restoreLoaded && (!restore || (systemLoaded && diaLoaded));
+  return useMemo(() => ({ restore, loaded, system, dia }), [restore, loaded, system, dia]);
+}
+`,
+  "src/lib/themeVisibilityServer.ts": `import { isFeatureEnabled } from "@/lib/flags";\n${THEME_IMPORT}
+export async function readThemeVisibility(userId: number) {
+  const restore = await isFeatureEnabled(HTPR_8710_RESTORE_THEMES_FLAG, userId);
+  const [system, dia] = restore
+    ? await Promise.all([isFeatureEnabled(themeFlagKeys.system, userId), isFeatureEnabled(themeFlagKeys.dia, userId)])
+    : [false, false];
+  return { restore, loaded: true, system, dia };
+}
+`,
+};
+
+for (const [file, source] of Object.entries(REAL_THEME_READERS)) {
+  test(`${file} folds its theme flags through the shared helper`, async () => {
+    let current = await inline(source, REAL_THEME_HELPER);
+    for (const key of ["htpr-8710-restore-themes", "htpr-8710-theme-system", "htpr-8710-theme-dia"]) {
+      current = await fold(file, current, `${key.replaceAll("-", "_").toUpperCase()}_FLAG`, key);
+    }
+    missing(current, ["HTPR_8710", "themeFlagKeys", "@/lib/themeFlags", "useFlag", "isFeatureEnabled", "false"]);
+  });
+}
