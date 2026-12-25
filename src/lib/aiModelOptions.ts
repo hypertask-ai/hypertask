@@ -31,6 +31,7 @@ export type TAiModelKey =
   | "gemini-3.5-flash-lite"
   | "gemini-3.8-flash"
   | "gemini-4-argon"
+  | "gemini-4-neon"
   | "gemini-3.1-pro-preview"
   | "grok-4.7"
   | "claude-haiku-5-5"
@@ -67,6 +68,7 @@ export type TAiModelOptionId =
   | "gemini-3.5-flash-lite"
   | "gemini-3.8-flash"
   | "gemini-4-argon"
+  | "gemini-4-neon"
   | "gemini-3.1-pro-preview"
   | "grok-4.7"
   | "claude-haiku-5-5"
@@ -471,6 +473,16 @@ export const aiModelOptions: TAiModelOption[] = [
     desc: "Newest Gemini",
     reasoning: "instant",
     modelKey: "gemini-4-argon",
+  },
+  {
+    id: "gemini-4-neon",
+    source: "gateway",
+    title: "Gemini 4 Neon",
+    model: "google/gemini-4-neon",
+    directModel: "gemini-4-neon",
+    desc: "Flagship Gemini 4 reasoning",
+    reasoning: "thinking",
+    modelKey: "gemini-4-neon",
   },
   {
     id: "gemini-3.1-pro-preview",

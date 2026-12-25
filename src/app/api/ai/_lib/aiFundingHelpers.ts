@@ -29,7 +29,9 @@ export type GatewayFailureReason =
   | "gateway_refusal"
   | "gateway_error";
 
-export type AiFundingIncidentCause = AnthropicFallbackReason | GatewayFailureReason | "token_pass_unavailable" | "paid_gateway_disabled";
+export type GoogleFallbackReason = "google_credit_exhausted" | "google_error";
+
+export type AiFundingIncidentCause = AnthropicFallbackReason | GoogleFallbackReason | GatewayFailureReason | "token_pass_unavailable" | "paid_gateway_disabled";
 
 export function isPlatformAnthropicCredential(
   credential: unknown,
@@ -108,6 +110,10 @@ export function incidentTitle(cause: AiFundingIncidentCause): string {
       return "[URGENT] AI fell back to Vercel Gateway: ANTHROPIC_API_KEY is missing";
     case "anthropic_error":
       return "[URGENT] AI fell back to Vercel Gateway: direct Anthropic call failed";
+    case "google_credit_exhausted":
+      return "[URGENT] Direct Google Gemini credit used up";
+    case "google_error":
+      return "[URGENT] Direct Google Gemini call failed";
     case "token_pass_unavailable":
       return "[URGENT] Auto fell back to paid Vercel Gateway: Token Pass unavailable";
     case "gateway_credit_exhausted":
