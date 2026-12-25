@@ -27,7 +27,6 @@ import {
   type AiProviderOptions,
   type AiGatewayFeature,
 } from "@/app/api/ai/_lib/modelProvider";
-import { CLAUDE_MODELS, DEFAULT_CLAUDE_MODEL, DEFAULT_MODEL, DEFAULT_PROVIDER, OPENAI_MODELS } from "@/lib/ai/tools/constants";
 import { tokenPassModelsForSettings } from "@/app/api/ai/_lib/tokenPassOrder";
 import { resolveAutoFundingContext, resolveAiFallbackCredential, getAiDefaultModelContext, getByokOrTeamGatewayApiKeyForProvider, getByokOrTeamGatewayApiKeyForModelOption, getTeamGatewayApiKey, getTeamGatewayFunding, isOurGatewayKey, type ByokProviderFlag } from "@/app/api/ai/_lib/byokKeys";
 import { sharedAiAllowanceErrorMessage } from "@/app/api/ai/_lib/sharedAllowance";
@@ -63,6 +62,34 @@ async function nativeSearchForSelection(provider: string, apiKey: unknown, teamI
   }
   return (provider === "claude" || provider === "openai") && !(on && !(Boolean(key) && !ours));
 }
+
+const DEFAULT_PROVIDER: ProviderId = "openai";
+const DEFAULT_MODEL = "gpt-6-luna";
+const DEFAULT_CLAUDE_MODEL = "claude-sonnet-5.6";
+const CLAUDE_MODELS = new Set([
+  "claude-sonnet-5.6",
+  "claude-sonnet-5-6",
+  "claude-sonnet-5.5",
+  "claude-sonnet-5-5",
+  "claude-sonnet-5",
+  "claude-opus-5.6",
+  "claude-opus-5-6",
+  "claude-opus-5.5",
+  "claude-opus-5-5",
+  "claude-opus-5",
+  "claude-haiku-5.5",
+  "claude-haiku-5-5",
+]);
+const OPENAI_MODELS = new Set([
+  "gpt-6-luna",
+  "gpt-5.6-luna",
+  "gpt-6.1-terra",
+  "gpt-5.6-terra",
+  "gpt-6.2-sol",
+  "gpt-6.1-sol",
+  "gpt-6-sol",
+  "gpt-5.6-sol",
+]);
 
 const CLAUDE_TEMPERATURE_UNSUPPORTED_PREFIXES = [
   "claude-opus",

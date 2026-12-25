@@ -144,7 +144,7 @@ test("Haiku 4.5 leaves the picker once Claude 5.5 mode is on", () => {
   assert.equal(visible.some((option) => option.modelKey === "claude-haiku-4.5"), false);
   assert.equal(visible.some((option) => option.modelKey === "claude-haiku-5-5"), true);
   const claude = visible.filter((option) => option.modelKey.startsWith("claude-"));
-  assert.ok(claude.every((option) => /5-5$/.test(option.modelKey)));
+  assert.ok(claude.every((option) => /5-[56]$/.test(option.modelKey)));
 });
 
 test("a failed Claude 5.5 model retries on the same model, never an older version or Luna", () => {
