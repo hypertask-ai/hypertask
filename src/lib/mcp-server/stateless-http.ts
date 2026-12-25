@@ -109,6 +109,11 @@ export async function mcpUnauthorizedResponse(request: Request): Promise<Respons
   )
 }
 
+export function mcpRateLimitedResponse(retryAfter: string): Response {
+  const body = jsonRpcError(null, -32029, `Rate limit exceeded. Retry in ${retryAfter} seconds.`)
+  return Response.json(body, { status: 429, headers: { ...CORS_HEADERS, 'Retry-After': retryAfter } })
+}
+
 function protocolVersionFrom(request: Request, requested?: unknown): string {
   return negotiateProtocolVersion(
     typeof requested === 'string' ? requested : request.headers.get('mcp-protocol-version')
