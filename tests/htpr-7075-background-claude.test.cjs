@@ -52,7 +52,7 @@ test("an explicit non-Claude team pick for a system feature is still honoured", 
   const settings = { featureModels: { summaries: "deepseek/deepseek-v4.1-flash" }, providers: { deepseek: true } };
   assert.deepEqual(
     ladder.resolveSystemModel("summaries", settings, true, on),
-    { provider: "deepseek", model: "deepseek/deepseek-v4.1-flash-1017" },
+    { provider: "deepseek", model: "deepseek/deepseek-v4.1-flash-1214" },
   );
 });
 
@@ -84,13 +84,13 @@ test("saved picks of older Claude versions read as the 5.5 model of the same cla
   const cases = [
     ["claude-haiku-4.5", "claude-haiku-5-5"],
     ["claude-haiku-4-5", "claude-haiku-5-5"],
-    ["claude-sonnet-5-instant", "claude-sonnet-5-5-instant"],
-    ["claude-sonnet-5-thinking", "claude-sonnet-5-5-thinking"],
-    ["claude-sonnet-4-5-thinking", "claude-sonnet-5-5-thinking"],
-    ["claude-sonnet-4.5", "claude-sonnet-5-5-instant"],
-    ["claude-opus-5-instant", "claude-opus-5-5-instant"],
-    ["claude-opus-4-8-thinking", "claude-opus-5-5-thinking"],
-    ["claude-opus-4-1", "claude-opus-5-5-instant"],
+    ["claude-sonnet-5-instant", "claude-sonnet-5-6-instant"],
+    ["claude-sonnet-5-thinking", "claude-sonnet-5-6-thinking"],
+    ["claude-sonnet-4-5-thinking", "claude-sonnet-5-6-thinking"],
+    ["claude-sonnet-4.5", "claude-sonnet-5-6-instant"],
+    ["claude-opus-5-instant", "claude-opus-5-6-instant"],
+    ["claude-opus-4-8-thinking", "claude-opus-5-6-thinking"],
+    ["claude-opus-4-1", "claude-opus-5-6-instant"],
   ];
   for (const [saved, expected] of cases) {
     const option = catalog.getAiModelOptionById(saved, true);

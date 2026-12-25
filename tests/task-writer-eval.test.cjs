@@ -147,7 +147,7 @@ test('pinned requests use the approved OpenRouter models, reasoning and no provi
     assert.equal(result.outputTokens, 2);
   }
   assert.deepEqual(requests.map(({ body }) => body.model), [
-    'anthropic/claude-haiku-5.5', 'anthropic/claude-sonnet-5.5', 'anthropic/claude-sonnet-5.5',
+    'anthropic/claude-haiku-5.5', 'anthropic/claude-sonnet-5.6', 'anthropic/claude-sonnet-5.6',
   ]);
   assert.deepEqual(requests.map(({ body }) => body.reasoning), [
     { enabled: true, effort: 'low' }, { enabled: true, effort: 'high' }, { enabled: false, effort: 'none' },

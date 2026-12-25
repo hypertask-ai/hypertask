@@ -30,7 +30,7 @@ test("BYOK test requests use one-token provider calls without exposing keys in U
     deepseek: ["https://api.deepseek.com/chat/completions", "deepseek-flash"],
     moonshot: ["https://api.moonshot.ai/v1/chat/completions", "kimi-k2.5"],
     zhipu: ["https://api.z.ai/api/paas/v4/chat/completions", "glm-5.3-flash"],
-    alibaba: ["https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions", "qwen3.8-max"],
+    alibaba: ["https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions", "qwen4-max"],
     openrouter: ["https://openrouter.ai/api/v1/chat/completions", "openai/gpt-6-luna"],
   };
 
@@ -72,7 +72,7 @@ test("DeepSeek model options keep gateway and direct API model IDs separate", ()
   const flash = getAiModelOptionById("deepseek-v4.1-flash");
   const pro = getAiModelOptionById("deepseek-v4-pro");
 
-  assert.equal(flash.model, "deepseek/deepseek-v4.1-flash-1017");
+  assert.equal(flash.model, "deepseek/deepseek-v4.1-flash-1214");
   assert.equal(flash.directModel, "deepseek-flash");
   assert.equal(pro.directModel, undefined);
 });

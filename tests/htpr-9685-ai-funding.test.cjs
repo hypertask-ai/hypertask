@@ -312,9 +312,9 @@ test("Hypertask-paid Auto picks the cheapest Claude model for the job and never 
     const taskWriterPick = auto.pickAutoModelOption({ feature: "taskWriter", settings: {}, plan });
     assert.equal(taskWriterPick.modelKey, "claude-haiku-5-5", `${plan} taskWriter`);
     const hyperPick = auto.pickAutoModelOption({ feature: "hyperAi", settings: {}, plan });
-    assert.equal(hyperPick.modelKey, plan === "Free" ? "claude-haiku-5-5" : "claude-sonnet-5-5", `${plan} hyperAi`);
+    assert.equal(hyperPick.modelKey, plan === "Free" ? "claude-haiku-5-5" : "claude-sonnet-5-6", `${plan} hyperAi`);
     const boardPick = auto.pickAutoModelOption({ feature: "boardGeneration", settings: {}, plan });
-    assert.equal(boardPick.modelKey, plan === "Free" ? "claude-haiku-5-5" : "claude-opus-5-5", `${plan} boardGeneration`);
+    assert.equal(boardPick.modelKey, plan === "Free" ? "claude-haiku-5-5" : "claude-opus-5-6", `${plan} boardGeneration`);
   }
 
   for (const [label, config] of [

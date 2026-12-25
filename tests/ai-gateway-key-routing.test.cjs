@@ -859,7 +859,7 @@ test("task writer option ids map to provider options and legacy model strings fa
     teamContext,
   });
   assert.equal(claudeInstant.provider, "claude");
-  assert.equal(claudeInstant.modelId, "claude-sonnet-5.5");
+  assert.equal(claudeInstant.modelId, "claude-sonnet-5.6");
   assert.deepEqual(claudeInstant.providerOptions?.anthropic, {
     thinking: { type: "disabled" },
     effort: "low",
@@ -873,7 +873,7 @@ test("task writer option ids map to provider options and legacy model strings fa
     teamContext,
   });
   assert.equal(legacySelection.provider, "claude");
-  assert.equal(legacySelection.modelId, "claude-sonnet-5.5");
+  assert.equal(legacySelection.modelId, "claude-sonnet-5.6");
 });
 
 async function selectFreeTeamDefault() {
@@ -956,8 +956,8 @@ test("retired model options keep their saved variant and price tier", () => {
     ["gpt-5.6-sol", "gpt-6.2-sol", ["", "-light", "-high"]],
     ["gpt-6-sol", "gpt-6.2-sol", ["", "-light", "-high"]],
     ["gpt-6.1-sol", "gpt-6.2-sol", ["", "-light", "-high"]],
-    ["claude-opus-5", "claude-opus-5-5", ["-instant", "-thinking"]],
-    ["claude-sonnet-5", "claude-sonnet-5-5", ["-instant", "-thinking"]],
+    ["claude-opus-5", "claude-opus-5-6", ["-instant", "-thinking"]],
+    ["claude-sonnet-5", "claude-sonnet-5-6", ["-instant", "-thinking"]],
   ]) {
     for (const suffix of suffixes) {
       const option = getAiModelOptionById(oldBase + suffix);
@@ -972,18 +972,18 @@ test("retired model options keep their saved variant and price tier", () => {
   assert.equal(getAiModelDefinition("gpt-6-luna").priceTier, 2);
   assert.equal(getAiModelDefinition("gpt-6.1-terra").priceTier, 2);
   assert.equal(getAiModelDefinition("gpt-6.2-sol").priceTier, 3);
-  assert.equal(getAiModelDefinition("claude-opus-5-5").priceTier, 3);
+  assert.equal(getAiModelDefinition("claude-opus-5-6").priceTier, 3);
 });
 
-test("Opus 5.5 uses the gateway dot slug and the direct Anthropic dash slug", () => {
+test("Opus 5.6 uses the gateway dot slug and the direct Anthropic dash slug", () => {
   const { getAiModelOptionById } = loadTs("src/lib/aiModelOptions.ts");
   const { resolveAiModel } = loadTs("src/app/api/ai/_lib/modelProvider.ts");
-  for (const id of ["claude-opus-5-5-instant", "claude-opus-5-5-thinking"]) {
+  for (const id of ["claude-opus-5-6-instant", "claude-opus-5-6-thinking"]) {
     const option = getAiModelOptionById(id);
-    assert.equal(option.model, "claude-opus-5.5");
-    assert.equal(option.directModel, "claude-opus-5-5");
-    assert.equal(resolveAiModel("claude", option.model, "vck_gateway").modelId, "anthropic/claude-opus-5.5");
-    assert.equal(resolveAiModel("claude", option.directModel, "sk-ant-direct").modelId, "claude-opus-5-5");
+    assert.equal(option.model, "claude-opus-5.6");
+    assert.equal(option.directModel, "claude-opus-5-6");
+    assert.equal(resolveAiModel("claude", option.model, "vck_gateway").modelId, "anthropic/claude-opus-5.6");
+    assert.equal(resolveAiModel("claude", option.directModel, "sk-ant-direct").modelId, "claude-opus-5-6");
   }
 });
 
@@ -1017,18 +1017,18 @@ test("model and effort dimensions resolve every supported provider configuration
     ["gpt-6.2-sol", "light", openAiReasoning("low")],
     ["gpt-6.2-sol", "standard", openAiReasoning("medium")],
     ["gpt-6.2-sol", "high", openAiReasoning("high")],
-    ["claude-sonnet-5-5", "light", claudeThinking("disabled", "low")],
-    ["claude-sonnet-5-5", "high", claudeThinking("adaptive", "high")],
-    ["claude-opus-5-5", "light", claudeThinking("disabled", "low")],
-    ["claude-opus-5-5", "high", claudeThinking("adaptive", "high")],
+    ["claude-sonnet-5-6", "light", claudeThinking("disabled", "low")],
+    ["claude-sonnet-5-6", "high", claudeThinking("adaptive", "high")],
+    ["claude-opus-5-6", "light", claudeThinking("disabled", "low")],
+    ["claude-opus-5-6", "high", claudeThinking("adaptive", "high")],
     ["deepseek-v4.1-flash", undefined, undefined],
     ["deepseek-v4.1-flash-fast", undefined, undefined],
     ["deepseek-v4-pro", undefined, undefined],
     ["kimi-k2.5", undefined, undefined],
     ["kimi-k3.1-pro", undefined, undefined],
-    ["qwen3.8-max", undefined, undefined],
+    ["qwen4-max", undefined, undefined],
     ["qwen3.8-max-prime", undefined, undefined],
-    ["glm-5.3", undefined, undefined],
+    ["glm-5.4", undefined, undefined],
     ["glm-5.3-flash", undefined, undefined],
     ["gemini-3.5-flash-lite", undefined, undefined],
     ["gemini-3.8-flash", undefined, undefined],
@@ -1055,12 +1055,12 @@ test("model and effort dimensions resolve every supported provider configuration
     "gpt-6.1-sol": ["gpt-6.2-sol", "standard"],
     "gpt-6.2-sol": ["gpt-6.2-sol", "standard"],
     "gpt-6-luna": ["gpt-6-luna", "standard"],
-    "claude-sonnet-5-instant": ["claude-sonnet-5-5", "light"],
-    "claude-sonnet-5-thinking": ["claude-sonnet-5-5", "high"],
-    "claude-sonnet-5-5-instant": ["claude-sonnet-5-5", "light"],
-    "claude-sonnet-5-5-thinking": ["claude-sonnet-5-5", "high"],
-    "claude-opus-5-5-instant": ["claude-opus-5-5", "light"],
-    "claude-opus-5-5-thinking": ["claude-opus-5-5", "high"],
+    "claude-sonnet-5-instant": ["claude-sonnet-5-6", "light"],
+    "claude-sonnet-5-thinking": ["claude-sonnet-5-6", "high"],
+    "claude-sonnet-5-5-instant": ["claude-sonnet-5-6", "light"],
+    "claude-sonnet-5-5-thinking": ["claude-sonnet-5-6", "high"],
+    "claude-opus-5-5-instant": ["claude-opus-5-6", "light"],
+    "claude-opus-5-5-thinking": ["claude-opus-5-6", "high"],
     "deepseek-v4.1-flash": ["deepseek-v4.1-flash", undefined],
     "deepseek-v4-flash": ["deepseek-v4.1-flash", undefined],
     "deepseek-v4-pro": ["deepseek-v4-pro", undefined],
@@ -1068,11 +1068,11 @@ test("model and effort dimensions resolve every supported provider configuration
     "kimi-k2.6": ["kimi-k3.1-pro", undefined],
     "kimi-k3": ["kimi-k3.1-pro", undefined],
     "kimi-k3.1-pro": ["kimi-k3.1-pro", undefined],
-    "qwen3.7-plus": ["qwen3.8-max", undefined],
-    "qwen3.8-max": ["qwen3.8-max", undefined],
+    "qwen3.7-plus": ["qwen4-max", undefined],
+    "qwen3.8-max": ["qwen4-max", undefined],
     "qwen3.8-max-prime": ["qwen3.8-max-prime", undefined],
     "glm-5.2": ["glm-5.3-flash", undefined],
-    "glm-5.3": ["glm-5.3", undefined],
+    "glm-5.3": ["glm-5.4", undefined],
     "glm-5.3-flash": ["glm-5.3-flash", undefined],
     "gemini-3.1-flash-lite": ["gemini-3.5-flash-lite", undefined],
     "gemini-3.5-flash": ["gemini-3.8-flash", undefined],
@@ -1260,13 +1260,13 @@ test("AI model mention labels resolve to a base model option", () => {
     "src/lib/aiModelOptions.ts",
   );
 
-  const resolved = resolveAiModelMention("Opus 5.5");
-  assert.equal(resolved.definition.key, "claude-opus-5-5");
-  assert.equal(resolved.modelOption.id, "claude-opus-5-5-instant");
+  const resolved = resolveAiModelMention("Opus 5.6");
+  assert.equal(resolved.definition.key, "claude-opus-5-6");
+  assert.equal(resolved.modelOption.id, "claude-opus-5-6-instant");
 
   assert.equal(
     resolveAiImageModelMention("Nano Banana").gatewayModel,
-    "google/gemini-3-pro-image",
+    "google/gemini-nano-banana-3",
   );
   assert.equal(
     resolveAiImageModelMention("GPT Image").gatewayModel,
@@ -1341,7 +1341,7 @@ test("disabled provider selections fall back and gateway-only models keep full s
     userId: 1000,
   });
   assert.equal(gatewayOnly.provider, "gateway");
-  assert.equal(gatewayOnly.modelId, "deepseek/deepseek-v4.1-flash-1017");
+  assert.equal(gatewayOnly.modelId, "deepseek/deepseek-v4.1-flash-1214");
   assert.equal(gatewayOnly.model.config.provider, "gateway");
 
 });

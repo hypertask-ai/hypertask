@@ -145,7 +145,7 @@ test("team default beats the user-facing product default", () => {
     resolveUserFacingModelOption("aiChat", {
       featureModels: { aiChat: "claude-sonnet-5-5-instant" },
     }).id,
-    "claude-sonnet-5-5-instant",
+    "claude-sonnet-5-6-instant",
   );
 });
 
@@ -172,7 +172,7 @@ test("saved legacy personal and board choices resolve to their new variants", ()
     resolveUserFacingModelOption("aiChat", {
       featureModels: { aiChat: "claude-opus-5-thinking" },
     }).id,
-    "claude-opus-5-5-thinking",
+    "claude-opus-5-6-thinking",
   );
 });
 
@@ -212,7 +212,7 @@ test("disabled providers invalidate personal and team defaults", () => {
         providers: { anthropic: false },
         featureModels: { writeWithAi: "claude-sonnet-5-5-instant" },
       },
-      "claude-opus-5-5-thinking",
+      "claude-opus-5-6-thinking",
     ).id,
     "gemini-3.5-flash-lite",
   );
@@ -236,7 +236,7 @@ test("GDPR safe mode hides China-hosted feature overrides", () => {
     false,
   );
   assert.equal(
-    isAiFeatureModelEnabled("summaries", "deepseek/deepseek-v4.1-flash-1017", {
+    isAiFeatureModelEnabled("summaries", "deepseek/deepseek-v4.1-flash-1214", {
       gdprSafeMode: true,
       providers: { deepseek: true },
     }),
@@ -279,8 +279,8 @@ test("feature override is ignored when its provider is disabled", () => {
 test("saved overrides naming retired fast-ladder slugs upgrade to their successors", () => {
   for (const [old, next, provider] of [
     ["openai/gpt-5.4-mini", "openai/gpt-6-luna", "openai"],
-    ["deepseek/deepseek-v4-flash", "deepseek/deepseek-v4.1-flash-1017", "deepseek"],
-    ["deepseek/deepseek-v4.1-flash", "deepseek/deepseek-v4.1-flash-1017", "deepseek"],
+    ["deepseek/deepseek-v4-flash", "deepseek/deepseek-v4.1-flash-1214", "deepseek"],
+    ["deepseek/deepseek-v4.1-flash", "deepseek/deepseek-v4.1-flash-1214", "deepseek"],
     ["zai/glm-5.2", "zai/glm-5.3-flash", "zhipu"],
   ]) {
     assert.deepEqual(
