@@ -202,6 +202,7 @@ async function applySlackBatch(batch: BatchRow, items: Record<string, unknown>, 
         const watched = await prisma.slackWatchedThread.findUnique({
           where: { id: item.threadId },
           include: { install: { include: { team: { select: { aiProviderSettings: true } } } } },
+          relationLoadStrategy: "join",
         });
         if (!watched || tasks.length === 0) return null;
         const projectIds = [...new Set(tasks.map((task) => task.projectId))];

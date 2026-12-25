@@ -192,7 +192,7 @@ export function createSectionTool(context: ToolContext) {
           return { success: false, error: "Project not found or access denied" };
         }
 
-        const sections = await prisma.section.findMany({
+        const sectionsPromise = prisma.section.findMany({
           where: {
             projectId: input.project_id,
             deleted: false,
@@ -208,24 +208,27 @@ export function createSectionTool(context: ToolContext) {
           },
           orderBy: { ranking: "asc" },
         });
-
-        const sectionList = await Promise.all(
-          sections.map(async (section) => ({
-            id: section.id,
-            section_title: section.section_title,
-            projectId: section.projectId,
-            visibility: section.visibility,
-            deleted: section.deleted,
-            ranking: section.ranking,
-            taskCount: await prisma.task.count({
-              where: {
-                projectId: input.project_id,
-                section: section.section_title,
-                status: "Normal",
-              },
-            }),
-          }))
+        const taskCountRowsPromise = prisma.task.groupBy({
+          by: ["section"],
+          where: { projectId: input.project_id, status: "Normal" },
+          _count: { _all: true },
+        });
+        const [sections, taskCountRows] = await Promise.all([
+          sectionsPromise,
+          taskCountRowsPromise,
+        ]);
+        const taskCountBySection = new Map<string, number>(
+          taskCountRows.map((row) => [row.section, row._count._all]),
         );
+        const sectionList = sections.map((section) => ({
+          id: section.id,
+          section_title: section.section_title,
+          projectId: section.projectId,
+          visibility: section.visibility,
+          deleted: section.deleted,
+          ranking: section.ranking,
+          taskCount: taskCountBySection.get(section.section_title) ?? 0,
+        }));
 
         return sanitizeForJson({
           success: true,
