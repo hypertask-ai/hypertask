@@ -1,1 +1,9 @@
-[]
+[
+  {
+    "flag": "htpr-10616-sidebar-account-avatar",
+    "screen": "app-shell/Desktop",
+    "landmarks": ["settings"],
+    "ticket": "https://app.hypertask.ai/detail/project-15/10616",
+    "reason": "The account avatar replaces the Settings gear in the bottom slot of the desktop sidebar."
+  }
+]

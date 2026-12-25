@@ -1,4 +1,4 @@
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
 import globalAPIHandlers from "@/utils/api/global";
@@ -105,18 +105,13 @@ export function useTaskDetailModalActions(getContext: () => TaskDetailContext) {
   const UnFollow = async (id: any) => {
     if (id) {
       try {
-        await axios
-          .post(taskDetailConfig.apiEndpoints.unfollowTask, {
-            id: id,
-          })
-          .then((response) => {
-            if (response.status === taskDetailConfig.httpStatus.ok) {
-              if (currentUser?.id && currentTask?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, currentTask.id);
-              queryClient.refetchQueries({
-                queryKey: [followerKeyPrefix, currentTask?.id],
-              });
-            }
+        const response = await postJsonWithResponse(taskDetailConfig.apiEndpoints.unfollowTask, { id });
+        if (response.status === taskDetailConfig.httpStatus.ok) {
+          if (currentUser?.id && currentTask?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, currentTask.id);
+          queryClient.refetchQueries({
+            queryKey: [followerKeyPrefix, currentTask?.id],
           });
+        }
       } catch (error) {
         console.log(error);
       }

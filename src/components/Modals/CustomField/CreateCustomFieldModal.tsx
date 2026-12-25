@@ -8,7 +8,7 @@ import {
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { currentProjectAtom } from "@/store";
 import { CustomFieldType } from "@prisma/client";
-import axios from "axios";
+import { postJson } from "@/lib/httpClient";
 import { ChangeEvent, useEffect, useState } from "react";
 import { ModalBody } from "reactstrap";
 import { useRecoilValue } from "@/lib/state";
@@ -82,7 +82,7 @@ const CreateCustomFieldModal = ({ closeHandler }: Props) => {
     setSubmitting(true);
     setError(null);
     try {
-      await axios.post("/api/customFields", {
+      await postJson("/api/customFields", {
         projectId: currentProject.id,
         name: name.trim(),
         type,

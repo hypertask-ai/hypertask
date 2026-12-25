@@ -43,10 +43,12 @@ import { IProject, IUser } from "@/models/model";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { useGlobalUIState } from "@/components/ProviderGlobal/useGlobalUIState";
 import Tooltip from "@/components/Common/Tooltip";
+import UserAvatar from "@/components/Common/UserAvatar";
 import SearchTasksHeader from "./SearchFilterIcon";
 import {
   appShellRailExpandedAtom,
   boardLayoutAtom,
+  showAccountSwitcherAtom,
   showCommandsAtom,
   showGuestLoginAtom,
 } from "@/store";
@@ -64,6 +66,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { currentPageActionsAtom } from "@/store/currentPageActions";
 import { useFlag } from "@/hooks/useFlag";
 import { prefetchInboxQuery } from "@/hooks/Inbox/useGetNotifications";
+import { HTPR_10616_SIDEBAR_ACCOUNT_AVATAR_FLAG } from "@/lib/flags/definitions/htpr-10616-sidebar-account-avatar";
 import { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-9686-hide-left-sidebar";
 import { useLeftSidebarHidden } from "@/hooks/General/useLeftSidebarHidden";
 import { appShellRailWidth, LEFT_SIDEBAR_KEY } from "@/lib/leftSidebar";
@@ -131,6 +134,9 @@ const AppShellRail = ({
   const boardProject = variant === "board" ? currentProject : null;
   const [boardLayout] = useRecoilState(boardLayoutAtom);
   const setShowCommands = useSetRecoilState(showCommandsAtom);
+  const setShowAccountSwitcher = useSetRecoilState(showAccountSwitcherAtom);
+  const accountAvatarOn = useFlag(HTPR_10616_SIDEBAR_ACCOUNT_AVATAR_FLAG);
+  const accountName = currentUser.displayName || currentUser.email;
   const setShowLogin = useSetRecoilState(showGuestLoginAtom);
   const { navigateToBoard } = useAppShellSurfaceShortcuts({ listen: false });
   const { openSettings } = useSettingsNavigation();
@@ -431,12 +437,20 @@ const AppShellRail = ({
             <Tooltip left={tooltipLeft} bottom={-8} text="Send feedback" keyCombination={[]} />
           </button>
         </RailItem>
-        <RailItem wide={wide} label="Settings">
+        {accountAvatarOn && !isGuest ? (
+          <RailItem wide={wide}>
+            <button data-testid="app-shell-account" aria-label="Switch account" tabIndex={-1} onClick={() => setShowAccountSwitcher(true)} className="group relative flex h-full w-full min-w-0 items-center justify-center gap-2 text-text-light-gray hover:text-white-black">
+              <UserAvatar alt="" className={wide ? "-ml-1" : undefined} name={accountName} photoURL={currentUser.photoURL} size={26} />
+              {wide && <span className="min-w-0 truncate pr-1 text-content">{accountName}</span>}
+              <Tooltip left={tooltipLeft} bottom={-8} text="Switch account" keyCombination={[]} />
+            </button>
+          </RailItem>
+        ) : <RailItem wide={wide} label="Settings">
           <button data-testid="app-shell-settings" aria-label={"Settings"} tabIndex={-1} onClick={() => openSettings()} className="group relative flex h-full w-full items-center justify-center text-text-light-gray hover:text-white-black">
             <IconoirSettings size={18} strokeWidth={1.5} />
             <Tooltip left={tooltipLeft} bottom={-8} text="Settings" keyCombination={["\\"]} />
           </button>
-        </RailItem>
+        </RailItem>}
 
         {isGuest &&
           (wide ? (
