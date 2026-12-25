@@ -89,7 +89,7 @@ function harness({ savedAuto = false, plan = "Free", saved = null, teamByok = fa
       const observe = (params) => {
         calls.push({ provider, credential, modelId, params });
         if (failFirst && calls.length === 1) throw Object.assign(new Error("Fixture first call unavailable"), { status: 404 });
-        if (unavailable && /sonnet-5[.-]5/.test(modelId)) throw Object.assign(new Error("Fixture model unavailable"), { status: 404 });
+        if (unavailable && /sonnet-5[.-]6/.test(modelId)) throw Object.assign(new Error("Fixture model unavailable"), { status: 404 });
       };
       return {
         specificationVersion: "v4", provider, modelId, supportedUrls: {},
@@ -333,11 +333,11 @@ async function main() {
     assert.equal(retried.calls.length, 2);
     assert.equal(retried.calls[1].modelId, retried.calls[0].modelId);
     assert.equal(retried.calls[1].credential, retried.calls[0].credential);
-    assert.match(retried.calls[1].modelId, /claude-sonnet-5[.-]5$/);
+    assert.match(retried.calls[1].modelId, /claude-sonnet-5[.-]6$/);
     const failing = harness({ plan: "Pro", teamByok, unavailable: true });
     await failing.post("app").catch(() => null);
     assert.ok(failing.calls.length >= 1);
-    assert.ok(failing.calls.every((call) => /claude-sonnet-5[.-]5$/.test(call.modelId)), failing.calls.map((call) => call.modelId).join());
+    assert.ok(failing.calls.every((call) => /claude-sonnet-5[.-]6$/.test(call.modelId)), failing.calls.map((call) => call.modelId).join());
   }
   const { createAnthropic } = require("@ai-sdk/anthropic");
   const model = createAnthropic({ apiKey: "fixture-sdk", fetch: async (_url, init) => {
@@ -345,8 +345,8 @@ async function main() {
     assert.equal(body.model, "claude-sonnet-5-6");
     assert.equal(body.thinking.type, "adaptive");
     assert.equal(body.output_config.effort, "medium");
-    return Response.json({ id: "fixture", type: "message", role: "assistant", model: "claude-sonnet-5-5", content: [{ type: "text", text: output }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } });
-  } })("claude-sonnet-5-5");
+    return Response.json({ id: "fixture", type: "message", role: "assistant", model: "claude-sonnet-5-6", content: [{ type: "text", text: output }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } });
+  } })("claude-sonnet-5-6");
   const built = harness({ plan: "Pro", teamByok: true });
   await built.post("mcp");
   await model.doGenerate({ prompt: [{ role: "user", content: [{ type: "text", text: "Fixture" }] }], maxOutputTokens: 16000, providerOptions: built.calls[0].params.providerOptions });
