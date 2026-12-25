@@ -108,7 +108,8 @@ export function useAgentLifecycle({
     setDetailsCollapsed((prev) => {
       try {
         window.localStorage.setItem(DETAILS_COLLAPSED_KEY, prev ? "0" : "1");
-      } catch {
+      } catch (error) {
+        console.warn("[agent-chat] Could not save the details panel state", error instanceof Error ? error.message : String(error));
       }
       return !prev;
     });
@@ -155,7 +156,8 @@ export function useAgentLifecycle({
           const created = refreshed.find((a) => a.id === createdId);
           if (created) selectAgent(created);
         }
-      } catch {
+      } catch (error) {
+        console.warn("[agent-chat] Could not refresh the agent list after creating an agent", error instanceof Error ? error.message : String(error));
       }
     } catch (e) {
       setCreateAgentError(
