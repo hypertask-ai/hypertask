@@ -80,6 +80,7 @@ function fixture(t, { pathname = "/project", query = "id=15", currentProject = b
     "@/lib/snippets": {},
     "@/lib/timeQuickLog": {},
     "@/lib/aiChatDisplayMode": {},
+    "./commandDispatcherGroup4": { dispatchCommandGroup4: () => {} },
   }).createCommandDispatcher({
     openSettings: (section) => { pending = openSettings(section); },
     setShowCommands: () => {},

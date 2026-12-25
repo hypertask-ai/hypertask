@@ -129,6 +129,7 @@ test("Ctrl+K adds one command beside Graphite, dispatches it, and keeps old comm
     "@/lib/snippets": {},
     "@/lib/timeQuickLog": {},
     "@/lib/aiChatDisplayMode": {},
+    "./commandDispatcherGroup4": { dispatchCommandGroup4: () => {} },
   });
   createCommandDispatcher({ switchToTheme: value => writes.push(value), boardCloseHandler: () => closed++, setShowCommands: () => {}, setCommandMode: () => {} }).handleAction(command.commandMode);
   assert.deepEqual(writes, ["graphite-2"]);

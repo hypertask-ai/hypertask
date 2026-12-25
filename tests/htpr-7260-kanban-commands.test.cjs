@@ -103,6 +103,7 @@ test("new command modes dispatch selection actions and close the palette", () =>
     "@/lib/constants": { default: {} }, "@/lib/constants/aiEvents": {},
     "@/utils/helperFunctions/Views/ViewsHelperFunctions": {}, "@/lib/tours/types": {},
     "./Modals/Settings/settingsNavigation": {}, "@/lib/snippets": {},
+    "./commandDispatcherGroup4": { dispatchCommandGroup4: () => {} },
     "@/lib/timeQuickLog": {}, "@/lib/aiChatDisplayMode": {},
   });
   const { createCommandDispatcher } = load("src/components/commandDispatcher.ts");

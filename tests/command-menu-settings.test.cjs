@@ -186,6 +186,7 @@ test("My Tasks navigation uses the real dispatcher from a settings palette and c
       "@/lib/snippets": {},
       "@/lib/timeQuickLog": {},
       "@/lib/aiChatDisplayMode": {},
+      "./commandDispatcherGroup4": { dispatchCommandGroup4: () => {} },
     });
   }
   const pushes = [];

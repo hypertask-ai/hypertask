@@ -7,7 +7,7 @@ const modules = {
   "src/pages/api/tasks/createGlobally.ts": ["../../../lib/api/task-writes/create-global-effects.ts"],
   "src/pages/api/tasks/create.ts": ["../../../lib/api/task-writes/create-fullscreen.ts"],
   "src/components/commands.tsx": [
-    "useCommandsState.ts", "boardCommandActions.ts", "commandDispatcher.ts",
+    "useCommandsState.ts", "boardCommandActions.ts", "commandDispatcher.ts", "commandDispatcherGroup4.ts",
     "generalCommandActions.ts", "commandModalCallbacks.ts", "commandModals.ts",
     "commandModalPanels1.tsx", "commandModalPanels2.tsx", "commandTypes.ts",
   ],

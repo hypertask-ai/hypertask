@@ -558,6 +558,7 @@ test("Go to Agent Chat opens the board sidebar only with the ticket flag and a b
     "@/utils/helperFunctions/Views/ViewsHelperFunctions": {}, "@/lib/tours/types": {},
     "./Modals/Settings/settingsNavigation": {}, "@/lib/snippets": {}, "@/lib/timeQuickLog": {},
     "@/lib/aiChatDisplayMode": {},
+    "./commandDispatcherGroup4": { dispatchCommandGroup4: () => {} },
   });
   try {
     for (const enabled of [false, true]) for (const project of [undefined, { id: 15 }]) {
