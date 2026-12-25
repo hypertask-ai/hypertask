@@ -89,9 +89,9 @@ function card(provided) {
     eHandler: noop, onParentTaskClick: noop, onSubtaskClick: noop });
 }
 const CardPreview = load(path.join(root, 'src/components/PageComponents/Kanban/KanbanTaskComponents/TaskCardPreview.tsx')).default;
-function cardPreview(provided, handlers = {}) {
+function cardPreview(provided) {
   return React.createElement(CardPreview, { task, project, provided, currentSetting: 'None',
-    snapshot: { isDragging: false, isDropAnimating: false }, onReveal: noop, onOpen: noop, ...handlers });
+    snapshot: { isDragging: false, isDropAnimating: false }, onReveal: noop, onOpen: noop });
 }
 function board() {
   return React.createElement(DragDropContext, { onDragEnd: noop }, React.createElement(Droppable, { droppableId: '0' }, provided =>
@@ -307,8 +307,6 @@ test('integration retains the old import/readiness path, offscreen policy and gl
   assert.match(source('src/app/[...boardURL]/page.tsx'), /if \(firstScreen\)/);
 });
 
-}
-
 test('the first painted board card is the finished card, on desktop and phone', () => {
   const provided = { innerRef: noop, draggableProps: { style: {} }, dragHandleProps: {} };
   for (const phone of [false, true]) {
@@ -319,3 +317,5 @@ test('the first painted board card is the finished card, on desktop and phone', 
     assert.match(firstPaint, /Same real card/);
   }
 });
+
+}
