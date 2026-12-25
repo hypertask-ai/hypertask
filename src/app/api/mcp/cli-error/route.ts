@@ -13,6 +13,6 @@ export const POST = wrapMcpRoute(async (request: NextRequest) => {
     return NextResponse.json({ error: 'Unable to report CLI error' }, { status: 503 })
   }
   const { command, error, status, version, os } = parsed.data
-  console.error(`[cli-error] ${command}: ${error}${status ? ` (HTTP ${status})` : ''} v${version} ${os}`)
+  console.error('%s', `[cli-error] ${command}: ${error}${status ? ` (HTTP ${status})` : ''} v${version} ${os}`)
   return new NextResponse(null, { status: 204 })
 })
