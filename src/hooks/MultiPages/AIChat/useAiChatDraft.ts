@@ -25,10 +25,18 @@ export function useAiChatDraft({ editor, sessionId, userId, enabled = true }: {
     }
     const key = `ht:aiChatDraft:${userId}:${sessionId}`;
     let storage: Storage | null = null;
-    try { storage = window.sessionStorage; } catch {}
+    try {
+      storage = window.sessionStorage;
+    } catch (error) {
+      console.warn("%s", "Could not open AI chat draft storage", error);
+    }
     let saved = drafts.current.get(key);
     if (saved === undefined) {
-      try { saved = storage?.getItem(key) ?? undefined; } catch {}
+      try {
+        saved = storage?.getItem(key) ?? undefined;
+      } catch (error) {
+        console.warn("%s", "Could not read the AI chat draft", error);
+      }
     }
     if (pendingDraft.current?.userId === userId) saved = pendingDraft.current.html;
     else if (!previousKey.current && !editor.isEmpty) saved = editor.getHTML();
@@ -42,7 +50,9 @@ export function useAiChatDraft({ editor, sessionId, userId, enabled = true }: {
       try {
         if (html) storage?.setItem(key, html);
         else storage?.removeItem(key);
-      } catch {}
+      } catch (error) {
+        console.warn("%s", "Could not save the AI chat draft", error);
+      }
     };
     save();
     editor.on("update", save);

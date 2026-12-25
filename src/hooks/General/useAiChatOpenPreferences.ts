@@ -31,7 +31,9 @@ export function useAiChatOpenPreferences() {
       previous ? { ...previous, [key]: value } : previous);
     preferenceWrites = preferenceWrites
       .then(() => postJson("/api/users/preferences", { [key]: value }))
-      .catch(() => {});
+      .catch((error: unknown) => {
+        console.warn("%s", "Could not save the AI chat open preference", error);
+      });
   }, [user?.id, migrated, setSaved, queryClient]);
   return { enabled: true, flagReady: true, savedReady, ready: hydrated, values, setPreference };
 }
@@ -65,7 +67,9 @@ export function useSyncAiChatOpenPreferences() {
     if (Object.keys(missing).length) {
       void postJson("/api/users/preferences", { aiChatOpenIfUnset: missing })
         .then(() => queryClient.invalidateQueries({ queryKey }))
-        .catch(() => {});
+        .catch((error: unknown) => {
+          console.warn("%s", "Could not migrate the AI chat open preferences", error);
+        });
     }
   }, [enabled, ready, user?.id, isSuccess, dataUpdatedAt, data, saved, setSaved, queryClient, queryKey]);
 }
