@@ -521,7 +521,7 @@ const InboxSplit = ({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agentId: clickTarget.fromAgentId }),
       });
-      const data = (await res.json().catch(() => null)) as {
+      const data = (await res.json().catch((error: unknown) => { console.warn("[inboxSplit] Could not read the agent chat session response", error instanceof Error ? error.message : String(error)); return null; })) as {
         session?: { id: string };
       } | null;
       if (data?.session?.id) {
