@@ -209,7 +209,9 @@ async function getRecentTasks(
             relationLoadStrategy: "join",
           })
         : null;
-    void myDueDatesPromise?.catch(() => undefined);
+    void myDueDatesPromise?.catch((error) => {
+      console.warn("[recentTasks] Due date read failed:", error instanceof Error ? error.message : String(error));
+    });
 
     const buckets: { title: string | null; tasks: ITask[] }[] = [];
     for (const batch of projectBatches) {
