@@ -6,6 +6,7 @@ import { z } from "zod";
 import { NotificationType, Prisma } from "@prisma/client";
 
 import type { JevTriageItem } from "@/lib/ai/jevInboxTriage";
+import { parseProjectId } from "@/lib/ids";
 import type {
   InboxZeroCategories,
   InboxZeroCounts,
@@ -279,12 +280,13 @@ export const jevNoiseEligible = (item: VisibleInboxItem, userId: number, keep: I
 export const jevTriageCandidates = (notifications: InboxZeroNotification[], userId: number, keep: InboxZeroKeep): JevTriageCandidate[] =>
   groupVisibleInboxItems(notifications).flatMap((item) => {
     if (!jevNoiseEligible(item, userId, keep)) return [];
+    const projectId = parseProjectId(item.representative.task?.projectId);
     return [{
       key: item.key,
       notificationIds: item.notifications.map((notification) => notification.id),
       item: {
         id: item.key,
-        projectId: item.representative.task?.projectId ?? null,
+        projectId: projectId.ok ? projectId.value : null,
         kind: Array.from(new Set(item.notifications.map((notification) => notification.type))).join(", "),
         title: (item.representative.task as JevTask | null)?.title?.trim() || "Inbox",
         text: item.notifications.map(jevText).filter(Boolean).join(" "),
