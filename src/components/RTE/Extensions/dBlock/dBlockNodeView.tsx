@@ -1,6 +1,6 @@
 
 
-import React, { useMemo } from "react";
+import React from "react";
 import { NodeViewWrapper, NodeViewContent } from "@tiptap/react";
 import type { NodeViewProps } from "@tiptap/react";
 import { GripHorizontal, Plus } from "lucide-react";
@@ -10,11 +10,7 @@ export const DBlockNodeView: React.FC<NodeViewProps> = ({
   getPos,
   editor,
 }) => {
-  const isTable = useMemo(() => {
-    const { content } = node.content as any;
-
-    return content[0].type.name === "table";
-  }, [node.content]);
+  const isTable = node.firstChild?.type.name === "table";
 
   const createNodeAfter = () => {
     const currentPos = getPos();
