@@ -324,67 +324,39 @@ test("a flag-only helper inlines to its flag symbols and any other use is refuse
 
 const REAL_THEME_HELPER = `import { HTPR_8710_RESTORE_THEMES_FLAG } from "@/lib/flags/definitions/htpr-8710-restore-themes";
 import { HTPR_8710_THEME_SYSTEM_FLAG } from "@/lib/flags/definitions/htpr-8710-theme-system";
-import { HTPR_8710_THEME_PORCELAIN_FLAG } from "@/lib/flags/definitions/htpr-8710-theme-porcelain";
-import { HTPR_8710_THEME_GRAPHITE_FLAG } from "@/lib/flags/definitions/htpr-8710-theme-graphite";
-import { HTPR_8710_THEME_AMOLED_FLAG } from "@/lib/flags/definitions/htpr-8710-theme-amoled";
 import { HTPR_8710_THEME_DIA_FLAG } from "@/lib/flags/definitions/htpr-8710-theme-dia";
-
-export const themeFlagKeys = {
-  system: HTPR_8710_THEME_SYSTEM_FLAG,
-  porcelain: HTPR_8710_THEME_PORCELAIN_FLAG,
-  graphite: HTPR_8710_THEME_GRAPHITE_FLAG,
-  amoled: HTPR_8710_THEME_AMOLED_FLAG,
-  dia: HTPR_8710_THEME_DIA_FLAG,
-} as const;
-
+export const themeFlagKeys = { system: HTPR_8710_THEME_SYSTEM_FLAG, dia: HTPR_8710_THEME_DIA_FLAG } as const;
 export { HTPR_8710_RESTORE_THEMES_FLAG };
 `;
+const THEME_IMPORT = 'import { HTPR_8710_RESTORE_THEMES_FLAG, themeFlagKeys } from "@/lib/themeFlags";';
 const REAL_THEME_READERS = {
-  "src/hooks/useThemeVisibility.ts": `import { useMemo } from "react";
-import { useFlag, useFlagLoaded } from "@/hooks/useFlag";
-import { HTPR_8710_RESTORE_THEMES_FLAG, themeFlagKeys } from "@/lib/themeFlags";
-
+  "src/hooks/useThemeVisibility.ts": `import { useMemo } from "react";\nimport { useFlag, useFlagLoaded } from "@/hooks/useFlag";\n${THEME_IMPORT}
 export function useThemeVisibility() {
   const restore = useFlag(HTPR_8710_RESTORE_THEMES_FLAG);
   const restoreLoaded = useFlagLoaded(HTPR_8710_RESTORE_THEMES_FLAG);
   const system = useFlag(themeFlagKeys.system);
-  const porcelain = useFlag(themeFlagKeys.porcelain);
-  const graphite = useFlag(themeFlagKeys.graphite);
-  const amoled = useFlag(themeFlagKeys.amoled);
   const dia = useFlag(themeFlagKeys.dia);
   const systemLoaded = useFlagLoaded(themeFlagKeys.system);
-  const porcelainLoaded = useFlagLoaded(themeFlagKeys.porcelain);
-  const graphiteLoaded = useFlagLoaded(themeFlagKeys.graphite);
-  const amoledLoaded = useFlagLoaded(themeFlagKeys.amoled);
   const diaLoaded = useFlagLoaded(themeFlagKeys.dia);
-  const loaded = restoreLoaded && (!restore || (systemLoaded && porcelainLoaded && graphiteLoaded && amoledLoaded && diaLoaded));
-  return useMemo(() => ({ restore, loaded, system, porcelain, graphite, amoled, dia }), [restore, loaded, system, porcelain, graphite, amoled, dia]);
+  const loaded = restoreLoaded && (!restore || (systemLoaded && diaLoaded));
+  return useMemo(() => ({ restore, loaded, system, dia }), [restore, loaded, system, dia]);
 }
 `,
-  "src/lib/themeVisibilityServer.ts": `import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_8710_RESTORE_THEMES_FLAG, themeFlagKeys } from "@/lib/themeFlags";
-
+  "src/lib/themeVisibilityServer.ts": `import { isFeatureEnabled } from "@/lib/flags";\n${THEME_IMPORT}
 export async function readThemeVisibility(userId: number) {
   const restore = await isFeatureEnabled(HTPR_8710_RESTORE_THEMES_FLAG, userId);
-  const [system, porcelain, graphite, amoled, dia] = restore
-    ? await Promise.all([
-        isFeatureEnabled(themeFlagKeys.system, userId),
-        isFeatureEnabled(themeFlagKeys.porcelain, userId),
-        isFeatureEnabled(themeFlagKeys.graphite, userId),
-        isFeatureEnabled(themeFlagKeys.amoled, userId),
-        isFeatureEnabled(themeFlagKeys.dia, userId),
-      ])
-    : [false, false, false, false, false];
-  return { restore, loaded: true, system, porcelain, graphite, amoled, dia };
+  const [system, dia] = restore
+    ? await Promise.all([isFeatureEnabled(themeFlagKeys.system, userId), isFeatureEnabled(themeFlagKeys.dia, userId)])
+    : [false, false];
+  return { restore, loaded: true, system, dia };
 }
 `,
 };
 
 for (const [file, source] of Object.entries(REAL_THEME_READERS)) {
-  test(`${file} folds every theme flag through the shared helper`, async () => {
+  test(`${file} folds its theme flags through the shared helper`, async () => {
     let current = await inline(source, REAL_THEME_HELPER);
-    for (const name of ["restore-themes", "theme-system", "theme-porcelain", "theme-graphite", "theme-amoled", "theme-dia"]) {
-      const key = `htpr-8710-${name}`;
+    for (const key of ["htpr-8710-restore-themes", "htpr-8710-theme-system", "htpr-8710-theme-dia"]) {
       current = await fold(file, current, `${key.replaceAll("-", "_").toUpperCase()}_FLAG`, key);
     }
     missing(current, ["HTPR_8710", "themeFlagKeys", "@/lib/themeFlags", "useFlag", "isFeatureEnabled", "false"]);
