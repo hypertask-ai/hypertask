@@ -1,4 +1,3 @@
-/* eslint-disable react/jsx-key */
 import {
   ModalHeaderComp,
   ModalInput,
@@ -89,6 +88,7 @@ const ShowFilterOptions: React.FC<IFilterModalProps & { extraFilters?: React.Rea
           {filteredCommands?.map((filter, index) => {
             return (
               <ModalRowElementContainer
+                key={filter.key}
                 onMouseEnter={() => handleMouseEnter(index)}
                 handleMouseLeave={handleMouseLeave}
                 onClick={() => onClickOrEnterHandler(index)}

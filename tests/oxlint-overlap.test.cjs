@@ -96,11 +96,12 @@ test("supported Next rules retain the preset severity without re-enabling disabl
   }
 });
 
-test("TypeScript suppression comments are forbidden only in the four clean core directories", () => {
+test("TypeScript suppression comments are forbidden only in the five clean directories", () => {
   const owners = oxlintConfig.overrides.filter((block) => block.rules?.["typescript/ban-ts-comment"]);
   assert.equal(oxlintConfig.rules["typescript/ban-ts-comment"], undefined);
   assert.equal(owners.length, 1);
   assert.deepEqual(owners[0].files, [
+    "src/app/**/*.{ts,tsx}",
     "src/lib/**/*.{ts,tsx}",
     "src/utils/**/*.{ts,tsx}",
     "src/hooks/**/*.{ts,tsx}",

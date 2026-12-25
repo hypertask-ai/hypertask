@@ -12,7 +12,7 @@
       "gpt-sol": "6.2",
       "gpt-terra": "6.1",
       "gpt-luna": "6",
-      "gpt-astra": "6"
+      "gpt-astra": "6.3"
     },
     "google": {
       "gemini-flash": "3.8",

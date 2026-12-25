@@ -25,6 +25,9 @@ export type TaskCardLayout = {
 };
 
 const CARD_ROW_GAP = 8;
+const CARD_GAP = 16;
+const FIRST_PAINT_COLUMN_HEIGHT = 1400;
+const PHONE_FIRST_PAINT_COLUMNS = 2;
 const TITLE_LINE_HEIGHT = 18;
 
 const titleLines = (title: string, isMobile: boolean) =>
@@ -64,4 +67,19 @@ export const fittedTaskCardHeight = (
     subtaskRows ? subtaskRows * 16 : null,
   ].filter((row): row is number => row !== null);
   return (isMobile ? 20 : 18) + rows.reduce((sum, row) => sum + row, 0) + (rows.length - 1) * CARD_ROW_GAP;
+};
+
+export const firstPaintCardCount = (
+  tasks: ITask[],
+  columnIndex: number,
+  layout: TaskCardLayout,
+) => {
+  if (layout.isMobile && columnIndex >= PHONE_FIRST_PAINT_COLUMNS) return 0;
+  let filled = 0;
+  let count = 0;
+  while (count < tasks.length && filled < FIRST_PAINT_COLUMN_HEIGHT) {
+    filled += fittedTaskCardHeight(tasks[count], layout) + CARD_GAP;
+    count += 1;
+  }
+  return count;
 };

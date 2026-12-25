@@ -1,5 +1,5 @@
 import { TaskRelations, ISection } from "@/models/model";
-import axios from "axios";
+import { getJson, postJson, postJsonWithResponse } from "@/lib/httpClient";
 
 import { useCallback } from "react";
 import { applyWaitingOnWrite } from "@/lib/waitingOn";
@@ -21,11 +21,15 @@ function createTaskDetailCommandActions(getContext: () => TaskDetailContext, blo
     else if (mode === taskDetailConfig.commandModes.acceptTask)
       return moveTaskToNextColumn(payload);
     else if (mode === taskDetailConfig.commandModes.dueDate)
-      // @ts-expect-error Spreading a nullable task produces optional required ITask fields.
-      setCurrentTask((old) => ({ ...old, dueDate: payload }));
+      setCurrentTask((old) => {
+        if (!old) return old;
+        return { ...old, dueDate: payload };
+      });
     else if (mode === taskDetailConfig.commandModes.assignees)
-      // @ts-expect-error Spreading a nullable task produces optional required ITask fields.
-      setCurrentTask((old) => ({ ...old, assignees: payload }));
+      setCurrentTask((old) => {
+        if (!old) return old;
+        return { ...old, assignees: payload };
+      });
     else if (mode === "WaitingOn")
       setCurrentTask((old) => {
         if (!old) return old;
@@ -84,9 +88,9 @@ function createTaskDetailCommandActions(getContext: () => TaskDetailContext, blo
   const toggleTimeTracking = async () => {
     if (!currentTask?.id) return;
     try {
-      const summary = await axios.get(`/api/time/task?taskId=${currentTask.id}`);
-      await axios.post(
-        summary.data.runningEntry ? "/api/time/stop" : "/api/time/start",
+      const summary = await getJson(`/api/time/task?taskId=${currentTask.id}`);
+      await postJson(
+        summary.runningEntry ? "/api/time/stop" : "/api/time/start",
         { taskId: currentTask.id }
       );
       await Promise.all([
@@ -198,7 +202,7 @@ function createTaskDetailCommandActions(getContext: () => TaskDetailContext, blo
     projectId: number,
     taskId: number
   ) => {
-    const response = await axios.post(taskDetailConfig.apiEndpoints.moveTaskToInbox, {
+    const response = await postJsonWithResponse(taskDetailConfig.apiEndpoints.moveTaskToInbox, {
       userId,
       projectId,
       taskId,

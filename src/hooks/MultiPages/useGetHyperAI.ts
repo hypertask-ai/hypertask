@@ -1,5 +1,4 @@
 import {
-  HTPR_9921_DEDUPE_API_STORMS_FLAG,
   HTPR_9937_BATCH_REALTIME_ZERO_DUPS_FLAG,
 } from "@/lib/flags/keys";
 import { useFlag } from "@/hooks/useFlag";
@@ -12,7 +11,6 @@ export const useGetHyperAI = (
   initialData?: any,
   options?: { enabled?: boolean },
 ) => {
-  const dedupe = useFlag(HTPR_9921_DEDUPE_API_STORMS_FLAG);
   const batchRealtimeZeroDups = useFlag(HTPR_9937_BATCH_REALTIME_ZERO_DUPS_FLAG);
   return useQuery({
     queryKey: ["hyper-ai"],
@@ -21,8 +19,7 @@ export const useGetHyperAI = (
     ...(batchRealtimeZeroDups
       ? { ...(initialData ? { initialData } : {}), staleTime: Infinity, retry: false }
       : {
-          initialData: initialData ?? [],
-          ...(dedupe ? { initialData, staleTime: 60 * 60 * 1000 } : {}),
+          initialData, staleTime: 60 * 60 * 1000,
         }),
   });
 };
