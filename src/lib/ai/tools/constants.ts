@@ -14,17 +14,21 @@ export const DEFAULT_PROVIDER: ProviderId = "openai";
 
 export const DEFAULT_MODEL = "gpt-6-luna";
 
-export const DEFAULT_CLAUDE_MODEL = "claude-sonnet-5.5";
+export const DEFAULT_CLAUDE_MODEL = "claude-sonnet-5.6";
 
 export const MAX_TOOL_STEPS = 32;
 
 export const MAX_BULK_TOOL_TARGETS = 50;
 
 export const CLAUDE_MODELS = new Set([
+  "claude-sonnet-5.6",
   "claude-sonnet-5.5",
+  "claude-sonnet-5-6",
   "claude-sonnet-5-5",
   "claude-sonnet-5",
+  "claude-opus-5.6",
   "claude-opus-5.5",
+  "claude-opus-5-6",
   "claude-opus-5-5",
   "claude-opus-5",
   "claude-haiku-5.5",

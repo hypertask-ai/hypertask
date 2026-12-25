@@ -65,11 +65,15 @@ async function nativeSearchForSelection(provider: string, apiKey: unknown, teamI
 
 const DEFAULT_PROVIDER: ProviderId = "openai";
 const DEFAULT_MODEL = "gpt-6-luna";
-const DEFAULT_CLAUDE_MODEL = "claude-sonnet-5.5";
+const DEFAULT_CLAUDE_MODEL = "claude-sonnet-5.6";
 const CLAUDE_MODELS = new Set([
+  "claude-sonnet-5.6",
+  "claude-sonnet-5-6",
   "claude-sonnet-5.5",
   "claude-sonnet-5-5",
   "claude-sonnet-5",
+  "claude-opus-5.6",
+  "claude-opus-5-6",
   "claude-opus-5.5",
   "claude-opus-5-5",
   "claude-opus-5",
@@ -551,7 +555,7 @@ export async function selectTaskWriterModel(args: {
     : explicitOption
     ? selectionFromModelOption(explicitOption)
     : taskWriterSonnet && !savedModelAutoEnabled
-    ? selectionFromModelOption(getAiModelOptionById("claude-sonnet-5-5-thinking")!)
+    ? selectionFromModelOption(getAiModelOptionById("claude-sonnet-5-6-thinking")!)
     : args.aiFeature
     ? defaultModelSelection(
         teamContext.settings,
@@ -657,7 +661,7 @@ export async function selectTaskWriterModel(args: {
   if (selection.modelOption?.modelKey === "claude-haiku-5-5" && haikuByok?.provider === "openrouter") {
     selection = { ...selection, provider: "openrouter", model: "anthropic/claude-haiku-5.5" };
   }
-  const sonnetSelection = taskWriterSonnet && !autoPick && selection.modelOption?.modelKey === "claude-sonnet-5-5";
+  const sonnetSelection = taskWriterSonnet && !autoPick && selection.modelOption?.modelKey === "claude-sonnet-5-6";
   const pinnedSonnet = sonnetSelection && !namedPickerOption;
   if (pinnedSonnet && selection.modelOption) {
     selection.modelOption = {

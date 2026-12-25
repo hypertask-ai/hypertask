@@ -89,7 +89,7 @@ function harness(t, options) {
       const option = catalog.getAiModelOptionById("claude-sonnet-5-5-instant");
       const credential = options.credential ?? (gateway ? MANAGED_KEY : await byok.getByokOrTeamGatewayApiKeyForModelOption(option, [{ provider: "claude", enabled: true }], { trustedTeamId: "team-1", userId: 985, agentId: options.agent ? "agent-1" : null }));
       modelProvider.registerManagedGatewayKey(MANAGED_KEY);
-      const model = modelProvider.resolveAiModel("claude", "claude-sonnet-5-5", credential, option);
+      const model = modelProvider.resolveAiModel("claude", "claude-sonnet-5-6", credential, option);
       modelProvider.configureAiModelUsage(model, { userId: 985, teamId: "team-1", feature: "chat", ...(options.auto === false ? {} : { autoTokenPassModels: options.models ?? TOKEN_MODELS }) });
       return model;
     },
@@ -175,7 +175,7 @@ test("direct recovery clears fallback attribution; disabled team providers stay 
   assert.equal(await invoke(model, "generate"), "ok:token-pass"); await h.flush();
   assert.equal(h.usage.at(-1).model, TOKEN_MODELS[0]);
   assert.equal(await invoke(model, "generate"), "ok:direct"); await h.flush();
-  assert.equal(h.usage.at(-1).model, "claude-sonnet-5-5");
+  assert.equal(h.usage.at(-1).model, "claude-sonnet-5-6");
   const { tokenPassModelsForSettings } = loadModule("src/app/api/ai/_lib/tokenPassOrder.ts");
   for (const [settings, models] of [[{}, []], [{ providers: { deepseek: true, zhipu: true } }, TOKEN_MODELS], [{ providers: { deepseek: true, zhipu: false } }, [TOKEN_MODELS[0]]], [{ providers: { deepseek: false, zhipu: false } }, []]]) assert.deepEqual(tokenPassModelsForSettings(settings), models);
 });

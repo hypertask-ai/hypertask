@@ -89,7 +89,7 @@ function harness({ savedAuto = false, plan = "Free", saved = null, teamByok = fa
       const observe = (params) => {
         calls.push({ provider, credential, modelId, params });
         if (failFirst && calls.length === 1) throw Object.assign(new Error("Fixture first call unavailable"), { status: 404 });
-        if (unavailable && /sonnet-5[.-]5/.test(modelId)) throw Object.assign(new Error("Fixture model unavailable"), { status: 404 });
+        if (unavailable && /sonnet-5[.-]6/.test(modelId)) throw Object.assign(new Error("Fixture model unavailable"), { status: 404 });
       };
       return {
         specificationVersion: "v4", provider, modelId, supportedUrls: {},
@@ -256,24 +256,24 @@ async function main() {
     for (const [saved, modelOptionId, teamModel, expected] of [
       ["auto", undefined, false, /gpt-6-luna$/],
       ["claude-opus-5-5-thinking", "auto", false, /gpt-6-luna$/],
-      ["auto", "claude-opus-5-5-thinking", false, /claude-opus-5[.-]5$/],
-      ["claude-opus-5-5-thinking", undefined, false, /claude-opus-5[.-]5$/],
+      ["auto", "claude-opus-5-5-thinking", false, /claude-opus-5[.-]6$/],
+      ["claude-opus-5-5-thinking", undefined, false, /claude-opus-5[.-]6$/],
       ["auto", "auto", true, /gpt-6-luna$/],
-      ["auto", "claude-opus-5-5-thinking", true, feature === "taskWriter" ? /claude-opus-5[.-]5$/ : /gpt-6-luna$/],
+      ["auto", "claude-opus-5-5-thinking", true, feature === "taskWriter" ? /claude-opus-5[.-]6$/ : /gpt-6-luna$/],
     ]) {
       const settings = teamModel ? { featureModels: { [feature]: "claude-haiku-5-5" } } : {};
       const h = harness({ plan: "Pro", savedAuto: true, saved, settings });
       assert.match((await h.editor.selectTaskWriterModel({ userId, projectId, aiFeature: feature, modelOptionId })).modelId, expected);
     }
   }
-  assert.equal(catalog.isPremiumAiModelDefinition(catalog.getAiModelDefinition("claude-sonnet-5-5")), true);
+  assert.equal(catalog.isPremiumAiModelDefinition(catalog.getAiModelDefinition("claude-sonnet-5-6")), true);
   for (const kind of ["app", "mcp"]) {
     for (const plan of ["Free", "BYOK", "Pro", "AI"]) {
       for (const saved of [null, "claude-opus-5-5-thinking", "gpt-6.1-sol-high", "custom-endpoint"]) {
         const h = harness({ plan, saved });
         assert.equal((await h.post(kind)).status, 200);
         const call = h.calls.at(-1);
-        assert.equal(call.modelId, "anthropic/claude-sonnet-5.5");
+        assert.equal(call.modelId, "anthropic/claude-sonnet-5.6");
         assert.equal(call.params.providerOptions.anthropic.thinking.type, "adaptive");
         assert.equal(call.params.providerOptions.anthropic.effort, "medium");
         assert.equal(h.preferenceReads(), 0);
@@ -286,20 +286,20 @@ async function main() {
     }
     const teamCredential = harness({ plan: "Pro", saved: "claude-opus-5-5-thinking", teamByok: true });
     assert.equal((await teamCredential.post(kind)).status, 200);
-    assert.equal(teamCredential.calls.at(-1).modelId, "claude-sonnet-5-5");
+    assert.equal(teamCredential.calls.at(-1).modelId, "claude-sonnet-5-6");
     assert.equal(teamCredential.calls.at(-1).params.providerOptions.anthropic.effort, "medium");
     assert.equal(teamCredential.calls.at(-1).credential, teamKey);
     assert.equal(teamCredential.reservations.length, 0);
     const newDefault = harness({ haiku: true });
     assert.equal((await newDefault.post(kind)).status, 200);
-    assert.equal(newDefault.calls.at(-1).modelId, "anthropic/claude-sonnet-5.5");
+    assert.equal(newDefault.calls.at(-1).modelId, "anthropic/claude-sonnet-5.6");
     for (const teamByok of [false, true]) {
       const h = harness({ plan: "Pro", teamByok, failFirst: true });
       const result = await h.post(kind);
       assert.equal(result.status, 200);
       assert.ok(result.content.includes(output));
       assert.equal(h.calls.length, 2);
-      assert.equal(h.calls[1].modelId, teamByok ? "claude-sonnet-5-5" : "anthropic/claude-sonnet-5.5");
+      assert.equal(h.calls[1].modelId, teamByok ? "claude-sonnet-5-6" : "anthropic/claude-sonnet-5.6");
       assert.equal(h.calls[1].credential, teamByok ? teamKey : managedKey);
       assert.equal(h.calls[1].params.providerOptions.anthropic.effort, "medium");
     }
@@ -308,7 +308,7 @@ async function main() {
     assert.ok(!disabledProvider.calls.at(-1).modelId.includes("sonnet"));
     const comment = harness({ plan: "Pro", saved: "claude-opus-5-5-thinking" });
     assert.equal((await comment.post(kind, "write_with_ai")).status, 200);
-    assert.equal(comment.calls.at(-1).modelId, "anthropic/claude-opus-5.5");
+    assert.equal(comment.calls.at(-1).modelId, "anthropic/claude-opus-5.6");
     const disabledFeature = harness({ settings: { featureToggles: { taskWriter: false } } });
     assert.equal((await disabledFeature.post(kind)).status, 403);
     assert.equal(disabledFeature.calls.length, 0);
@@ -323,7 +323,7 @@ async function main() {
   assert.equal(agentWithoutKey.calls.at(-1).credential, teamKey);
   const agentFallback = harness({ plan: "Pro", agentByok: true, agentId: "fixture-agent", failFirst: true });
   assert.equal((await agentFallback.post("mcp")).status, 200);
-  assert.equal(agentFallback.calls[1].modelId, "claude-sonnet-5-5");
+  assert.equal(agentFallback.calls[1].modelId, "claude-sonnet-5-6");
   assert.equal(agentFallback.calls[1].credential, agentKey);
   assert.ok(agentFallback.usage.length > 0);
   assert.ok(agentFallback.usage.every((row) => row.userId === userId && row.agentId === "fixture-agent"));
@@ -333,20 +333,20 @@ async function main() {
     assert.equal(retried.calls.length, 2);
     assert.equal(retried.calls[1].modelId, retried.calls[0].modelId);
     assert.equal(retried.calls[1].credential, retried.calls[0].credential);
-    assert.match(retried.calls[1].modelId, /claude-sonnet-5[.-]5$/);
+    assert.match(retried.calls[1].modelId, /claude-sonnet-5[.-]6$/);
     const failing = harness({ plan: "Pro", teamByok, unavailable: true });
     await failing.post("app").catch(() => null);
     assert.ok(failing.calls.length >= 1);
-    assert.ok(failing.calls.every((call) => /claude-sonnet-5[.-]5$/.test(call.modelId)), failing.calls.map((call) => call.modelId).join());
+    assert.ok(failing.calls.every((call) => /claude-sonnet-5[.-]6$/.test(call.modelId)), failing.calls.map((call) => call.modelId).join());
   }
   const { createAnthropic } = require("@ai-sdk/anthropic");
   const model = createAnthropic({ apiKey: "fixture-sdk", fetch: async (_url, init) => {
     const body = JSON.parse(init.body);
-    assert.equal(body.model, "claude-sonnet-5-5");
+    assert.equal(body.model, "claude-sonnet-5-6");
     assert.equal(body.thinking.type, "adaptive");
     assert.equal(body.output_config.effort, "medium");
-    return Response.json({ id: "fixture", type: "message", role: "assistant", model: "claude-sonnet-5-5", content: [{ type: "text", text: output }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } });
-  } })("claude-sonnet-5-5");
+    return Response.json({ id: "fixture", type: "message", role: "assistant", model: "claude-sonnet-5-6", content: [{ type: "text", text: output }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } });
+  } })("claude-sonnet-5-6");
   const built = harness({ plan: "Pro", teamByok: true });
   await built.post("mcp");
   await model.doGenerate({ prompt: [{ role: "user", content: [{ type: "text", text: "Fixture" }] }], maxOutputTokens: 16000, providerOptions: built.calls[0].params.providerOptions });
