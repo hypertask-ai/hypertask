@@ -42,6 +42,8 @@ import { CommandMode } from "@/models/enums";
 import { getManageColumnRows } from "@/components/Modals/commands/manageColumnTaskCounts";
 import ProgressiveTaskPlaceholder from "../KanbanTaskComponents/ProgressiveTaskPlaceholder";
 import TaskCardPreview from "../KanbanTaskComponents/TaskCardPreview";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_10662_FINISHED_FIRST_CARDS_FLAG } from "@/lib/flags/keys";
 import useHypertasksNavigate from "@/hooks/MultiPages/Route/useHypertasksNavigate";
 import {
   boardCardsCanDraw,
@@ -164,7 +166,8 @@ export const Section = ({
     isMobile: isMbl,
     collapseEmptyRow: true,
   };
-  const firstPaintCards = progressiveRendering
+  const finishedFirstCards = useFlag(HTPR_10662_FINISHED_FIRST_CARDS_FLAG);
+  const firstPaintCards = finishedFirstCards && progressiveRendering
     ? firstPaintCardCount(section.items ?? [], index, cardLayout)
     : 0;
   const shouldWarmInitialTasks = shouldWarmInitialBoardTasks({

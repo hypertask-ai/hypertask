@@ -53,16 +53,16 @@ const TaskCardPreview = ({
       }}
       openDetail={open}
       updateActiveItemAndItemInView={reveal}
-      setShowAssignModal={reveal}
-      setShowEstimateModal={reveal}
-      setShowPriorityModal={reveal}
-      setShowCreateLabelModal={reveal}
-      toggleDueDate={reveal}
+      setShowAssignModal={open}
+      setShowEstimateModal={open}
+      setShowPriorityModal={open}
+      setShowCreateLabelModal={open}
+      toggleDueDate={open}
       toggleDelete={reveal}
       markTaskAsDone={reveal}
       archiveNotificationCallback={reveal}
       handleStarTask={reveal}
-      eHandler={reveal}
+      eHandler={open}
       onParentTaskClick={open}
       onSubtaskClick={open}
     />

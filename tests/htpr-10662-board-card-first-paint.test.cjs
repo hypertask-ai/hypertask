@@ -33,3 +33,21 @@ test("a phone draws finished cards only in the columns it can show first", () =>
   assert.equal(firstPaintCardCount(cards(50), 2, layout(true)), 0);
   assert.ok(firstPaintCardCount(cards(50), 5, layout(false)) > 0);
 });
+
+test("a chip clicked before the board is ready opens the ticket", () => {
+  const Card = () => null;
+  const preview = loadModule(
+    "src/components/PageComponents/Kanban/KanbanTaskComponents/TaskCardPreview.tsx",
+    { "./KanbanTaskCard": { default: Card }, "./BoardCardData": { useBoardCardData: () => undefined } },
+  ).default;
+  const task = { id: 7, projectId: 15, uniqueIndex: 1, title: "Ticket", assignees: [] };
+  for (const chip of [
+    "openDetail", "setShowAssignModal", "setShowEstimateModal", "setShowPriorityModal",
+    "setShowCreateLabelModal", "toggleDueDate", "eHandler",
+  ]) {
+    const opened = [];
+    const card = preview.type({ task, onOpen: (ticket) => opened.push(ticket), onReveal: () => {} });
+    card.props[chip](true);
+    assert.deepEqual(opened, [task], chip);
+  }
+});
