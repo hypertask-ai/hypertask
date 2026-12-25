@@ -33,6 +33,18 @@ test("rejects the historical hand-built involvement dropdown", async () => {
   assert.equal(messages.length, 1);
 });
 
+test("rejects side-anchored and bottom-left rail popover menus", async () => {
+  for (const code of [
+    '<div className="fixed left-14 bottom-3 account-popover bg-modalBackground"><button onClick={switchAccount}>Switch</button><button onClick={openSettings}>Settings</button></div>;',
+    '<div className="absolute left-full bottom-0 z-40 ml-2 w-56 bg-modalBackground"><button onClick={switchAccount}>Switch</button></div>;',
+    '<div data-testid="sidebar-menu" className="fixed left-12 bottom-2 bg-modalBackground"><button onClick={openSettings}>Settings</button></div>;',
+  ]) {
+    const messages = await lint(code, undefined, "no-new-choice-menus");
+    assert.equal(messages.length, 1, code);
+    assert.match(messages[0].message, /Ctrl\+K.*popover menu/i);
+  }
+});
+
 test("rejects aliased library dropdowns, member menus and explicit menu roles", async () => {
   for (const code of [
     'import { Dropdown as Choices } from "reactstrap"; <Choices />;',

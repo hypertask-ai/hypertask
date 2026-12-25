@@ -4,7 +4,7 @@ The canonical visual contract is [`.claude/skills/reuse-existing-ui/reference/st
 
 ## The one rule
 
-Hypertask is **minimal and keyboard-first, modeled on Superhuman.** The design is "invisible until you summon it." On-canvas chrome (buttons, pills, chips, banners, count badges, toggles, settings panels) on task / board / feed / detail surfaces **breaks the product** and is never acceptable. New affordances ship through keyboard shortcuts + the Ctrl+K command palette + the `?` cheatsheet — never a new visible element. Any genuinely-new visible element needs a mockup approved by Valentin first.
+Hypertask is **minimal and keyboard-first, modeled on Superhuman.** The design is "invisible until you summon it." On-canvas chrome (buttons, pills, chips, banners, count badges, toggles, settings panels, and floating popover or dropdown menus) on task / board / feed / detail / rail surfaces **breaks the product** and is never acceptable. New affordances ship through keyboard shortcuts + the Ctrl+K command palette + existing centered modals + the `?` cheatsheet — never a floating popover menu or new visible dropdown. Any genuinely-new visible element needs a mockup approved by Valentin first.
 
 **Never design from memory.** Open the live app or `~/projects/hypertasks-dev` and read the actual component before drawing. Generic "modern SaaS" mockups are rejected on sight.
 
