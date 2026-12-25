@@ -213,7 +213,13 @@ export function createAiChatKeyboard(context: Context, options?: { focusedShortc
       e.preventDefault();
       if (showAiChatInterface) {
         startNewSession();
-        setTimeout(() => { try { editor?.view.dom.focus(); } catch {} }, 0);
+        setTimeout(() => {
+          try {
+            editor?.view.dom.focus();
+          } catch (error) {
+            console.warn("%s", "Could not focus the AI chat editor", error);
+          }
+        }, 0);
         return;
       }
     }
