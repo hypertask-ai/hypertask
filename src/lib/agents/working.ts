@@ -1,5 +1,3 @@
-import type { User } from "@prisma/client";
-import { userIdSchema } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 
@@ -13,11 +11,10 @@ export type TAgentWorkingOn = {
 
 export async function workingOnByAgent(
   agentIds: string[],
-  userId: User["id"],
+  userId: number,
   actingAgentId?: string | null,
 ): Promise<Map<string, TAgentWorkingOn>> {
   if (agentIds.length === 0) return new Map();
-  const viewerId = userIdSchema.parse(userId);
 
   const leases = await prisma.taskLease.findMany({
     relationLoadStrategy: "join",
@@ -26,8 +23,8 @@ export async function workingOnByAgent(
       expiresAt: { gt: new Date() },
       task: {
         project: {
-          ...getProjectWhere(viewerId),
-          AND: [getProjectWhere(viewerId, actingAgentId)],
+          ...getProjectWhere(userId),
+          AND: [getProjectWhere(userId, actingAgentId)],
         },
       },
     },

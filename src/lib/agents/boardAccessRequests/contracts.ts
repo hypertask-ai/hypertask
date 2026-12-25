@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { AgentId, ProjectId } from "@/lib/ids";
 
 export const createBoardAccessRequestSchema = z.object({
   project_id: z.number().int().positive(),
@@ -18,10 +17,10 @@ export type BoardAccessReceipt = {
   nextStep: string;
 };
 export type BoardAccessSummary = BoardAccessReceipt & {
-  agentId: AgentId;
+  agentId: string;
   agentName: string;
   agentPhotoURL: string | null;
-  projectId: ProjectId;
+  projectId: number;
   boardName: string;
   sameTeam: boolean;
   reason: string;
