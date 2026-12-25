@@ -1,6 +1,6 @@
 import type { LanguageModelV4, LanguageModelV4CallOptions } from "@ai-sdk/provider";
 import type { LanguageModelMiddleware } from "ai";
-import { createFundingGatewayLanguageModel, reportAiFundingIncident } from "@/app/api/ai/_lib/aiFunding";
+import { createFundingGatewayLanguageModel, isPaidVercelGatewayFallbackAllowed, reportAiFundingIncident } from "@/app/api/ai/_lib/aiFunding";
 import type { RuntimeProvider, wrapAnthropicStreamWithFallback } from "./modelProvider";
 
 export function createTokenPassFallbackMiddleware(
@@ -56,7 +56,7 @@ export function createTokenPassFallbackMiddleware(
         }
         if (params.abortSignal?.aborted) throw params.abortSignal.reason;
       }
-      reportPaidFallback();
+      if (isPaidVercelGatewayFallbackAllowed()) reportPaidFallback();
       return doGenerate();
     },
     wrapStream: async ({ doStream, params }) => {
@@ -65,7 +65,7 @@ export function createTokenPassFallbackMiddleware(
       if (models === null || params.abortSignal?.aborted) return doStream();
       const next = async (index: number): Promise<Awaited<ReturnType<LanguageModelV4["doStream"]>>> => {
         if (index === models.length) {
-          reportPaidFallback();
+          if (isPaidVercelGatewayFallbackAllowed()) reportPaidFallback();
           return doStream();
         }
         const modelId = models[index];

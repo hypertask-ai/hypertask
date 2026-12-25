@@ -104,16 +104,25 @@ test("internal comped team Haiku shortcut in Task Writer and Chat skips leftover
   assert.deepEqual(await off.defaultByok(), { provider: "claude", credential: CLAUDE_KEY });
 });
 
-for (const [name, setup] of [["no platform Anthropic key", { anthropicKey: null }], ["the monthly credit used up", { credit: "0" }]]) {
-  test(`internal comped team with ${name} keeps paying with its saved keys`, async (t) => {
-    const h = harness(t, { teamId: INTERNAL_TEAM, flagOn: true, byokRows: { deepseek: DEEPSEEK_KEY, claude: CLAUDE_KEY }, ...setup });
-    const funding = await h.autoFunding();
-    assert.equal(funding.payer, "customer");
-    assert.ok(funding.byokProviderFlags.some((flag) => flag.provider === "deepseek" && flag.enabled));
-    assert.deepEqual(await h.defaultByok(), { provider: "claude", credential: CLAUDE_KEY });
-    assert.equal(await h.claudeKey(), CLAUDE_KEY);
-  });
-}
+test("internal comped team with no platform Anthropic key keeps paying with its saved keys", async (t) => {
+  const h = harness(t, { teamId: INTERNAL_TEAM, flagOn: true, byokRows: { deepseek: DEEPSEEK_KEY, claude: CLAUDE_KEY }, anthropicKey: null });
+  const funding = await h.autoFunding();
+  assert.equal(funding.payer, "customer");
+  assert.ok(funding.byokProviderFlags.some((flag) => flag.provider === "deepseek" && flag.enabled));
+  assert.deepEqual(await h.defaultByok(), { provider: "claude", credential: CLAUDE_KEY });
+  assert.equal(await h.claudeKey(), CLAUDE_KEY);
+});
+
+test("internal comped team keeps gifted Anthropic at zero local estimate and leaves only after real credit exhaustion", async (t) => {
+  const h = harness(t, { teamId: INTERNAL_TEAM, flagOn: true, byokRows: { deepseek: DEEPSEEK_KEY, claude: CLAUDE_KEY }, credit: "0" });
+  assert.equal((await h.autoFunding()).payer, "hypertask");
+  const decision = await h.decision();
+  assert.deepEqual([decision.route, decision.credential.apiKey, (await h.haikuKey()).apiKey], ["hypertask-anthropic", PLATFORM_ANTHROPIC_KEY, PLATFORM_ANTHROPIC_KEY]);
+  await h.aiFunding.recordAnthropicCreditExhausted();
+  assert.equal((await h.autoFunding()).payer, "customer");
+  assert.deepEqual(await h.defaultByok(), { provider: "claude", credential: CLAUDE_KEY });
+  assert.equal(await h.claudeKey(), CLAUDE_KEY);
+});
 
 test("internal comped team with the flag off keeps leftover keys first", async (t) => {
   const h = harness(t, { teamId: INTERNAL_TEAM, flagOn: false, byokRows: { deepseek: DEEPSEEK_KEY, claude: CLAUDE_KEY } });

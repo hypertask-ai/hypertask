@@ -82,6 +82,8 @@ function createAiFundingStub(stubs = {}, options = {}) {
     PLATFORM_ANTHROPIC_ENV_VAR: "ANTHROPIC_API_KEY",
     PLATFORM_ANTHROPIC_CREDIT_ENV_VAR: "ANTHROPIC_MONTHLY_CREDIT_USD",
     DEFAULT_ANTHROPIC_MONTHLY_CREDIT_USD: 200,
+    PLATFORM_ALLOW_PAID_VERCEL_GATEWAY_FALLBACK_ENV_VAR: "HYPERTASK_ALLOW_PAID_VERCEL_GATEWAY_FALLBACK",
+    ANTHROPIC_CREDIT_EXHAUSTED_COOLDOWN_SECONDS: 15 * 60,
     PLATFORM_ANTHROPIC_USAGE_PROVIDER: "platform:anthropic",
     AI_FUNDING_TABLE: [],
     isPlatformAnthropicCredential,
@@ -102,9 +104,11 @@ function createAiFundingStub(stubs = {}, options = {}) {
       return true;
     },
     platformAnthropicApiKey: () => options.anthropicApiKey,
+    isPaidVercelGatewayFallbackAllowed: () => options.allowPaidGatewayFallback !== false,
     anthropicMonthlyCreditLimitUsd: () => options.limitUsd ?? 200,
     getAnthropicMonthlySpendUsd: async () => options.spentUsd ?? 0,
     recordAnthropicMonthlySpend: async () => {},
+    recordAnthropicCreditExhausted: async () => {},
     getAnthropicMonthlyCreditState: async () => ({
       month: "2026-11",
       limitUsd: options.limitUsd ?? 200,
