@@ -159,8 +159,7 @@ test("a failed OAuth device approval releases its claim back to pending", async 
   const updates = [];
   const db = { devicePairing: { updateMany: async (args) => { updates.push(args); return { count: 1 }; } } };
   const { approveOAuthDevicePairing } = load("src/lib/auth/devicePairingOAuth.ts", {
-    "@/lib/prisma": { default: db }, "@/lib/flags": { isFeatureEnabled: async (key) => key === "htpr-10397-secondary-state-machines" },
-    "@/lib/flags/definitions/htpr-10397-secondary-state-machines": { HTPR_10397_SECONDARY_STATE_MACHINES_FLAG: "htpr-10397-secondary-state-machines" },
+    "@/lib/prisma": { default: db },
     "@/lib/crypto/byokCipher": { encryptSecret: (value) => value, decryptSecret: (value) => value },
     "./devicePairing": { approveDevicePairing: async () => { throw new Error("approve failed"); }, DEVICE_DELIVERY_RETRY_MS: 1000,
       deviceHash: (value) => value, deviceSecretSchema: { safeParse: () => ({ success: true }) }, DevicePairingError: class extends Error {},
@@ -170,7 +169,7 @@ test("a failed OAuth device approval releases its claim back to pending", async 
   assert.deepEqual(updates[1], { where: { id: "flow-1", state: "CLAIMED", challenge: "ch" }, data: { state: "PENDING", challenge: null, oauthClientId: null, oauthRedirectUri: null } });
 });
 
-test("board access cleanup expires the oldest requests first when the flag is on", async () => {
+test("board access cleanup expires the oldest requests first", async () => {
   const orders = [];
   const db = { $executeRaw: async () => 1, agentBoardAccessRequest: {
     findMany: async ({ orderBy }) => { orders.push(orderBy); return []; }, deleteMany: async () => ({ count: 0 }),
@@ -178,8 +177,7 @@ test("board access cleanup expires the oldest requests first when the flag is on
   db.$transaction = async (run) => run(db);
   const { cleanupBoardAccessRequests } = load("src/lib/agents/boardAccessRequests/service.ts", {
     "@/lib/prisma": { default: db },
-    "@/lib/flags": { FEATURE_FLAG_MODE_LOCK_NAMESPACE: 1, FEATURE_FLAG_OWNER_USER_ID: 1, isFeatureEnabled: async (key) => key === "htpr-10397-secondary-state-machines" },
-    "@/lib/flags/definitions/htpr-10397-secondary-state-machines": { HTPR_10397_SECONDARY_STATE_MACHINES_FLAG: "htpr-10397-secondary-state-machines" },
+    "@/lib/flags": { FEATURE_FLAG_MODE_LOCK_NAMESPACE: 1, FEATURE_FLAG_OWNER_USER_ID: 1 },
     "@/lib/flags/definitions/htpr-7582-agent-access-request": { HTPR_7582_AGENT_ACCESS_REQUEST_FLAG: "htpr-7582-agent-access-request" },
     "@/lib/mcp/managementKeyTeamScope": {}, "@/utils/controllers/agents/boardMembers": {}, "@/utils/controllers/agents/teamScope": {}, "@/lib/realtime/server": {},
   });
