@@ -28,19 +28,14 @@ jobs:
     services:
       postgres: { image: 'ghcr.io/hypertask-ai/ci-postgres:16-bookworm@sha256:bb3e1a57e5407e0a5280b4211980a5e537f4abd234a87014ac979849a78dd825', env: { POSTGRES_DB: hypertask_smoke, POSTGRES_USER: browser_smoke, POSTGRES_PASSWORD: browser_smoke }, credentials: { username: '${{ github.actor }}', password: '${{ github.token }}' }, ports: ['5432:5432'], options: '--health-cmd "pg_isready -U browser_smoke -d hypertask_smoke" --health-interval 5s --health-timeout 5s --health-retries 12' }
     steps:
-      - id: ref
-        env: { EVENT: '${{ github.event_name }}', TARGET: '${{ matrix.target }}', GH_TOKEN: '${{ github.token }}' }
-        run: |
-          sha="$GITHUB_SHA"
-          if [ "$TARGET" = base ]; then
-            query="sha=production&per_page=1"
-            if [ "$EVENT" = schedule ]; then query="$query&until=$(date -u -d '48 hours ago' +%FT%TZ)"; fi
-            sha=$(gh api "repos/$GITHUB_REPOSITORY/commits?$query" --jq '.[0].sha')
-          fi
-          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with: { ref: '${{ steps.ref.outputs.sha }}', path: 'app-${{ matrix.target }}', persist-credentials: false }
+        with: { ref: "${{ matrix.target == 'base' && 'production' || github.sha }}", path: 'app-${{ matrix.target }}', fetch-depth: "${{ github.event_name == 'schedule' && matrix.target == 'base' && 300 || 1 }}", persist-credentials: false }
+      - if: github.event_name == 'schedule' && matrix.target == 'base'
+        working-directory: app-base
+        run: |
+          sha=$(git rev-list -1 --first-parent --before='48 hours ago' HEAD)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          git switch --detach "$sha"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with: { node-version: '^24.22.1', check-latest: true, cache: npm, cache-dependency-path: 'app-${{ matrix.target }}/package-lock.json' }
       - id: versions

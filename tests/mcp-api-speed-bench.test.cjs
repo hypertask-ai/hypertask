@@ -70,7 +70,7 @@ test('nightly run always gates against an older production commit and manual run
   const workflow = readFileSync('.github/workflows/mcp-api-speed.yml', 'utf8');
   assert.match(workflow, /schedule:\n    - cron: '15 4 \* \* \*'/);
   assert.match(workflow, /GATE: "\$\{\{ github\.event_name == 'schedule' \|\| inputs\.gate \}\}"/);
-  assert.match(workflow, /"\$EVENT" = schedule \]; then query="\$query&until=\$\(date -u -d '48 hours ago'/);
+  assert.match(workflow, /if: github\.event_name == 'schedule' && matrix\.target == 'base'\n        working-directory: app-base\n        run: \|\n          sha=\$\(git rev-list -1 --first-parent --before='48 hours ago' HEAD\)/);
   const comparisons = workflow.split('\n').filter(line => line.includes('inputs.compare_base'));
   assert.ok(comparisons.length >= 7);
   for (const line of comparisons) assert.match(line, /github\.event_name [!=]= 'schedule'/);
