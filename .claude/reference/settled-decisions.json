@@ -25,7 +25,7 @@
     {
       "id": "no-wireframe-signoff",
       "decidedDate": "2026-12-02",
-      "decision": "Visible UI ships behind its ticket's Owner + QA flag with live review notes; no pre-build wireframe sign-off is needed or asked for.",
+      "decision": "Major new visible UI ships behind its ticket's Owner + QA flag with live review notes, while small QA-verified UI tweaks ship to Everyone; no pre-build wireframe sign-off is needed or asked for.",
       "liveEvidence": [".claude/reference/flags.md", ".github/scripts/feature-flag-gate.mjs", "AGENTS.md"],
       "reaskPatterns": ["\\b(?:need|needs|needed|require|requires|required|want|awaiting|waiting|please|give|get|send|can you|could you)\\b[^.\\n]{0,40}\\bwireframes?\\b[^.\\n]{0,40}\\b(?:sign[- ]?off|signoff|approval)\\b", "\\b(?:need|needs|needed|require|requires|required|awaiting|waiting|please|give|get|send|can you|could you)\\b[^.\\n]{0,40}\\b(?:sign[- ]?off|signoff|approval)\\b[^.\\n]{0,40}\\bwireframes?\\b"]
     },

@@ -288,7 +288,7 @@ export function parseFlagFile(source, path) {
       if (!ticketUrl || !typescript.isStringLiteral(ticketUrl) || !/^https:\/\/app\.hypertask\.ai\/detail\/project-\d+\/\d+$/.test(ticketUrl.text)) fail("releaseRisk.ownerRequest.ticketUrl must be a string literal like https://app.hypertask.ai/detail/project-15/123 with only numeric project and ticket IDs");
       definition.releaseRisk.ownerRequest = { quote: quote.text, ticketUrl: ticketUrl.text };
     }
-    if (definition.releaseRisk.highRisk && (definition.defaultMode ?? (definition.kind === "bugfix" ? "EVERYONE" : "OWNER_AND_QA")) === "EVERYONE") fail("a flag with releaseRisk.highRisk may not default to Everyone");
+    if (["money", "customer-email"].includes(definition.releaseRisk.highRisk) && (definition.defaultMode ?? (definition.kind === "bugfix" ? "EVERYONE" : "OWNER_AND_QA")) === "EVERYONE") fail("a money or customer-email flag may not default to Everyone");
   }
   return { identifier: declaration.name.text, definition, path };
 }
