@@ -1,9 +1,9 @@
 
 "use client";
 import { useAiChatAutoOpen } from "@/hooks/General/useAiChatAutoOpen";
-import { HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG } from "@/lib/flags/keys";
+import { HTPR_10616_SIDEBAR_ACCOUNT_AVATAR_FLAG, HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG } from "@/lib/flags/keys";
 import { HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG } from "@/lib/flags/definitions/htpr-9936-defer-startup-banners-modals";
-import { useAccountSwitchShortcut } from "@/hooks/General/useAccountSwitchShortcut";
+import { rememberSwitchConfirmation, useAccountSwitchShortcut } from "@/hooks/General/useAccountSwitchShortcut";
 import {
   lazy,
   ReactNode,
@@ -132,6 +132,7 @@ import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import useHypertasksNavigate from "@/hooks/MultiPages/Route/useHypertasksNavigate";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { isFavoriteBoardShortcut } from "@/lib/constants/shortcuts";
+import { useFavoriteBoardDoubleTap } from "@/hooks/General/useFavoriteBoardDoubleTap";
 import { sidebarChatTypingBlocksShortcuts, sidebarChatTypingCapture } from "@/lib/keyboard/sidebarChatTyping";
 import { isControlQFocusShortcut } from "@/lib/aiChat/chatFocusShortcut";
 import { shouldRenderGlobalCommandMenu } from "@/lib/constants/commandCenterShortcut";
@@ -343,7 +344,7 @@ export default function GlobalProvider({
   useMobileToastAutoDismiss();
   useMobileToastAutoDismiss(SINGLE_UNDO_TOASTER_ID);
   useTaskBoxOutlinesFlag();
-  useAccountSwitchShortcut(authenticatedUserId !== null);
+  useAccountSwitchShortcut(authenticatedUserId !== null, useFlag(HTPR_10616_SIDEBAR_ACCOUNT_AVATAR_FLAG) ? rememberSwitchConfirmation : undefined);
   const isApple = useDeviceContext();
   const mbl = useContext(MobileViewContext);
   const pathname = usePathname();
@@ -644,6 +645,7 @@ export default function GlobalProvider({
     isStraightBoardAccount(currentUser as StraightBoardAccount | null) && !isGuestUser(currentUser);
   const straightBoardSignupOn = useFlag(HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG);
   const emailVerificationBlocking = showEmailVerificationModal && !enrolledStraightBoard;
+  useFavoriteBoardDoubleTap({ favorites, isApple, pathname, blocked: showTrialModal || emailVerificationBlocking });
 
   const navigateFromGlobalGShortcut = useCallback(
     async (action: GlobalGShortcutAction) => {
@@ -745,7 +747,6 @@ export default function GlobalProvider({
     if (!areGlobalShortcutsEnabled(pathname)) return;
     if (favorites && !pathname?.startsWith("/project")) {
       if (isFavoriteBoardShortcut(e, isApple)) {
-        e.preventDefault();
         const digit = parseInt(e.code.replace("Digit", ""));
         const index = favorites?.findIndex(
           (favorite) => favorite.index === digit,
@@ -1247,7 +1248,6 @@ export default function GlobalProvider({
     handleKeyUp,
     showTrialModal,
   ]);
-
 
   return (
     <div className="scrollbar-none text-white-black">

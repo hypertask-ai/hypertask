@@ -27,7 +27,8 @@ test("HTPR-6196: task cards use the project from their rendered board snapshot",
   assert.match(section, /project: IProject;/);
   assert.match(section, /const currentProject = project;/);
   assert.doesNotMatch(section, /useRecoilValue\(currentProjectAtom\)/);
-  assert.equal(section.match(/project=\{currentProject\}/g)?.length, 2);
+  assert.match(section, /<TaskCardPreview[^>]*?project=\{currentProject\}/);
+  assert.equal(section.match(/project=\{currentProject\}/g)?.length, 3);
   assert.doesNotMatch(task, /currentProjectAtom|_currentProject/);
   assert.match(task, /<KanbanTaskCard[\s\S]*?project=\{project\}/);
 });

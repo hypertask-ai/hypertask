@@ -1,3 +1,4 @@
+import { parseUserId, type UserId } from "@/lib/ids";
 import type { McpAuthContext } from "@/lib/mcp/auth/types";
 import { withAgentScopeRequest, prepareAgentScope } from "@/lib/auth/agentScope";
 import { NextRequest, NextResponse } from 'next/server'
@@ -9,7 +10,7 @@ type NextResponseOrNull = NextResponse | null
 export type TaskWriteProbeHandlerDeps = {
   checkRateLimit: (request: NextRequest) => Promise<NextResponseOrNull>
   validateAuth: (request: NextRequest) => Promise<McpAuthContext | null>
-  runProbe: (userId: number, options?: TaskWriteProbeDeps) => Promise<TaskWriteProbeResult>
+  runProbe: (userId: UserId, options?: TaskWriteProbeDeps) => Promise<TaskWriteProbeResult>
 }
 
 export function createTaskWriteProbeHandler(deps: TaskWriteProbeHandlerDeps) {
@@ -19,7 +20,8 @@ export function createTaskWriteProbeHandler(deps: TaskWriteProbeHandlerDeps) {
     if (rateLimited) return rateLimited
 
     const ctx = await deps.validateAuth(request)
-    if (!ctx?.user?.id || (ctx.agentId && ctx.teamScope === undefined)) {
+    const userId = parseUserId(ctx?.user?.id)
+    if (!ctx || !userId.ok || (ctx.agentId && ctx.teamScope === undefined)) {
       return NextResponse.json(
         {
           success: false,
@@ -29,8 +31,8 @@ export function createTaskWriteProbeHandler(deps: TaskWriteProbeHandlerDeps) {
       )
     }
 
-    await prepareAgentScope(ctx.user.id, ctx.agentId)
-    const result = await deps.runProbe(ctx.user.id, { agentId: ctx.agentId, teamScope: ctx.teamScope })
+    await prepareAgentScope(userId.value, ctx.agentId)
+    const result = await deps.runProbe(userId.value, { agentId: ctx.agentId, teamScope: ctx.teamScope })
 
     const body =
       result.status === 'healthy'
@@ -50,12 +52,12 @@ export function createTaskWriteProbeHandler(deps: TaskWriteProbeHandlerDeps) {
 export type TaskWriteProbeProvisionHandlerDeps = {
   checkRateLimit: (request: NextRequest) => Promise<NextResponseOrNull>
   validateAuth: (request: NextRequest) => Promise<McpAuthContext | null>
-  ensureFixture: (userId: number) => Promise<{ id: number }>
-  projectName?: (userId: number) => string
+  ensureFixture: (userId: UserId) => Promise<{ id: number }>
+  projectName?: (userId: UserId) => string
 }
 
 const noStore = { 'Cache-Control': 'private, no-store' }
-const defaultProjectName = (userId: number) => `ht-task-write-probe-u${userId}`
+const defaultProjectName = (userId: UserId) => `ht-task-write-probe-u${userId}`
 
 export function createTaskWriteProbeProvisionHandler(deps: TaskWriteProbeProvisionHandlerDeps) {
   const resolveProjectName = deps.projectName ?? defaultProjectName
@@ -64,7 +66,8 @@ export function createTaskWriteProbeProvisionHandler(deps: TaskWriteProbeProvisi
     if (rateLimited) return rateLimited
 
     const ctx = await deps.validateAuth(request)
-    if (!ctx?.user?.id) {
+    const userId = parseUserId(ctx?.user?.id)
+    if (!ctx || !userId.ok) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized. Invalid or missing authentication token.' },
         { status: 401, headers: noStore },
@@ -78,9 +81,9 @@ export function createTaskWriteProbeProvisionHandler(deps: TaskWriteProbeProvisi
     }
 
     try {
-      const fixture = await deps.ensureFixture(ctx.user.id)
+      const fixture = await deps.ensureFixture(userId.value)
       return NextResponse.json(
-        { success: true, fixture: { taskId: fixture.id, projectName: resolveProjectName(ctx.user.id) } },
+        { success: true, fixture: { taskId: fixture.id, projectName: resolveProjectName(userId.value) } },
         { status: 200, headers: noStore },
       )
     } catch (err) {

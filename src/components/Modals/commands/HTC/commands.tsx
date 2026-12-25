@@ -127,6 +127,7 @@ const Commands = (props: Props) => {
     composeOnCreatedRef.current = showCommands.composeOnCreated;
   }
   const [writing, setWriting] = useState(false);
+  const [openedAt] = useState(() => Date.now());
   const { resetShowCommands } = useHypertasksRecoilStates()
   const isMobile = useContext(MobileViewContext);
   const { endTour } = useTourContext();
@@ -189,10 +190,8 @@ const Commands = (props: Props) => {
     "projectsAllMinimal",
   ]);
   const allCommands_ = useMemo(() => {
-    // eslint-disable-next-line react-hooks/purity -- frecency scores are intentionally computed against the render-time clock; memo deps control recompute
-    const now = Date.now();
     return buildPaletteCommands({
-      now, boardLayout, calendarSettings, projects, currentProject, frequentlyUsed, contextOptions,
+      now: openedAt, boardLayout, calendarSettings, projects, currentProject, frequentlyUsed, contextOptions,
       getCommands, triageInboxEnabled, appShellRailOn, kanbanSelectAllEnabled: true,
       selectedTasksFirst, pinCommentActions, pageActions, pagesEnabled: true, standalonePages: true, pathname,
       isMobile, onAgentChat, onCalendar, onMyTasks, showByokApiKeys, hiddenBasetenCommandKey,
