@@ -1,6 +1,6 @@
 "use client";
 
-import axios from "axios";
+import { deleteJson, patchJson } from "@/lib/httpClient";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
@@ -49,13 +49,8 @@ export default function BoardMemorySection() {
     },
   });
   const toggleMutation = useMutation({
-    mutationFn: async (enabled: boolean) =>
-      (
-        await axios.patch<{ enabled: boolean }>(boardMemoryRoute, {
-          enabled,
-          projectId,
-        })
-      ).data,
+    mutationFn: (enabled: boolean) =>
+      patchJson<{ enabled: boolean }>(boardMemoryRoute, { enabled, projectId }),
     onSuccess: ({ enabled }) => {
       queryClient.setQueryData<BoardMemoryState>(queryKey, (current) =>
         current ? { ...current, enabled } : current,
@@ -65,9 +60,9 @@ export default function BoardMemorySection() {
   });
   const deleteMutation = useMutation({
     mutationFn: async (source: string) => {
-      await axios.delete(boardMemoryRoute, {
-        params: { projectId, source },
-      });
+      const params = new URLSearchParams({ source });
+      if (projectId !== undefined) params.set("projectId", String(projectId));
+      await deleteJson(`${boardMemoryRoute}?${params}`);
       return source;
     },
     onSuccess: (source) => {

@@ -30,7 +30,8 @@ function harness(name, options = {}) {
     useEffect: (callback, dependencies) => effects.push({ callback, dependencies }),
   };
   const mocks = {
-    axios: { default: { isAxiosError: (error) => Boolean(error?.response), get: (...args) => respond("old", ...args), patch: (...args) => respond("patch", ...args), delete: (...args) => respond("delete", ...args) } },
+    axios: { default: { isAxiosError: (error) => Boolean(error?.response), get: (...args) => respond("old", ...args) } },
+    "@/lib/httpClient": { patchJson: async (...args) => (await respond("patch", ...args)).data, deleteJson: async (...args) => (await respond("delete", ...args)).data },
     react,
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/api/typedClient": { listSkills: (...args) => respond("typed-skills", ...args), getBoardMemory: (...args) => respond("typed-memory", ...args) },
@@ -89,7 +90,7 @@ test("BoardMemorySection keeps typed reads, query and mutations", async () => {
     assert.deepEqual(h.calls, [["typed-memory", 15]]);
     assert.match(text(tree), data.memories.length ? /Use member/ : /No learned facts yet/);
     await h.mutations[0].mutationFn(true); await h.mutations[1].mutationFn("legacy");
-    assert.deepEqual(h.calls.slice(1), [["patch", "/api/ai/project/memory", { enabled: true, projectId: 15 }], ["delete", "/api/ai/project/memory", { params: { projectId: 15, source: "legacy" } }]]);
+    assert.deepEqual(h.calls.slice(1), [["patch", "/api/ai/project/memory", { enabled: true, projectId: 15 }], ["delete", "/api/ai/project/memory?source=legacy&projectId=15"]]);
   }
   const h = harness("BoardMemorySection", { noProject: true });
   assert.equal(h.render(), null); assert.equal(h.query.enabled, false); assert.deepEqual(h.calls, []);

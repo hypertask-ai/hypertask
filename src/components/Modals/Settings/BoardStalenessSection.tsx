@@ -1,6 +1,6 @@
 "use client";
 
-import axios from "axios";
+import { postJson } from "@/lib/httpClient";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { notifyError } from "@/lib/errors/userError";
@@ -33,7 +33,7 @@ const BoardStalenessSetting = ({ project }: { project: IProject }) => {
   );
   const mutation = useMutation({
     mutationFn: async (update: StalenessUpdate) => {
-      await axios.post("/api/projects/staleness", {
+      await postJson("/api/projects/staleness", {
         projectId: project.id,
         ...update,
       });
@@ -227,7 +227,7 @@ const BoardAutoArchiveSetting = ({ project }: { project: IProject }) => {
       days?: number;
       enabled: boolean;
     }) => {
-      await axios.post("/api/projects/auto-archive", {
+      await postJson("/api/projects/auto-archive", {
         projectId: project.id,
         enabled,
         ...(days === undefined ? {} : { days }),
