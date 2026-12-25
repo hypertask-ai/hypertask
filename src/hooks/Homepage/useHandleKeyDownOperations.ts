@@ -325,12 +325,16 @@ const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
   
 
         useEffect(() => {
-            const debouncedKeyDown = throttle(handleKeyDown, 20);
-            
-            document.addEventListener("keydown", debouncedKeyDown);
+            const throttledKeyDown = throttle(handleKeyDown, 20);
+            const onKeyDown = (e: KeyboardEvent) =>
+              isFavoriteBoardShortcut(e, isApple) && isAIChatElementFocused()
+                ? handleKeyDown(e)
+                : throttledKeyDown(e);
+
+            document.addEventListener("keydown", onKeyDown);
 
                 return () => {
-            document.removeEventListener("keydown", debouncedKeyDown);
+            document.removeEventListener("keydown", onKeyDown);
             };
 
         }, [sections, undoData, showCommands, firstTask, _currentProject, handleKeyDown]);
