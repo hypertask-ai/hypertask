@@ -16,15 +16,17 @@ import { BOARD_DOCUMENT_ROUTE_HEADER, BOARD_DOCUMENT_TIMEOUT_MS,
 import { hydrateBoardSections, hydrateBoardWithPayload, type BoardTasksPayload } from "./boardPayload";
 import { pinProjectViewToUrl, projectBoardFirstScreen } from "./boardView";
 
-const SAVED_CARD_PARTS_TIMEOUT_MS = 300;
+const SAVED_CARD_PARTS_TIMEOUT_MS = 600;
+const BOARD_ASSEMBLY_RESERVE_MS = 100;
 
-async function savedCardParts(userId: number) {
+async function savedCardParts(userId: number, deadline: number) {
+  const timeout = Math.min(SAVED_CARD_PARTS_TIMEOUT_MS, deadline - performance.now() - BOARD_ASSEMBLY_RESERVE_MS);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const read = fetchUserPreferenceController(userId).then(({ status, res }) => status === 500
     ? undefined
     : shownCardParts(resolveCardParts("cardParts" in res ? res.cardParts : undefined, undefined) ?? DEFAULT_CARD_PARTS));
   try {
-    return await Promise.race([read, new Promise<undefined>((resolve) => { timer = setTimeout(() => resolve(undefined), SAVED_CARD_PARTS_TIMEOUT_MS); })]);
+    return await Promise.race([read, new Promise<undefined>((resolve) => { timer = setTimeout(() => resolve(undefined), timeout); })]);
   } finally {
     clearTimeout(timer);
   }
@@ -49,7 +51,7 @@ export async function readBoardDocument(route: string, displayCookie: string | u
   const [response, counts, cardParts] = await Promise.all([
     getBoardTasks(projectId, user.id, user.id, { parallel: true }),
     notificationGetCount(user.id, principal),
-    display.cardParts ? undefined : savedCardParts(user.id),
+    display.cardParts ? undefined : savedCardParts(user.id, deadline),
   ]);
   if (performance.now() > deadline || response.status !== 200 || !("tasks" in response.json) ||
       counts.status !== 200 || !("all" in counts.json) || !("unseen" in counts.json)) return null;

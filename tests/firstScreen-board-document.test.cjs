@@ -203,6 +203,23 @@ test('a display cookie without card parts gets the saved card parts from the ser
   assert.deepEqual(preferenceReads, [985, 985]);
 });
 
+test('a cold card parts read is used while it still fits the first paint deadline', async () => {
+  reset();
+  savedParts = { priority: true, people: false };
+  const preferences = require.cache[path.join(root, 'src/utils/controllers/users/fetch_preferences.ts')].exports;
+  const original = preferences.fetchUserPreferenceController;
+  preferences.fetchUserPreferenceController = async id => {
+    await new Promise(resolve => setTimeout(resolve, 400));
+    return original(id);
+  };
+  try {
+    const snapshot = await readBoardDocument('/project?id=15', JSON.stringify(display), performance.now() + 800);
+    assert.deepEqual(snapshot.display.cardParts, ['priority']);
+  } finally {
+    preferences.fetchUserPreferenceController = original;
+  }
+});
+
 test('a slow saved card parts read never costs the server first paint', async () => {
   reset();
   const slow = require.cache[path.join(root, 'src/utils/controllers/users/fetch_preferences.ts')].exports;
