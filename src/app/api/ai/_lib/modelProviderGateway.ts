@@ -11,8 +11,10 @@ import {
   createFundingGatewayImageModel,
   createFundingGatewayLanguageModel,
   isAnthropicModelId,
+  isPaidVercelGatewayFallbackAllowed,
   isVercelAiGatewayKey,
   PLATFORM_ANTHROPIC_USAGE_PROVIDER,
+  recordAnthropicCreditExhausted,
   reportAiFundingIncident,
   toGatewayAnthropicModelSlug,
   type GatewayFundingSource,
@@ -88,6 +90,41 @@ export function fundedAllowanceMiddleware(
   });
 }
 
+const PAID_GATEWAY_DISABLED_MESSAGE =
+  "Paid Vercel AI Gateway is disabled; set HYPERTASK_ALLOW_PAID_VERCEL_GATEWAY_FALLBACK=true to allow paid fallback";
+
+function isTokenPassOnly(only: unknown): boolean {
+  return Array.isArray(only) && only.length === 1 && only[0] === "token-pass";
+}
+
+export function createPaidGatewayBlockMiddleware(
+  fundingSource: "managed" | "shared",
+  runtimeProvider?: RuntimeProvider,
+): LanguageModelMiddleware {
+  const assertPaidGatewayAllowed = () => {
+    if (isPaidVercelGatewayFallbackAllowed()) return;
+    void reportAiFundingIncident({
+      cause: "paid_gateway_disabled",
+      provider: "gateway",
+      fundingSource,
+      teamId: runtimeProvider?.usageContext?.teamId ?? null,
+      feature: runtimeProvider?.usageContext?.feature ?? null,
+    });
+    throw new Error(PAID_GATEWAY_DISABLED_MESSAGE);
+  };
+  return {
+    specificationVersion: "v4",
+    wrapGenerate: async ({ doGenerate, params }) => {
+      if (!isTokenPassOnly(params.providerOptions?.gateway?.only)) assertPaidGatewayAllowed();
+      return doGenerate();
+    },
+    wrapStream: async ({ doStream, params }) => {
+      if (!isTokenPassOnly(params.providerOptions?.gateway?.only)) assertPaidGatewayAllowed();
+      return doStream();
+    },
+  };
+}
+
 export function createDirectAnthropicWithGatewayFallbackMiddleware(
   modelId: string,
   credential: PlatformAnthropicCredential,
@@ -95,14 +132,20 @@ export function createDirectAnthropicWithGatewayFallbackMiddleware(
   modelOption?: TAiModelOption,
 ): LanguageModelMiddleware {
   const gatewaySlug = toGatewayAnthropicModelSlug(modelId, modelOption);
-  const reportDirectError = (error: unknown) => {
+  const reportDirectError = async (error: unknown) => {
+    const errorClass = classifySafeProviderError(error);
+    if (errorClass === "credit_exhausted") await recordAnthropicCreditExhausted();
     void reportAiFundingIncident({
       cause: "anthropic_error",
       provider: "anthropic",
       fundingSource: credential.gatewayFundingSource ?? "platform",
-      errorClass: classifySafeProviderError(error),
+      errorClass,
     });
   };
+  const allowGatewayFallback = () =>
+    Boolean(credential.fallbackGatewayApiKey) &&
+    (isPaidVercelGatewayFallbackAllowed() ||
+      Boolean(runtimeProvider.usageContext?.autoTokenPassModels?.length));
   const fallbackModel = () => {
     runtimeProvider.provider = "gateway";
     return gatewayLanguageModel(gatewaySlug, credential.fallbackGatewayApiKey!, false, false, runtimeProvider) as ReturnType<typeof wrapLanguageModel>;
@@ -112,19 +155,21 @@ export function createDirectAnthropicWithGatewayFallbackMiddleware(
     wrapGenerate: async ({ doGenerate, params }) => {
       runtimeProvider.provider = PLATFORM_ANTHROPIC_USAGE_PROVIDER;
       runtimeProvider.modelId = undefined;
+      let result: Awaited<ReturnType<typeof doGenerate>>;
       try {
-        const result = await doGenerate();
-        const failure = failedFinishReason(result);
-        if (!failure) return result;
-        reportDirectError(failure);
-        if (params.abortSignal?.aborted || !credential.fallbackGatewayApiKey) return result;
-        await recordReplacedDirectUsage(modelId, result.usage, runtimeProvider.usageContext);
-        return fallbackModel().doGenerate(params);
+        result = await doGenerate();
       } catch (error) {
-        if (params.abortSignal?.aborted || !credential.fallbackGatewayApiKey) throw error;
-        reportDirectError(error);
+        if (params.abortSignal?.aborted) throw error;
+        await reportDirectError(error);
+        if (!allowGatewayFallback()) throw error;
         return fallbackModel().doGenerate(params);
       }
+      const failure = failedFinishReason(result);
+      if (!failure) return result;
+      await reportDirectError(failure);
+      if (params.abortSignal?.aborted || !allowGatewayFallback()) return result;
+      await recordReplacedDirectUsage(modelId, result.usage, runtimeProvider.usageContext);
+      return fallbackModel().doGenerate(params);
     },
     wrapStream: async ({ doStream, params }) => {
       runtimeProvider.provider = PLATFORM_ANTHROPIC_USAGE_PROVIDER;
@@ -133,7 +178,7 @@ export function createDirectAnthropicWithGatewayFallbackMiddleware(
         doStream,
         () => fallbackModel().doStream(params),
         reportDirectError,
-        () => Boolean(credential.fallbackGatewayApiKey),
+        allowGatewayFallback,
         () => Boolean(params.abortSignal?.aborted),
         (chunk) => recordReplacedDirectUsage(modelId, chunk.type === "finish" ? chunk.usage : undefined, runtimeProvider.usageContext),
       );
@@ -165,6 +210,7 @@ export function gatewayLanguageModel(
   }
   middlewares.push(
     createTokenPassFallbackMiddleware(gatewayApiKey, fundingSource, runtimeProvider, wrapAnthropicStreamWithFallback),
+    createPaidGatewayBlockMiddleware(fundingSource, runtimeProvider),
     createGatewayFailureReportingMiddleware(fundingSource),
   );
   const funded = wrapLanguageModel({

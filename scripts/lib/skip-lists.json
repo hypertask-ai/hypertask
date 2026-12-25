@@ -6,6 +6,11 @@
     "rule": "ci/pr-size-exclusions",
     "keys": ["excludedFiles", "excludedDirectories", "excludedSuffixes", "removedExcludedDirectories", "removedExcludedSuffixes"]
   },
+  "eslint-local-rules/api-boundary-schema-baseline.json": {
+    "rule": "api-boundary-schema/require-parsed-json",
+    "owner": "@valentinyeo",
+    "expires": "2027-06-03"
+  },
   "eslint-local-rules/caller-refusals-baseline.json": {
     "rule": "caller-refusals/boundary"
   },

@@ -4,6 +4,7 @@ import {
   createFundingAnthropicLanguageModel,
   isPlatformAnthropicCredential,
   PLATFORM_ANTHROPIC_USAGE_PROVIDER,
+  recordAnthropicCreditExhausted,
   reportAiFundingIncident,
   resolveHypertaskAnthropicCredential,
   toDirectAnthropicModelId,
@@ -20,11 +21,13 @@ export function createHypertaskGatewayAnthropicFirstMiddleware(
 ): LanguageModelMiddleware {
   const directModelId = toDirectAnthropicModelId(modelSlug);
   const reportDirectError = (error: unknown) => {
+    const errorClass = classifySafeProviderError(error);
+    if (errorClass === "credit_exhausted") void recordAnthropicCreditExhausted();
     void reportAiFundingIncident({
       cause: "anthropic_error",
       provider: "anthropic",
       fundingSource,
-      errorClass: classifySafeProviderError(error),
+      errorClass,
     });
   };
   const tryDirect = async () => {

@@ -15,5 +15,122 @@
       "owner": "@valentinyeo",
       "expires": "2027-06-03"
     }
+  },
+  "eslint-local-rules/api-boundary-schema-baseline.json": {
+    "src/app/api/agents/[agentId]/route.ts": {
+      "rule": "api-boundary-schema/require-parsed-json",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "src/app/api/auth/instant-signup/route.ts": {
+      "rule": "api-boundary-schema/require-parsed-json",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "src/app/api/auth/send-email-link/route.ts": {
+      "rule": "api-boundary-schema/require-parsed-json",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "src/app/api/auth/verify-code/route.ts": {
+      "rule": "api-boundary-schema/require-parsed-json",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "src/app/api/auth/verify-email-token/route.ts": {
+      "rule": "api-boundary-schema/require-parsed-json",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "src/app/api/mcp/agents/runs/[id]/activities/[activityId]/select/route.ts": {
+      "rule": "api-boundary-schema/require-parsed-json",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "src/app/api/mcp/agents/runs/[id]/activities/route.ts": {
+      "rule": "api-boundary-schema/require-parsed-json",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "src/app/api/mcp/agents/runtime-heartbeat/route.ts": {
+      "rule": "api-boundary-schema/require-parsed-json",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "src/app/api/mcp/chat/activity/route.ts": {
+      "rule": "api-boundary-schema/require-parsed-json",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "src/app/api/mcp/chat/heartbeat/route.ts": {
+      "rule": "api-boundary-schema/require-parsed-json",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "src/app/api/mcp/chat/rooms/[roomId]/messages/route.ts": {
+      "rule": "api-boundary-schema/require-parsed-json",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "src/app/api/mcp/chat/sessions/[sessionId]/messages/route.ts": {
+      "rule": "api-boundary-schema/require-parsed-json",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "src/app/api/mcp/feedback/route.ts": {
+      "rule": "api-boundary-schema/require-parsed-json",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "src/app/api/mcp/inbox/seen/route.ts": {
+      "rule": "api-boundary-schema/require-parsed-json",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "src/app/api/mcp/tasks/batch/route.ts": {
+      "rule": "api-boundary-schema/require-parsed-json",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "src/app/api/mcp/tasks/escalate/route.ts": {
+      "rule": "api-boundary-schema/require-parsed-json",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "src/app/api/mcp/tasks/evidence/route.ts": {
+      "rule": "api-boundary-schema/require-parsed-json",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "src/app/api/mcp/tasks/lease/claim/route.ts": {
+      "rule": "api-boundary-schema/require-parsed-json",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "src/app/api/mcp/tasks/lease/heartbeat/route.ts": {
+      "rule": "api-boundary-schema/require-parsed-json",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "src/app/api/mcp/tasks/lease/release/route.ts": {
+      "rule": "api-boundary-schema/require-parsed-json",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "src/app/api/mcp/tasks/session/route.ts": {
+      "rule": "api-boundary-schema/require-parsed-json",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "src/app/api/ops/core-actions-smoke/route.ts": {
+      "rule": "api-boundary-schema/require-parsed-json",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "src/app/api/settings/billing/route.ts": {
+      "rule": "api-boundary-schema/require-parsed-json",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    }
   }
 }

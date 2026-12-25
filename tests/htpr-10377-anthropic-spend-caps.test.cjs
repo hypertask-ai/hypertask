@@ -2,7 +2,7 @@ const test = require("node:test"), assert = require("node:assert/strict"), ai = 
 const { stubFlags } = require("./helpers/flags.cjs"), { loadModule } = require("./helpers/loadModule.cjs");
 const TEAM = "htpr-10377-team", CAP_USD = 5, CAP_MICRO_USD = 5_000_000, MANAGED_KEY = "vck_fixture_managed_10377", PLATFORM_ANTHROPIC_KEY = "sk-ant-platform-10377", JOURNAL_OLD_ENOUGH_MS = 26 * 60 * 1000;
 let gatewayFunding, gatewayState; const client = fakeRedis();
-const originalFetch = global.fetch, originalEnv = Object.fromEntries(["NODE_ENV", "VERCEL_ENV", "AI_GATEWAY_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_MONTHLY_CREDIT_USD"].map((key) => [key, process.env[key]]));
+const originalFetch = global.fetch, originalEnv = Object.fromEntries(["NODE_ENV", "VERCEL_ENV", "AI_GATEWAY_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_MONTHLY_CREDIT_USD", "HYPERTASK_ALLOW_PAID_VERCEL_GATEWAY_FALLBACK"].map((key) => [key, process.env[key]]));
 function installFetch() { global.fetch = async (url) => {
     const value = String(url); if (value.endsWith("/models")) return new Response(JSON.stringify({ data: [{ id: "test/model", pricing: { input: "0", output: "0.00005" } }, { id: "anthropic/claude-sonnet-5.5", pricing: { input: "0.000003", output: "0.000015" } }] }));
     if (!value.includes("/report?")) throw new Error(`Unexpected fetch ${value}`); gatewayState.reportCalls += 1;
@@ -175,7 +175,7 @@ test("no-gateway-key direct Anthropic calls infer funding source and enforce cap
   await assert.rejects(model.doGenerate({ prompt: [], providerOptions }), (error) => error instanceof sharedAllowance.SharedAiAllowanceExceededError); assert.equal(providerCalls.length, 1); assert.equal(gatewayState.reportCalls, 0); await Promise.all(pending);
 });
 test("direct Anthropic fallback to Gateway does not credit direct-Anthropic spend ledger", async () => {
-  await resetTeam("fallback-team"); Object.assign(process.env, { NODE_ENV: "production", VERCEL_ENV: "production", ANTHROPIC_API_KEY: PLATFORM_ANTHROPIC_KEY, ANTHROPIC_MONTHLY_CREDIT_USD: "200" });
+  await resetTeam("fallback-team"); Object.assign(process.env, { NODE_ENV: "production", VERCEL_ENV: "production", ANTHROPIC_API_KEY: PLATFORM_ANTHROPIC_KEY, ANTHROPIC_MONTHLY_CREDIT_USD: "200", HYPERTASK_ALLOW_PAID_VERCEL_GATEWAY_FALLBACK: "true" });
   const pending = [], { modelProvider } = loadStack({ monthlyUsd: 5, pending, onGenerate: async (provider, apiKey, modelId) => { if (provider === "anthropic") throw Object.assign(new Error("Anthropic 529 overloaded"), { statusCode: 529 }); return directAnthropicOk(provider, modelId, 20_000); } });
   modelProvider.registerManagedGatewayKey(MANAGED_KEY); const haikuPick = catalog.getAiModelOptionById("claude-haiku-5-5", true);
   const model = modelProvider.resolveAiModel(haikuPick.source, haikuPick.model, { kind: "platform-anthropic", apiKey: PLATFORM_ANTHROPIC_KEY, fallbackGatewayApiKey: MANAGED_KEY, gatewayFundingSource: "managed", anthropicSpentUsd: 0, anthropicLimitUsd: 200, month: aiAllowancePeriod().key }, haikuPick);

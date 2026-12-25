@@ -35,6 +35,7 @@
 | Self-hosted local fonts only (`next/font/local`) | `eslint-local-rules/style-guide.mjs` | `hypertask-style/no-google-fonts` |
 | Reuse shared choice menus, view-save actions, and selection styles | `eslint-local-rules/ui-patterns.mjs` | `hypertask-ui/no-new-choice-menus`, `hypertask-ui/no-new-view-save-actions`, `hypertask-ui/no-new-selection-styles` |
 | AI provider clients created only in `aiFunding.ts` | `eslint-local-rules/ai-funding-provider-clients.mjs` | `ai-funding/no-direct-provider-clients` |
+| No silent fallback to paid Vercel AI Gateway or local $200 Anthropic spend-counter lockouts | `src/app/api/ai/_lib/aiFunding.ts` | `tests/htpr-9685-ai-funding.test.cjs` |
 | No explanatory code comments; express intent in code | `eslint-local-rules/no-comments.mjs` | `local/no-comments` |
 | Every skip-list entry names its rule, a human owner and an expiry date; no new skip-list file and no inline `eslint-disable` without them | `scripts/check-skip-metadata.mjs`, `scripts/lib/skip-lists.json` | `tests/rule-skip-metadata.test.cjs`, `.github/workflows/ci-tests.yml` |
 | Access checks run inside the save they protect: guards take the `guardedWrite` transaction client, never the global `prisma`; Stripe seat writes go through `settleSeatBillingWrite`; a change fails only on violations it adds | `scripts/check-guarded-writes.mjs`, `eslint-local-rules/guarded-writes.mjs` | `tests/htpr-9843-guarded-writes-lint.test.cjs`, `.github/workflows/ci-tests.yml`, `hypertask-guarded-write/no-guard-client-cast` |
