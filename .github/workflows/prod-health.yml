@@ -34,6 +34,7 @@ jobs:
   health:
     if: github.event_name == 'push'
     permissions:
+      actions: read
       contents: read
       statuses: write
     runs-on: ubuntu-latest
@@ -102,6 +103,14 @@ jobs:
             rm -f "$body"
             return 1
           }
+          prebuilt_deploy_active() {
+            [ -n "${GITHUB_TOKEN:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || return 1
+            curl -sf --retry 2 --max-time 20 \
+              -H "Authorization: Bearer $GITHUB_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/vercel-prebuilt-deploy.yml/runs?head_sha=${SHA}&per_page=5" \
+              | jq -e 'any(.workflow_runs[]?; .status | IN("queued", "in_progress", "waiting", "requested", "pending"))' >/dev/null
+          }
           ignored_only_between() {
             local from="$1" to="$2"
             node scripts/vercel-ignore-build.cjs --between "$from" "$to"
@@ -153,7 +162,12 @@ jobs:
                 if [ "$i" -ge "$BUILD_RETRY_ATTEMPTS" ]; then break; fi
                 echo "[$i] builder ran out of memory; reading on for Vercel's retry"
                 ;;
-              NOTFOUND) [ "$i" -ge 12 ] && break ;;  # 4 min without a deploy = ignored build step
+              NOTFOUND)
+                if [ "$i" -ge 12 ]; then
+                  if ! prebuilt_deploy_active; then break; fi
+                  echo "[$i] prebuilt deploy still running for $SHA; waiting"
+                fi
+                ;;
             esac
             sleep 20
           done
