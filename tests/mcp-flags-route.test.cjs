@@ -699,14 +699,17 @@ for (const [leadId, leadName, header] of [
   ["27e94f72-2923-4651-8e2e-fed2a964bea8", "HT Product Lead", "@HT Product Lead "],
   ["789cde5e-cb1a-4311-9607-0e8f1dca15b3", "HT Flags Lead", "@HT Flags Lead "],
 ]) {
-  test(`PATCH accepts ${leadName} in-chat record and owner request`, async () => {
+  test(`PATCH accepts ${leadName} in-chat record`, async () => {
     assert.ok(FLAG_CHAT_RECORD_AGENT_IDS.includes(leadId));
     chatRecord(`${header}Valentin said in chat (${new Date().toISOString().slice(0, 10)}): "yes, ship it". Switch ${key} to Everyone`, leadId, leadName);
     ticketComments = [];
     await assertAllowed("chat-record", key, "EVERYONE", [123]);
+  });
+
+  test(`owner request accepts ${leadName}`, async () => {
     const body = ownerBody(leadId);
     assert.equal((await result(await PATCH(request("PATCH", body)))).status, 200);
-    assert.equal(writes.length, 2);
+    assert.equal(writes.length, 1);
     assert.equal(auditLogs.at(-1).agentId, leadId);
   });
 
