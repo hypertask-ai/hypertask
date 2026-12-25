@@ -12,7 +12,7 @@ const modules = {
     "commandModalPanels1.tsx", "commandModalPanels2.tsx", "commandTypes.ts",
   ],
   "src/components/Modals/commands/HTC/AllCommands.ts": [
-    "navigationCommands.ts", "taskCommands.ts", "generalCommandGroups.ts",
+    "navigationCommands.ts", "taskCommands.ts", "generalCommandGroups.ts", "boardCommandGroups.ts",
   ],
   "src/components/PageComponents/Kanban/TableView/TableView.tsx": [
     "tableViewShared.tsx", "useTableState.ts", "useTableColumns.ts",
