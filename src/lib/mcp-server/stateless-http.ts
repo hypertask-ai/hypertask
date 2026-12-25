@@ -28,13 +28,18 @@ export const MCP_SERVER_INFO = {
   version: '1.0.0',
 } as const
 
-export const STATELESS_PROTOCOL_VERSIONS = [
-  '2026-07-28',
+const STATELESS_PROTOCOL_VERSIONS = [
   '2025-11-25',
+  '2025-06-18',
   '2025-03-26',
 ] as const
 
-export const DEFAULT_PROTOCOL_VERSION = '2025-03-26'
+const DEFAULT_PROTOCOL_VERSION = '2025-03-26'
+
+export function negotiateProtocolVersion(requested: string | null | undefined): string {
+  if (!requested) return DEFAULT_PROTOCOL_VERSION
+  return STATELESS_PROTOCOL_VERSIONS.find((version) => version <= requested) ?? DEFAULT_PROTOCOL_VERSION
+}
 
 const RESOURCE_METADATA_PATH = '/.well-known/oauth-protected-resource'
 
@@ -105,14 +110,9 @@ export async function mcpUnauthorizedResponse(request: Request): Promise<Respons
 }
 
 function protocolVersionFrom(request: Request, requested?: unknown): string {
-  if (typeof requested === 'string' && (STATELESS_PROTOCOL_VERSIONS as readonly string[]).includes(requested)) {
-    return requested
-  }
-  const header = request.headers.get('mcp-protocol-version')
-  if (header && (STATELESS_PROTOCOL_VERSIONS as readonly string[]).includes(header)) {
-    return header
-  }
-  return DEFAULT_PROTOCOL_VERSION
+  return negotiateProtocolVersion(
+    typeof requested === 'string' ? requested : request.headers.get('mcp-protocol-version')
+  )
 }
 
 export type StatelessMcpOptions = {
