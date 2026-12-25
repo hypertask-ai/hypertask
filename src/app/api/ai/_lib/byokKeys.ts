@@ -740,7 +740,7 @@ export async function resolveAiFundingForRequest(args: {
       payer: "hypertask",
       route: "hypertask-anthropic",
       credential: resolvedAnthropic.credential,
-      fallbackGatewayCredential: resolvedAnthropic.credential.fallbackGatewayApiKey,
+      fallbackGatewayCredential: funding?.apiKey,
       gatewayFundingSource: hypertaskSource,
       anthropicCredit: resolvedAnthropic.anthropicCredit,
     };

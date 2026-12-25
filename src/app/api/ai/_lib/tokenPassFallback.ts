@@ -28,12 +28,6 @@ export function createTokenPassFallbackMiddleware(
     console.error("[ai-funding] Auto fell back to paid Vercel Gateway", incident);
     void reportAiFundingIncident(incident);
   };
-  const fallThroughToPaidGateway = () => {
-    reportPaidFallback();
-    if (!isPaidVercelGatewayFallbackAllowed()) {
-      throw new Error("No free AI route is available and paid Vercel Gateway fallback is disabled");
-    }
-  };
   const tokenParams = (params: LanguageModelV4CallOptions) => ({
     ...params,
     tools: params.tools?.filter((tool) => tool.type !== "provider"),
@@ -62,7 +56,7 @@ export function createTokenPassFallbackMiddleware(
         }
         if (params.abortSignal?.aborted) throw params.abortSignal.reason;
       }
-      fallThroughToPaidGateway();
+      if (isPaidVercelGatewayFallbackAllowed()) reportPaidFallback();
       return doGenerate();
     },
     wrapStream: async ({ doStream, params }) => {
@@ -71,7 +65,7 @@ export function createTokenPassFallbackMiddleware(
       if (models === null || params.abortSignal?.aborted) return doStream();
       const next = async (index: number): Promise<Awaited<ReturnType<LanguageModelV4["doStream"]>>> => {
         if (index === models.length) {
-          fallThroughToPaidGateway();
+          if (isPaidVercelGatewayFallbackAllowed()) reportPaidFallback();
           return doStream();
         }
         const modelId = models[index];

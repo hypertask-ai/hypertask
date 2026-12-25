@@ -658,7 +658,6 @@ export async function resolveHypertaskAnthropicCredential(args: {
   anthropicCredit: AnthropicMonthlyCreditState;
 }> {
   const now = args.now ?? new Date();
-  const allowPaidGateway = isPaidVercelGatewayFallbackAllowed();
   const anthropicCredit = await getAnthropicMonthlyCreditState(now);
   const anthropicKey = platformAnthropicApiKey();
 
@@ -668,7 +667,7 @@ export async function resolveHypertaskAnthropicCredential(args: {
       credential: {
         kind: "platform-anthropic",
         apiKey: anthropicKey,
-        fallbackGatewayApiKey: allowPaidGateway ? args.fallbackGatewayApiKey : undefined,
+        fallbackGatewayApiKey: args.fallbackGatewayApiKey,
         gatewayFundingSource: args.gatewayFundingSource,
         anthropicSpentUsd: anthropicCredit.spentUsd,
         anthropicLimitUsd: anthropicCredit.limitUsd,
@@ -678,19 +677,21 @@ export async function resolveHypertaskAnthropicCredential(args: {
     };
   }
 
-  await reportAiFundingIncident({
-    cause: anthropicCredit.fallbackReason ?? "anthropic_key_missing",
-    provider: "anthropic",
-    fundingSource: args.gatewayFundingSource ?? "platform",
-    teamId: args.teamId,
-    feature: args.feature,
-    anthropicCredit,
-    now,
-  });
+  if (args.fallbackGatewayApiKey && anthropicCredit.fallbackReason) {
+    await reportAiFundingIncident({
+      cause: anthropicCredit.fallbackReason,
+      provider: "anthropic",
+      fundingSource: args.gatewayFundingSource ?? "platform",
+      teamId: args.teamId,
+      feature: args.feature,
+      anthropicCredit,
+      now,
+    });
+  }
 
   return {
     route: "hypertask-gateway",
-    credential: allowPaidGateway ? args.fallbackGatewayApiKey : undefined,
+    credential: args.fallbackGatewayApiKey,
     anthropicCredit,
   };
 }
@@ -707,7 +708,6 @@ export function resolveAiFundingTableDecision(args: {
   anthropicCredit: AnthropicMonthlyCreditState;
   anthropicApiKey?: string;
 }): AiFundingDecision {
-  const allowPaidGateway = isPaidVercelGatewayFallbackAllowed();
   if (args.forcedKey) {
     return {
       plan: args.plan,
@@ -733,43 +733,26 @@ export function resolveAiFundingTableDecision(args: {
     };
   }
 
-  if (args.isAnthropicModel) {
+  if (args.isAnthropicModel && args.anthropicCredit.available && args.anthropicApiKey) {
     const gatewayFundingSource = hypertaskGatewayFundingSourceForPlan(
       args.plan,
       args.hypertaskGatewaySource,
     );
-    if (args.anthropicCredit.available && args.anthropicApiKey) {
-      return {
-        plan: args.plan,
-        payer: "hypertask",
-        route: "hypertask-anthropic",
-        credential: {
-          kind: "platform-anthropic",
-          apiKey: args.anthropicApiKey,
-          fallbackGatewayApiKey: allowPaidGateway ? args.hypertaskGatewayKey : undefined,
-          gatewayFundingSource,
-          anthropicSpentUsd: args.anthropicCredit.spentUsd,
-          anthropicLimitUsd: args.anthropicCredit.limitUsd,
-          month: args.anthropicCredit.month,
-        },
-        fallbackGatewayCredential: allowPaidGateway ? args.hypertaskGatewayKey : undefined,
-        gatewayFundingSource,
-        anthropicCredit: args.anthropicCredit,
-      };
-    }
-    void reportAiFundingIncident({
-      cause: args.anthropicCredit.fallbackReason ?? "anthropic_key_missing",
-      provider: "anthropic",
-      fundingSource: gatewayFundingSource,
-      anthropicCredit: args.anthropicCredit,
-    });
     return {
       plan: args.plan,
       payer: "hypertask",
-      route: "hypertask-gateway",
-      credential: allowPaidGateway ? args.hypertaskGatewayKey : undefined,
-      fallbackGatewayCredential: allowPaidGateway ? args.hypertaskGatewayKey : undefined,
-      gatewayFundingSource: allowPaidGateway ? args.hypertaskGatewaySource : undefined,
+      route: "hypertask-anthropic",
+      credential: {
+        kind: "platform-anthropic",
+        apiKey: args.anthropicApiKey,
+        fallbackGatewayApiKey: args.hypertaskGatewayKey,
+        gatewayFundingSource,
+        anthropicSpentUsd: args.anthropicCredit.spentUsd,
+        anthropicLimitUsd: args.anthropicCredit.limitUsd,
+        month: args.anthropicCredit.month,
+      },
+      fallbackGatewayCredential: args.hypertaskGatewayKey,
+      gatewayFundingSource,
       anthropicCredit: args.anthropicCredit,
     };
   }

@@ -90,6 +90,41 @@ export function fundedAllowanceMiddleware(
   });
 }
 
+const PAID_GATEWAY_DISABLED_MESSAGE =
+  "Paid Vercel AI Gateway is disabled; set HYPERTASK_ALLOW_PAID_VERCEL_GATEWAY_FALLBACK=true to allow paid fallback";
+
+function isTokenPassOnly(only: unknown): boolean {
+  return Array.isArray(only) && only.length === 1 && only[0] === "token-pass";
+}
+
+export function createPaidGatewayBlockMiddleware(
+  fundingSource: "managed" | "shared",
+  runtimeProvider?: RuntimeProvider,
+): LanguageModelMiddleware {
+  const assertPaidGatewayAllowed = () => {
+    if (isPaidVercelGatewayFallbackAllowed()) return;
+    void reportAiFundingIncident({
+      cause: "paid_gateway_disabled",
+      provider: "gateway",
+      fundingSource,
+      teamId: runtimeProvider?.usageContext?.teamId ?? null,
+      feature: runtimeProvider?.usageContext?.feature ?? null,
+    });
+    throw new Error(PAID_GATEWAY_DISABLED_MESSAGE);
+  };
+  return {
+    specificationVersion: "v4",
+    wrapGenerate: async ({ doGenerate, params }) => {
+      if (!isTokenPassOnly(params.providerOptions?.gateway?.only)) assertPaidGatewayAllowed();
+      return doGenerate();
+    },
+    wrapStream: async ({ doStream, params }) => {
+      if (!isTokenPassOnly(params.providerOptions?.gateway?.only)) assertPaidGatewayAllowed();
+      return doStream();
+    },
+  };
+}
+
 export function createDirectAnthropicWithGatewayFallbackMiddleware(
   modelId: string,
   credential: PlatformAnthropicCredential,
@@ -108,7 +143,9 @@ export function createDirectAnthropicWithGatewayFallbackMiddleware(
     });
   };
   const allowGatewayFallback = () =>
-    Boolean(credential.fallbackGatewayApiKey) && isPaidVercelGatewayFallbackAllowed();
+    Boolean(credential.fallbackGatewayApiKey) &&
+    (isPaidVercelGatewayFallbackAllowed() ||
+      Boolean(runtimeProvider.usageContext?.autoTokenPassModels?.length));
   const fallbackModel = () => {
     runtimeProvider.provider = "gateway";
     return gatewayLanguageModel(gatewaySlug, credential.fallbackGatewayApiKey!, false, false, runtimeProvider) as ReturnType<typeof wrapLanguageModel>;
@@ -173,6 +210,7 @@ export function gatewayLanguageModel(
   }
   middlewares.push(
     createTokenPassFallbackMiddleware(gatewayApiKey, fundingSource, runtimeProvider, wrapAnthropicStreamWithFallback),
+    createPaidGatewayBlockMiddleware(fundingSource, runtimeProvider),
     createGatewayFailureReportingMiddleware(fundingSource),
   );
   const funded = wrapLanguageModel({

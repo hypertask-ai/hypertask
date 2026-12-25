@@ -29,7 +29,7 @@ export type GatewayFailureReason =
   | "gateway_refusal"
   | "gateway_error";
 
-export type AiFundingIncidentCause = AnthropicFallbackReason | GatewayFailureReason | "token_pass_unavailable";
+export type AiFundingIncidentCause = AnthropicFallbackReason | GatewayFailureReason | "token_pass_unavailable" | "paid_gateway_disabled";
 
 export function isPlatformAnthropicCredential(
   credential: unknown,
@@ -116,6 +116,8 @@ export function incidentTitle(cause: AiFundingIncidentCause): string {
       return "[URGENT] Vercel AI Gateway failed: request refused";
     case "gateway_error":
       return "[URGENT] Vercel AI Gateway failed: provider error";
+    case "paid_gateway_disabled":
+      return "[URGENT] Paid Vercel Gateway call blocked: fallback disabled";
   }
 }
 
