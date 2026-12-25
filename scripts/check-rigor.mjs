@@ -87,11 +87,19 @@ function importsIdModule(file, text) {
   });
 }
 
+function hasSymbolBrand(name, ids) {
+  const [, body = ""] = ids.match(new RegExp(String.raw`\bexport\s+type\s+${name}\s*=((?:(?!\n\s*(?:export|declare|type|interface|const|function|import)\b)[^;])*)`)) ?? [];
+  return [...body.matchAll(/&\s*\{\s*(?:readonly\s+)?\[(\w+)\]\s*:/g)].some(([, symbol]) =>
+    new RegExp(String.raw`^\s*(?:export\s+)?declare\s+const\s+${symbol}\s*:\s*unique\s+symbol\b`, "m").test(ids));
+}
+
 function brandedCoreIds(files, sources) {
   const ids = files["src/lib/ids.ts"] ?? "";
-  const brands = `${ids}\n${files["src/lib/identity.ts"] ?? ""}`;
+  const identity = files["src/lib/identity.ts"] ?? "";
   const exported = (name) => new RegExp(String.raw`export\s+(?:type\s+${name}\b|(?:type\s+)?\{[^}]*\b${name}\b)`).test(ids);
-  const branded = (name) => new RegExp(String.raw`brand\b[^;]*["']${name}["']`, "i").test(brands);
+  const declared = (name) => new RegExp(String.raw`export\s+type\s+${name}\s*=`).test(ids);
+  const hasTagBrand = (name) => new RegExp(String.raw`brand\b[^;]*["']${name}["']`, "i").test(declared(name) ? ids : `${ids}\n${identity}`);
+  const branded = (name) => hasTagBrand(name) || hasSymbolBrand(name, ids);
   const missing = [...CORE_IDS.filter((name) => !exported(name) || !branded(name)), ...["Result"].filter((name) => !exported(name))];
   const total = CORE_IDS.length + 1;
   const defined = total - missing.length;

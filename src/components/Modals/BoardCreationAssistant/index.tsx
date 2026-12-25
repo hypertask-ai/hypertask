@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ModalBody } from "reactstrap";
 import { Sparkles, X } from "lucide-react";
@@ -8,6 +9,8 @@ import { Sparkles, X } from "lucide-react";
 import { ModalContainerCustom } from "@/components/Common/CommonModalComponents";
 import { isGuestCookieUser } from "@/lib/demo/isGuestClient";
 import { generateGuestBoard } from "@/lib/demo/guestBoardBuild";
+
+const DEMO_RESET_URL = "/api/demo/reset";
 
 const PROMPT_EXAMPLES = [
   "Launch a marketing campaign",
@@ -167,13 +170,17 @@ const BoardCreationAssistant = ({ onClose }: { onClose: () => void }) => {
                 : "Press Enter to create your board.")}
           </p>
           {isGuest && (
-            // eslint-disable-next-line @next/next/no-html-link-for-pages
-            <a
-              href="/api/demo/reset"
+            <Link
+              href={DEMO_RESET_URL}
+              prefetch={false}
+              onNavigate={(event) => {
+                event.preventDefault();
+                window.location.assign(DEMO_RESET_URL);
+              }}
               className="mt-2 inline-block text-micro text-text-light-gray hover:underline"
             >
               Restart demo from scratch
-            </a>
+            </Link>
           )}
         </div>
       </ModalBody>

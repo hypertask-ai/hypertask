@@ -9,9 +9,10 @@
 An MCP client lists tools on `/mcp`. Both tools appear only when the `htpr-9816-mcp-code-mode` flag is on for the caller.
 
 ## Driving it with ht-verify-api
-`ht-verify-api drive code-mode --base-url <url> --out .evidence/HTPR-N` reports `exposed`. When the tools are listed, it searches `tasks` and executes `return 1 + 1`, which must return `{ "result": 2 }`. It also sends `tools/list` with `X-MCP-Mode: code` and checks it returns exactly those two tools.
+`ht-verify-api drive code-mode --base-url <url> --out .evidence/HTPR-N` runs the phrases in `data/search-battery.json` and lists `misses` and any answer at or over 8,192 bytes. Execute must return `{ "result": 2 }`, list a board and then its tasks, reach no blocked global, refuse call 26, and return a script's own error. Both lean routes must list exactly two tools under 4,096 bytes.
 
 ## Gotchas
-- If the flag is off, the drive passes with `exposed: false, executed: false`. A ticket that needs Code Mode must treat that as unproven.
+- If the flag is off for the caller, the drive fails with `exposed: false, executed: false`, because nothing was proven.
+- The multi-step read needs at least one board the token can see.
 - Execute is not a transaction. Never prove a write through it on a customer board.
 - Recursive Code Mode calls are refused by design.

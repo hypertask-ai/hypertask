@@ -6,9 +6,8 @@ import NativeEmoji from "../../Common/NativeEmoji";
 import MobileReactorsSheet from "../../Common/MobileReactorsSheet";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 
-// eslint-disable-next-line react/display-name
 const DescriptionEmojiComponent = memo(
-  ({
+  function DescriptionEmojiComponent({
     initialCount,
     reaction,
     currentUser,
@@ -22,7 +21,7 @@ const DescriptionEmojiComponent = memo(
     reaction: IReaction;
     emojiClickHandler: (emojiData: any) => Promise<void> | any;
     emojiFinder: (unicodeValue: any) => string;
-  }) => {
+  }) {
     const _mbl = useContext(MobileViewContext);
     const [isHovered, setIsHovered] = useState(false);
     const [showReactors, setShowReactors] = useState(false);

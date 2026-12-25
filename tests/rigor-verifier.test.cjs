@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
@@ -69,6 +70,31 @@ test("a route parsing only with JSON.parse turns apiBoundarySchemas red", () =>
 
 test("removing src/lib/ids.ts turns brandedCoreIds red", () =>
   assertOnlyRed("brandedCoreIds", { "src/lib/ids.ts": undefined }, { idsModulePresent: false, defined: 0 }));
+
+test("the real unique symbol brands pass and any unbranded alias turns only brandedCoreIds red", async () => {
+  const realIds = {
+    "src/lib/ids.ts": readFileSync(path.join(root, "src/lib/ids.ts"), "utf8"),
+    "src/lib/identity.ts": readFileSync(path.join(root, "src/lib/identity.ts"), "utf8"),
+  };
+  const report = await evaluate(realIds);
+  assert.equal(report.passing, true);
+  assert.equal(report.pillars.brandedCoreIds.defined, 8);
+  assert.deepEqual(report.pillars.brandedCoreIds.missing, []);
+
+  for (const id of IDS) {
+    const declaration = new RegExp(`export type ${id} = [^;]+;`);
+    for (const planted of [
+      `export type ${id} = string;`,
+      `export type ${id} = string`,
+      `export type ${id} = string & { readonly [undeclaredBrand]: true };`,
+      `export type ${id} = string & { readonly [taskIdBrand]?: true };`,
+    ]) {
+      const ids = realIds["src/lib/ids.ts"].replace(declaration, planted);
+      assert.notEqual(ids, realIds["src/lib/ids.ts"]);
+      await assertOnlyRed("brandedCoreIds", { ...realIds, "src/lib/ids.ts": ids }, { defined: 7, missing: [id] });
+    }
+  }
+});
 
 test("a silent catch handler turns zeroSilentCatches red", () =>
   assertOnlyRed("zeroSilentCatches", { "src/lib/quiet.ts": "export const quiet = () => load().catch(() => null);\n" }, { silentCatchFiles: 1 }));
