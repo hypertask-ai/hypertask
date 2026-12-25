@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
+const { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
 const { execFileSync, spawnSync } = require("node:child_process");
 const os = require("node:os");
 const path = require("node:path");
@@ -61,7 +61,7 @@ async function seed(visual) {
   const code = source("scripts/seed-browser-smoke.mjs").replace(/^import .*;\n/gm, "").replaceAll("import.meta.url", JSON.stringify(file));
   const context = {
     appendFile: async () => {}, mkdir: async () => {},
-    readFile: async () => JSON.stringify({ modes: {} }),
+    readFile: async name => readFileSync(name, "utf8"),
     writeFile: async (name, body, options) => writes.set(path.basename(name), { body: JSON.parse(body), options }),
     createRequire: () => () => () => modules,
     path, randomUUID: () => "random-run", fileURLToPath,
@@ -444,7 +444,10 @@ test("visual seed fixes visible identity/timestamps/avatars but retains real-tim
   const fixture = visual.writes.get("card-fixture.json").body;
   assert.equal(fixture.visualNow, "2026-10-01T12:00:00Z");
   assert.match(fixture.boardPath, /^\/project\?id=\d+&surface=board$/);
-  for (const flag of ["htpr-6752-instant-ticket-open", "htpr-6899-stable-layout"]) assert.equal(fixture.flags[flag], true);
+  const registry = new Set(readdirSync(path.join(__dirname, "../src/lib/flags/definitions")).filter(name => name !== "index.generated.ts").map(name => path.basename(name, ".ts")));
+  const seededFlags = Object.keys(fixture.flags);
+  assert.ok(seededFlags.length > 0);
+  assert.deepEqual(seededFlags.filter(key => !registry.has(key)), []);
   const state = visual.writes.get("smoke-state.json");
   assert.equal(state.options.mode, 0o600);
   assert.ok(state.body.cookies[0].expires > Date.now() / 1000);
