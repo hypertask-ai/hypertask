@@ -6,7 +6,8 @@ const APP = "https://app.hypertask.ai";
 export const FAILURE_TITLE = "[INFRA] PostHog error-to-ticket monitoring failed";
 export const VERCEL_FEED_WORKFLOW = "Vercel error feed";
 export const VERCEL_FEED_FAILURE_TITLE = "[INFRA] Vercel error feed failed";
-export const MONITORING_BOARD = 11514;
+export const MONITORING_BOARD = 15;
+export const FALLBACK_BOARD = 11514;
 
 const POSTHOG_FAILURE = {
   label: "PostHog",
@@ -79,7 +80,7 @@ export async function reportFailure({ fetchImpl = fetch, token = process.env.HYP
     const projects = await api(fetchImpl, token, "/projects?limit=100");
     const sections = projects.projects?.find((item) => Number(item.id) === MONITORING_BOARD)?.sections;
     const done = sections?.find((item) => (item.section_title ?? item.title) === "Done");
-    if (existing.status === "Archive" || existing.status === "Deleted" || Number(existing.sectionId ?? existing.section_id) === Number(done?.id)) {
+    if (existing.status === "Archive" || existing.status === "Deleted" || existing.sectionIsDone === true || Number(existing.sectionId ?? existing.section_id) === Number(done?.id)) {
       const active = sections?.find((item) => (item.section_title ?? item.title) === "Backlog") || sections?.find((item) => (item.section_title ?? item.title) !== "Done");
       if (!active?.id) throw new Error(`Board ${MONITORING_BOARD} active section is unavailable`);
       await api(fetchImpl, token, "/tasks/update", { task_id: existing.id, status: "Normal", sectionId: Number(active.id) });
@@ -199,17 +200,17 @@ export async function runCanary({ fetchImpl = fetch, token = process.env.HYPERTA
       if (fallbackIssueId) {
         let fallback;
         try {
-          fallback = await api(fetchImpl, token, `/tasks?project_id=${MONITORING_BOARD}&status=Normal&search=${fallbackIssueId}&limit=100`);
+          fallback = await api(fetchImpl, token, `/tasks?project_id=${FALLBACK_BOARD}&status=Normal&search=${fallbackIssueId}&limit=100`);
         } catch (error) {
           if (!(error instanceof BoardReadRefusal)) throw error;
           fallbackRefusal = error.message;
-          console.warn(`Fallback board ${MONITORING_BOARD} is unavailable to this credential, so the canary waits only on the native board 15 ticket: ${error.message}`);
+          console.warn(`Fallback board ${FALLBACK_BOARD} is unavailable to this credential, so the canary waits only on the native board 15 ticket: ${error.message}`);
         }
         if (fallback) {
           if (!Array.isArray(fallback.tasks)) throw new Error("Canary fallback lookup returned no tasks");
           const receipt = new RegExp(`<p>posthog-dispatch-fallback:issue:${fallbackIssueId}:[0-9a-f-]{36}<\\/p>`);
           ticket = fallback.tasks.find((task) => receipt.test(task.description ?? ""));
-          boardId = MONITORING_BOARD;
+          boardId = FALLBACK_BOARD;
           delivery = "fallback";
         }
       }
@@ -245,7 +246,7 @@ export async function runCanary({ fetchImpl = fetch, token = process.env.HYPERTA
     }
     await wait(Math.min(30_000, Math.max(0, deadline - now())));
   }
-  const fallbackNote = fallbackRefusal ? `; the ${MONITORING_BOARD} fallback board was refused: ${fallbackRefusal}` : "";
+  const fallbackNote = fallbackRefusal ? `; the ${FALLBACK_BOARD} fallback board was refused: ${fallbackRefusal}` : "";
   throw new Error(`No matching board 15 PostHog ticket within 15 minutes: ${marker}${fallbackNote}`);
 }
 

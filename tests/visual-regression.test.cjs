@@ -90,8 +90,8 @@ test("workflow is informational, read-only, path-scoped and uses the smoke servi
   assert.doesNotMatch(visualRegressionOnly, /secrets\.|: write|workflow_run|pull_request_target/);
   assert.doesNotMatch(workflow, /workflow_run|pull_request_target/);
   assert.deepEqual(parsed.on.schedule.map(entry => entry.cron), ["5 4 * * 1", "53 3 * * *"]);
-  const weeklyFiling = parsed.jobs["verify-qa"].steps.find(step => step.name === "File fleet-board weekly result");
-  assert.equal(weeklyFiling.env.HYPERTASK_MCP_TOKEN, "${{ secrets.HYPERTASK_FLEET_BOARD_MCP_TOKEN }}");
+  const weeklyFiling = parsed.jobs["verify-qa"].steps.find(step => step.name === "File weekly result on board 15");
+  assert.equal(weeklyFiling.env.HYPERTASK_MCP_TOKEN, "${{ secrets.HYPERTASK_MCP_TOKEN }}");
   const filesWeekly = (event, { journey = "", head = "" } = {}) => vm.runInNewContext(
     weeklyFiling.if.replace(/^\$\{\{\s*|\s*\}\}$/g, ""),
     { always: () => true, github: { event_name: event }, inputs: { journey, head } });
@@ -129,7 +129,7 @@ test("workflow is informational, read-only, path-scoped and uses the smoke servi
   assert.match(workflow, /runs-on: ubuntu-latest/);
   assert.match(workflow, /timeout-minutes: 35/);
   assert.match(workflow, /node-version: \^24\.\d+\.\d+/);
-  assert.match(workflow, /@playwright\/test@1\.64\.0/);
+  assert.match(workflow, /@playwright\/test@\$version/);
   assert.match(workflow, /github\.event\.pull_request\.base\.sha \|\| inputs\.base/);
   assert.match(workflow, /github\.event\.pull_request\.head\.sha \|\| inputs\.head/);
   assert.equal(job.steps.filter(step => step.with?.["persist-credentials"] === false).length, 2);
@@ -297,6 +297,8 @@ test("saved screens are reused across runner images by the fonts that rendered t
     assert.ok(install < fonts, "the pinned fonts must be installed before they are fingerprinted");
     assert.ok(fonts < restore, "the fonts must be known before the saved screens are restored");
     assert.match(steps[install].run, /playwright install chromium/);
+    assert.match(steps[install].run, /head\/package-lock\.json/);
+    assert.doesNotMatch(steps[install].run, /@playwright\/test@\d/);
     assert.match(steps[install].run, /browser-font-cache\.mjs/);
     assert.doesNotMatch(steps[install].run, /apt-get/);
     assert.doesNotMatch(steps[install].run, /--with-deps/);

@@ -3,9 +3,9 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const APP = 'https://app.hypertask.ai'
-const PROJECT_ID = 11514
-const BACKLOG_SECTION_ID = 32923
-const LABELS = ['CI', 'Hypertask CI', 'brain-light']
+const PROJECT_ID = 15
+const BACKLOG_SECTION_ID = 38903
+const LABELS = ['CI', 'Infra', 'brain-light']
 
 export function isoWeek(now = new Date()) {
   const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
@@ -165,7 +165,7 @@ export async function fileWeeklyLiveResult({
     })
     ticket = created.task
   }
-  const ticketNumber = ticket?.ticketNumber || (Number.isSafeInteger(ticket?.uniqueIndex) ? `HYCI-${ticket.uniqueIndex}` : null)
+  const ticketNumber = ticket?.ticketNumber || (Number.isSafeInteger(ticket?.uniqueIndex) ? `HTPR-${ticket.uniqueIndex}` : null)
   if (!ticketNumber) throw new Error('Weekly live ticket returned no ticket number')
   const url = ticketUrl(ticket)
   await api('comments', {

@@ -101,13 +101,13 @@ test("watchdog directly creates one infra ticket and comments on it for subseque
     const body = options.body ? JSON.parse(options.body) : undefined;
     if (url.includes("/tasks?")) return response({ tasks });
     if (url.endsWith("/tasks/create")) { tasks.push({ ...body, id: 100, status: "Normal" }); return response({ task: { id: 100, ticketNumber: "YPER4-999" } }); }
-    if (url.includes("/projects?")) return response({ projects: [{ id: 11514, sections: [{ id: 10, title: "Backlog" }, { id: 20, title: "Done" }] }] });
+    if (url.includes("/projects?")) return response({ projects: [{ id: 15, sections: [{ id: 10, title: "Backlog" }, { id: 20, title: "Done" }] }] });
     if (url.endsWith("/comments")) return response({ success: true });
     assert.fail(url);
   };
   for (const runId of ["10001", "10002", "10003"]) await reportFailure({ fetchImpl, token: "fixture", runId, runUrl: `https://github.com/hypertask-ai/hypertask/actions/runs/${runId}`, workflow: "PostHog Error Alert" });
   assert.equal(tasks.length, 1);
-  assert.equal(tasks[0].project_id, 11514);
+  assert.equal(tasks[0].project_id, 15);
   assert.equal(tasks[0].title, FAILURE_TITLE);
   assert.equal(calls.filter((call) => call.url.endsWith("/comments")).length, 2);
   assert.equal(JSON.parse(calls.at(-1).options.body).task_id, 100);
@@ -123,7 +123,7 @@ test("watchdog names a failed Vercel error feed on its own infra ticket and leav
     const body = options.body ? JSON.parse(options.body) : undefined;
     if (url.includes("/tasks?")) return response({ tasks });
     if (url.endsWith("/tasks/create")) { tasks.push({ ...body, id: 100, status: "Normal" }); return response({ task: { id: 100 } }); }
-    if (url.includes("/projects?")) return response({ projects: [{ id: 11514, sections: [{ id: 10, title: "Backlog" }, { id: 20, title: "Done" }] }] });
+    if (url.includes("/projects?")) return response({ projects: [{ id: 15, sections: [{ id: 10, title: "Backlog" }, { id: 20, title: "Done" }] }] });
     if (url.endsWith("/comments")) return response({ success: true });
     assert.fail(url);
   };
@@ -132,7 +132,7 @@ test("watchdog names a failed Vercel error feed on its own infra ticket and leav
   const created = calls.filter((call) => call.url.endsWith("/tasks/create"));
   assert.equal(created.length, 1);
   const ticket = JSON.parse(created[0].options.body);
-  assert.equal(ticket.project_id, 11514);
+  assert.equal(ticket.project_id, 15);
   assert.equal(ticket.title, VERCEL_FEED_FAILURE_TITLE);
   assert.match(ticket.description, /Vercel error feed/);
   assert.doesNotMatch(ticket.description, /PostHog/);
@@ -170,7 +170,7 @@ test("watchdog reuses archived incidents and rejects untrusted run links", async
   const fetchImpl = async (url, options) => {
     if (url.includes("status=Normal")) return response({ tasks: [] });
     if (url.includes("status=Archive")) return response({ tasks: [{ title: FAILURE_TITLE, id: 100, status: "Archive" }] });
-    if (url.includes("/projects?")) return response({ projects: [{ id: 11514, sections: [{ id: 10, title: "Backlog" }, { id: 20, title: "Done" }] }] });
+    if (url.includes("/projects?")) return response({ projects: [{ id: 15, sections: [{ id: 10, title: "Backlog" }, { id: 20, title: "Done" }] }] });
     writes.push(JSON.parse(options.body)); return response({ success: true });
   };
   await reportFailure({ fetchImpl, token: "fixture", runId: "10001", runUrl: "https://github.com/hypertask-ai/hypertask/actions/runs/10001" });
@@ -208,7 +208,7 @@ test("review watchdog reopen returns Normal Done tickets to the monitoring board
     const writes = [];
     const fetchImpl = async (url, options) => {
       if (url.includes("/tasks?")) return response({ tasks: [{ title: FAILURE_TITLE, id: 100, status: "Normal", sectionId: 20 }] });
-      if (url.includes("/projects?")) return response({ projects: [{ id: 15, sections: [{ id: 99, title: "Backlog" }] }, { id: 11514, sections }] });
+      if (url.includes("/projects?")) return response({ projects: [{ id: 11514, sections: [{ id: 99, title: "Backlog" }] }, { id: 15, sections }] });
       writes.push({ url, body: JSON.parse(options.body) });
       return response({ success: true });
     };
@@ -217,9 +217,22 @@ test("review watchdog reopen returns Normal Done tickets to the monitoring board
     assert.match(writes[0].url, /tasks\/update$/);
     assert.match(writes[1].url, /comments$/);
   }
-  await assert.rejects(reportFailure({ token: "fixture", runId: "10001", runUrl: "https://github.com/hypertask-ai/hypertask/actions/runs/10001", fetchImpl: async (url) => response(url.includes("/tasks?") ? { tasks: [{ title: FAILURE_TITLE, id: 100, status: "Normal", sectionId: 20 }] } : { projects: [{ id: 11514, sections: [{ id: 20, title: "Done" }] }] }) }), /active section is unavailable/);
+  await assert.rejects(reportFailure({ token: "fixture", runId: "10001", runUrl: "https://github.com/hypertask-ai/hypertask/actions/runs/10001", fetchImpl: async (url) => response(url.includes("/tasks?") ? { tasks: [{ title: FAILURE_TITLE, id: 100, status: "Normal", sectionId: 20 }] } : { projects: [{ id: 15, sections: [{ id: 20, title: "Done" }] }] }) }), /active section is unavailable/);
 });
 
+
+test("watchdog reopens a ticket finished in a done column that is not titled Done", async () => {
+  const { reportFailure, FAILURE_TITLE } = await import(script);
+  const writes = [];
+  const fetchImpl = async (url, options) => {
+    if (url.includes("/tasks?")) return response({ tasks: [{ title: FAILURE_TITLE, id: 100, status: "Normal", sectionId: 29803, sectionIsDone: true }] });
+    if (url.includes("/projects?")) return response({ projects: [{ id: 15, sections: [{ id: 4389, section_title: "Backlog" }, { id: 29803, section_title: "No Flag" }] }] });
+    writes.push(JSON.parse(options.body));
+    return response({ success: true });
+  };
+  await reportFailure({ fetchImpl, token: "fixture", runId: "10001", runUrl: "https://github.com/hypertask-ai/hypertask/actions/runs/10001" });
+  assert.deepEqual(writes[0], { task_id: 100, status: "Normal", sectionId: 4389 });
+});
 
 test("canary verifies and closes an independent fallback only after matching the real PostHog issue", async () => {
   const { runCanary } = await import(script);
