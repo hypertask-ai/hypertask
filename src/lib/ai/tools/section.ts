@@ -192,28 +192,30 @@ export function createSectionTool(context: ToolContext) {
           return { success: false, error: "Project not found or access denied" };
         }
 
+        const sectionsPromise = prisma.section.findMany({
+          where: {
+            projectId: input.project_id,
+            deleted: false,
+            ...(input.include_hidden ? {} : { visibility: true }),
+          },
+          select: {
+            id: true,
+            section_title: true,
+            projectId: true,
+            visibility: true,
+            deleted: true,
+            ranking: true,
+          },
+          orderBy: { ranking: "asc" },
+        });
+        const taskCountRowsPromise = prisma.task.groupBy({
+          by: ["section"],
+          where: { projectId: input.project_id, status: "Normal" },
+          _count: { _all: true },
+        });
         const [sections, taskCountRows] = await Promise.all([
-          prisma.section.findMany({
-            where: {
-              projectId: input.project_id,
-              deleted: false,
-              ...(input.include_hidden ? {} : { visibility: true }),
-            },
-            select: {
-              id: true,
-              section_title: true,
-              projectId: true,
-              visibility: true,
-              deleted: true,
-              ranking: true,
-            },
-            orderBy: { ranking: "asc" },
-          }),
-          prisma.task.groupBy({
-            by: ["section"],
-            where: { projectId: input.project_id, status: "Normal" },
-            _count: { _all: true },
-          }),
+          sectionsPromise,
+          taskCountRowsPromise,
         ]);
         const taskCountBySection = new Map<string, number>(
           taskCountRows.map((row) => [row.section, row._count._all]),
