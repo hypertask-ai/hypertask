@@ -20,6 +20,10 @@ const COMPILER_FLAGS = [
   "noUncheckedIndexedAccess",
   "exactOptionalPropertyTypes",
 ];
+const STRICT_FAMILY = [
+  "noImplicitAny", "strictNullChecks", "strictFunctionTypes", "strictBindCallApply", "strictPropertyInitialization",
+  "noImplicitThis", "alwaysStrict", "useUnknownInCatchVariables", "strictBuiltinIteratorReturn",
+];
 const CORE_IDS = ["UserId", "AgentId", "TeamId", "ProjectId", "TaskId", "SectionId", "CommentId"];
 const ID_MODULES = ["src/lib/ids", "src/lib/identity"];
 const RAW_ID = /\b(?:user|agent|team|project|task|section|comment)Id\??:\s*(?:number|string)\b/;
@@ -32,7 +36,7 @@ const SILENT_HANDLER = new RegExp(
 );
 
 const WORSE_WHEN_HIGHER = {
-  compilerStrictness: ["missingFlags"],
+  compilerStrictness: ["missingFlags", "disabledStrictOptions"],
   apiBoundarySchemas: ["unparsedAppJson", "pagesApi"],
   brandedCoreIds: ["rawIdFiles"],
   zeroSilentCatches: ["silentCatchFiles"],
@@ -41,7 +45,7 @@ const WORSE_WHEN_HIGHER = {
 };
 const WORSE_WHEN_LOWER = { brandedCoreIds: ["defined", "adopters"] };
 
-const size = (value) => (typeof value === "number" ? value : Object.keys(value).length);
+const size = (value) => (typeof value === "number" ? value : Object.values(value).reduce((sum, entry) => sum + (typeof entry === "number" ? entry : 1), 0));
 const ratio = (part, total) => (total === 0 ? 1 : part / total);
 const toPct = (score, passing) => (passing ? 100 : Math.min(99.9, Math.round(score * 1000) / 10));
 const pillar = (score, passing, details) => ({ pct: toPct(score, passing), passing, ...details });
@@ -62,7 +66,9 @@ function compilerStrictness(files) {
   const { compilerOptions } = requireKeys(JSON.parse(requireText(files, "tsconfig.json")), ["compilerOptions"], "tsconfig.json");
   const missingFlags = COMPILER_FLAGS.filter((flag) => compilerOptions[flag] !== true);
   const enabled = COMPILER_FLAGS.length - missingFlags.length;
-  return pillar(enabled / COMPILER_FLAGS.length, missingFlags.length === 0, { enabled, missingFlags });
+  const disabledStrictOptions = STRICT_FAMILY.filter((option) => compilerOptions[option] === false);
+  const score = enabled / (COMPILER_FLAGS.length + disabledStrictOptions.length);
+  return pillar(score, missingFlags.length + disabledStrictOptions.length === 0, { enabled, missingFlags, disabledStrictOptions });
 }
 
 function apiBoundarySchemas(sources, baseline) {

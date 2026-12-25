@@ -52,6 +52,14 @@ test("a disabled compiler flag turns compilerStrictness red", () =>
     { missingFlags: ["noUncheckedIndexedAccess"] },
   ));
 
+test("a strict-family override turns compilerStrictness red and regresses", async () => {
+  const change = { "tsconfig.json": JSON.stringify({ compilerOptions: { ...compilerOptions, strict: true, noImplicitAny: false } }) };
+  await assertOnlyRed("compilerStrictness", change, { missingFlags: [], disabledStrictOptions: ["noImplicitAny"] });
+  const { findRegressions } = await load();
+  const [regression] = findRegressions(await evaluate(), await evaluate(change));
+  assert.deepEqual(regression, { counter: "compilerStrictness.disabledStrictOptions", base: 0, head: 1 });
+});
+
 test("a route parsing only with JSON.parse turns apiBoundarySchemas red", () =>
   assertOnlyRed(
     "apiBoundarySchemas",
@@ -84,6 +92,15 @@ test("findRegressions names the counter that got worse and ignores improvements"
   const worse = await evaluate({ "src/lib/cast.ts": "export const cast = (value: unknown) => value as any;\n" });
   assert.deepEqual(findRegressions(clean, worse).map(({ counter }) => counter), ["zeroEscapeHatches.asAny", "overallPct"]);
   assert.deepEqual(findRegressions(worse, clean), []);
+});
+
+test("raising an existing file's numeric allowance is a regression", async () => {
+  const { findRegressions } = await load();
+  const allow = (count) => evaluate({
+    "eslint-local-rules/legacy-stack-baseline.json": JSON.stringify({ pagesApi: [], axios: [], nookies: [], taintedConsole: { "a.ts": count } }),
+    "eslint-local-rules/caller-refusals-baseline.json": JSON.stringify({ "a.ts": count }),
+  });
+  assert.deepEqual(findRegressions(await allow(1), await allow(6)), ["callerRefusals", "taintedConsole"].map((key) => ({ counter: `zeroLegacyDebt.${key}`, base: 1, head: 6 })));
 });
 
 test("the CLI reports all six pillars of the real repo and --strict follows passing", () => {
