@@ -237,7 +237,7 @@ const SwitchAccountModal: React.FC<ISwitchAccountModal> = ({ closeHandler }) => 
             />
           </div>
           {error && <p className="px-4 pt-2 text-content text-destructive" role="alert">{error}</p>}
-          <ModalListContainer className="max-h-[364px] pb-1.5">
+          <ModalListContainer id="switch-account-list" className="max-h-[364px] pb-1.5">
             {visibleRows.map((row, index) => {
               const { account } = row;
               const startsGroup = index === 0 || Boolean(visibleRows[index - 1].account) !== Boolean(account);
