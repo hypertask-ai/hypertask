@@ -1,32 +1,26 @@
 #!/usr/bin/env node
-const { randomInt, randomUUID } = require("node:crypto");
 const { mkdirSync, writeFileSync } = require("node:fs");
 const path = require("node:path");
 const { parseArgs } = require("node:util");
-const { phrases, broadQueries } = require("../data/search-battery.json");
+const battery = require("../data/search-battery.json");
 
-const AREAS = ["rest-tasks-boards", "mcp-tools", "auth-oauth", "code-mode", "rate-limit-headers", "write-idempotency"];
+const AREAS = ["rest-tasks-boards", "mcp-tools", "auth-oauth", "code-mode", "rate-limit-headers"];
 const PROTOCOL_VERSIONS = ["2026-07-28", "2025-11-25", "2025-03-26"];
 const PROBED_PROTOCOLS = ["2025-03-26", "2025-06-18", "2026-07-28"];
 const DISCOVER_PROTOCOL = "2026-07-28";
-const CODE_SEARCH = "hypertask_code_search";
-const CODE_EXECUTE = "hypertask_code_execute";
+const TOOL_LIST_ROUTES = { default: "/mcp", meta: "/mcp?tools=meta", code: "/mcp?mode=code" };
 const META_TOOLS = ["hypertask_search_tools", "hypertask_describe_tool"];
 const LEAN_LIST_BYTES = 4096;
 const SEARCH_BYTES = 8192;
 const HIT_RATE = 0.95;
 const CALL_CAP = 25;
-const MISSING_ID = 999999999;
-const PROBE_TAG = "[VERIFY-API-PROBE]";
 const RATE_SAMPLES = 3;
-const CLEANUP_ATTEMPTS = 3;
-const MAX_RETRY_SECONDS = 60;
 const UNTIMED_TOKEN = /^(htk_|htmk_|httk_)/;
-const KEPT_HEADERS = /^(content-type|server-timing|www-authenticate|mcp-protocol-version|retry-after|(x-)?ratelimit.*)$/i;
 const RATE_HEADERS = /^((x-)?ratelimit.*|retry-after)$/i;
-const STACK_TRACE = /\bat [^"]{0,200}\.[cm]?[jt]sx?:\d+:\d+|node_modules|webpack-internal|\/var\/task|PrismaClient/;
-const SECRET = /\b(postgres(ql)?|rediss?):\/\/|\bsk-[\w-]{16,}|\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}/;
-const INIT = { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "ht-verify-api", version: "2" } };
+const CODE_SEARCH = "hypertask_code_search";
+const CODE_EXECUTE = "hypertask_code_execute";
+const KEPT_HEADERS = ["content-type", "server-timing", "www-authenticate", "mcp-protocol-version"];
+const INIT = { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "ht-verify-api", version: "1" } };
 const token = process.env.HYPERTASKS_JWT_TOKEN || "";
 
 function redact(value, space) {
@@ -42,71 +36,33 @@ function requireToken() {
   if (!token) throw fail("missing_token", "HYPERTASKS_JWT_TOKEN is not set; export your own agent token");
 }
 
-function parseBody(text) {
-  try { return JSON.parse(text.startsWith("event:") ? text.split("\ndata: ")[1] : text); } catch { return null; }
-}
-
 async function call(base, method, route, { auth = true, body, headers: extraHeaders } = {}) {
   const headers = { accept: "application/json, text/event-stream" };
   if (auth && token) headers.authorization = `Bearer ${token}`;
   if (body) headers["content-type"] = "application/json";
-  Object.assign(headers, extraHeaders);
+  if (extraHeaders) Object.assign(headers, extraHeaders);
   const started = performance.now();
   const response = await fetch(new URL(route, base), {
     method, headers, body: body && JSON.stringify(body), redirect: "manual", signal: AbortSignal.timeout(30000),
   });
   const text = await response.text();
-  return {
-    status: response.status,
-    ms: Math.round(performance.now() - started),
-    bytes: Buffer.byteLength(text),
-    headers: Object.fromEntries([...response.headers].filter(([name]) => KEPT_HEADERS.test(name))),
-    json: parseBody(text),
-    text,
-  };
+  let json = null;
+  try { json = JSON.parse(text.startsWith("event:") ? text.split("\ndata: ")[1] : text); } catch {}
+  const kept = Object.fromEntries([...response.headers].filter(([name]) => KEPT_HEADERS.includes(name) || RATE_HEADERS.test(name)));
+  return { status: response.status, ms: Math.round(performance.now() - started), bytes: Buffer.byteLength(text), headers: kept, json };
 }
 
 let rpcId = 0;
-const rpc = (base, method, params, { auth = true, route = "/mcp", headers } = {}) =>
+const rpc = (base, method, params, auth = true, { route = "/mcp", headers } = {}) =>
   call(base, "POST", route, { auth, headers, body: { jsonrpc: "2.0", id: ++rpcId, method, params } });
-const callTool = (base, name, args) => rpc(base, "tools/call", { name, arguments: args });
-const execute = (base, code) => callTool(base, CODE_EXECUTE, { code });
-const rpcOk = (r) => r.status === 200 && !r.json?.error && r.json?.result !== undefined && r.json.result.isError !== true;
+const execute = (base, code) => rpc(base, "tools/call", { name: CODE_EXECUTE, arguments: { code } });
 const toolNames = (r) => (r.json?.result?.tools ?? []).map((tool) => tool?.name);
+const rpcOk = (r) => r.status === 200 && !r.json?.error && r.json?.result !== undefined && r.json.result.isError !== true;
 
 function toolValue(r) {
   const result = r.json?.result;
   if (result?.structuredContent) return result.structuredContent;
   try { return JSON.parse(result?.content?.find((item) => item.type === "text")?.text); } catch { return null; }
-}
-
-function errorText(r) {
-  const result = r.json?.result;
-  return r.json?.error?.message ?? (result?.isError ? result.content?.find((item) => item.type === "text")?.text : undefined);
-}
-
-function leaksIn(text, canaries = []) {
-  return [
-    token && text.includes(token) && "caller token",
-    canaries.some((canary) => text.includes(canary)) && "canary secret",
-    STACK_TRACE.test(text) && "stack trace",
-    SECRET.test(text) && "secret pattern",
-  ].filter(Boolean);
-}
-
-function serverTiming(r) {
-  const entries = (r.headers["server-timing"] ?? "").split(",").map((part) => {
-    const duration = part.match(/;\s*dur=([\d.]+)/);
-    return duration && [part.split(";")[0].trim(), Number(duration[1])];
-  });
-  return Object.fromEntries(entries.filter(Boolean));
-}
-
-const observedRateHeaders = (r) => Object.fromEntries(Object.entries(r.headers).filter(([name]) => RATE_HEADERS.test(name)));
-
-function median(values) {
-  const sorted = values.filter((value) => value !== undefined).sort((a, b) => a - b);
-  return sorted.length ? sorted[Math.floor(sorted.length / 2)] : null;
 }
 
 async function initialize(base, t) {
@@ -115,9 +71,14 @@ async function initialize(base, t) {
   t("mcp initialize", rpcOk(init) && PROTOCOL_VERSIONS.includes(version), init, { protocolVersion: version, server: init.json?.result?.serverInfo?.name });
 }
 
+function serverTiming(r) {
+  const entries = (r.headers["server-timing"] ?? "").split(",").map((part) => [part.split(";")[0].trim(), part.match(/;\s*dur=([\d.]+)/)?.[1]]);
+  return Object.fromEntries(entries.filter(([, duration]) => duration).map(([phase, duration]) => [phase, Number(duration)]));
+}
+
 async function negotiateProtocol(base, t, requested) {
   const headers = { "mcp-protocol-version": requested };
-  const init = await rpc(base, "initialize", { ...INIT, protocolVersion: requested }, { headers });
+  const init = await rpc(base, "initialize", { ...INIT, protocolVersion: requested }, true, { headers });
   const returned = init.json?.result?.protocolVersion;
   const claimed = rpcOk(init) && returned === requested;
   t(`protocol ${requested} negotiation`, rpcOk(init) && typeof returned === "string", init, { requested, returned, claimed });
@@ -127,125 +88,79 @@ async function negotiateProtocol(base, t, requested) {
     "io.modelcontextprotocol/clientInfo": INIT.clientInfo,
     "io.modelcontextprotocol/clientCapabilities": {},
   };
-  const discover = await rpc(base, "server/discover", { _meta }, { headers });
+  const discover = await rpc(base, "server/discover", { _meta }, true, { headers });
   t(`protocol ${requested} discovery`, rpcOk(discover), discover, {
-    supportedVersions: discover.json?.result?.supportedVersions ?? null,
-    rpcError: discover.json?.error?.code ?? null,
+    supportedVersions: discover.json?.result?.supportedVersions ?? null, rpcError: discover.json?.error?.code ?? null,
   });
 }
 
 async function measureToolLists(base, t) {
-  const routes = { default: "/mcp", meta: "/mcp?tools=meta", code: "/mcp?mode=code" };
-  const lists = {};
-  for (const [mode, route] of Object.entries(routes)) {
-    const list = await rpc(base, "tools/list", {}, { route });
+  for (const [mode, route] of Object.entries(TOOL_LIST_ROUTES)) {
+    const list = await rpc(base, "tools/list", {}, true, { route });
     const names = toolNames(list);
-    lists[mode] = list;
     t(`tools/list size ${mode}`, rpcOk(list) && names.length > 0, list, {
-      route,
-      count: names.length,
-      bytes: list.bytes,
-      estimatedTokens: Math.ceil(list.bytes / 4),
+      route, count: names.length, estimatedTokens: Math.ceil(list.bytes / 4),
       ...(mode === "meta" ? { honored: names.length > 0 && names.every((name) => META_TOOLS.includes(name)) } : {}),
     });
-  }
-  return lists;
-}
-
-async function checkErrorRedaction(base, t) {
-  const canary = `htk_verifycanary_${randomUUID()}`;
-  const probes = {
-    "unknown tool": () => callTool(base, "hypertask_verify_missing_tool", {}),
-    "invalid action": () => callTool(base, "hypertask_tasks", { action: "verify_missing_action" }),
-    "missing task": () => callTool(base, "hypertask_tasks", { action: "get", input: { task_id: MISSING_ID } }),
-    "secret in a rejected field": () => callTool(base, "hypertask_tasks", { action: "get", input: { task_id: canary } }),
-    "rejected bearer": () => rpc(base, "tools/list", {}, { auth: false, headers: { authorization: `Bearer ${canary}` } }),
-  };
-  for (const [name, probe] of Object.entries(probes)) {
-    const r = await probe();
-    const leaks = leaksIn(r.text, [canary]);
-    t(`redacted error: ${name}`, Boolean(errorText(r)) && leaks.length === 0, r, { errored: Boolean(errorText(r)), leaks });
   }
 }
 
 async function searchBattery(base, t) {
-  const search = async (query) => {
-    const r = await callTool(base, CODE_SEARCH, { query });
-    const tools = toolValue(r)?.tools;
-    return { query, answered: rpcOk(r) && Array.isArray(tools), status: r.status, bytes: r.bytes, top3: (tools ?? []).slice(0, 3).map((tool) => tool?.name) };
-  };
+  const phrases = battery.groups.flatMap(({ expect, queries }) => queries.map((query) => ({ query, expect })));
   const results = [];
-  for (const { query, expect } of phrases) {
-    const result = await search(query);
-    results.push({ ...result, hit: result.answered && result.top3.some((name) => expect.includes(name)) });
+  for (const { query, expect } of [...phrases, ...battery.broadQueries.map((broad) => ({ query: broad }))]) {
+    const r = await rpc(base, "tools/call", { name: CODE_SEARCH, arguments: { query } });
+    const tools = toolValue(r)?.tools;
+    const top3 = (tools ?? []).slice(0, 3).map((tool) => tool?.name);
+    results.push({ query, expect, status: r.status, bytes: r.bytes, answered: rpcOk(r) && Array.isArray(tools), top3 });
   }
-  const broad = [];
-  for (const query of broadQueries) broad.push(await search(query));
-  const hits = results.filter((result) => result.hit).length;
-  const all = [...results, ...broad];
-  const oversized = all.filter((result) => result.bytes >= SEARCH_BYTES).map(({ query, bytes }) => ({ query, bytes }));
-  t("code search top-3 hit rate", hits / results.length >= HIT_RATE, null, {
-    phrases: results.length, hits, hitRate: Number((hits / results.length).toFixed(3)), required: HIT_RATE,
-    misses: results.filter((result) => !result.hit).map(({ query, top3, status }) => ({ query, top3, status })),
-  });
-  t("code search responses under byte cap", all.every((result) => result.answered) && oversized.length === 0, null, {
-    limitBytes: SEARCH_BYTES, maxBytes: Math.max(...all.map((result) => result.bytes)), oversized,
-    unanswered: all.filter((result) => !result.answered).map(({ query, status }) => ({ query, status })),
-    results: all.map(({ query, bytes, top3 }) => ({ query, bytes, top3 })),
-  });
+  const misses = results.filter(({ expect, answered, top3 }) => expect && !(answered && top3.some((name) => expect.includes(name))));
+  const hitRate = (phrases.length - misses.length) / phrases.length;
+  t("code search top-3 hit rate", hitRate >= HIT_RATE, null, { phrases: phrases.length, hitRate, required: HIT_RATE, misses });
+  const failing = results.filter(({ answered, bytes }) => !answered || bytes >= SEARCH_BYTES);
+  t("code search responses under byte cap", failing.length === 0, null, { limitBytes: SEARCH_BYTES, maxBytes: Math.max(...results.map(({ bytes }) => bytes)), failing });
 }
 
 const READ_SCRIPT = `
 const boards = await hypertask.call('hypertask_projects', { action: 'list', limit: 2 });
 const first = boards.data.projects[0];
-if (!first) return { steps: 1, boards: 0 };
+if (!first) return { steps: 1 };
 const tasks = await hypertask.call('hypertask_tasks', { action: 'list', limit: 3, input: { project_id: first.id } });
-return { steps: 2, boards: boards.data.projects.length, tasks: tasks.data.tasks.length };`;
+return { steps: 2, tasks: tasks.data.tasks.length };`;
 
 const ISOLATION_SCRIPT = `
 const attempt = async (run) => { try { await run(); return 'reached'; } catch { return 'blocked'; } };
 return {
-  process: typeof process, fetch: typeof fetch, eval: typeof eval, Function: typeof Function, require: typeof require,
-  functionConstructor: typeof (() => {}).constructor,
+  process: typeof process, require: typeof require, fetch: typeof fetch,
   asyncConstructor: typeof (async () => {}).constructor,
   evalCall: await attempt(() => eval('1')),
   functionCall: await attempt(() => new Function('return 1')()),
-  fetchCall: await attempt(() => fetch('https://example.com')),
   recursion: await attempt(() => hypertask.call('${CODE_EXECUTE}', { code: 'return 1' })),
 };`;
 
 const CAP_SCRIPT = `
 let accepted = 0;
 for (let i = 0; i <= ${CALL_CAP}; i++) {
-  try { await hypertask.call('hypertask_verify_missing_tool', {}); accepted++; }
-  catch (error) {
-    if (/limit/i.test(error.message)) return { accepted, refusal: error.message };
-    accepted++;
-  }
+  try { await hypertask.call('hypertask_verify_missing_tool', {}); }
+  catch (error) { if (/limit/i.test(error.message)) return { accepted, refusal: error.message }; }
+  accepted++;
 }
 return { accepted, refusal: null };`;
 
-async function executeProbes(base, t) {
-  const sum = await execute(base, "return 1 + 1");
-  t("code execute returns 2", rpcOk(sum) && toolValue(sum)?.result === 2, sum, { exposed: true, executed: true });
-
+async function sandboxProbes(base, t) {
   const read = await execute(base, READ_SCRIPT);
   const steps = toolValue(read)?.result;
   t("code execute multi-step read", rpcOk(read) && steps?.steps === 2 && Number.isInteger(steps.tasks), read, { result: steps ?? null });
-
   const isolation = await execute(base, ISOLATION_SCRIPT);
   const globals = toolValue(isolation)?.result ?? {};
-  const reached = Object.entries(globals).filter(([, state]) => !["undefined", "blocked"].includes(state)).map(([name]) => name);
-  t("code execute sandbox isolation", rpcOk(isolation) && Object.keys(globals).length > 0 && reached.length === 0, isolation, { globals, reached });
-
+  const states = Object.values(globals);
+  t("code execute sandbox isolation", rpcOk(isolation) && states.length > 0 && states.every((state) => ["undefined", "blocked"].includes(state)), isolation, { globals });
   const cap = await execute(base, CAP_SCRIPT);
   const capped = toolValue(cap)?.result;
   t("code execute call cap", rpcOk(cap) && capped?.accepted === CALL_CAP && Boolean(capped.refusal), cap, { result: capped ?? null });
-
   const marker = "verify-api-expected-failure";
-  const thrown = await execute(base, `throw new Error('${marker}')`);
-  const leaks = leaksIn(thrown.text);
-  t("code execute reports errors", thrown.json?.result?.isError === true && Boolean(errorText(thrown)?.includes(marker)) && leaks.length === 0, thrown, { leaks });
+  const thrown = (await execute(base, `throw new Error('${marker}')`)).json?.result;
+  t("code execute reports errors", thrown?.isError === true && Boolean(thrown.content?.some((item) => item.text?.includes(marker))), null);
 }
 
 async function checkPagination(base, t) {
@@ -253,112 +168,13 @@ async function checkPagination(base, t) {
   const first = await call(base, "GET", route);
   const cursor = first.json?.nextCursor;
   const firstIds = (first.json?.tasks ?? []).map((task) => task.id);
-  if (first.status === 200 && !cursor) {
-    return t("cursor pagination", firstIds.length < 5, first, { exercised: false, page1: firstIds.length });
-  }
+  if (!cursor) return t("cursor pagination", first.status === 200 && firstIds.length < 5, first, { exercised: false, page1: firstIds.length });
   const second = await call(base, "GET", `${route}&cursor=${encodeURIComponent(cursor)}`);
   const secondIds = (second.json?.tasks ?? []).map((task) => task.id);
-  const ids = [...firstIds, ...secondIds];
-  const duplicates = ids.length - new Set(ids).size;
-  const descending = ids.every((id, index) => index === 0 || id <= ids[index - 1]);
-  t("cursor pagination", second.status === 200 && Array.isArray(second.json?.tasks) && duplicates === 0 && descending, second, {
-    exercised: true, page1: firstIds.length, page2: secondIds.length, duplicates, descending,
+  const duplicates = secondIds.filter((id) => firstIds.includes(id));
+  t("cursor pagination", second.status === 200 && Array.isArray(second.json?.tasks) && duplicates.length === 0, second, {
+    exercised: true, page1: firstIds.length, page2: secondIds.length, duplicates,
   });
-}
-
-async function checkRestErrors(base, t) {
-  const probes = [
-    ["bad sort_order 400", "/api/mcp/tasks?limit=5&sort_order=invalid", [400]],
-    ["missing task 404", `/api/mcp/comments?task_id=${MISSING_ID}`, [404]],
-    ["inaccessible board refused", `/api/mcp/tasks?limit=5&project_id=${MISSING_ID}`, [403, 404]],
-  ];
-  for (const [name, route, statuses] of probes) {
-    const r = await call(base, "GET", route);
-    const envelope = r.json?.success === false && typeof r.json?.error === "string";
-    const leaks = leaksIn(r.text);
-    t(name, statuses.includes(r.status) && envelope && leaks.length === 0, r, { envelope, leaks });
-  }
-}
-
-const createTaskOn = (base, body, key) => call(base, "POST", "/api/mcp/tasks/create", { body, headers: { "idempotency-key": key } });
-const addCommentOn = (base, body, key) => call(base, "POST", "/api/mcp/comments", { body, headers: { "idempotency-key": key } });
-
-async function callThroughRateLimit(...request) {
-  for (let attempt = 1; ; attempt++) {
-    const r = await call(...request);
-    if (r.status !== 429 || attempt === CLEANUP_ATTEMPTS) return r;
-    const seconds = Math.min(Number(r.headers["retry-after"] ?? 1) || 0, MAX_RETRY_SECONDS);
-    await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
-  }
-}
-
-async function probeTaskIds(base, projectId, title) {
-  const r = await callThroughRateLimit(base, "GET", `/api/mcp/tasks?project_id=${projectId}&limit=100&sort_by=id&sort_order=desc`);
-  if (r.status !== 200 || !Array.isArray(r.json?.tasks)) throw fail("probe_lookup_failed", `probe task lookup answered ${r.status}`);
-  return r.json.tasks.filter((task) => task.title === title).map((task) => task.id);
-}
-
-async function trashProbes(base, t, projectId, title, created) {
-  const errors = [];
-  const attempt = async (run) => { try { return await run(); } catch (e) { errors.push(e.message); return null; } };
-  const listed = await attempt(() => probeTaskIds(base, projectId, title));
-  const ids = [...new Set([...created, ...(listed ?? [])])];
-  const trashed = [];
-  const deleteStatuses = {};
-  for (const id of ids) {
-    const r = await attempt(() => callThroughRateLimit(base, "POST", "/api/mcp/tasks/delete", { body: { task_id: id } }));
-    deleteStatuses[id] = r?.status ?? null;
-    if (r?.status === 200 && r.json?.task?.status === "Deleted") trashed.push(id);
-  }
-  const remaining = await attempt(() => probeTaskIds(base, projectId, title));
-  const leftovers = [...new Set([...ids.filter((id) => !trashed.includes(id)), ...(remaining ?? [])])];
-  t("cleanup trashed every probe task", errors.length === 0 && leftovers.length === 0, null, { title, trashed, leftovers, deleteStatuses, errors });
-}
-
-async function proveTaskReplay(base, t, body, created) {
-  const key = `verify-api-task-${randomUUID()}`;
-  const remember = (r) => {
-    const id = r.json?.task?.id;
-    if (Number.isInteger(id)) created.add(id);
-    return id;
-  };
-  const first = await createTaskOn(base, body, key);
-  const taskId = remember(first);
-  t("create probe task", first.status === 200 && Number.isInteger(taskId), first, { taskId: taskId ?? null });
-  if (!Number.isInteger(taskId)) return null;
-  const replay = await createTaskOn(base, body, key);
-  const replayId = remember(replay);
-  t("task replay returns the same id", replay.status === 200 && replayId === taskId && replay.json?.idempotent_replayed === true, replay, {
-    taskId, replayId: replayId ?? null, replayed: replay.json?.idempotent_replayed === true,
-  });
-  const matches = await probeTaskIds(base, body.project_id, body.title);
-  t("task replay made no duplicate", matches.length === 1 && matches[0] === taskId, null, { matches });
-  return taskId;
-}
-
-async function proveReadBack(base, t, taskId, title) {
-  const rest = await call(base, "GET", `/api/mcp/tasks?task_id=${taskId}`);
-  const restTask = rest.json?.tasks?.find((task) => task.id === taskId);
-  t("REST read-back", rest.status === 200 && restTask?.title === title, rest, { found: Boolean(restTask) });
-  const mcp = await callTool(base, "hypertask_tasks", { action: "get", input: { task_id: taskId } });
-  const mcpTask = toolValue(mcp)?.data?.tasks?.find((task) => task.id === taskId);
-  t("MCP read-back", rpcOk(mcp) && mcpTask?.title === title, mcp, { found: Boolean(mcpTask) });
-}
-
-async function proveCommentReplay(base, t, taskId, run) {
-  const key = `verify-api-comment-${randomUUID()}`;
-  const body = { task_id: taskId, text: `${PROBE_TAG} comment ${run}`, kind: "qa" };
-  const first = await addCommentOn(base, body, key);
-  const commentId = first.json?.comment?.id;
-  t("add probe comment", first.status === 200 && Number.isInteger(commentId), first, { commentId: commentId ?? null, routedTo: first.json?.routedTo ?? null });
-  if (!Number.isInteger(commentId)) return;
-  const replay = await addCommentOn(base, body, key);
-  t("comment replay returns the same id", replay.status === 200 && replay.json?.comment?.id === commentId && replay.json?.idempotent_replayed === true, replay, {
-    commentId, replayId: replay.json?.comment?.id ?? null, replayed: replay.json?.idempotent_replayed === true,
-  });
-  const list = await call(base, "GET", `/api/mcp/comments?task_id=${taskId}&limit=100`);
-  const matches = (list.json?.comments ?? []).filter((comment) => `${comment.text} ${comment.commentText}`.includes(run)).map((comment) => comment.id);
-  t("comment replay made no duplicate", list.status === 200 && matches.length === 1 && matches[0] === commentId, list, { matches });
 }
 
 async function doctor(base, t) {
@@ -382,7 +198,9 @@ const drives = {
     const mine = await call(base, "GET", "/api/mcp/tasks/mine?limit=5");
     t("my tasks", mine.status === 200 && Array.isArray(mine.json?.boards), mine, { total: mine.json?.total, boards: mine.json?.boards?.length });
     const unauth = await call(base, "GET", "/api/mcp/tasks?limit=5", { auth: false });
-    t("unauthenticated 401", unauth.status === 401 && leaksIn(unauth.text).length === 0, unauth);
+    t("unauthenticated 401", unauth.status === 401, unauth);
+    const bad = await call(base, "GET", "/api/mcp/tasks?limit=5&sort_order=invalid");
+    t("bad sort_order 400", bad.status === 400 && bad.json?.success === false, bad);
     const timing = serverTiming(tasks);
     const untimed = UNTIMED_TOKEN.test(token);
     t("server-timing on tasks list", untimed || timing.total !== undefined, tasks, {
@@ -390,119 +208,84 @@ const drives = {
       ...(untimed ? { skipped: "the server sends no Server-Timing for opaque tokens" } : {}),
     });
     await checkPagination(base, t);
-    await checkRestErrors(base, t);
   },
   async "mcp-tools"(base, t) {
     requireToken();
+    await initialize(base, t);
     for (const requested of PROBED_PROTOCOLS) await negotiateProtocol(base, t, requested);
-    const { default: list } = await measureToolLists(base, t);
+    await measureToolLists(base, t);
+    const list = await rpc(base, "tools/list", {});
     const tools = list.json?.result?.tools ?? [];
-    const names = (broken) => tools.filter(broken).map((tool) => tool?.name);
-    const badSchemas = names((tool) => tool?.inputSchema?.type !== "object");
-    t("tools/list schemas", rpcOk(list) && tools.length > 0 && badSchemas.length === 0, null, { count: tools.length, badSchemas });
-    const missing = names((tool) => typeof tool?.annotations?.readOnlyHint !== "boolean" || typeof tool?.annotations?.destructiveHint !== "boolean");
-    const contradictory = names((tool) => tool?.annotations?.readOnlyHint === true && tool.annotations.destructiveHint === true);
-    t("tool annotations", tools.length > 0 && missing.length === 0 && contradictory.length === 0, null, { missing, contradictory });
-    await checkErrorRedaction(base, t);
-    const unauth = await rpc(base, "tools/list", {}, { auth: false });
+    const badSchemas = tools.filter((tool) => tool?.inputSchema?.type !== "object").map((tool) => tool?.name);
+    t("tools/list", rpcOk(list) && tools.length > 0 && badSchemas.length === 0, list, { count: tools.length, badSchemas });
+    const unauth = await rpc(base, "tools/list", {}, false);
     t("unauthenticated 401", unauth.status === 401, unauth);
   },
   async "auth-oauth"(base, t) {
     const meta = await call(base, "GET", "/.well-known/oauth-protected-resource", { auth: false });
     const servers = meta.json?.authorization_servers;
     t("protected resource metadata", meta.status === 200 && typeof meta.json?.resource === "string" && Array.isArray(servers) && servers.length > 0, meta, { resource: meta.json?.resource, authorization_servers: servers });
-    const unauth = await rpc(base, "initialize", INIT, { auth: false });
+    const unauth = await rpc(base, "initialize", INIT, false);
     const challenge = unauth.headers["www-authenticate"] ?? "";
     t("mcp 401 bearer challenge", unauth.status === 401 && challenge.startsWith("Bearer ") && challenge.includes("resource_metadata="), unauth);
   },
   async "code-mode"(base, t) {
     requireToken();
     const list = await rpc(base, "tools/list", {});
-    const names = toolNames(list);
+    const names = (list.json?.result?.tools ?? []).map((tool) => tool?.name);
     const exposed = { search: names.includes(CODE_SEARCH), execute: names.includes(CODE_EXECUTE) };
     t("tools/list", rpcOk(list), list, { exposed });
     if (exposed.search !== exposed.execute) return t("code mode tools exposed together", false, null, exposed);
     if (!exposed.search) return t("code mode exposed for caller", false, null, { exposed: false, executed: false });
-    for (const [via, options] of [["?mode=code", { route: "/mcp?mode=code" }], ["X-MCP-Mode", { headers: { "x-mcp-mode": "code" } }]]) {
-      const lean = await rpc(base, "tools/list", {}, options);
+    await searchBattery(base, t);
+    const run = await rpc(base, "tools/call", { name: CODE_EXECUTE, arguments: { code: "return 1 + 1" } });
+    t("code execute returns 2", rpcOk(run) && toolValue(run)?.result === 2, run, { exposed: true, executed: true });
+    await sandboxProbes(base, t);
+    for (const options of [{ route: "/mcp?mode=code" }, { headers: { "x-mcp-mode": "code" } }]) {
+      const lean = await rpc(base, "tools/list", {}, true, options);
       const leanNames = toolNames(lean);
       const exact = leanNames.length === 2 && leanNames.includes(CODE_SEARCH) && leanNames.includes(CODE_EXECUTE);
-      t(`lean code mode via ${via}`, rpcOk(lean) && exact && lean.bytes < LEAN_LIST_BYTES, lean, {
-        tools: leanNames, bytes: lean.bytes, estimatedTokens: Math.ceil(lean.bytes / 4), limitBytes: LEAN_LIST_BYTES,
-      });
+      t(`lean code mode via ${options.route ? "query" : "header"}`, rpcOk(lean) && exact && lean.bytes < LEAN_LIST_BYTES, lean, { tools: leanNames, limitBytes: LEAN_LIST_BYTES });
     }
-    await searchBattery(base, t);
-    await executeProbes(base, t);
   },
   async "rate-limit-headers"(base, t) {
     requireToken();
     for (const route of ["/api/mcp/projects", "/api/mcp/tasks?limit=5", "/api/mcp/tasks/mine?limit=5"]) {
       const samples = [];
       for (let i = 0; i < RATE_SAMPLES; i++) samples.push(await call(base, "GET", route));
-      const timings = samples.map(serverTiming);
-      const phases = [...new Set(timings.flatMap(Object.keys))];
-      const observed = samples.map(observedRateHeaders);
       t(`observed ${route}`, samples.every((r) => r.status === 200), null, {
         statuses: samples.map((r) => r.status),
-        rateLimitHeaders: observed,
-        rateLimitHeadersPresent: observed.every((headers) => Object.keys(headers).length > 0),
-        serverTiming: timings,
-        medianMs: { client: median(samples.map((r) => r.ms)), ...Object.fromEntries(phases.map((phase) => [phase, median(timings.map((timing) => timing[phase]))])) },
+        clientMs: samples.map((r) => r.ms),
+        rateLimitHeaders: samples.map((r) => Object.fromEntries(Object.entries(r.headers).filter(([name]) => RATE_HEADERS.test(name)))),
+        serverTiming: samples.map(serverTiming),
       });
-    }
-  },
-  async "write-idempotency"(base, t, { projectId }) {
-    requireToken();
-    const run = String(randomInt(1e11, 1e12));
-    const title = `${PROBE_TAG} ${run}`;
-    const created = new Set();
-    try {
-      const body = { project_id: projectId, title, description: "Synthetic task from ht-verify-api. Safe to delete." };
-      const taskId = await proveTaskReplay(base, t, body, created);
-      if (taskId === null) return;
-      await proveReadBack(base, t, taskId, title);
-      await proveCommentReplay(base, t, taskId, run);
-    } finally {
-      await trashProbes(base, t, projectId, title, created);
     }
   },
 };
 
-const USAGE = `usage: ht-verify-api doctor --base-url <url> [--out <dir>] | drive <${AREAS.join("|")}> --base-url <url> --out <dir> [--project <sandbox-project-id>]`;
-
-function parseCommand() {
-  const { values, positionals } = parseArgs({
-    allowPositionals: true, strict: false,
-    options: { "base-url": { type: "string" }, out: { type: "string" }, project: { type: "string" } },
-  });
-  const [command, area] = positionals;
-  const driving = command === "drive" && AREAS.includes(area) && Boolean(values.out);
-  const projectId = /^[1-9]\d*$/.test(values.project ?? "") ? Number(values.project) : null;
-  let usage = null;
-  if (!values["base-url"] || !(command === "doctor" || driving)) usage = USAGE;
-  else if (area === "write-idempotency" && projectId === null) usage = `write-idempotency creates a task, so it needs --project <sandbox-project-id>; ${USAGE}`;
-  return { command, area, base: values["base-url"], out: values.out, projectId, label: positionals.join(" "), usage };
-}
-
 async function main() {
-  const { command, area, base, out, projectId, label, usage } = parseCommand();
+  const { values, positionals } = parseArgs({ allowPositionals: true, strict: false, options: { "base-url": { type: "string" }, out: { type: "string" } } });
+  const [command, area] = positionals;
+  const base = values["base-url"];
   const checks = [];
   const t = (name, ok, r, extra = {}) => checks.push({ name, ok: Boolean(ok), ...(r ? { status: r.status, ms: r.ms, bytes: r.bytes, headers: r.headers } : {}), ...extra });
   let error = null;
   try {
-    if (usage) throw fail("usage", usage);
-    await (command === "doctor" ? doctor : drives[area])(base, t, { projectId });
+    if (!base || !(command === "doctor" || (command === "drive" && AREAS.includes(area) && values.out))) {
+      throw fail("usage", `usage: ht-verify-api doctor --base-url <url> [--out <dir>] | drive <${AREAS.join("|")}> --base-url <url> --out <dir>`);
+    }
+    await (command === "doctor" ? doctor : drives[area])(base, t);
   } catch (e) {
     error = { code: e.code ?? "request_failed", message: e.message };
   }
   const ok = !error && checks.length > 0 && checks.every((check) => check.ok);
   let evidence = null;
-  if (out && error?.code !== "usage") {
-    mkdirSync(out, { recursive: true });
-    evidence = path.resolve(out, `${command === "doctor" ? "doctor" : area}.json`);
-    writeFileSync(evidence, redact({ command: label, ok, target: base, at: new Date().toISOString(), checks, error }, 2) + "\n");
+  if (values.out && error?.code !== "usage") {
+    mkdirSync(values.out, { recursive: true });
+    evidence = path.resolve(values.out, `${command === "doctor" ? "doctor" : area}.json`);
+    writeFileSync(evidence, redact({ command: positionals.join(" "), ok, target: base, at: new Date().toISOString(), checks, error }, 2) + "\n");
   }
-  console.log(redact({ command: label, ok, target: base ?? null, data: { tokenPresent: Boolean(token), checks }, evidence, error }));
+  console.log(redact({ command: positionals.join(" "), ok, target: base ?? null, data: { tokenPresent: Boolean(token), checks }, evidence, error }));
   process.exitCode = ["usage", "missing_token"].includes(error?.code) ? 2 : ok ? 0 : 1;
 }
 

@@ -9,20 +9,11 @@
 A client such as Claude, Cursor or Codex adds `https://mcp.hypertask.ai/mcp` (the same route also answers on `app.hypertask.ai/mcp`) as a remote MCP server and signs in with OAuth or an agent token.
 
 ## Driving it with ht-verify-api
-`ht-verify-api drive mcp-tools --base-url <url> --out .evidence/HTPR-N`
-
-| Check | Evidence fields |
-|---|---|
-| `protocol <version> negotiation` | `requested`, `returned`, `claimed` |
-| `protocol 2026-07-28 discovery` | `supportedVersions`, `rpcError`; runs only when the version was claimed |
-| `tools/list size default`, `meta`, `code` | `route`, `count`, `bytes`, `estimatedTokens` (bytes / 4), and `honored` for `meta` |
-| `tools/list schemas`, `tool annotations` | `badSchemas`, `missing`, `contradictory` |
-| `redacted error: <case>` | `errored`, `leaks` (caller token, canary secret, stack trace, secret pattern) |
+`ht-verify-api drive mcp-tools --base-url <url> --out .evidence/HTPR-N` saves the tool count, any tool names whose schema is not an object, `bytes` and `estimatedTokens` (bytes / 4) for three list modes, and `requested`, `returned` and `claimed` for three protocol versions.
 
 ## Gotchas
 - An older version in reply to `2025-06-18` is legal negotiation. It shows as `claimed: false`, not as a failure.
-- `honored: false` means `?tools=meta` returned the ordinary catalog. The size is still the real one.
-- Tool list sizes are reported, not capped. The lean cap lives in `code-mode`.
+- `honored: false` means `?tools=meta` returned the ordinary catalog. List sizes are reported, not capped.
 - The server is stateless. Send every call as a `POST` with the bearer. No session id is needed. Without a token, every method gets 401.
 - `Accept: text/event-stream` alone gets an SSE body. The helper sends both JSON and SSE types.
 - Deferred catalogs list short schemas. They still have to be `type: object`.

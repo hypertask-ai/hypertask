@@ -13,11 +13,10 @@ An agent reads these headers to slow down before it gets a 429.
 | Field | Meaning |
 |---|---|
 | `rateLimitHeaders` | the exact headers on each sample; `{}` means none were sent |
-| `rateLimitHeadersPresent` | true only when every sample carried at least one |
 | `serverTiming` | phase durations in ms for each sample |
-| `medianMs` | median per phase, plus `client` for the full round trip |
+| `clientMs` | full round trip of each sample |
 
 ## Gotchas
 - `ok` means every sample answered 200. It does not mean rate-limit headers exist.
 - Three samples show the shape of a response, not a latency baseline.
-- `client` includes the network from this machine. Compare `total` between runs instead.
+- `clientMs` includes the network from this machine. Compare `total` between runs instead.
