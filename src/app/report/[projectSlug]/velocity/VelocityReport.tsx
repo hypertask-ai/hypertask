@@ -1,7 +1,6 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import axios from "axios";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useContext } from "react";
@@ -9,6 +8,7 @@ import { useContext } from "react";
 import BackButton from "@/components/Buttons/BackButton";
 import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/AppShellRail";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
+import { getJson } from "@/lib/httpClient";
 import { useRecoilState, useRecoilValue } from "@/lib/state";
 import {
   resolveVelocityRange,
@@ -426,12 +426,10 @@ const VelocityReport = ({
   const range = resolveVelocityRange(searchParams?.get("range"));
   const { data, isError, isLoading } = useQuery<VelocityReportData>({
     queryKey: ["velocityReport", projectId, range.key],
-    queryFn: async () => {
-      const response = await axios.get<VelocityReportData>(
+    queryFn: () =>
+      getJson<VelocityReportData>(
         `/api/reports/velocity?projectId=${projectId}&range=${range.key}`
-      );
-      return response.data;
-    },
+      ),
     refetchOnWindowFocus: false,
     staleTime: 5 * 60 * 1000,
   });

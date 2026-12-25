@@ -1,6 +1,6 @@
 
 import UpdateKanban from '@/hooks/MultiPages/useUpdateTaskInBoards';
-import axios from 'axios';
+import { postJsonWithResponse } from '@/lib/httpClient';
 import toast from 'react-hot-toast';
 import { notifyError } from '@/lib/errors/userError';
 import { useRecoilState } from '@/lib/state';
@@ -26,7 +26,7 @@ const ActionRow = () => {
         try {
             setLoading(true)
             const { allData, projectToUpdateIndex } = getProjectIdxAndAllData(_currentProject.id)
-            const res = await axios.post("/api/ai/project/customInstruction", {
+            const res = await postJsonWithResponse("/api/ai/project/customInstruction", {
                 projectId: _currentProject?.id,
                 customInstruction: value,
             })
