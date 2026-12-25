@@ -25,7 +25,6 @@ export const LEGACY_MAX_LINES = {
   "src/lib/mcp/operations/comments/operation.ts": 1217,
   "src/lib/mcp/operations/tasks/operation.ts": 932,
   "src/utils/controllers/assignees/assign.ts": 1240,
-  "src/utils/controllers/stripe/createAuthorizedCheckoutSession.ts": 819,
 };
 
 const SOURCE = /\.(ts|tsx|js|jsx|mjs|cjs)$/;

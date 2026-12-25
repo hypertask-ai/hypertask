@@ -12,7 +12,7 @@ import {
   isLiveSubscription,
 } from "@/lib/stripe";
 import { storeSubscriptionPlans } from "@/lib/subscriptionPlans";
-import type { CreateCheckoutParams, ITeam } from "@/models/model";
+import type { ITeam } from "@/models/model";
 import type Stripe from "stripe";
 import {
   createCheckoutAttempt,
@@ -20,10 +20,21 @@ import {
   desiredMatches,
   billingDesiredMatches,
   withTeamCheckoutReservation,
-  type CheckoutAttempt,
   type CheckoutAttemptDesired,
   type CheckoutMode,
 } from "@/utils/controllers/stripe/checkoutReservation";
+import {
+  checkoutParams,
+  checkoutSubscriptionId,
+  expireCheckoutSessions,
+  hasHistoricalTrial,
+  isDefinitiveStripeFailure,
+  listAllCustomerSubscriptions,
+  listTeamCheckoutSessions,
+  reconcileAttemptSession,
+  sessionBillingMatchesDesired,
+  sessionMatchesDesired,
+} from "@/utils/controllers/stripe/checkoutSessions";
 
 type CheckoutRequestBody = {
   intent?: unknown;
@@ -103,187 +114,6 @@ function isAllowedCheckoutReturnUrl(value: string, appOrigin: string): boolean {
   } catch {
     return false;
   }
-}
-
-async function listAllCustomerSubscriptions(
-  stripe: Stripe,
-  customerId: string,
-): Promise<Stripe.Subscription[]> {
-  const subscriptions: Stripe.Subscription[] = [];
-  let startingAfter: string | undefined;
-
-  do {
-    const page = await stripe.subscriptions.list({
-      customer: customerId,
-      status: "all",
-      limit: 100,
-      ...(startingAfter ? { starting_after: startingAfter } : {}),
-    });
-    subscriptions.push(...page.data);
-
-    if (!page.has_more) break;
-    const lastSubscription = page.data[page.data.length - 1];
-    if (!lastSubscription) {
-      throw new Error(
-        "Stripe returned an empty subscription page with more results",
-      );
-    }
-    startingAfter = lastSubscription.id;
-  } while (startingAfter);
-
-  return subscriptions;
-}
-
-function hasHistoricalTrial(subscriptions: Stripe.Subscription[]): boolean {
-  return subscriptions.some(
-    (subscription) =>
-      subscription.status === "trialing" ||
-      typeof subscription.trial_start === "number" ||
-      typeof subscription.trial_end === "number",
-  );
-}
-
-async function listTeamCheckoutSessions(
-  stripe: Stripe,
-  customerId: string,
-  teamId: string,
-): Promise<Stripe.Checkout.Session[]> {
-  const sessions: Stripe.Checkout.Session[] = [];
-  let startingAfter: string | undefined;
-
-  do {
-    const page = await stripe.checkout.sessions.list({
-      customer: customerId,
-      limit: 100,
-      ...(startingAfter ? { starting_after: startingAfter } : {}),
-    });
-    sessions.push(
-      ...page.data.filter((session) => session.metadata?.teamId === teamId),
-    );
-
-    if (!page.has_more) break;
-    const lastSession = page.data[page.data.length - 1];
-    if (!lastSession) {
-      throw new Error(
-        "Stripe returned an empty checkout page with more results",
-      );
-    }
-    startingAfter = lastSession.id;
-  } while (startingAfter);
-
-  return sessions;
-}
-
-async function expireCheckoutSessions(
-  stripe: Stripe,
-  sessions: Stripe.Checkout.Session[],
-  assertHeld: () => void,
-): Promise<void> {
-  for (const session of sessions) {
-    assertHeld();
-    await stripe.checkout.sessions.expire(session.id);
-  }
-}
-
-function sessionBillingMatchesDesired(
-  session: Stripe.Checkout.Session,
-  desired: CheckoutAttemptDesired,
-): boolean {
-  const sessionCustomerId =
-    typeof session.customer === "string"
-      ? session.customer
-      : session.customer?.id;
-  return (
-    sessionCustomerId === desired.customerId &&
-    session.metadata?.teamId === desired.teamId &&
-    session.metadata?.googleAccountId === desired.googleAccountId &&
-    session.metadata?.priceId === desired.priceId &&
-    session.metadata?.checkoutMode === desired.checkoutMode &&
-    Number(session.metadata?.trialDays ?? (desired.checkoutMode === "Trial" ? 14 : 0)) === effectiveTrialDays(desired) &&
-    session.metadata?.checkoutQuantity === String(desired.quantity)
-  );
-}
-
-function sessionMatchesDesired(
-  session: Stripe.Checkout.Session,
-  desired: CheckoutAttemptDesired,
-): boolean {
-  return (
-    Boolean(session.url) &&
-    session.success_url === desired.returnUrl &&
-    session.cancel_url === desired.cancelUrl &&
-    (session.metadata?.checkoutIntent || undefined) === desired.checkoutIntent &&
-    sessionBillingMatchesDesired(session, desired)
-  );
-}
-
-function checkoutSubscriptionId(
-  session: Stripe.Checkout.Session,
-): string | undefined {
-  if (typeof session.subscription === "string") return session.subscription;
-  return session.subscription?.id;
-}
-
-function isDefinitiveStripeFailure(error: unknown): boolean {
-  if (!error || typeof error !== "object") return false;
-  const candidate = error as { statusCode?: unknown; type?: unknown };
-  const statusCode =
-    typeof candidate.statusCode === "number" ? candidate.statusCode : null;
-  if (statusCode && statusCode >= 400 && statusCode < 500) {
-    return statusCode !== 409 && statusCode !== 429;
-  }
-  return (
-    candidate.type === "StripeInvalidRequestError" ||
-    candidate.type === "StripeAuthenticationError" ||
-    candidate.type === "StripePermissionError" ||
-    candidate.type === "StripeCardError"
-  );
-}
-
-async function reconcileAttemptSession(
-  stripe: Stripe,
-  attempt: CheckoutAttempt,
-  openSessions: Stripe.Checkout.Session[],
-): Promise<Stripe.Checkout.Session | null> {
-  if (attempt.sessionId) {
-    return stripe.checkout.sessions.retrieve(attempt.sessionId);
-  }
-  return (
-    openSessions.find(
-      (session) => session.metadata?.checkoutAttemptId === attempt.attemptId,
-    ) ?? null
-  );
-}
-
-function checkoutParams(
-  attempt: CheckoutAttempt,
-  teamTitle: string,
-): CreateCheckoutParams {
-  const { desired } = attempt;
-  return {
-    teamTitle,
-    ...(desired.trialDays !== undefined ? { trialDays: desired.trialDays } : {}),
-    ...(desired.checkoutIntent ? { checkoutIntent: desired.checkoutIntent } : {}),
-    googleAccountId: desired.googleAccountId,
-    returnUrl: desired.returnUrl,
-    priceId: desired.priceId,
-    stripe_customer_id: desired.customerId,
-    quantity: desired.quantity,
-    teamId: desired.teamId,
-    mode: desired.checkoutMode,
-    cancelUrl: desired.cancelUrl,
-    metadata: {
-      teamId: desired.teamId,
-      googleAccountId: desired.googleAccountId,
-      stripe_customer_id: desired.customerId,
-      priceId: desired.priceId,
-      checkoutMode: desired.checkoutMode,
-      checkoutQuantity: String(desired.quantity),
-      checkoutAttemptId: attempt.attemptId,
-      ...(desired.trialDays !== undefined ? { trialDays: String(desired.trialDays) } : {}),
-      ...(desired.checkoutIntent ? { checkoutIntent: desired.checkoutIntent } : {}),
-    },
-  };
 }
 
 export async function createAuthorizedCheckoutSession(
