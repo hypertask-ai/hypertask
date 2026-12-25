@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { getActiveAccountId, listAccounts, mergeCurrentAccount, switchAccount, type SwitchAccount } from "@/lib/auth/accounts";
-import { runAccountSwitchShortcut } from "@/lib/keyboard/accountSwitchShortcut";
+import { rememberSwitchConfirmation, runAccountSwitchShortcut, takeSwitchConfirmation } from "@/lib/keyboard/accountSwitchShortcut";
 
-export function useAccountSwitchShortcut(enabled: boolean) {
+export function useAccountSwitchShortcut(enabled: boolean, confirmSwitch = false) {
   const [accounts, setAccounts] = useState<SwitchAccount[]>([]);
   const [listVersion, setListVersion] = useState(0);
 
@@ -19,13 +19,25 @@ export function useAccountSwitchShortcut(enabled: boolean) {
 
   useEffect(() => {
     if (!enabled) return;
+    const confirmation = takeSwitchConfirmation();
+    if (confirmation) void import("react-hot-toast").then(({ toast }) => toast(confirmation));
+  }, [enabled]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const switchAndConfirm = async (sessionToken: string) => {
+      const switched = await switchAccount(sessionToken);
+      const target = accounts.find((account) => account.sessionToken === sessionToken);
+      if (switched && target) rememberSwitchConfirmation(target);
+      return switched;
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       const switching = runAccountSwitchShortcut({
         event,
         enabled,
         accounts,
         activeId: getActiveAccountId(),
-        switchAccount,
+        switchAccount: confirmSwitch ? switchAndConfirm : switchAccount,
       });
       void switching?.then((switched) => {
         if (!switched) setListVersion((version) => version + 1);
@@ -33,5 +45,5 @@ export function useAccountSwitchShortcut(enabled: boolean) {
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [enabled, accounts]);
+  }, [enabled, accounts, confirmSwitch]);
 }
