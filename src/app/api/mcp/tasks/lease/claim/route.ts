@@ -84,6 +84,7 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
+
   const {
     task_id,
     ttl_seconds,
@@ -92,7 +93,6 @@ export async function POST(request: NextRequest) {
     require_unassigned,
     require_no_agent_assignment,
   } = parsed.data;
-
   try {
     const task = await findTaskByIdentifier(
       ctx.user,
