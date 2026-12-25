@@ -1,6 +1,7 @@
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 
 import prisma from '@/lib/prisma';
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes';
@@ -21,6 +22,27 @@ type LeaseRow = {
   expiresAt: Date;
   heartbeatAt: Date;
 };
+
+const ASSIGNMENT_BOOLEAN_ERROR = 'assignment preconditions must be booleans';
+
+const leaseClaimBodySchema = z
+  .object(
+    {
+      task_id: z.custom<number>(isValidTaskId, 'task_id must be a positive integer'),
+      ttl_seconds: z.number('ttl_seconds must be a finite number').optional(),
+      lease_token: z.custom<string>(isValidLeaseToken, 'lease_token must be a UUID').optional(),
+      require_assignment: z.boolean(ASSIGNMENT_BOOLEAN_ERROR).optional(),
+      require_unassigned: z.boolean(ASSIGNMENT_BOOLEAN_ERROR).optional(),
+      require_no_agent_assignment: z.boolean(ASSIGNMENT_BOOLEAN_ERROR).optional(),
+    },
+    'Request body must be a JSON object'
+  )
+  .refine(
+    ({ require_assignment, require_unassigned, require_no_agent_assignment }) =>
+      [require_assignment, require_unassigned, require_no_agent_assignment].filter(Boolean)
+        .length <= 1,
+    'assignment preconditions are mutually exclusive'
+  );
 
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -55,13 +77,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+  const parsed = leaseClaimBodySchema.safeParse(body);
+  if (!parsed.success) {
     return NextResponse.json(
-      { success: false, error: 'Request body must be a JSON object' },
+      { success: false, error: parsed.error.issues[0].message },
       { status: 400 }
     );
   }
-
   const {
     task_id,
     ttl_seconds,
@@ -69,55 +91,8 @@ export async function POST(request: NextRequest) {
     require_assignment,
     require_unassigned,
     require_no_agent_assignment,
-  } = body as {
-    task_id?: unknown;
-    ttl_seconds?: unknown;
-    lease_token?: unknown;
-    require_assignment?: unknown;
-    require_unassigned?: unknown;
-    require_no_agent_assignment?: unknown;
-  };
-  if (!isValidTaskId(task_id)) {
-    return NextResponse.json(
-      { success: false, error: 'task_id must be a positive integer' },
-      { status: 400 }
-    );
-  }
-  if (
-    ttl_seconds !== undefined &&
-    (typeof ttl_seconds !== 'number' || !Number.isFinite(ttl_seconds))
-  ) {
-    return NextResponse.json(
-      { success: false, error: 'ttl_seconds must be a finite number' },
-      { status: 400 }
-    );
-  }
-  if (lease_token !== undefined && !isValidLeaseToken(lease_token)) {
-    return NextResponse.json(
-      { success: false, error: 'lease_token must be a UUID' },
-      { status: 400 }
-    );
-  }
-  if (
-    (require_assignment !== undefined && typeof require_assignment !== 'boolean') ||
-    (require_unassigned !== undefined && typeof require_unassigned !== 'boolean') ||
-    (require_no_agent_assignment !== undefined &&
-      typeof require_no_agent_assignment !== 'boolean')
-  ) {
-    return NextResponse.json(
-      { success: false, error: 'assignment preconditions must be booleans' },
-      { status: 400 }
-    );
-  }
-  if (
-    [require_assignment, require_unassigned, require_no_agent_assignment].filter(Boolean)
-      .length > 1
-  ) {
-    return NextResponse.json(
-      { success: false, error: 'assignment preconditions are mutually exclusive' },
-      { status: 400 }
-    );
-  }
+  } = parsed.data;
+
   try {
     const task = await findTaskByIdentifier(
       ctx.user,
@@ -131,7 +106,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const ttlSeconds = clampLeaseTtlSeconds(ttl_seconds as number | undefined);
+    const ttlSeconds = clampLeaseTtlSeconds(ttl_seconds);
     const leaseToken = lease_token ?? null;
 
     const leases = await prisma.$transaction(async (tx) => {
