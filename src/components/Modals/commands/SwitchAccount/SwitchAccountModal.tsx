@@ -56,6 +56,7 @@ const SwitchAccountModal: React.FC<ISwitchAccountModal> = ({ closeHandler }) => 
   const { openSettings } = useSettingsNavigation();
   const [keyword, setKeyword] = useState("");
   const [movedIndex, setMovedIndex] = useState<number | null>(null);
+  const shellBodyRef = useRef<HTMLDivElement | null>(null);
 
   const refreshAccounts = useCallback(async () => {
     const list = await listAccounts();
@@ -173,6 +174,9 @@ const SwitchAccountModal: React.FC<ISwitchAccountModal> = ({ closeHandler }) => 
   const selectedIndex = movedIndex ?? Math.max(activeIndex, 0);
 
   const handleShellKey = (event: KeyboardEvent) => {
+    const target = event.target as HTMLElement | null;
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k") { dismiss(); return; }
+    if (target && target !== document.body && target !== document.documentElement && shellBodyRef.current && !shellBodyRef.current.contains(target)) return;
     const shortcutIndex = accountSwitchIndex(event);
     const onTab = (event.target as HTMLElement | null)?.closest?.('[role="tab"]');
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
@@ -211,6 +215,7 @@ const SwitchAccountModal: React.FC<ISwitchAccountModal> = ({ closeHandler }) => 
         className="max-sm:mt-[calc(max(env(safe-area-inset-top),28px)+0.5rem)] sm:min-w-[560px] sm:top-[24%] sm:max-h-fit"
       >
         <ModalBody className="p-0 rounded-[4px]">
+          <div ref={shellBodyRef}>
           <div className="flex w-full p-2">
             <SettingsScopeTabs
               tabs={[{ id: "accounts", label: "Switch account" }, { id: "search", label: "Search" }]}
@@ -275,6 +280,7 @@ const SwitchAccountModal: React.FC<ISwitchAccountModal> = ({ closeHandler }) => 
             {loading && <li className="px-4 py-2 text-content text-text-light-gray">Loading…</li>}
             {!loading && !visibleRows.length && <li className="px-4 py-3 text-content text-text-light-gray">No matching accounts or actions</li>}
           </ModalListContainer>
+          </div>
         </ModalBody>
       </ModalContainerCustom>
     );

@@ -75,6 +75,10 @@ test("filtering matches emails and actions and keeps each account's own number",
     const type = (value) => React.act(async () => input[reactProps].onChange({ target: { value } }));
     await type("ben@"); assert.deepEqual(rows().map((row) => row.textContent), ["BEBenben@example.comCTRLSHIFT2"]);
     await type("sett"); await press({ key: "Enter" }); assert.deepEqual(calls.opened, ["settings"]);
+    const outside = document.body.appendChild(document.createElement("input"));
+    await React.act(async () => outside.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+    outside.remove(); assert.deepEqual(calls.opened, ["settings"]);
+    await press({ key: "k", ctrlKey: true }); assert.equal(calls.closed, 2);
   } finally { view.close(); }
 });
 
