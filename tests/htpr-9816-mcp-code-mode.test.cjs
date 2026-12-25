@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { loadModule } = require('./helpers/loadModule.cjs')
+const { stubFlags } = require('./helpers/flags.cjs')
 const { CODE_MODE_LIMITS: limits } = loadModule('src/lib/mcp-server/code-sandbox.ts')
 const { executeToolResult } = loadModule('src/lib/mcp-server/tool-response.ts')
 const { selectMcpTools } = loadModule('src/lib/mcp-server/consolidated-tools.ts', {
@@ -158,4 +159,114 @@ test('timeout abandons queued calls and safely handles late results', { timeout:
   assert.equal((await f.run(`return Promise.all([1, 2].map(() => ${list()}))`)).isError, true)
   assert.equal(f.state.calls.length, 1); f.state.release(); await new Promise(setImmediate)
   assert.equal(f.state.calls.length, 1)
+})
+
+const catalogStubs = {
+  'server-only': {},
+  '@/lib/prisma': { __esModule: true, default: {} },
+  '@/lib/auth/getSessionUser': { getSessionUser: async () => null },
+  '@/lib/flags': stubFlags({ 'htpr-9816-mcp-code-mode': true }),
+}
+const catalogOptions = { cache: new Map() }
+const loadCatalogModule = (file) => loadModule(file, catalogStubs, catalogOptions)
+function realCatalog({ flat = true, caller = {} } = {}) {
+  const { MCP_TOOLS } = loadCatalogModule('src/lib/mcp-server/tools/index.ts')
+  const { resolvePortableTools } = loadCatalogModule('src/lib/mcp-server/listQueryContract.ts')
+  const { selectMcpTools: select } = loadCatalogModule('src/lib/mcp-server/consolidated-tools.ts')
+  return select(resolvePortableTools(MCP_TOOLS), true, caller, ...Array(10).fill(flat))
+}
+async function searchCatalog(args, options) {
+  const { appendCodeModeTools } = loadCatalogModule('src/lib/mcp-server/code-mode.ts')
+  const tools = await appendCodeModeTools(realCatalog(options), 985)
+  const response = await executeToolResult(tools.find((tool) => tool.name === SEARCH), args, 'caller-token')
+  assert.notEqual(response.isError, true, response.content[0]?.text)
+  assert.deepEqual(JSON.parse(response.content[0].text), response.structuredContent)
+  return { ...response.structuredContent, bytes: Buffer.byteLength(JSON.stringify({ jsonrpc: '2.0', id: 1, result: response })) }
+}
+const everydayQueries = [
+  ['list tasks', 'hypertask_tasks', 'list'],
+  ['create a task', 'hypertask_tasks', 'create'],
+  ['update task', 'hypertask_tasks', 'update'],
+  ['delete task', 'hypertask_tasks', 'delete'],
+  ['move ticket', 'hypertask_tasks', 'move'],
+  ['assign task', 'hypertask_tasks', 'assign'],
+  ['list blockers', 'hypertask_tasks', 'links'],
+  ['show my overdue tickets', 'hypertask_tasks', 'list'],
+  ['set priority', 'hypertask_tasks', 'update'],
+  ['search tasks', 'hypertask_search', 'tasks'],
+  ['add comment', 'hypertask_comments', 'add'],
+  ['list comments', 'hypertask_comments', 'list'],
+  ['reply to a comment', 'hypertask_comments', 'add'],
+  ['list projects', 'hypertask_projects', 'list'],
+  ['rename a board', 'hypertask_projects', 'rename'],
+  ['invite a member to the board', 'hypertask_projects', 'invite_member'],
+  ['create section', 'hypertask_sections', 'create'],
+  ['list board columns', 'hypertask_sections', 'list'],
+  ['add label', 'hypertask_labels', 'create'],
+  ['list tags', 'hypertask_labels', 'list'],
+  ['create webhook', 'hypertask_webhooks', 'configure'],
+  ['get user', 'hypertask_user_context', 'get'],
+  ['manage views', 'hypertask_views', 'update'],
+  ['switch view', 'hypertask_views', 'switch'],
+  ['start a timer', 'hypertask_time', 'start'],
+  ['upload a file', 'hypertask_attachments', 'attach'],
+  ['read inbox', 'hypertask_inbox', 'list'],
+  ['set custom field', 'hypertask_custom_fields', 'set'],
+  ['create a report', 'hypertask_reports', 'create'],
+  ['list agents', 'hypertask_agents', 'list'],
+]
+test('30 everyday phrases find the right tool and action in the top 3', async (t) => {
+  assert.equal(everydayQueries.length, 30)
+  for (const [query, name, action] of everydayQueries) {
+    await t.test(query, async () => {
+      const { tools, bytes } = await searchCatalog({ query })
+      const hit = tools.slice(0, 3).find((tool) => tool.name === name)
+      assert.ok(hit, `${name} missing from ${tools.map((tool) => tool.name)}`)
+      assert.ok(hit.matchedActions.includes(action), `${action} missing from ${hit.matchedActions}`)
+      assert.ok(bytes < 8192, `${bytes} bytes`)
+    })
+  }
+})
+test('specific phrases name only the matching action', async () => {
+  for (const [query, action] of [['list tasks', 'list'], ['create a task', 'create'], ['move ticket', 'move'], ['list blockers', 'links']]) {
+    const [top] = (await searchCatalog({ query })).tools
+    assert.deepEqual([top.name, top.matchedActions], ['hypertask_tasks', [action]], query)
+  }
+})
+test('broad searches stay under 8 KB for both schema shapes', async () => {
+  for (const flat of [true, false]) {
+    for (const query of ['tasks', 'project', 'all', 'list', '']) {
+      const { tools, bytes } = await searchCatalog({ query, limit: 10 }, { flat })
+      assert.ok(tools.length > 0, query)
+      assert.ok(bytes < 8192, `"${query}" used ${bytes} bytes`)
+    }
+  }
+  assert.equal((await searchCatalog({ query: 'tasks', limit: 10 })).tools[0].name, 'hypertask_tasks')
+  assert.equal((await searchCatalog({ query: 'project', limit: 10 })).tools[0].name, 'hypertask_projects')
+  assert.deepEqual((await searchCatalog({ query: 'zzyzx' })).tools, [])
+})
+test('exact tool names rank first and a named action returns every input field', async () => {
+  const visible = realCatalog({ caller: { actAsAgent: true } }).filter((tool) => !tool.hidden)
+  assert.ok(visible.length > 15)
+  for (const tool of visible) {
+    assert.equal((await searchCatalog({ query: tool.name })).tools[0].name, tool.name)
+    for (const variant of tool.inputSchema.properties.input.anyOf) {
+      const query = `${tool.name} ${variant.title}`
+      const { tools: [hit], guidance, bytes } = await searchCatalog({ query }, { caller: { actAsAgent: true } })
+      assert.ok(hit.matchedActions.includes(variant.title), query)
+      assert.deepEqual(Object.keys(hit.inputFields?.[variant.title]?.fields ?? {}).sort(), Object.keys(variant.properties).sort(), query)
+      assert.deepEqual(hit.inputFields[variant.title].required ?? [], variant.required ?? [], query)
+      assert.equal(guidance, undefined, query)
+      assert.ok(bytes < 8192, `${query} used ${bytes} bytes`)
+    }
+  }
+  const [{ inputFields }] = (await searchCatalog({ query: 'hypertask_tasks create' })).tools
+  assert.deepEqual(inputFields.create.requiredOneOf, ['project_id', 'board_id'])
+  assert.equal(inputFields.create.fields.title, 'string')
+  assert.match(inputFields.create.fields.priority, /1=Urgent/)
+})
+test('search never names actions the caller cannot use', async () => {
+  const { tools } = await searchCatalog({ query: 'hypertask_tasks' }, { caller: { agent: true, agentRole: 'read' } })
+  assert.ok(tools[0].matchedActions.includes('list'))
+  for (const action of ['create', 'update', 'delete']) assert.equal(tools[0].matchedActions.includes(action), false)
 })

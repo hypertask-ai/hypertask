@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { isFeatureEnabled } from '@/lib/flags'
 import { HTPR_9816_MCP_CODE_MODE_FLAG } from '@/lib/flags/definitions/htpr-9816-mcp-code-mode'
-import { describeToolCatalog, jsonSchemaFor, searchToolCatalog } from './deferred-tools'
+import { searchCodeCatalog } from './code-search'
+import { jsonSchemaFor } from './deferred-tools'
 import { executeCodeSandbox, CODE_MODE_LIMITS } from './code-sandbox'
 import { executeToolResult } from './tool-response'
 import type { PortableTool } from './stateless-http'
@@ -31,18 +32,16 @@ export async function appendCodeModeTools(tools: readonly PortableTool[], userId
   const catalog = tools.filter((tool) => !tool.hidden && tool.name !== CODE_SEARCH_NAME && tool.name !== CODE_EXECUTE_NAME)
   return [...(options.lean ? [] : tools), {
     name: CODE_SEARCH_NAME,
-    description: 'Search the caller-accessible MCP operation specs by query and resource category. Returns names, short descriptions and complete input schemas for hypertask.call.',
+    description: 'Search the caller-accessible MCP operations in plain words, for example "create a task". Returns ranked tools with matchedActions and compact inputFields per action; call hypertask.call(name, { action, input }) with those fields inside input. A tool without matchedActions takes its inputSchema fields directly. Search a tool name plus an action for every field of that action.',
     parameters: searchParameters,
     inputSchema: jsonSchemaFor(searchParameters),
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
-    outputSchema: { type: 'object', properties: { tools: { type: 'array', items: { type: 'object' } } }, required: ['tools'] },
+    outputSchema: { type: 'object', properties: { tools: { type: 'array', items: { type: 'object' } }, guidance: { type: 'string' } }, required: ['tools'] },
     execute: async (args) => {
       if (!await isFeatureEnabled(HTPR_9816_MCP_CODE_MODE_FLAG, userId).catch(() => false)) throw new Error('Code Mode is unavailable')
       const { query, category, limit } = searchParameters.parse(args)
       const candidates = category ? catalog.filter((tool) => tool.name.replace(/^hypertask_/, '').includes(category.trim().toLowerCase())) : catalog
-      return JSON.stringify({ tools: searchToolCatalog(candidates, query, limit).map((tool) => ({
-        ...tool, inputSchema: describeToolCatalog(catalog, tool.name)!.inputSchema,
-      })) })
+      return JSON.stringify(searchCodeCatalog(candidates, query, limit))
     },
   }, {
     name: CODE_EXECUTE_NAME,
