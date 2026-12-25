@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 const path = require("node:path");
+const { format } = require("node:util");
 const { Webhook } = require("svix");
 
 const root = path.resolve(__dirname, "..");
@@ -195,6 +196,6 @@ test("production route verifies real signatures and logs using console.error", a
   } finally {
     console.error = previousError;
   }
-  assert.deepEqual(logs, [["[email-event] email.failed: Blocked <email>"]]);
+  assert.deepEqual(logs.map(args => format(...args)), ["[email-event] email.failed: Blocked <email>"]);
   assertPrivateFieldsAbsent(logs);
 });
