@@ -109,7 +109,8 @@ export const withAttachmentTargetLock: AttachmentTargetLock = async (
     if (renewalInFlight) await renewalInFlight;
     try {
       await redis.eval(RELEASE_SCRIPT, 1, key, token);
-    } catch {
+    } catch (releaseError) {
+      console.warn('%s', '[MCP] attachment target lock release failed', releaseError);
     }
   }
 };

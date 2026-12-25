@@ -234,7 +234,9 @@ async function subscribeRemote(channel: string): Promise<() => void> {
   current.tails.set(channel, settled)
   await next
   return () => {
-    void Promise.resolve(release()).catch(() => {})
+    void Promise.resolve(release()).catch((releaseError: unknown) => {
+      console.warn('%s', '[MCP] legacy SSE relay release failed', releaseError)
+    })
   }
 }
 
