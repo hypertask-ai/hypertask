@@ -73,6 +73,7 @@ export function evaluateComparison(baseReport, candReport) {
   lines.push(...rows, ...regressions.map(item => `- Regression: ${item}`), ...contractDiffs.map(item => `- Contract drift: ${item}`), ...errorFailures.map(item => `- Error: ${item}`));
   return { ok: regressions.length === 0 && contractDiffs.length === 0 && errorFailures.length === 0, regressions, contractDiffs, errorFailures, markdown: lines.join('\n') + '\n' };
 }
+export function gateFails(result, allowContractDrift = false) { return result.regressions.length > 0 || result.errorFailures.length > 0 || (!allowContractDrift && result.contractDiffs.length > 0); }
 async function localFetch(baseUrl, path, options = {}) { const url = new URL(path, assertLoopbackUrl(baseUrl)); assertLoopbackUrl(url.href); return fetch(url, { redirect: 'manual', ...options }); }
 async function parseBody(response, rpcId) {
   const text = await response.text();
@@ -163,13 +164,13 @@ export function formatSingleReportMarkdown(report) {
   return rows.join('\n') + '\n';
 }
 async function main() {
-  const { values: options } = parseArgs({ options: { compare: { type: 'string' }, summary: { type: 'string' }, out: { type: 'string' }, gate: { type: 'boolean', default: false }, 'base-url': { type: 'string' }, fixture: { type: 'string' }, 'seed-only': { type: 'boolean', default: false }, rps: { type: 'string' }, duration: { type: 'string' }, runs: { type: 'string' } } });
+  const { values: options } = parseArgs({ options: { compare: { type: 'string' }, summary: { type: 'string' }, out: { type: 'string' }, gate: { type: 'boolean', default: false }, 'allow-contract-drift': { type: 'boolean', default: false }, 'base-url': { type: 'string' }, fixture: { type: 'string' }, 'seed-only': { type: 'boolean', default: false }, rps: { type: 'string' }, duration: { type: 'string' }, runs: { type: 'string' } } });
   if (options.summary) { console.log(formatSingleReportMarkdown(JSON.parse(await readFile(options.summary, 'utf8')))); return; }
   if (options.compare && options.out) {
     const result = evaluateComparison(JSON.parse(await readFile(options.compare, 'utf8')), JSON.parse(await readFile(options.out, 'utf8')));
     console.log(result.markdown);
     if (!result.ok) console.error([...result.regressions, ...result.contractDiffs, ...result.errorFailures].join('\n'));
-    if (options.gate && !result.ok) process.exitCode = 1;
+    if (options.gate && gateFails(result, options['allow-contract-drift'])) process.exitCode = 1;
     return;
   }
   if (!options['base-url'] || !options.fixture || (!options['seed-only'] && !options.out)) throw new Error('--base-url <url> --fixture <contract-fixture.json> (--seed-only or --out <json>) are required');

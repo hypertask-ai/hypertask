@@ -1,0 +1,55 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { loadModule } = require('./helpers/loadModule.cjs')
+const { stubFlags } = require('./helpers/flags.cjs')
+const { loader } = require('./htpr-6927-fixtures.cjs')
+
+const DEFAULT_MAX_BYTES = 250_000
+const LEAN_MAX_BYTES = 4_096
+const CODE_MODE_TOOLS = ['hypertask_code_search', 'hypertask_code_execute']
+const stubs = {
+  'server-only': {},
+  '@/lib/prisma': { __esModule: true, default: {} },
+  '@/lib/auth/getSessionUser': { getSessionUser: async () => null },
+}
+const { MCP_TOOLS } = loadModule('src/lib/mcp-server/tools/index.ts', stubs)
+const { mcpHandler } = loader({
+  'server-only': {},
+  './tools': { MCP_TOOLS },
+  '@/lib/mcp/auth': { extractBearerToken: () => 'fixture', validateMcpAuth: async () => ({ user: { id: 7 } }) },
+  '@/lib/aiFeedback/automatic': { observeFeedbackTools: (tools) => tools, queueAiFeedback: () => {} },
+  '@/lib/telemetry/mcpSseAnalytics': { recordLegacyMcpRequest: () => {} },
+  '@/lib/flags': stubFlags({ 'htpr-9816-mcp-code-mode': true }),
+})('src/lib/mcp-server/handler.ts')
+
+async function listTools(url, headers = {}) {
+  const response = await mcpHandler(new Request(url, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer fixture', 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...headers },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+  }))
+  const text = await response.text()
+  assert.equal(response.status, 200, text.slice(0, 500))
+  const body = JSON.parse(text)
+  assert.equal(body.error, undefined)
+  return { bytes: Buffer.byteLength(text), tools: body.result.tools }
+}
+
+test('default tools/list keeps every full schema inside its byte budget', async (context) => {
+  const { bytes, tools } = await listTools('https://x.invalid/mcp')
+  context.diagnostic(`default tools/list: ${bytes} bytes, ${tools.length} tools`)
+  assert.ok(tools.find(({ name }) => name === 'hypertask_tasks').inputSchema.properties.input.anyOf.length > 1)
+  assert.deepEqual(tools.slice(-2).map(({ name }) => name), CODE_MODE_TOOLS)
+  assert.ok(bytes <= DEFAULT_MAX_BYTES, `default tools/list is ${bytes} bytes, over ${DEFAULT_MAX_BYTES}`)
+})
+
+for (const [label, url, headers] of [
+  ['?mode=code', 'https://x.invalid/mcp?mode=code', {}],
+  ['X-MCP-Mode: code', 'https://x.invalid/mcp', { 'X-MCP-Mode': 'code' }],
+]) test(`${label} tools/list stays inside the lean byte budget`, async (context) => {
+  const { bytes, tools } = await listTools(url, headers)
+  context.diagnostic(`${label} tools/list: ${bytes} bytes`)
+  assert.deepEqual(tools.map(({ name }) => name), CODE_MODE_TOOLS)
+  for (const tool of tools) assert.ok(Object.keys(tool.inputSchema.properties).length > 0, tool.name)
+  assert.ok(bytes <= LEAN_MAX_BYTES, `${label} tools/list is ${bytes} bytes, over ${LEAN_MAX_BYTES}`)
+})
