@@ -8,6 +8,7 @@ export const createFullScreenTaskAndReturn = async(projectId:number, userId:numb
     try {
 
         const section = await prisma.section.findFirst({
+            select:{ id: true, section_title: true },
             where:{
                 AND:[
                     {
@@ -28,6 +29,7 @@ export const createFullScreenTaskAndReturn = async(projectId:number, userId:numb
         if (!section) throw "No section"
 
         const task = await prisma.task.findFirst({
+            select:{ id: true, ranking: true },
             where:{
                 sectionId:section.id,
                 projectId
@@ -57,12 +59,12 @@ export const createFullScreenTaskAndReturn = async(projectId:number, userId:numb
         const createdTask = response.json as {id:number}
         const newTask = await prisma.task.findUnique({
             where:{id:createdTask.id},
-            include:{project:true}
+            include:{project:true, description_:true},
+            relationLoadStrategy:"join"
         })
-        const description_ = await prisma.description.findUnique({where:{taskId:createdTask.id}})
         if (!newTask) throw "Task was not created"
 
-        return {message:"Created a new task", newTask:{...newTask, description_}, error:false}
+        return {message:"Created a new task", newTask, error:false}
 
     } catch (error) {
         if (isPlanLimitReachedError(error)) throw error;
