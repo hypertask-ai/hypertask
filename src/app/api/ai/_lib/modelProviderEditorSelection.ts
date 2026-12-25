@@ -1,55 +1,34 @@
-import type { ToolSet } from "ai";
-import {
-  createAnthropicWebSearchTool,
-  createOpenAiWebSearchTool,
-  isPlatformAnthropicCredential,
-} from "@/app/api/ai/_lib/aiFunding";
-import {
-  aiUsageProviderForCredential,
-  isCustomEndpointConfig,
-  isVercelAiGatewayKey,
-  providerOptionsForAiModel,
-  resolveAiModel,
-  type AiGatewayFeature,
-  type AiGatewayTags,
-  type AiModelCredential,
-} from "@/app/api/ai/_lib/modelProvider";
-import { defaultAiModelOption, resolveHaikuModelId, type TAiModelOption } from "@/lib/aiModelOptions";
-import type { ProviderId, SelectedModel } from "./editorAiPrompts";
+import { ensureHtpr7038ModelReset } from "@/lib/ai/htpr7038ModelReset";
+import { isPlatformAnthropicCredential } from "@/app/api/ai/_lib/aiFunding";
+import { getTeamGatewayFunding, isOurGatewayKey } from "@/app/api/ai/_lib/byokKeys";
+import type { AiGatewayTags } from "@/app/api/ai/_lib/modelProvider";
+import { filterModelOptionForTeam } from "@/app/api/ai/_lib/providerGate";
+import { defaultAiModelOption, getAiModelOptionById, resolveAiModelOption, type TAiModelOption } from "@/lib/aiModelOptions";
+import { getAiModelPreferenceIds, type TAiModelPreferenceSurface, type TAiModelPreferences } from "@/lib/aiModelPreferences";
+import prisma from "@/lib/prisma";
+import { resolveUserFacingModelOption, type UserFacingModelFeature } from "@/lib/systemModelLadder";
+import type { ProviderId } from "./editorAiPrompts";
 
-const DEFAULT_PROVIDER: ProviderId = "openai";
-const DEFAULT_MODEL = "gpt-6-luna";
-const DEFAULT_CLAUDE_MODEL = "claude-sonnet-5.6";
-const CLAUDE_MODELS = new Set([
-  "claude-sonnet-5.6",
-  "claude-sonnet-5-6",
-  "claude-sonnet-5.5",
-  "claude-sonnet-5-5",
-  "claude-sonnet-5",
-  "claude-opus-5.6",
-  "claude-opus-5-6",
-  "claude-opus-5.5",
-  "claude-opus-5-5",
-  "claude-opus-5",
-  "claude-haiku-5.5",
-  "claude-haiku-5-5",
-]);
-const OPENAI_MODELS = new Set([
-  "gpt-6-luna",
-  "gpt-5.6-luna",
-  "gpt-6.1-terra",
-  "gpt-5.6-terra",
-  "gpt-6.2-sol",
-  "gpt-6.1-sol",
-  "gpt-6-sol",
-  "gpt-5.6-sol",
-]);
+export const DEFAULT_PROVIDER: ProviderId = "openai";
 
-const CLAUDE_TEMPERATURE_UNSUPPORTED_PREFIXES = [
-  "claude-opus",
-  "claude-sonnet-5",
-  "claude-haiku-5",
-] as const;
+export async function nativeSearchForSelection(provider: string, apiKey: unknown, teamId?: unknown) {
+  if (isPlatformAnthropicCredential(apiKey)) {
+    const team = typeof teamId === "string" ? teamId : "";
+    let on = false;
+    try { if (team) { const { remainingSpendPathEnabled } = await import("@/app/api/ai/_lib/planAllowancePolicy"); on = typeof remainingSpendPathEnabled === "function" && await remainingSpendPathEnabled(team); } } catch { on = false; }
+    return (provider === "claude" || provider === "openai") && !on;
+  }
+  const key = typeof apiKey === "string" ? apiKey.trim() : "";
+  const team = typeof teamId === "string" ? teamId : "";
+  let on = false;
+  try { if (team) { const { remainingSpendPathEnabled } = await import("@/app/api/ai/_lib/planAllowancePolicy"); on = typeof remainingSpendPathEnabled === "function" && await remainingSpendPathEnabled(team); } } catch { on = false; }
+  let ours = typeof isOurGatewayKey === "function" && isOurGatewayKey(key);
+  if (on && !ours && key && team && typeof getTeamGatewayFunding === "function") {
+    const funding = await getTeamGatewayFunding({ trustedTeamId: team }).catch(() => undefined);
+    ours = Boolean(funding && funding.apiKey === key && funding.source !== "customer");
+  }
+  return (provider === "claude" || provider === "openai") && !(on && !(Boolean(key) && !ours));
+}
 
 export function normalizeProvider(sourceSelected?: string | null): ProviderId {
   const source = (sourceSelected ?? "").trim().toLowerCase();
@@ -65,10 +44,72 @@ export function normalizeProvider(sourceSelected?: string | null): ProviderId {
   return DEFAULT_PROVIDER;
 }
 
-function claudeAcceptsTemperature(model: string | null | undefined) {
-  const normalized = String(model || "").toLowerCase();
-  return !CLAUDE_TEMPERATURE_UNSUPPORTED_PREFIXES.some((prefix) =>
-    normalized.startsWith(prefix)
+export function selectionFromModelOption(option: TAiModelOption): {
+  provider: ProviderId;
+  model: string;
+  modelOption: TAiModelOption;
+} {
+  return {
+    provider: option.source,
+    model: option.model,
+    modelOption: option,
+  };
+}
+
+export function defaultModelSelection(
+  settings?: unknown,
+  feature: UserFacingModelFeature = "taskWriter",
+  personalModelOptionId?: string | null,
+  customEndpointConfigured = true,
+  defaultModelOption = defaultAiModelOption,
+  haiku55Enabled = defaultModelOption.modelKey === "claude-haiku-5-5",
+) {
+  const option = resolveUserFacingModelOption(
+    feature,
+    settings,
+    personalModelOptionId,
+    { customEndpointConfigured, defaultModelOption, haiku55Enabled }
+  );
+  if (!option) throw new Error("This AI feature is turned off for your team");
+  return selectionFromModelOption(filterModelOptionForTeam(resolveAiModelOption([option.id], defaultModelOption, haiku55Enabled), settings, haiku55Enabled));
+}
+
+export function resolveTaskWriterSelection(
+  sourceSelected?: string | null,
+  modelSelected?: string | null,
+  modelOptionId?: string | null,
+  defaultModelOption = defaultAiModelOption,
+  haiku55Enabled = defaultModelOption.modelKey === "claude-haiku-5-5",
+): { provider: ProviderId; model: string; modelOption?: TAiModelOption } {
+  const provider = normalizeProvider(sourceSelected);
+  const requestedModel = modelSelected?.trim();
+
+  if (provider === "openrouter") {
+    return requestedModel
+      ? { provider, model: requestedModel }
+      : defaultModelSelection(
+          undefined,
+          "taskWriter",
+          undefined,
+          true,
+          defaultModelOption,
+          haiku55Enabled,
+        );
+  }
+
+  const modelOption =
+    getAiModelOptionById(modelOptionId, haiku55Enabled) ?? getAiModelOptionById(requestedModel, haiku55Enabled);
+  if (modelOption) {
+    return selectionFromModelOption(resolveAiModelOption([modelOption.id], defaultModelOption, haiku55Enabled));
+  }
+
+  return defaultModelSelection(
+    undefined,
+    "taskWriter",
+    undefined,
+    true,
+    defaultModelOption,
+    haiku55Enabled,
   );
 }
 
@@ -95,156 +136,32 @@ export function gatewayTagsForLookup(args?: {
   return { teamId, projectId, userId };
 }
 
-export function selectEditorModel(
-  provider: ProviderId,
-  modelId: string | null | undefined,
-  byokCredential?: AiModelCredential,
-  options?: {
-    includeNativeWebSearch?: boolean;
-    feature?: AiGatewayFeature;
-    tags?: AiGatewayTags;
-    modelOption?: TAiModelOption;
-  }
-): SelectedModel {
-  const trimmedModel = modelId?.trim();
-  const requestedModel = trimmedModel ? resolveHaikuModelId(trimmedModel) : undefined;
-  const feature = options?.feature ?? "task-writer";
-  const usageProvider = aiUsageProviderForCredential(
-    provider,
-    byokCredential,
-    options?.modelOption
-  );
+const PERSONAL_MODEL_SURFACES: Partial<
+  Record<UserFacingModelFeature, TAiModelPreferenceSurface>
+> = {
+  aiChat: "aiChat",
+  taskWriter: "taskWriter",
+  writeWithAi: "writeWithAi",
+  improveWriting: "improveWriting",
+  askAi: "askAi",
+};
 
-  switch (provider) {
-    case "claude": {
-      const model =
-        requestedModel && CLAUDE_MODELS.has(requestedModel)
-          ? requestedModel
-          : DEFAULT_CLAUDE_MODEL;
-      const directModel = isPlatformAnthropicCredential(byokCredential) ||
-        (typeof byokCredential === "string" && !isVercelAiGatewayKey(byokCredential))
-        ? options?.modelOption?.directModel ?? model
-        : model;
-      const aiModel = resolveAiModel(provider, directModel, byokCredential, options?.modelOption);
-      const directApiKey = isPlatformAnthropicCredential(byokCredential)
-        ? byokCredential.apiKey
-        : isVercelAiGatewayKey(byokCredential)
-          ? undefined
-          : typeof byokCredential === "string"
-            ? byokCredential
-            : undefined;
-      return {
-        provider,
-        usageProvider,
-        modelId: model,
-        model: aiModel,
-        providerOptions: providerOptionsForAiModel(
-          aiModel,
-          feature,
-          options?.tags,
-          options?.modelOption
-        ),
-        settings: {
-          ...(claudeAcceptsTemperature(model) ? { temperature: 0.2 } : {}),
-          maxOutputTokens: 16000,
-        },
-        tools: options?.includeNativeWebSearch
-          ? ({
-              web_search: createAnthropicWebSearchTool(directApiKey),
-            } as ToolSet)
-          : undefined,
-      };
-    }
-    case "openrouter": {
-      if (!requestedModel) {
-        return selectEditorModel(
-          DEFAULT_PROVIDER,
-          DEFAULT_MODEL,
-          undefined,
-          options
-        );
-      }
-      const aiModel = resolveAiModel(provider, requestedModel, byokCredential);
-      return {
-        provider,
-        usageProvider,
-        modelId: requestedModel,
-        model: aiModel,
-        providerOptions: providerOptionsForAiModel(
-          aiModel,
-          feature,
-          options?.tags
-        ),
-        settings: { temperature: 0.2, maxOutputTokens: 16000 },
-      };
-    }
-    case "gateway": {
-      const model = requestedModel || defaultAiModelOption.model;
-      const aiModel = resolveAiModel(
-        provider,
-        model,
-        byokCredential,
-        options?.modelOption
-      );
-      return {
-        provider,
-        usageProvider,
-        modelId: model,
-        model: aiModel,
-        providerOptions: providerOptionsForAiModel(
-          aiModel,
-          feature,
-          options?.tags,
-          options?.modelOption
-        ),
-        settings: { temperature: 0.2, maxOutputTokens: 16000 },
-      };
-    }
-    case "custom": {
-      if (!isCustomEndpointConfig(byokCredential)) {
-        throw new Error("A complete custom endpoint is required");
-      }
-      const aiModel = resolveAiModel(provider, "custom", byokCredential);
-      return {
-        provider,
-        usageProvider,
-        modelId: byokCredential.modelId,
-        model: aiModel,
-        providerOptions: undefined,
-        settings: { temperature: 0.2, maxOutputTokens: 16000 },
-      };
-    }
-    case "openai":
-    default: {
-      const model =
-        requestedModel && OPENAI_MODELS.has(requestedModel)
-          ? requestedModel
-          : DEFAULT_MODEL;
-      const aiModel = resolveAiModel("openai", model, byokCredential);
-      const directApiKey = isVercelAiGatewayKey(byokCredential)
-        ? undefined
-        : typeof byokCredential === "string"
-          ? byokCredential
-          : undefined;
-      return {
-        provider: "openai",
-        usageProvider,
-        modelId: model,
-        model: aiModel,
-        providerOptions: providerOptionsForAiModel(
-          aiModel,
-          feature,
-          options?.tags,
-          options?.modelOption
-        ),
-        settings: {
-          temperature: /^gpt-([5-9]|\d{2,})/.test(model.toLowerCase()) ? 1 : 0.2,
-          maxOutputTokens: 16000,
-        },
-        tools: options?.includeNativeWebSearch
-          ? ({ web_search: createOpenAiWebSearchTool(directApiKey) } as ToolSet)
-          : undefined,
-      };
-    }
-  }
+export async function getPersonalModelOptionId(
+  userId: number | null | undefined,
+  teamId: string | null,
+  feature: UserFacingModelFeature
+) {
+  const surface = PERSONAL_MODEL_SURFACES[feature];
+  if (!userId || !surface) return null;
+  await ensureHtpr7038ModelReset(userId);
+  const userSetting = await prisma.userSetting.findUnique({
+    where: { userId },
+    select: { aiModelPreferences: true },
+  });
+  const ids = getAiModelPreferenceIds(
+    userSetting?.aiModelPreferences as TAiModelPreferences | null | undefined,
+    surface,
+    teamId
+  );
+  return ids.teamScoped ?? ids.global ?? null;
 }
