@@ -1,9 +1,11 @@
 import { z } from 'zod'
 import { isFeatureEnabled } from '@/lib/flags'
+import { HTPR_10657_MCP_ABUSE_LIMITS_FLAG } from '@/lib/flags/definitions/htpr-10657-mcp-abuse-limits'
 import { HTPR_9816_MCP_CODE_MODE_FLAG } from '@/lib/flags/definitions/htpr-9816-mcp-code-mode'
 import { searchCodeCatalog } from './code-search'
 import { jsonSchemaFor } from './deferred-tools'
 import { executeCodeSandbox, CODE_MODE_LIMITS } from './code-sandbox'
+import { executeCodeWorker } from './code-sandbox-host'
 import { executeToolResult } from './tool-response'
 import type { PortableTool } from './stateless-http'
 
@@ -53,7 +55,8 @@ export async function appendCodeModeTools(tools: readonly PortableTool[], userId
     execute: async (args, token, invocation) => {
       if (!await isFeatureEnabled(HTPR_9816_MCP_CODE_MODE_FLAG, userId).catch(() => false)) throw new Error('Code Mode is unavailable')
       const { code } = executeParameters.parse(args)
-      const result = await executeCodeSandbox(code, async (name, input, index) => {
+      const execute = await isFeatureEnabled(HTPR_10657_MCP_ABUSE_LIMITS_FLAG, userId).catch(() => false) ? executeCodeWorker : executeCodeSandbox
+      const result = await execute(code, async (name, input, index) => {
         if (name === CODE_EXECUTE_NAME || name === CODE_SEARCH_NAME) throw new Error('Recursive Code Mode calls are not allowed')
         const tool = catalog.find((candidate) => candidate.name === name)
         if (!tool) throw new Error('Tool is unavailable for this caller')

@@ -10,6 +10,7 @@ async function start(port: MessagePort, source: string, limits: typeof CODE_MODE
   const context = runtime.newContext()
   const pending = new Map<number, QuickJSDeferredPromise>()
   let calls = 0
+  let settled = 0
   let result: QuickJSHandle
   const bridge = context.newFunction('call', (nameHandle, argsHandle) => {
     if (++calls > limits.maxCalls) throw new Error('Code Mode tool call limit exceeded')
@@ -32,7 +33,7 @@ async function start(port: MessagePort, source: string, limits: typeof CODE_MODE
       context.unwrapResult(runtime.executePendingJobs())
       const state = context.getPromiseState(result)
       if (state.type === 'rejected') context.unwrapResult(state)
-      if (state.type !== 'fulfilled' || pending.size > 0) return
+      if (state.type !== 'fulfilled' || settled < pending.size) return
       const text = context.getString(state.value)
       if (text.length > limits.maxJsonLength) throw new Error('Code Mode output is too large')
       port.postMessage({ type: 'result', text })
@@ -42,7 +43,7 @@ async function start(port: MessagePort, source: string, limits: typeof CODE_MODE
   }
   port.on('message', ({ index, text, error }: { index: number; text: string; error?: string }) => advance(() => {
     const promise = pending.get(index)
-    pending.delete(index)
+    settled++
     if (error === undefined) context.newString(text).consume((value) => promise?.resolve(value))
     else context.newError(error).consume((value) => promise?.reject(value))
   }))

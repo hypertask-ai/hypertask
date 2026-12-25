@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import path from 'node:path'
-import { Worker } from 'node:worker_threads'
+import variant from '@jitl/quickjs-singlefile-cjs-release-sync'
+import { newQuickJSWASMModuleFromVariant, type QuickJSDeferredPromise } from 'quickjs-emscripten-core'
 
 export const CODE_MODE_LIMITS = Object.freeze({
   timeoutMs: 5000,
@@ -13,27 +13,17 @@ export const CODE_MODE_LIMITS = Object.freeze({
   stackBytes: 256 * 1024,
 })
 
-type WorkerMessage =
-  | { type: 'ready' }
-  | { type: 'call'; index: number; name: string; args: unknown }
-  | { type: 'result'; text: string }
-  | { type: 'error'; message: string }
+let cachedModulePromise: ReturnType<typeof newQuickJSWASMModuleFromVariant> | undefined
 
-const WORKER_FILE = path.join(process.cwd(), 'src', 'lib', 'mcp-server', 'code-sandbox-worker.ts')
-let running = 0
+function getQuickJsModule() {
+  cachedModulePromise ??= newQuickJSWASMModuleFromVariant(variant).catch((error: unknown) => {
+    cachedModulePromise = undefined
+    throw error
+  })
+  return cachedModulePromise
+}
 
-export async function executeCodeSandbox(code: string, call: (name: string, args: unknown, index: number) => Promise<unknown>): Promise<unknown> {
-  if (code.length > CODE_MODE_LIMITS.maxCodeLength) throw new Error('Code Mode script is too long')
-  if (running >= CODE_MODE_LIMITS.maxConcurrent) throw new Error('Code Mode is busy; retry shortly')
-  const runInCallerContext = AsyncLocalStorage.snapshot()
-  const deadline = Date.now() + CODE_MODE_LIMITS.timeoutMs
-  let active = true
-  let queue = Promise.resolve()
-  let watch: ReturnType<typeof setInterval> | undefined
-  let worker: Worker | undefined
-  running++
-  try {
-    const guest = new Worker(WORKER_FILE, { env: {}, execArgv: ['--no-warnings'], workerData: { limits: CODE_MODE_LIMITS, source: `
+export const guestSource = (code: string) => `
       (() => {
         "use strict";
         const bridge = globalThis.__call;
@@ -56,39 +46,82 @@ export async function executeCodeSandbox(code: string, call: (name: string, args
         "use strict";
         return (async () => stringify((await (async () => {\n${code}\n})()) ?? null))();
       })(JSON.stringify)
-    ` } })
-    worker = guest
-    return await new Promise<unknown>((resolve, reject) => {
-      let started: ReturnType<typeof guest.performance.eventLoopUtilization> | undefined
-      const dispatch = async ({ index, name, args }: Extract<WorkerMessage, { type: 'call' }>) => {
+    `
+
+export async function executeCodeSandbox(code: string, call: (name: string, args: unknown, index: number) => Promise<unknown>): Promise<unknown> {
+  if (code.length > CODE_MODE_LIMITS.maxCodeLength) throw new Error('Code Mode script is too long')
+  const runInCallerContext = AsyncLocalStorage.snapshot()
+  const runtime = (await getQuickJsModule()).newRuntime()
+  runtime.setMemoryLimit(CODE_MODE_LIMITS.memoryBytes)
+  runtime.setMaxStackSize(CODE_MODE_LIMITS.stackBytes)
+  const deadline = Date.now() + CODE_MODE_LIMITS.timeoutMs
+  let active = true
+  runtime.setInterruptHandler(() => !active || Date.now() >= deadline)
+  const context = runtime.newContext()
+  const deferred = new Set<QuickJSDeferredPromise>()
+  const pending = new Set<Promise<void>>()
+  let calls = 0
+  let failure: Error | undefined
+  let queue = Promise.resolve()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const expired = new Promise<void>((resolve) => { timer = setTimeout(resolve, CODE_MODE_LIMITS.timeoutMs) })
+  const bridge = context.newFunction('call', (nameHandle, argsHandle) => {
+    if (!active || Date.now() >= deadline) throw new Error('Code Mode execution timed out')
+    if (++calls > CODE_MODE_LIMITS.maxCalls) throw new Error('Code Mode tool call limit exceeded')
+    if (context.typeof(nameHandle) !== 'string' || context.typeof(argsHandle) !== 'string') {
+      throw new Error('Code Mode calls require a tool name and JSON arguments')
+    }
+    const name = context.getString(nameHandle)
+    const json = context.getString(argsHandle)
+    if (json.length > CODE_MODE_LIMITS.maxJsonLength) throw new Error('Code Mode arguments are too large')
+    const args: unknown = JSON.parse(json)
+    const index = calls
+    const promise = context.newPromise()
+    deferred.add(promise)
+    const operation = queue.then(async () => {
+      if (!active || Date.now() >= deadline) return
+      try {
+        const result = await runInCallerContext(call, name, args, index)
         if (!active || Date.now() >= deadline) return
-        try {
-          const text = JSON.stringify(await runInCallerContext(call, name, args, index) ?? null)
-          if (text.length > CODE_MODE_LIMITS.maxJsonLength) throw new Error('Code Mode tool result is too large')
-          guest.postMessage({ index, text })
-        } catch (error) {
-          guest.postMessage({ index, error: error instanceof Error ? error.message : 'Code Mode tool call failed' })
-        }
+        const text = JSON.stringify(result ?? null)
+        if (text.length > CODE_MODE_LIMITS.maxJsonLength) throw new Error('Code Mode tool result is too large')
+        context.newString(text).consume((value) => promise.resolve(value))
+      } catch (error) {
+        if (!active || Date.now() >= deadline) return
+        context.newError(error instanceof Error ? error.message : 'Code Mode tool call failed').consume((value) => promise.reject(value))
       }
-      guest.once('error', reject)
-      guest.once('exit', () => reject(new Error('Code Mode stopped unexpectedly')))
-      guest.on('message', (message: WorkerMessage) => {
-        if (message.type === 'ready') started = guest.performance.eventLoopUtilization()
-        else if (message.type === 'call') queue = queue.then(() => dispatch(message))
-        else if (message.type === 'error') reject(new Error(message.message))
-        else resolve(JSON.parse(message.text))
-      })
-      const stop = (reason: string) => reject(new Error(`Code Mode ${reason}; check any in-flight writes before retrying`))
-      watch = setInterval(() => {
-        const cpuMs = started ? guest.performance.eventLoopUtilization(started).active : 0
-        if (cpuMs > CODE_MODE_LIMITS.guestCpuMs) stop(`script used more than ${CODE_MODE_LIMITS.guestCpuMs} ms of CPU`)
-        else if (Date.now() >= deadline) stop('execution timed out')
-      }, 25)
-    })
+    }).catch(() => { failure = new Error('Code Mode execution limits exceeded') })
+    queue = operation
+    pending.add(operation)
+    void operation.finally(() => pending.delete(operation))
+    return promise.handle
+  })
+  context.setProp(context.global, '__call', bridge)
+  bridge.dispose()
+  try {
+    const result = context.unwrapResult(context.evalCode(guestSource(code), 'mcp-code-mode.js'))
+    try {
+      while (true) {
+        if (failure) throw failure
+        if (Date.now() >= deadline) throw new Error('Code Mode execution timed out; check any in-flight writes before retrying')
+        context.unwrapResult(runtime.executePendingJobs(1))
+        const state = context.getPromiseState(result)
+        if (state.type === 'rejected') context.unwrapResult(state)
+        if (state.type === 'fulfilled') {
+          const text = state.value.consume((value) => pending.size === 0 ? context.getString(value) : undefined)
+          if (text !== undefined) {
+            if (text.length > CODE_MODE_LIMITS.maxJsonLength) throw new Error('Code Mode output is too large')
+            return JSON.parse(text)
+          }
+        }
+        if (!runtime.hasPendingJob()) await Promise.race([...pending, expired])
+      }
+    } finally { if (result.alive) result.dispose() }
   } finally {
     active = false
-    clearInterval(watch)
-    await worker?.terminate()
-    running--
+    clearTimeout(timer)
+    for (const promise of deferred) promise.dispose()
+    context.dispose()
+    runtime.dispose()
   }
 }

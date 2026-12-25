@@ -1,12 +1,23 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { z } = require('zod')
+const quickjs = require('quickjs-emscripten-core')
 const { loadModule } = require('./helpers/loadModule.cjs')
 const { stubFlags } = require('./helpers/flags.cjs')
 
 const SEARCH = 'hypertask_code_search', EXECUTE = 'hypertask_code_execute'
-const state = { enabled: true, calls: [] }
-const sandbox = loadModule('src/lib/mcp-server/code-sandbox.ts')
+const state = { enabled: true, loads: 0, failNextLoad: false, calls: [] }
+const loadSandbox = () => loadModule('src/lib/mcp-server/code-sandbox.ts', {
+  'quickjs-emscripten-core': {
+    ...quickjs,
+    newQuickJSWASMModuleFromVariant: (variant) => {
+      state.loads++
+      if (state.failNextLoad) { state.failNextLoad = false; return Promise.reject(new Error('wasm load failed')) }
+      return quickjs.newQuickJSWASMModuleFromVariant(variant)
+    },
+  },
+})
+const sandbox = loadSandbox()
 const { appendCodeModeTools, isLeanCodeModeRequest } = loadModule('src/lib/mcp-server/code-mode.ts', {
   '@/lib/flags': stubFlags({ 'htpr-9816-mcp-code-mode': () => { if (state.enabled instanceof Error) throw state.enabled; return state.enabled } }),
   './code-sandbox': sandbox,
@@ -52,9 +63,15 @@ test('isLeanCodeModeRequest reads the mode query or the X-MCP-Mode header', () =
   assert.equal(isLeanCodeModeRequest(new Request('https://x.invalid/mcp?mode=full', { headers: { 'X-MCP-Mode': 'full' } })), false)
 })
 
-test('runs never share globals', async () => {
-  assert.equal(await run('globalThis.leaked = 1; Object.prototype.polluted = 1; return typeof leaked'), 'number')
-  assert.deepEqual(await run('return [typeof globalThis.leaked, typeof ({}).polluted]'), ['undefined', 'undefined'])
+test('the WASM module loads once per process, recovers from a failed load, and never shares globals', async () => {
+  const fresh = loadSandbox()
+  const call = async () => null
+  const before = state.loads
+  state.failNextLoad = true
+  await assert.rejects(fresh.executeCodeSandbox('return 1', call), /wasm load failed/)
+  assert.equal(await fresh.executeCodeSandbox("globalThis.leaked = 1; Object.prototype.polluted = 1; return typeof leaked", call), 'number')
+  assert.deepEqual(await fresh.executeCodeSandbox('return [typeof globalThis.leaked, typeof ({}).polluted]', call), ['undefined', 'undefined'])
+  assert.equal(state.loads - before, 2)
 })
 
 for (const code of ['eval', 'Function', '(() => {}).constructor', '(async () => {}).constructor', '(function* () {}).constructor']) {

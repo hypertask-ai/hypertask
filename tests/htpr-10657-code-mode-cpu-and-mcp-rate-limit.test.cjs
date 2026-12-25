@@ -4,7 +4,8 @@ const picomatch = require('next/dist/compiled/picomatch')
 const { NextRequest } = require('next/server')
 const { loadModule } = require('./helpers/loadModule.cjs')
 const { loader } = require('./htpr-6927-fixtures.cjs')
-const { executeCodeSandbox, CODE_MODE_LIMITS: limits } = loadModule('src/lib/mcp-server/code-sandbox.ts')
+const { executeCodeWorker } = loadModule('src/lib/mcp-server/code-sandbox-host.ts')
+const { CODE_MODE_LIMITS: limits } = loadModule('src/lib/mcp-server/code-sandbox.ts')
 
 for (const code of [
   'while (true) {}',
@@ -14,7 +15,7 @@ for (const code of [
   test(`the CPU budget kills "${code}" while the main thread keeps ticking`, async () => {
     let last = performance.now(), stall = 0
     const ping = setInterval(() => { stall = Math.max(stall, performance.now() - last); last = performance.now() }, 5)
-    try { await assert.rejects(executeCodeSandbox(code, async () => null), /more than 250 ms of CPU/) } finally { clearInterval(ping) }
+    try { await assert.rejects(executeCodeWorker(code, async () => null), /more than 250 ms of CPU/) } finally { clearInterval(ping) }
     assert.ok(stall < limits.guestCpuMs, `main thread stalled for ${stall} ms`)
   })
 }
@@ -22,15 +23,15 @@ for (const code of [
 test('waiting on a tool spends no CPU budget, and a call the script never awaits still finishes', async () => {
   let finished = false
   const slow = () => new Promise((resolve) => setTimeout(() => { finished = true; resolve() }, limits.guestCpuMs * 3))
-  assert.equal(await executeCodeSandbox("hypertask.call('slow'); return 5", slow), 5)
+  assert.equal(await executeCodeWorker("hypertask.call('slow'); return 5", slow), 5)
   assert.equal(finished, true)
 })
 
 test('runs over the per-instance cap are refused and the slots come back', async () => {
-  const runs = await Promise.allSettled(Array.from({ length: limits.maxConcurrent + 1 }, () => executeCodeSandbox('return 1', async () => null)))
+  const runs = await Promise.allSettled(Array.from({ length: limits.maxConcurrent + 1 }, () => executeCodeWorker('return 1', async () => null)))
   assert.equal(runs.filter(({ status }) => status === 'fulfilled').length, limits.maxConcurrent)
   assert.match(runs.at(-1).reason.message, /busy/)
-  assert.equal(await executeCodeSandbox('return 2', async () => null), 2)
+  assert.equal(await executeCodeWorker('return 2', async () => null), 2)
 })
 
 test('the server build ships the worker with the MCP transports only', () => {
@@ -45,7 +46,7 @@ test('/mcp returns 429 with Retry-After per user across tokens, or per IP withou
   const counts = new Map()
   const extractBearerToken = (header) => header?.replace(/^Bearer ?/, '') || null
   const { checkMcpRateLimit } = loadModule('src/lib/mcp/auth/rateLimit.ts', {
-    '@/lib/flags': {},
+    '@/lib/flags': { isFeatureEnabled: async () => true },
     '@/lib/redis': { getRedis: async () => ({ incr: async (key) => counts.set(key, (counts.get(key) ?? 0) + 1).get(key), expire: async () => 1 }) },
     './session': { extractBearerToken },
   }, { globals: { Date: class extends Date { static now() { return 90_000 } }, process: { env: { MCP_RATE_LIMIT_PER_MINUTE: '3' } } } })

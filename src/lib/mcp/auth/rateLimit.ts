@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG,
 } from '@/lib/flags/keys';
+import { HTPR_10657_MCP_ABUSE_LIMITS_FLAG } from '@/lib/flags/definitions/htpr-10657-mcp-abuse-limits';
 import { createHash } from 'crypto';
 import { getRedis } from '@/lib/redis';
 import { decideMcpRateLimit, MCP_RATE_LIMIT_WINDOW_SECONDS } from '@/lib/mcp/rateLimitDecision';
@@ -183,6 +184,10 @@ export async function checkMcpRateLimit(
 
   let key: string | undefined
   try {
+    if (callerKey) {
+      const { isFeatureEnabled } = await import('@/lib/flags')
+      if (!(await isFeatureEnabled(HTPR_10657_MCP_ABUSE_LIMITS_FLAG, authenticatedUserId(await resolveAuthContext(resolveAuth))))) return null
+    }
     const callerHash = createHash('sha256').update(callerKey ?? token).digest('hex')
     const nowSeconds = Math.floor(Date.now() / 1000)
     const windowStartSeconds = Math.floor(nowSeconds / MCP_RATE_LIMIT_WINDOW_SECONDS) * MCP_RATE_LIMIT_WINDOW_SECONDS
