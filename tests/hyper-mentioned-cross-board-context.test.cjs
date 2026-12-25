@@ -61,13 +61,13 @@ test("HyperAI mention retrieval spans only boards the mentioning user can access
 });
 
 test("cross-board context stays identifiable and does not produce false access claims", () => {
-  const editorSource = read("src/app/api/ai/_lib/editorAi.ts");
+  const promptsSource = read("src/app/api/ai/_lib/editorAiPrompts.ts");
   const load = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") }, fsCache: false });
   const { PROMPTS } = load(path.join(__dirname, "../src/lib/ai/prompts/registry.ts"));
   const routeSource = PROMPTS["hyper-mentioned-instructions-1"].parts.join("");
 
-  assert.match(editorSource, /row\.ticketNumber \? `ticketNumber:/);
-  assert.match(editorSource, /row\.taskTicketNumber \? `ticketNumber:/);
+  assert.match(promptsSource, /row\.ticketNumber \? `ticketNumber:/);
+  assert.match(promptsSource, /row\.taskTicketNumber \? `ticketNumber:/);
   assert.match(routeSource, /OTHER BOARDS the user can access/);
   assert.match(routeSource, /Never claim you lack access to a board\./);
   assert.match(
