@@ -47,6 +47,11 @@ let legacyFlagReads;
 let legacyFlagsFail;
 let storedRole;
 const week = 7 * 24 * 60 * 60 * 1000;
+const chatLeadIds = [
+  "9b0f3a93-5e88-4093-b558-cad1c229bc51",
+  "27e94f72-2923-4651-8e2e-fed2a964bea8",
+  "789cde5e-cb1a-4311-9607-0e8f1dca15b3",
+];
 const approvalRequired = "Needs a clear yes from Valentin within 7 days: his thumbs up on the switch question, his own comment on the ticket after exactly one switch question, or HT Product Lead's in-chat record of his exact words. Questions name the switch: Switch <flag-key> to <mode>";
 const ambiguousQuestion = "Ambiguous or missing question: Valentin's yes must follow exactly one switch question; ask him to thumbs-up the one he means";
 class FeatureFlagInputError extends Error {}
@@ -157,7 +162,8 @@ const tx = {
   },
   agent: {
     findUnique: async (query) => {
-      assert.deepEqual(query, { where: { id: "9b0f3a93-5e88-4093-b558-cad1c229bc51" }, select: { userId: true, revokedAt: true } });
+      assert.ok(chatLeadIds.includes(query.where.id), `unexpected lead lookup ${query.where.id}`);
+      assert.deepEqual(query.select, { userId: true, revokedAt: true });
       return leadAgent;
     },
   },
@@ -241,7 +247,7 @@ stubModule("src/lib/realtime/server.ts", {
 });
 const jiti = createJiti(__filename, { interopDefault: true, alias: { "@": path.join(root, "src") } });
 const { GET, PATCH } = jiti(path.join(root, "src/app/api/mcp/flags/route.ts"));
-const { FLAG_CHAT_RECORD_AGENT_ID } = jiti(path.join(root, "src/lib/flags/approvalWords.ts"));
+const { FLAG_CHAT_RECORD_AGENT_ID, FLAG_CHAT_RECORD_AGENT_IDS } = jiti(path.join(root, "src/lib/flags/approvalWords.ts"));
 function request(method = "GET", body, query = "", contentType = "application/json") {
   return new NextRequest(`https://app.hypertask.ai/api/mcp/flags${query}`, {
     method,
@@ -623,11 +629,11 @@ function ticketYes(text = "Yes") {
   Object.assign(approvalComment, { text, commentText: "", agentId: null, reactions: [] });
   ticketComments = [ticketComment(100, `Question: Switch ${key} to Everyone?`)];
 }
-function chatRecord(text = `Valentin said in chat (${new Date().toISOString().slice(0, 10)}): "yes, ship it"`) {
+function chatRecord(text = `Valentin said in chat (${new Date().toISOString().slice(0, 10)}): "yes, ship it"`, leadId = FLAG_CHAT_RECORD_AGENT_ID, leadName = "HT Product Lead") {
   ticketYes(text);
-  approvalComment.agentId = FLAG_CHAT_RECORD_AGENT_ID;
-  approvalComment.agentDisplayName = "HT Product Lead";
-  ctx.agentId = FLAG_CHAT_RECORD_AGENT_ID;
+  approvalComment.agentId = leadId;
+  approvalComment.agentDisplayName = leadName;
+  ctx.agentId = leadId;
 }
 const shapedQuestion = (key, mode) => `<p><strong>What this is:</strong> the flag that keeps a running chat.</p>
 <p>It changes what every customer sees.</p>
@@ -688,6 +694,36 @@ test("PATCH accepts the lead in-chat record of yes, ship it", async () => {
   chatRecord();
   await assertAllowed("chat-record");
 });
+
+for (const [leadId, leadName, header] of [
+  ["27e94f72-2923-4651-8e2e-fed2a964bea8", "HT Product Lead", "@HT Product Lead "],
+  ["789cde5e-cb1a-4311-9607-0e8f1dca15b3", "HT Flags Lead", "@HT Flags Lead "],
+]) {
+  test(`PATCH accepts ${leadName} in-chat record and owner request`, async () => {
+    assert.ok(FLAG_CHAT_RECORD_AGENT_IDS.includes(leadId));
+    chatRecord(`${header}Valentin said in chat (${new Date().toISOString().slice(0, 10)}): "yes, ship it". Switch ${key} to Everyone`, leadId, leadName);
+    ticketComments = [];
+    await assertAllowed("chat-record", key, "EVERYONE", [123]);
+    const body = ownerBody(leadId);
+    assert.equal((await result(await PATCH(request("PATCH", body)))).status, 200);
+    assert.equal(writes.length, 2);
+    assert.equal(auditLogs.at(-1).agentId, leadId);
+  });
+
+  test(`PATCH refuses ${leadName} when the comment belongs to another allowed lead`, async () => {
+    chatRecord(undefined, leadId, leadName);
+    approvalComment.agentId = leadId === FLAG_CHAT_RECORD_AGENT_ID ? "789cde5e-cb1a-4311-9607-0e8f1dca15b3" : FLAG_CHAT_RECORD_AGENT_ID;
+    await assertRefused();
+  });
+
+  test(`owner request refuses ${leadName} when the comment belongs to another allowed lead`, async () => {
+    const body = ownerBody(leadId);
+    approvalComment.agentId = FLAG_CHAT_RECORD_AGENT_ID;
+    assert.equal((await result(await PATCH(request("PATCH", body)))).status, 403);
+    assert.equal(writes.length, 0);
+    assert.equal(auditLogs.length, 0);
+  });
+}
 
 test("PATCH accepts a lead in-chat record with a trailing period", async () => {
   chatRecord();
@@ -1051,8 +1087,8 @@ test("PATCH refuses a shaped Question whose own question line hedges", async () 
   await assertRefused();
 });
 
-function ownerBody() {
-  ctx.agentId = FLAG_CHAT_RECORD_AGENT_ID;
+function ownerBody(leadId = FLAG_CHAT_RECORD_AGENT_ID) {
+  ctx.agentId = leadId;
   approvalComment.agentId = null;
   approvalComment.commentText = "Please release this for everyone";
   return { key, mode: "EVERYONE", ownerRequest: { source: reason, quote: "release this", requestedAt: approvalComment.createdAt.toISOString() } };

@@ -4,7 +4,7 @@ const test = require("node:test");
 const { createJiti } = require("jiti");
 
 const jiti = createJiti(__filename, { interopDefault: true });
-const { normalizeVisibleText, classifyAnswer, parseSwitchQuestion, strictSwitchRequest, isBareOffOrder, isOffOrder, parseFlagChatRecord, FLAG_CHAT_RECORD_AGENT_ID } = jiti(path.join(__dirname, "../src/lib/flags/approvalWords.ts"));
+const { normalizeVisibleText, classifyAnswer, parseSwitchQuestion, strictSwitchRequest, isBareOffOrder, isOffOrder, parseFlagChatRecord, FLAG_CHAT_RECORD_AGENT_ID, FLAG_CHAT_RECORD_AGENT_IDS } = jiti(path.join(__dirname, "../src/lib/flags/approvalWords.ts"));
 
 for (const [expected, fixtures] of [
   ["yes", ["Yes", "yes!", "YES.", "ship it", "works, release it", "Yes, ship it", "yes, ship it", "ok go ahead", "👍", "lgtm",
@@ -31,6 +31,26 @@ test("normalizeVisibleText extracts HTML text, NFKC, quotes, case and whitespace
 
 test("the chat record identity is the configured lead UUID", () => {
   assert.equal(FLAG_CHAT_RECORD_AGENT_ID, "9b0f3a93-5e88-4093-b558-cad1c229bc51");
+  assert.deepEqual([...FLAG_CHAT_RECORD_AGENT_IDS], [
+    "9b0f3a93-5e88-4093-b558-cad1c229bc51",
+    "27e94f72-2923-4651-8e2e-fed2a964bea8",
+    "789cde5e-cb1a-4311-9607-0e8f1dca15b3",
+  ]);
+});
+
+test("the chat record header accepts HT Flags Lead as well as HT Product Lead and Valentin", () => {
+  assert.deepEqual(parseFlagChatRecord('@HT Flags Lead Valentin said in chat (2026-11-07): "yes, ship it"'), {
+    date: "2026-11-07", quote: "yes, ship it", tail: "",
+  });
+  assert.deepEqual(parseFlagChatRecord('<p>@HT Flags Lead Valentin said in chat (2026-11-07):</p><blockquote><p>yes, ship it</p></blockquote>'), {
+    date: "2026-11-07", quote: "yes, ship it", tail: "",
+  });
+  assert.deepEqual(parseFlagChatRecord('@HT Product Lead Valentin said in chat (2026-11-07): "yes, ship it"'), {
+    date: "2026-11-07", quote: "yes, ship it", tail: "",
+  });
+  assert.deepEqual(parseFlagChatRecord('@Valentin Yeo Valentin said in chat (2026-11-07): "yes, ship it"'), {
+    date: "2026-11-07", quote: "yes, ship it", tail: "",
+  });
 });
 
 test("a quote block after the chat header is the approval and adjacent prose is not", () => {
@@ -62,6 +82,9 @@ test("a quote block after the chat header is the approval and adjacent prose is 
 
 test("older quote-mark chat records still parse and a second quoted span does not", () => {
   assert.deepEqual(parseFlagChatRecord('Valentin said in chat (2026-11-07): "yes, ship it". Switch htpr-3533-google-calendar to Off'), {
+    date: "2026-11-07", quote: "yes, ship it", tail: ". switch htpr-3533-google-calendar to off",
+  });
+  assert.deepEqual(parseFlagChatRecord('@HT Flags Lead Valentin said in chat (2026-11-07): "yes, ship it". Switch htpr-3533-google-calendar to Off'), {
     date: "2026-11-07", quote: "yes, ship it", tail: ". switch htpr-3533-google-calendar to off",
   });
   assert.equal(parseFlagChatRecord('Valentin said in chat (2026-11-07): "yes, ship it" "yes"'), null);

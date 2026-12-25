@@ -5,7 +5,7 @@ import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
 import { createHash } from "node:crypto";
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { classifyAnswer, FLAG_CHAT_RECORD_AGENT_ID, isBareOffOrder, isOffOrder, normalizeVisibleText, parseFlagChatRecord, parseSwitchQuestion } from "@/lib/flags/approvalWords";
+import { classifyAnswer, FLAG_CHAT_RECORD_AGENT_IDS, isBareOffOrder, isOffOrder, normalizeVisibleText, parseFlagChatRecord, parseSwitchQuestion } from "@/lib/flags/approvalWords";
 import { noStore } from "@/lib/flags/http";
 import {
   FEATURE_FLAG_KEYS,
@@ -232,13 +232,17 @@ export async function PATCH(request: NextRequest) {
       const human = unedited && comment.creatorId === FEATURE_FLAG_OWNER_USER_ID
         && comment.agentId === null && comment.agentDisplayName === null;
       if (attestation) {
-        const lead = await tx.agent.findUnique({
-          where: { id: FLAG_CHAT_RECORD_AGENT_ID }, select: { userId: true, revokedAt: true },
-        });
+        const allowedLeadId = typeof ctx.agentId === "string" && FLAG_CHAT_RECORD_AGENT_IDS.includes(ctx.agentId)
+          ? ctx.agentId : null;
+        const lead = allowedLeadId
+          ? await tx.agent.findUnique({
+            where: { id: allowedLeadId }, select: { userId: true, revokedAt: true },
+          })
+          : null;
         const trustedSource = unedited && comment.creatorId === FEATURE_FLAG_OWNER_USER_ID
-          && comment.agentId === FLAG_CHAT_RECORD_AGENT_ID;
+          && comment.agentId === allowedLeadId;
         const requestedAt = new Date(attestation.requestedAt);
-        if (ctx.agentId !== FLAG_CHAT_RECORD_AGENT_ID || !lead || lead.userId !== FEATURE_FLAG_OWNER_USER_ID
+        if (!allowedLeadId || !lead || lead.userId !== FEATURE_FLAG_OWNER_USER_ID
           || lead.revokedAt !== null || (!human && !trustedSource)
           || requestedAt.getTime() > now || requestedAt > comment.createdAt
           || (human && requestedAt.getTime() !== comment.createdAt.getTime())
@@ -291,15 +295,17 @@ export async function PATCH(request: NextRequest) {
         } else {
           const record = parseFlagChatRecord(comment.text || comment.commentText || "");
           const recordDate = record ? Date.parse(`${record.date}T00:00:00.000Z`) : NaN;
-          if (ctx.agentId !== FLAG_CHAT_RECORD_AGENT_ID || !unedited || !fresh || comment.creatorId !== FEATURE_FLAG_OWNER_USER_ID
-            || comment.agentId !== FLAG_CHAT_RECORD_AGENT_ID || !record || !Number.isFinite(recordDate)
+          const allowedLeadId = typeof ctx.agentId === "string" && FLAG_CHAT_RECORD_AGENT_IDS.includes(ctx.agentId)
+            ? ctx.agentId : null;
+          if (!allowedLeadId || !unedited || !fresh || comment.creatorId !== FEATURE_FLAG_OWNER_USER_ID
+            || comment.agentId !== allowedLeadId || !record || !Number.isFinite(recordDate)
             || new Date(recordDate).toISOString().slice(0, 10) !== record.date
             || recordDate > now || recordDate < now - week
             || (classifyAnswer(record.quote) !== "yes" && !(body.mode === "OFF" && isOffOrder(record.quote)))) {
             throw new FeatureFlagApprovalError(APPROVAL_REQUIRED_MESSAGE);
           }
           const lead = await tx.agent.findUnique({
-            where: { id: FLAG_CHAT_RECORD_AGENT_ID }, select: { userId: true, revokedAt: true },
+            where: { id: allowedLeadId }, select: { userId: true, revokedAt: true },
           });
           if (!lead || lead.userId !== FEATURE_FLAG_OWNER_USER_ID || lead.revokedAt !== null) {
             throw new FeatureFlagApprovalError(APPROVAL_REQUIRED_MESSAGE);
