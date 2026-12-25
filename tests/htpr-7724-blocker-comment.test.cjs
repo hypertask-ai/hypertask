@@ -115,7 +115,7 @@ test("ticket command dispatch runs the blocker comment without disabling Pin", (
   const blockerCalls = [], pinCalls = [];
   const { useTaskDetailCommandActions } = load("src/app/detail/[...slug]/useTaskDetailCommandActions.tsx", {
     react: { useCallback: (fn) => fn },
-    axios: { default: {} },
+    "@/lib/httpClient": {},
     "react-hot-toast": { default: {} },
     "@/lib/errors/userError": { notifyError: () => {} },
     "@/hooks/useFlag": { useFlag: () => true },
