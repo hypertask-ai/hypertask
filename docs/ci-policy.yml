@@ -419,12 +419,14 @@ ai_model_watch:
   node_major: 24
   timeout_minutes: 10
   permissions: [contents_read]
+  update_job_permissions: [contents_write, pull_requests_write]
   concurrency_group: ai-model-watch
   cancel_in_progress: false
   commands:
     - node --test tests/model-diff.test.cjs
     - node --test tests/model-watch-allowlist.test.cjs
     - node scripts/model-diff --json
+    - node scripts/model-auto-update.mjs --apply
     - node .github/scripts/ai-model-watch.cjs
   fixtures: offline_synthetic_no_secrets
   ticket_project_id: 15
@@ -438,7 +440,7 @@ ai_model_watch:
   fail_closed_on: [no_discovery_sources, failed_search, partial_search, malformed_search, truncated_search]
   premium_input_usd_per_million_tokens_over: 5
   premium_waits_for: HTPR-7746
-  automatic_model_changes: false
+  automatic_model_changes: pull_request_only
 
 light_gate_dependencies:
   workflow: .github/workflows/node-version-guard.yml
