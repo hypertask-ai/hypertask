@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { applyMyTasksView, filterMyTasksByPriority, overdueCountForMyTasksView, sortMyTasksViewSections, type MyTasksTask } from "@/lib/myTasksFiltering";
-import { groupMyTasksByTime } from "@/lib/myTasksGrouping";
+import { groupMyTasksByTime, splitTabOverdueCounts } from "@/lib/myTasksGrouping";
 import { mergeActiveViewOverdueCounts, type MyTasksViewOverdueCounts } from "@/lib/myTasksOverdueCountUtils";
 import { DEFAULT_MY_TASKS_VIEW_CONFIG, effectiveMyTasksGroupBy, parseMyTasksViewConfig, type MyTasksBoardMetadata, type MyTasksSavedView, type MyTasksViewConfig } from "@/models/MyTasksView";
 import type { ISection } from "@/models/model";
@@ -159,5 +159,24 @@ const boardTabCounts = useMemo(() => {
     viewConfig,
   ]);
 
-  return { activeView, baselineConfig, dirty, priorityFilteredSections, groupBy, availableBoards, boardSplitSources, runtimeContext, allTasksForBoardTabs, viewFilteredSections, filteredSections, totalCount, boardTabCounts, tabLength, viewOverdueCounts };
+  const splitOverdueCounts = useMemo(
+    () =>
+      splitTabOverdueCounts(
+        groupBy,
+        allTasksForBoardTabs,
+        availableBoards,
+        filteredSections,
+        new Date(),
+      ),
+    [
+      allTasksForBoardTabs,
+      availableBoards,
+      dateFilterVersion,
+      filteredSections,
+      groupBy,
+    ],
+  );
+  const tabOverdue = (index: number) => splitOverdueCounts[index] ?? 0;
+
+  return { activeView, baselineConfig, dirty, priorityFilteredSections, groupBy, availableBoards, boardSplitSources, runtimeContext, allTasksForBoardTabs, viewFilteredSections, filteredSections, totalCount, boardTabCounts, tabLength, tabOverdue, viewOverdueCounts };
 }
