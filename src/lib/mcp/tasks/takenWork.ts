@@ -1,12 +1,9 @@
-import { DecisionRequestStatus, type Prisma } from "@prisma/client";
+import { DecisionRequestStatus, type Prisma, type Task } from "@prisma/client";
 import { AGENT_TASK_RUN_EXPIRE_AFTER_MS, NONTERMINAL_AGENT_RUN_STATUSES } from "@/lib/agentRuns/model";
+import { projectIdSchema } from "@/lib/ids";
 import { blockerStillOpen } from "@/lib/mcp/tasks/blockerStillOpen";
 
-type RecordedBlocker = {
-  status: string;
-  section: string;
-  projectId: number;
-};
+type RecordedBlocker = Pick<Task, "status" | "section" | "projectId">;
 
 export function takenWorkWhere(
   callerAgentId: string | null,
@@ -38,6 +35,6 @@ export function hasOpenRecordedBlocker(
     ...task.relatedToTasks.map((relation) => relation.sourceTask),
   ];
   return blockers.some((blocker) =>
-    blockerStillOpen(blocker, doneTitlesByProject.get(blocker.projectId)),
+    blockerStillOpen(blocker, doneTitlesByProject.get(projectIdSchema.parse(blocker.projectId))),
   );
 }
