@@ -1,6 +1,3 @@
-/* eslint-disable react/jsx-key */
-
-
 "use client";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useRef, useState } from "react";
@@ -425,6 +422,7 @@ const PinnedCommentsContainer = ({
       >
         {savedContent?.map((item: ISavedContent, index: number) => (
           <SavedContentRow
+            key={item.id}
             index={index}
             taskRef={taskRef}
             openTask={openTask}
