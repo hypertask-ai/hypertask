@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { getActiveAccountId, listAccounts, mergeCurrentAccount, switchAccount, type SwitchAccount } from "@/lib/auth/accounts";
-import { rememberSwitchConfirmation, runAccountSwitchShortcut, takeSwitchConfirmation } from "@/lib/keyboard/accountSwitchShortcut";
+import { runAccountSwitchShortcut, takeSwitchConfirmation } from "@/lib/keyboard/accountSwitchShortcut";
 
-export function useAccountSwitchShortcut(enabled: boolean, confirmSwitch = false) {
+export { rememberSwitchConfirmation } from "@/lib/keyboard/accountSwitchShortcut";
+
+export function useAccountSwitchShortcut(enabled: boolean, onSwitched?: (account: SwitchAccount) => void) {
   const [accounts, setAccounts] = useState<SwitchAccount[]>([]);
   const [listVersion, setListVersion] = useState(0);
 
@@ -28,7 +30,7 @@ export function useAccountSwitchShortcut(enabled: boolean, confirmSwitch = false
     const switchAndConfirm = async (sessionToken: string) => {
       const switched = await switchAccount(sessionToken);
       const target = accounts.find((account) => account.sessionToken === sessionToken);
-      if (switched && target) rememberSwitchConfirmation(target);
+      if (switched && target) onSwitched?.(target);
       return switched;
     };
     const onKeyDown = (event: KeyboardEvent) => {
@@ -37,7 +39,7 @@ export function useAccountSwitchShortcut(enabled: boolean, confirmSwitch = false
         enabled,
         accounts,
         activeId: getActiveAccountId(),
-        switchAccount: confirmSwitch ? switchAndConfirm : switchAccount,
+        switchAccount: switchAndConfirm,
       });
       void switching?.then((switched) => {
         if (!switched) setListVersion((version) => version + 1);
@@ -45,5 +47,5 @@ export function useAccountSwitchShortcut(enabled: boolean, confirmSwitch = false
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [enabled, accounts, confirmSwitch]);
+  }, [enabled, accounts, onSwitched]);
 }
