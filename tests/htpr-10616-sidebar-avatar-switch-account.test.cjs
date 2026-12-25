@@ -24,11 +24,8 @@ async function openSwitcher(on = true) {
     "@/components/Modals/Settings/settingsNavigation": { useSettingsNavigation: () => ({ openSettings: () => calls.opened.push("settings") }) },
     "@/lib/auth/betterAuthClient": { authClient: {} },
     "@/lib/auth/accounts": {
-      listAccounts: async () => ACCOUNTS,
-      getActiveAccountId: () => 1,
-      mergeCurrentAccount: (list) => list,
-      switchAccount: async (token) => { calls.switched.push(token); return true; },
-      addAccount: () => calls.opened.push("add"),
+      listAccounts: async () => ACCOUNTS, getActiveAccountId: () => 1, mergeCurrentAccount: (list) => list,
+      switchAccount: async (token) => { calls.switched.push(token); return true; }, addAccount: () => calls.opened.push("add"),
     },
   });
   const Modal = load("src/components/Modals/commands/SwitchAccount/SwitchAccountModal.tsx").default;
@@ -51,11 +48,8 @@ test("the new window shows full emails, chips, a neutral Active label and both a
     assert.doesNotMatch(rows()[0].innerHTML, /truncate/);
     assert.doesNotMatch(view.container.innerHTML, /purple/);
     assert.deepEqual([...view.container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent), ["Switch account", "Search"]);
-    await click(rows()[2]);
-    await click(rows()[3]);
-    await click(view.container.querySelectorAll('[role="tab"]')[1]);
-    assert.deepEqual(calls.opened, ["add", "settings", "search"]);
-    assert.equal(calls.closed, 2);
+    await click(rows()[2]); await click(rows()[3]); await click(view.container.querySelectorAll('[role="tab"]')[1]);
+    assert.deepEqual(calls.opened, ["add", "settings", "search"]); assert.equal(calls.closed, 2);
   } finally { view.close(); }
 });
 
@@ -68,9 +62,7 @@ test("shortcuts work while the filter has focus and only keyboard switches are c
     const app = await openSwitcher();
     try {
       await act(app);
-      assert.deepEqual(app.calls.switched, ["t2"]);
-      assert.equal(app.confirmation(), confirmed);
-      assert.equal(app.confirmation(), null);
+      assert.deepEqual(app.calls.switched, ["t2"]); assert.equal(app.confirmation(), confirmed); assert.equal(app.confirmation(), null);
     } finally { app.view.close(); }
   }
 });
@@ -81,22 +73,16 @@ test("filtering matches emails and actions and keeps each account's own number",
     const input = view.container.querySelector("input");
     const reactProps = Object.keys(input).find((key) => key.startsWith("__reactProps$"));
     const type = (value) => React.act(async () => input[reactProps].onChange({ target: { value } }));
-    await type("ben@");
-    assert.deepEqual(rows().map((row) => row.textContent), ["BEBenben@example.comCTRLSHIFT2"]);
-    await type("sett");
-    await press({ key: "Enter" });
-    assert.deepEqual(calls.opened, ["settings"]);
+    await type("ben@"); assert.deepEqual(rows().map((row) => row.textContent), ["BEBenben@example.comCTRLSHIFT2"]);
+    await type("sett"); await press({ key: "Enter" }); assert.deepEqual(calls.opened, ["settings"]);
   } finally { view.close(); }
 });
 
 test("flag off keeps the previous window and records no confirmation", async () => {
   const { view, press, calls, confirmation } = await openSwitcher(false);
   try {
-    assert.equal(view.container.querySelector("input"), null);
-    assert.match(view.container.innerHTML, /Press 1-9 to switch/);
-    await press({ key: "2" });
-    assert.deepEqual(calls.switched, ["t2"]);
-    assert.equal(confirmation(), null);
+    assert.equal(view.container.querySelector("input"), null); assert.match(view.container.innerHTML, /Press 1-9 to switch/);
+    await press({ key: "2" }); assert.deepEqual(calls.switched, ["t2"]); assert.equal(confirmation(), null);
   } finally { view.close(); }
 });
 
@@ -110,11 +96,7 @@ function renderRail({ on = true, wide = false, guest = false } = {}) {
     "@/components/Common/Tooltip": { default: () => null },
     "./SearchFilterIcon": { default: () => null },
     "@/store": { appShellRailExpandedAtom: "expanded", showAccountSwitcherAtom: "switcher" },
-    "@/lib/state": {
-      useRecoilState: (atom) => [atom === "expanded" && wide, noop],
-      useRecoilValue: () => null,
-      useSetRecoilState: (atom) => (value) => opened.push([atom, value]),
-    },
+    "@/lib/state": { useRecoilState: (atom) => [atom === "expanded" && wide, noop], useRecoilValue: () => null, useSetRecoilState: (atom) => (value) => opened.push([atom, value]) },
     "@/hooks/Homepage/useAppShellSurfaceShortcuts": { default: () => ({}), RAIL_TOGGLE_KEY: "0" },
     "@/hooks/MultiPages/Sidebar/useGetAnnouncements": { useGetAnnouncements: () => ({}) },
     "@/hooks/General/useGetUserPreferences": { useGetUserPreferences: () => ({}) },
