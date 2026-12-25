@@ -1,0 +1,73 @@
+import { z } from "zod";
+
+export type Result<T, E = string> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly error: E };
+
+export function ok<T>(value: T): Result<T, never> {
+  return { ok: true, value };
+}
+
+export function err<E>(error: E): Result<never, E> {
+  return { ok: false, error };
+}
+
+declare const userIdBrand: unique symbol;
+declare const agentIdBrand: unique symbol;
+declare const teamIdBrand: unique symbol;
+declare const projectIdBrand: unique symbol;
+declare const taskIdBrand: unique symbol;
+declare const sectionIdBrand: unique symbol;
+declare const commentIdBrand: unique symbol;
+
+export type UserId = number & { readonly [userIdBrand]: true };
+export type AgentId = string & { readonly [agentIdBrand]: true };
+export type TeamId = number & { readonly [teamIdBrand]: true };
+export type ProjectId = number & { readonly [projectIdBrand]: true };
+export type TaskId = number & { readonly [taskIdBrand]: true };
+export type SectionId = number & { readonly [sectionIdBrand]: true };
+export type CommentId = number & { readonly [commentIdBrand]: true };
+
+const positiveInteger = z.number().int().positive();
+const nonEmptyString = z.string().trim().min(1);
+
+export const userIdSchema = positiveInteger.transform((value) => value as UserId);
+export const agentIdSchema = nonEmptyString.transform((value) => value as AgentId);
+export const teamIdSchema = positiveInteger.transform((value) => value as TeamId);
+export const projectIdSchema = positiveInteger.transform((value) => value as ProjectId);
+export const taskIdSchema = positiveInteger.transform((value) => value as TaskId);
+export const sectionIdSchema = positiveInteger.transform((value) => value as SectionId);
+export const commentIdSchema = positiveInteger.transform((value) => value as CommentId);
+
+function parseWith<T>(schema: z.ZodType<T>, input: unknown): Result<T> {
+  const parsed = schema.safeParse(input);
+  return parsed.success ? ok(parsed.data) : err(parsed.error.issues[0]?.message ?? "Invalid identifier");
+}
+
+export function parseUserId(input: unknown): Result<UserId> {
+  return parseWith(userIdSchema, input);
+}
+
+export function parseAgentId(input: unknown): Result<AgentId> {
+  return parseWith(agentIdSchema, input);
+}
+
+export function parseTeamId(input: unknown): Result<TeamId> {
+  return parseWith(teamIdSchema, input);
+}
+
+export function parseProjectId(input: unknown): Result<ProjectId> {
+  return parseWith(projectIdSchema, input);
+}
+
+export function parseTaskId(input: unknown): Result<TaskId> {
+  return parseWith(taskIdSchema, input);
+}
+
+export function parseSectionId(input: unknown): Result<SectionId> {
+  return parseWith(sectionIdSchema, input);
+}
+
+export function parseCommentId(input: unknown): Result<CommentId> {
+  return parseWith(commentIdSchema, input);
+}
