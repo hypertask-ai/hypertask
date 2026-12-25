@@ -21,10 +21,20 @@ async function workflowScript() {
     if (indent <= 8) break;
     block.push(line.slice(10));
   }
-  return block
-    .join("\n")
-    .replaceAll("${{ github.repository }}", "test/repo");
+  return block.join("\n");
 }
+
+test("large run scripts stay under the Actions expression length limit", async () => {
+  const yaml = require("js-yaml");
+  const workflow = yaml.load(await readFile(".github/workflows/prod-health.yml", "utf8"));
+  assert.equal(workflow.jobs.health.steps[1].id, "check");
+  assert.equal(workflow.jobs.health.steps[1].run.includes("${{"), false);
+  for (const [job, { steps = [] }] of Object.entries(workflow.jobs)) {
+    for (const [index, { run = "" }] of steps.entries()) {
+      if (run.includes("${{")) assert.ok(run.length <= 15_000, `${job}.steps[${index}]: ${run.length}`);
+    }
+  }
+});
 
 test("only the guarded rollback job has deployment mutation authority", async () => {
   const workflow = await readFile(".github/workflows/prod-health.yml", "utf8");
@@ -208,6 +218,7 @@ async function runHealthCheck(hcSequence, extraEnv = {}) {
         TG_TOKEN: "stub-tg-token",
         TG_CHAT: "stub-tg-chat",
         SHA: "c".repeat(40),
+        GITHUB_REPOSITORY: "test/repo",
         PROJECT_ID: "prj_stub",
         TEAM_ID: "team_stub",
         RUNNER_TEMP: runnerTemp,
