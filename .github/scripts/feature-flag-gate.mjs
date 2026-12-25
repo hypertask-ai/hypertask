@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { posix as pathPosix } from "node:path";
 import { typescript, git, parseFlagRegistry, parseDefinitions, unwrapExpr, isBindingWrite, assertAddedFlagReleaseRisks, flagDefinitionPaths, parseFlagFile } from "./feature-flag-registry.mjs";
-import { foldFlagOffExtended, foldFlagOnExtended } from "./fold-flag-on.mjs";
+import { foldFlagOffExtended, foldFlagOnExtended, inlineFlagHelper } from "./fold-flag-on.mjs";
 
 const EXEMPT_TAGS = new Set(["BUGFIX", "INFRA", "AI CHAT", "SPEED", "COST", "POLISH", "CLEANUP"]);
 const GUARDED_TAGS = new Set(["SPEED", "COST", "POLISH", "CLEANUP"]);
@@ -2605,9 +2605,33 @@ function importersAt(ref, path) {
     [...(showAt(ref, importer) ?? "").matchAll(SPECIFIER_PATTERN)].some(([, specifier]) => ids.includes(resolvedSpecifier(importer, specifier))));
 }
 
-function deadSourceFile({ diffBase, headSha, path, rows, tokens }) {
+const FRAMEWORK_ENTRY = /^src\/(?:pages\/|(?:middleware|proxy|instrumentation(?:-client)?)\.|app\/(?:.*\/)?(?:page|route|layout|template|loading|error|global-error|not-found|forbidden|unauthorized|default|sitemap|robots|manifest|icon\d*|apple-icon\d*|opengraph-image\d*|twitter-image\d*)\.[jt]sx?$)/;
+
+function reachedFromFoldedFile(diffBase, path, statuses, seen = new Set([path])) {
+  return importersAt(diffBase, path).some((importer) => {
+    if (seen.has(importer)) return false;
+    seen.add(importer);
+    return statuses.get(importer) === "M" || (statuses.get(importer) === "D" && reachedFromFoldedFile(diffBase, importer, statuses, seen));
+  });
+}
+
+function inlineDeletedFlagHelpers({ diffBase, path, source, rows }) {
+  return rows.filter((row) => row.status === "D" && /^src\/.+\.[jt]sx?$/.test(row.path) && !row.path.startsWith("src/lib/flags/")).reduce((current, row) => {
+    if (current == null) return null;
+    const ids = moduleIds(row.path);
+    if (![...current.matchAll(SPECIFIER_PATTERN)].some(([, specifier]) => ids.includes(resolvedSpecifier(path, specifier)))) return current;
+    return inlineFlagHelper(path, current, row.path, showAt(diffBase, row.path) ?? "", (specifier) => ids.includes(resolvedSpecifier(path, specifier)), typescript);
+  }, source);
+}
+
+function deadSourceFile({ diffBase, headSha, path, rows, tokens, off }) {
   const source = showAt(diffBase, path);
   if (source == null) return false;
+  if (!off) {
+    if (FRAMEWORK_ENTRY.test(path)) return false;
+    const statuses = new Map(rows.map((row) => [row.path, row.status]));
+    return reachedFromFoldedFile(diffBase, path, statuses) && importersAt(headSha, path).length === 0;
+  }
   const touched = new Set(rows.filter((row) => row.status === "M" || row.status === "D").map((row) => row.path));
   const importers = importersAt(diffBase, path);
   const flagged = tokens.some((token) => tokenHit(source, token));
@@ -2752,19 +2776,21 @@ function singleFlagRemoval({ diffBase, headSha, keys }) {
     }
     if (/^(?:tests|docs|config)\//.test(row.path) || row.path.endsWith(".md")) continue;
     if (!/^src\/.+\.[jt]sx?$/.test(row.path)) return null;
-    if (row.status === "D" && off) {
-      if (!deadSourceFile({ diffBase, headSha, path: row.path, rows, tokens: [...symbols, ...keys] })) return null;
+    if (row.status === "D") {
+      if (!deadSourceFile({ diffBase, headSha, path: row.path, rows, tokens: [...symbols, ...keys], off })) return null;
       continue;
     }
     if (row.status !== "M") return null;
     const base = showAt(diffBase, row.path);
     const head = showAt(headSha, row.path);
     if (base == null || head == null) return null;
+    const source = inlineDeletedFlagHelpers({ diffBase, path: row.path, source: base, rows });
+    if (source == null) return null;
     const force = off ? forceFlagOff : forceFlagOn;
     const fold = off ? foldFlagOffExtended : foldFlagOnExtended;
-    const folded = symbols.reduce((cur, symbol) => cur == null ? null : force(row.path, cur, symbol), base);
+    const folded = symbols.reduce((cur, symbol) => cur == null ? null : force(row.path, cur, symbol), source);
     const matchesForce = folded != null && folded === head && folded !== base;
-    const extended = matchesForce ? folded : symbols.reduce((cur, symbol, index) => cur == null ? null : fold(row.path, cur, symbol, typescript, keys[index]), base);
+    const extended = matchesForce ? folded : symbols.reduce((cur, symbol, index) => cur == null ? null : fold(row.path, cur, symbol, typescript, keys[index]), source);
     const matchesExtended = extended != null && extended === head && extended !== base;
     if (!matchesForce && !matchesExtended) {
       const strippedHead = stripStringLiteralAsConst(row.path, head);

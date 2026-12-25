@@ -162,6 +162,108 @@ function pure(node, ts) {
   return ts.isBinaryExpression(inner) && !(inner.operatorToken.kind >= kind.FirstAssignment && inner.operatorToken.kind <= kind.LastAssignment) && pure(inner.left, ts) && pure(inner.right, ts);
 }
 
+function staticKey(property, ts) {
+  if (ts.isShorthandPropertyAssignment(property)) return property.name.text;
+  if (!ts.isPropertyAssignment(property) && !ts.isMethodDeclaration(property)) return null;
+  const named = ts.isIdentifier(property.name) || ts.isStringLiteralLike(property.name) || ts.isNumericLiteral(property.name);
+  return named && property.name.text !== "__proto__" ? property.name.text : null;
+}
+const unwrapConst = (node, ts) => ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isParenthesizedExpression(node) ? unwrapConst(node.expression, ts) : node;
+
+function flagHelperExports(helperPath, helperSource, ts) {
+  const file = parseSource(helperPath, helperSource, ts);
+  if (!file) return null;
+  const imported = new Set(), symbols = new Set(), maps = new Map();
+  for (const statement of file.statements) {
+    if (!ts.isImportDeclaration(statement)) continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (!FLAG_MODULE.test(statement.moduleSpecifier.text) || statement.importClause?.name || !bindings || !ts.isNamedImports(bindings)) return null;
+    for (const element of bindings.elements) {
+      if (element.propertyName) return null;
+      imported.add(element.name.text);
+    }
+  }
+  for (const statement of file.statements) {
+    if (ts.isImportDeclaration(statement)) continue;
+    if (ts.isExportDeclaration(statement)) {
+      if (!statement.exportClause || !ts.isNamedExports(statement.exportClause)) return null;
+      if (statement.moduleSpecifier && !FLAG_MODULE.test(statement.moduleSpecifier.text)) return null;
+      for (const element of statement.exportClause.elements) {
+        if (element.propertyName || (!statement.moduleSpecifier && !imported.has(element.name.text))) return null;
+        symbols.add(element.name.text);
+      }
+      continue;
+    }
+    if (!ts.isVariableStatement(statement) || !(statement.declarationList.flags & ts.NodeFlags.Const) ||
+        statement.modifiers?.length !== 1 || statement.modifiers[0].kind !== ts.SyntaxKind.ExportKeyword) return null;
+    for (const declaration of statement.declarationList.declarations) {
+      const literal = declaration.initializer && unwrapConst(declaration.initializer, ts);
+      if (!ts.isIdentifier(declaration.name) || !literal || !ts.isObjectLiteralExpression(literal)) return null;
+      const entries = new Map();
+      for (const property of literal.properties) {
+        const name = staticKey(property, ts);
+        const symbol = ts.isPropertyAssignment(property) ? property.initializer : property.name;
+        if (name === null || !ts.isIdentifier(property.name) || entries.has(name) || !ts.isIdentifier(symbol) || !imported.has(symbol.text)) return null;
+        entries.set(name, symbol.text);
+      }
+      maps.set(declaration.name.text, entries);
+    }
+  }
+  return symbols.size || maps.size ? { symbols, maps } : null;
+}
+
+export function inlineFlagHelper(filePath, source, helperPath, helperSource, isHelperSpecifier, ts) {
+  const helper = flagHelperExports(helperPath, helperSource, ts);
+  if (!helper) return source;
+  const file = parseSource(filePath, source, ts);
+  if (!file) return null;
+  const imports = file.statements.filter((statement) => ts.isImportDeclaration(statement) && isHelperSpecifier(statement.moduleSpecifier.text));
+  if (!imports.length) return source;
+  const clause = imports[0].importClause, bindings = clause?.namedBindings;
+  if (imports.length !== 1 || clause?.name || !bindings || !ts.isNamedImports(bindings) || !bindings.elements.length) return null;
+  const identifiers = [];
+  const scan = (node) => {
+    if (ts.isIdentifier(node)) identifiers.push(node);
+    ts.forEachChild(node, scan);
+  };
+  scan(file);
+  const declarationsOf = (name) => identifiers.filter((node) => node.text === name && node.parent.name === node && DECLARATIONS.some((guard) => ts[guard](node.parent)));
+  const needed = new Set(), edits = [];
+  for (const element of bindings.elements) {
+    const name = element.name.text, entries = helper.maps.get(name);
+    if (element.propertyName || declarationsOf(name).length) return null;
+    if (!entries) {
+      if (!helper.symbols.has(name)) return null;
+      needed.add(name);
+      continue;
+    }
+    const uses = identifiers.filter((node) => node.text === name && isReference(node, ts));
+    const spreads = uses.filter((node) => ts.isSpreadAssignment(node.parent));
+    if (spreads.length > 1) return null;
+    let host = null;
+    if (spreads.length) {
+      const spread = spreads[0].parent, literal = spread.parent, declaration = literal.parent;
+      const statement = ts.isVariableDeclaration(declaration) ? declaration.parent.parent : null;
+      if (!statement || !ts.isVariableStatement(statement) || !ts.isSourceFile(statement.parent) || statement.modifiers?.length ||
+          !(statement.declarationList.flags & ts.NodeFlags.Const) || !ts.isIdentifier(declaration.name) || declarationsOf(declaration.name.text).length !== 1 ||
+          literal.properties.some((property) => property !== spread && (staticKey(property, ts) === null || entries.has(staticKey(property, ts))))) return null;
+      host = declaration.name.text;
+      for (const symbol of entries.values()) needed.add(symbol);
+      edits.push([spread.getStart(file), spread.getEnd(), [...entries].map(([key, symbol]) => `${key}: ${symbol}`).join(", ")]);
+    }
+    for (const use of uses) {
+      if (use === spreads[0]) continue;
+      const access = use.parent;
+      if (!ts.isPropertyAccessExpression(access) || access.expression !== use || !entries.has(access.name.text)) return null;
+      const symbol = entries.get(access.name.text);
+      needed.add(symbol);
+      edits.push([access.getStart(file), access.getEnd(), host ? `${host}.${access.name.text}` : symbol]);
+    }
+  }
+  edits.push([bindings.elements[0].getStart(file), bindings.elements.at(-1).getEnd(), [...needed].join(", ")]);
+  return applyEdits(source, edits);
+}
+
 export function foldFlagOnExtended(filePath, source, symbol, ts, key) {
   return foldFlagExtended(filePath, source, symbol, ts, key, true);
 }
@@ -423,8 +525,55 @@ function foldOnce(filePath, source, symbol, ts, key, target) {
     edits.push([start, end, [...preserved, `return ${(target ? expression.whenTrue : expression.whenFalse).getText(file)};`].join(`\n${indent}`)]);
     return true;
   }
+  function foldedSpread(property) {
+    if (!ts.isSpreadAssignment(property)) return null;
+    const inner = strip(property.expression, ts);
+    let kept = null;
+    if (ts.isConditionalExpression(inner)) {
+      const folded = value(inner.condition);
+      if (folded !== undefined) kept = folded ? inner.whenTrue : inner.whenFalse;
+    } else if (ts.isBinaryExpression(inner) && inner.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && value(inner.left) === true) kept = inner.right;
+    const literal = kept && strip(kept, ts);
+    if (!literal || !ts.isObjectLiteralExpression(literal)) return null;
+    return literal.properties.every((entry) => ts.isSpreadAssignment(entry) || (!ts.isMethodDeclaration(entry) && staticKey(entry, ts) !== null)) ? literal : null;
+  }
+  function flattenSpreads(node) {
+    const elements = [...node.properties], literals = elements.map(foldedSpread);
+    if (!literals.some(Boolean)) return false;
+    const entries = elements.flatMap((element, index) => literals[index]
+      ? literals[index].properties.map((property) => ({ property, flattened: true }))
+      : [{ property: element, flattened: false }]);
+    const later = new Map(), overwritten = new Set();
+    for (const { property, flattened } of entries.reverse()) {
+      const name = staticKey(property, ts);
+      if (name === null) continue;
+      if (later.has(name) && (flattened || later.get(name))) overwritten.add(property);
+      later.set(name, flattened || later.get(name) === true);
+    }
+    if ([...overwritten].some((property) => ts.isPropertyAssignment(property) && !droppable(property.initializer, ts))) return false;
+    const drop = new Set(elements.flatMap((element, index) =>
+      (literals[index] ? literals[index].properties.every((property) => overwritten.has(property)) : overwritten.has(element)) ? [index] : []));
+    if (drop.size === elements.length) {
+      edits.push([node.getStart(file), node.getEnd(), "{}"]);
+      return true;
+    }
+    if (drop.size) edits.push(...dropElements(elements, drop, file));
+    elements.forEach((element, index) => {
+      if (drop.has(index)) return;
+      if (!literals[index]) return void visit(element);
+      const properties = [...literals[index].properties];
+      const kept = properties.map((_, position) => position).filter((position) => !overwritten.has(properties[position]));
+      edits.push([element.getStart(file), properties[kept[0]].getStart(file), ""], [properties[kept.at(-1)].getEnd(), element.getEnd(), ""]);
+      for (let position = kept[0]; position < kept.at(-1); position += 1) {
+        if (overwritten.has(properties[position])) edits.push([properties[position].getStart(file), properties[position + 1].getStart(file), ""]);
+      }
+      for (const position of kept) visit(properties[position]);
+    });
+    return true;
+  }
   function visit(node) {
     if (bindings.some((binding) => binding.statement === node)) return;
+    if (ts.isObjectLiteralExpression(node) && flattenSpreads(node)) return;
     const start = node.getStart(file), end = node.getEnd();
     if (ts.isReturnStatement(node) && preserveAwaitedArguments(node)) return;
     if (ts.isIfStatement(node)) {
