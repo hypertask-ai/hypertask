@@ -10,7 +10,7 @@ const catalog = loadModule("src/lib/aiModelOptions.ts");
 const providers = loadModule("src/lib/aiProviders.ts");
 const params = { prompt: [{ role: "user", content: [{ type: "text", text: "hello" }] }], providerOptions: { anthropic: { thinking: { type: "adaptive" } }, gateway: { tags: ["chat"], models: ["openai/gpt-6-luna"] } } };
 function harness(t, options) {
-  const env = { AI_GATEWAY_API_KEY: SHARED_KEY, ANTHROPIC_API_KEY: DIRECT_KEY, ANTHROPIC_MONTHLY_CREDIT_USD: "200" };
+  const env = { AI_GATEWAY_API_KEY: SHARED_KEY, ANTHROPIC_API_KEY: DIRECT_KEY, ANTHROPIC_MONTHLY_CREDIT_USD: "200", HYPERTASK_ALLOW_PAID_VERCEL_GATEWAY_FALLBACK: options.allowPaidGateway === false ? "" : "true" };
   for (const [key, value] of Object.entries(env)) {
     const previous = process.env[key];
     process.env[key] = value;
@@ -35,7 +35,7 @@ function harness(t, options) {
         const route = provider === "anthropic" ? "direct" : input.providerOptions?.gateway?.only?.includes("token-pass") ? "token-pass" : "paid";
         calls.push({ route, apiKey, modelId, input, mode });
         const error = route === "direct" ? options.directError : route === "token-pass" ? options.tokenError : null;
-        if (typeof error === "function" ? error(modelId) : error) throw new Error("provider unavailable");
+        const failure = typeof error === "function" ? error(modelId) : error; if (failure) throw failure instanceof Error ? failure : new Error("provider unavailable");
         return { content: [{ type: "text", text: `ok:${route}` }], usage: { inputTokens: { total: 10 }, outputTokens: { total: 5 } }, finishReason: { unified: route === "token-pass" && options.tokenFinish ? "error" : "stop" } };
       };
       return { specificationVersion: "v4", provider, modelId, supportedUrls: {},
@@ -84,7 +84,7 @@ function harness(t, options) {
     "@/app/api/ai/_lib/aiFunding": funding, "@/app/api/ai/_lib/planGate": { storePlanIdForProject: async () => "Pro" },
     "@/app/api/ai/_lib/managedGatewayKeys": { MANAGED_TEAM_GATEWAY_PROVIDER: "managed_gateway" },
   });
-  return { calls, reports, usage, logs, flush: async () => Promise.all(pending.splice(0)),
+  return { calls, reports, usage, logs, modelProvider, flush: async () => Promise.all(pending.splice(0)),
     async model(gateway) {
       const option = catalog.getAiModelOptionById("claude-sonnet-5-5-instant");
       const credential = options.credential ?? (gateway ? MANAGED_KEY : await byok.getByokOrTeamGatewayApiKeyForModelOption(option, [{ provider: "claude", enabled: true }], { trustedTeamId: "team-1", userId: 985, agentId: options.agent ? "agent-1" : null }));
@@ -105,10 +105,11 @@ const scenarios = [
   ["direct success", {}, ["direct"]],
   ["direct failure", { directError: true }, ["direct", "token-pass"]],
   ["all routes", { directError: true, tokenError: true }, ["direct", "token-pass", "token-pass", "paid"]],
-  ["credit exhausted", { spent: 200 }, ["token-pass"]],
-  ["DeepSeek failure", { spent: 200, tokenError: (id) => id === TOKEN_MODELS[0] }, ["token-pass", "token-pass"]],
-  ["failed finish", { spent: 200, tokenFinish: true }, ["token-pass", "token-pass", "paid"]],
-  ["no enabled providers", { spent: 200, models: [] }, ["paid"]],
+  ["local spend never locks out direct", { spent: 200 }, ["direct"]],
+  ["real credit exhaustion", { directError: Object.assign(new Error("credit balance is too low"), { statusCode: 402 }) }, ["direct", "token-pass"]],
+  ["DeepSeek failure", { spent: 200, directError: true, tokenError: (id) => id === TOKEN_MODELS[0] }, ["direct", "token-pass", "token-pass"]],
+  ["failed finish", { spent: 200, directError: true, tokenFinish: true }, ["direct", "token-pass", "token-pass", "paid"]],
+  ["no enabled providers", { spent: 200, directError: true, models: [] }, ["direct", "paid"]],
   ["explicit model", { auto: false, directError: true }, ["direct", "paid"]],
 ];
 for (const gateway of [false, true]) for (const mode of ["generate", "stream"]) for (const [name, options, expected] of scenarios) {
@@ -156,15 +157,15 @@ for (const auto of [true, false]) for (const mode of ["generate", "stream"]) for
 }
 for (const failure of [{ type: "error", error: new Error("provider failed") }, new Error("transport failed"), { type: "finish", finishReason: { unified: "error" } }]) {
   test("pre-output stream failure falls through; visible output never replays", async (t) => {
-    const options = { spent: 200, tokenChunks: [failure] }, h = harness(t, options), model = await h.model(false);
+    const options = { directError: true, spent: 200, tokenChunks: [failure] }, h = harness(t, options), model = await h.model(false);
     assert.equal(await invoke(model, "stream"), "ok:paid");
-    assert.deepEqual(h.calls.map((call) => call.route), ["token-pass", "token-pass", "paid"]);
+    assert.deepEqual(h.calls.map((call) => call.route), ["direct", "token-pass", "token-pass", "paid"]);
     options.tokenChunks = [{ type: "text-delta", id: "1", delta: "partial" }, { type: "error", error: new Error("late failure") }];
     const chunks = [];
     for await (const chunk of (await model.doStream(params)).stream) chunks.push(chunk);
     assert.deepEqual(chunks.map((chunk) => chunk.type), ["text-delta", "error"]);
     assert.equal(chunks[0].delta, "partial");
-    assert.equal(h.calls.length, 4);
+    assert.equal(h.calls.length, 6);
     await h.flush();
   });
 }
@@ -177,4 +178,33 @@ test("direct recovery clears fallback attribution; disabled team providers stay 
   assert.equal(h.usage.at(-1).model, "claude-sonnet-5-6");
   const { tokenPassModelsForSettings } = loadModule("src/app/api/ai/_lib/tokenPassOrder.ts");
   for (const [settings, models] of [[{}, []], [{ providers: { deepseek: true, zhipu: true } }, TOKEN_MODELS], [{ providers: { deepseek: true, zhipu: false } }, [TOKEN_MODELS[0]]], [{ providers: { deepseek: false, zhipu: false } }, []]]) assert.deepEqual(tokenPassModelsForSettings(settings), models);
+});
+
+test("direct failure still uses free Token Pass when paid Vercel Gateway fallback is disabled", async (t) => {
+  for (const mode of ["generate", "stream"]) {
+    const h = harness(t, { allowPaidGateway: false, directError: Object.assign(new Error("credit balance is too low"), { statusCode: 402 }) });
+    assert.equal(await invoke(await h.model(false), mode), "ok:token-pass");
+    await h.flush();
+    assert.deepEqual(h.calls.map((call) => call.route), ["direct", "token-pass"]);
+  }
+});
+
+test("empty Token Pass list never falls through to paid Vercel Gateway by default (HTPR-10600)", async (t) => {
+  const option = catalog.getAiModelOptionById("gpt-6-luna");
+  const build = (h) => {
+    h.modelProvider.registerManagedGatewayKey(MANAGED_KEY);
+    const model = h.modelProvider.resolveAiModel(option.source, option.model, MANAGED_KEY, option);
+    h.modelProvider.configureAiModelUsage(model, { userId: 985, teamId: "team-1", feature: "chat", autoTokenPassModels: [] });
+    return model;
+  };
+  const blocked = harness(t, { allowPaidGateway: false, models: [] });
+  for (const mode of ["generate", "stream"]) await assert.rejects(invoke(build(blocked), mode), /Paid Vercel AI Gateway is disabled/);
+  await blocked.flush();
+  assert.equal(blocked.calls.filter((call) => call.route === "paid").length, 0);
+  assert.ok(blocked.reports.some((report) => report.urgent && report.extra?.cause === "paid_gateway_disabled"));
+  const allowed = harness(t, { models: [] });
+  assert.equal(await invoke(build(allowed), "generate"), "ok:paid");
+  assert.equal(await invoke(build(allowed), "stream"), "ok:paid");
+  await allowed.flush();
+  assert.deepEqual(allowed.calls.map((call) => call.route), ["paid", "paid"]);
 });
