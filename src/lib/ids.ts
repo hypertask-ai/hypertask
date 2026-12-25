@@ -1,3 +1,4 @@
+import type { Agent, Comment, Project, Section, Task, Team, User } from "@prisma/client";
 import { z } from "zod";
 
 export type Result<T, E = string> =
@@ -20,20 +21,20 @@ declare const taskIdBrand: unique symbol;
 declare const sectionIdBrand: unique symbol;
 declare const commentIdBrand: unique symbol;
 
-export type UserId = number & { readonly [userIdBrand]: true };
-export type AgentId = string & { readonly [agentIdBrand]: true };
-export type TeamId = number & { readonly [teamIdBrand]: true };
-export type ProjectId = number & { readonly [projectIdBrand]: true };
-export type TaskId = number & { readonly [taskIdBrand]: true };
-export type SectionId = number & { readonly [sectionIdBrand]: true };
-export type CommentId = number & { readonly [commentIdBrand]: true };
+export type UserId = User["id"] & { readonly [userIdBrand]: true };
+export type AgentId = Agent["id"] & { readonly [agentIdBrand]: true };
+export type TeamId = Team["id"] & { readonly [teamIdBrand]: true };
+export type ProjectId = Project["id"] & { readonly [projectIdBrand]: true };
+export type TaskId = Task["id"] & { readonly [taskIdBrand]: true };
+export type SectionId = Section["id"] & { readonly [sectionIdBrand]: true };
+export type CommentId = Comment["id"] & { readonly [commentIdBrand]: true };
 
 const positiveInteger = z.number().int().positive();
 const nonEmptyString = z.string().trim().min(1);
 
 export const userIdSchema = positiveInteger.transform((value) => value as UserId);
 export const agentIdSchema = nonEmptyString.transform((value) => value as AgentId);
-export const teamIdSchema = positiveInteger.transform((value) => value as TeamId);
+export const teamIdSchema = nonEmptyString.transform((value) => value as TeamId);
 export const projectIdSchema = positiveInteger.transform((value) => value as ProjectId);
 export const taskIdSchema = positiveInteger.transform((value) => value as TaskId);
 export const sectionIdSchema = positiveInteger.transform((value) => value as SectionId);
