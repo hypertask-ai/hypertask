@@ -4,16 +4,11 @@ const ai = require("ai");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const catalog = loadModule("src/lib/aiModelOptions.ts");
-const MANAGED_KEY = "vck_fixture_managed_gateway";
-const GOOGLE_KEY = "google-platform-fixture";
-const CUSTOMER_KEY = "google-customer-fixture";
+const MANAGED_KEY = "vck_fixture_managed_gateway", GOOGLE_KEY = "google-platform-fixture", CUSTOMER_KEY = "google-customer-fixture";
 const COOLDOWN_KEY = "ai-funding:google-credit-exhausted-until";
 const DEPLETED = { status: 429, body: [{ error: { message: "Your prepayment credits are depleted.", status: "RESOURCE_EXHAUSTED" } }] };
 const RATE_LIMITED = { status: 429, body: [{ error: { message: "You exceeded your current quota, please check your plan and billing details.", status: "RESOURCE_EXHAUSTED" } }] };
-const PARAMS = {
-  prompt: [{ role: "user", content: [{ type: "text", text: "hello" }] }],
-  providerOptions: { gateway: { tags: ["chat"] }, google: { thinkingConfig: { thinkingBudget: 0 } } },
-};
+const PARAMS = { prompt: [{ role: "user", content: [{ type: "text", text: "hello" }] }], providerOptions: { gateway: { tags: ["chat"] }, google: { thinkingConfig: { thinkingBudget: 0 } } } };
 
 function harness(t, { env = { GOOGLE_GENERATIVE_AI_API_KEY: GOOGLE_KEY }, googleError = null, allowPaid = false } = {}) {
   t.mock.property(process, "env", { ...env, ...(allowPaid && { HYPERTASK_ALLOW_PAID_VERCEL_GATEWAY_FALLBACK: "true" }) });
@@ -45,21 +40,13 @@ function harness(t, { env = { GOOGLE_GENERATIVE_AI_API_KEY: GOOGLE_KEY }, google
   const stubs = {
     ai: { ...ai, createGateway },
     "@/lib/prisma": { default: {} },
-    "@/lib/redis": { getRedis: async () => ({
-      get: async (key) => state.redis.get(key) ?? null,
-      set: async (key, value) => { state.redis.set(key, value); return "OK"; },
-      incrby: async () => { state.anthropicSpend += 1; }, expire: async () => 1,
-    }) },
+    "@/lib/redis": { getRedis: async () => ({ get: async (key) => state.redis.get(key) ?? null, set: async (key, value) => { state.redis.set(key, value); return "OK"; }, incrby: async () => { state.anthropicSpend += 1; }, expire: async () => 1 }) },
     "@vercel/functions": { waitUntil: (promise) => state.pending.push(promise) },
     "@/lib/net/fetchWithoutBrotli": { fetchWithoutBrotli: fetch },
     "./aiUsage": { logAiUsage: async (row) => state.usage.push(row) },
     "@/lib/telemetry/aiChatObservability": { recordAiChatTurn: async () => {} },
     "@/lib/errors/reportError": { reportError: async (report) => state.reports.push(report) },
-    "@/app/api/ai/_lib/sharedAllowance": {
-      createSharedAllowanceMiddleware: (args) => { state.allowance.push(args); return { specificationVersion: "v4" }; },
-      gatewayCatalogModelSlug: (slug) => slug, modelPricing: async () => null, modelCostUsd: () => 0,
-      sharedAiAllowanceErrorMessage: () => null, teamAllowanceSnapshot: async () => null,
-    },
+    "@/app/api/ai/_lib/sharedAllowance": { createSharedAllowanceMiddleware: (args) => { state.allowance.push(args); return { specificationVersion: "v4" }; }, gatewayCatalogModelSlug: (slug) => slug, modelPricing: async () => null, modelCostUsd: () => 0, sharedAiAllowanceErrorMessage: () => null, teamAllowanceSnapshot: async () => null },
   };
   stubs["@/app/api/ai/_lib/aiFunding"] = loadModule("src/app/api/ai/_lib/aiFunding.ts", stubs, options);
   const provider = loadModule("src/app/api/ai/_lib/modelProvider.ts", stubs, options);
@@ -85,8 +72,7 @@ async function invoke(model, mode = "generate", params = PARAMS) {
 
 test("Gemini 4 Neon is a selectable model with its own class and direct id", () => {
   const option = catalog.getAiModelOptionById("gemini-4-neon");
-  assert.equal(option.model, "google/gemini-4-neon");
-  assert.equal(option.directModel, "gemini-4-neon");
+  assert.equal(option.model, "google/gemini-4-neon"); assert.equal(option.directModel, "gemini-4-neon");
   assert.equal(catalog.isAiModelOptionVisible(option, true), true);
   assert.deepEqual(catalog.aiModelDefinitions.filter((model) => model.modelClass === "gemini-neon").map((model) => model.key), ["gemini-4-neon"]);
 });
@@ -103,12 +89,16 @@ for (const envKey of ["GOOGLE_GENERATIVE_AI_API_KEY", "GEMINI_API_KEY"]) for (co
       assert.equal(call.authorization, `Bearer ${GOOGLE_KEY}`);
       assert.equal(call.body.reasoning_effort, "low");
     }
-    assert.deepEqual(h.gateway, []);
-    assert.deepEqual(new Set(h.usage.map((row) => row.provider)), new Set(["platform:google"]));
-    assert.equal(h.allowance.at(-1).isDirectAnthropic(), true);
-    assert.equal(h.anthropicSpend, 0);
+    assert.deepEqual(h.gateway, []); assert.deepEqual(new Set(h.usage.map((row) => row.provider)), new Set(["platform:google"]));
+    assert.equal(h.allowance.at(-1).isDirectAnthropic(), true); assert.equal(h.anthropicSpend, 0);
   });
 }
+
+test("disabled thinking translates to reasoning_effort none on direct Google", async (t) => {
+  const h = harness(t);
+  await invoke(h.gatewayModel("google/gemini-4-neon"), "generate", PARAMS);
+  assert.equal(h.google[0].body.reasoning_effort, "none");
+});
 
 test("tool history carries the signature Google requires on each step's first call", async (t) => {
   const h = harness(t);
@@ -123,43 +113,30 @@ test("tool history carries the signature Google requires on each step's first ca
 for (const mode of ["generate", "stream"]) {
   test(`depleted Google credit cools down only Google, ${mode}`, async (t) => {
     const h = harness(t, { googleError: DEPLETED, allowPaid: true });
-    assert.equal(await invoke(h.model(), mode), "ok:paid");
-    assert.equal(await invoke(h.model(), mode), "ok:paid");
-    assert.equal(h.google.length, 1);
-    assert.deepEqual([...h.redis.keys()].filter((key) => key.endsWith("exhausted-until")), [COOLDOWN_KEY]);
-    h.googleError = null;
-    t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 15 * 60 * 1000 + 1 });
+    assert.equal(await invoke(h.model(), mode), "ok:paid"); assert.equal(await invoke(h.model(), mode), "ok:paid");
+    assert.equal(h.google.length, 1); assert.deepEqual([...h.redis.keys()].filter((key) => key.endsWith("exhausted-until")), [COOLDOWN_KEY]);
+    h.googleError = null; t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 15 * 60 * 1000 + 1 });
     assert.equal(await invoke(h.model(), mode), "ok:google");
   });
-
   test(`paid gateway stays closed after a Google failure unless enabled, ${mode}`, async (t) => {
     const h = harness(t, { googleError: DEPLETED });
-    await assert.rejects(invoke(h.model(), mode));
-    await assert.rejects(invoke(h.model(), mode), /exhausted/);
-    assert.deepEqual(h.gateway, []);
-    assert.equal(await invoke(h.model("gemini-4-neon", { auto: true }), mode), "ok:token-pass");
-    await h.flush();
-    assert.ok(h.reports.some((report) => report.extra?.cause === "google_error"));
+    await assert.rejects(invoke(h.model(), mode)); await assert.rejects(invoke(h.model(), mode), /exhausted/);
+    assert.deepEqual(h.gateway, []); assert.equal(await invoke(h.model("gemini-4-neon", { auto: true }), mode), "ok:token-pass");
+    await h.flush(); assert.ok(h.reports.some((report) => report.extra?.cause === "google_error"));
   });
 }
 
 test("a rate limit does not start the credit cooldown", async (t) => {
   const h = harness(t, { googleError: RATE_LIMITED });
-  await assert.rejects(invoke(h.model()));
-  assert.equal(h.redis.has(COOLDOWN_KEY), false);
-  h.googleError = null;
-  assert.equal(await invoke(h.model()), "ok:google");
+  await assert.rejects(invoke(h.model())); assert.equal(h.redis.has(COOLDOWN_KEY), false);
+  h.googleError = null; assert.equal(await invoke(h.model()), "ok:google");
 });
 
 test("customer keys, image models and missing platform keys keep their own route", async (t) => {
   const h = harness(t, { allowPaid: true });
-  await invoke(h.model("gemini-4-neon", { credential: CUSTOMER_KEY }));
-  assert.equal(h.google[0].authorization, `Bearer ${CUSTOMER_KEY}`);
+  await invoke(h.model("gemini-4-neon", { credential: CUSTOMER_KEY })); assert.equal(h.google[0].authorization, `Bearer ${CUSTOMER_KEY}`);
   assert.equal(await invoke(h.model("gemini-4-neon", { credential: "vck_customer_fixture" })), "ok:paid");
   assert.equal(await invoke(h.gatewayModel("google/gemini-3-pro-image")), "ok:paid");
-  delete process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-  assert.equal(await invoke(h.model()), "ok:paid");
-  await h.flush();
-  assert.equal(h.google.length, 1);
-  assert.deepEqual(h.usage.map((row) => row.provider), ["byok:google", "gateway", "gateway", "gateway"]);
+  delete process.env.GOOGLE_GENERATIVE_AI_API_KEY; assert.equal(await invoke(h.model()), "ok:paid");
+  await h.flush(); assert.equal(h.google.length, 1); assert.deepEqual(h.usage.map((row) => row.provider), ["byok:google", "gateway", "gateway", "gateway"]);
 });
