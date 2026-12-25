@@ -99,11 +99,18 @@ export default { key: RISK_FLAG, shippedOn: "2026-10-20", description: "Fixture"
   for (const highRisk of ["money", "access", "data-deletion", "customer-email"]) {
     const risk = `{ risk: "new", reason: "Sensitive change.", highRisk: "${highRisk}" }`;
     assert.equal(parseFlagFile(source(risk), filename).definition.releaseRisk.highRisk, highRisk);
-    assert.throws(() => parseFlagFile(source(risk, ', kind: "bugfix"'), filename), /releaseRisk.highRisk may not default to Everyone/);
-    assert.equal(parseFlagFile(source(risk, ', kind: "bugfix", defaultMode: "OWNER_AND_QA"'), filename).definition.defaultMode, "OWNER_AND_QA");
-    assert.equal(parseFlagFile(source(risk, ', defaultMode: "OFF"'), filename).definition.defaultMode, "OFF");
-    assert.throws(() => parseFlagFile(source(risk, ', defaultMode: "EVERYONE"'), filename),
-      /releaseRisk.highRisk may not default to Everyone/);
+    if (["money", "customer-email"].includes(highRisk)) {
+      assert.throws(() => parseFlagFile(source(risk, ', kind: "bugfix"'), filename), /money or customer-email flag may not default to Everyone/);
+      assert.equal(parseFlagFile(source(risk, ', kind: "bugfix", defaultMode: "OWNER_AND_QA"'), filename).definition.defaultMode, "OWNER_AND_QA");
+      assert.equal(parseFlagFile(source(risk, ', defaultMode: "OFF"'), filename).definition.defaultMode, "OFF");
+      assert.throws(() => parseFlagFile(source(risk, ', defaultMode: "EVERYONE"'), filename),
+        /money or customer-email flag may not default to Everyone/);
+    } else {
+      assert.equal(parseFlagFile(source(risk, ', kind: "bugfix"'), filename).definition.kind, "bugfix");
+      assert.equal(parseFlagFile(source(risk, ', kind: "bugfix", defaultMode: "OWNER_AND_QA"'), filename).definition.defaultMode, "OWNER_AND_QA");
+      assert.equal(parseFlagFile(source(risk, ', defaultMode: "OFF"'), filename).definition.defaultMode, "OFF");
+      assert.equal(parseFlagFile(source(risk, ', defaultMode: "EVERYONE"'), filename).definition.defaultMode, "EVERYONE");
+    }
   }
   for (const highRisk of ['"banana"', '""', 'null', 'undefined', '42', 'category', '`access`']) {
     assert.throws(() => parseFlagFile(source(`{ risk: "new", reason: "Fixture", highRisk: ${highRisk} }`), filename),

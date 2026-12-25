@@ -2,7 +2,7 @@
 
 
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { NodeViewWrapper } from "@tiptap/react";
 import { Paperclip } from "lucide-react";
 import type { NodeViewProps } from "@tiptap/react";
@@ -125,6 +125,12 @@ export const ResizableMediaNodeView = ({
 
   const resizableImgRef = useRef<HTMLImageElement | HTMLVideoElement | null>(
     null,
+  );
+  const setMediaElement = useCallback(
+    (element: HTMLImageElement | HTMLVideoElement | null) => {
+      resizableImgRef.current = element;
+    },
+    [],
   );
 
   const calculateMediaActionActiveStates = () => {
@@ -387,7 +393,7 @@ export const ResizableMediaNodeView = ({
           <img
             src={normalizeImageSource(node.attrs.src)}
             onError={() => setImageFailed(true)}
-            ref={resizableImgRef as any}
+            ref={setMediaElement}
             className={`${imageRadiusClass} ${isLoading ? "opacity-50" : ""}`}
             alt={node.attrs.alt || node.attrs.src}
             style={{
@@ -403,7 +409,7 @@ export const ResizableMediaNodeView = ({
 
         {mediaType === "video" && (
           <video
-            ref={resizableImgRef as any}
+            ref={setMediaElement}
             className={`rounded-lg ${isLoading ? "opacity-50" : ""}`}
             controls
             style={{

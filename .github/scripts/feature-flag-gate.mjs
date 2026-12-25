@@ -15,8 +15,14 @@ const HIGH_RISK_TOKENS = new Set([
   "delete", "deleted", "deletion", "erase", "purge",
   "email", "emails", "mail", "mailer", "mailers", "smtp",
 ]);
+const OWNER_AND_QA_RISK_TOKENS = new Set([
+  "billing", "stripe", "subscription", "subscriptions", "checkout", "payment", "payments", "invoice", "invoices",
+  "email", "emails", "mail", "mailer", "mailers", "smtp",
+]);
 const HIGH_RISK_CONTENT =
   /\b(?:stripe|settleSeatBillingWrite|getProjectWhere|projectContentAccessWhere|hasProjectAccess|requireAuth|verifyMcpToken|permanentlyDelete|sendEmail|sendMail|nodemailer|resend)\b|\.delete(?:Many)?\s*\(/i;
+const OWNER_AND_QA_RISK_CONTENT =
+  /\b(?:stripe|settleSeatBillingWrite|sendEmail|sendMail|nodemailer|resend)\b/i;
 const FLAG_KEY_MODULES = new Set(["@/lib/flags", "@/lib/flags/keys"]);
 const UI_INCLUDE = [
   /^src\/components\//,
@@ -55,15 +61,28 @@ function isUiFile(path) {
       UI_INCLUDE.some((pattern) => pattern.test(path)));
 }
 
+function pathTokens(path) {
+  return path.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/);
+}
+
 function isHighRiskPath(path) {
-  const tokens = path.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/);
-  return tokens.some((token) => HIGH_RISK_TOKENS.has(token));
+  return pathTokens(path).some((token) => HIGH_RISK_TOKENS.has(token));
+}
+
+function isOwnerAndQaRiskPath(path) {
+  return pathTokens(path).some((token) => OWNER_AND_QA_RISK_TOKENS.has(token));
 }
 
 function hasHighRiskDiffContent(diffBase, headSha, path) {
   if (retiredKeyLinesOnly(diffBase, headSha, path)) return false;
   const diff = git(["diff", "--unified=0", "--no-renames", `${diffBase}...${headSha}`, "--", path]);
   return diff.split("\n").some((row) => /^[+-](?!\+\+ |-- )/.test(row) && HIGH_RISK_CONTENT.test(row));
+}
+
+function hasOwnerAndQaRiskDiffContent(diffBase, headSha, path) {
+  if (retiredKeyLinesOnly(diffBase, headSha, path)) return false;
+  const diff = git(["diff", "--unified=0", "--no-renames", `${diffBase}...${headSha}`, "--", path]);
+  return diff.split("\n").some((row) => /^[+-](?!\+\+ |-- )/.test(row) && OWNER_AND_QA_RISK_CONTENT.test(row));
 }
 
 function isServerFile(path) {
@@ -2097,27 +2116,40 @@ function validateFlagDefinitionChanges({ baseSha, headSha, diffBase = git(["merg
         throw new Error(`new or changed highRisk metadata for ${definition.key} needs releaseRisk.harmEvidence with a matching lasting harm and scenario`);
       }
     }
-    if (added.has(definition.key) && definition.releaseRisk?.highRisk === "money" && definition.defaultMode !== "OWNER_AND_QA") {
+    const highRisk = definition.releaseRisk?.highRisk;
+    if (added.has(definition.key) && highRisk === "money" && definition.defaultMode !== "OWNER_AND_QA") {
       throw new Error(`new money flag ${definition.key} must set defaultMode: "OWNER_AND_QA"; Valentin approves release`);
     }
-    if (baseFiles.has(path)) continue;
-    if (!["bugfix", "internal"].includes(definition.kind) && !definition.releaseRisk?.highRisk &&
-        definition.defaultMode !== "EVERYONE" &&
-        !(definition.defaultMode === "OWNER_ONLY" && definition.releaseRisk?.ownerRequest)) {
-      let gatesUi = false;
-      if (definition.defaultMode === "OWNER_AND_QA") {
-        const coveredUi = uiFiles.filter((uiPath) => {
-          try { git(["cat-file", "-e", `${headSha}:${uiPath}`]); return true; } catch { return false; }
-        });
-        gatesUi = coveredUi.length > 0 && runtimeFiles.some((runtimePath) => {
-          try { git(["cat-file", "-e", `${headSha}:${runtimePath}`]); } catch { return false; }
-          return referencesFlagAtRuntime(headSha, runtimePath, headRegistry, new Set([definition.key]),
-            addedLinesFor(diffBase, headSha, runtimePath), addedLinesFor(diffBase, headSha, runtimePath, true), diffBase) &&
-            runtimeGateCoveredUiFiles(headSha, runtimePath, coveredUi).size > 0;
-        });
-      }
-      if (!gatesUi) throw new Error(`new flag ${definition.key} must set defaultMode: "EVERYONE" (or "OWNER_AND_QA" when this flag controls an extant changed UI entry; or releaseRisk.highRisk for money, access, data-deletion or customer-email; or defaultMode: "OWNER_ONLY" with releaseRisk.ownerRequest containing Valentin's exact quote and ticketUrl)`);
+    if (added.has(definition.key) && highRisk === "customer-email" && definition.defaultMode !== "OWNER_AND_QA") {
+      throw new Error(`new customer-email flag ${definition.key} must set defaultMode: "OWNER_AND_QA"; Valentin approves release`);
     }
+    if (baseFiles.has(path)) continue;
+    const kind = definition.kind;
+    const mode = definition.defaultMode;
+    const risk = definition.releaseRisk?.risk;
+    const ownerRequested = Boolean(definition.releaseRisk?.ownerRequest);
+    if (kind === "internal") continue;
+    if (mode === "OWNER_AND_QA") {
+      const coveredUi = uiFiles.filter((uiPath) => {
+        try { git(["cat-file", "-e", `${headSha}:${uiPath}`]); return true; } catch { return false; }
+      });
+      const gatesUi = coveredUi.length > 0 && runtimeFiles.some((runtimePath) => {
+        try { git(["cat-file", "-e", `${headSha}:${runtimePath}`]); } catch { return false; }
+        return referencesFlagAtRuntime(headSha, runtimePath, headRegistry, new Set([definition.key]),
+          addedLinesFor(diffBase, headSha, runtimePath), addedLinesFor(diffBase, headSha, runtimePath, true), diffBase) &&
+          runtimeGateCoveredUiFiles(headSha, runtimePath, coveredUi).size > 0;
+      });
+      const allowedOwnerAndQa = highRisk === "money" || highRisk === "customer-email" || ownerRequested ||
+        (risk === "new" && (Boolean(highRisk) || gatesUi));
+      if (!allowedOwnerAndQa) {
+        throw new Error(`new flag ${definition.key} must set defaultMode: "EVERYONE"; Owner + QA is only for new money, customer-email or major new UI flags, or with releaseRisk.ownerRequest containing Valentin's exact quote and ticketUrl`);
+      }
+      continue;
+    }
+    if (mode === "EVERYONE") continue;
+    if (kind === "bugfix" && mode === undefined) continue;
+    if (mode === "OWNER_ONLY" && ownerRequested) continue;
+    throw new Error(`new flag ${definition.key} must set defaultMode: "EVERYONE" (or "OWNER_AND_QA" only for new money, customer-email or major new UI flags, or with releaseRisk.ownerRequest; or defaultMode: "OWNER_ONLY" with releaseRisk.ownerRequest containing Valentin's exact quote and ticketUrl)`);
   }
 }
 
@@ -2773,6 +2805,7 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
   const layoutHydrationFiles = changedFiles.filter(isLayoutHydrationFile);
   const runtimeFiles = runtimeFilesFrom(changedFiles);
   const highRiskFiles = runtimeFiles.filter((path) => isHighRiskPath(path) || hasHighRiskDiffContent(diffBase, headSha, path));
+  const ownerAndQaRiskFiles = runtimeFiles.filter((path) => isOwnerAndQaRiskPath(path) || hasOwnerAndQaRiskDiffContent(diffBase, headSha, path));
   if (touchesFlagDefinitions(changedFiles) || changedFiles.includes(FLAG_CEILING_PATH)) {
     try {
       validateFlagCeiling({ baseSha, headSha, changedFiles });
@@ -2933,7 +2966,7 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
         if (isServerFile(path)) hasServerGate = true;
         const covered = runtimeGateCoveredUiFiles(headSha, path, uiFiles);
         if (layoutHydrationFiles.some((hydrationPath) => covered.has(hydrationPath))) layoutGatedKeys.add(key);
-        if (highRiskFiles.includes(path) || highRiskFiles.some((hr) => covered.has(hr))) highRiskGatedKeys.add(key);
+        if (ownerAndQaRiskFiles.includes(path) || ownerAndQaRiskFiles.some((hr) => covered.has(hr))) highRiskGatedKeys.add(key);
         for (const uiPath of covered) { coveredUiFiles.add(uiPath); gatedFiles.add(uiPath); }
       }
     }
@@ -2971,9 +3004,9 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
         const defaultMode = headDefinitions.defaultModes.get(key);
         if (defaultMode !== "OWNER_AND_QA") {
           return failure(
-            `[${tag}] gates changed high-risk files (${highRiskFiles.slice(0, 5).join(", ")}) with feature flag ${key}, ` +
-            `which defaults to ${defaultMode ?? "an unknown mode"}. High-risk money, access, permanent deletion and ` +
-            'customer email changes must set defaultMode: "OWNER_AND_QA".',
+            `[${tag}] gates changed money or customer-email files (${ownerAndQaRiskFiles.slice(0, 5).join(", ")}) with feature flag ${key}, ` +
+            `which defaults to ${defaultMode ?? "an unknown mode"}. Money and customer-email ` +
+            'changes must set defaultMode: "OWNER_AND_QA".',
           );
         }
       }

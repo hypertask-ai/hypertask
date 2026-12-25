@@ -174,6 +174,7 @@ const TaskOptionsModal = (props: ITaskOptionsModal) => {
                 currentTask?.projectId!,
                 currentTask?.id!
               );
+            return;
           case "Delete":
             toggle();
             return toggleDelete && toggleDelete();

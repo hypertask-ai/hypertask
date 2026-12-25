@@ -213,6 +213,39 @@ test("high-risk gates must default to Owner and QA", async (t) => {
   assert.match(result.reason, /must set defaultMode: "OWNER_AND_QA"/);
 });
 
+test("routine access and data-deletion hardening ships to Everyone", async (t) => {
+  for (const [file, highRisk, harm, scenario, title] of [
+    ["src/lib/auth/session.ts", "access", "auth-bypass", "A caller could bypass authorization.", "HTPR-1 [BUGFIX] harden auth"],
+    ["src/lib/api/delete-account.ts", "data-deletion", "permanent-deletion", "An account is deleted permanently.", "HTPR-1 [BUGFIX] fix account deletion"],
+  ]) {
+    const { dir, git } = makeRepo(t);
+    perFlagLayout(dir);
+    writeFile(dir, file, 'export function execute() { return "old"; }\n');
+    const base = commit(git, "base");
+    writeFile(dir, "src/lib/flags/definitions/htpr-1-guard.ts", `export const GUARD_FLAG = "htpr-1-guard";\nexport default { key: GUARD_FLAG, kind: "bugfix", defaultMode: "EVERYONE", shippedOn: "${RELEASE_RISK_REQUIRED_FROM}", description: "Hardening", releaseRisk: { risk: "small", reason: "Hardens an existing path.", highRisk: "${highRisk}", harmEvidence: { harm: "${harm}", scenario: "${scenario}" } } } as const;\n`);
+    writeFile(dir, file, 'import { isFeatureEnabled } from "@/lib/flags";\nimport { GUARD_FLAG } from "@/lib/flags/keys";\nexport function execute() { return isFeatureEnabled(GUARD_FLAG) ? "new" : "old"; }\n');
+    const result = await evaluate(title, base, commit(git, "hardening"), dir);
+    assert.equal(result.pass, true, `${file}: ${result.reason}`);
+  }
+});
+
+test("money and customer-email flags cannot default to Everyone", async (t) => {
+  for (const [file, highRisk, harm, scenario, risk] of [
+    ["src/app/api/billing/route.ts", "money", "charge", "A customer could be charged.", "small"],
+    ["src/components/email/Receipt.tsx", "customer-email", "customer-email", "Customers receive an unsolicited email.", "new"],
+  ]) {
+    const { dir, git } = makeRepo(t);
+    perFlagLayout(dir);
+    writeFile(dir, file, 'export function execute() { return "old"; }\n');
+    const base = commit(git, "base");
+    writeFile(dir, "src/lib/flags/definitions/htpr-1-guard.ts", `export const GUARD_FLAG = "htpr-1-guard";\nexport default { key: GUARD_FLAG, kind: "feature", defaultMode: "EVERYONE", shippedOn: "${RELEASE_RISK_REQUIRED_FROM}", description: "Guarded", releaseRisk: { risk: "${risk}", reason: "Changes a high-risk path.", highRisk: "${highRisk}", harmEvidence: { harm: "${harm}", scenario: "${scenario}" } } } as const;\n`);
+    writeFile(dir, file, 'import { isFeatureEnabled } from "@/lib/flags";\nimport { GUARD_FLAG } from "@/lib/flags/keys";\nexport function execute() { return isFeatureEnabled(GUARD_FLAG) ? "new" : "old"; }\n');
+    const result = await evaluate("HTPR-1 [FEATURE] high-risk change", base, commit(git, "everyone high risk"), dir);
+    assert.equal(result.pass, false, `${file}: ${result.reason}`);
+    assert.match(result.reason, /money or customer-email flag may not default to Everyone/);
+  }
+});
+
 test("server-only changes require a changed ticket-specific server gate", async (t) => {
   for (const file of [
     "src/lib/mcp/operations/tasks/purge-waiting-on.ts",
@@ -595,7 +628,7 @@ test("a gated OWNER_AND_QA flag lets a SPEED first-screen change pass", async (t
   perFlagLayout(dir);
   writeFile(dir, "src/lib/firstScreen/boardDisplay.ts", "export const columns = () => [];\n");
   const base = commit(git, "base");
-  writeFile(dir, "src/lib/flags/definitions/htpr-9970-first-screen.ts", `export const HTPR_9970_FIRST_SCREEN = "htpr-9970-first-screen";\nexport default { key: HTPR_9970_FIRST_SCREEN, defaultMode: "OWNER_AND_QA", shippedOn: "${RELEASE_RISK_REQUIRED_FROM}", description: "First screen snapshot", releaseRisk: { risk: "small", reason: "Changes the hydrated board layout." } } as const;\n`);
+  writeFile(dir, "src/lib/flags/definitions/htpr-9970-first-screen.ts", `export const HTPR_9970_FIRST_SCREEN = "htpr-9970-first-screen";\nexport default { key: HTPR_9970_FIRST_SCREEN, defaultMode: "OWNER_AND_QA", shippedOn: "${RELEASE_RISK_REQUIRED_FROM}", description: "First screen snapshot", releaseRisk: { risk: "new", reason: "Changes the hydrated board layout." } } as const;\n`);
   writeFile(dir, "src/lib/firstScreen/boardDisplay.ts", 'import { isFeatureEnabled } from "@/lib/flags";\nimport { HTPR_9970_FIRST_SCREEN } from "@/lib/flags/keys";\nexport async function columns(userId) { return await isFeatureEnabled(HTPR_9970_FIRST_SCREEN, userId) ? ["saved"] : []; }\n');
   const head = commit(git, "gate first screen snapshot");
   const result = await evaluate("HTPR-9970 [SPEED] hydrate saved sidebar", base, head, dir);
@@ -2513,17 +2546,22 @@ test("added-file default policy preserves existing flags and requires explicit E
     [`defaultMode: "OWNER_ONLY", ${requested.replace('"Keep this Owner only for now."', '""')}`, false, /ownerRequest\.quote must be a non-blank string literal/],
     [`defaultMode: "OWNER_ONLY", ${requested.replace('"Keep this Owner only for now."', '"   "')}`, false, /ownerRequest\.quote must be a non-blank string literal/],
     [`defaultMode: "OWNER_ONLY", ${requested.replace("app.hypertask.ai", "hypertask.ai")}`, false, /ownerRequest\.ticketUrl must be a string literal like https:\/\/app\.hypertask\.ai\/detail\/project-15\/123/],
-    [`defaultMode: "OWNER_AND_QA", ${requested}`, false, /must set defaultMode: "EVERYONE"/],
+    [`defaultMode: "OWNER_AND_QA", ${requested}`, true],
     [`defaultMode: "OFF", ${requested}`, false, /must set defaultMode: "EVERYONE"/],
     [requested, false, /must set defaultMode: "EVERYONE"/],
     [`defaultMode: "EVERYONE", ${requested}`, true],
     [`defaultMode: "OWNER_AND_QA", releaseRisk: { risk: "new", reason: "Fixture", highRisk: "access", harmEvidence: { harm: "auth-bypass", scenario: "A caller could bypass authorization." }, ${ownerRequest} }`, true],
-    [`defaultMode: "EVERYONE", releaseRisk: { risk: "new", reason: "Fixture", highRisk: "access", harmEvidence: { harm: "auth-bypass", scenario: "A caller could bypass authorization." }, ${ownerRequest} }`, false, /releaseRisk\.highRisk may not default to Everyone/],
+    [`defaultMode: "EVERYONE", releaseRisk: { risk: "new", reason: "Fixture", highRisk: "access", harmEvidence: { harm: "auth-bypass", scenario: "A caller could bypass authorization." }, ${ownerRequest} }`, true],
     [`kind: "bugfix", ${risk}`, true],
+    [`kind: "bugfix", defaultMode: "EVERYONE", ${risk}`, true],
     [`kind: "feature", defaultMode: "OWNER_AND_QA", ${sensitive}`, true],
-    [`kind: "feature", defaultMode: "EVERYONE", ${sensitive}`, false],
-    [`kind: "bugfix", ${sensitive}`, false],
+    [`kind: "feature", defaultMode: "EVERYONE", ${sensitive}`, true],
+    [`kind: "bugfix", ${sensitive}`, true],
     [`kind: "bugfix", defaultMode: "OWNER_AND_QA", ${sensitive}`, true],
+    [`defaultMode: "OWNER_AND_QA", releaseRisk: { risk: "small", reason: "Fixture" }`, false, /must set defaultMode: "EVERYONE"/],
+    [`defaultMode: "OWNER_AND_QA", releaseRisk: { risk: "none", reason: "Fixture" }`, false, /must set defaultMode: "EVERYONE"/],
+    [`kind: "bugfix", defaultMode: "OWNER_AND_QA", releaseRisk: { risk: "small", reason: "Fixture" }`, false, /must set defaultMode: "EVERYONE"/],
+    [`defaultMode: "OWNER_AND_QA", releaseRisk: { risk: "small", reason: "Fixture", ${ownerRequest} }`, true],
     [`kind: "internal", ${risk}`, true],
     [`kind: "internal", defaultMode: "EVERYONE", ${risk}`, false],
   ]) {
@@ -2554,7 +2592,7 @@ test("new UI flags accept Owner and QA without bypassing registry or runtime che
     ["feature", 'defaultMode: "OFF",', '', true, true, false, /must set defaultMode: "EVERYONE"/],
     ["feature", 'defaultMode: "UNKNOWN",', '', true, true, false, /defaultMode/],
     ["feature", 'defaultMode: "OWNER_AND_QA",', '', false, true, false, /must set defaultMode: "EVERYONE"/],
-    ["feature", 'defaultMode: "EVERYONE",', ', highRisk: "access"', true, true, false, /releaseRisk\.highRisk may not default to Everyone/],
+    ["feature", 'defaultMode: "EVERYONE",', ', highRisk: "access", harmEvidence: { harm: "auth-bypass", scenario: "A caller could bypass authorization." }', true, true, true],
     ["feature", 'defaultMode: "OWNER_AND_QA",', '', false, false, false, /must set defaultMode: "EVERYONE"/],
   ]) {
     const { dir, git } = makeRepo(t);
