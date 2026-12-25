@@ -97,6 +97,9 @@ Nothing to clean up for a look-only check. Hard-delete any task you created.
 
 ### Settings button accessible name
 
+With `htpr-10616-sidebar-account-avatar` on, the rail shows the account avatar
+instead of this gear; see `sidebar-account-avatar` in [login.md](login.md).
+
 With `htpr-8146-settings-name` on, the desktop rail gear is named Settings
 without hovering. From My Tasks, Inbox and a board, locate
 `[data-testid="app-shell-settings"]`, inspect its accessible name, click it,
