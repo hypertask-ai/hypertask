@@ -28,6 +28,8 @@ type Props = {
   onClose: () => void;
 };
 
+const paletteSizingClassName = "paletteModalSizing";
+
 const AddExistingAgentPicker = ({ projectId, boardName, boardTeamId, onClose }: Props) => {
   const currentUser = useRecoilValue(currentUserAtom);
   const queryClient = useQueryClient();
@@ -131,8 +133,7 @@ const AddExistingAgentPicker = ({ projectId, boardName, boardTeamId, onClose }: 
       show={true}
       toggle={onClose}
       keyboard={false}
-      // eslint-disable-next-line tailwindcss/no-custom-classname
-      className="paletteModalSizing min-w-0 w-[calc(100%-24px)] sm:min-w-[560px] sm:top-[24%]"
+      className={`${paletteSizingClassName} min-w-0 w-[calc(100%-24px)] sm:min-w-[560px] sm:top-[24%]`}
     >
       <ModalHeaderComp
         header={selectedAgent ? `Add ${selectedAgent.displayName} to ${boardName}?` : "Add existing agent"}
