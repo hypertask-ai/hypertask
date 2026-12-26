@@ -1,6 +1,7 @@
 const { loadModule } = require("./helpers/loadModule.cjs");
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { assertProblemBody } = require('./helpers/problem-document.cjs')
 const { format } = require('node:util')
 const { NextRequest } = require('next/server')
 const stubs = {}
@@ -56,7 +57,7 @@ test('extra keys including free text, ids and ticket content return 400 without 
   for (const extra of [{ note: 'private content' }, { userId: 6 }, { ticketId: 123 }, { arguments: {} }]) {
     const response = await cli.POST(request({ ...report, ...extra }))
     assert.equal(response.status, 400)
-    assert.deepEqual(await response.json(), { error: 'Invalid CLI error report' })
+    assertProblemBody(await response.json(), { error: 'Invalid CLI error report' }, 'bad_request')
   }
   assert.equal(log.mock.callCount(), 0)
   assert.deepEqual(calls, [])
@@ -152,6 +153,6 @@ test('quota storage failure returns safe 503 without logging submitted data or c
   redisFails = true
   const response = await cli.POST(request())
   assert.equal(response.status, 503)
-  assert.deepEqual(await response.json(), { error: 'Unable to report CLI error' })
+  assertProblemBody(await response.json(), { error: 'Unable to report CLI error' }, 'service_unavailable')
   assert.equal(log.mock.callCount(), 0)
 })

@@ -42,10 +42,65 @@ test('field errors leave the route wrapper as problem documents with the real st
   })
 })
 
-test('the route wrapper returns other replies untouched', async () => {
-  for (const reply of [NextResponse.json({ error: 'plain' }, { status: 400 }), NextResponse.json({ ok: true })]) {
-    assert.equal(await wrapper.wrapMcpRoute(async () => reply)(new NextRequest(url)), reply)
+const reply = (body, status, headers) => wrapper.wrapMcpRoute(async () => NextResponse.json(body, { status, headers }))(new NextRequest(url))
+
+test('plain error replies become problem documents that keep every original key', async () => {
+  for (const [body, status, title, code, detail] of [
+    [{ error: 'Project not found' }, 404, 'Not Found', 'not_found', 'Project not found'],
+    [{ success: false, error: 'Invalid project_id' }, 400, 'Bad Request', 'bad_request', 'Invalid project_id'],
+    [{ success: false, error: 'No access', hint: 'Ask the owner', details: { board: 1 } }, 403, 'Forbidden', 'forbidden', 'No access'],
+    [{ error: 'Unauthorized', message: 'Sign in again', reason: 'token_expired' }, 401, 'Unauthorized', 'unauthorized', 'Sign in again'],
+    [{ error: 'Taken', code: 'lease_conflict' }, 409, 'Conflict', 'lease_conflict', 'Taken'],
+    [{ error: { issues: [] } }, 422, 'Unprocessable Entity', 'unprocessable_entity', 'Unprocessable Entity'],
+    [{ error: 'Broken' }, 500, 'Internal Server Error', 'internal_error', 'Broken'],
+    [{ error: 'Renamed', title: 'Kept title', instance: '/kept' }, 400, 'Kept title', 'bad_request', 'Renamed'],
+  ]) {
+    const response = await reply(body, status)
+    assert.equal(response.status, status)
+    assert.equal(response.headers.get('Content-Type'), 'application/problem+json')
+    assert.deepEqual(await response.json(), {
+      type: 'about:blank', title, status, detail, instance: '/api/mcp/tasks/update', success: false, code, ...body,
+    })
   }
+})
+
+test('upgraded replies keep their headers', async () => {
+  const kept = { 'Retry-After': '31', 'X-Request-Id': 'req-1', 'Server-Timing': 'db;dur=1', 'Access-Control-Allow-Origin': '*' }
+  const response = await reply({ message: 'Slow down' }, 429, { ...kept, 'Content-Length': '23' })
+  for (const [name, value] of Object.entries(kept)) assert.equal(response.headers.get(name), value)
+  assert.equal(response.headers.get('Content-Length'), null)
+  assert.equal((await response.json()).code, 'rate_limited')
+})
+
+test('success, redirect, non-JSON, empty and non-object replies stay untouched', async t => {
+  t.mock.method(console, 'warn', () => {})
+  const json = { 'Content-Type': 'application/json' }
+  for (const original of [
+    NextResponse.json({ ok: true }),
+    NextResponse.json({ error: 'partial' }, { status: 207 }),
+    Response.redirect('https://app.hypertask.ai/login'),
+    new Response('nope', { status: 500, headers: { 'Content-Type': 'text/plain' } }),
+    new Response(null, { status: 404, headers: json }),
+    NextResponse.json(['bad'], { status: 400 }),
+  ]) {
+    const type = original.headers.get('Content-Type')
+    assert.equal(await wrapper.wrapMcpRoute(async () => original)(new NextRequest(url)), original)
+    assert.equal(original.headers.get('Content-Type'), type)
+  }
+})
+
+test('unknown API routes answer a 404 problem document', async () => {
+  const route = loadModule('src/app/api/mcp/[...notFound]/route.ts', {
+    '@/lib/mcp/routeWrapper': wrapper,
+    '@/lib/mcp/auth': { checkMcpRateLimit: async () => null, validateMcpAuth: async () => ({ user: { id: 6 } }) },
+  })
+  const response = await route.GET(new NextRequest('https://app.hypertask.ai/api/mcp/nope'))
+  assert.equal(response.status, 404)
+  assert.equal(response.headers.get('Content-Type'), 'application/problem+json')
+  assert.deepEqual(await response.json(), {
+    type: 'about:blank', title: 'Not Found', status: 404, detail: 'No API route matches this path and method.', instance: '/api/mcp/nope',
+    success: false, error: 'Not found', code: 'not_found',
+  })
 })
 
 test('unexpected errors hide the raw message and share one correlation ID with the log', async t => {
