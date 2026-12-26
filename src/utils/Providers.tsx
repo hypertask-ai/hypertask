@@ -3,6 +3,7 @@ import { ReactNode, useContext, useEffect, useMemo, useRef, useState } from "rea
 import { FirstScreenSurfaceProvider } from "@/lib/firstScreen/SurfaceContext";
 import { getBoardDocument, type BoardDocument } from "@/lib/firstScreen/boardDocument";
 import { adoptBoardDocument, excludeBoardDocumentRestore } from "@/lib/firstScreen/boardAdoption";
+import { HTPR_10737_INBOX_LIST_FIRST_FLAG } from "@/lib/flags/definitions/htpr-10737-inbox-list-first";
 import { getInboxDocument, type InboxDocument } from "@/lib/firstScreen/inboxDocument";
 import { adoptInboxDocument, excludeInboxDocumentRestore } from "@/lib/firstScreen/inboxAdoption";
 import { getTicketShellSeed, type TicketShellSeed } from "@/lib/firstScreen/ticketShell";
@@ -103,7 +104,7 @@ const savedInboxPreferenceInitialValues = (snapshot: InboxDocument, display: Sav
   [showQuickTipsAtom, snapshot.data.isInboxZero ? false : display.quickTips],
   [keepAiChatClosedAtom, display.board.keepChatClosed ?? false], [openAiChatByDefaultAtom, display.board.openChat],
   [aiChatAutoOpenSuppressedAtom, display.board.chatSuppressed], [aiChatPinnedAtom, display.board.chatPinned],
-  ...savedChatColumnInitialValues(display)];
+  ...(snapshot.flags.values[HTPR_10737_INBOX_LIST_FIRST_FLAG] ? savedChatColumnInitialValues(display) : [])];
 
 const boardInitialValues = (snapshot: BoardDocument | null, seedable: DisplaySeeder = legacyDisplaySeeder): StateInitialValues | undefined => {
   if (!snapshot) return undefined;
