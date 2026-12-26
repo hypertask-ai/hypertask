@@ -72,7 +72,7 @@ async function requireFlag(db: Database, userId: number) {
 
 async function liveAgent(db: Database, ctx: McpAuthContext, write: boolean) {
   if (!ctx.agentId || ctx.management) throw new BoardAccessError(403, "agent_bearer_required");
-  const agent = await db.agent.findUnique({ where: { id: ctx.agentId }, include: { members: { select: { project: { select: { teamId: true } } } } } });
+  const agent = await db.agent.findUnique({ relationLoadStrategy: "join", where: { id: ctx.agentId }, include: { members: { select: { project: { select: { teamId: true } } } } } });
   if (!agent || agent.userId !== ctx.user.id || agent.revokedAt ||
       ctx.agentTokenGeneration !== agent.mcpTokenJti || ctx.agentRuntimeGeneration !== agent.runtimeGeneration ||
       (ctx.teamScope?.teamId ?? null) !== agent.credentialTeamId || (ctx.teamScope?.accessBinding ?? null) !== agent.credentialTeamAccessBinding) {
@@ -88,7 +88,7 @@ async function liveAgent(db: Database, ctx: McpAuthContext, write: boolean) {
 }
 
 async function currentState(db: Database, row: AgentBoardAccessRequest) {
-  const agent = row.agentId ? await db.agent.findUnique({ where: { id: row.agentId }, include: { members: { select: { project: { select: { teamId: true } } } } } }) : null;
+  const agent = row.agentId ? await db.agent.findUnique({ relationLoadStrategy: "join", where: { id: row.agentId }, include: { members: { select: { project: { select: { teamId: true } } } } } }) : null;
   if (!agent || agent.userId !== row.ownerUserIdAtRequest || agent.revokedAt || agent.runtimeGeneration !== row.runtimeGeneration ||
       agent.mcpTokenJti !== row.tokenGeneration || agent.credentialTeamId !== row.credentialTeamId || agent.credentialTeamAccessBinding !== row.credentialTeamAccessBinding) {
     return { invalid: "agent_changed" as const };
@@ -97,9 +97,12 @@ async function currentState(db: Database, row: AgentBoardAccessRequest) {
   if (scope && (await getManagementKeyTeam(row.ownerUserIdAtRequest, scope.teamId, db))?.accessBinding !== scope.accessBinding) return { invalid: "credential_changed" as const };
   const board = row.projectId ? await getAccessibleAgentBoard(row.projectId, row.ownerUserIdAtRequest, null, scope, db) : null;
   if (!board?.teamId || board.teamId !== row.targetTeamIdAtRequest || (scope && scope.teamId !== board.teamId)) return { invalid: "board_unavailable" as const };
-  const disabled = row.status === "pending" && await db.logs.findFirst({ where: { log: "agent_board_access_requests_disabled", createdAt: { gte: row.createdAt } }, select: { id: true } });
+  const disabledPromise = row.status === "pending"
+    ? db.logs.findFirst({ where: { log: "agent_board_access_requests_disabled", createdAt: { gte: row.createdAt } }, select: { id: true } })
+    : Promise.resolve(null);
+  const memberPromise = db.member.findFirst({ where: { projectId: board.id, agentId: agent.id }, select: { id: true } });
+  const [disabled, member] = await Promise.all([disabledPromise, memberPromise]);
   if (disabled) return { invalid: "feature_disabled" as const };
-  const member = await db.member.findFirst({ where: { projectId: board.id, agentId: agent.id }, select: { id: true } });
   const homeTeamId = agent.crossTeamHomeTeamId ?? agent.boardHomeTeamId;
   const canApprove = (homeTeamId == null || homeTeamId === board.teamId) &&
     canAttachAgentToTeam(agent.members.map(({ project }) => project.teamId), board.teamId);
@@ -142,12 +145,13 @@ export async function createBoardAccessRequest(ctx: McpAuthContext, input: { pro
     const agent = await liveAgent(db, ctx, true);
     const board = await getAccessibleAgentBoard(input.project_id, ctx.user.id, null, ctx.teamScope, db);
     if (!board?.teamId || (ctx.teamScope && ctx.teamScope.teamId !== board.teamId)) throw new BoardAccessError(404, "unavailable");
-    const member = await db.member.findFirst({ where: { projectId: board.id, agentId: agent.id }, select: { id: true } });
+    const memberPromise = db.member.findFirst({ where: { projectId: board.id, agentId: agent.id }, select: { id: true } });
+    const pendingPromise = db.agentBoardAccessRequest.findFirst({ where: { agentId: agent.id, projectId: board.id, status: "pending" } });
+    const [member, pending] = await Promise.all([memberPromise, pendingPromise]);
     if (member) {
       await boardAccessAudit(db, actor, "create", "allowed", "already_member", undefined, board.id);
       return { created: false, already_member: true };
     }
-    const pending = await db.agentBoardAccessRequest.findFirst({ where: { agentId: agent.id, projectId: board.id, status: "pending" } });
     if (pending) {
       const current = await refresh(db, pending, actor, now);
       if (current.row.status === "pending") {
