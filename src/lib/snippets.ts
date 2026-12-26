@@ -24,7 +24,9 @@ export const putSnippetDraftHandoff = (
       SNIPPET_DRAFT_HANDOFF_KEY,
       JSON.stringify({ userId, html })
     );
-  } catch {}
+  } catch (error) {
+    console.warn("[snippets] Could not store the snippet draft", error instanceof Error ? error.name : "unknown");
+  }
 };
 
 export const takeSnippetDraftHandoff = (userId: number | undefined) => {
