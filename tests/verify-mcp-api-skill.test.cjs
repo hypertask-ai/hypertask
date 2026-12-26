@@ -6,6 +6,7 @@ const path = require("node:path");
 const { promisify } = require("node:util");
 const { execFile } = require("node:child_process");
 const { mkdtempSync, readFileSync, readdirSync, statSync } = require("node:fs");
+const yaml = require("js-yaml");
 
 const dir = path.resolve(__dirname, "../.claude/skills/verify-mcp-api");
 const bin = path.join(dir, "bin/ht-verify-api");
@@ -32,7 +33,7 @@ test("the search battery holds 30 distinct phrases with expected tools and actio
 });
 
 const LEAN = ["hypertask_code_search", "hypertask_code_execute"];
-const HEALTHY = { discover: true, search: "ranked", codeMode: true, repeatPage: false };
+const HEALTHY = { discover: true, search: "ranked", codeMode: true, repeatPage: false, limitHeader: "x-ratelimit-limit" };
 
 function taskPage(cursor, repeatPage) {
   const start = cursor && !repeatPage ? 5 : 0;
@@ -59,10 +60,10 @@ function fixture(behavior) {
     if (url.pathname === "/.well-known/oauth-protected-resource") return json(res, 200, { resource: "http://fixture/mcp", authorization_servers: ["https://app.hypertask.ai"] });
     if (req.headers.authorization !== `Bearer ${TOKEN}`) return json(res, 401, { jsonrpc: "2.0", error: { code: -32001, message: "Authentication required." }, id: null }, { "www-authenticate": 'Bearer realm="hypertask-mcp", error="invalid_token", resource_metadata="http://fixture/.well-known/oauth-protected-resource"' });
     if (url.searchParams.get("sort_order") === "invalid") return json(res, 400, { success: false, error: "sort_order must be asc or desc" });
-    const timing = { "server-timing": `auth_db;dur=1.5, total;dur=4.2;desc="${TOKEN}"`, "x-ratelimit-limit": "120" };
+    const timing = { "server-timing": `auth_db;dur=1.5, total;dur=4.2;desc="${TOKEN}"`, "retry-after": "1", ...(behavior.limitHeader ? { [behavior.limitHeader]: "120" } : {}) };
     if (url.pathname === "/api/mcp/projects") return json(res, 200, { success: true, projects: [{ id: 1, name: TOKEN }] }, timing);
     if (url.pathname === "/api/mcp/tasks") return json(res, 200, { success: true, ...taskPage(url.searchParams.get("cursor"), behavior.repeatPage) }, timing);
-    if (url.pathname === "/api/mcp/tasks/mine") return json(res, 200, { success: true, total: 0, overdue_total: 0, board_count: 0, returned: 0, truncated: false, boards: [] });
+    if (url.pathname === "/api/mcp/tasks/mine") return json(res, 200, { success: true, total: 0, overdue_total: 0, board_count: 0, returned: 0, truncated: false, boards: [] }, timing);
     let raw = "";
     for await (const chunk of req) raw += chunk;
     const { id, method, params } = JSON.parse(raw);
@@ -97,7 +98,7 @@ test("ht-verify-api proves every area against a loopback fixture without leaking
     assert.ok(!readFileSync(result.evidence, "utf8").includes(TOKEN), result.evidence);
     if (args[1] === "code-mode") assert.ok(result.data.checks.some((check) => check.executed === true), stdout);
     if (args[1] === "rest-tasks-boards") assert.ok(result.data.checks.some((check) => check.exercised && check.page2 === 2), stdout);
-    if (args[1] === "rate-limit-headers") assert.deepEqual(result.data.checks[0].rateLimitHeaders[0], { "x-ratelimit-limit": "120" });
+    if (args[1] === "rate-limit-headers") assert.deepEqual(result.data.checks[0].rateLimitHeaders[0], { "retry-after": "1", "x-ratelimit-limit": "120" });
   }
   assert.deepEqual(readdirSync(out).sort(), ["doctor", ...AREAS].map((name) => `${name}.json`).sort());
   const refused = await cli(["drive", "rest-tasks-boards"], "wrong-token");
@@ -120,3 +121,30 @@ for (const [area, overrides, expected] of [
     assert.deepEqual(JSON.parse(stdout).data.checks.filter((check) => !check.ok).map((check) => check.name), [expected]);
   });
 }
+
+test("rate-limit-headers fails every route once the limit header is stripped", async (t) => {
+  const { cli } = await startFixture(t, { limitHeader: null });
+  const { stdout, code } = await cli(["drive", "rate-limit-headers"]);
+  const result = JSON.parse(stdout);
+  assert.equal(code, 1);
+  assert.equal(result.ok, false);
+  assert.deepEqual(result.data.checks.map(({ ok, statuses, missingLimit }) => ({ ok, statuses, missingLimit })), Array(3).fill({ ok: false, statuses: [200, 200, 200], missingLimit: 3 }));
+});
+
+test("rate-limit-headers accepts the standard RateLimit-Limit name", async (t) => {
+  const { cli } = await startFixture(t, { limitHeader: "RateLimit-Limit" });
+  assert.equal((await cli(["drive", "rate-limit-headers"])).code, 0);
+});
+
+test("the nightly workflow drives every read-only area against production and cannot hide a failure", () => {
+  const source = readFileSync(path.resolve(__dirname, "../.github/workflows/mcp-api-live-verify.yml"), "utf8");
+  const workflow = yaml.load(source);
+  const { drive } = workflow.jobs;
+  assert.equal(workflow.on.schedule.length, 1);
+  assert.ok(Object.hasOwn(workflow.on, "workflow_dispatch"));
+  assert.deepEqual(workflow.permissions, { contents: "read" });
+  assert.deepEqual(drive.strategy.matrix.area, AREAS);
+  assert.equal(drive.strategy["fail-fast"], false);
+  assert.match(drive.steps.find((step) => step.env?.HYPERTASKS_JWT_TOKEN).run, /ht-verify-api drive "\$AREA" --base-url https:\/\/app\.hypertask\.ai --out "[^"]+"\s*$/);
+  assert.doesNotMatch(source, /continue-on-error|\|\| true/);
+});
