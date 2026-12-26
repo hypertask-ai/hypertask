@@ -155,34 +155,38 @@ async function fixture(t, { enabled = true, stable = false, legacyStatic = false
     async frame() { await React.act(async () => { const pending = [...frames.values()]; frames.clear(); pending.forEach(run => run(0)); }); },
     async resolve() { await React.act(async () => { resolveModule({ default: Editor }); await editorModule; }); },
     async prime() { const pending = controlledSlot.preloadDescriptionEditor(); await this.resolve(); await pending; },
+    async press() { await React.act(async () => container.querySelector("#description-input").dispatchEvent(new window.MouseEvent("pointerdown", { bubbles: true }))); },
     suspendChild() { suspendEditor = true; },
     async releaseChild() { await React.act(async () => { suspendEditor = false; releaseChild(); await childModule; }); },
   };
 }
 
-async function settled(t, options) {
+async function settled(t, { press = false, ...options }) {
   const f = await fixture(t, options);
   await f.render();
   await f.frame();
   await f.frame();
+  if (press) await f.press();
   await f.resolve();
   const html = f.container.innerHTML;
   await f.unmount();
   return html;
 }
 
-test("cached flag on paints title and saved description before the editor resolves, then matches flag off", async t => {
-  const expected = await settled(t, { enabled: false });
+test("cached title and saved description paint first and the editor loads only on a press", async t => {
+  const expected = await settled(t, { enabled: false, press: true });
   const f = await fixture(t);
   await f.render();
   assert.equal(f.container.querySelector("#title-input")?.textContent, "Cached title");
   assert.match(f.container.querySelector("#description-input")?.textContent ?? "", /Cached description/);
   assert.equal(f.mounts(), 0);
-  assert.equal(f.imports(), 0, "editor initialization waits for a paint opportunity");
+  assert.equal(f.imports(), 0, "the first commit does not load the editor");
   await f.frame();
-  assert.equal(f.mounts(), 0);
   await f.frame();
+  assert.equal(f.imports(), 0, "paint alone does not load the editor");
+  await f.press();
   assert.equal(f.imports(), 1);
+  assert.equal(f.mounts(), 0);
   assert.match(f.container.textContent, /Cached title.*Cached description/);
   await f.resolve();
   assert.equal(f.mounts(), 1);
@@ -200,15 +204,14 @@ test("already-static cached stable layout stays unchanged without loading an edi
   assert.equal(f.container.innerHTML, expected);
 });
 
-test("a cold editor waits for paint and a suspending descendant cannot blank the ticket", async t => {
-  const expected = await settled(t, { enabled: false, legacyStatic: true });
+test("a cold editor waits for a press and a suspending descendant cannot blank the ticket", async t => {
+  const expected = await settled(t, { enabled: false, legacyStatic: true, press: true });
   const f = await fixture(t, { legacyStatic: true });
   await f.render();
   assert.equal(f.mounts(), 0, "cold module must not construct an editor in the first commit");
   assert.match(f.container.textContent, /Cached title.*Cached description/);
   f.suspendChild();
-  await f.frame();
-  await f.frame();
+  await f.press();
   await f.resolve();
   assert.match(f.container.textContent, /Cached title.*Cached description/);
   assert.doesNotMatch(f.container.textContent, /Board fallback/);
@@ -232,7 +235,7 @@ test("unsupported rich content and editing keep the editor-first path", async t 
 });
 
 test("unmount cancels the deferred editor mount", async t => {
-  const f = await fixture(t);
+  const f = await fixture(t, { content: highlightedContent });
   await f.render();
   assert.equal(f.frames(), 1);
   await f.unmount();
@@ -434,7 +437,7 @@ test("highlighted bare list items use the existing editor path instead of insert
 
 test("warm modules never swap out focused links, activated links or selected description text", async t => {
   for (const legacyStatic of [false, true]) {
-    const f = await fixture(t, { legacyStatic, content: '<p>One <a href="https://example.com/">two</a> three</p>' });
+    const f = await fixture(t, { legacyStatic, content: '<p>One <a href="https://example.com/">two</a> <mark>three</mark></p>' });
     await f.prime();
     await f.render();
     const description = f.container.querySelector("#description-input");
@@ -468,14 +471,29 @@ test("warm modules never swap out focused links, activated links or selected des
   }
 });
 
-test("empty saved descriptions keep the existing editor path and real phone and desktop editing hints", async t => {
+test("a warm editor still waits for a press on a plain description", async t => {
+  const f = await fixture(t);
+  await f.prime();
+  await f.render();
+  await f.frame();
+  await f.frame();
+  assert.equal(f.mounts(), 0);
+  assert.match(f.container.querySelector("#description-input").textContent, /Cached description/);
+  await f.press();
+  assert.equal(f.mounts(), 1);
+  assert.match(f.container.querySelector("#description-input").textContent, /Cached description/);
+});
+
+test("empty saved descriptions load the editor on a press and keep real phone and desktop editing hints", async t => {
   const content = "<html><head></head><body><p></p></body></html>";
   for (const enabled of [false, true]) {
     const f = await fixture(t, { content, enabled });
     await f.render();
-    assert.equal(f.imports(), 1, "empty content must not enter the static-first path");
+    assert.equal(f.imports(), 0, "an empty description does not load the editor by itself");
     assert.equal(f.frames(), 0);
     assert.equal(f.container.querySelector("#title-input") !== null, true);
+    await f.press();
+    assert.equal(f.imports(), 1);
     await f.unmount();
   }
   await fixture(t);

@@ -71,7 +71,7 @@ import useHypertasksNavigate from "@/hooks/MultiPages/Route/useHypertasksNavigat
 import { useWarmProjectsAllQuery } from "@/hooks/Homepage/useGetBoards";
 import SplitTitle from "@/components/notifications/inboxSplit/SplitTitle";
 import { type InboxZeroRules } from "@/lib/inboxZero";
-import { HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG, HTPR_9943_DEFER_INBOX_SPLIT_AND_DEDUP_FLAG } from "@/lib/flags/keys";
+import { HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG } from "@/lib/flags/keys";
 import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/AppShellRail";
 import { useMobileView } from "@/lib/contexts/mobileContext";
 import InboxNotifyNudge from "@/components/notifications/InboxNotifyNudge";
@@ -98,7 +98,6 @@ const Inbox = ({
   homepageRouter: string;
   originProject: string;
 }) => {
-  const deferInboxSplit = useFlag(HTPR_9943_DEFER_INBOX_SPLIT_AND_DEDUP_FLAG);
   const deferStartupExtras = useFlag(HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG);
   const [archiveSafeRules, setArchiveSafeRules] = useState<InboxZeroRules | null>(null);
   const bulkBlockedInbox = true;
@@ -157,8 +156,7 @@ const Inbox = ({
     }
   }, [showCommands.show, HypertasksCommands]);
   useEffect(() => {
-    if (!deferInboxSplit) void loadInboxSplit().catch(() => {});
-  }, [deferInboxSplit]);
+  }, []);
   useEffect(() => {
     document.addEventListener("pointerdown", warmCommands, { capture: true, passive: true });
     document.addEventListener("touchstart", warmCommands, { capture: true, passive: true });
