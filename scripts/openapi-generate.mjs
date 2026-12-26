@@ -5,7 +5,7 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { BODY_VALIDATORS, createSchemaReader, operationKey, QUERY_VALIDATORS } from "./openapi-schemas.mjs";
+import { BODY_FIELDS, BODY_VALIDATORS, createSchemaReader, isUntyped, operationKey, QUERY_VALIDATORS } from "./openapi-schemas.mjs";
 
 export const SPEC_FILE = "src/generated/openapi.json";
 export const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"];
@@ -155,7 +155,7 @@ function buildOperation(method, route, job, sources, { requestSchema, queryParam
   if (parameters.length > 0) operation.parameters = parameters;
   const handler = handlerSource(sources, method);
   if (requestSchema) {
-    operation.requestBody = { required: Boolean(requestSchema.required?.length), content: { "application/json": { schema: requestSchema } } };
+    operation.requestBody = { required: (requestSchema.anyOf ?? [requestSchema]).every(({ required }) => required?.length > 0), content: { "application/json": { schema: requestSchema } } };
   } else if (BODY_METHODS.has(method) || JSON_BODY_READ.test(handler)) {
     operation.requestBody = { required: false, content: JSON_OBJECT };
   }
@@ -177,7 +177,7 @@ export function buildOpenApiSpec({ root = defaultRoot } = {}) {
   const reader = createSchemaReader(root);
   const routes = discoverRoutes(root);
   const entries = new Set(routes.flatMap(({ route, methods }) => methods.map((method) => `${method} ${route}`)));
-  for (const entry of Object.keys({ ...BODY_VALIDATORS, ...QUERY_VALIDATORS })) {
+  for (const entry of Object.keys({ ...BODY_VALIDATORS, ...BODY_FIELDS, ...QUERY_VALIDATORS })) {
     if (!entries.has(entry)) throw new Error(`No route serves the mapped operation ${entry}`);
   }
   const served = new Set(routes.flatMap(({ route, methods }) => methods.map((method) => operationKey(method, route))));
@@ -237,10 +237,16 @@ function countPropertyBlocks(node) {
   return Object.values(node).reduce((total, child) => total + countPropertyBlocks(child), own);
 }
 
+function hasTypedBody({ requestBody }) {
+  const schema = requestBody?.content["application/json"].schema;
+  return Boolean(schema) && (schema.anyOf ?? [schema]).every(({ properties }) => Object.values(properties ?? {}).some((property) => !isUntyped(property)));
+}
+
 export function summarize(spec) {
   const operations = Object.values(spec.paths).flatMap((item) =>
     Object.entries(item).filter(([key]) => HTTP_METHODS.includes(key.toUpperCase())).map(([, operation]) => operation),
   );
+  const writes = Object.values(spec.paths).flatMap((item) => ["post", "put", "patch"].flatMap((method) => item[method] ?? []));
   return {
     openapi: spec.openapi,
     pathCount: Object.keys(spec.paths).length,
@@ -248,7 +254,8 @@ export function summarize(spec) {
     tagCount: spec.tags.length,
     propertyBlockCount: countPropertyBlocks(spec),
     queryParameterCount: operations.flatMap(({ parameters = [] }) => parameters).filter((parameter) => parameter.in === "query").length,
-    typedBodyCount: operations.filter(({ requestBody }) => requestBody?.content["application/json"].schema.properties).length,
+    typedBodyCount: operations.filter(hasTypedBody).length,
+    untypedWriteCount: writes.filter((operation) => !hasTypedBody(operation)).length,
     typedResponseCount: operations.filter(({ responses }) => Object.entries(responses).some(([status, { content }]) => {
       const schema = content?.["application/json"]?.schema;
       return status < "300" && Boolean(schema?.properties ?? schema?.anyOf);

@@ -37,7 +37,6 @@
     "htpr-7745-builtin-board-skills": "EVERYONE",
     "htpr-7766-chat-shortcuts": "EVERYONE",
     "htpr-7769-ai-team-settings": "OWNER_AND_QA",
-    "htpr-7881-chat-board-scope": "EVERYONE",
     "htpr-7939-grok-gemini4-models": "OWNER_AND_QA",
     "htpr-7980-stripe-portal-billing": "OWNER_AND_QA",
     "htpr-7983-free-mode-signup": "OWNER_AND_QA",
@@ -84,7 +83,6 @@
     "htpr-9939-instant-ticket-open": "EVERYONE",
     "htpr-9943-defer-inbox-split-and-dedup": "EVERYONE",
     "htpr-9955-headless-agent-login": "OWNER_AND_QA",
-    "htpr-9961-display-type-boundary": "EVERYONE",
     "yper4-651-self-follow-quiet": "OWNER_AND_QA",
     "yper4-801-manager-lease-flag-switch": "OWNER_AND_QA"
   }
