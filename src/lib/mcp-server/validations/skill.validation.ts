@@ -1,23 +1,16 @@
 
 import { z } from 'zod';
+import {
+  skillScopeSchema,
+  skillsCreateOperation,
+  skillsDeleteOperation,
+  skillsGetOperation,
+  skillsImportOperation,
+  skillsListOperation,
+  skillsUpdateOperation,
+} from '../../mcp/registry/skills';
 
-export const skillScopeSchema = z
-  .enum(['user', 'project'])
-  .default('user')
-  .describe("Skill scope: 'user' for a personal skill or 'project' for a project skill");
-
-const skillIdSchema = z.coerce
-  .number()
-  .int()
-  .positive('skill_id must be a positive integer');
-
-const projectIdSchema = z.coerce
-  .number()
-  .int()
-  .positive('project_id must be a positive integer');
-
-const optionalTextSchema = z.string();
-const optionalNonEmptyTextSchema = z.string().min(1, 'Value cannot be empty');
+export { skillScopeSchema };
 
 function normalizeText(value: string): string {
   return value.trim().replace(/\r\n/g, '\n').replace(/\r/g, '\n');
@@ -41,11 +34,7 @@ function addScopeIssues(
 }
 
 export function getListSkillsBaseSchema() {
-  return z
-    .object({
-      project_id: projectIdSchema.optional().describe('Project ID. Omit to list personal skills.'),
-    })
-    .strict();
+  return skillsListOperation.request;
 }
 
 export const ListSkillsInputSchema = getListSkillsBaseSchema();
@@ -56,11 +45,7 @@ export function validateAndSanitizeListSkillsInput(input: unknown): ListSkillsIn
 }
 
 export function getGetSkillBaseSchema() {
-  return z
-    .object({
-      skill_id: skillIdSchema.describe('Skill ID returned by list_skills'),
-    })
-    .strict();
+  return skillsGetOperation.request;
 }
 
 export const GetSkillInputSchema = getGetSkillBaseSchema();
@@ -71,23 +56,7 @@ export function validateAndSanitizeGetSkillInput(input: unknown): GetSkillInput 
 }
 
 export function getCreateSkillBaseSchema() {
-  return z
-    .object({
-      scope: skillScopeSchema,
-      project_id: projectIdSchema.optional().describe('Required when scope is project'),
-      markdown: optionalNonEmptyTextSchema
-        .optional()
-        .describe('Complete SKILL.md content. Use instead of name + slug + body.'),
-      name: optionalNonEmptyTextSchema.optional().describe('Skill display name'),
-      slug: optionalNonEmptyTextSchema
-        .optional()
-        .describe('Invocation slug used as /slug in AI chat or @hyperai comments'),
-      body: optionalNonEmptyTextSchema.optional().describe('Skill instruction body'),
-      description: optionalTextSchema.optional().describe('Short skill description'),
-      argument_hint: optionalTextSchema.optional().describe('Hint describing accepted arguments'),
-      enabled: z.boolean().optional().describe('Whether the skill is enabled'),
-    })
-    .strict();
+  return skillsCreateOperation.request;
 }
 
 export function getCreateSkillInputSchema() {
@@ -145,20 +114,7 @@ export function validateAndSanitizeCreateSkillInput(input: unknown): CreateSkill
 }
 
 export function getUpdateSkillBaseSchema() {
-  return z
-    .object({
-      skill_id: skillIdSchema.describe('Skill ID returned by list_skills'),
-      name: optionalNonEmptyTextSchema.optional().describe('Updated skill display name'),
-      slug: optionalNonEmptyTextSchema
-        .optional()
-        .describe('Updated invocation slug used as /slug in AI chat or @hyperai comments'),
-      body: optionalNonEmptyTextSchema.optional().describe('Updated skill instruction body'),
-      description: optionalTextSchema.optional().describe('Updated short description'),
-      argument_hint: optionalTextSchema.optional().describe('Updated argument hint'),
-      enabled: z.boolean().optional().describe('Whether the skill is enabled'),
-      markdown: optionalNonEmptyTextSchema.optional().describe('Complete updated SKILL.md content'),
-    })
-    .strict();
+  return skillsUpdateOperation.request;
 }
 
 export function getUpdateSkillInputSchema() {
@@ -195,11 +151,7 @@ export function validateAndSanitizeUpdateSkillInput(input: unknown): UpdateSkill
 }
 
 export function getDeleteSkillBaseSchema() {
-  return z
-    .object({
-      skill_id: skillIdSchema.describe('Skill ID returned by list_skills'),
-    })
-    .strict();
+  return skillsDeleteOperation.request;
 }
 
 export const DeleteSkillInputSchema = getDeleteSkillBaseSchema();
@@ -210,19 +162,7 @@ export function validateAndSanitizeDeleteSkillInput(input: unknown): DeleteSkill
 }
 
 export function getImportSkillsBaseSchema() {
-  return z
-    .object({
-      url: z.string().url('url must be a valid GitHub URL').describe('GitHub skill directory URL'),
-      scope: skillScopeSchema,
-      project_id: projectIdSchema.optional().describe('Required when scope is project'),
-      dry_run: z.boolean().optional().describe('Preview imports without saving them'),
-      slugs: z
-        .array(optionalNonEmptyTextSchema)
-        .min(1, 'slugs cannot be empty')
-        .optional()
-        .describe('Optional skill slugs to import from the GitHub source'),
-    })
-    .strict();
+  return skillsImportOperation.request;
 }
 
 export function getImportSkillsInputSchema() {

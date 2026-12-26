@@ -3,7 +3,6 @@ import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 import type { Prisma } from '@prisma/client'
-import { z } from 'zod'
 import { parseSortOrderParam } from '@/lib/mcp/listParams'
 
 import { getProjectListingWhere } from '@/utils/controllers/projects/getAllIncludes'
@@ -15,6 +14,8 @@ import {
   projectRows,
 } from '@/lib/mcp/listQuery'
 import { readListQuery } from '@/lib/mcp/readListQuery'
+import { readQueryParams } from '@/lib/mcp/registry/list-fields'
+import { projectsListOperation, type ListProjectsResponse } from '@/lib/mcp/registry/projects-list'
 
 export interface ProjectLabel {
   id: string
@@ -44,14 +45,7 @@ export interface ProjectListItem {
   teamId?: string | null
 }
 
-export interface ListProjectsResponse {
-  success: boolean
-  projects: ProjectListItem[]
-  total: number
-  limit: number
-  offset: number
-  nextCursor?: string | null
-}
+export type { ListProjectsResponse }
 
 export async function GET(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -87,14 +81,7 @@ export async function GET(request: NextRequest) {
       )
     }
     const search = listQuery?.query || searchParams.get('search') || undefined
-    const pageSize = z.coerce.number().int().positive().safe().default(50)
-    const pagination = z.object({
-      limit: pageSize.catch(50),
-      offset: z.coerce.number().int().min(0).max(2_147_483_647).default(0),
-    }).safeParse({
-      limit: searchParams.get('limit') ?? undefined,
-      offset: searchParams.get('offset') ?? undefined,
-    })
+    const pagination = projectsListOperation.restRequest.safeParse(readQueryParams(projectsListOperation.restRequest, searchParams))
     if (!pagination.success) {
       return NextResponse.json(
         { success: false, error: 'Validation error', message: pagination.error.issues[0].message },
@@ -103,7 +90,7 @@ export async function GET(request: NextRequest) {
     }
     const limit = Math.min(pagination.data.limit, 100)
     const offset = pagination.data.offset
-    const sortBy = listQuery?.sortBy || searchParams.get('sort_by') || 'title'
+    const sortBy = projectsListOperation.sortField.safeParse(listQuery?.sortBy || searchParams.get('sort_by') || 'title')
     const legacySortOrder = parseSortOrderParam(searchParams.get('sort_order'), 'asc')
     if (!legacySortOrder) {
       return NextResponse.json(
@@ -124,7 +111,7 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    if (sortBy !== 'title' && sortBy !== 'createdAt') {
+    if (!sortBy.success) {
       return NextResponse.json(
         { success: false, error: 'Validation error', message: 'sort must be title or createdAt; boards do not track update times' },
         { status: 400 },
@@ -156,7 +143,7 @@ export async function GET(request: NextRequest) {
           } satisfies Prisma.ProjectWhereInput
         : {}),
     }
-    const orderBy: Prisma.ProjectOrderByWithRelationInput = { [sortBy]: sortOrder }
+    const orderBy: Prisma.ProjectOrderByWithRelationInput = { [sortBy.data]: sortOrder }
 
     const [total, projects] = await Promise.all([
       prisma.project.count({

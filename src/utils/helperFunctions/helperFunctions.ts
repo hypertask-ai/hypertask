@@ -320,6 +320,7 @@ export  const convertToPlain=(html:string)=>{
       return tempDivElement.textContent || tempDivElement.innerText || "";
     }
    
+    return undefined;
 }
 
 export function getParamsFromString(requestString:string){

@@ -8,27 +8,18 @@ import {
   taskIdOneOrManySchema,
   ticketNumberOneOrManySchema,
 } from './common/task-identification';
-import {
-  paginationSchema,
-  sortBySchema,
-  sortOrderSchema,
-  createSearchPaginationSchema,
-} from './common/pagination';
+import { createSearchPaginationSchema } from './common/pagination';
 import { TASK_SEARCH_SORT_FIELDS } from '@/lib/mcp/listQuery';
 import { listQueryToolSchema, withListQuerySchema } from './common/listQuery';
 import {
-  priorityFilterNoNoneSchema,
   priorityFilterSchema,
-  priorityIndexSchema,
-  estimateIndexOptionalSchema,
   statusFilterSchema,
-  assignedToFilterSchema,
   assignedToSearchFilterSchema,
-  labelsFilterSchema,
-  labelsAssignSchema,
 } from './common/filters';
 import { inlineAttachmentsSchema } from './attachment.validation';
-import { taskContentTypeSchema, tasksCreateOperation } from '@/lib/mcp/registry/tasks-create';
+import { tasksCreateOperation } from '@/lib/mcp/registry/tasks-create';
+import { tasksListOperation } from '@/lib/mcp/registry/tasks-list';
+import { tasksUpdateOperation } from '@/lib/mcp/registry/tasks-update';
 
 const config = getConfig();
 
@@ -37,11 +28,11 @@ export const SetTaskWaitingOnInputSchema = z.object({
   userId: z.number().int().positive().max(2_147_483_647).nullable().optional().describe('Board member user ID to wait on, or null to clear.'),
   agentId: z.string().uuid().nullable().optional().describe('Board member agent ID to wait on, or null to clear the agent. Do not send with a userId.'),
   blockerCommentId: z.number().int().positive().max(2_147_483_647).nullable().optional().describe('Comment on this task explaining the blocker; null clears the marker. Send with userId to change both atomically.'),
-  reason: z.string().trim().min(1).max(500).optional().describe('Why the blocker is cleared. Required when an agent sets blockerCommentId to null on a task that has one; it is written in the note that says who cleared it.'),
+  reason: z.string().trim().min(1).max(500).optional().describe('Why the blocker is cleared; required when an agent clears an existing blockerCommentId.'),
 }).strict().refine((input) => input.userId !== undefined || input.blockerCommentId !== undefined || input.agentId !== undefined, { message: 'Provide userId, agentId, or blockerCommentId' });
 
 export const FollowTaskInputSchema = z.object({
-  action: z.enum(['follow', 'unfollow', 'star', 'unstar', 'remind', 'read']).describe('follow starts following the task, unfollow stops, star and unstar bookmark it privately, remind sets one reminder, read returns the current state.'),
+  action: z.enum(['follow', 'unfollow', 'star', 'unstar', 'remind', 'read']).describe('star is a private bookmark, remind sets one reminder, read returns the current state.'),
   taskId: z.number().int().positive().max(2_147_483_647).describe('Task database ID from get_tasks.'),
   remindAt: z.string().optional().describe('ISO 8601 date time for the reminder; required by remind and ignored by other actions.'),
 }).strict().refine((input) => input.action !== 'remind' || Boolean(input.remindAt), {
@@ -276,43 +267,11 @@ export function getGetTasksBaseSchema() {
   });
 }
 
-const listTasksBaseSchema = z
-  .object({
-    project_id: z.number().int().positive().optional(),
-    section_id: z.coerce.number().int().positive().optional(),
-    section: z.string().min(1).optional(),
-    assigned_to: assignedToFilterSchema,
-    priority: priorityFilterNoNoneSchema,
-    has_due_date: z.boolean().optional(),
-    due_date_before: z.string().datetime().optional(),
-    due_date_after: z.string().datetime().optional(),
-    status: statusFilterSchema,
-    labels: labelsFilterSchema,
-    created_by: z.number().int().positive().optional(),
-    updated_since: z.string().datetime().optional(),
-    created_since: z.string().datetime().optional(),
-    has_comments: z.boolean().optional(),
-    has_attachments: z.boolean().optional(),
-    search: z.string().min(1).optional(),
-  })
-  .merge(paginationSchema)
-
-function finishListTasksSchema<T extends z.ZodObject<z.ZodRawShape>>(schema: T) {
-  return schema
-    .extend({
-      sort_by: sortBySchema,
-      sort_order: sortOrderSchema,
-    })
-    .strict()
-}
-
 export function getListTasksInputSchema() {
-  return finishListTasksSchema(withListQuerySchema(listTasksBaseSchema))
+  return tasksListOperation.request
 }
 
-export const ListTasksInputSchema = finishListTasksSchema(
-  withListQuerySchema(listTasksBaseSchema),
-)
+export const ListTasksInputSchema = getListTasksInputSchema()
 export type ListTasksInput = z.infer<typeof ListTasksInputSchema>;
 
 const searchTasksBaseSchema = z
@@ -415,42 +374,7 @@ export type FindRelatedTasksInput = z.infer<typeof FindRelatedTasksInputSchema>;
 
 
 export function getUpdateTaskBaseSchema() {
-  return createTaskIdentificationBaseSchema()
-    .extend({
-      title: z.string().min(1).optional(),
-      description: z
-        .string()
-        .trim()
-        .min(1)
-        .optional()
-        .describe('Task description. HTML or structural markdown; content_type can explicitly select either format.'),
-      content_type: taskContentTypeSchema,
-      inline_images: z.boolean().optional(),
-      priority: priorityIndexSchema,
-      estimate: estimateIndexOptionalSchema,
-      status: statusFilterSchema,
-      sectionId: z.number().int().positive().optional(),
-      labels: labelsAssignSchema,
-      due_date: z
-        .union([z.string(), z.null()])
-        .optional()
-        .describe('Due date in ISO 8601 format (e.g. "2026-03-10"). Pass null to clear/remove the due date.'),
-      assignee: z.array(z.number().int().positive()).optional(),
-      remove_agents: z
-        .array(z.string().trim().min(1).max(120))
-        .min(1)
-        .max(20)
-        .optional()
-        .describe(
-          'Agent ids or display names to remove from this ticket. Removes only those agent assignees; people stay assigned. Use hypertask_list_project_members to resolve a name to an agent id.'
-        ),
-      parent_task_id: z
-      .number()
-      .optional()
-      .describe('The parent task ID to update the task as a sub-task of.'),
-      attachments: inlineAttachmentsSchema,
-    })
-    .strict();
+  return tasksUpdateOperation.request.extend({ attachments: inlineAttachmentsSchema }).strict();
 }
 
 export function getUpdateTaskInputSchema() {
@@ -655,14 +579,14 @@ export function getMoveTaskBetweenBoardsBaseSchema() {
         .coerce.number()
         .int()
         .positive()
-        .describe('The destination board/project ID. Pass the task\'s current board, with target_section_id, to move it to another column on the same board.'),
+        .describe('Destination board ID. Pass the current board with target_section_id to change column.'),
       target_section_id: z
         .coerce.number()
         .int()
         .positive()
         .optional()
         .describe(
-          'Optional section/column ID on the target board. Use hypertask_section with action=list and the target project to find available section IDs.'
+          'Column ID on the target board, from hypertask_section list.'
         ),
     })
     .strict();

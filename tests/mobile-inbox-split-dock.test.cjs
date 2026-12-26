@@ -44,7 +44,7 @@ test("Inbox routes replace the regular mobile navigation", () => {
   assert.match(primaryDock, /shouldShowMobilePrimaryDock\(pathname\)/);
   assert.match(
     provider,
-    /mobileBottomInsetVisible\s*=\s*showMobileBottomInset && mobileBoardControlsReady/,
+    /mobileBottomInsetVisible\s*=\s*showMobileBottomInset && mobileBottomControlsReady/,
   );
   assert.match(provider, /mobileTabBarVisible=\{mobileBottomInsetVisible\}/);
 });

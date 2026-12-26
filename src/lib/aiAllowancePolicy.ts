@@ -1,4 +1,5 @@
 import type { StorePlanKind } from "@/lib/planFromStripePriceId";
+import type { TeamId } from "@/lib/ids";
 
 export const SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE =
   "This team has used its included AI allowance for this month. Upgrade or add your own AI key to continue.";
@@ -36,7 +37,7 @@ export function teamAiAllowanceUsd(plan: StorePlanKind): number {
     : PAID_TEAM_AI_ALLOWANCE_USD;
 }
 
-export const allowanceTeamStamp = (teamId: string) =>
+export const allowanceTeamStamp = (teamId: TeamId | string) =>
   `<!--ht-allowance-team:${teamId}-->`;
 
 export function parseAllowanceTeamStamp(

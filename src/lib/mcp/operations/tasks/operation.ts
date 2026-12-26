@@ -38,35 +38,32 @@ import {
   parseFields,
   parseNumericCursor,
   parseSectionNot,
-  parseUpdatedSince,
   projectRows,
   resolveListLimit,
   withTaskPresentation,
 } from '@/lib/mcp/listQuery'
 import { readListQuery } from '@/lib/mcp/readListQuery'
+import { readQueryParams } from '@/lib/mcp/registry/list-fields'
+import { tasksListOperation, type ListTasksResponse } from '@/lib/mcp/registry/tasks-list'
+import { rejectUnknownQueryParams } from '@/lib/mcp/registry/unknown-query-params'
 import { parsePriorityFilter } from '@/lib/mcp/priorityFilter'
 import { findIdParamOutOfRange, findParamWithNulByte, idOutOfRangeMessage, parseSectionFilter, parseSortOrderParam } from '@/lib/mcp/listParams'
 import { isDoneColumn } from '@/lib/doneColumns'
 import { columnRole } from '@/lib/mcp/boards/columnRole'
 import { loadDoneTitlesByProject } from '@/utils/controllers/notifications/inboxZero'
+import {
+  buildDueDateFilter,
+  buildLabelFilter,
+  buildPresenceFilter,
+  buildTaskOrderBy,
+  findInvalidDateParam,
+  parseNonNegativeIntegerParam,
+  parsePositiveIntegerParam,
+  validationError,
+  withAttachmentDownloadHints,
+} from './queryHelpers'
 
-export function attachmentDownloadHint(taskId: number, attachmentId: number) {
-  return `GET /api/mcp/tasks/attachments?task_id=${taskId}&attachment_id=${attachmentId} with the same bearer token. fileSource is not an agent download.`
-}
-
-export function withAttachmentDownloadHints<T extends { id: number; attachments?: Array<{ id: number }> }>(
-  task: T,
-  enabled: boolean,
-): T {
-  if (!enabled || !task.attachments?.length) return task
-  return {
-    ...task,
-    attachments: task.attachments.map((attachment) => ({
-      ...attachment,
-      download: attachmentDownloadHint(task.id, attachment.id),
-    })),
-  }
-}
+export { attachmentDownloadHint, withAttachmentDownloadHints } from "./queryHelpers";
 
 const mcpDoneNameFallback = (title: string) => columnRole(title) === 'done'
 
@@ -120,78 +117,7 @@ export interface TaskListItem {
   }
 }
 
-export interface ListTasksResponse {
-  success: boolean
-  tasks: TaskListItem[]
-  total: number
-  limit: number
-  offset: number
-  nextCursor: string | null
-  metadata?: {
-    projectCount?: number
-    sectionCount?: number
-  }
-}
-
-const LABEL_ID_UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-function findInvalidDateParam(params: Record<string, string | undefined>): string | null {
-  for (const [name, value] of Object.entries(params)) {
-    if (value && !parseUpdatedSince(value)) return name
-  }
-  return null
-}
-
-function isLabelIdParam(raw: string): boolean {
-  const l = raw.trim()
-  return l.length > 0 && (/^\d+$/.test(l) || LABEL_ID_UUID_RE.test(l))
-}
-
-function parseIntegerParam(raw: string): number | null {
-  const trimmed = raw.trim()
-  if (!/^\d+$/.test(trimmed)) return null
-
-  const value = Number(trimmed)
-  return Number.isSafeInteger(value) ? value : null
-}
-
-function validationError(message: string) {
-  return NextResponse.json(
-    {
-      success: false,
-      error: 'Validation error',
-      message
-    },
-    { status: 400 }
-  )
-}
-
-function parsePositiveIntegerParam(searchParams: URLSearchParams, name: string, aliases: readonly string[] = []): { ok: true; value: number | null } | { ok: false; response: NextResponse } {
-  const raw = [name, ...aliases]
-    .map((key) => searchParams.get(key))
-    .find((value) => value !== null) ?? null
-  if (raw === null) return { ok: true, value: null }
-
-  const value = parseIntegerParam(raw)
-  if (value === null || value <= 0) {
-    return { ok: false, response: validationError(`${name} must be a positive integer`) }
-  }
-
-  return { ok: true, value }
-}
-
-function parseNonNegativeIntegerParam(searchParams: URLSearchParams, name: string, defaultValue: number): { ok: true; value: number } | { ok: false; response: NextResponse } {
-  const raw = searchParams.get(name)
-  if (raw === null) return { ok: true, value: defaultValue }
-
-  const value = parseIntegerParam(raw)
-  if (value === null) {
-    return { ok: false, response: validationError(`${name} must be a non-negative integer`) }
-  }
-
-  return { ok: true, value }
-}
+export type { ListTasksResponse }
 
 export async function GET(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -212,6 +138,8 @@ export async function GET(request: NextRequest) {
 
     const paramWithNulByte = findParamWithNulByte(searchParams)
     if (paramWithNulByte !== null) return validationError(`${paramWithNulByte} must not contain a NUL character`)
+    const unknownParam = rejectUnknownQueryParams(searchParams, tasksListOperation.queryKeys, request, tasksListOperation.queryAliases)
+    if (unknownParam) return unknownParam
 
     const projectIdResult = parsePositiveIntegerParam(
       searchParams,
@@ -458,22 +386,18 @@ export async function GET(request: NextRequest) {
         { status: 400 },
       )
     }
-    const hasDueDate = searchParams.get('has_due_date') ? searchParams.get('has_due_date') === 'true' : undefined
-    const dueDateBefore = searchParams.get('due_date_before') || undefined
-    const dueDateAfter = searchParams.get('due_date_after') || undefined
-    const statusParam = parseTaskStatusParam(searchParams.get('status'), ['Normal', 'Archive', 'Deleted'])
+    const restQuery = tasksListOperation.restRequest.parse(readQueryParams(tasksListOperation.restRequest, searchParams))
+    const { has_due_date: hasDueDate, due_date_before: dueDateBefore, due_date_after: dueDateAfter } = restQuery
+    const { created_by: createdBy, created_since: createdSince, has_comments: hasComments, has_attachments: hasAttachments } = restQuery
+    const statusParam = parseTaskStatusParam(searchParams.get('status'), tasksListOperation.statuses)
     if (!statusParam) return validationError('status must be open, Normal, Archive, or Deleted')
     let status = statusParam
     let labelsParam = searchParams.getAll('labels')
-    const createdBy = searchParams.get('created_by') ? parseInt(searchParams.get('created_by')!) : null
-    let updatedSince = searchParams.get('updated_since') || undefined
-    const createdSince = searchParams.get('created_since') || undefined
-    const hasComments = searchParams.get('has_comments') ? searchParams.get('has_comments') === 'true' : undefined
-    const hasAttachments = searchParams.get('has_attachments') ? searchParams.get('has_attachments') === 'true' : undefined
-    let search = searchParams.get('search') || undefined
+    let updatedSince = restQuery.updated_since
+    let search = restQuery.search
     let limit = Math.min(limitResult.value ?? 50, 100)
     const offset = offsetResult.value
-    let sortBy = searchParams.get('sort_by') || 'updatedAt'
+    let sortBy = restQuery.sort_by ?? 'updatedAt'
     const sortOrderParam = parseSortOrderParam(searchParams.get('sort_order'), 'desc')
     if (!sortOrderParam) return validationError('sort_order must be asc or desc')
     let sortOrder = sortOrderParam
@@ -487,12 +411,7 @@ export async function GET(request: NextRequest) {
       }
       if (listQuery.filter.assignee !== undefined) {
         const assignee = parseAssigneeFilter(listQuery.filter.assignee)
-        if (!assignee.ok) {
-          return NextResponse.json(
-            { success: false, error: 'Validation error', message: assignee.error },
-            { status: 400 },
-          )
-        }
+        if (!assignee.ok) return validationError(assignee.error)
         assignedTo = String(listQuery.filter.assignee)
       }
       if (listQuery.filter.status) {
@@ -533,7 +452,7 @@ export async function GET(request: NextRequest) {
     const filterIdOutOfRange = findIdParamOutOfRange({ section_id: sectionId, section: sectionFilter.sectionId, created_by: createdBy })
     if (filterIdOutOfRange) return validationError(idOutOfRangeMessage(filterIdOutOfRange))
 
-    const TASK_SORT_FIELDS = ['createdAt', 'updatedAt', 'dueDate', 'priority', 'title', 'id'] as const
+    const TASK_SORT_FIELDS = tasksListOperation.sortFields
     if (listQuery?.sortBy && !TASK_SORT_FIELDS.includes(listQuery.sortBy as (typeof TASK_SORT_FIELDS)[number])) {
       return validationError(`sort must be one of ${TASK_SORT_FIELDS.join(', ')}`)
     }
@@ -616,36 +535,11 @@ export async function GET(request: NextRequest) {
         : [byIndex]
     }
 
-    if (hasDueDate !== undefined) {
-      if (hasDueDate) {
-        where.dueDate = { not: null }
-      } else {
-        where.dueDate = null
-      }
-    }
-    if (dueDateBefore) {
-      where.dueDate = { ...where.dueDate, lte: new Date(dueDateBefore) }
-    }
-    if (dueDateAfter) {
-      where.dueDate = { ...where.dueDate, gte: new Date(dueDateAfter) }
-    }
+    const dueDate = buildDueDateFilter(hasDueDate, dueDateBefore, dueDateAfter)
+    if (dueDate !== undefined) where.dueDate = dueDate
 
-    if (labelsParam.length > 0) {
-      const trimmed = labelsParam.map(l => l.trim()).filter(l => l.length > 0)
-      const labelIds = trimmed.filter(isLabelIdParam)
-      const labelNames = trimmed.filter(l => !isLabelIdParam(l))
-
-      if (labelIds.length > 0 || labelNames.length > 0) {
-        where.taskLabels = {
-          some: {
-            OR: [
-              ...(labelIds.length > 0 ? [{ labelId: { in: labelIds } }] : []),
-              ...(labelNames.length > 0 ? [{ label: { value: { in: labelNames } } }] : [])
-            ]
-          }
-        }
-      }
-    }
+    const taskLabels = buildLabelFilter(labelsParam)
+    if (taskLabels) where.taskLabels = taskLabels
 
     if (createdBy) {
       where.userId = createdBy
@@ -658,21 +552,8 @@ export async function GET(request: NextRequest) {
       where.createdAt = { gte: new Date(createdSince) }
     }
 
-    if (hasComments !== undefined) {
-      if (hasComments) {
-        where.comments = { some: {} }
-      } else {
-        where.comments = { none: {} }
-      }
-    }
-
-    if (hasAttachments !== undefined) {
-      if (hasAttachments) {
-        where.attachments = { some: {} }
-      } else {
-        where.attachments = { none: {} }
-      }
-    }
+    if (hasComments !== undefined) where.comments = buildPresenceFilter(hasComments)
+    if (hasAttachments !== undefined) where.attachments = buildPresenceFilter(hasAttachments)
 
     if (search) {
       where.OR = [
@@ -685,35 +566,11 @@ export async function GET(request: NextRequest) {
 
     if (listQuery?.filter.has_pr) {
       const prWhere = hasPrWhere(listQuery.filter.has_pr)
-      if (!prWhere) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: 'Validation error',
-            message: 'filter.has_pr must be red, failing, true, false, open, green, or merged',
-          },
-          { status: 400 },
-        )
-      }
+      if (!prWhere) return validationError('filter.has_pr must be red, failing, true, false, open, green, or merged')
       Object.assign(where, prWhere)
     }
 
-    const orderBy: any[] = []
-    if (sortBy === 'createdAt') {
-      orderBy.push({ createdAt: sortOrder }, { id: 'asc' })
-    } else if (sortBy === 'updatedAt') {
-      orderBy.push({ updatedAt: { sort: sortOrder, nulls: 'last' } }, { id: 'asc' })
-    } else if (sortBy === 'dueDate') {
-      orderBy.push({ dueDate: sortOrder }, { id: 'asc' })
-    } else if (sortBy === 'priority') {
-      orderBy.push({ priority: { Priority_Value: sortOrder } }, { id: 'asc' })
-    } else if (sortBy === 'title') {
-      orderBy.push({ title: sortOrder }, { id: 'asc' })
-    } else if (sortBy === 'id') {
-      orderBy.push({ id: sortOrder })
-    } else {
-      orderBy.push({ updatedAt: 'desc' }, { id: 'asc' })
-    }
+    const orderBy = buildTaskOrderBy(sortBy, sortOrder)
 
     const totalPromise = prisma.task.count({ where })
     void totalPromise.catch(() => undefined)

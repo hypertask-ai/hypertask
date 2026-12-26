@@ -693,6 +693,7 @@ const useDescriptionAndCommentsStates = () => {
         unsubscribe?.();
       };
     }
+    return undefined;
   }, [comments]);
 
   useEffect(() => {

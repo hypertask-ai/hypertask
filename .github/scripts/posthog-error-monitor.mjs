@@ -1,6 +1,6 @@
 import { setTimeout } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
-import { renderPlainLanguageTicketDescription } from "../../src/lib/tickets/plainLanguageTicket.mjs";
+import { renderPlainLanguageTicketDescription } from "../../src/lib/tickets/plainLanguageTicket.ts";
 
 const APP = "https://app.hypertask.ai";
 export const FAILURE_TITLE = "[INFRA] PostHog error-to-ticket monitoring failed";
@@ -38,7 +38,7 @@ export class BoardReadRefusal extends Error {
 }
 
 // Independent of the PostHog receiver, credentials, queries and incident parser.
-async function api(fetchImpl, token, path, body, key) {
+export async function api(fetchImpl, token, path, body, key) {
   const response = await fetchImpl(`${APP}/api/mcp${path}`, {
     method: body ? "POST" : "GET", signal: AbortSignal.timeout(30_000),
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(key ? { "Idempotency-Key": key } : {}) },
