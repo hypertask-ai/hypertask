@@ -1,10 +1,13 @@
 #!/usr/bin/env node
+const { randomUUID } = require("node:crypto");
 const { mkdirSync, writeFileSync } = require("node:fs");
 const path = require("node:path");
 const { parseArgs } = require("node:util");
 const battery = require("../data/search-battery.json");
 
-const AREAS = ["rest-tasks-boards", "mcp-tools", "auth-oauth", "code-mode", "rate-limit-headers"];
+const AREAS = ["rest-tasks-boards", "mcp-tools", "auth-oauth", "code-mode", "rate-limit-headers", "write-idempotency"];
+const SANDBOX_BOARD = "7049";
+const PRODUCTION_BOARDS = [15, 4060];
 const PROTOCOL_VERSIONS = ["2026-07-28", "2025-11-25", "2025-03-26"];
 const PROBED_PROTOCOLS = ["2025-03-26", "2025-06-18", "2026-07-28"];
 const DISCOVER_PROTOCOL = "2026-07-28";
@@ -178,6 +181,27 @@ async function checkPagination(base, t) {
   });
 }
 
+function sandboxBoard(value = SANDBOX_BOARD) {
+  const id = /^[1-9]\d*$/.test(value) ? Number(value) : NaN;
+  if (!Number.isSafeInteger(id)) throw fail("usage", "--board must be a positive board id");
+  if (PRODUCTION_BOARDS.includes(id)) throw fail("usage", `board ${id} is a production board; use a sandbox board`);
+  return id;
+}
+
+async function taskIdsTitled(base, board, title) {
+  const list = await call(base, "GET", `/api/mcp/tasks?project_id=${board}&limit=100&sort_by=id&sort_order=desc`);
+  const tasks = list.json?.tasks;
+  return { list, ids: Array.isArray(tasks) ? tasks.filter((task) => task?.title === title).map((task) => task.id) : null };
+}
+
+async function removeTask(base, t, taskId) {
+  const removed = await call(base, "POST", "/api/mcp/tasks/delete", { body: { task_id: taskId } }).catch(() => null);
+  t("temporary task deleted", removed?.status === 200 && removed.json?.success === true, removed, { taskId });
+  const readback = await call(base, "GET", `/api/mcp/tasks?task_id=${taskId}`).catch(() => null);
+  const task = readback?.json?.task ?? readback?.json?.tasks?.find((item) => item?.id === taskId);
+  t("temporary task gone", readback?.status === 404 || (readback?.status === 200 && task?.id === taskId && task.status === "Deleted"), readback, { taskId });
+}
+
 async function doctor(base, t) {
   const unauth = await call(base, "GET", "/api/mcp/projects", { auth: false });
   t("unauthenticated projects 401", unauth.status === 401, unauth);
@@ -262,10 +286,34 @@ const drives = {
       });
     }
   },
+  async "write-idempotency"(base, t, { board }) {
+    const projectId = sandboxBoard(board);
+    requireToken();
+    const key = `ht-verify-api-${randomUUID()}`;
+    const title = `Idempotency check ${key}`;
+    const request = { headers: { "idempotency-key": key }, body: { project_id: projectId, title, description: "Temporary ticket from ht-verify-api. Safe to delete." } };
+    const created = new Set();
+    const create = async (name) => {
+      const response = await call(base, "POST", "/api/mcp/tasks/create", request);
+      const taskId = response.json?.task?.id;
+      if (Number.isSafeInteger(taskId)) created.add(taskId);
+      t(name, response.status === 200 && response.json?.success === true && Number.isSafeInteger(taskId), response, { board: projectId, taskId: taskId ?? null });
+      return response;
+    };
+    try {
+      const first = await create("first create");
+      const second = await create("repeated create");
+      t("repeat returns the same task", created.size === 1 && first.json?.task?.id === second.json?.task?.id && second.json?.idempotent_replayed === true, null, { taskIds: [...created], replayed: second.json?.idempotent_replayed === true });
+    } finally {
+      const { list, ids } = await taskIdsTitled(base, projectId, title).catch(() => ({ list: null, ids: null }));
+      t("board holds one task", ids?.length === 1 && created.has(ids[0]), list, { taskIds: ids });
+      for (const taskId of new Set([...created, ...(ids ?? [])])) await removeTask(base, t, taskId);
+    }
+  },
 };
 
 async function main() {
-  const { values, positionals } = parseArgs({ allowPositionals: true, strict: false, options: { "base-url": { type: "string" }, out: { type: "string" } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, strict: false, options: { "base-url": { type: "string" }, out: { type: "string" }, board: { type: "string" } } });
   const [command, area] = positionals;
   const base = values["base-url"];
   const checks = [];
@@ -273,9 +321,9 @@ async function main() {
   let error = null;
   try {
     if (!base || !(command === "doctor" || (command === "drive" && AREAS.includes(area) && values.out))) {
-      throw fail("usage", `usage: ht-verify-api doctor --base-url <url> [--out <dir>] | drive <${AREAS.join("|")}> --base-url <url> --out <dir>`);
+      throw fail("usage", `usage: ht-verify-api doctor --base-url <url> [--out <dir>] | drive <${AREAS.join("|")}> --base-url <url> --out <dir> [--board <sandbox id>]`);
     }
-    await (command === "doctor" ? doctor : drives[area])(base, t);
+    await (command === "doctor" ? doctor : drives[area])(base, t, values);
   } catch (e) {
     error = { code: e.code ?? "request_failed", message: e.message };
   }

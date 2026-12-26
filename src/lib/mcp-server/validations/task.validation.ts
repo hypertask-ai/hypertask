@@ -8,27 +8,18 @@ import {
   taskIdOneOrManySchema,
   ticketNumberOneOrManySchema,
 } from './common/task-identification';
-import {
-  paginationSchema,
-  sortBySchema,
-  sortOrderSchema,
-  createSearchPaginationSchema,
-} from './common/pagination';
+import { createSearchPaginationSchema } from './common/pagination';
 import { TASK_SEARCH_SORT_FIELDS } from '@/lib/mcp/listQuery';
 import { listQueryToolSchema, withListQuerySchema } from './common/listQuery';
 import {
-  priorityFilterNoNoneSchema,
   priorityFilterSchema,
-  priorityIndexSchema,
-  estimateIndexOptionalSchema,
   statusFilterSchema,
-  assignedToFilterSchema,
   assignedToSearchFilterSchema,
-  labelsFilterSchema,
-  labelsAssignSchema,
 } from './common/filters';
 import { inlineAttachmentsSchema } from './attachment.validation';
-import { taskContentTypeSchema, tasksCreateOperation } from '@/lib/mcp/registry/tasks-create';
+import { tasksCreateOperation } from '@/lib/mcp/registry/tasks-create';
+import { tasksListOperation } from '@/lib/mcp/registry/tasks-list';
+import { tasksUpdateOperation } from '@/lib/mcp/registry/tasks-update';
 
 const config = getConfig();
 
@@ -276,43 +267,11 @@ export function getGetTasksBaseSchema() {
   });
 }
 
-const listTasksBaseSchema = z
-  .object({
-    project_id: z.number().int().positive().optional(),
-    section_id: z.coerce.number().int().positive().optional(),
-    section: z.string().min(1).optional(),
-    assigned_to: assignedToFilterSchema,
-    priority: priorityFilterNoNoneSchema,
-    has_due_date: z.boolean().optional(),
-    due_date_before: z.string().datetime().optional(),
-    due_date_after: z.string().datetime().optional(),
-    status: statusFilterSchema,
-    labels: labelsFilterSchema,
-    created_by: z.number().int().positive().optional(),
-    updated_since: z.string().datetime().optional(),
-    created_since: z.string().datetime().optional(),
-    has_comments: z.boolean().optional(),
-    has_attachments: z.boolean().optional(),
-    search: z.string().min(1).optional(),
-  })
-  .merge(paginationSchema)
-
-function finishListTasksSchema<T extends z.ZodObject<z.ZodRawShape>>(schema: T) {
-  return schema
-    .extend({
-      sort_by: sortBySchema,
-      sort_order: sortOrderSchema,
-    })
-    .strict()
-}
-
 export function getListTasksInputSchema() {
-  return finishListTasksSchema(withListQuerySchema(listTasksBaseSchema))
+  return tasksListOperation.request
 }
 
-export const ListTasksInputSchema = finishListTasksSchema(
-  withListQuerySchema(listTasksBaseSchema),
-)
+export const ListTasksInputSchema = getListTasksInputSchema()
 export type ListTasksInput = z.infer<typeof ListTasksInputSchema>;
 
 const searchTasksBaseSchema = z
@@ -415,42 +374,7 @@ export type FindRelatedTasksInput = z.infer<typeof FindRelatedTasksInputSchema>;
 
 
 export function getUpdateTaskBaseSchema() {
-  return createTaskIdentificationBaseSchema()
-    .extend({
-      title: z.string().min(1).optional(),
-      description: z
-        .string()
-        .trim()
-        .min(1)
-        .optional()
-        .describe('Task description. HTML or structural markdown; content_type can explicitly select either format.'),
-      content_type: taskContentTypeSchema,
-      inline_images: z.boolean().optional(),
-      priority: priorityIndexSchema,
-      estimate: estimateIndexOptionalSchema,
-      status: statusFilterSchema,
-      sectionId: z.number().int().positive().optional(),
-      labels: labelsAssignSchema,
-      due_date: z
-        .union([z.string(), z.null()])
-        .optional()
-        .describe('Due date in ISO 8601 format (e.g. "2026-03-10"). Pass null to clear/remove the due date.'),
-      assignee: z.array(z.number().int().positive()).optional(),
-      remove_agents: z
-        .array(z.string().trim().min(1).max(120))
-        .min(1)
-        .max(20)
-        .optional()
-        .describe(
-          'Agent ids or display names to remove from this ticket. Removes only those agent assignees; people stay assigned. Use hypertask_list_project_members to resolve a name to an agent id.'
-        ),
-      parent_task_id: z
-      .number()
-      .optional()
-      .describe('The parent task ID to update the task as a sub-task of.'),
-      attachments: inlineAttachmentsSchema,
-    })
-    .strict();
+  return tasksUpdateOperation.request.extend({ attachments: inlineAttachmentsSchema }).strict();
 }
 
 export function getUpdateTaskInputSchema() {

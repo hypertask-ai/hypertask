@@ -61,7 +61,7 @@
 
 `https://app.hypertask.ai/project?id=<id>` for a board; `/detail/project-<id>` is a task-detail
 path that redirects there (`src/lib/boardRoutePath.ts:11-24`,
-`src/app/detail/[...slug]/page.tsx:74-78`). Real selector:
+`src/app/detail/[...slug]/page.tsx:80-84`). Real selector:
 `.kanban-column-title`, `src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx`,
 per `e2e/smoke/prod.spec.ts`), `/all-tasks` for the task list (`#users-list`),
 or the board/table/calendar view switcher inside a board. Switching boards
@@ -370,14 +370,13 @@ Tasks retain their existing creator picker.
 ### Empty views with hidden empty columns
 
 For https://app.hypertask.ai/detail/project-15/7807, use a QA-owned saved
-view with empty columns set to Hidden. With `htpr-7807-empty-view-columns`
-(Everyone), an empty view shows its existing visible columns rather than
-the empty-board help screen. Explicitly hidden columns remain hidden.
+view with empty columns set to Hidden. An empty view shows its existing
+visible columns rather than the empty-board help screen
+(`htpr-7807-empty-view-columns` retired in HTPR-10722; always on). Explicitly hidden columns remain hidden.
 Add a disposable task: other empty columns hide again. Remove the fixture:
 empty columns return. Reload and switch views away/back; the saved Hidden
 setting must remain unchanged. Check desktop and phone in all four themes.
-With the flag off, the original empty-state behavior remains. Builtin views
-that exclude every section and boards with no visible columns stay unchanged.
+Builtin views that exclude every section and boards with no visible columns stay unchanged.
 
 ### Agent status chips
 
@@ -395,7 +394,7 @@ and controller tests as the closest checks.
 
 ### Card hover layout
 
-https://app.hypertask.ai/detail/project-15/8629 covers the always-on card hover layout (`htpr-8629-kanban-hover-layout` retired): the card lives at `src/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard.tsx`. In porcelain, AMOLED and graphite-2, compare card ID, title, parent row and notification positions before and during hover; none should move. Check plain, active and blocked cards, including column edges: no hover checkbox renders (`selectionControl={null}`; border-only selection is always on), so nothing covers content or clips. Use X on a focused card, and check selected and selection-mode cards keep the one-pixel border. Capture each theme on an isolated fixture. Board mutation toasts and the shared move picker live at `src/components/undoToast/index.tsx` and `src/components/Modals/MoveTaskToBoard/index.tsx`.
+https://app.hypertask.ai/detail/project-15/8629 covers the always-on card hover layout (`htpr-8629-kanban-hover-layout` retired): the card lives at `src/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard.tsx`. In porcelain, AMOLED and graphite-2, compare card ID, title, parent row and notification positions before and during hover; none should move. Check plain, active and blocked cards, including column edges: no hover checkbox renders (`selectionControl={null}`; border-only selection is always on), so nothing covers content or clips. Use X on a focused card, and check selected and selection-mode cards keep the one-pixel border. Capture each theme on an isolated fixture. Board mutation toasts and the shared move picker live at `src/components/undoToast/` (`src/components/undoToast/index.tsx`) and `src/components/Modals/MoveTaskToBoard/index.tsx`.
 
 ### Card People visibility (HTPR-9026)
 

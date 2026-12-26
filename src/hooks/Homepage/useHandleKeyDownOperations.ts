@@ -29,8 +29,6 @@ import { toggleTaskTimer } from '@/hooks/Task Detail/useTimeTracking'
 import { buildBuiltinViewContext, isBuiltinViewId, taskInColumn } from '@/lib/constants/builtinViews'
 import { useToggleShowArchivedOnBoard } from './useShowArchivedOnBoard'
 import useKanbanViews from '@/hooks/Homepage/Views/useKanbanViews'
-import { useFlag } from '@/hooks/useFlag'
-import { HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG } from "@/lib/flags/keys";
 import { shouldIgnoreTaskShortcutTarget } from '@/lib/keyboard/taskShortcuts'
 
 interface IHandleKeyDownOperations {
@@ -42,7 +40,6 @@ interface IHandleKeyDownOperations {
 
 const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
     const {initialSections , handleBoardChange, filteredSections} = props
-    const showEmptyViewColumns = useFlag(HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG)
     const boardLayout = useRecoilValue(boardLayoutAtom)
     const queryClient = useQueryClient();   
     const store = useStore();
@@ -512,9 +509,7 @@ const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
       buildBuiltinViewContext(_currentProject, currentUser?.id, undefined, currentUser?.displayName, true),
       filterRuntimeContext,
     )
-    const filteredEmptySections = showEmptyViewColumns
-      ? getFilteredEmptySections(filteredAppliedSections, _currentProject, true, newSections)
-      : getFilteredEmptySections(filteredAppliedSections, _currentProject)
+    const filteredEmptySections = getFilteredEmptySections(filteredAppliedSections, _currentProject, true, newSections)
     const filteredSubtaskSections = getAppliedSubtaskSections(filteredEmptySections,_currentProject) 
     setSectionsToDisplay(filteredSubtaskSections)
     const updatedTasks = newSections.flatMap((x)=>x.items)
