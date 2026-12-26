@@ -10,7 +10,7 @@ import type {
 } from './project.service';
 import type { ListTasksResponse, TaskListItem } from './task.service';
 import { buildPaginationMetadata } from '../../utils/pagination';
-import { appendListQueryParams } from '@/lib/mcp/listQuery';
+import { appendListQueryParams, parseFields } from '@/lib/mcp/listQuery';
 
 export interface GetSectionResponse {
   success: boolean;
@@ -104,7 +104,8 @@ export class SectionService {
     if (params.include_hidden !== undefined) {
       queryParams.append('include_hidden', String(params.include_hidden));
     }
-    appendListQueryParams(queryParams, params)
+    const fields = parseFields(params.fields);
+    appendListQueryParams(queryParams, roleEnabled && fields.length ? { ...params, fields: [...fields, 'section_title', 'isDone'] } : params)
     const response = await this.apiClient.makeRequest<ListSectionsResponse>(
       `/mcp/projects/${params.project_id}/sections?${queryParams.toString()}`,
       { method: 'GET' },

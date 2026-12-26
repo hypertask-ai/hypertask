@@ -79,7 +79,12 @@ export const TaskPagesProvider = ({ children }: PropsWithChildren) => {
         const response = await fetch(`${listPagesRoute}?task_id=${taskId}`, {
           signal: controller.signal,
         });
-        const result = await response.json().catch(() => null);
+        const result = await response.json().catch((parseError: unknown) => {
+          if (!controller.signal.aborted) {
+            console.warn("[task-pages] list response was not JSON", parseError instanceof Error ? parseError.message : String(parseError));
+          }
+          return null;
+        });
 
         if (!response.ok) {
           throw new Error(result?.error ?? "Unable to load pages");
@@ -120,7 +125,10 @@ export const TaskPagesProvider = ({ children }: PropsWithChildren) => {
               content_type: "html",
             }),
           });
-          const responseBody = await response.json().catch(() => null);
+          const responseBody = await response.json().catch((parseError: unknown) => {
+            console.warn("[task-pages] create response was not JSON", parseError instanceof Error ? parseError.message : String(parseError));
+            return null;
+          });
 
           if (!response.ok || !responseBody?.page?.publicId) {
             throw new Error(responseBody?.error ?? "Unable to create page");

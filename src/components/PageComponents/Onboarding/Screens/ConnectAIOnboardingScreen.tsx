@@ -142,7 +142,10 @@ function ConnectionStatus({ label, onConnected, first = false, visible = true, o
           onConnected(connectedLabel);
           if (intervalId) clearInterval(intervalId);
         }
-      } catch {
+      } catch (statusError) {
+        if (!controller.signal.aborted) {
+          console.warn("[onboarding] AI connection status check failed", statusError instanceof Error ? statusError.message : String(statusError));
+        }
       } finally {
         pending = false;
       }
@@ -221,7 +224,9 @@ const ConnectAISetup: React.FC<IConnectAIOnboardingScreen & { planMessage: React
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ tool }),
-    }).catch(() => undefined);
+    }).catch((choiceError: unknown) => {
+      console.warn("[onboarding] AI tool choice save failed", choiceError instanceof Error ? choiceError.message : String(choiceError));
+    });
 
     setChosenTool(tool);
     setMethod(TOOL_METHODS[tool]?.[0] ?? "mcp");

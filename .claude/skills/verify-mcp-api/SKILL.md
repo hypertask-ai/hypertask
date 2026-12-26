@@ -53,7 +53,7 @@ version (`2026-07-28`, `2025-11-25`, `2025-03-26`). Without a token, those check
 | `rest-tasks-boards` | projects and `tasks?limit=5` answer 200 with arrays, `tasks/mine?limit=5` with `boards`; no token gets 401; `sort_order=invalid` gets 400; `Server-Timing` carries `total`; two cursor pages share no ids |
 | `mcp-tools` | `initialize`, then `tools/list` has at least one tool, and every `inputSchema.type` is `object`; bytes and estimated tokens of the default, `?tools=meta` and `?mode=code` lists; a claimed `2026-07-28` also answers discovery; no token gets 401 |
 | `auth-oauth` | resource metadata names `resource` and `authorization_servers`; `/mcp` without a token gets 401 with a `Bearer` `WWW-Authenticate` carrying `resource_metadata=` |
-| `code-mode` | both tools are listed for the caller; 30 everyday phrases find the right tool in the top 3 at least 95% of the time; every search stays under 8,192 bytes; execute returns `{ "result": 2 }`, reads across two calls, stays sandboxed, stops at 25 calls and reports errors; the lean list is exactly two tools under 4,096 bytes |
+| `code-mode` | both tools are listed for the caller; 30 everyday phrases find the right tool and action in the top 3 at least 95% of the time; every search stays under 8,192 bytes; execute returns `{ "result": 2 }`, reads across two calls, stays sandboxed, stops at 25 calls and reports errors; the lean list is exactly two tools under 4,096 bytes |
 | `rate-limit-headers` | what the rate-limit and `Server-Timing` headers say on three samples of three routes; missing headers are reported, not failed |
 
 Each feature file under [features/](features/README.md) lists the sub-features and gotchas.

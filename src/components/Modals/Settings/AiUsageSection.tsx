@@ -1,6 +1,6 @@
 "use client";
 
-import axios from "axios";
+import { getJson } from "@/lib/httpClient";
 import { useEffect, useState } from "react";
 import SettingsCard from "./SettingsCard";
 import SettingsSectionShell from "./SettingsSectionShell";
@@ -109,12 +109,11 @@ const AiUsageSection = () => {
   const teamName = team?.title;
   useEffect(() => {
     let cancelled = false;
-    axios
-      .get<{ teams: TeamTarget[] }>("/api/settings/ai-usage/owned-teams")
+    getJson<{ teams: TeamTarget[] }>("/api/settings/ai-usage/owned-teams")
       .then((response) => {
         if (cancelled) return;
-        const targets: TeamTarget[] = Array.isArray(response.data.teams)
-          ? response.data.teams.map((owned) => ({ ...owned }))
+        const targets: TeamTarget[] = Array.isArray(response.teams)
+          ? response.teams.map((owned) => ({ ...owned }))
           : [];
         if (teamId && !targets.some((target) => target.teamId === teamId)) {
           targets.push({ projectId, teamId, teamName: teamName ?? "This team" });
@@ -158,12 +157,11 @@ const TeamAiUsageCard = ({ target }: { target: TeamTarget }) => {
   useEffect(() => {
     let cancelled = false;
 
-    axios
-      .get<AiUsageData>("/api/settings/ai-usage", {
-        params: { teamId, projectId },
-      })
+    const params = new URLSearchParams({ teamId });
+    if (projectId !== undefined) params.set("projectId", String(projectId));
+    getJson<AiUsageData>(`/api/settings/ai-usage?${params}`)
       .then((response) => {
-        if (!cancelled) setData(response.data);
+        if (!cancelled) setData(response);
       })
       .catch((requestError) => {
         console.error(requestError);

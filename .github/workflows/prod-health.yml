@@ -183,7 +183,7 @@ jobs:
             # this commit: no code change of ours fixes that, the live site is
             # unaffected, and a retry inside this loop's budget would have won
             # above. Alerted, not red (HYCI-36).
-            notify setup deploy-build "⚠️ hypertasks: production BUILD FAILED for $SHA (${DEPLOY_ERROR_CODE:-unknown}). Live site still on the previous deploy. https://github.com/${{ github.repository }}/commit/$SHA"
+            notify setup deploy-build "⚠️ hypertasks: production BUILD FAILED for $SHA (${DEPLOY_ERROR_CODE:-unknown}). Live site still on the previous deploy. https://github.com/${GITHUB_REPOSITORY}/commit/$SHA"
             if [ "$DEPLOY_ERROR_CODE" = "out_of_memory" ]; then
               echo "::warning::Vercel's builder ran out of memory for $SHA and no retry landed; the live site is unaffected and no commit failure is proven, so this push stays green. Alert sent."
               exit 0
@@ -414,7 +414,7 @@ jobs:
           if $healthy; then
             echo "Production healthy on $SHA"
             if ! publish_health_gate "$SHA" success "Health probes passed for this SHA"; then
-              notify setup health-verdict-publish "🔴 hypertasks: production is HEALTHY on $SHA but its release verdict could not be published, so the browser checks cannot run. Investigate GitHub status writes. https://github.com/${{ github.repository }}/commit/$SHA"
+              notify setup health-verdict-publish "🔴 hypertasks: production is HEALTHY on $SHA but its release verdict could not be published, so the browser checks cannot run. Investigate GitHub status writes. https://github.com/${GITHUB_REPOSITORY}/commit/$SHA"
               echo "::error::Production is healthy on $SHA but the release verdict could not be published; the browser checks cannot run"
               exit 1
             fi
@@ -477,8 +477,8 @@ jobs:
 
           echo "rollback=true" >> "$GITHUB_OUTPUT"
           publish_health_gate "$SHA" failure "Health probes failed; rollback requested" \
-            || notify setup health-verdict-publish "⚠️ hypertasks: health FAILED for $SHA and rollback is requested, but the failure verdict could not be published. The rollback still stands. https://github.com/${{ github.repository }}/commit/$SHA"
-          notify live health-failure "🔴 hypertasks: production FAILED health checks for $SHA (home=$home, api=$apic, probe=$probe_code/$probe_status). Guarded rollback requested; investigate: https://github.com/${{ github.repository }}/commit/$SHA"
+            || notify setup health-verdict-publish "⚠️ hypertasks: health FAILED for $SHA and rollback is requested, but the failure verdict could not be published. The rollback still stands. https://github.com/${GITHUB_REPOSITORY}/commit/$SHA"
+          notify live health-failure "🔴 hypertasks: production FAILED health checks for $SHA (home=$home, api=$apic, probe=$probe_code/$probe_status). Guarded rollback requested; investigate: https://github.com/${GITHUB_REPOSITORY}/commit/$SHA"
           echo "::error::Production health checks failed; guarded rollback requested"
           exit 1
 

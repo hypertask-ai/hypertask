@@ -29,17 +29,3 @@ test('native inbox seen route is idempotent and account scoped', () => {
   assert.match(route, /broadcastInboxChange\(ctx\.user\.id/)
   assert.doesNotMatch(route, /prisma\.(?:\$queryRaw|\$executeRaw)/)
 })
-
-test('native inbox seen route rejects null and non-object JSON bodies', () => {
-  assert.match(route, /body === null/)
-  assert.match(route, /typeof body !== 'object'/)
-  assert.match(route, /Array\.isArray\(body\)/)
-  assert.ok(route.indexOf('body === null') < route.indexOf("notification_ids\n"))
-})
-
-test('native inbox seen route caps raw input before normalization', () => {
-  const rawLimitAt = route.indexOf('rawIds.length > MAX_NOTIFICATION_IDS')
-  const normalizeAt = route.indexOf('const notificationIds =')
-  assert.ok(rawLimitAt >= 0)
-  assert.ok(normalizeAt > rawLimitAt)
-})

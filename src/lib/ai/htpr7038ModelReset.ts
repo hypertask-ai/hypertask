@@ -1,11 +1,13 @@
+import type { User } from "@prisma/client";
 import { cache } from "react";
 import prisma from "@/lib/prisma";
 import { getRedis } from "@/lib/redis";
 import { ensureHtpr9019ModelChoiceAuto } from "@/lib/ai/htpr9019ModelChoiceAuto";
+import { parseUserId, type UserId } from "@/lib/ids";
 
 export type Htpr7038ModelResetResult = "done" | "reset" | "failed";
 
-const resetSavedHaikuChoicesOnce = cache(async (userId: number): Promise<Htpr7038ModelResetResult> => {
+const resetSavedHaikuChoicesOnce = cache(async (userId: UserId): Promise<Htpr7038ModelResetResult> => {
   try {
     const done = await prisma.htpr7038ModelChoiceResetDone.findUnique({
       where: { userId },
@@ -71,7 +73,10 @@ const resetSavedHaikuChoicesOnce = cache(async (userId: number): Promise<Htpr703
   }
 });
 
-export const ensureHtpr7038ModelReset = cache(async (userId: number): Promise<Htpr7038ModelResetResult> => {
+export const ensureHtpr7038ModelReset = cache(async (viewerId: User["id"]): Promise<Htpr7038ModelResetResult> => {
+  const parsedUserId = parseUserId(viewerId);
+  if (!parsedUserId.ok) return "failed";
+  const userId = parsedUserId.value;
   let hadMissingMarker = false;
   if (prisma.htpr9019ModelChoiceAutoDone?.findUnique && prisma.htpr7038ModelChoiceResetDone?.findUnique) {
     try {

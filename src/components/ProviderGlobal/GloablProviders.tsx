@@ -16,6 +16,7 @@ import {
 } from "react";
 import { Toaster } from "react-hot-toast";
 import { SINGLE_UNDO_TOASTER_ID, SingleUndoToaster } from "@/components/undoToast";
+import { APP_SHELL_RAIL_OFFSET } from "@/lib/constants/appShellRail";
 import { useMobileToastAutoDismiss } from "@/components/undoToast/useMobileToastAutoDismiss";
 import { usePathname, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -736,7 +737,7 @@ export default function GlobalProvider({
   );
 
   const handleKeyPress = async (e: KeyboardEvent) => {
-    if (sidebarChatTypingBlocksShortcuts(e)) return;
+    if (sidebarChatTypingBlocksShortcuts(e, isApple)) return;
     if (showTrialModal || emailVerificationBlocking) return;
     var cmdControl = (isApple && e.metaKey) || (!isApple && e.ctrlKey);
 
@@ -1253,10 +1254,8 @@ export default function GlobalProvider({
     <div className="scrollbar-none text-white-black">
       <Toaster
         containerClassName={mbl ? "toastContainerMobile" : ""}
-        toastOptions={{
-          duration: 3000,
-          style: { background: "#222222", color: "white" },
-        }}
+        containerStyle={appShellRailOn ? { left: APP_SHELL_RAIL_OFFSET } : undefined}
+        toastOptions={{ duration: 3000, style: { background: "#222222", color: "white" } }}
         position={mbl ? "top-right" : "bottom-left"}
       />
       <SingleUndoToaster mobile={mbl} appShellRailOn={appShellRailOn} />

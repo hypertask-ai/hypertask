@@ -1,8 +1,13 @@
 import "server-only";
+import type { User } from "@prisma/client";
+import { parseUserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { computeBoard3Tasks7dV1, type ActivationFacts } from "./activationMetric";
 
-export async function loadActivationFacts(userId: number): Promise<ActivationFacts | null> {
+export async function loadActivationFacts(inputUserId: User["id"]): Promise<ActivationFacts | null> {
+  const parsedUserId = parseUserId(inputUserId);
+  if (!parsedUserId.ok) return null;
+  const userId = parsedUserId.value;
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { joinedAt: true } });
   if (!user) return null;
   const window = { gte: user.joinedAt, lt: new Date(user.joinedAt.getTime() + 7 * 24 * 60 * 60 * 1000) };
@@ -19,7 +24,7 @@ export async function loadActivationFacts(userId: number): Promise<ActivationFac
   return { userId, signupAt: user.joinedAt, boards, tasks };
 }
 
-export async function computeActivationForUser(userId: number) {
+export async function computeActivationForUser(userId: User["id"]) {
   const facts = await loadActivationFacts(userId);
   return facts ? computeBoard3Tasks7dV1(facts) : null;
 }
