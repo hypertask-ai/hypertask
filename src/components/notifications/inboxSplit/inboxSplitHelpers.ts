@@ -79,7 +79,7 @@ export const shouldIgnoreInboxKeyTarget = (
   target: EventTarget | null,
   activeElement: Element | null | undefined,
   commandsOpen: boolean,
-  modalOrInputActive: boolean,
+  modalOrInputActive: unknown,
 ): boolean => {
   const keyTarget = target instanceof Element ? target : null;
   return Boolean(

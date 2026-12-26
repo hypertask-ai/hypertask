@@ -254,7 +254,7 @@ const InboxSplit = ({
         e.target,
         document?.activeElement,
         showCommands.show,
-        returnIfModalOrInputActive(),
+        Boolean(returnIfModalOrInputActive()),
       )
     )
       return;
@@ -507,7 +507,7 @@ const InboxSplit = ({
     const tasksPlayList = buildUniqueTasksPlaylist(_notifications);
     setTasksPlayList(tasksPlayList);
 
-    const queryParams = buildInboxQueryParams(mode, inboxConfig.urls.queryParams);
+    const queryParams = buildQueryParams(mode);
     const inboxFlowQuery = disableInboxFlow
       ? ""
       : queryParams
@@ -539,6 +539,9 @@ const InboxSplit = ({
       decisionCommentLinks,
       (!rankedSplit) ? { oldestFirst: selectedSplit === "Blocked by you", snapshot } : undefined,
     );
+
+  const buildQueryParams = (mode: string): string =>
+    buildInboxQueryParams(mode, inboxConfig.urls.queryParams);
 
   useInboxSplitKeyboardListeners({
     updateInView, handleKeyDown, handleKeyUp, prefetch: prefetchInboxTaskDetail,
