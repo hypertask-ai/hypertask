@@ -115,17 +115,9 @@ export const DeleteCommentInputSchema = getDeleteCommentBaseSchema();
 export type DeleteCommentInput = z.infer<typeof DeleteCommentInputSchema>;
 
 export function getAddCommentBaseSchema() {
-  return createTaskIdentificationBaseSchema()
+  return commentsCreateOperation.request
     .extend({
-      text: commentTextSchema,
-      content_type: commentContentTypeSchema,
-      inline_images: commentInlineImagesSchema,
-      mentions: mentionsSchema,
       attachments: inlineAttachmentsSchema,
-      kind: commentKindSchema,
-      has_attachments: hasAttachmentsSchema,
-      reply_to_comment_id: replyToCommentIdSchema,
-      reply_to_invocation_id: replyToInvocationIdSchema,
     })
     .strict();
 }
