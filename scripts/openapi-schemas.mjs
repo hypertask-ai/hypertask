@@ -12,6 +12,7 @@ const NAMED_LINK = /^(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s+from\s+["']([
 const QUERY_READ = /\b(?:searchParams|params|sp|source)\s*\.(?:get|getAll|has)\(\s*["']([\w.]+)["']/g;
 const QUERY_HELPER_READ = /\w\(\s*searchParams,\s*["'](\w+)["'](?:,\s*\d+)?(?:,\s*\[([^\]]*)\])?/g;
 const ROUTE_BODY_PARSE = /\b([\w$]+(?:\.[\w$]+)?)\.(?:safeParse|parse)\(\s*await\s+\w+\.json\(\)/;
+const BODY_VARIABLE_PARSE = /\b([\w$]+)\.(?:safeParse|parse)\(\s*(?:body|rawBody)\s*\)/;
 const QUERY_SCHEMA_READ = /\breadQueryParams\(\s*(\w+)((?:\.\w+)*)\s*,/g;
 const VALIDATORS = "src/lib/mcp-server/validations";
 const REGISTRY = "src/lib/mcp/registry";
@@ -20,6 +21,9 @@ const TASK_ID = ["common/task-identification", "createTaskIdentificationBaseSche
 const LIST_QUERY = ["common/listQuery", "listQueryToolSchema"];
 const PAGE_NUMBERS = { limit: { type: "integer" }, offset: { type: "integer" } };
 const QUERY_METHODS = new Set(["GET", "DELETE", "HEAD"]);
+const WRITE_METHODS = new Set(["POST", "PUT", "PATCH"]);
+const TASK_REFERENCE = ["task_id", "ticket_number", "unique_index", "project_id"];
+const RELATION_ENDS = ["source", "target"].flatMap((end) => TASK_REFERENCE.map((field) => `${end}_${field}`));
 
 export const BODY_VALIDATORS = {
   "POST /api/mcp/comments": ["comment.validation", "AddCommentInputSchema"],
@@ -42,6 +46,31 @@ export const BODY_VALIDATORS = {
   "PATCH /api/mcp/user/profile": ["user.validation", "UpdateProfileInputSchema"],
   "POST /api/mcp/view": ["view.validation", "CreateViewInputSchema"],
   "PATCH /api/mcp/view/[viewId]": ["view.validation", "UpdateViewInputSchema", "viewId"],
+};
+
+export const BODY_FIELDS = {
+  "POST /api/mcp/agents/create": { from: ["management.validation", "CreateAgentInputSchema"], required: ["display_name"], optional: ["project_ids", "role"] },
+  "POST /api/mcp/agents/revoke": { from: ["management.validation", "RevokeAgentInputSchema"], required: ["agent_id"] },
+  "POST /api/mcp/agents/rotate-token": { from: ["management.validation", "RevokeAgentInputSchema"], required: ["agent_id"] },
+  "POST /api/mcp/assignees/assign": { from: ["task.validation", "AssignUserInputSchema"], optional: [...TASK_REFERENCE, "intent", "user_id", "agent_id", "assign_self"] },
+  "POST /api/mcp/inbox/seen": { from: ["inbox.validation", "InboxArchiveInputSchema"], required: ["notification_ids"] },
+  "POST /api/mcp/pages/archive": { from: ["page.validation", "GetPageInputSchema"], optional: ["id", "page_id"] },
+  "POST /api/mcp/pages/restore": { from: ["page.validation", "PageHistoryInputSchema"], required: ["version_id"], optional: ["id", "page_id"] },
+  "POST /api/mcp/projects/archive": { from: ["project.validation", "ProjectAdminInputSchema"], required: ["project_id"], optional: ["status"] },
+  "POST /api/mcp/projects/[projectId]/members": { from: ["project.validation", "ProjectAdminInputSchema"], required: ["userToAdd"] },
+  "PUT /api/mcp/projects/[projectId]/playbook": { from: ["project.validation", "BoardConfigInputSchema"], optional: ["definition_of_done", "working_rules", "notes"] },
+  "PATCH /api/mcp/projects/[projectId]/sections/[sectionId]": { from: ["project.validation", "SectionCrudInputSchema"], optional: ["title", "move_after_section_id", "is_done", "auto_assign"] },
+  "POST /api/mcp/reports/create": { from: ["report.validation", "ReportCrudInputSchema"], required: ["project_id", "slug", "title", "body_html"], optional: ["description"] },
+  "POST /api/mcp/reports/update": { from: ["report.validation", "ReportCrudInputSchema"], required: ["project_id", "slug"], optional: ["title", "description", "body_html"] },
+  "POST /api/mcp/tasks/description-restore": { from: ["task.validation", "TaskDescriptionHistoryInputSchema"], required: ["version_id"], optional: TASK_REFERENCE },
+  "POST /api/mcp/tasks/related": { from: ["task.validation", "FindRelatedTasksInputSchema"], optional: [...TASK_REFERENCE, "text", "limit"] },
+  "POST /api/mcp/tasks/relations": { from: ["task.validation", "LinkTasksInputSchema"], required: ["relation_type"], optional: [...RELATION_ENDS, "project_id"] },
+  "POST /api/mcp/teams/[teamId]/boards": { from: ["project.validation", "CreateBoardInputSchema"], required: ["title", "sections"], optional: ["description", "labels", "tasks"] },
+};
+
+const REGISTRY_BODIES = {
+  "PATCH /api/mcp/decisions/{}": { required: ["action"] },
+  "POST /api/mcp/webhooks": { passthrough: ["url", "project_id", "events", "active", "delivery_id", "auth_header_name", "auth_header_value", "bearer_secret", "clear_auth_header"] },
 };
 
 export const QUERY_VALIDATORS = {
@@ -73,6 +102,26 @@ function toJsonSchema(validator, options = {}) {
   return schema;
 }
 
+const withoutDefaults = (properties) => Object.fromEntries(Object.entries(properties).map(([key, { default: _default, ...property }]) => [key, property]));
+
+const combine = (variants) => (variants.length === 1 ? variants[0] : { anyOf: variants });
+
+function requiredFields(validator) {
+  const { shape } = validator.shape ? validator : validator.in;
+  return Object.keys(shape).filter((key) => !shape[key].safeParse(undefined).success);
+}
+
+export function isUntyped({ default: _default, description: _description, ...schema }) {
+  return Object.keys(schema).length === 0 || (schema.type === "array" && isUntyped(schema.items ?? {}));
+}
+
+function assertHandlerReads(entry, name, keys, parts) {
+  const handler = parts.map(({ text }) => text).join("\n");
+  for (const key of keys) {
+    if (!new RegExp(`\\b${key}\\b`).test(handler)) throw new Error(`${entry} never reads "${key}" from ${name}`);
+  }
+}
+
 export function createSchemaReader(root) {
   const require = createRequire(path.join(root, "package.json"));
   const modules = new Map();
@@ -91,7 +140,7 @@ export function createSchemaReader(root) {
 
   function validatorSchema([file, name]) {
     if (!validators) {
-      const bindings = [...Object.values(BODY_VALIDATORS), ...Object.values(QUERY_VALIDATORS), LIST_QUERY, TASK_ID];
+      const bindings = [...Object.values(BODY_VALIDATORS), ...Object.values(BODY_FIELDS).map(({ from }) => from), ...Object.values(QUERY_VALIDATORS), LIST_QUERY, TASK_ID];
       const keys = [...new Set(bindings.map(([from, exported]) => `${from}#${exported}`))];
       const lines = keys.map((key) => key.split("#")).map(([from, exported], index) => `export { ${exported} as v${index} } from "./${VALIDATORS}/${from}"`);
       const loaded = evaluate(lines.join("\n"), root);
@@ -102,19 +151,37 @@ export function createSchemaReader(root) {
     return toJsonSchema(typeof validator === "function" ? validator() : validator);
   }
 
-  function readResponseSchemas() {
+  function registryRequest({ request, requestExtraFields = {}, restTask, restRequest }, key) {
+    const { required, passthrough = [] } = REGISTRY_BODIES[key] ?? {};
+    const validators = [restTask, restRequest].filter(Boolean);
+    const parsed = validators.map((validator) => toJsonSchema(validator));
+    const requested = request ? toJsonSchema(request).properties : {};
+    const documented = { ...validatorSchema(TASK_ID).properties, ...toJsonSchema(z.object(requestExtraFields)).properties, ...requested };
+    const extra = Object.fromEntries(passthrough.filter((name) => requested[name]).map((name) => [name, requested[name]]));
+    const properties = Object.entries(Object.assign({}, ...parsed.map((schema) => schema.properties), extra))
+      .map(([name, property]) => [name, isUntyped(property) ? documented[name] ?? property : property]);
+    const needed = required ?? validators.flatMap(requiredFields);
+    return { ...Object.assign({}, ...parsed), properties: withoutDefaults(Object.fromEntries(properties)), required: needed.length > 0 ? needed : undefined };
+  }
+
+  function readRegistry() {
     const files = fs.readdirSync(path.join(root, REGISTRY)).filter((file) => file.endsWith(".ts")).sort();
     const loaded = evaluate(files.map((file, index) => `export * as m${index} from "./${REGISTRY}/${path.basename(file, ".ts")}"`).join("\n"), root);
     const isRecord = (value) => Boolean(value) && typeof value === "object";
     const exported = files.flatMap((_, index) => Object.values(loaded[`m${index}`])).filter(isRecord);
     const operations = new Set(exported.flatMap((value) => [value, ...Object.values(value).filter(isRecord)]));
-    const schemas = new Map();
-    for (const { method, path: route, response } of operations) {
-      if (typeof method !== "string" || typeof route !== "string" || !response) continue;
+    const responses = new Map();
+    const requests = new Map();
+    const add = (schemas, key, schema) => schemas.set(key, [...(schemas.get(key) ?? []), schema]);
+    for (const operation of operations) {
+      const { method, path: route, response, restRequest } = operation;
+      if (typeof method !== "string" || typeof route !== "string") continue;
       const key = operationKey(method, route);
-      schemas.set(key, [...(schemas.get(key) ?? []), toJsonSchema(response, { override: describeResponseNode })]);
+      if (response) add(responses, key, toJsonSchema(response, { override: describeResponseNode }));
+      if (restRequest && WRITE_METHODS.has(method)) add(requests, key, registryRequest(operation, key));
     }
-    return new Map([...schemas].map(([key, variants]) => [key, variants.length === 1 ? variants[0] : { anyOf: variants }]));
+    const combined = (schemas) => new Map([...schemas].map(([key, variants]) => [key, combine(variants)]));
+    return { responses: combined(responses), requests: combined(requests) };
   }
 
   function readModule(file) {
@@ -182,26 +249,54 @@ export function createSchemaReader(root) {
     return toJsonSchema(evaluate(contents.join("\n"), path.dirname(file)).schema);
   }
 
-  function requestSchema(entry, parts) {
+  function parsedSchema(parts, pattern) {
     for (const { file, text } of parts) {
-      const name = ROUTE_BODY_PARSE.exec(text)?.[1];
-      if (name) {
-        const resolved = routeSchema(file, name);
-        if (resolved) return resolved;
-      }
+      const name = pattern.exec(text)?.[1];
+      const resolved = name && routeSchema(file, name);
+      if (resolved) return resolved;
     }
+    return undefined;
+  }
+
+  function localSchema(parts) {
+    const schema = parsedSchema(parts, BODY_VARIABLE_PARSE);
+    if (!schema?.properties) return schema;
+    const taskId = validatorSchema(TASK_ID).properties;
+    const properties = Object.entries(schema.properties).map(([key, property]) => [key, isUntyped(property) ? taskId[key] ?? property : property]);
+    return { ...schema, properties: Object.fromEntries(properties) };
+  }
+
+  function boundSchema(entry, parts) {
     const binding = BODY_VALIDATORS[entry];
     if (!binding) return undefined;
     const [, name, ...omitted] = binding;
     const { additionalProperties: _strict, ...schema } = validatorSchema(binding);
-    const handler = parts.map(({ text }) => text).join("\n");
-    const properties = Object.entries(schema.properties).filter(([key]) => key !== "id" && !omitted.includes(key));
-    for (const [key] of properties) {
-      if (!new RegExp(`\\b${key}\\b`).test(handler)) throw new Error(`${entry} never reads "${key}" from ${name}`);
-    }
+    const properties = Object.fromEntries(Object.entries(schema.properties).filter(([key]) => key !== "id" && !omitted.includes(key)));
+    assertHandlerReads(entry, name, Object.keys(properties), parts);
     const required = (schema.required ?? []).filter((key) => !omitted.includes(key));
-    const typed = Object.fromEntries(properties.map(([key, { default: _default, ...property }]) => [key, property]));
-    return { ...schema, properties: typed, required: required.length > 0 ? required : undefined };
+    return { ...schema, properties: withoutDefaults(properties), required: required.length > 0 ? required : undefined };
+  }
+
+  function pickedSchema(entry, parts) {
+    const binding = BODY_FIELDS[entry];
+    if (!binding) return undefined;
+    const { from, required = [], optional = [] } = binding;
+    const { properties } = validatorSchema(from);
+    const fields = [...required, ...optional];
+    const unknown = fields.find((key) => !properties[key]);
+    if (unknown) throw new Error(`${from[1]} does not define "${unknown}"`);
+    assertHandlerReads(entry, from[1], fields, parts);
+    const picked = Object.fromEntries(fields.map((key) => [key, properties[key]]));
+    return { type: "object", properties: withoutDefaults(picked), required: required.length > 0 ? required : undefined };
+  }
+
+  function requestSchema(entry, parts) {
+    const [method, route] = entry.split(" ");
+    return parsedSchema(parts, ROUTE_BODY_PARSE)
+      ?? boundSchema(entry, parts)
+      ?? pickedSchema(entry, parts)
+      ?? registry.requests.get(operationKey(method, route))
+      ?? (WRITE_METHODS.has(method) ? localSchema(parts) : undefined);
   }
 
   function querySchema(file, text, name, member) {
@@ -229,8 +324,10 @@ export function createSchemaReader(root) {
     });
   }
 
+  const registry = readRegistry();
+
   return {
-    responseSchemas: readResponseSchemas(),
+    responseSchemas: registry.responses,
     readOperation(file, method, entry) {
       const parts = [...closure(file, method, true).values()].filter(({ text }) => text);
       return {
