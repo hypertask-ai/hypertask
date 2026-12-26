@@ -30,7 +30,7 @@ Shared house rules govern; [HT Product Lead](.claude/agents/product-lead.md) and
 - Trashed rows never show in a read; only trash and restore reads spread `anyStatus`.
 - A ticket number never changes after creation.
 - Feature flags are opt-in: new money or customer-email changes, and major new visible UI features, default to an Owner + QA flag; routine bugfixes, access hardening, data-deletion fixes, speed optimizations and small UI tweaks ship to Everyone; high-risk paths and root hydration changes still require a flag.
-- Agents never switch Off; an agent-set Off returns on its comment link, never Everyone; Valentin's Off needs his yes. Failures hold at Owner + QA.
+- Any active Valentin-owned manager session executes his direct chat flag switch (including Off) immediately with no extra confirmation; runners never switch Off without his approval; failures hold at Owner + QA.
 - Hypertask board: 15 (https://app.hypertask.ai/project?id=15).
 - Agent work runs on subscriptions; pay-per-use AI APIs need Valentin's yes; monthly free Anthropic and Google API gifts are client-only.
 - Never re-ask a settled policy decision in .claude/reference/settled-decisions.json (Option 1 AI auto-release and 400-line flag-deletion cap exemption are live).
