@@ -2,9 +2,11 @@
 
 import { useFlag } from "@/hooks/useFlag";
 import { getActiveAccountId, switchAccount, type SwitchAccount } from "@/lib/auth/accounts";
+import { ACCOUNT_SWITCH_GUARD } from "@/lib/auth/ticketDetailLocator";
 import { HTPR_10877_REMEMBER_ACCOUNT_VIEW_FLAG } from "@/lib/flags/definitions/htpr-10877-remember-account-view";
 
 const ACCOUNT_LAST_ROUTE = "ht-account-last-route";
+const RESTORED_ROUTE_GUARD_SECONDS = 5;
 const MAX_ROUTE_LENGTH = 2048;
 const PARSE_ORIGIN = "https://route.invalid";
 const UNSAFE_CHARACTERS = /[\u0000-\u001f\u007f\\]/;
@@ -58,6 +60,11 @@ export function clearRememberedAccountRoute(accountId: number) {
 
 const withoutHash = (route: string) => route.split("#", 1)[0];
 
+function setRestoredRouteGuard(maxAgeSeconds: number) {
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${ACCOUNT_SWITCH_GUARD}=${maxAgeSeconds > 0 ? "1" : ""}; Path=/; Max-Age=${maxAgeSeconds}; SameSite=Lax${secure}`;
+}
+
 async function switchToRememberedView(account: SwitchAccount): Promise<boolean> {
   const here = window.location.pathname + window.location.search + window.location.hash;
   const activeId = getActiveAccountId();
@@ -65,11 +72,16 @@ async function switchToRememberedView(account: SwitchAccount): Promise<boolean> 
   if (activeId !== null && !pageUnavailable) rememberAccountRoute(Number(activeId), here);
 
   const route = readRememberedAccountRoute(account.id);
+  if (route) setRestoredRouteGuard(RESTORED_ROUTE_GUARD_SECONDS);
   const switched = await switchAccount(account.sessionToken, route ?? "/inbox");
-  if (!switched || !route) return switched;
+  if (!switched) {
+    if (route) setRestoredRouteGuard(0);
+    return false;
+  }
+  if (!route) return true;
 
   clearRememberedAccountRoute(account.id);
-  const onlyHashChanges = route !== here && route.includes("#") && withoutHash(route) === withoutHash(here);
+  const onlyHashChanges = route !== here && withoutHash(route) === withoutHash(here);
   if (onlyHashChanges) window.location.reload();
   return true;
 }

@@ -121,21 +121,28 @@ test("a page the account cannot open is never saved", async (t) => {
   assert.equal(app.here(), "/inbox");
 });
 
-test("a saved page that bounces back to the other account is tried only once", async (t) => {
+test("a saved page sets the sibling-switch guard so losing access cannot bounce back, and is tried once", async (t) => {
   const app = browser(t);
   app.localStorage.setItem(KEY, JSON.stringify({ 2: "/project?id=99" }));
   await app.shortcut(B);
   assert.equal(app.here(), "/project?id=99");
+  assert.match(document.cookie, /\bht-account-switch-tried=1\b/);
   app.page.activeId = 1;
   await app.shortcut(B);
   assert.equal(app.here(), "/inbox");
 });
 
-for (const [saved, reloads] of [["/project?id=15#c2", 1], ["/project?id=15", 1], ["/project?id=16#c2", 0]]) {
-  test(`switching on /project?id=15 to a saved ${saved} loads the new account's page`, async (t) => {
+for (const [from, saved, reloads] of [
+  ["/project?id=15", "/project?id=15#c2", 1],
+  ["/project?id=15#c2", "/project?id=15", 1],
+  ["/project?id=15#c1", "/project?id=15#c2", 1],
+  ["/project?id=15", "/project?id=15", 1],
+  ["/project?id=15", "/project?id=16#c2", 0],
+]) {
+  test(`switching on ${from} to a saved ${saved} loads the new account's page`, async (t) => {
     const app = browser(t);
     app.localStorage.setItem(KEY, JSON.stringify({ 2: saved }));
-    app.visit("/project?id=15");
+    app.visit(from);
     await app.shortcut(B);
     assert.deepEqual([app.here(), app.page.reloads], [saved, reloads]);
   });
