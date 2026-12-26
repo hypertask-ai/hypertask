@@ -186,7 +186,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
             );
           } else if (currentItemIndex === descriptionVirtualIndex) {
             contentToRender = serverRowsShown ? (
-              <ServerRenderedDescription {...descriptionAuthor} steadyRows={steadyRows} />
+              <ServerRenderedDescription {...descriptionAuthor} />
             ) : (
               <Description
                 {...descriptionAuthor}
@@ -295,7 +295,8 @@ type DescriptionAuthor = {
   subject: import("@/models/personHovercard").PersonHovercardSubject | null;
 };
 
-const ServerRenderedDescription = ({ steadyRows, ...author }: DescriptionAuthor & { steadyRows: boolean }) => {
+const ServerRenderedDescription = (author: DescriptionAuthor) => {
+  const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
   const isMbl = useContext(MobileViewContext);
   const { setCarousalItems } = useTaskContext();
   const { description, descriptionAttachments } = useDescriptionAndCommentsContext();
