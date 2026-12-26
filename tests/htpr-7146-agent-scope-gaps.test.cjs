@@ -171,7 +171,7 @@ for (const [mode, kind] of cases) {
     assert.equal(other.status, 200);
     assert.equal((await other.json()).idempotent_replayed, sharedKey ? true : undefined);
     assert.deepEqual(f.writes, sharedKey ? ['create'] : ['create', 'create']);
-    assert.notEqual(store.createIdempotencyRedisKey('create_board', 6, 'key', body, 'a'), store.createIdempotencyRedisKey('create_board', 6, 'key', body, 'b'));
+    assert.notEqual(store.createIdempotencyRedisKey('create_board', 6, 'key', 'a'), store.createIdempotencyRedisKey('create_board', 6, 'key', 'b'));
   });
 }
 

@@ -5,6 +5,7 @@ import {
   ListCustomFieldsInputSchema,
   SetCustomFieldValueInputSchema,
 } from '../../validations/custom-field.validation';
+import type { ProjectId, TaskId } from "@/lib/ids";
 
 export type CustomFieldType =
   | 'Text'
@@ -21,7 +22,7 @@ export interface CustomFieldOption {
 
 export interface CustomFieldDefinition {
   id: string;
-  projectId: number;
+  projectId: ProjectId | number;
   name: string;
   type: CustomFieldType;
   options: CustomFieldOption[] | null;
@@ -34,14 +35,14 @@ export interface CustomFieldDefinition {
 
 export interface ListCustomFieldsResponse {
   success: true;
-  projectId: number;
+  projectId: ProjectId | number;
   customFields: CustomFieldDefinition[];
 }
 
 export interface CustomFieldValue {
   id: string;
   fieldId: string;
-  taskId: number;
+  taskId: TaskId | number;
   value: string;
   numericValue: number | null;
   updatedAt: string;
@@ -49,7 +50,7 @@ export interface CustomFieldValue {
 
 export interface SetCustomFieldValueResponse {
   success: true;
-  taskId: number;
+  taskId: TaskId | number;
   customField: {
     id: string;
     name: string;
