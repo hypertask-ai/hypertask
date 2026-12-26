@@ -1608,7 +1608,15 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "type": {},
+                  "text": {},
+                  "link": {},
+                  "options": {},
+                  "replyToMessageId": {}
+                },
+                "additionalProperties": {}
               }
             }
           }
@@ -1672,11 +1680,20 @@
           "agents.chat"
         ],
         "requestBody": {
-          "required": false,
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value"
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -3468,6 +3485,31 @@
                       ]
                     }
                   },
+                  "kind": {
+                    "description": "An agent comment with no kind is saved to the agent log, not the ticket thread, and people do not see it. Add kind question, qa or done to post for people. Attachments require an explicit kind. People comments use short plain sentences, without technical details or status lines. To post for people, pass kind: question for a decision by a person, qa for a QA verdict, or done for the closing summary.",
+                    "type": "string",
+                    "enum": [
+                      "question",
+                      "qa",
+                      "done"
+                    ]
+                  },
+                  "has_attachments": {
+                    "description": "Set true when files will be attached after creation. Agents must also choose kind: question, qa or done.",
+                    "type": "boolean"
+                  },
+                  "reply_to_comment_id": {
+                    "description": "For agent replies, the comment ID that invoked the agent. This routes the answer to the requester's Important inbox.",
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "reply_to_invocation_id": {
+                    "description": "For agent replies, the agent Mentioned notification ID that invoked the agent. Use this when the mention was in the task description, which has no comment ID. Routes the answer to the requester's Important inbox.",
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
                   "attachments": {
                     "description": "Files to attach after the operation succeeds. Each file needs filename, content_type, and exactly one of data (base64 bytes; 3145728 decoded bytes total) or url (HTTP(S), for files up to 15 MB).",
                     "minItems": 1,
@@ -3505,31 +3547,6 @@
                       ],
                       "additionalProperties": false
                     }
-                  },
-                  "kind": {
-                    "description": "An agent comment with no kind is saved to the agent log, not the ticket thread, and people do not see it. Add kind question, qa or done to post for people. Attachments require an explicit kind. People comments use short plain sentences, without technical details or status lines. To post for people, pass kind: question for a decision by a person, qa for a QA verdict, or done for the closing summary.",
-                    "type": "string",
-                    "enum": [
-                      "question",
-                      "qa",
-                      "done"
-                    ]
-                  },
-                  "has_attachments": {
-                    "description": "Set true when files will be attached after creation. Agents must also choose kind: question, qa or done.",
-                    "type": "boolean"
-                  },
-                  "reply_to_comment_id": {
-                    "description": "For agent replies, the comment ID that invoked the agent. This routes the answer to the requester's Important inbox.",
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
-                  },
-                  "reply_to_invocation_id": {
-                    "description": "For agent replies, the agent Mentioned notification ID that invoked the agent. Use this when the mention was in the task description, which has no comment ID. Routes the answer to the requester's Important inbox.",
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
                   }
                 },
                 "required": [
@@ -4018,58 +4035,6 @@
         "tags": [
           "decisions.manage"
         ],
-        "parameters": [
-          {
-            "name": "project_id",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "description": "Optional status filter for list.",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "pending",
-                "answered",
-                "cancelled"
-              ]
-            }
-          },
-          {
-            "name": "task_id",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "ticket_number",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 50,
-              "pattern": "^[a-zA-Z0-9_-]+$"
-            }
-          },
-          {
-            "name": "unique_index",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "Successful response",
@@ -4255,45 +4220,6 @@
         "description": "Create, read, update, publish, and delete drafts",
         "tags": [
           "drafts.manage"
-        ],
-        "parameters": [
-          {
-            "name": "project_id",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "task_id",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "ticket_number",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 50,
-              "pattern": "^[a-zA-Z0-9_-]+$"
-            }
-          },
-          {
-            "name": "unique_index",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          }
         ],
         "responses": {
           "200": {
@@ -5558,17 +5484,6 @@
         ],
         "parameters": [
           {
-            "name": "format",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "markdown",
-                "html"
-              ]
-            }
-          },
-          {
             "name": "id",
             "in": "query",
             "schema": {
@@ -5773,15 +5688,6 @@
         "description": "Create, read, search, update, archive, and restore pages",
         "tags": [
           "pages.manage"
-        ],
-        "parameters": [
-          {
-            "name": "q",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
         ],
         "responses": {
           "200": {
@@ -7504,24 +7410,6 @@
         "tags": [
           "reports.manage"
         ],
-        "parameters": [
-          {
-            "name": "project_id",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "slug",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "Successful response",
@@ -7561,17 +7449,6 @@
         "description": "Create, read, update, and delete saved reports",
         "tags": [
           "reports.manage"
-        ],
-        "parameters": [
-          {
-            "name": "project_id",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          }
         ],
         "responses": {
           "200": {
@@ -7713,24 +7590,6 @@
         "tags": [
           "reports.manage"
         ],
-        "parameters": [
-          {
-            "name": "project_id",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "range",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "Successful response",
@@ -7829,6 +7688,7 @@
                 "properties": {
                   "scope": {
                     "default": "user",
+                    "description": "Skill scope: 'user' for a personal skill or 'project' for a project skill",
                     "type": "string",
                     "enum": [
                       "user",
@@ -7869,6 +7729,7 @@
                   },
                   "enabled": {
                     "default": true,
+                    "description": "Whether the skill is enabled",
                     "type": "boolean"
                   }
                 }
@@ -7941,6 +7802,7 @@
                   },
                   "dry_run": {
                     "default": false,
+                    "description": "Preview imports without saving them",
                     "type": "boolean"
                   },
                   "slugs": {
@@ -8081,6 +7943,7 @@
                     "type": "string"
                   },
                   "enabled": {
+                    "description": "Whether the skill is enabled",
                     "type": "boolean"
                   }
                 }
@@ -8627,24 +8490,6 @@
         "description": "Assign people and attach files",
         "tags": [
           "tasks.assignment"
-        ],
-        "parameters": [
-          {
-            "name": "attachment_id",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "task_id",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          }
         ],
         "responses": {
           "200": {
@@ -9394,7 +9239,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "task_id": {},
+                  "ticket_number": {},
+                  "unique_index": {},
+                  "project_id": {},
+                  "type": {},
+                  "title": {},
+                  "url": {},
+                  "summary": {}
+                },
+                "additionalProperties": {}
               }
             }
           }
@@ -10590,7 +10446,16 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "task_id": {},
+                  "ticket_number": {},
+                  "project_id": {},
+                  "session_id": {},
+                  "status": {},
+                  "resume_command": {}
+                },
+                "additionalProperties": {}
               }
             }
           }
@@ -11362,57 +11227,6 @@
         "tags": [
           "time.manage"
         ],
-        "parameters": [
-          {
-            "name": "board",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "from",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "running",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "task",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "team",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "to",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "user",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "Successful response",
@@ -12025,65 +11839,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 100
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "projectId",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "sort_by",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "title",
-                "createdAt",
-                "lastUsedAt"
-              ]
-            }
-          },
-          {
-            "name": "sort_order",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "asc",
-                "desc"
-              ]
-            }
-          },
-          {
-            "name": "visibility",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "Public",
-                "Private"
-              ]
-            }
           }
         ],
         "responses": {
@@ -12684,15 +12439,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "project_id",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
           }
         ],
         "responses": {
@@ -12784,13 +12530,6 @@
         "parameters": [
           {
             "name": "agent_id",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "id",
             "in": "query",
             "schema": {
               "type": "string"
