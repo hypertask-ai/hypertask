@@ -183,6 +183,7 @@ test(`create task`, { tag: [idTag('create-task'), '@mobile'] }, async ({ page })
 })
 
 test(`edit description`, { tag: [idTag('edit-description')] }, async ({ page, request }) => {
+  test.setTimeout(90_000)
   const board = requireBoard()
   const created = await createTask(request, {
     title: `${QA_TASK_PREFIX} edit-description journey ${Date.now()}`,
@@ -196,15 +197,22 @@ test(`edit description`, { tag: [idTag('edit-description')] }, async ({ page, re
 
   const marker = `qajourney${Date.now()}`
 
-  await page.locator('#description-container').dblclick()
   const editor = page.locator('#description-input .ProseMirror[contenteditable="true"]')
-  await editor.waitFor({ state: 'visible', timeout: 5_000 })
+  await expect(async () => {
+    await page.locator('#description-container').dblclick({ timeout: 4_000 })
+    await expect(editor).toBeVisible({ timeout: 4_000 })
+  }, 'description editor did not open').toPass({ timeout: 30_000 })
   await editor.click()
   await page.keyboard.type(`QA journey description ${marker} `)
   await page.keyboard.press('Control+b')
   await page.keyboard.type('bold-part')
   await page.keyboard.press('Control+b')
+  const saving = page.waitForResponse(
+    (res) => res.url().includes('/api/tasks/single') && res.request().method() === 'PUT' && (res.request().postData() || '').includes(marker),
+    { timeout: 20_000 },
+  )
   await page.keyboard.press('Escape')
+  expect((await saving).ok(), 'description save request failed').toBe(true)
 
   await page.reload()
   const descriptionAfterReload = page.locator('#description-input .ProseMirror[contenteditable="false"]')

@@ -9,9 +9,11 @@ Production CLI upgrades use two small merges so an untrusted pull request cannot
 
 No transition is active now: native CLI 2.0.10 (release v0.2.15) is the current version in the runner lock, the contract and both workflows, and npm latest must equal it or its exact next patch.
 
+The browser smoke contract and the MCP client eval run commands instead of comparing catalogs, so they pin a newer release on their own: v0.2.76. The two parity jobs move to it after its added commands are mapped in `contract.json`. Until then `feedback`, `chat listen` and `chat reply` stay `planned` there, although the current native CLI already ships them.
+
 The next-patch allowance only compares version numbers. The contract, the runner lock and the downloaded binary must still match the reviewed pin exactly, and `parity-contract-trusted` accepts no next version.
 
-The app serves the contract version to CLI clients in the `x-cli-latest-version` response header.
+The app serves `latestCliRelease.version` from the contract to CLI clients in the `x-cli-latest-version` response header. It is the newest native release in `hypertask-ai/cli` (0.2.x), not the npm wrapper version in `cliPackage` (2.0.x) and not the binary the parity runner executes.
 
 The `pull_request_target` check always compares the candidate runner files with the protected base branch and treats candidate source as data only.
 

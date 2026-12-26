@@ -78,7 +78,7 @@ export async function handleMcpTokenRefresh(
 
     return createUnauthorizedResponse(
       'Invalid or missing authentication token.',
-      'invalid_token'
+      oldToken ? 'invalid_token' : 'missing_token'
     )
   }
 
@@ -100,7 +100,7 @@ export async function handleMcpTokenRefresh(
   if (!oldToken || !oldDecoded?.exp) {
     return createUnauthorizedResponse(
       'Invalid or missing authentication token.',
-      'invalid_token'
+      oldToken ? 'invalid_token' : 'missing_token'
     )
   }
 

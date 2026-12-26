@@ -1,3 +1,4 @@
+import { internalServerProblem } from '@/lib/api/problemDetails'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
@@ -19,8 +20,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
     const ctx = await validateMcpAuth(request)
     if (!ctx) {
       return createUnauthorizedResponse(
-        'Invalid or missing authentication token.',
-        'invalid_token'
+        'Invalid or missing authentication token.'
       )
     }
     const user = ctx.user;
@@ -69,13 +69,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
     } satisfies ListLabelsResponse)
   } catch (error) {
     reportMcpOperationCrash(request, error)
-    return NextResponse.json(
-      {
-        success: false,
-        error: error instanceof Error ? error.message : 'Failed to list labels',
-      },
-      { status: 500 }
-    )
+    return internalServerProblem(error, request, 'Failed to list labels')
   }
 
   })(request)
@@ -90,8 +84,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
     const ctx = await validateMcpAuth(request)
     if (!ctx) {
       return createUnauthorizedResponse(
-        'Invalid or missing authentication token.',
-        'invalid_token'
+        'Invalid or missing authentication token.'
       )
     }
     const roleRefusal = await requireAgentWriteRole(ctx)
@@ -172,13 +165,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
     )
   } catch (error) {
     reportMcpOperationCrash(request, error)
-    return NextResponse.json(
-      {
-        success: false,
-        error: 'Internal server error',
-      },
-      { status: 500 }
-    )
+    return internalServerProblem(error, request)
   }
 
   })(request)

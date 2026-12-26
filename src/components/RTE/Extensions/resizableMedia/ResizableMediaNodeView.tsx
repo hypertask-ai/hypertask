@@ -352,13 +352,13 @@ export const ResizableMediaNodeView = ({
     <NodeViewWrapper
       as="article"
       className={`
-        media-node-view not-prose transition-all ease-in-out w-full
+        media-node-view not-prose relative my-2 flex w-full
         ${node.attrs.dataFloat ? `f-${node.attrs.dataFloat}` : ""}
         ${node.attrs.dataAlign ? `justify-${node.attrs.dataAlign}` : ""}
         ${isLoading ? "is-loading" : ""}
       `}
     >
-      <div className="w-fit flex relative group transition-all ease-in-out">
+      <div className="w-fit flex relative group">
         {mediaType === "img" && !canRenderImage && (
           <UnrenderableMedia
             src={normalizeImageSource(node.attrs.src)}

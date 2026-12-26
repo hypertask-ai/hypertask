@@ -20,7 +20,7 @@ export const commentsCreateRequestSchema = createTaskIdentificationBaseSchema().
   content_type: z.enum(['html', 'markdown']).optional().describe('Input format for text. Defaults to HTML.'),
   inline_images: z.boolean().optional(),
   mentions: z.array(mentionEntrySchema).optional()
-    .describe('One entry per person mentioned in the text. Pass a display name or user id ("Mohsin" or "193") and the server resolves it against the board members, turning each @Name in the text into a real mention that notifies the person. An unknown or ambiguous name is refused with close matches and nothing posts. Object form { user_id, display_name } still works. List names with list_project_members.'),
+    .describe('One display name or user id ("Mohsin" or "193") per @Name in the text; each becomes a real mention that notifies that board member. An unknown or ambiguous name is refused and nothing posts. { user_id, display_name } also works. List names with list_project_members.'),
   kind: z.enum(['question', 'qa', 'done']).optional()
     .describe('An agent comment with no kind is saved to the agent log, not the ticket thread, and people do not see it. Add kind question, qa or done to post for people. Attachments require an explicit kind. People comments use short plain sentences, without technical details or status lines. To post for people, pass kind: question for a decision by a person, qa for a QA verdict, or done for the closing summary.'),
   has_attachments: z.boolean().optional()
@@ -28,7 +28,7 @@ export const commentsCreateRequestSchema = createTaskIdentificationBaseSchema().
   reply_to_comment_id: replyIdSchema('reply_to_comment_id')
     .describe('For agent replies, the comment ID that invoked the agent. This routes the answer to the requester\'s Important inbox.'),
   reply_to_invocation_id: replyIdSchema('reply_to_invocation_id')
-    .describe('For agent replies, the agent Mentioned notification ID that invoked the agent. Use this when the mention was in the task description, which has no comment ID. Routes the answer to the requester\'s Important inbox.'),
+    .describe('For agent replies to a mention in a task description: the Mentioned notification ID. Routes the answer to the requester\'s Important inbox.'),
 }).strict();
 
 const restIdSchema = restIdentifier(z.coerce.number().int().positive());

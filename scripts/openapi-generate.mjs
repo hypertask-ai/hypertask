@@ -5,7 +5,7 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { BODY_VALIDATORS, createSchemaReader, QUERY_VALIDATORS } from "./openapi-schemas.mjs";
+import { BODY_FIELDS, BODY_VALIDATORS, createSchemaReader, isUntyped, operationKey, QUERY_VALIDATORS } from "./openapi-schemas.mjs";
 
 export const SPEC_FILE = "src/generated/openapi.json";
 export const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"];
@@ -21,6 +21,8 @@ const ERROR_RESPONSES = {
   401: ["Unauthorized", "The bearer token is missing or invalid"],
   403: ["Forbidden", "The caller lacks access to this resource"],
   404: ["NotFound", "The resource does not exist"],
+  409: ["Conflict", "The request conflicts with the current state of the resource"],
+  422: ["UnprocessableContent", "The request is well formed but cannot be processed"],
   429: ["TooManyRequests", "The caller exceeded its rate limit"],
   500: ["InternalServerError", "The server failed to handle the request"],
 };
@@ -35,6 +37,30 @@ const ERROR_SCHEMA = {
     allowed_values: { type: "array", items: { type: ["string", "number", "boolean", "null"] } },
   },
   anyOf: [{ required: ["error"] }, { required: ["message"] }],
+};
+const PROBLEM_SCHEMA = {
+  type: "object",
+  description: "RFC 9457 Problem Details with the legacy Hypertask error fields",
+  properties: {
+    type: { type: "string", format: "uri-reference" },
+    title: { type: "string" },
+    status: { type: "integer" },
+    detail: { type: "string" },
+    instance: { type: "string", format: "uri-reference" },
+    ...ERROR_SCHEMA.properties,
+  },
+  required: ["type", "title", "status", "detail"],
+};
+const ERROR_CONTENT = {
+  "application/problem+json": { schema: { $ref: "#/components/schemas/ProblemDetails" } },
+  "application/json": { schema: { $ref: "#/components/schemas/Error" } },
+};
+const IDEMPOTENCY_KEY_PARAMETER = {
+  name: "Idempotency-Key",
+  in: "header",
+  required: false,
+  description: "Unique key for this write. A retry with the same key and body does not repeat the write.",
+  schema: { type: "string", maxLength: 256 },
 };
 const RETRY_AFTER = { "Retry-After": { description: "Seconds to wait before retrying", schema: { type: "integer" } } };
 const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -109,15 +135,15 @@ function handlerSource(sources, method) {
   return sources.flatMap((text) => text.split(/^(?=export\b)/m).filter((chunk) => start.test(chunk))).join("\n");
 }
 
-function successResponses(handler, sources) {
+function successResponses(handler, sources, responseSchema) {
   const statuses = [...new Set(Array.from(handler.matchAll(/\bstatus:\s*(20[0124])\b/g), ([, status]) => status))];
   const whole = sources.join("\n");
   if (statuses.length === 0 && /status:\s*404\b/.test(whole) && !/\.json\(|status:\s*2\d\d/.test(whole)) return {};
-  const content = (status) => (status === "204" ? {} : { content: JSON_OBJECT });
+  const content = (status) => (status === "204" ? {} : { content: responseSchema ? { "application/json": { schema: responseSchema } } : JSON_OBJECT });
   return Object.fromEntries((statuses.length > 0 ? statuses : ["200"]).map((status) => [status, { description: SUCCESS_RESPONSES[status], ...content(status) }]));
 }
 
-function buildOperation(method, route, job, sources, { requestSchema, queryParameters }) {
+function buildOperation(method, route, job, sources, { requestSchema, queryParameters, acceptsIdempotencyKey }, responseSchema) {
   const tag = job ? job.id : UNMAPPED_TAG.name;
   const operation = {
     operationId: operationId(method, route),
@@ -125,15 +151,16 @@ function buildOperation(method, route, job, sources, { requestSchema, queryParam
     description: job ? job.title : UNMAPPED_TAG.description,
     tags: [tag],
   };
-  if (queryParameters.length > 0) operation.parameters = queryParameters;
+  const parameters = acceptsIdempotencyKey ? [...queryParameters, { $ref: "#/components/parameters/IdempotencyKey" }] : queryParameters;
+  if (parameters.length > 0) operation.parameters = parameters;
   const handler = handlerSource(sources, method);
   if (requestSchema) {
-    operation.requestBody = { required: Boolean(requestSchema.required?.length), content: { "application/json": { schema: requestSchema } } };
+    operation.requestBody = { required: (requestSchema.anyOf ?? [requestSchema]).every(({ required }) => required?.length > 0), content: { "application/json": { schema: requestSchema } } };
   } else if (BODY_METHODS.has(method) || JSON_BODY_READ.test(handler)) {
     operation.requestBody = { required: false, content: JSON_OBJECT };
   }
   operation.responses = {
-    ...successResponses(handler, sources),
+    ...successResponses(handler, sources, responseSchema),
     ...Object.fromEntries(
       Object.entries(ERROR_RESPONSES).map(([status, [name]]) => [status, { $ref: `#/components/responses/${name}` }]),
     ),
@@ -150,8 +177,12 @@ export function buildOpenApiSpec({ root = defaultRoot } = {}) {
   const reader = createSchemaReader(root);
   const routes = discoverRoutes(root);
   const entries = new Set(routes.flatMap(({ route, methods }) => methods.map((method) => `${method} ${route}`)));
-  for (const entry of Object.keys({ ...BODY_VALIDATORS, ...QUERY_VALIDATORS })) {
+  for (const entry of Object.keys({ ...BODY_VALIDATORS, ...BODY_FIELDS, ...QUERY_VALIDATORS })) {
     if (!entries.has(entry)) throw new Error(`No route serves the mapped operation ${entry}`);
+  }
+  const served = new Set(routes.flatMap(({ route, methods }) => methods.map((method) => operationKey(method, route))));
+  for (const key of reader.responseSchemas.keys()) {
+    if (!served.has(key)) throw new Error(`No route serves the registry operation ${key}`);
   }
   for (const { route, file, methods, sources } of routes) {
     const jobs = new Map(methods.map((method) => [method, jobFor(`${method} ${route}`)]));
@@ -163,7 +194,7 @@ export function buildOpenApiSpec({ root = defaultRoot } = {}) {
       const job = jobs.get(method) ?? fallbackJob;
       const tag = job ? { name: job.id, description: job.title } : UNMAPPED_TAG;
       usedTags.set(tag.name, tag);
-      item[method.toLowerCase()] = buildOperation(method, route, job, sources, reader.readOperation(file, method, `${method} ${route}`));
+      item[method.toLowerCase()] = buildOperation(method, route, job, sources, reader.readOperation(file, method, `${method} ${route}`), reader.responseSchemas.get(operationKey(method, route)));
     }
     paths[nextRouteToOpenApiPath(route)] = item;
   }
@@ -183,11 +214,13 @@ export function buildOpenApiSpec({ root = defaultRoot } = {}) {
       securitySchemes: { bearerAuth: { type: "http", scheme: "bearer" } },
       schemas: {
         Error: ERROR_SCHEMA,
+        ProblemDetails: PROBLEM_SCHEMA,
       },
+      parameters: { IdempotencyKey: IDEMPOTENCY_KEY_PARAMETER },
       responses: Object.fromEntries(
         Object.entries(ERROR_RESPONSES).map(([status, [name, description]]) => [
           name,
-          { description, ...(status === "429" ? { headers: RETRY_AFTER } : {}), content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } },
+          { description, ...(status === "429" ? { headers: RETRY_AFTER } : {}), content: ERROR_CONTENT },
         ]),
       ),
     },
@@ -204,18 +237,29 @@ function countPropertyBlocks(node) {
   return Object.values(node).reduce((total, child) => total + countPropertyBlocks(child), own);
 }
 
+function hasTypedBody({ requestBody }) {
+  const schema = requestBody?.content["application/json"].schema;
+  return Boolean(schema) && (schema.anyOf ?? [schema]).every(({ properties }) => Object.values(properties ?? {}).some((property) => !isUntyped(property)));
+}
+
 export function summarize(spec) {
   const operations = Object.values(spec.paths).flatMap((item) =>
     Object.entries(item).filter(([key]) => HTTP_METHODS.includes(key.toUpperCase())).map(([, operation]) => operation),
   );
+  const writes = Object.values(spec.paths).flatMap((item) => ["post", "put", "patch"].flatMap((method) => item[method] ?? []));
   return {
     openapi: spec.openapi,
     pathCount: Object.keys(spec.paths).length,
     operationCount: operations.length,
     tagCount: spec.tags.length,
     propertyBlockCount: countPropertyBlocks(spec),
-    queryParameterCount: operations.flatMap(({ parameters = [] }) => parameters).length,
-    typedBodyCount: operations.filter(({ requestBody }) => requestBody?.content["application/json"].schema.properties).length,
+    queryParameterCount: operations.flatMap(({ parameters = [] }) => parameters).filter((parameter) => parameter.in === "query").length,
+    typedBodyCount: operations.filter(hasTypedBody).length,
+    untypedWriteCount: writes.filter((operation) => !hasTypedBody(operation)).length,
+    typedResponseCount: operations.filter(({ responses }) => Object.entries(responses).some(([status, { content }]) => {
+      const schema = content?.["application/json"]?.schema;
+      return status < "300" && Boolean(schema?.properties ?? schema?.anyOf);
+    })).length,
   };
 }
 
