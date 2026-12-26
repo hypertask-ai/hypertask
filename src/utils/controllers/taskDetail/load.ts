@@ -20,6 +20,7 @@ import {
 import { visibleUserInboxWhere } from "@/utils/controllers/notifications/visibleInboxScope";
 import { visibleWaitingOnActivity } from "@/lib/tasks/waitingOnActivitySql";
 import { scrubStoredTaskSummary } from "@/lib/tasks/redactWaitingActivities";
+import { linkedPages } from "./linkedPages";
 import { attachAgentStatus } from "@/utils/controllers/tasks/attachAgentStatus";
 import {
   applyDurableAgentAttribution,
@@ -454,12 +455,14 @@ export async function fetchTaskDetail(
     : parseDetailSlug([projectSlug, String(uniqueIndex)]);
   if (!slug) return null;
 
-  const [task, agentPulseEnabled] = await Promise.all([
+  const where = taskWhere(slug, userId);
+  const [task, pageLinks, agentPulseEnabled] = await Promise.all([
     prisma.task.findFirst({
-      where: taskWhere(slug, userId),
+      where,
       include: taskDetailInclude(userId, slug.projectId),
       relationLoadStrategy: "join",
     }),
+    linkedPages(where, userId),
     Promise.resolve(false),
   ]);
 
@@ -499,6 +502,7 @@ export async function fetchTaskDetail(
   if (summaryRow?.content && scrubbedSummary) summaryRow.content = scrubbedSummary;
   return {
     ...stripForeignTaskRelations(task),
+    pageLinks,
     waitingOnAgentId: waitingAgent ? task.waitingOnAgentId : null,
     waitingOnAgent: waitingAgent,
     agentId: visibleAgent ? task.agentId : null,

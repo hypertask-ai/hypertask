@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from "@/lib/ids";
 import { createHash } from "crypto";
 import { getRedis } from "@/lib/redis";
 
@@ -21,8 +22,8 @@ export type FailHeartbeatExecutionOptions = {
 export type HeartbeatExecutionState = {
   version: 1;
   executionId: string;
-  agentId: string;
-  userId: number;
+  agentId: AgentId | string;
+  userId: UserId | number;
   sessionId: string;
   userMessageId: string;
   assistantMessageId: string;
@@ -109,14 +110,14 @@ const deterministicUuid = (scope: string): string => {
 };
 
 export const heartbeatAllowanceNoticeId = (
-  agentId: string,
+  agentId: AgentId | string,
   periodKey: string,
 ) =>
   deterministicUuid(
     `hypertask:native-agent-allowance:${agentId}:${periodKey}`,
   );
 
-export const heartbeatExecutionIds = (agentId: string, claimedAt: Date) => {
+export const heartbeatExecutionIds = (agentId: AgentId | string, claimedAt: Date) => {
   const executionId = deterministicUuid(
     `hypertask:native-agent-heartbeat:${agentId}:${claimedAt.toISOString()}`,
   );
@@ -247,7 +248,7 @@ export const verifyHeartbeatExecutionReservation = async ({
   claimedAt,
 }: {
   executionId: string;
-  agentId: string;
+  agentId: AgentId | string;
   claimedAt: string;
 }): Promise<HeartbeatExecutionState | null> => {
   const state = await getHeartbeatExecution(executionId);

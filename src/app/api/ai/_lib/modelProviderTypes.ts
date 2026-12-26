@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, TaskId, TeamId, UserId } from "@/lib/ids";
 import type { ReasoningEffort } from "@/app/api/ai/_lib/reasoningEffort";
 import type { TAiProviderOptions } from "@/lib/aiModelOptions";
 import type { AiUsageRecord } from "./aiUsage";
@@ -32,11 +33,11 @@ export type AiGatewayFeature =
 export type AiProviderOptions = TAiProviderOptions;
 
 export type AiGatewayTags = {
-  teamId?: string | null;
-  projectId?: number | null;
-  userId?: number | null;
-  taskId?: number | null;
-  agentId?: string | null;
+  teamId?: TeamId | string | null;
+  projectId?: ProjectId | number | null;
+  userId?: UserId | number | null;
+  taskId?: TaskId | number | null;
+  agentId?: AgentId | string | null;
 };
 
 export type GatewayTaggedProviderOptions = AiProviderOptions & {
@@ -52,7 +53,7 @@ export type ModelUsageContext = Partial<Pick<AiUsageRecord,
   "userId" | "teamId" | "projectId" | "taskId" | "agentId" | "feature" | "provider" | "promptId" | "promptVersion"
 >> & {
   autoTokenPassModels?: readonly string[];
-  initiatingUserId?: number | null;
+  initiatingUserId?: UserId | number | null;
   trustedChatSessionId?: string | null;
   promptCachingEnabled?: Promise<boolean>;
   reasoningFeature?: string | null;

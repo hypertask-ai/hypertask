@@ -25,9 +25,10 @@ function threadPage(mobile) {
   };
   const Thread = loadModule(`${FOLDER}/index.tsx`, {
     ...nothingBy("./DescriptionContainer/TopRow/DescriptionTopRow", "./UploadingDescription/UploadingDescriptionContainer", "./DescriptionContainer/DescriptionSubTasks/DescriptionSubTasks",
-      "./DescriptionContainer/DescriptionSubTasks/DescriptionPages", "@/components/Common/AttachmentsView", "./UploadingComment/UploadingCommentContainer", "./DescriptionContainer/DescriptonBody",
+      "@/components/Common/AttachmentsView", "./UploadingComment/UploadingCommentContainer", "./DescriptionContainer/DescriptonBody",
       "../TaskInfoColumn/TaskInfo", "@/components/Common/RichTextPersonHovercards", "./AgentRunActivityRow", "./CommentCreatedBy", "./CommentTaskActivity", "./CommentOptions/ReplyToComment", "./CommentReactions"),
     "next/dynamic": { default: () => nothing },
+    "./DescriptionContainer/DescriptionSubTasks/DescriptionPages": { default: nothing, LinkedPageList: nothing },
     "./DescriptionContainer/BottomRow/DescriptionReactions": { default: () => React.createElement("button", null, "Add reaction") },
     "@/hooks/useFlag": { useFlag: () => true },
     "@/hooks/Task Detail/useThreadSettled": { useThreadSettled: () => ({ settled: false, slotRef() {} }) },
