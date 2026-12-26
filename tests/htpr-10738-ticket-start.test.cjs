@@ -45,6 +45,21 @@ test("a read phone ticket is at its newest comment as soon as the thread arrives
   assert.deepEqual(page.scrolls, [2200, 2274]);
 });
 
+test("a slow phone shows a ticket only once all of it is read, so the first picture is already in place", () => {
+  const React = require("react");
+  const { renderToString } = require("react-dom/server");
+  const { TicketStartScript, TicketReadMarker } = loadModule("src/app/detail/[...slug]/TicketStartScript.tsx");
+  assert.ok(TicketReadMarker, "the page says where the ticket ends");
+  const ticket = React.createElement("section", { "data-ticket-start": "bottom" });
+  const { document } = new JSDOM(renderToString(React.createElement("html", null, React.createElement("head"), React.createElement("body", null,
+    React.createElement(TicketStartScript), ticket, React.createElement(TicketReadMarker))))).window;
+  const wait = document.head.querySelector('link[rel="expect"][blocking="render"]');
+  assert.ok(wait, "the browser is told in the head to wait");
+  const end = document.querySelector(wait.getAttribute("href"));
+  const FOLLOWING = 4;
+  assert.equal(document.querySelector("section").compareDocumentPosition(end) & FOLLOWING, FOLLOWING);
+});
+
 test("the extra room under a long phone ticket appears without moving it", async (t) => {
   const page = openTicket(t);
   const arriving = page.window.document.getElementById("arriving");
