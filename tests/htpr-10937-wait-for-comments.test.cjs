@@ -8,7 +8,7 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 
 const COMMENTS = loadModule("src/lib/constants/index.ts").default.CommentsTQPrefixKey;
 const user = { id: 985, displayName: "QA user" };
-const readBefore = { id: 42, projectId: 7049, uniqueIndex: 31, status: "Normal", title: "Card title", totalComments: 3, taskReadStates: [{ lastReadAt: "2026-12-26T10:00:00.000Z" }] };
+const readBefore = { id: 42, projectId: 7049, uniqueIndex: 31, status: "Normal", title: "Card title", description_: { content: "<p>Card body</p>" }, totalComments: 3, taskReadStates: [{ lastReadAt: "2026-12-26T10:00:00.000Z" }] };
 
 async function tapCard(t, { task = readBefore, commentsAlreadyHere = false, scrollSetting = "Bottom" } = {}) {
   const dom = new JSDOM('<div id="root"></div>', { url: "https://app.hypertask.ai/project?id=7049" });
@@ -54,7 +54,7 @@ async function tapCard(t, { task = readBefore, commentsAlreadyHere = false, scro
   client.setQueryData(["user-preferences"], { scrollSetting });
   if (commentsAlreadyHere) client.setQueryData([COMMENTS, task.id], { comments: [] });
   else client.prefetchQuery({ queryKey: [COMMENTS, task.id], queryFn: () => new Promise((arrive, fail) => Object.assign(request, { arrive, fail })) });
-  await settle(() => cache.openCachedTaskDetail({ queryClient: client, accountId: 985, projectId: 7049, uniqueIndex: 31, href: "/detail/project-7049/31", task }));
+  await settle(() => assert.ok(cache.openCachedTaskDetail({ queryClient: client, accountId: 985, projectId: 7049, uniqueIndex: 31, href: "/detail/project-7049/31", task })));
   return { screen: () => document.body.textContent, settle, request, longestWait: () => waits.filter(({ delay }) => delay === 4000).forEach(({ done }) => done()) };
 }
 
