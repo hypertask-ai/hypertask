@@ -6,7 +6,7 @@ async function dragCard(page, taskId, openBoard) {
   const handle = `[data-rfd-drag-handle-draggable-id="task-${taskId}"]`;
   const card = page.locator(handle);
   await card.waitFor({ state: "visible", timeout: 10_000 });
-  const columns = page.locator("[data-rfd-droppable-id]");
+  const columns = page.locator('[id^="droppable-section-container-"][data-rfd-droppable-id]');
   const count = await columns.count();
   let targetId = "";
   for (let index = 0; index < count; index += 1) {
@@ -21,12 +21,16 @@ async function dragCard(page, taskId, openBoard) {
   const cardBox = await card.boundingBox();
   const targetBox = await target.boundingBox();
   if (!cardBox || !targetBox) return false;
-  await page.mouse.move(cardBox.x + cardBox.width / 2, cardBox.y + cardBox.height / 2);
+  const startX = cardBox.x + cardBox.width / 2;
+  const startY = cardBox.y + cardBox.height / 2;
+  const endX = targetBox.x + targetBox.width / 2;
+  const endY = targetBox.y + Math.min(targetBox.height / 2, 160);
+  await page.mouse.move(startX, startY);
   await page.mouse.down();
   for (let step = 1; step <= 8; step += 1) {
     await page.mouse.move(
-      cardBox.x + ((targetBox.x - cardBox.x) * step) / 8,
-      cardBox.y + ((targetBox.y - cardBox.y) * step) / 8,
+      startX + ((endX - startX) * step) / 8,
+      startY + ((endY - startY) * step) / 8,
     );
     await page.waitForTimeout(50);
   }

@@ -416,7 +416,9 @@ const ManageAgentsModal: React.FC<ManageModalProps> = ({
               }),
             ]
           : []),
-      ]).catch(() => undefined);
+      ]).catch((error: unknown) => {
+        console.warn("[agents] refetch after disabling agent failed", error instanceof Error ? error.message : String(error));
+      });
     } catch (error) {
       notifyError(error, { action: "disable-agent", fallback: "Could not disable agent" });
     } finally {

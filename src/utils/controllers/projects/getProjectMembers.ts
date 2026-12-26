@@ -27,7 +27,9 @@ export async function getProjectMembers(
   requestingUserId: number,
 ): Promise<GetProjectMembersResult> {
   const boardAgentRowsPromise = getBoardAgentMembers(projectId, requestingUserId);
-  void boardAgentRowsPromise.catch(() => undefined);
+  void boardAgentRowsPromise.catch((error) => {
+    console.warn("[getProjectMembers] Board agent read failed:", error instanceof Error ? error.message : String(error));
+  });
   const project = await prisma.project.findFirst({
     where: {
       id: projectId,

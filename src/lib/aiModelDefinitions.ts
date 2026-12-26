@@ -138,6 +138,13 @@ export const aiModelDefinitions: TAiModelDefinition[] = [
     priceTier: 2,
   },
   {
+    key: "gemini-4-neon",
+    modelClass: "gemini-neon",
+    label: "Gemini 4 Neon",
+    provider: "google",
+    priceTier: 2,
+  },
+  {
     key: "gemini-3.1-pro-preview",
     modelClass: "gemini-pro",
     label: "Gemini 3.1 Pro Preview",

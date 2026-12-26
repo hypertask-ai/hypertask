@@ -466,7 +466,7 @@ function ui({ ownerId = 6, members = [], mutations = [], posts = [] } = {}) {
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
   });
   const stubs = {
-    axios: { post: async (...args) => { posts.push(args); return { data: { uniqueIdentifier: "NEW" } }; }, isAxiosError: () => false },
+    "@/lib/httpClient": { postJson: async (...args) => { posts.push(args); return { uniqueIdentifier: "NEW" }; } },
     "@tanstack/react-query": { useQueryClient: () => ({ invalidateQueries: async () => {} }), useQuery: () => ({ data: {}, isLoading: false }), useMutation: options => { mutations.push(options); return { isPending: false, mutate: () => {} }; } },
     "@/lib/errors/userError": { notifyError: () => {} },
     "@/lib/state": { useRecoilValue: () => ({ id: 6 }), useSetRecoilState: () => () => {} },

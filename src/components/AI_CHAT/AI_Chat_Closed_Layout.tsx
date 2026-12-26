@@ -36,6 +36,7 @@ export default function AIChatClosedLayout({
   const pathname = usePathname();
   const isMobile = useContext(MobileViewContext);
   const isDetailPage = pathname?.startsWith("/detail") ?? false;
+  const isLoginPage = pathname?.startsWith("/login") ?? false;
   const settingsChatEnabled = useFlag(HTPR_7622_AI_SETTINGS_FLAG);
   const [sidebarOverlays, setSidebarOverlays] = useState(false);
   const previousIsMobile = useRef(isMobile);
@@ -88,7 +89,7 @@ export default function AIChatClosedLayout({
       >
         {children}
       </div>
-      {!phoneDetailWithoutChat && <div
+      {!phoneDetailWithoutChat && !isLoginPage && <div
         data-ai-chat-slot
         className={sidebarWidthPx > 0 && !isMobile
           ? sidebarOverlays
@@ -99,7 +100,7 @@ export default function AIChatClosedLayout({
       >
         {panels}
       </div>}
-      {panels === undefined && !isMobile && !pathname?.startsWith("/agents/chat") && (
+      {panels === undefined && !isMobile && !isLoginPage && !pathname?.startsWith("/agents/chat") && (
         <button
           tabIndex={-1}
           onClick={onOpenAIChat}

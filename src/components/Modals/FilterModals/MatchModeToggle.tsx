@@ -47,7 +47,9 @@ const MatchModeToggle = ({ type, noun, view }: Props) => {
     const next = nextFilterMatch(pending.current, hideEnabled);
     pending.current = next;
     writeQueue.current = writeQueue.current
-      .catch(() => {})
+      .catch((error: unknown) => {
+        console.warn("[filters] previous match mode write failed", error instanceof Error ? error.message : String(error));
+      })
       .then(() => {
         if (view === "MyTasks") {
           myTasksFilters?.toggleFilterValueMatch(type, next);

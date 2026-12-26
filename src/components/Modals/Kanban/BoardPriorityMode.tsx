@@ -96,7 +96,9 @@ const BoardPriorityMode = <ExtraMode extends string = never,>(props: Props<Extra
         if (boardLevels.length !== nextLevels.length) return
         const [primary, ...stack] = boardLevels
         writeQueue.current = writeQueue.current
-            .catch(() => {})
+            .catch((error: unknown) => {
+                console.warn("[board-sorting] previous sorting write failed", error instanceof Error ? error.message : String(error))
+            })
             .then(() =>
                 setBoardSortingViewAndReturn(
                     _currentProject,
