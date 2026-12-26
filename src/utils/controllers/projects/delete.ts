@@ -1,13 +1,85 @@
 import { stripe } from '@/lib/subscription';
 
+import { guardedWrite } from "@/lib/db/guardedWrite";
+import { HTPR_10874_ATOMIC_BOARD_DELETE_FLAG, isFeatureEnabled } from "@/lib/flags";
 import prisma from "@/lib/prisma";
 import getFirst from "./getFirst";
 import isProjectAdmin from "./isProjectAdmin";
 
+const BOARD_DELETE_TIMEOUT_MS = 30_000;
 
+class BoardDeleteRefusal extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly responseMessage: string,
+  ) {
+    super(responseMessage);
+  }
+}
+
+async function deleteBoardAtomically(projectId: number, userId: number) {
+  if (!projectId || !userId) {
+    return { status: 400, json: { message: "Missing Required Data" } };
+  }
+  try {
+    await guardedWrite(
+      prisma,
+      async (tx) => {
+        const project = await tx.project.findFirst({
+          where: { id: projectId, status: { not: "Deleted" } },
+          select: { teamId: true },
+        });
+        if (!project?.teamId) {
+          throw new BoardDeleteRefusal(400, "Missing Required Data");
+        }
+        const adminProject = await tx.project.findFirst({
+          where: {
+            id: projectId,
+            OR: [
+              { ownerId: userId },
+              {
+                members: {
+                  some: {
+                    userId,
+                    status: "Accepted",
+                    agentId: null,
+                    role: "Admin",
+                  },
+                },
+              },
+            ],
+          },
+          select: { id: true },
+        });
+        if (!adminProject) {
+          throw new BoardDeleteRefusal(403, "Only Board owner or admin can delete this board.");
+        }
+      },
+      async (tx) => {
+        await tx.project.update({ where: { id: projectId }, data: { status: "Deleted" } });
+        await tx.favorites.deleteMany({ where: { projectId } });
+        await tx.task.updateMany({ where: { projectId }, data: { status: "Deleted" } });
+        await tx.notification.updateMany({ where: { projectId }, data: { status: "Deleted" } });
+        await tx.member.deleteMany({ where: { projectId } });
+      },
+      { timeout: BOARD_DELETE_TIMEOUT_MS },
+    );
+  } catch (error) {
+    if (error instanceof BoardDeleteRefusal) {
+      return { status: error.status, json: { message: error.responseMessage } };
+    }
+    throw error;
+  }
+
+  const firstProject = await getFirst(userId, { withTasks: true });
+  return { status: 200, json: { message: "Success", firstProject: firstProject.json } };
+}
 
 const deleteProject = async(currProjectID:number, userId:number) =>{
     try {
+        if (await isFeatureEnabled(HTPR_10874_ATOMIC_BOARD_DELETE_FLAG, userId)) {
+          return await deleteBoardAtomically(currProjectID, userId);
+        }
         const project = await prisma.project.findFirst({
             where:{
                 id:currProjectID,
@@ -105,7 +177,7 @@ const deleteProject = async(currProjectID:number, userId:number) =>{
       console.error(error);
       return ({
         status:500,
-        json:{ error: 'Failed to add new section' }
+        json:{ error: 'Failed to delete board' }
       })
     }
 
