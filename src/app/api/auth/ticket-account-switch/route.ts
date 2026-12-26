@@ -25,6 +25,7 @@ import {
 import { auth } from "@/lib/auth/betterAuth";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
 import { getRequestBaseUrl } from "@/lib/auth/requestBaseUrl";
+import type { ProjectId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -73,7 +74,7 @@ const accountSwitchJsonBodySchema = z.object({
 
 const accountSwitchProjectId = z.number().int().positive().max(2_147_483_647);
 
-async function readRequest(request: Request): Promise<{ locator: TicketDetailLocator | null; page: boolean; projectId?: number }> {
+async function readRequest(request: Request): Promise<{ locator: TicketDetailLocator | null; page: boolean; projectId?: ProjectId | number }> {
   const type = request.headers.get("content-type") ?? "";
   if (type.includes("application/json")) {
     const parsed = accountSwitchJsonBodySchema.safeParse(await request.json().catch(() => null));

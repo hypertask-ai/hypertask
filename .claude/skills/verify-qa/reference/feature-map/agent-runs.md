@@ -30,7 +30,7 @@ server lines and the abandoned-work cron are not screens on that page.
 3. Read `/api/agents/<owned-agent-id>/webhook`. Require all three
    lifecycle event names in `availableEvents` and a `subscribable: true`
    definition for each in `eventDefinitions`
-   (`src/app/api/agents/[agentId]/webhook/route.ts:46-66`). Never save
+   (`src/app/api/agents/[agentId]/webhook/route.ts:63-83`). Never save
    signing secrets or authentication headers from the response.
 4. If its recorded deliveries contain a run ID, read that run through
    `/api/mcp/agents/runs/<runId>`. Require matching run and agent IDs.
