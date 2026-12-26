@@ -25,6 +25,7 @@ const useDivDimensions = (divId:string) => {
                 window.removeEventListener('resize', updateDimensions);
             };
         }
+        return undefined;
     }, [divId,div]);
 
     return dimensions;
