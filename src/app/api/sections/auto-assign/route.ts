@@ -16,7 +16,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const body = await request.json().catch(() => null);
+  const body = await request.json().catch((error: unknown) => {
+    console.warn(
+      "[sections/auto-assign] Could not parse request body",
+      error instanceof Error ? error.message : String(error),
+    );
+    return null;
+  });
   const invalidSelection = () =>
     NextResponse.json(
       {
