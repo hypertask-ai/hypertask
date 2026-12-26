@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useHydrated } from "@/hooks/General/useHydrated";
 import { useCommentsContext } from "@/lib/contexts/CommentsContext";
 import type { IAttachment } from "@/models/model";
 import { convertToPlain } from "@/utils/helperFunctions/helperFunctions";
@@ -23,10 +24,11 @@ const stripHtmlFallback = (html: string) => html.replace(/<[^>]*>/g, " ");
 
 const getCollapsedCommentPreview = (
   commentText: string,
-  attachments?: IAttachment[]
+  attachments: IAttachment[] | undefined,
+  canParseHtml: boolean
 ) => {
   const plainText = normalizePreviewText(
-    convertToPlain(commentText) ?? stripHtmlFallback(commentText)
+    (canParseHtml ? convertToPlain(commentText) : undefined) ?? stripHtmlFallback(commentText)
   );
 
   if (plainText) return plainText.slice(0, MAX_PREVIEW_LENGTH);
@@ -40,10 +42,11 @@ const getCollapsedCommentPreview = (
 
 const CollapsedCommentPreview = () => {
   const { comment } = useCommentsContext();
+  const hydrated = useHydrated();
 
   const preview = useMemo(
-    () => getCollapsedCommentPreview(comment.text ?? "", comment.attachments),
-    [comment.text, comment.attachments]
+    () => getCollapsedCommentPreview(comment.text ?? "", comment.attachments, hydrated),
+    [comment.text, comment.attachments, hydrated]
   );
 
   if (!preview) return null;

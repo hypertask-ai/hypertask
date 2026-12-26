@@ -13,15 +13,13 @@ import { TASK_SEARCH_SORT_FIELDS } from '@/lib/mcp/listQuery';
 import { listQueryToolSchema, withListQuerySchema } from './common/listQuery';
 import {
   priorityFilterSchema,
-  priorityIndexSchema,
-  estimateIndexOptionalSchema,
   statusFilterSchema,
   assignedToSearchFilterSchema,
-  labelsAssignSchema,
 } from './common/filters';
 import { inlineAttachmentsSchema } from './attachment.validation';
-import { taskContentTypeSchema, tasksCreateOperation } from '@/lib/mcp/registry/tasks-create';
+import { tasksCreateOperation } from '@/lib/mcp/registry/tasks-create';
 import { tasksListOperation } from '@/lib/mcp/registry/tasks-list';
+import { tasksUpdateOperation } from '@/lib/mcp/registry/tasks-update';
 
 const config = getConfig();
 
@@ -376,42 +374,7 @@ export type FindRelatedTasksInput = z.infer<typeof FindRelatedTasksInputSchema>;
 
 
 export function getUpdateTaskBaseSchema() {
-  return createTaskIdentificationBaseSchema()
-    .extend({
-      title: z.string().min(1).optional(),
-      description: z
-        .string()
-        .trim()
-        .min(1)
-        .optional()
-        .describe('Task description. HTML or structural markdown; content_type can explicitly select either format.'),
-      content_type: taskContentTypeSchema,
-      inline_images: z.boolean().optional(),
-      priority: priorityIndexSchema,
-      estimate: estimateIndexOptionalSchema,
-      status: statusFilterSchema,
-      sectionId: z.number().int().positive().optional(),
-      labels: labelsAssignSchema,
-      due_date: z
-        .union([z.string(), z.null()])
-        .optional()
-        .describe('Due date in ISO 8601 format (e.g. "2026-03-10"). Pass null to clear/remove the due date.'),
-      assignee: z.array(z.number().int().positive()).optional(),
-      remove_agents: z
-        .array(z.string().trim().min(1).max(120))
-        .min(1)
-        .max(20)
-        .optional()
-        .describe(
-          'Agent ids or display names to remove from this ticket. Removes only those agent assignees; people stay assigned. Use hypertask_list_project_members to resolve a name to an agent id.'
-        ),
-      parent_task_id: z
-      .number()
-      .optional()
-      .describe('The parent task ID to update the task as a sub-task of.'),
-      attachments: inlineAttachmentsSchema,
-    })
-    .strict();
+  return tasksUpdateOperation.request.extend({ attachments: inlineAttachmentsSchema }).strict();
 }
 
 export function getUpdateTaskInputSchema() {
