@@ -131,7 +131,7 @@ const DescriptionContainer = (
       text-emphasis 
                      
       ${descriptionContainerId}
-      ${_mbl ? "py-2 my-3" : "pt-[20px] pb-1 mb-[8px] px-[16px]"
+      ${_mbl ? "py-2 my-3" : "pt-[20px] pb-1 px-[16px]"
         }
       shadow-md rounded-[4px]   w-full bg-comment-description outline-none ${hasDraft || hasDraftInit ? 'shadow-2xl border-l-[#C2CFA5]' :
           [descriptionContainerId, "description", "description-input"].includes(
