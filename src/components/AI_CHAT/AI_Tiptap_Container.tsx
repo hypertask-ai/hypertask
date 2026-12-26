@@ -51,8 +51,6 @@ import { AttachmentButton } from "./AttachmentButton";
 import { AiComposerTextarea } from "./AiComposerTextarea";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_9004_THINKING_EFFORT_FLAG } from "@/lib/flags/definitions/htpr-9004-thinking-effort";
-import { HTPR_8957_CALM_MODEL_PICKER_FLAG } from "@/lib/flags/definitions/htpr-8957-calm-model-picker";
-import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
 import { ChatScopeChip } from "./ChatScopeChip";
 import { SendMessageButton } from "./SendMessageButton";
 export { SendMessageButton } from "./SendMessageButton";
@@ -79,9 +77,7 @@ export function AI_Tiptap_Container({
   sidebarAgent,
 }: AI_Tiptap_ContainerProps = {}) {
   const sharedShortcuts = useFlag(HTPR_7766_CHAT_SHORTCUTS_FLAG);
-  const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
   const thinkingControlsFlag = useFlag(HTPR_9004_THINKING_EFFORT_FLAG);
-  const calmModelPicker = useFlag(HTPR_8957_CALM_MODEL_PICKER_FLAG);
   const agentContextEnabled = !!controlledComposer?.showScope;
   let ticketScopeEnabled = false;
   ticketScopeEnabled = true;
@@ -214,7 +210,7 @@ export function AI_Tiptap_Container({
 
   const composerClassName = resolveComposerClassName({ isMobile: Boolean(isMbl), chatCleanup: chatCleanupEnabled });
 
-  const modelPicker = controlledComposer ? null : calmModelPicker ? (
+  const modelPicker = controlledComposer ? null : (
     <AIModelDropDownButton
       keyboardNavigation={sharedShortcuts}
       shortcutHint={sharedShortcuts ? chatShortcutHint("model") : undefined}
@@ -232,30 +228,13 @@ export function AI_Tiptap_Container({
         oneComposer || pathname?.startsWith("/chat") ? undefined : "hidden"
       }
     />
-  ) : (
-    <AIModelDropDownButton
-      keyboardNavigation={sharedShortcuts}
-      shortcutHint={sharedShortcuts ? chatShortcutHint("model") : undefined}
-      onKeyboardClose={() => editor?.commands.focus("end")}
-      optionCallback={dropDownButtonAICallback}
-      aiSelected={currentAiOption}
-      modelTeamId={modelTeamId}
-      modelBilling={modelBilling}
-      currentOptions={displayAiOptions}
-      className={oneComposer ? "bottom-[110%] right-0 left-auto top-auto" : "bottom-[110%] top-auto"}
-      stackSubmenus
-      thinkingControls={thinkingControlsEnabled}
-      effortLabelClassName={
-        oneComposer || pathname?.startsWith("/chat") ? undefined : "hidden"
-      }
-    />
   );
   const scopePicker = controlledComposer ? null : (
     <ChatScopeControl onRestoreFocus={restoreComposerFocus} ticketScopeEnabled={ticketScopeEnabled} />
   );
 
   return (
-    <div className={`p-2 relative${phoneChatFullscreen && isMbl ? " shrink-0" : ""}`} ref={focusRootRef} data-ai-chat-composer-root data-sidebar-agent={sidebarAgent} inert={disabled || !active || undefined}
+    <div className={`p-2 relative${(isMbl) ? " shrink-0" : ""}`} ref={focusRootRef} data-ai-chat-composer-root data-sidebar-agent={sidebarAgent} inert={disabled || !active || undefined}
       onKeyDownCapture={controlledComposer ? (event) => {
         if (isMbl || !active || disabled || !(event.metaKey || event.ctrlKey) || !event.shiftKey || event.keyCode !== 68) return;
         const recorder = focusRootRef.current?.querySelector<HTMLElement>(`[id="${audioButtonId}"]`);
@@ -278,7 +257,7 @@ export function AI_Tiptap_Container({
           data-ai-chat-mobile-context-row
           className="mb-2 flex min-w-0 items-center gap-2"
         >
-          {!(phoneChatFullscreen && isMbl && !controlledComposer) && !pathname?.startsWith("/chat") && <ChatScopeControl onRestoreFocus={restoreComposerFocus} mobile ticketScopeEnabled={ticketScopeEnabled} />}
+          {!((isMbl) && !controlledComposer) && !pathname?.startsWith("/chat") && <ChatScopeControl onRestoreFocus={restoreComposerFocus} mobile ticketScopeEnabled={ticketScopeEnabled} />}
           {!controlledComposer && <div
             data-ai-chat-mobile-context-scroll
             className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto scrollbar-none"
@@ -552,8 +531,7 @@ export function AI_Tiptap_Container({
 }
 
 export function ChatScopeControl({ mobile = false, compact = false, ticketScopeEnabled = false, onRestoreFocus }: { mobile?: boolean; compact?: boolean; ticketScopeEnabled?: boolean; onRestoreFocus: () => void }) {
-  const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
-  const smallChip = compact && phoneChatFullscreen;
+  const smallChip = compact;
   const requestedShortcuts = useFlag(HTPR_7766_CHAT_SHORTCUTS_FLAG);
   const sharedShortcuts = requestedShortcuts && !mobile;
   const pathname = usePathname();

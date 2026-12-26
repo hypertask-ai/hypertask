@@ -73,8 +73,7 @@ test("mobile chat uses the approved header controls and guarded new-chat action"
   assert.match(mobileBranch[0], /data-ai-chat-mobile-header/);
   assert.match(mobileBranch[0], /currentSession\?\.title/);
   assert.doesNotMatch(mobileBranch[0], /sessions\[0\]\?\.title/);
-  assert.match(mobileBranch[0], /data-ai-chat-mobile-model-label/);
-  assert.match(mobileBranch[0], /getMobileAiChatModelLabel\(currentAiOption\)/);
+  assert.doesNotMatch(mobileBranch[0], /data-ai-chat-mobile-model-label/);
   assert.doesNotMatch(mobileBranch[0], /<AIModelDropDownButton/);
   const sharedHistoryButton = header.match(/const historyButton = \([\s\S]*?\n  \);/);
   assert.ok(sharedHistoryButton, "History keeps one shared control");

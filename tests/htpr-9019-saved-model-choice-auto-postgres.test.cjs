@@ -28,21 +28,14 @@ test("real Prisma reset backs up exact JSON, retries failures, sweeps dormant ac
     await db.query(fs.readFileSync("src/prisma/migrations/20261125130000_htpr_9019_saved_model_choice_auto/migration.sql", "utf8"));
     const original = { aiChat: "old-chat", taskWriter: "old-writer", writeWithAi: "old-write", improveWriting: "old-improve", askAi: "old-ask", imageGeneration: "keep-image", thinking: { mode: "high" }, teams: { 'odd.team,{"': { aiChat: "team-pick", imageGeneration: "team-image" }, broken: null } };
     await db.query('INSERT INTO "UserSetting" VALUES (1, $1), (2, $1), (3, \'{}\')', [original]);
-    let enabled = false, failCache = false, everyone = false;
+    let failCache = true;
     const { ensureHtpr9019ModelChoiceAuto: switchChoices, sweepHtpr9019ModelChoices: sweep } = loadModule("src/lib/ai/htpr9019ModelChoiceAuto.ts", {
       react: { cache: (fn) => fn }, "@/lib/prisma": { default: prisma },
-      "@/lib/flags": {
-        isFeatureEnabled: async () => enabled,
-        featureFlagCandidateUserIds: async () => (everyone ? null : [1]),
-      },
       "@/lib/redis": { getRedis: async () => ({ setex: async () => { if (failCache) throw new Error("cache unavailable"); } }) },
     });
-    for (const [flag, cacheFailure, result] of [[false, false, "done"], [true, true, "failed"]]) {
-      enabled = flag; failCache = cacheFailure;
-      assert.equal(await switchChoices(1), result);
-      assert.deepEqual(await preferences(), original);
-      assert.equal(await scalar("SELECT count(*) FROM htpr_9019_model_choice_auto_done"), "0");
-    }
+    assert.equal(await switchChoices(1), "failed");
+    assert.deepEqual(await preferences(), original);
+    assert.equal(await scalar("SELECT count(*) FROM htpr_9019_model_choice_auto_done"), "0");
     failCache = false;
     const { ensureHtpr7038ModelReset: reset } = loadModule("src/lib/ai/htpr7038ModelReset.ts", {
       react: { cache: (fn) => fn }, "@/lib/prisma": { default: prisma },
@@ -61,9 +54,7 @@ test("real Prisma reset backs up exact JSON, retries failures, sweeps dormant ac
     assert.equal(await switchChoices(3), "done");
     assert.equal(await scalar("SELECT count(*) FROM htpr_7038_model_choice_reset_done"), "3");
     await db.query('INSERT INTO "UserSetting" VALUES (4, $1), (5, $1)', [original]);
-    assert.deepEqual(await sweep(), { skipped: "waiting for Everyone" });
-    assert.equal(await scalar("SELECT count(*) FROM htpr_9019_model_choice_auto_done"), "3");
-    everyone = true; failCache = true;
+    failCache = true;
     assert.deepEqual(await sweep(), { scanned: 2, switched: 0, failed: [4, 5], remaining: 2 });
     assert.equal(await scalar("SELECT count(*) FROM htpr_9019_model_choice_auto_done"), "3");
     failCache = false;

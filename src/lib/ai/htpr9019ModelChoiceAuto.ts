@@ -2,12 +2,9 @@ import { cache } from "react";
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getRedis } from "@/lib/redis";
-import { featureFlagCandidateUserIds, isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9019_SAVED_MODEL_AUTO_FLAG } from "@/lib/flags/definitions/htpr-9019-saved-model-auto";
 import type { UserId } from "@/lib/ids";
 
 export async function sweepHtpr9019ModelChoices() {
-  if ((await featureFlagCandidateUserIds(HTPR_9019_SAVED_MODEL_AUTO_FLAG)) !== null) return { skipped: "waiting for Everyone" };
   const users = await prisma.$queryRaw<{ userId: UserId | number }[]>`
     SELECT settings."userId" FROM "UserSetting" settings
     LEFT JOIN htpr_9019_model_choice_auto_done done ON done.user_id = settings."userId"
@@ -32,7 +29,6 @@ export const ensureHtpr9019ModelChoiceAuto = cache(async (userId: UserId | numbe
   try {
     const done = await prisma.htpr9019ModelChoiceAutoDone.findUnique({ where: { userId }, select: { userId: true } });
     if (done) return "done";
-    if (!(await isFeatureEnabled(HTPR_9019_SAVED_MODEL_AUTO_FLAG, userId))) return "done";
 
     const switched = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(7038, ${userId}::int)`;

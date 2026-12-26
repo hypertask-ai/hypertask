@@ -22,7 +22,7 @@ const agentKey = "fixture-agent-anthropic";
 const output = "<p>Draft</p>";
 
 function moduleWithStubs(file, stubs) {
-  stubs = { "@/lib/taskWriterPickerAuto": load(path.join(root, "src/lib/taskWriterPickerAuto.ts")), "@/app/api/ai/_lib/skillAccess": { AccountSkillAccessError: class extends Error {} }, "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, ...stubs };
+  stubs = { "@/lib/taskWriterPickerAuto": load(path.join(root, "src/lib/taskWriterPickerAuto.ts")), "@/app/api/ai/_lib/skillAccess": { AccountSkillAccessError: class extends Error {} }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, ...stubs };
   if (!stubs["@/app/api/ai/_lib/aiFunding"]) stubs["@/app/api/ai/_lib/aiFunding"] = createAiFundingStub(stubs);
   const processStub = { env: { AI_GATEWAY_API_KEY: sharedKey } };
   const requireModule = withModelProviderModules((id) => stubs[id] ?? (id.startsWith("@/") || id.startsWith("./") ? {} : require(id)), { process: processStub, performance, setTimeout, clearTimeout, ReadableStream, Response, TextEncoder, Error });
@@ -41,13 +41,12 @@ function moduleWithStubs(file, stubs) {
   } });
 }
 
-function harness({ savedAuto = false, plan = "Free", saved = null, teamByok = false, agentByok = false, agentId = null, unavailable = false, settings = {}, haiku = false, failFirst = false } = {}) {
+function harness({ plan = "Free", saved = "claude-sonnet-5-6-thinking", teamByok = false, agentByok = false, agentId = null, unavailable = false, settings = {}, haiku = false, failFirst = false } = {}) {
   const checks = [], calls = [], reservations = [], agentLookups = [], usage = [], observations = [];
   let preferenceReads = 0;
   const flags = { isFeatureEnabled: async (key, id) => {
     checks.push([key, id]);
     assert.notEqual(key, "htpr-7038-task-writer-sonnet");
-    if (key === "htpr-9019-saved-model-auto") return savedAuto;
     return false;
   } };
   const prisma = { __esModule: true, default: {
@@ -154,7 +153,7 @@ function harness({ savedAuto = false, plan = "Free", saved = null, teamByok = fa
   const editor = moduleWithStubs("src/app/api/ai/_lib/editorAi.ts", {
     ...providerStubs,
     "./editorAiPrompts": load(path.join(root, "src/app/api/ai/_lib/editorAiPrompts.ts")),
-    "@/app/api/ai/_lib/autoModel": { autoForcedProvider: async () => null, autoModelEnabled: async () => savedAuto, isAutoRequest: (id) => id?.trim() === catalog.AUTO_MODEL_OPTION_ID, pickAutoModelOption: () => savedAuto ? catalog.getAiModelOptionById("gpt-6-luna") : null },
+    "@/app/api/ai/_lib/autoModel": { autoForcedProvider: async () => null, autoModelEnabled: async () => true, isAutoRequest: (id) => id?.trim() === catalog.AUTO_MODEL_OPTION_ID, pickAutoModelOption: () => catalog.getAiModelOptionById("gpt-6-luna") },
     "@/lib/ai/htpr7038ModelReset": { ensureHtpr7038ModelReset: async () => "disabled" },
     "@/lib/prisma": prisma, "@/lib/flags": flags, "@/lib/flags/keys": keys,
     "@/lib/aiModelOptions": catalog, "@/lib/aiProviders": providers, "@/lib/systemModelLadder": ladder,
@@ -262,29 +261,27 @@ async function main() {
       ["auto", "claude-opus-5-5-thinking", true, feature === "taskWriter" ? /claude-opus-5[.-]6$/ : /gpt-6-luna$/],
     ]) {
       const settings = teamModel ? { featureModels: { [feature]: "claude-haiku-5-5" } } : {};
-      const h = harness({ plan: "Pro", savedAuto: true, saved, settings });
+      const h = harness({ plan: "Pro", saved, settings });
       assert.match((await h.editor.selectTaskWriterModel({ userId, projectId, aiFeature: feature, modelOptionId })).modelId, expected);
     }
   }
   assert.equal(catalog.isPremiumAiModelDefinition(catalog.getAiModelDefinition("claude-sonnet-5-6")), true);
   for (const kind of ["app", "mcp"]) {
     for (const plan of ["Free", "BYOK", "Pro", "AI"]) {
-      for (const saved of [null, "claude-opus-5-5-thinking", "gpt-6.1-sol-high", "custom-endpoint"]) {
-        const h = harness({ plan, saved });
-        assert.equal((await h.post(kind)).status, 200);
-        const call = h.calls.at(-1);
-        assert.equal(call.modelId, "anthropic/claude-sonnet-5.6");
-        assert.equal(call.params.providerOptions.anthropic.thinking.type, "adaptive");
-        assert.equal(call.params.providerOptions.anthropic.effort, "medium");
-        assert.equal(h.preferenceReads(), 0);
-        assert.ok(h.usage.length > 0);
-        assert.equal(h.usage.at(-1).userId, userId);
-        assert.equal(h.usage.at(-1).feature, "task-writer");
-        if (kind === "mcp") assert.equal(h.usage.at(-1).totalTokens, 12);
-        assert.equal(h.reservations.at(-1).allowanceUsd, ["Free", "BYOK"].includes(plan) ? policy.FREE_TEAM_AI_ALLOWANCE_USD : policy.PAID_TEAM_AI_ALLOWANCE_USD);
-      }
+      const h = harness({ plan });
+      assert.equal((await h.post(kind)).status, 200);
+      const call = h.calls.at(-1);
+      assert.equal(call.modelId, "anthropic/claude-sonnet-5.6");
+      assert.equal(call.params.providerOptions.anthropic.thinking.type, "adaptive");
+      assert.equal(call.params.providerOptions.anthropic.effort, "medium");
+      assert.ok(h.preferenceReads() > 0);
+      assert.ok(h.usage.length > 0);
+      assert.equal(h.usage.at(-1).userId, userId);
+      assert.equal(h.usage.at(-1).feature, "task-writer");
+      if (kind === "mcp") assert.equal(h.usage.at(-1).totalTokens, 12);
+      assert.equal(h.reservations.at(-1).allowanceUsd, ["Free", "BYOK"].includes(plan) ? policy.FREE_TEAM_AI_ALLOWANCE_USD : policy.PAID_TEAM_AI_ALLOWANCE_USD);
     }
-    const teamCredential = harness({ plan: "Pro", saved: "claude-opus-5-5-thinking", teamByok: true });
+    const teamCredential = harness({ plan: "Pro", teamByok: true });
     assert.equal((await teamCredential.post(kind)).status, 200);
     assert.equal(teamCredential.calls.at(-1).modelId, "claude-sonnet-5-6");
     assert.equal(teamCredential.calls.at(-1).params.providerOptions.anthropic.effort, "medium");

@@ -13,15 +13,6 @@ import { useFlag } from "@/hooks/useFlag";
 import { useMobileVisualViewport } from "@/hooks/General/useMobileVisualViewport";
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { HTPR_8988_CHAT_WINDOW_LAYOUT_FLAG } from "@/lib/flags/definitions/htpr-8988-chat-window-layout";
-import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
-import {
-  MOBILE_OVERLAY_SHEET_Z,
-  mobileOverlayAppSheetBodyClass,
-  mobileOverlayAppSheetHandleBarClass,
-  mobileOverlayAppSheetHandleHeaderClass,
-  mobileOverlayAppSheetHandleRowClass,
-  mobileOverlayAppSheetPanelClass,
-} from "@/components/Modals/Sheets/mobileOverlayAppSheetStyles";
 
 declare global {
   interface Window {
@@ -44,14 +35,7 @@ const ChatWindow = React.lazy(
 const RenameChatModal = React.lazy(
   () => import("../Modals/AI_Chat/renameChat.modal"),
 );
-const AppSheet = React.lazy(
-  () =>
-    import("@/components/Modals/Sheets/AppSheet").then((module) => ({
-      default: module.AppSheet,
-    })),
-);
 
-const aiChatMobileComposerPad = "pb-[var(--mobile-dock-h,64px)]";
 
 const AI_Chat_Panels: React.FC = () => {
   const chat = useOptionalAiChatContext();
@@ -72,8 +56,7 @@ const ChatPanelsContent = ({ chat }: { chat: ChatContextType }) => {
   } = chat;
   const sideBySide = useFlag(HTPR_8988_CHAT_WINDOW_LAYOUT_FLAG);
   const dockMinimizedTab = minimized && !showQuickTips;
-  const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
-  const phoneViewport = useMobileVisualViewport(phoneChatFullscreen && isMbl && showAiChatInterface);
+  const phoneViewport = useMobileVisualViewport((isMbl) && showAiChatInterface);
   const hydrated = useHydrated();
   const openerDisabled = !hydrated;
   const { openAIChatInterface, toggleAIChatInterface } = useGlobalUIState();
@@ -122,21 +105,7 @@ const ChatPanelsContent = ({ chat }: { chat: ChatContextType }) => {
   return (
       <React.Suspense fallback={null}>
         {showAiChatInterface && isSidebarMode && isMbl && (
-          phoneChatFullscreen ? phoneChatScreen(<AI_Chat_Sidebar inOffcanvas />) : (
-          <AppSheet
-            onClose={togglePopover}
-            ariaLabel="AI Chat"
-            defaultLibraryHeader={false}
-            zIndex={MOBILE_OVERLAY_SHEET_Z}
-            panelClassName={cn(mobileOverlayAppSheetPanelClass)}
-            bodyClassName={cn(mobileOverlayAppSheetBodyClass, "h-full", aiChatMobileComposerPad)}
-            headerClassName={mobileOverlayAppSheetHandleHeaderClass}
-            handleRowClassName={mobileOverlayAppSheetHandleRowClass}
-            handleBarClassName={mobileOverlayAppSheetHandleBarClass}
-          >
-            <AI_Chat_Sidebar inOffcanvas />
-          </AppSheet>
-          )
+          phoneChatScreen(<AI_Chat_Sidebar inOffcanvas />)
         )}
       {!showAiChatInterface && !isMbl && (
         <button
@@ -155,24 +124,7 @@ const ChatPanelsContent = ({ chat }: { chat: ChatContextType }) => {
         {showAiChatInterface && !isSidebarMode && (
         <>
           {isMbl ? (
-            phoneChatFullscreen ? phoneChatScreen(<ChatWindow />) : (
-            <AppSheet
-              onClose={togglePopover}
-              ariaLabel="AI Chat"
-              defaultLibraryHeader={false}
-              zIndex={MOBILE_OVERLAY_SHEET_Z}
-              panelClassName={cn(
-                mobileOverlayAppSheetPanelClass,
-                "[outline:var(--outline-floating-panel)] [outline-offset:var(--offset-floating-panel-outline)] [border-radius:var(--radius-chat-sheet)]!",
-              )}
-              bodyClassName={cn(mobileOverlayAppSheetBodyClass, aiChatMobileComposerPad)}
-              headerClassName={mobileOverlayAppSheetHandleHeaderClass}
-              handleRowClassName={mobileOverlayAppSheetHandleRowClass}
-              handleBarClassName={mobileOverlayAppSheetHandleBarClass}
-            >
-              <ChatWindow />
-            </AppSheet>
-            )
+            phoneChatScreen(<ChatWindow />)
           ) : sideBySide && chat.chatWindows?.enabled ? null : (
             <div
               className={cn(

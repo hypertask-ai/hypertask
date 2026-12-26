@@ -22,7 +22,6 @@ const mocks = {
   "@/lib/ai/composeIntroTaskId": { composeIntroTaskId: () => undefined },
   "@/lib/flags/keys": {},
   "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
-  "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen": { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG: "htpr-8032-phone-chat-fullscreen" },
   "./MessageItem": { MessageItem: ({ message }) => React.createElement("div", { "data-message": message.id }, message.content) },
   "./TypingIndicator": { TypingIndicator: () => React.createElement("span", { "data-typing": "" }) },
   "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": {

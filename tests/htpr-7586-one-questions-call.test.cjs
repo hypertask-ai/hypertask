@@ -12,7 +12,6 @@ const genericQuestions = ["What is blocking this ticket?", "Who should take the 
 
 function load(file, mocks) {
   return loadModule(file, {
-    "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen": { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG: "htpr-8032-phone-chat-fullscreen" },
     "@/lib/flags/definitions/htpr-8043-answer-buttons": { HTPR_8043_ANSWER_BUTTONS_FLAG: "htpr-8043-answer-buttons" },
     "@/lib/flags/definitions/htpr-10417-sidebar-onboarding": { HTPR_10417_SIDEBAR_ONBOARDING_FLAG: "htpr-10417-sidebar-onboarding" },
     "./OnboardingSidebarGuide": { OnboardingSidebarGuide: () => null },

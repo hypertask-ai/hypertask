@@ -2,9 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getJson, postJson, postJsonWithResponse } from "@/lib/httpClient";
 import { useRecoilValue } from "@/lib/state";
-import { useFlag } from "@/hooks/useFlag";
 import { autoDefaultForSurface, preferredPickerOption } from "@/lib/taskWriterPickerAuto";
-import { HTPR_9019_SAVED_MODEL_AUTO_FLAG } from "@/lib/flags/definitions/htpr-9019-saved-model-auto";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
 import {
   AUTO_MODEL_OPTION_ID,
@@ -56,7 +54,6 @@ export function useAiModelPreference(
   const boardBilling = useCurrentBoardBilling();
   const billing = billingOverride === undefined ? boardBilling : billingOverride;
   const queryClient = useQueryClient();
-  const savedModelAutoEnabled = useFlag(HTPR_9019_SAVED_MODEL_AUTO_FLAG);
   const { data: userPreferences } = useGetUserPreferences();
   const currentTeamId =
     teamId === undefined ? currentProject?.teamId : teamId;
@@ -107,7 +104,7 @@ export function useAiModelPreference(
   ];
   const autoModelRequested = (storedOptionIds.teamScoped ?? storedOptionIds.global) === AUTO_MODEL_OPTION_ID &&
     !teamFeatureModels.data?.[surface]?.model;
-  const usesPlanDefault = !(savedModelAutoEnabled && autoModelRequested) && !chosenOptionIds.some((id) => getAiModelOptionById(id, haiku55Enabled));
+  const usesPlanDefault = !(autoModelRequested) && !chosenOptionIds.some((id) => getAiModelOptionById(id, haiku55Enabled));
   const autoDefault = usesPlanDefault &&
     !teamFeatureModels.isLoading &&
     autoDefaultForSurface(surface);
@@ -118,7 +115,7 @@ export function useAiModelPreference(
     : null;
   const resolveOption = useCallback(
     () => {
-      if (savedModelAutoEnabled && autoModelRequested) return toAutoModelOption(planDefault);
+      if (autoModelRequested) return toAutoModelOption(planDefault);
       return preferredPickerOption(
         resolveAiModelOption(
           [
@@ -140,7 +137,6 @@ export function useAiModelPreference(
       boardDefaultId,
       includeBoardFallback,
       planDefault,
-      savedModelAutoEnabled,
       storedOptionIds.global,
       storedOptionIds.teamScoped,
       surface,
@@ -156,8 +152,7 @@ export function useAiModelPreference(
   const setAiOption = useCallback(
     (option: TAiModal) => {
       const saveTaskWriterAuto = surface === "taskWriter" && option.id === AUTO_MODEL_OPTION_ID;
-      const autoPick = saveTaskWriterAuto || (surface !== "imageGeneration" && option.id === AUTO_MODEL_OPTION_ID &&
-        (surface === "aiChat" || savedModelAutoEnabled));
+      const autoPick = saveTaskWriterAuto || (surface !== "imageGeneration" && option.id === AUTO_MODEL_OPTION_ID);
       const validOption = autoPick ? toAutoModelOption(resolveOption()) : getAiModelOptionById(option.id, haiku55Enabled);
       if (!validOption) return;
 
@@ -209,7 +204,7 @@ export function useAiModelPreference(
           console.log("useAiModelPreference update error:", error);
         });
     },
-    [currentTeamId, haiku55Enabled, queryClient, resolveOption, savedModelAutoEnabled, surface, userPreferences],
+    [currentTeamId, haiku55Enabled, queryClient, resolveOption, surface, userPreferences],
   );
 
   return { currentAiOption, setAiOption, usesPlanDefault, agentSessionAiOption, teamModelPending: teamFeatureModels.isLoading };
