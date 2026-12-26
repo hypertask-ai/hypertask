@@ -2,6 +2,7 @@ import type { BoardKnowledgePrincipal } from "@/lib/rag/retrieveBoardKnowledge";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import {
   AGENT_ROOM_BOT_TURN_LIMIT,
   mentionedRoomAgents,
@@ -83,7 +84,7 @@ function extractTicketNumber(text: string): string | null {
 
 async function findRoomTask(
   tx: Prisma.TransactionClient,
-  projectId: number,
+  projectId: ProjectId | number,
   ticketNumber: string | null,
 ) {
   if (!ticketNumber) return null;
@@ -172,7 +173,7 @@ export async function listAgentRoom(roomId: string, now = new Date(), principal?
 
 export async function createHumanAgentRoomMessage(input: {
   roomId: string;
-  userId: number;
+  userId: UserId | number;
   text: string;
   ticketNumber?: string | null;
   now?: Date;
@@ -185,7 +186,7 @@ export async function createHumanAgentRoomMessage(input: {
   const now = input.now ?? new Date();
   return prisma.$transaction(async (tx) => {
     const [room] = await tx.$queryRaw<
-      Array<{ id: string; projectId: number; dailyTurnBudget: number }>
+      Array<{ id: string; projectId: ProjectId | number; dailyTurnBudget: number }>
     >`SELECT "id", "projectId", "dailyTurnBudget" FROM "AgentRoom" WHERE "id" = ${input.roomId} FOR UPDATE`;
     if (!room) throw new AgentRoomError("Room not found", 404);
 
@@ -248,7 +249,7 @@ export async function createHumanAgentRoomMessage(input: {
 
 export async function createAgentRoomReply(input: {
   roomId: string;
-  agentId: string;
+  agentId: AgentId | string;
   principal?: BoardKnowledgePrincipal;
   text: string;
   replyToMessageId: string;
@@ -266,7 +267,7 @@ export async function createAgentRoomReply(input: {
 
   return prisma.$transaction(async (tx) => {
     const [room] = await tx.$queryRaw<
-      Array<{ id: string; projectId: number; dailyTurnBudget: number }>
+      Array<{ id: string; projectId: ProjectId | number; dailyTurnBudget: number }>
     >`SELECT "id", "projectId", "dailyTurnBudget" FROM "AgentRoom" WHERE "id" = ${input.roomId} FOR UPDATE`;
     if (!room) throw new AgentRoomError("Room not found", 404);
     if (input.principal?.teamScope != null) {
@@ -456,7 +457,7 @@ export async function createAgentRoomReply(input: {
 
 export async function markAgentRoomMessageHandled(input: {
   messageId: string;
-  agentId: string;
+  agentId: AgentId | string;
   principal?: BoardKnowledgePrincipal;
   now?: Date;
 }) {
