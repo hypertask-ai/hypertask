@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useFlag } from "@/hooks/useFlag";
 import {
   ACTIVE_ACCOUNT_TAB,
@@ -29,7 +29,7 @@ function leaveAccountPagesOnSwitch(userId: number) {
 }
 
 export function TicketAccountSwitchSlot() {
-  const userId = signedInUserId();
+  const [userId] = useState(signedInUserId);
   const stopBoomerang = useFlag(HTPR_10695_STOP_ACCOUNT_BOOMERANG_FLAG);
   useEffect(stopBoomerang ? () => {
     if (userId > 0) return leaveAccountPagesOnSwitch(userId);

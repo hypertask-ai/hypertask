@@ -20,12 +20,17 @@ function openTab(t, pathname, enabled) {
   };
   global.document = { cookie: `nookies_user=${encodeURIComponent('{"id":2}')}` };
   let close;
-  load("src/lib/auth/ticketAccountSwitchSlot.tsx", {
-    react: { useEffect: (run) => { close = run(); } },
+  let loadedUserId;
+  const { TicketAccountSwitchSlot: render } = load("src/lib/auth/ticketAccountSwitchSlot.tsx", {
+    react: {
+      useState: (initial) => [loadedUserId ??= initial()],
+      useEffect: (run) => { close?.(); close = run(); },
+    },
     "@/hooks/useFlag": { useFlag: (key) => key === FLAG && enabled },
-  }).TicketAccountSwitchSlot();
+  });
+  render();
   const activate = (id, key = "ht-active-account") => listeners.forEach((listener) => listener({ key, newValue: String(id) }));
-  return { events, local, listeners, activate, close };
+  return { events, local, listeners, activate, render, close: () => close() };
 }
 
 const ACCOUNT_PAGES = ["/project", "/detail/project-15/10616", "/chat/abc", "/agents/7", "/page/xyz", "/inbox/other"];
@@ -48,6 +53,15 @@ for (const [enabled, pathname, expected] of [
     assert.equal(tab.listeners.size, 0);
   });
 }
+
+test("a background tab that redraws after the cookie changes still leaves the old account's board", (t) => {
+  const tab = openTab(t, "/project", true);
+  document.cookie = `nookies_user=${encodeURIComponent('{"id":1}')}`;
+  tab.render();
+  assert.equal(tab.local.get("ht-active-account"), "2");
+  tab.activate(1);
+  assert.deepEqual(tab.events, ["/inbox"]);
+});
 
 function manualSwitch() {
   const { legacyCookiePlugin } = load("src/lib/auth/legacyCookiePlugin.ts", {
