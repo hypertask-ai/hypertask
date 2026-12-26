@@ -64,7 +64,7 @@ test("mounted figma node views link the file and follow a changed source", async
   await withDom({ IntersectionObserver: undefined, fetch: async () => Response.json({}) }, async () => {
     const { Figma } = loadModule("src/components/RTE/Extensions/FigmaTiptap/index.ts", stubs()), other = FIGMA.replace("12-34", "56-78");
     const node = (url) => ({ type: Figma, attrs: { src: `https://www.figma.com/embed?url=${encodeURIComponent(url)}` } });
-    const view = Figma.config.addNodeView.call({ options: { openFileLinks: true, HTMLAttributes: {} } })({ node: node(FIGMA), HTMLAttributes: {} });
+    const view = Figma.config.addNodeView.call({ options: { openFileLinks: true, HTMLAttributes: {} }, storage: { listeners: new Set() } })({ node: node(FIGMA), HTMLAttributes: {} });
     assertSafeLink(view.dom.querySelector("[data-figma-card-header-link]"));
     assert.equal(view.update(node(other)), true); assertSafeLink(view.dom.querySelector("[data-figma-card-header-link]"), other); view.destroy();
   });
