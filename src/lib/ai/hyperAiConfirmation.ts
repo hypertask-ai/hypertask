@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { getRedis } from "@/lib/redis";
+import type { AgentId, CommentId, TaskId, UserId } from "@/lib/ids";
 
 const PREVIEW_TTL_SECONDS = 900;
 const COMMENT_ORIGIN_TTL_SECONDS = PREVIEW_TTL_SECONDS;
@@ -18,7 +19,7 @@ type ConfirmationRedis = {
 };
 
 type HyperAiConfirmationInput = {
-  userId: number;
+  userId: UserId | number;
   sessionId: string;
   operationKey: string;
   sourceMessageId: string;
@@ -31,21 +32,21 @@ type HyperAiConfirmationInput = {
 };
 
 type HyperAiCommentOriginInput = {
-  commentId: number;
-  userId: number;
-  taskId: number;
-  agentId: string | null;
+  commentId: CommentId | number;
+  userId: UserId | number;
+  taskId: TaskId | number;
+  agentId: AgentId | string | null;
   text: string;
   createdAt: Date;
   getRedisClient?: () => Promise<ConfirmationRedis>;
 };
 
-function commentOriginKey(commentId: number) {
+function commentOriginKey(commentId: CommentId | number) {
   return `hyperai_comment_origin:${commentId}`;
 }
 
 export async function invalidateHyperAiCommentOrigin(
-  commentId: number,
+  commentId: CommentId | number,
   getRedisClient: () => Promise<ConfirmationRedis> = getRedis,
 ): Promise<void> {
   const redis = await getRedisClient();
