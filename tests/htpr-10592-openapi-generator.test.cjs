@@ -106,7 +106,7 @@ test("HTPR-10592: operations and job tags agree with the parity inventory", asyn
 test("HTPR-10592: DELETE JSON bodies and route-specific success statuses are declared", async () => {
   const { buildOpenApiSpec } = await load();
   const { paths } = buildOpenApiSpec();
-  assert.deepEqual(paths["/api/mcp/admin/keys"].delete.requestBody?.content, { "application/json": { schema: { type: "object" } } });
+  assert.deepEqual(paths["/api/mcp/admin/keys"].delete.requestBody?.content["application/json"].schema.required, ["keyId"]);
   assert.equal(paths["/api/mcp/comments/{comment_id}"].delete.requestBody, undefined);
   const success = (responses) => Object.fromEntries(Object.entries(responses).filter(([status]) => status < "300"));
   assert.deepEqual(success(paths["/api/mcp/cli-error"].post.responses), { 204: { description: "No Content" } });
