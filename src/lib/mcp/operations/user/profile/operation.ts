@@ -3,15 +3,11 @@ import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
+import { userProfileUpdateOperation, type UserProfileResponse } from '@/lib/mcp/registry/user'
 import {
   ProfileValidationError,
   updateOwnProfile,
 } from '@/utils/controllers/users/updateOwnProfile'
-
-type ProfilePatchBody = {
-  displayName?: unknown
-  photoURL?: unknown
-}
 
 function validationError(message: string, field: string, code: string) {
   return NextResponse.json(
@@ -23,14 +19,6 @@ function validationError(message: string, field: string, code: string) {
     },
     { status: 400 }
   )
-}
-
-function isObjectBody(body: unknown): body is ProfilePatchBody {
-  return typeof body === 'object' && body !== null && !Array.isArray(body)
-}
-
-function hasField(body: ProfilePatchBody, field: keyof ProfilePatchBody) {
-  return Object.prototype.hasOwnProperty.call(body, field)
 }
 
 export async function PATCH(request: NextRequest) {
@@ -68,45 +56,21 @@ export async function PATCH(request: NextRequest) {
       return validationError('Invalid request body', 'body', 'invalid_json')
     }
 
-    if (!isObjectBody(body)) {
-      return validationError('Request body must be a JSON object', 'body', 'invalid_type')
-    }
-
-    const bodyHasDisplayName = hasField(body, 'displayName')
-    const bodyHasPhotoURL = hasField(body, 'photoURL')
-
-    if (!bodyHasDisplayName && !bodyHasPhotoURL) {
+    const parsed = userProfileUpdateOperation.restRequest.safeParse(body)
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0]
       return validationError(
-        'At least one of displayName or photoURL must be provided',
-        'body',
-        'no_fields_provided'
+        issue?.message ?? 'Invalid request body',
+        String(issue?.path[0] ?? 'body'),
+        issue?.code === 'custom' ? 'no_fields_provided' : 'invalid_type'
       )
-    }
-
-    if (
-      bodyHasDisplayName &&
-      body.displayName !== undefined &&
-      body.displayName !== '' &&
-      typeof body.displayName !== 'string'
-    ) {
-      return validationError('displayName must be a string', 'displayName', 'invalid_type')
-    }
-
-    if (
-      bodyHasPhotoURL &&
-      body.photoURL !== undefined &&
-      body.photoURL !== '' &&
-      typeof body.photoURL !== 'string'
-    ) {
-      return validationError('photoURL must be a string', 'photoURL', 'invalid_type')
     }
 
     let updatedUser
     try {
       updatedUser = await updateOwnProfile(user.id, {
-        displayName:
-          typeof body.displayName === 'string' ? body.displayName : undefined,
-        photoURL: typeof body.photoURL === 'string' ? body.photoURL : undefined,
+        displayName: parsed.data.displayName,
+        photoURL: parsed.data.photoURL,
       })
     } catch (error) {
       if (error instanceof ProfileValidationError) {
@@ -126,7 +90,7 @@ export async function PATCH(request: NextRequest) {
         displayName: updatedUser.displayName,
         photoURL: updatedUser.photoURL,
       },
-    })
+    } satisfies UserProfileResponse)
   } catch (error) {
     const refusal = refusalOf(error)
     if (refusal) return refusalResponse(refusal)
