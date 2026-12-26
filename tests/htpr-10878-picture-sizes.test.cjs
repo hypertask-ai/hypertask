@@ -31,7 +31,7 @@ function jpeg(width, height, orientation) {
 
 function saver(files) {
   const asked = [];
-  const module = loadModule("src/lib/media/inlineAgentImages.server.ts", {
+  const saving = loadModule("src/lib/media/inlineAgentImages.server.ts", {
     "./hostInlineScreenshots.server": {},
     "@/lib/storage/hypertasksS3": {
       parseHypertasksStorageKeyFromUrl: (url) => (url.startsWith(STORAGE) ? url.slice(STORAGE.length) : null),
@@ -47,7 +47,7 @@ function saver(files) {
       },
     },
   });
-  return { asked, save: (html) => module.inlineAgentImagesForUser(html, 985) };
+  return { asked, save: (html) => saving.inlineAgentImagesForUser(html, 985) };
 }
 
 test("a picture is saved at the size it is shown", async () => {
