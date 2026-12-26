@@ -12,6 +12,6 @@ An agent whose create request timed out sends it again with the same `Idempotenc
 
 ## Gotchas
 - The default board is QA Sandbox 7049. Boards 15 and 4060 exit 2 before any request. Your agent must be a member of the board.
-- The body is part of the replay key. The same key with a different body creates a second task.
-- Redis holds the replay record. If Redis is down the server creates a duplicate, the drive fails, and both tasks are still deleted.
+- The same key with a different body gets 422 `idempotency_key_mismatch` and creates nothing, both while the first create runs and after it finishes.
+- Redis holds the replay record. If Redis is down a create with an `Idempotency-Key` gets 503 `idempotency_store_unavailable` with `Retry-After: 2` and creates nothing. Creates without the header still work, and so do MCP tool calls, whose key the server derives itself.
 - If a cleanup check fails, its `taskId` names the ticket to delete by hand.

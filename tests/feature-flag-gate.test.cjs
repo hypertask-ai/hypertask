@@ -700,6 +700,60 @@ test("REFACTOR moves over 400 JSX lines without using the new UI budget", async 
   }
 });
 
+const incidentSource = [
+  "export function plainIncident(text) {",
+  ...Array.from({ length: 24 }, (_, i) => `  if (text === "code-${i}") return "problem ${i}";`),
+  '  if (text === "card_declined") return "a Stripe billing step failed";',
+  '  return "an unexpected error";',
+  "}",
+  "",
+].join("\n");
+const typedIncidentSource = incidentSource.replace("(text)", "(text: string): string");
+
+async function evaluateIncidentChange(t, { from, to, before = incidentSource, after = typedIncidentSource }) {
+  const { dir, git } = makeRepo(t);
+  writeFile(dir, from, before);
+  const base = commit(git, "base");
+  if (from !== to) fs.rmSync(path.join(dir, from));
+  writeFile(dir, to, after);
+  const head = commit(git, "change incident");
+  if (from !== to) assert.match(git(["diff", "--name-status", "-M", base, head]), /^R\d+\t/);
+  return {
+    refactor: await evaluate("HTPR-2 [REFACTOR] type incident", base, head, dir),
+    cleanup: await evaluate("HTPR-2 [CLEANUP] type incident", base, head, dir),
+  };
+}
+
+test("a rename with an untouched Stripe line is not high-risk", async (t) => {
+  const { refactor, cleanup } = await evaluateIncidentChange(t, {
+    from: "src/lib/errors/plainIncident.mjs", to: "src/lib/errors/plainIncident.ts",
+  });
+  assert.equal(refactor.pass, true, refactor.reason);
+  assert.equal(cleanup.pass, true, cleanup.reason);
+});
+
+for (const [name, change] of Object.entries({
+  "a rename that edits its Stripe line": {
+    from: "src/lib/errors/plainIncident.mjs", to: "src/lib/errors/plainIncident.ts",
+    after: typedIncidentSource.replace("a Stripe billing step failed", "a Stripe payment failed"),
+  },
+  "an edit in place that adds a Stripe line": {
+    from: "src/lib/errors/plainIncident.ts", to: "src/lib/errors/plainIncident.ts",
+    before: typedIncidentSource.replace(/.*Stripe.*\n/, ""),
+  },
+  "a move out of a billing path": { from: "src/lib/billing/incident.ts", to: "src/lib/errors/plainIncident.ts" },
+  "a move from a test into runtime code": { from: "src/lib/errors/plainIncident.test.ts", to: "src/lib/errors/plainIncident.ts" },
+  "a move from a library into an API route": { from: "src/lib/errors/plainIncident.ts", to: "src/app/api/incident/route.ts" },
+})) {
+  test(`${name} stays high-risk`, async (t) => {
+    const { refactor, cleanup } = await evaluateIncidentChange(t, change);
+    assert.equal(refactor.pass, false, refactor.reason);
+    assert.equal(cleanup.pass, false, cleanup.reason);
+    assert.match(cleanup.reason, /touches money/);
+    assert.ok(cleanup.reason.includes(change.to), cleanup.reason);
+  });
+}
+
 test("REFACTOR rejects 200 new JSX lines rather than trusting the title", async (t) => {
   const { dir, git } = makeRepo(t);
   const base = commit(git, "base");

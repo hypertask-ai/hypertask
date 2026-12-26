@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import type { BoardColumnRole } from "@/lib/mcp/boards/columnRole";
 import type { IApiClient } from '../../types/index';
@@ -58,7 +59,7 @@ export interface ListProjectsResponse {
 
 export interface BoardManifestResponse {
   success: boolean;
-  projectId: number;
+  projectId: ProjectId | number;
   boardTitle: string;
   columns: Array<{
     id: number;
@@ -78,13 +79,13 @@ export interface BoardPlaybook {
 
 export interface BoardPlaybookResponse {
   success: boolean;
-  projectId: number;
+  projectId: ProjectId | number;
   playbook: BoardPlaybook | null;
 }
 
 export interface BoardGithubReposResponse {
   success: boolean;
-  projectId: number;
+  projectId: ProjectId | number;
   version: string;
   canConnect: boolean;
   installations: Array<Record<string, unknown>>;
@@ -96,7 +97,7 @@ export interface BoardGithubReposResponse {
 export interface SectionListItem {
   id: number;
   section_title: string;
-  projectId: number;
+  projectId: ProjectId | number;
   visibility: boolean;
   deleted: boolean;
   ranking: string;
@@ -109,7 +110,7 @@ export interface SectionListItem {
 export interface ListSectionsResponse {
   success: boolean;
   sections: SectionListItem[];
-  projectId: number;
+  projectId: ProjectId | number;
 }
 
 export interface CreateSectionResponse {
@@ -137,12 +138,12 @@ export interface ProjectAgent {
 export interface ListProjectMembersResponse {
   success: boolean;
   members: (ProjectMember|ProjectAgent)[];
-  projectId: number;
+  projectId: ProjectId | number;
   project_id?: number | string;
 }
 export interface AddProjectMemberResponse {
   success: boolean;
-  projectId: number;
+  projectId: ProjectId | number;
   project_id?: number | string;
 }
 export interface CreateLabelResponse {
@@ -152,7 +153,7 @@ export interface CreateLabelResponse {
 }
 export interface ListLabelsResponse {
   success: boolean;
-  projectId: number;
+  projectId: ProjectId | number;
   labels: ProjectLabel[];
 }
 
