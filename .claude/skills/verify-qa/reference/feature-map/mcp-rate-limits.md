@@ -29,7 +29,7 @@ To verify this by API, use only one action: send `GET /api/mcp/hello` with actio
 
 - With `htpr-10873-rate-limit-headers` on, a 429 from `/api/mcp/*` or `/api/v1/*` is `application/problem+json` with `success: false`, `error`, `message` and `code: "rate_limit_exceeded"`.
 - A 429 from `/mcp` carries `{"message":"Rate limit exceeded. Please slow down and try again shortly."}`. A 429 from the refresh route carries `{"error":"Too many requests. Please try again in a moment."}`.
-- `htk_` tokens and agent JWTs skip the shared Upstash counter, so their count lives in the server process and each instance keeps its own (`htpr-8978-agent-upstash-skip` retired; always on).
+- With `htpr-10896-shared-agent-rate-limit` on, `htk_` tokens and agent JWTs count in shared Redis across instances. Off, after a failed sign-in, or when Redis fails, each server process keeps its own count.
 - The relaxed budget is cached per user for 30 seconds, so a flag flip shows up within half a minute, not at once.
 - The agent tier is chosen from the resolved auth context or the `htk_` prefix. An agent token that fails to resolve falls back to the standard budget.
 - The MCP rate limit counts against the exact shared counter; the fast approximate path is gone (`htpr-7462-mcp-ratelimit-exact-count` retired; always on).
