@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { Team } from "@prisma/client";
 import { streamText } from "ai";
 import { selectModel } from "@/lib/ai/chatStream/models";
 import { aiImageModelDefinitions, aiModelOptions, getAiModelDefinition, isAiModelOptionVisible, type TAiModelOption } from "@/lib/aiModelOptions";
@@ -10,6 +11,7 @@ import { FEATURE_FLAG_QA_USER_ID } from "@/lib/auth/ownerOrQaIds";
 import { redactSecrets } from "@/lib/errors/errorFingerprint";
 import { redactErrorText } from "@/lib/telemetry/errorSanitization";
 import { reportError } from "@/lib/errors/reportError";
+import type { TeamId } from "@/lib/ids";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import prisma from "@/lib/prisma";
 import { getRedis } from "@/lib/redis";
@@ -102,7 +104,7 @@ function originalError(error: unknown) {
   return current;
 }
 
-export async function probeModelCanary(option: TAiModelOption, lane: string, credential: string | undefined, teamId: string, signal: AbortSignal) {
+export async function probeModelCanary(option: TAiModelOption, lane: string, credential: string | undefined, teamId: TeamId | Team["id"], signal: AbortSignal) {
   const started = Date.now();
   let stage: Stage = lane === "gateway" ? "gateway" : "provider";
   try {

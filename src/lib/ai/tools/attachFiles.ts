@@ -1,5 +1,7 @@
 import { verifyTaskAttachmentLinks } from "@/lib/storage/verifyTaskAttachmentLinks";
 import { assertUploadAllowedForProject, isPlanLimitsEnabled, isPlanLimitReachedError } from "@/lib/planLimits";
+import type { Comment } from "@prisma/client";
+import type { CommentId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { MCP_ATTACHMENT_MAX_FILES, normalizeMime } from "@/lib/mcp/attachments/constants";
@@ -161,7 +163,7 @@ export function createAttachFilesTool(context: ToolContext) {
         }
 
         let descriptionId: string | null = null;
-        let commentId: number | null = null;
+        let commentId: CommentId | Comment["id"] | null = null;
 
         if (parsed.comment_id !== undefined) {
           const comment = await prisma.comment.findFirst({
