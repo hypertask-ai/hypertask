@@ -94,7 +94,10 @@ async function defaultLink(
       receipt,
     }),
   });
-  const parsed = await response.json().catch(() => null);
+  const parsed = await response.json().catch((error: unknown) => {
+    console.warn("[create-task-uploads] link response was not JSON", error instanceof Error ? error.name : "unknown");
+    return null;
+  });
   const body =
     parsed && typeof parsed === "object"
       ? (parsed as { attachment?: IAttachment; error?: string })
@@ -350,7 +353,10 @@ export function retryCreateTaskUpload(id: string) {
   const job = jobs.get(id);
   if (!job) return;
   if (job.status === "upload-failed") {
-    void runUpload(job).catch(() => undefined);
+    void runUpload(job).catch((error: unknown) => {
+      console.warn("[create-task-uploads] upload retry failed", error instanceof Error ? error.name : "unknown");
+      return undefined;
+    });
     return;
   }
   if (job.status === "link-failed") void runLink(job);

@@ -33,7 +33,10 @@ async function confirmProposal(
     }
 
     const { sessionId, proposalId } = await params;
-    const body = await request.json().catch(() => null);
+    const body = await request.json().catch((error: unknown) => {
+      console.warn("[agent-chat/proposals] unreadable request body", error instanceof Error ? error.name : "unknown");
+      return null;
+    });
     const parsed = bodySchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(

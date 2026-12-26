@@ -4,6 +4,7 @@ import { listReport } from "@/lib/timeTracking";
 import { TOOL_TASK_ID_DESCRIPTION } from "@/lib/ai/tools/constants";
 import { withToolErrors, resolveTaskForTool } from "@/lib/ai/tools/execution";
 import { sanitizeForJson } from "@/lib/ai/tools/helpers";
+import type { TaskId } from "@/lib/ids";
 
 import type { ToolContext } from "./context";
 
@@ -69,7 +70,7 @@ export function createTimeReportTool(context: ToolContext) {
         }),
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_time_report");
-        let taskId: number | undefined;
+        let taskId: TaskId | number | undefined;
         if (
           input.task_id !== undefined ||
           input.ticket_number !== undefined ||

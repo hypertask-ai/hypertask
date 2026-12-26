@@ -1,5 +1,6 @@
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import {
   authenticateAgentRunRequest,
   browserMutationIsSameOrigin,
@@ -16,6 +17,8 @@ import { checkMcpRateLimit } from "@/lib/mcp/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const selectionBodySchema = z.strictObject({ value: z.string() });
 
 const noStore = (
   body: Record<string, unknown>,
@@ -62,9 +65,10 @@ export async function POST(
       return noStore({ success: false, error: "Cross-origin request rejected" }, 403);
     }
 
-    const selectedValue = parseAgentRunSelection(
+    const body = selectionBodySchema.safeParse(
       await request.json().catch(() => null),
     );
+    const selectedValue = parseAgentRunSelection(body.success ? body.data : null);
     const { id, activityId } = await params;
     const result =
       id.trim() && activityId.trim()

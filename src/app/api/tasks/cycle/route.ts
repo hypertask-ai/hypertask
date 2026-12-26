@@ -4,6 +4,7 @@ import { withAgentScopeRequest } from "@/lib/auth/agentScope";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { loadCurrentUser } from "@/lib/auth/currentUser";
 import { jsonError, unauthorized } from "@/lib/api/response";
+import type { AgentId, TaskId, UserId } from "@/lib/ids";
 import { readJsonBody } from "@/lib/mcp/readJsonBody";
 import { parsePositiveInt } from "@/lib/parsePositiveInt";
 import { getProjectCycleOverview } from "@/lib/cycleService";
@@ -20,7 +21,11 @@ const queryId = (value: string | null): number | null =>
 const jsonId = (value: unknown): number | null =>
   typeof value === "number" ? parsePositiveInt(value, { max: MAX_DATABASE_ID }) : null;
 
-const accessibleTask = (taskId: number, userId: number, agentId?: string) =>
+const accessibleTask = (
+  taskId: TaskId | number,
+  userId: UserId | number,
+  agentId?: AgentId | string,
+) =>
   prisma.task.findFirst({
     where: {
       ...taskAccessWhere(userId, taskId, {

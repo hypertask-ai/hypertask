@@ -25,7 +25,7 @@ import { NextRequest } from 'next/server'
 import { withMcpExecutionContext } from '@/lib/mcp/operationContext'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import { handleMcpHttp } from './mcp-http'
-import { mcpTransportRetryAfter } from './mcpTransportRateLimit'
+import { mcpTransportRetryAfter, withMcpTransportRateLimitHeaders } from './mcpTransportRateLimit'
 import {
   handleStatelessMcpRequest,
   mcpRateLimitedResponse,
@@ -173,9 +173,9 @@ export async function mcpHandler(request: Request): Promise<Response> {
         audience,
       )
       releaseFlagSnapshotUnless(skipUpstash)
-      if (skipUpstash) return await withUpstashFlagAudience(() => serve(), audience)
+      if (skipUpstash) return withMcpTransportRateLimitHeaders(working, await withUpstashFlagAudience(() => serve(), audience))
     }
-    return await serve()
+    return withMcpTransportRateLimitHeaders(working, await serve())
   } finally {
     recordLegacyMcpRequest(request, telemetryUserId, timestamp)
   }

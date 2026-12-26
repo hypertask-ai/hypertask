@@ -1,4 +1,4 @@
-const { readRefactoredSource } = require("../src/app/detail/[...slug]/taskDetailTestSources.cjs");
+const { readRefactoredSource } = require("./helpers/taskDetailTestSources.cjs");
 const assert = require("node:assert/strict");
 const fs = require("./refactored-module-source.cjs");
 const path = require("node:path");
@@ -13,7 +13,7 @@ const railSource = readRefactoredSource(
   "utf8",
 );
 const cssVarEffect = railSource.match(
-  /useLayoutEffect\(\(\) => \{\s*document\.documentElement\.removeAttribute\("data-rail"\)[\s\S]*?\}, \[railHidden, wide\]\);/,
+  /useLayoutEffect\(\(\) => \{\s*if \(!savedWidthKnown\) return;\s*document\.documentElement\.removeAttribute\("data-rail"\)[\s\S]*?\}, \[savedWidthKnown, railHidden, wide\]\);/,
 )?.[0] ?? "";
 
 test("the --app-shell-rail-w sync effect runs before paint (useLayoutEffect, not useEffect)", () => {

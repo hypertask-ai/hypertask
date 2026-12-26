@@ -147,7 +147,10 @@ export async function createComposedTask({
     });
     if (!response.ok) {
       if (response.status === 402) {
-        const refusal = await response.clone().json().catch(() => null);
+        const refusal = await response.clone().json().catch((error: unknown) => {
+          console.warn("[compose-task] Could not read the plan limit response", error instanceof Error ? error.name : "unknown");
+          return null;
+        });
         if (refusal?.code === "PLAN_LIMIT_REACHED") {
           throw Object.assign(new Error(toErrorMessage(refusal, "Could not create this ticket")), { status: 402, code: refusal.code });
         }
@@ -306,7 +309,9 @@ export async function createComposedTask({
       try {
         const top = await getJson(`/api/tasks/createGlobally?projectId=${encodeURIComponent(String(project.id))}&sectionId=${encodeURIComponent(String(typedSection.id))}&position=top`);
         if (top?.sectionId === typedSection.id && top.ranking) placement = { ...top, section: typedSection.title };
-      } catch {}
+      } catch (error) {
+        console.warn("[compose-task] Could not resolve the typed section placement", error instanceof Error ? error.name : "unknown");
+      }
     }
     try {
       const created = await createNewTaskGloballyAPIHandler({

@@ -1,9 +1,10 @@
+import type { ProjectId, TaskId } from "@/lib/ids";
 
 export interface ParsedTaskReference {
-  projectId?: number;
+  projectId?: ProjectId | number;
   uniqueIndex?: number;
   ticketNumber?: string;
-  taskId?: number;
+  taskId?: TaskId | number;
 }
 
 export function parseHypertaskUrl(url: string): ParsedTaskReference | null {

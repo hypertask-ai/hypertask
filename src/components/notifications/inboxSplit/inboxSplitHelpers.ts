@@ -37,6 +37,64 @@ export interface InboxSplitProps {
 export const commentIdHash = (commentId: number) =>
   inboxConfig.urls.commentHash(commentId);
 
+export const mentionedCommentHash = ({ type, commentId }: INotification) =>
+  type === "Mentioned" && commentId ? commentIdHash(commentId) : "";
+
+export const isSyntheticWaitingRow = ({ id, waitingOnSynthetic }: INotification) =>
+  waitingOnSynthetic || String(id).startsWith("-");
+
+export const rowStateClasses = ({ isBulkSelected, selected, hasRowActions }: {
+  isBulkSelected: boolean;
+  selected: boolean;
+  hasRowActions: boolean;
+}) => ({
+  "sm:pr-[39px] md:pr-[calc(var(--inbox-text-left-offset)-4px)]": hasRowActions,
+  "!bg-[#2178ca] border-[#c5c5c5] !text-white": isBulkSelected && selected,
+  "!bg-[#2178ca] border-transparent !text-white": isBulkSelected && !selected,
+  "md:bg-active-elementBg border-l-selected-item-border": selected && !isBulkSelected,
+  "md:border-l-transparent bg-transparent": !selected && !isBulkSelected,
+});
+
+export const rowCheckboxStateClasses = (isBulkSelected: boolean) => ({
+  "!bg-transparent border-white": isBulkSelected,
+  "group-hover/selection_row:!visible !invisible hover:border-gray-400": !isBulkSelected,
+});
+
+export const toSubtaskLinkingInfo = (task: INotification["task"]) => ({
+  id: task.id,
+  projectId: task.projectId,
+  section: task.section,
+  sectionId: task.sectionId!,
+  title: task.title,
+  ticketNumber: task.ticketNumber,
+});
+
+const INBOX_IGNORED_ACTIVE_CLASSES = [
+  "modal-open",
+  "ProseMirror ProseMirror-focused",
+  undefined,
+];
+
+export const shouldIgnoreInboxKeyTarget = (
+  target: EventTarget | null,
+  activeElement: Element | null | undefined,
+  commandsOpen: boolean,
+  modalOrInputActive: unknown,
+): boolean => {
+  const keyTarget = target instanceof Element ? target : null;
+  return Boolean(
+    keyTarget?.closest("input, textarea, select, [contenteditable]") ||
+      modalOrInputActive ||
+      commandsOpen ||
+      activeElement?.getAttribute("role") === "dialog" ||
+      activeElement?.id === "modalButtons" ||
+      activeElement?.tagName === "INPUT" ||
+      activeElement?.id === "htc" ||
+      INBOX_IGNORED_ACTIVE_CLASSES.includes(activeElement?.className) ||
+      activeElement?.id === "boardManager",
+  );
+};
+
 export const createInboxKeyController = (): Record<
   number,
   { pressed: boolean }

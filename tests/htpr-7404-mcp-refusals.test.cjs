@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { assertProblemBody } = require("./helpers/problem-document.cjs");
 const { NextRequest } = require("next/server");
 const { load } = require("./task-route-loader.cjs");
 const { loadRouteWrapper } = require("./helpers/mcp-route-wrapper.cjs");
@@ -120,12 +121,11 @@ for (const kind of ["missing", "conflict"]) {
     const response = await h.update();
 
     assert.equal(response.status, 409);
-    assert.deepEqual(response.body, {
+    assertProblemBody(response.body, {
       success: false,
       tasks: [],
       error: `Failed to update 2 task(s). ${kind === "missing" ? missingMessage : conflictMessage}`,
-      code: `agent_mutation_lease_${kind}`,
-    });
+    }, `agent_mutation_lease_${kind}`);
     assert.equal(h.errors.length, 0);
     const refusals = h.warnings.filter(([message]) => message.includes("Refused update of"));
     assert.equal(refusals.length, 2);
@@ -163,7 +163,7 @@ test(`a plain Prisma write Error still answers 500 and sends a PostHog report`, 
 
   assert.equal(response.status, 500);
   assert.equal(response.body.success, false);
-  assert.equal(response.body.code, undefined);
+  assert.equal(response.body.code, "internal_error");
   assert.match(response.body.error, /Database unavailable/);
   assert.equal(h.errors.length, 1);
   assert.equal(h.reports.length, 1);

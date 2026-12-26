@@ -144,6 +144,8 @@ export function shadowAutoModelTurnInBackground(turn: AutoModelShadowTurn): void
   try {
     waitUntil(task);
   } catch {
-    void task.catch(() => undefined);
+    void task.catch((error: unknown) => {
+      console.warn("[ai/auto] jev shadow background task failed", error instanceof Error ? error.name : "unknown");
+    });
   }
 }

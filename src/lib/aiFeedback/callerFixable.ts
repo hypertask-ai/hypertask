@@ -1,4 +1,5 @@
 import { NAMED_REFUSAL_REASONS } from "@/lib/api/refusalReason";
+import type { UserId } from "@/lib/ids";
 
 export type FeedbackRefusal = { code?: string; field?: string; options?: readonly unknown[] };
 
@@ -39,7 +40,7 @@ export function filedRecently<T extends { createdAt: Date | string }>(ticket: T 
   return filedWithinLastDay(ticket?.createdAt, now);
 }
 
-export async function quietFixableReports(userId?: number): Promise<boolean> {
+export async function quietFixableReports(userId?: UserId | number): Promise<boolean> {
   try {
     return true;
   } catch {

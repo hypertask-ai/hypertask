@@ -115,7 +115,14 @@ jobs:
         with: { path: node_modules, key: "node-modules-${{ runner.os }}-${{ runner.arch }}-abi${{ steps.dependency-cache-version.outputs.node-abi }}-npm${{ steps.dependency-cache-version.outputs.npm-major }}-${{ hashFiles('package-lock.json', 'package.json', '.npmrc', 'src/prisma/schema.prisma', 'prisma.config.ts') }}" }
       - if: steps.restore-node-modules.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - name: Restore Playwright browser cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with: { path: ~/.cache/ms-playwright, key: "playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}" }
+      - name: Restore browser font cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with: { path: ~/.cache/hypertask-browser-fonts, key: "hypertask-browser-fonts-${{ runner.os }}-v2" }
+      - name: Install Chromium
+        run: bash .github/scripts/install-chromium.sh || npx playwright install --with-deps chromium
       - name: Generate Prisma client
         run: npx prisma generate
       - env: { GH_TOKEN: "${{ github.token }}" }
@@ -158,7 +165,14 @@ jobs:
         with: { path: node_modules, key: "node-modules-${{ runner.os }}-${{ runner.arch }}-abi${{ steps.dependency-cache-version.outputs.node-abi }}-npm${{ steps.dependency-cache-version.outputs.npm-major }}-${{ hashFiles('package-lock.json', 'package.json', '.npmrc', 'src/prisma/schema.prisma', 'prisma.config.ts') }}" }
       - if: steps.restore-node-modules.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - name: Restore Playwright browser cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with: { path: ~/.cache/ms-playwright, key: "playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}" }
+      - name: Restore browser font cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with: { path: ~/.cache/hypertask-browser-fonts, key: "hypertask-browser-fonts-${{ runner.os }}-v2" }
+      - name: Install Chromium
+        run: bash .github/scripts/install-chromium.sh || npx playwright install --with-deps chromium
       - name: Generate Prisma client
         run: npx prisma generate
       - env: { GH_TOKEN: "${{ github.token }}" }
@@ -245,8 +259,17 @@ jobs:
         with: { path: node_modules, key: "node-modules-${{ runner.os }}-${{ runner.arch }}-abi${{ steps.dependency-cache-version.outputs.node-abi }}-npm${{ steps.dependency-cache-version.outputs.npm-major }}-${{ hashFiles('package-lock.json', 'package.json', '.npmrc', 'src/prisma/schema.prisma', 'prisma.config.ts') }}" }
       - if: steps.base-plan.outputs.needed == 'true' && steps.restore-node-modules.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund
-      - if: steps.base-plan.outputs.needed == 'true'
-        run: npx playwright install --with-deps chromium
+      - name: Restore Playwright browser cache
+        if: steps.base-plan.outputs.needed == 'true'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with: { path: ~/.cache/ms-playwright, key: "playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}" }
+      - name: Restore browser font cache
+        if: steps.base-plan.outputs.needed == 'true'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with: { path: ~/.cache/hypertask-browser-fonts, key: "hypertask-browser-fonts-${{ runner.os }}-v2" }
+      - name: Install Chromium
+        if: steps.base-plan.outputs.needed == 'true'
+        run: bash .github/scripts/install-chromium.sh || npx playwright install --with-deps chromium
       - if: steps.base-plan.outputs.needed == 'true'
         run: npx prisma generate
       - if: steps.base-plan.outputs.needed == 'true'

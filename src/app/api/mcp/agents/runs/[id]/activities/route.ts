@@ -1,6 +1,7 @@
 import { TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence"
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import {
   authenticateAgentRunRequest,
   createAgentRunActivity,
@@ -18,6 +19,14 @@ import { normalizeIdempotencyKey } from "@/lib/mcp/idempotency/idempotencyStore"
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const activityBodySchema = z.looseObject({
+  type: z.unknown().optional(),
+  text: z.unknown().optional(),
+  link: z.unknown().optional(),
+  options: z.unknown().optional(),
+  replyToMessageId: z.unknown().optional(),
+});
 
 const noStore = (
   body: Record<string, unknown>,
@@ -94,9 +103,10 @@ export async function POST(
       );
     }
 
-    const input = parseAgentRunActivityInput(
+    const body = activityBodySchema.safeParse(
       await request.json().catch(() => null),
     );
+    const input = parseAgentRunActivityInput(body.success ? body.data : null);
     const idempotencyKey = normalizeIdempotencyKey(
       request.headers.get("Idempotency-Key"),
     );

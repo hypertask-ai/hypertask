@@ -524,6 +524,7 @@ const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
       ranking ?? "",
       item.projectId,
     );
+    return undefined;
   
   };
 

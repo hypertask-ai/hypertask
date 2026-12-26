@@ -6,7 +6,7 @@
 
 ## How to get to it (user POV)
 
-`https://app.hypertask.ai/integrations` (`src/app/integrations/page.tsx`, `slack-app.md`). Slack is live; Discord and Microsoft Teams show **Coming Soon**.
+`https://app.hypertask.ai/integrations` (`src/app/integrations/`, `src/app/integrations/page.tsx`, `src/app/integrations/IntegrationsComponent.tsx`, `slack-app.md`). Slack is live; Discord and Microsoft Teams show **Coming Soon**.
 
 ## Driving it with agent-browser
 

@@ -1,3 +1,4 @@
+import { internalServerProblem } from '@/lib/api/problemDetails'
 import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { IdempotencyAccessError } from "@/lib/mcp/idempotency/idempotencyStore"
 import { agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
@@ -301,16 +302,7 @@ export async function POST(
     const refusal = refusalOf(error)
     if (refusal) return refusalResponse(refusal)
     reportMcpOperationCrash(request, error)
-    return NextResponse.json(
-      {
-        success: false,
-        error: 'Internal server error',
-        message:
-          error instanceof Error ? error.message : 'An unexpected error occurred',
-        ...(correlationId && { correlationId })
-      },
-      { status: 500 }
-    )
+    return internalServerProblem(error, request)
   }
 
   })(request)

@@ -9,6 +9,7 @@ export const markNotificationSeen = async (notificationId: number | null) => {
     } catch (error) {
         console.log(error)
     }
+    return undefined;
 }
 
 export const markAsUnseen = async(itemId:number|null, seen?:boolean,mode?:"byTaskId")=>{

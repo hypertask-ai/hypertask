@@ -1,3 +1,5 @@
+import { DEVICE_STORAGE_KEY } from "./audioRecordingHelpers";
+
 export type DictationPhase =
   | "idle"
   | "starting"
@@ -96,4 +98,22 @@ export const stopRecorderSafely = (recorder: MediaRecorder, onStop: () => void, 
     console.error("dictation: could not stop recording", error);
     onError();
   }
+};
+
+export const flushRecorder = (recorder: MediaRecorder) => {
+  try { recorder.requestData(); } catch {}
+};
+
+export const closeAudioContext = (context: AudioContext | null) => {
+  if (context && context.state !== "closed") {
+    void context.close().catch(() => undefined);
+  }
+};
+
+export const storeDeviceId = (deviceId: string) => {
+  try { localStorage.setItem(DEVICE_STORAGE_KEY, deviceId); } catch {}
+};
+
+export const clearStoredDeviceId = () => {
+  try { localStorage.removeItem(DEVICE_STORAGE_KEY); } catch {}
 };

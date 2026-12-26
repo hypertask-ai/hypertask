@@ -2,7 +2,6 @@ import { RefusalError, refusalOf, refusalResponse } from "@/lib/api/refusal";
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
 import { assertProjectAccess, withScopedProjectWrite } from "@/app/api/ai/_lib/customInstructions";
@@ -15,6 +14,7 @@ import {
   parseSkillMarkdown,
   slugifySkill,
 } from "@/app/api/ai/_lib/skillMarkdown";
+import { skillsCreateOperation, skillsListOperation, type SkillsCreateRestRequest } from "@/lib/mcp/registry/skills";
 import prisma from "@/lib/prisma";
 import {
   builtInBoardSkillsEnabled,
@@ -26,19 +26,6 @@ import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const createSchema = z.object({
-  scope: z.enum(["user", "project"]).default("user"),
-  project_id: z.coerce.number().int().positive().optional(),
-  markdown: z.string().optional(),
-  raw_markdown: z.string().optional(),
-  slug: z.string().optional(),
-  name: z.string().optional(),
-  description: z.string().nullable().optional(),
-  argument_hint: z.string().nullable().optional(),
-  body: z.string().optional(),
-  enabled: z.boolean().optional().default(true),
-});
-
 export async function GET(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const rateLimited = await checkMcpRateLimit(request);
@@ -48,11 +35,11 @@ export async function GET(request: NextRequest) {
   const userId = ctx.user.id;
 
   try {
-    const projectIdValue = request.nextUrl.searchParams.get("project_id");
-    const projectId = projectIdValue ? Number(projectIdValue) : undefined;
-    if (projectIdValue && (!Number.isInteger(projectId) || Number(projectId) <= 0)) {
+    const query = skillsListOperation.restRequest.safeParse({ project_id: request.nextUrl.searchParams.get("project_id") || undefined });
+    if (!query.success) {
       throw new RefusalError({ status: 400, reason: "invalid_field", field: "project_id", message: "project_id must be a positive integer" });
     }
+    const { project_id: projectId } = query.data;
     if (!projectId && ctx.teamScope != null
       && !await isFeatureEnabled(HTPR_7663_SCOPED_AGENT_SKILLS_FLAG, userId).catch(() => false)) {
       throw new RefusalError({ status: 403, reason: "forbidden", message: "Account-global skills access denied" });
@@ -102,7 +89,7 @@ export async function POST(request: NextRequest) {
   const userId = ctx.user.id;
 
   try {
-    const input = createSchema.parse(await request.json());
+    const input = skillsCreateOperation.restRequest.parse(await request.json());
     const scope = await assertSkillScopeAccess(userId, input.scope, input.project_id, { userId, agentId: ctx.agentId, teamScope: ctx.teamScope });
     const parsed = parseCreateInput(input);
     const write = (db: import("@prisma/client").Prisma.TransactionClient) => db.aI_Skill.create({
@@ -126,7 +113,7 @@ export async function POST(request: NextRequest) {
   })(request)
 }
 
-function parseCreateInput(input: z.infer<typeof createSchema>) {
+function parseCreateInput(input: SkillsCreateRestRequest) {
   const markdown = input.markdown ?? input.raw_markdown;
   if (markdown) return parseSkillMarkdown(markdown);
 

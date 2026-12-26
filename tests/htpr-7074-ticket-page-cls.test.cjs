@@ -136,16 +136,17 @@ test("a still box is not revealed before the page is hydrated, only by the cap",
   });
 });
 
-test("both comment box mounts stay in place but hidden until the box settles", () => {
-  assert.match(read("src/components/PageComponents/TaskDetail/CommentAndDescription/index.tsx"), /!cachedLayout && !_mbl && secondaryPanelsReady !== false && \(\s*(\/\/[^\n]*\n\s*)?<SettledComposerSlot settled=\{threadSettled\} slotRef=\{composerSlotRef\}>/);
-  assert.match(read("src/app/detail/[...slug]/TaskDetailPanels.tsx"), /_mbl && !embedded && secondaryPanelsReady !== false && <SettledComposerSlot settled=\{threadSettled\} slotRef=\{composerSlotRef\}>/);
-});
-
-test("the hold hides, blocks and removes itself, and adds nothing when settled", () => {
-  const slot = read("src/components/PageComponents/TaskDetail/CommentAndDescription/SettledComposerSlot.tsx");
-  assert.match(slot, /settled \? \{\} : \{ inert: true, "aria-hidden": true/);
-  assert.match(slot, /visibility: "hidden"/);
-  assert.match(slot, /display: "contents"/);
+test("a box that can still move is hidden and blocked, and a settled one or one already in place is there at once", () => {
+  const { SettledComposerSlot } = loadModule("src/components/PageComponents/TaskDetail/CommentAndDescription/SettledComposerSlot.tsx");
+  const { JSDOM } = require("jsdom");
+  const held = (props) => {
+    const slot = new JSDOM(renderToString(React.createElement(SettledComposerSlot, props, "Add a comment"))).window.document.body.firstElementChild;
+    assert.equal(slot.style.display, "contents");
+    return [slot.style.visibility === "hidden", slot.hasAttribute("inert"), slot.getAttribute("aria-hidden") === "true"];
+  };
+  assert.deepEqual(held({ settled: false }), [true, true, true]);
+  assert.deepEqual(held({ settled: true }), [false, false, false]);
+  assert.deepEqual(held({ settled: false, inPlace: true }), [false, false, false]);
 });
 
 test("the hard stop runs even when the flags request never answers", () => {

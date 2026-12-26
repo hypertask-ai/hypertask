@@ -3,6 +3,7 @@ import { logger } from '../../utils/logger';
 import { generateCorrelationId } from '../../utils/correlation';
 import type { ProjectListItem } from './project.service';
 import { ProjectService } from './project.service';
+import type { ProjectId } from "@/lib/ids";
 
 export interface UserContextResponse {
   success: boolean;
@@ -14,7 +15,7 @@ export interface UserContextResponse {
   boards: Array<{
     id: number;
     title: string;
-    projectId?: number;
+    projectId?: ProjectId | number;
   }>;
   projects: ProjectListItem[];
   permissions: {

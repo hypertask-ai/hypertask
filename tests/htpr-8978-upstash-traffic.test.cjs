@@ -4,10 +4,16 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { NextRequest } = require("next/server");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const root = path.resolve(__dirname, "..");
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RELAXED_RATE_LIMIT_FLAG = "htpr-10150-relaxed-mcp-rate-limits";
+const AGENT_LIMIT_FLAGS_OFF = {
+  [RELAXED_RATE_LIMIT_FLAG]: false,
+  "htpr-10873-rate-limit-headers": false,
+  "htpr-10896-shared-agent-rate-limit": false,
+};
 
 test("command-line and agent callers skip the shared flag cache", () => {
   const { upstashFlagAudience, flagCacheSkipsUpstash } = loadModule("src/lib/flags/modeCache.ts");
@@ -595,13 +601,12 @@ async function withFrozenClock(fn, fixedNow = 1_770_000_010_000) {
   }
 }
 
-test("agent and command-line calls are limited without Upstash, and a human call still counts there", () => withFrozenClock(async () => {
+test("with shared counting off, agent and command-line calls are limited without Upstash, and a human call still counts there", () => withFrozenClock(async () => {
   let redisCalls = 0;
   const redis = { incr: async () => { redisCalls += 1; return redisCalls; }, expire: async () => 1 };
-  const { checkMcpRateLimit, rateLimitSkipsUpstash } = loadModule("src/lib/mcp/auth/rateLimit.ts", {
+  const { checkMcpRateLimit, isAgentRateLimitToken } = loadModule("src/lib/mcp/auth/rateLimit.ts", {
     "@/lib/redis": { getRedis: async () => redis },
-    "@/lib/flags/keys": { HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG: RELAXED_RATE_LIMIT_FLAG },
-    "@/lib/flags": { featureFlagCandidateUserIds: async () => null, isFeatureEnabled: async key => key !== RELAXED_RATE_LIMIT_FLAG },
+    "@/lib/flags": stubFlags(AGENT_LIMIT_FLAGS_OFF),
     "./session": {
       extractBearerToken: (value) => value?.replace(/^Bearer /, "") ?? null,
       validateMcpAuth: async () => ({ user: { id: 6 }, agentId: null, teamScope: null }),
@@ -609,10 +614,10 @@ test("agent and command-line calls are limited without Upstash, and a human call
     "../operationContext": { getMcpOperationContext: () => undefined },
   });
   const agentJwt = token({ agentId: "agent-1" });
-  assert.equal(rateLimitSkipsUpstash("htk_cli"), true);
-  assert.equal(rateLimitSkipsUpstash(agentJwt), true);
-  assert.equal(rateLimitSkipsUpstash(token({ userId: 6 })), false);
-  assert.equal(rateLimitSkipsUpstash("not a jwt"), false);
+  assert.equal(isAgentRateLimitToken("htk_cli"), true);
+  assert.equal(isAgentRateLimitToken(agentJwt), true);
+  assert.equal(isAgentRateLimitToken(token({ userId: 6 })), false);
+  assert.equal(isAgentRateLimitToken("not a jwt"), false);
   const call = (bearer) => checkMcpRateLimit(new NextRequest("https://app.hypertask.ai/api/mcp/tasks", {
     headers: { authorization: `Bearer ${bearer}` },
   }));
@@ -627,21 +632,19 @@ test("agent and command-line calls are limited without Upstash, and a human call
   assert.equal(redisCalls, 1, "a human call still uses Upstash");
 }));
 
-test("command-line skips hold for every authenticated caller and a failed login stays off Upstash", async () => {
+test("shared counting follows the signed-in caller and a failed login stays off Upstash", async () => {
   let redisCalls = 0;
   const userIds = [];
   const { checkMcpRateLimit } = loadModule("src/lib/mcp/auth/rateLimit.ts", {
     "@/lib/redis": { getRedis: async () => { redisCalls += 1; return { incr: async () => redisCalls, expire: async () => 1, decrby: async () => 0 }; } },
-    "@/lib/flags/keys": { HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG: RELAXED_RATE_LIMIT_FLAG },
     "@/lib/flags": {
       featureFlagCandidateUserIds: async () => null,
       isFeatureEnabled: async (key, userId) => {
-        if (key === RELAXED_RATE_LIMIT_FLAG) return false;
+        if (key === RELAXED_RATE_LIMIT_FLAG || key === "htpr-10873-rate-limit-headers") return false;
         userIds.push(userId);
         return userId === 6;
       },
     },
-    "@/lib/flags/modeCache": { withFeatureFlagSnapshot: (run) => run(), releaseFlagSnapshotUnless: () => {} },
     "./session": {
       extractBearerToken: (value) => value?.replace(/^Bearer /, "") ?? null,
       validateMcpAuth: async () => null,
@@ -654,22 +657,19 @@ test("command-line skips hold for every authenticated caller and a failed login 
   const owner = async () => ({ user: { id: 6 }, agentId: null, teamScope: null });
   const other = async () => ({ user: { id: 9 }, agentId: null, teamScope: null });
   assert.equal(await call("htk_owner", owner), null);
-  assert.equal(redisCalls, 0);
-  assert.deepEqual(userIds, []);
+  assert.equal(redisCalls, 1);
   assert.equal(await call("htk_other", other), null);
-  assert.equal(redisCalls, 0);
   assert.equal(await call("htk_fake", async () => null), null);
-  assert.equal(redisCalls, 0);
+  assert.equal(redisCalls, 1);
+  assert.deepEqual(userIds, [6, 9]);
 });
 
 test("distinct unauthenticated command-line tokens stay bounded without resetting an active caller", () => withFrozenClock(async () => {
   let redisCalls = 0;
-  const audiences = [];
   const { checkMcpRateLimit } = loadModule("src/lib/mcp/auth/rateLimit.ts", {
     "@/lib/redis": { getRedis: async () => { redisCalls += 1; return { incr: async () => 1, expire: async () => 1 }; } },
     "@/lib/flags/keys": { HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG: RELAXED_RATE_LIMIT_FLAG },
     "@/lib/flags": { featureFlagCandidateUserIds: async () => null, isFeatureEnabled: async () => false },
-    "@/lib/flags/modeCache": { withFeatureFlagSnapshot: (run, audience) => { audiences.push(audience); return run(); }, releaseFlagSnapshotUnless: () => {} },
     "./session": {
       extractBearerToken: (value) => value?.replace(/^Bearer /, "") ?? null,
       validateMcpAuth: async () => null,
@@ -687,17 +687,13 @@ test("distinct unauthenticated command-line tokens stay bounded without resettin
   assert.equal(await call(token({ agentId: "agent-1", userId: 985 })), null);
   assert.equal(await call("htk_owner", async () => ({ user: { id: 6 }, agentId: null, teamScope: null })), null);
   assert.equal(redisCalls, 0);
-  assert.ok(audiences.includes("cli"));
-  assert.ok(audiences.includes("agent"));
 }));
 
 test("unauthenticated overflow does not refuse a fresh authenticated caller", () => withFrozenClock(async () => {
   let redisCalls = 0;
   const { checkMcpRateLimit } = loadModule("src/lib/mcp/auth/rateLimit.ts", {
     "@/lib/redis": { getRedis: async () => { redisCalls += 1; return { incr: async () => 1, expire: async () => 1 }; } },
-    "@/lib/flags/keys": { HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG: RELAXED_RATE_LIMIT_FLAG },
-    "@/lib/flags": { featureFlagCandidateUserIds: async () => null, isFeatureEnabled: async key => key !== RELAXED_RATE_LIMIT_FLAG },
-    "@/lib/flags/modeCache": { withFeatureFlagSnapshot: (run) => run(), releaseFlagSnapshotUnless: () => {} },
+    "@/lib/flags": stubFlags(AGENT_LIMIT_FLAGS_OFF),
     "./session": {
       extractBearerToken: (value) => value?.replace(/^Bearer /, "") ?? null,
       validateMcpAuth: async () => null,

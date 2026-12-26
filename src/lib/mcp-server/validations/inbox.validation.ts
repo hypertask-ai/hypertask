@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { inboxArchiveOperation, inboxListOperation, inboxUnarchiveOperation } from '../../mcp/registry/inbox';
 import { createTaskIdentificationBaseSchema } from './common/task-identification';
 
 export function getMoveTaskToInboxBaseSchema() {
@@ -45,46 +46,25 @@ export const MoveTaskToInboxInputSchema = getMoveTaskToInboxInputSchema();
 export type MoveTaskToInboxInput = z.infer<typeof MoveTaskToInboxInputSchema>;
 
 export function getInboxListBaseSchema() {
-  return z
-    .object({
-      user_id: z.number().int().positive().optional(),
-      composition: z.boolean().optional(),
-      project_id: z
-        .number()
-        .int()
-        .positive()
-        .optional()
-        .describe('Required when composition is true.'),
-    })
-    .strict();
+  return inboxListOperation.requestFields;
 }
 
 export function getInboxListInputSchema() {
-  return getInboxListBaseSchema().refine(
-    (data) => data.composition !== true || data.project_id !== undefined,
-    {
-      message: 'project_id is required when composition is true',
-      path: ['project_id'],
-    }
-  );
+  return inboxListOperation.request;
 }
 
 export const InboxListInputSchema = getInboxListInputSchema();
 export type InboxListInput = z.infer<typeof InboxListInputSchema>;
 
 export function getInboxArchiveInputSchema() {
-  return z
-    .object({
-      notification_ids: z.array(z.number().int().positive()).min(1),
-    })
-    .strict();
+  return inboxArchiveOperation.request;
 }
 
 export const InboxArchiveInputSchema = getInboxArchiveInputSchema();
 export type InboxArchiveInput = z.infer<typeof InboxArchiveInputSchema>;
 
 export function getInboxUnarchiveInputSchema() {
-  return getInboxArchiveInputSchema();
+  return inboxUnarchiveOperation.request;
 }
 
 export const InboxUnarchiveInputSchema = getInboxUnarchiveInputSchema();

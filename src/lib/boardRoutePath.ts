@@ -1,8 +1,9 @@
 import type { BoardRouteSearchParams } from "@/lib/boardRouteTitle";
+import type { ProjectId } from "@/lib/ids";
 
 type BoardRoutePathResolution =
   | { kind: "canonical" }
-  | { kind: "redirect"; projectId: string }
+  | { kind: "redirect"; projectId: ProjectId | string }
   | { kind: "not-found" };
 
 export const resolveBoardRoutePath = (
@@ -24,10 +25,10 @@ export const resolveBoardRoutePath = (
 };
 
 export const buildCanonicalBoardUrl = (
-  projectId: string,
+  projectId: ProjectId | string,
   searchParams: BoardRouteSearchParams,
 ) => {
-  const canonicalParams = new URLSearchParams({ id: projectId });
+  const canonicalParams = new URLSearchParams({ id: String(projectId) });
 
   for (const [key, value] of Object.entries(searchParams)) {
     if (key === "id" || value === undefined) continue;

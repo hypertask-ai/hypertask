@@ -1,6 +1,7 @@
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { withAgentScopeRequest, prepareAgentScope } from "@/lib/auth/agentScope";
 import { type ToolSet } from "ai";
+import type { AgentId, UserId } from "@/lib/ids";
 import { withAdoptedAgentMutationLease } from "@/lib/mcp/tasks/agentMutationLeaseAdoption";
 import prisma from "@/lib/prisma";
 import { findTaskByIdentifier, validateTaskIdentifier, TaskIdentifierAmbiguityError } from "@/lib/mcp/tasks/resolveTask";
@@ -13,7 +14,7 @@ export function trackToolSetExecutions(
   tools: ToolSet,
   recordToolExecution: ToolExecutionRecorder,
   recordToolStart?: ToolStartRecorder,
-  leaseActor: { agentId: string; userId: number } | null = null
+  leaseActor: { agentId: AgentId | string; userId: UserId | number } | null = null
 ) {
   for (const [name, rawTool] of Object.entries(tools)) {
     const trackedTool = rawTool as {

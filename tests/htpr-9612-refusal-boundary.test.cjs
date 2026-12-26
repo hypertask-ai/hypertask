@@ -110,7 +110,8 @@ for (const transport of ['http', 'direct']) {
     if (transport === 'http') {
       const response = await h.http();
       assert.equal(response.status, 401);
-      assert.deepEqual(await response.json(), { success: false, error: 'Sign in first', code: 'unauthorized' });
+      const { type, title, status, detail, instance, ...legacy } = await response.json();
+      assert.deepEqual(legacy, { success: false, error: 'Sign in first', code: 'unauthorized' });
     } else {
       await assert.rejects(h.direct, error => error.code === -32001 && error.message === 'Sign in first');
     }
@@ -143,7 +144,8 @@ test('an uncaught typed refusal is handled by the shared boundary', async t => {
     throw new refusal.RefusalError({ status: 400, reason: 'invalid_field', field: 'title', message: 'Bad title', allowedValues: ['Valid'] });
   })(new NextRequest('https://app.hypertask.ai/api/mcp/tasks/update'));
   assert.equal(response.status, 400);
-  assert.deepEqual(await response.json(), { success: false, error: 'Bad title', code: 'invalid_field', field: 'title', allowed_values: ['Valid'] });
+  const { type, title, status, detail, instance, ...legacy } = await response.json();
+  assert.deepEqual(legacy, { success: false, error: 'Bad title', code: 'invalid_field', field: 'title', allowed_values: ['Valid'] });
   assert.equal(h.warnings.length, 1);
   assert.deepEqual(h.logs, []);
   assert.deepEqual(h.feedback, []);
@@ -162,7 +164,8 @@ test('refusal serialization covers plan limits, payload caps, rate limits, and c
   const limit = refusal.refusalOf({ code: 'PLAN_LIMIT_REACHED', limit: 'tickets', max: 100, message: 'Upgrade' });
   const response = refusal.refusalResponse(limit);
   assert.equal(response.status, 402);
-  assert.deepEqual(await response.json(), { success: false, error: 'Upgrade', message: 'Upgrade', code: 'PLAN_LIMIT_REACHED', limit: 'tickets', max: 100 });
+  const { type, title, status, detail, instance, ...legacy } = await response.json();
+  assert.deepEqual(legacy, { success: false, error: 'Upgrade', message: 'Upgrade', code: 'PLAN_LIMIT_REACHED', limit: 'tickets', max: 100 });
   assert.equal(refusal.refusalResponse({ status: 413, reason: 'payload_too_large', message: 'Too large' }).status, 413);
   assert.equal(refusal.refusalResponse({ status: 429, reason: 'rate_limited', message: 'Wait', retryAfterSeconds: 30 }).headers.get('Retry-After'), '30');
   const conflict = errors.mapHttpErrorToMcpError(409, 'Lease conflict', 'corr', { code: 'lease_conflict' });

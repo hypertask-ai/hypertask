@@ -13,8 +13,12 @@ export function rememberFeedbackClient(token: string, name: unknown, _userId: nu
   try {
     waitUntil((async () => {
       await (await getRedis()).set(clientKey(token), client, 'EX', 3600)
-    })().catch(() => {}))
-  } catch {}
+    })().catch((error: unknown) => {
+      console.warn('[ai-feedback] client name write failed', error instanceof Error ? error.name : 'unknown')
+    }))
+  } catch (error) {
+    console.warn('[ai-feedback] client name write could not be scheduled', error instanceof Error ? error.name : 'unknown')
+  }
 }
 
 export async function getFeedbackClient(token: string): Promise<string | undefined> {
