@@ -10,15 +10,9 @@ import {
   getReportUrl,
   ReportValidationError,
 } from '@/utils/controllers/reports/reportService'
-import {
-  isRequestBody,
-  parsePositiveInteger,
-} from '@/lib/mcp/operations/pages/helpers'
-
-type DeleteReportBody = {
-  project_id?: unknown
-  slug?: unknown
-}
+import { isRequestBody } from '@/lib/mcp/operations/pages/helpers'
+import { requestFieldError } from '@/lib/mcp/operations/reports/requestFieldError'
+import { reportsDeleteOperation } from '@/lib/mcp/registry/reports'
 
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -48,36 +42,14 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       )
     }
-    const body = parsedBody as DeleteReportBody
-
-    const projectId = parsePositiveInteger(body.project_id)
-    if (projectId === null) {
-      return NextResponse.json(
-        buildFieldError(
-          body.project_id === undefined ? 'missing_field' : 'invalid_field',
-          'project_id',
-          'project_id must be a positive integer'
-        ),
-        { status: 400 }
-      )
-    }
-
-    if (typeof body.slug !== 'string') {
-      return NextResponse.json(
-        buildFieldError(
-          body.slug === undefined ? 'missing_field' : 'invalid_field',
-          'slug',
-          'slug must be a string'
-        ),
-        { status: 400 }
-      )
-    }
+    const parsed = reportsDeleteOperation.restRequest.safeParse(parsedBody)
+    if (!parsed.success) return requestFieldError(parsed.error, parsedBody)
 
     const report = await deleteReport({
       userId: ctx.user.id,
       agentId: ctx.agentId, teamScope: ctx.teamScope,
-      projectId,
-      slug: body.slug,
+      projectId: parsed.data.project_id,
+      slug: parsed.data.slug,
     })
     if (!report) {
       return NextResponse.json(
