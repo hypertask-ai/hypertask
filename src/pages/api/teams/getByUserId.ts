@@ -15,6 +15,7 @@ const handler: NextApiHandler = async (
   }
   try {
     const team = await prisma.team.findFirst({
+      relationLoadStrategy: "join",
       where: {
         googleAccount: {
           userId: session.userId,

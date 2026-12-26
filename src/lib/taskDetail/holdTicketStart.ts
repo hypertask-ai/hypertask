@@ -2,7 +2,7 @@ export type TicketStart = "bottom" | "firstUnread";
 
 declare global {
   interface Window {
-    __ticketStart?: { path: string; stop: () => void };
+    __ticketStart?: { path: string; held: boolean; stop: () => void };
   }
 }
 
@@ -15,10 +15,16 @@ export function holdTicketStart() {
   window.history.scrollRestoration = "manual";
 
   const gestures = ["wheel", "touchstart", "pointerdown", "keydown"];
-  const visibleThread = () =>
-    Array.from(document.querySelectorAll<HTMLElement>("[data-ticket-start]")).find((thread) => thread.getClientRects().length > 0);
+  const visible = (selector: string) =>
+    Array.from(document.querySelectorAll<HTMLElement>(selector)).find((element) => element.getClientRects().length > 0);
+  const visibleThread = () => visible("[data-ticket-start]");
+  const reserveTitleHeight = () => {
+    const title = visible("[data-title-container]");
+    if (title) document.documentElement.style.setProperty("--ticket-title-h", `${title.offsetHeight}px`);
+  };
   const startOffset = (thread: HTMLElement) => {
-    const end = document.documentElement.scrollHeight - window.innerHeight;
+    const extraRoom = Number(thread.closest<HTMLElement>("[data-ticket-extra-room]")?.dataset.ticketExtraRoom ?? 0);
+    const end = document.documentElement.scrollHeight - extraRoom - window.innerHeight;
     if (thread.dataset.ticketStart === "firstUnread") {
       const row = thread.querySelector("[data-ticket-first-unread]");
       return row ? Math.min(end, row.getBoundingClientRect().top + window.scrollY - Math.round(window.innerHeight / 3)) : null;
@@ -31,6 +37,7 @@ export function holdTicketStart() {
 
   const place = () => {
     if (window.location.pathname !== path) return stop();
+    reserveTitleHeight();
     const thread = visibleThread();
     const offset = thread ? startOffset(thread) : null;
     if (offset === null || Math.abs(window.scrollY - Math.max(0, offset)) < 1) return;
@@ -47,6 +54,7 @@ export function holdTicketStart() {
     place();
   });
   const stop = () => {
+    start.held = false;
     arrival.disconnect();
     sizes.disconnect();
     window.clearTimeout(limit);
@@ -54,12 +62,21 @@ export function holdTicketStart() {
   };
   const limit = window.setTimeout(stop, 10000);
   gestures.forEach((gesture) => window.addEventListener(gesture, stop, { capture: true, passive: true }));
-  window.__ticketStart = { path, stop };
+  const start = { path, held: true, stop };
+  window.__ticketStart = start;
   arrival.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "style"] });
   if (visibleThread()) {
     sizes.observe(document.body);
     place();
   }
+}
+
+type ScrollCorrectingList = { shouldAdjustScrollPositionOnItemSizeChange: (() => boolean) | undefined };
+
+export function pauseScrollCorrectionWhileHeld(list: object) {
+  const start = typeof window === "undefined" ? undefined : window.__ticketStart;
+  const held = start?.held === true && start.path === window.location.pathname;
+  (list as ScrollCorrectingList).shouldAdjustScrollPositionOnItemSizeChange = held ? () => false : undefined;
 }
 
 export const ticketStartScript = () => `(${holdTicketStart.toString()})()`;

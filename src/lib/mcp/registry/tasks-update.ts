@@ -19,7 +19,7 @@ export const tasksUpdateRequestSchema = createTaskIdentificationBaseSchema().ext
     .describe('Due date in ISO 8601 format (e.g. "2026-03-10"). Pass null to clear/remove the due date.'),
   assignee: z.array(z.number().int().positive()).optional(),
   remove_agents: z.array(z.string().trim().min(1).max(120)).min(1).max(20).optional()
-    .describe('Agent ids or display names to remove from this ticket. Removes only those agent assignees; people stay assigned. Use hypertask_list_project_members to resolve a name to an agent id.'),
+    .describe('Agent ids or display names to unassign; people stay assigned.'),
   parent_task_id: z.number().optional().describe('The parent task ID to update the task as a sub-task of.'),
 }).strict();
 

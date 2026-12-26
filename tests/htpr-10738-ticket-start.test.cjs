@@ -45,11 +45,89 @@ test("a read phone ticket is at its newest comment as soon as the thread arrives
   assert.deepEqual(page.scrolls, [2200, 2274]);
 });
 
+test("the ticket page is shown only once all of the ticket is read, so the first picture is already in place", async () => {
+  const React = require("react");
+  const { renderToString } = require("react-dom/server");
+  const inside = ({ children }) => children;
+  const page = await loadModule("src/app/detail/[...slug]/page.tsx", {
+    "./TaskDetailComp": { default: () => React.createElement("section", { "data-ticket-start": "bottom" }) },
+    "../../unauthorized/page": { default: () => null },
+    "@/components/Common/ServerDrawnBoundary": { default: inside },
+    "@/lib/auth/accountSwitchRedirect": { switchToSiblingAccount: async () => {} },
+    "@/lib/auth/serverUser": { requireServerCookieUser: async () => ({ id: 1 }) },
+    "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
+    "@/lib/prisma": { default: {} },
+    "@/utils/controllers/taskDetail/load": {
+      parseDetailSlug: () => ({ projectId: 7049, uniqueIndex: 6777 }),
+      fetchTaskDetail: async () => ({ id: 1, title: "Ticket", project: { team: {} } }),
+      fetchCommentsForSlug: async () => [],
+    },
+    "@/lib/contexts/TaskDetail/TaskProvider": { TasksProvider: inside },
+    "@/lib/contexts/TaskDetail/FollowersProvider": { FollowersProvider: inside },
+    "@/utils/helperFunctions/TaskDetail": { processComments: () => ({}) },
+    "@/utils/controllers/users/fetch_preferences": { fetchUserPreferenceController: async () => ({ res: { commentsStacked: false } }) },
+    "@/utils/controllers/tasks/markRead": { getTaskReadStateLastReadAt: async () => null },
+    "@/utils/controllers/comments/readReceipts": { filterCommentReadReceipts: async (data) => data },
+    "@/lib/agentRuns/service": { listTaskAgentRunActivities: async () => [] },
+    "@vercel/functions": { waitUntil: () => {} },
+    "@/app/api/ai/_lib/taskSummaryFreshness": { requestTaskSummaryRefreshOnView: async () => "off" },
+    "@/lib/ai/detailPageBoardActivity": { recordDetailPageBoardActivity: async () => {} },
+    "next/navigation": { redirect: () => { throw new Error("Unexpected redirect"); } },
+  }).default({ params: Promise.resolve({ slug: ["project-7049", "6777"] }), searchParams: Promise.resolve({}) });
+  const { document } = new JSDOM(renderToString(React.createElement("html", null, React.createElement("head"), React.createElement("body", null, page)))).window;
+  const wait = document.head.querySelector('link[rel="expect"][blocking="render"]');
+  assert.ok(wait, "the browser is told in the head to wait");
+  const { DOCUMENT_POSITION_FOLLOWING: after } = document;
+  const end = document.querySelector(wait.getAttribute("href"));
+  assert.equal(document.querySelector("section").compareDocumentPosition(end) & after, after);
+});
+
+test("the extra room under a long phone ticket appears without moving it", async (t) => {
+  const page = openTicket(t);
+  const arriving = page.window.document.getElementById("arriving");
+  await page.arrive();
+  arriving.dataset.ticketExtraRoom = "50";
+  page.height = 3050;
+  page.resize();
+  assert.deepEqual(page.scrolls, [2200]);
+});
+
+test("a phone ticket has the extra room only once it is scrolled", () => {
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const Container = loadModule("src/components/PageComponents/TaskDetail/CommentAndDescription/BaseCommentAndDescriptionContainer.tsx", {
+    "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(true) },
+    "@/hooks/useFlag": { useFlag: () => true },
+  }).default;
+  const room = (showScrollToTop) => {
+    const { document } = new JSDOM(renderToStaticMarkup(React.createElement(Container, { showScrollToTop }))).window;
+    const thread = document.querySelector('[data-testid="ticket-thread"]');
+    return { large: thread.classList.contains("xs:!pb-[100px]"), extra: thread.dataset.ticketExtraRoom };
+  };
+  assert.deepEqual(room(false), { large: false, extra: undefined });
+  assert.deepEqual(room(true), { large: true, extra: "50" });
+});
+
 test("a desktop ticket starts with the comment box in the middle", async (t) => {
   const page = openTicket(t, { thread: '<div id="comment"></div>' });
   page.tops.comment = [1500, 100];
   await page.arrive();
   assert.deepEqual(page.scrolls, [1150]);
+});
+
+test("the space for the title is known before the ticket's own code runs, and follows the title", async (t) => {
+  const page = openTicket(t);
+  const { document } = page.window;
+  let titleHeight = 109;
+  Object.defineProperty(page.window.HTMLElement.prototype, "offsetHeight", { get() { return this.dataset.titleContainer ? titleHeight : 0; } });
+  document.querySelector("section").insertAdjacentHTML("beforebegin", '<header data-title-container="title"></header>');
+  const reserved = () => document.documentElement.style.getPropertyValue("--ticket-title-h");
+  assert.equal(reserved(), "");
+  await page.arrive();
+  assert.equal(reserved(), "109px");
+  titleHeight = 146;
+  page.resize();
+  assert.equal(reserved(), "146px");
 });
 
 test("an unread ticket starts a third of a screen above its first new comment", async (t) => {
@@ -71,4 +149,30 @@ test("a link to one comment keeps its own position", async (t) => {
   const page = openTicket(t, { hash: "#comment-2" });
   await page.arrive();
   assert.deepEqual(page.scrolls, []);
+});
+
+test("measuring the comments does not move the page while its start is held, and corrects the scroll again once the reader scrolls", async (t) => {
+  const { Virtualizer } = require("@tanstack/virtual-core");
+  const page = openTicket(t);
+  await page.arrive();
+  const previous = Object.getOwnPropertyDescriptor(global, "window");
+  Object.defineProperty(global, "window", { configurable: true, writable: true, value: page.window });
+  t.after(() => { if (previous) Object.defineProperty(global, "window", previous); else delete global.window; });
+  const { pauseScrollCorrectionWhileHeld } = loadModule(START_SCRIPT);
+  const moves = [];
+  const list = new Virtualizer({
+    count: 8, estimateSize: () => 500, getScrollElement: () => page.window.document.querySelector("section"),
+    observeElementRect: (_, report) => report({ width: 390, height: 844 }), observeElementOffset: (_, report) => report(2200, false),
+    scrollToFn: (offset, { adjustments = 0 }) => moves.push(offset + adjustments),
+  });
+  list._willUpdate();
+  list.getVirtualItems();
+  moves.length = 0;
+  pauseScrollCorrectionWhileHeld(list);
+  list.resizeItem(0, 200);
+  assert.deepEqual(moves, []);
+  page.window.dispatchEvent(new page.window.Event("wheel"));
+  pauseScrollCorrectionWhileHeld(list);
+  list.resizeItem(1, 200);
+  assert.equal(moves.length, 1);
 });

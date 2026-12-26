@@ -200,8 +200,6 @@
   "axios": [
     "src/app/cli-auth/page.tsx",
     "src/app/full-plan-confirmation/SuccessPage.tsx",
-    "src/app/integrations/IntegrationsComponent.tsx",
-    "src/app/reminders/ReminderPageComponent.tsx",
     "src/components/Modals/CustomField/ManageCustomFieldsModal.tsx",
     "src/components/Modals/ManageLabels/index.tsx",
     "src/components/Modals/MoveTaskToBoard/legacyCreateTaskModal.tsx",
@@ -211,8 +209,6 @@
     "src/components/Modals/Settings/BoardMemorySection.tsx",
     "src/components/Modals/Settings/NotificationMatrix.tsx",
     "src/components/Modals/Settings/PlansSection.tsx",
-    "src/components/Modals/Settings/SettingsScrollPicker.tsx",
-    "src/components/Modals/Settings/SettingsTeamPicker.tsx",
     "src/components/Modals/Settings/SkillLibrary.tsx",
     "src/components/Modals/ShareTaskModal/index.tsx",
     "src/components/Modals/TaskDescriptionHistory/TaskDescriptionHistoryModal.tsx",
