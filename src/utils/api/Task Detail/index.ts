@@ -89,6 +89,7 @@ export const updateDraftHelper = async (projectId:number, taskId: number, userId
     console.log("🚀 ~ updateDraft ~ error:", error);
     throw error;
  }
+  return undefined;
 };
 
 
@@ -143,6 +144,7 @@ export const getScrollSetting = async () => {
   } catch (error) {
     console.log(error);
   }
+  return undefined;
 };
 
 export interface commentBody {
@@ -169,6 +171,7 @@ export const fetchAssignedUsers = async (taskId: number) => {
       assignees = data.map((item: IAssignees) => {
         if (item.agent !== null) return item.agent;
         if (item.user !== null) return item.user;
+        return undefined;
       });
       return assignees;
     }

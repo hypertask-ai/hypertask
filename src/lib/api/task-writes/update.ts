@@ -4,6 +4,7 @@ import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import type { IUser } from "@/models/model";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -20,7 +21,7 @@ const schema = z.custom<{ newTask: Record<string, any>; agentId?: unknown; saveD
   (body) => !!(body as { newTask?: { id?: unknown } } | null)?.newTask?.id,
 );
 
-function taskIdentityFromJson(json: unknown): { projectId?: number; id?: number } {
+function taskIdentityFromJson(json: unknown): { projectId?: ProjectId | number; id?: number } {
   if (typeof json !== "object" || json === null) return {};
   const body = json as { projectId?: unknown; id?: unknown };
   return {
@@ -29,7 +30,7 @@ function taskIdentityFromJson(json: unknown): { projectId?: number; id?: number 
   };
 }
 
-async function userCanAccessProject(userId: number, projectId: number, agentId: string | null, teamScope?: AgentTokenTeamScope | null) {
+async function userCanAccessProject(userId: UserId | number, projectId: ProjectId | number, agentId: AgentId | string | null, teamScope?: AgentTokenTeamScope | null) {
   const project = await prisma.project.findFirst({
     where: { id: projectId, ...taskWriteAccessWhere(userId, agentId, teamScope) },
     select: { id: true },

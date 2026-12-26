@@ -5,6 +5,7 @@ import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 import crypto from 'crypto'
+import type { z } from 'zod'
 
 import prisma from '@/lib/prisma'
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
@@ -17,8 +18,14 @@ import { assertSafeWebhookTarget } from '@/lib/mcp/webhooks/ssrfGuard'
 import {
   AgentWebhookInputError,
   manageAgentWebhook,
-  type AgentWebhookManagementAction,
 } from '@/lib/agentWebhooks/management'
+import { readQueryParams } from '@/lib/mcp/registry/list-fields'
+import {
+  agentWebhookIdSchema,
+  agentWebhookOperation,
+  boardWebhookOperations,
+  type BoardWebhook,
+} from '@/lib/mcp/registry/webhooks'
 
 const MAX_SUBS_PER_PROJECT = 20
 
@@ -35,10 +42,9 @@ function startQuery<T>(run: () => Promise<T>): Promise<T> {
 }
 
 function targetAgentId(value: unknown, sessionAgentId: string | null | undefined): string | null {
-  if (typeof value !== 'string' || !value.trim()) return null
-  const requested = value.trim()
-  if (requested === 'self') return sessionAgentId ?? null
-  return requested
+  const requested = agentWebhookIdSchema.safeParse(value)
+  if (!requested.success) return null
+  return requested.data === 'self' ? sessionAgentId ?? null : requested.data
 }
 
 function validationError(message: string, field?: string) {
@@ -46,6 +52,10 @@ function validationError(message: string, field?: string) {
     { success: false, error: message, code: 'invalid_field', ...(field ? { field } : {}) },
     { status: 400 }
   )
+}
+
+function firstIssueError({ issues: [issue] }: z.ZodError) {
+  return validationError(issue.message, String(issue.path[0]))
 }
 
 function maskSecret(secret: string): string {
@@ -62,7 +72,7 @@ function serialize(sub: {
   createdAt: Date
   lastDeliveryAt: Date | null
   lastDeliveryOk: boolean | null
-}) {
+}): BoardWebhook {
   return {
     id: sub.id,
     projectId: sub.projectId,
@@ -118,10 +128,10 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const projectId = Number(request.nextUrl.searchParams.get('project_id'))
-    if (!Number.isSafeInteger(projectId) || projectId <= 0) {
-      return validationError('project_id is required', 'project_id')
-    }
+    const { restRequest } = boardWebhookOperations.list
+    const query = restRequest.safeParse(readQueryParams(restRequest, request.nextUrl.searchParams))
+    if (!query.success) return firstIssueError(query.error)
+    const projectId = query.data.project_id
 
     const subsPromise = startQuery(() => prisma.webhookSubscription.findMany({
       where: { projectId },
@@ -193,28 +203,15 @@ export async function POST(request: NextRequest) {
           { status: 403 }
         )
       }
-      const requestedAction = body.action ?? (body.rotate_secret === true ? 'rotate' : 'configure')
-      const allowedActions: AgentWebhookManagementAction[] = [
-        'configure',
-        'test',
-        'replay',
-        'rotate',
-      ]
-      if (
-        typeof requestedAction !== 'string' ||
-        !allowedActions.includes(requestedAction as AgentWebhookManagementAction)
-      ) {
-        return validationError(
-          'action must be configure, test, replay, or rotate',
-          'action'
-        )
-      }
+      const parsed = agentWebhookOperation.restRequest.safeParse(body)
+      if (!parsed.success) return firstIssueError(parsed.error)
+      const { action } = parsed.data
       try {
         const result = await manageAgentWebhook({
           userId: ctx.user.id,
           principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope },
           agentId,
-          action: requestedAction as AgentWebhookManagementAction,
+          action,
           url: body.url,
           events: body.events,
           projectId: body.project_id === undefined ? undefined : body.project_id,
@@ -227,7 +224,7 @@ export async function POST(request: NextRequest) {
         })
         return NextResponse.json(
           result,
-          { status: requestedAction === 'configure' || requestedAction === 'rotate' ? 201 : 202 }
+          { status: action === 'configure' || action === 'rotate' ? 201 : 202 }
         )
       } catch (error) {
         if (error instanceof AgentWebhookInputError) {
@@ -240,31 +237,15 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const projectId = Number(body.project_id)
-    if (!Number.isSafeInteger(projectId) || projectId <= 0) {
-      return validationError('project_id is required', 'project_id')
-    }
-
-    const url = typeof body.url === 'string' ? body.url.trim() : ''
-    if (!url) return validationError('url is required', 'url')
-    let parsedUrl: URL
-    try {
-      parsedUrl = new URL(url)
-    } catch {
-      return validationError('url must be a valid absolute URL', 'url')
-    }
-    if (parsedUrl.protocol !== 'https:') {
-      return validationError('url must use https', 'url')
-    }
-    if (url.length > 2000) {
-      return validationError('url must be 2000 characters or less', 'url')
-    }
+    const parsed = boardWebhookOperations.create.restRequest.safeParse(body)
+    if (!parsed.success) return firstIssueError(parsed.error)
+    const { project_id: projectId, url } = parsed.data
     const safe = await assertSafeWebhookTarget(url)
     if (!safe.ok) {
       return validationError(safe.reason, 'url')
     }
 
-    const parsedEvents = parseWebhookEventSelection(body.events)
+    const parsedEvents = parseWebhookEventSelection(parsed.data.events)
     if (!parsedEvents.ok) {
       return NextResponse.json(
         {
@@ -372,8 +353,10 @@ export async function DELETE(request: NextRequest) {
       }
     }
 
-    const id = request.nextUrl.searchParams.get('id')?.trim()
-    if (!id) return validationError('id or agent_id is required', 'id')
+    const { restRequest } = boardWebhookOperations.delete
+    const query = restRequest.safeParse(readQueryParams(restRequest, request.nextUrl.searchParams))
+    if (!query.success) return firstIssueError(query.error)
+    const { id } = query.data
 
     const agentSubscription = await prisma.agentWebhookSubscription.findUnique({
       where: { id },

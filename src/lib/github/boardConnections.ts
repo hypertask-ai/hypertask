@@ -1,5 +1,7 @@
+import type { ProjectId } from "@/lib/ids";
+
 export interface BoardGithubRepositoryMapping {
-  projectId: number;
+  projectId: ProjectId | number;
   fullName: string;
   repositoryId: string | null;
   provenance: "legacy" | "installed";

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { SettingsSectionId } from "@/components/Modals/Settings/settingsNavigation";
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 
 export const settingsPages = {
   general: "Display name, profile picture, email and delete account",
@@ -81,7 +82,7 @@ export const boardSettingChangeSchema = z.discriminatedUnion("kind", [settingCha
 export const boardTeamSettingChangeSchema = z.discriminatedUnion("kind", [settingChangeOptions[0], settingChangeOptions[1], settingChangeOptions[2], teamAreaSettingChangeSchema]);
 export type SettingChange = z.infer<typeof settingChangeSchema>;
 export type TeamSettingChange = Extract<SettingChange, { kind: "team-label" | "team-role" | "team-member" }>;
-export type TeamSettingGrant = { teamId: string; accessBinding: string; expiresAt: number };
+export type TeamSettingGrant = { teamId: TeamId | string; accessBinding: string; expiresAt: number };
 
 export function isTeamSettingChange(change: SettingChange): change is TeamSettingChange {
   return change.kind === "team-label" || change.kind === "team-role" || change.kind === "team-member";
@@ -94,7 +95,7 @@ export type ColumnVisibilitySnapshot = {
 };
 export type SettingProposal = {
   id: string;
-  userId: number;
+  userId: UserId | number;
   sessionId: string;
   scope: SettingsScope;
   change: SettingChange;
@@ -111,7 +112,7 @@ export type SettingProposalCard = Pick<SettingProposal, "id" | "label" | "before
   canUndo?: boolean;
 };
 
-export function settingsScopeFromPath(path: string | null | undefined, projectId?: number, theme?: SettingsScope["theme"]): SettingsScope | undefined {
+export function settingsScopeFromPath(path: string | null | undefined, projectId?: ProjectId | number, theme?: SettingsScope["theme"]): SettingsScope | undefined {
   if (path !== "/settings" && !path?.startsWith("/settings/")) return undefined;
   const section = settingsPageSchema.safeParse((path ?? "").split("/")[2] || "general");
   if (!section.success) return undefined;
