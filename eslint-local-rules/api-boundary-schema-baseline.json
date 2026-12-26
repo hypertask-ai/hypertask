@@ -17,7 +17,5 @@
   "src/app/api/mcp/tasks/lease/claim/route.ts": 1,
   "src/app/api/mcp/tasks/lease/heartbeat/route.ts": 1,
   "src/app/api/mcp/tasks/lease/release/route.ts": 1,
-  "src/app/api/mcp/tasks/session/route.ts": 1,
-  "src/app/api/ops/core-actions-smoke/route.ts": 1,
   "src/app/api/settings/billing/route.ts": 1
 }
