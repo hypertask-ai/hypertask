@@ -36,7 +36,8 @@ test('instructions GET and PUT return typed invalid-project refusals', async () 
   for (const method of ['GET', 'PUT']) {
     const response = await operations[method](request, { params: Promise.resolve({ projectId: 'invalid' }) })
     assert.equal(response.status, 400)
-    assert.deepEqual(await response.json(), {
+    const { type, title, status, detail, instance, ...legacy } = await response.json()
+    assert.deepEqual(legacy, {
       success: false, error: 'projectId must be a positive integer', code: 'invalid_field', field: 'projectId',
     })
   }
@@ -46,7 +47,8 @@ test('page versions returns a typed not-found refusal without reporting a crash'
   const { GET } = loadModule('src/lib/mcp/operations/pages/versions/operation.ts', stubs)
   const response = await GET(request)
   assert.equal(response.status, 404)
-  assert.deepEqual(await response.json(), {
+  const { type, title, status, detail, instance, ...legacy } = await response.json()
+  assert.deepEqual(legacy, {
     success: false, error: 'Page not found', code: 'not_found', field: 'page_id',
   })
 })
