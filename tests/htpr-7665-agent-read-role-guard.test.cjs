@@ -44,8 +44,10 @@ const refusalReason = load("src/lib/api/refusalReason.ts", (request) => {
 const refusalError = load("src/lib/api/refusalError.ts", (request) => {
   throw new Error(`Unexpected refusal error import: ${request}`);
 });
+const problemDetails = load("src/lib/api/problemDetails.ts", (request) => request === "next/server" ? nextServer : require(request));
 const refusalModule = load("src/lib/api/refusal.ts", (request) => {
   if (request === "./refusalError") return refusalError;
+  if (request === "./problemDetails") return problemDetails;
   if (request === "next/server") return nextServer;
   if (request === "@/lib/mcp/fieldError") return { buildFieldError: () => ({}) };
   if (request === "@/lib/planLimits") return { isPlanLimitReachedError: () => false };
@@ -131,6 +133,7 @@ function world({ agentId = "agent-1", ctxRole, dbRole }) {
         "@/lib/mcp/agents/scopes": scopes,
         "@/lib/mcp/agents/readRoleGuard": guard,
         "@/lib/api/refusal": refusalModule,
+        "@/lib/api/problemDetails": problemDetails,
         "@/lib/api/refusalError": refusalError,
         zod: require("zod"),
         ...extra,
