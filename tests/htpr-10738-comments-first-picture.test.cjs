@@ -140,13 +140,13 @@ test("a comment keeps its text on screen while its editor loads", async (t) => {
   assert.equal(visibleText(), COMMENTS[0].text);
 });
 
-function commentField(task, route = { pathname: "/detail/project-7049/42", dock: false }, thumbButtons = false) {
+function commentField(task, route = { pathname: "/detail/project-7049/42", dock: false }, thumbButtons = false, aiChatOpen = false) {
   return loadModule(`${FOLDER}/CommentContainer/NewCommentComponent.tsx`, {
     ...nothingBy("@/components/Global/MobileCreateTaskButton", "../../PhoneTicket/PhoneTicketActions", "../../TaskOptions/RemindMeTaskDetail"),
     "next/dynamic": loadingEditor(),
     "@/models/model": {},
-    "@/lib/state": { useRecoilState: () => React.useState(false) },
-    "@/store": {},
+    "@/lib/state": { useRecoilState: (atom) => React.useState(atom === "ai-chat" && aiChatOpen) },
+    "@/store": { showAIChatInterfaceAtom: "ai-chat" },
     "@/hooks/Task Detail/CommentAndDescriptionHooks/useSaveContent": { default: () => ({}) },
     "@/hooks/Task Detail/useArchiveAndNavigate": { default: () => ({}) },
     "@/hooks/useFlag": { useFlag: (flag) => flag !== "htpr-10923-thumb-buttons" || thumbButtons },
@@ -186,6 +186,15 @@ test("Ask AI and New task get the same room with or without an inbox item", asyn
     return document.querySelector('#bottom + [aria-hidden="true"]').style.height;
   };
   assert.deepEqual([await roomFor(0), await roomFor(1)], ["126px", "126px"]);
+});
+
+test("the phone comment field moves behind the AI chat while the chat is open", async (t) => {
+  const { show } = browser(t);
+  const layer = async (aiChatOpen) => {
+    await show(React.createElement(commentField(phoneTask(), undefined, false, aiChatOpen), { key: String(aiChatOpen) }));
+    return document.querySelector("#comment").style.zIndex;
+  };
+  assert.deepEqual([await layer(false), await layer(true)], ["101", "var(--z-popup)"]);
 });
 
 test("the phone comment field of a ticket opened from the inbox sits at the bottom from the first picture", async (t) => {

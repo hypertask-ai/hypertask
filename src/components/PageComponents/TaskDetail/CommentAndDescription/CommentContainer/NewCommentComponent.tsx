@@ -11,7 +11,7 @@ import {
 
 import { IAttachment, IComment, RedirectAPIParams, StackedType } from "@/models/model";
 import { useRecoilState } from "@/lib/state";
-import { currentUserAtom, mobileCommentComposerOpenAtom } from "@/store";
+import { currentUserAtom, mobileCommentComposerOpenAtom, showAIChatInterfaceAtom } from "@/store";
 
 import dynamic from "next/dynamic"
 const loadTiptap = () => import("@/components/RTE/TipTapTaskDetail");
@@ -95,6 +95,7 @@ const NewCommentComponent = () => {
       usePublishComposerHeight(composerSpace);
       const {redirectAPI} = useSaveContent()
       const [currentUser, _setCurrentUser] = useRecoilState(currentUserAtom);
+      const [aiChatOpen] = useRecoilState(showAIChatInterfaceAtom);
       const pathname = usePathname();
       const dockVisible = !cachedEditorAfterPaint && shouldShowMobileDock(pathname);
       const [composerOpen, setMobileCommentComposerOpen] = useRecoilState(
@@ -504,7 +505,7 @@ const NewCommentComponent = () => {
                     onBlur={resetManualResizeIfEmpty}
                     data-manual-resize={manualEditorHeight !== null ? "true" : undefined}
                     style={{
-                      zIndex: "101",
+                      zIndex: aiChatOpen ? "var(--z-popup)" : "101",
                       bottom: viewportGeometry
                         ? `${viewportGeometry.bottomInset}px`
                         : 0,
