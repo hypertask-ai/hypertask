@@ -34,7 +34,11 @@ export const persistBoardRevocationFallback = (
       fallbackStorageKey(accountId, projectId),
       "1",
     );
-  } catch {
+  } catch (error) {
+    console.warn(
+      "[board-revocation-tombstone] tombstone could not be saved",
+      error instanceof Error ? error.message : String(error),
+    );
   }
 };
 
@@ -47,7 +51,11 @@ export const clearBoardRevocationTombstone = (
     globalThis.localStorage?.removeItem(
       fallbackStorageKey(accountId, projectId),
     );
-  } catch {
+  } catch (error) {
+    console.warn(
+      "[board-revocation-tombstone] tombstone could not be cleared",
+      error instanceof Error ? error.message : String(error),
+    );
   }
 };
 

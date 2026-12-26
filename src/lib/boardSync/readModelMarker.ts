@@ -11,13 +11,21 @@ export const hasBoardReadModelMarker = (): boolean => {
 export const setBoardReadModelMarker = (): void => {
   try {
     globalThis.localStorage?.setItem(MARKER_KEY, "1");
-  } catch {
+  } catch (error) {
+    console.warn(
+      "[board-read-model-marker] marker could not be saved",
+      error instanceof Error ? error.message : String(error),
+    );
   }
 };
 
 export const clearBoardReadModelMarker = (): void => {
   try {
     globalThis.localStorage?.removeItem(MARKER_KEY);
-  } catch {
+  } catch (error) {
+    console.warn(
+      "[board-read-model-marker] marker could not be cleared",
+      error instanceof Error ? error.message : String(error),
+    );
   }
 };
