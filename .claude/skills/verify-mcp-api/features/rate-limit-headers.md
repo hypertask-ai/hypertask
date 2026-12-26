@@ -3,6 +3,7 @@
 ## Sub-features
 - REST 200 responses must carry `RateLimit-Limit` or `X-RateLimit-Limit`.
 - With `htpr-10873-rate-limit-headers` on, 200 and 429 replies carry `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`. Reset is the epoch second when the 60-second window ends.
+- `/mcp` 200 replies carry the same three headers when `htpr-10657-mcp-abuse-limits` and `htpr-10873-rate-limit-headers` are both on for the caller.
 - `Server-Timing` breaks the server time into phases such as `auth`, `auth_db`, `ratelimit`, `handler` and `total`.
 
 ## How to get to it (user POV)

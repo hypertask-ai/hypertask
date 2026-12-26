@@ -1,9 +1,9 @@
 {
   "name": "hypertask_reports",
-  "does": "List, read, create, update or delete saved HTML reports on a board, read the board speed report as numbers, or draft the board status update from those numbers.",
-  "use_when": "Use for a persistent board report rather than an ephemeral answer.",
-  "do_not_use_when": "Do not use to compute time totals or to edit ordinary pages; use hypertask_time report or hypertask_pages instead.",
-  "parameters_and_caveats": "action selects an operation, including velocity, which returns the board speed report numbers with no HTML, and status_update, which drafts and saves the board status update.",
+  "does": "List, read, create, update or delete saved HTML reports, read board speed numbers, or draft a board status update.",
+  "use_when": "A persistent board report.",
+  "do_not_use_when": "Time totals or pages; use hypertask_time report or hypertask_pages.",
+  "parameters_and_caveats": "velocity returns numbers without HTML; status_update drafts and saves.",
   "actions": {
     "list": {
       "tool": "hypertask_report",
