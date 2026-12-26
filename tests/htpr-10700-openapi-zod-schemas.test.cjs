@@ -78,3 +78,12 @@ test("HTPR-10700: --check fails when a validator changes without regenerating", 
     fs.rmSync(copy, { recursive: true, force: true });
   }
 });
+
+test("HTPR-10822: dotted registry request schemas resolve into typed OpenAPI schemas", () => {
+  const spec = JSON.parse(fs.readFileSync(committed, "utf8"));
+  for (const endpoint of ["/api/mcp/skills", "/api/mcp/skills/import"]) {
+    const schema = spec.paths?.[endpoint]?.post?.requestBody?.content?.["application/json"]?.schema;
+    assert.equal(schema?.type, "object", `${endpoint} should expose object request schema`);
+    assert.ok(Object.keys(schema?.properties ?? {}).length > 0, `${endpoint} should expose typed properties`);
+  }
+});

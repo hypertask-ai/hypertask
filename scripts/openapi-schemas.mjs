@@ -11,7 +11,7 @@ const DECLARED_NAME = /^(?:export\s+)?(?:async\s+)?(?:const|let|function\*?|clas
 const NAMED_LINK = /^(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s+from\s+["']([^"']+)["'];?/gm;
 const QUERY_READ = /\b(?:searchParams|params|sp|source)\s*\.(?:get|getAll|has)\(\s*["']([\w.]+)["']/g;
 const QUERY_HELPER_READ = /\w\(\s*searchParams,\s*["'](\w+)["'](?:,\s*\d+)?(?:,\s*\[([^\]]*)\])?/g;
-const ROUTE_BODY_PARSE = /\b(\w+)((?:\.\w+)*)\.(?:safeParse|parse)\(\s*await\s+\w+\.json\(\)/;
+const ROUTE_BODY_PARSE = /\b([\w$]+(?:\.[\w$]+)?)\.(?:safeParse|parse)\(\s*await\s+\w+\.json\(\)/;
 const QUERY_SCHEMA_READ = /\breadQueryParams\(\s*(\w+)((?:\.\w+)*)\s*,/g;
 const VALIDATORS = "src/lib/mcp-server/validations";
 const TASK_ID = ["common/task-identification", "createTaskIdentificationBaseSchema"];
@@ -134,24 +134,38 @@ export function createSchemaReader(root) {
     return found;
   }
 
-  function routeSchema(file, name, member = "") {
+  function routeSchema(file, expr) {
+    const dot = expr.indexOf(".");
+    const name = dot === -1 ? expr : expr.slice(0, dot);
+    const tail = dot === -1 ? "" : expr.slice(dot);
     const { declarations, links } = readModule(file);
     if (!declarations.has(name)) {
-      const { specifier, imported } = links.get(name);
-      return routeSchema(resolveModule(file, specifier), imported, member);
+      const link = links.get(name);
+      if (!link) return undefined;
+      const target = resolveModule(file, link.specifier);
+      if (!target) return undefined;
+      if (tail) {
+        return toJsonSchema(evaluate(`import { ${link.imported} as __op } from ${JSON.stringify(target)}; export const schema = __op${tail};`, path.dirname(file)).schema);
+      }
+      return routeSchema(target, link.imported);
     }
+    const source = fs.readFileSync(file, "utf8");
     const parts = [...closure(file, name, false).values()];
     const imports = new Set(parts.flatMap(({ link }) => link ?? []));
-    const used = new Set(parts.map(({ text }) => text));
-    const inFileOrder = [...declarations.values()].filter((text) => used.has(text)).map((text) => text.replace(/^export\s+/, ""));
-    const contents = [...imports, ...inFileOrder, `export const schema = ${name}${member}`];
+    const decls = parts.flatMap(({ text }) => text ? [{ pos: source.indexOf(text), text: text.replace(/^export\s+/, "") }] : [])
+      .sort((a, b) => a.pos - b.pos)
+      .map(({ text }) => text);
+    const contents = [...imports, ...decls, `export const schema = ${name}${tail};`];
     return toJsonSchema(evaluate(contents.join("\n"), path.dirname(file)).schema);
   }
 
   function requestSchema(entry, parts) {
     for (const { file, text } of parts) {
-      const [, name, member] = ROUTE_BODY_PARSE.exec(text) ?? [];
-      if (name) return routeSchema(file, name, member);
+      const name = ROUTE_BODY_PARSE.exec(text)?.[1];
+      if (name) {
+        const resolved = routeSchema(file, name);
+        if (resolved) return resolved;
+      }
     }
     const binding = BODY_VALIDATORS[entry];
     if (!binding) return undefined;
@@ -168,8 +182,8 @@ export function createSchemaReader(root) {
   }
 
   function querySchema(file, text, name, member) {
-    const taken = [...text.matchAll(/const \{([^}]*)\} = (\w+)((?:\.\w+)*)/g)].find(([, names]) => new RegExp(`\\b${name}\\b`).test(names));
-    return taken ? routeSchema(file, taken[2], `${taken[3]}.${name}${member}`) : routeSchema(file, name, member);
+    const taken = [...text.matchAll(/const \{([^}]*)\} = (\w+(?:\.\w+)*)/g)].find(([, names]) => new RegExp(`\\b${name}\\b`).test(names));
+    return routeSchema(file, taken ? `${taken[2]}.${name}${member}` : `${name}${member}`);
   }
 
   function queryParameters(entry, parts) {
