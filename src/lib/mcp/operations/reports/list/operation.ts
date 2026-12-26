@@ -8,9 +8,7 @@ import {
   getReportUrl,
   listReports,
 } from '@/utils/controllers/reports/reportService'
-import { requestFieldError } from '@/lib/mcp/operations/reports/requestFieldError'
-import { readQueryParams } from '@/lib/mcp/registry/list-fields'
-import { reportsListOperation } from '@/lib/mcp/registry/reports'
+import { parsePositiveInteger } from '@/lib/mcp/operations/pages/helpers'
 
 export async function GET(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -23,14 +21,26 @@ export async function GET(request: NextRequest) {
     const rateLimited = await checkMcpRateLimit(request)
     if (rateLimited) return rateLimited
 
-    const query = readQueryParams(reportsListOperation.restRequest, request.nextUrl.searchParams)
-    const parsed = reportsListOperation.restRequest.safeParse(query)
-    if (!parsed.success) return requestFieldError(parsed.error, query)
+    const rawProjectId = request.nextUrl.searchParams.get('project_id')
+    const projectId =
+      rawProjectId !== null && /^\d+$/.test(rawProjectId)
+        ? parsePositiveInteger(Number(rawProjectId))
+        : null
+    if (projectId === null) {
+      return NextResponse.json(
+        buildFieldError(
+          rawProjectId === null ? 'missing_field' : 'invalid_field',
+          'project_id',
+          'project_id must be a positive integer'
+        ),
+        { status: 400 }
+      )
+    }
 
     const reports = await listReports({
       userId: ctx.user.id,
       agentId: ctx.agentId, teamScope: ctx.teamScope,
-      projectId: parsed.data.project_id,
+      projectId,
     })
     if (!reports) {
       return NextResponse.json(

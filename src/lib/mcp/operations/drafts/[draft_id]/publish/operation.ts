@@ -6,7 +6,6 @@ import { userCanAccessTask } from "@/utils/controllers/tasks/assertTaskAccess"
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 
-import { draftsPublishOperation, type DraftMessageResponse } from '@/lib/mcp/registry/drafts'
 import prisma from '@/lib/prisma'
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 import { createCommentService } from '@/utils/controllers/comments/createCommentService'
@@ -16,6 +15,11 @@ import {
 } from '@/utils/controllers/urls/extractUrlsFromContent'
 import { signSession, SESSION_COOKIE } from '@/lib/auth/session'
 import { slimUserForCookie } from '@/lib/auth/slimUserCookie'
+
+interface PublishDraftResponse {
+  success: boolean
+  message: string
+}
 
 async function findDraftWithAccess(draftId: number, userId: number) {
   return prisma.drafts.findUnique({
@@ -63,14 +67,13 @@ export async function POST(request: NextRequest, props: { params: Promise<{ draf
       )
     }
 
-    const path = draftsPublishOperation.restPath.safeParse(params)
-    if (!path.success) {
+    const draftId = parseInt(params.draft_id)
+    if (isNaN(draftId) || draftId <= 0) {
       return NextResponse.json(
-        { success: false, error: 'Invalid draft_id', message: path.error.issues[0].message },
+        { success: false, error: 'Invalid draft_id', message: 'draft_id must be a positive integer' },
         { status: 400 }
       )
     }
-    const draftId = path.data.draft_id
 
     const draft = await findDraftWithAccess(draftId, user.id)
 
@@ -133,7 +136,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ draf
 
       await persistUrlsForComment(draft.content, taskId, comment.id, 'POST', [], { userId: user.id, agentId: ctx.agentId, teamScope: ctx.teamScope })
 
-      const response: DraftMessageResponse = {
+      const response: PublishDraftResponse = {
         success: true,
         message: `Draft published - comment added to ${taskTicketNumber}`
       }
@@ -189,7 +192,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ draf
 
       await persistUrlsForDescription(draft.content, taskId, [], { userId: user.id, agentId: ctx.agentId, teamScope: ctx.teamScope })
 
-      const response: DraftMessageResponse = {
+      const response: PublishDraftResponse = {
         success: true,
         message: `Draft published - description updated for ${taskTicketNumber}`
       }

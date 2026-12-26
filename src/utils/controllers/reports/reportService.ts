@@ -4,9 +4,11 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { extractCanvasText } from "@/utils/controllers/pages/htmlCanvas";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
-import { REPORT_BODY_MAX, REPORT_CAPABILITIES, REPORT_SLUG_RE } from "@/utils/controllers/reports/reportLimits";
 
-export { REPORT_BODY_MAX, REPORT_CAPABILITIES, REPORT_SLUG_RE };
+export const REPORT_BODY_MAX = 500_000;
+export const REPORT_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export const REPORT_CAPABILITIES = `The body is one self-contained HTML document or fragment. Inline <style> and inline <script> both run. No network at all: CSP is connect-src 'none' and script-src 'unsafe-inline', so fetch/XHR fail and external <script src="...cdn..."> files never load. Chart libraries cannot be used; bake every number into the HTML and draw charts as inline SVG or CSS. Images must use data: URIs or https: URLs. Do not use forms or nested iframes. The frame has a unique opaque origin with no cookies, localStorage, or access to the app or its data. Height is auto-reported to the parent, so do not set a fixed body height. The frame cannot see app CSS variables; use a white background, a system font stack, #111 text, #6b7280 muted text, #e5e7eb borders, and 4px radii. Refresh a report by regenerating and updating its body.`;
 
 type ReportField = "title" | "slug" | "bodyHtml";
 

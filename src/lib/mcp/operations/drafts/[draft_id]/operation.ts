@@ -5,14 +5,33 @@ import { userCanAccessTask } from "@/utils/controllers/tasks/assertTaskAccess"
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 
-import {
-  draftsDeleteOperation,
-  draftsUpdateOperation,
-  type DraftItem,
-  type DraftMessageResponse,
-  type UpdateDraftResponse,
-} from '@/lib/mcp/registry/drafts'
 import prisma from '@/lib/prisma'
+
+interface DraftResponse {
+  id: number
+  taskId: number
+  ticketNumber?: string
+  draftType: string
+  text: string
+  status: string
+  updatedAt: string
+  createdBy?: {
+    id: number
+    email: string
+    displayName?: string
+  }
+}
+
+interface UpdateDraftResponse {
+  success: boolean
+  draft: DraftResponse
+  message: string
+}
+
+interface DeleteDraftResponse {
+  success: boolean
+  message: string
+}
 
 async function findDraftWithAccess(draftId: number, userId: number) {
   return prisma.drafts.findUnique({
@@ -33,7 +52,7 @@ async function findDraftWithAccess(draftId: number, userId: number) {
   })
 }
 
-function mapDraftToResponse(draft: any): DraftItem {
+function mapDraftToResponse(draft: any): DraftResponse {
   return {
     id: draft.id,
     taskId: draft.taskId,
@@ -75,16 +94,15 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ dra
       )
     }
 
-    const path = draftsUpdateOperation.restPath.safeParse(params)
-    if (!path.success) {
+    const draftId = parseInt(params.draft_id)
+    if (isNaN(draftId) || draftId <= 0) {
       return NextResponse.json(
-        { success: false, error: 'Invalid draft_id', message: path.error.issues[0].message },
+        { success: false, error: 'Invalid draft_id', message: 'draft_id must be a positive integer' },
         { status: 400 }
       )
     }
-    const draftId = path.data.draft_id
 
-    let body: unknown
+    let body: { text: string }
     try {
       body = await request.json()
     } catch {
@@ -94,14 +112,14 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ dra
       )
     }
 
-    const parsed = draftsUpdateOperation.restRequest.safeParse(body)
-    if (!parsed.success) {
+    const { text } = body
+
+    if (!text || typeof text !== 'string' || text.trim().length === 0) {
       return NextResponse.json(
-        { success: false, error: 'Validation error', message: parsed.error.issues[0].message },
+        { success: false, error: 'Validation error', message: 'text is required and must be a non-empty string' },
         { status: 400 }
       )
     }
-    const { text } = parsed.data
 
     const draft = await findDraftWithAccess(draftId, user.id)
 
@@ -185,14 +203,13 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ dr
       )
     }
 
-    const path = draftsDeleteOperation.restPath.safeParse(params)
-    if (!path.success) {
+    const draftId = parseInt(params.draft_id)
+    if (isNaN(draftId) || draftId <= 0) {
       return NextResponse.json(
-        { success: false, error: 'Invalid draft_id', message: path.error.issues[0].message },
+        { success: false, error: 'Invalid draft_id', message: 'draft_id must be a positive integer' },
         { status: 400 }
       )
     }
-    const draftId = path.data.draft_id
 
     const draft = await findDraftWithAccess(draftId, user.id)
 
@@ -222,7 +239,7 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ dr
 
     await prisma.drafts.delete({ where: { id: draftId, ...(ctx.teamScope == null ? {} : { task: { project: getProjectWhere(user.id, ctx.agentId, ctx.teamScope) } }) } })
 
-    const response: DraftMessageResponse = {
+    const response: DeleteDraftResponse = {
       success: true,
       message: 'Draft deleted successfully'
     }
