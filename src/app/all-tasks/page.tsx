@@ -1,6 +1,6 @@
 import { IUser } from "@/models/model";
 import { cookies } from "next/headers";
-import { Suspense } from "react";
+import ServerDrawnBoundary from "@/components/Common/ServerDrawnBoundary";
 import { redirect } from "next/navigation";
 import AllTasks from "./AllTasks";
 import getRecentTasks from "@/utils/controllers/tasks/recentTasks";
@@ -34,13 +34,13 @@ export default async function Page() {
   const { All, tabs } = await getRecentTasks(userObj.id, "All", dateRange);
 
   return (
-    <Suspense fallback={<>Loading...</>}>
+    <ServerDrawnBoundary>
       <AllTasks
         _allData={All}
         tabs={tabs}
         currentUser={userObj}
         dateRange={dateRange}
       />
-    </Suspense>
+    </ServerDrawnBoundary>
   );
 }
