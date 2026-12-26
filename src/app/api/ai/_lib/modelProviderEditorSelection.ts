@@ -1,3 +1,4 @@
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import { ensureHtpr7038ModelReset } from "@/lib/ai/htpr7038ModelReset";
 import { isPlatformAnthropicCredential } from "@/app/api/ai/_lib/aiFunding";
 import { getTeamGatewayFunding, isOurGatewayKey } from "@/app/api/ai/_lib/byokKeys";
@@ -126,8 +127,8 @@ export function normalizeGatewayTeamId(value: unknown): string | null {
 
 export function gatewayTagsForLookup(args?: {
   teamId?: unknown;
-  projectId?: number | null;
-  userId?: number | null;
+  projectId?: ProjectId | number | null;
+  userId?: UserId | number | null;
 }): AiGatewayTags | undefined {
   const teamId = normalizeGatewayTeamId(args?.teamId);
   const projectId = args?.projectId ?? null;
@@ -147,8 +148,8 @@ const PERSONAL_MODEL_SURFACES: Partial<
 };
 
 export async function getPersonalModelOptionId(
-  userId: number | null | undefined,
-  teamId: string | null,
+  userId: UserId | number | null | undefined,
+  teamId: TeamId | string | null,
   feature: UserFacingModelFeature
 ) {
   const surface = PERSONAL_MODEL_SURFACES[feature];

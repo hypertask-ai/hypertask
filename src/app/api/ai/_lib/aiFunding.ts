@@ -1,3 +1,4 @@
+import type { TeamId, UserId } from "@/lib/ids";
 import { APICallError, type LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAI } from "@ai-sdk/openai";
@@ -595,7 +596,7 @@ export async function reportAiFundingIncident(args: {
   provider?: "anthropic" | "gateway" | "google";
   fundingSource?: GatewayFundingSource | "platform";
   errorClass?: AiProviderErrorClass;
-  teamId?: string | null;
+  teamId?: TeamId | string | null;
   feature?: string | null;
   anthropicCredit?: AnthropicMonthlyCreditState;
   now?: Date;
@@ -643,8 +644,8 @@ export async function reportAiFundingIncident(args: {
 export async function fundedBatchAllowed(args: {
   gatewayApiKey?: string;
   fundingSource?: GatewayFundingSource;
-  teamId?: string | null;
-  userId?: number | null;
+  teamId?: TeamId | string | null;
+  userId?: UserId | number | null;
   now?: Date;
 }): Promise<boolean> {
   if (!args.gatewayApiKey || args.fundingSource === "customer") return true;
@@ -663,8 +664,8 @@ export async function resolveHypertaskAnthropicCredential(args: {
   fallbackGatewayApiKey?: string;
   gatewayFundingSource?: "managed" | "shared";
   modelId?: string;
-  teamId?: string | null;
-  userId?: number | null;
+  teamId?: TeamId | string | null;
+  userId?: UserId | number | null;
   feature?: string | null;
   now?: Date;
 }): Promise<{
