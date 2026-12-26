@@ -9,7 +9,7 @@ import {
 } from "@/store";
 import type { IUser } from "@/models/model";
 import useHypertasksRecoilStates from "@/hooks/RecoilRoot/useHypertasksRecoilStates";
-import { MOBILE_TARGET } from "@/lib/configs/general.config";
+import { MOBILE_TARGET, PRESS_FEEDBACK } from "@/lib/configs/general.config";
 import UserAvatar from "@/components/Common/UserAvatar";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7983_FREE_MODE_SIGNUP_FLAG } from "@/lib/flags/definitions/htpr-7983-free-mode-signup";
@@ -54,7 +54,7 @@ const MobileTopBarActions = ({
           type="button"
           aria-label="Filter boards"
           onClick={() => setCalendarBoardsOpen(true)}
-          className={`${MOBILE_TARGET} text-white-black`}
+          className={`${MOBILE_TARGET} ${PRESS_FEEDBACK} text-white-black`}
         >
           <SlidersHorizontal size={18} strokeWidth={1.75} />
         </button>
@@ -65,7 +65,7 @@ const MobileTopBarActions = ({
           variant="bar"
           label="Commands"
           ariaLabel="Commands"
-          className={`${MOBILE_TARGET} gap-1 px-1 text-white-black`}
+          className={`${MOBILE_TARGET} ${PRESS_FEEDBACK} gap-1 px-1 text-white-black`}
           onClick={() => toggleShowCommands()}
         />
       ) : null}
@@ -74,7 +74,7 @@ const MobileTopBarActions = ({
         type="button"
         aria-label="Commands"
         onClick={() => toggleShowCommands()}
-        className={`${MOBILE_TARGET} gap-1 px-1 text-white-black`}
+        className={`${MOBILE_TARGET} ${PRESS_FEEDBACK} gap-1 px-1 text-white-black`}
       >
         <CommandIcon size={17} strokeWidth={1.75} />
         <span className="text-meta">Commands</span>
@@ -85,7 +85,7 @@ const MobileTopBarActions = ({
         type="button"
         aria-label={profileLabel}
         onClick={openProfile}
-        className={MOBILE_TARGET}
+        className={`${MOBILE_TARGET} ${PRESS_FEEDBACK}`}
       >
         {currentUser && (
           <UserAvatar
