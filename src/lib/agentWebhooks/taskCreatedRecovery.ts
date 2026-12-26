@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import type { TaskId } from "@/lib/ids";
 import { autoAssignForSection } from "@/utils/controllers/assignees/autoAssignForSection";
 import {
   ensurePendingAgentTaskCreatedWebhook,
@@ -21,7 +22,7 @@ const pendingTaskSelect = {
 } as const;
 
 export async function recoverPendingAgentTaskCreatedWebhook(
-  taskId: number,
+  taskId: TaskId | number,
   actor?: AgentWebhookActorInput,
 ): Promise<AgentTaskCreatedRecoveryResult> {
   const currentTask = await prisma.$transaction(async (tx) => {
