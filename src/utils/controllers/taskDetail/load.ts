@@ -249,6 +249,11 @@ export function taskDetailInclude(userId: number, projectId: number) {
     priority: true, estimate: true, cycle: true,
     taskLabels: { include: { label: true }, orderBy: { id: "asc" } },
     drafts: { where: { userId, saved: false } },
+    pageLinks: {
+      where: { removedAt: null, page: { archived: false, project: { status: "Normal", teamId: { not: null }, ...projectContentAccessWhere(userId) } } },
+      select: { page: { select: { id: true, publicId: true, title: true, updatedAt: true } } },
+      orderBy: { page: { updatedAt: "desc" } },
+    },
     notifications: {
       where: visibleUserInboxWhere(userId),
       take: 1,

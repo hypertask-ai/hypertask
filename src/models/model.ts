@@ -367,6 +367,7 @@ export interface ITask {
   agentId?: string;
   agent?: IAgent;
   pullRequests?: ITaskPullRequest[];
+  pageLinks?: { page: { id: number; publicId: string; title: string; updatedAt: string | null } }[];
 }
 
 export interface IBlockingTask {

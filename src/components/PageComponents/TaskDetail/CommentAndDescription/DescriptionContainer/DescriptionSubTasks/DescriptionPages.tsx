@@ -162,7 +162,7 @@ const DescriptionPages = () => {
               {page.title}
             </span>
             {page.updatedAt && (
-              <span className="w-fit text-nowrap font-normal">
+              <span suppressHydrationWarning className="w-fit text-nowrap font-normal">
                 &nbsp;· edited {formatDistanceToNow(new Date(page.updatedAt))} ago
               </span>
             )}
