@@ -416,7 +416,7 @@ test("agent chat turns bill the team under the agent's own name", () => {
   assert.match(reply, /generateText\(\{\s*model: state\.selected\.model,/);
   assert.match(stream, /generateConversationTitle\([\s\S]*?agentId: actingAgent\?\.id \?\? null,/);
   assert.match(read("src/lib/ai/chatStream/title.ts"), /configureAiModelUsage\(model, \{\s*\.\.\.usageContext,/);
-  assert.match(read("src/app/api/ai/chat/stream/route.ts"), /agentId\?: string \| null;/);
+  assert.match(read("src/app/api/ai/chat/stream/route.ts"), /agentId\?: (?:Agent\["id"\]|AgentId|string) \| null;/);
 });
 
 test("heartbeat integration keeps timeout recovery, outbox delivery, and click routing safe", () => {
