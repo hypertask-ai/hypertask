@@ -145,7 +145,7 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
   const showDetail = !!location && !!task && task.projectId === location.projectId && task.uniqueIndex === location.uniqueIndex;
   const TicketShell = useTicketShell(showDetail);
   const shell = (showDetail) && TicketShell ? <TicketShell task={task} /> : null;
-  const hydrated = useTicketHydrated((showDetail) ? `${location.accountId}:${location.taskId}` : null, loadTaskDetail);
+  const hydrated = useTicketHydrated((showDetail) ? `${location.accountId}:${location.taskId}` : null, loadTaskDetail, task || undefined);
   useEffect(() => {
     const nativeDetail = accountId !== null && currentUser?.id === accountId && pathname?.startsWith("/detail/project-");
     if ((!showDetail && !nativeDetail) || EmbeddedTaskDetail) return;
