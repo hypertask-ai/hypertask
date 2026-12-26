@@ -13,6 +13,7 @@ const navigationFile = "src/hooks/Task Detail/useArchiveAndNavigate.ts";
 const { pickDecisionComments, withDecisionCommentAnchor } = loadModule("src/lib/inboxDecisions.ts");
 const { inboxConfig, decisionsSplitName } = loadModule("src/lib/configs/inbox.config.ts");
 const { buildInboxTasksPlaylist } = loadModule("src/lib/inbox/inboxTasksPlaylist.ts");
+const { ticketFromInbox } = loadModule("src/components/notifications/inboxSplit/inboxSplitHelpers.ts");
 const archiveNavigation = loadModule("src/lib/taskDetailArchiveNavigation.ts");
 const at = (hour) => new Date(`2026-10-21T${String(hour).padStart(2, "0")}:00:00Z`);
 const question = (commentId, hour, taskId = 1) => ({ taskId, commentId, text: "<p><strong>Question:</strong> proceed?</p>", commentText: null, createdAt: at(hour) });
@@ -132,7 +133,7 @@ function createInboxHarness(split, rows = [notification()], disableInboxFlow = f
     && node.left.getText(tree) === "decisionCommentLinks");
   assert.ok(decisionAssignment);
   const environment = {
-    inboxConfig, withDecisionCommentAnchor, buildInboxTasksPlaylist, selectedSplit: split,
+    inboxConfig, withDecisionCommentAnchor, ticketFromInbox, buildInboxTasksPlaylist, selectedSplit: split,
     inboxVisibleOrder, snapshot: null, rankedSplit: false,
     decisionCommentLinks: evaluate(decisionAssignment.right.getText(tree), { selectedSplit: split, decisionsSplitName }),
     disableInboxFlow, disableNotificationSideEffects: true,
