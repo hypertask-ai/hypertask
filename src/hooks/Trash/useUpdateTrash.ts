@@ -50,6 +50,7 @@ const useUpdateTrash = () => {
         return true;
       }
     }
+    return undefined;
 
 };
 

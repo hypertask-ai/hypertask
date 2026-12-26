@@ -19,6 +19,7 @@ export function taskDetailNavigationKeymap(context: TaskDetailKeyboardContext & 
         updateActiveItemAndItemInView(currentTask.id);
         return { stop: true, value: toggleEstimateModal() };
       }
+      return undefined;
     },
     },
 
@@ -40,6 +41,7 @@ export function taskDetailNavigationKeymap(context: TaskDetailKeyboardContext & 
         if (!shouldRunArchiveShortcut(e)) return { stop: true };
         return { stop: true, value: markAsDone() };
       }
+      return undefined;
     },
     },
 
@@ -57,6 +59,7 @@ export function taskDetailNavigationKeymap(context: TaskDetailKeyboardContext & 
           return { stop: true, value: true };
         }
       }
+      return undefined;
     },
     },
 
@@ -70,6 +73,7 @@ export function taskDetailNavigationKeymap(context: TaskDetailKeyboardContext & 
         e.preventDefault();
         return { stop: true, value: aHandler() };
       }
+      return undefined;
     },
     },
 

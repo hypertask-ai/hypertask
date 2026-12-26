@@ -349,6 +349,7 @@ export async function applyAiLabelVerdict({
     }
     void broadcastBoardChange(projectId, { originUserId: actor.id });
   }
+  return undefined;
 }
 
 export async function classifyLabelItemInstantly(

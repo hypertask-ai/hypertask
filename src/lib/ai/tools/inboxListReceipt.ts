@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import type { UserId } from "@/lib/ids";
 import { getRedis } from "@/lib/redis";
 
 const receiptIds = z.array(z.number().int().positive());
-const receiptKey = (userId: number, sessionId: string, token: string) =>
+const receiptKey = (userId: UserId | number, sessionId: string, token: string) =>
   `ai_inbox_list:${userId}:${sessionId}:${token}`;
 
 export async function recordInboxList(
-  userId: number,
+  userId: UserId | number,
   sessionId: string,
   notificationIds: number[]
 ) {
@@ -18,7 +19,7 @@ export async function recordInboxList(
 }
 
 export async function inboxListCoversBatch(
-  userId: number,
+  userId: UserId | number,
   sessionId: string,
   tokens: string[],
   notificationIds: number[]
@@ -34,14 +35,14 @@ export async function inboxListCoversBatch(
   return notificationIds.every((id) => listed.has(id));
 }
 
-export async function recordInboxCursor(userId: number, sessionId: string, ids: number[]) {
+export async function recordInboxCursor(userId: UserId | number, sessionId: string, ids: number[]) {
   const token = randomUUID();
   const redis = await getRedis();
   await redis.set(`ai_inbox_cursor:${userId}:${sessionId}:${token}`, JSON.stringify(ids), "EX", 900);
   return token;
 }
 
-export async function readInboxCursor(userId: number, sessionId: string, token: string) {
+export async function readInboxCursor(userId: UserId | number, sessionId: string, token: string) {
   const redis = await getRedis();
   const stored = await redis.get(`ai_inbox_cursor:${userId}:${sessionId}:${token}`);
   return stored ? z.array(z.number().int()).parse(JSON.parse(stored)) : null;
@@ -51,28 +52,28 @@ const pendingArchiveSchema = z.object({
   notification_ids: receiptIds.min(1),
   list_tokens: z.array(z.string().uuid()).min(1),
 });
-const pendingArchiveKey = (userId: number, sessionId: string) => `ai_inbox_pending:${userId}:${sessionId}`;
+const pendingArchiveKey = (userId: UserId | number, sessionId: string) => `ai_inbox_pending:${userId}:${sessionId}`;
 
-export async function recordPendingInboxArchive(userId: number, sessionId: string, batch: z.infer<typeof pendingArchiveSchema>) {
+export async function recordPendingInboxArchive(userId: UserId | number, sessionId: string, batch: z.infer<typeof pendingArchiveSchema>) {
   const redis = await getRedis();
   await redis.set(pendingArchiveKey(userId, sessionId), JSON.stringify(batch), "EX", 900);
 }
 
-export async function readPendingInboxArchive(userId: number, sessionId: string) {
+export async function readPendingInboxArchive(userId: UserId | number, sessionId: string) {
   const redis = await getRedis();
   const stored = await redis.get(pendingArchiveKey(userId, sessionId));
   return stored ? pendingArchiveSchema.parse(JSON.parse(stored)) : null;
 }
 
 const continuationSchema = z.object({ token: z.string().uuid(), offset: z.number().int().min(0) });
-const continuationKey = (userId: number, sessionId: string) => `ai_inbox_next:${userId}:${sessionId}`;
+const continuationKey = (userId: UserId | number, sessionId: string) => `ai_inbox_next:${userId}:${sessionId}`;
 
-export async function recordInboxContinuation(userId: number, sessionId: string, cursor: z.infer<typeof continuationSchema> | null) {
+export async function recordInboxContinuation(userId: UserId | number, sessionId: string, cursor: z.infer<typeof continuationSchema> | null) {
   const redis = await getRedis();
   await redis.set(continuationKey(userId, sessionId), JSON.stringify(cursor), "EX", 900);
 }
 
-export async function readInboxContinuation(userId: number, sessionId: string) {
+export async function readInboxContinuation(userId: UserId | number, sessionId: string) {
   const redis = await getRedis();
   const stored = await redis.get(continuationKey(userId, sessionId));
   return stored === null ? undefined : continuationSchema.nullable().parse(JSON.parse(stored));

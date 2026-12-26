@@ -5,6 +5,7 @@ import { HTPR_10616_SIDEBAR_ACCOUNT_AVATAR_FLAG, HTPR_7553_EMAIL_STRAIGHT_BOARD_
 import { HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG } from "@/lib/flags/definitions/htpr-9936-defer-startup-banners-modals";
 import { rememberSwitchConfirmation, useAccountSwitchShortcut } from "@/hooks/General/useAccountSwitchShortcut";
 import {
+  type CSSProperties,
   lazy,
   ReactNode,
   Suspense,
@@ -1316,7 +1317,7 @@ export default function GlobalProvider({
         />
       )}
       {allowShowSettings && !mbl && (
-        <div id="gear" tabIndex={-1} className="bottom-right">
+        <div id="gear" tabIndex={-1} className="bottom-right" style={{ "--ai-chat-width": `${sidebarWidthPx}px` } as CSSProperties}>
           <BottomSettingsQuickTips announcements={announcements} />
         </div>
       )}
