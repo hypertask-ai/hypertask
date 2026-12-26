@@ -1,8 +1,10 @@
+import { internalServerProblem } from '@/lib/api/problemDetails'
 import { chatContentScopeWhere } from "@/lib/agents/chatContentScope"
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes"
 import { TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence"
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 
 import prisma from '@/lib/prisma'
 import type { Prisma } from '@prisma/client'
@@ -124,21 +126,17 @@ export async function GET(
     })
   } catch (error: any) {
     if (error instanceof TaskTeamScopeError) return NextResponse.json({ success: false, error: error.message }, { status: 404 })
-    console.error('[mcp chat] GET messages failed:', error)
-    return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to load chat messages' },
-      { status: 500 }
-    )
+    return internalServerProblem(error, request, 'Failed to load chat messages')
   }
 
   })(request)
 }
 
-type PostChatMessageBody = {
-  text?: unknown
-  replyToMessageId?: unknown
-  proposal?: unknown
-}
+const chatMessageBodySchema = z.object({
+  text: z.string().trim().min(1).max(MAX_MESSAGE_LENGTH),
+  replyToMessageId: z.string().trim().optional().catch(undefined),
+  proposal: z.unknown().optional(),
+})
 
 export async function POST(
   request: NextRequest,
@@ -160,16 +158,18 @@ export async function POST(
     const tokenAgentId = ctx.agentId as string
 
     const { sessionId } = await params
-    const body = (await request.json().catch(() => null)) as PostChatMessageBody | null
-    const text = typeof body?.text === 'string' ? body.text.trim() : ''
-    if (!text || text.length > MAX_MESSAGE_LENGTH) {
+    const rawBody: unknown = await request.json().catch(() => {
+      console.warn('[mcp chat] message body is not valid JSON')
+      return null
+    })
+    const parsed = chatMessageBodySchema.safeParse(rawBody)
+    if (!parsed.success) {
       return NextResponse.json(
         { success: false, error: 'text must be 1 to 8000 characters' },
         { status: 400 }
       )
     }
-    const replyToMessageId =
-      typeof body?.replyToMessageId === 'string' ? body.replyToMessageId.trim() : ''
+    const { text, replyToMessageId, proposal } = parsed.data
     if (!replyToMessageId) {
       return NextResponse.json(
         { success: false, error: 'replyToMessageId is required' },
@@ -215,6 +215,7 @@ export async function POST(
       )
     }
     const existing = await prisma.chatMessage.findUnique({
+      relationLoadStrategy: 'join',
       where: { replyToMessageId },
       include: { ticketProposal: { select: chatTicketProposalSelect } },
     })
@@ -233,7 +234,7 @@ export async function POST(
       })
     }
 
-    const parsedProposal = parseChatTicketProposal(body?.proposal)
+    const parsedProposal = parseChatTicketProposal(proposal)
     if (parsedProposal.error) {
       return NextResponse.json(
         { success: false, error: parsedProposal.error },
@@ -321,6 +322,7 @@ export async function POST(
       if (error instanceof TaskTeamScopeError) return NextResponse.json({ success: false, error: error.message }, { status: 404 })
       if (error?.code !== 'P2002') throw error
       const existing = await prisma.chatMessage.findUnique({
+        relationLoadStrategy: 'join',
         where: { replyToMessageId },
         include: { ticketProposal: { select: chatTicketProposalSelect } },
       })
@@ -346,11 +348,7 @@ export async function POST(
     })
   } catch (error: any) {
     if (error instanceof TaskTeamScopeError) return NextResponse.json({ success: false, error: error.message }, { status: 404 })
-    console.error('[mcp chat] POST message failed:', error)
-    return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to add chat message' },
-      { status: 500 }
-    )
+    return internalServerProblem(error, request, 'Failed to add chat message')
   }
 
   })(request)

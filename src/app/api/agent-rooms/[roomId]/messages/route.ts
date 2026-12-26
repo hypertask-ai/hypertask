@@ -30,7 +30,10 @@ export async function POST(
         { status: 404 },
       );
     }
-    const body = await request.json().catch(() => null);
+    const body = await request.json().catch((error: unknown) => {
+      console.warn("[agent-rooms/messages] unreadable request body", error instanceof Error ? error.name : "unknown");
+      return null;
+    });
     const parsed = bodySchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(

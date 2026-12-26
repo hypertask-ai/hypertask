@@ -18,6 +18,7 @@ import {
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { sanitizeBoardFilters } from "@/utils/helperFunctions/Views/BoardFilterSanitizer";
 import { acquireBoardFilterWriteLock } from "@/utils/controllers/projects/views/boardFilterWriteLock";
+import type { ProjectId, UserId } from "@/lib/ids";
 
 const MAX_AI_PROMPT_LENGTH = 1000;
 const SERIALIZABLE_TRANSACTION_ATTEMPTS = 3;
@@ -76,22 +77,23 @@ const uniqueSlug = async (
   excludingViewId?: string
 ) => {
   const base = slugify(title);
+  const views = await tx.view.findMany({
+    where: {
+      project_view_id: projectViewId,
+      slug: { startsWith: base },
+      ...(excludingViewId ? { id: { not: excludingViewId } } : {}),
+    },
+    select: { slug: true },
+  });
+  const takenSlugs = new Set(views.map((view) => view.slug));
   let candidate = base;
-  for (let suffix = 2; ; suffix += 1) {
-    const existing = await tx.view.findFirst({
-      where: {
-        project_view_id: projectViewId,
-        slug: candidate,
-        ...(excludingViewId ? { id: { not: excludingViewId } } : {}),
-      },
-      select: { id: true },
-    });
-    if (!existing) return candidate;
+  for (let suffix = 2; takenSlugs.has(candidate); suffix += 1) {
     candidate = `${base}-${suffix}`;
   }
+  return candidate;
 };
 
-const requireProjectAccess = async (projectId: number, userId: number) => {
+const requireProjectAccess = async (projectId: ProjectId | number, userId: UserId | number) => {
   const project = await prisma.project.findFirst({
     where: {
       id: projectId,
@@ -105,7 +107,7 @@ const requireProjectAccess = async (projectId: number, userId: number) => {
 
 const requireUniqueNames = async (
   tx: Prisma.TransactionClient,
-  projectId: number,
+  projectId: ProjectId | number,
   name: string,
   excluding?: { viewId: string; labelId: string }
 ) => {
@@ -134,7 +136,7 @@ const requireUniqueNames = async (
 
 const requireSmartLabelForView = async (
   tx: Prisma.TransactionClient,
-  projectId: number,
+  projectId: ProjectId | number,
   view: { id: string; project_view_id: string; board_filters: unknown }
 ) => {
   const references = getLabelReferences(view.board_filters);
@@ -182,12 +184,12 @@ const requireSmartLabelForView = async (
 const updateLabelPayloads = async (
   tx: Prisma.TransactionClient,
   projectViewId: string,
-  userId: number,
+  userId: UserId | number,
   labelId: string,
   operation: { renameTo: string } | { remove: true },
   excludingViewId?: string
 ) => {
-  const protectedViews = await tx.view.findMany({
+  const protectedViewsPromise = tx.view.findMany({
     where: {
       project_view_id: projectViewId,
       ...(excludingViewId ? { id: { not: excludingViewId } } : {}),
@@ -199,18 +201,7 @@ const updateLabelPayloads = async (
     },
     select: { board_filters: true },
   });
-  if (
-    protectedViews.some((view) =>
-      getLabelReferences(view.board_filters).includes(labelId)
-    )
-  ) {
-    throw new SmartSplitError(
-      "Another member's private view uses this smart split. Ask them to remove it before changing the split.",
-      409
-    );
-  }
-
-  const views = await tx.view.findMany({
+  const viewsPromise = tx.view.findMany({
     where: {
       project_view_id: projectViewId,
       ...(excludingViewId ? { id: { not: excludingViewId } } : {}),
@@ -224,24 +215,39 @@ const updateLabelPayloads = async (
     },
     select: { id: true, board_filters: true },
   });
-  for (const view of views) {
+  const [protectedViews, views] = await Promise.all([
+    protectedViewsPromise,
+    viewsPromise,
+  ]);
+  if (
+    protectedViews.some((view) =>
+      getLabelReferences(view.board_filters).includes(labelId)
+    )
+  ) {
+    throw new SmartSplitError(
+      "Another member's private view uses this smart split. Ask them to remove it before changing the split.",
+      409
+    );
+  }
+
+  const updates = views.flatMap((view) => {
     const nextFilters = "renameTo" in operation
       ? replaceLabelNameInBoardFilters(view.board_filters, labelId, operation.renameTo)
       : removeLabelFromBoardFilters(view.board_filters, labelId);
-    if (nextFilters !== view.board_filters) {
-      await tx.view.update({
-        where: { id: view.id },
-        data: {
-          board_filters: sanitizeBoardFilters(nextFilters) as Prisma.InputJsonValue,
-        },
-      });
-    }
-  }
+    if (nextFilters === view.board_filters) return [];
+    return [{
+      where: { id: view.id },
+      data: {
+        board_filters: sanitizeBoardFilters(nextFilters) as Prisma.InputJsonValue,
+      },
+    }];
+  });
+  await Promise.all(updates.map((update) => tx.view.update(update)));
 };
 
 const createSmartSplit = async (
-  projectId: number,
-  userId: number,
+  projectId: ProjectId | number,
+  userId: UserId | number,
   name: string,
   prompt: string
 ) => {
@@ -318,8 +324,8 @@ const createSmartSplit = async (
 };
 
 const editSmartSplit = async (
-  projectId: number,
-  userId: number,
+  projectId: ProjectId | number,
+  userId: UserId | number,
   viewId: string,
   name: string,
   prompt: string
@@ -379,8 +385,8 @@ const editSmartSplit = async (
   });
 
 const deleteSmartSplit = async (
-  projectId: number,
-  userId: number,
+  projectId: ProjectId | number,
+  userId: UserId | number,
   viewId: string
 ) =>
   runSerializableTransaction(async (tx) => {

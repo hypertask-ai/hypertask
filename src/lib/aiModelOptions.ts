@@ -1,6 +1,7 @@
 import { aiModelDefinitions } from "./aiModelDefinitions";
 import { RETIRED_OPTION_ID_ALIASES } from "./aiModelAliases";
 import type { TAiProviderKey } from "@/lib/aiProviders";
+import type { AgentId } from "@/lib/ids";
 import type { StorePlanKind } from "@/lib/planFromStripePriceId";
 
 export type TModelProvider = "claude" | "openai" | "openrouter" | "gateway" | "custom";
@@ -549,7 +550,7 @@ export function isOpenAiOnlyPaidTeam({ openaiOnlyDefaultEnabled, plan, hasClaude
 
 export function chatModelRequestFields(
   { currentOption, agentSessionOption, usesPlanDefault }: { currentOption: TAiModelOption; agentSessionOption: TAiModelOption | null; usesPlanDefault: boolean },
-  agentId: string | null | undefined,
+  agentId: AgentId | string | null | undefined,
 ) {
   if (agentId && agentSessionOption) return { modelFromDefault: true };
   return { modelOptionId: currentOption.id, model: currentOption.model, provider: currentOption.source, modelFromDefault: usesPlanDefault };

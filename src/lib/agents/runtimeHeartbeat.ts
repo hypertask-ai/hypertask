@@ -4,6 +4,7 @@ import type {
   AgentRuntimeSnapshot,
 } from "@/lib/agents/runtimeState";
 import type { Prisma, PrismaClient } from "@prisma/client";
+import type { AgentId, UserId } from "@/lib/ids";
 
 export type RuntimeHeartbeatDatabase = Pick<PrismaClient, "agent" | "task">;
 
@@ -86,15 +87,15 @@ function queueCandidate(
 }
 
 export async function acceptAgentRuntimeHeartbeat(input: {
-  agentId: string;
-  userId: number;
+  agentId: AgentId | string;
+  userId: UserId | number;
   authenticatedGeneration: number;
   projectWhere: Prisma.ProjectWhereInput;
   body: Record<string, unknown>;
   now?: Date;
   db: RuntimeHeartbeatDatabase;
   save: (
-    agentId: string,
+    agentId: AgentId | string,
     generation: number,
     snapshot: AgentRuntimeSnapshot,
   ) => Promise<AgentRuntimeSaveResult>;

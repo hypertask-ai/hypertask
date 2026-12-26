@@ -60,7 +60,6 @@ function welcome(editTaskId = 123) {
     "./GuestBoardSpotlight": { GuestBoardSpotlight: () => null },
     "@/utils/generateTime": { default: () => "now" },
     "./taskSummaryAction": { taskSummaryActionFor: () => ({ label: "Summarize the current task", prompt: "summary" }) },
-    "@/lib/flags/definitions/htpr-9031-chip-starters": { HTPR_9031_CHIP_STARTERS_FLAG: "htpr-9031-chip-starters" },
     "@/lib/flags/definitions/htpr-10417-sidebar-onboarding": { HTPR_10417_SIDEBAR_ONBOARDING_FLAG: "htpr-10417-sidebar-onboarding" },
     "./OnboardingSidebarGuide": { OnboardingSidebarGuide: () => null },
   });
@@ -77,7 +76,7 @@ test("edit welcome uses exactly the five approved chips and sends in-place editi
   const chips = buttons(element);
   assert.deepEqual(chips.map((button) => button.props.children), labels);
   for (const chip of chips) {
-    assert.equal(chip.props.className, "bg-kanban-active-cardbg hover:bg-hover-active rounded p-2 text-xs text-left w-full");
+    assert.equal(chip.props.className, "bg-kanban-active-cardbg hover:bg-hover-active rounded-[4px] text-white-black p-2 text-content font-normal text-left w-fit max-w-full");
     chip.props.onClick();
   }
   assert.equal(sent.length, labels.length);

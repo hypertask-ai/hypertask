@@ -1,5 +1,7 @@
+import type { Agent, Project, Section, Task } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import type { AgentId, ProjectId, SectionId, TaskId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import generateRank from "@/utils/generateRank";
 import sendNotificationForTask from "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove";
@@ -11,13 +13,13 @@ import { taskWriteRoute } from "./route";
 import { resolveActingAgent } from "@/lib/auth/resolveActingAgent";
 
 type MoveTaskBody = {
-  taskId: number;
+  taskId: TaskId | Task["id"];
   section_title: string;
-  sectionId: number;
+  sectionId: SectionId | Section["id"];
   ranking?: string;
-  projectId: number;
-  agentId?: string | null;
-  expectedSectionId?: number;
+  projectId: ProjectId | Project["id"];
+  agentId?: AgentId | Agent["id"] | null;
+  expectedSectionId?: SectionId | Section["id"];
   expectedUpdatedAt?: string;
 };
 

@@ -18,6 +18,7 @@ const changeNotificationStatus = async (userId:number, notification:boolean) => 
       where: {
         id: userId,
       },
+      relationLoadStrategy: "join",
       include: {
         UserSetting: true,
         userPicture: true,

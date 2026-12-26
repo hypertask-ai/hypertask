@@ -189,6 +189,7 @@ export function runTaskShortcutTail(
     ctx.setTasksPlayList(ctx.tasksPlayList);
     navigateToTask(task.projectId, task.uniqueIndex, "push", `?audio=true`, task);
   }
+  return undefined;
 }
 
 type NavigatePage = ReturnType<typeof useHypertasksNavigate>["navigate"];
