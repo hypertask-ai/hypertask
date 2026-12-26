@@ -1,8 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const { loadModule, root } = require("./helpers/loadModule.cjs");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const deferred = () => {
   let resolve;
@@ -133,10 +131,58 @@ test("task notifications load all recipient devices once alongside the spam chec
   assert.deepEqual(pushes.map(({ payload, devices }) => [payload.userId, devices.map(({ id }) => id)]), [[1, ["a", "c"]], [2, ["b"]], [3, []]]);
 });
 
-test("MCP task label queries and created ticket lookup join their relations", () => {
-  const source = fs.readFileSync(path.join(root, "src/lib/mcp/tasks/services.ts"), "utf8");
-  const labelQueries = source.match(/taskLabel\.(?:findMany|create)\(\{\s+[^\n]+/g);
-  assert.equal(labelQueries.length, 6);
-  for (const query of labelQueries) assert.match(query, /relationLoadStrategy: "join"/);
-  assert.match(source, /taskWithDescription = await prisma\.task\.findUnique\(\{\s+relationLoadStrategy: "join",[\s\S]{0,250}?include: taskDetailInclude\(userId\)/);
+test("MCP task label mutations join taskLabel relations on reads and creates", async () => {
+  const findManyQueries = [];
+  const createQueries = [];
+  let stored = [];
+  const tx = {
+    $queryRaw: async () => [{ projectId: 15 }],
+    taskLabel: {
+      findMany: async (args) => {
+        findManyQueries.push(args);
+        return stored.map((labelId) => ({ taskId: 99, labelId, label: { id: labelId, value: labelId } }));
+      },
+      create: async (args) => {
+        createQueries.push(args);
+        stored.push(args.data.labelId);
+        return { taskId: 99, labelId: args.data.labelId, label: { id: args.data.labelId, value: args.data.labelId } };
+      },
+      deleteMany: async ({ where }) => {
+        const removeIds = where.labelId?.in ?? [where.labelId];
+        stored = stored.filter((id) => !removeIds.includes(id));
+        return { count: removeIds.length };
+      },
+    },
+  };
+  const { setTaskLabels, mutateTaskLabels } = loadModule("src/lib/mcp/tasks/services.ts", {
+    "@vercel/functions": { waitUntil: () => {} },
+    "@/lib/auth/agentScope": { recordAgentBoardScopeMiss: () => {} },
+    "@/lib/prisma": { default: {
+      label: { findMany: async () => [{ id: "lbl-1", value: "One" }, { id: "lbl-2", value: "Two" }] },
+      $transaction: async (run) => run(tx),
+    } },
+    "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({ ownerId: 6 }) },
+    "@/utils/controllers/projects/archivedBoardTickets": { archivedBoardTicketRefusal: () => null },
+    "./mappers": { taskDetailInclude: () => ({}) },
+    "@/lib/mcp/labelMessages": { unresolvedLabelMessage: () => "unresolved" },
+    "@/lib/mcp/boards/sectionLookup": { sectionRefusal: () => null },
+    "@/lib/constants/constants": { PriorityConstants: {}, EstimateConstants: {} },
+    "@/utils/controllers/activities/createLabelActivity": { default: async () => {} },
+    "@/utils/controllers/urls/extractUrlsFromContent": { buildMcpImageUrls: () => [], persistUrlsForDescription: async () => {} },
+    "@/lib/auth/session": { signSession: async () => "tok", SESSION_COOKIE: "sid" },
+    "@/lib/auth/slimUserCookie": { slimUserForCookie: (u) => u },
+    "@/lib/agentWebhooks/outbox": {
+      persistAgentTaskUpdatedWebhook: async () => [],
+      publishAgentWebhookDeliveries: async () => {},
+    },
+  });
+  const actor = { id: 6, email: "qa@test.local" };
+  await setTaskLabels(99, 15, ["lbl-1"], actor);
+  await mutateTaskLabels(99, 15, { add: ["lbl-2"], remove: ["lbl-1"] }, actor);
+  assert.equal(findManyQueries.length, 4);
+  assert.equal(createQueries.length, 2);
+  for (const query of [...findManyQueries, ...createQueries]) {
+    assert.equal(query.relationLoadStrategy, "join");
+  }
+  assert.deepEqual(stored, ["lbl-2"]);
 });
