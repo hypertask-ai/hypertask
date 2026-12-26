@@ -23,9 +23,9 @@ type IdempotentWrite = {
   open?: (body: ResponseBody) => ResponseBody
 }
 
-class UnsuccessfulResponse extends Error {
+class UnsuccessfulResponse extends RefusalError {
   constructor(readonly response: NextResponse) {
-    super(`Handler answered ${response.status}`)
+    super({ status: 409, reason: 'unsuccessful_response', message: `Handler answered ${response.status}` })
   }
 }
 
@@ -35,11 +35,13 @@ export async function withIdempotentResponse(
 ): Promise<NextResponse> {
   const producerErrors = new Set<unknown>()
 
+  const runProducer = (keepClaim: KeepClaim) => producer(keepClaim).catch((error: unknown) => {
+    producerErrors.add(error)
+    throw error
+  })
+
   const produceStored = async (keepClaim: KeepClaim): Promise<StoredResponse> => {
-    const response = await producer(keepClaim).catch((error: unknown) => {
-      producerErrors.add(error)
-      throw error
-    })
+    const response = await runProducer(keepClaim)
     if (response.status >= 500) keepClaim()
     if (!response.ok) throw new UnsuccessfulResponse(response)
     keepClaim()
@@ -48,8 +50,8 @@ export async function withIdempotentResponse(
   }
 
   try {
-    const clientKey = normalizeIdempotencyKey(request.headers.get('Idempotency-Key'))
-    if (!clientKey) return await producer(() => {})
+    const clientKey = normalizeIdempotencyKey(request?.headers ? request.headers.get('Idempotency-Key') : null)
+    if (!clientKey) return await runProducer(() => {})
 
     const stored = await withIdempotency(
       operation,

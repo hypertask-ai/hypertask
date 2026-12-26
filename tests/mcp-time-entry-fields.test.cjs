@@ -55,6 +55,7 @@ function harness({ authenticated = true, limited = false, accessible = true, ena
     },
     "@/utils/controllers/projects/isProjectAdmin": { __esModule: true, default: async () => false },
     "@/lib/flags": {},
+    "@/lib/mcp/idempotency/idempotentResponse": { withIdempotentResponse: (_write, run) => run(() => {}) },
     "@/lib/mcp/agents/readRoleGuard": { requireAgentWriteRole: async () => null },
     "@/lib/mcp/auth": {
       checkMcpRateLimit: async () => limited ? { status: 429 } : null,
