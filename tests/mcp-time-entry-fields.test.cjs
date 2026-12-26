@@ -73,7 +73,7 @@ function harness({ authenticated = true, limited = false, accessible = true, ena
     update: load("src/app/api/mcp/time/update/route.ts", stubs).POST,
   };
 }
-const request = (body) => ({ json: async () => body });
+const request = (body) => ({ headers: new Headers(), json: async () => body });
 
 test("create stores note and date with the same local-noon semantics as update", async () => {
   const h = harness();

@@ -21,7 +21,7 @@ function webhookRoute({ createError } = {}) {
       checkMcpRouteRateLimit: async () => null,
       validateMcpRouteAuth: async () => ({ user: { id: 6 }, agentId: "agent-1", teamScope: null }),
     },
-    "@/lib/api/refusal": { refusalOf: () => null },
+    "@/lib/api/refusal": { RefusalError: class extends Error {}, refusalOf: () => null },
     "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: () => {} },
     "@/lib/mcp/agents/readRoleGuard": { requireAgentWriteRole: async () => null },
     "@/lib/webhooks/signingKeyStore": { sealWebhookSigningKey: () => "sealed", webhookSigningKeyHint: () => "hint" },

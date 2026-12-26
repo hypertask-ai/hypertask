@@ -1,3 +1,4 @@
+import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
@@ -110,6 +111,9 @@ export async function POST(request: NextRequest) {
 
     const draftTypeEnum = draft_type === 'comment' ? 'Comment' as const : 'Description' as const
 
+    return await withIdempotentResponse(
+      { request, operation: 'create_draft', ctx, projectId: task.projectId, requestBody: body },
+      async () => {
     const existing = await prisma.drafts.findFirst({
       where: {
         taskId: task.id,
@@ -164,6 +168,8 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json(response, { status: 201 })
+      },
+    )
   } catch (error) {
     const identifierResponse = taskIdentifierErrorResponse(error)
     if (identifierResponse) return identifierResponse
