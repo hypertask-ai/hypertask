@@ -1,10 +1,11 @@
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
+import type { AgentId, TaskId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 
 export type TaskAgentLogEntry = {
   id: string;
-  agentId: string;
+  agentId: AgentId | string;
   agentName: string;
   runId: string;
   type: string;
@@ -13,13 +14,13 @@ export type TaskAgentLogEntry = {
 };
 
 type LoadTaskAgentLogInput = {
-  taskId: number;
-  userId: number;
-  callerAgentId: string | null;
+  taskId: TaskId | number;
+  userId: UserId | number;
+  callerAgentId: AgentId | string | null;
   teamScope: AgentTokenTeamScope | null;
   limit: number;
   offset?: number;
-  agentId?: string | null;
+  agentId?: AgentId | string | null;
 };
 
 export async function loadTaskAgentLog({

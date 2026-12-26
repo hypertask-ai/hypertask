@@ -1,11 +1,12 @@
 import prisma from '@/lib/prisma'
 import { accountCategory } from '@/lib/telemetry/accountCategory'
+import type { ProjectId, TaskId, UserId } from '@/lib/ids'
 import { PriorityConstants } from '@/lib/constants/constants'
 import { escapeHtml } from '@/utils/htmlEscape'
 import { createProvisionedTaskCore } from '@/utils/controllers/tasks/createTaskCore'
 import { createCommentService } from '@/utils/controllers/comments/createCommentService'
 import { broadcastTaskChange } from '@/lib/realtime/server'
-import { aiFeedbackSchema, feedbackFingerprint, repeatJoinKey, repeatNoteShape, scrubFeedbackText, scrubFeedbackNote, automaticFeedbackSchema, type AiFeedbackInput, type AutomaticFeedbackInput } from './input'
+import { aiFeedbackSchema, feedbackFingerprint, feedbackIssueMessage, repeatJoinKey, repeatNoteShape, scrubFeedbackText, scrubFeedbackNote, automaticFeedbackSchema, type AiFeedbackInput, type AutomaticFeedbackInput } from './input'
 import { reserveFeedbackAttempt, reserveFeedbackQuota } from './rateLimit'
 import { filedRecently, quietFixableReports, quietInputRefusal } from './callerFixable'
 import { HTPR_9367_FEEDBACK_REOPEN_FRICTION_FLAG } from '@/lib/flags/definitions/htpr-9367-feedback-reopen-friction'
@@ -25,7 +26,7 @@ export class AiFeedbackError extends Error {
 
 type ReopenSection = { id: number; section_title: string }
 
-async function resolveReopenSection(client: Pick<typeof prisma, 'section'>, projectId: number): Promise<ReopenSection | null> {
+async function resolveReopenSection(client: Pick<typeof prisma, 'section'>, projectId: ProjectId | number): Promise<ReopenSection | null> {
   const sections = await client.section.findMany({
     where: { projectId, deleted: false, visibility: true },
     select: { id: true, section_title: true, isDone: true },
@@ -179,7 +180,7 @@ function toolOnlyFailure(input: AutomaticFeedbackInput): boolean {
   return input.category === 'call_failed' && input.tool !== undefined && input.status === undefined && !input.errorCode && !input.field
 }
 
-async function agentNoteAllowed(userId?: number): Promise<boolean> {
+async function agentNoteAllowed(userId?: UserId | number): Promise<boolean> {
   if (userId === undefined) return false
   try {
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true } })
@@ -293,10 +294,10 @@ export function plainFeedback(input: AutomaticFeedbackInput, fingerprint: string
   }
 }
 
-export async function fileAiFeedback(raw: unknown, userId?: number, reporter: { origin: 'agent' | 'automatic'; agentName?: string | null } = { origin: 'agent' }) {
+export async function fileAiFeedback(raw: unknown, userId?: UserId | number, reporter: { origin: 'agent' | 'automatic'; agentName?: string | null } = { origin: 'agent' }) {
   const parsed = (reporter.origin === 'automatic' ? automaticFeedbackSchema : aiFeedbackSchema).safeParse(raw)
   if (!parsed.success) {
-    throw new AiFeedbackError(400, parsed.error.issues.map((issue) => `${issue.path.join('.') || 'body'}: ${issue.message}`).join('; '))
+    throw new AiFeedbackError(400, feedbackIssueMessage(parsed.error))
   }
   if (!await reserveFeedbackAttempt(userId)) throw new AiFeedbackError(429, 'AI feedback hourly attempt limit reached')
   const reporterId = userId ?? Number(process.env.AI_FEEDBACK_AGENT_USER_ID)
@@ -342,7 +343,7 @@ export async function fileAiFeedback(raw: unknown, userId?: number, reporter: { 
   }
   const key = BigInt.asIntN(64, BigInt(`0x${fingerprint.slice(0, 16)}`))
   const joinKey = joinPullRequestRepeat ? repeatJoinKey(input, stored) : undefined
-  let changedTaskId: number | undefined
+  let changedTaskId: TaskId | number | undefined
   const deadline = Date.now() + 30000
   try {
     while (Date.now() < deadline) {

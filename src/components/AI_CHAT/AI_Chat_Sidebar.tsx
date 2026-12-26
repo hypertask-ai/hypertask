@@ -185,7 +185,7 @@ export const AI_Chat_Sidebar = ({
       const storageKey = `agentChat.sidebar.${currentUser.id}.${projectId}`;
       if (next.kind === "ai") sessionStorage.removeItem(storageKey);
       else sessionStorage.setItem(storageKey, JSON.stringify({ agentId: next.agent.id, sessionId: next.agent.sessionId }));
-    } catch {}
+    } catch (error) { console.warn("[AI_Chat_Sidebar] Could not save the open agent chat", error instanceof Error ? error.message : String(error)); }
     setRoutedDraft(next.kind === "external-agent" && next.agent.sessionId && mentionDraft ? { sessionId: next.agent.sessionId, text: mentionDraft.text, requestId: intent } : null);
     if (next.kind === "external-agent") {
       if (leaving.kind === "native-agent") {
@@ -214,7 +214,7 @@ export const AI_Chat_Sidebar = ({
       if (agent && typeof saved.sessionId === "string" && saved.sessionId) {
         void selectTargetRef.current({ kind: agent.runtimeType === "EXTERNAL" ? "external-agent" : "native-agent", agent }, undefined, { sessionId: saved.sessionId });
       }
-    } catch {}
+    } catch (error) { console.warn("[AI_Chat_Sidebar] Could not restore the open agent chat", error instanceof Error ? error.message : String(error)); }
   }, [sidebarEnabled, agents, currentUser?.id, projectId]);
   useEffect(() => {
     if (!sidebarEnabled) return;

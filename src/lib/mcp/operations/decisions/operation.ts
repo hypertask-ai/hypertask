@@ -8,16 +8,14 @@ import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpR
 import type { DecisionRequest } from '@prisma/client'
 import { DecisionRequestStatus } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
+import type { ZodError } from 'zod'
 
 import { findTaskByIdentifier, validateTaskIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask'
+import { decisionsCreateOperation, decisionsListOperation } from '@/lib/mcp/registry/decisions'
+import { readQueryParams } from '@/lib/mcp/registry/list-fields'
 import prisma from '@/lib/prisma'
 import { createCommentService } from '@/utils/controllers/comments/createCommentService'
 import { sanitizeRichHtml } from '@/utils/helperFunctions/sanitizeRichHtml'
-
-const MAX_QUESTION_LENGTH = 2000
-const MIN_OPTIONS = 2
-const MAX_OPTIONS = 10
-const MAX_OPTION_LENGTH = 200
 
 function validationError(message: string, field?: string) {
   return NextResponse.json(
@@ -26,14 +24,9 @@ function validationError(message: string, field?: string) {
   )
 }
 
-const idFor = (value: unknown): number | null =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : null
-
-const queryIdFor = (value: string | null): number | null =>
-  value !== null && /^\d+$/.test(value) ? idFor(Number(value)) : null
-
-const ticketFor = (value: unknown): string | null =>
-  typeof value === 'string' && value.trim() !== '' ? value.trim() : null
+function firstIssueError({ issues: [issue] }: Pick<ZodError, 'issues'>) {
+  return validationError(issue.message, String(issue.path[0]))
+}
 
 function mapDecisionRequest(row: DecisionRequest) {
   return {
@@ -59,14 +52,12 @@ function decisionCommentHtml(question: string, options: string[]) {
   )
 }
 
-function parseStatus(value: string | null): DecisionRequestStatus | null | undefined {
-  if (value === null) return undefined
-
-  const normalized = value.trim().toLowerCase()
-  if (normalized === 'pending') return DecisionRequestStatus.Pending
-  if (normalized === 'answered') return DecisionRequestStatus.Answered
-  if (normalized === 'cancelled') return DecisionRequestStatus.Cancelled
-  return null
+function statusFilterFor(status: 'pending' | 'answered' | 'cancelled') {
+  return {
+    pending: DecisionRequestStatus.Pending,
+    answered: DecisionRequestStatus.Answered,
+    cancelled: DecisionRequestStatus.Cancelled,
+  }[status]
 }
 
 export async function POST(request: NextRequest) {
@@ -99,67 +90,19 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const taskId = idFor(body.task_id)
-    const ticketNumber = ticketFor(body.ticket_number)
-    const projectId = idFor(body.project_id)
-    const uniqueIndex = idFor(body.unique_index)
-    const identifierValidation = validateTaskIdentifier({
-      task_id: taskId,
-      ticket_number: ticketNumber,
-      project_id: projectId,
-      unique_index: uniqueIndex,
-    })
+    const identifier = decisionsCreateOperation.restTask.parse(body)
+    const identifierValidation = validateTaskIdentifier(identifier)
     if (!identifierValidation.valid) {
       return validationError(identifierValidation.error, identifierValidation.field)
     }
 
-    if (typeof body.question !== 'string' || body.question.trim() === '') {
-      return validationError('question is required', 'question')
-    }
-    const question = body.question.trim()
-    if (question.length > MAX_QUESTION_LENGTH) {
-      return validationError(
-        `question may be at most ${MAX_QUESTION_LENGTH} characters`,
-        'question'
-      )
-    }
-
-    if (!Array.isArray(body.options)) {
-      return validationError('options must be an array of strings', 'options')
-    }
-    if (body.options.length < MIN_OPTIONS || body.options.length > MAX_OPTIONS) {
-      return validationError(
-        `options must contain between ${MIN_OPTIONS} and ${MAX_OPTIONS} items`,
-        'options'
-      )
-    }
-
-    const options: string[] = []
-    for (const option of body.options) {
-      if (typeof option !== 'string' || option.trim() === '') {
-        return validationError('each option must be a non-empty string', 'options')
-      }
-      const trimmedOption = option.trim()
-      if (trimmedOption.length > MAX_OPTION_LENGTH) {
-        return validationError(
-          `each option may be at most ${MAX_OPTION_LENGTH} characters`,
-          'options'
-        )
-      }
-      options.push(trimmedOption)
-    }
-    if (new Set(options).size !== options.length) {
-      return validationError('options must not contain duplicates', 'options')
-    }
+    const parsedDecision = decisionsCreateOperation.restRequest.safeParse(body)
+    if (!parsedDecision.success) return firstIssueError(parsedDecision.error)
+    const { question, options } = parsedDecision.data
 
     const task = await findTaskByIdentifier(
       ctx.user,
-      {
-        task_id: taskId,
-        ticket_number: ticketNumber,
-        project_id: projectId,
-        unique_index: uniqueIndex,
-      },
+      identifier,
       ctx.agentId, undefined, ctx.teamScope
     )
     if (!task) {
@@ -259,47 +202,22 @@ export async function GET(request: NextRequest) {
     }
 
     const searchParams = request.nextUrl.searchParams
-    const taskIdValue = searchParams.get('task_id')
-    const projectIdValue = searchParams.get('project_id')
-    const uniqueIndexValue = searchParams.get('unique_index')
-    const taskId = queryIdFor(taskIdValue)
-    const projectId = queryIdFor(projectIdValue)
-    const uniqueIndex = queryIdFor(uniqueIndexValue)
-    const ticketNumber = ticketFor(searchParams.get('ticket_number'))
+    const { restTask, restRequest } = decisionsListOperation
+    const identifier = restTask.safeParse(readQueryParams(restTask, searchParams))
+    if (!identifier.success) return firstIssueError(identifier.error)
 
-    if (taskIdValue !== null && taskId === null) {
-      return validationError('task_id must be a positive integer', 'task_id')
-    }
-    if (projectIdValue !== null && projectId === null) {
-      return validationError('project_id must be a positive integer', 'project_id')
-    }
-    if (uniqueIndexValue !== null && uniqueIndex === null) {
-      return validationError('unique_index must be a positive integer', 'unique_index')
-    }
-
-    const identifierValidation = validateTaskIdentifier({
-      task_id: taskId,
-      ticket_number: ticketNumber,
-      project_id: projectId,
-      unique_index: uniqueIndex,
-    })
+    const identifierValidation = validateTaskIdentifier(identifier.data)
     if (!identifierValidation.valid) {
       return validationError(identifierValidation.error, identifierValidation.field)
     }
 
-    const status = parseStatus(searchParams.get('status'))
-    if (status === null) {
-      return validationError('status must be pending, answered, or cancelled', 'status')
-    }
+    const filters = restRequest.safeParse(readQueryParams(restRequest, searchParams))
+    if (!filters.success) return firstIssueError(filters.error)
+    const { status } = filters.data
 
     const task = await findTaskByIdentifier(
       ctx.user,
-      {
-        task_id: taskId,
-        ticket_number: ticketNumber,
-        project_id: projectId,
-        unique_index: uniqueIndex,
-      },
+      identifier.data,
       ctx.agentId, undefined, ctx.teamScope
     )
     if (!task) {
@@ -312,7 +230,7 @@ export async function GET(request: NextRequest) {
     const decisionRequests = await prisma.decisionRequest.findMany({
       where: {
         taskId: task.id,
-        ...(status ? { status } : {}),
+        ...(status ? { status: statusFilterFor(status) } : {}),
       },
       orderBy: { createdAt: 'desc' },
     })

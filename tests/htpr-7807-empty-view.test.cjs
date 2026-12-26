@@ -4,7 +4,6 @@ const { load, restore } = require('./board-filters/runtime.cjs');
 const { getFilteredEmptySections } = load('utils/helperFunctions/Views/EmptySectionsHelperFunction.ts');
 const { getActiveEmptySectionSettingFromProject } = load('utils/helperFunctions/Views/ViewsHelperFunctions.ts');
 const { detectEmptyBoardState } = load('utils/helperFunctions/Views/BoardEmptyStateHelper.ts');
-const flag = load('lib/flags/definitions/htpr-7807-empty-view-columns.ts');
 
 function emptyView(setting = 'Hidden') {
   const project = restore({ board_empty_sections: setting });
@@ -40,7 +39,7 @@ test('explicitly hidden columns stay hidden, including populated hidden columns'
   assert.deepEqual(getFilteredEmptySections(sections, project, true), []);
 });
 
-test('flag off preserves the prior empty-state path', () => {
+test('callers that do not ask for empty columns keep the empty-state path', () => {
   const { project, sections } = emptyView();
   assert.deepEqual(getFilteredEmptySections(sections, project, false), []);
   assert.deepEqual(getFilteredEmptySections(sections, project), []);
@@ -86,12 +85,4 @@ test('a board with no tickets left shows its empty columns even with a filter sa
   const { project, sections } = emptyView();
   const unfiltered = sections.map((section) => ({ ...section, items: [] }));
   assert.deepEqual(ids(getFilteredEmptySections(sections, project, true, unfiltered)), [1, 2, 3, 4, 5, 6]);
-});
-
-test('the improvement defaults to Everyone and stays independently reversible', () => {
-  const definition = flag.default ?? flag;
-  assert.equal(definition.key, 'htpr-7807-empty-view-columns');
-  assert.equal(definition.kind, 'improvement');
-  assert.equal(definition.defaultMode, 'EVERYONE');
-  assert.equal(definition.releaseRisk.risk, 'small');
 });

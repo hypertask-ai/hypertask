@@ -737,7 +737,7 @@ export default function GlobalProvider({
   );
 
   const handleKeyPress = async (e: KeyboardEvent) => {
-    if (sidebarChatTypingBlocksShortcuts(e)) return;
+    if (sidebarChatTypingBlocksShortcuts(e, isApple)) return;
     if (showTrialModal || emailVerificationBlocking) return;
     var cmdControl = (isApple && e.metaKey) || (!isApple && e.ctrlKey);
 

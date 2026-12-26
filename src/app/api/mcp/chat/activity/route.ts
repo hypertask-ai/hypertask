@@ -1,6 +1,7 @@
 import { TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence";
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 
 import { chatContentScopeWhere } from "@/lib/agents/chatContentScope";
 import prisma from "@/lib/prisma";
@@ -12,6 +13,19 @@ export const dynamic = "force-dynamic";
 const MAX_ACTIVITY_LENGTH = 2000;
 const ACTIVITY_ID_PREFIX = "loop-activity-";
 const CLIENT_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
+const TEXT_ERROR = `text must be 1 to ${MAX_ACTIVITY_LENGTH} characters`;
+const CLIENT_ID_ERROR = "clientMessageId must be 8 to 64 letters, digits, dashes or underscores";
+
+const activityBodySchema = z.object(
+  {
+    text: z
+      .string(TEXT_ERROR)
+      .trim()
+      .refine((text) => text.length > 0 && text.length <= MAX_ACTIVITY_LENGTH, TEXT_ERROR),
+    clientMessageId: z.string(CLIENT_ID_ERROR).regex(CLIENT_ID_PATTERN, CLIENT_ID_ERROR),
+  },
+  TEXT_ERROR
+);
 
 function requireAgentToken(ctxAgentId: string | null): NextResponse | null {
   if (ctxAgentId) return null;
@@ -37,25 +51,14 @@ export async function POST(request: NextRequest) {
     if (agentGate) return agentGate;
     const tokenAgentId = ctx.agentId as string;
 
-    const body = (await request.json().catch(() => null)) as {
-      text?: unknown;
-      clientMessageId?: unknown;
-    } | null;
-    const text = typeof body?.text === "string" ? body.text.trim() : "";
-    if (!text || text.length > MAX_ACTIVITY_LENGTH) {
+    const parsed = activityBodySchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
       return NextResponse.json(
-        { success: false, error: `text must be 1 to ${MAX_ACTIVITY_LENGTH} characters` },
+        { success: false, error: parsed.error.issues[0].message },
         { status: 400 }
       );
     }
-    const clientMessageId =
-      typeof body?.clientMessageId === "string" ? body.clientMessageId : "";
-    if (!CLIENT_ID_PATTERN.test(clientMessageId)) {
-      return NextResponse.json(
-        { success: false, error: "clientMessageId must be 8 to 64 letters, digits, dashes or underscores" },
-        { status: 400 }
-      );
-    }
+    const { text, clientMessageId } = parsed.data;
 
     const agent = await prisma.agent.findFirst({
       where: { id: tokenAgentId, revokedAt: null },

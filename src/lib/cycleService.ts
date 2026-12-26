@@ -249,7 +249,11 @@ export const sweepCycleRollovers = async (
     ORDER BY c."endDate" ASC
     LIMIT ${batch}
   `;
-  if (candidates.length === 0) await redis?.set(gateKey, "empty", "EX", 600).catch(() => undefined);
+  if (candidates.length === 0) {
+    await redis?.set(gateKey, "empty", "EX", 600).catch((error: unknown) => {
+      console.warn("[cycle-rollover] Could not save the empty sweep marker", error instanceof Error ? error.name : "unknown");
+    });
+  }
 
   let moved = 0;
   const touchedProjects = new Set<number>();

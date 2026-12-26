@@ -13,7 +13,6 @@ import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIn
 
 
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
 import prisma from "@/lib/prisma";
 import { TasksProvider } from "@/lib/contexts/TaskDetail/TaskProvider";
 import { FollowersProvider } from "@/lib/contexts/TaskDetail/FollowersProvider";
@@ -28,6 +27,8 @@ import { requestTaskSummaryRefreshOnView } from "@/app/api/ai/_lib/taskSummaryFr
 import { waitUntil } from "@vercel/functions";
 import { recordDetailPageBoardActivity } from "@/lib/ai/detailPageBoardActivity";
 import Unauthorized from "../../unauthorized/page";
+import TicketDocumentBoundary from "./TicketDocumentBoundary";
+import { TicketStartScript } from "./TicketStartScript";
 import { switchToSiblingAccount } from "@/lib/auth/accountSwitchRedirect";
 
 
@@ -166,6 +167,7 @@ export default async function Page(
   return (
     <main>
       <h1 className="sr-only">{task.title}</h1>
+      <TicketStartScript />
       <TasksProvider
         key={`task-detail-page-tasks-provider-${task.id}`}
         stack={{ stack, foldCommentsFromFirstPaint }}
@@ -176,8 +178,9 @@ export default async function Page(
         serverTaskSeed={{ userId: userObj.id, taskId: task.id, projectId: slug.projectId, uniqueIndex: slug.uniqueIndex, updatedAt: currentDate.getTime() }}
         scrollSetting={scrollSetting}
         descriptionStart="server"
+        viewer={{ id: userObj.id, displayName: userObj.displayName, photoURL: userObj.photoURL }}
       >
-        <Suspense fallback={<>Loading...</>}>
+        <TicketDocumentBoundary>
           <FollowersProvider>
             <TaskDetail
               key={`task-detail-page-container-${task.id}`}
@@ -187,7 +190,7 @@ export default async function Page(
               _slugs={[params.slug[0], params.slug[1]]}
             />
           </FollowersProvider>
-        </Suspense>
+        </TicketDocumentBoundary>
       </TasksProvider>
     </main>
   )

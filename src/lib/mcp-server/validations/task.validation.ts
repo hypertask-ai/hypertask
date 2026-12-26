@@ -8,33 +8,20 @@ import {
   taskIdOneOrManySchema,
   ticketNumberOneOrManySchema,
 } from './common/task-identification';
-import {
-  paginationSchema,
-  sortBySchema,
-  sortOrderSchema,
-  createSearchPaginationSchema,
-} from './common/pagination';
+import { createSearchPaginationSchema } from './common/pagination';
 import { TASK_SEARCH_SORT_FIELDS } from '@/lib/mcp/listQuery';
 import { listQueryToolSchema, withListQuerySchema } from './common/listQuery';
 import {
-  priorityFilterNoNoneSchema,
   priorityFilterSchema,
-  priorityIndexSchema,
-  estimateIndexOptionalSchema,
   statusFilterSchema,
-  assignedToFilterSchema,
   assignedToSearchFilterSchema,
-  labelsFilterSchema,
-  labelsAssignSchema,
 } from './common/filters';
 import { inlineAttachmentsSchema } from './attachment.validation';
+import { tasksCreateOperation } from '@/lib/mcp/registry/tasks-create';
+import { tasksListOperation } from '@/lib/mcp/registry/tasks-list';
+import { tasksUpdateOperation } from '@/lib/mcp/registry/tasks-update';
 
 const config = getConfig();
-
-const taskContentTypeSchema = z
-  .enum(['html', 'markdown'])
-  .optional()
-  .describe('Input format for description. Defaults to HTML.');
 
 export const SetTaskWaitingOnInputSchema = z.object({
   taskId: z.number().int().positive().max(2_147_483_647).describe('Task database ID from get_tasks.'),
@@ -280,43 +267,11 @@ export function getGetTasksBaseSchema() {
   });
 }
 
-const listTasksBaseSchema = z
-  .object({
-    project_id: z.number().int().positive().optional(),
-    section_id: z.coerce.number().int().positive().optional(),
-    section: z.string().min(1).optional(),
-    assigned_to: assignedToFilterSchema,
-    priority: priorityFilterNoNoneSchema,
-    has_due_date: z.boolean().optional(),
-    due_date_before: z.string().datetime().optional(),
-    due_date_after: z.string().datetime().optional(),
-    status: statusFilterSchema,
-    labels: labelsFilterSchema,
-    created_by: z.number().int().positive().optional(),
-    updated_since: z.string().datetime().optional(),
-    created_since: z.string().datetime().optional(),
-    has_comments: z.boolean().optional(),
-    has_attachments: z.boolean().optional(),
-    search: z.string().min(1).optional(),
-  })
-  .merge(paginationSchema)
-
-function finishListTasksSchema<T extends z.ZodObject<z.ZodRawShape>>(schema: T) {
-  return schema
-    .extend({
-      sort_by: sortBySchema,
-      sort_order: sortOrderSchema,
-    })
-    .strict()
-}
-
 export function getListTasksInputSchema() {
-  return finishListTasksSchema(withListQuerySchema(listTasksBaseSchema))
+  return tasksListOperation.request
 }
 
-export const ListTasksInputSchema = finishListTasksSchema(
-  withListQuerySchema(listTasksBaseSchema),
-)
+export const ListTasksInputSchema = getListTasksInputSchema()
 export type ListTasksInput = z.infer<typeof ListTasksInputSchema>;
 
 const searchTasksBaseSchema = z
@@ -419,42 +374,7 @@ export type FindRelatedTasksInput = z.infer<typeof FindRelatedTasksInputSchema>;
 
 
 export function getUpdateTaskBaseSchema() {
-  return createTaskIdentificationBaseSchema()
-    .extend({
-      title: z.string().min(1).optional(),
-      description: z
-        .string()
-        .trim()
-        .min(1)
-        .optional()
-        .describe('Task description. HTML or structural markdown; content_type can explicitly select either format.'),
-      content_type: taskContentTypeSchema,
-      inline_images: z.boolean().optional(),
-      priority: priorityIndexSchema,
-      estimate: estimateIndexOptionalSchema,
-      status: statusFilterSchema,
-      sectionId: z.number().int().positive().optional(),
-      labels: labelsAssignSchema,
-      due_date: z
-        .union([z.string(), z.null()])
-        .optional()
-        .describe('Due date in ISO 8601 format (e.g. "2026-03-10"). Pass null to clear/remove the due date.'),
-      assignee: z.array(z.number().int().positive()).optional(),
-      remove_agents: z
-        .array(z.string().trim().min(1).max(120))
-        .min(1)
-        .max(20)
-        .optional()
-        .describe(
-          'Agent ids or display names to remove from this ticket. Removes only those agent assignees; people stay assigned. Use hypertask_list_project_members to resolve a name to an agent id.'
-        ),
-      parent_task_id: z
-      .number()
-      .optional()
-      .describe('The parent task ID to update the task as a sub-task of.'),
-      attachments: inlineAttachmentsSchema,
-    })
-    .strict();
+  return tasksUpdateOperation.request.extend({ attachments: inlineAttachmentsSchema }).strict();
 }
 
 export function getUpdateTaskInputSchema() {
@@ -636,64 +556,14 @@ export const AssignUserInputSchema = getAssignUserInputSchema();
 export type AssignUserInput = z.infer<typeof AssignUserInputSchema>;
 
 export function getCreateTaskInputSchema() {
-  return z
-    .object({
-      project_id: z.coerce
-        .number()
-        .int()
-        .positive()
-        .describe('The project ID to create the task in (number; strings like "1511" are auto-converted)'),
-      title: z
-        .string()
-        .min(1)
-        .max(500)
-        .optional()
-        .describe('The title of the task. Optional when compose is true, where Task Writer writes it from prompt or description.'),
-      description: z
-        .string()
-        .trim()
-        .min(1)
-        .optional()
-        .describe('Task description. HTML or structural markdown; content_type can explicitly select either format.'),
-      content_type: taskContentTypeSchema,
-      inline_images: z.boolean().optional(),
-      section_id: z.coerce
-        .number()
-        .int()
-        .positive()
-        .optional()
-        .describe('The section ID to place the task in. Use hypertask_section with action=list to find available sections.'),
-      priority: priorityIndexSchema.describe('Priority index: 0=None, 1=Urgent, 2=High, 3=Medium, 4=Low'),
-      estimate: estimateIndexOptionalSchema.describe(
-        'Estimate index: 0=no size; 2=XS, 3=S, 4=M, 5=L, 6=XL (matches product; 1 and 7 invalid).'
-      ),
-      labels: labelsAssignSchema,
-      due_date: z
-        .string()
-        .optional()
-        .describe('Due date in ISO 8601 format (e.g. "2026-03-10" or "2026-03-10T00:00:00Z").'),
-      parent_task_id: z
-      .number()
-      .optional()
-      .describe('The parent task ID to create the task as a sub-task of. If not provided, the task will be created as a top-level task.'),
-      assignee: z.array(z.number().int().positive()).optional(),
-      attachments: inlineAttachmentsSchema,
-      compose: z
-        .boolean()
-        .optional()
-        .describe('When true, Task Writer and board search write the title, description, priority, size and labels from prompt or description in one call. The task is still created with your own words when the writer is unavailable.'),
-      prompt: z
-        .string()
-        .trim()
-        .min(1)
-        .optional()
-        .describe('A rough note to write the task from. Send it with compose true and no title.'),
-      custom_instructions: z
-        .string()
-        .optional()
-        .describe('Extra instructions for Task Writer when compose is true.'),
-    })
-    .strict();
+  const { compose, prompt, custom_instructions, ...taskFields } = tasksCreateOperation.request.shape;
+  return z.strictObject({
+    ...taskFields,
+    attachments: inlineAttachmentsSchema,
+    compose,
+    prompt,
+    custom_instructions,
+  });
 }
 
 export const CreateTaskInputSchema = getCreateTaskInputSchema().refine(
@@ -709,7 +579,7 @@ export function getMoveTaskBetweenBoardsBaseSchema() {
         .coerce.number()
         .int()
         .positive()
-        .describe('The destination board/project ID. The task will be moved to this board.'),
+        .describe('The destination board/project ID. Pass the task\'s current board, with target_section_id, to move it to another column on the same board.'),
       target_section_id: z
         .coerce.number()
         .int()

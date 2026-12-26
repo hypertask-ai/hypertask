@@ -1,6 +1,6 @@
 
 import { z } from 'zod'
-import { HAS_PR_VALUES, type HasPrValue } from '@/lib/mcp/listQuery'
+import { HAS_PR_VALUES, type HasPrValue } from '../../../mcp/listQuery'
 
 export const listFilterSchema = z
   .object({

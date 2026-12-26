@@ -1,21 +1,11 @@
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams';
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 
+import { readQueryParams } from "@/lib/mcp/registry/list-fields";
+import { timeOperations } from "@/lib/mcp/registry/time";
 import { findTaskByStringIdentifier, taskIdentifierErrorResponse } from "@/lib/mcp/tasks/resolveTask";
 import { listReport } from "@/lib/timeTracking";
 import { NextRequest, NextResponse } from "next/server";
-
-function parsePositiveInteger(value: string | null) {
-  if (!value?.trim()) return undefined;
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
-}
-
-function parseDate(value: string | null) {
-  if (!value?.trim()) return undefined;
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
-}
 
 export async function GET(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -29,13 +19,11 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const params = request.nextUrl.searchParams;
-  const userParam = params.get("user")?.trim();
-  const filterUserId =
-    userParam === "me" ? ctx.user.id : parsePositiveInteger(userParam ?? null);
-  const runningParam = params.get("running")?.trim().toLowerCase();
+  const { restRequest } = timeOperations.report;
+  const query = restRequest.parse(readQueryParams(restRequest, request.nextUrl.searchParams));
+  const filterUserId = query.user === "me" ? ctx.user.id : query.user;
 
-  const outOfRange = findIdParamOutOfRange({ user: filterUserId, board: parsePositiveInteger(params.get("board")) });
+  const outOfRange = findIdParamOutOfRange({ user: filterUserId, board: query.board });
   if (outOfRange) {
     return NextResponse.json(
       { success: false, error: idOutOfRangeMessage(outOfRange), code: 'invalid_field' },
@@ -43,12 +31,11 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const taskParam = params.get("task")?.trim();
   let taskId: number | undefined;
-  if (taskParam) {
+  if (query.task) {
     let task;
     try {
-      task = await findTaskByStringIdentifier(ctx.user, taskParam, ctx.agentId, ctx.teamScope);
+      task = await findTaskByStringIdentifier(ctx.user, query.task, ctx.agentId, ctx.teamScope);
     } catch (error) {
       const response = taskIdentifierErrorResponse(error);
       if (response) return response;
@@ -65,13 +52,13 @@ export async function GET(request: NextRequest) {
 
   const entries = await listReport(ctx.user.id, {
     agentId: ctx.agentId, teamScope: ctx.teamScope,
-    teamId: params.get("team")?.trim() || undefined,
-    boardId: parsePositiveInteger(params.get("board")),
+    teamId: query.team,
+    boardId: query.board,
     taskId,
     filterUserId,
-    from: parseDate(params.get("from")),
-    to: parseDate(params.get("to")),
-    runningOnly: runningParam === "1" || runningParam === "true",
+    from: query.from,
+    to: query.to,
+    runningOnly: query.running,
   });
 
   return NextResponse.json({

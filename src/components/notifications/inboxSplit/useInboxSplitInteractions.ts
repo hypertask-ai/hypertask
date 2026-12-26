@@ -13,7 +13,7 @@ import { inboxConfig } from "@/lib/configs/inbox.config";
 import { reconcileInboxKeyboardRow } from "@/lib/inboxKeyboardNavigation";
 import { updateInboxOptimistically } from "@/lib/inboxSync/optimistic";
 import type { INotification } from "@/models/model";
-import { markNotificationSeen } from "@/utils/api/Inbox";
+import { markAsUnseen, markNotificationSeen } from "@/utils/api/Inbox";
 import {
   buildBulkActions,
   buildInboxTimeline,
@@ -152,6 +152,11 @@ export const useInboxSplitInteractions = (
       queryClient.invalidateQueries({ queryKey: cacheKey, exact: true }),
     );
   };
+  const markUnseen = (notification: INotification) => {
+    void markAsUnseen(Number.parseInt(notification.id), notification.seen, undefined).finally(() =>
+      queryClient.invalidateQueries({ queryKey: queryKey ?? inboxDataQueryKey(currentUserId), exact: true }),
+    );
+  };
   const currentHoveredDiv = useRef<number | null>(null);
   const debounceTimeout = useRef<NodeJS.Timeout | null>(null);
   const prefetchHoverTimeout = useRef<ReturnType<typeof setTimeout> | null>(
@@ -186,7 +191,7 @@ export const useInboxSplitInteractions = (
   return {
     activeDrafts, groupedInboxEntries, keyboardRows, selectedKeyboardRow,
     selectedKeyboardNotificationIndex, selectAllGroupKey, openDraft,
-    markSeenOnOpen, currentHoveredDiv, debounceTimeout, prefetchHoverTimeout,
+    markSeenOnOpen, markUnseen, currentHoveredDiv, debounceTimeout, prefetchHoverTimeout,
     clearPrefetchHoverTimeout, handleMouseLeave, handleTouchStart,
     updateInView, drafts, prefetchInboxTaskDetail,
   };
