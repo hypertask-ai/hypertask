@@ -205,7 +205,7 @@ stubModule('src/lib/prisma.ts', {
   },
 })
 
-stubModule('src/lib/flags.ts', stubFlags({ 'htpr-10312-sign-oauth-success-redirect': true, 'htpr-10376-lock-agent-oauth-scope': true }))
+stubModule('src/lib/flags.ts', stubFlags({ 'htpr-10312-sign-oauth-success-redirect': true, 'htpr-10376-lock-agent-oauth-scope': true, 'htpr-10709-mcp-oauth-refresh': false }))
 
 const jiti = require('jiti')(
   path.join(root, 'tests/oauth-mobile-refresh-entry.cjs'),

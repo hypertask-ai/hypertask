@@ -27,9 +27,6 @@ interface IProp extends audio.AudioButtonBaseProps {
   primaryMic?: boolean;
 }
 
-const DEVICE_STORAGE_KEY = "ht-dictation-deviceId";
-const MIN_BLOB_BYTES = 1200;
-
 export const AudioButton = ({
   callbackHandler,
   editor,
@@ -65,14 +62,8 @@ export const AudioButton = ({
   const [isProcessing, setIsProcessing] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const micTap = useRef(createTapGuard()).current;
-  const onMicTouchStart = (event: React.TouchEvent) => {
-    const touch = event.touches[0];
-    if (touch) micTap.start(touch.clientX, touch.clientY);
-  };
-  const onMicTouchMove = (event: React.TouchEvent) => {
-    const touch = event.touches[0];
-    if (touch) micTap.move(touch.clientX, touch.clientY);
-  };
+  const onMicTouchStart = (event: React.TouchEvent) => audio.withFirstTouch(event, micTap.start);
+  const onMicTouchMove = (event: React.TouchEvent) => audio.withFirstTouch(event, micTap.move);
   const onMicActivate = () => {
     if (micTap.isStray()) return;
     startRecording(false);
@@ -80,36 +71,23 @@ export const AudioButton = ({
   const [hover, setHover] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
-  const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(() => {
-    if (typeof window === "undefined") return null;
-    return localStorage.getItem(DEVICE_STORAGE_KEY);
-  });
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(audio.readStoredDeviceId);
 
   const isApple = useDeviceContext();
   const isMobileView = useContext(MobileViewContext);
-  const isMobileCreateComment =
-    isMobileView && id === "create-comment-audio-button";
-  const isMobileTaskWriter =
-    isMobileView && id === "ai-writer-audio-button";
-  const isMobileNewTask =
-    isMobileView && id === "create-task-modal-audio-button";
-  const isAiChat = id === "ai-chat-audio-button" || id.startsWith("ai-chat-audio-button-");
+  const isMobileTaskWriter = isMobileView && id === "ai-writer-audio-button";
+  const {
+    isMobileCreateComment,
+    isMobileNewTask,
+    isAiChat,
+    isMobileAiChat,
+    isKeyboardAccessible,
+    dictationAriaLabel,
+    isDesktopAiMic,
+    primaryDesktopAiMic,
+  } = audio.resolveMicMode({ id, isMobileView, isMobileTaskWriter, ariaLabel, idleLabel, compactListeningPill, primaryMic });
   const routedCaptureRef = useRef(true);
   routedCaptureRef.current = true;
-  const isMobileAiChat = isMobileView && isAiChat;
-  const isKeyboardAccessible =
-    isMobileTaskWriter || Boolean(ariaLabel || idleLabel);
-  const dictationAriaLabel = isKeyboardAccessible
-    ? ariaLabel || idleLabel || "Start dictation"
-    : undefined;
-  const isDesktopAiMic =
-    !isMobileView &&
-    (isAiChat || [
-      "create-comment-audio-button",
-      "ai-writer-audio-button",
-      "inline-draft-ai-audio-button",
-    ].includes(id));
-  const primaryDesktopAiMic = !isMobileView && compactListeningPill && ((isDesktopAiMic && isAiChat) || primaryMic);
   const currentProject = useRecoilValue(currentProjectAtom);
   const inView = useRecoilValue(inViewObjectAtom);
   const resolvedProjectId = resolveDictationProjectId(
@@ -142,19 +120,11 @@ export const AudioButton = ({
   selectedDeviceIdRef.current = selectedDeviceId;
 
   const stopStream = () => {
-    const streams = new Set(
-      [streamRef.current, recordStreamRef.current].filter(
-        (item): item is MediaStream => Boolean(item),
-      ),
-    );
-    streams.forEach((item) => item.getTracks().forEach((t) => t.stop()));
+    audio.stopTracks([streamRef.current, recordStreamRef.current]);
     streamRef.current = null;
     recordStreamRef.current = null;
     analyserRef.current = null;
-    const ac = audioContextRef.current;
-    if (ac && ac.state !== "closed") {
-      void ac.close().catch(() => undefined);
-    }
+    dictation.closeAudioContext(audioContextRef.current);
     audioContextRef.current = null;
   };
 
@@ -168,10 +138,7 @@ export const AudioButton = ({
     if (usedFallback) {
       setSelectedDeviceId(null);
       selectedDeviceIdRef.current = null;
-      try {
-        localStorage.removeItem(DEVICE_STORAGE_KEY);
-      } catch {
-      }
+      dictation.clearStoredDeviceId();
     }
     streamRef.current = stream;
     try {
@@ -193,10 +160,7 @@ export const AudioButton = ({
   const drawFrame = () => {
     const { level, gain } = audio.sampleLevel(analyserRef.current, gainRef.current);
     gainRef.current = gain;
-    barsRef.current.push(level);
-    if (barsRef.current.length > 2000) {
-      barsRef.current = barsRef.current.slice(-1500);
-    }
+    barsRef.current = audio.appendLevel(barsRef.current, level);
     if (recordingRef.current && waveCanvasRef.current) audio.drawBars(waveCanvasRef.current, barsRef.current);
     if (menuOpenRef.current && miniCanvasRef.current) audio.drawBars(miniCanvasRef.current, barsRef.current);
 
@@ -289,8 +253,8 @@ export const AudioButton = ({
       stopStream();
       mediaRecorderRef.current = null;
       if (dictation.isClosed(lifecycle)) { releaseDictationLease(); return; }
-      if (!send || audioBlob.size < MIN_BLOB_BYTES) {
-        if (send && routedCaptureRef.current && audioBlob.size < MIN_BLOB_BYTES) {
+      if (!send || audioBlob.size < audio.MIN_BLOB_BYTES) {
+        if (send && routedCaptureRef.current && audioBlob.size < audio.MIN_BLOB_BYTES) {
           notifyError(null, { action: "dictation-no-speech", fallback: "No speech captured. Check the microphone and try again.", bucket: "user" });
         }
         resetToIdle();
@@ -299,10 +263,7 @@ export const AudioButton = ({
       sendAudioToServer(audioBlob, dictationLeaseRef.current);
     };
     mediaRecorder.addEventListener("stop", onStop);
-    try {
-      mediaRecorder.requestData();
-    } catch {
-    }
+    dictation.flushRecorder(mediaRecorder);
     dictation.stopRecorderSafely(mediaRecorder, onStop, resetToIdle);
   };
 
@@ -407,11 +368,7 @@ export const AudioButton = ({
       setElapsedSeconds(0);
       return;
     }
-    const startedAt = Date.now();
-    const ticker = setInterval(() => {
-      setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000));
-    }, 1000);
-    return () => clearInterval(ticker);
+    return audio.startElapsedTicker(setElapsedSeconds);
   }, [recording]);
 
   useEffect(() => {
@@ -434,19 +391,13 @@ export const AudioButton = ({
       if (phase === "recording") dictation.stopRecorderQuietly(mediaRecorder);
       stopStream();
       releaseDictationLease();
-      const ac = audioContextRef.current;
-      if (ac && ac.state !== "closed") {
-        void ac.close().catch(() => undefined);
-      }
-      audioContextRef.current = null;
     };
 
   }, []);
 
   const listDevices = async () => {
     try {
-      const all = await navigator.mediaDevices.enumerateDevices();
-      const inputs = all.filter((d) => d.kind === "audioinput");
+      const inputs = await audio.listMicrophones();
       setDevices(inputs);
       if (!selectedDeviceIdRef.current && inputs[0]?.deviceId) {
         setSelectedDeviceId(inputs[0].deviceId);
@@ -488,10 +439,7 @@ export const AudioButton = ({
   const selectDevice = async (deviceId: string) => {
     setSelectedDeviceId(deviceId);
     selectedDeviceIdRef.current = deviceId;
-    try {
-      localStorage.setItem(DEVICE_STORAGE_KEY, deviceId);
-    } catch {
-    }
+    dictation.storeDeviceId(deviceId);
     try {
       await ensureStream(deviceId);
       await listDevices();
@@ -502,14 +450,7 @@ export const AudioButton = ({
 
   useEffect(() => {
     if (!menuOpen) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (menuWrapRef.current && !menuWrapRef.current.contains(e.target as Node)) {
-        closeMenu();
-      }
-    };
-    document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-
+    return audio.onMouseDownOutside(menuWrapRef, closeMenu);
   }, [menuOpen]);
 
   const tooltipsOpenUpward = id === "agent-chat-audio-button";

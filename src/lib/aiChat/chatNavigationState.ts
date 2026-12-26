@@ -15,6 +15,12 @@ export function chatNavigationKey(userId: number | undefined, boardId?: number, 
   return `aiChat.navigation.${userId}.${fullScreen ? "fullscreen" : "docked"}.${boardId ?? "all"}.${taskId ?? "board"}`;
 }
 
+export function chatBoardIdFromUrl(pathname: string | null | undefined, id: string | null | undefined): number | undefined {
+  const ticketBoard = /^\/detail\/project-(\d+)/.exec(pathname ?? "")?.[1];
+  const board = ticketBoard ?? (/^\/project(\/|$)/.test(pathname ?? "") ? id : null);
+  return Number(board) || undefined;
+}
+
 export function readChatNavigationState(key: string | null | undefined): ChatNavigationState {
   if (!key || typeof window === "undefined") return {};
   try {

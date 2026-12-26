@@ -10,6 +10,7 @@ import type {
   AgentWebhookEventInput,
   AgentWebhookRun,
 } from "@/lib/agentWebhooks/events";
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 
 export const AGENT_RUN_STALE_AFTER_MS = 5 * 60 * 1000;
 export const AGENT_TASK_RUN_EXPIRE_AFTER_MS = 6 * 60 * 60 * 1000;
@@ -69,7 +70,7 @@ export type SerializedAgentRunActivity = {
   options: AgentRunActivityOption[] | null;
   selectedOption: AgentRunActivityOption | null;
   selectedAt: string | null;
-  selectedBy: number | null;
+  selectedBy: UserId | number | null;
   createdAt: string;
   agentName?: string;
 };
@@ -82,7 +83,7 @@ export class AgentRunActivityInProgressError extends Error {}
 export class AgentRunSelectionConflictError extends Error {}
 
 export type AgentRunContext =
-  | { taskId: number; chatSessionId: null }
+  | { taskId: TaskId | number; chatSessionId: null }
   | { taskId: null; chatSessionId: string };
 
 export function agentRunTriggerForEvent(
@@ -152,8 +153,8 @@ function objectRecord(value: unknown): Record<string, unknown> | null {
 }
 
 export type RuntimeAgentRunInput = {
-  taskId: number;
-  projectId?: number;
+  taskId: TaskId | number;
+  projectId?: ProjectId | number;
   boardNumber?: number;
   title: string | null;
   source: "runtime";

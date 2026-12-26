@@ -25,7 +25,10 @@ export function createListSkillsTool(context: ToolContext) {
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_list_skills");
         if (!input.project_id && teamScope != null
-          && !await isFeatureEnabled(HTPR_7663_SCOPED_AGENT_SKILLS_FLAG, user.id).catch(() => false)) {
+          && !await isFeatureEnabled(HTPR_7663_SCOPED_AGENT_SKILLS_FLAG, user.id).catch((error: unknown) => {
+            console.warn("[listSkills] Scoped skills flag check failed; denying access", error instanceof Error ? error.name : "unknown");
+            return false;
+          })) {
           throw new Error("Account-global skills access denied");
         }
         if (input.project_id) {

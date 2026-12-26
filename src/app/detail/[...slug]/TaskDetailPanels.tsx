@@ -210,11 +210,11 @@ export function TaskDetailPanels(context: TaskDetailContext) {
                   />
                 )}
               </div>
-                {_mbl && !embedded && secondaryPanelsReady !== false && <SettledComposerSlot settled={threadSettled} slotRef={composerSlotRef}><Suspense fallback={null}><NewCommentComponent /></Suspense></SettledComposerSlot>}
+                {_mbl && !embedded && secondaryPanelsReady !== false && <SettledComposerSlot settled={threadSettled} inPlace slotRef={composerSlotRef}><NewCommentComponent /></SettledComposerSlot>}
               </TaskDetailMainContainer>
             </MobileTaskDetailSwipe>
           </div>
-          {_mbl && embedded && secondaryPanelsReady !== false && (<Suspense fallback={null}><NewCommentComponent /></Suspense>)}
+          {_mbl && embedded && secondaryPanelsReady !== false && <NewCommentComponent />}
 
           {
             !_mbl && !embedded && (
