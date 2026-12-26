@@ -11,6 +11,7 @@
 - `autocap-undo` With local writing assistance on, Backspace, Ctrl+Z, or Cmd+Z right after that automatic capital restores the lowercase letter. The changed letter stays underlined for 1800ms.
 - `unread-ticket-opens-top` A ticket with no deep link opens at the description when it was never read, at the first unread comment when one exists, and at the newest comment otherwise.
 - `steady-info-card` The phone ticket keeps one info card pinned above the comments while the label query settles, so the card and the rows below it do not jump between paints. The detail route area `src/app/detail` reads the ticket's own labels at first paint (`src/app/detail/[...slug]/useTaskDetailState.tsx`, `src/components/PageComponents/TaskDetail/CommentAndDescription/index.tsx`; `htpr-9890-task-detail-layout-stability` retired in Bulk Sweep 17; always on).
+- `steady-ticket-rows` With `htpr-10738-steady-ticket-rows` on (Everyone), the first paint of a ticket already holds its attachments, reactions row and Add sub-tasks row, so the description keeps its height and nothing below it is pushed down. Add page shows while the page list loads. Off adds those rows after hydration. The rows are drawn in `src/components/PageComponents/TaskDetail/CommentAndDescription/index.tsx` and `src/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/DescriptionSubTasks/DescriptionSubTasks.tsx`.
 - `ticket-chat-reminder` Above the comments the viewer sees You chatted about this ticket and Only you see this, then that viewer's three newest chats on this ticket that already have messages (flag retired; always on). A row opens the AI sidebar and resumes that chat.
 - `cached-static-first` A cached ticket paints the saved description before the rich editor loads, then mounts the editor after paint. A warm editor keeps the immediate path (flag retired; always on). The paint path is `src/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/DescriptonBody.tsx` and `src/components/RTE/TaskDetailEditorPanels.tsx`, and the route wrapper that settles the editor is `src/app/detail/[...slug]/useTaskDetailInitialScroll.tsx`.
 - `inline-agent-images` An agent image write embeds the image in the description or comment (flag retired in HTPR-10290; always on). Attachment only, link only, or inline_images false keeps the file or link. It lives in `src/lib/media`, `src/lib/mcp/operations/comments`, `src/lib/mcp/operations/tasks/attachments`, `src/lib/mcp-server/tools`, `src/lib/ai/chatStream`, `src/app/api/ai/_lib`, and `src/components/Modals/commands/HTC`.
@@ -143,6 +144,14 @@ came from the retired `htpr-7868-empty-field-labels` flag and always show now.
 Status and Project stay in the side panel. Empty assignee, due date,
 priority, size, and tags are hidden. Add field opens the command list of
 those empty fields.
+
+### Steady ticket rows
+
+Reload a ticket with an attachment and one with sub-tasks, at 1440x900 and
+390x844. Record the height of the description row (`[data-index]` around
+`#description-input`) every frame. The first painted height equals the final
+one, except for a linked page list or an unsized image in the text, which still
+load later. Covered by `tests/htpr-9890-task-detail-layout-stability.test.cjs`.
 
 ### Sub-task button
 
