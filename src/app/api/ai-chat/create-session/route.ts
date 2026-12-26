@@ -39,7 +39,10 @@ async function createSession(request: NextRequest) {
     const result = await readJsonBody<typeof body>({
       json: async () => {
         try {
-          body = await request.json().catch(() => ({}));
+          body = await request.json().catch((error: unknown) => {
+            console.warn("[ai-chat/create-session] unreadable request body, using empty body", error instanceof Error ? error.message : String(error));
+            return {};
+          });
           return body;
         } catch (error) {
           jsonError = error;

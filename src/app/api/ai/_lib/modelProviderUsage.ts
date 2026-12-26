@@ -119,7 +119,8 @@ async function generationCostUsd(modelId: string, provider: string, inputTokens:
     if (pricing) {
       return modelCostUsd(pricing, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens);
     }
-  } catch {
+  } catch (error) {
+    console.warn("[modelProviderUsage] model pricing lookup failed", error instanceof Error ? error.message : String(error));
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -190,7 +191,10 @@ export function createUsageTracingMiddleware(
           if (timer) clearTimeout(timer);
         }
         const authError = outcome === "failed" && attribution.feature === "chat" && row.provider === "byok:deepseek" && typeof attribution.userId === "number" ? await import("@/lib/ai/chatStream/errors").then(({ normalizeProviderAuthError }) => normalizeProviderAuthError(error, attribution.userId!)).catch(() => error) : error;
-        const ownKeyNoCredit = errorClass === "credit_exhausted" && typeof attribution.userId === "number" ? await import("@/lib/ai/ownKeyNoCredit").then(({ ownKeyNoCreditRefusal }) => ownKeyNoCreditRefusal(row.provider, error, attribution.userId!)).catch(() => null) : null;
+        const ownKeyNoCredit = errorClass === "credit_exhausted" && typeof attribution.userId === "number" ? await import("@/lib/ai/ownKeyNoCredit").then(({ ownKeyNoCreditRefusal }) => ownKeyNoCreditRefusal(row.provider, error, attribution.userId!)).catch((checkError: unknown) => {
+          console.warn("[modelProviderUsage] own key credit check failed", checkError instanceof Error ? checkError.message : String(checkError));
+          return null;
+        }) : null;
         await Promise.allSettled([
           logAiUsage(row),
           ...(row.provider === PLATFORM_ANTHROPIC_USAGE_PROVIDER
@@ -211,8 +215,15 @@ export function createUsageTracingMiddleware(
             extra: { route: "modelProvider", stage: "inference", errorClass, ...details },
           })] : []),
         ]);
-      })().catch(() => undefined);
-      try { waitUntil(observation); } catch {}
+      })().catch((recordingError: unknown) => {
+        console.warn("[modelProviderUsage] usage recording failed", recordingError instanceof Error ? recordingError.message : String(recordingError));
+        return undefined;
+      });
+      try {
+        waitUntil(observation);
+      } catch (waitError) {
+        console.warn("[modelProviderUsage] background usage recording could not be scheduled", waitError instanceof Error ? waitError.message : String(waitError));
+      }
     };
   };
   return {
