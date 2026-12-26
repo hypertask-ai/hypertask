@@ -65,9 +65,9 @@ const NewCommentComponent = () => {
       const [manualEditorHeight, setManualEditorHeight] = useState<number | null>(null);
       const _mbl = useContext(MobileViewContext);
       const phoneTicketPageOn = useFlag(HTPR_10911_PHONE_TICKET_PAGE_FLAG);
-      const phoneTicketPage = phoneTicketPageOn && _mbl && !embedded;
+      const fullPhoneTicket = _mbl && !embedded;
       const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
-      const [composerHeight, setComposerHeight] = useState(steadyRows && _mbl ? RESTING_PHONE_COMPOSER_HEIGHT + (phoneTicketPage ? PHONE_TICKET_ACTIONS_HEIGHT : 0) : 0);
+      const [composerHeight, setComposerHeight] = useState(steadyRows && _mbl ? RESTING_PHONE_COMPOSER_HEIGHT + (phoneTicketPageOn && fullPhoneTicket ? PHONE_TICKET_ACTIONS_HEIGHT : 0) : 0);
       const [viewportMetrics, setViewportMetrics] = useState<{
         layoutViewportHeight: number;
         visualViewportHeight: number;
@@ -445,7 +445,7 @@ const NewCommentComponent = () => {
                   />
               )}
 
-              {_mbl && !phoneTicketPage && composerHeight > 0 && (
+              {_mbl && !(phoneTicketPageOn && fullPhoneTicket) && composerHeight > 0 && (
                 <MobileCreateTaskButton
                   bottomOffset={composerSpace}
                 />
@@ -533,7 +533,7 @@ const NewCommentComponent = () => {
                       <span className="h-1 w-9 rounded-full bg-[#4F5766]" />
                     </div>
                     <div className="relative w-full px-[12px] pb-[6px]">
-                      {phoneTicketPage
+                      {phoneTicketPageOn && fullPhoneTicket
                         ? showTaskOptions && <PhoneTicketActions inInbox={(currentTask?._count?.notifications ?? 0) > 0} />
                         : <TaskOptions show={showTaskOptions}/>}
                       <div className="rounded-lg [.ht-square-corners_&]:rounded-[4px] bg-newcomment-well px-[12px] py-[4px]">
