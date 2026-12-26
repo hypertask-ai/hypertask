@@ -1,82 +1,28 @@
 
 import { z } from 'zod';
-import { getConfig } from '../config/index';
 import {
   createTaskIdentificationBaseSchema,
 } from './common/task-identification';
 import { paginationSchema, sortOrderSchema } from './common/pagination';
 import { withListQuerySchema } from './common/listQuery';
 import { inlineAttachmentsSchema } from './attachment.validation';
+import { commentsCreateOperation, mentionEntrySchema } from '@/lib/mcp/registry/comments-create';
 
-const config = getConfig();
+const {
+  text: commentTextSchema,
+  content_type: commentContentTypeSchema,
+  mentions: mentionsSchema,
+  ...sharedCommentFields
+} = commentsCreateOperation.request.shape;
 
-const commentKindSchema = z.enum(['question', 'qa', 'done']).optional()
-  .describe('An agent comment with no kind is saved to the agent log, not the ticket thread, and people do not see it. Add kind question, qa or done to post for people. Attachments require an explicit kind. People comments use short plain sentences, without technical details or status lines. To post for people, pass kind: question for a decision by a person, qa for a QA verdict, or done for the closing summary.');
-
-const hasAttachmentsSchema = z.boolean().optional()
-  .describe('Set true when files will be attached after creation. Agents must also choose kind: question, qa or done.');
-
-const commentContentTypeSchema = z
-  .enum(['html', 'markdown'])
-  .optional()
-  .describe('Input format for text. Defaults to HTML.');
-
-const replyToCommentIdSchema = z.coerce
-  .number()
-  .int()
-  .safe()
-  .positive('reply_to_comment_id must be a positive integer')
-  .optional()
-  .describe('For agent replies, the comment ID that invoked the agent. This routes the answer to the requester\'s Important inbox.');
-
-const replyToInvocationIdSchema = z.coerce
-  .number()
-  .int()
-  .safe()
-  .positive('reply_to_invocation_id must be a positive integer')
-  .optional()
-  .describe('For agent replies, the agent Mentioned notification ID that invoked the agent. Use this when the mention was in the task description, which has no comment ID. Routes the answer to the requester\'s Important inbox.');
-
-export const mentionEntrySchema = z.union([
-  z
-    .string()
-    .trim()
-    .min(1, 'mention name cannot be empty')
-    .max(120, 'mention name cannot exceed 120 characters'),
-  z.object({
-    user_id: z.coerce.number().int().positive('user_id must be a positive integer'),
-    display_name: z.string().min(1, 'display_name cannot be empty'),
-  }),
-]);
+export { mentionEntrySchema, mentionsSchema };
 
 export type MentionEntryInput = z.infer<typeof mentionEntrySchema>;
-
-const mentionsDescription =
-  'One entry per person mentioned in the text. Pass a display name or user id ("Mohsin" or "193") and the server resolves it against the board members, turning each @Name in the text into a real mention that notifies the person. An unknown or ambiguous name is refused with close matches and nothing posts. Object form { user_id, display_name } still works. List names with list_project_members.';
-
-export const mentionsSchema = z.array(mentionEntrySchema).optional().describe(mentionsDescription);
 
 export type MentionInput = MentionEntryInput;
 
 export function getAddCommentInputSchema() {
-  const baseSchema = createTaskIdentificationBaseSchema().extend({
-    text: z
-      .string()
-      .trim()
-      .min(1, 'Comment text cannot be empty')
-      .max(config.limits.commentTextMaxLength, `Comment text cannot exceed ${config.limits.commentTextMaxLength} characters`)
-      .describe('Comment text. HTML or structural markdown; content_type can explicitly select either format. Use @DisplayName with matching mentions entries.'),
-    content_type: commentContentTypeSchema,
-    inline_images: z.boolean().optional(),
-    mentions: mentionsSchema,
-    attachments: inlineAttachmentsSchema,
-    kind: commentKindSchema,
-    has_attachments: hasAttachmentsSchema,
-    reply_to_comment_id: replyToCommentIdSchema,
-    reply_to_invocation_id: replyToInvocationIdSchema,
-  }).strict();
-
-  return baseSchema
+  return getAddCommentBaseSchema()
     .refine(
       (data) =>
         data.reply_to_comment_id === undefined ||
@@ -165,24 +111,7 @@ export const DeleteCommentInputSchema = getDeleteCommentBaseSchema();
 export type DeleteCommentInput = z.infer<typeof DeleteCommentInputSchema>;
 
 export function getAddCommentBaseSchema() {
-  return createTaskIdentificationBaseSchema()
-    .extend({
-      text: z
-        .string()
-        .trim()
-        .min(1, 'Comment text cannot be empty')
-        .max(config.limits.commentTextMaxLength, `Comment text cannot exceed ${config.limits.commentTextMaxLength} characters`)
-        .describe('Comment text. HTML or structural markdown; content_type can explicitly select either format. Use @DisplayName with matching mentions entries.'),
-      content_type: commentContentTypeSchema,
-      inline_images: z.boolean().optional(),
-      mentions: mentionsSchema,
-      attachments: inlineAttachmentsSchema,
-      kind: commentKindSchema,
-      has_attachments: hasAttachmentsSchema,
-      reply_to_comment_id: replyToCommentIdSchema,
-      reply_to_invocation_id: replyToInvocationIdSchema,
-    })
-    .strict();
+  return commentsCreateOperation.request.extend({ attachments: inlineAttachmentsSchema });
 }
 
 export function sanitizeCommentText(text: string): string {
@@ -273,21 +202,13 @@ export function getAddCommentCrudBaseSchema() {
         .positive('comment_id must be a positive integer')
         .optional()
         .describe('Comment ID. Required for update and delete. Obtain from get_comments_for_task.'),
-      text: z
-        .string()
-        .trim()
-        .min(1, 'Comment text cannot be empty')
-        .max(config.limits.commentTextMaxLength, `Comment text cannot exceed ${config.limits.commentTextMaxLength} characters`)
+      text: commentTextSchema
         .optional()
         .describe('Comment text for add/update. HTML or structural markdown; content_type can explicitly select either format.'),
       content_type: commentContentTypeSchema,
-      inline_images: z.boolean().optional(),
       mentions: mentionsSchema,
+      ...sharedCommentFields,
       attachments: inlineAttachmentsSchema,
-      kind: commentKindSchema,
-      has_attachments: hasAttachmentsSchema,
-      reply_to_comment_id: replyToCommentIdSchema,
-      reply_to_invocation_id: replyToInvocationIdSchema,
     })
     .strict();
 }
