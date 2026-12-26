@@ -1036,6 +1036,7 @@ test("model and effort dimensions resolve every supported provider configuration
     ["gemini-3.5-flash-lite", undefined, undefined],
     ["gemini-3.8-flash", undefined, undefined],
     ["gemini-4-argon", undefined, undefined],
+    ["gemini-4-neon", undefined, undefined],
     ["gemini-3.1-pro-preview", undefined, undefined],
     ["grok-4.7", undefined, undefined],
     ["claude-haiku-5-5", undefined, claudeThinking("adaptive", "medium")],

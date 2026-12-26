@@ -28,7 +28,9 @@ export const useBoardScrollRestore = (isMobile: boolean, ready: boolean) => {
     try {
       const value = JSON.parse(window.sessionStorage.getItem(storageKey) ?? "{}");
       if (value && typeof value === "object") saved = value;
-    } catch {}
+    } catch (error) {
+      console.warn("%s", "Could not read the saved board scroll position", error);
+    }
     const targets = new Map(Object.entries(saved).filter(([, position]) => Number.isFinite(position) && position >= 0));
     const pending = new Map(targets);
     const applied = new WeakMap<HTMLElement, number>();
@@ -48,7 +50,9 @@ export const useBoardScrollRestore = (isMobile: boolean, ready: boolean) => {
       const positions = Object.fromEntries([...getScrollers()].map(([key, { element, axis }]) => [key, element[axis]]));
       try {
         window.sessionStorage.setItem(storageKey, JSON.stringify(positions));
-      } catch {}
+      } catch (error) {
+        console.warn("%s", "Could not save the board scroll position", error);
+      }
     };
     const restore = () => {
       frame = null;

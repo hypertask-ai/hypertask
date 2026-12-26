@@ -67,7 +67,10 @@ export default function CyclePicker({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ taskId, cycleId: cycle?.id ?? null }),
       });
-      const body = (await response.json().catch(() => null)) as CycleMutationResponse | null;
+      const body = (await response.json().catch((error: unknown) => {
+        console.warn("[cycle-picker] update response was not JSON", error instanceof Error ? error.message : String(error));
+        return null;
+      })) as CycleMutationResponse | null;
       if (!response.ok) throw Object.assign(new Error(body?.error ?? "Unable to update cycle"), { status: response.status, response: { status: response.status, data: body } });
       onChange(body?.cycle ?? null);
       closeHandler();

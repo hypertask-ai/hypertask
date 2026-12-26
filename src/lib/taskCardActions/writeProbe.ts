@@ -111,7 +111,7 @@ export async function ensureTaskWriteProbeFixture(userId: number): Promise<{ id:
       if (existing.status === 'Deleted') {
         await tx.task.update({
           where: { id: existing.id },
-          data: { status: 'Archive', deletedAt: null, permanentlyDeleteAt: null },
+          data: { status: 'Archive', archivedAt: new Date(), deletedAt: null, permanentlyDeleteAt: null },
         })
       } else if (existing.status !== 'Archive') {
         throw new Error('the probe task exists as a live task and is not the reserved fixture')

@@ -13,7 +13,10 @@ const isMissingTask = (taskId: number) =>
   prisma.task
     .findUnique({ where: { id: taskId }, select: { id: true } })
     .then((task) => !task)
-    .catch(() => false);
+    .catch((error) => {
+      console.warn("[markTaskRead] Missing task check failed:", error instanceof Error ? error.message : String(error));
+      return false;
+    });
 
 export const markTaskRead = async (taskId: number, userId: number, viewer?: BoardActor) => {
   if (!Number.isFinite(taskId) || !Number.isFinite(userId)) {
@@ -45,7 +48,9 @@ export const markTaskRead = async (taskId: number, userId: number, viewer?: Boar
       if (!task) return;
       if (viewer) await recordHumanBoardActivity(task.projectId, viewer);
       await requestTaskSummaryRefreshOnView({ taskId, ownerUserId: task.userId });
-    })().catch(() => undefined));
+    })().catch((error) => {
+      console.warn("[markTaskRead] Background view follow-up failed:", error instanceof Error ? error.message : String(error));
+    }));
     return { status: 200, json: readState };
   } catch (error) {
     if (isPrismaError(error, "P2003", "P2025") && (await isMissingTask(taskId))) {

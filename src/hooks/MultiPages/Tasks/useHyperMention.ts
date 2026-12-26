@@ -13,7 +13,10 @@ const DEFAULT_HYPERAI_ERROR = "HyperAI could not reply. Try again.";
 const MISSING_TASK_CONTEXT = "HyperAI could not reply: missing task context";
 
 async function showHyperAiResponseError(response: Response) {
-  const data = await response.json().catch(() => null);
+  const data = await response.json().catch((error: unknown) => {
+    console.warn("%s", "Could not read the HyperAI error response", error);
+    return null;
+  });
   notifyError({ status: response.status, response: { status: response.status, data } }, { action: "hyperai-reply", fallback: DEFAULT_HYPERAI_ERROR });
 }
 

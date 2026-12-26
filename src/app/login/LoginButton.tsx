@@ -74,7 +74,7 @@ const LoginButton = ({
         paddingY,
         align === "start" ? "w-full justify-start sm:w-fit" : "w-full justify-center sm:w-fit",
         paddingX,
-        "text-subheading text-black bg-[#ffffff] rounded-md flex items-center gap-3 cursor-pointer",
+        "text-subheading text-white-black bg-white-black-inverted rounded-md flex items-center gap-3 cursor-pointer",
         className
       )}
     >

@@ -29,6 +29,17 @@ test.afterEach(async ({ request }) => {
   }
 })
 
+async function gotoAfterAppNavigation(page: Page, url: string) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await page.goto(url, { waitUntil: 'load' })
+    } catch (error) {
+      if (attempt === 3 || !/net::ERR_ABORTED|interrupted by another navigation/.test(String(error))) throw error
+      await page.waitForTimeout(500)
+    }
+  }
+}
+
 function requireBoard() {
   const board = readQaRunnerBoard()
   test.skip(!board, 'QA runner board was not resolved by journeys.setup.ts')
@@ -267,18 +278,26 @@ test(`drag card between columns`, { tag: [idTag('drag-card')] }, async ({ page, 
   const targetBox = await targetColumn.boundingBox()
   if (!cardBox || !targetBox) throw new Error('could not measure drag source/target bounding boxes')
 
-  await page.mouse.move(cardBox.x + cardBox.width / 2, cardBox.y + cardBox.height / 2)
+  const startX = cardBox.x + cardBox.width / 2
+  const startY = cardBox.y + cardBox.height / 2
+  const endX = targetBox.x + targetBox.width / 2
+  const endY = targetBox.y + Math.min(targetBox.height / 2, 160)
+  await page.mouse.move(startX, startY)
   await page.mouse.down()
   const steps = 8
   for (let i = 1; i <= steps; i++) {
-    const x = cardBox.x + ((targetBox.x - cardBox.x) * i) / steps
-    const y = cardBox.y + ((targetBox.y - cardBox.y) * i) / steps
+    const x = startX + ((endX - startX) * i) / steps
+    const y = startY + ((endY - startY) * i) / steps
     await page.mouse.move(x, y)
     await page.waitForTimeout(50)
   }
+  const moved = page.waitForResponse(
+    (res) => res.url().includes('/api/tasks/moveTask') && res.request().method() === 'PUT',
+    { timeout: 15_000 },
+  )
   await page.mouse.up()
+  expect((await moved).ok(), 'card move request failed').toBe(true)
 
-  await page.waitForTimeout(500)
   await page.reload()
   await expect(
     page.locator('[data-rfd-droppable-id="1"]').locator(`[data-rfd-drag-handle-draggable-id="task-${created.id}"]`),
@@ -297,7 +316,7 @@ test(`reply in inbox`, { tag: [idTag('reply-inbox'), '@mobile'] }, async ({ page
   const saved = page.waitForResponse((res) => res.url().includes('/api/comments/create') && res.request().method() === 'POST', { timeout: 15_000 })
   if (isPhone(page)) await page.getByRole('button', { name: 'Send comment' }).tap(); else await page.keyboard.press('Control+Enter')
   expect((await saved).ok(), 'inbox reply create failed').toBe(true)
-  await page.goto(withRealtime(`/detail/project-${board.projectId}/${created.uniqueIndex}`), { waitUntil: 'load' }); await expect(page.getByText(replyText).first(), 'inbox reply did not persist after reload').toBeVisible({ timeout: 10_000 })
+  await gotoAfterAppNavigation(page, withRealtime(`/detail/project-${board.projectId}/${created.uniqueIndex}`)); await expect(page.getByText(replyText).first(), 'inbox reply did not persist after reload').toBeVisible({ timeout: 10_000 })
   await request.post('/api/notifications/markAsDone', { data: { taskId: created.id, userId: board.userId } }).catch(() => {})
 })
 

@@ -442,6 +442,22 @@ ai_model_watch:
   premium_waits_for: HTPR-7746
   automatic_model_changes: pull_request_only
 
+mcp_api_speed:
+  ticket: https://app.hypertask.ai/detail/project-15/10660
+  workflow: .github/workflows/mcp-api-speed.yml
+  runs_on: ubuntu-latest
+  required: false
+  cron_utc: "15 4 * * *"
+  triggers: [schedule, workflow_dispatch]
+  timeout_minutes: 20
+  permissions: [contents_read, packages_read]
+  scheduled_base: production_commit_from_48_hours_ago
+  scheduled_load: { rps: 20, duration_seconds: 30, runs: 5 }
+  scheduled_gate_fails_on: [p99_regression_past_noise_floor, request_errors, empty_work]
+  scheduled_gate_reports_only: [contract_drift]
+  fixtures: disposable_browser_smoke_loopback
+  production_data: false
+
 light_gate_dependencies:
   workflow: .github/workflows/node-version-guard.yml
   job: node-version-guard

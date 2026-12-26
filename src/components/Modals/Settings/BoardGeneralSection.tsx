@@ -1,6 +1,6 @@
 "use client";
 
-import axios from "axios";
+import { getJson, postJson } from "@/lib/httpClient";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { notifyError } from "@/lib/errors/userError";
@@ -45,13 +45,11 @@ const BoardTicketPrefixSetting = ({ project }: { project: IProject }) => {
     setPrefix(project.uniqueIdentifier ?? "");
   }, [project.uniqueIdentifier]);
   const mutation = useMutation({
-    mutationFn: async (uniqueIdentifier: string) => {
-      const response = await axios.post<IProject>("/api/projects/update", {
+    mutationFn: (uniqueIdentifier: string) =>
+      postJson<IProject>("/api/projects/update", {
         projectId: project.id,
         uniqueIdentifier,
-      });
-      return response.data;
-    },
+      }),
     onSuccess: async (updated) => {
       setOldPrefix(project.uniqueIdentifier ?? "");
       setPrefix(updated.uniqueIdentifier ?? "");
@@ -105,23 +103,18 @@ const BoardNotificationSetting = ({ project }: { project: IProject }) => {
   const queryKey = ["projectNotificationMute", project.id] as const;
   const { data, isLoading } = useQuery({
     queryKey,
-    queryFn: async () => {
-      const response = await axios.get<{ muted: boolean }>(
-        "/api/notifications/project-mute",
-        { params: { projectId: project.id } },
-      );
-      return response.data;
-    },
+    queryFn: () =>
+      getJson<{ muted: boolean }>(
+        `/api/notifications/project-mute?projectId=${project.id}`,
+      ),
   });
   const queryClient = useQueryClient();
   const mutation = useMutation({
-    mutationFn: async (muted: boolean) => {
-      const response = await axios.post<{ muted: boolean }>(
-        "/api/notifications/project-mute",
-        { projectId: project.id, muted },
-      );
-      return response.data;
-    },
+    mutationFn: (muted: boolean) =>
+      postJson<{ muted: boolean }>("/api/notifications/project-mute", {
+        projectId: project.id,
+        muted,
+      }),
     onMutate: async (muted) => {
       await queryClient.cancelQueries({ queryKey });
       const previous = queryClient.getQueryData<{ muted: boolean }>(queryKey);
@@ -161,7 +154,7 @@ const BoardTimeTrackingSetting = ({ project }: { project: IProject }) => {
       enabled?: boolean;
       showTimeTotals?: boolean;
     }) => {
-      await axios.post("/api/projects/time-tracking", {
+      await postJson("/api/projects/time-tracking", {
         projectId: project.id,
         ...settings,
       });
@@ -307,7 +300,7 @@ const BoardAutoAssignSetting = ({ project }: { project: IProject }) => {
       autoAssignUserId: number | null;
       sectionId: number;
     }) => {
-      await axios.post("/api/sections/auto-assign", {
+      await postJson("/api/sections/auto-assign", {
         sectionId,
         autoAssignUserId,
         autoAssignAgentId,
