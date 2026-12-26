@@ -172,7 +172,7 @@ test("global shell entry buttons are grounded from the head commit", async () =>
   };
   const ground = headGrounding({ repo: "acme/app", sha, files: ["src/lib/tasks/saveLimit.ts"], call });
   assert.match(ground.corpus, /aria-label="New Task"/);
-  assert.match(ground.corpus, /aria-label="Commands"/);
+  assert.match(ground.corpus, /ariaLabel="Commands"/);
   const entries = [
     { journey: "change:primary", actions: [{ op: "click", text: "New Task" }], expect: [] },
     { journey: "change:phone", actions: [{ op: "click", text: "Commands" }], expect: [] },
