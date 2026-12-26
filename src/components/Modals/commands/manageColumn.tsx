@@ -1,5 +1,5 @@
 import { updateSection as writeSection } from "@/lib/api/typedClient";
-import { IMember, IProject, IProjectsAll, ISection, IUser } from "@/models/model";
+import { IProject, IProjectsAll, ISection, IUser } from "@/models/model";
 import type { IAgent } from "@/models/model";
 import { currentProjectAtom, currentUserAtom, showCommandsAtom } from "@/store";
 import { ChangeEvent, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -40,10 +40,19 @@ import {
 import SettingsToggle from "@/components/Modals/Settings/SettingsToggle";
 import {
   applyColumnVisibilityToProject,
-  countViewsShowingColumn,
   describeViewsShowingColumn,
 } from "@/utils/helperFunctions/Views/ColumnAllViewsHelper";
 import { getManageColumnRows } from "./manageColumnTaskCounts";
+import {
+  applyAutoAssignToSections,
+  getAutoAssignName,
+  getColumnViewCounts,
+  getManageColumnsQueryKey,
+  getMembersById,
+  getNobodyOption,
+  updateCachedProjects,
+  type BoardMembers,
+} from "./manageColumnHelpers";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 
 const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void }) => {
@@ -67,18 +76,10 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
     currentProject?.id ?? 0,
     { members: [], owner: null }
   );
-  const membersById = useMemo(() => {
-    const boardData = (boardMembers ?? {}) as {
-      members?: IMember[];
-      owner?: IUser | null;
-    };
-    const map = new Map<number, IUser>();
-    if (boardData.owner) map.set(boardData.owner.id, boardData.owner);
-    for (const member of boardData.members ?? []) {
-      if (member.user) map.set(member.user.id, member.user);
-    }
-    return map;
-  }, [boardMembers]);
+  const membersById = useMemo(
+    () => getMembersById((boardMembers ?? {}) as BoardMembers),
+    [boardMembers],
+  );
   const agentsById = useMemo(() => {
     const boardData = (boardMembers ?? {}) as { boardAgents?: IAgent[] };
     return new Map(
@@ -115,11 +116,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
   };
 
   const updateCache = async (newData: any, saveAPI: boolean) => {
-    const queryKey = [
-      globalConstants.GetAllManageColumnsPrefixKey,
-      currentProject?.id,
-      currentUser.id,
-    ];
+    const queryKey = getManageColumnsQueryKey(currentProject?.id, currentUser.id);
     queryClient.setQueryData(queryKey, newData);
     if (currentProject && saveAPI) {
       await setBoardColumnsViewAPI(currentProject, newData);
@@ -139,12 +136,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
 
     setCurrentProject((project) => (project ? updateProject(project) : project));
     queryClient.setQueryData<IProjectsAll>(["projectsAll"], (cached) =>
-      cached
-        ? {
-            ...cached,
-            updatedProjects: cached.updatedProjects.map(updateProject),
-          }
-        : cached
+      updateCachedProjects(cached, updateProject)
     );
     queryClient.setQueriesData<IProject[]>(
       { queryKey: ["projectsAllMinimal"] },
@@ -344,12 +336,10 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
     }
   };
 
-  const viewCounts = useMemo(() => {
-    const sectionId = editSection?.id ?? editSection?.sectionId;
-    return currentProject && sectionId
-      ? countViewsShowingColumn(currentProject, sectionId)
-      : { visible: 0, total: 0 };
-  }, [currentProject, editSection]);
+  const viewCounts = useMemo(
+    () => getColumnViewCounts(currentProject, editSection),
+    [currentProject, editSection],
+  );
 
   const setVisibilityInAllViews = async (visible: boolean) => {
     if (!editSection || !currentProject) return;
@@ -375,9 +365,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
         : project;
     setCurrentProject((project) => (project ? patch(project) : project));
     queryClient.setQueryData<IProjectsAll>(["projectsAll"], (cached) =>
-      cached
-        ? { ...cached, updatedProjects: cached.updatedProjects.map(patch) }
-        : cached
+      updateCachedProjects(cached, patch)
     );
     queryClient.setQueriesData<IProject[]>(
       { queryKey: ["projectsAllMinimal"] },
@@ -473,17 +461,12 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
     autoAssignAgentId: string | null,
   ) => {
     queryClient.setQueryData<ISection[]>(
-      [
-        globalConstants.GetAllManageColumnsPrefixKey,
-        projectId,
-        currentUser.id,
-      ],
+      getManageColumnsQueryKey(projectId, currentUser.id),
       (cached) =>
-        cached?.map((section) =>
-          (section.id ?? section.sectionId) === sectionId
-            ? { ...section, autoAssignUserId, autoAssignAgentId }
-            : section,
-        ),
+        applyAutoAssignToSections(cached, sectionId, {
+          autoAssignUserId,
+          autoAssignAgentId,
+        }),
     );
   };
 
@@ -505,12 +488,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
 
     setCurrentProject((project) => (project ? updateProject(project) : project));
     queryClient.setQueryData<IProjectsAll>(["projectsAll"], (cached) =>
-      cached
-        ? {
-            ...cached,
-            updatedProjects: cached.updatedProjects.map(updateProject),
-          }
-        : cached,
+      updateCachedProjects(cached, updateProject),
     );
     queryClient.setQueriesData<IProject[]>(
       { queryKey: ["projectsAllMinimal"] },
@@ -584,14 +562,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
     }
   };
 
-  const autoAssignName = editSection?.autoAssignUserId
-    ? membersById.get(editSection.autoAssignUserId)?.displayName ||
-      membersById.get(editSection.autoAssignUserId)?.email ||
-      "Member"
-    : "Nobody";
-  const displayedAutoAssignName = editSection?.autoAssignAgentId
-    ? agentsById.get(editSection.autoAssignAgentId)?.displayName || "Agent"
-    : autoAssignName;
+  const autoAssignName = getAutoAssignName(editSection, membersById, agentsById);
 
   const confirmDelete = async () => {
     if (editSection && currentProject) {
@@ -733,13 +704,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
         selectedAgentIds={
           editSection.autoAssignAgentId ? [editSection.autoAssignAgentId] : []
         }
-        extraUsers={[
-          {
-            id: 0,
-            displayName: "Nobody",
-            assigned: hasNoSectionAutoAssign(editSection),
-          } as IUser,
-        ]}
+        extraUsers={[getNobodyOption(hasNoSectionAutoAssign(editSection))]}
         assignees={[]}
         onClose={(assignee?: IUser | IAgent) => {
           setAssignOpen(false);
@@ -945,7 +910,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
                 Auto-assign
               </span>
               <span className="min-w-0 truncate text-dense font-medium text-text-light-gray">
-                {displayedAutoAssignName}
+                {autoAssignName}
               </span>
             </button>
 
