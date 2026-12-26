@@ -247,7 +247,7 @@ export function taskDetailInclude(userId: number, projectId: number) {
       },
     },
     priority: true, estimate: true, cycle: true,
-    taskLabels: { include: { label: true } },
+    taskLabels: { include: { label: true }, orderBy: { id: "asc" } },
     drafts: { where: { userId, saved: false } },
     notifications: {
       where: visibleUserInboxWhere(userId),

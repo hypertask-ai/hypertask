@@ -35,7 +35,7 @@ const route = taskWriteRoute({
           agentId: true,
           priority: true,
           estimate: true,
-          taskLabels: { include: { label: true } },
+          taskLabels: { include: { label: true }, orderBy: { id: "asc" } },
           followers: {
             select: {
               id: true,

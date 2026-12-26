@@ -1,8 +1,8 @@
 "use client";
 
 import { useContext, useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
+import { TriangleAlert } from "lucide-react";
 import type { ITask } from "@/models/model";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useRecoilValue } from "@/lib/state";
@@ -91,7 +91,7 @@ const attachmentTiles = (files: Thread["rows"][number]["files"], isMbl: boolean)
 function commentRow({ comment, files, folded, unread, firstUnread }: Thread["rows"][number], unreadCount: number, viewerId: number, isMbl: boolean) {
   const byline = (
     <span className="flex h-[21px] items-center gap-2 text-content text-text-light-gray">
-      {unread && <span className="size-[6px] shrink-0 rounded-full bg-[var(--color-amber-500)]" />}
+      {unread && <span className="-mr-1 size-[6px] shrink-0 rounded-full bg-[var(--color-amber-500)]" />}
       <span className="size-[18px] shrink-0 rounded-full bg-label-span" />
       {comment.agent?.displayName ?? comment.agentDisplayName ?? comment.creator?.displayName}
     </span>
@@ -158,16 +158,16 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
   const [menu] = useState(() => globalThis.document?.querySelector(".app-shell-rail")?.outerHTML);
   const content = task.description_?.content ?? "";
   const description = useMemo(() => sanitizeDescriptionHtml(toEditorHtml(content)), [content]);
-  const searchParams = useSearchParams();
-  const inInbox = !!searchParams?.get("inboxFlow");
+  const query = window.location.search;
+  const inInbox = new URLSearchParams(query).has("inboxFlow");
   const queryClient = useQueryClient();
   const viewerId = useRecoilValue(currentUserAtom)?.id;
   const showsHistory = useRecoilValue(showTaskHistoryAtom);
   const { scrollSetting, commentsStacked } = useGetUserPreferences().data;
   const thread = useMemo(() => {
     const loaded = queryClient.getQueryData([globalConstants.CommentsTQPrefixKey, task.id]);
-    return loaded && viewerId && !showsHistory ? standInThread({ loaded, taskId: task.id, viewerId, foldsComments: commentsStacked, scrollSetting, searchParams }) : undefined;
-  }, [queryClient, task.id, viewerId, showsHistory, commentsStacked, scrollSetting, searchParams]);
+    return loaded && viewerId && !showsHistory ? standInThread({ loaded, taskId: task.id, viewerId, foldsComments: commentsStacked, scrollSetting, searchParams: new URLSearchParams(query) }) : undefined;
+  }, [queryClient, task.id, viewerId, showsHistory, commentsStacked, scrollSetting, query]);
   const startsBelowTop = !!thread && thread.ticketStart !== "top";
   useLayoutEffect(() => {
     if (startsBelowTop && !window.location.hash) startTicketInPlace(true);
@@ -194,8 +194,9 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
       ))}
       <span className="flex h-[18px] w-fit items-center text-meta text-text-light-gray">+ Add field</span>
       {staleLevel !== "none" && (
-        <div className={cn("h-5 w-full shrink-0 truncate text-dense font-medium", staleLevel === "hot" ? "text-[var(--color-task-age-hot)]" : "text-[var(--color-task-age-warn)]")}>
-          {inColumnDays ?? 0}d in column · {lastCommentDays === null ? "no comments yet" : `${lastCommentDays}d since last comment`}
+        <div className={cn("flex h-5 w-full shrink-0 items-center gap-1.5 text-dense font-medium", staleLevel === "hot" ? "text-[var(--color-task-age-hot)]" : "text-[var(--color-task-age-warn)]")}>
+          <TriangleAlert size={12} className="shrink-0" />
+          <span className="truncate">{inColumnDays ?? 0}d in column · {lastCommentDays === null ? "no comments yet" : `${lastCommentDays}d since last comment`}</span>
         </div>
       )}
     </div>
@@ -203,7 +204,7 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
   return (
     <div className={railShown ? "md:pl-[var(--app-shell-rail-w,48px)]" : undefined}>
       {railShown && (menu ? <div inert dangerouslySetInnerHTML={{ __html: menu }} /> : <div className="fixed left-0 top-0 h-[100svh] w-[var(--app-shell-rail-w,48px)] border-r-[1.3px] border-light-black-border-1 bg-containerBackground max-md:hidden" />)}
-      <div data-task-detail-path={`/detail/project-${task.projectId}/${task.uniqueIndex}`} data-instant-ticket-shell className="contents">
+      <div data-task-detail-path={`/detail/project-${task.projectId}/${task.uniqueIndex}`} data-instant-ticket-shell data-ticket-page className="contents">
         <div className="@container flex min-h-screen w-full min-w-0 flex-col items-center bg-taskDetailPage">
           <div className={isMbl
             ? "flex min-h-screen w-full flex-col bg-taskDetal-container"
