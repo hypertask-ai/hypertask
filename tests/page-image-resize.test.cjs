@@ -234,6 +234,16 @@ for (const [name, attributes, width, height] of [
   });
 }
 
+test("HTPR-10738 a picture keeps its margins while the editor takes over, before the editor's own styles arrive", () => {
+  const html = `<p>${picture("a")}</p>`;
+  const frames = (image) => [image.parentElement, image.parentElement.parentElement].map((frame) => [...frame.classList]);
+  const [first, live] = [staticDocument(html).querySelector('img[src$="a.png"]'), livePicture(html)].map(frames);
+  first.forEach((classes, index) => {
+    assert.deepEqual(classes.filter((name) => !live[index].includes(name)), []);
+    assert.deepEqual(live[index].filter((name) => name.startsWith("transition")), []);
+  });
+});
+
 test("HTPR-10738 the first drawing keeps the empty lines the editor puts around pictures", () => {
   const drawn = (content) => lines(staticDocument(`<p>${content}</p>`).querySelector("p"));
   assert.deepEqual(drawn(picture("a")), ["separator", "picture", "separator", "trailingBreak"]);

@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 
-const helperUrl = new URL("../src/lib/errors/plainIncident.mjs", `file://${__filename}`);
+const helperUrl = new URL("../src/lib/errors/plainIncident.ts", `file://${__filename}`);
 
 const PRISMA = "Invalid `prisma.team.findUnique()` invocation: where id undefined";
 
@@ -106,7 +106,7 @@ test("browser errors say browser, not server", async () => {
 });
 
 test("ticket template block must open the description", async () => {
-  const mod = await import("../src/lib/tickets/plainLanguageTicket.mjs");
+  const mod = await import("../src/lib/tickets/plainLanguageTicket.ts");
   const html = mod.renderPlainLanguageTicketDescription({ whatWrongOrWanted: "Checkout failed.", whoItAffects: "testers", recommendedCourseAndWhy: "Fix checkout.", whatValentinMustDecide: "nothing", howToUndo: "revert" });
   assert.equal(mod.hasPlainLanguageTicketBlock(html), true);
   assert.equal(mod.hasPlainLanguageTicketBlock(`<p>intro</p>${html}`), false);

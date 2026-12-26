@@ -19,8 +19,43 @@ test("HTPR-10700: the committed spec is current and rich in typed schemas and qu
   const summary = JSON.parse(stdout);
   assert.ok(summary.propertyBlockCount >= 40, stdout);
   assert.ok(summary.queryParameterCount >= 150, stdout);
-  assert.ok(summary.typedBodyCount >= 30, stdout);
+  assert.ok(summary.typedBodyCount >= 77, stdout);
   assert.ok(summary.typedResponseCount >= 56, stdout);
+  assert.ok(summary.untypedWriteCount <= 32, stdout);
+});
+
+test("HTPR-10858: write bodies publish the fields and required lists handlers enforce", () => {
+  const required = {
+    "post /api/mcp/agents/create": ["display_name"],
+    "post /api/mcp/custom-fields": ["project_id", "name"],
+    "post /api/mcp/decisions": ["question", "options"],
+    "patch /api/mcp/decisions/{id}": ["action"],
+    "post /api/mcp/drafts": ["draft_type", "text"],
+    "post /api/mcp/pages/restore": ["version_id"],
+    "post /api/mcp/projects/{projectId}/labels": ["name"],
+    "post /api/mcp/projects/{projectId}/sections": ["title"],
+    "post /api/mcp/reports/create": ["project_id", "slug", "title", "body_html"],
+    "post /api/mcp/reports/status-update": ["project_id"],
+    "post /api/mcp/tasks/attachments": ["files"],
+    "post /api/mcp/time/log": ["task", "minutes"],
+  };
+  for (const [operation, fields] of Object.entries(required)) {
+    const schema = bodyOf(...operation.split(" "));
+    assert.deepEqual(schema.required, fields, operation);
+    for (const field of fields) assert.ok(Object.keys(schema.properties[field]).length > 0, `${operation} ${field}`);
+  }
+  assert.equal(bodyOf("post", "/api/mcp/drafts").properties.task_id.type, "integer");
+  assert.ok(bodyOf("post", "/api/mcp/pages/restore").properties.page_id);
+  assert.ok(bodyOf("post", "/api/mcp/tasks/attachments").properties.files.items.properties.filename);
+});
+
+test("HTPR-10858: the webhook body offers the agent and board variants", () => {
+  const { required, content } = spec.paths["/api/mcp/webhooks"].post.requestBody;
+  const [agent, board] = content["application/json"].schema.anyOf;
+  assert.equal(required, true);
+  assert.deepEqual(agent.required, ["agent_id"]);
+  assert.equal(agent.properties.url.type, "string");
+  assert.deepEqual(board.required, ["project_id", "url"]);
 });
 
 test("HTPR-10700: bodies carry the real task, comment and route validator fields", () => {
