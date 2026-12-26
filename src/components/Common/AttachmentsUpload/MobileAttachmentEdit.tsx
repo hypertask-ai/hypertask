@@ -262,4 +262,5 @@ export function renderMobileAttachmentEdit(context: Context) {
       </div>
     );
   }
+  return undefined;
 }

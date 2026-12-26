@@ -78,6 +78,7 @@ export async function createTimeEntryOnActiveBoard(
 ): Promise<TimeEntry> {
   return runSerializableTimeWrite(client, async (tx) => {
     const task = await tx.task.findFirst({
+      relationLoadStrategy: "join",
       where: { id: data.taskId, project: projectWhere },
       select: {
         project: {
@@ -136,6 +137,7 @@ async function findMutableTimeEntry(
   | undefined
 > {
   const entry = await tx.timeEntry.findFirst({
+    relationLoadStrategy: "join",
     where: {
       id: request.entryId,
       ...(requireEnded ? { endedAt: { not: null } } : {}),
@@ -191,6 +193,7 @@ export async function updateTimeEntryOnActiveBoard(
     if (result.count === 0) return null;
 
     const updated = await tx.timeEntry.findUnique({
+      relationLoadStrategy: "join",
       where: { id: mutable.entry.id },
       include: { user: { select: { displayName: true } } },
     });
@@ -234,6 +237,7 @@ export async function startTimerInTransaction(
   now = new Date()
 ) {
   const task = await tx.task.findFirst({
+    relationLoadStrategy: "join",
     where: { id: taskId, project: projectWhere },
     select: {
       projectId: true,
@@ -305,6 +309,7 @@ export async function resumeTimerOnActiveBoard(
 ) {
   return runSerializableTimeWrite(client, async (tx) => {
     const task = await tx.task.findFirst({
+      relationLoadStrategy: "join",
       where: { id: taskId, project: projectWhere },
       select: {
         project: { select: { status: true, timeTrackingEnabled: true } },

@@ -8,7 +8,6 @@ import useRenderedViews from '@/hooks/Homepage/Views/useRenderedViews'
 import useViewOrderActions from '@/hooks/Homepage/Views/useViewOrderActions'
 import { activeBuiltinViewsAtom, boardViewsOverflowHiddenAtom } from '@/store'
 import { useFlag } from '@/hooks/useFlag'
-import { HTPR_10399_BOARD_VIEWS_WRAP_TOGGLE_FLAG } from '@/lib/flags/definitions/htpr-10399-board-views-wrap-toggle'
 import { HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG } from '@/lib/flags/definitions/htpr-9936-defer-startup-banners-modals'
 import { MobileViewContext } from '@/lib/contexts/mobileContext'
 import { cn } from '@/utils/undoActions/helperFuncs'
@@ -34,10 +33,9 @@ const SCROLL_STEP_PX = 160
 
 const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRail = false }) => {
   const isMbl = useContext(MobileViewContext)
-  const wrapToggleEnabled = useFlag(HTPR_10399_BOARD_VIEWS_WRAP_TOGGLE_FLAG)
   const deferClosedModals = useFlag(HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG)
   const overflowHidden = useRecoilValue(boardViewsOverflowHiddenAtom)
-  const wrapsRail = appShellRail && wrapToggleEnabled && !overflowHidden
+  const wrapsRail = appShellRail && !overflowHidden
   const activeBuiltinViews = useRecoilValue(activeBuiltinViewsAtom)
   const { saveMyViewOrder } = useViewOrderActions(project.id)
   const { showManageViewsModal, toggleManageViewsModal, showViewsModal, toggleViewsModal } = useKanbanModalStatesContext()
@@ -120,7 +118,7 @@ const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRai
               ref={scrollerRef}
               id="view-tabs-bar"
               className={appShellRail
-                ? wrapToggleEnabled && !overflowHidden
+                ? (!overflowHidden)
                   ? 'flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-2'
                   : 'flex min-h-[36px] min-w-0 flex-1 flex-nowrap items-center overflow-x-auto scrollbar-none gap-x-6 gap-y-2'
                 : 'flex items-center gap-1 overflow-x-auto scrollbar-none'}

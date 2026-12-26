@@ -1,3 +1,5 @@
+import type { UserId } from "@/lib/ids";
+
 type CommentAuthor = {
   creatorId?: number | string | null;
   creator?: { id?: number | string | null } | null;
@@ -11,7 +13,7 @@ const asUserId = (value: number | string | null | undefined): number | null => {
 
 export function isCommentCreatedByUser(
   comment: CommentAuthor | null | undefined,
-  userId: number | string | null | undefined,
+  userId: UserId | number | string | null | undefined,
 ): boolean {
   const id = asUserId(userId);
   if (comment == null || id == null) return false;

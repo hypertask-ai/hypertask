@@ -26,7 +26,7 @@ const palettes = {
   ],
 };
 
-const loadSearch = (synonymsEnabled) => {
+const loadSearch = (stubs = {}) => {
   let filtered;
   const useHtc = loadModule('src/hooks/MultiPages/HTC/useHTC.tsx', {
     react: {
@@ -34,10 +34,10 @@ const loadSearch = (synonymsEnabled) => {
       useEffect: () => {},
       useState: (initial) => [initial, (value) => { filtered = value; }],
     },
-    '@/hooks/useFlag': { useFlag: () => synonymsEnabled },
     '@/lib/state': { useRecoilState: () => [{}] },
     '@/store': {},
     '@/utils/getCurrentUser': { getCurrentUserFromCookies: () => ({ id: 6 }) },
+    ...stubs,
   });
   return (context, query) => {
     useHtc.default(palettes[context]).onKeyChange({ target: { value: query } });
@@ -45,8 +45,8 @@ const loadSearch = (synonymsEnabled) => {
   };
 };
 
-const withSynonyms = loadSearch(true);
-const withoutSynonyms = loadSearch(false);
+const withSynonyms = loadSearch();
+const withoutSynonyms = loadSearch({ '@/lib/htc/commandSynonyms': { commandSynonymText: () => '' } });
 const topKey = (search, context, query) => search(context, query)[0]?.key;
 const topCommandKey = (search, context, query) =>
   search(context, query).filter((command) => command.key !== 'searchTasksHandover')[0]?.key;
@@ -80,13 +80,7 @@ test('twenty plain-language goals find the right command', () => {
   }
 });
 
-test('with the flag off the same goals find nothing or the wrong command', () => {
-  for (const [query, key, context] of GOALS) {
-    assert.notEqual(topKey(withoutSynonyms, context, query), key, `goal "${query}" must not resolve with the flag off`);
-  }
-});
-
-test('existing name and keyword matches keep their result with the flag on', () => {
+test('existing name and keyword matches keep their result beside the synonym list', () => {
   for (const query of ['invite', 'due date', 'archive', 'copy', 'settings', 'move task']) {
     for (const context of Object.keys(palettes)) {
       const before = topCommandKey(withoutSynonyms, context, query);
@@ -96,11 +90,11 @@ test('existing name and keyword matches keep their result with the flag on', () 
   }
 });
 
-test('single-word keyword searches keep their results with the flag on', () => {
+test('single-word keyword searches keep their results beside the synonym list', () => {
   for (const query of ['off', 'my']) {
     const before = topCommandKey(withoutSynonyms, 'board', query);
-    assert.ok(before, `query "${query}" must match a command without the flag`);
-    assert.equal(topCommandKey(withSynonyms, 'board', query), before, `query "${query}" must keep its result with the flag on`);
+    assert.ok(before, `query "${query}" must match a command without synonyms`);
+    assert.equal(topCommandKey(withSynonyms, 'board', query), before, `query "${query}" must keep its result with synonyms`);
   }
 });
 

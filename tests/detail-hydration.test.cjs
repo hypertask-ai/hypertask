@@ -33,6 +33,7 @@ const mocks = {
   "./DescriptionContainer/DescriptionSubTasks/DescriptionPages": { default: noop },
   "./DescriptionContainer/DescriptionSubTasks/TaskPagesContext": { TaskPagesProvider: childrenOnly },
   "@/components/Common/AttachmentsView": { default: noop },
+  "./useFirstPaintThread": { useFirstPaintThread: () => ({ threadRows: [] }) },
   "@/lib/contexts/CommentsContext": { CommentsProvider: childrenOnly },
   "./CommentContainer/CommentsContainer": { default: noop },
   "./UploadingComment/UploadingCommentContainer": { default: noop },
@@ -152,13 +153,18 @@ test("phone server HTML puts ready task info above the description, both in flow
   }
 });
 
-test("desktop server description row keeps the in-flow style it has after hydration", async (t) => {
+test("desktop description row keeps its bottom margin inside, from the server through hydration", async (t) => {
   const fixture = setup(t, false, true);
-  const serverHtml = renderToString(fixture.render());
-  fixture.container.innerHTML = serverHtml;
-  const [row] = fixture.container.querySelectorAll("[data-index]");
-  assert.equal(row.style.position, "relative");
-  assert.equal(row.style.display, "", "desktop keeps its existing block display so its margins do not change");
+  fixture.container.innerHTML = renderToString(fixture.render());
+  const description = () => fixture.container.querySelector("[data-index]").style;
+  assert.deepEqual([description().position, description().display], ["relative", "flow-root"]);
+  fixture.populateRows();
+  fixture.installBrowser();
+  await React.act(async () => {
+    fixture.setRoot(hydrateRoot(fixture.container, fixture.render()));
+  });
+  assert.deepEqual([description().position, description().display], ["relative", "flow-root"],
+    "the measured row height must count the margin, or the first comment moves up by it");
 });
 
 for (const mobile of [false, true]) {
