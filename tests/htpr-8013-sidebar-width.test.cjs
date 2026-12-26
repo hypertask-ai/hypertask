@@ -77,8 +77,6 @@ async function fixture(t, mobileSidebar = false, pendingPanel = false) {
     "@/lib/contexts/Multipages/AI_Agent/chatContext": { useOptionalAiChatContext: () => ({ isSidebarMode: true, showAiChatInterface: true, togglePopover: noop }) },
     "@/components/ProviderGlobal/useGlobalUIState": { useGlobalUIState: () => ({}) },
     "@/components/Common/Tooltip": { default: noop },
-    "@/components/Modals/Sheets/mobileOverlayAppSheetStyles": {},
-    "@/components/Modals/Sheets/AppSheet": { AppSheet: noop },
     "./AI_Chat_Sidebar": { AI_Chat_Sidebar: noop },
     "@/utils/undoActions/helperFuncs": { cn: (...parts) => parts.filter(Boolean).join(" ") },
   })("src/components/AI_CHAT/AI_Chat_Layout.tsx").default : null;

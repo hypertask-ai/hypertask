@@ -315,7 +315,6 @@ function preferencesApi(stored = null) {
     "@/lib/dictationProvider": {},
     "@/lib/configs/allTasks.config": load("src/lib/configs/allTasks.config.ts"),
     "@/lib/configs/boardSortMode.config": config,
-    "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" },
     "@/lib/flags/definitions/htpr-9686-hide-left-sidebar": { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG: "htpr-9686-hide-left-sidebar" },
     "@/lib/aiChat/autoOpenPreferences": { AI_CHAT_AUTO_OPEN_KEYS: ["aiChatOpenNewTickets", "aiChatOpenTickets", "aiChatOpenBoards"] },
     "@/models/Calendar/model": {},

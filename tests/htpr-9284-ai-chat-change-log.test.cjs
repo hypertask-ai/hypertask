@@ -2,16 +2,13 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { NextRequest } = require("next/server");
 const { loadModule } = require("./helpers/loadModule.cjs");
-const { stubFlags } = require("./helpers/flags.cjs");
 
-const FLAG = "htpr-9284-ai-chat-change-log";
 const OWNER = 10;
 const MEMBER = 20;
 const TEAM = "team-1";
 
 function world(options = {}) {
   const state = {
-    flag: options.flag ?? true,
     userId: options.userId ?? OWNER,
     teamOwner: options.teamOwner ?? OWNER,
     teamExists: options.teamExists ?? true,
@@ -44,7 +41,6 @@ function world(options = {}) {
   const route = loadModule("src/app/api/teams/ai-chat-change-log/route.ts", {
     "@/lib/prisma": { default: prisma },
     "@/lib/auth/serverUser": { getServerCookieUser: async () => (state.userId === null ? null : { id: state.userId }) },
-    "@/lib/flags": stubFlags({ [FLAG]: () => state.flag }),
     "@prisma/client": { LogType: { Team: "Team" }, Status: { Normal: "Normal" } },
   });
   return { state, GET: route.GET };
@@ -55,15 +51,6 @@ function request(teamId = TEAM) {
   if (teamId !== undefined) url.searchParams.set("teamId", teamId);
   return new NextRequest(url);
 }
-
-test("flag off returns 404 Not available and reads no log rows", async () => {
-  const { state, GET } = world({ flag: false });
-  const response = await GET(request());
-  assert.equal(response.status, 404);
-  assert.deepEqual(await response.json(), { error: "Not available" });
-  assert.equal(state.logCalls.length, 0);
-  assert.equal(state.userCalls.length, 0);
-});
 
 test("a non-owner team member gets 403 and cannot read the log", async () => {
   const { state, GET } = world({ userId: MEMBER, teamOwner: OWNER });

@@ -103,7 +103,6 @@ test("ai chat change log joins the team lookup", async () => {
   let teamArgs;
   const route = loadModule("src/app/api/teams/ai-chat-change-log/route.ts", {
     "@/lib/auth/serverUser": { getServerCookieUser: async () => ({ id: 7 }) },
-    "@/lib/flags": stubFlags({ "htpr-9284-ai-chat-change-log": true }),
     "@/lib/prisma": {
       default: {
         team: {

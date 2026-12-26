@@ -80,8 +80,8 @@ test("chat and every editor saved-model surface await reset before reading and s
           assert.equal(value, preferences); assert.equal(requested, surface); assert.equal(team, "team");
           return { global: value[surface], teamScoped: value.teams.team[surface] };
         } },
-        "@/lib/systemModelLadder": { isAiFeatureEnabled: () => true, resolveUserFacingModelOption: (_surface, _settings, id) => { assert.equal(id, "team-choice"); events.push("select"); throw selected; } },
-        "@/lib/aiModelOptions": { preferredAiModelOption: model, defaultAiModelOption: model, getDefaultAiModelOptionForPlan: () => model },
+        "@/lib/systemModelLadder": { isAiFeatureEnabled: () => true, getAiFeatureModelOverride: () => null, resolveUserFacingModelOption: (_surface, _settings, id) => { assert.equal(id, "team-choice"); events.push("select"); throw selected; } },
+        "@/lib/aiModelOptions": { preferredAiModelOption: model, defaultAiModelOption: model, getDefaultAiModelOptionForPlan: () => model, getAiModelOptionById: () => undefined },
         "@/app/api/ai/_lib/planGate": { storePlanIdForProject: async () => "Pro", haiku55ModelEnabled: async () => false },
         "@/app/api/ai/_lib/chatTeamContext": {
           resolveChatTeamContext: async () => ({ teamId: "team", projectId: 1, aiProviderSettings: {} }),

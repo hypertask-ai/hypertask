@@ -46,7 +46,7 @@
 - `ai-settings` With `htpr-7622-ai-settings` on, personal AI chat beside an open Settings page can propose one change on that page. Apply and Undo go through the app card.
 - `ai-team-settings` With `htpr-7769-ai-team-settings` also on, chat on Members or Board members can propose board label create or rename, a board role, or removing a team member, only on the team that owns the open board.
 - `ai-team-settings-chat` With `htpr-9282-team-settings-chat` on (Owner + QA), the settings side chat can propose one reversible switch for column visibility, the email notification switch, an AI provider, an existing own key, an own skill, a webhook, or a management key. Owner-only switches stay owner-only. Off keeps those pages manual.
-- `ai-chat-change-log` With `htpr-9284-ai-chat-change-log` on (Owner + QA), Team settings > AI features shows the team owner a read-only list of AI chat team setting changes (who, what, from -> to, when) from `src/app/api/teams/ai-chat-change-log/route.ts`, rendered by `src/components/Modals/Settings/AiChatChangeLogCard.tsx` inside `src/components/Modals/Settings/AiFeaturesSection.tsx`. Non-owners get 403 on the log endpoint; Off hides the card.
+- `ai-chat-change-log` Team settings > AI features shows the team owner a read-only list of AI chat team setting changes (who, what, from -> to, when) from `src/app/api/teams/ai-chat-change-log/route.ts`, rendered by `src/components/Modals/Settings/AiChatChangeLogCard.tsx` inside `src/components/Modals/Settings/AiFeaturesSection.tsx`. Non-owners get 403 on the log endpoint.
 - `ai-chat-open-switches` The three per-person auto-open switches are stored and validated by `POST /api/users/preferences` (flag `htpr-7650-ai-chat-open-switches` retired).
 - `prompt-caching` Prompt caching is permanent: Claude gateway chat uses automatic caching and OpenAI gateway chat uses a session cache key. Stable rules stay before live context (flag `htpr-7689-prompt-caching` retired; always on).
 - `deepseek-flash-fast` The picker lists DeepSeek V4.1 Flash Fast. Saved and requested choices of it are kept.
@@ -62,10 +62,10 @@
 - `ai-chat-one-composer` Full-screen, sidebar and floating chat share one text box. The plus menu and microphone sit inside it with Send. The board picker and model picker sit below (flag retired; always on).
 - `evlog-chat-log` With `htpr-8863-evlog-chat-log` on, each AI chat request writes one structured log line: model, outcome, duration, and on a failure the reason and the next step. The reply does not wait on that line.
 - `ai-chat-header-menus` With `htpr-8956-ai-chat-header-menus` on, the header title and chevron are one Chat history button. History is searchable and grouped. The overflow menu lists Pin chat open and Keep chat closed on their own lines.
-- `phone-chat-drawer` With `htpr-9302-phone-chat-drawer` on, a phone chat header button opens past chats in a side drawer instead of a dropdown. Tapping a chat switches and closes it. Desktop stays unchanged.
+- `phone-chat-drawer` A phone chat header button opens past chats in a side drawer instead of a dropdown. Tapping a chat switches and closes it. Desktop stays unchanged.
 - `sidebar-sections` The full-screen rail sections Pinned, Today, Previous 7 days and Older collapse from their headers, and a pinned chat keeps a pin mark.
 - `thinking-effort` With `htpr-9004-thinking-effort` on, the model selector adds a Thinking switch and an effort of Low, Medium or High. Thinking starts off.
-- `calm-model-picker` With `htpr-8957-calm-model-picker` on (Owner + QA), the model menu is one flat list: Auto on top, then every model with its provider and price on the right, then effort. Off keeps the nested menu.
+- `calm-model-picker` The model menu is one flat list: Auto on top, then every model with its provider and price on the right, then effort.
 - `chip-starters` Starter questions in a new chat sit at the bottom left, just above the message box, only as wide as their text, in the regular chat font with 4px corners.
 - `sidebar-onboarding` With `htpr-10417-sidebar-onboarding` on (Owner + QA), a new owner's first board opens the AI chat on desktop with a three-choice guide (`src/components/AI_CHAT/OnboardingSidebarGuide.tsx`) instead of the Connect your agent popup (`src/components/PageComponents/Kanban/KanbanHomepageComponents/Homepage.tsx`). Opening `/project?id={id}&welcome_ai=1` (the post-signup welcome landing parameter) opens the AI chat sidebar with `OnboardingSidebarGuide` on both desktop and phone so the three choices and dismissal can be verified on any board.
 - `copy-agent-prompt` Inside the `htpr-10417-sidebar-onboarding` guide, the connect step leads with a one-click Copy prompt and collapses to a connected state with Start first task (`src/components/AI_CHAT/OnboardingSidebarGuide.tsx`, `src/lib/onboarding/agentPromptCopy.ts`).
@@ -297,7 +297,7 @@ With `htpr-8956-ai-chat-header-menus` on, open the docked chat. The title and ch
 
 ### Phone chat drawer
 
-With `htpr-9302-phone-chat-drawer` on, open AI chat on a phone from `src/components/AI_CHAT/ChatHeader.tsx` or `/chat` in `src/app/chat/Chat.tsx`. The history button opens a side drawer listing past chats by title, reusing the desktop list. Tapping a chat switches to it and closes the drawer. The backdrop closes it. Desktop stays unchanged, and Off keeps the old dropdown on the docked header and no rail on phone `/chat`.
+Open AI chat on a phone from `src/components/AI_CHAT/ChatHeader.tsx` or `/chat` in `src/app/chat/Chat.tsx`. The history button opens a side drawer listing past chats by title, reusing the desktop list. Tapping a chat switches to it and closes the drawer. The backdrop closes it. Desktop stays unchanged.
 
 ### Collapsible rail sections
 
@@ -313,7 +313,7 @@ With `htpr-9004-thinking-effort` on, open the model selector in `src/components/
 
 ### Calm model picker
 
-With `htpr-8957-calm-model-picker` on, open the model menu from the composer on
+Open the model menu from the composer on
 `/chat`, the docked sidebar or the floating window. `src/components/AI_CHAT/AI_Tiptap_Container.tsx` passes
 `calm` into the selector in `src/components/Global/ModelSelectorDropdown.tsx` and
 `src/components/Global/modelSelectorHelpers.ts`. The Thinking and effort controls come from
@@ -321,8 +321,7 @@ With `htpr-8957-calm-model-picker` on, open the model menu from the composer on
 model with its provider name and price tier on the right, then the effort row. Provider headers, model
 descriptions and the reset row are gone. A locked row still says why it is locked. With Auto selected
 there is no effort row, because Auto has no fixed model effort. The phone quick picker keeps its
-existing list. Off restores the nested menu, headers and reset row. Saved model choices and routing are
-unchanged.
+existing list. Saved model choices and routing are unchanged.
 
 ### Starter questions
 

@@ -1,6 +1,4 @@
-import { useFlag } from "@/hooks/useFlag";
 import AiChatTicketRows from "./AiChatTicketRows";
-import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
 import AttachmentView from "@/components/Common/AttachmentsView";
 import { IMessageItemProps } from "@/models/AICHATMODELS";
 import { IChatMessage, TCarousalItems } from "@/models/model";
@@ -44,7 +42,6 @@ export const MessageItem: FC<IMessageItemProps> = ({
   retryStream,
   editMessage,
 }) => {
-  const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
   const isMbl = useContext(MobileViewContext);
   const [carouselItems, setCarouselItems] = useState<TCarousalItems>(undefined);
   const attachments = message.attachments;
@@ -76,7 +73,7 @@ export const MessageItem: FC<IMessageItemProps> = ({
           </div>
         )}
         <div
-          className={phoneChatFullscreen && isMbl && message.role === "human"
+          className={(isMbl) && message.role === "human"
             ? `flex flex-col min-w-0 w-fit max-w-xs py-2 px-3 rounded-[4px] gap-2 bg-ai-tiptap text-white-black`
             : `flex flex-col min-w-0 max-w-full py-1 px-2 rounded-[4px] gap-2 w-full ${
             message.role === "human"

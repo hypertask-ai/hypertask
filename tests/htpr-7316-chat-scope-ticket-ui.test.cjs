@@ -52,11 +52,16 @@ function ui({ pathname = "/detail/project-15/42", taskId = 42, scope = null, mob
     "@tanstack/react-query": { useQueryClient: () => ({}) },
     "./aiChatShared": { aiOptionsWithoutOpenRouter: [] },
   });
-  const { AI_Tiptap_Container } = source("src/components/AI_CHAT/AI_Tiptap_Container.tsx");
+  const { AI_Tiptap_Container, ChatScopeControl } = source("src/components/AI_CHAT/AI_Tiptap_Container.tsx");
   const { useAiChatState } = source("src/hooks/MultiPages/AIChat/useAiChatState.ts");
   function Probe() {
     state = useAiChatState();
-    return React.createElement(AI_Tiptap_Container);
+    return React.createElement(
+      React.Fragment,
+      null,
+      mobile && React.createElement(ChatScopeControl, { mobile: true, compact: true, ticketScopeEnabled: true, onRestoreFocus: noop }),
+      React.createElement(AI_Tiptap_Container),
+    );
   }
   const view = mount();
   const render = () => view.render(React.createElement(Probe));
