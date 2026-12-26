@@ -72,6 +72,11 @@ titles stay in separate columns. Scroll to the final task and confirm it
 clears the floating Back button. Controls sit together below the heading;
 desktop placement stays unchanged. Check all four themes at 390x844.
 
+Phone touch and shape (HTPR-10711): the floating Back button
+(`src/components/Buttons/BackButton.tsx`) is at least 44px tall. The Switch
+account initials avatar (`src/components/Common/UserAvatar.tsx`) stays round and
+carries `data-testid="user-avatar"`, which the `mobile-design` audit accepts.
+
 ### What proof to collect
 
 Screenshot `/my-tasks` signed in, desktop and phone width, with both

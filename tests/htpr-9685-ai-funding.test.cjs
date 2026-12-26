@@ -1132,7 +1132,7 @@ test("generation failure reports exclude credential-derived model metadata and p
       message: "AI model generation failed",
       source: "server",
       fingerprintKey: "ai-generation:overloaded",
-      extra: { route: "modelProvider", stage: "inference", errorClass: "overloaded" },
+      extra: { route: "modelProvider", stage: "inference", errorClass: "overloaded", statusCode: 529, providerErrorType: "unknown" },
     });
   } finally {
     h.restore();

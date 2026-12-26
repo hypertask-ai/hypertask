@@ -2,6 +2,7 @@ import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 
 import { loadAgentTokenRoom } from "@/lib/agents/roomAccess";
 import {
@@ -12,6 +13,13 @@ import {
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const optionalText = z.string().optional().catch(undefined);
+const roomReplyBodySchema = z.object({
+  text: optionalText,
+  replyToMessageId: optionalText,
+  ticketNumber: optionalText,
+});
 
 async function roomAgent(
   request: NextRequest,
@@ -85,18 +93,19 @@ export async function POST(
   const roleRefusal = await requireAgentWriteRole(auth.ctx);
   if (roleRefusal) return roleRefusal;
   try {
-    const body = await request.json().catch(() => null);
+    const rawBody: unknown = await request.json().catch(() => {
+      console.warn("[mcp agent-room] reply body is not valid JSON");
+      return null;
+    });
+    const parsed = roomReplyBodySchema.safeParse(rawBody);
+    const body = parsed.success ? parsed.data : null;
     const result = await createAgentRoomReply({
       roomId,
       agentId: auth.agentId,
       principal: auth.principal,
-      text: typeof body?.text === "string" ? body.text : "",
-      replyToMessageId:
-        typeof body?.replyToMessageId === "string"
-          ? body.replyToMessageId
-          : "",
-      ticketNumber:
-        typeof body?.ticketNumber === "string" ? body.ticketNumber : null,
+      text: body?.text ?? "",
+      replyToMessageId: body?.replyToMessageId ?? "",
+      ticketNumber: body?.ticketNumber ?? null,
     });
     return NextResponse.json({ success: true, ...result });
   } catch (error) {

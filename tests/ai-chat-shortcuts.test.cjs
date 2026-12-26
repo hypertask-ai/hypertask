@@ -22,7 +22,7 @@ function loadHook(mocks) {
   })).useChatShortcuts;
 }
 
-function fixture(surface, { enabled = true, width = 1440, active = true, swapSurface = null } = {}) {
+function fixture(surface, { enabled = true, width = 1440, active = true, swapSurface = null, apple = false } = {}) {
   const dom = new JSDOM(`<input id="board"><section data-ai-chat-surface="${surface}" tabindex="-1">
     <button id="header">Chat</button><div data-ai-chat-scope><button id="scope">Scope</button></div>
     <div data-ai-chat-model><button id="model">Model</button></div><div data-ai-chat-composer>
@@ -80,7 +80,7 @@ function fixture(surface, { enabled = true, width = 1440, active = true, swapSur
     "@/store": {},
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => context },
     "@/hooks/useFlag": { useFlag: (key) => { if (key === "htpr-8334-multi-chat-windows") return false; assert.equal(key, flag.default.key); return enabled; } },
-    "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
+    "@/lib/contexts/deviceContext": { useDeviceContext: () => apple },
     "@/lib/errors/userError": { notifyError: (_error, options) => actions.push(options?.fallback ?? "") },
     "@/lib/flags/definitions/htpr-7766-chat-shortcuts": flag,
     "@/lib/aiChat/chatShortcuts": registry,
@@ -135,11 +135,13 @@ for (const surface of ["fullscreen", "sidebar", "floating"]) {
       for (const [key, modifiers, expected] of [
         ["b", { ctrlKey: true, shiftKey: true }, "scope"], ["m", { ctrlKey: true, shiftKey: true }, "model"],
         ["u", { ctrlKey: true }, "attach"], ["d", { ctrlKey: true, shiftKey: true }, "mic"],
-        ["2", { altKey: true }, "mention"], ["Enter", {}, "send"], ["Enter", { ctrlKey: true }, "send"],
+        ["Enter", {}, "send"], ["Enter", { ctrlKey: true }, "send"],
       ]) {
         assert.equal(f.press(key, modifiers).defaultPrevented, true);
         assert.equal(f.actions.at(-1), expected);
       }
+      assert.equal(f.press("2", { altKey: true, code: "Digit2" }).defaultPrevented, false);
+      assert.ok(!f.actions.includes("mention"));
       const expandEvent = f.press("e", { ctrlKey: true, shiftKey: true });
       assert.equal(expandEvent.defaultPrevented, true);
       if (surface === "fullscreen") {
@@ -289,7 +291,7 @@ test("session navigation respects order and boundaries without wrapping", () => 
 });
 
 test("Option shortcuts use physical codes on Apple layouts", () => {
-  const f = fixture("floating");
+  const f = fixture("floating", { apple: true });
   try {
     f.press("™", { altKey: true, code: "Digit2" });
     assert.equal(f.actions.at(-1), "mention");
