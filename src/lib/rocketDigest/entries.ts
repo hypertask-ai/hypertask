@@ -15,14 +15,12 @@ export type DigestEntry = {
   ticketIds: number[];
 };
 
-export const FIXES_ENTRY_TITLE = "Fixes & polish";
-export const DIGEST_VERSION = 4;
+export const DIGEST_VERSION = 5;
 export const MAX_TOPIC_ENTRIES = 12;
 export const MAX_CATCHUP_TOPIC_ENTRIES = 40;
 
 const MAX_TITLE_LENGTH = 80;
 const MAX_SUMMARY_LENGTH = 170;
-const MAX_LISTED_TITLES = 4;
 const MIN_SUMMARY_WORDS = 4;
 
 const HTML_BREAKS = /<(?:br|\/p|\/li|\/h[1-6]|\/div)\s*\/?>/gi;
@@ -230,19 +228,12 @@ export function entrySummary(description: string): string {
   return sentence ? clipAtWord(asSentenceCase(sentence), MAX_SUMMARY_LENGTH) : "";
 }
 
-function fixesContent(tickets: readonly ShippedTicket[]): string {
-  return tickets
-    .slice(-MAX_LISTED_TITLES)
-    .map((ticket) => entryTitle(ticket.title))
-    .join("; ");
-}
-
-function toEntry(title: string, content: string, tickets: ShippedTicket[]): DigestEntry {
+function toEntry(ticket: ShippedTicket, content: string): DigestEntry {
   return {
-    title,
+    title: entryTitle(ticket.title),
     content,
-    releasedAt: new Date(Math.max(...tickets.map((ticket) => ticket.releasedAt.getTime()))),
-    ticketIds: tickets.map((ticket) => ticket.uniqueIndex),
+    releasedAt: ticket.releasedAt,
+    ticketIds: [ticket.uniqueIndex],
   };
 }
 
@@ -250,25 +241,12 @@ export function buildDigestEntries(
   tickets: readonly ShippedTicket[],
   { maxTopics = MAX_TOPIC_ENTRIES }: { maxTopics?: number } = {},
 ): DigestEntry[] {
-  const sorted = [...tickets].sort(
-    (left, right) => left.releasedAt.getTime() - right.releasedAt.getTime(),
-  );
-  const entries: DigestEntry[] = [];
-
-  const candidates = sorted
-    .filter((ticket) => ticket.kind !== "fix")
+  const candidates = tickets
+    .filter((ticket) => ticket.kind === "feature")
     .map((ticket) => ({ ticket, summary: entrySummary(ticket.description) }))
-    .filter((candidate) => Boolean(candidate.summary));
+    .filter((candidate) => Boolean(candidate.summary))
+    .sort((left, right) => left.ticket.releasedAt.getTime() - right.ticket.releasedAt.getTime());
   const topics = maxTopics > 0 ? candidates.slice(-maxTopics) : [];
 
-  for (const { ticket, summary } of topics) {
-    entries.push(toEntry(entryTitle(ticket.title), summary, [ticket]));
-  }
-
-  const fixes = sorted.filter((ticket) => ticket.kind === "fix");
-  if (fixes.length) {
-    entries.push(toEntry(FIXES_ENTRY_TITLE, fixesContent(fixes), [...fixes]));
-  }
-
-  return entries.sort((left, right) => left.releasedAt.getTime() - right.releasedAt.getTime());
+  return topics.map(({ ticket, summary }) => toEntry(ticket, summary));
 }

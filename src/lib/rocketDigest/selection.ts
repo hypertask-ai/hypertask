@@ -1,4 +1,4 @@
-import type { ShippedTicket, TicketKind } from "./entries";
+import type { ShippedTicket } from "./entries";
 
 export const DIGEST_PROJECT_ID = 15;
 export const RELEASE_SECTION_TITLES = ["Flag: Everyone", "No Flag"];
@@ -12,22 +12,68 @@ const INTERNAL_LABELS = new Set([
   "agent",
   "agents",
   "agent-fleet",
+  "agent features",
+  "agent-first 🤖",
   "agent feedback",
   "agent-feedback",
+  "ai code enablement",
+  "ai cost",
   "ai-feedback",
+  "anthropic-standards",
+  "api",
   "auto-error",
   "build",
   "ci",
+  "cli",
+  "cli-mcp-ai",
+  "e2b",
+  "error log",
+  "error messages",
+  "ht agy shell",
+  "ht verification",
+  "implicit state machines",
   "infra",
+  "mcp",
   "prod-error",
   "qa ✅",
+  "qa-fixture",
+  "qa-runner",
+  "refactor",
   "tooling",
+  "verify-fleet",
+  "wasted runs",
 ]);
 const INTERNAL_LABEL_PREFIXES = ["cursor ", "runner ", "runner-"];
-const INTERNAL_TITLE = /^\s*agent feedback\b/i;
+const FEATURE_LABEL = /^feature\b/i;
+const BUG_LABEL = /^bug\b/i;
+const FEATURE_TITLE = /^(?:[A-Z][A-Z0-9]*-\d+\s+)?\[FEATURE\]/i;
+const NON_FEATURE_TITLE =
+  /^(?:[A-Z][A-Z0-9]*-\d+\s+)?(?:\[[^\]]*\]\s*)*\[(?:BUGFIX|BUG|FIX|IMPROVE|REFACTOR|INFRA|SPEED|SECURITY|CI|QA|DOCS|CHORE|TEST)\]/i;
+const INTERNAL_TITLES = [
+  /^agent feedback\b/i,
+  /\bOpenAPI\b/i,
+  /\bESLint\b/i,
+  /\bTLA\+/i,
+  /\bbranded core domain\b/i,
+  /\bsilent error catch(?:es)?\b/i,
+  /\bverification skills?\b/i,
+  /\bfeature map\b/i,
+  /\bPostHog\b/i,
+  /\bTurbopuffer\b/i,
+  /\bauto-updater\b/i,
+  /\bdirect Google API credits?\b/i,
+  /\bdirect Anthropic\b/i,
+  /\bsmoke tests?\b/i,
+  /\bwatchdog\b/i,
+  /\bbenchmarks?\b/i,
+  /\bMCP server\b/i,
+  /\bREST and MCP\b/i,
+  /\bRust CLI\b/i,
+  /\bcode mode sandbox\b/i,
+];
 
 function isInternalTitle(title: string): boolean {
-  return INTERNAL_TITLE.test(title);
+  return INTERNAL_TITLES.some((pattern) => pattern.test(title));
 }
 
 export type ReleaseEventRow = {
@@ -50,10 +96,17 @@ export function isInternalLabel(value: string): boolean {
   );
 }
 
-export function ticketKind(labelValues: readonly string[]): TicketKind {
-  if (labelValues.some((value) => /^bug\b/i.test(value.trim()))) return "fix";
-  if (labelValues.some((value) => /^feature\b/i.test(value.trim()))) return "feature";
-  return "improvement";
+export function isEndUserFeature(title: string, labelValues: readonly string[]): boolean {
+  const trimmed = title.trim();
+  const optedIn =
+    FEATURE_TITLE.test(trimmed) || labelValues.some((value) => FEATURE_LABEL.test(value.trim()));
+  return (
+    optedIn &&
+    !NON_FEATURE_TITLE.test(trimmed) &&
+    !labelValues.some((value) => BUG_LABEL.test(value.trim())) &&
+    !labelValues.some(isInternalLabel) &&
+    !isInternalTitle(trimmed)
+  );
 }
 
 export function toShippedTickets(rows: readonly ReleaseEventRow[]): ShippedTicket[] {
@@ -66,15 +119,14 @@ export function toShippedTickets(rows: readonly ReleaseEventRow[]): ShippedTicke
     const labelValues = task.taskLabels
       .map((entry) => entry.label?.value ?? "")
       .filter((value): value is string => Boolean(value));
-    if (labelValues.some(isInternalLabel)) continue;
-    if (isInternalTitle(task.title)) continue;
+    if (!isEndUserFeature(task.title, labelValues)) continue;
     if (released.has(task.uniqueIndex)) continue;
     released.set(task.uniqueIndex, {
       uniqueIndex: task.uniqueIndex,
       title: task.title,
       description: task.description,
       releasedAt: new Date(row.timestamp),
-      kind: ticketKind(labelValues),
+      kind: "feature",
     });
   }
 

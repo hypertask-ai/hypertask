@@ -28,7 +28,7 @@ function task(overrides: Partial<FakeTask> & { uniqueIndex: number }): FakeTask 
     deletedAt: null,
     archivedAt: null,
     description_: null,
-    taskLabels: [{ label: { value: "IMPROVEMENT ⚒️" } }],
+    taskLabels: [{ label: { value: "FEATURE 💎" } }],
     ...overrides,
   };
 }
@@ -66,7 +66,7 @@ function staleRow(id: number, ticketIds: number[], release: string): FakeAnnounc
     body: {
       title: "Older wording",
       content: "Flag: https://app.hypertask.ai/admin/flags/older",
-      digest: { version: 2, until: day(release).toISOString(), ticketIds },
+      digest: { version: 4, until: day(release).toISOString(), ticketIds },
     },
   };
 }
@@ -167,8 +167,35 @@ async function main() {
         created.map((row) => (row.body as { digest: { ticketIds: number[] } }).digest.ticketIds[0]),
         [8948, 8949],
       );
+      assert.deepEqual(
+        created.map((row) => (row.body as { digest: { version: number } }).digest.version),
+        [5, 5],
+      );
       assert.deepEqual(calls, ["create", "create", "delete"]);
       assert.equal(announcements.length, 2);
+    });
+
+    await test("outdated entries are cleared when no feature shipped, manual posts stay", async () => {
+      restoreAll();
+      const manual: FakeAnnouncement = {
+        id: 2,
+        createdAt: day("2026-11-03"),
+        body: { title: "Welcome", content: "Written by hand" },
+      };
+      const announcements: FakeAnnouncement[] = [staleRow(1, [8948], "2026-11-02"), manual];
+      const refactor = task({
+        uniqueIndex: 8948,
+        title: "[REFACTOR] Split the board module",
+        taskLabels: [],
+      });
+      const { calls } = install([event(day("2026-11-02"), refactor)], announcements);
+
+      const run = await runRocketDigest({ dryRun: false, now: day("2026-11-11") });
+
+      assert.equal(run.posted, 0);
+      assert.equal(run.cleared, 1);
+      assert.deepEqual(calls, ["delete"]);
+      assert.deepEqual(announcements, [manual]);
     });
 
     await test("a failed post keeps the outdated entries on the panel", async () => {
