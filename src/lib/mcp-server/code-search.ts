@@ -20,6 +20,7 @@ type SchemaNode = {
 }
 
 type FieldSummary = {
+  description?: string
   required?: string[]
   requiredOneOf?: string[]
   fields: Record<string, string>
@@ -216,6 +217,7 @@ function fieldSummary(node: SchemaNode): string {
 function summarizeFields(schema: SchemaNode): FieldSummary {
   const alternatives = (schema.anyOf ?? []).flatMap((variant) => variant.required ?? [])
   return {
+    ...(schema.description ? { description: schema.description } : {}),
     ...(schema.required?.length ? { required: schema.required } : {}),
     ...(alternatives.length ? { requiredOneOf: alternatives } : {}),
     fields: Object.fromEntries(Object.entries(schema.properties ?? {}).map(([key, node]) => [key, fieldSummary(node)])),

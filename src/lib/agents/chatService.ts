@@ -1,12 +1,14 @@
+import type { Agent, User } from "@prisma/client";
+import { parseAgentId, parseUserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { randomUUID } from "node:crypto";
 import { accessibleAgentWhere } from "@/lib/agents/visibility";
 import { getAgentTeamIds } from "@/utils/controllers/agents/boardMembers";
 import { ensureChatParticipant, loadSidebarChatAgent, loadUserAgentChatSession, userTeamIds } from "./chatAccess";
 
-export async function openAgentChat({ userId, agentId, sidebarProjectId, actingAgentId, sessionId, newSession = false }: {
-  userId: number;
-  agentId: string;
+export async function openAgentChat({ userId: viewerId, agentId: requestedAgentId, sidebarProjectId, actingAgentId, sessionId, newSession = false }: {
+  userId: User["id"];
+  agentId: Agent["id"];
   sidebarProjectId?: number;
   actingAgentId?: string | null;
   sessionId?: string;
@@ -14,6 +16,11 @@ export async function openAgentChat({ userId, agentId, sidebarProjectId, actingA
 }) {
   const denied = { ok: false as const, status: 404, error: "Agent not found" };
   if ((sessionId || newSession) && sidebarProjectId === undefined) return denied;
+  const parsedUserId = parseUserId(viewerId);
+  const parsedAgentId = parseAgentId(requestedAgentId);
+  if (!parsedUserId.ok || !parsedAgentId.ok) return denied;
+  const userId = parsedUserId.value;
+  const agentId = parsedAgentId.value;
   const [sidebarAgent, agent] = await Promise.all([
     sidebarProjectId !== undefined ? loadSidebarChatAgent(userId, sidebarProjectId, agentId, actingAgentId) : Promise.resolve(true),
     prisma.agent.findFirst({

@@ -28,7 +28,7 @@ const modules = {
     "LandingPageShared.ts", "LandingPageSection.tsx", "useLandingSectionState.ts",
     "useLandingBoardSurface.ts",
   ],
-  "src/app/api/ai/_lib/editorAi.ts": ["editorAiPrompts.ts"],
+  "src/app/api/ai/_lib/editorAi.ts": ["editorAiPrompts.ts", "modelProviderEditorSelection.ts"],
   "src/utils/helperFunctions/helperFunctions.ts": ["inboxHelpers.ts"],
   "src/components/PageComponents/TaskDetail/AI Task Writer/AITaskWriterContainer.tsx": [
     "aiTaskWriterHelpers.ts",

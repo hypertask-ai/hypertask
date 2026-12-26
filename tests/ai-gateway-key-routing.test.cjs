@@ -21,6 +21,7 @@ const stubbedModulePaths = [
   "src/app/api/ai/_lib/customInstructions.ts",
   "src/app/api/ai/_lib/editorAi.ts",
   "src/app/api/ai/_lib/modelProvider.ts",
+  "src/app/api/ai/_lib/modelProviderEditorSelection.ts",
   "src/app/api/ai/_lib/planGate.ts",
   "src/app/api/ai/_lib/planAllowancePolicy.ts",
   "src/app/api/ai/_lib/providerGate.ts",

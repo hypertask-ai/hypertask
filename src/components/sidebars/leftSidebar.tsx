@@ -104,7 +104,7 @@ function LeftSidebar({ toggleLeftSidebar }: { toggleLeftSidebar: () => void }) {
       optimistic,
     );
     favPersistRef.current = favPersistRef.current
-      .catch(() => {})
+      .catch((error: unknown) => { console.warn("[leftSidebar] Previous favorites reorder failed", error instanceof Error ? error.message : String(error)); })
       .then(() =>
         axios.put("/api/favorites/reorderFavorites", {
           favorites: capped.map((project) => ({ projectId: project.id })),
