@@ -29,7 +29,7 @@ function threadPage(mobile) {
       "../TaskInfoColumn/TaskInfo", "@/components/Common/RichTextPersonHovercards", "./AgentRunActivityRow", "./CommentCreatedBy", "./CommentTaskActivity", "./CommentOptions/ReplyToComment", "./CommentReactions"),
     "next/dynamic": { default: () => nothing },
     "@/hooks/useFlag": { useFlag: () => true },
-    "@/hooks/Task Detail/useThreadSettled": { useThreadSettled: () => ({ settled: true, slotRef() {} }) },
+    "@/hooks/Task Detail/useThreadSettled": { useThreadSettled: () => ({ settled: false, slotRef() {} }) },
     "@/hooks/Task Detail/useTicketViewer": { useTicketViewer: () => ({ id: 7 }) },
     "@/hooks/MultiPages/useDoubleTap": { useDoubleTap: () => ({}) },
     "@/lib/contexts/mobileContext": { MobileViewContext },
@@ -78,7 +78,11 @@ for (const mobile of [false, true]) {
     const inPlace = [...document.querySelectorAll("[data-index] [data-comment-text]")].map((text) => text.textContent);
     assert.deepEqual(inPlace, COMMENTS.map(({ text }) => text));
     assert.equal(document.querySelectorAll("[hidden] [data-comment-text]").length, 0);
-    if (!mobile) assert.ok(document.querySelector("section form#comment"), "the comment box waits outside the page");
+    if (!mobile) {
+      const box = document.querySelector("section form#comment");
+      assert.ok(box, "the comment box waits outside the page");
+      assert.equal(box.closest("[inert]"), null, "the comment box is hidden until the page has settled");
+    }
   });
 }
 
