@@ -65,7 +65,7 @@ test("HTPR-10700: --check fails when a validator changes without regenerating", 
     }
     fs.cpSync(path.join(root, "src"), path.join(copy, "src"), { recursive: true });
     assert.equal(run("--root", copy, "--check", committed).status, 0);
-    const validator = path.join(copy, "src/lib/mcp-server/validations/comment.validation.ts");
+    const validator = path.join(copy, "src/lib/mcp/registry/comments-create.ts");
     const source = fs.readFileSync(validator, "utf8");
     const changed = source.replace("z.enum(['question', 'qa', 'done'])", "z.enum(['question', 'qa'])");
     assert.notEqual(changed, source);
