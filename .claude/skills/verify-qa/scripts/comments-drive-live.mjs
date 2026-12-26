@@ -7,6 +7,37 @@ function commentId(body, marker) {
 }
 
 await driveMain("comments", process.argv.slice(2), { post: "comment appears" }, async ({ base, dir, context, page, board, task, projectId, breakStep, step }) => {
+  let doubled = 0;
+  const opened = 36;
+  for (let n = 0; n < opened; n++) {
+    const fresh = await context.browser().newContext({ baseURL: base, storageState: await context.storageState(), viewport: { width: 1440, height: 900 } });
+    const probe = await fresh.newPage();
+    const errors = [];
+    probe.on("console", (message) => { if (message.type() === "error") errors.push(message.text().slice(0, 500)); });
+    probe.on("pageerror", (error) => errors.push(`pageerror ${error.message.slice(0, 500)}`));
+    await probe.addInitScript(() => {
+      window.__titles = [];
+      let last = "";
+      const read = () => {
+        const seen = [...document.querySelectorAll("#title-input")].map((title) => {
+          const hidden = title.closest("[hidden]");
+          return `${hidden ? `hidden:${hidden.id}` : "shown"}${title.closest("[data-instant-ticket-shell]") ? ":stand-in" : ""}`;
+        }).join("|") + (document.body?.innerText?.includes("Loading...") ? " +loading" : "");
+        if (seen === last) return;
+        last = seen;
+        window.__titles.push(`${Math.round(performance.now())}ms[${seen}]`);
+      };
+      new MutationObserver(read).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "style"] });
+    });
+    await probe.goto(`/detail/project-${projectId}/${task.uniqueIndex}?realtime=on`, { waitUntil: "domcontentloaded" });
+    await probe.waitForTimeout(1500);
+    const titles = await probe.evaluate(() => window.__titles);
+    const two = titles.some((entry) => entry.includes("|"));
+    if (two) doubled++;
+    console.log(`PROBE ${n} ${two ? "TWO" : "one"} ${titles.join(" ")} errors=${JSON.stringify(errors)}`);
+    await fresh.close();
+  }
+  console.log(`PROBE total ${doubled} of ${opened}`);
   if (breakStep) await page.route("**/api/comments/create", (route) => route.abort());
   const marker = `qacomment${Date.now()}`;
   await page.goto(`/detail/project-${projectId}/${task.uniqueIndex}?realtime=on`, { waitUntil: "domcontentloaded" });
