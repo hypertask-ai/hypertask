@@ -135,7 +135,8 @@ function updateRealtimePreference(
   try {
     if (disabled) storage.setItem(REALTIME_DISABLED_STORAGE_KEY, "1");
     else storage.removeItem(REALTIME_DISABLED_STORAGE_KEY);
-  } catch {
+  } catch (error) {
+    console.warn("[realtime/client] Could not save the realtime preference", error instanceof Error ? error.message : String(error));
   }
 }
 
@@ -146,7 +147,8 @@ function updateLocalRealtimeOptIn(
   try {
     if (optedIn) storage.setItem(REALTIME_LOCAL_OPT_IN_STORAGE_KEY, "1");
     else storage.removeItem(REALTIME_LOCAL_OPT_IN_STORAGE_KEY);
-  } catch {
+  } catch (error) {
+    console.warn("[realtime/client] Could not save the local realtime opt-in", error instanceof Error ? error.message : String(error));
   }
 }
 

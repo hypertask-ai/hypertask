@@ -22,7 +22,8 @@ export function premergeStubEnabled(stub: PremergeStub): boolean {
       disposableRedis = redis.protocol === "redis:" && redis.hostname === "127.0.0.1" &&
         /^\d+$/.test(redis.port) && !redis.search && !redis.hash;
     }
-  } catch {
+  } catch (error) {
+    console.warn?.("[premergeStubs] Could not parse the disposable service URLs", error instanceof Error ? error.message : String(error));
   }
 
   if (process.env.PREMERGE_LOCAL !== "1" || process.env.VERCEL ||

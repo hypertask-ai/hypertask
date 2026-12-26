@@ -100,7 +100,8 @@ const createLongTaskTracker = () => {
       });
       observer.observe({ type: "longtask", buffered: true });
       available = true;
-    } catch {
+    } catch (error) {
+      console.warn("[realtime/latencyCanary] Could not observe long tasks", error instanceof Error ? error.message : String(error));
     }
   }
   const sumInWindow = (windowStartMs: number, windowEndMs: number): number | null => {
@@ -288,7 +289,8 @@ export const createRealtimeLatencyCanary = (dependencies: Dependencies = {}) => 
     }
     try {
       emit(record, accountId);
-    } catch {
+    } catch (error) {
+      console.warn("[realtime/latencyCanary] Could not emit the latency record", error instanceof Error ? error.message : String(error));
     }
     return record;
   };
