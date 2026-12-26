@@ -26,7 +26,7 @@ export type TaskCardLayout = {
 
 const CARD_ROW_GAP = 8;
 const CARD_GAP = 16;
-const FIRST_PAINT_COLUMN_HEIGHT = 1400;
+const FIRST_PAINT_COLUMN_HEIGHT = 2800;
 const PHONE_FIRST_PAINT_COLUMNS = 2;
 const TITLE_LINE_HEIGHT = 18;
 
