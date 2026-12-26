@@ -6104,6 +6104,7 @@
                     "pattern": "^[a-z0-9_.:\\/-]{1,80}$"
                   },
                   "status": {
+                    "description": "HTTP status code (100 to 599)",
                     "type": "integer",
                     "minimum": 100,
                     "maximum": 599

@@ -89,7 +89,7 @@ const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers':
     'Content-Type, Authorization, Accept, MCP-Protocol-Version, Mcp-Session-Id',
-  'Access-Control-Expose-Headers': 'MCP-Protocol-Version, WWW-Authenticate',
+  'Access-Control-Expose-Headers': 'MCP-Protocol-Version, WWW-Authenticate, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset',
 }
 
 export async function mcpUnauthorizedResponse(request: Request): Promise<Response> {
@@ -338,7 +338,7 @@ async function dispatchMethod(
           isError: true,
           errorType: 'unknown_tool',
         })
-        const names = tools.map((candidate) => candidate.name)
+        const names = tools.filter((candidate) => !candidate.hidden).map((candidate) => candidate.name)
         const advertisesSchemas = tools.some((candidate) => candidate.inputSchema)
         if (options.unknownToolHint) {
           const message = unknownToolMessage(name, names, true)
