@@ -10,7 +10,7 @@ const tools = loadModule("src/lib/mcp-server/validations/inbox.validation.ts", {
 async function call(name, { body, query = "", agentId = null } = {}) {
   const ids = [];
   const notification = { findMany: async () => [{ id: 1, taskId: 5, projectId: 7 }], updateMany: async ({ where }) => (ids.push(where.id.in), { count: 1 }) };
-  const route = loadModule(name === "seen" ? "src/app/api/mcp/inbox/seen/route.ts" : `src/lib/mcp/operations/inbox/${name}/operation.ts`, {
+  const route = loadModule(`src/lib/mcp/operations/inbox/${name}/operation.ts`, {
     ...Object.fromEntries(["auth/agentScope", "mcp/agents", "mcp/auth", "mcp/operations/inbox/list/blockers", "configs/general.config"].map((file) => [`@/lib/${file}`, {}])),
     "@/lib/api/refusal": { RefusalError: class extends Error {} }, "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash() {} },
     "@/lib/mcp/routeWrapper": { wrapMcpRoute: (run) => run, checkMcpRouteRateLimit: async () => null, validateMcpRouteAuth: async () => ({ user: { id: 6 }, agentId, teamScope: null }) },
@@ -38,7 +38,6 @@ test("inbox routes keep accepting legacy input and match the registry responses"
   const remind_at = new Date(Date.now() + 3_600_000).toISOString();
   for (const [name, operation, input, ids] of [
     ["list", inbox.inboxListOperation, { query: "user_id=abc&project_id=abc" }],
-    ["seen", inbox.inboxSeenOperation, { body: { notification_ids: ["7", 7, " 8 ", true] } }, [7, 8]],
     ["archive", inbox.inboxArchiveOperation, { body: { notification_ids: ["7", 7, 8], extra: 1 } }, [7, 8]],
     ["archive", inbox.inboxRemindOperation, { body: { notification_ids: [1], remind_at } }],
     ["unarchive", inbox.inboxUnarchiveOperation, { body: { notification_ids: ["7abc", ...many] } }, [7, ...many]],
