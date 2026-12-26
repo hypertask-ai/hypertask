@@ -129,9 +129,9 @@ const successOf = (method, route, status = "200") => spec.paths[route][method].r
 test("HTPR-10849: success responses carry the registry response models", () => {
   const labels = successOf("get", "/api/mcp/projects/{projectId}/labels");
   assert.deepEqual(labels.required, ["success", "projectId", "labels", "nextCursor"]);
-  assert.deepEqual(labels.properties.labels, { type: "array", items: { type: "object" } });
+  assert.deepEqual(labels.properties.labels, { type: "array", items: { $ref: "#/components/schemas/LabelSummary" } });
   const [created, dryRun] = successOf("post", "/api/mcp/tasks/create").anyOf;
-  assert.deepEqual(created.properties.task, { type: "object" });
+  assert.deepEqual(created.properties.task, { $ref: "#/components/schemas/TaskDetail" });
   assert.equal(dryRun.properties.dry_run.const, true);
   assert.equal(successOf("get", "/api/mcp/inbox/list").anyOf.length, 2);
   assert.ok(successOf("post", "/api/mcp/decisions", "201").properties.comment_id);
@@ -168,10 +168,62 @@ test("HTPR-10849: Idempotency-Key is documented exactly where handlers read it",
   assert.deepEqual(keyed, [
     "post /api/mcp/agents/runs/{id}/activities",
     "post /api/mcp/comments",
+    "post /api/mcp/decisions",
+    "post /api/mcp/drafts",
     "post /api/mcp/pages/create",
+    "post /api/mcp/projects/{projectId}/labels",
+    "post /api/mcp/projects/{projectId}/sections",
     "post /api/mcp/reports/create",
     "post /api/mcp/tasks/create",
+    "post /api/mcp/tasks/move",
     "post /api/mcp/tasks/update",
     "post /api/mcp/teams/{teamId}/boards",
+    "post /api/mcp/time/log",
+    "post /api/mcp/time/start",
+    "post /api/mcp/view",
+    "post /api/mcp/webhooks",
   ]);
+});
+
+const operations = Object.entries(spec.paths).flatMap(([route, item]) =>
+  Object.entries(item).filter(([key]) => key !== "parameters").map(([method, operation]) => ({ name: `${method} ${route}`, operation })),
+);
+const successes = operations.flatMap(({ name, operation }) =>
+  Object.entries(operation.responses).filter(([status]) => status < "300").map(([status, response]) => ({ name: `${name} ${status}`, response })),
+);
+
+test("HTPR-10906: success responses publish typed schemas", () => {
+  const bare = successes.filter(({ response }) => {
+    const schema = response.content?.["application/json"]?.schema;
+    return schema && Object.keys(schema).join() === "type";
+  });
+  assert.ok(bare.length <= 20, bare.map(({ name }) => name).join("\n"));
+  const [listed] = successOf("get", "/api/mcp/tasks").anyOf;
+  assert.deepEqual(listed.properties.tasks.items, { $ref: "#/components/schemas/TaskSummary" });
+  assert.deepEqual(successOf("get", "/api/mcp/projects").properties.projects.items, { $ref: "#/components/schemas/ProjectSummary" });
+  assert.equal(successOf("get", "/api/mcp/inbox/list").anyOf[1].anyOf[0].properties.user_notifications.items.$ref, "#/components/schemas/InboxItemSummary");
+});
+
+test("HTPR-10906: every local reference resolves", () => {
+  const references = [...JSON.stringify(spec).matchAll(/"\$ref":"#\/([^"]+)"/g)].map(([, pointer]) => pointer);
+  for (const pointer of new Set(references)) {
+    assert.ok(pointer.split("/").reduce((node, key) => node?.[key], spec), pointer);
+  }
+});
+
+test("HTPR-10906: rate-limit headers are defined and referenced", () => {
+  const names = ["X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset"];
+  assert.deepEqual(Object.keys(spec.components.headers), names);
+  const replies = successes.filter(({ response }) => response.content);
+  for (const { name, response } of [...replies, { name: "429", response: spec.components.responses.TooManyRequests }]) {
+    for (const header of names) assert.equal(response.headers[header].$ref, `#/components/headers/${header}`, `${name} ${header}`);
+  }
+});
+
+test("HTPR-10906: 503 is documented exactly on idempotent writes", () => {
+  assert.ok(spec.components.responses.ServiceUnavailable.headers["Retry-After"]);
+  for (const { name, operation } of operations) {
+    const keyed = Boolean(operation.parameters?.some(({ $ref }) => $ref === "#/components/parameters/IdempotencyKey"));
+    assert.equal(operation.responses["503"]?.$ref === "#/components/responses/ServiceUnavailable", keyed, name);
+  }
 });

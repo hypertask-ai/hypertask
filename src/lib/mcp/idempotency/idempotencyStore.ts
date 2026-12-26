@@ -1,4 +1,4 @@
-import { RefusalError } from '@/lib/api/refusal'
+import { RefusalError, ServerError, refusalOf } from '@/lib/api/refusal'
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types"
 import { authorizeIdempotencyReplay } from "./authorizeReplay"
 export { IdempotencyAccessError } from "./authorizeReplay"
@@ -72,6 +72,14 @@ export class IdempotencyKeyMismatchError extends RefusalError {
   }
 }
 
+export class IdempotencyOutcomeUnknownError extends RefusalError {
+  constructor() {
+    super({ status: 409, reason: 'idempotency_outcome_unknown',
+      message: 'An earlier request with this Idempotency-Key failed partway and may have been saved. Check whether it was saved, then use a new key if you still need it.' })
+    this.name = 'IdempotencyOutcomeUnknownError'
+  }
+}
+
 export class IdempotencyStoreUnavailableError extends RefusalError {
   constructor() {
     super({ status: 503, reason: 'idempotency_store_unavailable', retryAfterSeconds: 2,
@@ -84,6 +92,18 @@ const DERIVED_KEY_PREFIX = 'mcp-invocation-'
 const PENDING_TTL_SECONDS = 300
 const WAIT_TOTAL_MS = 3000
 const WAIT_INTERVAL_MS = 150
+
+const UNEXPECTED_ERRORS = new Set<unknown>([
+  Error, TypeError, RangeError, ReferenceError, SyntaxError, AggregateError,
+])
+
+export type KeepClaim = () => void
+
+function writeMayHaveLanded(error: unknown): boolean {
+  if (refusalOf(error)) return false
+  if (!(error instanceof Error)) return true
+  return error instanceof ServerError || 'clientVersion' in error || UNEXPECTED_ERRORS.has(error.constructor)
+}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -104,6 +124,7 @@ function replayIfCached<T extends object>(
   }
   if (!isObject(record) || !('bodyHash' in record)) return null
   if (record.bodyHash !== bodyHash) throw new IdempotencyKeyMismatchError()
+  if ('outcomeUnknown' in record) throw new IdempotencyOutcomeUnknownError()
   if (!('response' in record) || !isObject(record.response)) return null
   return { ...(record.response as T), idempotent_replayed: true }
 }
@@ -113,12 +134,12 @@ export async function withIdempotency<T extends object>(
   userId: number,
   clientKey: string | null,
   requestBodyForHashing: unknown,
-  producer: () => Promise<T>,
+  producer: (keepClaim: KeepClaim) => Promise<T>,
   agentId?: string | null,
   teamScope?: AgentTokenTeamScope | null,
 ): Promise<IdempotencyResult<T>> {
   if (!clientKey) {
-    return producer()
+    return producer(() => {})
   }
 
   const redisKey = createIdempotencyRedisKey(
@@ -128,8 +149,7 @@ export async function withIdempotency<T extends object>(
     agentId, teamScope
   )
   const bodyHash = hashRequestBody(requestBodyForHashing)
-  const isDerivedKey = clientKey.startsWith(DERIVED_KEY_PREFIX)
-  const completedTtlSeconds = isDerivedKey
+  const completedTtlSeconds = clientKey.startsWith(DERIVED_KEY_PREFIX)
     ? MCP_INVOCATION_TTL_SECONDS
     : DEFAULT_TTL_SECONDS
 
@@ -170,15 +190,17 @@ export async function withIdempotency<T extends object>(
   } catch (error) {
     if (error instanceof RefusalError) throw error
     console.warn(
-      `[MCP ${operation}] Redis idempotency claim failed (${isDerivedKey ? 'continuing without cache' : 'refusing keyed write'}):`,
+      `[MCP ${operation}] Redis idempotency claim failed (refusing keyed write):`,
       error
     )
-    if (isDerivedKey) return producer()
     throw new IdempotencyStoreUnavailableError()
   }
 
+  let claimKept = false
+  const keepClaim = () => { claimKept = true }
+
   try {
-    const result = await producer()
+    const result = await producer(keepClaim)
     try {
       await redis.set(
         redisKey,
@@ -195,7 +217,16 @@ export async function withIdempotency<T extends object>(
     return result
   } catch (error) {
     try {
-      await redis.del(redisKey)
+      if (claimKept || writeMayHaveLanded(error)) {
+        await redis.set(
+          redisKey,
+          JSON.stringify({ bodyHash, outcomeUnknown: true }),
+          'EX',
+          PENDING_TTL_SECONDS
+        )
+      } else {
+        await redis.del(redisKey)
+      }
     } catch {
     }
     throw error

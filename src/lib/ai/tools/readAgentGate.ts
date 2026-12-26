@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from "@/lib/ids";
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
 
 export const NATIVE_READ_ONLY_TOOLS: ReadonlySet<string> = new Set([
@@ -57,7 +58,7 @@ export function isNativeReadOnlyCall(toolName: string, input: unknown): boolean 
 }
 
 export async function refuseReadAgentToolCall(
-  actor: { agentId: string; userId: number },
+  actor: { agentId: AgentId | string; userId: UserId | number },
   toolName: string,
   input: unknown
 ): Promise<Record<string, unknown> | null> {

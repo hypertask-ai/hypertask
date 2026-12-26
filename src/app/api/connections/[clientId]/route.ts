@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import type { UserId } from "@/lib/ids";
 import { oauthLegacyRevocationJti } from "@/lib/mcp/oauthTokenContract";
 import prisma from "@/lib/prisma";
 
@@ -89,7 +90,7 @@ export async function DELETE(
           `;
           const refreshTokens = await tx.$queryRaw<
             Array<{
-              userId: number;
+              userId: UserId;
               accessTokenJti: string;
               accessTokenExpiresAt: Date;
             }>
