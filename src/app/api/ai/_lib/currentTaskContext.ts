@@ -1,3 +1,5 @@
+import type { Agent, Project, Task, User } from "@prisma/client";
+import type { TaskId } from "@/lib/ids";
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import type { IBlockingTask } from "@/models/model";
 import prisma from "@/lib/prisma";
@@ -7,15 +9,15 @@ import { scrubStoredTaskSummary, withPublicWaitingActivities } from "@/lib/tasks
 import { assertSafeWebhookTarget } from "@/lib/mcp/webhooks/ssrfGuard";
 
 export async function loadCurrentTaskContext(
-  taskIds: Array<number | null | undefined>,
-  userId: number | null | undefined,
-  agentId?: string | null,
-  options?: { role?: "primary" | "related"; projectId?: number | null; teamScope?: AgentTokenTeamScope | null; fullTicketContext?: boolean }
+  taskIds: Array<Task["id"] | null | undefined>,
+  userId: User["id"] | null | undefined,
+  agentId?: Agent["id"] | null,
+  options?: { role?: "primary" | "related"; projectId?: Project["id"] | null; teamScope?: AgentTokenTeamScope | null; fullTicketContext?: boolean }
 ): Promise<string> {
   const ids = Array.from(
     new Set(
       (taskIds ?? []).filter(
-        (id): id is number => typeof id === "number" && Number.isInteger(id) && id > 0
+        (id): id is TaskId => typeof id === "number" && Number.isInteger(id) && id > 0
       )
     )
   );
@@ -67,10 +69,10 @@ export async function loadCurrentTaskContext(
 }
 
 export async function resolveAiUsageTaskId(args: {
-  taskId?: number | null;
-  projectId?: number | null;
-  userId: number;
-  agentId?: string | null; teamScope?: AgentTokenTeamScope | null;
+  taskId?: Task["id"] | null;
+  projectId?: Project["id"] | null;
+  userId: User["id"];
+  agentId?: Agent["id"] | null; teamScope?: AgentTokenTeamScope | null;
 }): Promise<number | null> {
   if (
     !Number.isInteger(args.taskId) ||
@@ -93,13 +95,13 @@ export async function resolveAiUsageTaskId(args: {
 }
 
 export async function loadCurrentTaskImages(
-  taskIds: Array<number | null | undefined>,
-  userId: number | null | undefined
+  taskIds: Array<Task["id"] | null | undefined>,
+  userId: User["id"] | null | undefined
 ): Promise<Array<{ url: string; mimeType: string; type: string }>> {
   const ids = Array.from(
     new Set(
       (taskIds ?? []).filter(
-        (id): id is number => typeof id === "number" && Number.isInteger(id) && id > 0
+        (id): id is TaskId => typeof id === "number" && Number.isInteger(id) && id > 0
       )
     )
   );
