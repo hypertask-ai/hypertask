@@ -93,6 +93,9 @@ export async function deliverAgentMessageNotification({
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
   } finally {
-    await releaseLock(redis, lockKey, lockToken).catch(() => undefined);
+    await releaseLock(redis, lockKey, lockToken).catch((error: unknown) => {
+      console.warn("[native-agent-heartbeat] failed to release message delivery lock", error instanceof Error ? error.message : String(error));
+      return undefined;
+    });
   }
 }

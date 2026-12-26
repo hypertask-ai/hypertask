@@ -150,7 +150,10 @@ export async function POST(request: NextRequest) {
   }
 
   const parsed = chatRequestSchema.safeParse(
-    await request.json().catch(() => null),
+    await request.json().catch((error: unknown) => {
+      console.warn("[demo/chat/stream] unreadable request body", error instanceof Error ? error.message : String(error));
+      return null;
+    }),
   );
   if (!parsed.success) {
     return sseErrorResponse("Invalid demo chat request.", 400);
@@ -190,7 +193,10 @@ export async function POST(request: NextRequest) {
 
   const guest = await resolveGuestSession(
     request.cookies.get(SESSION_COOKIE)?.value,
-  ).catch(() => null);
+  ).catch((error: unknown) => {
+    console.warn("[demo/chat/stream] guest session lookup failed", error instanceof Error ? error.message : String(error));
+    return null;
+  });
   let capsEnabled: boolean;
   try {
     capsEnabled = await demoCapsEnabled();
@@ -216,7 +222,10 @@ export async function POST(request: NextRequest) {
   if (!capsEnabled && guest?.teamId) {
     const spent = await prisma.aiUsage
       .aggregate({ where: { teamId: guest.teamId }, _sum: { totalTokens: true } })
-      .catch(() => null);
+      .catch((error: unknown) => {
+        console.warn("[demo/chat/stream] guest usage lookup failed", error instanceof Error ? error.message : String(error));
+        return null;
+      });
     if (estimateDemoUsd(spent?._sum.totalTokens ?? 0) >= GUEST_AI_BUDGET_USD) {
       return sseSignupRequired();
     }
