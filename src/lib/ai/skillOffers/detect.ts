@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { AiGatewayTags } from "@/app/api/ai/_lib/modelProvider";
 import { renderPrompt } from "@/lib/ai/prompts/registry";
 import prisma from "@/lib/prisma";
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import {
   SKILL_OFFER_MAX_SESSIONS,
@@ -37,8 +38,8 @@ const patternSchema = z.object({
 });
 
 export async function loadInstructionSources(
-  userId: number,
-  projectId: number,
+  userId: UserId | number,
+  projectId: ProjectId | number,
 ): Promise<ChatInstructionSource[]> {
   const since = new Date(Date.now() - SKILL_OFFER_WINDOW_DAYS * 24 * 60 * 60 * 1000);
   const sessions = await prisma.chatSession.findMany({
@@ -70,9 +71,9 @@ export async function loadInstructionSources(
 }
 
 export async function detectRepeatedInstruction(args: {
-  userId: number;
-  projectId: number;
-  teamId: string | null;
+  userId: UserId | number;
+  projectId: ProjectId | number;
+  teamId: TeamId | string | null;
   sources: ChatInstructionSource[];
 }): Promise<VerifiedSkillOffer | null> {
   if (args.sources.length < SKILL_OFFER_MIN_OCCURRENCES) return null;

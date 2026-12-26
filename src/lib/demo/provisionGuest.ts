@@ -8,6 +8,7 @@ import {
   defaultMinutes,
   PriorityConstants,
 } from "@/lib/constants/constants";
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { getSequentialLetters } from "@/utils/helperFunctions/helperFunctions";
 import { createProjectViewAndCreateDefault } from "@/utils/controllers/projects/create";
@@ -32,17 +33,17 @@ export type GuestUserRecord = Prisma.UserGetPayload<{
 }>;
 
 export type ProvisionedGuest = {
-  userId: number;
-  projectId: number;
+  userId: UserId | number;
+  projectId: ProjectId | number;
   uniqueIdentifier: string;
   boardUrl: string;
   userRecord: GuestUserRecord;
 };
 
 export type GuestBoardOwner = {
-  userId: number;
+  userId: UserId | number;
   googleAccountId: string;
-  teamId: string;
+  teamId: TeamId | string;
 };
 
 export type ProvisionedGuestBoard = Omit<ProvisionedGuest, "userRecord">;
@@ -57,7 +58,7 @@ type GeneratedLabel = {
   id: string;
   createdAt: Date;
   value: string | null;
-  projectId: number | null;
+  projectId: ProjectId | number | null;
 };
 
 type GuestBoardKind = "skeleton" | "generated" | "learn";
@@ -184,11 +185,12 @@ async function createGeneratedViews({
 }: {
   board: DemoBoard;
   labels: Map<string, GeneratedLabel>;
-  projectId: number;
+  projectId: ProjectId | number;
   tasks: GeneratedTaskRecord[];
-  userId: number;
+  userId: UserId | number;
 }) {
   const projectView = await prisma.project_View.findUniqueOrThrow({
+    relationLoadStrategy: "join",
     where: { projectId },
     include: {
       default_view: true,
@@ -498,7 +500,7 @@ const LEARN_BOARD: DemoBoard = {
   ],
 };
 
-const boardFor = (purpose: string, teamId?: string) =>
+const boardFor = (purpose: string, teamId?: TeamId | string) =>
   purpose ? generateDemoBoard(purpose, teamId) : Promise.resolve(EMPTY_BOARD);
 
 export async function provisionGuestBoard(
@@ -593,6 +595,7 @@ export async function provisionGuest(purpose: string): Promise<ProvisionedGuest>
     boardKind: purpose ? "generated" : "skeleton",
   });
   const userRecord = await prisma.user.findUniqueOrThrow({
+    relationLoadStrategy: "join",
     where: { id: owner.userId },
     include: USER_RECORD_INCLUDE,
   });

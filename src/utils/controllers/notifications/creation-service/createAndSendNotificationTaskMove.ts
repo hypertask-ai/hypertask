@@ -64,8 +64,13 @@ async function notifyUsers(
 
   if (fromAgentId && type === "TaskUpdateDescription") return true;
 
+  const devicesPromise = loadDevicesByUserId(userIds);
+  void devicesPromise.catch((error) => {
+    console.error("[notifications/task-move] subscribed devices prefetch failed", error);
+  });
   const spamming = await avoidSpamNotification(userIds, task.id);
   const bouncing = !spamming && (await isBounceBackNotification(task, type));
+  const devicesByUserId = await devicesPromise;
 
   for (const userId of userIds) {
     const notificationCreated = await createNotification({
@@ -78,10 +83,7 @@ async function notifyUsers(
     });
     if (!notificationCreated) continue;
 
-    const devices = await prisma.subscribedDevices.findMany({
-      where: { userId },
-      include: { user: true },
-    });
+    const devices = devicesByUserId.get(userId) ?? [];
 
     let body: IFCMReqBody;
 
@@ -145,6 +147,22 @@ async function notifyUsers(
     );
   }
   return true;
+}
+
+async function loadDevicesByUserId(userIds: number[]) {
+  const devicesByUserId = new Map<number, IFCMReqBody["devices"]>();
+  if (!userIds.length) return devicesByUserId;
+  const allDevices = await prisma.subscribedDevices.findMany({
+    relationLoadStrategy: "join",
+    where: { userId: { in: userIds } },
+    include: { user: true },
+  });
+  for (const device of allDevices) {
+    const devices = devicesByUserId.get(device.userId);
+    if (devices) devices.push(device);
+    else devicesByUserId.set(device.userId, [device]);
+  }
+  return devicesByUserId;
 }
 
 async function emailAndDeviceNotification(

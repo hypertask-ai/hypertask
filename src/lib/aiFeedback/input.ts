@@ -15,13 +15,17 @@ export const aiFeedbackSchema = z.object({
   client: slug.optional(),
   tool: z.string().regex(/^[a-z0-9_.:\/-]{1,80}$/i)
     .refine((value) => !credential.test(value), 'Credential-shaped values are not allowed').optional(),
-  status: z.number().int().min(100).max(599).optional(),
+  status: z.number().int().min(100).max(599).optional().describe('HTTP status code (100 to 599)'),
   errorCode: slug.optional(),
   category: z.enum(['call_failed', 'empty_result', 'unexpected_result', 'auth_failed', 'slow', 'user_reported_broken', 'other'])
     .default('other').describe('Structured failure category; defaults to other.'),
   error: z.string().max(5000).optional().describe('Accepted for compatibility. Free text is never stored.'),
   note: z.string().max(5000).optional().describe('A short plain note. Kept, cleaned first, only for our own team\'s agents; never stored for customer agents.'),
 }).strict()
+
+export function feedbackIssueMessage(error: z.ZodError): string {
+  return error.issues.map((issue) => `${issue.path.join('.') || 'body'}: ${issue.message}`).join('; ')
+}
 
 export type AiFeedbackInput = z.input<typeof aiFeedbackSchema>
 

@@ -253,7 +253,9 @@ async function applySlackBatch(batch: BatchRow, items: Record<string, unknown>, 
       console.error(`Slack batch result failed for thread ${item.threadId}`, error);
       await prisma.slackWatchedThread
         .updateMany({ where: release, data: { summaryBatchId: null } })
-        .catch(() => undefined);
+        .catch((releaseError: unknown) => {
+          console.warn("[ai-batch] Could not release the Slack thread after a failed result", releaseError instanceof Error ? releaseError.name : "unknown");
+        });
     }
   }
 }

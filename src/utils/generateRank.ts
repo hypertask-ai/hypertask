@@ -51,6 +51,7 @@ function generateRank(prevRank: string | undefined, nextRank: string | undefined
         return newRank;
     }
   
+    return undefined;
 }
 
 export default generateRank;

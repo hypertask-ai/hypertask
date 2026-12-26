@@ -5,21 +5,9 @@ import type { PortableTool } from './stateless-http'
 export const CONSOLIDATED_OUTPUT_SCHEMA = {
   type: 'object',
   properties: {
-    data: { description: 'Action result; concise ticket rows contain id, ticket, title, status, assignee and due.' },
-    response_format: { type: 'string', enum: ['concise', 'detailed'] },
-    pagination: {
-      type: 'object',
-      properties: {
-        limit: { type: 'integer' },
-        offset: { type: 'integer' },
-        has_more: { type: 'boolean' },
-        next_offset: { type: 'integer' },
-        next_cursor: { type: 'string' },
-        guidance: { type: 'string' },
-        truncated: { type: 'boolean' },
-      },
-      required: ['limit', 'offset', 'has_more'],
-    },
+    data: {},
+    response_format: { type: 'string' },
+    pagination: { type: 'object' },
   },
   required: ['data', 'response_format'],
 } as const
