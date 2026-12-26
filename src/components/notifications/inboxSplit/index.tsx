@@ -23,8 +23,8 @@ const RemindMeComponent = dynamic(() => import("@/components/Modals/RemindMe/Rem
 import SwipeableNotificationRow from "./SwipeableNotificationRow";
 import {
   type InboxKeyboardTimelineRow, type InboxSplitProps,
-  buildInboxQueryParams, commentIdHash, isSyntheticWaitingRow, mentionedCommentHash,
-  rowCheckboxStateClasses, rowStateClasses, shouldIgnoreInboxKeyTarget, toSubtaskLinkingInfo,
+  commentIdHash, isSyntheticWaitingRow, mentionedCommentHash,
+  rowCheckboxStateClasses, rowStateClasses, toSubtaskLinkingInfo,
 } from "./inboxSplitHelpers";
 import {
   useInboxSplitBulkActions, useInboxSplitInteractions,
@@ -249,13 +249,13 @@ const InboxSplit = ({
         return;
       }
     }
+    const keyTarget = e.target instanceof Element ? e.target : null;
+    const activeEl = document?.activeElement;
     if (
-      shouldIgnoreInboxKeyTarget(
-        e.target,
-        document?.activeElement,
-        showCommands.show,
-        Boolean(returnIfModalOrInputActive()),
-      )
+      keyTarget?.closest("input, textarea, select, [contenteditable]") || returnIfModalOrInputActive() ||
+      showCommands.show || activeEl?.role === "dialog" || activeEl?.id === "modalButtons" ||
+      activeEl?.tagName === "INPUT" || activeEl?.id === "htc" || activeEl?.id === "boardManager" ||
+      ["modal-open", "ProseMirror ProseMirror-focused", undefined].includes(activeEl?.className)
     )
       return;
 
@@ -541,7 +541,8 @@ const InboxSplit = ({
     );
 
   const buildQueryParams = (mode: string): string =>
-    buildInboxQueryParams(mode, inboxConfig.urls.queryParams);
+    mode === "reply" ? `&${inboxConfig.urls.queryParams.reply}`
+      : mode === "audio" ? `&${inboxConfig.urls.queryParams.audio}` : "";
 
   useInboxSplitKeyboardListeners({
     updateInView, handleKeyDown, handleKeyUp, prefetch: prefetchInboxTaskDetail,
