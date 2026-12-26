@@ -8,7 +8,7 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 const READ = "2026-12-01T10:00:00.000Z";
 const comments = [{ id: "71" }, { id: "72" }];
 
-async function openFromInbox(t, { newCommentIds = [], scrollSetting = "Bottom", lastReadAt = READ, query = "inboxFlow=true", beforeComments } = {}) {
+async function openFromInbox(t, { newCommentIds = [], scrollSetting = "Bottom", lastReadAt = READ, query = "inboxFlow=true", beforeComments, firstPicture } = {}) {
   const dom = new JSDOM('<div id="root"></div>', { url: `https://app.hypertask.ai/detail/project-7049/6777?${query}` });
   const { window } = dom;
   const scrolls = [];
@@ -50,6 +50,10 @@ async function openFromInbox(t, { newCommentIds = [], scrollSetting = "Bottom", 
     commentsKnown = () => setReady(true);
     return React.createElement(Ready.Provider, { value: ready }, React.createElement(Thread));
   }
+  if (firstPicture) {
+    loadModule("src/lib/taskDetail/holdTicketStart.ts").startTicketInPlace(true);
+    if (firstPicture.gesture) window.dispatchEvent(new window.Event(firstPicture.gesture));
+  }
   const root = createRoot(window.document.getElementById("root"));
   t.after(async () => {
     await React.act(async () => root.unmount());
@@ -88,7 +92,13 @@ test("a gesture ends the hold", async (t) => {
   assert.deepEqual(scrolls, [2100]);
 });
 
+test("the full page takes over from the first picture at the newest comment", async (t) => {
+  const { scrolls } = await openFromInbox(t, { firstPicture: {} });
+  assert.deepEqual(scrolls, [2100]);
+});
+
 for (const [name, options] of [
+  ["someone who scrolls while the first picture shows", { firstPicture: { gesture: "wheel" } }],
   ["someone who already scrolls with a wheel", { beforeComments: "wheel" }],
   ["someone who already scrolls with a finger", { beforeComments: "touchmove" }],
   ["a ticket never read before", { lastReadAt: null }],

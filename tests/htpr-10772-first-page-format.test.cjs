@@ -1,12 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const React = require("react");
-const { renderToString } = require("react-dom/server");
-const { JSDOM } = require("jsdom");
-const { loadModule } = require("./helpers/loadModule.cjs");
+const { drawFirstPicture } = require("./helpers/firstPicture.cjs");
 
-const phone = React.createContext(false);
-const classNames = { __esModule: true, default: {} };
 const task = {
   id: 42, projectId: 7049, uniqueIndex: 31, ticketNumber: "qasa-31", title: "Card title", section: "Doing",
   description_: { content: "<h2>Problem</h2>\n<p>The client&#39;s list is empty.</p>\n<ul><li><p>First step</p></li></ul>" },
@@ -14,19 +9,7 @@ const task = {
   assignees: [], taskLabels: [{ label: { value: "Bug" } }],
 };
 
-function drawFirstPage(onPhone) {
-  const FirstPage = loadModule("src/components/PageComponents/TaskDetail/InstantTicketShell.tsx", {
-    "next/navigation": { useSearchParams: () => new URLSearchParams() },
-    "@/lib/contexts/mobileContext": { MobileViewContext: phone },
-    "@/lib/state": { useRecoilValue: () => true },
-    "@/store": { appShellRailAtom: "rail" },
-    "@/styles/tiptap.module.scss": classNames,
-    "@/styles/FileDragAndDrop.module.scss": classNames,
-    "@/utils/helperFunctions/sanitizeHtml": { sanitizeDescriptionHtml: (html) => html },
-  }).default;
-  const html = renderToString(React.createElement(phone.Provider, { value: onPhone }, React.createElement(FirstPage, { task })));
-  return new JSDOM(html).window.document;
-}
+const drawFirstPage = (onPhone) => drawFirstPicture({ task, onPhone });
 
 for (const onPhone of [false, true]) {
   test(`${onPhone ? "phone" : "desktop"}: a ticket opened from a list keeps its headings, paragraphs and lists from the first moment`, () => {

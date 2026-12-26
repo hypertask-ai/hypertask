@@ -68,6 +68,7 @@ test("disabled pages and comments queries stay pending without blocking an insta
   const exports = loadModule("src/components/Modals/SwipeUnread/EmbeddedTaskDetail.tsx", new Proxy({
     ...mocks,
     "@/lib/taskDetailReads": taskDetailReads,
+    "@/lib/taskDetail/standInThread": { threadFitsFirstPicture: () => false },
     "@/hooks/useFlag": { ...mocks["@/hooks/useFlag"], useFlagReady: () => true, useFlag: key => key !== "htpr-7009-dedupe-task-detail-reads" },
     "@/lib/flags/keys": { ...mocks["@/lib/flags/keys"], HTPR_7009_DEDUPE_TASK_DETAIL_READS_FLAG: "htpr-7009-dedupe-task-detail-reads" },
   }, {

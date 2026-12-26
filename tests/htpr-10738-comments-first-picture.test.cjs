@@ -140,7 +140,7 @@ test("a comment keeps its text on screen while its editor loads", async (t) => {
   assert.equal(visibleText(), COMMENTS[0].text);
 });
 
-function commentField(task) {
+function commentField(task, route = { pathname: "/detail/project-7049/42", dock: false }) {
   return loadModule(`${FOLDER}/CommentContainer/NewCommentComponent.tsx`, {
     ...nothingBy("@/components/Global/MobileCreateTaskButton", "../../TaskOptions/RemindMeTaskDetail"),
     "next/dynamic": loadingEditor(),
@@ -156,9 +156,9 @@ function commentField(task) {
     "lucide-react": { Check: nothing },
     "@/lib/IconsLocal": { ArchiveNotificationIcon: nothing },
     "@/lib/snippets": { getTiptapEditorForMode: () => null, subscribeTiptapEditorReady: () => () => {}, OPEN_COMMENT_SNIPPET_EVENT: "open-snippet" },
-    "@/lib/mobileCommentViewport": {},
-    "@/components/Global/mobileShellVisibility": { shouldShowMobileDock: () => false },
-    "next/navigation": { usePathname: () => "/detail/project-7049/42" },
+    "@/lib/mobileCommentViewport": loadModule("src/lib/mobileCommentViewport.ts"),
+    "@/components/Global/mobileShellVisibility": { shouldShowMobileDock: () => route.dock },
+    "next/navigation": { usePathname: () => route.pathname },
     "@/components/RTE/draftSync": { getTaskDraftContent: () => "" },
     "@/components/RTE/Components/AudioButton": { AudioButton: nothing },
   }).default;
@@ -177,6 +177,19 @@ test("the phone leaves room for the inbox buttons above the comment field from t
   const withButtons = await roomFor(1);
   assert.equal(document.body.textContent.includes("Remove notification"), true);
   assert.deepEqual([plain, withButtons], [74, 106]);
+});
+
+test("the phone comment field of a ticket opened from the inbox sits at the bottom from the first picture", async (t) => {
+  const { show } = browser(t);
+  window.requestAnimationFrame = (draw) => { draw(); return 1; };
+  document.documentElement.style.setProperty("--mobile-dock-h", "65px");
+  const distanceFromBottom = async (opened) => {
+    const field = commentField({ ...phoneTask(), ...opened }, { pathname: "/inbox", dock: true });
+    await show(React.createElement(field, { key: JSON.stringify(opened) }));
+    return [...document.querySelectorAll("[style]")].map((element) => element.style.bottom).find(Boolean);
+  };
+  assert.equal(await distanceFromBottom({}), "65px");
+  assert.equal(await distanceFromBottom({ cachedEditorAfterPaint: true }), "0px");
 });
 
 test("the phone keeps its comment field on screen while the editor loads", async (t) => {
