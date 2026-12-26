@@ -1,3 +1,4 @@
+import type { UserId } from '@/lib/ids'
 import { createHash } from 'crypto'
 import { cache } from 'react'
 
@@ -8,7 +9,7 @@ const revokedTokens = new Map<string, number>()
 const READ_DEADLINE_MS = 300
 const WRITE_DEADLINE_MS = 500
 
-const userRevokedBeforeKey = (userId: number) => `ht_session:user-revoked-before:${userId}`
+const userRevokedBeforeKey = (userId: UserId | number) => `ht_session:user-revoked-before:${userId}`
 
 function verifiedToken(token: string | undefined) {
   const claims = sessionRevocationClaims(token)
@@ -49,7 +50,7 @@ async function withDeadline<T>(operation: () => Promise<T>, milliseconds: number
   }
 }
 
-const readRevocation = cache(async (fingerprint: string, userId: number): Promise<[string | null, string | null]> => {
+const readRevocation = cache(async (fingerprint: string, userId: UserId | number): Promise<[string | null, string | null]> => {
   const redis = await getRedis()
   const [revoked, revokedBefore] = await redis.mget(`ht_session:revoked:${fingerprint}`, userRevokedBeforeKey(userId))
   return [revoked ?? null, revokedBefore ?? null]
@@ -75,7 +76,7 @@ export async function revokeSessionToken(token: string | undefined): Promise<voi
   }
 }
 
-export async function revokeOtherUserSessions(userId: number): Promise<boolean> {
+export async function revokeOtherUserSessions(userId: UserId | number): Promise<boolean> {
   const revokedBefore = Math.floor(Date.now() / 1000)
 
   for (let attempt = 0; attempt < 2; attempt++) {

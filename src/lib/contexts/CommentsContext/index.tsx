@@ -1,3 +1,4 @@
+import type { CommentId } from "@/lib/ids";
 import React, {
   createContext,
   useContext,
@@ -27,13 +28,13 @@ interface CommentsContextProps {
   returnFocusToComment: () => void;
   updateCommentsOnReaction: (
     response: JsonResponse<any>,
-    commentId_: number,
+    commentId_: CommentId | number,
     emojiData: any
   ) => void;
   emojiClickHandler: (
     emojiData: any,
     event: any,
-    commentId?: number
+    commentId?: CommentId | number
   ) => Promise<void>;
   handleClickOutside: (event: any) => void;
   comment: IComment;
@@ -100,7 +101,7 @@ const useHook = (comment: IComment, i: number) => {
 
   const updateCommentsOnReaction = (
     response: JsonResponse<any>,
-    commentId_: number,
+    commentId_: CommentId | number,
     emojiData: any
   ) => {
     if (response.status === 200 || response.status === 202) {
@@ -180,7 +181,7 @@ const useHook = (comment: IComment, i: number) => {
   const emojiClickHandler = async (
     emojiData: any,
     event: any,
-    commentId?: number,
+    commentId?: CommentId | number,
     fastLikeId?: string
   ) => {
     setShowEmojiPickerAtCount(undefined);
