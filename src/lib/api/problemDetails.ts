@@ -41,8 +41,9 @@ export async function withProblemContentType<T>(result: T, request?: RequestLike
   const fields = problemFields(result.status, '', request)
   const detail = firstText(legacy.detail, legacy.message, legacy.error) ?? fields.title
   const title = legacy.type === 'about:blank' ? fields.title : legacy.title ?? fields.title
-  const headers = new Headers(result.headers)
-  headers.delete('Content-Length')
+  const headers = new Headers(
+    Array.from(result.headers.entries()).filter(([name]) => name.toLowerCase() !== 'content-length'),
+  )
   headers.set('Content-Type', PROBLEM_CONTENT_TYPE)
   return NextResponse.json(
     { success: false, code: defaultCode(result.status), ...fields, ...legacy, title, status: result.status, detail },
