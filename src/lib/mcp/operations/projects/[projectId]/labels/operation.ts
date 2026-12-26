@@ -1,5 +1,6 @@
 import { internalServerProblem } from '@/lib/api/problemDetails'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
+import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
@@ -126,6 +127,9 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
     }
     const { name: trimmedName } = input.data
 
+    return await withIdempotentResponse(
+      { request, operation: 'create_label', ctx, projectId, requestBody: parsedBody.body },
+      async () => {
     const existing = await prisma.label.findFirst({
       where: {
         projectId,
@@ -163,6 +167,8 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
         message: `Label "${trimmedName}" created successfully`,
       },
       { status: 201 }
+    )
+      },
     )
   } catch (error) {
     reportMcpOperationCrash(request, error)
