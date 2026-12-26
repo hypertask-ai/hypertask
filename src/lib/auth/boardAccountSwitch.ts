@@ -1,10 +1,9 @@
 "use client";
 
 import { switchAccount } from "@/lib/auth/accounts";
-import { accountSwitchTabHidden, signedInUserId, ticketAccountSwitchAttemptFresh } from "@/lib/auth/ticketDetailLocator";
+import { signedInUserId, ticketAccountSwitchAttemptFresh } from "@/lib/auth/ticketDetailLocator";
 
 export async function submitBoardAccountSwitch(enabled: boolean) {
-  if (accountSwitchTabHidden()) return;
   if (!enabled || !signedInUserId() || !document.getElementById("unauthorized-title")) return;
   const { pathname, search, hash } = window.location;
   if (pathname !== "/project" && pathname !== "/project/") return;
@@ -25,7 +24,6 @@ export async function submitBoardAccountSwitch(enabled: boolean) {
     });
     if (!response.ok) return;
     const decision = await response.json();
-    if (accountSwitchTabHidden()) return;
     if (window.location.pathname + window.location.search + window.location.hash !== returnTo) return;
     if (decision.action === "switch" && typeof decision.sessionToken === "string" && decision.sessionToken) {
       await switchAccount(decision.sessionToken, returnTo);

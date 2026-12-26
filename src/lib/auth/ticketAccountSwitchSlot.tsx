@@ -1,15 +1,40 @@
 "use client";
 
 import { useEffect } from "react";
+import { useFlag } from "@/hooks/useFlag";
 import {
+  ACTIVE_ACCOUNT_TAB,
+  accountTabShouldReload,
+  consumeAccountSwitchNotice,
   signedInUserId,
   syncSwitchedAccountTabs,
 } from "@/lib/auth/ticketDetailLocator";
+import { HTPR_10695_STOP_ACCOUNT_BOOMERANG_FLAG } from "@/lib/flags/keys";
+
+const SHARED_ACCOUNT_PATH =
+  /^\/(?:(?:inbox|my-tasks|all-tasks|scheduled|calendar|chat|reminders|archived|agents|settings(?:\/[^/]+)?)\/?)?$/;
+
+function leaveAccountPagesOnSwitch(userId: number) {
+  consumeAccountSwitchNotice();
+  try {
+    window.localStorage.setItem(ACTIVE_ACCOUNT_TAB, String(userId));
+  } catch {}
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== ACTIVE_ACCOUNT_TAB || !accountTabShouldReload(userId, event.newValue)) return;
+    if (SHARED_ACCOUNT_PATH.test(window.location.pathname)) window.location.reload();
+    else window.location.assign("/inbox");
+  };
+  window.addEventListener("storage", onStorage);
+  return () => window.removeEventListener("storage", onStorage);
+}
 
 export function TicketAccountSwitchSlot() {
   const userId = signedInUserId();
-  useEffect(() => {
+  const stopBoomerang = useFlag(HTPR_10695_STOP_ACCOUNT_BOOMERANG_FLAG);
+  useEffect(stopBoomerang ? () => {
+    if (userId > 0) return leaveAccountPagesOnSwitch(userId);
+  } : () => {
     if (userId > 0) return syncSwitchedAccountTabs(userId, () => {});
-  }, [userId]);
+  }, [userId, stopBoomerang]);
   return null;
 }

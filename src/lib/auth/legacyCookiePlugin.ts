@@ -17,7 +17,6 @@ import {
   signSession,
 } from '@/lib/auth/session'
 import { revokeSessionToken } from '@/lib/auth/sessionRevocation'
-import { ACCOUNT_SWITCH_GUARD, ACCOUNT_SWITCH_GUARD_SECONDS } from '@/lib/auth/ticketDetailLocator'
 import { slimUserForCookie } from '@/lib/auth/slimUserCookie'
 import { getThemeCookieOptions } from '@/lib/auth/themeCookie'
 import authConfig from '@/lib/configs/auth.config'
@@ -222,15 +221,7 @@ export function legacyCookiePlugin() {
         {
           matcher: (ctx) => ctx.path === '/sign-out' || ctx.path === '/multi-session/set-active',
           handler: createAuthMiddleware(async (ctx) => {
-            if (ctx.path === '/multi-session/set-active') {
-              if (!ctx.context.newSession) return
-              ctx.setCookie(ACCOUNT_SWITCH_GUARD, '1', {
-                httpOnly: false,
-                sameSite: 'lax',
-                maxAge: ACCOUNT_SWITCH_GUARD_SECONDS,
-                path: '/',
-              })
-            }
+            if (ctx.path === '/multi-session/set-active' && !ctx.context.newSession) return
             await revokeSessionToken(ctx.getCookie?.(SESSION_COOKIE) ?? undefined)
           }),
         },

@@ -931,11 +931,11 @@ test("the toast names the account that was switched to and other tabs reload", (
     assert.equal(local.get("ht-active-account"), String(OWNER));
     const oldTab = listeners[0][1];
     oldTab({ key: "ht-active-account", newValue: String(OWNER) });
-    assert.deepEqual(events, [["assign", "/inbox"]]);
+    assert.deepEqual(events, ["reload"]);
     oldTab({ key: "ht-active-account", newValue: String(WRONG) });
-    assert.deepEqual(events, [["assign", "/inbox"]]);
+    assert.deepEqual(events, ["reload"]);
     oldTab({ key: "other", newValue: "9" });
-    assert.deepEqual(events, [["assign", "/inbox"]]);
+    assert.deepEqual(events, ["reload"]);
     stopOldTab();
     stopNewTab();
 
@@ -947,7 +947,7 @@ test("the toast names the account that was switched to and other tabs reload", (
     locator.syncSwitchedAccountTabs(MEMBER, (message) => notices.push(message));
     assert.deepEqual(notices, ["Switched to member@example.com"]);
     listeners.at(-1)[1]({ key: "ht-active-account", newValue: String(MEMBER) });
-    assert.deepEqual(events, [["assign", "/inbox"]]);
+    assert.deepEqual(events, ["reload"]);
     assert.equal(cookie.includes("ticket-account-switched=1"), false);
     assert.equal(locator.ticketAccountSwitchLanded(), false);
   } finally {

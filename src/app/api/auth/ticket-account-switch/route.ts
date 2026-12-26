@@ -199,7 +199,11 @@ function previousBoardCookie(target: AccountSwitchTarget) {
 
 export async function GET(request: Request) {
   if (prefetching(request)) {
-    return new Response(null, { status: 204, headers: { "cache-control": "private, no-store" } });
+    const { HTPR_10695_STOP_ACCOUNT_BOOMERANG_FLAG, isFeatureEnabled } = await import("@/lib/flags");
+    const viewer = await getServerCookieUser();
+    if (viewer && await isFeatureEnabled(HTPR_10695_STOP_ACCOUNT_BOOMERANG_FLAG, viewer.id)) {
+      return new Response(null, { status: 204, headers: { "cache-control": "private, no-store" } });
+    }
   }
   const query = new URL(request.url).searchParams;
   const destination = accountSwitchDestination(query.get("to"));
