@@ -8520,7 +8520,7 @@
                         "agent_invocations": {
                           "type": "array",
                           "items": {
-                            "$ref": "#/components/schemas/InboxItemSummary"
+                            "$ref": "#/components/schemas/AgentInvocation"
                           }
                         }
                       },
@@ -8544,7 +8544,7 @@
                             "user_notifications": {
                               "type": "array",
                               "items": {
-                                "type": "object"
+                                "$ref": "#/components/schemas/InboxItemSummary"
                               }
                             },
                             "agent_structured_data": {
@@ -8553,7 +8553,7 @@
                             "agent_notifications": {
                               "type": "array",
                               "items": {
-                                "type": "object"
+                                "$ref": "#/components/schemas/InboxItemSummary"
                               }
                             },
                             "user_splits_no_important": {
@@ -8587,7 +8587,7 @@
                             "user_notifications": {
                               "type": "array",
                               "items": {
-                                "type": "object"
+                                "$ref": "#/components/schemas/InboxItemSummary"
                               }
                             },
                             "splitsNoImportant": {
@@ -21887,6 +21887,51 @@
           "detail"
         ]
       },
+      "AgentInvocation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "task_id": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "project_id": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "comment_id": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "from_user_id": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "task_id",
+          "project_id",
+          "comment_id",
+          "from_user_id",
+          "created_at"
+        ]
+      },
       "AgentLogEntry": {
         "type": "object",
         "properties": {
@@ -22604,46 +22649,104 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "number"
+            "type": "integer"
           },
-          "task_id": {
+          "type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "seen": {
+            "type": "boolean"
+          },
+          "userId": {
+            "type": "integer"
+          },
+          "agentId": {
             "type": [
-              "number",
+              "string",
               "null"
             ]
           },
-          "project_id": {
+          "fromUserId": {
             "type": [
-              "number",
+              "integer",
               "null"
             ]
           },
-          "comment_id": {
+          "fromAgentId": {
             "type": [
-              "number",
+              "string",
               "null"
             ]
           },
-          "from_user_id": {
+          "projectId": {
             "type": [
-              "number",
+              "integer",
               "null"
             ]
           },
-          "created_at": {
+          "taskId": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "commentId": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
             "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            "format": "date-time"
+          },
+          "archivedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "project": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "task": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "comment": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "fromUser": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "fromAgent": {
+            "type": [
+              "object",
+              "null"
+            ]
           }
-        },
-        "required": [
-          "id",
-          "task_id",
-          "project_id",
-          "comment_id",
-          "from_user_id",
-          "created_at"
-        ]
+        }
       },
       "LabelSummary": {
         "type": "object",

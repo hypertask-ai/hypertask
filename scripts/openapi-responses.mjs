@@ -24,6 +24,7 @@ const ENTITIES = {
   DraftSummary: "id:int taskId:int ticketNumber:str draftType:str text:str status:str updatedAt:date createdBy:UserReference",
   FeatureFlag: "key:str kind:str mode:str description:str keep:bool ticketId:str|null ticketUrl:str|null ticketTitle:str|null shippedOn:str|null removalTaskId:int|null updatedAt:date|null releasedAt:date|null lastChange:obj|null",
   FeatureFlagReview: "id:int key:str mode:str reviewerUserId:int reviewerAgentId:str aiReviewUrl:str independentReview:str liveQaUrl:str inboxCyclePassed:bool deployedSha:str|null createdAt:date usedAt:date|null usedByChangeId:int|null",
+  InboxItemSummary: "id:int type:str status:str seen:bool userId:int agentId:str|null fromUserId:int|null fromAgentId:str|null projectId:int|null taskId:int|null commentId:int|null message:str|null createdAt:date archivedAt:date|null project:obj|null task:obj|null comment:obj|null fromUser:obj|null fromAgent:obj|null",
   LabelSummary: "id:str name:str color:str",
   ManagementKey: "id:str name:str|null start:str|null permissions:obj|null enabled:bool lastRequest:date|null expiresAt:date|null createdAt:date teamScoped:bool team:obj|null",
   NamedReference: "id:int name:str title:str|null",
@@ -197,13 +198,13 @@ export const RESPONSE_FIELDS = {
 };
 
 const LISTED_ENTITIES = {
-  customField: "CustomFieldSummary", customFields: "CustomFieldSummary", draft: "DraftSummary", drafts: "DraftSummary",
+  agent_notifications: "InboxItemSummary", user_notifications: "InboxItemSummary", customField: "CustomFieldSummary", customFields: "CustomFieldSummary", draft: "DraftSummary", drafts: "DraftSummary",
   labels: "LabelSummary", page: "PageSummary", pages: "PageSummary", projects: "ProjectSummary",
   section: "SectionSummary", sections: "SectionSummary", skill: "SkillSummary", skills: "SkillSummary",
   task: "TaskDetail", tasks: "TaskSummary", view: "ViewSummary", views: "ViewSummary",
 };
 const REGISTRY_ENTITIES = {
-  agent_invocations: "InboxItemSummary", decision_request: "DecisionSummary", decision_requests: "DecisionSummary",
+  agent_invocations: "AgentInvocation", decision_request: "DecisionSummary", decision_requests: "DecisionSummary",
   entry: "TimeEntrySummary", subscription: "WebhookSummary", subscriptions: "WebhookSummary",
 };
 

@@ -192,6 +192,7 @@ test("HTPR-10906: success responses publish typed schemas", () => {
   const [listed] = successOf("get", "/api/mcp/tasks").anyOf;
   assert.deepEqual(listed.properties.tasks.items, { $ref: "#/components/schemas/TaskSummary" });
   assert.deepEqual(successOf("get", "/api/mcp/projects").properties.projects.items, { $ref: "#/components/schemas/ProjectSummary" });
+  assert.equal(successOf("get", "/api/mcp/inbox/list").anyOf[1].anyOf[0].properties.user_notifications.items.$ref, "#/components/schemas/InboxItemSummary");
 });
 
 test("HTPR-10906: every local reference resolves", () => {
