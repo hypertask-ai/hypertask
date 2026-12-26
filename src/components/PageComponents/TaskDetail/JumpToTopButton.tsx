@@ -4,9 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { ArrowUp } from "lucide-react";
 import Tooltip from "@/components/Common/Tooltip";
-import { useFlag } from "@/hooks/useFlag";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
-import { HTPR_8998_JUMP_TO_TOP_FLAG } from "@/lib/flags/definitions/htpr-8998-jump-to-top";
 
 const SCROLL_THRESHOLD = 320;
 
@@ -43,22 +41,19 @@ type JumpToTopButtonProps = {
 };
 
 const JumpToTopButton = ({ scrollElementRef, lastGPress }: JumpToTopButtonProps) => {
-  const jumpToTopEnabled = useFlag(HTPR_8998_JUMP_TO_TOP_FLAG);
   const [visible, setVisible] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!jumpToTopEnabled) return;
     const element = scrollElementRef?.current ?? null;
     const target: EventTarget = element ?? window;
     const update = () => setVisible(scrollTopFor(element) > SCROLL_THRESHOLD);
     update();
     target.addEventListener("scroll", update, { passive: true });
     return () => target.removeEventListener("scroll", update);
-  }, [jumpToTopEnabled, scrollElementRef]);
+  }, [scrollElementRef]);
 
   useEffect(() => {
-    if (!jumpToTopEnabled) return;
     const instance = Symbol("jumpToTop");
     mountedInstances.push(instance);
     let lastG: number | null = null;
@@ -93,15 +88,15 @@ const JumpToTopButton = ({ scrollElementRef, lastGPress }: JumpToTopButtonProps)
       const index = mountedInstances.lastIndexOf(instance);
       if (index !== -1) mountedInstances.splice(index, 1);
     };
-  }, [jumpToTopEnabled, scrollElementRef, lastGPress]);
+  }, [scrollElementRef, lastGPress]);
 
-  return jumpToTopEnabled && visible ? (
+  return visible ? (
     <button
       ref={buttonRef}
       type="button"
       aria-label="Jump to top"
       onClick={() => scrollToTopOf(scrollElementRef?.current ?? null)}
-      className="fixed bottom-20 right-4 z-menu flex h-10 w-10 items-center justify-center rounded-full [.ht-square-corners_&]:rounded-[4px] border border-light-black-border-1 bg-back-button text-white-black shadow-customshadow-2 transition-colors hover:bg-hover-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-container-outline md:bottom-6 md:right-[calc(var(--ht-ai-sidebar-width,0px)_+_1.5rem)]"
+      className="fixed bottom-[calc(var(--ticket-composer-h,0px)_+_20px)] right-[76px] z-menu flex h-10 w-10 items-center justify-center rounded-full [.ht-square-corners_&]:rounded-[4px] border border-light-black-border-1 bg-back-button text-white-black shadow-customshadow-2 transition-colors hover:bg-hover-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-container-outline md:bottom-6 md:right-[calc(var(--ht-ai-sidebar-width,0px)_+_1.5rem)]"
     >
       <ArrowUp size={18} strokeWidth={1.75} />
       <Tooltip portal left={0} bottom={0} text="Jump to top" keyCombination={["G", "G"]} />

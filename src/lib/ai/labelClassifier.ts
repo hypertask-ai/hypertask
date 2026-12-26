@@ -16,6 +16,7 @@ import { batchEligibleFunding, batchEligibleModel, labelTaskContentHash } from "
 import { submitSmartLabelBatch } from "@/lib/ai/labelClassifierBatch";
 import { convertHtmlToText } from "@/app/api/ai/_lib/taskContent";
 import { generalConfig } from "@/lib/configs/general.config";
+import type { AgentId, ProjectId, TaskId, TeamId, UserId } from "@/lib/ids";
 import {
   LABEL_CLASSIFIER_INSTRUCTIONS,
   LABEL_CLASSIFIER_MAX_OUTPUT_TOKENS,
@@ -49,11 +50,11 @@ export async function classifyTaskAgainstLabels(
   task: LabelClassifierTask,
   definitions: AiLabelDefinition[],
   tags?: {
-    userId?: number | null;
-    projectId?: number | null;
-    teamId?: string | null;
-    taskId?: number | null;
-    agentId?: string | null;
+    userId?: UserId | number | null;
+    projectId?: ProjectId | number | null;
+    teamId?: TeamId | string | null;
+    taskId?: TaskId | number | null;
+    agentId?: AgentId | string | null;
   }
 ): Promise<string[] | null> {
   if (definitions.length === 0) return [];
@@ -152,8 +153,8 @@ export async function applyAiLabelVerdict({
   contentHash,
   classificationSnapshot,
 }: {
-  taskId: number;
-  projectId: number;
+  taskId: TaskId | number;
+  projectId: ProjectId | number;
   definitions: AiLabelDefinition[];
   matchingLabelIds: string[];
   actor: IUser;
@@ -161,10 +162,20 @@ export async function applyAiLabelVerdict({
   contentHash?: string;
   classificationSnapshot?: { inputHash: string; assigned: boolean };
 }) {
-  const currentTask = await prisma.task.findFirst({
-    where: { id: taskId, projectId, status: "Normal" },
-    select: { updatedAt: true, title: true, description: true, description_: { select: { content: true } } },
-  });
+  const [currentTask, currentLabels] = await Promise.all([
+    prisma.task.findFirst({
+      relationLoadStrategy: "join",
+      where: { id: taskId, projectId, status: "Normal" },
+      select: { updatedAt: true, title: true, description: true, description_: { select: { content: true } } },
+    }),
+    prisma.label.findMany({
+      where: {
+        id: { in: definitions.map(({ labelId }) => labelId) },
+        ai_prompt: { not: null },
+      },
+      select: { id: true, ai_prompt: true, value: true },
+    }),
+  ]);
   if (!currentTask?.updatedAt) return;
   if (contentHash) {
     const currentHash = labelTaskContentHash({
@@ -174,13 +185,6 @@ export async function applyAiLabelVerdict({
     if (currentHash !== contentHash) return "stale";
   } else if (currentTask.updatedAt.getTime() > snapshotAt.getTime()) return;
 
-  const currentLabels = await prisma.label.findMany({
-    where: {
-      id: { in: definitions.map(({ labelId }) => labelId) },
-      ai_prompt: { not: null },
-    },
-    select: { id: true, ai_prompt: true, value: true },
-  });
   const currentPrompts = new Map(
     currentLabels.map(({ id, ai_prompt }) => [id, ai_prompt?.trim()])
   );
@@ -215,6 +219,7 @@ export async function applyAiLabelVerdict({
     }
     if (contentHash) {
       const locked = await tx.task.findUnique({
+        relationLoadStrategy: "join",
         where: { id: taskId },
         select: { title: true, description: true, description_: { select: { content: true } } },
       });
@@ -230,6 +235,7 @@ export async function applyAiLabelVerdict({
     }
 
     const existing = await tx.taskLabel.findMany({
+      relationLoadStrategy: "join",
       where: { taskId, labelId: { in: aiLabelIds } },
       include: { label: true },
     });
@@ -248,6 +254,7 @@ export async function applyAiLabelVerdict({
       if (lockedLabels[0]?.ai_prompt?.trim() !== definition.prompt) return { changed: false, deliveryIds: [] as string[] };
     }
     const labelsBefore = await tx.taskLabel.findMany({
+      relationLoadStrategy: "join",
       where: { taskId },
       include: { label: true },
     });
@@ -267,6 +274,7 @@ export async function applyAiLabelVerdict({
 
     for (const labelId of toAdd) {
       const taskLabel = await tx.taskLabel.upsert({
+        relationLoadStrategy: "join",
         where: { taskId_labelId: { taskId, labelId } },
         create: { taskId, labelId },
         update: {},
@@ -311,6 +319,7 @@ export async function applyAiLabelVerdict({
     }
 
     const labelsAfter = await tx.taskLabel.findMany({
+      relationLoadStrategy: "join",
       where: { taskId },
       include: { label: true },
     });
@@ -340,14 +349,16 @@ export async function applyAiLabelVerdict({
     }
     void broadcastBoardChange(projectId, { originUserId: actor.id });
   }
+  return undefined;
 }
 
 export async function classifyLabelItemInstantly(
-  taskId: number,
-  projectId: number,
+  taskId: TaskId | number,
+  projectId: ProjectId | number,
   definitions: AiLabelDefinition[],
 ) {
   const task = await prisma.task.findFirst({
+    relationLoadStrategy: "join",
     where: { id: taskId, projectId, status: "Normal" },
     select: {
       id: true,
@@ -381,11 +392,11 @@ async function classifyTaskWithDefinitions({
     id: number;
     title: string;
     description: string | null;
-    userId: number;
-    agentId: string | null;
-    projectId: number;
+    userId: UserId | number;
+    agentId: AgentId | string | null;
+    projectId: ProjectId | number;
     description_: { content: string } | null;
-    project: { teamId: string | null };
+    project: { teamId: TeamId | string | null };
   };
   definitions: AiLabelDefinition[];
   actor: IUser;
@@ -424,7 +435,7 @@ async function classifyTaskWithDefinitions({
   });
 }
 
-export async function classifyNewTaskAiLabels(taskId: number, projectId: number) {
+export async function classifyNewTaskAiLabels(taskId: TaskId | number, projectId: ProjectId | number) {
   const labelsPickedByCreator = await prisma.taskLabel.findMany({
     where: { taskId },
     select: { labelId: true },
@@ -437,23 +448,23 @@ export async function classifyNewTaskAiLabels(taskId: number, projectId: number)
   );
 }
 
-export function scheduleClassifyTaskAiLabels(taskId: number, projectId: number, agentId?: string | null) {
+export function scheduleClassifyTaskAiLabels(taskId: TaskId | number, projectId: ProjectId | number, agentId?: AgentId | string | null) {
   waitUntil(classifyTaskAiLabels(taskId, projectId, new Set(), { agentId }).catch(console.error));
 }
 
-export function scheduleClassifyNewTaskAiLabels(taskId: number, projectId: number) {
+export function scheduleClassifyNewTaskAiLabels(taskId: TaskId | number, projectId: ProjectId | number) {
   waitUntil(classifyNewTaskAiLabels(taskId, projectId).catch(console.error));
 }
 
-export function scheduleBackfillAiLabel(labelId: string, userId?: number) {
+export function scheduleBackfillAiLabel(labelId: string, userId?: UserId | number) {
   waitUntil(backfillAiLabel(labelId, userId).catch(console.error));
 }
 
 export async function classifyTaskAiLabels(
-  taskId: number,
-  projectId: number,
+  taskId: TaskId | number,
+  projectId: ProjectId | number,
   labelIdsLeftToCreator: ReadonlySet<string> = new Set(),
-  trigger?: { agentId?: string | null; skipAgentCreated?: boolean },
+  trigger?: { agentId?: AgentId | string | null; skipAgentCreated?: boolean },
 ) {
   if (trigger?.agentId || trigger?.skipAgentCreated) {
     const authored = await prisma.task.findFirst({
@@ -473,6 +484,7 @@ export async function classifyTaskAiLabels(
   if (definitions.length === 0) return;
 
   const task = await prisma.task.findFirst({
+    relationLoadStrategy: "join",
     where: { id: taskId, projectId, status: "Normal" },
     select: {
       id: true,
@@ -497,16 +509,16 @@ export async function classifyTaskAiLabels(
 }
 
 async function trySmartLabelBatch(
-  userId: number | undefined,
+  userId: UserId | number | undefined,
   label: { id: string; prompt: string },
   tasks: Array<{
     id: number;
     title: string;
     description: string | null;
-    projectId: number;
+    projectId: ProjectId | number;
     updatedAt: Date | null;
     description_: { content: string } | null;
-    project: { teamId: string | null };
+    project: { teamId: TeamId | string | null };
     classificationSnapshot?: { inputHash: string; assigned: boolean };
   }>,
 ): Promise<boolean> {
@@ -516,7 +528,10 @@ async function trySmartLabelBatch(
     if (!teamId) return false;
     const gatewayKey = await getTeamGatewayApiKey({ trustedTeamId: teamId });
     if (!gatewayKey) return false;
-    const holdsOn = typeof remainingSpendPathEnabled === "function" && await remainingSpendPathEnabled(teamId).catch(() => false);
+    const holdsOn = typeof remainingSpendPathEnabled === "function" && await remainingSpendPathEnabled(teamId).catch((error: unknown) => {
+      console.warn("[labelClassifier] Remaining spend path check failed", error instanceof Error ? error.name : "unknown");
+      return false;
+    });
     const gatewayFundingSource = gatewayFundingSourceForApiKey(gatewayKey);
     if (!batchEligibleFunding(gatewayFundingSource, await teamPlanAllowanceEnabled(teamId), holdsOn)) return false;
     if (!(await fundedBatchAllowed({ gatewayApiKey: gatewayKey, fundingSource: gatewayFundingSource, teamId, userId }))) return false;
@@ -548,7 +563,7 @@ async function trySmartLabelBatch(
   }
 }
 
-export async function backfillAiLabel(labelId: string, userId?: number) {
+export async function backfillAiLabel(labelId: string, userId?: UserId | number) {
   const label = await prisma.label.findUnique({
     where: { id: labelId },
     select: { id: true, projectId: true, ai_prompt: true },
@@ -557,6 +572,7 @@ export async function backfillAiLabel(labelId: string, userId?: number) {
   if (!label?.projectId || !prompt) return;
 
   const candidates = await prisma.task.findMany({
+    relationLoadStrategy: "join",
     where: { projectId: label.projectId, status: "Normal" },
     take: BACKFILL_LIMIT,
     orderBy: { id: "asc" },

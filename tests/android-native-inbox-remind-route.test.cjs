@@ -6,7 +6,7 @@ const test = require('node:test')
 const route = fs.readFileSync(
   path.join(process.cwd(), 'src/lib/mcp/operations/inbox/archive/operation.ts'),
   'utf8'
-)
+) + fs.readFileSync('src/lib/mcp/registry/inbox.ts', 'utf8')
 
 test('native archive route reminder mode authenticates and scopes notifications to the caller', () => {
   assert.match(route, /validateMcpAuth\(request\)/)

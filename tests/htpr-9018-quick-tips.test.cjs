@@ -4,9 +4,7 @@ const React = require("react");
 const { mount } = require("./helpers/htpr-7260-ui.cjs");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const TICKET_FLAG = "htpr-9018-quick-tips";
 const COMMAND_MENU_KEYCAP = "bg-label-span";
-const TODAY_KEYCAP = "bg-[var(--bg-quick-tip-key)]";
 
 function atoms() {
   return {
@@ -20,7 +18,7 @@ function atoms() {
   };
 }
 
-function loadBar({ ticketFlagOn }) {
+function loadBar() {
   const opened = [];
   const loaded = loadModule("src/components/Global/BottomSettings_QuickTips.tsx", {
     "@/store": atoms(),
@@ -28,12 +26,7 @@ function loadBar({ ticketFlagOn }) {
       useRecoilState: (atom) => React.useState(atom.__initial),
       useRecoilValue: (atom) => atom.__initial,
     },
-    "@/hooks/useFlag": {
-      useFlag: (key) => (key === TICKET_FLAG ? ticketFlagOn : false),
-    },
-    "@/hooks/MultiPages/AIChat/useAiChatMainContentLayout": {
-      useAiChatMainContentLayout: () => ({ mainContentWidth: "100%", sidebarRightOffsetPx: 0 }),
-    },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/hooks/RecoilRoot/useHypertasksRecoilStates": {
       default: () => ({ toggleShowCommands() {}, openShortcuts: () => opened.push(true) }),
     },
@@ -79,8 +72,8 @@ function loadBar({ ticketFlagOn }) {
   return { Bar: loaded.default, opened };
 }
 
-async function renderBar(options) {
-  const { Bar, opened } = loadBar(options);
+async function renderBar() {
+  const { Bar, opened } = loadBar();
   const ui = mount();
   const observer = global.ResizeObserver;
   global.ResizeObserver = class {
@@ -91,6 +84,7 @@ async function renderBar(options) {
   const bar = ui.container.querySelector(".quick-tips-bar");
   return {
     bar,
+    container: ui.container,
     opened,
     keys: () => [...bar.querySelectorAll("kbd")],
     async close() {
@@ -101,8 +95,8 @@ async function renderBar(options) {
   };
 }
 
-test("flag on: six tips, thin rules and the command menu keycaps", async () => {
-  const view = await renderBar({ ticketFlagOn: true });
+test("six tips, thin rules and the command menu keycaps", async () => {
+  const view = await renderBar();
   try {
     const { bar, keys } = view;
     assert.ok(bar, "the tips bar renders");
@@ -133,8 +127,8 @@ test("flag on: six tips, thin rules and the command menu keycaps", async () => {
   }
 });
 
-test("flag on: All shortcuts opens the shortcuts panel", async () => {
-  const view = await renderBar({ ticketFlagOn: true });
+test("All shortcuts opens the shortcuts panel", async () => {
+  const view = await renderBar();
   try {
     const link = [...view.bar.querySelectorAll("button")].find(
       (button) => button.textContent === "All shortcuts",
@@ -142,27 +136,6 @@ test("flag on: All shortcuts opens the shortcuts panel", async () => {
     assert.ok(link, "the bar ends with an All shortcuts link");
     await React.act(async () => link.click());
     assert.deepEqual(view.opened, [true]);
-  } finally {
-    await view.close();
-  }
-});
-
-test("flag off: the bar keeps today's dots, keycaps and tip list", async () => {
-  const view = await renderBar({ ticketFlagOn: false });
-  try {
-    const { bar } = view;
-    assert.ok(bar, "the tips bar renders");
-    assert.equal(bar.querySelectorAll(".rounded-full").length, 8, "the round dots are still there");
-    assert.equal(bar.querySelectorAll(".w-px").length, 0, "no thin rules while the flag is off");
-    assert.equal(
-      [...bar.querySelectorAll("button")].filter((button) => button.textContent === "All shortcuts").length,
-      0,
-    );
-    assert.match(bar.textContent, /change board/i);
-    assert.doesNotMatch(bar.className, /rounded-\[4px\]/);
-    for (const key of view.keys()) {
-      assert.ok(key.className.includes(TODAY_KEYCAP), "today's keycap style is unchanged");
-    }
   } finally {
     await view.close();
   }
@@ -203,4 +176,36 @@ test("All shortcuts closes the command center before it opens the panel", () => 
   assert.equal(commands.show, false, "the command center is closed");
   assert.equal(shortcuts, true, "the shortcuts panel opens");
   assert.equal(state.showSidebar, false);
+});
+
+function rightEdge(bar) {
+  let value = bar.style.right;
+  for (let match; (match = /^var\((--[\w-]+)(?:,\s*(.+))?\)$/.exec(value)); ) {
+    value = window.getComputedStyle(bar).getPropertyValue(match[1]) || match[2];
+  }
+  return value;
+}
+
+test("the bar ends where the chat begins, from the first picture until the app has taken over", async () => {
+  const { TICKET_SIDEBAR_BOOT_CSS } = loadModule("src/lib/ticketSidebarBoot.ts");
+  const view = await renderBar();
+  try {
+    const page = document.documentElement;
+    const styles = document.createElement("style");
+    styles.textContent = TICKET_SIDEBAR_BOOT_CSS;
+    document.head.append(styles);
+    assert.equal(rightEdge(view.bar), "0px", "no chat, no gap");
+    view.container.id = "gear";
+    view.container.style.setProperty("--ai-chat-width", "0px");
+    page.style.setProperty("--ticket-sidebar-width", "517px");
+    for (const [chat, edge] of [["reserved", "517px"], ["overlay", "517px"], ["closed", "0px"]]) {
+      page.dataset.ticketSidebar = chat;
+      assert.equal(rightEdge(view.bar), edge, chat);
+    }
+    delete page.dataset.ticketSidebar;
+    view.container.style.setProperty("--ai-chat-width", "517px");
+    assert.equal(rightEdge(view.bar), "517px", "the app holds the same edge");
+  } finally {
+    await view.close();
+  }
 });

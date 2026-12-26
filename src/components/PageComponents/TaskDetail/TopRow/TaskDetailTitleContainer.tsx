@@ -40,7 +40,8 @@ const TaskDetailTitleContainer = ({ containerRef, toggleDueDate, clearDesktopNav
     };
   }, []);
 
-  const hasSummary = !!currentTask?.Task_Summary?.[0]?.content;
+  const summaryPending = !cachedLayout && !!currentTask && currentTask.Task_Summary === undefined;
+  const hasSummary = summaryPending || !!currentTask?.Task_Summary?.[0]?.content;
   const summary = hasSummary && currentTask?.Task_Summary?.[0]?.content && (
     _mbl ? (
       <TaskSummaryMobile markdown={currentTask.Task_Summary[0].content} />
@@ -68,7 +69,7 @@ const TaskDetailTitleContainer = ({ containerRef, toggleDueDate, clearDesktopNav
           <div data-task-summary-slot className={_mbl ? "h-10 w-full shrink-0" : "h-[21px] w-full shrink-0"}>
             {summary}
           </div>
-        ) : summary}
+        ) : summaryPending ? <div data-task-summary-slot className={_mbl ? "h-[31px]" : "h-5"} /> : summary}
 
         <MobileTaskDueDate
           dueDate={currentTask?.dueDate}

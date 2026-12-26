@@ -1,4 +1,5 @@
 import { clearBoardRevocationTombstone } from "@/lib/boardSync/revocationTombstone";
+import type { ProjectId } from "@/lib/ids";
 
 export const clearAllLocalReadModels = async (): Promise<boolean> => {
   const [
@@ -23,7 +24,7 @@ export const clearAllLocalReadModels = async (): Promise<boolean> => {
 
 export const clearRevokedBoardReadModel = async (
   accountId: number,
-  projectId: number,
+  projectId: ProjectId | number,
 ): Promise<boolean> => {
   const { revokeBoardReadModel } = await import(
     "@/lib/boardSync/indexedDbReadModel"
@@ -33,7 +34,7 @@ export const clearRevokedBoardReadModel = async (
 
 export const clearRevokedBoardMarker = async (
   accountId: number,
-  projectId: number,
+  projectId: ProjectId | number,
 ): Promise<void> => {
   clearBoardRevocationTombstone(accountId, projectId);
   const { clearBoardReadModelRevocation } = await import(

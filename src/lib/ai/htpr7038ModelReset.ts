@@ -86,7 +86,9 @@ export const ensureHtpr7038ModelReset = cache(async (viewerId: User["id"]): Prom
       ]);
       if (autoDone && resetDone) return "done";
       hadMissingMarker = true;
-    } catch {}
+    } catch (error) {
+      console.warn("[HTPR-7038] Marker lookup failed; continuing with the reset", error instanceof Error ? error.name : "unknown");
+    }
   }
   const switched = await ensureHtpr9019ModelChoiceAuto(userId);
   if (switched === "failed") return "failed";
@@ -99,7 +101,9 @@ export const ensureHtpr7038ModelReset = cache(async (viewerId: User["id"]): Prom
         prisma.htpr7038ModelChoiceResetDone.findUnique({ where: { userId }, select: { userId: true } }),
       ]);
       if (autoDoneAfter && resetDoneAfter) return "reset";
-    } catch {}
+    } catch (error) {
+      console.warn("[HTPR-7038] Marker recheck failed; keeping the reset result", error instanceof Error ? error.name : "unknown");
+    }
   }
   return reset;
 });

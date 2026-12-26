@@ -1,7 +1,8 @@
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 
 export type McpAddMemberTarget =
-  | { kind: "agent"; agentId: string }
-  | { kind: "user_id"; userId: number }
+  | { kind: "agent"; agentId: AgentId | string }
+  | { kind: "user_id"; userId: UserId | number }
   | { kind: "email"; email: string }
   | { kind: "invalid"; reason: string };
 
@@ -40,7 +41,7 @@ export function resolveMcpAddMemberTarget(userToAdd: unknown): McpAddMemberTarge
   };
 }
 
-export function mcpPendingInviteResponse(projectId: number, inviteId: string | null) {
+export function mcpPendingInviteResponse(projectId: ProjectId | number, inviteId: string | null) {
   return {
     success: true as const,
     projectId,
@@ -50,11 +51,11 @@ export function mcpPendingInviteResponse(projectId: number, inviteId: string | n
 }
 
 export function mcpAddedMemberResponse(
-  projectId: number,
+  projectId: ProjectId | number,
   outcome: "added" | "already_member",
   member: {
     id: number | null;
-    userId: number;
+    userId: UserId | number;
     displayName: string | null;
     email: string | null;
   },

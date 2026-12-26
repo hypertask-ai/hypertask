@@ -38,4 +38,5 @@ export default async function scheduleTaskSummaryGeneration(req: IReq) {
 
     return res;
   }
+  return undefined;
 }

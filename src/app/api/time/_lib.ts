@@ -1,4 +1,5 @@
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import type { TaskId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { NextRequest, NextResponse } from "next/server";
@@ -20,7 +21,10 @@ export async function getTimeRequestUser(request: NextRequest) {
   return { userId: session.userId, response: null };
 }
 
-export async function validateTimeTaskAccess(userId: number, taskId: number) {
+export async function validateTimeTaskAccess(
+  userId: UserId | number,
+  taskId: TaskId | number,
+) {
   const task = await prisma.task.findFirst({
     where: {
       id: taskId,

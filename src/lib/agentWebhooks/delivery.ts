@@ -98,6 +98,7 @@ export async function deliverAgentWebhook(
   if (claimed.count === 0) return { status: "skipped" };
 
   const delivery = await prisma.agentWebhookDelivery.findFirst({
+    relationLoadStrategy: "join",
     where: { id: deliveryId, processingAt: now },
     include: {
       subscription: {
@@ -131,26 +132,29 @@ export async function deliverAgentWebhook(
     if (
       typeof projectId === "number" &&
       (delivery.subscription.projectId == null ||
-        delivery.subscription.projectId === projectId)
+        delivery.subscription.projectId === projectId) &&
+      (taskId == null || typeof taskId === "number")
     ) {
-      authorized = Boolean(await prisma.project.findFirst({
+      const projectPromise = prisma.project.findFirst({
         where: {
           id: projectId,
           status: { not: "Deleted" },
           members: { some: { agentId: delivery.subscription.agentId } },
         },
         select: { id: true },
-      }));
-      if (authorized && taskId != null) {
-        authorized = typeof taskId === "number" && Boolean(await prisma.task.findFirst({
-          where: {
-            id: taskId,
-            projectId,
-            status: { not: "Deleted" },
-          },
-          select: { id: true },
-        }));
-      }
+      });
+      const taskPromise = taskId != null
+        ? prisma.task.findFirst({
+            where: {
+              id: taskId,
+              projectId,
+              status: { not: "Deleted" },
+            },
+            select: { id: true },
+          })
+        : Promise.resolve({ id: taskId });
+      const [project, task] = await Promise.all([projectPromise, taskPromise]);
+      authorized = project != null && task != null;
     }
     if (!authorized) {
       await prisma.agentWebhookDelivery.updateMany({

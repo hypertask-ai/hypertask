@@ -1,7 +1,5 @@
 import { ILabel, IView } from "@/models/model";
 import { activeBuiltinViewsAtom, appShellRailAtom, boardViewsOverflowHiddenAtom, currentProjectAtom, currentUserAtom, hiddenViewTabIdsAtom, showEmptyViewTabsAtom } from "@/store";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_10399_BOARD_VIEWS_WRAP_TOGGLE_FLAG } from "@/lib/flags/definitions/htpr-10399-board-views-wrap-toggle";
 import { ChangeEvent, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Eye, EyeOff, GripVertical, LayoutGrid, Lock, Rows3, Settings, Sparkles, Trash2, UsersRound, X } from "lucide-react";
 import { DragDropContext, Draggable, Droppable, type DropResult } from "@hello-pangea/dnd";
@@ -45,7 +43,6 @@ const ManageViews: React.FC<Props> = ({ toggle }) => {
     const [currentProject, setCurrentProject] = useRecoilState(currentProjectAtom)
     const currentUser = useRecoilValue(currentUserAtom)
     const [showEmptyViewTabs, setShowEmptyViewTabs] = useRecoilState(showEmptyViewTabsAtom)
-    const wrapToggleEnabled = useFlag(HTPR_10399_BOARD_VIEWS_WRAP_TOGGLE_FLAG)
     const [boardViewsOverflowHidden, setBoardViewsOverflowHidden] = useRecoilState(boardViewsOverflowHiddenAtom)
     const [hiddenViewTabIds, setHiddenViewTabIds] = useRecoilState(hiddenViewTabIdsAtom)
     const activeBuiltinViews = useRecoilValue(activeBuiltinViewsAtom)
@@ -354,7 +351,7 @@ const ManageViews: React.FC<Props> = ({ toggle }) => {
                                     </div>
                                 </div>
                             )}
-                            {appShellRailOn && wrapToggleEnabled && (
+                            {appShellRailOn && (
                                 <button
                                     type="button"
                                     role="switch"
