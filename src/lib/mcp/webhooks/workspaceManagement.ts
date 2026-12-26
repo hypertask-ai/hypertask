@@ -430,6 +430,7 @@ export async function createWorkspaceWebhook(input: {
     }
     const secret = `whsec_${crypto.randomBytes(24).toString('hex')}`
     const subscription = await tx.webhookSubscription.create({
+      relationLoadStrategy: 'join',
       data: {
         ...(projectId === null
           ? { teamId: input.teamId }

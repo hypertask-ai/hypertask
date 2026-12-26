@@ -182,6 +182,7 @@ export async function prepareTaskWriterRun(
       throw new AiFeatureDisabledError();
     }
     const target = await prisma.task.findFirst({
+      relationLoadStrategy: "join",
       where: { id: body.existingTaskId, projectId: body.projectId, status: "Normal", project: taskWriteAccessWhere(userId, agentId, teamScope) },
       include: { description_: { select: { content: true } } },
     });
