@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import Unauthorized from "@/app/unauthorized/page";
 import { TaskAccessDeniedError } from "@/lib/navigation/cachedTaskDetail";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
@@ -16,6 +16,7 @@ import { useRecoilValue } from "@/lib/state";
 import type { ITask } from "@/models/model";
 import { currentUserAtom } from "@/store";
 import { fetchCommentsHelper } from "@/utils/api/Task Detail";
+import { threadFitsFirstPicture } from "@/lib/taskDetail/standInThread";
 
 import { fetchScopedTaskDetail, taskDetailReadKey, shouldRefetchDetailOnMount, TASK_DETAIL_READ_FRESH_MS } from "@/lib/taskDetailReads";
 
@@ -105,6 +106,7 @@ const EmbeddedTaskDetail = ({
     enabled: embedded && Boolean(currentUser?.id),
   });
 
+  const [opensWithComments] = useState(() => !embedded && threadFitsFirstPicture(commentsQuery.data));
   const initialSerializedTask = useRef<string | undefined>(undefined);
   if (taskQuery.data && initialSerializedTask.current === undefined) {
     initialSerializedTask.current = JSON.stringify(taskQuery.data);
@@ -158,6 +160,8 @@ const EmbeddedTaskDetail = ({
       embedded={embedded}
       cachedNavigation={false}
       cachedEditorAfterPaint={!embedded}
+      descriptionStart={opensWithComments ? "server" : undefined}
+      viewer={opensWithComments ? currentUser : undefined}
       scrollElementRef={scrollElementRef}
     >
       {embedded ? detail : (

@@ -2,7 +2,7 @@ export type TicketStart = "bottom" | "firstUnread" | "top";
 
 declare global {
   interface Window {
-    __ticketStart?: { path: string; held: boolean; comment?: string; stop: () => void };
+    __ticketStart?: { path: string; held: boolean; standIn?: boolean; comment?: string; stop: () => void };
   }
 }
 
@@ -81,10 +81,19 @@ export function holdTicketStart() {
   }
 }
 
-export function startTicketInPlace() {
-  window.__ticketStart?.stop();
+const currentStart = () => window.__ticketStart;
+
+export function startTicketInPlace(standIn = false) {
+  const previous = currentStart();
+  if (!standIn && previous?.standIn && !previous.held && previous.path === window.location.pathname) {
+    previous.standIn = false;
+    return;
+  }
+  previous?.stop();
   window.__ticketStart = undefined;
   holdTicketStart();
+  const start = currentStart();
+  if (start) start.standIn = standIn;
 }
 
 export const startedAtComment = (link: string) => {

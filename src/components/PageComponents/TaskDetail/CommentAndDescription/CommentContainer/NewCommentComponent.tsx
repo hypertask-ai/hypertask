@@ -53,7 +53,7 @@ export function inboxActionsRowClassName(currentId: string | undefined, dropSele
   return dropSelectedBoxClass ? rowClassName : `${rowClassName} ${currentId}`;
 }
 const NewCommentComponent = () => {
-      const {parsedTask:parsed_task, currentTask, setCurrentId, currentId, allowPerks,  forceOpenEdit,setLoading , editMode, draftsFromTQ} = useTaskContext();
+      const {parsedTask:parsed_task, currentTask, setCurrentId, currentId, allowPerks,  forceOpenEdit,setLoading , editMode, draftsFromTQ, cachedEditorAfterPaint} = useTaskContext();
       const _parsedTask = useMemo(()=>JSON.parse(parsed_task),[parsed_task])
       const { replyQuote} = useDescriptionAndCommentsContext()
       const tiptapContainerRef = useRef<HTMLDivElement | null>(null)
@@ -87,7 +87,7 @@ const NewCommentComponent = () => {
       const {redirectAPI} = useSaveContent()
       const [currentUser, _setCurrentUser] = useRecoilState(currentUserAtom);
       const pathname = usePathname();
-      const dockVisible = shouldShowMobileDock(pathname);
+      const dockVisible = !cachedEditorAfterPaint && shouldShowMobileDock(pathname);
       const [composerOpen, setMobileCommentComposerOpen] = useRecoilState(
         mobileCommentComposerOpenAtom
       );

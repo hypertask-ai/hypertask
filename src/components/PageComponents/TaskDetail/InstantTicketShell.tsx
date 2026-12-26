@@ -1,20 +1,28 @@
 "use client";
 
-import { useContext, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useContext, useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import type { ITask } from "@/models/model";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useRecoilValue } from "@/lib/state";
-import { appShellRailAtom } from "@/store";
+import { appShellRailAtom, currentUserAtom, showTaskHistoryAtom } from "@/store";
+import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
+import { linkedCommentHtml } from "@/lib/taskDetail/commentHtml";
+import { startTicketInPlace } from "@/lib/taskDetail/holdTicketStart";
+import { standInThread } from "@/lib/taskDetail/standInThread";
+import { isCommentCreatedByUser } from "@/lib/htc/isCommentCreatedByUser";
+import { summaryTeaser } from "@/utils/summaryTeaser";
 import { splitAssignees } from "@/lib/assignees";
 import globalConstants from "@/lib/constants";
 import { taskDetailClasses, taskDetailSpacing } from "@/lib/configs/taskDetail.config";
 import { cn } from "@/utils/undoActions/helperFuncs";
-import { sanitizeDescriptionHtml } from "@/utils/helperFunctions/sanitizeHtml";
+import { sanitizeAiHtml, sanitizeDescriptionHtml } from "@/utils/helperFunctions/sanitizeHtml";
 import formatDateDifference from "@/utils/generateTime";
 import styles from "@/styles/tiptap.module.scss";
 import dragStyles from "@/styles/FileDragAndDrop.module.scss";
-import { deriveStaleness, estimateSizeLabel } from "./TaskInfoColumn/taskInfoHelpers";
+import { getCollapsedCommentPreview } from "./CommentAndDescription/CommentContainer/CollapsedCommentPreview";
+import { deriveStaleness, estimateSizeLabel, placeBelowTitle } from "./TaskInfoColumn/taskInfoHelpers";
 import { toEditorHtml } from "./CommentAndDescription/DescriptionContainer/staticDescriptionHtml";
 
 const TITLE_STYLE = {
@@ -67,12 +75,90 @@ function ticketRows(task: ITask, isMbl: boolean): [string, ReactNode][] {
   return rows.filter(([label, value]) => value || label === "Project");
 }
 
+type Thread = ReturnType<typeof standInThread>;
+
+function commentRow({ comment, folded, unread, firstUnread }: Thread["rows"][number], unreadCount: number, viewerId: number, isMbl: boolean) {
+  const byline = (
+    <span className="flex h-[21px] items-center gap-2 text-content text-text-light-gray">
+      {unread && <span className="size-[6px] shrink-0 rounded-full bg-[var(--color-amber-500)]" />}
+      <span className="size-[18px] shrink-0 rounded-full bg-label-span" />
+      {comment.agent?.displayName ?? comment.agentDisplayName ?? comment.creator?.displayName}
+    </span>
+  );
+  const when = formatDateDifference(comment.createdAt);
+  const text = (
+    <>
+      {!folded && comment.summary?.trim() && (
+        <div className="mb-2 truncate border-b border-light-black-border-1 pb-2 text-content italic text-text-light-gray">TL;DR {summaryTeaser(comment.summary)}</div>
+      )}
+      <div
+        className={cn("text-white-black", styles.editorContainer, styles.customLineBreak, isMbl ? folded && "line-clamp-3" : cn(styles.ProseMirror, "w-full max-w-[85cqw] break-words @lg:max-w-[650px]"))}
+        dangerouslySetInnerHTML={{ __html: sanitizeAiHtml(linkedCommentHtml(comment.text)) }}
+      />
+    </>
+  );
+  const divider = firstUnread && (
+    <div className={cn("flex items-center gap-2 text-micro font-semibold uppercase text-[color:var(--color-amber-500)]", isMbl ? "px-1 pb-1 pt-2" : "px-3 py-1")}>
+      <div className="h-px flex-1 border-t border-current opacity-45" />
+      <span>{unreadCount} NEW</span>
+      <div className="h-px flex-1 border-t border-current opacity-45" />
+    </div>
+  );
+  if (isMbl) return (
+    <div className="py-1">
+      {divider}
+      <div className={cn("flex items-center gap-1 text-meta text-text-light-gray", comment.creator?.id === viewerId && "justify-end")}>{byline}, {when}</div>
+      <div className={cn("rounded-sm", styles.hellow, taskDetailClasses.commentCard, isCommentCreatedByUser(comment, viewerId) ? "bg-self-comment" : "bg-comment-description")}>
+        {text}
+        <div className="mt-2 h-[14px]" />
+      </div>
+    </div>
+  );
+  if (folded) return (
+    <div className="my-[4px] rounded border-l-4 border-transparent">
+      <div className={cn("grid w-full items-center", styles.stackedContainer, styles.hellow)}>
+        {byline}
+        <span className="min-w-0 truncate px-[10px] text-content text-muted-foreground">{getCollapsedCommentPreview(comment.text ?? "", comment.attachments, true)}</span>
+        <span className="whitespace-nowrap pl-[100px] text-content text-text-light-gray">{when}</span>
+      </div>
+    </div>
+  );
+  return (
+    <>
+      {divider}
+      <div className={cn("my-[8px] rounded border-l-4 border-comment-description-border bg-comment-description text-white-black shadow-md", taskDetailClasses.commentCard)}>
+        <div className={cn("grid w-full items-center", styles.unstackedContainer, styles.hellow)}>
+          <div className="flex items-center justify-between">
+            {byline}
+            <span className="whitespace-nowrap text-meta text-text-light-gray">{when}</span>
+          </div>
+          <div className={cn("relative", styles.unstacked_grid_row2)}>{text}</div>
+        </div>
+      </div>
+    </>
+  );
+}
+
 export default function InstantTicketShell({ task }: { task: ITask }) {
   const isMbl = !!useContext(MobileViewContext);
   const railShown = useRecoilValue(appShellRailAtom) && !isMbl;
   const content = task.description_?.content ?? "";
   const description = useMemo(() => sanitizeDescriptionHtml(toEditorHtml(content)), [content]);
-  const inInbox = !!useSearchParams()?.get("inboxFlow");
+  const searchParams = useSearchParams();
+  const inInbox = !!searchParams?.get("inboxFlow");
+  const queryClient = useQueryClient();
+  const viewerId = useRecoilValue(currentUserAtom)?.id;
+  const showsHistory = useRecoilValue(showTaskHistoryAtom);
+  const { scrollSetting, commentsStacked } = useGetUserPreferences().data;
+  const thread = useMemo(() => {
+    const loaded = queryClient.getQueryData([globalConstants.CommentsTQPrefixKey, task.id]);
+    return loaded && viewerId && !showsHistory ? standInThread({ loaded, taskId: task.id, viewerId, foldsComments: commentsStacked, scrollSetting, searchParams }) : undefined;
+  }, [queryClient, task.id, viewerId, showsHistory, commentsStacked, scrollSetting, searchParams]);
+  const startsBelowTop = !!thread && thread.ticketStart !== "top";
+  useLayoutEffect(() => {
+    if (startsBelowTop && !window.location.hash) startTicketInPlace(true);
+  }, [startsBelowTop, task.id]);
+  const inboxButtons = inInbox || !!task._count?.notifications;
   const [now] = useState(() => Date.now());
   const { inColumnDays, lastCommentDays, staleLevel } = deriveStaleness(task, now);
   const author = task.agent ?? task.user;
@@ -80,9 +166,10 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
   const details = (
     <div
       data-task-properties-rail
+      style={isMbl ? undefined : placeBelowTitle(0)}
       className={cn(
         "flex w-full flex-col items-center rounded-[4px] bg-comment-description text-content shadow-md",
-        isMbl ? "gap-3 px-[10px] py-2" : "ml-2 h-fit min-w-[260px] max-w-[312px] gap-4 px-[16px] py-[10px] font-medium @lg:ml-[16px]",
+        isMbl ? "gap-3 px-[10px] py-2" : "sticky ml-2 h-fit min-w-[260px] max-w-[312px] gap-4 overflow-y-auto px-[16px] py-[10px] font-medium @lg:ml-[16px]",
       )}
     >
       {ticketRows(task, isMbl).map(([label, value]) => (
@@ -107,9 +194,9 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
           <div className={isMbl
             ? "flex min-h-screen w-full flex-col bg-taskDetal-container"
             : "mx-auto flex min-h-screen w-full min-w-0 max-w-[71rem] flex-col items-start space-y-4 bg-taskDetal-container"}>
-            <div className={isMbl
-              ? cn("w-full border-b border-border-light-gray-thin pt-2 text-white-black", taskDetailClasses.titleGutter)
-              : "w-full pb-[8px] pt-9 text-white-black @xs:pl-[5.125rem] @xs:pr-[18px] @sm:pr-16"}>
+            <div data-title-container="stand-in" className={cn("sticky z-sticky w-full bg-inherit text-white-black", isMbl
+              ? cn("top-[env(safe-area-inset-top)] border-b border-border-light-gray-thin pt-2", taskDetailClasses.titleGutter)
+              : "top-0 pb-[8px] pt-9 @xs:pl-[5.125rem] @xs:pr-[18px] @sm:pr-16", startsBelowTop && !isMbl && "shadow-[0_1px_0_0_var(--border-light-gray-thin)]")}>
               <div className="flex w-full items-center gap-2 xs:pb-2">
                 <textarea
                   id="title-input"
@@ -124,9 +211,10 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
               </div>
               {task.Task_Summary?.length !== 0 && <div className={isMbl ? "border-y border-light-black-border-1 py-2 text-content" : "text-dense"}>&nbsp;</div>}
             </div>
-            <div className={isMbl ? "flex w-full flex-col px-[10px] py-2" : cn("mt-0 flex w-full flex-1 pl-1", taskDetailClasses.gutter)}>
+            <div className={isMbl ? "flex w-full flex-col px-[10px] pb-[50px] pt-2" : cn("mt-0 flex w-full flex-1 pl-1", taskDetailClasses.gutter)}>
               {isMbl && details}
-              <div className={isMbl ? "w-full" : "min-w-[500px] max-w-[680px] flex-1"}>
+              <div className={isMbl ? "w-full" : "flex min-w-[500px] max-w-[680px] flex-1 flex-col pb-[40px]"}>
+                <div data-ticket-start={thread?.ticketStart}>
                 <div className={cn(taskDetailClasses.descriptionCard, "w-full rounded-[4px] bg-comment-description text-emphasis shadow-md", isMbl ? "my-3 py-2" : "border-l-4 border-l-transparent px-[16px] pb-1 pt-[20px]")}>
                   <div className={cn("flex items-center justify-between text-content text-text-light-gray", phoneInset)}>
                     <span className="flex h-[21px] items-center gap-2">
@@ -146,9 +234,31 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
                   </div>
                   <div className="min-h-[96px]" />
                 </div>
+                {thread?.rows.map((row) => (
+                  <div key={row.comment.id} data-ticket-first-unread={row.firstUnread || undefined} className="flow-root">{commentRow(row, thread.unreadCount, viewerId!, isMbl)}</div>
+                ))}
+                </div>
+                {thread && !isMbl && (
+                  <>
+                    <div className="my-[8px] w-full rounded-md border-l-4 border-transparent bg-comment-description px-[16px] pb-1 pt-[20px] shadow-md">
+                      <p className="min-h-[117px] text-content text-[color:var(--color-comment-hint)]">Tip: Hit CTRL+M to comment</p>
+                    </div>
+                    <div className="shrink-0 @sm:h-6 @lg:h-16 @xl:h-48" />
+                  </>
+                )}
               </div>
               {!isMbl && details}
             </div>
+            {isMbl && (
+              <>
+                <div className={cn("shrink-0", inboxButtons ? "h-[106px]" : "h-[74px]")} />
+                <div className="fixed bottom-0 left-0 z-floating w-full rounded-[4px] bg-cardBackground px-[12px] pb-[calc(6px+env(safe-area-inset-bottom))] shadow-md">
+                  <div className="flex h-4 items-center justify-center"><span className="h-1 w-9 rounded-full bg-text-light-gray" /></div>
+                  {inboxButtons && <div className="h-8" />}
+                  <div className="flex h-[52px] items-center rounded-[4px] bg-newcomment-well px-[12px] text-content text-[color:var(--color-comment-hint)]">Add a comment…</div>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>
