@@ -202,7 +202,9 @@ export async function runTaskWriteProbe(
       if (leftover) {
         await prisma.savedContent
           .deleteMany({ where: { id: probeRowId } })
-          .catch(() => {})
+          .catch((error: unknown) => {
+            console.warn("[task-write-probe] Could not remove the leftover probe row", error instanceof Error ? error.name : "unknown")
+          })
         return {
           status: 'broken',
           error: 'probe rollback failed: throwaway row persisted',

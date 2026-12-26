@@ -128,7 +128,9 @@ export async function processAnalyticsIntent(key: string, dependencies: Dependen
             ? { processedAt: new Date(), lastError: "Analytics intent expired while deferred" }
             : { nextAttemptAt: new Date(Date.now() + DEFER_MS), lastError: "Analytics intent deferred" },
         });
-      } catch {}
+      } catch (updateError) {
+        console.warn("[analyticsIntents] Could not defer the intent", updateError instanceof Error ? updateError.name : "unknown");
+      }
       return "skipped";
     }
     if (lease) {
@@ -141,7 +143,9 @@ export async function processAnalyticsIntent(key: string, dependencies: Dependen
             lastError: "Analytics intent processing failed",
           },
         });
-      } catch {}
+      } catch (updateError) {
+        console.warn("[analyticsIntents] Could not schedule the intent retry", updateError instanceof Error ? updateError.name : "unknown");
+      }
     }
     return "failed";
   }
@@ -162,7 +166,9 @@ export async function retryAnalyticsIntents(dependencies: Dependencies = {}) {
 }
 
 export function processAnalyticsIntentSoon(key: string): void {
-  const promise = processAnalyticsIntent(key).catch(() => undefined);
+  const promise = processAnalyticsIntent(key).catch((error: unknown) => {
+    console.warn("[analyticsIntents] Could not process the intent", error instanceof Error ? error.name : "unknown");
+  });
   try {
     waitUntil(promise);
   } catch {
