@@ -1,5 +1,6 @@
 import { AccountSkillAccessError } from "./skillAccess";
-import type { AI_Skill } from "@prisma/client";
+import type { AI_Skill, Agent, Project, User } from "@prisma/client";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import {
   builtInBoardSkillsEnabled,
   isBuiltInBoardSkill,
@@ -10,9 +11,9 @@ import {
 import { STRUCTURED_WRITING_STYLE } from "@/app/api/ai/_lib/writingSkills";
 
 type SkillContext = {
-  userId: number;
-  projectId?: number;
-  agentId?: string | null;
+  userId: UserId | User["id"];
+  projectId?: ProjectId | Project["id"];
+  agentId?: AgentId | Agent["id"] | null;
   teamScope?: import("@/lib/mcp/auth/types").AgentTokenTeamScope | null;
 };
 type SkillLookup = (

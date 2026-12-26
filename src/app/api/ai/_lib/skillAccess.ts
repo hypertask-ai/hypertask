@@ -1,3 +1,5 @@
+import type { Project, User } from "@prisma/client";
+import type { ProjectId, UserId } from "@/lib/ids";
 import type { BoardKnowledgePrincipal } from "@/lib/rag/retrieveBoardKnowledge";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
@@ -15,9 +17,9 @@ export class AccountSkillAccessError extends Error {
 export type SkillScope = "user" | "project";
 
 export async function assertSkillScopeAccess(
-  userId: number,
+  userId: UserId | User["id"],
   scope: SkillScope,
-  projectId?: number,
+  projectId?: ProjectId | Project["id"],
   principal?: BoardKnowledgePrincipal,
 ) {
   if (scope === "user") {
@@ -29,7 +31,7 @@ export async function assertSkillScopeAccess(
   return { userId: null, projectId };
 }
 
-export async function getAccessibleSkill(userId: number, id: number, principal?: BoardKnowledgePrincipal) {
+export async function getAccessibleSkill(userId: UserId | User["id"], id: number, principal?: BoardKnowledgePrincipal) {
   if (principal?.teamScope != null) {
     const global = await prisma.aI_Skill.findFirst({ where: { id, userId, projectId: null }, select: { id: true } });
     if (global) throw new AccountSkillAccessError();

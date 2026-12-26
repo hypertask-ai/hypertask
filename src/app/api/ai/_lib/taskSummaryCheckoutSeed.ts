@@ -1,7 +1,9 @@
+import type { Team } from "@prisma/client";
+import type { TeamId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { markTaskSummariesStale, taskSummaryOnViewEnabled } from "@/app/api/ai/_lib/taskSummaryFreshness";
 
-export async function seedTeamSummaryRefreshesOnCheckout(teamId: string): Promise<boolean> {
+export async function seedTeamSummaryRefreshesOnCheckout(teamId: TeamId | Team["id"]): Promise<boolean> {
   try {
     const tasks = await prisma.task.findMany({
       where: { project: { teamId }, status: { not: "Deleted" } },
