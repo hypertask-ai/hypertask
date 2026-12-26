@@ -19,8 +19,6 @@ import TaskTagsRow from "./TaskTagsRow";
 import type { BlockerUser } from "./BlockerChip";
 import TaskTopRow from "./TaskTopRow";
 import { useOpenTaskCommands } from "@/components/Common/RowCommandDoor";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
 import { cn } from "@/utils/undoActions/helperFuncs";
 
 interface KanbanTaskCardProps {
@@ -116,7 +114,6 @@ const KanbanTaskCard = ({
       ).level
     : "none";
   const showsStaleClock = staleLevel !== "none";
-  const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
   const openTaskCommands = useOpenTaskCommands(task);
   const subTasks = <CardSubTasks subTasks={card.subTasks} currentSetting={currentSetting} onClick={onSubtaskClick} />;
   return (
@@ -135,7 +132,7 @@ const KanbanTaskCard = ({
     onMouseEnter={onMouseEnter}
     onMouseLeave={onMouseLeave}
     onTouchStart={onTouchStart}
-    onContextMenu={lightningDoorEnabled ? (event) => { event.preventDefault(); event.stopPropagation(); openTaskCommands(); } : undefined}
+    onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); openTaskCommands(); }}
   >
     <TaskDraggableContainer
       provided={provided}

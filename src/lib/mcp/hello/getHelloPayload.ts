@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 
-import type { ProjectId, UserId } from '@/lib/ids'
+import type { ProjectId } from '@/lib/ids'
 import {
   checkMcpRateLimit,
   mcpUnauthorizedResponse,
@@ -77,21 +77,13 @@ async function helloGuidedStart(
   return { agent, ...buildGuidedStart(newestBoard, true, await getAgentRole(ctx)) }
 }
 
-async function helloCapabilities(userId: UserId | number) {
-  const [{ isFeatureEnabled }, { HTPR_7742_AGENT_CHAT_ALL_FLAG }] = await Promise.all([
-    import('@/lib/flags'),
-    import('@/lib/flags/definitions/htpr-7742-agent-chat-all'),
-  ])
+function helloCapabilities() {
   return {
     ...HELLO_CAPABILITIES,
-    ...(await isFeatureEnabled(HTPR_7742_AGENT_CHAT_ALL_FLAG, userId) ? {
-      agent_chat:
-        'Read unanswered sidebar chats with hypertask_chat_inbox or hypertask chat listen. Reply with hypertask_chat_reply or hypertask chat reply <sessionId> --text "...". Call the inbox at startup and on your next run. POST /api/mcp/chat/heartbeat with {} while listening so the sidebar says Online. No extra chat setup is required.',
-    } : {}),
-    ...({
-      features:
-        'List every enabled feature-kind flag and core product destinations for the authenticated user, with registry descriptions, shipped dates and verified URLs where known, through hypertask_list_features (hypertask_user_context action features) or GET /api/mcp/features. Non-feature kinds and unavailable features are omitted.',
-    }),
+    agent_chat:
+      'Read unanswered sidebar chats with hypertask_chat_inbox or hypertask chat listen. Reply with hypertask_chat_reply or hypertask chat reply <sessionId> --text "...". Call the inbox at startup and on your next run. POST /api/mcp/chat/heartbeat with {} while listening so the sidebar says Online. No extra chat setup is required.',
+    features:
+      'List every enabled feature-kind flag and core product destinations for the authenticated user, with registry descriptions, shipped dates and verified URLs where known, through hypertask_list_features (hypertask_user_context action features) or GET /api/mcp/features. Non-feature kinds and unavailable features are omitted.',
   }
 }
 
@@ -219,7 +211,7 @@ export async function getHelloPayload(ctx: McpAuthContext) {
     urlFormats: HELLO_URL_FORMATS,
     boardsTotal: projects.length,
     boardsTruncated,
-    capabilities: await helloCapabilities(ctx.user.id),
+    capabilities: helloCapabilities(),
     conventions,
     conventionsTruncated,
     ...(await helloGuidedStart(ctx, where)),

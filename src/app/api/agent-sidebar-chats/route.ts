@@ -6,9 +6,7 @@ import { loadSidebarChatBoard, loadUserAgentChatSession, userTeamIds } from "@/l
 import { openAgentChat } from "@/lib/agents/chatService";
 import { accessibleAgentWhere } from "@/lib/agents/visibility";
 import { agentChatDeliveryMode } from "@/lib/agents/chatAvailability";
-import { HTPR_7742_AGENT_CHAT_ALL_FLAG } from "@/lib/flags/definitions/htpr-7742-agent-chat-all";
 import { getAgentTeamIds } from "@/utils/controllers/agents/boardMembers";
-import { isFeatureEnabled } from "@/lib/flags";
 import { checkRestRateLimit } from "@/lib/api/rateLimit";
 import { browserMutationIsSameOrigin } from "@/lib/agentRuns/service";
 import { agentChatSessionSchema, agentChatTargetSchema } from "@/lib/api/bodySchemas";
@@ -24,7 +22,7 @@ export async function GET(request: NextRequest) {
   const projectId = Number(request.nextUrl.searchParams.get("projectId"));
   const agentId = request.nextUrl.searchParams.get("agentId");
   const before = request.nextUrl.searchParams.get("before");
-  const [board, agents, teamIds, chatAllEnabled] = await Promise.all([
+  const [board, agents, teamIds] = await Promise.all([
     loadSidebarChatBoard(viewer.userId, projectId, viewer.agentId),
     Number.isInteger(projectId) && projectId > 0
       ? prisma.agent.findMany({
@@ -46,7 +44,6 @@ export async function GET(request: NextRequest) {
         })
       : Promise.resolve([]),
     userTeamIds(viewer.userId),
-    isFeatureEnabled(HTPR_7742_AGENT_CHAT_ALL_FLAG, viewer.userId),
   ]);
   if (!board) return respond({ error: "Board not found" }, 404);
   if (before && !agentId) return respond({ error: "Agent sessions unavailable" }, 404);
@@ -142,7 +139,7 @@ export async function GET(request: NextRequest) {
       runtimeType: agent.runtimeType, sessionId: session?.id ?? null,
       sessions: sessions.slice(0, 50), hasMoreSessions: sessions.length > 50,
       status: working.has(agent.id) ? "working" : null,
-      deliveryMode: agentChatDeliveryMode({ heartbeatAt: agent.heartbeatAt, subscription: agent.agentWebhookSubscription }, new Date(), chatAllEnabled),
+      deliveryMode: agentChatDeliveryMode({ heartbeatAt: agent.heartbeatAt, subscription: agent.agentWebhookSubscription }),
     };
   });
   return respond({ success: true, agents: authorizedAgents });

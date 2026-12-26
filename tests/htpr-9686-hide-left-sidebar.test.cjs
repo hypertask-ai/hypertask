@@ -21,10 +21,9 @@ test("Cmd+\\ on Mac and Ctrl+\\ elsewhere toggle the sidebar, nothing else does"
   }
 });
 
-test("hidden only with the flag on and a saved hidden choice; Off keeps today's rail widths", () => {
-  assert.equal(sidebar.isLeftSidebarHidden(true, true), true);
-  for (const saved of [false, null, undefined]) assert.equal(sidebar.isLeftSidebarHidden(true, saved), false);
-  assert.equal(sidebar.isLeftSidebarHidden(false, true), false);
+test("hidden only with a saved hidden choice, and the rail widths follow it", () => {
+  assert.equal(sidebar.isLeftSidebarHidden(true), true);
+  for (const saved of [false, null, undefined]) assert.equal(sidebar.isLeftSidebarHidden(saved), false);
   assert.equal(sidebar.appShellRailWidth(false, false), "48px");
   assert.equal(sidebar.appShellRailWidth(false, true), "130px");
   assert.equal(sidebar.appShellRailWidth(true, true), "0px");
@@ -32,13 +31,13 @@ test("hidden only with the flag on and a saved hidden choice; Off keeps today's 
   assert.equal(sidebar.leftSidebarCommandName(true), "Show left sidebar");
 });
 
-test("the API saves the choice only while the flag is on for that person", () => {
+test("the API validates and saves the choice", () => {
   const route = read("src/app/api/users/preferences/route.ts");
   assert.match(route, /typeof body\.leftSidebarHidden !== "boolean"/);
-  assert.match(route, /if \(await isFeatureEnabled\(HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG, user\.id\)\) \{\s*data\.leftSidebarHidden = body\.leftSidebarHidden;/);
+  assert.match(route, /data\.leftSidebarHidden = body\.leftSidebarHidden;/);
 });
 
-function sidebarHook({ saved = false, enabled = true } = {}) {
+function sidebarHook({ saved = false } = {}) {
   const requests = [];
   let data = { leftSidebarHidden: saved };
   const { useLeftSidebarHidden } = loadModule("src/hooks/General/useLeftSidebarHidden.ts", {
@@ -46,7 +45,6 @@ function sidebarHook({ saved = false, enabled = true } = {}) {
     "@tanstack/react-query": {
       useQueryClient: () => ({ getQueryData: () => data, setQueryData: (_key, update) => { data = update(data); } }),
     },
-    "@/hooks/useFlag": { useFlag: () => enabled },
     "@/hooks/General/useGetUserPreferences": {
       USER_PREFERENCES_QUERY_KEY: ["user-preferences"],
       useGetUserPreferences: () => ({ data, dataUpdatedAt: 0 }),
@@ -130,14 +128,4 @@ test("the hidden left sidebar reveal button sits in the top-left corner, mirrori
   assert.match(rail, /<ChevronRight size=\{16\} strokeWidth=\{1\.75\} className=\{defaultIconClass\} \/><IconoirNavArrowRight size=\{16\} strokeWidth=\{1\.75\} className=\{graphite2IconClass\} \/>/);
   assert.doesNotMatch(rail, /top-1\/2/);
   assert.doesNotMatch(rail, /opacity-50/);
-});
-
-test("flag off never writes and keeps a saved hidden choice from hiding the rail", async () => {
-  const state = sidebarHook({ saved: true, enabled: false });
-  await withFetch(state.fetch, async () => {
-    assert.equal(state.hook.hidden, false);
-    await state.hook.toggle();
-    assert.deepEqual(state.requests, []);
-    assert.equal(state.saved(), true);
-  });
 });

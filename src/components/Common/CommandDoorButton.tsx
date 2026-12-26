@@ -4,8 +4,6 @@ import type { MouseEvent } from "react";
 import { Zap } from "lucide-react";
 import Tooltip from "./Tooltip";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
 import { cn } from "@/utils/undoActions/helperFuncs";
 
 export type CommandDoorButtonProps = {
@@ -31,11 +29,10 @@ const CommandDoorButton = ({
   tooltipLeft = -150,
   tooltipBottom = -40,
 }: CommandDoorButtonProps) => {
-  const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
   const isApple = useDeviceContext();
   const isBar = variant === "bar";
 
-  return lightningDoorEnabled ? (
+  return (
     <button
       type="button"
       aria-label={ariaLabel}
@@ -55,7 +52,7 @@ const CommandDoorButton = ({
       {label ? <span className="text-meta">{label}</span> : null}
       <Tooltip left={tooltipLeft} bottom={tooltipBottom} text="Commands" keyCombination={[isApple ? "CMD" : "CTRL", "K"]} />
     </button>
-  ) : null;
+  );
 };
 
 export default CommandDoorButton;

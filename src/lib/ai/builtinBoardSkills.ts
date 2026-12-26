@@ -1,6 +1,4 @@
-import type { AI_Skill, User } from "@prisma/client";
-import { HTPR_7745_BUILTIN_BOARD_SKILLS_FLAG } from "@/lib/flags/definitions/htpr-7745-builtin-board-skills";
-import { userIdSchema } from "@/lib/ids";
+import type { AI_Skill } from "@prisma/client";
 
 export type BuiltInBoardSkill = AI_Skill & { builtIn: true; version: number };
 
@@ -67,20 +65,7 @@ export function isBuiltInBoardSlug(slug: string): boolean {
   return BUILT_IN_SLUGS.has(slug);
 }
 
-export async function builtInBoardSkillsEnabled(userId: User["id"]): Promise<boolean> {
-  try {
-    const { isFeatureEnabled } = await import("@/lib/flags");
-    return await isFeatureEnabled(HTPR_7745_BUILTIN_BOARD_SKILLS_FLAG, userIdSchema.parse(userId));
-  } catch {
-    return false;
-  }
-}
-
-export function visibleBuiltInBoardSkills(
-  customSlugs: Iterable<string>,
-  enabled: boolean
-): BuiltInBoardSkill[] {
-  if (!enabled) return [];
+export function visibleBuiltInBoardSkills(customSlugs: Iterable<string>): BuiltInBoardSkill[] {
   const owned = new Set(customSlugs);
   return BUILT_IN_BOARD_SKILLS.filter((skill) => !owned.has(skill.slug));
 }

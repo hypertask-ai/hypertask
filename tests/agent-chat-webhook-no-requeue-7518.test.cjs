@@ -25,7 +25,7 @@ const prisma = {
     update: async ({ where, data }) => Object.assign(rows.find((row) => row.id === where.id), data),
   },
   agentWebhookSubscription: {
-    findUnique: async () => ({ active }), updateMany: async () => ({ count: 1 }),
+    findUnique: async () => ({ active, events: ["chat.message"] }), updateMany: async () => ({ count: 1 }),
   },
   agentWebhookDelivery: {
     updateMany: async ({ data }) => {
@@ -107,6 +107,6 @@ test("fresh polling claims the prompt exactly once", async () => {
   assert.equal((await pending()).length, 1);
   assert.deepEqual(await pending(), []);
 });
-test("an active non-chat webhook is not advertised as polling or chat capable", () => {
-  assert.equal(agentChatDeliveryMode({ heartbeatAt: new Date(), subscription: { active: true, events: ["task.assigned"] } }), null);
+test("an active non-chat webhook falls back to polling when the heartbeat is fresh", () => {
+  assert.equal(agentChatDeliveryMode({ heartbeatAt: new Date(), subscription: { active: true, events: ["task.assigned"] } }), "polling");
 });

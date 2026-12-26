@@ -8,8 +8,7 @@ export const isLeftSidebarShortcut = (event: ShortcutEvent, isApple: boolean) =>
   (isApple ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) &&
   !event.altKey && !event.shiftKey && !event.isComposing;
 
-export const isLeftSidebarHidden = (enabled: boolean, saved: boolean | null | undefined) =>
-  enabled && saved === true;
+export const isLeftSidebarHidden = (saved: boolean | null | undefined) => saved === true;
 
 export const appShellRailWidth = (hidden: boolean, wide: boolean) =>
   hidden ? "0px" : wide ? "130px" : "48px";

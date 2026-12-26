@@ -4,7 +4,7 @@
 
 - `agent-chat-roster-ordering` Agent chat roster ordering.
 - `agent-chat-context` The docked agent composer shows the AI chat scope picker. The message body sends `default_context` with the selected board (`project_id`) or, on an open ticket, `task_id` and `scope` `ticket`, plus `surface_path`. The server keeps that context only when both the sender and the agent can open it, and stores the board or ticket title for the agent. A bad shape is 400. A board or ticket either party cannot open is 404.
-- `agent-chat-all` With `htpr-7742-agent-chat-all` on, the agent hello text tells it to read unanswered sidebar chats with the chat inbox tool and to `POST /api/mcp/chat/heartbeat` with `{}` while listening. The composer line says Online when delivery is a chat webhook or a heartbeat under two minutes old, and Reads when it next runs when it is not. Flag off hides those tools and restores the previous status sentence. Messages already delivered stay delivered.
+- `agent-chat-all` The agent hello text tells it to read unanswered sidebar chats with the chat inbox tool and to `POST /api/mcp/chat/heartbeat` with `{}` while listening. The composer line says Online when delivery is a chat webhook or a heartbeat under two minutes old, and Reads when it next runs when it is not. Messages already delivered stay delivered.
 
 ## How to get to it (user POV)
 
@@ -42,7 +42,7 @@ both belong to.
 8. Pick the open ticket in the docked composer and send one disposable
    message. Read the saved context and require the ticket id. Repeat with a
    ticket the agent cannot open and require 404.
-9. With `htpr-7742-agent-chat-all` on, require the composer line Online or
+9. Require the composer line Online or
    Reads when it next runs, and require the chat inbox tool on an agent token.
    Do not invent a second chat registration.
 

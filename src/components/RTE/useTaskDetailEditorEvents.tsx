@@ -1,6 +1,4 @@
-import { useFlag } from "@/hooks/useFlag";
 import { useCommentToAiChat } from "@/hooks/MultiPages/AIChat/useCommentToAiChat";
-import { HTPR_7612_COMMENT_SLASH_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-7612-comment-slash-sidebar";
 import { buildCommentSkillPrompt, COMMENT_SLASH_SKILL_EVENT, type CommentSlashSkillEventDetail } from "@/lib/skills/commentSlashPrompt";
 import { useSetRecoilState } from "@/lib/state";
 import { showCommandsAtom } from "@/store";
@@ -22,7 +20,6 @@ type AIGeneratedAttachment = {
 };
 import type { TaskDetailEditorPresentation } from "./taskDetailEditorPresentation";
 export function useTaskDetailEditorEvents(context: TaskDetailEditorPresentation) {
-  const commentSlashSidebar = useFlag(HTPR_7612_COMMENT_SLASH_SIDEBAR_FLAG);
   const { setShouldShowAITaskWriter, shouldTriggerAiTaskWriter, mode, reply, editor, isMbl, isSelected, handleFocus, shouldShowFullAiTaskWriter, divIds, calculatePopoverPosition, updateDrafts, editorContent, setEditorContent, defaultContent, resetDraft, discardDraft, setResetDraft, id, setAiTriggerData, currentTask, suggestReplyAbortRef, shouldShowInlineDraftAiRef, setTrigger, setEmojiGifPicker, handleOutsideClickDescription, handleOutsideClickComment } = context;
 
 
@@ -148,30 +145,27 @@ export function useTaskDetailEditorEvents(context: TaskDetailEditorPresentation)
     };
   }
 
-  let handleCommentSlashSkill: ((event: CustomEvent<CommentSlashSkillEventDetail>) => void) | null = null;
-  if (commentSlashSidebar) {
-    handleCommentSlashSkill = (event) => {
-      if (event.detail.targetId !== id) return;
-      if (mode !== "create-comment" && mode !== "read-edit-comments") return;
-      if (!currentTask?.id) return;
-      const prompt = buildCommentSkillPrompt({
-        skill: event.detail.skill,
-        task: currentTask,
-        commentDraft: editor?.getText() ?? "",
-      });
-      setShouldShowAITaskWriter(false);
-      void runCommentSkill(currentTask.id, prompt, "").then((sent) => {
-        if (!sent) notifyError(new Error("Could not run the skill. Please try again."), { action: "run-comment-skill", fallback: "Could not run the skill. Please try again.", bucket: "user" });
-      }).catch((error) => notifyError(error, { action: "run-comment-skill", fallback: "Could not run the skill. Please try again." }));
-    };
-  }
+  const handleCommentSlashSkill = (event: CustomEvent<CommentSlashSkillEventDetail>) => {
+    if (event.detail.targetId !== id) return;
+    if (mode !== "create-comment" && mode !== "read-edit-comments") return;
+    if (!currentTask?.id) return;
+    const prompt = buildCommentSkillPrompt({
+      skill: event.detail.skill,
+      task: currentTask,
+      commentDraft: editor?.getText() ?? "",
+    });
+    setShouldShowAITaskWriter(false);
+    void runCommentSkill(currentTask.id, prompt, "").then((sent) => {
+      if (!sent) notifyError(new Error("Could not run the skill. Please try again."), { action: "run-comment-skill", fallback: "Could not run the skill. Please try again.", bucket: "user" });
+    }).catch((error) => notifyError(error, { action: "run-comment-skill", fallback: "Could not run the skill. Please try again." }));
+  };
 
   useLayoutEffect(() => {
     window.addEventListener(AI_TASK_WRITER_EVENT, handleAITrigger as EventListener);
-    if (handleCommentSlashSkill) window.addEventListener(COMMENT_SLASH_SKILL_EVENT, handleCommentSlashSkill as EventListener);
+    window.addEventListener(COMMENT_SLASH_SKILL_EVENT, handleCommentSlashSkill as EventListener);
     return () => {
       window.removeEventListener(AI_TASK_WRITER_EVENT, handleAITrigger as EventListener);
-      if (handleCommentSlashSkill) window.removeEventListener(COMMENT_SLASH_SKILL_EVENT, handleCommentSlashSkill as EventListener);
+      window.removeEventListener(COMMENT_SLASH_SKILL_EVENT, handleCommentSlashSkill as EventListener);
     };
   }, [id, newTaskWindow, setCommands, sidebarEditWithAi, editTicketWithAi, currentTask?.id, runCommentSkill, mode, editor, handleCommentSlashSkill]);
 

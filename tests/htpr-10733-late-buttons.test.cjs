@@ -40,7 +40,7 @@ function topBar({ pathname, hydrated = false, currentUser = null, boardUsable = 
     "@/hooks/RecoilRoot/useHypertasksRecoilStates": { default: () => ({ toggleShowCommands() {} }) },
     "@/lib/configs/general.config": General,
     "@/components/Common/UserAvatar": { default: ({ name }) => React.createElement("i", { "data-avatar": name }) },
-    "@/components/Common/CommandDoorButton": { default: () => null },
+    "@/components/Common/CommandDoorButton": { default: ({ ariaLabel }) => React.createElement("button", { "aria-label": ariaLabel }) },
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/demo/guest": { isGuestUser: () => false },
   });

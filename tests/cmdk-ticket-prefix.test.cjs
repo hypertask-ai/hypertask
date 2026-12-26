@@ -50,7 +50,7 @@ function paletteGroups(frequent = {}, contextOptions, githubEnabled = false) {
   const bindings = {
     ...registry, ...flagBindings(palette, githubEnabled), CommandMode, getBoardCommands,
     buildPaletteCommands: jiti(path.join(root, "src/components/Modals/commands/HTC/buildPaletteCommands.ts")).buildPaletteCommands,
-    hideLeftSidebar: false, autoTaskDescriptionsEnabled: false,
+    autoTaskDescriptionsEnabled: false,
     useMemo: (callback) => callback(),
     openedAt: Date.now(),
     boardLayout: "board", calendarSettings: { showWeekends: true },

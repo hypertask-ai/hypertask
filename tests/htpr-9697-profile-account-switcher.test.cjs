@@ -1,15 +1,18 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
+const React = require("react");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const switcherAtom = { key: "showAccountSwitcher" };
 const guestLoginAtom = { key: "showGuestLogin" };
 const calendarAtom = { key: "calendarBoardsSidebarOpen" };
 
+const CommandDoorButton = ({ ariaLabel }) => React.createElement("button", { "aria-label": ariaLabel });
+
 function renderTopBar() {
   const calls = { switcher: [], other: [] };
   const TopBar = loadModule("src/components/Global/MobileTopBarActions.tsx", {
-    "lucide-react": { Command: () => null, SlidersHorizontal: () => null },
+    "lucide-react": { SlidersHorizontal: () => null },
     "@/lib/state": {
       useSetRecoilState: (atom) => (value) =>
         (atom === switcherAtom ? calls.switcher : calls.other).push(value),
@@ -22,6 +25,7 @@ function renderTopBar() {
     "@/hooks/RecoilRoot/useHypertasksRecoilStates": { default: () => ({ toggleShowCommands: () => {} }) },
     "@/lib/configs/general.config": { MOBILE_TARGET: "target" },
     "@/components/Common/UserAvatar": { default: () => null },
+    "@/components/Common/CommandDoorButton": { default: CommandDoorButton },
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/demo/guest": { isGuestUser: () => false },
   }).default;
@@ -36,6 +40,7 @@ function buttons(node, found = []) {
   if (Array.isArray(node)) {
     for (const child of node) buttons(child, found);
   } else if (node && typeof node === "object" && node.props) {
+    if (node.type === CommandDoorButton) return buttons(CommandDoorButton(node.props), found);
     if (node.type === "button") found.push(node);
     buttons(node.props.children, found);
   }

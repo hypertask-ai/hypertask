@@ -92,7 +92,7 @@ test("read-only comments swap stored figma iframes for inert cards", () => {
   );
 
   assert.match(innerHtmlComment, /replaceFigmaEmbedsWithPlaceholders/);
-  assert.match(innerHtmlComment, /hydrateFigmaCards\(root\)/);
+  assert.match(innerHtmlComment, /hydrateFigmaCards\(root, \{ openFileLinks: true \}\)/);
   assert.match(innerHtmlComment, /useEffect/);
   assert.doesNotMatch(innerHtmlComment, /<iframe/);
   assert.match(

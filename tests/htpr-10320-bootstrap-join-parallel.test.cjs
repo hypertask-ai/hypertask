@@ -26,7 +26,7 @@ test("getUserAnnouncements reads missing and stored announcements concurrently a
   let started = 0;
   const observed = [];
   const loaded = loadModule("src/utils/controllers/users/getAnnouncements.ts", {
-    "@/lib/flags": stubFlags({ "htpr-9064-latest-updates-week": false }),
+    "@/lib/flags": stubFlags({}),
     "@/lib/prisma": {
       default: {
         user: {
@@ -67,7 +67,7 @@ test("getUserAnnouncements reads missing and stored announcements concurrently a
 test("getUserAnnouncements returns null without touching announcements when the user is missing", async () => {
   const calls = [];
   const loaded = loadModule("src/utils/controllers/users/getAnnouncements.ts", {
-    "@/lib/flags": stubFlags({ "htpr-9064-latest-updates-week": false }),
+    "@/lib/flags": stubFlags({}),
     "@/lib/prisma": {
       default: {
         user: { findUnique: async () => null },

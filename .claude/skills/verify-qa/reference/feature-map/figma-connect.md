@@ -3,7 +3,7 @@
 ## Sub-features
 
 - `figma-connect` Figma connect.
-- `figma-cards-open` Behind Owner + QA flag `htpr-10181-figma-cards-open`, Figma card headers, titles, preview images and **Open in Figma** links open the Figma file in a new tab, and read-only ticket descriptions, comments and standalone Figma file links hydrate as clickable cards. Off keeps the current card controls and raw embeds.
+- `figma-cards-open` Figma card headers, titles, preview images and **Open in Figma** links open the Figma file in a new tab, and read-only ticket descriptions, comments and standalone Figma file links hydrate as clickable cards.
 
 ## How to get to it (user POV)
 

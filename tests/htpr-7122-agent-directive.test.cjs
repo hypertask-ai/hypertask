@@ -30,8 +30,7 @@ test("hello always tells agents to react instead of ack comments", async () => {
   assert.match(capabilities.abilities, /Use all of Hypertask's abilities/);
 });
 
-test("hello capability gates still load flags lazily", () => {
+test("hello never loads flags eagerly", () => {
   const source = require("node:fs").readFileSync(path.join(root, "src/lib/mcp/hello/getHelloPayload.ts"), "utf8");
-  assert.match(source, /import\('@\/lib\/flags'\)/);
   assert.doesNotMatch(source, /^import .*['"]@\/lib\/flags['"]/m);
 });

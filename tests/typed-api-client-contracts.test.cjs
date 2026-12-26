@@ -13,6 +13,8 @@ const row = {
 };
 const memory = { enabled: true, memories: [{ content: "Use member", createdAt: "historical date", source: "legacy-source" }] };
 const wireRow = JSON.parse(JSON.stringify(row));
+const { BUILT_IN_BOARD_SKILLS } = load("src/lib/ai/builtinBoardSkills.ts", {});
+const wireBuiltIns = JSON.parse(JSON.stringify(BUILT_IN_BOARD_SKILLS));
 let user;
 let denied;
 let teamAllowed;
@@ -74,7 +76,7 @@ test.beforeEach((t) => {
 });
 
 test("actual skills GET serializes every Prisma scalar and matches the contract", async () => {
-  assert.deepEqual(await body(await skillsRoute.GET(request("/api/ai/skills")), 200, contracts.skillsListResponseSchema), { skills: [wireRow] });
+  assert.deepEqual(await body(await skillsRoute.GET(request("/api/ai/skills")), 200, contracts.skillsListResponseSchema), { skills: [wireRow, ...wireBuiltIns] });
   assert.deepEqual(calls, [["skills", { where: { OR: [{ userId: 6, projectId: null }] }, orderBy: [{ name: "asc" }, { id: "asc" }] }]]);
 });
 
@@ -115,7 +117,7 @@ test("actual GET handlers match full and empty response contracts", async () => 
   assert.deepEqual(await body(await memoryRoute.GET(request("/api/ai/project/memory", { projectId: 15 })), 200, contracts.boardMemoryResponseSchema), memory);
   assert.deepEqual(calls, [["memory", 6, 15]]);
   rows = []; memoryState = { enabled: false, memories: [] };
-  assert.deepEqual(await body(await skillsRoute.GET(request("/api/ai/skills")), 200, contracts.skillsListResponseSchema), { skills: [] });
+  assert.deepEqual(await body(await skillsRoute.GET(request("/api/ai/skills")), 200, contracts.skillsListResponseSchema), { skills: wireBuiltIns });
   assert.deepEqual(await body(await memoryRoute.GET(request("/api/ai/project/memory", { projectId: 15 })), 200, contracts.boardMemoryResponseSchema), memoryState);
 });
 
@@ -150,7 +152,7 @@ test("contracts reject real shape drift but retain forward-compatible fields", (
 
 for (const [name, invoke, url, params, data] of [
   ["getBoardMemory", () => client.getBoardMemory(15), "/api/ai/project/memory", { projectId: 15 }, memory],
-  ["listSkills", () => client.listSkills({ projectId: 15, teamId: "team-1" }), "/api/ai/skills", { projectId: 15, teamId: "team-1" }, { skills: [wireRow] }],
+  ["listSkills", () => client.listSkills({ projectId: 15, teamId: "team-1" }), "/api/ai/skills", { projectId: 15, teamId: "team-1" }, { skills: [wireRow, ...wireBuiltIns] }],
 ]) {
   test(`${name} validates success with one fetch request and typed-only header`, async (t) => {
     const seen = [];

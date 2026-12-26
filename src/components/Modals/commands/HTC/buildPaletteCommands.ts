@@ -23,7 +23,7 @@ type PaletteCommandOptions = {
   showByokApiKeys?: boolean; hiddenBasetenCommandKey?: string; hiddenAlwaysUseCommandKey?: string;
   hiddenXaiCommandKeys: string; hiddenGithubCommandKey: string | null;
   autoTaskDescriptionsEnabled: boolean; isTicketPrefixCommandVisible: (command: ICommandList) => boolean;
-  hideLeftSidebar: boolean; leftSidebarName: string;
+  leftSidebarName: string;
 };
 
 export function buildPaletteCommands({
@@ -32,7 +32,7 @@ export function buildPaletteCommands({
   selectedTasksFirst, pinCommentActions, pageActions, pagesEnabled, standalonePages, pathname,
   isMobile, onAgentChat, onCalendar, onMyTasks, showByokApiKeys, hiddenBasetenCommandKey,
   hiddenAlwaysUseCommandKey, hiddenXaiCommandKeys, hiddenGithubCommandKey,
-  autoTaskDescriptionsEnabled, isTicketPrefixCommandVisible, hideLeftSidebar, leftSidebarName,
+  autoTaskDescriptionsEnabled, isTicketPrefixCommandVisible, leftSidebarName,
 }: PaletteCommandOptions): CommandGroup[] {
   const layoutCommandName = boardLayout === "table" ? "Switch to board layout" : "Switch to table layout";
   const emptyColumnsCommandName =
@@ -87,7 +87,7 @@ export function buildPaletteCommands({
     key: "toggleTableTitleWrap", name: "Toggle title wrap (table view)", commandMode: CommandMode.Command,
     keywords: "table title wrap truncate multiline single line",
   });
-  if (hideLeftSidebar && appShellRailOn && !isMobile) registryGroups.find((group) => group.group === "App shell surfaces")?.commandLists.push({
+  if (appShellRailOn && !isMobile) registryGroups.find((group) => group.group === "App shell surfaces")?.commandLists.push({
     key: "toggleLeftSidebar", name: leftSidebarName, keyboard: ["CTRL", LEFT_SIDEBAR_KEY],
     commandMode: CommandMode.Command, keywords: "hide show left sidebar rail navigation full width focus" });
   const boardsInsertIndex = contextOptions?.commentOptions ? 2 : 1;

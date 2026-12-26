@@ -59,12 +59,11 @@ test("agent chat route starts subscription early and joins chat relations in par
       sidebarChatProjectId: () => undefined,
     },
     "@/lib/agents/agentChatActivity": { listAgentChatActivity: () => { order.push("activity"); return activity.promise; } },
-    "@/lib/flags": stubFlags({ "htpr-7742-agent-chat-all": false }),
+    "@/lib/flags": stubFlags({}),
     "@/lib/agents/chatTicketProposal": { chatTicketProposalSelect: {}, serializeChatTicketProposal: () => null },
     "@/lib/agentRuns/model": { AGENT_CHAT_PARKED_MESSAGE: "parked", isAgentChatSystemMessage: () => false },
     "@/lib/agentRuns/service": { readAgentChatTurn: async () => { order.push("turn"); await turn.promise; } },
     "@/lib/agents/chatAvailability": { agentChatDeliveryMode: () => "polling" },
-    "@/lib/flags/definitions/htpr-7742-agent-chat-all": { HTPR_7742_AGENT_CHAT_ALL_FLAG: "htpr-7742-agent-chat-all" },
   });
 
   const pending = route.GET(new Request("https://app.hypertask.ai/api/agent-chat/session-1"), { params: Promise.resolve({ sessionId: "session-1" }) });

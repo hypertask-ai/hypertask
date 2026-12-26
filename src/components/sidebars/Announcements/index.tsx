@@ -13,8 +13,6 @@ import {
 import { useAnnouncementMute } from "@/hooks/General/useGetUserPreferences";
 import { prefixUseGetAnnouncements } from "@/hooks/MultiPages/Sidebar/useGetAnnouncements";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9064_LATEST_UPDATES_WEEK_FLAG } from "@/lib/flags/definitions/htpr-9064-latest-updates-week";
 import { digestRunLabel, latestUpdatesDayGroups } from "@/lib/rocketDigest/panel";
 import { getJson, postJson } from "@/lib/httpClient";
 
@@ -109,7 +107,6 @@ export const AnnouncementPosts = ({
 }) => {
   const [currentUser] = useRecoilState(currentUserAtom);
   const queryClient = useQueryClient();
-  const weekOfUpdates = useFlag(HTPR_9064_LATEST_UPDATES_WEEK_FLAG);
 
   useEffect(() => {
     const markAllAsRead = async () => {
@@ -130,14 +127,14 @@ export const AnnouncementPosts = ({
     markAllAsRead();
   }, [allPosts?.length, currentUser, queryClient]);
 
-  const rows: React.ReactNode[] = [];
-  if (weekOfUpdates) {
-    const datedNotes = (allPosts ?? []).map((post) => ({
-      post,
-      createdAt: post.announcement.createdAt,
-    }));
-    for (const group of latestUpdatesDayGroups(datedNotes, new Date())) {
-      rows.push(
+  const datedNotes = (allPosts ?? []).map((post) => ({
+    post,
+    createdAt: post.announcement.createdAt,
+  }));
+
+  return (
+    <div className="flex flex-col">
+      {latestUpdatesDayGroups(datedNotes, new Date()).map((group) => (
         <div key={`announcement-day-${group.key}`}>
           <p className="sticky top-0 bg-sidebar pb-1 pt-3 text-micro uppercase tracking-wider text-text-light-gray">
             {group.label}
@@ -150,22 +147,10 @@ export const AnnouncementPosts = ({
               toggleSidebar={toggleSidebar}
             />
           ))}
-        </div>,
-      );
-    }
-  } else {
-    for (const post of allPosts ?? []) {
-      rows.push(
-        <SinglePost
-          post={post}
-          key={`announcement-sidebar-post-${post.announcementId}`}
-          toggleSidebar={toggleSidebar}
-        />,
-      );
-    }
-  }
-
-  return <div className="flex flex-col">{rows}</div>;
+        </div>
+      ))}
+    </div>
+  );
 };
 
 const youtubeThumbnail = (slides?: ISlideAnnouncement[]) =>
@@ -257,19 +242,17 @@ const SinglePost: React.FC<{
   );
 };
 
-const useLastDigestRun = (enabled: boolean) =>
+const useLastDigestRun = () =>
   useQuery<{ lastRunAt: string | null }>({
     queryKey: ["announcements-last-digest-run"],
     queryFn: () => getJson<{ lastRunAt: string | null }>("/api/users/announcements/getLastDigestRun"),
-    enabled,
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,
   });
 
 const LastDigestRunLine = () => {
-  const weekOfUpdates = useFlag(HTPR_9064_LATEST_UPDATES_WEEK_FLAG);
-  const { data: lastRun } = useLastDigestRun(weekOfUpdates);
-  return weekOfUpdates && lastRun ? (
+  const { data: lastRun } = useLastDigestRun();
+  return lastRun ? (
     <p className="mb-3 text-micro text-text-light-gray">
       {digestRunLabel(lastRun.lastRunAt, new Date())}
     </p>

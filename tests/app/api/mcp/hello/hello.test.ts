@@ -169,6 +169,7 @@ async function demo() {
       'webhooks',
       'reactions',
       'abilities',
+      'agent_chat',
       'features',
     ])
     assert.deepEqual(
