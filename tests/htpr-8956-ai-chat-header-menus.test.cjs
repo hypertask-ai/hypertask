@@ -5,10 +5,9 @@ const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const FLAG = "htpr-8956-ai-chat-header-menus";
 const day = 24 * 60 * 60 * 1000;
 
-async function mount({ enabled, openSwitches = false }) {
+async function mount({ openSwitches = false } = {}) {
   const dom = new JSDOM('<div id="root"></div>', { url: "https://app.hypertask.ai/chat" });
   const globals = ["window", "document", "navigator", "IS_REACT_ACT_ENVIRONMENT"];
   const previous = globals.map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]);
@@ -24,7 +23,7 @@ async function mount({ enabled, openSwitches = false }) {
   const { ChatHeader } = loadModule("src/components/AI_CHAT/ChatHeader.tsx", {
     react: React,
     "next/navigation": { usePathname: () => "/chat", useRouter: () => ({ push: noop }), useSearchParams: () => new URLSearchParams() },
-    "@/hooks/useFlag": { useFlag: (key) => key === FLAG && enabled },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/hooks/General/useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled: openSwitches, values: store.prefs, setPreference: (key, value) => { store.prefs = { ...store.prefs, [key]: value }; } }) },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => state },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
@@ -45,7 +44,7 @@ async function mount({ enabled, openSwitches = false }) {
     "@/store": { aiChatPinnedAtom: atoms.pinned, keepAiChatClosedAtom: atoms.keepClosed },
     "react-hot-toast": { __esModule: true, default: { error: noop } },
     "../Common/Tooltip": { __esModule: true, default: () => null },
-    "./AgentSidebarChatCommands": { AgentSidebarChatCommands: () => null },
+    "./AgentSidebarChatCommands": { AgentSidebarChatCommands: ({ anchorRef }) => { store.conversationAnchor = anchorRef.current; return null; } },
     "./AI_Tiptap_Container": { AI_Tiptap_Container: () => null, ChatScopeControl: () => null },
   });
   const container = document.getElementById("root");
@@ -60,8 +59,8 @@ async function mount({ enabled, openSwitches = false }) {
   return { container, store, cleanup, click: (el) => React.act(async () => el.click()) };
 }
 
-test("flag on: clock gone, title pill opens grouped searchable history", async () => {
-  const { container, click, cleanup } = await mount({ enabled: true });
+test("the clock is gone and the title pill opens grouped searchable history", async () => {
+  const { container, click, cleanup } = await mount();
   try {
     assert.equal(container.querySelectorAll('[aria-label="Chat history"]').length, 1);
     await click(container.querySelector('[aria-label="Chat history"]'));
@@ -76,8 +75,8 @@ test("flag on: clock gone, title pill opens grouped searchable history", async (
   }
 });
 
-test("flag on: three-dot menu lists the spec rows and Pin / Keep closed behave as a pair", async () => {
-  const { container, store, click, cleanup } = await mount({ enabled: true });
+test("three-dot menu lists the spec rows and Pin / Keep closed behave as a pair", async () => {
+  const { container, store, click, cleanup } = await mount();
   try {
     const openMenu = () => click(container.querySelector('[aria-haspopup="menu"]'));
     await openMenu();
@@ -97,22 +96,23 @@ test("flag on: three-dot menu lists the spec rows and Pin / Keep closed behave a
   }
 });
 
-test("flag off: old menu stays", async () => {
-  const { container, click, cleanup } = await mount({ enabled: false });
+test("with open switches, Keep closed turns every auto-open preference off", async () => {
+  const { container, store, click, cleanup } = await mount({ openSwitches: true });
   try {
     await click(container.querySelector('[aria-haspopup="menu"]'));
-    assert.equal(container.querySelector('[role="menuitemradio"]'), null);
+    await click([...container.querySelectorAll('[role="menuitemradio"]')][1]);
+    assert.deepEqual(Object.values(store.prefs), [false, false, false]);
   } finally {
     await cleanup();
   }
 });
 
-test("flag on with open switches: Keep closed turns every auto-open preference off", async () => {
-  const { container, store, click, cleanup } = await mount({ enabled: true, openSwitches: true });
+test("the conversation list opened by command is anchored to the title pill", async () => {
+  const { container, store, cleanup } = await mount();
   try {
-    await click(container.querySelector('[aria-haspopup="menu"]'));
-    await click([...container.querySelectorAll('[role="menuitemradio"]')][1]);
-    assert.deepEqual(Object.values(store.prefs), [false, false, false]);
+    await React.act(async () => window.dispatchEvent(new window.Event("ht-agent-sidebar-open")));
+    assert.ok(store.conversationAnchor);
+    assert.equal(store.conversationAnchor, container.querySelector('[aria-label="Chat history"]'));
   } finally {
     await cleanup();
   }

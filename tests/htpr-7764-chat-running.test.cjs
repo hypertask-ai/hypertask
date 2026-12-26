@@ -60,15 +60,16 @@ function fixture({ mobile = false, parallel = true, sidebar = true, targetKind =
     update: callback => React.act(() => callback()),
     select: id => React.act(() => select(id)),
     minimize: () => React.act(() => minimize()),
+    title: () => view.container.querySelector(mobile ? '[aria-label="Switch conversation"]' : '[aria-controls="ai-chat-session-history"]'),
+    row: id => view.container.querySelector(mobile ? `[data-command-key="session:${id}"]` : `[data-chat-session-id="${id}"]`),
     menu() {
-      const button = sidebar ? view.container.querySelector('[aria-label="Switch conversation"]') : view.container.querySelector('[aria-controls="ai-chat-session-history"]');
-      React.act(() => button.click());
+      React.act(() => this.title().click());
     },
   };
 }
 
 for (const mobile of [false, true]) {
-  test(`${mobile ? "phone" : "desktop"} header and real command rows show independent runs, clear on finish/stop/failure, and keep selection`, () => {
+  test(`${mobile ? "phone" : "desktop"} header and conversation rows show independent runs, clear on finish/stop/failure, and keep selection`, () => {
     const view = fixture({ mobile });
     try {
       assert.equal(view.container.querySelector('[role="status"]'), null);
@@ -78,12 +79,12 @@ for (const mobile of [false, true]) {
       assert.equal(view.container.querySelector('[data-minimized]').getAttribute("data-minimized"), "true");
       assert.ok(view.container.querySelector('[aria-label="Chat running"]'));
       view.menu();
-      const row = id => view.container.querySelector(`[data-command-key="session:${id}"]`);
+      const { row, title } = view;
       assert.ok(row("A").querySelector('[role="status"]'));
       assert.ok(row("B").querySelector('[role="status"]'));
       assert.equal(row("C").querySelector('[role="status"]'), null);
       view.select("C");
-      assert.equal(view.container.querySelector('[aria-label="Switch conversation"]').querySelector('[role="status"]'), null);
+      assert.equal(title().querySelector('[role="status"]'), null);
       view.update(() => view.streams.get("A").setIsTyping(false));
       assert.equal(row("A").querySelector('[role="status"]'), null);
       assert.ok(row("B").querySelector('[role="status"]'));
@@ -94,7 +95,7 @@ for (const mobile of [false, true]) {
       view.update(() => view.streams.get("C").setIsTyping(false));
       assert.equal(view.container.querySelector('[role="status"]'), null);
       view.update(() => row("B").click());
-      assert.match(view.container.querySelector('[aria-label="Switch conversation"]').textContent, /Chat B/);
+      assert.match(title().textContent, /Chat B/);
     } finally { view.close(); }
   });
 }

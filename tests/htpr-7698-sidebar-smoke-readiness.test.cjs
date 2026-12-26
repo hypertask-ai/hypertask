@@ -64,6 +64,7 @@ function pageFor({ selected = agent, failure } = {}) {
   const titleReady = deferred(), transcriptReady = deferred();
   const list = { visible: true, getByRole: () => ({ visible: false }) };
   const title = { visible: true, text: "AI chat", ready: titleReady.promise };
+  title.locator = () => ({ first: () => title });
   const transcript = { visible: true, ready: transcriptReady.promise };
   const row = { visible: true, isVisible: async () => true, click: async () => { list.visible = false; } };
   row.filter = () => row;
@@ -78,6 +79,7 @@ function pageFor({ selected = agent, failure } = {}) {
         assert.equal(options.exact, true);
         return transcript;
       },
+      locator: () => title,
     },
     getByRole: (_role, { name }) => name === "Switch conversation" ? title : { visible: true },
     getByText: text => { assert.equal(text, failure); return transcript; },
@@ -330,6 +332,6 @@ test("outside dismissal requires both a closed list and an open sidebar", async 
 test("outside-click smoke uses geometry dismissal before native transport", () => {
   const source = read("e2e/smoke/agent-sidebar-chats.spec.ts");
   const outside = source.slice(source.indexOf("test('open error"), source.indexOf("test('flag-off"));
-  assert.match(outside, /await page\.getByRole\('button', \{ name: 'Switch conversation' \}\)\.click\(\)\s+await dismissConversationsOutside\(page\)\s+await choose\(page, native\.name\)/);
+  assert.match(outside, /await openConversations\(page\)\s+await dismissConversationsOutside\(page\)\s+await choose\(page, native\.name\)/);
   assert.doesNotMatch(outside, /getByRole\('textbox'[^\n]+\.click\(/);
 });

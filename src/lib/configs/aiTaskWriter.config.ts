@@ -47,26 +47,6 @@ export const aiTaskWriterConfig = {
           bottom: -45,
         };
       },
-      toggle_sidebar_button: (isSidebarMode: boolean) => {
-        return {
-          text: isSidebarMode ? "Toggle Floating View" : "Toggle Sidebar View",
-          keyCombination: [],
-          left: -180,
-          bottom: -45,
-        };
-      },
-      delete_chat_button: {
-        text: "Delete Chat",
-        keyCombination: [],
-        left: -120,
-        bottom: -45,
-      },
-      rename_chat_button: {
-        text: "Rename Chat",
-        keyCombination: [],
-        tool_left: -100,
-        tool_bottom: -45,
-      },
       new_chat_button: (isApple: boolean) => {
         return {
           text: "New Chat",

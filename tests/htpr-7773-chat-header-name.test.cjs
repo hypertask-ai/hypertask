@@ -59,7 +59,7 @@ for (const mobile of [false, true]) {
     const renderer = createRoot(container);
     let sidebarChats = { projectId: 15, target: { kind: "ai" }, agents: [], onSelect: noop };
     const render = () => React.act(async () => renderer.render(React.createElement(ChatHeader, { sidebarChats })));
-    const title = () => container.querySelector(sidebarChats ? '[aria-label="Switch conversation"]' : mobile ? ".truncate.px-2" : "button > span.truncate");
+    const title = () => container.querySelector(sidebarChats ? `[aria-label="${mobile ? "Switch conversation" : "Chat history"}"]` : mobile ? ".truncate.px-2" : "button > span.truncate");
     try {
       await render();
       assert.equal(title().textContent, "triage done column");

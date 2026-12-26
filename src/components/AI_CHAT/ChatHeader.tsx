@@ -36,7 +36,6 @@ import {
   Pencil,
   PictureInPicture2,
   Pin,
-  PinOff,
   Search,
   SquarePen,
   Trash2,
@@ -86,14 +85,12 @@ function ChatSessionRow({
   isActive,
   isRunning,
   onSelect,
-  compact = false,
   children,
 }: {
   chat: HistorySession;
   isActive: boolean;
   isRunning: boolean;
   onSelect: () => void;
-  compact?: boolean;
   children?: ReactNode;
 }) {
   return (
@@ -102,14 +99,13 @@ function ChatSessionRow({
         type="button"
         data-chat-session-id={chat.id}
         onClick={onSelect}
-        className={cn("flex w-full items-center gap-2 px-3 py-2 text-left text-content text-white-black hover:bg-active-modal-element transition-colors", children && "min-w-0 flex-1", compact && "h-[30px] rounded-[4px] px-2 py-0", compact && isActive && "bg-active-modal-element")}
+        className={cn("flex h-[30px] w-full items-center gap-2 rounded-[4px] px-2 text-left text-content text-white-black hover:bg-active-modal-element transition-colors", children && "min-w-0 flex-1", isActive && "bg-active-modal-element")}
       >
         <span className="min-w-0 flex-1 truncate font-normal">
           {chat.title}
         </span>
         {chat.agentName && <span className="max-w-24 truncate text-micro text-icon-dark-gray">{chat.agentName}</span>}
         {isRunning && <Loader2 size={16} className="shrink-0 animate-spin" role="status" aria-label="Chat running" />}
-        {isActive && !compact && <ActiveCheck className="shrink-0 text-white-black" />}
       </button>
       {children}
     </li>
@@ -139,7 +135,6 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
   const isFullScreenChat = pathname?.startsWith("/chat") ?? false;
   const chatCleanup = !isFullScreenChat;
   const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
-  const headerMenus = useFlag("htpr-8956-ai-chat-header-menus");
   const quietTicketOpen = pathname?.startsWith("/detail/");
   const {
     togglePopover,
@@ -177,7 +172,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
   const [showAllAgents, setShowAllAgents] = useState(false);
   const [agentOptionIndex, setAgentOptionIndex] = useState(-1);
   const agentViewRef = useRef<HTMLDivElement>(null);
-  const agentsInDropdown = headerMenus && !isMbl && !!sidebarChats;
+  const agentsInDropdown = !isMbl && !!sidebarChats;
   const [historyMaxHeight, setHistoryMaxHeight] = useState<number | undefined>(undefined);
   const headerRef = useRef<HTMLDivElement>(null);
   const [, setAiChatExplicitOpenAt] = useRecoilState(aiChatExplicitOpenAtAtom);
@@ -219,13 +214,13 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
 
   const filterAgentSessions = Boolean(sidebarChats);
   const { today, previous7Days, older } = useMemo(() => {
-    const query = headerMenus ? historyQuery.trim().toLowerCase() : "";
+    const query = historyQuery.trim().toLowerCase();
     const matchesQuery = (session: HistorySession) => !query || `${session.title ?? ""} ${session.agentName ?? ""}`.toLowerCase().includes(query);
     const personal = ((historySessions) ?? []).filter((session) => !filterAgentSessions || !session.agentId).filter(matchesQuery);
     const agentChats: HistorySession[] = (sidebarChats?.agents ?? []).flatMap((agent) =>
       (agent.sessions ?? []).map((session) => ({ ...session, agentId: agent.id, agentName: agent.displayName }))).filter(matchesQuery);
-    return partitionSessionsByRecency([...personal, ...agentChats].sort((a, b) => getSessionUpdatedTime(b) - getSessionUpdatedTime(a)), headerMenus);
-  }, [historySessions, filterAgentSessions, sidebarChats?.agents, headerMenus, historyQuery]);
+    return partitionSessionsByRecency([...personal, ...agentChats].sort((a, b) => getSessionUpdatedTime(b) - getSessionUpdatedTime(a)));
+  }, [historySessions, filterAgentSessions, sidebarChats?.agents, historyQuery]);
 
   const talkingAgent = agentsInDropdown && sidebarChats?.target.kind !== "ai" ? sidebarChats?.target.agent : undefined;
   const talkingAgentSessionId = sidebarChats?.target.kind === "native-agent" ? currentSession?.id : talkingAgent?.sessionId;
@@ -239,7 +234,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
 
   const {
     isStartingNewSession, handleStartNewSession, handleDeleteSession, selectHistoryChat, deleteCurrentChat,
-    togglePinChat, toggleLegacyPinChat, toggleKeepChatClosed, toggleFreeLayout, openFullScreenChat, renameChat, collapseChat,
+    togglePinChat, toggleKeepChatClosed, toggleFreeLayout, openFullScreenChat, renameChat, collapseChat,
   } = useChatHeaderActions({ setIsDropdownOpen, setIsOverflowOpen, setAiChatPinned, setKeepAiChatClosed, setAiChatExplicitOpenAt, setShowAiChatInterface, setAiChatAutoOpenSuppressed, sidebarChats, resolvedSessionId, chatWindowControls, editor, isFullScreenChat, isMbl, isSidebarMode, aiChatPinned, keepAiChatClosed, router, startNewSession, selectSession, deleteSession, togglePopover, minimizeChat, toggleSidebarMode, toggleRenameChatModal });
 
   const renderSessionMenu = (alignmentClass: string) => {
@@ -253,7 +248,6 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
             chat={chat}
             isActive={chat.id === resolvedSessionId}
             isRunning={runningSessionIds.includes(chat.id)}
-            compact={headerMenus}
             onSelect={() => selectHistoryChat(chat)}
           >
             {isMbl && !(sidebarChats && chat.agentId) && (
@@ -285,8 +279,8 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
         id="ai-chat-session-history" role={phonePastChatDrawerEnabled && isMbl ? "dialog" : undefined} aria-modal={phonePastChatDrawerEnabled && isMbl ? true : undefined} aria-label={phonePastChatDrawerEnabled && isMbl ? "Past chats" : undefined}
         className={cn("overflow-y-auto bg-modalBackground scrollbar-none z-popup", phonePastChatDrawerEnabled && isMbl
           ? "fixed inset-y-0 left-0 flex h-full w-[min(20rem,85vw)] flex-col pt-[max(0.25rem,env(safe-area-inset-top))] pr-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] pl-[max(0.25rem,env(safe-area-inset-left))] shadow-[0_8px_30px_rgba(0,0,0,0.45)]"
-          : cn("absolute mt-2 w-64 max-w-[calc(100vw-1rem)]", headerMenus ? "max-h-[75svh] rounded-[4px] p-1 shadow-[0_8px_30px_rgba(0,0,0,0.45)]" : "max-h-[min(60svh,15rem)] rounded-md shadow-lg", alignmentClass))}
-        style={!(phonePastChatDrawerEnabled && isMbl) && headerMenus && historyMaxHeight ? { maxHeight: historyMaxHeight } : undefined}
+          : cn("absolute mt-2 max-h-[75svh] w-64 max-w-[calc(100vw-1rem)] rounded-[4px] p-1 shadow-[0_8px_30px_rgba(0,0,0,0.45)]", alignmentClass))}
+        style={!(phonePastChatDrawerEnabled && isMbl) && historyMaxHeight ? { maxHeight: historyMaxHeight } : undefined}
         onScroll={(event) => {
           const menu = event.currentTarget;
           if ((hasMoreSessions) && !isLoadingMoreSessions && menu.scrollTop + menu.clientHeight >= menu.scrollHeight - 40) {
@@ -348,7 +342,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
             )}
           </div>
         )}
-        {headerMenus && !agentView && (
+        {!agentView && (
           <div className="sticky top-0 z-10 -mx-1 -mt-1 bg-modalBackground px-1 pb-1 pt-1">
             <label className="flex h-[30px] items-center gap-2 rounded-[4px] bg-ai-tiptap px-2">
               <Search strokeWidth={1.75} size={13} className="shrink-0 text-text-light-gray" aria-hidden />
@@ -393,7 +387,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
         )}
         {!agentView && previous7Days.length > 0 && (
           <div className="pt-1">
-            <div className={cn("px-3 pb-1 pt-1 text-micro font-medium text-icon-dark-gray", headerMenus && "px-2")}>
+            <div className="px-2 pb-1 pt-1 text-micro font-medium text-icon-dark-gray">
               Previous 7 days
             </div>
             <ul className="pb-1">
@@ -401,12 +395,9 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
             </ul>
           </div>
         )}
-        {!headerMenus && previous7Days.length > 0 && older.length > 0 && (
-          <div className="mx-2 h-px bg-gray-600/60" role="separator" />
-        )}
         {!agentView && older.length > 0 && (
           <div className="pb-1">
-            <div className={cn("px-3 pb-1 pt-2 text-micro font-medium text-icon-dark-gray", headerMenus && "px-2")}>
+            <div className="px-2 pb-1 pt-2 text-micro font-medium text-icon-dark-gray">
               Older
             </div>
             <ul>
@@ -420,7 +411,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
             Show older agent sessions
           </button>
         )}
-        {!agentView && headerMenus && historyQuery.trim() && !today.length && !previous7Days.length && !older.length && !matchingAgentCount && (
+        {!agentView && historyQuery.trim() && !today.length && !previous7Days.length && !older.length && !matchingAgentCount && (
           <p className="px-2 py-2 text-content text-icon-dark-gray">No chats found</p>
         )}
         {!agentView && hasMoreSessions && <div ref={historyEndRef} className="h-1" aria-hidden />}
@@ -433,14 +424,12 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
     <button type="button" ref={historyTriggerRef} onMouseDown={sidebarChats ? (event) => event.stopPropagation() : undefined}
       onClick={() => { if (sidebarChats) { closeConversations(); closeAgents(); setIsOverflowOpen(false); } setIsDropdownOpen((open) => !open); }}
       aria-label="Chat history" aria-controls="ai-chat-session-history" aria-expanded={isDropdownOpen}
-      className={isMbl
-        ? `flex h-11 w-11 touch-manipulation items-center justify-center ${chatCleanup ? "rounded-[4px]" : "rounded-full [.ht-square-corners_&]:rounded-[4px]"} text-icon-dark-gray hover:bg-hover-active hover:text-white-black`
-        : "text-icon-dark-gray hover:text-white-black"}>
-      <History size={isMbl ? 20 : 16} strokeWidth={1.75} />
+      className={`flex h-11 w-11 touch-manipulation items-center justify-center ${chatCleanup ? "rounded-[4px]" : "rounded-full [.ht-square-corners_&]:rounded-[4px]"} text-icon-dark-gray hover:bg-hover-active hover:text-white-black`}>
+      <History size={20} strokeWidth={1.75} />
     </button>
   );
 
-  const agentsButton = !agentsInDropdown && sidebarChats ? (
+  const agentsButton = sidebarChats ? (
     <div className="relative shrink-0">
       <button ref={agentButtonRef} type="button" aria-label="Agent sessions" aria-expanded={agentsOpen}
         aria-controls="agent-sidebar-agents"
@@ -449,8 +438,8 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
           closeConversations();
           setAgentsOpen((open) => !open);
         }}
-        className={isMbl ? `flex h-11 w-11 touch-manipulation items-center justify-center ${chatCleanup ? "rounded-[4px]" : "rounded-full [.ht-square-corners_&]:rounded-[4px]"} text-icon-dark-gray hover:bg-hover-active hover:text-white-black` : "block text-icon-dark-gray hover:text-white-black"}>
-        <Bot size={isMbl ? 20 : 16} strokeWidth={1.75} />
+        className={`flex h-11 w-11 touch-manipulation items-center justify-center ${chatCleanup ? "rounded-[4px]" : "rounded-full [.ht-square-corners_&]:rounded-[4px]"} text-icon-dark-gray hover:bg-hover-active hover:text-white-black`}>
+        <Bot size={20} strokeWidth={1.75} />
       </button>
     </div>
   ) : null;
@@ -532,7 +521,6 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
       data-chat-window-drag={windowDrag ? "" : undefined}
       className={cn(
         "z-10 text-content px-2 gap-4 flex items-center justify-between text-white-black",
-        !headerMenus && "font-bold",
         isSidebarMode ? "h-[48px] pt-4 pb-0" : "py-2"
       )}
     >
@@ -541,22 +529,17 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
           type="button"
           ref={titleRef}
           title={sidebarTitle ?? currentSession?.title ?? undefined}
-          aria-label={sidebarChats ? (headerMenus ? "Chat history" : "Switch conversation") : undefined}
-          aria-expanded={sidebarChats && !headerMenus ? conversationsOpen : isDropdownOpen}
-          aria-controls={sidebarChats && !headerMenus ? "agent-sidebar-conversations" : "ai-chat-session-history"}
+          aria-label={sidebarChats ? "Chat history" : undefined}
+          aria-expanded={isDropdownOpen}
+          aria-controls="ai-chat-session-history"
           onClick={() => {
-            if (sidebarChats && !headerMenus) { closeAgents(); setIsDropdownOpen(false); setConversationsOpen((open) => !open); }
-            else {
-              if (sidebarChats) { closeConversations(); closeAgents(); }
-              setIsOverflowOpen(false);
-              setIsDropdownOpen((prev) => !prev);
-            }
+            closeConversations();
+            setIsOverflowOpen(false);
+            setIsDropdownOpen((prev) => !prev);
           }}
           className={cn(
-            "flex min-w-0 max-w-full items-center gap-1 transition-colors px-1 py-0.5",
-            chatCleanup ? "rounded-[4px]" : "rounded",
-            headerMenus ? "bg-ai-tiptap px-2 py-1 rounded-[4px] hover:bg-active-modal-element" : "hover:bg-active-modal-element",
-            headerMenus && isDropdownOpen && "bg-active-modal-element"
+            "flex min-w-0 max-w-full items-center gap-1 rounded-[4px] bg-ai-tiptap px-2 py-1 transition-colors hover:bg-active-modal-element",
+            isDropdownOpen && "bg-active-modal-element"
           )}
         >
           {talkingAgent && <Bot size={16} className="shrink-0 text-icon-dark-gray" strokeWidth={1.75} aria-hidden />}
@@ -578,20 +561,17 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
           >
             <ChevronDown
               size={18}
-              className={cn("text-icon-dark-gray transition-transform", (sidebarChats && !headerMenus ? conversationsOpen : isDropdownOpen) && "rotate-180")}
+              className={cn("text-icon-dark-gray transition-transform", isDropdownOpen && "rotate-180")}
               strokeWidth={1.75}
             />
           </span>
         </button>
 
-        {sidebarChats && conversationsOpen && <AgentSidebarChatCommands context={sidebarChats} anchorRef={headerMenus ? agentButtonRef : titleRef} onClose={closeConversations} />}
-        {sidebarChats && agentsOpen && <AgentSidebarChatCommands context={sidebarChats} anchorRef={agentButtonRef} onClose={closeAgents} agentsOnly />}
+        {sidebarChats && conversationsOpen && <AgentSidebarChatCommands context={sidebarChats} anchorRef={titleRef} onClose={closeConversations} />}
         {renderSessionMenu("left-0")}
       </div>
 
       <div className="flex shrink-0 items-center space-x-2">
-        {agentsButton}
-        {sidebarChats && !headerMenus && historyButton}
         <button
           onClick={handleStartNewSession}
           disabled={isStartingNewSession}
@@ -618,154 +598,54 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
           {isOverflowOpen && (
             <div
               role="menu"
-              className={cn("absolute right-0 z-20", headerMenus ? "mt-1 w-[184px] rounded-[4px] bg-modalBackground p-1 shadow-[0_8px_30px_rgba(0,0,0,0.45)]" : "mt-1 w-40 overflow-hidden rounded-md bg-modalBackground shadow-lg")}
+              className="absolute right-0 z-20 mt-1 w-[184px] rounded-[4px] bg-modalBackground p-1 shadow-[0_8px_30px_rgba(0,0,0,0.45)]"
             >
-              {headerMenus ? (
-                <>
-                  <MenuRow
-                    icon={Pin}
-                    label="Pin chat open"
-                    checked={aiChatPinned}
-                    onClick={togglePinChat}
-                  />
-                  {(
-                    <MenuRow
-                      icon={PanelRightClose}
-                      label="Keep chat closed"
-                      checked={keepAiChatClosed}
-                      onClick={toggleKeepChatClosed}
-                    />
-                  )}
-                  {!isMbl && aiSessionActionsAvailable && allowDocking && (
-                    <MenuRow
-                      icon={isSidebarMode ? PictureInPicture2 : PanelRight}
-                      label={isSidebarMode ? "Floating window" : "Sidebar"}
-                      onClick={toggleFreeLayout}
-                    />
-                  )}
-                  {!isMbl && aiSessionActionsAvailable && (
-                    <MenuRow
-                      icon={Maximize2}
-                      label="Full screen"
-                      onClick={openFullScreenChat}
-                    />
-                  )}
-                  {aiSessionActionsAvailable && (
-                    <MenuRow
-                      icon={Pencil}
-                      label="Rename chat"
-                      onClick={renameChat}
-                    />
-                  )}
-                  {aiSessionActionsAvailable && (
-                    <MenuRow
-                      icon={Trash2}
-                      label="Delete chat"
-                      onClick={deleteCurrentChat}
-                    />
-                  )}
-                  {currentSession && aiSessionActionsAvailable && (
-                    <>
-                      <div className="mx-1 my-1 border-t border-border-light-gray-thin" role="separator" />
-                      <div className="px-2 py-1 text-micro text-icon-dark-gray">
-                        Created {format(new Date(currentSession.createdAt), "d MMM")}
-                      </div>
-                    </>
-                  )}
-                </>
-              ) : (
-                <>
-              <button
-                type="button"
-                role="menuitem"
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-content text-white-black hover:bg-active-modal-element transition-colors"
-                onClick={toggleLegacyPinChat}
-              >
-                {aiChatPinned ? (
-                  <PinOff size={14} className="shrink-0" strokeWidth={1.75} />
-                ) : (
-                  <Pin size={14} className="shrink-0" strokeWidth={1.75} />
-                )}
-                <span>{aiChatPinned ? "Unpin AI chat" : "Pin AI chat open"}</span>
-              </button>
+              <MenuRow
+                icon={Pin}
+                label="Pin chat open"
+                checked={aiChatPinned}
+                onClick={togglePinChat}
+              />
+              <MenuRow
+                icon={PanelRightClose}
+                label="Keep chat closed"
+                checked={keepAiChatClosed}
+                onClick={toggleKeepChatClosed}
+              />
               {!isMbl && aiSessionActionsAvailable && allowDocking && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-content text-white-black hover:bg-active-modal-element transition-colors"
+                <MenuRow
+                  icon={isSidebarMode ? PictureInPicture2 : PanelRight}
+                  label={isSidebarMode ? "Floating window" : "Sidebar"}
                   onClick={toggleFreeLayout}
-                >
-                  {!isSidebarMode ? (
-                    <PanelRight
-                      size={14}
-                      className="shrink-0"
-                      strokeWidth={1.75}
-                    />
-                  ) : (
-                    <PictureInPicture2
-                      size={14}
-                      className="shrink-0"
-                      strokeWidth={1.75}
-                    />
-                  )}
-                  <span>
-                    {
-                      aiTaskWriterConfig.shortcutsAndTooltips.ai_chat.toggle_sidebar_button(
-                        isSidebarMode
-                      ).text
-                    }
-                  </span>
-                </button>
+                />
               )}
               {!isMbl && aiSessionActionsAvailable && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-content text-white-black hover:bg-active-modal-element transition-colors"
+                <MenuRow
+                  icon={Maximize2}
+                  label="Full screen"
                   onClick={openFullScreenChat}
-                >
-                  <Maximize2 size={14} className="shrink-0" strokeWidth={1.75} />
-                  <span>Open full screen</span>
-                </button>
+                />
               )}
-              {aiSessionActionsAvailable && <button
-                type="button"
-                role="menuitem"
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-content text-white-black hover:bg-active-modal-element transition-colors"
-                onClick={renameChat}
-              >
-                <Pencil size={14} className="shrink-0" strokeWidth={1.75} />
-                <span>
-                  {
-                    aiTaskWriterConfig.shortcutsAndTooltips.ai_chat
-                      .rename_chat_button.text
-                  }
-                </span>
-              </button>}
-              {aiSessionActionsAvailable && <button
-                type="button"
-                role="menuitem"
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-content text-white-black hover:bg-active-modal-element transition-colors"
-                onClick={deleteCurrentChat}
-              >
-                <Trash2 size={14} className="shrink-0" strokeWidth={1.75} />
-                <span>
-                  {
-                    aiTaskWriterConfig.shortcutsAndTooltips.ai_chat
-                      .delete_chat_button.text
-                  }
-                </span>
-              </button>}
-
+              {aiSessionActionsAvailable && (
+                <MenuRow
+                  icon={Pencil}
+                  label="Rename chat"
+                  onClick={renameChat}
+                />
+              )}
+              {aiSessionActionsAvailable && (
+                <MenuRow
+                  icon={Trash2}
+                  label="Delete chat"
+                  onClick={deleteCurrentChat}
+                />
+              )}
               {currentSession && aiSessionActionsAvailable && (
                 <>
-                  <div className="mx-2 h-px bg-gray-600/60" role="separator" />
-                  <div className="px-3 py-2 text-micro text-icon-dark-gray">
-                    Created{" "}
-                    {format(new Date(currentSession.createdAt), "MMM d, yyyy")}
+                  <div className="mx-1 my-1 border-t border-border-light-gray-thin" role="separator" />
+                  <div className="px-2 py-1 text-micro text-icon-dark-gray">
+                    Created {format(new Date(currentSession.createdAt), "d MMM")}
                   </div>
-                </>
-              )}
                 </>
               )}
             </div>

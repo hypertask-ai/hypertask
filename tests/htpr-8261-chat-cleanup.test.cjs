@@ -165,7 +165,7 @@ test("chat microphone renders the compact listening controls", () => {
   }
 });
 
-test("chat header corners follow cleanup only outside full-screen chat", () => {
+test("phone chat header corners follow cleanup only outside full-screen chat; the desktop title stays square", () => {
   const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
   const view = mount();
   const noop = () => {};
@@ -194,9 +194,8 @@ test("chat header corners follow cleanup only outside full-screen chat", () => {
       view.render(React.createElement(mobileContext.Provider, { value: mobile },
         React.createElement(Header, { sidebarChats: { projectId: 15, target: { kind: "ai" }, agents: [], onSelect: noop } })));
       const active = pathname === "/project";
-      const title = view.container.querySelector('[aria-label="Switch conversation"]');
-      assert.equal(title.classList.contains("rounded-[4px]"), active);
-      if (!mobile) assert.equal(title.classList.contains("rounded"), !active);
+      const title = view.container.querySelector(`[aria-label="${mobile ? "Switch conversation" : "Chat history"}"]`);
+      assert.equal(title.classList.contains("rounded-[4px]"), !mobile || active);
       if (mobile) for (const label of ["Close AI chat", "Chat history", "Agent sessions", "New chat"]) {
         const button = view.container.querySelector(`[aria-label="${label}"]`);
         assert.ok(button, label);

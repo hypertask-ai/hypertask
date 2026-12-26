@@ -34,7 +34,7 @@ export function getSessionUpdatedTime(session: HistorySession): number {
   return Number.isNaN(t) ? 0 : t;
 }
 
-export function partitionSessionsByRecency(sessions: HistorySession[], withToday = false): ChatHistoryGroups {
+export function partitionSessionsByRecency(sessions: HistorySession[]): ChatHistoryGroups {
   const cutoff = Date.now() - 7 * MS_PER_DAY;
   const startOfToday = new Date().setHours(0, 0, 0, 0);
   const today: HistorySession[] = [];
@@ -42,7 +42,7 @@ export function partitionSessionsByRecency(sessions: HistorySession[], withToday
   const older: HistorySession[] = [];
   for (const s of sessions) {
     const updated = getSessionUpdatedTime(s);
-    (withToday && updated >= startOfToday ? today : updated >= cutoff ? previous7Days : older).push(s);
+    (updated >= startOfToday ? today : updated >= cutoff ? previous7Days : older).push(s);
   }
   return { today, previous7Days, older };
 }
@@ -185,17 +185,6 @@ export function useChatHeaderActions(input: ChatHeaderActionsInput) {
     setIsOverflowOpen(false);
   };
 
-  const toggleLegacyPinChat = () => {
-    const nextPinned = !aiChatPinned;
-    setAiChatPinned(nextPinned);
-    if (nextPinned) {
-      setAiChatExplicitOpenAt(Date.now());
-      setShowAiChatInterface(true);
-      setAiChatAutoOpenSuppressed(false);
-    }
-    setIsOverflowOpen(false);
-  };
-
   const toggleKeepChatClosed = () => {
     const nextKeepClosed = !keepAiChatClosed;
     setKeepAiChatClosed(nextKeepClosed);
@@ -230,7 +219,7 @@ export function useChatHeaderActions(input: ChatHeaderActionsInput) {
 
   return {
     isStartingNewSession, handleStartNewSession, selectHistoryChat, handleDeleteSession,
-    deleteCurrentChat, togglePinChat, toggleLegacyPinChat, toggleKeepChatClosed,
+    deleteCurrentChat, togglePinChat, toggleKeepChatClosed,
     toggleFreeLayout, openFullScreenChat, renameChat, collapseChat,
   };
 }

@@ -154,7 +154,7 @@ test("pending AI header is quiet on ticket routes; resolved titles and other rou
     "./AI_Tiptap_Container": { AI_Tiptap_Container: () => null, ChatScopeControl: () => null },
 
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => ({ runningSessionIds: [], sessions: [], currentSession, isSessionPending: true, isSidebarMode: true }) },
-    "lucide-react": Object.fromEntries(["Check", "ChevronDown", "ChevronRight", "Ellipsis", "History", "Maximize2", "Minus", "PanelRight", "Pencil", "PictureInPicture2", "Pin", "PinOff", "SquarePen", "Trash2", "X"].map((name) => [name, noop])),
+    "lucide-react": Object.fromEntries(["Check", "ChevronDown", "ChevronRight", "Ellipsis", "History", "Maximize2", "Minus", "PanelRight", "Pencil", "PictureInPicture2", "Pin", "SquarePen", "Trash2", "X"].map((name) => [name, noop])),
     "../Common/Tooltip": { __esModule: true, default: ({ children }) => children },
     "date-fns": { format: noop },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },

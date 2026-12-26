@@ -79,22 +79,25 @@ async function heartbeat(request: APIRequestContext, agent: Agent) {
   expect(response.status()).toBe(200)
 }
 
-async function pinLegacyHeader(page: Page) {
-  await page.route('**/api/flags', async (route) => {
-    const response = await route.fetch()
-    const body = await response.json()
-    await route.fulfill({ response, json: { ...body, flags: { ...body.flags, 'htpr-8956-ai-chat-header-menus': false } } })
-  })
+const conversationTitle = (page: Page) => page.getByTestId('ai-sidebar')
+  .locator('[aria-label="Switch conversation"], [title][aria-controls="ai-chat-session-history"]')
+
+async function openConversations(page: Page) {
+  const list = page.getByTestId('agent-sidebar-conversations')
+  if (await list.isVisible()) return
+  const phoneTrigger = page.getByRole('button', { name: 'Switch conversation', exact: true })
+  if (await phoneTrigger.isVisible()) await phoneTrigger.click()
+  else await page.evaluate(() => window.dispatchEvent(new Event('ht-agent-sidebar-open')))
+  await expect(list).toBeVisible()
 }
 
 async function open(page: Page, lane: string) {
-  await pinLegacyHeader(page)
   const flags = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/flags' && response.ok())
   const activity = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/activity/addLastActiveAt')
   await page.goto(withRealtime(`/project?id=${fixture.projectId}&surface=board&agentSidebar=1`))
   expect((await activity).status(), 'sidebar board startup records user activity').toBe(200)
   await expect(page.getByTestId('ai-sidebar')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Switch conversation', exact: true })).toBeVisible()
+  await expect(conversationTitle(page)).toBeVisible()
   const enabledFlags = (await (await flags).json()).flags
   await expect(page.getByTestId('agent-sidebar-conversations')).toBeVisible()
   await choose(page, fixture.personalChats.find(chat => chat.lane === lane)!.title)
@@ -148,7 +151,7 @@ async function reveal(list: Locator, row: Locator) {
 }
 async function choose(page: Page, name: string, error?: string, expectedTitle = name) {
   const list = page.getByTestId('agent-sidebar-conversations')
-  if (!await list.isVisible()) await page.getByRole('button', { name: 'Switch conversation', exact: true }).click()
+  await openConversations(page)
   const agent = Object.values(fixture.lanes).flat().find(agent => agent.name === name)
   const chat = fixture.personalChats.find(chat => chat.title === name)
   const key = agent?.id ?? (chat ? `session:${chat.id}` : 'ai')
@@ -160,7 +163,7 @@ async function choose(page: Page, name: string, error?: string, expectedTitle = 
     await expect(page.getByText(error, { exact: true })).toBeVisible()
     return
   }
-  await expect(page.getByRole('button', { name: 'Switch conversation', exact: true })).toHaveText(agent?.name ?? chat?.title ?? expectedTitle)
+  await expect(conversationTitle(page).locator('span').first()).toHaveText(agent?.name ?? chat?.title ?? expectedTitle)
   if (agent) await expect(page.getByTestId('ai-sidebar').getByText(`${agent.name} history 1`, { exact: true })).toBeVisible()
   else if (chat) await expect(page.getByTestId('ai-sidebar').getByText(chat.message, { exact: true })).toBeVisible()
   await expect(agent && !agent.name.endsWith('Native')
@@ -218,8 +221,7 @@ test('conversation rows contain two-line titles without overlap on desktop and p
   const longChat = fixture.personalChats.find(chat => chat.lane === info.project.name && !/\s/.test(chat.title) && chat.title.length > 150)
   expect(longChat, 'fixture includes a long unbroken conversation title').toBeDefined()
   const list = page.getByTestId('agent-sidebar-conversations')
-  await page.getByRole('button', { name: 'Switch conversation', exact: true }).click()
-  await expect(list).toBeVisible()
+  await openConversations(page)
   const longRow = list.locator(`[data-command-key="session:${longChat!.id}"]`)
   await expect(longRow).toHaveText(longChat!.title)
   await longRow.scrollIntoViewIfNeeded()
@@ -259,15 +261,15 @@ test('conversation rows contain two-line titles without overlap on desktop and p
   if (info.project.name === 'Desktop') expect(longBox.height).toBeGreaterThan(36)
   await longRow.click()
   await expect(list).toBeHidden()
-  await expect(page.getByRole('button', { name: 'Switch conversation', exact: true })).toHaveText(longChat!.title)
+  await expect(conversationTitle(page).locator('span').first()).toHaveText(longChat!.title)
   await expect(page.getByTestId('ai-sidebar').getByText(longChat!.message, { exact: true })).toBeVisible()
 })
 
 test('past chats are listed newest first above agents and reopen', async ({ page }, info) => {
   await open(page, info.project.name)
-  const title = page.getByRole('button', { name: 'Switch conversation', exact: true })
+  const title = conversationTitle(page)
   const list = page.getByTestId('agent-sidebar-conversations')
-  if (!await list.isVisible()) await title.click()
+  await openConversations(page)
   const chats = fixture.personalChats.filter(chat => chat.lane === info.project.name).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
   await expect(list.locator('li').first()).toHaveText('AI chat')
   for (const chat of chats) {
@@ -289,7 +291,7 @@ test('past chats are listed newest first above agents and reopen', async ({ page
     await choose(page, chat.title)
     await expect(page.getByTestId('ai-sidebar').getByText(chat.message, { exact: true })).toBeVisible()
     await expect(page.locator('#ai-chat-tiptap-editor .ProseMirror:visible')).toBeVisible()
-    await expect(title).toHaveText(chat.title)
+    await expect(title.locator('span').first()).toHaveText(chat.title)
     await choose(page, native.name)
     await choose(page, 'AI chat', undefined, chat.title)
     await expect(page.getByTestId('ai-sidebar').getByText(chat.message, { exact: true })).toBeVisible()
@@ -298,7 +300,6 @@ test('past chats are listed newest first above agents and reopen', async ({ page
 
 test('an unnamed personal conversation falls back to AI chat in the header', async ({ page }, info) => {
   const chat = fixture.personalChats.find(chat => chat.lane === info.project.name)!
-  await pinLegacyHeader(page)
   await page.route('**/api/ai-chat/all-sessions*', async (route) => {
     const response = await route.fetch()
     const body = await response.json()
@@ -314,7 +315,7 @@ test('an unnamed personal conversation falls back to AI chat in the header', asy
   await row.click()
   await expect(list).toBeHidden()
   await expect(page.getByTestId('ai-sidebar').getByText(chat.message, { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Switch conversation', exact: true })).toHaveText('AI chat')
+  await expect(conversationTitle(page).locator('span').first()).toHaveText('AI chat')
 })
 
 for (const theme of ['porcelain', 'graphite', 'amoled', 'dia']) {
@@ -332,9 +333,9 @@ for (const theme of ['porcelain', 'graphite', 'amoled', 'dia']) {
     await heartbeat(request, a)
     await page.context().addCookies([{ name: 'theme', value: theme, url: process.env.BASE_URL! }])
     await open(page, info.project.name)
-    const title = page.getByRole('button', { name: 'Switch conversation', exact: true })
+    const title = conversationTitle(page)
     const list = page.getByTestId('agent-sidebar-conversations')
-    if (!await list.isVisible()) await title.click()
+    await openConversations(page)
     await expect(list.locator('li').first()).toHaveText('AI chat')
     await expect(list.locator(`[data-command-key="${a.id}"]`)).toHaveText(`${a.name} · polling`)
     await expect(list.locator(`[data-command-key="${b.id}"]`)).toHaveText(b.name)
@@ -354,7 +355,7 @@ for (const theme of ['porcelain', 'graphite', 'amoled', 'dia']) {
     await expect(page.getByTestId('ai-sidebar'), 'Escape closes the picker, not the mobile sheet').toBeVisible()
     await expect(list).toBeHidden()
     await expect(title).toBeFocused()
-    await title.click()
+    await openConversations(page)
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('ArrowUp')
     await page.keyboard.press('Enter')
@@ -473,7 +474,7 @@ test('open error retries the same selected agent; outside click and native trans
   await choose(page, a.name)
   await expect(page.getByRole('textbox', { name: `Message ${a.name}` })).toBeVisible()
   await expect(page.getByText('Runtime unavailable', { exact: true })).toBeHidden()
-  await page.getByRole('button', { name: 'Switch conversation' }).click()
+  await openConversations(page)
   await dismissConversationsOutside(page)
   await choose(page, native.name)
   const prompt = `Native sidebar ${randomUUID()}`
@@ -502,7 +503,6 @@ test('open error retries the same selected agent; outside click and native trans
 })
 
 test('switching chats does not move the ticket, its comments or its comment composer', async ({ page }, info) => {
-  await pinLegacyHeader(page)
   await page.goto(withRealtime(`/detail/project-${fixture.projectId}/1?agentSidebar=1`))
   await expect(page.getByTestId('ai-sidebar')).toBeVisible()
   await expect(page.getByTestId('comment-composer')).toBeAttached()
@@ -547,6 +547,7 @@ test('sidebar keeps activity hidden with parked fullscreen flag Off', async ({ p
 })
 
 test('agent sessions reuse the title anchor inside the sidebar and stop above the composer', async ({ page }, info) => {
+  test.skip(info.project.name !== 'Mobile', 'Desktop lists agents in the Chat history menu')
   await open(page, info.project.name)
   const sidebar = page.getByTestId('ai-sidebar')
   const title = sidebar.getByRole('button', { name: 'Switch conversation', exact: true })

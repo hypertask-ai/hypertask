@@ -58,7 +58,7 @@
 - `full-screen-chat-cleanup` `/chat` uses a title-only header, the microphone left of a text Send button, a plain placeholder, 4px corners and tighter list rows.
 - `ai-chat-one-composer` Full-screen, sidebar and floating chat share one text box. The plus menu and microphone sit inside it with Send. The board picker and model picker sit below (flag retired; always on).
 - `evlog-chat-log` With `htpr-8863-evlog-chat-log` on, each AI chat request writes one structured log line: model, outcome, duration, and on a failure the reason and the next step. The reply does not wait on that line.
-- `ai-chat-header-menus` With `htpr-8956-ai-chat-header-menus` on, the header title and chevron are one Chat history button. History is searchable and grouped. The overflow menu lists Pin chat open and Keep chat closed on their own lines.
+- `ai-chat-header-menus` On desktop the header title and chevron are one Chat history button. History is searchable and grouped. The overflow menu lists Pin chat open and Keep chat closed on their own lines (flag retired; always on).
 - `phone-chat-drawer` With `htpr-9302-phone-chat-drawer` on, a phone chat header button opens past chats in a side drawer instead of a dropdown. Tapping a chat switches and closes it. Desktop stays unchanged.
 - `sidebar-sections` The full-screen rail sections Pinned, Today, Previous 7 days and Older collapse from their headers, and a pinned chat keeps a pin mark.
 - `thinking-effort` With `htpr-9004-thinking-effort` on, the model selector adds a Thinking switch and an effort of Low, Medium or High. Thinking starts off.
@@ -290,7 +290,7 @@ With `htpr-8863-evlog-chat-log` on, send a chat message. After the turn, one str
 
 ### Header menus
 
-With `htpr-8956-ai-chat-header-menus` on, open the docked chat. The title and chevron are one button, Chat history. It opens a searchable list grouped into Today, Previous 7 days and Older. On the desktop sidebar the separate history clock is gone, because that title button opens history. The three-dot menu is one line per item, including Pin chat open and, when the keep-closed switch exists, Keep chat closed. Pin chat open and Keep chat closed still change the same saved open state. Off restores the previous header.
+Open the docked chat. The title and chevron are one button, Chat history. It opens a searchable list grouped into Today, Previous 7 days and Older. On the desktop sidebar the separate history clock is gone, because that title button opens history. The three-dot menu is one line per item, including Pin chat open and Keep chat closed. Pin chat open and Keep chat closed still change the same saved open state. The menus are always on; the previous header is gone.
 
 ### Phone chat drawer
 
@@ -611,7 +611,8 @@ Retired OFF (`htpr-7737-agent-hover-chat`): no Chat button appears on the agent 
 
 ### Agent sessions in the sidebar
 
-On a board with an agent, open AI chat. The Bot button beside History lists the board's available agents.
+On a board with an agent, open AI chat. On a phone, the Bot button beside History
+lists the board's available agents; on desktop they sit in the Chat history menu.
 Expand an agent, start a new session, then reopen the list and resume its
 saved session. History mixes those sessions with personal chats and labels
 agent rows with the agent's name. Selecting an agent row must keep its agent

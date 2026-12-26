@@ -4,7 +4,6 @@ const React = require("react");
 const { JSDOM } = require("jsdom");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const MENUS_FLAG = "htpr-8956-ai-chat-header-menus";
 const day = 24 * 60 * 60 * 1000;
 const stamp = (offset) => new Date(Date.now() - offset).toISOString();
 const noop = () => {};
@@ -24,7 +23,7 @@ function makeAgents() {
   }));
 }
 
-async function mount({ menusFlag = true, mobile = false, target = { kind: "ai" } } = {}) {
+async function mount({ mobile = false, target = { kind: "ai" } } = {}) {
   const dom = new JSDOM('<div id="root"></div>', { url: "https://app.hypertask.ai/chat" });
   const globals = ["window", "document", "navigator", "IS_REACT_ACT_ENVIRONMENT"];
   const previous = globals.map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]);
@@ -36,11 +35,10 @@ async function mount({ menusFlag = true, mobile = false, target = { kind: "ai" }
   const agentSession = target.kind === "native-agent" ? { id: "session-0", title: "Alpha planning", createdAt: stamp(0), updatedAt: stamp(0) } : undefined;
   const state = { sessions: chats, historySessions: chats, currentSession: agentSession ?? chats[0], currentAiOption: {}, isSidebarMode: true, selectSession: noop, togglePopover: noop, minimizeChat: noop, refreshHistorySessions: noop, runningSessionIds: [] };
   const calls = { started: [], selected: [], more: [] };
-  const flags = { [MENUS_FLAG]: menusFlag };
   const { ChatHeader } = loadModule("src/components/AI_CHAT/ChatHeader.tsx", {
     react: React,
     "next/navigation": { usePathname: () => "/chat", useRouter: () => ({ push: noop }), useSearchParams: () => new URLSearchParams() },
-    "@/hooks/useFlag": { useFlag: (key) => flags[key] ?? false },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/hooks/General/useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled: false, values: {}, setPreference: noop }) },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => state },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(mobile) },
@@ -107,7 +105,7 @@ test("title dropdown shows the 3 most recent agents and an All N agents row abov
   }
 });
 
-test("the separate Bot button is gone on desktop with both flags", async () => {
+test("the separate Bot button is gone on desktop", async () => {
   const { container, cleanup } = await mount();
   try {
     assert.equal(container.querySelector('[aria-label="Agent sessions"]'), null);
@@ -116,13 +114,7 @@ test("the separate Bot button is gone on desktop with both flags", async () => {
   }
 });
 
-test("desktop without header menus keeps the Bot button, and mobile keeps it too", async () => {
-  const agentOnly = await mount({ menusFlag: false });
-  try {
-    assert.ok(agentOnly.container.querySelector('[aria-label="Agent sessions"]'));
-  } finally {
-    await agentOnly.cleanup();
-  }
+test("phone keeps the separate Bot button", async () => {
   const phone = await mount({ mobile: true });
   try {
     assert.ok(phone.container.querySelector('[aria-label="Agent sessions"]'));
