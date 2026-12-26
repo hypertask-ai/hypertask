@@ -1,3 +1,4 @@
+import { internalServerProblem } from '@/lib/api/problemDetails'
 import { IdempotencyAccessError } from "@/lib/mcp/idempotency/idempotencyStore"
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
@@ -291,7 +292,7 @@ export async function POST(request: NextRequest) {
     }
 
     reportMcpOperationCrash(request, error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return internalServerProblem(error, request)
   }
 
   })(request)
