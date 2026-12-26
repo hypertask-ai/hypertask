@@ -273,7 +273,7 @@ const ReminderPageComponent = ({
 
             <div className='flex items-center justify-center flex-col w-full min-h-screen bg-taskDetailPage scrollbar-w-[0] '>
                 <div className={`global-view-width min-h-screen py-6 px-4 md:py-9 md:px-16 flex flex-col items-start space-y-4 bg-containerBackground`}>
-                    <p className='text-white-black'  style={{ fontSize: '24px' }}>Reminders</p>
+                    <p className='text-white-black md:pl-[64px]'  style={{ fontSize: '24px' }}>Reminders</p>
                     <div onMouseMove={handleMouseMove} style={{ flex: 1, display: 'flex', width: '100%', flexDirection: 'column'}}>
                         {
                             _reminders?.map((reminder, i) => (
