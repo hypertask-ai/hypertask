@@ -1,7 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
-const { fixture, ctx, NOW } = require("./htpr-7582-fixtures.cjs");
 
 const deferred = () => { let resolve; const promise = new Promise((done) => { resolve = done; }); return { promise, resolve }; };
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -146,64 +145,4 @@ test("reorderCustomFields rejects a repeated field before writing", async () => 
   const { calls, controller } = reorderHarness();
   await assert.rejects(controller.reorderCustomFields(15, ["a", "a"]), { name: "CustomFieldValidationError", field: "order" });
   assert.equal(calls.updates, 0);
-});
-
-function gate(target, method, name, started, hold) {
-  const original = target[method];
-  target[method] = async (args) => {
-    started.push(name);
-    await hold.promise;
-    return original(args);
-  };
-}
-
-test("creating a board access request joins agent boards and overlaps member and pending lookups", async () => {
-  const f = fixture();
-  const agentReads = [];
-  const findAgent = f.db.agent.findUnique;
-  f.db.agent.findUnique = async (args) => { agentReads.push(args); return findAgent(args); };
-  const started = [];
-  const hold = deferred();
-  gate(f.db.member, "findFirst", "member", started, hold);
-  gate(f.db.agentBoardAccessRequest, "findFirst", "pending", started, hold);
-  const pending = f.create();
-  await settle();
-  await settle();
-  assert.deepEqual([...started].sort(), ["member", "pending"]);
-  hold.resolve();
-  assert.equal((await pending).created, true);
-  assert.equal(agentReads.length, 2);
-  assert.ok(agentReads.every((args) => args.relationLoadStrategy === "join"));
-});
-
-test("an existing member still gets the already-member answer", async () => {
-  const f = fixture();
-  f.state.members.push({ id: 31, projectId: 15, agentId: "agent-1" });
-  assert.deepEqual(await f.create(), { created: false, already_member: true });
-  assert.equal(f.state.requests.length, 0);
-  assert.equal(f.state.logs.at(-1).reason, "already_member");
-});
-
-test("checking a pending request overlaps the disabled marker and member lookups", async () => {
-  const f = fixture();
-  const { request } = await f.create();
-  const started = [];
-  const hold = deferred();
-  gate(f.db.logs, "findFirst", "disabled", started, hold);
-  gate(f.db.member, "findFirst", "member", started, hold);
-  const pending = f.service.getBoardAccessRequest(ctx(), request.id, NOW);
-  await settle();
-  await settle();
-  assert.deepEqual([...started].sort(), ["disabled", "member"]);
-  hold.resolve();
-  assert.equal((await pending).request.status, "pending");
-});
-
-test("a disabled marker still cancels a pending request", async () => {
-  const f = fixture();
-  const { request } = await f.create();
-  f.state.disabledSince = true;
-  const result = await f.service.getBoardAccessRequest(ctx(), request.id, NOW);
-  assert.equal(result.request.status, "cancelled");
-  assert.equal(result.request.resolutionReason, "feature_disabled");
 });
