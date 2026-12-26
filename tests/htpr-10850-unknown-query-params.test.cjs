@@ -66,17 +66,17 @@ test("valid queries still reach the data on both routes", async () => {
   assert.equal(report.reads[0].boardId, 15);
 });
 
-test("every documented parameter and dotted filter stays accepted", () => {
-  const { tasksListOperation } = loadModule("src/lib/mcp/registry/tasks-list.ts", {}, options);
-  const { timeOperations } = loadModule("src/lib/mcp/registry/time.ts", {}, options);
+test("every documented parameter and dotted filter stays accepted", async () => {
   const { LIST_FILTER_KEYS } = loadModule("src/lib/mcp/listQuery.ts", {}, options);
-  const { rejectUnknownQueryParams } = loadModule("src/lib/mcp/registry/unknown-query-params.ts", {}, options);
   const documented = (path) => spec.paths[path].get.parameters.map(({ name }) => name);
-  for (const [path, { queryKeys }, names] of [
-    ["/api/mcp/tasks", tasksListOperation, [...documented("/api/mcp/tasks"), ...LIST_FILTER_KEYS.map((key) => `filter.${key}`)]],
-    ["/api/mcp/time/report", timeOperations.report, documented("/api/mcp/time/report")],
+  const taskParams = [...documented("/api/mcp/tasks"), ...LIST_FILTER_KEYS.map((key) => `filter.${key}`)];
+  for (const [path, names] of [
+    ["/api/mcp/tasks", taskParams],
+    ["/api/mcp/time/report", documented("/api/mcp/time/report")],
   ]) {
-    const query = new URLSearchParams(names.map((name) => [name, "1"]));
-    assert.equal(rejectUnknownQueryParams(query, queryKeys, new Request(`http://localhost${path}`)), null, path);
+    for (const name of names) {
+      const { response, body } = await call(path, `${encodeURIComponent(name)}=1`);
+      assert.notEqual(body.code, "unknown_query_parameter", `${path}?${name} -> ${response.status} ${JSON.stringify(body)}`);
+    }
   }
 });
