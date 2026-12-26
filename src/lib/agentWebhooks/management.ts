@@ -1,4 +1,5 @@
 import { sealWebhookSigningKey, webhookSigningKeyHint } from "@/lib/webhooks/signingKeyStore";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import type { BoardKnowledgePrincipal } from "@/lib/rag/retrieveBoardKnowledge";
 import { agentWithinTeamWhere } from "@/lib/mcp/managementKeyTeamScope";
 import { webhookCredentialAllows } from "@/lib/webhooks/credentialScope";
@@ -35,8 +36,8 @@ export class AgentWebhookInputError extends Error {
 
 export function serializeAgentWebhookSubscription(sub: {
   id: string;
-  agentId: string;
-  projectId: number | null;
+  agentId: AgentId | string;
+  projectId: ProjectId | number | null;
   url: string;
   secret: string;
   authHeaderName?: string | null;
@@ -89,7 +90,7 @@ export function serializeAgentWebhookDelivery(delivery: {
   };
 }
 
-export async function assertAgentWebhookOwner(userId: number, agentId: string, principal?: BoardKnowledgePrincipal) {
+export async function assertAgentWebhookOwner(userId: UserId | number, agentId: AgentId | string, principal?: BoardKnowledgePrincipal) {
   const agent = await prisma.agent.findFirst({
     where: { id: agentId, userId, revokedAt: null, ...(principal?.teamScope != null ? agentWithinTeamWhere(principal.teamScope.teamId) : {}) },
     select: { id: true },
@@ -101,10 +102,10 @@ export async function assertAgentWebhookOwner(userId: number, agentId: string, p
 }
 
 export async function validateAgentWebhookProject(input: {
-  userId: number;
-  agentId: string;
+  userId: UserId | number;
+  agentId: AgentId | string;
   principal?: BoardKnowledgePrincipal;
-  projectId: number | null;
+  projectId: ProjectId | number | null;
 }) {
   if (!await webhookCredentialAllows(input.agentId, { event: "webhook.test", projectId: input.projectId }, { projectId: input.projectId }, prisma, input.principal)) throw new AgentWebhookInputError("Project not found or access denied", "projectId", 404);
   if (input.projectId == null) return;
@@ -127,8 +128,8 @@ export async function validateAgentWebhookProject(input: {
 }
 
 export async function upsertAgentWebhook(input: {
-  userId: number;
-  agentId: string;
+  userId: UserId | number;
+  agentId: AgentId | string;
   principal?: BoardKnowledgePrincipal;
   body: Record<string, unknown>;
 }) {
@@ -277,8 +278,8 @@ export type AgentWebhookManagementAction =
   | "delete";
 
 export async function manageAgentWebhook(input: {
-  userId: number;
-  agentId: string;
+  userId: UserId | number;
+  agentId: AgentId | string;
   principal?: BoardKnowledgePrincipal;
   action: AgentWebhookManagementAction;
   url?: unknown;

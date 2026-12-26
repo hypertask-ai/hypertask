@@ -111,6 +111,7 @@ export async function createCustomField(
 
 export async function getCustomFieldsForProject(projectId: number) {
   const fields = await prisma.customField.findMany({
+    relationLoadStrategy: "join",
     where: { projectId },
     orderBy: { ranking: "asc" },
     include: { _count: { select: { values: true } } },
@@ -188,6 +189,7 @@ export async function reorderCustomFields(
     const validIds = new Set(fields.map((f) => f.id));
     if (
       orderedFieldIds.length !== fields.length ||
+      new Set(orderedFieldIds).size !== fields.length ||
       orderedFieldIds.some((id) => !validIds.has(id))
     ) {
       throw new CustomFieldValidationError(
@@ -196,7 +198,7 @@ export async function reorderCustomFields(
       );
     }
 
-    await Promise.all(
+    return Promise.all(
       orderedFieldIds.map((id, index) =>
         tx.customField.update({
           where: { id },
@@ -204,11 +206,6 @@ export async function reorderCustomFields(
         })
       )
     );
-
-    return tx.customField.findMany({
-      where: { projectId },
-      orderBy: { ranking: "asc" },
-    });
   });
 }
 

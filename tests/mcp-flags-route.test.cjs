@@ -257,7 +257,12 @@ function request(method = "GET", body, query = "", contentType = "application/js
 }
 async function result(response) {
   assert.equal(response.headers.get("cache-control"), "private, no-store");
-  return { status: response.status, body: await response.json() };
+  const body = await response.json();
+  if (response.status < 400) return { status: response.status, body };
+  const { type, title, status, detail, instance, success, code, ...legacy } = body;
+  assert.deepEqual([type, status, detail, success], ["about:blank", response.status, legacy.message ?? legacy.error ?? title, false]);
+  const derived = ["bad_request", "unauthorized", "forbidden", "internal_error"].includes(code);
+  return { status, body: derived ? legacy : { ...legacy, code } };
 }
 test.beforeEach((t) => {
   approvalLogs = []; auditLogs = []; latestChange = null; offChange = null; offUndoComment = null; legacyFlagReads = 0; legacyFlagsFail = false; storedRole = "write";

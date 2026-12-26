@@ -64,7 +64,7 @@ for (const smoke of [false, true]) {
       assert.equal(config.experimental.webpackMemoryOptimizations, true);
       assert.notEqual(config.experimental.agentUpgrade, false);
       assert.equal(typeof config.webpack, "function");
-      assert.equal(config.turbopack.resolveAlias["vfile-message"], path.resolve(__dirname, "..", "src/lib/vendor/vfile-message.mjs"));
+      assert.equal(config.turbopack.resolveAlias["vfile-message"], path.resolve(__dirname, "..", "src/lib/vendor/vfile-message.ts"));
       assert.equal(config.experimental.cpus, 1);
       assert.equal(config.experimental.turbopackMemoryEviction, "full");
       assert.equal(config.experimental.parallelServerBuildTraces, smoke);

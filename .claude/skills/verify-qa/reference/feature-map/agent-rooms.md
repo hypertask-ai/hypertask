@@ -46,6 +46,7 @@ A missing `view=rooms` makes `/agents/chat` redirect to the direct-chat sidebar
 (`src/app/agents/chat/page.tsx:29`); embedded board chat hides the rooms link on purpose
 (`src/components/AI_CHAT/AI_Chat_Sidebar.tsx:415`); membership scopes disappear; expired
 sessions look empty.
+An unexpected reply failure (`src/app/api/mcp/chat/rooms/[roomId]/messages/route.ts`) returns a 500 with a reference ID, never the raw error.
 
 ### What proof to collect
 

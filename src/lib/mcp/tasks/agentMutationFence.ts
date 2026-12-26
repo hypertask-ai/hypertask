@@ -34,7 +34,7 @@ export class AgentMutationLeaseConflictError extends RefusalError {
 }
 
 export class AgentMutationLeaseMissingError extends AgentMutationLeaseConflictError {
-  readonly code = 'agent_mutation_lease_missing'
+  override readonly code = 'agent_mutation_lease_missing'
 
   constructor() {
     super(

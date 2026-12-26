@@ -1,3 +1,4 @@
+import type { ProjectId, SectionId } from "@/lib/ids";
 import type { ListTasksInput } from '../../validations/task.validation';
 import { appendListQueryParams } from '@/lib/mcp/listQuery';
 import { getEstimateFullValue, getEstimateValue, getPriorityValue } from '../../utils/constants';
@@ -10,7 +11,7 @@ export interface TaskListItem {
   title: string;
   description: string;
   section: string;
-  sectionId: number;
+  sectionId: SectionId | number;
   boardId: number;
   boardTitle: string;
   parent_id?: number;
@@ -26,7 +27,7 @@ export interface TaskListItem {
     title: string
     uniqueIndex: number
   }>;
-  projectId: number;
+  projectId: ProjectId | number;
   status: 'Normal' | 'Archive' | 'Deleted';
   priority?: 'Urgent' | 'High' | 'Medium' | 'Low';
   dueDate?: string;
