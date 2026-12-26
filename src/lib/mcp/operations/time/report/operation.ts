@@ -3,6 +3,7 @@ import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRat
 
 import { readQueryParams } from "@/lib/mcp/registry/list-fields";
 import { timeOperations } from "@/lib/mcp/registry/time";
+import { rejectUnknownQueryParams } from "@/lib/mcp/registry/unknown-query-params";
 import { findTaskByStringIdentifier, taskIdentifierErrorResponse } from "@/lib/mcp/tasks/resolveTask";
 import { listReport } from "@/lib/timeTracking";
 import { NextRequest, NextResponse } from "next/server";
@@ -18,6 +19,10 @@ export async function GET(request: NextRequest) {
       { status: 401 }
     );
   }
+
+  const { queryKeys, queryAliases } = timeOperations.report;
+  const unknownParam = rejectUnknownQueryParams(request.nextUrl.searchParams, queryKeys, request, queryAliases);
+  if (unknownParam) return unknownParam;
 
   const { restRequest } = timeOperations.report;
   const query = restRequest.parse(readQueryParams(restRequest, request.nextUrl.searchParams));

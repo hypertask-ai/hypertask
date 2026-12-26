@@ -22,6 +22,8 @@
 - `fullscreen-return-with-automatic-opening-disabled` Fullscreen return with automatic opening disabled.
 - `remembered-sidebar-width` Remembered sidebar width.
 - `open-chat-keeps-its-space` A desktop reload with the side chat left open draws the page at its final width at once, on boards, tickets, My Tasks, Inbox and Calendar. The empty column has the chat's background until the chat fills it. A closed chat leaves no gap and phones are unchanged. `src/lib/ticketSidebarBoot.ts` holds the space before the app starts, `src/hooks/General/useAiChatAutoOpen.ts` and `src/components/ProviderGlobal/GloablProviders.tsx` hold it until the chat is back, and `src/components/AI_CHAT/AI_Chat_Closed_Layout.tsx` draws the column. Check: open the chat, reload, and record the width of `[data-ai-workspace]` in every frame.
+- `shortcut-bar-beside-chat` The desktop shortcut bar ends where the open side chat begins, from the first picture on. `GloablProviders.tsx` gives it the chat column's width as `--ai-chat-width`, and `ticketSidebarBoot.ts` sets the same value before the app starts. Check: leave the chat open, reload a board, and the bar's shortcuts stay in one place.
+- `chat-text-final-size` Chat messages and the message box appear in their final size and spacing. `src/app/layout.tsx` loads `messageItem.scss` and `tiptap.module.scss` with every page, because styles imported by a late component arrive after its text. Check: reload `/chat` and follow the text in every frame.
 - `automatic-heartbeat-step-budget` Automatic heartbeat step budget.
 - `agent-hovercard-chat-action` Agent hovercard Chat action.
 - `agent-sessions-in-the-sidebar` Agent sessions in the sidebar.
@@ -64,7 +66,7 @@
 - `sidebar-sections` The full-screen rail sections Pinned, Today, Previous 7 days and Older collapse from their headers, and a pinned chat keeps a pin mark.
 - `thinking-effort` With `htpr-9004-thinking-effort` on, the model selector adds a Thinking switch and an effort of Low, Medium or High. Thinking starts off.
 - `calm-model-picker` With `htpr-8957-calm-model-picker` on (Owner + QA), the model menu is one flat list: Auto on top, then every model with its provider and price on the right, then effort. Off keeps the nested menu.
-- `chip-starters` With `htpr-9031-chip-starters` on, starter questions in a new chat sit at the bottom left, just above the message box, only as wide as their text, in the regular chat font with 4px corners.
+- `chip-starters` Starter questions in a new chat sit at the bottom left, just above the message box, only as wide as their text, in the regular chat font with 4px corners.
 - `sidebar-onboarding` With `htpr-10417-sidebar-onboarding` on (Owner + QA), a new owner's first board opens the AI chat on desktop with a three-choice guide (`src/components/AI_CHAT/OnboardingSidebarGuide.tsx`) instead of the Connect your agent popup (`src/components/PageComponents/Kanban/KanbanHomepageComponents/Homepage.tsx`). Opening `/project?id={id}&welcome_ai=1` (the post-signup welcome landing parameter) opens the AI chat sidebar with `OnboardingSidebarGuide` on both desktop and phone so the three choices and dismissal can be verified on any board.
 - `copy-agent-prompt` Inside the `htpr-10417-sidebar-onboarding` guide, the connect step leads with a one-click Copy prompt and collapses to a connected state with Start first task (`src/components/AI_CHAT/OnboardingSidebarGuide.tsx`, `src/lib/onboarding/agentPromptCopy.ts`).
 - `answer-buttons` With `htpr-8043-answer-buttons` on (Owner + QA), the latest assistant message that asks a question with 2 to 4 clear choices shows clickable answer buttons directly beneath it in `src/components/AI_CHAT/MessageList.tsx`. Choices come from `src/lib/ai/questionAnswerChoices.ts`. Tapping one sends that answer and logs it through `src/lib/ai/chipEvents.ts`. Off keeps the current transcript.
@@ -324,7 +326,7 @@ unchanged.
 
 ### Starter questions
 
-With `htpr-9031-chip-starters` on, open a new AI chat so the welcome questions show, in `src/components/AI_CHAT/WelcomeScreen.tsx`. They sit at the bottom left, just above the message box. Each chip is only as wide as its text, uses the regular 14px chat font, and has 4px corners. On a ticket page, press Open AI chat (Ask AI on a phone): the welcome block under Summarize the current task shows the same layout. Off keeps the centered, full-width, 12px questions on both surfaces.
+Open a new AI chat so the welcome questions show, in `src/components/AI_CHAT/WelcomeScreen.tsx`. They sit at the bottom left, just above the message box. Each chip is only as wide as its text, uses the regular 14px chat font, and has 4px corners. On a ticket page, press Open AI chat (Ask AI on a phone): the welcome block under Summarize the current task shows the same layout.
 
 ### Sidebar onboarding guide
 

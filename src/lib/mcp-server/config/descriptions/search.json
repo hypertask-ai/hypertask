@@ -1,9 +1,9 @@
 {
   "name": "hypertask_search",
-  "does": "Search tickets by text and filters, retrieve semantic document chunks, find related tickets, or search product help.",
-  "use_when": "Use tasks for keyword discovery, semantic for relevant evidence passages, related for neighbors of a ticket, and help for product instructions.",
-  "do_not_use_when": "Do not use when you already know a ticket number and need its current fields; use hypertask_tasks get instead.",
-  "parameters_and_caveats": "query is plain text; tasks supports the existing search operators and structured filter, semantic supports metadata_filters, related accepts a ticket identifier or text. Returned semantic evidence keeps passage text and source references.",
+  "does": "Search tickets by text and filters, retrieve semantic passages, find related tickets, or search product help.",
+  "use_when": "tasks finds keywords, semantic finds evidence, related finds neighbors, help finds product instructions.",
+  "do_not_use_when": "You know the ticket number; use hypertask_tasks get.",
+  "parameters_and_caveats": "related takes a ticket identifier or text; semantic takes metadata_filters.",
   "actions": {
     "tasks": {
       "tool": "hypertask_search_tasks",
