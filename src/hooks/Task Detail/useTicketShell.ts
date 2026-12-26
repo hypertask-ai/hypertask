@@ -1,8 +1,12 @@
 import { startTransition, useEffect, useState } from "react";
+import { reportClientError } from "@/lib/telemetry/reportClientError";
 
 let loadedTicketShell: typeof import("@/components/PageComponents/TaskDetail/InstantTicketShell").default | undefined;
 export const loadTicketShell = () => import("@/components/PageComponents/TaskDetail/InstantTicketShell").then((module) => {
   loadedTicketShell = module.default;
+}, (error: unknown) => {
+  const { message, stack } = error instanceof Error ? error : new Error(String(error));
+  reportClientError({ source: "ticket-shell", reportSource: "handled", message, stack });
 });
 
 export function useTicketShell(wanted: boolean) {
@@ -12,7 +16,7 @@ export function useTicketShell(wanted: boolean) {
     let cancelled = false;
     void loadTicketShell().then(() => {
       if (!cancelled) setTicketShell(() => loadedTicketShell);
-    }, () => {});
+    });
     return () => { cancelled = true; };
   }, [wanted, TicketShell]);
   return TicketShell ?? loadedTicketShell;

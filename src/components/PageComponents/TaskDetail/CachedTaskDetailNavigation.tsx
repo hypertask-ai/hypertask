@@ -131,7 +131,7 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
     const warm = () => {
       if (warming) return;
       warming = true;
-      if (instantTicketOpen) void loadTicketShell().catch(() => {});
+      if (instantTicketOpen) void loadTicketShell();
       void loadTaskDetail().catch(() => { warming = false; });
     };
     const onIntent = (event: Event) => {
@@ -140,7 +140,7 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
       warm();
     };
     const onReady = () => {
-      if (instantTicketOpen) void loadTicketShell().catch(() => {});
+      if (instantTicketOpen) void loadTicketShell();
       if (ready || warming || instantTicketOpen) return;
       ready = true;
       const deferPhoneWarm = window.innerWidth < 768 && ["/project", "/inbox"].includes(pathname);
