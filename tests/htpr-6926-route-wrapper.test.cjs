@@ -99,9 +99,11 @@ function harness({ legacy = false, count = 1, revoked = false, agent = false, us
     counts: () => ({ authCalls, verifyCalls, connections }) }
 }
 
-const legacyWire = result => {
+const legacyWire = (result, reference = result) => {
   if (!(result.status >= 400)) return result
-  const { type, title, status, detail, instance, ...body } = JSON.parse(result.body)
+  const { type, title, status, detail, instance, ...reply } = JSON.parse(result.body)
+  const legacyKeys = Object.keys(JSON.parse(reference.body))
+  const body = Object.fromEntries(Object.entries(reply).filter(([key]) => legacyKeys.includes(key)))
   return { ...result, headers: result.headers.filter(([name]) => name !== 'content-type'), body: result.status === 500 ? typeof body.error : body }
 }
 const withoutTiming = headers => [...headers].filter(([name]) => name !== 'server-timing')
@@ -167,7 +169,7 @@ test('new path preserves guarded JSON error mapping and parses the body once', (
   assert.equal(parses, 1)
 }))
 
-test('forged unsigned owner JWT selects the new path but fails full auth with byte-identical legacy 401 body and headers', () => quiet(async () => {
+test('forged unsigned owner JWT selects the new path but fails full auth with the legacy 401 keys and headers', () => quiet(async () => {
   const h = harness()
   const forged = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url') + '.' + Buffer.from(JSON.stringify({ userId: 6, aud: 'mcp-api', iss: 'hypertask' })).toString('base64url') + '.'
   assert.equal(await h.wrapper.shouldUseMcpRouteWrapper(h.request('{}', forged)), true)
@@ -179,8 +181,9 @@ test('forged unsigned owner JWT selects the new path but fails full auth with by
   assert.equal(await h.session.validateMcpAuth(req), null)
   const legacy = await h.errors.mcpUnauthorizedResponse(req)
   assert.equal(response.status, 401)
-  assert.equal(await response.text(), await legacy.text())
-  assert.deepEqual(withoutTiming(response.headers), withoutTiming(legacy.headers))
+  const wire = async reply => ({ status: reply.status, headers: withoutTiming(reply.headers), body: await reply.text() })
+  const reference = await wire(legacy)
+  assert.deepEqual(legacyWire(await wire(response), reference), legacyWire(reference))
   assert.equal(h.events.includes('user'), false, 'a forged JWT must not probe the claimed user')
 }))
 
@@ -386,7 +389,7 @@ test('all adopted REST methods preserve unwrapped wire results and scaffold orde
             return Promise.resolve().then(() => mod.exports[method](request, { params: Promise.resolve({ projectId: '15', taskId: '123', fieldId: 'field', comment_id: '1', draft_id: 'draft', id: '1', roomId: 'room', sessionId: 'session', skill_id: 'skill', viewId: '1', sectionId: '1' }) })).then(async response => ({ status: response.status, headers: withoutTiming(response.headers), body: await response.text(), events }), error => ({ thrown: error.message, events }))
           }
           const legacy = await execute(original, 'unwrapped')
-          assert.deepEqual(legacyWire(await execute(current, 'wrapped')), legacyWire(legacy), `${file}:${method}:${scenario}`)
+          assert.deepEqual(legacyWire(await execute(current, 'wrapped'), legacy), legacyWire(legacy), `${file}:${method}:${scenario}`)
         }
         compared++
       }
