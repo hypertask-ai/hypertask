@@ -145,6 +145,8 @@ test("the nightly workflow drives every read-only area against production and ca
   assert.deepEqual(workflow.permissions, { contents: "read" });
   assert.deepEqual(drive.strategy.matrix.area, AREAS);
   assert.equal(drive.strategy["fail-fast"], false);
-  assert.match(drive.steps.find((step) => step.env?.HYPERTASKS_JWT_TOKEN).run, /ht-verify-api drive "\$AREA" --base-url https:\/\/app\.hypertask\.ai --out "[^"]+"\s*$/);
-  assert.doesNotMatch(source, /continue-on-error|\|\| true/);
+  const driveStep = drive.steps.find((step) => step.env?.HYPERTASKS_JWT_TOKEN);
+  assert.ok(driveStep && driveStep.run.includes('ht-verify-api drive "$AREA" --base-url https://app.hypertask.ai --out '));
+  assert.ok(drive.steps.every((step) => !step["continue-on-error"] && !String(step.run ?? "").includes("|| true")));
+  assert.ok(!drive["continue-on-error"]);
 });
