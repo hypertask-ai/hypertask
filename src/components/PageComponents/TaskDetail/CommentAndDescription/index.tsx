@@ -185,20 +185,19 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
               />
             );
           } else if (currentItemIndex === descriptionVirtualIndex) {
-            const reactions = (
-              <div data-task-reactions-slot className="flow-root min-h-[38px]">
-                <Suspense fallback={null}><DescriptionReactions /></Suspense>
-              </div>
-            );
             contentToRender = serverRowsShown ? (
-              <ServerRenderedDescription {...descriptionAuthor} reactions={reactions} steadyRows={steadyRows} />
+              <ServerRenderedDescription {...descriptionAuthor} steadyRows={steadyRows} />
             ) : (
               <Description
                 {...descriptionAuthor}
                 isUploadingDescription={uploadingDescription}
                 hasDraft={hasDraft}
                 draftsFromTQ={draftsFromTQ}
-                reactions={reactions}
+                reactions={(
+                  <div data-task-reactions-slot className="flow-root min-h-[38px]">
+                    <Suspense fallback={null}><DescriptionReactions /></Suspense>
+                  </div>
+                )}
               />
             );
           } else if (currentItemIndex === descriptionBottomVirtualIndex) {
@@ -296,7 +295,7 @@ type DescriptionAuthor = {
   subject: import("@/models/personHovercard").PersonHovercardSubject | null;
 };
 
-const ServerRenderedDescription = ({ reactions, steadyRows, ...author }: DescriptionAuthor & { reactions: React.ReactNode; steadyRows: boolean }) => {
+const ServerRenderedDescription = ({ steadyRows, ...author }: DescriptionAuthor & { steadyRows: boolean }) => {
   const isMbl = useContext(MobileViewContext);
   const { setCarousalItems } = useTaskContext();
   const { description, descriptionAttachments } = useDescriptionAndCommentsContext();
@@ -308,7 +307,9 @@ const ServerRenderedDescription = ({ reactions, steadyRows, ...author }: Descrip
       {steadyRows && (
         <>
           <AttachmentView active={false} attachments={descriptionAttachments} setCarousalItems={setCarousalItems} compact={false} />
-          {reactions}
+          <div data-task-reactions-slot className="flow-root min-h-[38px]">
+            <Suspense fallback={null}><DescriptionReactions /></Suspense>
+          </div>
           <DescriptionSubTask />
         </>
       )}
