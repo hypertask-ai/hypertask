@@ -6,6 +6,7 @@ import { userCanAccessTask } from "@/utils/controllers/tasks/assertTaskAccess"
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 
+import { draftsPublishOperation } from '@/lib/mcp/registry/drafts'
 import prisma from '@/lib/prisma'
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 import { createCommentService } from '@/utils/controllers/comments/createCommentService'
@@ -67,13 +68,14 @@ export async function POST(request: NextRequest, props: { params: Promise<{ draf
       )
     }
 
-    const draftId = parseInt(params.draft_id)
-    if (isNaN(draftId) || draftId <= 0) {
+    const path = draftsPublishOperation.restPath.safeParse(params)
+    if (!path.success) {
       return NextResponse.json(
-        { success: false, error: 'Invalid draft_id', message: 'draft_id must be a positive integer' },
+        { success: false, error: 'Invalid draft_id', message: path.error.issues[0].message },
         { status: 400 }
       )
     }
+    const draftId = path.data.draft_id
 
     const draft = await findDraftWithAccess(draftId, user.id)
 

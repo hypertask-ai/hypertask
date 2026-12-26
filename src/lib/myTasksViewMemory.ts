@@ -27,6 +27,7 @@ export function rememberMyTasksView(userId: number, selection: MyTasksViewMemory
     window.localStorage.setItem(storageKey(userId), JSON.stringify({
       ...readMyTasksViewMemory(userId), ...selection,
     }));
-  } catch {
+  } catch (error) {
+    console.warn("[myTasksViewMemory] Could not save the My Tasks view", error instanceof Error ? error.message : String(error));
   }
 }

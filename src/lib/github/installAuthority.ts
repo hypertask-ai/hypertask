@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import hasTeamOwnerOrProjectAdminAccess from "@/utils/controllers/teams/hasTeamOwnerOrProjectAdminAccess";
 
@@ -9,13 +10,13 @@ import {
   type GithubUserInstallation,
 } from "./userApi";
 
-export type BoardGithubAdmin = { projectId: number; teamId: string };
+export type BoardGithubAdmin = { projectId: ProjectId | number; teamId: TeamId | string };
 
 type ProjectReader = Pick<Prisma.TransactionClient, "project">;
 
 export async function findBoardGithubAdmin(
-  userId: number,
-  projectId: number,
+  userId: UserId | number,
+  projectId: ProjectId | number,
   db: ProjectReader = prisma,
 ): Promise<BoardGithubAdmin | null> {
   const project = await db.project.findFirst({

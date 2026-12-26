@@ -15,7 +15,7 @@ const composer = load("src/app/api/android/ai/composer/config.ts");
 const policy = load("src/lib/aiAllowancePolicy.ts");
 
 function moduleWithStubs(file, stubs) {
-  stubs = { "@/app/api/ai/_lib/reasoningEffort": {}, "@/lib/flags": { isFeatureEnabled: async () => false }, "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, ...stubs };
+  stubs = { "@/app/api/ai/_lib/reasoningEffort": {}, "@/lib/flags": { isFeatureEnabled: async () => false }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, ...stubs };
   if (!stubs["@/app/api/ai/_lib/aiFunding"]) stubs["@/app/api/ai/_lib/aiFunding"] = createAiFundingStub(stubs);
   return loadModule(file, stubs, { cache: new Map(), globals: { process: { env: { AI_GATEWAY_API_KEY: "vck_fixture" } } } });
 }

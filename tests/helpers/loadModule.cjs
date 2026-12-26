@@ -70,6 +70,7 @@ function loadModule(file, stubs = {}, options = {}) {
         if (!target) throw new Error(`Missing module: ${specifier} from ${filename}`);
         if (target === path.join(root, "src/lib/flags/keys.ts")) return require("./flag-files.cjs").load("src/lib/flags/keys.ts");
         if (target === path.join(root, "src/lib/flags/definitions.ts")) return require("./flag-files.cjs").load("src/lib/flags/definitions.ts");
+        if (/\.s?css$/.test(target)) return {};
         return load(target);
       }, mod, mod.exports, filename, path.dirname(filename), globals,
     );

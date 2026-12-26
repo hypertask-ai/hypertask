@@ -23,5 +23,6 @@ export const POST = taskWriteRoute({
     } catch (error) {
       console.error("Error:", error);
     }
+    return undefined;
   },
 });

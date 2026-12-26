@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
+import type { AgentId, UserId } from "@/lib/ids";
 
 export type TAgentWorkingOn = {
   ticket: string;
@@ -10,9 +11,9 @@ export type TAgentWorkingOn = {
 };
 
 export async function workingOnByAgent(
-  agentIds: string[],
-  userId: number,
-  actingAgentId?: string | null,
+  agentIds: (AgentId | string)[],
+  userId: UserId | number,
+  actingAgentId?: AgentId | string | null,
 ): Promise<Map<string, TAgentWorkingOn>> {
   if (agentIds.length === 0) return new Map();
 

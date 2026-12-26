@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids"
 import type { IApiClient } from '../../types/index'
 import { logger } from '../../utils/logger'
 import { generateCorrelationId } from '../../utils/correlation'
@@ -6,7 +7,7 @@ import { FindRelatedTasksInputSchema } from '../../validations/task.validation'
 export interface RelatedTaskResult {
   ticketNumber: string
   title: string
-  projectId: number
+  projectId: ProjectId | number
   url: string
   score?: number
 }

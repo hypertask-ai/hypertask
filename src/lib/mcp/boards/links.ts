@@ -1,3 +1,5 @@
+import type { ProjectId } from "@/lib/ids"
+
 export function mcpPublicBaseUrl(): string {
   return (
     process.env.NEXT_PUBLIC_BASEURL ||
@@ -5,12 +7,12 @@ export function mcpPublicBaseUrl(): string {
   )
 }
 
-export function buildMcpBoardUrl(projectId: number): string {
+export function buildMcpBoardUrl(projectId: ProjectId | number): string {
   const base = mcpPublicBaseUrl().replace(/\/$/, '')
   return `${base}/project?id=${projectId}`
 }
 
-export function buildMcpTaskUrl(projectId: number, uniqueIndex: number): string {
+export function buildMcpTaskUrl(projectId: ProjectId | number, uniqueIndex: number): string {
   const base = mcpPublicBaseUrl().replace(/\/$/, '')
   return `${base}/detail/project-${projectId}/${uniqueIndex}`
 }

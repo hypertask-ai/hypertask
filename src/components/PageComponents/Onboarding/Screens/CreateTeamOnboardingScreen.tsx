@@ -86,6 +86,7 @@ const CreateTeamOnboardingScreen = () => {
           return data[0]
     
           }
+          return undefined
         }
     return (
         <div className="flex flex-col gap-4 items-center justify-center flex-1 px-4 sm:px-6">

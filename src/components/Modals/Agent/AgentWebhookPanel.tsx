@@ -126,6 +126,7 @@ export default function AgentWebhookPanel({ agent }: { agent: AgentWebhookTarget
     } finally {
       setSaving(false);
     }
+    return undefined;
   };
 
   const remove = async () => {

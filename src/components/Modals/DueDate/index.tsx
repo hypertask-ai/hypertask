@@ -161,6 +161,7 @@ const CustomCalendarScreen: React.FC<IScreenProps> = ({ closebackHandler,isActiv
             e.preventDefault();
             goBack()
         }
+        return undefined;
       }}
     >
 

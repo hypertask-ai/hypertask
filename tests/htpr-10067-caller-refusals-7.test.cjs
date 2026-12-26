@@ -54,7 +54,8 @@ for (const [operation, method] of [
     fault = new refusal.RefusalError({ status: 403, reason: 'forbidden', field: 'task_id', message: 'No access' })
     const refused = await handler(request)
     assert.equal(refused.status, 403)
-    assert.deepEqual(await refused.json(), { success: false, error: 'No access', code: 'forbidden', field: 'task_id' })
+    const { type, title, status, detail, instance, ...legacy } = await refused.json()
+    assert.deepEqual(legacy, { success: false, error: 'No access', code: 'forbidden', field: 'task_id' })
     assert.deepEqual(reports, [])
 
     fault = new Error('database unavailable')

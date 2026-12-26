@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import type { AgentId, CommentId, TaskId, UserId } from "@/lib/ids";
 
 export type ReactionAgent = { id: string; displayName: string | null };
 
@@ -6,8 +7,8 @@ export type StoredCommentReaction = {
   id: string;
   createdAt: Date;
   emoji: string;
-  userId: number;
-  agentId: string | null;
+  userId: UserId | number;
+  agentId: AgentId | string | null;
   agentDisplayName: string | null;
 };
 
@@ -29,9 +30,9 @@ export function unifiedEmoji(emoji: string): string {
 export async function writeCommentReaction(
   tx: Prisma.TransactionClient,
   input: {
-    commentId: number;
-    taskId: number;
-    userId: number;
+    commentId: CommentId | number;
+    taskId: TaskId | number;
+    userId: UserId | number;
     agent: ReactionAgent | null;
     emoji: string;
     active: boolean;

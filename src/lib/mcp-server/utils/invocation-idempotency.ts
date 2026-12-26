@@ -7,7 +7,13 @@ export interface McpInvocationIdentity {
 }
 
 export function idempotencyKeyForInvocation(
-  operation: 'create_task' | 'update_task' | 'create_comment',
+  operation:
+    | 'create_task'
+    | 'update_task'
+    | 'create_comment'
+    | 'create_page'
+    | 'create_report'
+    | 'create_board',
   invocation?: McpInvocationIdentity,
   requestPayload?: unknown
 ): string | undefined {

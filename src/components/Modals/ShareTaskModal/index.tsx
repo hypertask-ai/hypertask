@@ -21,7 +21,7 @@ import { useGetTaskShareLinks } from "@/hooks/Task Detail/useGetShareLinks";
 import useCopyURL from "@/hooks/General/useCopyURL";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
-import axios from "axios";
+import { postJson } from "@/lib/httpClient";
 import Tooltip from "@/components/Common/Tooltip";
 import {
   SHARE_TASK_SHORTCUTS,
@@ -133,14 +133,14 @@ const ShareTaskModal: React.FC<TProps> = ({ closeHandler }) => {
 
   const getTask = async () => {
     if (inViewObject) {
-      const copied = await axios.post(`/api/tasks/getTaskMinimal`, {
+      const copied = await postJson(`/api/tasks/getTaskMinimal`, {
         id: inViewObject.taskId,
       });
 
       setCurrentTask((previousTask) => ({
         ...previousTask,
-        ...copied.data,
-        project: copied.data.project ?? previousTask?.project,
+        ...copied,
+        project: copied.project ?? previousTask?.project,
       }));
     }
   };

@@ -1,3 +1,4 @@
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import { broadcastBoardChange } from "@/lib/realtime/server";
 
 const BOARD_ACTIVITY_BROADCAST_WINDOW_MS = 15_000;
@@ -5,8 +6,8 @@ const MAX_TRACKED_CARDS = 500;
 const lastBoardActivityBroadcast = new Map<string, number>();
 
 export function shouldBroadcastBoardActivity(
-  projectId: number,
-  taskId: number,
+  projectId: ProjectId | number,
+  taskId: TaskId | number,
   now: number = Date.now(),
   last: Map<string, number> = lastBoardActivityBroadcast,
 ): boolean {
@@ -23,8 +24,8 @@ export function shouldBroadcastBoardActivity(
 }
 
 type BoardRefreshDeps = {
-  broadcast: (projectId: number, options: { originUserId: number }) => Promise<unknown>;
-  shouldBroadcast: (projectId: number, taskId: number) => boolean;
+  broadcast: (projectId: ProjectId | number, options: { originUserId: UserId | number }) => Promise<unknown>;
+  shouldBroadcast: (projectId: ProjectId | number, taskId: TaskId | number) => boolean;
 };
 
 const defaultDeps: BoardRefreshDeps = {
@@ -33,9 +34,9 @@ const defaultDeps: BoardRefreshDeps = {
 };
 
 export async function refreshBoardForAgentRun(
-  projectId: number,
-  originUserId: number,
-  options: { lifecycle: boolean; taskId?: number },
+  projectId: ProjectId | number,
+  originUserId: UserId | number,
+  options: { lifecycle: boolean; taskId?: TaskId | number },
   deps: BoardRefreshDeps = defaultDeps,
 ): Promise<boolean> {
   if (!options.lifecycle && !deps.shouldBroadcast(projectId, options.taskId ?? 0)) return false;

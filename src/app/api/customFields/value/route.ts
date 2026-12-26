@@ -34,7 +34,10 @@ export async function POST(request: NextRequest) {
 
 async function setCustomFieldValue(request: NextRequest) {
   try {
-    const currentUser = await loadCurrentUser(request.headers, true).catch(() => null);
+    const currentUser = await loadCurrentUser(request.headers, true).catch((error: unknown) => {
+      console.warn("[customFields/value] Could not load current user", error instanceof Error ? error.name : "unknown");
+      return null;
+    });
     const { isValid, user } = currentUser
       ? { isValid: true, user: currentUser.user }
       : isValidUser((await cookies()).get("nookies_user")?.value);
@@ -43,7 +46,10 @@ async function setCustomFieldValue(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const actingAgentId = (await getSessionUser(request.headers).catch(() => null))?.agentId;
+    const actingAgentId = (await getSessionUser(request.headers).catch((error: unknown) => {
+      console.warn("[customFields/value] Could not load session user", error instanceof Error ? error.name : "unknown");
+      return null;
+    }))?.agentId;
 
     const bodyResult = await readJsonBody<unknown>(request, {
       invalidJson: () => NextResponse.json({ error: "Invalid JSON" }, { status: 400 }),

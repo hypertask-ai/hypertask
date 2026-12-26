@@ -1,4 +1,5 @@
 import { createHash } from 'crypto'
+import type { AgentId } from "@/lib/ids"
 
 export type McpCliIdentity = {
   client: 'hypertask-cli' | 'htz'
@@ -7,7 +8,7 @@ export type McpCliIdentity = {
 
 type McpCliAuthContext = {
   user: { id: number }
-  agentId: string | null
+  agentId: AgentId | string | null
 }
 
 const CLI_USER_AGENT = /^(hypertask-cli|htz)\/(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)$/

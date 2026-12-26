@@ -12,6 +12,7 @@ import { Calendar, Sparkles, SquareKanban } from "lucide-react";
 import { useGlobalUIState } from "@/components/ProviderGlobal/useGlobalUIState";
 import useAppShellSurfaceShortcuts from "@/hooks/Homepage/useAppShellSurfaceShortcuts";
 import { useGetNotificationCount } from "@/hooks/Inbox/useGetNotifications";
+import { PRESS_FEEDBACK } from "@/lib/configs/general.config";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import { shouldShowMobilePrimaryDock } from "./mobileShellVisibility";
 import {
@@ -100,7 +101,8 @@ const MobileTabBar = ({ currentUserId }: MobileTabBarProps) => {
 
   const tabClassName = (active: boolean) =>
     cn(
-      "flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1 text-micro",
+      "flex h-full w-1/5 shrink-0 flex-col items-center justify-center gap-1 text-micro",
+      PRESS_FEEDBACK,
       active ? "text-white-black" : "text-text-light-gray",
     );
 
@@ -142,6 +144,7 @@ const MobileTabBar = ({ currentUserId }: MobileTabBarProps) => {
               strokeWidth={1.75}
             />
             <span
+              key={snapshot || hydrated ? "reader-day" : "server-day"}
               suppressHydrationWarning={!snapshot}
               className="absolute inset-x-0 bottom-px text-center text-micro font-medium leading-none tabular-nums"
             >

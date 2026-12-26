@@ -213,7 +213,9 @@ async function finalizeUploads(
     ...(issueTaskLinkReceipts ? { issueTaskLinkReceipts: true } : {}),
   });
   if (keep.length === 0) {
-    await request.catch(() => undefined);
+    await request.catch((error: unknown) => {
+      console.warn("[uploadViaApi] Could not discard unused uploads", error instanceof Error ? error.name : "unknown");
+    });
     return [];
   }
   const response = await request.catch(throwReadableUploadError);

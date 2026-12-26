@@ -3,14 +3,11 @@ import { useFlag } from "@/hooks/useFlag";
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { HTPR_10738_STEADY_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-10738-steady-ticket-rows";
 import { useThreadSettled } from "@/hooks/Task Detail/useThreadSettled";
-import React, { Suspense, useContext, useEffect, useMemo } from "react";
+import React, { useContext, useEffect, useMemo } from "react";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
-import dynamic from "next/dynamic";
 import DescriptionContainer from "./DescriptionContainer";
 import DescriptionTopRow from "./DescriptionContainer/TopRow/DescriptionTopRow";
-const DescriptionReactions = dynamic(
-  () => import("./DescriptionContainer/BottomRow/DescriptionReactions")
-);
+import DescriptionReactions from "./DescriptionContainer/BottomRow/DescriptionReactions";
 import { useDescriptionAndCommentsContext } from "@/lib/contexts/TaskDetail/DescriptionProvider";
 import UploadingDescriptionContainer from "./UploadingDescription/UploadingDescriptionContainer";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
@@ -33,6 +30,7 @@ import { taskDetailSpacing } from "@/lib/configs/taskDetail.config";
 import BaseCommentAndDescriptionContainer from "./BaseCommentAndDescriptionContainer";
 import RichTextPersonHovercards from "@/components/Common/RichTextPersonHovercards";
 import AgentRunActivityRow from "./AgentRunActivityRow";
+import { useFirstPaintThread } from "./useFirstPaintThread";
 import { TicketChatSessionsReminder } from "./TicketChatSessionsReminder";
 
 const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
@@ -113,9 +111,9 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
   };
   const descriptionRow = { index: descriptionVirtualIndex, key: "description", start: 0 };
   const taskInfoRow = { index: taskInfoVirtualIndex, key: "task-info", start: 0 };
-  const serverRenderedRows = taskInfoVirtualIndex >= 0
-    ? [taskInfoRow, descriptionRow]
-    : [descriptionRow];
+  const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
+  const { ticketStart, threadRows, firstUnreadRowId } = useFirstPaintThread(steadyRows && serverRowsShown);
+  const serverRenderedRows = [...(taskInfoVirtualIndex >= 0 ? [taskInfoRow] : []), descriptionRow, ...threadRows];
   const measuredItems = liveRowsShown ? virtualizer.getVirtualItems() : [];
   const pinnedLiveRow = !_mbl ? descriptionRow : (taskInfoVirtualIndex >= 0) ? taskInfoRow : null;
   const virtualItems = serverRowsShown
@@ -123,7 +121,6 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
     : liveRowsShown && pinnedLiveRow && !measuredItems.some((item) => item.index === pinnedLiveRow.index)
       ? [pinnedLiveRow, ...measuredItems]
       : measuredItems;
-  const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
   const naturalHeight = steadyRows && serverRowsShown;
   const measuredThreadHeight = !naturalHeight && (!cachedLayout || numberOfComments || numberOfUploadingComments)
     ? `${virtualizer.getTotalSize()}px`
@@ -131,8 +128,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
   const rowStaysInFlow = (index: number) =>
     (!_mbl && index === descriptionVirtualIndex) || (cachedLayout && index <= descriptionBottomVirtualIndex);
   const rowPlacement = (index: number, start: number): React.CSSProperties => {
-    if (rowStaysInFlow(index)) return { position: "relative" };
-    if (serverRowsShown) return { position: "relative", display: "flow-root" };
+    if (serverRowsShown || rowStaysInFlow(index)) return { position: "relative", display: "flow-root" };
     return { position: "absolute", transform: `translateY(${start}px)` };
   };
   const { settled: threadSettled, slotRef: composerSlotRef } = useThreadSettled(!cachedLayout && !_mbl, !serverRowsShown);
@@ -146,6 +142,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
     >
       <RichTextPersonHovercards projectId={allowPerks ? currentTask?.projectId : undefined} />
       <div
+        data-ticket-start={ticketStart}
         data-ticket-initial-scroll-ready={newCommentsSnapshotReady && !serverRowsShown}
         style={{
           height: _mbl ? measuredThreadHeight : undefined,
@@ -159,6 +156,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
         {virtualItems.map((vItem: { index: any; key: React.Key | null | undefined; start: any; }) => {
           let contentToRender = null;
           const currentItemIndex = vItem.index;
+          let rowCommentId: string | undefined;
 
           if (currentItemIndex === taskInfoVirtualIndex && _mbl) {
             contentToRender = (
@@ -197,7 +195,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
                 draftsFromTQ={draftsFromTQ}
                 reactions={(
                   <div data-task-reactions-slot className="flow-root min-h-[38px]">
-                    <Suspense fallback={null}><DescriptionReactions /></Suspense>
+                    <DescriptionReactions />
                   </div>
                 )}
               />
@@ -219,13 +217,14 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
               const commentIndex = feedItem.commentIndex;
               const comment = comments[commentIndex];
               if (comment) {
+                rowCommentId = comment.id;
                 contentToRender = (
                   <CommentsProvider
                     comment={comment}
                     i={commentIndex}
                     isStacked={stacked[commentIndex]}
                   >
-                    <Suspense fallback={null}><CommentsContainer /></Suspense>
+                    <CommentsContainer />
                   </CommentsProvider>
                 );
               }
@@ -260,6 +259,8 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
             <div
               key={vItem.key}
               data-index={vItem.index}
+              data-ticket-first-unread={vItem.key === firstUnreadRowId || undefined}
+              data-ticket-comment={rowCommentId}
               ref={virtualizer.measureElement}
               style={{
                 ...rowPlacement(currentItemIndex, vItem.start),
@@ -275,9 +276,9 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
         })}
       </div>
       {!cachedLayout && !_mbl && secondaryPanelsReady !== false && (
-        <SettledComposerSlot settled={threadSettled} slotRef={composerSlotRef}><Suspense fallback={null}><NewCommentComponent /></Suspense></SettledComposerSlot>
+        <SettledComposerSlot settled={threadSettled} inPlace={threadRows.length > 0} slotRef={composerSlotRef}><NewCommentComponent /></SettledComposerSlot>
       )}
-      {cachedLayout && !_mbl && ((secondaryPanelsReady !== false && <Suspense fallback={null}><NewCommentComponent /></Suspense>))}
+      {cachedLayout && !_mbl && ((secondaryPanelsReady !== false && <NewCommentComponent />))}
       {cachedLayout && !uploadingDescription && !hasDraft && <DescriptionPages />}
       {cachedLayout && _mbl && currentTask && (
         <TaskInfoLateDetails currentTask={currentTask} removeRelationHandler={removeRelationHandler} />
@@ -311,7 +312,7 @@ const ServerRenderedDescription = (author: DescriptionAuthor) => {
         <>
           <AttachmentView active={false} attachments={descriptionAttachments} setCarousalItems={setCarousalItems} compact={false} />
           <div data-task-reactions-slot className="flow-root min-h-[38px]">
-            <Suspense fallback={null}><DescriptionReactions /></Suspense>
+            <DescriptionReactions />
           </div>
           <DescriptionSubTask />
         </>

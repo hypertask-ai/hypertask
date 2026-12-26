@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { assertProblemBody } = require("./helpers/problem-document.cjs");
 const path = require("node:path");
 const test = require("node:test");
 const { NextRequest } = require("next/server");
@@ -248,10 +249,10 @@ test("the key route stops before creating a key when rate limited", serial, asyn
     const response = await POST(request({ name: "Rate limited", scope: "usage" }));
 
     assert.equal(response.status, 429);
-    assert.deepEqual(await response.json(), {
+    assertProblemBody(await response.json(), {
       success: false,
       error: "rate limited",
-    });
+    }, "rate_limited");
     assert.deepEqual(calls, []);
   } finally {
     rateLimitResponse = null;

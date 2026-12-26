@@ -29,11 +29,9 @@ import UpdateKanban from "@/hooks/MultiPages/useUpdateTaskInBoards";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { cachedTaskDetailKey, openCachedTaskDetail, openSavedComposeTask } from "@/lib/navigation/cachedTaskDetail";
 import { mergeRealtimeTaskDetail, preserveTaskAssigneesChangedDuringFetch, refreshTaskDetailQueryCache, shouldPreserveTaskEditorContent } from "@/lib/realtime/taskDetailRefresh";
-import { useFlag } from "@/hooks/useFlag";
 import { matchComposeTaskBoard } from "@/lib/ai/composeTaskBoard";
 import type { CommandFocusProxy } from "@/components/commandTypes";
 import { useSkillSlashMenu } from "@/components/PageComponents/TaskDetail/AI Task Writer/useSkillSlashMenu";
-import { HTPR_9626_MOBILE_MIC_FIRST_FLAG } from "@/lib/flags/definitions/htpr-9626-mobile-mic-first";
 import { composeWriterFooterKeys } from "@/lib/configs/composeWriterFooterKeys";
 import { resolveComposeBoardTarget } from "./composeBoardTarget";
 import { ChatScopeChip } from "@/components/AI_CHAT/ChatScopeChip";
@@ -61,7 +59,6 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   skillFollowupEnabled = true;
   const newTaskWindow = true;
   const footerButtonClassName = "rounded-[4px] transition hover:bg-hover-active hover:text-white-black focus-visible:bg-hover-active focus-visible:outline-none";
-  const phoneMicFirstFlag = useFlag(HTPR_9626_MOBILE_MIC_FIRST_FLAG);
   const stopDictationButtonId = "compose-task-stop-dictation";
   const cancelDictationButtonId = "compose-task-cancel-dictation";
   const createAfterDictation = useRef(false);
@@ -84,7 +81,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   const dictating = newTaskWindow && (recording || transcribing);
   const mobile = Boolean(useContext(MobileViewContext));
   const phoneTaskWriterSheet = mobile && active;
-  const phoneMicFirst = phoneMicFirstFlag && phoneTaskWriterSheet;
+  const phoneMicFirst = phoneTaskWriterSheet;
   const plusLayout = Boolean(newTaskWindow && !mobile && !phoneTaskWriterSheet);
   const tabPaletteCycleActive = plusLayout;
   const composerKeysLayout = false;
@@ -690,7 +687,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
                 )}
                 {composerKeysLayout && !phoneMicFirst && dictationControl}
                 {phoneMicFirst && dictationControl}
-                {phoneMicFirstFlag && phoneTaskWriterSheet ? (
+                {phoneTaskWriterSheet ? (
                   text.trim() ? (
                     <SendMessageButton disabled={addingImages || waitingForBoards || dictating || !text.trim()} mobile={mobile} onClick={() => void send()} />
                   ) : null

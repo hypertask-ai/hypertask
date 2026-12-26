@@ -15,6 +15,7 @@ import {
   defaultAiModelOption,
   type TModelProvider,
 } from "@/lib/aiModelOptions";
+import type { ProjectId } from "@/lib/ids";
 
 export const multipleKeys = {
   65: { pressed: false },
@@ -38,7 +39,7 @@ export const REACT_QUERY_KEYS = {
   uploadingComments: ["Uploading_Comments"],
   uploadStates: ["Uploading_States"],
   chatHistory: (sessionId: string) => ["useChatHistory: ", sessionId],
-  CustomPrompt: (projectId: number) => ["useCustomPrompt: ", projectId],
+  CustomPrompt: (projectId: ProjectId | number) => ["useCustomPrompt: ", projectId],
 };
 
 export const DescriptionTips = (isApple: boolean) => {

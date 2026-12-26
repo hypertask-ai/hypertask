@@ -1,6 +1,7 @@
 import type { McpAuthContext } from '@/lib/mcp/auth'
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import { validateProjectAccess } from '@/lib/mcp/tasks/services'
+import type { ProjectId } from '@/lib/ids'
 
 export type PageIdentifier =
   | { id: number; publicId?: never }
@@ -112,7 +113,7 @@ export function resolvePageIdentifierAlias(
 }
 
 export async function canAccessProject(
-  projectId: number,
+  projectId: ProjectId | number,
   ctx: McpAuthContext
 ): Promise<boolean> {
   const projectCheck = await validateProjectAccess(

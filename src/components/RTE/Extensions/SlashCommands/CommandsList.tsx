@@ -1,6 +1,5 @@
 
 import { currentProjectAtom } from "@/store";
-import { AI_TASK_WRITER_EVENT } from "@/components/PageComponents/TaskDetail/TopRow/CreateSummaryButton";
 import type { SuggestionOptions, SuggestionProps } from "@tiptap/suggestion";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useRecoilState } from "@/lib/state";
@@ -12,9 +11,6 @@ import {
   type SkillSlashItem,
 } from "@/lib/skills/slashSkills";
 import { COMMENT_SLASH_SKILL_EVENT, type CommentSlashSkillEventDetail } from "@/lib/skills/commentSlashPrompt";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7612_COMMENT_SLASH_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-7612-comment-slash-sidebar";
-import { HTPR_7881_CHAT_BOARD_SCOPE_FLAG } from "@/lib/flags/definitions/htpr-7881-chat-board-scope";
 import { getSlashCommandsStorage } from "./items";
 
 const COMMENT_SKILL_MODE = "create-comment";
@@ -32,12 +28,10 @@ export type SuggestionListProps = SuggestionProps;
 export const CommandsList = forwardRef<SuggestionListRef, SuggestionListProps>(
   (props, ref) => {
     const [currentProject, _] =useRecoilState(currentProjectAtom);
-    const commentSlashSidebar = useFlag(HTPR_7612_COMMENT_SLASH_SIDEBAR_FLAG);
-    const chatBoardScope = useFlag(HTPR_7881_CHAT_BOARD_SCOPE_FLAG);
     const slashCommandsStorage = getSlashCommandsStorage(props.editor);
     const getProjectId = slashCommandsStorage?.getProjectId;
     const mode = slashCommandsStorage?.mode;
-    const boardScopedChat = chatBoardScope && mode === AGENT_CHAT_SKILL_MODE;
+    const boardScopedChat = mode === AGENT_CHAT_SKILL_MODE;
     const projectId = boardScopedChat
       ? getProjectId ? getProjectId() ?? null : null
       : getProjectId ? getProjectId() : currentProject?.id;
@@ -67,20 +61,11 @@ export const CommandsList = forwardRef<SuggestionListRef, SuggestionListProps>(
       };
     }, [skillsEnabled, projectId]);
   
-    let dispatchCommentSkill: (targetId: string, command: SkillSlashItem) => void;
-    if (commentSlashSidebar) {
-      dispatchCommentSkill = (targetId, command) => {
-        window.dispatchEvent(new window.CustomEvent(COMMENT_SLASH_SKILL_EVENT, {
-          detail: { targetId, skill: command.skill } satisfies CommentSlashSkillEventDetail,
-        }));
-      };
-    } else {
-      dispatchCommentSkill = (targetId, command) => {
-        window.dispatchEvent(new window.CustomEvent(AI_TASK_WRITER_EVENT, {
-          detail: { targetId, prompt: `${command.title} ` },
-        }));
-      };
-    }
+    const dispatchCommentSkill = (targetId: string, command: SkillSlashItem) => {
+      window.dispatchEvent(new window.CustomEvent(COMMENT_SLASH_SKILL_EVENT, {
+        detail: { targetId, skill: command.skill } satisfies CommentSlashSkillEventDetail,
+      }));
+    };
     const [filteredItems, setFilteredItems] = useState(props.items)
     const selectItem = (index: number) => {
       if (index >= filteredItems.length) {
@@ -230,7 +215,7 @@ export const CommandsList = forwardRef<SuggestionListRef, SuggestionListProps>(
         </ul>
         )}
 
-        {chatBoardScope && mode === AGENT_CHAT_SKILL_MODE && projectId == null && (
+        {(mode === AGENT_CHAT_SKILL_MODE) && projectId == null && (
           <p data-slash-pick-board-hint className="px-2 text-meta text-icon-dark-gray">
             Pick a board to see board skills
           </p>

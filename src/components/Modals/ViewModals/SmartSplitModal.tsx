@@ -93,6 +93,7 @@ const SmartSplitModal = ({ projectId, view, label, onClose }: Props) => {
     } finally {
       setSaving(false);
     }
+    return undefined;
   };
 
   const deleteSplit = async () => {

@@ -1,6 +1,7 @@
 import type { ChatTicketGroupReferences } from "@/models/model";
 import type { ToolExecution } from "@/lib/ai/chatStream/types";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
+import type { ProjectId } from "@/lib/ids";
 import { NextRequest } from "next/server";
 import { createAgentForUser } from "@/lib/mcp/agents/create";
 import { revokeAgentForUser } from "@/lib/mcp/agents/revoke";
@@ -13,7 +14,7 @@ import { ChatRequest, SendSse } from "@/lib/ai/chatStream/request";
 
 import { createTaskAssigneeMutation } from "./taskAssignees";
 
-export type ProvisionalTicketState = { title: string; description: string; projectId: number };
+export type ProvisionalTicketState = { title: string; description: string; projectId: ProjectId | number };
 
 export interface ToolContextOptions {
   actingAgentId?: string | null;

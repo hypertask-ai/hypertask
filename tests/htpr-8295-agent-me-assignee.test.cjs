@@ -68,7 +68,7 @@ function fixture(surface, { agentId = callerAgent } = {}) {
       return queries.map((where) => where.assignees).filter(Boolean);
     },
     async run(params) {
-      const response = await implementation.GET({ nextUrl: { searchParams: new URLSearchParams({ q: "Assignment", ...params }) } });
+      const response = await implementation.GET({ nextUrl: { searchParams: new URLSearchParams({ ...(surface === "MCP search" ? { q: "Assignment" } : {}), ...params }) } });
       assert.equal(response.status, 200);
       assert.equal(response.body.success, true);
       return response.body;
