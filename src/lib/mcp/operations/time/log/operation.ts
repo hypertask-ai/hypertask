@@ -1,7 +1,7 @@
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
 import { logMinutes, TimeTrackingDisabledError } from "@/lib/timeTracking";
-import { parseTimeMinutes } from "@/lib/timeManualEntry";
+import { timeOperations } from "@/lib/mcp/registry/time";
 import { NextRequest, NextResponse } from "next/server";
 import { resolveMcpTimeTask } from "@/lib/mcp/operations/time/helpers";
 
@@ -12,20 +12,14 @@ export async function POST(request: NextRequest) {
   const roleRefusal = await requireAgentWriteRole(resolved.ctx);
   if (roleRefusal) return roleRefusal;
 
-  const minutes = parseTimeMinutes(resolved.body?.minutes);
-  if (minutes === null) {
+  const parsed = timeOperations.log.restRequest.safeParse(resolved.body);
+  if (!parsed.success) {
     return NextResponse.json(
-      { success: false, error: "minutes must be an integer from 1 to 1440" },
+      { success: false, error: parsed.error.issues[0].message },
       { status: 400 }
     );
   }
-
-  if (resolved.body.date !== undefined && typeof resolved.body.date !== "string") {
-    return NextResponse.json(
-      { success: false, error: "date must be a YYYY-MM-DD string" },
-      { status: 400 }
-    );
-  }
+  const { minutes, date, note, timezone_offset_minutes } = parsed.data;
 
   try {
     const entry = await logMinutes(
@@ -33,9 +27,9 @@ export async function POST(request: NextRequest) {
       resolved.task.id,
       minutes,
       resolved.ctx.agentId,
-      resolved.body.date,
-      resolved.body.timezone_offset_minutes,
-      resolved.body.note,
+      date,
+      timezone_offset_minutes,
+      note,
       resolved.ctx.teamScope
     );
     return NextResponse.json({ success: true, entry });

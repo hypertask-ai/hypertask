@@ -31,9 +31,6 @@ function loadBar({ ticketFlagOn }) {
     "@/hooks/useFlag": {
       useFlag: (key) => (key === TICKET_FLAG ? ticketFlagOn : false),
     },
-    "@/hooks/MultiPages/AIChat/useAiChatMainContentLayout": {
-      useAiChatMainContentLayout: () => ({ mainContentWidth: "100%", sidebarRightOffsetPx: 0 }),
-    },
     "@/hooks/RecoilRoot/useHypertasksRecoilStates": {
       default: () => ({ toggleShowCommands() {}, openShortcuts: () => opened.push(true) }),
     },
@@ -91,6 +88,7 @@ async function renderBar(options) {
   const bar = ui.container.querySelector(".quick-tips-bar");
   return {
     bar,
+    container: ui.container,
     opened,
     keys: () => [...bar.querySelectorAll("kbd")],
     async close() {
@@ -203,4 +201,36 @@ test("All shortcuts closes the command center before it opens the panel", () => 
   assert.equal(commands.show, false, "the command center is closed");
   assert.equal(shortcuts, true, "the shortcuts panel opens");
   assert.equal(state.showSidebar, false);
+});
+
+function rightEdge(bar) {
+  let value = bar.style.right;
+  for (let match; (match = /^var\((--[\w-]+)(?:,\s*(.+))?\)$/.exec(value)); ) {
+    value = window.getComputedStyle(bar).getPropertyValue(match[1]) || match[2];
+  }
+  return value;
+}
+
+test("the bar ends where the chat begins, from the first picture until the app has taken over", async () => {
+  const { TICKET_SIDEBAR_BOOT_CSS } = loadModule("src/lib/ticketSidebarBoot.ts");
+  const view = await renderBar({ ticketFlagOn: true });
+  try {
+    const page = document.documentElement;
+    const styles = document.createElement("style");
+    styles.textContent = TICKET_SIDEBAR_BOOT_CSS;
+    document.head.append(styles);
+    assert.equal(rightEdge(view.bar), "0px", "no chat, no gap");
+    view.container.id = "gear";
+    view.container.style.setProperty("--ai-chat-width", "0px");
+    page.style.setProperty("--ticket-sidebar-width", "517px");
+    for (const [chat, edge] of [["reserved", "517px"], ["overlay", "517px"], ["closed", "0px"]]) {
+      page.dataset.ticketSidebar = chat;
+      assert.equal(rightEdge(view.bar), edge, chat);
+    }
+    delete page.dataset.ticketSidebar;
+    view.container.style.setProperty("--ai-chat-width", "517px");
+    assert.equal(rightEdge(view.bar), "517px", "the app holds the same edge");
+  } finally {
+    await view.close();
+  }
 });

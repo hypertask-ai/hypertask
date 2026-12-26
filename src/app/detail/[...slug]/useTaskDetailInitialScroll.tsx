@@ -6,6 +6,8 @@ import { descriptionContainerId } from "@/lib/constants/TaskDetail";
 import type { TaskDetailKeyboardContext } from "./TaskDetailKeyboardContext";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 import { getTiptapEditorForMode } from "@/lib/snippets";
+const startedInPlace = () =>
+  !!window.__ticketStart && window.__ticketStart.path === window.location.pathname && !!document.querySelector("[data-ticket-start]");
 function deferredDescriptionEditorSettled(scope: ParentNode) {
   const editor = getTiptapEditorForMode("read-edit-description");
   return !!editor && !editor.isDestroyed &&
@@ -182,6 +184,12 @@ export function useTaskDetailInitialScroll(context: TaskDetailKeyboardContext) {
         focusOn(descriptionContainerId, true, "auto", "start");
         (scrollElementRef?.current ?? window).scrollTo({ top: 0, behavior: "auto" });
       });
+      return;
+    }
+    if (startedInPlace()) {
+      hasScrolledToUnreadRef.current = true;
+      hasBottomScrolledRef.current = position === "bottom";
+      focusOn(position === "bottom" ? taskDetailConfig.elementIds.comment : `comment-${comments.findIndex((comment) => Number(comment.id) === newCommentIds[0])}`, false, "auto", "center", true);
       return;
     }
     if (position === "bottom") {

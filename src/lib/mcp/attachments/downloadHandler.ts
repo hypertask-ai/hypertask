@@ -1,5 +1,7 @@
 import { parseTaskId, type TaskId } from '@/lib/ids';
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams';
+import { attachmentsDownloadOperation } from '@/lib/mcp/registry/attachments';
+import { readQueryParams } from '@/lib/mcp/registry/list-fields';
 import { NextRequest, NextResponse } from 'next/server';
 
 type DownloadTask = { id: number };
@@ -68,17 +70,17 @@ export function createAttachmentDownloadHandler<TContext>(
     const scopeError = await dependencies.authorizeRead(context);
     if (scopeError) return scopeError;
 
-    const parsedTaskId = parseTaskId(Number(request.nextUrl.searchParams.get('task_id')));
-    const attachmentId = Number(request.nextUrl.searchParams.get('attachment_id'));
-    if (!parsedTaskId.ok || !Number.isSafeInteger(attachmentId) || attachmentId <= 0) {
+    const { restRequest } = attachmentsDownloadOperation;
+    const query = restRequest.safeParse(readQueryParams(restRequest, request.nextUrl.searchParams));
+    if (!query.success) {
       return NextResponse.json(
         { success: false, error: 'task_id and attachment_id must be positive integers.' },
         { status: 400 }
       );
     }
 
-    const taskId = parsedTaskId.value;
-    const outOfRange = findIdParamOutOfRange({ task_id: taskId, attachment_id: attachmentId });
+    const { task_id: rawTaskId, attachment_id: attachmentId } = query.data;
+    const outOfRange = findIdParamOutOfRange({ task_id: rawTaskId, attachment_id: attachmentId });
     if (outOfRange) {
       return NextResponse.json(
         { success: false, error: idOutOfRangeMessage(outOfRange), code: 'invalid_field' },
@@ -86,7 +88,15 @@ export function createAttachmentDownloadHandler<TContext>(
       );
     }
 
-    const task = await dependencies.findTask(context, taskId);
+    const parsedTaskId = parseTaskId(rawTaskId);
+    if (!parsedTaskId.ok) {
+      return NextResponse.json(
+        { success: false, error: 'task_id and attachment_id must be positive integers.' },
+        { status: 400 }
+      );
+    }
+
+    const task = await dependencies.findTask(context, parsedTaskId.value);
     const authorizedTaskId = parseTaskId(task?.id);
     if (!authorizedTaskId.ok) {
       return NextResponse.json(

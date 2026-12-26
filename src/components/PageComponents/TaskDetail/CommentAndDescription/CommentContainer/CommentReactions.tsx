@@ -1,8 +1,7 @@
 import styles from "@/styles/tiptap.module.scss";
 import { useCommentsContext } from "@/lib/contexts/CommentsContext";
 import EmojiComponent from "./EmojiComponent";
-import { currentUserAtom } from "@/store";
-import { useRecoilState } from "@/lib/state";
+import { useTicketViewer } from "@/hooks/Task Detail/useTicketViewer";
 import { useContext, useEffect, useRef, useState } from "react";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { SmilePlus, ThumbsUp } from "lucide-react";
@@ -31,7 +30,7 @@ const CommentReactions = () => {
   const { editState, parsedTask: parsed_task, editMode } = useTaskContext();
   const pickerRef = useRef<HTMLDivElement>(null);
 
-  const [currentUser, _setCurrentUser] = useRecoilState(currentUserAtom);
+  const currentUser = useTicketViewer();
   const hasLiked = comment?.reactions?.some(
     (r) =>
       r.unified === "1f44d" && r.users?.some((u) => u.id === currentUser?.id)

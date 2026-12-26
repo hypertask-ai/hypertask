@@ -31,8 +31,7 @@ import ThemeListener from "@/lib/contexts/ThemeListener";
 import { MobileBlockingProvider } from "@/lib/contexts/mobileBlockingContext";
 import { TourProvider } from "@/lib/contexts/TourContext";
 import { shouldDehydratePersistedQuery } from "@/utils/queryPersistence";
-import { useFlag, FeatureFlagProvider, featureFlagsQueryKey } from "@/hooks/useFlag";
-import { HTPR_9961_DISPLAY_TYPE_BOUNDARY_FLAG } from "@/lib/flags/keys";
+import { FeatureFlagProvider, featureFlagsQueryKey } from "@/hooks/useFlag";
 import {
   createQueryPersister,
   type DisposableQueryPersister,
@@ -252,10 +251,7 @@ function GatedStateRoot({ snapshot, shell, authenticatedUserId, children }: {
   authenticatedUserId: number | null;
   children: ReactNode;
 }) {
-  const enforceDisplayTypeBoundary = useFlag(HTPR_9961_DISPLAY_TYPE_BOUNDARY_FLAG);
-  const initialValues = enforceDisplayTypeBoundary
-    ? stateInitialValues(snapshot, shell?.display ? enforcedDisplaySeeder(shell.display) : null, authenticatedUserId ?? 0, enforcedDisplaySeeder)
-    : stateInitialValues(snapshot, shell?.display ? legacyDisplaySeeder(shell.display) : null, authenticatedUserId ?? 0, legacyDisplaySeeder);
+  const initialValues = stateInitialValues(snapshot, shell?.display ? enforcedDisplaySeeder(shell.display) : null, authenticatedUserId ?? 0, enforcedDisplaySeeder);
   return (
     <StateRoot key={`state-account-${authenticatedUserId ?? "guest"}`} initialValues={initialValues}>
       {children}

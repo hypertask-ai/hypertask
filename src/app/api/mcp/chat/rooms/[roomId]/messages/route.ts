@@ -1,3 +1,4 @@
+import { internalServerProblem } from "@/lib/api/problemDetails";
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
@@ -111,15 +112,9 @@ export async function POST(
     });
     return NextResponse.json({ success: true, ...result });
   } catch (error) {
+    if (!(error instanceof AgentRoomError)) return internalServerProblem(error, request, "Failed to post room reply");
     console.error("[mcp agent-room] reply failed", error);
-    const status = error instanceof AgentRoomError ? error.status : 500;
-    return NextResponse.json(
-      {
-        success: false,
-        error: error instanceof Error ? error.message : "Failed to post room reply",
-      },
-      { status },
-    );
+    return NextResponse.json({ success: false, error: error.message }, { status: error.status });
   }
 
   })(request)

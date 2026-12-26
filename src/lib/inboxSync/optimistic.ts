@@ -33,7 +33,8 @@ const persistRevisionFence = async (
     const { writeInboxReadModelRevisionFence } =
       await import("./indexedDbReadModel");
     await writeInboxReadModelRevisionFence({ accountId, revision });
-  } catch {
+  } catch (error) {
+    console.warn("[inbox-sync] Could not save the revision fence", error instanceof Error ? error.name : "unknown");
   }
 };
 
@@ -152,5 +153,7 @@ export const restoreInboxAfterUndo = async ({
   });
   await queryClient
     .refetchQueries({ queryKey, exact: true })
-    .catch(() => undefined);
+    .catch((error: unknown) => {
+      console.warn("[inbox-sync] Could not refetch the inbox", error instanceof Error ? error.name : "unknown");
+    });
 };

@@ -56,15 +56,14 @@ const Provider = loadModule('src/utils/Providers.tsx', {
 }).default;
 
 const now = '2026-01-01T00:00:00.000Z';
-const GATED = { 'htpr-9961-display-type-boundary': true };
-const flags = (values = {}) => ({ accountId: 985, evaluatedAt: now, values });
-const boardDocument = (display, values) => ({ schemaVersion: 1, buildVersion: 'test', scope: { accountId: 985, route: '/project', generation: 'g' },
-  authorization: { outcome: 'authorized', checkedAt: now }, fetchedAt: now, now, display, flags: flags(values), completeness: 'complete',
+const flags = { accountId: 985, evaluatedAt: now, values: {} };
+const boardDocument = display => ({ schemaVersion: 1, buildVersion: 'test', scope: { accountId: 985, route: '/project', generation: 'g' },
+  authorization: { outcome: 'authorized', checkedAt: now }, fetchedAt: now, now, display, flags, completeness: 'complete',
   projectsCompleteness: 'active-board-only', selection: { view: null, surface: 'board', split: null, focus: null },
   data: { user: { id: 985 }, projectId: 15, payload: { project: { id: 15 } },
     projects: { accountId: 985, updatedProjects: [{ id: 15 }] } } });
-const inboxDocument = (display, values) => ({ schemaVersion: 1, buildVersion: 'test', scope: { accountId: 985, route: '/inbox', generation: 'g' },
-  authorization: { outcome: 'authorized', checkedAt: now }, fetchedAt: now, now, display, flags: flags(values), completeness: 'complete',
+const inboxDocument = display => ({ schemaVersion: 1, buildVersion: 'test', scope: { accountId: 985, route: '/inbox', generation: 'g' },
+  authorization: { outcome: 'authorized', checkedAt: now }, fetchedAt: now, now, display, flags, completeness: 'complete',
   projectsCompleteness: 'active-board-only', selection: { view: null, surface: null, split: 0, focus: null },
   data: { user: { id: 985 }, drafts: [], displayAvatar: 'Show', counts: { all: 0, unseen: 0 }, isInboxZero: false, zeroImage: null,
     nudge: { visible: false, pushDenied: false },
@@ -95,39 +94,27 @@ const COOKIE = { version: 1, accountId: 985, timeZone: 'UTC', locale: 'en-US', b
     tableWidths: {}, tableTitleWrap: true, openChat: false, keepChatClosed: true, chatSuppressed: false, chatPinned: false } };
 
 test('a returning user keeps every saved preference when the board renders from the server fallback', () => {
-  const observed = observe(boardDocument(defaultBoardDisplay(985), GATED));
+  const observed = observe(boardDocument(defaultBoardDisplay(985)));
   assert.deepEqual(pick(observed), SAVED);
   assert.deepEqual(observed.user, { id: 985 });
 });
 
 test('a returning user keeps every saved preference when the inbox renders from the server fallback', () => {
-  const observed = observe(inboxDocument(defaultBoardDisplay(985), GATED));
+  const observed = observe(inboxDocument(defaultBoardDisplay(985)));
   assert.deepEqual(pick(observed), SAVED);
   assert.deepEqual(observed.user, { id: 985 });
 });
 
-test('with the flag off the server fallback seeds preferences again, so the flag really gates the boundary', () => {
-  const off = { 'htpr-9961-display-type-boundary': false };
-  const board = observe(boardDocument(defaultBoardDisplay(985), off));
-  assert.equal(board.boardLayoutPreferenceAtom, 'board');
-  assert.deepEqual(board.tableVisibleColumnsAtom, DEFAULT_TABLE_COLUMNS);
-  assert.equal(board.showQuickTipsAtom, true);
-  assert.deepEqual(board.user, { id: 985 });
-  const inbox = observe(inboxDocument(defaultBoardDisplay(985), off));
-  assert.equal(inbox.showQuickTipsAtom, true);
-  assert.deepEqual(inbox.user, { id: 985 });
-});
-
 test('a saved display cookie still seeds the board and inbox preferences on a cold render', () => {
   const saved = parseBoardDisplay(JSON.stringify(COOKIE), 985);
-  const board = observe(boardDocument(saved, GATED));
+  const board = observe(boardDocument(saved));
   assert.equal(board.boardLayoutPreferenceAtom, 'board');
   assert.equal(board.appShellRailAtom, false);
   assert.equal(board.appShellRailExpandedAtom, true);
   assert.equal(board.showEmptyViewTabsAtom, false);
   assert.deepEqual(board.tableVisibleColumnsAtom, DEFAULT_TABLE_COLUMNS);
   assert.equal(board.keepAiChatClosedAtom, true);
-  const inbox = observe(inboxDocument(saved, GATED));
+  const inbox = observe(inboxDocument(saved));
   assert.equal(inbox.appShellRailAtom, false);
   assert.equal(inbox.appShellRailExpandedAtom, true);
   assert.equal(inbox.showQuickTipsAtom, true);
