@@ -1,5 +1,7 @@
+import type { Agent, Project, Task, Team, User } from "@prisma/client";
 import type { ReasoningEffort } from "@/app/api/ai/_lib/reasoningEffort";
 import type { TAiProviderOptions } from "@/lib/aiModelOptions";
+import type { AgentId, ProjectId, TaskId, TeamId, UserId } from "@/lib/ids";
 import type { AiUsageRecord } from "./aiUsage";
 
 export class AiGatewayKeyRequiredError extends Error {
@@ -32,11 +34,11 @@ export type AiGatewayFeature =
 export type AiProviderOptions = TAiProviderOptions;
 
 export type AiGatewayTags = {
-  teamId?: string | null;
-  projectId?: number | null;
-  userId?: number | null;
-  taskId?: number | null;
-  agentId?: string | null;
+  teamId?: TeamId | Team["id"] | null;
+  projectId?: ProjectId | Project["id"] | null;
+  userId?: UserId | User["id"] | null;
+  taskId?: TaskId | Task["id"] | null;
+  agentId?: AgentId | Agent["id"] | null;
 };
 
 export type GatewayTaggedProviderOptions = AiProviderOptions & {

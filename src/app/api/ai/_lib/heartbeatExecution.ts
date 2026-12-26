@@ -1,4 +1,6 @@
+import type { Agent, User } from "@prisma/client";
 import { createHash } from "crypto";
+import { agentIdSchema, userIdSchema, type AgentId, type UserId } from "@/lib/ids";
 import { getRedis } from "@/lib/redis";
 
 const EXECUTION_KEY_PREFIX = "native-agent-heartbeat:execution:v1:";
@@ -21,8 +23,8 @@ export type FailHeartbeatExecutionOptions = {
 export type HeartbeatExecutionState = {
   version: 1;
   executionId: string;
-  agentId: string;
-  userId: number;
+  agentId: AgentId;
+  userId: UserId;
   sessionId: string;
   userMessageId: string;
   assistantMessageId: string;
@@ -84,13 +86,14 @@ export const decideHeartbeatRecovery = ({
 type ExecutionIdentity = Pick<
   HeartbeatExecutionState,
   | "executionId"
-  | "agentId"
-  | "userId"
   | "sessionId"
   | "userMessageId"
   | "assistantMessageId"
   | "claimedAt"
->;
+> & {
+  agentId: Agent["id"];
+  userId: User["id"];
+};
 
 type StoredExecution = {
   raw: string;
@@ -109,14 +112,14 @@ const deterministicUuid = (scope: string): string => {
 };
 
 export const heartbeatAllowanceNoticeId = (
-  agentId: string,
+  agentId: Agent["id"],
   periodKey: string,
 ) =>
   deterministicUuid(
     `hypertask:native-agent-allowance:${agentId}:${periodKey}`,
   );
 
-export const heartbeatExecutionIds = (agentId: string, claimedAt: Date) => {
+export const heartbeatExecutionIds = (agentId: Agent["id"], claimedAt: Date) => {
   const executionId = deterministicUuid(
     `hypertask:native-agent-heartbeat:${agentId}:${claimedAt.toISOString()}`,
   );
@@ -221,6 +224,8 @@ export const reserveHeartbeatExecution = async (
   const state: HeartbeatExecutionState = {
     version: 1,
     ...input,
+    agentId: agentIdSchema.parse(input.agentId),
+    userId: userIdSchema.parse(input.userId),
     status: "reserved",
     mutationStarted: false,
     notificationDelivered: false,
@@ -247,7 +252,7 @@ export const verifyHeartbeatExecutionReservation = async ({
   claimedAt,
 }: {
   executionId: string;
-  agentId: string;
+  agentId: Agent["id"];
   claimedAt: string;
 }): Promise<HeartbeatExecutionState | null> => {
   const state = await getHeartbeatExecution(executionId);

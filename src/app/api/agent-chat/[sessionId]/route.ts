@@ -9,6 +9,7 @@ import {
 } from "@/lib/agents/chatAccess";
 import { listAgentChatActivity } from "@/lib/agents/agentChatActivity";
 import { isFeatureEnabled } from "@/lib/flags";
+import { userIdSchema, type UserId } from "@/lib/ids";
 import {
   chatTicketProposalSelect,
   serializeChatTicketProposal,
@@ -43,7 +44,7 @@ const startQuery = <T,>(query: PromiseLike<T>): Promise<T> => {
 
 function unreadSince(
   sessionId: string,
-  userId: number,
+  userId: UserId,
   since: Date,
 ) {
   return prisma.chatMessage.count({
@@ -155,7 +156,7 @@ export async function GET(
       participant
         ? unreadSince(
             session.id,
-            userId,
+            userIdSchema.parse(userId),
             participant.lastReadAt ?? participant.joinedAt,
           )
         : null,
