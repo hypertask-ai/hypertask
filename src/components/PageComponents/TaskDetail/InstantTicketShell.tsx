@@ -75,9 +75,20 @@ function ticketRows(task: ITask, viewerId: number | undefined, isMbl: boolean): 
   return rows.filter(([label, value]) => value || label === "Project");
 }
 
-type Thread = ReturnType<typeof standInThread>;
+type Thread = NonNullable<ReturnType<typeof standInThread>>;
 
-function commentRow({ comment, folded, unread, firstUnread }: Thread["rows"][number], unreadCount: number, viewerId: number, isMbl: boolean) {
+const attachmentTiles = (files: Thread["rows"][number]["files"], isMbl: boolean) => files.length > 0 && (
+  <div className={cn("flex flex-wrap gap-2", isMbl && "mb-2 mt-3")}>
+    {files.map(({ name, picture }, index) => (
+      <div key={index} className={cn("rounded-md border border-comment-description-border text-center", isMbl ? "w-[60px] p-1 text-micro leading-tight" : "mb-2 p-2 text-dense")}>
+        <div className={cn("mx-auto rounded-md bg-label-span", isMbl ? "mb-1 size-[52px]" : picture ? "my-1 size-[68px]" : "my-4 size-[18px]")} />
+        <span className={isMbl ? "line-clamp-2 break-words px-0.5" : "line-clamp-1 h-[30px] w-[60px] py-2"}>{name}</span>
+      </div>
+    ))}
+  </div>
+);
+
+function commentRow({ comment, files, folded, unread, firstUnread }: Thread["rows"][number], unreadCount: number, viewerId: number, isMbl: boolean) {
   const byline = (
     <span className="flex h-[21px] items-center gap-2 text-content text-text-light-gray">
       {unread && <span className="size-[6px] shrink-0 rounded-full bg-[var(--color-amber-500)]" />}
@@ -110,6 +121,7 @@ function commentRow({ comment, folded, unread, firstUnread }: Thread["rows"][num
       <div className={cn("flex items-center gap-1 text-meta text-text-light-gray", comment.creator?.id === viewerId && "justify-end")}>{byline}, {when}</div>
       <div className={cn("rounded-sm", styles.hellow, taskDetailClasses.commentCard, isCommentCreatedByUser(comment, viewerId) ? "bg-self-comment" : "bg-comment-description")}>
         {text}
+        {attachmentTiles(files, isMbl)}
         <div className="mt-2 h-[14px]" />
       </div>
     </div>
@@ -134,6 +146,7 @@ function commentRow({ comment, folded, unread, firstUnread }: Thread["rows"][num
           </div>
           <div className={cn("relative", styles.unstacked_grid_row2)}>{text}</div>
         </div>
+        {attachmentTiles(files, isMbl)}
       </div>
     </>
   );

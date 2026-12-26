@@ -43,6 +43,13 @@ for (const onPhone of [false, true]) {
   });
 }
 
+test("a comment keeps room for its attachments, and a very long thread is left to the full page", () => {
+  const file = { fileName: "plan.png", fileType: "image/png", fileSource: "https://files.test/plan.png" };
+  const thread = (rows, onPhone) => draw(onPhone, { loadedComments: { ...loaded("2026-12-01T13:00:00.000Z"), comments: rows } }).querySelector("[data-ticket-start]");
+  for (const onPhone of [false, true]) assert.match(thread([{ ...comments[1], attachments: [file] }], onPhone).textContent, /plan\.png/);
+  assert.equal(thread(Array.from({ length: 41 }, (_, index) => comment(100 + index, "10", "Row")), false), null);
+});
+
 test("the first picture leaves out someone else's private agent, which the full page hides", () => {
   const rowsFor = (assignees) => drawFirstPicture({ task: { ...task, assignees }, onPhone: false, viewerId: VIEWER }).querySelector("[data-task-properties-rail]").textContent;
   assert.doesNotMatch(rowsFor([{ userId: 5, agentId: "agent-a" }]), /Agents/);
