@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import axios from "axios";
+import { getJson } from "@/lib/httpClient";
 import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronDown } from "lucide-react";
 import { ITeam } from "@/models/model";
@@ -21,10 +21,10 @@ const SettingsTeamPicker: React.FC<SettingsTeamPickerProps> = ({
   const { data: usageByTeam = {} } = useQuery<Record<string, number>>({
     queryKey: ["settingsTeamUsage"],
     queryFn: async () => {
-      const response = await axios.get<{ usage: Record<string, number> }>(
+      const response = await getJson<{ usage: Record<string, number> }>(
         "/api/settings/team-usage",
       );
-      return response.data.usage ?? {};
+      return response.usage ?? {};
     },
     staleTime: 60_000,
     refetchOnWindowFocus: false,

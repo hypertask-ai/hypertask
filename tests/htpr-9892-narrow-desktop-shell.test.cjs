@@ -48,7 +48,7 @@ test("a desktop server render already carries the phone-width shell insets on ap
     const desktop = workspaceFor({ pathname, mbl: false });
     const phone = workspaceFor({ pathname, mbl: true });
     assert.deepEqual(tokens(desktop.workspace), tokens(phone.workspace), pathname);
-    for (const token of ["mobile-tab-bar-content", "max-md:pt-[var(--mobile-top-bar-h)]", "max-md:pb-[var(--mobile-dock-h,64px)]"]) {
+    for (const token of ["mobile-tab-bar-content", "max-md:pt-[var(--mobile-top-bar-h)]", "max-md:pb-[var(--mobile-dock-h,calc(65px+env(safe-area-inset-bottom,0px)))]"]) {
       assert.ok(tokens(desktop.workspace).includes(token), `${pathname} ${token}`);
     }
     assert.equal(desktop.shell.showMobileShellPath, false, `${pathname} mounts no phone chrome on desktop`);
@@ -71,7 +71,7 @@ test("signed-out and shell-less routes gain no inset on any device", () => {
   }
   const ticketPage = workspaceFor({ pathname: "/page/cmur49hls000005qktwd6geui", mbl: false });
   assert.equal(ticketPage.shell.showMobileBottomInset, false);
-  assert.equal(tokens(ticketPage.workspace).includes("max-md:pb-[var(--mobile-dock-h,64px)]"), false);
+  assert.equal(tokens(ticketPage.workspace).includes("max-md:pb-[var(--mobile-dock-h,calc(65px+env(safe-area-inset-bottom,0px)))]"), false);
 });
 
 function settingsMarkup({ mbl, section }) {

@@ -138,6 +138,7 @@ test('RootLayout batches behind its flag and keeps serial lookups when the flag 
       '@/lib/flags': { isFeatureEnabled: async (key, id) => {
         assert.equal(id, scenario === 'anonymous' ? -1 : 985);
         if (key === 'htpr-9919-batch-layout-flags') return batch;
+        if (key === 'htpr-9000-square-corners') return scenario !== 'anonymous';
         assert.equal(batch, false, `unexpected serial lookup ${key}`);
         return false;
       } },
@@ -155,6 +156,8 @@ test('RootLayout batches behind its flag and keeps serial lookups when the flag 
       } },
     });
     const html = await RootLayout({ children: null });
+    const earlyScripts = JSON.stringify(html.props.children[0].props.children);
+    assert.equal(earlyScripts.includes('if(true&&selected'), scenario !== 'anonymous', `${label}: square corners follow their switch before the first picture`);
     const provider = html.props.children[1].props.children.find(node => node?.type === Provider);
     assert.equal(shellReads, batch ? 1 : 2, label);
     assert.equal(provider.props.shellSeed, scenario === 'shell' ? shell : null, label);

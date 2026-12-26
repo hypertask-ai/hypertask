@@ -76,13 +76,17 @@ export const recordRecentAssigneeUse = (
 
     try {
       storage.setItem(getStorageKey(currentUserId), JSON.stringify(nextKeys));
-    } catch {
+    } catch (error) {
+      console.warn("[assignee-recency] recent assignees write failed", error instanceof Error ? error.name : "unknown");
     }
   };
 
   if (!locks) return;
 
-  return locks.request(getLockName(currentUserId), commit).catch(() => undefined);
+  return locks.request(getLockName(currentUserId), commit).catch((error: unknown) => {
+    console.warn("[assignee-recency] recent assignees lock failed", error instanceof Error ? error.name : "unknown");
+    return undefined;
+  });
 };
 
 export const sortAssigneeOptionsByRecency = <T extends AssigneeOption>(

@@ -1,6 +1,7 @@
 
 import { z } from 'zod';
 import { parseHypertaskUrl } from './task-parser';
+import type { ProjectId } from "@/lib/ids";
 
 type NormalizableTaskFields = Record<string, unknown> & {
   id?: unknown;
@@ -60,7 +61,7 @@ export function normalizeTaskInput<T extends Record<string, unknown>>(
   }
   delete normalized.id;
   let urlFound = false;
-  let urlParseResult: { projectId: number; uniqueIndex: number } | null = null;
+  let urlParseResult: { projectId: ProjectId | number; uniqueIndex: number } | null = null;
   let ticketNumberFound: string | null = null;
 
   for (const [key, value] of Object.entries(normalized)) {

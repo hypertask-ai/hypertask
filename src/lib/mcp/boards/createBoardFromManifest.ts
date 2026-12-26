@@ -23,12 +23,13 @@ import createEstimateActivity from '@/utils/controllers/activities/createEstimat
 import { createTask } from '@/lib/mcp/tasks/services'
 import { buildMcpBoardUrl, buildMcpTaskUrl } from './links'
 import type { ValidatedBoardManifest } from './types'
+import type { AgentId, ProjectId, SectionId, TeamId, UserId } from "@/lib/ids"
 
 export interface CreateBoardFromManifestParams {
-  teamId: string
+  teamId: TeamId | string
   googleAccountId: string
   manifest: ValidatedBoardManifest
-  userId: number
+  userId: UserId | number
   userEmail: string
   userDisplayName?: string | null
   creation: ManifestBoardCreation
@@ -37,7 +38,7 @@ export interface CreateBoardFromManifestParams {
 export interface ManifestBoardCreation {
   method: 'api' | 'agent' | 'seeded'
   channel: CreationChannel
-  agentId?: string | null
+  agentId?: AgentId | string | null
   firstTaskPointerIndex?: number
 }
 
@@ -58,9 +59,9 @@ export interface CreateBoardTaskResult {
   id: number
   ticketNumber?: string
   uniqueIndex?: number
-  projectId: number
+  projectId: ProjectId | number
   title: string
-  sectionId: number
+  sectionId: SectionId | number
   link?: { url: string; format?: string; example?: string }
 }
 
@@ -78,7 +79,7 @@ export interface CreateBoardFromManifestResult {
   tasks: CreateBoardTaskResult[]
 }
 
-async function compensateFailedBoard(projectId: number): Promise<void> {
+async function compensateFailedBoard(projectId: ProjectId | number): Promise<void> {
   await prisma.task.updateMany({
     where: { projectId },
     data: { status: 'Deleted' }

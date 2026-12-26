@@ -181,3 +181,48 @@ test("global shell entry buttons are grounded from the head commit", async () =>
   const invented = groundJourneys([{ journey: "change:primary", actions: [{ op: "click", text: "Invented Shell Button" }], expect: [] }], ground);
   assert.deepEqual(invented.problems, ['change:primary step 1 click: "Invented Shell Button" is not in the head source']);
 });
+
+test("a goto must be a page the plain seeded user can open", async () => {
+  const { review } = await import("../scripts/lib/pstack-ground.cjs");
+  const routes = ["src/app/page.tsx", "src/app/(main)/project/page.tsx", "src/app/admin/flags/page.tsx", "src/app/admin/comp/page.tsx"];
+  const problems = (path, held = routes) => review({ journeys: [{ journey: "change:primary", actions: [{ op: "goto", path }], expect: [] }], routes: held }).problems;
+  for (const path of ["/admin", "/admin/flags", "/admin/flags/some-key", "/admin/comp?tab=all", "/ADMIN/flags"]) {
+    for (const held of [routes, []]) assert.deepEqual(problems(path, held), [`change:primary step 1 goto: ${path} is owner-only: /admin/* returns 404 for the plain seeded smoke user`]);
+  }
+  for (const path of ["/", "/?tab=all", "/project?id={id}", "/project#top"]) assert.deepEqual(problems(path), [], path);
+  assert.deepEqual(problems("/administrators"), ["change:primary step 1 goto: /administrators is not a route in the head source"]);
+  assert.deepEqual(problems("/chat", ["src/pages/api/chat.ts"]), []);
+});
+
+test("a surface only an owner can open is never demanded of the plan", async () => {
+  const { missedSurfaces } = await load();
+  const opened = { actions: [{ op: "goto", path: "/project?id={id}" }] };
+  assert.deepEqual(missedSurfaces(opened, [{ route: "/admin/flags" }]), []);
+  assert.deepEqual(missedSurfaces(opened, [{ route: "/admin/flags" }, { route: "/chat" }]), ["/chat"]);
+});
+
+test("mcp api paths and query names are grounded in real routes and the api document", async () => {
+  const { groundJourneys, groundOpenApi, withVerificationSteps } = await load();
+  const routes = ["src/app/api/mcp/[...notFound]/route.ts", "src/app/api/mcp/drafts/route.ts", "src/app/api/mcp/drafts/[draft_id]/route.ts"];
+  const openapi = groundOpenApi([]);
+  const problems = (path, document = openapi) => groundJourneys([{ journey: "change:primary", actions: [{ op: "api", method: "GET", path, body: {}, expectStatus: 200, expectText: "" }], expect: [] }], { corpus: "", routes, openapi: document }).problems;
+  assert.deepEqual(problems("/api/mcp/tasks/{task}"), ["change:primary step 1 api: /api/mcp/tasks/{task} is not a route in the head source"]);
+  const [wrong] = problems("/api/mcp/drafts?task={task}");
+  assert.match(wrong, /unknown query parameter task; valid query parameters are .*project_id.*task_id/);
+  for (const path of ["/api/mcp/drafts", "/api/mcp/drafts?task_id={task}", "/api/mcp/drafts?project_id={id}&task_id={task}"]) assert.deepEqual(problems(path), [], path);
+  assert.deepEqual(problems("/api/mcp/drafts?task={task}", null), []);
+  assert.equal(groundOpenApi(["src/generated/openapi.json"]), null);
+  const planned = { actions: [{ op: "api", method: "GET", path: "/api/mcp/drafts?task_id={task}" }], expect: [] };
+  const body = "## Verification\n\n- `GET /api/mcp/drafts?task={task}` returns 200";
+  assert.deepEqual(withVerificationSteps(planned, body, { routes, openapi }).actions, planned.actions);
+  assert.notDeepEqual(withVerificationSteps(planned, body, { routes }).actions, planned.actions);
+});
+
+test("the plan shapes shown to the planner pass grounding themselves", async () => {
+  const { buildPrompt, groundJourneys, groundOpenApi } = await load();
+  const routes = ["src/app/project/page.tsx", "src/app/api/mcp/[...notFound]/route.ts", "src/app/api/mcp/comments/route.ts"];
+  for (const headless of [true, false]) {
+    const shape = JSON.parse(/^Shape: (.+)$/m.exec(buildPrompt({ kind: "plan", title: "", body: "", diff: "", headless }))[1]);
+    assert.deepEqual(groundJourneys([{ journey: "change:primary", ...shape }], { corpus: "", routes, openapi: groundOpenApi([]) }).problems, []);
+  }
+});

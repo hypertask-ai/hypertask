@@ -2,6 +2,7 @@ import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { hostInlineScreenshots, inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { creationScreenshotCandidates, guaranteeCreationScreenshots } from "@/lib/media/inlineAgentImages";
 import type { TaskWriterCustomFieldValue } from "@/lib/ai/taskWriterCustomFields";
+import type { SectionId } from "@/lib/ids";
 import { tool } from "ai";
 import { z } from "zod";
 import { buildBulkOperationKey } from "@/app/api/ai/chat/stream/bulkTools";
@@ -120,7 +121,7 @@ export function createCreateTaskTool(context: ToolContext) {
             return { success: false, error: projectCheck.error.message };
           }
 
-          let sectionId: number | undefined;
+          let sectionId: SectionId | number | undefined;
           if (input.section !== undefined) {
             const sectionWhere =
               typeof input.section === "number"

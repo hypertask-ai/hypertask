@@ -594,3 +594,34 @@ test("a test added by the same PR does not count as coverage", async () => {
   ]);
   assert.equal(selected, "ALL");
 });
+
+test("path lookup follows links, index files and extensions, and skips missing directories", () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const { execFileSync } = require("node:child_process");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "select-lookup-"));
+  const put = (rel, text) => {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), text);
+  };
+  try {
+    for (const file of ["scripts/test-inventory.mjs", ".github/scripts/select-tests.mjs"]) {
+      put(file, fs.readFileSync(path.join(root, file), "utf8"));
+    }
+    put("src/lib/leaf.ts", "export const leaf = 1;\n");
+    put("src/lib/dir/index.ts", 'export { leaf } from "../leaf";\n');
+    fs.symlinkSync("dir", path.join(dir, "src/lib/linked"));
+    put("src/lib/middle.ts", 'export { leaf } from "./leaf";\n');
+    fs.symlinkSync("middle.ts", path.join(dir, "src/lib/alias.ts"));
+    fs.symlinkSync("gone.ts", path.join(dir, "src/lib/broken.ts"));
+    put("tests/index.test.cjs", 'require("../src/lib/dir");\n');
+    put("tests/linked.test.cjs", 'require("../src/lib/linked");\n');
+    put("tests/alias.test.cjs", 'require("../src/lib/alias");\n');
+    put("tests/missing.test.cjs", 'require("../src/gone/leaf");\nrequire("../src/lib/broken");\n');
+    for (let i = 0; i < 10; i++) put(`tests/unrelated${i}.test.cjs`, "module.exports = 1;\n");
+    const output = execFileSync(process.execPath, [".github/scripts/select-tests.mjs", "src/lib/leaf.ts"], { cwd: dir, encoding: "utf8" });
+    assert.deepEqual(output.trim().split("\n"), ["tests/alias.test.cjs", "tests/index.test.cjs", "tests/linked.test.cjs"]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

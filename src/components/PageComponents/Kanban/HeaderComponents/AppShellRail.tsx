@@ -57,6 +57,7 @@ import { CommandMode } from "@/models/enums";
 import useAppShellSurfaceShortcuts, {
   RAIL_TOGGLE_KEY,
 } from "@/hooks/Homepage/useAppShellSurfaceShortcuts";
+import { useHydrated } from "@/hooks/General/useHydrated";
 import { useGetAnnouncements } from "@/hooks/MultiPages/Sidebar/useGetAnnouncements";
 import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
 import { IAnnouncement } from "@/models/Announcements/model";
@@ -159,16 +160,18 @@ const AppShellRail = ({
   const hideLeftSidebar = useFlag(HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG);
   const leftSidebar = useLeftSidebarHidden();
   const railHidden = leftSidebar.hidden;
+  const savedWidthKnown = useHydrated();
 
   useEffect(() => setIsGuest(isGuestCookieUser()), []);
 
   useLayoutEffect(() => {
+    if (!savedWidthKnown) return;
     document.documentElement.removeAttribute("data-rail");
     document.documentElement.style.setProperty(
       "--app-shell-rail-w",
       appShellRailWidth(railHidden, wide),
     );
-  }, [railHidden, wide]);
+  }, [savedWidthKnown, railHidden, wide]);
 
   const isAnnouncementUnread = useMemo(
     () =>
