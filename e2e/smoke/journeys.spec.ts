@@ -282,6 +282,11 @@ test(`drag card between columns`, { tag: [idTag('drag-card')] }, async ({ page, 
     'test setup bug: the new card is already in the drag target column',
   ).toHaveCount(0)
 
+  await expect.poll(() => card.evaluate((element) => {
+    const contextId = element.getAttribute('data-rfd-drag-handle-context-id')
+    return [...document.querySelectorAll('style[data-rfd-always]')].some((style) => style.getAttribute('data-rfd-always') === contextId)
+  }), { message: 'drag layer never mounted', timeout: 10_000 }).toBe(true)
+  await card.scrollIntoViewIfNeeded()
   const cardBox = await card.boundingBox()
   const targetBox = await targetColumn.boundingBox()
   if (!cardBox || !targetBox) throw new Error('could not measure drag source/target bounding boxes')
@@ -290,6 +295,10 @@ test(`drag card between columns`, { tag: [idTag('drag-card')] }, async ({ page, 
   const startY = cardBox.y + cardBox.height / 2
   const endX = targetBox.x + targetBox.width / 2
   const endY = targetBox.y + Math.min(targetBox.height / 2, 160)
+  expect(
+    await card.evaluate((element, { x, y }) => element.contains(document.elementFromPoint(x, y)), { x: startX, y: startY }),
+    `card center is covered or off screen at ${startX},${startY}`,
+  ).toBe(true)
   await page.mouse.move(startX, startY)
   await page.mouse.down()
   const steps = 8
