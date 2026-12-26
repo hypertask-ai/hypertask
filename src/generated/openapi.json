@@ -5091,7 +5091,8 @@
             "name": "agent_invocations",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "const": "true"
             }
           },
           {
@@ -5109,10 +5110,28 @@
             }
           },
           {
+            "name": "project_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          {
             "name": "state",
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
             }
           },
           {
