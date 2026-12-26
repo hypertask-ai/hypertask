@@ -37,6 +37,53 @@ export interface InboxSplitProps {
 export const commentIdHash = (commentId: number) =>
   inboxConfig.urls.commentHash(commentId);
 
+export const mentionedCommentHash = ({ type, commentId }: INotification) =>
+  type === "Mentioned" && commentId ? commentIdHash(commentId) : "";
+
+export const isSyntheticWaitingRow = ({ id, waitingOnSynthetic }: INotification) =>
+  waitingOnSynthetic || String(id).startsWith("-");
+
+export const rowStateClasses = ({ isBulkSelected, selected, hasRowActions }: {
+  isBulkSelected: boolean;
+  selected: boolean;
+  hasRowActions: boolean;
+}) => ({
+  "sm:pr-[39px] md:pr-[calc(var(--inbox-text-left-offset)-4px)]": hasRowActions,
+  "!bg-[#2178ca] border-[#c5c5c5] !text-white": isBulkSelected && selected,
+  "!bg-[#2178ca] border-transparent !text-white": isBulkSelected && !selected,
+  "md:bg-active-elementBg border-l-selected-item-border": selected && !isBulkSelected,
+  "md:border-l-transparent bg-transparent": !selected && !isBulkSelected,
+});
+
+export const rowCheckboxStateClasses = (isBulkSelected: boolean) => ({
+  "!bg-transparent border-white": isBulkSelected,
+  "group-hover/selection_row:!visible !invisible hover:border-gray-400": !isBulkSelected,
+});
+
+export const toSubtaskLinkingInfo = (task: INotification["task"]) => ({
+  id: task.id,
+  projectId: task.projectId,
+  section: task.section,
+  sectionId: task.sectionId!,
+  title: task.title,
+  ticketNumber: task.ticketNumber,
+});
+
+export const createAgentChatSession = async (
+  agentId: NonNullable<INotification["fromAgentId"]>,
+): Promise<string | undefined> => {
+  const res = await fetch("/api/ai-chat/create-session", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ agentId }),
+  });
+  const data = (await res.json().catch((error: unknown) => {
+    console.warn("[inboxSplit] Could not read the agent chat session response", error instanceof Error ? error.message : String(error));
+    return null;
+  })) as { session?: { id: string } } | null;
+  return data?.session?.id;
+};
+
 export const createInboxKeyController = (): Record<
   number,
   { pressed: boolean }

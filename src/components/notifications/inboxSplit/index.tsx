@@ -4,7 +4,6 @@ import NotificationRow, { AgentBoardAccessDecision , Seen } from "../Notificatio
 
 import { HTPR_7582_AGENT_ACCESS_REQUEST_FLAG } from "@/lib/flags/definitions/htpr-7582-agent-access-request";
 
-
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import { NEEDS_YOU_SPLIT } from "@/lib/inbox/needsYou";
 import type { INotification } from "@/models/model";
@@ -17,7 +16,6 @@ import {
   globalNotificationFocusAtom,
   currentProjectAtom,
 } from "@/store";
-import { markAsUnseen } from "@/utils/api/Inbox";
 import Link from "next/link";
 import { NotificationProvider } from "@/lib/contexts/NotificationContext";
 import dynamic from "next/dynamic";
@@ -25,7 +23,8 @@ const RemindMeComponent = dynamic(() => import("@/components/Modals/RemindMe/Rem
 import SwipeableNotificationRow from "./SwipeableNotificationRow";
 import {
   type InboxKeyboardTimelineRow, type InboxSplitProps,
-  commentIdHash,
+  commentIdHash, createAgentChatSession, isSyntheticWaitingRow, mentionedCommentHash,
+  rowCheckboxStateClasses, rowStateClasses, toSubtaskLinkingInfo,
 } from "./inboxSplitHelpers";
 import {
   useInboxSplitBulkActions, useInboxSplitInteractions,
@@ -56,7 +55,6 @@ import { cn } from "@/utils/undoActions/helperFuncs";
 import { useInboxZero } from "@/lib/contexts/InboxZeroContext";
 import { getInboxDocument } from "@/lib/firstScreen/inboxDocument";
 import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
-import { inboxDataQueryKey } from "@/hooks/Inbox/useGetNotifications";
 import InboxDraftRow from "@/components/notifications/InboxDraftRow";
 import Tooltip from "@/components/Common/Tooltip";
 import { getAdjacentInboxKeyboardRow } from "@/lib/inboxKeyboardNavigation";
@@ -119,7 +117,6 @@ const InboxSplit = ({
   const [currentProject, _____] = useRecoilState(currentProjectAtom);
   const boardAccessDecisions = useFlag(HTPR_7582_AGENT_ACCESS_REQUEST_FLAG);
   const boardAccessDecisionCard = boardAccessDecisions ? <AgentBoardAccessDecision /> : null;
-  const bulkBlockedInbox = true;
   const [showSubtaskLinkingModal, setShowSubtaskLinkingModal] = useState<boolean>(false);
   const currentUser = useCurrentUser() ?? inboxDocument?.data.user;
   const rankedSplit = false;
@@ -140,7 +137,7 @@ const InboxSplit = ({
   const { setIsInboxZero } = useInboxZero();
   const {
     activeDrafts, groupedInboxEntries, keyboardRows, selectedKeyboardRow,
-    selectedKeyboardNotificationIndex, selectAllGroupKey, openDraft, markSeenOnOpen,
+    selectedKeyboardNotificationIndex, selectAllGroupKey, openDraft, markSeenOnOpen, markUnseen,
     currentHoveredDiv, debounceTimeout, prefetchHoverTimeout, clearPrefetchHoverTimeout,
     handleMouseLeave, handleTouchStart, updateInView, prefetchInboxTaskDetail,
   } = useInboxSplitInteractions({
@@ -174,20 +171,15 @@ const InboxSplit = ({
     }
   };
 
+  const isSplitSelected = _notifications.every(({ id }) => selectedIdsArray.includes(parseInt(id)));
   const renderSelectAllControl = () =>
     selectedIdsArray.length > 0 ? (
       <>
         <SelectionCheckbox
           className="!border-white-black mr-2"
           alwaysVisible
-          isChecked={_notifications.length > 0 && _notifications.every(({ id }) => selectedIdsArray.includes(parseInt(id)))}
-          onClick={() => {
-            if (_notifications.every(({ id }) => selectedIdsArray.includes(parseInt(id)))) {
-              clearSelection();
-            } else {
-              selectAll();
-            }
-          }}
+          isChecked={_notifications.length > 0 && isSplitSelected}
+          onClick={() => (isSplitSelected ? clearSelection() : selectAll())}
         />
         <Tooltip
           shouldReAdjustToViewport
@@ -207,6 +199,7 @@ const InboxSplit = ({
     ) : null;
 
   const isActiveSplit = value === index;
+  const rowContentClass = appShellRail ? "min-w-0 flex-1" : "w-full";
   useInboxSplitSync({
     isActiveSplit, activeKeyboardRowKey, selectedKeyboardRowKey: selectedKeyboardRow?.key ?? null,
     selectedKeyboardNotificationIndex, currentFocusIndex: globalFocus.currIdx,
@@ -272,7 +265,6 @@ const InboxSplit = ({
     )
       return;
 
-
     const gSequenceActive = () => {
       const now = new Date().getTime();
       return (
@@ -330,14 +322,12 @@ const InboxSplit = ({
     }
 
     if (e.keyCode === KeyCodes.G) {
-      const now = new Date().getTime();
-      lastgClick.current = now;
+      lastgClick.current = new Date().getTime();
       setTimeout(() => {
         lastgClick.current = null;
       }, inboxConfig.interactions.keyboard.gKeyDelayMs);
       return;
     }
-
 
     if (e.keyCode === KeyCodes.ENTER) {
       e.preventDefault();
@@ -400,7 +390,6 @@ const InboxSplit = ({
 
     if (selectedKeyboardRow?.item.kind !== "notification") return;
 
-
     if (e.keyCode === KeyCodes.O && e.shiftKey && cmdControl) {
       e.preventDefault();
       toggleSubtaskLinking();
@@ -409,16 +398,7 @@ const InboxSplit = ({
     const selectedNotification = selectedKeyboardRow.item.notification;
     if (e.keyCode === KeyCodes.U && selectedNotification.id) {
       updateNotification(selectedNotification.id);
-      void markAsUnseen(
-        Number.parseInt(selectedNotification.id),
-        selectedNotification.seen,
-        undefined,
-      ).finally(() =>
-        queryClient.invalidateQueries({
-          queryKey: queryKey ?? inboxDataQueryKey(currentUser?.id),
-          exact: true,
-        }),
-      );
+      markUnseen(selectedNotification);
     } else if (
       e.keyCode === KeyCodes.E ||
       (e.keyCode === KeyCodes.E && cmdControl)
@@ -438,27 +418,23 @@ const InboxSplit = ({
     specificIndex: number | undefined,
     source: "keyboard" | "mouse" | "swipe",
   ) => {
-    if (selectedIdsArray.length > 0) return;
-    if (lastgClick.current !== null) {
-    } else {
-      let targetNotification: INotification | undefined;
-      if (specificIndex !== undefined) {
-        targetNotification = _notifications[specificIndex];
-      } else if (selectedKeyboardRow?.item.kind === "notification") {
-        targetNotification = selectedKeyboardRow.item.notification;
-      }
-      if (targetNotification) {
-        try {
-          await markAsDone(
-            targetNotification,
-            index,
-            cmdControl && targetNotification.task ? "Task" : "Notification",
-          );
-        } catch (error) {
-          console.error("Inbox archive failed", error);
-          notifyError(error, { action: "archive-inbox-notification", fallback: "Could not archive this notification" });
-        }
-      }
+    if (selectedIdsArray.length > 0 || lastgClick.current !== null) return;
+    let targetNotification: INotification | undefined;
+    if (specificIndex !== undefined) {
+      targetNotification = _notifications[specificIndex];
+    } else if (selectedKeyboardRow?.item.kind === "notification") {
+      targetNotification = selectedKeyboardRow.item.notification;
+    }
+    if (!targetNotification) return;
+    try {
+      await markAsDone(
+        targetNotification,
+        index,
+        cmdControl && targetNotification.task ? "Task" : "Notification",
+      );
+    } catch (error) {
+      console.error("Inbox archive failed", error);
+      notifyError(error, { action: "archive-inbox-notification", fallback: "Could not archive this notification" });
     }
   };
 
@@ -516,17 +492,8 @@ const InboxSplit = ({
       if (!disableNotificationSideEffects) {
         markSeenOnOpen(clickTarget);
       }
-      const res = await fetch("/api/ai-chat/create-session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ agentId: clickTarget.fromAgentId }),
-      });
-      const data = (await res.json().catch((error: unknown) => { console.warn("[inboxSplit] Could not read the agent chat session response", error instanceof Error ? error.message : String(error)); return null; })) as {
-        session?: { id: string };
-      } | null;
-      if (data?.session?.id) {
-        router.push(`/chat/${data.session.id}`);
-      }
+      const sessionId = await createAgentChatSession(clickTarget.fromAgentId);
+      if (sessionId) router.push(`/chat/${sessionId}`);
       return;
     }
 
@@ -544,42 +511,22 @@ const InboxSplit = ({
         ? `?${inboxConfig.urls.queryParams.inboxFlow}&${queryParams.slice(1)}`
         : `?${inboxConfig.urls.queryParams.inboxFlow}`;
 
-    if (notification) {
-      const decisionCommentId = decisionCommentLinks ? notification.decisionCommentId : undefined;
-      const mentionedQueryParam =
-        !decisionCommentId && notification.type === "Mentioned" && notification.commentId
-          ? commentIdHash(notification.commentId)
-          : "";
-      return navigateToTask(
-        notification.projectId,
-        notification.task?.uniqueIndex,
-        "push",
-        withDecisionCommentAnchor(
-          `${inboxFlowQuery}${mentionedQueryParam}`,
-          notification.decisionCommentId,
-          decisionCommentLinks,
-        ),
-        notification.task,
-      );
-    }
-
-    if (!selectedInbox) return;
-    const projectName = selectedInbox.project?.name;
-    const taskIndex = selectedInbox.task?.uniqueIndex;
     const mentionedQueryParam =
-      selectedInbox.type === "Mentioned" && selectedInbox.commentId
-        ? commentIdHash(selectedInbox.commentId)
+      clickTarget.type === "Mentioned" && clickTarget.commentId
+        ? commentIdHash(clickTarget.commentId)
         : "";
-    navigateToTask(
-      selectedInbox.project?.id ?? selectedInbox.projectId,
-      taskIndex,
+    return navigateToTask(
+      notification
+        ? notification.projectId
+        : clickTarget.project?.id ?? clickTarget.projectId,
+      clickTarget.task?.uniqueIndex,
       "push",
       withDecisionCommentAnchor(
         `${inboxFlowQuery}${mentionedQueryParam}`,
-        selectedInbox.decisionCommentId,
+        clickTarget.decisionCommentId,
         decisionCommentLinks,
       ),
-      selectedInbox.task,
+      clickTarget.task,
     );
   };
 
@@ -682,20 +629,43 @@ const InboxSplit = ({
                   }
 
                   const { notification, notificationIndex: globalIndex } = item;
-                  const mentionedQueryParam =
-                    notification.type === "Mentioned" && notification.commentId
-                      ? commentIdHash(notification.commentId)
-                      : "";
+                  const mentionedQueryParam = mentionedCommentHash(notification);
                   const intId = parseInt(notification.id);
                   const selected =
                     selectedKeyboardRow?.key ===
                     `notification-${notification.id}`;
                   const isBulkSelected = selectedIds.includes(intId);
-                  const isWaitingOnSynthetic =
-                    notification.waitingOnSynthetic ||
-                    String(notification.id).startsWith("-");
-
-                  const canBulkSelect = !isWaitingOnSynthetic || bulkBlockedInbox;
+                  const isWaitingOnSynthetic = isSyntheticWaitingRow(notification);
+                  const renderRowCheckbox = (visibilityClass?: string) =>
+                    !disableRowButtons && !disableBulkActions && (
+                      <SelectionCheckbox
+                        alwaysVisible={selectedIdsArray.length > 0}
+                        className={cn(
+                          "bg-transparent border-opacity-30",
+                          visibilityClass,
+                          rowCheckboxStateClasses(isBulkSelected),
+                        )}
+                        groupName="selection_row"
+                        id={intId}
+                        isChecked={isBulkSelected}
+                        checkmarkColorClass="text-white"
+                        onClick={() => toggleSelection(intId)}
+                      />
+                    );
+                  const notificationRow = (
+                    <NotificationRow
+                      index={globalIndex}
+                      taskRef={taskRef}
+                      openTask={openTask}
+                      handleMouseLeave={handleMouseLeave}
+                      handleMouseEnter={handleMouseEnter}
+                      selected={selected}
+                      markAsDone={markAsDone}
+                      eHandler={eHandler}
+                      disableButtons={disableRowButtons || isWaitingOnSynthetic}
+                      appShellRail={appShellRail}
+                    />
+                  );
 
                   return (
                     <div
@@ -724,18 +694,11 @@ const InboxSplit = ({
                           <div
                             className={cn(
                               "group/selection_row relative flex items-center gap-[8px] sm:p-inbox-horizontal md:gap-[0px] md:border-l-4 md:p-0",
-                              {
-                                ["sm:pr-[39px] md:pr-[calc(var(--inbox-text-left-offset)-4px)]"]:
-                                  !disableRowButtons && !disableBulkActions,
-                                [`!bg-[#2178ca] border-[#c5c5c5] !text-white`]:
-                                  isBulkSelected && selected,
-                                [`!bg-[#2178ca] border-transparent !text-white`]:
-                                  isBulkSelected && !selected,
-                                ["md:bg-active-elementBg border-l-selected-item-border"]:
-                                  selected && !isBulkSelected,
-                                ["md:border-l-transparent bg-transparent"]:
-                                  !selected && !isBulkSelected,
-                              },
+                              rowStateClasses({
+                                isBulkSelected,
+                                selected,
+                                hasRowActions: !disableRowButtons && !disableBulkActions,
+                              }),
                             )}
                             onMouseEnter={() => handleMouseEnter(globalIndex)}
                             onMouseMove={(event) => {
@@ -744,92 +707,20 @@ const InboxSplit = ({
                             onMouseLeave={handleMouseLeave}
                             onTouchStart={() => handleTouchStart(globalIndex)}
                           >
-                            {!disableRowButtons &&
-                              !disableBulkActions &&
-                              !canBulkSelect && (
-                                <div
-                                  className="hidden w-[15px] shrink-0 sm:block md:hidden"
-                                  aria-hidden="true"
-                                />
-                              )}
-                            {!disableRowButtons &&
-                              !disableBulkActions &&
-                              canBulkSelect && (
-                                <SelectionCheckbox
-                                  alwaysVisible={selectedIdsArray.length > 0}
-                                  className={cn(
-                                    "bg-transparent border-opacity-30 md:!hidden",
-                                    {
-                                      ["!bg-transparent border-white"]:
-                                        isBulkSelected,
-                                      ["group-hover/selection_row:!visible !invisible hover:border-gray-400"]:
-                                        !isBulkSelected,
-                                    },
-                                  )}
-                                  groupName="selection_row"
-                                  id={intId}
-                                  isChecked={isBulkSelected}
-                                  checkmarkColorClass="text-white"
-                                  onClick={() => toggleSelection(intId)}
-                                />
-                              )}
+                            {renderRowCheckbox("md:!hidden")}
                             <div className="inbox-row-gutter hidden shrink-0 items-center justify-end gap-2 pr-[1px] md:flex">
-                              {!disableRowButtons &&
-                                !disableBulkActions &&
-                                (!canBulkSelect ? (
-                                  <div
-                                    className="w-[15px] shrink-0"
-                                    aria-hidden="true"
-                                  />
-                                ) : (
-                                  <SelectionCheckbox
-                                    alwaysVisible={selectedIdsArray.length > 0}
-                                    className={cn(
-                                      "bg-transparent border-opacity-30",
-                                      {
-                                        "!bg-transparent border-white":
-                                          isBulkSelected,
-                                        "group-hover/selection_row:!visible !invisible hover:border-gray-400":
-                                          !isBulkSelected,
-                                      },
-                                    )}
-                                    groupName="selection_row"
-                                    id={intId}
-                                    isChecked={isBulkSelected}
-                                    checkmarkColorClass="text-white"
-                                    onClick={() => toggleSelection(intId)}
-                                  />
-                                ))}
+                              {renderRowCheckbox()}
                               <Seen notification={notification} />
                             </div>
                             {notification.type === "AgentBoardAccessRequest" ? (
                               <div id={`inbox-${notification.id}`} className="min-w-0 flex-1">{boardAccessDecisionCard}</div>
                             ) : notification.type === "AgentMessage" ? (
-                              <div
-                                className={
-                                  appShellRail ? "min-w-0 flex-1" : "w-full"
-                                }
-                              >
-                                <NotificationRow
-                                  index={globalIndex}
-                                  taskRef={taskRef}
-                                  openTask={openTask}
-                                  handleMouseLeave={handleMouseLeave}
-                                  handleMouseEnter={handleMouseEnter}
-                                  selected={selected}
-                                  markAsDone={markAsDone}
-                                  eHandler={eHandler}
-                                  disableButtons={
-                                    disableRowButtons || isWaitingOnSynthetic
-                                  }
-                                  appShellRail={appShellRail}
-                                />
+                              <div className={rowContentClass}>
+                                {notificationRow}
                               </div>
                             ) : (
                               <Link
-                                className={
-                                  appShellRail ? "min-w-0 flex-1" : "w-full"
-                                }
+                                className={rowContentClass}
                                 onClickCapture={notification.type !== "Invited" ? (event) => {
                                   if (!event.currentTarget.contains(event.target as Node)) return;
                                   const control = (event.target as Element).closest("button, input, select, textarea, a");
@@ -860,20 +751,7 @@ const InboxSplit = ({
                                         ?.inviteURL ?? "")
                                 }
                               >
-                                <NotificationRow
-                                  index={globalIndex}
-                                  taskRef={taskRef}
-                                  openTask={openTask}
-                                  handleMouseLeave={handleMouseLeave}
-                                  handleMouseEnter={handleMouseEnter}
-                                  selected={selected}
-                                  markAsDone={markAsDone}
-                                  eHandler={eHandler}
-                                  disableButtons={
-                                    disableRowButtons || isWaitingOnSynthetic
-                                  }
-                                  appShellRail={appShellRail}
-                                />
+                                {notificationRow}
                               </Link>
                             )}
                           </div>
@@ -893,26 +771,14 @@ const InboxSplit = ({
         <RemindMeComponent
           closeHandler={() => setSnoozeTarget(null)}
           isBulkMode
-          bulkItems={[
-            {
-              taskId: snoozeTarget.taskId,
-              projectId: snoozeTarget.projectId,
-            },
-          ]}
+          bulkItems={[{ taskId: snoozeTarget.taskId, projectId: snoozeTarget.projectId }]}
         />
       )}
 
       {showSubtaskLinkingModal && (
         <SubtaskLinkingModal
           closeHandler={toggleSubtaskLinking}
-          taskInfo={{
-            id: _notifications[globalFocus.currIdx].task.id,
-            projectId: _notifications[globalFocus.currIdx].task.projectId,
-            section: _notifications[globalFocus.currIdx].task.section,
-            sectionId: _notifications[globalFocus.currIdx].task.sectionId!,
-            title: _notifications[globalFocus.currIdx].task.title,
-            ticketNumber: _notifications[globalFocus.currIdx].task.ticketNumber,
-          }}
+          taskInfo={toSubtaskLinkingInfo(_notifications[globalFocus.currIdx].task)}
         />
       )}
     </>
