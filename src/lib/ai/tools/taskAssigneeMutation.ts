@@ -12,8 +12,9 @@ import { buildActivityUser } from "@/lib/ai/tools/helpers";
 import { errorMessage } from "@/lib/ai/chatStream/errors";
 
 import type { TaskAssigneeContext, TaskAssigneeTarget } from "./taskAssignees";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 
-export function createSingleTaskAssigneeMutation(context: TaskAssigneeContext, input: ToolTaskIdentifierInput & { user_ids?: number[]; users?: (number | string)[] }, intent: "assign" | "unassign", activityUser: ReturnType<typeof buildActivityUser>, getMembers: (projectId: number) => ReturnType<typeof getProjectMembers>) {
+export function createSingleTaskAssigneeMutation(context: TaskAssigneeContext, input: ToolTaskIdentifierInput & { user_ids?: number[]; users?: (number | string)[] }, intent: "assign" | "unassign", activityUser: ReturnType<typeof buildActivityUser>, getMembers: (projectId: ProjectId | number) => ReturnType<typeof getProjectMembers>) {
   const { user, actingAgentId } = context;
   return async ({
     identifier,
@@ -106,7 +107,7 @@ export function createSingleTaskAssigneeMutation(context: TaskAssigneeContext, i
       }
 
       const responseRows = (
-        response.json as { body?: { userId: number; agentId: string | null }[] }
+        response.json as { body?: { userId: UserId | number; agentId: AgentId | string | null }[] }
       ).body;
       const nowAssigned = Array.isArray(responseRows)
         ? responseRows.some(
@@ -185,7 +186,7 @@ export function createSingleTaskAssigneeMutation(context: TaskAssigneeContext, i
       }
 
       const responseRows = (
-        response.json as { body?: { userId: number; agentId: string | null }[] }
+        response.json as { body?: { userId: UserId | number; agentId: AgentId | string | null }[] }
       ).body;
       const nowAssigned = Array.isArray(responseRows)
         ? responseRows.some((row) => row.agentId === agentId)

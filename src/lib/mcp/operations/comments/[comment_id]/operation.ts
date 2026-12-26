@@ -1,3 +1,4 @@
+import { internalServerProblem } from '@/lib/api/problemDetails'
 import { AgentWritingError, agentWritingDetails } from '@/lib/agents/writing'
 import { enforceAgentWriting } from '@/lib/agents/writingEnforcement'
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
@@ -406,14 +407,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ com
   } catch (error) {
     if (error instanceof AgentWritingError) return NextResponse.json({ success: false, error: error.message, code: error.code, field: error.field, details: agentWritingDetails(error) }, { status: 400 })
     reportMcpOperationCrash(request, error)
-    return NextResponse.json(
-      {
-        success: false,
-        error: 'Internal server error',
-        message: error instanceof Error ? error.message : 'An unexpected error occurred'
-      },
-      { status: 500 }
-    )
+    return internalServerProblem(error, request)
   }
 
   })(request)
@@ -530,14 +524,7 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ co
     )
   } catch (error) {
     reportMcpOperationCrash(request, error)
-    return NextResponse.json(
-      {
-        success: false,
-        error: 'Internal server error',
-        message: error instanceof Error ? error.message : 'An unexpected error occurred'
-      },
-      { status: 500 }
-    )
+    return internalServerProblem(error, request)
   }
 
   })(request)

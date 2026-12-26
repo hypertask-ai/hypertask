@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server'
 import { signSession, SESSION_COOKIE } from '@/lib/auth/session'
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import { requireRole } from '@/lib/mcp/agents/scopes'
+import { tasksUpdateOperation } from '@/lib/mcp/registry/tasks-update'
 import { slimUserForCookie } from '@/lib/auth/slimUserCookie'
 import { hasActiveTaskOnlyMutation, isActiveTaskMutationTarget } from './activeTaskMutation'
 import { linkTaskPullRequest, unlinkTaskPullRequests } from '@/lib/pullRequests/taskPullRequests'
@@ -23,7 +24,13 @@ async function validate(options: ExecuteTaskUpdateOptions) {
   if (fields instanceof NextResponse) return fields
   const identifiers = validateTaskUpdateIdentifiers(requestBody, dryRun, fields)
   if (identifiers instanceof NextResponse) return identifiers
-  return { fields, identifiers }
+  const parsed = tasksUpdateOperation.restRequest.safeParse(requestBody)
+  if (!parsed.success) {
+    const [issue] = parsed.error.issues
+    return NextResponse.json({ ...buildFieldError('invalid_field', String(issue.path[0] ?? 'body'), issue.message), ...(dryRun && { valid: false }) }, { status: 400 })
+  }
+  const { task_id, ticket_number, unique_index, project_id } = parsed.data
+  return { fields, identifiers: { ...identifiers, task_id, ticket_number, unique_index, project_id } }
 }
 
 type UpdatePlan = Exclude<Awaited<ReturnType<typeof validate>>, NextResponse>

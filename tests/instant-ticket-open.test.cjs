@@ -21,7 +21,7 @@ const mocks = {
   "@/lib/flags/keys": {},
   "@/lib/errors/userError": { notifyError: () => {} },
   "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },
-  "./InstantTicketShell": { __esModule: true, default: () => null, useTicketHydrated: () => false },
+  "@/hooks/Task Detail/useTicketShell": { loadTicketShell: async () => {}, useTicketHydrated: () => false, useTicketShell: () => undefined },
   "@/lib/flags/definitions/htpr-8994-clear-waiting-agent": { HTPR_8994_CLEAR_WAITING_AGENT_FLAG: "htpr-8994-clear-waiting-agent" },
   "@/lib/waitingOn": { applyWaitingOnWrite: (task, fields) => ({ ...task, ...fields }) },
   "@/components/Common/Tooltip": { __esModule: true, default: () => null },

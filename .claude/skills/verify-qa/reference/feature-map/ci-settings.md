@@ -62,8 +62,7 @@ Short samples are not fleet-wide hourly measurements.
 It covers scheduled verification and rejected settings drift.
 It does not prove production scheduling or quota recovery.
 
-The old `tests/ci-review-precheck.test.cjs` was deleted with HTPR-9450 and no
-longer exists. The precheck is gone from `ci-tests.yml`; do not cite it.
+The old review precheck test was deleted with HTPR-9450 and no longer exists. The precheck is gone from `ci-tests.yml`; do not cite it.
 `node --test tests/pr-guards-workflow.test.cjs` still exercises the guard
 workflow's job names and combined status.
 
