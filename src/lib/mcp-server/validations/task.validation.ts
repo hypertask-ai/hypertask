@@ -413,7 +413,7 @@ export type FindRelatedTasksInput = z.infer<typeof FindRelatedTasksInputSchema>;
 
 
 export function getUpdateTaskBaseSchema() {
-  return tasksUpdateOperation.request.extend({ attachments: inlineAttachmentsSchema });
+  return tasksUpdateOperation.request.extend({ attachments: inlineAttachmentsSchema }).strict();
 }
 
 export function getUpdateTaskInputSchema() {

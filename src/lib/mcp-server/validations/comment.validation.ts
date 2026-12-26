@@ -11,8 +11,12 @@ import { commentsCreateOperation, mentionEntrySchema } from '@/lib/mcp/registry/
 const {
   text: commentTextSchema,
   content_type: commentContentTypeSchema,
+  inline_images: commentInlineImagesSchema,
   mentions: mentionsSchema,
-  ...sharedCommentFields
+  kind: commentKindSchema,
+  has_attachments: hasAttachmentsSchema,
+  reply_to_comment_id: replyToCommentIdSchema,
+  reply_to_invocation_id: replyToInvocationIdSchema,
 } = commentsCreateOperation.request.shape;
 
 export { mentionEntrySchema, mentionsSchema };
@@ -111,7 +115,19 @@ export const DeleteCommentInputSchema = getDeleteCommentBaseSchema();
 export type DeleteCommentInput = z.infer<typeof DeleteCommentInputSchema>;
 
 export function getAddCommentBaseSchema() {
-  return commentsCreateOperation.request.extend({ attachments: inlineAttachmentsSchema });
+  return createTaskIdentificationBaseSchema()
+    .extend({
+      text: commentTextSchema,
+      content_type: commentContentTypeSchema,
+      inline_images: commentInlineImagesSchema,
+      mentions: mentionsSchema,
+      attachments: inlineAttachmentsSchema,
+      kind: commentKindSchema,
+      has_attachments: hasAttachmentsSchema,
+      reply_to_comment_id: replyToCommentIdSchema,
+      reply_to_invocation_id: replyToInvocationIdSchema,
+    })
+    .strict();
 }
 
 export function sanitizeCommentText(text: string): string {
@@ -206,9 +222,13 @@ export function getAddCommentCrudBaseSchema() {
         .optional()
         .describe('Comment text for add/update. HTML or structural markdown; content_type can explicitly select either format.'),
       content_type: commentContentTypeSchema,
+      inline_images: commentInlineImagesSchema,
       mentions: mentionsSchema,
-      ...sharedCommentFields,
       attachments: inlineAttachmentsSchema,
+      kind: commentKindSchema,
+      has_attachments: hasAttachmentsSchema,
+      reply_to_comment_id: replyToCommentIdSchema,
+      reply_to_invocation_id: replyToInvocationIdSchema,
     })
     .strict();
 }
