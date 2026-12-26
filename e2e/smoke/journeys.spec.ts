@@ -274,6 +274,10 @@ test(`drag card between columns`, { tag: [idTag('drag-card')] }, async ({ page, 
     'test setup bug: the new card is already in the drag target column',
   ).toHaveCount(0)
 
+  await expect.poll(() => card.evaluate((element) => {
+    const contextId = element.getAttribute('data-rfd-drag-handle-context-id')
+    return [...document.querySelectorAll('style[data-rfd-always]')].some((style) => style.getAttribute('data-rfd-always') === contextId)
+  }), { message: 'drag layer never mounted', timeout: 10_000 }).toBe(true)
   await card.scrollIntoViewIfNeeded()
   const cardBox = await card.boundingBox()
   const targetBox = await targetColumn.boundingBox()

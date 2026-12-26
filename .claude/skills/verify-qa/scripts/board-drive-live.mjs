@@ -39,12 +39,13 @@ async function dragCard(page, taskId, openBoard) {
     (response) => response.url().includes("/api/tasks/moveTask") && response.request().method() === "PUT",
     { timeout: 15_000 },
   ).catch(() => null);
+  const lifted = await card.evaluate((element) => getComputedStyle(element).position === "fixed").catch(() => false);
   await page.mouse.up();
   const response = await moved;
-  if (!response?.ok()) return { stayed: false, ...grab, reason: response ? `moveTask answered ${response.status()}` : "no moveTask request" };
+  if (!response?.ok()) return { stayed: false, ...grab, lifted, reason: response ? `moveTask answered ${response.status()}` : "no moveTask request" };
   await openBoard();
   const stayed = await page.locator(`[data-rfd-droppable-id="${targetId}"]`).locator(handle).waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
-  return { stayed, reason: stayed ? "" : "card left the target column after reload" };
+  return { stayed, ...grab, lifted, reason: stayed ? "" : "card left the target column after reload" };
 }
 
 await driveMain("board", process.argv.slice(2), { columns: "columns visible" }, async ({ base, dir, context, page, board, task, projectId, breakStep, step }) => {

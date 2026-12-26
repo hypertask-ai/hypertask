@@ -9,9 +9,11 @@ const scripts = path.join(root, ".claude/skills/verify-qa/scripts");
 const loadGrab = () => import(pathToFileURL(path.join(scripts, "card-grab.mjs")).href);
 
 const VIEWPORT_HEIGHT = 900;
-const cardInColumn = ({ top, scrolls = true, covered = false }) => {
+const cardInColumn = ({ top, scrolls = true, covered = false, mountsAfter = 0 }) => {
   let y = top;
-  const element = { contains: (hit) => hit === element };
+  let mountChecks = 0;
+  const element = { contains: (hit) => hit === element, getAttribute: () => "board" };
+  const styleOf = (contextId) => ({ getAttribute: () => contextId });
   return {
     scrollIntoViewIfNeeded: async () => {
       if (scrolls && y > VIEWPORT_HEIGHT) y = 400;
@@ -20,6 +22,7 @@ const cardInColumn = ({ top, scrolls = true, covered = false }) => {
     evaluate: async (check, point) => {
       const previous = globalThis.document;
       globalThis.document = {
+        querySelectorAll: () => (mountChecks++ < mountsAfter ? [styleOf("other")] : [styleOf("other"), styleOf("board")]),
         elementFromPoint: (_x, pointY) => (pointY < VIEWPORT_HEIGHT && !covered ? element : null),
       };
       try {
@@ -36,6 +39,16 @@ test("a card below the fold of a tall column is scrolled in before it is measure
   const grab = await grabCard(cardInColumn({ top: 4000 }));
   assert.equal(grab.reachable, true);
   assert.deepEqual(grab.point, { x: 250, y: 440 });
+  assert.equal(grab.boxBeforeScroll.y, 4000);
+});
+
+test("the press waits for this board's own drag layer to mount", async () => {
+  const { grabCard } = await loadGrab();
+  const wait = { attempts: 4, delayMs: 1 };
+  assert.equal((await grabCard(cardInColumn({ top: 100, mountsAfter: 2 }), wait)).reachable, true);
+  const never = await grabCard(cardInColumn({ top: 100, mountsAfter: 100 }), wait);
+  assert.equal(never.reachable, false);
+  assert.equal(never.reason, "drag layer never mounted");
 });
 
 test("a press that would miss the card is reported instead of read as a broken drag", async () => {
@@ -49,7 +62,7 @@ test("a press that would miss the card is reported instead of read as a broken d
 
 test("a card without a box is reported", async () => {
   const { grabCard } = await loadGrab();
-  const grab = await grabCard({ scrollIntoViewIfNeeded: async () => {}, boundingBox: async () => null });
+  const grab = await grabCard({ evaluate: async () => true, scrollIntoViewIfNeeded: async () => {}, boundingBox: async () => null });
   assert.equal(grab.reachable, false);
   assert.equal(grab.reason, "card has no box");
 });
@@ -61,6 +74,6 @@ test("both drag drivers prove the grab before pressing the mouse", () => {
   assert.match(drive, /await grabCard\(card\)[\s\S]*page\.mouse\.down\(\)/);
   assert.match(
     journey,
-    /card\.scrollIntoViewIfNeeded\(\)[\s\S]*card\.boundingBox\(\)[\s\S]*document\.elementFromPoint[\s\S]*page\.mouse\.down\(\)/,
+    /data-rfd-always[\s\S]*card\.scrollIntoViewIfNeeded\(\)[\s\S]*card\.boundingBox\(\)[\s\S]*document\.elementFromPoint[\s\S]*page\.mouse\.down\(\)/,
   );
 });
