@@ -4,14 +4,12 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
 const { loader, React } = require("./helpers/htpr-7260-ui.cjs");
 
-const FLAG_MODULE = "@/lib/flags/definitions/htpr-10399-board-views-wrap-toggle";
-const FLAG_MOCK = { HTPR_10399_BOARD_VIEWS_WRAP_TOGGLE_FLAG: "htpr-10399-board-views-wrap-toggle" };
 const views = [
   { id: "plain", title: "Plain", visibility: "Shared" },
   { id: "smart", title: "Smart", visibility: "Shared" },
 ];
 
-function viewTabsBarHtml({ flagOn, overflowHidden }) {
+function viewTabsBarHtml({ overflowHidden }) {
   const cn = loader({
     "@/lib/constants/APIRouteConstants": {},
     "@/lib/realtime/client": {},
@@ -22,8 +20,7 @@ function viewTabsBarHtml({ flagOn, overflowHidden }) {
   const ViewTabsBar = loader({
     "@/lib/state": { useRecoilValue: (atom) => atom === boardViewsOverflowHiddenAtom ? overflowHidden : [] },
     "@/store": { activeBuiltinViewsAtom: {}, boardViewsOverflowHiddenAtom },
-    "@/hooks/useFlag": { useFlag: () => flagOn },
-    [FLAG_MODULE]: FLAG_MOCK,
+    "@/hooks/useFlag": { useFlag: () => false },
     "next/dynamic": { default: () => () => null },
     "@/hooks/Homepage/Views/useKanbanViews": { default: () => ({ switchViewHandler: () => {} }) },
     "@/hooks/Homepage/Views/useRenderedViews": {
@@ -60,7 +57,7 @@ function barClasses(options) {
   }
 }
 
-function manageViewsHtml(flagOn) {
+function manageViewsHtml() {
   const boardViewsOverflowHiddenAtom = { key: "boardViewsOverflowHidden" };
   const values = {
     appShellRailAtom: true,
@@ -87,8 +84,6 @@ function manageViewsHtml(flagOn) {
       useRecoilValue: (atom) => values[atom],
       useSetRecoilState: () => () => {},
     },
-    "@/hooks/useFlag": { useFlag: () => flagOn },
-    [FLAG_MODULE]: FLAG_MOCK,
     "@/hooks/Homepage/Views/useKanbanViews": {
       default: () => ({
         applyBoardLayoutPreference: () => {},
@@ -142,32 +137,22 @@ function manageViewsHtml(flagOn) {
   return renderToStaticMarkup(React.createElement(ManageViews, { toggle() {} }));
 }
 
-test("flag on and overflow hidden off wraps the desktop view tabs onto multiple lines", () => {
-  const classes = barClasses({ flagOn: true, overflowHidden: false });
+test("overflow hidden off wraps the desktop view tabs onto multiple lines", () => {
+  const classes = barClasses({ overflowHidden: false });
   assert.match(classes, /(?:^|\s)flex-wrap(?:\s|$)/);
   assert.doesNotMatch(classes, /flex-nowrap/);
 });
 
-test("flag on with overflow hidden on keeps the single scrolling row", () => {
-  const classes = barClasses({ flagOn: true, overflowHidden: true });
+test("overflow hidden on keeps the single scrolling row", () => {
+  const classes = barClasses({ overflowHidden: true });
   assert.match(classes, /(?:^|\s)flex-nowrap(?:\s|$)/);
   assert.match(classes, /(?:^|\s)overflow-x-auto(?:\s|$)/);
   assert.doesNotMatch(classes, /flex-wrap/);
 });
 
-test("flag off keeps the single scrolling row", () => {
-  const classes = barClasses({ flagOn: false, overflowHidden: false });
-  assert.match(classes, /(?:^|\s)flex-nowrap(?:\s|$)/);
-  assert.match(classes, /(?:^|\s)overflow-x-auto(?:\s|$)/);
-  assert.doesNotMatch(classes, /flex-wrap/);
-});
-
-test("Manage views shows the Overflow hidden toggle only when the flag is on", () => {
-  const on = new JSDOM(manageViewsHtml(true)).window.document;
-  const toggle = on.querySelector('button[role="switch"][aria-label="Overflow hidden"]');
-  assert.ok(toggle, "flag on renders the Overflow hidden switch");
+test("Manage views shows the Overflow hidden toggle", () => {
+  const document = new JSDOM(manageViewsHtml()).window.document;
+  const toggle = document.querySelector('button[role="switch"][aria-label="Overflow hidden"]');
+  assert.ok(toggle, "Manage views renders the Overflow hidden switch");
   assert.equal(toggle.getAttribute("aria-checked"), "false");
-  const off = new JSDOM(manageViewsHtml(false)).window.document;
-  assert.equal(off.querySelector('button[aria-label="Overflow hidden"]'), null);
-  assert.ok(off.querySelector('[role="switch"]'), "Show views with 0 tasks row still renders");
 });
