@@ -168,6 +168,7 @@ const runFlaskSlash = async (
     console.log("🚀 ~ command: ~ error:", error);
     return false;
   }
+  return undefined;
 };
 const getSuggestionItems = (query: { query: string; editor: Editor | null | undefined }) => {
   if (getSlashCommandsStorage(query.editor)?.mode === "ai-chat") return [];
@@ -243,6 +244,7 @@ const getSuggestionItems = (query: { query: string; editor: Editor | null | unde
           console.log("🚀 ~ command: ~ error:", error);
           return false;
         }
+        return undefined;
       },
     },
     {
@@ -313,6 +315,7 @@ const getSuggestionItems = (query: { query: string; editor: Editor | null | unde
           console.log("🚀 ~ command: ~ error:", error);
           return false;
         }
+        return undefined;
       },
     },
     {
