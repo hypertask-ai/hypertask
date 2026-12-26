@@ -1,3 +1,5 @@
+import type { ProjectId } from "@/lib/ids";
+
 export type PagesIntent = "link" | "new";
 
 export const PAGES_INTENT_EVENTS: Record<PagesIntent, string> = {
@@ -11,7 +13,7 @@ export const taskSurface = ({
   projectId,
   uniqueIndex,
 }: {
-  projectId: number;
+  projectId: ProjectId | number;
   uniqueIndex: number;
 }) => `project-${projectId}/${uniqueIndex}`;
 
