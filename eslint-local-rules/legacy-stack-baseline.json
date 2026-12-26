@@ -204,6 +204,7 @@
     "src/components/Modals/ManageLabels/index.tsx",
     "src/components/Modals/MoveTaskToBoard/legacyCreateTaskModal.tsx",
     "src/components/Modals/PurchasePlan/index.tsx",
+    "src/components/Modals/Settings/ApiKeysSection.tsx",
     "src/components/Modals/Settings/BillingSection.tsx",
     "src/components/Modals/Settings/BoardMemorySection.tsx",
     "src/components/Modals/Settings/NotificationMatrix.tsx",
