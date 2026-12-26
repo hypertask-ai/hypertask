@@ -63,6 +63,7 @@ interface KanbanTaskCardProps {
   ) => void;
   selectionMode?: boolean;
   phoneHoldSelect?: boolean;
+  progressive?: boolean;
 }
 
 const KanbanTaskCard = ({
@@ -101,6 +102,7 @@ const KanbanTaskCard = ({
   onSubtaskClick,
   onSelectionClick,
   selectionMode = false,
+  progressive = false,
 }: KanbanTaskCardProps) => {
   const savedParts = useCardParts();
   const parts = savedParts ?? EMPTY_CARD_PARTS;
@@ -122,6 +124,7 @@ const KanbanTaskCard = ({
     ref={cardRef}
     tabIndex={0}
     id={`task-${task.id}`}
+    data-progressive-task-id={progressive ? task.id : undefined}
     className={cn(
       "outline-none rounded-[5px] xs:border-[1px] md:border-none xs:border-light-black-border-1",
       "min-w-0 max-w-full w-full",

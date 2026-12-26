@@ -3,7 +3,9 @@
 ## Sub-features
 
 - `trash-and-permanent-delete` Trash and permanent delete.
+- `trash-rows` The `/trash/<boardId>` rows, one per deleted task, and the permanent delete confirmation come from `src/components/PageComponents/Trash/ProjectContainer.tsx`.
 - `archived-list` `/archived` (`src/app/archived/page.tsx`) is the Archive screen. G then E, or **Go to archived tasks**, opens it. The title is Archive. Tabs are Tasks Archive and Inbox Archive. Tab switches them. `/archived?inbox=true` opens Inbox Archive (G then R, or **Go to archived inbox**). Scopes are Active boards, All boards, and Archived boards. The first paint is active boards. Escape goes back.
+- `archived-rows` Tasks Archive draws one row per archived task in `src/app/archived/ArchivedTasksComp.tsx`. Inbox Archive draws one row per archived notification in `src/app/archived/ArchivedInboxComp.tsx`. Restoring a row removes it from the list after the list refetches.
 - `agent-archive-or-trash` An agent token can `POST /api/mcp/tasks/archive` or `POST /api/mcp/tasks/delete` with exactly one of `task_id`, `ticket_number`, or `project_id` plus `unique_index`. Archive sets status Archive. Delete calls the same Trash write as the app (`POST /api/queues/tasks/taskDeleteReminder`) and returns the task with `permanentlyDeleteAt`. This does not permanently delete.
 - `agent-archive-done` With `htpr-8231-agent-archive-done` on, an agent write that sets a ticket in a Done column to Archive is allowed. Setting that ticket to Deleted still answers 403 `{ "message": "Authenticated agents cannot delete tasks in Done", "code": "agent_done_lifecycle_denied" }`. Flag off, Archive from a Done column is refused with that same 403. Default mode is Owner + QA.
 

@@ -20,8 +20,8 @@ export function useSession(taskId: number) {\n  const sampleEnabled = useFlag(HT
     if (!created) startingSessionForTaskRef.current = null;\n  }, [taskId, sampleEnabled, startNewSession]);\n  return null;
 }`;
 
-const SHADOW = `import { useFlag } from "@/hooks/useFlag";\nimport { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/definitions/htpr-9921-dedupe-api-storms";
-export function Board() {\n  const archiveFocusOrder = useFlag(HTPR_9921_DEDUPE_API_STORMS_FLAG);\n  const latestRef = useRef({ archiveFocusOrder });
+const SHADOW = `import { useFlag } from "@/hooks/useFlag";\nimport { HTPR_9922_DEFER_BOARD_WARMING_FLAG } from "@/lib/flags/definitions/htpr-9922-defer-board-warming";
+export function Board() {\n  const archiveFocusOrder = useFlag(HTPR_9922_DEFER_BOARD_WARMING_FLAG);\n  const latestRef = useRef({ archiveFocusOrder });
   const handler = useCallback(() => {\n    const { archiveFocusOrder } = latestRef.current;\n    return archiveFocusOrder ? "focus" : "plain";
   }, [archiveFocusOrder]);\n  return handler;\n}`;
 
@@ -56,8 +56,8 @@ test("rule A drops statements after a folded unconditional return and cleans unu
   assert.equal(await fold(file, folded, "HTPR_8095_SAMPLE_FLAG", "htpr-8095-sample-flag"), folded);
 });
 test("rule B keeps a flag hook const whose name is redeclared in a nested scope", async () => {
-  const folded = await fold("src/components/Board.tsx", SHADOW, "HTPR_9921_DEDUPE_API_STORMS_FLAG", "htpr-9921-dedupe-api-storms");
-  missing(folded, ["HTPR_9921_DEDUPE_API_STORMS_FLAG", "useFlag"]);
+  const folded = await fold("src/components/Board.tsx", SHADOW, "HTPR_9922_DEFER_BOARD_WARMING_FLAG", "htpr-9922-defer-board-warming");
+  missing(folded, ["HTPR_9922_DEFER_BOARD_WARMING_FLAG", "useFlag"]);
   present(folded, ["const archiveFocusOrder = true;", "const { archiveFocusOrder } = latestRef.current;", 'return archiveFocusOrder ? "focus" : "plain";', "}, [archiveFocusOrder]);"]);
 });
 test("rule C folds object-map flag properties read through enabled and isFeatureEnabled", async () => {
@@ -87,7 +87,8 @@ test("folds every layout flag still declared in the real layoutFlags module", as
   const file = "src/lib/firstScreen/layoutFlags.ts", absolute = path.join(root, file), retired = [];
   if (!fs.existsSync(absolute)) return t.skip("module removed");
   const keys = ["htpr-8054-graphite-2"];
-  let current = fs.readFileSync(absolute, "utf8");
+  const source = fs.readFileSync(absolute, "utf8");
+  let current = source.replace("const layoutFlagKeys = {\n", "const layoutFlagKeys = {\n  remaining: REMAINING_LAYOUT_FLAG,\n");
   for (const key of keys) {
     const definition = path.join(root, `src/lib/flags/definitions/${key}.ts`);
     if (!current.includes(key) || !fs.existsSync(definition)) continue;
@@ -99,7 +100,7 @@ test("folds every layout flag still declared in the real layoutFlags module", as
   }
   if (!retired.length) return t.skip("every layout flag is retired");
   retired.forEach((key) => assert.ok(!current.includes(key), key));
-  present(current, ["enabled(layoutFlagKeys.restore)", "enabled(themeFlagKeys.system)"]);
+  present(current, ["remaining: REMAINING_LAYOUT_FLAG,", "graphite2Enabled: true,", "restore: true, loaded: true", "system: true,", "porcelain: true,", "graphite: true,", "amoled: true,", "dia: true,"]);
   missing(current, ["roundedEnabled: enabled", "chipEventsFlag: enabled"]);
 });
 

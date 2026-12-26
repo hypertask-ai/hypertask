@@ -8,7 +8,7 @@ const { definitions } = require("./helpers/flag-files.cjs");
 const FLAG = "htpr-9943-defer-inbox-split-and-dedup";
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const flagKeys = { HTPR_9921_DEDUPE_API_STORMS_FLAG: "htpr-9921-dedupe-api-storms", HTPR_9937_BATCH_REALTIME_ZERO_DUPS_FLAG: "htpr-9937-batch-realtime-zero-dups", HTPR_9943_DEFER_INBOX_SPLIT_AND_DEDUP_FLAG: FLAG };
+const flagKeys = { HTPR_9937_BATCH_REALTIME_ZERO_DUPS_FLAG: "htpr-9937-batch-realtime-zero-dups", HTPR_9943_DEFER_INBOX_SPLIT_AND_DEDUP_FLAG: FLAG };
 const collectEffects = (slice, bindings) => {
   const effects = [];
   new Function("useEffect", ...Object.keys(bindings), slice)((fn) => effects.push(fn), ...Object.values(bindings));
@@ -66,7 +66,7 @@ test("passive MCP token creation is skipped when the defer flag is on", async ()
         "@tanstack/react-query": { useQuery: () => ({ data: undefined }), useQueryClient: () => ({ fetchQuery: async () => ({ token: null, expiresAt: null }), setQueryData() {} }) },
         "next/navigation": { usePathname: () => "/project/15" }, "react-hot-toast": { default: {} }, "@/lib/errors/userError": { notifyError() {} },
         "@/lib/mcp/bearerAuth": { MCP_TOKEN_MASK: "***", readMcpTokenCookieValue: () => null },
-        "@/hooks/useFlag": { useFlag: (key) => key === FLAG ? flagOn : key === "htpr-9921-dedupe-api-storms" },
+        "@/hooks/useFlag": { useFlag: (key) => key === FLAG ? flagOn : true },
         "@/lib/flags/keys": flagKeys,
       }).useMcpToken();
       effects.forEach((effect) => effect());

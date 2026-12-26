@@ -1,20 +1,23 @@
+import type { Project, Task, User } from "@prisma/client";
+import { projectIdSchema, taskIdSchema, teamIdSchema, userIdSchema, type ProjectId, type TaskId, type TeamId, type UserId } from "@/lib/ids";
+
 export const ACTIVATION_METRIC_VERSION = "board_3_tasks_7d_v1";
 
 export type ActivationFacts = {
-  userId: number;
+  userId: User["id"];
   signupAt: Date;
-  boards: { id: number; ownerId: number; seeded: boolean; createdAt: Date; teamId: string | null }[];
-  tasks: { id: number; projectId: number; createdAt: Date }[];
+  boards: Pick<Project, "id" | "ownerId" | "seeded" | "createdAt" | "teamId">[];
+  tasks: Pick<Task, "id" | "projectId" | "createdAt">[];
 };
 
 export type ActivationMetric = {
   version: typeof ACTIVATION_METRIC_VERSION;
-  userId: number;
-  boardId: number;
-  teamId: string | null;
+  userId: UserId;
+  boardId: ProjectId;
+  teamId: TeamId | null;
   signupAt: Date;
   activatedAt: Date;
-  taskIds: [number, number, number];
+  taskIds: [TaskId, TaskId, TaskId];
 };
 
 export function computeBoard3Tasks7dV1(facts: ActivationFacts): ActivationMetric | null {
@@ -38,12 +41,12 @@ export function computeBoard3Tasks7dV1(facts: ActivationFacts): ActivationMetric
       const board = boards.get(task.projectId)!;
       return {
         version: ACTIVATION_METRIC_VERSION,
-        userId: facts.userId,
-        boardId: board.id,
-        teamId: board.teamId,
+        userId: userIdSchema.parse(facts.userId),
+        boardId: projectIdSchema.parse(board.id),
+        teamId: board.teamId === null ? null : teamIdSchema.parse(board.teamId),
         signupAt: facts.signupAt,
         activatedAt: task.createdAt,
-        taskIds: [ids[0], ids[1], ids[2]],
+        taskIds: [taskIdSchema.parse(ids[0]), taskIdSchema.parse(ids[1]), taskIdSchema.parse(ids[2])],
       };
     }
   }

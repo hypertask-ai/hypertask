@@ -259,7 +259,9 @@ export async function readBodyWithCap(
     completed = true;
   } finally {
     if (!completed) {
-      await reader.cancel().catch(() => undefined);
+      await reader.cancel().catch((cancelError: unknown) => {
+        console.warn('%s', '[MCP] attachment download cancel failed', cancelError);
+      });
     }
     reader.releaseLock();
   }

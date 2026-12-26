@@ -30,5 +30,6 @@ export const changePushNotificationStatus = async (firebaseId:string, newStatus:
 
         console.log("🚀 ~ file: pushNotifications.ts:41 ~ changePushNotificationStatus ~ response:", response)
     } catch (error) {
+        console.warn("[changePushNotificationStatus] Status update failed:", error instanceof Error ? error.message : String(error));
     }
 }

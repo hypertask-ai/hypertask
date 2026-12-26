@@ -21,6 +21,7 @@
       { "id": "anthropic/claude-fable-5.1", "type": "language", "pricing": { "input": "0.000003" } },
       { "id": "openai/gpt-6.3-astra", "type": "language", "pricing": { "input": "0.000002" } },
       { "id": "google/gemini-4-argon", "type": "language", "pricing": { "input": "0.000002", "output": "0.00001" } },
+      { "id": "google/gemini-4-neon", "type": "language", "pricing": { "input": "0.000002", "output": "0.000012" } },
       { "id": "google/gemini-3.1-pro-preview", "type": "language", "pricing": { "input": "0.000002", "output": "0.000012" } },
       { "id": "spacexai/grok-4.7", "type": "language", "pricing": { "input": "0.000002", "output": "0.000006" } },
       { "id": "moonshotai/kimi-k3.1-pro", "type": "language", "pricing": { "input": "0.000003" } },

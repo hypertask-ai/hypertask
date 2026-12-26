@@ -7,7 +7,6 @@ import { QA_ACCOUNT_STATE, localFlagModes, readPlainQaFlags } from "./premerge-l
 
 const visual = process.argv.includes("--visual");
 const VISUAL_NOW = "2026-10-01T12:00:00Z";
-const visualFlags = ["htpr-6752-instant-ticket-open", "htpr-6899-stable-layout"];
 
 const stateFile = process.env.BROWSER_SMOKE_STATE_FILE;
 if (!stateFile) throw new Error("BROWSER_SMOKE_STATE_FILE is required");
@@ -31,7 +30,6 @@ const liveLikeControl = process.argv.includes("--live-like-control");
 const inboxCycle = process.argv.includes("--inbox-cycle");
 if (visual && (localPremerge || contractEnabled)) throw new Error("Visual fixtures require a fresh disposable CI database");
 if ([visual, instantOpenControl, allFlagsOn, liveLikeControl, inboxCycle].filter(Boolean).length > 1) throw new Error("Choose one browser smoke flag control");
-if (visual) for (const key of visualFlags) modes[key] = "EVERYONE";
 if (instantOpenControl) modes["htpr-6752-instant-ticket-open"] = "EVERYONE";
 for (const [key, mode] of Object.entries(modes)) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key) || !["OFF", "OWNER_ONLY", "OWNER_AND_QA", "EVERYONE"].includes(mode)) {

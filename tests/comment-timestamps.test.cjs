@@ -20,6 +20,7 @@ function load(relativePath, modules = {}) {
     has: () => true,
     get: (_target, name) => {
       if (name === '@/lib/api/refusal') return require('./task-route-loader.cjs').load('src/lib/api/refusal.ts', {})
+      if (name === '@/lib/ids') return require('./task-route-loader.cjs').load('src/lib/ids.ts', {})
       if (name === './agentChatterRouting') return load('src/lib/mcp/operations/comments/agentChatterRouting.ts')
       if (name === './agentLog') return load('src/lib/mcp/operations/comments/agentLog.ts')
       if (name === '@/lib/mcp/skills/context') return require('./helpers/mcp-skill-context.cjs')

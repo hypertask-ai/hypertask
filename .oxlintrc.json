@@ -87,6 +87,7 @@
     },
     {
       "files": [
+        "src/app/**/*.{ts,tsx}",
         "src/lib/**/*.{ts,tsx}",
         "src/utils/**/*.{ts,tsx}",
         "src/hooks/**/*.{ts,tsx}",

@@ -88,6 +88,11 @@ function card(provided) {
     toggleDueDate: noop, toggleDelete: noop, markTaskAsDone: noop, archiveNotificationCallback: noop, handleStarTask: noop,
     eHandler: noop, onParentTaskClick: noop, onSubtaskClick: noop });
 }
+const CardPreview = load(path.join(root, 'src/components/PageComponents/Kanban/KanbanTaskComponents/TaskCardPreview.tsx')).default;
+function cardPreview(provided) {
+  return React.createElement(CardPreview, { task, project, provided, currentSetting: 'None',
+    snapshot: { isDragging: false, isDropAnimating: false }, onReveal: noop, onOpen: noop });
+}
 function board() {
   return React.createElement(DragDropContext, { onDragEnd: noop }, React.createElement(Droppable, { droppableId: '0' }, provided =>
     React.createElement('section', { ...provided.droppableProps, ref: provided.innerRef },
@@ -300,6 +305,17 @@ test('integration retains the old import/readiness path, offscreen policy and gl
   assert.doesNotMatch(source('src/app/inbox/page.tsx'), /FirstScreenSurfaceProvider|initialFlags=|initialValues=/, 'inbox shares the existing root, never a state island');
   assert.match(source('src/utils/Providers.tsx'), /initialFlags=\{snapshot\?\.flags \?\? shell\?\.flags \?\? flagSeed \?\? undefined\}/);
   assert.match(source('src/app/[...boardURL]/page.tsx'), /if \(firstScreen\)/);
+});
+
+test('the first painted board card is the finished card, on desktop and phone', () => {
+  const provided = { innerRef: noop, draggableProps: { style: {} }, dragHandleProps: {} };
+  for (const phone of [false, true]) {
+    const finished = renderToString(wrap(card(provided), snapshot, phone));
+    const firstPaint = renderToString(wrap(cardPreview(provided), snapshot, phone));
+    assert.match(firstPaint, / data-progressive-task-id="6934"/);
+    assert.equal(firstPaint.replace(' data-progressive-task-id="6934"', ''), finished);
+    assert.match(firstPaint, /Same real card/);
+  }
 });
 
 }

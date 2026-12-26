@@ -8,6 +8,7 @@ const { loadSource } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const settingsDir = "src/components/Modals/Settings";
 const commandsFile = "src/components/Modals/commands/HTC/AllCommands.ts";
+const aiCommandsFile = "src/components/Modals/commands/HTC/aiSettingsCommands.ts";
 const sources = new Map();
 
 function source(file) {
@@ -191,7 +192,7 @@ for (const item of sectionComponents.properties) {
 }
 
 const commands = [];
-walk(source(commandsFile), (node) => {
+for (const file of [commandsFile, aiCommandsFile]) walk(source(file), (node) => {
   if (!ts.isObjectLiteralExpression(node)) return;
   if (property(node, "commandMode")?.getText() !== "CommandMode.Setting") return;
   const payload = property(node, "payload");

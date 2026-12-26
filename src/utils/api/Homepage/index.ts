@@ -25,7 +25,8 @@ export const getAllTeamsForLSidebar = async(body:any| null) => {
                 body.userId,
             );
             if (Array.isArray(bootstrapped)) return requireSidebarTeams(bootstrapped);
-        } catch {
+        } catch (error) {
+            console.warn("[getAllTeamsForLSidebar] Bootstrapped teams unavailable:", error instanceof Error ? error.message : String(error));
         }
         const response = await httpClient.post(SIDEBAR_TEAMS_PATH, body)
         return requireSidebarTeams(response.data);
@@ -146,7 +147,8 @@ export const prefetchBoard = async (queryClient:any, projectId:number, userId:nu
             queryFn: () => fetchBoardTasks(projectId, userId),
             staleTime: 1000 * 60 * 5,
         })
-    } catch {
+    } catch (error) {
+        console.warn("[prefetchBoard] Board prefetch failed:", error instanceof Error ? error.message : String(error));
     }
 }
 

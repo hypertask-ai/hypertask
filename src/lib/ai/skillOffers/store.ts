@@ -86,6 +86,8 @@ export async function decideSkillOffer(args: {
     await redis.hincrby(logKey(record.projectId), `${record.kind}:${status}`, 1);
     return updated;
   } finally {
-    await redis.eval(RELEASE_LOCK_SCRIPT, 1, lockKey, token).catch(() => undefined);
+    await redis.eval(RELEASE_LOCK_SCRIPT, 1, lockKey, token).catch((releaseError: unknown) => {
+      console.warn("%s", "[ai/skill-offers] lock release failed", releaseError);
+    });
   }
 }

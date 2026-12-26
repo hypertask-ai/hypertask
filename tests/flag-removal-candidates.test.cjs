@@ -11,12 +11,12 @@ const script = path.join(root, "scripts/flags/flag-removal-candidates.mjs");
 test("an Everyone streak restarts when the snapshot leaves Everyone", async () => {
   const { streakStarts } = await import("../scripts/flags/flag-removal-candidates.mjs");
   const since = streakStarts([
-    { date: "2026-10-01T00:00:00.000Z", modes: { "htpr-9921-dedupe-api-storms": "EVERYONE", "htpr-3533-google-calendar": "EVERYONE" } },
-    { date: "2026-10-10T00:00:00.000Z", modes: { "htpr-9921-dedupe-api-storms": "OFF", "htpr-3533-google-calendar": "EVERYONE" } },
-    { date: "2026-10-12T00:00:00.000Z", modes: { "htpr-9921-dedupe-api-storms": "EVERYONE" } },
+    { date: "2026-10-01T00:00:00.000Z", modes: { "htpr-9000-square-corners": "EVERYONE", "htpr-3533-google-calendar": "EVERYONE" } },
+    { date: "2026-10-10T00:00:00.000Z", modes: { "htpr-9000-square-corners": "OFF", "htpr-3533-google-calendar": "EVERYONE" } },
+    { date: "2026-10-12T00:00:00.000Z", modes: { "htpr-9000-square-corners": "EVERYONE" } },
   ]);
   assert.deepEqual(since, {
-    "htpr-9921-dedupe-api-storms": "2026-10-12T00:00:00.000Z",
+    "htpr-9000-square-corners": "2026-10-12T00:00:00.000Z",
     "htpr-3533-google-calendar": "2026-10-01T00:00:00.000Z",
   });
 });
@@ -33,7 +33,7 @@ test("dry run lists flags past their window and a rerun files nothing new", () =
       "htpr-3533-google-calendar": "EVERYONE",
       "htpr-7939-grok-gemini4-models": "EVERYONE",
       "htpr-9861-internal-comp-anthropic-first": "EVERYONE",
-      "htpr-9921-dedupe-api-storms": "EVERYONE",
+      "htpr-9000-square-corners": "EVERYONE",
       "htpr-7766-chat-shortcuts": "EVERYONE",
       "yper4-651-self-follow-quiet": "EVERYONE",
     },
@@ -41,7 +41,7 @@ test("dry run lists flags past their window and a rerun files nothing new", () =
   fs.writeFileSync(sinceFile, JSON.stringify({
     "htpr-3533-google-calendar": "2026-10-16T00:00:00.000Z",
     "htpr-9861-internal-comp-anthropic-first": "2026-10-09T00:00:00.000Z",
-    "htpr-9921-dedupe-api-storms": "2026-10-16T00:00:00.000Z",
+    "htpr-9000-square-corners": "2026-10-16T00:00:00.000Z",
     "htpr-7766-chat-shortcuts": "2026-10-16T00:00:00.000Z",
     "yper4-651-self-follow-quiet": "2026-10-16T00:00:00.000Z",
   }));
@@ -60,7 +60,7 @@ test("dry run lists flags past their window and a rerun files nothing new", () =
   assert.deepEqual(report.missingSince, ["htpr-7939-grok-gemini4-models"]);
   assert.deepEqual(report.wouldFile.map((item) => [item.key, item.windowDays]), [
     ["htpr-9861-internal-comp-anthropic-first", 14],
-    ["htpr-9921-dedupe-api-storms", 7],
+    ["htpr-9000-square-corners", 7],
     ["yper4-651-self-follow-quiet", 7],
   ]);
   fs.writeFileSync(firstFile, first.stdout);

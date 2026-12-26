@@ -1,6 +1,3 @@
-/* eslint-disable react/jsx-key */
-
-
 "use client"
 
 import { useRouter } from 'next/navigation';
@@ -271,6 +268,7 @@ const ArchivedTasksContainer = ({
                 {
                     tasksFromQuery?.map((task: ITask, i: number) => (
                        <TaskRowComponent
+                            key={task.id}
                             index={i}
                             taskRef={taskRef}
                             openTask={openTask}
