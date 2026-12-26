@@ -63,6 +63,7 @@ const useFcmToken = () => {
       } catch (error) {
         console.error('An error occurred while retrieving token:', error);
       }
+      return undefined;
     };
 
     const resetData = ( permissionStatus:NotificationPermission )=>{

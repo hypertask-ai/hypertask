@@ -13,14 +13,18 @@ const PROBED_PROTOCOLS = ["2025-03-26", "2025-06-18", "2026-07-28"];
 const DISCOVER_PROTOCOL = "2026-07-28";
 const TOOL_LIST_ROUTES = { default: "/mcp", meta: "/mcp?tools=meta", code: "/mcp?mode=code" };
 const META_TOOLS = ["hypertask_search_tools", "hypertask_describe_tool"];
+const DEFAULT_LIST_BYTES = 115_000;
 const LEAN_LIST_BYTES = 4096;
 const SEARCH_BYTES = 8192;
 const HIT_RATE = 0.95;
 const CALL_CAP = 25;
+const CPU_STOP_MS = 2000;
 const RATE_SAMPLES = 3;
 const UNTIMED_TOKEN = /^(htk_|htmk_|httk_)/;
 const RATE_HEADERS = /^((x-)?ratelimit.*|retry-after)$/i;
-const LIMIT_HEADERS = ["ratelimit-limit", "x-ratelimit-limit"];
+const RATE_FIELDS = ["limit", "remaining", "reset"];
+const RATE_WINDOW_SECONDS = 60;
+const CLOCK_SKEW_SECONDS = 5;
 const CODE_SEARCH = "hypertask_code_search";
 const CODE_EXECUTE = "hypertask_code_execute";
 const KEPT_HEADERS = ["content-type", "server-timing", "www-authenticate", "mcp-protocol-version"];
@@ -45,6 +49,7 @@ async function call(base, method, route, { auth = true, body, headers: extraHead
   if (auth && token) headers.authorization = `Bearer ${token}`;
   if (body) headers["content-type"] = "application/json";
   if (extraHeaders) Object.assign(headers, extraHeaders);
+  const sentAt = Date.now() / 1000;
   const started = performance.now();
   const response = await fetch(new URL(route, base), {
     method, headers, body: body && JSON.stringify(body), redirect: "manual", signal: AbortSignal.timeout(30000),
@@ -53,7 +58,7 @@ async function call(base, method, route, { auth = true, body, headers: extraHead
   let json = null;
   try { json = JSON.parse(text.startsWith("event:") ? text.split("\ndata: ")[1] : text); } catch {}
   const kept = Object.fromEntries([...response.headers].filter(([name]) => KEPT_HEADERS.includes(name) || RATE_HEADERS.test(name)));
-  return { status: response.status, ms: Math.round(performance.now() - started), bytes: Buffer.byteLength(text), headers: kept, json };
+  return { status: response.status, sentAt, receivedAt: Date.now() / 1000, ms: Math.round(performance.now() - started), bytes: Buffer.byteLength(text), headers: kept, json };
 }
 
 let rpcId = 0;
@@ -80,6 +85,31 @@ function serverTiming(r) {
   return Object.fromEntries(entries.filter(([, duration]) => duration).map(([phase, duration]) => [phase, Number(duration)]));
 }
 
+function rateWindow(r) {
+  return Object.fromEntries(RATE_FIELDS.map((field) => {
+    const value = r.headers[`x-ratelimit-${field}`] ?? "";
+    return [field, /^\d+$/.test(value) ? Number(value) : null];
+  }));
+}
+
+function rateProblems(r) {
+  const window = rateWindow(r);
+  const missing = RATE_FIELDS.filter((field) => window[field] === null).map((field) => `${field} is not an integer`);
+  if (missing.length) return missing;
+  const { limit, remaining, reset } = window;
+  return [
+    limit < 1 && "limit is below 1",
+    remaining > limit && "remaining is above limit",
+    reset <= r.sentAt - CLOCK_SKEW_SECONDS && "reset is in the past",
+    reset > r.receivedAt + RATE_WINDOW_SECONDS + CLOCK_SKEW_SECONDS && "reset is beyond the window",
+  ].filter(Boolean);
+}
+
+function remainingIncreases(samples) {
+  const windows = samples.map(rateWindow);
+  return windows.slice(1).filter((window, i) => window.reset !== null && window.reset === windows[i].reset && window.remaining > windows[i].remaining).length;
+}
+
 async function negotiateProtocol(base, t, requested) {
   const headers = { "mcp-protocol-version": requested };
   const init = await rpc(base, "initialize", { ...INIT, protocolVersion: requested }, true, { headers });
@@ -102,8 +132,9 @@ async function measureToolLists(base, t) {
   for (const [mode, route] of Object.entries(TOOL_LIST_ROUTES)) {
     const list = await rpc(base, "tools/list", {}, true, { route });
     const names = toolNames(list);
-    t(`tools/list size ${mode}`, rpcOk(list) && names.length > 0, list, {
-      route, count: names.length, estimatedTokens: Math.ceil(list.bytes / 4),
+    const limitBytes = mode === "default" ? DEFAULT_LIST_BYTES : null;
+    t(`tools/list size ${mode}`, rpcOk(list) && names.length > 0 && (limitBytes === null || list.bytes <= limitBytes), list, {
+      route, count: names.length, estimatedTokens: Math.ceil(list.bytes / 4), limitBytes,
       ...(mode === "meta" ? { honored: names.length > 0 && names.every((name) => META_TOOLS.includes(name)) } : {}),
     });
   }
@@ -166,6 +197,10 @@ async function sandboxProbes(base, t) {
   const marker = "verify-api-expected-failure";
   const thrown = (await execute(base, `throw new Error('${marker}')`)).json?.result;
   t("code execute reports errors", thrown?.isError === true && Boolean(thrown.content?.some((item) => item.text?.includes(marker))), null);
+  const loop = await execute(base, "while(true){}");
+  const stopped = loop.json?.result;
+  const cpuError = stopped?.content?.find((item) => /\bCPU\b/.test(item.text ?? ""))?.text ?? null;
+  t("code execute stops a CPU loop", loop.status === 200 && stopped?.isError === true && cpuError !== null && loop.ms < CPU_STOP_MS, loop, { cpuError, limitMs: CPU_STOP_MS });
 }
 
 async function checkPagination(base, t) {
@@ -279,10 +314,11 @@ const drives = {
     for (const route of ["/api/mcp/projects", "/api/mcp/tasks?limit=5", "/api/mcp/tasks/mine?limit=5"]) {
       const samples = [];
       for (let i = 0; i < RATE_SAMPLES; i++) samples.push(await call(base, "GET", route));
-      const missingLimit = samples.filter((r) => !LIMIT_HEADERS.some((name) => r.headers[name])).length;
-      t(`rate limit headers ${route}`, missingLimit === 0 && samples.every((r) => r.status === 200), null, {
+      const problems = samples.map(rateProblems);
+      t(`rate limit headers ${route}`, problems.every((found) => found.length === 0) && samples.every((r) => r.status === 200), null, {
         statuses: samples.map((r) => r.status),
-        missingLimit,
+        problems,
+        remainingIncreases: remainingIncreases(samples),
         clientMs: samples.map((r) => r.ms),
         rateLimitHeaders: samples.map((r) => Object.fromEntries(Object.entries(r.headers).filter(([name]) => RATE_HEADERS.test(name)))),
         serverTiming: samples.map(serverTiming),
@@ -307,6 +343,11 @@ const drives = {
       const first = await create("first create");
       const second = await create("repeated create");
       t("repeat returns the same task", created.size === 1 && first.json?.task?.id === second.json?.task?.id && second.json?.idempotent_replayed === true, null, { taskIds: [...created], replayed: second.json?.idempotent_replayed === true });
+      const changed = await call(base, "POST", "/api/mcp/tasks/create", { ...request, body: { ...request.body, description: "A different body for the same key." } });
+      const strayId = changed.json?.task?.id;
+      if (Number.isSafeInteger(strayId)) created.add(strayId);
+      const isProblem = (changed.headers["content-type"] ?? "").startsWith("application/problem+json");
+      t("changed body refused", changed.status === 422 && changed.json?.code === "idempotency_key_mismatch" && isProblem && strayId === undefined, changed, { code: changed.json?.code ?? null, taskId: strayId ?? null });
     } finally {
       const { list, ids } = await taskIdsTitled(base, projectId, title).catch(() => ({ list: null, ids: null }));
       t("board holds one task", ids?.length === 1 && created.has(ids[0]), list, { taskIds: ids });

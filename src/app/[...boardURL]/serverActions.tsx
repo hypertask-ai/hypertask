@@ -47,5 +47,6 @@ export const getAllSubTasks = async (taskId: number) => {
     return allTasks;
   } catch (error) {
     console.log("🚀 ~ getAllSubTasks ~ error:", error)
+    return undefined;
   }
 };

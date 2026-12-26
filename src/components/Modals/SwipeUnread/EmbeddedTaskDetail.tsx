@@ -52,6 +52,7 @@ function RefreshCachedTask({ task, dataUpdatedAt, error, refetch, currentTaskRef
       return () => window.clearTimeout(retry);
     }
     window.location.replace(window.location.href);
+    return undefined;
   }, [error, editing, refetch]);
   useEffect(() => {
     if (previousTask.current === task && previousUpdatedAt.current === dataUpdatedAt) return;

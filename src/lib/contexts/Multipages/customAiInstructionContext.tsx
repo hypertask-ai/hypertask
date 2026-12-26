@@ -19,6 +19,7 @@ export const CustomAiProvider: FC<TCustomAIProviderProps> = ({ children, initial
   const onModalClose = () => {
     if (uploadInProgress) return toast("Please wait while the uploads have finished!");
     closeHandler();
+    return undefined;
   };
 
   const [draft, setDraft] = useState({ saved: initialInstruction, value: initialInstruction });

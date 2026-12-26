@@ -6,7 +6,7 @@ import ConfirmDialog from "@/components/Modals/Common Modals/ConfirmDialog";
 import {
   taskDescriptionRestoreRoute,
 } from "@/lib/constants/APIRouteConstants";
-import axios from "axios";
+import { postJson } from "@/lib/httpClient";
 import { History, RotateCcw, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
@@ -59,7 +59,7 @@ const TaskDescriptionHistoryModal = ({ taskId, onClose, onRestored }: Props) => 
         setData(response);
         setSelectedId(response.versions[0]?.id ?? null);
       } catch (error: unknown) {
-        if (!axios.isCancel(error)) notifyError(error, { action: "load-description-versions", fallback: "Unable to load description versions" });
+        if ((error as Error).name !== "AbortError") notifyError(error, { action: "load-description-versions", fallback: "Unable to load description versions" });
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -76,7 +76,7 @@ const TaskDescriptionHistoryModal = ({ taskId, onClose, onRestored }: Props) => 
     if (!selected || restoring) return;
     setRestoring(true);
     try {
-      await axios.post(
+      await postJson(
         taskDescriptionRestoreRoute(String(taskId)),
         { version_id: selected.id },
       );
