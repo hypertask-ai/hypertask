@@ -465,7 +465,7 @@ Technical: Requires team_id from get_user_context.teams (UUID string or number).
   MOVE_TASK_BETWEEN_BOARDS: {
     name: buildToolName('move_task_between_boards'),
     description:
-      'Moves a task from one board/project to another. Use this ONLY when the user explicitly wants to move a task between different boards (projects). For moving a task between columns within the SAME board, use update_task with sectionId instead. Requires task identification (task_id, ticket_number, or project_id+unique_index) and target_project_id (the destination board). Optionally specify target_section_id to place the task in a specific column on the new board—use hypertask_section with action=list and the target project to find section IDs. The moved task includes a "link" field with the task URL.',
+      'Moves a task to another column on the SAME board, or to another board (project). For a column on the same board, pass the task\'s current board as target_project_id together with target_section_id. Requires task identification (task_id, ticket_number, or project_id+unique_index) and target_project_id (the destination board). Optionally specify target_section_id to place the task in a specific column on the target board—use hypertask_section with action=list and the target project to find section IDs. The moved task includes a "link" field with the task URL.',
   },
 
   ASSIGN_USER: {

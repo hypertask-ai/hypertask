@@ -4,6 +4,7 @@ import { buildFieldError } from '@/lib/mcp/fieldError';
 import { normalizeBlockHtml } from '@/lib/mcp/normalizeBlockHtml';
 import { formatRichTextInput } from '@/utils/helperFunctions/markdownToHtml';
 import { taskTitleFromBrief } from '@/lib/ai/taskWriterDuplicateGuard';
+import { priorityIndexFromName, tasksCreateOperation } from '@/lib/mcp/registry/tasks-create';
 import { CreateTaskBody } from './types';
 
 export const PRIORITY_ALLOWED_VALUES = PriorityConstants.map(
@@ -21,18 +22,6 @@ function isDbId(value: unknown): value is number {
 
 const PRIORITY_VALIDATION_MESSAGE = 'priority must be a number between 0 and 4 or one of: no priority, none, urgent, high, medium, low';
 
-function normalizePriorityLabel(value: string): string {
-    return value.trim().toLowerCase().replace(/\s+/g, ' ');
-}
-
-const PRIORITY_LABEL_TO_INDEX = new Map<string, number>(
-    PriorityConstants.map((priority) => [
-        normalizePriorityLabel(priority.Priority_Value),
-        priority.priority_index
-    ])
-);
-PRIORITY_LABEL_TO_INDEX.set('none', 0);
-
 export function parsePriorityIndex(value: unknown): { ok: true; value: number } | { ok: false; message: string } {
     if (typeof value === 'number') {
         if (Number.isInteger(value) && value >= 0 && value <= 4) {
@@ -43,7 +32,7 @@ export function parsePriorityIndex(value: unknown): { ok: true; value: number } 
     }
 
     if (typeof value === 'string') {
-        const priorityIndex = PRIORITY_LABEL_TO_INDEX.get(normalizePriorityLabel(value));
+        const priorityIndex = priorityIndexFromName(value);
         if (priorityIndex !== undefined) {
             return { ok: true, value: priorityIndex };
         }
@@ -170,45 +159,6 @@ export function validateCreateTaskBody(
         };
     }
 
-
-    let assignee_ids: number[] = [];
-    if (body.assignee !== undefined && body.assignee !== null) {
-        if (!Array.isArray(body.assignee)) {
-            return {
-                valid: false,
-                response: NextResponse.json(
-                    {
-                        ...buildFieldError('invalid_field', 'assignee', 'Validation error'),
-                        message: 'assignee must be an array of positive user IDs (e.g. [1, 2, 3])',
-                        details: { field: 'assignee', code: 'invalid_type' },
-                        ...(dryRun && { valid: false }),
-                        ...(correlationId && { correlationId })
-                    },
-                    { status: 400 }
-                )
-            };
-        }
-        const isValid = body.assignee.every(isDbId);
-        if (!isValid) {
-            return {
-                valid: false,
-                response: NextResponse.json(
-                    {
-                        ...buildFieldError('invalid_field', 'assignee', 'Validation error'),
-                        message: 'assignee must contain only positive integers',
-                        details: { field: 'assignee', code: 'invalid_element' },
-                        ...(dryRun && { valid: false }),
-                        ...(correlationId && { correlationId })
-                    },
-                    { status: 400 }
-                )
-            };
-        }
-        assignee_ids = body.assignee as number[];
-    }
-
-
-    let priority = 0;
     if (body.priority !== undefined) {
         const parsedPriority = parsePriorityIndex(body.priority);
         if (!parsedPriority.ok) {
@@ -231,8 +181,6 @@ export function validateCreateTaskBody(
                 )
             };
         }
-
-        priority = parsedPriority.value;
     }
 
     if (body.estimate !== undefined) {
@@ -426,6 +374,9 @@ export function validateCreateTaskBody(
         }
     }
 
+    const parsed = tasksCreateOperation.restRequest.safeParse(body);
+    if (!parsed.success) return requestSchemaError(parsed.error.issues[0], correlationId, dryRun);
+
     return {
         valid: true,
         data: {
@@ -438,20 +389,41 @@ export function validateCreateTaskBody(
                 )
             ),
             section_id: body.section_id,
-            priority,
+            priority: parsed.data.priority ?? 0,
             estimate: body.estimate !== undefined ? body.estimate : 0,
             due_date: body.due_date?.trim() || undefined,
             images: body.images || [],
             inline_images: body.inline_images,
             labels: body.labels || [],
             parent_task_id: body.parent_task_id || undefined,
-            assignee_ids,
+            assignee_ids: parsed.data.assignee_ids,
             ...(compose ? {
                 compose,
                 ...(composePrompt ? { prompt: composePrompt } : {}),
                 ...(typeof body.custom_instructions === 'string' && body.custom_instructions.trim() ? { custom_instructions: body.custom_instructions.trim() } : {})
             } : {})
         }
+    };
+}
+
+function requestSchemaError(
+    issue: { path: PropertyKey[]; message: string },
+    correlationId: string | null,
+    dryRun: boolean
+) {
+    const field = String(issue.path[0] ?? 'body');
+    return {
+        valid: false as const,
+        response: NextResponse.json(
+            {
+                ...buildFieldError('invalid_field', field, 'Validation error'),
+                message: issue.message,
+                details: { field, code: issue.path.length > 1 ? 'invalid_element' : 'invalid_type' },
+                ...(dryRun && { valid: false }),
+                ...(correlationId && { correlationId })
+            },
+            { status: 400 }
+        )
     };
 }
 

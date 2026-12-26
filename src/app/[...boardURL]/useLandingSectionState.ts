@@ -14,8 +14,6 @@ import { buildBuiltinViewContext, builtinViewIdFromViewParam, getActiveBoardView
 import { useBoardRunningTimers } from "@/hooks/Task Detail/useTimeTracking";
 import { useBoardStartup } from "@/lib/contexts/boardStartupContext";
 import { setLastBoardTeam } from "@/lib/lastBoardTeam";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG } from "@/lib/flags/keys";
 import type { SectionCompProps } from "./LandingPageSection";
 
 type Context = Pick<SectionCompProps, "_allProjects" | "_boardLayout" | "_projectIndex" | "_currentUser" | "_readinessProjectId" | "_readinessRouteEntryId" | "_authenticated" | "_localDatabasePilotEnabled" | "_readinessSource">;
@@ -27,7 +25,6 @@ export function useLandingSectionState(context: Context) {
   } = context;
 
 
-const showEmptyViewColumns = useFlag(HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG);
 const router = useRouter();
 const queryClient = useQueryClient();
 const {
@@ -65,11 +62,9 @@ const { timers: runningTimers, timerDataReady } = useBoardRunningTimers(
   _currentProject?.id ?? null,
   { enabled: secondaryStartupEnabled },
 );
-const emptyViewColumnProjection = useFlag(HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG);
 const boardSections: ISection[] = useMemo(() => {
-  if (!emptyViewColumnProjection) return sections;
   return _allProjects?.[_projectIndex]?.sections ?? sections;
-}, [emptyViewColumnProjection, sections, _allProjects, _projectIndex]);
+}, [sections, _allProjects, _projectIndex]);
 const filterRuntimeContext = useMemo(() => ({
   legacyAgentAssigneeMatch: false,
   agentCreatorFilterEnabled: true,
@@ -123,11 +118,7 @@ const subtaskSectionsForActiveView = useMemo(() => {
   boardSections,
 ]);
 let filteredSectionsForActiveView = subtaskSectionsForActiveView;
-if (showEmptyViewColumns) {
-  if (_currentProject) filteredSectionsForActiveView = getFilteredEmptySections(subtaskSectionsForActiveView, _currentProject, true, boardSections);
-} else if (_currentProject) {
-  filteredSectionsForActiveView = getFilteredEmptySections(subtaskSectionsForActiveView, _currentProject);
-}
+if (_currentProject) filteredSectionsForActiveView = getFilteredEmptySections(subtaskSectionsForActiveView, _currentProject, true, boardSections);
 
 const [favorites, setFavorites] = useState<IFavorites[]>([]);
 const [hasHorizontalScrollbar, setHasHorizontalScrollbar] = useRecoilState(isXScrollOnKanbanAtom);

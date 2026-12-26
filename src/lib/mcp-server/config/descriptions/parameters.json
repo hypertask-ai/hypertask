@@ -80,7 +80,7 @@
   "source_unique_index": "Source ticket number within source_project_id; both fields must be supplied together.",
   "status": "Storage state for tasks or projects (Normal, Archive, Deleted), or decision state where supported; not a workflow column.",
   "summary": "Request the shorter ticket-context representation when true.",
-  "target_project_id": "Destination board id for a move, or target board id for relation identification.",
+  "target_project_id": "Destination board id for a move (the ticket's current board to change column), or target board id for relation identification.",
   "target_task_id": "Numeric target ticket id for a link or unlink action.",
   "target_ticket_number": "Stable target ticket key, for example HTPR-1235.",
   "target_unique_index": "Target ticket number within target_project_id; supply both fields together.",
