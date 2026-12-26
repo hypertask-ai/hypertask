@@ -374,7 +374,7 @@ export const aiModelOptions: TAiModelOption[] = [
     id: "deepseek-v4.1-flash-fast",
     source: "gateway",
     title: "DeepSeek V4.1 Flash Fast",
-    model: "deepseek/deepseek-v4.1-flash-1017-fast",
+    model: "deepseek/deepseek-v4.1-flash-1214-fast",
     desc: "Fast cheap general model",
     reasoning: "instant",
     modelKey: "deepseek-v4.1-flash-fast",
