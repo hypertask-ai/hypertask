@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 
 import { RefusalError } from "@/lib/api/refusal";
+import type { UserId } from "@/lib/ids";
 import {
   createMcpToken,
   revokeOwnedTokenByJti,
@@ -22,7 +23,7 @@ export class InvalidAccountMcpTokenError extends RefusalError {
 
 export function ownedAccountTokenRevocationTarget(
   token: string,
-  userId: number,
+  userId: UserId | number,
 ) {
   const decoded = verifyMcpJwtToken(token);
   const jti = decoded?.jti ?? decoded?.jwtid;
@@ -56,7 +57,7 @@ export function mintAccountMcpToken(
 }
 
 export async function revokeAccountMcpToken(
-  userId: number,
+  userId: UserId | number,
   input: { token?: string; revoke_all?: true },
 ) {
   if (input.revoke_all) {

@@ -22,6 +22,7 @@ import {
 import { refreshBoardForAgentRun } from "@/lib/agentStatus/boardRefresh";
 import { broadcastChatSession } from "@/lib/agents/chatBroadcast";
 import { validateMcpAuth } from "@/lib/mcp/auth";
+import type { AgentId, ProjectId, TaskId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import {
   AGENT_RUN_STALE_AFTER_MS,
@@ -61,8 +62,8 @@ export {
 export { recordAgentLogThought } from "./logEntry";
 
 export type AgentRunPrincipal = {
-  userId: number;
-  agentId: string | null;
+  userId: UserId | number;
+  agentId: AgentId | string | null;
   teamScope?: AgentTokenTeamScope | null;
   displayName: string;
   source: "agent" | "browser";
@@ -260,7 +261,7 @@ export async function readAgentRun(
 type RunWithContext = AgentRun & {
   task: {
     id: number;
-    projectId: number;
+    projectId: ProjectId | number;
     ticketNumber: string | null;
     title: string;
   } | null;
@@ -274,7 +275,7 @@ export async function stopAgentRun(
 ) {
   const result = await prisma.$transaction(async (tx) => {
     const findRun = (where: Prisma.AgentRunWhereInput) => tx.agentRun.findFirst({
-      where,
+      where, relationLoadStrategy: "join",
       include: {
         task: {
           select: {
@@ -352,7 +353,6 @@ export async function stopAgentRun(
   return result?.run ?? null;
 }
 
-
 type ActivityRunWithContext = AgentRun & {
   agent: {
     user: {
@@ -364,12 +364,12 @@ type ActivityRunWithContext = AgentRun & {
   };
   task: {
     id: number;
-    userId: number;
-    projectId: number;
+    userId: UserId | number;
+    projectId: ProjectId | number;
   } | null;
   chatSession: {
     id: string;
-    userId: number;
+    userId: UserId | number;
   } | null;
 };
 
@@ -388,7 +388,7 @@ async function findActivityRun(
   id: string,
 ): Promise<ActivityRunWithContext | null> {
   const findRun = (where: Prisma.AgentRunWhereInput) => prisma.agentRun.findFirst({
-    where,
+    where, relationLoadStrategy: "join",
     include: {
       agent: {
         select: {
@@ -465,7 +465,7 @@ async function replayCreatedActivity(
 
 async function broadcastActivityChange(
   run: ActivityRunWithContext,
-  originUserId: number,
+  originUserId: UserId | number,
 ) {
   if (run.taskId !== null) {
     if (run.task) {
@@ -505,8 +505,8 @@ export async function listAgentRunActivities(
 }
 
 export async function listTaskAgentRunActivities(
-  userId: number,
-  taskId: number,
+  userId: UserId | number,
+  taskId: TaskId | number,
 ) {
   const activities = await prisma.agentRunActivity.findMany({
     where: {

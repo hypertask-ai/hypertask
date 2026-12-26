@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getStructuredInboxForAgent } from "@/utils/controllers/notifications/getStructuredInboxForAgent";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import type { AgentId } from "@/lib/ids";
+import type { Agent } from "@prisma/client";
 
-export async function GET(request: NextRequest, props: { params: Promise<{ agentId: string }> }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ agentId: AgentId | Agent["id"] }> }) {
   const params = await props.params;
   const userId = (await getSessionUser(request.headers))?.userId;
   if (!userId) {

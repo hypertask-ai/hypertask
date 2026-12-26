@@ -2,7 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { NextRequest, NextResponse } = require('next/server')
 const { loadModule } = require('./helpers/loadModule.cjs')
-const { cliPackage } = require('../config/parity/contract.json')
+const { latestCliRelease } = require('../config/parity/contract.json')
 
 const load = (relativePath, imports = {}) => loadModule(relativePath, {
   '@/lib/telemetry/signupAnalytics': { recordServerCapture: () => {} },
@@ -151,7 +151,7 @@ test('MCP Bearer requests stay untouched even with a revoked incidental cookie',
   for (const route of ['/api/mcp/projects', '/api/mcp/token', '/api/v1/token']) {
     const response = await h.proxy(request(route, token, { bearer: true }))
     assert.equal(response.headers.get('x-middleware-next'), '1')
-    assert.equal(response.headers.get('x-cli-latest-version'), cliPackage.version)
+    assert.equal(response.headers.get('x-cli-latest-version'), latestCliRelease.version)
   }
   assert.deepEqual(h.calls, [])
 })

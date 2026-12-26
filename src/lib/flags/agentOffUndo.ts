@@ -1,11 +1,12 @@
 import type { Prisma } from "@prisma/client";
 import { defaultFeatureFlagMode, type FeatureFlagMode } from "@/lib/flags";
+import type { CommentId, ProjectId } from "@/lib/ids";
 
 export type AgentOffUndoRequest = {
   key: string;
   mode: FeatureFlagMode;
-  commentId: number;
-  projectId: number;
+  commentId: CommentId | number;
+  projectId: ProjectId | number;
   uniqueIndex: number;
   projectAccessWhere: Prisma.ProjectWhereInput;
 };

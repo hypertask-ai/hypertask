@@ -1,9 +1,12 @@
 import { readThemeVisibility } from "@/lib/themeVisibilityServer";
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
+import { HTPR_9000_SQUARE_CORNERS_FLAG } from "@/lib/flags/definitions/htpr-9000-square-corners";
 import "@/styles/globals.scss";
 import "@/styles/tailwindThemes/rounded.css";
 import "@/styles/tailwindThemes/graphite-2.css";
 import "../../tokens.css";
+import "@/styles/tiptap.module.scss";
+import "@/styles/messageItem.scss";
 import { cookies, headers } from "next/headers";
 import Script from "next/script";
 import Provider from "@/utils/Providers";
@@ -37,7 +40,6 @@ import { getServerInboxDocument } from "@/lib/firstScreen/serverInboxDocument";
 import { getServerTicketShell } from "@/lib/firstScreen/serverTicketShell";
 import { getFirstVisitFlagSeed } from "@/lib/firstScreen/serverFlags";
 import type { FirstScreenFlags } from "@/lib/firstScreen/contract";
-import { HTPR_9919_BATCH_LAYOUT_FLAGS_FLAG } from "@/lib/flags/definitions/htpr-9919-batch-layout-flags";
 import { resolveLayoutFlags } from "@/lib/firstScreen/layoutFlags";
 import type { BoardDisplay } from "@/lib/firstScreen/boardDisplay";
 import { buildTicketSidebarBootScript, TICKET_SIDEBAR_BOOT_CSS } from "@/lib/ticketSidebarBoot";
@@ -72,7 +74,10 @@ export default async function RootLayout(
   );
   const firstScreenPromise = Promise.all([isMobileDevice(), getServerBoardDocument(), getServerInboxDocument(), getServerTicketShell()]);
   const identifyEventIds = Boolean(analyticsSession);
-  const batchLayoutFlags = await isFeatureEnabled(HTPR_9919_BATCH_LAYOUT_FLAGS_FLAG, analyticsSession?.id ?? -1);
+  const [batchLayoutFlags, squareCorners] = await Promise.all([
+    Promise.resolve(true),
+    isFeatureEnabled(HTPR_9000_SQUARE_CORNERS_FLAG, analyticsSession?.id ?? -1),
+  ]);
   const [device, boardDocument, inboxDocument, ticketShellCandidate] = await firstScreenPromise;
   const batched = batchLayoutFlags
     ? await resolveLayoutFlags(analyticsSession?.id ?? null, device.isMobile, [boardDocument, inboxDocument, ticketShellCandidate])
@@ -163,13 +168,14 @@ export default async function RootLayout(
               roundedEnabled,
               graphite2Enabled,
               visibility,
+              squareCorners,
             ),
           }}
         />
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "(function(){try{var s=JSON.parse(localStorage.getItem('recoil-persist')||'{}');var el=document.documentElement;if(s.appShellRail===false){el.style.setProperty('--app-shell-rail-w','0px');el.setAttribute('data-rail','off');}else if(s.appShellRailExpanded===true){el.style.setProperty('--app-shell-rail-w','130px');}}catch(e){}})();",
+              "(function(){try{var s=JSON.parse(localStorage.getItem('recoil-persist')||'{}');var el=document.documentElement;if(s.appShellRail===false){el.style.setProperty('--app-shell-rail-w','0px');el.setAttribute('data-rail','off');}else if(s.appShellRailExpanded===true){el.style.setProperty('--app-shell-rail-w','130px');el.setAttribute('data-rail','wide');}}catch(e){}})();",
           }}
         />
         {sidebarFlags && (

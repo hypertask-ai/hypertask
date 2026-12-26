@@ -126,5 +126,6 @@ const createNewTaskGloballyAPIHandler = async (
     console.log("🚀 ~ createNewTaskGloballyAPIHandler ~ error:", error);
     return { error: true, ErrorMessage: error };
   }
+  return undefined;
 };
 export default createNewTaskGloballyAPIHandler;

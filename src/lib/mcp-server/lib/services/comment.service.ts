@@ -1,4 +1,5 @@
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
+import type { AgentId, CommentId, UserId } from "@/lib/ids";
 import type { IApiClient } from '../../types/index';
 import {
   DeleteCommentInputSchema,
@@ -73,7 +74,7 @@ export interface CommentDetail {
   reactions?: Array<{
     id: string;
     emoji: string;
-    userId: number;
+    userId: UserId | number;
     user?: {
       id: number;
       displayName?: string;
@@ -94,7 +95,7 @@ export interface GetCommentsResponse {
 
 export type AgentLogEntry = {
   id: string;
-  agentId: string;
+  agentId: AgentId | string;
   agentName: string;
   runId: string;
   type: string;
@@ -312,7 +313,7 @@ export class CommentService {
     }
   }
 
-  async saveComment(params: { commentId: number; action: 'pin' | 'star' }): Promise<{ success: boolean; state: string }> {
+  async saveComment(params: { commentId: CommentId | number; action: 'pin' | 'star' }): Promise<{ success: boolean; state: string }> {
     const correlationId = generateCorrelationId();
 
     try {

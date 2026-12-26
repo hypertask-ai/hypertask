@@ -1,10 +1,10 @@
 import { z } from 'zod'
 import { createTaskIdentificationBaseSchema } from './common/task-identification'
 
-const MAX_QUESTION_LENGTH = 2000
-const MIN_OPTIONS = 2
-const MAX_OPTIONS = 10
-const MAX_OPTION_LENGTH = 200
+export const MAX_QUESTION_LENGTH = 2000
+export const MIN_OPTIONS = 2
+export const MAX_OPTIONS = 10
+export const MAX_OPTION_LENGTH = 200
 
 export function getDecisionRequestCrudBaseSchema() {
   return createTaskIdentificationBaseSchema()

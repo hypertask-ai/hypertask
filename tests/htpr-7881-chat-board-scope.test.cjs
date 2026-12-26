@@ -8,7 +8,6 @@ const { load } = require("./task-route-loader.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const FLAG = "htpr-7881-chat-board-scope";
 
 const boardSkill = {
   slug: "board-review",
@@ -30,11 +29,11 @@ function slashSkills() {
   return loader({ "lucide-react": { Sparkles: () => null } })("src/lib/skills/slashSkills.ts");
 }
 
-async function renderMenu({ enabled, mode = "ai-chat", getProjectId, currentProjectId = 15, skills = [] }) {
+async function renderMenu({ mode = "ai-chat", getProjectId, currentProjectId = 15, skills = [] }) {
   const calls = [];
   const view = mount();
   const loadUi = loader({
-    "@/hooks/useFlag": { useFlag: (key) => enabled && key === FLAG },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/state": { useRecoilState: () => [{ id: currentProjectId }, () => {}] },
     "@/store": { currentProjectAtom: "currentProject" },
     "@/assets/AILogo.png": { default: { src: "ai.png" } },
@@ -73,35 +72,9 @@ async function renderMenu({ enabled, mode = "ai-chat", getProjectId, currentProj
   };
 }
 
-test("chat board scope is an Owner and QA feature flag", () => {
-  const flag = loader()("src/lib/flags/definitions/htpr-7881-chat-board-scope.ts").default;
-  assert.equal(flag.key, FLAG);
-  assert.equal(flag.kind, "feature");
-  assert.equal(flag.defaultMode, "OWNER_AND_QA");
-});
-
-test("flag Off keeps the existing chat slash menu and shows no pick-board hint", async () => {
-  const menu = await renderMenu({ enabled: false, getProjectId: () => 42, skills: [boardSkill] });
-  try {
-    assert.deepEqual(menu.calls, [42]);
-    assert.equal(menu.hint(), null);
-    assert.match(menu.text(), /\/board-review/);
-  } finally {
-    menu.close();
-  }
-  const empty = await renderMenu({ enabled: false, getProjectId: () => undefined, currentProjectId: 15, skills: [] });
-  try {
-    assert.deepEqual(empty.calls, [undefined]);
-    assert.equal(empty.hint(), null);
-    assert.equal(empty.text(), "");
-  } finally {
-    empty.close();
-  }
-});
-
 for (const getProjectId of [() => null, () => undefined]) {
-  test(`flag On with All boards keeps personal scope, passes null, and shows the pick-board hint (${getProjectId()})`, async () => {
-    const menu = await renderMenu({ enabled: true, getProjectId, currentProjectId: 15, skills: [] });
+  test(`All boards keeps personal scope, passes null, and shows the pick-board hint (${getProjectId()})`, async () => {
+    const menu = await renderMenu({ getProjectId, currentProjectId: 15, skills: [] });
     try {
       assert.deepEqual(menu.calls, [null]);
       assert.equal(menu.hint().textContent.trim(), "Pick a board to see board skills");
@@ -112,8 +85,8 @@ for (const getProjectId of [() => null, () => undefined]) {
   });
 }
 
-test("flag On with All boards shows the hint beside personal skills", async () => {
-  const menu = await renderMenu({ enabled: true, getProjectId: () => null, skills: [personalSkill] });
+test("All boards shows the hint beside personal skills", async () => {
+  const menu = await renderMenu({ getProjectId: () => null, skills: [personalSkill] });
   try {
     assert.deepEqual(menu.calls, [null]);
     assert.ok(menu.hint());
@@ -123,8 +96,8 @@ test("flag On with All boards shows the hint beside personal skills", async () =
   }
 });
 
-test("flag On with a picked board loads that board's skills and hides the hint", async () => {
-  const menu = await renderMenu({ enabled: true, getProjectId: () => 42, skills: [personalSkill, boardSkill] });
+test("a picked board loads that board's skills and hides the hint", async () => {
+  const menu = await renderMenu({ getProjectId: () => 42, skills: [personalSkill, boardSkill] });
   try {
     assert.deepEqual(menu.calls, [42]);
     assert.equal(menu.hint(), null);
@@ -136,8 +109,8 @@ test("flag On with a picked board loads that board's skills and hides the hint",
   }
 });
 
-test("flag On leaves comment slash skills on the open board with no chat hint", async () => {
-  const menu = await renderMenu({ enabled: true, mode: "create-comment", currentProjectId: 15, skills: [personalSkill] });
+test("comment slash skills stay on the open board with no chat hint", async () => {
+  const menu = await renderMenu({ mode: "create-comment", currentProjectId: 15, skills: [personalSkill] });
   try {
     assert.deepEqual(menu.calls, [15]);
     assert.equal(menu.hint(), null);

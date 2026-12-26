@@ -15,7 +15,9 @@ export function readTaskWriterCustomFields(html: string) {
   let customFields: unknown = [];
   try {
     customFields = JSON.parse(markers[0]?.text ?? "[]");
-  } catch {}
+  } catch (error) {
+    console.warn("[taskWriterCustomFields] Custom fields marker is not valid JSON", error instanceof Error ? error.name : "unknown");
+  }
   for (const marker of markers) marker.remove();
   return { html: root.innerHTML, customFields };
 }

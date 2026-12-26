@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import axios from 'axios';
+import { getJsonWithResponse } from '@/lib/httpClient';
 
 export default function IntegrationsComponent() {
   const [message, setMessage] = useState<{ type: 'success' | 'error' | null, text: string }>({ type: null, text: '' });
@@ -38,7 +38,7 @@ export default function IntegrationsComponent() {
 
   const connectSlack = async () => {
     try {
-      const response = await axios.get('/api/slack');
+      const response = await getJsonWithResponse('/api/slack');
 
       if (response.status === 200) {
         setMessage({ type: 'success', text: 'Slack integration connected successfully!' });

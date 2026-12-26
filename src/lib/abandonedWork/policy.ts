@@ -1,22 +1,24 @@
+import type { AgentId, CommentId, ProjectId, TaskId, UserId } from "@/lib/ids";
+
 export const QUIET_WITHOUT_OPEN_CHANGE_MS = 6 * 60 * 60 * 1000;
 export const OPEN_CHANGE_QUIET_MS = 24 * 60 * 60 * 1000;
 export const CAPACITY_MARGIN = 3;
 export const VALENTIN_USER_ID = 6;
-export type AssigneeFact = { userId: number; agentId: string | null; assignedAt: string };
+export type AssigneeFact = { userId: UserId | number; agentId: AgentId | string | null; assignedAt: string };
 export type PullRequestFact = { url: string; lifecycle: string; updatedAt: string | null };
 export type ReactionFact = { emoji: string; at: string };
 export type CommentFact = {
-  id: number; createdAt: string; text: string; commentText: string; creatorId: number | null;
-  agentId: string | null; agentDisplayName: string | null; kind: string | null; reactions: ReactionFact[];
+  id: CommentId | number; createdAt: string; text: string; commentText: string; creatorId: UserId | number | null;
+  agentId: AgentId | string | null; agentDisplayName: string | null; kind: string | null; reactions: ReactionFact[];
 };
 export type SectionEventFact = { from: string; to: string; at: string };
 export type AbandonedRow = {
-  id: number; projectId: number; section: string; status: string; userId: number;
+  id: TaskId | number; projectId: ProjectId | number; section: string; status: string; userId: UserId | number;
   sectionChangedAt: string | null; createdAt: string; lastCommentAt: string | null; lastRunAt: string | null;
   liveLeaseAt: string | null; assignees: AssigneeFact[]; pullRequests: PullRequestFact[];
   comments: CommentFact[]; sectionEvents: SectionEventFact[]; labels: string[];
 };
-export type BoardSpec = { projectId: number; inProgress: string; review: string; intakes: readonly string[]; defaultIntake: string };
+export type BoardSpec = { projectId: ProjectId | number; inProgress: string; review: string; intakes: readonly string[]; defaultIntake: string };
 export const BOARDS: readonly BoardSpec[] = [
   { projectId: 15, inProgress: "In Progress", review: "Valentin Review", intakes: ["Bugs", "Improvements", "Features"], defaultIntake: "Improvements" },
   { projectId: 4060, inProgress: "In Progress", review: "Valentin Review", intakes: ["Backlog"], defaultIntake: "Backlog" },
@@ -121,11 +123,11 @@ export function capacityLimit(liveRunners: number): number {
 export function shouldPostCapacityWarning(inProgress: number, liveRunners: number, recentAlerts: number): boolean {
   return recentAlerts === 0 && inProgress > capacityLimit(liveRunners);
 }
-export function capacityWarning(projectId: number, inProgress: number, liveRunners: number): string {
+export function capacityWarning(projectId: ProjectId | number, inProgress: number, liveRunners: number): string {
   return `Abandoned work capacity: board ${projectId} has ${inProgress} tickets In Progress. Live runners are ${liveRunners}. The limit is ${capacityLimit(liveRunners)}.`;
 }
 export async function commitIfStillAbandoned(snapshot: AbandonedRow, nowMs: number, board: BoardSpec, io: {
-  lockAndReread: (id: number) => Promise<AbandonedRow | null>;
+  lockAndReread: (id: TaskId | number) => Promise<AbandonedRow | null>;
   apply: (row: AbandonedRow, decision: Extract<ReleaseDecision, { action: "release" }>) => Promise<void>;
 }): Promise<"released" | "kept" | "missing"> {
   const fresh = await io.lockAndReread(snapshot.id);

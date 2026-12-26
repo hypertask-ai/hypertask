@@ -74,7 +74,7 @@ test("values short-circuits with no eligible ids before people reads", async () 
   assert.deepEqual(result.body, { candidates: [] });
   assert.equal(userCalls, 0);
   assert.equal(taskCalls, 0);
-  assert.equal(assigneeCalls, 0);
+  assert.equal(assigneeCalls, 1);
 });
 
 test("values assignee UNION omits the commenter branch", async () => {

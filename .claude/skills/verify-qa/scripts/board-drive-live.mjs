@@ -1,4 +1,5 @@
 import path from "node:path";
+import { grabCard } from "./card-grab.mjs";
 import { driveMain } from "./drive-cli.mjs";
 import { THEMES, themeLanded } from "./drive-grade.mjs";
 
@@ -16,13 +17,13 @@ async function dragCard(page, taskId, openBoard) {
       break;
     }
   }
-  if (!targetId) return false;
+  if (!targetId) return { stayed: false, reason: "no other column" };
   const target = page.locator(`[data-rfd-droppable-id="${targetId}"]`);
-  const cardBox = await card.boundingBox();
+  const grab = await grabCard(card);
+  if (!grab.reachable) return { stayed: false, ...grab };
   const targetBox = await target.boundingBox();
-  if (!cardBox || !targetBox) return false;
-  const startX = cardBox.x + cardBox.width / 2;
-  const startY = cardBox.y + cardBox.height / 2;
+  if (!targetBox) return { stayed: false, reason: "target column has no box" };
+  const { x: startX, y: startY } = grab.point;
   const endX = targetBox.x + targetBox.width / 2;
   const endY = targetBox.y + Math.min(targetBox.height / 2, 160);
   await page.mouse.move(startX, startY);
@@ -38,10 +39,13 @@ async function dragCard(page, taskId, openBoard) {
     (response) => response.url().includes("/api/tasks/moveTask") && response.request().method() === "PUT",
     { timeout: 15_000 },
   ).catch(() => null);
+  const lifted = await card.evaluate((element) => getComputedStyle(element).position === "fixed").catch(() => false);
   await page.mouse.up();
-  if (!(await moved)?.ok()) return false;
+  const response = await moved;
+  if (!response?.ok()) return { stayed: false, ...grab, lifted, reason: response ? `moveTask answered ${response.status()}` : "no moveTask request" };
   await openBoard();
-  return page.locator(`[data-rfd-droppable-id="${targetId}"]`).locator(handle).waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
+  const stayed = await page.locator(`[data-rfd-droppable-id="${targetId}"]`).locator(handle).waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
+  return { stayed, ...grab, lifted, reason: stayed ? "" : "card left the target column after reload" };
 }
 
 await driveMain("board", process.argv.slice(2), { columns: "columns visible" }, async ({ base, dir, context, page, board, task, projectId, breakStep, step }) => {
@@ -63,9 +67,10 @@ await driveMain("board", process.argv.slice(2), { columns: "columns visible" }, 
   step("columns visible", columnCount >= 2, { columnCount });
   const cardVisible = (await page.locator(`[data-rfd-drag-handle-draggable-id="task-${task.id}"]`).count()) > 0;
   step("card visible", cardVisible, { taskId: task.id });
-  const stayed = cardVisible && columnCount >= 2 ? await dragCard(page, task.id, openBoard) : false;
+  const cardCount = await page.locator("[data-rfd-drag-handle-draggable-id^=\"task-\"]").count();
+  const { stayed, ...drag } = cardVisible && columnCount >= 2 ? await dragCard(page, task.id, openBoard) : { stayed: false, reason: "card or second column missing" };
   await page.screenshot({ path: path.join(dir, "02-after-drag.png") });
-  step("drag survives reload", stayed, {});
+  step("drag survives reload", stayed, { cardCount, ...drag });
   for (const theme of THEMES) {
     await context.addCookies([{ name: "theme", value: theme, url: base }]);
     await openBoard();

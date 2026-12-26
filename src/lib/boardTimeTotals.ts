@@ -1,3 +1,5 @@
+import type { ProjectId } from "@/lib/ids";
+
 export type BoardRunningTimer = {
   startedAt: string;
   pausedAt: string | null;
@@ -10,13 +12,13 @@ export type BoardTimeTotal = {
 };
 
 export type BoardTimeProjectSettings = {
-  id: number;
+  id: ProjectId | number;
   showTimeTotals?: boolean;
   timeTrackingEnabled?: boolean;
 };
 
 export function resolveBoardTimeProjectSettings(
-  projectId: number | null,
+  projectId: ProjectId | number | null,
   currentProject: BoardTimeProjectSettings | null,
   renderedProject?: BoardTimeProjectSettings,
 ) {

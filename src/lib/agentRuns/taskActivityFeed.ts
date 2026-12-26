@@ -1,4 +1,5 @@
 import type { SerializedAgentRunActivity } from "@/lib/agentRuns/model";
+import type { CommentId } from "@/lib/ids";
 import type { IComment } from "@/models/model";
 
 export type TaskThreadFeedItem =
@@ -9,6 +10,8 @@ export type TaskThreadFeedItem =
       id: string;
       createdAt: string;
     };
+
+const commentFeedItemId = (commentId: CommentId | IComment["id"]) => `comment-${commentId}`;
 
 const timestamp = (value: string | Date) => {
   const parsed = new Date(value).getTime();
@@ -40,7 +43,7 @@ export function mergeTaskThreadFeed(
     feed.push({
       kind: "comment",
       commentIndex,
-      id: `comment-${comment.id}`,
+      id: commentFeedItemId(comment.id),
       createdAt: new Date(comment.createdAt).toISOString(),
     });
   });

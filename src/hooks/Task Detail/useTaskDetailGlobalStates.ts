@@ -37,6 +37,7 @@ import { useRecoilState, useRecoilValue } from "@/lib/state";
 import useHypertasksNavigate from "../MultiPages/Route/useHypertasksNavigate";
 import { ITaskDetailEditMode } from "@/lib/contexts/TaskDetail/TaskProvider";
 import { descriptionContainerId } from "@/lib/constants/TaskDetail";
+import { pauseScrollCorrectionWhileHeld } from "@/lib/taskDetail/holdTicketStart";
 import {
   emptyDescription,
   selectPElementWithDataPlaceholderInDiv,
@@ -238,7 +239,6 @@ const useTaskDetailGlobalStates = (
     estimateSize: () => (_mbl ? 500 : 100),
     overscan: _mbl ? Math.min(8, dynamicOverscan) : dynamicOverscan,
     scrollMargin: 0,
-    shouldAdjustScrollPositionOnItemSizeChange: () => false,
     rangeExtractor: (range: Range) => {
       const normalRange = defaultRangeExtractor(range);
       return getPinnedVirtualRange(normalRange, cachedLayout, virtualizeIndexes);
@@ -251,6 +251,7 @@ const useTaskDetailGlobalStates = (
     count: scrollElementRef ? 0 : _count,
     initialRect: hydrated ? { width: window.innerWidth, height: window.innerHeight } : undefined,
   });
+  pauseScrollCorrectionWhileHeld(windowVirtualizer);
   const elementVirtualizer = useVirtualizer({
     ...virtualizerOptions,
     count: scrollElementRef ? _count : 0,
@@ -464,6 +465,7 @@ const useTaskDetailGlobalStates = (
     if (!stacked[currentIndex]) {
       replyComment(currentIndex);
     }
+    return undefined;
   };
   const replyComment = (currentIndex: number) => {
     if (document.querySelector(".Popover")) return;
@@ -481,6 +483,7 @@ const useTaskDetailGlobalStates = (
     console.log("🚀 ~ replyComment ~ content:", content);
 
     InsertContentInCommentInput(content, creator!);
+    return undefined;
   };
 
   const InsertContentInCommentInput = (content: string, quoter: IUser) => {

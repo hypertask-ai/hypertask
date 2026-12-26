@@ -1,5 +1,6 @@
 import { refusalOf, refusalResponse } from '@/lib/api/refusal';
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
+import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { findTaskByIdentifier as resolveTaskByIdentifier, taskIdentifierErrorResponse } from "@/lib/mcp/tasks/resolveTask";
@@ -206,6 +207,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    return await withIdempotentResponse(
+      { request, operation: 'move_task', ctx, projectId: target_project_id, requestBody: body },
+      async (keepClaim) => {
     const taskRef = await findTaskByIdentifier(user, ctx.agentId, {
       task_id: task_id ?? null,
       ticket_number: ticket_number ?? null,
@@ -376,6 +380,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    keepClaim();
     void broadcastBoardChange(taskRef.projectId, { originUserId: user.id });
     void broadcastBoardChange(target_project_id, { originUserId: user.id });
 
@@ -397,6 +402,8 @@ export async function POST(request: NextRequest) {
         ...agentField,
       },
       { status: 200 }
+    );
+      },
     );
   } catch (err) {
     if (isPlanLimitReachedError(err)) {

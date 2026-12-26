@@ -5,8 +5,6 @@ const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const DRAWER_FLAG = "htpr-9302-phone-chat-drawer";
-
 function setupDom(url = "https://app.hypertask.ai/project") {
   const dom = new JSDOM('<div id="root"></div>', { url });
   const globals = ["window", "document", "navigator", "IS_REACT_ACT_ENVIRONMENT"];
@@ -22,7 +20,7 @@ function setupDom(url = "https://app.hypertask.ai/project") {
   return { dom, cleanup };
 }
 
-async function mountHeader({ mobile, drawer }) {
+async function mountHeader({ mobile }) {
   const { cleanup: cleanupDom } = setupDom();
   const stamp = new Date().toISOString();
   const chats = [
@@ -50,7 +48,7 @@ async function mountHeader({ mobile, drawer }) {
   const { ChatHeader } = loadModule("src/components/AI_CHAT/ChatHeader.tsx", {
     react: React,
     "next/navigation": { usePathname: () => "/project", useRouter: () => ({ push: noop }), useSearchParams: () => new URLSearchParams() },
-    "@/hooks/useFlag": { useFlag: (key) => key === DRAWER_FLAG && drawer },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/hooks/General/useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled: false, values: {}, setPreference: noop }) },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => state },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(mobile) },
@@ -97,8 +95,8 @@ async function openHeaderHistory(view) {
   return view.container.querySelector("#ai-chat-session-history");
 }
 
-test("phone flag on opens past chats in a side drawer and switches chats", async () => {
-  const view = await mountHeader({ mobile: true, drawer: true });
+test("phone opens past chats in a side drawer and switches chats", async () => {
+  const view = await mountHeader({ mobile: true });
   try {
     const history = await openHeaderHistory(view);
     assert.equal(history.getAttribute("role"), "dialog");
@@ -116,22 +114,8 @@ test("phone flag on opens past chats in a side drawer and switches chats", async
   }
 });
 
-test("phone flag off keeps the history dropdown over the chat", async () => {
-  const view = await mountHeader({ mobile: true, drawer: false });
-  try {
-    const history = await openHeaderHistory(view);
-    assert.equal(history.getAttribute("role"), null);
-    assert.match(history.className, /\babsolute\b/);
-    assert.match(history.className, /\bright-0\b/);
-    assert.doesNotMatch(history.className, /\bfixed\b/);
-    assert.match(history.textContent, /Launch plan/);
-  } finally {
-    await view.cleanup();
-  }
-});
-
-test("desktop keeps the history dropdown when the phone drawer flag is on", async () => {
-  const view = await mountHeader({ mobile: false, drawer: true });
+test("desktop keeps the history dropdown", async () => {
+  const view = await mountHeader({ mobile: false });
   try {
     const history = await openHeaderHistory(view);
     assert.equal(history.getAttribute("role"), null);
@@ -145,8 +129,8 @@ test("desktop keeps the history dropdown when the phone drawer flag is on", asyn
   }
 });
 
-test("phone flag on closes the past-chat drawer on backdrop tap and Escape", async () => {
-  const view = await mountHeader({ mobile: true, drawer: true });
+test("phone closes the past-chat drawer on backdrop tap and Escape", async () => {
+  const view = await mountHeader({ mobile: true });
   try {
     const history = await openHeaderHistory(view);
     assert.match(history.className, /safe-area-inset-top/);
@@ -176,7 +160,7 @@ test("phone flag on closes the past-chat drawer on backdrop tap and Escape", asy
   }
 });
 
-async function mountFullScreenChat({ mobile, drawer }) {
+async function mountFullScreenChat({ mobile }) {
   const { cleanup: cleanupDom } = setupDom("https://app.hypertask.ai/chat");
   const stamp = new Date().toISOString();
   const chats = [
@@ -214,8 +198,7 @@ async function mountFullScreenChat({ mobile, drawer }) {
     "@/lib/aiChat/chatShortcuts": { chatShortcutHint: () => "" },
     "@/components/Modals/OptionPicker": { default: () => null },
     "@/lib/flags/definitions/htpr-7766-chat-shortcuts": { HTPR_7766_CHAT_SHORTCUTS_FLAG: "htpr-7766-chat-shortcuts" },
-    "@/lib/flags/definitions/htpr-9302-phone-chat-drawer": { HTPR_9302_PHONE_CHAT_DRAWER_FLAG: DRAWER_FLAG },
-    "@/hooks/useFlag": { useFlag: (key) => key === DRAWER_FLAG && drawer },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(mobile) },
     "@/components/AI_CHAT/AI_Tiptap_Container": { AI_Tiptap_Container: () => null },
     "@/components/AI_CHAT/MessageList": { MessageList: () => null },
@@ -255,7 +238,7 @@ async function mountFullScreenChat({ mobile, drawer }) {
 }
 
 test("phone /chat opens the past-chat drawer, switches chats and closes it", async () => {
-  const view = await mountFullScreenChat({ mobile: true, drawer: true });
+  const view = await mountFullScreenChat({ mobile: true });
   try {
     const button = view.container.querySelector('[aria-label="Chat history"]');
     assert.ok(button);
@@ -278,17 +261,8 @@ test("phone /chat opens the past-chat drawer, switches chats and closes it", asy
   }
 });
 
-test("phone /chat flag off and desktop keep the existing rail", async () => {
-  const phone = await mountFullScreenChat({ mobile: true, drawer: false });
-  try {
-    assert.equal(phone.container.querySelector('[aria-label="Chat history"]'), null);
-    const aside = phone.container.querySelector("aside");
-    assert.match(aside.className, /\bhidden\b/);
-    assert.doesNotMatch(aside.className, /\bfixed\b/);
-  } finally {
-    await phone.cleanup();
-  }
-  const desktop = await mountFullScreenChat({ mobile: false, drawer: true });
+test("desktop /chat keeps the existing rail", async () => {
+  const desktop = await mountFullScreenChat({ mobile: false });
   try {
     assert.equal(desktop.container.querySelector('[aria-label="Chat history"]'), null);
     const aside = desktop.container.querySelector("aside");

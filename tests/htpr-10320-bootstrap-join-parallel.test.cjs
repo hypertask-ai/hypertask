@@ -21,7 +21,7 @@ test("getAllTeamsSidebarOptimized joins team relations and filters teams without
   assert.deepEqual(result.json, [{ id: 1, title: "Visible", projects: [{ id: 11 }] }]);
 });
 
-test("getUserAnnouncements reads user and announcements concurrently and joins user announcements", async () => {
+test("getUserAnnouncements reads missing and stored announcements concurrently and joins user announcements", async () => {
   const calls = [];
   let started = 0;
   const observed = [];
@@ -32,9 +32,6 @@ test("getUserAnnouncements reads user and announcements concurrently and joins u
         user: {
           findUnique: async (query) => {
             calls.push(["user", query]);
-            started++;
-            await Promise.resolve();
-            observed.push(started);
             return { id: 9 };
           },
         },
@@ -49,7 +46,13 @@ test("getUserAnnouncements reads user and announcements concurrently and joins u
         },
         userAnnouncement: {
           createMany: async () => { calls.push(["createMany"]); return { count: 0 }; },
-          findMany: async (query) => { calls.push(["userAnnouncement", query]); return []; },
+          findMany: async (query) => {
+            calls.push(["userAnnouncement", query]);
+            started++;
+            await Promise.resolve();
+            observed.push(started);
+            return [];
+          },
         },
       },
     },
@@ -61,7 +64,7 @@ test("getUserAnnouncements reads user and announcements concurrently and joins u
   assert.equal(calls.some(([kind]) => kind === "createMany"), false);
 });
 
-test("getUserAnnouncements returns null without touching user announcements when the user is missing", async () => {
+test("getUserAnnouncements returns null without touching announcements when the user is missing", async () => {
   const calls = [];
   const loaded = loadModule("src/utils/controllers/users/getAnnouncements.ts", {
     "@/lib/flags": stubFlags({ "htpr-9064-latest-updates-week": false }),
@@ -78,5 +81,5 @@ test("getUserAnnouncements returns null without touching user announcements when
   });
 
   assert.equal(await loaded.getUserAnnouncements(9), null);
-  assert.deepEqual(calls, ["announcments"]);
+  assert.deepEqual(calls, []);
 });

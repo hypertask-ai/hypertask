@@ -62,7 +62,7 @@ test("watcher ticket text passes the create-time house rules the board now appli
 });
 
 test("watcher ticket text opens with the plain-language block board 15 requires", async () => {
-  const { assertPlainLanguageTicketBlock, hasPlainLanguageTicketBlock } = await import("../src/lib/tickets/plainLanguageTicket.mjs");
+  const { assertPlainLanguageTicketBlock, hasPlainLanguageTicketBlock } = await import("../src/lib/tickets/plainLanguageTicket.ts");
   assert.equal(hasPlainLanguageTicketBlock(ticketFor({ kind: "new-version", provider: "openai", model: "openai/gpt-5.5", inputPerMillion: 1, action: "ship automatically", reason: "newer version in an existing class", modelClass: "gpt-5", current: [] }).description), true);
   for (const ticket of tickets()) {
     assert.doesNotThrow(() => assertPlainLanguageTicketBlock(ticket.description), ticket.title);

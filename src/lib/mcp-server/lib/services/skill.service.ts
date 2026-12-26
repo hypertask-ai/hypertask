@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import type { IApiClient } from '../../types/index';
 import {
   validateAndSanitizeCreateSkillInput,
@@ -12,8 +13,8 @@ import { generateCorrelationId } from '../../utils/correlation';
 
 export interface Skill {
   id: number;
-  projectId: number | null;
-  userId: number | null;
+  projectId: ProjectId | number | null;
+  userId: UserId | number | null;
   slug: string;
   name: string;
   description: string | null;

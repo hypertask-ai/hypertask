@@ -16,6 +16,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { withPublicWaitingActivities } from '@/lib/tasks/redactWaitingActivities'
 
+import { commentsCreateOperation } from '@/lib/mcp/registry/comments-create'
 import type { McpAgentSummary } from '@/lib/mcp/agents'
 import {
   getMcpSessionAgentSummary,
@@ -763,14 +764,15 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    const parsed = commentsCreateOperation.restRequest.safeParse(body)
+    if (!parsed.success) {
+      const [issue] = parsed.error.issues
+      return NextResponse.json({ ...buildFieldError('invalid_field', String(issue.path[0] ?? 'body'), issue.message), ...(dryRun && { valid: false }) }, { status: 400 })
+    }
+
     const task = await findTaskByIdentifier(
       user,
-      {
-        task_id,
-        ticket_number,
-        unique_index,
-        project_id,
-      },
+      parsed.data,
       ctx.agentId, undefined, ctx.teamScope
     )
 
@@ -1203,14 +1205,7 @@ export async function POST(request: NextRequest) {
         { status: 409 }
       )
     }
-    reportMcpOperationCrash(request, error)
-    return NextResponse.json(
-      {
-        success: false,
-        error: 'Internal server error'
-      },
-      { status: 500 }
-    )
+    throw error
   }
 
   })(request)
