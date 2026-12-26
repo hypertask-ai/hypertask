@@ -17,6 +17,7 @@ const {
   normalizeThemePreference,
   resolvedThemeDomMetadata,
   resolveInitialThemeColor,
+  SQUARE_CORNERS_CLASS,
   resolveThemePreference,
   themeCookieSeedValue,
   availableThemeOptions,
@@ -137,6 +138,32 @@ test("theme boot normalizes invalid cookies before first paint", () => {
 
   assert.deepEqual([...classes].sort(), ["amoled", "dark"]);
   assert.equal(attributes["data-theme"], "amoled");
+});
+
+test("corners are square before the first picture, except in the rounded theme", () => {
+  const classesFor = (cookie, squareCorners) => {
+    const classes = new Set();
+    vm.runInNewContext(
+      buildThemeBootScript("theme", "porcelain", "amoled", true, true, { restore: true, loaded: true, rounded: true }, squareCorners),
+      {
+        document: {
+          cookie: `theme=${cookie}`,
+          documentElement: {
+            classList: { add: (...names) => names.forEach((name) => classes.add(name)), remove: (...names) => names.forEach((name) => classes.delete(name)) },
+            setAttribute() {},
+          },
+          querySelector: () => null,
+        },
+        window: { matchMedia: () => ({ matches: true }) },
+      },
+    );
+    return classes;
+  };
+  for (const theme of ["system", "porcelain", "amoled", "graphite-2"]) {
+    assert.equal(classesFor(theme, true).has(SQUARE_CORNERS_CLASS), true, theme);
+    assert.equal(classesFor(theme, false).has(SQUARE_CORNERS_CLASS), false, theme);
+  }
+  assert.equal(classesFor("rounded", true).has(SQUARE_CORNERS_CLASS), !classesFor("rounded", true).has("rounded"));
 });
 
 test("resolved themes expose matching Android status bar colors", () => {

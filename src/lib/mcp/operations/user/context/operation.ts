@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
     if (rateLimited) return rateLimited
     const ctx = await validateMcpAuth(request)
     if (!ctx) {
-      return createUnauthorizedResponse('Invalid or missing authentication token.', 'invalid_token')
+      return createUnauthorizedResponse('Invalid or missing authentication token.')
     }
 
     const user = ctx.user

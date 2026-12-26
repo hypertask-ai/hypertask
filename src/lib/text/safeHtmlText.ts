@@ -1,11 +1,11 @@
 export const MAX_CHECK_TEXT_LENGTH = 100_000;
 
-export function dropBlockquotes(html) {
+export function dropBlockquotes(html: string): string {
   const lower = html.toLowerCase();
   const opening = /<blockquote\b/gi;
-  const parts = [];
+  const parts: string[] = [];
   let start = 0;
-  let match;
+  let match: RegExpExecArray | null;
   while ((match = opening.exec(html)) !== null) {
     const close = lower.indexOf("</blockquote>", opening.lastIndex);
     if (close === -1) break;
@@ -17,8 +17,8 @@ export function dropBlockquotes(html) {
   return parts.join("");
 }
 
-export function stripTags(html) {
-  const parts = [];
+export function stripTags(html: string): string {
+  const parts: string[] = [];
   let start = 0;
   let open = html.indexOf("<");
   while (open !== -1) {
