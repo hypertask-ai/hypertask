@@ -368,6 +368,7 @@ jobs:
       - name: Seed disposable fixtures
         env:
           BROWSER_SMOKE_STATE_FILE: e2e/smoke/.state/smoke-state.json
+          BROWSER_SMOKE_SEARCH_FIXTURES: '1'
         run: |
           set -o pipefail
           { npx prisma migrate deploy && node scripts/seed-browser-smoke.mjs && node scripts/seed-browser-smoke.mjs --inbox-cycle; } 2>&1 | tee verify-qa/seed.log
@@ -396,6 +397,7 @@ jobs:
           npx next start -H 127.0.0.1 -p 3100 > verify-qa/server.log 2>&1 &
           server=$!
           trap 'kill "$server" "$search" 2>/dev/null || true' EXIT
+          curl -fsS --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null "$TURBOPUFFER_BASE_URL/health" || { cat verify-qa/search.log; echo '::error::Fixture search did not become ready'; exit 1; }
           timeout --signal=TERM --kill-after=20s 900s node scripts/verify-qa-run.mjs 2>&1 | tee verify-qa/journey.log
       - name: Summarize and sanitize evidence
         if: always()
