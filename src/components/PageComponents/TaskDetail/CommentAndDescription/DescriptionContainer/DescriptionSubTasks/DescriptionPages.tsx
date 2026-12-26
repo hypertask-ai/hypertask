@@ -101,13 +101,13 @@ const DescriptionPages = () => {
     return null;
   }
 
-  return <>{linkPicker}<LinkedPageList /></>;
+  return <>{linkPicker}<LinkedPageList onLinkPage={() => void openLinkPicker()} /></>;
 };
 
-export const LinkedPageList = () => {
+export const LinkedPageList = ({ onLinkPage }: { onLinkPage: () => void }) => {
   const router = useRouter();
   const { currentTask } = useTaskContext();
-  const { pages, hasPages } = useTaskPages();
+  const { pages, hasPages, createAndOpenPage } = useTaskPages();
 
   const openPage = (event: MouseEvent<HTMLAnchorElement>, publicId: string) => {
     if (
@@ -184,7 +184,7 @@ export const LinkedPageList = () => {
           <Plus size={8} className="mr-1" strokeWidth={1.75} />
           New page
         </span>
-        {<button type="button" onClick={() => void openLinkPicker()}
+        {<button type="button" onClick={onLinkPage}
           className="min-h-11 text-meta hover:text-white-black">+ Link page</button>}
       </div>
     </div>
