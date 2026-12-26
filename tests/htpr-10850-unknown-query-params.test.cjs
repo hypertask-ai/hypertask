@@ -6,11 +6,6 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 const spec = require("../src/generated/openapi.json");
 
 const options = { cache: new Map() };
-const { tasksListOperation } = loadModule("src/lib/mcp/registry/tasks-list.ts", {}, options);
-const { timeOperations } = loadModule("src/lib/mcp/registry/time.ts", {}, options);
-const { LIST_FILTER_KEYS } = loadModule("src/lib/mcp/listQuery.ts", {}, options);
-const { rejectUnknownQueryParams } = loadModule("src/lib/mcp/registry/unknown-query-params.ts", {}, options);
-
 const routes = {
   "/api/mcp/tasks": "src/lib/mcp/operations/tasks/operation.ts",
   "/api/mcp/time/report": "src/lib/mcp/operations/time/report/operation.ts",
@@ -72,6 +67,10 @@ test("valid queries still reach the data on both routes", async () => {
 });
 
 test("every documented parameter and dotted filter stays accepted", () => {
+  const { tasksListOperation } = loadModule("src/lib/mcp/registry/tasks-list.ts", {}, options);
+  const { timeOperations } = loadModule("src/lib/mcp/registry/time.ts", {}, options);
+  const { LIST_FILTER_KEYS } = loadModule("src/lib/mcp/listQuery.ts", {}, options);
+  const { rejectUnknownQueryParams } = loadModule("src/lib/mcp/registry/unknown-query-params.ts", {}, options);
   const documented = (path) => spec.paths[path].get.parameters.map(({ name }) => name);
   for (const [path, { queryKeys }, names] of [
     ["/api/mcp/tasks", tasksListOperation, [...documented("/api/mcp/tasks"), ...LIST_FILTER_KEYS.map((key) => `filter.${key}`)]],
