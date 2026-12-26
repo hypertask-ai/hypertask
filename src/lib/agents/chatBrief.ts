@@ -9,6 +9,7 @@ import type {
   AgentWebhookChatBriefTicketRef,
 } from "@/lib/agentWebhooks/events";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
+import type { AgentId, UserId } from "@/lib/ids";
 
 export const AGENT_CURRENT_WORK_SECTION = "In Progress";
 
@@ -117,8 +118,8 @@ export async function buildAgentChatBrief({
   agentId,
   db = prisma,
 }: {
-  userId: number;
-  agentId: string;
+  userId: UserId | number;
+  agentId: AgentId | string;
   db?: BriefDatabase;
 }): Promise<AgentWebhookChatBrief> {
   const credential = await db.agent.findFirst({

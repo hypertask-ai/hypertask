@@ -12,7 +12,7 @@ const { fixture, loader, ctx } = require("./htpr-7582-fixtures.cjs");
 const root = path.resolve(__dirname, "..");
 const bin = path.join(root, ".claude/skills/verify-mcp-api/bin/ht-verify-api");
 
-async function drive(t, { replay = true, removable = true, board } = {}) {
+async function drive(t, { replay = true, refuseChanged = true, removable = true, board } = {}) {
   const tasks = [], keys = new Map(), requests = [];
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://fixture");
@@ -20,13 +20,15 @@ async function drive(t, { replay = true, removable = true, board } = {}) {
     let raw = "";
     for await (const chunk of req) raw += chunk;
     const body = raw ? JSON.parse(raw) : null;
-    const reply = (status, json) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(json));
+    const reply = (status, json, type = "application/json") => res.writeHead(status, { "content-type": type }).end(JSON.stringify(json));
     if (url.pathname.endsWith("/create")) {
-      const key = `${req.headers["idempotency-key"]}:${raw}`;
-      if (replay && keys.has(key)) return reply(200, { success: true, task: keys.get(key), idempotent_replayed: true });
+      const key = req.headers["idempotency-key"];
+      const known = replay ? keys.get(key) : undefined;
+      if (known?.raw === raw) return reply(200, { success: true, task: known.task, idempotent_replayed: true });
+      if (known && refuseChanged) return reply(422, { success: false, code: "idempotency_key_mismatch" }, "application/problem+json");
       const task = { id: tasks.length + 1, projectId: body.project_id, title: body.title, status: "Normal" };
       tasks.push(task);
-      keys.set(key, task);
+      keys.set(key, { raw, task });
       return reply(200, { success: true, task });
     }
     if (url.pathname.endsWith("/delete")) {
@@ -54,11 +56,18 @@ test("two creates with one key make one task on the sandbox, which is then delet
   assert.deepEqual(run.tasks.map(({ projectId, status }) => ({ projectId, status })), [{ projectId: 7049, status: "Deleted" }]);
 });
 
-test("a server that ignores the key fails the drive and both tasks are deleted", async (t) => {
+test("a server that creates a task for a changed body fails the drive and both tasks are deleted", async (t) => {
+  const run = await drive(t, { refuseChanged: false });
+  assert.equal(run.code, 1);
+  assert.deepEqual(run.failed, ["changed body refused", "board holds one task"]);
+  assert.deepEqual(run.tasks.map(({ status }) => status), ["Deleted", "Deleted"]);
+});
+
+test("a server that ignores the key fails the drive and every task is deleted", async (t) => {
   const run = await drive(t, { replay: false, board: "8123" });
   assert.equal(run.code, 1);
-  assert.deepEqual(run.failed, ["repeat returns the same task", "board holds one task"]);
-  assert.deepEqual(run.tasks.map(({ projectId, status }) => ({ projectId, status })), Array(2).fill({ projectId: 8123, status: "Deleted" }));
+  assert.deepEqual(run.failed, ["repeat returns the same task", "changed body refused", "board holds one task"]);
+  assert.deepEqual(run.tasks.map(({ projectId, status }) => ({ projectId, status })), Array(3).fill({ projectId: 8123, status: "Deleted" }));
 });
 
 test("a task that survives cleanup fails the drive", async (t) => {

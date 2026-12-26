@@ -4,9 +4,7 @@ const React = require("react");
 const { mount } = require("./helpers/htpr-7260-ui.cjs");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const TICKET_FLAG = "htpr-9018-quick-tips";
 const COMMAND_MENU_KEYCAP = "bg-label-span";
-const TODAY_KEYCAP = "bg-[var(--bg-quick-tip-key)]";
 
 function atoms() {
   return {
@@ -20,7 +18,7 @@ function atoms() {
   };
 }
 
-function loadBar({ ticketFlagOn }) {
+function loadBar() {
   const opened = [];
   const loaded = loadModule("src/components/Global/BottomSettings_QuickTips.tsx", {
     "@/store": atoms(),
@@ -28,9 +26,7 @@ function loadBar({ ticketFlagOn }) {
       useRecoilState: (atom) => React.useState(atom.__initial),
       useRecoilValue: (atom) => atom.__initial,
     },
-    "@/hooks/useFlag": {
-      useFlag: (key) => (key === TICKET_FLAG ? ticketFlagOn : false),
-    },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/hooks/RecoilRoot/useHypertasksRecoilStates": {
       default: () => ({ toggleShowCommands() {}, openShortcuts: () => opened.push(true) }),
     },
@@ -76,8 +72,8 @@ function loadBar({ ticketFlagOn }) {
   return { Bar: loaded.default, opened };
 }
 
-async function renderBar(options) {
-  const { Bar, opened } = loadBar(options);
+async function renderBar() {
+  const { Bar, opened } = loadBar();
   const ui = mount();
   const observer = global.ResizeObserver;
   global.ResizeObserver = class {
@@ -99,8 +95,8 @@ async function renderBar(options) {
   };
 }
 
-test("flag on: six tips, thin rules and the command menu keycaps", async () => {
-  const view = await renderBar({ ticketFlagOn: true });
+test("six tips, thin rules and the command menu keycaps", async () => {
+  const view = await renderBar();
   try {
     const { bar, keys } = view;
     assert.ok(bar, "the tips bar renders");
@@ -131,8 +127,8 @@ test("flag on: six tips, thin rules and the command menu keycaps", async () => {
   }
 });
 
-test("flag on: All shortcuts opens the shortcuts panel", async () => {
-  const view = await renderBar({ ticketFlagOn: true });
+test("All shortcuts opens the shortcuts panel", async () => {
+  const view = await renderBar();
   try {
     const link = [...view.bar.querySelectorAll("button")].find(
       (button) => button.textContent === "All shortcuts",
@@ -140,27 +136,6 @@ test("flag on: All shortcuts opens the shortcuts panel", async () => {
     assert.ok(link, "the bar ends with an All shortcuts link");
     await React.act(async () => link.click());
     assert.deepEqual(view.opened, [true]);
-  } finally {
-    await view.close();
-  }
-});
-
-test("flag off: the bar keeps today's dots, keycaps and tip list", async () => {
-  const view = await renderBar({ ticketFlagOn: false });
-  try {
-    const { bar } = view;
-    assert.ok(bar, "the tips bar renders");
-    assert.equal(bar.querySelectorAll(".rounded-full").length, 8, "the round dots are still there");
-    assert.equal(bar.querySelectorAll(".w-px").length, 0, "no thin rules while the flag is off");
-    assert.equal(
-      [...bar.querySelectorAll("button")].filter((button) => button.textContent === "All shortcuts").length,
-      0,
-    );
-    assert.match(bar.textContent, /change board/i);
-    assert.doesNotMatch(bar.className, /rounded-\[4px\]/);
-    for (const key of view.keys()) {
-      assert.ok(key.className.includes(TODAY_KEYCAP), "today's keycap style is unchanged");
-    }
   } finally {
     await view.close();
   }
@@ -213,7 +188,7 @@ function rightEdge(bar) {
 
 test("the bar ends where the chat begins, from the first picture until the app has taken over", async () => {
   const { TICKET_SIDEBAR_BOOT_CSS } = loadModule("src/lib/ticketSidebarBoot.ts");
-  const view = await renderBar({ ticketFlagOn: true });
+  const view = await renderBar();
   try {
     const page = document.documentElement;
     const styles = document.createElement("style");
