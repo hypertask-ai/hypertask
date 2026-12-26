@@ -1,6 +1,7 @@
 import { getUnreadSnapshot, normalizeCommentsQueryPayload } from "@/hooks/Task Detail/CommentAndDescriptionHooks/commentAndDescriptionHelpers";
 import { mergeTaskThreadFeed } from "@/lib/agentRuns/taskActivityFeed";
 import { ensureAtLeastOneCommentIsOpen, processComments } from "@/utils/helperFunctions/TaskDetail";
+import type { ITask, IUser } from "@/models/model";
 import { FIRST_PAINT_THREAD_LIMIT } from "./holdTicketStart";
 import { ticketStartFrom } from "./initialTicketPosition";
 
@@ -16,8 +17,8 @@ export const threadFitsFirstPicture = (loaded: LoadedThread) =>
 
 export function standInThread({ loaded, taskId, viewerId, foldsComments, scrollSetting, searchParams }: {
   loaded: LoadedThread;
-  taskId: number;
-  viewerId: number;
+  taskId: ITask["id"];
+  viewerId: IUser["id"];
   foldsComments: boolean;
   scrollSetting: string;
   searchParams: Parameters<typeof ticketStartFrom>[0]["searchParams"];
