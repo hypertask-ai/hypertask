@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import type { AgentBoardAccessRequest, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { FEATURE_FLAG_MODE_LOCK_NAMESPACE, isFeatureEnabled } from "@/lib/flags";
@@ -12,7 +13,7 @@ import { broadcastInboxChange } from "@/lib/realtime/server";
 import type { BoardAccessReceipt } from "./contracts";
 
 type Database = Prisma.TransactionClient;
-type Actor = { userId: number; agentId?: string | null; credential: "agent_bearer" | "human_cookie" | "agent_cookie" | "cli_bearer" };
+type Actor = { userId: UserId | number; agentId?: AgentId | string | null; credential: "agent_bearer" | "human_cookie" | "agent_cookie" | "cli_bearer" };
 const DAY = 86_400_000;
 export class BoardAccessError extends Error {
   constructor(public status: number, public code: string, public retryAfter?: number) {
@@ -20,11 +21,11 @@ export class BoardAccessError extends Error {
   }
 }
 
-export async function boardAccessFeatureEnabled(userId: number, db: Database = prisma) {
+export async function boardAccessFeatureEnabled(userId: UserId | number, db: Database = prisma) {
   return isFeatureEnabled(HTPR_7582_AGENT_ACCESS_REQUEST_FLAG, userId, db).catch(() => false);
 }
 
-export async function boardAccessAudit(db: Database, actor: Actor, operation: string, outcome: string, reason: string, row?: Pick<AgentBoardAccessRequest, "id" | "agentIdAtRequest" | "ownerUserIdAtRequest" | "projectIdAtRequest">, projectId?: number) {
+export async function boardAccessAudit(db: Database, actor: Actor, operation: string, outcome: string, reason: string, row?: Pick<AgentBoardAccessRequest, "id" | "agentIdAtRequest" | "ownerUserIdAtRequest" | "projectIdAtRequest">, projectId?: ProjectId | number) {
   await db.logs.create({ data: {
     type: "Board", status: "Normal", LoggedById: actor.userId,
     log: JSON.stringify({ event: "agent_board_access_request", operation, outcome, reason,
@@ -52,7 +53,7 @@ export async function boardAccessTransaction<T>(run: (db: Database) => Promise<T
   }
 }
 
-async function attempt<T>(actor: Actor, operation: string, run: (db: Database) => Promise<T>, requestId?: string, projectId?: number) {
+async function attempt<T>(actor: Actor, operation: string, run: (db: Database) => Promise<T>, requestId?: string, projectId?: ProjectId | number) {
   try {
     return await boardAccessTransaction(run);
   } catch (error) {
@@ -66,7 +67,7 @@ async function ownerLock(db: Database, ownerId: number) {
   await db.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${ownerId} FOR UPDATE`;
 }
 
-async function requireFlag(db: Database, userId: number) {
+async function requireFlag(db: Database, userId: UserId | number) {
   if (!await boardAccessFeatureEnabled(userId, db)) throw new BoardAccessError(403, "feature_disabled");
 }
 
@@ -302,7 +303,7 @@ export async function mutateBoardAccessNotification(session: SessionUser, id: nu
   });
 }
 
-export async function recordBoardAccessDenial(actor: Actor, operation: string, reason: string, requestId?: string, projectId?: number) {
+export async function recordBoardAccessDenial(actor: Actor, operation: string, reason: string, requestId?: string, projectId?: ProjectId | number) {
   await boardAccessAudit(prisma, actor, operation, "denied", reason,
     requestId ? { id: requestId, agentIdAtRequest: actor.agentId ?? "", ownerUserIdAtRequest: actor.userId, projectIdAtRequest: projectId ?? 0 } : undefined, projectId);
 }
