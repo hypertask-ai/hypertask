@@ -318,6 +318,7 @@ export async function manageAgentWebhook(input: {
   }
 
   const subscription = await prisma.agentWebhookSubscription.findUnique({
+    relationLoadStrategy: "join",
     where: { agentId: input.agentId },
     include: {
       deliveries: { orderBy: { createdAt: "desc" }, take: 25 },

@@ -105,16 +105,24 @@ export default async function handler(
         try {
 
             const { projectId, customInstruction, modelSelected, modelOptionId } = req.body
-            const haiku55Enabled = await haiku55ModelEnabled(session.userId);
             if (!projectId) return res.status(101).json({ message: "Missing required information" })
 
-            const project = await prisma.project.findFirst({
-                where: {
-                    id: Number(projectId),
-                    ...getProjectWhere(session.userId),
-                },
-                select: { id: true },
-            })
+            const [haiku55Enabled, project, existingInstructions] = await Promise.all([
+                haiku55ModelEnabled(session.userId),
+                prisma.project.findFirst({
+                    where: {
+                        id: Number(projectId),
+                        ...getProjectWhere(session.userId),
+                    },
+                    select: { id: true },
+                }),
+                prisma.aI_Custom_Instructions.findFirst({
+                    where: {
+                        projectId,
+                        project: getProjectWhere(session.userId),
+                    },
+                }),
+            ])
             if (!project) return res.status(404).json({ message: "Project not found" })
 
             const defaultContext = haiku55Enabled ? await getAiDefaultModelContext({ projectId: Number(projectId), userId: session.userId }, true) : undefined;
@@ -127,14 +135,9 @@ export default async function handler(
                 : undefined;
 
             var customInstructions;
-            customInstructions = await prisma.aI_Custom_Instructions.findFirst({
-                where: {
-                    projectId,
-                    project: getProjectWhere(session.userId),
-                }
-            })
-            if (!customInstructions) {
+            if (!existingInstructions) {
                 customInstructions = await prisma.aI_Custom_Instructions.create({
+                    relationLoadStrategy: "join",
                     data: {
                         projectId,
                         customInstruction,
@@ -148,8 +151,9 @@ export default async function handler(
             else {
                 const currentTime = new Date()
                 customInstructions = await prisma.aI_Custom_Instructions.update({
+                    relationLoadStrategy: "join",
                     where: {
-                        id: customInstructions.id,
+                        id: existingInstructions.id,
                     },
                     data: {
                         customInstruction,
