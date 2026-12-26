@@ -9,7 +9,7 @@
 An MCP client lists tools on `/mcp`. Both tools appear only when the `htpr-9816-mcp-code-mode` flag is on for the caller.
 
 ## Driving it with ht-verify-api
-`ht-verify-api drive code-mode --base-url <url> --out .evidence/HTPR-N` runs the phrases in `data/search-battery.json` and lists `misses` and any answer at or over 8,192 bytes. Execute must return `{ "result": 2 }`, list a board and then its tasks, reach no blocked global, refuse call 26, and return a script's own error. Both lean routes must list exactly two tools under 4,096 bytes.
+`ht-verify-api drive code-mode --base-url <url> --out .evidence/HTPR-N` runs the phrases in `data/search-battery.json`, checks the expected tool and action, and lists `misses` and any answer at or over 8,192 bytes. Execute must return `{ "result": 2 }`, list a board and then its tasks, reach no blocked global, refuse call 26, and return a script's own error. Both lean routes must list exactly two tools under 4,096 bytes.
 
 ## Gotchas
 - If the flag is off for the caller, the drive fails with `exposed: false, executed: false`, because nothing was proven.

@@ -106,15 +106,16 @@ async function measureToolLists(base, t) {
 }
 
 async function searchBattery(base, t) {
-  const phrases = battery.groups.flatMap(({ expect, queries }) => queries.map((query) => ({ query, expect })));
+  const phrases = Object.entries(battery.phrases).map(([query, expect]) => ({ query, expect }));
   const results = [];
   for (const { query, expect } of [...phrases, ...battery.broadQueries.map((broad) => ({ query: broad }))]) {
     const r = await rpc(base, "tools/call", { name: CODE_SEARCH, arguments: { query } });
     const tools = toolValue(r)?.tools;
     const top3 = (tools ?? []).slice(0, 3).map((tool) => tool?.name);
-    results.push({ query, expect, status: r.status, bytes: r.bytes, answered: rpcOk(r) && Array.isArray(tools), top3 });
+    const top3Actions = (tools ?? []).slice(0, 3).flatMap((tool) => (tool?.matchedActions ?? []).map((action) => `${tool.name}.${action}`));
+    results.push({ query, expect, status: r.status, bytes: r.bytes, answered: rpcOk(r) && Array.isArray(tools), top3, top3Actions });
   }
-  const misses = results.filter(({ expect, answered, top3 }) => expect && !(answered && top3.some((name) => expect.includes(name))));
+  const misses = results.filter(({ expect, answered, top3Actions }) => expect && !(answered && top3Actions.some((action) => expect.includes(action))));
   const hitRate = (phrases.length - misses.length) / phrases.length;
   t("code search top-3 hit rate", hitRate >= HIT_RATE, null, { phrases: phrases.length, hitRate, required: HIT_RATE, misses });
   const failing = results.filter(({ answered, bytes }) => !answered || bytes >= SEARCH_BYTES);
