@@ -10,13 +10,15 @@ const OUTSIDER = 7;
 
 function harness({ enabled = true, boardStatus = "Normal", failOn = null } = {}) {
   let live = {
-    project: [{ id: BOARD, teamId: "team-1", status: boardStatus }],
+    project: [{ id: BOARD, teamId: "team-1", ownerId: ADMIN, status: boardStatus }],
     favorites: [{ id: 1, projectId: BOARD }, { id: 2, projectId: 99 }],
     task: [{ id: 1, projectId: BOARD, status: "Normal" }, { id: 2, projectId: 99, status: "Normal" }],
     notification: [{ id: 1, projectId: BOARD, status: "Normal" }],
     member: [{ id: 1, projectId: BOARD }, { id: 2, projectId: BOARD }, { id: 3, projectId: 99 }],
   };
   const matches = (row, where) => Object.entries(where).every(([field, want]) => {
+    if (field === "OR" && Array.isArray(want)) return want.some((branch) => matches(row, branch));
+    if (field === "members") return false;
     if (want && typeof want === "object") {
       if ("not" in want) return row[field] !== want.not;
       if ("in" in want) return want.in.includes(row[field]);

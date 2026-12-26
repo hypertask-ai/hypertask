@@ -32,7 +32,26 @@ async function deleteBoardAtomically(projectId: number, userId: number) {
         if (!project?.teamId) {
           throw new BoardDeleteRefusal(400, "Missing Required Data");
         }
-        if (!(await isProjectAdmin(userId, projectId, tx))) {
+        const adminProject = await tx.project.findFirst({
+          where: {
+            id: projectId,
+            OR: [
+              { ownerId: userId },
+              {
+                members: {
+                  some: {
+                    userId,
+                    status: "Accepted",
+                    agentId: null,
+                    role: "Admin",
+                  },
+                },
+              },
+            ],
+          },
+          select: { id: true },
+        });
+        if (!adminProject) {
           throw new BoardDeleteRefusal(403, "Only Board owner or admin can delete this board.");
         }
       },

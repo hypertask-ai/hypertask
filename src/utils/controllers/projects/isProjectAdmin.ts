@@ -1,13 +1,7 @@
 import prisma from "@/lib/prisma";
 
-type ProjectAdminClient = Pick<typeof prisma, "project">;
-
-const isProjectAdmin = async (
-  userId: number,
-  projectId: number,
-  db: ProjectAdminClient = prisma,
-): Promise<boolean> => {
-  const project = await db.project.findFirst({
+const isProjectAdmin = async (userId: number, projectId: number): Promise<boolean> => {
+  const project = await prisma.project.findFirst({
     where: {
       id: projectId,
       OR: [
