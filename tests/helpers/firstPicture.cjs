@@ -6,11 +6,14 @@ const { loadModule } = require("./loadModule.cjs");
 const phone = React.createContext(false);
 const classNames = { __esModule: true, default: {} };
 const same = (html) => html;
+const commentsKey = loadModule("src/lib/constants/index.ts").default.CommentsTQPrefixKey;
+const { taskDetailReadKey } = loadModule("src/lib/taskDetailReads.ts");
 
-function drawFirstPicture({ task, onPhone, loadedComments, viewerId = 7, scrollSetting = "Bottom", query = "" }) {
-  const recall = { appShellRailAtom: true, currentUserAtom: { id: viewerId }, showTaskHistoryAtom: false };
+function drawFirstPicture({ task, onPhone, loadedComments, loadedTicket, viewerId = 7, viewerName, scrollSetting = "Bottom", query = "" }) {
+  const loaded = new Map([[[commentsKey, task.id], loadedComments], [taskDetailReadKey(viewerId, task.id), loadedTicket]].map(([key, value]) => [JSON.stringify(key), value]));
+  const recall = { appShellRailAtom: true, currentUserAtom: { id: viewerId, displayName: viewerName }, showTaskHistoryAtom: false };
   const FirstPicture = loadModule("src/components/PageComponents/TaskDetail/InstantTicketShell.tsx", {
-    "@tanstack/react-query": { useQueryClient: () => ({ getQueryData: ([, id]) => id === task.id ? loadedComments : undefined }) },
+    "@tanstack/react-query": { useQueryClient: () => ({ getQueryData: (key) => loaded.get(JSON.stringify(key)) }) },
     "@/lib/contexts/mobileContext": { MobileViewContext: phone },
     "@/lib/state": { useRecoilValue: (name) => recall[name] },
     "@/store": { appShellRailAtom: "appShellRailAtom", currentUserAtom: "currentUserAtom", showTaskHistoryAtom: "showTaskHistoryAtom" },
