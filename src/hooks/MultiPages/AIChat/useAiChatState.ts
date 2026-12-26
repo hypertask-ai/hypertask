@@ -132,7 +132,8 @@ export function useAiChatState(parallelChatsEnabled = false, windowScope?: AiCha
     let storage: Storage | null = null;
     try {
       if (typeof window !== "undefined") storage = window.sessionStorage;
-    } catch {
+    } catch (error) {
+      console.warn("[ai-chat-state] Session storage is unavailable", error instanceof Error ? error.message : String(error));
     }
     return createSessionMessageQueue(currentUser?.id ?? 0, storage, () => refreshQueue((version) => version + 1));
   }, [currentUser?.id]);

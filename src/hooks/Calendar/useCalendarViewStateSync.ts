@@ -65,7 +65,9 @@ export function useCalendarViewStateSync({
 
       try {
         const request = calendarViewsWriteQueue.current
-          .catch(() => {})
+          .catch((queueError: unknown) => {
+            console.warn("[calendar-view-state] Previous calendar views write failed", queueError instanceof Error ? queueError.message : String(queueError));
+          })
           .then(async () => {
             try {
               return await patchJson("/api/users/preferences", {

@@ -96,7 +96,11 @@ import axios, {
               && error.response?.status === 401
               && responseData?.code === 'SESSION_REQUIRED'
               && !window.location.pathname.startsWith('/login')) {
-            try { document.cookie = 'nookies_user=; Max-Age=0; path=/'; } catch {}
+            try {
+              document.cookie = 'nookies_user=; Max-Age=0; path=/';
+            } catch (cookieError) {
+              console.warn("[axios-client] Could not clear the user cookie", cookieError instanceof Error ? cookieError.message : String(cookieError));
+            }
             window.location.assign('/login');
           }
 

@@ -40,7 +40,9 @@ export default async function getProject(shareId: string) {
         const projectId = inviteObj.projectId;
 
         const showsSubtasksPromise = inviteObj.userId ? boardDefaultShowsSubtasks(inviteObj.userId) : Promise.resolve(false);
-        void showsSubtasksPromise.catch(() => undefined);
+        void showsSubtasksPromise.catch((error: unknown) => {
+            console.warn("[share-get-project] Could not load the subtasks display default", error instanceof Error ? error.message : String(error));
+        });
 
         const loadedProject = await prisma.project.findFirst({
             where: {
