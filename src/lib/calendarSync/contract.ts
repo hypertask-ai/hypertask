@@ -1,4 +1,5 @@
 import type { ITask } from "@/models/model";
+import type { ProjectId, TaskId } from "@/lib/ids";
 import type { CalendarVisibleRange } from "./range";
 import { validateCalendarVisibleRange } from "./range";
 import { buildCalendarAuthorizationRevision } from "./access";
@@ -21,7 +22,7 @@ export type CalendarTaskV1 = Omit<ITask, "waitingOnUser"> & {
 export type CalendarLabelSummary = {
   id: string;
   value: string;
-  projectId: number;
+  projectId: ProjectId | number;
 };
 
 export type CalendarProjectV1 = {
@@ -146,7 +147,7 @@ const isCalendarAgentSummary = (value: unknown): boolean =>
   typeof value.displayName === "string" &&
   (typeof value.photoURL === "string" || value.photoURL === null);
 
-const isCalendarTaskProject = (value: unknown, projectId: number): boolean =>
+const isCalendarTaskProject = (value: unknown, projectId: ProjectId | number): boolean =>
   isRecord(value) &&
   value.id === projectId &&
   typeof value.name === "string" &&
@@ -183,8 +184,8 @@ const isCalendarEstimate = (value: unknown): boolean =>
 
 const isCalendarTaskLabel = (
   value: unknown,
-  taskId: number,
-  projectId: number,
+  taskId: TaskId | number,
+  projectId: ProjectId | number,
 ): boolean =>
   isRecord(value) &&
   isPositiveInteger(value.id) &&

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { getRedis } from '@/lib/redis'
+import type { UserId } from '@/lib/ids'
 
 export const cliErrorReportSchema = z.object({
   command: z.string().min(1).max(60).regex(/^[a-z0-9-]+(?: [a-z0-9-]+){0,2}(?![\s\S])/),
@@ -15,7 +16,7 @@ if count == 1 then redis.call('EXPIRE', KEYS[1], 3600) end
 return count
 `
 
-export async function reserveCliErrorReport(userId: number): Promise<boolean> {
+export async function reserveCliErrorReport(userId: UserId | number): Promise<boolean> {
   const redis = await getRedis()
   return Number(await redis.eval(CLI_ERROR_QUOTA_SCRIPT, 1, `cli-error:quota:${userId}`)) <= 30
 }
