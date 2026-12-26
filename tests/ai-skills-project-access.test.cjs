@@ -81,7 +81,9 @@ for (const method of ["GET", "POST"]) {
     const h = harness({ denied: false });
     const response = await h.route[method](request(method));
     assert.equal(response.status, method === "GET" ? 200 : 201);
-    assert.deepEqual(await response.json(), method === "GET" ? { skills: [] } : { skill: { id: 1 } });
+    const body = await response.json();
+    if (method === "GET") assert.ok(body.skills.length === 5 && body.skills.every((skill) => skill.builtIn));
+    else assert.deepEqual(body, { skill: { id: 1 } });
     assert.deepEqual(h.calls.map(([kind]) => kind), ["access", method === "GET" ? "list" : "create"]);
     assert.equal(h.calls[0][1].where.id, 15);
   });
@@ -154,7 +156,7 @@ for (const [name, markdown, expectedName, expectedBody, description] of [
     assert.equal(skill.enabled, true);
     const reloaded = await h.route.GET(request("GET"));
     assert.equal(reloaded.status, 200);
-    assert.deepEqual((await reloaded.json()).skills, [skill]);
+    assert.deepEqual((await reloaded.json()).skills.filter((item) => !item.builtIn), [skill]);
     const { resolveSkillsForAiRequest } = load("src/app/api/ai/_lib/chatSkillResolution.ts", h.mocks);
     const resolved = await resolveSkillsForAiRequest(`/${skill.slug} Review this board`, { userId: 2343, projectId: 15 });
     assert.equal(resolved.cleanedText, "Review this board");

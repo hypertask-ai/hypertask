@@ -140,7 +140,7 @@ test("a message with no connected runtime stays unanswered", async () => {
   assert.equal(writes[0].data.isDelivered, true);
   assert.equal(writes[0].data.content, "are you there?");
   assert.equal(writes[0].data.replyToMessageId, undefined);
-  assert.deepEqual(updates, []);
+  assert.deepEqual(updates, [{ where: { id: "chatMessage-1" }, data: { isDelivered: false } }]);
   assert.deepEqual(broadcasts, [{ sessionId: "session-1", alsoUserIds: [6] }]);
 });
 
@@ -173,7 +173,7 @@ test("a fresh polling runtime queues an undelivered message without a parked not
   ]);
 });
 
-test("an expired heartbeat does not queue a message or post a reply", async () => {
+test("an expired heartbeat keeps the message for the next poll without posting a reply", async () => {
   const { route, writes, updates } = loadMessageRoute({
     heartbeatAt: new Date(Date.now() - 2 * 60 * 1000),
   });
@@ -181,7 +181,7 @@ test("an expired heartbeat does not queue a message or post a reply", async () =
   assert.equal(body.delivered, false);
   assert.equal(body.notice, null);
   assert.equal(writes.length, 1);
-  assert.deepEqual(updates, []);
+  assert.deepEqual(updates, [{ where: { id: "chatMessage-1" }, data: { isDelivered: false } }]);
 });
 
 test("legacy parked rows remain recognized for runtime exclusion", () => {
