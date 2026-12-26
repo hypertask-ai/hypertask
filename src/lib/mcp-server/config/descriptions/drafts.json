@@ -1,9 +1,9 @@
 {
   "name": "hypertask_drafts",
   "does": "Create, list, update, publish or delete unpublished ticket comment or description drafts.",
-  "use_when": "Use to prepare text for review before it becomes a visible ticket update.",
-  "do_not_use_when": "Do not use to post immediately; use hypertask_comments add or hypertask_tasks update instead.",
-  "parameters_and_caveats": "Reads are concise and paginated by default.",
+  "use_when": "Preparing text for review before it is visible.",
+  "do_not_use_when": "Posting now; use hypertask_comments add or hypertask_tasks update.",
+  "parameters_and_caveats": "Reads are paginated.",
   "actions": {
     "create": {
       "tool": "hypertask_draft",
