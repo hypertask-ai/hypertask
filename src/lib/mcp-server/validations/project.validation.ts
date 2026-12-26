@@ -1,8 +1,8 @@
 
 import { z } from 'zod';
 import type { BoardColumnRole } from '@/lib/mcp/boards/columnRole';
-import { paginationSchema } from './common/pagination';
 import { withListQuerySchema } from './common/listQuery';
+import { labelsCreateOperation, labelsListOperation, sectionsCreateOperation, sectionsListOperation } from '@/lib/mcp/registry/management';
 import { projectsListOperation } from '@/lib/mcp/registry/projects-list';
 import { estimateIndexOptionalSchema } from './common/filters';
 
@@ -157,15 +157,7 @@ export const ProjectAdminInputSchema = getProjectAdminInputSchema();
 export type ProjectAdminInput = z.infer<typeof ProjectAdminInputSchema>;
 
 export function getListSectionsBaseSchema() {
-  return withListQuerySchema(
-    z.object({
-      project_id: z.number().int().positive().optional(),
-      board_id: z.number().int().positive().optional(),
-      include_hidden: z.boolean().optional(),
-    }),
-  )
-    .merge(paginationSchema)
-    .strict();
+  return sectionsListOperation.request;
 }
 
 export function getListSectionsInputSchema() {
@@ -182,13 +174,7 @@ export const ListSectionsInputSchema = getListSectionsInputSchema();
 export type ListSectionsInput = z.infer<typeof ListSectionsInputSchema>;
 
 export function getCreateSectionInputSchema() {
-  return z
-    .object({
-      project_id: z.number().int().positive(),
-      title: z.string().min(1).max(200),
-      after_section_id: z.number().int().positive().optional(),
-    })
-    .strict();
+  return sectionsCreateOperation.request;
 }
 
 export const CreateSectionInputSchema = getCreateSectionInputSchema();
@@ -214,26 +200,12 @@ export const AddProjectMembersInputSchema = z
 
 export type AddProjectMembersInput = z.infer<typeof AddProjectMembersInputSchema>;
 
-export const CreateLabelInputSchema = z
-  .object({
-    project_id: z.number().int().positive().describe('Project/board ID'),
-    name: z.string().min(1).max(100).describe('Label name'),
-  })
-  .strict();
+export const CreateLabelInputSchema = labelsCreateOperation.request;
 
 export type CreateLabelInput = z.infer<typeof CreateLabelInputSchema>;
 
 export function getListLabelsBaseSchema() {
-  return withListQuerySchema(
-    z.object({
-      project_id: z.coerce
-        .number()
-        .int()
-        .positive('project_id must be a positive integer'),
-    }),
-  )
-    .merge(paginationSchema)
-    .strict();
+  return labelsListOperation.request;
 }
 
 export const ListLabelsInputSchema = getListLabelsBaseSchema();
@@ -350,17 +322,10 @@ export function getSectionCrudBaseSchema() {
         .positive()
         .optional()
         .describe('Section/column ID. Required for get, update, delete. Use list to find IDs.'),
-      title: z
-        .string()
-        .min(1)
-        .max(200)
+      title: sectionsCreateOperation.request.shape.title
         .optional()
         .describe('Column title. Required for create. Optional for update (rename).'),
-      after_section_id: z
-        .number()
-        .int()
-        .positive()
-        .optional()
+      after_section_id: sectionsCreateOperation.request.shape.after_section_id
         .describe("For create: place new column after this section. For update: use move_after_section_id instead."),
       move_after_section_id: z
         .number()
@@ -382,7 +347,7 @@ export function getSectionCrudBaseSchema() {
         .describe(
           'For update: numeric user ID or agent UUID to auto-assign tickets entering this column. null clears the rule.'
         ),
-      include_hidden: z.boolean().optional().describe('For list: include hidden columns.'),
+      include_hidden: sectionsListOperation.request.shape.include_hidden.describe('For list: include hidden columns.'),
       include_tasks: z
         .boolean()
         .optional()

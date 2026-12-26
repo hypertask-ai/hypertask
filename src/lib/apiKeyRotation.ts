@@ -1,3 +1,5 @@
+import type { UserId } from "@/lib/ids"
+
 export type RotationTransactionClient = {
   apiKey: {
 
@@ -11,7 +13,7 @@ export async function rotateApiKeyInTransaction<T>(
   tx: RotationTransactionClient,
   input: {
     id: string
-    userId: number
+    userId: UserId | number
     name: string
     keyHash: string
     keyPrefix: string
