@@ -109,6 +109,7 @@ const sendNotification = async(reaction:any,afterAppDomain:string,userId:number)
     if (typeof recipientUserId !== "number") return
 
     const devices = await prisma.subscribedDevices.findMany({
+        relationLoadStrategy: "join",
         where:{
             user:{
                 id:recipientUserId

@@ -43,6 +43,7 @@ export default async function getProject(shareId: string) {
         void showsSubtasksPromise.catch(() => undefined);
 
         const loadedProject = await prisma.project.findFirst({
+            relationLoadStrategy: "join",
             where: {
                 id: projectId,
             },
