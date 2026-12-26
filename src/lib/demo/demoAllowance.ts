@@ -12,6 +12,7 @@ import {
   FREE_TEAM_DAILY_AI_ALLOWANCE_USD,
   type TeamAllowancePolicy,
 } from "@/lib/aiAllowancePolicy";
+import type { TeamId } from "@/lib/ids";
 
 export const demoCapsEnabled = () => Promise.resolve(true);
 
@@ -22,7 +23,7 @@ const GUEST_POLICY: TeamAllowancePolicy = {
   demoGlobal: true,
 };
 
-export function cappedDemoModel(model: Exclude<LanguageModel, string>, modelSlug: string, gatewayApiKey: string, teamId?: string) {
+export function cappedDemoModel(model: Exclude<LanguageModel, string>, modelSlug: string, gatewayApiKey: string, teamId?: TeamId | string) {
   return wrapLanguageModel({
     model,
     middleware: teamId ? createSharedAllowanceMiddleware({

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import prisma from "@/lib/prisma";
+import type { AgentId, UserId } from "@/lib/ids";
 import { getRedis } from "@/lib/redis";
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_7622_AI_SETTINGS_FLAG } from "@/lib/flags/definitions/htpr-7622-ai-settings";
@@ -8,12 +9,12 @@ import { isTeamSettingChange, settingProposalCard, type SettingChange, type Sett
 import { assertTeamSettingsEnabled, issueTeamGrant } from "./team";
 
 const TTL_SECONDS = 900;
-const proposalKey = (userId: number, id: string) => `ai-setting:${userId}:${id}`;
+const proposalKey = (userId: UserId | number, id: string) => `ai-setting:${userId}:${id}`;
 
 type SettingProposalOperation = { action: "apply" | "undo"; id: string; committed?: boolean };
 type StoredProposal = SettingProposal & { operation?: SettingProposalOperation };
 
-async function operationReachedDatabase(userId: number, proposalId: string, operationId: string) {
+async function operationReachedDatabase(userId: UserId | number, proposalId: string, operationId: string) {
   const row = await prisma.aiSettingOperation.findFirst({ where: { id: operationId, userId, proposalId }, select: { id: true } });
   return Boolean(row);
 }
@@ -23,11 +24,11 @@ async function forgetOperation(operationId: string) {
     .catch((error) => console.error("[AI settings] operation receipt cleanup failed", error));
 }
 
-export async function assertSettingsEnabled(userId: number, agentId?: string | null) {
+export async function assertSettingsEnabled(userId: UserId | number, agentId?: AgentId | string | null) {
   if (agentId || !(await isFeatureEnabled(HTPR_7622_AI_SETTINGS_FLAG, userId))) throw new Error("AI settings changes are not available for this account.");
 }
 
-export async function createSettingProposal(userId: number, sessionId: string, scope: SettingsScope, change: SettingChange) {
+export async function createSettingProposal(userId: UserId | number, sessionId: string, scope: SettingsScope, change: SettingChange) {
   await assertSettingsEnabled(userId);
   const session = await prisma.chatSession.findFirst({ where: { id: sessionId, userId, agentId: null }, select: { id: true } });
   if (!session) throw new Error("Open a personal AI chat first.");
@@ -43,7 +44,7 @@ export async function createSettingProposal(userId: number, sessionId: string, s
   return settingProposalCard(proposal);
 }
 
-export async function loadSettingProposal(userId: number, id: string) {
+export async function loadSettingProposal(userId: UserId | number, id: string) {
   await assertSettingsEnabled(userId);
   const redis = await getRedis();
   const raw = await redis.get(proposalKey(userId, id));
@@ -56,7 +57,7 @@ export async function loadSettingProposal(userId: number, id: string) {
   return proposal;
 }
 
-export async function actOnSettingProposal(userId: number, id: string, action: "apply" | "cancel" | "undo", scope?: SettingsScope) {
+export async function actOnSettingProposal(userId: UserId | number, id: string, action: "apply" | "cancel" | "undo", scope?: SettingsScope) {
   const redis = await getRedis();
   const key = proposalKey(userId, id);
   const lockKey = `${key}:lock`;

@@ -69,7 +69,7 @@ function fixture(t, { authenticatedId = 2343, inboxAccountId = 2343, cached = tr
     "@/lib/flags/keys": flags,
     "@/lib/navigation/cachedTaskDetail": cache,
     "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },
-    "./InstantTicketShell": { __esModule: true, default: () => null, useTicketHydrated: () => false },
+    "@/hooks/Task Detail/useTicketShell": { loadTicketShell: async () => {}, useTicketHydrated: () => false, useTicketShell: () => undefined },
     "@/utils/helperFunctions/helperFunctions": { returnIfModalOrInputActive: () => false },
     "@/components/Modals/SwipeUnread/EmbeddedTaskDetail": { __esModule: true, default: Detail },
     "@/hooks/Inbox/useGetNotifications": { inboxDataQueryKey: inboxKey },

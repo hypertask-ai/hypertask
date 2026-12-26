@@ -18,6 +18,7 @@ import {
   type AttachmentTargetLock,
 } from './targetLock';
 import type { ValidatedFileSpec } from './validateBody';
+import type { TaskId } from "@/lib/ids";
 
 const ATTACHMENT_TRANSACTION_TIMEOUT_MS = 10_000;
 
@@ -129,7 +130,7 @@ type LockedBatchDependencies = Partial<AttachmentBatchDependencies> & {
 export async function storeAttachmentBatchWithTargetLock(
   db: LockingPrismaClient,
   files: ValidatedFileSpec[],
-  target: { taskId: number; targetKey: string },
+  target: { taskId: TaskId | number; targetKey: string },
   persistenceTarget: Parameters<typeof persistAttachmentRows>[2],
   dependencyOverrides: LockedBatchDependencies = {}
 ) {
