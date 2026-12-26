@@ -12,6 +12,7 @@ import {
   validateMcpAuth,
 } from '@/lib/mcp/auth'
 import type { McpAuthContext, McpAuthFailureSnapshot, McpAuthTimings, ValidateMcpAuthOptions } from './auth/types'
+import { rejectUnknownRouteQuery } from '@/lib/mcp/routeQuery'
 import { withRateLimitHeaders } from '@/lib/mcp/rateLimitHeaders'
 import { readJsonBody } from '@/lib/mcp/readJsonBody'
 import { getMcpOperationContext } from './operationContext'
@@ -95,6 +96,8 @@ export function wrapMcpRoute<Args extends unknown[], Result>(
   return (request, ...args) => withAgentScopeRequest(request, async () => {
     const started = performance.now()
     const operationContext = getMcpOperationContext(request)
+    const unknownQuery = operationContext ? null : rejectUnknownRouteQuery(request)
+    if (unknownQuery) return unknownQuery
     const execute = async (input: NextRequest) => {
       try {
         if (operationContext) await prepareAgentScope(operationContext.auth.user.id, operationContext.auth.agentId)

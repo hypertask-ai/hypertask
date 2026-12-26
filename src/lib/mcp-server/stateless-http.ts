@@ -13,8 +13,8 @@ import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js'
 import { jsonSchemaFor, listToolsDeferred, parseStructuredContent, toolsForConnect, listMetaTools } from './deferred-tools'
-import { compactListedSchema } from './schema-defs'
-import { executeToolResult, toolErrorResult } from './tool-response'
+import { compactListedSchema, LISTED_OUTPUT_SCHEMA } from './schema-defs'
+import { CONSOLIDATED_OUTPUT_SCHEMA, executeToolResult, toolErrorResult } from './tool-response'
 import { unknownToolMessage } from './nearest-tool'
 import { SEARCH_TOOLS_NAME, DESCRIBE_TOOL_NAME } from './config/tool-summaries'
 import { getMcpRequestOrigin } from './resource-url'
@@ -89,7 +89,7 @@ const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers':
     'Content-Type, Authorization, Accept, MCP-Protocol-Version, Mcp-Session-Id',
-  'Access-Control-Expose-Headers': 'MCP-Protocol-Version, WWW-Authenticate',
+  'Access-Control-Expose-Headers': 'MCP-Protocol-Version, WWW-Authenticate, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset',
 }
 
 export async function mcpUnauthorizedResponse(request: Request): Promise<Response> {
@@ -313,9 +313,9 @@ async function dispatchMethod(
         : tools.filter((tool) => !tool.hidden).map((tool) => ({
             name: tool.name,
             description: tool.description,
-            inputSchema: compactListedSchema(tool.inputSchema ?? jsonSchemaFor(tool.parameters)),
+            inputSchema: compactListedSchema(tool.inputSchema ?? jsonSchemaFor(tool.parameters), tool.name),
             ...(tool.annotations ? { annotations: tool.annotations } : {}),
-            ...(tool.outputSchema ? { outputSchema: tool.outputSchema } : {}),
+            ...(tool.outputSchema ? { outputSchema: tool.outputSchema === CONSOLIDATED_OUTPUT_SCHEMA ? LISTED_OUTPUT_SCHEMA : tool.outputSchema } : {}),
             ...(tool.input_examples?.length ? { input_examples: tool.input_examples } : {}),
           }))
       emitMcpAnalytics(options, auth, {
@@ -338,7 +338,7 @@ async function dispatchMethod(
           isError: true,
           errorType: 'unknown_tool',
         })
-        const names = tools.map((candidate) => candidate.name)
+        const names = tools.filter((candidate) => !candidate.hidden).map((candidate) => candidate.name)
         const advertisesSchemas = tools.some((candidate) => candidate.inputSchema)
         if (options.unknownToolHint) {
           const message = unknownToolMessage(name, names, true)

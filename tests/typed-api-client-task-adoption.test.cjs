@@ -19,7 +19,7 @@ function ui(file, data, error) {
       getDescriptionVersions: (...args) => read("typed-versions", ...args),
       getTaskCycle: async (...args) => (await read("typed-cycle", ...args)).data,
     },
-    axios: { default: { get: (...args) => read("legacy-versions", ...args), post: (...args) => read("restore", ...args), isCancel: (caught) => caught?.name === "CanceledError" } },
+    "@/lib/httpClient": { postJson: (...args) => read("restore", ...args) },
     "react-hot-toast": { default: { error: (value) => toasts.push(value), success() {} } },
     "@/lib/errors/userError": { notifyError: (value) => toasts.push(value) },
     "@/lib/constants/APIRouteConstants": { taskDescriptionVersionsRoute: (id) => `/api/tasks/${id}/description-versions`, taskDescriptionRestoreRoute: (id) => `/api/tasks/${id}/description-restore` },
@@ -61,10 +61,10 @@ test("history always uses typed reads, preserving cancellation and restore", asy
   assert.deepEqual(h.calls[1], ["restore", "/api/tasks/12/description-restore", { version_id: 7 }]);
   assert.equal(restored, 1); assert.equal(closed, 1);
   cleanup(); assert.equal(signal.aborted, true);
-  for (const error of [new Error("denied"), Object.assign(new Error("cancel"), { name: "CanceledError" })]) {
+  for (const error of [new Error("denied"), Object.assign(new Error("cancel"), { name: "AbortError" })]) {
     const failed = ui("src/components/Modals/TaskDescriptionHistory/TaskDescriptionHistoryModal.tsx", data, error);
     failed.render(props); failed.effects[0].callback(); await flush();
-    assert.equal(failed.toasts.length, error.name === "CanceledError" ? 0 : 1);
+    assert.equal(failed.toasts.length, error.name === "AbortError" ? 0 : 1);
     assert.equal(failed.states[2], false);
   }
 });

@@ -55,6 +55,10 @@ The description, comments, title, side panel, sub-task modal, and Write with
 AI box are on that ticket. The new-task window uses the same empty Due date and
 Task size labels.
 
+The task options menu is `src/components/Modals/TaskOptions/TaskOptionsModal.tsx`,
+description history is `src/components/Modals/TaskDescriptionHistory/TaskDescriptionHistoryModal.tsx`,
+and the related-task search is `src/components/Modals/commands/searchTasks.tsx`.
+
 ## Driving it with agent-browser
 
 `agent-browser`, headless, `?realtime=on`. Open the task, edit the

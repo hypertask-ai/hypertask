@@ -1,9 +1,9 @@
 {
   "name": "hypertask_skills",
-  "does": "List, read, create, update, delete or import reusable agent skills scoped to the account or a board.",
-  "use_when": "Use to inspect or maintain an agent instruction document; import can preview selected remote skills with dry_run.",
-  "do_not_use_when": "Do not use for board playbooks or ticket pages; use hypertask_projects or hypertask_pages instead.",
-  "parameters_and_caveats": "Reads are concise and paginated by default.",
+  "does": "List, read, create, update, delete or import reusable agent skills for the account or a board.",
+  "use_when": "Maintaining an agent instruction document.",
+  "do_not_use_when": "Board playbooks or ticket pages; use hypertask_projects or hypertask_pages.",
+  "parameters_and_caveats": "import can preview with dry_run.",
   "actions": {
     "list": {
       "tool": "hypertask_list_skills",
