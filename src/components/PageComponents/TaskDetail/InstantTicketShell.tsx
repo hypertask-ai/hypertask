@@ -36,8 +36,8 @@ const TITLE_STYLE = {
 
 const shortDate = (date: Date | string) => new Date(date).toLocaleDateString("en-US", { month: "short", day: "2-digit" });
 
-function ticketRows(task: ITask, isMbl: boolean): [string, ReactNode][] {
-  const { humanAssignees, agentAssignees } = splitAssignees(task.assignees);
+function ticketRows(task: ITask, viewerId: number | undefined, isMbl: boolean): [string, ReactNode][] {
+  const { humanAssignees, agentAssignees } = splitAssignees(task.assignees?.filter((row) => !row.agentId || row.agent || row.userId === viewerId));
   const pill = (text: string | undefined, dot?: string) => text && (
     <span key={text} className="inline-flex min-h-[20px] w-fit max-w-full items-center gap-1 rounded-sm bg-label-span px-1.5 py-0.5 text-dense font-medium leading-none text-white-black">
       {dot && <span className="size-[7px] shrink-0 rounded-full" style={{ backgroundColor: dot }} />}
@@ -172,7 +172,7 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
         isMbl ? "gap-3 px-[10px] py-2" : "sticky ml-2 h-fit min-w-[260px] max-w-[312px] gap-4 overflow-y-auto px-[16px] py-[10px] font-medium @lg:ml-[16px]",
       )}
     >
-      {ticketRows(task, isMbl).map(([label, value]) => (
+      {ticketRows(task, viewerId, isMbl).map(([label, value]) => (
         <div key={label} className={cn("flex w-full shrink-0 items-start", isMbl ? "min-h-[24px] gap-2 text-meta" : label === "ID" ? "min-h-[27px]" : "min-h-[24px]")}>
           <span className={cn("font-medium text-text-light-gray", isMbl ? "w-[88px] shrink-0" : "w-[25%] @sm:w-1/2")}>{label}</span>
           <div className={cn("w-full min-w-0", !isMbl && "ml-[20px]")}>{value}</div>

@@ -42,6 +42,13 @@ for (const onPhone of [false, true]) {
   });
 }
 
+test("the first picture leaves out someone else's private agent, which the full page hides", () => {
+  const rowsFor = (assignees) => drawFirstPicture({ task: { ...task, assignees }, onPhone: false, viewerId: VIEWER }).querySelector("[data-task-properties-rail]").textContent;
+  assert.doesNotMatch(rowsFor([{ userId: 5, agentId: "agent-a" }]), /Agents/);
+  assert.match(rowsFor([{ userId: VIEWER, agentId: "agent-a" }]), /Agents/);
+  assert.match(rowsFor([{ userId: 5, agentId: "agent-a", agent: { id: "agent-a", displayName: "Helper" } }]), /AgentsHelper/);
+});
+
 function openRealPage(cachedComments) {
   let given;
   const Page = loadModule("src/components/Modals/SwipeUnread/EmbeddedTaskDetail.tsx", {
