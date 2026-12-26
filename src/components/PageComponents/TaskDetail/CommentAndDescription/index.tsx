@@ -131,8 +131,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
   const rowStaysInFlow = (index: number) =>
     (!_mbl && index === descriptionVirtualIndex) || (cachedLayout && index <= descriptionBottomVirtualIndex);
   const rowPlacement = (index: number, start: number): React.CSSProperties => {
-    if (rowStaysInFlow(index)) return { position: "relative" };
-    if (serverRowsShown) return { position: "relative", display: "flow-root" };
+    if (serverRowsShown || rowStaysInFlow(index)) return { position: "relative", display: "flow-root" };
     return { position: "absolute", transform: `translateY(${start}px)` };
   };
   const { settled: threadSettled, slotRef: composerSlotRef } = useThreadSettled(!cachedLayout && !_mbl, !serverRowsShown);

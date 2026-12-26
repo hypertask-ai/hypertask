@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import type { UserId } from "@/lib/ids";
 
 export const PROJECTS_MINIMAL_QUERY_KEY = "projectsAllMinimal";
 export const BOARD_SHORTCUT_LIST_STALE_MS = 60_000;
@@ -6,7 +7,7 @@ export const BOARD_SHORTCUT_LIST_STALE_MS = 60_000;
 type BoardRef = { id: number };
 type FetchBoards = () => Promise<BoardRef[]>;
 
-const boardListQuery = (userId: number, fetchBoards: FetchBoards) => ({
+const boardListQuery = (userId: UserId | number, fetchBoards: FetchBoards) => ({
   queryKey: [PROJECTS_MINIMAL_QUERY_KEY, userId],
   queryFn: fetchBoards,
   staleTime: BOARD_SHORTCUT_LIST_STALE_MS,
@@ -24,7 +25,7 @@ export const firstAvailableBoard = (
 
 export const boardFromFreshList = async (
   queryClient: QueryClient,
-  userId: number | undefined,
+  userId: UserId | number | undefined,
   candidates: readonly unknown[],
   fetchBoards: FetchBoards,
 ): Promise<number | undefined> => {
@@ -38,7 +39,7 @@ export const boardFromFreshList = async (
 
 export const boardOnDevice = (
   queryClient: QueryClient,
-  userId: number,
+  userId: UserId | number,
   candidates: readonly unknown[],
 ): number | undefined =>
   firstAvailableBoard(
@@ -52,7 +53,7 @@ export const boardOnDevice = (
 
 export const boardFromDeviceFirst = async (
   queryClient: QueryClient,
-  userId: number | undefined,
+  userId: UserId | number | undefined,
   candidates: readonly unknown[],
   fetchBoards: FetchBoards,
 ): Promise<number | undefined> => {

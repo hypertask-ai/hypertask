@@ -1,24 +1,13 @@
+import type { UserProfileResponse } from '@/lib/mcp/registry/user';
 import type { IApiClient } from '../../types/index';
 import { logger } from '../../utils/logger';
 import { generateCorrelationId } from '../../utils/correlation';
 import { UpdateProfileInputSchema } from '../../validations/user.validation';
 
-export interface UserProfile {
-  id: number;
-  email: string;
-  displayName?: string;
-  photoURL?: string;
-}
-
-export interface UpdateUserProfileResponse {
-  success: boolean;
-  user: UserProfile;
-}
-
 export class UserService {
   constructor(private readonly apiClient: IApiClient) {}
 
-  async updateProfile(params: unknown): Promise<UpdateUserProfileResponse> {
+  async updateProfile(params: unknown): Promise<UserProfileResponse> {
     const correlationId = generateCorrelationId();
 
     try {
@@ -32,7 +21,7 @@ export class UserService {
         fields: Object.keys(body),
       });
 
-      const response = await this.apiClient.makeRequest<UpdateUserProfileResponse>(
+      const response = await this.apiClient.makeRequest<UserProfileResponse>(
         '/mcp/user/profile',
         {
           method: 'PATCH',

@@ -10,18 +10,30 @@ export const getUserAnnouncements = async (
   userId: number,
   { now = new Date() }: { now?: Date } = {},
 ) => {
-  let weekOfUpdates = false;
-  try {
-    if (await isFeatureEnabled(HTPR_9064_LATEST_UPDATES_WEEK_FLAG, userId)) weekOfUpdates = true;
-  } catch {
-    weekOfUpdates = false;
-  }
-  const since = new Date(now.getTime() - REACH_MS);
-  const [user, missing] = await Promise.all([
+  const [weekOfUpdates, user] = await Promise.all([
+    isFeatureEnabled(HTPR_9064_LATEST_UPDATES_WEEK_FLAG, userId)
+      .then(Boolean)
+      .catch(() => false),
     prisma.user.findUnique({
       where: { id: userId },
       select: { id: true },
     }),
+  ]);
+  if (!user) return null;
+
+  const since = new Date(now.getTime() - REACH_MS);
+  const readUserAnnouncements = () =>
+    prisma.userAnnouncement.findMany({
+      where: {
+        userId,
+        ...(weekOfUpdates ? { announcement: { createdAt: { gte: since } } } : {}),
+      },
+      relationLoadStrategy: "join",
+      include: { announcement: true },
+      orderBy: { announcement: { createdAt: "desc" } },
+      ...(weekOfUpdates ? {} : { take: ANNOUNCEMENT_LIMIT }),
+    });
+  const [missing, existing] = await Promise.all([
     prisma.announcments.findMany({
       where: {
         isActive: true,
@@ -32,27 +44,17 @@ export const getUserAnnouncements = async (
       ...(weekOfUpdates ? {} : { take: ANNOUNCEMENT_LIMIT }),
       select: { id: true },
     }),
+    readUserAnnouncements(),
   ]);
-  if (!user) return null;
+  if (!missing.length) return existing;
 
-  if (missing.length) {
-    await prisma.userAnnouncement.createMany({
-      data: missing.map((announcement) => ({
-        userId,
-        announcementId: announcement.id,
-      })),
-      skipDuplicates: true,
-    });
-  }
-
-  return prisma.userAnnouncement.findMany({
-    where: {
+  await prisma.userAnnouncement.createMany({
+    data: missing.map((announcement) => ({
       userId,
-      ...(weekOfUpdates ? { announcement: { createdAt: { gte: since } } } : {}),
-    },
-    relationLoadStrategy: "join",
-    include: { announcement: true },
-    orderBy: { announcement: { createdAt: "desc" } },
-    ...(weekOfUpdates ? {} : { take: ANNOUNCEMENT_LIMIT }),
+      announcementId: announcement.id,
+    })),
+    skipDuplicates: true,
   });
+
+  return readUserAnnouncements();
 };

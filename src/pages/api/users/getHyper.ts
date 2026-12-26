@@ -8,8 +8,10 @@ const handler: NextApiHandler = async (req, res) => {
   }
 
   try {
-    const session = await getSessionUser(new Headers(req.headers as Record<string, string>));
-    const user = await getHyperUser(true);
+    const [, user] = await Promise.all([
+      getSessionUser(new Headers(req.headers as Record<string, string>)),
+      getHyperUser(true),
+    ]);
     if (!user) {
       return res.status(400).json({ message: "Unable to find HyperAI from DB" });
     }

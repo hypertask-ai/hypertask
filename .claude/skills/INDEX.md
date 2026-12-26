@@ -31,15 +31,13 @@ Read the "when to load" column, open that SKILL.md, and follow it, including its
 | interrogate | Before coding, only for `valentin-review`: money, login and access, security, data that cannot be undone, approval readers and merge or release gates; never for ordinary `ai-review` | .claude/skills/interrogate/SKILL.md |
 | blast-radius | Before the PR for anything outside the usual lane | .claude/skills/blast-radius/SKILL.md |
 | simplify-before-pr | Before the PR | .claude/skills/simplify-before-pr/SKILL.md |
-| principle-test-behavior-not-implementation | Before the PR, inside simplify-before-pr: every new or changed test must fail if its imports returned `undefined` (pstack by Lauren Tan, MIT) | .claude/skills/principle-test-behavior-not-implementation/SKILL.md |
-| no-comments | Before the PR, inside simplify-before-pr: Comment Sicko (`.claude/agents/comment-sicko.md`) on the PR diff kills comments, lint and TypeScript suppressions and workaround code, also outside `src/` (pstack by Lauren Tan, MIT) | .claude/skills/no-comments/SKILL.md |
 | design-compliance | Before the PR (UI) | .claude/skills/design-compliance/SKILL.md |
 | update-docs | Before the PR (user-visible change) | .claude/skills/update-docs/SKILL.md |
 | verify-hypertask | The one verification skill: local before the PR (390x844 shot), Visual Regression before a UI merge, production after deploy, design QA against the ticket frame | .claude/skills/verify-hypertask/SKILL.md |
 
 API and MCP proof (REST `/api/mcp/*`, MCP `/mcp`, OAuth discovery, Code Mode) uses `.claude/skills/verify-mcp-api/SKILL.md` alongside verify-hypertask.
 
-Performance reviews use the official shared pstack installation, not repository copies. Before reporting measurements, load `~/.agents/skills/principle-explain-the-number/SKILL.md` and `~/.agents/skills/benchmark-checklist/SKILL.md`. Install or repair pstack from its official source if either path is missing; never copy its contents into this repository.
+Performance reviews use the official shared pstack installation, not repository copies. Before reporting measurements, load `~/.agents/skills/principle-explain-the-number/SKILL.md` and `~/.agents/skills/benchmark-checklist/SKILL.md`. Install or repair pstack from its official source if either path is missing; never copy its contents into this repository. `/no-comments` (and its Comment Sicko subagent) and `principle-test-behavior-not-implementation` come from that same shared pstack installation, run inside `simplify-before-pr`; this repository keeps no copy of either.
 
 Design work uses the shared `figma-design` and `design-lead` skills under `~/.agents/skills/`. When a change touches auth, billing, or user data, `fix-bug` also reads `.claude/skills/fix-bug/reference/security-findings.md`.
 
