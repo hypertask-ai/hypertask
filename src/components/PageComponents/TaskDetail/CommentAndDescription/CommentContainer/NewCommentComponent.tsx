@@ -505,7 +505,8 @@ const NewCommentComponent = () => {
                     onBlur={resetManualResizeIfEmpty}
                     data-manual-resize={manualEditorHeight !== null ? "true" : undefined}
                     style={{
-                      zIndex: aiChatOpen ? "var(--z-popup)" : "101",
+                      zIndex: "101",
+                      ...(aiChatOpen && { zIndex: "var(--z-popup)" }),
                       bottom: viewportGeometry
                         ? `${viewportGeometry.bottomInset}px`
                         : 0,
