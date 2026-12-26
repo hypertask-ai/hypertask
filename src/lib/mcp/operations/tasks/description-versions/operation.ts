@@ -14,11 +14,15 @@ import { htmlToMarkdown } from '@/utils/controllers/pages/htmlToMarkdown'
 function startQuery<T>(run: () => Promise<T>): Promise<T> {
   try {
     const promise = run()
-    promise.catch(() => {})
+    promise.catch((queryError: unknown) => {
+      console.warn("[descriptionVersions] Version query failed", queryError instanceof Error ? queryError.message : String(queryError))
+    })
     return promise
   } catch (error) {
     const rejected = Promise.reject(error)
-    rejected.catch(() => {})
+    rejected.catch((startError: unknown) => {
+      console.warn("[descriptionVersions] Version query failed to start", startError instanceof Error ? startError.message : String(startError))
+    })
     return rejected
   }
 }

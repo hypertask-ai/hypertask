@@ -21,7 +21,10 @@ export async function authenticateMcpTime(request: NextRequest) {
     };
   }
 
-  const body = await request.json().catch(() => null);
+  const body = await request.json().catch((error: unknown) => {
+    console.warn("[timeHelpers] Failed to parse request body", error instanceof Error ? error.message : String(error));
+    return null;
+  });
   return { ctx, body, response: null };
 }
 
