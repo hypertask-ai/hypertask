@@ -13,7 +13,9 @@ import { EMPTY_CARD_PARTS } from "@/lib/kanban/cardParts";
 const taskModule = rememberLoadedModule(() => import("../KanbanTaskComponents/task"));
 const loadTask = taskModule.load;
 if (typeof window !== "undefined") {
-  void loadTask().catch(() => {});
+  void loadTask().catch((preloadError: unknown) => {
+    console.warn("[board] card code preload failed", preloadError instanceof Error ? preloadError.message : String(preloadError));
+  });
 }
 const SeededTask = dynamic(() => import("../KanbanTaskComponents/task"));
 const Task = dynamic(loadTask, {
