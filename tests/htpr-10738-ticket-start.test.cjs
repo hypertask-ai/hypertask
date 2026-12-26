@@ -78,6 +78,21 @@ test("a desktop ticket starts with the comment box in the middle", async (t) => 
   assert.deepEqual(page.scrolls, [1150]);
 });
 
+test("the space for the title is known before the ticket's own code runs, and follows the title", async (t) => {
+  const page = openTicket(t);
+  const { document } = page.window;
+  let titleHeight = 109;
+  Object.defineProperty(page.window.HTMLElement.prototype, "offsetHeight", { get() { return this.dataset.titleContainer ? titleHeight : 0; } });
+  document.querySelector("section").insertAdjacentHTML("beforebegin", '<header data-title-container="title"></header>');
+  const reserved = () => document.documentElement.style.getPropertyValue("--ticket-title-h");
+  assert.equal(reserved(), "");
+  await page.arrive();
+  assert.equal(reserved(), "109px");
+  titleHeight = 146;
+  page.resize();
+  assert.equal(reserved(), "146px");
+});
+
 test("an unread ticket starts a third of a screen above its first new comment", async (t) => {
   const page = openTicket(t, { start: "firstUnread", thread: '<div id="new" data-ticket-first-unread="true"></div>' });
   page.tops.new = [1000, 80];

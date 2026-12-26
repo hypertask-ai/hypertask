@@ -1,4 +1,5 @@
 import { internalServerProblem } from '@/lib/api/problemDetails'
+import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { IdempotencyAccessError } from "@/lib/mcp/idempotency/idempotencyStore"
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
@@ -290,6 +291,9 @@ export async function POST(request: NextRequest) {
         { status: 404 }
       )
     }
+
+    const refusal = refusalOf(error)
+    if (refusal) return refusalResponse(refusal, request)
 
     reportMcpOperationCrash(request, error)
     return internalServerProblem(error, request)

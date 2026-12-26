@@ -70,6 +70,13 @@ test("the phone's top bar is complete before the person's details arrive", () =>
   assert.equal(account(bar), account(signedIn), "the picture lands in space that was already there");
 });
 
+test("on a ticket the phone's top bar belongs to the page and scrolls away with it, elsewhere it stays", () => {
+  const placement = (pathname) => ["absolute", "fixed"].filter((name) => topBar({ pathname }).classList.contains(name));
+  assert.deepEqual(placement("/detail/project-7049/6283"), ["absolute"]);
+  assert.deepEqual(placement("/my-tasks"), ["fixed"]);
+  assert.deepEqual(placement("/project"), ["fixed"]);
+});
+
 test("the phone's top bar never names a page it is not on", () => {
   const title = (pathname) => topBar({ pathname }).querySelector("span")?.textContent;
   assert.equal(title("/my-tasks"), "");
