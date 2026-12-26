@@ -304,7 +304,8 @@ export async function createImageAwareUserContent(
     try {
       const url = new URL(candidate);
       if (/\.(?:png|jpe?g|gif|webp)$/i.test(url.pathname)) imageUrls.add(url.href);
-    } catch {
+    } catch (error) {
+      console.warn("[chatStream/content] Skipped invalid image URL", error instanceof Error ? error.message : String(error));
     }
   }
 

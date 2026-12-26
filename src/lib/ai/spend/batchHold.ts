@@ -66,8 +66,12 @@ export async function holdPlanBatch(args: {
     });
     await writeIntent(args.idempotencyKey, { status: "held", reservation, estimateMicroUsd });
   } catch (error) {
-    if (reservation) await settlePlanAllowance(reservation, 0, "error").catch(() => undefined);
-    await releaseOwnedKey(redis, key, lockValue).catch(() => undefined);
+    if (reservation) await settlePlanAllowance(reservation, 0, "error").catch((settleError: unknown) => {
+      console.warn("[batchHold] Could not settle allowance after failed hold", settleError instanceof Error ? settleError.message : String(settleError));
+    });
+    await releaseOwnedKey(redis, key, lockValue).catch((releaseError: unknown) => {
+      console.warn("[batchHold] Could not release lock after failed hold", releaseError instanceof Error ? releaseError.message : String(releaseError));
+    });
     throw error;
   }
 }

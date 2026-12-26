@@ -26,7 +26,8 @@ export function writeDraft(userId: number, agentId: string, text: string): void 
   try {
     if (text.trim() === "") store.removeItem(key(userId, agentId));
     else store.setItem(key(userId, agentId), text);
-  } catch {
+  } catch (error) {
+    console.warn("[chatDrafts] Could not save draft", error instanceof Error ? error.message : String(error));
   }
 }
 
