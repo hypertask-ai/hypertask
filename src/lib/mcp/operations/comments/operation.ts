@@ -14,7 +14,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { withPublicWaitingActivities } from '@/lib/tasks/redactWaitingActivities'
 
-import { getMcpSessionAgentSummary } from '@/lib/mcp/agents'
+import { overlayDurableAgentDisplayName } from '@/lib/agents/publicAgent'
+import type { ProjectId, UserId } from '@/lib/ids'
+import { getMcpSessionAgentSummary, mapVisibleMcpAgent, mcpVisibleAgentSelect } from '@/lib/mcp/agents'
+import { withActivityMetadata } from '@/lib/mcp/comments/activityMetadata'
 import prisma from '@/lib/prisma'
 import {
   buildMcpImageUrls,
@@ -35,12 +38,16 @@ import { requireRole } from '@/lib/mcp/agents/scopes'
 import { RefusalError, ServerError } from '@/lib/api/refusal'
 
 import { buildMcpTaskUrl } from '@/lib/mcp/boards/links'
-import { reactionAgentIds } from '@/lib/mcp/comments/reactionResponse'
+import {
+  commentReactionInclude,
+  mapMcpCommentReaction,
+  reactionAgentIds,
+  type VisibleReactionAgents,
+} from '@/lib/mcp/comments/reactionResponse'
 import { loadVisibleReactionAgents } from '@/lib/mcp/comments/visibleReactionAgents'
 import { routeComment } from './agentChatterRouting'
 import { AGENT_LOG_NOTE, AGENT_LOG_NO_FILES, prepareAgentLogEntry, writeAgentLogEntry, type AgentLogPrincipal } from './agentLog'
 import { refuseNonMembers, resolveCommentMentions } from './commentMentions'
-import { applyDurableCommentAttribution, commentInclude, mapCommentToResponse } from './commentResponse'
 import type { AddCommentRequest, AddCommentResponse, CommentItem, ListCommentsResponse } from './types'
 import { validateAddComment } from './validateAddComment'
 import {
@@ -59,6 +66,95 @@ export type {
   ListCommentsResponse,
   McpMentionInput,
 } from './types'
+
+const commentInclude = (userId: UserId | number, projectId: ProjectId | number) => ({
+  creator: {
+    select: {
+      id: true,
+      email: true,
+      displayName: true
+    }
+  },
+  agent: {
+    select: mcpVisibleAgentSelect(userId, projectId),
+  },
+  attachments: {
+    select: {
+      id: true,
+      fileName: true,
+      fileType: true,
+      fileSize: true,
+      fileSource: true
+    }
+  },
+  reactions: commentReactionInclude
+})
+
+function mapCommentToResponse(
+  comment: any,
+  userId: UserId | number,
+  projectId: ProjectId | number,
+  includeActivity = false,
+  reactionAgents: VisibleReactionAgents = new Map()
+): CommentItem {
+  const agent = mapVisibleMcpAgent(comment.agent, userId, projectId)
+  const agentVisible = !comment.agent ? !comment.agentDisplayName : Boolean(agent)
+  const agentDisplayName = agentVisible
+    ? comment.agentDisplayName
+    : 'Private agent'
+  const mappedComment: CommentItem = {
+    id: comment.id,
+    text: comment.text,
+    commentText: comment.commentText || comment.text,
+    createdAt: comment.createdAt.toISOString(),
+    editedAt: comment.editedAt?.toISOString() ?? null,
+    kind: comment.kind ?? null,
+    editedBy: comment.editedByUserId != null
+      ? {
+          userId: comment.editedByUserId,
+          agentId: comment.editedByAgentId && reactionAgents.has(comment.editedByAgentId) ? comment.editedByAgentId : null,
+          ...(comment.editedByAgentId ? { isAgent: true as const } : {})
+        }
+      : null,
+    creatorId: comment.creatorId || undefined,
+    creator: comment.creator ? {
+      id: comment.creator.id,
+      email: comment.creator.email,
+      displayName: comment.creator.displayName || undefined
+    } : undefined,
+    ...(agent ? { agent } : {}),
+    ...(agentDisplayName
+      ? { agent_display_name: agentDisplayName }
+      : {}),
+    attachments: comment.attachments.map((a: any) => ({
+      id: a.id,
+      fileName: a.fileName || '',
+      fileType: a.fileType,
+      fileSize: a.fileSize ? (typeof a.fileSize === 'string' ? parseInt(a.fileSize) || 0 : a.fileSize) : 0,
+      fileSource: a.fileSource || ''
+    })),
+    reactions: comment.reactions.map((reaction: Parameters<typeof mapMcpCommentReaction>[0]) =>
+      mapMcpCommentReaction(reaction, reactionAgents)
+    )
+  }
+
+  if (!includeActivity) return mappedComment
+
+  return withActivityMetadata(mappedComment, comment.activity)
+}
+
+function applyDurableCommentAttribution<T extends object>(
+  mapped: T,
+  comment: any,
+  userId: UserId | number,
+  projectId: ProjectId | number
+): T {
+  return overlayDurableAgentDisplayName(mapped, {
+    hasAgentRow: Boolean(comment.agent),
+    visibleAgent: mapVisibleMcpAgent(comment.agent, userId, projectId),
+    storedDisplayName: comment.agentDisplayName,
+  })
+}
 
 type AgentLogEntry = { principal: AgentLogPrincipal; text: string }
 

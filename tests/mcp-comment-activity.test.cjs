@@ -10,7 +10,6 @@ const servicePath = path.join(
   'src/lib/mcp-server/lib/services/comment.service.ts'
 )
 const routeSource = fs.readFileSync(routePath, 'utf8').replace(/\s+/g, ' ')
-const responseSource = fs.readFileSync(path.join(root, 'src/lib/mcp/operations/comments/commentResponse.ts'), 'utf8').replace(/\s+/g, ' ')
 const serviceSource = fs.readFileSync(servicePath, 'utf8').replace(/\s+/g, ' ')
 
 const jiti = require('jiti')(
@@ -66,13 +65,13 @@ test('include_activity=true drops the DbNull filter and passes through the MCP c
 })
 
 test('comment agent identities are filtered for the task board', () => {
-  assert.match(responseSource, /select: mcpVisibleAgentSelect\(userId, projectId\)/)
+  assert.match(routeSource, /select: mcpVisibleAgentSelect\(userId, projectId\)/)
   assert.match(
-    responseSource,
+    routeSource,
     /mapVisibleMcpAgent\(comment\.agent, userId, projectId\)/
   )
-  assert.match(responseSource, /!comment\.agent \? !comment\.agentDisplayName/)
-  assert.match(responseSource, /overlayDurableAgentDisplayName\(/)
+  assert.match(routeSource, /!comment\.agent \? !comment\.agentDisplayName/)
+  assert.match(routeSource, /overlayDurableAgentDisplayName\(/)
   assert.match(
     routeSource,
     /mapCommentToResponse\(comment, user\.id, task\.projectId, includeActivity, reactionAgents\)/
@@ -81,7 +80,7 @@ test('comment agent identities are filtered for the task board', () => {
 
 test('activity serialization preserves TaskLabel status and label payload', () => {
   assert.match(
-    responseSource,
+    routeSource,
     /if \(!includeActivity\) return mappedComment return withActivityMetadata\(mappedComment, comment\.activity\)/
   )
 
