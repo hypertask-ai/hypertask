@@ -1,3 +1,4 @@
+import { internalServerProblem } from '@/lib/api/problemDetails'
 import { chatContentScopeWhere } from "@/lib/agents/chatContentScope"
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes"
 import { TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence"
@@ -125,11 +126,7 @@ export async function GET(
     })
   } catch (error: any) {
     if (error instanceof TaskTeamScopeError) return NextResponse.json({ success: false, error: error.message }, { status: 404 })
-    console.error('[mcp chat] GET messages failed:', error)
-    return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to load chat messages' },
-      { status: 500 }
-    )
+    return internalServerProblem(error, request, 'Failed to load chat messages')
   }
 
   })(request)
@@ -218,6 +215,7 @@ export async function POST(
       )
     }
     const existing = await prisma.chatMessage.findUnique({
+      relationLoadStrategy: 'join',
       where: { replyToMessageId },
       include: { ticketProposal: { select: chatTicketProposalSelect } },
     })
@@ -324,6 +322,7 @@ export async function POST(
       if (error instanceof TaskTeamScopeError) return NextResponse.json({ success: false, error: error.message }, { status: 404 })
       if (error?.code !== 'P2002') throw error
       const existing = await prisma.chatMessage.findUnique({
+        relationLoadStrategy: 'join',
         where: { replyToMessageId },
         include: { ticketProposal: { select: chatTicketProposalSelect } },
       })
@@ -349,11 +348,7 @@ export async function POST(
     })
   } catch (error: any) {
     if (error instanceof TaskTeamScopeError) return NextResponse.json({ success: false, error: error.message }, { status: 404 })
-    console.error('[mcp chat] POST message failed:', error)
-    return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to add chat message' },
-      { status: 500 }
-    )
+    return internalServerProblem(error, request, 'Failed to add chat message')
   }
 
   })(request)

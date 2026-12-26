@@ -5,6 +5,9 @@
     "name": "@hypertask/hypertask_cli",
     "version": "2.0.10"
   },
+  "latestCliRelease": {
+    "version": "0.2.78"
+  },
   "jobs": [
     {
       "id": "identity.context",
@@ -12,9 +15,16 @@
       "matches": {
         "api": ["^(GET|POST) /api/mcp/hello$", "^GET /api/mcp/user/context$", "^GET /api/mcp/features$"],
         "mcp": ["^hypertask_(hello|get_user_context)$", "^hypertask_list_features$"],
-        "cli": ["^(context|status)$"],
+        "cli": ["^(context|status)$", "^agent owner$", "^help features$"],
         "ai_chat": ["^hypertask_get_user_context$"],
         "hyperai": ["^hypertask_(hello|get_user_context)$", "^hypertask_list_features$"]
+      },
+      "planned": {
+        "cli": {
+          "issue": "https://app.hypertask.ai/detail/project-15/10883",
+          "expires": "2027-01-24",
+          "entries": ["agent owner", "help features"]
+        }
       }
     },
     {
@@ -40,9 +50,16 @@
           "^GET /api/mcp/tasks/\\[taskId\\]/agent-activity$"
         ],
         "mcp": ["^hypertask_(agent_presence|list_agents)$"],
-        "cli": ["^presence$", "^agents list$", "^agents get$", "^agents archive$"],
+        "cli": ["^presence$", "^agents list$", "^agents get$", "^agents archive$", "^task agent-log$"],
         "ai_chat": ["^hypertask_(agent_presence|ask_agent)$", "^hypertask_list_agents$"],
         "hyperai": ["^hypertask_(agent_presence|list_agents)$"]
+      },
+      "planned": {
+        "cli": {
+          "issue": "https://app.hypertask.ai/detail/project-15/10883",
+          "expires": "2027-01-24",
+          "entries": ["task agent-log"]
+        }
       }
     },
     {
@@ -126,7 +143,8 @@
           "^admin connections list$",
           "^admin agents delete$",
           "^agents delete$",
-          "^agents update$"
+          "^agents update$",
+          "^agents setup$"
         ],
         "ai_chat": [
           "^hypertask_create_agent$",
@@ -146,6 +164,13 @@
           "^hypertask_request_board_access$",
           "^hypertask_get_board_access_request$"
         ]
+      },
+      "planned": {
+        "cli": {
+          "issue": "https://app.hypertask.ai/detail/project-15/10883",
+          "expires": "2027-01-24",
+          "entries": ["agents setup"]
+        }
       }
     },
     {
@@ -180,9 +205,16 @@
       "matches": {
         "api": ["^GET /api/mcp/tasks$", "^GET /api/mcp/tasks/mine$"],
         "mcp": ["^hypertask_(list_tasks|get_tasks)$"],
-        "cli": ["^task (list|get)$"],
+        "cli": ["^task (list|get)$", "^blockers$"],
         "ai_chat": ["^hypertask_(list_tasks|get_tasks|my_tasks)$", "^hypertask_show_ticket_rows$"],
         "hyperai": ["^hypertask_(list_tasks|get_tasks)$"]
+      },
+      "planned": {
+        "cli": {
+          "issue": "https://app.hypertask.ai/detail/project-15/10883",
+          "expires": "2027-01-24",
+          "entries": ["blockers"]
+        }
       }
     },
     {
@@ -295,9 +327,16 @@
       "matches": {
         "api": ["^(POST|PATCH) /api/mcp/projects$", "^PATCH /api/mcp/projects/\\[projectId\\]$", "^(POST|PATCH) /api/mcp/projects/archive$", "^(GET|PUT|DELETE) /api/mcp/projects/\\[projectId\\]/instructions$", "^POST /api/mcp/projects/\\[projectId\\]/members$", "^POST /api/mcp/teams/\\[teamId\\]/boards$", "^PUT /api/mcp/projects/\\[projectId\\]/playbook$", "^PUT /api/mcp/projects/\\[projectId\\]/github$"],
         "mcp": ["^hypertask_(create_board|project_admin|board_config)$", "^hypertask_rename_board$", "^hypertask_set_board_github_repos$"],
-        "cli": ["^project (create-board|archive|invite|instructions)( |$)", "^project delete$", "^project update$"],
+        "cli": ["^project (create-board|archive|invite|instructions)( |$)", "^project delete$", "^project update$", "^agent join$"],
         "ai_chat": ["^hypertask_(create_board|project_admin|board_config)$", "^hypertask_rename_board$"],
         "hyperai": ["^hypertask_(create_board|project_admin|board_config)$", "^hypertask_rename_board$", "^hypertask_set_board_github_repos$"]
+      },
+      "planned": {
+        "cli": {
+          "issue": "https://app.hypertask.ai/detail/project-15/10883",
+          "expires": "2027-01-24",
+          "entries": ["agent join"]
+        }
       }
     },
     {
@@ -339,9 +378,16 @@
       "matches": {
         "api": ["^(GET|POST|PATCH|DELETE) /api/mcp/comments($|/\\[comment_id\\]$)", "^POST /api/mcp/comments/\\[comment_id\\]/reactions$"],
         "mcp": ["^hypertask_(get_comments_for_task|add_comment_to_task|update_comment|delete_comment)$"],
-        "cli": ["^comment (list|add|update|delete)$", "^agent say$", "^comment react$", "^comment unreact$"],
+        "cli": ["^comment (list|add|update|delete)$", "^agent say$", "^comment react$", "^comment unreact$", "^task blocker-comment$"],
         "ai_chat": ["^hypertask_(get_comments_for_task|add_comment|update_comment|delete_comment)$"],
         "hyperai": ["^hypertask_(get_comments_for_task|add_comment_to_task|update_comment|delete_comment)$"]
+      },
+      "planned": {
+        "cli": {
+          "issue": "https://app.hypertask.ai/detail/project-15/10883",
+          "expires": "2027-01-24",
+          "entries": ["task blocker-comment"]
+        }
       }
     },
     {
@@ -495,10 +541,20 @@
           "^agent replay$",
           "^agents webhook configure$",
           "^agents webhook get$",
-          "^agents webhook rotate-secret$"
+          "^agents webhook rotate-secret$",
+          "^agents webhook delete$",
+          "^agents webhook replay$",
+          "^agents webhook test$"
         ],
         "ai_chat": ["^hypertask_agent_webhook$"],
         "hyperai": ["^hypertask_agent_webhook$"]
+      },
+      "planned": {
+        "cli": {
+          "issue": "https://app.hypertask.ai/detail/project-15/10883",
+          "expires": "2027-01-24",
+          "entries": ["agents webhook delete", "agents webhook replay", "agents webhook test"]
+        }
       }
     },
     {
@@ -507,11 +563,18 @@
       "matches": {
         "api": ["^POST /api/mcp/feedback$"],
         "mcp": ["^hypertask_report_feedback$"],
+        "cli": ["^feedback$"],
         "hyperai": ["^hypertask_report_feedback$"]
       },
       "exclusions": {
-        "cli": "The hypertask feedback command ships in hypertask-ai/cli and calls the REST endpoint; the pinned CLI inventory predates it.",
         "ai_chat": "Native AI Chat keeps the existing in-app feedback surface rather than exposing the MCP feedback tool."
+      },
+      "planned": {
+        "cli": {
+          "issue": "https://app.hypertask.ai/detail/project-15/10856",
+          "expires": "2027-01-04",
+          "entries": ["feedback"]
+        }
       }
     },
     {
@@ -532,12 +595,19 @@
       "title": "Inspect client capabilities and reject unknown routes",
       "matches": {
         "api": ["^(GET|POST|PATCH|PUT|DELETE) /api/mcp/\\[...notFound\\]$"],
-        "cli": ["^capabilities$"]
+        "cli": ["^capabilities$", "^completion bash$", "^completion fish$", "^completion zsh$", "^version$"]
       },
       "exclusions": {
         "mcp": "MCP protocol discovery already returns the live tool catalog.",
         "ai_chat": "AI Chat tool discovery is internal to the model runtime.",
         "hyperai": "HyperAI inherits the canonical MCP registry at runtime."
+      },
+      "planned": {
+        "cli": {
+          "issue": "https://app.hypertask.ai/detail/project-15/10883",
+          "expires": "2027-01-24",
+          "entries": ["completion bash", "completion fish", "completion zsh", "version"]
+        }
       }
     }
   ]

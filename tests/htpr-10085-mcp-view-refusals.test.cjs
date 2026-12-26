@@ -25,7 +25,8 @@ async function check(run, message, reason) {
   assert.equal(viewMutationRefusal(caught).status, 400);
   const response = refusal.refusalResponse(refusal.refusalOf(caught));
   assert.equal(response.status, 400);
-  assert.deepEqual(await response.json(), { success: false, error: message, code: reason });
+  const { type, title, status, detail, instance, ...legacy } = await response.json();
+  assert.deepEqual(legacy, { success: false, error: message, code: reason });
 }
 
 test('native view settings expose typed refusals without changing messages', async () => {

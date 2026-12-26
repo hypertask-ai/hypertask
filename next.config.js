@@ -258,14 +258,14 @@ const nextConfig = {
       "react-joyride$": require.resolve("react-joyride"),
       // Browser lockdown can freeze inherited Error fields; preserve markdown's
       // behavior with own prototype defaults rather than strict-mode assignment.
-      "vfile-message$": require.resolve("./src/lib/vendor/vfile-message.mjs"),
+      "vfile-message$": require.resolve("./src/lib/vendor/vfile-message.ts"),
     };
     return config;
   },
   turbopack: {
     resolveAlias: {
       "react-joyride": require.resolve("react-joyride"),
-      "vfile-message": require.resolve("./src/lib/vendor/vfile-message.mjs"),
+      "vfile-message": require.resolve("./src/lib/vendor/vfile-message.ts"),
       ioredis: { "edge-light": require.resolve("./src/lib/ioredis-edge-shim.ts") },
     },
   },

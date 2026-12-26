@@ -16,6 +16,7 @@ import {
   isFeatureEnabled,
 } from '@/lib/flags'
 import { HTPR_10376_LOCK_AGENT_OAUTH_SCOPE_FLAG } from '@/lib/flags/definitions/htpr-10376-lock-agent-oauth-scope'
+import { HTPR_10709_MCP_OAUTH_REFRESH_FLAG } from '@/lib/flags/definitions/htpr-10709-mcp-oauth-refresh'
 import {
   agentWithinTeamWhere,
   getManagementKeyTeam,
@@ -51,7 +52,7 @@ async function resolveAgentGrantInTx(tx: Prisma.TransactionClient, agentId: stri
 }
 
 const MOBILE_REDIRECT_URI = 'hypertask-native://oauth/callback'
-const MOBILE_ACCESS_TOKEN_EXPIRY_SECONDS = 60 * 60
+const REFRESHABLE_ACCESS_TOKEN_EXPIRY_SECONDS = 60 * 60
 const DEFAULT_ACCESS_TOKEN_EXPIRY_SECONDS = 90 * 24 * 60 * 60
 const REFRESH_TOKEN_EXPIRY_SECONDS = 90 * 24 * 60 * 60
 const SERIALIZABLE_ATTEMPTS = 3
@@ -66,6 +67,17 @@ function createRefreshToken(): string {
 
 function clientSupportsRefresh(grantTypes: unknown): boolean {
   return Array.isArray(grantTypes) && grantTypes.includes('refresh_token')
+}
+
+async function clientReceivesRefreshToken(
+  client: { grantTypes: unknown; redirectUri: string },
+  lockAgentOAuthScope: boolean,
+  userId: number,
+): Promise<boolean> {
+  if (!clientSupportsRefresh(client.grantTypes)) return false
+  if (client.redirectUri === MOBILE_REDIRECT_URI) return true
+  if (lockAgentOAuthScope && (await isFeatureEnabled(HTPR_10709_MCP_OAUTH_REFRESH_FLAG, userId))) return true
+  return false
 }
 
 function accessTokenIdentity(token: string): { jti: string; expiresAt: Date } {
@@ -211,7 +223,7 @@ async function exchangeRefreshToken(formData: FormData) {
     stored.user.id,
     stored.user.email,
     stored.clientId,
-    MOBILE_ACCESS_TOKEN_EXPIRY_SECONDS,
+    REFRESHABLE_ACCESS_TOKEN_EXPIRY_SECONDS,
   )
   const nextAccessIdentity = accessTokenIdentity(nextAccessToken)
   const nextRefreshToken = createRefreshToken()
@@ -305,7 +317,7 @@ async function exchangeRefreshToken(formData: FormData) {
   }
   return tokenResponse(
     nextAccessToken,
-    MOBILE_ACCESS_TOKEN_EXPIRY_SECONDS,
+    REFRESHABLE_ACCESS_TOKEN_EXPIRY_SECONDS,
     nextRefreshToken,
   )
 }
@@ -469,12 +481,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'invalid_grant', error_description: 'Invalid paired agent' }, { status: 400 });
     }
 
-    let isRefreshCapableMobile =
-      authCode.redirect_uri === MOBILE_REDIRECT_URI &&
-      !agentId &&
-      clientSupportsRefresh(client.grant_types)
-    let accessTokenExpirySeconds = isRefreshCapableMobile
-      ? MOBILE_ACCESS_TOKEN_EXPIRY_SECONDS
+    const refreshEligibleClient = await clientReceivesRefreshToken(
+      { grantTypes: client.grant_types, redirectUri: authCode.redirect_uri },
+      lockAgentOAuthScope,
+      authCode.user.id,
+    )
+    let issuesRefreshToken = refreshEligibleClient && !agentId
+    let accessTokenExpirySeconds = issuesRefreshToken
+      ? REFRESHABLE_ACCESS_TOKEN_EXPIRY_SECONDS
       : DEFAULT_ACCESS_TOKEN_EXPIRY_SECONDS
     let devicePairingId = authCode.devicePairingId
     let session: { accessToken: string; refreshToken?: string; analyticsKey?: string | null } | null = null
@@ -513,8 +527,8 @@ export async function POST(request: NextRequest) {
               const agentGrant = agentId ? await resolveAgentGrantInTx(tx, agentId, authCode.user.id) : undefined
               agentTokenJti = agentGrant?.agentTokenJti
               agentTeamScope = agentGrant?.agentTeamScope
-              isRefreshCapableMobile = authCode.redirect_uri === MOBILE_REDIRECT_URI && !agentId && clientSupportsRefresh(client.grant_types)
-              accessTokenExpirySeconds = isRefreshCapableMobile ? MOBILE_ACCESS_TOKEN_EXPIRY_SECONDS : DEFAULT_ACCESS_TOKEN_EXPIRY_SECONDS
+              issuesRefreshToken = refreshEligibleClient && !agentId
+              accessTokenExpirySeconds = issuesRefreshToken ? REFRESHABLE_ACCESS_TOKEN_EXPIRY_SECONDS : DEFAULT_ACCESS_TOKEN_EXPIRY_SECONDS
             } else if (agentId) {
               if (
                 agentTeamScope &&
@@ -590,11 +604,10 @@ export async function POST(request: NextRequest) {
                 const { deliverDeviceOAuthCredential } = await import('@/lib/auth/devicePairingOAuth');
                 await deliverDeviceOAuthCredential(tx, lockAgentOAuthScope ? { ...authCode, agent_id: agentId ?? null } : authCode, agentTokenJti, accessToken);
               }
-              if (!isRefreshCapableMobile) {
-                const analyticsKey = authCode.redirect_uri !== MOBILE_REDIRECT_URI
-                  ? await enqueueAgentConnection(tx, authCode.user.id, accessToken, "mcp", client.client_name) : null
-                return { accessToken, analyticsKey }
-              }
+              const analyticsKey = authCode.redirect_uri === MOBILE_REDIRECT_URI
+                ? null
+                : await enqueueAgentConnection(tx, authCode.user.id, accessToken, "mcp", client.client_name)
+              if (!issuesRefreshToken) return { accessToken, analyticsKey }
 
               const accessIdentity = accessTokenIdentity(accessToken)
               const refreshToken = createRefreshToken()
@@ -610,7 +623,7 @@ export async function POST(request: NextRequest) {
                   expiresAt: new Date(Date.now() + REFRESH_TOKEN_EXPIRY_SECONDS * 1000),
                 },
               })
-              return { accessToken, refreshToken }
+              return { accessToken, refreshToken, analyticsKey }
             } catch (error) {
               throw new OAuthTokenSigningError(error)
             }

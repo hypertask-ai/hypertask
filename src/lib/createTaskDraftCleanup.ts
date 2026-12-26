@@ -9,5 +9,7 @@ export const purgeLegacyCreateTaskDrafts = () => {
       if (key?.startsWith(LEGACY_CREATE_TASK_DRAFT_PREFIX)) staleKeys.push(key);
     }
     staleKeys.forEach((key) => localStorage.removeItem(key));
-  } catch {}
+  } catch (error) {
+    console.warn("[create-task-drafts] legacy draft cleanup failed", error instanceof Error ? error.name : "unknown");
+  }
 };

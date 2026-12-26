@@ -1,9 +1,9 @@
 {
   "name": "hypertask_tasks",
-  "does": "Read, create, update, move, assign and relate tickets, including context, trees and description versions.",
-  "use_when": "Use when working with a known ticket or a filtered board queue; list finds overdue work and context includes comments and recent activity.",
-  "do_not_use_when": "Do not use for fuzzy text discovery or editing comments; use hypertask_search or hypertask_comments instead.",
-  "parameters_and_caveats": "action selects an operation; input contains only that operation’s documented fields. response_format defaults to concise for reads; detailed retains full fields. limit defaults to 20 (maximum 50) and offset defaults to 0 for bounded read results; use returned pagination or narrower filters. Prefer ticket_number (for example HTPR-1234); get accepts one identifier or a list, and the same fields projection as list. Context requires task_id and project_id. Normal, Archive and Deleted describe storage state, not workflow columns; section names describe workflow. move changes column on the same board when target_project_id is the ticket's current board and target_section_id is the new column.",
+  "does": "Read, create, update, move, assign and relate tickets, with context, trees and description versions.",
+  "use_when": "You know the ticket or want a filtered board queue; list finds overdue work.",
+  "do_not_use_when": "Finding text or editing comments; use hypertask_search or hypertask_comments.",
+  "parameters_and_caveats": "Prefer ticket_number. Normal, Archive and Deleted are storage states, not columns. move changes column on the same board using target_project_id as the current board with target_section_id.",
   "actions": {
     "list": {
       "tool": "hypertask_list_tasks",
@@ -74,7 +74,7 @@
     },
     "move": {
       "tool": "hypertask_move_task_between_boards",
-      "description": "Moves a ticket to another column or another board. To change column on the SAME board, pass the ticket's current board as target_project_id together with target_section_id; the ticket keeps its number.",
+      "description": "Moves a ticket to another column or board. For a column on the SAME board, pass the current board as target_project_id with target_section_id.",
       "read_only": false,
       "permission": "data",
       "as_agent": "board"

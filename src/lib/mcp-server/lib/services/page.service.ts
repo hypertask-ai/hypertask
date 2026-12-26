@@ -9,13 +9,20 @@ import {
 } from '../../validations/page.validation';
 import { generateCorrelationId } from '../../utils/correlation';
 import { logger } from '../../utils/logger';
+import {
+  idempotencyKeyForInvocation,
+  type McpInvocationIdentity,
+} from '../../utils/invocation-idempotency';
 
 type PageApiResponse = Record<string, unknown>;
 
 export class PageService {
   constructor(private readonly apiClient: IApiClient) {}
 
-  async createPage(params: unknown): Promise<PageApiResponse> {
+  async createPage(
+    params: unknown,
+    invocation?: McpInvocationIdentity
+  ): Promise<PageApiResponse> {
     const correlationId = generateCorrelationId();
 
     try {
@@ -32,11 +39,19 @@ export class PageService {
         parentPageId: validatedInput.parent_page_id,
       });
 
+      const idempotencyKey = idempotencyKeyForInvocation(
+        'create_page',
+        invocation,
+        validatedInput
+      );
       return await this.apiClient.makeRequest<PageApiResponse>(
         '/mcp/pages/create',
         {
           method: 'POST',
           body: JSON.stringify(validatedInput),
+          ...(idempotencyKey
+            ? { headers: { 'Idempotency-Key': idempotencyKey } }
+            : {}),
         },
         correlationId
       );

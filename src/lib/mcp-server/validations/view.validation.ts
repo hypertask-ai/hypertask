@@ -1,17 +1,18 @@
 
 import { z } from 'zod';
-import { SORTING_MODES, SUBTASK_SETTINGS } from '@/models/Views/model';
 import { getConfig } from '../config/index';
 import {
   createTaskIdentificationArraySchema,
   createTaskIdentificationBaseSchema,
 } from './common/task-identification';
+import { createSearchPaginationSchema } from './common/pagination';
 import {
-  paginationSchema,
-  sortOrderSchema,
-  createSearchPaginationSchema,
-} from './common/pagination';
-import { VIEW_LIST_SORT_FIELDS } from '@/lib/mcp/views/viewRefusal';
+  viewFilterFields,
+  viewsCreateOperation,
+  viewSettingFields,
+  viewsListOperation,
+  viewVisibilitySchema,
+} from '@/lib/mcp/registry/views';
 import {
   priorityFilterNoNoneSchema,
   priorityFilterSchema,
@@ -41,18 +42,8 @@ export function getGetTasksBaseSchema() {
 }
 
 export function getListViewsInputSchema() {
-    return z
-      .object({
-        project_id: z.number().int().positive().optional(),
-        visibility: z.enum(["Public", "Private"]).optional(),
-      })
-      .merge(paginationSchema)
-      .extend({
-        sort_by: z.enum(VIEW_LIST_SORT_FIELDS).optional(),
-        sort_order: sortOrderSchema,
-      })
-      .strict()
-  }
+  return viewsListOperation.request;
+}
 
 export const ListViewsInputSchema = getListViewsInputSchema();
 export type ListViewInput = z.infer<typeof ListViewsInputSchema>;
@@ -68,56 +59,10 @@ export function getViewInputSchema() {
 export const GetViewInputSchema = getViewInputSchema();
 export type GetViewInput = z.infer<typeof ListViewsInputSchema>;
 
-const viewVisibilitySchema = z.enum(['Public', 'Private']);
-const viewMatchSchema = z.enum(['ALL', 'ANY']);
-const labelMatchSchema = z.enum(['ALL', 'ANY', 'HIDE']);
-const viewSortingModeSchema = z.enum(SORTING_MODES);
-const viewSortingOrderSchema = z.enum(['Ascending', 'Descending']);
-const viewSubtaskSettingSchema = z.enum(SUBTASK_SETTINGS).describe(
-  'None hides subtasks and their count; Parent shows parent tasks with a subtask count; Flattened shows subtasks as rows; Card shows subtasks on parent cards; Flattened_Card does both.',
-);
-const viewSortingStackSchema = z
-  .array(
-    z
-      .object({
-        mode: viewSortingModeSchema.exclude(['Manual']),
-        order: viewSortingOrderSchema,
-      })
-      .strict(),
-  )
-  .max(2);
 const viewIdSchema = z.string().uuid();
-const viewAssigneeIdSchema = z.union([
-  z.number().int().positive(),
-  z.string().uuid(),
-]);
-const nativeBoardFiltersSchema = z.record(z.string(), z.unknown());
-const visibleSectionIdsSchema = z.array(z.number().int().positive());
 
 export function getCreateViewInputSchema() {
-  return z
-    .object({
-      project_id: z.number().int().positive(),
-      title: z.string().trim().min(1),
-      visibility: viewVisibilitySchema.optional(),
-      filters: z
-        .object({
-          label_names: z.array(z.string().min(1)).optional(),
-          assignee_ids: z.array(viewAssigneeIdSchema).optional(),
-          match: viewMatchSchema.optional(),
-          label_match: labelMatchSchema.optional(),
-        })
-        .strict()
-        .optional(),
-      board_filters: nativeBoardFiltersSchema.optional(),
-      visible_section_ids: visibleSectionIdsSchema.optional(),
-      sorting_mode: viewSortingModeSchema.optional(),
-      sorting_order: viewSortingOrderSchema.optional(),
-      sorting_stack: viewSortingStackSchema.optional(),
-      subtask_setting: viewSubtaskSettingSchema.optional(),
-      set_as_default: z.boolean().optional(),
-    })
-    .strict();
+  return viewsCreateOperation.request;
 }
 
 export const CreateViewInputSchema = getCreateViewInputSchema();
@@ -129,17 +74,8 @@ export function getUpdateViewBaseSchema() {
       viewId: viewIdSchema,
       title: z.string().trim().min(1).optional(),
       visibility: viewVisibilitySchema.optional(),
-      label_names: z.array(z.string().min(1)).optional(),
-      assignee_ids: z.array(viewAssigneeIdSchema).optional(),
-      match: viewMatchSchema.optional(),
-      label_match: labelMatchSchema.optional(),
-      board_filters: nativeBoardFiltersSchema.optional(),
-      visible_section_ids: visibleSectionIdsSchema.optional(),
-      sorting_mode: viewSortingModeSchema.optional(),
-      sorting_order: viewSortingOrderSchema.optional(),
-      sorting_stack: viewSortingStackSchema.optional(),
-      subtask_setting: viewSubtaskSettingSchema.optional(),
-      set_as_default: z.boolean().optional(),
+      ...viewFilterFields,
+      ...viewSettingFields,
     })
     .strict();
 }

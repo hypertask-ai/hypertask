@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { mobileFloatingDockHeight } from "./mobileDockHeight";
-import { shouldShowMobilePrimaryDock } from "./mobileShellVisibility";
+import { shouldShowMobileDock } from "./mobileShellVisibility";
 
 type MobileFloatingActionButtonProps = {
   ariaLabel: string;
@@ -26,7 +26,7 @@ const MobileFloatingActionButton = ({
   const bottom =
     bottomOffset !== undefined
       ? `calc(${bottomOffset}px + 16px)`
-      : (shouldShowMobilePrimaryDock(pathname))
+      : shouldShowMobileDock(pathname)
         ? `calc(${mobileFloatingDockHeight(true)} + 16px + env(safe-area-inset-bottom))`
         : "calc(var(--mobile-dock-h, 0px) + 16px + env(safe-area-inset-bottom))";
   return (

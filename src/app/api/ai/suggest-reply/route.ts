@@ -16,6 +16,7 @@ import {
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { configureAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
 import { warnIfAllowanceRefused } from "@/app/api/ai/_lib/allowanceRefusal";
+import type { TaskId, UserId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -76,7 +77,7 @@ function sanitizeReplyHtml(html: string): string {
 
 type ReplyContext = Awaited<ReturnType<typeof fetchReplyContext>>;
 
-async function fetchReplyContext(taskId: number, userId: number) {
+async function fetchReplyContext(taskId: TaskId | number, userId: UserId | number) {
   return prisma.task.findFirst({
     where: {
       id: taskId,
@@ -114,7 +115,7 @@ async function fetchReplyContext(taskId: number, userId: number) {
   });
 }
 
-async function generateSuggestion(task: NonNullable<ReplyContext>, userId: number) {
+async function generateSuggestion(task: NonNullable<ReplyContext>, userId: UserId | number) {
   const comments = [...task.comments].reverse();
   const commentTranscript = comments.length
     ? comments
@@ -177,7 +178,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  let taskId: number;
+  let taskId: TaskId | number;
   try {
     const body = suggestReplyRequestSchema.parse(await request.json());
     taskId = body.taskId;

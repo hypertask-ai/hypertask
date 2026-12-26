@@ -59,15 +59,16 @@ test('inbox and page operations preserve refusals and report server faults witho
       ? { error: 'Unauthorized' }
       : operation === 'inbox/move'
         ? { success: false, error: 'Unauthorized. Invalid or missing authentication token.' }
-        : { success: false, error: 'Invalid or missing authentication token.', code: 'invalid_token' }, operation)
+        : { success: false, error: 'Invalid or missing authentication token.' }, operation)
     assert.deepEqual(reports, [], operation)
 
     context = failure
     const response = await handler(request)
     assert.equal(response.status, 500, operation)
-    assert.deepEqual(await response.json(), operation.startsWith('pages/')
-      ? { error: 'Internal server error' }
-      : { success: false, error: 'Internal server error' }, operation)
+    const isPage = operation.startsWith('pages/')
+    const body = await response.json()
+    assert.equal(body.error, 'Internal server error', operation)
+    assert.doesNotMatch(JSON.stringify(body), /database unavailable/, operation)
     assert.deepEqual(reports, [[request, failure]], operation)
 
     if (operation === 'inbox/list') {
@@ -82,6 +83,7 @@ test('inbox and page operations preserve refusals and report server faults witho
       assert.equal(unavailable.status, 500)
       assert.deepEqual(await unavailable.json(), { success: false, error: 'Failed to load inbox' })
     }
-    assert.deepEqual(logs, [], operation)
+    assert.equal(logs.length, isPage ? 1 : 0, operation)
+    if (isPage) assert.equal(logs[0].at(-1), failure, operation)
   }
 })

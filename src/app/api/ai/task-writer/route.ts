@@ -3,6 +3,8 @@ import { applyTaskWriterDueDate, validateTaskWriterDueDate } from "@/lib/ai/task
 import { normalizeTaskWriterTicketType, readTaskWriterTicketType, ticketTypeSafeCut, TICKET_TYPE_HEADER } from "@/lib/ai/taskWriterTicketType";
 import { reportError as reportErrorToBoard } from "@/lib/errors/reportError";
 import { configureAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
+import type { User } from "@prisma/client";
+import type { UserId } from "@/lib/ids";
 import { NextRequest, NextResponse } from "next/server";
 import { generateText, Output, streamText } from "ai";
 
@@ -29,7 +31,7 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-async function isRealErrorEnabled(userId: number) {
+async function isRealErrorEnabled(userId: UserId | User["id"]) {
   return true;
 }
 

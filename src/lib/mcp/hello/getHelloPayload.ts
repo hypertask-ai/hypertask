@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 
+import type { ProjectId, UserId } from '@/lib/ids'
 import {
   checkMcpRateLimit,
   mcpUnauthorizedResponse,
@@ -76,7 +77,7 @@ async function helloGuidedStart(
   return { agent, ...buildGuidedStart(newestBoard, true, await getAgentRole(ctx)) }
 }
 
-async function helloCapabilities(userId: number) {
+async function helloCapabilities(userId: UserId | number) {
   const [{ isFeatureEnabled }, { HTPR_7742_AGENT_CHAT_ALL_FLAG }] = await Promise.all([
     import('@/lib/flags'),
     import('@/lib/flags/definitions/htpr-7742-agent-chat-all'),
@@ -177,7 +178,7 @@ export async function getHelloPayload(ctx: McpAuthContext) {
   }))
 
   const conventions: Array<{
-    projectId: number
+    projectId: ProjectId | number
     boardTitle: string
     playbook: Prisma.JsonValue | null
     instructions: string | null

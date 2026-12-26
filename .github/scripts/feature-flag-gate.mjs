@@ -73,16 +73,23 @@ function isOwnerAndQaRiskPath(path) {
   return pathTokens(path).some((token) => OWNER_AND_QA_RISK_TOKENS.has(token));
 }
 
-function hasHighRiskDiffContent(diffBase, headSha, path) {
-  if (retiredKeyLinesOnly(diffBase, headSha, path)) return false;
-  const diff = git(["diff", "--unified=0", "--no-renames", `${diffBase}...${headSha}`, "--", path]);
-  return diff.split("\n").some((row) => /^[+-](?!\+\+ |-- )/.test(row) && HIGH_RISK_CONTENT.test(row));
+function renameSourcesFrom(diffBase, headSha) {
+  return new Map(git(["-c", "core.quotePath=false", "diff", "--name-status", "-M", "--diff-filter=R", `${diffBase}...${headSha}`])
+    .split("\n").filter(Boolean).map((row) => {
+      const [, oldPath, newPath] = row.split("\t");
+      return [newPath, oldPath];
+    }).filter(([newPath, oldPath]) => {
+      const oldScriptPath = oldPath.replace(/\.[cm](?=[jt]s$)/, ".");
+      return !isHighRiskPath(oldPath) && runtimeFilesFrom([oldScriptPath]).length > 0 &&
+        (isServerFile(oldScriptPath) || !isServerFile(newPath));
+    }));
 }
 
-function hasOwnerAndQaRiskDiffContent(diffBase, headSha, path) {
+function changesMatchingContent(diffBase, headSha, path, renameSources, pattern) {
   if (retiredKeyLinesOnly(diffBase, headSha, path)) return false;
-  const diff = git(["diff", "--unified=0", "--no-renames", `${diffBase}...${headSha}`, "--", path]);
-  return diff.split("\n").some((row) => /^[+-](?!\+\+ |-- )/.test(row) && OWNER_AND_QA_RISK_CONTENT.test(row));
+  const oldPath = renameSources.get(path);
+  const diff = git(["diff", "--unified=0", oldPath ? "-M" : "--no-renames", `${diffBase}...${headSha}`, "--", ...(oldPath ? [oldPath] : []), path]);
+  return diff.split("\n").some((row) => /^[+-](?!\+\+ |-- )/.test(row) && pattern.test(row));
 }
 
 function isServerFile(path) {
@@ -2830,8 +2837,9 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
   const uiFiles = changedFiles.filter(isUiFile);
   const layoutHydrationFiles = changedFiles.filter(isLayoutHydrationFile);
   const runtimeFiles = runtimeFilesFrom(changedFiles);
-  const highRiskFiles = runtimeFiles.filter((path) => isHighRiskPath(path) || hasHighRiskDiffContent(diffBase, headSha, path));
-  const ownerAndQaRiskFiles = runtimeFiles.filter((path) => isOwnerAndQaRiskPath(path) || hasOwnerAndQaRiskDiffContent(diffBase, headSha, path));
+  const renameSources = renameSourcesFrom(diffBase, headSha);
+  const highRiskFiles = runtimeFiles.filter((path) => isHighRiskPath(path) || changesMatchingContent(diffBase, headSha, path, renameSources, HIGH_RISK_CONTENT));
+  const ownerAndQaRiskFiles = runtimeFiles.filter((path) => isOwnerAndQaRiskPath(path) || changesMatchingContent(diffBase, headSha, path, renameSources, OWNER_AND_QA_RISK_CONTENT));
   if (touchesFlagDefinitions(changedFiles) || changedFiles.includes(FLAG_CEILING_PATH)) {
     try {
       validateFlagCeiling({ baseSha, headSha, changedFiles });

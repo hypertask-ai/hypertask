@@ -1,5 +1,6 @@
 import type { FeatureFlagMode } from "@prisma/client";
 import { AsyncLocalStorage } from "node:async_hooks";
+import type { AgentId } from "@/lib/ids";
 
 export type RawFlagMode = { key: string; mode: FeatureFlagMode };
 export const FLAG_MODE_CACHE_KEY = "flags:raw-modes:7042";
@@ -10,7 +11,7 @@ export const flagModeScope = new AsyncLocalStorage<{ audience?: FlagCacheAudienc
 
 export function upstashFlagAudience(
   token: string | null | undefined,
-  agentId: string | null | undefined,
+  agentId: AgentId | string | null | undefined,
 ): FlagCacheAudience | undefined {
   if (typeof agentId === "string" && agentId.length > 0) return "agent";
   if (token?.startsWith("htk_")) return "cli";

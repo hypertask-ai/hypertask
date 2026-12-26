@@ -13,7 +13,7 @@ export const GET = wrapMcpRoute(async (request: NextRequest) => {
     const rateLimited = await checkMcpRateLimit(request)
     if (rateLimited) return rateLimited
     const ctx = await validateMcpAuth(request)
-    if (!ctx) return createUnauthorizedResponse('Invalid or missing authentication token.', 'invalid_token')
+    if (!ctx) return createUnauthorizedResponse('Invalid or missing authentication token.')
 
 
     return NextResponse.json({

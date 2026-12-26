@@ -1,4 +1,5 @@
 import type { SortingMode, SubtaskSetting } from "@prisma/client";
+import type { ProjectId } from "@/lib/ids";
 import type { IApiClient } from "../../types/index";
 import { logger } from "../../utils/logger";
 import { generateCorrelationId } from "../../utils/correlation";
@@ -43,7 +44,7 @@ export interface BoardColumnView {
   id: number;
   deleted: boolean;
   ranking: string;
-  projectId: number;
+  projectId: ProjectId | number;
   visibility: boolean;
   section_title: string;
 }
@@ -77,7 +78,7 @@ export interface CreateViewMutationRecord {
   title: string | null;
   slug: string | null;
   visibility: "Public" | "Private";
-  projectId: number;
+  projectId: ProjectId | number;
   filters: ViewMutationFilters;
   board_subtask_setting: SubtaskSetting;
   isDefault: boolean;
@@ -103,7 +104,7 @@ export interface UpdateViewResponse {
 export interface DeleteViewMutationRecord {
   id: string;
   title: string | null;
-  projectId: number;
+  projectId: ProjectId | number;
 }
 
 export interface DeleteViewResponse {
@@ -118,7 +119,7 @@ export interface ApplyViewResponse {
   view: {
     id: string;
     title: string | null;
-    projectId: number;
+    projectId: ProjectId | number;
   };
 }
 

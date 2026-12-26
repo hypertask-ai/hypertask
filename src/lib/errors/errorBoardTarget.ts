@@ -1,12 +1,14 @@
+import type { ProjectId, SectionId } from "@/lib/ids";
+
 export const DEFAULT_ERROR_BOARD_SECTION_TITLE = "Bugs";
 
 export type ErrorBoardSection = {
-  id: number;
+  id: SectionId | number;
   section_title: string;
 };
 
 export function selectErrorBoardSection(
-  projectId: number,
+  projectId: ProjectId | number,
   sections: ErrorBoardSection[],
   configuredTitle?: string,
 ): ErrorBoardSection {

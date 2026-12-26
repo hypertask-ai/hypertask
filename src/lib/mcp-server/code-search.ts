@@ -44,34 +44,51 @@ type RankedTool = {
   score: number
 }
 
-const WEIGHTS = { toolName: 100, actionName: 40, actionKeyword: 30, description: 5, parameter: 4 }
+const WEIGHTS = { toolName: 100, contextToolName: 50, actionName: 40, actionKeyword: 30, distinctiveAction: 50, contextDistinctiveAction: 25, parameter: 20, parameterDescription: 6, description: 15, unmatchedToolName: -20 }
+const CONTEXT_START = /\b(?:to|for|of|in|on|with|from|by|at|about|into|onto|against|until|when|whenever|while|once)\b/i
+const PHRASE_INTENTS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\bto-do/gi, 'todo'],
+  [/\b(?:put|putting|tuck|file)\b(.{0,60}?)\baway\b/gi, 'archive $1'],
+  [/\bhand(?:ing)?\b(.{0,60}?)\b(?:over|off)\b/gi, 'assign $1'],
+  [/\b(?:roll|go|change)\b(.{0,60}?)\bback\b/gi, 'restore $1'],
+  [/\b(?:reply|respond)\b(?=.{0,30}\b(?:on|to)\b.{0,30}\b(?:ticket|card|task|comment)\b)/gi, 'comment reply'],
+  [/\b(?:catch|bring|get)\s+(?:me|us)\s+up\b(?:\s+to\s+(?:speed|date)\b)?/gi, 'missed'],
+]
 const MAX_TYPE_DEPTH = 2
 const MAX_ENUM_VALUES = 12
 const NUMBER_CODES = /\d=[\w ]+(?:[,;] \d=[\w ]+)+/
 const OMISSION_GUIDANCE = 'Shortened to fit. Search a tool name plus an action, for example "hypertask_tasks create", to get every input field of that action.'
 
 const STOP_WORDS = new Set(
-  'a an the to for of in on my me i and or with from by at is are it this that how do can please all any every everything manage hypertask'.split(' ')
+  'a an the to for of in on onto over my me i we you us our they them and or with from by at as about into against until when whenever while once is are was were be been has have had it its one this that these those how do did does can could should will need want would like so just something please all any every everything manage hypertask'.split(' ')
 )
 
 const SYNONYMS: Record<string, string> = {
   task: 'ticket issue card todo',
+  due: 'deadline',
   project: 'board',
-  section: 'column',
-  comment: 'note',
-  label: 'tag',
-  time: 'timer',
-  inbox: 'notification',
-  member: 'people teammate',
-  webhook: 'hook',
-  attachment: 'attach',
+  section: 'column stage lane',
+  comment: 'note message remark',
+  label: 'tag category',
+  time: 'timer hour timesheet',
+  inbox: 'notification alert',
+  member: 'people person teammate colleague someone',
+  page: 'doc document wiki',
+  webhook: 'hook callback',
+  agent: 'bot assistant',
+  filter: 'filtered filtering',
+  miss: 'missed missing',
+  notify: 'ping',
+  event: 'activity happen',
+  attachment: 'attach screenshot image picture photo file pdf upload',
   blocker: 'blocked blocking dependency',
-  create: 'add new make post write',
-  update: 'edit change modify set',
-  delete: 'remove trash',
+  create: 'add new make post write save jot fresh',
+  update: 'edit change modify set fix correct adjust',
+  delete: 'remove trash throw discard erase rid drop',
+  token: 'key credential',
   search: 'find lookup',
-  list: 'show display see',
-  get: 'read fetch',
+  list: 'show display see what which',
+  get: 'read fetch export download',
 }
 
 const CANONICAL_WORDS = new Map(
@@ -80,41 +97,58 @@ const CANONICAL_WORDS = new Map(
 
 const ACTION_KEYWORDS: Record<string, Record<string, string>> = {
   hypertask_tasks: {
-    list: 'overdue due filter queue',
-    update: 'priority due title description status label estimate rename complete close done finish',
+    list: 'overdue due filter queue plate assigned',
+    get: 'detail who assigned assignee',
+    create: 'duplicate copy clone subtask',
+    next: 'work tackle focus',
+    update: 'priority due schedule reschedule title description status label estimate size rename name complete close reopen done finish finished',
+    move: 'section transfer shift drag push',
     tree: 'subtask child parent',
-    link: 'blocker relation relate',
+    link: 'blocker relation relate related connect',
     links: 'list blocker relation',
     unlink: 'delete blocker relation',
-    versions: 'history',
-    assign: 'assignee unassign owner',
-    follow: 'remind reminder star',
-    waiting_on: 'update wait',
-    share: 'public',
+    versions: 'history older previous earlier description change',
+    restore: 'version previous undo revert recover bring back rollback last description change',
+    assign: 'assignee unassign owner member reassign give delegate handoff handover pass responsible',
+    follow: 'remind reminder star watch subscribe posted notify',
+    waiting_on: 'update wait stuck',
+    share: 'public url link',
+    archive: 'hide tuck',
   },
-  hypertask_comments: { add: 'reply' },
+  hypertask_comments: { add: 'reply leave respond', list: 'say said discussion conversation', pin: 'top stick', star: 'bookmark favorite' },
+  hypertask_sections: { update: 'rename name reorder', list: 'stage' },
   hypertask_projects: {
-    members: 'list user',
-    invite_member: 'create user',
-    manifest: 'section structure',
+    rename: 'name update',
+    members: 'list user who',
+    invite_member: 'create user share access permission agent let join',
+    manifest: 'structure',
     github_repos: 'list repository',
     set_github_repos: 'repository',
   },
-  hypertask_inbox: { list: 'get unread', unarchive: 'restore', move_task: 'send' },
-  hypertask_webhooks: { configure: 'create update setup' },
-  hypertask_attachments: { attach: 'create upload file image' },
-  hypertask_agents: { presence: 'active online' },
+  hypertask_inbox: { list: 'get unread miss overnight yesterday today happened since recent lately gone', archive: 'clear dismiss', unarchive: 'restore bring back undo', move_task: 'send' },
+  hypertask_decisions: { answer: 'approve reject choose respond', create: 'ask approval question' },
+  hypertask_webhooks: { configure: 'create update setup endpoint server backend api http url event subscribe subscription notify call trigger fire send app service tell' },
+  hypertask_attachments: { attach: 'create' },
+  hypertask_agents: { presence: 'list active online who' },
   hypertask_user_context: {
     get: 'account whoami',
     profile: 'update name photo',
     connections: 'list account oauth',
     features: 'list flag',
   },
-  hypertask_pages: { versions: 'history list', create: 'document', get: 'document' },
-  hypertask_search: { help: 'doc article', semantic: 'rag' },
-  hypertask_time: { start: 'track', log: 'minute create', running: 'list active' },
+  hypertask_pages: { search: 'look', versions: 'history list', restore: 'version previous undo revert' },
+  hypertask_reports: { velocity: 'speed metric' },
+  hypertask_search: { help: 'doc article', semantic: 'rag', related: 'similar duplicate' },
+  hypertask_time: { start: 'track begin', stop: 'finish end', pause: 'break hold', resume: 'continue carry back', log: 'track minute create', report: 'summary total long work spent spend', running: 'list active current ticking' },
   hypertask_tokens: { mint: 'create' },
-  hypertask_report_feedback: { report: 'bug create' },
+  hypertask_drafts: { publish: 'saved send' },
+  hypertask_views: { create: 'filter later keep remember preset', update: 'filter' },
+  hypertask_report_feedback: { report: 'bug create broken problem fail' },
+}
+
+const TOOL_KEYWORDS: Record<string, string> = {
+  hypertask_chat_inbox: 'who answer reply unanswered waiting pending sidebar get list unread',
+  hypertask_chat_reply: 'answer respond send sidebar',
 }
 
 function singular(word: string): string {
@@ -134,6 +168,9 @@ function searchTokens(text: string): Set<string> {
   )
 }
 
+type ToolIndex = { tool: PortableTool; name: Set<string>; schema: SchemaNode; actions: Map<string, ActionIndex>; whole?: ActionIndex; description: Set<string>; tokens: Set<string> }
+type ActionIndex = { schema: SchemaNode; name: Set<string>; keywords: Set<string>; parameters: Set<string>; parameterDescriptions: Set<string> }
+
 function actionSchemas(schema: SchemaNode): Map<string, SchemaNode> {
   const actions = new Map<string, SchemaNode>()
   for (const variant of schema.properties?.input?.anyOf ?? []) {
@@ -146,42 +183,74 @@ function actionSchemas(schema: SchemaNode): Map<string, SchemaNode> {
   return actions
 }
 
-function actionScore(toolName: string, action: string, schema: SchemaNode, tokens: readonly string[]): number {
-  const name = searchTokens(action)
-  const keywords = searchTokens(ACTION_KEYWORDS[toolName]?.[action] ?? '')
-  const parameters = searchTokens(Object.keys(schema.properties ?? {}).join(' '))
+function indexFields(name: string, keywords: string, schema: SchemaNode): ActionIndex {
+  const properties = Object.entries(schema.properties ?? {})
+  return {
+    schema,
+    name: searchTokens(name),
+    keywords: searchTokens(keywords),
+    parameters: searchTokens(properties.map(([key]) => key).join(' ')),
+    parameterDescriptions: searchTokens(properties.map(([, node]) => node.description ?? '').join(' ')),
+  }
+}
+
+function indexTool(tool: PortableTool): ToolIndex {
+  const schema = (tool.inputSchema ?? jsonSchemaFor(tool.parameters)) as SchemaNode
+  const actions = new Map([...actionSchemas(schema)].map(([action, input]) =>
+    [action, indexFields(action, ACTION_KEYWORDS[tool.name]?.[action] ?? '', input)] as const))
+  const whole = actions.size ? undefined : indexFields('', TOOL_KEYWORDS[tool.name] ?? '', schema)
+  const description = searchTokens(tool.description.split('\nDo not use when:', 1)[0] ?? '')
+  const tokens = new Set([...description, ...[...actions.values()].flatMap(({ parameters, parameterDescriptions }) => [...parameters, ...parameterDescriptions])])
+  return { tool, name: searchTokens(tool.name), schema, actions, ...(whole ? { whole } : {}), description, tokens }
+}
+
+type Rarity = { action: Map<string, number>; text: Map<string, number> }
+
+function rarityOf(tokens: readonly string[], indexes: readonly ToolIndex[], has: (index: ToolIndex, token: string) => boolean): Map<string, number> {
+  return new Map(tokens.map((token) => [token, 1 / Math.max(1, indexes.filter((index) => has(index, token)).length)]))
+}
+
+function actionScore(index: ActionIndex, tokens: readonly string[], target: Set<string>, rarity: Rarity): number {
   return tokens.reduce((score, token) => {
-    if (name.has(token)) return score + WEIGHTS.actionName
-    if (keywords.has(token)) return score + WEIGHTS.actionKeyword
-    return parameters.has(token) ? score + WEIGHTS.parameter : score
+    if (index.name.has(token) || index.keywords.has(token)) {
+      const distinctive = target.has(token) ? WEIGHTS.distinctiveAction : WEIGHTS.contextDistinctiveAction
+      return score + (index.name.has(token) ? WEIGHTS.actionName : WEIGHTS.actionKeyword) + distinctive * (rarity.action.get(token) ?? 0)
+    }
+    const weight = index.parameters.has(token) ? WEIGHTS.parameter : index.parameterDescriptions.has(token) ? WEIGHTS.parameterDescription : 0
+    return score + weight * (rarity.text.get(token) ?? 0)
   }, 0)
 }
 
-function rankTool(tool: PortableTool, tokens: readonly string[]): RankedTool {
-  const schema = (tool.inputSchema ?? jsonSchemaFor(tool.parameters)) as SchemaNode
-  const actions = actionSchemas(schema)
-  const name = searchTokens(tool.name)
-  const description = searchTokens(tool.description.split('\nDo not use when:', 1)[0] ?? '')
+function rankTool({ tool, name, schema, actions, whole, description }: ToolIndex, tokens: readonly string[], target: Set<string>, rarity: Rarity): RankedTool {
+  const named = tokens.filter((token) => name.has(token))
   const qualifiers = tokens.filter((token) => !name.has(token))
-  const scores = [...actions].map(([action, input]) => ({ action, score: actionScore(tool.name, action, input, qualifiers) }))
-  const best = Math.max(0, ...scores.map(({ score }) => score))
+  const scores = [...actions].map(([action, index]) => ({ action, score: actionScore(index, qualifiers, target, rarity) }))
+  const best = Math.max(0, whole ? actionScore(whole, qualifiers, target, rarity) : 0, ...scores.map(({ score }) => score))
   return {
     tool,
     schema,
-    actions,
+    actions: new Map([...actions].map(([action, index]) => [action, index.schema])),
     matchedActions: scores.filter(({ score }) => score === best).map(({ action }) => action),
-    score: (tokens.length - qualifiers.length) * WEIGHTS.toolName
+    score: named.reduce((score, token) => score + (target.has(token) ? WEIGHTS.toolName : WEIGHTS.contextToolName), 0)
+      + (named.length ? (name.size - named.length) * WEIGHTS.unmatchedToolName : 0)
       + best
-      + tokens.filter((token) => description.has(token)).length * WEIGHTS.description,
+      + tokens.reduce((score, token) => score + (description.has(token) ? WEIGHTS.description * (rarity.text.get(token) ?? 0) : 0), 0),
   }
 }
 
 function rankTools(tools: readonly PortableTool[], query: string, limit: number): RankedTool[] {
   const words = query.trim().toLowerCase().split(/\s+/)
   const named = tools.filter((tool) => words.includes(tool.name))
-  const tokens = [...searchTokens(query)]
-  return (named.length ? named : tools)
-    .map((tool) => rankTool(tool, tokens))
+  const phrase = PHRASE_INTENTS.reduce((text, [pattern, intent]) => text.replace(pattern, intent), query)
+  const tokens = [...searchTokens(phrase)]
+  const target = searchTokens(phrase.split(CONTEXT_START, 1)[0] ?? '')
+  const indexes = (named.length ? named : tools).map(indexTool)
+  const rarity = {
+    action: rarityOf(tokens, indexes, ({ name, actions, whole }, token) => name.has(token) || [...actions.values(), ...(whole ? [whole] : [])].some((action) => action.name.has(token) || action.keywords.has(token))),
+    text: rarityOf(tokens, indexes, (index, token) => index.tokens.has(token)),
+  }
+  return indexes
+    .map((index) => rankTool(index, tokens, target, rarity))
     .filter((ranked) => tokens.length === 0 || named.length > 0 || ranked.score > 0)
     .sort((a, b) => b.score - a.score || a.tool.name.localeCompare(b.tool.name))
     .slice(0, limit)

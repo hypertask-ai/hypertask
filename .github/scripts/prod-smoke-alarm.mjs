@@ -1,7 +1,7 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import timers from "node:timers/promises";
-import { renderPlainLanguageTicketDescription } from "../../src/lib/tickets/plainLanguageTicket.mjs";
+import { renderPlainLanguageTicketDescription } from "../../src/lib/tickets/plainLanguageTicket.ts";
 
 const VARIABLE_NAME = "PROD_SMOKE_STREAK";
 const INCIDENT_TITLE = "[INCIDENT] Production smoke red on consecutive deploys";

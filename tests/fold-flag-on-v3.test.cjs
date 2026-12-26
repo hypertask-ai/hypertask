@@ -20,13 +20,13 @@ export function useSession(taskId: number) {\n  const sampleEnabled = useFlag(HT
     if (!created) startingSessionForTaskRef.current = null;\n  }, [taskId, sampleEnabled, startNewSession]);\n  return null;
 }`;
 
-const SHADOW = `import { useFlag } from "@/hooks/useFlag";\nimport { HTPR_9922_DEFER_BOARD_WARMING_FLAG } from "@/lib/flags/definitions/htpr-9922-defer-board-warming";
-export function Board() {\n  const archiveFocusOrder = useFlag(HTPR_9922_DEFER_BOARD_WARMING_FLAG);\n  const latestRef = useRef({ archiveFocusOrder });
+const SHADOW = `import { useFlag } from "@/hooks/useFlag";\nimport { HTPR_8097_SAMPLE_FLAG } from "@/lib/flags/definitions/htpr-8097-sample-flag";
+export function Board() {\n  const archiveFocusOrder = useFlag(HTPR_8097_SAMPLE_FLAG);\n  const latestRef = useRef({ archiveFocusOrder });
   const handler = useCallback(() => {\n    const { archiveFocusOrder } = latestRef.current;\n    return archiveFocusOrder ? "focus" : "plain";
   }, [archiveFocusOrder]);\n  return handler;\n}`;
 
-const MAP = `import { HTPR_9922_DEFER_BOARD_WARMING_FLAG } from "@/lib/flags/definitions/htpr-9922-defer-board-warming";\nimport { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
-const layoutFlagKeys = {\n  phoneZoom: HTPR_9922_DEFER_BOARD_WARMING_FLAG,\n  graphite2Enabled: HTPR_8054_GRAPHITE_2_FLAG,
+const MAP = `import { HTPR_8097_SAMPLE_FLAG } from "@/lib/flags/definitions/htpr-8097-sample-flag";\nimport { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
+const layoutFlagKeys = {\n  phoneZoom: HTPR_8097_SAMPLE_FLAG,\n  graphite2Enabled: HTPR_8054_GRAPHITE_2_FLAG,
 };\nexport function resolve(values: Record<string, boolean>, isMobile: boolean) {\n  const enabled = (key: string) => values[key] === true;
   return {\n    phoneZoom: isMobile && enabled(layoutFlagKeys.phoneZoom),\n    graphite2Enabled: enabled(layoutFlagKeys.graphite2Enabled),
   };\n}`;
@@ -56,13 +56,13 @@ test("rule A drops statements after a folded unconditional return and cleans unu
   assert.equal(await fold(file, folded, "HTPR_8095_SAMPLE_FLAG", "htpr-8095-sample-flag"), folded);
 });
 test("rule B keeps a flag hook const whose name is redeclared in a nested scope", async () => {
-  const folded = await fold("src/components/Board.tsx", SHADOW, "HTPR_9922_DEFER_BOARD_WARMING_FLAG", "htpr-9922-defer-board-warming");
-  missing(folded, ["HTPR_9922_DEFER_BOARD_WARMING_FLAG", "useFlag"]);
+  const folded = await fold("src/components/Board.tsx", SHADOW, "HTPR_8097_SAMPLE_FLAG", "htpr-8097-sample-flag");
+  missing(folded, ["HTPR_8097_SAMPLE_FLAG", "useFlag"]);
   present(folded, ["const archiveFocusOrder = true;", "const { archiveFocusOrder } = latestRef.current;", 'return archiveFocusOrder ? "focus" : "plain";', "}, [archiveFocusOrder]);"]);
 });
 test("rule C folds object-map flag properties read through enabled and isFeatureEnabled", async () => {
-  const map = await fold("src/lib/layoutFlags.ts", MAP, "HTPR_9922_DEFER_BOARD_WARMING_FLAG", "htpr-9922-defer-board-warming");
-  missing(map, ["HTPR_9922_DEFER_BOARD_WARMING_FLAG", "phoneZoom: HTPR_9922"]);
+  const map = await fold("src/lib/layoutFlags.ts", MAP, "HTPR_8097_SAMPLE_FLAG", "htpr-8097-sample-flag");
+  missing(map, ["HTPR_8097_SAMPLE_FLAG", "phoneZoom: HTPR_8097"]);
   present(map, ["phoneZoom: isMobile,", "graphite2Enabled: HTPR_8054_GRAPHITE_2_FLAG,", "graphite2Enabled: enabled(layoutFlagKeys.graphite2Enabled),"]);
   const jev = await fold("src/app/status/route.ts", JEV, "HTPR_8096_SAMPLE_FLAG", "htpr-8096-sample-flag");
   missing(jev, ["HTPR_8096_SAMPLE_FLAG", "isFeatureEnabled", "flag:"]);

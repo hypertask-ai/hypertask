@@ -41,6 +41,7 @@ const handler: NextApiHandler = async (
         id: userId,
       },
       data: updateData,
+      relationLoadStrategy: "join",
       include: {
         UserSetting: true,
         userPicture: true,

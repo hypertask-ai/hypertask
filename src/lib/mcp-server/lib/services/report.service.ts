@@ -2,13 +2,20 @@ import type { IApiClient } from '../../types/index';
 import { ReportCrudInputSchema } from '../../validations/report.validation';
 import { generateCorrelationId } from '../../utils/correlation';
 import { logger } from '../../utils/logger';
+import {
+  idempotencyKeyForInvocation,
+  type McpInvocationIdentity,
+} from '../../utils/invocation-idempotency';
 
 type ReportApiResponse = Record<string, unknown>;
 
 export class ReportService {
   constructor(private readonly apiClient: IApiClient) {}
 
-  async manageReport(params: unknown): Promise<ReportApiResponse> {
+  async manageReport(
+    params: unknown,
+    invocation?: McpInvocationIdentity
+  ): Promise<ReportApiResponse> {
     const correlationId = generateCorrelationId();
 
     try {
@@ -55,11 +62,17 @@ export class ReportService {
         );
       }
 
+      const idempotencyKey = action === 'create'
+        ? idempotencyKeyForInvocation('create_report', invocation, validatedInput)
+        : undefined;
       return await this.apiClient.makeRequest<ReportApiResponse>(
         `/mcp/reports/${action}`,
         {
           method: 'POST',
           body: JSON.stringify(reportInput),
+          ...(idempotencyKey
+            ? { headers: { 'Idempotency-Key': idempotencyKey } }
+            : {}),
         },
         correlationId
       );
