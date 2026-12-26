@@ -1,0 +1,46 @@
+name: Rigor and Formal Gates
+
+on:
+  pull_request:
+    branches: [production]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rigor-and-formal-gates-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  rigor-no-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ^24.22.1
+          check-latest: true
+      - name: Fetch the production commit this pull request merges into
+        run: git fetch --no-tags --depth=1 origin "+$(git rev-parse HEAD^1):refs/remotes/origin/production"
+      - name: Refuse a lower rigor score
+        run: node scripts/check-rigor.mjs --no-regression origin/production
+
+  formal-verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ^24.22.1
+          check-latest: true
+      - name: Check every formal model against its record
+        run: node scripts/formal-verification/run.mjs
