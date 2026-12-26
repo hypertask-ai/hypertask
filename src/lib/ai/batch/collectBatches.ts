@@ -16,6 +16,7 @@ import { cancelGatewayBatch, gatewayBatchOutcomes, gatewayBatchState } from "@/l
 import { applyAiLabelVerdict, classifyLabelItemInstantly, getAiActor } from "@/lib/ai/labelClassifier";
 import { generalConfig } from "@/lib/configs/general.config";
 import { decryptSecret } from "@/lib/crypto/byokCipher";
+import type { ProjectId, TaskId, TeamId, UserId } from "@/lib/ids";
 import { buildSlackThreadSummaryComment } from "@/lib/slack/threadSummary";
 import prisma from "@/lib/prisma";
 import { createCommentService } from "@/utils/controllers/comments/createCommentService";
@@ -29,8 +30,8 @@ type BatchRow = {
   id: string;
   gatewayBatchId: string;
   kind: string;
-  teamId: string;
-  userId: number;
+  teamId: TeamId;
+  userId: UserId;
   model: string;
   items: unknown;
   createdAt: Date;
@@ -52,7 +53,10 @@ export async function collectBatches(nowMs = Date.now()) {
   for (const batch of pending) {
     if (Date.now() - nowMs > MAX_RUN_MS) break;
     try {
-      const result = await collectOne(batch, nowMs);
+      const result = await collectOne(
+        { ...batch, teamId: batch.teamId as TeamId, userId: batch.userId as UserId },
+        nowMs,
+      );
       if (result === "completed") completed += 1;
       if (result === "cancelled") cancelled += 1;
     } catch (error) {
@@ -131,7 +135,7 @@ async function collectOne(batch: BatchRow, nowMs: number): Promise<"waiting" | "
 async function logUsage(
   batch: BatchRow,
   outcome: BatchItemOutcome,
-  ids: { projectId: number | null; taskId: number | null },
+  ids: { projectId: ProjectId | null; taskId: TaskId | null },
 ) {
   if (outcome.status !== "succeeded") {
     await logAiUsage({
@@ -187,8 +191,8 @@ async function applySlackBatch(batch: BatchRow, items: Record<string, unknown>, 
       });
       if (marked?.summaryBatchId !== batch.id) continue;
       await logUsage(batch, outcome, {
-        projectId: item.projectId,
-        taskId: item.taskIds.length === 1 ? item.taskIds[0] : null,
+        projectId: item.projectId as ProjectId | null,
+        taskId: item.taskIds.length === 1 ? (item.taskIds[0] as TaskId) : null,
       });
       if (!botUser) {
         await prisma.slackWatchedThread.updateMany({ where: release, data: { summaryBatchId: null } });
@@ -265,7 +269,7 @@ async function applyLabelBatch(batch: BatchRow, items: Record<string, unknown>, 
   for (const outcome of outcomes) {
     const item = items[outcome.id] as SmartLabelBatchItem;
     try {
-      await logUsage(batch, outcome, { projectId: item.projectId, taskId: item.taskId });
+      await logUsage(batch, outcome, { projectId: item.projectId as ProjectId, taskId: item.taskId as TaskId });
       const action = labelActionForOutcome(outcome, item);
       if (action.type === "instant") {
         await classifyLabelItemInstantly(item.taskId, item.projectId, action.definitions);

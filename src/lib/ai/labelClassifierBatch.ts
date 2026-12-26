@@ -1,3 +1,5 @@
+import type { Project, Task, Team, User } from "@prisma/client";
+
 import {
   buildSmartLabelBatchRequest,
   chunkForBatch,
@@ -5,10 +7,11 @@ import {
   type SmartLabelBatchItem,
 } from "@/lib/ai/batch/batchJobs";
 import { submitBatch } from "@/lib/ai/batch/submitBatch";
+import type { TeamId, UserId } from "@/lib/ids";
 
 export type SmartLabelBatchTask = {
-  id: number;
-  projectId: number;
+  id: Task["id"];
+  projectId: Project["id"];
   title: string;
   description: string;
   updatedAt: Date;
@@ -19,16 +22,16 @@ export async function submitSmartLabelBatch(args: {
   label: { id: string; prompt: string };
   model: string;
   gatewayKey: string;
-  teamId: string;
-  usageUserId: number;
+  teamId: Team["id"];
+  usageUserId: User["id"];
   tasks: SmartLabelBatchTask[];
 }): Promise<void> {
   const definitions = [{ labelId: args.label.id, prompt: args.label.prompt }];
   for (const chunk of chunkForBatch(args.tasks)) {
     await submitBatch({
       kind: "smart-label",
-      teamId: args.teamId,
-      userId: args.usageUserId,
+      teamId: args.teamId as TeamId,
+      userId: args.usageUserId as UserId,
       model: args.model,
       gatewayKey: args.gatewayKey,
       requests: chunk.map((task) =>
