@@ -179,7 +179,7 @@ export function usePagedChatHistory(enabled: boolean, user: IUser, taskId: numbe
   };
 
   const startNewSession = useCallback(async (shouldCommit: () => boolean = () => true) => {
-    if (!ready) return;
+    if (!ready) return undefined;
     const intent = {};
     const previousSession = activeRef.current;
     newChatRef.current = intent;
@@ -190,10 +190,10 @@ export function usePagedChatHistory(enabled: boolean, user: IUser, taskId: numbe
       const response = await AI_Chat_API.createSessionNext(taskId, nameBoardRef.current);
       const session = response.data?.session;
       if (!response.data?.success || !session?.id) throw new Error("Could not create chat session");
-      if (identityRef.current !== identity || newChatRef.current !== intent) return;
+      if (identityRef.current !== identity || newChatRef.current !== intent) return undefined;
       if (!shouldCommit()) {
         setActiveSession(previousSession);
-        return;
+        return undefined;
       }
       cacheCreatedSession(session);
       setActiveSession(session.id);
@@ -201,6 +201,7 @@ export function usePagedChatHistory(enabled: boolean, user: IUser, taskId: numbe
     } catch (error) {
       if (identityRef.current === identity && newChatRef.current === intent) setInitializationError(true);
       console.error("Error creating chat session:", error);
+      return undefined;
     } finally {
       if (identityRef.current === identity && newChatRef.current === intent) {
         newChatRef.current = null;
