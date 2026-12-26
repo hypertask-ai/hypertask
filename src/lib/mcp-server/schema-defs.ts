@@ -91,3 +91,92 @@ export const TOOL_OUTPUT_SCHEMA = {
   type: 'object',
   additionalProperties: true,
 } as const
+
+type JsonNode = Record<string, unknown>
+
+const UNDOCUMENTED_FIELD = /^The .+ value for this operation\.$/
+
+const SERVER_ENFORCED_BOUNDS: JsonNode = {
+  minLength: 1,
+  exclusiveMinimum: 0,
+  minimum: Number.MIN_SAFE_INTEGER,
+  maximum: Number.MAX_SAFE_INTEGER,
+}
+
+function isNode(value: unknown): value is JsonNode {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function withoutRedundantBounds(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutRedundantBounds)
+  if (!isNode(value)) return value
+  return Object.fromEntries(Object.entries(value).flatMap(([key, child]) => {
+    if (key in SERVER_ENFORCED_BOUNDS && child === SERVER_ENFORCED_BOUNDS[key]) return []
+    if (key === 'description' && typeof child === 'string' && UNDOCUMENTED_FIELD.test(child)) return []
+    if (key === 'required' && Array.isArray(child) && child.length === 0) return []
+    if (key === 'pattern' && typeof child === 'string' && typeof value.format === 'string') return []
+    return [[key, withoutRedundantBounds(child)]]
+  }))
+}
+
+function shapeOf(field: JsonNode): JsonNode {
+  return Object.fromEntries(Object.entries(field).filter(([key]) => key !== 'description'))
+}
+
+function mostCommon(values: unknown[]): unknown {
+  const count = (value: unknown) => values.filter((candidate) => candidate === value).length
+  return values.reduce((best, value) => (count(value) > count(best) ? value : best), values[0])
+}
+
+function sharedField(uses: JsonNode[]): JsonNode | undefined {
+  if (uses.length < 2) return undefined
+  const [shape, ...others] = uses.map((use) => JSON.stringify(shapeOf(use)))
+  const description = mostCommon(uses.map((use) => use.description).filter(Boolean))
+  return {
+    ...(others.every((other) => other === shape) ? shapeOf(uses[0]) : {}),
+    ...(description ? { description } : {}),
+  }
+}
+
+function withoutSharedText(value: unknown, shared: JsonNode, name = ''): unknown {
+  if (Array.isArray(value)) return value.map((child) => withoutSharedText(child, shared, name))
+  if (!isNode(value)) return value
+  const field = shared[name]
+  return Object.fromEntries(Object.entries(value).flatMap(([key, child]) =>
+    key === 'description' && isNode(field) && field.description === child ? [] : [[key, withoutSharedText(child, shared, key)]],
+  ))
+}
+
+export function compactListedSchema(schema: JsonNode): JsonNode {
+  const compact = withoutRedundantBounds(schema) as JsonNode
+  const properties = compact.properties
+  if (!isNode(properties) || !isNode(properties.input) || !Array.isArray(properties.input.anyOf)) return compact
+  const { anyOf, ...input } = properties.input
+  const variants = (anyOf as JsonNode[]).map((variant) => ({
+    ...variant,
+    properties: (variant.properties ?? {}) as Record<string, JsonNode>,
+  }))
+  const names = new Set(variants.flatMap((variant) => Object.keys(variant.properties)))
+  const shared: Record<string, JsonNode> = Object.fromEntries([...names].flatMap((name) => {
+    const field = sharedField(variants.flatMap((variant) => variant.properties[name] ?? []))
+    return field ? [[name, field]] : []
+  }))
+  const ownPart = (name: string, field: JsonNode) => withoutSharedText(Object.fromEntries(Object.entries(field).filter(
+    ([key, value]) => JSON.stringify(shared[name]?.[key]) !== JSON.stringify(value),
+  )), shared)
+  return {
+    ...compact,
+    properties: {
+      ...properties,
+      input: {
+        ...input,
+        description: `${input.description} {} fields are defined in input.properties.`,
+        properties: shared,
+        anyOf: variants.map((variant) => ({
+          ...variant,
+          properties: Object.fromEntries(Object.entries(variant.properties).map(([name, field]) => [name, ownPart(name, field)])),
+        })),
+      },
+    },
+  }
+}
