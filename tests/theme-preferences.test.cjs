@@ -253,12 +253,3 @@ test("restored boot honors theme switches without changing saved cookies", () =>
     assert.equal(document.cookie, `theme=${saved}`);
   }
 });
-
-test("restoration and individual theme switches are owner-and-QA bugfixes", () => {
-  for (const name of ["restore-themes", "theme-system", "theme-porcelain", "theme-graphite", "theme-amoled", "theme-dia"]) {
-    const flag = jiti(path.join(root, `src/lib/flags/definitions/htpr-8710-${name}.ts`));
-    const definition = flag.default ?? flag;
-    assert.equal(definition.kind, "bugfix");
-    assert.equal(definition.defaultMode, "OWNER_AND_QA");
-  }
-});

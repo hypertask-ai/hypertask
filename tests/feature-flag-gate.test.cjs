@@ -4119,3 +4119,113 @@ export default { key: RETIRED_FLAG, defaultMode: "OFF", shippedOn: "2026-10-09",
   assert.equal(result.pass, true, result.reason);
   assert.equal(result.ownerReview, "exempt-ui");
 });
+
+const THEME_RESTORE = "htpr-2-theme-restore", THEME_SYSTEM = "htpr-2-theme-system";
+const themePanelBase = `import { useFlag } from "@/hooks/useFlag";
+import { LegacyTheme } from "@/components/LegacyTheme";
+import { THEME_RESTORE_FLAG, themeFlagKeys } from "@/lib/themeFlags";
+export function ThemePanel() {
+  const restore = useFlag(THEME_RESTORE_FLAG);
+  const system = useFlag(themeFlagKeys.system);
+  return <div>{restore ? "themes" : <LegacyTheme />}{system ? "system" : "plain"}</div>;
+}
+`;
+const themePanelHead = `export function ThemePanel() {
+  return <div>{"themes"}{"system"}</div>;
+}
+`;
+const themeLayoutBase = `import { OTHER_FLAG } from "@/lib/flags/keys";
+import { THEME_RESTORE_FLAG, themeFlagKeys } from "@/lib/themeFlags";
+const layoutKeys = {
+  other: OTHER_FLAG,
+  restore: THEME_RESTORE_FLAG,
+  ...themeFlagKeys,
+};
+export function resolveLayout(values: Record<string, boolean>) {
+  const enabled = (key: string) => values[key] === true;
+  return {
+    other: enabled(layoutKeys.other),
+    restore: enabled(layoutKeys.restore),
+    system: enabled(themeFlagKeys.system),
+  };
+}
+`;
+const themeLayoutHead = `import { OTHER_FLAG } from "@/lib/flags/keys";
+const layoutKeys = {
+  other: OTHER_FLAG,
+};
+export function resolveLayout(values: Record<string, boolean>) {
+  const enabled = (key: string) => values[key] === true;
+  return {
+    other: enabled(layoutKeys.other),
+    restore: true,
+    system: true,
+  };
+}
+`;
+
+async function themeRetirement(t, { extra = {}, panelHead = themePanelHead, alsoDelete = [] } = {}) {
+  const { dir, git } = makeRepo(t);
+  perFlagLayout(dir);
+  const keys = [THEME_RESTORE, THEME_SYSTEM], symbols = ["THEME_RESTORE_FLAG", "THEME_SYSTEM_FLAG"];
+  const modes = { "htpr-1-other": "EVERYONE" };
+  const modesJson = () => `${JSON.stringify({ capturedAt: "2026-11-16T00:00:00.000Z", modes }, null, 2)}\n`;
+  writeFile(dir, "src/lib/flags.ts", retiredFlagsSource([]));
+  keys.forEach((key, index) => {
+    writeFile(dir, `src/lib/flags/definitions/${key}.ts`, `export const ${symbols[index]} = "${key}";\nexport default { key: ${symbols[index]}, description: "Theme", shippedOn: "2026-10-09" } as const;\n`);
+    writeFile(dir, `e2e/smoke/flag-modes/${key}.json`, '{"mode":"EVERYONE"}\n');
+    modes[key] = "EVERYONE";
+  });
+  writeFile(dir, "e2e/smoke/production-flag-modes.json", modesJson());
+  writeFile(dir, "src/lib/themeFlags.ts", `import { THEME_RESTORE_FLAG } from "@/lib/flags/definitions/${THEME_RESTORE}";
+import { THEME_SYSTEM_FLAG } from "@/lib/flags/definitions/${THEME_SYSTEM}";
+export const themeFlagKeys = {
+  system: THEME_SYSTEM_FLAG,
+} as const;
+export { THEME_RESTORE_FLAG };
+`);
+  writeFile(dir, "src/components/LegacyTheme.tsx", "export const LegacyTheme = () => <p>legacy</p>;\n");
+  writeFile(dir, "src/components/ThemePanel.tsx", themePanelBase);
+  writeFile(dir, "src/lib/themeLayout.ts", themeLayoutBase);
+  for (const [file, content] of Object.entries(extra)) writeFile(dir, file, content);
+  const base = commit(git, "base");
+  git(["update-ref", "refs/remotes/origin/production", base]);
+  for (const key of keys) {
+    fs.unlinkSync(path.join(dir, `src/lib/flags/definitions/${key}.ts`));
+    fs.unlinkSync(path.join(dir, `e2e/smoke/flag-modes/${key}.json`));
+    delete modes[key];
+  }
+  for (const file of ["src/lib/themeFlags.ts", "src/components/LegacyTheme.tsx", ...alsoDelete]) fs.unlinkSync(path.join(dir, file));
+  writeFile(dir, "src/components/ThemePanel.tsx", panelHead);
+  writeFile(dir, "src/lib/themeLayout.ts", themeLayoutHead);
+  writeFile(dir, "src/lib/flags.ts", retiredFlagsSource(keys));
+  writeFile(dir, "e2e/smoke/production-flag-modes.json", modesJson());
+  writeFile(dir, "src/prisma/migrations/20261225120000_drop_theme_flags/migration.sql", keys.map((key) => `DELETE FROM "FeatureFlag" WHERE "key" = '${key}';\n`).join(""));
+  return evaluate("HTPR-2 [FEATURE] retire theme switches", base, commit(git, "retire theme switches"), dir);
+}
+
+test("an Everyone retirement deletes its dead flag helper and dead component", async (t) => {
+  const result = await themeRetirement(t);
+  assert.equal(result.pass, true, result.reason);
+  assert.equal(result.reason, `This pull request only removes feature flag ${THEME_RESTORE}, ${THEME_SYSTEM}, already on for everyone.`);
+});
+
+for (const [name, options] of Object.entries({
+  "a deleted helper another file still imports": { extra: { "src/components/Other.tsx": 'import { themeFlagKeys } from "@/lib/themeFlags";\nexport const Other = () => <p>{themeFlagKeys.system}</p>;\n' } },
+  "deleting a file nothing imported": { extra: { "src/lib/orphan.ts": "export const orphan = 1;\n" }, alsoDelete: ["src/lib/orphan.ts"] },
+  "deleting unrelated files that only import each other": {
+    extra: { "src/lib/left.ts": 'import { right } from "./right";\nexport const left = () => right;\n', "src/lib/right.ts": 'import { left } from "./left";\nexport const right = () => left;\n' },
+    alsoDelete: ["src/lib/left.ts", "src/lib/right.ts"],
+  },
+  "deleting a live route that reads the retired flag": {
+    extra: { "src/app/api/theme/route.ts": `import { isFeatureEnabled } from "@/lib/flags";\nimport { THEME_RESTORE_FLAG } from "@/lib/flags/definitions/${THEME_RESTORE}";\nexport const GET = async () => Response.json(await isFeatureEnabled(THEME_RESTORE_FLAG, 1));\n` },
+    alsoDelete: ["src/app/api/theme/route.ts"],
+  },
+  "an extra edit beside the inlined helper": { panelHead: themePanelHead.replace('"themes"', '"other"') },
+})) {
+  test(`an Everyone retirement refuses ${name}`, async (t) => {
+    const result = await themeRetirement(t, options);
+    assert.equal(result.pass, false);
+    assert.match(result.reason, /removes existing feature flag definition/);
+  });
+}

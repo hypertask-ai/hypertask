@@ -1,5 +1,4 @@
 "use client";
-/* eslint-disable tailwindcss/no-custom-classname -- these are the editor's own app-defined class names */
 
 import { useEffect, useMemo, useRef, type CSSProperties, type MouseEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -18,6 +17,9 @@ import { replaceFigmaEmbedsWithPlaceholders } from "@/lib/figma/figmaCard";
 import { hydrateFigmaCards } from "@/components/RTE/Extensions/FigmaTiptap/figmaCardElement";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_10181_FIGMA_CARDS_OPEN_FLAG } from "@/lib/flags/definitions/htpr-10181-figma-cards-open";
+
+const editorRootClassName = "tiptap ProseMirror";
+const descriptionEditClassName = "description-edit-container";
 
 const PROSEMIRROR_ROOT_STYLE: CSSProperties = {
   position: "relative",
@@ -55,7 +57,7 @@ export function StaticDescriptionBody({ html, isMbl }: { html: string; isMbl: bo
         ref={contentRootRef}
         contentEditable={false}
         translate="no"
-        className="tiptap ProseMirror"
+        className={editorRootClassName}
         style={PROSEMIRROR_ROOT_STYLE}
         dangerouslySetInnerHTML={{ __html: content }}
       />
@@ -68,7 +70,7 @@ export function StaticDescriptionBody({ html, isMbl }: { html: string; isMbl: bo
         id="description"
         tabIndex={0}
         style={{ borderLeftWidth: 0 }}
-        className={`w-full min-h-[64px] scrollbar-none bg-comment-description description-edit-container ${styles.hellow} outline-none flex-wrap border-transparent py-1 border-0 w-full items-center bg-transparent px-0`}
+        className={`w-full min-h-[64px] scrollbar-none bg-comment-description ${descriptionEditClassName} ${styles.hellow} outline-none flex-wrap border-transparent py-1 border-0 w-full items-center bg-transparent px-0`}
       >
         <div
           id="description-input"
@@ -85,7 +87,7 @@ export function StaticDescriptionBody({ html, isMbl }: { html: string; isMbl: bo
       id="description"
       tabIndex={0}
       style={{ borderLeftWidth: 0 }}
-      className={`w-full flex flex-col scrollbar-none items-center bg-comment-description description-edit-container ${styles.hellow} outline-none items-center bg-transparent px-0`}
+      className={`w-full flex flex-col scrollbar-none items-center bg-comment-description ${descriptionEditClassName} ${styles.hellow} outline-none items-center bg-transparent px-0`}
     >
       <div className={dragStyles.container}>
         <div

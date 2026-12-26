@@ -1,3 +1,6 @@
+import type { Reaction } from '@prisma/client'
+import { agentIdSchema, userIdSchema, type AgentId, type UserId } from '@/lib/ids'
+
 interface McpCommentReactionUserRecord {
   id: number
   displayName: string | null
@@ -9,7 +12,7 @@ export interface McpCommentReactionUser {
 }
 
 export interface McpCommentReactionAgent {
-  id?: string
+  id?: AgentId
   displayName: string
 }
 
@@ -17,19 +20,15 @@ export interface McpCommentReaction {
   createdAt: string
   id: string
   emoji: string
-  userId: number
+  userId: UserId
   user?: McpCommentReactionUser
   isAgent?: true
   agent?: McpCommentReactionAgent
 }
 
-interface McpCommentReactionRecord {
-  createdAt: Date
-  id: string
-  emoji: string
-  userId: number
-  agentId?: string | null
-  agentDisplayName?: string | null
+interface McpCommentReactionRecord
+  extends Pick<Reaction, 'createdAt' | 'id' | 'emoji' | 'userId'>,
+    Partial<Pick<Reaction, 'agentId' | 'agentDisplayName'>> {
   user?: McpCommentReactionUserRecord | null
 }
 
@@ -61,16 +60,17 @@ export function mapMcpCommentReaction(
   reaction: McpCommentReactionRecord,
   visibleAgents: VisibleReactionAgents = new Map()
 ): McpCommentReaction {
+  const userId = userIdSchema.parse(reaction.userId)
   if (reaction.agentId) {
     const visibleName = visibleAgents.get(reaction.agentId)
     return {
       id: reaction.id,
       createdAt: reaction.createdAt.toISOString(),
       emoji: reaction.emoji,
-      userId: reaction.userId,
+      userId,
       isAgent: true,
       agent: visibleName !== undefined
-        ? { id: reaction.agentId, displayName: visibleName || reaction.agentDisplayName || 'Agent' }
+        ? { id: agentIdSchema.parse(reaction.agentId), displayName: visibleName || reaction.agentDisplayName || 'Agent' }
         : { displayName: PRIVATE_REACTION_AGENT }
     }
   }
@@ -79,7 +79,7 @@ export function mapMcpCommentReaction(
     id: reaction.id,
     createdAt: reaction.createdAt.toISOString(),
     emoji: reaction.emoji,
-    userId: reaction.userId,
+    userId,
     ...(reaction.user
       ? {
           user: {
@@ -113,7 +113,7 @@ export async function mapReactionWriteResult<
 }
 
 export function reactionAgentIds(
-  comments: ReadonlyArray<{ reactions?: ReadonlyArray<{ agentId?: string | null }> }>
+  comments: ReadonlyArray<{ reactions?: ReadonlyArray<Partial<Pick<Reaction, 'agentId'>>> }>
 ): string[] {
   const ids = new Set<string>()
   for (const comment of comments) {

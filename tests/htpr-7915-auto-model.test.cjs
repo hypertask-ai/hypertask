@@ -32,7 +32,7 @@ test("the chat steps up on a long thread, a retry or a code block, and stops at 
 
 test("an Anthropic only workspace routes across Haiku, Sonnet and Opus and never leaves Anthropic", () => {
   const settings = only("anthropic");
-  assert.deepEqual([0, 1, 2].map((stepUp) => pick("aiChat", { settings, stepUp }).modelKey), ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]);
+  assert.deepEqual([0, 1, 2].map((stepUp) => pick("aiChat", { settings, stepUp }).modelKey), ["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6"]);
   for (const key of ["anthropic", "openai", "google", "deepseek"]) {
     for (const feature of features) {
       for (const stepUp of [0, 1, 2]) {

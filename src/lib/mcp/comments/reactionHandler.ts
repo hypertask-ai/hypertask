@@ -1,11 +1,12 @@
+import { parseCommentId, type AgentId, type CommentId, type ProjectId, type TaskId, type UserId } from '@/lib/ids';
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams';
 import { taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask';
 import { NextRequest, NextResponse } from 'next/server';
 
 export type CommentReactionTarget = {
-  commentId: number;
-  taskId: number;
-  projectId: number;
+  commentId: CommentId;
+  taskId: TaskId;
+  projectId: ProjectId;
   creatorId: number | null;
   text: string;
   taskUniqueIndex: number;
@@ -15,9 +16,9 @@ type CommentReactionRow = {
   id: string;
   createdAt: string;
   emoji: string;
-  userId: number;
+  userId: UserId;
   isAgent?: true;
-  agent?: { id?: string; displayName: string };
+  agent?: { id?: AgentId; displayName: string };
 };
 
 export type CommentReactionResult = {
@@ -30,18 +31,18 @@ export type CommentReactionDependencies<TContext> = {
   checkRateLimit: (request: NextRequest) => Promise<Response | null>;
   validateAuth: (request: NextRequest) => Promise<TContext | null>;
   authorizeWrite: (context: TContext) => Promise<Response | null>;
-  actorUserId: (context: TContext) => number;
-  findTarget: (context: TContext, commentId: number) => Promise<CommentReactionTarget | null>;
+  actorUserId: (context: TContext) => UserId;
+  findTarget: (context: TContext, commentId: CommentId) => Promise<CommentReactionTarget | null>;
   setReaction: (
     target: CommentReactionTarget,
-    userId: number,
+    userId: UserId,
     emoji: string,
     active: boolean,
     context: TContext
   ) => Promise<CommentReactionResult>;
   afterChange: (
     target: CommentReactionTarget,
-    userId: number,
+    userId: UserId,
     emoji: string,
     active: boolean,
     result: CommentReactionResult,
@@ -81,14 +82,15 @@ export function createCommentReactionHandler<TContext>(
     if (scopeError) return scopeError;
 
     const { comment_id: rawCommentId } = await props.params;
-    const commentId = Number(rawCommentId);
-    if (!Number.isSafeInteger(commentId) || commentId <= 0) {
+    const parsedCommentId = parseCommentId(Number(rawCommentId));
+    if (!parsedCommentId.ok) {
       return NextResponse.json(
         { success: false, error: 'comment_id must be a positive integer.' },
         { status: 400 }
       );
     }
 
+    const commentId = parsedCommentId.value;
     const outOfRange = findIdParamOutOfRange({ comment_id: commentId });
     if (outOfRange) {
       return NextResponse.json(

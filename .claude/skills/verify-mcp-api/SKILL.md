@@ -50,22 +50,26 @@ version (`2026-07-28`, `2025-11-25`, `2025-03-26`). Without a token, those check
 
 | Area | What it proves |
 |---|---|
-| `rest-tasks-boards` | projects and `tasks?limit=5` answer 200 with arrays, `tasks/mine?limit=5` with `boards`; no token gets 401; `sort_order=invalid` gets 400; `Server-Timing` carries `dur=` when sent |
-| `mcp-tools` | `initialize`, then `tools/list` has at least one tool, and every `inputSchema.type` is `object`; no token gets 401 |
+| `rest-tasks-boards` | projects and `tasks?limit=5` answer 200 with arrays, `tasks/mine?limit=5` with `boards`; no token gets 401; `sort_order=invalid` gets 400; `Server-Timing` carries `total`; two cursor pages share no ids |
+| `mcp-tools` | `initialize`, then `tools/list` has at least one tool, and every `inputSchema.type` is `object`; bytes and estimated tokens of the default, `?tools=meta` and `?mode=code` lists; a claimed `2026-07-28` also answers discovery; no token gets 401 |
 | `auth-oauth` | resource metadata names `resource` and `authorization_servers`; `/mcp` without a token gets 401 with a `Bearer` `WWW-Authenticate` carrying `resource_metadata=` |
-| `code-mode` | whether both Code Mode tools are listed for the caller; if they are, a read-only `hypertask_code_search` and `hypertask_code_execute` with `return 1 + 1` must return `{ "result": 2 }`, and a lean `?mode=code` / `X-MCP-Mode: code` `tools/list` must return exactly those two tools |
+| `code-mode` | both tools are listed for the caller; 30 everyday phrases find the right tool in the top 3 at least 95% of the time; every search stays under 8,192 bytes; execute returns `{ "result": 2 }`, reads across two calls, stays sandboxed, stops at 25 calls and reports errors; the lean list is exactly two tools under 4,096 bytes |
+| `rate-limit-headers` | what the rate-limit and `Server-Timing` headers say on three samples of three routes; missing headers are reported, not failed |
 
 Each feature file under [features/](features/README.md) lists the sub-features and gotchas.
-A drive sends only reads, or the sandboxed `1 + 1`. To prove a write, use your own
+A drive sends only reads, or sandboxed read-only scripts. To prove a write, use your own
 test board and record the created ids in the ticket. Never write to a customer board.
+
+A red drive can be the right answer. If `initialize` returns `2026-07-28` but the server's
+discover method answers `Method not found`, report a product gap. Never loosen a check to pass.
 
 ## Evidence
 
 The helper prints one JSON object: `{ command, ok, target, data, evidence, error }`.
 Exit 0 means every check passed, 1 means a check failed, and 2 means a usage error or
 a missing token. It saves `<out>/<area>.json` (or `doctor.json`) on both pass and fail.
-The file holds status codes, timings, counts, tool names and the headers
-`content-type`, `server-timing`, `www-authenticate` and `mcp-protocol-version`, never
+The file holds status codes, timings, byte sizes, counts, tool names and the headers
+`content-type`, `server-timing`, `www-authenticate`, `mcp-protocol-version` and any rate-limit header, never
 response bodies. Keep proof under `.evidence/<ticket>/` and quote the
 `ok` line and the file path in the ticket. Never commit `.evidence/`.
 

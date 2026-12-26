@@ -98,17 +98,16 @@ test('wrong-account and incomplete seeds fall back to one batch, or the next com
   assert.deepEqual(f.calls, []);
 });
 
-test('sidebar children follow their own flags and theme restore still gates visibility', async () => {
+test('sidebar children follow their own flags and retired theme flags stay visible', async () => {
   const f = fixture();
   f.set('EVERYONE', 'valentin@hypertask.ai');
   const values = await f.flags.featureFlagsForUser(985);
-  values['htpr-8710-restore-themes'] = false;
   const result = await f.resolveLayoutFlags(985, true, [{ flags: { accountId: 985, values } }]);
   assert.equal(result.chipEventsFlag, true);
   assert.equal(result.keepAiChatClosed, true);
   assert.equal(result.manualChat, true);
   assert.equal(result.autoOpenSwitches, true);
-  assert.deepEqual(result.visibility, { restore: false, loaded: true, system: false, porcelain: false, graphite: false, amoled: false, dia: false });
+  assert.deepEqual(result.visibility, { restore: true, loaded: true, system: true, porcelain: true, graphite: true, amoled: true, dia: true });
 });
 
 test('RootLayout batches behind its flag and keeps serial lookups when the flag is off', async () => {

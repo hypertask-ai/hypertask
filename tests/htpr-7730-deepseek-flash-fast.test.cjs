@@ -62,7 +62,7 @@ test("Flash Fast is a distinct gateway option immediately after snapshot-pinned 
     id: "deepseek-v4.1-flash",
     source: "gateway",
     title: "DeepSeek V4.1 Flash",
-    model: "deepseek/deepseek-v4.1-flash-1017",
+    model: "deepseek/deepseek-v4.1-flash-1214",
     directModel: "deepseek-flash",
     desc: "Cheapest general model",
     reasoning: "instant",

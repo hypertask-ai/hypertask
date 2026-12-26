@@ -1,6 +1,6 @@
 "use client";
 
-import axios from "axios";
+import { getJson, postJson } from "@/lib/httpClient";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { notifyError } from "@/lib/errors/userError";
@@ -91,10 +91,10 @@ export default function BoardPlanningSection() {
     queryKey,
     queryFn: async () =>
       (
-        await axios.get<PlanningResponse>("/api/projects/planning", {
-          params: { projectId },
-        })
-      ).data.planning,
+        await getJson<PlanningResponse>(
+          `/api/projects/planning?projectId=${projectId}`,
+        )
+      ).planning,
   });
   const [targetDate, setTargetDate] = useState("");
   const [milestoneTitle, setMilestoneTitle] = useState("");
@@ -109,11 +109,11 @@ export default function BoardPlanningSection() {
   const mutation = useMutation({
     mutationFn: async (body: Record<string, unknown>) =>
       (
-        await axios.post<PlanningResponse>("/api/projects/planning", {
+        await postJson<PlanningResponse>("/api/projects/planning", {
           projectId,
           ...body,
         })
-      ).data.planning,
+      ).planning,
     onSuccess: (planning) => queryClient.setQueryData(queryKey, planning),
     onError: (error) => {
       setTargetDate(data?.targetDate ?? "");

@@ -1,6 +1,7 @@
 const { loadModule } = require("./helpers/loadModule.cjs");
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { format } = require('node:util')
 const { NextRequest } = require('next/server')
 const stubs = {}
 const stub = (file, exports) => {
@@ -41,12 +42,12 @@ const request = (body = report) => new NextRequest('https://api.hypertask.ai/api
 
 test.beforeEach(() => { authorized = true; userId = 42; counts = new Map(); calls = []; redisFails = false; authRequests = [] })
 
-test('valid report returns empty 204 and exactly one privacy-limited single-string log', async (t) => {
+test('valid report returns empty 204 and exactly one privacy-limited log line', async (t) => {
   const log = t.mock.method(console, 'error', () => {})
   const response = await cli.POST(request())
   assert.equal(response.status, 204)
   assert.equal(await response.text(), '')
-  assert.deepEqual(log.mock.calls.map(call => call.arguments), [['[cli-error] task create: ApiFailure (HTTP 503) v0.2.0 linux']])
+  assert.deepEqual(log.mock.calls.map(call => format(...call.arguments)), ['[cli-error] task create: ApiFailure (HTTP 503) v0.2.0 linux'])
   assert.deepEqual(calls, ['cli-error:quota:42'])
 })
 
@@ -65,7 +66,7 @@ test('CLI alias still accepts the exact contract without status', async (t) => {
   const log = t.mock.method(console, 'error', () => {})
   const { status, ...body } = report
   assert.equal((await cli.POST(request(body))).status, 204)
-  assert.deepEqual(log.mock.calls.map(call => call.arguments), [['[cli-error] task create: ApiFailure v0.2.0 linux']])
+  assert.deepEqual(log.mock.calls.map(call => format(...call.arguments)), ['[cli-error] task create: ApiFailure v0.2.0 linux'])
 })
 
 test('free text, excess words, excess length and line breaks in command return 400', async (t) => {

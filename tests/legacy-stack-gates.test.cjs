@@ -81,15 +81,16 @@ test("API console formats must be constant strings", async () => {
   rejects(await lint('function run() { console.error(input); }'), "no-tainted-console-format");
 });
 
-test("existing API allowances report only excess calls in source order", async () => {
-  const [file, allowance] = Object.entries(baseline.taintedConsole).find(([name]) => name.startsWith("src/app/api/"));
-  const allowed = "console.log(input);\n".repeat(allowance);
-  assert.deepEqual(await lint(allowed, file), []);
-  const messages = await lint(`${allowed}console.warn(input); console.error(input);`, file);
-  rejects(messages, "no-tainted-console-format", 2);
-  assert.deepEqual(messages.map(message => message.column), [1, 22]);
-  assert.match(messages[0].message, /console\.warn/);
-  assert.match(messages[1].message, /console\.error/);
+test("API routes keep no tainted console allowance and report calls in source order", async () => {
+  assert.deepEqual(baseline.taintedConsole, {}, "every API console format is constant, so the baseline allows none");
+  for (const file of ["src/app/api/mcp/cli-error/route.ts", "src/app/api/webhooks/resend-events/route.ts"]) {
+    const source = readFileSync(path.resolve(__dirname, "..", file), "utf8");
+    assert.deepEqual(await lint(source, file), []);
+    const messages = await lint("console.warn(input); console.error(input);", file);
+    rejects(messages, "no-tainted-console-format", 2);
+    assert.match(messages[0].message, /console\.warn/);
+    assert.match(messages[1].message, /console\.error/);
+  }
 });
 
 test("Pages API keeps no tainted console allowance", async () => {
@@ -113,15 +114,14 @@ test("lib, pages, and hooks keep no axios allowance", () => {
 
 test("baselines are sorted, unique, and contain only existing paths", () => {
   assert.deepEqual(baseline.nookies, [], "the nookies baseline stays empty, so every nookies import fails");
-  for (const files of [baseline.pagesApi, baseline.axios, Object.keys(baseline.taintedConsole)]) assert.ok(files.length > 0);
-  for (const files of [baseline.pagesApi, baseline.axios, baseline.nookies, Object.keys(baseline.taintedConsole)]) {
+  for (const files of [baseline.pagesApi, baseline.axios]) assert.ok(files.length > 0);
+  for (const files of [baseline.pagesApi, baseline.axios, baseline.nookies]) {
     assert.deepEqual(files, [...new Set(files)].sort());
     for (const file of files) {
       assert.match(file, /^src\//);
       assert.ok(existsSync(path.resolve(__dirname, "..", file)), file);
     }
   }
-  for (const count of Object.values(baseline.taintedConsole)) assert.ok(Number.isInteger(count) && count > 0);
 });
 
 test("cache version hashes both rule and baseline; no gate overlaps Oxlint", async () => {

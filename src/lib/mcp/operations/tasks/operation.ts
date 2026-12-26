@@ -26,6 +26,7 @@ import { userCommentCountsByTaskId } from '@/utils/controllers/tasks/userComment
 import { refreshTaskPullRequests } from '@/lib/pullRequests/taskPullRequests'
 import { findReusedKeyCollisions, findTaskByIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask'
 import { decodeCursor, encodeCursor } from '@/lib/mcp/pagination/cursor'
+import { anyStatusMarker } from '@/lib/db/softDeleteReads'
 import prisma from '@/lib/prisma'
 import { previousTicketNumbersFor, withPreviousTicketNumbers } from '@/lib/mcp/tasks/previousTicketNumbers'
 import {
@@ -48,7 +49,6 @@ import { findIdParamOutOfRange, findParamWithNulByte, idOutOfRangeMessage, parse
 import { isDoneColumn } from '@/lib/doneColumns'
 import { columnRole } from '@/lib/mcp/boards/columnRole'
 import { loadDoneTitlesByProject } from '@/utils/controllers/notifications/inboxZero'
-
 
 export function attachmentDownloadHint(taskId: number, attachmentId: number) {
   return `GET /api/mcp/tasks/attachments?task_id=${taskId}&attachment_id=${attachmentId} with the same bearer token. fileSource is not an agent download.`
@@ -563,7 +563,7 @@ export async function GET(request: NextRequest) {
 
     const where: any = {
       projectId: { in: accessibleProjectIds },
-      status
+      ...(status === 'Deleted' ? { ...anyStatusMarker, status } : { status }),
     }
 
     if (projectId || boardId) {

@@ -63,7 +63,7 @@ test("composer keeps premium models available when that provider has BYOK", () =
 
   assert.equal(result.models.some((model) => model.id === "gpt-6.2-sol"), true);
   assert.equal(
-    result.models.some((model) => model.id === "claude-opus-5-5-thinking"),
+    result.models.some((model) => model.id === "claude-opus-5-6-thinking"),
     false,
   );
 });

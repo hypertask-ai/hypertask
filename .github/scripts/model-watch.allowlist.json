@@ -2,8 +2,8 @@
   "note": "Families the daily AI model watch is allowed to file tickets about, and the oldest version worth reporting for each. A family not listed here is silent, however new the gateway says it is. Add one line to watch another family. Set the version to the version we ship today so an old model never comes back.",
   "watch": {
     "anthropic": {
-      "claude-opus": "5.5",
-      "claude-sonnet": "5.5",
+      "claude-opus": "5.6",
+      "claude-sonnet": "5.6",
       "claude-haiku": "5.5",
       "claude-fable": "5.1"
     },
@@ -12,7 +12,7 @@
       "gpt-sol": "6.2",
       "gpt-terra": "6.1",
       "gpt-luna": "6",
-      "gpt-astra": "6"
+      "gpt-astra": "6.3"
     },
     "google": {
       "gemini-flash": "3.8",
@@ -33,12 +33,12 @@
       "kimi-k": "3"
     },
     "alibaba": {
-      "qwen": "3.8",
+      "qwen": "4",
       "qwen-plus": "3.7"
     },
     "zai": {
       "glm-flash": "5.3",
-      "glm": "5.3"
+      "glm": "5.4"
     }
   }
 }

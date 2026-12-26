@@ -56,18 +56,18 @@ export async function aiPromptCachingEnabled(model: LanguageModel): Promise<bool
   return context.promptCachingEnabled ??= Promise.resolve(true);
 }
 
-export async function recordReplacedDirectUsage(modelId: string, usage: { inputTokens?: { total?: number; cacheRead?: number; cacheWrite?: number }; outputTokens?: { total?: number } } | undefined, context?: ModelUsageContext) {
+export async function recordReplacedDirectUsage(modelId: string, usage: { inputTokens?: { total?: number; cacheRead?: number; cacheWrite?: number }; outputTokens?: { total?: number } } | undefined, context?: ModelUsageContext, provider: string = PLATFORM_ANTHROPIC_USAGE_PROVIDER) {
   const inputTokens = usage?.inputTokens?.total ?? 0;
   const outputTokens = usage?.outputTokens?.total ?? 0;
   if (!inputTokens && !outputTokens) return;
   const cachedInputTokens = usage?.inputTokens?.cacheRead ?? 0;
   const cacheWriteInputTokens = usage?.inputTokens?.cacheWrite ?? 0;
   const costUsd = await generationCostUsd(
-    modelId, PLATFORM_ANTHROPIC_USAGE_PROVIDER,
+    modelId, provider,
     inputTokens, outputTokens, cachedInputTokens, cacheWriteInputTokens,
   );
   await Promise.allSettled([
-    recordAnthropicMonthlySpend(costUsd),
+    ...(provider === PLATFORM_ANTHROPIC_USAGE_PROVIDER ? [recordAnthropicMonthlySpend(costUsd)] : []),
     ...(typeof recordDirectAnthropicTeamSpend === "function"
       ? [recordDirectAnthropicTeamSpend({ teamId: context?.teamId, feature: context?.feature, costUsd })]
       : []),
@@ -80,7 +80,7 @@ export async function recordReplacedDirectUsage(modelId: string, usage: { inputT
       feature: context?.feature ?? "unattributed",
       promptId: context?.promptId,
       promptVersion: context?.promptVersion,
-      provider: PLATFORM_ANTHROPIC_USAGE_PROVIDER,
+      provider,
       model: modelId,
       outcome: "failed",
       traceId: randomUUID(),

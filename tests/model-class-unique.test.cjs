@@ -119,19 +119,21 @@ test("saved picks of older Sol models resolve to the 6.2 model of the same class
   assertUniqueModelClasses(resolved);
 });
 
-test("saved picks of older Claude models resolve to the 5.5 model of the same class", () => {
+test("saved picks of older Claude models resolve to the current model of the same class", () => {
   const saved = {
     "claude-haiku-4.5": "claude-haiku",
     "claude-sonnet-5-instant": "claude-sonnet",
     "claude-sonnet-4-5-thinking": "claude-sonnet",
     "claude-opus-5-thinking": "claude-opus",
     "claude-opus-4-8-instant": "claude-opus",
+    "claude-opus-5-5-thinking": "claude-opus",
+    "claude-sonnet-5-5-instant": "claude-sonnet",
   };
   const resolved = [];
   for (const [id, modelClass] of Object.entries(saved)) {
     const option = catalog.getAiModelOptionById(id, true);
     assert.ok(option, id);
-    assert.match(option.modelKey, /^claude-(haiku|sonnet|opus)-5-5$/, id);
+    assert.match(option.modelKey, /^claude-(haiku-5-5|(sonnet|opus)-5-6)$/, id);
     assert.equal(catalog.getAiModelDefinition(option.modelKey).modelClass, modelClass, id);
     resolved.push(option);
   }

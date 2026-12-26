@@ -1,6 +1,3 @@
-/* eslint-disable react/jsx-key */
-
-
 "use client"
 
 import { unarchiveNotification } from "@/lib/api/typedClient";
@@ -274,7 +271,7 @@ const ArchivedNotificationsContainer = ({
                 {
                     notifications?.map((notification, i) => (
                         notification.task&&
-                        <NotificationProvider selectedSplit='' isIbxSlctd={false} notification={notification} displayAvatar={userPreferences?.displayAvatar}>
+                        <NotificationProvider key={notification.id} selectedSplit='' isIbxSlctd={false} notification={notification} displayAvatar={userPreferences?.displayAvatar}>
                             <TaskRowComponent
                                  index={i}
                                  taskRef={taskRef}

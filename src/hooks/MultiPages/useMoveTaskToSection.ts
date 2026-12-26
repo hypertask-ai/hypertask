@@ -42,7 +42,10 @@ const useMoveTaskToSection = () => {
     }: MoveTaskToSectionInput) => {
       const ranking = getDestinationEndRanking(projectId, destinationSectionId, taskId);
       const response = await moveTask({ projectId, taskId, section_title: destinationSectionTitle, sectionId: destinationSectionId, section: destinationSectionTitle, ranking });
-      const data = await (response.ok ? readMoveTaskResponse(response) : response.json()).catch(() => null);
+      const data = await (response.ok ? readMoveTaskResponse(response) : response.json()).catch((error: unknown) => {
+        console.warn("%s", "Could not read the move task response", error);
+        return null;
+      });
       if (!response.ok) throw Object.assign(new Error(data?.message ?? "Unable to move task"), { status: response.status, response: { status: response.status, data } });
       return data;
     },

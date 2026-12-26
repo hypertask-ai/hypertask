@@ -4,7 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 
 const root = path.resolve(__dirname, "..");
-const modelKeys = ["glm-5.3", "gemini-3.1-pro-preview"];
+const modelKeys = ["glm-5.4", "gemini-3.1-pro-preview"];
 let jitiEntryId = 0;
 
 function loadTs(relativePath) {
@@ -21,9 +21,9 @@ function read(relativePath) {
 
 test("the two new models are catalogued with the gateway ids and their own classes", () => {
   const catalog = loadTs("src/lib/aiModelOptions.ts");
-  assert.equal(catalog.getAiModelOptionById("glm-5.3").model, "zai/glm-5.3");
+  assert.equal(catalog.getAiModelOptionById("glm-5.4").model, "zai/glm-5.4");
   assert.equal(catalog.getAiModelOptionById("gemini-3.1-pro-preview").model, "google/gemini-3.1-pro-preview");
-  assert.equal(catalog.getAiModelDefinition("glm-5.3").modelClass, "glm");
+  assert.equal(catalog.getAiModelDefinition("glm-5.4").modelClass, "glm");
   assert.equal(catalog.getAiModelDefinition("gemini-3.1-pro-preview").modelClass, "gemini-pro");
   assert.equal(catalog.getAiModelDefinition("glm-5.3-flash").modelClass, "glm-flash");
   assert.equal(catalog.getAiModelDefinition("gemini-4-argon").modelClass, "gemini-argon");
@@ -39,7 +39,7 @@ test("only the two ticket models are recognised as gated", () => {
 test("the model watch fixture lists both new gateway ids so CI sees every picker model offered", () => {
   const fixture = JSON.parse(read("tests/fixtures/model-diff.json"));
   const ids = fixture.gateway.data.map((entry) => entry.id);
-  for (const id of ["zai/glm-5.3", "google/gemini-3.1-pro-preview"]) {
+  for (const id of ["zai/glm-5.4", "google/gemini-3.1-pro-preview"]) {
     assert.ok(ids.includes(id), id);
   }
 });

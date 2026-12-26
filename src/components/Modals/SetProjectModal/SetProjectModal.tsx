@@ -91,7 +91,9 @@ const SetProjectsModal: React.FC<ISetProjects> = ({
           setLastActivity(data);
         }
       })
-      .catch(() => {});
+      .catch((error: unknown) => {
+        console.warn("[board-picker] last activity load failed", error instanceof Error ? error.message : String(error));
+      });
     return () => {
       cancelled = true;
     };

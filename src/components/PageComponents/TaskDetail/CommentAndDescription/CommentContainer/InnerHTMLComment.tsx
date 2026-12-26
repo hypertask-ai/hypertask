@@ -41,9 +41,8 @@ export const generateAttachmentFromImgEl = (
     fileName: "Image.png",
   };
 };
-// eslint-disable-next-line react/display-name
 export const InnerHTMLComment = memo(
-  ({
+  function InnerHTMLComment({
     commentText,
     id,
     stackedStyle,
@@ -54,7 +53,7 @@ export const InnerHTMLComment = memo(
     summary,
     setCarousalItems,
     allowQuote = true,
-  }: any) => {
+  }: any) {
     const [currentUser, _setCurrentUser] = useRecoilState(currentUserAtom);
     const figmaCardsOpen = useFlag(HTPR_10181_FIGMA_CARDS_OPEN_FLAG);
     const mbl = useContext(MobileViewContext);

@@ -1,4 +1,4 @@
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
 import globalAPIHandlers from "@/utils/api/global";
@@ -42,8 +42,10 @@ export function useTaskDetailModalActions(getContext: () => TaskDetailContext) {
 
   const setDueDateCallback = (date: Date | undefined) => {
     if (!currentTask) return;
-    // @ts-expect-error Spreading a nullable task produces optional required ITask fields.
-    setCurrentTask((old) => ({ ...old, dueDate: date }));
+    setCurrentTask((old) => {
+      if (!old) return old;
+      return { ...old, dueDate: date };
+    });
   };
 
   const toggleDueDate = (refresh?: boolean) =>
@@ -69,8 +71,10 @@ export function useTaskDetailModalActions(getContext: () => TaskDetailContext) {
         });
       if (currentUser?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, currentTask.id, { status: taskDetailConfig.taskStatus.deleted });
       console.log("🚀 ~ deleteTask ~ response:", response);
-      // @ts-expect-error Spreading a nullable task produces optional required ITask fields.
-      setCurrentTask((old) => ({ ...old, status: taskDetailConfig.taskStatus.deleted }));
+      setCurrentTask((old) => {
+        if (!old) return old;
+        return { ...old, status: taskDetailConfig.taskStatus.deleted };
+      });
       await queryClient.refetchQueries({ queryKey: [taskDetailConfig.queryKeys.projectsAll] });
       navigate("Replace", `/project?id=${currentTask.projectId}`);
     } catch (error: any) {
@@ -101,18 +105,13 @@ export function useTaskDetailModalActions(getContext: () => TaskDetailContext) {
   const UnFollow = async (id: any) => {
     if (id) {
       try {
-        await axios
-          .post(taskDetailConfig.apiEndpoints.unfollowTask, {
-            id: id,
-          })
-          .then((response) => {
-            if (response.status === taskDetailConfig.httpStatus.ok) {
-              if (currentUser?.id && currentTask?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, currentTask.id);
-              queryClient.refetchQueries({
-                queryKey: [followerKeyPrefix, currentTask?.id],
-              });
-            }
+        const response = await postJsonWithResponse(taskDetailConfig.apiEndpoints.unfollowTask, { id });
+        if (response.status === taskDetailConfig.httpStatus.ok) {
+          if (currentUser?.id && currentTask?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, currentTask.id);
+          queryClient.refetchQueries({
+            queryKey: [followerKeyPrefix, currentTask?.id],
           });
+        }
       } catch (error) {
         console.log(error);
       }
@@ -122,8 +121,8 @@ export function useTaskDetailModalActions(getContext: () => TaskDetailContext) {
   const removeRelationHandler = async (relationId: number) => {
     const response = await removeRelation(relationId);
     if (response) {
-      // @ts-expect-error Spreading a nullable task produces optional required ITask fields.
       setCurrentTask((prev) => {
+        if (!prev) return prev;
         return {
           ...prev,
           relatedFromTasks: prev?.relatedFromTasks?.filter(

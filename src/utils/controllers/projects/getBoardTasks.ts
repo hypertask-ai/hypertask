@@ -97,7 +97,9 @@ const getBoardTasks = async (
     const showsSubtasksRead: Promise<boolean | undefined> = parallel
       ? boardDefaultShowsSubtasks(currentUserId ?? userId)
       : Promise.resolve(undefined);
-    void showsSubtasksRead.catch(() => undefined);
+    void showsSubtasksRead.catch((error) => {
+      console.warn("[getBoardTasks] Subtask visibility read failed:", error instanceof Error ? error.message : String(error));
+    });
     const tasks = await prisma.task.findMany({
       where: { projectId, ...getTaskWhere() },
       omit: taskBoardOmit,

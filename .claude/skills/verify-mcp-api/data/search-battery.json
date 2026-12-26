@@ -1,0 +1,19 @@
+{
+  "groups": [
+    { "expect": ["hypertask_tasks"], "queries": ["list tasks", "create a task", "update task", "delete task", "move task", "assign task", "archive task", "share a ticket", "list blockers"] },
+    { "expect": ["hypertask_search", "hypertask_tasks"], "queries": ["search tasks", "find related tickets"] },
+    { "expect": ["hypertask_comments"], "queries": ["add comment", "list comments", "delete a comment"] },
+    { "expect": ["hypertask_projects"], "queries": ["list projects", "list boards", "create board", "board members"] },
+    { "expect": ["hypertask_sections"], "queries": ["create section", "list columns"] },
+    { "expect": ["hypertask_labels", "hypertask_tasks"], "queries": ["add label"] },
+    { "expect": ["hypertask_labels"], "queries": ["list labels"] },
+    { "expect": ["hypertask_pages"], "queries": ["create page"] },
+    { "expect": ["hypertask_inbox"], "queries": ["check inbox"] },
+    { "expect": ["hypertask_time"], "queries": ["start timer", "log time"] },
+    { "expect": ["hypertask_agents"], "queries": ["list agents"] },
+    { "expect": ["hypertask_attachments", "hypertask_comments"], "queries": ["attach file"] },
+    { "expect": ["hypertask_views"], "queries": ["create view"] },
+    { "expect": ["hypertask_skills"], "queries": ["list skills"] }
+  ],
+  "broadQueries": ["tasks", "projects", "hypertask", ""]
+}

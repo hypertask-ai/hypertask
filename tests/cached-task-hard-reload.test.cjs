@@ -19,7 +19,7 @@ function mount(t, { cachedLayout, cachedNavigation = false, cachedTaskId = 57094
     "@/lib/configs/taskDetail.config": { default: { navigation: { refresh: "Refresh" }, taskIds: { newTask: -1 } } },
     "@/utils/api/global": { default: {} },
     "@/hooks/MultiPages/useUpdateTaskInBoards": { default: () => ({ deleteTodo: () => {} }) },
-    axios: { default: {} },
+    "@/lib/httpClient": {},
     "react-hot-toast": { default: () => {} },
     "@/lib/errors/userError": { notifyError: () => {} },
     react: { useEffect: (callback, dependencies) => effects.push({ callback, dependencies }), useLayoutEffect: () => {} },
