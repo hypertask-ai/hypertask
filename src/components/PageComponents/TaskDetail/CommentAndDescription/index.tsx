@@ -70,6 +70,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
     uploadingComments,
     listRef,
     virtualizeIndexes,
+    showScrollToTop,
     draftsFromTQ,
     agentRunActivities,
     visibleFeedItems,
@@ -140,6 +141,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
   const content = (
     <BaseCommentAndDescriptionContainer 
     ref={listRef}
+    showScrollToTop={showScrollToTop}
     className={_mbl ? taskDetailSpacing.mobile.descriptionContainer : ""}
     >
       <RichTextPersonHovercards projectId={allowPerks ? currentTask?.projectId : undefined} />

@@ -155,6 +155,7 @@ const useTaskDetailGlobalStates = (
   const [showRemoveSubtaskModal, setShowRemoveSubtaskModal] =
     useState<boolean>(false);
   const [carousalItems, setCarousalItems] = useState<TCarousalItems>(undefined);
+  const [showScrollToTop, setShowScrollToTop] = useState<boolean>(false);
   const _mbl = useContext(MobileViewContext);
 
   const [currentTask, setCurrentTask] = useState<ITask | null>(_parsedTask);
@@ -258,6 +259,21 @@ const useTaskDetailGlobalStates = (
   const virtualizer = scrollElementRef
     ? elementVirtualizer
     : windowVirtualizer;
+
+  useEffect(() => {
+    if (!_mbl) return;
+
+    const syncScrollToTop = () =>
+      setShowScrollToTop((virtualizer.scrollOffset ?? 0) > 200);
+
+    syncScrollToTop();
+    const scrollTarget = scrollElementRef?.current ?? window;
+    scrollTarget.addEventListener("scroll", syncScrollToTop, { passive: true });
+
+    return () => {
+      scrollTarget.removeEventListener("scroll", syncScrollToTop);
+    };
+  }, [_mbl, scrollElementRef, virtualizer]);
 
   const currentItemInTasksPlaylist = {
     projectId: _parsedTask.projectId,
@@ -736,6 +752,8 @@ const useTaskDetailGlobalStates = (
     visibleFeedItems,
     carousalItems,
     setCarousalItems,
+    showScrollToTop,
+    setShowScrollToTop,
     defaultCommentFocus,
     draftsFromTQ,
     draftsHydrated,

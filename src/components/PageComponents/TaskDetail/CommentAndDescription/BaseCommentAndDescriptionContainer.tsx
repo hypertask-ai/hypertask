@@ -6,9 +6,10 @@ import { cn } from '@/utils/undoActions/helperFuncs';
 interface BaseCommentAndDescriptionContainerProps {
   children: ReactNode;
   ref?: RefObject<HTMLDivElement | null>;
+  showScrollToTop?: boolean;
   className?: string;
 }
-const BaseCommentAndDescriptionContainer:FC<BaseCommentAndDescriptionContainerProps> = ({children, ref, className}) => {
+const BaseCommentAndDescriptionContainer:FC<BaseCommentAndDescriptionContainerProps> = ({children, ref, showScrollToTop = false, className}) => {
   const _mbl = useContext(MobileViewContext);
     return (
     <div
@@ -19,7 +20,7 @@ const BaseCommentAndDescriptionContainer:FC<BaseCommentAndDescriptionContainerPr
         scrollbar-none no-scrollbar
         ${
           _mbl
-            ? "w-full pb-[50px] xs:!pb-[100px]"
+            ? `w-full pb-[50px] ${showScrollToTop ? "xs:!pb-[100px]" : "xs:!pb-[50px]"}`
             : " flex flex-col min-w-[500px] max-w-[680px] pb-[40px] "
         }`, className)}
     >
