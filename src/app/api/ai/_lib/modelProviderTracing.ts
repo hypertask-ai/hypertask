@@ -46,7 +46,10 @@ export function traceLanguageModel(
     const upgradedModel = async () => {
       const enabled = await import("@/app/api/ai/_lib/planGate")
         .then(({ haiku55ModelEnabled }) => haiku55ModelEnabled(context.userId))
-        .catch(() => false);
+        .catch((error: unknown) => {
+          console.warn("[ai] Could not check the Haiku upgrade; keeping the current model", error instanceof Error ? error.message : "unknown error");
+          return false;
+        });
       if (!enabled) return null;
       const upgraded = replacement();
       configureAiModelUsage(upgraded, context);
