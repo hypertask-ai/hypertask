@@ -43,7 +43,14 @@ type Viewer = { id: number; displayName?: string | null } | null | undefined;
 
 const shortDate = (date: Date | string) => new Date(date).toLocaleDateString("en-US", { month: "short", day: "2-digit" });
 
-const pullRequestLines = (pullRequests: ITask["pullRequests"]) => !!pullRequests?.length && (
+const detailRow = (label: string, value: ReactNode, isMbl: boolean) => (
+  <div key={label} className={cn("flex w-full shrink-0 items-start", isMbl ? "min-h-[24px] gap-2 text-meta" : label === "ID" ? "min-h-[27px]" : "min-h-[24px]")}>
+    <span className={cn("font-medium text-text-light-gray", isMbl ? "w-[88px] shrink-0" : "w-[25%] @sm:w-1/2")}>{label}</span>
+    <div className={cn("w-full min-w-0", !isMbl && "ml-[20px]")}>{value}</div>
+  </div>
+);
+
+const pullRequestLines = (pullRequests: NonNullable<ITask["pullRequests"]>) => (
   <div className="flex min-w-0 flex-col gap-1 overflow-hidden">
     {pullRequests.map(({ id, number, repositoryName, lifecycle, checkState }) => {
       const state = derivePullRequestDisplayState(lifecycle, checkState);
@@ -94,7 +101,7 @@ const relatedTickets = (loaded: ITask) => buildRelationSections(loaded).map(({ t
 function ticketRows(task: ITask, loaded: ITask | undefined, viewer: Viewer, now: number, isMbl: boolean): [string, ReactNode][] {
   const { humanAssignees, agentAssignees } = splitAssignees(task.assignees?.filter((row) => !row.agentId || row.agent || row.userId === viewer?.id));
   const pill = (text: string | undefined, dot?: string) => text && (
-    <span key={text} className={cn("inline-flex min-h-[20px] w-fit max-w-full items-center gap-1 rounded-sm bg-label-span px-1.5 py-0.5 font-medium leading-none text-white-black", isMbl ? "text-meta" : "text-dense")}>
+    <span key={text} className={cn(isMbl ? "text-meta" : "text-dense", "inline-flex min-h-[20px] w-fit max-w-full items-center gap-1 rounded-sm bg-label-span px-1.5 py-0.5 font-medium leading-none text-white-black")}>
       {dot && <span className="size-[7px] shrink-0 rounded-full" style={{ backgroundColor: dot }} />}
       <span className="truncate">{text}</span>
     </span>
@@ -120,7 +127,6 @@ function ticketRows(task: ITask, loaded: ITask | undefined, viewer: Viewer, now:
     ["Status", plain(task.section)],
     ["Project", plain(task.project?.title)],
     ["Waiting on", waitingOnLine(task, loaded, viewer, now)],
-    ["Pull requests", pullRequestLines(loaded?.pullRequests)],
     ["Due date", task.dueDate && pill(shortDate(task.dueDate))],
     ["Start date", task.startDate && pill(shortDate(task.startDate))],
     ["Time", task.project?.timeTrackingEnabled && <span className="text-text-light-gray max-md:flex max-md:min-h-11 max-md:items-center">Start&nbsp; Log time</span>],
@@ -253,12 +259,7 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
         isMbl ? "gap-3 px-[10px] py-2" : "sticky ml-2 h-fit min-w-[260px] max-w-[312px] gap-4 overflow-y-auto px-[16px] py-[10px] font-medium @lg:ml-[16px]",
       )}
     >
-      {ticketRows(task, loadedTicket, viewer, now, isMbl).map(([label, value]) => (
-        <div key={label} className={cn("flex w-full shrink-0 items-start", isMbl ? "min-h-[24px] gap-2 text-meta" : label === "ID" ? "min-h-[27px]" : "min-h-[24px]")}>
-          <span className={cn("font-medium text-text-light-gray", isMbl ? "w-[88px] shrink-0" : "w-[25%] @sm:w-1/2")}>{label}</span>
-          <div className={cn("w-full min-w-0", !isMbl && "ml-[20px]")}>{value}</div>
-        </div>
-      ))}
+      {ticketRows(task, loadedTicket, viewer, now, isMbl).map(([label, value]) => detailRow(label, value, isMbl))}
       <span className="flex h-[18px] w-fit items-center text-meta text-text-light-gray">+ Add field</span>
       {staleLevel !== "none" && (
         <div className={cn("flex h-5 w-full shrink-0 items-center gap-1.5 text-dense font-medium", staleLevel === "hot" ? "text-[var(--color-task-age-hot)]" : "text-[var(--color-task-age-warn)]")}>
@@ -266,6 +267,7 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
           <span className="truncate">{inColumnDays ?? 0}d in column · {lastCommentDays === null ? "no comments yet" : `${lastCommentDays}d since last comment`}</span>
         </div>
       )}
+      {!!loadedTicket?.pullRequests?.length && detailRow("Pull requests", pullRequestLines(loadedTicket.pullRequests), isMbl)}
       {loadedTicket && relatedTickets(loadedTicket)}
     </div>
   );
