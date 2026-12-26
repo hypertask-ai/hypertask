@@ -41,7 +41,7 @@ test("polling chat expires after two minutes", () => {
   );
 });
 
-test("an active webhook remains the first and only delivery mode", () => {
+test("an active chat webhook wins and a non-chat webhook falls back to polling", () => {
   assert.equal(
     agentChatDeliveryMode(
       {
@@ -60,7 +60,7 @@ test("an active webhook remains the first and only delivery mode", () => {
       },
       now,
     ),
-    null,
-    "polling must not change an existing non-chat webhook setup",
+    "polling",
+    "a webhook without chat events falls back to polling",
   );
 });

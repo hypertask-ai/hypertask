@@ -5,8 +5,6 @@ import { MOBILE_TARGET } from "@/lib/configs/general.config";
 
 import { useKanbanBulkSelection } from "@/lib/contexts/Kanban/BulkSelectionContext";
 import CommandDoorButton from "@/components/Common/CommandDoorButton";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
 
 const ghostIconButtonClass =
   "rounded-[4px] p-1.5 text-text-light-gray transition-colors hover:bg-hover-active hover:text-white-black disabled:cursor-not-allowed disabled:opacity-40";
@@ -20,7 +18,6 @@ const phoneBarStyle = { bottom: "calc(var(--mobile-dock-h, 0px) + 16px + env(saf
 
 const KanbanBulkActionBar = () => {
   const isMobile = useContext(MobileViewContext);
-  const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
   const [showHint, setShowHint] = useState(false);
   const {
     selectedCount,
@@ -79,28 +76,16 @@ const KanbanBulkActionBar = () => {
           buttonClassName={`${ghostIconButtonClass} ${isMobile ? MOBILE_TARGET : ""}`}
         />
       )}
-      {lightningDoorEnabled ? (
-        <CommandDoorButton
-          variant="bar"
-          label="Commands"
-          ariaLabel="Bulk commands"
-          disabled={isProcessing}
-          className="bg-active-elementBg px-3 text-content text-white-black transition-colors hover:bg-hover-active"
-          tooltipLeft={-120}
-          tooltipBottom={40}
-          onClick={() => openBulkCommand()}
-        />
-      ) : null}
-      {!lightningDoorEnabled && (
-      <button
-        type="button"
-        className="rounded-[4px] bg-white-black px-3 py-1.5 text-content text-white-black-inverted transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-60"
-        onClick={() => openBulkCommand()}
+      <CommandDoorButton
+        variant="bar"
+        label="Commands"
+        ariaLabel="Bulk commands"
         disabled={isProcessing}
-      >
-        Open actions
-      </button>
-      )}
+        className="bg-active-elementBg px-3 text-content text-white-black transition-colors hover:bg-hover-active"
+        tooltipLeft={-120}
+        tooltipBottom={40}
+        onClick={() => openBulkCommand()}
+      />
       {(
         <button
           type="button"

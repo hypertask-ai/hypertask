@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { wrapMcpRoute, checkMcpRouteRateLimit, validateMcpRouteAuth } from "@/lib/mcp/routeWrapper";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7742_AGENT_CHAT_ALL_FLAG } from "@/lib/flags/definitions/htpr-7742-agent-chat-all";
 import { refreshAgentChatHeartbeat } from "@/lib/agents/chatHeartbeat";
 import prisma from "@/lib/prisma";
 
@@ -21,9 +19,6 @@ export async function POST(request: NextRequest) {
       }
       if (!ctx.agentId) {
         return NextResponse.json({ success: false, error: "Agent Chat requires an agent token" }, { status: 403 });
-      }
-      if (!await isFeatureEnabled(HTPR_7742_AGENT_CHAT_ALL_FLAG, ctx.user.id)) {
-        return NextResponse.json({ success: false, error: "Chat heartbeat is not enabled" }, { status: 404 });
       }
 
       let body: unknown;

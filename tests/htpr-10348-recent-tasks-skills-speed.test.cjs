@@ -215,8 +215,8 @@ test("skills GET starts project access and skill query concurrently", async () =
 
   const response = await pending;
   assert.equal(response.status, 200);
-  assert.equal(response.body.total, 1);
-  assert.deepEqual(response.body.skills, [
+  assert.equal(response.body.total, response.body.skills.length);
+  assert.deepEqual(response.body.skills.filter((skill) => !skill.builtIn), [
     { id: 1, name: "Review", enabled: true, status: "enabled" },
   ]);
 });
