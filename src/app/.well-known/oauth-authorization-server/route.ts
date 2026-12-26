@@ -1,7 +1,22 @@
 import { NextResponse } from 'next/server'
+import { isFeatureEnabled } from '@/lib/flags'
+import { HTPR_10709_MCP_OAUTH_REFRESH_FLAG } from '@/lib/flags/definitions/htpr-10709-mcp-oauth-refresh'
+
+export const dynamic = 'force-dynamic'
 
 const OAUTH_ISSUER = process.env.JWT_ISSUER || 'https://app.hypertask.ai'
 const BASE_URL = process.env.NEXT_PUBLIC_BASEURL || OAUTH_ISSUER
+
+async function supportedGrantTypes(): Promise<string[]> {
+  try {
+    if (await isFeatureEnabled(HTPR_10709_MCP_OAUTH_REFRESH_FLAG, 0)) {
+      return ['authorization_code', 'refresh_token']
+    }
+  } catch (error) {
+    console.warn('[OAuth Metadata] refresh flag check failed, omitting refresh_token:', error)
+  }
+  return ['authorization_code']
+}
 
 export async function GET() {
   const metadata = {
@@ -10,7 +25,7 @@ export async function GET() {
     token_endpoint: `${BASE_URL}/oauth/token`,
     registration_endpoint: `${BASE_URL}/oauth/register`,
     response_types_supported: ['code'],
-    grant_types_supported: ['authorization_code'],
+    grant_types_supported: await supportedGrantTypes(),
     code_challenge_methods_supported: ['S256'],
     token_endpoint_auth_methods_supported: ['none'],
     scopes_supported: ['mcp:full'],
