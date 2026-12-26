@@ -24,10 +24,10 @@ import {
   listAccounts,
   getActiveAccountId,
   mergeCurrentAccount,
-  switchAccount,
   addAccount,
   SwitchAccount,
 } from "@/lib/auth/accounts";
+import { useRememberedAccountSwitch } from "@/lib/auth/accountLastRoute";
 import { authClient } from "@/lib/auth/betterAuthClient";
 import { forgetTicketAccountSwitch, openSwitchedTicketAccount, rememberSwitchedAccount, ticketAccountSwitchStays } from "@/lib/auth/ticketDetailLocator";
 import { accountSwitchIndex, accountSwitchShortcutLabel, rememberSwitchConfirmation } from "@/lib/keyboard/accountSwitchShortcut";
@@ -52,6 +52,7 @@ const SwitchAccountModal: React.FC<ISwitchAccountModal> = ({ closeHandler }) => 
   const [switchingToken, setSwitchingToken] = useState<string | null>(null);
   const activeId = getActiveAccountId();
   const commandShell = useFlag(HTPR_10616_SIDEBAR_ACCOUNT_AVATAR_FLAG);
+  const switchToAccount = useRememberedAccountSwitch();
   const setShowCommands = useSetRecoilState(showCommandsAtom);
   const { openSettings } = useSettingsNavigation();
   const [keyword, setKeyword] = useState("");
@@ -110,7 +111,7 @@ const SwitchAccountModal: React.FC<ISwitchAccountModal> = ({ closeHandler }) => 
         }
         if (!switched) forgetTicketAccountSwitch();
       } else {
-        switched = await switchAccount(account.sessionToken);
+        switched = await switchToAccount(account);
       }
       if (switched) {
         if (commandShell && byKeyboard) rememberSwitchConfirmation(account);
@@ -126,7 +127,7 @@ const SwitchAccountModal: React.FC<ISwitchAccountModal> = ({ closeHandler }) => 
       await refreshAccounts();
       setSwitchingToken(null);
     },
-    [activeId, commandShell, dismiss, refreshAccounts],
+    [activeId, commandShell, dismiss, refreshAccounts, switchToAccount],
   );
 
   useEffect(() => {

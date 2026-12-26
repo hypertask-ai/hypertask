@@ -6,6 +6,7 @@ const path = require("node:path");
 const { promisify } = require("node:util");
 const { execFile } = require("node:child_process");
 const { mkdtempSync, readFileSync, readdirSync, statSync } = require("node:fs");
+const yaml = require("js-yaml");
 
 const dir = path.resolve(__dirname, "../.claude/skills/verify-mcp-api");
 const bin = path.join(dir, "bin/ht-verify-api");
@@ -32,7 +33,12 @@ test("the search battery holds 30 distinct phrases with expected tools and actio
 });
 
 const LEAN = ["hypertask_code_search", "hypertask_code_execute"];
-const HEALTHY = { discover: true, search: "ranked", codeMode: true, repeatPage: false };
+const HEALTHY = { discover: true, search: "ranked", codeMode: true, repeatPage: false, toolPadding: 0, cpuError: "Code Mode script used more than 250 ms of CPU", rate: () => ({}) };
+
+function rateHeaders(overrides) {
+  const values = { limit: 120, remaining: 119, reset: Math.floor(Date.now() / 1000) + 30, ...overrides };
+  return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== null).map(([field, value]) => [`x-ratelimit-${field}`, String(value)]));
+}
 
 function taskPage(cursor, repeatPage) {
   const start = cursor && !repeatPage ? 5 : 0;
@@ -54,24 +60,26 @@ function runTool({ name, arguments: { query, code } }, search) {
 
 function fixture(behavior) {
   const json = (res, status, body, headers = {}) => res.writeHead(status, { "content-type": "application/json", ...headers }).end(JSON.stringify(body));
+  let timed = 0;
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://fixture");
     if (url.pathname === "/.well-known/oauth-protected-resource") return json(res, 200, { resource: "http://fixture/mcp", authorization_servers: ["https://app.hypertask.ai"] });
     if (req.headers.authorization !== `Bearer ${TOKEN}`) return json(res, 401, { jsonrpc: "2.0", error: { code: -32001, message: "Authentication required." }, id: null }, { "www-authenticate": 'Bearer realm="hypertask-mcp", error="invalid_token", resource_metadata="http://fixture/.well-known/oauth-protected-resource"' });
     if (url.searchParams.get("sort_order") === "invalid") return json(res, 400, { success: false, error: "sort_order must be asc or desc" });
-    const timing = { "server-timing": `auth_db;dur=1.5, total;dur=4.2;desc="${TOKEN}"`, "x-ratelimit-limit": "120" };
+    const timing = { "server-timing": `auth_db;dur=1.5, total;dur=4.2;desc="${TOKEN}"`, "retry-after": "1", ...rateHeaders(behavior.rate(timed++)) };
     if (url.pathname === "/api/mcp/projects") return json(res, 200, { success: true, projects: [{ id: 1, name: TOKEN }] }, timing);
     if (url.pathname === "/api/mcp/tasks") return json(res, 200, { success: true, ...taskPage(url.searchParams.get("cursor"), behavior.repeatPage) }, timing);
-    if (url.pathname === "/api/mcp/tasks/mine") return json(res, 200, { success: true, total: 0, overdue_total: 0, board_count: 0, returned: 0, truncated: false, boards: [] });
+    if (url.pathname === "/api/mcp/tasks/mine") return json(res, 200, { success: true, total: 0, overdue_total: 0, board_count: 0, returned: 0, truncated: false, boards: [] }, timing);
     let raw = "";
     for await (const chunk of req) raw += chunk;
     const { id, method, params } = JSON.parse(raw);
     if (method === "server/discover" && !behavior.discover) return json(res, 200, { jsonrpc: "2.0", id, error: { code: -32601, message: "Method not found" } });
     const lean = url.searchParams.get("mode") === "code" || req.headers["x-mcp-mode"] === "code";
     const result = method === "initialize" ? { protocolVersion: params.protocolVersion, capabilities: { tools: { listChanged: false } }, serverInfo: { name: "hyperTask", version: "1.0.0" } }
-      : method === "tools/list" ? { tools: (lean ? LEAN : ["hypertask_tasks", ...(behavior.codeMode ? LEAN : [])]).map((name) => ({ name, description: TOKEN, inputSchema: { type: "object" } })) }
+      : method === "tools/list" ? { tools: (lean ? LEAN : ["hypertask_tasks", ...(behavior.codeMode ? LEAN : [])]).map((name) => ({ name, description: lean ? TOKEN : TOKEN + "x".repeat(behavior.toolPadding), inputSchema: { type: "object" } })) }
       : method === "server/discover" ? { supportedVersions: ["2026-07-28"] }
       : params.arguments.code?.includes("throw new Error") ? { isError: true, content: [{ type: "text", text: params.arguments.code }] }
+      : params.arguments.code?.includes("while(true)") ? { isError: true, content: [{ type: "text", text: behavior.cpuError }] }
       : { structuredContent: runTool(params, behavior.search), content: [{ type: "text", text: "{}" }] };
     json(res, 200, { jsonrpc: "2.0", id, result }, { "mcp-protocol-version": params?.protocolVersion ?? "2025-11-25" });
   });
@@ -97,7 +105,11 @@ test("ht-verify-api proves every area against a loopback fixture without leaking
     assert.ok(!readFileSync(result.evidence, "utf8").includes(TOKEN), result.evidence);
     if (args[1] === "code-mode") assert.ok(result.data.checks.some((check) => check.executed === true), stdout);
     if (args[1] === "rest-tasks-boards") assert.ok(result.data.checks.some((check) => check.exercised && check.page2 === 2), stdout);
-    if (args[1] === "rate-limit-headers") assert.deepEqual(result.data.checks[0].rateLimitHeaders[0], { "x-ratelimit-limit": "120" });
+    if (args[1] === "rate-limit-headers") {
+      const { "x-ratelimit-reset": reset, ...rest } = result.data.checks[0].rateLimitHeaders[0];
+      assert.deepEqual(rest, { "retry-after": "1", "x-ratelimit-limit": "120", "x-ratelimit-remaining": "119" });
+      assert.ok(Number(reset) > 0);
+    }
   }
   assert.deepEqual(readdirSync(out).sort(), ["doctor", ...AREAS].map((name) => `${name}.json`).sort());
   const refused = await cli(["drive", "rest-tasks-boards"], "wrong-token");
@@ -111,6 +123,8 @@ for (const [area, overrides, expected] of [
   ["code-mode", { search: "wrong-action" }, "code search top-3 hit rate"],
   ["code-mode", { search: "oversized" }, "code search responses under byte cap"],
   ["code-mode", { codeMode: false }, "code mode exposed for caller"],
+  ["code-mode", { cpuError: "Code Mode execution timed out" }, "code execute stops a CPU loop"],
+  ["mcp-tools", { toolPadding: 40_000 }, "tools/list size default"],
   ["rest-tasks-boards", { repeatPage: true }, "cursor pagination"],
 ]) {
   test(`${area} fails only on: ${expected}`, async (t) => {
@@ -120,3 +134,43 @@ for (const [area, overrides, expected] of [
     assert.deepEqual(JSON.parse(stdout).data.checks.filter((check) => !check.ok).map((check) => check.name), [expected]);
   });
 }
+
+for (const [name, rate, problems] of [
+  ["a missing limit", { limit: null }, ["limit is not an integer"]],
+  ["a missing remaining", { remaining: null }, ["remaining is not an integer"]],
+  ["a missing reset", { reset: null }, ["reset is not an integer"]],
+  ["a fractional remaining", { remaining: 1.5 }, ["remaining is not an integer"]],
+  ["remaining above limit", { remaining: 121 }, ["remaining is above limit"]],
+  ["a past reset", { reset: 1_700_000_000 }, ["reset is in the past"]],
+  ["a millisecond reset", { reset: 4_000_000_000_000 }, ["reset is beyond the window"]],
+]) {
+  test(`rate-limit-headers fails every route on ${name}`, async (t) => {
+    const { cli } = await startFixture(t, { rate: () => rate });
+    const { stdout, code } = await cli(["drive", "rate-limit-headers"]);
+    assert.equal(code, 1);
+    assert.deepEqual(JSON.parse(stdout).data.checks.map((check) => ({ ok: check.ok, problems: check.problems })), Array(3).fill({ ok: false, problems: Array(3).fill(problems) }));
+  });
+}
+
+test("rate-limit-headers reports a rising remaining in one window without failing", async (t) => {
+  const reset = Math.floor(Date.now() / 1000) + 40;
+  const { cli } = await startFixture(t, { rate: (index) => ({ remaining: 50 + index, reset }) });
+  const { stdout, code } = await cli(["drive", "rate-limit-headers"]);
+  assert.equal(code, 0, stdout);
+  assert.deepEqual(JSON.parse(stdout).data.checks.map((check) => check.remainingIncreases), [2, 2, 2]);
+});
+
+test("the nightly workflow drives every area against production and cannot hide a failure", () => {
+  const source = readFileSync(path.resolve(__dirname, "../.github/workflows/mcp-api-live-verify.yml"), "utf8");
+  const workflow = yaml.load(source);
+  const { drive } = workflow.jobs;
+  assert.equal(workflow.on.schedule.length, 1);
+  assert.ok(Object.hasOwn(workflow.on, "workflow_dispatch"));
+  assert.deepEqual(workflow.permissions, { contents: "read" });
+  assert.deepEqual(drive.strategy.matrix.area, [...AREAS, "write-idempotency"]);
+  assert.equal(drive.strategy["fail-fast"], false);
+  const driveStep = drive.steps.find((step) => step.env?.HYPERTASKS_JWT_TOKEN);
+  assert.ok(driveStep && driveStep.run.includes('ht-verify-api drive "$AREA" --base-url https://app.hypertask.ai --out '));
+  assert.ok(drive.steps.every((step) => !step["continue-on-error"] && !String(step.run ?? "").includes("|| true")));
+  assert.ok(!drive["continue-on-error"]);
+});

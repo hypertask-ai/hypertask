@@ -163,6 +163,7 @@ export const useSessionAndChatHistory = (
       return newSession;
     } catch (error) {
       console.log("🚀 ~ useSessionAndChatHistory ~ error:", error);
+      return undefined;
     }
   }, [hasRequiredData, currentUser?.uid, isDemo, queryClient, taskId, setActiveSession]);
 

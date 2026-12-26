@@ -114,6 +114,7 @@ export const HypertaskPasteRule = Extension.create({
                     foundPos = pos;
                     return false;
                   }
+                  return undefined;
                 });
 
                 if (foundPos !== null) {
@@ -150,6 +151,7 @@ export const HypertaskPasteRule = Extension.create({
                     foundPos = pos;
                     return false;
                   }
+                  return undefined;
                 });
 
                 if (foundPos !== null) {

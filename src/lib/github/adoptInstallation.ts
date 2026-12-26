@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 
 import { findBoardGithubAdmin } from "./installAuthority";
@@ -12,9 +13,9 @@ class BoardAccessDeniedError extends Error {}
 
 export async function adoptGithubInstallation(input: {
   installation: GithubUserInstallation;
-  projectId: number;
-  teamId: string;
-  userId: number;
+  projectId: ProjectId | number;
+  teamId: TeamId | string;
+  userId: UserId | number;
 }): Promise<GithubAdoptionResult> {
   const { installation, projectId, teamId, userId } = input;
   const persistedIdentity = {
