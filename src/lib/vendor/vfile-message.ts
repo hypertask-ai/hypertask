@@ -1,7 +1,29 @@
+import type {Node, Point, Position} from 'unist'
 import {stringifyPosition} from 'unist-util-stringify-position'
+import type {Options} from 'vfile-message'
+
+type NodeLike = object & {type: string; position?: Position | undefined}
 
 export class VFileMessage extends Error {
-  constructor(causeOrReason, optionsOrParentOrPlace, origin) {
+  declare ancestors: Node[] | undefined
+  declare column: number | undefined
+  declare fatal: boolean | null | undefined
+  declare file: string | undefined
+  declare line: number | undefined
+  declare place: Point | Position | undefined
+  declare reason: string
+  declare ruleId: string | undefined
+  declare source: string | undefined
+  declare actual: string | undefined
+  declare expected: string[] | undefined
+  declare note: string | undefined
+  declare url: string | undefined
+
+  constructor(
+    causeOrReason: Error | string,
+    optionsOrParentOrPlace?: Node | NodeLike | Options | Point | Position | string | null,
+    origin?: string | null
+  ) {
     super()
 
     if (typeof optionsOrParentOrPlace === 'string') {
@@ -9,10 +31,8 @@ export class VFileMessage extends Error {
       optionsOrParentOrPlace = undefined
     }
 
-    /** @type {string} */
     let reason = ''
-    /** @type {Options} */
-    let options = {}
+    let options: Options = {}
     let legacyCause = false
 
     if (optionsOrParentOrPlace) {
