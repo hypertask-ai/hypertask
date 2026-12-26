@@ -2,6 +2,7 @@ import type { getFeatureCatalog } from '@/lib/mcp/featureCatalog';
 import type { IApiClient } from '../../types/index';
 import { generateCorrelationId } from '../../utils/correlation';
 import { logger } from '../../utils/logger';
+import type { ProjectId } from "@/lib/ids";
 
 export interface HelloResponse {
   success: boolean;
@@ -30,7 +31,7 @@ export interface HelloResponse {
   boardsTruncated: boolean;
   capabilities: Record<string, string>;
   conventions: Array<{
-    projectId: number;
+    projectId: ProjectId | number;
     boardTitle: string;
     playbook: unknown;
     instructions: string | null;

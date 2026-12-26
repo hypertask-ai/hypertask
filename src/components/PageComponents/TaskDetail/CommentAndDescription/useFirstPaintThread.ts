@@ -24,7 +24,7 @@ export function useFirstPaintThread(enabled: boolean) {
       lastReadAt: newCommentsLastReadAt,
       firstUnreadCommentId: newCommentIds[0],
     });
-    const ticketStart: TicketStart | undefined = position === "bottom" || position === "firstUnread" ? position : undefined;
+    const ticketStart: TicketStart = position === "bottom" || position === "firstUnread" ? position : "top";
     const firstUnread = visibleFeedItems.find((item) => item.kind === "comment" && Number(comments[item.commentIndex]?.id) === newCommentIds[0]);
     return { drawsThread, ticketStart, firstUnreadRowId: ticketStart === "firstUnread" ? firstUnread?.id : undefined };
   });

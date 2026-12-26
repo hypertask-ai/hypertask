@@ -16,7 +16,7 @@ function readSources(directory, files) {
   return files.map((file) => fs.readFileSync(path.join(directory, file), "utf8")).join("\n");
 }
 
-exports.readTaskDetailSource = () => readSources(__dirname, [
+exports.readTaskDetailSource = () => readSources(path.resolve(__dirname, "../../src/app/detail/[...slug]"), [
   "TaskDetailComp.tsx",
   "useTaskDetailState.tsx",
   "useTaskDetailModals.tsx",
@@ -33,7 +33,7 @@ exports.readTaskDetailSource = () => readSources(__dirname, [
   "TaskDetailPanels.tsx",
 ]);
 
-exports.readTipTapTaskDetailSource = () => readSources(path.resolve(__dirname, "../../../components/RTE"), [
+exports.readTipTapTaskDetailSource = () => readSources(path.resolve(__dirname, "../../src/components/RTE"), [
   "TipTapTaskDetail.tsx",
   "useTaskDetailEditorState.tsx",
   "useTaskDetailEditorDrafts.tsx",

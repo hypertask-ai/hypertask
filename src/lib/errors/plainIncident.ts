@@ -1,5 +1,5 @@
 
-const PAGE_RULES = [
+const PAGE_RULES: [RegExp, string][] = [
   [/^\/(onboarding|interactive-onboarding)(\/|$)/, "onboarding"],
   [/^\/api\/mcp(\/|$)/, "the agent and CLI API"],
   [/^\/api(\/|$)/, "the app's background API"],
@@ -15,7 +15,7 @@ const PAGE_RULES = [
   [/^\/admin(\/|$)/, "the admin area"],
 ];
 
-export function plainPageName(urlOrPath) {
+export function plainPageName(urlOrPath: unknown): string {
   if (typeof urlOrPath !== "string" || !urlOrPath.trim()) return "the app";
   let path = urlOrPath.trim();
   try {
@@ -28,7 +28,7 @@ export function plainPageName(urlOrPath) {
   return "the app";
 }
 
-const PROBLEM_RULES = [
+const PROBLEM_RULES: [RegExp, string][] = [
   [/\bP2024\b|connection pool|too many (?:database )?(?:connections|clients)|remaining connection slots/i, "the database had no free connections"],
   [/\bP10(?:01|02|17)\b|can't reach database server|server has closed the connection/i, "the server could not reach the database"],
   [/timed? ?out|ETIMEDOUT/i, "a request took too long"],
@@ -59,7 +59,7 @@ const TRAILING_FILLER = new Set(["a", "an", "the", "of", "on", "in", "to", "for"
 const PHRASE_LIMIT = 50;
 const FALLBACK = "an unexpected error";
 
-function prismaInvocation(text) {
+function prismaInvocation(text: string): string | null {
   const prisma = /prisma\.(\w+)\.(\w+)\(\)`?\s+invocation/i.exec(text);
   if (!prisma) return null;
   const model = prisma[1].replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
@@ -70,7 +70,7 @@ function prismaInvocation(text) {
   return `looking up a ${model} failed`;
 }
 
-function stripStackFrame(line) {
+function stripStackFrame(line: string): string {
   const normalized = line.replace(/\s+/g, " ").trim();
   const marker = normalized.indexOf(" at ");
   if (marker === -1) return normalized;
@@ -78,7 +78,7 @@ function stripStackFrame(line) {
   return /^\S+\s?\(/.test(after) ? normalized.slice(0, marker) : normalized;
 }
 
-function messageWords(text) {
+function messageWords(text: string): string[] {
   let line = stripStackFrame(text.split(/\r?\n/, 1)[0].slice(0, 500));
   for (let previous = ""; previous !== line; ) {
     previous = line;
@@ -95,13 +95,13 @@ function messageWords(text) {
     ?.filter((word) => word.length <= 24) ?? [];
 }
 
-function phraseFromMessage(text) {
-  const kept = [];
+function phraseFromMessage(text: string): string {
+  const kept: string[] = [];
   for (const word of messageWords(text)) {
     if ([...kept, word].join(" ").length > PHRASE_LIMIT) break;
     kept.push(word);
   }
-  while (kept.length && TRAILING_FILLER.has(kept.at(-1).toLowerCase())) kept.pop();
+  while (kept.length && TRAILING_FILLER.has(kept[kept.length - 1].toLowerCase())) kept.pop();
   const meaningful = kept.filter((word) => {
     const lower = word.toLowerCase();
     return word.length > 1 && !GENERIC_WORDS.has(lower) && !TRAILING_FILLER.has(lower);
@@ -112,7 +112,7 @@ function phraseFromMessage(text) {
   return [lead, ...rest].join(" ");
 }
 
-export function plainProblem(message) {
+export function plainProblem(message: unknown): string {
   const text = typeof message === "string" ? message : "";
   const invocation = prismaInvocation(text);
   if (invocation) return invocation;
@@ -121,11 +121,11 @@ export function plainProblem(message) {
   return phraseFromMessage(text);
 }
 
-function isBrowserSource(source) {
+function isBrowserSource(source: unknown): boolean {
   return source === "client" || source === "browser";
 }
 
-export function plainTitle({ kind = "error", url, message, source }) {
+export function plainTitle({ kind = "error", url, message, source }: { kind?: string; url?: unknown; message?: unknown; source?: unknown }): string {
   const page = plainPageName(url);
   const noun = isBrowserSource(source) ? "Browser error" : "Server error";
   const lead = kind === "spike" ? `${noun} spike` : noun;
@@ -133,7 +133,7 @@ export function plainTitle({ kind = "error", url, message, source }) {
   return `${lead}${where}: ${plainProblem(message)}`.slice(0, 99);
 }
 
-export function plainSummary({ url, message, source }) {
+export function plainSummary({ url, message, source }: { url?: unknown; message?: unknown; source?: unknown }): string {
   const where = isBrowserSource(source) ? "in the browser" : "on the server";
   return (
     `Something failed ${where} (${plainProblem(message)}). Someone was using ` +

@@ -6,7 +6,7 @@
 
 ## How to get to it (user POV)
 
-`https://app.hypertask.ai/reminders` lists saved reminders (`src/app/reminders/page.tsx`, also `inbox.md`). `g` then a reminders shortcut when configured.
+`https://app.hypertask.ai/reminders` lists saved reminders (`src/app/reminders/`, `src/app/reminders/page.tsx`, `src/app/reminders/ReminderPageComponent.tsx`, also `inbox.md`). `g` then a reminders shortcut when configured.
 
 ## Driving it with agent-browser
 

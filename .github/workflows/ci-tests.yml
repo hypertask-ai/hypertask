@@ -542,6 +542,10 @@ jobs:
             node scripts/check-skip-metadata.mjs
           }
 
+          lane_test_duration_budget() {
+            node scripts/check-test-duration-cap.mjs --check-static
+          }
+
           lane_state_machine_guards() {
             node scripts/check-state-machine-guards.mjs "${BASE_SHA:-}"
           }
@@ -606,6 +610,7 @@ jobs:
             fi
             run_lane agent-board-scope
             run_lane skip-metadata
+            run_lane test-duration-budget
             run_lane typescript
             run_lane oxlint
             run_lane eslint
@@ -886,6 +891,13 @@ jobs:
             exit 0
           fi
           npm test -- "${FILES[@]}" 2>&1 | tee "$RUNNER_TEMP/ci-shard-upload/shard-${SHARD}.log"
+
+      - name: Enforce single test duration cap
+        if: steps.push-test.outcome == 'success'
+        run: |
+          if [ -f test-durations.json ]; then
+            node scripts/check-test-duration-cap.mjs --report test-durations.json
+          fi
 
       - name: Collect test durations
         if: always() && github.event_name == 'push' && steps.push-test.outcome != 'skipped'
@@ -1734,8 +1746,8 @@ jobs:
       - name: Download checksum-verified pinned native CLI
         if: github.event_name == 'push' || steps.scope.outputs.heavy_needed == 'true'
         env:
-          TRUSTED_CLI_BINARY_VERSION: "0.2.15"
-          TRUSTED_CLI_BINARY_SHA256: "685af04562d52683e7d6f8feed58fa807407176940558ba79fbcc7cc5406b2a9"
+          TRUSTED_CLI_BINARY_VERSION: "0.2.76"
+          TRUSTED_CLI_BINARY_SHA256: "ee318056a58aedd60f91ad411469f821bdcdb8717f0638583300aba80b624ad2"
         run: |
           set -euo pipefail
           CLI_BINARY="$RUNNER_TEMP/hypertask-native"

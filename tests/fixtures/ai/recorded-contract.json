@@ -14,15 +14,15 @@
       "hypertask_assign_user": "f483ae7d765072dfecead7eb43d037514a6138526838f6a841cbee5df532cc9c"
     },
     "mcp": {
-      "hypertask_list_projects": "d56d5f980a46a05d83a4ce82291a9be98f4d7965b00c9ed349a91daf22fdf7e1",
-      "hypertask_list_tasks": "bd778bbb9ad9ef417dfbf0bcb6870692269f9334fd5bfe36daac5228573ee1f5",
-      "hypertask_search_tasks": "3eccf866dd5a0d695723170d7175e0277ee0cc1114cb2e19efb95ea92a95806f",
+      "hypertask_list_projects": "d6e68d8f766bbd8bd6cc284fb16e846af06f3a8d22daf21ce0c24e4ade347a95",
+      "hypertask_list_tasks": "16c77af40f573df5119e149d3fe11a4ceebc66d4da9eda3ebcc9ae6fe92ccacb",
+      "hypertask_search_tasks": "fbeb63a0dd20b3022350b4435241646533a7475470ebadc6a82d4ea079f9190f",
       "hypertask_get_tasks": "a32206e94e3a073c90215188ae3637d7a799cf3148ffccec9a4ef3762a4aed12",
-      "hypertask_create_task": "8d2ba111e68c3f92a73c9db44607f35384235b54c622ae03b60832d5531e0135",
-      "hypertask_update_task": "7f231b9832560d04315f57e194f0bd9e07900405e4a78200084b3d7a0a5ab4f1",
-      "hypertask_get_comments_for_task": "f8b71d5ca8d524338e9a7bc6cc1168940e608c7ece25ef0e82c3b22eccda4806",
-      "hypertask_add_comment_to_task": "dc1dfa6163636d4a9c5b62579b441eafd99e4a1912fa4cef05302c9fb2f75ee5",
-      "hypertask_list_labels": "937c00a07ff8ec30ade0f08df7e2c1983ec899e27859811adaca70caedb01603",
+      "hypertask_create_task": "674cb5fe2e5d67622719d313ec133aa8805e6f6636407b4513c9a1fee2d18658",
+      "hypertask_update_task": "d4febd947f0bab4bfbd628167f5024e6786a5a0342158e4365a19463d38e4938",
+      "hypertask_get_comments_for_task": "829fa73159e32be58882a2c310b3ad24e8ab20539ec40fa0aafa8f711b9b11ba",
+      "hypertask_add_comment_to_task": "e287c1d659605eea7d4818409e936c1c27e7f435bb6d298a93e456511401c4f2",
+      "hypertask_list_labels": "6539ca380281bd7ed80aa45f068f313d514520202f4c922cba59680e01810db4",
       "hypertask_assign_user": "6579190b0325b6dd7167bdeefbf4df10b5c49e40d2cf26b2ee67371d0c8b59ce"
     }
   }

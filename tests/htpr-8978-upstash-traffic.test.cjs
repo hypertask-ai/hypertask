@@ -632,11 +632,10 @@ test("command-line skips hold for every authenticated caller and a failed login 
   const userIds = [];
   const { checkMcpRateLimit } = loadModule("src/lib/mcp/auth/rateLimit.ts", {
     "@/lib/redis": { getRedis: async () => { redisCalls += 1; return { incr: async () => redisCalls, expire: async () => 1, decrby: async () => 0 }; } },
-    "@/lib/flags/keys": { HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG: RELAXED_RATE_LIMIT_FLAG },
     "@/lib/flags": {
       featureFlagCandidateUserIds: async () => null,
       isFeatureEnabled: async (key, userId) => {
-        if (key === RELAXED_RATE_LIMIT_FLAG) return false;
+        if (key === RELAXED_RATE_LIMIT_FLAG || key === "htpr-10873-rate-limit-headers") return false;
         userIds.push(userId);
         return userId === 6;
       },

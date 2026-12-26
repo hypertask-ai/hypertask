@@ -20,6 +20,7 @@ const CALL_CAP = 25;
 const RATE_SAMPLES = 3;
 const UNTIMED_TOKEN = /^(htk_|htmk_|httk_)/;
 const RATE_HEADERS = /^((x-)?ratelimit.*|retry-after)$/i;
+const LIMIT_HEADERS = ["ratelimit-limit", "x-ratelimit-limit"];
 const CODE_SEARCH = "hypertask_code_search";
 const CODE_EXECUTE = "hypertask_code_execute";
 const KEPT_HEADERS = ["content-type", "server-timing", "www-authenticate", "mcp-protocol-version"];
@@ -278,8 +279,10 @@ const drives = {
     for (const route of ["/api/mcp/projects", "/api/mcp/tasks?limit=5", "/api/mcp/tasks/mine?limit=5"]) {
       const samples = [];
       for (let i = 0; i < RATE_SAMPLES; i++) samples.push(await call(base, "GET", route));
-      t(`observed ${route}`, samples.every((r) => r.status === 200), null, {
+      const missingLimit = samples.filter((r) => !LIMIT_HEADERS.some((name) => r.headers[name])).length;
+      t(`rate limit headers ${route}`, missingLimit === 0 && samples.every((r) => r.status === 200), null, {
         statuses: samples.map((r) => r.status),
+        missingLimit,
         clientMs: samples.map((r) => r.ms),
         rateLimitHeaders: samples.map((r) => Object.fromEntries(Object.entries(r.headers).filter(([name]) => RATE_HEADERS.test(name)))),
         serverTiming: samples.map(serverTiming),

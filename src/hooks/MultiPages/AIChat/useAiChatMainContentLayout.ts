@@ -24,7 +24,6 @@ export function useAiChatMainContentLayout() {
       mainContentWidth: aiSidebarOpen
         ? aiChatMainContentWidthCalc(sidebarWidthPx)
         : "100%",
-      sidebarRightOffsetPx: aiSidebarOpen ? sidebarWidthPx : 0,
       aiSidebarOpen,
     };
   }, [

@@ -106,7 +106,7 @@ CI behavior coverage: `tests/htpr-8974-table-groups.test.ts`.
 
 **Hands-free drive:**
 `node .claude/skills/verify-qa/scripts/board-drive-live.mjs <folder> --base http://127.0.0.1:3100 --state <storageState.json>`
-Checks columns, cards, saved drag and all four themes.
+Checks columns, cards, saved drag and the Porcelain, Graphite and AMOLED themes.
 Prints PASS/FAIL per step and `board ok`. Loopback only.
 `--break columns` must print `negative control ok`.
 Run hosted with `scripts/verify-qa <branch> hands-free-drives`.
@@ -186,6 +186,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 
 ## Gotchas
 
+- Deleting a board task first loads its sub-task ids with `getAllSubTasks` in `src/app/[...boardURL]/serverActions.tsx`, limited to tasks the signed-in person can access.
 - Known failing on production, tracked in [HTPR-9583](https://app.hypertask.ai/detail/project-15/9583).
 - Board switching leaving stale state behind ([HTPR-6627](https://app.hypertask.ai/detail/project-15/6627), "make shallow
   board switch permanent"), previously flagged behind a flag until proven
