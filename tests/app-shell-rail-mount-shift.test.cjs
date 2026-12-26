@@ -1,4 +1,4 @@
-const { readRefactoredSource } = require("../src/app/detail/[...slug]/taskDetailTestSources.cjs");
+const { readRefactoredSource } = require("./helpers/taskDetailTestSources.cjs");
 const assert = require("node:assert/strict");
 const fs = require("./refactored-module-source.cjs");
 const path = require("node:path");

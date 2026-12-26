@@ -229,12 +229,12 @@ export function selectMcpTools(
     const legacyShape = sameNameLegacy ? Object.fromEntries(Object.entries(sameNameLegacy.parameters.shape).filter(([key]) => key !== 'action').map(([key, schema]) => [key, z.optional(schema as z.ZodType)])) : {}
     const parameters = memoizeFor(sameNameLegacy?.parameters ?? definition, `parameters:${definition.name}:${names.join(',')}:${pageAlias}`, () => z.object({
       ...legacyShape,
-      action: (definition.name === 'hypertask_report_feedback' ? z.enum(names as [string, ...string[]]).default('report') : z.enum(names as [string, ...string[]])).describe('Operation to perform on this resource.'),
-      input: z.record(z.string(), z.unknown()).default({}).describe('Action-specific fields documented in the corresponding input schema.'),
-      response_format: z.enum(['concise', 'detailed']).default('concise').describe('Concise summarizes reads; detailed includes full fields. Writes always retain their receipts.'),
-      limit: z.number().int().min(1).max(50).default(20).describe('Maximum rows per read collection; default 20, maximum 50.'),
-      offset: z.number().int().min(0).default(0).describe('Rows to skip for paginated or locally bounded reads; default 0. Prefer an input cursor when supplied.'),
-      ...(pageAlias ? { page: z.number().int().min(1).optional().describe('1-based page number; page 1 is the first page. An offset that equals the page start is accepted; any other offset is refused.') } : {}),
+      action: (definition.name === 'hypertask_report_feedback' ? z.enum(names as [string, ...string[]]).default('report') : z.enum(names as [string, ...string[]])).describe('Operation to perform.'),
+      input: z.record(z.string(), z.unknown()).default({}).describe('Action fields.'),
+      response_format: z.enum(['concise', 'detailed']).default('concise').describe('detailed returns full fields on reads.'),
+      limit: z.number().int().min(1).max(50).default(20).describe('Maximum rows per read.'),
+      offset: z.number().int().min(0).default(0).describe('Rows to skip; prefer an input cursor.'),
+      ...(pageAlias ? { page: z.number().int().min(1).optional().describe('1-based page number; not with offset.') } : {}),
     }).strict())
     const baseSchema = frozenJsonSchema(parameters, 'base', () => {
       const schema = z.toJSONSchema(parameters, { target: 'draft-7', io: 'input' }) as Record<string, unknown>
@@ -251,7 +251,7 @@ export function selectMcpTools(
         ...properties,
         input: {
           type: 'object',
-          description: `${properties.input.description} Fields depend on action; use the variant whose title is the action.`,
+          description: 'Fields depend on action; use the variant whose title is the action.',
           anyOf: names.map((name) => ({ title: name, ...inputSchema(byName.get(actions[name].tool)!, actions[name], boardAliasEnabled, caller.actAsAgent === true) })),
         },
       },
