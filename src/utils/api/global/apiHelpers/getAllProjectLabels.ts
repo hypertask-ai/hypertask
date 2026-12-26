@@ -1,7 +1,8 @@
 import { getJson } from "@/lib/httpClient"
 import { ILabel } from "@/models/model";
+import type { ProjectId } from "@/lib/ids";
 
-export const getAllProjectLabels = async (projectId:number|null|undefined):Promise<ILabel[] | undefined> => {
+export const getAllProjectLabels = async (projectId: ProjectId | number|null|undefined):Promise<ILabel[] | undefined> => {
     if (!projectId) return
         try {
             const getProjectLabels = await getJson<ILabel[]>(`/api/labels/getByProject?projectId=${projectId}`)
