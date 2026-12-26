@@ -23,7 +23,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const parsed = snoozeBodySchema.safeParse(await request.json().catch(() => null));
+    const parsed = snoozeBodySchema.safeParse(await request.json().catch((error: unknown) => {
+      console.warn("[my-tasks/snooze] Could not parse request body", error instanceof Error ? error.name : "unknown");
+      return null;
+    }));
     if (!parsed.success) {
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message ?? "Invalid body" },

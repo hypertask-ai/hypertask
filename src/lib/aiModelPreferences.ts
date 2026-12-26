@@ -1,4 +1,5 @@
 import type { TAiThinkingPreference } from "@/lib/aiThinkingPreference";
+import type { TeamId } from "@/lib/ids";
 
 export const AI_MODEL_PREFERENCE_SURFACES = [
   "aiChat",
@@ -35,14 +36,14 @@ function asRecord(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
-function normalizeTeamId(teamId: string | number | null | undefined) {
+function normalizeTeamId(teamId: TeamId | string | number | null | undefined) {
   if (teamId === null || teamId === undefined) return null;
   const normalized = String(teamId).trim();
   return normalized || null;
 }
 
 export const teamAiFeatureModelsQueryKey = (
-  teamId: string | number | null | undefined,
+  teamId: TeamId | string | number | null | undefined,
   haiku55Enabled: boolean,
   haikuDefaultEnabled: boolean,
 ) => [
@@ -55,7 +56,7 @@ export const teamAiFeatureModelsQueryKey = (
 export function getAiModelPreferenceIds(
   preferences: TAiModelPreferences | null | undefined,
   surface: TAiModelPreferenceSurface,
-  teamId: string | number | null | undefined,
+  teamId: TeamId | string | number | null | undefined,
 ) {
   const storedPreferences = asRecord(preferences);
   const normalizedTeamId = normalizeTeamId(teamId);
@@ -79,7 +80,7 @@ export function getAiModelPreferenceIds(
 export function mergeAiModelPreferenceUpdates(
   preferences: TAiModelPreferences | null | undefined,
   updates: TAiModelPreferencesBySurface,
-  teamId?: string | number | null,
+  teamId?: TeamId | string | number | null,
 ): TAiModelPreferences {
   const storedPreferences = asRecord(preferences) ?? {};
   const normalizedTeamId = normalizeTeamId(teamId);

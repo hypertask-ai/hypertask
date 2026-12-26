@@ -20,7 +20,7 @@ function fixture({ failures = [], scoped = false, callbackError, webhook = false
       if (deliveries++) return [];
       return [{ id: "message", sessionId: "session", text: "Hello", context: null, userName: "Sender" }];
     },
-    agentWebhookSubscription: { findUnique: async () => ({ active: webhook }) },
+    agentWebhookSubscription: { findUnique: async () => ({ active: webhook, events: ["chat.message"] }) },
     chatSession: { findMany: async () => [{ id: "session" }] },
   };
   const { GET } = load("src/app/api/mcp/chat/pending/route.ts", {

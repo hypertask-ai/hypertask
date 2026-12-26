@@ -44,19 +44,19 @@ import { usePathname } from "next/navigation";
 import { getTaskDraftContent } from "@/components/RTE/draftSync";
 import { AudioButton } from "@/components/RTE/Components/AudioButton";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9939_INSTANT_TICKET_OPEN_FLAG } from "@/lib/flags/keys";
 import { HTPR_10738_STEADY_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-10738-steady-ticket-rows";
 
 const MOBILE_DOCK_FALLBACK_HEIGHT = 64;
 const RESTING_PHONE_COMPOSER_HEIGHT = 74;
 const PHONE_TICKET_ACTIONS_HEIGHT = 52;
+const INBOX_ACTIONS_ROW_HEIGHT = 32;
 
 export function inboxActionsRowClassName(currentId: string | undefined, dropSelectedBoxClass: boolean): string {
   const rowClassName = "mb-[8px] flex items-center justify-evenly gap-[8px] text-text-light-gray";
   return dropSelectedBoxClass ? rowClassName : `${rowClassName} ${currentId}`;
 }
 const NewCommentComponent = () => {
-      const {parsedTask:parsed_task, currentTask, setCurrentId, currentId, allowPerks,  forceOpenEdit,setLoading , editMode, draftsFromTQ, embedded} = useTaskContext();
+      const {parsedTask:parsed_task, currentTask, setCurrentId, currentId, allowPerks,  forceOpenEdit,setLoading , editMode, draftsFromTQ, cachedEditorAfterPaint, embedded} = useTaskContext();
       const _parsedTask = useMemo(()=>JSON.parse(parsed_task),[parsed_task])
       const { replyQuote} = useDescriptionAndCommentsContext()
       const tiptapContainerRef = useRef<HTMLDivElement | null>(null)
@@ -67,7 +67,11 @@ const NewCommentComponent = () => {
       const phoneTicketPageOn = useFlag(HTPR_10911_PHONE_TICKET_PAGE_FLAG);
       const fullPhoneTicket = _mbl && !embedded;
       const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
-      const [composerHeight, setComposerHeight] = useState(steadyRows && _mbl ? RESTING_PHONE_COMPOSER_HEIGHT + (phoneTicketPageOn && fullPhoneTicket ? PHONE_TICKET_ACTIONS_HEIGHT : 0) : 0);
+      const [composerHeight, setComposerHeight] = useState(() => {
+        if (!steadyRows || !_mbl) return 0;
+        if (phoneTicketPageOn && fullPhoneTicket) return RESTING_PHONE_COMPOSER_HEIGHT + PHONE_TICKET_ACTIONS_HEIGHT;
+        return RESTING_PHONE_COMPOSER_HEIGHT + (currentTask?._count?.notifications ? INBOX_ACTIONS_ROW_HEIGHT : 0);
+      });
       const [viewportMetrics, setViewportMetrics] = useState<{
         layoutViewportHeight: number;
         visualViewportHeight: number;
@@ -92,7 +96,7 @@ const NewCommentComponent = () => {
       const {redirectAPI} = useSaveContent()
       const [currentUser, _setCurrentUser] = useRecoilState(currentUserAtom);
       const pathname = usePathname();
-      const dockVisible = shouldShowMobileDock(pathname);
+      const dockVisible = !cachedEditorAfterPaint && shouldShowMobileDock(pathname);
       const [composerOpen, setMobileCommentComposerOpen] = useRecoilState(
         mobileCommentComposerOpenAtom
       );
@@ -111,13 +115,12 @@ const NewCommentComponent = () => {
         hasDraftContent ||
         Boolean(replyQuote);
       const [hasMountedCommentEditor, setHasMountedCommentEditor] = useState(shouldMountCommentEditor);
-      const instantTicketOpen = useFlag(HTPR_9939_INSTANT_TICKET_OPEN_FLAG);
       const [idleRecording, setIdleRecording] = useState(false);
       const pendingIdleDictationRef = useRef<{
         text: string;
         setContent?: boolean;
       } | null>(null);
-      const shouldRenderCommentEditor = shouldMountCommentEditor || hasMountedCommentEditor || (instantTicketOpen ? false : !_mbl);
+      const shouldRenderCommentEditor = shouldMountCommentEditor || hasMountedCommentEditor;
 
       const handleTaskOptions = (val:boolean) => setShowTaskOptions(val)
       const resetManualResizeIfEmpty = () => {
@@ -455,8 +458,8 @@ const NewCommentComponent = () => {
                   <div
                       tabIndex={0}
                       onClick={handleOpenCommentEditor}
-                      onFocus={instantTicketOpen && !shouldRenderCommentEditor ? handleOpenCommentEditor : undefined}
-                      onPointerEnter={instantTicketOpen ? loadTiptap : undefined}
+                      onFocus={(!shouldRenderCommentEditor) ? handleOpenCommentEditor : undefined}
+                      onPointerEnter={loadTiptap}
                       ref={tiptapContainerRef}
                       id="comment"
                       data-testid="comment-composer"
@@ -468,7 +471,7 @@ const NewCommentComponent = () => {
                   >
                       <div className="pt-[20px] pb-1 px-[16px] w-full">
                         {shouldRenderCommentEditor ? (
-                          <Suspense fallback={instantTicketOpen ? <NewCommentPlaceholder isMbl={_mbl} /> : null}><Tiptap
+                          <Suspense fallback={<NewCommentPlaceholder isMbl={_mbl} />}><Tiptap
                               key={`comment-input-${_parsedTask.id}`}
                               allowPerks={allowPerks}
                               handleSave={redirectAPI}

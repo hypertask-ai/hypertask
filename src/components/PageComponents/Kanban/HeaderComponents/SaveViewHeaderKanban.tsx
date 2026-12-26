@@ -6,8 +6,6 @@ import { RotateCcw, Save } from "lucide-react";
 
 import React, { useEffect } from "react"
 import Tooltip from "@/components/Common/Tooltip";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG } from "@/lib/flags/definitions/htpr-9936-defer-startup-banners-modals";
 import { useKanbanModalStatesContext } from "@/lib/contexts/Kanban/KanbanContainer/KanbanModalContext";
 import HeaderDivider from "./HeaderDivider";
 
@@ -79,11 +77,9 @@ const BoardSaveView = ({
   const { resetView } = useKanbanViews(project)
   
   const {toggleSaveViewsModal, showSaveModal} = useKanbanModalStatesContext()
-  const deferClosedModals = useFlag(HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG)
   useEffect(() => {
-    if (deferClosedModals) return
-    void loadSaveViewModal()
-  }, [deferClosedModals])
+    return
+  }, [])
   const isDirty = Boolean(
     project.project_view?.user_project_views[0]?.unsavedView
   )

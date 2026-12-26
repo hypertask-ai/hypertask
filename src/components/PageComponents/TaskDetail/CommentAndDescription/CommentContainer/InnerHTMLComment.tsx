@@ -8,7 +8,6 @@ import { MobileViewContext } from "@/lib/contexts/mobileContext";
 
 import { IAttachment } from "@/models/model";
 import { cn } from "@/utils/undoActions/helperFuncs";
-import { linkifyHtml } from "@/utils/helperFunctions/linkifyHtml";
 import { sanitizeAiHtml } from "@/utils/helperFunctions/sanitizeHtml";
 import { useRouter, useSearchParams } from "next/navigation";
 import { HighlightMenu } from "../ContextMenu";
@@ -16,8 +15,7 @@ import { HighlightMenu } from "../ContextMenu";
 import QuoteButton from "../ContextMenu/QuoteButton";
 import { useGifPlayback } from "@/hooks/General/useGifPlayback";
 import CommentTldr from "./CommentTldr";
-import { normalizeRichHtmlForRender } from "@/utils/helperFunctions/normalizeRichHtmlForRender";
-import { normalizeImageSourcesInHtml } from "@/utils/helperFunctions/normalizeImageSource";
+import { linkedCommentHtml } from "@/lib/taskDetail/commentHtml";
 import { replaceFigmaEmbedsWithPlaceholders } from "@/lib/figma/figmaCard";
 import { hydrateFigmaCards } from "@/components/RTE/Extensions/FigmaTiptap/figmaCardElement";
 import { useFlag } from "@/hooks/useFlag";
@@ -67,17 +65,7 @@ export const InnerHTMLComment = memo(
     const divRef = useRef<HTMLDivElement>(null);
     const gifContainerRef = useRef<HTMLDivElement>(null);
 
-    const linkifiedHtml = useMemo(
-      () =>
-        linkifyHtml(
-          replaceFigmaEmbedsWithPlaceholders(
-            normalizeImageSourcesInHtml(
-              normalizeRichHtmlForRender(commentText ?? ""),
-            ),
-          ),
-        ),
-      [commentText],
-    );
+    const linkifiedHtml = useMemo(() => linkedCommentHtml(commentText), [commentText]);
     const renderedHtml = sanitizeAiHtml(
       figmaCardsOpen
         ? replaceFigmaEmbedsWithPlaceholders(linkifiedHtml, {

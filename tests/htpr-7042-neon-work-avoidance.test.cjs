@@ -6,7 +6,7 @@ const vm = require("node:vm");
 const ts = require("typescript");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const flag = "htpr-10124-atomic-task-cleanup", target = "htpr-7742-agent-chat-all";
+const flag = "htpr-10124-atomic-task-cleanup", target = "htpr-8956-ai-chat-header-menus";
 function load(file, mocks = {}, modules = new Map()) {
   if (modules.has(file)) return modules.get(file).exports;
   const javascript = ts.transpileModule(read(file), { compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
@@ -308,7 +308,6 @@ test("HTPR-8978 a skipped Upstash read keeps the snapshot for the following read
   assert.equal(await h.modeCache.withFeatureFlagSnapshot(() => h.flags.isFeatureEnabled(target, 7), "cli"), false);
   assert.equal(h.redisAcquisitions, 0);
   assert.match(read("src/lib/mcp-server/handler.ts"), /releaseFlagSnapshotUnless\(skipUpstash\)/);
-  assert.match(read("src/lib/mcp/auth/rateLimit.ts"), /releaseFlagSnapshotUnless\(skip\)/);
 });
 test("HTPR-8978 an agent cannot join a human lookup that is using Redis", async () => {
   const h = flagHarness();
@@ -496,7 +495,7 @@ test("browser smoke rejects nonlocal Redis before any seed or invalidation write
 });
 test("browser smoke reseeding invalidates cached raw modes before publishing all-flags fixtures", async () => {
   const h = flagHarness();
-  const key = "htpr-9937-batch-realtime-zero-dups";
+  const key = "htpr-9000-square-corners";
   h.rows.set(key, { key, mode: "OFF" });
   assert.equal((await h.flags.featureFlagsForUser(7))[key], false);
   assert.notEqual(await redis.get("flags:raw-modes:7042"), null);

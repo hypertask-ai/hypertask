@@ -1,6 +1,4 @@
 import { z } from 'zod'
-import { isFeatureEnabled } from '@/lib/flags'
-import { HTPR_7742_AGENT_CHAT_ALL_FLAG } from '@/lib/flags/definitions/htpr-7742-agent-chat-all'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import { TOOL_METADATA } from '../config/tool-metadata'
 import { AgentService } from '../lib/services/agent.service'
@@ -23,7 +21,5 @@ export async function appendAgentChatTools(
   ctx: McpAuthContext | undefined,
 ): Promise<PortableTool[]> {
   if (!ctx?.agentId || ctx.management) return [...tools]
-  const enabled = await isFeatureEnabled(HTPR_7742_AGENT_CHAT_ALL_FLAG, ctx.user.id).catch(() => false)
-  if (!enabled) return [...tools]
   return [...tools.filter((tool) => !chatToolNames.has(tool.name)), chatInboxTool, chatReplyTool]
 }

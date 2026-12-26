@@ -37,7 +37,7 @@ function fixture({ mobile = false, parallel = true, sidebar = true, targetKind =
     "@/lib/ai/chipEvents": { signalAiChip: noop },
     "./MessageList": { MessageList: () => null },
     "./WelcomeScreen": { WelcomeScreen: () => null },
-    "./AI_Tiptap_Container": { AI_Tiptap_Container: () => null },
+    "./AI_Tiptap_Container": { AI_Tiptap_Container: () => null, ChatScopeControl: () => null },
     "@/hooks/MultiPages/AIChat/useChatShortcuts": { useChatShortcuts: () => ({ modal: null, surfaceRef: React.createRef(), onKeyDownCapture: undefined }) },
   };
   const load = loader(mocks);
