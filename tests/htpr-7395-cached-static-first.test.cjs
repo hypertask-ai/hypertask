@@ -65,7 +65,7 @@ async function fixture(t, { enabled = true, stable = false, legacyStatic = false
     "@/lib/contexts/TaskDetail/DescriptionProvider": { useDescriptionAndCommentsContext: () => description },
   };
   const jiti = require("jiti").createJiti(__filename, { fsCache: false, alias: { "@": path.join(root, "src") } });
-  const { isPlainDescriptionHtml, toEditorHtml } = jiti(path.join(root, dir, "staticDescriptionHtml.ts"));
+  const { isEmptyEditorHtml, isPlainDescriptionHtml, toEditorHtml } = jiti(path.join(root, dir, "staticDescriptionHtml.ts"));
   const sanitizeHtml = jiti(path.join(root, "src/utils/helperFunctions/sanitizeHtml.ts"));
   const styles = new Proxy({}, { get: (_, key) => String(key) });
   const shell = load(dir + "StaticDescriptionShell.tsx", {
@@ -75,7 +75,7 @@ async function fixture(t, { enabled = true, stable = false, legacyStatic = false
     "@/lib/configs/taskDetail.config": { taskDetailSpacing: { mobile: { descriptionContainer: "phone-description" } } },
     "@/lib/taskDetailInboxFlow": {},
     "@/utils/undoActions/helperFuncs": { cn: (...values) => values.filter(Boolean).join(" ") },
-    "./staticDescriptionHtml": { toEditorHtml },
+    "./staticDescriptionHtml": { isEmptyEditorHtml, toEditorHtml },
     "@/utils/helperFunctions/sanitizeHtml": sanitizeHtml,
     "@/hooks/useFlag": flagHooks,
     "@/lib/flags/definitions/htpr-10181-figma-cards-open": { HTPR_10181_FIGMA_CARDS_OPEN_FLAG: "htpr-10181-figma-cards-open" },

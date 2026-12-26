@@ -138,10 +138,8 @@ test("a comment keeps its text on screen while its editor loads", async (t) => {
   assert.equal(visibleText(), COMMENTS[0].text);
 });
 
-test("the phone keeps its comment field on screen while the editor loads", async (t) => {
-  const { show, visibleText } = browser(t);
-  const task = { parsedTask: JSON.stringify({ id: 42 }), currentTask: { id: 42 }, currentId: "", draftsFromTQ: [], setCurrentId() {}, forceOpenEdit() {}, setLoading() {} };
-  const NewComment = loadModule(`${FOLDER}/CommentContainer/NewCommentComponent.tsx`, {
+function commentField(task) {
+  return loadModule(`${FOLDER}/CommentContainer/NewCommentComponent.tsx`, {
     ...nothingBy("@/components/Global/MobileCreateTaskButton", "../../TaskOptions/RemindMeTaskDetail"),
     "next/dynamic": loadingEditor(),
     "@/models/model": {},
@@ -162,6 +160,27 @@ test("the phone keeps its comment field on screen while the editor loads", async
     "@/components/RTE/draftSync": { getTaskDraftContent: () => "" },
     "@/components/RTE/Components/AudioButton": { AudioButton: nothing },
   }).default;
+}
+
+const phoneTask = (inboxItems = 0) => ({ parsedTask: JSON.stringify({ id: 42 }), currentTask: { id: 42, _count: { notifications: inboxItems } }, currentId: "", draftsFromTQ: [], setCurrentId() {}, forceOpenEdit() {}, setLoading() {} });
+
+test("the phone leaves room for the inbox buttons above the comment field from the first picture", async (t) => {
+  const { show } = browser(t);
+  const roomFor = async (inboxItems) => {
+    await show(React.createElement(commentField(phoneTask(inboxItems)), { key: inboxItems }));
+    return Number.parseFloat(document.querySelector('#bottom + [aria-hidden="true"]').style.height);
+  };
+  const plain = await roomFor(0);
+  assert.equal(document.body.textContent.includes("Remove notification"), false);
+  const withButtons = await roomFor(1);
+  assert.equal(document.body.textContent.includes("Remove notification"), true);
+  assert.deepEqual([plain, withButtons], [74, 106]);
+});
+
+test("the phone keeps its comment field on screen while the editor loads", async (t) => {
+  const { show, visibleText } = browser(t);
+  const task = phoneTask();
+  const NewComment = commentField(task);
   await show(React.createElement(NewComment, { key: "field" }));
   assert.match(visibleText(), /Add a comment…/);
   task.currentId = "comment-input";
