@@ -27,7 +27,7 @@ export const LoomNodeView = ({
   return (
     <NodeViewWrapper
       as="article"
-      className="media-node-view not-prose transition-all ease-in-out w-full"
+      className="media-node-view not-prose relative my-2 flex w-full"
     >
       <div className="video-wrapper w-full">
         {embedUrl ? (

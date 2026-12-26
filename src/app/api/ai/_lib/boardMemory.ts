@@ -15,6 +15,8 @@ import {
 import { renderPrompt } from "@/lib/ai/prompts/registry";
 import { generateText, Output } from "ai";
 import { z } from "zod";
+import type { ProjectId, UserId } from "@/lib/ids";
+import type { Project, User } from "@prisma/client";
 
 import {
   assertProjectAccess,
@@ -49,6 +51,9 @@ import {
   upsertCustomInstructionFileRowsToTurbopuffer,
 } from "@/utils/controllers/turbopuffer/turbopufferHelper";
 
+type BoardMemoryUserId = UserId | User["id"];
+type BoardMemoryProjectId = ProjectId | Project["id"];
+
 const BOARD_MEMORY_MODEL = "gpt-6-luna";
 export { ProjectAccessError as BoardMemoryProjectAccessError };
 const learnedFactsSchema = z.object({
@@ -76,12 +81,12 @@ export type BoardMemoryEntry = {
   source: string;
 };
 
-export async function getBoardMemoryState(userId: number, projectId: number) {
+export async function getBoardMemoryState(userId: BoardMemoryUserId, projectId: BoardMemoryProjectId) {
   await assertProjectAccess(userId, projectId);
   return loadBoardMemoryState(projectId);
 }
 
-async function loadBoardMemoryState(projectId: number) {
+async function loadBoardMemoryState(projectId: BoardMemoryProjectId) {
   const configRows = await listCustomInstructionFileRows({
     projectId,
     fileType: BOARD_MEMORY_CONFIG_FILE_TYPE,
@@ -112,8 +117,8 @@ async function loadBoardMemoryState(projectId: number) {
 
 export async function setBoardMemoryEnabled(args: {
   enabled: boolean;
-  projectId: number;
-  userId: number;
+  projectId: BoardMemoryProjectId;
+  userId: BoardMemoryUserId;
 }) {
   const project = await assertProjectAccess(args.userId, args.projectId);
   return withBoardMemoryLock(project.id, async (lease) => {
@@ -141,9 +146,9 @@ export async function setBoardMemoryEnabled(args: {
 }
 
 export async function deleteBoardMemory(args: {
-  projectId: number;
+  projectId: BoardMemoryProjectId;
   source: string;
-  userId: number;
+  userId: BoardMemoryUserId;
 }) {
   await assertProjectAccess(args.userId, args.projectId);
   if (!isBoardMemoryFactSource(args.source)) {
@@ -162,8 +167,8 @@ export async function deleteBoardMemory(args: {
 }
 
 export async function saveBoardMemoryRule(args: {
-  userId: number;
-  projectId: number;
+  userId: BoardMemoryUserId;
+  projectId: BoardMemoryProjectId;
   rule: string;
 }) {
   const project = await assertProjectAccess(args.userId, args.projectId);
@@ -201,9 +206,9 @@ export async function saveBoardMemoryRule(args: {
 }
 
 export async function learnBoardMemoryFromSignal(args: {
-  projectId: number;
+  projectId: BoardMemoryProjectId;
   signal: BoardMemorySignal;
-  userId: number;
+  userId: BoardMemoryUserId;
 }) {
   const project = await assertProjectAccess(args.userId, args.projectId);
   const revisionBeforeInference = await getBoardMemoryRevision(project.id);

@@ -91,6 +91,7 @@ const SaveViewModal: React.FC<TProps> = (props) => {
                 if (option === "Save to current view") await personal.onSaveCurrent();
                 else if (option === "Reset") personal.onReset();
                 props.toggle();
+                return undefined;
             }} />;
     }
     return <BoardSaveViewModal toggle={props.toggle} project={props.project} />;
@@ -198,6 +199,7 @@ const SaveViewModalContent = ({ toggle, initialScreen, onSelect, busy }: {
         } finally {
             pending.current = false
         }
+        return undefined
     }
 
     const handleChange = (e: any) => {

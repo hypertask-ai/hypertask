@@ -1,5 +1,6 @@
 import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
+import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
@@ -7,33 +8,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { SortingMode, SortingOrder, SubtaskSetting, EmptySections, ViewVisibility } from '@prisma/client'
 import { savedViewBoardAccessWhere } from '@/utils/controllers/projects/getAllIncludes'
-import { createView, type CreateViewInput } from '@/lib/mcp/views/services'
+import { createView } from '@/lib/mcp/views/services'
 import { validateProjectAccess } from '@/lib/mcp/tasks/services'
 import { getViewUrl } from '@/utils/controllers/projects/views/viewsHelperAPIfunctions'
-import { isSubtaskSetting } from '@/models/Views/model'
 import { sanitizeBoardFilters, projectVisibleViewRelations } from '@/utils/helperFunctions/Views/BoardFilterSanitizer'
-import { isViewCallerError, plainViewError, viewInputRefusal, viewListSortFields, viewMutationRefusal } from '@/lib/mcp/views/viewRefusal'
-
-
-type CreateViewRequestBody = Partial<
-  Pick<
-    CreateViewInput,
-    | 'visibility'
-    | 'filters'
-    | 'board_filters'
-    | 'visible_section_ids'
-    | 'sorting_mode'
-    | 'sorting_order'
-    | 'sorting_stack'
-    | 'subtask_setting'
-    | 'board_empty_sections'
-  >
-> & {
-  project_id?: unknown
-  projectId?: unknown
-  title?: unknown
-  set_as_default?: unknown
-}
+import { isViewCallerError, plainViewError, viewInputRefusal, viewListRefusal, viewMutationRefusal } from '@/lib/mcp/views/viewRefusal'
+import { readQueryParams } from '@/lib/mcp/registry/list-fields'
+import { viewsCreateOperation, viewsListOperation, type CreateViewResponse, type CreateViewRestBody, type ListViewsResponse } from '@/lib/mcp/registry/views'
 
 export interface ListViewItem {
   id: string
@@ -64,18 +45,7 @@ export interface ListViewItem {
   board_empty_sections?: EmptySections
 }
 
-export interface ListViewsResponse {
-  success: boolean
-  views: ListViewItem[]
-  total: number
-  limit: number
-  offset: number
-}
-
-export interface CreateViewResponse {
-  success: boolean
-  view: Awaited<ReturnType<typeof createView>>
-}
+export type { CreateViewResponse, ListViewsResponse }
 
 export async function GET(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -93,32 +63,9 @@ export async function GET(request: NextRequest) {
 
     const user = ctx.user
     const searchParams = request.nextUrl.searchParams
-    const rawProjectId = searchParams.get('projectId')
-    const projectId = rawProjectId === null ? undefined : Number(rawProjectId)
-    if (projectId !== undefined && (!/^\d+$/.test(rawProjectId!) || !Number.isSafeInteger(projectId) || projectId <= 0)) {
-      return viewInputRefusal('project_id must be a positive integer', 'project_id', 'invalid_type')
-    }
-    const rawVisibility = searchParams.get('visibility')
-    const visibility = rawVisibility === null ? undefined : rawVisibility as ViewVisibility
-    if (rawVisibility !== null && visibility !== 'Public' && visibility !== 'Private') {
-      return viewInputRefusal('visibility must be Public or Private', 'visibility', 'invalid_value', ['Public', 'Private'])
-    }
-    const limit = Math.min(parseInt(searchParams.get('limit') || '50'), 100)
-    const offset = Math.max(parseInt(searchParams.get('offset') || '0'), 0)
-    const sortFields = viewListSortFields()
-    const sortBy = searchParams.get('sort_by') || 'lastUsedAt'
-    if (!sortFields.includes(sortBy as (typeof sortFields)[number])) {
-      return viewInputRefusal(
-        `sort_by must be one of ${sortFields.join(', ')}`,
-        'sort_by',
-        'invalid_value',
-        sortFields,
-      )
-    }
-    const sortOrder = searchParams.get('sort_order') || 'desc'
-    if (sortOrder !== 'asc' && sortOrder !== 'desc') {
-      return viewInputRefusal('sort_order must be asc or desc', 'sort_order', 'invalid_value', ['asc', 'desc'])
-    }
+    const query = viewsListOperation.restRequest.safeParse(readQueryParams(viewsListOperation.restRequest, searchParams))
+    if (!query.success) return viewListRefusal(query.error)
+    const { projectId, visibility, limit, offset, sort_by: sortBy, sort_order: sortOrder } = query.data
     const includeSettings = searchParams.get('include_settings') === 'true'
 
     const orderBy: any =
@@ -286,7 +233,7 @@ export async function POST(request: NextRequest) {
     if (roleRefusal) return roleRefusal
 
     const user = ctx.user
-    const parsedBody = await readJsonBody<CreateViewRequestBody>(request)
+    const parsedBody = await readJsonBody<CreateViewRestBody>(request)
     if (!parsedBody.ok) return parsedBody.response
     const body = parsedBody.body
     const projectId = Number(body.project_id ?? body.projectId)
@@ -303,7 +250,7 @@ export async function POST(request: NextRequest) {
       return viewInputRefusal('Use either filters or board_filters, not both', 'filters')
     }
 
-    if (body.subtask_setting !== undefined && !isSubtaskSetting(body.subtask_setting)) {
+    if (!viewsCreateOperation.restRequest.shape.subtask_setting.safeParse(body.subtask_setting).success) {
       return NextResponse.json(
         {
           success: false,
@@ -327,6 +274,9 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    return await withIdempotentResponse(
+      { request, operation: 'create_view', ctx, projectId, requestBody: body },
+      async () => {
     const view = await createView({
       agentId: ctx.agentId, teamScope: ctx.teamScope,
       projectId,
@@ -344,7 +294,9 @@ export async function POST(request: NextRequest) {
       setAsDefault: body.set_as_default ?? false,
     })
 
-    return NextResponse.json({ success: true, view })
+    return NextResponse.json({ success: true, view } satisfies CreateViewResponse)
+      },
+    )
   } catch (error) {
     const refusal = refusalOf(error)
     if (refusal) return refusalResponse(refusal)

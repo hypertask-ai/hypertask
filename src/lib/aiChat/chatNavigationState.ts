@@ -1,5 +1,6 @@
 import type { IChatSession } from "@/models/model";
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import type { ChatSessionScope, TChatSessionsWireResponse } from "@/utils/api/ai_chat";
 import type { ApiResponse } from "@/utils/axiosClient";
 
@@ -10,9 +11,15 @@ export type ChatNavigationState = {
   open?: boolean;
 };
 
-export function chatNavigationKey(userId: number | undefined, boardId?: number, taskId?: number, fullScreen = false): string | null {
+export function chatNavigationKey(userId: UserId | number | undefined, boardId?: ProjectId | number, taskId?: TaskId | number, fullScreen = false): string | null {
   if (!userId) return null;
   return `aiChat.navigation.${userId}.${fullScreen ? "fullscreen" : "docked"}.${boardId ?? "all"}.${taskId ?? "board"}`;
+}
+
+export function chatBoardIdFromUrl(pathname: string | null | undefined, id: string | null | undefined): number | undefined {
+  const ticketBoard = /^\/detail\/project-(\d+)/.exec(pathname ?? "")?.[1];
+  const board = ticketBoard ?? (/^\/project(\/|$)/.test(pathname ?? "") ? id : null);
+  return Number(board) || undefined;
 }
 
 export function readChatNavigationState(key: string | null | undefined): ChatNavigationState {
@@ -61,9 +68,10 @@ export async function findGeneralNavigationSession(
     if (session) return session.id;
     cursor = excludeAgent && "nextCursor" in page.data ? page.data.nextCursor ?? undefined : undefined;
   } while (cursor);
+  return undefined;
 }
 
-export function initialChatSessionId(sessions: IChatSession[], selected: string | null, preserveSelection: boolean, navigationKey?: string | null, boardId?: number): string | null {
+export function initialChatSessionId(sessions: IChatSession[], selected: string | null, preserveSelection: boolean, navigationKey?: string | null, boardId?: ProjectId | number): string | null {
   const available = navigationKey
     ? sessions.filter((session) => !session.agentId && (boardId === undefined || (session.projectId === boardId && session.taskId === null)))
     : sessions;

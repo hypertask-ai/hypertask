@@ -1,4 +1,4 @@
-const { readRefactoredSource } = require("../src/app/detail/[...slug]/taskDetailTestSources.cjs");
+const { readRefactoredSource } = require("./helpers/taskDetailTestSources.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -92,7 +92,7 @@ test("read-only comments swap stored figma iframes for inert cards", () => {
   );
 
   assert.match(innerHtmlComment, /replaceFigmaEmbedsWithPlaceholders/);
-  assert.match(innerHtmlComment, /hydrateFigmaCards\(root\)/);
+  assert.match(innerHtmlComment, /hydrateFigmaCards\(root, \{ openFileLinks: true \}\)/);
   assert.match(innerHtmlComment, /useEffect/);
   assert.doesNotMatch(innerHtmlComment, /<iframe/);
   assert.match(

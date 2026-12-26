@@ -1,11 +1,11 @@
 import { emergencyRollback } from "./emergency-rollback.mjs";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { plainSummary } from "../../src/lib/errors/plainIncident.mjs";
+import { plainSummary } from "../../src/lib/errors/plainIncident.ts";
 import {
   plainLanguageIncidentFields,
   plainLanguageIncidentTitle,
   renderPlainLanguageTicketDescription,
-} from "../../src/lib/tickets/plainLanguageTicket.mjs";
+} from "../../src/lib/tickets/plainLanguageTicket.ts";
 
 function requiredConfig(name) {
   const value = process.env[name]?.trim();

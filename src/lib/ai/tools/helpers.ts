@@ -1,6 +1,7 @@
 import { mcpVisibleAgentSelect, mapVisibleMcpAgent } from "@/lib/mcp/agents";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import { resolveAgentTeamScope } from "@/lib/auth/agentTeamScope";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -15,7 +16,7 @@ import { normalizeMime } from "@/lib/mcp/attachments/constants";
 import { getViewUrl } from "@/utils/controllers/projects/views/viewsHelperAPIfunctions";
 import { sanitizeBoardFilters } from "@/utils/helperFunctions/Views/BoardFilterSanitizer";
 
-export const commentInclude = (userId: number, projectId: number) => ({
+export const commentInclude = (userId: UserId | number, projectId: ProjectId | number) => ({
   creator: {
     select: {
       id: true,
@@ -56,7 +57,7 @@ export function sanitizeForJson<T>(value: T): T {
   ) as T;
 }
 
-export async function getAccessibleProjectIds(userId: number) {
+export async function getAccessibleProjectIds(userId: UserId | number) {
   const projects = await prisma.project.findMany({
     where: {
       status: "Normal",
@@ -67,7 +68,7 @@ export async function getAccessibleProjectIds(userId: number) {
   return projects.map((project) => project.id);
 }
 
-export async function assertAccessibleProject(userId: number, projectId: number) {
+export async function assertAccessibleProject(userId: UserId | number, projectId: ProjectId | number) {
   const project = await prisma.project.findFirst({
     where: {
       id: projectId,
@@ -100,7 +101,7 @@ export function buildActivityUser(userObj: {
 
 export async function loadActingAgent(
   sessionId: string | undefined,
-  userId: number
+  userId: UserId | number
 ): Promise<{
   id: string;
   displayName: string;
@@ -138,9 +139,9 @@ export async function loadActingAgent(
 }
 
 export async function applyPriorityUpdate(
-  taskId: number,
+  taskId: TaskId | number,
   priorityValue: string,
-  userId: number,
+  userId: UserId | number,
   activityUser: IUser,
   options: { onlyIfUnchangedDefault?: boolean } = {},
 ): Promise<{ error: string | null }> {
@@ -149,6 +150,7 @@ export async function applyPriorityUpdate(
 
   const task = await prisma.task.findUnique({
     where: { id: taskId },
+    relationLoadStrategy: "join",
     include: { priority: true },
   });
   if (!task) return { error: "Task not found" };
@@ -239,9 +241,9 @@ export async function applyPriorityUpdate(
 }
 
 export async function applyEstimateUpdate(
-  taskId: number,
+  taskId: TaskId | number,
   estimateIndex: number,
-  userId: number,
+  userId: UserId | number,
   activityUser: IUser,
   options: { onlyIfUnchangedDefault?: boolean } = {},
 ): Promise<{ error: string | null }> {
@@ -252,6 +254,7 @@ export async function applyEstimateUpdate(
 
   const task = await prisma.task.findUnique({
     where: { id: taskId },
+    relationLoadStrategy: "join",
     include: { estimate: true },
   });
   if (!task) return { error: "Task not found" };
@@ -336,7 +339,7 @@ export function normalizePriorityInput(priority?: string | string[]) {
   return Array.isArray(priority) ? priority : [priority];
 }
 
-export function mapTaskToMcpGetResponse(task: any, userId: number) {
+export function mapTaskToMcpGetResponse(task: any, userId: UserId | number) {
   const mapped = mapTaskToMcpGetResponseBase(task, userId);
   type TaskReference = { id: number } & Record<string, unknown>;
   const parentTask = (mapped as { parent_task?: TaskReference }).parent_task;
@@ -355,14 +358,14 @@ export function mapTaskToMcpGetResponse(task: any, userId: number) {
   };
 }
 
-export function mapTaskToDetail(task: any, userId: number) {
+export function mapTaskToDetail(task: any, userId: UserId | number) {
   return {
     ...mapTaskToDetailBase(task, userId),
     task_id: task.id,
   };
 }
 
-export function mapTaskSearchItem(task: any, userId: number) {
+export function mapTaskSearchItem(task: any, userId: UserId | number) {
   const agent = mapVisibleMcpAgent(task.agent, userId, task.projectId);
   return {
     id: task.id,
@@ -387,7 +390,7 @@ export const stripInlineDataUris = (html: string) =>
     ? html.replace(/\bdata:[^;,\s"')]+;base64,[A-Za-z0-9+/=]+/g, "[inline image]")
     : html;
 
-export function mapCommentToResponse(comment: any, userId: number, projectId: number) {
+export function mapCommentToResponse(comment: any, userId: UserId | number, projectId: ProjectId | number) {
   const agent = mapVisibleMcpAgent(comment.agent, userId, projectId);
   const hasAgentAttribution = Boolean(comment.agent || comment.agentDisplayName);
   const text = stripInlineDataUris(comment.text);
@@ -431,8 +434,8 @@ export function mapCommentToResponse(comment: any, userId: number, projectId: nu
 export function applyDurableCommentAttribution<T extends object>(
   mapped: T,
   comment: any,
-  userId: number,
-  projectId: number
+  userId: UserId | number,
+  projectId: ProjectId | number
 ): T {
   return overlayDurableAgentDisplayName(mapped, {
     hasAgentRow: Boolean(comment.agent),
@@ -462,8 +465,8 @@ export function mapDraftToResponse(draft: any) {
 }
 
 export function userHasProjectAccess(
-  project: { ownerId?: number | null; members?: { userId: number }[] } | null | undefined,
-  userId: number
+  project: { ownerId?: number | null; members?: { userId: UserId | number }[] } | null | undefined,
+  userId: UserId | number
 ) {
   return Boolean(
     project &&
@@ -475,6 +478,7 @@ export function userHasProjectAccess(
 export async function findDraftWithAccess(draftId: number) {
   return prisma.drafts.findUnique({
     where: { id: draftId },
+    relationLoadStrategy: "join",
     include: {
       task: {
         include: {
@@ -492,7 +496,7 @@ export async function findDraftWithAccess(draftId: number) {
 }
 
 export async function validateMentionUsers(
-  projectId: number,
+  projectId: ProjectId | number,
   mentions:
     | {
       user_id: number;
@@ -507,7 +511,7 @@ export async function validateMentionUsers(
   );
 }
 
-export async function validateMentionUserIds(projectId: number, userIds: number[]) {
+export async function validateMentionUserIds(projectId: ProjectId | number, userIds: number[]) {
   if (userIds.length === 0) return null;
   const allowedMemberIds = await getMemberAndOwner(projectId);
   if (typeof allowedMemberIds === "string") {

@@ -29,7 +29,7 @@ for (const [name, input, expected] of [
   test(name, () => assert.equal(initialTicketPosition({ ...defaults, ...input }), expected));
 }
 
-function scrollHarness({ mobile = false, fromInbox = false, scrollSetting = "Bottom", lastReadAt = readAt, unread = false, deepLink, embedded = false, cachedLayout = false } = {}) {
+function scrollHarness({ mobile = false, fromInbox = false, scrollSetting = "Bottom", lastReadAt = readAt, unread = false, deepLink, embedded = false, cachedLayout = false, startedAt, openedDirectly = true } = {}) {
   const effects = [];
   const layouts = [];
   const timers = new Map();
@@ -55,8 +55,8 @@ function scrollHarness({ mobile = false, fromInbox = false, scrollSetting = "Bot
   };
   const exports = loadModule("src/app/detail/[...slug]/useTaskDetailInitialScroll.tsx", mocks, {
     globals: {
-      window: Object.assign(target, { location: { hash: deepLink === "hash" ? "#comment-77" : "" }, history: {}, innerHeight: 900 }),
-      document: { documentElement: target, getElementById: id => ({ click: () => movement.push(["click", id]) }) },
+      window: Object.assign(target, { location: { hash: deepLink === "hash" ? "#comment-77" : "" }, history: {}, innerHeight: 900, __ticketStart: startedAt && { comment: startedAt } }),
+      document: { documentElement: target, querySelector: () => openedDirectly ? {} : null, getElementById: id => ({ click: () => movement.push(["click", id]) }) },
       setTimeout: callback => { timers.set(++timerId, callback); return timerId; },
       clearTimeout: id => timers.delete(id),
       requestAnimationFrame: callback => frames.push(callback),
@@ -136,6 +136,19 @@ for (const mobile of [false, true]) {
       assert.deepEqual(h.movement, deepLink === "hash" || deepLink === "commentId"
         ? [["link", config.elementIds.comment, 77, undefined, true]]
         : [...(deepLink === "audio" ? [["click", `${config.audioButtons.createComment}-${config.audioButtons.suffix}`]] : []), ["focus", config.elementIds.commentInput]]);
+    }
+  });
+  test(`a linked comment that was in place from the first picture is marked, not scrolled to again (mobile=${mobile})`, () => {
+    for (const deepLink of ["hash", "commentId"]) {
+      const h = scrollHarness({ mobile, unread: true, deepLink, startedAt: "77" });
+      h.ready(); h.flush();
+      assert.deepEqual(h.movement, [["focus", "comment-0", false, "auto", "center", true]]);
+      const other = scrollHarness({ mobile, unread: true, deepLink, startedAt: "76" });
+      other.ready(); other.flush();
+      assert.equal(other.movement[0][0], "link");
+      const reopened = scrollHarness({ mobile, unread: true, deepLink, startedAt: "77", openedDirectly: false });
+      reopened.ready(); reopened.flush();
+      assert.equal(reopened.movement[0][0], "link", "opening the same link again inside the app scrolls to the comment");
     }
   });
   test(`gestures and navigation cancel pending positioning (mobile=${mobile})`, () => {

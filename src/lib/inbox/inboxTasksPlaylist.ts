@@ -1,8 +1,9 @@
 import type { INotification, ITasksPlaylist } from "@/models/model";
 import type { FirstScreenSnapshot } from "@/lib/firstScreen/SurfaceContext";
+import type { ProjectId } from "@/lib/ids";
 import { groupInboxItemsByDate } from "./inboxDateGroups";
 
-type PlaylistTask = { projectId: number; uniqueIndex: number };
+type PlaylistTask = { projectId: ProjectId | number; uniqueIndex: number };
 
 type InboxSplitTab = { project: string };
 

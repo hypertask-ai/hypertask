@@ -11,6 +11,7 @@ const base = (prisma, ctx) => ({
   "@/lib/mcp/routeWrapper": wrapper(ctx),
   "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: () => {} },
   "@/lib/prisma": { __esModule: true, default: prisma },
+  "@/lib/mcp/idempotency/idempotentResponse": { withIdempotentResponse: (_write, run) => run(() => {}) },
 });
 
 function sectionsHarness({ listQueryError = false } = {}) {

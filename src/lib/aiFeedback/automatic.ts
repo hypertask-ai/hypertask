@@ -1,6 +1,7 @@
 import { waitUntil } from '@vercel/functions'
 import { ZodError } from 'zod'
 import { automaticFeedbackSchema, type AiFeedbackInput, type AutomaticFeedbackInput } from './input'
+import type { UserId } from '@/lib/ids'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import type { PortableTool } from '@/lib/mcp-server/stateless-http'
 import { callerCanFixRefusal, quietFixableReports } from './callerFixable'
@@ -10,7 +11,7 @@ function answerIsExpected(status: number): boolean {
   return status === 404 || status === 409
 }
 
-function fileAutomaticFeedback(input: AutomaticFeedbackInput, userId?: number) {
+function fileAutomaticFeedback(input: AutomaticFeedbackInput, userId?: UserId | number) {
   const report = { ...input, category: input.category ?? (input.status === 401 ? 'auth_failed' : input.errorCode === 'empty-tools-list' ? 'empty_result' : 'call_failed') }
   for (const field of ['tool', 'client', 'errorCode', 'field'] as const) {
     if (!automaticFeedbackSchema.shape[field].safeParse(report[field]).success) delete report[field]
@@ -18,7 +19,7 @@ function fileAutomaticFeedback(input: AutomaticFeedbackInput, userId?: number) {
   return import('./report').then(({ fileAiFeedback }) => fileAiFeedback(report, userId, { origin: 'automatic' })).catch(() => {})
 }
 
-export function queueAiFeedback(input: AutomaticFeedbackInput, userId?: number): void {
+export function queueAiFeedback(input: AutomaticFeedbackInput, userId?: UserId | number): void {
   try {
     waitUntil(fileAutomaticFeedback(input, userId))
   } catch {
@@ -116,14 +117,14 @@ function feedbackErrorDetails(value: unknown, depth = 0): Pick<AutomaticFeedback
   }
 }
 
-function deferAutomaticFeedback(key: string, input: AutomaticFeedbackInput, userId?: number): void {
+function deferAutomaticFeedback(key: string, input: AutomaticFeedbackInput, userId?: UserId | number): void {
   try {
     waitUntil(deferFailure(key, () => fileAutomaticFeedback(input, userId)))
   } catch {
   }
 }
 
-export function observeFeedbackTools(tools: readonly PortableTool[], userId: number): PortableTool[] {
+export function observeFeedbackTools(tools: readonly PortableTool[], userId: UserId | number): PortableTool[] {
   return tools.map((tool) => ({
     ...tool,
     execute: async (args, token, invocation) => {

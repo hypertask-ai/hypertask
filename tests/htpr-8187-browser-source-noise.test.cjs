@@ -60,7 +60,7 @@ test("chunk-load filtering keeps working next to the network blip filter", () =>
 
 test("a browser-captured issue is read as browser, titled Browser error and rated P2", async () => {
   const { issueQuery, readProductionIssue } = await import(script);
-  const { plainTitle, plainSummary } = await import("../src/lib/errors/plainIncident.mjs");
+  const { plainTitle, plainSummary } = await import("../src/lib/errors/plainIncident.ts");
   assert.match(
     issueQuery(ID),
     /argMax\(coalesce\(properties\.ht_source, if\(properties\.\$lib = 'web', 'browser', 'server'\)\), timestamp\)/,

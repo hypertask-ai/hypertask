@@ -57,6 +57,7 @@ import { CommandMode } from "@/models/enums";
 import useAppShellSurfaceShortcuts, {
   RAIL_TOGGLE_KEY,
 } from "@/hooks/Homepage/useAppShellSurfaceShortcuts";
+import { useHydrated } from "@/hooks/General/useHydrated";
 import { useGetAnnouncements } from "@/hooks/MultiPages/Sidebar/useGetAnnouncements";
 import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
 import { IAnnouncement } from "@/models/Announcements/model";
@@ -67,7 +68,6 @@ import { currentPageActionsAtom } from "@/store/currentPageActions";
 import { useFlag } from "@/hooks/useFlag";
 import { prefetchInboxQuery } from "@/hooks/Inbox/useGetNotifications";
 import { HTPR_10616_SIDEBAR_ACCOUNT_AVATAR_FLAG } from "@/lib/flags/definitions/htpr-10616-sidebar-account-avatar";
-import { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-9686-hide-left-sidebar";
 import { useLeftSidebarHidden } from "@/hooks/General/useLeftSidebarHidden";
 import { appShellRailWidth, LEFT_SIDEBAR_KEY } from "@/lib/leftSidebar";
 
@@ -156,19 +156,20 @@ const AppShellRail = ({
   const [expanded, setExpanded] = useRecoilState(appShellRailExpandedAtom);
   const wide = expanded;
   const tooltipLeft = wide ? 136 : 54;
-  const hideLeftSidebar = useFlag(HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG);
   const leftSidebar = useLeftSidebarHidden();
   const railHidden = leftSidebar.hidden;
+  const savedWidthKnown = useHydrated();
 
   useEffect(() => setIsGuest(isGuestCookieUser()), []);
 
   useLayoutEffect(() => {
+    if (!savedWidthKnown) return;
     document.documentElement.removeAttribute("data-rail");
     document.documentElement.style.setProperty(
       "--app-shell-rail-w",
       appShellRailWidth(railHidden, wide),
     );
-  }, [railHidden, wide]);
+  }, [savedWidthKnown, railHidden, wide]);
 
   const isAnnouncementUnread = useMemo(
     () =>
@@ -184,7 +185,7 @@ const AppShellRail = ({
   const onTimers = pathname?.startsWith("/time");
   const onAgents = pathname?.startsWith("/agents");
 
-  if (hideLeftSidebar && railHidden) {
+  if (railHidden) {
     return (
       <button
         onClick={leftSidebar.toggle}

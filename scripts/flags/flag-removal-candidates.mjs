@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { FLAG_REMOVAL_TICKETS_PER_RUN, removalWindowDays, selectDueFlags } from "../../src/lib/flags/removalWindow.mjs";
+import { FLAG_REMOVAL_TICKETS_PER_RUN, removalWindowDays, selectDueFlags } from "../../src/lib/flags/removalWindow.ts";
 
 const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 

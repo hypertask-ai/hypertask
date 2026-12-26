@@ -51,14 +51,18 @@ version (`2026-07-28`, `2025-11-25`, `2025-03-26`). Without a token, those check
 | Area | What it proves |
 |---|---|
 | `rest-tasks-boards` | projects and `tasks?limit=5` answer 200 with arrays, `tasks/mine?limit=5` with `boards`; no token gets 401; `sort_order=invalid` gets 400; `Server-Timing` carries `total`; two cursor pages share no ids |
-| `mcp-tools` | `initialize`, then `tools/list` has at least one tool, and every `inputSchema.type` is `object`; bytes and estimated tokens of the default, `?tools=meta` and `?mode=code` lists; a claimed `2026-07-28` also answers discovery; no token gets 401 |
+| `mcp-tools` | `initialize`, then `tools/list` has at least one tool, and every `inputSchema.type` is `object`; the default list is at most 115,000 bytes; bytes and estimated tokens of the default, `?tools=meta` and `?mode=code` lists; a claimed `2026-07-28` also answers discovery; no token gets 401 |
 | `auth-oauth` | resource metadata names `resource` and `authorization_servers`; `/mcp` without a token gets 401 with a `Bearer` `WWW-Authenticate` carrying `resource_metadata=` |
-| `code-mode` | both tools are listed for the caller; 30 everyday phrases find the right tool and action in the top 3 at least 95% of the time; every search stays under 8,192 bytes; execute returns `{ "result": 2 }`, reads across two calls, stays sandboxed, stops at 25 calls and reports errors; the lean list is exactly two tools under 4,096 bytes |
-| `rate-limit-headers` | what the rate-limit and `Server-Timing` headers say on three samples of three routes; missing headers are reported, not failed |
+| `code-mode` | both tools are listed for the caller; 30 everyday phrases find the right tool and action in the top 3 at least 95% of the time; every search stays under 8,192 bytes; execute returns `{ "result": 2 }`, reads across two calls, stays sandboxed, stops at 25 calls, reports errors and stops a CPU loop within 2 seconds; the lean list is exactly two tools under 4,096 bytes |
+| `rate-limit-headers` | three samples of three routes each carry integer `X-RateLimit-Limit`, `-Remaining` and `-Reset`; remaining never exceeds limit, and reset falls inside the next window; `remainingIncreases` and `Server-Timing` are reported |
+| `write-idempotency` | two creates with one `Idempotency-Key` return the same task id, a changed body with that key gets 422 `idempotency_key_mismatch`, the board holds one task, and the temporary task is deleted and gone; `--board <id>` picks the sandbox, default 7049; boards 15 and 4060 are refused |
+
+`.github/workflows/mcp-api-live-verify.yml` runs every area against production each night, one job per area. `write-idempotency` writes only to sandbox board 7049, so the workflow's agent must be a member of it.
 
 Each feature file under [features/](features/README.md) lists the sub-features and gotchas.
-A drive sends only reads, or sandboxed read-only scripts. To prove a write, use your own
-test board and record the created ids in the ticket. Never write to a customer board.
+Every drive except `write-idempotency` sends only reads, or sandboxed read-only scripts.
+`write-idempotency` creates one temporary ticket on a sandbox board and deletes it. To prove any
+other write, use your own test board and record the created ids in the ticket. Never write to a customer board.
 
 A red drive can be the right answer. If `initialize` returns `2026-07-28` but the server's
 discover method answers `Method not found`, report a product gap. Never loosen a check to pass.

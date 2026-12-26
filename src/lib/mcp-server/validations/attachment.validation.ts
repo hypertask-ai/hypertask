@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { hasUnpairedUtf16Surrogate } from '../../mcp/attachments/filename';
-import { isAllowedMime, normalizeMime, MCP_ATTACHMENT_MAX_INLINE_BYTES } from '../../mcp/attachments/constants';
+import { createTaskIdentificationBaseSchema } from './common/task-identification';
+import { attachmentFileFieldsSchema, attachmentsUploadOperation } from '../../mcp/registry/attachments';
+import { normalizeMime, MCP_ATTACHMENT_MAX_INLINE_BYTES } from '../../mcp/attachments/constants';
 import { bufferMatchesDeclaredMime } from '../../mcp/attachments/magicBytes';
 import {
   assertNoDuplicateValidatedFiles,
@@ -8,54 +9,8 @@ import {
   MCP_ATTACHMENT_MAX_BASE64_INPUT_CHARACTERS,
   type ValidatedFileSpec,
 } from '../../mcp/attachments/validateBody';
-import { createTaskIdentificationBaseSchema } from './common/task-identification';
 
-const httpUrlString = z
-  .string()
-  .min(1)
-  .max(4096)
-  .refine((value) => {
-    try {
-      const url = new URL(value);
-      return (
-        (url.protocol === 'http:' || url.protocol === 'https:') &&
-        !url.username &&
-        !url.password
-      );
-    } catch {
-      return false;
-    }
-  }, { message: 'url must be a valid HTTP(S) URL without credentials' });
-
-export const AttachmentFileSchema = z
-  .object({
-    filename: z
-      .string()
-      .trim()
-      .min(1)
-      .max(255)
-      .refine((name) => !hasUnpairedUtf16Surrogate(name), {
-        message: 'filename must be valid Unicode',
-      })
-      .refine((name) => !name.includes('/') && !name.includes('\\') && !name.includes('..'), {
-        message: 'filename must not contain path segments',
-      }),
-    content_type: z
-      .string()
-      .min(1)
-      .max(128)
-      .refine((value) => isAllowedMime(normalizeMime(value)), {
-        message: 'content_type is not supported for attachments',
-      }),
-    data: z
-      .string()
-      .min(1)
-      .max(MCP_ATTACHMENT_MAX_BASE64_INPUT_CHARACTERS)
-      .optional()
-      .describe('Base64-encoded raw file bytes (not data URLs)'),
-    url: httpUrlString.optional().describe('HTTP(S) URL of the file; backend may fetch and store'),
-  })
-  .strict()
+export const AttachmentFileSchema = attachmentFileFieldsSchema
   .superRefine((o, ctx) => {
     const hasData = o.data !== undefined && o.data.length > 0;
     const hasUrl = o.url !== undefined && o.url.length > 0;
@@ -164,13 +119,10 @@ export const inlineAttachmentsSchema = attachmentFilesSchema
   );
 
 export function getAttachFilesBaseSchema() {
-  return createTaskIdentificationBaseSchema()
-    .extend({
-      comment_id: z.coerce.number().int().positive().optional(),
-      inline_images: z.boolean().optional().describe("Images embed inline by default. Set false only for an explicit attachment only or link only request."),
-      files: attachmentFilesSchema,
-    })
-    .strict();
+  return createTaskIdentificationBaseSchema().extend({
+    ...attachmentsUploadOperation.requestExtraFields,
+    files: attachmentFilesSchema,
+  });
 }
 
 export const AttachFilesInputSchema = getAttachFilesBaseSchema()

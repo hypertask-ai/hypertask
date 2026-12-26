@@ -1,3 +1,4 @@
+import type { CommentId, ProjectId } from "@/lib/ids";
 
 const HYPERTASKS_BASE_URL = 'https://app.hypertask.ai';
 
@@ -21,11 +22,11 @@ export function extractUniqueIndex(ticketNumber: string): number | null {
   return uniqueIndex;
 }
 
-export function buildTaskLink(projectId: number, uniqueIndex: number): string {
+export function buildTaskLink(projectId: ProjectId | number, uniqueIndex: number): string {
   return `${HYPERTASKS_BASE_URL}/detail/project-${projectId}/${uniqueIndex}`;
 }
 
-export function buildTaskLinkFromTicket(ticketNumber: string, projectId: number): string | null {
+export function buildTaskLinkFromTicket(ticketNumber: string, projectId: ProjectId | number): string | null {
   const uniqueIndex = extractUniqueIndex(ticketNumber);
   if (uniqueIndex === null) {
     return null;
@@ -37,7 +38,7 @@ export function buildTaskLinkFromTicket(ticketNumber: string, projectId: number)
 export function buildTaskLinkFromTicketWithBase(
   baseUrl: string,
   ticketNumber: string,
-  projectId: number
+  projectId: ProjectId | number
 ): string | null {
   const uniqueIndex = extractUniqueIndex(ticketNumber);
   if (uniqueIndex === null) return null;
@@ -45,16 +46,16 @@ export function buildTaskLinkFromTicketWithBase(
   return `${base}/detail/project-${projectId}/${uniqueIndex}`;
 }
 
-export function buildProjectLink(baseUrl: string, projectId: number): string {
+export function buildProjectLink(baseUrl: string, projectId: ProjectId | number): string {
   const base = baseUrl.replace(/\/$/, '');
   return `${base}/project?id=${projectId}`;
 }
 
 export function buildCommentLink(
   baseUrl: string,
-  projectId: number,
+  projectId: ProjectId | number,
   ticketNumber: string,
-  commentId: number
+  commentId: CommentId | number
 ): string | null {
   const uniqueIndex = extractUniqueIndex(ticketNumber);
   if (uniqueIndex === null) return null;
@@ -62,7 +63,7 @@ export function buildCommentLink(
   return `${base}/detail/project-${projectId}/${uniqueIndex}#comment-${commentId}`;
 }
 
-export function getTaskLinkInfo(task: { ticketNumber?: string; projectId: number }): {
+export function getTaskLinkInfo(task: { ticketNumber?: string; projectId: ProjectId | number }): {
   url: string;
   format: string;
   example: string;

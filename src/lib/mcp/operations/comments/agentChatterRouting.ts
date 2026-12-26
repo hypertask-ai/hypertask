@@ -1,4 +1,5 @@
 import { RefusalError } from '@/lib/api/refusal'
+import type { AgentId } from '@/lib/ids'
 
 export const COMMENT_KINDS = ['question', 'qa', 'done'] as const
 
@@ -13,7 +14,7 @@ export function parseCommentKind(value: unknown): CommentKind | undefined {
 }
 
 export function routeComment({ agentId, kind, legacy }: {
-  agentId?: string | null
+  agentId?: AgentId | string | null
   kind?: CommentKind
   legacy?: { flagEnabled: boolean; replyToCommentId?: number; replyToInvocationId?: number; mentionsPerson: boolean; hasImages: boolean }
 }): 'comments' | 'log' {

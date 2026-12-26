@@ -1,3 +1,4 @@
+import type { RefObject, TouchEvent } from "react";
 import type { Editor } from "@tiptap/react";
 import { collectDictationTranscriptFromSse } from "@/lib/dictationSse";
 import type { DictationCoordinator } from "@/lib/dictationCoordinator";
@@ -28,6 +29,83 @@ export interface AudioButtonBaseProps {
   stopButtonId?: string;
   cancelButtonId?: string;
 }
+
+export const MIN_BLOB_BYTES = 1200;
+
+export const DEVICE_STORAGE_KEY = "ht-dictation-deviceId";
+
+export const readStoredDeviceId = (): string | null => {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(DEVICE_STORAGE_KEY);
+};
+
+type MicModeInput = Pick<AudioButtonBaseProps, "id" | "ariaLabel" | "idleLabel"> & {
+  isMobileView: boolean;
+  isMobileTaskWriter: boolean;
+  compactListeningPill: boolean;
+  primaryMic: boolean;
+};
+
+export const resolveMicMode = ({
+  id,
+  isMobileView,
+  isMobileTaskWriter,
+  ariaLabel,
+  idleLabel,
+  compactListeningPill,
+  primaryMic,
+}: MicModeInput) => {
+  const isAiChat = id === "ai-chat-audio-button" || id.startsWith("ai-chat-audio-button-");
+  const isKeyboardAccessible = isMobileTaskWriter || Boolean(ariaLabel || idleLabel);
+  const isDesktopAiMic =
+    !isMobileView &&
+    (isAiChat || [
+      "create-comment-audio-button",
+      "ai-writer-audio-button",
+      "inline-draft-ai-audio-button",
+    ].includes(id));
+  return {
+    isMobileCreateComment: isMobileView && id === "create-comment-audio-button",
+    isMobileNewTask: isMobileView && id === "create-task-modal-audio-button",
+    isAiChat,
+    isMobileAiChat: isMobileView && isAiChat,
+    isKeyboardAccessible,
+    dictationAriaLabel: isKeyboardAccessible ? ariaLabel || idleLabel || "Start dictation" : undefined,
+    isDesktopAiMic,
+    primaryDesktopAiMic: !isMobileView && compactListeningPill && ((isDesktopAiMic && isAiChat) || primaryMic),
+  };
+};
+
+export const stopTracks = (streams: (MediaStream | null)[]) => {
+  const unique = new Set(streams.filter((item): item is MediaStream => Boolean(item)));
+  unique.forEach((item) => item.getTracks().forEach((t) => t.stop()));
+};
+
+export const withFirstTouch = (event: TouchEvent, track: (x: number, y: number) => void) => {
+  const touch = event.touches[0];
+  if (touch) track(touch.clientX, touch.clientY);
+};
+
+export const startElapsedTicker = (onTick: (seconds: number) => void) => {
+  const startedAt = Date.now();
+  const ticker = setInterval(() => {
+    onTick(Math.floor((Date.now() - startedAt) / 1000));
+  }, 1000);
+  return () => clearInterval(ticker);
+};
+
+export const onMouseDownOutside = (container: RefObject<HTMLElement | null>, onOutside: () => void) => {
+  const onDocClick = (e: MouseEvent) => {
+    if (container.current && !container.current.contains(e.target as Node)) onOutside();
+  };
+  document.addEventListener("mousedown", onDocClick);
+  return () => document.removeEventListener("mousedown", onDocClick);
+};
+
+export const listMicrophones = async () => {
+  const all = await navigator.mediaDevices.enumerateDevices();
+  return all.filter((d) => d.kind === "audioinput");
+};
 
 type AudioCtor = typeof AudioContext;
 export const getAudioContextCtor = (): AudioCtor | undefined =>
@@ -66,6 +144,11 @@ export const sampleLevel = (analyser: AnalyserNode | null, gain: number) => {
   const adjusted = rms > 0.02 ? gain * 0.92 + (target / Math.max(rms, 0.04)) * 0.08 : gain;
   const nextGain = Math.min(adjusted, 6);
   return { level: Math.min(1, rms * nextGain), gain: nextGain };
+};
+
+export const appendLevel = (bars: number[], level: number) => {
+  bars.push(level);
+  return bars.length > 2000 ? bars.slice(-1500) : bars;
 };
 
 export const drawBars = (canvas: HTMLCanvasElement, bars: number[]) => {

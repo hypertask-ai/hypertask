@@ -138,6 +138,7 @@ export function createTaskDetailKeyboard(context: TaskDetailContext) {
       const result = dispatchTaskDetailCommand(action);
       if (result?.stop) return result.value;
     }
+    return undefined;
   };
   return { handleKeyUp, handleKeyDown };
 }

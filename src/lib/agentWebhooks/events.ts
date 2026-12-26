@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import type { AgentId, CommentId, ProjectId, TaskId, UserId } from "@/lib/ids";
 
 export const AGENT_RUN_WEBHOOK_EVENTS = [
   "run.created",
@@ -156,8 +157,8 @@ export const AGENT_WEBHOOK_DELIVERY_CONTRACT = {
 export type AgentWebhookEventType = (typeof AGENT_WEBHOOK_EVENTS)[number];
 
 export type AgentWebhookActor = {
-  userId: number | null;
-  agentId?: string | null;
+  userId: UserId | number | null;
+  agentId?: AgentId | string | null;
   displayName: string;
 };
 
@@ -172,8 +173,8 @@ export type AgentWebhookTaskLabel = {
 };
 
 export type AgentWebhookTaskAssignee = {
-  userId: number;
-  agentId: string | null;
+  userId: UserId | number;
+  agentId: AgentId | string | null;
 };
 
 export type AgentWebhookTaskChanges = {
@@ -233,8 +234,8 @@ export type AgentWebhookChat = {
 
 export type AgentWebhookRun = {
   id: string;
-  agentId: string;
-  taskId: number | null;
+  agentId: AgentId | string;
+  taskId: TaskId | number | null;
   chatSessionId: string | null;
   trigger: "mention" | "assigned" | "chat" | "runtime";
   title?: string;
@@ -246,9 +247,9 @@ export type AgentWebhookRun = {
 
 export type AgentWebhookEventInput = {
   event: AgentWebhookEventType;
-  agentId: string;
-  projectId: number | null;
-  taskId: number | null;
+  agentId: AgentId | string;
+  projectId: ProjectId | number | null;
+  taskId: TaskId | number | null;
   ticketNumber: string | null;
   taskTitle: string | null;
   actor: AgentWebhookActor;
@@ -263,7 +264,7 @@ export type AgentWebhookEventInput = {
   };
   chat?: AgentWebhookChat;
   agentBrief?: AgentWebhookChatBrief;
-  commentId?: number;
+  commentId?: CommentId | number;
   commentHtml?: string;
   emoji?: string;
   commentExcerpt?: string;

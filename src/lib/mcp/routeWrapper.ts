@@ -4,6 +4,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomBytes } from 'node:crypto'
 import jwt from 'jsonwebtoken'
 import type { NextRequest, NextResponse } from 'next/server'
+import { withProblemContentType } from '@/lib/api/problemDetails'
 import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import {
   checkMcpRateLimit,
@@ -11,6 +12,8 @@ import {
   validateMcpAuth,
 } from '@/lib/mcp/auth'
 import type { McpAuthContext, McpAuthFailureSnapshot, McpAuthTimings, ValidateMcpAuthOptions } from './auth/types'
+import { rejectUnknownRouteQuery } from '@/lib/mcp/routeQuery'
+import { withRateLimitHeaders } from '@/lib/mcp/rateLimitHeaders'
 import { readJsonBody } from '@/lib/mcp/readJsonBody'
 import { getMcpOperationContext } from './operationContext'
 import { withAdoptedAgentMutationLease } from '@/lib/mcp/tasks/agentMutationLeaseAdoption'
@@ -84,7 +87,11 @@ export function reportServerFault(request: Request, error: unknown): void {
   reportedServerFaults.add(request)
   console.error('[MCP] operation failed', error)
   reportMcpOperationCrash(request, error)
-  try { queueRestFailure(request, 500) } catch {}
+  try {
+    queueRestFailure(request, 500)
+  } catch (error) {
+    console.warn("[mcpRouteWrapper] Could not queue the server fault", error instanceof Error ? error.message : String(error))
+  }
 }
 
 export function wrapMcpRoute<Args extends unknown[], Result>(
@@ -93,12 +100,18 @@ export function wrapMcpRoute<Args extends unknown[], Result>(
   return (request, ...args) => withAgentScopeRequest(request, async () => {
     const started = performance.now()
     const operationContext = getMcpOperationContext(request)
+    const unknownQuery = operationContext ? null : rejectUnknownRouteQuery(request)
+    if (unknownQuery) return unknownQuery
     const execute = async (input: NextRequest) => {
       try {
         if (operationContext) await prepareAgentScope(operationContext.auth.user.id, operationContext.auth.agentId)
-        const result = await legacy(input, ...args)
+        const result = withRateLimitHeaders(await withProblemContentType(await legacy(input, ...args), request), input, request)
         if (result instanceof Response && result.status >= 500 && !reportedServerFaults.has(input)) {
-          try { queueRestFailure(request, result.status) } catch {}
+          try {
+            queueRestFailure(request, result.status)
+          } catch (error) {
+            console.warn("[mcpRouteWrapper] Could not queue the failed response", error instanceof Error ? error.message : String(error))
+          }
           reportUnexplainedMcpServerError(input, result.status)
         }
         return result
@@ -106,7 +119,7 @@ export function wrapMcpRoute<Args extends unknown[], Result>(
         const refusal = refusalOf(error)
         if (refusal) {
           console.warn('[MCP] caller refusal', refusal)
-          return refusalResponse(refusal)
+          return withRateLimitHeaders(refusalResponse(refusal, request), input, request)
         }
         reportServerFault(input, error)
         throw error
@@ -129,7 +142,8 @@ export function wrapMcpRoute<Args extends unknown[], Result>(
       if (result instanceof Response) {
         result.headers.set('Server-Timing', serverTimingHeader(scope.timings, started, wrappedStarted, performance.now()) + `, ${mcpDbTimingHeader(dbTiming)}`)
       }
-    } catch {
+    } catch (error) {
+      console.warn("[mcpRouteWrapper] Could not set the Server-Timing header", error instanceof Error ? error.message : String(error))
     }
     return result
   })

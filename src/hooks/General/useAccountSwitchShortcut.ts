@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { getActiveAccountId, listAccounts, mergeCurrentAccount, switchAccount, type SwitchAccount } from "@/lib/auth/accounts";
+import { getActiveAccountId, listAccounts, mergeCurrentAccount, type SwitchAccount } from "@/lib/auth/accounts";
+import { useRememberedAccountSwitch } from "@/lib/auth/accountLastRoute";
 import { runAccountSwitchShortcut, takeSwitchConfirmation } from "@/lib/keyboard/accountSwitchShortcut";
 
 export { rememberSwitchConfirmation } from "@/lib/keyboard/accountSwitchShortcut";
 
 export function useAccountSwitchShortcut(enabled: boolean, onSwitched?: (account: SwitchAccount) => void) {
   const [accounts, setAccounts] = useState<SwitchAccount[]>([]);
+  const switchToAccount = useRememberedAccountSwitch();
   const [listVersion, setListVersion] = useState(0);
 
   useEffect(() => {
@@ -28,9 +30,10 @@ export function useAccountSwitchShortcut(enabled: boolean, onSwitched?: (account
   useEffect(() => {
     if (!enabled) return;
     const switchAndConfirm = async (sessionToken: string) => {
-      const switched = await switchAccount(sessionToken);
       const target = accounts.find((account) => account.sessionToken === sessionToken);
-      if (switched && target) onSwitched?.(target);
+      if (!target) return false;
+      const switched = await switchToAccount(target);
+      if (switched) onSwitched?.(target);
       return switched;
     };
     const onKeyDown = (event: KeyboardEvent) => {
@@ -47,5 +50,5 @@ export function useAccountSwitchShortcut(enabled: boolean, onSwitched?: (account
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [enabled, accounts, onSwitched]);
+  }, [enabled, accounts, onSwitched, switchToAccount]);
 }

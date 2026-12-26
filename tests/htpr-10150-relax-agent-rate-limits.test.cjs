@@ -3,6 +3,7 @@ const { before, after } = test
 const assert = require('node:assert/strict')
 const { NextRequest } = require('next/server')
 const { loadModule } = require('./helpers/loadModule.cjs')
+const { stubFlags } = require('./helpers/flags.cjs')
 
 const realDateNow = Date.now
 before(() => { Date.now = () => 1_770_000_010_000 })
@@ -36,21 +37,14 @@ const humanCtx = { user: { id: 6, email: 'owner@example.com' }, agentId: null, t
 function rateLimitHarness({ flagOn, redis = counterRedis() } = {}) {
   const flags = { on: flagOn }
   const rate = loadModule('src/lib/mcp/auth/rateLimit.ts', {
-    '@/lib/flags/keys': {
-      HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG: relaxedFlagKey,
-    },
-    '@/lib/flags': {
-      isFeatureEnabled: async (key, userId) => {
-        assert.equal(key, relaxedFlagKey)
+    '@/lib/flags': stubFlags({
+      [relaxedFlagKey]: (_key, userId) => {
         assert.equal(userId, 6)
         return flags.on
       },
-      featureFlagCandidateUserIds: async () => [],
-    },
-    '@/lib/flags/modeCache': {
-      withFeatureFlagSnapshot: run => run(),
-      releaseFlagSnapshotUnless: () => {},
-    },
+      'htpr-10873-rate-limit-headers': false,
+      'htpr-10896-shared-agent-rate-limit': false,
+    }),
     '@/lib/redis': { getRedis: async () => redis },
     './session': {
       extractBearerToken: value => value?.replace(/^Bearer /, '') ?? null,

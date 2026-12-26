@@ -1,6 +1,7 @@
 import { parse } from 'node-html-parser'
 import { parseFlagChatRecord, strictSwitchRequest } from '@/lib/flags/approvalWords'
-import { MAX_CHECK_TEXT_LENGTH, dropBlockquotes, stripTags } from '@/lib/text/safeHtmlText.mjs'
+import type { AgentId } from '@/lib/ids'
+import { MAX_CHECK_TEXT_LENGTH, dropBlockquotes, stripTags } from '@/lib/text/safeHtmlText'
 
 const ROBOT_STATUS = /(^|[\s.])(Next|Helpers|Branch\/PR|Branch|PR|Outputs|Claimed|Claim|Released|Resume|Session|tmux|Worktree|Ledger)\s*:/i
 const BARE_GATE_LABEL = /^\s*(Gate|Gates)\s*:/i
@@ -212,7 +213,7 @@ export type AgentWritingContext = { create?: boolean; houseRules?: boolean; comm
 const HOUSE_RULES = new Set(["dashed-code-name", "plain-valentin-quote", "question-shape", "ticket-parts"])
 
 export function assertAgentWriting(
-  agentId: string | null | undefined,
+  agentId: AgentId | string | null | undefined,
   fields: { title?: unknown; description?: unknown; text?: unknown },
   previous: typeof fields = {},
   context: AgentWritingContext = {},

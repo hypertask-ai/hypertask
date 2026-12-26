@@ -15,6 +15,7 @@ import type { AgentScopes } from "@/lib/mcp/agents/scopes";
 import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { isOwnerOrQaUserId } from "@/lib/flags";
+import { isManagerClassAgentName, MANAGER_NAME_LOCKED_ERROR } from "@/lib/flags/managerLease";
 import {
   ensureDefaultTeamAgent,
   lockTeamAgentSeed,
@@ -30,7 +31,7 @@ const createAgentSchema = z.object({
 
 async function getCurrentUser(request: NextRequest) {
   const session = await getSessionUser(request.headers);
-  return session ? { id: session.userId } : null;
+  return session ? { id: session.userId, agentId: session.agentId } : null;
 }
 
 export async function GET(request: NextRequest) {
@@ -307,6 +308,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       { success: false, error: "displayName is required (max 200 chars)" },
       { status: 400 },
+    );
+  }
+
+  if (user.agentId && isManagerClassAgentName(displayName)) {
+    return NextResponse.json(
+      { success: false, error: MANAGER_NAME_LOCKED_ERROR },
+      { status: 403 },
     );
   }
 

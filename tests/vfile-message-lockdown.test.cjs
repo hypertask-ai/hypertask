@@ -9,7 +9,7 @@ const webpack = require("webpack");
 const { JSDOM } = require("jsdom");
 const nextConfig = require("../next.config.js");
 
-const patchedPath = path.resolve(__dirname, "../src/lib/vendor/vfile-message.mjs");
+const patchedPath = path.resolve(__dirname, "../src/lib/vendor/vfile-message.ts");
 const upstreamPath = path.join(path.dirname(require.resolve("vfile-message")), "lib/index.js");
 const stringifyPosition = require("unist-util-stringify-position");
 
@@ -30,7 +30,7 @@ function loadMessage(filename, mode) {
   vm.runInContext(lockdown[mode], context);
   const { outputText } = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-    fileName: "message.js",
+    fileName: path.basename(filename),
   });
   vm.runInContext(outputText, context, { filename });
   return context;
@@ -75,7 +75,7 @@ for (const mode of Object.keys(lockdown)) {
 test("the vendored constructor stays upstream-identical", () => {
   const constructor = (filename) => ts.transpileModule(fs.readFileSync(filename, "utf8"), {
     compilerOptions: { removeComments: true, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-    fileName: "message.js",
+    fileName: path.basename(filename),
   }).outputText
     .split("export class VFileMessage")[1].split("\n}\n")[0];
   assert.equal(constructor(patchedPath), constructor(upstreamPath));
@@ -110,12 +110,23 @@ test("the real webpack markdown bundle renders under normal and locked Error int
       export { default as Markdown } from ${JSON.stringify(require.resolve("react-markdown"))};
       export { VFileMessage as AliasedMessage } from "vfile-message";
     `);
+    const loaderPath = path.join(dir, "ts-loader.cjs");
+    fs.writeFileSync(loaderPath, `
+      const ts = require(${JSON.stringify(require.resolve("typescript"))});
+      module.exports = function (source) {
+        return ts.transpileModule(source, {
+          compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+          fileName: this.resourcePath,
+        }).outputText;
+      };
+    `);
     const config = nextConfig.webpack({ resolve: { alias: {} } }, { dev: false, isServer: false });
     const compiler = webpack({
       mode: "production",
       target: "web",
       entry: path.join(dir, "entry.mjs"),
       resolve: { ...config.resolve, modules: [path.resolve(__dirname, "../node_modules")] },
+      module: { rules: [{ test: /\.ts$/, use: loaderPath }] },
       output: { path: dir, filename: "bundle.cjs", library: { type: "commonjs2" } },
       optimization: { minimize: false },
     });

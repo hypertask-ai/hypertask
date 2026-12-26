@@ -148,7 +148,9 @@ export function usePagedChatHistory(enabled: boolean, user: IUser, taskId: numbe
           const session = await queryClient.fetchQuery({ ...transcriptOptions(activeSession), staleTime: 0 });
           if (session === null) await evictSession(activeSession);
         }
-      } catch {}
+      } catch (error) {
+        console.warn("[paged-chat-history] Could not refresh the active chat session", error instanceof Error ? error.message : String(error));
+      }
     })();
   }, [ready, activeSession, summaryQuery.dataUpdatedAt]);
 
@@ -179,7 +181,7 @@ export function usePagedChatHistory(enabled: boolean, user: IUser, taskId: numbe
   };
 
   const startNewSession = useCallback(async (shouldCommit: () => boolean = () => true) => {
-    if (!ready) return;
+    if (!ready) return undefined;
     const intent = {};
     const previousSession = activeRef.current;
     newChatRef.current = intent;
@@ -190,10 +192,10 @@ export function usePagedChatHistory(enabled: boolean, user: IUser, taskId: numbe
       const response = await AI_Chat_API.createSessionNext(taskId, nameBoardRef.current);
       const session = response.data?.session;
       if (!response.data?.success || !session?.id) throw new Error("Could not create chat session");
-      if (identityRef.current !== identity || newChatRef.current !== intent) return;
+      if (identityRef.current !== identity || newChatRef.current !== intent) return undefined;
       if (!shouldCommit()) {
         setActiveSession(previousSession);
-        return;
+        return undefined;
       }
       cacheCreatedSession(session);
       setActiveSession(session.id);
@@ -201,6 +203,7 @@ export function usePagedChatHistory(enabled: boolean, user: IUser, taskId: numbe
     } catch (error) {
       if (identityRef.current === identity && newChatRef.current === intent) setInitializationError(true);
       console.error("Error creating chat session:", error);
+      return undefined;
     } finally {
       if (identityRef.current === identity && newChatRef.current === intent) {
         newChatRef.current = null;
@@ -218,7 +221,9 @@ export function usePagedChatHistory(enabled: boolean, user: IUser, taskId: numbe
     try {
       const session = await queryClient.fetchQuery({ ...transcriptOptions(sessionId), staleTime: 0 });
       if (session === null) await evictSession(sessionId);
-    } catch {}
+    } catch (error) {
+      console.warn("[paged-chat-history] Could not load the selected chat session", error instanceof Error ? error.message : String(error));
+    }
   }, [identity, ready, queryClient]);
 
   useEffect(() => {

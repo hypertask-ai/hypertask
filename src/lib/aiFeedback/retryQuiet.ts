@@ -58,7 +58,9 @@ export function deferFailure(key: string, file: () => Promise<unknown>, windowMs
       if (started) return
       started = true
       retire(key, entry)
-      void Promise.resolve().then(file).catch(() => {}).finally(finish)
+      void Promise.resolve().then(file).catch((error: unknown) => {
+        console.warn('[ai-feedback] deferred failure report failed', error instanceof Error ? error.name : 'unknown')
+      }).finally(finish)
     }
     const timer = setTimeout(run, windowMs)
     entry = {

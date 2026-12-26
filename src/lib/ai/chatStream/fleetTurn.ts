@@ -81,7 +81,9 @@ export async function routeAgentMention(state: StreamState, resolvedBody: ChatRe
           await failHeartbeatExecution(
             heartbeatExecutionId,
             "AI reply cancelled",
-          ).catch(() => undefined);
+          ).catch((error: unknown) => {
+            console.warn("[ai/chat/stream] Could not close the cancelled heartbeat execution", error instanceof Error ? error.name : "unknown");
+          });
           state.heartbeatExecutionTerminal = true;
         }
         state.finish("error", { cancelled: true, content: "Stream cancelled." });

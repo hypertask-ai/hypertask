@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import { RefusalError } from '@/lib/api/refusal'
 import type { McpAuthContext } from '@/lib/mcp/auth'
 import type { AgentScopes } from '@/lib/mcp/agents/scopes'
@@ -16,13 +17,13 @@ type ActAsAgentRow = {
   id: string
   runtimeGeneration: number
   permissions: unknown
-  members: Array<{ projectId: number }>
+  members: Array<{ projectId: ProjectId | number }>
 }
 
 export type ActAsAgentDatabase = {
   agent: {
     findFirst(args: {
-      where: { id: string; userId: number; revokedAt: null; archivedAt: null; credentialTeamId: null }
+      where: { id: string; userId: UserId | number; revokedAt: null; archivedAt: null; credentialTeamId: null }
       select: {
         id: true
         runtimeGeneration: true
@@ -34,7 +35,7 @@ export type ActAsAgentDatabase = {
 }
 
 export type ActAsAgentRequest = {
-  agentId: string
+  agentId: AgentId | string
   projectIds: readonly number[]
   write: boolean
   requireBoard: boolean

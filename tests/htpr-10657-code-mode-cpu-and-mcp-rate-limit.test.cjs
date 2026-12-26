@@ -52,7 +52,7 @@ function transport(t, { on = true, redisDown = false } = {}) {
   const incr = async (key) => counts.set(key, (counts.get(key) ?? 0) + 1).get(key)
   const extractBearerToken = (header) => header?.replace(/^Bearer ?/, '') || null
   const shared = {
-    '@/lib/flags': stubFlags({ 'htpr-10657-mcp-abuse-limits': on, 'htpr-10150-relaxed-mcp-rate-limits': false, 'htpr-9816-mcp-code-mode': false }),
+    '@/lib/flags': stubFlags({ 'htpr-10657-mcp-abuse-limits': on, 'htpr-10150-relaxed-mcp-rate-limits': false, 'htpr-10873-rate-limit-headers': false, 'htpr-9816-mcp-code-mode': false }),
     '@/lib/redis': { getRedis: async () => { if (redisDown) throw new Error('redis down'); return { incr, expire: async () => 1 } } },
   }
   const { checkMcpRateLimit } = loadModule('src/lib/mcp/auth/rateLimit.ts', { ...shared, './session': { extractBearerToken } })

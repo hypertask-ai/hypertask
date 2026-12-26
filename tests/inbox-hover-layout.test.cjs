@@ -62,6 +62,7 @@ module.exports = { createFixture, rowPath };
 if (require.main === module) {
   const fixture = createFixture();
   const row = (options) => new JSDOM(fixture.render(options)).window.document.querySelector("#inbox-6883");
+  const timestampSlot = (rendered) => rendered.lastElementChild.previousElementSibling;
   for (const enabled of [true]) {
     test("notification row keeps its inset and filled rounding", () => {
       const rendered = new JSDOM(createFixture(enabled).render()).window.document.querySelector("#inbox-6883");
@@ -71,16 +72,16 @@ if (require.main === module) {
       assert.ok(!rendered.classList.contains(enabled ? "rounded-md" : "rounded-[4px]"));
     });
   }
-  test("hover and keyboard selection keep the same three outer flex children", () => {
+  test("hover and keyboard selection keep the same four outer flex children", () => {
     const resting = row();
     const selected = row({ selected: true });
-    assert.equal(resting.children.length, 3);
-    assert.equal(selected.children.length, 3, "controls must not change the outer space-x sibling margins");
+    assert.equal(resting.children.length, 4);
+    assert.equal(selected.children.length, 4, "controls must not change the outer space-x sibling margins");
     assert.deepEqual([...selected.children].map((el) => el.className), [...resting.children].map((el) => el.className));
   });
   test("desktop timestamp and existing icons share one fixed non-shrinking slot", () => {
     const selected = row({ selected: true });
-    const slot = selected.lastElementChild;
+    const slot = timestampSlot(selected);
     assert.match(slot.className, /md:min-w-\[62px\]/);
     assert.match(slot.className, /md:shrink-0/);
     assert.match(slot.className, /hidden md:block/);
@@ -99,8 +100,9 @@ if (require.main === module) {
   });
   test("disabled actions preserve the timestamp and bulk selection suppresses icons", () => {
     const disabled = row({ selected: true, disableButtons: true });
-    assert.equal(disabled.querySelectorAll("button").length, 0);
-    assert.doesNotMatch([...disabled.querySelectorAll("span")].at(-1).className, /md:invisible/);
+    const slot = timestampSlot(disabled);
+    assert.equal(slot.querySelectorAll("button").length, 0);
+    assert.doesNotMatch([...slot.querySelectorAll("span")].at(-1).className, /md:invisible/);
     const bulk = row({ selected: true, selectedIds: [6883] });
     assert.match(bulk.querySelector("button").parentElement.className, /!invisible/);
   });
