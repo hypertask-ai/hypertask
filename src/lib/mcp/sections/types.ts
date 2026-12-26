@@ -1,3 +1,5 @@
+import type { ProjectId } from "@/lib/ids"
+
 export interface CreateSectionBody {
   project_id: number
   title: string
@@ -7,7 +9,7 @@ export interface CreateSectionBody {
 export interface CreateSectionResponse {
   id: number
   section_title: string
-  projectId: number
+  projectId: ProjectId | number
   visibility: boolean
   deleted: boolean
   ranking: string
