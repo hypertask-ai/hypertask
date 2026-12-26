@@ -204,6 +204,7 @@ The same box has a 1px outline in the editor border colour (`htpr-9025-ai-box-ou
 
 ## Gotchas
 
+- Ticket keyboard shortcuts run through `src/app/detail/[...slug]/taskDetailKeyboard.ts`, which reads `src/app/detail/[...slug]/taskDetailEditingKeymap.ts` then `src/app/detail/[...slug]/taskDetailNavigationKeymap.ts`; Ctrl+K results on a ticket run through `src/app/detail/[...slug]/useTaskDetailCommandActions.tsx`. The due date picker is `src/components/Modals/DueDate/index.tsx`, and a cached or embedded ticket is drawn by `src/components/Modals/SwipeUnread/EmbeddedTaskDetail.tsx`.
 - Open task not refreshing its description when a realtime update drops
   ([HTPR-6281](https://app.hypertask.ai/detail/project-15/6281), fixed then reverted then re-landed as `#746`, the kind of bug
   that needs the reload check below, not just a live-DOM look).

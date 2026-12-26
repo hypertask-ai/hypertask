@@ -121,6 +121,7 @@ const route = taskWriteRoute({
         const reactionsToReturn = await getReactionsByDescriptionId(descriptionId)
         return NextResponse.json(reactionsToReturn, { status: 200 });
     }
+    return undefined;
   },
 });
 
