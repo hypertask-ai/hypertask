@@ -101,7 +101,7 @@ test("mobile secondary header controls wait for usable Board paint", () => {
   assert.match(provider, /showMobileBottomNav && mobileBoardControlsReady && \(/);
   assert.match(
     provider,
-    /const mobileBottomInsetVisible\s*=\s*showMobileBottomInset && mobileBoardControlsReady/,
+    /const mobileBottomInsetVisible\s*=\s*showMobileBottomInset && mobileBottomControlsReady/,
   );
   assert.match(
     provider,

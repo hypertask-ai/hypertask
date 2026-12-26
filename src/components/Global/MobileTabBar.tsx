@@ -100,7 +100,7 @@ const MobileTabBar = ({ currentUserId }: MobileTabBarProps) => {
 
   const tabClassName = (active: boolean) =>
     cn(
-      "flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1 text-micro",
+      "flex h-full w-1/5 shrink-0 flex-col items-center justify-center gap-1 text-micro",
       active ? "text-white-black" : "text-text-light-gray",
     );
 
