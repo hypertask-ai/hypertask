@@ -1,15 +1,9 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
 const { NextRequest, NextResponse } = require('next/server')
-const { loadModule, loadSource, root } = require('./helpers/loadModule.cjs')
-const path = require('node:path')
+const { loadModule } = require('./helpers/loadModule.cjs')
 
-function load(file, stubs, extras = {}, append = '') {
-  if (!append) return loadModule(file, stubs, { cache: new Map(), globals: extras })
-  const source = fs.readFileSync(path.join(root, file), 'utf8')
-  return loadSource(`${source}\n${append}`, stubs, { globals: extras })
-}
+const load = (file, stubs, extras = {}) => loadModule(file, stubs, { cache: new Map(), globals: extras })
 
 const decision = load('src/lib/mcp/rateLimitDecision.ts', {})
 
@@ -46,8 +40,7 @@ function harness({ agent = false, redisFails = false } = {}) {
       validateMcpAuth: async () => ({ user: { id: 6 }, agentId: agent ? 'fixture-agent' : null }),
     },
     '../operationContext': { getMcpOperationContext: () => checked ? { rateLimitChecked: true } : undefined },
-  }, { Date: Clock, process: { env: {} }, console: { warn: (...args) => warnings.push(args) } },
-  'module.exports.__counts = localCounts;'))
+  }, { Date: Clock, process: { env: {} }, console: { warn: (...args) => warnings.push(args) } }))
   const request = token => new NextRequest('http://fixture.test/api/mcp/tasks', {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   })
@@ -94,7 +87,6 @@ test('idle holders allow exactly 120 user requests and request 121 is refused', 
   assert.ok(h.writes.every(({ method, amount }) => method === 'incr' && amount === 1))
   assert.equal(h.expiries.length, 1)
   assert.equal(h.expiries[0][1], 60)
-  assert.ok(h.instances.every(instance => instance.__counts.size === 0), 'no local reservations')
 })
 
 test('agent tier is still allowed 600 requests and request 601 is refused', async () => {

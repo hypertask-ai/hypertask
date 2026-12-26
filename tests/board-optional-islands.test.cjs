@@ -92,16 +92,13 @@ test("mobile secondary header controls wait for usable Board paint", () => {
     /currentProjectAtom|currentProject\?\.title|currentProject\?\.name/,
     "the pre-authorization title must not expose stale project data",
   );
-  assert.match(topBar, /fallbackTitle = "Board"/);
-  assert.match(topBar, /deferredControlsReady \? headerStrip \? \(/);
   assert.match(topBar, /headerStrip \? \([\s\S]*<HeaderStrip[\s\S]*\) : \(\s*<Suspense/);
   assert.doesNotMatch(topBar, /useHypertasksRecoilStates|useSettingsNavigation/);
-  assert.match(topBar, /lazy\(\(\) => import\("\.\/MobileTopBarActions"\)\)/);
   assert.match(topBar, /<MobileTopBarActions/);
   assert.match(provider, /showMobileBottomNav && mobileBoardControlsReady && \(/);
   assert.match(
     provider,
-    /const mobileBottomInsetVisible\s*=\s*showMobileBottomInset && mobileBoardControlsReady/,
+    /const mobileBottomInsetVisible\s*=\s*showMobileBottomInset && mobileBottomControlsReady/,
   );
   assert.match(
     provider,

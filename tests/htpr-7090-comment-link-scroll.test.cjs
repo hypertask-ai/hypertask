@@ -20,7 +20,7 @@ test("the ticket page runs the linked-comment scroll next to the initial scroll"
 
 const config = loadModule("src/lib/configs/taskDetail.config.ts").default;
 
-function createHarness(element = null) {
+function createHarness(element = null, { startedAt, openedDirectly = true } = {}) {
   const refs = [];
   const frames = [];
   let effectCalls = [];
@@ -41,8 +41,8 @@ function createHarness(element = null) {
   const exports = loadModule("src/app/detail/[...slug]/useLinkedCommentScroll.tsx", mocks, { globals: {
     setTimeout: fakeSetTimeout, clearTimeout: fakeClearTimeout,
     requestAnimationFrame: fakeRequestAnimationFrame, cancelAnimationFrame: fakeCancelAnimationFrame,
-    document: { getElementById: (id) => (element && id === element.id ? element : null) },
-    window: { innerHeight: 900 },
+    document: { getElementById: (id) => (element && id === element.id ? element : null), querySelector: () => (openedDirectly ? {} : null) },
+    window: { innerHeight: 900, location: {}, __ticketStart: startedAt && { comment: startedAt } },
   } });
   let lastDeps = null;
   let cleanup = null;
@@ -107,6 +107,21 @@ test("a rendered comment the virtualizer left off screen is centred", () => {
   for (const timer of inView.timers) timer.callback();
   for (const frame of inView.frames) frame.callback();
   assert.equal(scrolled.length, 0, "a comment already in view is left alone");
+});
+
+test("a comment that was in place from the first picture is scrolled to only when its link is opened again", () => {
+  const calls = [];
+  const comments = [{ id: "270430" }, { id: "270431" }];
+  const direct = createHarness(null, { startedAt: "270430" });
+  direct.render(makeContext(comments, calls));
+  assert.equal(direct.timers.length, 0, "the first picture already shows it");
+  direct.render(makeContext(comments, calls, "commentId=comment-270431"));
+  assert.equal(direct.timers.length, 3, "a link to another comment scrolls");
+  direct.render(makeContext(comments, calls));
+  assert.equal(direct.timers.length, 6, "and so does the first link when it is opened again");
+  const reopened = createHarness(null, { startedAt: "270430", openedDirectly: false });
+  reopened.render(makeContext(comments, calls));
+  assert.equal(reopened.timers.length, 3, "opening the ticket again inside the app scrolls");
 });
 
 test("an invalid comment link schedules nothing", () => {

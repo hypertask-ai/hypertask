@@ -48,6 +48,7 @@ const ALWAYS = [
 ];
 
 const EXTENSIONS = ["", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".json"];
+const CANDIDATE_SUFFIXES = new Set(EXTENSIONS.flatMap((ext) => [ext, `/index${ext}`]));
 const LITERAL_RE = /"([^"\\\n]*(?:\\.[^"\\\n]*)*)"|'([^'\\\n]*(?:\\.[^'\\\n]*)*)'|`([^`\\]*(?:\\.[^`\\]*)*)`/g;
 const JOIN_RE = /\b(?:path\.)?(?:join|resolve)\(/g;
 const STATIC_ARGUMENT = String.raw`\s*(?:["'\x60)]|(?:path\.)?(?:join|resolve)\(|process\.env\.FEATURE_FLAG_TYPESCRIPT_PATH\s*\))`;
@@ -66,6 +67,12 @@ const DYNAMIC_G = new RegExp(DYNAMIC_RE.source, "g");
 const KEYWORDS = new Set(["if", "for", "while", "switch", "catch", "function", "return", "with", "else", "do", "try"]);
 const FN_RE =
   /\bfunction\s*([A-Za-z_$][\w$]*)?\s*\(|\(([^()]*)\)\s*=>|(?<![\w$.])([A-Za-z_$][\w$]*)\s*=>|(?<![\w$.])([A-Za-z_$][\w$]*)\s*\(([^()]*)\)\s*\{/g;
+
+const opensCall = (text, index) => {
+  let at = index - 1;
+  while (at >= 0 && /\s/.test(text[at])) at--;
+  return text[at] === "(";
+};
 
 // Index of the closer matching the opener at `open`, or -1.
 function matchClose(text, open) {
@@ -132,7 +139,7 @@ function functionRanges(text) {
     const ids = params
       .split(",")
       .map((p) => /^\s*(?:\.\.\.)?([A-Za-z_$][\w$]*)\s*(?:=|$)/.exec(p)?.[1]);
-    const sandbox = /\bnew\s+Function\s*\([^()]*\)\s*\(\s*$/.test(text.slice(0, m.index));
+    const sandbox = opensCall(text, m.index) && /\bnew\s+Function\s*\([^()]*\)\s*\(\s*$/.test(text.slice(0, m.index));
     fns.push({ name, params: new Set(ids), first: ids[0], start, end, sandbox });
   }
   return fns;
@@ -211,10 +218,24 @@ function classifyDynamic(text, allowLoaders) {
 
 // Same-length copy of `text` with comments and string contents blanked out so
 // identifier scans ignore them. Code inside template `${...}` is kept.
+const maskCache = new Map();
 function maskNonCode(text) {
-  const out = text.split("");
+  if (!maskCache.has(text)) maskCache.set(text, computeMask(text));
+  return maskCache.get(text);
+}
+
+function computeMask(text) {
+  const out = [];
+  let from = 0;
+  let to = 0;
+  const flush = () => out.push(text.slice(from, to).replace(/[^\n]/g, " "));
   const blank = (a, b) => {
-    for (let k = a; k < b && k < text.length; k++) if (text[k] !== "\n") out[k] = " ";
+    if (a !== to) {
+      flush();
+      out.push(text.slice(to, a));
+      from = a;
+    }
+    to = b;
   };
   const stack = [];
   let cur = 0;
@@ -268,6 +289,8 @@ function maskNonCode(text) {
       i++;
     }
   }
+  flush();
+  out.push(text.slice(to));
   return out.join("");
 }
 
@@ -411,16 +434,38 @@ function loaderLiterals(file, text, name, loaders) {
 }
 
 const analysisCache = new Map();
-const existsCache = new Map();
-const isFile = (rel) => {
-  if (!existsCache.has(rel)) {
-    let ok = false;
-    try {
-      ok = fs.statSync(path.join(root, rel)).isFile();
-    } catch {}
-    existsCache.set(rel, ok);
+const listingCache = new Map();
+const listing = (directory) => {
+  if (!listingCache.has(directory)) {
+    const found = { files: new Set(), directories: new Set() };
+    listingCache.set(directory, found);
+    const parent = path.posix.dirname(directory);
+    const known = directory === "." || listing(parent).directories.has(path.posix.basename(directory));
+    const entries = known ? fs.readdirSync(path.join(root, directory), { withFileTypes: true }) : [];
+    for (const entry of entries) {
+      const target = entry.isSymbolicLink()
+        ? fs.statSync(path.join(root, directory, entry.name), { throwIfNoEntry: false })
+        : entry;
+      if (target?.isFile()) found.files.add(entry.name);
+      else if (target?.isDirectory()) found.directories.add(entry.name);
+    }
   }
-  return existsCache.get(rel);
+  return listingCache.get(directory);
+};
+const resolvedCache = new Map();
+const resolveRef = (ref) => {
+  if (!resolvedCache.has(ref)) {
+    const parent = listing(path.posix.dirname(ref));
+    const name = path.posix.basename(ref);
+    const nested = ref === "" || parent.directories.has(name) ? listing(ref || ".").files : new Set();
+    const resolved = [];
+    for (const ext of EXTENSIONS) {
+      if (parent.files.has(name + ext)) resolved.push(ref + ext);
+      if (nested.has(`index${ext}`)) resolved.push(`${ref}/index${ext}`);
+    }
+    resolvedCache.set(ref, resolved);
+  }
+  return resolvedCache.get(ref);
 };
 const clean = (p) => {
   const n = path.posix.normalize(p).replace(/^(\.\.\/)+/, "");
@@ -494,15 +539,8 @@ function analyze(file) {
   const add = (ref, prefix, specifier) => {
     if (!ref) return;
     if (!ref.includes("/") && !walks) return;
-    const resolved = [];
-    if (!prefix) {
-      for (const ext of EXTENSIONS) {
-        for (const cand of [ref + ext, `${ref}/index${ext}`]) {
-          if (isFile(cand)) resolved.push(cand);
-        }
-      }
-      for (const cand of resolved) result.edges.add(cand);
-    }
+    const resolved = prefix ? [] : resolveRef(ref);
+    for (const cand of resolved) result.edges.add(cand);
     if (prefix || resolved.length === 0 || !specifier) result.refs.push({ ref, prefix });
   };
   for (const m of text.matchAll(LITERAL_RE)) {
@@ -512,7 +550,7 @@ function analyze(file) {
     const prefix = cut !== -1;
     const specifier = specifierAt(m.index);
     if (!specifier && !file.startsWith("tests/") &&
-      !/\b(?:readFile(?:Sync)?|readdir(?:Sync)?|opendir(?:Sync)?|createReadStream)\s*\(\s*$/.test(text.slice(0, m.index))) continue;
+      !(opensCall(text, m.index) && /\b(?:readFile(?:Sync)?|readdir(?:Sync)?|opendir(?:Sync)?|createReadStream)\s*\(\s*$/.test(text.slice(0, m.index)))) continue;
     if (!lit.includes("/") && !lit.startsWith(".")) continue;
     if (lit.startsWith("./") || lit.startsWith("../")) {
       add(clean(path.posix.join(dir, lit)), prefix, specifier);
@@ -521,6 +559,7 @@ function analyze(file) {
   }
   if (fixture) return result;
   for (const { ref, prefix } of joinRefs(text, dir)) add(ref, prefix, false);
+  if (!/\b(?:require|createJiti|createRequire)\b|\bimport\s*\(/.test(text)) return result;
   const masked = maskNonCode(text);
   if (DYNAMIC_RE.test(text) || /\b(?:createJiti|createRequire)\s*\(/.test(masked)) {
     const { dynamic, loaders } = classifyDynamic(text, file.startsWith("tests/"));
@@ -533,6 +572,18 @@ function analyze(file) {
 
 const refMatches = ({ ref, prefix }, file) =>
   file === ref || file.startsWith(`${ref}/`) || (prefix && file.startsWith(ref));
+
+const matchCache = new WeakMap();
+function changedMatches(file, refs, changed) {
+  if (!matchCache.has(changed)) matchCache.set(changed, new Map());
+  const cache = matchCache.get(changed);
+  if (!cache.has(file)) {
+    const exact = changed.filter((c) => c === file || refs.some(({ ref }) => ref === c));
+    const loose = changed.filter((c) => refs.some((ref) => ref.ref !== c && refMatches(ref, c)));
+    cache.set(file, { exact, loose, prefixes: refs.filter((ref) => ref.prefix) });
+  }
+  return cache.get(file);
+}
 
 export function reaches(testFile, changed) {
   const hit = new Set();
@@ -547,20 +598,16 @@ export function reaches(testFile, changed) {
     while (queue.length > 0) {
     const file = queue.pop();
     const { edges, refs, dynamic, loaders: found } = analyze(file);
-    prefixes.push(...refs.filter((ref) => ref.prefix));
+    const matches = changedMatches(file, refs, changed);
+    prefixes.push(...matches.prefixes);
     for (const name of found) {
       loaders.add(name);
       if (!loaderDirs.has(name)) loaderDirs.set(name, new Set());
       loaderDirs.get(name).add(path.posix.dirname(file));
     }
     if (dynamic) opaque = true;
-    if (changed.includes(file)) hit.add(file);
-    for (const ref of refs) {
-      for (const c of changed) {
-        if (c === ref.ref) hit.add(c);
-        else if (refMatches(ref, c)) weak.add(c);
-      }
-    }
+    for (const c of matches.exact) hit.add(c);
+    for (const c of matches.loose) weak.add(c);
     for (const next of edges) {
       if (!seen.has(next)) {
         seen.add(next);
@@ -598,22 +645,19 @@ export function reaches(testFile, changed) {
           }
           let found = [...cands].some((ref) => prefixes.some((prefix) => refMatches(prefix, ref)));
           for (const ref of cands) {
-            for (const ext of EXTENSIONS) {
-              for (const cand of [ref + ext, `${ref}/index${ext}`]) {
-                // A candidate the PR deletes or renames no longer exists but is
-                // still an edge.
-                if (changed.includes(cand)) {
-                  hit.add(cand);
-                  found = true;
-                }
-                if (!isFile(cand)) continue;
-                found = true;
-                if (!seen.has(cand)) {
-                  seen.add(cand);
-                  queue.push(cand);
-                  again = true;
-                }
-              }
+            // A candidate the PR deletes or renames no longer exists but is
+            // still an edge.
+            for (const c of changed) {
+              if (!c.startsWith(ref) || !CANDIDATE_SUFFIXES.has(c.slice(ref.length))) continue;
+              hit.add(c);
+              found = true;
+            }
+            for (const cand of resolveRef(ref)) {
+              found = true;
+              if (seen.has(cand)) continue;
+              seen.add(cand);
+              queue.push(cand);
+              again = true;
             }
           }
           if (!found) opaque = true;
@@ -646,7 +690,7 @@ export async function selectTests(changed) {
     fs.readFileSync(path.join(root, file), "utf8"),
   ]);
   const sources = files.filter((f) => !isTest(f));
-  const reachable = new Map(supported.map((t) => [t, reaches(t, sources)]));
+  const reachable = new Map(sources.length === 0 ? [] : supported.map((t) => [t, reaches(t, sources)]));
   const changedTests = new Set(files.filter((f) => isTest(f) && inventory.has(f)));
   const selected = new Set(changedTests);
   // A test that compiles another test's source runs that file's fixtures in its
