@@ -1,3 +1,4 @@
+import type { UserId, AgentId, ProjectId, TaskId } from "@/lib/ids"
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types"
 import { lockTaskTeamScope } from "@/lib/mcp/tasks/agentMutationFence"
 import type { NotificationType, Prisma } from '@prisma/client'
@@ -7,10 +8,10 @@ import { syncMyTasksSnoozeFromReminder } from '@/utils/controllers/tasks/myTasks
 import { withTaskInboxWriteLock } from './writeLocks'
 
 type InboxIdentity = {
-  userId: number
-  agentId?: string | null
-  taskId: number
-  projectId: number
+  userId: UserId | number
+  agentId?: AgentId | string | null
+  taskId: TaskId | number
+  projectId: ProjectId | number
   fromUserId?: number | null
   fromAgentId?: string | null
   teamScope?: AgentTokenTeamScope | null
@@ -30,7 +31,7 @@ async function assertCurrentTaskProject(
   tx: Prisma.TransactionClient,
   input: InboxIdentity,
 ) {
-  const task = await tx.$queryRaw<Array<{ projectId: number }>>`
+  const task = await tx.$queryRaw<Array<{ projectId: ProjectId | number }>>`
     SELECT "projectId"
     FROM "Task"
     WHERE id = ${input.taskId} AND status <> 'Deleted'

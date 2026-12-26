@@ -1,3 +1,4 @@
+import type { UserId, TeamId } from "@/lib/ids";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import type Stripe from "stripe";
@@ -36,10 +37,10 @@ type SeatBillingTeam = {
   activeSubscriptionPlanItemId: string | null;
   stripe_customer_id: string | null;
   compedUntil: Date | null;
-  googleAccount?: { userId: number } | null;
+  googleAccount?: { userId: UserId | number } | null;
   subscriptionPlan: Array<{
     id: string;
-    teamId: string;
+    teamId: TeamId | string;
     subscriptionId: string;
     subscriptionItemId: string;
     subscriptionStatus: string;
@@ -56,8 +57,8 @@ type SeatBillingSubscriptionItem = {
 };
 
 export type SeatBillingAdapter = {
-  findTeam: (teamId: string) => Promise<SeatBillingTeam | null>;
-  resolveQuantity: (teamId: string, totalSeats: number) => Promise<number>;
+  findTeam: (teamId: TeamId | string) => Promise<SeatBillingTeam | null>;
+  resolveQuantity: (teamId: TeamId | string, totalSeats: number) => Promise<number>;
   retrieveSubscriptionItem: (
     itemId: string,
   ) => Promise<SeatBillingSubscriptionItem>;
@@ -69,7 +70,7 @@ export type SeatBillingAdapter = {
     subscriptionId: string,
   ) => Promise<SeatBillingSubscriptionItem[]>;
   repairSubscriptionItemId?: (
-    teamId: string,
+    teamId: TeamId | string,
     subscriptionId: string,
     expectedTeamItemId: string | null,
     expectedPlanItemId: string,
@@ -79,7 +80,7 @@ export type SeatBillingAdapter = {
     plan: SeatBillingTeam["subscriptionPlan"][number],
     assertHeld: () => void,
   ) => Promise<boolean>;
-  refreshSubscriptionSnapshot?: (teamId: string, subscriptionId: string, assertHeld: () => void) => Promise<unknown>;
+  refreshSubscriptionSnapshot?: (teamId: TeamId | string, subscriptionId: string, assertHeld: () => void) => Promise<unknown>;
   updateSubscriptionItem: (
     itemId: string,
     update: {
@@ -88,12 +89,12 @@ export type SeatBillingAdapter = {
     },
     requestOptions: { idempotencyKey: string; timeout: number },
   ) => Promise<unknown>;
-  reportFailure: (error: Error, teamId: string) => Promise<unknown>;
+  reportFailure: (error: Error, teamId: TeamId | string) => Promise<unknown>;
   writes?: SeatBillingWriteLedger;
 };
 
 export type SeatBillingSerializer = <T>(
-  teamId: string,
+  teamId: TeamId | string,
   run: (assertHeld: () => void, ledgerScope?: SeatBillingLedgerScope) => Promise<T>,
 ) => Promise<T>;
 
@@ -262,7 +263,7 @@ export async function isMissingSubscriptionItemForTeam(
 }
 
 async function skipBecauseStripeRevokedAccess(
-  teamId: string,
+  teamId: TeamId | string,
   team: SeatBillingTeam,
   subscriptionId: string,
   adapter: SeatBillingAdapter,
@@ -315,7 +316,7 @@ class OrphanedSubscriptionItemError extends Error {
 }
 
 async function retrieveCurrentSubscriptionItem(
-  teamId: string,
+  teamId: TeamId | string,
   team: SeatBillingTeam,
   activePlan: SeatBillingTeam["subscriptionPlan"][number] | undefined,
   itemId: string,
@@ -397,7 +398,7 @@ function isDefinitiveStripeRejection(error: unknown): boolean {
 }
 
 async function settleSeatBillingWrite(
-  teamId: string,
+  teamId: TeamId | string,
   write: PendingSeatBillingWrite,
   subscriptionId: string,
   activeItemId: string,
@@ -422,7 +423,7 @@ async function settleSeatBillingWrite(
 }
 
 async function syncSeatBilling(
-  teamId: string | undefined | null,
+  teamId: TeamId | string | undefined | null,
   adapter: SeatBillingAdapter,
   exact: boolean,
   assertHeld: () => void = () => {},
@@ -537,7 +538,7 @@ async function syncSeatBilling(
 }
 
 export async function syncSeatBillingOnJoin(
-  teamId: string | undefined | null,
+  teamId: TeamId | string | undefined | null,
   adapter: SeatBillingAdapter = productionAdapter,
   serialize: SeatBillingSerializer = withTeamSeatBillingLock,
 ): Promise<SeatBillingResult> {
@@ -557,7 +558,7 @@ export async function syncSeatBillingOnJoin(
 export const syncSeatBillingOnJoinSerialized = syncSeatBillingOnJoin;
 
 export async function reconcileSeatBillingForTeam(
-  teamId: string,
+  teamId: TeamId | string,
   adapter: SeatBillingAdapter = productionAdapter,
   serialize: SeatBillingSerializer = withTeamSeatBillingLock,
 ): Promise<SeatBillingResult> {
@@ -579,7 +580,7 @@ export type SeatBillingMutation<T> = {
 };
 
 export async function mutateAndSyncSeatBilling<T>(
-  teamId: string,
+  teamId: TeamId | string,
   mutate: (assertHeld: () => void) => Promise<SeatBillingMutation<T>>,
   options: {
     exact?: boolean;
