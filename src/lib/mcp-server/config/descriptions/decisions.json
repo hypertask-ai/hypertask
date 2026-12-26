@@ -1,9 +1,9 @@
 {
   "name": "hypertask_decisions",
   "does": "Create, list, read, answer or cancel structured decision requests attached to tickets.",
-  "use_when": "Use when a ticket needs a recorded question with explicit options and a selected answer.",
-  "do_not_use_when": "Do not use for ordinary discussion; use hypertask_comments instead.",
-  "parameters_and_caveats": "Reads are concise and paginated by default.",
+  "use_when": "A ticket needs a recorded question with explicit options.",
+  "do_not_use_when": "Ordinary discussion; use hypertask_comments.",
+  "parameters_and_caveats": "Reads are paginated.",
   "actions": {
     "create": {
       "tool": "hypertask_decision_request",

@@ -1,9 +1,9 @@
 {
   "name": "hypertask_projects",
-  "does": "List accessible boards, read their column manifests and playbooks, create or rename boards, and manage board settings and members.",
-  "use_when": "Use to discover project_id or section_id before ticket changes, or to build a board from a brief using the create action.",
-  "do_not_use_when": "Do not use to move individual tickets or change a column; use hypertask_tasks or hypertask_sections instead.",
-  "parameters_and_caveats": "A project is a board and a section is a column; manifest returns ordered columns and their semantic roles. Creating a board accepts nested tasks and section names, and archive changes visibility without deleting it.",
+  "does": "List boards, read their column manifests and playbooks, create or rename boards, and manage settings and members.",
+  "use_when": "Finding project_id or section_id, or building a board from a brief.",
+  "do_not_use_when": "Moving tickets or changing a column; use hypertask_tasks or hypertask_sections.",
+  "parameters_and_caveats": "A project is a board and a section is a column. create accepts nested tasks and sections; archive does not delete.",
   "actions": {
     "list": {
       "tool": "hypertask_list_projects",

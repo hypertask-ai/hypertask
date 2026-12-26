@@ -15,6 +15,7 @@ import {
   isKeyboardShortcutTutorialPath,
   removeKeyboardShortcutTutorialQuery,
 } from '@/lib/tutorial/keyboardShortcutTutorial';
+import { findMcpRoute } from '@/lib/mcp/routeTable';
 import parityContract from '../config/parity/contract.json';
 
 const onboarding = "/onboarding"
@@ -24,20 +25,8 @@ const login = "/login"
 
 const CLI_LATEST_VERSION = parityContract.latestCliRelease.version
 
-const MCP_ALLOWED_METHODS: Record<string, readonly string[]> = {
-  '/api/mcp/projects': ['GET'],
-  '/api/mcp/tasks': ['GET'],
-  '/api/mcp/comments': ['GET', 'POST'],
-  '/api/mcp/inbox/list': ['GET'],
-  '/api/mcp/tasks/create': ['POST'],
-  '/api/mcp/tasks/update': ['POST'],
-  '/api/mcp/time/report': ['GET'],
-};
-
 function mcpMethodNotAllowedResponse(request: NextRequest, currentPath: string): NextResponse | null {
-  const normalized = (currentPath.length > 1 && currentPath.endsWith('/') ? currentPath.slice(0, -1) : currentPath)
-    .replace(/^\/api\/v1(?=\/|$)/, '/api/mcp');
-  const implemented = MCP_ALLOWED_METHODS[normalized];
+  const implemented = findMcpRoute(currentPath)?.methods;
   if (!implemented) return null;
   const automatic = implemented.includes('GET') ? ['HEAD', 'OPTIONS'] : ['OPTIONS'];
   const allowed = [...implemented, ...automatic].sort();

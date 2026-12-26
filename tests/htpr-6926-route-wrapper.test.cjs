@@ -17,9 +17,10 @@ const dbTiming = require('./task-route-loader.cjs').load('src/lib/mcp/dbTiming.t
 const refusal = require('./helpers/loadModule.cjs').loadModule('src/lib/api/refusal.ts', { '@/lib/planLimits': { isPlanLimitReachedError: () => false } })
 const problemDetails = require('./helpers/loadModule.cjs').loadModule('src/lib/api/problemDetails.ts')
 const rateLimitHeaders = require('./helpers/loadModule.cjs').loadModule('src/lib/mcp/rateLimitHeaders.ts')
+const routeQuery = require('./helpers/loadModule.cjs').loadModule('src/lib/mcp/routeQuery.ts')
 
 function load(file, stubs, extra = '', env = {}, clock = performance) {
-  stubs = withStubs({ '@/lib/mcp/rateLimitHeaders': rateLimitHeaders, '@/lib/api/problemDetails': problemDetails, '@/lib/api/refusalError': refusal, '@/lib/api/refusal': refusal, '@/lib/auth/agentScope': agentScope, './operationCrashReport': { reportMcpOperationCrash: () => {}, reportUnexplainedMcpServerError: () => {} }, './dbTiming': dbTiming, '@/lib/aiFeedback/automatic': { queueRestFailure: () => {} } }, stubs)
+  stubs = withStubs({ '@/lib/mcp/rateLimitHeaders': rateLimitHeaders, '@/lib/mcp/routeQuery': routeQuery, '@/lib/api/problemDetails': problemDetails, '@/lib/api/refusalError': refusal, '@/lib/api/refusal': refusal, '@/lib/auth/agentScope': agentScope, './operationCrashReport': { reportMcpOperationCrash: () => {}, reportUnexplainedMcpServerError: () => {} }, './dbTiming': dbTiming, '@/lib/aiFeedback/automatic': { queueRestFailure: () => {} } }, stubs)
   const source = fs.readFileSync(path.join(root, file), 'utf8')
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText
   const mod = { exports: {} }
