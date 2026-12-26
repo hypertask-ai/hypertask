@@ -80,6 +80,7 @@ const TaskTitleModal = ({ mobileCompact = false, mobileTitleVisible = true }: { 
             setCurrentFocusedElement("Description")
             document.getElementById("create-task-modal" + "-" + "audio-button")?.click();
         }
+        return undefined;
     },[editMode, setCurrentFocusedElement, setEditMode])
     useEffect(() => {
         

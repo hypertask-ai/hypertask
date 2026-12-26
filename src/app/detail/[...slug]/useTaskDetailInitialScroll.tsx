@@ -155,6 +155,7 @@ export function useTaskDetailInitialScroll(context: TaskDetailKeyboardContext) {
         return () => clearTimeout(timeout);
       }
     }
+    return undefined;
   }, [_parsedTask.id, cachedLayout]);
 
   useEffect(false ? () => {} : () => {
