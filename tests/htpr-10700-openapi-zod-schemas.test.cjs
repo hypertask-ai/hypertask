@@ -34,6 +34,14 @@ test("HTPR-10700: bodies carry the real task, comment and route validator fields
   assert.equal(bodyOf("patch", "/api/mcp/comments/{comment_id}").properties.comment_id, undefined);
 
   assert.deepEqual(bodyOf("post", "/api/mcp/skills/import").required, ["url", "scope"]);
+  const skillFields = ["argument_hint", "body", "description", "enabled", "markdown", "name", "raw_markdown", "slug"];
+  const createSkill = bodyOf("post", "/api/mcp/skills");
+  assert.deepEqual(Object.keys(createSkill.properties).sort(), [...skillFields, "project_id", "scope"].sort());
+  assert.deepEqual(createSkill.properties.scope.enum, ["user", "project"]);
+  const updateSkill = bodyOf("patch", "/api/mcp/skills/{skill_id}");
+  assert.deepEqual(Object.keys(updateSkill.properties).sort(), skillFields);
+  assert.equal(updateSkill.properties.enabled.type, "boolean");
+
   assert.deepEqual(bodyOf("post", "/api/mcp/cli-error").properties.os.enum, ["linux", "macos", "windows", "other"]);
 });
 
@@ -45,6 +53,9 @@ test("HTPR-10700: query parameters use the names handlers read and the validator
   assert.deepEqual(queryOf("/api/mcp/comments").get("sort_order").schema.enum, ["asc", "desc"]);
   assert.ok(queryOf("/api/mcp/projects").has("search"));
   assert.ok(queryOf("/api/mcp/pages/get").has("page_id"));
+  assert.ok(queryOf("/api/mcp/pages/get").has("format"));
+  assert.ok(queryOf("/api/mcp/pages/search").has("q"));
+  assert.ok(queryOf("/api/mcp/webhooks").has("project_id"));
   assert.equal(spec.paths["/api/mcp/ai/sessions"].post.parameters, undefined);
 });
 

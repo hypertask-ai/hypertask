@@ -11,7 +11,8 @@ const DECLARED_NAME = /^(?:export\s+)?(?:async\s+)?(?:const|let|function\*?|clas
 const NAMED_LINK = /^(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s+from\s+["']([^"']+)["'];?/gm;
 const QUERY_READ = /\b(?:searchParams|params|sp|source)\s*\.(?:get|getAll|has)\(\s*["']([\w.]+)["']/g;
 const QUERY_HELPER_READ = /\w\(\s*searchParams,\s*["'](\w+)["'](?:,\s*\d+)?(?:,\s*\[([^\]]*)\])?/g;
-const ROUTE_BODY_PARSE = /\b(\w+)\.(?:safeParse|parse)\(\s*await\s+\w+\.json\(\)/;
+const QUERY_SCHEMA_READ = /\breadQueryParams\(\s*([\w$]+(?:\.[\w$]+)*),/g;
+const ROUTE_BODY_PARSE = /([\w$]+(?:\.[\w$]+)*)\.(?:safeParse|parse)\(\s*await\s+\w+\.json\(\)/;
 const VALIDATORS = "src/lib/mcp-server/validations";
 const TASK_ID = ["common/task-identification", "createTaskIdentificationBaseSchema"];
 const LIST_QUERY = ["common/listQuery", "listQueryToolSchema"];
@@ -133,22 +134,31 @@ export function createSchemaReader(root) {
     return found;
   }
 
-  function routeSchema(file, name) {
+  function routeSchema(file, expression) {
+    const [name, ...props] = expression.split(".");
     const { declarations, links } = readModule(file);
     if (!declarations.has(name)) {
-      const { specifier, imported } = links.get(name);
-      return routeSchema(resolveModule(file, specifier), imported);
+      const link = links.get(name);
+      if (!link) throw new Error(`${file} neither declares nor imports ${name}, used by ${expression}`);
+      const target = resolveModule(file, link.specifier);
+      if (!target) throw new Error(`${file} imports ${name} from ${link.specifier}, which does not resolve to a repo module`);
+      return routeSchema(target, [link.imported, ...props].join("."));
     }
-    const parts = [...closure(file, name, false).values()];
-    const imports = new Set(parts.flatMap(({ link }) => link ?? []));
-    const contents = [...imports, ...parts.flatMap(({ text }) => text?.replace(/^export\s+/, "") ?? []).reverse(), `export { ${name} as schema }`];
-    return toJsonSchema(evaluate(contents.join("\n"), path.dirname(file)).schema);
+    const found = closure(file, name, false);
+    const imports = new Set([...found.values()].flatMap(({ link }) => link ?? []));
+    const locals = [...declarations].filter(([local]) => found.has(`${file}#${local}`)).map(([, text]) => text.replace(/^export\s+/, ""));
+    let schema = evaluate([...imports, ...locals, `export { ${name} as schema }`].join("\n"), path.dirname(file)).schema;
+    for (const prop of props) {
+      schema = schema?.[prop];
+      if (schema === undefined) throw new Error(`${file} has no ${prop} on ${expression}`);
+    }
+    return toJsonSchema(schema);
   }
 
   function requestSchema(entry, parts) {
     for (const { file, text } of parts) {
-      const name = ROUTE_BODY_PARSE.exec(text)?.[1];
-      if (name) return routeSchema(file, name);
+      const expression = ROUTE_BODY_PARSE.exec(text)?.[1];
+      if (expression) return routeSchema(file, expression);
     }
     const binding = BODY_VALIDATORS[entry];
     if (!binding) return undefined;
@@ -164,16 +174,28 @@ export function createSchemaReader(root) {
     return { ...schema, properties: typed, required: required.length > 0 ? required : undefined };
   }
 
+  function querySchema(file, text, expression) {
+    const { declarations, links } = readModule(file);
+    const [name] = expression.split(".");
+    if (declarations.has(name) || links.has(name)) return routeSchema(file, expression);
+    const owner = new RegExp(`\\bconst\\s*\\{[^}]*\\b${name}\\b[^}]*\\}\\s*=\\s*([\\w$.]+)`).exec(text)?.[1];
+    if (!owner) throw new Error(`${file} reads query parameters from ${expression}, which has no known declaration`);
+    return routeSchema(file, `${owner}.${expression}`);
+  }
+
   function queryParameters(entry, parts) {
     const names = new Set();
-    for (const { text } of parts) {
+    const read = {};
+    for (const { file, text } of parts) {
+      for (const [, expression] of text.matchAll(QUERY_SCHEMA_READ)) Object.assign(read, querySchema(file, text, expression).properties);
       for (const [, name] of text.matchAll(QUERY_READ)) names.add(name);
-      for (const [, name, aliases = ""] of text.matchAll(QUERY_HELPER_READ)) [name, ...(aliases.match(/\w+/g) ?? [])].forEach((read) => names.add(read));
+      for (const [, name, aliases = ""] of text.matchAll(QUERY_HELPER_READ)) [name, ...(aliases.match(/\w+/g) ?? [])].forEach((alias) => names.add(alias));
     }
+    Object.keys(read).forEach((name) => names.add(name));
     if (names.size === 0) return [];
     const { id: _alias, ...taskId } = validatorSchema(TASK_ID).properties;
     const own = QUERY_VALIDATORS[entry] ? validatorSchema(QUERY_VALIDATORS[entry]).properties : {};
-    const sources = [own, validatorSchema(LIST_QUERY).properties, taskId, PAGE_NUMBERS];
+    const sources = [own, validatorSchema(LIST_QUERY).properties, taskId, PAGE_NUMBERS, read];
     return [...names].sort().map((name) => {
       const { default: _default, description, ...schema } = sources.find((properties) => properties[name])?.[name] ?? { type: "string" };
       const shape = schema.type === "object" ? { content: { "application/json": { schema } } } : { schema };

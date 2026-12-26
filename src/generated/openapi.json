@@ -1608,7 +1608,15 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "type": {},
+                  "text": {},
+                  "link": {},
+                  "options": {},
+                  "replyToMessageId": {}
+                },
+                "additionalProperties": {}
               }
             }
           }
@@ -1672,11 +1680,20 @@
           "agents.chat"
         ],
         "requestBody": {
-          "required": false,
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value"
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -3468,6 +3485,31 @@
                       ]
                     }
                   },
+                  "kind": {
+                    "description": "An agent comment with no kind is saved to the agent log, not the ticket thread, and people do not see it. Add kind question, qa or done to post for people. Attachments require an explicit kind. People comments use short plain sentences, without technical details or status lines. To post for people, pass kind: question for a decision by a person, qa for a QA verdict, or done for the closing summary.",
+                    "type": "string",
+                    "enum": [
+                      "question",
+                      "qa",
+                      "done"
+                    ]
+                  },
+                  "has_attachments": {
+                    "description": "Set true when files will be attached after creation. Agents must also choose kind: question, qa or done.",
+                    "type": "boolean"
+                  },
+                  "reply_to_comment_id": {
+                    "description": "For agent replies, the comment ID that invoked the agent. This routes the answer to the requester's Important inbox.",
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "reply_to_invocation_id": {
+                    "description": "For agent replies, the agent Mentioned notification ID that invoked the agent. Use this when the mention was in the task description, which has no comment ID. Routes the answer to the requester's Important inbox.",
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
                   "attachments": {
                     "description": "Files to attach after the operation succeeds. Each file needs filename, content_type, and exactly one of data (base64 bytes; 3145728 decoded bytes total) or url (HTTP(S), for files up to 15 MB).",
                     "minItems": 1,
@@ -3505,31 +3547,6 @@
                       ],
                       "additionalProperties": false
                     }
-                  },
-                  "kind": {
-                    "description": "An agent comment with no kind is saved to the agent log, not the ticket thread, and people do not see it. Add kind question, qa or done to post for people. Attachments require an explicit kind. People comments use short plain sentences, without technical details or status lines. To post for people, pass kind: question for a decision by a person, qa for a QA verdict, or done for the closing summary.",
-                    "type": "string",
-                    "enum": [
-                      "question",
-                      "qa",
-                      "done"
-                    ]
-                  },
-                  "has_attachments": {
-                    "description": "Set true when files will be attached after creation. Agents must also choose kind: question, qa or done.",
-                    "type": "boolean"
-                  },
-                  "reply_to_comment_id": {
-                    "description": "For agent replies, the comment ID that invoked the agent. This routes the answer to the requester's Important inbox.",
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
-                  },
-                  "reply_to_invocation_id": {
-                    "description": "For agent replies, the agent Mentioned notification ID that invoked the agent. Use this when the mention was in the task description, which has no comment ID. Routes the answer to the requester's Important inbox.",
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
                   }
                 },
                 "required": [
@@ -5779,7 +5796,9 @@
             "name": "q",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
             }
           }
         ],
@@ -6120,6 +6139,15 @@
               "type": "integer",
               "exclusiveMinimum": 0,
               "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
             }
           },
           {
@@ -7829,6 +7857,7 @@
                 "properties": {
                   "scope": {
                     "default": "user",
+                    "description": "Skill scope: 'user' for a personal skill or 'project' for a project skill",
                     "type": "string",
                     "enum": [
                       "user",
@@ -7869,6 +7898,7 @@
                   },
                   "enabled": {
                     "default": true,
+                    "description": "Whether the skill is enabled",
                     "type": "boolean"
                   }
                 }
@@ -7941,6 +7971,7 @@
                   },
                   "dry_run": {
                     "default": false,
+                    "description": "Preview imports without saving them",
                     "type": "boolean"
                   },
                   "slugs": {
@@ -8081,6 +8112,7 @@
                     "type": "string"
                   },
                   "enabled": {
+                    "description": "Whether the skill is enabled",
                     "type": "boolean"
                   }
                 }
@@ -8211,12 +8243,48 @@
             }
           },
           {
+            "name": "created_by",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "created_since",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "description": "Opaque cursor from the previous page. Prefer this over offset.",
             "schema": {
               "type": "string",
               "minLength": 1
+            }
+          },
+          {
+            "name": "due_date_after",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            }
+          },
+          {
+            "name": "due_date_before",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
             }
           },
           {
@@ -8325,6 +8393,27 @@
                   "additionalProperties": false
                 }
               }
+            }
+          },
+          {
+            "name": "has_attachments",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "has_comments",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "has_due_date",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -8438,6 +8527,14 @@
             }
           },
           {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
             "name": "section",
             "in": "query",
             "schema": {
@@ -8461,6 +8558,21 @@
             "schema": {
               "type": "string",
               "minLength": 1
+            }
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "createdAt",
+                "updatedAt",
+                "dueDate",
+                "priority",
+                "title",
+                "lastUsedAt"
+              ]
             }
           },
           {
@@ -8512,6 +8624,15 @@
               "type": "integer",
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "updated_since",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
             }
           }
         ],
@@ -9394,7 +9515,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "task_id": {},
+                  "ticket_number": {},
+                  "unique_index": {},
+                  "project_id": {},
+                  "type": {},
+                  "title": {},
+                  "url": {},
+                  "summary": {}
+                },
+                "additionalProperties": {}
               }
             }
           }
@@ -10590,7 +10722,16 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "task_id": {},
+                  "ticket_number": {},
+                  "project_id": {},
+                  "session_id": {},
+                  "status": {},
+                  "resume_command": {}
+                },
+                "additionalProperties": {}
               }
             }
           }
@@ -12793,7 +12934,8 @@
             "name": "id",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           }
         ],
