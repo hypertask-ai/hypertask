@@ -46,12 +46,12 @@
   },
   "src/components/Modals/Settings/GitHubSection.tsx:aea21b21a5fc71a8aec8029bd4b0da5f2c32aaf3f9e3ba497671ca232d1bca00": {
     "maxUsdPerDay": 0,
-    "reason": "Saves board repository settings through Hypertask\u2019s own same-origin API. GitHub App repository metadata requests do not call a paid API or change spending limits.",
+    "reason": "Saves board repository settings through Hypertask’s own same-origin API. GitHub App repository metadata requests do not call a paid API or change spending limits.",
     "source": "https://docs.github.com/en/rest/apps/installations#list-repositories-accessible-to-the-app-installation"
   },
   "src/components/Modals/Settings/GitHubSection.tsx:c401886c70ab215a16bc73fde68f0d908d363e08777c43b6fabb1536f8c51f12": {
     "maxUsdPerDay": 0,
-    "reason": "Reads board repository settings through Hypertask\u2019s own same-origin API. GitHub App repository metadata requests do not call a paid API or change spending limits.",
+    "reason": "Reads board repository settings through Hypertask’s own same-origin API. GitHub App repository metadata requests do not call a paid API or change spending limits.",
     "source": "https://docs.github.com/en/rest/apps/installations#list-repositories-accessible-to-the-app-installation"
   },
   "src/hooks/General/useFollowerKanban.ts:1f078df2800a6871f1d34ba832e8cce99475af075913f2e9ba33e1fd9491d003": {
@@ -338,5 +338,10 @@
     "maxUsdPerDay": 0,
     "reason": "HTPR-10417 posts to Hypertask's own same-origin /api/users/ai-connection-status?mode=overlay route when a user dismisses or finishes the sidebar onboarding guide. No paid provider, model, or external API is called.",
     "source": "https://app.hypertask.ai/detail/project-15/10417"
+  },
+  "src/lib/media/savePictureSizes.server.ts:870ed1f5d460ac3ecb236ad5b2185866bad6820a3d1855d5a0dc2d06ed069493": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-10878 reads the first 128 KB of a picture from Hypertask's own public file storage when an agent saves text that shows it, to store its size. At most twenty pictures per save. No paid provider, model or third-party API is called.",
+    "source": "https://app.hypertask.ai/detail/project-15/10878"
   }
 }

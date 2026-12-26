@@ -31,7 +31,8 @@ function jpeg(width, height, orientation) {
 
 function saver(files) {
   const asked = [];
-  const module = loadModule("src/lib/media/savePictureSizes.server.ts", {
+  const module = loadModule("src/lib/media/inlineAgentImages.server.ts", {
+    "./hostInlineScreenshots.server": {},
     "@/lib/storage/hypertasksS3": {
       parseHypertasksStorageKeyFromUrl: (url) => (url.startsWith(STORAGE) ? url.slice(STORAGE.length) : null),
       getHypertasksStoragePublicUrl: (key) => STORAGE + key,
@@ -46,17 +47,20 @@ function saver(files) {
       },
     },
   });
-  return { asked, save: module.savePictureSizes };
+  return { asked, save: (html) => module.inlineAgentImagesForUser(html, 985) };
 }
 
-test("a picture's shown size comes from its first bytes", () => {
-  const { shownPictureSize } = loadModule("src/lib/media/pictureSizeFromBytes.ts", {});
-  assert.deepEqual(shownPictureSize(png(1600, 900)), { width: 569, height: 320 });
-  assert.deepEqual(shownPictureSize(png(120, 40)), { width: 120, height: 40 });
-  assert.deepEqual(shownPictureSize(jpeg(1600, 900, 1)), { width: 569, height: 320 });
-  assert.deepEqual(shownPictureSize(jpeg(1600, 900, 6)), { width: 180, height: 320 }, "a phone photo stored sideways is shown upright");
-  assert.equal(shownPictureSize(png(1600, 900).subarray(0, 18)), null);
-  assert.equal(shownPictureSize(Buffer.from("<svg/>")), null);
+test("a picture is saved at the size it is shown", async () => {
+  const pictures = {
+    "wide.png": [png(1600, 900), 569, 320],
+    "small.png": [png(120, 40), 120, 40],
+    "upright.jpg": [jpeg(1600, 900, 1), 569, 320],
+    "sideways.jpg": [jpeg(1600, 900, 6), 180, 320],
+  };
+  const { save } = saver(Object.fromEntries(Object.entries(pictures).map(([name, [bytes]]) => [name, bytes])));
+  for (const [name, [, width, height]] of Object.entries(pictures)) {
+    assert.equal(await save(`<p><img src="${STORAGE}${name}"></p>`), `<p><img width="${width}" height="${height}" src="${STORAGE}${name}"></p>`);
+  }
 });
 
 test("saving text writes the size into pictures from our own storage only", async () => {
@@ -71,8 +75,8 @@ test("saving text writes the size into pictures from our own storage only", asyn
 });
 
 test("text is saved unchanged when a picture cannot be read", async () => {
-  const { save } = saver({ "slow.png": new Error("timeout"), "text.png": Buffer.from("no picture") });
-  for (const name of ["slow.png", "text.png", "missing.png"]) {
+  const { save } = saver({ "slow.png": new Error("timeout"), "text.png": Buffer.from("no picture"), "cut.png": png(1600, 900).subarray(0, 18) });
+  for (const name of ["slow.png", "text.png", "cut.png", "missing.png"]) {
     const html = `<p><img src="${STORAGE}${name}"></p>`;
     assert.equal(await save(html), html);
   }
