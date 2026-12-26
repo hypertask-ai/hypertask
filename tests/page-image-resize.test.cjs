@@ -188,14 +188,25 @@ const { toEditorHtml } = jiti(path.join(root, "src/components/PageComponents/Tas
 const picture = (name, attributes = "") => `<img src="https://files.hypertask.app/${name}.png"${attributes}>`;
 
 function livePicture(html) {
-  const editor = new Editor({ element: null, extensions: [StarterKit, ResizableMedia], content: html });
-  let node;
-  editor.state.doc.descendants((child) => { if (child.type.name === "resizableMedia") node ??= child; });
-  const markup = renderToStaticMarkup(React.createElement(ResizableMediaNodeView, {
-    node, editor: { isEditable: false }, deleteNode: () => {}, updateAttributes: () => {},
-  }));
-  editor.destroy();
-  return new JSDOM(markup).window.document.querySelector("img");
+  const dom = new JSDOM("");
+  const names = ["window", "document", "navigator", "HTMLElement", "Element", "Node"];
+  const previous = names.map((name) => [name, Object.getOwnPropertyDescriptor(global, name)]);
+  for (const name of names) Object.defineProperty(global, name, { configurable: true, writable: true, value: dom.window[name] });
+  try {
+    const editor = new Editor({ element: null, extensions: [StarterKit, ResizableMedia], content: html });
+    let node;
+    editor.state.doc.descendants((child) => { if (child.type.name === "resizableMedia") node ??= child; });
+    dom.window.document.body.innerHTML = renderToStaticMarkup(React.createElement(ResizableMediaNodeView, {
+      node, editor: { isEditable: false }, deleteNode: () => {}, updateAttributes: () => {},
+    }));
+    editor.destroy();
+    return dom.window.document.querySelector("img");
+  } finally {
+    for (const [name, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(global, name, descriptor);
+      else delete global[name];
+    }
+  }
 }
 
 const staticDocument = (html) => new JSDOM(toEditorHtml(html)).window.document;
@@ -215,6 +226,7 @@ for (const [name, attributes, width, height] of [
     const html = `<p>${picture("a", attributes)}</p>`;
     const first = staticDocument(html).querySelector('img[src$="a.png"]');
     const live = livePicture(html);
+    assert.ok(live, "the first editor frame must already hold the picture");
     assert.equal(first.style.cssText, live.style.cssText);
     assert.equal(first.getAttribute("width"), live.getAttribute("width"));
     assert.equal(first.style.width, width);
