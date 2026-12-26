@@ -1,9 +1,9 @@
 {
   "name": "hypertask_pages",
-  "does": "Create, read, update, list or search ticket pages, and inspect, restore or archive their versions.",
-  "use_when": "Use for longer documents attached to tickets; get with format retrieves the current page content.",
-  "do_not_use_when": "Do not use for conversation replies or ticket descriptions; use hypertask_comments or hypertask_tasks instead.",
-  "parameters_and_caveats": "page_id or id identifies a page; update supports if_version for optimistic concurrency. Concise reads summarize pages; request detailed for full content.",
+  "does": "Create, read, update, list or search ticket pages, and inspect, restore or archive versions.",
+  "use_when": "Longer documents attached to tickets.",
+  "do_not_use_when": "Replies or ticket descriptions; use hypertask_comments or hypertask_tasks.",
+  "parameters_and_caveats": "Concise reads summarize; request detailed for full content.",
   "actions": {
     "create": {
       "tool": "hypertask_create_page",
