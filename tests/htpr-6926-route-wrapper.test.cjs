@@ -79,7 +79,8 @@ function harness({ legacy = false, count = 1, revoked = false, agent = false, us
     '@/lib/mcp/rateLimitDecision': decision, './session': { ...session, validateMcpAuth: async request => { authCalls++; return session.validateMcpAuth(request) } },
     '../operationContext': context,
   })
-  const fieldError = load('src/lib/mcp/fieldError.ts', {})
+  const problemDetails = load('src/lib/api/problemDetails.ts', { 'node:crypto': crypto, 'node:http': require('node:http'), 'next/server': { NextResponse } })
+  const fieldError = load('src/lib/mcp/fieldError.ts', { '../api/problemDetails': problemDetails })
   const json = load('src/lib/mcp/readJsonBody.ts', { 'next/server': { NextResponse }, '@/lib/mcp/fieldError': fieldError })
   const lease = load('src/lib/mcp/tasks/agentMutationLeaseAdoption.ts', {
     'node:async_hooks': require('node:async_hooks'), './lease': { MIN_LEASE_TTL_SECONDS: 30, clampLeaseTtlSeconds: n => n },
