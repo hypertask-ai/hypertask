@@ -47,7 +47,10 @@ const fieldIdResponse = () =>
   NextResponse.json({ error: "fieldId required" }, { status: 400 });
 
 async function resolveRouteUser(request: NextRequest) {
-  const currentUser = await loadCurrentUser(request.headers, true).catch(() => null);
+  const currentUser = await loadCurrentUser(request.headers, true).catch((error: unknown) => {
+    console.warn("[customFields] Could not load current user", error instanceof Error ? error.name : "unknown");
+    return null;
+  });
   if (currentUser) return { isValid: true, user: currentUser.user };
   const cookieStore = await cookies();
   return isValidUser(cookieStore.get("nookies_user")?.value);

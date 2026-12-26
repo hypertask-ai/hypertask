@@ -25,7 +25,10 @@ const requiredFieldsResponse = () =>
 
 export async function POST(request: NextRequest) {
   try {
-    const currentUser = await loadCurrentUser(request.headers, true).catch(() => null);
+    const currentUser = await loadCurrentUser(request.headers, true).catch((error: unknown) => {
+      console.warn("[customFields/reorder] Could not load current user", error instanceof Error ? error.name : "unknown");
+      return null;
+    });
     const { isValid, user } = currentUser
       ? { isValid: true, user: currentUser.user }
       : isValidUser((await cookies()).get("nookies_user")?.value);

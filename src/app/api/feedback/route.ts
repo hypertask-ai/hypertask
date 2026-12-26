@@ -141,7 +141,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const body = await request.json().catch(() => null);
+  const body = await request.json().catch((error: unknown) => {
+    console.warn("[feedback] Could not parse request body", error instanceof Error ? error.name : "unknown");
+    return null;
+  });
   const notify = body?.notify === undefined ? true : body.notify;
   if (typeof notify !== "boolean") {
     return NextResponse.json(
