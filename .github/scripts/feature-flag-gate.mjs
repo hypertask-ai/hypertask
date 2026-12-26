@@ -2830,16 +2830,94 @@ function singleFlagRemoval({ diffBase, headSha, keys }) {
     : `This pull request only removes feature flag ${keys.join(", ")}, already on for everyone.`;
 }
 
+const PRAGMA_COMMENT = /(?:(?:webpack|turbopack)[A-Z]|@jsx|@vite-|[@#]__[A-Z])[^\n]*/g;
+
+function directivePrologues(file) {
+  const found = [];
+  const visit = (node) => {
+    for (const statement of node.statements ?? []) {
+      if (!typescript.isExpressionStatement(statement) || !typescript.isStringLiteral(statement.expression)) break;
+      found.push(statement.expression.text);
+    }
+    typescript.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
+}
+
+function isRedundantParenthesis(node, parent) {
+  if (!typescript.isParenthesizedExpression(node)) return false;
+  const inner = node.expression;
+  if (typescript.isOptionalChain(inner)) return false;
+  if (parent && typescript.isBinaryExpression(parent) && parent.left === node &&
+      parent.operatorToken.kind >= typescript.SyntaxKind.FirstAssignment && parent.operatorToken.kind <= typescript.SyntaxKind.LastAssignment) return false;
+  if (parent && typescript.isExpressionStatement(parent)) return false;
+  return typescript.isIdentifier(inner) || typescript.isPropertyAccessExpression(inner) ||
+    typescript.isElementAccessExpression(inner) || typescript.isCallExpression(inner) ||
+    typescript.isNumericLiteral(inner) || typescript.isStringLiteral(inner) || [
+    typescript.SyntaxKind.ThisKeyword, typescript.SyntaxKind.TrueKeyword,
+    typescript.SyntaxKind.FalseKeyword, typescript.SyntaxKind.NullKeyword,
+  ].includes(inner.kind);
+}
+
+function runtimeShape(node, file, parent) {
+  if (isRedundantParenthesis(node, parent)) return runtimeShape(node.expression, file, parent);
+  const children = node.getChildren(file);
+  if (children.length > 0) return [node.kind, ...children.map((child) => runtimeShape(child, file, node))];
+  const start = node.kind === typescript.SyntaxKind.JsxText ? node.pos : node.getStart(file);
+  return [node.kind, file.text.slice(start, node.end)];
+}
+
+function emittedRuntimeShape(path, source) {
+  const isTsx = /\.tsx$/i.test(path);
+  const { outputText, diagnostics } = typescript.transpileModule(source, {
+    fileName: path,
+    reportDiagnostics: true,
+    compilerOptions: {
+      target: typescript.ScriptTarget.ESNext,
+      module: typescript.ModuleKind.ESNext,
+      jsx: typescript.JsxEmit.Preserve,
+      removeComments: true,
+      verbatimModuleSyntax: false,
+    },
+  });
+  if (diagnostics.some((diagnostic) => diagnostic.category === typescript.DiagnosticCategory.Error)) throw new Error(`${path} does not transpile`);
+  const parse = (name, text, kind) => typescript.createSourceFile(name, text, typescript.ScriptTarget.ESNext, false, kind);
+  const emitted = parse(isTsx ? "emitted.jsx" : "emitted.js", outputText, isTsx ? typescript.ScriptKind.JSX : typescript.ScriptKind.JS);
+  if (emitted.parseDiagnostics.length > 0) throw new Error(`${path} emits unparsable JavaScript`);
+  const original = parse(path, source, scriptKindFor(path));
+  return JSON.stringify([runtimeShape(emitted, emitted), directivePrologues(original), source.match(PRAGMA_COMMENT)]);
+}
+
+export function isZeroEmittedJsTypeOnly(path, baseSource, headSource) {
+  if (!/\.tsx?$/i.test(path) || /\.d\.ts$/i.test(path)) return false;
+  if (typeof baseSource !== "string" || typeof headSource !== "string") return false;
+  if (touchesFlagDefinitions([path]) || path === FLAG_CEILING_PATH) return false;
+  try {
+    return emittedRuntimeShape(path, baseSource) === emittedRuntimeShape(path, headSource);
+  } catch {
+    return false;
+  }
+}
+
+function typeOnlyFilesFrom(diffBase, headSha, changedFiles) {
+  return new Set(changedFiles.filter((path) => /\.tsx?$/i.test(path) &&
+    isZeroEmittedJsTypeOnly(path, showAt(diffBase, path), showAt(headSha, path))));
+}
+
 export function evaluate({ title, baseSha, headSha, labels = [] }) {
   const diffBase = diffBaseSha(baseSha, headSha);
   const changedFiles = git(["diff", "--name-only", `${diffBase}...${headSha}`])
     .split("\n").filter(Boolean);
-  const uiFiles = changedFiles.filter(isUiFile);
-  const layoutHydrationFiles = changedFiles.filter(isLayoutHydrationFile);
+  const typeOnlyFiles = typeOnlyFilesFrom(diffBase, headSha, changedFiles);
+  const emitsChangedJs = (path) => !typeOnlyFiles.has(path);
+  const allUiFiles = changedFiles.filter(isUiFile);
+  const uiFiles = allUiFiles.filter(emitsChangedJs);
+  const layoutHydrationFiles = changedFiles.filter(isLayoutHydrationFile).filter(emitsChangedJs);
   const runtimeFiles = runtimeFilesFrom(changedFiles);
   const renameSources = renameSourcesFrom(diffBase, headSha);
-  const highRiskFiles = runtimeFiles.filter((path) => isHighRiskPath(path) || changesMatchingContent(diffBase, headSha, path, renameSources, HIGH_RISK_CONTENT));
-  const ownerAndQaRiskFiles = runtimeFiles.filter((path) => isOwnerAndQaRiskPath(path) || changesMatchingContent(diffBase, headSha, path, renameSources, OWNER_AND_QA_RISK_CONTENT));
+  const highRiskFiles = runtimeFiles.filter(emitsChangedJs).filter((path) => isHighRiskPath(path) || changesMatchingContent(diffBase, headSha, path, renameSources, HIGH_RISK_CONTENT));
+  const ownerAndQaRiskFiles = runtimeFiles.filter(emitsChangedJs).filter((path) => isOwnerAndQaRiskPath(path) || changesMatchingContent(diffBase, headSha, path, renameSources, OWNER_AND_QA_RISK_CONTENT));
   if (touchesFlagDefinitions(changedFiles) || changedFiles.includes(FLAG_CEILING_PATH)) {
     try {
       validateFlagCeiling({ baseSha, headSha, changedFiles });
@@ -2849,14 +2927,17 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
   }
   if (touchesFlagDefinitions(changedFiles)) {
     try {
-      validateFlagDefinitionChanges({ baseSha, headSha, diffBase, changedFiles, uiFiles, runtimeFiles });
+      validateFlagDefinitionChanges({ baseSha, headSha, diffBase, changedFiles, uiFiles: allUiFiles, runtimeFiles });
     } catch (error) {
       return failure(`Feature flag files or imports could not be parsed safely, or new flags need release-risk entries: ${error.message}`);
     }
   }
-  const serverFiles = changedFiles.filter(isServerFile).filter((path) =>
+  const serverFiles = changedFiles.filter(isServerFile).filter(emitsChangedJs).filter((path) =>
     git(["ls-tree", "--name-only", headSha, "--", path]).trim());
-  if (uiFiles.length === 0 && serverFiles.length === 0 && highRiskFiles.length === 0) {
+  if (uiFiles.length === 0 && serverFiles.length === 0 && highRiskFiles.length === 0 && layoutHydrationFiles.length === 0) {
+    if (typeOnlyFiles.size > 0) {
+      return { pass: true, ownerReview: "exempt-ui", reason: "Verified type-only TypeScript diff emits identical runtime JavaScript (no flag required)." };
+    }
     return { pass: true, ownerReview: null, reason: "No changed file matches the UI/server-change path filter." };
   }
 
@@ -2998,7 +3079,7 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
         gatedFiles.add(path);
         gatedKeys.add(key);
         if (isServerFile(path)) hasServerGate = true;
-        const covered = runtimeGateCoveredUiFiles(headSha, path, uiFiles);
+        const covered = runtimeGateCoveredUiFiles(headSha, path, allUiFiles);
         if (layoutHydrationFiles.some((hydrationPath) => covered.has(hydrationPath))) layoutGatedKeys.add(key);
         if (ownerAndQaRiskFiles.includes(path) || ownerAndQaRiskFiles.some((hr) => covered.has(hr))) highRiskGatedKeys.add(key);
         for (const uiPath of covered) { coveredUiFiles.add(uiPath); gatedFiles.add(uiPath); }
