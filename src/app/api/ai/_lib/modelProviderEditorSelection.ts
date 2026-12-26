@@ -24,7 +24,10 @@ export async function nativeSearchForSelection(provider: string, apiKey: unknown
   try { if (team) { const { remainingSpendPathEnabled } = await import("@/app/api/ai/_lib/planAllowancePolicy"); on = typeof remainingSpendPathEnabled === "function" && await remainingSpendPathEnabled(team); } } catch { on = false; }
   let ours = typeof isOurGatewayKey === "function" && isOurGatewayKey(key);
   if (on && !ours && key && team && typeof getTeamGatewayFunding === "function") {
-    const funding = await getTeamGatewayFunding({ trustedTeamId: team }).catch(() => undefined);
+    const funding = await getTeamGatewayFunding({ trustedTeamId: team }).catch((error: unknown) => {
+      console.warn("[modelProviderEditorSelection] team gateway funding lookup failed", error instanceof Error ? error.message : String(error));
+      return undefined;
+    });
     ours = Boolean(funding && funding.apiKey === key && funding.source !== "customer");
   }
   return (provider === "claude" || provider === "openai") && !(on && !(Boolean(key) && !ours));

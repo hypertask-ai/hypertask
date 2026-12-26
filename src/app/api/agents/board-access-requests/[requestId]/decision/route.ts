@@ -25,7 +25,10 @@ export async function POST(request: NextRequest, context: { params: Promise<{ re
     await recordBoardAccessDenial(actor, "decision", "human_owner_required", id.success ? id.data.request_id : undefined);
     return NextResponse.json({ error: "Human owner required" }, { status: 403 });
   }
-  const input = decideBoardAccessRequestSchema.safeParse(await request.json().catch(() => null));
+  const input = decideBoardAccessRequestSchema.safeParse(await request.json().catch((error: unknown) => {
+    console.warn("[agents/board-access-decision] unreadable request body", error instanceof Error ? error.message : String(error));
+    return null;
+  }));
   if (!id.success || !input.success) {
     await recordBoardAccessDenial(actor, "decision", "invalid_input", id.success ? id.data.request_id : undefined);
     return NextResponse.json({ error: "Invalid decision" }, { status: 400 });

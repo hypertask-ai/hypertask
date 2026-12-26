@@ -206,7 +206,8 @@ export async function retrieveCustomInstructionFileContext(args: {
     boardMemoryEnabled = configRows.some(
       (row) => row.source === BOARD_MEMORY_CONFIG_SOURCE
     );
-  } catch {
+  } catch (error) {
+    console.warn("[customInstructions] board memory setting lookup failed, treating as disabled", error instanceof Error ? error.message : String(error));
   }
   const rows = await searchCustomInstructionFiles({
     projectId: args.projectId,

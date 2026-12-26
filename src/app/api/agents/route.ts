@@ -280,7 +280,10 @@ export async function POST(request: NextRequest) {
   }
   const currentUserId = user.id;
 
-  const body: unknown = await request.json().catch(() => null);
+  const body: unknown = await request.json().catch((error: unknown) => {
+    console.warn("[agents] unreadable request body", error instanceof Error ? error.message : String(error));
+    return null;
+  });
   if (body === null) {
     return NextResponse.json(
       { success: false, error: "Invalid JSON" },

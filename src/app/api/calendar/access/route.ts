@@ -12,7 +12,10 @@ const noStoreHeaders = { "Cache-Control": "private, no-store" };
 
 export async function GET(request: Request) {
   const cookieStore = await cookies();
-  const currentUser = await loadCurrentUser(request.headers, true).catch(() => null);
+  const currentUser = await loadCurrentUser(request.headers, true).catch((error: unknown) => {
+    console.warn("[calendar/access] current user lookup failed, falling back to cookie", error instanceof Error ? error.message : String(error));
+    return null;
+  });
   const { isValid, user } = currentUser
     ? { isValid: true, user: currentUser.user }
     : isValidUser(

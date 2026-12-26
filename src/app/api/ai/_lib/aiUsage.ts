@@ -53,6 +53,9 @@ export async function logAiUsage(row: AiUsageRecord): Promise<void> {
       source: "server",
       fingerprintKey: "ai-usage-persistence",
       extra: { route: "modelProvider", stage: "usage-persistence", ...describeUsagePersistenceError(error) },
-    }).catch(() => undefined);
+    }).catch((error: unknown) => {
+      console.warn("[aiUsage] usage persistence error report failed", error instanceof Error ? error.message : String(error));
+      return undefined;
+    });
   }
 }
