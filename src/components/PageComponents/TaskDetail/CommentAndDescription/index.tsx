@@ -159,7 +159,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
         {virtualItems.map((vItem: { index: any; key: React.Key | null | undefined; start: any; }) => {
           let contentToRender = null;
           const currentItemIndex = vItem.index;
-          const rowItem = visibleFeedItems[currentItemIndex - commentsStartVirtualIndex];
+          let rowCommentId: string | undefined;
 
           if (currentItemIndex === taskInfoVirtualIndex && _mbl) {
             contentToRender = (
@@ -220,6 +220,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
               const commentIndex = feedItem.commentIndex;
               const comment = comments[commentIndex];
               if (comment) {
+                rowCommentId = comment.id;
                 contentToRender = (
                   <CommentsProvider
                     comment={comment}
@@ -262,7 +263,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
               key={vItem.key}
               data-index={vItem.index}
               data-ticket-first-unread={vItem.key === firstUnreadRowId || undefined}
-              data-ticket-comment={rowItem?.kind === "comment" ? comments[rowItem.commentIndex]?.id : undefined}
+              data-ticket-comment={rowCommentId}
               ref={virtualizer.measureElement}
               style={{
                 ...rowPlacement(currentItemIndex, vItem.start),
