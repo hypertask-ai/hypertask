@@ -1,3 +1,5 @@
+import type { User } from "@prisma/client";
+import type { UserId } from "@/lib/ids";
 import type { NextRequest } from "next/server";
 import jwt from "jsonwebtoken";
 
@@ -59,7 +61,7 @@ function logCliBearerDecision(
   endpoint: CliBearerChatEndpoint,
   decision: "allow" | "refuse",
   reason: string,
-  userId?: number,
+  userId?: UserId | User["id"],
 ) {
   console.info("[ai/cli-bearer]", { endpoint, decision, reason, ...(userId ? { userId } : {}) });
 }

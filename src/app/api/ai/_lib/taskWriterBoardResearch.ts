@@ -1,3 +1,5 @@
+import type { Project } from "@prisma/client";
+import type { ProjectId } from "@/lib/ids";
 import type { TaskWriterCustomFieldDefinition } from "@/lib/ai/taskWriterCustomFields";
 import { renderPrompt } from "@/lib/ai/prompts/registry";
 
@@ -62,7 +64,7 @@ export function mergeTaskWriterContextBudget(args: {
 }
 
 export function taskWriterCandidateUrl(args: {
-  projectId: number;
+  projectId: ProjectId | Project["id"];
   uniqueIndex: number;
 }) {
   return buildTaskLink(args.projectId, args.uniqueIndex);
@@ -70,7 +72,7 @@ export function taskWriterCandidateUrl(args: {
 
 export function formatRelatedTicketCandidates(
   rows: Array<{
-    projectId: number;
+    projectId: ProjectId | Project["id"];
     uniqueIndex: number;
     ticketNumber?: string | null;
     title?: string | null;
@@ -100,7 +102,7 @@ export function formatRelatedTicketCandidates(
 
 export function formatStyleExamples(
   rows: Array<{
-    projectId: number;
+    projectId: ProjectId | Project["id"];
     uniqueIndex: number;
     ticketNumber?: string | null;
     title?: string | null;
