@@ -14,13 +14,15 @@ import { HTPR_10695_STOP_ACCOUNT_BOOMERANG_FLAG } from "@/lib/flags/keys";
 const SHARED_ACCOUNT_PATH =
   /^\/(?:(?:inbox|my-tasks|all-tasks|scheduled|calendar|chat|reminders|archived|agents|settings(?:\/[^/]+)?)\/?)?$/;
 
-function leaveAccountPagesOnSwitch(userId: number) {
+function leaveAccountPagesOnSwitch(loadedAccountId: number) {
   consumeAccountSwitchNotice();
   try {
-    window.localStorage.setItem(ACTIVE_ACCOUNT_TAB, String(userId));
-  } catch {}
+    window.localStorage.setItem(ACTIVE_ACCOUNT_TAB, String(loadedAccountId));
+  } catch (error) {
+    console.debug("[account-switch] storage unavailable", error);
+  }
   const onStorage = (event: StorageEvent) => {
-    if (event.key !== ACTIVE_ACCOUNT_TAB || !accountTabShouldReload(userId, event.newValue)) return;
+    if (event.key !== ACTIVE_ACCOUNT_TAB || !accountTabShouldReload(loadedAccountId, event.newValue)) return;
     if (SHARED_ACCOUNT_PATH.test(window.location.pathname)) window.location.reload();
     else window.location.assign("/inbox");
   };
