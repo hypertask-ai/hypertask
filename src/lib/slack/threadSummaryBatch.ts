@@ -45,7 +45,10 @@ export async function prepareSlackSummaryForBatch(
   if (!inputs) return { type: "empty" };
   const { systemModel, gatewayApiKey, haikuByok } = inputs;
   const model = gatewayCatalogModelSlug(systemModel.model);
-  const holdsOn = typeof remainingSpendPathEnabled === "function" && await remainingSpendPathEnabled(context.teamId).catch(() => false);
+  const holdsOn = typeof remainingSpendPathEnabled === "function" && await remainingSpendPathEnabled(context.teamId).catch((error: unknown) => {
+    console.warn("[slack-summary-batch] Remaining spend check failed", error instanceof Error ? error.name : "unknown");
+    return false;
+  });
   if (haikuByok || !gatewayApiKey || !batchEligibleModel(model)) {
     return { type: "instant", source };
   }
