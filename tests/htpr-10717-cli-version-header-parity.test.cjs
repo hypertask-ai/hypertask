@@ -28,18 +28,21 @@ async function servedVersion(proxy, route) {
   return (await proxy(request)).headers.get("x-cli-latest-version");
 }
 
-test("agent API responses serve the parity contract CLI version", async () => {
+test("agent API responses serve the native CLI release, never the npm wrapper version", async () => {
   const proxy = loadProxy();
   for (const route of ["/api/mcp/projects", "/api/v1", "/api/v1/tasks"]) {
     const version = await servedVersion(proxy, route);
-    assert.equal(version, cliPackage.version, route);
-    assert.notEqual(version, "1.10.2", route);
+    assert.equal(version, "0.2.76", route);
+    assert.notEqual(version, cliPackage.version, route);
+    assert.doesNotMatch(version, /^[12]\./, route);
   }
 });
 
-test("the served version follows the parity contract when the pin moves", async () => {
+test("the served version follows the native release when it moves, not the npm wrapper", async () => {
   const proxy = loadProxy({
-    "../config/parity/contract.json": { default: { cliPackage: { version: "9.8.7" } } },
+    "../config/parity/contract.json": {
+      default: { cliPackage: { version: "2.0.10" }, latestCliRelease: { version: "9.8.7" } },
+    },
   });
   assert.equal(await servedVersion(proxy, "/api/mcp/projects"), "9.8.7");
 });
