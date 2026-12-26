@@ -19,7 +19,7 @@ function memoryCache(entries) {
   };
 }
 
-function firstPicture({ task, onPhone, loadedComments, loadedTicket, viewerId = 7, viewerName, scrollSetting = "Bottom" }, stubs = {}) {
+function firstPicture({ task, onPhone, loadedComments, loadedTicket, viewerId = 7, viewerName, scrollSetting = "Bottom", thumbButtons = false }, stubs = {}) {
   const cache = memoryCache([[[commentsKey, task.id], loadedComments], [taskDetailReadKey(viewerId, task.id), loadedTicket]]);
   const recall = { appShellRailAtom: true, currentUserAtom: { id: viewerId, displayName: viewerName }, showTaskHistoryAtom: false };
   const FirstPicture = loadModule("src/components/PageComponents/TaskDetail/InstantTicketShell.tsx", {
@@ -27,6 +27,7 @@ function firstPicture({ task, onPhone, loadedComments, loadedTicket, viewerId = 
     "@/lib/contexts/mobileContext": { MobileViewContext: phone },
     "@/lib/state": { useRecoilValue: (name) => recall[name] },
     "@/store": { appShellRailAtom: "appShellRailAtom", currentUserAtom: "currentUserAtom", showTaskHistoryAtom: "showTaskHistoryAtom" },
+    "@/hooks/useFlag": { useFlag: (flag) => flag === "htpr-10923-thumb-buttons" && thumbButtons },
     "@/hooks/General/useGetUserPreferences": { useGetUserPreferences: () => ({ data: { scrollSetting, commentsStacked: true } }) },
     "@/styles/tiptap.module.scss": classNames,
     "@/styles/FileDragAndDrop.module.scss": classNames,

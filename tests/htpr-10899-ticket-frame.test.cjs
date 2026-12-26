@@ -58,6 +58,11 @@ test("the phone's first picture keeps room for the inbox buttons only when it wa
   assert.deepEqual([room("inboxFlow=true"), room("")], [1, 0]);
 });
 
+test("the phone's first picture keeps the same room for Ask AI and New task however it was opened", () => {
+  const room = (query) => drawFirstPicture({ task, onPhone: true, query, thumbButtons: true }).querySelectorAll('[class~="h-[126px]"]').length;
+  assert.deepEqual([room("inboxFlow=true"), room("")], [1, 1]);
+});
+
 test("a divider in a ticket is as high in the editor as in the first picture", () => {
   const { css } = sass.compile("src/styles/tiptap.module.scss", { logger: sass.Logger.silent });
   const { window } = new JSDOM(`<style>${css}</style><div class="hellow"><div contenteditable="true" id="editor"><hr contenteditable="false"></div></div>`);
