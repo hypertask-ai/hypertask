@@ -24,7 +24,7 @@ const BLOCK_TAG = /<(?=\/?(?:p|div|li|ul|ol|h[1-6]|br|hr|blockquote|pre|t[rdh])\
 
 const separateBlocks = (html: string) => html.replace(BLOCK_TAG, " <");
 
-const stripHtmlFallback = (html: string) => html.replace(/<[^>]*>/g, "");
+const stripHtmlFallback = (html: string) => html.split(/<[^>]*>?/).join("");
 
 const getCollapsedCommentPreview = (
   commentText: string,

@@ -26,3 +26,7 @@ for (const [html, words] of [
     assert.equal(preview(html, true), words);
   });
 }
+
+test("a short comment preview leaves out a tag that was cut off", () => {
+  assert.equal(preview("<p>Safe</p><script", false), "Safe");
+});
