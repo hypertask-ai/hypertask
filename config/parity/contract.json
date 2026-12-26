@@ -6,7 +6,7 @@
     "version": "2.0.10"
   },
   "latestCliRelease": {
-    "version": "0.2.76"
+    "version": "0.2.77"
   },
   "jobs": [
     {
@@ -510,11 +510,18 @@
       "matches": {
         "api": ["^POST /api/mcp/feedback$"],
         "mcp": ["^hypertask_report_feedback$"],
+        "cli": ["^feedback$"],
         "hyperai": ["^hypertask_report_feedback$"]
       },
       "exclusions": {
-        "cli": "The hypertask feedback command ships in hypertask-ai/cli and calls the REST endpoint; the pinned CLI inventory predates it.",
         "ai_chat": "Native AI Chat keeps the existing in-app feedback surface rather than exposing the MCP feedback tool."
+      },
+      "planned": {
+        "cli": {
+          "issue": "https://app.hypertask.ai/detail/project-15/10856",
+          "expires": "2027-01-04",
+          "entries": ["feedback"]
+        }
       }
     },
     {
