@@ -655,7 +655,7 @@ export function getMoveTaskBetweenBoardsBaseSchema() {
         .coerce.number()
         .int()
         .positive()
-        .describe('The destination board/project ID. The task will be moved to this board.'),
+        .describe('The destination board/project ID. Pass the task\'s current board, with target_section_id, to move it to another column on the same board.'),
       target_section_id: z
         .coerce.number()
         .int()

@@ -23,10 +23,15 @@ export function agentChatInstructions(tools: readonly PortableTool[]): string | 
   return 'Agent Chat: use your own agent token. Call hypertask_chat_inbox at startup and on your next run to read unanswered sidebar chats. Reply with hypertask_chat_reply using sessionId as session_id and the message id as reply_to_message_id. No separate chat registration is needed. POST /api/mcp/chat/heartbeat with {} while you are listening so the sidebar says Online. The same listen and reply commands are hypertask chat listen and hypertask chat reply.'
 }
 
+export function mcpServerVersion(env: Record<string, string | undefined> = process.env): string {
+  const build = env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7)
+  return build ? `1.0.0+${build}` : '1.0.0'
+}
+
 export const MCP_SERVER_INFO = {
   name: 'hyperTask',
-  version: '1.0.0',
-} as const
+  version: mcpServerVersion(),
+}
 
 const STATELESS_PROTOCOL_VERSIONS = [
   '2025-11-25',

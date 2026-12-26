@@ -11,7 +11,7 @@ const dir = path.resolve(__dirname, "../.claude/skills/verify-mcp-api");
 const bin = path.join(dir, "bin/ht-verify-api");
 const read = (file) => readFileSync(path.join(dir, file), "utf8");
 const AREAS = ["rest-tasks-boards", "mcp-tools", "auth-oauth", "code-mode", "rate-limit-headers"];
-const { groups } = require(path.join(dir, "data/search-battery.json"));
+const { phrases } = require(path.join(dir, "data/search-battery.json"));
 const TOKEN = "sentinel-agent-token-10581";
 const H2S = ["## Sub-features", "## How to get to it (user POV)", "## Driving it with ht-verify-api", "## Gotchas"];
 
@@ -26,10 +26,9 @@ test("skill, feature map and helper keep the verification skill shape", () => {
   assert.ok(statSync(bin).mode & 0o100);
 });
 
-test("the search battery holds 30 distinct phrases with expected tools", () => {
-  assert.equal(new Set(groups.flatMap(({ queries }) => queries)).size, 30);
-  assert.equal(groups.flatMap(({ queries }) => queries).length, 30);
-  assert.ok(groups.every(({ expect }) => expect.length > 0));
+test("the search battery holds 30 distinct phrases with expected tools and actions", () => {
+  assert.equal(Object.keys(phrases).length, 30);
+  assert.ok(Object.values(phrases).every((expect) => expect.length > 0 && expect.every((entry) => /^hypertask_\w+\.\w+$/.test(entry))));
 });
 
 const LEAN = ["hypertask_code_search", "hypertask_code_execute"];
@@ -44,8 +43,8 @@ function taskPage(cursor, repeatPage) {
 function runTool({ name, arguments: { query, code } }, search) {
   if (name === "hypertask_code_search") {
     if (search === "empty") return { tools: [] };
-    const expected = groups.find(({ queries }) => queries.includes(query))?.expect[0] ?? "hypertask_tasks";
-    return { tools: [{ name: expected, description: search === "oversized" ? "x".repeat(9000) : "" }] };
+    const [name, action] = (phrases[query]?.[0] ?? "hypertask_tasks.list").split(".");
+    return { tools: [{ name, matchedActions: [search === "wrong-action" ? "other" : action], description: search === "oversized" ? "x".repeat(9000) : "" }] };
   }
   if (code.includes("1 + 1")) return { result: 2 };
   if (code.includes("steps")) return { result: { steps: 2, tasks: 1 } };
@@ -109,6 +108,7 @@ test("ht-verify-api proves every area against a loopback fixture without leaking
 for (const [area, overrides, expected] of [
   ["mcp-tools", { discover: false }, "protocol 2026-07-28 discovery"],
   ["code-mode", { search: "empty" }, "code search top-3 hit rate"],
+  ["code-mode", { search: "wrong-action" }, "code search top-3 hit rate"],
   ["code-mode", { search: "oversized" }, "code search responses under byte cap"],
   ["code-mode", { codeMode: false }, "code mode exposed for caller"],
   ["rest-tasks-boards", { repeatPage: true }, "cursor pagination"],
