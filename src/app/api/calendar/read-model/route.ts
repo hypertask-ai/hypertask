@@ -15,7 +15,10 @@ export const dynamic = "force-dynamic";
 const noStoreHeaders = { "Cache-Control": "private, no-store" };
 
 export async function GET(request: NextRequest) {
-  const currentUser = await loadCurrentUser(request.headers, true).catch(() => null);
+  const currentUser = await loadCurrentUser(request.headers, true).catch((error: unknown) => {
+    console.warn("[calendar/read-model] current user lookup failed", error instanceof Error ? error.name : "unknown");
+    return null;
+  });
   const { isValid, user } = currentUser
     ? { isValid: true, user: currentUser.user }
     : isValidUser((await cookies()).get("nookies_user")?.value);

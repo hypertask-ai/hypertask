@@ -67,7 +67,10 @@ async function transcribeAudio(
     ? await prisma.userSetting.findUnique({
         where: { userId: context.userId },
         select: { dictationLanguage: true },
-      }).catch(() => null)
+      }).catch((error: unknown) => {
+        console.warn("[ai/audio-transcript] dictation language lookup failed", error instanceof Error ? error.name : "unknown");
+        return null;
+      })
     : null;
   const language = resolveDictationLanguage(prefs?.dictationLanguage);
 
@@ -116,7 +119,8 @@ export async function POST(request: NextRequest) {
   let json: unknown;
   try {
     json = await request.json();
-  } catch {
+  } catch (error) {
+    console.warn("[ai/audio-transcript] request body is not valid JSON", error instanceof Error ? error.name : "unknown");
     json = null;
   }
 

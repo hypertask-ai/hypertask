@@ -152,7 +152,10 @@ async function hyperMention(request: NextRequest) {
 
   try {
     const parsedBody = hyperMentionRequestSchema.safeParse(
-      await request.json().catch(() => null),
+      await request.json().catch((error: unknown) => {
+        console.warn("[ai/hyper-mentioned] request body is not valid JSON", error instanceof Error ? error.name : "unknown");
+        return null;
+      }),
     );
     if (!parsedBody.success) {
       return NextResponse.json(
