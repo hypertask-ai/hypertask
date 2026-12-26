@@ -6,6 +6,7 @@
 - `scheduled-tasks` `/scheduled` is Tasks with Due Dates. Rows group as Overdue, Today, Tomorrow, This Week and Later. Tabs start with All Due Dates, then My Due Dates when you have any, then one tab per board.
 - `my-tasks-priority-filter` My Tasks does not show the old priority filter button, and the list is not narrowed by priority.
 - `drop-board-tabs` My Tasks keeps its saved view tabs and has no board tab row (`htpr-6940-drop-board-tabs` retired, always on). Scope chooses All boards or one board. Group: Board shows a section per board.
+- `my-tasks-no-sideways-slide` Opening My Tasks selects the first row and leaves the table's left margin in place, also on phone. Moving down a table that is scrolled right keeps that sideways position. Check: `document.querySelector(".table-hscroll").scrollLeft` is 0 two seconds after a phone load. Lives in `src/components/PageComponents/Kanban/TableView/useTableRows.ts`.
 
 ## How to get to it (user POV)
 
