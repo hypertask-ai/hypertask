@@ -3,6 +3,7 @@ import { enforceAgentWriting } from '@/lib/agents/writingEnforcement'
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard"
 import { lockTaskTeamScope, TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence"
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes"
+import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import type { DecisionRequest } from '@prisma/client'
@@ -129,6 +130,9 @@ export async function POST(request: NextRequest) {
     const commentText = decisionCommentHtml(question, options)
     await enforceAgentWriting(ctx.user.id, ctx.agentId, { text: commentText })
 
+    return await withIdempotentResponse(
+      { request, operation: 'create_decision', ctx, projectId: task.projectId, requestBody: body },
+      async (keepClaim) => {
     const decisionRequestWrite = (tx: import('@prisma/client').Prisma.TransactionClient) => tx.decisionRequest.create({
       data: {
         taskId: task.id,
@@ -143,6 +147,7 @@ export async function POST(request: NextRequest) {
       await lockTaskTeamScope(tx, task.id, ctx.user.id, ctx.agentId, ctx.teamScope)
       return decisionRequestWrite(tx)
     }) : await decisionRequestWrite(prisma)
+    keepClaim()
 
     const comment = await createCommentService({
       text: commentText,
@@ -171,6 +176,8 @@ export async function POST(request: NextRequest) {
         comment_id: comment.id,
       },
       { status: 201 }
+    )
+      },
     )
   } catch (error) {
     if (error instanceof AgentWritingError) return NextResponse.json({ success: false, error: error.message, code: error.code, field: error.field, details: agentWritingDetails(error) }, { status: 400 })

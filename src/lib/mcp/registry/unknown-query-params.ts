@@ -30,7 +30,8 @@ export function rejectUnknownQueryParams(
   const unknownKey = [...searchParams.keys()].find((key) => !allowedKeys.includes(key));
   if (unknownKey === undefined) return null;
   const suggestion = new Map(Object.entries(aliases)).get(unknownKey) ?? nearestKey(unknownKey, allowedKeys);
-  const hint = suggestion ? `Did you mean "${suggestion}"?` : `Use one of: ${allowedKeys.join(', ')}.`;
+  const choices = allowedKeys.length > 0 ? `Use one of: ${allowedKeys.join(', ')}.` : 'This route takes no query parameters.';
+  const hint = suggestion ? `Did you mean "${suggestion}"?` : choices;
   const detail = `Unknown query parameter "${unknownKey}". ${hint}`;
   return NextResponse.json(
     {

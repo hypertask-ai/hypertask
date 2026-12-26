@@ -33,11 +33,13 @@
 - `right-column` The ticket side panel keeps Status and Project, shows the other fields only when they have a value, and adds Add field. Add field opens the command list of the empty fields. The ticket ID sits in that panel under ID and copies on click (flag retired; always on).
 - `sticky-title` The ticket title bar stays put and, once the page is scrolled, draws a 1px line under it. On a phone that line uses the border token that stays visible in dark themes. The bar is `src/components/PageComponents/TaskDetail/TopRow/BaseTitleContainer.tsx` and `src/components/PageComponents/TaskDetail/TopRow/CreateSummaryButton.tsx`.
 - `ai-box-outline` Always on (`htpr-9025-ai-box-outline` retired ON): the Write with AI box in the description and comment editors gets a 1px outline in the editor border colour. Size and corners stay the same.
-- `jump-to-top` A long ticket shows a minimalist Jump to top button in `src/components/PageComponents/TaskDetail/JumpToTopButton.tsx` once scrolled past 320px. Clicking it or pressing G twice scrolls back to the top, and hovering shows the GG tooltip. It mounts from `src/app/detail/[...slug]/TaskDetailPanels.tsx`.
+- `jump-to-top` A long ticket shows a minimalist Jump to top button in `src/components/PageComponents/TaskDetail/JumpToTopButton.tsx` once scrolled past 320px. Clicking it or pressing G twice scrolls back to the top, and hovering shows the GG tooltip. On phones it sits 12px left of Create task, level with it, and rises with the comment box, so no button covers another. It mounts from `src/app/detail/[...slug]/TaskDetailPanels.tsx`.
 - `editor-media-view` An image or video in the description or comment editor renders at its saved width and height. In an editable editor, dragging the handle on its side resizes it and saves the new size. An image the browser cannot show becomes a download link marked preview unavailable. The view is `src/components/RTE/Extensions/resizableMedia/ResizableMediaNodeView.tsx`. The first drawing gives a picture the same size and the same empty lines, so nothing below it moves when the editor takes over.
 - `picture-keeps-its-margins` A picture, YouTube or Loom frame has its margins on the element itself (`src/components/RTE/Extensions/resizableMedia/ResizableMediaNodeView.tsx`), not only in the editor's late styles, and nothing on it is animated. Text under a picture stays in place while the editor takes over. Check: reload a ticket with a picture and record the height of its paragraph in every frame.
 - `open-from-card` A click on a board card first draws the page from what the board already knows: `src/components/PageComponents/TaskDetail/InstantTicketShell.tsx`, loaded once the board is idle and swapped for the real page in `src/components/PageComponents/TaskDetail/CachedTaskDetailNavigation.tsx`. If it has not loaded yet, the board stays on screen. The real title bar in `src/components/PageComponents/TaskDetail/TopRow/TaskDetailTitleContainer.tsx` holds the summary line's space until the full ticket arrives. Proof: open a ticket from a card on phone and desktop; the rows below the title do not move down when the summary appears.
 - `editor-block-view` Not reachable today: `src/components/RTE/Extensions/dBlock/dBlockNodeView.tsx` draws a block with add and drag buttons and indents tables, but no editor registers the `DBlock` extension.
+- `editor-slash-commands` Typing `/` in the description or comment editor lists the commands in `src/components/RTE/Extensions/SlashCommands/items.ts`, including the AI writing commands. The older improve button `src/components/RTE/Components/ImproveButton.tsx` is not mounted on any screen today.
+- `editor-focus-and-link-paste` Editor focus and key handling live in `src/components/RTE/useTaskDetailEditorKeyboard.tsx`. Pasting a Hypertask ticket or share link turns it into a titled link through `src/components/RTE/Extensions/Hypertask-Links/index.ts`; when the title cannot be read, the link shows its URL.
 
 ## How to get to it (user POV)
 
@@ -50,6 +52,10 @@ The page title is Time. Back returns to the previous screen.
 The description, comments, title, side panel, sub-task modal, and Write with
 AI box are on that ticket. The new-task window uses the same empty Due date and
 Task size labels.
+
+The task options menu is `src/components/Modals/TaskOptions/TaskOptionsModal.tsx`,
+description history is `src/components/Modals/TaskDescriptionHistory/TaskDescriptionHistoryModal.tsx`,
+and the related-task search is `src/components/Modals/commands/searchTasks.tsx`.
 
 ## Driving it with agent-browser
 

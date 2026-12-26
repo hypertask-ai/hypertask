@@ -21,7 +21,6 @@ const mocks = {
   "./GuestBoardSpotlight": { GuestBoardSpotlight: () => null },
   "@/utils/generateTime": { __esModule: true, default: () => "now" },
   "./taskSummaryAction": { taskSummaryActionFor: () => null },
-  "@/lib/flags/definitions/htpr-9031-chip-starters": { HTPR_9031_CHIP_STARTERS_FLAG: "htpr-9031-chip-starters" },
   "@/hooks/General/useHydrated": { useHydrated: () => true },
 };
 const { loadModule } = require("./helpers/loadModule.cjs");

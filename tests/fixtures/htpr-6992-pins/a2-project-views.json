@@ -1,12 +1,12 @@
 {
-  "create-view": "f64e8bd60a11bf62",
-  "delete-rename-view": "14bfc82144552689",
-  "reset-order": "39c9ad8abf99ac3a",
-  "reset-to-default": "467b82a8bb1b219e",
-  "set-default-order": "a591a9feb84854a5",
-  "smart-split": "8f3d32c5b003577d",
-  "switch-view": "23d242c9782ae7bc",
-  "unsaved-view": "68b564a04f09c183",
-  "update-order": "d7cd4321b8078a9d",
-  "update-view": "172044d1ecf30ac7"
+ "create-view": "f64e8bd60a11bf62",
+ "delete-rename-view": "14bfc82144552689",
+ "reset-order": "39c9ad8abf99ac3a",
+ "reset-to-default": "467b82a8bb1b219e",
+ "set-default-order": "a591a9feb84854a5",
+ "smart-split": "8fe2dceb17500f88",
+ "switch-view": "23d242c9782ae7bc",
+ "unsaved-view": "b423603ceed2bfe9",
+ "update-order": "d7cd4321b8078a9d",
+ "update-view": "172044d1ecf30ac7"
 }
