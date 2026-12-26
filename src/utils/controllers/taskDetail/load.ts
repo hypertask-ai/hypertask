@@ -20,6 +20,7 @@ import {
 import { visibleUserInboxWhere } from "@/utils/controllers/notifications/visibleInboxScope";
 import { visibleWaitingOnActivity } from "@/lib/tasks/waitingOnActivitySql";
 import { scrubStoredTaskSummary } from "@/lib/tasks/redactWaitingActivities";
+import { linkedPages } from "./linkedPages";
 import { attachAgentStatus } from "@/utils/controllers/tasks/attachAgentStatus";
 import {
   applyDurableAgentAttribution,
@@ -249,11 +250,6 @@ export function taskDetailInclude(userId: number, projectId: number) {
     priority: true, estimate: true, cycle: true,
     taskLabels: { include: { label: true }, orderBy: { id: "asc" } },
     drafts: { where: { userId, saved: false } },
-    pageLinks: {
-      where: { removedAt: null, page: { archived: false, project: { status: "Normal", teamId: { not: null }, ...projectContentAccessWhere(userId) } } },
-      select: { page: { select: { id: true, publicId: true, title: true, updatedAt: true } } },
-      orderBy: { page: { updatedAt: "desc" } },
-    },
     notifications: {
       where: visibleUserInboxWhere(userId),
       take: 1,
@@ -459,12 +455,14 @@ export async function fetchTaskDetail(
     : parseDetailSlug([projectSlug, String(uniqueIndex)]);
   if (!slug) return null;
 
-  const [task, agentPulseEnabled] = await Promise.all([
+  const where = taskWhere(slug, userId);
+  const [task, pageLinks, agentPulseEnabled] = await Promise.all([
     prisma.task.findFirst({
-      where: taskWhere(slug, userId),
+      where,
       include: taskDetailInclude(userId, slug.projectId),
       relationLoadStrategy: "join",
     }),
+    linkedPages(where, userId),
     Promise.resolve(false),
   ]);
 
@@ -504,6 +502,7 @@ export async function fetchTaskDetail(
   if (summaryRow?.content && scrubbedSummary) summaryRow.content = scrubbedSummary;
   return {
     ...stripForeignTaskRelations(task),
+    pageLinks,
     waitingOnAgentId: waitingAgent ? task.waitingOnAgentId : null,
     waitingOnAgent: waitingAgent,
     agentId: visibleAgent ? task.agentId : null,
