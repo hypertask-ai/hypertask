@@ -143,12 +143,13 @@ test("the mobile app still gets a refresh token while the flag is off", async ()
   assert.equal(h.connections.length, 0);
 });
 
-test("authorization-server metadata advertises refresh_token only while the flag is on", async () => {
+test("authorization-server metadata advertises refresh_token unless the flag is off", async () => {
   const grants = async (value) => {
-    const { GET } = loadModule("src/app/.well-known/oauth-authorization-server/route.ts", { "@/lib/flags": stubFlags({ [REFRESH_FLAG]: value }) });
+    const { GET } = loadModule("src/app/.well-known/oauth-authorization-server/route.ts", { "@/lib/flags": { FEATURE_FLAG_OWNER_USER_ID: 6, ...stubFlags({ [REFRESH_FLAG]: value }) } });
     return (await (await GET()).json()).grant_types_supported;
   };
   assert.deepEqual(await grants(true), ["authorization_code", "refresh_token"]);
+  assert.deepEqual(await grants((_key, userId) => userId === 6), ["authorization_code", "refresh_token"]);
   assert.deepEqual(await grants(false), ["authorization_code"]);
   assert.deepEqual(await grants(async () => { throw new Error("database unavailable"); }), ["authorization_code"]);
 });
