@@ -1,11 +1,8 @@
 import { NextResponse } from 'next/server'
+import type { z } from 'zod'
 import { ValidationError } from '@/lib/mcp-server/utils/errors'
 
 export const VIEW_LIST_SORT_FIELDS = ['title', 'createdAt', 'lastUsedAt'] as const
-
-export function viewListSortFields(): readonly string[] {
-  return VIEW_LIST_SORT_FIELDS
-}
 
 export function viewInputRefusal(
   message: string,
@@ -26,6 +23,16 @@ export function viewInputRefusal(
     },
     { status: 400 },
   )
+}
+
+export function viewListRefusal({ issues: [issue] }: z.ZodError) {
+  if (issue.code !== 'invalid_value') {
+    return viewInputRefusal('project_id must be a positive integer', 'project_id', 'invalid_type')
+  }
+  const field = String(issue.path[0])
+  const allowed = issue.values.map(String)
+  const choices = allowed.length > 2 ? `one of ${allowed.join(', ')}` : allowed.join(' or ')
+  return viewInputRefusal(`${field} must be ${choices}`, field, 'invalid_value', allowed)
 }
 
 const MESSAGE_REFUSALS: Array<{
