@@ -102,7 +102,7 @@ const noop = () => null;
 const childrenOnly = ({ children }) => children;
 
 const Thread = loadModule("src/components/PageComponents/TaskDetail/CommentAndDescription/index.tsx", {
-  "@/hooks/useFlag": { useFlag: () => false },
+  "@/hooks/useFlag": { useFlag: (key) => key === "htpr-10738-steady-ticket-rows" },
   "@/hooks/Task Detail/useThreadSettled": { useThreadSettled: () => ({ settled: true, slotRef: () => {} }) },
   "./SettledComposerSlot": { SettledComposerSlot: childrenOnly },
   "@/components/PageComponents/TaskDetail/CommentAndDescription/SettledComposerSlot": { SettledComposerSlot: childrenOnly },
