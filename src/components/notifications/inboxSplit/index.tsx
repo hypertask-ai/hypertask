@@ -61,6 +61,8 @@ import { getAdjacentInboxKeyboardRow } from "@/lib/inboxKeyboardNavigation";
 import { notifyError } from "@/lib/errors/userError";
 import { buildInboxTasksPlaylist } from "@/lib/inbox/inboxTasksPlaylist";
 
+const classNamesToReturnFrom = ["modal-open", "ProseMirror ProseMirror-focused", undefined];
+
 const MaybeSwipeable = ({
   enabled,
   onArchive,
@@ -255,7 +257,7 @@ const InboxSplit = ({
       keyTarget?.closest("input, textarea, select, [contenteditable]") || returnIfModalOrInputActive() ||
       showCommands.show || activeEl?.role === "dialog" || activeEl?.id === "modalButtons" ||
       activeEl?.tagName === "INPUT" || activeEl?.id === "htc" || activeEl?.id === "boardManager" ||
-      ["modal-open", "ProseMirror ProseMirror-focused", undefined].includes(activeEl?.className)
+      classNamesToReturnFrom.includes(activeEl?.className)
     )
       return;
 
