@@ -32,7 +32,7 @@ import ThemeListener from "@/lib/contexts/ThemeListener";
 import { MobileBlockingProvider } from "@/lib/contexts/mobileBlockingContext";
 import { TourProvider } from "@/lib/contexts/TourContext";
 import { shouldDehydratePersistedQuery } from "@/utils/queryPersistence";
-import { FeatureFlagProvider, featureFlagsQueryKey } from "@/hooks/useFlag";
+import { FeatureFlagProvider, featureFlagsQueryKey, useFlag } from "@/hooks/useFlag";
 import {
   createQueryPersister,
   type DisposableQueryPersister,
@@ -75,11 +75,12 @@ const stateInitialValues = (
   shellDisplay: SavedCookieBoardDisplay | null,
   authenticatedUserId: number,
   seedable: DisplaySeeder,
+  restoreInboxChatColumn: boolean,
 ): StateInitialValues | undefined => {
   if (!snapshot) return shellInitialValues(shellDisplay);
   const inbox = getInboxDocument(snapshot, authenticatedUserId);
   return inbox
-    ? inboxInitialValues(inbox, seedable)
+    ? inboxInitialValues(inbox, seedable, restoreInboxChatColumn)
     : boardInitialValues(getBoardDocument(snapshot, authenticatedUserId), seedable);
 };
 
@@ -99,12 +100,12 @@ const savedChatColumnInitialValues = ({ board: { chatWidth, chatSidebarMode } }:
     ? [[aiChatSidebarWidthPxAtom, chatWidth], [isAiChatSidebarModeAtom, chatSidebarMode]]
     : [];
 
-const savedInboxPreferenceInitialValues = (snapshot: InboxDocument, display: SavedCookieBoardDisplay): StateInitialValues[number][] => [
+const savedInboxPreferenceInitialValues = (snapshot: InboxDocument, display: SavedCookieBoardDisplay, restoreChatColumn: boolean): StateInitialValues[number][] => [
   [appShellRailAtom, display.board.railOn], [appShellRailExpandedAtom, !display.railCollapsed],
   [showQuickTipsAtom, snapshot.data.isInboxZero ? false : display.quickTips],
   [keepAiChatClosedAtom, display.board.keepChatClosed ?? false], [openAiChatByDefaultAtom, display.board.openChat],
   [aiChatAutoOpenSuppressedAtom, display.board.chatSuppressed], [aiChatPinnedAtom, display.board.chatPinned],
-  ...(snapshot.flags.values[HTPR_10737_INBOX_LIST_FIRST_FLAG] ? savedChatColumnInitialValues(display) : [])];
+  ...(restoreChatColumn ? savedChatColumnInitialValues(display) : [])];
 
 const boardInitialValues = (snapshot: BoardDocument | null, seedable: DisplaySeeder = legacyDisplaySeeder): StateInitialValues | undefined => {
   if (!snapshot) return undefined;
@@ -114,11 +115,11 @@ const boardInitialValues = (snapshot: BoardDocument | null, seedable: DisplaySee
   return display ? [...serverData, ...savedPreferenceInitialValues(display)] : serverData;
 };
 
-const inboxInitialValues = (snapshot: InboxDocument, seedable: DisplaySeeder = legacyDisplaySeeder): StateInitialValues => {
+const inboxInitialValues = (snapshot: InboxDocument, seedable: DisplaySeeder, restoreChatColumn: boolean): StateInitialValues => {
   const serverData: StateInitialValues[number][] = [[currentUserAtom, snapshot.data.user],
     [globalNotificationFocusAtom, { currIdx: 0, currSplit: snapshot.selection.split ?? 0 }]];
   const display = seedable(snapshot.display as BoardDisplay);
-  return display ? [...serverData, ...savedInboxPreferenceInitialValues(snapshot, display)] : serverData;
+  return display ? [...serverData, ...savedInboxPreferenceInitialValues(snapshot, display, restoreChatColumn)] : serverData;
 };
 
 const shellInitialValues = (display: SavedCookieBoardDisplay | null): StateInitialValues | undefined =>
@@ -255,7 +256,8 @@ function GatedStateRoot({ snapshot, shell, authenticatedUserId, children }: {
   authenticatedUserId: number | null;
   children: ReactNode;
 }) {
-  const initialValues = stateInitialValues(snapshot, shell?.display ? enforcedDisplaySeeder(shell.display) : null, authenticatedUserId ?? 0, enforcedDisplaySeeder);
+  const inboxListFirst = useFlag(HTPR_10737_INBOX_LIST_FIRST_FLAG);
+  const initialValues = stateInitialValues(snapshot, shell?.display ? enforcedDisplaySeeder(shell.display) : null, authenticatedUserId ?? 0, enforcedDisplaySeeder, inboxListFirst);
   return (
     <StateRoot key={`state-account-${authenticatedUserId ?? "guest"}`} initialValues={initialValues}>
       {children}

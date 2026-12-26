@@ -16,7 +16,8 @@ const user = { id: 985, uid: 'qa', displayName: 'QA', email: 'qa@example.invalid
   UserSetting: { id: 1, onboardingTourStatus: true, snippets: 'private-settings' } };
 mock('next/headers', { cookies: async () => ({ get: key => cookies[key] ? { value: cookies[key] } : undefined }), headers: async () => { const headers = new Headers(requestHeaders); headers.set('cookie', Object.entries(cookies).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('; ')); return headers; } });
 mock('src/lib/prisma.ts', { __esModule: true, default: { user: { findUnique: async ({ where }) => where.id === 985 ? user : null } } });
-mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 985); return { 'other-flag': true, 'htpr-10737-inbox-list-first': listFirst }; } });
+mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 985); return { 'other-flag': true }; },
+  isFeatureEnabled: async (key, id) => { assert.deepEqual([key, id], ['htpr-10737-inbox-list-first', 985]); return listFirst; } });
 mock('src/utils/controllers/notifications/getAll.ts', { __esModule: true, default: async id => {
   calls.push(['notifications', id]); if (fail) throw Error('read failed');
   if (delay) await new Promise(resolve => setTimeout(resolve, delay)); return response;
