@@ -314,7 +314,6 @@ test("only an ownership-checked chat session becomes a trusted cache scope", asy
       "@/app/api/ai/_lib/modelProvider": h,
       "@/lib/aiModelOptions": { getDefaultAiModelOptionForPlan: () => ({}), isLunaBlockedForPlan: () => false, isGrokGemini4ModelKey: () => false },
       "@/lib/flags/definitions/htpr-7622-ai-settings": { HTPR_7622_AI_SETTINGS_FLAG: "htpr-7622-ai-settings" },
-      "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" },
       "@/lib/ai/settings/catalog": { settingsPages: {}, settingProposalCard: () => ({}) },
       "./ticketGroups": {},
       "@/lib/ai/tools/showTicketRows": { TICKET_ROWS_PROMPT: "rows prompt" },

@@ -1,10 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { getVirtualItemKey } from "@/hooks/Task Detail/taskDetailGlobalStateHelpers";
-import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
-import { FIRST_PAINT_THREAD_LIMIT, startTicketInPlace, type TicketStart } from "@/lib/taskDetail/holdTicketStart";
-import { initialTicketPosition } from "@/lib/taskDetail/initialTicketPosition";
+import { FIRST_PAINT_THREAD_LIMIT, startTicketInPlace } from "@/lib/taskDetail/holdTicketStart";
+import { ticketStartFrom } from "@/lib/taskDetail/initialTicketPosition";
 
 type ThreadRow = { index: number; key: string; start: number };
 
@@ -14,15 +13,7 @@ export function useFirstPaintThread(enabled: boolean) {
   const { descriptionBottomVirtualIndex, commentsStartVirtualIndex, numberOfComments } = virtualizeIndexes;
 
   const startOfTicket = () => {
-    const { commentId, reply, audio, inboxFlow } = taskDetailConfig.searchParams;
-    const position = initialTicketPosition({
-      hasDeepLink: !!searchParams && [commentId, reply, audio].some((param) => searchParams.get(param)),
-      scrollSetting,
-      fromInbox: !!searchParams?.get(inboxFlow),
-      lastReadAt: newCommentsLastReadAt,
-      firstUnreadCommentId: newCommentIds[0],
-    });
-    const ticketStart: TicketStart = position === "bottom" || position === "firstUnread" ? position : "top";
+    const ticketStart = ticketStartFrom({ searchParams, scrollSetting, lastReadAt: newCommentsLastReadAt, firstUnreadCommentId: newCommentIds[0] });
     const firstUnread = visibleFeedItems.find((item) => item.kind === "comment" && Number(comments[item.commentIndex]?.id) === newCommentIds[0]);
     return { ticketStart, firstUnreadRowId: ticketStart === "firstUnread" ? firstUnread?.id : undefined };
   };

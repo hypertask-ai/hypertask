@@ -1,3 +1,4 @@
+import type { TaskId } from "@/lib/ids";
 import { renderPrompt } from "@/lib/ai/prompts/registry";
 import {
   BOARD_TEMPLATE_FINAL_CHECK,
@@ -44,7 +45,7 @@ export function formatTaskWriterRetrievedContext(args: {
 
 export function excludeLoadedTaskRows<
   TTask extends { id: string },
-  TComment extends { taskId: string },
+  TComment extends { taskId: TaskId | string },
 >(args: {
   taskRows: TTask[];
   commentRows: TComment[];
@@ -57,7 +58,7 @@ export function excludeLoadedTaskRows<
   return {
     taskRows: args.taskRows.filter((row) => !loadedTaskIdSet.has(row.id)),
     commentRows: args.commentRows.filter(
-      (row) => !loadedTaskIdSet.has(row.taskId)
+      (row) => !loadedTaskIdSet.has(String(row.taskId))
     ),
   };
 }
