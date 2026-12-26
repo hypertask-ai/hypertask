@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { deletePageFromTurbopuffer } from "@/utils/controllers/turbopuffer/turbopufferHelper";
 import { googleCalendarDisconnectData } from "@/lib/googleCalendar/connection";
@@ -24,7 +25,7 @@ async function deleteRemainingTaskChildren(taskIds: number[]): Promise<void> {
 }
 
 export async function deleteGuestProjectCascade(
-  projectId: number,
+  projectId: ProjectId | number,
   includeTrashedOverride?: boolean,
 ): Promise<void> {
   const includeTrashed =
@@ -101,7 +102,7 @@ export async function deleteGuestProjectCascade(
   await prisma.project.deleteMany({ where: { id: projectId } });
 }
 
-export async function deleteGuestCascade(userId: number): Promise<void> {
+export async function deleteGuestCascade(userId: UserId | number): Promise<void> {
   const guest = await prisma.user.findUnique({
     where: { id: userId },
     select: { uid: true },

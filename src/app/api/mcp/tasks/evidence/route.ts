@@ -1,6 +1,7 @@
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 
 import prisma from '@/lib/prisma'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
@@ -23,6 +24,17 @@ const idFor = (v: unknown): number | null =>
   typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? v : null
 const ticketFor = (v: unknown): string | null =>
   typeof v === 'string' && v.trim() !== '' ? v.trim() : null
+
+const evidenceBodySchema = z.looseObject({
+  task_id: z.unknown().optional(),
+  ticket_number: z.unknown().optional(),
+  unique_index: z.unknown().optional(),
+  project_id: z.unknown().optional(),
+  type: z.unknown().optional(),
+  title: z.unknown().optional(),
+  url: z.unknown().optional(),
+  summary: z.unknown().optional(),
+})
 
 type EvidenceIds = {
   taskId: number | null
@@ -84,13 +96,11 @@ export async function POST(request: NextRequest) {
     const roleRefusal = await requireAgentWriteRole(ctx)
     if (roleRefusal) return roleRefusal
 
-    let body: Record<string, unknown>
+    let body: z.infer<typeof evidenceBodySchema>
     try {
-      const parsed = await request.json()
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        return validationError('Request body must be a JSON object')
-      }
-      body = parsed as Record<string, unknown>
+      const parsedBody = evidenceBodySchema.safeParse(await request.json())
+      if (!parsedBody.success) return validationError('Request body must be a JSON object')
+      body = parsedBody.data
     } catch {
       return NextResponse.json({ success: false, error: 'Request body must be valid JSON' }, { status: 400 })
     }

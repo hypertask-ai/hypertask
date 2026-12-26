@@ -223,6 +223,16 @@ for (const open of [false, true]) test(`Settings and reload restore a ${open ? "
   });
 });
 
+for (const open of [false, true]) test(`a reload ${open ? "holds the open panel's space until it is back" : "leaves no gap for a closed panel"}`, async () => {
+  await withChat({ panel: true }, async view => {
+    await view.set(atoms.showAIChatInterfaceAtom, open);
+    view.panelReserves.length = 0;
+    await view.reload();
+    assert.equal(view.panelReserves[0], open);
+    assert.equal(view.values.get(atoms.showAIChatInterfaceAtom), open);
+  });
+});
+
 for (const open of [false, true]) for (const route of ["/chat", "/settings/profile"]) test(`saved ${open ? "open" : "closed"} panel never reserves space on ${route}`, async () => {
   await withChat({ panel: true }, async view => {
     await view.set(atoms.showAIChatInterfaceAtom, open);

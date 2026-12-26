@@ -40,6 +40,7 @@ for (const [operation, method, context, field, code, error] of cases) {
     }
     const response = await operations[method](request, context)
     assert.equal(response.status, 400)
-    assert.deepEqual(await response.json(), { success: false, error, code, field })
+    const { type, title, status, detail, instance, ...legacy } = await response.json()
+    assert.deepEqual(legacy, { success: false, error, code, field })
   })
 }

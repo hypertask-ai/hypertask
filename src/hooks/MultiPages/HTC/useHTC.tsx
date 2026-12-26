@@ -2,8 +2,6 @@ import { CommandGroup, ICommandList } from "@/components/Modals/commands/HTC/HTC
 import { getHTCFrecencyScore } from "@/components/Modals/commands/HTC/htcFrecency";
 import { getSearchTasksHandover } from "@/components/Modals/commands/HTC/searchTasksHandover";
 import { commandSynonymText } from "@/lib/htc/commandSynonyms";
-import { HTPR_9030_HTC_COMMAND_SYNONYMS_FLAG } from "@/lib/flags/definitions/htpr-9030-htc-command-synonyms";
-import { useFlag } from "@/hooks/useFlag";
 import { useRecoilState } from "@/lib/state";
 import { currentProjectAtom, frequentlyUsedHTCAton } from "@/store";
 import { getCurrentUserFromCookies } from "@/utils/getCurrentUser";
@@ -73,7 +71,6 @@ const useHTC = (
   selectFirstOnEmpty = true,
   refreshSearchOnCommandsChange = false,
 ) => {
-  const commandSynonyms = useFlag(HTPR_9030_HTC_COMMAND_SYNONYMS_FLAG);
   const [_currentProject] = useRecoilState(currentProjectAtom);
   const [frequentlyUsed] = useRecoilState(frequentlyUsedHTCAton);
   const currentUser = getCurrentUserFromCookies();
@@ -152,12 +149,11 @@ const useHTC = (
   }, [allCommands_, canUseCommand, emptyQueryCommands, frequentlyUsed]);
 
   const filterData = useCallback((searchTerm: string) => {
-    if (commandSynonyms) {
+    {
       setFilteredCommands(collectResults(searchTerm, true));
       return;
     }
-    setFilteredCommands(collectResults(searchTerm, false));
-  }, [collectResults, commandSynonyms]);
+  }, [collectResults]);
 
   const onKeyChange = (event: ChangeEvent<HTMLInputElement>) => {
     setKeyword(event.target.value);

@@ -1,0 +1,28 @@
+{
+  "maxSingleTestWorkMs": 45000,
+  "slowTestAllowlist": {
+    "tests/htpr-6478-regressions.test.cjs": 235000,
+    "tests/htpr-7579-feedback-field.test.cjs": 215000,
+    "tests/outside-pr-guard-workflow.test.cjs": 210000,
+    "tests/worktree-cleanup-weekly.test.cjs": 200000,
+    "tests/mcp-usage-route.test.cjs": 180000,
+    "tests/feature-flag-gate.test.cjs": 155000,
+    "tests/formal-chat-send-queue.test.cjs": 135000,
+    "tests/quick-check.test.cjs": 70000,
+    "tests/style-guide-lint-pipeline.test.cjs": 60000,
+    "tests/select-tests.test.cjs": 55000,
+    "tests/api-reachability-check.test.cjs": 55000
+  },
+  "weightsFreshness": {
+    "maxUnweightedTests": 100,
+    "warnUnweightedTests": 25,
+    "maxAgeDaysWarn": 7
+  },
+  "workflowBudgetsSec": {
+    "ciTestsP50": 360,
+    "ciTestsP90": 480,
+    "shardSkewRatio": 1.4,
+    "verifierP50": 360,
+    "verifierP90": 540
+  }
+}

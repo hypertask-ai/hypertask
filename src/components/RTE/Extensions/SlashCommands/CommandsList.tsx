@@ -14,7 +14,6 @@ import {
 import { COMMENT_SLASH_SKILL_EVENT, type CommentSlashSkillEventDetail } from "@/lib/skills/commentSlashPrompt";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7612_COMMENT_SLASH_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-7612-comment-slash-sidebar";
-import { HTPR_7881_CHAT_BOARD_SCOPE_FLAG } from "@/lib/flags/definitions/htpr-7881-chat-board-scope";
 import { getSlashCommandsStorage } from "./items";
 
 const COMMENT_SKILL_MODE = "create-comment";
@@ -33,11 +32,10 @@ export const CommandsList = forwardRef<SuggestionListRef, SuggestionListProps>(
   (props, ref) => {
     const [currentProject, _] =useRecoilState(currentProjectAtom);
     const commentSlashSidebar = useFlag(HTPR_7612_COMMENT_SLASH_SIDEBAR_FLAG);
-    const chatBoardScope = useFlag(HTPR_7881_CHAT_BOARD_SCOPE_FLAG);
     const slashCommandsStorage = getSlashCommandsStorage(props.editor);
     const getProjectId = slashCommandsStorage?.getProjectId;
     const mode = slashCommandsStorage?.mode;
-    const boardScopedChat = chatBoardScope && mode === AGENT_CHAT_SKILL_MODE;
+    const boardScopedChat = mode === AGENT_CHAT_SKILL_MODE;
     const projectId = boardScopedChat
       ? getProjectId ? getProjectId() ?? null : null
       : getProjectId ? getProjectId() : currentProject?.id;
@@ -230,7 +228,7 @@ export const CommandsList = forwardRef<SuggestionListRef, SuggestionListProps>(
         </ul>
         )}
 
-        {chatBoardScope && mode === AGENT_CHAT_SKILL_MODE && projectId == null && (
+        {(mode === AGENT_CHAT_SKILL_MODE) && projectId == null && (
           <p data-slash-pick-board-hint className="px-2 text-meta text-icon-dark-gray">
             Pick a board to see board skills
           </p>

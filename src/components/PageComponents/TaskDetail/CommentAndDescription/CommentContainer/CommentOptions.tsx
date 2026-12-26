@@ -10,7 +10,8 @@ import Tooltip from "@/components/Common/Tooltip";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import ReplyToComment from "./CommentOptions/ReplyToComment";
 import { useRecoilState } from "@/lib/state";
-import { showCommandsAtom, currentUserAtom } from "@/store";
+import { useTicketViewer } from "@/hooks/Task Detail/useTicketViewer";
+import { showCommandsAtom } from "@/store";
 import { CommandMode } from "@/models/enums";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { MoreHorizontal, ThumbsUp } from "lucide-react";
@@ -28,7 +29,7 @@ export const CommentOptions = ({
   const [isThumbsHovered, setIsThumbsHovered] = useState(false);
   const isApple = useDeviceContext();
   const [_, setShowCommands] = useRecoilState(showCommandsAtom);
-  const [currentUser] = useRecoilState(currentUserAtom);
+  const currentUser = useTicketViewer();
   const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
   const className = useMemo(
     () =>

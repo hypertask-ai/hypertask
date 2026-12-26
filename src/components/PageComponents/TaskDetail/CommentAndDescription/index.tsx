@@ -1,5 +1,7 @@
 "use client";
+import { useFlag } from "@/hooks/useFlag";
 import { useHydrated } from "@/hooks/General/useHydrated";
+import { HTPR_10738_STEADY_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-10738-steady-ticket-rows";
 import { useThreadSettled } from "@/hooks/Task Detail/useThreadSettled";
 import React, { Suspense, useContext, useEffect, useMemo } from "react";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
@@ -21,6 +23,7 @@ import CommentsContainer from "./CommentContainer/CommentsContainer";
 import UploadingCommentsContainer from "./UploadingComment/UploadingCommentContainer";
 import { SettledComposerSlot } from "./SettledComposerSlot";
 import NewCommentComponent from "./CommentContainer/NewCommentComponent";
+import AttachmentView from "@/components/Common/AttachmentsView";
 import DescriptonBody from "./DescriptionContainer/DescriptonBody";
 import { StaticDescriptionFrame } from "./DescriptionContainer/StaticDescriptionShell";
 import { linkifyHtml } from "@/utils/helperFunctions/linkifyHtml";
@@ -30,6 +33,7 @@ import { taskDetailSpacing } from "@/lib/configs/taskDetail.config";
 import BaseCommentAndDescriptionContainer from "./BaseCommentAndDescriptionContainer";
 import RichTextPersonHovercards from "@/components/Common/RichTextPersonHovercards";
 import AgentRunActivityRow from "./AgentRunActivityRow";
+import { useFirstPaintThread } from "./useFirstPaintThread";
 import { TicketChatSessionsReminder } from "./TicketChatSessionsReminder";
 
 const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
@@ -110,9 +114,9 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
   };
   const descriptionRow = { index: descriptionVirtualIndex, key: "description", start: 0 };
   const taskInfoRow = { index: taskInfoVirtualIndex, key: "task-info", start: 0 };
-  const serverRenderedRows = taskInfoVirtualIndex >= 0
-    ? [taskInfoRow, descriptionRow]
-    : [descriptionRow];
+  const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
+  const { ticketStart, threadRows, firstUnreadRowId } = useFirstPaintThread(steadyRows && serverRowsShown);
+  const serverRenderedRows = [...(taskInfoVirtualIndex >= 0 ? [taskInfoRow] : []), descriptionRow, ...threadRows];
   const measuredItems = liveRowsShown ? virtualizer.getVirtualItems() : [];
   const pinnedLiveRow = !_mbl ? descriptionRow : (taskInfoVirtualIndex >= 0) ? taskInfoRow : null;
   const virtualItems = serverRowsShown
@@ -120,11 +124,14 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
     : liveRowsShown && pinnedLiveRow && !measuredItems.some((item) => item.index === pinnedLiveRow.index)
       ? [pinnedLiveRow, ...measuredItems]
       : measuredItems;
+  const naturalHeight = steadyRows && serverRowsShown;
+  const measuredThreadHeight = !naturalHeight && (!cachedLayout || numberOfComments || numberOfUploadingComments)
+    ? `${virtualizer.getTotalSize()}px`
+    : undefined;
   const rowStaysInFlow = (index: number) =>
     (!_mbl && index === descriptionVirtualIndex) || (cachedLayout && index <= descriptionBottomVirtualIndex);
   const rowPlacement = (index: number, start: number): React.CSSProperties => {
-    if (rowStaysInFlow(index)) return { position: "relative" };
-    if (serverRowsShown) return { position: "relative", display: "flow-root" };
+    if (serverRowsShown || rowStaysInFlow(index)) return { position: "relative", display: "flow-root" };
     return { position: "absolute", transform: `translateY(${start}px)` };
   };
   const { settled: threadSettled, slotRef: composerSlotRef } = useThreadSettled(!cachedLayout && !_mbl, !serverRowsShown);
@@ -138,14 +145,11 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
     >
       <RichTextPersonHovercards projectId={allowPerks ? currentTask?.projectId : undefined} />
       <div
+        data-ticket-start={ticketStart}
         data-ticket-initial-scroll-ready={newCommentsSnapshotReady && !serverRowsShown}
         style={{
-          height: _mbl && (!cachedLayout || numberOfComments || numberOfUploadingComments) ? `${virtualizer.getTotalSize()}px` : undefined,
-          ...(false && _mbl ? {
-            minHeight: `max(100svh, ${numberOfComments || numberOfUploadingComments ? virtualizer.getTotalSize() : 0}px)`,
-          } : {
-            minHeight: !_mbl && (!cachedLayout || numberOfComments || numberOfUploadingComments) ? `${virtualizer.getTotalSize()}px` : undefined,
-          }),
+          height: _mbl ? measuredThreadHeight : undefined,
+          minHeight: _mbl ? undefined : measuredThreadHeight,
           position: "relative",
           width: "100%",
           zIndex: 1,
@@ -155,6 +159,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
         {virtualItems.map((vItem: { index: any; key: React.Key | null | undefined; start: any; }) => {
           let contentToRender = null;
           const currentItemIndex = vItem.index;
+          let rowCommentId: string | undefined;
 
           if (currentItemIndex === taskInfoVirtualIndex && _mbl) {
             contentToRender = (
@@ -215,13 +220,14 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
               const commentIndex = feedItem.commentIndex;
               const comment = comments[commentIndex];
               if (comment) {
+                rowCommentId = comment.id;
                 contentToRender = (
                   <CommentsProvider
                     comment={comment}
                     i={commentIndex}
                     isStacked={stacked[commentIndex]}
                   >
-                    <Suspense fallback={null}><CommentsContainer /></Suspense>
+                    <CommentsContainer />
                   </CommentsProvider>
                 );
               }
@@ -256,6 +262,8 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
             <div
               key={vItem.key}
               data-index={vItem.index}
+              data-ticket-first-unread={vItem.key === firstUnreadRowId || undefined}
+              data-ticket-comment={rowCommentId}
               ref={virtualizer.measureElement}
               style={{
                 ...rowPlacement(currentItemIndex, vItem.start),
@@ -271,9 +279,9 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
         })}
       </div>
       {!cachedLayout && !_mbl && secondaryPanelsReady !== false && (
-        <SettledComposerSlot settled={threadSettled} slotRef={composerSlotRef}><Suspense fallback={null}><NewCommentComponent /></Suspense></SettledComposerSlot>
+        <SettledComposerSlot settled={threadSettled} inPlace={threadRows.length > 0} slotRef={composerSlotRef}><NewCommentComponent /></SettledComposerSlot>
       )}
-      {cachedLayout && !_mbl && ((secondaryPanelsReady !== false && <Suspense fallback={null}><NewCommentComponent /></Suspense>))}
+      {cachedLayout && !_mbl && ((secondaryPanelsReady !== false && <NewCommentComponent />))}
       {cachedLayout && !uploadingDescription && !hasDraft && <DescriptionPages />}
       {cachedLayout && _mbl && currentTask && (
         <TaskInfoLateDetails currentTask={currentTask} removeRelationHandler={removeRelationHandler} />
@@ -283,7 +291,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
       )}
     </BaseCommentAndDescriptionContainer>
   );
-  return cachedLayout ? <TaskPagesProvider>{content}</TaskPagesProvider> : content;
+  return cachedLayout || steadyRows ? <TaskPagesProvider>{content}</TaskPagesProvider> : content;
 };
 
 type DescriptionAuthor = {
@@ -294,13 +302,24 @@ type DescriptionAuthor = {
 };
 
 const ServerRenderedDescription = (author: DescriptionAuthor) => {
+  const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
   const isMbl = useContext(MobileViewContext);
-  const { description } = useDescriptionAndCommentsContext();
+  const { setCarousalItems } = useTaskContext();
+  const { description, descriptionAttachments } = useDescriptionAndCommentsContext();
   const html = useMemo(() => (description ? linkifyHtml(description) : ""), [description]);
   return (
     <DescriptionContainer>
       <DescriptionTopRow {...author} />
       <StaticDescriptionFrame html={html} isMbl={!!isMbl} />
+      {steadyRows && (
+        <>
+          <AttachmentView active={false} attachments={descriptionAttachments} setCarousalItems={setCarousalItems} compact={false} />
+          <div data-task-reactions-slot className="flow-root min-h-[38px]">
+            <Suspense fallback={null}><DescriptionReactions /></Suspense>
+          </div>
+          <DescriptionSubTask />
+        </>
+      )}
     </DescriptionContainer>
   );
 };
@@ -325,6 +344,7 @@ const Description = ({
   reactions: React.ReactNode;
 }) => {
   const { cachedLayout } = useTaskContext();
+  const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
   return (
     <>
       <DescriptionContainer>
@@ -340,6 +360,11 @@ const Description = ({
         {reactions}
         {isUploadingDescription || hasDraft ? null : cachedLayout ? (
           <DescriptionSubTask />
+        ) : steadyRows ? (
+          <>
+            <DescriptionSubTask />
+            <DescriptionPages />
+          </>
         ) : (
           <TaskPagesProvider>
             <DescriptionSubTask />

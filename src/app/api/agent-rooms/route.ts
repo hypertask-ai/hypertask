@@ -60,7 +60,10 @@ export async function POST(request: NextRequest) {
   if (!userId) {
     return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
   }
-  const body = await request.json().catch(() => null);
+  const body = await request.json().catch((error: unknown) => {
+    console.warn("[agent-rooms] unreadable request body", error instanceof Error ? error.name : "unknown");
+    return null;
+  });
   const parsed = bodySchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(

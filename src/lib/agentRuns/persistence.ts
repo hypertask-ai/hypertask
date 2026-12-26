@@ -2,6 +2,7 @@ import type { BoardKnowledgePrincipal } from "@/lib/rag/retrieveBoardKnowledge";
 import { lockAgentMutationFence, lockTaskTeamScope } from "@/lib/mcp/tasks/agentMutationFence";
 import { chatContentScopeWhere } from "@/lib/agents/chatContentScope";
 import { sharedTeamAgentChatWhere } from "@/lib/agents/teamChat";
+import type { AgentId, UserId } from "@/lib/ids";
 import type { AgentRun, Prisma } from "@prisma/client";
 import {
   AgentRunNotActiveError,
@@ -20,7 +21,7 @@ type AgentRunActivityTransaction = Pick<
 export type AgentRunActivityPersistenceInput = AgentRunActivityInput & {
   id: string;
   runId: string;
-  agentId: string;
+  agentId: AgentId | string;
   context: AgentRunContext;
   idempotencyKey: string | null;
   access?: BoardKnowledgePrincipal;
@@ -31,7 +32,7 @@ async function recordRunHeartbeat(
   tx: AgentRunActivityTransaction,
   input: {
     runId: string;
-    agentId: string;
+    agentId: AgentId | string;
     context: AgentRunContext;
     at: Date;
     access?: BoardKnowledgePrincipal;
@@ -104,11 +105,11 @@ export async function persistAgentRunActivity(
 
 export type AgentRunSelectionPersistenceInput = {
   runId: string;
-  agentId: string;
+  agentId: AgentId | string;
   activityId: string;
   context: AgentRunContext;
   option: AgentRunActivityOption;
-  selectedById: number;
+  selectedById: UserId | number;
   selectedAt: Date;
 };
 

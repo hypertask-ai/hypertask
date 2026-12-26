@@ -25,7 +25,11 @@ async function fetchPublishedReport(): Promise<McpClientEvalReport> {
       reportCache = { report, expiresAt: Date.now() + REPORT_CACHE_TTL_MS };
       return report;
     }
-  } catch {
+  } catch (error) {
+    console.warn(
+      "[mcp-client-eval] published report fetch failed, serving bundled report",
+      error instanceof Error ? error.message : String(error),
+    );
   }
   return latest as McpClientEvalReport;
 }

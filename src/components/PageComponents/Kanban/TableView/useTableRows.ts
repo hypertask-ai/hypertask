@@ -180,7 +180,11 @@ export function useTableRows(context: Context) {
 
   const scrollToRow = useCallback((row: Row) => {
     const id = isTaskRow(row) ? `inbox-${row.rowKey}` : `table-more-${row.sid}`;
-    document.getElementById(id)?.scrollIntoView({ block: "nearest" });
+    const element = document.getElementById(id);
+    const table = element?.closest(".table-hscroll");
+    const left = table?.scrollLeft ?? 0;
+    element?.scrollIntoView({ block: "nearest" });
+    if (table) table.scrollLeft = left;
   }, []);
 
   const focusRowElement = useCallback((rowKey: string) => {

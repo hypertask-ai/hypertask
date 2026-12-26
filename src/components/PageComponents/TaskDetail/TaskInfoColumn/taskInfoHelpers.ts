@@ -121,6 +121,11 @@ export const estimateSizeLabel = (estimate: { estimate_index?: number } | null |
         ?.estimate_full_value
     : undefined;
 
+export const placeBelowTitle = (measuredTitleHeight: number) => {
+  const titleHeight = measuredTitleHeight ? `${measuredTitleHeight}px` : "var(--ticket-title-h, 0px)";
+  return { top: `calc(${titleHeight} + 16px)`, maxHeight: `calc(100dvh - ${titleHeight} - 32px)` };
+};
+
 export function resolveWaitingOnUser(
   membersAndOwner: { owner?: IUser | null; members?: { user: IUser }[] | null } | null | undefined,
   waitingOnUserId: number | null | undefined

@@ -15,6 +15,7 @@ export const archiveTaskNotification = async (taskId:number,currentUserId:number
         }
   
     }
+    return undefined;
 }
 
 

@@ -7,6 +7,8 @@ import { checkRestRateLimit } from "@/lib/api/rateLimit";
 import prisma from "@/lib/prisma";
 import { loadCurrentUser } from "@/lib/auth/currentUser";
 import { unauthorized } from "@/lib/api/response";
+import type { AgentId, ProjectId, TaskId, UserId } from "@/lib/ids";
+import type { Agent, Project, Task, User } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
 const summarySelect = {
@@ -22,7 +24,7 @@ const transcriptInclude = {
 };
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function pagedSessions(request: NextRequest, userId: number, ticketRowsEnabled: () => Promise<boolean>, noEmptyChats: boolean, agentId?: string) {
+async function pagedSessions(request: NextRequest, userId: UserId | User["id"], ticketRowsEnabled: () => Promise<boolean>, noEmptyChats: boolean, agentId?: AgentId | Agent["id"]) {
   const params = new URL(request.url).searchParams;
   const visible = {
     userId,
@@ -49,7 +51,7 @@ async function pagedSessions(request: NextRequest, userId: number, ticketRowsEna
   const limitText = params.get("limit") ?? "30";
   if (!/^[1-9]\d*$/.test(limitText) || Number(limitText) > 100) return invalid();
   const limit = Number(limitText);
-  const scope: { taskId?: number | null; projectId?: number } = {};
+  const scope: { taskId?: TaskId | Task["id"] | null; projectId?: ProjectId | Project["id"] } = {};
   for (const key of ["taskId", "projectId"] as const) {
     if (!params.has(key)) continue;
     const value = params.get(key)!;

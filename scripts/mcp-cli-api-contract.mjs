@@ -193,7 +193,7 @@ async function cliContract(base, binary, token, board, rest) {
     const id = created.task.id;
     taskRow(await rest(`/tasks?task_id=${id}`), id, title);
     const text = `CLI comment ${randomUUID()}`;
-    const comment = await run(["comments", "add", String(id), "--text", text]);
+    const comment = await run(["comments", "add", `id:${id}`, "--text", text]);
     requireThat(Number.isInteger(comment.comment?.id), "CLI comment: invalid receipt");
     const comments = await rest(`/comments?task_id=${id}`);
     requireThat(comments.comments?.some(row => row.id === comment.comment.id && row.text.includes(text)), "REST CLI comment: missing content");

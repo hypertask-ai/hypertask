@@ -1,3 +1,5 @@
+import type { ProjectId } from "@/lib/ids";
+
 export type BoardReadinessPerformanceEvent = {
   event: "app_board_readiness";
   properties: {
@@ -250,7 +252,7 @@ export type TaskCreateAiStepTimings = {
 type TaskCreateTraceRuntime = TaskCreateTraceScope &
   TaskCreateAiStepTimings & {
     accountId: number;
-    projectId: number;
+    projectId: ProjectId | number;
     startedAt: number;
     networkDurationMs: number | null;
     responseStatus: number;
@@ -352,7 +354,7 @@ export const beginTaskCreatePerformanceTrace = ({
   titleMs = null,
 }: {
   accountId: number;
-  projectId: number;
+  projectId: ProjectId | number;
   taskWriterMs?: number | null;
   titleMs?: number | null;
 }): TaskCreateTraceScope | null => {
@@ -403,7 +405,7 @@ export const recordTaskCreateResponse = ({
   scope,
 }: {
   accountId: number;
-  projectId: number;
+  projectId: ProjectId | number;
   networkDurationMs: number;
   responseStatus: number;
   serverTimings: TaskCreateServerTimings;

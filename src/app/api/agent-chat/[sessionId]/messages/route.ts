@@ -39,7 +39,10 @@ export async function POST(
     }
 
     const { sessionId } = await params;
-    const body = await request.json().catch(() => null);
+    const body = await request.json().catch((error: unknown) => {
+      console.warn("[agent-chat/messages] unreadable request body", error instanceof Error ? error.name : "unknown");
+      return null;
+    });
     const text = typeof body?.text === "string" ? body.text.trim() : "";
     if (!text || text.length > MAX_MESSAGE_LENGTH) {
       return NextResponse.json(

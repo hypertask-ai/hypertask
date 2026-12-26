@@ -62,20 +62,40 @@ test('a typo within two edits names the real tool', () => {
   assert.equal(nearestToolName('hypertask-get-tasks', ADVERTISED), 'hypertask_get_tasks')
 })
 
-test('an invented name never gets a misleading guess and points at the search', async () => {
+test('an invented name never gets a misleading guess and points at tools/list', async () => {
   const result = await refusal('hypertask-ticket-view', true)
   const text = result.result.content[0].text
   assert.equal(text.includes('Did you mean'), false)
   assert.equal(text.startsWith('Unknown tool hypertask-ticket-view.'), true)
-  assert.equal(text.includes('hypertask_search_tools'), true)
-  assert.equal(text.includes('hypertask_describe_tool'), true)
+  assert.equal(text.includes('call tools/list for the available names'), true)
+  assert.equal(text.includes('hypertask_search_tools'), false)
+  assert.equal(text.includes('hypertask_describe_tool'), false)
   assert.equal(nearestToolName('hypertask-ticket-view', ADVERTISED), undefined)
 })
 
 test('a missing name and an empty catalog still answer plainly', async () => {
   assert.equal(unknownToolMessage('', ['hypertask_list_tasks'], false), 'Unknown tool (missing). Refresh tools/list and choose an advertised tool name')
-  assert.equal(unknownToolMessage('', ['hypertask_list_tasks'], true), 'Unknown tool (missing). Tool names are snake_case, like hypertask_list_tasks; refresh tools/list or search it with hypertask_search_tools and hypertask_describe_tool.')
-  assert.equal(unknownToolMessage('nope', [], true), 'Unknown tool nope. Tool names are snake_case; refresh tools/list or search it with hypertask_search_tools and hypertask_describe_tool.')
+  assert.equal(unknownToolMessage('', ['hypertask_list_tasks'], true), 'Unknown tool (missing). Tool names are snake_case, like hypertask_list_tasks; call tools/list for the available names.')
+  assert.equal(unknownToolMessage('nope', [], true), 'Unknown tool nope. Tool names are snake_case; call tools/list for the available names.')
+})
+
+test('the advice names only tools the caller can see', async () => {
+  assert.equal(
+    unknownToolMessage('nope', ['hypertask_code_search', 'hypertask_code_execute'], true),
+    'Unknown tool nope. Tool names are snake_case, like hypertask_code_execute; find the operation with hypertask_code_search.'
+  )
+  assert.equal(
+    unknownToolMessage('nope', ['hypertask_search_tools', 'hypertask_describe_tool'], true),
+    'Unknown tool nope. Tool names are snake_case, like hypertask_describe_tool; refresh tools/list or search it with hypertask_search_tools and hypertask_describe_tool.'
+  )
+  const response = await handleStatelessMcpRequest(
+    call('hypertask_list_task'),
+    { token: 'test-token', clientId: '6' },
+    [{ ...listTool, hidden: true }, { ...listTool, name: 'hypertask_tasks' }],
+    { unknownToolHint: true }
+  )
+  const { result } = await response.json() as Record<string, any>
+  assert.equal(result.content[0].text.includes('hypertask_list_tasks'), false)
 })
 
 test('a tie between two candidates refuses to guess', () => {

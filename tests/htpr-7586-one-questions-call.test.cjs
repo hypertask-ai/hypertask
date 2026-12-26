@@ -12,7 +12,6 @@ const genericQuestions = ["What is blocking this ticket?", "Who should take the 
 
 function load(file, mocks) {
   return loadModule(file, {
-    "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen": { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG: "htpr-8032-phone-chat-fullscreen" },
     "@/lib/flags/definitions/htpr-8043-answer-buttons": { HTPR_8043_ANSWER_BUTTONS_FLAG: "htpr-8043-answer-buttons" },
     "@/lib/flags/definitions/htpr-10417-sidebar-onboarding": { HTPR_10417_SIDEBAR_ONBOARDING_FLAG: "htpr-10417-sidebar-onboarding" },
     "./OnboardingSidebarGuide": { OnboardingSidebarGuide: () => null },
@@ -69,7 +68,6 @@ async function withSidebar(options, check) {
     "./GuestBoardSpotlight": { GuestBoardSpotlight: () => null },
     "@/utils/generateTime": { default: () => "now" },
     "./taskSummaryAction": { taskSummaryActionFor: () => ({ label: "Summarize the current task", prompt: "/i Summarize the current task" }) },
-    "@/lib/flags/definitions/htpr-9031-chip-starters": { HTPR_9031_CHIP_STARTERS_FLAG: "htpr-9031-chip-starters" },
     "@/hooks/General/useHydrated": { useHydrated: () => true },
     "./MessageItem": { MessageItem: ({ message }) => React.createElement("div", null, message.content) },
     "./TypingIndicator": { TypingIndicator: () => React.createElement("span", null, "Loading") },

@@ -2,6 +2,7 @@ import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard"
 import { lockTaskTeamScope, TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence"
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 
 import prisma from '@/lib/prisma'
 import { findTaskByIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask'
@@ -24,6 +25,15 @@ const idFor = (v: unknown): number | null =>
 const ticketFor = (v: unknown): string | null =>
   typeof v === 'string' && v.trim() !== '' ? v.trim() : null
 
+const sessionBodySchema = z.looseObject({
+  task_id: z.unknown().optional(),
+  ticket_number: z.unknown().optional(),
+  project_id: z.unknown().optional(),
+  session_id: z.unknown().optional(),
+  status: z.unknown().optional(),
+  resume_command: z.unknown().optional(),
+})
+
 const SESSION_SELECT = {
   sessionId: true,
   taskId: true,
@@ -45,13 +55,11 @@ export async function POST(request: NextRequest) {
     const roleRefusal = await requireAgentWriteRole(ctx)
     if (roleRefusal) return roleRefusal
 
-    let body: Record<string, unknown>
+    let body: z.infer<typeof sessionBodySchema>
     try {
-      const parsed = await request.json()
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        return validationError('Request body must be a JSON object')
-      }
-      body = parsed as Record<string, unknown>
+      const parsedBody = sessionBodySchema.safeParse(await request.json())
+      if (!parsedBody.success) return validationError('Request body must be a JSON object')
+      body = parsedBody.data
     } catch {
       return NextResponse.json({ success: false, error: 'Request body must be valid JSON' }, { status: 400 })
     }

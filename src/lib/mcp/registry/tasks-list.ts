@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { TaskListItem } from '@/lib/mcp/operations/tasks/operation';
 import { assignedToFilterSchema, labelsFilterSchema, priorityFilterNoNoneSchema, statusFilterSchema } from '@/lib/mcp-server/validations/common/filters';
-import { withListQuerySchema } from '@/lib/mcp-server/validations/common/listQuery';
+import { listFilterSchema, withListQuerySchema } from '@/lib/mcp-server/validations/common/listQuery';
 import { paginationSchema, sortBySchema, sortOrderSchema } from '@/lib/mcp-server/validations/common/pagination';
 import { responseObject } from './list-fields';
 
@@ -58,11 +58,34 @@ const identifiedTasksResponseSchema = z.looseObject({ success: z.literal(true), 
 
 export type ListTasksResponse = z.infer<typeof listedTasksResponseSchema>;
 
+const tasksListQueryKeys: readonly string[] = [
+  ...Object.keys(tasksListRequestSchema.shape),
+  'projectId',
+  'project',
+  'board_id',
+  'boardId',
+  'task_id',
+  'ticket_number',
+  'unique_index',
+  ...Object.keys(listFilterSchema.unwrap().shape).map((key) => `filter.${key}`),
+];
+
+const tasksListQueryAliases: Readonly<Record<string, string>> = {
+  ticket: 'ticket_number',
+  ticketNumber: 'ticket_number',
+  id: 'task_id',
+  q: 'search',
+  board: 'board_id',
+  assignee: 'assigned_to',
+};
+
 export const tasksListOperation = {
   method: 'GET',
   path: '/api/mcp/tasks',
   request: tasksListRequestSchema,
   restRequest: tasksListRestRequestSchema,
+  queryKeys: tasksListQueryKeys,
+  queryAliases: tasksListQueryAliases,
   response: z.union([listedTasksResponseSchema, identifiedTasksResponseSchema]),
   statuses: statusFilterSchema.unwrap().options,
   sortFields: ['createdAt', 'updatedAt', 'dueDate', 'priority', 'title', 'id'],

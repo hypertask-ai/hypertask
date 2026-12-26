@@ -15,13 +15,13 @@ for (const mode of ['WATCH', 'ENFORCE', 'FLAG_ERROR']) {
     f.prisma.view = f.model(f.projects.map(project => ({ id: `view-${project.id}`, project_view: { projectId: project.id, project } })), 'view');
     f.prisma.report = f.model(f.tasks.map(task => ({ id: task.id, project: task.project })), 'report');
     const cache = f.load('src/lib/mcp/idempotency/idempotencyStore.ts', { '@/lib/redis': { getRedis: async () => redis } });
-    const key = (...scope) => cache.createIdempotencyRedisKey('create_task', f.user.id, 'fixture', {}, ...scope);
+    const key = (...scope) => cache.createIdempotencyRedisKey('create_task', f.user.id, 'fixture', ...scope);
     assert.equal(key(), key(undefined, null), 'unbound key remains byte-identical');
     assert.notEqual(key(), key(f.agent.id, teamScope));
     assert.notEqual(key(f.agent.id, teamScope), key('other-agent', teamScope));
     assert.notEqual(key(f.agent.id, teamScope), key(f.agent.id, { ...teamScope, accessBinding: 'owner:account-a:1' }));
     const old = { task: { id: 250, projectId: 25, title: 'B-cached' } };
-    cached.set(key(), JSON.stringify(old));
+    cached.set(key(), cache.createIdempotencyRecord({}, old));
     let writes = 0;
     const producer = async () => { writes++; return { task: { id: 150, projectId: 15, title: 'A-cached' } }; };
     await f.run(new NextRequest('http://localhost/api/mcp/tasks/create'), async () => {
@@ -42,16 +42,16 @@ for (const mode of ['WATCH', 'ENFORCE', 'FLAG_ERROR']) {
         ['view', { view: { id: 'view-15' } }, { view: { id: 'view-25', title: 'B-cached' } }],
         ['create_board', { board: { id: 15 } }, { board: { id: 25, title: 'B-cached' } }],
       ]) {
-        const replayKey = cache.createIdempotencyRedisKey(operation, f.user.id, 'legacy', {}, f.agent.id, teamScope);
-        cached.set(replayKey, JSON.stringify(aResult));
+        const replayKey = cache.createIdempotencyRedisKey(operation, f.user.id, 'legacy', f.agent.id, teamScope);
+        cached.set(replayKey, cache.createIdempotencyRecord({}, aResult));
         assert.equal((await cache.withIdempotency(operation, f.user.id, 'legacy', {}, producer, f.agent.id, teamScope)).idempotent_replayed, true);
-        cached.set(replayKey, JSON.stringify(bResult));
+        cached.set(replayKey, cache.createIdempotencyRecord({}, bResult));
         await assert.rejects(cache.withIdempotency(operation, f.user.id, 'legacy', {}, producer, f.agent.id, teamScope), cache.IdempotencyAccessError);
         assert.equal(writes, 1, 'a refusal cannot fall through to the producer');
       }
       f.pages[0].taskId = 250; f.pages[0].task = f.tasks[3];
-      const pageKey = cache.createIdempotencyRedisKey('create_page', f.user.id, 'legacy', {}, f.agent.id, teamScope);
-      cached.set(pageKey, JSON.stringify({ page: { publicId: 'page-15' } }));
+      const pageKey = cache.createIdempotencyRedisKey('create_page', f.user.id, 'legacy', f.agent.id, teamScope);
+      cached.set(pageKey, cache.createIdempotencyRecord({}, { page: { publicId: 'page-15' } }));
       await assert.rejects(cache.withIdempotency('create_page', f.user.id, 'legacy', {}, producer, f.agent.id, teamScope), cache.IdempotencyAccessError);
       assert.equal(writes, 1);
       const lookup = f.prisma.task.findFirst;

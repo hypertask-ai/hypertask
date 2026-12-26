@@ -26,7 +26,7 @@
     "check inbox": ["hypertask_inbox.list"],
     "start timer": ["hypertask_time.start"],
     "log time": ["hypertask_time.log"],
-    "list agents": ["hypertask_agents.list"],
+    "list agents": ["hypertask_agents.list", "hypertask_agents.presence"],
     "attach file": ["hypertask_attachments.attach"],
     "create view": ["hypertask_views.create"],
     "list skills": ["hypertask_skills.list"]

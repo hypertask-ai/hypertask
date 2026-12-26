@@ -5,8 +5,8 @@ const { spawnSync } = require('node:child_process')
 const { load } = require('./task-route-loader.cjs')
 
 const { assertAgentWriting, AgentWritingError } = load('src/lib/agents/writing.ts')
-const { MAX_CHECK_TEXT_LENGTH, dropBlockquotes, stripTags } = load('src/lib/text/safeHtmlText.mjs')
-const ticket = load('src/lib/tickets/plainLanguageTicket.mjs')
+const { MAX_CHECK_TEXT_LENGTH, dropBlockquotes, stripTags } = load('src/lib/text/safeHtmlText.ts')
+const ticket = load('src/lib/tickets/plainLanguageTicket.ts')
 const question = `<p><strong>What this is:</strong> A choice about search.</p>
 <ul><li>Search misses reminders.</li><li>People lose work.</li><li>The change restores search.</li></ul>
 <p><strong>Question:</strong> Restore search?</p>

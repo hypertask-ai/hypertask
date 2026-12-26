@@ -1,4 +1,5 @@
 import { inboxConfig } from "@/lib/configs/inbox.config";
+import type { CommentId, TaskId } from "@/lib/ids";
 
 export const toLines = (html: string) => {
   let text = html.replace(/<\/(p|div|li|h[1-6]|blockquote)>|<br\s*\/?>/gi, "\n");
@@ -20,8 +21,8 @@ export const isQuestionComment = (text: string | null | undefined) =>
   toLines(text ?? "").some((line) => QUESTION_PREFIX.test(line));
 
 export type DecisionMentionComment = {
-  taskId: number;
-  commentId: number;
+  taskId: TaskId | number;
+  commentId: CommentId | number;
   text: string | null;
   commentText: string | null;
   createdAt: Date;
@@ -29,8 +30,8 @@ export type DecisionMentionComment = {
 
 export const pickDecisionComments = (
   mentionComments: readonly DecisionMentionComment[],
-  viewerComments: readonly { taskId: number; createdAt: Date }[],
-  blockerClears: readonly { taskId: number; createdAt: Date }[] = [],
+  viewerComments: readonly { taskId: TaskId | number; createdAt: Date }[],
+  blockerClears: readonly { taskId: TaskId | number; createdAt: Date }[] = [],
 ): Map<number, DecisionMentionComment> => {
   const lastReply = new Map<number, number>();
   for (const comment of [...viewerComments, ...blockerClears]) {
@@ -53,7 +54,7 @@ export const pickDecisionComments = (
 
 export const withDecisionCommentAnchor = (
   href: string,
-  commentId: number | undefined,
+  commentId: CommentId | number | undefined,
   enabled: boolean,
 ): string => enabled && commentId
   ? `${href.split("#")[0]}${inboxConfig.urls.commentHash(commentId)}`

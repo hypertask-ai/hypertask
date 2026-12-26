@@ -114,3 +114,5 @@ const TOOL_SUMMARY_BY_NAME: Record<string, string> = Object.fromEntries(
 export function summaryForToolName(name: string, fallback: string): string {
   return TOOL_SUMMARY_BY_NAME[name] ?? fallback
 }
+
+export const CODE_SEARCH_TOOL_NAME = buildToolName('code_search')

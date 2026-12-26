@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getRedis } from '@/lib/redis'
+import type { UserId } from '@/lib/ids'
 
 const WINDOW_SECONDS = 60
 const LIMITS = { read: 120, write: 60 } as const
@@ -15,7 +16,7 @@ return count
 `
 
 export async function checkRestRateLimit(
-  userId: number,
+  userId: UserId | number,
   bucket: keyof typeof LIMITS,
 ): Promise<NextResponse | null> {
   const seconds = Math.floor(Date.now() / 1000)

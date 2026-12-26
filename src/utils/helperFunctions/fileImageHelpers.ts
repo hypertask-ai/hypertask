@@ -129,6 +129,7 @@ export async function imageResizer  (file:File)  {
 
     } catch (err) {
     }
+  return undefined;
 }
 
 export function convertTimestampToFormattedDate(timestamp: number): string {
