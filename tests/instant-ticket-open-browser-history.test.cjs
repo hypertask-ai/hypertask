@@ -78,7 +78,7 @@ test("real history Back hides the stale ticket without refresh; Forward restores
       React.createElement("h1", { id: "title-input" }, "Cached detail")) },
     "@/lib/navigation/cachedTaskDetail": cache,
     "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },
-    "./InstantTicketShell": { __esModule: true, default: () => null, useTicketHydrated: () => false },
+    "@/hooks/Task Detail/useTicketShell": { loadTicketShell: async () => {}, useTicketHydrated: () => false, useTicketShell: () => undefined },
     "@/utils/helperFunctions/helperFunctions": { returnIfModalOrInputActive: () => false },
     "@/lib/constants/constants": { REACT_QUERY_KEYS: { uploadStates: ["Uploading_States"] } },
     "@/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/TopRow/DescriptionEmojiButton": {},
