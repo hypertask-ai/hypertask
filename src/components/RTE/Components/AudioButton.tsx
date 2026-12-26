@@ -4,7 +4,6 @@ import { Check, ChevronDown, Loader2, Mic, X } from "lucide-react";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { cn } from "@/utils/undoActions/helperFuncs";
-import type { Editor } from "@tiptap/react";
 import { aiTaskWriterConfig } from "@/lib/configs/aiTaskWriter.config";
 import { audioTranscriptRoute } from "@/lib/constants/APIRouteConstants";
 import { currentProjectAtom, inViewObjectAtom } from "@/store";
@@ -17,42 +16,12 @@ import {
   resolveDictationProjectId,
 } from "@/lib/dictationCapture";
 import { MAX_DICTATION_AUDIO_BYTES } from "@/lib/dictationLimits";
-import { collectDictationTranscriptFromSse } from "@/lib/dictationSse";
 import { mobileMicPresentation } from "./mobileAudioButtonPresentation";
-import type {
-  MobileMicPresentation,
-  MobileMicPrimaryTone,
-} from "./mobileAudioButtonPresentation";
-import type {
-  DictationCoordinator,
-  DictationLease,
-} from "@/lib/dictationCoordinator";
+import type { DictationLease } from "@/lib/dictationCoordinator";
 import * as dictation from "./audioDictationLifecycle";
+import * as audio from "./audioRecordingHelpers";
 
-interface IProp {
-  callbackHandler: (text: string, setContent?: boolean) => void;
-  toggleRecording: (val: boolean) => void;
-  editor: Editor | null;
-  defaultContent?: string;
-  id: string;
-  visualizerClassName?: string;
-  globalRecording?: boolean;
-  hasText?: boolean;
-  onProcessingChange?: (processing: boolean) => void;
-  className?: string;
-  wrapperClassName?: string;
-  idleLabel?: string;
-  ariaLabel?: string;
-  mobilePresentation?: MobileMicPresentation;
-  mobilePrimaryTone?: MobileMicPrimaryTone;
-  dictationCoordinator?: DictationCoordinator;
-  disabled?: boolean;
-  active?: boolean;
-  projectId?: number | null;
-  hideDevicePicker?: boolean;
-  hoverTooltip?: { text: string; keyCombination: string[] };
-  stopButtonId?: string;
-  cancelButtonId?: string;
+interface IProp extends audio.AudioButtonBaseProps {
   compactListeningPill?: boolean;
   compactRecordingPill?: boolean;
   primaryMic?: boolean;
@@ -60,12 +29,6 @@ interface IProp {
 
 const DEVICE_STORAGE_KEY = "ht-dictation-deviceId";
 const MIN_BLOB_BYTES = 1200;
-
-type AudioCtor = typeof AudioContext;
-const getAudioContextCtor = (): AudioCtor | undefined =>
-  window.AudioContext ||
-  (window as typeof window & { webkitAudioContext?: AudioCtor })
-    .webkitAudioContext;
 
 export const AudioButton = ({
   callbackHandler,
@@ -200,17 +163,7 @@ export const AudioButton = ({
     isCurrent: () => boolean = () => true,
   ): Promise<MediaStream | null> => {
     stopStream();
-    let stream: MediaStream;
-    let usedFallback = false;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: deviceId ? { deviceId: { exact: deviceId } } : true,
-      });
-    } catch (error) {
-      if (!deviceId) throw error;
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      usedFallback = true;
-    }
+    const { stream, usedFallback } = await audio.openMicrophone(deviceId);
     if (!isCurrent()) { stream.getTracks().forEach((t) => t.stop()); return null; }
     if (usedFallback) {
       setSelectedDeviceId(null);
@@ -222,7 +175,7 @@ export const AudioButton = ({
     }
     streamRef.current = stream;
     try {
-      const Ctor = getAudioContextCtor();
+      const Ctor = audio.getAudioContextCtor();
       if (!Ctor) { recordStreamRef.current = stream; return stream; }
       if (!audioContextRef.current || audioContextRef.current.state === "closed") {
         audioContextRef.current = new Ctor();
@@ -237,78 +190,15 @@ export const AudioButton = ({
     } catch (error) { dictation.discardStream(stream, streamRef.current, stopStream); throw error; }
   };
 
-  const computeLevel = (): number => {
-    const analyser = analyserRef.current;
-    if (!analyser) return 0;
-    const buf = new Uint8Array(analyser.fftSize);
-    analyser.getByteTimeDomainData(buf);
-    let sum = 0;
-    for (let i = 0; i < buf.length; i++) {
-      const v = (buf[i] - 128) / 128;
-      sum += v * v;
-    }
-    const rms = Math.sqrt(sum / buf.length);
-    const target = 0.6;
-    if (rms > 0.02) {
-      gainRef.current = gainRef.current * 0.92 + (target / Math.max(rms, 0.04)) * 0.08;
-    }
-    gainRef.current = Math.min(gainRef.current, 6);
-    return Math.min(1, rms * gainRef.current);
-  };
-
-  const drawBars = (canvas: HTMLCanvasElement) => {
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    if (canvas.width !== Math.round(rect.width * dpr) ||
-        canvas.height !== Math.round(rect.height * dpr)) {
-      canvas.width = rect.width * dpr;
-      canvas.height = rect.height * dpr;
-    }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, rect.width, rect.height);
-    ctx.fillStyle = getComputedStyle(canvas).color || "#999a9d";
-
-    if (canvas.hasAttribute("data-level-dots")) {
-      const dots = 6;
-      const latest = barsRef.current[barsRef.current.length - 1] ?? 0;
-      const lit = Math.max(1, Math.min(dots, Math.ceil(latest * dots)));
-      const lit_color = ctx.fillStyle;
-      const muted = getComputedStyle(document.documentElement).getPropertyValue("--color-text-light-gray").trim() || "#8e9093";
-      for (let i = 0; i < dots; i++) {
-        ctx.fillStyle = i < lit ? lit_color : muted;
-        ctx.fillRect(i * 4, 0, 2, 2);
-      }
-      return;
-    }
-
-    const bw = 3;
-    const gap = 2;
-    const step = bw + gap;
-    const n = Math.max(1, Math.floor(rect.width / step));
-    const mid = rect.height / 2;
-    const arr = barsRef.current;
-    for (let i = 0; i < n; i++) {
-      const idx = arr.length - n + i;
-      const val = idx >= 0 ? arr[idx] || 0 : 0;
-      const h = Math.max(2, val * (rect.height - 4));
-      const x = i * step;
-      ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(x, mid - h / 2, bw, h, 1.5);
-      else ctx.rect(x, mid - h / 2, bw, h);
-      ctx.fill();
-    }
-  };
-
   const drawFrame = () => {
-    const v = computeLevel();
-    barsRef.current.push(v);
+    const { level, gain } = audio.sampleLevel(analyserRef.current, gainRef.current);
+    gainRef.current = gain;
+    barsRef.current.push(level);
     if (barsRef.current.length > 2000) {
       barsRef.current = barsRef.current.slice(-1500);
     }
-    if (recordingRef.current && waveCanvasRef.current) drawBars(waveCanvasRef.current);
-    if (menuOpenRef.current && miniCanvasRef.current) drawBars(miniCanvasRef.current);
+    if (recordingRef.current && waveCanvasRef.current) audio.drawBars(waveCanvasRef.current, barsRef.current);
+    if (menuOpenRef.current && miniCanvasRef.current) audio.drawBars(miniCanvasRef.current, barsRef.current);
 
     if (!recordingRef.current && !menuOpenRef.current) {
       rafRef.current = null;
@@ -356,14 +246,7 @@ export const AudioButton = ({
       }
 
       audioChunksRef.current = [];
-      const mimeType =
-        ["audio/webm", "audio/mp4", "audio/m4a"].find((t) =>
-          MediaRecorder.isTypeSupported(t),
-        ) || "";
-      const mediaRecorder = new MediaRecorder(
-        recordStreamRef.current ?? stream,
-        mimeType ? { mimeType } : undefined,
-      );
+      const mediaRecorder = audio.createRecorder(recordStreamRef.current ?? stream);
       mediaRecorderRef.current = mediaRecorder;
       mediaRecorder.addEventListener("dataavailable", (event) => {
         if (event.data.size > 0) audioChunksRef.current.push(event.data);
@@ -437,19 +320,11 @@ export const AudioButton = ({
       return;
     }
 
-    const readBlobAsBase64 = () =>
-      new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.readAsDataURL(audioBlob);
-        reader.onloadend = () => resolve(reader.result as string);
-        reader.onerror = reject;
-      });
-
     const htmlContent = editor?.getHTML() ?? "";
     const textContent = defaultContent ?? editor?.getText();
 
     try {
-      const base64Audio = await readBlobAsBase64();
+      const base64Audio = await audio.readBlobAsBase64(audioBlob);
       const response = await fetch(audioTranscriptRoute, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -479,20 +354,7 @@ export const AudioButton = ({
         else newContent = audioImproved;
         if (canDeliver()) callbackHandler(newContent, true);
       } else {
-        const decoder = new TextDecoder();
-        const streamReader = response.body?.getReader();
-        const sseChunks: string[] = [];
-
-        while (streamReader) {
-          const result = await streamReader.read();
-          if (!result) break;
-          const { done, value } = result;
-          if (done) break;
-          sseChunks.push(decoder.decode(value, { stream: true }));
-        }
-        sseChunks.push(decoder.decode());
-
-        const transcript = collectDictationTranscriptFromSse(sseChunks);
+        const transcript = await audio.readTranscript(response);
         if (transcript && canDeliver()) {
           const prefix =
             textContent && textContent.length > 0 ? " " : "";
@@ -693,18 +555,7 @@ export const AudioButton = ({
                 mobilePresentation,
                 primaryTone: mobilePrimaryTone,
               });
-            let micColorClassName = "text-icon-dark-gray hover:text-white-black";
-            if (prominent) {
-              micColorClassName = "text-icon-dark-gray";
-              if (!hasText) {
-                micColorClassName = "text-white-black-inverted";
-                if (mobilePrimaryTone === "ai") {
-                  micColorClassName = "text-white";
-                } else if (mobilePrimaryTone === "primary") {
-                  micColorClassName = "text-primary-foreground";
-                }
-              }
-            }
+            const micColorClassName = audio.micColorClass(prominent, hasText, mobilePrimaryTone);
             return (
               <div
                 id={id}
