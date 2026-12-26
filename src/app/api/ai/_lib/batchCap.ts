@@ -4,7 +4,7 @@ import {
   FREE_TEAM_AI_ALLOWANCE_USD,
   PAID_TEAM_AI_ALLOWANCE_USD,
 } from "@/lib/aiAllowancePolicy";
-import { teamIdSchema, userIdSchema } from "@/lib/ids";
+import { teamIdSchema } from "@/lib/ids";
 import { getTeamGatewayFunding } from "@/app/api/ai/_lib/byokKeys";
 import { resolveTeamAllowancePolicy } from "@/app/api/ai/_lib/planAllowancePolicy";
 import { SharedAiAllowanceExceededError, teamAllowanceSnapshot } from "@/app/api/ai/_lib/sharedAllowance";
@@ -15,7 +15,6 @@ export async function assertBatchWithinTeamCap(args: {
   gatewayKey: string;
 }) {
   const teamId = teamIdSchema.parse(args.teamId);
-  const userId = userIdSchema.parse(args.userId);
   const funding = await getTeamGatewayFunding(
     { trustedTeamId: teamId },
     { includeProvenance: true },
@@ -30,7 +29,7 @@ export async function assertBatchWithinTeamCap(args: {
       ? FREE_TEAM_AI_ALLOWANCE_USD
       : PAID_TEAM_AI_ALLOWANCE_USD;
   const snapshot = await teamAllowanceSnapshot(teamId, allowanceUsd, policy, {
-    userId,
+    userId: args.userId,
     gatewayApiKey: funding.apiKey,
     fundingSource: funding.source,
   });
