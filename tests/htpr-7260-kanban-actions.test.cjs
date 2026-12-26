@@ -100,7 +100,6 @@ test("shortcut footer publishes measured clearance, tracks resize and scrollbar 
     useRecoilState: () => [scroll, () => {}], isXScrollOnKanbanAtom: {},
     KBDElement: ({ content }) => React.createElement("kbd", null, content),
     X: props => React.createElement("button", { ...props, "aria-label": "Dismiss tips" }),
-    useFlag: () => false, HTPR_9018_QUICK_TIPS_FLAG: "htpr-9018-quick-tips",
   } }).TipsComp;
   let visible = true;
   const render = (rail = false) => ui.render(visible ? React.createElement(Footer, {
