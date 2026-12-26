@@ -30,10 +30,7 @@ export async function DELETE(req: NextRequest) {
     const userCookie = cookieStore.get("nookies_user");
 
 
-    const currentUser = await loadCurrentUser(req.headers, true).catch((error: unknown) => {
-      console.warn("[ai-chat/delete-session] Could not load the signed-in user", error instanceof Error ? error.message : "unknown error");
-      return null;
-    });
+    const currentUser = await loadCurrentUser(req.headers, true).catch(() => null);
     const { isValid, user } = currentUser
       ? { isValid: true, user: currentUser.user }
       : isValidUser(userCookie?.value);
