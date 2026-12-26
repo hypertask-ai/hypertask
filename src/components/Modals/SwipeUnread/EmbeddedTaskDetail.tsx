@@ -4,18 +4,18 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import Unauthorized from "@/app/unauthorized/page";
 import { TaskAccessDeniedError } from "@/lib/navigation/cachedTaskDetail";
-import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
+import { useTaskContext , TasksProvider } from "@/lib/contexts/TaskDetail/TaskProvider";
 import { mergeRealtimeTaskDetail, preserveTaskAssigneesChangedDuringFetch, shouldPreserveTaskEditorContent } from "@/lib/realtime/taskDetailRefresh";
 
 import TaskDetail from "@/app/detail/[...slug]/TaskDetailComp";
 import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
 import globalConstants from "@/lib/constants";
 import { FollowersProvider } from "@/lib/contexts/TaskDetail/FollowersProvider";
-import { TasksProvider } from "@/lib/contexts/TaskDetail/TaskProvider";
 import { useRecoilValue } from "@/lib/state";
 import type { ITask } from "@/models/model";
 import { currentUserAtom } from "@/store";
 import { fetchCommentsHelper } from "@/utils/api/Task Detail";
+import { threadFitsFirstPicture } from "@/lib/taskDetail/standInThread";
 
 import { fetchScopedTaskDetail, taskDetailReadKey, shouldRefetchDetailOnMount, TASK_DETAIL_READ_FRESH_MS } from "@/lib/taskDetailReads";
 
@@ -105,9 +105,11 @@ const EmbeddedTaskDetail = ({
     enabled: embedded && Boolean(currentUser?.id),
   });
 
+  const opensWithComments = useRef(false);
   const initialSerializedTask = useRef<string | undefined>(undefined);
   if (taskQuery.data && initialSerializedTask.current === undefined) {
     initialSerializedTask.current = JSON.stringify(taskQuery.data);
+    opensWithComments.current = !embedded && threadFitsFirstPicture(commentsQuery.data);
   }
 
   if (embedded && (taskQuery.isError || commentsQuery.isError)) {
@@ -158,6 +160,8 @@ const EmbeddedTaskDetail = ({
       embedded={embedded}
       cachedNavigation={false}
       cachedEditorAfterPaint={!embedded}
+      descriptionStart={opensWithComments.current ? "server" : undefined}
+      viewer={opensWithComments.current ? currentUser : undefined}
       scrollElementRef={scrollElementRef}
     >
       {embedded ? detail : (

@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Circle } from "lucide-react";
 import type { InboxTabMeta } from "@/utils/helperFunctions/helperFunctions";
+import { PRESS_FEEDBACK } from "@/lib/configs/general.config";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import { useGlobalUIState } from "@/components/ProviderGlobal/useGlobalUIState";
 import { useRecoilValue } from "@/lib/state";
@@ -129,6 +130,7 @@ const MobileInboxSplitDock = ({
               className={cn(
                 "relative flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1 border-t-2 px-2 text-dense font-medium outline-none",
                 "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white-black",
+                PRESS_FEEDBACK,
                 active
                   ? "border-white-black text-white-black"
                   : "border-transparent text-text-light-gray",

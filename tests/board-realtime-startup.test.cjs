@@ -22,7 +22,7 @@ function bindingTarget(properties) {
   };
 }
 
-async function mountBoardRealtime(t, { realtime = false, subscribed = false, seeded = false, stopStartupRefetches = false, url = "https://app.hypertask.ai/project?id=15", intervalMs = 10_000 } = {}) {
+async function mountBoardRealtime(t, { realtime = false, subscribed = false, seeded = false, url = "https://app.hypertask.ai/project?id=15", intervalMs = 10_000 } = {}) {
   const dom = new JSDOM("<div id='root'></div>", {
     url,
     pretendToBeVisual: true,
@@ -62,8 +62,6 @@ async function mountBoardRealtime(t, { realtime = false, subscribed = false, see
   const mocks = {
     react: React,
     "@tanstack/react-query": { useQueryClient: () => queryClient },
-    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-9931-stop-startup-refetches" && stopStartupRefetches },
-    "@/lib/flags/keys": { HTPR_9931_STOP_STARTUP_REFETCHES_FLAG: "htpr-9931-stop-startup-refetches" },
     "@/lib/firstScreen/SurfaceContext": { useFirstScreenSurface: () => null },
     "@/lib/firstScreen/boardDocument": { getBoardDocument: () => seeded ? {} : null },
     "@/lib/realtime/client": {
@@ -207,14 +205,14 @@ test("the local build opt-in does not accelerate a non-loopback fallback", async
 
 test("rerendering preserves the subscription and every real event uses scoped reconciliation", async (t) => {
   const board = await mountBoardRealtime(t, { realtime: true, subscribed: true });
-  assert.equal(board.fullReconciles.length, 1, "one catch-up covers the query/subscription gap");
+  assert.equal(board.fullReconciles.length, 0, "the first subscription reuses the initial board load");
   await board.render();
   assert.equal(board.subscribes(), 1);
-  assert.equal(board.fullReconciles.length, 1, "rerendering must not run catch-up again");
+  assert.equal(board.fullReconciles.length, 0, "rerendering must not run catch-up");
 
   await board.emit(board.channel, "board:changed", { action: "create" });
   assert.equal(board.scopedReconciles.length, 1);
-  assert.equal(board.fullReconciles.length, 1);
+  assert.equal(board.fullReconciles.length, 0);
   await board.render();
   await board.emit(board.channel, "board:changed", { action: "archive" });
   assert.equal(board.scopedReconciles.length, 2);
@@ -222,21 +220,21 @@ test("rerendering preserves the subscription and every real event uses scoped re
     [board.queryClient, 15, 8],
     [board.queryClient, 15, 8],
   ]);
-  assert.equal(board.fullReconciles.length, 1);
+  assert.equal(board.fullReconciles.length, 0);
   assert.deepEqual(board.triggers, ["event", "event"]);
   assert.equal(board.subscribes(), 1);
 });
 
-test("a document catches the subscription gap with a scoped background read, then re-proves access on reconnect", async (t) => {
+test("a server-seeded document skips the startup catch-up, then re-proves access on reconnect", async (t) => {
   const board = await mountBoardRealtime(t, { realtime: true, seeded: true });
   assert.equal(board.fullReconciles.length, 0);
   assert.equal(board.scopedReconciles.length, 0);
   board.channel.subscribed = true;
   await board.emit(board.channel, "pusher:subscription_succeeded");
-  assert.deepEqual(board.scopedReconciles, [[board.queryClient, 15, 8, { background: true }]]);
+  assert.deepEqual(board.scopedReconciles, []);
   assert.equal(board.fullReconciles.length, 0);
   await board.emit(board.channel, "pusher:subscription_succeeded");
-  assert.equal(board.scopedReconciles.length, 1);
+  assert.equal(board.scopedReconciles.length, 0);
   board.connection.state = "connecting";
   await board.emit(board.connection, "state_change", { previous: "connected", current: "connecting" });
   board.connection.state = "connected";

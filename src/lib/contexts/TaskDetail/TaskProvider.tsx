@@ -214,7 +214,7 @@ const TasksProvider: React.FC<TaskContextProps> = ({ children, ...props }) => {
   const [newCommentsSnapshotReady, setNewCommentsSnapshotReady] =
     useState<boolean>(false);
   const hydrated = useHydrated();
-  const [liveRowsPending, setLiveRowsPending] = useState(() => props.descriptionStart === "server" && !hydrated);
+  const [liveRowsPending, setLiveRowsPending] = useState(() => props.descriptionStart === "server" && (!hydrated || !!props.cachedEditorAfterPaint));
   const showLiveRows = useCallback(() => startTransition(() => setLiveRowsPending(false)), []);
   const liveRowsPendingFor = useCallback((descriptionFirst: boolean) => descriptionFirst && liveRowsPending, [liveRowsPending]);
   const queryClient = useQueryClient();

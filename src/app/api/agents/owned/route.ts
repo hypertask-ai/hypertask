@@ -25,7 +25,9 @@ const startQuery = <T,>(query: PromiseLike<T>): Promise<T> => {
   const started = new Promise<T>((resolve, reject) => {
     query.then(resolve, reject);
   });
-  started.catch(() => {});
+  started.catch((error: unknown) => {
+    console.warn("[agents owned] Query failed", error instanceof Error ? error.name : "unknown");
+  });
   return started;
 };
 

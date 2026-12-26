@@ -28,8 +28,8 @@ function withBrowserGlobals(t) {
 test("the ticket page load carries its tags in the same shape as the metadata read", () => {
   const include = read("src/utils/controllers/taskDetail/load.ts").match(/export function taskDetailInclude[\s\S]*?satisfies Prisma\.TaskInclude/)?.[0];
   assert.ok(include);
-  assert.match(include, /\n    taskLabels: \{ include: \{ label: true \} \},/);
-  assert.match(read("src/lib/api/task-writes/detail-meta-read.ts"), /taskLabels: \{ include: \{ label: true \} \},/);
+  assert.match(include, /\n    taskLabels: \{ include: \{ label: true \}, orderBy: \{ id: "asc" \} \},/);
+  assert.match(read("src/lib/api/task-writes/detail-meta-read.ts"), /taskLabels: \{ include: \{ label: true \}, orderBy: \{ id: "asc" \} \},/);
 });
 
 test("ticket detail seeds tags from the loaded ticket", () => {
@@ -111,6 +111,7 @@ const Thread = loadModule("src/components/PageComponents/TaskDetail/CommentAndDe
   "next/dynamic": { default: () => noop },
   "./DescriptionContainer": { default: childrenOnly },
   "./DescriptionContainer/TopRow/DescriptionTopRow": { default: noop },
+  "./DescriptionContainer/BottomRow/DescriptionReactions": { default: noop },
   "@/lib/contexts/TaskDetail/DescriptionProvider": { useDescriptionAndCommentsContext: () => ({ comments: [{ id: "77", text: "Newest" }], stacked: {}, description: "Ticket body" }) },
   "./DescriptionContainer/StaticDescriptionShell": { StaticDescriptionFrame: ({ html }) => React.createElement("article", null, html) },
   "@/utils/helperFunctions/linkifyHtml": { linkifyHtml: (html) => html },

@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { reportError } from "@/lib/errors/reportError";
+import type { UserId } from "@/lib/ids";
 import { deliverManagerAlert } from "./manager";
 import { claimDelivery, evaluateAlerts, finishDelivery, type AlertSample } from "./store";
 import type { AlertEnvironment } from "./policy";
@@ -62,7 +63,7 @@ async function runAlertCycle(environment: AlertEnvironment, sample?: AlertSample
 }
 
 export async function recordAiChatAlertSample(turn: {
-  userId: number;
+  userId: UserId | number;
   outcome: AiChatTurnOutcome;
   latencyMs: number;
 }) {
