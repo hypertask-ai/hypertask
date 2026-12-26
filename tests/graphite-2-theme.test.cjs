@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const { loadModule: load } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 const { JSDOM } = require("jsdom");
 const root = path.resolve(__dirname, "..");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(root, "src") } });
@@ -215,19 +216,24 @@ test("server document gates Graphite 2 without changing other saved themes", asy
     "@/components/ErrorBoundary/ClientErrorReporter", "@/lib/ai/AiChipEventRecorder", "@/components/System/DeploySkewGuard",
     "@/components/FilesImageFallback",
   ];
-  for (const [theme, off, on, restored] of [
-    ["graphite-2", "system", "graphite-2", "graphite-2"],
-    ["graphite", "graphite", "graphite-2", "graphite"],
-    ["porcelain", "porcelain", "porcelain", "porcelain"],
-    ["amoled", "amoled", "amoled", "amoled"],
-    ["dia", "dia", "porcelain", "dia"],
-  ]) for (const [enabled, restore, expected] of [[false, false, off], [true, false, on], [true, true, restored]]) {
+  for (const [theme, off] of [
+    ["graphite-2", "system"],
+    ["graphite", "graphite"],
+    ["porcelain", "porcelain"],
+    ["amoled", "amoled"],
+    ["dia", "dia"],
+  ]) for (const [enabled, expected] of [[false, off], [true, theme]]) {
     const { default: RootLayout } = load("src/app/layout.tsx", {
       ...Object.fromEntries(unused.map(name => [name, {}])),
       "next/headers": { cookies: async () => ({ get: name => name === "theme" ? { value: theme } : undefined }) },
       "@/lib/auth/session": { SESSION_COOKIE: "ht_session", verifySession: () => ({ id: 985 }) },
-      "@/lib/themeVisibilityServer": { readThemeVisibility: async () => ({ restore, loaded: true, system: restore, porcelain: restore, graphite: restore, amoled: restore, dia: restore }) },
-      "@/lib/flags": { isFeatureEnabled: async key => key === flag ? enabled : false },
+      "@/lib/themeVisibilityServer": {},
+      "server-only": {},
+      "@/lib/flags": {
+        ...stubFlags({ "htpr-9000-square-corners": false }),
+        featureFlagsForUser: async () => ({ [flag]: enabled }),
+        RETIRED_FEATURE_FLAG_KEYS: new Set(),
+      },
       "@/utils/serverActions": { isMobileDevice: async () => ({ isMobile: false, isApple: false }) },
       "@/lib/configs/auth.config": { default: { cookies: { theme: "theme", defaultTheme: "system" } } },
       "@/lib/configs/general.config": { DIV_ID_CONSTANTS: { bodyLayout: "body-layout" } },

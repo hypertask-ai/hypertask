@@ -67,7 +67,6 @@ const RAIL_CONSUMER_FILES = [
   "../src/app/[...boardURL]/LandingPage.tsx",
   "../src/components/PageComponents/Calendar/index.tsx",
   "../src/components/Global/BottomSettings_QuickTips.tsx",
-  "../src/components/Global/NotificationPromoteBanner.tsx",
 ];
 
 test("every appShellRailOn consumer offsets via the shared --app-shell-rail-w var", () => {

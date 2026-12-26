@@ -48,8 +48,6 @@ import {
 import type { BlockerUser } from "./BlockerChip";
 import { splitAssignees } from "@/lib/assignees";
 import { useKanbanBulkSelection } from "@/lib/contexts/Kanban/BulkSelectionContext";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9922_DEFER_BOARD_WARMING_FLAG } from "@/lib/flags/keys";
 import type { DraggableProvided, DraggableStateSnapshot } from "@hello-pangea/dnd";
 
 interface IProps {
@@ -755,11 +753,8 @@ const TaskContentWithOwnDrafts = React.memo(function TaskContentWithOwnDrafts(pr
 });
 
 export default function Task(props: IProps) {
-  const deferBoardWarming = useFlag(HTPR_9922_DEFER_BOARD_WARMING_FLAG);
   const boardCardData = useBoardCardData(props.task.projectId);
-  const contentProps = deferBoardWarming
-    ? { ...props, phoneHoldSelect: true, deferBoardWarming: true }
-    : { ...props, phoneHoldSelect: true, deferBoardWarming: false };
+  const contentProps = { ...props, phoneHoldSelect: true, deferBoardWarming: true };
   return (boardCardData) ? (
     <MemoizedTaskContent {...contentProps} hasDraft={boardCardData.draftTaskIds.has(props.task.id)} />
   ) : (

@@ -110,9 +110,9 @@ test('sidebar children follow their own flags and retired theme flags stay visib
   assert.deepEqual(result.visibility, { restore: true, loaded: true, system: true, porcelain: true, graphite: true, amoled: true, dia: true });
 });
 
-test('RootLayout batches behind its flag and keeps serial lookups when the flag is off', async () => {
-  for (const batch of [true, false]) for (const scenario of ['shell', 'board', 'inbox', 'first-visit', 'rsc', 'anonymous']) {
-    const label = `${scenario} batch ${batch}`;
+test('RootLayout reads its switches in one batch', async () => {
+  for (const scenario of ['shell', 'board', 'inbox', 'first-visit', 'rsc', 'anonymous']) {
+    const label = scenario;
     const shell = { flags: { accountId: 985, values: {} } };
     const document = { flags: shell.flags, display: { isMobile: false } };
     let shellReads = 0;
@@ -137,10 +137,8 @@ test('RootLayout batches behind its flag and keeps serial lookups when the flag 
       '@/lib/auth/session': { verifySession: () => scenario === 'anonymous' ? null : { id: 985 } },
       '@/lib/flags': { isFeatureEnabled: async (key, id) => {
         assert.equal(id, scenario === 'anonymous' ? -1 : 985);
-        if (key === 'htpr-9919-batch-layout-flags') return batch;
         if (key === 'htpr-9000-square-corners') return scenario !== 'anonymous';
-        assert.equal(batch, false, `unexpected serial lookup ${key}`);
-        return false;
+        assert.fail(`unexpected serial lookup ${key}`);
       } },
       '@/lib/themeVisibilityServer': { readThemeVisibility: async () => ({ loaded: true, restore: false }) },
       '@/lib/firstScreen/serverBoardDocument': { getServerBoardDocument: async () => scenario === 'board' ? document : null },
@@ -148,7 +146,6 @@ test('RootLayout batches behind its flag and keeps serial lookups when the flag 
       '@/lib/firstScreen/serverTicketShell': { getServerTicketShell: async () => { shellReads++; return scenario === 'shell' ? shell : null; } },
       '@/lib/firstScreen/serverFlags': { getFirstVisitFlagSeed: async id => { seedReads++; assert.equal(id, 985); return shell.flags; } },
       '@/lib/firstScreen/layoutFlags': { resolveLayoutFlags: async (id, mobile, candidates) => {
-        assert.equal(batch, true, label);
         assert.equal(id, scenario === 'anonymous' ? null : 985);
         assert.equal(mobile, true);
         assert.equal(candidates[2], scenario === 'shell' ? shell : null);
@@ -159,7 +156,7 @@ test('RootLayout batches behind its flag and keeps serial lookups when the flag 
     const earlyScripts = JSON.stringify(html.props.children[0].props.children);
     assert.equal(earlyScripts.includes('if(true&&selected'), scenario !== 'anonymous', `${label}: square corners follow their switch before the first picture`);
     const provider = html.props.children[1].props.children.find(node => node?.type === Provider);
-    assert.equal(shellReads, batch ? 1 : 2, label);
+    assert.equal(shellReads, 1, label);
     assert.equal(provider.props.shellSeed, scenario === 'shell' ? shell : null, label);
     assert.equal(provider.props.firstScreen, ['board', 'inbox'].includes(scenario) ? document : null, label);
     const shouldSeed = scenario === 'first-visit';

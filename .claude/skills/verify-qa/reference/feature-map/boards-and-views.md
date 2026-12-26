@@ -59,6 +59,8 @@
 - `save-view-modal` Save View on a board with unsaved view changes, or on My Tasks, opens `src/components/Modals/ViewModals/SaveViewModal.tsx`. A new view needs a name; an empty name shows Give your view a name first and saves nothing.
 - `edit-smart-split` Editing a smart split from Manage views opens `src/components/Modals/ViewModals/SmartSplitModal.tsx`. An empty name, an empty prompt, or a prompt over 1,000 characters shows an error and saves nothing.
 - `card-shortcuts` Keys pressed on a focused board card, such as open, move and star, run through `src/components/PageComponents/Kanban/KanbanTaskComponents/kanbanTaskHelpers.ts`. Board cache updates go through `src/hooks/MultiPages/useUpdateTaskInBoards.tsx`.
+- `board-popups-load-on-open` The sort, save view, all views and manage views pop-ups load their code only when opened, from `src/components/PageComponents/Kanban/HeaderComponents/PriorityHeaderKanban.tsx`, `src/components/PageComponents/Kanban/HeaderComponents/SaveViewHeaderKanban.tsx` and `src/components/PageComponents/Kanban/HeaderComponents/ViewsHeaderKanban.tsx` (flag retired; always on). Opening a board requests none of them.
+- `first-task-pointer-shared-read` The starter pointer in `src/components/PageComponents/Kanban/KanbanSectionComponents/FirstTaskPointer.tsx` and the connect agent overlay share one `/api/projects/first-task-pointer` read per board (flag retired; always on).
 
 ## How to get to it (user POV)
 

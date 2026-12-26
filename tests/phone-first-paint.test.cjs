@@ -7,6 +7,7 @@ const keys = require("./helpers/flag-files.cjs").load("src/lib/flags/keys.ts");
 const user = { id: 2343, displayName: 'Disposable QA', UserSetting: { notification: true } };
 
 async function warming({ mobile, pathname, saveData = false }) {
+  let shellLoads = 0;
   const effects = [], frames = [], idle = [], timers = [], listeners = new Map(), historyListeners = new Map(), imports = [], navigationEvents = [];
   const previousWindow = global.window, previousDocument = global.document;
   global.window = { innerWidth: mobile ? 390 : 1440, location: { pathname }, history: { state: {} }, navigator: { connection: { saveData, effectiveType: '4g' } },
@@ -27,7 +28,7 @@ async function warming({ mobile, pathname, saveData = false }) {
     '@/hooks/useFlag': { useFlag: () => false },
     '@/lib/flags/keys': keys,
     '@/lib/navigation/cachedTaskDetail': { cachedTaskDetailLocation: () => undefined },
-    '@/hooks/Task Detail/useTicketShell': { loadTicketShell: async () => {}, useTicketHydrated: () => false, useTicketShell: () => undefined },
+    '@/hooks/Task Detail/useTicketShell': { loadTicketShell: async () => { shellLoads++; }, useTicketHydrated: () => false, useTicketShell: () => undefined },
     '@/lib/analytics/productPerformance': { PRODUCT_PERFORMANCE_READY_EVENT: 'hypertask:product-performance-ready' },
     '@/utils/helperFunctions/helperFunctions': {}, '@/lib/constants/constants': {},
   };
@@ -54,12 +55,18 @@ async function warming({ mobile, pathname, saveData = false }) {
     while (idle.length) idle.shift()();
     while (timers.length) timers.shift()();
     await Promise.resolve(); await Promise.resolve();
-    const automatic = imports.length;
+    historyListeners.get('hypertask:product-performance-ready')();
+    while (idle.length) idle.shift()();
+    while (timers.length) timers.shift()();
+    await Promise.resolve(); await Promise.resolve();
+    const automatic = [...imports];
+    const automaticShellLoads = shellLoads;
     assert.equal(typeof historyListeners.get('cached-task-detail-popstate'), 'function', 'authorized navigation always registers history recovery');
     assert.equal(typeof listeners.get('pointerdown'), 'function');
-    listeners.get('pointerdown')();
+    listeners.get('pointerdown')({ type: 'pointerdown' });
+    listeners.get('pointerdown')({ type: 'pointerdown' });
     await Promise.resolve(); await Promise.resolve();
-    return { automatic, afterIntent: imports.length };
+    return { automatic, automaticShellLoads, afterIntent: imports };
   } finally {
     cleanups.reverse().forEach(fn => fn());
     assert.equal(listeners.has('pointerdown'), false, 'unmount removes the warming listener');
@@ -68,21 +75,14 @@ async function warming({ mobile, pathname, saveData = false }) {
   }
 }
 
-for (const pathname of ['/project', '/inbox']) {
-  test(`${pathname}: optional editor, reactions, emoji and Firebase imports wait for phone intent`, async () => {
-    const result = await warming({ pathname, mobile: true });
-    assert.equal(result.automatic, 0);
-    assert.equal(result.afterIntent, 9, 'all existing shared features still load on intent');
-  });
-  test(`${pathname}: desktop warming retains all existing automatic imports`, async () => {
-    const result = await warming({ pathname, mobile: false });
-    assert.equal(result.automatic, 9, 'positive control for the no-import assertion');
-    assert.equal(result.afterIntent, 9, 'warming stays deduplicated');
-  });
+const ticketView = '@/components/Modals/SwipeUnread/EmbeddedTaskDetail';
+for (const pathname of ['/project', '/inbox', '/my-tasks']) {
+  for (const connection of [{ mobile: true }, { mobile: false }, { mobile: false, saveData: true }]) {
+    test(`${pathname} ${JSON.stringify(connection)}: the full ticket view waits for a press and loads once`, async () => {
+      const result = await warming({ pathname, ...connection });
+      assert.equal(result.automaticShellLoads, 1, 'the light ticket shell loads once the page is ready');
+      assert.deepEqual(result.automatic, [], 'the page being ready loads no optional feature');
+      assert.deepEqual(result.afterIntent, [ticketView], 'a press loads only the ticket view');
+    });
+  }
 }
-test('My Tasks and data-saving connections retain their existing warming policy', async () => {
-  assert.equal((await warming({ pathname: '/my-tasks', mobile: true })).automatic, 9);
-  const result = await warming({ pathname: '/project', mobile: false, saveData: true });
-  assert.equal(result.automatic, 0);
-  assert.equal(result.afterIntent, 9, 'data saving still allows deliberate warming');
-});

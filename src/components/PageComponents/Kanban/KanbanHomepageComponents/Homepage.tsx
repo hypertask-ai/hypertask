@@ -1,7 +1,6 @@
 import { BoardCardDataProvider } from "../KanbanTaskComponents/BoardCardData";
 import dynamic from "next/dynamic";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG } from "@/lib/flags/definitions/htpr-9936-defer-startup-banners-modals";
 import { updateSection as writeSection } from "@/lib/api/typedClient";
 
 import React, { useCallback, useContext, useMemo, useRef, useState } from "react";
@@ -608,7 +607,6 @@ const HomePage = ({
     : null;
 
   const connectOverlay = useConnectAgentOverlay(_currentProject.id, currentUser.id);
-  const deferStartupBannersModals = useFlag(HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG);
   const sidebarOnboardingEnabled = useFlag(HTPR_10417_SIDEBAR_ONBOARDING_FLAG);
   const reservesColumns = useFlag(HTPR_10662_FINISHED_FIRST_CARDS_FLAG);
   const connectOverlayHidesPointer = sidebarOnboardingEnabled ? connectOverlay.open : connectOverlay.blocked;
@@ -753,7 +751,7 @@ const HomePage = ({
           </Droppable>
         )}
       </DragDropContext>
-      <BoardBulkActionBar defer={deferStartupBannersModals} />
+      <BoardBulkActionBar defer={true} />
       {showCommands.show && (
         <React.Suspense fallback={null}>
           <HypertasksCommands contextOptions={createContextOptionsForHTC()} />

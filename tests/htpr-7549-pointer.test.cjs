@@ -5,8 +5,6 @@ const path = require("node:path");
 const React = require("react");
 const { JSDOM } = require("jsdom");
 const { loadModule: load } = require("./helpers/loadModule.cjs");
-const { stubFlags } = require("./helpers/flags.cjs");
-const FLAG = "htpr-9943-defer-inbox-split-and-dedup";
 const { CommandMode } = load("src/models/enums.ts");
 const store = { showCommandsAtom: "commands", activeSectionAtom: "section", activeSectionIdAtom: "sectionId" };
 const keyboard = load("src/lib/utils/keyboardShortcuts.ts", {
@@ -29,7 +27,6 @@ async function withPointer(fn) {
   let query;
   const Pointer = load("src/components/PageComponents/Kanban/KanbanSectionComponents/FirstTaskPointer.tsx", {
     "@tanstack/react-query": { useQuery: (options) => { query = options; return { data: state.data, isPending: state.pending, isFetching: state.fetching }; }, useQueryClient: () => queryClient },
-    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/contexts/deviceContext": { useDeviceContext: () => state.apple },
     "@/lib/state": { useSetRecoilState: (atom) => (value) => actions.push([atom, value]) },
     "@/lib/utils/keyboardShortcuts": keyboard,
@@ -92,7 +89,7 @@ for (const taskIds of [[71, 72], null, [72]]) {
       assert.equal(getQuery().enabled, taskIds !== null && taskIds.length <= 1);
       assert.deepEqual(getQuery().queryKey, ["first-task-pointer", 7]);
       assert.deepEqual(cacheWrites, [[["first-task-pointer", 7], { eligible: false, starterTaskId: 71, sectionId: 10 }]]);
-      assert.deepEqual(cancellations, [{ queryKey: ["first-task-pointer", 7], exact: true }]);
+      assert.deepEqual(cancellations, []);
       await render();
       assert.equal(container.querySelector("button"), null, "deletion cannot revive cached eligibility");
     });
@@ -124,8 +121,7 @@ function routeHarness(overrides = {}) {
   const accessWhere = { OR: [{ ownerId: state.userId }, { members: { some: { userId: state.userId, agentId: null } } }] };
   const { GET } = load("src/app/api/projects/first-task-pointer/route.ts", {
     "next/server": { NextResponse: { json: (body, options) => ({ body, status: options?.status ?? 200 }) } },
-    "@/lib/flags": stubFlags({ [FLAG]: false }),
-    "@/lib/onboarding/agentConnection": { getAgentConnectCardState: async () => assert.fail("legacy pointer must not query connection state") },
+    "@/lib/onboarding/agentConnection": { getAgentConnectCardState: async () => ({ eligible: false }) },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => state.userId ? { userId: state.userId, agentId: state.agentId } : null },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: (userId, agentId) => { assert.equal(userId, state.userId); assert.equal(agentId, state.agentId); return accessWhere; } },
     "@/lib/prisma": { __esModule: true, default: {
@@ -143,7 +139,7 @@ test("first-task pointer: owner human still allowed", async () => {
   const harness = routeHarness();
   const response = await harness.get();
   assert.equal(response.status, 200);
-  assert.deepEqual(response.body, { eligible: true, starterTaskId: 71, sectionId: 10 });
+  assert.deepEqual(response.body, { eligible: true, starterTaskId: 71, sectionId: 10, connectOverlay: { eligible: false, sectionId: 10 } });
   assert.equal(harness.calls.length, 3);
 });
 
@@ -157,7 +153,7 @@ test("first-task pointer: agent without board access now refused before any boar
 
 test("server identifies edited starter by stored ID, counts every status, and refuses foreign/unmarked/completed boards", async () => {
   const harness = routeHarness();
-  assert.deepEqual((await harness.get()).body, { eligible: true, starterTaskId: 71, sectionId: 10 });
+  assert.deepEqual((await harness.get()).body, { eligible: true, starterTaskId: 71, sectionId: 10, connectOverlay: { eligible: false, sectionId: 10 } });
   for (const patch of [
     { count: 1 },
     { section: null },

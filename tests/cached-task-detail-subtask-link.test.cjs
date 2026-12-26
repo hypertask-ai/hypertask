@@ -80,7 +80,7 @@ function fixture(t, { direct = false } = {}) {
     "@/lib/state": { useRecoilValue: () => ({ id: account }), useRecoilState: () => [[], value => playlists.push(value)] },
     "@/store": { currentUserAtom: {}, tasksPlayListAtom: {} },
     "@/hooks/General/useAuth": { useAuth: () => ({ authenticatedUserId: authenticated }) },
-    "@/hooks/useFlag": { useFlag: (key) => key === flags.HTPR_9939_INSTANT_TICKET_OPEN_FLAG ? false : instant },
+    "@/hooks/useFlag": { useFlag: () => instant },
     "@/lib/flags/keys": flags, "@/lib/navigation/cachedTaskDetail": cache, "@/lib/taskDetailInboxFlow": inbox,
     "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },
     "@/hooks/Task Detail/useTicketShell": { loadTicketShell: async () => {}, useTicketHydrated: () => false, useTicketShell: () => undefined },

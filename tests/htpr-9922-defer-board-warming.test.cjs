@@ -10,7 +10,7 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 const navigation = "src/components/PageComponents/TaskDetail/CachedTaskDetailNavigation.tsx";
 const card = "src/components/PageComponents/Kanban/KanbanTaskComponents/task.tsx";
 const cardPrefetch = "src/lib/navigation/cardPrefetchIntent.ts";
-function expression(file, predicate, environment, modules = {}) {
+function expression(file, predicate, environment) {
   const source = ts.createSourceFile(file, fs.readFileSync(path.join(__dirname, "..", file), "utf8"), ts.ScriptTarget.Latest, true);
   let match;
   function visit(node) {
@@ -25,7 +25,7 @@ function expression(file, predicate, environment, modules = {}) {
   const subject = path.join(directory, "subject.ts");
   try {
     fs.writeFileSync(subject, `const { ${Object.keys(environment).join(", ")} } = require("test-env");\nexport const result = (${node.getText(source)});`);
-    return loadModule(subject, Object.assign(modules, { "test-env": environment })).result;
+    return loadModule(subject, { "test-env": environment }).result;
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
@@ -34,131 +34,63 @@ const variable = name => node => ts.isVariableDeclaration(node) && node.name.get
 const effect = (...dependencies) => node => ts.isCallExpression(node) && node.expression.getText() === "useEffect" &&
   node.arguments[1] && dependencies.every(dependency => node.arguments[1].elements.some(element => element.getText() === dependency));
 
-function fixture(t, enabled, options = {}) {
+function fixture(t, options = {}) {
   const dom = new JSDOM('<div id="sectionsContainer"></div><div id="task-1" tabindex="0"><span>Card</span></div>');
   t.after(() => dom.window.close());
   const { window } = dom;
-  const timers = new Map();
-  let sequence = 0;
-  const schedule = callback => { timers.set(++sequence, callback); return sequence; };
-  for (const name of ["setTimeout", "requestAnimationFrame", "requestIdleCallback"]) window[name] = schedule;
-  for (const name of ["clearTimeout", "cancelAnimationFrame", "cancelIdleCallback"]) window[name] = id => timers.delete(id);
   window.innerWidth = options.width ?? 1440;
   Object.defineProperty(window.navigator, "connection", { value: { saveData: options.saveData } });
-  if (options.noIdle) delete window.requestIdleCallback;
   const imports = [];
   const environment = {
     window, document: window.document, Element: window.Element, Event: window.Event,
-    accountId: 7, currentUser: { id: 7 }, pathname: options.pathname ?? "/project",
-    deferBoardWarming: enabled, instantTicketOpen: options.instantTicketOpen ?? false, PRODUCT_PERFORMANCE_READY_EVENT: "ready",
+    accountId: 7, currentUser: { id: 7 }, pathname: options.pathname ?? "/project", PRODUCT_PERFORMANCE_READY_EVENT: "ready",
     loadTaskDetail: () => { imports.push("shell"); return Promise.resolve({}); },
     loadTicketShell: () => { imports.push("first page"); return Promise.resolve(); },
-    setTimeout: schedule,
   };
-  const modules = {};
-  for (const [, specifier] of fs.readFileSync(path.join(__dirname, "..", navigation), "utf8").matchAll(/^\s+import\("([^"]+)"\)/gm)) {
-    Object.defineProperty(modules, specifier, { enumerable: true, get: () => { imports.push(specifier); return { ensureEmojiData() {} }; } });
-  }
-  environment.warmTaskDetail = expression(navigation, variable("warmTaskDetail"), environment, modules);
   return {
-    environment, imports, timers,
-    step() { const pending = [...timers.values()]; timers.clear(); for (const callback of pending) callback(); },
+    environment, imports,
+    mount: () => expression(navigation, effect("accountId", "currentUser?.id", "pathname"), environment)(),
     ready() { window.dispatchEvent(new window.Event("ready")); },
     pointer(type, target = environment.document.getElementById("task-1").firstChild) { target.dispatchEvent(new window.Event(type, { bubbles: true })); },
   };
 }
+const fullTicketLoads = f => f.imports.filter(item => item === "shell").length;
 
-for (const pathname of ["/project", "/inbox"]) {
-  test(`flag off: ${pathname} retains two-frame full-editor warming and pointer warming`, async t => {
-    const f = fixture(t, false, { pathname });
-    const cleanup = expression(navigation, effect("pathname", "deferBoardWarming"), f.environment)();
-    assert.deepEqual(f.imports, []);
-    f.step(); f.step(); f.step();
-    await Promise.resolve(); await Promise.resolve();
-    assert.ok(f.imports.includes("shell"));
-    for (const specifier of ["@/lib/constants/emojiData", "@/firebase", "firebase/messaging", "@/components/RTE/Extensions/lazyEmojiData"]) assert.ok(f.imports.includes(specifier));
-    cleanup();
-  });
-  test(`flag on: ${pathname} waits for readiness, settle, then idle and loads only the shell`, t => {
-    const f = fixture(t, true, { pathname });
-    const cleanup = expression(navigation, effect("pathname", "deferBoardWarming"), f.environment)();
-    f.step(); f.step(); f.step();
+for (const options of [{ pathname: "/project" }, { pathname: "/inbox" }, { width: 390 }, { saveData: true }]) {
+  test(`readiness loads only the small first page; the full ticket waits for intent ${JSON.stringify(options)}`, t => {
+    const f = fixture(t, options);
+    const cleanup = f.mount();
     assert.deepEqual(f.imports, []);
     f.ready();
-    assert.deepEqual(f.imports, []);
-    f.step();
-    assert.deepEqual(f.imports, []);
-    f.step();
-    assert.deepEqual(f.imports, ["shell"]);
-    f.ready(); f.pointer("pointerdown"); f.step();
-    assert.deepEqual(f.imports, ["shell"]);
+    assert.deepEqual(f.imports, ["first page"]);
+    f.pointer("pointerdown"); f.pointer("pointerdown");
+    assert.equal(fullTicketLoads(f), 1);
     cleanup();
   });
 }
 
 for (const type of ["pointerover", "pointerdown"]) {
-  for (const pathname of ["/project", "/my-tasks"]) test(`flag on: ${pathname} ${type} warms immediately without readiness`, t => {
-    const f = fixture(t, true, { width: 390, saveData: true, pathname });
-    const cleanup = expression(navigation, effect("pathname", "deferBoardWarming"), f.environment)();
+  for (const pathname of ["/project", "/my-tasks"]) test(`${pathname} ${type} warms immediately without readiness`, t => {
+    const f = fixture(t, { width: 390, saveData: true, pathname });
+    const cleanup = f.mount();
     f.pointer(type);
-    assert.deepEqual(f.imports, ["shell"]);
-    f.ready(); f.step(); f.pointer(type);
-    assert.deepEqual(f.imports, ["shell"]);
+    assert.deepEqual(f.imports, ["first page", "shell"]);
+    f.ready(); f.pointer(type);
+    assert.equal(fullTicketLoads(f), 1);
     cleanup();
   });
 }
 
-test("flag on: unrelated hover does not count as intent; cleanup cancels warming", t => {
-  const f = fixture(t, true);
-  const cleanup = expression(navigation, effect("pathname", "deferBoardWarming"), f.environment)();
+test("unrelated hover does not count as intent; cleanup removes every listener", t => {
+  const f = fixture(t);
+  const cleanup = f.mount();
   f.pointer("pointerover", f.environment.document.body);
-  f.ready();
   assert.deepEqual(f.imports, []);
-  cleanup(); f.step(); f.pointer("pointerdown"); f.ready();
-  assert.deepEqual(f.imports, []);
-  assert.equal(f.timers.size, 0);
-});
-
-test("flag on: browsers without idle callbacks still wait for readiness and settle", t => {
-  const f = fixture(t, true, { noIdle: true });
-  const cleanup = expression(navigation, effect("pathname", "deferBoardWarming"), f.environment)();
-  f.step(); assert.deepEqual(f.imports, []);
-  f.ready(); assert.deepEqual(f.imports, []);
-  f.step(); assert.deepEqual(f.imports, ["shell"]);
-  cleanup();
-});
-
-test("flag off: phone pointerdown retains immediate full warming before readiness", async t => {
-  const f = fixture(t, false, { width: 390 });
-  const cleanup = expression(navigation, effect("pathname", "deferBoardWarming"), f.environment)();
-  f.step(); assert.deepEqual(f.imports, []);
-  f.pointer("pointerdown");
-  await Promise.resolve(); await Promise.resolve();
-  assert.ok(f.imports.includes("shell"));
-  assert.ok(f.imports.includes("firebase/messaging"));
-  cleanup();
-});
-
-for (const options of [{ width: 390 }, { saveData: true }]) test(`flag on: constrained connection or phone needs intent ${JSON.stringify(options)}`, t => {
-  const f = fixture(t, true, options);
-  const cleanup = expression(navigation, effect("pathname", "deferBoardWarming"), f.environment)();
-  f.ready(); f.step(); f.step();
-  assert.deepEqual(f.imports, []);
-  f.pointer("pointerdown");
-  assert.deepEqual(f.imports, ["shell"]);
-  cleanup();
-});
-
-test("flag on: unmount cancels a pending idle callback", t => {
-  const f = fixture(t, true);
-  const cleanup = expression(navigation, effect("pathname", "deferBoardWarming"), f.environment)();
-  f.ready(); f.step();
-  assert.equal(f.timers.size, 1);
-  cleanup(); f.step();
+  cleanup(); f.pointer("pointerdown"); f.ready();
   assert.deepEqual(f.imports, []);
 });
 
-function cardHarness(t, enabled) {
+function cardHarness(t) {
   const dom = new JSDOM('<div id="task-1" tabindex="0"><span>Card</span></div>');
   t.after(() => dom.window.close());
   const { window } = dom;
@@ -189,7 +121,7 @@ function cardHarness(t, enabled) {
   const mount = (active, isActive) => expression(
     card,
     effect("active", "isActive", "prefetchTaskDetail", "deferBoardWarming"),
-    { ...environment, active, isActive, deferBoardWarming: enabled },
+    { ...environment, active, isActive, deferBoardWarming: true },
   )();
   return {
     window, document, environment, mount,
@@ -201,15 +133,15 @@ function cardHarness(t, enabled) {
   };
 }
 
-for (const enabled of [false, true]) test(`flag ${enabled ? "on" : "off"}: programmatic mount activation`, t => {
-  const h = cardHarness(t, enabled);
+test("programmatic mount activation does not prefetch", t => {
+  const h = cardHarness(t);
   const cleanup = h.mount(true, true);
-  assert.equal(h.prefetches, enabled ? 0 : 1, "programmatic mount focus");
-  if (cleanup) cleanup();
+  assert.equal(h.prefetches, 0, "programmatic mount focus");
+  cleanup();
 });
 
-test("flag on: hover and touch still prefetch", t => {
-  const h = cardHarness(t, true);
+test("hover and touch still prefetch", t => {
+  const h = cardHarness(t);
   h.mount(true, true);
   assert.equal(h.prefetches, 0);
   expression(card, variable("handleMouseEnter"), h.environment)();
@@ -219,8 +151,8 @@ test("flag on: hover and touch still prefetch", t => {
   assert.equal(h.prefetches, 2, "touch start");
 });
 
-test("flag on: keydown followed by card activation prefetches immediately", t => {
-  const h = cardHarness(t, true);
+test("keydown followed by card activation prefetches immediately", t => {
+  const h = cardHarness(t);
   const cleanupIdle = h.mount(false, false);
   assert.equal(h.prefetches, 0);
   h.keydown();
@@ -231,8 +163,8 @@ test("flag on: keydown followed by card activation prefetches immediately", t =>
   cleanupIdle();
 });
 
-test("flag on: pointerdown prefetches immediately and cleanup removes listeners", t => {
-  const h = cardHarness(t, true);
+test("pointerdown prefetches immediately and cleanup removes listeners", t => {
+  const h = cardHarness(t);
   const cleanup = h.mount(true, true);
   assert.equal(h.documentKeyDowns, 1);
   h.pointerDown();
@@ -242,16 +174,4 @@ test("flag on: pointerdown prefetches immediately and cleanup removes listeners"
   h.pointerDown();
   h.keydown();
   assert.equal(h.prefetches, 1, "listeners removed on cleanup");
-});
-
-test("HTPR-9939 on: the board loads only the small first page in the background, the full ticket on card hover or press", t => {
-  const f = fixture(t, false, { instantTicketOpen: true });
-  const cleanup = expression(navigation, effect("pathname", "deferBoardWarming"), f.environment)();
-  f.step(); f.step(); f.step();
-  assert.deepEqual(f.imports, []);
-  f.ready(); f.step(); f.step(); f.step();
-  assert.deepEqual(f.imports, ["first page"]);
-  f.pointer("pointerover");
-  assert.deepEqual(new Set(f.imports), new Set(["first page", "shell"]));
-  cleanup();
 });

@@ -5,8 +5,6 @@ import { validateProjectAccess } from "@/lib/mcp/tasks/services";
 import { getRealtimeServer } from "@/lib/realtime/server";
 import { MAX_BATCH_CHANNELS, featureFlagsChannel } from "@/lib/realtime/shared";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9937_BATCH_REALTIME_ZERO_DUPS_FLAG } from "@/lib/flags/keys";
 import prisma from "@/lib/prisma";
 
 function memo<T>(load: (key: number) => Promise<T>) {
@@ -86,8 +84,7 @@ export async function authorizeChannel(
 
     if (batch) {
       if (
-        batch.length > MAX_BATCH_CHANNELS ||
-        !(await isFeatureEnabled(HTPR_9937_BATCH_REALTIME_ZERO_DUPS_FLAG, userId))
+        batch.length > MAX_BATCH_CHANNELS
       ) {
         return res.status(400).json({
           error: "Batched channel authorization is unavailable",

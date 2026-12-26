@@ -257,7 +257,6 @@ async function boardReturn(t) {
     "next/navigation": { usePathname: () => window.location.pathname, useRouter: () => ({ replace: () => {}, refresh: () => {} }) },
     "@tanstack/react-query": rq,
     "@/lib/state": { useRecoilValue: () => ({ id: 2343 }) }, "@/store": { currentUserAtom: {} },
-    "@/hooks/useFlag": { useFlag: (key) => key !== flags.HTPR_9939_INSTANT_TICKET_OPEN_FLAG },
     "@/lib/flags/keys": flags, "@/lib/navigation/cachedTaskDetail": cache,
     "@/hooks/Task Detail/useTicketShell": { loadTicketShell: async () => {}, useTicketHydrated: () => false, useTicketShell: () => undefined },
     "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },

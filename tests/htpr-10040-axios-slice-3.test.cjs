@@ -12,10 +12,6 @@ test("user drafts load through the shared JSON client, not axios", async () => {
         return { data: drafts, status: 200 };
       },
     },
-    "@/lib/firstScreen/SurfaceContext": { useFirstScreenSurface: () => null },
-    "@/lib/firstScreen/inboxDocument": { getInboxDocument: () => null },
-    "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/keys": { HTPR_9937_BATCH_REALTIME_ZERO_DUPS_FLAG: "htpr-9937-batch-realtime-zero-dups" },
     axios: { __esModule: true, default: { post: () => assert.fail("drafts must not use axios") } },
   });
 

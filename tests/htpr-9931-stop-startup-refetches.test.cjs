@@ -3,16 +3,6 @@ const test = require("node:test");
 const React = require("react");
 const { JSDOM } = require("jsdom");
 const { loadModule } = require("./helpers/loadModule.cjs");
-const { definitions } = require("./helpers/flag-files.cjs");
-
-const FLAG = "htpr-9931-stop-startup-refetches";
-
-function flagStubs(stopStartupRefetches) {
-  return {
-    "@/hooks/useFlag": { useFlag: (key) => key === FLAG && stopStartupRefetches },
-    "@/lib/flags/keys": { HTPR_9931_STOP_STARTUP_REFETCHES_FLAG: FLAG },
-  };
-}
 
 function showDom(t) {
   const dom = new JSDOM("<div id='root'></div>", {
@@ -57,7 +47,7 @@ const settle = async () => {
   await new Promise((resolve) => setImmediate(resolve));
 };
 
-async function mountBoardRealtime(t, { stopStartupRefetches }) {
+async function mountBoardRealtime(t) {
   const { cleanup } = showDom(t);
   let instance = null;
   t.after(async () => {
@@ -79,7 +69,6 @@ async function mountBoardRealtime(t, { stopStartupRefetches }) {
     },
   };
   const { useBoardRealtime } = loadModule("src/hooks/realtime/useBoardRealtime.ts", {
-    ...flagStubs(stopStartupRefetches),
     react: React,
     "@tanstack/react-query": { useQueryClient: () => queryClient },
     "@/lib/firstScreen/SurfaceContext": { useFirstScreenSurface: () => null },
@@ -161,13 +150,12 @@ function installGlobalDom() {
   };
 }
 
-function mountMyTasksRealtime(t, stopStartupRefetches) {
+function mountMyTasksRealtime() {
   const cleanupDom = installGlobalDom();
   const cleanups = [];
   const connection = bindings({ state: "connected" });
   const client = { connection, subscribe: () => bindings({}), unsubscribe() {} };
   const { useMyTasksRealtime } = loadModule("src/hooks/realtime/useMyTasksRealtime.ts", {
-    ...flagStubs(stopStartupRefetches),
     react: {
       useEffect(effect) {
         const cleanup = effect();
@@ -181,16 +169,8 @@ function mountMyTasksRealtime(t, stopStartupRefetches) {
   return { cleanups, connection, useMyTasksRealtime, cleanupDom };
 }
 
-test("the flag ships as an owner and QA improvement with a small release risk", () => {
-  const definition = definitions().find((entry) => entry.key === FLAG);
-  assert.equal(definition.kind, "improvement");
-  assert.equal(definition.defaultMode, "OWNER_AND_QA");
-  assert.equal(definition.shippedOn, "2026-12-03");
-  assert.equal(definition.releaseRisk.risk, "small");
-});
-
 test("the first board subscription skips catch-up while a later board still reconciles", async (t) => {
-  const board = await mountBoardRealtime(t, { stopStartupRefetches: true });
+  const board = await mountBoardRealtime(t);
   board.channel.subscribed = true;
   await board.emit(board.channel, "pusher:subscription_succeeded");
   assert.deepEqual(board.scopedReconciles, []);
@@ -205,16 +185,8 @@ test("the first board subscription skips catch-up while a later board still reco
   assert.equal(board.fullReconciles.length, 1, "a reconnect still reconciles the board");
 });
 
-test("a cold board load without the flag keeps the startup catch-up", async (t) => {
-  const board = await mountBoardRealtime(t, { stopStartupRefetches: false });
-  board.channel.subscribed = true;
-  await board.emit(board.channel, "pusher:subscription_succeeded");
-  assert.equal(board.scopedReconciles.length, 1);
-  assert.equal(board.planningRefetches.length, 1);
-});
-
 test("the first My Tasks connection skips its startup refresh and a reconnect still reconciles", async (t) => {
-  const tasks = mountMyTasksRealtime(t, true);
+  const tasks = mountMyTasksRealtime();
   const triggers = [];
   t.after(() => {
     try {
@@ -231,21 +203,4 @@ test("the first My Tasks connection skips its startup refresh and a reconnect st
 
   await React.act(async () => tasks.connection.emit("connected"));
   assert.deepEqual(triggers, ["realtime"]);
-});
-
-test("a My Tasks load without the flag keeps its startup refresh", async (t) => {
-  const tasks = mountMyTasksRealtime(t, false);
-  const triggers = [];
-  t.after(() => {
-    try {
-      tasks.cleanups.reverse().forEach((cleanup) => cleanup());
-    } finally {
-      tasks.cleanupDom();
-    }
-  });
-  tasks.useMyTasksRealtime(6, [15], true, (trigger) => {
-    triggers.push(trigger);
-  });
-  await settle();
-  assert.deepEqual(triggers, ["initial"]);
 });

@@ -200,8 +200,6 @@ async function fixture(t, { mobile = true, hasDraft = false, hasDraftInit = fals
     "@tanstack/react-query": { useQueryClient: () => ({ getQueryData: () => task, getQueryCache: () => ({ subscribe: () => () => {} }) }) },
     "@/lib/state": { useRecoilValue: () => ({ id: 2343 }) },
     "@/store": {},
-    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-9939-instant-ticket-open" ? false : cachedLayout },
-    "@/lib/flags/keys": { HTPR_9939_INSTANT_TICKET_OPEN_FLAG: "htpr-9939-instant-ticket-open" },
     "@/lib/navigation/cachedTaskDetail": cache,
     "@/hooks/Task Detail/useTicketShell": { loadTicketShell: async () => {}, useTicketHydrated: () => false, useTicketShell: () => undefined },
     "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },

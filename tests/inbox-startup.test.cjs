@@ -102,7 +102,6 @@ function warmFixture({ fetched = true, ready = true, idle = true } = {}) {
       addEventListener: (event, callback) => listeners.set(event, callback),
       removeEventListener: (event, callback) => { assert.equal(listeners.get(event), callback); listeners.delete(event); },
     },
-    loadInboxSplit: () => { calls.push("split"); return Promise.resolve(); },
     warmCommands: () => calls.push("commands"),
     showCommands: { show: false }, HypertasksCommands: undefined,
     notificationsQuery: { isFetched: fetched }, inboxContentReady: ready,
