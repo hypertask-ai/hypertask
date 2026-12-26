@@ -142,6 +142,7 @@ const MobileTabBar = ({ currentUserId }: MobileTabBarProps) => {
               strokeWidth={1.75}
             />
             <span
+              key={snapshot || hydrated ? "reader-day" : "server-day"}
               suppressHydrationWarning={!snapshot}
               className="absolute inset-x-0 bottom-px text-center text-micro font-medium leading-none tabular-nums"
             >

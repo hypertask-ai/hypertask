@@ -98,9 +98,7 @@ const EmailVerificationModal = dynamic(
   () => import("../Modals/EmailVerificationModal"),
   { ssr: false },
 );
-const MobileTabBar = dynamic(() => import("../Global/MobileTabBar"), {
-  ssr: false,
-});
+const MobileTabBar = dynamic(() => import("../Global/MobileTabBar"));
 const MobileCreateTaskButton = dynamic(
   () => import("../Global/MobileCreateTaskButton"),
 );
@@ -108,9 +106,7 @@ const MobilePullDownCommand = dynamic(
   () => import("../Global/MobilePullDownCommand"),
   { ssr: false },
 );
-const MobileTopBar = dynamic(() => import("../Global/MobileTopBar"), {
-  ssr: false,
-});
+const MobileTopBar = dynamic(() => import("../Global/MobileTopBar"));
 const HypertasksCommands = dynamic(() => import("../commands"), {
   ssr: false,
 });
@@ -622,6 +618,7 @@ export default function GlobalProvider({
     shouldEnableMobilePullDownCommand(pathname);
   const mobileBottomInsetVisible =
     showMobileBottomInset && mobileBottomControlsReady;
+  const mobileChromeUserId = authenticatedUserId ?? currentUser?.id;
   const mobileCreateTaskButtonVisible =
     mobileBottomInsetVisible &&
     !showAiChatInterface &&
@@ -1338,14 +1335,14 @@ export default function GlobalProvider({
 
       {agentChatMobileFullscreenAtomOn ||
       isAgentChatPath(pathname) ? null : (
-        showMobileShellPath && currentUser && (
+        showMobileShellPath && mobileChromeUserId !== undefined && (
         <>
           {!routeOwnsMobileChrome && <MobileTopBar
             currentUser={currentUser}
             boardUsable={mobileBoardControlsReady}
           />}
           {!routeOwnsMobileChrome && showMobileBottomNav && mobileBoardControlsReady && (
-            <MobileTabBar currentUserId={currentUser.id} />
+            <MobileTabBar currentUserId={mobileChromeUserId} />
           )}
           {mobileCreateTaskButtonVisible && <MobileCreateTaskButton />}
           {mobilePullCommandVisible && (
