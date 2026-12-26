@@ -1,6 +1,6 @@
 "use client";
 
-import { postJson } from "@/lib/httpClient";
+import axios from "axios";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { ScrollSetting } from "@prisma/client";
@@ -26,7 +26,7 @@ const SettingsScrollPicker = () => {
       setting: type,
     });
     try {
-      await postJson("/api/users/scrollSettings/changeScrollSetting", {
+      await axios.post("/api/users/scrollSettings/changeScrollSetting", {
         setting: type,
       });
     } catch (error) {
