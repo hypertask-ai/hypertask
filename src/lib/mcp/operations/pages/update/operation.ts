@@ -13,15 +13,16 @@ import {
   PageArchivedError,
   PageConflictError,
   type PageContentType,
+  type PageUpdateMode,
   updatePage,
 } from '@/utils/controllers/pages/pageService'
 import {
   canAccessProject,
   getPageUrl,
   isRequestBody,
+  parsePositiveInteger,
   resolvePageIdentifierAlias,
 } from '@/lib/mcp/operations/pages/helpers'
-import { pageFieldError, pagesUpdateOperation } from '@/lib/mcp/registry/pages'
 
 type UpdatePageBody = {
   id?: unknown
@@ -33,6 +34,10 @@ type UpdatePageBody = {
   note?: unknown
   title?: unknown
 }
+
+const PAGE_TITLE_MAX_LENGTH = 500
+const CONTENT_TYPES = ['markdown', 'html', 'html_canvas'] as const
+const UPDATE_MODES = ['replace', 'append', 'prepend'] as const
 
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -88,12 +93,85 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const fields = hasContent ? body : { ...body, content_type: undefined, mode: undefined }
-    const input = pagesUpdateOperation.restRequest.safeParse(fields)
-    if (!input.success) {
-      return NextResponse.json(pageFieldError(input.error, fields), { status: 400 })
+    if (
+      hasTitle &&
+      (typeof body.title !== 'string' ||
+        body.title.trim().length === 0 ||
+        body.title.length > PAGE_TITLE_MAX_LENGTH)
+    ) {
+      return NextResponse.json(
+        buildFieldError(
+          'invalid_field',
+          'title',
+          `title must be a non-empty string of at most ${PAGE_TITLE_MAX_LENGTH} characters`
+        ),
+        { status: 400 }
+      )
     }
-    const { title, content, content_type: contentType, mode, if_version: ifVersion, note } = input.data
+
+    if (hasContent && typeof body.content !== 'string') {
+      return NextResponse.json(
+        buildFieldError(
+          'invalid_field',
+          'content',
+          'content must be a string'
+        ),
+        { status: 400 }
+      )
+    }
+
+    const contentType = body.content_type ?? undefined
+    if (
+      hasContent &&
+      contentType !== undefined &&
+      !CONTENT_TYPES.includes(contentType as PageContentType)
+    ) {
+      return NextResponse.json(
+        buildFieldError(
+          'invalid_field',
+          'content_type',
+          'Invalid content_type. Must be one of: markdown, html',
+          CONTENT_TYPES
+        ),
+        { status: 400 }
+      )
+    }
+
+    const mode = body.mode ?? 'replace'
+    if (hasContent && !UPDATE_MODES.includes(mode as PageUpdateMode)) {
+      return NextResponse.json(
+        buildFieldError(
+          'invalid_field',
+          'mode',
+          'Invalid mode. Must be one of: replace, append, prepend',
+          UPDATE_MODES
+        ),
+        { status: 400 }
+      )
+    }
+
+    let ifVersion: number | undefined
+    if (body.if_version !== undefined) {
+      const parsedVersion = parsePositiveInteger(body.if_version)
+      if (parsedVersion === null) {
+        return NextResponse.json(
+          buildFieldError(
+            'invalid_field',
+            'if_version',
+            'if_version must be a positive integer'
+          ),
+          { status: 400 }
+        )
+      }
+      ifVersion = parsedVersion
+    }
+
+    if (body.note !== undefined && typeof body.note !== 'string') {
+      return NextResponse.json(
+        buildFieldError('invalid_field', 'note', 'note must be a string'),
+        { status: 400 }
+      )
+    }
 
     const existingPage = await getPage({ ...identifier, userId: ctx.user.id, standalonePagesEnabled: await standalonePagesEnabled(ctx.user.id), agentId: ctx.agentId, teamScope: ctx.teamScope })
     if (
@@ -109,17 +187,17 @@ export async function POST(request: NextRequest) {
     try {
       const page = await updatePage({
         id: existingPage.id,
-        title,
-        content,
-        contentType: content !== undefined
+        title: typeof body.title === 'string' ? body.title.trim() : undefined,
+        content: body.content as string | undefined,
+        contentType: hasContent
           ? await storedPageContentType({
-              content,
+              content: body.content as string,
               contentType: contentType as PageContentType,
             })
           : undefined,
-        mode,
+        mode: mode as PageUpdateMode,
         ifVersion,
-        note,
+        note: body.note as string | undefined,
         userId: ctx.user.id,
         agentId: ctx.agentId, teamScope: ctx.teamScope,
       })

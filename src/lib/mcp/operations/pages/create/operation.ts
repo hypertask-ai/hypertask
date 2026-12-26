@@ -19,13 +19,29 @@ import {
   taskIdentifierErrorResponse,
   validateTaskIdentifier,
 } from '@/lib/mcp/tasks/resolveTask'
-import { createPage } from '@/utils/controllers/pages/pageService'
+import {
+  createPage,
+  type PageContentType,
+} from '@/utils/controllers/pages/pageService'
 import {
   canAccessProject,
   getPageUrl,
   isRequestBody,
+  parsePositiveInteger,
 } from '@/lib/mcp/operations/pages/helpers'
-import { pageFieldError, pagesCreateOperation } from '@/lib/mcp/registry/pages'
+
+type CreatePageBody = {
+  task_id?: unknown
+  ticket_number?: unknown
+  unique_index?: unknown
+  project_id?: unknown
+  title?: unknown
+  content?: unknown
+  content_type?: unknown
+  parent_page_id?: unknown
+}
+
+const CONTENT_TYPES = ['markdown', 'html', 'html_canvas'] as const
 
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -57,13 +73,72 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       )
     }
-    const body = parsedBody
+    const body = parsedBody as CreatePageBody
 
-    const identified = pagesCreateOperation.restTask.safeParse(body)
-    if (!identified.success) {
-      return NextResponse.json(pageFieldError(identified.error, body), { status: 400 })
+    const taskId = body.task_id === undefined
+      ? undefined
+      : parsePositiveInteger(body.task_id)
+    if (taskId === null) {
+      return NextResponse.json(
+        buildFieldError(
+          'invalid_field',
+          'task_id',
+          'task_id must be a positive integer'
+        ),
+        { status: 400 }
+      )
     }
-    const identifier = identified.data
+
+    const ticketNumber = body.ticket_number === undefined
+      ? undefined
+      : typeof body.ticket_number === 'string' && body.ticket_number.trim()
+        ? body.ticket_number.trim()
+        : null
+    if (ticketNumber === null) {
+      return NextResponse.json(
+        buildFieldError(
+          'invalid_field',
+          'ticket_number',
+          'ticket_number must be a non-empty string'
+        ),
+        { status: 400 }
+      )
+    }
+
+    const uniqueIndex = body.unique_index === undefined
+      ? undefined
+      : parsePositiveInteger(body.unique_index)
+    if (uniqueIndex === null) {
+      return NextResponse.json(
+        buildFieldError(
+          'invalid_field',
+          'unique_index',
+          'unique_index must be a positive integer'
+        ),
+        { status: 400 }
+      )
+    }
+
+    const projectId = body.project_id === undefined
+      ? undefined
+      : parsePositiveInteger(body.project_id)
+    if (projectId === null) {
+      return NextResponse.json(
+        buildFieldError(
+          'invalid_field',
+          'project_id',
+          'project_id must be a positive integer'
+        ),
+        { status: 400 }
+      )
+    }
+
+    const identifier = {
+      task_id: taskId,
+      ticket_number: ticketNumber,
+      unique_index: uniqueIndex,
+      project_id: projectId,
+    }
     const validation = validateTaskIdentifier(identifier)
     if (!validation.valid) {
       return NextResponse.json(
@@ -72,11 +147,52 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const input = pagesCreateOperation.restRequest.safeParse(body)
-    if (!input.success) {
-      return NextResponse.json(pageFieldError(input.error, body), { status: 400 })
+    if (typeof body.content !== 'string') {
+      return NextResponse.json(
+        buildFieldError(
+          body.content === undefined ? 'missing_field' : 'invalid_field',
+          'content',
+          'content must be a string'
+        ),
+        { status: 400 }
+      )
     }
-    const { content, content_type: contentType, title, parent_page_id: parentPageId } = input.data
+
+    const contentType = body.content_type ?? 'markdown'
+    if (!CONTENT_TYPES.includes(contentType as PageContentType)) {
+      return NextResponse.json(
+        buildFieldError(
+          'invalid_field',
+          'content_type',
+          'Invalid content_type. Must be one of: markdown, html',
+          CONTENT_TYPES
+        ),
+        { status: 400 }
+      )
+    }
+
+    if (body.title !== undefined && typeof body.title !== 'string') {
+      return NextResponse.json(
+        buildFieldError('invalid_field', 'title', 'title must be a string'),
+        { status: 400 }
+      )
+    }
+
+    let parentPageId: number | undefined
+    if (body.parent_page_id !== undefined) {
+      const parsedParentPageId = parsePositiveInteger(body.parent_page_id)
+      if (parsedParentPageId === null) {
+        return NextResponse.json(
+          buildFieldError(
+            'invalid_field',
+            'parent_page_id',
+            'parent_page_id must be a positive integer'
+          ),
+          { status: 400 }
+        )
+      }
+      parentPageId = parsedParentPageId
+    }
 
     const outOfRange = findIdParamOutOfRange({ parent_page_id: parentPageId })
     if (outOfRange) {
@@ -123,13 +239,13 @@ export async function POST(request: NextRequest) {
       body,
       async () => {
         const storedContentType = await storedPageContentType({
-          content,
-          contentType,
+          content: body.content as string,
+          contentType: contentType as PageContentType,
         })
         const page = await createPage({
           taskId: task.id,
-          title,
-          content,
+          title: body.title as string | undefined,
+          content: body.content as string,
           contentType: storedContentType,
           parentPageId,
           userId: ctx.user.id,
