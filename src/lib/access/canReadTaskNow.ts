@@ -1,10 +1,11 @@
 import { Status } from "@prisma/client";
+import type { TaskId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 
 export async function canReadTaskNow(
-  userId: number,
-  taskId: number
+  userId: UserId | number,
+  taskId: TaskId | number
 ): Promise<boolean> {
   const task = await prisma.task.findFirst({
     where: {
@@ -21,8 +22,8 @@ export async function canReadTaskNow(
 }
 
 export async function filterTaskReadersNow(
-  userIds: number[],
-  taskId: number
+  userIds: (UserId | number)[],
+  taskId: TaskId | number
 ): Promise<number[]> {
   const uniqueUserIds = [...new Set(userIds)];
   if (uniqueUserIds.length === 0 || !Number.isSafeInteger(taskId) || taskId <= 0) return [];
