@@ -39,7 +39,9 @@ export function autoAssignForSection(
         inFlightAutoAssignments.delete(key);
       }
     })
-    .catch(() => {});
+    .catch((error) => {
+      console.warn("[autoAssignForSection] Auto-assignment failed:", error instanceof Error ? error.message : String(error));
+    });
   return work;
 }
 

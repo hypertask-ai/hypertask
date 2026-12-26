@@ -2,7 +2,7 @@
 
 import type { ChangeEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { ChevronDown } from "lucide-react";
 import AIModelDropDownButton from "@/components/Global/ModelSelectorDropdown";
 import { useAiModelPreference } from "@/hooks/General/useAiModelPreference";
@@ -133,11 +133,10 @@ const AiDefaultModelsSection = () => {
       }),
     );
 
-    void axios
-      .post("/api/users/preferences", {
-        aiModelPreferences: { imageGeneration: imageModel.key },
-        aiModelPreferencesTeamId: teamId,
-      })
+    void postJsonWithResponse("/api/users/preferences", {
+      aiModelPreferences: { imageGeneration: imageModel.key },
+      aiModelPreferencesTeamId: teamId,
+    })
       .then((response) => {
         if (response.status === 200 && response.data.settings) {
           queryClient.setQueryData<IUserPreferences>(

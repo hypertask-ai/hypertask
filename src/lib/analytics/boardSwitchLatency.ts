@@ -1,9 +1,13 @@
+import type { Project } from "@prisma/client";
 import {
   AUTHENTICATED_APP_HOSTNAME,
   performanceDeviceClass,
 } from "@/lib/analytics/appPerformanceScope";
 import type { BoardReadinessCompletion } from "@/lib/analytics/boardReadinessPhases";
 import { emitProductPerformanceEvent } from "@/lib/analytics/productPerformance";
+import type { ProjectId } from "@/lib/ids";
+
+type BoardSwitchProjectId = ProjectId | Project["id"];
 
 export type BoardSwitchSurface = "sidebar" | "keyboard_shortcut" | "mobile";
 
@@ -11,7 +15,7 @@ const MAX_INTENT_AGE_MS = 30_000;
 
 type BoardSwitchIntent = {
   surface: BoardSwitchSurface;
-  projectId: number;
+  projectId: BoardSwitchProjectId;
   markedAt: number;
 };
 
@@ -26,7 +30,7 @@ export const markBoardSwitchIntent = ({
   projectId,
 }: {
   surface: BoardSwitchSurface;
-  projectId: number;
+  projectId: BoardSwitchProjectId;
 }): void => {
   if (typeof window === "undefined" || typeof performance === "undefined") {
     return;
@@ -35,7 +39,7 @@ export const markBoardSwitchIntent = ({
 };
 
 export const boardSwitchIntentHoldsAddressRepair = (
-  projectId: number,
+  projectId: BoardSwitchProjectId,
 ): boolean => {
   if (typeof window === "undefined" || typeof performance === "undefined") {
     return false;

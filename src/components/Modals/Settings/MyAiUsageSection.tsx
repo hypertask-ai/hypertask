@@ -1,6 +1,6 @@
 "use client";
 
-import axios from "axios";
+import { getJson } from "@/lib/httpClient";
 import { useEffect, useState } from "react";
 import AiUsageBar, { type PersonalAiUsageData } from "./AiUsageBar";
 import SettingsCard from "./SettingsCard";
@@ -30,12 +30,12 @@ const MyAiUsageSection = () => {
       setLoading(true);
       setError(null);
       try {
-        const response = await axios.get<PersonalAiUsageAllResponse>(
+        const response = await getJson<PersonalAiUsageAllResponse>(
           "/api/settings/ai-usage/personal/all",
         );
         if (!cancelled) {
           setData({
-            teams: [...response.data.teams].sort(
+            teams: [...response.teams].sort(
               (a, b) =>
                 b.userSharePct - a.userSharePct ||
                 a.teamName.localeCompare(b.teamName),

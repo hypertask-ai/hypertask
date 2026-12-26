@@ -74,14 +74,16 @@ export function useContentZoom(
         zoomRef.current = parsed;
         setZoom(parsed);
       }
-    } catch {
+    } catch (error) {
+      console.warn("%s", "Could not read the saved zoom level", error);
     }
   }, [clamp, storageKey]);
 
   useEffect(() => {
     try {
       window.localStorage.setItem(storageKey, String(zoom));
-    } catch {
+    } catch (error) {
+      console.warn("%s", "Could not save the zoom level", error);
     }
   }, [storageKey, zoom]);
 

@@ -9,7 +9,8 @@ import { reportError } from "@/lib/errors/reportError";
 import type { StorePlanKind } from "@/lib/planFromStripePriceId";
 import type { TAiProviderKey, TByokProviderKey } from "@/lib/aiProviders";
 import type { CustomEndpointConfig } from "@/lib/ai/customEndpoint";
-import { BASETEN_MODEL_SLUGS } from "@/lib/aiProviders";
+import { BASETEN_MODEL_SLUGS, getAiProviderInfo } from "@/lib/aiProviders";
+import { fetchGoogleDirect } from "./modelProviderGoogleCredit";
 import {
   anthropicMonthlyCreditLimitUsd, classifySafeProviderError, extractHttpStatusCode,
   formatUsd, hypertaskGatewayFundingSourceForPlan, incidentTitle, isPaidVercelGatewayFallbackAllowed,
@@ -363,6 +364,18 @@ export function createFundingOpenAiLanguageModel(
   return options.useChat ? client.chat(modelId) : client(modelId);
 }
 
+export function createFundingGoogleLanguageModel(modelId: string, apiKey: string): LanguageModel {
+  return wrapLanguageModel({
+    model: createFundingOpenAiLanguageModel(modelId, {
+      apiKey,
+      baseURL: getAiProviderInfo("google")?.openAiCompatibleBaseUrl,
+      fetch: fetchGoogleDirect,
+      useChat: true,
+    }) as Parameters<typeof wrapLanguageModel>[0]["model"],
+    middleware: providerErrorBoundary,
+  });
+}
+
 export function createFundingOpenRouterLanguageModel(
   modelId: string,
   apiKey: string,
@@ -577,7 +590,7 @@ async function claimDailyIncidentSlot(
 
 export async function reportAiFundingIncident(args: {
   cause: AiFundingIncidentCause;
-  provider?: "anthropic" | "gateway";
+  provider?: "anthropic" | "gateway" | "google";
   fundingSource?: GatewayFundingSource | "platform";
   errorClass?: AiProviderErrorClass;
   teamId?: string | null;
@@ -591,7 +604,7 @@ export async function reportAiFundingIncident(args: {
     : args.fundingSource === "shared" ? "shared"
     : args.fundingSource === "customer" ? "customer"
     : "platform";
-  const provider = args.provider === "gateway" ? "gateway" : "anthropic";
+  const provider = args.provider ?? "anthropic";
   const claimed = await claimDailyIncidentSlot(args.cause, day);
   if (!claimed) return false;
 
