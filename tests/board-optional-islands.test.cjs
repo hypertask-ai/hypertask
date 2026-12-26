@@ -56,13 +56,14 @@ test("command palette loads only after command intent", () => {
   }
 });
 
-test("mobile AI sheet runtime loads only when AI chat opens", () => {
+test("mobile AI chat runtime loads only when AI chat opens", () => {
   const layout = read("src/components/AI_CHAT/AI_Chat_Layout.tsx");
 
-  assert.doesNotMatch(layout, /^import \{ AppSheet \} from /m);
+  assert.doesNotMatch(layout, /AppSheet/);
+  assert.doesNotMatch(layout, /^import \{ AI_Chat_Sidebar \} from /m);
   assert.match(
     layout,
-    /lazy\([\s\S]*Modals\/Sheets\/AppSheet[\s\S]*default: module\.AppSheet/,
+    /lazy\([\s\S]*import\("\.\/AI_Chat_Sidebar"\)[\s\S]*default: module\.AI_Chat_Sidebar/,
   );
   assert.match(layout, /showAiChatInterface && isSidebarMode && isMbl/);
 });

@@ -37,7 +37,10 @@ export async function POST(request: NextRequest) {
   try {
     const auth = await authorizeMyTasksViewsRequest(request);
     if ("response" in auth) return auth.response;
-    const parsed = viewCreateBodySchema.safeParse(await request.json().catch(() => null));
+    const parsed = viewCreateBodySchema.safeParse(await request.json().catch((error: unknown) => {
+      console.warn("[my-tasks/views] Could not parse request body", error instanceof Error ? error.name : "unknown");
+      return null;
+    }));
     if (!parsed.success) {
       return NextResponse.json({ error: VIEW_NAME_ERROR }, { status: 400 });
     }

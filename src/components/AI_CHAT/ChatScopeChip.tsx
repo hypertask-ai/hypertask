@@ -1,7 +1,5 @@
 import { forwardRef, type ComponentPropsWithoutRef } from "react";
 import { ChevronDown, Layers, ListTodo, SquareKanban } from "lucide-react";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
 
 export const ChatScopeChip = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<"button"> & {
   kind: "task" | "board" | "boards";
@@ -11,8 +9,7 @@ export const ChatScopeChip = forwardRef<HTMLButtonElement, ComponentPropsWithout
   compose?: boolean;
   compact?: boolean;
 }>(function ChatScopeChip({ kind, label, mobile = false, isOpen, compose = false, compact = false, ...props }, ref) {
-  const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
-  const small = compact && phoneChatFullscreen;
+  const small = compact;
   const chatMobile = mobile && !compose && !small;
   const iconSize = compose ? 14 : 13;
   return (
