@@ -19,7 +19,7 @@ function drawFirstPicture({ task, onPhone, loadedComments, viewerId = 7, scrollS
     "@/styles/tiptap.module.scss": classNames,
     "@/styles/FileDragAndDrop.module.scss": classNames,
     "@/utils/helperFunctions/sanitizeHtml": { sanitizeDescriptionHtml: same, sanitizeAiHtml: same },
-    "./CommentAndDescription/CommentContainer/CollapsedCommentPreview": { getCollapsedCommentPreview: (html) => `One line: ${html.replace(/<[^>]*>/g, "")}` },
+    "./CommentAndDescription/CommentContainer/CollapsedCommentPreview": { getCollapsedCommentPreview: (html) => `One line: ${JSDOM.fragment(html).textContent}` },
   }).default;
   const html = renderToString(React.createElement(phone.Provider, { value: onPhone }, React.createElement(FirstPicture, { task })));
   return new JSDOM(html).window.document;
