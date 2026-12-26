@@ -306,6 +306,7 @@ test('all adopted REST methods preserve unwrapped wire results and scaffold orde
   let activeAuth
   const json = require('./task-route-loader.cjs').load('src/lib/mcp/readJsonBody.ts', {})
   const lease = require('./task-route-loader.cjs').load('src/lib/mcp/tasks/agentMutationLeaseAdoption.ts', {})
+  const webhookRegistry = Object.fromEntries(['list-fields', 'webhooks'].map(name => [`@/lib/mcp/registry/${name}`, require('./task-route-loader.cjs').load(`src/lib/mcp/registry/${name}.ts`, {})]))
   const authForwarder = Object.fromEntries(['checkMcpRateLimit', 'validateMcpAuth', 'mcpUnauthorizedResponse', 'createUnauthorizedResponse'].map(name => [name, (...args) => activeAuth[name](...args)]))
   const wrapper = loadRouteWrapper({ '@/lib/aiFeedback/automatic': { queueRestFailure: () => {} }, '@/lib/mcp/auth': authForwarder, '@/lib/mcp/readJsonBody': json, '@/lib/mcp/tasks/agentMutationLeaseAdoption': lease })
   let legacyBase = null
@@ -347,6 +348,7 @@ test('all adopted REST methods preserve unwrapped wire results and scaffold orde
               '@/lib/mcp/agents/readRoleGuard': { requireAgentWriteRole: async () => null },
               '@/lib/mcp/readJsonBody': json,
               '@/lib/mcp/tasks/agentMutationLeaseAdoption': lease,
+              ...webhookRegistry,
             })
             const loadSource = (relativePath, dependencies) => {
               const sourceCode = fs.readFileSync(path.join(root, relativePath), 'utf8')

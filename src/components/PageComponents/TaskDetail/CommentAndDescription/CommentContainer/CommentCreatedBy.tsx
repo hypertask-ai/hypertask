@@ -1,9 +1,8 @@
 import { useCommentsContext } from "@/lib/contexts/CommentsContext";
-import { currentUserAtom } from "@/store";
+import { useTicketViewer } from "@/hooks/Task Detail/useTicketViewer";
 import RelativeTime from "@/components/Common/RelativeTime";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useContext } from "react";
-import { useRecoilState } from "@/lib/state";
 import CreatedBy from "../Common/CreatedBy";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 import styles from "@/styles/tiptap.module.scss";
@@ -17,7 +16,7 @@ const CommentCreatedBy = () => {
   const _mbl = useContext(MobileViewContext);
   const { comment, isStacked, starred, pinned } = useCommentsContext();
   const { newCommentIds, currentTask } = useTaskContext();
-  const [currentUser, _setCurrentUser] = useRecoilState(currentUserAtom);
+  const currentUser = useTicketViewer();
 
   const displayName =
     comment.agent?.displayName ??
