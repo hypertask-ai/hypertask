@@ -1,6 +1,7 @@
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { Prisma } from '@prisma/client'
 
+import { RefusalError } from '@/lib/api/refusalError'
 import prisma from '@/lib/prisma'
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 import {
@@ -11,6 +12,10 @@ import {
 import { markdownToHtml } from '@/utils/helperFunctions/markdownToHtml'
 import { sanitizeRichHtml } from '@/utils/helperFunctions/sanitizeRichHtml'
 import { decodeHtmlCanvas, extractCanvasText, wrapHtmlCanvas } from './htmlCanvas'
+
+function pageNotFound(field: string, message: string) {
+  return new RefusalError({ status: 404, reason: 'not_found', field, message })
+}
 
 export type PageContentType = 'html' | 'markdown' | 'html_canvas'
 export type PageUpdateMode = 'replace' | 'append' | 'prepend'
@@ -153,12 +158,12 @@ export async function createPage({
       where: { id: taskId, project: { status: 'Normal', ...getProjectWhere(userId, agentId, teamScope) } },
       select: { id: true, projectId: true },
     })
-    if (taskId !== undefined && !task) throw new Error(`Task with ID ${taskId} not found`)
+    if (taskId !== undefined && !task) throw pageNotFound('task_id', `Task with ID ${taskId} not found`)
     const owningProjectId = task?.projectId ?? projectId
     if (owningProjectId === undefined) throw new Error('Page requires a board')
     if (teamScope != null && !await tx.project.findFirst({
       where: { id: owningProjectId, ...getProjectWhere(userId, agentId, teamScope) }, select: { id: true },
-    })) throw new Error('Page board not found or access denied')
+    })) throw pageNotFound('project_id', 'Page board not found or access denied')
 
     if (parentPageId != null) {
       const parentPage = await tx.page.findFirst({
@@ -170,7 +175,7 @@ export async function createPage({
         select: { id: true },
       })
       if (!parentPage) {
-        throw new Error(`Parent page with ID ${parentPageId} not found in board ${owningProjectId}`)
+        throw pageNotFound('parent_page_id', `Parent page with ID ${parentPageId} not found in board ${owningProjectId}`)
       }
     }
 

@@ -11,7 +11,8 @@ import {
   shouldFollowLinkNatively,
 } from "@/lib/taskDetailInboxFlow";
 import { cn } from "@/utils/undoActions/helperFuncs";
-import { toEditorHtml } from "./staticDescriptionHtml";
+import EmptyDescriptionHint from "@/components/RTE/Components/EmptyDescriptionHint";
+import { isEmptyEditorHtml, toEditorHtml } from "./staticDescriptionHtml";
 import { sanitizeDescriptionHtml } from "@/utils/helperFunctions/sanitizeHtml";
 import { replaceFigmaEmbedsWithPlaceholders } from "@/lib/figma/figmaCard";
 import { hydrateFigmaCards } from "@/components/RTE/Extensions/FigmaTiptap/figmaCardElement";
@@ -52,16 +53,19 @@ export function StaticDescriptionBody({ html, isMbl }: { html: string; isMbl: bo
       : undefined;
   }, [content, figmaCardsOpen, isMbl]);
   const text = (
-    <div className="">
-      <div
-        ref={contentRootRef}
-        contentEditable={false}
-        translate="no"
-        className={editorRootClassName}
-        style={PROSEMIRROR_ROOT_STYLE}
-        dangerouslySetInnerHTML={{ __html: content }}
-      />
-    </div>
+    <>
+      {isEmptyEditorHtml(editorHtml) && <EmptyDescriptionHint isMbl={isMbl} />}
+      <div className="">
+        <div
+          ref={contentRootRef}
+          contentEditable={false}
+          translate="no"
+          className={editorRootClassName}
+          style={PROSEMIRROR_ROOT_STYLE}
+          dangerouslySetInnerHTML={{ __html: content }}
+        />
+      </div>
+    </>
   );
 
   if (isMbl) {

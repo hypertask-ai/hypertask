@@ -17,7 +17,6 @@ const mocks = {
   "@/store": { currentUserAtom: {} },
   "@/hooks/useFlag": { useFlag: () => true, useFlagLoaded: () => true, useFlagReady: () => true },
   "@/lib/flags/definitions/htpr-7622-ai-settings": { HTPR_7622_AI_SETTINGS_FLAG: "htpr-7622-ai-settings" },
-  "@/lib/flags/definitions/htpr-7612-comment-slash-sidebar": { HTPR_7612_COMMENT_SLASH_SIDEBAR_FLAG: "htpr-7612-comment-slash-sidebar" },
   "@/lib/flags/keys": {},
   "@/lib/errors/userError": { notifyError: () => {} },
   "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },

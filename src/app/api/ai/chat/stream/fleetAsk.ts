@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId } from "@/lib/ids";
 
 export type FleetAskResult =
   | { success: true; answer: string }
@@ -8,10 +9,10 @@ export const FLEET_ASK_TIMEOUT_MS = 45_000;
 export const FLEET_ASK_MAX_ANSWER_LENGTH = 20_000;
 
 export async function askFleetAgent(input: {
-  agentId: string;
+  agentId: AgentId | string;
   question: string;
   context: {
-    boardId: number;
+    boardId: ProjectId | number;
     taskId?: unknown;
     requesterName?: string;
   };
