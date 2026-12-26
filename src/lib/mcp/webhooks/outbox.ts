@@ -1,3 +1,4 @@
+import type { AgentId, TeamId, ProjectId } from "@/lib/ids";
 import { webhookCredentialAllows } from "@/lib/webhooks/credentialScope";
 import crypto from 'crypto'
 import type { Prisma } from '@prisma/client'
@@ -51,7 +52,7 @@ function eventForSubscription(
 
 export async function persistBoardWebhookEvent(
   tx: BoardWebhookDb,
-  projectId: number,
+  projectId: ProjectId | number,
   delivery: WebhookDelivery,
 ): Promise<string[]> {
   const eventSelection =
@@ -82,10 +83,10 @@ export async function persistBoardWebhookEvent(
   const subscriptions: Array<{
     id: string
     supportsUnassignedEvent: boolean
-    agentId: string | null
+    agentId: AgentId | string | null
     createdByAgentId: string | null
-    projectId: number | null
-    teamId: string | null
+    projectId: ProjectId | number | null
+    teamId: TeamId | string | null
   }> =
     await tx.webhookSubscription.findMany({
       where: {
@@ -126,7 +127,7 @@ export async function persistBoardWebhookEvent(
 
 export async function persistBoardWebhookEvents(
   tx: BoardWebhookDb,
-  projectId: number,
+  projectId: ProjectId | number,
   deliveries: WebhookDelivery[],
 ): Promise<string[]> {
   const deliveryIds: string[] = []
@@ -155,7 +156,7 @@ export async function publishBoardWebhookDeliveries(
 
 export async function createBoardWebhookTestDelivery(input: {
   subscriptionId: string
-  projectId: number | null
+  projectId: ProjectId | number | null
 }): Promise<string> {
   const deliveryId = crypto.randomUUID()
   const stored = persistedDelivery({

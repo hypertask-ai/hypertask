@@ -1,3 +1,4 @@
+import type { ProjectId, SectionId } from "@/lib/ids";
 import type { AgentId, UserId } from "@/lib/identity";
 import type { McpAgentSummary } from '@/lib/mcp/agents';
 import type { TaskStaleness } from '@/lib/staleness';
@@ -25,10 +26,10 @@ export interface TaskDetail {
     description: string;
     descriptionJson?: unknown;
     section: string;
-    sectionId: number;
+    sectionId: SectionId | number;
     boardId: number;
     boardTitle: string;
-    projectId: number;
+    projectId: ProjectId | number;
     status: 'Normal' | 'Archive' | 'Deleted';
     priority?: {
         id: string;

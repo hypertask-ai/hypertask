@@ -1,3 +1,4 @@
+import type { AgentId } from '@/lib/ids'
 import { ServerError } from '@/lib/api/refusal'
 import { NextRequest, NextResponse } from 'next/server'
 import jwt from 'jsonwebtoken'
@@ -23,7 +24,7 @@ import createLog from '@/utils/controllers/logs/createLog'
 type TokenRefreshDependencies = {
   validateAuth: typeof validateMcpAuth
   verifyToken: typeof verifyMcpJwtToken
-  findAgent: (agentId: string) => Promise<{
+  findAgent: (agentId: AgentId | string) => Promise<{
     revokedAt: Date | null
     mcpTokenJti: string | null
   } | null>
