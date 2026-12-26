@@ -1,4 +1,5 @@
 import { NotificationType } from "@prisma/client";
+import type { CommentId, ProjectId } from "@/lib/ids";
 
 export const systemDefinedSplits = ["Needs you", "Important", "Decisions", "Updates", "Reactions", "@Mentions", "Agents", "Stale"]
 
@@ -194,10 +195,10 @@ export const inboxConfig = {
     },
 
     urls: {
-        taskDetail: (projectId: number, uniqueIndex: number, mentionedQueryParam: string = "") =>
+        taskDetail: (projectId: ProjectId | number, uniqueIndex: number, mentionedQueryParam: string = "") =>
             `/detail/project-${projectId}/${uniqueIndex}?inboxFlow=true${mentionedQueryParam}`,
 
-        commentHash: (commentId: number) => `#comment-${commentId}`,
+        commentHash: (commentId: CommentId | number) => `#comment-${commentId}`,
 
         queryParams: {
             inboxFlow: "inboxFlow=true",

@@ -1,4 +1,5 @@
 import type { IProject, ISection, ITask, IView } from "@/models/model";
+import type { ProjectId, SectionId, UserId } from "@/lib/ids";
 import { doneColumnTitles, isDoneColumn } from "@/lib/doneColumns";
 import { resolveCycleWindow } from "@/lib/cycles";
 
@@ -17,7 +18,7 @@ export type BuiltinViewId =
   (typeof BUILTIN_VIEW_IDS)[keyof typeof BUILTIN_VIEW_IDS];
 
 export interface BuiltinViewContext {
-  currentUserId?: number | null;
+  currentUserId?: UserId | number | null;
   now?: Date | number;
   doneSectionTitles?: ReadonlySet<string>;
   currentCycleId?: number | null;
@@ -63,9 +64,9 @@ const inFinishedColumn = (task: ITask, context: BuiltinViewContext) =>
   context.leaveFinishedOut === true &&
   isDoneColumn(task.section, context.doneSectionTitles);
 
-export const taskInColumn = <T extends { sectionId?: number | null; section?: string | null }>(
+export const taskInColumn = <T extends { sectionId?: SectionId | number | null; section?: string | null }>(
   task: T,
-  column: { sectionId?: number | null; section_title?: string | null },
+  column: { sectionId?: SectionId | number | null; section_title?: string | null },
 ): T => ({
   ...task,
   sectionId: column.sectionId ?? task.sectionId,
@@ -221,14 +222,14 @@ export const isBuiltinView = (view: BoardView): view is BuiltinView =>
   isBuiltinViewId(view.id);
 
 export const viewTabPreferenceKey = (
-  projectId: number | undefined,
+  projectId: ProjectId | number | undefined,
   viewId: string,
 ) => (isBuiltinViewId(viewId) ? `${projectId ?? 0}:${viewId}` : viewId);
 
 export const viewTabIsShown = (
   viewId: string,
   options: {
-    projectId: number | undefined;
+    projectId: ProjectId | number | undefined;
     defaultViewId: string | undefined;
     activeViewId: string | undefined;
     hiddenViewTabIds: Record<string, boolean | undefined>;
@@ -246,7 +247,7 @@ export const getBuiltinView = (id: string | undefined) =>
 
 export const buildBuiltinViewContext = (
   project: IProject | null | undefined,
-  currentUserId?: number | null,
+  currentUserId?: UserId | number | null,
   now?: Date | number,
   currentUserDisplayName?: string | null,
   leaveFinishedOut = false,
