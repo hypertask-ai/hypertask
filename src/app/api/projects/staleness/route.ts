@@ -25,7 +25,13 @@ export async function POST(request: NextRequest) {
   }
 
   const parsed = stalenessBodySchema.safeParse(
-    await request.json().catch(() => null)
+    await request.json().catch((error: unknown) => {
+      console.warn(
+        "[projects/staleness] Could not parse request body",
+        error instanceof Error ? error.message : String(error),
+      );
+      return null;
+    })
   );
   if (!parsed.success) {
     return NextResponse.json(

@@ -121,7 +121,13 @@ async function updatePlanning(request: NextRequest) {
   if (!session) return unauthorized();
 
   const parsed = planningBodySchema.safeParse(
-    await request.json().catch(() => null),
+    await request.json().catch((error: unknown) => {
+      console.warn(
+        "[projects/planning] Could not parse request body",
+        error instanceof Error ? error.message : String(error),
+      );
+      return null;
+    }),
   );
   if (!parsed.success) return invalid("projectId and action are required");
   const body = parsed.data;

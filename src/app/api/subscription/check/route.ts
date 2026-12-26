@@ -11,7 +11,13 @@ const subscriptionCheckBodySchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    const parsed = subscriptionCheckBodySchema.safeParse(await request.json().catch(() => null));
+    const parsed = subscriptionCheckBodySchema.safeParse(await request.json().catch((error: unknown) => {
+      console.warn(
+        '[subscription/check] Could not parse request body',
+        error instanceof Error ? error.message : String(error)
+      );
+      return null;
+    }));
 
     if (!parsed.success) {
       return NextResponse.json({ error: 'Team ID is required' }, { status: 400 });
