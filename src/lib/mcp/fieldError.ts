@@ -1,4 +1,4 @@
-import { problemFields } from '@/lib/api/problemDetails'
+import { problemFields } from '../api/problemDetails'
 
 export type McpFieldErrorCode =
   | 'invalid_field'
