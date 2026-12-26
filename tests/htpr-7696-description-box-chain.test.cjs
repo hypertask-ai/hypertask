@@ -20,7 +20,7 @@ const mocks = {
   "@/lib/configs/taskDetail.config": { taskDetailSpacing: spacing },
   "@/utils/undoActions/helperFuncs": { cn: (...values) => values.filter(Boolean).join(" ") },
   "@/lib/taskDetailInboxFlow": {},
-  "./staticDescriptionHtml": { toEditorHtml: html => html },
+  "./staticDescriptionHtml": { toEditorHtml: html => html, isEmptyEditorHtml: html => html === "" },
   "@/utils/helperFunctions/sanitizeHtml": { sanitizeDescriptionHtml: html => html },
   "@/lib/contexts/mobileContext": { MobileViewContext },
   "@/lib/contexts/TaskDetail/TiptapProvider": { default: ({ children }) => children, useTiptapGlobalContext: () => context },
@@ -82,3 +82,19 @@ for (const isMbl of [true, false]) {
   });
 }
 
+
+for (const isMbl of [true, false]) {
+  test(`an empty ${isMbl ? "phone" : "desktop"} description invites you to write from the first picture`, () => {
+    context = { mode: "read-edit-description", id: "description", isMbl, editor: { isEmpty: true },
+      divIds: { wrapperId: "main-wrapper-description" }, currentTask: { id: 1 }, inViewObject: { taskProjectId: 15 }, newCommentAttachments: [] };
+    const hint = element => {
+      const { window } = new JSDOM(renderToStaticMarkup(React.createElement(MobileViewContext.Provider, { value: isMbl }, element)));
+      const title = window.document.querySelector("#description-input h2");
+      return title?.parentElement.outerHTML;
+    };
+    const live = hint(React.createElement(TaskDetailEditorPanels, context));
+    assert.match(live, /Add Description/);
+    assert.equal(hint(React.createElement(StaticDescriptionFrame, { html: "", isMbl })), live);
+    assert.equal(hint(React.createElement(StaticDescriptionFrame, { html: "<p>Description</p>", isMbl })), undefined);
+  });
+}

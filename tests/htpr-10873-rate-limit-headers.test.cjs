@@ -22,8 +22,8 @@ function harness(t, { on = true, used = 0 } = {}) {
     '@/lib/flags': stubFlags({
       'htpr-10150-relaxed-mcp-rate-limits': false,
       'htpr-10873-rate-limit-headers': on,
+      'htpr-10896-shared-agent-rate-limit': false,
     }),
-    '@/lib/flags/modeCache': { withFeatureFlagSnapshot: run => run(), releaseFlagSnapshotUnless() {} },
     '@/lib/redis': { getRedis: async () => ({ incr: async () => ++count, expire: async () => 1 }) },
     '@/lib/mcp/rateLimitHeaders': rateLimitHeaders,
     './session': { extractBearerToken: value => value?.replace(/^Bearer /, '') || null, validateMcpAuth },

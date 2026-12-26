@@ -1,8 +1,6 @@
 "use client";
 
-import { useFlag } from "@/hooks/useFlag";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { HTPR_9943_DEFER_INBOX_SPLIT_AND_DEDUP_FLAG } from "@/lib/flags/keys";
 import {
   FIRST_TASK_POINTER_STALE_TIME,
   fetchFirstTaskPointer,
@@ -13,32 +11,26 @@ import {
 type OverlayState = { eligible: boolean; sectionId?: number };
 
 export function useConnectAgentOverlay(projectId: number, userId: number, active = true) {
-  const deferInboxAndFinalDups = useFlag(HTPR_9943_DEFER_INBOX_SPLIT_AND_DEDUP_FLAG);
   const enabled = active;
   const queryClient = useQueryClient();
-  const legacyKey = ["connect-agent-overlay", userId, projectId];
-  const queryKey = deferInboxAndFinalDups ? firstTaskPointerQueryKey(projectId) : legacyKey;
+  const queryKey = firstTaskPointerQueryKey(projectId);
   const { data, isPending, isError, isFetching } = useQuery<FirstTaskPointerPayload, Error, OverlayState>({
     queryKey,
     queryFn: async ({ signal }) => {
-      if (deferInboxAndFinalDups) return fetchFirstTaskPointer(projectId, signal);
-      const response = await fetch(`/api/projects/first-task-pointer?projectId=${projectId}&connectOverlay=1`, { cache: "no-store", signal });
-      if (!response.ok) throw new Error("Connect overlay unavailable");
-      return response.json();
+      return fetchFirstTaskPointer(projectId, signal);
     },
-    select: deferInboxAndFinalDups ? (payload) => payload.connectOverlay ?? { eligible: false } : undefined,
+    select: (payload) => payload.connectOverlay ?? { eligible: false },
     enabled: enabled && projectId > 0 && userId > 0,
-    staleTime: deferInboxAndFinalDups ? FIRST_TASK_POINTER_STALE_TIME : 0,
+    staleTime: FIRST_TASK_POINTER_STALE_TIME,
     refetchOnWindowFocus: false,
     retry: false,
   });
   const close = async () => {
     await queryClient.cancelQueries({ queryKey, exact: true });
-    if (deferInboxAndFinalDups) {
+    {
       queryClient.setQueryData<FirstTaskPointerPayload>(queryKey, (previous) => ({ eligible: false, ...previous, connectOverlay: { eligible: false } }));
       return;
     }
-    queryClient.setQueryData<OverlayState>(queryKey, { eligible: false });
   };
   return {
     enabled,

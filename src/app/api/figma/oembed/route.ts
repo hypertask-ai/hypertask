@@ -366,7 +366,9 @@ const writePreviewCache = async (
         PREVIEW_CACHE_TTL_SECONDS,
       ),
     );
-  } catch {}
+  } catch (error) {
+    console.warn("[figma/oembed] Could not write preview cache", error instanceof Error ? error.name : "unknown");
+  }
 };
 
 function previewResponse(body: unknown, cacheControl: string) {
@@ -410,7 +412,10 @@ export async function GET(request: NextRequest) {
   }
 
   if (token === null) {
-    const fallback = await getOembed(figmaUrl).catch(() => null);
+    const fallback = await getOembed(figmaUrl).catch((error: unknown) => {
+      console.warn("[figma/oembed] Could not load oEmbed fallback", error instanceof Error ? error.name : "unknown");
+      return null;
+    });
     return previewResponse(
       {
         title: fallback?.title ?? fallbackTitle,
@@ -429,9 +434,10 @@ export async function GET(request: NextRequest) {
 
   let cacheKey: string | null = null;
   if (token) {
-    const connection = await getFigmaConnection(principal.userId).catch(
-      () => null,
-    );
+    const connection = await getFigmaConnection(principal.userId).catch((error: unknown) => {
+      console.warn("[figma/oembed] Could not load Figma connection", error instanceof Error ? error.name : "unknown");
+      return null;
+    });
     cacheKey = previewCacheKey(
       principal.userId,
       connection?.figmaUserId ?? null,
@@ -443,7 +449,10 @@ export async function GET(request: NextRequest) {
   }
 
   const target = parseFigmaTarget(figmaUrl);
-  const oembedPromise = getOembed(figmaUrl).catch(() => null);
+  const oembedPromise = getOembed(figmaUrl).catch((error: unknown) => {
+    console.warn("[figma/oembed] Could not load oEmbed preview", error instanceof Error ? error.name : "unknown");
+    return null;
+  });
   if (!target) {
     const fallback = await oembedPromise;
     return fallback
@@ -462,12 +471,18 @@ export async function GET(request: NextRequest) {
     if (target.nodeId) {
       const nodeId = target.nodeId;
       const [nodeTitle, images] = await Promise.all([
-        getNodeTitle(target, nodeId, token).catch(() => undefined),
+        getNodeTitle(target, nodeId, token).catch((error: unknown) => {
+          console.warn("[figma/oembed] Could not load node title", error instanceof Error ? error.name : "unknown");
+          return undefined;
+        }),
         getRenderedImages(
           target,
           [{ id: nodeId, name: "Figma frame" }],
           token,
-        ).catch(() => [] as FigmaPreviewImage[]),
+        ).catch((error: unknown) => {
+          console.warn("[figma/oembed] Could not render node image", error instanceof Error ? error.name : "unknown");
+          return [] as FigmaPreviewImage[];
+        }),
       ]);
       title = nodeTitle;
       previewImages = images.map((image) => ({
@@ -476,17 +491,22 @@ export async function GET(request: NextRequest) {
       }));
     } else {
       const [nodes, summary] = await Promise.all([
-        getFileTree(target, token).catch(() => [] as PreviewNode[]),
-        getFileSummary(target, token).catch(
-          (): { title?: string; thumbnailUrl?: string } => ({}),
-        ),
+        getFileTree(target, token).catch((error: unknown) => {
+          console.warn("[figma/oembed] Could not load file tree", error instanceof Error ? error.name : "unknown");
+          return [] as PreviewNode[];
+        }),
+        getFileSummary(target, token).catch((error: unknown): { title?: string; thumbnailUrl?: string } => {
+          console.warn("[figma/oembed] Could not load file summary", error instanceof Error ? error.name : "unknown");
+          return {};
+        }),
       ]);
       title = summary.title;
       fileThumbnailUrl = summary.thumbnailUrl;
       previewImages = nodes.length
-        ? await getRenderedImages(target, nodes, token).catch(
-            () => [] as FigmaPreviewImage[],
-          )
+        ? await getRenderedImages(target, nodes, token).catch((error: unknown) => {
+            console.warn("[figma/oembed] Could not render file images", error instanceof Error ? error.name : "unknown");
+            return [] as FigmaPreviewImage[];
+          })
         : [];
     }
   } else {

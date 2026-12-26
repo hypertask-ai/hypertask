@@ -77,7 +77,10 @@ async function learnBoard(request: NextRequest) {
 
   await prepareAgentScope(session.userId, session.agentId);
 
-  const parsedBody: unknown = await request.json().catch(() => undefined);
+  const parsedBody: unknown = await request.json().catch((error: unknown) => {
+    console.warn("[learn/board] Could not parse request body", error instanceof Error ? error.name : "unknown");
+    return undefined;
+  });
   const parsed = learnBodySchema.safeParse(parsedBody);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
