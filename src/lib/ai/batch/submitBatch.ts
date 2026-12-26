@@ -21,7 +21,9 @@ export async function submitBatch(args: {
   const idempotencyKey = batchIdempotencyKey(args.kind, args.teamId, args.requests);
   const drop = async (gatewayBatchId: string) => {
     await releasePlanBatch(idempotencyKey);
-    await cancelGatewayBatch(args.gatewayKey, gatewayBatchId).catch(() => undefined);
+    await cancelGatewayBatch(args.gatewayKey, gatewayBatchId).catch((error: unknown) => {
+      console.warn("[ai-batch] Could not cancel the dropped gateway batch", error instanceof Error ? error.name : "unknown");
+    });
   };
   await assertBatchWithinTeamCap({
     teamId: args.teamId,
@@ -61,7 +63,10 @@ export async function submitBatch(args: {
     return id;
     });
   } catch (error) {
-    const won = await prisma.aiBatch.findUnique({ where: { gatewayBatchId }, select: { id: true } }).catch(() => null);
+    const won = await prisma.aiBatch.findUnique({ where: { gatewayBatchId }, select: { id: true } }).catch((lookupError: unknown) => {
+      console.warn("[ai-batch] Could not look up the saved batch", lookupError instanceof Error ? lookupError.name : "unknown");
+      return null;
+    });
     if (won?.id) return won.id;
     await drop(gatewayBatchId);
     throw error;

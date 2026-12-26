@@ -647,7 +647,8 @@ three; `?` also opens it outside editable text. Verify every listed action.
   a group, Enter selects, Escape closes. Selection and cancel restore focus.
 - `Ctrl+U`: attach a file. Canceling the system dialog keeps composer focus.
 - `Ctrl+Shift+D`: start or submit dictation; Escape cancels a recording.
-- `Alt+2` or typing `@`: mention a task or board.
+- Typing `@` (or `Option+2` on Mac): mention a task or board. Elsewhere `Alt+2`
+  opens favorite board 2, like every other `Alt+0-9`, even from the composer.
 - `Enter` / `Ctrl+Enter`: send; `Shift+Enter`: newline; Escape stops a reply.
   An open mention, skill or model picker handles its own keys first.
 - `Ctrl+Shift+P`: pin / unpin the current session.

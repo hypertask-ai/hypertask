@@ -10,14 +10,14 @@ function read(rel) {
 }
 
 test("list query fields are always merged without an infra flag", () => {
-  const taskValidation = read("src/lib/mcp-server/validations/task.validation.ts");
+  const tasksList = read("src/lib/mcp/registry/tasks-list.ts");
   const handler = read("src/lib/mcp-server/handler.ts");
   const contract = read("src/lib/mcp-server/listQueryContract.ts");
   const listQuerySchema = read("src/lib/mcp-server/validations/common/listQuery.ts");
 
   assert.match(listQuerySchema, /SchemaWithListQuery/);
   assert.doesNotMatch(listQuerySchema, /if \(!options\?\.listQuery\)/);
-  assert.match(taskValidation, /withListQuerySchema\(listTasksBaseSchema\)/);
+  assert.match(tasksList, /withListQuerySchema\(listTasksBaseSchema\)/);
   assert.match(contract, /getListTasksInputSchema\(\)/);
   assert.match(handler, /resolvePortableTools\(MCP_TOOLS as PortableTool\[\]\)/);
   assert.doesNotMatch(contract, /isFeatureEnabled|HTPR_6530/);

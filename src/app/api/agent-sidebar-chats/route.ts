@@ -154,7 +154,10 @@ export async function POST(request: NextRequest) {
   if (viewer.source !== "cli-bearer" && !browserMutationIsSameOrigin(request)) return respond({ error: "Cross-origin request rejected" }, 403);
   const limited = await checkRestRateLimit(viewer.userId, "write");
   if (limited) return limited;
-  const body = await request.json().catch(() => null);
+  const body = await request.json().catch((error: unknown) => {
+    console.warn("[agent-sidebar-chats] unreadable request body", error instanceof Error ? error.name : "unknown");
+    return null;
+  });
   const target = agentChatTargetSchema.safeParse(body);
   if (!target.success) return respond({ error: "projectId and agentId are required" }, 400);
   const options = agentChatSessionSchema.safeParse(body);

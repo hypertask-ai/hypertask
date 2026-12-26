@@ -143,7 +143,8 @@ const NotificationPromoteBanner = () => {
     try {
       window.localStorage.removeItem(STORAGE_KEY);
       window.sessionStorage.removeItem(SESSION_DISMISS_KEY);
-    } catch {
+    } catch (error) {
+      console.warn("[NotificationPromoteBanner] Could not reset the banner preference", error instanceof Error ? error.message : String(error));
     }
     setPreference(DEFAULT_PREFERENCE);
     setDismissedThisSession(false);
@@ -153,7 +154,8 @@ const NotificationPromoteBanner = () => {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextPreference));
       window.sessionStorage.setItem(SESSION_DISMISS_KEY, "true");
-    } catch {
+    } catch (error) {
+      console.warn("[NotificationPromoteBanner] Could not save the banner preference", error instanceof Error ? error.message : String(error));
     }
     setPreference(nextPreference);
     setDismissedThisSession(true);

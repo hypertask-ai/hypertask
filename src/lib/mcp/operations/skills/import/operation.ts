@@ -3,7 +3,6 @@ import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
 import { withScopedProjectWrite } from "@/app/api/ai/_lib/customInstructions";
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
 import {
@@ -11,18 +10,11 @@ import {
   skillErrorResponse,
 } from "@/app/api/ai/_lib/skillAccess";
 import { importSkillsFromGitHub } from "@/app/api/ai/_lib/skillImport";
+import { skillsImportOperation } from "@/lib/mcp/registry/skills";
 import prisma from "@/lib/prisma";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const importSchema = z.object({
-  url: z.string().url(),
-  scope: z.enum(["user", "project"]),
-  project_id: z.coerce.number().int().positive().optional(),
-  dry_run: z.boolean().optional().default(false),
-  slugs: z.array(z.string()).optional(),
-});
 
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -35,7 +27,7 @@ export async function POST(request: NextRequest) {
   const userId = ctx.user.id;
 
   try {
-    const input = importSchema.parse(await request.json());
+    const input = skillsImportOperation.restRequest.parse(await request.json());
     const scope = await assertSkillScopeAccess(userId, input.scope, input.project_id, { userId, agentId: ctx.agentId, teamScope: ctx.teamScope });
     const parsed = await importSkillsFromGitHub(input.url);
     const selected = input.slugs

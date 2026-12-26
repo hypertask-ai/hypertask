@@ -1,5 +1,6 @@
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import prisma from "@/lib/prisma";
 
 import {
@@ -13,6 +14,19 @@ import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 
 export const runtime = "nodejs";
 
+const heartbeatBodySchema = z.looseObject({
+  sequence: z.unknown().optional(),
+  worker_id: z.unknown().optional(),
+  runtime: z.unknown().optional(),
+  model: z.unknown().optional(),
+  scope_label: z.unknown().optional(),
+  cadence_seconds: z.unknown().optional(),
+  last_progress_at: z.unknown().optional(),
+  queue: z.unknown().optional(),
+  processed_tickets: z.unknown().optional(),
+  source_sections: z.unknown().optional(),
+});
+
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const rateLimited = await checkMcpRateLimit(request);
@@ -25,15 +39,16 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let body: Record<string, unknown>;
+  let rawBody: unknown;
   try {
-    body = (await request.json()) as Record<string, unknown>;
+    rawBody = await request.json();
   } catch {
     return NextResponse.json(
       { success: false, error: "Invalid JSON" },
       { status: 400 },
     );
   }
+  const parsed = heartbeatBodySchema.safeParse(rawBody);
 
   try {
     const snapshot = await acceptAgentRuntimeHeartbeat({
@@ -41,7 +56,7 @@ export async function POST(request: NextRequest) {
       userId: ctx.user.id,
       authenticatedGeneration: ctx.agentRuntimeGeneration,
       projectWhere: getProjectWhere(ctx.user.id, undefined, ctx.teamScope),
-      body,
+      body: parsed.success ? parsed.data : {},
       db: prisma,
       save: saveAgentRuntimeSnapshot,
     });

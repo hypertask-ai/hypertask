@@ -1,11 +1,38 @@
 import { notificationBoardAccessWhere } from "@/utils/controllers/notifications/boardAccess"
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
 import prisma from '@/lib/prisma'
 import { broadcastInboxChange } from '@/lib/realtime/server'
 
 const MAX_NOTIFICATION_IDS = 100
+const EMPTY_IDS_ERROR = 'notification_ids must be a non-empty array.'
+
+const inboxSeenBodySchema = z.object(
+  {
+    notification_ids: z
+      .array(z.unknown(), EMPTY_IDS_ERROR)
+      .min(1, EMPTY_IDS_ERROR)
+      .max(MAX_NOTIFICATION_IDS, `notification_ids cannot exceed ${MAX_NOTIFICATION_IDS} entries.`)
+      .transform((rawIds) => [
+        ...new Set(
+          rawIds
+            .map((value) =>
+              typeof value === 'number' || typeof value === 'string'
+                ? Number(value)
+                : Number.NaN
+            )
+            .filter((id) => Number.isSafeInteger(id) && id > 0)
+        ),
+      ])
+      .refine(
+        (ids) => ids.length > 0,
+        `Provide between 1 and ${MAX_NOTIFICATION_IDS} valid notification ids.`
+      ),
+  },
+  'JSON body must be an object.'
+)
 
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -30,45 +57,14 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    const parsed = inboxSeenBodySchema.safeParse(body)
+    if (!parsed.success) {
       return NextResponse.json(
-        { success: false, error: 'JSON body must be an object.' },
+        { success: false, error: parsed.error.issues[0].message },
         { status: 400 }
       )
     }
-
-    const rawIds = (body as Record<string, unknown>).notification_ids
-    if (!Array.isArray(rawIds) || rawIds.length === 0) {
-      return NextResponse.json(
-        { success: false, error: 'notification_ids must be a non-empty array.' },
-        { status: 400 }
-      )
-    }
-    if (rawIds.length > MAX_NOTIFICATION_IDS) {
-      return NextResponse.json(
-        { success: false, error: `notification_ids cannot exceed ${MAX_NOTIFICATION_IDS} entries.` },
-        { status: 400 }
-      )
-    }
-
-    const notificationIds = [
-      ...new Set(
-        rawIds
-          .map((value) =>
-            typeof value === 'number' || typeof value === 'string'
-              ? Number(value)
-              : Number.NaN
-          )
-          .filter((id): id is number => Number.isSafeInteger(id) && id > 0)
-      ),
-    ]
-
-    if (notificationIds.length === 0) {
-      return NextResponse.json(
-        { success: false, error: `Provide between 1 and ${MAX_NOTIFICATION_IDS} valid notification ids.` },
-        { status: 400 }
-      )
-    }
+    const notificationIds = parsed.data.notification_ids
 
     const result = await prisma.notification.updateMany({
       where: {

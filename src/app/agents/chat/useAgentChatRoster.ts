@@ -82,7 +82,8 @@ export function useAgentChatRoster({
       setDetailsCollapsed(
         window.localStorage.getItem(DETAILS_COLLAPSED_KEY) === "1",
       );
-    } catch {
+    } catch (error) {
+      console.warn("[agent-chat] Could not read the saved details panel state", error instanceof Error ? error.message : String(error));
     }
   }, []);
 

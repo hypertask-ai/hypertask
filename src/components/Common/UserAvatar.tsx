@@ -71,6 +71,7 @@ const UserAvatar: React.FC<UserAvatarProps> = ({
 
   return (
     <span
+      data-testid="user-avatar"
       aria-hidden={accessibleName === "" ? true : undefined}
       aria-label={accessibleName || undefined}
       className={cn(

@@ -19,9 +19,7 @@ import UpdateKanban from "@/hooks/MultiPages/useUpdateTaskInBoards";
 import { useRouter } from "next/navigation";
 import { type TableRowDragData } from "./tableRowDrag";
 import { tableSectionKey, tableSectionNumber } from "./tableCreateTask";
-import { useFlag } from "@/hooks/useFlag";
 import { getActiveTableColumnsFromProject, stableTableViewId } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
-import { HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG } from "@/lib/flags/keys";
 import {
   buildTableSectionsForGrouping,
   getActiveTableCollapsedSectionsFromProject,
@@ -41,7 +39,6 @@ export function useTableState(context: Context) {
   myTasksSort, myTasksSortKey, filteredSections, _sections,
   } = context;
 
-  const showEmptyViewColumns = useFlag(HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG);
   const tableViewId = stableTableViewId(_currentProject);
   const queryClient = useQueryClient();
   const myTasksSnoozeEnabled = Boolean(myTasksSnoozeActive);
@@ -303,11 +300,7 @@ export function useTableState(context: Context) {
     }));
   }, [filteredSections, _sections, _currentProject, excludedTaskIds]);
   let sections = sortedSections;
-  if (showEmptyViewColumns) {
-    if (_currentProject) sections = getFilteredEmptySections(sortedSections, _currentProject, true, _sections);
-  } else if (_currentProject) {
-    sections = getFilteredEmptySections(sortedSections, _currentProject);
-  }
+  if (_currentProject) sections = getFilteredEmptySections(sortedSections, _currentProject, true, _sections);
   if (_currentProject) {
     const grouping = getActiveTableGroupingFromProject(_currentProject);
     sections = buildTableSectionsForGrouping(sections, grouping) as typeof sections;

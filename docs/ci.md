@@ -69,6 +69,7 @@ The public repository uses free `ubuntu-latest`, but the plan has 20 parallel jo
 Small guards share scanner work and trusted metadata:
 
 - `pr-guards.yml`: Gitleaks + TruffleHog (`secret-scan`) and `next-public-secrets`.
+- `rigor-and-formal-gates.yml`: `rigor-no-regression` compares the rigor score with the production commit the PR merges into, and `formal-verification` checks every model in `verification/formal/checks.json`. Only the first one holds the verifier (HTPR-10720).
 - `pr-guards-trusted.yml`: outside-PR, size and title only. The outside-PR guard shares `.github/scripts/outside-pr-guard.cjs` with manual dry runs; both check out production only, never candidate code. The size guard blocks agent PRs over the hand-written cap.
 - Scanner checks are native job conclusions for all PRs, including Dependabot and forks. Their read-only tokens need no trusted status-publication pass.
 - The trusted guard publishes one existing required `pr-title` context for outside, size and title results. Before publication, including after quota waits, it rechecks the open PR, production base, head and evaluated title.
@@ -157,8 +158,8 @@ base and on the head.
 
 `pstack-verifier` is the only required context in the ruleset.
 Cheap checks gate the verifier instead: it waits for `ci-tests`,
-`feature-flag-gate`, `pr-title`, `next-public-secrets` and `secret-scan`, and a
-red or pending one fails or holds its verdict.
+`feature-flag-gate`, `pr-title`, `next-public-secrets`, `secret-scan` and
+`rigor-no-regression`, and a red or pending one fails or holds its verdict.
 Both smoke contexts stay PR stubs that publish a status.
 Each says "moved to nightly (HTPR-9450)".
 Neither stub builds or starts a browser.
@@ -2066,3 +2067,17 @@ lists; its existing API is unchanged.
 `tests/htpr-10106-keyed-flag-stubs.test.cjs` covers the helper, diff behavior,
 exact-head and merge-base CLI behavior, CI wiring, and historical broken tests
 from commits `a28538edc9` and `9f6bb1dd20`.
+
+## Client AI health watch
+
+[Client AI health watch](../.github/workflows/client-ai-health-watch.yml) reads the
+last 30 minutes of production AI outcomes from PostHog, grouped by client team,
+provider and model. It reads counts and error classes only, and it calls no AI model.
+
+It files one urgent board-15 ticket when chat fails twice with no success, or at
+least three times and half of all turns. Other AI features need four failures,
+because one request can record three attempts. An open ticket with the same title
+stops a second one. A failed PostHog read fails the run.
+
+Each run starts the next one after 30 minutes; the cron restarts a stopped chain.
+Test offline with `node .github/scripts/client-ai-health-monitor.mjs --fixture rows.json`.

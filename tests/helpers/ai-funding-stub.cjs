@@ -131,6 +131,12 @@ function createAiFundingStub(stubs = {}, options = {}) {
         "@/lib/flags": {},
       },
     ).classifySafeProviderError(error),
+    providerErrorDetails: (error) => require("./loadModule.cjs").loadModule(
+      "src/app/api/ai/_lib/providerErrorDetails.ts",
+    ).providerErrorDetails(error),
+    withProviderErrorDetails: (message, details) => require("./loadModule.cjs").loadModule(
+      "src/app/api/ai/_lib/providerErrorDetails.ts",
+    ).withProviderErrorDetails(message, details),
     fundedBatchAllowed: async () => true,
     classifyGatewayFailureCause: () => "gateway_error",
     reportAiFundingIncident: async () => false,

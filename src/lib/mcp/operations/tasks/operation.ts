@@ -44,6 +44,8 @@ import {
   withTaskPresentation,
 } from '@/lib/mcp/listQuery'
 import { readListQuery } from '@/lib/mcp/readListQuery'
+import { readQueryParams } from '@/lib/mcp/registry/list-fields'
+import { tasksListOperation, type ListTasksResponse } from '@/lib/mcp/registry/tasks-list'
 import { parsePriorityFilter } from '@/lib/mcp/priorityFilter'
 import { findIdParamOutOfRange, findParamWithNulByte, idOutOfRangeMessage, parseSectionFilter, parseSortOrderParam } from '@/lib/mcp/listParams'
 import { isDoneColumn } from '@/lib/doneColumns'
@@ -120,18 +122,7 @@ export interface TaskListItem {
   }
 }
 
-export interface ListTasksResponse {
-  success: boolean
-  tasks: TaskListItem[]
-  total: number
-  limit: number
-  offset: number
-  nextCursor: string | null
-  metadata?: {
-    projectCount?: number
-    sectionCount?: number
-  }
-}
+export type { ListTasksResponse }
 
 const LABEL_ID_UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -458,22 +449,18 @@ export async function GET(request: NextRequest) {
         { status: 400 },
       )
     }
-    const hasDueDate = searchParams.get('has_due_date') ? searchParams.get('has_due_date') === 'true' : undefined
-    const dueDateBefore = searchParams.get('due_date_before') || undefined
-    const dueDateAfter = searchParams.get('due_date_after') || undefined
-    const statusParam = parseTaskStatusParam(searchParams.get('status'), ['Normal', 'Archive', 'Deleted'])
+    const restQuery = tasksListOperation.restRequest.parse(readQueryParams(tasksListOperation.restRequest, searchParams))
+    const { has_due_date: hasDueDate, due_date_before: dueDateBefore, due_date_after: dueDateAfter } = restQuery
+    const { created_by: createdBy, created_since: createdSince, has_comments: hasComments, has_attachments: hasAttachments } = restQuery
+    const statusParam = parseTaskStatusParam(searchParams.get('status'), tasksListOperation.statuses)
     if (!statusParam) return validationError('status must be open, Normal, Archive, or Deleted')
     let status = statusParam
     let labelsParam = searchParams.getAll('labels')
-    const createdBy = searchParams.get('created_by') ? parseInt(searchParams.get('created_by')!) : null
-    let updatedSince = searchParams.get('updated_since') || undefined
-    const createdSince = searchParams.get('created_since') || undefined
-    const hasComments = searchParams.get('has_comments') ? searchParams.get('has_comments') === 'true' : undefined
-    const hasAttachments = searchParams.get('has_attachments') ? searchParams.get('has_attachments') === 'true' : undefined
-    let search = searchParams.get('search') || undefined
+    let updatedSince = restQuery.updated_since
+    let search = restQuery.search
     let limit = Math.min(limitResult.value ?? 50, 100)
     const offset = offsetResult.value
-    let sortBy = searchParams.get('sort_by') || 'updatedAt'
+    let sortBy = restQuery.sort_by ?? 'updatedAt'
     const sortOrderParam = parseSortOrderParam(searchParams.get('sort_order'), 'desc')
     if (!sortOrderParam) return validationError('sort_order must be asc or desc')
     let sortOrder = sortOrderParam
@@ -533,7 +520,7 @@ export async function GET(request: NextRequest) {
     const filterIdOutOfRange = findIdParamOutOfRange({ section_id: sectionId, section: sectionFilter.sectionId, created_by: createdBy })
     if (filterIdOutOfRange) return validationError(idOutOfRangeMessage(filterIdOutOfRange))
 
-    const TASK_SORT_FIELDS = ['createdAt', 'updatedAt', 'dueDate', 'priority', 'title', 'id'] as const
+    const TASK_SORT_FIELDS = tasksListOperation.sortFields
     if (listQuery?.sortBy && !TASK_SORT_FIELDS.includes(listQuery.sortBy as (typeof TASK_SORT_FIELDS)[number])) {
       return validationError(`sort must be one of ${TASK_SORT_FIELDS.join(', ')}`)
     }
