@@ -23,7 +23,8 @@ export const getBoardSyncPilotEnabled = (parameter?: string | null): boolean => 
   if (typeof window !== "undefined") {
     try {
       storedPreference = window.localStorage.getItem(BOARD_SYNC_PILOT_STORAGE_KEY);
-    } catch {
+    } catch (error) {
+      console.warn("[boardSyncPilot] could not read the stored preference", error instanceof Error ? error.message : String(error));
     }
   }
   return resolveBoardSyncPilotEnabled({
@@ -42,6 +43,7 @@ export const persistBoardSyncPilotPreference = (
   }
   try {
     window.localStorage.setItem(BOARD_SYNC_PILOT_STORAGE_KEY, parameter);
-  } catch {
+  } catch (error) {
+    console.warn("[boardSyncPilot] could not save the preference", error instanceof Error ? error.message : String(error));
   }
 };

@@ -167,7 +167,8 @@ const route = taskWriteRoute({
     const remove = async (key: string) => {
       try {
         await s3.deleteObject({ Bucket: HYPERTASKS_S3_BUCKET, Key: key }).promise();
-      } catch {
+      } catch (error) {
+        console.warn("[uploadFinalize] could not delete a discarded upload", error instanceof Error ? error.message : String(error));
       }
     };
 
@@ -180,7 +181,8 @@ const route = taskWriteRoute({
             .headObject({ Bucket: HYPERTASKS_S3_BUCKET, Key: key })
             .promise();
           return head.ContentLength ?? 0;
-        } catch {
+        } catch (error) {
+          console.warn("[uploadFinalize] could not read an upload size", error instanceof Error ? error.message : String(error));
           return null;
         }
       })

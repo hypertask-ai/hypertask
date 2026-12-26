@@ -40,7 +40,9 @@ export function sanitizeSignupAttribution(input: unknown): SignupVisitAttributio
       if ((url.protocol === "https:" || url.protocol === "http:") && url.hostname !== "app.hypertask.ai") {
         attribution.initial_referrer = `${url.origin}${url.pathname}`.slice(0, 200);
       }
-    } catch {}
+    } catch (error) {
+      console.warn("[signupIdentity] ignored an invalid initial referrer", error instanceof Error ? error.message : String(error));
+    }
   }
   return attribution;
 }

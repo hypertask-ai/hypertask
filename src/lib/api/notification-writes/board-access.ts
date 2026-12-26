@@ -8,7 +8,9 @@ export async function boardAccessNotificationWrite(session: SessionUser, id: unk
   try {
     const row = await mutateBoardAccessNotification(session, Number(id), taskId, change);
     if (!row) return null;
-    await broadcastInboxChange(session.userId, { originUserId: session.userId }).catch(() => {});
+    await broadcastInboxChange(session.userId, { originUserId: session.userId }).catch((error) => {
+      console.warn("[boardAccessNotificationWrite] inbox realtime delivery failed", error instanceof Error ? error.message : String(error));
+    });
     return NextResponse.json(row);
   } catch (error) {
     if (!(error instanceof BoardAccessError)) throw error;
