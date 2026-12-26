@@ -91,3 +91,22 @@ export const isSameDate = (date1: Date, date2: Date) => {
     date1.getDate() === date2.getDate()
   );
 };
+
+const isWeekend = (date: Date) => date.getDay() === 0 || date.getDay() === 6;
+
+export const getVisibleWeekDays = (
+  date: Date,
+  settings: { weekStartsOn: WeekStartsOn; showWeekends: boolean },
+  keepTodayVisible: boolean,
+  today: Date = new Date()
+): Date[] => {
+  const weekStart = startOfWeek(date, settings.weekStartsOn);
+  const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
+  const showsTodayOnWeekend =
+    keepTodayVisible &&
+    isWeekend(today) &&
+    days.some((day) => isSameDate(day, today));
+  return settings.showWeekends || showsTodayOnWeekend
+    ? days
+    : days.filter((day) => !isWeekend(day));
+};
