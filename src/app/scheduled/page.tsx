@@ -22,7 +22,7 @@ export default async function Page() {
 
   return (
     <ServerDrawnBoundary>
-      <AllDueDates _allData={All} tabs={tabs as any} />
+      <AllDueDates _allData={All} tabs={tabs} />
     </ServerDrawnBoundary>
   );
 }
