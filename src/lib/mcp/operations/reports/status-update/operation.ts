@@ -3,9 +3,10 @@ import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 
-import { buildFieldError } from '@/lib/mcp/fieldError'
 import { checkMcpRateLimit, validateMcpAuth } from '@/lib/mcp/auth'
-import { parsePositiveInteger } from '@/lib/mcp/operations/pages/helpers'
+import { isRequestBody } from '@/lib/mcp/operations/pages/helpers'
+import { requestFieldError } from '@/lib/mcp/operations/reports/requestFieldError'
+import { reportsStatusUpdateOperation } from '@/lib/mcp/registry/reports'
 import {
   generateStatusUpdateReport,
   StatusUpdateBoardNotFoundError,
@@ -26,30 +27,17 @@ export const POST = wrapMcpRoute(async (request: NextRequest) => {
     const rateLimited = await checkMcpRateLimit(request)
     if (rateLimited) return rateLimited
 
-    const body = await request.json().catch(() => null)
-    const rawProjectId = body?.project_id
-    const projectId =
-      rawProjectId !== null && rawProjectId !== undefined && /^\d+$/.test(String(rawProjectId))
-        ? parsePositiveInteger(Number(rawProjectId))
-        : null
-    if (projectId === null) {
-      return NextResponse.json(
-        buildFieldError(
-          rawProjectId === null || rawProjectId === undefined ? 'missing_field' : 'invalid_field',
-          'project_id',
-          'project_id must be a positive integer'
-        ),
-        { status: 400 }
-      )
-    }
+    const requestBody: unknown = await request.json().catch(() => null)
+    const body = isRequestBody(requestBody) ? requestBody : {}
+    const parsed = reportsStatusUpdateOperation.restRequest.safeParse({ ...body, project_id: body.project_id ?? undefined })
+    if (!parsed.success) return requestFieldError(parsed.error, { project_id: body.project_id ?? undefined })
 
-    const range = typeof body?.range === 'string' ? body.range : null
     const statusUpdate = await generateStatusUpdateReport({
-      projectId,
+      projectId: parsed.data.project_id,
       userId: ctx.user.id,
       actingAgentId: ctx.agentId,
       teamScope: ctx.teamScope,
-      range,
+      range: parsed.data.range,
     })
 
     return NextResponse.json({
