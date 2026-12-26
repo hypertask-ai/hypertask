@@ -1,3 +1,4 @@
+import type { Agent, Project, Team, User } from "@prisma/client";
 import { generateText } from "ai";
 import { getTeamGatewayFunding } from "@/app/api/ai/_lib/byokKeys";
 import { gatewayProviderOptionsForModel, resolveGatewayModel, type AiGatewayTags } from "@/app/api/ai/_lib/modelProvider";
@@ -10,6 +11,7 @@ import {
   type JevDuplicateCandidate,
   type JevDuplicateDraft,
 } from "@/lib/ai/jevDuplicateCheck";
+import { agentIdSchema, teamIdSchema, userIdSchema } from "@/lib/ids";
 import { isInternalCompTeam } from "@/lib/internalCompTeams";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
 
@@ -44,26 +46,28 @@ async function askJev(
 export async function jevDuplicateHint(args: {
   draft: JevDuplicateDraft;
   candidates: JevDuplicateCandidate[];
-  projectId: number;
-  userId: number;
-  teamId: string | null;
-  agentId?: string | null;
+  projectId: Project["id"];
+  userId: User["id"];
+  teamId: Team["id"] | null;
+  agentId?: Agent["id"] | null;
   teamScope?: AgentTokenTeamScope | null;
 }): Promise<string> {
   if (args.candidates.length === 0 || !args.teamId) return "";
   try {
-    const funding = await getTeamGatewayFunding({
-      trustedTeamId: args.teamId,
+    const ids = {
       projectId: args.projectId,
-      userId: args.userId,
-      agentId: args.agentId,
+      userId: userIdSchema.parse(args.userId),
+      agentId: args.agentId ? agentIdSchema.parse(args.agentId) : args.agentId,
+    };
+    const teamId = teamIdSchema.parse(args.teamId);
+    const funding = await getTeamGatewayFunding({
+      ...ids,
+      trustedTeamId: teamId,
       teamScope: args.teamScope,
     });
     if (!funding?.apiKey) return "";
-    if (funding.source === "customer" && !isInternalCompTeam(args.teamId)) return "";
-    const tags: AiGatewayTags = {
-      teamId: args.teamId, projectId: args.projectId, userId: args.userId, agentId: args.agentId,
-    };
+    if (funding.source === "customer" && !isInternalCompTeam(teamId)) return "";
+    const tags: AiGatewayTags = { ...ids, teamId };
     const verdicts = await Promise.all(
       args.candidates.map(async (candidate) => ({
         candidate,

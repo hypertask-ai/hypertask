@@ -2,6 +2,7 @@
 /.github/workflows/parity-contract-trusted.yml @valentinyeo
 /config/parity/ @valentinyeo
 /scripts/parity-contract.mjs @valentinyeo
+/scripts/parity-cli-version.mjs @valentinyeo
 /scripts/parity-ai-chat-inventory.mjs @valentinyeo
 
 /src/components/Modals/commands/HTC/ @valentinyeo

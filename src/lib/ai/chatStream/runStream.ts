@@ -6,6 +6,7 @@ import { releaseAiChatStreamLease, createTurnDeadline, AI_CHAT_TURN_DEADLINE_RES
 import { failHeartbeatExecution } from "@/app/api/ai/_lib/heartbeatExecution";
 import { persistAssistantMessage } from "@/app/api/ai/chat/stream/persistAssistantMessage";
 import { linkifyTicketRefs } from "@/utils/controllers/comments/linkifyTicketRefs";
+import { providerErrorDetails, withProviderErrorDetails } from "@/app/api/ai/_lib/aiFunding";
 import { type AiChatTurnOutcome, recordAiChatTurn } from "@/lib/telemetry/aiChatObservability";
 import { waitUntil } from "@vercel/functions";
 import { recordAiChatAlertSample } from "@/lib/ai/chatAlerts/service";
@@ -54,12 +55,15 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
             await failHeartbeatExecution(
               heartbeatExecutionId,
               "AI reply cancelled",
-            ).catch(() => undefined);
+            ).catch((error: unknown) => {
+              console.warn("[ai/chat/stream] Could not close the cancelled heartbeat execution", error instanceof Error ? error.name : "unknown");
+            });
             state.heartbeatExecutionTerminal = true;
           }
           return;
         }
-      } catch {
+      } catch (error) {
+        console.warn("[ai/chat/stream] Could not check for a cancellation at the deadline", error instanceof Error ? error.name : "unknown");
       }
     }
     state.send("error", { content: AI_CHAT_TURN_DEADLINE_USER_MESSAGE });
@@ -163,9 +167,11 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
   ) => {
     if (state.turnOutcomeRecorded) return;
     state.turnOutcomeRecorded = true;
+    const providerError = outcome === "failed" && turnError instanceof Error ? providerErrorDetails(turnError) : null;
     const observation = recordAiChatTurn({
       event: "ai_chat_turn",
       userId: dbUser.id,
+      teamId: gatewayTags.teamId ?? null,
       projectId: usageProjectId,
       taskId: contextTaskId,
       agentId: state.observedAgentId,
@@ -176,7 +182,8 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
       latencyMs: Date.now() - state.generationStartedAt,
       inputTokens: state.turnUsage?.inputTokens,
       outputTokens: state.turnUsage?.outputTokens,
-      error: outcome === "failed" ? "AI chat turn failed" : undefined,
+      providerError,
+      error: outcome !== "failed" ? undefined : providerError ? withProviderErrorDetails("AI chat turn failed", providerError) : "AI chat turn failed",
     }).catch((observationError) => {
       console.warn(
         "[ai/chat/stream] turn observation failed",
@@ -276,7 +283,9 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
       await failHeartbeatExecution(
         heartbeatExecutionId,
         errorMessage(error, state.requestLogEnabled)
-      ).catch(() => undefined);
+      ).catch((heartbeatError: unknown) => {
+        console.warn("[ai/chat/stream] Could not close the failed heartbeat execution", heartbeatError instanceof Error ? heartbeatError.name : "unknown");
+      });
       state.heartbeatExecutionTerminal = true;
     }
   } finally {

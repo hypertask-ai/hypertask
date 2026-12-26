@@ -8,27 +8,20 @@ import {
   taskIdOneOrManySchema,
   ticketNumberOneOrManySchema,
 } from './common/task-identification';
-import {
-  paginationSchema,
-  sortBySchema,
-  sortOrderSchema,
-  createSearchPaginationSchema,
-} from './common/pagination';
+import { createSearchPaginationSchema } from './common/pagination';
 import { TASK_SEARCH_SORT_FIELDS } from '@/lib/mcp/listQuery';
 import { listQueryToolSchema, withListQuerySchema } from './common/listQuery';
 import {
-  priorityFilterNoNoneSchema,
   priorityFilterSchema,
   priorityIndexSchema,
   estimateIndexOptionalSchema,
   statusFilterSchema,
-  assignedToFilterSchema,
   assignedToSearchFilterSchema,
-  labelsFilterSchema,
   labelsAssignSchema,
 } from './common/filters';
 import { inlineAttachmentsSchema } from './attachment.validation';
 import { taskContentTypeSchema, tasksCreateOperation } from '@/lib/mcp/registry/tasks-create';
+import { tasksListOperation } from '@/lib/mcp/registry/tasks-list';
 
 const config = getConfig();
 
@@ -276,43 +269,11 @@ export function getGetTasksBaseSchema() {
   });
 }
 
-const listTasksBaseSchema = z
-  .object({
-    project_id: z.number().int().positive().optional(),
-    section_id: z.coerce.number().int().positive().optional(),
-    section: z.string().min(1).optional(),
-    assigned_to: assignedToFilterSchema,
-    priority: priorityFilterNoNoneSchema,
-    has_due_date: z.boolean().optional(),
-    due_date_before: z.string().datetime().optional(),
-    due_date_after: z.string().datetime().optional(),
-    status: statusFilterSchema,
-    labels: labelsFilterSchema,
-    created_by: z.number().int().positive().optional(),
-    updated_since: z.string().datetime().optional(),
-    created_since: z.string().datetime().optional(),
-    has_comments: z.boolean().optional(),
-    has_attachments: z.boolean().optional(),
-    search: z.string().min(1).optional(),
-  })
-  .merge(paginationSchema)
-
-function finishListTasksSchema<T extends z.ZodObject<z.ZodRawShape>>(schema: T) {
-  return schema
-    .extend({
-      sort_by: sortBySchema,
-      sort_order: sortOrderSchema,
-    })
-    .strict()
-}
-
 export function getListTasksInputSchema() {
-  return finishListTasksSchema(withListQuerySchema(listTasksBaseSchema))
+  return tasksListOperation.request
 }
 
-export const ListTasksInputSchema = finishListTasksSchema(
-  withListQuerySchema(listTasksBaseSchema),
-)
+export const ListTasksInputSchema = getListTasksInputSchema()
 export type ListTasksInput = z.infer<typeof ListTasksInputSchema>;
 
 const searchTasksBaseSchema = z
@@ -655,7 +616,7 @@ export function getMoveTaskBetweenBoardsBaseSchema() {
         .coerce.number()
         .int()
         .positive()
-        .describe('The destination board/project ID. The task will be moved to this board.'),
+        .describe('The destination board/project ID. Pass the task\'s current board, with target_section_id, to move it to another column on the same board.'),
       target_section_id: z
         .coerce.number()
         .int()

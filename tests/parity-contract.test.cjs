@@ -586,7 +586,7 @@ test("trusted parity workflows pin the current native CLI and carry no transitio
   );
   assert.match(
     productionLogicalCommands.join("\n"),
-    /if \[ "\$LATEST_VERSION" != "\$TRUSTED_CLI_VERSION" \]; then/,
+    /if ! node scripts\/parity-cli-version\.mjs "\$TRUSTED_CLI_VERSION" "\$LATEST_VERSION"; then/,
   );
   const productionGuards = productionLogicalCommands
     .map((line, index) => (/^if\b.*; then$/.test(line) ? index : -1))

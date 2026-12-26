@@ -1,4 +1,4 @@
-import { classifySafeProviderError } from "@/app/api/ai/_lib/aiFunding";
+import { classifySafeProviderError, providerErrorDetails, withProviderErrorDetails } from "@/app/api/ai/_lib/aiFunding";
 import { toErrorMessage } from "@/lib/api/errorMessage";
 import { z } from "zod";
 import { reportError } from "@/lib/errors/reportError";
@@ -74,7 +74,10 @@ export async function normalizeProviderAuthError(error: unknown, userId: number)
     ) {
       const enabled = await import("@/lib/flags")
         .then(() => Promise.resolve(true))
-        .catch(() => false);
+        .catch((flagsError: unknown) => {
+          console.warn("[ai/chat/stream] Could not load the feature flags", flagsError instanceof Error ? flagsError.name : "unknown");
+          return false;
+        });
       if (!enabled) return error;
       const refusal = new Error("DeepSeek rejected your AI key. Update it in Settings > AI keys, then try again.");
       refusal.name = "AiProviderAuthenticationError";
@@ -249,13 +252,13 @@ export async function reportHandledChatError(
   ) {
     return;
   }
-  const errorClass = classifySafeProviderError(error);
+  const details = providerErrorDetails(error);
   await reportError({
-    message: `AI chat request failed (${errorClass})`,
+    message: withProviderErrorDetails("AI chat request failed", details),
     url: "/api/ai/chat/stream",
     source: "handled",
-    fingerprintKey: `ai-chat:${stage}:${errorClass}`,
-    extra: { stage, errorClass, ...extra },
+    fingerprintKey: `ai-chat:${stage}:${details.errorClass}`,
+    extra: { stage, ...details, ...extra },
   });
 }
 
