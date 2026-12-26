@@ -30,7 +30,6 @@ export const BANNED_FILES = [
   "docs/analytics-events.md",
   "docs/htpr-6478-slices.md",
   "docs/htpr-6509-slices.md",
-  "docs/release-control-test-classification.md",
   "docs/standalone-pages-rollout.md",
   "docs/writing/i-have-adhd.md",
   "docs/writing/unslop.md",
