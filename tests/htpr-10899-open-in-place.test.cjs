@@ -8,7 +8,7 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 const READ = "2026-12-01T10:00:00.000Z";
 const comments = [{ id: "71" }, { id: "72" }];
 
-async function openFromInbox(t, { newCommentIds = [], scrollSetting = "Bottom", lastReadAt = READ, query = "inboxFlow=true" } = {}) {
+async function openFromInbox(t, { newCommentIds = [], scrollSetting = "Bottom", lastReadAt = READ, query = "inboxFlow=true", beforeComments } = {}) {
   const dom = new JSDOM('<div id="root"></div>', { url: `https://app.hypertask.ai/detail/project-7049/6777?${query}` });
   const { window } = dom;
   const scrolls = [];
@@ -62,6 +62,7 @@ async function openFromInbox(t, { newCommentIds = [], scrollSetting = "Bottom", 
   });
   await React.act(async () => root.render(React.createElement(Page)));
   assert.deepEqual(scrolls, [], "nothing moves while the comments are unknown");
+  if (beforeComments) window.dispatchEvent(new window.Event(beforeComments));
   React.act(() => commentsKnown());
   return { scrolls, page, window };
 }
@@ -88,6 +89,8 @@ test("a gesture ends the hold", async (t) => {
 });
 
 for (const [name, options] of [
+  ["someone who already scrolls with a wheel", { beforeComments: "wheel" }],
+  ["someone who already scrolls with a finger", { beforeComments: "touchmove" }],
   ["a ticket never read before", { lastReadAt: null }],
   ["someone who chose to start at the top", { scrollSetting: "None" }],
   ["a link to one comment", { query: "inboxFlow=true&commentId=comment-71" }],

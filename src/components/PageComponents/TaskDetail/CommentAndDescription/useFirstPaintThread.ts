@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { getVirtualItemKey } from "@/hooks/Task Detail/taskDetailGlobalStateHelpers";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
@@ -35,8 +35,16 @@ export function useFirstPaintThread(enabled: boolean) {
   const openedFromList = !!cachedEditorAfterPaint && newCommentsSnapshotReady && !window.location.hash;
   if (openedFromList && !listStart) setListStart(startOfTicket());
   const startsBelowTop = !!listStart && listStart.ticketStart !== "top";
+  const readerScrolled = useRef(false);
+  useEffect(() => {
+    if (!cachedEditorAfterPaint) return;
+    const onScroll = () => { readerScrolled.current = true; };
+    const gestures = ["wheel", "touchmove"];
+    gestures.forEach((gesture) => window.addEventListener(gesture, onScroll, { passive: true }));
+    return () => gestures.forEach((gesture) => window.removeEventListener(gesture, onScroll));
+  }, [cachedEditorAfterPaint]);
   useLayoutEffect(() => {
-    if (startsBelowTop) startTicketInPlace();
+    if (startsBelowTop && !readerScrolled.current) startTicketInPlace();
   }, [startsBelowTop]);
 
   const threadRows: ThreadRow[] = firstPaint.drawsThread
