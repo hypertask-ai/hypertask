@@ -60,9 +60,10 @@ test("HTPR-10700: the error schema admits both error and message envelopes", () 
 test("HTPR-10700: --check fails when a validator changes without regenerating", () => {
   const copy = fs.mkdtempSync(path.join(os.tmpdir(), "htpr-10700-"));
   try {
-    for (const entry of ["config", "node_modules", "package.json", "tsconfig.json"]) {
+    for (const entry of ["config", "node_modules", "package.json"]) {
       fs.symlinkSync(path.join(root, entry), path.join(copy, entry));
     }
+    fs.copyFileSync(path.join(root, "tsconfig.json"), path.join(copy, "tsconfig.json"));
     fs.cpSync(path.join(root, "src"), path.join(copy, "src"), { recursive: true });
     assert.equal(run("--root", copy, "--check", committed).status, 0);
     const validator = path.join(copy, "src/lib/mcp/registry/comments-create.ts");
