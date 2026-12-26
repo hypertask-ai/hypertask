@@ -1,8 +1,8 @@
 
 import { z } from 'zod';
 import type { BoardColumnRole } from '@/lib/mcp/boards/columnRole';
-import { paginationSchema } from './common/pagination';
 import { withListQuerySchema } from './common/listQuery';
+import { labelsCreateOperation, labelsListOperation, sectionsCreateOperation, sectionsListOperation } from '@/lib/mcp/registry/management';
 import { projectsListOperation } from '@/lib/mcp/registry/projects-list';
 import { estimateIndexOptionalSchema } from './common/filters';
 
@@ -157,15 +157,7 @@ export const ProjectAdminInputSchema = getProjectAdminInputSchema();
 export type ProjectAdminInput = z.infer<typeof ProjectAdminInputSchema>;
 
 export function getListSectionsBaseSchema() {
-  return withListQuerySchema(
-    z.object({
-      project_id: z.number().int().positive().optional(),
-      board_id: z.number().int().positive().optional(),
-      include_hidden: z.boolean().optional(),
-    }),
-  )
-    .merge(paginationSchema)
-    .strict();
+  return sectionsListOperation.request;
 }
 
 export function getListSectionsInputSchema() {
@@ -182,13 +174,7 @@ export const ListSectionsInputSchema = getListSectionsInputSchema();
 export type ListSectionsInput = z.infer<typeof ListSectionsInputSchema>;
 
 export function getCreateSectionInputSchema() {
-  return z
-    .object({
-      project_id: z.number().int().positive(),
-      title: z.string().min(1).max(200),
-      after_section_id: z.number().int().positive().optional(),
-    })
-    .strict();
+  return sectionsCreateOperation.request;
 }
 
 export const CreateSectionInputSchema = getCreateSectionInputSchema();
@@ -214,26 +200,12 @@ export const AddProjectMembersInputSchema = z
 
 export type AddProjectMembersInput = z.infer<typeof AddProjectMembersInputSchema>;
 
-export const CreateLabelInputSchema = z
-  .object({
-    project_id: z.number().int().positive().describe('Project/board ID'),
-    name: z.string().min(1).max(100).describe('Label name'),
-  })
-  .strict();
+export const CreateLabelInputSchema = labelsCreateOperation.request;
 
 export type CreateLabelInput = z.infer<typeof CreateLabelInputSchema>;
 
 export function getListLabelsBaseSchema() {
-  return withListQuerySchema(
-    z.object({
-      project_id: z.coerce
-        .number()
-        .int()
-        .positive('project_id must be a positive integer'),
-    }),
-  )
-    .merge(paginationSchema)
-    .strict();
+  return labelsListOperation.request;
 }
 
 export const ListLabelsInputSchema = getListLabelsBaseSchema();
@@ -249,7 +221,7 @@ export const CreateBoardTaskManifestSchema = z
       .min(0)
       .optional()
       .describe(
-        '0-based index into sections[]. For greenfield boards, most tasks belong in early columns (Triage/Scheduled); do not default most work to In development or In review unless sources say work is active (see create_board tool description).'
+        '0-based index into sections[]. New work belongs in early columns unless sources say it is active.'
       ),
     section_title: z
       .string()
@@ -265,10 +237,10 @@ export const CreateBoardTaskManifestSchema = z
       .max(4)
       .optional()
       .describe(
-        'Agents SHOULD always set this for board generation: 0=None, 1=Urgent, 2=High, 3=Medium, 4=Low (same as create_task). Omitting leaves priority blank in the UI.'
+        'Always set when generating a board: 0=None, 1=Urgent, 2=High, 3=Medium, 4=Low.'
       ),
     estimate: estimateIndexOptionalSchema.describe(
-      'Relative size: 0 = no size, 2 = XS … 6 = XL (see EstimateConstants). Omit if user declined estimates; omitting leaves estimate blank in the UI.'
+      'Relative size: 0 = no size, 2 = XS … 6 = XL. Omit if the user declined estimates.'
     ),
     due_date: z
       .string()
@@ -299,7 +271,7 @@ export function getCreateBoardInputSchema() {
         .min(1)
         .max(50)
         .describe(
-          'Delivery workflow columns left-to-right (array order): intake → committed → building → verify → done. Use domain-specific titles (Linear/Jira-style), not phase buckets like Discovery/Foundation unless the user asked for a phased roadmap. Avoid bland generic names as the default choice.'
+          'Workflow columns left to right: intake → committed → building → verify → done. Use domain-specific titles, not phases, unless the user asked for a phased roadmap.'
         ),
       labels: z
         .array(
@@ -313,14 +285,14 @@ export function getCreateBoardInputSchema() {
         .max(100)
         .optional()
         .describe(
-          'Optional. Use for area/track/component/risk (e.g. Frontend, Security). Do not encode workflow state in labels—that belongs in sections.'
+          'Area, component or risk (e.g. Frontend, Security); workflow state belongs in sections.'
         ),
       tasks: z
         .array(CreateBoardTaskManifestSchema)
         .max(500)
         .optional()
         .describe(
-          'Starter tasks for a realistic delivery board. Large/multi-doc sources may produce many tasks (often 100–250+)—see create_board tool description. Each task: exactly one of section_index or section_title; for new work, bias placement to Triage/Scheduled; avoid parking most cards in In development/In review on a greenfield board. Shipped usually empty unless user said work is done. Each task SHOULD include priority and estimate unless user opted out. tasks[] is flat; use create_task + parent_task_id after board creation for explicit parent/child.'
+          'Starter tasks, often 100–250+ for large sources. Each needs exactly one of section_index or section_title, plus priority and estimate unless the user opted out. Leave Shipped empty unless work is done. The list is flat; add subtasks later with create_task and parent_task_id.'
         ),
       source_summary: z.string().max(32000).optional().describe('Optional audit trail; not used for inference'),
     })
@@ -350,17 +322,10 @@ export function getSectionCrudBaseSchema() {
         .positive()
         .optional()
         .describe('Section/column ID. Required for get, update, delete. Use list to find IDs.'),
-      title: z
-        .string()
-        .min(1)
-        .max(200)
+      title: sectionsCreateOperation.request.shape.title
         .optional()
         .describe('Column title. Required for create. Optional for update (rename).'),
-      after_section_id: z
-        .number()
-        .int()
-        .positive()
-        .optional()
+      after_section_id: sectionsCreateOperation.request.shape.after_section_id
         .describe("For create: place new column after this section. For update: use move_after_section_id instead."),
       move_after_section_id: z
         .number()
@@ -373,7 +338,7 @@ export function getSectionCrudBaseSchema() {
         .nullable()
         .optional()
         .describe(
-          'For update: tickets in this column are finished. Reports count them as completed, Inbox Zero clears them, and agents stop treating them as blocking. null clears the flag and falls back to guessing from the column name.'
+          'For update: tickets here are finished for reports, Inbox Zero and blocking. null clears the flag and guesses from the column name.'
         ),
       auto_assign: z
         .union([z.number().int().positive(), z.string().trim().min(1)])
@@ -382,7 +347,7 @@ export function getSectionCrudBaseSchema() {
         .describe(
           'For update: numeric user ID or agent UUID to auto-assign tickets entering this column. null clears the rule.'
         ),
-      include_hidden: z.boolean().optional().describe('For list: include hidden columns.'),
+      include_hidden: sectionsListOperation.request.shape.include_hidden.describe('For list: include hidden columns.'),
       include_tasks: z
         .boolean()
         .optional()

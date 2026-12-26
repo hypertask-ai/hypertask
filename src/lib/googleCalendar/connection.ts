@@ -106,7 +106,12 @@ export async function withGoogleCalendarUserLock<T>(
     return result;
   } finally {
     clearInterval(renew);
-    await releaseLock(key, value).catch(() => {});
+    await releaseLock(key, value).catch((error: unknown) => {
+      console.warn(
+        "[google-calendar] Could not release the connection lock",
+        error instanceof Error ? error.name : "unknown",
+      );
+    });
   }
 }
 

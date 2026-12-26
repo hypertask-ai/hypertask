@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
+import type { z } from 'zod';
+import { attachmentFileFieldsSchema, attachmentsUploadOperation } from '../registry/attachments';
 import {
-  MCP_ATTACHMENT_MAX_BYTES,
-  MCP_ATTACHMENT_MAX_FILES,
+  MCP_ATTACHMENT_MAX_BASE64_CHARACTERS,
+  MCP_ATTACHMENT_MAX_BASE64_INPUT_CHARACTERS,
   MCP_ATTACHMENT_MAX_INLINE_BYTES,
   isAllowedMime,
   normalizeMime,
@@ -64,10 +66,7 @@ function assertContentType(ct: unknown): string {
   return normalized;
 }
 
-export const MCP_ATTACHMENT_MAX_BASE64_CHARACTERS =
-  Math.ceil(MCP_ATTACHMENT_MAX_INLINE_BYTES / 3) * 4;
-export const MCP_ATTACHMENT_MAX_BASE64_INPUT_CHARACTERS =
-  MCP_ATTACHMENT_MAX_BASE64_CHARACTERS + 64 * 1024;
+export { MCP_ATTACHMENT_MAX_BASE64_CHARACTERS, MCP_ATTACHMENT_MAX_BASE64_INPUT_CHARACTERS };
 
 export function decodeBase64Data(data: string, index: number): Buffer {
   const trimmed = data.trim();
@@ -144,24 +143,21 @@ export interface ParsedAttachmentsBody {
   inline_images?: boolean;
 }
 
+function parseOrReject<Schema extends z.ZodType>(schema: Schema, value: unknown): z.output<Schema> {
+  const parsed = schema.safeParse(value);
+  return parsed.success ? parsed.data : reject(parsed.error.issues[0].message);
+}
+
 export function parseAndValidateAttachmentsBody(body: unknown): ParsedAttachmentsBody {
   if (body === null || typeof body !== 'object') {
     reject('Request body must be a JSON object');
   }
   const o = body as Record<string, unknown>;
-  const allowedBodyFields = new Set([
-    'task_id',
-    'ticket_number',
-    'unique_index',
-    'project_id',
-    'comment_id',
-    'files',
-    'inline_images',
-  ]);
-  const unknownBodyField = Object.keys(o).find((key) => !allowedBodyFields.has(key));
+  const { restRequest } = attachmentsUploadOperation;
+  const unknownBodyField = Object.keys(o).find((key) => !Object.hasOwn(restRequest.shape, key));
   if (unknownBodyField) reject(`Unknown request field: ${unknownBodyField}`);
 
-  if (o.inline_images !== undefined && typeof o.inline_images !== "boolean") reject("inline_images must be a boolean");
+  const inline_images = parseOrReject(restRequest.shape.inline_images, o.inline_images);
 
   const hasTaskId = o.task_id !== undefined && o.task_id !== null;
   const hasTicket =
@@ -180,62 +176,7 @@ export function parseAndValidateAttachmentsBody(body: unknown): ParsedAttachment
     reject('Provide exactly one of task_id, ticket_number, or (project_id + unique_index)');
   }
 
-  let task_id: number | undefined;
-  if (hasTaskId) {
-    const tid = o.task_id;
-    if (typeof tid !== 'number' || !Number.isInteger(tid) || tid < 1) {
-      reject('task_id must be a positive integer');
-    }
-    task_id = tid;
-  }
-
-  let ticket_number: string | undefined;
-  if (hasTicket) {
-    const tn = String(o.ticket_number).trim();
-    if (!/^[a-zA-Z0-9_-]+$/.test(tn)) {
-      reject('Invalid ticket_number format');
-    }
-    ticket_number = tn;
-  }
-
-  let unique_index: number | undefined;
-  let project_id: number | undefined;
-  if (hasUniqueIndex) {
-    if (
-      typeof o.unique_index !== 'number' ||
-      !Number.isInteger(o.unique_index) ||
-      o.unique_index < 1
-    ) {
-      reject('unique_index must be a positive integer');
-    }
-    unique_index = o.unique_index;
-  }
-  if (hasProjectId) {
-    if (typeof o.project_id !== 'number' || !Number.isInteger(o.project_id) || o.project_id < 1) {
-      reject('project_id must be a positive integer');
-    }
-    project_id = o.project_id;
-  }
-
-  let comment_id: number | undefined;
-  if (o.comment_id !== undefined && o.comment_id !== null) {
-    const cid = o.comment_id;
-    if (typeof cid !== 'number' || !Number.isInteger(cid) || cid < 1) {
-      reject('comment_id must be a positive integer when provided');
-    }
-    comment_id = cid;
-  }
-
-  if (!Array.isArray(o.files)) {
-    reject('files must be a non-empty array');
-  }
-  const filesRaw = o.files as unknown[];
-  if (filesRaw.length === 0) {
-    reject('files must contain at least one item');
-  }
-  if (filesRaw.length > MCP_ATTACHMENT_MAX_FILES) {
-    reject(`At most ${MCP_ATTACHMENT_MAX_FILES} files per request`);
-  }
+  const { task_id, ticket_number, unique_index, project_id, comment_id, files: filesRaw } = parseOrReject(restRequest, o);
   const totalInlineInputCharacters = filesRaw.reduce<number>((total, item) => {
     if (item === null || typeof item !== 'object') return total;
     const data = (item as Record<string, unknown>).data;
@@ -255,8 +196,7 @@ export function parseAndValidateAttachmentsBody(body: unknown): ParsedAttachment
       reject(`files[${i}] must be an object`);
     }
     const f = item as Record<string, unknown>;
-    const allowedFileFields = new Set(['filename', 'content_type', 'data', 'url']);
-    const unknownFileField = Object.keys(f).find((key) => !allowedFileFields.has(key));
+    const unknownFileField = Object.keys(f).find((key) => !Object.hasOwn(attachmentFileFieldsSchema.shape, key));
     if (unknownFileField) {
       reject(`Unknown files[${i}] field: ${unknownFileField}`);
     }
@@ -301,5 +241,5 @@ export function parseAndValidateAttachmentsBody(body: unknown): ParsedAttachment
 
   assertNoDuplicateValidatedFiles(files);
 
-  return { task_id, ticket_number, unique_index, project_id, comment_id, files, ...(o.inline_images === undefined ? {} : { inline_images: o.inline_images as boolean }) };
+  return { task_id, ticket_number, unique_index, project_id, comment_id, files, ...(inline_images === undefined ? {} : { inline_images }) };
 }
