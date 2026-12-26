@@ -3,9 +3,10 @@ import { z } from "zod";
 import { taskWriteRoute, type TaskWriteRoute } from "./route";
 import { deleteTaskSingle, getTaskSingle } from "@/utils/controllers/tasks/single";
 import prisma from "@/lib/prisma";
+import type { ProjectId, UserId } from "@/lib/ids";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 
-const userCanAccessProject = async (userId: number, projectId: number) => {
+const userCanAccessProject = async (userId: UserId | number, projectId: ProjectId | number) => {
   const project = await prisma.project.findFirst({
     where: {
       id: projectId,
@@ -27,7 +28,7 @@ const singleReadRoute = taskWriteRoute({
       return NextResponse.json({ message: "Task id is required" }, { status: 400 });
     }
     const response = await getTaskSingle(parseInt(id as string));
-    const task = response.json as { projectId?: number } | null;
+    const task = response.json as { projectId?: ProjectId | number } | null;
     if (
       response.status === 200 &&
       task?.projectId &&

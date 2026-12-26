@@ -2,8 +2,9 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { ACCOUNT_SWITCH_GUARD } from "@/lib/auth/ticketDetailLocator";
+import type { UserId } from "@/lib/ids";
 
-async function siblingSwitchUrl(userId: number, to: string): Promise<string | null> {
+async function siblingSwitchUrl(userId: UserId | number, to: string): Promise<string | null> {
   if (process.env.BETTER_AUTH_ENABLED !== "1") return null;
   try {
     if ((await cookies()).get(ACCOUNT_SWITCH_GUARD)) return null;
@@ -19,7 +20,7 @@ async function siblingSwitchUrl(userId: number, to: string): Promise<string | nu
   }
 }
 
-export async function switchToSiblingAccount(userId: number, to: string) {
+export async function switchToSiblingAccount(userId: UserId | number, to: string) {
   const url = await siblingSwitchUrl(userId, to);
   if (url) redirect(url);
 }

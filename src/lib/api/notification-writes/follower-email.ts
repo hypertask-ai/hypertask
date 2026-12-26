@@ -3,6 +3,7 @@ import { z } from "zod";
 import { taskWriteRoute, type TaskWriteRoute } from "@/lib/api/task-writes/route";
 import { sendMentionEmail } from "@/utils/controllers/notifications/sendMentionEmail";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import type { TaskId } from "@/lib/ids";
 import { userCanAccessTaskContent } from "@/utils/controllers/tasks/assertTaskAccess";
 
 const route = taskWriteRoute({
@@ -17,7 +18,7 @@ const route = taskWriteRoute({
         taskTitle: string;
         taskLink: string;
         mentionType?: "mention";
-        taskId?: number;
+        taskId?: TaskId | number;
       };
     if (Number(receiver) === session.userId) {
       return NextResponse.json({ message: "receiver is a sender" }, { status: 201 });
