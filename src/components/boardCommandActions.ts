@@ -1,6 +1,6 @@
 import { setTableStalenessColumns } from "@/store";
 import { IProject, IProjectsAll, ISection } from "@/models/model";
-import axios from "axios";
+import { postJson, putJson } from "@/lib/httpClient";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
 import { setRecurrenceApiHandler } from "@/utils/api/Task Detail";
@@ -43,7 +43,7 @@ export function createBoardCommandActions(context: Context) {
     boardCloseHandler();
     if (!inViewObject.taskId) return;
     try {
-      await axios.post("/api/task-templates", { taskId: inViewObject.taskId });
+      await postJson("/api/task-templates", { taskId: inViewObject.taskId });
       toast.success("Saved as template");
     } catch (error) {
       notifyError(error, {
@@ -79,7 +79,7 @@ export function createBoardCommandActions(context: Context) {
     if (!_currentProject?.id) return;
     const pending = toast.loading("Writing the status update…");
     try {
-      const { data } = await axios.post("/api/reports/status-update", {
+      const data = await postJson("/api/reports/status-update", {
         projectId: _currentProject.id,
       });
       toast.dismiss(pending);
@@ -104,7 +104,7 @@ export function createBoardCommandActions(context: Context) {
         : project;
 
     try {
-      await axios.post("/api/projects/staleness", {
+      await postJson("/api/projects/staleness", {
         projectId: _currentProject.id,
         enabled,
       });
@@ -138,7 +138,7 @@ export function createBoardCommandActions(context: Context) {
         : project;
 
     try {
-      await axios.post("/api/projects/auto-archive", {
+      await postJson("/api/projects/auto-archive", {
         projectId: _currentProject.id,
         enabled,
       });
@@ -196,7 +196,7 @@ export function createBoardCommandActions(context: Context) {
         : project;
 
     try {
-      await axios.post("/api/sections/auto-assign", {
+      await postJson("/api/sections/auto-assign", {
         sectionId,
         autoAssignUserId,
         autoAssignAgentId,
@@ -232,7 +232,7 @@ export function createBoardCommandActions(context: Context) {
     try {
       const persisted = await saveStalenessToViewAPI(_currentProject, next);
       if (persisted === "none") {
-        await axios.post("/api/projects/staleness", {
+        await postJson("/api/projects/staleness", {
           projectId: _currentProject.id,
           enabled: next,
         });
@@ -312,7 +312,7 @@ export function createBoardCommandActions(context: Context) {
       if (callbackHandler) {
         await callbackHandler(destinationSection, "AcceptTask");
       } else {
-        await axios.put("/api/tasks/moveTask", {
+        await putJson("/api/tasks/moveTask", {
           projectId: _currentProject.id,
           taskId,
           section_title: destinationSection.section_title,

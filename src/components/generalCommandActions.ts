@@ -1,7 +1,7 @@
 import { createSection } from "@/lib/api/typedClient";
 import { CommandMode } from "@/models/enums";
 import { IAgent, IProject, IProjectView, ISection, IUser } from "@/models/model";
-import axios from "axios";
+import { deleteJsonWithResponse, getJson, postJson } from "@/lib/httpClient";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
 import { createTeam } from "@/utils/api/Homepage";
@@ -32,7 +32,7 @@ export function createGeneralCommandActions(context: Context) {
   const subscribeGoogleCalendar = async () => {
     boardCloseHandler();
     try {
-      const { data } = await axios.get("/api/calendar/feed-url");
+      const data = await getJson("/api/calendar/feed-url");
       if (!data?.url) throw new Error("no url");
       await navigator.clipboard?.writeText(data.url);
       window.open(
@@ -122,7 +122,7 @@ export function createGeneralCommandActions(context: Context) {
   };
 
   const deleteAllChats = async () => {
-    const response = await axios.delete(
+    const response = await deleteJsonWithResponse(
       "/api/ai-chat/delete-session?delete=ALL"
     );
     if (response.status === 200) {
@@ -147,7 +147,7 @@ export function createGeneralCommandActions(context: Context) {
 
     const enabled = !_currentProject.timeTrackingEnabled;
     try {
-      const { data } = await axios.post("/api/projects/time-tracking", {
+      const data = await postJson("/api/projects/time-tracking", {
         projectId: _currentProject.id,
         enabled,
       });
@@ -190,7 +190,7 @@ export function createGeneralCommandActions(context: Context) {
           teamTitle: teamTitle,
         };
         const response = await createTeam(body);
-        const { data } = await axios.post("/api/projects/create", {
+        const data = await postJson("/api/projects/create", {
           userId: currentUser?.id,
           title,
           ...(ticketPrefixEnabled && ticketPrefix !== undefined ? { ticketPrefix } : {}),
@@ -200,7 +200,7 @@ export function createGeneralCommandActions(context: Context) {
         });
         receieveResponse(data, "Team");
       } else {
-        const { data } = await axios.post("/api/projects/create", {
+        const data = await postJson("/api/projects/create", {
           userId: currentUser?.id,
           title,
           ...(ticketPrefixEnabled && ticketPrefix !== undefined ? { ticketPrefix } : {}),
@@ -348,7 +348,7 @@ export function createGeneralCommandActions(context: Context) {
     renameBoard(title, _currentProject.id);
     boardCloseHandler();
 
-    await axios.post("/api/projects/update", {
+    await postJson("/api/projects/update", {
       projectId: _currentProject.id,
       title,
       sorting_mode: _currentProject.sorting_mode,
