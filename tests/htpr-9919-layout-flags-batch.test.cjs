@@ -156,6 +156,7 @@ test('RootLayout batches behind its flag and keeps serial lookups when the flag 
       } },
     });
     const html = await RootLayout({ children: null });
+    assert.equal(html.props['data-task-box-outlines'], '1', `${label}: ticket boxes have their outline in the first picture`);
     const earlyScripts = JSON.stringify(html.props.children[0].props.children);
     assert.equal(earlyScripts.includes('if(true&&selected'), scenario !== 'anonymous', `${label}: square corners follow their switch before the first picture`);
     const provider = html.props.children[1].props.children.find(node => node?.type === Provider);

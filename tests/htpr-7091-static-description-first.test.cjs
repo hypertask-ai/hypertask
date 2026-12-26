@@ -14,7 +14,7 @@ const jiti = createJiti(__filename, {
   interopDefault: true,
   alias: { "@": path.join(root, "src") },
 });
-const { isPlainDescriptionHtml, toEditorHtml } = jiti(path.join(dir, "staticDescriptionHtml.ts"));
+const { isEmptyEditorHtml, isPlainDescriptionHtml, toEditorHtml } = jiti(path.join(dir, "staticDescriptionHtml.ts"));
 
 const EDITOR = {
   plain: ["<p>This seeded ticket must open from its board card.</p>", "<p>This seeded ticket must open from its board card.</p>"],
@@ -114,7 +114,7 @@ const shellMocks = {
   "@/styles/tiptap.module.scss": { __esModule: true, default: styleNames },
   "@/styles/FileDragAndDrop.module.scss": { __esModule: true, default: styleNames },
   "@/utils/undoActions/helperFuncs": { cn: (...values) => values.filter(Boolean).join(" ") },
-  "./staticDescriptionHtml": { toEditorHtml },
+  "./staticDescriptionHtml": { isEmptyEditorHtml, toEditorHtml },
 };
 const shell = load("StaticDescriptionShell.tsx", shellMocks);
 

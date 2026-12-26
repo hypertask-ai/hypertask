@@ -28,6 +28,7 @@ function threadPage(mobile) {
       "./DescriptionContainer/DescriptionSubTasks/DescriptionPages", "@/components/Common/AttachmentsView", "./UploadingComment/UploadingCommentContainer", "./DescriptionContainer/DescriptonBody",
       "../TaskInfoColumn/TaskInfo", "@/components/Common/RichTextPersonHovercards", "./AgentRunActivityRow", "./CommentCreatedBy", "./CommentTaskActivity", "./CommentOptions/ReplyToComment", "./CommentReactions"),
     "next/dynamic": { default: () => nothing },
+    "./DescriptionContainer/BottomRow/DescriptionReactions": { default: () => React.createElement("button", null, "Add reaction") },
     "@/hooks/useFlag": { useFlag: () => true },
     "@/hooks/Task Detail/useThreadSettled": { useThreadSettled: () => ({ settled: false, slotRef() {} }) },
     "@/hooks/Task Detail/useTicketViewer": { useTicketViewer: () => ({ id: 7 }) },
@@ -79,6 +80,7 @@ for (const mobile of [false, true]) {
     assert.deepEqual(inPlace, COMMENTS.map(({ text }) => text));
     for (const { id, text } of COMMENTS) assert.equal(document.querySelector(`[data-ticket-comment="${id}"] [data-comment-text]`)?.textContent, text, "a link can find its comment");
     assert.equal(document.querySelectorAll("[hidden] [data-comment-text]").length, 0);
+    assert.equal(document.querySelector("[data-task-reactions-slot]")?.textContent, "Add reaction", "the reaction button waits for its own script");
     if (!mobile) {
       const box = document.querySelector("section form#comment");
       assert.ok(box, "the comment box waits outside the page");
@@ -138,10 +140,8 @@ test("a comment keeps its text on screen while its editor loads", async (t) => {
   assert.equal(visibleText(), COMMENTS[0].text);
 });
 
-test("the phone keeps its comment field on screen while the editor loads", async (t) => {
-  const { show, visibleText } = browser(t);
-  const task = { parsedTask: JSON.stringify({ id: 42 }), currentTask: { id: 42 }, currentId: "", draftsFromTQ: [], setCurrentId() {}, forceOpenEdit() {}, setLoading() {} };
-  const NewComment = loadModule(`${FOLDER}/CommentContainer/NewCommentComponent.tsx`, {
+function commentField(task) {
+  return loadModule(`${FOLDER}/CommentContainer/NewCommentComponent.tsx`, {
     ...nothingBy("@/components/Global/MobileCreateTaskButton", "../../TaskOptions/RemindMeTaskDetail"),
     "next/dynamic": loadingEditor(),
     "@/models/model": {},
@@ -162,6 +162,27 @@ test("the phone keeps its comment field on screen while the editor loads", async
     "@/components/RTE/draftSync": { getTaskDraftContent: () => "" },
     "@/components/RTE/Components/AudioButton": { AudioButton: nothing },
   }).default;
+}
+
+const phoneTask = (inboxItems = 0) => ({ parsedTask: JSON.stringify({ id: 42 }), currentTask: { id: 42, _count: { notifications: inboxItems } }, currentId: "", draftsFromTQ: [], setCurrentId() {}, forceOpenEdit() {}, setLoading() {} });
+
+test("the phone leaves room for the inbox buttons above the comment field from the first picture", async (t) => {
+  const { show } = browser(t);
+  const roomFor = async (inboxItems) => {
+    await show(React.createElement(commentField(phoneTask(inboxItems)), { key: inboxItems }));
+    return Number.parseFloat(document.querySelector('#bottom + [aria-hidden="true"]').style.height);
+  };
+  const plain = await roomFor(0);
+  assert.equal(document.body.textContent.includes("Remove notification"), false);
+  const withButtons = await roomFor(1);
+  assert.equal(document.body.textContent.includes("Remove notification"), true);
+  assert.deepEqual([plain, withButtons], [74, 106]);
+});
+
+test("the phone keeps its comment field on screen while the editor loads", async (t) => {
+  const { show, visibleText } = browser(t);
+  const task = phoneTask();
+  const NewComment = commentField(task);
   await show(React.createElement(NewComment, { key: "field" }));
   assert.match(visibleText(), /Add a comment…/);
   assert.match(document.body.style.getPropertyValue("--ticket-composer-h"), /^\d+px$/, "the buttons above the field know its height");

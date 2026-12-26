@@ -1,3 +1,4 @@
+import { type Node, parse } from "node-html-parser";
 import { normalizeRichHtmlForRender } from "@/utils/helperFunctions/normalizeRichHtmlForRender";
 import { linkifyHtml } from "@/utils/helperFunctions/linkifyHtml";
 import { drawImagesLikeEditor } from "@/components/RTE/Extensions/resizableMedia/staticMediaHtml";
@@ -71,8 +72,36 @@ export function isPlainDescriptionHtml(raw: string | null | undefined, appSaved 
 
 const EMPTY_PARAGRAPH = '<p><br class="ProseMirror-trailingBreak"></p>';
 
+const BLOCK_NAMES = "p|h[1-6]|ul|ol|pre|blockquote|table|div|section|article|figure|details|hr|iframe|video";
+const BLOCK_NAME = new RegExp(`^(?:${BLOCK_NAMES})$`, "i");
+const LOOSE_TEXT = new RegExp(`(?:^|</(?:${BLOCK_NAMES})>)\\s*(?!\\s|$|</|<(?:${BLOCK_NAMES})\\b)`, "i");
+
+const isBlock = (node: Node) => node.nodeType === 1 && BLOCK_NAME.test(node.rawTagName);
+
+function wrapLooseText(html: string): string {
+  if (!LOOSE_TEXT.test(html)) return html;
+  let wrapped = "";
+  let loose = "";
+  const closeParagraph = () => {
+    wrapped += loose.trim() ? `<p>${loose.trim()}</p>` : loose;
+    loose = "";
+  };
+  for (const node of parse(html, { comment: false, lowerCaseTagName: true }).childNodes) {
+    if (isBlock(node)) {
+      closeParagraph();
+      wrapped += node.toString();
+    } else loose += node.toString();
+  }
+  closeParagraph();
+  return wrapped;
+}
+
+export function isEmptyEditorHtml(html: string): boolean {
+  return html.replaceAll(EMPTY_PARAGRAPH, "") === "";
+}
+
 export function toEditorHtml(raw: string): string {
-  let html = drawImagesLikeEditor(linkifyHtml(normalizeRichHtmlForRender(raw)))
+  let html = drawImagesLikeEditor(wrapLooseText(linkifyHtml(normalizeRichHtmlForRender(raw))))
     .replace(/[ \t\r\n\f]+$/, "")
     .replace(/<(\/?)b>/g, "<$1strong>")
     .replace(/<(\/?)i>/g, "<$1em>")

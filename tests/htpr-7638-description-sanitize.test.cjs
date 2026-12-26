@@ -198,6 +198,7 @@ const renderMocks = {
   "../CommentContainer/InnerHTMLComment": { generateAttachmentFromImgEl: noop },
   "../ContextMenu": { HighlightMenu: () => null },
   "../ContextMenu/QuoteButton": { default: () => null },
+  "@/components/RTE/Components/EmptyDescriptionHint": load("src/components/RTE/Components/EmptyDescriptionHint.tsx"),
   "@/hooks/useFlag": { useFlag: () => false },
   "@/lib/flags/definitions/htpr-10181-figma-cards-open": { HTPR_10181_FIGMA_CARDS_OPEN_FLAG: "htpr-10181-figma-cards-open" },
   "@/lib/figma/figmaCard": { replaceFigmaEmbedsWithPlaceholders: (html) => html },

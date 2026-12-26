@@ -111,6 +111,7 @@ const Thread = loadModule("src/components/PageComponents/TaskDetail/CommentAndDe
   "next/dynamic": { default: () => noop },
   "./DescriptionContainer": { default: childrenOnly },
   "./DescriptionContainer/TopRow/DescriptionTopRow": { default: noop },
+  "./DescriptionContainer/BottomRow/DescriptionReactions": { default: noop },
   "@/lib/contexts/TaskDetail/DescriptionProvider": { useDescriptionAndCommentsContext: () => ({ comments: [{ id: "77", text: "Newest" }], stacked: {}, description: "Ticket body" }) },
   "./DescriptionContainer/StaticDescriptionShell": { StaticDescriptionFrame: ({ html }) => React.createElement("article", null, html) },
   "@/utils/helperFunctions/linkifyHtml": { linkifyHtml: (html) => html },

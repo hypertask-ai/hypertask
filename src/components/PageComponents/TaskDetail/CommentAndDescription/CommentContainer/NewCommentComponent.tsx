@@ -47,6 +47,7 @@ import { HTPR_10738_STEADY_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr
 
 const MOBILE_DOCK_FALLBACK_HEIGHT = 64;
 const RESTING_PHONE_COMPOSER_HEIGHT = 74;
+const INBOX_ACTIONS_ROW_HEIGHT = 32;
 
 export function inboxActionsRowClassName(currentId: string | undefined, dropSelectedBoxClass: boolean): string {
   const rowClassName = "mb-[8px] flex items-center justify-evenly gap-[8px] text-text-light-gray";
@@ -62,7 +63,10 @@ const NewCommentComponent = () => {
       const [manualEditorHeight, setManualEditorHeight] = useState<number | null>(null);
       const _mbl = useContext(MobileViewContext);
       const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
-      const [composerHeight, setComposerHeight] = useState(steadyRows && _mbl ? RESTING_PHONE_COMPOSER_HEIGHT : 0);
+      const [composerHeight, setComposerHeight] = useState(() => {
+        if (!steadyRows || !_mbl) return 0;
+        return RESTING_PHONE_COMPOSER_HEIGHT + (currentTask?._count?.notifications ? INBOX_ACTIONS_ROW_HEIGHT : 0);
+      });
       const [viewportMetrics, setViewportMetrics] = useState<{
         layoutViewportHeight: number;
         visualViewportHeight: number;
