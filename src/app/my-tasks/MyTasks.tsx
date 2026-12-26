@@ -103,7 +103,8 @@ const MyTasks = ({
   initialViewId = null,
 }: IProps) => {
   const isMbl = useContext(MobileViewContext);
-  const phoneCards = useFlag(HTPR_10891_MY_TASKS_PHONE_CARDS_FLAG) && isMbl;
+  const phoneCardsOn = useFlag(HTPR_10891_MY_TASKS_PHONE_CARDS_FLAG);
+  const phoneCards = phoneCardsOn && isMbl;
   const setMobileTopBarTitle = useSetRecoilState(mobileTopBarTitleAtom);
   const { draftTaskIds } = useGetUserDrafts(phoneCards ? currentUser.id : undefined);
   const appShellRailOn = useRecoilValue(appShellRailAtom) && !isMbl;
@@ -684,7 +685,7 @@ const MyTasks = ({
       data-testid="my-tasks-panel"
       className={`${phoneCards ? "" : "py-9"} h-screen min-h-0 overflow-hidden bg-containerBackground flex-col rounded-[4px] my-0 w-full flex linksModal ${styles.links_modal} ${styles.phone_layout}`}
     >
-      {phoneCards ? (
+      {phoneCardsOn && isMbl ? (
         <div data-testid="my-tasks-phone-controls" className="flex items-start gap-2 px-4 pt-1">
           <div className="min-w-0 flex-1">{viewTabs}</div>
           {viewControls}
