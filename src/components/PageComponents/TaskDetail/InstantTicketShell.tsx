@@ -50,7 +50,7 @@ const detailRow = (label: string, value: ReactNode, isMbl: boolean) => (
   </div>
 );
 
-const pullRequestLines = (pullRequests: NonNullable<ITask["pullRequests"]>) => (
+const pullRequestLines = (pullRequests: ITask["pullRequests"]) => !!pullRequests?.length && (
   <div className="flex min-w-0 flex-col gap-1 overflow-hidden">
     {pullRequests.map(({ id, number, repositoryName, lifecycle, checkState }) => {
       const state = derivePullRequestDisplayState(lifecycle, checkState);
@@ -250,6 +250,7 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
   const { inColumnDays, lastCommentDays, staleLevel } = deriveStaleness(task, now);
   const author = task.agent ?? task.user;
   const phoneInset = isMbl && taskDetailSpacing.mobile.descriptionContainer;
+  const pullRequests = pullRequestLines(loadedTicket?.pullRequests);
   const details = (
     <div
       data-task-properties-rail
@@ -267,7 +268,7 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
           <span className="truncate">{inColumnDays ?? 0}d in column · {lastCommentDays === null ? "no comments yet" : `${lastCommentDays}d since last comment`}</span>
         </div>
       )}
-      {!!loadedTicket?.pullRequests?.length && detailRow("Pull requests", pullRequestLines(loadedTicket.pullRequests), isMbl)}
+      {pullRequests && detailRow("Pull requests", pullRequests, isMbl)}
       {loadedTicket && relatedTickets(loadedTicket)}
     </div>
   );
