@@ -120,6 +120,7 @@ export async function POST(request: NextRequest) {
 
     if (existing) {
       const newDraft = await prisma.drafts.update({
+        relationLoadStrategy: 'join',
         where: {
           id: existing.id
         },
@@ -143,6 +144,7 @@ export async function POST(request: NextRequest) {
     }
 
     const draft = await prisma.drafts.create({
+      relationLoadStrategy: 'join',
       data: {
         taskId: task.id,
         projectId: task.projectId,

@@ -62,7 +62,9 @@ test("phone buttons start above the dock on dock routes", () => {
   const plain = "calc(var(--mobile-dock-h, 0px) + 16px + env(safe-area-inset-bottom))";
   assert.equal(fabBottom({ pathname: "/project" }), reserved);
   assert.equal(fabBottom({ pathname: "/calendar" }), reserved);
-  assert.equal(fabBottom({ pathname: "/inbox" }), plain);
+  assert.equal(fabBottom({ pathname: "/inbox" }), reserved);
+  assert.equal(fabBottom({ pathname: "/inbox/agent/abc" }), reserved);
+  assert.equal(fabBottom({ pathname: "/settings" }), plain);
 });
 
 test("phone search reserves the chip row and hides suggestions until placed", () => {

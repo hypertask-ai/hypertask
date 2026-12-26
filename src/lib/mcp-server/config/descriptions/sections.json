@@ -1,9 +1,9 @@
 {
   "name": "hypertask_sections",
-  "does": "List, read, create, update or delete board columns, including their completion and automatic-assignment settings.",
-  "use_when": "Use when the board structure must change or when you need the tasks in one column.",
-  "do_not_use_when": "Do not use to move a ticket between columns; use hypertask_tasks update with section_id instead.",
-  "parameters_and_caveats": "role filters list or checks get by the semantic role the manifest publishes (intake, backlog, ready, in-progress, ai-review, human-review, done, other); it follows the column title and cannot be set.",
+  "does": "List, read, create, update or delete board columns, including completion and automatic assignment.",
+  "use_when": "Changing board structure, or reading the tickets in one column.",
+  "do_not_use_when": "Moving a ticket between columns; use hypertask_tasks update with section_id.",
+  "parameters_and_caveats": "The role comes from the column title and cannot be set.",
   "actions": {
     "list": {
       "tool": "hypertask_section",
