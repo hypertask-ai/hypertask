@@ -1,0 +1,153 @@
+import { z } from 'zod';
+
+const taskReferenceSchema = z.string().trim().min(1).describe('task id, unique index, or ticket id');
+
+const MINUTES_MESSAGE = 'minutes must be an integer from 1 to 1440';
+const minutesSchema = z.number(MINUTES_MESSAGE).int(MINUTES_MESSAGE).min(1, MINUTES_MESSAGE).max(1440, MINUTES_MESSAGE);
+
+const timeActionSchema = z.enum(['start', 'stop', 'status', 'running', 'report', 'log']);
+
+export const timeRequestSchema = z
+  .object({
+    action: timeActionSchema,
+    task: z.string().optional().describe('task id, unique index, or ticket id (required for start/stop/status/log)'),
+    minutes: minutesSchema.optional().describe('minutes to log, 1–1440 (required for action=log)'),
+    note: z.string('note must be a string or null').nullable().optional().describe('log note; trimmed to 500 characters'),
+    date: z.string('date must be a YYYY-MM-DD string').optional().describe('logged day in YYYY-MM-DD format; omitted means today'),
+    timezone_offset_minutes: z.number().int().min(-840).max(840).optional()
+      .describe('minutes west of UTC for local noon on date (JavaScript getTimezoneOffset)'),
+    board: z.union([z.string(), z.number()]).optional(),
+    user: z.string().optional().describe('numeric user id or "me"'),
+    from: z.string().optional(),
+    to: z.string().optional(),
+    running: z.boolean().optional(),
+  })
+  .strict();
+
+type TimeField = keyof typeof timeRequestSchema.shape;
+
+export const timeTaskRequestSchema = z.object({ task: taskReferenceSchema }).strict();
+
+export const timeTaskRestRequestSchema = z.looseObject(timeTaskRequestSchema.shape);
+
+const timeLogRestRequestSchema = z.looseObject({
+  task: taskReferenceSchema,
+  minutes: minutesSchema,
+  date: timeRequestSchema.shape.date,
+  note: timeRequestSchema.shape.note,
+  timezone_offset_minutes: timeRequestSchema.shape.timezone_offset_minutes.catch(undefined),
+} satisfies Partial<Record<TimeField, z.ZodType>>);
+
+function positiveInteger(value: string) {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function validDate(value: string) {
+  const parsed = new Date(value);
+  return !value.trim() || Number.isNaN(parsed.getTime()) ? undefined : parsed;
+}
+
+const textParam = z.string().trim().transform((value) => value || undefined).optional();
+const dateParam = z.string().transform(validDate).optional();
+
+const timeReportRestRequestSchema = z.object({
+  board: z.string().transform(positiveInteger).optional(),
+  task: textParam,
+  user: z.string().trim().transform((value) => (value === 'me' ? ('me' as const) : positiveInteger(value))).optional(),
+  from: dateParam,
+  to: dateParam,
+  running: z.string().trim().toLowerCase().transform((value) => value === '1' || value === 'true').optional(),
+  team: textParam,
+} satisfies Record<Exclude<TimeField, 'action' | keyof typeof timeLogRestRequestSchema.shape> | 'task' | 'team', z.ZodType>);
+
+const timestampSchema = z.iso.datetime();
+
+const timeEntrySchema = z.looseObject({
+  id: z.number(),
+  taskId: z.number(),
+  userId: z.number(),
+  note: z.string().nullable(),
+  startedAt: timestampSchema,
+  endedAt: timestampSchema.nullable(),
+  pausedAt: timestampSchema.nullable(),
+});
+
+const timeEntryResponseSchema = z.object({ success: z.literal(true), entry: timeEntrySchema });
+
+const timeStopResponseSchema = timeEntryResponseSchema.extend({ entry: timeEntrySchema.nullable() });
+
+const timeStatusResponseSchema = z.object({
+  success: z.literal(true),
+  summary: z.object({
+    enabled: z.boolean(),
+    runningEntry: timeEntrySchema.nullable(),
+    activeRunningEntryCount: z.number(),
+    myTotalSeconds: z.number(),
+    taskTotalSeconds: z.number(),
+    otherEntriesSeconds: z.number(),
+  }),
+});
+
+const timeRunningResponseSchema = z.object({
+  success: z.literal(true),
+  timers: z.array(z.object({
+    id: z.number(),
+    startedAt: timestampSchema,
+    pausedAt: timestampSchema.nullable(),
+    elapsedSeconds: z.number(),
+    task: z.object({
+      id: z.number(),
+      title: z.string(),
+      ticketId: z.string(),
+      uniqueIndex: z.number(),
+      projectId: z.number(),
+    }),
+  })),
+});
+
+const timeReportResponseSchema = z.object({
+  success: z.literal(true),
+  entries: z.array(timeEntrySchema.extend({
+    userName: z.string(),
+    task: z.object({
+      uniqueIndex: z.number(),
+      ticketNumber: z.string().nullable(),
+      title: z.string(),
+      projectId: z.number(),
+      projectName: z.string(),
+    }),
+    createdAt: timestampSchema,
+    seconds: z.number(),
+    canManage: z.boolean(),
+  })),
+});
+
+const timeTaskOperation = {
+  method: 'POST',
+  request: timeTaskRequestSchema,
+  restRequest: timeTaskRestRequestSchema,
+} as const;
+
+export const timeOperations = {
+  start: { ...timeTaskOperation, path: '/api/mcp/time/start', response: timeEntryResponseSchema },
+  stop: { ...timeTaskOperation, path: '/api/mcp/time/stop', response: timeStopResponseSchema },
+  pause: { ...timeTaskOperation, path: '/api/mcp/time/pause', response: timeEntryResponseSchema },
+  resume: { ...timeTaskOperation, path: '/api/mcp/time/resume', response: timeEntryResponseSchema },
+  status: { ...timeTaskOperation, path: '/api/mcp/time/status', response: timeStatusResponseSchema },
+  log: {
+    method: 'POST',
+    path: '/api/mcp/time/log',
+    request: timeRequestSchema,
+    restRequest: timeLogRestRequestSchema,
+    response: timeEntryResponseSchema,
+  },
+  running: { method: 'GET', path: '/api/mcp/time/running', request: timeRequestSchema, response: timeRunningResponseSchema },
+  report: {
+    method: 'GET',
+    path: '/api/mcp/time/report',
+    request: timeRequestSchema,
+    restRequest: timeReportRestRequestSchema,
+    response: timeReportResponseSchema,
+  },
+} as const;
