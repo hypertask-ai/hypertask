@@ -1,4 +1,5 @@
 import { boardMemoryRoute } from "@/lib/constants/APIRouteConstants";
+import type { ProjectId } from "@/lib/ids";
 import type { TAiMode } from "@/models/AI_Task_writer_model/AiTaskWriter.models";
 import type { IForm } from "@/models/CreateTaskModalModels/model";
 
@@ -125,14 +126,14 @@ export function createTaskWriterFieldDiffTracker() {
   let pending: {
     note: string;
     draft: Required<TaskWriterFieldSnapshot>;
-    projectId: number | undefined;
+    projectId: ProjectId | number | undefined;
   } | null = null;
 
   return {
     record(
       note: string,
       draft: TaskWriterSnapshotSource,
-      projectId?: number,
+      projectId?: ProjectId | number,
     ) {
       const trimmed = note.trim().slice(0, TASK_WRITER_NOTE_MAX_LENGTH);
       pending = trimmed
@@ -144,7 +145,7 @@ export function createTaskWriterFieldDiffTracker() {
     },
     takeSignal(
       saved: TaskWriterSnapshotSource,
-      projectId?: number,
+      projectId?: ProjectId | number,
     ): BoardMemoryClientSignal | null {
       const current = pending;
       pending = null;
@@ -160,7 +161,7 @@ export function createTaskWriterFieldDiffTracker() {
 }
 
 export async function recordBoardMemorySignal(
-  projectId: number | null | undefined,
+  projectId: ProjectId | number | null | undefined,
   signal: BoardMemoryClientSignal,
   dependencies: BoardMemoryClientDependencies = {},
 ) {
