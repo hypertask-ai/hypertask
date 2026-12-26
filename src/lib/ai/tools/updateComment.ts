@@ -37,6 +37,7 @@ export function createUpdateCommentTool(context: ToolContext) {
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_update_comment");
         const comment = await prisma.comment.findUnique({
+          relationLoadStrategy: "join",
           where: { id: input.comment_id },
           include: {
             task: {
@@ -112,6 +113,7 @@ export function createUpdateCommentTool(context: ToolContext) {
         );
 
         const updatedComment = await prisma.comment.findUnique({
+          relationLoadStrategy: "join",
           where: { id: input.comment_id },
           include: commentInclude(user.id, comment.task.projectId),
         });
