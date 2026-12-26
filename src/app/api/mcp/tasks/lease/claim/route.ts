@@ -3,6 +3,7 @@ import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpR
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
+import type { AgentId, TaskId } from '@/lib/ids';
 import prisma from '@/lib/prisma';
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes';
 import { findTaskByIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask';
@@ -15,9 +16,9 @@ import {
 import { lockAgentMutationFence, lockTaskTeamScope, TaskTeamScopeError } from '@/lib/mcp/tasks/agentMutationFence';
 
 type LeaseRow = {
-  taskId: number;
+  taskId: TaskId;
   holder: number;
-  agentId: string | null;
+  agentId: AgentId | null;
   token: string | null;
   expiresAt: Date;
   heartbeatAt: Date;
@@ -203,7 +204,7 @@ export async function POST(request: NextRequest) {
           );
         }
       }
-      const conflictingLeases = await prisma.$queryRaw<Array<{ holder: number; agentId: string | null }>>`
+      const conflictingLeases = await prisma.$queryRaw<Array<{ holder: number; agentId: AgentId | null }>>`
         SELECT "holder", "agentId"
         FROM "TaskLease"
         WHERE "taskId" = ${task.id} AND "expiresAt" > now()

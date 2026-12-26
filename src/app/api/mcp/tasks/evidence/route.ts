@@ -3,6 +3,7 @@ import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpR
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
+import { parseProjectId, parseTaskId, type ProjectId, type Result, type TaskId } from '@/lib/ids'
 import prisma from '@/lib/prisma'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import { findTaskByIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask'
@@ -22,6 +23,7 @@ function validationError(message: string, field?: string) {
 }
 const idFor = (v: unknown): number | null =>
   typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? v : null
+const valueOrNull = <T>(result: Result<T>): T | null => (result.ok ? result.value : null)
 const ticketFor = (v: unknown): string | null =>
   typeof v === 'string' && v.trim() !== '' ? v.trim() : null
 
@@ -37,10 +39,10 @@ const evidenceBodySchema = z.looseObject({
 })
 
 type EvidenceIds = {
-  taskId: number | null
+  taskId: TaskId | null
   ticketNumber: string | null
   uniqueIndex: number | null
-  projectId: number | null
+  projectId: ProjectId | null
 }
 
 async function resolveEvidenceTask(ctx: McpAuthContext, ids: EvidenceIds) {
@@ -106,10 +108,10 @@ export async function POST(request: NextRequest) {
     }
 
     const ids = {
-      taskId: idFor(body.task_id),
+      taskId: valueOrNull(parseTaskId(body.task_id)),
       ticketNumber: ticketFor(body.ticket_number),
       uniqueIndex: idFor(body.unique_index),
-      projectId: idFor(body.project_id),
+      projectId: valueOrNull(parseProjectId(body.project_id)),
     }
     if (ids.taskId === null && ids.ticketNumber === null && ids.uniqueIndex === null) {
       return validationError('Provide task_id or ticket_number', 'task_id')
@@ -158,10 +160,10 @@ export async function GET(request: NextRequest) {
 
     const sp = request.nextUrl.searchParams
     const ids = {
-      taskId: idFor(Number(sp.get('task_id'))),
+      taskId: valueOrNull(parseTaskId(Number(sp.get('task_id')))),
       ticketNumber: ticketFor(sp.get('ticket_number')),
       uniqueIndex: idFor(Number(sp.get('unique_index'))),
-      projectId: idFor(Number(sp.get('project_id'))),
+      projectId: valueOrNull(parseProjectId(Number(sp.get('project_id')))),
     }
     if (ids.taskId === null && ids.ticketNumber === null && ids.uniqueIndex === null) {
       return validationError('Provide task_id or ticket_number', 'task_id')
