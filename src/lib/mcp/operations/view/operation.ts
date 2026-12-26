@@ -1,5 +1,6 @@
 import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
+import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
@@ -273,6 +274,9 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    return await withIdempotentResponse(
+      { request, operation: 'create_view', ctx, projectId, requestBody: body },
+      async () => {
     const view = await createView({
       agentId: ctx.agentId, teamScope: ctx.teamScope,
       projectId,
@@ -291,6 +295,8 @@ export async function POST(request: NextRequest) {
     })
 
     return NextResponse.json({ success: true, view } satisfies CreateViewResponse)
+      },
+    )
   } catch (error) {
     const refusal = refusalOf(error)
     if (refusal) return refusalResponse(refusal)
