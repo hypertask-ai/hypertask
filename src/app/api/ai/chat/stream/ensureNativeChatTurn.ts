@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
+import type { UserId } from "@/lib/ids";
 
 type NativeChatPersistenceDb = Pick<PrismaClient, "chatMessage" | "chatSession">;
 
@@ -6,7 +7,7 @@ type EnsureNativeChatTurnArgs = {
   db: NativeChatPersistenceDb;
   sessionId: string;
   messageId: string;
-  userId: number;
+  userId: UserId | number;
   content: string;
 };
 
@@ -21,7 +22,7 @@ type FindNativeAssistantReplayArgs = {
   db: Pick<PrismaClient, "chatMessage">;
   sessionId: string;
   messageId: string;
-  userId: number;
+  userId: UserId | number;
 };
 
 export async function findNativeAssistantReplay({

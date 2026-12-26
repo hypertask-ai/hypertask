@@ -1,6 +1,5 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
-import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
 import { HTPR_8043_ANSWER_BUTTONS_FLAG } from "@/lib/flags/definitions/htpr-8043-answer-buttons";
 import { extractQuestionAnswerChoices } from "@/lib/ai/questionAnswerChoices";
 import { signalAiChip } from "@/lib/ai/chipEvents";
@@ -41,7 +40,6 @@ export const MessageList: React.FC<MessageListProps> = ({ sidebarKey, active = t
   const messages = currentSession?.messages ?? [];
   const lastMessage = messages[messages.length - 1];
   const [answeredMessageId, setAnsweredMessageId] = useState<string | null>(null);
-  const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
   const answerButtonsEnabled = useFlag(HTPR_8043_ANSWER_BUTTONS_FLAG);
   const isMbl = useContext(MobileViewContext);
   const lastMessageLooksLikeIntro = lastMessage?.role === "assistant" && isSavedOrLocalComposeIntro(lastMessage.content ?? "");
@@ -146,11 +144,11 @@ export const MessageList: React.FC<MessageListProps> = ({ sidebarKey, active = t
           scrollAway: !nearBottom && (movedUp || Boolean(saved?.away)) });
         handleMessageListScroll(element);
       }}
-      className={phoneChatFullscreen && isMbl
+      className={(isMbl)
         ? "flex-1 min-h-0 min-w-0 max-w-full overflow-x-hidden overflow-y-auto px-3 py-2 max-h-full scrollbar-thin hover:scrollbar-thumb-list-scroll-hover scrollbar-thumb-list-scroll scrollbar-track-kanban-column-scrollbar"
         : "flex-1 min-h-0 min-w-0 max-w-full overflow-x-hidden overflow-y-auto p-2 max-h-full scrollbar-thin hover:scrollbar-thumb-list-scroll-hover scrollbar-thumb-list-scroll scrollbar-track-kanban-column-scrollbar"}
     >
-      <div ref={messagesContentRef} className={phoneChatFullscreen && isMbl ? "space-y-3" : "space-y-2"}>
+      <div ref={messagesContentRef} className={(isMbl) ? "space-y-3" : "space-y-2"}>
         {messages.map((message) => (
           <MessageItem
             key={message.id}

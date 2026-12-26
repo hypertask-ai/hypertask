@@ -24,6 +24,7 @@ const mocks = {
   "next/dynamic": { default: () => noop },
   "./DescriptionContainer": { default: childrenOnly },
   "./DescriptionContainer/TopRow/DescriptionTopRow": { default: noop },
+  "./DescriptionContainer/BottomRow/DescriptionReactions": { default: noop },
   "@/lib/contexts/TaskDetail/DescriptionProvider": { useDescriptionAndCommentsContext: () => ({ comments: [], stacked: {}, description: "Cached ticket body" }) },
   "./DescriptionContainer/StaticDescriptionShell": { StaticDescriptionFrame: ({ html }) => React.createElement("article", null, html) },
   "@/utils/helperFunctions/linkifyHtml": { linkifyHtml: (html) => html },

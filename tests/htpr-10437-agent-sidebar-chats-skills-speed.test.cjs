@@ -8,7 +8,7 @@ async function waitFor(check, count) { for (let i = 0; i < 20 && check().length 
 
 test("agent sidebar chats GET overlaps wave 1 and wave 2 reads and skips per-agent default lookups", async () => {
   const started = []; const calls = { access: [] }; let findUniqueCalls = 0;
-  const w1 = { board: deferred(), agents: deferred(), teamIds: deferred(), flag: deferred() };
+  const w1 = { board: deferred(), agents: deferred(), teamIds: deferred()};
   const w2 = { agentTeams: deferred(), defaults: deferred(), runs: deferred() };
   const prisma = {
     agent: { findMany: (args) => { started.push("agents"); calls.agent = args; return w1.agents.promise; } },
@@ -34,23 +34,21 @@ test("agent sidebar chats GET overlaps wave 1 and wave 2 reads and skips per-age
     "@/lib/agents/chatService": { openAgentChat: async () => null },
     "@/lib/agents/visibility": { accessibleAgentWhere: () => ({}) },
     "@/lib/agents/chatAvailability": { agentChatDeliveryMode: () => "webhook" },
-    "@/lib/flags/definitions/htpr-7742-agent-chat-all": { HTPR_7742_AGENT_CHAT_ALL_FLAG: "htpr-7742-agent-chat-all" },
     "@/utils/controllers/agents/boardMembers": { getAgentTeamIds: (ids) => { started.push("agentTeams"); calls.agentTeamIds = ids; return w2.agentTeams.promise; } },
-    "@/lib/flags": stubFlags({ "htpr-7742-agent-chat-all": () => { started.push("flag"); return w1.flag.promise; } }),
+    "@/lib/flags": stubFlags({}),
     "@/lib/api/rateLimit": { checkRestRateLimit: async () => null },
     "@/lib/agentRuns/service": { browserMutationIsSameOrigin: () => true },
     "@/lib/api/bodySchemas": { agentChatSessionSchema: { safeParse: () => ({ success: false }) }, agentChatTargetSchema: { safeParse: () => ({ success: false }) } },
   });
   const pending = route.GET({ headers: new Headers(), nextUrl: new URL("https://app.hypertask.ai/api/agent-sidebar-chats?projectId=15") });
-  await waitFor(() => started, 4);
-  assert.deepEqual([...started].sort(), ["agents", "board", "flag", "teams"]);
+  await waitFor(() => started, 3);
+  assert.deepEqual([...started].sort(), ["agents", "board", "teams"]);
   assert.equal(calls.agent.relationLoadStrategy, "join");
   w1.board.resolve({ id: 15 });
   w1.agents.resolve([{ id: "agent-1", userId: 6, displayName: "Runner", photoURL: null, runtimeType: "EXTERNAL", heartbeatAt: null, runtimeGeneration: 1, agentWebhookSubscription: null }]);
   w1.teamIds.resolve([]);
-  w1.flag.resolve(true);
-  await waitFor(() => started, 7);
-  assert.deepEqual([...started].slice(4).sort(), ["agentTeams", "defaults", "runs"]);
+  await waitFor(() => started, 6);
+  assert.deepEqual([...started].slice(3).sort(), ["agentTeams", "defaults", "runs"]);
   assert.deepEqual(calls.agentTeamIds, ["agent-1"]);
   assert.equal(calls.defaults.where.agentSessionKey, "default");
   assert.deepEqual(calls.defaults.where.OR, [{ userId: 6, agentId: "agent-1" }]);
@@ -72,8 +70,8 @@ test("agent sidebar chats GET overlaps wave 1 and wave 2 reads and skips per-age
   assert.equal(findUniqueCalls, 0);
 });
 
-test("skills MCP GET overlaps project access, skill listing, and the built-in skills flag", async () => {
-  const started = []; const gates = { access: deferred(), skills: deferred(), flag: deferred() };
+test("skills MCP GET overlaps project access and skill listing, then adds the built-in skills", async () => {
+  const started = []; const gates = { access: deferred(), skills: deferred() };
   const route = loadModule("src/lib/mcp/operations/skills/operation.ts", {
     "next/server": { NextRequest: class {}, NextResponse: { json: (body, init = {}) => ({ body, status: init.status ?? 200 }) } },
     "@/lib/mcp/routeWrapper": {
@@ -91,17 +89,17 @@ test("skills MCP GET overlaps project access, skill listing, and the built-in sk
     "@/app/api/ai/_lib/skillAccess": { assertSkillScopeAccess: async () => ({}), skillErrorResponse: () => ({ body: { success: false }, status: 500 }) },
     "@/app/api/ai/_lib/skillMarkdown": { MAX_SKILL_BODY_BYTES: 65536, parseSkillMarkdown: () => ({}), slugifySkill: (value) => value },
     "@/lib/prisma": { default: { aI_Skill: { findMany: () => { started.push("skills"); return gates.skills.promise; } } } },
-    "@/lib/flags": stubFlags({ "htpr-7745-builtin-board-skills": () => { started.push("builtin"); return gates.flag.promise; } }),
+    "@/lib/flags": stubFlags({}),
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
   });
   const pending = route.GET({ nextUrl: { searchParams: new URLSearchParams("project_id=15") } });
-  await waitFor(() => started, 3);
-  assert.deepEqual([...started].sort(), ["access", "builtin", "skills"]);
+  await waitFor(() => started, 2);
+  assert.deepEqual([...started].sort(), ["access", "skills"]);
   gates.access.resolve();
   gates.skills.resolve([{ id: 1, name: "Review", enabled: true }]);
-  gates.flag.resolve(false);
   const response = await pending;
   assert.equal(response.status, 200);
-  assert.equal(response.body.total, 1);
-  assert.deepEqual(response.body.skills, [{ id: 1, name: "Review", enabled: true, status: "enabled" }]);
+  assert.equal(response.body.total, 6);
+  assert.deepEqual(response.body.skills[0], { id: 1, name: "Review", enabled: true, status: "enabled" });
+  assert.equal(response.body.skills.filter((skill) => skill.builtIn).length, 5);
 });

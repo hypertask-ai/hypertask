@@ -1,11 +1,12 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { withQstashSignature } from "@/lib/qstash";
 import { generateAndStoreCommentSummary } from "@/app/api/ai/_lib/commentSummaries";
+import type { CommentId } from "@/lib/ids";
 import type { IReq } from "./generateCommentSummary";
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
-    const job = req.body as IReq;
+    const job = req.body as IReq & { commentId: CommentId };
     console.log("🤔 ~ executing job:", job);
 
     const result = await generateAndStoreCommentSummary(job.commentId);

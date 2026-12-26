@@ -22,6 +22,7 @@ An agent reads these headers to slow down before it gets a 429.
 ## Gotchas
 - `ok` means every sample answered 200 with a limit header. `Retry-After` alone does not count, because the server sends it only on a 429.
 - The drive is red for a caller outside the flag's audience. While the flag is at Owner + QA, use a QA agent token. Never loosen the check.
+- With `htpr-10896-shared-agent-rate-limit` on, agent calls share one Redis counter and `Remaining` only falls within a window. Off, or while Redis is down, each server instance counts alone and it can rise. Make `remainingIncreases` fail once the flag is at Everyone.
 - An opaque `htk_` key names no user before sign-in, so direct REST calls with one get the headers only at Everyone.
 - Three samples show the shape of a response, not a latency baseline.
 - `clientMs` includes the network from this machine. Compare `total` between runs instead.
