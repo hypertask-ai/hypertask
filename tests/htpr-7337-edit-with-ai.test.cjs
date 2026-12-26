@@ -112,7 +112,6 @@ test("opening edit mode opens the existing sidebar and starts a fresh session be
   const { useCommentToAiChat } = load("src/hooks/MultiPages/AIChat/useCommentToAiChat.ts", {
     react: hookReact,
     "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/definitions/htpr-7612-comment-slash-sidebar": { HTPR_7612_COMMENT_SLASH_SIDEBAR_FLAG: "htpr-7612-comment-slash-sidebar" },
     "@/models/model": {},
     "@/lib/state": {
       useRecoilState: (atom) => [false, (value) => calls.push([atom, value])],
@@ -201,7 +200,6 @@ test("edit action waits for a lazy chat runtime and ignores close/navigation dur
   const values = { open: false, edit: null };
   const { useCommentToAiChat } = load("src/hooks/MultiPages/AIChat/useCommentToAiChat.ts", {
     "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/definitions/htpr-7612-comment-slash-sidebar": { HTPR_7612_COMMENT_SLASH_SIDEBAR_FLAG: "htpr-7612-comment-slash-sidebar" },
     "@/models/model": {},
     "@/lib/state": {
       useRecoilState: (atom) => [values[atom], (value) => { values[atom] = value; }],

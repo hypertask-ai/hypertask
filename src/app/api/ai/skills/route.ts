@@ -18,8 +18,6 @@ import {
   slugifySkill,
 } from "@/app/api/ai/_lib/skillMarkdown";
 import prisma from "@/lib/prisma";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7745_BUILTIN_BOARD_SKILLS_FLAG } from "@/lib/flags/definitions/htpr-7745-builtin-board-skills";
 import { visibleBuiltInBoardSkills } from "@/lib/ai/builtinBoardSkills";
 import { hasTeamMembershipAccess } from "@/utils/controllers/teams/hasTeamMembershipAccess";
 
@@ -65,9 +63,7 @@ export async function GET(request: NextRequest) {
       },
       orderBy: [{ name: "asc" }, { id: "asc" }],
     });
-    const builtIns = await isFeatureEnabled(HTPR_7745_BUILTIN_BOARD_SKILLS_FLAG, user.id)
-      ? visibleBuiltInBoardSkills(skills.map((skill) => skill.slug), true)
-      : [];
+    const builtIns = visibleBuiltInBoardSkills(skills.map((skill) => skill.slug));
     return NextResponse.json({ skills: [...skills, ...builtIns] });
   } catch (error) {
     if (error instanceof ProjectAccessError) {

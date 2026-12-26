@@ -165,7 +165,7 @@ function preferencesFixture(body) {
   const route = loadModule("src/app/api/users/preferences/route.ts", {
     "@/lib/ai/htpr7038ModelReset": { ensureHtpr7038ModelReset: async () => "done" },
     "@/lib/auth/currentUser": { loadCurrentUser: async () => ({ userId: 7 }) },
-    "@/lib/flags": stubFlags({ "htpr-9004-thinking-effort": true, "htpr-9686-hide-left-sidebar": false }),
+    "@/lib/flags": stubFlags({ "htpr-9004-thinking-effort": true }),
     "@/lib/mcp/readJsonBody": { readJsonBody: async () => ({ ok: true, body }) },
     "next/server": { NextResponse: { json: (data, options) => jsonResponse(data, options?.status ?? 200) } },
     "next/headers": {},

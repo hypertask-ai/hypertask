@@ -9,8 +9,6 @@ import formatDateDifference, {
 import { Check, Circle } from "lucide-react";
 import TaskRowContainer from "./TaskRowContainer";
 import { RowCommandDoor, useOpenTaskCommands } from "@/components/Common/RowCommandDoor";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import { inboxConfig } from "@/lib/configs/inbox.config";
 
@@ -42,7 +40,6 @@ export const TaskListRow = (props: IProps) => {
   } = props;
 
   const isBulkSelected = false;
-  const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
   const openTaskCommands = useOpenTaskCommands(task);
   const isStarred = !!(task.savedContent && task.savedContent.length > 0);
   const isSeen =
@@ -76,7 +73,7 @@ export const TaskListRow = (props: IProps) => {
       handleMouseEnter={handleMouseEnter}
       handleMouseLeave={handleMouseLeave}
       openTask={handleClick}
-      onContextMenu={lightningDoorEnabled ? (event) => { event.preventDefault(); event.stopPropagation(); openTaskCommands(); } : undefined}
+      onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); openTaskCommands(); }}
       className={cn(
         "group relative flex cursor-pointer @md:space-x-8 @md:py-[8px] @md:px-5 rounded-md justify-between w-full @md:flex-row @md:border-l-4",
         compactMobile
@@ -86,7 +83,7 @@ export const TaskListRow = (props: IProps) => {
         selected
           ? "@md:bg-active-elementBg @md:border-l-selected-item-border"
           : "@md:border-l-transparent bg-transparent",
-        lightningDoorEnabled && "pr-8 @md:pr-8"
+        "pr-8 @md:pr-8"
       )}
     >
       {compactMobile && (
@@ -252,11 +249,9 @@ export const TaskListRow = (props: IProps) => {
             : task.updatedAt && formatDateDifference(task.updatedAt)}
         </span>
       </div>
-      {lightningDoorEnabled ? (
-        <span className="absolute right-2 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center">
-          <RowCommandDoor onClick={(event) => { event.preventDefault(); event.stopPropagation(); openTaskCommands(); }} />
-        </span>
-      ) : null}
+      <span className="absolute right-2 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center">
+        <RowCommandDoor onClick={(event) => { event.preventDefault(); event.stopPropagation(); openTaskCommands(); }} />
+      </span>
     </TaskRowContainer>
   );
 };

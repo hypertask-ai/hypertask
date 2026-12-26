@@ -16,8 +16,6 @@ import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { listBrowserPages } from "@/lib/pages/browser";
 import { useRecoilValue } from "@/lib/state";
 import { RowCommandDoor, useOpenCommandMenu } from "@/components/Common/RowCommandDoor";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
 import type { IProject, IUser } from "@/models/model";
 import { appShellRailAtom, currentProjectAtom } from "@/store";
 
@@ -29,7 +27,6 @@ export default function PagesListScreen({ currentUser }: { currentUser: IUser })
   const currentProject = useRecoilValue(currentProjectAtom);
   const showRail = useRecoilValue(appShellRailAtom);
   const isMobile = useContext(MobileViewContext);
-  const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
   const openCommandMenu = useOpenCommandMenu();
   const { data: projects = [] } = useGetAllProjectsMinimal(["projectsAllMinimal"]);
   const availableProjects: IProject[] = Array.isArray(projects) ? projects : [];
@@ -145,11 +142,9 @@ export default function PagesListScreen({ currentUser }: { currentUser: IUser })
                   </Link>
                   <span className="max-w-48 truncate text-meta text-text-light-gray" title={page.linkedTasks.map((task) => task.ticketNumber ?? task.title).join(", ")}>{page.linkedTasks.length} linked tickets</span>
                   <span className="text-meta text-text-light-gray">{page.updatedAt ? `edited ${formatDistanceToNow(new Date(page.updatedAt))} ago` : ""}</span>
-                  {lightningDoorEnabled ? (
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center">
-                      <RowCommandDoor onClick={(event) => { event.preventDefault(); event.stopPropagation(); openCommandMenu(); }} />
-                    </span>
-                  ) : null}
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center">
+                    <RowCommandDoor onClick={(event) => { event.preventDefault(); event.stopPropagation(); openCommandMenu(); }} />
+                  </span>
                 </div>
               ))}
             </div>

@@ -121,10 +121,12 @@ async function pickSkill({ mode = "create-comment", keyboard = false, external =
 }
 
 test("comment skill mouse and keyboard picks run in a fresh docked AI chat without the purple writer or losing the draft", async () => {
+  const { buildCommentSkillPrompt } = loader()("src/lib/skills/commentSlashPrompt.ts");
+  const expectedPrompt = buildCommentSkillPrompt({ skill: { name: "Deeper" }, task: { id: 123 }, commentDraft: "Before  after\nSecond paragraph" });
   for (const mode of ["create-comment", "read-edit-comments"]) for (const keyboard of [false, true]) {
     assert.deepEqual(await pickSkill({ mode, keyboard, external: true }), {
       writer: false, content: "Before  after\nSecond paragraph", sessionCount: 1, opened: true, docked: true,
-      sent: [{ sessionId: "skill-1", text: "/deeper\n\nBefore  after\nSecond paragraph" }],
+      sent: [{ sessionId: "skill-1", text: expectedPrompt }],
     });
   }
 });

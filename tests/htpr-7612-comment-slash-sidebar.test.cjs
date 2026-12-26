@@ -3,7 +3,6 @@ const test = require("node:test");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 
 const noop = () => {};
-const FLAG = "htpr-7612-comment-slash-sidebar";
 
 test("comment skill prompt combines skill name and instructions, ticket context and comment draft", () => {
   const { buildCommentSkillPrompt } = loader()("src/lib/skills/commentSlashPrompt.ts");
@@ -31,7 +30,7 @@ test("comment skill prompt combines skill name and instructions, ticket context 
   assert.doesNotMatch(prompt, /\/deeper/);
 });
 
-async function pickSkill({ flag, mode = "create-comment", keyboard = false } = {}) {
+async function pickSkill({ mode = "create-comment", keyboard = false } = {}) {
   const view = mount();
   const aiEvents = [];
   const slashEvents = [];
@@ -66,9 +65,6 @@ async function pickSkill({ flag, mode = "create-comment", keyboard = false } = {
     isProject: true,
   };
   const mocks = {
-    "@/hooks/useFlag": { useFlag: key => flag && key === FLAG },
-    "@/lib/flags/definitions/htpr-7612-comment-slash-sidebar": { HTPR_7612_COMMENT_SLASH_SIDEBAR_FLAG: FLAG },
-    "@/lib/flags/keys": {},
     "@/lib/state": {
       useRecoilState: () => [{ id: 7049 }, () => {}],
       useSetRecoilState: () => () => {},
@@ -149,9 +145,9 @@ async function pickSkill({ flag, mode = "create-comment", keyboard = false } = {
   }
 }
 
-test("flag on sends the full comment skill prompt to the sidebar and never triggers the inline writer", async () => {
+test("picking a skill sends the full comment skill prompt to the sidebar and never triggers the inline writer", async () => {
   for (const mode of ["create-comment", "read-edit-comments"]) for (const keyboard of [false, true]) {
-    const result = await pickSkill({ flag: true, mode, keyboard });
+    const result = await pickSkill({ mode, keyboard });
     assert.equal(result.content, "Before  after", "the slash range is removed and the draft stays in the editor");
     assert.deepEqual(result.aiEvents, [], "no inline Write with AI event fires");
     assert.equal(result.slashEvents.length, 1);
@@ -167,16 +163,5 @@ test("flag on sends the full comment skill prompt to the sidebar and never trigg
     assert.match(result.runs[0].prompt, /HTPR-7612: Slash skills send comment context/);
     assert.match(result.runs[0].prompt, /Ticket body/);
     assert.match(result.runs[0].prompt, /Comment draft:\nBefore  after/);
-  }
-});
-
-test("flag off preserves the legacy slash skill flow and draft behaviour", async () => {
-  for (const mode of ["create-comment", "read-edit-comments"]) for (const keyboard of [false, true]) {
-    const result = await pickSkill({ flag: false, mode, keyboard });
-    assert.equal(result.content, "Before  after", "the slash range is still removed and the draft stays in the editor");
-    assert.deepEqual(result.slashEvents, [], "the new sidebar event is not used");
-    assert.deepEqual(result.aiEvents, [{ targetId: "comment-editor", prompt: "/deeper " }]);
-    assert.equal(result.writer(), false);
-    assert.deepEqual(result.runs, [{ taskId: 123, prompt: "/deeper ", text: "Before  after" }]);
   }
 });

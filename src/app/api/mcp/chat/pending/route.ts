@@ -4,8 +4,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { chatContentScopeWhere } from "@/lib/agents/chatContentScope";
 import prisma from "@/lib/prisma";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7742_AGENT_CHAT_ALL_FLAG } from "@/lib/flags/definitions/htpr-7742-agent-chat-all";
 import { agentChatContextPayload, readableAgentChatContextIds } from "@/lib/agents/chatContext";
 import { refreshAgentChatHeartbeat } from "@/lib/agents/chatHeartbeat";
 
@@ -45,7 +43,6 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const chatAllEnabled = await isFeatureEnabled(HTPR_7742_AGENT_CHAT_ALL_FLAG, ctx.user.id);
     const unanswered = new URL(request.url).searchParams.get("unanswered") === "true";
     let transactionStarted = false;
     const loadPending = () => prisma.$transaction(async (tx) => {
@@ -59,7 +56,7 @@ export async function GET(request: NextRequest) {
       `;
       if (agents.length !== 1) return { found: false, messages: [], readableContextIds: new Set<string>() };
       const agent = agents[0];
-      if (unanswered && chatAllEnabled && !await refreshAgentChatHeartbeat(tx, agentId, ctx.user.id)) {
+      if (unanswered && !await refreshAgentChatHeartbeat(tx, agentId, ctx.user.id)) {
         return { found: false, messages: [], readableContextIds: new Set<string>() };
       }
 
@@ -67,7 +64,7 @@ export async function GET(request: NextRequest) {
         where: { agentId: agentId },
         select: { active: true, events: true },
       });
-      if (!unanswered && subscription?.active && (!chatAllEnabled || subscription.events?.includes("chat.message"))) {
+      if (!unanswered && subscription?.active && subscription.events?.includes("chat.message")) {
         return { found: true, messages: [], readableContextIds: new Set<string>() };
       }
 

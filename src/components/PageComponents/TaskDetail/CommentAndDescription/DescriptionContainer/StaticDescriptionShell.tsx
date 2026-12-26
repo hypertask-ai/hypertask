@@ -15,8 +15,6 @@ import { toEditorHtml } from "./staticDescriptionHtml";
 import { sanitizeDescriptionHtml } from "@/utils/helperFunctions/sanitizeHtml";
 import { replaceFigmaEmbedsWithPlaceholders } from "@/lib/figma/figmaCard";
 import { hydrateFigmaCards } from "@/components/RTE/Extensions/FigmaTiptap/figmaCardElement";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_10181_FIGMA_CARDS_OPEN_FLAG } from "@/lib/flags/definitions/htpr-10181-figma-cards-open";
 
 const editorRootClassName = "tiptap ProseMirror";
 const descriptionEditClassName = "description-edit-container";
@@ -37,20 +35,15 @@ export type DescriptionIntentProps = {
 
 export function StaticDescriptionBody({ html, isMbl }: { html: string; isMbl: boolean }) {
   const contentRootRef = useRef<HTMLDivElement>(null);
-  const figmaCardsOpen = useFlag(HTPR_10181_FIGMA_CARDS_OPEN_FLAG);
   const editorHtml = useMemo(() => toEditorHtml(html), [html]);
   const content = sanitizeDescriptionHtml(
-    figmaCardsOpen
-      ? replaceFigmaEmbedsWithPlaceholders(editorHtml, { standaloneLinks: true })
-      : editorHtml,
+    replaceFigmaEmbedsWithPlaceholders(editorHtml, { standaloneLinks: true }),
   );
   useEffect(() => {
     const root = contentRootRef.current;
     if (!root || !content.includes("data-figma-card-url")) return;
-    return figmaCardsOpen
-      ? hydrateFigmaCards(root, { openFileLinks: true })
-      : undefined;
-  }, [content, figmaCardsOpen, isMbl]);
+    return hydrateFigmaCards(root, { openFileLinks: true });
+  }, [content, isMbl]);
   const text = (
     <div className="">
       <div

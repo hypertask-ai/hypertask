@@ -15,7 +15,7 @@ async function send(route, body) {
     "@/lib/mcp/agents/readRoleGuard": { requireAgentWriteRole: async () => null },
     "@/lib/mcp/tasks/resolveTask": { findTaskByIdentifier: record(null), taskIdentifierErrorResponse: () => null },
     "@/lib/agents/chatHeartbeat": { refreshAgentChatHeartbeat: record(new Date(0)) },
-    "@/lib/flags": stubFlags({ "htpr-7742-agent-chat-all": true }),
+    "@/lib/flags": stubFlags({}),
     "@/utils/controllers/projects/getAllIncludes": {},
     "@/utils/controllers/notifications/boardAccess": { notificationBoardAccessWhere: () => ({}) },
   });

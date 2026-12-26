@@ -8,8 +8,8 @@
 - `scoped-agent-skills` With `htpr-7663-scoped-agent-skills` on, a team-bound agent can list board skills on readable boards in its team without a project id. Off, that list is refused.
 - `chat-skill-drafts` AI chat shows a full skill draft and saves it only after you approve that draft in a new message (flag retired; always on).
 - `skill-offers` Retired at OFF. The repeated-instruction Skill suggestion card is gone and chat does not count repeated instructions.
-- `builtin-board-skills` With `htpr-7745-builtin-board-skills` on, `GET /api/ai/skills?projectId=<board>`, `GET /api/mcp/skills`, `hypertask_list_skills` and `/slug` resolution include the five built-in starter skills (inbox triage, board triage, catch me up, decisions, write a ticket) from `src/lib/ai/builtinBoardSkills.ts`; a board skill with the same slug overrides or disables the built-in. Settings renders them as Built-in rows and copies an edit through `src/components/Modals/Settings/SkillLibrary.tsx` (`src/app/api/ai/skills/route.ts`).
-- `skill-runs-in-sidebar` Picking a `/slug` in a ticket comment runs it in the AI chat sidebar with `htpr-7612-comment-slash-sidebar` on (Owner + QA), sending the structured `buildCommentSkillPrompt` prompt (skill, draft, ticket title, number and description). Off keeps the existing comment skill flow.
+- `builtin-board-skills` `GET /api/ai/skills?projectId=<board>`, `GET /api/mcp/skills`, `hypertask_list_skills` and `/slug` resolution include the five built-in starter skills (inbox triage, board triage, catch me up, decisions, write a ticket) from `src/lib/ai/builtinBoardSkills.ts`; a board skill with the same slug overrides or disables the built-in. Settings renders them as Built-in rows and copies an edit through `src/components/Modals/Settings/SkillLibrary.tsx` (`src/app/api/ai/skills/route.ts`).
+- `skill-runs-in-sidebar` Picking a `/slug` in a ticket comment runs it in the AI chat sidebar, sending the structured `buildCommentSkillPrompt` prompt (skill, draft, ticket title, number and description).
 
 ## How to get to it (user POV)
 
@@ -85,7 +85,7 @@ board with the flag on or off.
 
 ### Run a comment skill in the sidebar
 
-This is gated by `htpr-7612-comment-slash-sidebar` (Owner + QA). With it on, on a ticket open the comment box, type `/` and pick a skill: the slash range clears, the draft stays unposted, and the AI chat sidebar opens with the structured `buildCommentSkillPrompt` prompt (skill, draft, ticket title, number and description). The inline writer stays closed. If chat is already sending, the toast says "Could not run the skill. Please try again." Off keeps the existing comment skill flow.
+On a ticket, open the comment box, type `/` and pick a skill: the slash range clears, the draft stays unposted, and the AI chat sidebar opens with the structured `buildCommentSkillPrompt` prompt (skill, draft, ticket title, number and description). The inline writer stays closed. If chat is already sending, the toast says "Could not run the skill. Please try again."
 
 ### Hands-free drive on production
 

@@ -1,6 +1,5 @@
 import { useThemeVisibility } from "@/hooks/useThemeVisibility";
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
-import { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-9686-hide-left-sidebar";
 import { isRailHiddenOnPage, LEFT_SIDEBAR_TOGGLE_EVENT, leftSidebarCommandName } from "@/lib/leftSidebar";
 import {
   ADD_FIELD_COMMAND_PREFIX,
@@ -103,7 +102,6 @@ const Commands = (props: Props) => {
     scope,
     focusProxy,
   } = props;
-  const hideLeftSidebar = useFlag(HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG);
   const triageInboxEnabled = (!isDemo) && !isInteractive;
   const setAiChatPendingPrompt = useSetRecoilState(aiChatPendingPromptAtom);
   let selectedTasksFirst = false;
@@ -196,13 +194,13 @@ const Commands = (props: Props) => {
       selectedTasksFirst, pinCommentActions, pageActions, pagesEnabled: true, standalonePages: true, pathname,
       isMobile, onAgentChat, onCalendar, onMyTasks, showByokApiKeys, hiddenBasetenCommandKey,
       hiddenAlwaysUseCommandKey, hiddenXaiCommandKeys, hiddenGithubCommandKey,
-      autoTaskDescriptionsEnabled: false, isTicketPrefixCommandVisible, hideLeftSidebar,
-      leftSidebarName: hideLeftSidebar && appShellRailOn && !isMobile
+      autoTaskDescriptionsEnabled: false, isTicketPrefixCommandVisible,
+      leftSidebarName: appShellRailOn && !isMobile
         ? leftSidebarCommandName(isRailHiddenOnPage()) : "",
     });
   }, [
     triageInboxEnabled,
-    appShellRailOn, hideLeftSidebar,
+    appShellRailOn,
     selectedTasksFirst,
     boardLayout,
     calendarSettings.showWeekends,
@@ -505,7 +503,7 @@ const Commands = (props: Props) => {
         resetShowCommands();
         return;
       }
-      if (command.key === "toggleLeftSidebar") { resetShowCommands(); if (hideLeftSidebar) window.dispatchEvent(new Event(LEFT_SIDEBAR_TOGGLE_EVENT)); return; }
+      if (command.key === "toggleLeftSidebar") { resetShowCommands(); window.dispatchEvent(new Event(LEFT_SIDEBAR_TOGGLE_EVENT)); return; }
         setTimeout(() => handleAction?.(command.commandMode, command.payload ?? command.name), 1);
     }
 

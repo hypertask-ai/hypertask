@@ -18,9 +18,9 @@ function header({ mobile = false, notifications = 1, status = "Normal" } = {}) {
     },
     "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "Fragment" },
     "lucide-react": { Archive: "Archive", CircleCheck: "CircleCheck", Clock: "Clock" },
-    "next/image": "Image",
     "next/navigation": { useSearchParams: () => new URLSearchParams() },
     "@/components/Common/Tooltip": "Tooltip",
+    "@/components/Common/CommandDoorButton": "CommandDoor",
     "@/lib/contexts/TaskDetail/TaskProvider": {
       useTaskContext: () => ({ currentTask: { status, _count: { notifications } }, setShowRemindMeModal: noop }),
     },
@@ -34,7 +34,6 @@ function header({ mobile = false, notifications = 1, status = "Normal" } = {}) {
     "@/lib/state": { useRecoilState: () => [null, noop] },
     "@/store": { showCommandsAtom: "commands" },
     "@/models/enums": { CommandMode: { Command: "Command" } },
-    "@/hooks/MultiPages/HTC/useDarkMode": () => ({ effectiveTheme: "dark" }),
     "@/hooks/useFlag": { useFlag: () => false },
     "@/hooks/Task Detail/useArchiveAndNavigate": () => ({ markAsDone: noop, navigateToNextTask: noop }),
     "./ShareTaskButton": "Share",
@@ -63,7 +62,7 @@ function icon(nodes, type) {
 }
 
 for (const mobile of [false, true]) {
-  test(`shared 20px header icons preserve the mobile command image (${mobile ? "phone" : "desktop"})`, () => {
+  test(`shared 20px header icons sit beside the command door (${mobile ? "phone" : "desktop"})`, () => {
     const components = header({ mobile });
     const nodes = elements([
       components.ArchiveTaskNotifications({ selected: true, navigateToNextTask: noop }),
@@ -79,11 +78,7 @@ for (const mobile of [false, true]) {
       assert.doesNotMatch(props.className, /\b[hw]-\[/);
     }
     assert.equal(icon(nodes, "Clock").className, "keep-stroke task-option-icon text-[#696b6e] hover:text-[#95999e]");
-    const image = icon(nodes, "Image");
-    assert.equal(image.width, mobile ? 18 : 20);
-    assert.equal(image.height, mobile ? 14 : 20);
-    if (mobile) assert.equal(image.className, undefined);
-    else assert.equal(image.className, "h-5 w-5 object-contain");
+    assert.equal(icon(nodes, "CommandDoor").variant, "bar");
   });
 
   test(`the desktop header wires all four controls`, () => {
@@ -92,9 +87,7 @@ for (const mobile of [false, true]) {
     assert.equal(icon(nodes, "Archive").size, 20);
     assert.equal(icon(nodes, "CircleCheck").size, 20);
     assert.equal(icon(nodes, "Clock").size, 20);
-    assert.equal(icon(nodes, "Image").width, 20);
-    assert.equal(icon(nodes, "Image").height, 20);
-    assert.equal(icon(nodes, "Image").className, "h-5 w-5 object-contain");
+    assert.equal(icon(nodes, "CommandDoor").ariaLabel, "Task commands");
     assert.equal(nodes.filter((node) => node.type === "Share").length, 1);
   });
 
@@ -103,20 +96,19 @@ for (const mobile of [false, true]) {
     const nodes = elements(TaskOptions());
     assert.equal(icon(nodes, "CircleCheck").size, 20);
     assert.equal(nodes.filter((node) => node.type === "Share").length, 1);
-    assert.deepEqual(nodes.filter((node) => ["Archive", "Clock", "Image"].includes(node.type)), []);
+    assert.deepEqual(nodes.filter((node) => ["Archive", "Clock", "CommandDoor"].includes(node.type)), []);
   });
 }
 
 for (const mobile of [false, true]) {
-  test(`non-header reminder and kanban command icons keep their original sizes (${mobile ? "phone" : "desktop"})`, () => {
+  test(`non-header reminder keeps its size and kanban cards use the item command door (${mobile ? "phone" : "desktop"})`, () => {
     const { RemindMeTaskDetail, HTCButton } = header({ mobile });
     const reminder = icon(elements(RemindMeTaskDetail({ navigateToNextTask: noop, children: "Snooze" })), "Clock");
     assert.equal(reminder.size, 18);
     assert.equal(reminder.className, "h-[18px] w-[18px] task-option-icon text-[#696b6e] hover:text-[#95999e]");
-    const command = icon(elements(HTCButton({ isKanban: true })), "Image");
-    assert.equal(command.width, mobile ? 18 : 16);
-    assert.equal(command.height, mobile ? 14 : 16);
-    assert.equal(command.className, undefined);
+    const command = icon(elements(HTCButton({ isKanban: true })), "CommandDoor");
+    assert.equal(command.variant, "item");
+    assert.equal(command.ariaLabel, "Card commands");
   });
 }
 

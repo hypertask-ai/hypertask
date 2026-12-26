@@ -8,7 +8,6 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
-const FLAG = "htpr-9005-lightning-door";
 const commandMode = new Proxy({}, { get: (_target, name) => (typeof name === "string" ? name : undefined) });
 const { getTaskCommands } = loadModule("src/components/Modals/commands/HTC/taskCommands.ts", {
   "@/models/enums": { CommandMode: commandMode }, "@/models/model": {}, "./HTCTypes": {},
@@ -32,28 +31,18 @@ const rightClickFiles = [
   "src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/CommentsContainer.tsx",
 ];
 
-test("HTPR-9011 reuses the shared lightning door flag without adding a second flag", () => {
-  assert.equal(fs.existsSync(path.join(root, "src/lib/flags/definitions/htpr-9011-lightning-rows.ts")), false);
-  for (const file of [...doorFiles, ...rightClickFiles]) {
-    const source = read(file);
-    assert.match(source, /useFlag\(HTPR_9005_LIGHTNING_DOOR_FLAG\)/, `${file} reads the shared flag`);
-    assert.match(source, /lightningDoorEnabled\s*\?/, `${file} branches on the flag`);
-  }
-});
-
-test("every listed row renders the shared 16/24 lightning door behind the flag", () => {
+test("every listed row renders the shared 16/24 lightning door", () => {
   for (const file of doorFiles) {
     const source = read(file);
     assert.match(source, /<RowCommandDoor/, `${file} renders RowCommandDoor`);
-    assert.match(source, /lightningDoorEnabled\s*\?\s*\(/, `${file} renders the door only when the flag is on`);
     assert.match(source, /<RowCommandDoor[\s\S]{0,220}onClick=/, `${file} wires the door click`);
   }
 });
 
-test("board cards, task rows and comments open Ctrl+K on right-click only when the flag is on", () => {
+test("board cards, task rows and comments open Ctrl+K on right-click", () => {
   for (const file of rightClickFiles) {
     const source = read(file);
-    assert.match(source, /onContextMenu=\{lightningDoorEnabled \?/, `${file} gates right-click on the flag`);
+    assert.match(source, /onContextMenu=\{/, `${file} handles right-click`);
     assert.match(source, /preventDefault\(\)/, `${file} prevents the browser menu`);
   }
   const swipe = read("src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/SwipeableCommentRow.tsx");
@@ -153,5 +142,4 @@ test("feature map documents the new rows and right-click menu", () => {
   ]) {
     assert.match(map, new RegExp(file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
-  assert.equal(FLAG, "htpr-9005-lightning-door");
 });

@@ -8,7 +8,6 @@ import {
   sidebarChatProjectId,
 } from "@/lib/agents/chatAccess";
 import { listAgentChatActivity } from "@/lib/agents/agentChatActivity";
-import { isFeatureEnabled } from "@/lib/flags";
 import {
   chatTicketProposalSelect,
   serializeChatTicketProposal,
@@ -19,7 +18,6 @@ import {
 } from "@/lib/agentRuns/model";
 import { readAgentChatTurn } from "@/lib/agentRuns/service";
 import { agentChatDeliveryMode } from "@/lib/agents/chatAvailability";
-import { HTPR_7742_AGENT_CHAT_ALL_FLAG } from "@/lib/flags/definitions/htpr-7742-agent-chat-all";
 
 export const runtime = "nodejs";
 
@@ -116,9 +114,6 @@ export async function GET(
         select: { active: true, events: true },
       }),
     );
-    const agentChatAllFlagPromise = startQuery(
-      isFeatureEnabled(HTPR_7742_AGENT_CHAT_ALL_FLAG, userId),
-    );
     await readAgentChatTurn(
       { userId, agentId: null, displayName: "Hypertask user", source: "browser" },
       session.id,
@@ -179,7 +174,7 @@ export async function GET(
     const deliveryMode = agentChatDeliveryMode({
       heartbeatAt: session.agent?.heartbeatAt ?? null,
       subscription,
-    }, new Date(), await agentChatAllFlagPromise);
+    });
 
     return NextResponse.json({
       success: true,

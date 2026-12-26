@@ -3,7 +3,6 @@ import { z } from "zod";
 import { assertProjectAccess } from "@/app/api/ai/_lib/customInstructions";
 import prisma from "@/lib/prisma";
 import {
-  builtInBoardSkillsEnabled,
   visibleBuiltInBoardSkills,
 } from "@/lib/ai/builtinBoardSkills";
 import { HTPR_7663_SCOPED_AGENT_SKILLS_FLAG, isFeatureEnabled } from "@/lib/flags";
@@ -51,10 +50,7 @@ export function createListSkillsTool(context: ToolContext) {
         });
         const visible = [
           ...skills,
-          ...visibleBuiltInBoardSkills(
-            skills.map((skill) => skill.slug),
-            await builtInBoardSkillsEnabled(user.id)
-          ),
+          ...visibleBuiltInBoardSkills(skills.map((skill) => skill.slug)),
         ];
         return sanitizeForJson({
           success: true,

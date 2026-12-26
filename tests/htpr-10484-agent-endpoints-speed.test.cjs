@@ -196,8 +196,7 @@ function loadPendingRoute() {
       validateMcpRouteAuth: async () => ({ agentId: "agent-1", user: { id: 6 }, teamScope: null }),
     },
     "@/lib/prisma": { default: prisma },
-    "@/lib/flags": stubFlags({ "htpr-7742-agent-chat-all": false }),
-    "@/lib/flags/definitions/htpr-7742-agent-chat-all": { HTPR_7742_AGENT_CHAT_ALL_FLAG: "htpr-7742-agent-chat-all" },
+    "@/lib/flags": stubFlags({}),
     "@/lib/agents/chatContext": {
       agentChatContextPayload: (text) => ({ text }),
       readableAgentChatContextIds: async () => {

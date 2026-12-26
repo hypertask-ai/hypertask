@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadModule } from "./helpers/loadModule.cjs";
-const { stubFlags } = require("./helpers/flags.cjs");
 
 import {
   dayLabel,
@@ -73,10 +72,9 @@ function panelClient() {
   };
 }
 
-function loadPanel(client: any, weekOfUpdates: boolean) {
+function loadPanel(client: any) {
   return loadModule("src/utils/controllers/users/getAnnouncements.ts", {
     "@/lib/prisma": { default: client },
-    "@/lib/flags": stubFlags({ "htpr-9064-latest-updates-week": weekOfUpdates }),
   }) as {
     getUserAnnouncements: (
       userId: number,
@@ -84,20 +82,6 @@ function loadPanel(client: any, weekOfUpdates: boolean) {
     ) => Promise<Array<{ announcement: FakeAnnouncement }> | null>;
   };
 }
-
-test("the flag ships a week of updates to the owner and QA", async () => {
-  const { default: definition, HTPR_9064_LATEST_UPDATES_WEEK_FLAG } = await import(
-    "../src/lib/flags/definitions/htpr-9064-latest-updates-week"
-  );
-  assert.equal(HTPR_9064_LATEST_UPDATES_WEEK_FLAG, "htpr-9064-latest-updates-week");
-  assert.equal(definition.key, "htpr-9064-latest-updates-week");
-  assert.equal(definition.kind, "improvement");
-  assert.equal(definition.defaultMode, "OWNER_AND_QA");
-  assert.equal(definition.shippedOn, "2026-12-16");
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.match(definition.description, /reaches back a week/);
-  assert.match(definition.releaseRisk.reason, /newest 15 notes/);
-});
 
 test("day groups keep the sidebar readable and in order", () => {
   const posts = [
@@ -129,23 +113,11 @@ test("a 23-hour day still labels the previous day as yesterday", () => {
   assert.equal(group.key, "2026-3-29");
 });
 
-test("the flag off keeps the newest fifteen notes", async () => {
-  const client = panelClient();
-  const userId = 4242;
-  const rows = installFakeAnnouncements(client, userId, [...recentNotes(), ...oldNotes()]);
-  const { getUserAnnouncements } = loadPanel(client, false);
-  const result = await getUserAnnouncements(userId, { now });
-  assert.equal(result?.length, 15);
-  assert.equal(result?.[0].announcement.id, 900);
-  assert.equal(result?.[14].announcement.id, 914);
-  assert.equal(rows.length, 15);
-});
-
-test("the flag on reaches a full week of notes", async () => {
+test("the panel reaches a full week of notes", async () => {
   const client = panelClient();
   const userId = 985;
   const rows = installFakeAnnouncements(client, userId, [...recentNotes(), ...oldNotes()]);
-  const { getUserAnnouncements } = loadPanel(client, true);
+  const { getUserAnnouncements } = loadPanel(client);
   const result = await getUserAnnouncements(userId, { now });
   assert.equal(result?.length, 40);
   assert.equal(result?.[0].announcement.id, 900);
@@ -154,11 +126,11 @@ test("the flag on reaches a full week of notes", async () => {
   assert.equal(rows.length, 40);
 });
 
-test("the flag on backfills notes older than the fifteen newest", async () => {
+test("the panel backfills notes older than the fifteen newest", async () => {
   const client = panelClient();
   const userId = 985;
   const rows = installFakeAnnouncements(client, userId, [...recentNotes(), ...oldNotes()]);
-  const { getUserAnnouncements } = loadPanel(client, true);
+  const { getUserAnnouncements } = loadPanel(client);
   await getUserAnnouncements(userId, { now });
   const stored = rows.map((row) => row.announcementId).sort((left, right) => left - right);
   assert.equal(stored.length, 40);
@@ -168,7 +140,7 @@ test("the flag on backfills notes older than the fifteen newest", async () => {
 
 test("an unknown user gets no panel data", async () => {
   const client = panelClient();
-  const { getUserAnnouncements } = loadPanel(client, true);
+  const { getUserAnnouncements } = loadPanel(client);
   const result = await getUserAnnouncements(4242, { now });
   assert.equal(result, null);
 });

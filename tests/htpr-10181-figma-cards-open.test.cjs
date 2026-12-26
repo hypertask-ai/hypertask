@@ -1,6 +1,6 @@
 const test = require("node:test"), assert = require("node:assert/strict"), React = require("react"), { JSDOM } = require("jsdom"), { createRoot } = require("react-dom/client");
-const { loadModule } = require("./helpers/loadModule.cjs"), { stubFlags } = require("./helpers/flags.cjs");
-const FLAG = "htpr-10181-figma-cards-open", KEY = "abcdefghijklmnopqrstuv", FIGMA = `https://www.figma.com/design/${KEY}/Checkout-flow?node-id=12-34&t=abc`, FRAMES = [{ name: "Frame 1", url: "https://s3-alpha.figma.com/frame-1.jpg" }];
+const { loadModule } = require("./helpers/loadModule.cjs");
+const KEY = "abcdefghijklmnopqrstuv", FIGMA = `https://www.figma.com/design/${KEY}/Checkout-flow?node-id=12-34&t=abc`, FRAMES = [{ name: "Frame 1", url: "https://s3-alpha.figma.com/frame-1.jpg" }];
 const stubs = () => ({ "@/lib/auth/accounts": { getActiveAccountId: () => 6 } });
 const loadFigma = () => loadModule("src/components/RTE/Extensions/FigmaTiptap/figmaCardElement.ts", stubs()), loadFigmaCardLib = () => loadModule("src/lib/figma/figmaCard.ts", stubs()), flush = () => new Promise((resolve) => setImmediate(resolve));
 class FakeObserver {
@@ -10,10 +10,7 @@ class FakeObserver {
 const withGlobals = async (values, run) => { const previous = Object.fromEntries(Object.keys(values).map((key) => [key, global[key]])); Object.assign(global, values); try { return await run(); } finally { for (const key of Object.keys(previous)) previous[key] === undefined ? delete global[key] : (global[key] = previous[key]); } };
 const withDom = async (extra, run) => { const dom = new JSDOM("<!doctype html><body></body>", { url: "https://app.hypertask.ai/detail/project-15/10181" }); try { return await withGlobals({ window: dom.window, document: dom.window.document, ...extra }, () => run(dom)); } finally { dom.window.close(); } };
 const assertSafeLink = (link, href = FIGMA) => { assert.ok(link, "link exists"); assert.deepEqual([link.tagName, link.getAttribute("href"), link.getAttribute("target"), link.getAttribute("rel")], ["A", href, "_blank", "noopener noreferrer"]); };
-test("the figma cards open flag is a registered OWNER_AND_QA feature", async () => {
-  const d = loadModule("src/lib/flags/definitions/htpr-10181-figma-cards-open.ts", stubs()).default; assert.deepEqual([d.key, d.kind, d.defaultMode, d.shippedOn], [FLAG, "feature", "OWNER_AND_QA", "2026-12-15"]);
-  for (const value of [true, false]) assert.equal(await stubFlags({ [FLAG]: value }).isFeatureEnabled(FLAG, 985), value); });
-test("flag on links card header, title, preview image and Open in Figma; flag off keeps controls", async () => {
+test("openFileLinks links card header, title, preview image and Open in Figma; without it the card keeps controls", async () => {
   FakeObserver.instances = []; const fetch = async () => Response.json({ title: "Checkout flow", previewImages: FRAMES });
   await withDom({ IntersectionObserver: FakeObserver, fetch }, async () => {
     const { createFigmaCardElement } = loadFigma(), linked = createFigmaCardElement({ figmaUrl: FIGMA, openFileLinks: true }), plain = createFigmaCardElement({ figmaUrl: FIGMA });
@@ -54,7 +51,7 @@ test("standalone Figma links replace only safe single-anchor blocks", () => {
 });
 test("standalone Figma links in list items keep the li wrapper", () => { const url = `https://www.figma.com/design/${KEY}/Design`, out = loadFigmaCardLib().replaceStandaloneFigmaFileLinksWithPlaceholders(`<li><a href="${url}">Design</a></li><li>Implementation</li>`);
   assert.equal(out, `<li><div data-figma-card-url="${url}"></div></li><li>Implementation</li>`); });
-test("hydrating cards restores placeholders on cleanup and re-hydrates with the new flag", async () => {
+test("hydrating cards restores placeholders on cleanup and re-hydrates with file links", async () => {
   await withDom({ IntersectionObserver: undefined, fetch: async () => Response.json({}) }, async () => {
     const { hydrateFigmaCards } = loadFigma(), host = document.createElement("div");
     host.innerHTML = `<div data-figma-card-url="${FIGMA}"></div>`; document.body.append(host);
@@ -63,15 +60,11 @@ test("hydrating cards restores placeholders on cleanup and re-hydrates with the 
     const again = hydrateFigmaCards(host, { openFileLinks: true }); assertSafeLink(host.querySelector("[data-figma-card-header-link]")); again();
   });
 });
-test("mounted figma node views rebuild when the flag changes and unsubscribe on destroy", async () => {
+test("mounted figma node views link the card to its file", async () => {
   await withDom({ IntersectionObserver: undefined, fetch: async () => Response.json({}) }, async () => {
-    const { Figma } = loadModule("src/components/RTE/Extensions/FigmaTiptap/index.ts", stubs()), storage = { listeners: new Set() };
-    let open = false; const context = { options: { openFileLinks: () => open, HTMLAttributes: {} }, storage };
+    const { Figma } = loadModule("src/components/RTE/Extensions/FigmaTiptap/index.ts", stubs()), context = { options: { openFileLinks: true, HTMLAttributes: {} } };
     const view = Figma.config.addNodeView.call(context)({ node: { type: Figma, attrs: { src: `https://www.figma.com/embed?url=${encodeURIComponent(FIGMA)}` } }, HTMLAttributes: {} });
-    assert.equal(view.dom.querySelector("[data-figma-card-header-link]"), null); assert.equal(storage.listeners.size, 1);
-    open = true; storage.listeners.forEach((listener) => listener()); assertSafeLink(view.dom.querySelector("[data-figma-card-header-link]"));
-    open = false; storage.listeners.forEach((listener) => listener()); assert.equal(view.dom.querySelector("[data-figma-card-header-link]"), null);
-    view.destroy(); assert.equal(storage.listeners.size, 0);
+    assertSafeLink(view.dom.querySelector("[data-figma-card-header-link]")); view.destroy();
   });
 });
 const componentStubs = () => ({ ...stubs(), "next/dynamic": { __esModule: true, default: () => () => null }, "next/navigation": { useRouter: () => ({ push: () => {} }), useSearchParams: () => new URLSearchParams() },
@@ -79,40 +72,21 @@ const componentStubs = () => ({ ...stubs(), "next/dynamic": { __esModule: true, 
   "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) }, "@/utils/undoActions/helperFuncs": { cn: (...values) => values.filter(Boolean).join(" ") }, "@/hooks/General/useGifPlayback": { useGifPlayback: () => ({ control: null }) },
   "@/lib/configs/taskDetail.config": { taskDetailSpacing: { mobile: { descriptionContainer: "" } } }, "@/lib/taskDetailInboxFlow": { isInternalTaskDetailHref: () => false, preserveInboxFlowOnTaskHref: (href) => href, shouldFollowLinkNatively: () => false },
   "../ContextMenu": { HighlightMenu: () => null }, "../ContextMenu/QuoteButton": { __esModule: true, default: () => null }, "./CommentTldr": { __esModule: true, default: () => null }, "../CommentContainer/InnerHTMLComment": { generateAttachmentFromImgEl: () => ({}) } });
-const mountWithFlag = async (enabled, loadPath, element, inspect) => {
+const mountComponent = async (loadPath, element, inspect) => {
   const dom = new JSDOM('<!doctype html><body><div id="root"></div></body>', { url: "https://app.hypertask.ai/detail/project-15/10181" }), root = createRoot(dom.window.document.getElementById("root"));
-  let value = enabled; const listeners = new Set(), setFlag = (next) => { value = next; listeners.forEach((listener) => listener()); };
-  const useFlag = { useFlag: (key) => key === FLAG && React.useSyncExternalStore((listener) => (listeners.add(listener), () => listeners.delete(listener)), () => value) };
   const globals = { window: dom.window, document: dom.window.document, IntersectionObserver: undefined, IS_REACT_ACT_ENVIRONMENT: true, fetch: async () => Response.json({ title: "Checkout flow", previewImages: FRAMES }) };
-  try { return await withGlobals(globals, async () => { try { await React.act(async () => root.render(element(loadModule(loadPath, { ...componentStubs(), "@/hooks/useFlag": useFlag })))); await React.act(async () => { await flush(); }); return await inspect(document.getElementById("root"), setFlag); } finally { await React.act(async () => root.unmount()); } }); } finally { dom.window.close(); }
+  try { return await withGlobals(globals, async () => { try { await React.act(async () => root.render(element(loadModule(loadPath, componentStubs())))); await React.act(async () => { await flush(); }); return await inspect(document.getElementById("root")); } finally { await React.act(async () => root.unmount()); } }); } finally { dom.window.close(); }
 };
 const standalone = `<p><a href="${FIGMA}" target="_blank" rel="noopener noreferrer">Design</a></p>`, embed = `<p>Design</p><iframe src="https://www.figma.com/embed?url=${encodeURIComponent(FIGMA)}"></iframe>`, content = `${standalone}${embed}`, base = "src/components/PageComponents/TaskDetail/CommentAndDescription/";
 const commentPath = `${base}CommentContainer/InnerHTMLComment.tsx`, descriptionPath = `${base}DescriptionContainer/InnerHtmlDescription.tsx`, shellPath = `${base}DescriptionContainer/StaticDescriptionShell.tsx`;
 const comment = (text) => (m) => React.createElement(m.default, { commentText: text, id: "comment-test", allowQuote: false }), description = (text) => (m) => React.createElement(m.default, { descriptionText: text, id: "description-test", attachmentsFromProps: [] });
-test("mounted comments and descriptions link Figma cards when flag is on", async () => {
-  await mountWithFlag(true, commentPath, comment(content), (container) => {
+test("mounted comments and descriptions link Figma cards", async () => {
+  await mountComponent(commentPath, comment(content), (container) => {
     const cards = container.querySelectorAll("[data-figma-embed-card]"); assert.equal(cards.length, 2);
     for (const card of cards) { assertSafeLink(card.querySelector("[data-figma-card-header-link]")); assertSafeLink(card.querySelector("[data-figma-card-frame]")); }
   });
-  for (const path of [descriptionPath, shellPath]) await mountWithFlag(true, path, path === descriptionPath ? description(content) : (m) => React.createElement(m.StaticDescriptionBody, { html: content, isMbl: false }), (container) => {
+  for (const path of [descriptionPath, shellPath]) await mountComponent(path, path === descriptionPath ? description(content) : (m) => React.createElement(m.StaticDescriptionBody, { html: content, isMbl: false }), (container) => {
     const cards = container.querySelectorAll("[data-figma-embed-card]"); assert.equal(cards.length, 2, path);
     for (const card of cards) assertSafeLink(card.querySelector("[data-figma-card-header-link]"));
   });
-});
-test("mounted comments and descriptions keep raw cards and plain links when flag is off", async () => {
-  await mountWithFlag(false, commentPath, comment(content), (container) => {
-    const cards = container.querySelectorAll("[data-figma-embed-card]"); assert.equal(cards.length, 1);
-    assert.equal(cards[0].querySelector("[data-figma-card-header-link]"), null); assert.equal(cards[0].querySelector("[data-figma-card-frame]").tagName, "BUTTON");
-    assert.equal(container.querySelector(`p a[href="${FIGMA}"]`)?.textContent, "Design");
-  });
-  await mountWithFlag(false, descriptionPath, description(content), (container) => {
-    assert.equal(container.querySelectorAll("[data-figma-embed-card]").length, 0); assert.ok(container.querySelector("iframe[src*='figma.com']"));
-    assert.equal(container.querySelector(`a[href="${FIGMA}"]`)?.textContent, "Design");
-  });
-});
-test("mounted comment cards refresh when the flag arrives", async () => {
-  await mountWithFlag(false, commentPath, comment(embed), async (container, setFlag) => {
-    assert.equal(container.querySelector("[data-figma-embed-card]").querySelector("[data-figma-card-header-link]"), null);
-    await React.act(async () => setFlag(true)); await React.act(async () => { await flush(); });
-    assert.equal(container.querySelectorAll("[data-figma-embed-card]").length, 1); assertSafeLink(container.querySelector("[data-figma-card-header-link]")); });
 });

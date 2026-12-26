@@ -60,6 +60,7 @@ function renderQuickTips() {
     },
     "lucide-react": {
       Settings: () => null,
+      Zap: () => null,
       X: (props) => React.createElement("button", { ...props, "aria-label": "Dismiss tips" }),
     },
     "../Common/Tooltip": { default: () => null },
@@ -96,10 +97,10 @@ function renderQuickTips() {
 test("CircularActionButton buttons without text carry aria-label from tooltipText", () => {
   const view = renderQuickTips();
   try {
-    const labeled = [...view.container.querySelectorAll("button.floating-action-button")]
+    const labeled = [...view.container.querySelectorAll("button")]
       .map((button) => button.getAttribute("aria-label"))
       .filter(Boolean);
-    assert.ok(labeled.includes("Hypertask Command"), "command button has an accessible name");
+    assert.ok(labeled.includes("Quick commands"), "command button has an accessible name");
     assert.ok(labeled.includes("Settings"), "settings button has an accessible name");
   } finally {
     view.close();

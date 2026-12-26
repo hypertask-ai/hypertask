@@ -20,12 +20,11 @@ export function hasFreshAgentChatHeartbeat(
 export function agentChatDeliveryMode(
   availability: ChatAvailability,
   now = new Date(),
-  pollingFallbackEnabled = false,
 ): AgentChatDeliveryMode {
-  if (availability.subscription?.active) {
-    if (availability.subscription.events?.includes("chat.message")) return "webhook";
-    if (!pollingFallbackEnabled) return null;
-  }
+  if (
+    availability.subscription?.active &&
+    availability.subscription.events?.includes("chat.message")
+  ) return "webhook";
   return hasFreshAgentChatHeartbeat(availability.heartbeatAt, now)
     ? "polling"
     : null;
@@ -34,11 +33,10 @@ export function agentChatDeliveryMode(
 export function retainUndeliveredAgentChat(input: {
   webhookDeliveryCount: number;
   mode: AgentChatDeliveryMode;
-  pollingFallbackEnabled: boolean;
   subscriptionActive: boolean;
   subscriptionHasChat: boolean;
 }): boolean {
   if (input.webhookDeliveryCount > 0) return false;
   if (input.mode === "polling") return true;
-  return input.pollingFallbackEnabled && (!input.subscriptionActive || !input.subscriptionHasChat);
+  return !input.subscriptionActive || !input.subscriptionHasChat;
 }

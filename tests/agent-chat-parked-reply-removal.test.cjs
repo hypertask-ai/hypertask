@@ -61,7 +61,7 @@ function loadMessageRoute({
       operation({
         $queryRaw: async () => [{ heartbeatAt }],
         agentWebhookSubscription: {
-          findUnique: async () => (activeWebhook ? { active: true } : null),
+          findUnique: async () => (activeWebhook ? { active: true, events: ["chat.message"] } : null),
         },
         chatMessage: {
           create: (args) => create("chatMessage", args),

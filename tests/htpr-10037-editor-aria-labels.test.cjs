@@ -22,7 +22,6 @@ function editorOptionsFor(props) {
       useContext: () => false,
     },
     "@/lib/flags/definitions/htpr-5908-retype-lowercase": { HTPR_5908_RETYPE_LOWERCASE_FLAG: "htpr-5908-retype-lowercase" },
-    "@/lib/flags/definitions/htpr-10181-figma-cards-open": { HTPR_10181_FIGMA_CARDS_OPEN_FLAG: "htpr-10181-figma-cards-open" },
     "@tiptap/extension-highlight": { __esModule: true, default: chain() },
     "@tiptap/extension-ordered-list": { __esModule: true, default: chain() },
     "@tiptap/extension-task-item": { __esModule: true, default: chain() },

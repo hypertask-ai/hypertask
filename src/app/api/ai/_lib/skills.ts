@@ -1,7 +1,6 @@
 import { AccountSkillAccessError } from "./skillAccess";
 import type { AI_Skill } from "@prisma/client";
 import {
-  builtInBoardSkillsEnabled,
   isBuiltInBoardSkill,
   isBuiltInBoardSlug,
   visibleBuiltInBoardSkills,
@@ -73,11 +72,10 @@ export async function resolveSkills(
   const active = new Map(Array.from(bySlug).filter(([, skill]) => skill.enabled !== false));
   const builtInSlugs = slugs.filter(isBuiltInBoardSlug);
   if (builtInSlugs.length) {
-    const enabled = await builtInBoardSkillsEnabled(context.userId);
-    const unresolved = enabled ? builtInSlugs.filter((slug) => !ownedSlugs.has(slug)) : [];
+    const unresolved = builtInSlugs.filter((slug) => !ownedSlugs.has(slug));
     const disabledSlugs = unresolved.length ? await lookupSkills(unresolved, context, false) : [];
     const unavailable = new Set([...ownedSlugs, ...disabledSlugs.map((skill) => skill.slug)]);
-    for (const builtIn of visibleBuiltInBoardSkills(unavailable, enabled)) {
+    for (const builtIn of visibleBuiltInBoardSkills(unavailable)) {
       if (slugs.includes(builtIn.slug)) active.set(builtIn.slug, builtIn);
     }
   }
