@@ -1,8 +1,13 @@
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
+import type { ProjectId, SectionId } from "@/lib/ids";
 import type { IApiClient } from '../../types/index';
 import { getConfig } from '../../config/index';
 import { logger } from '../../utils/logger';
 import { generateCorrelationId } from '../../utils/correlation';
+import {
+  idempotencyKeyForInvocation,
+  type McpInvocationIdentity,
+} from '../../utils/invocation-idempotency';
 import { CreateBoardInputSchema, RenameBoardInputSchema, type CreateBoardInput } from '../../validations/project.validation';
 import { buildTaskLink, getTaskLinkInfo } from '../../utils/task-link';
 
@@ -23,9 +28,9 @@ export interface CreateBoardTaskResult {
   id: number;
   ticketNumber?: string;
   uniqueIndex?: number;
-  projectId: number;
+  projectId: ProjectId | number;
   title: string;
-  sectionId: number;
+  sectionId: SectionId | number;
   link?: { url: string; format: string; example: string };
 }
 
@@ -60,7 +65,10 @@ export class BoardService {
     });
   }
 
-  async createBoard(params: unknown): Promise<CreateBoardResponse | (ReturnType<typeof planLimitResponse>["body"] & { status: 402 })> {
+  async createBoard(
+    params: unknown,
+    invocation?: McpInvocationIdentity
+  ): Promise<CreateBoardResponse | (ReturnType<typeof planLimitResponse>["body"] & { status: 402 })> {
     const correlationId = generateCorrelationId();
     const validatedInput = CreateBoardInputSchema.parse(params) as CreateBoardInput;
     const teamSegment = encodeURIComponent(String(validatedInput.team_id));
@@ -82,11 +90,19 @@ export class BoardService {
       taskCount: validatedInput.tasks?.length ?? 0,
     });
 
+    const idempotencyKey = idempotencyKeyForInvocation(
+      'create_board',
+      invocation,
+      validatedInput
+    );
     const response = await this.apiClient.makeRequest<CreateBoardResponse>(
       `/mcp/teams/${teamSegment}/boards`,
       {
         method: 'POST',
         body: JSON.stringify(body),
+        ...(idempotencyKey
+          ? { headers: { 'Idempotency-Key': idempotencyKey } }
+          : {}),
       },
       correlationId,
       { timeoutMs: getConfig().createBoardRequestTimeoutMs }

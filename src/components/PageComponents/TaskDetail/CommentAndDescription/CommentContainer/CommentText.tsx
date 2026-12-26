@@ -6,7 +6,7 @@ import { useRecoilState } from "@/lib/state";
 import { currentUserAtom } from "@/store";
 import styles from "@/styles/tiptap.module.scss";
 import dynamic from "next/dynamic";
-import { useContext } from "react";
+import { Suspense, useContext } from "react";
 import CollapsedCommentPreview from "./CollapsedCommentPreview";
 import InnerHTMLComment from "./InnerHTMLComment";
 
@@ -44,29 +44,7 @@ const CommentText = () => {
     );
   }
 
-  if (isEditing) {
-    return (
-      <Tiptap
-        allowPerks={allowPerks}
-        carouselAttachments={comment.attachments}
-        attachments={isMobile && isEditing ? comment.attachments : undefined}
-        handleSave={redirectAPI}
-        mode="read-edit-comments"
-        allowEdit
-        shouldTriggerAiTaskWriter={editMode === "edit-comment-ai"}
-        isMbl={isMobile}
-        commentId={comment.id}
-        creatorname={currentUser?.displayName}
-        isSelected={currentId === `comment-${i}-input`}
-        id={`comment-${i}`}
-        customPlaceholder="Comment"
-        defaultContent={comment.text}
-        className1="mobile_comment_editor"
-      />
-    );
-  }
-
-  return (
+  const writtenText = (
     <InnerHTMLComment
       commentCreator={comment.creator}
       stackedStyle={styles.unstacked_grid_row2}
@@ -77,6 +55,32 @@ const CommentText = () => {
       setCarousalItems={setCarousalItems}
     />
   );
+
+  if (isEditing) {
+    return (
+      <Suspense fallback={writtenText}>
+        <Tiptap
+          allowPerks={allowPerks}
+          carouselAttachments={comment.attachments}
+          attachments={isMobile && isEditing ? comment.attachments : undefined}
+          handleSave={redirectAPI}
+          mode="read-edit-comments"
+          allowEdit
+          shouldTriggerAiTaskWriter={editMode === "edit-comment-ai"}
+          isMbl={isMobile}
+          commentId={comment.id}
+          creatorname={currentUser?.displayName}
+          isSelected={currentId === `comment-${i}-input`}
+          id={`comment-${i}`}
+          customPlaceholder="Comment"
+          defaultContent={comment.text}
+          className1="mobile_comment_editor"
+        />
+      </Suspense>
+    );
+  }
+
+  return writtenText;
 };
 
 export default CommentText;
