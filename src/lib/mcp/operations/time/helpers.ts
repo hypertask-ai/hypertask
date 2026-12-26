@@ -1,4 +1,5 @@
 import { validateMcpAuth, checkMcpRateLimit } from "@/lib/mcp/auth";
+import { timeTaskRestRequestSchema } from "@/lib/mcp/registry/time";
 import { findTaskByStringIdentifier, taskIdentifierErrorResponse } from "@/lib/mcp/tasks/resolveTask";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -49,7 +50,8 @@ export async function resolveMcpTimeTask(
     return { ctx, task: null, body, response };
   }
 
-  if (!body || typeof body.task !== "string" || !body.task.trim()) {
+  const parsed = timeTaskRestRequestSchema.safeParse(body);
+  if (!parsed.success) {
     return {
       ctx,
       task: null,
@@ -63,7 +65,7 @@ export async function resolveMcpTimeTask(
 
   let task;
   try {
-    task = await findTaskByStringIdentifier(ctx.user, body.task, ctx.agentId, ctx.teamScope);
+    task = await findTaskByStringIdentifier(ctx.user, parsed.data.task, ctx.agentId, ctx.teamScope);
   } catch (error) {
     const response = taskIdentifierErrorResponse(error);
     if (response) return { ctx, task: null, body, response };

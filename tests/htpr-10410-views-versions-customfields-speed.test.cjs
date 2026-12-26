@@ -109,7 +109,8 @@ test("description versions read returns 404 without leaking versions when the ta
   gates.task.resolve(null);
   const response = await pending;
   assert.equal(response.status, 404);
-  assert.deepEqual(response.body, { success: false, error: "Task not found", code: "not_found", field: "task_id" });
+  const { type, title, status, detail, ...legacy } = response.body;
+  assert.deepEqual(legacy, { success: false, error: "Task not found", code: "not_found", field: "task_id" });
   assert.equal(response.body.versions, undefined);
 });
 

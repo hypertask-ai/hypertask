@@ -867,6 +867,21 @@ task_writer_quality_eval:
   artifacts: [scores, pending_fixture_ids]
   excluded_artifacts: [cookies, authentication_traffic, raw_drafts]
 
+mcp_api_live_verify:
+  ticket: https://app.hypertask.ai/detail/project-15/10853
+  workflow: .github/workflows/mcp-api-live-verify.yml
+  job: drive
+  required: false
+  triggers: [schedule, workflow_dispatch]
+  trusted_ref: production
+  cron_utc: "41 4 * * *"
+  credentials: [HYPERTASK_MCP_TOKEN]
+  new_provider_keys: false
+  script: .claude/skills/verify-mcp-api/bin/ht-verify-api
+  areas: [rest-tasks-boards, mcp-tools, auth-oauth, code-mode, rate-limit-headers]
+  mutates_production: false
+  timeout_minutes: 10
+
 task_writer_pinned_eval:
   ticket: https://app.hypertask.ai/detail/project-15/9010
   workflow: .github/workflows/task-writer-eval.yml

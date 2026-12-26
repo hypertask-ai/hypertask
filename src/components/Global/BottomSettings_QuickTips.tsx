@@ -10,7 +10,6 @@ import {
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Settings, X } from "lucide-react";
 import { useRecoilState, useRecoilValue } from "@/lib/state";
-import { useAiChatMainContentLayout } from "@/hooks/MultiPages/AIChat/useAiChatMainContentLayout";
 import Tooltip from "../Common/Tooltip";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
@@ -146,7 +145,6 @@ const BottomSettings_QuickTips = ({
   const { effectiveTheme } = useDarkMode();
   const [showAiChatInterface] = useRecoilState(showAIChatInterfaceAtom);
   const [isSidebarMode] = useRecoilState(isAiChatSidebarModeAtom);
-  const { sidebarRightOffsetPx } = useAiChatMainContentLayout();
   const appShellRailOn = useRecoilValue(appShellRailAtom) && !mbl;
 
   const {
@@ -178,7 +176,7 @@ const BottomSettings_QuickTips = ({
         <div
           style={{
             bottom: `calc(40px + var(--notif-banner-h, 0px))`,
-            right: sidebarRightOffsetPx,
+            right: "var(--ai-chat-width, 0px)",
           }}
           className={`h-fit flex flex-col fixed z-menu w-fit`}
         >
@@ -352,7 +350,6 @@ const TipsComp = ({
   const barRef = useRef<HTMLDivElement>(null);
   const pathanme = usePathname();
   const { toggleShowCommands, openShortcuts } = useHypertasksRecoilStates();
-  const { mainContentWidth } = useAiChatMainContentLayout();
   const [hasHorizontalScrollbar, setHasHorizontalScrollbar] = useRecoilState(
     isXScrollOnKanbanAtom
   );
@@ -395,9 +392,7 @@ const TipsComp = ({
         position: "fixed",
         zIndex: 299,
         left: appShellRailOn ? "var(--app-shell-rail-w, 48px)" : 0,
-        width: appShellRailOn
-          ? `calc(${mainContentWidth === "100%" ? "100%" : mainContentWidth} - var(--app-shell-rail-w, 48px))`
-          : mainContentWidth,
+        right: "var(--ai-chat-width, 0px)",
       }}
       className={`quick-tips-bar xs:hidden lg:flex bg-active-list-element items-center text-content ${tidyQuickTips ? "px-3 py-1 rounded-[4px]" : "p-2 py-[2px]'"} ${pathanme?.startsWith("/project") ? "mb-0" : "mb-0"}`}
     >

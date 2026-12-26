@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { assertProblemBody } = require("./helpers/problem-document.cjs");
 const path = require("node:path");
 const { createJiti } = require("jiti");
 const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
@@ -2154,11 +2155,11 @@ test("activity routes expose notification lease contention as retryable", async 
   );
   assert.equal(createResponse.status, 503);
   assert.equal(createResponse.headers.get("Retry-After"), "1");
-  assert.deepEqual(await createResponse.json(), {
+  assertProblemBody(await createResponse.json(), {
     success: false,
     error: message,
     retryable: true,
-  });
+  }, "service_unavailable");
 
   const selectRoute = load(
     "src/app/api/mcp/agents/runs/[id]/activities/[activityId]/select/route.ts",
@@ -2174,9 +2175,9 @@ test("activity routes expose notification lease contention as retryable", async 
   );
   assert.equal(selectResponse.status, 503);
   assert.equal(selectResponse.headers.get("Retry-After"), "1");
-  assert.deepEqual(await selectResponse.json(), {
+  assertProblemBody(await selectResponse.json(), {
     success: false,
     error: message,
     retryable: true,
-  });
+  }, "service_unavailable");
 });

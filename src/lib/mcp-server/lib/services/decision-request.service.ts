@@ -2,10 +2,11 @@ import type { IApiClient } from '../../types/index'
 import type { DecisionRequestCrudInput } from '../../validations/decision-request.validation'
 import { generateCorrelationId } from '../../utils/correlation'
 import { logger } from '../../utils/logger'
+import type { CommentId, TaskId } from "@/lib/ids"
 
 export interface DecisionRequestDetail {
   id: number
-  taskId: number
+  taskId: TaskId | number
   question: string
   options: string[]
   status: 'pending' | 'answered' | 'cancelled'
@@ -13,7 +14,7 @@ export interface DecisionRequestDetail {
   answerNote: string | null
   createdAt: string
   answeredAt: string | null
-  commentId: number | null
+  commentId: CommentId | number | null
 }
 
 export interface DecisionRequestResponse {

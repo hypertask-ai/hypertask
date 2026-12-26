@@ -28,12 +28,17 @@ import { loadActingAgent } from "@/lib/ai/tools/helpers";
 import { resolveModelSelection, selectionFromModelOption, ModelSelection, defaultModelSelection, selectModel } from "@/lib/ai/chatStream/models";
 import type { AutoModelShadowTurn } from "@/lib/ai/jevAutoModelShadow";
 
-const autoModelShadowAllowed = (userId: number) => import("@/app/api/ai/_lib/autoModelShadow").then(({ autoModelShadowEnabled }) => autoModelShadowEnabled(userId)).catch(() => false);
+const autoModelShadowAllowed = (userId: number) => import("@/app/api/ai/_lib/autoModelShadow").then(({ autoModelShadowEnabled }) => autoModelShadowEnabled(userId)).catch((error: unknown) => {
+  console.warn("[ai/chat/stream] Could not check the auto model shadow flag", error instanceof Error ? error.name : "unknown");
+  return false;
+});
 
 function startAutoModelShadow(turn: AutoModelShadowTurn) {
   import("@/lib/ai/jevAutoModelShadow")
     .then(({ shadowAutoModelTurnInBackground }) => shadowAutoModelTurnInBackground(turn))
-    .catch(() => undefined);
+    .catch((error: unknown) => {
+      console.warn("[ai/chat/stream] Could not start the auto model shadow", error instanceof Error ? error.name : "unknown");
+    });
 }
 
 function isBrowserLunaDefaultUnqualifiedHere(body: ChatRequest, serverContext: AiDefaultModelContext, plan: StorePlanKind | null | undefined) {
@@ -147,7 +152,10 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
     }
     const grokGemini4Enabled = await import("@/lib/flags")
       .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_7939_GROK_GEMINI4_MODELS_FLAG, dbUser.id))
-      .catch(() => false);
+      .catch((error: unknown) => {
+        console.warn("[ai/chat/stream] Could not check the Grok and Gemini model flag", error instanceof Error ? error.name : "unknown");
+        return false;
+      });
     const haiku55Enabled = await haiku55ModelEnabled?.(dbUser.id) ?? false;
     const defaultContext = haiku55Enabled
       ? await getAiDefaultModelContext(keyLookupContext, true, storePlanId, body.byokProviderFlags)
