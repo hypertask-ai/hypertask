@@ -1,5 +1,6 @@
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { agentScopeEnforced } from "@/lib/auth/agentScope";
+import { detailsCardAssignees, detailsCardProjectSelect } from "@/utils/controllers/notifications/detailsCardSelect";
 import { notificationBoardAccessWhere } from "@/utils/controllers/notifications/boardAccess";
 import { NotificationType, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
@@ -47,7 +48,7 @@ export function inboxTaskSelect(userId: number, includeCachedDescription = false
     section: true,
     sectionChangedAt: true,
     updatedAt: true,
-    assignees: { select: { userId: true, agentId: true } },
+    assignees: detailsCardAssignees(userId),
     createdAt: true,
     lastCommentAt: true,
     staleNudgedAt: true,
@@ -81,7 +82,7 @@ export function notificationInboxInclude(
     reaction: { select: { emoji: true } },
     notification_invite: { select: { inviteURL: true } },
     project: {
-      select: { id: true, title: true, name: true, teamId: true, stalenessEnabled: true, section: { where: { deleted: false }, select: { section_title: true, isDone: true } } },
+      select: { id: true, title: true, name: true, teamId: true, ...detailsCardProjectSelect, section: { where: { deleted: false }, select: { section_title: true, isDone: true } } },
     },
     task: {
       select: inboxTaskSelect(userId, includeCachedDescription),
@@ -284,7 +285,7 @@ const notificationGetAll = async (
               title: true,
               name: true,
               teamId: true,
-              stalenessEnabled: true,
+              ...detailsCardProjectSelect,
               section: { where: { deleted: false }, select: { section_title: true, isDone: true } },
             },
           },
