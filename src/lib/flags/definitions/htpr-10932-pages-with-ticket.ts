@@ -6,7 +6,7 @@ export default {
   key: HTPR_10932_PAGES_WITH_TICKET_FLAG,
   kind: "bugfix",
   shippedOn: "2026-12-26",
-  defaultMode: "OWNER_AND_QA",
+  defaultMode: "EVERYONE",
   description:
     "Sends a ticket's linked pages together with the ticket, so the list no longer pushes the text down after opening. Off restores loading the list afterwards.",
   releaseRisk: {
