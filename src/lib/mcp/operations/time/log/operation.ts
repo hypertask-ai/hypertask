@@ -1,4 +1,5 @@
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
+import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
 import { logMinutes, TimeTrackingDisabledError } from "@/lib/timeTracking";
 import { timeOperations } from "@/lib/mcp/registry/time";
@@ -21,6 +22,9 @@ export async function POST(request: NextRequest) {
   }
   const { minutes, date, note, timezone_offset_minutes } = parsed.data;
 
+  return withIdempotentResponse(
+    { request, operation: 'log_time', ctx: resolved.ctx, projectId: resolved.task.projectId, requestBody: resolved.body },
+    async () => {
   try {
     const entry = await logMinutes(
       resolved.ctx.user.id,
@@ -48,6 +52,8 @@ export async function POST(request: NextRequest) {
     }
     throw error;
   }
+    },
+  );
 
   })(request)
 }

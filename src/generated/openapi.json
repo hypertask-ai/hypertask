@@ -6580,6 +6580,11 @@
         "tags": [
           "decisions.manage"
         ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -7021,6 +7026,11 @@
         "description": "Create, read, update, publish, and delete drafts",
         "tags": [
           "drafts.manage"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
         ],
         "requestBody": {
           "required": true,
@@ -11060,6 +11070,11 @@
         "tags": [
           "boards.structure"
         ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -11898,6 +11913,11 @@
         "description": "Manage labels, columns, and custom fields",
         "tags": [
           "boards.structure"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
         ],
         "requestBody": {
           "required": true,
@@ -16321,6 +16341,11 @@
         "tags": [
           "tasks.mutate"
         ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -18757,6 +18782,11 @@
         "tags": [
           "time.manage"
         ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -19413,6 +19443,11 @@
         "description": "Start, stop, pause, resume, log, and report time",
         "tags": [
           "time.manage"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
         ],
         "requestBody": {
           "required": true,
@@ -20579,6 +20614,11 @@
         "tags": [
           "views.manage"
         ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -21391,6 +21431,11 @@
         "description": "Create, inspect, test, and delete webhooks",
         "tags": [
           "webhooks.manage"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
         ],
         "requestBody": {
           "required": true,
