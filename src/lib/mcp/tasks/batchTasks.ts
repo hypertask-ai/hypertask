@@ -27,14 +27,6 @@ import { requireRole } from '@/lib/mcp/agents/scopes'
 const MAX_BATCH_ITEMS = 100
 
 type BatchGetIdentifier = { task_id?: number; ticket_number?: string; unique_index?: number; project_id?: number }
-type BatchGetBody = { op: 'get'; task_ids?: number[]; ticket_numbers?: string[]; project_id?: number; identifiers?: BatchGetIdentifier[] }
-
-type BatchUpdateBody = {
-  op: 'update'
-  updates: UpdateTaskBody[]
-}
-
-export type BatchBody = BatchGetBody | BatchUpdateBody
 
 type BatchDependencies = {
   assignAssignees: TaskUpdateAssigneeHandler

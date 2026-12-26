@@ -69,6 +69,7 @@ The public repository uses free `ubuntu-latest`, but the plan has 20 parallel jo
 Small guards share scanner work and trusted metadata:
 
 - `pr-guards.yml`: Gitleaks + TruffleHog (`secret-scan`) and `next-public-secrets`.
+- `rigor-and-formal-gates.yml`: `rigor-no-regression` compares the rigor score with the production commit the PR merges into, and `formal-verification` checks every model in `verification/formal/checks.json`. Only the first one holds the verifier (HTPR-10720).
 - `pr-guards-trusted.yml`: outside-PR, size and title only. The outside-PR guard shares `.github/scripts/outside-pr-guard.cjs` with manual dry runs; both check out production only, never candidate code. The size guard blocks agent PRs over the hand-written cap.
 - Scanner checks are native job conclusions for all PRs, including Dependabot and forks. Their read-only tokens need no trusted status-publication pass.
 - The trusted guard publishes one existing required `pr-title` context for outside, size and title results. Before publication, including after quota waits, it rechecks the open PR, production base, head and evaluated title.
@@ -157,8 +158,8 @@ base and on the head.
 
 `pstack-verifier` is the only required context in the ruleset.
 Cheap checks gate the verifier instead: it waits for `ci-tests`,
-`feature-flag-gate`, `pr-title`, `next-public-secrets` and `secret-scan`, and a
-red or pending one fails or holds its verdict.
+`feature-flag-gate`, `pr-title`, `next-public-secrets`, `secret-scan` and
+`rigor-no-regression`, and a red or pending one fails or holds its verdict.
 Both smoke contexts stay PR stubs that publish a status.
 Each says "moved to nightly (HTPR-9450)".
 Neither stub builds or starts a browser.

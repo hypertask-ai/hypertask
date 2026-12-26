@@ -22,7 +22,8 @@ export const GuestBoardSpotlight = ({ onReveal }: { onReveal: () => void }) => {
     const timer = setTimeout(() => {
       try {
         window.localStorage.setItem(GUEST_SPOTLIGHT_SEEN_KEY, "true");
-      } catch {
+      } catch (error) {
+        console.warn("[GuestBoardSpotlight] Could not save the spotlight as seen", error instanceof Error ? error.message : String(error));
       }
       setVisible(true);
       onRevealRef.current();

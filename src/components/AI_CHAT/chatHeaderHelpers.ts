@@ -125,7 +125,8 @@ export function useChatHeaderActions(input: ChatHeaderActionsInput) {
       setTimeout(() => {
         try {
           editor?.view.dom.focus();
-        } catch {
+        } catch (error) {
+          console.warn("[chatHeaderHelpers] Could not focus the chat editor", error instanceof Error ? error.message : String(error));
         }
       }, 0);
     } catch (error) {

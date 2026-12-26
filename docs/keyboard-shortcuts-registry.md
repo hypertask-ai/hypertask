@@ -27,7 +27,7 @@ Sources of truth in code (all four must stay in sync per the four-registrations 
 | `Mod+Z` | Undo the latest pending task, inbox, star, or pin action outside text editors (`UndoProvider`) |
 | `Mod+B` | Switch Kanban boards |
 | `Alt+Shift+ArrowDown` / `Alt+Shift+ArrowUp` | Cycle teams, wraps around, same order as the `Mod+B` switcher's team list (`src/lib/teamSwitcherOrder.ts`). On a board/app-shell page, jumps to the first board of the next/previous team. In Agent Chat, changes the roster's team filter instead (see Agent Chat below). No-ops while a form field is focused. |
-| `Alt+0..9` (Windows/Linux) / `Ctrl+0..9` (Apple) | Switch favorite boards (`boardSwitch`) |
+| `Alt+0..9` (Windows/Linux) / `Ctrl+0..9` (Apple) | Switch favorite boards (`boardSwitch`). Also works while an AI chat has focus, where it wins over chat keys |
 | `[` / `]` | Previous / next view — **old shell only.** On the rail shell `[` toggles the sidebar (see above); its former redundant focus-left duty is covered by `ArrowLeft`/`H`. |
 | `J` / `K` / arrows | Move focus down / up |
 | `gg` / `GG` | Focus top / bottom |

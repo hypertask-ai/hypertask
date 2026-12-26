@@ -1,10 +1,10 @@
 
 import { z } from 'zod';
 import type { BoardColumnRole } from '@/lib/mcp/boards/columnRole';
-import { paginationSchema, sortOrderSchema } from './common/pagination';
-import { listFilterSchema, withListQuerySchema } from './common/listQuery';
-import { parseSort } from '@/lib/mcp/listQuery';
-import { estimateIndexOptionalSchema, statusFilterSchema } from './common/filters';
+import { paginationSchema } from './common/pagination';
+import { withListQuerySchema } from './common/listQuery';
+import { projectsListOperation } from '@/lib/mcp/registry/projects-list';
+import { estimateIndexOptionalSchema } from './common/filters';
 
 export const SECTION_ROLE_VALUES: [BoardColumnRole, ...BoardColumnRole[]] = [
   'intake',
@@ -20,25 +20,7 @@ export const SECTION_ROLE_VALUES: [BoardColumnRole, ...BoardColumnRole[]] = [
 export const sectionRoleSchema = z.enum(SECTION_ROLE_VALUES);
 
 export function getListProjectsInputSchema() {
-  return withListQuerySchema(
-    z
-      .object({
-        status: statusFilterSchema,
-        search: z.string().min(1).optional(),
-      })
-      .merge(paginationSchema),
-  )
-    .extend({
-      sort_by: z.enum(['createdAt', 'title']).optional(),
-      sort_order: sortOrderSchema,
-      sort: z.string().min(1).refine(value => {
-        const { sortBy } = parseSort(value);
-        return sortBy === 'title' || sortBy === 'createdAt';
-      }, 'sort must be title or createdAt').optional()
-        .describe('Sort by title or createdAt, optionally with :asc or :desc. Boards do not track update times.'),
-      filter: listFilterSchema.unwrap().omit({ updated_since: true }).optional(),
-    })
-    .strict();
+  return projectsListOperation.request;
 }
 
 export const ListProjectsInputSchema = getListProjectsInputSchema();

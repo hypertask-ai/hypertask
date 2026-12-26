@@ -1,17 +1,16 @@
-import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
-import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport';
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
 
-import { getMcpSessionAgentSummary, type McpAgentSummary } from '@/lib/mcp/agents';
+import { getMcpSessionAgentSummary } from '@/lib/mcp/agents';
 import { getMcpOperationContext } from '@/lib/mcp/operationContext';
 import { NextRequest, NextResponse } from 'next/server';
 import { validateCreateTaskBody } from '@/lib/mcp/tasks/validators';
 import { validateProjectAccess, getSectionForTask, createTask, validateParentTask, validateProjectMemberIds, matchLabelIds } from '@/lib/mcp/tasks/services';
 import { composeCreate } from '@/lib/mcp/tasks/composeCreate';
 import { mapTaskToDetail } from '@/lib/mcp/tasks/mappers';
-import { CreateTaskBody, TaskDetail } from '@/lib/mcp/tasks/types';
+import type { CreateTaskBody } from '@/lib/mcp/tasks/types';
+import type { CreatedTaskResponse } from '@/lib/mcp/registry/tasks-create';
 import { sanitizeRichHtml } from '@/utils/helperFunctions/sanitizeRichHtml';
 import { IdempotencyAccessError, IdempotencyInProgressError, normalizeIdempotencyKey, withIdempotency } from '@/lib/mcp/idempotency/idempotencyStore';
 import { buildFieldError } from '@/lib/mcp/fieldError';
@@ -19,15 +18,7 @@ import { requireRole } from '@/lib/mcp/agents/scopes';
 import { isAgentOnBoard } from '@/utils/controllers/agents/boardMembers';
 import prisma from '@/lib/prisma';
 
-export interface CreateTaskResponse {
-    success: boolean;
-    idempotent_replayed?: true;
-    task: TaskDetail;
-    agent?: McpAgentSummary;
-    message?: string;
-    composed?: boolean;
-    compose_fallback_reason?: string;
-}
+export type CreateTaskResponse = CreatedTaskResponse;
 
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -336,18 +327,7 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const refusal = refusalOf(error);
-        if (refusal) return refusalResponse(refusal);
-        reportMcpOperationCrash(request, error);
-        return NextResponse.json(
-            {
-                success: false,
-                error: 'Internal server error',
-                message: error instanceof Error ? error.message : 'An unexpected error occurred while creating the task',
-                ...(correlationId && { correlationId })
-            },
-            { status: 500 }
-        );
+        throw error;
     }
 
   })(request)

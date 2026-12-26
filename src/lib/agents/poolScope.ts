@@ -1,6 +1,7 @@
-import type { Prisma } from "@prisma/client";
+import type { Agent, Prisma } from "@prisma/client";
 
 import type { AgentRuntimeSnapshot } from "@/lib/agents/runtimeState";
+import { agentIdSchema } from "../ids";
 
 export type AgentPoolScope = {
   sourceScopeWhere: Prisma.TaskWhereInput;
@@ -9,11 +10,12 @@ export type AgentPoolScope = {
 };
 
 export function agentPoolScope(input: {
-  agentId: string;
+  agentId: Agent["id"];
   boardIds: number[];
   sourceSections: AgentRuntimeSnapshot["sourceSections"];
   scopeLabel: string | null;
 }): AgentPoolScope {
+  const agentId = agentIdSchema.parse(input.agentId);
   const boardScopeWhere: Prisma.TaskWhereInput = {
     projectId: { in: input.boardIds },
     status: "Normal",
@@ -41,13 +43,13 @@ export function agentPoolScope(input: {
         sourceScopeWhere,
         {
           assignees: {
-            none: { agentId: { not: null, notIn: [input.agentId] } },
+            none: { agentId: { not: null, notIn: [agentId] } },
           },
         },
       ],
     },
     assignedWhere: {
-      AND: [boardScopeWhere, { assignees: { some: { agentId: input.agentId } } }],
+      AND: [boardScopeWhere, { assignees: { some: { agentId } } }],
     },
   };
 }

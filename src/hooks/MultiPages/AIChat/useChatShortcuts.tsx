@@ -162,6 +162,7 @@ export function useChatShortcuts(options: {
       insideChat: target instanceof HTMLElement && target.closest("[data-ai-chat-surface]") === event.currentTarget,
       desktop: window.innerWidth >= 768,
       editable: target instanceof HTMLElement && Boolean(target.closest("input, textarea, [contenteditable='true']")),
+      isApple,
       run,
     });
     if (event.nativeEvent.defaultPrevented) event.stopPropagation();
