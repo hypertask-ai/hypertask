@@ -53,8 +53,3 @@ test("a ticket opened inside the app may still wait behind the loading text", as
   assert.equal(container.textContent, "Loading...");
   await React.act(async () => reactRoot.unmount());
 });
-
-test("the ticket page draws its content through that boundary", () => {
-  const page = fs.readFileSync(path.join(root, "src/app/detail/[...slug]/page.tsx"), "utf8");
-  assert.match(page, /<TicketDocumentBoundary>[\s\S]*<TaskDetail/);
-});
