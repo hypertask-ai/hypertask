@@ -28,6 +28,7 @@ import { waitUntil } from "@vercel/functions";
 import { recordDetailPageBoardActivity } from "@/lib/ai/detailPageBoardActivity";
 import Unauthorized from "../../unauthorized/page";
 import TicketDocumentBoundary from "./TicketDocumentBoundary";
+import { TicketStartScript } from "./TicketStartScript";
 import { switchToSiblingAccount } from "@/lib/auth/accountSwitchRedirect";
 
 
@@ -166,6 +167,7 @@ export default async function Page(
   return (
     <main>
       <h1 className="sr-only">{task.title}</h1>
+      <TicketStartScript />
       <TasksProvider
         key={`task-detail-page-tasks-provider-${task.id}`}
         stack={{ stack, foldCommentsFromFirstPaint }}
@@ -176,6 +178,7 @@ export default async function Page(
         serverTaskSeed={{ userId: userObj.id, taskId: task.id, projectId: slug.projectId, uniqueIndex: slug.uniqueIndex, updatedAt: currentDate.getTime() }}
         scrollSetting={scrollSetting}
         descriptionStart="server"
+        viewer={{ id: userObj.id, displayName: userObj.displayName, photoURL: userObj.photoURL }}
       >
         <TicketDocumentBoundary>
           <FollowersProvider>
