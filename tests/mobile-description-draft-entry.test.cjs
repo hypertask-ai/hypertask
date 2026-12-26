@@ -203,7 +203,7 @@ async function fixture(t, { mobile = true, hasDraft = false, hasDraftInit = fals
     "@/hooks/useFlag": { useFlag: (key) => key === "htpr-9939-instant-ticket-open" ? false : cachedLayout },
     "@/lib/flags/keys": { HTPR_9939_INSTANT_TICKET_OPEN_FLAG: "htpr-9939-instant-ticket-open" },
     "@/lib/navigation/cachedTaskDetail": cache,
-    "./InstantTicketShell": { __esModule: true, default: () => null, useTicketHydrated: () => false },
+    "@/hooks/Task Detail/useTicketShell": { loadTicketShell: async () => {}, useTicketHydrated: () => false, useTicketShell: () => undefined },
     "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },
     "@/utils/helperFunctions/helperFunctions": { returnIfModalOrInputActive: () => false },
     "@/lib/constants/constants": { REACT_QUERY_KEYS: { uploadStates: ["Uploading_States"] } },
