@@ -4,10 +4,16 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { NextRequest } = require("next/server");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const root = path.resolve(__dirname, "..");
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RELAXED_RATE_LIMIT_FLAG = "htpr-10150-relaxed-mcp-rate-limits";
+const AGENT_LIMIT_FLAGS_OFF = {
+  [RELAXED_RATE_LIMIT_FLAG]: false,
+  "htpr-10873-rate-limit-headers": false,
+  "htpr-10896-shared-agent-rate-limit": false,
+};
 
 test("command-line and agent callers skip the shared flag cache", () => {
   const { upstashFlagAudience, flagCacheSkipsUpstash } = loadModule("src/lib/flags/modeCache.ts");
@@ -600,8 +606,7 @@ test("with shared counting off, agent and command-line calls are limited without
   const redis = { incr: async () => { redisCalls += 1; return redisCalls; }, expire: async () => 1 };
   const { checkMcpRateLimit, isAgentRateLimitToken } = loadModule("src/lib/mcp/auth/rateLimit.ts", {
     "@/lib/redis": { getRedis: async () => redis },
-    "@/lib/flags/keys": { HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG: RELAXED_RATE_LIMIT_FLAG },
-    "@/lib/flags": { featureFlagCandidateUserIds: async () => null, isFeatureEnabled: async () => false },
+    "@/lib/flags": stubFlags(AGENT_LIMIT_FLAGS_OFF),
     "./session": {
       extractBearerToken: (value) => value?.replace(/^Bearer /, "") ?? null,
       validateMcpAuth: async () => ({ user: { id: 6 }, agentId: null, teamScope: null }),
@@ -688,8 +693,7 @@ test("unauthenticated overflow does not refuse a fresh authenticated caller", ()
   let redisCalls = 0;
   const { checkMcpRateLimit } = loadModule("src/lib/mcp/auth/rateLimit.ts", {
     "@/lib/redis": { getRedis: async () => { redisCalls += 1; return { incr: async () => 1, expire: async () => 1 }; } },
-    "@/lib/flags/keys": { HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG: RELAXED_RATE_LIMIT_FLAG },
-    "@/lib/flags": { featureFlagCandidateUserIds: async () => null, isFeatureEnabled: async () => false },
+    "@/lib/flags": stubFlags(AGENT_LIMIT_FLAGS_OFF),
     "./session": {
       extractBearerToken: (value) => value?.replace(/^Bearer /, "") ?? null,
       validateMcpAuth: async () => null,
