@@ -41,7 +41,6 @@ import { useGlobalUIState } from "../ProviderGlobal/useGlobalUIState";
 import { useSettingsNavigation } from "../Modals/Settings/settingsNavigation";
 import { tooltipConfig } from "@/lib/configs/tooltip.config";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9018_QUICK_TIPS_FLAG } from "@/lib/flags/definitions/htpr-9018-quick-tips";
 import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
 import CommandDoorButton from "../Common/CommandDoorButton";
 import { CLASS_NAME_CONSTANTS } from "@/lib/configs/general.config";
@@ -272,7 +271,6 @@ const BottomSettings_QuickTips = ({
 
 const QuickTips = ({ boardTips, tidyBoardTips }: { boardTips: ITips[]; tidyBoardTips: ITips[] }) => {
   const pathname = usePathname();
-  const tidyQuickTips = useFlag(HTPR_9018_QUICK_TIPS_FLAG);
   const searchParams = useSearchParams();
   const tutorialRequested = searchParams?.get("tutorial") === "1";
   const [tutorialStored, setTutorialStored] = useState(false);
@@ -307,7 +305,7 @@ const QuickTips = ({ boardTips, tidyBoardTips }: { boardTips: ITips[]; tidyBoard
   }
   if (pathname?.startsWith("/project") || pathname?.startsWith("/demo")) {
     return (
-      <TipsComp tips={tidyQuickTips ? tidyBoardTips : boardTips} toggleQuickTips={toggleQuickTips} appShellRailOn={appShellRailOn} />
+      <TipsComp tips={tidyBoardTips} toggleQuickTips={toggleQuickTips} appShellRailOn={appShellRailOn} />
     );
   } else if (pathname?.startsWith("/detail")) {
     return (
@@ -346,7 +344,6 @@ const TipsComp = ({
   appShellRailOn?: boolean;
 }) => {
   const isApple = useDeviceContext();
-  const tidyQuickTips = useFlag(HTPR_9018_QUICK_TIPS_FLAG);
   const barRef = useRef<HTMLDivElement>(null);
   const pathanme = usePathname();
   const { toggleShowCommands, openShortcuts } = useHypertasksRecoilStates();
@@ -394,7 +391,7 @@ const TipsComp = ({
         left: appShellRailOn ? "var(--app-shell-rail-w, 48px)" : 0,
         right: "var(--ai-chat-width, 0px)",
       }}
-      className={`quick-tips-bar xs:hidden lg:flex bg-active-list-element items-center text-content ${tidyQuickTips ? "px-3 py-1 rounded-[4px]" : "p-2 py-[2px]'"} ${pathanme?.startsWith("/project") ? "mb-0" : "mb-0"}`}
+      className={`quick-tips-bar xs:hidden lg:flex bg-active-list-element items-center text-content ${"px-3 py-1 rounded-[4px]"} ${pathanme?.startsWith("/project") ? "mb-0" : "mb-0"}`}
     >
       <div
         className="flex justify-center items-center flex-1 min-w-0 flex-nowrap overflow-hidden whitespace-nowrap gap-[2px]"
@@ -420,9 +417,7 @@ const TipsComp = ({
                     <KBDElement
                       key={`${tIndex}-quicktips`}
                       className={
-                        tidyQuickTips
-                          ? "rounded-sm border-0 bg-label-span px-[5px] py-[2px] font-sans text-micro font-medium leading-none text-white-black"
-                          : "bg-[var(--bg-quick-tip-key)] py-auto px-[6.25px] text-meta leading-[var(--leading-quick-tip-key)] font-semibold h-[20px] flex items-center justify-center mx-[0px] pt-[0px]"
+                        "rounded-sm border-0 bg-label-span px-[5px] py-[2px] font-sans text-micro font-medium leading-none text-white-black"
                       }
                       content={renderShortcut(tKey)}
                     />
@@ -453,18 +448,16 @@ const TipsComp = ({
               ) : (
                 <div className={itemClasses}>{content}</div>
               )}
-              {index < tips.length - 1 && tidyQuickTips && (
+              {index < tips.length - 1 && (
                 <div className="mx-2 h-[14px] w-px shrink-0 bg-white-black opacity-20" />
               )}
-              {index < tips.length - 1 && !tidyQuickTips && (
-                <div className="bg-text-light-gray h-[4px] w-[4px] rounded-full [.ht-square-corners_&]:rounded-[4px] mx-[4px]" />
-              )}
+              {false}
             </React.Fragment>
           );
         })}
       </div>
 
-      {tidyQuickTips && (
+      {(
         <>
           <div className="mx-2 h-[14px] w-px shrink-0 bg-white-black opacity-20" />
           <button
