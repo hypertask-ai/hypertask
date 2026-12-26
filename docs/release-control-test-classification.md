@@ -16,7 +16,7 @@ These suites import a release module or run the real workflow shell block agains
 
 - `tests/production-migrations.test.cjs` calls the migration runner with fake environments and process execution.
 - `tests/select-tests.test.cjs` and `tests/test-inventory.test.cjs` call the test selection and inventory modules.
-- `tests/app-performance-budget.test.cjs` and `tests/speed-pr-evidence.test.cjs` execute the performance checkers. The speed suite also executes the workflow shell block for file inventory and status behavior.
+- `tests/app-performance-budget.test.cjs` executes the performance budget checker.
 - `tests/coverage-summary.test.cjs` and `tests/relocate-eslint-cache.test.cjs` call their release-support modules directly.
 
 ## Retained structural guards
@@ -27,7 +27,6 @@ These suites import a release module or run the real workflow shell block agains
 | `tests/ci-dependency-cache.test.cjs` | The cache key names every install input, pull requests cannot save caches, and installs use the approved command. | Cache keys, event conditions, and action placement are declarative GitHub Actions configuration. No exported application function decides them. |
 | `tests/core-actions-smoke-script.test.cjs` | The monitor runs every five minutes, serializes fixture use, limits rollback to production pushes, and provisions only from `production`. | GitHub evaluates schedules, concurrency, job conditions, and checkout refs before repository code runs. Executed tests separately cover rollback classification and reporting. |
 | `tests/parity-contract.test.cjs` | Both trusted parity workflows pin the current CLI and one exact next version; the protected verifier also pins the next native release digest and verifies it before execution. | The workflow constants, command order, and package lock are the supply-chain trust boundary. The executable parity tests separately validate catalog policy and generated artifacts. |
-| `tests/speed-pr-evidence.test.cjs` | The workflow uses `pull_request_target`, checks out trusted base code, has narrow status permission, and never checks out pull-request head code. | GitHub selects the workflow source, event permissions, and checkout ref before the shell block runs. Executed tests cover the shell decisions after that boundary. |
 
 ## Review rule
 
