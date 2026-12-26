@@ -33,7 +33,10 @@ const UPDATE_MODES = ['replace', 'append', 'prepend'] as const
 
 export async function GET(request: NextRequest, { params }: RouteContext) {
   try {
-    const currentUser = await loadCurrentUser(request.headers, true).catch(() => null)
+    const currentUser = await loadCurrentUser(request.headers, true).catch((error: unknown) => {
+      console.warn('[Get Page] Could not load the current user, falling back to the session cookie', error instanceof Error ? error.message : String(error))
+      return null
+    })
 
     let userId: number
     if (currentUser) {
@@ -80,7 +83,10 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
 
 export async function PATCH(request: NextRequest, { params }: RouteContext) {
   try {
-    const currentUser = await loadCurrentUser(request.headers, true).catch(() => null)
+    const currentUser = await loadCurrentUser(request.headers, true).catch((error: unknown) => {
+      console.warn('[Update Page] Could not load the current user, falling back to the session cookie', error instanceof Error ? error.message : String(error))
+      return null
+    })
 
     let userId: number
     if (currentUser) {
