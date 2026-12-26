@@ -1,6 +1,7 @@
 import { parse } from "node-html-parser";
 import { isImageUrl } from "@/lib/media/isImageUrl";
 import { isBrowserRenderableImage } from "@/lib/media/browserRenderableImage";
+import type { PictureSize } from "@/lib/media/pictureSizeFromBytes";
 import { sanitizeRichHtml } from "@/utils/helperFunctions/sanitizeRichHtml";
 import { escapeHtml } from "@/utils/helperFunctions/escapeHtml";
 
@@ -8,6 +9,7 @@ export interface AgentImageAttachment {
   url: string;
   fileName?: string | null;
   mimeType?: string | null;
+  size?: PictureSize | null;
 }
 
 export interface InlineAgentImageOptions {
@@ -50,7 +52,8 @@ export function inlineAgentImages(html: string, options: InlineAgentImageOptions
       continue;
     }
     if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) continue;
-    const image = sanitizeRichHtml(`<img src="${escapeHtml(candidate.url)}" alt="${escapeHtml(candidate.fileName ?? "")}">`);
+    const size = candidate.size ? ` width="${candidate.size.width}" height="${candidate.size.height}"` : "";
+    const image = sanitizeRichHtml(`<img${size} src="${escapeHtml(candidate.url)}" alt="${escapeHtml(candidate.fileName ?? "")}">`);
     if (!image) continue;
     seen.add(candidate.url);
     images += `<p>${image}</p>`;

@@ -13,7 +13,7 @@ import {
   IMAGE_FALLBACK_MIME,
 } from "@/utils/helperFunctions/getFileTypeFromUrl";
 import { isBrowserRenderableImage } from "@/lib/media/browserRenderableImage";
-import { imageBox, MEDIA_MAX_HEIGHT as MAX_HEIGHT } from "./mediaBox";
+import { fitPicture, imageBox, MEDIA_MAX_HEIGHT as MAX_HEIGHT } from "./mediaBox";
 import "./styles.scss";
 
 const Spinner = ({ radiusClass }: { radiusClass: string }) => (
@@ -49,44 +49,6 @@ const UnrenderableMedia = ({
     <span className="shrink-0 opacity-60">preview unavailable</span>
   </a>
 );
-
-const calculateProperDimensions = (
-  naturalWidth: number,
-  naturalHeight: number,
-  containerWidth: number = 800,
-) => {
-  const aspectRatio = naturalWidth / naturalHeight;
-
-  if (naturalWidth > naturalHeight) {
-    let newWidth = Math.min(naturalWidth, containerWidth);
-    let newHeight = Math.round(newWidth / aspectRatio);
-
-    if (newHeight > MAX_HEIGHT) {
-      newHeight = MAX_HEIGHT;
-      newWidth = Math.round(newHeight * aspectRatio);
-    }
-
-    return { width: newWidth, height: newHeight };
-  }
-
-  else if (naturalHeight > naturalWidth) {
-    let newHeight = Math.min(naturalHeight, MAX_HEIGHT);
-    let newWidth = Math.round(newHeight * aspectRatio);
-
-    if (newWidth > containerWidth) {
-      newWidth = containerWidth;
-      newHeight = Math.round(newWidth / aspectRatio);
-    }
-
-    return { width: newWidth, height: newHeight };
-  }
-
-  else {
-    const maxDimension = Math.min(MAX_HEIGHT, containerWidth);
-    const newSize = Math.min(naturalWidth, maxDimension);
-    return { width: newSize, height: newSize };
-  }
-};
 
 export const ResizableMediaNodeView = ({
   node,
@@ -159,7 +121,7 @@ export const ResizableMediaNodeView = ({
         setAspectRatio(naturalWidth / naturalHeight);
 
         if (!dimensionsCalculated) {
-          const { width, height } = calculateProperDimensions(
+          const { width, height } = fitPicture(
             naturalWidth,
             naturalHeight,
             proseMirrorContainerWidth,
@@ -199,7 +161,7 @@ export const ResizableMediaNodeView = ({
                   ? currentHeight
                   : Math.round(currentWidth * naturalHeight / naturalWidth),
               }
-            : calculateProperDimensions(
+            : fitPicture(
                 naturalWidth,
                 naturalHeight,
                 proseMirrorContainerWidth,
