@@ -145,10 +145,32 @@ test("a touch before the thread arrives leaves the page to the reader", async (t
   assert.deepEqual(page.scrolls, []);
 });
 
-test("a link to one comment keeps its own position", async (t) => {
-  const page = openTicket(t, { hash: "#comment-2" });
+for (const [link, start] of [["#comment-9", "bottom"], ["#comment-9", "top"], ["?commentId=comment-9", "top"]]) {
+  test(`${link} starts with that comment in the middle on a ticket that starts at "${start}"`, async (t) => {
+    const page = openTicket(t, { hash: link, start, thread: '<div id="linked" data-ticket-comment="9"></div><div id="comment"></div>' });
+    page.tops = { linked: [1000, 80], comment: [2900, 100] };
+    await page.arrive();
+    assert.deepEqual(page.scrolls, [640]);
+    page.tops.linked = [1040, 80];
+    page.resize();
+    assert.deepEqual(page.scrolls, [640, 680]);
+  });
+}
+
+test("a link to a comment that is gone, or to something else, leaves the position to the app", async (t) => {
+  for (const hash of ["#comment-2", "#attachments", "?commentId=nonsense"]) {
+    const page = openTicket(t, { hash, thread: '<div id="linked" data-ticket-comment="9"></div>' });
+    await page.arrive();
+    assert.deepEqual(page.scrolls, [], hash);
+  }
+});
+
+test("a ticket that opens at the top is not held", async (t) => {
+  const page = openTicket(t, { start: "top" });
   await page.arrive();
+  page.resize();
   assert.deepEqual(page.scrolls, []);
+  assert.equal(page.window.__ticketStart.held, false);
 });
 
 test("measuring the comments does not move the page while its start is held, and corrects the scroll again once the reader scrolls", async (t) => {
