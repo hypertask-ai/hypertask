@@ -1,8 +1,8 @@
-export type TicketStart = "bottom" | "firstUnread";
+export type TicketStart = "bottom" | "firstUnread" | "top";
 
 declare global {
   interface Window {
-    __ticketStart?: { path: string; held: boolean; stop: () => void };
+    __ticketStart?: { path: string; held: boolean; comment?: string; stop: () => void };
   }
 }
 
@@ -10,7 +10,9 @@ export const FIRST_PAINT_THREAD_LIMIT = 40;
 
 export function holdTicketStart() {
   const path = window.location.pathname;
-  if (window.location.hash || window.__ticketStart?.path === path) return;
+  const link = new URLSearchParams(window.location.search).get("commentId") ?? window.location.hash;
+  const linkedComment = /^#?comment-(\d+)$/.exec(link)?.[1];
+  if ((link && !linkedComment) || window.__ticketStart?.path === path) return;
   window.__ticketStart?.stop();
   window.history.scrollRestoration = "manual";
 
@@ -25,6 +27,13 @@ export function holdTicketStart() {
   const startOffset = (thread: HTMLElement) => {
     const extraRoom = Number(thread.closest<HTMLElement>("[data-ticket-extra-room]")?.dataset.ticketExtraRoom ?? 0);
     const end = document.documentElement.scrollHeight - extraRoom - window.innerHeight;
+    if (linkedComment) {
+      const row = thread.querySelector(`[data-ticket-comment="${linkedComment}"]`);
+      if (!row) return null;
+      start.comment = linkedComment;
+      const box = row.getBoundingClientRect();
+      return Math.min(end, box.top + window.scrollY - (window.innerHeight - box.height) / 2);
+    }
     if (thread.dataset.ticketStart === "firstUnread") {
       const row = thread.querySelector("[data-ticket-first-unread]");
       return row ? Math.min(end, row.getBoundingClientRect().top + window.scrollY - Math.round(window.innerHeight / 3)) : null;
@@ -48,6 +57,7 @@ export function holdTicketStart() {
   const arrival = new MutationObserver(() => {
     const thread = visibleThread();
     if (!thread) return;
+    if (thread.dataset.ticketStart === "top" && !linkedComment) return stop();
     arrival.disconnect();
     sizes.observe(document.body);
     sizes.observe(thread);
@@ -62,7 +72,7 @@ export function holdTicketStart() {
   };
   const limit = window.setTimeout(stop, 10000);
   gestures.forEach((gesture) => window.addEventListener(gesture, stop, { capture: true, passive: true }));
-  const start = { path, held: true, stop };
+  const start: NonNullable<Window["__ticketStart"]> = { path, held: true, stop };
   window.__ticketStart = start;
   arrival.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "style"] });
   if (visibleThread()) {
@@ -70,6 +80,9 @@ export function holdTicketStart() {
     place();
   }
 }
+
+export const startedAtComment = (commentId: number) =>
+  Number(window.__ticketStart?.comment) === commentId && window.__ticketStart?.path === window.location.pathname;
 
 type ScrollCorrectingList = { shouldAdjustScrollPositionOnItemSizeChange: (() => boolean) | undefined };
 

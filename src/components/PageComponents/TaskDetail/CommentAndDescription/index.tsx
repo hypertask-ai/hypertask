@@ -159,6 +159,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
         {virtualItems.map((vItem: { index: any; key: React.Key | null | undefined; start: any; }) => {
           let contentToRender = null;
           const currentItemIndex = vItem.index;
+          const rowItem = visibleFeedItems[currentItemIndex - commentsStartVirtualIndex];
 
           if (currentItemIndex === taskInfoVirtualIndex && _mbl) {
             contentToRender = (
@@ -261,6 +262,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
               key={vItem.key}
               data-index={vItem.index}
               data-ticket-first-unread={vItem.key === firstUnreadRowId || undefined}
+              data-ticket-comment={rowItem?.kind === "comment" ? comments[rowItem.commentIndex]?.id : undefined}
               ref={virtualizer.measureElement}
               style={{
                 ...rowPlacement(currentItemIndex, vItem.start),

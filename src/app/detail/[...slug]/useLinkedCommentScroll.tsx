@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { startedAtComment } from "@/lib/taskDetail/holdTicketStart";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import type { TaskDetailKeyboardContext } from "./TaskDetailKeyboardContext";
 
@@ -22,7 +23,7 @@ export function useLinkedCommentScroll(context: TaskDetailKeyboardContext) {
     if (handledKey.current === key) return;
     handledKey.current = key;
     const commentId = parseInt(linkedComment.split("-")[1]);
-    if (Number.isNaN(commentId)) return;
+    if (Number.isNaN(commentId) || startedAtComment(commentId)) return;
     const generation = initialScrollGenerationRef.current;
     const frames: number[] = [];
     const centerRenderedComment = () => {
