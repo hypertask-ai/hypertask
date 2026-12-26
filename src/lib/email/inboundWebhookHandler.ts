@@ -4,7 +4,6 @@ import {
   verifyInboundReplyAddress,
   type ResendReceivedEmail,
 } from "@/lib/email/inboundReply";
-import type { TaskId, UserId } from "@/lib/ids";
 
 interface ResendReceivedEvent {
   type: "email.received";
@@ -18,7 +17,7 @@ interface ResendReceivedEvent {
 interface InboundCommentInput {
   text: string;
   creatorId: number;
-  taskId: TaskId | number;
+  taskId: number;
   ownerId: number;
   currentUser: {
     id: number;
@@ -33,18 +32,18 @@ interface InboundCommentInput {
 export interface InboundDependencies {
   verify(rawBody: string, headers: Headers): unknown;
   retrieve(emailId: string): Promise<ResendReceivedEmail>;
-  findUser(userId: UserId | number): Promise<{
+  findUser(userId: number): Promise<{
     id: number;
     email: string;
     displayName: string | null;
     photoURL: string | null;
   } | null>;
   findTask(
-    taskId: TaskId | number,
-    userId: UserId | number,
-  ): Promise<{ id: number; userId: UserId | number } | null>;
+    taskId: number,
+    userId: number,
+  ): Promise<{ id: number; userId: number } | null>;
   createComment(input: InboundCommentInput): Promise<boolean | void>;
-  broadcast(taskId: TaskId | number, userId: UserId | number): Promise<void>;
+  broadcast(taskId: number, userId: number): Promise<void>;
 }
 
 function isReceivedEvent(value: unknown): value is ResendReceivedEvent {

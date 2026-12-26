@@ -1,5 +1,4 @@
 
-import type { ProjectId, TeamId } from "@/lib/ids";
 import { DEFAULT_THEME_PREFERENCE } from "@/lib/themePreferences";
 
 const authConfig = {
@@ -58,13 +57,13 @@ const authConfig = {
   redirect: {
     afterLogin: "/",
     afterOnboarding: "/onboarding",
-    getProjectUrl: (projectId: ProjectId | number, view?: string) =>
+    getProjectUrl: (projectId: number, view?: string) =>
       `/project?id=${projectId}${view ? `&view=${view}` : ""}`,
-    getOnboardingUrl: (projectId: ProjectId | number, teamTitle: string, teamId: TeamId | number) =>
+    getOnboardingUrl: (projectId: number, teamTitle: string, teamId: number) =>
       `/onboarding?projectId=${projectId}&teamTitle=${encodeURIComponent(
         teamTitle
       )}&id=${teamId}`,
-    getSharedTaskUrl: (projectId: ProjectId | number, uniqueIndex: number) =>
+    getSharedTaskUrl: (projectId: number, uniqueIndex: number) =>
       `/detail/project-${projectId}/${uniqueIndex}`,
   },
 
