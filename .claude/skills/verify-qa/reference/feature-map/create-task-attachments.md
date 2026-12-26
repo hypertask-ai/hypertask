@@ -19,6 +19,7 @@ The paperclip
 visible `Save` control is the primary button; `Save & close` and `Save & new`
 are options under it (they render as `span` rows, not buttons). Saving waits for
 pending uploads before creating, then each file is linked to the new task.
+`src/components/Modals/MoveTaskToBoard/legacyCreateTaskModal.tsx` is an older create form that no screen opens.
 
 ## Driving it with agent-browser
 

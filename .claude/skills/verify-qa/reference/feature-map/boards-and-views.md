@@ -64,7 +64,8 @@ path that redirects there (`src/lib/boardRoutePath.ts:11-24`,
 `src/app/detail/[...slug]/page.tsx:80-84`). Real selector:
 `.kanban-column-title`, `src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx`,
 per `e2e/smoke/prod.spec.ts`), `/all-tasks` for the task list (`#users-list`),
-or the board/table/calendar view switcher inside a board. Switching boards
+or the board/table/calendar view switcher inside a board
+(`src/components/Modals/ViewModals/ViewsForBoardModal.tsx`). Switching boards
 from the sidebar is the `switch-boards` journey. Board
 routes are `src/app/[...boardURL]/page.tsx`. Open `/settings/board` for
 board settings. It redirects to board general unless the path names
