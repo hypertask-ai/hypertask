@@ -33,7 +33,15 @@ import {
 } from "@/utils/helperFunctions/helperFunctions";
 import "@/styles/leftSidebarStyle.scss";
 import { useGetAllTeamsMinimal } from "@/hooks/MultiPages/useGetAllTeamsMinimal";
-import { orderTeamsForSwitcher } from "@/lib/teamSwitcherOrder";
+import {
+  buildSidebarGroups,
+  filterSidebarGroups,
+  findInitialSelection,
+  splitSidebarGroups,
+  type ISidebarFavs,
+  type ISidebarGroup,
+  type Tgroup,
+} from "./leftSidebarGroups";
 import BackDropContainer from "./BackDropContainer";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { CommandMode } from "@/models/enums";
@@ -60,16 +68,7 @@ import UserAvatar from "@/components/Common/UserAvatar";
 const favoriteSlotOrder = (index: number) => (index === 0 ? 10 : index);
 const slotForPosition = (pos: number) => (pos >= 9 ? 0 : pos + 1);
 
-interface ISidebarFavs {
-  id?: string;
-  googleAccountId?: string;
-  title: string;
-  indexes: number[];
-  projects: IProject[];
-  group: Tgroup;
-}
-
-export type Tgroup = "Favs" | "Teams";
+export type { Tgroup };
 function LeftSidebar({ toggleLeftSidebar }: { toggleLeftSidebar: () => void }) {
   const currentUser = useRecoilValue(currentUserAtom);
   const [currentProject, setCurrentProject] =
@@ -154,12 +153,12 @@ function LeftSidebar({ toggleLeftSidebar }: { toggleLeftSidebar: () => void }) {
 
   const [selectedProject, setSelectedProject] = useState<IProject | null>(null);
 
-  const [favsAndTeams, setFavsAndTeams] = useState<any[]>([]);
+  const [favsAndTeams, setFavsAndTeams] = useState<ISidebarGroup[]>([]);
   const [keyword, setKeyword] = useState("");
 
   const [filteredFavsandTeams, setFilteredFavsandTeams] = useState<any>([]);
   const [filterdFavorites, setFilterdFavorutes] =
-    useState<ISidebarFavs | null>();
+    useState<ISidebarGroup | null>();
   const [filteredAllProjects, setFitleredAllProjects] = useState<IProject[]>(
     allTeamsTQ?.map((item: any) => item.projects).flat()
   );
@@ -314,52 +313,23 @@ function LeftSidebar({ toggleLeftSidebar }: { toggleLeftSidebar: () => void }) {
     toggleLeftSidebar();
   }
 
+  const showFilteredGroups = (groups: ISidebarGroup[]) => {
+    const { favorites, boards } = splitSidebarGroups(groups);
+    setFilteredFavsandTeams(groups);
+    setFilterdFavorutes(favorites);
+    setFitleredAllProjects(boards);
+  };
+
   const filterData = (searchTerm: string) => {
-    const filteredData = favsAndTeams
-      .map((group) => {
-        if (group.projects) {
-          console.log("🚀 ~ filteredData ~ filteredProjects:", group.projects);
-          const filteredProjects = group.projects.filter(
-            (project: { title: string }) =>
-              project.title?.toLowerCase().includes(searchTerm?.toLowerCase())
-          );
-
-          if (filteredProjects.length > 0) {
-            return { ...group, projects: filteredProjects };
-          }
-
-          return null;
-        }
-
-        return group;
-      })
-      .filter(Boolean);
-
-    setFilteredFavsandTeams(filteredData);
+    favsAndTeams.forEach((group) => {
+      console.log("🚀 ~ filteredData ~ filteredProjects:", group.projects);
+    });
+    const filteredData = filterSidebarGroups(favsAndTeams, searchTerm);
+    showFilteredGroups(filteredData);
 
     if (filteredData.length > 0) {
-      setSelectedProject(filteredData[0]?.projects[0]);
-      setCurrentGroup(filteredData[0]?.group);
-
-      if (filteredData[0].group === "Favs") {
-        setFilterdFavorutes(filteredData[0]);
-        setFitleredAllProjects(
-          filteredData
-            .slice(1)
-            .map((item: { projects: IProject[] }) => item.projects)
-            .flat() ?? []
-        );
-      } else {
-        setFilterdFavorutes(null);
-        setFitleredAllProjects(
-          filteredData
-            .map((item: { projects: IProject[] }) => item.projects)
-            .flat()
-        );
-      }
-    } else {
-      setFilterdFavorutes(null);
-      setFitleredAllProjects([]);
+      setSelectedProject(filteredData[0].projects[0]);
+      setCurrentGroup(filteredData[0].group);
     }
   };
 
@@ -376,131 +346,21 @@ function LeftSidebar({ toggleLeftSidebar }: { toggleLeftSidebar: () => void }) {
   };
 
   function onCacheUpdate() {
-    const sortedFavorites =
-      favoritesTQ?.length > 0
-        ? [...favoritesTQ].sort(
-            (a: { index: number }, b: { index: number }) =>
-              favoriteSlotOrder(a.index) - favoriteSlotOrder(b.index)
-          )
-        : [];
-    const favs =
-      sortedFavorites.length > 0
-        ? {
-            title: "Favorite Boards",
-            indexes: sortedFavorites.map(
-              (favorite: { index: number }) => favorite.index
-            ),
-            projects: sortedFavorites.map(
-              (favorite: { project: IProject }) => favorite.project
-            ) as IProject[],
-            group: "Favs" as Tgroup,
-          }
-        : null;
+    const groups = buildSidebarGroups(
+      favoritesTQ,
+      allTeamsTQ,
+      boardSortMode,
+      lastUsedBoards,
+    );
+    setFavsAndTeams(groups);
 
-    let teams =
-      allTeamsTQ?.map((team: any) => ({ ...team, group: "Teams" })) || [];
+    const filteredGroups = filterSidebarGroups(groups, keyword);
+    showFilteredGroups(filteredGroups);
 
-    let newState = [];
-    newState.push(favs);
-
-    if (boardSortMode !== "lastUsed") {
-      teams = orderTeamsForSwitcher(teams, lastUsedBoards);
-
-      newState = [...newState, ...teams].filter(Boolean);
-    } else {
-      const allBoards: IProject[] = teams
-        .map((team: any) => team.projects || [])
-        .flat();
-
-      const sortedBoards = allBoards.sort((a: IProject, b: IProject) => {
-        const timeA = lastUsedBoards[a.id] || 0;
-        const timeB = lastUsedBoards[b.id] || 0;
-        return timeB - timeA;
-      });
-
-      if (sortedBoards.length > 0) {
-        newState.push({
-          title: "All Boards",
-          projects: sortedBoards,
-          group: "Teams" as Tgroup,
-        });
-      }
-      newState = newState.filter(Boolean);
-    }
-
-    setFavsAndTeams(newState);
-
-    const tempFilteredData = newState
-      .map((group) => {
-        if (group.projects) {
-          const filteredProjects = group.projects.filter(
-            (project: { title: string }) =>
-              project.title?.toLowerCase().includes(keyword?.toLowerCase())
-          );
-          if (filteredProjects.length > 0) {
-            return { ...group, projects: filteredProjects };
-          }
-          return null;
-        }
-        return group;
-      })
-      .filter(Boolean);
-
-    setFilteredFavsandTeams(tempFilteredData);
-
-    if (tempFilteredData.length > 0) {
-      let selectedProjectValue: IProject | null = null;
-      let foundGroup: Tgroup | undefined = undefined;
-
-      if (currentProject?.id) {
-        for (const group of tempFilteredData) {
-          if (
-            group.projects &&
-            group.projects.some((item: any) => item.id === currentProject.id)
-          ) {
-            selectedProjectValue = group.projects.find(
-              (item: any) => item.id === currentProject.id
-            );
-            foundGroup = group.group;
-            break;
-          }
-        }
-      }
-
-      if (
-        !selectedProjectValue &&
-        tempFilteredData.length > 0 &&
-        tempFilteredData[0].projects?.length > 0
-      ) {
-        selectedProjectValue = tempFilteredData[0].projects[0];
-        foundGroup = tempFilteredData[0].group;
-      }
-
-      setSelectedProject(selectedProjectValue || null);
-      if (foundGroup && currentGroup !== foundGroup) {
-        setCurrentGroup(foundGroup);
-      }
-
-      if (tempFilteredData[0].group === "Favs") {
-        setFilterdFavorutes(tempFilteredData[0]);
-        setFitleredAllProjects(
-          tempFilteredData
-            .slice(1)
-            .map((item: { projects: IProject[] }) => item.projects)
-            .flat() ?? []
-        );
-      } else {
-        setFilterdFavorutes(null);
-        setFitleredAllProjects(
-          tempFilteredData
-            .map((item: { projects: IProject[] }) => item.projects)
-            .flat()
-        );
-      }
-    } else {
-      setFilterdFavorutes(null);
-      setFitleredAllProjects([]);
-    }
+    const selection = findInitialSelection(filteredGroups, currentProject?.id);
+    if (!selection) return;
+    setSelectedProject(selection.project);
+    if (currentGroup !== selection.group) setCurrentGroup(selection.group);
   }
 
   useEffect(() => {
