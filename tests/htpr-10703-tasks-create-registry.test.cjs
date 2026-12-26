@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const options = { cache: new Map() };
 const { tasksCreateOperation } = loadModule("src/lib/mcp/registry/tasks-create.ts", {}, options);
@@ -30,7 +31,7 @@ function createRoute(createTask) {
     "@/lib/mcp/agents": { getMcpSessionAgentSummary: async () => null },
     "@/lib/mcp/agents/scopes": { requireRole: async () => null },
     "@/utils/controllers/agents/boardMembers": { isAgentOnBoard: async () => true },
-    "@/lib/flags": { isFeatureEnabled: async () => false },
+    "@/lib/flags": stubFlags({}),
     "@/lib/prisma": { __esModule: true, default: {} },
   }).POST;
 }
@@ -78,9 +79,6 @@ test("a malformed assignee_ids names the field the caller sent", async () => {
   assert.deepEqual(body.details, { field: "assignee_ids", code: "invalid_element" });
 });
 
-test("an unexpected failure hides its message and returns a correlation id", async () => {
-  const { status, body } = await post({}, async () => { throw new Error("password=secret"); });
-  assert.equal(status, 500);
-  assert.doesNotMatch(JSON.stringify(body), /secret/);
-  assert.ok(body.correlationId);
+test("an unexpected failure propagates to wrapMcpRoute instead of leaking error.message in a 500 body", async () => {
+  await assert.rejects(() => post({}, async () => { throw new Error("password=secret"); }), /password=secret/);
 });

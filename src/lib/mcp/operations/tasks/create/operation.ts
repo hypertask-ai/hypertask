@@ -1,7 +1,5 @@
-import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
-import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport';
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
 
 import { getMcpSessionAgentSummary } from '@/lib/mcp/agents';
@@ -13,7 +11,6 @@ import { composeCreate } from '@/lib/mcp/tasks/composeCreate';
 import { mapTaskToDetail } from '@/lib/mcp/tasks/mappers';
 import type { CreateTaskBody } from '@/lib/mcp/tasks/types';
 import type { CreatedTaskResponse } from '@/lib/mcp/registry/tasks-create';
-import { generateCorrelationId } from '@/lib/mcp-server/utils/correlation';
 import { sanitizeRichHtml } from '@/utils/helperFunctions/sanitizeRichHtml';
 import { IdempotencyAccessError, IdempotencyInProgressError, normalizeIdempotencyKey, withIdempotency } from '@/lib/mcp/idempotency/idempotencyStore';
 import { buildFieldError } from '@/lib/mcp/fieldError';
@@ -330,20 +327,7 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const refusal = refusalOf(error);
-        if (refusal) return refusalResponse(refusal);
-        reportMcpOperationCrash(request, error);
-        const failureId = correlationId ?? generateCorrelationId();
-        console.error('[mcp/create_task] failed', { correlationId: failureId, errorName: error instanceof Error ? error.name : typeof error });
-        return NextResponse.json(
-            {
-                success: false,
-                error: 'Internal server error',
-                message: 'An unexpected error occurred while creating the task',
-                correlationId: failureId
-            },
-            { status: 500 }
-        );
+        throw error;
     }
 
   })(request)
