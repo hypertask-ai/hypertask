@@ -158,7 +158,10 @@ export function compactListedSchema(schema: JsonNode): JsonNode {
   }))
   const names = new Set(variants.flatMap((variant) => Object.keys(variant.properties)))
   const shared: Record<string, JsonNode> = Object.fromEntries([...names].flatMap((name) => {
-    const field = sharedField(variants.flatMap((variant) => variant.properties[name] ?? []))
+    const field = sharedField(variants.flatMap((variant): JsonNode[] => {
+      const prop = variant.properties[name]
+      return prop ? [prop] : []
+    }))
     return field ? [[name, field]] : []
   }))
   const ownPart = (name: string, field: JsonNode) => withoutSharedText(Object.fromEntries(Object.entries(field).filter(
