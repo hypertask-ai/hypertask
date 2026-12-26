@@ -1,5 +1,6 @@
 import type { McpAuthContext } from '@/lib/mcp/auth'
 import { buildFieldError } from '@/lib/mcp/fieldError'
+import { pageIdentifierRestSchema } from '@/lib/mcp/registry/pages'
 import { validateProjectAccess } from '@/lib/mcp/tasks/services'
 
 export type PageIdentifier =
@@ -19,22 +20,8 @@ export function parsePositiveInteger(value: unknown): number | null {
 }
 
 export function parsePageIdentifier(value: unknown): PageIdentifier | null {
-  if (typeof value === 'number') {
-    const id = parsePositiveInteger(value)
-    return id === null ? null : { id }
-  }
-
-  if (typeof value !== 'string') return null
-
-  const identifier = value.trim()
-  if (!identifier) return null
-
-  if (/^\d+$/.test(identifier)) {
-    const id = Number(identifier)
-    return Number.isSafeInteger(id) && id > 0 ? { id } : null
-  }
-
-  return { publicId: identifier }
+  const identifier = pageIdentifierRestSchema.safeParse(value)
+  return identifier.success ? identifier.data : null
 }
 
 type PageIdentifierAliasResult =

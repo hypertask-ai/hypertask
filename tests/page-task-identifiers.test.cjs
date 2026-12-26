@@ -16,6 +16,10 @@ const { CreatePageInputSchema, ListPagesInputSchema } = jiti(
   path.join(root, "src/lib/mcp-server/validations/page.validation.ts")
 );
 
+const { pagesCreateOperation } = jiti(
+  path.join(root, "src/lib/mcp/registry/pages.ts")
+);
+
 const createRoute = readSource("src/lib/mcp/operations/pages/create/operation.ts");
 const listRoute = readSource("src/lib/mcp/operations/pages/list/operation.ts");
 const pageValidation = readSource(
@@ -31,9 +35,10 @@ test("pages create resolves ticket_number through the shared task resolver", () 
     content: "Ticket page",
   });
   assert.equal(parsed.ticket_number, "HTPR-5132");
-  assert.match(createRoute, /ticket_number\?: unknown/);
-  assert.match(createRoute, /ticket_number: ticketNumber/);
-  assert.match(pageValidation, /createTaskIdentificationBaseSchema\(\)/);
+  assert.deepEqual(
+    pagesCreateOperation.restTask.parse({ ticket_number: " HTPR-5132 " }),
+    { ticket_number: "HTPR-5132" }
+  );
 });
 
 test("pages create resolves unique_index with project_id", () => {
@@ -44,8 +49,10 @@ test("pages create resolves unique_index with project_id", () => {
   });
   assert.equal(parsed.unique_index, 5132);
   assert.equal(parsed.project_id, 15);
-  assert.match(createRoute, /unique_index: uniqueIndex/);
-  assert.match(createRoute, /project_id: projectId/);
+  assert.deepEqual(
+    pagesCreateOperation.restTask.parse({ unique_index: 5132, project_id: 15 }),
+    { unique_index: 5132, project_id: 15 }
+  );
   assert.match(
     pageValidation,
     /data\.unique_index === undefined \|\| data\.project_id !== undefined/
@@ -58,7 +65,9 @@ test("pages create still resolves a raw task_id", () => {
     content: "Task page",
   });
   assert.equal(parsed.task_id, 20706);
-  assert.match(createRoute, /task_id: taskId/);
+  assert.deepEqual(pagesCreateOperation.restTask.parse({ task_id: 20706 }), {
+    task_id: 20706,
+  });
   assert.match(createRoute, /validateTaskIdentifier\(identifier\)/);
   assert.match(
     createRoute,
