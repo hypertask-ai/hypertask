@@ -3,10 +3,11 @@
 ## Sub-features
 
 - `profile-settings` Settings: account surface.
+- `device-push-token` Enabling notifications on a device asks for browser permission and registers its push token through `src/hooks/General/useFcmToken.tsx`. Without a token, the notifications sidebar shows a link for blocked notifications.
 
 ## How to get to it (user POV)
 
-Profile tab sections: General, Appearance, Calendar, Inbox, Task page, Card settings, Notifications, AI usage, Accounts (`src/components/Modals/Settings/settingsNavigation.ts:106-128`, `src/components/Modals/Settings/SettingsScrollPicker.tsx`, `src/components/Modals/Settings/SettingsTeamPicker.tsx`). Paths like `/settings/general` render through `src/app/settings/[[...section]]/page.tsx`, which verifies the signed session through `requireServerCookieUser` before rendering (`src/app/settings`). `src/proxy.ts` sends signed-out dotted paths such as `/settings/a.b` to `/login`.
+Profile tab sections: General, Appearance, Calendar, Inbox, Task page, Card settings, Notifications, AI usage, Accounts (`src/components/Modals/Settings/settingsNavigation.ts:106-128`, `src/components/Modals/Settings/SettingsScrollPicker.tsx`, `src/components/Modals/Settings/SettingsTeamPicker.tsx`, `src/components/Modals/Settings/NotificationMatrix.tsx`). Paths like `/settings/general` render through `src/app/settings/[[...section]]/page.tsx`, which verifies the signed session through `requireServerCookieUser` before rendering (`src/app/settings`). `src/proxy.ts` sends signed-out dotted paths such as `/settings/a.b` to `/login`. The right sidebar has its own mention notification choice (`MentionNotificationsSidebar.tsx` under `src/components/sidebars/RightSidebar/`).
 
 ## Driving it with agent-browser
 

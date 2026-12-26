@@ -46,7 +46,8 @@ the same frame. `src/components/Modals/commands/HTC/CommandList.tsx` carries
 
 `Ctrl+J` (or `Cmd+J`) opens this window on New Task. `Ctrl+K` (or `Cmd+K`) opens it on Search. On phones
 the same palette lists the commands but hides the key chips
-(`CommandList.tsx` renders `keyboardCommands` only when `isMobile` is false).
+(`CommandList.tsx` renders `keyboardCommands` only when `isMobile` is false). Board commands run
+through `src/components/boardCommandActions.ts`.
 
 ## Driving it with agent-browser
 

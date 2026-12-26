@@ -41,6 +41,7 @@ const route = taskWriteRoute({
     console.log("🚀 ~ consthandler:NextApiHandler= ~ findReaction:", findReaction)
     if (findReaction.length===0 ){
         const reaction = await prisma.reaction.create({
+            relationLoadStrategy: "join",
             data:{
                 unified:unified,
                 descriptionId:descriptionId,
@@ -81,6 +82,7 @@ const route = taskWriteRoute({
 
         if (!alreadyReacted && findReaction.length==0){
             reaction = await prisma.reaction.create({
+               relationLoadStrategy: "join",
                data:{
                    unified:unified,
                    descriptionId:descriptionId,
@@ -121,6 +123,7 @@ const route = taskWriteRoute({
         const reactionsToReturn = await getReactionsByDescriptionId(descriptionId)
         return NextResponse.json(reactionsToReturn, { status: 200 });
     }
+    return undefined;
   },
 });
 
@@ -134,7 +137,8 @@ export const POST: TaskWriteRoute = async (request, session) => {
 };
 
 const sendNotification = async(reaction:any,afterAppDomain:string,userId:UserId | number)=>{
-    const devices = await prisma.subscribedDevices.findMany({
+    const devicesPromise = prisma.subscribedDevices.findMany({
+        relationLoadStrategy: "join",
         where:{
             user:{
                 id:reaction.description.creatorId
@@ -144,7 +148,7 @@ const sendNotification = async(reaction:any,afterAppDomain:string,userId:UserId 
             user:true
         }
     })
-        const notification = await checkReminderAndCreateNotification(
+        const notificationPromise = checkReminderAndCreateNotification(
             userId,
             reaction.task.projectId,
             reaction.taskId,
@@ -157,6 +161,7 @@ const sendNotification = async(reaction:any,afterAppDomain:string,userId:UserId 
                 fromUserId:userId
             }
           );
+        const [devices, notification] = await Promise.all([devicesPromise, notificationPromise]);
 
         if(notification) {
             let notificationBody = reaction.description.content;

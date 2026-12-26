@@ -8,7 +8,7 @@ import type { TaskDetailKeyboardContext } from "./TaskDetailKeyboardContext";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 import { getTiptapEditorForMode } from "@/lib/snippets";
 const startedInPlace = () =>
-  !!window.__ticketStart && window.__ticketStart.path === window.location.pathname && !!document.querySelector('[data-ticket-start]:not([data-ticket-start="top"])');
+  !!window.__ticketStart && window.__ticketStart.path === window.location.pathname && !!document.querySelector('[data-ticket-start="bottom"], [data-ticket-start="firstUnread"] [data-ticket-first-unread]');
 function deferredDescriptionEditorSettled(scope: ParentNode) {
   const editor = getTiptapEditorForMode("read-edit-description");
   return !!editor && !editor.isDestroyed &&
@@ -155,6 +155,7 @@ export function useTaskDetailInitialScroll(context: TaskDetailKeyboardContext) {
         return () => clearTimeout(timeout);
       }
     }
+    return undefined;
   }, [_parsedTask.id, cachedLayout]);
 
   useEffect(false ? () => {} : () => {

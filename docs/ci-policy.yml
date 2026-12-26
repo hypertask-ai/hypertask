@@ -878,8 +878,8 @@ mcp_api_live_verify:
   credentials: [HYPERTASK_MCP_TOKEN]
   new_provider_keys: false
   script: .claude/skills/verify-mcp-api/bin/ht-verify-api
-  areas: [rest-tasks-boards, mcp-tools, auth-oauth, code-mode, rate-limit-headers]
-  mutates_production: false
+  areas: [rest-tasks-boards, mcp-tools, auth-oauth, code-mode, rate-limit-headers, write-idempotency]
+  mutates_production: sandbox_board_7049_temporary_task_deleted_by_the_same_run
   timeout_minutes: 10
 
 task_writer_pinned_eval:

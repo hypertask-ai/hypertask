@@ -3,9 +3,7 @@ import { instrumentedDynamicImport } from "@/lib/analytics/taskDetailPhaseTiming
 import { TaskRelations, ICycle } from "@/models/model";
 import { showAIChatInterfaceAtom, isAiChatSidebarModeAtom, tasksPlayListAtom } from "@/store";
 import DescriptionAndCommentsProvider from "@/lib/contexts/TaskDetail/DescriptionProvider";
-import { useFlag } from "@/hooks/useFlag";
 import { applyWaitingOnWrite } from "@/lib/waitingOn";
-import { HTPR_9939_INSTANT_TICKET_OPEN_FLAG } from "@/lib/flags/keys";
 import JumpToTopButton from "@/components/PageComponents/TaskDetail/JumpToTopButton";
 import { SettledComposerSlot } from "@/components/PageComponents/TaskDetail/CommentAndDescription/SettledComposerSlot";
 import { useThreadSettled } from "@/hooks/Task Detail/useThreadSettled";
@@ -63,14 +61,9 @@ import TaskInfo from "@/components/PageComponents/TaskDetail/TaskInfoColumn/Task
 import RemindMeComponent from "@/components/Modals/RemindMe/RemindMeComponent";
 import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/AppShellRail";
 import type { TaskDetailContext } from "./TaskDetailContext";
-const preloadClosedOverlays = () => void Promise.all([
-  import("@/components/Modals/LinksModal"), import("@/components/Modals/TaskEstimate/TaskEstimate"), import("@/components/Modals/TaskPriority"),
-  import("@/components/Modals/SubtaskLinkingModal/SubtaskLinking"), import("@/components/Modals/SubtaskLinkingModal/RemoveSubtask"),
-]).catch(() => {});
 export function TaskDetailPanels(context: TaskDetailContext) {
   const { embedded, _slugs, currentTask, setCurrentTask, showCommands, callback, commandContextOptions, showShortucts, scrollElementRef, _mbl, currentItemInTasksPlaylist, navigateToNextTask, searchParams, navigateToPreviousTask, dynamicElementRef, toggleDueDate, showAssignModal, toggleModal, _parsedTask, estimate_, priority_, labelsFromTQ, removeRelationHandler, toggleEstimateModal, toggleLabelModal, toggleMoveModal, toggleMoveToBoardModal, togglePriorityModal, dynamicTopValue, sectionsForProjectTQ, moveTaskToNextColumn, followers, onGoback, appShellRailOn, showTaskDeleteModal, deleteTask, carousalItems, setCarousalItems, showLinksModal, idToDelete, currentId, linksModalToggle, showMoveModal, moveTaskModalCallback, taskUpdateCommentsInCache, showCommentDeleteModal, setShowCommentDeleteModal, comments, setComments, showPriorityModal, showEstimateModal, showMoveTaskToBoard, setShowMoveTaskToBoard, showCreateLabelModal, setShowCreateLabelModal, setShowCommands, showDueDateModal, setDueDateCallback, showSubtaskLinkingModal, toggleSubtaskLinkingModal, callBackHandlerSubtaskLinking, showRemoveSubtaskModal, toggleRemoveSubtaskModal, callBackHandlerRemoveSubtask, showRemindMeModal, toggleRemindMeModal, currentUser } = context;
-  const instantTicketOpen = useFlag(HTPR_9939_INSTANT_TICKET_OPEN_FLAG);
-  useEffect(instantTicketOpen ? () => {} : preloadClosedOverlays, [instantTicketOpen]);
+  useEffect(() => {}, []);
   const { secondaryPanelsReady, cachedLayout, descriptionStart, liveRowsPendingFor } = useTaskContext();
   const serverRowsShown = liveRowsPendingFor(descriptionStart === "server");
   const { settled: threadSettled, slotRef: composerSlotRef } = useThreadSettled(!cachedLayout && Boolean(_mbl) && !embedded, !serverRowsShown);
@@ -182,7 +175,7 @@ export function TaskDetailPanels(context: TaskDetailContext) {
                   updateWaitingOn={updateWaitingOn}
                   updateCycle={updateCycle}
                 />
-                {!_mbl && ((false) || secondaryPanelsReady !== false) && (
+                {!_mbl && (secondaryPanelsReady !== false) && (
                   <TaskInfo
                     showAssignModal={showAssignModal}
                     toggleModal={toggleModal}

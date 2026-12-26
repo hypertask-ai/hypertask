@@ -102,6 +102,7 @@ const ImproveButton = ({ editor }: IProps) => {
       isImproving.current = false;
       setDisable(false);
     }
+    return undefined;
   };
   return (
     <AIEnhanceActionButton

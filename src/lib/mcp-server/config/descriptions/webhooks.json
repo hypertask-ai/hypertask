@@ -1,9 +1,9 @@
 {
   "name": "hypertask_webhooks",
-  "does": "Read or manage a managed agent’s signed outbound webhook and test or replay deliveries.",
-  "use_when": "Use to configure an agent callback or diagnose a specific failed delivery.",
-  "do_not_use_when": "Do not use for generic HTTP requests or agent creation; callbacks must belong to the authenticated agent or an owned agent.",
-  "parameters_and_caveats": "agent_id=self means the authenticated managed agent; humans supply an owned agent id. Test and replay send real deliveries, and configure or rotate returns a signing secret once.",
+  "does": "Read or manage a managed agent's signed outbound webhook and test or replay deliveries.",
+  "use_when": "Setting up an agent callback or diagnosing a failed delivery.",
+  "do_not_use_when": "Generic HTTP requests or agent creation.",
+  "parameters_and_caveats": "agent_id=self is the calling agent. test and replay send real deliveries; configure and rotate return a signing secret once.",
   "actions": {
     "get": {
       "tool": "hypertask_agent_webhook",

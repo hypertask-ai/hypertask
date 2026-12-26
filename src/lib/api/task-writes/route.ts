@@ -102,7 +102,10 @@ export function taskWriteHandler(
       return res.status(405).json(options.methodNotAllowed ?? { message: "Method not allowed" });
     }
     const headers = new Headers(req.headers as Record<string, string>);
-    const session = (await (options.authenticate ? options.authenticate(headers) : getSessionUser(headers)).catch(() => null)) ?? undefined;
+    const session = (await (options.authenticate ? options.authenticate(headers) : getSessionUser(headers)).catch((error: unknown) => {
+      console.warn("[taskWriteHandler] Could not read the session", error instanceof Error ? error.name : "unknown");
+      return null;
+    })) ?? undefined;
     let status = 500;
     try {
       const route = await loadRoute();

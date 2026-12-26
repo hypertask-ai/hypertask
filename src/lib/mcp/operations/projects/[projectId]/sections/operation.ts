@@ -1,3 +1,4 @@
+import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
@@ -88,6 +89,9 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
     }
     const { title, after_section_id: afterSectionId } = input.data
 
+    return await withIdempotentResponse(
+      { request, operation: 'create_section', ctx, projectId, requestBody: body },
+      async (keepClaim) => {
     const result = await createSection(
       {
         projectId,
@@ -108,6 +112,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       return NextResponse.json(errorPayload, { status: result.status })
     }
 
+    keepClaim()
     const section = result.section
     const taskCount = await prisma.task.count({
       where: {
@@ -138,6 +143,8 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
         message: 'Section created successfully'
       },
       { status: 200 }
+    )
+      },
     )
   } catch (error) {
     reportMcpOperationCrash(request, error)

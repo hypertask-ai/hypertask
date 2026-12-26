@@ -5,6 +5,8 @@ import "@/styles/globals.scss";
 import "@/styles/tailwindThemes/rounded.css";
 import "@/styles/tailwindThemes/graphite-2.css";
 import "../../tokens.css";
+import "@/styles/tiptap.module.scss";
+import "@/styles/messageItem.scss";
 import { cookies, headers } from "next/headers";
 import Script from "next/script";
 import Provider from "@/utils/Providers";
@@ -38,7 +40,6 @@ import { getServerInboxDocument } from "@/lib/firstScreen/serverInboxDocument";
 import { getServerTicketShell } from "@/lib/firstScreen/serverTicketShell";
 import { getFirstVisitFlagSeed } from "@/lib/firstScreen/serverFlags";
 import type { FirstScreenFlags } from "@/lib/firstScreen/contract";
-import { HTPR_9919_BATCH_LAYOUT_FLAGS_FLAG } from "@/lib/flags/definitions/htpr-9919-batch-layout-flags";
 import { resolveLayoutFlags } from "@/lib/firstScreen/layoutFlags";
 import type { BoardDisplay } from "@/lib/firstScreen/boardDisplay";
 import { buildTicketSidebarBootScript, TICKET_SIDEBAR_BOOT_CSS } from "@/lib/ticketSidebarBoot";
@@ -74,7 +75,7 @@ export default async function RootLayout(
   const firstScreenPromise = Promise.all([isMobileDevice(), getServerBoardDocument(), getServerInboxDocument(), getServerTicketShell()]);
   const identifyEventIds = Boolean(analyticsSession);
   const [batchLayoutFlags, squareCorners] = await Promise.all([
-    isFeatureEnabled(HTPR_9919_BATCH_LAYOUT_FLAGS_FLAG, analyticsSession?.id ?? -1),
+    Promise.resolve(true),
     isFeatureEnabled(HTPR_9000_SQUARE_CORNERS_FLAG, analyticsSession?.id ?? -1),
   ]);
   const [device, boardDocument, inboxDocument, ticketShellCandidate] = await firstScreenPromise;
@@ -142,6 +143,7 @@ export default async function RootLayout(
     <html
       lang="en"
       data-phone-zoom={phoneZoom ? "true" : undefined}
+      data-task-box-outlines="1"
       suppressHydrationWarning
       className={`${themeClassName} ${inter.variable} ${newsreader.variable} ${ibmPlexSans.variable} ${inter.className}`}
       data-theme={themeValue === "rounded" ? initialResolvedTheme : themeValue}

@@ -11,6 +11,7 @@
 - `tutorial-inbox` **Verified-unreachable**, same prerequisite. When the tutorial is on, the sample inbox is below scene 17, and E at scene 13 only fires after `j j k k` (E before that only shakes the hint).
 - `tutorial-task` **Verified-unreachable**, same prerequisite. The page renders the sample task only with the tutorial on; at scene 15 E advances, at scene 17 Enter on tomorrow returns to the sample inbox.
 - `tutorial-end` **Verified-unreachable**, same prerequisite. With `funnel_completed` the page would show "Let's get your team setup!" plus the login button; without it, "Well Done!".
+- `onboarding-create-team` A new user's onboarding includes Set up your workspace (`src/components/PageComponents/Onboarding/Screens/CreateTeamOnboardingScreen.tsx`) with team name, team size and role.
 
 ## How to get to it (user POV)
 

@@ -3,6 +3,7 @@ const test = require("node:test");
 const React = require("react");
 const { act } = React;
 const { createRoot } = require("react-dom/client");
+const { renderToStaticMarkup } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
@@ -108,15 +109,46 @@ test("shows the button past 320px, click and gg scroll to top", async () => {
   });
 });
 
-test("button stays clear of the open AI chat sidebar on desktop and keeps the mobile corner", async () => {
+test("button stays clear of the open AI chat sidebar on desktop", async () => {
   await withButton(async ({ dom, scroller }) => {
     await act(async () => scrollTo(dom, scroller, 500));
     const button = dom.window.document.querySelector('button[aria-label="Jump to top"]');
     const classes = button.className.split(/\s+/);
-    assert.ok(classes.includes("bottom-20"));
-    assert.ok(classes.includes("right-4"));
     assert.ok(classes.includes("md:bottom-6"));
     assert.ok(classes.includes("md:right-[calc(var(--ht-ai-sidebar-width,0px)_+_1.5rem)]"));
+  });
+});
+
+test("on phones the button sits left of Create task, level with it, and clear of Ask AI", async () => {
+  const pixels = (value) => [...value.matchAll(/(\d+)px/g)].reduce((sum, [, size]) => sum + Number(size), 0);
+  const { default: MobileButtons } = loadModule("src/components/Global/MobileCreateTaskButton.tsx", {
+    "@/lib/state": { useSetRecoilState: () => () => {} },
+    "@/store": { showCreateTaskModalAtom: {} },
+    "../ProviderGlobal/useGlobalUIState": { useGlobalUIState: () => ({ openAIChatInterface() {} }) },
+    "next/navigation": { usePathname: () => "/detail/project-15/1" },
+  });
+  const { default: usePublishComposerHeight } = loadModule("src/hooks/Task Detail/usePublishComposerHeight.ts");
+  const CommentBox = ({ height }) => { usePublishComposerHeight(height); return null; };
+  const phoneClass = (button, prefix) => button.className.split(/\s+/).find((name) => name.startsWith(prefix));
+  await withButton(async ({ dom, scroller }) => {
+    const { document } = dom.window;
+    const commentBox = createRoot(document.createElement("div"));
+    for (const height of [74, 174]) {
+      await act(async () => {
+        commentBox.render(React.createElement(CommentBox, { height }));
+        scrollTo(dom, scroller, 500);
+      });
+      const buttons = new JSDOM(renderToStaticMarkup(React.createElement(MobileButtons, { bottomOffset: height }))).window.document;
+      const create = buttons.querySelector('button[aria-label="Create task"]');
+      assert.deepEqual([phoneClass(create, "right-"), phoneClass(create, "w-"), phoneClass(create, "h-")], ["right-4", "w-12", "h-12"]);
+      const createMiddle = pixels(/bottom:([^;"]+)/.exec(create.getAttribute("style"))[1]) + 48 / 2;
+      const jump = document.querySelector('button[aria-label="Jump to top"]');
+      const jumpBottom = phoneClass(jump, "bottom-").replace(/var\((--[\w-]+),0px\)/, (_, name) => document.body.style.getPropertyValue(name));
+      assert.equal(pixels(jumpBottom) + 40 / 2, createMiddle, "level with Create task, also when the comment box grows");
+      assert.equal(pixels(phoneClass(jump, "right-")), 16 + 48 + 12, "12px left of Create task");
+    }
+    await act(async () => commentBox.unmount());
+    assert.equal(document.body.style.getPropertyValue("--ticket-composer-h"), "");
   });
 });
 

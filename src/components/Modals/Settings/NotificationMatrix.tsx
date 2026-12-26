@@ -1,6 +1,6 @@
 "use client";
 
-import axios from "axios";
+import { getJson, postJson } from "@/lib/httpClient";
 import { useEffect, useState } from "react";
 import SettingsToggle from "./SettingsToggle";
 
@@ -86,12 +86,12 @@ const NotificationMatrix = () => {
 
     const loadNotificationMatrix = async () => {
       try {
-        const response = await axios.get<NotificationMatrixResponse>(
+        const response = await getJson<NotificationMatrixResponse>(
           "/api/notifications/matrix"
         );
 
         if (isActive) {
-          setMatrix(seedNotificationMatrix(response.data));
+          setMatrix(seedNotificationMatrix(response));
         }
       } catch (error) {
         console.error("Failed to load notification settings:", error);
@@ -128,7 +128,7 @@ const NotificationMatrix = () => {
     setIsSaving(true);
 
     try {
-      await axios.post("/api/notifications/matrix", { matrix: nextMatrix });
+      await postJson("/api/notifications/matrix", { matrix: nextMatrix });
     } catch (error) {
       setMatrix(previousMatrix);
       console.error("Failed to update notification settings:", error);

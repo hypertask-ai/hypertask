@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import type { Project } from "@prisma/client";
+import { parseProjectId } from "@/lib/ids";
 
 export const BOARD_MEMORY_FILE_TYPE = "application/x-hypertask-board-memory";
 export const BOARD_MEMORY_CONFIG_FILE_TYPE =
@@ -63,11 +65,12 @@ export function containsUnsafeBoardMemoryContent(text: string) {
 }
 
 export function buildCustomInstructionSearchFilters(
-  projectId: number,
+  projectId: Project["id"],
   includeBoardMemory: boolean,
 ) {
+  const parsedProjectId = parseProjectId(projectId);
   const filters: unknown[] = [
-    ["projectId", "Eq", projectId],
+    ["projectId", "Eq", parsedProjectId.ok ? parsedProjectId.value : projectId],
     ["fileType", "NotEq", BOARD_MEMORY_CONFIG_FILE_TYPE],
   ];
 

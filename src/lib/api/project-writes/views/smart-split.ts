@@ -77,19 +77,20 @@ const uniqueSlug = async (
   excludingViewId?: string
 ) => {
   const base = slugify(title);
+  const views = await tx.view.findMany({
+    where: {
+      project_view_id: projectViewId,
+      slug: { startsWith: base },
+      ...(excludingViewId ? { id: { not: excludingViewId } } : {}),
+    },
+    select: { slug: true },
+  });
+  const takenSlugs = new Set(views.map((view) => view.slug));
   let candidate = base;
-  for (let suffix = 2; ; suffix += 1) {
-    const existing = await tx.view.findFirst({
-      where: {
-        project_view_id: projectViewId,
-        slug: candidate,
-        ...(excludingViewId ? { id: { not: excludingViewId } } : {}),
-      },
-      select: { id: true },
-    });
-    if (!existing) return candidate;
+  for (let suffix = 2; takenSlugs.has(candidate); suffix += 1) {
     candidate = `${base}-${suffix}`;
   }
+  return candidate;
 };
 
 const requireProjectAccess = async (projectId: ProjectId | number, userId: UserId | number) => {
@@ -188,7 +189,7 @@ const updateLabelPayloads = async (
   operation: { renameTo: string } | { remove: true },
   excludingViewId?: string
 ) => {
-  const protectedViews = await tx.view.findMany({
+  const protectedViewsPromise = tx.view.findMany({
     where: {
       project_view_id: projectViewId,
       ...(excludingViewId ? { id: { not: excludingViewId } } : {}),
@@ -200,18 +201,7 @@ const updateLabelPayloads = async (
     },
     select: { board_filters: true },
   });
-  if (
-    protectedViews.some((view) =>
-      getLabelReferences(view.board_filters).includes(labelId)
-    )
-  ) {
-    throw new SmartSplitError(
-      "Another member's private view uses this smart split. Ask them to remove it before changing the split.",
-      409
-    );
-  }
-
-  const views = await tx.view.findMany({
+  const viewsPromise = tx.view.findMany({
     where: {
       project_view_id: projectViewId,
       ...(excludingViewId ? { id: { not: excludingViewId } } : {}),
@@ -225,19 +215,34 @@ const updateLabelPayloads = async (
     },
     select: { id: true, board_filters: true },
   });
-  for (const view of views) {
+  const [protectedViews, views] = await Promise.all([
+    protectedViewsPromise,
+    viewsPromise,
+  ]);
+  if (
+    protectedViews.some((view) =>
+      getLabelReferences(view.board_filters).includes(labelId)
+    )
+  ) {
+    throw new SmartSplitError(
+      "Another member's private view uses this smart split. Ask them to remove it before changing the split.",
+      409
+    );
+  }
+
+  const updates = views.flatMap((view) => {
     const nextFilters = "renameTo" in operation
       ? replaceLabelNameInBoardFilters(view.board_filters, labelId, operation.renameTo)
       : removeLabelFromBoardFilters(view.board_filters, labelId);
-    if (nextFilters !== view.board_filters) {
-      await tx.view.update({
-        where: { id: view.id },
-        data: {
-          board_filters: sanitizeBoardFilters(nextFilters) as Prisma.InputJsonValue,
-        },
-      });
-    }
-  }
+    if (nextFilters === view.board_filters) return [];
+    return [{
+      where: { id: view.id },
+      data: {
+        board_filters: sanitizeBoardFilters(nextFilters) as Prisma.InputJsonValue,
+      },
+    }];
+  });
+  await Promise.all(updates.map((update) => tx.view.update(update)));
 };
 
 const createSmartSplit = async (

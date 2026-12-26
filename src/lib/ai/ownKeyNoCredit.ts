@@ -1,12 +1,13 @@
 import { classifySafeProviderError } from "@/app/api/ai/_lib/aiFunding";
 import { ownKeyProviderName } from "@/lib/ai/chatStream/errors";
+import type { UserId } from "@/lib/ids";
 
 export const OWN_KEY_NO_CREDIT_ERROR_NAME = "OwnKeyNoCreditError";
 
 export async function ownKeyNoCreditRefusal(
   provider: string | null | undefined,
   error: unknown,
-  userId: number,
+  userId: UserId | number,
 ) {
   const name = ownKeyProviderName(provider);
   if (!name || classifySafeProviderError(error) !== "credit_exhausted") return null;

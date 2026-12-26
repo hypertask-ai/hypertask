@@ -67,6 +67,7 @@ export async function findGeneralNavigationSession(
     if (session) return session.id;
     cursor = excludeAgent && "nextCursor" in page.data ? page.data.nextCursor ?? undefined : undefined;
   } while (cursor);
+  return undefined;
 }
 
 export function initialChatSessionId(sessions: IChatSession[], selected: string | null, preserveSelection: boolean, navigationKey?: string | null, boardId?: number): string | null {
