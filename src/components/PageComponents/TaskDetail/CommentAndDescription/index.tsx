@@ -276,7 +276,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
         })}
       </div>
       {!cachedLayout && !_mbl && secondaryPanelsReady !== false && (
-        <SettledComposerSlot settled={threadSettled} slotRef={composerSlotRef}><NewCommentComponent /></SettledComposerSlot>
+        <SettledComposerSlot settled={threadSettled} inPlace={threadRows.length > 0} slotRef={composerSlotRef}><NewCommentComponent /></SettledComposerSlot>
       )}
       {cachedLayout && !_mbl && ((secondaryPanelsReady !== false && <NewCommentComponent />))}
       {cachedLayout && !uploadingDescription && !hasDraft && <DescriptionPages />}
