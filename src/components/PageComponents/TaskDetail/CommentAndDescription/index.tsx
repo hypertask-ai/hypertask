@@ -285,7 +285,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
       )}
     </BaseCommentAndDescriptionContainer>
   );
-  return <TaskPagesProvider>{content}</TaskPagesProvider>;
+  return cachedLayout || steadyRows ? <TaskPagesProvider>{content}</TaskPagesProvider> : content;
 };
 
 type DescriptionAuthor = {
@@ -337,6 +337,7 @@ const Description = ({
   reactions: React.ReactNode;
 }) => {
   const { cachedLayout } = useTaskContext();
+  const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
   return (
     <>
       <DescriptionContainer>
@@ -350,11 +351,18 @@ const Description = ({
         <DescriptonBody draftTQ={draftsFromTQ} />
         {isUploadingDescription && <UploadingDescriptionContainer />}
         {reactions}
-        {isUploadingDescription || hasDraft ? null : (
+        {isUploadingDescription || hasDraft ? null : cachedLayout ? (
+          <DescriptionSubTask />
+        ) : steadyRows ? (
           <>
             <DescriptionSubTask />
-            {!cachedLayout && <DescriptionPages />}
+            <DescriptionPages />
           </>
+        ) : (
+          <TaskPagesProvider>
+            <DescriptionSubTask />
+            <DescriptionPages />
+          </TaskPagesProvider>
         )}
       </DescriptionContainer>
     </>
