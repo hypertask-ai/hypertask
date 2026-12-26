@@ -8,7 +8,7 @@ import {
 } from "@/components/Common/CommonModalComponents";
 import { useGetAllProjectsMinimal } from "@/hooks/MultiPages/useGetAllProjectsMinimal";
 import { IProject, ITask } from "@/models/model";
-import axios from "axios";
+import { postJson } from "@/lib/httpClient";
 import {
   ChangeEvent,
   useCallback,
@@ -64,14 +64,14 @@ const SearchTasks = ({
     setLoadError(false);
     const timeout = setTimeout(async () => {
       try {
-        const response = await axios.post("/api/tasks/searchAll", {
+        const response = await postJson("/api/tasks/searchAll", {
           projectIds,
           ...(searchQuery
             ? { searchQuery }
             : { mode: "recent", currentTaskId }),
         });
         if (!active) return;
-        const results = Array.isArray(response.data) ? response.data : [];
+        const results = Array.isArray(response) ? response : [];
         setTasks(
           results.filter((task: ITask) => task.id !== currentTaskId)
         );
