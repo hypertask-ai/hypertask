@@ -1,5 +1,6 @@
 import { isQuestionComment } from "@/lib/inboxDecisions";
 import { inboxConfig } from "@/lib/configs/inbox.config";
+import type { TaskId } from "@/lib/ids";
 
 export { isQuestionComment };
 
@@ -9,7 +10,7 @@ type MentionRow = {
   comment?: { text?: string | null } | null;
   earnedAt?: string | Date;
   createdAt: string | Date;
-  taskId: number | null;
+  taskId: TaskId | number | null;
 };
 
 export function isQuietAgentMention(

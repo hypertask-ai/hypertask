@@ -6,6 +6,7 @@ import prisma from "@/lib/prisma";
 import { broadcastBoardChange } from "@/lib/realtime/server";
 import getProjectView from "@/utils/controllers/projects/views/viewsHelperAPIfunctions";
 import { Prisma } from "@prisma/client";
+import type { ProjectId, UserId } from "@/lib/ids";
 
 type ResetMode = "ResetCurrent" | "ResetToDefault";
 const SERIALIZABLE_ATTEMPTS = 3;
@@ -18,7 +19,7 @@ const isResetMode = (value: unknown): value is ResetMode =>
 export async function resetUserProjectViewState(
   tx: Prisma.TransactionClient,
   projectViewId: string,
-  userId: number,
+  userId: UserId | number,
   mode: ResetMode,
 ) {
   const key = {
@@ -65,8 +66,8 @@ export async function resetUserProjectViewState(
 }
 
 export async function runSerializableViewReset(
-  projectId: number,
-  userId: number,
+  projectId: ProjectId | number,
+  userId: UserId | number,
   mode: ResetMode,
   database: Pick<typeof prisma, "$transaction"> = prisma,
 ) {

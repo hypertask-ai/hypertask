@@ -87,8 +87,8 @@ test("feature-area journeys also retry with feedback before being kept", async (
     return prompts.length === 1 ? journey([SHORTCUTS, TASKS], SHORTCUTS) : fixed;
   } });
   assert.equal(prompts.length, 3);
-  assert.match(prompts[1], /DATA: FEATURE PAGE/);
-  assert.ok(prompts[1].includes(`Earlier try: expect path ${SHORTCUTS} was visited earlier before navigating to ${TASKS}`));
+  assert.match(prompts[2], /DATA: FEATURE PAGE/);
+  assert.ok(prompts[2].includes(`Earlier try: expect path ${SHORTCUTS} was visited earlier before navigating to ${TASKS}`));
   assert.deepEqual(plan.items.map((item) => item.journey), ["change:primary", "area:shortcuts"]);
   assert.deepEqual(plan.items[1].actions, fixed.actions);
   assert.equal(plan.unevaluated, "");

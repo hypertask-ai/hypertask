@@ -1,0 +1,52 @@
+name: MCP API live verify
+on:
+  schedule:
+    - cron: '41 4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mcp-api-live-verify-production
+  cancel-in-progress: false
+jobs:
+  drive:
+    name: mcp-api-live-verify (${{ matrix.area }})
+    if: github.ref == 'refs/heads/production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        area:
+          - rest-tasks-boards
+          - mcp-tools
+          - auth-oauth
+          - code-mode
+          - rate-limit-headers
+          - write-idempotency
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: ^24.22.1
+          check-latest: true
+      - name: Drive the live API
+        env:
+          AREA: ${{ matrix.area }}
+          HYPERTASKS_JWT_TOKEN: ${{ secrets.HYPERTASK_MCP_TOKEN }}
+        run: |
+          if [ -z "$HYPERTASKS_JWT_TOKEN" ]; then
+            echo "::error::not tested: HYPERTASK_MCP_TOKEN is missing"
+            exit 1
+          fi
+          .claude/skills/verify-mcp-api/bin/ht-verify-api drive "$AREA" --base-url https://app.hypertask.ai --out "$RUNNER_TEMP/mcp-api-live-verify"
+      - name: Upload the drive evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mcp-api-live-verify-${{ matrix.area }}
+          path: ${{ runner.temp }}/mcp-api-live-verify
+          if-no-files-found: warn
+          retention-days: 14

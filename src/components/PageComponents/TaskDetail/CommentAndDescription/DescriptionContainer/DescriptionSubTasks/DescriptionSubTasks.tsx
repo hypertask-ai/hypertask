@@ -21,7 +21,7 @@ import { QuietAddLink } from "@/components/PageComponents/TaskDetail/MainPageCom
 
 const DescriptionSubTask = () => {
   const { currentTask, editMode, toggleSubtaskLinkingModal, cachedLayout } = useTaskContext();
-  const { loading, hasPages, createAndOpenPage } = useTaskPages();
+  const { hasPages, createAndOpenPage } = useTaskPages();
   const inboxFlow = useSearchParams()?.get("inboxFlow");
   const queryClient = useQueryClient();
   const { authenticatedUserId } = useAuth();
@@ -108,7 +108,7 @@ const DescriptionSubTask = () => {
             />
           </QuietAddLink>
 
-          {(cachedLayout || (!loading && !hasPages)) && (
+          {(cachedLayout || !hasPages) && (
             <QuietAddLink label="Add page" onClick={() => void createAndOpenPage()} className="mt-2 mb-3" />
           )}
         </div>

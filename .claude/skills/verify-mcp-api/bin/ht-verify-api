@@ -1,22 +1,30 @@
 #!/usr/bin/env node
+const { randomUUID } = require("node:crypto");
 const { mkdirSync, writeFileSync } = require("node:fs");
 const path = require("node:path");
 const { parseArgs } = require("node:util");
 const battery = require("../data/search-battery.json");
 
-const AREAS = ["rest-tasks-boards", "mcp-tools", "auth-oauth", "code-mode", "rate-limit-headers"];
+const AREAS = ["rest-tasks-boards", "mcp-tools", "auth-oauth", "code-mode", "rate-limit-headers", "write-idempotency"];
+const SANDBOX_BOARD = "7049";
+const PRODUCTION_BOARDS = [15, 4060];
 const PROTOCOL_VERSIONS = ["2026-07-28", "2025-11-25", "2025-03-26"];
 const PROBED_PROTOCOLS = ["2025-03-26", "2025-06-18", "2026-07-28"];
 const DISCOVER_PROTOCOL = "2026-07-28";
 const TOOL_LIST_ROUTES = { default: "/mcp", meta: "/mcp?tools=meta", code: "/mcp?mode=code" };
 const META_TOOLS = ["hypertask_search_tools", "hypertask_describe_tool"];
+const DEFAULT_LIST_BYTES = 115_000;
 const LEAN_LIST_BYTES = 4096;
 const SEARCH_BYTES = 8192;
 const HIT_RATE = 0.95;
 const CALL_CAP = 25;
+const CPU_STOP_MS = 2000;
 const RATE_SAMPLES = 3;
 const UNTIMED_TOKEN = /^(htk_|htmk_|httk_)/;
 const RATE_HEADERS = /^((x-)?ratelimit.*|retry-after)$/i;
+const RATE_FIELDS = ["limit", "remaining", "reset"];
+const RATE_WINDOW_SECONDS = 60;
+const CLOCK_SKEW_SECONDS = 5;
 const CODE_SEARCH = "hypertask_code_search";
 const CODE_EXECUTE = "hypertask_code_execute";
 const KEPT_HEADERS = ["content-type", "server-timing", "www-authenticate", "mcp-protocol-version"];
@@ -41,6 +49,7 @@ async function call(base, method, route, { auth = true, body, headers: extraHead
   if (auth && token) headers.authorization = `Bearer ${token}`;
   if (body) headers["content-type"] = "application/json";
   if (extraHeaders) Object.assign(headers, extraHeaders);
+  const sentAt = Date.now() / 1000;
   const started = performance.now();
   const response = await fetch(new URL(route, base), {
     method, headers, body: body && JSON.stringify(body), redirect: "manual", signal: AbortSignal.timeout(30000),
@@ -49,7 +58,7 @@ async function call(base, method, route, { auth = true, body, headers: extraHead
   let json = null;
   try { json = JSON.parse(text.startsWith("event:") ? text.split("\ndata: ")[1] : text); } catch {}
   const kept = Object.fromEntries([...response.headers].filter(([name]) => KEPT_HEADERS.includes(name) || RATE_HEADERS.test(name)));
-  return { status: response.status, ms: Math.round(performance.now() - started), bytes: Buffer.byteLength(text), headers: kept, json };
+  return { status: response.status, sentAt, receivedAt: Date.now() / 1000, ms: Math.round(performance.now() - started), bytes: Buffer.byteLength(text), headers: kept, json };
 }
 
 let rpcId = 0;
@@ -76,6 +85,31 @@ function serverTiming(r) {
   return Object.fromEntries(entries.filter(([, duration]) => duration).map(([phase, duration]) => [phase, Number(duration)]));
 }
 
+function rateWindow(r) {
+  return Object.fromEntries(RATE_FIELDS.map((field) => {
+    const value = r.headers[`x-ratelimit-${field}`] ?? "";
+    return [field, /^\d+$/.test(value) ? Number(value) : null];
+  }));
+}
+
+function rateProblems(r) {
+  const window = rateWindow(r);
+  const missing = RATE_FIELDS.filter((field) => window[field] === null).map((field) => `${field} is not an integer`);
+  if (missing.length) return missing;
+  const { limit, remaining, reset } = window;
+  return [
+    limit < 1 && "limit is below 1",
+    remaining > limit && "remaining is above limit",
+    reset <= r.sentAt - CLOCK_SKEW_SECONDS && "reset is in the past",
+    reset > r.receivedAt + RATE_WINDOW_SECONDS + CLOCK_SKEW_SECONDS && "reset is beyond the window",
+  ].filter(Boolean);
+}
+
+function remainingIncreases(samples) {
+  const windows = samples.map(rateWindow);
+  return windows.slice(1).filter((window, i) => window.reset !== null && window.reset === windows[i].reset && window.remaining > windows[i].remaining).length;
+}
+
 async function negotiateProtocol(base, t, requested) {
   const headers = { "mcp-protocol-version": requested };
   const init = await rpc(base, "initialize", { ...INIT, protocolVersion: requested }, true, { headers });
@@ -98,8 +132,9 @@ async function measureToolLists(base, t) {
   for (const [mode, route] of Object.entries(TOOL_LIST_ROUTES)) {
     const list = await rpc(base, "tools/list", {}, true, { route });
     const names = toolNames(list);
-    t(`tools/list size ${mode}`, rpcOk(list) && names.length > 0, list, {
-      route, count: names.length, estimatedTokens: Math.ceil(list.bytes / 4),
+    const limitBytes = mode === "default" ? DEFAULT_LIST_BYTES : null;
+    t(`tools/list size ${mode}`, rpcOk(list) && names.length > 0 && (limitBytes === null || list.bytes <= limitBytes), list, {
+      route, count: names.length, estimatedTokens: Math.ceil(list.bytes / 4), limitBytes,
       ...(mode === "meta" ? { honored: names.length > 0 && names.every((name) => META_TOOLS.includes(name)) } : {}),
     });
   }
@@ -162,6 +197,10 @@ async function sandboxProbes(base, t) {
   const marker = "verify-api-expected-failure";
   const thrown = (await execute(base, `throw new Error('${marker}')`)).json?.result;
   t("code execute reports errors", thrown?.isError === true && Boolean(thrown.content?.some((item) => item.text?.includes(marker))), null);
+  const loop = await execute(base, "while(true){}");
+  const stopped = loop.json?.result;
+  const cpuError = stopped?.content?.find((item) => /\bCPU\b/.test(item.text ?? ""))?.text ?? null;
+  t("code execute stops a CPU loop", loop.status === 200 && stopped?.isError === true && cpuError !== null && loop.ms < CPU_STOP_MS, loop, { cpuError, limitMs: CPU_STOP_MS });
 }
 
 async function checkPagination(base, t) {
@@ -176,6 +215,27 @@ async function checkPagination(base, t) {
   t("cursor pagination", second.status === 200 && Array.isArray(second.json?.tasks) && duplicates.length === 0, second, {
     exercised: true, page1: firstIds.length, page2: secondIds.length, duplicates,
   });
+}
+
+function sandboxBoard(value = SANDBOX_BOARD) {
+  const id = /^[1-9]\d*$/.test(value) ? Number(value) : NaN;
+  if (!Number.isSafeInteger(id)) throw fail("usage", "--board must be a positive board id");
+  if (PRODUCTION_BOARDS.includes(id)) throw fail("usage", `board ${id} is a production board; use a sandbox board`);
+  return id;
+}
+
+async function taskIdsTitled(base, board, title) {
+  const list = await call(base, "GET", `/api/mcp/tasks?project_id=${board}&limit=100&sort_by=id&sort_order=desc`);
+  const tasks = list.json?.tasks;
+  return { list, ids: Array.isArray(tasks) ? tasks.filter((task) => task?.title === title).map((task) => task.id) : null };
+}
+
+async function removeTask(base, t, taskId) {
+  const removed = await call(base, "POST", "/api/mcp/tasks/delete", { body: { task_id: taskId } }).catch(() => null);
+  t("temporary task deleted", removed?.status === 200 && removed.json?.success === true, removed, { taskId });
+  const readback = await call(base, "GET", `/api/mcp/tasks?task_id=${taskId}`).catch(() => null);
+  const task = readback?.json?.task ?? readback?.json?.tasks?.find((item) => item?.id === taskId);
+  t("temporary task gone", readback?.status === 404 || (readback?.status === 200 && task?.id === taskId && task.status === "Deleted"), readback, { taskId });
 }
 
 async function doctor(base, t) {
@@ -254,18 +314,50 @@ const drives = {
     for (const route of ["/api/mcp/projects", "/api/mcp/tasks?limit=5", "/api/mcp/tasks/mine?limit=5"]) {
       const samples = [];
       for (let i = 0; i < RATE_SAMPLES; i++) samples.push(await call(base, "GET", route));
-      t(`observed ${route}`, samples.every((r) => r.status === 200), null, {
+      const problems = samples.map(rateProblems);
+      t(`rate limit headers ${route}`, problems.every((found) => found.length === 0) && samples.every((r) => r.status === 200), null, {
         statuses: samples.map((r) => r.status),
+        problems,
+        remainingIncreases: remainingIncreases(samples),
         clientMs: samples.map((r) => r.ms),
         rateLimitHeaders: samples.map((r) => Object.fromEntries(Object.entries(r.headers).filter(([name]) => RATE_HEADERS.test(name)))),
         serverTiming: samples.map(serverTiming),
       });
     }
   },
+  async "write-idempotency"(base, t, { board }) {
+    const projectId = sandboxBoard(board);
+    requireToken();
+    const key = `ht-verify-api-${randomUUID()}`;
+    const title = `Idempotency check ${key}`;
+    const request = { headers: { "idempotency-key": key }, body: { project_id: projectId, title, description: "Temporary ticket from ht-verify-api. Safe to delete." } };
+    const created = new Set();
+    const create = async (name) => {
+      const response = await call(base, "POST", "/api/mcp/tasks/create", request);
+      const taskId = response.json?.task?.id;
+      if (Number.isSafeInteger(taskId)) created.add(taskId);
+      t(name, response.status === 200 && response.json?.success === true && Number.isSafeInteger(taskId), response, { board: projectId, taskId: taskId ?? null });
+      return response;
+    };
+    try {
+      const first = await create("first create");
+      const second = await create("repeated create");
+      t("repeat returns the same task", created.size === 1 && first.json?.task?.id === second.json?.task?.id && second.json?.idempotent_replayed === true, null, { taskIds: [...created], replayed: second.json?.idempotent_replayed === true });
+      const changed = await call(base, "POST", "/api/mcp/tasks/create", { ...request, body: { ...request.body, description: "A different body for the same key." } });
+      const strayId = changed.json?.task?.id;
+      if (Number.isSafeInteger(strayId)) created.add(strayId);
+      const isProblem = (changed.headers["content-type"] ?? "").startsWith("application/problem+json");
+      t("changed body refused", changed.status === 422 && changed.json?.code === "idempotency_key_mismatch" && isProblem && strayId === undefined, changed, { code: changed.json?.code ?? null, taskId: strayId ?? null });
+    } finally {
+      const { list, ids } = await taskIdsTitled(base, projectId, title).catch(() => ({ list: null, ids: null }));
+      t("board holds one task", ids?.length === 1 && created.has(ids[0]), list, { taskIds: ids });
+      for (const taskId of new Set([...created, ...(ids ?? [])])) await removeTask(base, t, taskId);
+    }
+  },
 };
 
 async function main() {
-  const { values, positionals } = parseArgs({ allowPositionals: true, strict: false, options: { "base-url": { type: "string" }, out: { type: "string" } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, strict: false, options: { "base-url": { type: "string" }, out: { type: "string" }, board: { type: "string" } } });
   const [command, area] = positionals;
   const base = values["base-url"];
   const checks = [];
@@ -273,9 +365,9 @@ async function main() {
   let error = null;
   try {
     if (!base || !(command === "doctor" || (command === "drive" && AREAS.includes(area) && values.out))) {
-      throw fail("usage", `usage: ht-verify-api doctor --base-url <url> [--out <dir>] | drive <${AREAS.join("|")}> --base-url <url> --out <dir>`);
+      throw fail("usage", `usage: ht-verify-api doctor --base-url <url> [--out <dir>] | drive <${AREAS.join("|")}> --base-url <url> --out <dir> [--board <sandbox id>]`);
     }
-    await (command === "doctor" ? doctor : drives[area])(base, t);
+    await (command === "doctor" ? doctor : drives[area])(base, t, values);
   } catch (e) {
     error = { code: e.code ?? "request_failed", message: e.message };
   }

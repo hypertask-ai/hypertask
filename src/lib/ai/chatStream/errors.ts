@@ -74,7 +74,10 @@ export async function normalizeProviderAuthError(error: unknown, userId: number)
     ) {
       const enabled = await import("@/lib/flags")
         .then(() => Promise.resolve(true))
-        .catch(() => false);
+        .catch((flagsError: unknown) => {
+          console.warn("[ai/chat/stream] Could not load the feature flags", flagsError instanceof Error ? flagsError.name : "unknown");
+          return false;
+        });
       if (!enabled) return error;
       const refusal = new Error("DeepSeek rejected your AI key. Update it in Settings > AI keys, then try again.");
       refusal.name = "AiProviderAuthenticationError";
