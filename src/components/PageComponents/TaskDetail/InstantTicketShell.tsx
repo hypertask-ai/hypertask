@@ -52,7 +52,7 @@ const pullRequestLines = (pullRequests: ITask["pullRequests"]) => !!pullRequests
         <span key={id} className="flex w-full min-w-0 items-center gap-1.5 overflow-hidden py-0.5">
           <Icon size={14} strokeWidth={1.8} className="shrink-0" style={{ color }} />
           <span className="min-w-0 flex-1 truncate text-white-black">#{number} {repositoryName}</span>
-          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold leading-none" style={{ color }}>
+          <span className="inline-flex shrink-0 items-center gap-1 text-micro font-semibold leading-none" style={{ color }}>
             <span className="size-1.5 rounded-full" style={{ backgroundColor: color }} />
             {label}
           </span>
@@ -77,7 +77,7 @@ function waitingOnLine(task: ITask, loaded: ITask | undefined, viewer: Viewer, n
 }
 
 const relatedTickets = (loaded: ITask) => buildRelationSections(loaded).map(({ title, items }) => (
-  <div key={title} className="flex w-full shrink-0 flex-col items-start gap-2 text-[#8E9093]">
+  <div key={title} className="flex w-full shrink-0 flex-col items-start gap-2 text-text-light-gray">
     <span className="font-medium text-text-light-gray max-md:text-meta">{title}</span>
     <div className="flex w-full min-w-0 flex-col gap-1">
       {items.map(({ relation, task }) => task && (
@@ -93,14 +93,14 @@ const relatedTickets = (loaded: ITask) => buildRelationSections(loaded).map(({ t
 function ticketRows(task: ITask, loaded: ITask | undefined, viewer: Viewer, now: number, isMbl: boolean): [string, ReactNode][] {
   const { humanAssignees, agentAssignees } = splitAssignees(task.assignees?.filter((row) => !row.agentId || row.agent || row.userId === viewer?.id));
   const pill = (text: string | undefined, dot?: string) => text && (
-    <span key={text} className="inline-flex min-h-[20px] w-fit max-w-full items-center gap-1 rounded-sm bg-label-span px-1.5 py-0.5 text-dense font-medium leading-none text-white-black">
+    <span key={text} className={cn("inline-flex min-h-[20px] w-fit max-w-full items-center gap-1 rounded-sm bg-label-span px-1.5 py-0.5 font-medium leading-none text-white-black", isMbl ? "text-meta" : "text-dense")}>
       {dot && <span className="size-[7px] shrink-0 rounded-full" style={{ backgroundColor: dot }} />}
       <span className="truncate">{text}</span>
     </span>
   );
   const plain = (text: string | undefined) => text && (isMbl ? pill(text) : <span className="block max-w-full truncate text-text-light-gray">{text}</span>);
   const people = (users: { id: number | string; displayName?: string | null }[]) => users.length > 0 && (
-    <div className={isMbl ? "flex flex-wrap gap-1" : "space-y-3 pb-[12px] font-medium"}>
+    <div className={isMbl ? "flex flex-wrap gap-1" : "space-y-3 pb-[12px] font-medium text-text-light-gray"}>
       {users.map((user) => isMbl ? pill(user.displayName ?? "") : (
         <div key={user.id} className="flex min-h-[21px] items-center gap-2">
           <span className="size-4 shrink-0 rounded-full bg-label-span" />
