@@ -27,8 +27,9 @@ import { AuthedUser, ProviderId } from "@/lib/ai/chatStream/types";
 import { loadActingAgent } from "@/lib/ai/tools/helpers";
 import { resolveModelSelection, selectionFromModelOption, ModelSelection, defaultModelSelection, selectModel } from "@/lib/ai/chatStream/models";
 import type { AutoModelShadowTurn } from "@/lib/ai/jevAutoModelShadow";
+import type { UserId } from "@/lib/ids";
 
-const autoModelShadowAllowed = (userId: number) => import("@/app/api/ai/_lib/autoModelShadow").then(({ autoModelShadowEnabled }) => autoModelShadowEnabled(userId)).catch((error: unknown) => {
+const autoModelShadowAllowed = (userId: UserId | number) => import("@/app/api/ai/_lib/autoModelShadow").then(({ autoModelShadowEnabled }) => autoModelShadowEnabled(userId)).catch((error: unknown) => {
   console.warn("[ai/chat/stream] Could not check the auto model shadow flag", error instanceof Error ? error.name : "unknown");
   return false;
 });

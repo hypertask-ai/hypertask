@@ -8,11 +8,12 @@ import {
   getBoardGithubSettings,
   saveBoardGithubRepositories,
 } from "@/lib/github/boardRepositories";
+import type { ProjectId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-type RouteContext = { params: Promise<{ projectId: string }> };
+type RouteContext = { params: Promise<{ projectId: ProjectId | string }> };
 
 const repositorySelectionSchema = z.object({
   repositoryIds: z.array(z.string()).max(50),
