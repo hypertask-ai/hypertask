@@ -584,6 +584,7 @@ test("a request-supplied shared or managed key is refused the Luna default", asy
 test("conversation titles never apply the OpenAI-only default, so a supplied gateway key never runs Luna", async () => {
   const resolved = [];
   const title = moduleWithStubs("src/lib/ai/chatStream/title.ts", {
+    "@/lib/ids": load(path.join(root, "src/lib/ids.ts")),
     "@/lib/aiModelOptions": catalog,
     "@/app/api/ai/_lib/byokKeys": {
       getAiDefaultModelContext: async () => ({ haiku55Enabled: true, plan: "Pro", hasByok: false, byok: undefined, openaiOnlyDefaultEnabled: true, hasDirectOpenAiKey: true, hasClaudeRoute: false }),

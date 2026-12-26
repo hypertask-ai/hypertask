@@ -460,3 +460,16 @@ export function filterOneImagePass(text: string, allowedSrcs: Set<string>) {
     i = end + 1;
   }
 }
+
+export function createDocumentAttachmentSummary(files: TaskWriterFile[]) {
+  const namedFiles = files
+    .map((file) => file.fileName || file.url || file.base64 || file.data || "")
+    .filter(Boolean);
+  if (namedFiles.length === 0) return "";
+  return namedFiles
+    .map(
+      (name, index) =>
+        `--- Content from ${name} ---\nChunk 1:\n[Attached file ${index + 1}: ${name}]`
+    )
+    .join("\n");
+}

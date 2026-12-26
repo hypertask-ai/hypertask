@@ -11,8 +11,10 @@ import type { TAiProviderKey, TByokProviderKey } from "@/lib/aiProviders";
 import type { CustomEndpointConfig } from "@/lib/ai/customEndpoint";
 import { BASETEN_MODEL_SLUGS, getAiProviderInfo } from "@/lib/aiProviders";
 import { fetchGoogleDirect } from "./modelProviderGoogleCredit";
+import { anthropicPromptRepairMiddleware } from "./anthropicPromptRepair";
+import { providerErrorDetails } from "./providerErrorDetails";
 import {
-  anthropicMonthlyCreditLimitUsd, classifySafeProviderError, extractHttpStatusCode,
+  anthropicMonthlyCreditLimitUsd,
   formatUsd, hypertaskGatewayFundingSourceForPlan, incidentTitle, isPaidVercelGatewayFallbackAllowed,
   isPlatformAnthropicCredential, isVercelAiGatewayKey, platformAnthropicApiKey, utcDayKey,
   utcMonthBounds, utcMonthKey,
@@ -21,6 +23,7 @@ import {
 } from "./aiFundingHelpers";
 
 export * from "./aiFundingHelpers";
+export * from "./providerErrorDetails";
 
 export const PLATFORM_ANTHROPIC_USAGE_PROVIDER = "platform:anthropic";
 
@@ -259,8 +262,7 @@ export function createFundingGatewayClient(options: { apiKey: string }) {
 }
 
 function safeProviderError(error: unknown): Error {
-  const message = classifySafeProviderError(error);
-  const statusCode = extractHttpStatusCode(error);
+  const { errorClass: message, statusCode, providerErrorType } = providerErrorDetails(error);
   const normalized = APICallError.isInstance(error)
     ? new APICallError({
       message,
@@ -270,7 +272,7 @@ function safeProviderError(error: unknown): Error {
       isRetryable: error.isRetryable === true,
     })
     : new Error(message);
-  if (statusCode !== null) Object.assign(normalized, { statusCode });
+  Object.assign(normalized, { providerErrorType, ...(statusCode !== null ? { statusCode } : {}) });
   if (error instanceof Error && error.name === "AbortError") normalized.name = "AbortError";
   return normalized;
 }
@@ -343,7 +345,7 @@ export function createFundingAnthropicLanguageModel(
 ): LanguageModel {
   return wrapLanguageModel({
     model: createAnthropic({ apiKey })(modelId),
-    middleware: providerErrorBoundary,
+    middleware: [providerErrorBoundary, anthropicPromptRepairMiddleware],
   });
 }
 

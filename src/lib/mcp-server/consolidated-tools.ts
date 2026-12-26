@@ -5,6 +5,7 @@ import { hasDataPermission, hasManagementReadPermission, hasManagementWritePermi
 import type { PortableTool } from './stateless-http'
 import { CONSOLIDATED_OUTPUT_SCHEMA, formatToolResponse } from './tool-response'
 import { nearestFieldName } from './nearest-field'
+import { assertToolProjection, projectToolRows } from './projectionFields'
 import { createMetaTools } from './deferred-tools'
 import { annotationsForActions } from './config/tool-annotations'
 import type { AgentRole } from '@/lib/mcp/agents/scopes'
@@ -13,7 +14,7 @@ import { AuthorizationError, ValidationError } from './utils/errors'
 import { frozenJsonSchema, memoizeFor } from './jsonSchemaCache'
 
 export type ToolCaller = { managementPermissions?: ManagementPermissions; agent?: boolean; teamScoped?: boolean; agentRole?: AgentRole; actAsAgent?: boolean }
-type Action = { tool: string; legacy_action?: string; read_only: boolean; permission: string; as_agent?: 'board' | 'owner' }
+type Action = { tool: string; legacy_action?: string; read_only: boolean; permission: string; as_agent?: 'board' | 'owner'; description?: string }
 type Description = { name: string; does: string; use_when: string; do_not_use_when: string; parameters_and_caveats: string; actions: Record<string, Action>; input_examples: unknown[] }
 
 const AsAgentSchema = z.string().uuid('as_agent must be an agent UUID')
@@ -43,7 +44,8 @@ function canCall(action: Action, caller: ToolCaller): boolean {
 
 function inputSchema(tool: PortableTool, action: Action, boardAlias = false, actAsAgent = false): Record<string, unknown> {
   const asAgent = actAsAgent && Boolean(action.as_agent)
-  return frozenJsonSchema(tool.parameters, `input:${Boolean(action.legacy_action)}:${boardAlias}:${asAgent}`, () => buildInputSchema(tool, action, boardAlias, asAgent))
+  const schema = frozenJsonSchema(tool.parameters, `input:${Boolean(action.legacy_action)}:${boardAlias}:${asAgent}`, () => buildInputSchema(tool, action, boardAlias, asAgent))
+  return action.description ? { ...schema, description: action.description } : schema
 }
 
 function buildInputSchema(tool: PortableTool, action: Action, boardAlias: boolean, asAgent: boolean): Record<string, unknown> {
@@ -215,6 +217,7 @@ export function selectMcpTools(
     if (!canCall(action, caller)) throw new AuthorizationError('This action is not allowed by this credential. Reconnect with the required scope or a human account.')
     const tool = byName.get(action.tool)
     if (!tool) throw new ValidationError('This action is unavailable. Refresh the tool catalog before retrying.')
+    if (action.read_only) assertToolProjection(tool.name, input)
     return tool.execute(input, token, invocation)
   }
   const catalog: PortableTool[] = definitions.flatMap((definition) => {
@@ -359,7 +362,7 @@ export function selectMcpTools(
             write: !action.read_only,
             requireBoard: action.as_agent === 'board',
           }, run)
-          return formatToolResponse(text, args.response_format, action.read_only, readLimit, offset, supportsOffset || cursorPaginated, endpointCap)
+          return formatToolResponse(text, args.response_format, action.read_only, readLimit, offset, supportsOffset || cursorPaginated, endpointCap, (data) => projectToolRows(tool.name, validated, data))
         } catch (error) {
           if (error instanceof z.ZodError) throw inputIssues(error)
           throw error
