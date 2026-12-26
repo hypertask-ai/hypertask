@@ -62,7 +62,7 @@ test("hydrating cards restores placeholders on cleanup and re-hydrates with file
 });
 test("mounted figma node views link the card to its file", async () => {
   await withDom({ IntersectionObserver: undefined, fetch: async () => Response.json({}) }, async () => {
-    const { Figma } = loadModule("src/components/RTE/Extensions/FigmaTiptap/index.ts", stubs()), context = { options: { openFileLinks: true, HTMLAttributes: {} } };
+    const { Figma } = loadModule("src/components/RTE/Extensions/FigmaTiptap/index.ts", stubs()), context = { options: { openFileLinks: true, HTMLAttributes: {} }, storage: { listeners: new Set() } };
     const view = Figma.config.addNodeView.call(context)({ node: { type: Figma, attrs: { src: `https://www.figma.com/embed?url=${encodeURIComponent(FIGMA)}` } }, HTMLAttributes: {} });
     assertSafeLink(view.dom.querySelector("[data-figma-card-header-link]")); view.destroy();
   });

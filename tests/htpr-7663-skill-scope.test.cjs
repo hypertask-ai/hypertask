@@ -4,6 +4,8 @@ const { NextRequest } = require('next/server');
 const { teamFixture } = require('./helpers/htpr-7179-team.cjs');
 
 const scopedSkillsFlag = 'htpr-7663-scoped-agent-skills';
+const builtInIds = [-2, -3, -4, -5, -6];
+const withBuiltIns = ids => [...ids, ...builtInIds];
 const request = path => new NextRequest(`http://localhost/api/mcp/${path}`);
 
 function fixture(mode, actor = 'bound', discovery = 'ON') {
@@ -52,7 +54,7 @@ for (const mode of ['WATCH', 'ENFORCE', 'FLAG_ERROR']) {
       assert.equal(response.status, 200);
       const mcp = await response.json();
       const chat = await f.run(req, () => f.tool.execute(projectId ? { project_id: projectId } : {}));
-      const expected = projectId ? [projectId] : [15, 16];
+      const expected = withBuiltIns(projectId ? [projectId] : [15, 16]);
       assert.deepEqual(mcp.skills.map(skill => skill.id), expected);
       assert.deepEqual(chat.skills.map(skill => skill.id), expected);
       assert.equal(mcp.total, expected.length);
@@ -74,16 +76,16 @@ for (const mode of ['WATCH', 'ENFORCE', 'FLAG_ERROR']) {
     f.projects[3].members.push({ userId: f.user.id, agentId: f.agent.id, status: 'Accepted', agent: f.agent });
     const route = f.load('src/lib/mcp/operations/skills/operation.ts');
     const response = await route.GET(request('skills'));
-    assert.deepEqual((await response.json()).skills.map(skill => skill.id), [15, 16]);
+    assert.deepEqual((await response.json()).skills.map(skill => skill.id), withBuiltIns([15, 16]));
     const chat = await f.run(request('skills'), () => f.tool.execute({}));
-    assert.deepEqual(chat.skills.map(skill => skill.id), [15, 16]);
+    assert.deepEqual(chat.skills.map(skill => skill.id), withBuiltIns([15, 16]));
     assert.equal((await route.GET(request('skills?project_id=25'))).status, 403);
     await assert.rejects(f.run(request('skills'), () => f.tool.execute({ project_id: 25 })), /access denied/);
     const allowed = await route.GET(request('skills?project_id=15'));
     assert.equal(allowed.status, 200);
-    assert.deepEqual((await allowed.json()).skills.map(skill => skill.id), [15]);
+    assert.deepEqual((await allowed.json()).skills.map(skill => skill.id), withBuiltIns([15]));
     const allowedChat = await f.run(request('skills'), () => f.tool.execute({ project_id: 15 }));
-    assert.deepEqual(allowedChat.skills.map(skill => skill.id), [15]);
+    assert.deepEqual(allowedChat.skills.map(skill => skill.id), withBuiltIns([15]));
   });
 }
 
@@ -102,9 +104,9 @@ for (const mode of ['WATCH', 'ENFORCE', 'FLAG_ERROR']) {
       assert.equal(reads, 0);
       const allowed = await route.GET(request('skills?project_id=15'));
       assert.equal(allowed.status, 200);
-      assert.deepEqual((await allowed.json()).skills.map(skill => skill.id), [15]);
+      assert.deepEqual((await allowed.json()).skills.map(skill => skill.id), withBuiltIns([15]));
       const chat = await f.run(request('skills'), () => f.tool.execute({ project_id: 15 }));
-      assert.deepEqual(chat.skills.map(skill => skill.id), [15]);
+      assert.deepEqual(chat.skills.map(skill => skill.id), withBuiltIns([15]));
       f.projects[3].members.push({ userId: f.user.id, agentId: f.agent.id, status: 'Accepted', agent: f.agent });
       assert.equal((await route.GET(request('skills?project_id=25'))).status, 403);
       await assert.rejects(f.run(request('skills'), () => f.tool.execute({ project_id: 25 })), /access denied/);
@@ -122,7 +124,7 @@ for (const discovery of ['ON', 'OFF', 'ERROR']) {
         const req = request(`skills${projectId ? `?project_id=${projectId}` : ''}`);
         const response = await route.GET(req);
         assert.equal(response.status, 200);
-        const expected = projectId ? [1, projectId] : [1];
+        const expected = withBuiltIns(projectId ? [1, projectId] : [1]);
         assert.deepEqual((await response.json()).skills.map(skill => skill.id), expected);
         const chat = await f.run(req, () => f.tool.execute(projectId ? { project_id: projectId } : {}));
         assert.deepEqual(chat.skills.map(skill => skill.id), expected);
@@ -215,23 +217,23 @@ for (const actor of ['unbound', 'human']) {
 }
 
 for (const scenario of ['no-board-grants', 'invalid-team-scope', 'revoked']) {
-  test(`${scenario}: scoped discovery returns no skills instead of falling back to the owner`, async () => {
+  test(`${scenario}: scoped discovery returns only built-in skills instead of falling back to the owner`, async () => {
     const f = fixture('ENFORCE');
     const route = f.load('src/lib/mcp/operations/skills/operation.ts');
     const allowed = await route.GET(request('skills'));
     assert.equal(allowed.status, 200);
-    assert.deepEqual((await allowed.json()).skills.map(skill => skill.id), [15, 16]);
+    assert.deepEqual((await allowed.json()).skills.map(skill => skill.id), withBuiltIns([15, 16]));
     const allowedChat = await f.run(request('skills'), () => f.tool.execute({}));
-    assert.deepEqual(allowedChat.skills.map(skill => skill.id), [15, 16]);
+    assert.deepEqual(allowedChat.skills.map(skill => skill.id), withBuiltIns([15, 16]));
     if (scenario === 'no-board-grants') f.projects.forEach(project => { project.members = []; });
     if (scenario === 'invalid-team-scope') f.state.ctx.teamScope.accessBinding = '';
     if (scenario === 'revoked') f.agent.revokedAt = new Date();
     const response = await route.GET(request('skills'));
     assert.equal(response.status, 200);
-    assert.deepEqual((await response.json()).skills, []);
+    assert.deepEqual((await response.json()).skills.map(skill => skill.id), builtInIds);
     const chat = await f.run(request('skills'), () => f.tool.execute({}));
-    assert.deepEqual(chat.skills, []);
-    assert.equal(chat.total, 0);
+    assert.deepEqual(chat.skills.map(skill => skill.id), builtInIds);
+    assert.equal(chat.total, builtInIds.length);
     assert.deepEqual(f.writes, []);
   });
 }

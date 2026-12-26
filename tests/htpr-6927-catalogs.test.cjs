@@ -116,8 +116,8 @@ test('handler keeps scoped annotated tools without consulting the retired switch
     '@/lib/flags': { isFeatureEnabled: async (key, id) => { calls.push([key, id]); assert.notEqual(key, 'htpr-6927-mcp-v2'); return false } },
   })('src/lib/mcp-server/handler.ts').mcpHandler
   const on = JSON.parse(await (await handler(request('tools/list', { user_id: 6 }))).text()).result.tools
-  assert.ok(on.filter((tool) => tool.name !== 'hypertask_report_feedback').every((tool) => tool.annotations.readOnlyHint))
-  assert.equal(on.some((tool) => tool.name === 'hypertask_report_feedback'), true)
+  const writers = ['hypertask_chat_inbox', 'hypertask_chat_reply', 'hypertask_report_feedback']
+  assert.deepEqual(on.filter((tool) => !tool.annotations.readOnlyHint).map((tool) => tool.name).sort(), writers)
   assert.ok(calls.every(([, id]) => id === auth.user.id))
   assert.ok(on.length > 0)
 

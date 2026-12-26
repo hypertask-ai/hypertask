@@ -7,7 +7,6 @@ const { loader } = require('./htpr-6927-fixtures.cjs')
 
 const flags = {
   'htpr-9816-mcp-code-mode': true,
-  'htpr-7742-agent-chat-all': true,
   'htpr-10657-mcp-abuse-limits': true,
   'htpr-10150-relaxed-mcp-rate-limits': false,
 }

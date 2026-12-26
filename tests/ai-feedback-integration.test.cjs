@@ -11,7 +11,8 @@ const stub = (file, exports) => {
 }
 let userId = 985, authorized = true, files = [], pending = [], clientNames = new Map(), quotaCount = 0, attemptCount = 0, comments = []
 let registeredTools = [], coreBlock, coreThrow = false, catalogEnabled = false, lockBlock, transactionError, onLockAttempt
-const auth = () => authorized ? { user: { id: userId, displayName: 'QA', email: 'private@example.test' }, agentId: 'board-agent' } : null
+let agentId = 'board-agent'
+const auth = () => authorized ? { user: { id: userId, displayName: 'QA', email: 'private@example.test' }, agentId } : null
 stub('src/lib/prisma.ts', { default: {
   $transaction: async (callback, options) => {
     assert.equal(options.timeout, 30000)
@@ -69,7 +70,7 @@ const restRequest = (body) => new NextRequest('https://app.hypertask.ai/api/mcp/
 const rpcRequest = (method, params) => new Request('https://mcp.hypertask.ai/mcp', { method: 'POST', headers: { Authorization: 'Bearer fixture', 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })
 async function drain() { while (pending.length) { const batch = pending.splice(0); await Promise.all(batch) } }
 
-test.beforeEach(() => { userId = 985; authorized = true; files = []; pending = []; clientNames = new Map(); quotaCount = 0; attemptCount = 0; comments = []; registeredTools.splice(0, registeredTools.length, reportFeedbackTool); coreBlock = undefined; coreThrow = false; catalogEnabled = false; lockBlock = undefined; transactionError = undefined; onLockAttempt = undefined; delete process.env.AI_FEEDBACK_AGENT_USER_ID })
+test.beforeEach(() => { userId = 985; agentId = 'board-agent'; authorized = true; files = []; pending = []; clientNames = new Map(); quotaCount = 0; attemptCount = 0; comments = []; registeredTools.splice(0, registeredTools.length, reportFeedbackTool); coreBlock = undefined; coreThrow = false; catalogEnabled = false; lockBlock = undefined; transactionError = undefined; onLockAttempt = undefined; delete process.env.AI_FEEDBACK_AGENT_USER_ID })
 test.afterEach(drain)
 
 test('REST accepts legitimate agent caller and returns the exact contract without private account fields', async () => {
@@ -298,6 +299,7 @@ test('schema rejections thrown inside a tool file are a refused call that files 
 
 test('an empty real MCP catalog reports even when deferred discovery helpers prevent a literally empty wire list', async () => {
   registeredTools.length = 0
+  agentId = null
   const response = await (await mcpHandler(rpcRequest('tools/list'))).json()
   assert.deepEqual(response.result.tools.map((tool) => tool.name).sort(), ['hypertask_describe_tool', 'hypertask_search_tools'])
   await drain()

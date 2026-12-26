@@ -82,10 +82,8 @@ function helloCapabilities() {
     ...HELLO_CAPABILITIES,
     agent_chat:
       'Read unanswered sidebar chats with hypertask_chat_inbox or hypertask chat listen. Reply with hypertask_chat_reply or hypertask chat reply <sessionId> --text "...". Call the inbox at startup and on your next run. POST /api/mcp/chat/heartbeat with {} while listening so the sidebar says Online. No extra chat setup is required.',
-    ...({
-      features:
-        'List every enabled feature-kind flag and core product destinations for the authenticated user, with registry descriptions, shipped dates and verified URLs where known, through hypertask_list_features (hypertask_user_context action features) or GET /api/mcp/features. Non-feature kinds and unavailable features are omitted.',
-    }),
+    features:
+      'List every enabled feature-kind flag and core product destinations for the authenticated user, with registry descriptions, shipped dates and verified URLs where known, through hypertask_list_features (hypertask_user_context action features) or GET /api/mcp/features. Non-feature kinds and unavailable features are omitted.',
   }
 }
 
