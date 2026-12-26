@@ -7,6 +7,7 @@
 - `my-tasks-priority-filter` My Tasks does not show the old priority filter button, and the list is not narrowed by priority.
 - `drop-board-tabs` My Tasks keeps its saved view tabs and has no board tab row (`htpr-6940-drop-board-tabs` retired, always on). Scope chooses All boards or one board. Group: Board shows a section per board.
 - `my-tasks-no-sideways-slide` Opening My Tasks selects the first row and leaves the table's left margin in place, also on phone. Moving down a table that is scrolled right keeps that sideways position. Check: `document.querySelector(".table-hscroll").scrollLeft` is 0 two seconds after a phone load. Lives in `src/components/PageComponents/Kanban/TableView/useTableRows.ts`.
+- `no-loading-text-on-reload` A reload of My Tasks (`src/app/my-tasks/page.tsx`), Tasks with Due Dates (`src/app/scheduled/page.tsx`), All tasks (`src/app/all-tasks/page.tsx`) and Search (`src/app/search/page.tsx`) draws the page at once. No "Loading..." text shows before it, because `src/components/Common/ServerDrawnBoundary.tsx` only waits when the page is opened from inside the app.
 
 ## How to get to it (user POV)
 

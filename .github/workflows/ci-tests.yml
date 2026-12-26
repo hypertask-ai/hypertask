@@ -1734,8 +1734,8 @@ jobs:
       - name: Download checksum-verified pinned native CLI
         if: github.event_name == 'push' || steps.scope.outputs.heavy_needed == 'true'
         env:
-          TRUSTED_CLI_BINARY_VERSION: "0.2.15"
-          TRUSTED_CLI_BINARY_SHA256: "685af04562d52683e7d6f8feed58fa807407176940558ba79fbcc7cc5406b2a9"
+          TRUSTED_CLI_BINARY_VERSION: "0.2.76"
+          TRUSTED_CLI_BINARY_SHA256: "ee318056a58aedd60f91ad411469f821bdcdb8717f0638583300aba80b624ad2"
         run: |
           set -euo pipefail
           CLI_BINARY="$RUNNER_TEMP/hypertask-native"

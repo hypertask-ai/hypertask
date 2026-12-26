@@ -84,6 +84,7 @@ Internal build, release and monitoring recipes: [Ops map](../ops-map/INDEX.md).
 | Slack app | [slack-app.md](slack-app.md) | `feature-map-drive.mjs slack-app`; install, support and invalid-link pages |
 | Snippets | [snippets.md](snippets.md) | `feature-map-drive.mjs snippets` read-only write+delete one fixture |
 | Starred tasks and comments | [starred.md](starred.md) | `feature-map-drive.mjs starred`; `/starred` and `/pinned` tabs |
+| Bars and buttons in the first picture | [steady-first-picture.md](steady-first-picture.md) | reload on phone and desktop, first frames |
 | Task detail and description | [task-detail-and-description.md](task-detail-and-description.md) | `node .claude/skills/verify-qa/scripts/task-drive-live.mjs`; `ht-verify` description PUT + reload, right column, /time empty |
 | Task labels and followers | [task-labels-and-followers.md](task-labels-and-followers.md) | `feature-map-drive.mjs task-labels-and-followers` read-only API, plus the `detailMeta` follower read |
 | Task share links | [task-share-links.md](task-share-links.md) | `ht-verify` createShareLink, 401 members/share, public /share HTML; agent door 401 without a token |

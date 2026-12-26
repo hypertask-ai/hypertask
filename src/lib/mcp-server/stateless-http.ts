@@ -13,6 +13,7 @@ import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js'
 import { jsonSchemaFor, listToolsDeferred, parseStructuredContent, toolsForConnect, listMetaTools } from './deferred-tools'
+import { compactListedSchema } from './schema-defs'
 import { executeToolResult, toolErrorResult } from './tool-response'
 import { unknownToolMessage } from './nearest-tool'
 import { SEARCH_TOOLS_NAME, DESCRIBE_TOOL_NAME } from './config/tool-summaries'
@@ -312,7 +313,7 @@ async function dispatchMethod(
         : tools.filter((tool) => !tool.hidden).map((tool) => ({
             name: tool.name,
             description: tool.description,
-            inputSchema: tool.inputSchema ?? jsonSchemaFor(tool.parameters),
+            inputSchema: compactListedSchema(tool.inputSchema ?? jsonSchemaFor(tool.parameters)),
             ...(tool.annotations ? { annotations: tool.annotations } : {}),
             ...(tool.outputSchema ? { outputSchema: tool.outputSchema } : {}),
             ...(tool.input_examples?.length ? { input_examples: tool.input_examples } : {}),

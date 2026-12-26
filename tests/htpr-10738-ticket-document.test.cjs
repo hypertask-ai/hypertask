@@ -9,7 +9,7 @@ const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const { loadModule, root } = require("./helpers/loadModule.cjs");
 
-const BOUNDARY = "src/app/detail/[...slug]/TicketDocumentBoundary.tsx";
+const BOUNDARY = "src/components/Common/ServerDrawnBoundary.tsx";
 function boundary() {
   assert.ok(fs.existsSync(path.join(root, BOUNDARY)), "the ticket page hides its own content behind a loading text");
   return loadModule(BOUNDARY).default;
