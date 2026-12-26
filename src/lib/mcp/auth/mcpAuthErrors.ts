@@ -188,6 +188,8 @@ export async function classifyMcpAuthFailure(
 
 async function missingTokenGuidance(): Promise<string | undefined> {
   try {
+    const { readProcessFlagCache } = await import('@/lib/flags/modeCache')
+    if (!readProcessFlagCache()) return undefined
     const { HTPR_10716_MISSING_TOKEN_ADVICE_FLAG, isFeatureEnabled } = await import('@/lib/flags')
     const enabled = await isFeatureEnabled(HTPR_10716_MISSING_TOKEN_ADVICE_FLAG, 0)
     return enabled ? MCP_MISSING_TOKEN_MESSAGE : undefined

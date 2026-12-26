@@ -393,6 +393,7 @@ test('a request without a token gets sign-in steps only when the flag is on, and
         HTPR_10716_MISSING_TOKEN_ADVICE_FLAG: 'htpr-10716-missing-token-advice',
         ...stubFlags({ 'htpr-10716-missing-token-advice': enabled }),
       },
+      '@/lib/flags/modeCache': { readProcessFlagCache: () => [] },
       './verifyJwt': { verifyMcpJwtToken: () => null },
       './session': { extractBearerToken: header => header?.slice(7) ?? null, isManagementKeyToken: () => false },
     })
