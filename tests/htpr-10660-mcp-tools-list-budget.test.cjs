@@ -4,7 +4,8 @@ const { loadModule } = require('./helpers/loadModule.cjs')
 const { stubFlags } = require('./helpers/flags.cjs')
 const { loader } = require('./htpr-6927-fixtures.cjs')
 
-const DEFAULT_MAX_BYTES = 250_000
+const DEFAULT_MAX_BYTES = 125_000
+const TASKS_MAX_BYTES = 22_000
 const LEAN_MAX_BYTES = 4_096
 const CODE_MODE_TOOLS = ['hypertask_code_search', 'hypertask_code_execute']
 const stubs = {
@@ -38,9 +39,22 @@ async function listTools(url, headers = {}) {
 test('default tools/list keeps every full schema inside its byte budget', async (context) => {
   const { bytes, tools } = await listTools('https://x.invalid/mcp')
   context.diagnostic(`default tools/list: ${bytes} bytes, ${tools.length} tools`)
-  assert.ok(tools.find(({ name }) => name === 'hypertask_tasks').inputSchema.properties.input.anyOf.length > 1)
+  const tasks = tools.find(({ name }) => name === 'hypertask_tasks')
+  const tasksBytes = Buffer.byteLength(JSON.stringify(tasks))
+  assert.ok(tasks.inputSchema.properties.input.anyOf.length > 1)
+  assert.ok(tasksBytes <= TASKS_MAX_BYTES, `hypertask_tasks is ${tasksBytes} bytes, over ${TASKS_MAX_BYTES}`)
   assert.deepEqual(tools.slice(-2).map(({ name }) => name), CODE_MODE_TOOLS)
   assert.ok(bytes <= DEFAULT_MAX_BYTES, `default tools/list is ${bytes} bytes, over ${DEFAULT_MAX_BYTES}`)
+})
+
+test('every field an action lists is defined by the action or by the shared fields', async () => {
+  const { tools } = await listTools('https://x.invalid/mcp')
+  for (const { name, inputSchema } of tools) {
+    const { properties: shared, anyOf = [] } = inputSchema.properties.input ?? {}
+    for (const variant of anyOf) for (const [field, own] of Object.entries(variant.properties)) {
+      assert.ok(Object.keys({ ...shared[field], ...own }).length > 0, `${name}/${variant.title}/${field}`)
+    }
+  }
 })
 
 for (const [label, url, headers] of [

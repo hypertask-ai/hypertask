@@ -5,6 +5,9 @@
     "name": "@hypertask/hypertask_cli",
     "version": "2.0.10"
   },
+  "latestCliRelease": {
+    "version": "0.2.76"
+  },
   "jobs": [
     {
       "id": "identity.context",
