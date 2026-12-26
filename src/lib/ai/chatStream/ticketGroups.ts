@@ -31,6 +31,7 @@ export async function hydrateTicketGroups(
   return withAgentScopeRequest({ url: "/api/ai/chat/stream", method: "GET" }, async () => {
     if (agent) await prepareAgentScope(userId, agent.id);
     const tasks = await prisma.task.findMany({
+      relationLoadStrategy: "join",
       where: {
         id: { in: ids },
         status: { not: "Deleted" },
