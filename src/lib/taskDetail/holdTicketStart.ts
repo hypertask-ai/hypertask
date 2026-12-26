@@ -18,7 +18,8 @@ export function holdTicketStart() {
   const visibleThread = () =>
     Array.from(document.querySelectorAll<HTMLElement>("[data-ticket-start]")).find((thread) => thread.getClientRects().length > 0);
   const startOffset = (thread: HTMLElement) => {
-    const end = document.documentElement.scrollHeight - window.innerHeight;
+    const extraRoom = Number(thread.closest<HTMLElement>("[data-ticket-extra-room]")?.dataset.ticketExtraRoom ?? 0);
+    const end = document.documentElement.scrollHeight - extraRoom - window.innerHeight;
     if (thread.dataset.ticketStart === "firstUnread") {
       const row = thread.querySelector("[data-ticket-first-unread]");
       return row ? Math.min(end, row.getBoundingClientRect().top + window.scrollY - Math.round(window.innerHeight / 3)) : null;
