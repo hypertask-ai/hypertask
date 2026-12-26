@@ -30,10 +30,7 @@ export const getServerTicketShell = cache(async (): Promise<TicketShellSeed | nu
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const seed = await Promise.race([
-      readTicketShell(route, displayCookie, deadline).catch((error: unknown) => {
-        console.warn("[first-screen-ticket] Could not read the ticket shell", error instanceof Error ? error.name : "unknown");
-        return null;
-      }),
+      readTicketShell(route, displayCookie, deadline).catch(() => null),
       new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), BOARD_DOCUMENT_TIMEOUT_MS); }),
     ]);
     return performance.now() <= deadline ? seed : null;
