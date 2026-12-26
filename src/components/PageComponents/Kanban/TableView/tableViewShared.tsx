@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { IProject, ISection, ITask, ChatTicketRow } from "@/models/model";
 import type { MyTasksSortField, MyTasksViewConfig } from "@/models/MyTasksView";
 import { TBoardSortingViewMode } from "@/models/Views/model";
