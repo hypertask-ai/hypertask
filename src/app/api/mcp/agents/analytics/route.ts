@@ -1,10 +1,11 @@
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
-import { Prisma } from '@prisma/client'
+import { Prisma, type Agent } from '@prisma/client'
 
 import prisma from '@/lib/prisma'
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 import { doneColumnTitles, isDoneColumn } from '@/lib/doneColumns'
+import type { AgentId } from '@/lib/ids'
 import { columnRole } from '@/lib/mcp/boards/columnRole'
 
 const mcpDoneNameFallback = (title: string) => columnRole(title) === 'done'
@@ -62,8 +63,8 @@ export async function GET(request: NextRequest) {
 
     if (typeof prisma.$queryRaw === 'function') {
       const resolvedDoneTitles = doneColumnTitles(project.section, mcpDoneNameFallback)
-      const perAgent = new Map<string, { agentId: string; displayName: string | null; tasksTotal: number; tasksDone: number; tasksOpen: number }>()
-      const rows = await prisma.$queryRaw<Array<{ agentId: string; section: string | null; displayName: string | null; count: number }>>(Prisma.sql`
+      const perAgent = new Map<string, { agentId: AgentId; displayName: string | null; tasksTotal: number; tasksDone: number; tasksOpen: number }>()
+      const rows = await prisma.$queryRaw<Array<{ agentId: AgentId; section: string | null; displayName: string | null; count: number }>>(Prisma.sql`
         SELECT
           t."agentId" AS "agentId",
           t."section" AS section,
@@ -115,7 +116,7 @@ export async function GET(request: NextRequest) {
     })
 
     const resolvedDoneTitles = doneColumnTitles(project.section, mcpDoneNameFallback)
-    const perAgent = new Map<string, { agentId: string; tasksTotal: number; tasksDone: number; tasksOpen: number }>()
+    const perAgent = new Map<string, { agentId: AgentId | Agent['id']; tasksTotal: number; tasksDone: number; tasksOpen: number }>()
     for (const r of rows) {
       const agentId = r.agentId
       if (!agentId) continue

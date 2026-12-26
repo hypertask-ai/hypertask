@@ -1,3 +1,4 @@
+import type { User } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
 import { getSessionUser, type SessionUser } from "@/lib/auth/getSessionUser";
@@ -7,9 +8,10 @@ import {
   GOOGLE_CALENDAR_OAUTH_ATTEMPT_MAX_AGE_SECONDS,
 } from "@/lib/googleCalendar/oauth";
 import { GOOGLE_CALENDAR_OAUTH_CALLBACK_PATH } from "@/lib/googleCalendar/paths";
+import type { UserId } from "@/lib/ids";
 
 export type GoogleCalendarPrincipal =
-  | { status: "allowed"; userId: number; source: SessionUser["source"] }
+  | { status: "allowed"; userId: UserId | User["id"]; source: SessionUser["source"] }
   | { status: "error" }
   | { status: "unauthorized" };
 
