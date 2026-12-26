@@ -42,6 +42,7 @@ import { CommandMode } from "@/models/enums";
 import { getManageColumnRows } from "@/components/Modals/commands/manageColumnTaskCounts";
 import ProgressiveTaskPlaceholder from "../KanbanTaskComponents/ProgressiveTaskPlaceholder";
 import TaskCardPreview from "../KanbanTaskComponents/TaskCardPreview";
+import { useStableCallback } from "@/hooks/General/useStableCallback";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_10662_FINISHED_FIRST_CARDS_FLAG } from "@/lib/flags/keys";
 import useHypertasksNavigate from "@/hooks/MultiPages/Route/useHypertasksNavigate";
@@ -270,14 +271,11 @@ export const Section = ({
     });
   }, [taskModuleReady]);
 
-  const openTask = useCallback(
-    (task: ITask) => {
-      if (task.uniqueIndex === undefined) return;
-      setTasksPlayList(tasksPlayList);
-      navigateToTask(task.projectId, task.uniqueIndex, "push", undefined, task);
-    },
-    [navigateToTask, setTasksPlayList, tasksPlayList],
-  );
+  const openTask = useStableCallback((task: ITask) => {
+    if (task.uniqueIndex === undefined) return;
+    setTasksPlayList(tasksPlayList);
+    navigateToTask(task.projectId, task.uniqueIndex, "push", undefined, task);
+  });
 
   useEffect(() => {
     if (

@@ -82,7 +82,7 @@ test("board and table handlers always use cached data without changing productio
       const selected = [];
       const playlist = [];
       const openTask = loadSource(`${statements.join("\n")}\nmodule.exports = { openTask };`, {}, { globals: {
-        useCallback: (callback) => callback, navigateToTask: (...args) => navigations.push(args),
+        useCallback: (callback) => callback, useStableCallback: (callback) => callback, navigateToTask: (...args) => navigations.push(args),
         setTasksPlayList: (value) => playlist.push(value), tasksPlayList: [{ projectId: 15, uniqueIndex: 43 }],
         setSelectedIndex: (index) => selected.push(index), updateActiveItemAndItemInView: () => {},
         rows: [{ task }], isTaskRow: () => true, tableGroupByTagEnabled: false,
