@@ -52,4 +52,5 @@ export const RETIRED_OPTION_ID_ALIASES: Record<string, TAiModelOptionId> = {
   "alibaba/qwen3.8-max": "qwen4-max",
   "glm-5.3": "glm-5.4",
   "zai/glm-5.3": "glm-5.4",
+  "deepseek/deepseek-v4.1-flash-1017-fast": "deepseek-v4.1-flash-fast",
 };
