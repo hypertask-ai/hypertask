@@ -88,7 +88,10 @@ export const getServerInboxDocument = cache(async (): Promise<InboxDocument | nu
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const snapshot = await Promise.race([
-      readInboxDocument(route, displayCookie, deadline).catch(() => null),
+      readInboxDocument(route, displayCookie, deadline).catch((error: unknown) => {
+        console.warn("[first-screen-inbox] Could not read the inbox document", error instanceof Error ? error.name : "unknown");
+        return null;
+      }),
       new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), INBOX_DOCUMENT_TIMEOUT_MS); }),
     ]);
     return performance.now() <= deadline ? snapshot : null;

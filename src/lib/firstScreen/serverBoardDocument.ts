@@ -96,7 +96,10 @@ export const getServerBoardDocument = cache(async (): Promise<BoardDocument | nu
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const snapshot = await Promise.race([
-      readBoardDocument(route, displayCookie, deadline).catch(() => null),
+      readBoardDocument(route, displayCookie, deadline).catch((error: unknown) => {
+        console.warn("[first-screen-board] Could not read the board document", error instanceof Error ? error.name : "unknown");
+        return null;
+      }),
       new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), BOARD_DOCUMENT_TIMEOUT_MS); }),
     ]);
     return performance.now() <= deadline ? snapshot : null;
