@@ -119,7 +119,8 @@ required_checks:
   # 21854377, and the hourly Required Check Settings monitor both enforce it.
   contexts: [pstack-verifier]
   # The cheap checks still gate a merge through the verifier, which waits for
-  # ci-tests, feature-flag-gate, pr-title, next-public-secrets and secret-scan.
+  # ci-tests, feature-flag-gate, pr-title, next-public-secrets, secret-scan and
+  # rigor-no-regression.
   # It reads no review status and no smoke stub, so ai-review, claude-review,
   # app-smoke and browser-smoke are not in this file.
   # claude-review is the legacy reviewer context the review gate still publishes.

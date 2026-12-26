@@ -114,7 +114,7 @@ export const InboxZeroSheetContent = ({
           cache: "no-store",
           signal: controller.signal,
         });
-        if (!response.ok) throw Object.assign(new Error("Unable to preview Inbox Zero"), { status: response.status, response: { status: response.status, data: await response.json().catch(() => null) } });
+        if (!response.ok) throw Object.assign(new Error("Unable to preview Inbox Zero"), { status: response.status, response: { status: response.status, data: await response.json().catch((error: unknown) => { console.warn("[InboxZeroSheet] Could not read the preview error response", error instanceof Error ? error.message : String(error)); return null; }) } });
         setPreview((await response.json()) as InboxZeroPreview);
       } catch (error) {
         if (controller.signal.aborted) return;
