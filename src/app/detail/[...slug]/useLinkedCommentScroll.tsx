@@ -15,6 +15,7 @@ export function useLinkedCommentScroll(context: TaskDetailKeyboardContext) {
   latestScrollVirtualize.current = scrollVirtualize;
   const handledKey = useRef<string | null>(null);
   const linkedComment = searchParams?.get(taskDetailConfig.searchParams.commentId);
+  const openingLink = useRef(linkedComment);
   const hasComments = comments.length > 0;
 
   useEffect(() => {
@@ -22,8 +23,10 @@ export function useLinkedCommentScroll(context: TaskDetailKeyboardContext) {
     const key = `${_parsedTask.id}:${linkedComment}`;
     if (handledKey.current === key) return;
     handledKey.current = key;
+    const alreadyInPlace = openingLink.current === linkedComment && startedAtComment(linkedComment);
+    openingLink.current = null;
     const commentId = parseInt(linkedComment.split("-")[1]);
-    if (Number.isNaN(commentId) || startedAtComment(linkedComment)) return;
+    if (Number.isNaN(commentId) || alreadyInPlace) return;
     const generation = initialScrollGenerationRef.current;
     const frames: number[] = [];
     const centerRenderedComment = () => {
