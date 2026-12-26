@@ -78,7 +78,7 @@ function ticketRows(task: ITask, viewerId: number | undefined, isMbl: boolean): 
 type Thread = NonNullable<ReturnType<typeof standInThread>>;
 
 const attachmentTiles = (files: Thread["rows"][number]["files"], isMbl: boolean) => files.length > 0 && (
-  <div className={cn("flex flex-wrap gap-2", isMbl && "mb-2 mt-3")}>
+  <div className={cn("flex flex-wrap gap-2", isMbl ? "mb-2 mt-3" : "pb-4 pl-4")}>
     {files.map(({ name, picture }, index) => (
       <div key={index} className={cn("rounded-md border border-comment-description-border text-center", isMbl ? "w-[60px] p-1 text-micro leading-tight" : "mb-2 p-2 text-dense")}>
         <div className={cn("mx-auto rounded-md bg-label-span", isMbl ? "mb-1 size-[52px]" : picture ? "my-1 size-[68px]" : "my-4 size-[18px]")} />
