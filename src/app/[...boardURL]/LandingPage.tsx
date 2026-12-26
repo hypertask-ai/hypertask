@@ -742,7 +742,7 @@ useEffect(() => {
   } else if (projectIndex >= 0) {
     retryCountRef.current = 0
   }
-  return
+  return undefined
 }, [dataFetching, data?.updatedProjects, projectIndex, slugs, refetchProjects, router])
 
 useEffect(() => {
