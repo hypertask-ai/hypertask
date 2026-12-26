@@ -2,7 +2,6 @@ import { RefusalError, refusalOf, refusalResponse } from "@/lib/api/refusal";
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
 import {
@@ -14,22 +13,12 @@ import {
   parseSkillMarkdown,
   slugifySkill,
 } from "@/app/api/ai/_lib/skillMarkdown";
+import { skillsGetOperation, skillsUpdateOperation, type SkillsUpdateRestRequest } from "@/lib/mcp/registry/skills";
 import prisma from "@/lib/prisma";
 import { withScopedProjectWrite } from "@/app/api/ai/_lib/customInstructions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const updateSchema = z.object({
-  markdown: z.string().optional(),
-  raw_markdown: z.string().optional(),
-  slug: z.string().optional(),
-  name: z.string().optional(),
-  description: z.string().nullable().optional(),
-  argument_hint: z.string().nullable().optional(),
-  body: z.string().optional(),
-  enabled: z.boolean().optional(),
-});
 
 type RouteContext = { params: Promise<{ skill_id: string }> };
 
@@ -57,7 +46,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
   try {
     const skill = await loadSkill(auth.userId, context, auth);
-    const input = updateSchema.parse(await request.json());
+    const input = skillsUpdateOperation.restRequest.parse(await request.json());
     const markdown = input.markdown ?? input.raw_markdown;
     const data = markdown
       ? parseSkillMarkdown(markdown)
@@ -115,13 +104,12 @@ async function authenticate(request: NextRequest, requiresWrite = false) {
 }
 
 async function loadSkill(userId: number, context: RouteContext, principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal) {
-  const { skill_id: rawId } = await context.params;
-  const id = Number(rawId);
-  if (!Number.isInteger(id) || id <= 0) throw new RefusalError({ status: 400, reason: "invalid_field", field: "skill_id", message: "Invalid skill id" });
-  return getAccessibleSkill(userId, id, principal);
+  const params = skillsGetOperation.restRequest.safeParse(await context.params);
+  if (!params.success) throw new RefusalError({ status: 400, reason: "invalid_field", field: "skill_id", message: "Invalid skill id" });
+  return getAccessibleSkill(userId, params.data.skill_id, principal);
 }
 
-function parseUpdateFields(input: z.infer<typeof updateSchema>, currentSlug: string) {
+function parseUpdateFields(input: SkillsUpdateRestRequest, currentSlug: string) {
   const data: Record<string, string | null> = {};
   if (input.name !== undefined) {
     const name = input.name.trim();

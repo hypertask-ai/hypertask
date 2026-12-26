@@ -6,7 +6,10 @@ import { useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 import SignOutModal from "@/components/Modals/SignOut/SignOutModal";
 import { useSignout } from "@/hooks/MultiPages/HTC/useSignout";
+import { useFlag } from "@/hooks/useFlag";
+import { clearRememberedAccountRoute } from "@/lib/auth/accountLastRoute";
 import { authClient } from "@/lib/auth/betterAuthClient";
+import { HTPR_10877_REMEMBER_ACCOUNT_VIEW_FLAG } from "@/lib/flags/definitions/htpr-10877-remember-account-view";
 import {
   figmaConnectErrorMessage,
   FIGMA_CONNECTION_PATH,
@@ -40,6 +43,7 @@ const FIGMA_CONNECT_URL = `${FIGMA_OAUTH_START_PATH}?returnTo=${encodeURICompone
 
 const AccountsSection = () => {
   const { handleHardReset } = useSignout();
+  const rememberView = useFlag(HTPR_10877_REMEMBER_ACCOUNT_VIEW_FLAG);
   const searchParams = useSearchParams();
   const [accounts, setAccounts] = useState<SwitchAccount[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -155,6 +159,7 @@ const AccountsSection = () => {
     setError(null);
     setPendingToken(account.sessionToken);
     const removed = await removeAccount(account.sessionToken);
+    if (removed && rememberView) clearRememberedAccountRoute(account.id);
     if (!removed) {
       setError(
         "Couldn’t sign out that account. Its session may have expired. The account list has been refreshed.",

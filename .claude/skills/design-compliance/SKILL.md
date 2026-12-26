@@ -17,10 +17,10 @@ The app repo is `~/projects/hypertask-oss`.
 
 ## Steps
 
-1. **Read the guide.** `docs/design/STYLE-GUIDE.md` in the app repo. It is the
+1. **Read the guide.** `.claude/skills/reuse-existing-ui/reference/style-guide.md`. It is the
    checkable subset: the scales, the canonical component per job, the reference
-   screens, and the ten-item do-not list. `.claude/skills/reuse-existing-ui/reference/style-guide.md` is canonical
-   for anything it omits, and wins when the two disagree.
+   screens, and the ten-item do-not list. It is canonical
+   for anything the app repo omits, and wins when the two disagree.
 
 2. **Open the reference screens and compare.** Your change has to look like it
    belongs next to these:

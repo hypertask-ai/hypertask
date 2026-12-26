@@ -1,5 +1,6 @@
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import { reportError } from "@/lib/errors/reportError";
+import { RefusalError, refusalResponse } from "@/lib/api/refusal";
 import { renderPrompt } from "@/lib/ai/prompts/registry";
 import { NextRequest, NextResponse } from "next/server";
 import { generateText, Output } from "ai";
@@ -22,12 +23,12 @@ import {
 } from "@/utils/controllers/projects/boardQuota";
 import { createOnboardingSampleBoardProject } from "@/utils/controllers/users/completeOnboardingStep";
 import {
-  IdempotencyInProgressError,
   normalizeIdempotencyKey,
   withIdempotency,
 } from "@/lib/mcp/idempotency/idempotencyStore";
 import type { IUser } from "@/models/model";
 import type { ValidatedBoardManifest } from "@/lib/mcp/boards/types";
+import type { TeamId, UserId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -73,14 +74,14 @@ type GenerateBoardRequest = z.infer<typeof requestSchema>;
 type GeneratedBoard = z.infer<typeof generatedBoardSchema>;
 
 type DbUser = {
-  id: number;
+  id: UserId | number;
   email: string | null;
   displayName: string | null;
   accountId: string | null;
 };
 
 type ResolvedTeam = {
-  id: string;
+  id: TeamId | string;
   title: string | null;
   googleAccountId: string;
   aiProviderSettings: unknown;
@@ -101,7 +102,7 @@ function priorityIndex(priority: string | undefined) {
 
 async function resolveTeamForUser(
   user: DbUser,
-  requestedTeamId?: string | null
+  requestedTeamId?: TeamId | string | null
 ): Promise<ResolvedTeam | null> {
   const select = {
     id: true,
@@ -160,7 +161,7 @@ async function resolveTeamForUser(
   return membership?.team ?? null;
 }
 
-async function selectOnboardingBoardModel(team: ResolvedTeam, userId: number) {
+async function selectOnboardingBoardModel(team: ResolvedTeam, userId: UserId | number) {
   return selectTaskWriterModel({
     teamId: team.id,
     userId,
@@ -391,15 +392,15 @@ export async function POST(request: NextRequest) {
       idempotencyKey,
       { prompt, teamId: team.id, skipAi: body.skipAi },
       produceBoard,
-    );
-    return NextResponse.json(responseBody);
+    ).catch((error: unknown) => {
+      if (error instanceof RefusalError) return refusalResponse(error.refusal, request);
+      throw error;
+    });
+    return responseBody instanceof Response ? responseBody : NextResponse.json(responseBody);
   } catch (error) {
     if (isPlanLimitReachedError(error)) {
       const refusal = planLimitResponse(error);
       return NextResponse.json(refusal.body, { status: 402 });
-    }
-    if (error instanceof IdempotencyInProgressError) {
-      return NextResponse.json({ error: error.message }, { status: 409 });
     }
     if (error instanceof BoardGenerationRequestError) {
       return NextResponse.json(

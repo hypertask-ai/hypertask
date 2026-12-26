@@ -15,6 +15,7 @@ import {
   isKeyboardShortcutTutorialPath,
   removeKeyboardShortcutTutorialQuery,
 } from '@/lib/tutorial/keyboardShortcutTutorial';
+import { findMcpRoute } from '@/lib/mcp/routeTable';
 import parityContract from '../config/parity/contract.json';
 
 const onboarding = "/onboarding"
@@ -22,7 +23,44 @@ const trial = "/trial"
 const share = "/share"
 const login = "/login"
 
-const CLI_LATEST_VERSION = parityContract.cliPackage.version
+const CLI_LATEST_VERSION = parityContract.latestCliRelease.version
+
+function mcpMethodNotAllowedResponse(request: NextRequest, currentPath: string): NextResponse | null {
+  const implemented = findMcpRoute(currentPath)?.methods;
+  if (!implemented) return null;
+  const automatic = implemented.includes('GET') ? ['HEAD', 'OPTIONS'] : ['OPTIONS'];
+  const allowed = [...implemented, ...automatic].sort();
+  const allow = allowed.join(', ');
+  const method = request.method.toUpperCase();
+  if (method === 'OPTIONS') {
+    return new NextResponse(null, {
+      status: 204,
+      headers: { Allow: allow, 'x-cli-latest-version': CLI_LATEST_VERSION },
+    });
+  }
+  if (allowed.includes(method)) return null;
+  const detail = `Method ${method} not allowed. Allowed: ${allow}`;
+  return NextResponse.json(
+    {
+      success: false,
+      code: 'method_not_allowed',
+      type: 'about:blank',
+      title: 'Method Not Allowed',
+      status: 405,
+      detail,
+      error: detail,
+      instance: currentPath,
+    },
+    {
+      status: 405,
+      headers: {
+        'Content-Type': 'application/problem+json',
+        Allow: allow,
+        'x-cli-latest-version': CLI_LATEST_VERSION,
+      },
+    },
+  );
+}
 
 const agentCookieRefusals = new Map<string, number>();
 const HOUR_MS = 60 * 60 * 1000;
@@ -136,6 +174,10 @@ async function authMiddleware(request: NextRequest, session: Awaited<ReturnType<
     currentPath === '/api/v1' ||
     currentPath.startsWith('/api/v1/')
   ) {
+    const refused = mcpMethodNotAllowedResponse(request, currentPath);
+    if (refused) {
+      return refused;
+    }
     const authHeader = request.headers.get('Authorization');
     const response = NextResponse.next();
     response.headers.set('x-cli-latest-version', CLI_LATEST_VERSION);

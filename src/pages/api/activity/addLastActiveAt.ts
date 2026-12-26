@@ -21,6 +21,7 @@ async function updateActivity({ userId, teamId }: { userId?: number; teamId?: st
             data: { lastActiviyAt: new Date() },
         });
     }
+    return undefined;
 }
 
 
