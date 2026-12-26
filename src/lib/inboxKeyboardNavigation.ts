@@ -1,3 +1,5 @@
+import type { ProjectId } from "@/lib/ids";
+
 type InboxBoundaryItem = {
   id: string | number;
 };
@@ -60,7 +62,7 @@ export function resolveInboxOpeningPosition({
   lastIndex,
 }: {
   split?: string | null;
-  projectId?: string | number | null;
+  projectId?: ProjectId | string | number | null;
   lastIndex?: number | null;
 }): InboxOpeningPosition {
   const lastRow =

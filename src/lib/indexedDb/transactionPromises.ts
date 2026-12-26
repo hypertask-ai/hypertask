@@ -6,7 +6,9 @@ export const waitForTransaction = (transaction: IDBTransaction): Promise<void> =
     transaction.oncomplete = () => resolve();
     transaction.onabort = () => reject(abortReason(transaction));
   });
-  completion.catch(() => undefined);
+  completion.catch((error: unknown) => {
+    console.warn("[indexed-db] Transaction did not complete", error instanceof Error ? error.name : "unknown");
+  });
   return completion;
 };
 

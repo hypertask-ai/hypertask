@@ -33,7 +33,7 @@ function fixture(overrides = {}) {
       credentialTeamId: null, credentialTeamAccessBinding: null, mcpTokenJti: 'generation-1', runtimeGeneration: 1,
       boardHomeTeamId: null, crossTeamHomeTeamId: null, crossTeamAccessGranted: false, permissions: { role: 'write' }, members: [] },
     board: { id: 15, ownerId: 6, teamId: 'team-1', name: 'project-15', title: 'Software Factory', status: 'Normal' },
-    requests: [], notifications: [], members: [], logs: [], flag: true, grants: 0, broadcasts: 0, locks: 0, flagLocks: [], operations: [],
+    requests: [], notifications: [], reminders: [], members: [], logs: [], flag: true, grants: 0, broadcasts: 0, locks: 0, flagLocks: [], operations: [],
     ...overrides,
   };
   let tail = Promise.resolve();
@@ -64,6 +64,7 @@ function fixture(overrides = {}) {
   const attach = row => row ? { ...clone(row), boardAccessRequest: clone(state.requests.find(request => request.id === row.boardAccessRequestId)) } : null;
   db.notification.findMany = async ({ where = {} }) => state.notifications.map(attach).filter(row => matches(row, where));
   db.notification.findFirst = async ({ where }) => state.notifications.map(attach).find(row => matches(row, where)) ?? null;
+  db.reminder = table('reminders');
   db.logs = { findFirst: async () => state.disabledSince ? { id: 7 } : null, create: async ({ data }) => { if (state.failAudit) throw Error('audit failed'); state.logs.push(data.log.startsWith('{') ? JSON.parse(data.log) : { marker: data.log }); return data; } };
   db.featureFlagChange = { findFirst: async () => state.disabledSince ? { id: 7 } : null };
   db.$executeRaw = async (sql, ...args) => { state.flagLocks.push({ sql: sql.join('?'), args }); state.operations.push('flag-lock'); return 0; };

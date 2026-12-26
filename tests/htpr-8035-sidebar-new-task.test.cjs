@@ -44,6 +44,7 @@ function renderRail({ wide = false, apple = false, graphite2 = false, inboxRowFi
     "@/lib/flags/definitions/htpr-8054-graphite-2": { HTPR_8054_GRAPHITE_2_FLAG: "htpr-8054-graphite-2" },
     "@/hooks/Inbox/useGetNotifications": { prefetchInboxQuery: () => {} },
     "@/lib/flags/definitions/htpr-9686-hide-left-sidebar": { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG: "htpr-9686-hide-left-sidebar" },
+    "@/hooks/General/useHydrated": { useHydrated: () => true },
     "@/hooks/General/useLeftSidebarHidden": { useLeftSidebarHidden: () => ({ enabled: false, hidden: false, toggle: () => {} }) },
     "@/lib/leftSidebar": load("src/lib/leftSidebar.ts", {}),
   };

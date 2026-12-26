@@ -1,3 +1,4 @@
+import { internalServerProblem } from '@/lib/api/problemDetails'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { standalonePagesEnabled } from '@/utils/controllers/pages/standalonePagesEnabled'
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
@@ -7,10 +8,9 @@ import prisma from '@/lib/prisma'
 import { checkMcpRateLimit, validateMcpAuth } from '@/lib/mcp/auth'
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import { searchPages } from '@/utils/controllers/pages/pageService'
+import { readQueryParams } from '@/lib/mcp/registry/list-fields'
+import { pagesSearchOperation } from '@/lib/mcp/registry/pages'
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
-
-const MAX_QUERY_LENGTH = 200
-const SNIPPET_LENGTH = 200
 
 export async function GET(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -23,24 +23,18 @@ export async function GET(request: NextRequest) {
     const rateLimited = await checkMcpRateLimit(request)
     if (rateLimited) return rateLimited
 
-    const rawQuery = request.nextUrl.searchParams.get('q')
-    const query = rawQuery?.trim() ?? ''
-    if (!query) {
+    const { restRequest, queryMaxLength, snippetLength } = pagesSearchOperation
+    const input = restRequest.safeParse(readQueryParams(restRequest, request.nextUrl.searchParams))
+    if (!input.success) {
+      const tooLong = input.error.issues[0].code === 'too_big'
       return NextResponse.json(
-        buildFieldError('missing_field', 'q', 'Search query q is required'),
+        tooLong
+          ? buildFieldError('invalid_field', 'q', `Search query must be ${queryMaxLength} characters or less`)
+          : buildFieldError('missing_field', 'q', 'Search query q is required'),
         { status: 400 }
       )
     }
-    if (query.length > MAX_QUERY_LENGTH) {
-      return NextResponse.json(
-        buildFieldError(
-          'invalid_field',
-          'q',
-          `Search query must be ${MAX_QUERY_LENGTH} characters or less`
-        ),
-        { status: 400 }
-      )
-    }
+    const { q: query } = input.data
 
     const projects = await prisma.project.findMany({
       where: {
@@ -60,13 +54,13 @@ export async function GET(request: NextRequest) {
 
     const pages = matches.map(({ contentText, ...page }) => ({
       ...page,
-      snippet: contentText.trim().slice(0, SNIPPET_LENGTH),
+      snippet: contentText.trim().slice(0, snippetLength),
     }))
 
     return NextResponse.json({ pages })
   } catch (error) {
     reportMcpOperationCrash(request, error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return internalServerProblem(error, request)
   }
 
   })(request)

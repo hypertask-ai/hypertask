@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { assertProblemBody } = require("./helpers/problem-document.cjs");
 const path = require("node:path");
 const test = require("node:test");
 const { NextRequest } = require("next/server");
@@ -479,10 +480,10 @@ test("usage route stops before ownership and funding when rate limited", async (
     const response = await route.GET(request());
 
     assert.equal(response.status, 429);
-    assert.deepEqual(await response.json(), {
+    assertProblemBody(await response.json(), {
       success: false,
       error: "rate limited",
-    });
+    }, "rate_limited");
     assert.equal(prisma.teamFindFirstArgs, undefined);
     assert.equal(prisma.aggregateCalls ?? 0, 0);
     assert.equal(fundingCalls, 0);
@@ -957,10 +958,10 @@ test("usage route fails closed when team ownership lookup fails", async () => {
     try {
       const response = await route.GET(request(failure.search));
       assert.equal(response.status, 502);
-      assert.deepEqual(await response.json(), {
+      assertProblemBody(await response.json(), {
         success: false,
         error: "Could not load AI usage",
-      });
+      }, "bad_gateway");
       assert.equal(fundingCalls, 0);
       assert.equal(gatewayCalls, 0);
     } finally {
@@ -990,10 +991,10 @@ test("usage route fails closed when token totals are unavailable", async () => {
     const response = await route.GET(request());
     const body = await response.json();
     assert.equal(response.status, 502);
-    assert.deepEqual(body, {
+    assertProblemBody(body, {
       success: false,
       error: "Could not load AI usage",
-    });
+    }, "bad_gateway");
     assert.equal(fundingCalls, 0);
   } finally {
     restore();
@@ -1043,10 +1044,10 @@ test("usage route returns 502 for gateway HTTP and payload failures", async () =
     try {
       const response = await route.GET(request());
       assert.equal(response.status, 502);
-      assert.deepEqual(await response.json(), {
+      assertProblemBody(await response.json(), {
         success: false,
         error: "Could not load AI usage",
-      });
+      }, "bad_gateway");
       if (failure.expectGatewayCalls !== undefined) {
         assert.equal(gatewayCalls, failure.expectGatewayCalls);
       }

@@ -31,6 +31,9 @@ import type { TaskThreadFeedItem } from "@/lib/agentRuns/taskActivityFeed";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/General/useAuth";
 import { useHydrated } from "@/hooks/General/useHydrated";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_10738_STEADY_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-10738-steady-ticket-rows";
+import { getUnreadSnapshot, openNewComments } from "@/hooks/Task Detail/CommentAndDescriptionHooks/commentAndDescriptionHelpers";
 import { adoptTaskDetailServerSeed, type TaskDetailServerSeed } from "@/lib/taskDetailReads";
 
 interface TaskContextProps {
@@ -38,6 +41,7 @@ interface TaskContextProps {
   parsedTask: string;
   serverTaskSeed?: TaskDetailServerSeed;
   descriptionStart?: "server" | "live";
+  viewer?: Pick<IUser, "id" | "displayName" | "photoURL">;
   allowPerks: boolean;
   _comments: string;
   _initialStacked: StackedType;
@@ -197,15 +201,22 @@ const TaskContext = createContext<GlobalStates | undefined>(undefined);
 
 const TasksProvider: React.FC<TaskContextProps> = ({ children, ...props }) => {
   const [loading, setLoading] = useState<boolean>(false);
-  const [newCommentIds, setNewCommentIds] = useState<number[]>([]);
-  const [newCommentsLastReadAt, setNewCommentsLastReadAt] = useState<string | Date | null>(null);
+  const drawsThreadOnServer = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG) && props.descriptionStart === "server";
+  const initialTask = useMemo(() => JSON.parse(props.parsedTask), [props.parsedTask]);
+  const [firstThread] = useState(() => {
+    if (!drawsThreadOnServer || !props.viewer) return { newCommentIds: [], lastReadAt: null, stacked: props._initialStacked };
+    const { comments = [], lastReadAt = null } = JSON.parse(props._comments);
+    const { ids } = getUnreadSnapshot(comments, initialTask.id, props.viewer.id, lastReadAt, null, []);
+    return { newCommentIds: ids, lastReadAt, stacked: openNewComments(comments, ids, props._initialStacked) };
+  });
+  const [newCommentIds, setNewCommentIds] = useState<number[]>(firstThread.newCommentIds);
+  const [newCommentsLastReadAt, setNewCommentsLastReadAt] = useState<string | Date | null>(firstThread.lastReadAt);
   const [newCommentsSnapshotReady, setNewCommentsSnapshotReady] =
     useState<boolean>(false);
   const hydrated = useHydrated();
   const [liveRowsPending, setLiveRowsPending] = useState(() => props.descriptionStart === "server" && !hydrated);
   const showLiveRows = useCallback(() => startTransition(() => setLiveRowsPending(false)), []);
   const liveRowsPendingFor = useCallback((descriptionFirst: boolean) => descriptionFirst && liveRowsPending, [liveRowsPending]);
-  const initialTask = useMemo(() => JSON.parse(props.parsedTask), [props.parsedTask]);
   const queryClient = useQueryClient();
   const { authenticatedUserId } = useAuth();
   useMemo(() => {
@@ -214,7 +225,7 @@ const TasksProvider: React.FC<TaskContextProps> = ({ children, ...props }) => {
   const taskGlobalStates = useTaskDetailGlobalStates(
     initialTask,
     props._comments,
-    props._initialStacked,
+    firstThread.stacked,
     props.stack,
     props.isShareView ?? false,
     props.scrollElementRef,

@@ -143,7 +143,7 @@ const moduleMocks = {
     "@/hooks/useFlag": { useFlag: () => layoutFlagsEnabled, useFlagReady: () => true, useFlagLoaded: () => true },
 
   "@/lib/navigation/cachedTaskDetail": { cachedTaskDetailLocation: () => undefined },
-  "./InstantTicketShell": { __esModule: true, default: () => null, useTicketHydrated: () => false },
+  "@/hooks/Task Detail/useTicketShell": { loadTicketShell: async () => {}, useTicketHydrated: () => false, useTicketShell: () => undefined },
   "@/lib/constants/constants": { REACT_QUERY_KEYS: { uploadStates: ["Uploading_States"] } },
   "@/components/Modals/SwipeUnread/EmbeddedTaskDetail": { __esModule: true, default: noopComponent },
   "lucide-react": { ChevronLeft: noopComponent },
