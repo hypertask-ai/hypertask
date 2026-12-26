@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import Image from "next/image";
 import logo from "@/assets/RightSidebarLogo.webp";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
@@ -31,7 +31,7 @@ export const InteractiveTutorialMobileBlocking: React.FC<InteractiveTutorialMobi
 
     setIsLoading(true);
     try {
-      const response = await axios.post("/api/auth/send-desktop-link", {
+      const response = await postJsonWithResponse("/api/auth/send-desktop-link", {
         email: userEmail,
       });
 

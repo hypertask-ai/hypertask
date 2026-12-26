@@ -1,8 +1,10 @@
+import type { User } from "@prisma/client";
 import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
 import { withAgentScopeRequest, prepareAgentScope } from "@/lib/auth/agentScope";
+import { userIdSchema } from "@/lib/ids";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
 import type { ChatTicketGroupReferences, ChatTicketGroup } from "@/models/model";
 
@@ -23,14 +25,16 @@ export function parseTicketGroupReferences(value: unknown): ChatTicketGroupRefer
 
 export async function hydrateTicketGroups(
   groups: ChatTicketGroupReferences["groups"],
-  userId: number,
+  viewerId: User["id"],
   agent?: { id: string; teamScope: AgentTokenTeamScope | null } | null,
 ): Promise<ChatTicketGroup[]> {
   const ids = [...new Set(groups.flatMap((group) => group.taskIds))];
   if (!ids.length) return [];
+  const userId = userIdSchema.parse(viewerId);
   return withAgentScopeRequest({ url: "/api/ai/chat/stream", method: "GET" }, async () => {
     if (agent) await prepareAgentScope(userId, agent.id);
     const tasks = await prisma.task.findMany({
+      relationLoadStrategy: "join",
       where: {
         id: { in: ids },
         status: { not: "Deleted" },
@@ -67,7 +71,7 @@ export async function hydrateTicketGroups(
 
 export async function hydrateChatTicketMessages<T extends { id: string; messages: { ticketGroups?: unknown }[] }>(
   session: T,
-  userId: number,
+  userId: User["id"],
   enabled: boolean | (() => Promise<boolean>),
 ) {
   const storesTicketGroups = session.messages.some((message) => message.ticketGroups != null);

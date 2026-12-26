@@ -1,11 +1,18 @@
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 
 import { buildFieldError } from '@/lib/mcp/fieldError'
-import {
-  handleBatchBody,
-  type BatchBody,
-} from '@/lib/mcp/tasks/batchTasks'
+import { handleBatchBody } from '@/lib/mcp/tasks/batchTasks'
+
+const batchBodySchema = z.looseObject({
+  op: z.unknown().optional(),
+  task_ids: z.unknown().optional(),
+  ticket_numbers: z.unknown().optional(),
+  identifiers: z.unknown().optional(),
+  project_id: z.unknown().optional(),
+  updates: z.unknown().optional(),
+})
 
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -22,9 +29,9 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  let body: BatchBody
+  let rawBody: unknown
   try {
-    body = (await request.json()) as BatchBody
+    rawBody = await request.json()
   } catch {
     return NextResponse.json(
       buildFieldError(
@@ -36,7 +43,15 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  return handleBatchBody(request, ctx, body)
+  const parsed = batchBodySchema.safeParse(rawBody)
+  if (!parsed.success) {
+    return NextResponse.json(
+      buildFieldError('invalid_field', 'body', 'Request body must be a JSON object'),
+      { status: 400 }
+    )
+  }
+
+  return handleBatchBody(request, ctx, parsed.data)
 
   })(request)
 }

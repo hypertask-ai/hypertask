@@ -1,0 +1,65 @@
+export type TicketStart = "bottom" | "firstUnread";
+
+declare global {
+  interface Window {
+    __ticketStart?: { path: string; stop: () => void };
+  }
+}
+
+export const FIRST_PAINT_THREAD_LIMIT = 40;
+
+export function holdTicketStart() {
+  const path = window.location.pathname;
+  if (window.location.hash || window.__ticketStart?.path === path) return;
+  window.__ticketStart?.stop();
+  window.history.scrollRestoration = "manual";
+
+  const gestures = ["wheel", "touchstart", "pointerdown", "keydown"];
+  const visibleThread = () =>
+    Array.from(document.querySelectorAll<HTMLElement>("[data-ticket-start]")).find((thread) => thread.getClientRects().length > 0);
+  const startOffset = (thread: HTMLElement) => {
+    const end = document.documentElement.scrollHeight - window.innerHeight;
+    if (thread.dataset.ticketStart === "firstUnread") {
+      const row = thread.querySelector("[data-ticket-first-unread]");
+      return row ? Math.min(end, row.getBoundingClientRect().top + window.scrollY - Math.round(window.innerHeight / 3)) : null;
+    }
+    const composer = thread.querySelector("#comment");
+    if (!composer) return end;
+    const box = composer.getBoundingClientRect();
+    return Math.min(end, box.top + window.scrollY + box.height / 2 - window.innerHeight / 2);
+  };
+
+  const place = () => {
+    if (window.location.pathname !== path) return stop();
+    const thread = visibleThread();
+    const offset = thread ? startOffset(thread) : null;
+    if (offset === null || Math.abs(window.scrollY - Math.max(0, offset)) < 1) return;
+    window.scrollTo({ top: Math.max(0, offset), behavior: "instant" });
+  };
+
+  const sizes = new ResizeObserver(place);
+  const arrival = new MutationObserver(() => {
+    const thread = visibleThread();
+    if (!thread) return;
+    arrival.disconnect();
+    sizes.observe(document.body);
+    sizes.observe(thread);
+    place();
+  });
+  const stop = () => {
+    arrival.disconnect();
+    sizes.disconnect();
+    window.clearTimeout(limit);
+    gestures.forEach((gesture) => window.removeEventListener(gesture, stop, true));
+  };
+  const limit = window.setTimeout(stop, 10000);
+  gestures.forEach((gesture) => window.addEventListener(gesture, stop, { capture: true, passive: true }));
+  window.__ticketStart = { path, stop };
+  arrival.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "style"] });
+  if (visibleThread()) {
+    sizes.observe(document.body);
+    place();
+  }
+}
+
+export const ticketStartScript = () => `(${holdTicketStart.toString()})()`;

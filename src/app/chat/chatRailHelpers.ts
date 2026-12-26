@@ -56,7 +56,11 @@ export function groupSessions(sessions: HistorySession[]): SessionGroup[] {
 export function focusChatComposer(editor: ChatContextType["editor"]) {
   const dom = editor?.view?.dom as HTMLElement | undefined;
   if (!dom || !document.contains(dom)) return false;
-  try { dom.focus({ preventScroll: true }); } catch {}
+  try {
+    dom.focus({ preventScroll: true });
+  } catch (error) {
+    console.warn("[chat] Could not focus the message box", error instanceof Error ? error.message : String(error));
+  }
   return document.activeElement === dom;
 }
 

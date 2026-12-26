@@ -1,6 +1,6 @@
 "use client";
 
-import axios from "axios";
+import { getJson } from "@/lib/httpClient";
 import { useEffect, useState } from "react";
 import AiUsageBar, {
   type MemberAiUsage,
@@ -31,20 +31,18 @@ const MemberUsageSection = () => {
     setData(null);
     setError(null);
     setLoading(true);
-    axios
-      .get<PersonalAiUsageData>("/api/settings/ai-usage/personal", {
-        params: { teamId },
-      })
+    getJson<PersonalAiUsageData>(
+      `/api/settings/ai-usage/personal?${new URLSearchParams({ teamId })}`,
+    )
       .then((response) => {
-        if (!cancelled) setData(response.data);
+        if (!cancelled) setData(response);
       })
       .catch((requestError) => {
         console.error("Could not load member AI usage:", requestError);
         if (!cancelled) {
           setData(null);
           setError(
-            axios.isAxiosError(requestError) &&
-              requestError.response?.status === 403
+            requestError?.response?.status === 403
               ? OWNER_GATE_MESSAGE
               : "Member AI usage is currently unavailable.",
           );

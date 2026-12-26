@@ -35,6 +35,7 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7807-empty-view-columns",
   "htpr-8710-restore-themes",
   "htpr-8710-theme-amoled",
   "htpr-8710-theme-dia",

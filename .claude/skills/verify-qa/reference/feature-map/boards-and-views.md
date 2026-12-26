@@ -46,7 +46,7 @@
 - `mouse-multiselect` Ctrl+click or Cmd+click on a card adds or removes it and does not open a new tab. Shift+click selects every card from the last clicked card to this one, in board order across columns. A click on empty board space clears the selection, and the selection bar shows one short hint the first time on desktop. Plain click opens the card, middle click opens a new tab, and Esc clears (flag retired; always on).
 - `calm-cards` Cards use 4px corners and one avatar stack. Tags stop at two, and brain- and design-pass tags stay off the card. The In inbox pill is hidden. The agent status line on the tag row is hidden.
 - `card-title-wrap` Board cards (`src/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard.tsx`) wrap card titles cleanly across lines without clipping (flag retired).
-- `finished-first-cards` With `htpr-10662-finished-first-cards` on (Everyone), boards with 40 or more tickets draw the visible cards and the next screen down in their finished design from the first paint (`src/components/PageComponents/Kanban/KanbanTaskComponents/TaskCardPreview.tsx`). Open such a board at 1440 and 390 px wide: no visible card changes its text style, height or position while the board loads, and a click on a card or its chips opens the ticket. On desktop every visible column has its final width from the first paint (`src/lib/boardStartup/columnTracks.ts`), also while the page is still arriving. Off restores the light first cards and the late column widths.
+- `finished-first-cards` With `htpr-10662-finished-first-cards` on (Everyone), boards with 40 or more tickets draw the visible cards and the next screen down in their finished design from the first paint (`src/components/PageComponents/Kanban/KanbanTaskComponents/TaskCardPreview.tsx`). Open such a board at 1440 and 390 px wide: no visible card changes its text style, height or position while the board loads, and a click on a card or its chips opens the ticket. On desktop every visible column has its final width from the first paint (`src/lib/boardStartup/columnTracks.ts`), also while the page is still arriving. A first card is not drawn again when the board around it updates. Off restores the light first cards and the late column widths.
 - `sticky-column-heading` A Kanban column heading stays above its cards while the column scrolls (`htpr-8628-kanban-sticky-header` retired in Bulk Sweep 16; always on).
 - `fitted-card-height` Loading columns size skeletons and placeholders from the card height production draws for the same card (`src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx`, `src/lib/boardStartup/taskCardHeight.ts`; `htpr-9889-board-card-stability` retired in Bulk Sweep 16; always on).
 - `board-card-bounce` A column draws its cards once the task module is loaded and the card parts are known, and holds them until then so no card flips from the 76px placeholder to the real card (`src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx`; `htpr-9901-board-card-bounce` retired in Bulk Sweep 17; always on).
@@ -61,7 +61,7 @@
 
 `https://app.hypertask.ai/project?id=<id>` for a board; `/detail/project-<id>` is a task-detail
 path that redirects there (`src/lib/boardRoutePath.ts:11-24`,
-`src/app/detail/[...slug]/page.tsx:74-78`). Real selector:
+`src/app/detail/[...slug]/page.tsx:80-84`). Real selector:
 `.kanban-column-title`, `src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx`,
 per `e2e/smoke/prod.spec.ts`), `/all-tasks` for the task list (`#users-list`),
 or the board/table/calendar view switcher inside a board. Switching boards
@@ -370,14 +370,13 @@ Tasks retain their existing creator picker.
 ### Empty views with hidden empty columns
 
 For https://app.hypertask.ai/detail/project-15/7807, use a QA-owned saved
-view with empty columns set to Hidden. With `htpr-7807-empty-view-columns`
-(Everyone), an empty view shows its existing visible columns rather than
-the empty-board help screen. Explicitly hidden columns remain hidden.
+view with empty columns set to Hidden. An empty view shows its existing
+visible columns rather than the empty-board help screen
+(`htpr-7807-empty-view-columns` retired in HTPR-10722; always on). Explicitly hidden columns remain hidden.
 Add a disposable task: other empty columns hide again. Remove the fixture:
 empty columns return. Reload and switch views away/back; the saved Hidden
 setting must remain unchanged. Check desktop and phone in all four themes.
-With the flag off, the original empty-state behavior remains. Builtin views
-that exclude every section and boards with no visible columns stay unchanged.
+Builtin views that exclude every section and boards with no visible columns stay unchanged.
 
 ### Agent status chips
 
@@ -395,7 +394,7 @@ and controller tests as the closest checks.
 
 ### Card hover layout
 
-https://app.hypertask.ai/detail/project-15/8629 covers the always-on card hover layout (`htpr-8629-kanban-hover-layout` retired): the card lives at `src/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard.tsx`. In porcelain, AMOLED and graphite-2, compare card ID, title, parent row and notification positions before and during hover; none should move. Check plain, active and blocked cards, including column edges: no hover checkbox renders (`selectionControl={null}`; border-only selection is always on), so nothing covers content or clips. Use X on a focused card, and check selected and selection-mode cards keep the one-pixel border. Capture each theme on an isolated fixture. Board mutation toasts and the shared move picker live at `src/components/undoToast/index.tsx` and `src/components/Modals/MoveTaskToBoard/index.tsx`.
+https://app.hypertask.ai/detail/project-15/8629 covers the always-on card hover layout (`htpr-8629-kanban-hover-layout` retired): the card lives at `src/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard.tsx`. In porcelain, AMOLED and graphite-2, compare card ID, title, parent row and notification positions before and during hover; none should move. Check plain, active and blocked cards, including column edges: no hover checkbox renders (`selectionControl={null}`; border-only selection is always on), so nothing covers content or clips. Use X on a focused card, and check selected and selection-mode cards keep the one-pixel border. Capture each theme on an isolated fixture. Board mutation toasts and the shared move picker live at `src/components/undoToast/` (`src/components/undoToast/index.tsx`) and `src/components/Modals/MoveTaskToBoard/index.tsx`.
 
 ### Card People visibility (HTPR-9026)
 

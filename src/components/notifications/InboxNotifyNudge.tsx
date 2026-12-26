@@ -37,7 +37,8 @@ const InboxNotifyNudge = () => {
   const dismiss = () => {
     try {
       window.localStorage.setItem(DISMISS_KEY, "true");
-    } catch {
+    } catch (error) {
+      console.warn("[InboxNotifyNudge] Could not save the nudge dismissal", error instanceof Error ? error.message : String(error));
     }
     setDismissed(true);
     window.dispatchEvent(new Event("ht-inbox-display-change"));

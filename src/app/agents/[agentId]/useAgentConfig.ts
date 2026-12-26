@@ -61,7 +61,8 @@ export function useAgentConfig({
         router.replace(`/agents/${updated.slug}`, { scroll: false });
       }
       setEditingName(false);
-    } catch {
+    } catch (error) {
+      console.warn("[agent-config] Could not save the agent name", error instanceof Error ? error.message : String(error));
     } finally {
       setSavingName(false);
     }
@@ -76,7 +77,8 @@ export function useAgentConfig({
         prev ? { ...prev, prompt: updated.prompt ?? null } : prev,
       );
       setEditingPrompt(false);
-    } catch {
+    } catch (error) {
+      console.warn("[agent-config] Could not save the agent prompt", error instanceof Error ? error.message : String(error));
     } finally {
       setSavingPrompt(false);
     }

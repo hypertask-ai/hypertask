@@ -29,7 +29,10 @@ export async function PATCH(
     }
 
     const { sessionId } = await params;
-    const body = await request.json().catch(() => null);
+    const body = await request.json().catch((error: unknown) => {
+      console.warn("[agent-chat/participant] unreadable request body", error instanceof Error ? error.name : "unknown");
+      return null;
+    });
     const parsed = bodySchema.safeParse(body);
     if (!parsed.success) {
       const draftIssue = parsed.error.issues.find((issue) => issue.path[0] === "draft");

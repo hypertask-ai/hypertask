@@ -23,8 +23,6 @@ import { appendCreatedSectionToProject } from "@/utils/helperFunctions/Views/app
 import { buildBuiltinViewContext, BuiltinViewId, isBuiltinViewId, taskInColumn } from "@/lib/constants/builtinViews";
 import type { IFilterRuntimeContext } from "@/models/Filters/model";
 import { reconcileActiveBoardTasks } from "@/lib/boardSync/reconcileActiveBoardQuery";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG } from "@/lib/flags/keys";
 import { refreshTaskDetailReadAfterWrite } from "@/lib/taskDetailReads";
 
 type UpdateOptions = {
@@ -177,7 +175,6 @@ const applyProjectFilters = (
 };
 
 const UpdateKanban = () => {
-  const showEmptyViewColumns = useFlag(HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG);
   const queryClient = useQueryClient();
   const setactiveitem = useSetRecoilState(activeItemAtom);
   const setInViewObject = useSetRecoilState(inViewObjectAtom);
@@ -273,9 +270,7 @@ const UpdateKanban = () => {
     );
     const filteredSections = reconcileSections(
       previousProject.filteredSections,
-      showEmptyViewColumns
-        ? getFilteredEmptySections(sectionsForView, projectToUpdate, true, projectToUpdate.sections)
-        : getFilteredEmptySections(sectionsForView, projectToUpdate),
+      getFilteredEmptySections(sectionsForView, projectToUpdate, true, projectToUpdate.sections),
     );
     projectToUpdate = {
       ...projectToUpdate,

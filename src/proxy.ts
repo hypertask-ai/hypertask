@@ -15,13 +15,14 @@ import {
   isKeyboardShortcutTutorialPath,
   removeKeyboardShortcutTutorialQuery,
 } from '@/lib/tutorial/keyboardShortcutTutorial';
+import parityContract from '../config/parity/contract.json';
 
 const onboarding = "/onboarding"
 const trial = "/trial"
 const share = "/share"
 const login = "/login"
 
-const CLI_LATEST_VERSION = "1.10.2"
+const CLI_LATEST_VERSION = parityContract.cliPackage.version
 
 const agentCookieRefusals = new Map<string, number>();
 const HOUR_MS = 60 * 60 * 1000;

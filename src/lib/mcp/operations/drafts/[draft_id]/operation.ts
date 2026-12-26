@@ -5,6 +5,7 @@ import { userCanAccessTask } from "@/utils/controllers/tasks/assertTaskAccess"
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 
+import { draftsDeleteOperation, draftsUpdateOperation } from '@/lib/mcp/registry/drafts'
 import prisma from '@/lib/prisma'
 
 interface DraftResponse {
@@ -94,15 +95,16 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ dra
       )
     }
 
-    const draftId = parseInt(params.draft_id)
-    if (isNaN(draftId) || draftId <= 0) {
+    const path = draftsUpdateOperation.restPath.safeParse(params)
+    if (!path.success) {
       return NextResponse.json(
-        { success: false, error: 'Invalid draft_id', message: 'draft_id must be a positive integer' },
+        { success: false, error: 'Invalid draft_id', message: path.error.issues[0].message },
         { status: 400 }
       )
     }
+    const draftId = path.data.draft_id
 
-    let body: { text: string }
+    let body: unknown
     try {
       body = await request.json()
     } catch {
@@ -112,14 +114,14 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ dra
       )
     }
 
-    const { text } = body
-
-    if (!text || typeof text !== 'string' || text.trim().length === 0) {
+    const parsed = draftsUpdateOperation.restRequest.safeParse(body)
+    if (!parsed.success) {
       return NextResponse.json(
-        { success: false, error: 'Validation error', message: 'text is required and must be a non-empty string' },
+        { success: false, error: 'Validation error', message: parsed.error.issues[0].message },
         { status: 400 }
       )
     }
+    const { text } = parsed.data
 
     const draft = await findDraftWithAccess(draftId, user.id)
 
@@ -203,13 +205,14 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ dr
       )
     }
 
-    const draftId = parseInt(params.draft_id)
-    if (isNaN(draftId) || draftId <= 0) {
+    const path = draftsDeleteOperation.restPath.safeParse(params)
+    if (!path.success) {
       return NextResponse.json(
-        { success: false, error: 'Invalid draft_id', message: 'draft_id must be a positive integer' },
+        { success: false, error: 'Invalid draft_id', message: path.error.issues[0].message },
         { status: 400 }
       )
     }
+    const draftId = path.data.draft_id
 
     const draft = await findDraftWithAccess(draftId, user.id)
 

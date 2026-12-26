@@ -51,7 +51,10 @@ const AgentRunActivityRow = ({
           body: JSON.stringify({ value }),
         },
       );
-      const payload = await response.json().catch(() => null);
+      const payload = await response.json().catch((parseError: unknown) => {
+        console.warn("[agent-run] option response was not JSON", parseError instanceof Error ? parseError.message : String(parseError));
+        return null;
+      });
       if (!response.ok) {
         if (response.status === 409) {
           await refreshTaskComments(queryClient, taskId);
