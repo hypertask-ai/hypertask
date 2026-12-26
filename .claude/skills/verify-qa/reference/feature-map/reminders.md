@@ -2,7 +2,7 @@
 
 ## Sub-features
 
-- `reminders-list` Reminders surface.
+- `reminders-list` Reminders surface. On a computer the title starts right of the round back arrow, which never covers it.
 
 ## How to get to it (user POV)
 
