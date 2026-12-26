@@ -3,7 +3,9 @@ import { waitUntil } from "@vercel/functions";
 import type { LanguageModel, LanguageModelMiddleware } from "ai";
 import {
   PLATFORM_ANTHROPIC_USAGE_PROVIDER,
+  providerErrorDetails,
   recordAnthropicMonthlySpend,
+  withProviderErrorDetails,
 } from "@/app/api/ai/_lib/aiFunding";
 import {
   modelCostUsd,
@@ -16,7 +18,6 @@ import { isHaiku55Model } from "@/lib/aiModelOptions";
 import { identifyPrompt } from "@/lib/ai/prompts/registry";
 import { recordAiChatTurn } from "@/lib/telemetry/aiChatObservability";
 import { reportError } from "@/lib/errors/reportError";
-import { providerErrorDetails, withProviderErrorDetails } from "./providerErrorDetails";
 import { logAiUsage, type AiUsageRecord } from "./aiUsage";
 import type { ModelUsageContext, RuntimeProvider } from "./modelProviderTypes";
 

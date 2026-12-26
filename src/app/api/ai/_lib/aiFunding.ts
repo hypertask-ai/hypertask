@@ -23,6 +23,7 @@ import {
 } from "./aiFundingHelpers";
 
 export * from "./aiFundingHelpers";
+export * from "./providerErrorDetails";
 
 export const PLATFORM_ANTHROPIC_USAGE_PROVIDER = "platform:anthropic";
 

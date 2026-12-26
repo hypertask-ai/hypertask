@@ -6,7 +6,7 @@ import { releaseAiChatStreamLease, createTurnDeadline, AI_CHAT_TURN_DEADLINE_RES
 import { failHeartbeatExecution } from "@/app/api/ai/_lib/heartbeatExecution";
 import { persistAssistantMessage } from "@/app/api/ai/chat/stream/persistAssistantMessage";
 import { linkifyTicketRefs } from "@/utils/controllers/comments/linkifyTicketRefs";
-import { providerErrorDetails, withProviderErrorDetails } from "@/app/api/ai/_lib/providerErrorDetails";
+import { providerErrorDetails, withProviderErrorDetails } from "@/app/api/ai/_lib/aiFunding";
 import { type AiChatTurnOutcome, recordAiChatTurn } from "@/lib/telemetry/aiChatObservability";
 import { waitUntil } from "@vercel/functions";
 import { recordAiChatAlertSample } from "@/lib/ai/chatAlerts/service";

@@ -1,5 +1,4 @@
-import { classifySafeProviderError } from "@/app/api/ai/_lib/aiFunding";
-import { providerErrorDetails, withProviderErrorDetails } from "@/app/api/ai/_lib/providerErrorDetails";
+import { classifySafeProviderError, providerErrorDetails, withProviderErrorDetails } from "@/app/api/ai/_lib/aiFunding";
 import { toErrorMessage } from "@/lib/api/errorMessage";
 import { z } from "zod";
 import { reportError } from "@/lib/errors/reportError";
