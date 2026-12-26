@@ -186,8 +186,6 @@ interface GlobalStates extends TaskContextProps {
   };
   carousalItems: TCarousalItems;
   setCarousalItems: React.Dispatch<React.SetStateAction<TCarousalItems>>;
-  showScrollToTop: boolean;
-  setShowScrollToTop: React.Dispatch<React.SetStateAction<boolean>>;
   defaultCommentFocus: () => void;
   draftsFromTQ: IDraft[];
   draftsHydrated: boolean;

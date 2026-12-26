@@ -498,6 +498,7 @@ function threadRender({ hydrated, mobile = false, measured = false, comments = f
     Description: () => React.createElement("article", { style: { height: 711 }, "data-description": true }, "Cached description"),
     NewCommentComponent: () => React.createElement("div", { id: "comment", style: { height: 168 } }, "Composer"),
     taskDetailSpacing: { mobile: {} },
+    TaskPagesProvider: ({ children }) => children,
     CommentsProvider: ({ children }) => children,
     CommentsContainer: () => React.createElement("div", { "data-stored-comment": true }, "Existing comment"),
     Suspense: React.Suspense,

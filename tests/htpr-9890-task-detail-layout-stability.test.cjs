@@ -116,14 +116,15 @@ const Thread = loadModule("src/components/PageComponents/TaskDetail/CommentAndDe
   "@/utils/helperFunctions/linkifyHtml": { linkifyHtml: (html) => html },
   "./UploadingDescription/UploadingDescriptionContainer": { default: noop },
   "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => React.useContext(TaskContext) },
-  "./DescriptionContainer/DescriptionSubTasks/DescriptionSubTasks": { default: noop },
+  "./DescriptionContainer/DescriptionSubTasks/DescriptionSubTasks": { default: () => React.createElement("nav", { "data-sub-tasks": true }, "Add sub-tasks") },
+  "@/components/Common/AttachmentsView": { default: () => React.createElement("figure", null, "Attachment") },
   "./DescriptionContainer/DescriptionSubTasks/DescriptionPages": { default: noop },
   "./DescriptionContainer/DescriptionSubTasks/TaskPagesContext": { TaskPagesProvider: childrenOnly },
   "@/lib/contexts/CommentsContext": { CommentsProvider: childrenOnly },
   "./CommentContainer/CommentsContainer": { default: noop },
   "./UploadingComment/UploadingCommentContainer": { default: noop },
   "./CommentContainer/NewCommentComponent": { default: noop },
-  "./DescriptionContainer/DescriptonBody": { default: () => React.createElement("article", null, "Ticket body") },
+  "./DescriptionContainer/DescriptonBody": { default: () => React.createElement(React.Fragment, null, React.createElement("article", null, "Ticket body"), React.createElement("figure", null, "Attachment")) },
   "../TaskInfoColumn/TaskInfo": { default: () => React.createElement("aside", { "data-task-info": true }, "Info card") },
   "@/lib/configs/taskDetail.config": { taskDetailSpacing: { mobile: { descriptionContainer: "" } } },
   "./BaseCommentAndDescriptionContainer": { default: ({ children }) => React.createElement("section", null, children) },
@@ -155,6 +156,10 @@ function TaskState({ children }) {
 const phonePage = () => React.createElement(MobileViewContext.Provider, { value: true },
   React.createElement(TaskState, null, React.createElement(Thread, {})));
 
+const threadStyle = (container) => container.querySelector("[data-steady-reactions]").style;
+const descriptionRows = (container) => [...container.querySelectorAll('[data-index="1"] :is(article, figure, nav, [data-task-reactions-slot])')]
+  .map((row) => row.localName === "div" ? "reactions" : row.textContent);
+
 async function hydratePhone(t) {
   withBrowserGlobals(t);
   const serverHtml = renderToString(phonePage());
@@ -162,6 +167,8 @@ async function hydratePhone(t) {
   t.after(() => dom.window.close());
   const container = dom.window.document.getElementById("root");
   const serverCard = container.querySelector("[data-task-info]");
+  const serverRows = descriptionRows(container);
+  const serverHeight = threadStyle(container).height;
   global.window = dom.window;
   global.document = dom.window.document;
   const errors = [];
@@ -169,7 +176,12 @@ async function hydratePhone(t) {
   await React.act(async () => {
     reactRoot = hydrateRoot(container, phonePage(), { onRecoverableError: (error) => errors.push(error.message) });
   });
-  const result = { errors, serverCard, liveCard: container.querySelector("[data-task-info]") };
+  const result = {
+    errors, serverCard, serverRows, serverHeight,
+    liveCard: container.querySelector("[data-task-info]"),
+    liveRows: descriptionRows(container),
+    liveHeight: threadStyle(container).height,
+  };
   await React.act(async () => reactRoot.unmount());
   return result;
 }
@@ -179,4 +191,16 @@ test("phone info card stays mounted through hydration while secondary panels are
   assert.deepEqual(errors, []);
   assert.ok(serverCard, "the info card is in the server HTML");
   assert.equal(liveCard, serverCard, "hydration keeps the same info card node instead of dropping and re-adding it");
+});
+
+test("the first drawing already holds every description row the live ticket ends with", async (t) => {
+  const { serverRows, liveRows } = await hydratePhone(t);
+  assert.deepEqual(liveRows, ["Ticket body", "Attachment", "reactions", "Add sub-tasks"]);
+  assert.deepEqual(serverRows, liveRows, "a row that only arrives after hydration pushes everything below it down");
+});
+
+test("the first drawing takes its real height instead of the estimate for unmeasured rows", async (t) => {
+  const { serverHeight, liveHeight } = await hydratePhone(t);
+  assert.equal(serverHeight, "");
+  assert.equal(liveHeight, "1200px");
 });

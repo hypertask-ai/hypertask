@@ -21,6 +21,7 @@ import CommentsContainer from "./CommentContainer/CommentsContainer";
 import UploadingCommentsContainer from "./UploadingComment/UploadingCommentContainer";
 import { SettledComposerSlot } from "./SettledComposerSlot";
 import NewCommentComponent from "./CommentContainer/NewCommentComponent";
+import AttachmentView from "@/components/Common/AttachmentsView";
 import DescriptonBody from "./DescriptionContainer/DescriptonBody";
 import { StaticDescriptionFrame } from "./DescriptionContainer/StaticDescriptionShell";
 import { linkifyHtml } from "@/utils/helperFunctions/linkifyHtml";
@@ -67,7 +68,6 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
     uploadingComments,
     listRef,
     virtualizeIndexes,
-    showScrollToTop,
     draftsFromTQ,
     agentRunActivities,
     visibleFeedItems,
@@ -120,6 +120,9 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
     : liveRowsShown && pinnedLiveRow && !measuredItems.some((item) => item.index === pinnedLiveRow.index)
       ? [pinnedLiveRow, ...measuredItems]
       : measuredItems;
+  const measuredThreadHeight = !serverRowsShown && (!cachedLayout || numberOfComments || numberOfUploadingComments)
+    ? `${virtualizer.getTotalSize()}px`
+    : undefined;
   const rowStaysInFlow = (index: number) =>
     (!_mbl && index === descriptionVirtualIndex) || (cachedLayout && index <= descriptionBottomVirtualIndex);
   const rowPlacement = (index: number, start: number): React.CSSProperties => {
@@ -133,19 +136,14 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
   const content = (
     <BaseCommentAndDescriptionContainer 
     ref={listRef}
-    showScrollToTop={showScrollToTop}
     className={_mbl ? taskDetailSpacing.mobile.descriptionContainer : ""}
     >
       <RichTextPersonHovercards projectId={allowPerks ? currentTask?.projectId : undefined} />
       <div
         data-ticket-initial-scroll-ready={newCommentsSnapshotReady && !serverRowsShown}
         style={{
-          height: _mbl && (!cachedLayout || numberOfComments || numberOfUploadingComments) ? `${virtualizer.getTotalSize()}px` : undefined,
-          ...(false && _mbl ? {
-            minHeight: `max(100svh, ${numberOfComments || numberOfUploadingComments ? virtualizer.getTotalSize() : 0}px)`,
-          } : {
-            minHeight: !_mbl && (!cachedLayout || numberOfComments || numberOfUploadingComments) ? `${virtualizer.getTotalSize()}px` : undefined,
-          }),
+          height: _mbl ? measuredThreadHeight : undefined,
+          minHeight: _mbl ? undefined : measuredThreadHeight,
           position: "relative",
           width: "100%",
           zIndex: 1,
@@ -183,19 +181,20 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
               />
             );
           } else if (currentItemIndex === descriptionVirtualIndex) {
+            const reactions = (
+              <div data-task-reactions-slot className="flow-root min-h-[38px]">
+                <Suspense fallback={null}><DescriptionReactions /></Suspense>
+              </div>
+            );
             contentToRender = serverRowsShown ? (
-              <ServerRenderedDescription {...descriptionAuthor} />
+              <ServerRenderedDescription {...descriptionAuthor} reactions={reactions} />
             ) : (
               <Description
                 {...descriptionAuthor}
                 isUploadingDescription={uploadingDescription}
                 hasDraft={hasDraft}
                 draftsFromTQ={draftsFromTQ}
-                reactions={(
-                  <div data-task-reactions-slot className="flow-root min-h-[38px]">
-                    <Suspense fallback={null}><DescriptionReactions /></Suspense>
-                  </div>
-                )}
+                reactions={reactions}
               />
             );
           } else if (currentItemIndex === descriptionBottomVirtualIndex) {
@@ -283,7 +282,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
       )}
     </BaseCommentAndDescriptionContainer>
   );
-  return cachedLayout ? <TaskPagesProvider>{content}</TaskPagesProvider> : content;
+  return <TaskPagesProvider>{content}</TaskPagesProvider>;
 };
 
 type DescriptionAuthor = {
@@ -293,14 +292,18 @@ type DescriptionAuthor = {
   subject: import("@/models/personHovercard").PersonHovercardSubject | null;
 };
 
-const ServerRenderedDescription = (author: DescriptionAuthor) => {
+const ServerRenderedDescription = ({ reactions, ...author }: DescriptionAuthor & { reactions: React.ReactNode }) => {
   const isMbl = useContext(MobileViewContext);
-  const { description } = useDescriptionAndCommentsContext();
+  const { setCarousalItems } = useTaskContext();
+  const { description, descriptionAttachments } = useDescriptionAndCommentsContext();
   const html = useMemo(() => (description ? linkifyHtml(description) : ""), [description]);
   return (
     <DescriptionContainer>
       <DescriptionTopRow {...author} />
       <StaticDescriptionFrame html={html} isMbl={!!isMbl} />
+      <AttachmentView active={false} attachments={descriptionAttachments} setCarousalItems={setCarousalItems} compact={false} />
+      {reactions}
+      <DescriptionSubTask />
     </DescriptionContainer>
   );
 };
@@ -338,13 +341,11 @@ const Description = ({
         <DescriptonBody draftTQ={draftsFromTQ} />
         {isUploadingDescription && <UploadingDescriptionContainer />}
         {reactions}
-        {isUploadingDescription || hasDraft ? null : cachedLayout ? (
-          <DescriptionSubTask />
-        ) : (
-          <TaskPagesProvider>
+        {isUploadingDescription || hasDraft ? null : (
+          <>
             <DescriptionSubTask />
-            <DescriptionPages />
-          </TaskPagesProvider>
+            {!cachedLayout && <DescriptionPages />}
+          </>
         )}
       </DescriptionContainer>
     </>
