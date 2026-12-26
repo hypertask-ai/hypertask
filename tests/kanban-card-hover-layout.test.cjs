@@ -96,7 +96,7 @@ for (const [name, overrides] of [
       assert.equal(restButton, null, "resting cards must not mount the Command button");
       assert.ok(hoveredButton, "the existing hover Command button must remain");
       const restSlot = rest.window.document.body.firstElementChild.children[1];
-      const hoveredSlot = hoveredButton.parentElement.parentElement;
+      const hoveredSlot = hoveredButton.parentElement;
       assert.ok(restSlot, "resting cards must reserve a Command button slot");
       assert.equal(restSlot.tagName, "DIV");
       assert.equal(restSlot.className, hoveredSlot.className);

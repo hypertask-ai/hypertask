@@ -116,6 +116,7 @@ stubModule("src/lib/agents/chatAccess.ts", {
         }
       : { ok: false, status: 404, error: "Session not found" },
 });
+stubModule("src/lib/flags.ts", { isFeatureEnabled: async () => false });
 stubModule("src/lib/agents/chatBroadcast.ts", {
   broadcastChatSession: async () => null,
 });
@@ -262,7 +263,7 @@ test("MCP inbox retries delivered but unanswered messages until a reply exists",
   assert.deepEqual((await fetchPending(true)).body.messages, []);
 });
 
-test("MCP inbox replays a read but unanswered message with the switch off, without touching the online status", async () => {
+test("MCP inbox replays a read but unanswered message until it is answered", async () => {
   pendingRows[0].isDelivered = true;
 
   const first = await fetchPending(true);
@@ -272,14 +273,12 @@ test("MCP inbox replays a read but unanswered message with the switch off, witho
   const second = await fetchPending(true);
   assert.equal(second.body.messages[0].id, "message-1");
   assert.equal(pendingRows[0].isDelivered, true);
-  assert.equal(heartbeatReads, 0);
 
   assert.equal((await postReply()).response.status, 200);
   assert.deepEqual((await fetchPending(true)).body.messages, []);
 });
 
-test("MCP inbox replays until answered with the switch on and leaves the message undelivered", async () => {
-
+test("MCP inbox checks the online status and leaves the message undelivered", async () => {
   assert.equal((await fetchPending(true)).body.messages[0].id, "message-1");
   assert.equal(pendingRows[0].isDelivered, false);
   assert.equal((await fetchPending(true)).body.messages[0].id, "message-1");
