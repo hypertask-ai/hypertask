@@ -1,14 +1,16 @@
+import type { Agent, Project, Task, User } from "@prisma/client";
 import { includedAllowanceError, isOwnKeyAuthFailure } from "@/lib/ai/chatStream/errors";
+import { parseAgentId, parseProjectId, parseTaskId } from "@/lib/ids";
 import type { AiChatTurnOutcome } from "@/lib/telemetry/aiChatObservability";
 
 const ROUTE = "/api/ai/chat/stream";
 
 export type AiChatRequestLogInput = {
   requestId: string;
-  userId: number;
-  projectId?: number | null;
-  taskId?: number | null;
-  agentId?: string | null;
+  userId: User["id"];
+  projectId?: Project["id"] | null;
+  taskId?: Task["id"] | null;
+  agentId?: Agent["id"] | null;
   model: string;
   provider: string;
   outcome: AiChatTurnOutcome;
@@ -94,6 +96,9 @@ export function aiChatFailureStory(
 }
 
 export function buildAiChatRequestEvent(input: AiChatRequestLogInput) {
+  const projectId = parseProjectId(input.projectId);
+  const taskId = parseTaskId(input.taskId);
+  const agentId = parseAgentId(input.agentId);
   const event: Record<string, unknown> = {
     method: "POST",
     path: ROUTE,
@@ -108,9 +113,9 @@ export function buildAiChatRequestEvent(input: AiChatRequestLogInput) {
       outputTokens: input.outputTokens ?? null,
     },
   };
-  if (typeof input.projectId === "number") event.project = { id: input.projectId };
-  if (typeof input.taskId === "number") event.ticket = { id: input.taskId };
-  if (input.agentId) event.agent = { id: input.agentId };
+  if (projectId.ok) event.project = { id: projectId.value };
+  if (taskId.ok) event.ticket = { id: taskId.value };
+  if (agentId.ok) event.agent = { id: agentId.value };
   if (input.outcome === "failed") {
     event.error = aiChatFailureStory(input.error, input.provider);
   }

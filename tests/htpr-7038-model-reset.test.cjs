@@ -127,6 +127,7 @@ function loadReset(prisma, redis) {
     "@/lib/prisma": { __esModule: true, default: prisma },
     "@/lib/redis": { getRedis: async () => redis },
     "@/lib/ai/htpr9019ModelChoiceAuto": { ensureHtpr9019ModelChoiceAuto: async () => "done" },
+    "@/lib/ids": loadModule("src/lib/ids.ts"),
   };
   const strict = new Proxy(stubs, {
     has(target, id) { assert.ok(Object.hasOwn(target, id), "reset has only mocked server dependencies"); return true; },
