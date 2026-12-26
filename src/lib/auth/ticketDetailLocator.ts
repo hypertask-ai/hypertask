@@ -26,6 +26,7 @@ export const TICKET_ACCOUNT_SWITCH_CHOOSE = "ticket-account-switch";
 export const TICKET_ACCOUNT_SWITCHED = "ticket-account-switched";
 export const ACTIVE_ACCOUNT_TAB = "ht-active-account";
 export const ACCOUNT_SWITCH_GUARD = "ht-account-switch-tried";
+export const ACCOUNT_SWITCH_GUARD_SECONDS = 15;
 
 export function ticketAccountSwitchPath(pathname: string | null | undefined): string | null {
   if (typeof pathname !== "string" || !pathname.startsWith("/") || pathname.startsWith("//")) return null;
@@ -143,6 +144,17 @@ export function accountTabShouldReload(currentUserId: number, nextValue: string 
   return Number.isInteger(next) && next > 0 && next !== currentUserId;
 }
 
+const SHARED_ACCOUNT_PATH =
+  /^\/(?:(?:inbox|my-tasks|all-tasks|scheduled|calendar|chat|reminders|archived|agents|settings(?:\/[^/]+)?)\/?)?$/;
+
+export function syncedAccountTabHref(pathname: string): string | null {
+  return SHARED_ACCOUNT_PATH.test(pathname) ? null : "/inbox";
+}
+
+export function accountSwitchTabHidden(): boolean {
+  return typeof document !== "undefined" && document.visibilityState === "hidden";
+}
+
 export function syncSwitchedAccountTabs(userId: number, notify: (message: string) => void): () => void {
   const message = consumeAccountSwitchNotice();
   if (message) notify(message);
@@ -153,7 +165,10 @@ export function syncSwitchedAccountTabs(userId: number, notify: (message: string
   } catch {}
   const onStorage = (event: StorageEvent) => {
     if (event.key !== ACTIVE_ACCOUNT_TAB) return;
-    if (accountTabShouldReload(userId, event.newValue)) window.location.reload();
+    if (!accountTabShouldReload(userId, event.newValue)) return;
+    const href = syncedAccountTabHref(window.location.pathname);
+    if (href) window.location.assign(href);
+    else window.location.reload();
   };
   window.addEventListener("storage", onStorage);
   return () => window.removeEventListener("storage", onStorage);
@@ -167,6 +182,7 @@ export function ticketAccountSwitchAttemptFresh(raw: string | null): boolean {
 }
 
 export function submitTicketAccountSwitch(pathname: string, openSwitcher: () => void, browserMustShowTicket = false) {
+  if (accountSwitchTabHidden()) return;
   if (typeof document === "undefined" || !document.getElementById("unauthorized-title")) return;
   const locator = ticketDetailLocator(pathname);
   if (!locator) return;

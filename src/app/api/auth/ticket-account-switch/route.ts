@@ -186,6 +186,11 @@ function topLevelNavigation(request: Request) {
   return mode === "navigate" && dest === "document";
 }
 
+function prefetching(request: Request) {
+  return request.headers.has("next-router-prefetch")
+    || [request.headers.get("sec-purpose"), request.headers.get("purpose")].some((value) => value?.includes("prefetch"));
+}
+
 function previousBoardCookie(target: AccountSwitchTarget) {
   const projectId = target.kind === "board" ? target.projectId : Number(/^project-(\d+)$/.exec(target.projectSlug)?.[1]);
   const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
@@ -193,6 +198,9 @@ function previousBoardCookie(target: AccountSwitchTarget) {
 }
 
 export async function GET(request: Request) {
+  if (prefetching(request)) {
+    return new Response(null, { status: 204, headers: { "cache-control": "private, no-store" } });
+  }
   const query = new URL(request.url).searchParams;
   const destination = accountSwitchDestination(query.get("to"));
   const response = pageReturn(request, destination?.path ?? "/inbox");
