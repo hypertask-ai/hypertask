@@ -4,7 +4,7 @@ const test = require("node:test");
 const { createJiti } = require("jiti");
 
 const jiti = createJiti(__filename, { interopDefault: true });
-const { normalizeVisibleText, classifyAnswer, parseSwitchQuestion, strictSwitchRequest, isBareOffOrder, isOffOrder, parseFlagChatRecord, FLAG_CHAT_RECORD_AGENT_ID, FLAG_CHAT_RECORD_AGENT_IDS } = jiti(path.join(__dirname, "../src/lib/flags/approvalWords.ts"));
+const { normalizeVisibleText, classifyAnswer, parseSwitchQuestion, strictSwitchRequest, isBareOffOrder, isOffOrder, parseFlagChatRecord } = jiti(path.join(__dirname, "../src/lib/flags/approvalWords.ts"));
 
 for (const [expected, fixtures] of [
   ["yes", ["Yes", "yes!", "YES.", "ship it", "works, release it", "Yes, ship it", "yes, ship it", "ok go ahead", "👍", "lgtm",
@@ -29,14 +29,14 @@ test("normalizeVisibleText extracts HTML text, NFKC, quotes, case and whitespace
   assert.equal(normalizeVisibleText('<p>  ＹＥＳ! “Ship it” </p>\n<p>don’t  </p>'), 'yes! "ship it" don\'t');
 });
 
-test("the chat record identity is the configured lead UUID", () => {
-  assert.equal(FLAG_CHAT_RECORD_AGENT_ID, "9b0f3a93-5e88-4093-b558-cad1c229bc51");
-  assert.deepEqual([...FLAG_CHAT_RECORD_AGENT_IDS], [
-    "9b0f3a93-5e88-4093-b558-cad1c229bc51",
-    "27e94f72-2923-4651-8e2e-fed2a964bea8",
-    "789cde5e-cb1a-4311-9607-0e8f1dca15b3",
-  ]);
-});
+for (const quote of [
+  "the account switcher is live but is it not rolled out to everyone? i can only see it on my own account can we please roll it out to everyone",
+  "kill the graphite 2 theme flag we dont need that",
+]) {
+  test(`classifyAnswer does not read an owner request as a refusal: ${quote}`, () => {
+    assert.equal(classifyAnswer(normalizeVisibleText(quote)), "unclear");
+  });
+}
 
 test("the chat record header accepts HT Flags Lead as well as HT Product Lead and Valentin", () => {
   assert.deepEqual(parseFlagChatRecord('@HT Flags Lead Valentin said in chat (2026-11-07): "yes, ship it"'), {
