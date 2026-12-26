@@ -1,3 +1,5 @@
+import type { AgentId } from '@/lib/ids'
+
 export const AGENT_COOKIE_BRIDGE_ROUTES = [
   ['POST', '/api/tasks/createGlobally'],
   ['PUT', '/api/tasks/single'],
@@ -10,7 +12,7 @@ export const AGENT_COOKIE_BRIDGE_ROUTES = [
 ] as const
 
 export function isAgentCookieBridgeRequestAllowed(
-  session: { agentId?: string } | null | undefined,
+  session: { agentId?: AgentId | string } | null | undefined,
   method: string,
   pathname: string,
 ): boolean {
