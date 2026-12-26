@@ -5,17 +5,14 @@ const { act } = React;
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const { loadModule } = require("./helpers/loadModule.cjs");
-const { stubFlags } = require("./helpers/flags.cjs");
 
-const FLAG = "htpr-8998-jump-to-top";
 const COMPONENT = "src/components/PageComponents/TaskDetail/JumpToTopButton.tsx";
 
 function TooltipStub({ text, keyCombination }) {
   return React.createElement("span", { "data-test-tooltip": "true" }, `${text}:${keyCombination.join("+")}`);
 }
 
-async function withButton(enabled, run, { scrollerCount = 1, lastGPress } = {}) {
-  const resolved = await stubFlags({ [FLAG]: enabled }).isFeatureEnabled(FLAG, 985);
+async function withButton(run, { scrollerCount = 1, lastGPress } = {}) {
   const dom = new JSDOM(
     '<!doctype html><html><body><div id="root"></div></body></html>',
     { url: "https://app.hypertask.ai/detail/project-15/1", pretendToBeVisual: true },
@@ -53,12 +50,6 @@ async function withButton(enabled, run, { scrollerCount = 1, lastGPress } = {}) 
   const JumpToTopButton = loadModule(COMPONENT, {
     react: React,
     "react/jsx-runtime": require("react/jsx-runtime"),
-    "@/hooks/useFlag": {
-      useFlag: (key) => {
-        if (key !== FLAG) throw new Error(`unexpected flag ${key}`);
-        return resolved;
-      },
-    },
     "@/components/Common/Tooltip": { default: TooltipStub },
     "lucide-react": { ArrowUp: () => React.createElement("svg", { "data-arrow-up": "true" }) },
   }).default;
@@ -94,18 +85,8 @@ function pressC(dom, target) {
   target.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "c", code: "KeyC", keyCode: 67, bubbles: true, cancelable: true }));
 }
 
-test("jump-to-top flag is registered as an Owner and QA feature", async () => {
-  const definition = loadModule("src/lib/flags/definitions/htpr-8998-jump-to-top.ts").default;
-  assert.deepEqual(
-    [definition.key, definition.kind, definition.defaultMode, definition.shippedOn],
-    [FLAG, "feature", "OWNER_AND_QA", "2026-12-15"],
-  );
-  assert.equal(await stubFlags({ [FLAG]: true }).isFeatureEnabled(FLAG, 985), true);
-  assert.equal(await stubFlags({ [FLAG]: false }).isFeatureEnabled(FLAG, 985), false);
-});
-
-test("flag on shows the button past 320px, click and gg scroll to top", async () => {
-  await withButton(true, async ({ dom, scroller, scrollCalls }) => {
+test("shows the button past 320px, click and gg scroll to top", async () => {
+  await withButton(async ({ dom, scroller, scrollCalls }) => {
     const container = dom.window.document.getElementById("root");
     assert.equal(container.querySelector('button[aria-label="Jump to top"]'), null);
     await act(async () => scrollTo(dom, scroller, 321));
@@ -128,7 +109,7 @@ test("flag on shows the button past 320px, click and gg scroll to top", async ()
 });
 
 test("button stays clear of the open AI chat sidebar on desktop and keeps the mobile corner", async () => {
-  await withButton(true, async ({ dom, scroller }) => {
+  await withButton(async ({ dom, scroller }) => {
     await act(async () => scrollTo(dom, scroller, 500));
     const button = dom.window.document.querySelector('button[aria-label="Jump to top"]');
     const classes = button.className.split(/\s+/);
@@ -139,8 +120,8 @@ test("button stays clear of the open AI chat sidebar on desktop and keeps the mo
   });
 });
 
-test("flag on ignores gg while typing in an input or contentEditable", async () => {
-  await withButton(true, async ({ dom, scroller, scrollCalls }) => {
+test("ignores gg while typing in an input or contentEditable", async () => {
+  await withButton(async ({ dom, scroller, scrollCalls }) => {
     await act(async () => scrollTo(dom, scroller, 500));
     const input = dom.window.document.createElement("input");
     const editable = dom.window.document.createElement("div");
@@ -158,7 +139,7 @@ test("flag on ignores gg while typing in an input or contentEditable", async () 
 });
 
 test("gg scrolls only the topmost mounted button and ignores an open dialog", async () => {
-  await withButton(true, async ({ dom, scrollers, scrollCallsList }) => {
+  await withButton(async ({ dom, scrollers, scrollCallsList }) => {
     await act(async () => scrollers.forEach((scroller) => scrollTo(dom, scroller, 500)));
     pressG(dom, dom.window.document.body);
     pressG(dom, dom.window.document.body);
@@ -189,7 +170,7 @@ test("gg clears the shared G sequence so a following c does not open Calendar", 
   const { taskDetailEditingKeymap } = loadModule("src/app/detail/[...slug]/taskDetailEditingKeymap.ts", {
     "@/lib/constants": { default: { gThenKeyDelay: 20 } },
   });
-  await withButton(true, async ({ dom, scroller, scrollCalls }) => {
+  await withButton(async ({ dom, scroller, scrollCalls }) => {
     const context = {
       lastGPress, gPressHandler, navigate: (name) => navigations.push(name),
       currentTask: { id: 1, sectionId: 1, section: "Todo" }, toggleCreateTaskGlobally: () => {},
@@ -210,15 +191,4 @@ test("gg clears the shared G sequence so a following c does not open Calendar", 
     pressC(dom, dom.window.document.body);
     assert.deepEqual(navigations, []);
   }, { lastGPress });
-});
-
-test("flag off renders nothing and ignores gg", async () => {
-  await withButton(false, async ({ dom, scroller, scrollCalls }) => {
-    const container = dom.window.document.getElementById("root");
-    await act(async () => scrollTo(dom, scroller, 500));
-    assert.equal(container.querySelector('button[aria-label="Jump to top"]'), null);
-    pressG(dom, dom.window.document.body);
-    pressG(dom, dom.window.document.body);
-    assert.deepEqual(scrollCalls, []);
-  });
 });
