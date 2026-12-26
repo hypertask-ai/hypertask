@@ -66,6 +66,7 @@ test("HTPR-10592: the spec is valid OpenAPI 3.1 and covers every MCP route on di
   const base = path.join(root, "src/app/api/mcp");
   const expected = routeDirectories(base)
     .map((directory) => `/api/mcp/${path.relative(base, directory).split(path.sep).join("/")}`.replace(/\/$/, ""))
+    .filter((route) => !route.endsWith("/[...notFound]"))
     .map((route) => route.replace(/\[(?:\.\.\.)?([^\]]+)\]/g, "{$1}"))
     .sort();
   assert.deepEqual([...keys].sort(), expected);
@@ -99,14 +100,14 @@ test("HTPR-10592: operations and job tags agree with the parity inventory", asyn
       .filter(({ method }) => method !== "head" && method !== "options")
       .map(({ openApiPath, method, operation }) => [`${method.toUpperCase()} ${rawRoutes.get(openApiPath)}`, operation.tags[0]]),
   );
-  assert.deepEqual(Object.keys(generated).sort(), [...inventory.surfaces.api].sort());
+  assert.deepEqual(Object.keys(generated).sort(), inventory.surfaces.api.filter((entry) => !entry.endsWith("/[...notFound]")).sort());
   assert.deepEqual(generated, Object.fromEntries(Object.keys(generated).map((entry) => [entry, inventory.assignments.api[entry]])));
 });
 
 test("HTPR-10592: DELETE JSON bodies and route-specific success statuses are declared", async () => {
   const { buildOpenApiSpec } = await load();
   const { paths } = buildOpenApiSpec();
-  assert.deepEqual(paths["/api/mcp/admin/keys"].delete.requestBody?.content, { "application/json": { schema: { type: "object" } } });
+  assert.deepEqual(paths["/api/mcp/admin/keys"].delete.requestBody?.content["application/json"].schema.required, ["keyId"]);
   assert.equal(paths["/api/mcp/comments/{comment_id}"].delete.requestBody, undefined);
   const success = (responses) => Object.fromEntries(Object.entries(responses).filter(([status]) => status < "300"));
   assert.deepEqual(success(paths["/api/mcp/cli-error"].post.responses), { 204: { description: "No Content" } });

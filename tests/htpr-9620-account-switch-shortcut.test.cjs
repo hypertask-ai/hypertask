@@ -174,8 +174,8 @@ function renderShortcutHook(enabled) {
           return [];
         },
         mergeCurrentAccount: (list) => list,
-        switchAccount: async () => true,
       },
+      "@/lib/auth/accountLastRoute": { useRememberedAccountSwitch: () => async () => true },
       "@/lib/keyboard/accountSwitchShortcut": shortcut,
     });
     useAccountSwitchShortcut(enabled);

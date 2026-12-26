@@ -5,8 +5,6 @@ const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const FULLSCREEN_FLAG = "htpr-8032-phone-chat-fullscreen";
-
 function setupDom(url = "https://app.hypertask.ai/project") {
   const dom = new JSDOM('<div id="root"></div>', { url });
   const globals = ["window", "document", "navigator", "IS_REACT_ACT_ENVIRONMENT"];
@@ -22,7 +20,7 @@ function setupDom(url = "https://app.hypertask.ai/project") {
   return { cleanup };
 }
 
-async function mountHeader({ mobile, fullscreen }) {
+async function mountHeader({ mobile }) {
   const { cleanup: cleanupDom } = setupDom();
   const stamp = new Date().toISOString();
   const chats = [
@@ -49,7 +47,7 @@ async function mountHeader({ mobile, fullscreen }) {
   const { ChatHeader } = loadModule("src/components/AI_CHAT/ChatHeader.tsx", {
     react: React,
     "next/navigation": { usePathname: () => "/project", useRouter: () => ({ push: noop }), useSearchParams: () => new URLSearchParams() },
-    "@/hooks/useFlag": { useFlag: (key) => key === FULLSCREEN_FLAG && fullscreen },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/hooks/General/useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled: false, values: {}, setPreference: noop }) },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => state },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(mobile) },
@@ -85,7 +83,7 @@ async function mountHeader({ mobile, fullscreen }) {
 }
 
 test("phone fullscreen renders ChatScopeControl outside the mobile header title row", async () => {
-  const view = await mountHeader({ mobile: true, fullscreen: true });
+  const view = await mountHeader({ mobile: true });
   try {
     const mobileHeader = view.container.querySelector("[data-ai-chat-mobile-header]");
     const scopeControl = view.container.querySelector("[data-chat-scope-control]");

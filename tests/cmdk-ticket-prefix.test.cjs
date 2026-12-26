@@ -50,7 +50,7 @@ function paletteGroups(frequent = {}, contextOptions, githubEnabled = false) {
   const bindings = {
     ...registry, ...flagBindings(palette, githubEnabled), CommandMode, getBoardCommands,
     buildPaletteCommands: jiti(path.join(root, "src/components/Modals/commands/HTC/buildPaletteCommands.ts")).buildPaletteCommands,
-    hideLeftSidebar: false, autoTaskDescriptionsEnabled: false,
+    autoTaskDescriptionsEnabled: false,
     useMemo: (callback) => callback(),
     openedAt: Date.now(),
     boardLayout: "board", calendarSettings: { showWeekends: true },
@@ -89,10 +89,6 @@ function searchCommands(groups, query) {
     react: {
       useCallback: (callback) => callback, useEffect: () => {},
       useState: (initial) => [initial, (value) => { result = value; }],
-    },
-    "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/definitions/htpr-9030-htc-command-synonyms": {
-      HTPR_9030_HTC_COMMAND_SYNONYMS_FLAG: "htpr-9030-htc-command-synonyms",
     },
     "@/lib/state": { useRecoilState: () => [{}] },
     "@/store": {},

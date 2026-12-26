@@ -15,16 +15,16 @@ import {
   getCustomFieldForProjectByName,
   upsertCustomFieldValue,
 } from "@/utils/controllers/customFields";
+import {
+  customFieldValueSetOperation,
+  describeCustomFieldIssue,
+} from "@/lib/mcp/registry/custom-fields";
 
 function validationError(error: string, field: string, code: string) {
   return NextResponse.json(
     { success: false, error, details: { field, code } },
     { status: 400 }
   );
-}
-
-function isPositiveInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
 
 export async function POST(request: NextRequest) {
@@ -65,48 +65,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const requestBody = body as {
-      task_id?: unknown;
-      field_id?: unknown;
-      field_name?: unknown;
-      value?: unknown;
-    };
-    const { task_id, field_id, field_name, value } = requestBody;
-
-    if (!isPositiveInteger(task_id)) {
-      return validationError(
-        "task_id must be a positive integer",
-        "task_id",
-        task_id === undefined ? "missing_field" : "invalid_type"
-      );
+    const parsed = customFieldValueSetOperation.restRequest.safeParse(body);
+    if (!parsed.success) {
+      const { message, field, code } = describeCustomFieldIssue(parsed.error, body);
+      return validationError(message, field, code);
     }
-
-    const hasFieldId = typeof field_id === "string" && field_id.trim().length > 0;
-    const hasFieldName =
-      typeof field_name === "string" && field_name.trim().length > 0;
-    if (hasFieldId === hasFieldName) {
-      return validationError(
-        "Provide exactly one of field_id or field_name",
-        "field_id",
-        "invalid_field_combination"
-      );
-    }
-
-    if (!Object.prototype.hasOwnProperty.call(requestBody, "value")) {
-      return validationError("value is required", "value", "missing_field");
-    }
-
-    if (
-      value !== null &&
-      typeof value !== "string" &&
-      (typeof value !== "number" || !Number.isFinite(value))
-    ) {
-      return validationError(
-        "value must be a string, finite number, or null",
-        "value",
-        "invalid_type"
-      );
-    }
+    const { task_id, field_id, field_name, value } = parsed.data;
 
     const task = await prisma.task.findUnique({
       where: { id: task_id, project: getProjectWhere(ctx.user.id, ctx.agentId, ctx.teamScope) },
@@ -133,10 +97,10 @@ export async function POST(request: NextRequest) {
 
     const normalizedValue = value === null ? null : String(value);
     let customField;
-    if (hasFieldId) {
+    if (field_id !== undefined) {
       customField = await getCustomFieldForProjectById(
         task.projectId,
-        field_id.trim()
+        field_id
       );
       if (!customField) {
         return NextResponse.json(
@@ -148,7 +112,7 @@ export async function POST(request: NextRequest) {
         );
       }
     } else {
-      const trimmedFieldName = (field_name as string).trim();
+      const trimmedFieldName = field_name as string;
       customField = await getCustomFieldForProjectByName(
         task.projectId,
         trimmedFieldName

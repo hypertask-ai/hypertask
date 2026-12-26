@@ -16,6 +16,7 @@ import {
 import { bufferMatchesDeclaredMime } from './magicBytes';
 import { McpAttachmentFetchError, safeFetchAttachmentUrl } from './safeFetch';
 import type { ValidatedFileSpec } from './validateBody';
+import type { TaskId } from "@/lib/ids";
 
 export interface UploadedAttachmentSpec {
   filename: string;
@@ -155,7 +156,7 @@ function preparationFailures(
 
 export async function storeAttachmentBatch(
   files: ValidatedFileSpec[],
-  target: { taskId: number; targetKey: string },
+  target: { taskId: TaskId | number; targetKey: string },
   persist: (
     uploads: UploadedAttachmentSpec[],
     signal: AbortSignal

@@ -1,5 +1,6 @@
 import { RefusalError } from '@/lib/api/refusal'
 import { columnRoleFor } from '@/lib/mcp/boards/columnRole'
+import type { AgentId, SectionId } from '@/lib/ids'
 import type { Prisma } from '@prisma/client'
 
 export class AgentDoneLifecycleDeniedError extends RefusalError {
@@ -21,9 +22,9 @@ function isDenied(requestedStatus: unknown, options: LeaveDoneOptions): boolean 
 
 export async function assertAgentMayLeaveDone(
   tx: Prisma.TransactionClient,
-  current: { sectionId: number | null; status: string },
+  current: { sectionId: SectionId | number | null; status: string },
   requestedStatus: unknown,
-  agentId?: string | null,
+  agentId?: AgentId | string | null,
   options: LeaveDoneOptions = {},
 ): Promise<void> {
   await assertAgentMayLeaveDoneForTasks(tx, [current], requestedStatus, agentId, options)
@@ -31,9 +32,9 @@ export async function assertAgentMayLeaveDone(
 
 export async function assertAgentMayLeaveDoneForTasks(
   tx: Prisma.TransactionClient,
-  tasks: Array<{ sectionId: number | null; status: string }>,
+  tasks: Array<{ sectionId: SectionId | number | null; status: string }>,
   requestedStatus: unknown,
-  agentId?: string | null,
+  agentId?: AgentId | string | null,
   options: LeaveDoneOptions = {},
 ): Promise<void> {
   if (!agentId) return

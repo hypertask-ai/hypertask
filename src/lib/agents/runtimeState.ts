@@ -1,4 +1,5 @@
 import { getRedis } from "../redis";
+import type { AgentId } from "@/lib/ids";
 
 export const RUNTIME_SNAPSHOT_TTL_SECONDS = 7 * 24 * 60 * 60;
 export const RUNTIME_HEARTBEAT_SECONDS = 30;
@@ -42,8 +43,8 @@ export type AgentRuntimeHealth =
   | "stalled"
   | "offline";
 
-const runtimeKey = (agentId: string) => `agent:runtime:v1:${agentId}`;
-const runtimeSequenceKey = (agentId: string) =>
+const runtimeKey = (agentId: AgentId | string) => `agent:runtime:v1:${agentId}`;
+const runtimeSequenceKey = (agentId: AgentId | string) =>
   `agent:runtime-sequence:v1:${agentId}`;
 
 type StoredAgentRuntimeSnapshot = {
@@ -118,7 +119,7 @@ export function selectAgentOperationsQueue(input: {
 }
 
 export async function saveAgentRuntimeSnapshot(
-  agentId: string,
+  agentId: AgentId | string,
   generation: number,
   snapshot: AgentRuntimeSnapshot,
 ): Promise<AgentRuntimeSaveResult> {
@@ -191,7 +192,7 @@ export async function saveAgentRuntimeSnapshot(
 }
 
 export async function clearAgentRuntimeSnapshot(
-  agentId: string,
+  agentId: AgentId | string,
   fenceGeneration?: number,
 ): Promise<void> {
   const redis = await getRedis();
@@ -213,7 +214,7 @@ export async function clearAgentRuntimeSnapshot(
 }
 
 export async function readAgentRuntimeSnapshot(
-  agentId: string,
+  agentId: AgentId | string,
   expectedGeneration: number,
 ): Promise<AgentRuntimeSnapshot | null> {
   try {

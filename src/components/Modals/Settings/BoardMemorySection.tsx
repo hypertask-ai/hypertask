@@ -46,6 +46,7 @@ export default function BoardMemorySection() {
     queryKey,
     queryFn: async () => {
       if (projectId) return (await getBoardMemory(projectId)).data;
+      return undefined;
     },
   });
   const toggleMutation = useMutation({

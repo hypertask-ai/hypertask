@@ -9,7 +9,9 @@ import {
   getReportUrl,
   ReportValidationError,
 } from '@/utils/controllers/reports/reportService'
-import { parsePositiveInteger } from '@/lib/mcp/operations/pages/helpers'
+import { requestFieldError } from '@/lib/mcp/operations/reports/requestFieldError'
+import { readQueryParams } from '@/lib/mcp/registry/list-fields'
+import { reportsGetOperation } from '@/lib/mcp/registry/reports'
 
 export async function GET(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -22,40 +24,15 @@ export async function GET(request: NextRequest) {
     const rateLimited = await checkMcpRateLimit(request)
     if (rateLimited) return rateLimited
 
-    const searchParams = request.nextUrl.searchParams
-    const rawProjectId = searchParams.get('project_id')
-    const projectId =
-      rawProjectId !== null && /^\d+$/.test(rawProjectId)
-        ? parsePositiveInteger(Number(rawProjectId))
-        : null
-    if (projectId === null) {
-      return NextResponse.json(
-        buildFieldError(
-          rawProjectId === null ? 'missing_field' : 'invalid_field',
-          'project_id',
-          'project_id must be a positive integer'
-        ),
-        { status: 400 }
-      )
-    }
-
-    const slug = searchParams.get('slug')
-    if (slug === null || !slug.trim()) {
-      return NextResponse.json(
-        buildFieldError(
-          slug === null ? 'missing_field' : 'invalid_field',
-          'slug',
-          'slug must be a non-empty string'
-        ),
-        { status: 400 }
-      )
-    }
+    const query = readQueryParams(reportsGetOperation.restRequest, request.nextUrl.searchParams)
+    const parsed = reportsGetOperation.restRequest.safeParse(query)
+    if (!parsed.success) return requestFieldError(parsed.error, query)
 
     const report = await getReport({
       userId: ctx.user.id,
       agentId: ctx.agentId, teamScope: ctx.teamScope,
-      projectId,
-      slug,
+      projectId: parsed.data.project_id,
+      slug: parsed.data.slug,
     })
     if (!report) {
       return NextResponse.json(

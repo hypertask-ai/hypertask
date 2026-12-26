@@ -1,3 +1,5 @@
+import type { SectionId } from '@/lib/ids'
+
 export type SortOrder = 'asc' | 'desc'
 
 export function parseSortOrderParam(raw: string | null, defaultValue: SortOrder): SortOrder | null {
@@ -6,7 +8,7 @@ export function parseSortOrderParam(raw: string | null, defaultValue: SortOrder)
   return value === 'asc' || value === 'desc' ? value : null
 }
 
-export type SectionFilter = { sectionId?: number; section?: string }
+export type SectionFilter = { sectionId?: SectionId | number; section?: string }
 
 export function parseSectionFilter(raw: string | null | undefined): SectionFilter {
   const value = raw?.trim()

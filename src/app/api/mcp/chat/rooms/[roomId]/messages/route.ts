@@ -1,6 +1,8 @@
+import { internalServerProblem } from "@/lib/api/problemDetails";
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
+import type { Agent } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -10,6 +12,7 @@ import {
   createAgentRoomReply,
   listAgentRoom,
 } from "@/lib/agents/roomService";
+import type { AgentId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,7 +29,7 @@ async function roomAgent(
   roomId: string,
 ): Promise<
   | { response: NextResponse; agentId: null }
-  | { response: null; agentId: string; ctx: McpAuthContext; principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal }
+  | { response: null; agentId: AgentId | Agent["id"]; ctx: McpAuthContext; principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal }
 > {
   const rateLimited = await checkMcpRateLimit(request);
   if (rateLimited) return { response: rateLimited, agentId: null };
@@ -109,15 +112,9 @@ export async function POST(
     });
     return NextResponse.json({ success: true, ...result });
   } catch (error) {
+    if (!(error instanceof AgentRoomError)) return internalServerProblem(error, request, "Failed to post room reply");
     console.error("[mcp agent-room] reply failed", error);
-    const status = error instanceof AgentRoomError ? error.status : 500;
-    return NextResponse.json(
-      {
-        success: false,
-        error: error instanceof Error ? error.message : "Failed to post room reply",
-      },
-      { status },
-    );
+    return NextResponse.json({ success: false, error: error.message }, { status: error.status });
   }
 
   })(request)

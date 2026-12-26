@@ -1,4 +1,5 @@
 import { agentIdSchema, userIdSchema } from "@/lib/identity"
+import type { AgentId, UserId } from "@/lib/ids";
 import {
   isVisibilityOnlyBody,
   setOwnedAgentVisibility,
@@ -6,6 +7,7 @@ import {
 import { clearAgentRuntimeSnapshot } from '@/lib/agents/runtimeState'
 import { resolveAgentTeamScope } from '@/lib/auth/agentTeamScope'
 import { isFeatureEnabled } from '@/lib/flags'
+import { isManagerClassAgentName, MANAGER_NAME_LOCKED_ERROR } from '@/lib/flags/managerLease'
 import { HTPR_9364_AGENT_SELF_PROFILE_FLAG } from '@/lib/flags/definitions/htpr-9364-agent-self-profile'
 import {
   agentTokenCredentialFields,
@@ -488,8 +490,8 @@ function describe(agent: AgentLifecycleRecord) {
 }
 
 async function updateOwnAgentProfile(
-  userId: number,
-  agentId: string,
+  userId: UserId | number,
+  agentId: AgentId | string,
   body: AgentPatchBody
 ): Promise<NextResponse> {
   const data: { displayName?: string; photoURL?: string } = {}
@@ -508,8 +510,15 @@ async function updateOwnAgentProfile(
   }
 
   const where = { id: agentId, userId }
-  const existing = await prisma.agent.findFirst({ where, select: { photoURL: true } })
+  const existing = await prisma.agent.findFirst({ where, select: { displayName: true, photoURL: true } })
   if (!existing) return notFound()
+  if (data.displayName !== undefined &&
+    [data.displayName, existing.displayName].some(isManagerClassAgentName)) {
+    return NextResponse.json(
+      { success: false, error: MANAGER_NAME_LOCKED_ERROR },
+      { status: 403 }
+    )
+  }
   if (picture) data.photoURL = await storeAgentPicture(agentId, picture.picture)
 
   let updated = 0

@@ -2,8 +2,9 @@
 
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import { PRESS_FEEDBACK } from "@/lib/configs/general.config";
 import { mobileFloatingDockHeight } from "./mobileDockHeight";
-import { shouldShowMobilePrimaryDock } from "./mobileShellVisibility";
+import { shouldShowMobileDock } from "./mobileShellVisibility";
 
 type MobileFloatingActionButtonProps = {
   ariaLabel: string;
@@ -26,7 +27,7 @@ const MobileFloatingActionButton = ({
   const bottom =
     bottomOffset !== undefined
       ? `calc(${bottomOffset}px + 16px)`
-      : (shouldShowMobilePrimaryDock(pathname))
+      : shouldShowMobileDock(pathname)
         ? `calc(${mobileFloatingDockHeight(true)} + 16px + env(safe-area-inset-bottom))`
         : "calc(var(--mobile-dock-h, 0px) + 16px + env(safe-area-inset-bottom))";
   return (
@@ -34,7 +35,7 @@ const MobileFloatingActionButton = ({
       type="button"
       aria-label={ariaLabel}
       onClick={onClick}
-      className={`fixed right-4 z-menu inline-flex ${size === "secondary" ? "h-10 w-10" : "h-12 w-12"} items-center justify-center rounded-full [.ht-square-corners_&]:rounded-[4px] border border-border-light-gray-thin bg-modalBackground p-0 text-content font-semibold text-white-black shadow-customshadow-2 transition-colors hover:bg-hover-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-container-outline md:hidden [.amoled_&]:[--bs-border-color:var(--border-light-gray-thin)]`}
+      className={`fixed right-4 z-menu inline-flex ${size === "secondary" ? "h-10 w-10" : "h-12 w-12"} items-center justify-center rounded-full [.ht-square-corners_&]:rounded-[4px] border border-border-light-gray-thin bg-modalBackground p-0 text-content font-semibold text-white-black shadow-customshadow-2 ${PRESS_FEEDBACK} hover:bg-hover-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-container-outline md:hidden [.amoled_&]:[--bs-border-color:var(--border-light-gray-thin)]`}
       style={{
         bottom,
         transform: stackOffset > 0 ? `translateY(-${stackOffset}px)` : undefined,

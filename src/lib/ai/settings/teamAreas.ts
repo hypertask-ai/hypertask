@@ -1,5 +1,6 @@
 import { LogType, Status, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import type { ProjectId, SectionId, TeamId, UserId } from "@/lib/ids";
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_9282_TEAM_SETTINGS_CHAT_FLAG } from "@/lib/flags/definitions/htpr-9282-team-settings-chat";
 import { AI_PROVIDERS, getAiProviderByByokKey, isAiProviderKey, isByokProviderKey, isByokProviderRestrictedInGdprSafeMode, isGdprSafeModeEnabled, resolveTeamProviderEnabled } from "@/lib/aiProviders";
@@ -9,22 +10,22 @@ import { decryptByokSecret } from "@/lib/crypto/byokCipher";
 import { parseCustomEndpointConfig } from "@/lib/ai/customEndpoint";
 import type { ColumnVisibilitySnapshot, SettingChange, SettingsScope } from "./catalog";
 type TeamChange = Extract<SettingChange, { kind: "team-area" }>;
-type Receipt = { id: string; userId: number; proposalId: string; action: string };
+type Receipt = { id: string; userId: UserId | number; proposalId: string; action: string };
 type Tx = Prisma.TransactionClient;
 type ColumnStore = Pick<Tx, "project" | "section" | "view" | "user_Project_View">;
-type ViewColumnEntry = { id?: number; sectionId?: number; section_title?: string; title?: string; ranking?: string; visibility?: boolean };
+type ViewColumnEntry = { id?: number; sectionId?: SectionId | number; section_title?: string; title?: string; ranking?: string; visibility?: boolean };
 const stale = "This setting changed since the preview. Ask for a fresh proposal.", unavailable = "These team settings are not available for your account.";
 const listed = new Set(["board-general", "ai-models", "apiKeys", "skills", "webhooks", "management-keys"]);
 const sectionSelect = { select: { id: true, section_title: true, ranking: true, visibility: true } };
-const webhookWhere = (teamId: string): Prisma.WebhookSubscriptionWhereInput => ({ OR: [{ teamId, projectId: null }, { project: { teamId } }] });
+const webhookWhere = (teamId: TeamId | string): Prisma.WebhookSubscriptionWhereInput => ({ OR: [{ teamId, projectId: null }, { project: { teamId } }] });
 const viewColumnEntries = (value: unknown): ViewColumnEntry[] => Array.isArray(value) ? value.filter((entry): entry is ViewColumnEntry => typeof entry === "object" && entry !== null) : [];
-const columnVisibleIn = (columns: unknown, sectionId: number, fallback: boolean) => viewColumnEntries(columns).length ? isColumnVisibleInView(viewColumnEntries(columns), sectionId) : fallback;
+const columnVisibleIn = (columns: unknown, sectionId: SectionId | number, fallback: boolean) => viewColumnEntries(columns).length ? isColumnVisibleInView(viewColumnEntries(columns), sectionId) : fallback;
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-async function viewContext(store: ColumnStore, userId: number, projectId: number) { const project = await store.project.findFirst({ where: { id: projectId }, relationLoadStrategy: "join", select: { project_view: { select: { id: true, default_view: true, user_project_views: { where: { userId }, select: { id: true, appliedView: true, unsavedView: true } } } } } }), projectView = project?.project_view, personal = projectView?.user_project_views?.[0] ?? null; return projectView ? { projectViewId: projectView.id, personal, defaultView: projectView.default_view ?? null } : null; }
-async function applicableView(store: ColumnStore, userId: number, projectId: number): Promise<{ id: string; board_columns_view: Prisma.JsonValue | null } | null> { const context = await viewContext(store, userId, projectId); return context?.personal?.unsavedView ?? context?.personal?.appliedView ?? context?.defaultView ?? null; }
-async function boardColumnEntries(store: ColumnStore, projectId: number): Promise<ViewColumnEntry[]> { const sections = await store.section.findMany({ where: { projectId, deleted: false }, ...sectionSelect, orderBy: [{ ranking: "asc" }, { id: "asc" }] }); return sections.map((section) => ({ id: section.id, section_title: section.section_title, title: section.section_title, ranking: section.ranking, visibility: section.visibility })); }
-async function writeSectionVisibility(tx: Tx, sectionId: number, projectId: number, visible: boolean) { if ((await tx.section.updateMany({ where: { id: sectionId, projectId, deleted: false }, data: { visibility: visible } })).count !== 1) throw new Error(stale); }
-async function applyColumnChange(userId: number, projectId: number, sectionId: number, expected: boolean, next: boolean, operation?: Receipt, restore?: ColumnVisibilitySnapshot): Promise<ColumnVisibilitySnapshot | undefined> {
+async function viewContext(store: ColumnStore, userId: UserId | number, projectId: ProjectId | number) { const project = await store.project.findFirst({ where: { id: projectId }, relationLoadStrategy: "join", select: { project_view: { select: { id: true, default_view: true, user_project_views: { where: { userId }, select: { id: true, appliedView: true, unsavedView: true } } } } } }), projectView = project?.project_view, personal = projectView?.user_project_views?.[0] ?? null; return projectView ? { projectViewId: projectView.id, personal, defaultView: projectView.default_view ?? null } : null; }
+async function applicableView(store: ColumnStore, userId: UserId | number, projectId: ProjectId | number): Promise<{ id: string; board_columns_view: Prisma.JsonValue | null } | null> { const context = await viewContext(store, userId, projectId); return context?.personal?.unsavedView ?? context?.personal?.appliedView ?? context?.defaultView ?? null; }
+async function boardColumnEntries(store: ColumnStore, projectId: ProjectId | number): Promise<ViewColumnEntry[]> { const sections = await store.section.findMany({ where: { projectId, deleted: false }, ...sectionSelect, orderBy: [{ ranking: "asc" }, { id: "asc" }] }); return sections.map((section) => ({ id: section.id, section_title: section.section_title, title: section.section_title, ranking: section.ranking, visibility: section.visibility })); }
+async function writeSectionVisibility(tx: Tx, sectionId: SectionId | number, projectId: ProjectId | number, visible: boolean) { if ((await tx.section.updateMany({ where: { id: sectionId, projectId, deleted: false }, data: { visibility: visible } })).count !== 1) throw new Error(stale); }
+async function applyColumnChange(userId: UserId | number, projectId: ProjectId | number, sectionId: SectionId | number, expected: boolean, next: boolean, operation?: Receipt, restore?: ColumnVisibilitySnapshot): Promise<ColumnVisibilitySnapshot | undefined> {
   return commit(async (tx) => {
     await tx.$queryRaw`SELECT "id" FROM "Project" WHERE "id" = ${projectId} FOR UPDATE`;
     const section = await tx.section.findFirst({ where: { id: sectionId, projectId, deleted: false }, ...sectionSelect });
@@ -55,19 +56,19 @@ async function applyColumnChange(userId: number, projectId: number, sectionId: n
     return { viewId, boardColumnsView: existing ? priorColumns : baseColumns, sectionVisibility: section.visibility };
   }, operation);
 }
-async function board(userId: number, projectId: number) {
+async function board(userId: UserId | number, projectId: ProjectId | number) {
   const project = await prisma.project.findFirst({ where: { id: projectId, status: { not: "Deleted" }, OR: [{ ownerId: userId }, { members: { some: { userId, agentId: null, status: "Accepted" } } }] }, relationLoadStrategy: "join", select: { id: true, team: { select: { id: true, aiProviderSettings: true, googleAccount: { select: { userId: true } } } } } });
   if (!project?.team) throw new Error("Board not found or access denied.");
   return { id: project.id, team: project.team };
 }
-async function owned(userId: number, projectId: number) { const project = await board(userId, projectId); if (project.team.googleAccount.userId !== userId) throw new Error("Only the team owner can change this setting."); return project; }
+async function owned(userId: UserId | number, projectId: ProjectId | number) { const project = await board(userId, projectId); if (project.team.googleAccount.userId !== userId) throw new Error("Only the team owner can change this setting."); return project; }
 function numericId(target: string) { const id = /^[1-9]\d*$/.test(target) ? Number(target) : NaN; if (!Number.isSafeInteger(id)) throw new Error("Choose a listed item."); return id; }
 function providerSettings(settings: unknown, provider: string, enabled: boolean) { const current = isRecord(settings) ? { ...settings } : {}, bag = current.providers; return isRecord(bag) ? { ...current, providers: { ...bag, [provider]: enabled } } : { ...current, [provider]: enabled }; }
-function teamAuditRow(receipt: Receipt, teamId: string, label: string, change: TeamChange, from: boolean, to: boolean) { return { type: LogType.Team, status: Status.Normal, LoggedById: receipt.userId, log: JSON.stringify({ event: "ai_team_setting", action: receipt.action, who: receipt.userId, what: label, kind: change.kind, from, to, teamId, proposalId: receipt.proposalId }) }; }
+function teamAuditRow(receipt: Receipt, teamId: TeamId | string, label: string, change: TeamChange, from: boolean, to: boolean) { return { type: LogType.Team, status: Status.Normal, LoggedById: receipt.userId, log: JSON.stringify({ event: "ai_team_setting", action: receipt.action, who: receipt.userId, what: label, kind: change.kind, from, to, teamId, proposalId: receipt.proposalId }) }; }
 async function record(tx: Tx, operation: Receipt, audit?: (receipt: Receipt) => ReturnType<typeof teamAuditRow>) { await tx.aiSettingOperation.create({ data: operation }); if (audit) await tx.logs.create({ data: audit(operation) }); }
 async function commit<T>(write: (tx: Tx) => Promise<T>, operation?: Receipt, audit?: Parameters<typeof record>[2]) { return prisma.$transaction(async (tx) => { const result = await write(tx); if (operation) await record(tx, operation, audit); return result; }); }
 async function one(write: (tx: Tx) => Promise<{ count: number }>, operation?: Receipt, audit?: Parameters<typeof record>[2]) { await commit(async (tx) => { if ((await write(tx)).count !== 1) throw new Error(stale); return true; }, operation, audit); }
-export async function readTeamAreaPage(userId: number, scope: SettingsScope) {
+export async function readTeamAreaPage(userId: UserId | number, scope: SettingsScope) {
   if (!listed.has(scope.section) || !(await isFeatureEnabled(HTPR_9282_TEAM_SETTINGS_CHAT_FLAG, userId)) || !scope.projectId) return null;
   if (scope.section === "skills") return { skills: await prisma.aI_Skill.findMany({ where: { userId, projectId: null }, select: { id: true, name: true, enabled: true }, orderBy: { id: "asc" } }) };
   const project = await board(userId, scope.projectId);
@@ -82,7 +83,7 @@ export async function readTeamAreaPage(userId: number, scope: SettingsScope) {
   if (scope.section === "webhooks") return { webhooks: await prisma.webhookSubscription.findMany({ where: webhookWhere(teamId), select: { id: true, active: true }, orderBy: { id: "asc" } }) };
   return { keys: await prisma.betterAuthApiKey.findMany({ where: { teamId }, select: { id: true, name: true, enabled: true }, orderBy: { id: "asc" } }) };
 }
-export async function readTeamArea(userId: number, scope: SettingsScope, change: TeamChange) {
+export async function readTeamArea(userId: UserId | number, scope: SettingsScope, change: TeamChange) {
   if (!(await isFeatureEnabled(HTPR_9282_TEAM_SETTINGS_CHAT_FLAG, userId))) throw new Error(unavailable);
   if (change.area === "notification-default") {
     if (change.target !== "email") throw new Error("Choose the email notification switch.");
@@ -115,7 +116,7 @@ export async function readTeamArea(userId: number, scope: SettingsScope, change:
   const token = await prisma.betterAuthApiKey.findFirst({ where: { id: numericId(change.target), teamId }, select: { name: true, enabled: true } });
   if (!token) throw new Error("Management key not found."); return { label: `${token.name || "Management key"} enabled`, value: token.enabled };
 }
-export async function applyTeamArea(userId: number, scope: SettingsScope, change: TeamChange, expected: boolean, next: boolean, operation?: Receipt, restore?: ColumnVisibilitySnapshot): Promise<ColumnVisibilitySnapshot | undefined> {
+export async function applyTeamArea(userId: UserId | number, scope: SettingsScope, change: TeamChange, expected: boolean, next: boolean, operation?: Receipt, restore?: ColumnVisibilitySnapshot): Promise<ColumnVisibilitySnapshot | undefined> {
   const current = await readTeamArea(userId, scope, change); if (current.value !== expected) throw new Error(stale);
   if (change.area === "notification-default") { await one((tx) => tx.userSetting.updateMany({ where: { userId, notification: expected }, data: { notification: next } }), operation); return undefined; }
   const projectId = scope.projectId; if (!projectId) throw new Error("Select a board first.");

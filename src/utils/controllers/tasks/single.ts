@@ -60,7 +60,7 @@ import {
   hasPlainLanguageTicketBlock,
   isInternalAgentTicketBoard,
   PlainLanguageTicketError,
-} from "@/lib/tickets/plainLanguageTicket.mjs";
+} from "@/lib/tickets/plainLanguageTicket";
 
 class TaskDescriptionChangedError extends Error {}
 class TaskTitleChangedError extends Error {}

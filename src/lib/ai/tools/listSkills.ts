@@ -3,7 +3,6 @@ import { z } from "zod";
 import { assertProjectAccess } from "@/app/api/ai/_lib/customInstructions";
 import prisma from "@/lib/prisma";
 import {
-  builtInBoardSkillsEnabled,
   visibleBuiltInBoardSkills,
 } from "@/lib/ai/builtinBoardSkills";
 import { HTPR_7663_SCOPED_AGENT_SKILLS_FLAG, isFeatureEnabled } from "@/lib/flags";
@@ -25,7 +24,10 @@ export function createListSkillsTool(context: ToolContext) {
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_list_skills");
         if (!input.project_id && teamScope != null
-          && !await isFeatureEnabled(HTPR_7663_SCOPED_AGENT_SKILLS_FLAG, user.id).catch(() => false)) {
+          && !await isFeatureEnabled(HTPR_7663_SCOPED_AGENT_SKILLS_FLAG, user.id).catch((error: unknown) => {
+            console.warn("[listSkills] Scoped skills flag check failed; denying access", error instanceof Error ? error.name : "unknown");
+            return false;
+          })) {
           throw new Error("Account-global skills access denied");
         }
         if (input.project_id) {
@@ -48,10 +50,7 @@ export function createListSkillsTool(context: ToolContext) {
         });
         const visible = [
           ...skills,
-          ...visibleBuiltInBoardSkills(
-            skills.map((skill) => skill.slug),
-            await builtInBoardSkillsEnabled(user.id)
-          ),
+          ...visibleBuiltInBoardSkills(skills.map((skill) => skill.slug)),
         ];
         return sanitizeForJson({
           success: true,

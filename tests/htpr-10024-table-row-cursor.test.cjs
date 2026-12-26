@@ -16,7 +16,7 @@ const { createTableRowRenderer } = loadModule(
     "@/components/Labels/DueDateLabel": { default: noop },
     "@/utils/generateTime": { default: () => "", formatDateWithYearIfPast: () => "" },
     "@/lib/staleness": { stalenessLevel: () => "fresh" },
-    "lucide-react": { TriangleAlert: noop },
+    "lucide-react": { TriangleAlert: noop, Zap: noop },
     "@/components/PageComponents/Kanban/KanbanTaskComponents/BlockerChip": { BlockerTaskChip: noop },
     "@/lib/boardTimeTotals": { displayedBoardTimeSeconds: () => 0 },
     "@/lib/timeDuration": { formatElapsed: () => "" },

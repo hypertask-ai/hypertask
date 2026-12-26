@@ -5,7 +5,6 @@ import { teamAiFeatureModelsQueryKey } from "@/lib/aiModelPreferences";
 
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
-import { HTPR_9284_AI_CHAT_CHANGE_LOG_FLAG } from "@/lib/flags/definitions/htpr-9284-ai-chat-change-log";
 import { useRecoilValue } from "@/lib/state";
 import { currentUserAtom } from "@/store";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
@@ -317,7 +316,6 @@ function DictationProviderDropdown({
 
 const AiFeaturesSection = () => {
   const grokGemini4Enabled = useFlag(HTPR_7939_GROK_GEMINI4_MODELS_FLAG);
-  const changeLogEnabled = useFlag(HTPR_9284_AI_CHAT_CHANGE_LOG_FLAG);
   const currentUser = useRecoilValue(currentUserAtom);
   const haikuDefaultEnabled = true;
   const haiku55Enabled = true;
@@ -666,7 +664,7 @@ const AiFeaturesSection = () => {
       ) : (
         renderFeatureSections(rows, true)
       )}
-      {changeLogEnabled && changeLogTeamId ? <AiChatChangeLogCard teamId={changeLogTeamId} /> : null}
+      {(changeLogTeamId) ? <AiChatChangeLogCard teamId={changeLogTeamId} /> : null}
     </SettingsSectionShell>
   );
 };

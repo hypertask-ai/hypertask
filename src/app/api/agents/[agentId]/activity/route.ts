@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import type { AgentId, ProjectId } from "@/lib/ids";
+import type { Agent, Project } from "@prisma/client";
 
 export const runtime = "nodejs";
 
@@ -21,7 +23,7 @@ type FeedItem = {
 };
 
 const taskRef = (
-  task: { id: number; uniqueIndex: number; title: string; projectId: number } | null,
+  task: { id: number; uniqueIndex: number; title: string; projectId: ProjectId | Project["id"] } | null,
 ) =>
   task
     ? {
@@ -37,14 +39,14 @@ const taskSelect = {
 
 export async function GET(
   request: NextRequest,
-  props: { params: Promise<{ agentId: string }> },
+  props: { params: Promise<{ agentId: AgentId | Agent["id"] }> },
 ) {
   return withAgentScopeRequest(request, () => getAgentActivity(request, props));
 }
 
 async function getAgentActivity(
   request: NextRequest,
-  props: { params: Promise<{ agentId: string }> },
+  props: { params: Promise<{ agentId: AgentId | Agent["id"] }> },
 ) {
   const params = await props.params;
 

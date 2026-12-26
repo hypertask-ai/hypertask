@@ -1,4 +1,5 @@
 import { webhookCredentialAllows } from "@/lib/webhooks/credentialScope";
+import type { AgentId, CommentId, ProjectId, TaskId, UserId } from "@/lib/ids";
 import crypto from "crypto";
 import type { AgentRun, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
@@ -33,15 +34,15 @@ type AgentWebhookTransaction = Pick<
 
 type EligibleAgentWebhookSubscription = {
   id: string;
-  projectId: number | null;
+  projectId: ProjectId | number | null;
   events: string[];
-  agent: { userId: number };
+  agent: { userId: UserId | number };
 };
 
 async function findEligibleAgentWebhookSubscription(
   tx: AgentWebhookTransaction,
-  agentId: string,
-  projectId: number | null,
+  agentId: AgentId | string,
+  projectId: ProjectId | number | null,
 ): Promise<EligibleAgentWebhookSubscription | null> {
   const subscription = await tx.agentWebhookSubscription.findUnique({
     where: { agentId },
@@ -135,8 +136,8 @@ export async function replayAgentWebhookDelivery(input: {
 
 export async function createAgentWebhookTestDelivery(input: {
   subscriptionId: string;
-  agentId: string;
-  projectId: number | null;
+  agentId: AgentId | string;
+  projectId: ProjectId | number | null;
 }): Promise<string> {
   const deliveryId = crypto.randomUUID();
   const payload = {
@@ -163,14 +164,14 @@ export async function createAgentWebhookTestDelivery(input: {
 }
 
 export type AgentWebhookActorInput = {
-  userId: number;
-  agentId?: string | null;
+  userId: UserId | number;
+  agentId?: AgentId | string | null;
   displayName?: string | null;
 };
 
 export async function persistAgentTaskCreatedPending(
   tx: Prisma.TransactionClient,
-  taskId: number,
+  taskId: TaskId | number,
 ): Promise<void> {
   await tx.task.update({
     where: { id: taskId },
@@ -182,7 +183,7 @@ export async function persistAgentTaskCreatedPending(
   });
 }
 
-export async function markAgentTaskCreatedReady(taskId: number): Promise<boolean> {
+export async function markAgentTaskCreatedReady(taskId: TaskId | number): Promise<boolean> {
   const updated = await prisma.$executeRaw`
     UPDATE "Task"
     SET "agentTaskCreatedReadyAt" = now()
@@ -195,7 +196,7 @@ export async function markAgentTaskCreatedReady(taskId: number): Promise<boolean
 }
 
 export async function ensurePendingAgentTaskCreatedWebhook(
-  taskId: number,
+  taskId: TaskId | number,
 ): Promise<boolean> {
   const updated = await prisma.$executeRaw`
     UPDATE "Task"
@@ -207,7 +208,7 @@ export async function ensurePendingAgentTaskCreatedWebhook(
 }
 
 type AgentWebhookBroadcastInput = Omit<AgentWebhookEventInput, "agentId" | "projectId"> & {
-  projectId: number;
+  projectId: ProjectId | number;
 } &
   (
     | { broadcast: false; agentIds: readonly string[] }
@@ -245,7 +246,7 @@ export async function resolveAgentWebhookActor(
 
 async function filterTaskLabelsForProject(
   tx: Prisma.TransactionClient,
-  projectId: number,
+  projectId: ProjectId | number,
   labels: readonly AgentWebhookTaskLabel[],
 ): Promise<AgentWebhookTaskLabel[]> {
   if (labels.length === 0) return [];
@@ -281,7 +282,7 @@ function taskLabelsWereRedacted(
 
 async function filterTaskWebhookChangesForProject(
   tx: Prisma.TransactionClient,
-  projectId: number,
+  projectId: ProjectId | number,
   changes: AgentWebhookTaskChanges,
 ): Promise<{ changes: AgentWebhookTaskChanges; labelsRedacted: boolean }> {
   if (!changes.labels) return { changes, labelsRedacted: false };
@@ -302,7 +303,7 @@ async function filterTaskWebhookChangesForProject(
 async function createAgentWebhookDelivery(
   tx: AgentWebhookTransaction,
   subscriptionId: string,
-  agentId: string,
+  agentId: AgentId | string,
   input: Omit<AgentWebhookEventInput, "agentId">,
 ): Promise<string> {
   const deliveryId = crypto.randomUUID();
@@ -329,7 +330,7 @@ type AgentRunTriggerEventInput = AgentWebhookEventInput & {
 };
 
 function nonterminalRunWhere(
-  agentId: string,
+  agentId: AgentId | string,
   context: AgentRunContext,
 ) {
   return {
@@ -440,11 +441,11 @@ export async function persistAgentRunTriggerWebhooks(
 }
 
 export type AgentTaskRunPromptInput = {
-  projectId: number;
-  taskId: number;
+  projectId: ProjectId | number;
+  taskId: TaskId | number;
   ticketNumber: string | null;
   taskTitle: string;
-  commentId: number;
+  commentId: CommentId | number;
   commentHtml: string;
   actor: AgentWebhookActor;
   excludeAgentIds?: readonly string[];
@@ -571,7 +572,7 @@ export async function persistAgentWebhookEvents(
   return Promise.all(
     subscriptions
       .filter(
-        (subscription): subscription is typeof subscription & { agentId: string } =>
+        (subscription): subscription is typeof subscription & { agentId: AgentId | string } =>
           typeof subscription.agentId === "string" && subscription.agentId.length > 0,
       )
       .map(async (subscription) => {
@@ -582,12 +583,12 @@ export async function persistAgentWebhookEvents(
 }
 
 type AgentTaskWebhookInput = {
-  taskId: number;
+  taskId: TaskId | number;
   actor: AgentWebhookActorInput;
 };
 
 type AgentTaskCreatedWebhookInput = {
-  taskId: number;
+  taskId: TaskId | number;
   actor?: AgentWebhookActorInput;
 };
 

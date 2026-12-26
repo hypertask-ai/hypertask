@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { LogType, Status } from "@prisma/client";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9284_AI_CHAT_CHANGE_LOG_FLAG } from "@/lib/flags/definitions/htpr-9284-ai-chat-change-log";
 import prisma from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -35,13 +33,10 @@ export async function GET(request: NextRequest) {
   }
   const teamId = request.nextUrl.searchParams.get("teamId")?.trim() ?? "";
   if (!teamId) {
-    if (!(await isFeatureEnabled(HTPR_9284_AI_CHAT_CHANGE_LOG_FLAG, user.id))) {
-      return NextResponse.json({ error: "Not available" }, { status: 404, headers: NO_STORE });
-    }
     return NextResponse.json({ error: "teamId is required" }, { status: 400, headers: NO_STORE });
   }
   const [enabled, team] = await Promise.all([
-    isFeatureEnabled(HTPR_9284_AI_CHAT_CHANGE_LOG_FLAG, user.id),
+    Promise.resolve(true),
     prisma.team.findUnique({
       relationLoadStrategy: "join",
       where: { id: teamId },

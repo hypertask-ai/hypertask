@@ -34,7 +34,6 @@ import {
 } from "@/lib/configs/boardSortMode.config";
 import { HTPR_9004_THINKING_EFFORT_FLAG } from "@/lib/flags/definitions/htpr-9004-thinking-effort";
 import { isAiThinkingEffort } from "@/lib/aiThinkingPreference";
-import { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-9686-hide-left-sidebar";
 import { isAllTasksDateRange } from "@/lib/configs/allTasks.config";
 import type { ISnippet } from "@/lib/snippets";
 import type { Prisma } from "@prisma/client";
@@ -182,6 +181,16 @@ export async function POST(request: NextRequest) {
       cardParts?: Prisma.InputJsonValue;
       leftSidebarHidden?: boolean;
     } = {};
+    const readExistingUserSetting = async () =>
+      prisma.userSetting.findUnique({
+        where: { userId: user.id },
+        select: { aiModelPreferences: true, emojiFrequency: true },
+      });
+    let existingUserSettingPromise:
+      | ReturnType<typeof readExistingUserSetting>
+      | undefined;
+    const getExistingUserSetting = () =>
+      (existingUserSettingPromise ??= readExistingUserSetting());
 
     for (const key of AI_CHAT_AUTO_OPEN_KEYS) {
       if (Object.hasOwn(body, key) && typeof body[key] !== "boolean") {
@@ -263,9 +272,7 @@ export async function POST(request: NextRequest) {
           { status: 400 },
         );
       }
-      if (await isFeatureEnabled(HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG, user.id)) {
-        data.leftSidebarHidden = body.leftSidebarHidden;
-      }
+      data.leftSidebarHidden = body.leftSidebarHidden;
     }
     if (body.inboxAdvanceOnSend !== undefined) {
       data.inboxAdvanceOnSend = body.inboxAdvanceOnSend as boolean;
@@ -379,10 +386,7 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const existing = await prisma.userSetting.findUnique({
-        where: { userId: user.id },
-        select: { aiModelPreferences: true },
-      });
+      const existing = await getExistingUserSetting();
       data.aiModelPreferences = mergeAiModelPreferenceUpdates(
         existing?.aiModelPreferences as TAiModelPreferences | null | undefined,
         Object.fromEntries(
@@ -405,12 +409,7 @@ export async function POST(request: NextRequest) {
       }
       const stored =
         (data.aiModelPreferences as unknown as TAiModelPreferences | undefined) ??
-        ((
-          await prisma.userSetting.findUnique({
-            where: { userId: user.id },
-            select: { aiModelPreferences: true },
-          })
-        )?.aiModelPreferences as TAiModelPreferences | null | undefined);
+        ((await getExistingUserSetting())?.aiModelPreferences as TAiModelPreferences | null | undefined);
       data.aiModelPreferences = {
         ...(stored ?? {}),
         thinking: { enabled, effort },
@@ -516,10 +515,7 @@ export async function POST(request: NextRequest) {
           );
         }
       }
-      const existing = await prisma.userSetting.findUnique({
-        where: { userId: user.id },
-        select: { emojiFrequency: true },
-      });
+      const existing = await getExistingUserSetting();
       const prev =
         existing?.emojiFrequency &&
         typeof existing.emojiFrequency === "object" &&

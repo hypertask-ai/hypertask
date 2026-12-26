@@ -4,8 +4,6 @@ import axios from "axios";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { listSkills } from "@/lib/api/typedClient";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7745_BUILTIN_BOARD_SKILLS_FLAG } from "@/lib/flags/definitions/htpr-7745-builtin-board-skills";
 
 import SettingsCard from "./SettingsCard";
 import SettingsToggle from "./SettingsToggle";
@@ -50,7 +48,6 @@ export default function SkillLibrary({
   const [preview, setPreview] = useState<PreviewSkill[]>([]);
   const [selectedSlugs, setSelectedSlugs] = useState<Set<string>>(new Set());
   const [importing, setImporting] = useState(false);
-  const builtInsEnabled = useFlag(HTPR_7745_BUILTIN_BOARD_SKILLS_FLAG);
 
   const params = useMemo(
     () => ({ ...(projectId ? { projectId } : {}), ...(teamId ? { teamId } : {}) }),
@@ -67,7 +64,7 @@ export default function SkillLibrary({
       setSkills(
         response.data.skills.filter((skill) =>
           skill.builtIn
-            ? builtInsEnabled && scope === "project"
+            ? scope === "project"
             : scope === "project" ? skill.projectId === projectId : skill.userId !== null
         )
       );
@@ -76,7 +73,7 @@ export default function SkillLibrary({
     } finally {
       setLoading(false);
     }
-  }, [builtInsEnabled, fetchSkills, projectId, scope]);
+  }, [fetchSkills, projectId, scope]);
 
   useEffect(() => {
     void loadSkills();
@@ -187,7 +184,7 @@ export default function SkillLibrary({
   return (
     <div className="flex w-full flex-col gap-8">
       {error && <p className="text-dense font-medium text-red-400">{error}</p>}
-      {builtInsEnabled && skills.some((skill) => skill.builtIn) && (
+      {skills.some((skill) => skill.builtIn) && (
         <p className="px-2 text-text-light-gray">
           Built-in skills: copy one to edit it, or switch it off to hide it.
         </p>

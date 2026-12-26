@@ -118,4 +118,5 @@ export async function updateTaskAssignees(context: TaskUpdateFieldContext, task:
             await updateAssignees(userIdsToAssign, 'assign');
         }
     }
+    return undefined;
 }

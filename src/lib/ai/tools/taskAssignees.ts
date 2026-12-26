@@ -1,5 +1,6 @@
 import { createSingleTaskAssigneeMutation } from "./taskAssigneeMutation";
 import type { AuthedUser } from "@/lib/ai/chatStream/types";
+import type { ProjectId } from "@/lib/ids";
 import { type ToolTaskIdentifierInput, resolveBulkTaskTargets, resolveUserIds, buildBulkOperationKey, bulkOperationSubjectKeys } from "@/app/api/ai/chat/stream/bulkTools";
 import { getProjectMembers } from "@/utils/controllers/projects/getProjectMembers";
 import { requireCrossMessageConfirmation } from "@/lib/ai/bulkConfirmation";
@@ -50,7 +51,7 @@ export function createTaskAssigneeMutation(context: TaskAssigneeContext) {
       number,
       ReturnType<typeof getProjectMembers>
     >();
-    const getMembers = (projectId: number) => {
+    const getMembers = (projectId: ProjectId | number) => {
       const existing = projectMembers.get(projectId);
       if (existing) return existing;
       const pending = getProjectMembers(projectId, undefined, requestingUserId);

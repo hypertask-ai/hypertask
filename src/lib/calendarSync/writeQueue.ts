@@ -8,7 +8,10 @@ export const createSerializedLatestWriteQueue = () => {
       versions.set(key, version);
       const previous = tails.get(key) ?? Promise.resolve();
       const run = previous
-        .catch(() => undefined)
+        .catch((error: unknown) => {
+          console.warn("[calendar-sync] previous queued write failed", error instanceof Error ? error.name : "unknown");
+          return undefined;
+        })
         .then(() =>
           versions.get(key) === version ? operation() : Promise.resolve(null),
         );
@@ -29,7 +32,12 @@ export const createSerializedLatestWriteQueue = () => {
       operation: () => Promise<T>,
     ): Promise<T> => {
       const previous = tails.get(key) ?? Promise.resolve();
-      const run = previous.catch(() => undefined).then(operation);
+      const run = previous
+        .catch((error: unknown) => {
+          console.warn("[calendar-sync] write before maintenance failed", error instanceof Error ? error.name : "unknown");
+          return undefined;
+        })
+        .then(operation);
       const tail = run.then(
         () => undefined,
         () => undefined,

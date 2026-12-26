@@ -1,3 +1,4 @@
+import type { Project, User } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
 import { getSessionUser, type SessionUser } from "@/lib/auth/getSessionUser";
@@ -9,12 +10,13 @@ import {
   GITHUB_INSTALL_ATTEMPT_COOKIE_PATH,
   GITHUB_INSTALL_ATTEMPT_MAX_AGE_SECONDS,
 } from "@/lib/github/oauthState";
+import type { ProjectId, UserId } from "@/lib/ids";
 
 export const GITHUB_SETTINGS_PATH = "/settings/github";
 export const GITHUB_OAUTH_CALLBACK_PATH = "/api/github/oauth/callback";
 
 export type GithubConnectPrincipal =
-  | { status: "allowed"; userId: number; source: SessionUser["source"] }
+  | { status: "allowed"; userId: UserId | User["id"]; source: SessionUser["source"] }
   | { status: "disabled" }
   | { status: "error" }
   | { status: "unauthorized" };
@@ -79,7 +81,7 @@ export function redirectWithAttempt(
 
 export function finishAttempt(
   request: NextRequest,
-  projectId: number | null,
+  projectId: ProjectId | Project["id"] | null,
   outcome: { status: "connected" | "pending" } | { error: string },
 ): NextResponse {
   const destination = new URL(GITHUB_SETTINGS_PATH, getRequestBaseUrl(request));

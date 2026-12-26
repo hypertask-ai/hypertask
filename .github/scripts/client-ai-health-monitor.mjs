@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
-import { renderPlainLanguageTicketDescription } from "../../src/lib/tickets/plainLanguageTicket.mjs";
+import { renderPlainLanguageTicketDescription } from "../../src/lib/tickets/plainLanguageTicket.ts";
 import { api, MONITORING_BOARD } from "./posthog-error-monitor.mjs";
 
 const POSTHOG_QUERY = "https://eu.posthog.com/api/projects/236160/query/";

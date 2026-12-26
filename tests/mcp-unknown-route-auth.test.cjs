@@ -52,7 +52,10 @@ test('an authenticated caller still receives not found for an unknown MCP path',
   const response = await route.GET(request)
 
   assert.equal(response.status, 404)
-  assert.deepEqual(response.body, { error: 'not found' })
+  assert.deepEqual(response.body, {
+    success: false, error: 'Not found', code: 'not_found',
+    type: 'about:blank', title: 'Not Found', status: 404, detail: 'No API route matches this path and method.',
+  })
   assert.equal(route.calls.auth, 1)
   assert.equal(route.calls.unauthorized, 0)
 })

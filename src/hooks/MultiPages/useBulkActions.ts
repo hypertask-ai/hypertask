@@ -213,6 +213,7 @@ export function useBulkActions<T extends BulkActionItem>({
       e.preventDefault()
       clearSelection()
     }
+    return undefined
   }, [enableKeyboardShortcuts, isApple, selectedIds, selectAll, toggleSelection, actions, executeBulkAction, clearSelection])
 
   return {

@@ -1,5 +1,6 @@
 import { consumeEarlyAppShellBootstrapSlice } from "@/lib/appShellBootstrap/client";
 import { getJson } from "@/lib/httpClient"
+import type { TeamId } from "@/lib/ids";
 
 export const getAllProjectsMinimal = async (mode?:"ExtraMinimal") => {
         try {
@@ -17,7 +18,7 @@ export const getAllProjectsMinimal = async (mode?:"ExtraMinimal") => {
 }
 
 
-export const getAllTeamMembers = async (teamId:string) => {
+export const getAllTeamMembers = async (teamId: TeamId | string) => {
     try {
         const allTeamMembers = await getJson(`/api/members/getAllTeamMembers?teamId=${teamId}`)
         return allTeamMembers;
