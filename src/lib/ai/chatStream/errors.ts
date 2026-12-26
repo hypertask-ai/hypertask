@@ -1,6 +1,8 @@
+import type { Team, User } from "@prisma/client";
 import { classifySafeProviderError, providerErrorDetails, withProviderErrorDetails } from "@/app/api/ai/_lib/aiFunding";
 import { toErrorMessage } from "@/lib/api/errorMessage";
 import { z } from "zod";
+import type { TeamId } from "@/lib/ids";
 import { reportError } from "@/lib/errors/reportError";
 import { SseEvent } from "@/lib/ai/chatStream/types";
 import { SSE_HEADERS } from "@/lib/ai/tools/constants";
@@ -56,7 +58,7 @@ export function includedAllowanceError(error: unknown) {
   return null;
 }
 
-export async function normalizeProviderAuthError(error: unknown, userId: number) {
+export async function normalizeProviderAuthError(error: unknown, userId: User["id"]) {
   let current: unknown = error;
   const visited = new Set<unknown>();
   for (let depth = 0; depth < 8 && current && !visited.has(current); depth += 1) {
@@ -180,12 +182,12 @@ export function userFacingErrorMessage(
   return "Sorry, something went wrong while generating a response. Please try again.";
 }
 
-export function userFacingErrorDetails(error: unknown, teamId: string | null) {
+export function userFacingErrorDetails(error: unknown, teamId: Team["id"] | null) {
   const periodKey = includedAllowanceError(error)?.periodKey;
   if (!periodKey) return {};
   return {
     allowancePeriod: periodKey,
-    ...(teamId ? { allowanceTeamId: teamId } : {}),
+    ...(teamId ? { allowanceTeamId: teamId as TeamId } : {}),
   };
 }
 

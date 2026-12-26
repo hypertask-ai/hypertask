@@ -1,3 +1,5 @@
+import type { ProjectId, TaskId } from "@/lib/ids";
+
 export function resolveHyperMentionComposition(input: {
   composedForTaskId?: number;
   composedForOwnerId?: number | string;
@@ -6,25 +8,25 @@ export function resolveHyperMentionComposition(input: {
   currentOwnerId?: number | string;
   currentProjectId?: number;
 }): {
-  taskId: number | undefined;
+  taskId: TaskId | undefined;
   ownerId: number | string | undefined;
-  projectId: number | undefined;
-  taskIds: number[];
+  projectId: ProjectId | undefined;
+  taskIds: TaskId[];
 } {
   const useComposed = input.composedForTaskId != null;
-  const taskId = useComposed ? input.composedForTaskId : input.currentTaskId;
+  const taskId = (useComposed ? input.composedForTaskId : input.currentTaskId) as TaskId | undefined;
   const ownerId = useComposed
     ? input.composedForOwnerId
     : input.currentOwnerId;
-  const projectId = useComposed
+  const projectId = (useComposed
     ? input.composedForProjectId
-    : input.currentProjectId;
+    : input.currentProjectId) as ProjectId | undefined;
   return {
     taskId,
     ownerId,
     projectId,
     taskIds: [taskId].filter(
-      (id): id is number => typeof id === "number" && Number.isFinite(id),
+      (id): id is TaskId => typeof id === "number" && Number.isFinite(id),
     ),
   };
 }

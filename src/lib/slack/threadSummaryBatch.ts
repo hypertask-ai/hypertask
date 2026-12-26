@@ -10,7 +10,7 @@ import {
   groupByKey,
   type SlackSummaryBatchItem,
 } from "@/lib/ai/batch/batchJobs";
-import { submitBatch } from "@/lib/ai/batch/submitBatch";
+import { submitBatch, type SubmitBatchArgs } from "@/lib/ai/batch/submitBatch";
 import {
   loadSlackThreadSource,
   resolveSlackSummaryModelInputs,
@@ -89,8 +89,8 @@ export async function submitSlackSummaryBatches(entries: SlackBatchEntry[]) {
       try {
         await submitBatch({
           kind: "slack-summary",
-          teamId: first.teamId,
-          userId: first.userId,
+          teamId: first.teamId as SubmitBatchArgs["teamId"],
+          userId: first.userId as SubmitBatchArgs["userId"],
           model: first.model,
           gatewayKey: first.gatewayKey,
           requests: chunk.map((entry) =>

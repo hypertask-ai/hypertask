@@ -4,18 +4,21 @@ import type { Prisma } from "@prisma/client";
 
 import { cancelGatewayBatch, startGatewayBatch } from "@/lib/ai/batch/gatewayBatch";
 import { batchIdempotencyKey, type BatchKind, type BatchTextRequest } from "@/lib/ai/batch/batchJobs";
+import type { TeamId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 
-export async function submitBatch(args: {
+export type SubmitBatchArgs = {
   kind: BatchKind;
-  teamId: string;
-  userId: number;
+  teamId: TeamId;
+  userId: UserId;
   model: string;
   gatewayKey: string;
   requests: BatchTextRequest[];
   items: Record<string, unknown>;
   claim?: (tx: Prisma.TransactionClient, batchId: string) => Promise<string[]>;
-}): Promise<string | null> {
+};
+
+export async function submitBatch(args: SubmitBatchArgs): Promise<string | null> {
   const { assertBatchWithinTeamCap } = await import("@/app/api/ai/_lib/batchCap");
   const { holdPlanBatch, rememberBatchGateway, releasePlanBatch } = await import("@/lib/ai/spend/batchHold");
   const idempotencyKey = batchIdempotencyKey(args.kind, args.teamId, args.requests);

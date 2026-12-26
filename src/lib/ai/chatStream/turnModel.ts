@@ -2,6 +2,7 @@ import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
 import { ensureHtpr7038ModelReset } from "@/lib/ai/htpr7038ModelReset";
 import { NextResponse } from "next/server";
 
+import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 
 import { type LanguageModel } from "ai";
@@ -28,7 +29,7 @@ import { loadActingAgent } from "@/lib/ai/tools/helpers";
 import { resolveModelSelection, selectionFromModelOption, ModelSelection, defaultModelSelection, selectModel } from "@/lib/ai/chatStream/models";
 import type { AutoModelShadowTurn } from "@/lib/ai/jevAutoModelShadow";
 
-const autoModelShadowAllowed = (userId: number) => import("@/app/api/ai/_lib/autoModelShadow").then(({ autoModelShadowEnabled }) => autoModelShadowEnabled(userId)).catch((error: unknown) => {
+const autoModelShadowAllowed = (userId: UserId) => import("@/app/api/ai/_lib/autoModelShadow").then(({ autoModelShadowEnabled }) => autoModelShadowEnabled(userId)).catch((error: unknown) => {
   console.warn("[ai/chat/stream] Could not check the auto model shadow flag", error instanceof Error ? error.name : "unknown");
   return false;
 });
@@ -219,7 +220,7 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       if (autoPick) {
         autoSelected = true;
         selection = selectionFromModelOption(autoPick);
-        if (await autoModelShadowAllowed(dbUser.id)) startAutoModelShadow({
+        if (await autoModelShadowAllowed(dbUser.id as UserId)) startAutoModelShadow({
           userId: dbUser.id,
           teamId: gatewayTags.teamId ?? null,
           projectId: usageProjectId,
