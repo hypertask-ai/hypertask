@@ -4,8 +4,8 @@ const { loadModule } = require('./helpers/loadModule.cjs')
 const { stubFlags } = require('./helpers/flags.cjs')
 const { loader } = require('./htpr-6927-fixtures.cjs')
 
-const DEFAULT_MAX_BYTES = 125_000
-const TASKS_MAX_BYTES = 22_000
+const DEFAULT_MAX_BYTES = 60_000
+const TASKS_MAX_BYTES = 12_000
 const LEAN_MAX_BYTES = 4_096
 const CODE_MODE_TOOLS = ['hypertask_code_search', 'hypertask_code_execute']
 const stubs = {
@@ -51,10 +51,38 @@ test('every field an action lists is defined by the action or by the shared fiel
   const { tools } = await listTools('https://x.invalid/mcp')
   for (const { name, inputSchema } of tools) {
     const { properties: shared, anyOf = [] } = inputSchema.properties.input ?? {}
-    for (const variant of anyOf) for (const [field, own] of Object.entries(variant.properties)) {
+    for (const variant of anyOf) for (const [field, own] of Object.entries(variant.properties ?? {})) {
       assert.ok(Object.keys({ ...shared[field], ...own }).length > 0, `${name}/${variant.title}/${field}`)
     }
   }
+})
+
+test('the short list still names every action and every field of the full catalog', async () => {
+  const load = (file) => loadModule(file, stubs, { cache })
+  const cache = new Map()
+  const { resolvePortableTools } = load('src/lib/mcp-server/listQueryContract.ts')
+  const { selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
+  const full = selectMcpTools(resolvePortableTools(MCP_TOOLS), true, { actAsAgent: true }, ...Array(10).fill(true)).filter((tool) => !tool.hidden)
+  const { tools } = await listTools('https://x.invalid/mcp')
+  for (const { name, description, inputSchema } of full) {
+    const listed = tools.find((tool) => tool.name === name)
+    assert.equal(listed.description, description)
+    const { action, input } = listed.inputSchema.properties
+    assert.deepEqual(action.enum, inputSchema.properties.action.enum, name)
+    for (const variant of inputSchema.properties.input.anyOf) {
+      const matches = input.anyOf.filter(({ title }) => title.split('|').includes(variant.title))
+      assert.equal(matches.length, 1, `${name}/${variant.title}`)
+      assert.deepEqual(Object.keys(matches[0].properties ?? input.properties).sort(), Object.keys(variant.properties).sort(), `${name}/${variant.title}`)
+      assert.deepEqual(matches[0].required ?? [], variant.required ?? [], `${name}/${variant.title}`)
+    }
+  }
+})
+
+test('feedback status is listed as an HTTP status code', async () => {
+  const { tools } = await listTools('https://x.invalid/mcp')
+  const { input } = tools.find(({ name }) => name === 'hypertask_report_feedback').inputSchema.properties
+  const [report] = input.anyOf
+  assert.equal((report.properties ?? input.properties).status.description, 'HTTP status code (100 to 599)')
 })
 
 for (const [label, url, headers] of [
