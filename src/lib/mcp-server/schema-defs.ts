@@ -1,3 +1,5 @@
+import { LISTED_FIELD_TEXT, STRIPPED_LISTED_FIELDS } from './config/descriptions/listed-fields'
+
 export const SHARED_SCHEMA_DEFS = {
   priorityIndex: {
     type: 'integer',
@@ -147,15 +149,78 @@ function withoutSharedText(value: unknown, shared: JsonNode, name = ''): unknown
   ))
 }
 
-export function compactListedSchema(schema: JsonNode): JsonNode {
+const SERVER_CHECKED_KEYWORDS = new Set([
+  'minLength', 'maxLength', 'minItems', 'maxItems', 'minimum', 'exclusiveMinimum', 'pattern', 'default', 'additionalProperties', 'propertyNames',
+])
+const LARGEST_LISTED_MAXIMUM = 1_000
+const LISTED_INPUT_DESCRIPTION = 'Use the variant titled with the action; anything empty there is in input.properties.'
+const LISTS_WITH_FILTER_NAMES_ONLY = new Set(['hypertask_agents', 'hypertask_comments', 'hypertask_labels', 'hypertask_projects', 'hypertask_sections'])
+export const LISTED_OUTPUT_SCHEMA = { type: 'object', required: ['data', 'response_format'] }
+
+function listedFieldText(toolName: string, name: string, fallback: unknown): unknown {
+  const scoped = `${toolName}.${name}`
+  if (scoped in LISTED_FIELD_TEXT) return LISTED_FIELD_TEXT[scoped]
+  if (STRIPPED_LISTED_FIELDS.has(scoped)) return ''
+  if (name in LISTED_FIELD_TEXT) return LISTED_FIELD_TEXT[name]
+  if (STRIPPED_LISTED_FIELDS.has(name)) return ''
+  return fallback
+}
+
+function mergedUnion(variants: unknown[]): JsonNode | undefined {
+  const nodes = variants.filter(isNode)
+  const lists = nodes.filter((node) => node.type === 'array')
+  const mergeable = nodes.length === variants.length && lists.length <= 1 && nodes.every((node) => (
+    typeof node.type === 'string' && Object.keys(node).every((key) => key === 'type' || (key === 'items' && node.type === 'array'))
+  ))
+  if (!mergeable) return undefined
+  const types = [...new Set(nodes.map((node) => node.type))]
+  return { type: types.length === 1 ? types[0] : types, ...(lists[0]?.items ? { items: lists[0].items } : {}) }
+}
+
+function listedField(toolName: string, name: string, field: JsonNode): JsonNode {
+  if (name === 'filter' && isNode(field.properties) && LISTS_WITH_FILTER_NAMES_ONLY.has(toolName)) {
+    return { type: 'object', description: `Keys: ${Object.keys(field.properties).join(', ')}.` }
+  }
+  const { description, ...listed } = listedNode(toolName, field)
+  const text = listedFieldText(toolName, name, description)
+  return text || Object.keys(listed).length === 0 ? { ...listed, description: text || description } : listed
+}
+
+function listedNode(toolName: string, node: JsonNode): JsonNode {
+  return Object.fromEntries(Object.entries(node).flatMap(([key, value]): Array<[string, unknown]> => {
+    if (SERVER_CHECKED_KEYWORDS.has(key)) return []
+    if (key === 'maximum' && Number(value) > LARGEST_LISTED_MAXIMUM) return []
+    if (key === 'properties' && isNode(value)) {
+      return [[key, Object.fromEntries(Object.entries(value).map(([name, field]) => [name, isNode(field) ? listedField(toolName, name, field) : field]))]]
+    }
+    if (key === 'items' && isNode(value)) return [[key, listedNode(toolName, value)]]
+    if (['anyOf', 'oneOf', 'allOf'].includes(key) && Array.isArray(value)) {
+      const variants = value.map((variant) => (isNode(variant) ? listedNode(toolName, variant) : variant))
+      const union = key === 'anyOf' ? mergedUnion(variants) : undefined
+      return union ? Object.entries(union) : [[key, variants]]
+    }
+    return [[key, value]]
+  }))
+}
+
+function mergedByFields(variants: JsonNode[]): JsonNode[] {
+  const titles = new Map<string, string[]>()
+  for (const { title, ...fields } of variants) {
+    const key = JSON.stringify(fields)
+    titles.set(key, [...(titles.get(key) ?? []), String(title)])
+  }
+  return [...titles].map(([fields, names]) => ({ title: names.join('|'), ...JSON.parse(fields) }))
+}
+
+export function compactListedSchema(schema: JsonNode, toolName = ''): JsonNode {
   const compact = withoutRedundantBounds(schema) as JsonNode
   const properties = compact.properties
   if (!isNode(properties) || !isNode(properties.input) || !Array.isArray(properties.input.anyOf)) return compact
   const { anyOf, ...input } = properties.input
-  const variants = (anyOf as JsonNode[]).map((variant) => ({
-    ...variant,
-    properties: (variant.properties ?? {}) as Record<string, JsonNode>,
-  }))
+  const variants = (anyOf as JsonNode[]).map((variant) => {
+    const listed = Object.fromEntries(Object.entries(listedNode(toolName, variant)).filter(([key]) => key !== 'type'))
+    return { ...listed, properties: (listed.properties ?? {}) as Record<string, JsonNode> }
+  })
   const names = new Set(variants.flatMap((variant) => Object.keys(variant.properties)))
   const shared: Record<string, JsonNode> = Object.fromEntries([...names].flatMap((name) => {
     const field = sharedField(variants.flatMap((variant): JsonNode[] => {
@@ -167,19 +232,25 @@ export function compactListedSchema(schema: JsonNode): JsonNode {
   const ownPart = (name: string, field: JsonNode) => withoutSharedText(Object.fromEntries(Object.entries(field).filter(
     ([key, value]) => JSON.stringify(shared[name]?.[key]) !== JSON.stringify(value),
   )), shared)
+  const callOptions = Object.fromEntries(Object.entries(properties).filter(([name]) => name !== 'action' && name !== 'input').map(
+    ([name, option]) => [name, Object.fromEntries(Object.entries(listedNode(toolName, option as JsonNode)).filter(([key]) => key !== 'description'))],
+  ))
   return {
-    ...compact,
+    type: compact.type,
+    required: compact.required,
     properties: {
-      ...properties,
+      action: Object.fromEntries(Object.entries(properties.action as JsonNode).filter(([key]) => key !== 'description')),
       input: {
         ...input,
-        description: `${input.description} {} fields are defined in input.properties.`,
+        description: LISTED_INPUT_DESCRIPTION,
         properties: shared,
-        anyOf: variants.map((variant) => ({
-          ...variant,
-          properties: Object.fromEntries(Object.entries(variant.properties).map(([name, field]) => [name, ownPart(name, field)])),
+        anyOf: mergedByFields(variants.map(({ properties: fields, ...variant }) => {
+          const own = Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, ownPart(name, field)]))
+          const takesEverySharedField = Object.keys(own).length === names.size && Object.values(own).every((field) => Object.keys(field as JsonNode).length === 0)
+          return takesEverySharedField && names.size > 0 ? variant : { ...variant, properties: own }
         })),
       },
+      ...callOptions,
     },
   }
 }
