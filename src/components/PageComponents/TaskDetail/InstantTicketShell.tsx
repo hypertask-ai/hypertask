@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useContext, useEffect, useState, type CSSProperties } from "react";
+import { useContext, type CSSProperties } from "react";
 import type { ITask } from "@/models/model";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 
@@ -12,25 +12,6 @@ const TITLE_STYLE = {
   overflow: "hidden",
   fieldSizing: "content",
 } as CSSProperties;
-
-export function useTicketHydrated(key: string | null, load: () => Promise<unknown>) {
-  const [hydrated, setHydrated] = useState<string | null>(null);
-  if (hydrated !== null && hydrated !== key) setHydrated(null);
-  useEffect(() => {
-    if (!key) return;
-    let cancelled = false;
-    const frame = window.requestAnimationFrame(() => {
-      void load().then(() => {
-        if (!cancelled) startTransition(() => setHydrated(key));
-      }, () => {});
-    });
-    return () => {
-      cancelled = true;
-      window.cancelAnimationFrame(frame);
-    };
-  }, [key, load]);
-  return key !== null && hydrated === key;
-}
 
 function descriptionPreview(html: string) {
   return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();

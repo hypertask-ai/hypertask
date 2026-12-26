@@ -83,7 +83,7 @@ function fixture(t, { direct = false } = {}) {
     "@/hooks/useFlag": { useFlag: (key) => key === flags.HTPR_9939_INSTANT_TICKET_OPEN_FLAG ? false : instant },
     "@/lib/flags/keys": flags, "@/lib/navigation/cachedTaskDetail": cache, "@/lib/taskDetailInboxFlow": inbox,
     "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },
-    "./InstantTicketShell": { __esModule: true, default: () => null, useTicketHydrated: () => false },
+    "@/hooks/Task Detail/useTicketShell": { loadTicketShell: async () => {}, useTicketHydrated: () => false, useTicketShell: () => undefined },
     "@/utils/helperFunctions/helperFunctions": { returnIfModalOrInputActive: () => false },
     "@/lib/constants/constants": { REACT_QUERY_KEYS: { uploadStates: ["Uploading_States"] } },
     "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => ({ currentTask, editMode: "", cachedLayout: true }) },
