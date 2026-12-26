@@ -10,7 +10,7 @@ const COMMENTS = loadModule("src/lib/constants/index.ts").default.CommentsTQPref
 const user = { id: 985, displayName: "QA user" };
 const readBefore = { id: 42, projectId: 7049, uniqueIndex: 31, status: "Normal", title: "Card title", totalComments: 3, taskReadStates: [{ lastReadAt: "2026-12-26T10:00:00.000Z" }] };
 
-async function tapCard(t, { task = readBefore, commentsAlreadyHere = false } = {}) {
+async function tapCard(t, { task = readBefore, commentsAlreadyHere = false, scrollSetting = "Bottom" } = {}) {
   const dom = new JSDOM('<div id="root"></div>', { url: "https://app.hypertask.ai/project?id=7049" });
   const names = ["window", "document", "Event", "IS_REACT_ACT_ENVIRONMENT"];
   const previous = names.map((name) => [name, Object.getOwnPropertyDescriptor(global, name)]);
@@ -45,12 +45,13 @@ async function tapCard(t, { task = readBefore, commentsAlreadyHere = false } = {
       else delete global[name];
     }
   });
-  const settle = (run = () => {}) => React.act(async () => {
-    run();
-    for (let turn = 0; turn < 5; turn += 1) await new Promise((resolve) => setImmediate(resolve));
-  });
+  const settle = async (run = () => {}) => {
+    await React.act(async () => run());
+    for (let turn = 0; turn < 6; turn += 1) await React.act(() => new Promise((resolve) => setImmediate(resolve)));
+  };
   await settle(() => renderer.render(React.createElement(Navigation, { accountId: 985 }, "Board")));
   const request = {};
+  client.setQueryData(["user-preferences"], { scrollSetting });
   if (commentsAlreadyHere) client.setQueryData([COMMENTS, task.id], { comments: [] });
   else client.prefetchQuery({ queryKey: [COMMENTS, task.id], queryFn: () => new Promise((arrive, fail) => Object.assign(request, { arrive, fail })) });
   await settle(() => cache.openCachedTaskDetail({ queryClient: client, accountId: 985, projectId: 7049, uniqueIndex: 31, href: "/detail/project-7049/31", task }));
@@ -80,6 +81,7 @@ test("the full page never waits longer than four seconds", async (t) => {
 for (const [name, options] of [
   ["whose comments are already here", { commentsAlreadyHere: true }],
   ["without comments", { task: { ...readBefore, totalComments: 0 } }],
+  ["of a reader whose tickets open at the top", { scrollSetting: "None" }],
   ["that is new to the reader and opens at its top", { task: { ...readBefore, taskReadStates: [] } }],
 ]) {
   test(`a ticket ${name} opens in full right away`, async (t) => {
