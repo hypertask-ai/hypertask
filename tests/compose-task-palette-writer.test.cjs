@@ -223,8 +223,9 @@ test('phone Commands entry has the same switch, composer and existing keyboard-a
     assert.equal(shells.at(-1).contentClassName, 'flex flex-col overflow-hidden');
     assert.equal(shells.at(-1).bottomSlot, undefined);
     assert.ok(shells.at(-1).aboveSlot);
-    assert.match(document.querySelector('[aria-label="Send message"]').className, /h-11 w-11.*bg-shadcn-primary/);
+    assert.equal(document.querySelector('[aria-label="Send message"]'), null);
     await type('Fix on phone');
+    assert.match(document.querySelector('[aria-label="Send message"]').className, /h-11 w-11.*bg-shadcn-primary/);
     capture('compose-phone');
     await React.act(async () => document.querySelector('[aria-label="Send message"]').click());
     assert.equal(requests[0].body.text, 'Fix on phone');

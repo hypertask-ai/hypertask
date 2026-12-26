@@ -46,6 +46,7 @@ import {
 import { readListQuery } from '@/lib/mcp/readListQuery'
 import { readQueryParams } from '@/lib/mcp/registry/list-fields'
 import { tasksListOperation, type ListTasksResponse } from '@/lib/mcp/registry/tasks-list'
+import { rejectUnknownQueryParams } from '@/lib/mcp/registry/unknown-query-params'
 import { parsePriorityFilter } from '@/lib/mcp/priorityFilter'
 import { findIdParamOutOfRange, findParamWithNulByte, idOutOfRangeMessage, parseSectionFilter, parseSortOrderParam } from '@/lib/mcp/listParams'
 import { isDoneColumn } from '@/lib/doneColumns'
@@ -203,6 +204,8 @@ export async function GET(request: NextRequest) {
 
     const paramWithNulByte = findParamWithNulByte(searchParams)
     if (paramWithNulByte !== null) return validationError(`${paramWithNulByte} must not contain a NUL character`)
+    const unknownParam = rejectUnknownQueryParams(searchParams, tasksListOperation.queryKeys, request, tasksListOperation.queryAliases)
+    if (unknownParam) return unknownParam
 
     const projectIdResult = parsePositiveIntegerParam(
       searchParams,
