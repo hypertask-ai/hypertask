@@ -37,6 +37,10 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import DueDateLabel from "@/components/Labels/DueDateLabel";
+import PhoneTicketFields from "../PhoneTicket/PhoneTicketFields";
+import SubTaskLink from "../TopRow/SubtaskLink";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_10911_PHONE_TICKET_PAGE_FLAG } from "@/lib/flags/definitions/htpr-10911-phone-ticket-page";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import TaskTime, { useTimerNow } from "./TaskTime";
 import { cn } from "@/utils/undoActions/helperFuncs";
@@ -83,7 +87,8 @@ const TaskInfo = (props: ITaskInfoContainer) => {
     updateWaitingOn,
     updateCycle,
   } = props;
-  const { cachedLayout, serverTaskSeed } = useTaskContext();
+  const { cachedLayout, serverTaskSeed, embedded } = useTaskContext();
+  const phoneTicketPageOn = useFlag(HTPR_10911_PHONE_TICKET_PAGE_FLAG);
   const [showCyclePicker, setShowCyclePicker] = useState(false);
   const [, setShowCommands] = useRecoilState(showCommandsAtom);
   const isApple = useDeviceContext();
@@ -260,7 +265,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
       </TaskInfoValue>
     </TaskInfoRow>
   );
-  return (
+  const details = (
     <TaskInfoColumnContainer
       heightVariant="fit"
       style={
@@ -658,6 +663,19 @@ const TaskInfo = (props: ITaskInfoContainer) => {
       {!cachedLayout && <TaskRelations currentTask={currentTask} removeRelationHandler={removeRelationHandler} />}
       {cachedLayout && !_mbl && <TaskInfoLateDetails currentTask={currentTask} removeRelationHandler={removeRelationHandler} />}
     </TaskInfoColumnContainer>
+  );
+  if (!phoneTicketPageOn || !_mbl || embedded) return details;
+  return (
+    <PhoneTicketFields
+      task={currentTask}
+      priorityIndex={priority_?.priority_index}
+      onStatus={toggleMoveModal}
+      onBoard={() => toggleMoveToBoardModal()}
+      onPriority={() => togglePriorityModal()}
+    >
+      <SubTaskLink parentTask={currentTask.parentTask} projectId={currentTask.projectId} />
+      {details}
+    </PhoneTicketFields>
   );
 };
 

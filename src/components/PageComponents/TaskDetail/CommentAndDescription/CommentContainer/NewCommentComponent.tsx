@@ -23,6 +23,8 @@ import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 import { useDescriptionAndCommentsContext } from "@/lib/contexts/TaskDetail/DescriptionProvider";
 import { Check } from "lucide-react";
 import MobileCreateTaskButton from "@/components/Global/MobileCreateTaskButton";
+import PhoneTicketActions from "../../PhoneTicket/PhoneTicketActions";
+import { HTPR_10911_PHONE_TICKET_PAGE_FLAG } from "@/lib/flags/definitions/htpr-10911-phone-ticket-page";
 import { ArchiveNotificationIcon } from "@/lib/IconsLocal";
 import useArchiveAndNavigate from "@/hooks/Task Detail/useArchiveAndNavigate";
 import usePublishComposerHeight from "@/hooks/Task Detail/usePublishComposerHeight";
@@ -47,13 +49,14 @@ import { HTPR_10738_STEADY_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr
 
 const MOBILE_DOCK_FALLBACK_HEIGHT = 64;
 const RESTING_PHONE_COMPOSER_HEIGHT = 74;
+const PHONE_TICKET_ACTIONS_HEIGHT = 52;
 
 export function inboxActionsRowClassName(currentId: string | undefined, dropSelectedBoxClass: boolean): string {
   const rowClassName = "mb-[8px] flex items-center justify-evenly gap-[8px] text-text-light-gray";
   return dropSelectedBoxClass ? rowClassName : `${rowClassName} ${currentId}`;
 }
 const NewCommentComponent = () => {
-      const {parsedTask:parsed_task, currentTask, setCurrentId, currentId, allowPerks,  forceOpenEdit,setLoading , editMode, draftsFromTQ} = useTaskContext();
+      const {parsedTask:parsed_task, currentTask, setCurrentId, currentId, allowPerks,  forceOpenEdit,setLoading , editMode, draftsFromTQ, embedded} = useTaskContext();
       const _parsedTask = useMemo(()=>JSON.parse(parsed_task),[parsed_task])
       const { replyQuote} = useDescriptionAndCommentsContext()
       const tiptapContainerRef = useRef<HTMLDivElement | null>(null)
@@ -61,8 +64,10 @@ const NewCommentComponent = () => {
       const [showTaskOptions, setShowTaskOptions] = useState(true);
       const [manualEditorHeight, setManualEditorHeight] = useState<number | null>(null);
       const _mbl = useContext(MobileViewContext);
+      const phoneTicketPageOn = useFlag(HTPR_10911_PHONE_TICKET_PAGE_FLAG);
+      const phoneTicketPage = phoneTicketPageOn && _mbl && !embedded;
       const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
-      const [composerHeight, setComposerHeight] = useState(steadyRows && _mbl ? RESTING_PHONE_COMPOSER_HEIGHT : 0);
+      const [composerHeight, setComposerHeight] = useState(steadyRows && _mbl ? RESTING_PHONE_COMPOSER_HEIGHT + (phoneTicketPage ? PHONE_TICKET_ACTIONS_HEIGHT : 0) : 0);
       const [viewportMetrics, setViewportMetrics] = useState<{
         layoutViewportHeight: number;
         visualViewportHeight: number;
@@ -440,7 +445,7 @@ const NewCommentComponent = () => {
                   />
               )}
 
-              {_mbl && composerHeight > 0 && (
+              {_mbl && !phoneTicketPage && composerHeight > 0 && (
                 <MobileCreateTaskButton
                   bottomOffset={composerSpace}
                 />
@@ -528,7 +533,9 @@ const NewCommentComponent = () => {
                       <span className="h-1 w-9 rounded-full bg-[#4F5766]" />
                     </div>
                     <div className="relative w-full px-[12px] pb-[6px]">
-                      <TaskOptions show={showTaskOptions}/>
+                      {phoneTicketPage
+                        ? showTaskOptions && <PhoneTicketActions inInbox={(currentTask?._count?.notifications ?? 0) > 0} />
+                        : <TaskOptions show={showTaskOptions}/>}
                       <div className="rounded-lg [.ht-square-corners_&]:rounded-[4px] bg-newcomment-well px-[12px] py-[4px]">
                       {shouldRenderCommentEditor ? (
                       <Suspense fallback={<NewCommentPlaceholder isMbl={_mbl} showIdleMic onIdleDictation={handleIdleDictation} />}>
