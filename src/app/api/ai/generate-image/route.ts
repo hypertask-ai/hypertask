@@ -14,10 +14,17 @@ import {
   resolveGatewayModel,
 } from "@/app/api/ai/_lib/modelProvider";
 import { logAiUsage } from "@/app/api/ai/_lib/aiUsage";
+import type { ProjectId, TaskId, TeamId, UserId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+type ImageUsageTags = {
+  teamId?: TeamId | string | null;
+  projectId?: ProjectId | number | null;
+  userId?: UserId | number | null;
+  taskId?: TaskId | number | null;
+};
 
 export async function POST(request: NextRequest) {
   const cookieUser = await getCurrentUserFromCookies();
@@ -47,7 +54,7 @@ async function generateWithLanguageModel(
   modelId: string,
   prompt: string,
   gatewayApiKey: string | undefined,
-  tags: { teamId?: string | null; projectId?: number | null; userId?: number | null; taskId?: number | null }
+  tags: ImageUsageTags
 ) {
   const model = resolveGatewayModel(modelId, gatewayApiKey);
   configureAiModelUsage(model, { taskId: tags.taskId });
@@ -71,7 +78,7 @@ async function generateWithImageModel(
   modelId: string,
   prompt: string,
   gatewayApiKey: string | undefined,
-  tags: { teamId?: string | null; projectId?: number | null; userId?: number | null; taskId?: number | null }
+  tags: ImageUsageTags
 ) {
   const model = resolveGatewayImageModel(modelId, gatewayApiKey);
   const startedAt = Date.now();
