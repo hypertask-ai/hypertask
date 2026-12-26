@@ -92,7 +92,13 @@ export async function POST(request: NextRequest) {
   const auth = await getTimeRequestUser(request);
   if (auth.response) return auth.response;
 
-  const parsed = manualEntryBodySchema.safeParse(await request.json().catch(() => null));
+  const parsed = manualEntryBodySchema.safeParse(await request.json().catch((error: unknown) => {
+    console.warn(
+      "[time-entries] entry create request body was not valid JSON",
+      error instanceof Error ? error.message : String(error),
+    );
+    return null;
+  }));
   if (!parsed.success) {
     return NextResponse.json(
       { success: false, error: parsed.error.issues[0]?.message ?? "Invalid request body" },
@@ -153,7 +159,13 @@ export async function PATCH(request: NextRequest) {
   const auth = await getTimeRequestUser(request);
   if (auth.response) return auth.response;
 
-  const parsed = entryUpdateBodySchema.safeParse(await request.json().catch(() => null));
+  const parsed = entryUpdateBodySchema.safeParse(await request.json().catch((error: unknown) => {
+    console.warn(
+      "[time-entries] entry update request body was not valid JSON",
+      error instanceof Error ? error.message : String(error),
+    );
+    return null;
+  }));
   if (!parsed.success) {
     return NextResponse.json(
       { success: false, error: parsed.error.issues[0]?.message ?? "Invalid request body" },
@@ -196,7 +208,13 @@ export async function DELETE(request: NextRequest) {
   const auth = await getTimeRequestUser(request);
   if (auth.response) return auth.response;
 
-  const parsed = entryDeleteBodySchema.safeParse(await request.json().catch(() => null));
+  const parsed = entryDeleteBodySchema.safeParse(await request.json().catch((error: unknown) => {
+    console.warn(
+      "[time-entries] entry delete request body was not valid JSON",
+      error instanceof Error ? error.message : String(error),
+    );
+    return null;
+  }));
   if (!parsed.success) {
     return NextResponse.json(
       { success: false, error: "entryId must be a positive integer" },
