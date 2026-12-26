@@ -381,6 +381,56 @@ test('every shared login rejection names a recovery page and command', async () 
   }
 })
 
+test('a request without a token gets sign-in steps only when the flag is on, and a rejected token keeps rotation steps', async t => {
+  const { loadModule } = require('./helpers/loadModule.cjs')
+  const { stubFlags } = require('./helpers/flags.cjs')
+  const { withProblemContentType } = loadModule('src/lib/api/problemDetails.ts')
+  t.mock.method(console, 'warn', () => {})
+  const reply = async (enabled, token) => {
+    const errors = loadModule('src/lib/mcp/auth/mcpAuthErrors.ts', {
+      '@/lib/prisma': { default: {} },
+      '@/lib/flags': {
+        HTPR_10716_MISSING_TOKEN_ADVICE_FLAG: 'htpr-10716-missing-token-advice',
+        ...stubFlags({ 'htpr-10716-missing-token-advice': enabled }),
+      },
+      './verifyJwt': { verifyMcpJwtToken: () => null },
+      './session': { extractBearerToken: header => header?.slice(7) ?? null, isManagementKeyToken: () => false },
+    })
+    const request = requestWithToken(token)
+    const response = await withProblemContentType(await errors.mcpUnauthorizedResponse(request, {}), request)
+    const body = await response.json()
+    assert.equal(response.status, 401)
+    assert.equal(response.headers.get('Content-Type'), 'application/problem+json')
+    assert.match(response.headers.get('WWW-Authenticate'), /^Bearer /)
+    assert.equal(body.type, 'about:blank')
+    assert.equal(body.title, 'Unauthorized')
+    assert.equal(body.status, 401)
+    assert.equal(body.instance, '/api/mcp/tasks')
+    assert.equal(body.detail, body.message)
+    assert.equal(body.success, false)
+    assert.equal(body.code, 'unauthorized')
+    assert.equal(body.error, 'Unauthorized. Invalid or missing authentication token.')
+    return body
+  }
+
+  const missing = await reply(true, null)
+  assert.equal(missing.reason, 'missing_token')
+  assert.match(missing.message, /Authorization: Bearer <token>/)
+  assert.match(missing.message, /hypertask login --token/)
+  assert.doesNotMatch(missing.message, /rotat|renew/i)
+
+  const unreadable = () => { throw new Error('flag store unavailable') }
+  for (const enabled of [false, unreadable]) {
+    const legacy = await reply(enabled, null)
+    assert.equal(legacy.reason, 'missing_token')
+    assert.match(legacy.message, /hypertask agents rotate-token --id/)
+  }
+
+  const rejected = await reply(true, 'not-a-valid-token')
+  assert.equal(rejected.reason, 'invalid_token')
+  assert.match(rejected.message, /hypertask agents rotate-token --id/)
+})
+
 test('the real CLI status hello entry point preserves revoked reasons and still accepts valid callers', async () => {
   const { load } = require('./task-route-loader.cjs')
   const agentId = 'revoked-hello-agent'

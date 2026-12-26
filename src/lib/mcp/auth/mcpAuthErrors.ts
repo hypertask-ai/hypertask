@@ -19,6 +19,8 @@ export type McpUnauthorizedReason =
 
 export const MCP_LOGIN_RECOVERY_MESSAGE =
   'Open https://app.hypertask.ai/agents. An owner can renew the same agent: hypertask agents rotate-token --id <agent-id> --management-key <owner-management-key>. The old token stops working. Then run: hypertask login --token <new-token>. Replace environment or explicit tokens at their source. Revoked tokens cannot be refreshed. Do not create another identity. Older CLI? Update available: https://github.com/hypertask-ai/cli/releases/latest; run: curl -fsSL https://raw.githubusercontent.com/hypertask-ai/cli/main/scripts/install.sh | bash'
+export const MCP_MISSING_TOKEN_MESSAGE =
+  'Authentication required. Send your token with every request in this header: Authorization: Bearer <token>. Using the CLI? Run: hypertask login --token <token>. Find your agents at https://app.hypertask.ai/agents.'
 export const MCP_LEGACY_TOKEN_MESSAGE =
   `This token predates refresh support and cannot be refreshed. ${MCP_LOGIN_RECOVERY_MESSAGE}`
 export const MCP_AGENT_REVOKED_MESSAGE =
@@ -28,13 +30,13 @@ export const MCP_AGENT_TOKEN_SUPERSEDED_MESSAGE =
 export const MCP_AGENT_TOKEN_REFRESH_MESSAGE =
   `Agent tokens do not expire and cannot be refreshed. ${MCP_LOGIN_RECOVERY_MESSAGE}`
 
-export function createUnauthorizedResponse(message?: string, reason?: McpUnauthorizedReason) {
+export function createUnauthorizedResponse(message?: string, reason?: McpUnauthorizedReason, guidance?: string) {
   const errorMessage = message || 'Unauthorized. Invalid or missing authentication token.'
   const response = {
     success: false,
     error: errorMessage,
     reason: reason || 'invalid_token',
-    message: reason === 'token_revoked' 
+    message: guidance ?? (reason === 'token_revoked'
       ? `Your token has been revoked. ${MCP_LOGIN_RECOVERY_MESSAGE}`
       : reason === 'token_expired'
       ? `Your token has expired. ${MCP_LOGIN_RECOVERY_MESSAGE}`
@@ -46,7 +48,7 @@ export function createUnauthorizedResponse(message?: string, reason?: McpUnautho
       ? MCP_AGENT_REVOKED_MESSAGE
       : reason === 'agent_token_superseded'
       ? MCP_AGENT_TOKEN_SUPERSEDED_MESSAGE
-      : `Authentication required. ${MCP_LOGIN_RECOVERY_MESSAGE}`,
+      : `Authentication required. ${MCP_LOGIN_RECOVERY_MESSAGE}`),
   }
   
   return NextResponse.json(response, {
@@ -184,13 +186,23 @@ export async function classifyMcpAuthFailure(
   }
 }
 
+async function missingTokenGuidance(): Promise<string | undefined> {
+  try {
+    const { HTPR_10716_MISSING_TOKEN_ADVICE_FLAG, isFeatureEnabled } = await import('@/lib/flags')
+    const enabled = await isFeatureEnabled(HTPR_10716_MISSING_TOKEN_ADVICE_FLAG, 0)
+    return enabled ? MCP_MISSING_TOKEN_MESSAGE : undefined
+  } catch (error) {
+    console.warn('[MCP Auth] Failed to read the missing-token advice flag:', error)
+    return undefined
+  }
+}
+
 export async function mcpUnauthorizedResponse(
   request: NextRequest,
   db?: McpAuthFailureLookup,
   snapshot?: McpAuthFailureSnapshot,
 ) {
-  return createUnauthorizedResponse(
-    undefined,
-    await classifyMcpAuthFailure(request, db, snapshot)
-  )
+  const reason = await classifyMcpAuthFailure(request, db, snapshot)
+  const guidance = reason === 'missing_token' ? await missingTokenGuidance() : undefined
+  return createUnauthorizedResponse(undefined, reason, guidance)
 }
