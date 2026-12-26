@@ -16,6 +16,10 @@ export interface ISidebarGroup {
   group: Tgroup;
 }
 
+export interface ISidebarFavs extends ISidebarGroup {
+  indexes: number[];
+}
+
 const favoriteSlotOrder = (index: number) => (index === 0 ? 10 : index);
 
 const sortFavorites = (favorites: IFavorites[] | undefined) =>

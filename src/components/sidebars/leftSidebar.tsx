@@ -38,6 +38,7 @@ import {
   filterSidebarGroups,
   findInitialSelection,
   splitSidebarGroups,
+  type ISidebarFavs,
   type ISidebarGroup,
   type Tgroup,
 } from "./leftSidebarGroups";
