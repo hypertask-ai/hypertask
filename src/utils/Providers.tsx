@@ -90,17 +90,20 @@ const savedPreferenceInitialValues = (display: SavedCookieBoardDisplay): StateIn
     [tableColumnWidthsAtom, display.board.tableWidths], [tableTitleWrapAtom, display.board.tableTitleWrap],
     [keepAiChatClosedAtom, display.board.keepChatClosed ?? false], [openAiChatByDefaultAtom, display.board.openChat],
     [aiChatAutoOpenSuppressedAtom, display.board.chatSuppressed], [aiChatPinnedAtom, display.board.chatPinned]];
-  if (display.board.chatWidth !== undefined && display.board.chatSidebarMode !== undefined) {
-    values.push([aiChatSidebarWidthPxAtom, display.board.chatWidth], [isAiChatSidebarModeAtom, display.board.chatSidebarMode]);
-  }
-  return values;
+  return [...values, ...savedChatColumnInitialValues(display)];
 };
+
+const savedChatColumnInitialValues = ({ board: { chatWidth, chatSidebarMode } }: SavedCookieBoardDisplay): StateInitialValues[number][] =>
+  chatWidth !== undefined && chatSidebarMode !== undefined
+    ? [[aiChatSidebarWidthPxAtom, chatWidth], [isAiChatSidebarModeAtom, chatSidebarMode]]
+    : [];
 
 const savedInboxPreferenceInitialValues = (snapshot: InboxDocument, display: SavedCookieBoardDisplay): StateInitialValues[number][] => [
   [appShellRailAtom, display.board.railOn], [appShellRailExpandedAtom, !display.railCollapsed],
   [showQuickTipsAtom, snapshot.data.isInboxZero ? false : display.quickTips],
   [keepAiChatClosedAtom, display.board.keepChatClosed ?? false], [openAiChatByDefaultAtom, display.board.openChat],
-  [aiChatAutoOpenSuppressedAtom, display.board.chatSuppressed], [aiChatPinnedAtom, display.board.chatPinned]];
+  [aiChatAutoOpenSuppressedAtom, display.board.chatSuppressed], [aiChatPinnedAtom, display.board.chatPinned],
+  ...savedChatColumnInitialValues(display)];
 
 const boardInitialValues = (snapshot: BoardDocument | null, seedable: DisplaySeeder = legacyDisplaySeeder): StateInitialValues | undefined => {
   if (!snapshot) return undefined;

@@ -29,7 +29,7 @@ mock('src/utils/controllers/users/fetch_preferences.ts', { fetchUserPreferenceCo
 } });
 const { signSession } = require('../src/lib/auth/session.ts');
 const { DEFAULT_TABLE_COLUMNS } = require('../src/utils/helperFunctions/Views/TableColumnsHelperFunctions.ts');
-const { BOARD_DISPLAY_COOKIE, parseBoardDisplay } = require('../src/lib/firstScreen/boardDisplay.ts');
+const { BOARD_DISPLAY_COOKIE } = require('../src/lib/firstScreen/boardDisplay.ts');
 const { readInboxDocument, getServerInboxDocument } = require('../src/lib/firstScreen/serverInboxDocument.ts');
 const { getInboxDocument } = require('../src/lib/firstScreen/inboxDocument.ts');
 const { projectInboxDateGroup } = require('../src/lib/firstScreen/inbox.ts');
@@ -133,16 +133,18 @@ test('RSC navigation and requests without the proxy document hint cannot initial
   reset(); requestHeaders.delete('x-ht-inbox-document-route'); assert.equal(await getServerInboxDocument(), null); assert.deepEqual(calls, []);
 });
 
-test('desktop chat opt-in is board-only and never authorizes the inbox document', async () => {
+test('a desktop visitor whose chat opens by default still gets the inbox list from the server', async () => {
   reset();
-  const value = JSON.stringify({ ...display, isMobile: false,
-    board: { ...display.board, chatWidth: 517, chatSidebarMode: true } });
-  assert.ok(parseBoardDisplay(value, 985, { desktopChat: true }));
-  assert.equal(parseBoardDisplay(value, 985), null);
-  assert.equal(await readInboxDocument('/inbox', value), null);
-  assert.deepEqual(calls, []);
+  const saved = { ...display, isMobile: false, board: { ...display.board, chatWidth: 517, chatSidebarMode: true } };
+  const snapshot = await readInboxDocument('/inbox?split=All', JSON.stringify(saved));
+  assert.deepEqual(snapshot?.data.payload.notifications.map(row => row.id), [1]);
+  assert.equal(snapshot.display.isMobile, false);
+  assert.equal(snapshot.display.board.chatWidth, 517);
 });
 
+test('a desktop visitor without a saved chat width keeps the path that loads the list later', async () => {
+  reset(); assert.equal(await readInboxDocument('/inbox', JSON.stringify({ ...display, isMobile: false })), null); assert.deepEqual(calls, []);
+});
 
 test('the inbox document is built from a live flag read and never produces a ticket shell', async () => {
   reset();

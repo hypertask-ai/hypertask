@@ -26,7 +26,7 @@ export async function readInboxDocument(route: string, displayCookie: string | u
   if (!principal || principal.userId !== user.id) return null;
   const flags = await featureFlagsForUser(user.id);
   if (performance.now() > deadline) return null;
-  const cookieDisplay = parseBoardDisplay(displayCookie, user.id);
+  const cookieDisplay = parseBoardDisplay(displayCookie, user.id, { desktopChat: true });
   if (!cookieDisplay && displayCookie !== undefined) return null;
   const display = cookieDisplay ??
     (defaultBoardDisplay(user.id, { isMobile: requestShowsMobile(await headers()) }));
