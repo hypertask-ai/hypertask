@@ -1,6 +1,7 @@
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
+import type { Agent } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -10,6 +11,7 @@ import {
   createAgentRoomReply,
   listAgentRoom,
 } from "@/lib/agents/roomService";
+import type { AgentId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,7 +28,7 @@ async function roomAgent(
   roomId: string,
 ): Promise<
   | { response: NextResponse; agentId: null }
-  | { response: null; agentId: string; ctx: McpAuthContext; principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal }
+  | { response: null; agentId: AgentId | Agent["id"]; ctx: McpAuthContext; principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal }
 > {
   const rateLimited = await checkMcpRateLimit(request);
   if (rateLimited) return { response: rateLimited, agentId: null };

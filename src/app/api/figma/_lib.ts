@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import type { User } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
 import { getSessionUser, type SessionUser } from "@/lib/auth/getSessionUser";
@@ -12,9 +13,10 @@ import {
   FIGMA_OAUTH_ATTEMPT_COOKIE,
   FIGMA_OAUTH_ATTEMPT_MAX_AGE_SECONDS,
 } from "@/lib/figma/oauth";
+import type { UserId } from "@/lib/ids";
 
 export type FigmaAuthenticatedUser =
-  | { status: "allowed"; userId: number; source: SessionUser["source"] }
+  | { status: "allowed"; userId: UserId | User["id"]; source: SessionUser["source"] }
   | { status: "error" }
   | { status: "unauthorized" };
 
