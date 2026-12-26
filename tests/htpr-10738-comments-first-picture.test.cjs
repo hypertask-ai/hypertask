@@ -28,6 +28,7 @@ function threadPage(mobile) {
       "./DescriptionContainer/DescriptionSubTasks/DescriptionPages", "@/components/Common/AttachmentsView", "./UploadingComment/UploadingCommentContainer", "./DescriptionContainer/DescriptonBody",
       "../TaskInfoColumn/TaskInfo", "@/components/Common/RichTextPersonHovercards", "./AgentRunActivityRow", "./CommentCreatedBy", "./CommentTaskActivity", "./CommentOptions/ReplyToComment", "./CommentReactions"),
     "next/dynamic": { default: () => nothing },
+    "./DescriptionContainer/BottomRow/DescriptionReactions": { default: () => React.createElement("button", null, "Add reaction") },
     "@/hooks/useFlag": { useFlag: () => true },
     "@/hooks/Task Detail/useThreadSettled": { useThreadSettled: () => ({ settled: false, slotRef() {} }) },
     "@/hooks/Task Detail/useTicketViewer": { useTicketViewer: () => ({ id: 7 }) },
@@ -79,6 +80,7 @@ for (const mobile of [false, true]) {
     assert.deepEqual(inPlace, COMMENTS.map(({ text }) => text));
     for (const { id, text } of COMMENTS) assert.equal(document.querySelector(`[data-ticket-comment="${id}"] [data-comment-text]`)?.textContent, text, "a link can find its comment");
     assert.equal(document.querySelectorAll("[hidden] [data-comment-text]").length, 0);
+    assert.equal(document.querySelector("[data-task-reactions-slot]")?.textContent, "Add reaction", "the reaction button waits for its own script");
     if (!mobile) {
       const box = document.querySelector("section form#comment");
       assert.ok(box, "the comment box waits outside the page");

@@ -179,7 +179,6 @@ import { boardFromDeviceFirst, boardFromFreshList } from "@/lib/keyboard/boardSh
 import { useEmojiFrequencyHydration } from "@/hooks/General/useEmojiFrequencyHydration";
 import { useFlag } from "@/hooks/useFlag";
 import { useKeepChatClosed } from "@/hooks/General/useKeepChatClosed";
-import { useTaskBoxOutlinesFlag } from "@/hooks/useTaskBoxOutlinesFlag";
 import { useInboxLegacyWarm } from "@/hooks/useInboxLegacyWarm";
 import { HTPR_8334_MULTI_CHAT_WINDOWS_FLAG } from "@/lib/flags/definitions/htpr-8334-multi-chat-windows";
 import { isGuestUser } from "@/lib/demo/guest";
@@ -339,7 +338,6 @@ export default function GlobalProvider({
 }) {
   useMobileToastAutoDismiss();
   useMobileToastAutoDismiss(SINGLE_UNDO_TOASTER_ID);
-  useTaskBoxOutlinesFlag();
   useAccountSwitchShortcut(authenticatedUserId !== null, useFlag(HTPR_10616_SIDEBAR_ACCOUNT_AVATAR_FLAG) ? rememberSwitchConfirmation : undefined);
   const isApple = useDeviceContext();
   const mbl = useContext(MobileViewContext);
