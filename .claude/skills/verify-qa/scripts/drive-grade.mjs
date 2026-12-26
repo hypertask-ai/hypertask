@@ -1,4 +1,4 @@
-export const THEMES = ["porcelain", "graphite", "amoled", "graphite-2"];
+export const THEMES = ["porcelain", "graphite", "amoled"];
 
 export const LIVE_BASE = "https://app.hypertask.ai";
 
