@@ -40,7 +40,6 @@ import { getServerInboxDocument } from "@/lib/firstScreen/serverInboxDocument";
 import { getServerTicketShell } from "@/lib/firstScreen/serverTicketShell";
 import { getFirstVisitFlagSeed } from "@/lib/firstScreen/serverFlags";
 import type { FirstScreenFlags } from "@/lib/firstScreen/contract";
-import { HTPR_9919_BATCH_LAYOUT_FLAGS_FLAG } from "@/lib/flags/definitions/htpr-9919-batch-layout-flags";
 import { resolveLayoutFlags } from "@/lib/firstScreen/layoutFlags";
 import type { BoardDisplay } from "@/lib/firstScreen/boardDisplay";
 import { buildTicketSidebarBootScript, TICKET_SIDEBAR_BOOT_CSS } from "@/lib/ticketSidebarBoot";
@@ -76,7 +75,7 @@ export default async function RootLayout(
   const firstScreenPromise = Promise.all([isMobileDevice(), getServerBoardDocument(), getServerInboxDocument(), getServerTicketShell()]);
   const identifyEventIds = Boolean(analyticsSession);
   const [batchLayoutFlags, squareCorners] = await Promise.all([
-    isFeatureEnabled(HTPR_9919_BATCH_LAYOUT_FLAGS_FLAG, analyticsSession?.id ?? -1),
+    Promise.resolve(true),
     isFeatureEnabled(HTPR_9000_SQUARE_CORNERS_FLAG, analyticsSession?.id ?? -1),
   ]);
   const [device, boardDocument, inboxDocument, ticketShellCandidate] = await firstScreenPromise;

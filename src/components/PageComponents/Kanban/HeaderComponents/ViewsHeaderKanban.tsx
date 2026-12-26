@@ -4,8 +4,6 @@ import React, { useEffect } from 'react'
 import { cn } from '@/utils/undoActions/helperFuncs'
 import Tooltip from '@/components/Common/Tooltip'
 import { Layers } from 'lucide-react'
-import { useFlag } from '@/hooks/useFlag'
-import { HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG } from '@/lib/flags/definitions/htpr-9936-defer-startup-banners-modals'
 import { useKanbanModalStatesContext } from '@/lib/contexts/Kanban/KanbanContainer/KanbanModalContext'
 
 const loadManageViews = () => import('@/components/Modals/ViewModals/ManageViewsModals')
@@ -19,13 +17,10 @@ interface IProps {
 const ViewsHeaderKanban: React.FC<IProps> = ({ currentProject }) => {
 
   const {toggleViewsModal, showViewsModal, showManageViewsModal, toggleManageViewsModal} = useKanbanModalStatesContext()
-  const deferClosedModals = useFlag(HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG)
 
   useEffect(() => {
-    if (deferClosedModals) return
-    void loadManageViews()
-    void loadViewsForBoard()
-  }, [deferClosedModals])
+    return
+  }, [])
 
   return (
     <>
