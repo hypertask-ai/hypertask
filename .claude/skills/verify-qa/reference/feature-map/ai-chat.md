@@ -23,6 +23,7 @@
 - `remembered-sidebar-width` Remembered sidebar width.
 - `open-chat-keeps-its-space` A desktop reload with the side chat left open draws the page at its final width at once, on boards, tickets, My Tasks, Inbox and Calendar. The empty column has the chat's background until the chat fills it. A closed chat leaves no gap and phones are unchanged. `src/lib/ticketSidebarBoot.ts` holds the space before the app starts, `src/hooks/General/useAiChatAutoOpen.ts` and `src/components/ProviderGlobal/GloablProviders.tsx` hold it until the chat is back, and `src/components/AI_CHAT/AI_Chat_Closed_Layout.tsx` draws the column. Check: open the chat, reload, and record the width of `[data-ai-workspace]` in every frame.
 - `shortcut-bar-beside-chat` The desktop shortcut bar ends where the open side chat begins, from the first picture on. `GloablProviders.tsx` gives it the chat column's width as `--ai-chat-width`, and `ticketSidebarBoot.ts` sets the same value before the app starts. Check: leave the chat open, reload a board, and the bar's shortcuts stay in one place.
+- `chat-text-final-size` Chat messages and the message box appear in their final size and spacing. `src/app/layout.tsx` loads `messageItem.scss` and `tiptap.module.scss` with every page, because styles imported by a late component arrive after its text. Check: reload `/chat` and follow the text in every frame.
 - `automatic-heartbeat-step-budget` Automatic heartbeat step budget.
 - `agent-hovercard-chat-action` Agent hovercard Chat action.
 - `agent-sessions-in-the-sidebar` Agent sessions in the sidebar.

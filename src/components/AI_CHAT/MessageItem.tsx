@@ -16,7 +16,6 @@ import {
   useState,
 } from "react";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
-import "@/styles/messageItem.scss";
 import { usePathname, useRouter } from "next/navigation";
 import { Copy, Pencil, Plus, RotateCw, type LucideIcon } from "lucide-react";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
