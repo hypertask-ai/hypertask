@@ -8,9 +8,9 @@ import { agentChatMobileFullscreenAtom, mobileCommentComposerOpenAtom } from "@/
 
 const MobileTopBar = dynamic(async () => {
   const { default: TopBar, loadFirstScreenControls } = await import("./MobileTopBar");
-  const { HeaderStrip, TopBarActions } = await loadFirstScreenControls();
+  const { HeaderStrip } = await loadFirstScreenControls();
   return function SeededTopBar({ currentUser }: { currentUser: IUser; boardUsable?: boolean }) {
-    return <TopBar currentUser={currentUser} boardUsable headerStrip={HeaderStrip} topBarActions={TopBarActions} />;
+    return <TopBar currentUser={currentUser} boardUsable headerStrip={HeaderStrip} />;
   };
 });
 const MobileTabBar = dynamic(() => import("./MobileTabBar"));
