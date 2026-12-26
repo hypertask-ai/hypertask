@@ -275,6 +275,7 @@ export async function stopAgentRun(
 ) {
   const result = await prisma.$transaction(async (tx) => {
     const findRun = (where: Prisma.AgentRunWhereInput) => tx.agentRun.findFirst({
+      relationLoadStrategy: "join",
       where,
       include: {
         task: {
@@ -388,6 +389,7 @@ async function findActivityRun(
   id: string,
 ): Promise<ActivityRunWithContext | null> {
   const findRun = (where: Prisma.AgentRunWhereInput) => prisma.agentRun.findFirst({
+    relationLoadStrategy: "join",
     where,
     include: {
       agent: {

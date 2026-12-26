@@ -89,6 +89,7 @@ async function createSession(request: NextRequest) {
     }
 
     const session = await prisma.chatSession.create({
+      relationLoadStrategy: "join",
       data: {
         userId: userId,
         taskId: parsed.data.taskId,
