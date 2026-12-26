@@ -22,8 +22,7 @@ export async function GET(request: NextRequest) {
 
         if (!ctx) {
             return createUnauthorizedResponse(
-                'Invalid or missing authentication token.',
-                'invalid_token'
+                'Invalid or missing authentication token.'
             )
         }
         const user = ctx.user;
