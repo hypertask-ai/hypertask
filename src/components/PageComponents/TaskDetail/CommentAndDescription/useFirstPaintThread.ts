@@ -1,24 +1,22 @@
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { getVirtualItemKey } from "@/hooks/Task Detail/taskDetailGlobalStateHelpers";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
-import { FIRST_PAINT_THREAD_LIMIT, type TicketStart } from "@/lib/taskDetail/holdTicketStart";
+import { FIRST_PAINT_THREAD_LIMIT, startTicketInPlace, type TicketStart } from "@/lib/taskDetail/holdTicketStart";
 import { initialTicketPosition } from "@/lib/taskDetail/initialTicketPosition";
 
 type ThreadRow = { index: number; key: string; start: number };
 
 export function useFirstPaintThread(enabled: boolean) {
-  const { descriptionStart, virtualizeIndexes, visibleFeedItems, comments, newCommentIds, newCommentsLastReadAt, scrollSetting } = useTaskContext();
+  const { descriptionStart, virtualizeIndexes, visibleFeedItems, comments, newCommentIds, newCommentsLastReadAt, newCommentsSnapshotReady, cachedEditorAfterPaint, scrollSetting } = useTaskContext();
   const searchParams = useSearchParams();
   const { descriptionBottomVirtualIndex, commentsStartVirtualIndex, numberOfComments } = virtualizeIndexes;
 
-  const [firstPaint] = useState(() => {
-    const drawsThread = enabled && descriptionStart === "server" && numberOfComments <= FIRST_PAINT_THREAD_LIMIT;
-    if (!drawsThread) return { drawsThread, ticketStart: undefined, firstUnreadRowId: undefined };
+  const startOfTicket = () => {
     const { commentId, reply, audio, inboxFlow } = taskDetailConfig.searchParams;
     const position = initialTicketPosition({
-      hasDeepLink: [commentId, reply, audio].some((param) => searchParams?.get(param)),
+      hasDeepLink: !!searchParams && [commentId, reply, audio].some((param) => searchParams.get(param)),
       scrollSetting,
       fromInbox: !!searchParams?.get(inboxFlow),
       lastReadAt: newCommentsLastReadAt,
@@ -26,8 +24,20 @@ export function useFirstPaintThread(enabled: boolean) {
     });
     const ticketStart: TicketStart = position === "bottom" || position === "firstUnread" ? position : "top";
     const firstUnread = visibleFeedItems.find((item) => item.kind === "comment" && Number(comments[item.commentIndex]?.id) === newCommentIds[0]);
-    return { drawsThread, ticketStart, firstUnreadRowId: ticketStart === "firstUnread" ? firstUnread?.id : undefined };
+    return { ticketStart, firstUnreadRowId: ticketStart === "firstUnread" ? firstUnread?.id : undefined };
+  };
+  const [firstPaint] = useState(() => {
+    const drawsThread = enabled && descriptionStart === "server" && numberOfComments <= FIRST_PAINT_THREAD_LIMIT;
+    return { drawsThread, ...(drawsThread ? startOfTicket() : undefined) };
   });
+
+  const [listStart, setListStart] = useState<ReturnType<typeof startOfTicket>>();
+  const openedFromList = !!cachedEditorAfterPaint && newCommentsSnapshotReady && !window.location.hash;
+  if (openedFromList && !listStart) setListStart(startOfTicket());
+  const startsBelowTop = !!listStart && listStart.ticketStart !== "top";
+  useLayoutEffect(() => {
+    if (startsBelowTop) startTicketInPlace();
+  }, [startsBelowTop]);
 
   const threadRows: ThreadRow[] = firstPaint.drawsThread
     ? Array.from({ length: commentsStartVirtualIndex + numberOfComments - descriptionBottomVirtualIndex }, (_, offset) => {
@@ -36,5 +46,6 @@ export function useFirstPaintThread(enabled: boolean) {
       })
     : [];
 
-  return { ticketStart: firstPaint.ticketStart, firstUnreadRowId: firstPaint.firstUnreadRowId, threadRows };
+  const { ticketStart, firstUnreadRowId } = listStart ?? firstPaint;
+  return { ticketStart, firstUnreadRowId, threadRows };
 }
