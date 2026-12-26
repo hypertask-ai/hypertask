@@ -18,6 +18,7 @@ import { agentMessageMarker } from "@/lib/nativeAgent/agentMessageEnvelope";
 import { isOwnerOrQaUserId } from "@/lib/flags";
 import { getAiModelOptionById } from "@/lib/aiModelOptions";
 import { ensureDefaultAgentsOnAccessibleTeams } from "@/utils/controllers/agents/ensureDefaultTeamAgent";
+import type { AgentId, UserId } from "@/lib/ids";
 
 const MAX_AGENTS = 200;
 
@@ -35,10 +36,10 @@ export const runtime = "nodejs";
 
 async function loadOwnedAgentLastCommentsRaw(
   agentIds: string[],
-  userId: number,
-): Promise<{ agentId: string | null; createdAt: Date | null }[]> {
+  userId: UserId | number,
+): Promise<{ agentId: AgentId | string | null; createdAt: Date | null }[]> {
   const rows = await prisma.$queryRaw<
-    { agentId: string; createdAt: Date | string | null }[]
+    { agentId: AgentId | string; createdAt: Date | string | null }[]
   >`
     SELECT a."agentId", latest."createdAt"
     FROM unnest(${agentIds}::text[]) AS a("agentId")
@@ -74,12 +75,12 @@ async function loadOwnedAgentLastCommentsRaw(
   }));
 }
 
-async function chatSummaryByAgent(userId: number): Promise<{
+async function chatSummaryByAgent(userId: UserId | number): Promise<{
   unreadByAgent: Map<string, number>;
   lastChatMessageByAgent: Map<string, Date>;
 }> {
   const rows = await prisma.$queryRaw<
-    { agentId: string; unread: bigint; lastMessageAt: Date }[]
+    { agentId: AgentId | string; unread: bigint; lastMessageAt: Date }[]
   >`
     SELECT
       s."agentId" AS "agentId",
@@ -190,7 +191,7 @@ export async function GET(request: NextRequest) {
       )
     : Promise.resolve([]);
 
-  type LastCommentRow = { agentId: string | null; createdAt: Date | null };
+  type LastCommentRow = { agentId: AgentId | string | null; createdAt: Date | null };
   const loadLastCommentsGroupBy = () =>
     prisma.comment.groupBy({
         by: ["agentId"],

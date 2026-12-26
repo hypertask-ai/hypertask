@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 
 import { findTaskByIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask'
 import { loadTaskAgentLog } from '@/lib/agentRuns/taskAgentLog'
+import type { TaskId } from '@/lib/ids'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,7 +15,7 @@ const noStore = (body: Record<string, unknown>, status = 200) =>
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: Promise<{ taskId: string }> },
+  { params }: { params: Promise<{ taskId: TaskId | string }> },
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {
   try {
