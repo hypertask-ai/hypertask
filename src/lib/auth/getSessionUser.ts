@@ -6,11 +6,12 @@ import { parseCookies } from 'better-auth/cookies'
 
 import { SESSION_COOKIE, verifySession } from '@/lib/auth/session'
 import { isSessionTokenRevoked } from '@/lib/auth/sessionRevocation'
+import type { UserId, AgentId } from '@/lib/ids';
 
 export type SessionUser = { teamScope: AgentTokenTeamScope | null; agentTokenGeneration?: string | null } & (
-  | { userId: number; agentId?: string; source: 'better-auth' }
-  | { userId: number; agentId?: string; source: 'legacy'; needsBridge: true }
-  | { userId: number; agentId?: never; source: 'cli-bearer' })
+  | { userId: UserId | number; agentId?: AgentId | string; source: 'better-auth' }
+  | { userId: UserId | number; agentId?: AgentId | string; source: 'legacy'; needsBridge: true }
+  | { userId: UserId | number; agentId?: never; source: 'cli-bearer' })
 
 export async function getSessionUser(headers: Headers): Promise<SessionUser | null> {
   const session = await readSessionUser(headers);

@@ -1,4 +1,5 @@
 import type { CookieConsent } from "@/lib/cookieConsent";
+import type { UserId } from "@/lib/ids";
 
 export type SignupConsent = CookieConsent | null;
 export type AttributionStatus = "withheld" | "known" | "direct" | "unknown";
@@ -66,7 +67,7 @@ export type SignupLinkDecision = ({ link: true; anonymousId: string } | { link: 
   attributionStatus: AttributionStatus;
 };
 
-export function decideSignupIdentityLink(userId: number, context: SignupIdentityContext | null): SignupLinkDecision {
+export function decideSignupIdentityLink(userId: UserId | number, context: SignupIdentityContext | null): SignupLinkDecision {
   const attribution = context?.attribution ?? {};
   const attributionStatus = context?.attributionStatus ?? "unknown";
   const result = { attribution, attributionStatus };

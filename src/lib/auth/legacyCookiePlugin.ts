@@ -27,6 +27,7 @@ import { resolveLoginBoard } from '@/utils/controllers/demo/resolveLoginBoard'
 import { provisionFirstWorkspace } from '@/utils/controllers/users/provisionFirstWorkspace'
 import { companyRoleOptions, companySizeOptions } from '@/lib/constants/constants'
 import type { IUser } from '@/models/model'
+import type { UserId } from '@/lib/ids'
 
 export const newGoogleSignupRequests = new WeakMap<Request, number>()
 
@@ -35,7 +36,7 @@ type LegacyCookieCtx = {
   getCookie?: (name: string) => string | undefined | null
 }
 
-async function setLegacyCookiesForUser(ctx: LegacyCookieCtx, userId: number) {
+async function setLegacyCookiesForUser(ctx: LegacyCookieCtx, userId: UserId | number) {
   const userData = await prisma.user.findUnique({
     where: { id: userId },
     include: { UserSetting: true, userPicture: true },

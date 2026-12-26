@@ -4,6 +4,7 @@ import { getTeamGatewayFunding } from "@/app/api/ai/_lib/byokKeys";
 import { AUTO_LONG_THREAD_MESSAGES } from "@/app/api/ai/_lib/autoModel";
 import { tierForFeature } from "@/app/api/ai/_lib/reasoningEffort";
 import prisma from "@/lib/prisma";
+import type { UserId, TeamId, ProjectId } from "@/lib/ids";
 
 export const JEV_AUTO_MODEL_SLUG = "typesafe/jev-1.14";
 export const JEV_AUTO_MODEL_DECISIONS_URL = "https://openrouter.ai/api/alpha/decisions";
@@ -14,7 +15,7 @@ export type JevAutoModelGuess = { level: JevAutoModelLevel; confidence: number |
 export type AutoModelTurnSignals = { longThread: boolean; resent: boolean; codeFence: boolean; stepUp: number };
 export type AutoChatHistory = ReadonlyArray<{ content?: string; role?: string }> | null | undefined;
 export type AutoModelShadowTurn = {
-  userId: number; teamId: string | null; projectId: number | null; chatSessionId?: string | null;
+  userId: UserId | number; teamId: TeamId | string | null; projectId: ProjectId | number | null; chatSessionId?: string | null;
   feature?: string | null; message: string; history?: AutoChatHistory; autoModelKey: string | null;
 };
 

@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import type { McpAuthContext } from "@/lib/mcp/auth/types";
 import type { SessionUser } from "@/lib/auth/getSessionUser";
 import { JWT_ISSUER, JWT_MCP_AUDIENCE, MCP_TOKEN_ISSUED_AT_MS_CLAIM, validateJwtToken } from "@/lib/mcp/auth/verifyJwt";
+import type { UserId } from "@/lib/ids";
 
 export type DesktopCliEndpoint = "task-writer" | "task-defaults" | "comment-star-pin" | "mention-search" | "shared-session" | "task-write";
 
@@ -34,7 +35,7 @@ function logDecision(
   endpoint: DesktopCliEndpoint,
   decision: "allow" | "refuse",
   reason: "not_cli_token" | "invalid_token" | "scoped_token" | "validation_error" | "human_cli_token",
-  userId?: number,
+  userId?: UserId | number,
 ) {
   console.info("[desktop/cli-bearer]", { endpoint, decision, reason, ...(userId ? { userId } : {}) });
 }

@@ -6,6 +6,7 @@ import { isSessionTokenRevoked } from "@/lib/auth/sessionRevocation";
 import authConfig from "@/lib/configs/auth.config";
 import prisma from "@/lib/prisma";
 import type { IUser } from "@/models/model";
+import type { UserId } from "@/lib/ids";
 
 function parseUserCookieId(value: string): number | null {
   try {
@@ -27,7 +28,7 @@ export async function getServerCookieUser(): Promise<IUser | null> {
   const cookieStore = await cookies();
   const userCookie = cookieStore.get(authConfig.cookies.user);
 
-  let userId: number;
+  let userId: UserId | number;
   if (!userCookie?.value) {
     const requestHeaders = await headers();
     if (!requestHeaders.get("authorization")?.startsWith("Bearer ")) return null;
