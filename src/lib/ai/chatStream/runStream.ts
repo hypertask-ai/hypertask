@@ -6,6 +6,7 @@ import { releaseAiChatStreamLease, createTurnDeadline, AI_CHAT_TURN_DEADLINE_RES
 import { failHeartbeatExecution } from "@/app/api/ai/_lib/heartbeatExecution";
 import { persistAssistantMessage } from "@/app/api/ai/chat/stream/persistAssistantMessage";
 import { linkifyTicketRefs } from "@/utils/controllers/comments/linkifyTicketRefs";
+import { providerErrorDetails, withProviderErrorDetails } from "@/app/api/ai/_lib/aiFunding";
 import { type AiChatTurnOutcome, recordAiChatTurn } from "@/lib/telemetry/aiChatObservability";
 import { waitUntil } from "@vercel/functions";
 import { recordAiChatAlertSample } from "@/lib/ai/chatAlerts/service";
@@ -163,6 +164,7 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
   ) => {
     if (state.turnOutcomeRecorded) return;
     state.turnOutcomeRecorded = true;
+    const providerError = outcome === "failed" && turnError instanceof Error ? providerErrorDetails(turnError) : null;
     const observation = recordAiChatTurn({
       event: "ai_chat_turn",
       userId: dbUser.id,
@@ -176,7 +178,8 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
       latencyMs: Date.now() - state.generationStartedAt,
       inputTokens: state.turnUsage?.inputTokens,
       outputTokens: state.turnUsage?.outputTokens,
-      error: outcome === "failed" ? "AI chat turn failed" : undefined,
+      providerError,
+      error: outcome !== "failed" ? undefined : providerError ? withProviderErrorDetails("AI chat turn failed", providerError) : "AI chat turn failed",
     }).catch((observationError) => {
       console.warn(
         "[ai/chat/stream] turn observation failed",

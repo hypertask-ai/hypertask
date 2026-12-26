@@ -28,13 +28,9 @@ import {
   labelsAssignSchema,
 } from './common/filters';
 import { inlineAttachmentsSchema } from './attachment.validation';
+import { taskContentTypeSchema, tasksCreateOperation } from '@/lib/mcp/registry/tasks-create';
 
 const config = getConfig();
-
-const taskContentTypeSchema = z
-  .enum(['html', 'markdown'])
-  .optional()
-  .describe('Input format for description. Defaults to HTML.');
 
 export const SetTaskWaitingOnInputSchema = z.object({
   taskId: z.number().int().positive().max(2_147_483_647).describe('Task database ID from get_tasks.'),
@@ -636,64 +632,14 @@ export const AssignUserInputSchema = getAssignUserInputSchema();
 export type AssignUserInput = z.infer<typeof AssignUserInputSchema>;
 
 export function getCreateTaskInputSchema() {
-  return z
-    .object({
-      project_id: z.coerce
-        .number()
-        .int()
-        .positive()
-        .describe('The project ID to create the task in (number; strings like "1511" are auto-converted)'),
-      title: z
-        .string()
-        .min(1)
-        .max(500)
-        .optional()
-        .describe('The title of the task. Optional when compose is true, where Task Writer writes it from prompt or description.'),
-      description: z
-        .string()
-        .trim()
-        .min(1)
-        .optional()
-        .describe('Task description. HTML or structural markdown; content_type can explicitly select either format.'),
-      content_type: taskContentTypeSchema,
-      inline_images: z.boolean().optional(),
-      section_id: z.coerce
-        .number()
-        .int()
-        .positive()
-        .optional()
-        .describe('The section ID to place the task in. Use hypertask_section with action=list to find available sections.'),
-      priority: priorityIndexSchema.describe('Priority index: 0=None, 1=Urgent, 2=High, 3=Medium, 4=Low'),
-      estimate: estimateIndexOptionalSchema.describe(
-        'Estimate index: 0=no size; 2=XS, 3=S, 4=M, 5=L, 6=XL (matches product; 1 and 7 invalid).'
-      ),
-      labels: labelsAssignSchema,
-      due_date: z
-        .string()
-        .optional()
-        .describe('Due date in ISO 8601 format (e.g. "2026-03-10" or "2026-03-10T00:00:00Z").'),
-      parent_task_id: z
-      .number()
-      .optional()
-      .describe('The parent task ID to create the task as a sub-task of. If not provided, the task will be created as a top-level task.'),
-      assignee: z.array(z.number().int().positive()).optional(),
-      attachments: inlineAttachmentsSchema,
-      compose: z
-        .boolean()
-        .optional()
-        .describe('When true, Task Writer and board search write the title, description, priority, size and labels from prompt or description in one call. The task is still created with your own words when the writer is unavailable.'),
-      prompt: z
-        .string()
-        .trim()
-        .min(1)
-        .optional()
-        .describe('A rough note to write the task from. Send it with compose true and no title.'),
-      custom_instructions: z
-        .string()
-        .optional()
-        .describe('Extra instructions for Task Writer when compose is true.'),
-    })
-    .strict();
+  const { compose, prompt, custom_instructions, ...taskFields } = tasksCreateOperation.request.shape;
+  return z.strictObject({
+    ...taskFields,
+    attachments: inlineAttachmentsSchema,
+    compose,
+    prompt,
+    custom_instructions,
+  });
 }
 
 export const CreateTaskInputSchema = getCreateTaskInputSchema().refine(
@@ -709,7 +655,7 @@ export function getMoveTaskBetweenBoardsBaseSchema() {
         .coerce.number()
         .int()
         .positive()
-        .describe('The destination board/project ID. The task will be moved to this board.'),
+        .describe('The destination board/project ID. Pass the task\'s current board, with target_section_id, to move it to another column on the same board.'),
       target_section_id: z
         .coerce.number()
         .int()

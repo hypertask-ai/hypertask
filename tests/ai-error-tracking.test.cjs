@@ -24,7 +24,7 @@ test('chat API tracking does not persist provider-echoed prompt or reply bodies'
   });
   await reportHandledChatError(Object.assign(new Error('private echoed reply'), { statusCode: 500 }), 'model-stream', { model: 'claude-sonnet-5.5' });
   assert.equal(reports.length, 1);
-  assert.equal(reports[0].message, 'AI chat request failed (upstream_server_error)');
+  assert.equal(reports[0].message, 'AI chat request failed (upstream_server_error, status=500)');
   assert.equal(reports[0].extra.errorClass, 'upstream_server_error');
   assert.ok(!JSON.stringify(reports).includes('private echoed'));
 });

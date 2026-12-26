@@ -1,3 +1,5 @@
+import { isFavoriteBoardShortcut } from "@/lib/constants/shortcuts";
+
 const CHAT_COMPOSER_SELECTOR = [
   "[data-ai-chat-composer]",
   "[data-agent-chat-ai-composer]",
@@ -33,8 +35,8 @@ export function markSidebarChatTyping(event: Event, enabled: boolean): void {
   markedEvents.add(event);
 }
 
-export function sidebarChatTypingBlocksShortcuts(event: Event): boolean {
-  return markedEvents.has(event);
+export function sidebarChatTypingBlocksShortcuts(event: KeyboardEvent, isApple: boolean): boolean {
+  return markedEvents.has(event) && !isFavoriteBoardShortcut(event, isApple);
 }
 
 export function sidebarChatTypingCapture(event: KeyboardEvent): void {

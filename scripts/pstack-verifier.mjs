@@ -796,7 +796,7 @@ export function confirmsNoUserPath(reason) {
 export const FILE_LIST_CAP = 100;
 export const CI_WAIT_ROUNDS = 40;
 export const CI_WAIT_INTERVAL_MS = 30000;
-export const REQUIRED_CI_CONTEXTS = ["ci-tests", "feature-flag-gate", "pr-title", "next-public-secrets", "secret-scan"];
+export const REQUIRED_CI_CONTEXTS = ["ci-tests", "feature-flag-gate", "pr-title", "next-public-secrets", "secret-scan", "rigor-no-regression"];
 export const REPRO_FIRST_JOB = "repro-first";
 export const BOT_LOGINS = new Set(["dependabot", "dependabot[bot]", "app/dependabot"]);
 const BOT_COMMITTERS = new Set([...BOT_LOGINS, "web-flow"]);

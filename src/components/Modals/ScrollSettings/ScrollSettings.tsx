@@ -9,7 +9,7 @@ import useHandleKeydownBasic from "@/hooks/General/useHandleKeydownBasic";
 import useHandleMouseGlobal from "@/hooks/General/useHandleMouse";
 import globalConstants from "@/lib/constants";
 import { ScrollSetting } from "@prisma/client";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import React, { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { ModalBody } from "reactstrap";
@@ -61,7 +61,7 @@ const ScrollSettings: React.FC<IScrollSettings> = ({ toggle }) => {
 
   const changeScrollSetting = async (newSetting: ScrollSetting) => {
     try {
-      const response = await axios.post(
+      const response = await postJsonWithResponse(
         "/api/users/scrollSettings/changeScrollSetting",
         {
           setting: newSetting,

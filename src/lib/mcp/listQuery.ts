@@ -349,7 +349,18 @@ export function hasPrWhere(hasPr?: string | null): Record<string, unknown> | nul
   return null
 }
 
-function pickPath(row: Record<string, unknown>, field: string): unknown {
+function canonicalFieldName(field: string): string {
+  return field.replace(/_/g, '').toLowerCase()
+}
+
+function readAliased(row: Record<string, unknown>, field: string): unknown {
+  if (field in row) return row[field]
+  const canonical = canonicalFieldName(field)
+  const key = Object.keys(row).find((candidate) => canonicalFieldName(candidate) === canonical)
+  return key === undefined ? undefined : row[key]
+}
+
+export function readProjectionField(row: Record<string, unknown>, field: string): unknown {
   if (field === 'url') {
     if (typeof row.url === 'string') return row.url
     const link = row.link
@@ -361,10 +372,10 @@ function pickPath(row: Record<string, unknown>, field: string): unknown {
   if (field.includes('.')) {
     return field.split('.').reduce<unknown>((current, part) => {
       if (!current || typeof current !== 'object') return undefined
-      return (current as Record<string, unknown>)[part]
+      return readAliased(current as Record<string, unknown>, part)
     }, row)
   }
-  return row[field]
+  return readAliased(row, field)
 }
 
 export function projectedListEnvelope<T>(
@@ -390,8 +401,8 @@ export function unknownProjectionFields(
   fields: string[],
   allowed: readonly string[],
 ): string[] {
-  const roots = new Set(allowed)
-  return fields.filter((field) => !roots.has(field.split('.')[0]))
+  const roots = new Set(allowed.map(canonicalFieldName))
+  return fields.filter((field) => !roots.has(canonicalFieldName(field.split('.')[0])))
 }
 
 export function assertKnownProjectionFields(
@@ -413,7 +424,7 @@ export function projectRows<T extends object>(
   return rows.map((row) => {
     const projected: Record<string, unknown> = {}
     for (const field of fields) {
-      const value = pickPath(row as Record<string, unknown>, field)
+      const value = readProjectionField(row as Record<string, unknown>, field)
       if (value !== undefined) projected[field] = value
     }
     return projected as T

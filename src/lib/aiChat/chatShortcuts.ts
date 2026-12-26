@@ -1,3 +1,5 @@
+import { isFavoriteBoardShortcut } from "@/lib/constants/shortcuts";
+
 type Binding = {
   key: string;
   code?: string;
@@ -37,6 +39,7 @@ export const CHAT_SHORTCUTS = [
 export type ChatShortcutId = (typeof CHAT_SHORTCUTS)[number]["id"];
 
 export function chatShortcutHint(id: ChatShortcutId, isApple = false) {
+  if (id === "mention" && !isApple) return "@";
   const shortcut = CHAT_SHORTCUTS.find((item) => item.id === id);
   return shortcut?.bindings.map((binding) =>
     (isApple && "command" in binding ? binding.label.replace("Ctrl", "Cmd") : binding.label).replace("Alt", isApple ? "Option" : "Alt")
@@ -49,10 +52,12 @@ export function dispatchChatShortcut(
     insideChat: boolean;
     desktop: boolean;
     editable: boolean;
+    isApple: boolean;
     run: (id: ChatShortcutId) => boolean;
   },
 ) {
   if (!context.insideChat || !context.desktop || event.defaultPrevented || event.repeat || event.isComposing || typeof event.key !== "string") return false;
+  if (isFavoriteBoardShortcut(event, context.isApple)) return false;
   const shortcut = matchChatShortcut(event, context.editable);
   if (!shortcut || !context.run(shortcut)) return false;
   event.preventDefault();
