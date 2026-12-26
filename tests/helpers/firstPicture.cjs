@@ -7,13 +7,14 @@ const phone = React.createContext(false);
 const classNames = { __esModule: true, default: {} };
 const same = (html) => html;
 
-function drawFirstPicture({ task, onPhone, loadedComments, viewerId = 7, scrollSetting = "Bottom", query = "" }) {
+function drawFirstPicture({ task, onPhone, loadedComments, viewerId = 7, scrollSetting = "Bottom", query = "", thumbButtons = false }) {
   const recall = { appShellRailAtom: true, currentUserAtom: { id: viewerId }, showTaskHistoryAtom: false };
   const FirstPicture = loadModule("src/components/PageComponents/TaskDetail/InstantTicketShell.tsx", {
     "@tanstack/react-query": { useQueryClient: () => ({ getQueryData: ([, id]) => id === task.id ? loadedComments : undefined }) },
     "@/lib/contexts/mobileContext": { MobileViewContext: phone },
     "@/lib/state": { useRecoilValue: (name) => recall[name] },
     "@/store": { appShellRailAtom: "appShellRailAtom", currentUserAtom: "currentUserAtom", showTaskHistoryAtom: "showTaskHistoryAtom" },
+    "@/hooks/useFlag": { useFlag: (flag) => flag === "htpr-10923-thumb-buttons" && thumbButtons },
     "@/hooks/General/useGetUserPreferences": { useGetUserPreferences: () => ({ data: { scrollSetting, commentsStacked: true } }) },
     "@/styles/tiptap.module.scss": classNames,
     "@/styles/FileDragAndDrop.module.scss": classNames,

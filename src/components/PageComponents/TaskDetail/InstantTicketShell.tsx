@@ -7,6 +7,8 @@ import type { ITask } from "@/models/model";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useRecoilValue } from "@/lib/state";
 import { appShellRailAtom, currentUserAtom, showTaskHistoryAtom } from "@/store";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_10923_THUMB_BUTTONS_FLAG } from "@/lib/flags/definitions/htpr-10923-thumb-buttons";
 import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
 import { linkedCommentHtml } from "@/lib/taskDetail/commentHtml";
 import { startTicketInPlace } from "@/lib/taskDetail/holdTicketStart";
@@ -154,6 +156,7 @@ function commentRow({ comment, files, folded, unread, firstUnread }: Thread["row
 
 export default function InstantTicketShell({ task }: { task: ITask }) {
   const isMbl = !!useContext(MobileViewContext);
+  const thumbButtonsOn = useFlag(HTPR_10923_THUMB_BUTTONS_FLAG);
   const railShown = useRecoilValue(appShellRailAtom) && !isMbl;
   const [menu] = useState(() => globalThis.document?.querySelector(".app-shell-rail")?.outerHTML);
   const content = task.description_?.content ?? "";
@@ -266,10 +269,10 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
             </div>
             {isMbl && (
               <>
-                <div className={cn("shrink-0", inboxButtons ? "h-[106px]" : "h-[74px]")} />
+                <div className={cn("shrink-0", thumbButtonsOn ? "h-[126px]" : inboxButtons ? "h-[106px]" : "h-[74px]")} />
                 <div className="fixed bottom-0 left-0 z-floating w-full rounded-[4px] bg-cardBackground px-[12px] pb-[calc(6px+env(safe-area-inset-bottom))] shadow-md">
                   <div className="flex h-4 items-center justify-center"><span className="h-1 w-9 rounded-full bg-text-light-gray" /></div>
-                  {inboxButtons && <div className="h-8" />}
+                  {thumbButtonsOn ? <div className="h-[52px]" /> : inboxButtons && <div className="h-8" />}
                   <div className="flex h-[52px] items-center rounded-[4px] bg-newcomment-well px-[12px] text-content text-[color:var(--color-comment-hint)]">Add a comment…</div>
                 </div>
               </>
