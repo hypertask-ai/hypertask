@@ -168,6 +168,7 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
     const observation = recordAiChatTurn({
       event: "ai_chat_turn",
       userId: dbUser.id,
+      teamId: gatewayTags.teamId ?? null,
       projectId: usageProjectId,
       taskId: contextTaskId,
       agentId: state.observedAgentId,
