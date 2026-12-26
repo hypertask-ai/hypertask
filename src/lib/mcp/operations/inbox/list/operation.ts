@@ -10,12 +10,8 @@ import prisma from '@/lib/prisma'
 import { getProjectListingWhere } from '@/utils/controllers/projects/getAllIncludes'
 import { generalConfig } from '@/lib/configs/general.config'
 import { getBlockers } from '@/lib/mcp/operations/inbox/list/blockers'
-
-function positiveInteger(value: string | null): number | null {
-    if (value === null || !/^\d+$/.test(value)) return null
-    const parsed = Number(value)
-    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null
-}
+import { inboxAgentInvocationsOperation } from '@/lib/mcp/registry/inbox'
+import { readQueryParams } from '@/lib/mcp/registry/list-fields'
 
 export async function GET(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -39,14 +35,15 @@ export async function GET(request: NextRequest) {
                     { status: 403 }
                 )
             }
-            const projectId = positiveInteger(request.nextUrl.searchParams.get('project_id'))
-            const taskId = positiveInteger(request.nextUrl.searchParams.get('task_id'))
-            if (projectId === null || taskId === null) {
+            const { restRequest } = inboxAgentInvocationsOperation
+            const parsed = restRequest.safeParse(readQueryParams(restRequest, request.nextUrl.searchParams))
+            if (!parsed.success) {
                 return NextResponse.json(
                     { success: false, error: 'project_id and task_id must be positive integers' },
                     { status: 400 }
                 )
             }
+            const { project_id: projectId, task_id: taskId } = parsed.data
 
             const agentInvocations = await prisma.notification.findMany({
                 where: {

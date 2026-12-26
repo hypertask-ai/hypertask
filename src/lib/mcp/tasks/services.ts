@@ -297,6 +297,7 @@ export async function setTaskLabels(
     const deliveryIds = await prisma.$transaction(async (tx) => {
         await assertTaskBelongsToProject(tx, taskId, projectId, userObj.id, fromAgent?.id, teamScope);
         const existingTaskLabels = await tx.taskLabel.findMany({
+            relationLoadStrategy: "join",
             where: { taskId },
             include: { label: true }
         });
@@ -328,6 +329,7 @@ export async function setTaskLabels(
 
         for (const labelId of addedLabelIds) {
             const taskLabel = await tx.taskLabel.create({
+                relationLoadStrategy: "join",
                 data: { taskId, labelId },
                 include: { label: true }
             });
@@ -344,6 +346,7 @@ export async function setTaskLabels(
         if (removedTaskLabels.length === 0 && addedLabelIds.length === 0) return [];
 
         const finalTaskLabels = await tx.taskLabel.findMany({
+            relationLoadStrategy: "join",
             where: { taskId },
             include: { label: true },
         });
@@ -381,6 +384,7 @@ export async function mutateTaskLabels(
     const deliveryIds = await prisma.$transaction(async (tx) => {
         await assertTaskBelongsToProject(tx, taskId, projectId, userObj.id, fromAgent?.id, teamScope);
         const existing = await tx.taskLabel.findMany({
+            relationLoadStrategy: "join",
             where: { taskId },
             include: { label: true },
         });
@@ -412,6 +416,7 @@ export async function mutateTaskLabels(
         for (const labelId of addIds) {
             if (existingIds.has(labelId) || removeIds.includes(labelId)) continue;
             const taskLabel = await tx.taskLabel.create({
+                relationLoadStrategy: "join",
                 data: { taskId, labelId },
                 include: { label: true }
             });
@@ -429,6 +434,7 @@ export async function mutateTaskLabels(
         if (!changed) return [];
 
         const finalTaskLabels = await tx.taskLabel.findMany({
+            relationLoadStrategy: "join",
             where: { taskId },
             include: { label: true },
         });
@@ -653,6 +659,7 @@ export async function createTask(data: {
     }
 
     const taskWithDescription = await prisma.task.findUnique({
+        relationLoadStrategy: "join",
         where: { id: result.newTask.id, ...(data.teamScope == null ? {} : { project: getProjectWhere(userId, agentId, data.teamScope) }) },
         include: taskDetailInclude(userId)
     });

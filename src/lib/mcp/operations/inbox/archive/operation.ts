@@ -15,27 +15,14 @@ import {
 import { nextReminderRevision } from '@/utils/controllers/reminders/revision'
 import { syncMyTasksSnoozeFromReminder } from '@/utils/controllers/tasks/myTasksSnooze'
 import { RefusalError } from '@/lib/api/refusal'
+import { inboxArchiveOperation, type InboxArchiveResponse } from '@/lib/mcp/registry/inbox'
 
-const MAX_NOTIFICATION_IDS = 100
-const MAX_REMINDER_DELAY_MS = 366 * 24 * 60 * 60 * 1000
 const REMINDER_LOCK_CLASS = 1_446_420_610
 
 class ReminderSelectionConflict extends RefusalError {
   constructor(message: string) {
     super({ status: 409, reason: 'inbox_selection_changed', message })
   }
-}
-
-function notificationId(value: unknown): number | null {
-  if (typeof value === 'number') return Number.isSafeInteger(value) && value > 0 ? value : null
-  if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value)) return null
-  const parsed = Number(value)
-  return Number.isSafeInteger(parsed) ? parsed : null
-}
-
-interface InboxArchiveResponse {
-  success: boolean
-  archived_count: number
 }
 
 export async function POST(request: NextRequest) {
@@ -60,36 +47,14 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const rawIds = body.notification_ids
-    if (!Array.isArray(rawIds) || rawIds.length === 0 || rawIds.length > MAX_NOTIFICATION_IDS) {
+    const parsed = inboxArchiveOperation.restRequest.safeParse({ notification_ids: body.notification_ids, remind_at: body.remind_at })
+    if (!parsed.success) {
       return NextResponse.json(
-        { success: false, error: `notification_ids must contain 1-${MAX_NOTIFICATION_IDS} entries.` },
+        { success: false, error: parsed.error.issues[0].message },
         { status: 400 }
       )
     }
-
-    const parsedIds = rawIds.map(notificationId)
-    if (parsedIds.some((id) => id === null)) {
-      return NextResponse.json(
-        { success: false, error: 'Invalid notification id.' },
-        { status: 400 }
-      )
-    }
-    const notificationIds = [...new Set(parsedIds as number[])]
-
-    const remindAt = body.remind_at === undefined ? null : new Date(String(body.remind_at))
-    const validationNow = new Date()
-    if (
-      remindAt &&
-      (Number.isNaN(remindAt.getTime()) ||
-        remindAt <= validationNow ||
-        remindAt.getTime() - validationNow.getTime() > MAX_REMINDER_DELAY_MS)
-    ) {
-      return NextResponse.json(
-        { success: false, error: 'remind_at must be a future ISO timestamp within one year.' },
-        { status: 400 }
-      )
-    }
+    const { notification_ids: notificationIds, remind_at: remindAt } = parsed.data
 
     const notifications = await prisma.notification.findMany({
       where: {
