@@ -1,5 +1,6 @@
 import type { FileItem } from "@/components/Common/AttachmentsUpload/FileUploadHandler";
 import type { AiChatProcessedAttachment } from "@/hooks/MultiPages/AIChat/aiChatShared";
+import type { UserId } from "@/lib/ids";
 
 export type QueuedAiChatMessage = {
   id: string;
@@ -10,7 +11,7 @@ export type QueuedAiChatMessage = {
   attachments?: AiChatProcessedAttachment[];
 };
 
-export function createSessionMessageQueue(userId: number, storage: Storage | null, onChange: () => void) {
+export function createSessionMessageQueue(userId: UserId | number, storage: Storage | null, onChange: () => void) {
   const queues = new Map<string, QueuedAiChatMessage[]>();
   const preparing = new Map<string, QueuedAiChatMessage[]>();
   const key = (sessionId: string) => `ht:aiChatQueue:${userId}:${sessionId}`;

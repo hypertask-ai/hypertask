@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from '@/lib/ids'
 import prisma from '@/lib/prisma'
 import { decryptSecret } from '@/lib/crypto/byokCipher'
 import { postSlackMessage } from '@/lib/slack/api'
@@ -22,11 +23,11 @@ export function feedbackTicketUrl(uniqueIndex: number): string {
 }
 
 export async function announceFeedbackTicket(input: {
-  projectId: number
+  projectId: ProjectId | number
   labelIds?: (string | number)[]
   uniqueIndex: number
   title: string
-  userId: number
+  userId: UserId | number
 }): Promise<void> {
   if (input.projectId !== FEEDBACK_PROJECT_ID || !input.labelIds?.length) return
   const channelId = process.env.SLACK_FEEDBACK_CHANNEL_ID?.trim()

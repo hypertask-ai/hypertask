@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient } from "@prisma/client";
+import type { TaskId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 
@@ -6,8 +7,8 @@ import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 type Db = Pick<PrismaClient, "$queryRaw" | "task">;
 
 export type TaskTreeNode = {
-  id: number;
-  task_id: number;
+  id: TaskId | number;
+  task_id: TaskId | number;
   ticketNumber?: string;
   title: string;
   uniqueIndex?: number;
@@ -16,9 +17,9 @@ export type TaskTreeNode = {
 
 export const MAX_TREE_ANCESTOR_HOPS = 256;
 
-type AncestorRow = { id: number; parentTaskId: number | null };
+type AncestorRow = { id: TaskId | number; parentTaskId: TaskId | number | null };
 
-export function ancestorChainSql(anchorTaskId: number) {
+export function ancestorChainSql(anchorTaskId: TaskId | number) {
   return Prisma.sql`
     WITH RECURSIVE chain AS (
       SELECT t.id, t."parentTaskId", 0 AS hop, ARRAY[t.id] AS path
@@ -35,15 +36,15 @@ export function ancestorChainSql(anchorTaskId: number) {
 }
 
 export async function findRootTaskIdForTree(
-  anchorTaskId: number,
-  userId: number,
+  anchorTaskId: TaskId | number,
+  userId: UserId | number,
   db: Db = prisma
-): Promise<{ rootId: number } | { error: string }> {
+): Promise<{ rootId: TaskId | number } | { error: string }> {
   const chain = await db.$queryRaw<AncestorRow[]>(ancestorChainSql(anchorTaskId));
   const parentById = new Map(chain.map((row) => [row.id, row.parentTaskId]));
   const accessibleIds =
     chain.length === 0
-      ? new Set<number>()
+      ? new Set<TaskId | number>()
       : new Set(
           (
             await db.task.findMany({
@@ -56,7 +57,7 @@ export async function findRootTaskIdForTree(
           ).map((row) => row.id)
         );
 
-  const visited = new Set<number>();
+  const visited = new Set<TaskId | number>();
   let currentId = anchorTaskId;
 
   for (let hop = 0; hop < MAX_TREE_ANCESTOR_HOPS; hop++) {
@@ -81,7 +82,7 @@ export async function findRootTaskIdForTree(
 }
 
 function toTreeNode(task: {
-  id: number;
+  id: TaskId | number;
   ticketNumber: string | null;
   title: string;
   uniqueIndex: number | null;
@@ -99,8 +100,8 @@ function toTreeNode(task: {
 }
 
 export async function buildTaskTree(
-  rootId: number,
-  userId: number,
+  rootId: TaskId | number,
+  userId: UserId | number,
   depth: number | undefined,
   db: Db = prisma
 ): Promise<TaskTreeNode> {
@@ -125,8 +126,8 @@ export async function buildTaskTree(
   if (depth === 0) return root;
 
   type ChildRow = {
-    id: number;
-    parentTaskId: number | null;
+    id: TaskId | number;
+    parentTaskId: TaskId | number | null;
     ticketNumber: string | null;
     title: string;
     uniqueIndex: number | null;
@@ -177,7 +178,7 @@ export async function buildTaskTree(
     `);
   }
 
-  const rowsByParent = new Map<number, ChildRow[]>();
+  const rowsByParent = new Map<TaskId | number, ChildRow[]>();
   for (const row of rows) {
     if (row.parentTaskId == null) continue;
     const siblings = rowsByParent.get(row.parentTaskId) ?? [];
