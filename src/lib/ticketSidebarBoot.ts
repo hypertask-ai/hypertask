@@ -8,6 +8,7 @@ html[data-ticket-sidebar] [data-ai-chat-slot] {
   display: block !important;
   width: var(--ticket-sidebar-width) !important;
   position: static !important;
+  background-color: var(--bg-ai-chat);
 }
 html[data-ticket-sidebar="closed"] [data-ai-chat-slot] {
   display: contents !important;
@@ -34,7 +35,8 @@ export function buildTicketSidebarBootScript({
   userId?: number | null;
 }): string {
   return `(function(){try{
-    if(!location.pathname.startsWith('/detail')||window.innerWidth<768)return;
+    var ticket=location.pathname.startsWith('/detail');
+    if(!(ticket||(${manualChat}&&/^\\/(project|demo|my-tasks|inbox|calendar)(\\/|$)/.test(location.pathname)))||window.innerWidth<768)return;
     var s=JSON.parse(localStorage.getItem('recoil-persist')||'{}');
     if(!s||typeof s!=='object'||Array.isArray(s))return;
     var prefs=${autoOpenSwitches}?((s.aiChatAutoOpenPreferences||{})[${userId}]||null):null;
@@ -43,7 +45,12 @@ export function buildTicketSidebarBootScript({
     var open=s.isAiChatSidebarMode!==false&&!keepClosed&&
       (s.aiChatPinned===true||(s.openAiChatByDefault!==false&&s.aiChatAutoOpenSuppressed!==true));
     if(${manualChat}){
-      try{open=s.isAiChatSidebarMode!==false&&!keepClosed&&sessionStorage.getItem('ht:aiChatOpen')==='1';}catch(e){open=false;}
+      try{
+        var board=(/^\\/detail\\/project-(\\d+)/.exec(location.pathname)||[])[1]||
+          (/^\\/project(\\/|$)/.test(location.pathname)&&new URLSearchParams(location.search).get('id'))||'all';
+        var saved=JSON.parse(localStorage.getItem('aiChat.navigation.${userId}.docked.'+board+'.board')||'{}')||{};
+        open=s.isAiChatSidebarMode!==false&&!keepClosed&&(sessionStorage.getItem('ht:aiChatOpen')==='1'||saved.open===true);
+      }catch(e){open=false;}
     } else if(${autoOpenSwitches}){
       var enabled=prefs&&typeof prefs.aiChatOpenTickets==='boolean'?prefs.aiChatOpenTickets:
         s.keepAiChatClosed!==true&&Object.prototype.hasOwnProperty.call(s,'openAiChatByDefault')&&s.openAiChatByDefault===true;
@@ -52,7 +59,7 @@ export function buildTicketSidebarBootScript({
     }
     var width=typeof s.aiChatSidebarWidthPx==='number'&&Number.isFinite(s.aiChatSidebarWidthPx)
       ?Math.max(s.aiChatSidebarWidthPx,${AI_CHAT_SIDEBAR_MIN_PX}):${AI_CHAT_SIDEBAR_DEFAULT_PX};
-    var overlay=window.innerWidth<Math.max(768,width+(${overlayTicket}?944:340));
+    var overlay=window.innerWidth<Math.max(768,width+(ticket&&${overlayTicket}?944:340));
     document.documentElement.style.setProperty('--ticket-sidebar-width',width+'px');
     document.documentElement.setAttribute('data-ticket-sidebar',!open?'closed':overlay?'overlay':'reserved');
   }catch(e){}})();`;
