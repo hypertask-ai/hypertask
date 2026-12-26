@@ -25,6 +25,7 @@ import { Check } from "lucide-react";
 import MobileCreateTaskButton from "@/components/Global/MobileCreateTaskButton";
 import { ArchiveNotificationIcon } from "@/lib/IconsLocal";
 import useArchiveAndNavigate from "@/hooks/Task Detail/useArchiveAndNavigate";
+import usePublishComposerHeight from "@/hooks/Task Detail/usePublishComposerHeight";
 import RemindMeTaskDetail from "../../TaskOptions/RemindMeTaskDetail";
 import {
   getTiptapEditorForMode,
@@ -85,6 +86,8 @@ const NewCommentComponent = () => {
             requestedEditorHeight: manualEditorHeight,
           })
         : null;
+      const composerSpace = composerHeight + (viewportGeometry?.bottomInset ?? 0);
+      usePublishComposerHeight(composerSpace);
       const {redirectAPI} = useSaveContent()
       const [currentUser, _setCurrentUser] = useRecoilState(currentUserAtom);
       const pathname = usePathname();
@@ -436,17 +439,14 @@ const NewCommentComponent = () => {
                       aria-hidden="true"
                       className="w-full shrink-0 bg-transparent"
                       style={{
-                        height:
-                          composerHeight + (viewportGeometry?.bottomInset ?? 0),
+                        height: composerSpace,
                       }}
                   />
               )}
 
               {_mbl && composerHeight > 0 && (
                 <MobileCreateTaskButton
-                  bottomOffset={
-                    composerHeight + (viewportGeometry?.bottomInset ?? 0)
-                  }
+                  bottomOffset={composerSpace}
                 />
               )}
   

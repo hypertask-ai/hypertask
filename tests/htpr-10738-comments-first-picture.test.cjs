@@ -185,6 +185,7 @@ test("the phone keeps its comment field on screen while the editor loads", async
   const NewComment = commentField(task);
   await show(React.createElement(NewComment, { key: "field" }));
   assert.match(visibleText(), /Add a comment…/);
+  assert.match(document.body.style.getPropertyValue("--ticket-composer-h"), /^\d+px$/, "the buttons above the field know its height");
   task.currentId = "comment-input";
   await show(React.createElement(NewComment, { key: "field" }));
   assert.match(visibleText(), /Add a comment…/);
