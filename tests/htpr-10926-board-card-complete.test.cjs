@@ -26,7 +26,7 @@ for (const onPhone of [false, true]) {
   test(`${device}: a ticket that was loaded on hover opens with its pull requests and related tickets`, () => {
     assert.match(
       card({ onPhone, loadedTicket }),
-      /Waiting onRobin· \d+dPull requests#11 hypertaskMerged#12 hypertaskChecks redPriority[\s\S]*Add field[\s\S]*BlocksHTPR-51Waits for thisRelatedHTPR-50Sibling$/,
+      /Waiting onRobin· \d+dPriority[\s\S]*Add field[\s\S]*Pull requests#11 hypertaskMerged#12 hypertaskChecks redBlocksHTPR-51Waits for thisRelatedHTPR-50Sibling$/,
     );
   });
 
@@ -46,3 +46,18 @@ test("a ticket waiting on an agent names the agent once it is loaded", () => {
   const text = card({ onPhone: false, task: waiting, loadedTicket: { ...waiting, waitingOnAgent: { id: "agent-a", displayName: "Helper" } } });
   assert.match(text, /Waiting onHelper· /);
 });
+
+test("facts that can arrive late stay below the facts the board already has", () => {
+  const text = card({ onPhone: false, loadedTicket });
+  assert.ok(text.startsWith(card({ onPhone: false })));
+});
+
+for (const onPhone of [false, true]) {
+  test(`${onPhone ? "phone" : "desktop"}: a tag keeps the tight line height of the full page`, () => {
+    const page = drawFirstPicture({ task: boardTicket, onPhone });
+    const tags = [...page.querySelectorAll("[data-task-properties-rail] .bg-label-span")].filter((node) => node.textContent === "Later tag");
+    assert.equal(tags.length, 1);
+    assert.ok(tags[0].classList.contains("leading-none"));
+    assert.ok(tags[0].classList.contains(onPhone ? "text-meta" : "text-dense"));
+  });
+}
