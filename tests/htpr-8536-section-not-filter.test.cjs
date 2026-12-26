@@ -117,7 +117,7 @@ function routeFixture(surface) {
   const route = load(file, mocks)
   return {
     queries,
-    run: (params) => route.GET({ nextUrl: { searchParams: new URLSearchParams({ q: 'needle', ...params }) } }),
+    run: (params) => route.GET({ nextUrl: { searchParams: new URLSearchParams({ ...(surface === 'search' ? { q: 'needle' } : {}), ...params }) } }),
   }
 }
 

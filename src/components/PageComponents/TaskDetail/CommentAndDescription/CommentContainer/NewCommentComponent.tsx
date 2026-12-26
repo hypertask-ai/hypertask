@@ -25,6 +25,7 @@ import { Check } from "lucide-react";
 import MobileCreateTaskButton from "@/components/Global/MobileCreateTaskButton";
 import { ArchiveNotificationIcon } from "@/lib/IconsLocal";
 import useArchiveAndNavigate from "@/hooks/Task Detail/useArchiveAndNavigate";
+import usePublishComposerHeight from "@/hooks/Task Detail/usePublishComposerHeight";
 import RemindMeTaskDetail from "../../TaskOptions/RemindMeTaskDetail";
 import {
   getTiptapEditorForMode,
@@ -81,6 +82,8 @@ const NewCommentComponent = () => {
             requestedEditorHeight: manualEditorHeight,
           })
         : null;
+      const composerSpace = composerHeight + (viewportGeometry?.bottomInset ?? 0);
+      usePublishComposerHeight(composerSpace);
       const {redirectAPI} = useSaveContent()
       const [currentUser, _setCurrentUser] = useRecoilState(currentUserAtom);
       const pathname = usePathname();
@@ -432,17 +435,14 @@ const NewCommentComponent = () => {
                       aria-hidden="true"
                       className="w-full shrink-0 bg-transparent"
                       style={{
-                        height:
-                          composerHeight + (viewportGeometry?.bottomInset ?? 0),
+                        height: composerSpace,
                       }}
                   />
               )}
 
               {_mbl && composerHeight > 0 && (
                 <MobileCreateTaskButton
-                  bottomOffset={
-                    composerHeight + (viewportGeometry?.bottomInset ?? 0)
-                  }
+                  bottomOffset={composerSpace}
                 />
               )}
   
@@ -531,6 +531,7 @@ const NewCommentComponent = () => {
                       <TaskOptions show={showTaskOptions}/>
                       <div className="rounded-lg [.ht-square-corners_&]:rounded-[4px] bg-newcomment-well px-[12px] py-[4px]">
                       {shouldRenderCommentEditor ? (
+                      <Suspense fallback={<NewCommentPlaceholder isMbl={_mbl} showIdleMic onIdleDictation={handleIdleDictation} />}>
                       <Tiptap
                         key={`comment-input-${_parsedTask.id}`}
                         allowPerks={allowPerks}
@@ -551,6 +552,7 @@ const NewCommentComponent = () => {
                         reply={replyQuote}
                         createNewComment={editMode==="comment" || editMode === "new-comment-ai"}
                       />
+                      </Suspense>
                       ) : (
                         <NewCommentPlaceholder
                           isMbl={_mbl}

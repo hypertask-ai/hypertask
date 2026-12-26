@@ -446,9 +446,9 @@ const TiptapCreateTaskModal = () => {
     addImage(e.dataTransfer);
   };
   const handleFocus = (forceFocus?: boolean) => {
-    if (editor?.isFocused || inlineAiOpen || (shouldShowAiTaskWriter && !forceFocus))
-      return false;
+    if (editor?.isFocused || inlineAiOpen || (shouldShowAiTaskWriter && !forceFocus)) return false;
     editor?.commands.focus("end");
+    return undefined;
   };
 
   const onChangeHandler = () => {
@@ -622,8 +622,7 @@ const TiptapCreateTaskModal = () => {
       setUploadInProgress(true);
       try {
         while (shouldGenerateTitleForSave(titleAtSave, descriptionAtSave)) {
-          const generatedTitle =
-            await generateTitleFromDescription(descriptionAtSave);
+          const generatedTitle = await generateTitleFromDescription(descriptionAtSave);
           if (saveEpochRef.current !== epochAtSave) {
             setUploadInProgress(false);
             releaseSubmission();
@@ -765,6 +764,7 @@ const TiptapCreateTaskModal = () => {
         notifyError(error, { action: "create-task", fallback: "error when creating", bucket: error instanceof PlanLimitRefusal ? "user" : undefined, toastId });
       });
     }
+    return undefined;
   };
 
   const toggleAiTaskWriter = () => {

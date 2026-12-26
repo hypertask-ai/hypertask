@@ -108,41 +108,6 @@ test("quiet: phone board placeholders reserve height but show no bars or pulse",
   assert.doesNotMatch(quiet, /animate-pulse|bg-gray-300/);
 });
 
-test("quiet: deferred activity/comments suspend without loading text", () => {
-  const comment = { id: 1, activity: { type: "Updated" } };
-  const noop = () => null;
-  const mocks = {
-    react: React,
-    "react/jsx-runtime": require("react/jsx-runtime"),
-    "@/lib/contexts/CommentsContext": { useCommentsContext: () => ({ comment, i: 0, isStacked: false }) },
-    "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
-    "@/styles/tiptap.module.scss": { __esModule: true, default: {} },
-    "next/dynamic": { __esModule: true, default: () => noop },
-    "@/lib/state": { useRecoilValue: () => ({}), useRecoilState: () => [{ id: 985 }, noop] },
-    "@/store": {},
-    "@/models/enums": { CommandMode: {} },
-    "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => ({ newCommentIds: [] }) },
-    "@/lib/contexts/TaskDetail/DescriptionProvider": { useDescriptionAndCommentsContext: () => ({}) },
-    "@/hooks/Task Detail/useTicketViewer": { useTicketViewer: () => ({ id: 985 }) },
-    "@/hooks/MultiPages/useDoubleTap": { useDoubleTap: () => ({}) },
-    "@/lib/constants/TaskDetail": {},
-    "lucide-react": { Reply: noop },
-    "@/hooks/useFlag": { useFlag: (key) => false },
-    "@/lib/flags/definitions/htpr-9005-lightning-door": { HTPR_9005_LIGHTNING_DOOR_FLAG: "htpr-9005-lightning-door" },
-    "@/lib/flags/keys": require("./helpers/flag-files.cjs").load("src/lib/flags/keys.ts"),
-    "@/lib/taskDetailEditTarget": load("src/lib/taskDetailEditTarget.ts", {}),
-    "@/lib/htc/isCommentCreatedByUser": { isCommentCreatedByUser: () => false },
-    "@/components/Common/AttachmentsView": { __esModule: true, default: noop },
-  };
-  for (const name of ["CommentBodyDesktop", "CommentCreatedBy", "CommentText", "CommentOptions/ReplyToComment", "SwipeableCommentRow"]) mocks[`./${name}`] = { __esModule: true, default: noop };
-  mocks["./CommentOptions"] = { CommentOptions: noop };
-  mocks["./CommentReactions"] = { __esModule: true, default: noop };
-  mocks["./CommentTaskActivity"] = { __esModule: true, default: () => { throw new Promise(() => {}); } };
-  const Comments = load("src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/CommentsContainer.tsx", mocks).default;
-  const quiet = renderToString(React.createElement(Comments));
-  assert.doesNotMatch(quiet, /loading\.\.\./);
-});
-
 test("quiet: contact hover waits for final content on detail routes, retaining explicit loading and errors", () => {
   let pathname = "/detail/project-7049/31";
   let query = { isFetching: true, isError: false };

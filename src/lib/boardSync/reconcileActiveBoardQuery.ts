@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import type { ProjectId, UserId } from "@/lib/ids";
 import {
   BOARD_TASKS_KEY,
   fetchBoardTasks,
@@ -17,13 +18,13 @@ type BoardQueryClient = Pick<
 
 export const isBoardTasksQueryForProject = (
   queryKey: readonly unknown[],
-  projectId: number,
+  projectId: ProjectId | number,
 ): boolean =>
   queryKey[0] === "boardTasks" && queryKey[2] === projectId;
 
 export async function reconcileActiveBoardQuery(
   queryClient: BoardQueryClient,
-  projectId: number,
+  projectId: ProjectId | number,
 ): Promise<void> {
   await queryClient.invalidateQueries({
     predicate: (query) =>
@@ -34,8 +35,8 @@ export async function reconcileActiveBoardQuery(
 
 export async function reconcileActiveBoardTasks(
   queryClient: BoardQueryClient,
-  projectId: number,
-  userId: number,
+  projectId: ProjectId | number,
+  userId: UserId | number,
   options?: { background?: boolean },
 ): Promise<void> {
   let payload;

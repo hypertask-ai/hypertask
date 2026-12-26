@@ -2,7 +2,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { availableParallelism, homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -12,7 +12,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const record = JSON.parse(readFileSync(path.join(root, "verification/formal/checks.json"), "utf8"));
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
-async function tlcJar() {
+async function resolveJar() {
   if (process.env.TLA2TOOLS) return process.env.TLA2TOOLS;
   const cache = process.env.TLC_CACHE_DIR ?? path.join(homedir(), ".cache", "hypertask-tlc");
   const jar = path.join(cache, `tla2tools-${record.tool.version}.jar`);
@@ -27,13 +27,18 @@ async function tlcJar() {
   return jar;
 }
 
-async function javaBinary() {
+async function resolveJava() {
   const java = process.env.JAVA ?? "java";
   await run(java, ["-version"]).catch(() => {
     throw new Error(`no ${java} on this machine: install a Java 11+ runtime or set JAVA`);
   });
   return java;
 }
+
+let jarReady;
+let javaReady;
+const tlcJar = () => (jarReady ??= resolveJar());
+const javaBinary = () => (javaReady ??= resolveJava());
 
 const traceActions = (out) => [...out.matchAll(/<\s*(\w+) line/g)].map((m) => m[1]);
 const inOrder = (actions, witness) => {
@@ -64,6 +69,19 @@ if (ids.length === 0) {
   process.exit(2);
 }
 
+const jobs = ids.flatMap((id) => record.checks[id].properties.map((property) => ({ id, property })));
+const results = new Map();
+const resultKey = (id, name) => `${id}/${name}`;
+const pending = [...jobs];
+async function drain() {
+  for (let job = pending.shift(); job; job = pending.shift()) {
+    const { id, property } = job;
+    const outcome = await check({ ...record.checks[id], id }, property.name).catch((error) => ({ error }));
+    results.set(resultKey(id, property.name), outcome);
+  }
+}
+await Promise.all(Array.from({ length: Math.min(4, availableParallelism(), jobs.length) }, drain));
+
 let failed = 0;
 for (const id of ids) {
   const checkRecord = { ...record.checks[id], id };
@@ -75,7 +93,8 @@ for (const id of ids) {
     let out = "";
     const before = problems.length;
     try {
-      const result = await check(checkRecord, property.name);
+      const result = results.get(resultKey(id, property.name));
+      if (result.error) throw result.error;
       out = result.out;
       actual = result.broke.includes(property.name);
       if (![0, 12].includes(result.status)) problems.push(`${property.name}: TLC exited ${result.status}`);

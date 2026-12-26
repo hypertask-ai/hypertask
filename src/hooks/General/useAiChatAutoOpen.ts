@@ -7,11 +7,13 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { aiChatAutoOpenPageAtom, aiChatAutoOpenSuppressedAtom, aiChatPinnedAtom, aiChatExplicitOpenAtAtom, aiChatEmbeddedTicketPathAtom, aiChatNewTicketPathAtom, currentUserAtom, currentProjectAtom, showAIChatInterfaceAtom } from "@/store";
 import { useFlag } from "@/hooks/useFlag";
-import { chatNavigationKey, readChatNavigationState, writeChatNavigationState } from "@/lib/aiChat/chatNavigationState";
+import { chatBoardIdFromUrl, chatNavigationKey, readChatNavigationState, writeChatNavigationState } from "@/lib/aiChat/chatNavigationState";
+import { readChatOpenForSession } from "@/lib/aiChat/chatOpenSession";
 import { aiChatAutoOpenPage } from "@/lib/aiChat/autoOpenPreferences";
 import { guestAutoOpenAllowed, hasSidebarOnboardingWelcome, markSidebarOnboardingWelcome, sidebarOnboardingAutoOpenAllowed, signedInBoardAutoOpenAllowed } from "@/lib/aiChat/guestAutoOpen";
 import { useConnectAgentOverlay } from "@/hooks/useConnectAgentOverlay";
 import { useAiChatOpenPreferences, useSyncAiChatOpenPreferences } from "./useAiChatOpenPreferences";
+import { useHydrated } from "./useHydrated";
 import { useKeepChatClosed } from "./useKeepChatClosed";
 
 function pageChangedSinceLastVisit(previous: string | null, lastSaved: string | null, pageKey: string, stableDefaultView: boolean) {
@@ -22,7 +24,8 @@ function pageChangedSinceLastVisit(previous: string | null, lastSaved: string | 
   return !neverRecorded && (previous ?? lastSaved) !== pageKey;
 }
 
-export function useAiChatAutoOpen(mobile: boolean) {
+export function useAiChatAutoOpen(mobile: boolean, authenticatedUserId: number | null = null) {
+  const hydrated = useHydrated();
   const guestAutoOpenEnabled = useFlag(HTPR_7983_FREE_MODE_SIGNUP_FLAG);
   const sidebarOnboardingEnabled = useFlag(HTPR_10417_SIDEBAR_ONBOARDING_FLAG);
   useSyncAiChatOpenPreferences();
@@ -32,11 +35,12 @@ export function useAiChatAutoOpen(mobile: boolean) {
   const chatAutoOpenAllowed = savedSwitchesReadyForOpen && !keepChatClosed;
   const user = useRecoilValue(currentUserAtom);
   const board = useRecoilValue(currentProjectAtom);
-  const navigationKey = chatNavigationKey(user?.id, board?.id);
   const route = usePathname();
   const embeddedTicketPath = useRecoilValue(aiChatEmbeddedTicketPathAtom);
   const pathname = embeddedTicketPath ?? route;
   const search = useSearchParams();
+  const boardId = board?.id ?? chatBoardIdFromUrl(pathname, search?.get("id"));
+  const navigationKey = chatNavigationKey(user?.id, boardId);
   const isWelcomeQuery = search?.get("welcome_ai") === "1";
   const welcomeBoardId = Number(search?.get("id") || board?.id || 0);
   const handledWelcomeBoards = useRef<Record<number, boolean>>({});
@@ -129,12 +133,17 @@ export function useAiChatAutoOpen(mobile: boolean) {
     writeChatNavigationState(navigationKey, { open });
   }, [enabled, ready, savedSwitchesReadyForOpen, navigationKey, page, pageKey, manualOpen, open]);
 
-  if (!guestAutoOpen) return { reserve: false };
+  const restorationPending = previousRoute.current === null || previousRoute.current.startsWith("/settings") ||
+    (restoreVisit.current === pageKey && attemptedRestore.current !== navigationPageKey);
+  if (!guestAutoOpen) {
+    const canReopen = hydrated && !mobile && !keepChatClosed && page && page !== "aiChatOpenNewTickets" && !manualOpen && restorationPending;
+    if (!canReopen) return { reserve: false };
+    const leftOpen = readChatNavigationState(chatNavigationKey(user?.id ?? authenticatedUserId ?? undefined, boardId)).open === true;
+    return { reserve: leftOpen || (previousRoute.current === null && readChatOpenForSession()) };
+  }
   const active = enabled || !flagReady;
   const pageChanged = pageChangedSinceLastVisit(previousPage.current, lastPage, pageKey, true);
   const savedOpen = readChatNavigationState(navigationKey).open;
-  const restorationPending = previousRoute.current === null || previousRoute.current.startsWith("/settings") ||
-    (restoreVisit.current === pageKey && attemptedRestore.current !== navigationPageKey);
   const restoringPanel = chatAutoOpenAllowed && navigationKey && page && page !== "aiChatOpenNewTickets" && typeof savedOpen === "boolean" &&
     (restoredPage.current === navigationPageKey || restorationPending);
   const rememberedOpen = restorationPending ? savedOpen === true : open;

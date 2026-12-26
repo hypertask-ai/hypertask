@@ -62,4 +62,5 @@ export async function attachSignupContext<T extends { url: URL | string; body?: 
   } catch (error) {
     console.warn("[signup-identity] signup context not attached", error instanceof Error ? error.name : "unknown");
   }
+  return undefined;
 }
