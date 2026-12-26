@@ -1,4 +1,5 @@
 import { logAiUsage } from "@/app/api/ai/_lib/aiUsage";
+import type { ProjectId, TaskId, TeamId, UserId } from "@/lib/ids";
 import { getTeamGatewayApiKey } from "@/app/api/ai/_lib/byokKeys";
 import { modelCostUsd, modelPricing } from "@/app/api/ai/_lib/sharedAllowance";
 import {
@@ -29,8 +30,8 @@ type BatchRow = {
   id: string;
   gatewayBatchId: string;
   kind: string;
-  teamId: string;
-  userId: number;
+  teamId: TeamId | string;
+  userId: UserId | number;
   model: string;
   items: unknown;
   createdAt: Date;
@@ -131,7 +132,7 @@ async function collectOne(batch: BatchRow, nowMs: number): Promise<"waiting" | "
 async function logUsage(
   batch: BatchRow,
   outcome: BatchItemOutcome,
-  ids: { projectId: number | null; taskId: number | null },
+  ids: { projectId: ProjectId | number | null; taskId: TaskId | number | null },
 ) {
   if (outcome.status !== "succeeded") {
     await logAiUsage({

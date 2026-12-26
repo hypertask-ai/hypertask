@@ -1,4 +1,5 @@
 import { toErrorMessage } from "@/lib/api/errorMessage";
+import type { TaskId, UserId } from "@/lib/ids";
 import { readTaskWriterSkills, TASK_WRITER_SKILLS_HEADER, MAX_SKILL_INPUT_LENGTH, type TaskWriterSkills } from "./taskWriterSkills";
 import { inlineAgentImages as embedAgentImages, imageEmbeddingOptOut, creationScreenshotCandidates, guaranteeCreationScreenshots } from "@/lib/media/inlineAgentImages";
 import type { TaskWriterCustomFieldValue } from "@/lib/ai/taskWriterCustomFields";
@@ -76,7 +77,7 @@ export async function createComposedTask({
   text, files, project, userId, existingTaskId, onProgress, viewProject, fields, explainWriterFailure, inlineAgentImages = false,
   applyWriterProperties = false, invokeSkills = false, writerModel, trace, mentions,
 }: {
-  text: string; files: File[]; project: IProject; userId: number; existingTaskId?: number;
+  text: string; files: File[]; project: IProject; userId: UserId | number; existingTaskId?: number;
   writerModel?: { id: string; source: string };
   mentions?: (ComposeTaskMention | AnchoredComposeMention)[];
   invokeSkills?: boolean;
@@ -351,7 +352,7 @@ export async function createComposedTask({
   return { task: tasks[0], writerFailed: false, ...(skills ? { skills } : {}), tasks, failedTitles, traceScope };
 }
 
-export async function requestComposeSkillFollowup(taskId: number, skills: TaskWriterSkills, originalInput: string): Promise<{ questions: string[]; followup: string } | null> {
+export async function requestComposeSkillFollowup(taskId: TaskId | number, skills: TaskWriterSkills, originalInput: string): Promise<{ questions: string[]; followup: string } | null> {
   const controller = new AbortController();
   let timeout: ReturnType<typeof setTimeout> | undefined;
   try {

@@ -30,7 +30,10 @@ export async function POST(request: NextRequest) {
   const viewer = await getCurrentUserFromCookies();
   if (!viewer?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const parsed = chipEventSchema.safeParse(await request.json().catch(() => null));
+  const parsed = chipEventSchema.safeParse(await request.json().catch((error: unknown) => {
+    console.warn("[ai/chip-events] request body is not valid JSON", error instanceof Error ? error.name : "unknown");
+    return null;
+  }));
   if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 
   const actingAgentId = (await getSessionUser(request.headers))?.agentId;

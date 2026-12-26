@@ -1,8 +1,8 @@
 "use client";
 
-import { useContext, useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { TriangleAlert } from "lucide-react";
+import { useContext, useLayoutEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useQueryClient, type QueryKey } from "@tanstack/react-query";
+import { GitMerge, GitPullRequest, TriangleAlert } from "lucide-react";
 import type { ITask } from "@/models/model";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useRecoilValue } from "@/lib/state";
@@ -12,10 +12,14 @@ import { HTPR_10923_THUMB_BUTTONS_FLAG } from "@/lib/flags/definitions/htpr-1092
 import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
 import { linkedCommentHtml } from "@/lib/taskDetail/commentHtml";
 import { startTicketInPlace } from "@/lib/taskDetail/holdTicketStart";
+import { ticketStartFrom } from "@/lib/taskDetail/initialTicketPosition";
 import { standInThread } from "@/lib/taskDetail/standInThread";
 import { isCommentCreatedByUser } from "@/lib/htc/isCommentCreatedByUser";
 import { summaryTeaser } from "@/utils/summaryTeaser";
 import { splitAssignees } from "@/lib/assignees";
+import { derivePullRequestDisplayState } from "@/lib/pullRequests/githubPullRequests";
+import { taskDetailReadKey } from "@/lib/taskDetailReads";
+import { formatWaitingOnAge } from "@/lib/waitingOn";
 import globalConstants from "@/lib/constants";
 import { taskDetailClasses, taskDetailSpacing } from "@/lib/configs/taskDetail.config";
 import { cn } from "@/utils/undoActions/helperFuncs";
@@ -24,7 +28,8 @@ import formatDateDifference from "@/utils/generateTime";
 import styles from "@/styles/tiptap.module.scss";
 import dragStyles from "@/styles/FileDragAndDrop.module.scss";
 import { getCollapsedCommentPreview } from "./CommentAndDescription/CommentContainer/CollapsedCommentPreview";
-import { deriveStaleness, estimateSizeLabel, placeBelowTitle } from "./TaskInfoColumn/taskInfoHelpers";
+import { buildRelationSections, deriveStaleness, estimateSizeLabel, isWaitingOnOverdue, placeBelowTitle } from "./TaskInfoColumn/taskInfoHelpers";
+import { pullRequestBadgeByState } from "./pullRequestBadge";
 import { toEditorHtml } from "./CommentAndDescription/DescriptionContainer/staticDescriptionHtml";
 
 const TITLE_STYLE = {
@@ -36,19 +41,76 @@ const TITLE_STYLE = {
   fieldSizing: "content",
 } as CSSProperties;
 
+type Viewer = { id: number; displayName?: string | null } | null | undefined;
+
 const shortDate = (date: Date | string) => new Date(date).toLocaleDateString("en-US", { month: "short", day: "2-digit" });
 
-function ticketRows(task: ITask, viewerId: number | undefined, isMbl: boolean): [string, ReactNode][] {
-  const { humanAssignees, agentAssignees } = splitAssignees(task.assignees?.filter((row) => !row.agentId || row.agent || row.userId === viewerId));
+const detailRow = (label: string, value: ReactNode, isMbl: boolean) => (
+  <div key={label} className={cn("flex w-full shrink-0 items-start", isMbl ? "min-h-[24px] gap-2 text-meta" : label === "ID" ? "min-h-[27px]" : "min-h-[24px]")}>
+    <span className={cn("font-medium text-text-light-gray", isMbl ? "w-[88px] shrink-0" : "w-[25%] @sm:w-1/2")}>{label}</span>
+    <div className={cn("w-full min-w-0", !isMbl && "ml-[20px]")}>{value}</div>
+  </div>
+);
+
+const pullRequestLines = (pullRequests: ITask["pullRequests"]) => !!pullRequests?.length && (
+  <div className="flex min-w-0 flex-col gap-1 overflow-hidden">
+    {pullRequests.map(({ id, number, repositoryName, lifecycle, checkState }) => {
+      const state = derivePullRequestDisplayState(lifecycle, checkState);
+      const { color, label } = pullRequestBadgeByState[state];
+      const Icon = state === "merged" ? GitMerge : GitPullRequest;
+      return (
+        <span key={id} className="flex w-full min-w-0 items-center gap-1.5 overflow-hidden py-0.5">
+          <Icon size={14} strokeWidth={1.8} className="shrink-0" style={{ color }} />
+          <span className="min-w-0 flex-1 truncate text-white-black">#{number} {repositoryName}</span>
+          <span className="inline-flex shrink-0 items-center gap-1 text-micro font-semibold leading-none" style={{ color }}>
+            <span className="size-1.5 rounded-full" style={{ backgroundColor: color }} />
+            {label}
+          </span>
+        </span>
+      );
+    })}
+  </div>
+);
+
+function waitingOnLine(task: ITask, loaded: ITask | undefined, viewer: Viewer, now: number) {
+  if (!task.waitingOnUserId && !task.waitingOnAgentId) return null;
+  const people = [task.waitingOnUser, viewer, ...(task.assignees ?? []).map(({ user }) => user)];
+  const name = task.waitingOnAgentId ? loaded?.waitingOnAgent?.displayName : people.find((person) => person?.id === task.waitingOnUserId)?.displayName;
+  return (
+    <span className="inline-flex max-w-full items-center gap-1.5 font-medium text-white-black">
+      <span className="truncate">{name ?? "\u00a0"}</span>
+      {name && task.waitingOnSetAt && (
+        <span className={cn("shrink-0", isWaitingOnOverdue(task.waitingOnSetAt, now) ? "text-[var(--color-task-age-hot)]" : "text-text-light-gray")}>· {formatWaitingOnAge(task.waitingOnSetAt, now)}</span>
+      )}
+    </span>
+  );
+}
+
+const relatedTickets = (loaded: ITask) => buildRelationSections(loaded).map(({ title, items }) => (
+  <div key={title} className="flex w-full shrink-0 flex-col items-start gap-2 text-text-light-gray">
+    <span className="font-medium text-text-light-gray max-md:text-meta">{title}</span>
+    <div className="flex w-full min-w-0 flex-col gap-1">
+      {items.map(({ relation, task }) => task && (
+        <span key={relation.id} className="block min-h-[20px] w-full truncate text-meta leading-5">
+          <span className="text-label-component font-medium">{task.ticketNumber?.toUpperCase()}</span>
+          <span className="ml-1">{task.title}</span>
+        </span>
+      ))}
+    </div>
+  </div>
+));
+
+function ticketRows(task: ITask, loaded: ITask | undefined, viewer: Viewer, now: number, isMbl: boolean): [string, ReactNode][] {
+  const { humanAssignees, agentAssignees } = splitAssignees(task.assignees?.filter((row) => !row.agentId || row.agent || row.userId === viewer?.id));
   const pill = (text: string | undefined, dot?: string) => text && (
-    <span key={text} className="inline-flex min-h-[20px] w-fit max-w-full items-center gap-1 rounded-sm bg-label-span px-1.5 py-0.5 text-dense font-medium leading-none text-white-black">
+    <span key={text} className={cn(isMbl ? "text-meta" : "text-dense", "inline-flex min-h-[20px] w-fit max-w-full items-center gap-1 rounded-sm bg-label-span px-1.5 py-0.5 font-medium leading-none text-white-black")}>
       {dot && <span className="size-[7px] shrink-0 rounded-full" style={{ backgroundColor: dot }} />}
       <span className="truncate">{text}</span>
     </span>
   );
   const plain = (text: string | undefined) => text && (isMbl ? pill(text) : <span className="block max-w-full truncate text-text-light-gray">{text}</span>);
   const people = (users: { id: number | string; displayName?: string | null }[]) => users.length > 0 && (
-    <div className={isMbl ? "flex flex-wrap gap-1" : "space-y-3 pb-[12px] font-medium"}>
+    <div className={isMbl ? "flex flex-wrap gap-1" : "space-y-3 pb-[12px] font-medium text-text-light-gray"}>
       {users.map((user) => isMbl ? pill(user.displayName ?? "") : (
         <div key={user.id} className="flex min-h-[21px] items-center gap-2">
           <span className="size-4 shrink-0 rounded-full bg-label-span" />
@@ -59,14 +121,14 @@ function ticketRows(task: ITask, viewerId: number | undefined, isMbl: boolean): 
   );
   const size = estimateSizeLabel(task.estimate);
   const priority = globalConstants.PriorityConstants.find(({ priority_index }) => priority_index === task.priority?.priority_index);
-  const tags = (task.taskLabels ?? []).flatMap(({ label }) => label?.value ? [label.value] : []);
+  const tags = [...(task.taskLabels ?? [])].sort((a, b) => Number(a.id) - Number(b.id)).flatMap(({ label }) => label?.value ? [label.value] : []);
   const rows: [string, ReactNode][] = [
     ["Assignees", people(humanAssignees)],
     ["Agents", people(agentAssignees)],
     ["ID", plain(task.ticketNumber?.toUpperCase())],
     ["Status", plain(task.section)],
     ["Project", plain(task.project?.title)],
-    ["Waiting on", (task.waitingOnUserId || task.waitingOnAgentId) && plain("\u00a0")],
+    ["Waiting on", waitingOnLine(task, loaded, viewer, now)],
     ["Due date", task.dueDate && pill(shortDate(task.dueDate))],
     ["Start date", task.startDate && pill(shortDate(task.startDate))],
     ["Time", task.project?.timeTrackingEnabled && <span className="text-text-light-gray max-md:flex max-md:min-h-11 max-md:items-center">Start&nbsp; Log time</span>],
@@ -154,6 +216,12 @@ function commentRow({ comment, files, folded, unread, firstUnread }: Thread["row
   );
 }
 
+function useLoadedData<T>(queryKey: QueryKey) {
+  const queryClient = useQueryClient();
+  const read = () => queryClient.getQueryData<T>(queryKey);
+  return useSyncExternalStore((onChange) => queryClient.getQueryCache().subscribe(onChange), read, read);
+}
+
 export default function InstantTicketShell({ task }: { task: ITask }) {
   const isMbl = !!useContext(MobileViewContext);
   const thumbButtonsOn = useFlag(HTPR_10923_THUMB_BUTTONS_FLAG);
@@ -163,15 +231,20 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
   const description = useMemo(() => sanitizeDescriptionHtml(toEditorHtml(content)), [content]);
   const query = window.location.search;
   const inInbox = new URLSearchParams(query).has("inboxFlow");
-  const queryClient = useQueryClient();
-  const viewerId = useRecoilValue(currentUserAtom)?.id;
+  const viewer = useRecoilValue(currentUserAtom);
+  const viewerId = viewer?.id;
+  const loadedTicket = useLoadedData<ITask>(taskDetailReadKey(viewerId, task.id));
+  const loadedComments = useLoadedData<Parameters<typeof standInThread>[0]["loaded"]>([globalConstants.CommentsTQPrefixKey, task.id]);
   const showsHistory = useRecoilValue(showTaskHistoryAtom);
   const { scrollSetting, commentsStacked } = useGetUserPreferences().data;
   const thread = useMemo(() => {
-    const loaded = queryClient.getQueryData([globalConstants.CommentsTQPrefixKey, task.id]);
-    return loaded && viewerId && !showsHistory ? standInThread({ loaded, taskId: task.id, viewerId, foldsComments: commentsStacked, scrollSetting, searchParams: new URLSearchParams(query) }) : undefined;
-  }, [queryClient, task.id, viewerId, showsHistory, commentsStacked, scrollSetting, query]);
-  const startsBelowTop = !!thread && thread.ticketStart !== "top";
+    return loadedComments && viewerId && !showsHistory ? standInThread({ loaded: loadedComments, taskId: task.id, viewerId, foldsComments: commentsStacked, scrollSetting, searchParams: new URLSearchParams(query) }) : undefined;
+  }, [loadedComments, task.id, viewerId, showsHistory, commentsStacked, scrollSetting, query]);
+  const awaitsComments = !thread && !!viewerId && !showsHistory && !!task.totalComments && ticketStartFrom({
+    searchParams: new URLSearchParams(query), scrollSetting, lastReadAt: task.taskReadStates?.[0]?.lastReadAt,
+  }) === "bottom";
+  const ticketStart = awaitsComments ? "bottom" : thread?.ticketStart;
+  const startsBelowTop = !!ticketStart && ticketStart !== "top";
   useLayoutEffect(() => {
     if (startsBelowTop && !window.location.hash) startTicketInPlace(true);
   }, [startsBelowTop, task.id]);
@@ -180,6 +253,7 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
   const { inColumnDays, lastCommentDays, staleLevel } = deriveStaleness(task, now);
   const author = task.agent ?? task.user;
   const phoneInset = isMbl && taskDetailSpacing.mobile.descriptionContainer;
+  const pullRequests = pullRequestLines(loadedTicket?.pullRequests);
   const details = (
     <div
       data-task-properties-rail
@@ -189,12 +263,7 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
         isMbl ? "gap-3 px-[10px] py-2" : "sticky ml-2 h-fit min-w-[260px] max-w-[312px] gap-4 overflow-y-auto px-[16px] py-[10px] font-medium @lg:ml-[16px]",
       )}
     >
-      {ticketRows(task, viewerId, isMbl).map(([label, value]) => (
-        <div key={label} className={cn("flex w-full shrink-0 items-start", isMbl ? "min-h-[24px] gap-2 text-meta" : label === "ID" ? "min-h-[27px]" : "min-h-[24px]")}>
-          <span className={cn("font-medium text-text-light-gray", isMbl ? "w-[88px] shrink-0" : "w-[25%] @sm:w-1/2")}>{label}</span>
-          <div className={cn("w-full min-w-0", !isMbl && "ml-[20px]")}>{value}</div>
-        </div>
-      ))}
+      {ticketRows(task, loadedTicket, viewer, now, isMbl).map(([label, value]) => detailRow(label, value, isMbl))}
       <span className="flex h-[18px] w-fit items-center text-meta text-text-light-gray">+ Add field</span>
       {staleLevel !== "none" && (
         <div className={cn("flex h-5 w-full shrink-0 items-center gap-1.5 text-dense font-medium", staleLevel === "hot" ? "text-[var(--color-task-age-hot)]" : "text-[var(--color-task-age-warn)]")}>
@@ -202,6 +271,8 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
           <span className="truncate">{inColumnDays ?? 0}d in column · {lastCommentDays === null ? "no comments yet" : `${lastCommentDays}d since last comment`}</span>
         </div>
       )}
+      {pullRequests && detailRow("Pull requests", pullRequests, isMbl)}
+      {loadedTicket && relatedTickets(loadedTicket)}
     </div>
   );
   return (
@@ -232,7 +303,7 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
             <div className={isMbl ? "flex w-full flex-col px-[10px] pb-[50px] pt-2" : cn("mt-0 flex w-full flex-1 pl-1", taskDetailClasses.gutter)}>
               {isMbl && details}
               <div className={isMbl ? "w-full" : "flex min-w-[500px] max-w-[680px] flex-1 flex-col pb-[40px]"}>
-                <div data-ticket-start={thread?.ticketStart}>
+                <div data-ticket-start={ticketStart}>
                 <div className={cn(taskDetailClasses.descriptionCard, "w-full rounded-[4px] bg-comment-description text-emphasis shadow-md", isMbl ? "my-3 py-2" : "border-l-4 border-l-transparent px-[16px] pb-1 pt-[20px]")}>
                   <div className={cn("flex items-center justify-between text-content text-text-light-gray", phoneInset)}>
                     <span className="flex h-[21px] items-center gap-2">
@@ -255,8 +326,9 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
                 {thread?.rows.map((row) => (
                   <div key={row.comment.id} data-ticket-first-unread={row.firstUnread || undefined} className="flow-root">{commentRow(row, thread.unreadCount, viewerId!, isMbl)}</div>
                 ))}
+                {awaitsComments && <div data-ticket-comments-loading className="my-2 min-h-[100svh] w-full rounded bg-comment-description shadow-md" />}
                 </div>
-                {thread && !isMbl && (
+                {(thread || awaitsComments) && !isMbl && (
                   <>
                     <div className="my-[8px] w-full rounded-md border-l-4 border-transparent bg-comment-description px-[16px] pb-1 pt-[20px] shadow-md">
                       <p className="min-h-[117px] text-content text-[color:var(--color-comment-hint)]">Tip: Hit CTRL+M to comment</p>
