@@ -25,8 +25,10 @@ import { NextRequest } from 'next/server'
 import { withMcpExecutionContext } from '@/lib/mcp/operationContext'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import { handleMcpHttp } from './mcp-http'
+import { mcpTransportRetryAfter } from './mcpTransportRateLimit'
 import {
   handleStatelessMcpRequest,
+  mcpRateLimitedResponse,
   mcpUnauthorizedResponse,
   type PortableTool,
 } from './stateless-http'
@@ -114,6 +116,8 @@ export async function mcpHandler(request: Request): Promise<Response> {
 
     const bearer = extractBearerToken(working.headers.get('Authorization'))
     const authInfo = await verifyToken(working, bearer ?? undefined)
+    const retryAfter = await mcpTransportRetryAfter(working, bearer, authInfo?.extra?.mcpAuthContext as McpAuthContext | undefined)
+    if (retryAfter) return mcpRateLimitedResponse(retryAfter)
     if (!authInfo) {
       if (bearer) queueMcpAuthFailure(working)
       return mcpUnauthorizedResponse(working)

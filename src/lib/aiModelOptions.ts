@@ -3,12 +3,7 @@ import { RETIRED_OPTION_ID_ALIASES } from "./aiModelAliases";
 import type { TAiProviderKey } from "@/lib/aiProviders";
 import type { StorePlanKind } from "@/lib/planFromStripePriceId";
 
-export type TModelProvider =
-  | "claude"
-  | "openai"
-  | "openrouter"
-  | "gateway"
-  | "custom";
+export type TModelProvider = "claude" | "openai" | "openrouter" | "gateway" | "custom";
 
 export type TAiReasoningVariant = "instant" | "thinking" | "mini";
 
@@ -16,6 +11,7 @@ export type TAiModelKey =
   | "gpt-6-luna"
   | "gpt-6.1-terra"
   | "gpt-6.2-sol"
+  | "gpt-6.3-astra"
   | "claude-sonnet-5-6"
   | "claude-opus-5-6"
   | "deepseek-v4.1-flash"
@@ -30,6 +26,7 @@ export type TAiModelKey =
   | "gemini-3.5-flash-lite"
   | "gemini-3.8-flash"
   | "gemini-4-argon"
+  | "gemini-4-neon"
   | "gemini-3.1-pro-preview"
   | "grok-4.7"
   | "claude-haiku-5-5"
@@ -47,6 +44,9 @@ export type TAiModelOptionId =
   | "gpt-6.2-sol"
   | "gpt-6.2-sol-light"
   | "gpt-6.2-sol-high"
+  | "gpt-6.3-astra"
+  | "gpt-6.3-astra-light"
+  | "gpt-6.3-astra-high"
   | "claude-sonnet-5-6-instant"
   | "claude-sonnet-5-6-thinking"
   | "claude-opus-5-6-instant"
@@ -63,6 +63,7 @@ export type TAiModelOptionId =
   | "gemini-3.5-flash-lite"
   | "gemini-3.8-flash"
   | "gemini-4-argon"
+  | "gemini-4-neon"
   | "gemini-3.1-pro-preview"
   | "grok-4.7"
   | "claude-haiku-5-5"
@@ -242,6 +243,39 @@ export const aiModelOptions: TAiModelOption[] = [
     desc: "Deep Sol reasoning",
     reasoning: "thinking",
     modelKey: "gpt-6.2-sol",
+    effort: "high",
+    providerOptions: { openai: { reasoningEffort: "high" } },
+  },
+  {
+    id: "gpt-6.3-astra",
+    source: "openai",
+    title: "GPT Astra 6.3",
+    model: "gpt-6.3-astra",
+    desc: "OpenAI top tier",
+    reasoning: "thinking",
+    modelKey: "gpt-6.3-astra",
+    effort: "standard",
+    providerOptions: { openai: { reasoningEffort: "medium" } },
+  },
+  {
+    id: "gpt-6.3-astra-light",
+    source: "openai",
+    title: "GPT Astra 6.3 Light",
+    model: "gpt-6.3-astra",
+    desc: "Fastest Astra replies",
+    reasoning: "instant",
+    modelKey: "gpt-6.3-astra",
+    effort: "light",
+    providerOptions: { openai: { reasoningEffort: "low" } },
+  },
+  {
+    id: "gpt-6.3-astra-high",
+    source: "openai",
+    title: "GPT Astra 6.3 High",
+    model: "gpt-6.3-astra",
+    desc: "Deep Astra reasoning",
+    reasoning: "thinking",
+    modelKey: "gpt-6.3-astra",
     effort: "high",
     providerOptions: { openai: { reasoningEffort: "high" } },
   },
@@ -434,6 +468,16 @@ export const aiModelOptions: TAiModelOption[] = [
     desc: "Newest Gemini",
     reasoning: "instant",
     modelKey: "gemini-4-argon",
+  },
+  {
+    id: "gemini-4-neon",
+    source: "gateway",
+    title: "Gemini 4 Neon",
+    model: "google/gemini-4-neon",
+    directModel: "gemini-4-neon",
+    desc: "Flagship Gemini 4 reasoning",
+    reasoning: "thinking",
+    modelKey: "gemini-4-neon",
   },
   {
     id: "gemini-3.1-pro-preview",
@@ -708,18 +752,10 @@ export function getNearestAiModelOption(
   const efforts = getAiModelEfforts(modelKey, options);
   if (efforts.length === 0) return undefined;
 
-  const targetIndex = ["light", "standard", "high"].indexOf(
-    preferredEffort ?? "standard"
-  );
-  const nearestEffort = efforts.reduce((nearest, effort) => {
-    const distance = Math.abs(
-      ["light", "standard", "high"].indexOf(effort) - targetIndex
-    );
-    const nearestDistance = Math.abs(
-      ["light", "standard", "high"].indexOf(nearest) - targetIndex
-    );
-    return distance < nearestDistance ? effort : nearest;
-  });
+  const order = ["light", "standard", "high"];
+  const targetIndex = order.indexOf(preferredEffort ?? "standard");
+  const nearestEffort = efforts.reduce((best, effort) =>
+    Math.abs(order.indexOf(effort) - targetIndex) < Math.abs(order.indexOf(best) - targetIndex) ? effort : best);
 
   return getAiModelOption(modelKey, nearestEffort, options);
 }

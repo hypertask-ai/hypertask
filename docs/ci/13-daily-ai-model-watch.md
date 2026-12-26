@@ -24,8 +24,9 @@ search/create endpoints; optional `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` enabl
 provider fallback. Stable exact-title searches, serialized runs, a stable
 idempotency key and fail-closed search validation prevent duplicate filings. A
 rollup is keyed by the sorted set of watched models it lists, not by the date, so
-the same pending set files once and only a changed set files again. The Action
-changes no app models and grants only `contents: read`; runners follow the
+the same pending set files once and only a changed set files again. The
+`update` job runs `scripts/model-auto-update.mjs --apply` and opens or updates one
+pull request for newer versions of existing classes; it never merges. Runners follow the
 indexed [update-ai-models skill](../.claude/skills/update-ai-models/SKILL.md) to
 ship an existing-class OpenAI/Anthropic bump or ask Valentin about a new
 class/provider. The saved discovery fixture is synthetic, not current

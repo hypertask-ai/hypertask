@@ -1,5 +1,3 @@
-/* eslint-disable react/jsx-key */
-
 import { ITask ,IProject} from '@/models/model';
 import React from 'react'
 
@@ -31,7 +29,7 @@ const ProjectContainer: React.FC<ITasksContainer> = ({ project,tasks }) => {
         className='flex justify-start flex-col-reverse relative sm:mt-4'
           >
          {tasks?.map((task, index) => (
-            <TaskRow task={task} index={index} selected = {tasks[selectedIndex]?.id===task.id}/>
+            <TaskRow key={task.id} task={task} index={index} selected = {tasks[selectedIndex]?.id===task.id}/>
          
          ))}
        </div>

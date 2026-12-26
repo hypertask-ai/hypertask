@@ -1,8 +1,9 @@
 import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
-import { ensureHtpr7038ModelReset } from "@/lib/ai/htpr7038ModelReset";
-export { escapeHtml, extractHtmlBlocks, extractImgSrcs, filterOneImagePass, normalizeTiptapOutput, reattachHtmlBlocks, reinjectMissingImages, stripCodeFences, NVC_STYLE_RULE, HOUSE_OUTPUT_STYLE, TASK_AUTHORING_STYLE, TASK_AUTHORING_WEB_STYLE, createTaskAuthoringStyle, createPromptForTiptapForwardSlash, createKanbanSystemPrompt, createTaskAndModelContext, createUploadedDocumentsContext, createTaskWriterPromptParts, SSE_HEADERS, sseFrame, createSseErrorResponse, sleep, filePartFromTaskWriterFile, createTaskWriterUserContent, taskRowToContext, commentRowToContext } from "./editorAiPrompts";
+export { escapeHtml, extractHtmlBlocks, extractImgSrcs, filterOneImagePass, normalizeTiptapOutput, reattachHtmlBlocks, reinjectMissingImages, stripCodeFences, NVC_STYLE_RULE, HOUSE_OUTPUT_STYLE, TASK_AUTHORING_STYLE, TASK_AUTHORING_WEB_STYLE, createTaskAuthoringStyle, createPromptForTiptapForwardSlash, createKanbanSystemPrompt, createTaskAndModelContext, createUploadedDocumentsContext, createTaskWriterPromptParts, SSE_HEADERS, sseFrame, createSseErrorResponse, sleep, filePartFromTaskWriterFile, createTaskWriterUserContent, taskRowToContext, commentRowToContext, createDocumentAttachmentSummary } from "./editorAiPrompts";
 export type { ProviderId, CookieUser, TaskWriterFile, SelectedModel } from "./editorAiPrompts";
-import { taskRowToContext, commentRowToContext, type ProviderId, type CookieUser, type TaskWriterFile, type SelectedModel } from "./editorAiPrompts";
+import { taskRowToContext, commentRowToContext, type ProviderId, type CookieUser, type SelectedModel } from "./editorAiPrompts";
+export { normalizeProvider, defaultModelSelection } from "./modelProviderEditorSelection";
+import { DEFAULT_PROVIDER, defaultModelSelection, gatewayTagsForLookup, getPersonalModelOptionId, nativeSearchForSelection, normalizeGatewayTeamId, resolveTaskWriterSelection, selectionFromModelOption } from "./modelProviderEditorSelection";
 import { cookies, headers } from "next/headers";
 import type { LanguageModelV4 } from "@ai-sdk/provider";
 import { wrapLanguageModel, type ToolSet } from "ai";
@@ -24,46 +25,25 @@ import {
   resolveAiModel,
   type AiModelCredential,
   type AiGatewayTags,
-  type AiProviderOptions,
   type AiGatewayFeature,
 } from "@/app/api/ai/_lib/modelProvider";
 import { tokenPassModelsForSettings } from "@/app/api/ai/_lib/tokenPassOrder";
-import { resolveAutoFundingContext, resolveAiFallbackCredential, getAiDefaultModelContext, getByokOrTeamGatewayApiKeyForProvider, getByokOrTeamGatewayApiKeyForModelOption, getTeamGatewayApiKey, getTeamGatewayFunding, isOurGatewayKey, type ByokProviderFlag } from "@/app/api/ai/_lib/byokKeys";
+import { resolveAutoFundingContext, resolveAiFallbackCredential, getAiDefaultModelContext, getByokOrTeamGatewayApiKeyForProvider, getByokOrTeamGatewayApiKeyForModelOption, getTeamGatewayApiKey, type ByokProviderFlag } from "@/app/api/ai/_lib/byokKeys";
 import { sharedAiAllowanceErrorMessage } from "@/app/api/ai/_lib/sharedAllowance";
 import { previousModelForFailedStream } from "@/app/api/ai/chat/stream/modelFallback";
 import { filterModelOptionForTeam, getProjectTeamProviderContext } from "@/app/api/ai/_lib/providerGate";
-import { defaultAiModelOption, getDefaultAiModelOptionForPlan, getAiModelOptionById, isLunaBlockedForPlan, preferredAiModelOption, resolveAiModelOption, isGrokGemini4ModelKey, resolveHaikuModelId, type TAiModelOption } from "@/lib/aiModelOptions";
+import { defaultAiModelOption, getDefaultAiModelOptionForPlan, getAiModelOptionById, isLunaBlockedForPlan, preferredAiModelOption, isGrokGemini4ModelKey, resolveHaikuModelId, type TAiModelOption } from "@/lib/aiModelOptions";
 import { taskWriterPickerOption } from "@/lib/taskWriterPickerAuto";
 import { resolveTeamProviderEnabled } from "@/lib/aiProviders";
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_9019_SAVED_MODEL_AUTO_FLAG } from "@/lib/flags/definitions/htpr-9019-saved-model-auto";
 import { autoForcedProvider, autoModelEnabled, isAutoRequest, pickAutoModelOption } from "@/app/api/ai/_lib/autoModel";
-import { getAiFeatureModelOverride, resolveUserFacingModelOption, type UserFacingModelFeature } from "@/lib/systemModelLadder";
-import { getAiModelPreferenceIds, type TAiModelPreferenceSurface, type TAiModelPreferences } from "@/lib/aiModelPreferences";
+import { getAiFeatureModelOverride, type UserFacingModelFeature } from "@/lib/systemModelLadder";
 import { assertModelAllowedForPlan, haiku55ModelEnabled, storePlanIdForProject } from "@/app/api/ai/_lib/planGate";
 import { excludeLoadedTaskRows } from "@/app/api/ai/_lib/taskWriterPrompt";
 import { mergeTaskWriterContextBudget } from "@/app/api/ai/_lib/taskWriterBoardResearch";
 import prisma from "@/lib/prisma";
-async function nativeSearchForSelection(provider: string, apiKey: unknown, teamId?: unknown) {
-  if (isPlatformAnthropicCredential(apiKey)) {
-    const team = typeof teamId === "string" ? teamId : "";
-    let on = false;
-    try { if (team) { const { remainingSpendPathEnabled } = await import("@/app/api/ai/_lib/planAllowancePolicy"); on = typeof remainingSpendPathEnabled === "function" && await remainingSpendPathEnabled(team); } } catch { on = false; }
-    return (provider === "claude" || provider === "openai") && !on;
-  }
-  const key = typeof apiKey === "string" ? apiKey.trim() : "";
-  const team = typeof teamId === "string" ? teamId : "";
-  let on = false;
-  try { if (team) { const { remainingSpendPathEnabled } = await import("@/app/api/ai/_lib/planAllowancePolicy"); on = typeof remainingSpendPathEnabled === "function" && await remainingSpendPathEnabled(team); } } catch { on = false; }
-  let ours = typeof isOurGatewayKey === "function" && isOurGatewayKey(key);
-  if (on && !ours && key && team && typeof getTeamGatewayFunding === "function") {
-    const funding = await getTeamGatewayFunding({ trustedTeamId: team }).catch(() => undefined);
-    ours = Boolean(funding && funding.apiKey === key && funding.source !== "customer");
-  }
-  return (provider === "claude" || provider === "openai") && !(on && !(Boolean(key) && !ours));
-}
 
-const DEFAULT_PROVIDER: ProviderId = "openai";
 const DEFAULT_MODEL = "gpt-6-luna";
 const DEFAULT_CLAUDE_MODEL = "claude-sonnet-5.6";
 const CLAUDE_MODELS = new Set([
@@ -85,6 +65,7 @@ const OPENAI_MODELS = new Set([
   "gpt-5.6-luna",
   "gpt-6.1-terra",
   "gpt-5.6-terra",
+  "gpt-6.3-astra",
   "gpt-6.2-sol",
   "gpt-6.1-sol",
   "gpt-6-sol",
@@ -96,7 +77,6 @@ const CLAUDE_TEMPERATURE_UNSUPPORTED_PREFIXES = [
   "claude-sonnet-5",
   "claude-haiku-5",
 ] as const;
-
 
 export async function getCurrentUserFromCookies(): Promise<CookieUser | null> {
   try {
@@ -127,117 +107,11 @@ export function errorMessage(error: unknown) {
   return "Sorry, an error occurred while processing your request.";
 }
 
-export function normalizeProvider(sourceSelected?: string | null): ProviderId {
-  const source = (sourceSelected ?? "").trim().toLowerCase();
-  if (
-    source === "claude" ||
-    source === "openai" ||
-    source === "openrouter" ||
-    source === "gateway" ||
-    source === "custom"
-  ) {
-    return source;
-  }
-  return DEFAULT_PROVIDER;
-}
-
 function claudeAcceptsTemperature(model: string | null | undefined) {
   const normalized = String(model || "").toLowerCase();
   return !CLAUDE_TEMPERATURE_UNSUPPORTED_PREFIXES.some((prefix) =>
     normalized.startsWith(prefix)
   );
-}
-
-function selectionFromModelOption(option: TAiModelOption): {
-  provider: ProviderId;
-  model: string;
-  modelOption: TAiModelOption;
-} {
-  return {
-    provider: option.source,
-    model: option.model,
-    modelOption: option,
-  };
-}
-
-export function defaultModelSelection(
-  settings?: unknown,
-  feature: UserFacingModelFeature = "taskWriter",
-  personalModelOptionId?: string | null,
-  customEndpointConfigured = true,
-  defaultModelOption = defaultAiModelOption,
-  haiku55Enabled = defaultModelOption.modelKey === "claude-haiku-5-5",
-) {
-  const option = resolveUserFacingModelOption(
-    feature,
-    settings,
-    personalModelOptionId,
-    { customEndpointConfigured, defaultModelOption, haiku55Enabled }
-  );
-  if (!option) throw new Error("This AI feature is turned off for your team");
-  return selectionFromModelOption(filterModelOptionForTeam(resolveAiModelOption([option.id], defaultModelOption, haiku55Enabled), settings, haiku55Enabled));
-}
-
-function resolveTaskWriterSelection(
-  sourceSelected?: string | null,
-  modelSelected?: string | null,
-  modelOptionId?: string | null,
-  defaultModelOption = defaultAiModelOption,
-  haiku55Enabled = defaultModelOption.modelKey === "claude-haiku-5-5",
-): { provider: ProviderId; model: string; modelOption?: TAiModelOption } {
-  const provider = normalizeProvider(sourceSelected);
-  const requestedModel = modelSelected?.trim();
-
-  if (provider === "openrouter") {
-    return requestedModel
-      ? { provider, model: requestedModel }
-      : defaultModelSelection(
-          undefined,
-          "taskWriter",
-          undefined,
-          true,
-          defaultModelOption,
-          haiku55Enabled,
-        );
-  }
-
-  const modelOption =
-    getAiModelOptionById(modelOptionId, haiku55Enabled) ?? getAiModelOptionById(requestedModel, haiku55Enabled);
-  if (modelOption) {
-    return selectionFromModelOption(resolveAiModelOption([modelOption.id], defaultModelOption, haiku55Enabled));
-  }
-
-  return defaultModelSelection(
-    undefined,
-    "taskWriter",
-    undefined,
-    true,
-    defaultModelOption,
-    haiku55Enabled,
-  );
-}
-
-function normalizeGatewayTeamId(value: unknown): string | null {
-  if (typeof value === "string") {
-    const trimmed = value.trim();
-    return trimmed.length > 0 ? trimmed : null;
-  }
-  if (typeof value === "number" && Number.isFinite(value)) {
-    return String(value);
-  }
-  return null;
-}
-
-function gatewayTagsForLookup(args?: {
-  teamId?: unknown;
-  projectId?: number | null;
-  userId?: number | null;
-}): AiGatewayTags | undefined {
-  const teamId = normalizeGatewayTeamId(args?.teamId);
-  const projectId = args?.projectId ?? null;
-  const userId = args?.userId ?? null;
-  if (!teamId && projectId == null && userId == null) return undefined;
-  return { teamId, projectId, userId };
 }
 
 export async function selectTiptapModel(args?: {
@@ -425,36 +299,6 @@ export function selectEditorModel(
       };
     }
   }
-}
-
-const PERSONAL_MODEL_SURFACES: Partial<
-  Record<UserFacingModelFeature, TAiModelPreferenceSurface>
-> = {
-  aiChat: "aiChat",
-  taskWriter: "taskWriter",
-  writeWithAi: "writeWithAi",
-  improveWriting: "improveWriting",
-  askAi: "askAi",
-};
-
-async function getPersonalModelOptionId(
-  userId: number | null | undefined,
-  teamId: string | null,
-  feature: UserFacingModelFeature
-) {
-  const surface = PERSONAL_MODEL_SURFACES[feature];
-  if (!userId || !surface) return null;
-  await ensureHtpr7038ModelReset(userId);
-  const userSetting = await prisma.userSetting.findUnique({
-    where: { userId },
-    select: { aiModelPreferences: true },
-  });
-  const ids = getAiModelPreferenceIds(
-    userSetting?.aiModelPreferences as TAiModelPreferences | null | undefined,
-    surface,
-    teamId
-  );
-  return ids.teamScoped ?? ids.global ?? null;
 }
 
 export async function selectTaskWriterModel(args: {
@@ -945,17 +789,4 @@ export async function retrieveTaskWriterContext(args: {
   return [projectContext, customInstructionFileContext]
     .filter(Boolean)
     .join("\n\n");
-}
-
-export function createDocumentAttachmentSummary(files: TaskWriterFile[]) {
-  const namedFiles = files
-    .map((file) => file.fileName || file.url || file.base64 || file.data || "")
-    .filter(Boolean);
-  if (namedFiles.length === 0) return "";
-  return namedFiles
-    .map(
-      (name, index) =>
-        `--- Content from ${name} ---\nChunk 1:\n[Attached file ${index + 1}: ${name}]`
-    )
-    .join("\n");
 }

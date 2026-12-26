@@ -11,6 +11,7 @@ import { atomWithStorage, createJSONStorage } from "jotai/utils";
 import type { TDefaultEditFocus, TSectionPayload } from "@/models/CreateTaskModalModels/model";
 import type { ITutorialAtom } from "@/models/InteractiveOnboarding/model";
 import type { IAnnouncement } from "@/models/Announcements/model";
+import type { FirstViewRequest } from "@/lib/keyboard/favoriteBoardTap";
 import { AI_CHAT_SIDEBAR_DEFAULT_PX } from "@/lib/configs/style.config";
 import type { StorePlanKind, StripeBillingInterval } from "@/lib/planFromStripePriceId";
 
@@ -195,6 +196,10 @@ export const optimisticViewTabsOrderAtom = atom<Record<number, string[]>>({
 export const activeBuiltinViewsAtom = atom<Record<number, string>>({
     key: "activeBuiltinViews",
     default: {},
+});
+export const firstViewRequestAtom = atom<FirstViewRequest | null>({
+    key: "firstViewRequest",
+    default: null,
 });
 export const showTaskHistoryAtom = atom<boolean>({
     key: "showTaskHistory",

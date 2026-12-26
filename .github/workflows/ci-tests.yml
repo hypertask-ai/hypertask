@@ -555,6 +555,7 @@ jobs:
             node --test tests/board-filters/*.test.cjs
             node --test tests/settings-cmdk-coverage.test.cjs
             node --test tests/source-text-regex-lint.test.cjs
+            node scripts/openapi-generate.mjs --check
           }
 
           lane_changed_style_tokens() {
@@ -3004,7 +3005,7 @@ jobs:
             exit 1
           fi
           LATEST_VERSION=$(npm view "$TRUSTED_CLI_PACKAGE" version)
-          if [ "$LATEST_VERSION" != "$TRUSTED_CLI_VERSION" ]; then
+          if ! node scripts/parity-cli-version.mjs "$TRUSTED_CLI_VERSION" "$LATEST_VERSION"; then
             echo "Parity contract pins $CONTRACT_VERSION but production is $LATEST_VERSION"
             exit 1
           fi

@@ -24,7 +24,7 @@ test("card code starts loading with the board module, before sections mount", ()
   const moduleSetup = section.slice(0, section.indexOf("export const Section"));
   assert.match(
     moduleSetup,
-    /if \(typeof window !== "undefined"\) \{\s*void loadTask\(\)\.catch\(\(\) => \{\}\);\s*\}/,
+    /if \(typeof window !== "undefined"\) \{\s*void loadTask\(\)\.catch\(\(preloadError: unknown\) => \{\s*console\.warn\("\[board\] card code preload failed", [^\n]+\);\s*\}\);\s*\}/,
   );
   assert.match(section, /const Task = dynamic\(loadTask, \{/);
   assert.match(section, /ssr: false/);

@@ -25,6 +25,7 @@ function rpc(
     token?: string | null
     sessionId?: string
     accept?: string
+    protocolVersion?: string
   } = {}
 ): Request {
   const headers = new Headers({
@@ -35,6 +36,7 @@ function rpc(
     headers.set('Authorization', `Bearer ${options.token ?? 'test-token'}`)
   }
   if (options.sessionId) headers.set('Mcp-Session-Id', options.sessionId)
+  if (options.protocolVersion) headers.set('MCP-Protocol-Version', options.protocolVersion)
   return new Request('https://mcp.hypertask.ai/mcp', {
     method: 'POST',
     headers,
@@ -91,6 +93,44 @@ test('two isolated instances interleave initialize, tools/list, and tools/call w
   assert.equal(callOnB.status, 200)
   assert.match((await json(callOnA)).result.content[0].text, /alpha/)
   assert.match((await json(callOnB)).result.content[0].text, /beta/)
+})
+
+const negotiations = [
+  { requested: '2025-03-26', negotiated: '2025-03-26' },
+  { requested: '2025-06-18', negotiated: '2025-06-18' },
+  { requested: '2025-11-25', negotiated: '2025-11-25' },
+  { requested: '2026-07-28', negotiated: '2025-11-25' },
+  { requested: '2024-11-05', negotiated: '2025-03-26' },
+  { requested: undefined, negotiated: '2025-03-26' },
+]
+
+for (const { requested, negotiated } of negotiations) {
+  test(`initialize requesting ${requested ?? 'no version'} negotiates ${negotiated}`, async () => {
+    const response = await instance()(
+      rpc('initialize', {
+        ...(requested ? { protocolVersion: requested } : {}),
+        capabilities: {},
+        clientInfo: { name: 'version-check', version: '1' },
+      })
+    )
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('mcp-protocol-version'), negotiated)
+    assert.equal((await json(response)).result.protocolVersion, negotiated)
+  })
+
+  test(`a later request with header ${requested ?? 'absent'} answers as ${negotiated}`, async () => {
+    const response = await instance()(rpc('tools/list', {}, { protocolVersion: requested }))
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('mcp-protocol-version'), negotiated)
+  })
+}
+
+test('the version requested in initialize wins over the protocol version header', async () => {
+  const response = await instance()(
+    rpc('initialize', { protocolVersion: '2026-07-28' }, { protocolVersion: '2025-03-26' })
+  )
+  assert.equal(response.headers.get('mcp-protocol-version'), '2025-11-25')
+  assert.equal((await json(response)).result.protocolVersion, '2025-11-25')
 })
 
 test('connector-style probe: POST /mcp without a token is 401 and does not require a session', async () => {

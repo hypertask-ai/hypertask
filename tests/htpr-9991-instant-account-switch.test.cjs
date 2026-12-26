@@ -128,7 +128,7 @@ for (const pathname of ["/project", "/detail/project-15/99"]) test(`the unavaila
 
 test("still allowed: the slot silently records the active account for every tab, with no flags and no toast", () => {
   const toasts = [];
-  const Slot = loader({ "react-hot-toast": { default: (message) => toasts.push(message) } })("src/lib/auth/ticketAccountSwitchSlot.tsx").TicketAccountSwitchSlot;
+  const Slot = loader({ "@/hooks/useFlag": { useFlag: () => false }, "react-hot-toast": { default: (message) => toasts.push(message) } })("src/lib/auth/ticketAccountSwitchSlot.tsx").TicketAccountSwitchSlot;
   const view = mount();
   try {
     document.cookie = `nookies_user=${encodeURIComponent(JSON.stringify({ id: 3 }))}; Path=/; Secure; SameSite=Lax`;

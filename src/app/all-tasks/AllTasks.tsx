@@ -73,7 +73,8 @@ const AllTasks = ({ _allData, tabs, currentUser, dateRange }: IProps) => {
           body: JSON.stringify({ allTasksDateRange: value }),
         });
         if (res.ok && latestPickedRange.current === value) router.refresh();
-      } catch {
+      } catch (error) {
+        console.warn("[all-tasks] Could not save the date range", error instanceof Error ? error.message : String(error));
       }
     });
   };

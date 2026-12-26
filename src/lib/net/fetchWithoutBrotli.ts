@@ -94,7 +94,9 @@ export async function fetchWithoutBrotli(input: string | URL | Request, init: Fe
     try {
       assertDecodableContentEncoding(responseHeaderList.get("content-encoding"));
     } catch (error) {
-      await response.body.dump({ limit: 1 }).catch(() => undefined);
+      await response.body.dump({ limit: 1 }).catch((dumpError: unknown) => {
+        console.warn("%s", "[fetch] undecodable response body dump failed", dumpError);
+      });
       throw error;
     }
     if (encodings.length > 0) {

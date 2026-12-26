@@ -20,6 +20,7 @@ function load(relativePath, modules = {}) {
     has: () => true,
     get: (_target, name) => {
       if (name === '@/lib/api/refusal') return require('./task-route-loader.cjs').load('src/lib/api/refusal.ts', {})
+      if (name === '@/lib/ids') return require('./task-route-loader.cjs').load('src/lib/ids.ts', {})
       if (name === './agentChatterRouting') return load('src/lib/mcp/operations/comments/agentChatterRouting.ts')
       if (name === './agentLog') return load('src/lib/mcp/operations/comments/agentLog.ts')
       if (name === '@/lib/mcp/skills/context') return require('./helpers/mcp-skill-context.cjs')
@@ -341,6 +342,7 @@ function commentsRouteFixture(editorId, refetch = true) {
   })
   const route = load('src/lib/mcp/operations/comments/operation.ts', {
     '@/utils/controllers/projects/getAllIncludes': require('./helpers/agent-board-scope.cjs').access,
+    '@/lib/mcp/registry/comments-create': loadModule('src/lib/mcp/registry/comments-create.ts', {}),
     'next/server': { NextResponse: { json } },
     '@prisma/client': { Prisma: { DbNull: null } },
     '@/lib/mcp/routeWrapper': { wrapMcpRoute: (handler) => handler, checkMcpRouteRateLimit: async () => null, validateMcpRouteAuth: async () => ({ user: { id: 6 }, agentId: null }), readMcpRouteJsonBody: async (request) => ({ ok: true, body: await request.json() }) },

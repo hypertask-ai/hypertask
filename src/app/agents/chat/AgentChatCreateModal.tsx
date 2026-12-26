@@ -42,7 +42,8 @@ export function AgentChatCreateModal({
     try {
       await navigator.clipboard.writeText(newAgentToken);
       setTokenCopied(true);
-    } catch {
+    } catch (error) {
+      console.warn("[agent-chat] Could not copy the new agent credential", error instanceof Error ? error.message : String(error));
     }
   };
 

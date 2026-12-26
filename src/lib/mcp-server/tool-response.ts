@@ -215,6 +215,7 @@ export function formatToolResponse(
   offset: number,
   serverPaginated: boolean,
   endpointCap?: number,
+  project?: (data: unknown) => { rows: Record<string, unknown>; envelope: Record<string, unknown> } | null,
 ): string {
   if (/^Error:/i.test(text)) throw new Error(text)
   let data: unknown
@@ -249,7 +250,10 @@ export function formatToolResponse(
     ]))
   }
   if (readOnly) data = bound(data)
+  const projected = readOnly ? project?.(data) : null
+  if (projected) data = projected.envelope
   if (readOnly && format === 'concise') data = conciseValue(data)
+  if (projected) data = { ...(data as Record<string, unknown>), ...projected.rows }
   const nextCursor = original?.nextCursor ?? original?.next_cursor
   hasMore ||= original?.has_more === true || Boolean(nextCursor)
   return JSON.stringify({

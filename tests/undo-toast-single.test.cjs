@@ -23,9 +23,11 @@ const globalSource = read("src/components/ProviderGlobal/GloablProviders.tsx");
 const toasterMarkup = globalSource.slice(globalSource.indexOf("      <Toaster"), globalSource.indexOf("      {showGlobalCreateHTCTask.show && ("));
 const { Toasts } = loadSource(`import { Toaster } from "react-hot-toast";
 import { SingleUndoToaster } from "@/components/undoToast";
+import { APP_SHELL_RAIL_OFFSET } from "@/lib/constants/appShellRail";
 export function Toasts({mbl, appShellRailOn}) { return <>${toasterMarkup}</>; }`, {
   "react-hot-toast": hotToast,
   "@/components/undoToast": undo,
+  "@/lib/constants/appShellRail": { APP_SHELL_RAIL_OFFSET: "calc(var(--app-shell-rail-w, 48px) + 8px)" },
 }, { tsx: true });
 
 async function fixture(t, { mobile = false, rail = true } = {}) {

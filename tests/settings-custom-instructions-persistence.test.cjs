@@ -25,11 +25,11 @@ test("saved instructions initialize the editor and saving refreshes reopening st
     "@/hooks/General/useFileUploadingStates": { default: () => ({ uploadInProgress: false, uploadingFiles: [], setUploadingFiles() {} }) },
     "@/lib/constants/constants": { REACT_QUERY_KEYS: { CustomPrompt: (id) => [id], uploadStates: [] } },
     "@/hooks/MultiPages/useUpdateTaskInBoards": { default: () => ({ getProjectIdxAndAllData: () => ({ allData: undefined, projectToUpdateIndex: -1 }), updateProject() {} }) },
-    axios: { default: { post: async (url, body) => {
+    "@/lib/httpClient": { postJsonWithResponse: async (url, body) => {
       request = { url, body };
       if (rejectSave) throw new Error("Save failed");
       return { status: 200, data: { ...saved, customInstruction: body.customInstruction } };
-    } } },
+    } },
     "react-hot-toast": { default: Object.assign(() => {}, { success: (text) => notices.push(text), error: (text) => notices.push(text) }) },
     "@/lib/errors/userError": { notifyError: (_error, { fallback }) => notices.push(fallback) },
     "@/hooks/General/useAutosizeTextarea": { default() {} },

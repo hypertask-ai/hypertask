@@ -1,11 +1,12 @@
 import { toErrorMessage } from "@/lib/api/errorMessage";
 import { RefusalError } from '@/lib/api/refusal';
+import { projectIdSchema, type ProjectId } from '@/lib/ids';
 import { boardColumnsLine, visibleBoardColumns } from '@/lib/mcp/boards/sectionLookup';
 import type { TaskUpdateFieldContext, TaskUpdateTarget } from './types';
 
-const columnLines = new WeakMap<TaskUpdateFieldContext, Map<number, Promise<string>>>();
+const columnLines = new WeakMap<TaskUpdateFieldContext, Map<ProjectId, Promise<string>>>();
 
-function columnLine(context: TaskUpdateFieldContext, projectId: number): Promise<string> {
+function columnLine(context: TaskUpdateFieldContext, projectId: ProjectId): Promise<string> {
     let lines = columnLines.get(context);
     if (!lines) {
         lines = new Map();
@@ -68,12 +69,12 @@ export async function updateTaskSection(context: TaskUpdateFieldContext, task: T
     } else if (requestBody.sectionId && sectionInfo && sectionInfo.projectId !== task.projectId) {
         throw new RefusalError({
             status: 400, reason: 'invalid_field', field: 'sectionId',
-            message: `sectionId must be a column on the task's own board. Use hypertask_move_task_between_boards to move a task to another board.${await columnLine(context, task.projectId)}`,
+            message: `sectionId must be a column on the task's own board. Use hypertask_move_task_between_boards to move a task to another board.${await columnLine(context, projectIdSchema.parse(task.projectId))}`,
         })
     } else if (requestBody.sectionId && !sectionInfo) {
         throw new RefusalError({
             status: 400, reason: 'invalid_field', field: 'sectionId',
-            message: `sectionId does not match a column. Pass a column id from the task's own board.${await columnLine(context, task.projectId)}`,
+            message: `sectionId does not match a column. Pass a column id from the task's own board.${await columnLine(context, projectIdSchema.parse(task.projectId))}`,
         })
     }
 }

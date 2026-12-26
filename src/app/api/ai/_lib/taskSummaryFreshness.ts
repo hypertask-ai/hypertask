@@ -1,9 +1,12 @@
+import { randomUUID } from "node:crypto";
 import { scheduleJobById } from "@/lib/qstash";
 import { getRedis } from "@/lib/redis";
 
 const SUMMARY_QUEUE_PATH = "/api/queues/FAST/generateSummaryQueue";
 const VIEW_REFRESH_LOCK_SECONDS = 60;
 const VIEW_REFRESH_DELAY_SECONDS = 5;
+const COMPARE_AND_DELETE_SCRIPT =
+  'if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) end return 0';
 
 const staleMarkerKey = (taskId: number) => `ai-summary:stale:${taskId}`;
 const viewRefreshLockKey = (taskId: number) => `ai-summary:view-refresh:${taskId}`;
@@ -62,7 +65,7 @@ export async function clearTaskSummaryStaleMarker(taskId: number, marker: string
   if (!marker) return;
   try {
     const redis = await getRedis();
-    await redis.eval('if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) end return 0', 1, staleMarkerKey(taskId), marker);
+    await redis.eval(COMPARE_AND_DELETE_SCRIPT, 1, staleMarkerKey(taskId), marker);
   } catch (error) {
     console.error("[taskSummaries] Could not clear the out-of-date mark for task", taskId, error);
   }
@@ -96,10 +99,12 @@ export async function requestTaskSummaryRefreshOnView(args: {
   });
   if (!redis) return "unavailable";
 
+  const lockKey = viewRefreshLockKey(args.taskId);
+  const token = randomUUID();
   try {
     const claimed = await redis.set(
-      viewRefreshLockKey(args.taskId),
-      "1",
+      lockKey,
+      token,
       "EX",
       VIEW_REFRESH_LOCK_SECONDS,
       "NX",
@@ -113,12 +118,12 @@ export async function requestTaskSummaryRefreshOnView(args: {
       notBefore: Math.floor(Date.now() / 1000) + VIEW_REFRESH_DELAY_SECONDS,
     });
     if (!scheduled) {
-      await redis.del(viewRefreshLockKey(args.taskId)).catch(() => undefined);
+      await redis.eval(COMPARE_AND_DELETE_SCRIPT, 1, lockKey, token).catch(() => undefined);
       return "coalesced";
     }
     return "scheduled";
   } catch (error) {
-    await redis.del(viewRefreshLockKey(args.taskId)).catch(() => undefined);
+    await redis.eval(COMPARE_AND_DELETE_SCRIPT, 1, lockKey, token).catch(() => undefined);
     console.error("[taskSummaries] Could not refresh summary on view for task", args.taskId, error);
     return "unavailable";
   }

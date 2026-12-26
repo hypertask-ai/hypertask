@@ -177,9 +177,7 @@ async function releaseJobLock(redis: Redis, lock: string, token: string) {
   try {
     if (typeof redis.eval === "function") {
       await redis.eval(RELEASE_LOCK_SCRIPT, 1, lock, token);
-      return;
     }
-    if ((await redis.get(lock)) === token) await redis.del(lock);
   } catch {
   }
 }

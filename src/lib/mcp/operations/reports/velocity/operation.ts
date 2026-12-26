@@ -4,7 +4,9 @@ import { NextRequest, NextResponse } from 'next/server'
 
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import { checkMcpRateLimit, validateMcpAuth } from '@/lib/mcp/auth'
-import { parsePositiveInteger } from '@/lib/mcp/operations/pages/helpers'
+import { requestFieldError } from '@/lib/mcp/operations/reports/requestFieldError'
+import { readQueryParams } from '@/lib/mcp/registry/list-fields'
+import { reportsVelocityOperation } from '@/lib/mcp/registry/reports'
 import { loadVelocityReport } from '@/utils/controllers/reports/velocityReport'
 
 export const GET = wrapMcpRoute(async (request: NextRequest) => {
@@ -17,30 +19,17 @@ export const GET = wrapMcpRoute(async (request: NextRequest) => {
     const rateLimited = await checkMcpRateLimit(request)
     if (rateLimited) return rateLimited
 
-    const searchParams = request.nextUrl.searchParams
-    const rawProjectId = searchParams.get('project_id')
-    const projectId =
-      rawProjectId !== null && /^\d+$/.test(rawProjectId)
-        ? parsePositiveInteger(Number(rawProjectId))
-        : null
-    if (projectId === null) {
-      return NextResponse.json(
-        buildFieldError(
-          rawProjectId === null ? 'missing_field' : 'invalid_field',
-          'project_id',
-          'project_id must be a positive integer'
-        ),
-        { status: 400 }
-      )
-    }
+    const query = readQueryParams(reportsVelocityOperation.restRequest, request.nextUrl.searchParams)
+    const parsed = reportsVelocityOperation.restRequest.safeParse(query)
+    if (!parsed.success) return requestFieldError(parsed.error, query)
 
     const report = await loadVelocityReport({
-      projectId,
+      projectId: parsed.data.project_id,
       userId: ctx.user.id,
       actingUserId: ctx.user.id,
       actingAgentId: ctx.agentId,
       teamScope: ctx.teamScope,
-      rangeKey: searchParams.get('range'),
+      rangeKey: parsed.data.range,
     })
 
     if (!report) {

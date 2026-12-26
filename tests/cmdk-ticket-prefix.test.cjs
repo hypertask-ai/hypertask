@@ -52,6 +52,7 @@ function paletteGroups(frequent = {}, contextOptions, githubEnabled = false) {
     buildPaletteCommands: jiti(path.join(root, "src/components/Modals/commands/HTC/buildPaletteCommands.ts")).buildPaletteCommands,
     hideLeftSidebar: false, autoTaskDescriptionsEnabled: false,
     useMemo: (callback) => callback(),
+    openedAt: Date.now(),
     boardLayout: "board", calendarSettings: { showWeekends: true },
     currentProject: { id: 15 }, frequentlyUsed: frequent, projects: [],
     contextOptions, triageInboxEnabled: false, appShellRailOn: false, onAgentChat: false,

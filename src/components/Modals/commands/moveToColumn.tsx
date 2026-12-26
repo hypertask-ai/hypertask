@@ -118,7 +118,10 @@ const MoveToColumn: React.FC<Props> = ({ mode = "Others", moveTaskToColumnHandle
       if (!taskIdentity) throw new Error("Unable to find task");
       const response = await moveTaskRequest({ projectId: taskIdentity.projectId, taskId: taskIdentity.taskId, section_title: section.section_title, sectionId: section.id!, section: section.section_title, ranking });
       if (!response.ok) {
-        const refusal = await response.json().catch(() => null);
+        const refusal = await response.json().catch((error: unknown) => {
+          console.warn("[move-to-column] refusal response was not JSON", error instanceof Error ? error.message : String(error));
+          return null;
+        });
         throw new Error(refusal?.message ?? "Unable to move task");
       }
       return readMoveTaskResponse(response);

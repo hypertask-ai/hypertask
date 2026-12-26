@@ -158,21 +158,21 @@ test("failed task seen requests retry without clearing newer state", async (t) =
   assert.equal(calls.length, 3, "the failed identity must remain retryable");
 });
 
-test("HTPR-6047: FollowersProvider mounts inside the task-detail Suspense boundary", () => {
+test("HTPR-6047: FollowersProvider mounts inside the ticket document boundary", () => {
   const src = readRefactoredSource(
     path.join(__dirname, "..", "src/app/detail/[...slug]/page.tsx"),
     "utf8",
   );
-  const suspenseOpen = src.indexOf("<Suspense");
+  const boundaryOpen = src.indexOf("<TicketDocumentBoundary>");
   const providerOpen = src.indexOf("<FollowersProvider>");
   const providerClose = src.indexOf("</FollowersProvider>");
-  const suspenseClose = src.lastIndexOf("</Suspense>");
+  const boundaryClose = src.lastIndexOf("</TicketDocumentBoundary>");
   assert.ok(
-    suspenseOpen >= 0 && providerOpen > suspenseOpen,
-    "<FollowersProvider> must open after <Suspense> opens",
+    boundaryOpen >= 0 && providerOpen > boundaryOpen,
+    "<FollowersProvider> must open after <TicketDocumentBoundary> opens",
   );
   assert.ok(
-    providerClose >= 0 && providerClose < suspenseClose,
-    "</FollowersProvider> must close before </Suspense> closes",
+    providerClose >= 0 && providerClose < boundaryClose,
+    "</FollowersProvider> must close before </TicketDocumentBoundary> closes",
   );
 });

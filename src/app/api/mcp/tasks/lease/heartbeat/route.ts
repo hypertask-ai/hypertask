@@ -2,6 +2,7 @@ import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard"
 import { lockTaskTeamScope, TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence"
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 
 import prisma from '@/lib/prisma';
 import { findTaskByIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask';
@@ -19,6 +20,15 @@ type LeaseRow = {
   expiresAt: Date;
   heartbeatAt: Date;
 };
+
+const leaseHeartbeatBodySchema = z.object(
+  {
+    task_id: z.custom<number>(isValidTaskId, 'task_id must be a positive integer'),
+    ttl_seconds: z.number('ttl_seconds must be a finite number').optional(),
+    lease_token: z.custom<string>(isValidLeaseToken, 'lease_token must be a UUID').optional(),
+  },
+  'Request body must be a JSON object'
+);
 
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -47,39 +57,14 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+  const parsed = leaseHeartbeatBodySchema.safeParse(body);
+  if (!parsed.success) {
     return NextResponse.json(
-      { success: false, error: 'Request body must be a JSON object' },
+      { success: false, error: parsed.error.issues[0].message },
       { status: 400 }
     );
   }
-
-  const { task_id, ttl_seconds, lease_token } = body as {
-    task_id?: unknown;
-    ttl_seconds?: unknown;
-    lease_token?: unknown;
-  };
-  if (!isValidTaskId(task_id)) {
-    return NextResponse.json(
-      { success: false, error: 'task_id must be a positive integer' },
-      { status: 400 }
-    );
-  }
-  if (
-    ttl_seconds !== undefined &&
-    (typeof ttl_seconds !== 'number' || !Number.isFinite(ttl_seconds))
-  ) {
-    return NextResponse.json(
-      { success: false, error: 'ttl_seconds must be a finite number' },
-      { status: 400 }
-    );
-  }
-  if (lease_token !== undefined && !isValidLeaseToken(lease_token)) {
-    return NextResponse.json(
-      { success: false, error: 'lease_token must be a UUID' },
-      { status: 400 }
-    );
-  }
+  const { task_id, ttl_seconds, lease_token } = parsed.data;
 
   try {
     const task = await findTaskByIdentifier(
@@ -94,7 +79,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const ttlSeconds = clampLeaseTtlSeconds(ttl_seconds as number | undefined);
+    const ttlSeconds = clampLeaseTtlSeconds(ttl_seconds);
     const leaseToken = lease_token ?? null;
 
     const mutate = (tx: import("@prisma/client").Prisma.TransactionClient) => tx.$queryRaw<LeaseRow[]>`
