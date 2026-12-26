@@ -4,10 +4,11 @@ import { NextRequest, NextResponse } from 'next/server'
 
 import prisma from '@/lib/prisma'
 import { findTaskByIdentifier, validateTaskIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask'
+import type { TaskId } from '@/lib/ids'
 
 export interface DraftItem {
   id: number
-  taskId: number
+  taskId: TaskId | number
   ticketNumber?: string
   draftType: string
   text: string
