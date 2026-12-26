@@ -1,5 +1,4 @@
 import type { BoardKnowledgePrincipal } from "@/lib/rag/retrieveBoardKnowledge";
-import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import { chatAudienceWhere, chatContentScopeWhere } from "./chatContentScope";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import type { Prisma } from "@prisma/client";
@@ -19,7 +18,7 @@ export type ChatAccessDenied = {
 type ChatAccessGranted<TSession> = {
   ok: true;
   session: TSession;
-  agentId: AgentId | string;
+  agentId: string;
   sharedConversationEnabled?: boolean;
 };
 
@@ -35,7 +34,7 @@ const notFound: ChatAccessDenied = {
 
 export function userAgentChatSessionWhere(
   sessionId: string,
-  userId: UserId | number,
+  userId: number,
   teamIds: readonly string[],
 ): Prisma.ChatSessionWhereInput {
   return {
@@ -54,7 +53,7 @@ export function userAgentChatSessionWhere(
   };
 }
 
-export async function userTeamIds(userId: UserId | number): Promise<string[]> {
+export async function userTeamIds(userId: number): Promise<string[]> {
   const rows = await prisma.member_Team.findMany({
     where: { userId },
     select: { teamId: true },
@@ -62,7 +61,7 @@ export async function userTeamIds(userId: UserId | number): Promise<string[]> {
   return rows.map((row) => row.teamId);
 }
 
-export async function ensureChatParticipant(sessionId: string, userId: UserId | number) {
+export async function ensureChatParticipant(sessionId: string, userId: number) {
   return prisma.chatSessionParticipant.upsert({
     where: { sessionId_userId: { sessionId, userId } },
     update: {},
@@ -110,7 +109,7 @@ export async function chatParticipantUserIds(
 type ChatSessionOf<TSelect extends Prisma.ChatSessionSelect> =
   Prisma.ChatSessionGetPayload<{ select: TSelect }> & {
     id: string;
-    agentId: AgentId | string;
+    agentId: string;
   };
 
 async function findChatSession<TSelect extends Prisma.ChatSessionSelect>(
@@ -122,7 +121,7 @@ async function findChatSession<TSelect extends Prisma.ChatSessionSelect>(
     select: { ...select, id: true, agentId: true },
   });
   return session as unknown as
-    | (Omit<ChatSessionOf<TSelect>, "agentId"> & { agentId: AgentId | string | null })
+    | (Omit<ChatSessionOf<TSelect>, "agentId"> & { agentId: string | null })
     | null;
 }
 
@@ -136,8 +135,8 @@ export function sidebarChatProjectId(headers: Headers): number | undefined {
 }
 
 export async function loadSidebarChatBoard(
-  userId: UserId | number,
-  projectId: ProjectId | number,
+  userId: number,
+  projectId: number,
   actingAgentId?: string | null,
 ) {
   if (actingAgentId || !Number.isSafeInteger(projectId) || projectId <= 0) return null;
@@ -156,9 +155,9 @@ export async function loadSidebarChatBoard(
 }
 
 export async function loadSidebarChatAgent(
-  userId: UserId | number,
-  projectId: ProjectId | number,
-  agentId: AgentId | string,
+  userId: number,
+  projectId: number,
+  agentId: string,
   actingAgentId?: string | null,
 ) {
   if (!(await loadSidebarChatBoard(userId, projectId, actingAgentId))) return null;
@@ -185,7 +184,7 @@ export async function loadUserAgentChatSession<
   actingAgentId,
 }: {
   sessionId: string;
-  userId: UserId | number;
+  userId: number;
   sidebarProjectId?: number;
   actingAgentId?: string | null;
   select: TSelect;
@@ -226,7 +225,7 @@ export async function loadAgentTokenChatSession<
   principal,
 }: {
   sessionId: string;
-  agentId: AgentId | string;
+  agentId: string;
   principal?: BoardKnowledgePrincipal;
   select: TSelect;
 }): Promise<ChatAccessResult<ChatSessionOf<TSelect>>> {
