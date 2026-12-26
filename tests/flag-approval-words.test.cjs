@@ -12,6 +12,7 @@ for (const [expected, fixtures] of [
     "@Valentin Yeo yes", "@HT Product Lead: ship it", "yes please thanks", "yes 100 perfect"]],
   ["no", ["No", "no.", "No this theme is horrible and needs a lot more work", "not yet", "don't", "nope",
     "nah", "dont", "never", "stop", "hold", "do not", "👎", "no?", "don’t"]],
+  ["unclear", ["the account switcher is live but is it not rolled out to everyone? i can only see it on my own account can we please roll it out to everyone", "kill the graphite 2 theme flag we dont need that"]],
   ["unclear", ["yes but not on phone", "yes?", "works for me?", "the release failed", "works only locally", "I wish we could ship",
     "if it works, release it", "maybe", "yes, later", "sure, wait", "", "hmm",
     "yes no", "yes not", "yes never", "yes don't", "yes dont", "yes do not", "yes can't", "yes cannot", "yes won't",
@@ -28,15 +29,6 @@ for (const [expected, fixtures] of [
 test("normalizeVisibleText extracts HTML text, NFKC, quotes, case and whitespace", () => {
   assert.equal(normalizeVisibleText('<p>  ＹＥＳ! “Ship it” </p>\n<p>don’t  </p>'), 'yes! "ship it" don\'t');
 });
-
-for (const quote of [
-  "the account switcher is live but is it not rolled out to everyone? i can only see it on my own account can we please roll it out to everyone",
-  "kill the graphite 2 theme flag we dont need that",
-]) {
-  test(`classifyAnswer does not read an owner request as a refusal: ${quote}`, () => {
-    assert.equal(classifyAnswer(normalizeVisibleText(quote)), "unclear");
-  });
-}
 
 test("the chat record header accepts HT Flags Lead as well as HT Product Lead and Valentin", () => {
   assert.deepEqual(parseFlagChatRecord('@HT Flags Lead Valentin said in chat (2026-11-07): "yes, ship it"'), {

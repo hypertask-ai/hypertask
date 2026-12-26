@@ -154,14 +154,18 @@ test("owner rename is unchanged and never reads the flag", async () => {
 });
 
 test("an agent cannot take or leave a manager name, but a manager keeps its picture rights", async () => {
-  for (const [current, requested] of [["Runner 2", "HT Product Lead"], ["Runner 2", "  Chief Of Staff  "], ["HT Design Lead", "Runner 2"]]) {
+  for (const [current, requested] of [
+    ["Runner 2", "HT Product Lead"], ["Runner 2", "  Chief Of Staff  "], ["Runner 2", "INFRA MANAGER"],
+    ["HT Design Lead", "Runner 2"], ["HT Design Lead", "HT Product Lead"],
+  ]) {
     seed();
     state.rows.get("self-agent").displayName = current;
     const response = await patch({ display_name: requested, picture });
-    assert.deepEqual([response.status, response.body.error], [403, "Agent tokens cannot claim or change manager names"], requested);
-    assert.deepEqual([state.writes, state.uploads, state.deletes], [[], [], []]);
+    assert.deepEqual([response.status, response.body.error], [403, "Agent tokens cannot claim or change manager names"], `${current} -> ${requested}`);
+    assert.deepEqual([state.writes, state.uploads, state.deletes, state.rows.get("self-agent").displayName], [[], [], [], current]);
   }
-  assert.equal((await patch({ picture })).status, 200);
+  const response = await patch({ picture });
+  assert.deepEqual([response.status, response.body.agent.display_name, state.uploads.length], [200, "HT Design Lead", 1]);
 });
 
 test("the owner still gives and removes manager names", async () => {

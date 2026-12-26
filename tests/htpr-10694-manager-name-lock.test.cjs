@@ -38,11 +38,11 @@ async function send(method, { agentId, currentName = "Runner 2", ...body }) {
 }
 
 for (const [method, status, cases] of [
-  ["PATCH", 200, [["Runner 2", "HT Product Lead"], ["Runner 2", "  Chief Of Staff  "], ["HT Product Lead", "Runner 2"], ["HT Finance", "Mini Boss CEO"]]],
-  ["POST", 201, [[undefined, "HT Product Lead"], [undefined, "  INFRA MANAGER  "]]],
+  ["PATCH", 200, [["Runner 2", "HT Product Lead"], ["Runner 2", "  Chief Of Staff  "], ["Runner 2", "INFRA MANAGER"], ["HT Product Lead", "Runner 2"], ["HT Finance", "Mini Boss CEO"]]],
+  ["POST", 201, [[undefined, "HT Product Lead"], [undefined, "  HT Design Lead  "], [undefined, "Mini Boss CEO"]]],
 ]) test(`${method} lets only a person use manager names, and an agent use ordinary ones`, async () => {
   for (const [currentName, displayName] of cases) {
-    assert.deepEqual(await send(method, { agentId: "runner", currentName, displayName, projectId: 15 }), { status: 403, body: LOCKED, writes: [] }, displayName);
+    assert.deepEqual(await send(method, { agentId: "runner", currentName, displayName, projectId: 15, ...(method === "PATCH" && { archived: true }) }), { status: 403, body: LOCKED, writes: [] }, displayName);
     const person = await send(method, { currentName, displayName, projectId: 15 });
     assert.deepEqual([person.status, person.body.agent.displayName], [status, displayName.trim()]);
   }

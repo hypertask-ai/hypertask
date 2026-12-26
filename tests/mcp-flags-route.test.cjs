@@ -33,10 +33,8 @@ let lockQueries;
 let templateQuestionFlagOn;
 let commentLockLost;
 let ticketComments;
-let agents;
 let leadAgent;
-let leaseFlagOn;
-let leaseFlagReads;
+let agents, leaseFlagOn, leaseFlagReads;
 let candidateLocks;
 let editOnCandidateLock;
 let undoCommentLocks;
@@ -50,9 +48,13 @@ let legacyFlagReads;
 let legacyFlagsFail;
 let storedRole;
 const week = 7 * 24 * 60 * 60 * 1000;
-const productLeadId = "product-lead";
-const flagsLeadId = "flags-lead";
-const managers = { [productLeadId]: "HT Product Lead", [flagsLeadId]: "HT Flags Lead", "bugs-lead": "HT Bugs Lead", "chief-of-staff": "Chief Of Staff" };
+const chatLeadIds = [
+  "9b0f3a93-5e88-4093-b558-cad1c229bc51",
+  "27e94f72-2923-4651-8e2e-fed2a964bea8",
+  "789cde5e-cb1a-4311-9607-0e8f1dca15b3",
+];
+const [FLAG_CHAT_RECORD_AGENT_ID, secondLeadId, flagsLeadId] = chatLeadIds;
+const managers = { [FLAG_CHAT_RECORD_AGENT_ID]: "HT Product Lead", [secondLeadId]: "HT Product Lead", [flagsLeadId]: "HT Flags Lead", "bugs-lead": "HT Bugs Lead", "chief-of-staff": "Chief Of Staff" };
 const managerSelect = { displayName: true, userId: true, revokedAt: true };
 const approvalRequired = "Needs a clear yes from Valentin within 7 days: his thumbs up on the switch question, his own comment on the ticket after exactly one switch question, or HT Product Lead's in-chat record of his exact words. Questions name the switch: Switch <flag-key> to <mode>";
 const ambiguousQuestion = "Ambiguous or missing question: Valentin's yes must follow exactly one switch question; ask him to thumbs-up the one he means";
@@ -76,10 +78,7 @@ stubModule("src/lib/flags.ts", {
   FeatureFlagApprovalError,
   defaultFeatureFlagMode: () => "OWNER_AND_QA",
   isFeatureEnabled: async (flagKey, userId) => {
-    if (flagKey === "yper4-801-manager-lease-flag-switch") {
-      leaseFlagReads++;
-      return leaseFlagOn;
-    }
+    if (flagKey === "yper4-801-manager-lease-flag-switch") { leaseFlagReads++; return leaseFlagOn; }
     legacyFlagReads++;
     if (legacyFlagsFail) throw new Error("legacy flag unavailable");
     assert.equal(userId, 6);
@@ -277,7 +276,7 @@ test.beforeEach((t) => {
   leaseFlagOn = false; leaseFlagReads = 0;
   agents = Object.fromEntries(Object.entries({ ...managers, "runner-3": "Runner 3", impostor: "Runner 9" })
     .map(([id, displayName]) => [id, { displayName, userId: 6, revokedAt: null }]));
-  leadAgent = agents[productLeadId];
+  leadAgent = agents[FLAG_CHAT_RECORD_AGENT_ID];
   ctx = { user: { id: 6, email: "valentin.yeo@gmail.com" }, agentId: "runner-3", agentRole: "write" };
   owner = true; limited = null; writes = []; calls = []; broadcasts = 0;
   broadcastFails = false; writeError = null; previousMode = "OWNER_AND_QA";
@@ -642,7 +641,7 @@ function ticketYes(text = "Yes") {
   Object.assign(approvalComment, { text, commentText: "", agentId: null, reactions: [] });
   ticketComments = [ticketComment(100, `Question: Switch ${key} to Everyone?`)];
 }
-function chatRecord(text = `Valentin said in chat (${new Date().toISOString().slice(0, 10)}): "yes, ship it"`, leadId = productLeadId, leadName = "HT Product Lead") {
+function chatRecord(text = `Valentin said in chat (${new Date().toISOString().slice(0, 10)}): "yes, ship it"`, leadId = FLAG_CHAT_RECORD_AGENT_ID, leadName = "HT Product Lead") {
   ticketYes(text);
   approvalComment.agentId = leadId;
   approvalComment.agentDisplayName = leadName;
@@ -709,8 +708,8 @@ test("PATCH accepts the lead in-chat record of yes, ship it", async () => {
 });
 
 for (const [leadId, leadName, header] of [
-  [productLeadId, "HT Product Lead", "@HT Product Lead "],
-  [flagsLeadId, "HT Flags Lead", "@HT Flags Lead "],
+  ["27e94f72-2923-4651-8e2e-fed2a964bea8", "HT Product Lead", "@HT Product Lead "],
+  ["789cde5e-cb1a-4311-9607-0e8f1dca15b3", "HT Flags Lead", "@HT Flags Lead "],
   ["bugs-lead", "HT Bugs Lead", ""],
   ["chief-of-staff", "Chief Of Staff", ""],
 ]) {
@@ -729,13 +728,13 @@ for (const [leadId, leadName, header] of [
 
   test(`PATCH accepts ${leadName} citing another manager's in-chat record`, async () => {
     chatRecord(undefined, leadId, leadName);
-    approvalComment.agentId = leadId === productLeadId ? flagsLeadId : productLeadId;
+    approvalComment.agentId = leadId === FLAG_CHAT_RECORD_AGENT_ID ? "789cde5e-cb1a-4311-9607-0e8f1dca15b3" : FLAG_CHAT_RECORD_AGENT_ID;
     await assertAllowed("chat-record");
   });
 
   test(`owner request accepts ${leadName} citing another manager's comment`, async () => {
     const body = ownerBody(leadId);
-    approvalComment.agentId = leadId === productLeadId ? flagsLeadId : productLeadId;
+    approvalComment.agentId = FLAG_CHAT_RECORD_AGENT_ID;
     assert.equal((await result(await PATCH(request("PATCH", body)))).status, 200);
     assert.equal(writes.length, 1);
     assert.equal(auditLogs.at(-1).source, reason);
@@ -1104,7 +1103,7 @@ test("PATCH refuses a shaped Question whose own question line hedges", async () 
   await assertRefused();
 });
 
-function ownerBody(leadId = productLeadId) {
+function ownerBody(leadId = FLAG_CHAT_RECORD_AGENT_ID) {
   ctx.agentId = leadId;
   approvalComment.agentId = null;
   approvalComment.commentText = "Please release this for everyone";
@@ -1125,7 +1124,7 @@ for (const refusal of ["No", "Do not switch"]) {
   for (const source of ["human", "chat"]) {
     test(`owner request refuses ${source} source quote: ${refusal}`, async () => {
       const body = ownerBody();
-      approvalComment.agentId = source === "chat" ? productLeadId : null;
+      approvalComment.agentId = source === "chat" ? FLAG_CHAT_RECORD_AGENT_ID : null;
       approvalComment.commentText = source === "chat" ? `Valentin said: ${refusal}` : refusal;
       body.ownerRequest.quote = refusal;
       assert.equal((await result(await PATCH(request("PATCH", body)))).status, 403);
@@ -1153,7 +1152,7 @@ for (const [id, status] of [[122, 200], [124, 403]]) {
 
 test("trusted chat request treats an equal-time human no as withdrawal regardless of id", async () => {
   const body = ownerBody();
-  approvalComment.agentId = productLeadId;
+  approvalComment.agentId = FLAG_CHAT_RECORD_AGENT_ID;
   ticketComments.push(ticketComment(122, "No", { agentId: null, createdAt: approvalComment.createdAt }));
   assert.equal((await result(await PATCH(request("PATCH", body)))).status, 403);
   assert.equal(writes.length, 0);
@@ -1172,7 +1171,7 @@ for (const scenario of ["role", "agent", "revoked", "owner-link", "source-author
     if (scenario === "quote") body.ownerRequest.quote = "not present";
     if (scenario === "blank") body.ownerRequest.quote = "   ";
     if (scenario === "future") body.ownerRequest.requestedAt = new Date(Date.now() + 60000).toISOString();
-    if (scenario === "source-time") { approvalComment.agentId = productLeadId; body.ownerRequest.requestedAt = new Date(approvalComment.createdAt.getTime() + 1).toISOString(); }
+    if (scenario === "source-time") { approvalComment.agentId = FLAG_CHAT_RECORD_AGENT_ID; body.ownerRequest.requestedAt = new Date(approvalComment.createdAt.getTime() + 1).toISOString(); }
     if (scenario === "runner-source") approvalComment.agentId = "runner-3";
     if (scenario === "revoked-source") { approvalComment.agentId = flagsLeadId; agents[flagsLeadId].revokedAt = new Date(); }
     if (scenario === "foreign-source") { approvalComment.agentId = flagsLeadId; agents[flagsLeadId].userId = 7; }
@@ -1203,7 +1202,7 @@ for (const role of ["read", "write"]) {
 
 test("trusted lead source may record an earlier owner request", async () => {
   const body = ownerBody();
-  approvalComment.agentId = productLeadId;
+  approvalComment.agentId = FLAG_CHAT_RECORD_AGENT_ID;
   body.ownerRequest.requestedAt = new Date(approvalComment.createdAt.getTime() - 60000).toISOString();
   assert.equal((await result(await PATCH(request("PATCH", body)))).status, 200);
 });
@@ -1274,11 +1273,17 @@ function directBody(agentId, mode = "EVERYONE", quote = "please roll it out") {
   leaseFlagOn = true;
   return { key, mode, ownerRequest: { quote, requestedAt: new Date(Date.now() - 1000).toISOString() } };
 }
-const rolloutQuote = "the account switcher is live but is it not rolled out to everyone? i can only see it on my own account can we please roll it out to everyone";
-const killQuote = "kill the graphite 2 theme flag we dont need that";
+async function assertStatusWithoutChange(body, status = 403) {
+  const response = await result(await PATCH(request("PATCH", body)));
+  assert.deepEqual([response.status, writes, auditLogs], [status, [], []]);
+  return response.body.error;
+}
 
 for (const [agentId, displayName] of Object.entries(managers)) {
-  for (const [mode, quote] of [["EVERYONE", rolloutQuote], ["OFF", killQuote], ["OWNER_AND_QA", "back to qa only"], ["OWNER_ONLY", "only me for now"]]) {
+  for (const [mode, quote] of [
+    ["EVERYONE", "the account switcher is live but is it not rolled out to everyone? i can only see it on my own account can we please roll it out to everyone"],
+    ["OFF", "kill the graphite 2 theme flag we dont need that"], ["OWNER_AND_QA", "back to qa only"], ["OWNER_ONLY", "only me for now"],
+  ]) {
     test(`${displayName} switches ${mode} on a direct chat request without a comment or lease`, async () => {
       const body = directBody(agentId, mode, quote);
       assert.equal((await result(await PATCH(request("PATCH", body)))).status, 200);
@@ -1287,8 +1292,7 @@ for (const [agentId, displayName] of Object.entries(managers)) {
         event: "flag_owner_request", key, mode, agentId, source: "direct-chat", reason: `direct-chat:${displayName}`,
         requestedAt: body.ownerRequest.requestedAt, quoteSha256: createHash("sha256").update(quote).digest("hex"),
       }]);
-      assert.equal(leaseFlagReads, 0);
-      assert.deepEqual(lockQueries, []);
+      assert.deepEqual([leaseFlagReads, lockQueries], [0, []]);
     });
   }
 }
@@ -1296,10 +1300,7 @@ for (const [agentId, displayName] of Object.entries(managers)) {
 test("a manager without a lease is still refused on a reason link", async () => {
   chatRecord();
   leaseFlagOn = true;
-  const response = await result(await PATCH(request("PATCH", { key, mode: "EVERYONE", reason })));
-  assert.equal(response.status, 403);
-  assert.match(response.body.error, /no grant sent/);
-  assert.equal(writes.length, 0);
+  assert.match(await assertStatusWithoutChange({ key, mode: "EVERYONE", reason }), /no grant sent/);
 });
 
 for (const [name, setup, status = 403] of [
@@ -1314,20 +1315,14 @@ for (const [name, setup, status = 403] of [
   ["an empty source", (body) => { body.ownerRequest.source = ""; }, 400],
 ]) {
   test(`direct chat request refuses ${name}`, async () => {
-    const body = directBody(productLeadId);
+    const body = directBody(FLAG_CHAT_RECORD_AGENT_ID);
     setup(body);
-    assert.equal((await result(await PATCH(request("PATCH", body)))).status, status);
-    assert.equal(writes.length, 0);
-    assert.equal(auditLogs.length, 0);
+    await assertStatusWithoutChange(body, status);
   });
 }
 
 test("a runner cannot use an owner request to undo an agent Off", async () => {
-  const body = ownerBody("runner-3");
-  body.mode = "OWNER_AND_QA";
   previousMode = "OFF";
-  offChange = { agentId: "runner-3" };
-  offUndoComment = { id: 123, agentId: "runner-3" };
-  assert.equal((await result(await PATCH(request("PATCH", body)))).status, 403);
-  assert.equal(writes.length, 0);
+  offChange = { agentId: "runner-3" }; offUndoComment = { id: 123, agentId: "runner-3" };
+  await assertStatusWithoutChange({ ...ownerBody("runner-3"), mode: "OWNER_AND_QA" });
 });
