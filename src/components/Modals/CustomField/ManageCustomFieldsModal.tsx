@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { deleteJson, getJson, patchJson, postJson } from "@/lib/httpClient";
+import axios from "axios";
 import { notifyError } from "@/lib/errors/userError";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -47,8 +47,8 @@ const ManageCustomFieldsModal = ({ closeHandler, projectId }: Props) => {
   const { data } = useQuery<FieldRow[]>({
     queryKey,
     enabled: Boolean(projectId),
-    queryFn: () =>
-      getJson<FieldRow[]>(`/api/customFields?projectId=${projectId}`),
+    queryFn: async () =>
+      (await axios.get(`/api/customFields?projectId=${projectId}`)).data,
   });
   const fields = data ?? [];
 
@@ -81,7 +81,7 @@ const ManageCustomFieldsModal = ({ closeHandler, projectId }: Props) => {
       current.map((f) => (f.id === field.id ? { ...f, name: nextName } : f))
     );
     try {
-      await patchJson("/api/customFields", { fieldId: field.id, name: nextName });
+      await axios.patch("/api/customFields", { fieldId: field.id, name: nextName });
     } catch (error) {
       setFields((current) =>
         current.map((f) => (f.id === field.id ? { ...f, name: field.name } : f))
@@ -100,7 +100,7 @@ const ManageCustomFieldsModal = ({ closeHandler, projectId }: Props) => {
       current.map((f) => (f.id === field.id ? { ...f, [key]: nextValue } : f))
     );
     try {
-      await patchJson("/api/customFields", { fieldId: field.id, [key]: nextValue });
+      await axios.patch("/api/customFields", { fieldId: field.id, [key]: nextValue });
     } catch (error) {
       setFields((current) =>
         current.map((f) => (f.id === field.id ? { ...f, [key]: field[key] } : f))
@@ -122,7 +122,7 @@ const ManageCustomFieldsModal = ({ closeHandler, projectId }: Props) => {
     queryClient.setQueryData(queryKey, reordered);
 
     try {
-      const updated = await postJson<FieldRow[]>("/api/customFields/reorder", {
+      const { data: updated } = await axios.post("/api/customFields/reorder", {
         projectId,
         orderedFieldIds: reordered.map((f) => f.id),
       });
@@ -137,7 +137,7 @@ const ManageCustomFieldsModal = ({ closeHandler, projectId }: Props) => {
     if (!deletingField) return;
     setDeleting(true);
     try {
-      await deleteJson(`/api/customFields?fieldId=${deletingField.id}`);
+      await axios.delete(`/api/customFields?fieldId=${deletingField.id}`);
       setFields((current) => current.filter((f) => f.id !== deletingField.id));
       setDeletingField(null);
     } catch (error) {
