@@ -49,7 +49,6 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-9943-defer-inbox-split-and-dedup",
   "htpr-7745-builtin-board-skills",
   "htpr-9005-lightning-door",
-  "htpr-10181-figma-cards-open",
   "htpr-7612-comment-slash-sidebar",
   "htpr-7742-agent-chat-all",
   "htpr-9064-latest-updates-week",

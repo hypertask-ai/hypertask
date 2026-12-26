@@ -1,4 +1,3 @@
-DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-10181-figma-cards-open';
 DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7612-comment-slash-sidebar';
 DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7742-agent-chat-all';
 DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9064-latest-updates-week';

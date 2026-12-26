@@ -15,6 +15,8 @@ import { normalizeImageSourcesInHtml } from "@/utils/helperFunctions/normalizeIm
 import { linkifyHtml } from "@/utils/helperFunctions/linkifyHtml";
 import { replaceFigmaEmbedsWithPlaceholders } from "@/lib/figma/figmaCard";
 import { hydrateFigmaCards } from "@/components/RTE/Extensions/FigmaTiptap/figmaCardElement";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_10181_FIGMA_CARDS_OPEN_FLAG } from "@/lib/flags/definitions/htpr-10181-figma-cards-open";
 import { sanitizeDescriptionHtml } from "@/utils/helperFunctions/sanitizeHtml";
 import {
   isInternalTaskDetailHref,
@@ -37,6 +39,7 @@ interface IInnerHTMLDescription{
 export const InnerHTMLDescription = memo(function InnerHTMLDescription({  descriptionText, id,attachmentsFromProps, allowQuote, className, setCarousalItems, taskCreator }:IInnerHTMLDescription) {
     const emptyDescriptions = ["<html><head></head><body><p></p></body></html>", "<p></p>", "", "<html><head></head><body></body></html>"]
     const _mbl = useContext(MobileViewContext);
+    const figmaCardsOpen = useFlag(HTPR_10181_FIGMA_CARDS_OPEN_FLAG);
     const currentDescriptionPlaceHolder = useMemo(()=>{
         if (_mbl){
             return mobileDescriptionPlaceHolder
@@ -53,7 +56,11 @@ export const InnerHTMLDescription = memo(function InnerHTMLDescription({  descri
       [descriptionText],
     );
     const normalizedDescription = sanitizeDescriptionHtml(
-      replaceFigmaEmbedsWithPlaceholders(linkedDescription, { standaloneLinks: true }),
+      figmaCardsOpen
+        ? replaceFigmaEmbedsWithPlaceholders(linkedDescription, {
+            standaloneLinks: true,
+          })
+        : linkedDescription,
     );
     const textToShow = (normalizedDescription.length===0 || emptyDescriptions.includes(normalizedDescription))?currentDescriptionPlaceHolder:normalizedDescription
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -72,8 +79,10 @@ export const InnerHTMLDescription = memo(function InnerHTMLDescription({  descri
     useEffect(() => {
       const root = divRef.current;
       if (!root || !normalizedDescription.includes("data-figma-card-url")) return;
-      return hydrateFigmaCards(root, { openFileLinks: true });
-    }, [normalizedDescription]);
+      return figmaCardsOpen
+        ? hydrateFigmaCards(root, { openFileLinks: true })
+        : undefined;
+    }, [normalizedDescription, figmaCardsOpen]);
 
     const toggleModal = () => {
       setIsModalOpen(!isModalOpen);

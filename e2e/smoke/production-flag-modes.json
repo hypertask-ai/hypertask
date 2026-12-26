@@ -6,6 +6,7 @@
     "htpr-10124-atomic-task-cleanup": "EVERYONE",
     "htpr-10125-atomic-board-join": "OWNER_AND_QA",
     "htpr-10150-relaxed-mcp-rate-limits": "EVERYONE",
+    "htpr-10181-figma-cards-open": "EVERYONE",
     "htpr-10265-agent-self-join": "OWNER_AND_QA",
     "htpr-10287-device-login-unpin": "EVERYONE",
     "htpr-10312-sign-oauth-success-redirect": "EVERYONE",
