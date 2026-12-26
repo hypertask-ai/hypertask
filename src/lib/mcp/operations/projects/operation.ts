@@ -8,6 +8,7 @@ import { parseSortOrderParam } from '@/lib/mcp/listParams'
 import { getProjectListingWhere } from '@/utils/controllers/projects/getAllIncludes'
 import { anyStatusMarker } from '@/lib/db/softDeleteReads'
 import prisma from '@/lib/prisma'
+import type { TeamId } from '@/lib/ids'
 import {
   normalizeTaskStatus,
   parseNumericCursor,
@@ -42,7 +43,7 @@ export interface ProjectListItem {
   labels: ProjectLabel[]
   status: 'Normal' | 'Archive' | 'Deleted'
   createdAt: string
-  teamId?: string | null
+  teamId?: TeamId | string | null
 }
 
 export type { ListProjectsResponse }

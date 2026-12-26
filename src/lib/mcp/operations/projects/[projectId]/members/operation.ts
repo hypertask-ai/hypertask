@@ -7,6 +7,7 @@ import { HTPR_10265_AGENT_SELF_JOIN_FLAG } from "@/lib/flags/definitions/htpr-10
 import { validateProjectAccess } from "@/lib/mcp/tasks/services";
 import { getProjectMembers } from "@/utils/controllers/projects/getProjectMembers";
 import prisma from "@/lib/prisma";
+import type { ProjectId } from "@/lib/ids";
 import { addMemberController } from "@/pages/api/invite/createInviteLink";
 import { addAgentToBoard, addAgentToBoardAsSelf } from "@/utils/controllers/agents/boardMembers";
 import { addExistingUserToProject } from "@/utils/controllers/members/addExistingUserToProject";
@@ -20,7 +21,7 @@ import {
   resolveMcpAddMemberTarget,
 } from "@/lib/mcp/projects/addMemberTarget";
 
-export async function GET(request: NextRequest, props: { params: Promise<{ projectId: string }> }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ projectId: ProjectId | string }> }) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const params = await props.params;
   try {
@@ -37,7 +38,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
       );
     }
     const user = ctx.user;
-    const projectId = parseInt(params.projectId);
+    const projectId = parseInt(String(params.projectId));
     if (isNaN(projectId) || projectId <= 0) {
       return NextResponse.json(
         {
@@ -100,7 +101,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
   })(request)
 }
 
-export async function POST(request: NextRequest, props: { params: Promise<{ projectId: string }> }) {
+export async function POST(request: NextRequest, props: { params: Promise<{ projectId: ProjectId | string }> }) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const params = await props.params;
   try {
@@ -117,7 +118,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       );
     }
     const user = ctx.user;
-    const projectId = parseInt(params.projectId);
+    const projectId = parseInt(String(params.projectId));
     if (isNaN(projectId) || projectId <= 0) {
       return NextResponse.json(
         {
