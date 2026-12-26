@@ -166,7 +166,7 @@ test('MCP empty list reports and unauthenticated 401 reports use the dedicated a
 })
 
 test('REST shared wrapper reports 5xx and thrown errors, normalizes registered dynamic routes, and never reports 4xx or feedback itself', async () => {
-  const request = new NextRequest('https://app.hypertask.ai/api/mcp/projects/private-board-id/members?title=Secret', { headers: { Authorization: 'Bearer fixture', 'User-Agent': 'hypertask-cli/0.2.0' } })
+  const request = new NextRequest('https://app.hypertask.ai/api/mcp/projects/private-board-id/labels?query=Secret', { headers: { Authorization: 'Bearer fixture', 'User-Agent': 'hypertask-cli/0.2.0' } })
   const response = Response.json({ private: 'content' }, { status: 503 })
   const wrapped = await wrapMcpRoute(async () => response)(request)
   assert.equal(wrapped.status, 503)
@@ -175,7 +175,7 @@ test('REST shared wrapper reports 5xx and thrown errors, normalizes registered d
   assert.match(files[0].description, /CLI call failed on the server/)
   assert.equal(files[0].description.includes('private-board-id'), false)
   assert.match(comments.at(-1).text, /<p>Surface: cli<\/p>/)
-  assert.match(comments.at(-1).text, /<p>Tool: \/api\/mcp\/projects\/:projectId\/members<\/p>/)
+  assert.match(comments.at(-1).text, /<p>Tool: \/api\/mcp\/projects\/:projectId\/labels<\/p>/)
   const failure = new Error('private exception')
   await assert.rejects(wrapMcpRoute(async () => { throw failure })(request), (error) => error === failure)
   await drain(); assert.equal(files.length, 2)
