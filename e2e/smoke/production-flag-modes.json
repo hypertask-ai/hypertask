@@ -37,7 +37,6 @@
     "htpr-7745-builtin-board-skills": "EVERYONE",
     "htpr-7766-chat-shortcuts": "EVERYONE",
     "htpr-7769-ai-team-settings": "OWNER_AND_QA",
-    "htpr-7807-empty-view-columns": "EVERYONE",
     "htpr-7881-chat-board-scope": "EVERYONE",
     "htpr-7939-grok-gemini4-models": "OWNER_AND_QA",
     "htpr-7980-stripe-portal-billing": "OWNER_AND_QA",
