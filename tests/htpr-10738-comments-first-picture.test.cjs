@@ -140,16 +140,16 @@ test("a comment keeps its text on screen while its editor loads", async (t) => {
   assert.equal(visibleText(), COMMENTS[0].text);
 });
 
-function commentField(task, route = { pathname: "/detail/project-7049/42", dock: false }) {
+function commentField(task, route = { pathname: "/detail/project-7049/42", dock: false }, thumbButtons = false) {
   return loadModule(`${FOLDER}/CommentContainer/NewCommentComponent.tsx`, {
-    ...nothingBy("@/components/Global/MobileCreateTaskButton", "../../TaskOptions/RemindMeTaskDetail"),
+    ...nothingBy("@/components/Global/MobileCreateTaskButton", "../../PhoneTicket/PhoneTicketActions", "../../TaskOptions/RemindMeTaskDetail"),
     "next/dynamic": loadingEditor(),
     "@/models/model": {},
     "@/lib/state": { useRecoilState: () => React.useState(false) },
     "@/store": {},
     "@/hooks/Task Detail/CommentAndDescriptionHooks/useSaveContent": { default: () => ({}) },
     "@/hooks/Task Detail/useArchiveAndNavigate": { default: () => ({}) },
-    "@/hooks/useFlag": { useFlag: () => true },
+    "@/hooks/useFlag": { useFlag: (flag) => flag !== "htpr-10923-thumb-buttons" || thumbButtons },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(true) },
     "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => task },
     "@/lib/contexts/TaskDetail/DescriptionProvider": { useDescriptionAndCommentsContext: () => ({}) },
@@ -177,6 +177,15 @@ test("the phone leaves room for the inbox buttons above the comment field from t
   const withButtons = await roomFor(1);
   assert.equal(document.body.textContent.includes("Remove notification"), true);
   assert.deepEqual([plain, withButtons], [74, 106]);
+});
+
+test("Ask AI and New task get the same room with or without an inbox item", async (t) => {
+  const { show } = browser(t);
+  const roomFor = async (inboxItems) => {
+    await show(React.createElement(commentField(phoneTask(inboxItems), undefined, true), { key: inboxItems }));
+    return document.querySelector('#bottom + [aria-hidden="true"]').style.height;
+  };
+  assert.deepEqual([await roomFor(0), await roomFor(1)], ["126px", "126px"]);
 });
 
 test("the phone comment field of a ticket opened from the inbox sits at the bottom from the first picture", async (t) => {
