@@ -19,7 +19,7 @@ import { TBoardSortingLevel } from "@/models/Views/model";
 import { sanitizeBoardFilters } from "@/utils/helperFunctions/Views/BoardFilterSanitizer";
 import { getViewUrl } from "@/utils/controllers/projects/views/viewsHelperAPIfunctions";
 import { isViewCallerError, plainViewError, viewMutationRefusal } from "@/lib/mcp/views/viewRefusal";
-import { isSubtaskSetting } from "@/models/Views/model";
+import { viewsUpdateOperation, type GetViewResponse, type UpdateViewRestBody, type ViewIdRestParams } from "@/lib/mcp/registry/views";
 
 export interface AppliedViewItem extends ListViewItem {
   board_sorting_mode: SortingMode;
@@ -31,12 +31,9 @@ export interface AppliedViewItem extends ListViewItem {
   board_empty_sections?: EmptySections;
 }
 
-export interface GetViewResponse {
-  success: boolean;
-  view: AppliedViewItem;
-}
+export type { GetViewResponse };
 
-export async function GET(request: NextRequest, props: { params: Promise<{ viewId: string }> }) {
+export async function GET(request: NextRequest, props: { params: Promise<ViewIdRestParams> }) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const params = await props.params;
   try {
@@ -196,7 +193,7 @@ function toViewItem(
   };
 }
 
-export async function PATCH(request: NextRequest, props: { params: Promise<{ viewId: string }> }) {
+export async function PATCH(request: NextRequest, props: { params: Promise<ViewIdRestParams> }) {
   return wrapMcpRoute(async (request: NextRequest) => {
   try {
     const rateLimited = await checkMcpRateLimit(request)
@@ -212,26 +209,23 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ vie
     const roleRefusal = await requireAgentWriteRole(ctx)
     if (roleRefusal) return roleRefusal
     const { viewId } = await props.params
-    const body = await request.json().catch(() => ({}))
+    const body: UpdateViewRestBody = await request.json().catch(() => ({}))
     const filtersProvided =
       body.label_names !== undefined ||
       body.assignee_ids !== undefined ||
       body.match !== undefined ||
       body.label_match !== undefined
-    if (
-      body.match !== undefined &&
-      body.match !== 'ALL' &&
-      body.match !== 'ANY'
-    ) {
+    const fields = viewsUpdateOperation.restRequest.shape
+    if (!fields.match.safeParse(body.match).success) {
       return NextResponse.json(
         { success: false, error: "match must be 'ALL' or 'ANY'" },
         { status: 400 }
       )
     }
-    if (body.label_match !== undefined && !['ALL', 'ANY', 'HIDE'].includes(body.label_match)) {
+    if (!fields.label_match.safeParse(body.label_match).success) {
       return NextResponse.json({ success: false, error: "label_match must be 'ALL', 'ANY', or 'HIDE'" }, { status: 400 })
     }
-    if (body.subtask_setting !== undefined && !isSubtaskSetting(body.subtask_setting)) {
+    if (!fields.subtask_setting.safeParse(body.subtask_setting).success) {
       return NextResponse.json(
         {
           success: false,
@@ -284,7 +278,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ vie
   })(request)
 }
 
-export async function DELETE(request: NextRequest, props: { params: Promise<{ viewId: string }> }) {
+export async function DELETE(request: NextRequest, props: { params: Promise<ViewIdRestParams> }) {
   return wrapMcpRoute(async (request: NextRequest) => {
   try {
     const rateLimited = await checkMcpRateLimit(request)

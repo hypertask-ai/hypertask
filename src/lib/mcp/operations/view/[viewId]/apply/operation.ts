@@ -6,8 +6,9 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { applyView } from "@/lib/mcp/views/services";
 import { isViewCallerError, plainViewError, viewMutationRefusal } from "@/lib/mcp/views/viewRefusal";
+import type { ApplyViewResponse, ViewIdRestParams } from "@/lib/mcp/registry/views";
 
-export async function POST(request: NextRequest, props: { params: Promise<{ viewId: string }> }) {
+export async function POST(request: NextRequest, props: { params: Promise<ViewIdRestParams> }) {
   return wrapMcpRoute(async (request: NextRequest) => {
   try {
     const rateLimited = await checkMcpRateLimit(request);
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ view
     if (roleRefusal) return roleRefusal;
     const { viewId } = await props.params;
     const result = await applyView({ viewId, userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope });
-    return NextResponse.json({ success: true, ...result });
+    return NextResponse.json({ success: true, ...result } satisfies ApplyViewResponse);
   } catch (error) {
     const refusal = refusalOf(error)
     if (refusal) return refusalResponse(refusal)

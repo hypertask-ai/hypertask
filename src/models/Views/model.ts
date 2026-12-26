@@ -37,10 +37,6 @@ export const sortingModeLabel = (mode: SortingMode): string => sortingModeLabels
 export const SORTING_MODES = Object.values(SortingMode) as [SortingMode, ...SortingMode[]]
 export const SUBTASK_SETTINGS = Object.values(SubtaskSetting) as [SubtaskSetting, ...SubtaskSetting[]]
 
-export function isSubtaskSetting(value: unknown): value is SubtaskSetting {
-    return typeof value === "string" && SUBTASK_SETTINGS.includes(value as SubtaskSetting)
-}
-
 export function boardDefaultSubtaskSetting(
     setting: TBoardSubtaskSetting | null | undefined
 ): TBoardSubtaskSetting {
