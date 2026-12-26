@@ -1,3 +1,4 @@
+import EmptyDescriptionHint from "./EmptyDescriptionHint";
 import { useTiptapGlobalContext } from "@/lib/contexts/TaskDetail/TiptapProvider";
 import React, { useContext } from "react";
 import styles from "@/styles/tiptap.module.scss";
@@ -82,12 +83,7 @@ const TiptapEditor = () => {
         onKeyDown={(e) => toggleHighlightHandler(false)}
         tabIndex={stack ? 0 : -1}
       >
-        {mode === "read-edit-description" && !isEditable && editor?.isEmpty && (
-          <div className="pointer-events-none absolute inset-0 z-10 text-[#AEB4BC]">
-            <h2 className="text-subheading font-bold">Add Description</h2>
-            <p>Tip: Double tap to edit</p>
-          </div>
-        )}
+        {mode === "read-edit-description" && !isEditable && editor?.isEmpty && <EmptyDescriptionHint isMbl />}
         {editor ? (
           <EditorContent
             onClick={(e) => !passTapsUp && !editor?.isFocused && e.stopPropagation()}
@@ -136,12 +132,7 @@ const TiptapEditor = () => {
         onKeyDown={(e) => toggleHighlightHandler(false)}
         tabIndex={stack ? 0 : -1}
       >
-        {mode === "read-edit-description" && !isEditable && editor?.isEmpty && (
-          <div className="pointer-events-none absolute inset-0 z-10 text-[#AEB4BC]">
-            <h2>Add Description</h2>
-            <p>Tip: Hit ENTER to edit mode or CTRL+D to jump here</p>
-          </div>
-        )}
+        {mode === "read-edit-description" && !isEditable && editor?.isEmpty && <EmptyDescriptionHint isMbl={false} />}
         {editor ? (
           <>
             {deferStartupExtras

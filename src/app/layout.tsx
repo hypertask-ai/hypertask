@@ -144,6 +144,7 @@ export default async function RootLayout(
     <html
       lang="en"
       data-phone-zoom={phoneZoom ? "true" : undefined}
+      data-task-box-outlines="1"
       suppressHydrationWarning
       className={`${themeClassName} ${inter.variable} ${newsreader.variable} ${ibmPlexSans.variable} ${inter.className}`}
       data-theme={themeValue === "rounded" ? initialResolvedTheme : themeValue}
