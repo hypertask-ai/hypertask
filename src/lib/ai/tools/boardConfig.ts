@@ -115,6 +115,7 @@ export function createBoardConfigTool(context: ToolContext) {
 
         if (input.action === "get_instructions") {
           const instruction = await prisma.aI_Custom_Instructions.findFirst({
+            relationLoadStrategy: "join",
             where: { projectId: input.project_id },
             include: { attachments: true },
           });
@@ -154,6 +155,7 @@ export function createBoardConfigTool(context: ToolContext) {
           : {};
         const instruction = existing
           ? await prisma.aI_Custom_Instructions.update({
+            relationLoadStrategy: "join",
             where: { id: existing.id },
             data: {
               customInstruction: input.custom_instruction,
@@ -163,6 +165,7 @@ export function createBoardConfigTool(context: ToolContext) {
             include: { attachments: true },
           })
           : await prisma.aI_Custom_Instructions.create({
+            relationLoadStrategy: "join",
             data: {
               projectId: input.project_id,
               customInstruction: input.custom_instruction,
