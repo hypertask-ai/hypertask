@@ -8491,24 +8491,6 @@
         "tags": [
           "tasks.assignment"
         ],
-        "parameters": [
-          {
-            "name": "attachment_id",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "task_id",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "Successful response",
