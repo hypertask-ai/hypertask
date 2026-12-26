@@ -3,7 +3,7 @@
 import BackButton from "@/components/Buttons/BackButton";
 import { SplitTitle } from "@/components/Common/TaskRowComponents/TaskListRow";
 import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/AppShellRail";
-import TapToOpenTaskCard from "@/components/PageComponents/Kanban/KanbanTaskComponents/TapToOpenTaskCard";
+import { AgendaRow } from "@/components/PageComponents/Calendar/MobileCalendar";
 import TableView from "@/components/PageComponents/Kanban/TableView/TableView";
 import { useGetUserDrafts } from "@/hooks/General/useGetUserDrafts";
 import useClickOutside from "@/hooks/MultiPages/useClickOutside";
@@ -734,7 +734,7 @@ const MyTasks = ({
           renderCard={
             phoneCards
               ? (task, onOpen) => (
-                  <TapToOpenTaskCard
+                  <AgendaRow
                     task={task}
                     project={task.project}
                     hasDraft={draftTaskIds.has(task.id)}

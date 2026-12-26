@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { addDays, isSameDay, startOfWeek } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ITask } from "@/models/model";
 import { Calendar as CalendarCommon } from "@/components/Common/Calendar";
 import { useCalendarContext } from "@/lib/contexts/Calendar/calendar.context";
 import {
@@ -13,9 +14,10 @@ import {
 import { useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { calendarConfig } from "@/lib/configs/ calendar.config";
 import { cn } from "@/utils/undoActions/helperFuncs";
-import TapToOpenTaskCard from "@/components/PageComponents/Kanban/KanbanTaskComponents/TapToOpenTaskCard";
+import KanbanTaskCard from "@/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard";
 import { useGetUserDrafts } from "@/hooks/General/useGetUserDrafts";
 import CalendarSplitsRow from "./CalendarSplitsRow";
+import { splitAssignees } from "@/lib/assignees";
 
 const WeekStrip = () => {
   const { currentDate, currentDay, handleDateSelect, getTasksForDate } =
@@ -150,6 +152,49 @@ const WeekStrip = () => {
   );
 };
 
+export const AgendaRow = ({
+  task,
+  project,
+  hasDraft,
+  onOpen,
+}: {
+  task: ITask;
+  project: ITask["project"];
+  hasDraft: boolean;
+  onOpen: () => void;
+}) => {
+  const openFromCardControl = () => onOpen();
+  const { humanAssignees, agentAssignees } = splitAssignees(task.assignees);
+
+  return (
+    <KanbanTaskCard
+      task={task}
+      project={project}
+      currentSetting="None"
+      assignedUsers={humanAssignees}
+      agentAssignees={agentAssignees}
+      blockingUser={task.waitingOnUser ?? undefined}
+      active={false}
+      hover={false}
+      hasDraft={hasDraft}
+      openDetail={onOpen}
+      updateActiveItemAndItemInView={() => {}}
+      setShowAssignModal={openFromCardControl}
+      setShowEstimateModal={openFromCardControl}
+      setShowPriorityModal={openFromCardControl}
+      setShowCreateLabelModal={openFromCardControl}
+      toggleDueDate={openFromCardControl}
+      toggleDelete={openFromCardControl}
+      markTaskAsDone={openFromCardControl}
+      archiveNotificationCallback={openFromCardControl}
+      handleStarTask={openFromCardControl}
+      eHandler={openFromCardControl}
+      onParentTaskClick={openFromCardControl}
+      onSubtaskClick={openFromCardControl}
+    />
+  );
+};
+
 const Agenda = () => {
   const { currentDay, getTasksForDate, handleTaskClick } = useCalendarContext();
   const currentUser = useRecoilValue(currentUserAtom);
@@ -166,7 +211,7 @@ const Agenda = () => {
   return (
     <div className="flex min-h-0 flex-1 flex-col space-y-1 overflow-y-auto px-[14px] pb-[14px] pt-1">
       {tasksForSelectedDay.map((task) => (
-        <TapToOpenTaskCard
+        <AgendaRow
           key={task.id}
           task={task}
           project={task.project}
