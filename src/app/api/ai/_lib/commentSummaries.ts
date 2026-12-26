@@ -17,6 +17,7 @@ import { generateText } from "ai";
 
 import { convertHtmlToText } from "@/app/api/ai/_lib/taskContent";
 import { resolveSystemModel } from "@/app/api/ai/_lib/systemModelLadder";
+import type { CommentId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { findSharedAiAllowanceError } from "@/app/api/ai/_lib/allowanceError";
 
@@ -32,7 +33,7 @@ export function getCommentSummaryTargetLines(wordCount: number) {
   return Math.min(6, Math.max(1, Math.floor(wordCount / 120)));
 }
 
-export async function generateAndStoreCommentSummary(commentId: number) {
+export async function generateAndStoreCommentSummary(commentId: CommentId) {
   let allowanceFallbacksEnabled = false;
   try {
     const comment = await prisma.comment.findUnique({
