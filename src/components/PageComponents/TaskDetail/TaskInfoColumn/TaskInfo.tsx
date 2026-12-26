@@ -259,6 +259,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
       </TaskInfoValue>
     </TaskInfoRow>
   );
+  const titleHeight = dynamicTopValue ? `${dynamicTopValue}px` : "var(--ticket-title-h, 0px)";
   return (
     <TaskInfoColumnContainer
       heightVariant="fit"
@@ -266,8 +267,8 @@ const TaskInfo = (props: ITaskInfoContainer) => {
         _mbl
           ? { top: dynamicTopValue }
           : {
-              top: dynamicTopValue + 16,
-              maxHeight: `calc(100dvh - ${dynamicTopValue}px - 32px)`,
+              top: `calc(${titleHeight} + 16px)`,
+              maxHeight: `calc(100dvh - ${titleHeight} - 32px)`,
               overflowY: "auto",
               scrollbarGutter: cachedLayout ? "stable" : undefined,
               overscrollBehavior: "contain",

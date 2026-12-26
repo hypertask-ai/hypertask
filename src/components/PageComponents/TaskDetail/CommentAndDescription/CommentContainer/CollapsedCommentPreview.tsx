@@ -20,15 +20,20 @@ const getAttachmentPreview = (attachments?: IAttachment[]) => {
   return "Attachment";
 };
 
-const stripHtmlFallback = (html: string) => html.replace(/<[^>]*>/g, " ");
+const BLOCK_TAG = /<(?=\/?(?:p|div|li|ul|ol|h[1-6]|br|hr|blockquote|pre|t[rdh])\b)/gi;
+
+const separateBlocks = (html: string) => html.replace(BLOCK_TAG, " <");
+
+const stripHtmlFallback = (html: string) => html.replace(/<[^>]*>/g, "");
 
 const getCollapsedCommentPreview = (
   commentText: string,
   attachments: IAttachment[] | undefined,
   canParseHtml: boolean
 ) => {
+  const separated = separateBlocks(commentText);
   const plainText = normalizePreviewText(
-    (canParseHtml ? convertToPlain(commentText) : undefined) ?? stripHtmlFallback(commentText)
+    (canParseHtml ? convertToPlain(separated) : undefined) ?? stripHtmlFallback(separated)
   );
 
   if (plainText) return plainText.slice(0, MAX_PREVIEW_LENGTH);
