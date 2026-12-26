@@ -1,4 +1,5 @@
 
+import type { ProjectId, UserId } from "@/lib/ids";
 import { escapeHtml } from "@/utils/htmlEscape";
 
 const taskDetailConfig = {
@@ -111,13 +112,13 @@ const taskDetailConfig = {
     taskDetailPattern: "/detail/project-",
     commentHashPrefix: "#comment-",
     templates: {
-      commentLink: (projectId: number, uniqueIndex: string, ticketNumber: string, commentIndex: number) => {
+      commentLink: (projectId: ProjectId | number, uniqueIndex: string, ticketNumber: string, commentIndex: number) => {
         const safeProjectId = encodeURIComponent(String(projectId));
         const safeUniqueIndex = encodeURIComponent(uniqueIndex);
         const safeCommentIndex = encodeURIComponent(String(commentIndex));
         return `<a target="_blank" rel="noopener noreferrer nofollow" href="${taskDetailConfig.urls.taskDetailPattern}${safeProjectId}/${safeUniqueIndex}${taskDetailConfig.urls.commentHashPrefix}${safeCommentIndex}">${escapeHtml(ticketNumber)}</a>`;
       },
-      mention: (displayName: string, userId: number) => {
+      mention: (displayName: string, userId: UserId | number) => {
         const escapedDisplayName = escapeHtml(displayName);
         const escapedUserId = escapeHtml(userId);
         return `<span data-type="mention" class="mention" data-id="${escapedDisplayName}" data-label="name-${escapedUserId}" uniqueindex="" projectid="">${escapedDisplayName}</span>`;
