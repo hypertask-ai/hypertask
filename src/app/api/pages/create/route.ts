@@ -13,6 +13,7 @@ import {
   createPage,
   type PageContentType,
 } from '@/utils/controllers/pages/pageService'
+import type { UserId } from '@/lib/ids'
 
 type CreatePageBody = {
   project_id?: unknown
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
   try {
     const currentUser = await loadCurrentUser(request.headers, true).catch(() => null)
 
-    let userId: number
+    let userId: UserId | number
     if (currentUser) {
       userId = currentUser.userId
     } else {
