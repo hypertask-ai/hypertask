@@ -1,7 +1,7 @@
 import { ModalContainerCustom, ModalHeaderComp, ModalInput } from '@/components/Common/CommonModalComponents';
 import { useGetAllProjectsMinimal } from '@/hooks/MultiPages/useGetAllProjectsMinimal';
 import { inViewObjectAtom } from '@/store';
-import axios from 'axios';
+import { postJsonWithResponse } from '@/lib/httpClient';
 import { useFormik } from 'formik';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -69,7 +69,7 @@ const MoveTaskGlobal = (props:IProps) => {
                 sectionId:formik.values.sectionId,
                 projectId:formik.values.projectId
             }
-            const response = await axios.post("/api/tasks/create",body)
+            const response = await postJsonWithResponse("/api/tasks/create",body)
             console.log("🚀 ~ file: index.tsx:60 ~ handleFormSubmit ~ response:", response)
             
             if (response.status===200){

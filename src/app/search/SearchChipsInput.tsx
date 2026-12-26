@@ -485,7 +485,7 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
       </div>
       {open && layoutRequested ? (
         <div ref={pickerRef} id={listId} role="listbox" aria-label="Search suggestions" data-search-layout
-          style={pickerStyle} className={`w-full min-w-0 ${mobileOverlay ? "bg-containerBackground" : "mt-4"}`} onMouseDown={(event) => event.preventDefault()}>
+          style={pickerStyle} className={`w-full min-w-0 ${mobileOverlay ? "bg-containerBackground" : isMobile ? "mt-3" : "mt-4"}`} onMouseDown={(event) => event.preventDefault()}>
           {tips ? <>
             <h2 className="mb-2 text-meta font-medium text-text-light-gray">Recent searches</h2>
             {rows.filter((row) => row.kind === 'recent').map((row) => renderRow(row, rows.indexOf(row)))}

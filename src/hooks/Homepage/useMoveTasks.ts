@@ -210,6 +210,7 @@ const useMoveTasks = (props: IUseMoveTasks) => {
         body: JSON.stringify({ newTask: { id: aboveItem.id, ranking: item.ranking } })
       })
     ])
+    return undefined;
 
   };
 
@@ -289,6 +290,7 @@ const useMoveTasks = (props: IUseMoveTasks) => {
         body: JSON.stringify({ newTask: { id: belowItem.id, ranking: item.ranking } }),
       }),
     ]);
+    return undefined;
 
   };
 

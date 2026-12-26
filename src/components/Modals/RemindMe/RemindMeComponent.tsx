@@ -171,6 +171,7 @@ const RemindMeComponent = (props: Props) => {
       upHandler();
       return true;
     }
+    return undefined;
   }
 
   const upHandler = () => {

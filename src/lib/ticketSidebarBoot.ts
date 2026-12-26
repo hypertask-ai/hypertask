@@ -19,6 +19,10 @@ html[data-ticket-sidebar="overlay"] [data-ai-chat-slot] {
   right: 0;
   z-index: var(--z-sticky);
 }
+html[data-ticket-sidebar="reserved"] #gear,
+html[data-ticket-sidebar="overlay"] #gear {
+  --ai-chat-width: var(--ticket-sidebar-width) !important;
+}
 `;
 
 export function buildTicketSidebarBootScript({
