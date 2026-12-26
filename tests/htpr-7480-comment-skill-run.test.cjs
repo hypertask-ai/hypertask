@@ -36,8 +36,8 @@ async function pick({ mode = "create-comment", base = false, keyboard = false, t
       };
     },
   };
-  const onEvent = event => events.push(event.detail);
-  window.addEventListener("ai-task-writer-trigger", onEvent);
+  const onEvent = ({ detail }) => events.push({ targetId: detail.targetId, slug: detail.skill.slug, name: detail.skill.name });
+  window.addEventListener("comment-slash-skill", onEvent);
   const load = loader({
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/keys": {},
@@ -89,17 +89,20 @@ async function pick({ mode = "create-comment", base = false, keyboard = false, t
     if (events.length) {
       assert.equal(writer, false, "comment skills run in the sidebar instead of the inline writer");
       assert.equal(trigger, undefined);
-      assert.deepEqual(runs, [{ taskId: 123, prompt: events[0].prompt, text: "Before  after" }], "the targeted comment editor runs the skill with the intact prompt");
+      assert.equal(runs.length, 1, "the targeted comment editor runs the skill once");
+      assert.deepEqual([runs[0].taskId, runs[0].text], [123, ""]);
+      assert.match(runs[0].prompt, new RegExp(`Skill: ${events[0].name}`));
+      assert.match(runs[0].prompt, /Comment draft:\nBefore  after/);
     }
     return { content, events, visible: Boolean(item) };
   } finally { view.close(); }
 }
 
-test("comment skill picks remove only the slash query and run the skill for that editor with the intact prompt", async () => {
+test("comment skill picks remove only the slash query and run the skill for that editor with the draft", async () => {
   for (const mode of ["create-comment", "read-edit-comments"]) for (const keyboard of [false, true]) {
     const targetId = mode === "create-comment" ? "comment-input" : "comment-2";
     assert.deepEqual(await pick({ mode, keyboard, targetId }), {
-      content: "Before  after", events: [{ targetId, prompt: "/deeper " }], visible: true,
+      content: "Before  after", events: [{ targetId, slug: "deeper", name: "Deeper" }], visible: true,
     });
   }
 });
@@ -116,7 +119,7 @@ test("non-skill commands and untargeted editors keep their original command beha
 
 test("edited-comment skill picks target the editor id even when the comment wrapper has no id", async () => {
   assert.deepEqual(await pick({ mode: "read-edit-comments", targetId: "comment-7480", skills: [{ ...skill, slug: "qa-7480-check" }] }), {
-    content: "Before  after", events: [{ targetId: "comment-7480", prompt: "/qa-7480-check " }], visible: true,
+    content: "Before  after", events: [{ targetId: "comment-7480", slug: "qa-7480-check", name: "Deeper" }], visible: true,
   });
 });
 

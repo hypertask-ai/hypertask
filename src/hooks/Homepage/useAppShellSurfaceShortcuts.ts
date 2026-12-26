@@ -18,8 +18,6 @@ import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import useKanbanViews from "@/hooks/Homepage/Views/useKanbanViews";
 import { areGlobalShortcutsEnabled } from "@/lib/keyboard/globalShortcutRoutes";
 import { boardContextFromPath, buildSearchUrl } from "@/lib/searchArchive";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-9686-hide-left-sidebar";
 import { useLeftSidebarHidden } from "@/hooks/General/useLeftSidebarHidden";
 import { isLeftSidebarShortcut, LEFT_SIDEBAR_TOGGLE_EVENT } from "@/lib/leftSidebar";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
@@ -45,7 +43,6 @@ const useAppShellSurfaceShortcuts = ({
   const { changeBoardLayout, setBoardLayoutForNavigation } = useKanbanViews(currentProject);
   const [, setRailExpanded] = useRecoilState(appShellRailExpandedAtom);
   const timeTrackingEnabled = !!currentProject?.timeTrackingEnabled;
-  const hideLeftSidebar = useFlag(HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG);
   const { toggle: toggleLeftSidebar } = useLeftSidebarHidden();
   const isApple = useDeviceContext();
 
@@ -153,7 +150,7 @@ const useAppShellSurfaceShortcuts = ({
 
   const sidebarKeysLive = appShellRailOn && areGlobalShortcutsEnabled(pathname);
   useEffect(
-    hideLeftSidebar && listen
+    listen
       ? () => {
           const toggle = () => void toggleLeftSidebar();
           const handleLeftSidebarKey = (event: KeyboardEvent) => {
@@ -169,7 +166,7 @@ const useAppShellSurfaceShortcuts = ({
           };
         }
       : () => {},
-    [hideLeftSidebar, listen, sidebarKeysLive, isApple, toggleLeftSidebar]
+    [listen, sidebarKeysLive, isApple, toggleLeftSidebar]
   );
 
   return { navigateToBoard, navigateToSearch };

@@ -1,10 +1,11 @@
+import type { AgentId, UserId } from "@/lib/ids";
 import type { IAgent, IUser } from "@/models/model";
 
 type AssigneeRow = {
   id: number | string;
-  userId?: number | null;
+  userId?: UserId | number | null;
   user?: IUser | null;
-  agentId?: string | null;
+  agentId?: AgentId | string | null;
   agent?: IAgent | null;
   displayName?: string;
   photoURL?: string;
