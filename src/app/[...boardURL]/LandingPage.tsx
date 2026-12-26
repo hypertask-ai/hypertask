@@ -11,7 +11,8 @@ import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import BoardDocumentBoundary from "@/lib/firstScreen/BoardDocumentBoundary";
 import { getBoardDocument } from "@/lib/firstScreen/boardDocument";
 import type { LandingPageInput } from "./LandingPageShared";
-
+import { buildPreviousBoardCookie, findLocalBoardProject, hydrateCachedBoard, isWaitingForBoardHydration, repairBoardUrlParams, resolveLocalDatabasePilot } from "./landingPageHelpers";
+import type { BoardAccessState, NetworkAccessState, SurfaceResolution, useLandingBoardAccessContext, useLandingBoardHydrationContext, useLandingBoardQueryContext } from "./landingPageHelpers";
 
 import { BoardRenderSnapshot, EMPTY_NOTIFICATION_COUNT, useCommittedBoardReadinessTrace, AppShellRail, TrialModal, ViewTabsBar, ShellViewControls, GuestAuthLinks, Header, TableView } from "./LandingPageShared";
 export { type LandingPageInput } from "./LandingPageShared";
@@ -26,8 +27,6 @@ import { showCommandsAtom, currentProjectAtom, boardLayoutAtom, boardLayoutPrefe
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-
-
 import { useRouter, useSearchParams } from "next/navigation";
 import { ActiveBoardPayloadUnavailableError, PROJECTS_ALL_QUERY_KEY, purgeRevokedBoardTaskQueries, isRevocationStillActiveBoard, normalizeRequestedProjectId, type ProjectsAuthorizationContext, revokeBoardAccess, useGetAllBoards } from "@/hooks/Homepage/useGetBoards";
 import { useGetNotificationCount } from "@/hooks/Inbox/useGetNotifications";
@@ -37,10 +36,10 @@ import HomePage from "@/components/PageComponents/Kanban/KanbanHomepageComponent
 import { KanbanModalsProvider } from "@/lib/contexts/Kanban/KanbanContainer/KanbanModalContext";
 
 import { addLastActivityAt } from "@/utils/api/helperFunctions";
-import { BOARD_TASKS_KEY, fetchBoardTasks, hydrateBoardWithPayload, isBoardPayloadHydrated, isBoardTasksPayload } from "@/utils/api/Homepage";
+import { BOARD_TASKS_KEY, fetchBoardTasks, isBoardPayloadHydrated, isBoardTasksPayload } from "@/utils/api/Homepage";
 
 import { MOBILE_BOARD_SWITCHER_QUERY_KEY } from "@/hooks/MultiPages/useGetAllAccessibleBoardList";
-import { getActiveBoardLayoutPreferenceFromProject, getActiveSortingModeFromProject, getViewFromProject, pinProjectToUrlView, resolveBoardLayoutFromSurface } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
+import { getActiveBoardLayoutPreferenceFromProject, getActiveSortingModeFromProject, pinProjectToUrlView, resolveBoardLayoutFromSurface } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
 import { TBoardSortingViewMode } from "@/models/Views/model";
 
 import { useDeferredSubscriptionCheck } from "@/hooks/General/useDeferredSubscriptionCheck";
@@ -52,8 +51,6 @@ import { isGuestUser } from "@/lib/demo/guest";
 import { markSidebarOnboardingWelcome } from "@/lib/aiChat/guestAutoOpen";
 import NoBoardsEmptyState from "./NoBoardsEmptyState";
 
-
-
 import { getActiveBoardViewId } from "@/lib/constants/builtinViews";
 
 import CycleBoardMeta from "@/components/PageComponents/Kanban/HeaderComponents/CycleBoardMeta";
@@ -64,20 +61,14 @@ import { getBoardSyncPilotEnabled } from "@/lib/boardSync/pilot";
 import { useBoardStartup } from "@/lib/contexts/boardStartupContext";
 import { discardEarlyBoardBootstrap } from "@/lib/boardBootstrap/earlyBoardBootstrap";
 
-
 import { getNextRouterAwareHistoryState } from "@/lib/navigation/nextHistoryState";
 import { shouldReleaseSecondaryStartupOnBoardRequest } from "@/lib/boardStartup/secondaryRequests";
 import { clearRevokedBoardMarker, clearRevokedBoardReadModel } from "@/lib/localReadModels/clear";
-
-
-type useLandingBoardAccessContext = Pick<LandingPageInput, "slugsProp" | "user">;
-
 
 export function useLandingBoardAccess(context: useLandingBoardAccessContext) {
   const {
   slugsProp, user,
   } = context;
-
 
 const queryClient = useQueryClient();
 const setRouteCurrentProject = useSetRecoilState(currentProjectAtom)
@@ -99,16 +90,9 @@ const requestedSurface = searchParams?.get('tutorial') === '1'
   : searchParams?.get('surface')
 const surfaceInitializationKey = `${slugs}:${currentView ?? 'default'}:${requestedSurface === 'board' || requestedSurface === 'table' ? requestedSurface : 'inherit'}`
 const [surfaceInitializedFor, setSurfaceInitializedFor] = useState<string | null>(null)
-const surfaceResolutionRef = useRef<{
-  key: string;
-  origin: "indexeddb" | "network";
-  appliedLayout: "board" | "table";
-  userChangeVersionAtApply: number;
-} | null>(null)
+const surfaceResolutionRef = useRef<SurfaceResolution | null>(null)
 const pendingProgrammaticSurfaceRef = useRef<"board" | "table" | null>(null)
-const requestedProjectId = Number.isInteger(Number(slugs)) && Number(slugs) > 0
-  ? Number(slugs)
-  : null
+const requestedProjectId = normalizeRequestedProjectId(slugs)
 const document = getBoardDocument(useFirstScreenSurface(user.id), user.id, requestedProjectId);
 const isGuest = isGuestUser(user);
 const boardAccessKey = `${user.id}:${requestedProjectId ?? "none"}`
@@ -125,15 +109,8 @@ const readinessTraceScope = useCommittedBoardReadinessTrace({
   projectId: requestedProjectId,
   routeEntryId: readinessRouteEntryId,
 })
-const [boardAccess, setBoardAccess] = useState<{
-  key: string;
-  status: "pending" | "local" | "authorized" | "denied";
-}>({ key: boardAccessKey, status: document ? "authorized" : "pending" })
-const [networkAccess, setNetworkAccess] = useState<{
-  key: string;
-  generation: number;
-  requestId: string | null;
-}>({
+const [boardAccess, setBoardAccess] = useState<BoardAccessState>({ key: boardAccessKey, status: document ? "authorized" : "pending" })
+const [networkAccess, setNetworkAccess] = useState<NetworkAccessState>({
   key: boardAccessKey,
   generation: 0,
   requestId: document?.scope.generation ?? null,
@@ -142,13 +119,7 @@ const [syncedBoardPilotEnabled, setSyncedBoardPilotEnabled] = useState(() =>
   getBoardSyncPilotEnabled(pilotParameter),
 )
 const [pilotPreferenceResolved, setPilotPreferenceResolved] = useState(true)
-const localDatabasePilotEnabled =
-  !isGuest &&
-  (pilotParameter === "0"
-    ? false
-    : pilotParameter === "1"
-      ? true
-      : syncedBoardPilotEnabled)
+const localDatabasePilotEnabled = resolveLocalDatabasePilot(isGuest, pilotParameter, syncedBoardPilotEnabled)
 const pilotExplicitlyDisabled =
   pilotPreferenceResolved && !localDatabasePilotEnabled
 const [boardLayout, setBoardLayout] = useRecoilState(boardLayoutAtom)
@@ -166,13 +137,7 @@ const markLocalBoardPublished = useCallback(
     const localData = queryClient.getQueryData<IProjectsAll>(
       PROJECTS_ALL_QUERY_KEY,
     )
-    const localProject =
-      localData?.accountId === publishedAccountId &&
-      localData.dataOrigin === "indexeddb"
-        ? localData.updatedProjects.find(
-            (project) => project.id === publishedProjectId,
-          )
-        : undefined
+    const localProject = findLocalBoardProject(localData, publishedAccountId, publishedProjectId)
     if (!localProject) return
     setRouteCurrentProject(pinProjectToUrlView(localProject, currentView, { legacyAgentAssigneeMatch: false, agentCreatorFilterEnabled: true, legacyMissingPersonalViewFilters: false }, true))
     setBoardAccess((current) =>
@@ -302,12 +267,6 @@ useEffect(() => {
   latestBoardAuthorizationProofRef, publishedAuthorizationKeyRef, publishAuthorizedLocalBoard, revokeActiveBoard,
   };
 }
-
-
-
-type useLandingBoardQueryContext = Pick<LandingPageInput, "user"> &
-  Pick<ReturnType<typeof useLandingBoardAccess>, "slugs" | "requestedProjectId" | "latestBoardAuthorizationProofRef" | "pilotExplicitlyDisabled" | "setNetworkAccess" | "boardAccessKey" | "localDatabasePilotEnabled" | "setBoardAccess" | "publishAuthorizedLocalBoard" | "revokeActiveBoard" | "queryClient" | "cancelPreparedLocalPublication" | "isMblForChat" | "releaseSecondaryStartup" | "secondaryStartupEnabled" | "boardAccess" | "networkAccess" | "readinessTraceScope">;
-
 
 export function useLandingBoardQuery(context: useLandingBoardQueryContext) {
   const {
@@ -565,14 +524,6 @@ useEffect(() => {
   };
 }
 
-
-
-type useLandingBoardHydrationContext = Pick<LandingPageInput, "user"> &
-  Pick<ReturnType<typeof useLandingBoardAccess>, "slugs" | "surfaceResolutionRef" | "lastObservedBoardLayoutRef" | "boardLayout" | "pendingProgrammaticSurfaceRef" | "surfaceInitializationKey" | "userSurfaceChangeVersionRef" | "requestedSurface" | "boardLayoutPreference" | "setBoardLayout" | "setSurfaceInitializedFor" | "searchParams" | "surfaceInitializedFor" | "currentView" | "router" | "queryClient"> &
-  Pick<ReturnType<typeof useLandingBoardSurface>, "setShowAiChatInterface" | "pinnedProject" | "projectIndex" | "hydrationFailedProjectId" | "welcomeAiHandledRef" | "setAiChatExplicitOpenAt" | "pathname" | "setProjectLookupFailed" | "hydrationRetryAttemptsRef" | "setHydrationFailedProjectId" | "hydratingRef" | "setHydrationRetryToken" | "hydrationRetryToken"> &
-  Pick<ReturnType<typeof useLandingBoardQuery>, "data" | "dataFetching" | "refetchProjects">;
-
-
 export function useLandingBoardHydration(context: useLandingBoardHydrationContext) {
   const {
   setShowAiChatInterface, slugs, pinnedProject, data, surfaceResolutionRef,
@@ -657,13 +608,8 @@ useEffect(() => {
   const currentProject = data?.updatedProjects?.[projectIndex]
   const allViews = currentProject?.project_view?.allViews
   const viewMetadataReady = Boolean(currentProject && Array.isArray(allViews))
-  const waitingForBoardHydration = Boolean(
-    currentProject &&
-    !isBoardPayloadHydrated(currentProject) &&
-    hydrationFailedProjectId !== currentProject.id
-  )
+  const waitingForBoardHydration = isWaitingForBoardHydration(currentProject, hydrationFailedProjectId)
   if (!currentProject || (!viewMetadataReady && (dataFetching || waitingForBoardHydration))) return;
-  const urlId = searchParams.get('id');
   const params = new URLSearchParams(searchParams.toString());
   let shouldReplaceUrl = false;
 
@@ -677,33 +623,7 @@ useEffect(() => {
     shouldReplaceUrl = true;
   }
 
-  if (!urlId || urlId === '' || urlId === 'undefined' || urlId === 'null' || urlId !== slugs.toString()) {
-    params.set('id', slugs.toString());
-    if (currentView) {
-      params.set('view', currentView);
-    }
-    shouldReplaceUrl = true;
-  }
-
-  const viewSlug = params.get('view')
-  const hasValidViewSlug = viewSlug === "default" || allViews?.some((view) => view.slug === viewSlug)
-  if (viewMetadataReady && currentProject && !hasValidViewSlug) {
-    const resolvedView = getViewFromProject(currentProject)
-    const resolvedViewSlug = resolvedView?.type === "Applied"
-      ? resolvedView.view.slug
-      : resolvedView?.type === "Unsaved"
-        ? currentProject.project_view?.user_project_views[0]?.appliedView?.slug ?? "default"
-        : resolvedView?.type === "Default"
-          ? "default"
-          : undefined
-    if (resolvedViewSlug) {
-      params.set('view', resolvedViewSlug)
-      shouldReplaceUrl = true
-    }
-  } else if (!viewMetadataReady && !viewSlug) {
-    params.set('view', 'default')
-    shouldReplaceUrl = true
-  }
+  if (repairBoardUrlParams(params, currentProject, slugs, currentView)) shouldReplaceUrl = true
 
   if (shouldReplaceUrl) {
     const search = params.toString();
@@ -764,14 +684,7 @@ useEffect(() => {
       }
       const boardPayload = isBoardTasksPayload(warm) ? warm : await fetchBoardTasks(proj.id, user.id)
       queryClient.setQueryData(BOARD_TASKS_KEY(proj.id, user.id), boardPayload)
-      queryClient.setQueryData(PROJECTS_ALL_QUERY_KEY, (old: any) => {
-        if (!old?.updatedProjects) return old
-        const idx = old.updatedProjects.findIndex((p: any) => p.id === proj.id)
-        if (idx < 0 || isBoardPayloadHydrated(old.updatedProjects[idx])) return old
-        const updated = [...old.updatedProjects]
-        updated[idx] = hydrateBoardWithPayload(updated[idx], boardPayload)
-        return { ...old, updatedProjects: updated }
-      })
+      queryClient.setQueryData<IProjectsAll>(PROJECTS_ALL_QUERY_KEY, (old) => hydrateCachedBoard(old, proj.id, boardPayload))
       delete hydrationRetryAttemptsRef.current[proj.id]
       setHydrationFailedProjectId((failedId) => failedId === proj.id ? null : failedId)
     } catch (e) {
@@ -811,8 +724,6 @@ const activeSortingMode: TBoardSortingViewMode = useMemo(()=>{
   retryBoardHydration, activeSortingMode,
   };
 }
-
-
 
 const  LandingPage= ({
   user,
@@ -902,16 +813,7 @@ useEffect(() => {
 useEffect(() => {
   console.log("🪵 ~ Project data fetched", !!data)
   if (data?.updatedProjects && data.updatedProjects[projectIndex] && slugs) {
-    const currentProject = data.updatedProjects[projectIndex];
-    const activeView = getViewFromProject(currentProject);
-    
-    let viewToStore = currentView;
-    if (!viewToStore && activeView && activeView.type === "Applied") {
-      viewToStore = activeView.view.slug ?? null;
-    }
-    
-    const cookieValue = `project-${slugs}|&|${viewToStore || ''}`;
-    
+    const cookieValue = buildPreviousBoardCookie(slugs, currentView, data.updatedProjects[projectIndex]);
     setClientCookie("previousBoard", cookieValue, {
       maxAge: 600 * 60 * 24 * 7,
       path: "/",
@@ -1199,7 +1101,6 @@ export function useLandingSectionReadiness(context: Pick<SectionCompProps & Retu
   boardReadinessTraceScope, _currentProject, _allProjects, _projectIndex, readinessCompletionRef,
   readinessFrameRef, readinessPaintFrameRef, markBoardUsable, releaseSecondaryStartup, readinessEntryKey,
   } = context;
-
 
 useLayoutEffect(() => {
   if (!boardReadinessTraceScope) return;
