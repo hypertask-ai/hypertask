@@ -5,6 +5,7 @@
 - Task list: `GET /api/mcp/tasks?limit=5` returns `{ success, tasks }`, newest updated first.
 - My tasks: `GET /api/mcp/tasks/mine?limit=5` returns `{ success, total, boards }` for the token's agent or user.
 - Validation: a bad `sort_order` returns 400 with `success: false`.
+- Unknown filters: `GET /api/mcp/tasks?ticket=HTPR-1` and `GET /api/mcp/time/report?project_id=15` return 400 with `code: unknown_query_parameter` and name the right parameter.
 
 ## How to get to it (user POV)
 An agent sends `Authorization: Bearer <agent token>` to `https://app.hypertask.ai/api/mcp/...`, or uses the `hypertask` CLI, which calls the same routes.
