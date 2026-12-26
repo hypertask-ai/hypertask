@@ -1,4 +1,5 @@
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
+import type { ProjectId, SectionId } from "@/lib/ids";
 import type { IApiClient } from '../../types/index';
 import { getConfig } from '../../config/index';
 import { logger } from '../../utils/logger';
@@ -23,9 +24,9 @@ export interface CreateBoardTaskResult {
   id: number;
   ticketNumber?: string;
   uniqueIndex?: number;
-  projectId: number;
+  projectId: ProjectId | number;
   title: string;
-  sectionId: number;
+  sectionId: SectionId | number;
   link?: { url: string; format: string; example: string };
 }
 

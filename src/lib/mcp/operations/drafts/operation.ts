@@ -3,6 +3,8 @@ import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRat
 import { NextRequest, NextResponse } from 'next/server'
 
 import prisma from '@/lib/prisma'
+import { draftsCreateOperation, draftsListOperation } from '@/lib/mcp/registry/drafts'
+import { readQueryParams } from '@/lib/mcp/registry/list-fields'
 import { findTaskByIdentifier, validateTaskIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask'
 import type { TaskId } from '@/lib/ids'
 
@@ -73,14 +75,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    let body: {
-      ticket_number?: string
-      task_id?: number
-      unique_index?: number
-      project_id?: number
-      draft_type: string
-      text: string
-    }
+    let body: unknown
     try {
       body = await request.json()
     } catch {
@@ -90,30 +85,23 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const { ticket_number, task_id, unique_index, project_id, draft_type, text } = body
-
-    if (!draft_type || !['description', 'comment'].includes(draft_type)) {
+    const parsed = draftsCreateOperation.restRequest.safeParse(body)
+    if (!parsed.success) {
       return NextResponse.json(
-        { success: false, error: 'Validation error', message: 'draft_type must be "description" or "comment"' },
+        { success: false, error: 'Validation error', message: parsed.error.issues[0].message },
         { status: 400 }
       )
     }
+    const { draft_type, text, ...identifier } = parsed.data
 
-    if (!text || typeof text !== 'string' || text.trim().length === 0) {
-      return NextResponse.json(
-        { success: false, error: 'Validation error', message: 'text is required and must be a non-empty string' },
-        { status: 400 }
-      )
-    }
-
-    const validation = validateTaskIdentifier({ task_id, ticket_number, unique_index, project_id })
+    const validation = validateTaskIdentifier(identifier)
     if (!validation.valid) {
       return NextResponse.json({ success: false, error: validation.error }, { status: 400 })
     }
 
     const task = await findTaskByIdentifier(
       user,
-      { task_id, ticket_number, unique_index, project_id },
+      identifier,
       ctx.agentId, undefined, ctx.teamScope
     )
     if (!task) {
@@ -213,26 +201,17 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const searchParams = request.nextUrl.searchParams
-    const taskId = searchParams.get('task_id') ? parseInt(searchParams.get('task_id')!) : null
-    const ticketNumber = searchParams.get('ticket_number') || undefined
-    const uniqueIndexParam = searchParams.get('unique_index')
-    const uniqueIndex = uniqueIndexParam ? (isNaN(parseInt(uniqueIndexParam)) ? null : parseInt(uniqueIndexParam)) : null
-    const projectId = searchParams.get('project_id') ? parseInt(searchParams.get('project_id')!) : null
+    const { restRequest } = draftsListOperation
+    const identifier = restRequest.parse(readQueryParams(restRequest, request.nextUrl.searchParams))
 
-    const validation = validateTaskIdentifier({ task_id: taskId, ticket_number: ticketNumber, unique_index: uniqueIndex, project_id: projectId })
+    const validation = validateTaskIdentifier(identifier)
     if (!validation.valid) {
       return NextResponse.json({ success: false, error: validation.error }, { status: 400 })
     }
 
     const task = await findTaskByIdentifier(
       user,
-      {
-        task_id: taskId,
-        ticket_number: ticketNumber,
-        unique_index: uniqueIndex,
-        project_id: projectId,
-      },
+      identifier,
       ctx.agentId, undefined, ctx.teamScope
     )
 
