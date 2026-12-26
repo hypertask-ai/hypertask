@@ -81,6 +81,12 @@ export function holdTicketStart() {
   }
 }
 
+export function startTicketInPlace() {
+  window.__ticketStart?.stop();
+  window.__ticketStart = undefined;
+  holdTicketStart();
+}
+
 export const startedAtComment = (link: string) => {
   const start = window.__ticketStart;
   return !!start?.comment && start.comment === link.split("-")[1] && start.path === window.location.pathname && !!document.querySelector("[data-ticket-start]");

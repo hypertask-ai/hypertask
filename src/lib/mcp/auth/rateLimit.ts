@@ -2,6 +2,7 @@ import type { NextRequest, NextResponse } from 'next/server';
 import {
   HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG,
   HTPR_10873_RATE_LIMIT_HEADERS_FLAG,
+  HTPR_10896_SHARED_AGENT_RATE_LIMIT_FLAG,
 } from '@/lib/flags/keys';
 import { createHash } from 'crypto';
 import { getRedis } from '@/lib/redis';
@@ -17,6 +18,7 @@ const LEGACY_BUDGET: McpRateLimitBudget = { standard: 120, agent: 600 }
 const RELAXED_BUDGET: McpRateLimitBudget = { standard: 600, agent: 2400 }
 const BUDGET_FLAG_TTL_MS = 30_000
 const MAX_LOCAL_COUNTS = 1_000
+const SHARED_COUNT_TIMEOUT_MS = 1_000
 
 function envLimit(name: string): number | undefined {
   const value = Number(process.env[name])
@@ -120,7 +122,7 @@ function rememberAgentCount(key: string, authenticated: boolean): number {
   return 1
 }
 
-export function rateLimitSkipsUpstash(token: string): boolean {
+export function isAgentRateLimitToken(token: string): boolean {
   if (token.startsWith('htk_')) return true
   const parts = token.split('.')
   if (parts.length !== 3) return false
@@ -147,25 +149,47 @@ function authenticatedUserId(ctx: McpAuthContext | null | undefined): number {
   return typeof ctx?.user?.id === 'number' && Number.isFinite(ctx.user.id) ? ctx.user.id : 0
 }
 
-async function agentRateLimitSkipsUpstash(
-  token: string,
-  ctx: McpAuthContext | null | undefined,
-): Promise<{ skip: boolean; authenticated: boolean }> {
-  if (!rateLimitSkipsUpstash(token)) return { skip: false, authenticated: false }
-  const { isFeatureEnabled } = await import('@/lib/flags')
-  if (typeof isFeatureEnabled !== 'function') return { skip: true, authenticated: false }
-  const { releaseFlagSnapshotUnless, withFeatureFlagSnapshot } = await import('@/lib/flags/modeCache')
-  const resolvedUserId = authenticatedUserId(ctx)
-  const authenticated = resolvedUserId !== 0
-  if (ctx !== undefined && !authenticated) return { skip: true, authenticated: false }
-  const userId = authenticated ? resolvedUserId : unverifiedUserId(token)
-  const audience = token.startsWith('htk_') ? 'cli' : 'agent'
-  const skip = await withFeatureFlagSnapshot(
-    () => Promise.resolve(true),
-    audience,
-  )
-  releaseFlagSnapshotUnless(skip)
-  return { skip, authenticated: skip && authenticated }
+type AgentCallCounter = (key: string, authenticated: boolean) => Promise<number>
+
+const countAgentCallLocally: AgentCallCounter = async (key, authenticated) => rememberAgentCount(key, authenticated)
+
+async function incrementSharedCount(key: string): Promise<number> {
+  const redis = await getRedis()
+  const count = await redis.incr(key)
+  if (count === 1) await redis.expire(key, MCP_RATE_LIMIT_WINDOW_SECONDS)
+  return count
+}
+
+const countAgentCallInSharedRedis: AgentCallCounter = async (key, authenticated) => {
+  try {
+    const { flagCacheCommand } = await import('@/lib/flags/modeCache')
+    return await flagCacheCommand(incrementSharedCount(key), SHARED_COUNT_TIMEOUT_MS)
+  } catch (error) {
+    console.warn('[MCP Rate Limit] shared agent count failed, counting in this process:', error)
+    return rememberAgentCount(key, authenticated)
+  }
+}
+
+const counterDecisions = new Map<number, { counter: AgentCallCounter; expiresAt: number }>()
+
+function rememberCounter(userId: number, counter: AgentCallCounter): AgentCallCounter {
+  if (counterDecisions.size >= MAX_LOCAL_COUNTS) counterDecisions.clear()
+  counterDecisions.set(userId, { counter, expiresAt: Date.now() + BUDGET_FLAG_TTL_MS })
+  return counter
+}
+
+async function agentCallCounter(userId: number): Promise<AgentCallCounter> {
+  const cached = counterDecisions.get(userId)
+  if (cached && cached.expiresAt > Date.now()) return cached.counter
+  try {
+    const { isFeatureEnabled } = await import('@/lib/flags')
+    if (typeof isFeatureEnabled !== 'function') return countAgentCallLocally
+    const shared = await isFeatureEnabled(HTPR_10896_SHARED_AGENT_RATE_LIMIT_FLAG, userId)
+    return shared ? rememberCounter(userId, countAgentCallInSharedRedis) : rememberCounter(userId, countAgentCallLocally)
+  } catch (error) {
+    console.warn('[MCP Rate Limit] shared count flag lookup failed, counting in this process:', error)
+    return countAgentCallLocally
+  }
 }
 
 export function classifyMcpRateLimitCount(
@@ -206,17 +230,21 @@ export async function checkMcpRateLimit(
       }
       return resolvedAuth
     }
-    const authContext = rateLimitSkipsUpstash(token) ? await auth() : undefined
+    const isAgentToken = isAgentRateLimitToken(token)
+    const authContext = isAgentToken ? await auth() : undefined
+    const authenticated = authenticatedUserId(authContext) !== 0
+    const loginFailed = authContext !== undefined && !authenticated
     const userId = authenticatedUserId(authContext) || unverified
-    const [budget, reply] = await Promise.all([relaxedRateLimitBudget(userId), rateLimitReply(userId)])
-    const agentLimit = await agentRateLimitSkipsUpstash(token, authContext)
-    if (agentLimit.skip) {
-      const count = rememberAgentCount(key, agentLimit.authenticated)
+    const [budget, reply, countAgentCall] = await Promise.all([
+      relaxedRateLimitBudget(userId),
+      rateLimitReply(userId),
+      isAgentToken && !loginFailed ? agentCallCounter(userId) : countAgentCallLocally,
+    ])
+    if (isAgentToken) {
+      const count = await countAgentCall(key, authenticated)
       return reply(request, decideMcpRateLimit(count, budget.agent, windowStartSeconds, nowSeconds))
     }
-    const redis = await getRedis()
-    const count = await redis.incr(key)
-    if (count === 1) await redis.expire(key, MCP_RATE_LIMIT_WINDOW_SECONDS)
+    const count = await incrementSharedCount(key)
 
     const countOutcome = classifyMcpRateLimitCount(count, budget)
     let limit = countOutcome === 'allow' ? Math.min(budget.standard, budget.agent) : budget.agent

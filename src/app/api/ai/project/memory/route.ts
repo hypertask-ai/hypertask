@@ -16,6 +16,7 @@ import {
   BoardMemoryBusyError,
   BoardMemoryRateLimitError,
 } from "@/app/api/ai/_lib/boardMemoryGuards";
+import type { UserId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -151,7 +152,7 @@ export async function DELETE(request: NextRequest) {
   });
 }
 
-async function withUser(handler: (userId: number) => Promise<NextResponse>) {
+async function withUser(handler: (userId: UserId | number) => Promise<NextResponse>) {
   try {
     const user = await getCurrentUserFromCookies();
     if (!user?.id) {

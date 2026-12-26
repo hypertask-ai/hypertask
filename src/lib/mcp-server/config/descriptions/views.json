@@ -1,9 +1,9 @@
 {
   "name": "hypertask_views",
   "does": "List, read, create, update, delete or switch saved board views and their filters or sorting.",
-  "use_when": "Use to persist a board presentation or choose the user’s active view.",
-  "do_not_use_when": "Do not use for a one-time task search; use hypertask_tasks list or hypertask_search instead.",
-  "parameters_and_caveats": "Reads are concise and paginated by default.",
+  "use_when": "Saving a board presentation or changing the active view.",
+  "do_not_use_when": "A one-time search; use hypertask_tasks list or hypertask_search.",
+  "parameters_and_caveats": "Reads are paginated.",
   "actions": {
     "list": {
       "tool": "hypertask_list_views",
