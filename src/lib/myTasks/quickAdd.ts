@@ -1,9 +1,10 @@
 import type { IProject, IUser } from "@/models/model";
 import createNewTaskGloballyAPIHandler from "@/utils/api/global/apiHelpers/createTaskGloballycontroller";
 import { getJson } from "@/lib/httpClient";
+import type { ProjectId, TaskId, SectionId } from "@/lib/ids";
 
 export type MyTasksQuickAddSectionDefaults = {
-  sectionId: number;
+  sectionId: SectionId | number;
   sectionTitle: string;
   ranking: string;
 };
@@ -29,7 +30,7 @@ const friendlyHttpError = (error: unknown, fallback: string): Error => {
 };
 
 export async function fetchMyTasksQuickAddSectionDefaults(
-  projectId: number,
+  projectId: ProjectId | number,
 ): Promise<MyTasksQuickAddSectionDefaults> {
   let response;
   try {
@@ -56,7 +57,7 @@ export async function createMyTasksQuickAddTask(args: {
   project: Pick<IProject, "id" | "uniqueIdentifier">;
   currentUser: IUser;
   section: MyTasksQuickAddSectionDefaults;
-}): Promise<{ id: number }> {
+}): Promise<{ id: TaskId | number }> {
   let result;
   try {
     result = await createNewTaskGloballyAPIHandler({

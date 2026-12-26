@@ -2,23 +2,24 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { IProject, IProjectsAll, ITask } from "@/models/model";
 import { isBoardRevocationTombstoned } from "@/lib/boardSync/revocationTombstone";
 import { getNextRouterAwareHistoryState } from "./nextHistoryState";
+import type { UserId, ProjectId, TaskId } from "@/lib/ids";
 
 export class TaskAccessDeniedError extends Error {}
 
-export const cachedTaskDetailKey = (accountId: number, taskId: number) =>
+export const cachedTaskDetailKey = (accountId: UserId | number, taskId: TaskId | number) =>
   ["cached-task-detail", accountId, taskId] as const;
 
 export type CachedTaskDetailLocation = {
-  accountId: number;
-  taskId: number;
-  projectId: number;
+  accountId: UserId | number;
+  taskId: TaskId | number;
+  projectId: ProjectId | number;
   uniqueIndex: number;
 };
 
 export function findCachedTaskDetail(
   queryClient: QueryClient,
-  accountId: number,
-  projectId: number,
+  accountId: UserId | number,
+  projectId: ProjectId | number,
   uniqueIndex: number,
   suppliedTask?: ITask,
 ): ITask | undefined {
@@ -48,8 +49,8 @@ export function openCachedTaskDetail({
   queryClient, accountId, projectId, uniqueIndex, href, replace = false, task,
 }: {
   queryClient: QueryClient;
-  accountId: number;
-  projectId: number;
+  accountId: UserId | number;
+  projectId: ProjectId | number;
   uniqueIndex: number;
   href: string;
   replace?: boolean;
@@ -75,7 +76,7 @@ export function openSavedComposeTask(fastOpen: boolean, openCached: () => boolea
 
 export function cachedTaskDetailLocation(
   pathname: string | null,
-  accountId: number | null,
+  accountId: UserId | number | null,
   state: { cachedTaskDetail?: CachedTaskDetailLocation } | null,
 ): CachedTaskDetailLocation | undefined {
   const location = state?.cachedTaskDetail;
