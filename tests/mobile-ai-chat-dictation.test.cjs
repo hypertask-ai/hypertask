@@ -367,11 +367,13 @@ test("mobile composer follows live recording state without remounting recorder",
     const contextScroll = container.querySelector(
       "[data-ai-chat-mobile-context-scroll]",
     );
-    const scopeControl = container.querySelector("[data-ai-chat-mobile-scope]");
     assert.ok(contextRow);
     assert.ok(contextScroll);
-    assert.ok(scopeControl);
-    assert.strictEqual(scopeControl.parentElement, contextRow);
+    assert.equal(
+      container.querySelector("[data-ai-chat-mobile-scope]"),
+      null,
+      "the phone scope chip lives in the chat header, not the composer",
+    );
     assert.doesNotMatch(contextRow.className, /overflow-/);
     assert.match(contextScroll.className, /overflow-x-auto/);
 
@@ -381,11 +383,6 @@ test("mobile composer follows live recording state without remounting recorder",
     assert.doesNotMatch(composer.className, /!rounded-lg/);
     assert.match(composer.className, /bg-ai-tiptap/);
     assert.match(composer.className, /border-0/);
-
-    const scopeButton = scopeControl.querySelector("button");
-    assert.match(scopeButton.className, /h-11/);
-    assert.match(scopeButton.className, /rounded-\[4px\]/);
-    assert.doesNotMatch(scopeButton.className, /rounded-full/);
 
     const contextBubble = container.querySelector(
       '[aria-label="Remove Hypertask from context"]',
