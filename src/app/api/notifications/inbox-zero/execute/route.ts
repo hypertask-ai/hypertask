@@ -87,7 +87,10 @@ export async function POST(request: Request) {
   }
 
   const parsed = inboxZeroExecuteBodySchema.safeParse(
-    await request.json().catch(() => null)
+    await request.json().catch((error: unknown) => {
+      console.warn("[inbox-zero execute] Could not parse the request body", error instanceof Error ? error.name : "unknown");
+      return null;
+    })
   );
   if (!parsed.success) {
     return NextResponse.json({ message: "Invalid Inbox Zero rules" }, { status: 400 });

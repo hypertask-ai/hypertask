@@ -73,7 +73,10 @@ async function readSettings(ctx: AuthContext, request: NextRequest) {
       userId: ctx.user.id,
       agentId: ctx.agentId,
       teamScope: ctx.teamScope,
-    }).catch(() => undefined);
+    }).catch((error: unknown) => {
+      console.warn("[mcp ai models status] Could not read gateway funding", error instanceof Error ? error.name : "unknown");
+      return undefined;
+    });
 
     return {
       teamId,
