@@ -10,8 +10,8 @@ import { currentUserAtom } from "@/store";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_9922_DEFER_BOARD_WARMING_FLAG, HTPR_9939_INSTANT_TICKET_OPEN_FLAG } from "@/lib/flags/keys";
 import { PRODUCT_PERFORMANCE_READY_EVENT } from "@/lib/analytics/productPerformance";
+import { loadTicketShell, useTicketHydrated, useTicketShell } from "@/hooks/Task Detail/useTicketShell";
 import { cachedTaskDetailKey, cachedTaskDetailLocation, findCachedTaskDetail, openCachedTaskDetail, type CachedTaskDetailLocation } from "@/lib/navigation/cachedTaskDetail";
-import InstantTicketShell, { useTicketHydrated } from "./InstantTicketShell";
 
 let loadedTaskDetail: typeof import("@/components/Modals/SwipeUnread/EmbeddedTaskDetail").default | undefined;
 const loadTaskDetail = () => import("@/components/Modals/SwipeUnread/EmbeddedTaskDetail").then((module) => {
@@ -131,6 +131,7 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
     const warm = () => {
       if (warming) return;
       warming = true;
+      if (instantTicketOpen) void loadTicketShell().catch(() => {});
       void loadTaskDetail().catch(() => { warming = false; });
     };
     const onIntent = (event: Event) => {
@@ -139,6 +140,7 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
       warm();
     };
     const onReady = () => {
+      if (instantTicketOpen) void loadTicketShell().catch(() => {});
       if (ready || warming || instantTicketOpen) return;
       ready = true;
       const deferPhoneWarm = window.innerWidth < 768 && ["/project", "/inbox"].includes(pathname);
@@ -197,7 +199,8 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
     if (location && !task) router.replace(window.location.pathname + window.location.search + window.location.hash);
   }, [location, task, router]);
   const showDetail = !!location && !!task && task.projectId === location.projectId && task.uniqueIndex === location.uniqueIndex;
-  const shell = instantTicketOpen && showDetail ? <InstantTicketShell task={task} /> : null;
+  const TicketShell = useTicketShell(instantTicketOpen && showDetail);
+  const shell = instantTicketOpen && showDetail && TicketShell ? <TicketShell task={task} /> : null;
   const hydrated = useTicketHydrated(instantTicketOpen && showDetail ? `${location.accountId}:${location.taskId}` : null, loadTaskDetail);
   useEffect(() => {
     const nativeDetail = accountId !== null && currentUser?.id === accountId && pathname?.startsWith("/detail/project-");
