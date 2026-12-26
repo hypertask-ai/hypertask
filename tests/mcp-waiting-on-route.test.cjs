@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { assertProblemBody } = require("./helpers/problem-document.cjs");
 const test = require("node:test");
 const { NextRequest, NextResponse } = require("next/server");
 const { load } = require("./task-route-loader.cjs");
@@ -161,7 +162,7 @@ for (const option of ["ownerDenied", "scopeDenied", "deleted"]) {
     const f = fixture({ [option]: true, ctx: { teamScope: { teamId: "team-1", accessBinding: "binding" } } });
     const response = await f.post({ taskId: 42, userId: 9 });
     assert.equal(response.status, 404);
-    assert.deepEqual(await response.json(), { success: false, error: "Task not found" });
+    assertProblemBody(await response.json(), { success: false, error: "Task not found" }, "not_found");
     assert.deepEqual(f.members, []);
     assert.deepEqual(f.writes, []);
     assert.deepEqual(f.activities, []);
@@ -174,7 +175,7 @@ test("now refused: a target outside board membership returns 400", async () => {
   const f = fixture({ nonMember: true });
   const response = await f.post({ taskId: 42, userId: 9 });
   assert.equal(response.status, 400);
-  assert.deepEqual(await response.json(), { success: false, error: "User 9 is not a member of this project." });
+  assertProblemBody(await response.json(), { success: false, error: "User 9 is not a member of this project." }, "bad_request");
   assert.deepEqual(f.writes, []);
   assert.deepEqual(f.activities, []);
   assert.deepEqual(f.inboxes, []);
@@ -223,7 +224,7 @@ test("membership service errors retain their status and no duplicate inbox broad
   const denied = fixture({ memberError: { status: 403, message: "Forbidden members" } });
   const refused = await denied.post({ taskId: 42, userId: 9 });
   assert.equal(refused.status, 403);
-  assert.deepEqual(await refused.json(), { success: false, error: "Forbidden members" });
+  assertProblemBody(await refused.json(), { success: false, error: "Forbidden members" }, "forbidden");
   assert.deepEqual(denied.writes, []);
   const allowed = fixture();
   assert.equal((await allowed.post({ taskId: 42, userId: 8 })).status, 200);

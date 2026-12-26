@@ -81,7 +81,7 @@ const alerts = [
 test("every alert kind and severity produces a description the ticket API accepts", async () => {
   const { incidentDescription } = await alertWriter();
   const { hasPlainLanguageTicketBlock, missingPlainLanguageTicketLabels } = await import(
-    pathToFileURL(path.resolve(__dirname, "../src/lib/tickets/plainLanguageTicket.mjs")).href
+    pathToFileURL(path.resolve(__dirname, "../src/lib/tickets/plainLanguageTicket.ts")).href
   );
   for (const [label, alert] of alerts) {
     const description = incidentDescription(alert);

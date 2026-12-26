@@ -1,3 +1,4 @@
+import type { TeamId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
 
@@ -19,7 +20,7 @@ export async function isGuestRequest(req: {
 export const GUEST_FORBIDDEN_MESSAGE =
   "Not available on demo boards. Sign up to unlock this.";
 
-export async function isGuestUserId(userId: number): Promise<boolean> {
+export async function isGuestUserId(userId: UserId | number): Promise<boolean> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: { uid: true },
@@ -29,7 +30,7 @@ export async function isGuestUserId(userId: number): Promise<boolean> {
 
 export async function resolveGuestSession(
   sessionToken: string | undefined | null,
-): Promise<{ userId: number; teamId: string | null } | null> {
+): Promise<{ userId: UserId | number; teamId: TeamId | string | null } | null> {
   const session = verifySession(sessionToken ?? undefined);
   if (!session) return null;
 
@@ -39,7 +40,7 @@ export async function resolveGuestSession(
   });
   if (!isGuestUser(user)) return null;
 
-  let teamId: string | null = null;
+  let teamId: TeamId | string | null = null;
   if (user?.accountId) {
     const team = await prisma.team.findFirst({
       where: { googleAccountId: user.accountId },

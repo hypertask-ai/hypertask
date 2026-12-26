@@ -32,7 +32,7 @@ test("agent API responses serve the native CLI release, never the npm wrapper ve
   const proxy = loadProxy();
   for (const route of ["/api/mcp/projects", "/api/v1", "/api/v1/tasks"]) {
     const version = await servedVersion(proxy, route);
-    assert.equal(version, "0.2.76", route);
+    assert.equal(version, "0.2.77", route);
     assert.notEqual(version, cliPackage.version, route);
     assert.doesNotMatch(version, /^[12]\./, route);
   }

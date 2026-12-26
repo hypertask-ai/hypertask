@@ -749,6 +749,15 @@ span[data-label^="project"] {
 html[data-rail="off"] .app-shell-rail {
   display: none;
 }
+html[data-rail="wide"] .app-shell-rail.items-center {
+  align-items: flex-start;
+  padding-inline: 7.5px;
+
+  > button:first-child {
+    align-self: flex-end;
+    margin-right: 3px;
+  }
+}
 
 // The rail shell is a viewport-height flex column. Header rows keep their
 // intrinsic height and the board takes all remaining space, including its

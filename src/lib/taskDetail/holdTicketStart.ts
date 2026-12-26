@@ -15,8 +15,13 @@ export function holdTicketStart() {
   window.history.scrollRestoration = "manual";
 
   const gestures = ["wheel", "touchstart", "pointerdown", "keydown"];
-  const visibleThread = () =>
-    Array.from(document.querySelectorAll<HTMLElement>("[data-ticket-start]")).find((thread) => thread.getClientRects().length > 0);
+  const visible = (selector: string) =>
+    Array.from(document.querySelectorAll<HTMLElement>(selector)).find((element) => element.getClientRects().length > 0);
+  const visibleThread = () => visible("[data-ticket-start]");
+  const reserveTitleHeight = () => {
+    const title = visible("[data-title-container]");
+    if (title) document.documentElement.style.setProperty("--ticket-title-h", `${title.offsetHeight}px`);
+  };
   const startOffset = (thread: HTMLElement) => {
     const extraRoom = Number(thread.closest<HTMLElement>("[data-ticket-extra-room]")?.dataset.ticketExtraRoom ?? 0);
     const end = document.documentElement.scrollHeight - extraRoom - window.innerHeight;
@@ -32,6 +37,7 @@ export function holdTicketStart() {
 
   const place = () => {
     if (window.location.pathname !== path) return stop();
+    reserveTitleHeight();
     const thread = visibleThread();
     const offset = thread ? startOffset(thread) : null;
     if (offset === null || Math.abs(window.scrollY - Math.max(0, offset)) < 1) return;
