@@ -12,6 +12,7 @@ import {
   cancelLegacyInboxReminderJobIfSafe,
   scheduleInboxReminderJob,
 } from "@/pages/api/queues/inboxQueue";
+import type { AgentId, TaskId } from "@/lib/ids";
 
 const REMINDER_LOCK_CLASS = 1_446_420_610;
 
@@ -19,7 +20,7 @@ export type TaskTrackingAction = "follow" | "unfollow" | "star" | "unstar" | "re
 
 type TrackingContext = {
   currentUser: { id: number };
-  agentId?: string | null;
+  agentId?: AgentId | string | null;
   teamScope?: AgentTokenTeamScope | null;
 };
 
@@ -34,7 +35,7 @@ export async function readTaskTracking({
   taskId,
   currentUser,
   agentId,
-}: { taskId: number } & TrackingContext): Promise<TaskTrackingState> {
+}: { taskId: TaskId | number } & TrackingContext): Promise<TaskTrackingState> {
   const [follower, starred, reminder] = await Promise.all([
     prisma.follower.findFirst({
       where: { taskId, userId: currentUser.id, agentId: agentId ?? null },
@@ -58,7 +59,7 @@ export async function readTaskTracking({
   };
 }
 
-async function findTask(taskId: number, { currentUser, agentId, teamScope }: TrackingContext) {
+async function findTask(taskId: TaskId | number, { currentUser, agentId, teamScope }: TrackingContext) {
   return prisma.task.findFirst({
     where: taskAccessWhere(currentUser.id, taskId, { agentId, teamScope }),
     select: { id: true, projectId: true },
@@ -72,7 +73,7 @@ export async function setTaskTracking({
   ...context
 }: {
   action: TaskTrackingAction;
-  taskId: number;
+  taskId: TaskId | number;
   remindAt?: string | null;
 } & TrackingContext): Promise<{ status: number; body: Record<string, unknown> }> {
 
