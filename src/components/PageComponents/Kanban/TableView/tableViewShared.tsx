@@ -1,8 +1,7 @@
 import { IProject, ISection, ITask, ChatTicketRow } from "@/models/model";
 import type { MyTasksSortField, MyTasksViewConfig } from "@/models/MyTasksView";
 import { TBoardSortingViewMode } from "@/models/Views/model";
-import type { SortingOrder } from "@prisma/client";
-import type { CustomFieldType } from "@prisma/client";
+import type { SortingOrder , CustomFieldType } from "@prisma/client";
 import { sortByAssigneeOrder, sortByDueDateOrder, sortByPriorityAndRankingOrder, sortBySizeAndRankingOrder, sortByUpdatedAtOrder } from "@/utils/helperFunctions/helperFunctions";
 import UserAvatar from "@/components/Common/UserAvatar";
 import { type TaskShortcutAction } from "@/lib/keyboard/taskShortcuts";
