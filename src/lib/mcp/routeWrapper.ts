@@ -86,7 +86,11 @@ export function reportServerFault(request: Request, error: unknown): void {
   reportedServerFaults.add(request)
   console.error('[MCP] operation failed', error)
   reportMcpOperationCrash(request, error)
-  try { queueRestFailure(request, 500) } catch {}
+  try {
+    queueRestFailure(request, 500)
+  } catch (error) {
+    console.warn("[mcpRouteWrapper] Could not queue the server fault", error instanceof Error ? error.message : String(error))
+  }
 }
 
 export function wrapMcpRoute<Args extends unknown[], Result>(
@@ -100,7 +104,11 @@ export function wrapMcpRoute<Args extends unknown[], Result>(
         if (operationContext) await prepareAgentScope(operationContext.auth.user.id, operationContext.auth.agentId)
         const result = withRateLimitHeaders(await withProblemContentType(await legacy(input, ...args), request), input, request)
         if (result instanceof Response && result.status >= 500 && !reportedServerFaults.has(input)) {
-          try { queueRestFailure(request, result.status) } catch {}
+          try {
+            queueRestFailure(request, result.status)
+          } catch (error) {
+            console.warn("[mcpRouteWrapper] Could not queue the failed response", error instanceof Error ? error.message : String(error))
+          }
           reportUnexplainedMcpServerError(input, result.status)
         }
         return result
@@ -131,7 +139,8 @@ export function wrapMcpRoute<Args extends unknown[], Result>(
       if (result instanceof Response) {
         result.headers.set('Server-Timing', serverTimingHeader(scope.timings, started, wrappedStarted, performance.now()) + `, ${mcpDbTimingHeader(dbTiming)}`)
       }
-    } catch {
+    } catch (error) {
+      console.warn("[mcpRouteWrapper] Could not set the Server-Timing header", error instanceof Error ? error.message : String(error))
     }
     return result
   })

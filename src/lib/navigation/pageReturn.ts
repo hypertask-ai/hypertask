@@ -339,7 +339,8 @@ export const returnFromPage = ({
     if (context) {
       try {
         storage.removeItem(context.key);
-      } catch {
+      } catch (error) {
+        console.warn("[pageReturn] Could not clear the return context before going back", error instanceof Error ? error.message : String(error));
       }
     }
     router.back();
@@ -349,7 +350,8 @@ export const returnFromPage = ({
   if (context) {
     try {
       storage.removeItem(context.key);
-    } catch {
+    } catch (error) {
+      console.warn("[pageReturn] Could not clear the return context before replacing the page", error instanceof Error ? error.message : String(error));
     }
   }
   router.replace(

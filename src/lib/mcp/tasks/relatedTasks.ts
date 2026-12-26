@@ -43,7 +43,9 @@ const startQuery = <T,>(query: PromiseLike<T>): Promise<T> => {
   const started = new Promise<T>((resolve, reject) => {
     query.then(resolve, reject)
   })
-  started.catch(() => {})
+  started.catch((error: unknown) => {
+    console.warn("[relatedTasks] Related ticket query failed", error instanceof Error ? error.message : String(error))
+  })
   return started
 }
 

@@ -130,7 +130,9 @@ export function recordPlanLimitRefusal(event: PlanLimitContext & {
 }): void {
   try {
     console.warn("[plan-limit] refused", event);
-  } catch {}
+  } catch (error) {
+    console.error("[planLimits] Could not log the plan limit refusal", error instanceof Error ? error.message : String(error));
+  }
 }
 
 function refuse(limit: PlanLimit, max: number, scope: PlanLimitScope, ctx: PlanLimitContext, amount: { delta: number } | { bytes: number }): never {

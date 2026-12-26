@@ -212,7 +212,10 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ vie
     const roleRefusal = await requireAgentWriteRole(ctx)
     if (roleRefusal) return roleRefusal
     const { viewId } = await props.params
-    const body = await request.json().catch(() => ({}))
+    const body = await request.json().catch((error: unknown) => {
+      console.warn("[mcpViewOperation] Could not parse the view update body", error instanceof Error ? error.message : String(error))
+      return {}
+    })
     const filtersProvided =
       body.label_names !== undefined ||
       body.assignee_ids !== undefined ||
