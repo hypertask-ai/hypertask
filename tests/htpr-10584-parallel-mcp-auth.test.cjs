@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const jwt = require("jsonwebtoken");
 const { NextRequest, NextResponse } = require("next/server");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 process.env.JWT_SECRET = "htpr-10584-parallel-auth-secret-32-chars";
 process.env.JWT_ISSUER = "hypertask";
@@ -33,7 +34,7 @@ function harness({ user = USER, revoked = null, client = { client_id: "client-1"
     "@/lib/prisma": { default: prisma },
     "@/lib/flags": {
       HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG: TEAM_FLAG,
-      isFeatureEnabled: async () => false,
+      ...stubFlags({ [TEAM_FLAG]: false }),
     },
     "@/lib/mcp/managementKeyTeamScope": { agentWithinTeamWhere: () => ({}), getManagementKeyTeam: async () => null },
     "@/utils/controllers/logs/createLog": { default: async () => {} },
