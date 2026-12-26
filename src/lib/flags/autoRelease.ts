@@ -1,3 +1,4 @@
+import type { AgentId, CommentId, ProjectId, UserId } from "@/lib/ids";
 import { classifyAnswer, normalizeVisibleText, parseSwitchQuestion } from "./approvalWords";
 import type { FeatureFlagDefinition } from "./definitions";
 
@@ -32,16 +33,16 @@ export function isQaPassEvidence(words: string): boolean {
 }
 
 type ReleaseComment = {
-  text: string | null; commentText: string | null; creatorId: number | null;
-  agentId: string | null; agentDisplayName: string | null;
-  createdAt: Date; editedAt: Date | null; editedByUserId: number | null; editedByAgentId: string | null;
+  text: string | null; commentText: string | null; creatorId: UserId | number | null;
+  agentId: AgentId | string | null; agentDisplayName: string | null;
+  createdAt: Date; editedAt: Date | null; editedByUserId: UserId | number | null; editedByAgentId: AgentId | string | null;
 };
 
 export function autoReleaseCommentsError({ flagKey, projectId, uniqueIndex, task, comment, commentWords, laterComments, hasLaterFlagChange, ownerUserId, shippedOn, storedUpdatedAt }: {
-  flagKey: string; projectId: number; uniqueIndex: number;
-  task: { section: string; blockerCommentId: number | null; waitingOnUserId: number | null; waitingOnAgentId: string | null };
+  flagKey: string; projectId: ProjectId | number; uniqueIndex: number;
+  task: { section: string; blockerCommentId: CommentId | number | null; waitingOnUserId: UserId | number | null; waitingOnAgentId: AgentId | string | null };
   comment: ReleaseComment; commentWords: string; laterComments: readonly ReleaseComment[];
-  hasLaterFlagChange: boolean; ownerUserId: number; shippedOn?: string; storedUpdatedAt?: Date | null;
+  hasLaterFlagChange: boolean; ownerUserId: UserId | number; shippedOn?: string; storedUpdatedAt?: Date | null;
 }): string | null {
   const ticket = /^htpr-(\d+)-/.exec(flagKey);
   const ownTicket = ticket ? projectId === 15 && uniqueIndex === Number(ticket[1])
