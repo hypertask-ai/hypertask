@@ -33,7 +33,7 @@ test("the startup preload, the column preload and the client-only lazy card all 
   assert.match(section, /const taskModule = rememberLoadedModule\(\(\) => import\("\.\.\/KanbanTaskComponents\/task"\)\);/);
   assert.match(section, /const loadTask = taskModule\.load;/);
   assert.match(section, /const Task = dynamic\(loadTask, \{/);
-  assert.match(section, /void loadTask\(\)\.catch\(\(\) => \{\}\);/);
+  assert.match(section, /void loadTask\(\)\.catch\(\(preloadError: unknown\) => \{\s*console\.warn\("\[board\] card code preload failed", [^\n]+\);\s*\}\);/);
 });
 
 test("a column draws real cards first only when the card code is loaded, the board is not server-drawn and hydration is over", () => {
