@@ -75,9 +75,9 @@ export function createSchemaReader(root) {
       ...{ absWorkingDir: root, tsconfig: path.join(root, "tsconfig.json"), logLevel: "silent" },
       ...{ bundle: true, format: "cjs", packages: "external", platform: "node", write: false },
     });
-    const module = { exports: {} };
-    compileFunction(outputFiles[0].text, ["module", "exports", "require", "process"])(module, module.exports, require, { env: {} });
-    return module.exports;
+    const target = { exports: {} };
+    compileFunction(outputFiles[0].text, ["module", "exports", "require", "process"])(target, target.exports, require, { env: {} });
+    return target.exports;
   }
 
   function validatorSchema([file, name]) {
