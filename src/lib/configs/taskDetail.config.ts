@@ -255,6 +255,7 @@ export const taskDetailClasses = {
   descriptionCard: "description-container",
   editorFrame: "description-edit-container",
   editorText: "tiptap ProseMirror",
+  commentCard: "comment-separation-card",
 };
 
 export default taskDetailConfig;

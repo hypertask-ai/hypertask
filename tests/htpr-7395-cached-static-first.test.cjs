@@ -130,6 +130,7 @@ async function fixture(t, { enabled = true, stable = false, legacyStatic = false
     "@/lib/realtime/taskDetailRefresh": { shouldPreserveTaskEditorContent: () => false },
     "@/hooks/General/useGetUserPreferences": { useGetUserPreferences: () => ({ data: { commentsStacked: false, scrollSetting: "Top" } }) },
     "@/lib/contexts/TaskDetail/FollowersProvider": { FollowersProvider: childrenOnly },
+    "@/lib/taskDetail/standInThread": { threadFitsFirstPicture: () => false },
     "@/lib/contexts/TaskDetail/TaskProvider": {
       useTaskContext,
       TasksProvider: ({ children, ...props }) => React.createElement(Context.Provider, { value: { ...props, secondaryPanelsReady: true, cachedLayout: stable, currentTask: initialTask, currentId: "", editMode, hasDraft: Boolean(draft), hasDraftInit: false, draftsFromTQ: draft ? [draft] : [] } }, children),
