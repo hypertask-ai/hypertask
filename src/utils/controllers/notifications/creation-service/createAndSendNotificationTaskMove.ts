@@ -65,7 +65,9 @@ async function notifyUsers(
   if (fromAgentId && type === "TaskUpdateDescription") return true;
 
   const devicesPromise = loadDevicesByUserId(userIds);
-  void devicesPromise.catch(() => undefined);
+  void devicesPromise.catch((error) => {
+    console.error("[notifications/task-move] subscribed devices prefetch failed", error);
+  });
   const spamming = await avoidSpamNotification(userIds, task.id);
   const bouncing = !spamming && (await isBounceBackNotification(task, type));
   const devicesByUserId = await devicesPromise;

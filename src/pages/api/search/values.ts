@@ -83,7 +83,9 @@ const handler: NextApiHandler = async (req, res) => {
     ] }
     const startQuery = <T,>(query: PromiseLike<T>): Promise<T> => new Promise((resolve, reject) => query.then(resolve, reject))
     const recentAssigneesPromise = startQuery(prisma.assignees.findMany({ where: { task: { projectId: { in: scope } }, assignedAt: { gte: recent } }, select: { userId: true }, orderBy: { assignedAt: 'desc' }, take: 100 }))
-    void recentAssigneesPromise.catch(() => undefined)
+    void recentAssigneesPromise.catch((error) => {
+      console.error("[search/values] recent assignees prefetch failed", error)
+    })
     const scopedUserRows = typeof prisma.$queryRaw === 'function'
       ? await prisma.$queryRaw<{ id: number }[]>(Prisma.sql`
           SELECT "userId" AS id FROM "Member" WHERE "projectId" = ANY(${ids}::int[])
