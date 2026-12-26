@@ -8757,7 +8757,9 @@
             "name": "attachment_id",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
             }
           },
           {
