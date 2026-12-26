@@ -88,7 +88,9 @@ export function createAutoTitleGenerationCoordinator(
 
       timer = setTimer(() => {
         timer = null;
-        void runGeneration(generationRevision, run).catch(() => undefined);
+        void runGeneration(generationRevision, run).catch((error: unknown) => {
+          console.warn("[auto-title] Scheduled title generation failed", error instanceof Error ? error.name : "unknown");
+        });
       }, delayMs);
     },
 

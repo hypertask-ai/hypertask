@@ -55,12 +55,15 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
             await failHeartbeatExecution(
               heartbeatExecutionId,
               "AI reply cancelled",
-            ).catch(() => undefined);
+            ).catch((error: unknown) => {
+              console.warn("[ai/chat/stream] Could not close the cancelled heartbeat execution", error instanceof Error ? error.name : "unknown");
+            });
             state.heartbeatExecutionTerminal = true;
           }
           return;
         }
-      } catch {
+      } catch (error) {
+        console.warn("[ai/chat/stream] Could not check for a cancellation at the deadline", error instanceof Error ? error.name : "unknown");
       }
     }
     state.send("error", { content: AI_CHAT_TURN_DEADLINE_USER_MESSAGE });
@@ -280,7 +283,9 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
       await failHeartbeatExecution(
         heartbeatExecutionId,
         errorMessage(error, state.requestLogEnabled)
-      ).catch(() => undefined);
+      ).catch((heartbeatError: unknown) => {
+        console.warn("[ai/chat/stream] Could not close the failed heartbeat execution", heartbeatError instanceof Error ? heartbeatError.name : "unknown");
+      });
       state.heartbeatExecutionTerminal = true;
     }
   } finally {
