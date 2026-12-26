@@ -200,7 +200,6 @@ export async function POST(request: NextRequest) {
         (id) => tx.chatMessage.findFirst({ where: { id, sessionId, role: "assistant" }, select: { createdAt: true } })
       );
       return tx.chatMessage.create({
-        relationLoadStrategy: "join",
         data: {
           sessionId,
           content,
