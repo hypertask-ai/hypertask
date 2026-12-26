@@ -4,7 +4,8 @@ import { cache } from "react";
 import { randomUUID } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
-import { featureFlagsForUser } from "@/lib/flags";
+import { featureFlagsForUser, isFeatureEnabled } from "@/lib/flags";
+import { HTPR_10737_INBOX_LIST_FIRST_FLAG } from "@/lib/flags/definitions/htpr-10737-inbox-list-first";
 import notificationGetAll from "@/utils/controllers/notifications/getAllWithDecisions";
 import { getInboxAccessibleProjectIds } from "@/utils/controllers/notifications/getAccessibleProjectIds";
 import getUserDrafts from "@/utils/controllers/drafts/getUserDrafts";
@@ -25,8 +26,11 @@ export async function readInboxDocument(route: string, displayCookie: string | u
   const principal = await getSessionUser(await headers());
   if (!principal || principal.userId !== user.id) return null;
   const flags = await featureFlagsForUser(user.id);
+  const inboxListFirst = await isFeatureEnabled(HTPR_10737_INBOX_LIST_FIRST_FLAG, user.id);
   if (performance.now() > deadline) return null;
-  const cookieDisplay = parseBoardDisplay(displayCookie, user.id);
+  const cookieDisplay = inboxListFirst
+    ? parseBoardDisplay(displayCookie, user.id, { desktopChat: true })
+    : parseBoardDisplay(displayCookie, user.id);
   if (!cookieDisplay && displayCookie !== undefined) return null;
   const display = cookieDisplay ??
     (defaultBoardDisplay(user.id, { isMobile: requestShowsMobile(await headers()) }));
