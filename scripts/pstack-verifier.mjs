@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn as spawnChild, spawnSync } from "node:child_process";
 import { createSign, randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -16,6 +16,7 @@ const videoLib = libRequire("./lib/pstack-video.cjs");
 export const FEATURE_MAP_DIR = ".claude/skills/verify-qa/reference/feature-map";
 export const AREA_JOURNEY_LIMIT = 6;
 export const BASE_REDRIVE_LIMIT = compareLib.BASE_REDRIVE_LIMIT;
+export const MODEL_CALL_LIMIT = 4;
 export const JOURNEY_RUN_LIMIT = (AREA_JOURNEY_LIMIT + 2) * 2;
 
 export const VIEWPORTS = [
@@ -1351,7 +1352,7 @@ function ladderLanesFile(model, { images = false } = {}) {
   if (!images && chosen === FLASH && sameLaneModels(lanes, updated)) return "";
   const dir = workDir();
   mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, "ladder-lanes.json");
+  const file = path.join(dir, `ladder-lanes-${randomBytes(6).toString("hex")}.json`);
   writeFileSync(file, `${JSON.stringify(updated)}\n`, { mode: 0o600 });
   return file;
 }
@@ -1371,12 +1372,41 @@ export function modelRequest(prompt, { model, images = [] } = {}) {
   if (chosen.startsWith("deepseek/")) payload.reasoning = { enabled: false };
   return payload;
 }
-export function callLadder(payload, spawnImpl = spawnSync) {
+export async function mapBounded(items, limit, run) {
+  const results = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const at = next;
+      next += 1;
+      results[at] = await run(items[at], at);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+function spawnLadder(bin, args, { input, env }) {
+  return new Promise((resolve) => {
+    const child = spawnChild(bin, args, { env, stdio: ["pipe", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8").on("data", (chunk) => { stdout += chunk; });
+    child.stderr.setEncoding("utf8").on("data", (chunk) => { stderr += chunk; });
+    child.stdin.on("error", () => {});
+    child.on("error", () => resolve({ status: null, stdout, stderr }));
+    child.on("close", (status) => resolve({ status, stdout, stderr }));
+    child.stdin.end(input);
+  });
+}
+export function callLadder(payload, spawnImpl = spawnLadder) {
   const bin = ladderBin();
   if (!bin) throw new Error("ladder-call is missing");
   const lanes = ladderLanesFile(payload.model, { images: payloadHasImages(payload) });
   const env = lanes ? { ...process.env, LADDER_CALL_LANES: lanes } : process.env;
   const result = spawnImpl(bin, ["--purpose", LADDER_CALL_PURPOSE], { input: `${JSON.stringify(payload)}\n`, encoding: "utf8", env });
+  return typeof result?.then === "function" ? result.then(readLadderResult) : readLadderResult(result);
+}
+function readLadderResult(result) {
   if (result.status !== 0) throw new Error(ladderFailure(result.stderr, result.status));
   let body;
   try { body = JSON.parse(String(result.stdout ?? "").trim()); } catch { throw new Error("model ladder failed: invalid response"); }
@@ -2006,30 +2036,33 @@ export async function planJourneys({ request, pages, ask, key, model, models, bu
     if (remaining.length) throw new Error(`plan expected an earlier page: ${remaining.join("; ")}`);
     return parsed;
   };
-  const items = [];
   const files = appFiles(request.files);
   const matched = changeOnly ? [] : journeyLib.pagesForFiles({ files, diff: appDiff(request.diff, files), pages });
-  const chosen = matched.slice(0, AREA_JOURNEY_LIMIT);
-  for (const item of chosen) {
+  const planPage = async (item) => {
     const page = pages.find((candidate) => candidate.name === item.page);
-    const journey = `area:${item.page}`;
-    let parsed;
     try {
-      parsed = await readJourney({ kind: "page", page: page?.text ?? "", boardPath: request.boardPath, taskPath: request.taskPath });
+      const parsed = await readJourney({ kind: "page", page: page?.text ?? "", boardPath: request.boardPath, taskPath: request.taskPath });
+      if (!parsed.actions.length) return null;
+      return { journey: `area:${item.page}`, page: item.page, actions: parsed.actions, expect: parsed.expect, ...(parsed.byViewport ? { byViewport: parsed.byViewport } : {}) };
     } catch (error) {
       console.log(`page ${item.page}: ${failureText(error, 160)}`);
-      continue;
+      return null;
     }
-    if (!parsed.actions.length) continue;
-    items.push({ journey, page: item.page, actions: parsed.actions, expect: parsed.expect, ...(parsed.byViewport ? { byViewport: parsed.byViewport } : {}) });
-  }
+  };
+  const planChange = async () => {
+    try {
+      return { parsed: await readJourney({ kind: "plan", ...request, reach, feedback, headless: journeyLib.headlessChange({ files: request.files, reach }) }) };
+    } catch (error) {
+      return { unevaluated: failureText(error, 160) };
+    }
+  };
+  const calls = [...matched.slice(0, AREA_JOURNEY_LIMIT).map((item) => () => planPage(item)), planChange];
+  const answers = await mapBounded(calls, MODEL_CALL_LIMIT, (call) => call());
+  const planned = answers.pop();
+  if (planned.unevaluated !== undefined) return { items: [], actions: [], expect: [], reason: "", unevaluated: planned.unevaluated };
+  const items = answers.filter(Boolean);
   const journey = `change:${bugfix ? "repro" : "primary"}`;
-  let parsed;
-  try {
-    parsed = await readJourney({ kind: "plan", ...request, reach, feedback, headless: journeyLib.headlessChange({ files: request.files, reach }) });
-  } catch (error) {
-    return { items: [], actions: [], expect: [], reason: "", unevaluated: failureText(error, 160) };
-  }
+  let { parsed } = planned;
   parsed = withVerificationSteps(parsed, request.body, ground);
   const change = parsed.actions.length ? [{
     journey, page: "", actions: parsed.actions, expect: parsed.expect,
@@ -2120,7 +2153,7 @@ export function readNightlyRed(call = gh) {
   console.log(`already red on production: ${red.join(", ") || "(none)"}`);
   return red;
 }
-export function baseRedrivePlan(plan, evidence, limit = BASE_REDRIVE_LIMIT) {
+export function baseRedrivePlan(plan, evidence, limit = BASE_REDRIVE_LIMIT, eager = false) {
   if (!plan || !Array.isArray(plan.journeys) || !plan.journeys.length || evidence?.preview === "down") return null;
   const cap = Number.isInteger(limit) && limit >= 0 ? limit : BASE_REDRIVE_LIMIT;
   if (cap === 0) return null;
@@ -2133,6 +2166,7 @@ export function baseRedrivePlan(plan, evidence, limit = BASE_REDRIVE_LIMIT) {
     const filmed = plan.visible === true && videoLib.filmedJourney(item);
     if ((!repro && !filmed && (!compareLib.areaOf(item?.journey) || areas >= cap)) || !Array.isArray(item.actions) || !item.actions.length) continue;
     const failed = viewports.filter((viewport) => {
+      if (eager) return true;
       const head = runs.find((run) => run.journey === item.journey && runViewport(run) === viewport) ?? null;
       return compareLib.classifyRun(head, forViewport(item, viewport)).state === "failed";
     });
@@ -2168,7 +2202,7 @@ export function baseRedrivePlan(plan, evidence, limit = BASE_REDRIVE_LIMIT) {
   return next;
 }
 export function eagerBasePlan(plan, work = workDir()) {
-  const basePlan = plan?.visible === true ? baseRedrivePlan(plan, null) : null;
+  const basePlan = askNeeded(plan) ? baseRedrivePlan(plan, null, AREA_JOURNEY_LIMIT, true) : null;
   if (basePlan) {
     const dir = path.join(work, "plan");
     mkdirSync(dir, { recursive: true });
@@ -2264,19 +2298,21 @@ export async function judgeAskCommand({ work = workDir(), binding = bindingNow()
   }
   const head = evidence ?? readJourneyEvidence(readFileSync(path.join(work, "evidence", "evidence.json"), "utf8"), binding);
   const judge = picked ?? pickVerifier(plan.authorFamilies, process.env.PSTACK_VERIFIER_ALT_MODEL);
-  let asked = 0;
+  const pending = [];
   for (const [index, item] of (plan.journeys ?? []).entries()) {
     for (const viewport of planViewports(plan)) {
       const run = (head.journeys ?? []).find((each) => each.journey === item.journey && runViewport(each) === viewport) ?? null;
       if (!matchesViewportEvidence(item, run, viewport) || !worthAsking(plan, forViewport(item, viewport), run, judge, true)) continue;
-      const judged = await askJourney({ plan, item, head: run, viewport, index, picked: judge, ask, work });
-      run.judged = judged.verdict;
-      if (judged.note) run.judgedNote = judged.note;
-      else delete run.judgedNote;
-      asked += 1;
+      pending.push({ item, run, viewport, index });
     }
   }
-  if (!asked) return null;
+  if (!pending.length) return null;
+  await mapBounded(pending, MODEL_CALL_LIMIT, async ({ item, run, viewport, index }) => {
+    const judged = await askJourney({ plan, item, head: run, viewport, index, picked: judge, ask, work });
+    run.judged = judged.verdict;
+    if (judged.note) run.judgedNote = judged.note;
+    else delete run.judgedNote;
+  });
   writeFileSync(path.join(work, "evidence", "evidence.json"), `${JSON.stringify(head)}\n`, { mode: 0o600 });
   return head;
 }

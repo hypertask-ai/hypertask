@@ -2,7 +2,7 @@
 
 ## Sub-features
 
-- `board-views-wrap-toggle` With `htpr-10399-board-views-wrap-toggle` on, desktop board view tabs wrap onto new lines by default. Manage views adds an **Overflow hidden** switch (default off) to restore the single-row scrolling bar. Flag off keeps the single scrolling row.
+- `board-views-wrap-toggle` Desktop board view tabs wrap onto new lines by default. Manage views adds an **Overflow hidden** switch (default off) to restore the single-row scrolling bar.
 - `bulk-move-between-boards` Bulk move between boards.
 - `first-agent-connection` First agent connection.
 - `calendar-loading` Calendar loading.
@@ -51,11 +51,14 @@
 - `fitted-card-height` Loading columns size skeletons and placeholders from the card height production draws for the same card (`src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx`, `src/lib/boardStartup/taskCardHeight.ts`; `htpr-9889-board-card-stability` retired in Bulk Sweep 16; always on).
 - `board-card-bounce` A column draws its cards once the task module is loaded and the card parts are known, and holds them until then so no card flips from the 76px placeholder to the real card (`src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx`; `htpr-9901-board-card-bounce` retired in Bulk Sweep 17; always on).
 - `table-sort-columns` The table Sort button and a column header share one sort stack. Each view stores its own stack and columns. Switching to another view and back keeps them.
-- `quick-tips-bar` With `htpr-9018-quick-tips` on for Owner + QA, the quick tips bar at the bottom of a board (`src/components/Global/BottomSettings_QuickTips.tsx`) shows six tips: Command center, Move (J K), Add task, Quick add, Archive, Search. Thin 1px rules sit between them, the keycaps use the command menu style, the bar has 4px corners, and an All shortcuts link at the end opens the shortcuts panel. Off keeps today's eight round dots and nine tips. The shortcut list itself lives in `src/components/Global/ConstantsQuickTips.ts`.
+- `quick-tips-bar` The quick tips bar at the bottom of a board (`src/components/Global/BottomSettings_QuickTips.tsx`) shows six tips: Command center, Move (J K), Add task, Quick add, Archive, Search. Thin 1px rules sit between them, the keycaps use the command menu style, the bar has 4px corners, and an All shortcuts link at the end opens the shortcuts panel. The shortcut list itself lives in `src/components/Global/ConstantsQuickTips.ts`.
 - `commands-palette-permanent-layouts` The Ctrl+K palette in `src/components/Modals/commands/HTC/commands.tsx` always draws the Commands mode tab row inside the panel above the composer and above the search box, Search as a filled inset box with no separator lines, and the build id on the palette and on New Task. Board commands always list column archive. `htpr-7907-column-archive`, `htpr-8931-ctrlk-integrated-tabs`, `htpr-8943-ctrlk-tabs-on-top`, `htpr-8947-ctrlk-no-footer` and `htpr-8954-ctrlk-filled-search` are retired, so there is no switch to turn any of this off. Proof: press Ctrl+K, check the tab row sits inside the panel above the search box in both modes and that a column menu offers Archive column.
 - `board-mobile-layout-stability` Nothing jumps while a board loads. Loading cards in `src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx` take the real card height (76px plus the placeholder's metadata and subtask rows, no subtask rows when the board hides subtasks) instead of 100px, and the column count uses tabular digits. The view tabs in `src/components/PageComponents/Kanban/HeaderComponents/ViewTabsBar.tsx` stay on one row that scrolls sideways with arrow buttons instead of wrapping when views and tags arrive. Phone buttons and `/search` are in [mobile.md](mobile.md) and [search.md](search.md).
 - `hide-left-sidebar` With `htpr-9686-hide-left-sidebar` on for Owner + QA, Ctrl+K lists Hide left sidebar (Show left sidebar while hidden) in App shell surfaces, and Ctrl+\ (Cmd+\ on Mac) does the same on desktop. Hidden removes the left rail (`src/components/PageComponents/Kanban/HeaderComponents/AppShellRail.tsx`), sets `--app-shell-rail-w` to 0px so pages use the full width, and leaves a small arrow tab in the middle of the left edge that shows the rail again. The palette entry lives in `src/components/Modals/commands/HTC/commands.tsx`. The choice is saved per person as `UserSetting.leftSidebarHidden` through `src/app/api/users/preferences/route.ts`, which ignores it while the flag is off for that person, so it survives reload and other devices. Everyone starts visible; flag Off always shows the rail even if hidden was saved. Phones have no rail, so nothing changes there. Proof: hide, reload, check the rail is still gone and `getComputedStyle(document.documentElement).getPropertyValue('--app-shell-rail-w')` is `0px`; press the arrow tab and check the rail is back. Clean up by showing the rail again.
 - `sidebar-favorites-menu` The left rail favorites dropdown (`src/components/Modals/ManageFavorites/index.tsx`) keeps light-gray borders and white-on-black menu text, caps the menu to the room below or above its trigger, and repositions without scrolling the list into view. Adding a favorite, resetting a slot and opening a board still post or open as before (`htpr-7510-favorites-menu-contrast` retired in Bulk Sweep 21; always on).
+- `save-view-modal` Save View on a board with unsaved view changes, or on My Tasks, opens `src/components/Modals/ViewModals/SaveViewModal.tsx`. A new view needs a name; an empty name shows Give your view a name first and saves nothing.
+- `edit-smart-split` Editing a smart split from Manage views opens `src/components/Modals/ViewModals/SmartSplitModal.tsx`. An empty name, an empty prompt, or a prompt over 1,000 characters shows an error and saves nothing.
+- `card-shortcuts` Keys pressed on a focused board card, such as open, move and star, run through `src/components/PageComponents/Kanban/KanbanTaskComponents/kanbanTaskHelpers.ts`. Board cache updates go through `src/hooks/MultiPages/useUpdateTaskInBoards.tsx`.
 
 ## How to get to it (user POV)
 
@@ -64,7 +67,8 @@ path that redirects there (`src/lib/boardRoutePath.ts:11-24`,
 `src/app/detail/[...slug]/page.tsx:80-84`). Real selector:
 `.kanban-column-title`, `src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx`,
 per `e2e/smoke/prod.spec.ts`), `/all-tasks` for the task list (`#users-list`),
-or the board/table/calendar view switcher inside a board. Switching boards
+or the board/table/calendar view switcher inside a board
+(`src/components/Modals/ViewModals/ViewsForBoardModal.tsx`). Switching boards
 from the sidebar is the `switch-boards` journey. Board
 routes are `src/app/[...boardURL]/page.tsx`. Open `/settings/board` for
 board settings. It redirects to board general unless the path names
@@ -186,6 +190,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 
 ## Gotchas
 
+- Deleting a board task first loads its sub-task ids with `getAllSubTasks` in `src/app/[...boardURL]/serverActions.tsx`, limited to tasks the signed-in person can access.
 - Known failing on production, tracked in [HTPR-9583](https://app.hypertask.ai/detail/project-15/9583).
 - Board switching leaving stale state behind ([HTPR-6627](https://app.hypertask.ai/detail/project-15/6627), "make shallow
   board switch permanent"), previously flagged behind a flag until proven
@@ -419,7 +424,7 @@ account's parts afterwards.
 
 ### Quick tips bar (HTPR-9018)
 
-With `htpr-9018-quick-tips` on, open a board at 1440x900. The bar at the
+Open a board at 1440x900. The bar at the
 bottom shows six tips in this order: Command center, Move (J K), Add task,
 Quick add, Archive, Search. One tip carries the `J` and `K` keycaps together,
 so the bar reads nine keycaps in total. Thin 1px rules separate the tips and
@@ -428,6 +433,4 @@ center keycaps, the bar's corners are 4px, and no round dot is left in
 `src/components/Global/BottomSettings_QuickTips.tsx`. The bar ends with
 **All shortcuts**; click it and the shortcuts panel opens over the board
 while the Command center stays closed. Press Escape to close. Check the bar in
-Light, AMOLED and Graphite 2. With the flag off the bar keeps today's eight
-round dots and nine tips, including Change Board. The bar is hidden on a
-phone, so a phone check must record it as unreachable, never as a failure.
+Light, AMOLED and Graphite 2. The bar is hidden on a phone, so a phone check must record it as unreachable, never as a failure.

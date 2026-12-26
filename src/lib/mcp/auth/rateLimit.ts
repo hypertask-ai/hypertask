@@ -1,10 +1,12 @@
-import { NextRequest, NextResponse } from 'next/server';
+import type { NextRequest, NextResponse } from 'next/server';
 import {
   HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG,
+  HTPR_10873_RATE_LIMIT_HEADERS_FLAG,
 } from '@/lib/flags/keys';
 import { createHash } from 'crypto';
 import { getRedis } from '@/lib/redis';
 import { decideMcpRateLimit, MCP_RATE_LIMIT_WINDOW_SECONDS } from '@/lib/mcp/rateLimitDecision';
+import { plainRateLimitReply, reportedRateLimitReply, type McpRateLimitReply } from '@/lib/mcp/rateLimitHeaders';
 import { extractBearerToken, validateMcpAuth } from './session';
 import type { McpAuthContext } from './types';
 import { getMcpOperationContext } from '../operationContext';
@@ -43,8 +45,28 @@ async function relaxedRateLimitBudget(userId: number): Promise<McpRateLimitBudge
   return budget
 }
 
-const LEASE = 10
-const localCounts = new Map<string, { count: number; reserved: number; leasing: boolean }>()
+const replyDecisions = new Map<number, { reply: McpRateLimitReply; expiresAt: number }>()
+
+function rememberReply(userId: number, reply: McpRateLimitReply): McpRateLimitReply {
+  if (replyDecisions.size >= MAX_LOCAL_COUNTS) replyDecisions.clear()
+  replyDecisions.set(userId, { reply, expiresAt: Date.now() + BUDGET_FLAG_TTL_MS })
+  return reply
+}
+
+async function rateLimitReply(userId: number): Promise<McpRateLimitReply> {
+  const cached = replyDecisions.get(userId)
+  if (cached && cached.expiresAt > Date.now()) return cached.reply
+  try {
+    const { isFeatureEnabled } = await import('@/lib/flags')
+    if (typeof isFeatureEnabled !== 'function') return plainRateLimitReply
+    const reported = await isFeatureEnabled(HTPR_10873_RATE_LIMIT_HEADERS_FLAG, userId)
+    return reported ? rememberReply(userId, reportedRateLimitReply) : rememberReply(userId, plainRateLimitReply)
+  } catch (error) {
+    console.warn('[MCP Rate Limit] header flag lookup failed, sending plain replies:', error)
+    return plainRateLimitReply
+  }
+}
+
 const agentCounts = new Map<string, { count: number; authenticated: boolean }>()
 let agentOverflow = 0
 let localWindowStart: number | undefined
@@ -145,23 +167,6 @@ async function agentRateLimitSkipsUpstash(
   releaseFlagSnapshotUnless(skip)
   return { skip, authenticated: skip && authenticated }
 }
-let exactCountFlagDecision: { enabled: boolean; expiresAt: number } | undefined
-let exactCountFlagLookup: Promise<boolean> | undefined
-
-async function shouldUseExactCountRateLimit(): Promise<boolean> {
-  if (exactCountFlagDecision && exactCountFlagDecision.expiresAt > Date.now()) return exactCountFlagDecision.enabled
-  if (!exactCountFlagLookup) {
-    exactCountFlagLookup = (async () => {
-      let enabled = true
-      try {
-        enabled = true
-      } catch {}
-      exactCountFlagDecision = { enabled, expiresAt: Date.now() + 30_000 }
-      return enabled
-    })().finally(() => { exactCountFlagLookup = undefined })
-  }
-  return exactCountFlagLookup
-}
 
 export function classifyMcpRateLimitCount(
   count: number,
@@ -180,15 +185,13 @@ export async function checkMcpRateLimit(
   const token = extractBearerToken(request.headers.get('Authorization'))
   if (!token) return null
 
-  let key: string | undefined
   try {
     const tokenHash = createHash('sha256').update(token).digest('hex')
     const nowSeconds = Math.floor(Date.now() / 1000)
     const windowStartSeconds = Math.floor(nowSeconds / MCP_RATE_LIMIT_WINDOW_SECONDS) * MCP_RATE_LIMIT_WINDOW_SECONDS
-    key = `mcp:ratelimit:${tokenHash}:${windowStartSeconds}`
+    const key = `mcp:ratelimit:${tokenHash}:${windowStartSeconds}`
 
     if (localWindowStart !== windowStartSeconds) {
-      localCounts.clear()
       agentCounts.clear()
       agentOverflow = 0
       localWindowStart = windowStartSeconds
@@ -204,76 +207,26 @@ export async function checkMcpRateLimit(
       return resolvedAuth
     }
     const authContext = rateLimitSkipsUpstash(token) ? await auth() : undefined
-    const budget = await relaxedRateLimitBudget(authenticatedUserId(authContext) || unverified)
+    const userId = authenticatedUserId(authContext) || unverified
+    const [budget, reply] = await Promise.all([relaxedRateLimitBudget(userId), rateLimitReply(userId)])
     const agentLimit = await agentRateLimitSkipsUpstash(token, authContext)
     if (agentLimit.skip) {
       const count = rememberAgentCount(key, agentLimit.authenticated)
-      const decision = decideMcpRateLimit(count, budget.agent, windowStartSeconds, nowSeconds)
-      if (!decision.limited) return null
-      return NextResponse.json(
-        { message: 'Rate limit exceeded. Please slow down and try again shortly.' },
-        { status: 429, headers: { 'Retry-After': String(decision.retryAfterSeconds) } }
-      )
+      return reply(request, decideMcpRateLimit(count, budget.agent, windowStartSeconds, nowSeconds))
     }
-    const fastEnabled = !(await shouldUseExactCountRateLimit())
-    if (!fastEnabled) localCounts.clear()
     const redis = await getRedis()
-    const prepaid = fastEnabled && localWindowStart === windowStartSeconds ? localCounts.get(key) : undefined
-    if (prepaid && prepaid.reserved > 0) {
-      prepaid.reserved--
-      return null
-    }
-
-    const trackCount = fastEnabled && localWindowStart === windowStartSeconds
-    const state = trackCount ? localCounts.get(key) : undefined
-    const leaseCeiling = Math.min(budget.standard, budget.agent) / 2
-    const increment = state && !state.leasing && state.count + LEASE <= leaseCeiling ? LEASE : 1
-    if (state && increment === LEASE) state.leasing = true
-    let count: number
-    try {
-      count = await (increment === LEASE ? redis.incrby(key, LEASE) : redis.incr(key))
-    } finally {
-      if (state && increment === LEASE) state.leasing = false
-    }
-    if (count === increment) await redis.expire(key, MCP_RATE_LIMIT_WINDOW_SECONDS)
-    let keptSlots = false
-    if (trackCount && localWindowStart === windowStartSeconds) {
-      let entry = localCounts.get(key)
-      if (!entry && localCounts.size < MAX_LOCAL_COUNTS) {
-        entry = { count: 0, reserved: 0, leasing: false }
-        localCounts.set(key, entry)
-      }
-      if (entry) {
-        entry.count = Math.max(entry.count, count)
-        if (increment === LEASE && entry === state && count <= leaseCeiling) {
-          entry.reserved += LEASE - 1
-          keptSlots = true
-        }
-      }
-    }
-    if (increment === LEASE && !keptSlots) {
-      count -= LEASE - 1
-      await redis.decrby(key, LEASE - 1)
-    }
+    const count = await redis.incr(key)
+    if (count === 1) await redis.expire(key, MCP_RATE_LIMIT_WINDOW_SECONDS)
 
     const countOutcome = classifyMcpRateLimitCount(count, budget)
-    if (countOutcome === 'allow') return null
-
-    let limit = budget.agent
+    let limit = countOutcome === 'allow' ? Math.min(budget.standard, budget.agent) : budget.agent
     if (countOutcome === 'resolve-tier') {
       const ctx = authContext !== undefined ? authContext : await auth()
       limit = resolveMcpRateLimit(ctx === undefined ? await validateMcpAuth(request) : ctx, token, budget)
     }
 
-    const decision = decideMcpRateLimit(count, limit, windowStartSeconds, nowSeconds)
-    if (!decision.limited) return null
-
-    return NextResponse.json(
-      { message: 'Rate limit exceeded. Please slow down and try again shortly.' },
-      { status: 429, headers: { 'Retry-After': String(decision.retryAfterSeconds) } }
-    )
+    return reply(request, decideMcpRateLimit(count, limit, windowStartSeconds, nowSeconds))
   } catch (err) {
-    if (key) localCounts.delete(key)
     console.warn('[MCP Rate Limit] Redis check failed, failing open:', err)
     return null
   }

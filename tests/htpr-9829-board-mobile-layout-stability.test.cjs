@@ -35,7 +35,7 @@ test("skeleton cards take the real card height instead of 100px", () => {
 
 test("the board view tabs scroll on one row when wrapping is off", () => {
   const bar = read("src/components/PageComponents/Kanban/HeaderComponents/ViewTabsBar.tsx");
-  assert.match(bar, /const wrapsRail = appShellRail && wrapToggleEnabled && !overflowHidden/);
+  assert.match(bar, /const wrapsRail = appShellRail && !overflowHidden/);
   assert.match(bar, /'flex min-h-\[36px\] min-w-0 flex-1 flex-nowrap items-center overflow-x-auto scrollbar-none /);
   assert.match(bar, /shrink-0'\)/);
   assert.match(bar, /\{!wrapsRail && canScrollRight && \(/);
@@ -62,7 +62,9 @@ test("phone buttons start above the dock on dock routes", () => {
   const plain = "calc(var(--mobile-dock-h, 0px) + 16px + env(safe-area-inset-bottom))";
   assert.equal(fabBottom({ pathname: "/project" }), reserved);
   assert.equal(fabBottom({ pathname: "/calendar" }), reserved);
-  assert.equal(fabBottom({ pathname: "/inbox" }), plain);
+  assert.equal(fabBottom({ pathname: "/inbox" }), reserved);
+  assert.equal(fabBottom({ pathname: "/inbox/agent/abc" }), reserved);
+  assert.equal(fabBottom({ pathname: "/settings" }), plain);
 });
 
 test("phone search reserves the chip row and hides suggestions until placed", () => {

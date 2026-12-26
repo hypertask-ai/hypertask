@@ -2,6 +2,8 @@
 
 ## Sub-features
 - REST 200 responses must carry `RateLimit-Limit` or `X-RateLimit-Limit`.
+- With `htpr-10873-rate-limit-headers` on, 200 and 429 replies carry `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`. Reset is the epoch second when the 60-second window ends.
+- `/mcp` 200 replies carry the same three headers when `htpr-10657-mcp-abuse-limits` and `htpr-10873-rate-limit-headers` are both on for the caller.
 - `Server-Timing` breaks the server time into phases such as `auth`, `auth_db`, `ratelimit`, `handler` and `total`.
 
 ## How to get to it (user POV)
@@ -19,6 +21,7 @@ An agent reads these headers to slow down before it gets a 429.
 
 ## Gotchas
 - `ok` means every sample answered 200 with a limit header. `Retry-After` alone does not count, because the server sends it only on a 429.
-- The drive is red on production until the API sends a limit header on 200 responses. That is a product gap, so never loosen the check.
+- The drive is red for a caller outside the flag's audience. While the flag is at Owner + QA, use a QA agent token. Never loosen the check.
+- An opaque `htk_` key names no user before sign-in, so direct REST calls with one get the headers only at Everyone.
 - Three samples show the shape of a response, not a latency baseline.
 - `clientMs` includes the network from this machine. Compare `total` between runs instead.

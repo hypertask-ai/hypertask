@@ -1,6 +1,7 @@
 import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
-import { sealWebhookSigningKey, webhookSigningKeyHint } from '@/lib/webhooks/signingKeyStore'
+import { openWebhookSigningKey, sealWebhookSigningKey, webhookSigningKeyHint } from '@/lib/webhooks/signingKeyStore'
+import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
@@ -273,6 +274,17 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    return await withIdempotentResponse(
+      {
+        request,
+        operation: 'create_webhook',
+        ctx,
+        projectId,
+        requestBody: body,
+        seal: (created) => ({ ...created, secret: sealWebhookSigningKey(String(created.secret)) }),
+        open: (created) => ({ ...created, secret: openWebhookSigningKey(String(created.secret)) }),
+      },
+      async () => {
     const existingCount = await existingCountPromise
     if (existingCount >= MAX_SUBS_PER_PROJECT) {
       return validationError(
@@ -298,6 +310,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       { success: true, subscription: serialize(sub), secret },
       { status: 201 }
+    )
+      },
     )
   } catch (error) {
     const refusal = refusalOf(error)
