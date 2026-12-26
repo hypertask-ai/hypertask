@@ -6,13 +6,14 @@ import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRat
 import { NextRequest, NextResponse } from 'next/server'
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
 import prisma from '@/lib/prisma'
+import type { ProjectId } from '@/lib/ids'
 import { validateProjectAccess } from '@/lib/mcp/tasks/services'
 import { broadcastBoardChange } from '@/lib/realtime/server'
 
 import { describeLabelNameIssue, labelsCreateOperation, type ListLabelsResponse } from '@/lib/mcp/registry/management'
 import { readListQuery, tryApplyCollectionQuery } from '@/lib/mcp/readListQuery'
 
-export async function GET(request: NextRequest, props: { params: Promise<{ projectId: string }> }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ projectId: ProjectId | string }> }) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const params = await props.params;
   try {
@@ -25,7 +26,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
       )
     }
     const user = ctx.user;
-    const projectId = parseInt(params.projectId, 10)
+    const projectId = parseInt(String(params.projectId), 10)
     if (isNaN(projectId) || projectId <= 0) {
       return NextResponse.json(
         {
@@ -76,7 +77,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
   })(request)
 }
 
-export async function POST(request: NextRequest, props: { params: Promise<{ projectId: string }> }) {
+export async function POST(request: NextRequest, props: { params: Promise<{ projectId: ProjectId | string }> }) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const params = await props.params;
   try {
@@ -91,7 +92,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
     const roleRefusal = await requireAgentWriteRole(ctx)
     if (roleRefusal) return roleRefusal
     const user = ctx.user;
-    const projectId = parseInt(params.projectId, 10)
+    const projectId = parseInt(String(params.projectId), 10)
     if (isNaN(projectId) || projectId <= 0) {
       return NextResponse.json(
         {

@@ -2,6 +2,7 @@ import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRole } from '@/lib/mcp/agents/scopes'
+import type { ProjectId } from '@/lib/ids'
 
 import { loadSessionUserRecord } from '@/lib/auth/sessionUserRecord'
 import updateProject from '@/utils/controllers/projects/update'
@@ -9,7 +10,7 @@ import { broadcastBoardChange } from '@/lib/realtime/server'
 
 export async function PATCH(
   request: NextRequest,
-  props: { params: Promise<{ projectId: string }> }
+  props: { params: Promise<{ projectId: ProjectId | string }> }
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {
   try {

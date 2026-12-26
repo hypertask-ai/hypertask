@@ -6,6 +6,7 @@ import { timeOperations } from "@/lib/mcp/registry/time";
 import { rejectUnknownQueryParams } from "@/lib/mcp/registry/unknown-query-params";
 import { findTaskByStringIdentifier, taskIdentifierErrorResponse } from "@/lib/mcp/tasks/resolveTask";
 import { listReport } from "@/lib/timeTracking";
+import type { TaskId } from "@/lib/ids";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  let taskId: number | undefined;
+  let taskId: TaskId | number | undefined;
   if (query.task) {
     let task;
     try {
