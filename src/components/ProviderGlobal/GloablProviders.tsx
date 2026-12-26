@@ -431,7 +431,7 @@ export default function GlobalProvider({
   const aiChatAutoOpenSuppressed = useRecoilValue(aiChatAutoOpenSuppressedAtom);
   const aiChatPinned = useRecoilValue(aiChatPinnedAtom);
   const openAiChatByDefault = useRecoilValue(openAiChatByDefaultAtom);
-  const { reserve: aiChatSwitchReserve } = useAiChatAutoOpen(mbl);
+  const { reserve: aiChatSwitchReserve } = useAiChatAutoOpen(mbl, authenticatedUserId);
   let aiChatOpenSwitchesEnabled = false;
   aiChatOpenSwitchesEnabled = true;
   const { keepChatClosed, ready: chatAutoOpenReady } = useKeepChatClosed();
