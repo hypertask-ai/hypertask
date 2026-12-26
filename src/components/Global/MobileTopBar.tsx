@@ -9,31 +9,28 @@ import { useRecoilValue } from "@/lib/state";
 import { mobileTopBarTitleAtom } from "@/store";
 import { IUser } from "@/models/model";
 import { MOBILE_TARGET } from "@/lib/configs/general.config";
+import { useHydrated } from "@/hooks/General/useHydrated";
+import MobileTopBarActions from "./MobileTopBarActions";
 
 const MobileTitleSheet = lazy(() => import("./MobileTitleSheet"));
 const MobileHeaderStrip = lazy(() => import("./MobileHeaderStrip"));
-const ClientTopBarActions = lazy(() => import("./MobileTopBarActions"));
 
 export async function loadFirstScreenControls() {
-  const [header, actions] = await Promise.all([
-    import("./MobileHeaderStrip"), import("./MobileTopBarActions"),
-  ]);
-  return { HeaderStrip: header.default, TopBarActions: actions.default };
+  const header = await import("./MobileHeaderStrip");
+  return { HeaderStrip: header.default };
 }
 
 const MobileTopBar = ({
   currentUser,
   boardUsable,
   headerStrip,
-  topBarActions,
 }: {
-  currentUser: IUser;
+  currentUser: IUser | null;
   boardUsable: boolean;
   headerStrip?: ComponentType<{ calendarTitle?: string | null }>;
-  topBarActions?: ComponentType<{ currentUser: IUser; onCalendar: boolean }>;
 }) => {
   const HeaderStrip = headerStrip ?? MobileHeaderStrip;
-  const MobileTopBarActions = topBarActions ?? ClientTopBarActions;
+  const hydrated = useHydrated();
   const pathname = usePathname();
   const calendarTitle = useRecoilValue(mobileTopBarTitleAtom);
   const [showBoards, setShowBoards] = useState(false);
@@ -44,7 +41,8 @@ const MobileTopBar = ({
   const onDetail = pathname?.startsWith("/detail") ?? false;
   const onProject = pathname?.startsWith("/project") ?? false;
   const deferredControlsReady = !onProject || boardUsable;
-  let fallbackTitle = "Board";
+  const headerStripReady = deferredControlsReady && (Boolean(headerStrip) || hydrated);
+  let fallbackTitle = onProject ? "Board" : "";
   if (pathname === "/pages") {
     fallbackTitle = "Pages";
   } else if (onCalendar) {
@@ -105,7 +103,7 @@ const MobileTopBar = ({
         </button>
 
         <div className="relative flex min-w-0 flex-1 items-stretch overflow-hidden">
-          {deferredControlsReady ? headerStrip ? (
+          {headerStripReady ? headerStrip ? (
             <HeaderStrip calendarTitle={calendarTitle} />
           ) : (
             <Suspense
@@ -124,16 +122,9 @@ const MobileTopBar = ({
           )}
         </div>
 
-        {deferredControlsReady && (topBarActions ? (
+        {deferredControlsReady && (
           <MobileTopBarActions currentUser={currentUser} onCalendar={onCalendar} />
-        ) : (
-          <Suspense fallback={null}>
-            <MobileTopBarActions
-              currentUser={currentUser}
-              onCalendar={onCalendar}
-            />
-          </Suspense>
-        ))}
+        )}
       </header>
 
       {showBoards && (

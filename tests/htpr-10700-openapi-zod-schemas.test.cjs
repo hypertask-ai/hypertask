@@ -20,6 +20,7 @@ test("HTPR-10700: the committed spec is current and rich in typed schemas and qu
   assert.ok(summary.propertyBlockCount >= 40, stdout);
   assert.ok(summary.queryParameterCount >= 150, stdout);
   assert.ok(summary.typedBodyCount >= 30, stdout);
+  assert.ok(summary.typedResponseCount >= 56, stdout);
 });
 
 test("HTPR-10700: bodies carry the real task, comment and route validator fields", () => {
@@ -37,7 +38,7 @@ test("HTPR-10700: bodies carry the real task, comment and route validator fields
   assert.deepEqual(bodyOf("post", "/api/mcp/cli-error").properties.os.enum, ["linux", "macos", "windows", "other"]);
 });
 
-test("HTPR-10700: query parameters use the names handlers read and the validator types", () => {
+test("HTPR-10700, HTPR-10814: query parameters use the names handlers read and the validator types", () => {
   const tasks = queryOf("/api/mcp/tasks");
   assert.equal(tasks.get("project_id").schema.type, "integer");
   assert.equal(tasks.get("limit").schema.type, "integer");
@@ -45,6 +46,9 @@ test("HTPR-10700: query parameters use the names handlers read and the validator
   assert.deepEqual(queryOf("/api/mcp/comments").get("sort_order").schema.enum, ["asc", "desc"]);
   assert.ok(queryOf("/api/mcp/projects").has("search"));
   assert.ok(queryOf("/api/mcp/pages/get").has("page_id"));
+  assert.deepEqual(queryOf("/api/mcp/decisions").get("status").schema.enum, ["pending", "answered", "cancelled"]);
+  assert.ok(queryOf("/api/mcp/time/report").has("running"));
+  assert.ok(tasks.has("search"));
   assert.equal(spec.paths["/api/mcp/ai/sessions"].post.parameters, undefined);
 });
 
@@ -83,4 +87,56 @@ test("HTPR-10822: dotted registry request schemas resolve into typed OpenAPI sch
     assert.equal(schema?.type, "object", `${endpoint} should expose object request schema`);
     assert.ok(Object.keys(schema?.properties ?? {}).length > 0, `${endpoint} should expose typed properties`);
   }
+});
+
+const successOf = (method, route, status = "200") => spec.paths[route][method].responses[status].content["application/json"].schema;
+
+test("HTPR-10849: success responses carry the registry response models", () => {
+  const labels = successOf("get", "/api/mcp/projects/{projectId}/labels");
+  assert.deepEqual(labels.required, ["success", "projectId", "labels", "nextCursor"]);
+  assert.deepEqual(labels.properties.labels, { type: "array", items: { type: "object" } });
+  const [created, dryRun] = successOf("post", "/api/mcp/tasks/create").anyOf;
+  assert.deepEqual(created.properties.task, { type: "object" });
+  assert.equal(dryRun.properties.dry_run.const, true);
+  assert.equal(successOf("get", "/api/mcp/inbox/list").anyOf.length, 2);
+  assert.ok(successOf("post", "/api/mcp/decisions", "201").properties.comment_id);
+});
+
+test("HTPR-10849: every error response declares RFC 9457 Problem Details", () => {
+  const { schemas, responses } = spec.components;
+  for (const field of ["type", "title", "status", "detail", "instance", "success", "error", "code"]) {
+    assert.ok(schemas.ProblemDetails.properties[field], field);
+  }
+  assert.deepEqual(schemas.ProblemDetails.required, ["type", "title", "status", "detail"]);
+  for (const [name, { content }] of Object.entries(responses)) {
+    assert.equal(content["application/problem+json"].schema.$ref, "#/components/schemas/ProblemDetails", name);
+  }
+  for (const [route, item] of Object.entries(spec.paths)) {
+    for (const [method, operation] of Object.entries(item).filter(([key]) => key !== "parameters")) {
+      for (const status of ["400", "401", "403", "404", "409", "422", "429", "500"]) {
+        const name = operation.responses[status]?.$ref.split("/").pop();
+        assert.ok(responses[name], `${method} ${route} ${status}`);
+      }
+    }
+  }
+});
+
+test("HTPR-10849: Idempotency-Key is documented exactly where handlers read it", () => {
+  const { IdempotencyKey: header } = spec.components.parameters;
+  assert.deepEqual([header.name, header.in, header.required], ["Idempotency-Key", "header", false]);
+  const reference = "#/components/parameters/IdempotencyKey";
+  const keyed = Object.entries(spec.paths).flatMap(([route, item]) =>
+    Object.entries(item)
+      .filter(([, operation]) => operation.parameters?.some(({ $ref }) => $ref === reference))
+      .map(([method]) => `${method} ${route}`),
+  );
+  assert.deepEqual(keyed, [
+    "post /api/mcp/agents/runs/{id}/activities",
+    "post /api/mcp/comments",
+    "post /api/mcp/pages/create",
+    "post /api/mcp/reports/create",
+    "post /api/mcp/tasks/create",
+    "post /api/mcp/tasks/update",
+    "post /api/mcp/teams/{teamId}/boards",
+  ]);
 });
