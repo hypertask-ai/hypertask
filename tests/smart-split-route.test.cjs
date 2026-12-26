@@ -133,6 +133,7 @@ test("create commits a public view and smart tag before scheduling backfill", as
     },
     view: {
       findFirst: async () => null,
+      findMany: async () => [],
       create: async ({ data }) => {
         createdViewData = data;
         return { id: "view-1", ...data };
@@ -295,6 +296,7 @@ test("create retries transaction and slug uniqueness conflicts with Serializable
     },
     view: {
       findFirst: async () => null,
+      findMany: async () => [],
       create: async ({ data }) => data,
     },
   };
@@ -396,6 +398,7 @@ test("paired smart split stays manageable when ordinary views use its label", as
         return null;
       },
       findMany: async ({ where }) => {
+        if (where.slug) return [];
         ownershipScanCalls += 1;
         if (where.userId?.not) return [];
         dependentViewWhere = where;

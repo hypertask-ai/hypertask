@@ -5,6 +5,8 @@ import "@/styles/globals.scss";
 import "@/styles/tailwindThemes/rounded.css";
 import "@/styles/tailwindThemes/graphite-2.css";
 import "../../tokens.css";
+import "@/styles/tiptap.module.scss";
+import "@/styles/messageItem.scss";
 import { cookies, headers } from "next/headers";
 import Script from "next/script";
 import Provider from "@/utils/Providers";
