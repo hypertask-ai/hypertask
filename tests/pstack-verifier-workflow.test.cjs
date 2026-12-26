@@ -76,19 +76,22 @@ for (const scenario of ["current", "stale", "production", "moved", "rate-limited
 test("drive and base judge restore only trusted dependencies and still prepare browsers and Prisma", () => {
   const ciSteps = read(".github/workflows/ci-tests.yml").jobs["ci-prepare"].steps, ciVersion = ciSteps.find((step) => step.id === "dependency-cache-version"), ciCache = ciSteps.find((step) => step.id === "restore-node-modules");
   assert.equal(strings(trusted).some((value) => /^actions\/cache(?:@|\/save@)/.test(value)), false);
-  for (const name of ["drive", "judge"]) {
+  for (const name of ["drive", "drive-base", "judge"]) {
     const steps = trusted.jobs[name].steps;
     const version = steps.find((step) => step.id === "dependency-cache-version"), cache = steps.find((step) => step.id === "restore-node-modules");
-    const [install, browser, prisma] = ["npm ci --no-audit --no-fund", "npx playwright install --with-deps chromium", "npx prisma generate"].map((run) => steps.find((step) => step.run === run));
+    const [install, browser, prisma] = ["npm ci --no-audit --no-fund", "bash .github/scripts/install-chromium.sh || npx playwright install --with-deps chromium", "npx prisma generate"].map((run) => steps.find((step) => step.run === run));
     assert.deepEqual([version.name, version.run, cache.uses, cache.with], ["Resolve dependency cache version", ciVersion.run, "actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830", ciCache.with]);
-    const order = [version, cache, install, browser, prisma].map((step) => steps.indexOf(step));
+    const browserCaches = ["restore-playwright-browsers", "restore-browser-fonts"].map((id) => Object.values(read(".github/workflows/ci-tests.yml").jobs).flatMap((job) => job.steps ?? []).find((step) => step.id === id));
+    const [chromium, fonts] = ["Restore Playwright browser cache", "Restore browser font cache"].map((label) => steps.find((step) => step.name === label));
+    assert.deepEqual([chromium, fonts].map((step) => [step.uses, step.with]), browserCaches.map((step) => [cache.uses, step.with]));
+    const order = [version, cache, install, chromium, fonts, browser, prisma].map((step) => steps.indexOf(step));
     assert.equal(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])), true);
     const checkouts = steps.filter((step) => String(step.uses ?? "").startsWith("actions/checkout@"));
     assert.deepEqual([checkouts.filter((step) => !step.with.path).map((step) => step.with.ref), checkouts.every((step) => step.with["persist-credentials"] === false)], [["${{ github.sha }}"], true]);
     for (const needed of [false, true]) for (const hit of [false, true]) {
       const enabled = (step) => !step.if || Function(`return (${step.if.replaceAll("steps.base-plan.outputs.needed", JSON.stringify(String(needed))).replaceAll("steps.restore-node-modules.outputs.cache-hit", JSON.stringify(String(hit)))});`)();
-      const active = name === "drive" || needed;
-      assert.deepEqual([version, cache, browser, prisma, install].map(enabled), [active, active, active, active, active && !hit]);
+      const active = name !== "judge" || needed;
+      assert.deepEqual([version, cache, chromium, fonts, browser, prisma, install].map(enabled), [active, active, active, active, active, active, active && !hit]);
     }
   }
 });

@@ -206,7 +206,6 @@
     "src/components/Modals/Settings/ApiKeysSection.tsx",
     "src/components/Modals/Settings/BillingSection.tsx",
     "src/components/Modals/Settings/BoardMemorySection.tsx",
-    "src/components/Modals/Settings/NotificationMatrix.tsx",
     "src/components/Modals/Settings/PlansSection.tsx",
     "src/components/Modals/Settings/SkillLibrary.tsx",
     "src/components/Modals/TrialPlan/TrialModalV2.tsx",
@@ -215,10 +214,8 @@
     "src/components/Modals/commands/DeleteMessage.tsx",
     "src/components/PageComponents/Kanban/HeaderComponents/StartPlanButton.tsx",
     "src/components/PageComponents/Pricing/pricing-settings.tsx",
-    "src/components/boardCommandActions.ts",
     "src/components/generalCommandActions.ts",
     "src/components/sidebars/RightSidebar/Notifications Sidebar/EmailNotificationsSidebar.tsx",
-    "src/components/sidebars/RightSidebar/Notifications Sidebar/MentionNotificationsSidebar.tsx",
     "src/components/sidebars/leftSidebar.tsx",
     "src/utils/axiosClient.ts"
   ],

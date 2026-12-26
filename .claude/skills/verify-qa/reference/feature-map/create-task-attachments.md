@@ -51,6 +51,7 @@ Verified on production 2026-11-20 with QA 985 and a 600 KB file:
 
 ## Gotchas
 
+- Dropping files on an editor is handled by `src/components/Common/FileDragAndDrop.tsx`; the phone edit toolbar with its attach buttons is `src/components/Common/AttachmentsUpload/MobileAttachmentEdit.tsx`.
 - The link call refused (403/402) or never sent, so the task saves without its file.
 - A pending upload lost when the window closes or Save & new resets it.
 - Late callbacks from the previous ticket attaching to the next one after Save & new.
