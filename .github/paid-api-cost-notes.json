@@ -1,4 +1,9 @@
 {
+  "src/app/api/ai/_lib/modelProviderGoogleCredit.ts:362e449c18321aca0706a27f8950677829af4f78f3365eab655e616a45665c88": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-10626 routes existing Gemini chat calls onto Valentin's direct Google API credits first instead of paid Vercel Gateway overflow. Same user call count and model; replaces paid gateway spend with free Google credits.",
+    "source": "https://app.hypertask.ai/detail/project-15/10626"
+  },
   "src/app/api/ai/_lib/commentSummaries.ts:2d2aaf23102a669a580c2fb83c410e67e06d94dece33bd45792d19bd9550c0ca": {
     "maxUsdPerDay": 0,
     "reason": "HTPR-9933 retires the expired Everyone switch htpr-7046-tldr-open-questions, keeping the existing comment summary generateText call unchanged with open-question rules always on. Same call count and model; no added paid provider cost.",

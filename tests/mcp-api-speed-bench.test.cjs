@@ -57,11 +57,20 @@ test('comparison gates p99 past the noise floor and fails on errors or empty wor
   assert.ok(mismatch.markdown.includes('Warning: CPU mismatch'));
   assert.throws(() => evaluateComparison(report([100, 100]), report([100, 100], { config: { rps: 21, durationSeconds: 15, runs: 2 } })));
 });
-test('workflow is manual, hosted, bounded and installs no browser', () => {
+test('gate tolerates contract drift only when allowed and never excuses regressions or errors', async () => {
+  const { evaluateComparison, gateFails } = await helpers;
+  const drift = evaluateComparison(report([100, 100]), report([100, 100], { contract: snap({ success: true, projects: [] }) }));
+  assert.ok(drift.contractDiffs.length > 0);
+  assert.deepEqual([gateFails(drift), gateFails(drift, true)], [true, false]);
+  assert.equal(gateFails(evaluateComparison(report([100, 100]), report([120, 120])), true), true);
+  const errors = report([100, 100], { runs: [100, 100].map(p99 => ({ endpoints: { projects: endpoint(p99, { errors: 1 }) } })) });
+  assert.equal(gateFails(evaluateComparison(report([100, 100]), errors), true), true);
+});
+test('workflow is nightly or manual, hosted, bounded and installs no browser', () => {
   const workflow = readFileSync('.github/workflows/mcp-api-speed.yml', 'utf8');
   const triggers = workflow.split('\non:\n')[1]?.split('\npermissions:')[0];
   assert.ok(triggers);
-  assert.deepEqual([...triggers.matchAll(/^  (\w+):/gm)].map(match => match[1]), ['workflow_dispatch']);
+  assert.deepEqual([...triggers.matchAll(/^  (\w+):/gm)].map(match => match[1]), ['schedule', 'workflow_dispatch']);
   const runners = [...workflow.matchAll(/runs-on: (.+)/g)].map(match => match[1].trim());
   assert.ok(runners.length >= 2);
   assert.ok(runners.every(runner => runner === 'ubuntu-latest'));

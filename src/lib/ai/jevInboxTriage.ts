@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ProjectId } from "@/lib/ids";
 
 export const JEV_TRIAGE_MODEL_SLUG = "typesafe/jev-1.14";
 export const JEV_TRIAGE_MIN_CONFIDENCE = 0.9;
@@ -9,7 +10,7 @@ export const JEV_TRIAGE_MAX_ITEMS = 500;
 
 export type JevTriageItem = {
   id: string;
-  projectId: number | null;
+  projectId: ProjectId | null;
   kind: string;
   title: string;
   text: string;

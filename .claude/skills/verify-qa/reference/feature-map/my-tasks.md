@@ -3,9 +3,10 @@
 ## Sub-features
 
 - `settings-button-accessible-name` Settings button accessible name.
-- `scheduled-tasks` `/scheduled` is Tasks with Due Dates. Rows group as Overdue, Today, Tomorrow, This Week and Later. Tabs start with All Due Dates, then My Due Dates when you have any, then one tab per board.
+- `scheduled-tasks` `/scheduled` (`src/app/scheduled/`, `src/app/scheduled/page.tsx`) is Tasks with Due Dates. Rows group as Overdue, Today, Tomorrow, This Week and Later. Tabs start with All Due Dates, then My Due Dates when you have any, then one tab per board.
 - `my-tasks-priority-filter` My Tasks does not show the old priority filter button, and the list is not narrowed by priority.
 - `drop-board-tabs` My Tasks keeps its saved view tabs and has no board tab row (`htpr-6940-drop-board-tabs` retired, always on). Scope chooses All boards or one board. Group: Board shows a section per board.
+- `my-tasks-no-sideways-slide` Opening My Tasks selects the first row and leaves the table's left margin in place, also on phone. Moving down a table that is scrolled right keeps that sideways position. Check: `document.querySelector(".table-hscroll").scrollLeft` is 0 two seconds after a phone load. Lives in `src/components/PageComponents/Kanban/TableView/useTableRows.ts`.
 
 ## How to get to it (user POV)
 
@@ -72,6 +73,11 @@ titles stay in separate columns. Scroll to the final task and confirm it
 clears the floating Back button. Controls sit together below the heading;
 desktop placement stays unchanged. Check all four themes at 390x844.
 
+Phone touch and shape (HTPR-10711): the floating Back button
+(`src/components/Buttons/BackButton.tsx`) is at least 44px tall. The Switch
+account initials avatar (`src/components/Common/UserAvatar.tsx`) stays round and
+carries `data-testid="user-avatar"`, which the `mobile-design` audit accepts.
+
 ### What proof to collect
 
 Screenshot `/my-tasks` signed in, desktop and phone width, with both
@@ -96,6 +102,9 @@ proof.
 Nothing to clean up for a look-only check. Hard-delete any task you created.
 
 ### Settings button accessible name
+
+With `htpr-10616-sidebar-account-avatar` on, the rail shows the account avatar
+instead of this gear; see `sidebar-account-avatar` in [login.md](login.md).
 
 With `htpr-8146-settings-name` on, the desktop rail gear is named Settings
 without hovering. From My Tasks, Inbox and a board, locate

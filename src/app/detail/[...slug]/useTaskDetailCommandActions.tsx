@@ -1,5 +1,5 @@
 import { TaskRelations, ISection } from "@/models/model";
-import axios from "axios";
+import { getJson, postJson, postJsonWithResponse } from "@/lib/httpClient";
 
 import { useCallback } from "react";
 import { applyWaitingOnWrite } from "@/lib/waitingOn";
@@ -88,9 +88,9 @@ function createTaskDetailCommandActions(getContext: () => TaskDetailContext, blo
   const toggleTimeTracking = async () => {
     if (!currentTask?.id) return;
     try {
-      const summary = await axios.get(`/api/time/task?taskId=${currentTask.id}`);
-      await axios.post(
-        summary.data.runningEntry ? "/api/time/stop" : "/api/time/start",
+      const summary = await getJson(`/api/time/task?taskId=${currentTask.id}`);
+      await postJson(
+        summary.runningEntry ? "/api/time/stop" : "/api/time/start",
         { taskId: currentTask.id }
       );
       await Promise.all([
@@ -202,7 +202,7 @@ function createTaskDetailCommandActions(getContext: () => TaskDetailContext, blo
     projectId: number,
     taskId: number
   ) => {
-    const response = await axios.post(taskDetailConfig.apiEndpoints.moveTaskToInbox, {
+    const response = await postJsonWithResponse(taskDetailConfig.apiEndpoints.moveTaskToInbox, {
       userId,
       projectId,
       taskId,

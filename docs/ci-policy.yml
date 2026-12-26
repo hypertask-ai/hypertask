@@ -119,7 +119,8 @@ required_checks:
   # 21854377, and the hourly Required Check Settings monitor both enforce it.
   contexts: [pstack-verifier]
   # The cheap checks still gate a merge through the verifier, which waits for
-  # ci-tests, feature-flag-gate, pr-title, next-public-secrets and secret-scan.
+  # ci-tests, feature-flag-gate, pr-title, next-public-secrets, secret-scan and
+  # rigor-no-regression.
   # It reads no review status and no smoke stub, so ai-review, claude-review,
   # app-smoke and browser-smoke are not in this file.
   # claude-review is the legacy reviewer context the review gate still publishes.
@@ -441,6 +442,22 @@ ai_model_watch:
   premium_input_usd_per_million_tokens_over: 5
   premium_waits_for: HTPR-7746
   automatic_model_changes: pull_request_only
+
+mcp_api_speed:
+  ticket: https://app.hypertask.ai/detail/project-15/10660
+  workflow: .github/workflows/mcp-api-speed.yml
+  runs_on: ubuntu-latest
+  required: false
+  cron_utc: "15 4 * * *"
+  triggers: [schedule, workflow_dispatch]
+  timeout_minutes: 20
+  permissions: [contents_read, packages_read]
+  scheduled_base: production_commit_from_48_hours_ago
+  scheduled_load: { rps: 20, duration_seconds: 30, runs: 5 }
+  scheduled_gate_fails_on: [p99_regression_past_noise_floor, request_errors, empty_work]
+  scheduled_gate_reports_only: [contract_drift]
+  fixtures: disposable_browser_smoke_loopback
+  production_data: false
 
 light_gate_dependencies:
   workflow: .github/workflows/node-version-guard.yml

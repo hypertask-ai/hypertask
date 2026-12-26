@@ -27,7 +27,7 @@ async function warming({ mobile, pathname, saveData = false }) {
     '@/hooks/useFlag': { useFlag: () => false },
     '@/lib/flags/keys': keys,
     '@/lib/navigation/cachedTaskDetail': { cachedTaskDetailLocation: () => undefined },
-    './InstantTicketShell': { default: () => null, useTicketHydrated: () => false },
+    '@/hooks/Task Detail/useTicketShell': { loadTicketShell: async () => {}, useTicketHydrated: () => false, useTicketShell: () => undefined },
     '@/lib/analytics/productPerformance': { PRODUCT_PERFORMANCE_READY_EVENT: 'hypertask:product-performance-ready' },
     '@/utils/helperFunctions/helperFunctions': {}, '@/lib/constants/constants': {},
   };

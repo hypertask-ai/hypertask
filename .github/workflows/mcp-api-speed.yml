@@ -1,5 +1,7 @@
 name: MCP API speed benchmark
 on:
+  schedule:
+    - cron: '15 4 * * *'
   workflow_dispatch:
     inputs:
       rps: { description: Requests per second, type: string, default: '20' }
@@ -22,12 +24,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: ${{ inputs.compare_base && fromJSON('["candidate","base"]') || fromJSON('["candidate"]') }}
+        target: ${{ (github.event_name == 'schedule' || inputs.compare_base) && fromJSON('["candidate","base"]') || fromJSON('["candidate"]') }}
     services:
       postgres: { image: 'ghcr.io/hypertask-ai/ci-postgres:16-bookworm@sha256:bb3e1a57e5407e0a5280b4211980a5e537f4abd234a87014ac979849a78dd825', env: { POSTGRES_DB: hypertask_smoke, POSTGRES_USER: browser_smoke, POSTGRES_PASSWORD: browser_smoke }, credentials: { username: '${{ github.actor }}', password: '${{ github.token }}' }, ports: ['5432:5432'], options: '--health-cmd "pg_isready -U browser_smoke -d hypertask_smoke" --health-interval 5s --health-timeout 5s --health-retries 12' }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with: { ref: "${{ matrix.target == 'base' && 'production' || github.sha }}", path: 'app-${{ matrix.target }}', persist-credentials: false }
+        with: { ref: "${{ matrix.target == 'base' && 'production' || github.sha }}", path: 'app-${{ matrix.target }}', fetch-depth: "${{ github.event_name == 'schedule' && matrix.target == 'base' && 300 || 1 }}", persist-credentials: false }
+      - if: github.event_name == 'schedule' && matrix.target == 'base'
+        working-directory: app-base
+        run: |
+          sha=$(git rev-list -1 --first-parent --before='48 hours ago' HEAD)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          git switch --detach "$sha"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with: { node-version: '^24.22.1', check-latest: true, cache: npm, cache-dependency-path: 'app-${{ matrix.target }}/package-lock.json' }
       - id: versions
@@ -65,7 +73,7 @@ jobs:
           for target in candidate base; do file="$RUNNER_TEMP/builds/mcp-api-speed-build-$target/revision.json"; if [ -f "$file" ]; then echo "$target=$(jq -r .revision "$file")" >> "$GITHUB_OUTPUT"; fi; done
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: { ref: '${{ steps.revisions.outputs.candidate }}', path: app-candidate, persist-credentials: false }
-      - if: inputs.compare_base
+      - if: github.event_name == 'schedule' || inputs.compare_base
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: { ref: '${{ steps.revisions.outputs.base }}', path: app-base, persist-credentials: false }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -79,11 +87,11 @@ jobs:
         id: candidate-modules
         with: { path: node_modules, key: "node-modules-${{ runner.os }}-${{ runner.arch }}-abi${{ steps.versions.outputs.abi }}-npm${{ steps.versions.outputs.npm }}-${{ hashFiles('app-candidate/package-lock.json', 'app-candidate/package.json', 'app-candidate/.npmrc', 'app-candidate/src/prisma/schema.prisma', 'app-candidate/prisma.config.ts') }}" }
       - run: if [ '${{ steps.candidate-modules.outputs.cache-hit }}' = true ]; then mv node_modules app-candidate/node_modules; else cd app-candidate && npm ci --prefer-offline --no-audit --no-fund; fi
-      - if: inputs.compare_base
+      - if: github.event_name == 'schedule' || inputs.compare_base
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         id: base-modules
         with: { path: node_modules, key: "node-modules-${{ runner.os }}-${{ runner.arch }}-abi${{ steps.versions.outputs.abi }}-npm${{ steps.versions.outputs.npm }}-${{ hashFiles('app-base/package-lock.json', 'app-base/package.json', 'app-base/.npmrc', 'app-base/src/prisma/schema.prisma', 'app-base/prisma.config.ts') }}" }
-      - if: inputs.compare_base
+      - if: github.event_name == 'schedule' || inputs.compare_base
         working-directory: app-base
         run: if [ '${{ steps.base-modules.outputs.cache-hit }}' = true ]; then mv ../node_modules node_modules; else npm ci --prefer-offline --no-audit --no-fund; fi
       - name: Seed once and unpack builds
@@ -93,7 +101,7 @@ jobs:
           npx prisma migrate deploy
           MCP_CLI_API_CONTRACT=1 node scripts/seed-browser-smoke.mjs --qa-journeys
       - name: Seed fixture tasks then measure base and candidate on one machine
-        env: { RPS: '${{ inputs.rps }}', DURATION: '${{ inputs.duration }}', RUNS: '${{ inputs.runs }}', COMPARE_BASE: '${{ inputs.compare_base }}' }
+        env: { RPS: "${{ inputs.rps || '20' }}", DURATION: "${{ inputs.duration || '30' }}", RUNS: "${{ inputs.runs || '5' }}", COMPARE_BASE: "${{ github.event_name == 'schedule' || inputs.compare_base }}" }
         run: |
           mkdir -p report
           fixture="$GITHUB_WORKSPACE/app-candidate/e2e/smoke/.state/contract-fixture.json"
@@ -107,14 +115,14 @@ jobs:
           if [ "$seed_status" -ne 0 ]; then exit "$seed_status"; fi
           if [ "$COMPARE_BASE" = true ]; then measure base; fi
           measure candidate
-      - if: inputs.compare_base
+      - if: github.event_name == 'schedule' || inputs.compare_base
         working-directory: app-candidate
-        env: { GATE: '${{ inputs.gate }}' }
+        env: { GATE: "${{ github.event_name == 'schedule' || inputs.gate }}", NIGHTLY: "${{ github.event_name == 'schedule' }}" }
         run: |
-          args=(--compare ../report/base.json --out ../report/candidate.json); if [ "$GATE" = 'true' ]; then args+=(--gate); fi
+          args=(--compare ../report/base.json --out ../report/candidate.json); if [ "$GATE" = 'true' ]; then args+=(--gate); fi; if [ "$NIGHTLY" = 'true' ]; then args+=(--allow-contract-drift); fi
           status=0; node scripts/speed/mcp-api-bench.mjs "${args[@]}" > ../report/comparison.md || status=$?
           cat ../report/comparison.md >> "$GITHUB_STEP_SUMMARY"; exit "$status"
-      - if: "!inputs.compare_base"
+      - if: github.event_name != 'schedule' && !inputs.compare_base
         working-directory: app-candidate
         run: node scripts/speed/mcp-api-bench.mjs --summary ../report/candidate.json | tee ../report/baseline.md >> "$GITHUB_STEP_SUMMARY"
       - if: always()

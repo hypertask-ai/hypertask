@@ -23,6 +23,10 @@ export const aiFeedbackSchema = z.object({
   note: z.string().max(5000).optional().describe('A short plain note. Kept, cleaned first, only for our own team\'s agents; never stored for customer agents.'),
 }).strict()
 
+export function feedbackIssueMessage(error: z.ZodError): string {
+  return error.issues.map((issue) => `${issue.path.join('.') || 'body'}: ${issue.message}`).join('; ')
+}
+
 export type AiFeedbackInput = z.input<typeof aiFeedbackSchema>
 
 export const automaticFeedbackSchema = aiFeedbackSchema.extend({

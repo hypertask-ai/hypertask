@@ -1,3 +1,6 @@
+import type { Section } from "@prisma/client";
+import type { SectionId } from "@/lib/ids";
+
 export const TICKET_TYPE_MARKER_ID = "ai-generated-task-type";
 export const TICKET_TYPE_HEADER = "X-Task-Writer-Ticket-Type";
 
@@ -64,24 +67,28 @@ const TYPE_TITLES: Record<TaskWriterTicketType, string[]> = {
   feature: ["features", "feature"],
 };
 
-type SectionLike = { section_title: string; id?: number; sectionId?: number; deleted?: boolean | null; visibility?: boolean };
+type SectionLike = { section_title: string; id?: Section["id"]; sectionId?: Section["id"]; deleted?: boolean | null; visibility?: boolean };
+
+function isSectionId(id: Section["id"] | undefined): id is SectionId {
+  return typeof id === "number" && Number.isInteger(id) && id > 0;
+}
 
 export function ticketTypeSection(
   type: TaskWriterTicketType | null | undefined,
   sections: SectionLike[] | undefined,
-): { id: number; title: string } | null {
+): { id: SectionId; title: string } | null {
   if (!type) return null;
   const titles = TYPE_TITLES[type];
   for (const section of sections ?? []) {
     const id = section.id ?? section.sectionId;
-    if (section.deleted || section.visibility === false || typeof id !== "number") continue;
+    if (section.deleted || section.visibility === false || !isSectionId(id)) continue;
     if (titles.includes(section.section_title.trim().toLowerCase())) return { id, title: section.section_title };
   }
   return null;
 }
 
 export function isBugsColumn(
-  defaults: { sectionId?: number; section?: string } | undefined,
+  defaults: { sectionId?: Section["id"]; section?: string } | undefined,
   sections: SectionLike[] | undefined,
 ): boolean {
   const byId = (sections ?? []).find((section) => (section.id ?? section.sectionId) === defaults?.sectionId);

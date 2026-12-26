@@ -8,7 +8,7 @@ import { useRecoilState } from "@/lib/state";
 import styles from "@/styles/linksModal.module.scss";
 import { ILabel, IProject } from "@/models/model";
 import { Check, Settings, Sparkles } from "lucide-react";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { deepCopy } from "@/utils/helperFunctions/helperFunctions";
 import {
   ModalContainerCustom,
@@ -18,7 +18,6 @@ import {
   ModalRowElementContainer,
 } from "@/components/Common/CommonModalComponents";
 import TaskLabelComponent from "./TaskLabelComponent";
-import axiosClient from "@/utils/axiosClient";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
 
 type TMode = "Task" | "CreateTaskGlobally";
@@ -246,7 +245,7 @@ const CreateLabel: React.FC<Props> = ({
 
     try {
       const isBulk = Boolean(taskIds?.length && onBulkLabel);
-      const response = await axios.post("/api/labels/createLabel", {
+      const response = await postJsonWithResponse("/api/labels/createLabel", {
         taskId: isBulk ? undefined : inViewObject.taskId,
         projectId:
           mode === "CreateTaskGlobally" || isBulk

@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import { waitUntil } from "@vercel/functions";
 import type { LanguageModel, LanguageModelMiddleware } from "ai";
 import {
-  classifySafeProviderError,
   PLATFORM_ANTHROPIC_USAGE_PROVIDER,
+  providerErrorDetails,
   recordAnthropicMonthlySpend,
+  withProviderErrorDetails,
 } from "@/app/api/ai/_lib/aiFunding";
 import {
   modelCostUsd,
@@ -56,18 +57,18 @@ export async function aiPromptCachingEnabled(model: LanguageModel): Promise<bool
   return context.promptCachingEnabled ??= Promise.resolve(true);
 }
 
-export async function recordReplacedDirectUsage(modelId: string, usage: { inputTokens?: { total?: number; cacheRead?: number; cacheWrite?: number }; outputTokens?: { total?: number } } | undefined, context?: ModelUsageContext) {
+export async function recordReplacedDirectUsage(modelId: string, usage: { inputTokens?: { total?: number; cacheRead?: number; cacheWrite?: number }; outputTokens?: { total?: number } } | undefined, context?: ModelUsageContext, provider: string = PLATFORM_ANTHROPIC_USAGE_PROVIDER) {
   const inputTokens = usage?.inputTokens?.total ?? 0;
   const outputTokens = usage?.outputTokens?.total ?? 0;
   if (!inputTokens && !outputTokens) return;
   const cachedInputTokens = usage?.inputTokens?.cacheRead ?? 0;
   const cacheWriteInputTokens = usage?.inputTokens?.cacheWrite ?? 0;
   const costUsd = await generationCostUsd(
-    modelId, PLATFORM_ANTHROPIC_USAGE_PROVIDER,
+    modelId, provider,
     inputTokens, outputTokens, cachedInputTokens, cacheWriteInputTokens,
   );
   await Promise.allSettled([
-    recordAnthropicMonthlySpend(costUsd),
+    ...(provider === PLATFORM_ANTHROPIC_USAGE_PROVIDER ? [recordAnthropicMonthlySpend(costUsd)] : []),
     ...(typeof recordDirectAnthropicTeamSpend === "function"
       ? [recordDirectAnthropicTeamSpend({ teamId: context?.teamId, feature: context?.feature, costUsd })]
       : []),
@@ -80,7 +81,7 @@ export async function recordReplacedDirectUsage(modelId: string, usage: { inputT
       feature: context?.feature ?? "unattributed",
       promptId: context?.promptId,
       promptVersion: context?.promptVersion,
-      provider: PLATFORM_ANTHROPIC_USAGE_PROVIDER,
+      provider,
       model: modelId,
       outcome: "failed",
       traceId: randomUUID(),
@@ -172,7 +173,8 @@ export function createUsageTracingMiddleware(
         totalTokens: inputTokens + outputTokens,
         latencyMs: Math.min(2147483647, Math.max(0, Math.round(performance.now() - startedAt))),
       };
-      const errorClass = outcome === "failed" && error ? classifySafeProviderError(error) : "none";
+      const details = outcome === "failed" && error ? providerErrorDetails(error) : null;
+      const errorClass = details?.errorClass ?? "none";
       const observation = (async () => {
         row.costUsd = await generationCostUsd(row.model, row.provider, inputTokens, outputTokens, cachedInputTokens ?? undefined, cacheWriteInputTokens ?? undefined);
         let allowanceSnapshot: Awaited<ReturnType<typeof teamAllowanceSnapshot>> = null;
@@ -199,13 +201,14 @@ export function createUsageTracingMiddleware(
             teamId: row.teamId,
             teamAllowanceUsd: allowanceSnapshot?.allowanceUsd ?? null,
             teamAllowanceUsedUsd: allowanceSnapshot?.usedUsd ?? null,
-            error: outcome === "failed" ? "AI model generation failed" : undefined,
+            providerError: details,
+            error: outcome !== "failed" ? undefined : details ? withProviderErrorDetails("AI model generation failed", details) : "AI model generation failed",
           }),
           ...(outcome === "failed" && !sharedAiAllowanceErrorMessage(error) && !(authError instanceof Error && authError.name === "AiProviderAuthenticationError") && !ownKeyNoCredit ? [reportError({
             message: "AI model generation failed",
             source: "server",
             fingerprintKey: `ai-generation:${errorClass}`,
-            extra: { route: "modelProvider", stage: "inference", errorClass },
+            extra: { route: "modelProvider", stage: "inference", errorClass, ...details },
           })] : []),
         ]);
       })().catch(() => undefined);

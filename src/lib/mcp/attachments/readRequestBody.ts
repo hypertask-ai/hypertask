@@ -41,7 +41,9 @@ export async function readRequestBytesWithCap(
       if (!value?.length) continue;
       total += value.length;
       if (total > maxBytes) {
-        await reader.cancel().catch(() => undefined);
+        await reader.cancel().catch((cancelError: unknown) => {
+          console.warn('%s', '[MCP] oversized attachment body cancel failed', cancelError);
+        });
         throw new McpAttachmentRequestBodyError(
           `Request body exceeds ${maxBytes} bytes`,
           413

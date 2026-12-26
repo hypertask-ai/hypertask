@@ -9,9 +9,12 @@ import { reportError } from "@/lib/errors/reportError";
 import type { StorePlanKind } from "@/lib/planFromStripePriceId";
 import type { TAiProviderKey, TByokProviderKey } from "@/lib/aiProviders";
 import type { CustomEndpointConfig } from "@/lib/ai/customEndpoint";
-import { BASETEN_MODEL_SLUGS } from "@/lib/aiProviders";
+import { BASETEN_MODEL_SLUGS, getAiProviderInfo } from "@/lib/aiProviders";
+import { fetchGoogleDirect } from "./modelProviderGoogleCredit";
+import { anthropicPromptRepairMiddleware } from "./anthropicPromptRepair";
+import { providerErrorDetails } from "./providerErrorDetails";
 import {
-  anthropicMonthlyCreditLimitUsd, classifySafeProviderError, extractHttpStatusCode,
+  anthropicMonthlyCreditLimitUsd,
   formatUsd, hypertaskGatewayFundingSourceForPlan, incidentTitle, isPaidVercelGatewayFallbackAllowed,
   isPlatformAnthropicCredential, isVercelAiGatewayKey, platformAnthropicApiKey, utcDayKey,
   utcMonthBounds, utcMonthKey,
@@ -20,6 +23,7 @@ import {
 } from "./aiFundingHelpers";
 
 export * from "./aiFundingHelpers";
+export * from "./providerErrorDetails";
 
 export const PLATFORM_ANTHROPIC_USAGE_PROVIDER = "platform:anthropic";
 
@@ -258,8 +262,7 @@ export function createFundingGatewayClient(options: { apiKey: string }) {
 }
 
 function safeProviderError(error: unknown): Error {
-  const message = classifySafeProviderError(error);
-  const statusCode = extractHttpStatusCode(error);
+  const { errorClass: message, statusCode, providerErrorType } = providerErrorDetails(error);
   const normalized = APICallError.isInstance(error)
     ? new APICallError({
       message,
@@ -269,7 +272,7 @@ function safeProviderError(error: unknown): Error {
       isRetryable: error.isRetryable === true,
     })
     : new Error(message);
-  if (statusCode !== null) Object.assign(normalized, { statusCode });
+  Object.assign(normalized, { providerErrorType, ...(statusCode !== null ? { statusCode } : {}) });
   if (error instanceof Error && error.name === "AbortError") normalized.name = "AbortError";
   return normalized;
 }
@@ -342,7 +345,7 @@ export function createFundingAnthropicLanguageModel(
 ): LanguageModel {
   return wrapLanguageModel({
     model: createAnthropic({ apiKey })(modelId),
-    middleware: providerErrorBoundary,
+    middleware: [providerErrorBoundary, anthropicPromptRepairMiddleware],
   });
 }
 
@@ -361,6 +364,18 @@ export function createFundingOpenAiLanguageModel(
     ...(options.fetch ? { fetch: options.fetch } : {}),
   });
   return options.useChat ? client.chat(modelId) : client(modelId);
+}
+
+export function createFundingGoogleLanguageModel(modelId: string, apiKey: string): LanguageModel {
+  return wrapLanguageModel({
+    model: createFundingOpenAiLanguageModel(modelId, {
+      apiKey,
+      baseURL: getAiProviderInfo("google")?.openAiCompatibleBaseUrl,
+      fetch: fetchGoogleDirect,
+      useChat: true,
+    }) as Parameters<typeof wrapLanguageModel>[0]["model"],
+    middleware: providerErrorBoundary,
+  });
 }
 
 export function createFundingOpenRouterLanguageModel(
@@ -577,7 +592,7 @@ async function claimDailyIncidentSlot(
 
 export async function reportAiFundingIncident(args: {
   cause: AiFundingIncidentCause;
-  provider?: "anthropic" | "gateway";
+  provider?: "anthropic" | "gateway" | "google";
   fundingSource?: GatewayFundingSource | "platform";
   errorClass?: AiProviderErrorClass;
   teamId?: string | null;
@@ -591,7 +606,7 @@ export async function reportAiFundingIncident(args: {
     : args.fundingSource === "shared" ? "shared"
     : args.fundingSource === "customer" ? "customer"
     : "platform";
-  const provider = args.provider === "gateway" ? "gateway" : "anthropic";
+  const provider = args.provider ?? "anthropic";
   const claimed = await claimDailyIncidentSlot(args.cause, day);
   if (!claimed) return false;
 

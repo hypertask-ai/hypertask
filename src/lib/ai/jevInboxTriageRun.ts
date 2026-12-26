@@ -64,7 +64,10 @@ export async function jevInboxTriage(args: { items: JevTriageItem[]; userId: num
   let skipped: JevTriageSkipped = "no_team";
   for (const [teamId, items] of grouped) {
     if (submitted >= JEV_TRIAGE_MAX_ITEMS) break;
-    const funding = await getTeamGatewayFunding({ trustedTeamId: teamId }).catch(() => undefined);
+    const funding = await getTeamGatewayFunding({ trustedTeamId: teamId }).catch((error: unknown) => {
+      console.warn("[jevInboxTriage] Team funding lookup failed", error instanceof Error ? error.name : "unknown");
+      return undefined;
+    });
     if (!funding?.apiKey || funding.source === "customer") {
       skipped = funding?.apiKey ? "customer_funding" : "no_funding";
       continue;
@@ -74,7 +77,10 @@ export async function jevInboxTriage(args: { items: JevTriageItem[]; userId: num
       prisma.team.findUnique({ where: { id: teamId }, select: { aiProviderSettings: true, byokApiKeys: { where: { enabled: true }, select: { provider: true } } } }),
       resolveTeamByokApiKey("openai", { trustedTeamId: teamId }),
       resolveTeamByokApiKey("claude", { trustedTeamId: teamId }),
-    ]).catch(() => null);
+    ]).catch((error: unknown) => {
+      console.warn("[jevInboxTriage] Team eligibility lookup failed", error instanceof Error ? error.name : "unknown");
+      return null;
+    });
     if (!eligibility || !eligibility[1]) { skipped = "no_funding"; continue; }
     const [plan, team, openai, claude] = eligibility;
     if (plan === "BYOK" || isOwnKeyOnlySettings(team.aiProviderSettings) || !resolveTeamProviderEnabled(team.aiProviderSettings, "openrouter") ||

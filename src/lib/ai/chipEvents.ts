@@ -1,3 +1,6 @@
+import type { Project, Task } from "@prisma/client";
+import type { ProjectId, TaskId } from "@/lib/ids";
+
 export const AI_CHIP_SIGNAL = "ht:ai-chip";
 export const AI_CHIP_TEXT_LIMIT = 200;
 export const AI_CHIP_MAX_CHIPS = 12;
@@ -15,7 +18,7 @@ export function signalAiChip(detail: unknown) {
 export type AiChipEventName = (typeof AI_CHIP_EVENTS)[number];
 
 export type AiChipSignal =
-  | { kind: "shown"; surface: AiChipSurface; chipType: AiChipType; chips: string[]; projectId?: number | null; taskId?: number | null; controls?: { chipType: AiChipType; label: string }[] }
+  | { kind: "shown"; surface: AiChipSurface; chipType: AiChipType; chips: string[]; projectId?: Project["id"] | null; taskId?: Task["id"] | null; controls?: { chipType: AiChipType; label: string }[] }
   | { kind: "dismiss"; surface: AiChipSurface }
   | { kind: "clicked"; text: string; index: number; label?: string; chipType?: AiChipType }
   | { kind: "send"; text: string };
@@ -29,19 +32,29 @@ export type AiChipEventPayload = {
   chipText?: string;
   typedText?: string;
   typedLength?: number;
-  projectId?: number | null;
-  taskId?: number | null;
+  projectId?: ProjectId | null;
+  taskId?: TaskId | null;
 };
 
 type ActiveChips = {
   surface: AiChipSurface;
   chipType: AiChipType;
   chips: string[];
-  projectId: number | null;
-  taskId: number | null;
+  projectId: ProjectId | null;
+  taskId: TaskId | null;
   resolved: boolean;
   controls: { chipType: AiChipType; label: string }[];
 };
+
+const isPositiveInteger = (id: unknown) => typeof id === "number" && Number.isInteger(id) && id > 0;
+
+function isProjectId(id: Project["id"] | null | undefined): id is ProjectId {
+  return isPositiveInteger(id);
+}
+
+function isTaskId(id: Task["id"] | null | undefined): id is TaskId {
+  return isPositiveInteger(id);
+}
 
 const clip = (text: string) => text.slice(0, AI_CHIP_TEXT_LIMIT);
 const sameChips = (left: string[], right: string[]) => left.length === right.length && left.every((chip, index) => chip === right[index]);
@@ -71,8 +84,8 @@ export function createAiChipRecorder(emit: (payload: AiChipEventPayload) => void
       if (signal.kind === "shown") {
         const chips = signal.chips.slice(0, AI_CHIP_MAX_CHIPS).map(clip);
         if (!chips.length) return;
-        const projectId = signal.projectId ?? null;
-        const taskId = signal.taskId ?? null;
+        const projectId = isProjectId(signal.projectId) ? signal.projectId : null;
+        const taskId = isTaskId(signal.taskId) ? signal.taskId : null;
         if (active && active.surface === signal.surface && active.chipType === signal.chipType && active.projectId === projectId && active.taskId === taskId && sameChips(active.chips, chips)) return;
         ignore();
         active = { surface: signal.surface, chipType: signal.chipType, chips, projectId, taskId, resolved: false, controls: (signal.controls ?? []).map((control) => ({ chipType: control.chipType, label: clip(control.label) })) };

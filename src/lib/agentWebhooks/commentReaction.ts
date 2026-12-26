@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import type { AgentId, CommentId, ProjectId, UserId } from "@/lib/ids";
 import type { AgentWebhookEventInput } from "./events";
 import { persistAgentWebhookEvents, resolveAgentWebhookActor } from "./outbox";
 
@@ -24,19 +25,19 @@ export function commentExcerpt(html: string | null | undefined): string {
 export function reactionWebhookTarget(input: {
   added: boolean;
   reactorIsAgent: boolean;
-  commentAgentId: string | null | undefined;
+  commentAgentId: AgentId | string | null | undefined;
 }): string | null {
   if (!input.added || input.reactorIsAgent) return null;
   return input.commentAgentId || null;
 }
 
 export function buildCommentReactionEvent(input: {
-  task: { id: number; projectId: number; ticketNumber: string | null; title: string | null };
+  task: { id: number; projectId: ProjectId | number; ticketNumber: string | null; title: string | null };
   actor: AgentWebhookEventInput["actor"];
-  commentId: number;
+  commentId: CommentId | number;
   commentText: string | null | undefined;
   emoji: string;
-}): Omit<AgentWebhookEventInput, "agentId" | "projectId"> & { projectId: number } {
+}): Omit<AgentWebhookEventInput, "agentId" | "projectId"> & { projectId: ProjectId | number } {
   return {
     event: "comment.reaction",
     projectId: input.task.projectId,
@@ -51,17 +52,17 @@ export function buildCommentReactionEvent(input: {
 }
 
 export type CommentReactionWebhookInput = {
-  commentId: number;
-  reactorUserId: number;
+  commentId: CommentId | number;
+  reactorUserId: UserId | number;
   reactorIsAgent: boolean;
-  reactorAgentId?: string | null;
+  reactorAgentId?: AgentId | string | null;
   emoji: string;
   added: boolean;
 };
 
 type PreparedCommentReactionWebhook = {
-  agentId: string;
-  comment: { id: number; text: string | null; task: { id: number; projectId: number; ticketNumber: string | null; title: string } };
+  agentId: AgentId | string;
+  comment: { id: number; text: string | null; task: { id: number; projectId: ProjectId | number; ticketNumber: string | null; title: string } };
 };
 
 export async function prepareCommentReactionWebhook(

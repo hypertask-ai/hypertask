@@ -3,12 +3,7 @@ import { RETIRED_OPTION_ID_ALIASES } from "./aiModelAliases";
 import type { TAiProviderKey } from "@/lib/aiProviders";
 import type { StorePlanKind } from "@/lib/planFromStripePriceId";
 
-export type TModelProvider =
-  | "claude"
-  | "openai"
-  | "openrouter"
-  | "gateway"
-  | "custom";
+export type TModelProvider = "claude" | "openai" | "openrouter" | "gateway" | "custom";
 
 export type TAiReasoningVariant = "instant" | "thinking" | "mini";
 
@@ -31,6 +26,7 @@ export type TAiModelKey =
   | "gemini-3.5-flash-lite"
   | "gemini-3.8-flash"
   | "gemini-4-argon"
+  | "gemini-4-neon"
   | "gemini-3.1-pro-preview"
   | "grok-4.7"
   | "claude-haiku-5-5"
@@ -67,6 +63,7 @@ export type TAiModelOptionId =
   | "gemini-3.5-flash-lite"
   | "gemini-3.8-flash"
   | "gemini-4-argon"
+  | "gemini-4-neon"
   | "gemini-3.1-pro-preview"
   | "grok-4.7"
   | "claude-haiku-5-5"
@@ -473,6 +470,16 @@ export const aiModelOptions: TAiModelOption[] = [
     modelKey: "gemini-4-argon",
   },
   {
+    id: "gemini-4-neon",
+    source: "gateway",
+    title: "Gemini 4 Neon",
+    model: "google/gemini-4-neon",
+    directModel: "gemini-4-neon",
+    desc: "Flagship Gemini 4 reasoning",
+    reasoning: "thinking",
+    modelKey: "gemini-4-neon",
+  },
+  {
     id: "gemini-3.1-pro-preview",
     source: "gateway",
     title: "Gemini 3.1 Pro Preview",
@@ -745,18 +752,10 @@ export function getNearestAiModelOption(
   const efforts = getAiModelEfforts(modelKey, options);
   if (efforts.length === 0) return undefined;
 
-  const targetIndex = ["light", "standard", "high"].indexOf(
-    preferredEffort ?? "standard"
-  );
-  const nearestEffort = efforts.reduce((nearest, effort) => {
-    const distance = Math.abs(
-      ["light", "standard", "high"].indexOf(effort) - targetIndex
-    );
-    const nearestDistance = Math.abs(
-      ["light", "standard", "high"].indexOf(nearest) - targetIndex
-    );
-    return distance < nearestDistance ? effort : nearest;
-  });
+  const order = ["light", "standard", "high"];
+  const targetIndex = order.indexOf(preferredEffort ?? "standard");
+  const nearestEffort = efforts.reduce((best, effort) =>
+    Math.abs(order.indexOf(effort) - targetIndex) < Math.abs(order.indexOf(best) - targetIndex) ? effort : best);
 
   return getAiModelOption(modelKey, nearestEffort, options);
 }

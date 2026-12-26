@@ -1,12 +1,11 @@
+import type { Task } from "@prisma/client";
+import { projectIdSchema, taskIdSchema } from "@/lib/ids";
 import {
   broadcastBoardChange,
   broadcastTaskChange,
 } from "@/lib/realtime/server";
 
-type UpdatedTask = {
-  id: number;
-  projectId: number;
-};
+type UpdatedTask = Pick<Task, "id" | "projectId">;
 
 type RealtimeBroadcasters = {
   board: typeof broadcastBoardChange;
@@ -22,11 +21,12 @@ export async function broadcastTaskUpdates(
   },
 ): Promise<void> {
   const payload = { originUserId };
-  const projectIds = [...new Set(tasks.map((task) => task.projectId))];
+  const projectIds = [...new Set(tasks.map((task) => projectIdSchema.parse(task.projectId)))];
+  const taskIds = tasks.map((task) => taskIdSchema.parse(task.id));
 
   const results = await Promise.allSettled([
     ...projectIds.map((projectId) => broadcasters.board(projectId, payload)),
-    ...tasks.map((task) => broadcasters.task(task.id, payload)),
+    ...taskIds.map((taskId) => broadcasters.task(taskId, payload)),
   ]);
 
   for (const result of results) {

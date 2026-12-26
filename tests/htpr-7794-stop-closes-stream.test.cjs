@@ -32,7 +32,7 @@ function server({ partial = false, throws = false, disconnect = false, complete 
     "@/app/api/ai/_lib/heartbeatExecution": {},
     "@/app/api/ai/chat/stream/persistAssistantMessage": { persistAssistantMessage: async () => true },
     "@/utils/controllers/comments/linkifyTicketRefs": {},
-    "@/lib/telemetry/aiChatObservability": { recordAiChatTurn: async (event) => { events.push(event.outcome); } },
+    "@/lib/telemetry/aiChatObservability": { recordAiChatTurn: async (event) => { events.push(event.teamId === "team_a" ? event.outcome : "missing team"); } },
     "@vercel/functions": { waitUntil() {} },
     "@/lib/ai/chatAlerts/service": { recordAiChatAlertSample: async () => {} },
     "@/app/api/ai/_lib/chatSkillResolution": { resolveSkillsForAiRequest: async () => ({ cleanedText: "hello" }) },
@@ -84,7 +84,7 @@ function server({ partial = false, throws = false, disconnect = false, complete 
   const { createChatStream } = load("src/lib/ai/chatStream/stream.ts", mocks);
   const response = createChatStream({
     body: { session_id: "session", assistant_message_id: "assistant", message: "hello" },
-    dbUser: { id: 7 }, requestMessage: "hello", gatewayTags: {},
+    dbUser: { id: 7 }, requestMessage: "hello", gatewayTags: { teamId: "team_a" },
     selected: { model: {}, resolvedModelId: "test-model", usageProvider: "test" },
     streamId: "stream", streamLease: { id: "lease", redis: {} },
     turnStartedAtMs: Date.now(), maxDuration: 300,

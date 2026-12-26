@@ -21,10 +21,20 @@ async function workflowScript() {
     if (indent <= 8) break;
     block.push(line.slice(10));
   }
-  return block
-    .join("\n")
-    .replaceAll("${{ github.repository }}", "test/repo");
+  return block.join("\n");
 }
+
+test("large run scripts stay under the Actions expression length limit", async () => {
+  const yaml = require("js-yaml");
+  const workflow = yaml.load(await readFile(".github/workflows/prod-health.yml", "utf8"));
+  assert.equal(workflow.jobs.health.steps[1].id, "check");
+  assert.equal(workflow.jobs.health.steps[1].run.includes("${{"), false);
+  for (const [job, { steps = [] }] of Object.entries(workflow.jobs)) {
+    for (const [index, { run = "" }] of steps.entries()) {
+      if (run.includes("${{")) assert.ok(run.length <= 15_000, `${job}.steps[${index}]: ${run.length}`);
+    }
+  }
+});
 
 test("only the guarded rollback job has deployment mutation authority", async () => {
   const workflow = await readFile(".github/workflows/prod-health.yml", "utf8");
@@ -102,6 +112,13 @@ case "$url" in
         body=\$(printf '%s' "\$HC_DEPLOYMENTS_JSON_AFTER" | sed "s/__SHA__/\$SHA/g")
       fi
     fi
+    ;;
+  https://api.github.com/repos/*/actions/workflows/vercel-prebuilt-deploy.yml/runs*)
+    body=\$(printf '{"workflow_runs":[{"status":"%s"}]}' "\${HC_PREBUILT_STATUS:-completed}")
+    ;;
+  https://api.github.com/repos/*/statuses/*)
+    status="201"
+    body='{"state":"success"}'
     ;;
   https://api.vercel.com/v10/projects/*/promote/*)
     printf '%s' "\$url" > "\$RUNNER_TEMP/promoted"
@@ -201,6 +218,7 @@ async function runHealthCheck(hcSequence, extraEnv = {}) {
         TG_TOKEN: "stub-tg-token",
         TG_CHAT: "stub-tg-chat",
         SHA: "c".repeat(40),
+        GITHUB_REPOSITORY: "test/repo",
         PROJECT_ID: "prj_stub",
         TEAM_ID: "team_stub",
         RUNNER_TEMP: runnerTemp,
@@ -367,6 +385,45 @@ test("a commit with no deployment exits clean as an ignored build", async () => 
   assert.doesNotMatch(result.stdout, /Production healthy/);
   assert.equal(promoted, null);
 });
+
+const NO_DEPLOYMENT_YET = {
+  HC_DEPLOYMENTS_JSON: '{"deployments":[{"uid":"deploy-other","state":"READY","meta":{"githubCommitSha":"other"}}]}',
+  HC_DEPLOYMENTS_JSON_AFTER: '{"deployments":[{"uid":"deploy-prebuilt","state":"READY","meta":{"githubCommitSha":"__SHA__"}}]}',
+  HC_DEPLOYMENTS_AFTER_READS: "25",
+  GITHUB_TOKEN: "stub-github-token",
+  GITHUB_REPOSITORY: "test/repo",
+  GITHUB_RUN_ID: "1",
+};
+
+test("an active prebuilt deploy keeps the wait open until READY and publishes the gate", async () => {
+  const { result, promoted, outputs } = await runHealthCheck("ok ok healthy", {
+    ...NO_DEPLOYMENT_YET,
+    HC_PREBUILT_STATUS: "in_progress",
+  });
+
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /\[12\] prebuilt deploy still running/);
+  assert.match(result.stdout, /\[25\] deployment state: READY/);
+  assert.match(result.stdout, /Production healthy/);
+  assert.match(result.stdout, /Published prod-health-gate success/);
+  assert.match(outputs, /live=true/);
+  assert.equal(promoted, null);
+});
+
+for (const [name, extraEnv] of [
+  ["a completed prebuilt run", { HC_PREBUILT_STATUS: "completed" }],
+  ["no GitHub token", { HC_PREBUILT_STATUS: "in_progress", GITHUB_TOKEN: "" }],
+]) {
+  test(`${name} ends the wait at attempt 12 without a gate status`, async () => {
+    const { result } = await runHealthCheck("ok ok healthy", { ...NO_DEPLOYMENT_YET, ...extraEnv });
+
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.match(result.stdout, /\[12\] deployment state: NOTFOUND/);
+    assert.doesNotMatch(result.stdout, /\[13\] deployment state/);
+    assert.match(result.stdout, /No production deployment for/);
+    assert.doesNotMatch(result.stdout, /prod-health-gate/);
+  });
+}
 
 for (const [name, extraEnv] of [
   ["a non-JSON deployment response", { HC_DEPLOYMENTS_JSON: "<html>unavailable</html>" }],

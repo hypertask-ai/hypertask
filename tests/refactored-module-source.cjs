@@ -12,7 +12,8 @@ const modules = {
     "commandModalPanels1.tsx", "commandModalPanels2.tsx", "commandTypes.ts",
   ],
   "src/components/Modals/commands/HTC/AllCommands.ts": [
-    "navigationCommands.ts", "taskCommands.ts", "generalCommandGroups.ts",
+    "navigationCommands.ts", "taskCommands.ts", "generalCommandGroups.ts", "boardCommandGroups.ts",
+    "aiSettingsCommands.ts",
   ],
   "src/components/PageComponents/Kanban/TableView/TableView.tsx": [
     "tableViewShared.tsx", "useTableState.ts", "useTableColumns.ts",
@@ -27,7 +28,7 @@ const modules = {
     "LandingPageShared.ts", "LandingPageSection.tsx", "useLandingSectionState.ts",
     "useLandingBoardSurface.ts",
   ],
-  "src/app/api/ai/_lib/editorAi.ts": ["editorAiPrompts.ts"],
+  "src/app/api/ai/_lib/editorAi.ts": ["editorAiPrompts.ts", "modelProviderEditorSelection.ts"],
   "src/utils/helperFunctions/helperFunctions.ts": ["inboxHelpers.ts"],
   "src/components/PageComponents/TaskDetail/AI Task Writer/AITaskWriterContainer.tsx": [
     "aiTaskWriterHelpers.ts",

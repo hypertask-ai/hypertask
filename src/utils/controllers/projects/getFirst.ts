@@ -32,7 +32,9 @@ const getFirst = async (userId:number, { withTasks = false }: { withTasks?: bool
             };
 
             const showsSubtasksPromise = boardDefaultShowsSubtasks(userId);
-            void showsSubtasksPromise.catch(() => undefined);
+            void showsSubtasksPromise.catch((error) => {
+                console.warn("[getFirst] Subtask visibility read failed:", error instanceof Error ? error.message : String(error));
+            });
             const accessWhere = getProjectWhere(userId);
             let project = await prisma.project.findFirst({
                 where: {
