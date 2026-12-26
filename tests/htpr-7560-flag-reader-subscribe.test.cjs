@@ -21,7 +21,7 @@ const flags = load("src/hooks/useFlag.tsx", {
 });
 const definitions = require("./helpers/flag-files.cjs").definitions();
 const keys = definitions.map(definition => definition.key);
-const flagKey = "htpr-9937-batch-realtime-zero-dups";
+const flagKey = "htpr-9000-square-corners";
 const now = "2026-10-22T12:00:00.000Z";
 const seed = values => ({ accountId: 985, evaluatedAt: now, values });
 const valuesFor = offset => Object.fromEntries(keys.map((key, index) => [key, (index + offset) % 2 === 0]));

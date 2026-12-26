@@ -40,6 +40,7 @@
 - `editor-block-view` Not reachable today: `src/components/RTE/Extensions/dBlock/dBlockNodeView.tsx` draws a block with add and drag buttons and indents tables, but no editor registers the `DBlock` extension.
 - `editor-slash-commands` Typing `/` in the description or comment editor lists the commands in `src/components/RTE/Extensions/SlashCommands/items.ts`, including the AI writing commands. The older improve button `src/components/RTE/Components/ImproveButton.tsx` is not mounted on any screen today.
 - `editor-focus-and-link-paste` Editor focus and key handling live in `src/components/RTE/useTaskDetailEditorKeyboard.tsx`. Pasting a Hypertask ticket or share link turns it into a titled link through `src/components/RTE/Extensions/Hypertask-Links/index.ts`; when the title cannot be read, the link shows its URL.
+- `description-shows-before-editor` A plain description shows as static text, and its editor loads only on the first press, focus or key, from `src/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/DescriptionEditorSlot.tsx` (flag retired; always on).
 
 ## How to get to it (user POV)
 

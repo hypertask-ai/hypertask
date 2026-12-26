@@ -42,7 +42,6 @@ import { usePathname } from "next/navigation";
 import { getTaskDraftContent } from "@/components/RTE/draftSync";
 import { AudioButton } from "@/components/RTE/Components/AudioButton";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9939_INSTANT_TICKET_OPEN_FLAG } from "@/lib/flags/keys";
 import { HTPR_10738_STEADY_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-10738-steady-ticket-rows";
 
 const MOBILE_DOCK_FALLBACK_HEIGHT = 64;
@@ -106,13 +105,12 @@ const NewCommentComponent = () => {
         hasDraftContent ||
         Boolean(replyQuote);
       const [hasMountedCommentEditor, setHasMountedCommentEditor] = useState(shouldMountCommentEditor);
-      const instantTicketOpen = useFlag(HTPR_9939_INSTANT_TICKET_OPEN_FLAG);
       const [idleRecording, setIdleRecording] = useState(false);
       const pendingIdleDictationRef = useRef<{
         text: string;
         setContent?: boolean;
       } | null>(null);
-      const shouldRenderCommentEditor = shouldMountCommentEditor || hasMountedCommentEditor || (instantTicketOpen ? false : !_mbl);
+      const shouldRenderCommentEditor = shouldMountCommentEditor || hasMountedCommentEditor;
 
       const handleTaskOptions = (val:boolean) => setShowTaskOptions(val)
       const resetManualResizeIfEmpty = () => {
@@ -450,8 +448,8 @@ const NewCommentComponent = () => {
                   <div
                       tabIndex={0}
                       onClick={handleOpenCommentEditor}
-                      onFocus={instantTicketOpen && !shouldRenderCommentEditor ? handleOpenCommentEditor : undefined}
-                      onPointerEnter={instantTicketOpen ? loadTiptap : undefined}
+                      onFocus={(!shouldRenderCommentEditor) ? handleOpenCommentEditor : undefined}
+                      onPointerEnter={loadTiptap}
                       ref={tiptapContainerRef}
                       id="comment"
                       data-testid="comment-composer"
@@ -463,7 +461,7 @@ const NewCommentComponent = () => {
                   >
                       <div className="pt-[20px] pb-1 px-[16px] w-full">
                         {shouldRenderCommentEditor ? (
-                          <Suspense fallback={instantTicketOpen ? <NewCommentPlaceholder isMbl={_mbl} /> : null}><Tiptap
+                          <Suspense fallback={<NewCommentPlaceholder isMbl={_mbl} />}><Tiptap
                               key={`comment-input-${_parsedTask.id}`}
                               allowPerks={allowPerks}
                               handleSave={redirectAPI}
