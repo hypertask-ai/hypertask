@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { parseSortOrderParam } from '@/lib/mcp/listParams'
 
 import { getProjectListingWhere } from '@/utils/controllers/projects/getAllIncludes'
+import { anyStatusMarker } from '@/lib/db/softDeleteReads'
 import prisma from '@/lib/prisma'
 import {
   normalizeTaskStatus,
@@ -144,6 +145,7 @@ export async function GET(request: NextRequest) {
 
     const where: Prisma.ProjectWhereInput = {
       status: status ?? 'Normal',
+      ...(status === 'Deleted' ? anyStatusMarker : {}),
       ...(search
         ? {
             OR: [
