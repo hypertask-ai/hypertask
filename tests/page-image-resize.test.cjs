@@ -3,6 +3,7 @@ const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
+const { renderToStaticMarkup } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
 const { Editor, NodeView } = require("@tiptap/core");
 const { StarterKit } = require("@tiptap/starter-kit");
@@ -182,3 +183,57 @@ for (const width of [undefined, "100%", "0", "invalid"]) {
     });
   });
 }
+
+const { toEditorHtml } = jiti(path.join(root, "src/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/staticDescriptionHtml.ts"));
+const picture = (name, attributes = "") => `<img src="https://files.hypertask.app/${name}.png"${attributes}>`;
+
+function livePicture(html) {
+  const editor = new Editor({ element: null, extensions: [StarterKit, ResizableMedia], content: html });
+  let node;
+  editor.state.doc.descendants((child) => { if (child.type.name === "resizableMedia") node ??= child; });
+  const markup = renderToStaticMarkup(React.createElement(ResizableMediaNodeView, {
+    node, editor: { isEditable: false }, deleteNode: () => {}, updateAttributes: () => {},
+  }));
+  editor.destroy();
+  return new JSDOM(markup).window.document.querySelector("img");
+}
+
+const staticDocument = (html) => new JSDOM(toEditorHtml(html)).window.document;
+const lines = (paragraph) => [...paragraph.childNodes].map((node) =>
+  node.nodeType === 3 ? node.textContent : node.className.includes("node-resizableMedia") ? "picture" : node.className.replace("ProseMirror-", ""));
+
+test("HTPR-10738 the editor draws a picture at once, so nothing below it jumps up and back", () => {
+  assert.ok(livePicture(`<p>${picture("a")}</p>`), "the first editor frame must already hold the picture");
+});
+
+for (const [name, attributes, width, height] of [
+  ["without a saved size", "", "auto", "auto"],
+  ["with a saved size", ' width="430" height="287"', "430px", "287px"],
+  ["with a saved tall size", ' width="300" height="900"', "300px", "900px"],
+]) {
+  test(`HTPR-10738 a picture ${name} has one size before and after the editor takes over`, () => {
+    const html = `<p>${picture("a", attributes)}</p>`;
+    const first = staticDocument(html).querySelector('img[src$="a.png"]');
+    const live = livePicture(html);
+    assert.equal(first.style.cssText, live.style.cssText);
+    assert.equal(first.getAttribute("width"), live.getAttribute("width"));
+    assert.equal(first.style.width, width);
+    assert.equal(first.style.height, height);
+  });
+}
+
+test("HTPR-10738 the first drawing keeps the empty lines the editor puts around pictures", () => {
+  const drawn = (content) => lines(staticDocument(`<p>${content}</p>`).querySelector("p"));
+  assert.deepEqual(drawn(picture("a")), ["separator", "picture", "separator", "trailingBreak"]);
+  assert.deepEqual(drawn(`Before${picture("a")}`), ["Before", "picture", "separator", "trailingBreak"]);
+  assert.deepEqual(drawn(`${picture("a")}after`), ["separator", "picture", "after"]);
+  assert.deepEqual(drawn(picture("a") + picture("b")), ["separator", "picture", "separator", "picture", "separator", "trailingBreak"]);
+});
+
+test("HTPR-10738 emoji pictures, embedded data and files the browser cannot show stay as they were", () => {
+  for (const content of [
+    `<span data-type="emoji" data-name="ship">${picture("ship")}</span>`,
+    '<img src="data:image/png;base64,AA">',
+    '<img src="https://files.hypertask.app/photo.heic">',
+  ]) assert.equal(toEditorHtml(`<p>${content}</p>`), `<p>${content}</p>`);
+});
