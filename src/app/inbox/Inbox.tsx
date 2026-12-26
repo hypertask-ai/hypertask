@@ -3,7 +3,12 @@
 "use client";
 
 import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
-import { hidesInboxZeroSplitTabs } from "@/lib/inboxSplitTabs";
+import {
+  hidesInboxZeroSplitTabs,
+  inboxSplitBarSurface,
+  inboxSplitGearColor,
+  inboxSplitScrollButtonSurface,
+} from "@/lib/inboxSplitTabs";
 
 import {
   FC,
@@ -71,7 +76,7 @@ import useHypertasksNavigate from "@/hooks/MultiPages/Route/useHypertasksNavigat
 import { useWarmProjectsAllQuery } from "@/hooks/Homepage/useGetBoards";
 import SplitTitle from "@/components/notifications/inboxSplit/SplitTitle";
 import { type InboxZeroRules } from "@/lib/inboxZero";
-import { HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG, HTPR_9943_DEFER_INBOX_SPLIT_AND_DEDUP_FLAG } from "@/lib/flags/keys";
+import { HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG } from "@/lib/flags/keys";
 import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/AppShellRail";
 import { useMobileView } from "@/lib/contexts/mobileContext";
 import InboxNotifyNudge from "@/components/notifications/InboxNotifyNudge";
@@ -98,7 +103,6 @@ const Inbox = ({
   homepageRouter: string;
   originProject: string;
 }) => {
-  const deferInboxSplit = useFlag(HTPR_9943_DEFER_INBOX_SPLIT_AND_DEDUP_FLAG);
   const deferStartupExtras = useFlag(HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG);
   const [archiveSafeRules, setArchiveSafeRules] = useState<InboxZeroRules | null>(null);
   const bulkBlockedInbox = true;
@@ -157,8 +161,7 @@ const Inbox = ({
     }
   }, [showCommands.show, HypertasksCommands]);
   useEffect(() => {
-    if (!deferInboxSplit) void loadInboxSplit().catch(() => {});
-  }, [deferInboxSplit]);
+  }, []);
   useEffect(() => {
     document.addEventListener("pointerdown", warmCommands, { capture: true, passive: true });
     document.addEventListener("touchstart", warmCommands, { capture: true, passive: true });
@@ -364,6 +367,7 @@ const Inbox = ({
               unsavedCommentDrafts={unsavedCommentDrafts}
             >
             <SplitTitlesContainer
+              isInboxZero={isInboxZero}
               contentGap={appShellRailOn && !isInboxZero}
               narrowLayout={true}
               hidden={isMbl}
@@ -388,7 +392,7 @@ const Inbox = ({
                             event.stopPropagation();
                             setShowManageSplits(true);
                           }}
-                          className="group relative flex shrink-0 items-center justify-center self-center px-1 text-text-light-gray pills-gear"
+                          className={`group relative flex shrink-0 items-center justify-center self-center px-1 ${inboxSplitGearColor(isInboxZero)} pills-gear`}
                         >
                           <Settings2 size={14} strokeWidth={1.75} />
                           <Tooltip
@@ -554,6 +558,7 @@ const SplitTabsUnlessInboxZero = ({
 
 interface IProps {
   children?: ReactNode;
+  isInboxZero?: boolean;
   contentGap?: boolean;
   narrowLayout?: boolean;
   hidden?: boolean;
@@ -563,6 +568,7 @@ interface IProps {
 }
 const SplitTitlesContainer: FC<IProps> = ({
   children,
+  isInboxZero = false,
   contentGap = false,
   narrowLayout = false,
   hidden = false,
@@ -627,9 +633,7 @@ const SplitTitlesContainer: FC<IProps> = ({
   return (
     <div
       ref={barRef}
-      className={`inbox-text-left sticky top-0 z-sticky ${contentGap ? "bg-taskDetailPage" : "bg-containerBackground"} ${
-        listScrolled ? "shadow-[0_1px_0_0_var(--border-light-gray-thin)]" : ""
-      } ${hidden ? "hidden" : narrowLayout ? "flex" : "hidden @md:flex"} items-baseline pr-[16px] pt-4 ${
+      className={`inbox-text-left sticky top-0 z-sticky ${inboxSplitBarSurface({ isInboxZero, contentGap, listScrolled })} ${hidden ? "hidden" : narrowLayout ? "flex" : "hidden @md:flex"} items-baseline pr-[16px] pt-4 ${
         contentGap ? "mx-[12px] w-[calc(100%-24px)] pb-4" : "w-full"
       } responsive-inbox-padding ${narrowLayout ? "gap-[9px]" : "@md:gap-[9px]"} h-full inbox_title overflow-x-auto scrollbar-none no-scrollbar`}
     >
@@ -638,7 +642,7 @@ const SplitTitlesContainer: FC<IProps> = ({
           type="button"
           aria-label="Scroll splits left"
           disabled={!canScrollLeft}
-          className="shrink-0 rounded-[4px] border border-border-light-gray-thin bg-containerBackground p-1 text-text-light-gray disabled:opacity-30"
+          className={`shrink-0 rounded-[4px] border p-1 disabled:opacity-30 ${inboxSplitScrollButtonSurface(isInboxZero)}`}
           onClick={() => tabsRef.current?.scrollBy({ left: -Math.max(160, tabsRef.current.clientWidth * 0.75), behavior: "smooth" })}
         >
           <ChevronLeft size={14} />
@@ -656,7 +660,7 @@ const SplitTitlesContainer: FC<IProps> = ({
           type="button"
           aria-label="Scroll splits right"
           disabled={!canScrollRight}
-          className="shrink-0 rounded-[4px] border border-border-light-gray-thin bg-containerBackground p-1 text-text-light-gray disabled:opacity-30"
+          className={`shrink-0 rounded-[4px] border p-1 disabled:opacity-30 ${inboxSplitScrollButtonSurface(isInboxZero)}`}
           onClick={() => tabsRef.current?.scrollBy({ left: Math.max(160, tabsRef.current.clientWidth * 0.75), behavior: "smooth" })}
         >
           <ChevronRight size={14} />

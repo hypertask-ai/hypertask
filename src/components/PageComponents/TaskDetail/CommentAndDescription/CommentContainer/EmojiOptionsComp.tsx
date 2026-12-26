@@ -81,6 +81,7 @@ const EmojiOptionsComp = ({
       }, 200);
       return () => clearTimeout(timer);
     }
+    return undefined;
   }, [isHovered]);
   return (
     <>

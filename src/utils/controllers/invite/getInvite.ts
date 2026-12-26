@@ -23,6 +23,7 @@ const getInvite= async (inviteId:string ) => {
                 })
         } catch (error) {
             console.log(error);
+            return undefined;
         }
 
 };

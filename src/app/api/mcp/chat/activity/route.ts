@@ -51,7 +51,10 @@ export async function POST(request: NextRequest) {
     if (agentGate) return agentGate;
     const tokenAgentId = ctx.agentId as string;
 
-    const parsed = activityBodySchema.safeParse(await request.json().catch(() => null));
+    const parsed = activityBodySchema.safeParse(await request.json().catch((error: unknown) => {
+      console.warn("[mcp chat activity] Could not parse the request body", error instanceof Error ? error.name : "unknown");
+      return null;
+    }));
     if (!parsed.success) {
       return NextResponse.json(
         { success: false, error: parsed.error.issues[0].message },

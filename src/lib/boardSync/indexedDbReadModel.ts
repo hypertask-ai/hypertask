@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import type { BoardSyncPayloadV1 } from "./contract";
 import {
   boardReadModelKey,
@@ -95,8 +96,8 @@ const openDatabase = (): Promise<IDBDatabase | null> => {
 };
 
 export const readBoardReadModel = async (
-  accountId: number,
-  projectId: number,
+  accountId: UserId | number,
+  projectId: ProjectId | number,
 ): Promise<BoardSyncPayloadV1 | null> => {
   if (operationsDisabled) return null;
   const startedGeneration = operationGeneration;
@@ -125,8 +126,8 @@ export const writeBoardReadModel = async ({
   projectId,
   payload,
 }: {
-  accountId: number;
-  projectId: number;
+  accountId: UserId | number;
+  projectId: ProjectId | number;
   payload: BoardSyncPayloadV1;
 }): Promise<boolean> => {
   if (operationsDisabled) return false;
@@ -182,8 +183,8 @@ export const writeBoardReadModel = async ({
 };
 
 export const revokeBoardReadModel = async (
-  accountId: number,
-  projectId: number,
+  accountId: UserId | number,
+  projectId: ProjectId | number,
 ): Promise<boolean> => {
   if (operationsDisabled) return false;
   operationGeneration += 1;
@@ -207,8 +208,8 @@ export const revokeBoardReadModel = async (
 };
 
 export const clearBoardReadModelRevocation = async (
-  accountId: number,
-  projectId: number,
+  accountId: UserId | number,
+  projectId: ProjectId | number,
 ): Promise<void> => {
   if (operationsDisabled) return;
   const startedGeneration = operationGeneration;
