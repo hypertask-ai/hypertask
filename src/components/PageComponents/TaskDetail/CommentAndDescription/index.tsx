@@ -115,7 +115,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
   const descriptionRow = { index: descriptionVirtualIndex, key: "description", start: 0 };
   const taskInfoRow = { index: taskInfoVirtualIndex, key: "task-info", start: 0 };
   const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
-  const { ticketStart, threadRows, firstUnreadRowId } = useFirstPaintThread(steadyRows);
+  const { ticketStart, threadRows, firstUnreadRowId } = useFirstPaintThread(steadyRows && serverRowsShown);
   const serverRenderedRows = [...(taskInfoVirtualIndex >= 0 ? [taskInfoRow] : []), descriptionRow, ...threadRows];
   const measuredItems = liveRowsShown ? virtualizer.getVirtualItems() : [];
   const pinnedLiveRow = !_mbl ? descriptionRow : (taskInfoVirtualIndex >= 0) ? taskInfoRow : null;

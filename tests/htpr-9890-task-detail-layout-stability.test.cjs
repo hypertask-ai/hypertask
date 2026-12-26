@@ -127,15 +127,15 @@ const Thread = loadModule("src/components/PageComponents/TaskDetail/CommentAndDe
   "./CommentContainer/NewCommentComponent": { default: noop },
   "./DescriptionContainer/DescriptonBody": { default: () => React.createElement(React.Fragment, null, React.createElement("article", null, "Ticket body"), React.createElement("figure", null, "Attachment")) },
   "../TaskInfoColumn/TaskInfo": { default: () => React.createElement("aside", { "data-task-info": true }, "Info card") },
-  "@/lib/configs/taskDetail.config": { taskDetailSpacing: { mobile: { descriptionContainer: "" } } },
+  "@/lib/configs/taskDetail.config": { __esModule: true, taskDetailSpacing: { mobile: { descriptionContainer: "" } }, default: { searchParams: { commentId: "commentId", reply: "reply", audio: "audio", inboxFlow: "inboxFlow" } } },
   "./BaseCommentAndDescriptionContainer": { default: ({ children }) => React.createElement("section", null, children) },
   "@/components/Common/RichTextPersonHovercards": { default: noop },
   "./AgentRunActivityRow": { default: noop },
   "./TicketChatSessionsReminder": { TicketChatSessionsReminder: noop },
 }).default;
 
-function TaskState({ children }) {
-  const [pending, setPending] = React.useState(true);
+function TaskState({ children, openedInApp = false }) {
+  const [pending, setPending] = React.useState(!openedInApp);
   const value = {
     currentTask: { id: 42, projectId: 7049 },
     secondaryPanelsReady: false,
@@ -220,4 +220,12 @@ test("the first drawing holds the comments and says where the ticket starts, so 
   assert.equal(serverComments.length, 1, "a comment that only arrives after hydration leaves no place to start at");
   assert.equal(serverStart, "bottom");
   assert.ok(keptComment, "hydration keeps the comment the server drew");
+});
+
+test("a ticket opened from inside the app carries no start marker, so it still scrolls to its place", (t) => {
+  withBrowserGlobals(t);
+  const html = renderToString(React.createElement(MobileViewContext.Provider, { value: true },
+    React.createElement(TaskState, { openedInApp: true }, React.createElement(Thread, {}))));
+  assert.match(html, /data-steady-reactions/);
+  assert.doesNotMatch(html, /data-ticket-start/);
 });

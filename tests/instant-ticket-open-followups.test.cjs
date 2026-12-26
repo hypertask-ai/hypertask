@@ -123,6 +123,7 @@ test("quiet: deferred activity/comments suspend without loading text", () => {
     "@/models/enums": { CommandMode: {} },
     "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => ({ newCommentIds: [] }) },
     "@/lib/contexts/TaskDetail/DescriptionProvider": { useDescriptionAndCommentsContext: () => ({}) },
+    "@/hooks/Task Detail/useTicketViewer": { useTicketViewer: () => ({ id: 985 }) },
     "@/hooks/MultiPages/useDoubleTap": { useDoubleTap: () => ({}) },
     "@/lib/constants/TaskDetail": {},
     "lucide-react": { Reply: noop },

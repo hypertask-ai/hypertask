@@ -1,9 +1,15 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { JSDOM } = require("jsdom");
-const { loadModule } = require("./helpers/loadModule.cjs");
+const fs = require("node:fs");
+const path = require("node:path");
+const { loadModule, root } = require("./helpers/loadModule.cjs");
 
-const { ticketStartScript } = loadModule("src/lib/taskDetail/holdTicketStart.ts");
+const START_SCRIPT = "src/lib/taskDetail/holdTicketStart.ts";
+function ticketStartScript() {
+  assert.ok(fs.existsSync(path.join(root, START_SCRIPT)), "the ticket page sets its start position before it is shown");
+  return loadModule(START_SCRIPT).ticketStartScript();
+}
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function openTicket(t, { hash = "", start = "bottom", thread = "" } = {}) {

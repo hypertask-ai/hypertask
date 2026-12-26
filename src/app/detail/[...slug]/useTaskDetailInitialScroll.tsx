@@ -7,7 +7,7 @@ import type { TaskDetailKeyboardContext } from "./TaskDetailKeyboardContext";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 import { getTiptapEditorForMode } from "@/lib/snippets";
 const startedInPlace = () =>
-  window.__ticketStart?.path === window.location.pathname && !!document.querySelector("[data-ticket-start]");
+  !!window.__ticketStart && window.__ticketStart.path === window.location.pathname && !!document.querySelector("[data-ticket-start]");
 function deferredDescriptionEditorSettled(scope: ParentNode) {
   const editor = getTiptapEditorForMode("read-edit-description");
   return !!editor && !editor.isDestroyed &&
