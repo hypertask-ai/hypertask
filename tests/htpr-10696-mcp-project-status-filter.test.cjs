@@ -6,10 +6,13 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 
 const { guardSoftDeleteRead } = loadModule("src/lib/db/softDeleteReads.ts");
 
-function guardedProjectList() {
+function guardedProjectList({ includeDeleted = true } = {}) {
   const f = fixture();
   for (const row of [...f.projects]) {
-    f.projects.push({ ...row, id: row.id + 1, status: "Archive" }, { ...row, id: row.id + 2, status: "Deleted" });
+    f.projects.push({ ...row, id: row.id + 1, status: "Archive" });
+    if (includeDeleted) {
+      f.projects.push({ ...row, id: row.id + 2, status: "Deleted" });
+    }
   }
   const reads = [];
   for (const operation of ["findMany", "count"]) {
@@ -52,3 +55,10 @@ for (const [query, status, ids] of [
     }
   });
 }
+
+test("GET /api/mcp/projects?status=Deleted returns empty list when no deleted boards exist", async () => {
+  const { status: code, body } = await guardedProjectList({ includeDeleted: false })("status=Deleted");
+  assert.equal(code, 200);
+  assert.deepEqual(body.projects, []);
+  assert.equal(body.total, 0);
+});
