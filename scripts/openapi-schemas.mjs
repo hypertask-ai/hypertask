@@ -12,7 +12,10 @@ const NAMED_LINK = /^(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s+from\s+["']([
 const QUERY_READ = /\b(?:searchParams|params|sp|source)\s*\.(?:get|getAll|has)\(\s*["']([\w.]+)["']/g;
 const QUERY_HELPER_READ = /\w\(\s*searchParams,\s*["'](\w+)["'](?:,\s*\d+)?(?:,\s*\[([^\]]*)\])?/g;
 const ROUTE_BODY_PARSE = /\b([\w$]+(?:\.[\w$]+)?)\.(?:safeParse|parse)\(\s*await\s+\w+\.json\(\)/;
+const QUERY_SCHEMA_READ = /\breadQueryParams\(\s*(\w+)((?:\.\w+)*)\s*,/g;
 const VALIDATORS = "src/lib/mcp-server/validations";
+const REGISTRY = "src/lib/mcp/registry";
+const IDEMPOTENCY_READ = /\.get\(\s*["']Idempotency-Key["']\s*\)/i;
 const TASK_ID = ["common/task-identification", "createTaskIdentificationBaseSchema"];
 const LIST_QUERY = ["common/listQuery", "listQueryToolSchema"];
 const PAGE_NUMBERS = { limit: { type: "integer" }, offset: { type: "integer" } };
@@ -58,8 +61,14 @@ export const QUERY_VALIDATORS = {
   "GET /api/mcp/view": ["view.validation", "ListViewsInputSchema"],
 };
 
-function toJsonSchema(validator) {
-  const { $schema: _dialect, ...schema } = z.toJSONSchema(validator, { io: "input", unrepresentable: "any", reused: "inline" });
+const describeResponseNode = ({ zodSchema, jsonSchema }) => {
+  if (zodSchema._zod.def.type === "custom") jsonSchema.type = "object";
+};
+
+export const operationKey = (method, route) => `${method} ${route.replace(/\[[^\]]+\]|\{[^}]+\}/g, "{}")}`;
+
+function toJsonSchema(validator, options = {}) {
+  const { $schema: _dialect, ...schema } = z.toJSONSchema(validator, { io: "input", unrepresentable: "any", reused: "inline", ...options });
   if (JSON.stringify(schema).includes('"#/')) throw new Error("A validator produced a local $ref that OpenAPI cannot resolve");
   return schema;
 }
@@ -91,6 +100,21 @@ export function createSchemaReader(root) {
     const validator = validators.get(`${file}#${name}`);
     if (!validator) throw new Error(`${VALIDATORS}/${file}.ts does not export ${name}`);
     return toJsonSchema(typeof validator === "function" ? validator() : validator);
+  }
+
+  function readResponseSchemas() {
+    const files = fs.readdirSync(path.join(root, REGISTRY)).filter((file) => file.endsWith(".ts")).sort();
+    const loaded = evaluate(files.map((file, index) => `export * as m${index} from "./${REGISTRY}/${path.basename(file, ".ts")}"`).join("\n"), root);
+    const isRecord = (value) => Boolean(value) && typeof value === "object";
+    const exported = files.flatMap((_, index) => Object.values(loaded[`m${index}`])).filter(isRecord);
+    const operations = new Set(exported.flatMap((value) => [value, ...Object.values(value).filter(isRecord)]));
+    const schemas = new Map();
+    for (const { method, path: route, response } of operations) {
+      if (typeof method !== "string" || typeof route !== "string" || !response) continue;
+      const key = operationKey(method, route);
+      schemas.set(key, [...(schemas.get(key) ?? []), toJsonSchema(response, { override: describeResponseNode })]);
+    }
+    return new Map([...schemas].map(([key, variants]) => [key, variants.length === 1 ? variants[0] : { anyOf: variants }]));
   }
 
   function readModule(file) {
@@ -180,16 +204,24 @@ export function createSchemaReader(root) {
     return { ...schema, properties: typed, required: required.length > 0 ? required : undefined };
   }
 
+  function querySchema(file, text, name, member) {
+    const taken = [...text.matchAll(/const \{([^}]*)\} = (\w+(?:\.\w+)*)/g)].find(([, names]) => new RegExp(`\\b${name}\\b`).test(names));
+    return routeSchema(file, taken ? `${taken[2]}.${name}${member}` : `${name}${member}`);
+  }
+
   function queryParameters(entry, parts) {
     const names = new Set();
-    for (const { text } of parts) {
+    const parsed = {};
+    for (const { file, text } of parts) {
+      for (const [, name, member] of text.matchAll(QUERY_SCHEMA_READ)) Object.assign(parsed, querySchema(file, text, name, member).properties);
       for (const [, name] of text.matchAll(QUERY_READ)) names.add(name);
       for (const [, name, aliases = ""] of text.matchAll(QUERY_HELPER_READ)) [name, ...(aliases.match(/\w+/g) ?? [])].forEach((read) => names.add(read));
     }
+    Object.keys(parsed).forEach((name) => names.add(name));
     if (names.size === 0) return [];
     const { id: _alias, ...taskId } = validatorSchema(TASK_ID).properties;
     const own = QUERY_VALIDATORS[entry] ? validatorSchema(QUERY_VALIDATORS[entry]).properties : {};
-    const sources = [own, validatorSchema(LIST_QUERY).properties, taskId, PAGE_NUMBERS];
+    const sources = [own, validatorSchema(LIST_QUERY).properties, taskId, PAGE_NUMBERS, parsed];
     return [...names].sort().map((name) => {
       const { default: _default, description, ...schema } = sources.find((properties) => properties[name])?.[name] ?? { type: "string" };
       const shape = schema.type === "object" ? { content: { "application/json": { schema } } } : { schema };
@@ -198,9 +230,14 @@ export function createSchemaReader(root) {
   }
 
   return {
+    responseSchemas: readResponseSchemas(),
     readOperation(file, method, entry) {
       const parts = [...closure(file, method, true).values()].filter(({ text }) => text);
-      return { requestSchema: requestSchema(entry, parts), queryParameters: QUERY_METHODS.has(method) ? queryParameters(entry, parts) : [] };
+      return {
+        requestSchema: requestSchema(entry, parts),
+        queryParameters: QUERY_METHODS.has(method) ? queryParameters(entry, parts) : [],
+        acceptsIdempotencyKey: !QUERY_METHODS.has(method) && parts.some(({ text }) => IDEMPOTENCY_READ.test(text)),
+      };
     },
   };
 }

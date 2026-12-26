@@ -8,7 +8,7 @@ export const listFilterSchema = z
     section_not: z
       .union([z.string().min(1), z.array(z.string().min(1))])
       .optional()
-      .describe('Task list and search: column titles to leave out. Comma string or array.'),
+      .describe('Task list and search only: column titles to leave out.'),
     label: z.union([z.string().min(1), z.array(z.string().min(1))]).optional(),
     assignee: z.union([z.string().min(1), z.number().int()]).optional(),
     status: z.string().min(1).optional(),
@@ -31,9 +31,9 @@ export const listQueryToolSchema = z.object({
     .string()
     .min(1)
     .optional()
-    .describe('Free-text search over the list. Same name on every list tool.'),
+    .describe('Free-text search over the list.'),
   filter: listFilterSchema.describe(
-    'Structured filters. Keys: section, section_not, label, assignee, status, updated_since, has_pr.',
+    'Structured filters.',
   ),
   sort: z
     .string()
@@ -48,7 +48,7 @@ export const listQueryToolSchema = z.object({
     .string()
     .min(1)
     .optional()
-    .describe('Opaque cursor from the previous page. Prefer this over offset.'),
+    .describe('Cursor from the previous page; prefer over offset.'),
 })
 
 type ListQueryFieldShape = typeof listQueryToolSchema.shape
