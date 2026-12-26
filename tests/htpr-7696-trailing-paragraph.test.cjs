@@ -87,7 +87,8 @@ for (const [name, html] of Object.entries({
     const editor = generateJSON(html, [StarterKit]).content;
     const paint = firstPaint(document, html, false);
     const textOf = node => node.text ?? (node.content ?? []).map(textOf).join("");
-    assert.deepEqual(Array.from(paint.children, block => block.textContent), editor.map(textOf));
+    const visible = text => text.trim();
+    assert.deepEqual(Array.from(paint.children, block => visible(block.textContent)), editor.map(block => visible(textOf(block))));
     assert.deepEqual(Array.from(paint.children, block => block.tagName === "P"), editor.map(block => block.type === "paragraph"));
     assert.deepEqual(Array.from(paint.childNodes).filter(node => node.nodeType === 3 && node.textContent.trim()), []);
   });

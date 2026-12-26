@@ -76,6 +76,7 @@ async function fixture(t, { enabled = true, stable = false, legacyStatic = false
     "@/lib/taskDetailInboxFlow": {},
     "@/utils/undoActions/helperFuncs": { cn: (...values) => values.filter(Boolean).join(" ") },
     "./staticDescriptionHtml": { isEmptyEditorHtml, toEditorHtml },
+    "@/components/RTE/Components/EmptyDescriptionHint": load("src/components/RTE/Components/EmptyDescriptionHint.tsx", {}),
     "@/utils/helperFunctions/sanitizeHtml": sanitizeHtml,
     "@/hooks/useFlag": flagHooks,
     "@/lib/flags/definitions/htpr-10181-figma-cards-open": { HTPR_10181_FIGMA_CARDS_OPEN_FLAG: "htpr-10181-figma-cards-open" },
