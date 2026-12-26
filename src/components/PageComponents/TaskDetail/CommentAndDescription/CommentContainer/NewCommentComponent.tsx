@@ -46,13 +46,14 @@ import { HTPR_10738_STEADY_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr
 
 const MOBILE_DOCK_FALLBACK_HEIGHT = 64;
 const RESTING_PHONE_COMPOSER_HEIGHT = 74;
+const INBOX_ACTIONS_ROW_HEIGHT = 32;
 
 export function inboxActionsRowClassName(currentId: string | undefined, dropSelectedBoxClass: boolean): string {
   const rowClassName = "mb-[8px] flex items-center justify-evenly gap-[8px] text-text-light-gray";
   return dropSelectedBoxClass ? rowClassName : `${rowClassName} ${currentId}`;
 }
 const NewCommentComponent = () => {
-      const {parsedTask:parsed_task, currentTask, setCurrentId, currentId, allowPerks,  forceOpenEdit,setLoading , editMode, draftsFromTQ} = useTaskContext();
+      const {parsedTask:parsed_task, currentTask, setCurrentId, currentId, allowPerks,  forceOpenEdit,setLoading , editMode, draftsFromTQ, cachedEditorAfterPaint} = useTaskContext();
       const _parsedTask = useMemo(()=>JSON.parse(parsed_task),[parsed_task])
       const { replyQuote} = useDescriptionAndCommentsContext()
       const tiptapContainerRef = useRef<HTMLDivElement | null>(null)
@@ -61,7 +62,10 @@ const NewCommentComponent = () => {
       const [manualEditorHeight, setManualEditorHeight] = useState<number | null>(null);
       const _mbl = useContext(MobileViewContext);
       const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
-      const [composerHeight, setComposerHeight] = useState(steadyRows && _mbl ? RESTING_PHONE_COMPOSER_HEIGHT : 0);
+      const [composerHeight, setComposerHeight] = useState(() => {
+        if (!steadyRows || !_mbl) return 0;
+        return RESTING_PHONE_COMPOSER_HEIGHT + (currentTask?._count?.notifications ? INBOX_ACTIONS_ROW_HEIGHT : 0);
+      });
       const [viewportMetrics, setViewportMetrics] = useState<{
         layoutViewportHeight: number;
         visualViewportHeight: number;
@@ -86,7 +90,7 @@ const NewCommentComponent = () => {
       const {redirectAPI} = useSaveContent()
       const [currentUser, _setCurrentUser] = useRecoilState(currentUserAtom);
       const pathname = usePathname();
-      const dockVisible = shouldShowMobileDock(pathname);
+      const dockVisible = !cachedEditorAfterPaint && shouldShowMobileDock(pathname);
       const [composerOpen, setMobileCommentComposerOpen] = useRecoilState(
         mobileCommentComposerOpenAtom
       );
