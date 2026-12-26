@@ -4,6 +4,7 @@ import { TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence"
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes"
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 
 import prisma from '@/lib/prisma'
 import { findTaskByIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask'
@@ -18,10 +19,14 @@ function validationError(message: string, field?: string) {
     { status: 400 }
   )
 }
-const idFor = (v: unknown): number | null =>
-  typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? v : null
-const ticketFor = (v: unknown): string | null =>
-  typeof v === 'string' && v.trim() !== '' ? v.trim() : null
+const optionalId = z.number().int().positive().optional().catch(undefined)
+const escalateBodySchema = z.object({
+  task_id: optionalId,
+  ticket_number: z.string().trim().min(1).optional().catch(undefined),
+  project_id: optionalId,
+  reason: z.unknown().optional(),
+  attempts_summary: z.unknown().optional(),
+})
 
 const MAX_REASON = 2000
 const MAX_SUMMARY = 5000
@@ -41,20 +46,19 @@ export async function POST(request: NextRequest) {
     const roleRefusal = await requireAgentWriteRole(ctx)
     if (roleRefusal) return roleRefusal
 
-    let body: Record<string, unknown>
+    let rawBody: unknown
     try {
-      const parsed = await request.json()
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        return validationError('Request body must be a JSON object')
-      }
-      body = parsed as Record<string, unknown>
+      rawBody = await request.json()
     } catch {
       return NextResponse.json({ success: false, error: 'Request body must be valid JSON' }, { status: 400 })
     }
+    const parsed = escalateBodySchema.safeParse(rawBody)
+    if (!parsed.success) return validationError('Request body must be a JSON object')
+    const body = parsed.data
 
-    const taskId = idFor(body.task_id)
-    const ticketNumber = ticketFor(body.ticket_number)
-    const projectId = idFor(body.project_id)
+    const taskId = body.task_id ?? null
+    const ticketNumber = body.ticket_number ?? null
+    const projectId = body.project_id ?? null
     if (taskId === null && ticketNumber === null) {
       return validationError('Provide task_id or ticket_number', 'task_id')
     }
