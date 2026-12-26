@@ -2,6 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const { stubModule } = require('./helpers/loadModule.cjs')
+const { stubFlags } = require('./helpers/flags.cjs')
 
 const root = path.resolve(__dirname, '..')
 const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false })
@@ -22,7 +23,11 @@ let calls = []
 function stub(file, exports) {
   stubModule({ after() {} }, path.join(root, file), exports)
 }
-stub('src/lib/flags.ts', { isFeatureEnabled: async () => false })
+stub('src/lib/flags.ts', stubFlags({
+  'htpr-9816-mcp-code-mode': false,
+  'htpr-10657-mcp-abuse-limits': false,
+  'htpr-7742-agent-chat-all': false,
+}))
 stub('src/lib/prisma.ts', { default: {} })
 stub('src/lib/auth/agentScope.ts', { prepareAgentScope: async () => {}, withAgentScopeRequest: (req, fn) => fn() })
 stub('src/lib/mcp/auth.ts', { validateMcpAuth: async () => auth, checkMcpRateLimit: async () => null })
