@@ -1,9 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
-const { stubFlags } = require("./helpers/flags.cjs");
 
-const WEEK_FLAG = "htpr-9064-latest-updates-week";
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 function deferred() {
@@ -134,16 +132,10 @@ test("getHyper overlaps the session and HyperAI reads", async () => {
   assert.equal(result.headers["Cache-Control"], "private, max-age=300");
 });
 
-function loadAnnouncements({ flag = false, user = async () => ({ id: 9 }), missing = async () => [], reads = [[]] } = {}) {
+function loadAnnouncements({ user = async () => ({ id: 9 }), missing = async () => [], reads = [[]] } = {}) {
   const calls = [];
   const queries = [];
   const { getUserAnnouncements } = loadModule("src/utils/controllers/users/getAnnouncements.ts", {
-    "@/lib/flags": stubFlags({
-      [WEEK_FLAG]: () => {
-        calls.push("flag");
-        return typeof flag === "function" ? flag() : flag;
-      },
-    }),
     "@/lib/prisma": {
       default: {
         user: { findUnique: () => { calls.push("user"); return user(); } },
@@ -166,28 +158,16 @@ function loadAnnouncements({ flag = false, user = async () => ({ id: 9 }), missi
   return { getUserAnnouncements, calls, queries };
 }
 
-test("getUserAnnouncements overlaps the flag and user reads", async () => {
-  const flag = deferred();
-  const user = deferred();
-  const { getUserAnnouncements, calls } = loadAnnouncements({ flag: () => flag.promise, user: () => user.promise });
-  const done = getUserAnnouncements(9);
-  await flush();
-  assert.deepEqual([...calls].sort(), ["flag", "user"]);
-  flag.resolve(false);
-  user.resolve({ id: 9 });
-  assert.deepEqual(await done, []);
-});
-
 test("getUserAnnouncements reads stored rows once while checking for missing notes", async () => {
   const missing = deferred();
   const rows = [{ announcementId: 1 }];
   const { getUserAnnouncements, calls } = loadAnnouncements({ missing: () => missing.promise, reads: [rows] });
   const done = getUserAnnouncements(9);
   await flush();
-  assert.deepEqual(calls.slice(2), ["missing", "read"]);
+  assert.deepEqual(calls.slice(1), ["missing", "read"]);
   missing.resolve([]);
   assert.equal(await done, rows);
-  assert.deepEqual(calls.slice(2), ["missing", "read"]);
+  assert.deepEqual(calls.slice(1), ["missing", "read"]);
 });
 
 test("getUserAnnouncements returns fresh rows after a backfill", async () => {
@@ -197,21 +177,12 @@ test("getUserAnnouncements returns fresh rows after a backfill", async () => {
     reads: [[{ announcementId: 1 }], fresh],
   });
   assert.equal(await getUserAnnouncements(9), fresh);
-  assert.deepEqual(calls.slice(2), ["missing", "read", "create", "read"]);
+  assert.deepEqual(calls.slice(1), ["missing", "read", "create", "read"]);
   assert.deepEqual(queries[1], queries[0]);
 });
 
 test("getUserAnnouncements returns null for a missing user before reading announcements", async () => {
   const { getUserAnnouncements, calls } = loadAnnouncements({ user: async () => null });
   assert.equal(await getUserAnnouncements(9), null);
-  assert.deepEqual([...calls].sort(), ["flag", "user"]);
-});
-
-test("getUserAnnouncements keeps the fifteen-note limit when the flag read fails", async () => {
-  const { getUserAnnouncements, queries } = loadAnnouncements({
-    flag: () => { throw new Error("flags unavailable"); },
-  });
-  assert.deepEqual(await getUserAnnouncements(9), []);
-  assert.equal(queries[0].take, 15);
-  assert.deepEqual(queries[0].where, { userId: 9 });
+  assert.deepEqual(calls, ["user"]);
 });

@@ -11,7 +11,6 @@ test("Kanban bulk bar reuses working quick actions and clickable Esc", () => {
   let processing = false;
   let count = 2;
   const load = loader({
-    "@/hooks/useFlag": { useFlag: (key) => key !== "htpr-9005-lightning-door" },
     "@/lib/contexts/Kanban/BulkSelectionContext": { useKanbanBulkSelection: () => ({
       selectedCount: count, failedIds: new Set(), isProcessing: processing,
       archiveSelected: async () => calls.push("archive"),
@@ -25,15 +24,15 @@ test("Kanban bulk bar reuses working quick actions and clickable Esc", () => {
     render();
     const buttons = [...ui.container.querySelectorAll("button")];
     assert.deepEqual(buttons.map(button => button.getAttribute("aria-label") || button.textContent),
-      ["Archive selected", "Assign selected", "Label selected", "Move selected", "Open actions", "Esc"]);
+      ["Archive selected", "Assign selected", "Label selected", "Move selected", "Bulk commands", "Esc"]);
     for (const button of buttons) React.act(() => button.click());
     assert.deepEqual(calls, ["archive", CommandMode.OpenAssignModal, CommandMode.LabelModal,
       CommandMode.MoveToColumn, "actions", "clear"]);
-    assert.equal(ui.container.querySelectorAll("svg").length, 4);
+    assert.equal(ui.container.querySelectorAll("svg").length, 5);
     processing = true;
     render();
     assert.equal(ui.container.querySelector('button[aria-label="Archive selected"]')?.disabled, true);
-    assert.equal([...ui.container.querySelectorAll("button")].find(button => button.textContent === "Open actions").disabled, true);
+    assert.equal(ui.container.querySelector('button[aria-label="Bulk commands"]')?.disabled, true);
     count = 0;
     render();
     assert.equal(ui.container.innerHTML, "");
@@ -44,7 +43,6 @@ for (const mobile of [false, true]) {
   test(`bulk bar footer clearance: phone ${mobile}`, () => {
     const ui = mount();
     const load = loader({
-      "@/hooks/useFlag": { useFlag: (key) => key !== "htpr-9005-lightning-door" },
       "@/lib/contexts/MyTasks/BulkSelectionContext": { useMyTasksBulkSelection: () => { throw new Error("My Tasks context must not be used by Kanban"); } },
       "@/lib/contexts/Kanban/BulkSelectionContext": { useKanbanBulkSelection: () => ({
         selectedCount: 2, failedIds: new Set(), isProcessing: false,

@@ -12,7 +12,6 @@ const ROUND_TOKEN = /(?<![\w!\-[:])rounded-(?:full|lg|xl|\[(?:[5-9]|[1-9]\d)px\]
 const controls = [
   "src/components/PageComponents/TaskDetail/TaskOptions/CopyTaskButton.tsx",
   "src/components/PageComponents/TaskDetail/TaskOptions/ShareTaskButton.tsx",
-  "src/components/PageComponents/TaskDetail/TaskOptions/HTCButton.tsx",
   "src/components/PageComponents/TaskDetail/TaskOptions/MarkTaskAsDone.tsx",
   "src/components/Buttons/BackButton.tsx",
   "src/app/starred/StarredComp.tsx",
