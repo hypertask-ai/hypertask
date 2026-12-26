@@ -26,7 +26,10 @@ export const POST = wrapMcpRoute(async (request: NextRequest) => {
     const rateLimited = await checkMcpRateLimit(request)
     if (rateLimited) return rateLimited
 
-    const body = await request.json().catch(() => null)
+    const body = await request.json().catch((error: unknown) => {
+      console.warn("[statusUpdate] Failed to parse request body", error instanceof Error ? error.message : String(error))
+      return null
+    })
     const rawProjectId = body?.project_id
     const projectId =
       rawProjectId !== null && rawProjectId !== undefined && /^\d+$/.test(String(rawProjectId))
