@@ -1,56 +1,8 @@
 import { z } from 'zod'
-import { createTaskIdentificationBaseSchema } from './common/task-identification'
-
-const MAX_QUESTION_LENGTH = 2000
-const MIN_OPTIONS = 2
-const MAX_OPTIONS = 10
-const MAX_OPTION_LENGTH = 200
+import { decisionsRequestSchema } from '@/lib/mcp/registry/decisions'
 
 export function getDecisionRequestCrudBaseSchema() {
-  return createTaskIdentificationBaseSchema()
-    .extend({
-      action: z
-        .enum(['create', 'list', 'get', 'answer', 'cancel'])
-        .default('create')
-        .describe(
-          "Operation: 'create' and 'list' require a task identifier; 'get', 'answer', and 'cancel' require decision_request_id"
-        ),
-      decision_request_id: z.coerce
-        .number()
-        .int()
-        .positive('decision_request_id must be a positive integer')
-        .optional()
-        .describe('Decision request ID. Required for get, answer, and cancel.'),
-      question: z
-        .string()
-        .max(
-          MAX_QUESTION_LENGTH,
-          `question cannot exceed ${MAX_QUESTION_LENGTH} characters`
-        )
-        .optional()
-        .describe('Question for the human. Required for create.'),
-      options: z
-        .array(
-          z
-            .string()
-            .max(MAX_OPTION_LENGTH, `each option cannot exceed ${MAX_OPTION_LENGTH} characters`)
-        )
-        .min(MIN_OPTIONS, `options must contain at least ${MIN_OPTIONS} items`)
-        .max(MAX_OPTIONS, `options cannot contain more than ${MAX_OPTIONS} items`)
-        .optional()
-        .describe('Distinct choices for the human. Required for create.'),
-      status: z
-        .enum(['pending', 'answered', 'cancelled'])
-        .optional()
-        .describe('Optional status filter for list.'),
-      selected_option: z
-        .string()
-        .max(MAX_OPTION_LENGTH, `selected_option cannot exceed ${MAX_OPTION_LENGTH} characters`)
-        .optional()
-        .describe('Exact option to select. Required for answer.'),
-      note: z.string().optional().describe('Optional human note supplied with an answer.'),
-    })
-    .strict()
+  return decisionsRequestSchema
 }
 
 export function getDecisionRequestCrudInputSchema() {

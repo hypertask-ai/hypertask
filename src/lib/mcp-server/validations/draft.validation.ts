@@ -1,65 +1,13 @@
 import { z } from 'zod';
-import { getConfig } from '../config/index';
+import { draftsCreateRequestSchema, draftsRequestSchema, isHtmlFormat } from '@/lib/mcp/registry/drafts';
 import { createTaskIdentificationBaseSchema } from './common/task-identification';
-
-const config = getConfig();
-
-function isHtmlFormat(text: string): boolean {
-  if (!text || typeof text !== 'string') return false;
-  return /<[a-z][\s\S]*>/i.test(text.trim());
-}
 
 function sanitizeDraftText(text: string): string {
   return text.trim().replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 }
 
-export const draftTypeSchema = z
-  .enum(['comment', 'description'])
-  .default('description')
-  .describe("Type of draft: 'comment' for a comment draft, 'description' for a description draft");
-
-export function getCreateDraftInputSchema() {
-  return createTaskIdentificationBaseSchema()
-    .extend({
-      draft_type: draftTypeSchema,
-      text: z
-        .string()
-        .min(1, 'Draft text cannot be empty')
-        .max(
-          config.limits.commentTextMaxLength,
-          `Draft text cannot exceed ${config.limits.commentTextMaxLength} characters`
-        )
-        .describe('Draft text. MUST be in HTML format (e.g., "<p>Text</p>" for paragraphs, "<br>" for line breaks).')
-        .refine((text) => isHtmlFormat(text), {
-          message:
-            'Draft text must be in HTML format. Use HTML tags like <p>Text</p> for paragraphs or <br> for line breaks. Plain text is not accepted.',
-        }),
-    })
-    .strict();
-}
-
-export const CreateDraftInputSchema = getCreateDraftInputSchema();
+export const CreateDraftInputSchema = draftsCreateRequestSchema;
 export type CreateDraftInput = z.infer<typeof CreateDraftInputSchema>;
-
-export function getCreateDraftBaseSchema() {
-  return createTaskIdentificationBaseSchema()
-    .extend({
-      draft_type: draftTypeSchema,
-      text: z
-        .string()
-        .min(1, 'Draft text cannot be empty')
-        .max(
-          config.limits.commentTextMaxLength,
-          `Draft text cannot exceed ${config.limits.commentTextMaxLength} characters`
-        )
-        .describe('Draft text. MUST be in HTML format (e.g., "<p>Text</p>" for paragraphs, "<br>" for line breaks).')
-        .refine((text) => isHtmlFormat(text), {
-          message:
-            'Draft text must be in HTML format. Use HTML tags like <p>Text</p> for paragraphs or <br> for line breaks. Plain text is not accepted.',
-        }),
-    })
-    .strict();
-}
 
 export function validateAndSanitizeCreateDraftInput(input: unknown): CreateDraftInput {
   const validated = CreateDraftInputSchema.parse(input);
@@ -110,88 +58,8 @@ export function getListDraftsInputSchema() {
 export const ListDraftsInputSchema = getListDraftsInputSchema();
 export type ListDraftsInput = z.infer<typeof ListDraftsInputSchema>;
 
-export function getListDraftsBaseSchema() {
-  return createTaskIdentificationBaseSchema().strict();
-}
-
-export const updateDraftTextSchema = z
-  .string()
-  .min(1, 'Draft text cannot be empty')
-  .max(
-    config.limits.commentTextMaxLength,
-    `Draft text cannot exceed ${config.limits.commentTextMaxLength} characters`
-  )
-  .describe('Updated draft text. MUST be in HTML format (e.g., "<p>Text</p>" for paragraphs, "<br>" for line breaks).')
-  .refine((text) => isHtmlFormat(text), {
-    message:
-      'Draft text must be in HTML format. Use HTML tags like <p>Text</p> for paragraphs or <br> for line breaks. Plain text is not accepted.',
-  });
-
-export const updateDraftInputSchema = z
-  .object({
-    draft_id: z.coerce.number().int().positive('draft_id must be a positive integer'),
-    text: updateDraftTextSchema,
-  })
-  .strict();
-
-export type UpdateDraftInput = z.infer<typeof updateDraftInputSchema>;
-
-export const updateDraftBaseSchema = z
-  .object({
-    draft_id: z.coerce.number().int().positive('draft_id must be a positive integer'),
-    text: z
-      .string()
-      .min(1, 'Draft text cannot be empty')
-      .max(
-        config.limits.commentTextMaxLength,
-        `Draft text cannot exceed ${config.limits.commentTextMaxLength} characters`
-      )
-      .describe('Updated draft text. MUST be in HTML format.'),
-  })
-  .strict();
-
-export const publishDraftInputSchema = z
-  .object({
-    draft_id: z.coerce.number().int().positive('draft_id must be a positive integer'),
-  })
-  .strict();
-
-export type PublishDraftInput = z.infer<typeof publishDraftInputSchema>;
-
-export const deleteDraftInputSchema = z
-  .object({
-    draft_id: z.coerce.number().int().positive('draft_id must be a positive integer'),
-  })
-  .strict();
-
-export type DeleteDraftInput = z.infer<typeof deleteDraftInputSchema>;
-
 export function getDraftCrudBaseSchema() {
-  return createTaskIdentificationBaseSchema()
-    .extend({
-      action: z
-        .enum(['create', 'list', 'update', 'publish', 'delete'])
-        .default('create')
-        .describe(
-          "Operation: 'create' (requires task_id/ticket_number + text + optional draft_type), 'list' (requires task_id/ticket_number), 'update' (requires draft_id + text), 'publish' (requires draft_id), 'delete' (requires draft_id)"
-        ),
-      draft_id: z
-        .coerce.number()
-        .int()
-        .positive('draft_id must be a positive integer')
-        .optional()
-        .describe('Draft ID. Required for update, publish, and delete.'),
-      draft_type: draftTypeSchema.optional(),
-      text: z
-        .string()
-        .max(
-          config.limits.commentTextMaxLength,
-          `Draft text cannot exceed ${config.limits.commentTextMaxLength} characters`
-        )
-        .optional()
-        .describe('Draft text. Required for create and update. MUST be HTML format.'),
-    })
-    .strict();
+  return draftsRequestSchema;
 }
 
 export function getDraftCrudInputSchema() {

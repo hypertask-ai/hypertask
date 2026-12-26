@@ -7,22 +7,12 @@ import { buildFieldError } from '@/lib/mcp/fieldError'
 import { checkMcpRateLimit, validateMcpAuth } from '@/lib/mcp/auth'
 import {
   getReportUrl,
-  REPORT_CAPABILITIES,
   ReportValidationError,
   updateReport,
 } from '@/utils/controllers/reports/reportService'
-import {
-  isRequestBody,
-  parsePositiveInteger,
-} from '@/lib/mcp/operations/pages/helpers'
-
-type UpdateReportBody = {
-  project_id?: unknown
-  slug?: unknown
-  title?: unknown
-  description?: unknown
-  body_html?: unknown
-}
+import { isRequestBody } from '@/lib/mcp/operations/pages/helpers'
+import { requestFieldError } from '@/lib/mcp/operations/reports/requestFieldError'
+import { reportsUpdateOperation } from '@/lib/mcp/registry/reports'
 
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -52,68 +42,17 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       )
     }
-    const body = parsedBody as UpdateReportBody
-
-    const projectId = parsePositiveInteger(body.project_id)
-    if (projectId === null) {
-      return NextResponse.json(
-        buildFieldError(
-          body.project_id === undefined ? 'missing_field' : 'invalid_field',
-          'project_id',
-          'project_id must be a positive integer'
-        ),
-        { status: 400 }
-      )
-    }
-
-    if (typeof body.slug !== 'string') {
-      return NextResponse.json(
-        buildFieldError(
-          body.slug === undefined ? 'missing_field' : 'invalid_field',
-          'slug',
-          'slug must be a string'
-        ),
-        { status: 400 }
-      )
-    }
-
-    if (body.title !== undefined && typeof body.title !== 'string') {
-      return NextResponse.json(
-        buildFieldError('invalid_field', 'title', 'title must be a string'),
-        { status: 400 }
-      )
-    }
-
-    if (
-      body.description !== undefined &&
-      body.description !== null &&
-      typeof body.description !== 'string'
-    ) {
-      return NextResponse.json(
-        buildFieldError('invalid_field', 'description', 'description must be a string or null'),
-        { status: 400 }
-      )
-    }
-
-    if (body.body_html !== undefined && typeof body.body_html !== 'string') {
-      return NextResponse.json(
-        buildFieldError(
-          'invalid_field',
-          'body_html',
-          `body_html must be a string\n\n${REPORT_CAPABILITIES}`
-        ),
-        { status: 400 }
-      )
-    }
+    const parsed = reportsUpdateOperation.restRequest.safeParse(parsedBody)
+    if (!parsed.success) return requestFieldError(parsed.error, parsedBody)
 
     const report = await updateReport({
       userId: ctx.user.id,
       agentId: ctx.agentId, teamScope: ctx.teamScope,
-      projectId,
-      slug: body.slug,
-      title: body.title as string | undefined,
-      description: body.description as string | null | undefined,
-      bodyHtml: body.body_html as string | undefined,
+      projectId: parsed.data.project_id,
+      slug: parsed.data.slug,
+      title: parsed.data.title,
+      description: parsed.data.description,
+      bodyHtml: parsed.data.body_html,
     })
 
     if (!report) {
