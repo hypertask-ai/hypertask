@@ -32,6 +32,7 @@ const mocks = {
   "./DescriptionContainer/DescriptionSubTasks/DescriptionSubTasks": { default: noop },
   "./DescriptionContainer/DescriptionSubTasks/DescriptionPages": { default: noop },
   "./DescriptionContainer/DescriptionSubTasks/TaskPagesContext": { TaskPagesProvider: childrenOnly },
+  "@/components/Common/AttachmentsView": { default: noop },
   "@/lib/contexts/CommentsContext": { CommentsProvider: childrenOnly },
   "./CommentContainer/CommentsContainer": { default: noop },
   "./UploadingComment/UploadingCommentContainer": { default: noop },
