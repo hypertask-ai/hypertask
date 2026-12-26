@@ -22,6 +22,7 @@ function drawFirstPage(onPhone) {
     "@/store": { appShellRailAtom: "rail" },
     "@/styles/tiptap.module.scss": classNames,
     "@/styles/FileDragAndDrop.module.scss": classNames,
+    "./PhoneTicket/PhoneTicketFields": { default: () => null },
     "@/utils/helperFunctions/sanitizeHtml": { sanitizeDescriptionHtml: (html) => html },
   }).default;
   const html = renderToString(React.createElement(phone.Provider, { value: onPhone }, React.createElement(FirstPage, { task })));

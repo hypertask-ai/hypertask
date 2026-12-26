@@ -35,6 +35,8 @@ const panel = loadModule("src/components/PageComponents/TaskDetail/TaskInfoColum
   "@/hooks/General/useProjectQuery": { useProjectQuery: () => ({ goToProjectShortcut: noop }) },
   "@/hooks/MultiPages/useGetMembersForAssignees": { useGetAllMembersForAssign: () => ({}) },
   "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
+  "../PhoneTicket/PhoneTicketFields": { default: () => null },
+  "../TopRow/SubtaskLink": { default: () => null },
   "../AssigneesContainer": { default: marker("assignees") },
   "@/components/Common/Tooltip": { default: () => null },
   "@/components/Modals/TaskPriority/PriorityLabelComponent": { default: marker("priority") },

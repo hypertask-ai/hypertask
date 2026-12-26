@@ -32,6 +32,7 @@ async function mount(t) {
     '@/components/Global/MobileCreateTaskButton': { default: () => null },
     '@/lib/IconsLocal': { ArchiveNotificationIcon: () => null },
     '@/hooks/Task Detail/useArchiveAndNavigate': { default: () => ({}) },
+    '../../PhoneTicket/PhoneTicketActions': { default: () => null },
     '../../TaskOptions/RemindMeTaskDetail': { default: () => null },
     '@/lib/snippets': { getTiptapEditorForMode: () => null, subscribeTiptapEditorReady: () => () => {}, OPEN_COMMENT_SNIPPET_EVENT: 'open-snippet' },
     '@/lib/mobileCommentViewport': {},

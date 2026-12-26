@@ -87,6 +87,8 @@ const TaskInfo = load("src/components/PageComponents/TaskDetail/TaskInfoColumn/T
   "@/hooks/General/useProjectQuery": { useProjectQuery: () => ({ goToProjectShortcut: noop }) },
   "@/hooks/MultiPages/useGetMembersForAssignees": members,
   "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
+  "../PhoneTicket/PhoneTicketFields": { default: () => null },
+  "../TopRow/SubtaskLink": { default: () => null },
   "../AssigneesContainer": { default: noop },
   "@/components/Common/Tooltip": { default: () => null },
   "@/components/Modals/TaskPriority/PriorityLabelComponent": { default: noop },

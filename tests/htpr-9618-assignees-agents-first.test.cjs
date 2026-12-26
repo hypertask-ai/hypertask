@@ -39,6 +39,8 @@ const stubs = {
   "@/components/Common/Tooltip": { default: () => null },
   "@/components/Modals/TaskPriority/PriorityLabelComponent": { default: marker("priority") },
   "@/components/Modals/CreateLabel/TaskLabelComponent": { default: marker("tag") },
+  "../PhoneTicket/PhoneTicketFields": { default: () => null },
+  "../TopRow/SubtaskLink": { default: () => null },
   "./RelatedTaskLabel": { default: marker("related") },
   "lucide-react": Object.fromEntries(["ArrowRight", "CornerLeftUp", "GitMerge", "GitPullRequest", "TriangleAlert"].map((name) => [name, () => null])),
   "@/components/Labels/DueDateLabel": { default: ({ dueDate }) => React.createElement("time", null, String(dueDate)) },

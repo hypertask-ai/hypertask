@@ -147,6 +147,7 @@ test("the phone ticket header renders no duplicate lightning door", () => {
     "./RemindMeTaskDetail": { default: () => React.createElement("span", { "data-action": "remind" }) },
     "./ShareTaskButton": { default: () => React.createElement("span", { "data-action": "share" }) },
     "./HTCButton": { default: () => React.createElement("span", { "data-action": "lightning-door" }) },
+    "../PhoneTicket/PhoneTicketBar": { default: ({ children }) => children },
     "../TaskMovement": { default: () => React.createElement("span", { "data-action": "navigation" }) },
     "@/hooks/useFlag": { useFlag: () => true },
     "@/lib/flags/definitions/htpr-9005-lightning-door": { HTPR_9005_LIGHTNING_DOOR_FLAG: FLAG },

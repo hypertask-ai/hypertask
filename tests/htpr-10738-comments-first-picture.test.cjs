@@ -142,7 +142,7 @@ test("the phone keeps its comment field on screen while the editor loads", async
   const { show, visibleText } = browser(t);
   const task = { parsedTask: JSON.stringify({ id: 42 }), currentTask: { id: 42 }, currentId: "", draftsFromTQ: [], setCurrentId() {}, forceOpenEdit() {}, setLoading() {} };
   const NewComment = loadModule(`${FOLDER}/CommentContainer/NewCommentComponent.tsx`, {
-    ...nothingBy("@/components/Global/MobileCreateTaskButton", "../../TaskOptions/RemindMeTaskDetail"),
+    ...nothingBy("@/components/Global/MobileCreateTaskButton", "../../PhoneTicket/PhoneTicketActions", "../../TaskOptions/RemindMeTaskDetail"),
     "next/dynamic": loadingEditor(),
     "@/models/model": {},
     "@/lib/state": { useRecoilState: () => React.useState(false) },
