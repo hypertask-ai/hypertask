@@ -1,4 +1,7 @@
 import { startTransition, useEffect, useState } from "react";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import globalConstants from "@/lib/constants";
+import type { ITask } from "@/models/model";
 import { reportClientError } from "@/lib/telemetry/reportClientError";
 
 let loadedTicketShell: typeof import("@/components/PageComponents/TaskDetail/InstantTicketShell").default | undefined;
@@ -22,14 +25,29 @@ export function useTicketShell(wanted: boolean) {
   return TicketShell ?? loadedTicketShell;
 }
 
-export function useTicketHydrated(key: string | null, load: () => Promise<unknown>) {
+const LONGEST_COMMENTS_WAIT_MS = 4000;
+
+const movesWhenCommentsArrive = (task: ITask) => task.totalComments !== 0 && task.taskReadStates?.length !== 0;
+
+function commentsArrived(queryClient: QueryClient, taskId: number) {
+  const comments = queryClient.getQueryCache().find({ queryKey: [globalConstants.CommentsTQPrefixKey, taskId] });
+  if (!comments?.promise || comments.state.data !== undefined || comments.state.fetchStatus !== "fetching") return undefined;
+  return Promise.race([
+    comments.promise.catch(() => undefined),
+    new Promise((resolve) => { window.setTimeout(resolve, LONGEST_COMMENTS_WAIT_MS); }),
+  ]);
+}
+
+export function useTicketHydrated(key: string | null, load: () => Promise<unknown>, task: ITask | undefined) {
+  const queryClient = useQueryClient();
+  const awaitedTaskId = task && movesWhenCommentsArrive(task) ? task.id : undefined;
   const [hydrated, setHydrated] = useState<string | null>(null);
   if (hydrated !== null && hydrated !== key) setHydrated(null);
   useEffect(() => {
     if (!key) return;
     let cancelled = false;
     const frame = window.requestAnimationFrame(() => {
-      void load().then(() => {
+      void Promise.all([load(), awaitedTaskId === undefined ? undefined : commentsArrived(queryClient, awaitedTaskId)]).then(() => {
         if (!cancelled) startTransition(() => setHydrated(key));
       }, () => {});
     });
@@ -37,6 +55,6 @@ export function useTicketHydrated(key: string | null, load: () => Promise<unknow
       cancelled = true;
       window.cancelAnimationFrame(frame);
     };
-  }, [key, load]);
+  }, [key, load, queryClient, awaitedTaskId]);
   return key !== null && hydrated === key;
 }
