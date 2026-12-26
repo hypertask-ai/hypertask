@@ -13,7 +13,7 @@ import {
 import { claimThresholdErrorTicket } from "./errorTicketThreshold";
 import { selectErrorBoardSection } from "./errorBoardTarget";
 import { symbolicateStack } from "./symbolicateStack";
-import { plainSummary, plainTitle } from "./plainIncident.mjs";
+import { plainSummary, plainTitle } from "./plainIncident";
 import { capturePostHogException } from "@/lib/telemetry/posthogErrorTracking";
 import {
   DAILY_AI_ALLOWANCE_EXCEEDED_MESSAGE,

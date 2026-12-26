@@ -1,7 +1,7 @@
-import { plainPageName, plainProblem } from "../errors/plainIncident.mjs";
+import { plainPageName, plainProblem } from "../errors/plainIncident.ts";
 import { MAX_CHECK_TEXT_LENGTH, dropBlockquotes, stripTags } from "../text/safeHtmlText.ts";
 
-export const PLAIN_LANGUAGE_TICKET_LABELS = [
+export const PLAIN_LANGUAGE_TICKET_LABELS: readonly string[] = [
   "What's wrong or wanted",
   "Who it affects",
   "Recommended course and why",
@@ -11,17 +11,17 @@ export const PLAIN_LANGUAGE_TICKET_LABELS = [
 
 const TEMPLATE_DOC = "docs/ticket-template.md";
 
-function labelPattern(label) {
+function labelPattern(label: string): RegExp {
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
   return new RegExp(`(?:^|\\s)${escaped}\\s*:(?=\\s)`, "i");
 }
 
-function openingLabelPattern(label) {
+function openingLabelPattern(label: string): RegExp {
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
   return new RegExp(`^\\s*${escaped}\\s*:(?=\\s)`, "i");
 }
 
-function structuredText(html) {
+function structuredText(html: string): string {
   return stripTags(dropBlockquotes(html)
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/p>/gi, "\n"))
@@ -37,13 +37,15 @@ function structuredText(html) {
 }
 
 export class PlainLanguageTicketError extends Error {
-  constructor(missing, message = plainLanguageTicketRefusalMessage(missing)) {
+  missing: string[];
+
+  constructor(missing: string[], message = plainLanguageTicketRefusalMessage(missing)) {
     super(message);
     this.missing = missing;
   }
 }
 
-export function assertPlainLanguageTicketBlock(html) {
+export function assertPlainLanguageTicketBlock(html: unknown): void {
   if (typeof html === "string" && html.length > MAX_CHECK_TEXT_LENGTH) {
     throw new PlainLanguageTicketError([], `Ticket description must be within ${MAX_CHECK_TEXT_LENGTH} characters.`);
   }
@@ -52,7 +54,7 @@ export function assertPlainLanguageTicketBlock(html) {
   }
 }
 
-export function hasPlainLanguageTicketBlock(html) {
+export function hasPlainLanguageTicketBlock(html: unknown): boolean {
   if (typeof html !== "string" || html.length > MAX_CHECK_TEXT_LENGTH || !html.trim()) return false;
   const source = structuredText(html);
   const trimmed = source.trimStart();
@@ -62,13 +64,13 @@ export function hasPlainLanguageTicketBlock(html) {
   return PLAIN_LANGUAGE_TICKET_LABELS.every((label) => labelPattern(label).test(source));
 }
 
-export function missingPlainLanguageTicketLabels(html) {
+export function missingPlainLanguageTicketLabels(html: unknown): string[] {
   if (typeof html !== "string" || html.length > MAX_CHECK_TEXT_LENGTH || !html.trim()) return [...PLAIN_LANGUAGE_TICKET_LABELS];
   const source = structuredText(html);
   return PLAIN_LANGUAGE_TICKET_LABELS.filter((label) => !labelPattern(label).test(source));
 }
 
-export function plainLanguageTicketRefusalMessage(missing) {
+export function plainLanguageTicketRefusalMessage(missing?: readonly string[]): string {
   const list = (missing?.length ? missing : PLAIN_LANGUAGE_TICKET_LABELS).join(", ");
   return (
     `Ticket description must open with the plain-language block from ${TEMPLATE_DOC} ` +
@@ -76,7 +78,7 @@ export function plainLanguageTicketRefusalMessage(missing) {
   );
 }
 
-function escapeHtml(value) {
+function escapeHtml(value: unknown): string {
   return String(value)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -85,8 +87,8 @@ function escapeHtml(value) {
     .replace(/'/g, "&#x27;");
 }
 
-export function renderPlainLanguageTicketDescription(fields = {}) {
-  const values = {
+export function renderPlainLanguageTicketDescription(fields: Record<string, unknown> = {}): string {
+  const values: Record<string, unknown> = {
     "What's wrong or wanted": fields.whatWrongOrWanted ?? "",
     "Who it affects": fields.whoItAffects ?? "",
     "Recommended course and why": fields.recommendedCourseAndWhy ?? "",
@@ -99,7 +101,17 @@ export function renderPlainLanguageTicketDescription(fields = {}) {
   return `${parts.join("")}<hr>`;
 }
 
-export function plainLanguageIncidentFields(alert) {
+type IncidentAlert = {
+  plain_language_ticket?: Record<string, string> | null;
+  users?: unknown;
+  unidentified_hits?: unknown;
+  count?: unknown;
+  message?: unknown;
+  incident_title?: unknown;
+  url?: unknown;
+} | null | undefined;
+
+export function plainLanguageIncidentFields(alert: IncidentAlert): Record<string, string> {
   if (alert?.plain_language_ticket && typeof alert.plain_language_ticket === "object") {
     return alert.plain_language_ticket;
   }
@@ -119,7 +131,7 @@ export function plainLanguageIncidentFields(alert) {
   };
 }
 
-export function plainLanguageIncidentTitle(alert) {
+export function plainLanguageIncidentTitle(alert: IncidentAlert): string {
   if (typeof alert?.incident_title === "string" && alert.incident_title.trim()) {
     return alert.incident_title.trim().slice(0, 99);
   }
@@ -129,8 +141,8 @@ export function plainLanguageIncidentTitle(alert) {
   return `${problem}${where}`.slice(0, 99);
 }
 
-export const INTERNAL_AGENT_TICKET_BOARDS = new Set([15, 4060]);
+export const INTERNAL_AGENT_TICKET_BOARDS: ReadonlySet<number> = new Set([15, 4060]);
 
-export function isInternalAgentTicketBoard(projectId) {
-  return INTERNAL_AGENT_TICKET_BOARDS.has(projectId);
+export function isInternalAgentTicketBoard(projectId: unknown): boolean {
+  return typeof projectId === "number" && INTERNAL_AGENT_TICKET_BOARDS.has(projectId);
 }
