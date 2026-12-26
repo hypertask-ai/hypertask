@@ -11,7 +11,10 @@ type RouteContext = { params: Promise<{ publicId: string }> }
 
 export async function POST(request: NextRequest, { params }: RouteContext) {
   try {
-    const currentUser = await loadCurrentUser(request.headers, true).catch(() => null)
+    const currentUser = await loadCurrentUser(request.headers, true).catch((error: unknown) => {
+      console.warn('[pages/archive] current user lookup failed', error instanceof Error ? error.message : String(error))
+      return null
+    })
 
     let userId: number
     if (currentUser) {
