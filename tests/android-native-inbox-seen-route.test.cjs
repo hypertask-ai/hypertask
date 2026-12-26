@@ -7,7 +7,7 @@ const routePath = path.join(
   process.cwd(),
   'src/app/api/mcp/inbox/seen/route.ts'
 )
-const route = fs.readFileSync(routePath, 'utf8')
+const route = fs.readFileSync(routePath, 'utf8') + fs.readFileSync('src/lib/mcp/registry/inbox.ts', 'utf8')
 
 test('native inbox seen route authenticates before parsing or writing', () => {
   const rateLimitAt = route.indexOf('checkMcpRateLimit(request)')

@@ -5,11 +5,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
 import prisma from '@/lib/prisma'
 import { broadcastInboxChange } from '@/lib/realtime/server'
-
-interface InboxUnarchiveResponse {
-  success: boolean
-  unarchived_count: number
-}
+import { inboxUnarchiveOperation, type InboxUnarchiveResponse } from '@/lib/mcp/registry/inbox'
 
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -34,24 +30,14 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const rawIds = body.notification_ids
-    if (!Array.isArray(rawIds) || rawIds.length === 0) {
+    const parsed = inboxUnarchiveOperation.restRequest.safeParse({ notification_ids: body.notification_ids })
+    if (!parsed.success) {
       return NextResponse.json(
-        { success: false, error: 'notification_ids must be a non-empty array.' },
+        { success: false, error: parsed.error.issues[0].message },
         { status: 400 }
       )
     }
-
-    const notificationIds = rawIds
-      .map((id) => (typeof id === 'number' ? id : parseInt(String(id), 10)))
-      .filter((id) => !isNaN(id) && id > 0)
-
-    if (notificationIds.length === 0) {
-      return NextResponse.json(
-        { success: false, error: 'No valid notification ids provided.' },
-        { status: 400 }
-      )
-    }
+    const notificationIds = parsed.data.notification_ids
 
     const result = await prisma.notification.updateMany({
       where: {
