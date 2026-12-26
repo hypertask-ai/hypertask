@@ -90,7 +90,9 @@ export async function spawnNextRecurrence(
         where: { id: taskId, recurrence: null },
         data: { recurrence: rule, ...(!task.dueDate && anchorDate ? { dueDate: anchorDate } : {}) },
       })
-      .catch(() => undefined);
+      .catch((restoreError: unknown) => {
+        console.warn("[spawn-recurrence] Could not restore the recurrence rule after a failed spawn", restoreError instanceof Error ? restoreError.message : String(restoreError));
+      });
     if (isPlanLimitReachedError(error)) {
       await notifyPlanLimitOwner({
         projectId: task.projectId,
