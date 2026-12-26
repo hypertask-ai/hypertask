@@ -1,4 +1,5 @@
 import { escapeHtml } from "@/utils/htmlEscape";
+import type { ProjectId } from "@/lib/ids";
 
 export const CHAT_PROPOSAL_MAX_TITLE = 255;
 export const CHAT_PROPOSAL_MAX_OUTCOME = 4000;
@@ -79,7 +80,7 @@ type ProposalRow = {
   failureMessage: string | null;
   task?: {
     ticketNumber: string | null;
-    projectId: number;
+    projectId: ProjectId | number;
     uniqueIndex: number;
     status: string;
   } | null;

@@ -197,7 +197,7 @@ test('hello and tool guidance explain the actual Decisions workflow, not structu
     '@/lib/prisma': { default: { project: { findMany: async () => [], findFirst: async () => null }, agent: { findUnique: async () => null } } },
     '@/lib/mcp/agents/scopes': { getAgentRole: async () => 'read' },
     '@/lib/mcp/auth': {},
-    '@/lib/flags': stubFlags({ 'htpr-7742-agent-chat-all': false }),
+    '@/lib/flags': stubFlags({}),
     '@/utils/controllers/projects/getAllIncludes': { getProjectListingWhere: () => ({}) },
   })
   const { capabilities } = await hello.getHelloPayload(reader)

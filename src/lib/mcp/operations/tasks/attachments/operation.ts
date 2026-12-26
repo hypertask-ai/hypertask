@@ -8,6 +8,8 @@ import prisma from '@/lib/prisma';
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes';
 import { requireRole } from '@/lib/mcp/agents/scopes';
 import { findTaskByIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask';
+import type { z } from 'zod';
+import type { attachmentsUploadOperation } from '@/lib/mcp/registry/attachments';
 import { parseAndValidateAttachmentsBody } from '@/lib/mcp/attachments/validateBody';
 import {
   McpAttachmentRequestBodyError,
@@ -209,7 +211,7 @@ export async function POST(request: NextRequest) {
         fileSize: created.fileSize,
         url: created.fileSource,
       })),
-    });
+    } satisfies z.infer<typeof attachmentsUploadOperation.response>);
   } catch (e) {
     const inputRefusal = e instanceof AttachmentInputRefusalError ? e : null;
     const refusal = refusalOf(e);

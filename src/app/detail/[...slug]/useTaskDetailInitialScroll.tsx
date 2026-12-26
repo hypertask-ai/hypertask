@@ -1,13 +1,14 @@
 
 import { useCallback, useEffect, useLayoutEffect } from "react";
 import { initialTicketPosition } from "@/lib/taskDetail/initialTicketPosition";
+import { startedAtComment } from "@/lib/taskDetail/holdTicketStart";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import { descriptionContainerId } from "@/lib/constants/TaskDetail";
 import type { TaskDetailKeyboardContext } from "./TaskDetailKeyboardContext";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 import { getTiptapEditorForMode } from "@/lib/snippets";
 const startedInPlace = () =>
-  !!window.__ticketStart && window.__ticketStart.path === window.location.pathname && !!document.querySelector("[data-ticket-start]");
+  !!window.__ticketStart && window.__ticketStart.path === window.location.pathname && !!document.querySelector('[data-ticket-start="bottom"], [data-ticket-start="firstUnread"] [data-ticket-first-unread]');
 function deferredDescriptionEditorSettled(scope: ParentNode) {
   const editor = getTiptapEditorForMode("read-edit-description");
   return !!editor && !editor.isDestroyed &&
@@ -120,15 +121,16 @@ export function useTaskDetailInitialScroll(context: TaskDetailKeyboardContext) {
     window.history.scrollRestoration = "manual";
     const commentIdFromParams = searchParams?.get(taskDetailConfig.searchParams.commentId);
     if (hash || commentIdFromParams) {
+      const link = commentIdFromParams ?? hash;
+      const commentId = parseInt(link.split("-")[1]);
+      const inPlace = startedAtComment(link);
       const scrollToElement = () => {
-        const commentIndex = parseInt(
-          (commentIdFromParams ?? hash).split("-")[1]
-        );
-        scrollVirtualize(taskDetailConfig.elementIds.comment, commentIndex, undefined, true);
+        if (inPlace) focusOn(`comment-${comments.findIndex((comment) => Number(comment.id) === commentId)}`, false, "auto", "center", true);
+        else scrollVirtualize(taskDetailConfig.elementIds.comment, commentId, undefined, true);
       };
       const timeout = setTimeout(
         () => runInitialPositioning(scrollToElement),
-        taskDetailConfig.delays.scrollToElement
+        inPlace ? 0 : taskDetailConfig.delays.scrollToElement
       );
       return () => clearTimeout(timeout);
     } else {
@@ -153,6 +155,7 @@ export function useTaskDetailInitialScroll(context: TaskDetailKeyboardContext) {
         return () => clearTimeout(timeout);
       }
     }
+    return undefined;
   }, [_parsedTask.id, cachedLayout]);
 
   useEffect(false ? () => {} : () => {

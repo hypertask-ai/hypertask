@@ -120,7 +120,7 @@ for (const failure of ['database', 'flag']) {
       } } } },
       '@/lib/flags': { isFeatureEnabled: async () => { throw new Error('flag unavailable'); } },
       '@/utils/controllers/projects/getAllIncludes': { projectContentAccessWhere: () => ({}) },
-      '@/lib/redis': { getRedis: async () => ({ get: async () => JSON.stringify({ task: { id: 20, projectId: 2 } }) }) },
+      '@/lib/redis': { getRedis: async () => ({ get: async () => store.createIdempotencyRecord({}, { task: { id: 20, projectId: 2 } }) }) },
     });
     await assert.rejects(store.withIdempotency('create_task', 42, 'cached-key', {}, async () => {
       writes++;

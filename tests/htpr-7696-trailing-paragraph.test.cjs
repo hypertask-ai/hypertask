@@ -13,7 +13,7 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const directory = "src/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/";
 const jiti = createJiti(__filename, { fsCache: false, alias: { "@": path.join(root, "src") } });
-const { toEditorHtml } = jiti(path.join(root, directory, "staticDescriptionHtml.ts"));
+const { isEmptyEditorHtml, toEditorHtml } = jiti(path.join(root, directory, "staticDescriptionHtml.ts"));
 const { sanitizeDescriptionHtml } = jiti(path.join(root, "src/utils/helperFunctions/sanitizeHtml.ts"));
 const mocks = {
   "next/navigation": {},
@@ -22,7 +22,7 @@ const mocks = {
   "@/lib/configs/taskDetail.config": { taskDetailSpacing: { mobile: { descriptionContainer: "" } } },
   "@/lib/taskDetailInboxFlow": {},
   "@/utils/undoActions/helperFuncs": {},
-  "./staticDescriptionHtml": { toEditorHtml },
+  "./staticDescriptionHtml": { isEmptyEditorHtml, toEditorHtml },
   "@/utils/helperFunctions/sanitizeHtml": { sanitizeDescriptionHtml },
 };
 const { StaticDescriptionBody } = loadModule(`${directory}StaticDescriptionShell.tsx`, mocks);
@@ -73,6 +73,24 @@ for (const whitespace of ["\n", "\r\n", " \t\n\f", "\n\n"]) {
     assert.equal(paint.children.length, editor.content.length);
     assert.deepEqual(Array.from(paint.children, block => block.textContent), ["First", "", "Last"]);
     assert.equal(paint.querySelectorAll(".ProseMirror-trailingBreak").length, 1);
+  });
+}
+
+for (const [name, html] of Object.entries({
+  "after a list": "<h2>Problem</h2><ul><li><p>One</p></li></ul><span>improvement</span>",
+  "before a paragraph": "Loose <strong>bold</strong> start<p>Then</p>",
+  "between paragraphs": "<p>First</p>\n\nmiddle <em>words</em>\n\n<p>Last</p>",
+  "on its own": "Just words",
+})) {
+  test(`loose text ${name} is drawn as the paragraph the editor makes of it`, t => {
+    const document = withDocument(t);
+    const editor = generateJSON(html, [StarterKit]).content;
+    const paint = firstPaint(document, html, false);
+    const textOf = node => node.text ?? (node.content ?? []).map(textOf).join("");
+    const visible = text => text.trim();
+    assert.deepEqual(Array.from(paint.children, block => visible(block.textContent)), editor.map(block => visible(textOf(block))));
+    assert.deepEqual(Array.from(paint.children, block => block.tagName === "P"), editor.map(block => block.type === "paragraph"));
+    assert.deepEqual(Array.from(paint.childNodes).filter(node => node.nodeType === 3 && node.textContent.trim()), []);
   });
 }
 

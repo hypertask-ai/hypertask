@@ -63,7 +63,7 @@ export default function AIChatClosedLayout({
     "outline-none",
     mobileTopBarVisible &&
       "mobile-tab-bar-content max-md:pt-[var(--mobile-top-bar-h)]",
-    mobileTabBarVisible && "max-md:pb-[var(--mobile-dock-h,64px)]",
+    mobileTabBarVisible && "max-md:pb-[var(--mobile-dock-h,calc(65px+env(safe-area-inset-bottom,0px)))]",
     mobilePullCommandEnabled && "mobile-pull-command-enabled"
   );
 
@@ -93,8 +93,8 @@ export default function AIChatClosedLayout({
         data-ai-chat-slot
         className={sidebarWidthPx > 0 && !isMobile
           ? sidebarOverlays
-            ? "fixed right-0 top-0 z-sticky"
-            : "shrink-0 max-md:fixed max-md:right-0 max-md:top-0 max-md:z-sticky"
+            ? "fixed right-0 top-0 z-sticky bg-ai-chat"
+            : "shrink-0 bg-ai-chat max-md:fixed max-md:right-0 max-md:top-0 max-md:z-sticky"
           : "contents"}
         style={sidebarWidthPx > 0 && !isMobile ? { width: sidebarWidthPx } : undefined}
       >

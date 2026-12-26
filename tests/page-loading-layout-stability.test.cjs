@@ -86,6 +86,7 @@ test("flag on, lazy rail controls reserve the 60px the loaded pills row takes", 
 
 test("empty inbox split titles reserve the loaded 32px row and remain hidden on phones", () => {
   const SplitTitles = load("src/app/inbox/Inbox.tsx", {
+    ...load("src/lib/inboxSplitTabs.ts", {}),
     ButtonGroup: noop,
     useFlag: () => false,
     useRef: React.useRef,
@@ -121,6 +122,7 @@ test("empty inbox split titles reserve the loaded 32px row and remain hidden on 
 test("Overflow hidden keeps the split titles on one line only when the person turned it on", () => {
   const render = (saved) => {
     const SplitTitles = load("src/app/inbox/Inbox.tsx", {
+      ...load("src/lib/inboxSplitTabs.ts", {}),
       ButtonGroup: noop,
       useFlag: () => true,
       useRef: React.useRef,
@@ -249,7 +251,7 @@ test("the switch reserve and an open chat reserve the lazy desktop sidebar width
     const slot = pending.querySelector("[data-ai-chat-slot]");
     assert.ok(slot, "the slot must exist even before the lazy runtime or panels load");
     assert.equal(slot.style.width, `${Math.max(width, 340)}px`);
-    assert.equal(slot.className, "shrink-0 max-md:fixed max-md:right-0 max-md:top-0 max-md:z-sticky");
+    assert.equal(slot.className, "shrink-0 bg-ai-chat max-md:fixed max-md:right-0 max-md:top-0 max-md:z-sticky");
     const readySlot = ready.querySelector("[data-ai-chat-slot]");
     assert.equal(slot.style.width, readySlot.style.width);
     assert.equal(slot.className, readySlot.className);

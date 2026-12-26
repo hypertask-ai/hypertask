@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { removalWindowDays, selectDueFlags } from "../src/lib/flags/removalWindow.mjs";
+import { removalWindowDays, selectDueFlags } from "../src/lib/flags/removalWindow.ts";
 
 process.env.FEATURE_FLAG_TYPESCRIPT_PATH ||= createRequire(import.meta.url).resolve("typescript");
 const { forceFlagOn } = await import("../.github/scripts/feature-flag-gate.mjs");

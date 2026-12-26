@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 
 export type AiSessionPayload = Record<string, unknown>;
 
@@ -10,9 +11,9 @@ export type AiSessionHandlerDependencies<TContext> = {
   actorUserId: (context: TContext) => number;
   actorAgentId: (context: TContext) => string | null;
   validateProject: (
-    userId: number,
-    agentId: string | null,
-    projectId: number,
+    userId: UserId | number,
+    agentId: AgentId | string | null,
+    projectId: ProjectId | number,
     context: TContext,
   ) => Promise<Response | null>;
   list: (context: TContext, limit: number, offset: number) => Promise<{
@@ -25,10 +26,10 @@ export type AiSessionHandlerDependencies<TContext> = {
   } | null>;
   create: (input: {
     context: TContext;
-    userId: number;
-    agentId: string | null;
+    userId: UserId | number;
+    agentId: AgentId | string | null;
     id: string;
-    projectId: number | null;
+    projectId: ProjectId | number | null;
     title: string;
   }) => Promise<AiSessionPayload | null>;
   rename: (context: TContext, id: string, title: string) => Promise<AiSessionPayload | null>;

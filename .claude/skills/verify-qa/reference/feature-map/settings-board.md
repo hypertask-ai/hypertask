@@ -26,6 +26,8 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 
 ## Gotchas
 
+- The board Memory section is `src/components/Modals/Settings/BoardMemorySection.tsx`; it reads nothing until a board is selected.
+
 `/settings/board/skills` is not the skills editor URL; use `/settings/board-skills` (`board-skills.md`). Board staleness and stale nudge settings save through `src/app/api/projects/staleness/route.ts`.
 
 ### What proof to collect

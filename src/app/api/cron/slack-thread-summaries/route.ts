@@ -45,7 +45,8 @@ export async function GET(request: NextRequest) {
   }
 
   const nowMs = Date.now();
-  const candidates = await prisma.slackWatchedThread.findMany({
+  const candidatesPromise = prisma.slackWatchedThread.findMany({
+    relationLoadStrategy: "join",
     where: {
       lastMessageTs: { lte: slackIdleCutoffTs(nowMs) },
       summaryBatchId: null,
@@ -68,13 +69,17 @@ export async function GET(request: NextRequest) {
       },
     },
   });
-  const threads = candidates.filter((thread) =>
-    needsSlackThreadSummary(thread, nowMs),
-  );
-  const botUser = await prisma.user.findUnique({
+  const botUserPromise = prisma.user.findUnique({
     where: { id: generalConfig.hyperAiId },
     select: { id: true, email: true, displayName: true, photoURL: true },
   });
+  const [candidates, botUser] = await Promise.all([
+    candidatesPromise,
+    botUserPromise,
+  ]);
+  const threads = candidates.filter((thread) =>
+    needsSlackThreadSummary(thread, nowMs),
+  );
   if (!botUser) {
     return NextResponse.json(
       { error: "HyperAI user not found" },

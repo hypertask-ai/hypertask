@@ -61,6 +61,18 @@ const timeReportRestRequestSchema = z.object({
   team: textParam,
 } satisfies Record<Exclude<TimeField, 'action' | keyof typeof timeLogRestRequestSchema.shape> | 'task' | 'team', z.ZodType>);
 
+const timeReportQueryAliases: Readonly<Record<string, string>> = {
+  project_id: 'board',
+  projectId: 'board',
+  project: 'board',
+  board_id: 'board',
+  boardId: 'board',
+  ticket: 'task',
+  ticket_number: 'task',
+  task_id: 'task',
+  user_id: 'user',
+};
+
 const timestampSchema = z.iso.datetime();
 
 const timeEntrySchema = z.looseObject({
@@ -148,6 +160,8 @@ export const timeOperations = {
     path: '/api/mcp/time/report',
     request: timeRequestSchema,
     restRequest: timeReportRestRequestSchema,
+    queryKeys: Object.keys(timeReportRestRequestSchema.shape),
+    queryAliases: timeReportQueryAliases,
     response: timeReportResponseSchema,
   },
 } as const;

@@ -1,6 +1,6 @@
 import { useCommentsContext } from "@/lib/contexts/CommentsContext";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
-import { Suspense, useContext, useMemo, useRef } from "react";
+import { useContext, useMemo, useRef } from "react";
 import CommentBodyDesktop from "./CommentBodyDesktop";
 import CommentCreatedBy from "./CommentCreatedBy";
 import styles from "@/styles/tiptap.module.scss";
@@ -22,8 +22,6 @@ import { Reply } from "lucide-react";
 import { isTaskDetailEditTarget } from "@/lib/taskDetailEditTarget";
 import { isCommentCreatedByUser } from "@/lib/htc/isCommentCreatedByUser";
 import CommentReactions from "./CommentReactions";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
 
 const CommentReadReceipts = () => {
   const { comment } = useCommentsContext();
@@ -124,7 +122,6 @@ const CommentsContainer = () => {
   const commentId = Number(comment.id);
   const isNewComment = newCommentIds.includes(commentId);
   const isFirstNewComment = isNewComment && newCommentIds[0] === commentId;
-  const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
   const openCommentCommands = () => {
     setCurrentId(`comment-${i}`);
     setShowCommands({
@@ -197,38 +194,36 @@ const CommentsContainer = () => {
         onMouseDownCapture={rememberPressStart}
         onClick={handleSingleTap}
         onDoubleClick={handleDesktopDoubleClick}
-        onContextMenu={lightningDoorEnabled ? (event) => { event.preventDefault(); event.stopPropagation(); openCommentCommands(); } : undefined}
+        onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); openCommentCommands(); }}
       >
-        <Suspense fallback={null}>
-          {!comment.activity ? (
-            <>
-              <CommentBodyDesktop>
-                <CommentCreatedBy />
+        {!comment.activity ? (
+          <>
+            <CommentBodyDesktop>
+              <CommentCreatedBy />
 
-                <CommentText />
+              <CommentText />
 
-                <CommentOptions isCurrentUserCreator={isCurrentUserCreator} />
+              <CommentOptions isCurrentUserCreator={isCurrentUserCreator} />
 
-                {!isStacked && <CommentReactions />}
-                {!isStacked && <CommentReadReceipts />}
-              </CommentBodyDesktop>
+              {!isStacked && <CommentReactions />}
+              {!isStacked && <CommentReadReceipts />}
+            </CommentBodyDesktop>
 
-              {!isStacked && comment.attachments && (
-                <AttachmentView
-                  active={
-                    currentId === `comment-${i}` ||
-                    currentId === `comment-${i}-input`
-                  }
-                  attachments={comment.attachments}
-                  setCarousalItems={setCarousalItems}
-                  compact={false}
-                />
-              )}
-            </>
-          ) : (
-            <CommentTaskActivity />
-          )}
-        </Suspense>
+            {!isStacked && comment.attachments && (
+              <AttachmentView
+                active={
+                  currentId === `comment-${i}` ||
+                  currentId === `comment-${i}-input`
+                }
+                attachments={comment.attachments}
+                setCarousalItems={setCarousalItems}
+                compact={false}
+              />
+            )}
+          </>
+        ) : (
+          <CommentTaskActivity />
+        )}
       </div>
       </>
     );
@@ -273,7 +268,7 @@ const CommentsContainer = () => {
       </div>
     );
     return !comment.activity ? (
-      <div {...bind} className={`py-1`} id={`comment-${comment.id}`} data-testid="ticket-comment">
+      <div {...bind} className={`py-1`} data-testid="ticket-comment">
         {isFirstNewComment ? (
           <div className="flex items-center gap-2 px-1 pb-1 pt-2 text-micro font-semibold uppercase text-amber-500">
             <div className="h-px flex-1 border-t border-amber-500/45" />
@@ -282,7 +277,7 @@ const CommentsContainer = () => {
           </div>
         ) : null}
         <CommentCreatedBy />
-        <SwipeableCommentRow onMore={openCommentCommands} onContextMenu={lightningDoorEnabled ? openCommentCommands : undefined}>
+        <SwipeableCommentRow onMore={openCommentCommands} onContextMenu={openCommentCommands}>
           {commentBubble}
         </SwipeableCommentRow>
       </div>

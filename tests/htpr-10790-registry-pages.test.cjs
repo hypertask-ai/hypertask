@@ -62,5 +62,5 @@ for (const [operation, input, code, field, error, allowed_values] of [
 ]) test(`pages ${operation} keeps its refusal for ${JSON.stringify(input).slice(0, 60)}`, async () => {
   const { status, body } = await call(operation, input);
   assert.equal(status, 400);
-  assert.deepEqual(body, { success: false, error, code, field, ...(allowed_values && { allowed_values }) });
+  assert.deepEqual(body, { type: "about:blank", title: "Bad Request", status: 400, detail: error, success: false, error, code, field, ...(allowed_values && { allowed_values }) });
 });

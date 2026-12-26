@@ -41,9 +41,7 @@ function navigationMocks(client, pathname, react = React) {
     "@tanstack/react-query": { useQueryClient: () => client },
     "@/lib/state": { useRecoilValue: () => ({ id: 985 }) },
     "@/store": { currentUserAtom: {} },
-    "@/hooks/useFlag": { useFlag: (key) => { if (["htpr-9922-defer-board-warming", "htpr-9939-instant-ticket-open"].includes(key)) return false; assert.fail(`Unexpected flag: ${key}`); } },
-    "@/lib/flags/keys": { HTPR_9922_DEFER_BOARD_WARMING_FLAG: "htpr-9922-defer-board-warming", HTPR_9939_INSTANT_TICKET_OPEN_FLAG: "htpr-9939-instant-ticket-open" },
-    "./InstantTicketShell": { __esModule: true, default: () => null, useTicketHydrated: () => false },
+    "@/hooks/Task Detail/useTicketShell": { loadTicketShell: async () => {}, useTicketHydrated: () => false, useTicketShell: () => undefined },
     "@/components/Modals/SwipeUnread/EmbeddedTaskDetail": { __esModule: true, default: ({ initialTask }) => React.createElement("article", { id: "ticket" }, initialTask.title, initialTask.description_.content) },
     "@/lib/navigation/cachedTaskDetail": cache,
     "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },
@@ -108,41 +106,6 @@ test("quiet: phone board placeholders reserve height but show no bars or pulse",
   assert.doesNotMatch(quiet, /animate-pulse|bg-gray-300/);
 });
 
-test("quiet: deferred activity/comments suspend without loading text", () => {
-  const comment = { id: 1, activity: { type: "Updated" } };
-  const noop = () => null;
-  const mocks = {
-    react: React,
-    "react/jsx-runtime": require("react/jsx-runtime"),
-    "@/lib/contexts/CommentsContext": { useCommentsContext: () => ({ comment, i: 0, isStacked: false }) },
-    "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
-    "@/styles/tiptap.module.scss": { __esModule: true, default: {} },
-    "next/dynamic": { __esModule: true, default: () => noop },
-    "@/lib/state": { useRecoilValue: () => ({}), useRecoilState: () => [{ id: 985 }, noop] },
-    "@/store": {},
-    "@/models/enums": { CommandMode: {} },
-    "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => ({ newCommentIds: [] }) },
-    "@/lib/contexts/TaskDetail/DescriptionProvider": { useDescriptionAndCommentsContext: () => ({}) },
-    "@/hooks/Task Detail/useTicketViewer": { useTicketViewer: () => ({ id: 985 }) },
-    "@/hooks/MultiPages/useDoubleTap": { useDoubleTap: () => ({}) },
-    "@/lib/constants/TaskDetail": {},
-    "lucide-react": { Reply: noop },
-    "@/hooks/useFlag": { useFlag: (key) => false },
-    "@/lib/flags/definitions/htpr-9005-lightning-door": { HTPR_9005_LIGHTNING_DOOR_FLAG: "htpr-9005-lightning-door" },
-    "@/lib/flags/keys": require("./helpers/flag-files.cjs").load("src/lib/flags/keys.ts"),
-    "@/lib/taskDetailEditTarget": load("src/lib/taskDetailEditTarget.ts", {}),
-    "@/lib/htc/isCommentCreatedByUser": { isCommentCreatedByUser: () => false },
-    "@/components/Common/AttachmentsView": { __esModule: true, default: noop },
-  };
-  for (const name of ["CommentBodyDesktop", "CommentCreatedBy", "CommentText", "CommentOptions/ReplyToComment", "SwipeableCommentRow"]) mocks[`./${name}`] = { __esModule: true, default: noop };
-  mocks["./CommentOptions"] = { CommentOptions: noop };
-  mocks["./CommentReactions"] = { __esModule: true, default: noop };
-  mocks["./CommentTaskActivity"] = { __esModule: true, default: () => { throw new Promise(() => {}); } };
-  const Comments = load("src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/CommentsContainer.tsx", mocks).default;
-  const quiet = renderToString(React.createElement(Comments));
-  assert.doesNotMatch(quiet, /loading\.\.\./);
-});
-
 test("quiet: contact hover waits for final content on detail routes, retaining explicit loading and errors", () => {
   let pathname = "/detail/project-7049/31";
   let query = { isFetching: true, isError: false };
@@ -182,52 +145,24 @@ test("quiet: contact hover waits for final content on detail routes, retaining e
   assert.match(render(), /QA contact/);
 });
 
-test("warm: press and idle share a retryable warmup; only idle skips slow connections", async (t) => {
+test("warm: a press loads the viewer once per visit on every connection and never without intent", async (t) => {
   domFixture(t);
   const client = new QueryClient();
   t.after(() => client.clear());
   let pathname = "/project";
-  const effects = [];
-  const loaded = [];
-  const frames = new Map();
-  const idles = new Map();
-  const timers = new Map();
-  let id = 0;
-  let emojiLoads = 0;
-  let failWarm = false;
-  const listeners = [];
+  const effects = [], loaded = [], listeners = [];
   const addEventListener = document.addEventListener.bind(document);
   document.addEventListener = (type, listener, options) => {
     if (type === "pointerdown") listeners.push(options);
     addEventListener(type, listener, options);
   };
+  const settle = () => new Promise(setImmediate);
   const press = () => document.getElementById("root").dispatchEvent(new Event("pointerdown", { bubbles: false }));
-  window.requestAnimationFrame = (callback) => { frames.set(++id, callback); return id; };
-  window.cancelAnimationFrame = (key) => frames.delete(key);
-  window.requestIdleCallback = (callback, options) => {
-    assert.equal(options.timeout, 5000);
-    idles.set(++id, callback);
-    return id;
-  };
-  window.cancelIdleCallback = (key) => idles.delete(key);
-  window.setTimeout = (callback, delay) => { assert.equal(delay, 2000); timers.set(++id, callback); return id; };
-  window.clearTimeout = (key) => timers.delete(key);
-  const flush = (queue) => { const callbacks = [...queue.values()]; queue.clear(); callbacks.forEach((callback) => callback()); };
   const mocks = navigationMocks(client, () => pathname, {
     ...React, useMemo: (factory) => factory(), useRef: (initial) => ({ current: initial }), useState: (initial) => [typeof initial === "function" ? initial() : initial, () => {}], useEffect: (effect) => effects.push(effect), useSyncExternalStore: (subscribe, snapshot) => snapshot(),
   });
-  const chunks = [
-    "@/components/Modals/SwipeUnread/EmbeddedTaskDetail",
-    "@/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/TopRow/DescriptionEmojiButton",
-    "@/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/BottomRow/DescriptionReactions",
-    "@/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/CommentReactions",
-    "@/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/EmojiOptionsComp",
-    "@/lib/constants/emojiData",
-    "@/firebase",
-    "firebase/messaging",
-  ];
-  for (const chunk of chunks) Object.defineProperty(mocks, chunk, { get: () => { loaded.push(chunk); return {}; } });
-  mocks["@/components/RTE/Extensions/lazyEmojiData"] = { ensureEmojiData: () => { emojiLoads++; return failWarm ? Promise.reject(new Error("chunk load failed")) : Promise.resolve(); } };
+  const viewer = "@/components/Modals/SwipeUnread/EmbeddedTaskDetail";
+  Object.defineProperty(mocks, viewer, { get: () => { loaded.push(viewer); return {}; } });
   const Navigation = load(navigationPath, mocks).default;
   const mount = (accountId = 985) => {
     effects.length = 0;
@@ -235,92 +170,33 @@ test("warm: press and idle share a retryable warmup; only idle skips slow connec
     const cleanups = effects.map((effect) => effect()).filter(Boolean);
     return () => cleanups.forEach((cleanup) => cleanup());
   };
-  for (pathname of ["/project", "/inbox", "/my-tasks"]) {
-    loaded.length = 0;
-    const cleanup = mount();
-    await new Promise(setImmediate);
-    assert.equal(loaded.length, 0, "commit must not import viewer code");
-    press();
-    press();
-    await new Promise(setImmediate);
-    assert.deepEqual(loaded, chunks, "press warms once even before either animation frame");
-    flush(frames);
-    assert.equal(idles.size, 0, "one animation frame has not allowed a paint yet");
-    flush(frames);
-    flush(idles);
-    press();
-    await new Promise(setImmediate);
-    assert.deepEqual(loaded, chunks, "idle and later presses cannot repeat a successful warmup");
-    cleanup();
-    press();
-    await new Promise(setImmediate);
-    assert.deepEqual(loaded, chunks, "cleanup removes the capture listener");
+  for (const connection of [undefined, { saveData: true }, { effectiveType: "2g" }]) {
+    Object.defineProperty(window.navigator, "connection", { configurable: true, value: connection });
+    for (pathname of ["/project", "/inbox", "/my-tasks"]) {
+      loaded.length = 0;
+      const cleanup = mount();
+      window.dispatchEvent(new Event("hypertask:product-performance-ready"));
+      await settle();
+      assert.deepEqual(loaded, [], "commit and readiness must not import viewer code");
+      press(); press();
+      await settle();
+      assert.deepEqual(loaded, [viewer], "repeated presses share one warmup");
+      cleanup();
+      press();
+      await settle();
+      assert.deepEqual(loaded, [viewer], "cleanup removes the capture listener");
+    }
   }
-  assert.equal(emojiLoads, 3);
-  assert.ok(listeners.every(options => options.capture === true && options.passive === true));
+  assert.ok(listeners.length > 0 && listeners.every(options => options.capture === true && options.passive === true));
   loaded.length = 0;
-  let cleanup = mount();
-  flush(frames); flush(frames);
-  await new Promise(setImmediate);
-  assert.equal(loaded.length, 0, "idle still waits for paint and an idle opportunity");
-  flush(idles);
-  await new Promise(setImmediate);
-  assert.deepEqual(loaded, chunks, "idle warms without a press");
-  cleanup();
-  loaded.length = 0;
-  failWarm = true;
-  cleanup = mount();
-  press(); press();
-  await new Promise(setImmediate);
-  assert.deepEqual(loaded, chunks, "in-flight failures do not start duplicate warmups");
-  failWarm = false;
-  press();
-  await new Promise(setImmediate);
-  assert.deepEqual(loaded, [...chunks, ...chunks], "a failed warmup can retry on the next press");
-  cleanup();
-  cleanup = mount();
-  cleanup();
-  assert.equal(frames.size, 0, "unmount cancels the pending paint callback");
-  cleanup = mount();
-  flush(frames); flush(frames); cleanup();
-  assert.equal(idles.size, 0, "navigation cancels the pending idle callback");
-  delete window.requestIdleCallback;
-  loaded.length = 0;
-  cleanup = mount();
-  flush(frames); flush(frames);
-  await new Promise(setImmediate);
-  assert.equal(loaded.length, 0, "fallback does not warm immediately");
-  flush(timers);
-  await new Promise(setImmediate);
-  assert.deepEqual(loaded, chunks, "browsers without idle callbacks eventually warm");
-  cleanup();
-  cleanup = mount();
-  flush(frames); flush(frames); cleanup();
-  assert.equal(timers.size, 0, "navigation cancels the fallback timer");
-  loaded.length = 0;
+  pathname = "/project";
   mount(null);
   press();
-  assert.equal(frames.size, 0, "unknown accounts never warm");
   pathname = "/settings";
   mount();
   press();
-  assert.equal(frames.size, 0, "unrelated routes never warm");
-  await new Promise(setImmediate);
-  assert.equal(loaded.length, 0, "ineligible routes and accounts do not register press warming");
-  pathname = "/project";
-  for (const connection of [{ saveData: true }, ...["slow-2g", "2g", "3g"].map(effectiveType => ({ effectiveType }))]) {
-    Object.defineProperty(window.navigator, "connection", { configurable: true, value: connection });
-    loaded.length = 0;
-    cleanup = mount();
-    assert.equal(frames.size, 0, "data saver and slow connections skip only idle preload");
-    press();
-    await new Promise(setImmediate);
-    assert.deepEqual(loaded, chunks, "press warms on every connection");
-    cleanup();
-    press();
-    await new Promise(setImmediate);
-    assert.deepEqual(loaded, chunks, "slow-connection cleanup also removes press warming");
-  }
+  await settle();
+  assert.deepEqual(loaded, [], "ineligible routes and accounts do not register press warming");
 });
 
 test("cold click: the source page stays visible until the lazy viewer resolves, and back still works", async (t) => {

@@ -1,4 +1,5 @@
 import { isGuestUser } from "@/lib/demo/guest";
+import type { UserId } from "@/lib/ids";
 
 export type FathomEventName = "Signup completed" | "Login page viewed";
 
@@ -26,7 +27,7 @@ export function trackFathomEvent(name: FathomEventName, onTracked?: () => void):
   return () => clearTimeout(timer);
 }
 
-export const fathomSignupKey = (userId: number) => `fathom-signup-completed:${userId}`;
+export const fathomSignupKey = (userId: UserId | number) => `fathom-signup-completed:${userId}`;
 
 export function isNewAccount(joinedAt: unknown, now: number): boolean {
   const joined = new Date(joinedAt as string).getTime();

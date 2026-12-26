@@ -149,7 +149,11 @@ test("Enter selects a board skill instead of inserting a newline and retains sid
     const event = new window.KeyboardEvent("keydown", { key: "Enter", keyCode: 13, bubbles: true, cancelable: true });
     await React.act(async () => editor.view.dom.dispatchEvent(event));
     assert.equal(event.defaultPrevented, true);
-    assert.deepEqual(sends, [[123, "/minimalist-review ", ""]]);
+    assert.equal(sends.length, 1);
+    const [taskId, prompt, draft] = sends[0];
+    assert.equal(taskId, 123);
+    assert.match(prompt, /Skill: Minimalist review/);
+    assert.equal(draft, "");
     assert.equal(editor.getHTML(), "<p></p>");
   });
 });

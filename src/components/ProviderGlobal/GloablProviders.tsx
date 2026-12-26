@@ -2,9 +2,9 @@
 "use client";
 import { useAiChatAutoOpen } from "@/hooks/General/useAiChatAutoOpen";
 import { HTPR_10616_SIDEBAR_ACCOUNT_AVATAR_FLAG, HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG } from "@/lib/flags/keys";
-import { HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG } from "@/lib/flags/definitions/htpr-9936-defer-startup-banners-modals";
 import { rememberSwitchConfirmation, useAccountSwitchShortcut } from "@/hooks/General/useAccountSwitchShortcut";
 import {
+  type CSSProperties,
   lazy,
   ReactNode,
   Suspense,
@@ -98,30 +98,20 @@ const EmailVerificationModal = dynamic(
   () => import("../Modals/EmailVerificationModal"),
   { ssr: false },
 );
-const MobileTabBar = dynamic(() => import("../Global/MobileTabBar"), {
-  ssr: false,
-});
+const MobileTabBar = dynamic(() => import("../Global/MobileTabBar"));
 const MobileCreateTaskButton = dynamic(
   () => import("../Global/MobileCreateTaskButton"),
-  { ssr: false },
 );
 const MobilePullDownCommand = dynamic(
   () => import("../Global/MobilePullDownCommand"),
   { ssr: false },
 );
-const MobileTopBar = dynamic(() => import("../Global/MobileTopBar"), {
-  ssr: false,
-});
+const MobileTopBar = dynamic(() => import("../Global/MobileTopBar"));
 const HypertasksCommands = dynamic(() => import("../commands"), {
   ssr: false,
 });
 const BottomSettingsQuickTips = dynamic(
   () => import("../Global/BottomSettings_QuickTips"),
-  { ssr: false },
-);
-const NotificationPromoteBanner = dynamic(
-  () => import("../Global/NotificationPromoteBanner"),
-  { ssr: false },
 );
 const CookieConsentBanner = dynamic(
   () => import("../Global/CookieConsentBanner"),
@@ -184,7 +174,6 @@ import { boardFromDeviceFirst, boardFromFreshList } from "@/lib/keyboard/boardSh
 import { useEmojiFrequencyHydration } from "@/hooks/General/useEmojiFrequencyHydration";
 import { useFlag } from "@/hooks/useFlag";
 import { useKeepChatClosed } from "@/hooks/General/useKeepChatClosed";
-import { useTaskBoxOutlinesFlag } from "@/hooks/useTaskBoxOutlinesFlag";
 import { useInboxLegacyWarm } from "@/hooks/useInboxLegacyWarm";
 import { HTPR_8334_MULTI_CHAT_WINDOWS_FLAG } from "@/lib/flags/definitions/htpr-8334-multi-chat-windows";
 import { isGuestUser } from "@/lib/demo/guest";
@@ -344,7 +333,6 @@ export default function GlobalProvider({
 }) {
   useMobileToastAutoDismiss();
   useMobileToastAutoDismiss(SINGLE_UNDO_TOASTER_ID);
-  useTaskBoxOutlinesFlag();
   useAccountSwitchShortcut(authenticatedUserId !== null, useFlag(HTPR_10616_SIDEBAR_ACCOUNT_AVATAR_FLAG) ? rememberSwitchConfirmation : undefined);
   const isApple = useDeviceContext();
   const mbl = useContext(MobileViewContext);
@@ -376,11 +364,13 @@ export default function GlobalProvider({
   });
   const boardUsable =
     !projectRoute || usableStartupAccountKey === startupAccountKey;
-  const mobileBoardControlsReady = shouldShowMobileBoardControls({
+  const boardControls = {
     projectRoute,
     boardUsable,
     recoveryTimedOut: recoveredStartupAccountKey === startupAccountKey,
-  });
+  };
+  const mobileBoardControlsReady = shouldShowMobileBoardControls(boardControls);
+  const mobileBottomControlsReady = shouldShowMobileBoardControls({ ...boardControls, drawnByServer: routeOwnsMobileChrome });
   const releaseSecondaryStartup = useCallback(() => {
     if (projectRoute) setReleasedStartupAccountKey(startupAccountKey);
   }, [projectRoute, startupAccountKey]);
@@ -431,7 +421,7 @@ export default function GlobalProvider({
   const aiChatAutoOpenSuppressed = useRecoilValue(aiChatAutoOpenSuppressedAtom);
   const aiChatPinned = useRecoilValue(aiChatPinnedAtom);
   const openAiChatByDefault = useRecoilValue(openAiChatByDefaultAtom);
-  const { reserve: aiChatSwitchReserve } = useAiChatAutoOpen(mbl);
+  const { reserve: aiChatSwitchReserve } = useAiChatAutoOpen(mbl, authenticatedUserId);
   let aiChatOpenSwitchesEnabled = false;
   aiChatOpenSwitchesEnabled = true;
   const { keepChatClosed, ready: chatAutoOpenReady } = useKeepChatClosed();
@@ -478,7 +468,6 @@ export default function GlobalProvider({
   const shouldMountAgentChatRuntime =
     isAgentChatPage && mbl;
   const multiChatWindowsEnabled = useFlag(HTPR_8334_MULTI_CHAT_WINDOWS_FLAG);
-  const deferStartupBannersModals = useFlag(HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG);
   const [sidebarRequested, setSidebarRequested] = useState(false);
   const setSidebarMode = useSetRecoilState(isAiChatSidebarModeAtom);
   const setAiChatAutoOpenSuppressed = useSetRecoilState(aiChatAutoOpenSuppressedAtom);
@@ -621,7 +610,8 @@ export default function GlobalProvider({
     !commentComposerOpen &&
     shouldEnableMobilePullDownCommand(pathname);
   const mobileBottomInsetVisible =
-    showMobileBottomInset && mobileBoardControlsReady;
+    showMobileBottomInset && mobileBottomControlsReady;
+  const mobileChromeUserId = authenticatedUserId ?? currentUser?.id;
   const mobileCreateTaskButtonVisible =
     mobileBottomInsetVisible &&
     !showAiChatInterface &&
@@ -638,7 +628,7 @@ export default function GlobalProvider({
   };
 
   const { allowShowSettings, showTrialModal, setShowTrialModal } =
-    useGlobalPathCheck(currentUser);
+    useGlobalPathCheck(currentUser, routeOwnsMobileChrome);
 
   const { showEmailVerificationModal, setShowEmailVerificationModal } =
     useEmailVerificationModal();
@@ -1319,7 +1309,7 @@ export default function GlobalProvider({
         />
       )}
       {allowShowSettings && !mbl && (
-        <div id="gear" tabIndex={-1} className="bottom-right">
+        <div id="gear" tabIndex={-1} className="bottom-right" style={{ "--ai-chat-width": `${sidebarWidthPx}px` } as CSSProperties}>
           <BottomSettingsQuickTips announcements={announcements} />
         </div>
       )}
@@ -1328,7 +1318,7 @@ export default function GlobalProvider({
         !pathname?.startsWith("/inbox") &&
         !pathname?.startsWith("/calendar") && <GuestAuthLinks floating />}
       {(straightBoardSignupOn || enrolledStraightBoard) && <StraightBoardConfirmStrip pathname={pathname} currentUser={currentUser} />}
-      {!mbl && !deferStartupBannersModals && <NotificationPromoteBanner />}
+      {false}
       {!currentUser && <CookieConsentBanner />}
       {showShortcuts && <KeyboardShortcuts />}
       {showGuestLogin === true && (
@@ -1338,14 +1328,14 @@ export default function GlobalProvider({
 
       {agentChatMobileFullscreenAtomOn ||
       isAgentChatPath(pathname) ? null : (
-        showMobileShellPath && currentUser && (
+        showMobileShellPath && mobileChromeUserId !== undefined && (
         <>
           {!routeOwnsMobileChrome && <MobileTopBar
             currentUser={currentUser}
             boardUsable={mobileBoardControlsReady}
           />}
           {!routeOwnsMobileChrome && showMobileBottomNav && mobileBoardControlsReady && (
-            <MobileTabBar currentUserId={currentUser.id} />
+            <MobileTabBar currentUserId={mobileChromeUserId} />
           )}
           {mobileCreateTaskButtonVisible && <MobileCreateTaskButton />}
           {mobilePullCommandVisible && (

@@ -1,3 +1,5 @@
+import type { TaskId } from "@/lib/ids";
+
 export const calendarConfig = {
   element_ids: {
     sidebar: "calendar-sidebar",
@@ -7,7 +9,7 @@ export const calendarConfig = {
     week_timeframes: "calendar-week-timeframes",
     week_row: (weekIndex: number) => `week-${weekIndex}`,
     day_section: (day: Date) => `day-${day.toISOString()}`,
-    task_card: (taskId: number) => `task-${taskId}`,
+    task_card: (taskId: TaskId | number) => `task-${taskId}`,
     more_tasks_indicator: (day: Date) => `more-tasks-${day.toISOString()}`,
     calendar_modal: {
       parent: "calendar-due-date-modal",

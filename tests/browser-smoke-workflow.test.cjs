@@ -285,9 +285,12 @@ test("MCP CLI API contract reuses smoke server before reseeding with explicit pa
   assert.ok(contract < serve.indexOf("npx playwright test"));
   assert.ok(contract < serve.indexOf("--instant-open-control"));
   const cli = smoke.steps.find(step => step.name === "Download checksum-verified pinned native CLI");
-  const productionCli = workflow.jobs["production-cli-parity"].env;
-  assert.equal(cli.env.TRUSTED_CLI_BINARY_VERSION, productionCli.TRUSTED_CLI_BINARY_VERSION);
-  assert.equal(cli.env.TRUSTED_CLI_BINARY_SHA256, productionCli.TRUSTED_CLI_BINARY_SHA256);
+  assert.equal(cli.env.TRUSTED_CLI_BINARY_VERSION, "0.2.78");
+  assert.equal(cli.env.TRUSTED_CLI_BINARY_SHA256, "717c414b2a34cbbe755189ff24ca90284a541aee1ac98d743e3209911a66281d");
+  const evalWorkflow = yaml.load(await source(".github/workflows/mcp-client-eval.yml"));
+  const evalCli = evalWorkflow.jobs["mcp-client-eval"].steps.find(step => step.name === "Install the native hypertask CLI").run;
+  assert.ok(evalCli.includes(`releases/download/v${cli.env.TRUSTED_CLI_BINARY_VERSION}/hypertask-linux-x86_64`));
+  assert.ok(evalCli.includes(`${cli.env.TRUSTED_CLI_BINARY_SHA256}  /tmp/hypertask" | sha256sum -c -`));
   assert.match(cli.run, /sha256sum --check/);
   assert.match(cli.run, /MCP_CONTRACT_CLI=/);
   const seed = await source("scripts/seed-browser-smoke.mjs");
@@ -300,6 +303,7 @@ test("MCP CLI API contract reuses smoke server before reseeding with explicit pa
   const runner = await source("scripts/mcp-cli-api-contract.mjs");
   assert.match(runner, /appendFile\(process\.env\.GITHUB_OUTPUT, "contract=passed\\n"\)/);
   assert.match(runner, /config\/descriptions/);
+  assert.match(runner, /\["comments", "add", `id:\$\{id\}`, "--text", text\]/);
 });
 
 test("HYCI-108: the contract assertion runs inside the required browser summary", async () => {

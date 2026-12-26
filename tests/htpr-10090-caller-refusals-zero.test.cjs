@@ -18,7 +18,8 @@ test('forwarded refusals retain status, code and message while server faults sta
   assert.equal(error.message, message);
   const response = refusal.refusalResponse(refusal.refusalOf(error));
   assert.equal(response.status, 403);
-  assert.deepEqual(await response.json(), { success: false, error: message, code: 'forbidden' });
+  const { type, title, status, detail, instance, ...legacy } = await response.json();
+  assert.deepEqual(legacy, { success: false, error: message, code: 'forbidden' });
   const serverError = new refusal.ServerError('Created task is missing');
   assert.equal(serverError.message, 'Created task is missing');
   assert.equal(refusal.refusalOf(serverError), null);

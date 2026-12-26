@@ -31,4 +31,5 @@ export default async function scheduleCommentSummaryGeneration(req: IReq) {
 
     return res;
   }
+  return undefined;
 }

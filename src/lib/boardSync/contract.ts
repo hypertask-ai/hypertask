@@ -1,3 +1,4 @@
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import type { IProject, ITask, IView } from "@/models/model";
 
 export const BOARD_SYNC_CONTRACT_VERSION = 1 as const;
@@ -13,16 +14,16 @@ export type BoardReadModelSnapshotV1 = {
   key: string;
   contractVersion: typeof BOARD_SYNC_CONTRACT_VERSION;
   schemaVersion: typeof BOARD_READ_MODEL_SCHEMA_VERSION;
-  accountId: number;
-  projectId: number;
+  accountId: UserId | number;
+  projectId: ProjectId | number;
   savedAt: string;
   project: IProject;
-  taskOrder: number[];
+  taskOrder: (TaskId | number)[];
   tasksById: Record<string, ITask>;
   allViews: IView[];
 };
 
-export const boardReadModelKey = (accountId: number, projectId: number) =>
+export const boardReadModelKey = (accountId: UserId | number, projectId: ProjectId | number) =>
   `${BOARD_READ_MODEL_SCHEMA_VERSION}:${accountId}:${projectId}`;
 
 const isPositiveInteger = (value: unknown): value is number =>
@@ -30,8 +31,8 @@ const isPositiveInteger = (value: unknown): value is number =>
 
 export const isBoardReadModelSnapshotV1 = (
   value: unknown,
-  expectedAccountId?: number,
-  expectedProjectId?: number,
+  expectedAccountId?: UserId | number,
+  expectedProjectId?: ProjectId | number,
 ): value is BoardReadModelSnapshotV1 => {
   if (!value || Array.isArray(value) || typeof value !== "object") return false;
   const snapshot = value as Partial<BoardReadModelSnapshotV1>;
@@ -73,8 +74,8 @@ export const createBoardReadModelSnapshot = ({
   payload,
   savedAt = new Date().toISOString(),
 }: {
-  accountId: number;
-  projectId: number;
+  accountId: UserId | number;
+  projectId: ProjectId | number;
   payload: BoardSyncPayloadV1;
   savedAt?: string;
 }): BoardReadModelSnapshotV1 | null => {
@@ -87,7 +88,7 @@ export const createBoardReadModelSnapshot = ({
   }
 
   const tasksById: Record<string, ITask> = {};
-  const taskOrder: number[] = [];
+  const taskOrder: (TaskId | number)[] = [];
   for (const task of payload.tasks) {
     if (
       !isPositiveInteger(task?.id) ||
@@ -124,14 +125,14 @@ export const createBoardReadModelSnapshot = ({
 
 export type BoardReadModelRevocationV1 = {
   key: string;
-  accountId: number;
-  projectId: number;
+  accountId: UserId | number;
+  projectId: ProjectId | number;
   revokedAt: string;
 };
 
 export const createBoardReadModelRevocation = (
-  accountId: number,
-  projectId: number,
+  accountId: UserId | number,
+  projectId: ProjectId | number,
   revokedAt: string = new Date().toISOString(),
 ): BoardReadModelRevocationV1 => ({
   key: boardReadModelKey(accountId, projectId),
@@ -142,8 +143,8 @@ export const createBoardReadModelRevocation = (
 
 export const isBoardReadModelRevocationV1 = (
   value: unknown,
-  expectedAccountId?: number,
-  expectedProjectId?: number,
+  expectedAccountId?: UserId | number,
+  expectedProjectId?: ProjectId | number,
 ): value is BoardReadModelRevocationV1 => {
   if (!value || Array.isArray(value) || typeof value !== "object") return false;
   const revocation = value as Partial<BoardReadModelRevocationV1>;

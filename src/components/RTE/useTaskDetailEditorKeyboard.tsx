@@ -186,6 +186,7 @@ export function useTaskDetailEditorKeyboard(getContext: () => TaskDetailEditorCo
     } else if (!isMbl && editMode === "description") {
       setTimeout(() => scrollVirtualize("edit-description"), 100);
     }
+    return undefined;
   };
 
   const handleOutsideClickDescription = () => {

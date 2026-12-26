@@ -1,5 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 
+import type { Project, User } from "@prisma/client";
+import { projectIdSchema, userIdSchema, type ProjectId } from "@/lib/ids";
 import { getRedis } from "@/lib/redis";
 
 const BOARD_MEMORY_RATE_LIMIT = 10;
@@ -38,18 +40,22 @@ type BoardMemoryLockLease = {
   assertCurrent: () => Promise<void>;
 };
 
-function boardMemorySignalKey(args: {
-  projectId: number;
+type BoardMemorySignalArgs = {
+  projectId: Project["id"];
   signal: unknown;
-  userId: number;
-}) {
+  userId: User["id"];
+};
+
+function boardMemorySignalKey(args: BoardMemorySignalArgs) {
+  const projectId = projectIdSchema.parse(args.projectId);
+  const userId = userIdSchema.parse(args.userId);
   const signalHash = createHash("sha256")
     .update(JSON.stringify(args.signal))
     .digest("hex");
-  return `ai:board-memory:signal:${args.projectId}:${args.userId}:${signalHash}`;
+  return `ai:board-memory:signal:${projectId}:${userId}:${signalHash}`;
 }
 
-function boardMemoryRevisionKey(projectId: number) {
+function boardMemoryRevisionKey(projectId: ProjectId) {
   return `ai:board-memory:revision:${projectId}`;
 }
 
@@ -77,11 +83,7 @@ export type BoardMemorySignalClaim =
   { status: "claimed"; token: string } | { status: "duplicate" };
 
 export async function claimBoardMemorySignal(
-  args: {
-    projectId: number;
-    signal: unknown;
-    userId: number;
-  },
+  args: BoardMemorySignalArgs,
   getRedisClient: () => Promise<BoardMemoryRedis> = getRedis,
 ): Promise<BoardMemorySignalClaim> {
   const redis = await getRedisClient();
@@ -134,11 +136,7 @@ export async function claimBoardMemorySignal(
 }
 
 export async function completeBoardMemorySignalClaim(
-  args: {
-    projectId: number;
-    signal: unknown;
-    userId: number;
-  },
+  args: BoardMemorySignalArgs,
   token: string,
   getRedisClient: () => Promise<BoardMemoryRedis> = getRedis,
 ) {
@@ -157,11 +155,7 @@ export async function completeBoardMemorySignalClaim(
 }
 
 export async function releaseBoardMemorySignalClaim(
-  args: {
-    projectId: number;
-    signal: unknown;
-    userId: number;
-  },
+  args: BoardMemorySignalArgs,
   token: string,
   getRedisClient: () => Promise<BoardMemoryRedis> = getRedis,
 ) {
@@ -179,12 +173,12 @@ export async function releaseBoardMemorySignalClaim(
 }
 
 export async function getBoardMemoryRevision(
-  projectId: number,
+  projectId: Project["id"],
   getRedisClient: () => Promise<BoardMemoryRedis> = getRedis,
 ) {
   const redis = await getRedisClient();
   const revision = Number(
-    (await redis.get(boardMemoryRevisionKey(projectId))) ?? 0,
+    (await redis.get(boardMemoryRevisionKey(projectIdSchema.parse(projectId)))) ?? 0,
   );
   if (!Number.isSafeInteger(revision) || revision < 0) {
     throw new Error("Invalid board memory revision");
@@ -193,11 +187,11 @@ export async function getBoardMemoryRevision(
 }
 
 export async function bumpBoardMemoryRevision(
-  projectId: number,
+  projectId: Project["id"],
   getRedisClient: () => Promise<BoardMemoryRedis> = getRedis,
 ) {
   const redis = await getRedisClient();
-  const revision = await redis.incr(boardMemoryRevisionKey(projectId));
+  const revision = await redis.incr(boardMemoryRevisionKey(projectIdSchema.parse(projectId)));
   if (!Number.isSafeInteger(revision) || revision < 1) {
     throw new Error("Invalid board memory revision");
   }
@@ -205,14 +199,14 @@ export async function bumpBoardMemoryRevision(
 }
 
 export async function withBoardMemoryLock<T>(
-  projectId: number,
+  projectId: Project["id"],
   handler: (lease: BoardMemoryLockLease) => Promise<T>,
   getRedisClient: () => Promise<BoardMemoryRedis> = getRedis,
   wait: (milliseconds: number) => Promise<void> = (milliseconds) =>
     new Promise((resolve) => setTimeout(resolve, milliseconds)),
 ): Promise<T> {
   const redis = await getRedisClient();
-  const key = `ai:board-memory:lock:${projectId}`;
+  const key = `ai:board-memory:lock:${projectIdSchema.parse(projectId)}`;
   const token = randomUUID();
   let claimed = false;
   for (let attempt = 0; attempt < BOARD_MEMORY_LOCK_RETRY_COUNT; attempt += 1) {

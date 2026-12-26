@@ -9,7 +9,9 @@ export async function getSignupBrowserIdentity() {
     try {
       const { default: posthog } = await import("posthog-js/dist/module.slim");
       if (posthog.__loaded === true) sdk = posthog;
-    } catch {}
+    } catch (error) {
+      console.warn("[signup-identity] analytics SDK unavailable", error instanceof Error ? error.name : "unknown");
+    }
   }
   return readSignupBrowserIdentity(sdk, consent);
 }
@@ -57,5 +59,8 @@ export async function attachSignupContext<T extends { url: URL | string; body?: 
     } else if (pathname.endsWith("/sign-in/magic-link") && typeof body.email === "string") {
       await prepareSignupContext("magic_link", body.email);
     }
-  } catch {}
+  } catch (error) {
+    console.warn("[signup-identity] signup context not attached", error instanceof Error ? error.name : "unknown");
+  }
+  return undefined;
 }

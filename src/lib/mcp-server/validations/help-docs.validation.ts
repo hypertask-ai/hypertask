@@ -1,11 +1,10 @@
-import { z } from 'zod';
+import type { z } from 'zod';
+import { helpDocsSearchOperation } from '@/lib/mcp/registry/user';
+
+export const SearchHelpDocsInputSchema = helpDocsSearchOperation.request;
 
 export function getSearchHelpDocsBaseSchema() {
-  return z.object({
-    query: z.string().min(1).max(200),
-    limit: z.coerce.number().int().min(1).max(6).default(4),
-  });
+  return SearchHelpDocsInputSchema;
 }
 
-export const SearchHelpDocsInputSchema = getSearchHelpDocsBaseSchema();
 export type SearchHelpDocsInput = z.infer<typeof SearchHelpDocsInputSchema>;

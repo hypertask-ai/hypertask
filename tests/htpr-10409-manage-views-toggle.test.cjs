@@ -22,7 +22,7 @@ test('Manage views switches pin their absolute thumbs to the left edge of the tr
   assert.ok(zeroThumb, 'Show views with 0 tasks thumb is absolute')
   assert.match(zeroThumb[0], /\bleft-0\b/, 'Show views with 0 tasks thumb pins left-0')
 
-  const overflow = section('{appShellRailOn && wrapToggleEnabled && (', 'placeholder="Search views"')
+  const overflow = section('<button\n                                    type="button"\n                                    role="switch"\n                                    aria-label="Overflow hidden"', 'placeholder="Search views"')
   const overflowButton = overflow.match(/<button[\s\S]*?className="([^"]*)"/)
   assert.ok(overflowButton, 'Overflow hidden switch is a button')
   assert.match(overflowButton[1], /\btext-left\b/, 'Overflow hidden button resets centered button text alignment')

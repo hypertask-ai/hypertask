@@ -1,4 +1,4 @@
-import axios from "axios";
+import { postJson } from "@/lib/httpClient";
 import { useState, useEffect } from "react";
 import { ToggleSwitch } from "../Single section items";
 import { currentUserAtom } from "@/store";
@@ -23,7 +23,7 @@ const MentionNotificationSidebar = () => {
       setLoading(true);
   
       try {
-        await axios.post("/api/notifications/preference", {
+        await postJson("/api/notifications/preference", {
           notificationLevel: value,
         });
   
