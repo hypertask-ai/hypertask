@@ -506,7 +506,7 @@ test("failed subscriptions retry and stop fallback only after server confirmatio
   channel.emit("pusher:subscription_succeeded");
   await settle();
   assert.equal(harness.timers.size, 0);
-  assert.ok(operations.some(([op, key]) => op === "refetch" && key[0] === "projectsAll"));
+  assert.ok(!operations.some(([op, key]) => op === "refetch" && key[0] === "projectsAll"));
   operations.length = 0;
   harness.tick();
   await settle();
@@ -516,6 +516,11 @@ test("failed subscriptions retry and stop fallback only after server confirmatio
   await settle();
   assert.equal(harness.timers.size, 1);
   assert.equal(unsubscribes, 2);
+  channel.subscribed = true;
+  channel.emit("pusher:subscription_succeeded");
+  await settle();
+  assert.equal(harness.timers.size, 0);
+  assert.ok(operations.some(([op, key]) => op === "refetch" && key[0] === "projectsAll"), "a later resubscription catches up");
 });
 
 test("a transient background board fetch failure keeps the existing board painted", async () => {
