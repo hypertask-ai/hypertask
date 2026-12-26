@@ -31,7 +31,8 @@ export async function getLastDigestedAt(
     if (!raw) return undefined;
     const parsed = new Date(raw);
     return Number.isNaN(parsed.getTime()) ? undefined : parsed;
-  } catch {
+  } catch (error) {
+    console.warn("[notification-digest] Could not read the last digest time", error instanceof Error ? error.message : String(error));
     return undefined;
   }
 }
@@ -49,7 +50,8 @@ export async function setLastDigestedAt(
       "EX",
       LAST_DIGESTED_TTL_SECONDS
     );
-  } catch {
+  } catch (error) {
+    console.warn("[notification-digest] Could not save the last digest time", error instanceof Error ? error.message : String(error));
   }
 }
 
@@ -78,7 +80,8 @@ export async function getDigestFallback(
     const raw = await redis.get(pendingKey(userId, taskId));
     if (!raw) return undefined;
     return (JSON.parse(raw) as ClaimValue).fallback;
-  } catch {
+  } catch (error) {
+    console.warn("[notification-digest] Could not read the pending digest fallback", error instanceof Error ? error.message : String(error));
     return undefined;
   }
 }
@@ -117,7 +120,8 @@ export async function enqueueDigest(
 
     try {
       await publishJob(job);
-    } catch {
+    } catch (publishError) {
+      console.warn("[notification-digest] First digest publish failed, retrying", publishError instanceof Error ? publishError.message : String(publishError));
       await publishJob(job);
     }
 
@@ -127,7 +131,8 @@ export async function enqueueDigest(
     try {
       const redis = await getRedis();
       await redis.del(pendingKey(userId, taskId));
-    } catch {
+    } catch (cleanupError) {
+      console.warn("[notification-digest] Could not clear the pending digest after a failed enqueue", cleanupError instanceof Error ? cleanupError.message : String(cleanupError));
     }
     return false;
   }
@@ -137,6 +142,7 @@ export async function clearDigestWindow(userId: number, taskId: number) {
   try {
     const redis = await getRedis();
     await redis.del(pendingKey(userId, taskId));
-  } catch {
+  } catch (error) {
+    console.warn("[notification-digest] Could not clear the digest window", error instanceof Error ? error.message : String(error));
   }
 }

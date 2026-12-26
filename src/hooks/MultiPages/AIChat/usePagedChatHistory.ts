@@ -148,7 +148,9 @@ export function usePagedChatHistory(enabled: boolean, user: IUser, taskId: numbe
           const session = await queryClient.fetchQuery({ ...transcriptOptions(activeSession), staleTime: 0 });
           if (session === null) await evictSession(activeSession);
         }
-      } catch {}
+      } catch (error) {
+        console.warn("[paged-chat-history] Could not refresh the active chat session", error instanceof Error ? error.message : String(error));
+      }
     })();
   }, [ready, activeSession, summaryQuery.dataUpdatedAt]);
 
@@ -218,7 +220,9 @@ export function usePagedChatHistory(enabled: boolean, user: IUser, taskId: numbe
     try {
       const session = await queryClient.fetchQuery({ ...transcriptOptions(sessionId), staleTime: 0 });
       if (session === null) await evictSession(sessionId);
-    } catch {}
+    } catch (error) {
+      console.warn("[paged-chat-history] Could not load the selected chat session", error instanceof Error ? error.message : String(error));
+    }
   }, [identity, ready, queryClient]);
 
   useEffect(() => {
