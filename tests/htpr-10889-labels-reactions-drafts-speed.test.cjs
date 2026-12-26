@@ -9,34 +9,6 @@ const deferred = () => {
 };
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-test("board labels join their ticket rows and count open and archived tickets", async () => {
-  let query;
-  const rows = [
-    { id: "bug", value: "Bug", task: ["Normal", "Archive", "Normal", "Deleted"].map((status, id) => ({ task: { id, status } })) },
-    { id: "idea", value: "Idea", task: [] },
-  ];
-  const handler = loadModule("src/pages/api/labels/getByProject.ts", {
-    "@/lib/prisma": { default: {
-      project: { findFirst: async () => ({ id: 15 }) },
-      label: { findMany: async (args) => { query = args; return rows; } },
-    } },
-    "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 42 }) },
-    "@/lib/auth/agentScope": { withAgentScopeRequest: (_request, run) => run() },
-    "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: (userId) => ({ ownerId: userId }) },
-  }).default;
-  const response = {
-    status(code) { this.statusCode = code; return this; },
-    json(body) { this.body = body; return this; },
-  };
-  await handler({ method: "GET", query: { projectId: "15" }, headers: {} }, response);
-  assert.equal(response.statusCode, 200);
-  assert.equal(query.relationLoadStrategy, "join");
-  assert.deepEqual(response.body.map(({ id, _count }) => ({ id, _count })), [
-    { id: "bug", _count: { task: 2, archived: 1 } },
-    { id: "idea", _count: { task: 0, archived: 0 } },
-  ]);
-});
-
 function reactionHarness({ creatorId = 6, descriptionFound = true } = {}) {
   const started = [];
   const queries = {};

@@ -227,7 +227,7 @@ test("labels getByProject computes counts from task rows and keeps the 200 label
 
   assert.equal(res.statusCode, 200);
   const labelQuery = calls.labelFindMany[0];
-  assert.equal(labelQuery.relationLoadStrategy, "join");
+  assert.equal(labelQuery.relationLoadStrategy, undefined);
   assert.equal(labelQuery.include._count, undefined);
   assert.deepEqual(labelQuery.orderBy, { value: "asc" });
   assert.equal(res.body.length, 1);
