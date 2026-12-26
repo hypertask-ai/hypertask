@@ -1,3 +1,4 @@
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 import { getRedis } from "@/lib/redis";
@@ -20,9 +21,9 @@ export type GithubInstallState = {
   issuedAt: number;
   nonce: string;
   phase: GithubInstallPhase;
-  projectId: number;
-  teamId: string;
-  userId: number;
+  projectId: ProjectId | number;
+  teamId: TeamId | string;
+  userId: UserId | number;
   version: 1;
 };
 
