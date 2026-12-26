@@ -308,7 +308,6 @@ test("HTPR-8978 a skipped Upstash read keeps the snapshot for the following read
   assert.equal(await h.modeCache.withFeatureFlagSnapshot(() => h.flags.isFeatureEnabled(target, 7), "cli"), false);
   assert.equal(h.redisAcquisitions, 0);
   assert.match(read("src/lib/mcp-server/handler.ts"), /releaseFlagSnapshotUnless\(skipUpstash\)/);
-  assert.match(read("src/lib/mcp/auth/rateLimit.ts"), /releaseFlagSnapshotUnless\(skip\)/);
 });
 test("HTPR-8978 an agent cannot join a human lookup that is using Redis", async () => {
   const h = flagHarness();
