@@ -81,8 +81,10 @@ export function holdTicketStart() {
   }
 }
 
-export const startedAtComment = (commentId: number) =>
-  Number(window.__ticketStart?.comment) === commentId && window.__ticketStart?.path === window.location.pathname;
+export const startedAtComment = (link: string) => {
+  const start = window.__ticketStart;
+  return !!start?.comment && start.comment === link.split("-")[1] && start.path === window.location.pathname;
+};
 
 type ScrollCorrectingList = { shouldAdjustScrollPositionOnItemSizeChange: (() => boolean) | undefined };
 

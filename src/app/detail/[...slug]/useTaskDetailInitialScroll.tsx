@@ -121,8 +121,9 @@ export function useTaskDetailInitialScroll(context: TaskDetailKeyboardContext) {
     window.history.scrollRestoration = "manual";
     const commentIdFromParams = searchParams?.get(taskDetailConfig.searchParams.commentId);
     if (hash || commentIdFromParams) {
-      const commentId = parseInt((commentIdFromParams ?? hash).split("-")[1]);
-      const inPlace = startedAtComment(commentId);
+      const link = commentIdFromParams ?? hash;
+      const commentId = parseInt(link.split("-")[1]);
+      const inPlace = startedAtComment(link);
       const scrollToElement = () => {
         if (inPlace) focusOn(`comment-${comments.findIndex((comment) => Number(comment.id) === commentId)}`, false, "auto", "center", true);
         else scrollVirtualize(taskDetailConfig.elementIds.comment, commentId, undefined, true);

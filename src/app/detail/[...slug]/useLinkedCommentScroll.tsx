@@ -23,7 +23,7 @@ export function useLinkedCommentScroll(context: TaskDetailKeyboardContext) {
     if (handledKey.current === key) return;
     handledKey.current = key;
     const commentId = parseInt(linkedComment.split("-")[1]);
-    if (Number.isNaN(commentId) || startedAtComment(commentId)) return;
+    if (Number.isNaN(commentId) || startedAtComment(linkedComment)) return;
     const generation = initialScrollGenerationRef.current;
     const frames: number[] = [];
     const centerRenderedComment = () => {
