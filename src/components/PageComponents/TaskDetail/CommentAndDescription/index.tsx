@@ -1,5 +1,7 @@
 "use client";
+import { useFlag } from "@/hooks/useFlag";
 import { useHydrated } from "@/hooks/General/useHydrated";
+import { HTPR_10738_STEADY_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-10738-steady-ticket-rows";
 import { useThreadSettled } from "@/hooks/Task Detail/useThreadSettled";
 import React, { Suspense, useContext, useEffect, useMemo } from "react";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
@@ -120,7 +122,9 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
     : liveRowsShown && pinnedLiveRow && !measuredItems.some((item) => item.index === pinnedLiveRow.index)
       ? [pinnedLiveRow, ...measuredItems]
       : measuredItems;
-  const measuredThreadHeight = !serverRowsShown && (!cachedLayout || numberOfComments || numberOfUploadingComments)
+  const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
+  const naturalHeight = steadyRows && serverRowsShown;
+  const measuredThreadHeight = !naturalHeight && (!cachedLayout || numberOfComments || numberOfUploadingComments)
     ? `${virtualizer.getTotalSize()}px`
     : undefined;
   const rowStaysInFlow = (index: number) =>
@@ -187,7 +191,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
               </div>
             );
             contentToRender = serverRowsShown ? (
-              <ServerRenderedDescription {...descriptionAuthor} reactions={reactions} />
+              <ServerRenderedDescription {...descriptionAuthor} reactions={reactions} steadyRows={steadyRows} />
             ) : (
               <Description
                 {...descriptionAuthor}
@@ -292,7 +296,7 @@ type DescriptionAuthor = {
   subject: import("@/models/personHovercard").PersonHovercardSubject | null;
 };
 
-const ServerRenderedDescription = ({ reactions, ...author }: DescriptionAuthor & { reactions: React.ReactNode }) => {
+const ServerRenderedDescription = ({ reactions, steadyRows, ...author }: DescriptionAuthor & { reactions: React.ReactNode; steadyRows: boolean }) => {
   const isMbl = useContext(MobileViewContext);
   const { setCarousalItems } = useTaskContext();
   const { description, descriptionAttachments } = useDescriptionAndCommentsContext();
@@ -301,9 +305,13 @@ const ServerRenderedDescription = ({ reactions, ...author }: DescriptionAuthor &
     <DescriptionContainer>
       <DescriptionTopRow {...author} />
       <StaticDescriptionFrame html={html} isMbl={!!isMbl} />
-      <AttachmentView active={false} attachments={descriptionAttachments} setCarousalItems={setCarousalItems} compact={false} />
-      {reactions}
-      <DescriptionSubTask />
+      {steadyRows && (
+        <>
+          <AttachmentView active={false} attachments={descriptionAttachments} setCarousalItems={setCarousalItems} compact={false} />
+          {reactions}
+          <DescriptionSubTask />
+        </>
+      )}
     </DescriptionContainer>
   );
 };
