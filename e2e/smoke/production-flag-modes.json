@@ -6,7 +6,6 @@
     "htpr-10124-atomic-task-cleanup": "EVERYONE",
     "htpr-10125-atomic-board-join": "OWNER_AND_QA",
     "htpr-10150-relaxed-mcp-rate-limits": "EVERYONE",
-    "htpr-10181-figma-cards-open": "EVERYONE",
     "htpr-10265-agent-self-join": "OWNER_AND_QA",
     "htpr-10287-device-login-unpin": "EVERYONE",
     "htpr-10312-sign-oauth-success-redirect": "EVERYONE",
@@ -56,7 +55,6 @@
     "htpr-9861-internal-comp-anthropic-first": "OWNER_AND_QA",
     "htpr-9869-auth-access-error-handler": "EVERYONE",
     "htpr-9926-plan-state-guards": "OWNER_AND_QA",
-    "htpr-9932-defer-startup-extras": "EVERYONE",
     "htpr-9955-headless-agent-login": "OWNER_AND_QA",
     "yper4-651-self-follow-quiet": "OWNER_AND_QA",
     "yper4-801-manager-lease-flag-switch": "OWNER_AND_QA"
