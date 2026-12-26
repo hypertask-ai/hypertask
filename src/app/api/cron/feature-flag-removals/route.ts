@@ -190,7 +190,7 @@ async function sweep(lease: { held: boolean }) {
       if (recorded.count === 0) {
         console.warn("[feature-flags] flag was re-released while its removal ticket was filed", { key: flag.key });
         if (!existing) await prisma.task
-          .update({ where: { id: taskId }, data: { status: "Archive" } })
+          .update({ where: { id: taskId }, data: { status: "Archive", archivedAt: new Date() } })
           .catch((error) =>
             console.error("[feature-flags] failed to archive stale removal ticket", { key: flag.key, error }),
           );
