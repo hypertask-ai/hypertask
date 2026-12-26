@@ -1,5 +1,5 @@
 import { idToDeleteCommentAtom } from "@/store";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { useRecoilState } from "@/lib/state";
@@ -15,7 +15,7 @@ const DeleteMessage = ({ callback }: { callback: (id: number) => void }) => {
     if (loading || !idToDelete) return;
     setLoading(true);
     try {
-      const response = await axios.post("/api/comments/deleteCommentById", {
+      const response = await postJsonWithResponse("/api/comments/deleteCommentById", {
         id: idToDelete,
       });
       if (response.status === 200) {

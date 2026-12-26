@@ -168,7 +168,7 @@ test("My Tasks navigation uses the real dispatcher from a settings palette and c
       "@/models/model": {},
       "@/lib/constants": jiti(path.join(root, "src/lib/constants/index.ts")),
       "@/lib/api/typedClient": {},
-      "axios": {},
+      "@/lib/httpClient": {},
       "react-hot-toast": {},
       "@/lib/errors/userError": {},
       "@/utils/api/Homepage": {},
