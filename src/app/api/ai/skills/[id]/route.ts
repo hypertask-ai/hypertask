@@ -13,6 +13,7 @@ import {
   parseSkillMarkdown,
   slugifySkill,
 } from "@/app/api/ai/_lib/skillMarkdown";
+import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { hasTeamMembershipAccess } from "@/utils/controllers/teams/hasTeamMembershipAccess";
 
@@ -99,7 +100,7 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
   }
 }
 
-async function loadSkill(userId: number, context: RouteContext) {
+async function loadSkill(userId: UserId | number, context: RouteContext) {
   const { id: rawId } = await context.params;
   const id = Number(rawId);
   if (!Number.isInteger(id) || id <= 0) throw new Error("Invalid skill id");
