@@ -28,7 +28,7 @@ import { waitUntil } from "@vercel/functions";
 import { recordDetailPageBoardActivity } from "@/lib/ai/detailPageBoardActivity";
 import Unauthorized from "../../unauthorized/page";
 import ServerDrawnBoundary from "@/components/Common/ServerDrawnBoundary";
-import { TicketStartScript } from "./TicketStartScript";
+import { TICKET_READ_ID, TicketStartScript } from "./TicketStartScript";
 import { switchToSiblingAccount } from "@/lib/auth/accountSwitchRedirect";
 
 
@@ -192,6 +192,7 @@ export default async function Page(
           </FollowersProvider>
         </ServerDrawnBoundary>
       </TasksProvider>
+      <template id={TICKET_READ_ID} />
     </main>
   )
 }

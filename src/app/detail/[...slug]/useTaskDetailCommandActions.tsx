@@ -83,6 +83,7 @@ function createTaskDetailCommandActions(getContext: () => TaskDetailContext, blo
     else if (mode === taskDetailConfig.commandModes.toggleTimeTracking)
       toggleTimeTracking();
     else if (mode === "DescriptionRestored") void getTask();
+    return undefined;
   };
 
   const toggleTimeTracking = async () => {

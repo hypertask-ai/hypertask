@@ -15,6 +15,7 @@ const base = (prisma, ctx = { user: { id: 6, email: "person@example.test" }, age
   },
   "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: (_request, error) => { throw error; } },
   "@/lib/prisma": { default: prisma },
+  "@/lib/mcp/idempotency/idempotentResponse": {},
   "@/lib/flags": stubFlags({}),
   "@/lib/mcp/tasks/resolveTask": { validateTaskIdentifier: () => ({ valid: true }), findTaskByIdentifier: async () => ({ id: 42, projectId: 15 }), taskIdentifierErrorResponse: () => null },
 });

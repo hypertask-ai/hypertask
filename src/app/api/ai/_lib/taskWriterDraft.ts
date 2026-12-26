@@ -1,5 +1,7 @@
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
+import type { Agent, User } from "@prisma/client";
+import type { AgentId, UserId } from "@/lib/ids";
 import { generateText } from "ai";
 import { configureAiModelUsage } from "./modelProvider";
 import { filterOneImagePass } from "./editorAi";
@@ -10,8 +12,8 @@ import { ownKeyNoCreditRefusal } from "@/lib/ai/ownKeyNoCredit";
 
 export async function generateTaskWriterDraft(
   body: TaskWriterRequest,
-  userId: number,
-  agentId?: string | null,
+  userId: UserId | User["id"],
+  agentId?: AgentId | Agent["id"] | null,
   abortSignal?: AbortSignal,
   teamScope?: AgentTokenTeamScope | null,
   onPrepared?: () => Promise<void>,

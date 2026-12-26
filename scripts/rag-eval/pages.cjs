@@ -213,6 +213,7 @@ function createPageReplay({ corpus, tokenize }) {
         if (existsSync(join(__dirname, "../..", sibling))) return load(sibling);
       }
       if (request === "@/utils/controllers/turbopuffer/pageSearch") return load("src/utils/controllers/turbopuffer/pageSearch.ts");
+      if (request === "@/lib/api/refusalError") return load("src/lib/api/refusalError.ts");
       if (request.startsWith("@/lib/flags/definitions/")) return load(`src/${request.slice(2)}.ts`);
       if (["crypto", "node-html-parser"].includes(request)) return require(request);
       throw new Error(`Unexpected production dependency: ${request} (${file})`);

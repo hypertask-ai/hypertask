@@ -1,9 +1,9 @@
 {
   "name": "hypertask_user_context",
-  "does": "Orient to the authenticated user, their accessible boards and account connections, list every enabled feature-kind flag and core product destinations with verified URLs where known, or update their own profile.",
-  "use_when": "Use at the start of a session to discover accessible projects and permissions, or when the user requests a profile change.",
-  "do_not_use_when": "Do not use for filtered board lists or task searches; use hypertask_projects or hypertask_search instead.",
-  "parameters_and_caveats": "The features action returns the complete catalog up to 300 entries; larger catalogs use pagination.",
+  "does": "Read the authenticated user, their boards, connections and enabled features, or update their own profile.",
+  "use_when": "Starting a session, or the user asks for a profile change.",
+  "do_not_use_when": "Board lists or ticket search; use hypertask_projects or hypertask_search.",
+  "parameters_and_caveats": "features returns up to 300 entries, then paginates.",
   "actions": {
     "hello": {
       "tool": "hypertask_hello",

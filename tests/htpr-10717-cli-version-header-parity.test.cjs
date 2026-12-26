@@ -6,7 +6,7 @@ const test = require("node:test");
 const yaml = require("js-yaml");
 const { NextRequest } = require("next/server");
 const { loadModule, root } = require("./helpers/loadModule.cjs");
-const { cliPackage } = require("../config/parity/contract.json");
+const { cliPackage, latestCliRelease } = require("../config/parity/contract.json");
 
 function loadProxy(stubs = {}) {
   return loadModule("src/proxy.ts", {
@@ -32,7 +32,7 @@ test("agent API responses serve the native CLI release, never the npm wrapper ve
   const proxy = loadProxy();
   for (const route of ["/api/mcp/projects", "/api/v1", "/api/v1/tasks"]) {
     const version = await servedVersion(proxy, route);
-    assert.equal(version, "0.2.77", route);
+    assert.equal(version, latestCliRelease.version, route);
     assert.notEqual(version, cliPackage.version, route);
     assert.doesNotMatch(version, /^[12]\./, route);
   }
