@@ -59,7 +59,7 @@ const sandbox = {
   module: { exports: {} }, exports: {}, require, styles: {}, cn: () => '',
   formatDateDifference: () => '', Check: () => null,
   LabelWrapper: ({ children }: { children: React.ReactNode }) => children,
-  useFlag: () => false, HTPR_9005_LIGHTNING_DOOR_FLAG: 'htpr-9005-lightning-door',
+  useFlag: () => false,
   RowCommandDoor: () => null, useOpenTaskCommands: () => () => {},
 }
 vm.runInNewContext(compiled, sandbox)

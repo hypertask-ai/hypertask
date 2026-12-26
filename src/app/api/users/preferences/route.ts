@@ -34,7 +34,6 @@ import {
 } from "@/lib/configs/boardSortMode.config";
 import { HTPR_9004_THINKING_EFFORT_FLAG } from "@/lib/flags/definitions/htpr-9004-thinking-effort";
 import { isAiThinkingEffort } from "@/lib/aiThinkingPreference";
-import { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-9686-hide-left-sidebar";
 import { isAllTasksDateRange } from "@/lib/configs/allTasks.config";
 import type { ISnippet } from "@/lib/snippets";
 import type { Prisma } from "@prisma/client";
@@ -273,9 +272,7 @@ export async function POST(request: NextRequest) {
           { status: 400 },
         );
       }
-      if (await isFeatureEnabled(HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG, user.id)) {
-        data.leftSidebarHidden = body.leftSidebarHidden;
-      }
+      data.leftSidebarHidden = body.leftSidebarHidden;
     }
     if (body.inboxAdvanceOnSend !== undefined) {
       data.inboxAdvanceOnSend = body.inboxAdvanceOnSend as boolean;

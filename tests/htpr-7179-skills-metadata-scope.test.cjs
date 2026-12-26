@@ -35,7 +35,7 @@ for (const mode of ['WATCH', 'ENFORCE', 'FLAG_ERROR']) {
         if (allowed) {
           const body = await res.json();
           assert.ok(body.skills.some(skill => skill.projectId === projectId));
-          assert.equal(body.skills.some(skill => skill.projectId === null), actor !== 'bound');
+          assert.equal(body.skills.some(skill => skill.projectId === null && !skill.builtIn), actor !== 'bound');
         }
         const instructions = await instruction.GET(request(`projects/${projectId}/instructions`), { params: Promise.resolve({ projectId: String(projectId) }) });
         assert.equal(instructions.status, allowed ? 200 : 403);
@@ -43,7 +43,7 @@ for (const mode of ['WATCH', 'ENFORCE', 'FLAG_ERROR']) {
       }
       const allSkills = await route.GET(request('skills'));
       assert.equal(allSkills.status, actor === 'bound' ? 403 : 200);
-      if (actor !== 'bound') assert.deepEqual((await allSkills.json()).skills.map(skill => skill.id), [1]);
+      if (actor !== 'bound') assert.deepEqual((await allSkills.json()).skills.filter(skill => !skill.builtIn).map(skill => skill.id), [1]);
       assert.equal((await item.GET(request('skills/1'), { params: Promise.resolve({ skill_id: '1' }) })).status, actor === 'bound' ? 403 : 200);
       const beforePatch = f.writes.length;
       const patched = await item.PATCH(request('skills/1', 'PATCH', { body: 'global-sentinel' }), { params: Promise.resolve({ skill_id: '1' }) });

@@ -86,6 +86,7 @@ test("flag on, lazy rail controls reserve the 60px the loaded pills row takes", 
 
 test("empty inbox split titles reserve the loaded 32px row and remain hidden on phones", () => {
   const SplitTitles = load("src/app/inbox/Inbox.tsx", {
+    ...load("src/lib/inboxSplitTabs.ts", {}),
     ButtonGroup: noop,
     useFlag: () => false,
     useRef: React.useRef,
@@ -121,6 +122,7 @@ test("empty inbox split titles reserve the loaded 32px row and remain hidden on 
 test("Overflow hidden keeps the split titles on one line only when the person turned it on", () => {
   const render = (saved) => {
     const SplitTitles = load("src/app/inbox/Inbox.tsx", {
+      ...load("src/lib/inboxSplitTabs.ts", {}),
       ButtonGroup: noop,
       useFlag: () => true,
       useRef: React.useRef,

@@ -139,7 +139,7 @@ function inDom(element) {
 test("inbox row archive and snooze icon buttons are named and reach a 24px target", () => {
   const markup = createFixture().render({ selected: true });
   const row = new JSDOM(markup).window.document.querySelector("#inbox-6883");
-  const buttons = [...row.lastElementChild.querySelectorAll("button")];
+  const buttons = [...buttonNamed(row, "Archive notification").parentElement.querySelectorAll("button")];
   assert.equal(buttons.length, 2);
   assert.deepEqual(
     buttons.map((button) => button.getAttribute("aria-label")),
