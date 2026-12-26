@@ -77,6 +77,7 @@ for (const mobile of [false, true]) {
     const { document } = new JSDOM(await serverHtml(threadPage(mobile))).window;
     const inPlace = [...document.querySelectorAll("[data-index] [data-comment-text]")].map((text) => text.textContent);
     assert.deepEqual(inPlace, COMMENTS.map(({ text }) => text));
+    for (const { id, text } of COMMENTS) assert.equal(document.querySelector(`[data-ticket-comment="${id}"] [data-comment-text]`)?.textContent, text, "a link can find its comment");
     assert.equal(document.querySelectorAll("[hidden] [data-comment-text]").length, 0);
     if (!mobile) {
       const box = document.querySelector("section form#comment");
@@ -163,6 +164,7 @@ test("the phone keeps its comment field on screen while the editor loads", async
   }).default;
   await show(React.createElement(NewComment, { key: "field" }));
   assert.match(visibleText(), /Add a comment…/);
+  assert.match(document.body.style.getPropertyValue("--ticket-composer-h"), /^\d+px$/, "the buttons above the field know its height");
   task.currentId = "comment-input";
   await show(React.createElement(NewComment, { key: "field" }));
   assert.match(visibleText(), /Add a comment…/);

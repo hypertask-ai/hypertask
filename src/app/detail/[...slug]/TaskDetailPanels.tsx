@@ -6,7 +6,6 @@ import DescriptionAndCommentsProvider from "@/lib/contexts/TaskDetail/Descriptio
 import { useFlag } from "@/hooks/useFlag";
 import { applyWaitingOnWrite } from "@/lib/waitingOn";
 import { HTPR_9939_INSTANT_TICKET_OPEN_FLAG } from "@/lib/flags/keys";
-import { HTPR_8998_JUMP_TO_TOP_FLAG } from "@/lib/flags/definitions/htpr-8998-jump-to-top";
 import JumpToTopButton from "@/components/PageComponents/TaskDetail/JumpToTopButton";
 import { SettledComposerSlot } from "@/components/PageComponents/TaskDetail/CommentAndDescription/SettledComposerSlot";
 import { useThreadSettled } from "@/hooks/Task Detail/useThreadSettled";
@@ -71,7 +70,6 @@ const preloadClosedOverlays = () => void Promise.all([
 export function TaskDetailPanels(context: TaskDetailContext) {
   const { embedded, _slugs, currentTask, setCurrentTask, showCommands, callback, commandContextOptions, showShortucts, scrollElementRef, _mbl, currentItemInTasksPlaylist, navigateToNextTask, searchParams, navigateToPreviousTask, dynamicElementRef, toggleDueDate, showAssignModal, toggleModal, _parsedTask, estimate_, priority_, labelsFromTQ, removeRelationHandler, toggleEstimateModal, toggleLabelModal, toggleMoveModal, toggleMoveToBoardModal, togglePriorityModal, dynamicTopValue, sectionsForProjectTQ, moveTaskToNextColumn, followers, onGoback, appShellRailOn, showTaskDeleteModal, deleteTask, carousalItems, setCarousalItems, showLinksModal, idToDelete, currentId, linksModalToggle, showMoveModal, moveTaskModalCallback, taskUpdateCommentsInCache, showCommentDeleteModal, setShowCommentDeleteModal, comments, setComments, showPriorityModal, showEstimateModal, showMoveTaskToBoard, setShowMoveTaskToBoard, showCreateLabelModal, setShowCreateLabelModal, setShowCommands, showDueDateModal, setDueDateCallback, showSubtaskLinkingModal, toggleSubtaskLinkingModal, callBackHandlerSubtaskLinking, showRemoveSubtaskModal, toggleRemoveSubtaskModal, callBackHandlerRemoveSubtask, showRemindMeModal, toggleRemindMeModal, currentUser } = context;
   const instantTicketOpen = useFlag(HTPR_9939_INSTANT_TICKET_OPEN_FLAG);
-  const jumpToTopEnabled = useFlag(HTPR_8998_JUMP_TO_TOP_FLAG);
   useEffect(instantTicketOpen ? () => {} : preloadClosedOverlays, [instantTicketOpen]);
   const { secondaryPanelsReady, cachedLayout, descriptionStart, liveRowsPendingFor } = useTaskContext();
   const serverRowsShown = liveRowsPendingFor(descriptionStart === "server");
@@ -228,7 +226,7 @@ export function TaskDetailPanels(context: TaskDetailContext) {
         </DescriptionAndCommentsProvider>
       </>
 
-      {jumpToTopEnabled ? <JumpToTopButton scrollElementRef={scrollElementRef} lastGPress={context.lastGPress} /> : null}
+      {(<JumpToTopButton scrollElementRef={scrollElementRef} lastGPress={context.lastGPress} />)}
 
       {showTaskDeleteModal && (
         <ConfirmTaskDelete

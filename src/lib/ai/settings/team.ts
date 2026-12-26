@@ -1,5 +1,6 @@
 import { InviteStatus, LogType, Status, type Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_7769_AI_TEAM_SETTINGS_FLAG } from "@/lib/flags/definitions/htpr-7769-ai-team-settings";
 import { getManagementKeyTeam, type ManagementKeyTeamGrant } from "@/lib/mcp/managementKeyTeamScope";
@@ -12,17 +13,17 @@ export const NO_LABEL = "No label";
 
 type TeamOperation = { id: string; action: "apply" | "undo" };
 
-export async function assertTeamSettingsEnabled(userId: number) {
+export async function assertTeamSettingsEnabled(userId: UserId | number) {
   const enabled = await isFeatureEnabled(HTPR_7769_AI_TEAM_SETTINGS_FLAG, userId);
   if (!enabled) throw new Error("AI team changes are not available for this account.");
 }
 
-const boardAccessWhere = (userId: number): Prisma.ProjectWhereInput => ({
+const boardAccessWhere = (userId: UserId | number): Prisma.ProjectWhereInput => ({
   status: { not: "Deleted" },
   OR: [{ ownerId: userId }, { members: { some: { userId, agentId: null, status: "Accepted" } } }],
 });
 
-async function openTeam(userId: number, scope: SettingsScope, change: TeamSettingChange): Promise<ManagementKeyTeamGrant> {
+async function openTeam(userId: UserId | number, scope: SettingsScope, change: TeamSettingChange): Promise<ManagementKeyTeamGrant> {
   await assertTeamSettingsEnabled(userId);
   const board = scope.projectId
     ? await prisma.project.findFirst({ where: { id: scope.projectId, status: { not: "Deleted" } }, select: { teamId: true } })
@@ -35,12 +36,12 @@ async function openTeam(userId: number, scope: SettingsScope, change: TeamSettin
   return team;
 }
 
-export async function issueTeamGrant(userId: number, scope: SettingsScope, change: TeamSettingChange, ttlSeconds: number): Promise<TeamSettingGrant> {
+export async function issueTeamGrant(userId: UserId | number, scope: SettingsScope, change: TeamSettingChange, ttlSeconds: number): Promise<TeamSettingGrant> {
   const team = await openTeam(userId, scope, change);
   return { teamId: team.id, accessBinding: team.accessBinding, expiresAt: Date.now() + ttlSeconds * 1000 };
 }
 
-async function teamBoard(userId: number, teamId: string, projectId: number | undefined) {
+async function teamBoard(userId: UserId | number, teamId: TeamId | string, projectId: ProjectId | number | undefined) {
   if (!projectId) throw new Error("Open a team's board in Settings first.");
   const board = await prisma.project.findFirst({
     where: { id: projectId, teamId, ...boardAccessWhere(userId) },
@@ -50,7 +51,7 @@ async function teamBoard(userId: number, teamId: string, projectId: number | und
   return board;
 }
 
-export async function readTeamSettingsPage(userId: number, scope: SettingsScope) {
+export async function readTeamSettingsPage(userId: UserId | number, scope: SettingsScope) {
   const enabled = await isFeatureEnabled(HTPR_7769_AI_TEAM_SETTINGS_FLAG, userId);
   if (!enabled || !scope.projectId) return {};
   const board = await prisma.project.findFirst({ where: { id: scope.projectId, ...boardAccessWhere(userId) }, select: { teamId: true } });
@@ -63,7 +64,7 @@ export async function readTeamSettingsPage(userId: number, scope: SettingsScope)
   return { team: { id: team.id, title: team.title, isOwner: team.isOwner, members, boardLabels: labels } };
 }
 
-export async function readTeamSettingChange(userId: number, scope: SettingsScope, change: TeamSettingChange): Promise<{ label: string; value: SettingValue }> {
+export async function readTeamSettingChange(userId: UserId | number, scope: SettingsScope, change: TeamSettingChange): Promise<{ label: string; value: SettingValue }> {
   const team = await openTeam(userId, scope, change);
   if (change.kind === "team-member") {
     if (change.targetUserId === userId) throw new Error("You cannot remove yourself here. Use Leave team in Settings.");
@@ -98,7 +99,7 @@ export async function readTeamSettingChange(userId: number, scope: SettingsScope
   return { label: `New label on ${board.title || `board ${board.id}`}`, value: existing ? change.value : NO_LABEL };
 }
 
-function auditRow(proposal: SettingProposal, teamId: string, operation: TeamOperation, from: SettingValue, to: SettingValue) {
+function auditRow(proposal: SettingProposal, teamId: TeamId | string, operation: TeamOperation, from: SettingValue, to: SettingValue) {
   const log = JSON.stringify({ event: "ai_team_setting", action: operation.action, who: proposal.userId, what: proposal.label, kind: proposal.change.kind, from, to, teamId, proposalId: proposal.id });
   return { type: LogType.Team, status: Status.Normal, LoggedById: proposal.userId, log };
 }

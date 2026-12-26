@@ -12,6 +12,8 @@ import {
   validateMcpAuth,
 } from '@/lib/mcp/auth'
 import type { McpAuthContext, McpAuthFailureSnapshot, McpAuthTimings, ValidateMcpAuthOptions } from './auth/types'
+import { rejectUnknownRouteQuery } from '@/lib/mcp/routeQuery'
+import { withRateLimitHeaders } from '@/lib/mcp/rateLimitHeaders'
 import { readJsonBody } from '@/lib/mcp/readJsonBody'
 import { getMcpOperationContext } from './operationContext'
 import { withAdoptedAgentMutationLease } from '@/lib/mcp/tasks/agentMutationLeaseAdoption'
@@ -94,10 +96,12 @@ export function wrapMcpRoute<Args extends unknown[], Result>(
   return (request, ...args) => withAgentScopeRequest(request, async () => {
     const started = performance.now()
     const operationContext = getMcpOperationContext(request)
+    const unknownQuery = operationContext ? null : rejectUnknownRouteQuery(request)
+    if (unknownQuery) return unknownQuery
     const execute = async (input: NextRequest) => {
       try {
         if (operationContext) await prepareAgentScope(operationContext.auth.user.id, operationContext.auth.agentId)
-        const result = await withProblemContentType(await legacy(input, ...args), request)
+        const result = withRateLimitHeaders(await withProblemContentType(await legacy(input, ...args), request), input, request)
         if (result instanceof Response && result.status >= 500 && !reportedServerFaults.has(input)) {
           try { queueRestFailure(request, result.status) } catch {}
           reportUnexplainedMcpServerError(input, result.status)
@@ -107,7 +111,7 @@ export function wrapMcpRoute<Args extends unknown[], Result>(
         const refusal = refusalOf(error)
         if (refusal) {
           console.warn('[MCP] caller refusal', refusal)
-          return refusalResponse(refusal, request)
+          return withRateLimitHeaders(refusalResponse(refusal, request), input, request)
         }
         reportServerFault(input, error)
         throw error

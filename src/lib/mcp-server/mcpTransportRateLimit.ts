@@ -4,6 +4,7 @@ import { isFeatureEnabled } from '@/lib/flags'
 import { HTPR_10657_MCP_ABUSE_LIMITS_FLAG } from '@/lib/flags/definitions/htpr-10657-mcp-abuse-limits'
 import { checkMcpRateLimit } from '@/lib/mcp/auth'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
+import { withRateLimitHeaders } from '@/lib/mcp/rateLimitHeaders'
 import { decideMcpRateLimit, MCP_RATE_LIMIT_WINDOW_SECONDS } from '@/lib/mcp/rateLimitDecision'
 import { getRedis } from '@/lib/redis'
 
@@ -11,6 +12,7 @@ const DEFAULT_IP_LIMIT = 120
 const MAX_LOCAL_KEYS = 1_000
 const localCounts = new Map<string, number>()
 let localWindowStart = 0
+const countedRequests = new WeakMap<Request, Request>()
 
 function countLocally(key: string, windowStart: number): number {
   if (localWindowStart !== windowStart) {
@@ -46,6 +48,7 @@ async function callerRetryAfter(request: Request, bearer: string, ctx: McpAuthCo
   const caller = { userId: ctx.user.id, agentId: ctx.agentId ?? (bearer.startsWith('htk_') ? 'cli' : undefined) }
   const callerKey = `mcp-http.${Buffer.from(JSON.stringify(caller)).toString('base64url')}.transport`
   const keyed = new NextRequest(request.url, { headers: { Authorization: `Bearer ${callerKey}` } })
+  countedRequests.set(request, keyed)
   const limited = await checkMcpRateLimit(keyed, async () => ctx)
   return limited ? limited.headers.get('Retry-After') ?? '60' : null
 }
@@ -59,4 +62,9 @@ export async function mcpTransportRetryAfter(request: Request, bearer: string | 
     console.warn('[MCP Transport Rate Limit] check failed, failing open:', error)
   }
   return null
+}
+
+export function withMcpTransportRateLimitHeaders(request: Request, response: Response): Response {
+  const counted = countedRequests.get(request)
+  return counted ? withRateLimitHeaders(response, counted) : response
 }
