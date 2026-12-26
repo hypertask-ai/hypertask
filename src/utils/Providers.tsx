@@ -75,12 +75,11 @@ const stateInitialValues = (
   shellDisplay: SavedCookieBoardDisplay | null,
   authenticatedUserId: number,
   seedable: DisplaySeeder,
-  restoreInboxChatColumn: boolean,
 ): StateInitialValues | undefined => {
   if (!snapshot) return shellInitialValues(shellDisplay);
   const inbox = getInboxDocument(snapshot, authenticatedUserId);
   return inbox
-    ? inboxInitialValues(inbox, seedable, restoreInboxChatColumn)
+    ? inboxInitialValues(inbox, seedable)
     : boardInitialValues(getBoardDocument(snapshot, authenticatedUserId), seedable);
 };
 
@@ -100,12 +99,11 @@ const savedChatColumnInitialValues = ({ board: { chatWidth, chatSidebarMode } }:
     ? [[aiChatSidebarWidthPxAtom, chatWidth], [isAiChatSidebarModeAtom, chatSidebarMode]]
     : [];
 
-const savedInboxPreferenceInitialValues = (snapshot: InboxDocument, display: SavedCookieBoardDisplay, restoreChatColumn: boolean): StateInitialValues[number][] => [
+const savedInboxPreferenceInitialValues = (snapshot: InboxDocument, display: SavedCookieBoardDisplay): StateInitialValues[number][] => [
   [appShellRailAtom, display.board.railOn], [appShellRailExpandedAtom, !display.railCollapsed],
   [showQuickTipsAtom, snapshot.data.isInboxZero ? false : display.quickTips],
   [keepAiChatClosedAtom, display.board.keepChatClosed ?? false], [openAiChatByDefaultAtom, display.board.openChat],
-  [aiChatAutoOpenSuppressedAtom, display.board.chatSuppressed], [aiChatPinnedAtom, display.board.chatPinned],
-  ...(restoreChatColumn ? savedChatColumnInitialValues(display) : [])];
+  [aiChatAutoOpenSuppressedAtom, display.board.chatSuppressed], [aiChatPinnedAtom, display.board.chatPinned]];
 
 const boardInitialValues = (snapshot: BoardDocument | null, seedable: DisplaySeeder = legacyDisplaySeeder): StateInitialValues | undefined => {
   if (!snapshot) return undefined;
@@ -115,11 +113,11 @@ const boardInitialValues = (snapshot: BoardDocument | null, seedable: DisplaySee
   return display ? [...serverData, ...savedPreferenceInitialValues(display)] : serverData;
 };
 
-const inboxInitialValues = (snapshot: InboxDocument, seedable: DisplaySeeder, restoreChatColumn: boolean): StateInitialValues => {
+const inboxInitialValues = (snapshot: InboxDocument, seedable: DisplaySeeder = legacyDisplaySeeder): StateInitialValues => {
   const serverData: StateInitialValues[number][] = [[currentUserAtom, snapshot.data.user],
     [globalNotificationFocusAtom, { currIdx: 0, currSplit: snapshot.selection.split ?? 0 }]];
   const display = seedable(snapshot.display as BoardDisplay);
-  return display ? [...serverData, ...savedInboxPreferenceInitialValues(snapshot, display, restoreChatColumn)] : serverData;
+  return display ? [...serverData, ...savedInboxPreferenceInitialValues(snapshot, display)] : serverData;
 };
 
 const shellInitialValues = (display: SavedCookieBoardDisplay | null): StateInitialValues | undefined =>
@@ -256,10 +254,17 @@ function GatedStateRoot({ snapshot, shell, authenticatedUserId, children }: {
   authenticatedUserId: number | null;
   children: ReactNode;
 }) {
+  const initialValues = stateInitialValues(snapshot, shell?.display ? enforcedDisplaySeeder(shell.display) : null, authenticatedUserId ?? 0, enforcedDisplaySeeder);
   const inboxListFirst = useFlag(HTPR_10737_INBOX_LIST_FIRST_FLAG);
-  const initialValues = stateInitialValues(snapshot, shell?.display ? enforcedDisplaySeeder(shell.display) : null, authenticatedUserId ?? 0, enforcedDisplaySeeder, inboxListFirst);
+  const inbox = getInboxDocument(snapshot, authenticatedUserId ?? 0);
+  const inboxDisplay = inbox && enforcedDisplaySeeder(inbox.display as BoardDisplay);
   return (
-    <StateRoot key={`state-account-${authenticatedUserId ?? "guest"}`} initialValues={initialValues}>
+    <StateRoot
+      key={`state-account-${authenticatedUserId ?? "guest"}`}
+      initialValues={inboxListFirst && initialValues && inboxDisplay
+        ? [...initialValues, ...savedChatColumnInitialValues(inboxDisplay)]
+        : initialValues}
+    >
       {children}
     </StateRoot>
   );
