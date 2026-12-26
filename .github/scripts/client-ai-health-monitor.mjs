@@ -64,6 +64,10 @@ function parseRow(row) {
 function isBroken({ event, failed, succeeded }) {
   const minimum = MIN_FAILURES[event];
   if (succeeded === 0) return failed >= minimum.withoutSuccess;
+  if (event === "$ai_generation") {
+    const unrecovered = Math.max(0, failed - succeeded * (ATTEMPTS_PER_GENERATION - 1));
+    return unrecovered >= minimum.withSuccess && unrecovered / (unrecovered + succeeded) >= 0.5;
+  }
   return failed >= minimum.withSuccess && failed / (failed + succeeded) >= 0.5;
 }
 

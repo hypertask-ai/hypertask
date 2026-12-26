@@ -16,7 +16,7 @@ function fakeServices({ results = [], tasks = [], posthog = {} }) {
   const calls = [];
   const fetchImpl = async (url, options) => {
     calls.push({ url, options, body: options.body && JSON.parse(options.body) });
-    if (url.includes("posthog.com")) return Response.json({ results, ...posthog.page }, { status: posthog.status ?? 200 });
+    if (new URL(url).hostname === "eu.posthog.com") return Response.json({ results, ...posthog.page }, { status: posthog.status ?? 200 });
     return Response.json(options.method === "POST" ? { task: { id: 1 } } : { tasks });
   };
   const run = async () => (await monitor).runMonitor({ fetchImpl, apiKey: "test", token: "test", runId: "42", wait: async () => {} });
@@ -32,6 +32,14 @@ test("a clean window files nothing", async () => {
 test("one failed request stays quiet even when it is retried", async () => {
   const { findOutages } = await monitor;
   assert.deepEqual(findOutages([row({ failed: 1 }), row({ event: "$ai_generation", failed: 3 })]), []);
+});
+
+test("retried generation requests that recover do not trigger a false outage", async () => {
+  const { findOutages } = await monitor;
+  assert.deepEqual(findOutages([row({ event: "$ai_generation", failed: 4, ok: 2 })]), []);
+  assert.deepEqual(findOutages([row({ event: "$ai_generation", failed: 20, ok: 10 })]), []);
+  assert.equal(findOutages([row({ event: "$ai_generation", failed: 6, ok: 0 })]).length, 1);
+  assert.equal(findOutages([row({ event: "$ai_generation", failed: 9, ok: 1 })]).length, 1);
 });
 
 test("failure rate decides when some turns succeed", async () => {
