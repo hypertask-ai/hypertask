@@ -3,7 +3,12 @@
 "use client";
 
 import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
-import { hidesInboxZeroSplitTabs } from "@/lib/inboxSplitTabs";
+import {
+  hidesInboxZeroSplitTabs,
+  inboxSplitBarSurface,
+  inboxSplitGearColor,
+  inboxSplitScrollButtonSurface,
+} from "@/lib/inboxSplitTabs";
 
 import {
   FC,
@@ -362,6 +367,7 @@ const Inbox = ({
               unsavedCommentDrafts={unsavedCommentDrafts}
             >
             <SplitTitlesContainer
+              isInboxZero={isInboxZero}
               contentGap={appShellRailOn && !isInboxZero}
               narrowLayout={true}
               hidden={isMbl}
@@ -386,7 +392,7 @@ const Inbox = ({
                             event.stopPropagation();
                             setShowManageSplits(true);
                           }}
-                          className="group relative flex shrink-0 items-center justify-center self-center px-1 text-text-light-gray pills-gear"
+                          className={`group relative flex shrink-0 items-center justify-center self-center px-1 ${inboxSplitGearColor(isInboxZero)} pills-gear`}
                         >
                           <Settings2 size={14} strokeWidth={1.75} />
                           <Tooltip
@@ -552,6 +558,7 @@ const SplitTabsUnlessInboxZero = ({
 
 interface IProps {
   children?: ReactNode;
+  isInboxZero?: boolean;
   contentGap?: boolean;
   narrowLayout?: boolean;
   hidden?: boolean;
@@ -561,6 +568,7 @@ interface IProps {
 }
 const SplitTitlesContainer: FC<IProps> = ({
   children,
+  isInboxZero = false,
   contentGap = false,
   narrowLayout = false,
   hidden = false,
@@ -625,9 +633,7 @@ const SplitTitlesContainer: FC<IProps> = ({
   return (
     <div
       ref={barRef}
-      className={`inbox-text-left sticky top-0 z-sticky ${contentGap ? "bg-taskDetailPage" : "bg-containerBackground"} ${
-        listScrolled ? "shadow-[0_1px_0_0_var(--border-light-gray-thin)]" : ""
-      } ${hidden ? "hidden" : narrowLayout ? "flex" : "hidden @md:flex"} items-baseline pr-[16px] pt-4 ${
+      className={`inbox-text-left sticky top-0 z-sticky ${inboxSplitBarSurface({ isInboxZero, contentGap, listScrolled })} ${hidden ? "hidden" : narrowLayout ? "flex" : "hidden @md:flex"} items-baseline pr-[16px] pt-4 ${
         contentGap ? "mx-[12px] w-[calc(100%-24px)] pb-4" : "w-full"
       } responsive-inbox-padding ${narrowLayout ? "gap-[9px]" : "@md:gap-[9px]"} h-full inbox_title overflow-x-auto scrollbar-none no-scrollbar`}
     >
@@ -636,7 +642,7 @@ const SplitTitlesContainer: FC<IProps> = ({
           type="button"
           aria-label="Scroll splits left"
           disabled={!canScrollLeft}
-          className="shrink-0 rounded-[4px] border border-border-light-gray-thin bg-containerBackground p-1 text-text-light-gray disabled:opacity-30"
+          className={`shrink-0 rounded-[4px] border p-1 disabled:opacity-30 ${inboxSplitScrollButtonSurface(isInboxZero)}`}
           onClick={() => tabsRef.current?.scrollBy({ left: -Math.max(160, tabsRef.current.clientWidth * 0.75), behavior: "smooth" })}
         >
           <ChevronLeft size={14} />
@@ -654,7 +660,7 @@ const SplitTitlesContainer: FC<IProps> = ({
           type="button"
           aria-label="Scroll splits right"
           disabled={!canScrollRight}
-          className="shrink-0 rounded-[4px] border border-border-light-gray-thin bg-containerBackground p-1 text-text-light-gray disabled:opacity-30"
+          className={`shrink-0 rounded-[4px] border p-1 disabled:opacity-30 ${inboxSplitScrollButtonSurface(isInboxZero)}`}
           onClick={() => tabsRef.current?.scrollBy({ left: Math.max(160, tabsRef.current.clientWidth * 0.75), behavior: "smooth" })}
         >
           <ChevronRight size={14} />
