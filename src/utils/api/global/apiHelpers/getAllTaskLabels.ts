@@ -1,7 +1,8 @@
 import { getJson } from "@/lib/httpClient"
 import { getTaskDetailMeta, hasSessionCookie } from "./getTaskDetailMeta";
+import type { TaskId } from "@/lib/ids";
 
-export const getAllTaskLabels = async (taskId:number|null):Promise<any | undefined> => {
+export const getAllTaskLabels = async (taskId: TaskId | number|null):Promise<any | undefined> => {
     if (!taskId) return
         try {
             if (!hasSessionCookie()) {

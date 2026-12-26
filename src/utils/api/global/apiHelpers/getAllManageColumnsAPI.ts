@@ -1,7 +1,8 @@
 import { postJson } from "@/lib/httpClient"
 import { ISection } from "@/models/model"
+import type { ProjectId, UserId } from "@/lib/ids";
 
-export const getAllManageColumnsAPI = async (projectId:number|null|undefined, userId:number) => {
+export const getAllManageColumnsAPI = async (projectId: ProjectId | number|null|undefined, userId: UserId | number) => {
     console.log("🚀 ~ getAllManageColumnsAPI ~ projectId:", projectId)
     if (!projectId) return false
     try {
