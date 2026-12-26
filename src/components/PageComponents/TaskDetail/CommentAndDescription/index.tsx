@@ -131,8 +131,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
   const rowStaysInFlow = (index: number) =>
     (!_mbl && index === descriptionVirtualIndex) || (cachedLayout && index <= descriptionBottomVirtualIndex);
   const rowPlacement = (index: number, start: number): React.CSSProperties => {
-    if (rowStaysInFlow(index)) return { position: "relative" };
-    if (serverRowsShown) return { position: "relative", display: "flow-root" };
+    if (serverRowsShown || rowStaysInFlow(index)) return { position: "relative", display: "flow-root" };
     return { position: "absolute", transform: `translateY(${start}px)` };
   };
   const { settled: threadSettled, slotRef: composerSlotRef } = useThreadSettled(!cachedLayout && !_mbl, !serverRowsShown);
@@ -226,7 +225,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
                     i={commentIndex}
                     isStacked={stacked[commentIndex]}
                   >
-                    <Suspense fallback={null}><CommentsContainer /></Suspense>
+                    <CommentsContainer />
                   </CommentsProvider>
                 );
               }
@@ -277,9 +276,9 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
         })}
       </div>
       {!cachedLayout && !_mbl && secondaryPanelsReady !== false && (
-        <SettledComposerSlot settled={threadSettled} slotRef={composerSlotRef}><Suspense fallback={null}><NewCommentComponent /></Suspense></SettledComposerSlot>
+        <SettledComposerSlot settled={threadSettled} slotRef={composerSlotRef}><NewCommentComponent /></SettledComposerSlot>
       )}
-      {cachedLayout && !_mbl && ((secondaryPanelsReady !== false && <Suspense fallback={null}><NewCommentComponent /></Suspense>))}
+      {cachedLayout && !_mbl && ((secondaryPanelsReady !== false && <NewCommentComponent />))}
       {cachedLayout && !uploadingDescription && !hasDraft && <DescriptionPages />}
       {cachedLayout && _mbl && currentTask && (
         <TaskInfoLateDetails currentTask={currentTask} removeRelationHandler={removeRelationHandler} />

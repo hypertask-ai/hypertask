@@ -1,16 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import type { IProject } from "@/models/model";
 import globalAPIHandlers from "@/utils/api/global";
+import type { ProjectId, UserId } from "@/lib/ids";
 
 export const taskProjectFallbackQueryKey = (
-  userId: number | null | undefined,
-  projectId: number | null | undefined,
+  userId: UserId | number | null | undefined,
+  projectId: ProjectId | number | null | undefined,
 ) => ["taskProjectFallback", userId ?? null, projectId ?? null] as const;
 
 export function useTaskProjectFallback(
   currentProject: IProject | null,
-  taskProjectId: number | null | undefined,
-  userId: number | null | undefined,
+  taskProjectId: ProjectId | number | null | undefined,
+  userId: UserId | number | null | undefined,
   enabled: boolean,
 ): { project: IProject | null; isLoading: boolean; isError: boolean; error: unknown } {
   const shouldFetch =
