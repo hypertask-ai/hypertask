@@ -1,7 +1,7 @@
 "use client";
 
-import { useContext, useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useContext, useLayoutEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { GitMerge, GitPullRequest, TriangleAlert } from "lucide-react";
 import type { ITask } from "@/models/model";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
@@ -207,6 +207,12 @@ function commentRow({ comment, files, folded, unread, firstUnread }: Thread["row
   );
 }
 
+function useLoadedData<T>(queryKey: QueryKey) {
+  const queryClient = useQueryClient();
+  const read = () => queryClient.getQueryData<T>(queryKey);
+  return useSyncExternalStore((onChange) => queryClient.getQueryCache().subscribe(onChange), read, read);
+}
+
 export default function InstantTicketShell({ task }: { task: ITask }) {
   const isMbl = !!useContext(MobileViewContext);
   const railShown = useRecoilValue(appShellRailAtom) && !isMbl;
@@ -215,16 +221,15 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
   const description = useMemo(() => sanitizeDescriptionHtml(toEditorHtml(content)), [content]);
   const query = window.location.search;
   const inInbox = new URLSearchParams(query).has("inboxFlow");
-  const queryClient = useQueryClient();
   const viewer = useRecoilValue(currentUserAtom);
   const viewerId = viewer?.id;
-  const loadedTicket = viewerId ? queryClient.getQueryData<ITask>(taskDetailReadKey(viewerId, task.id)) : undefined;
+  const loadedTicket = useLoadedData<ITask>(taskDetailReadKey(viewerId, task.id));
+  const loadedComments = useLoadedData<Parameters<typeof standInThread>[0]["loaded"]>([globalConstants.CommentsTQPrefixKey, task.id]);
   const showsHistory = useRecoilValue(showTaskHistoryAtom);
   const { scrollSetting, commentsStacked } = useGetUserPreferences().data;
   const thread = useMemo(() => {
-    const loaded = queryClient.getQueryData([globalConstants.CommentsTQPrefixKey, task.id]);
-    return loaded && viewerId && !showsHistory ? standInThread({ loaded, taskId: task.id, viewerId, foldsComments: commentsStacked, scrollSetting, searchParams: new URLSearchParams(query) }) : undefined;
-  }, [queryClient, task.id, viewerId, showsHistory, commentsStacked, scrollSetting, query]);
+    return loadedComments && viewerId && !showsHistory ? standInThread({ loaded: loadedComments, taskId: task.id, viewerId, foldsComments: commentsStacked, scrollSetting, searchParams: new URLSearchParams(query) }) : undefined;
+  }, [loadedComments, task.id, viewerId, showsHistory, commentsStacked, scrollSetting, query]);
   const startsBelowTop = !!thread && thread.ticketStart !== "top";
   useLayoutEffect(() => {
     if (startsBelowTop && !window.location.hash) startTicketInPlace(true);
