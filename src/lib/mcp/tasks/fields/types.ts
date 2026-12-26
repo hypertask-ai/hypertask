@@ -1,4 +1,5 @@
 import { ServerError } from '@/lib/api/refusalError';
+import type { AgentId, ProjectId, SectionId, TaskId } from '@/lib/ids';
 import type { McpAuthContext } from '@/lib/mcp/auth';
 import type { McpAgentSummary } from '@/lib/mcp/agents';
 import type { NextRequest, NextResponse } from 'next/server';
@@ -16,7 +17,7 @@ export interface UpdateTaskResponse {
     task?: TaskDetail;
     agent?: McpAgentSummary;
     message?: string;
-    failed_tasks?: Array<{ taskId: number; error: string; status?: number; code?: string }>;
+    failed_tasks?: Array<{ taskId: TaskId | number; error: string; status?: number; code?: string }>;
 }
 
 export interface UpdateTaskErrorResponse {
@@ -38,10 +39,10 @@ export class UpdateTaskPersistenceError extends ServerError {
 }
 
 export type TaskUpdateResult =
-    | { success: true; taskId: number }
+    | { success: true; taskId: TaskId | number }
     | {
           success: false
-          taskId: number
+          taskId: TaskId | number
           error: string
           status?: number
           code?: string
@@ -62,7 +63,7 @@ export interface UpdateTaskBody {
     content_type?: 'html' | 'markdown';
     inline_images?: boolean;
     title?: string;
-    sectionId?: number;
+    sectionId?: SectionId | number;
     expected_section_id?: number;
     expected_updated_at?: string;
     status?: typeof VALID_STATUSES[number];
@@ -86,8 +87,8 @@ export interface TaskUpdateExecutionResult {
 }
 
 export type TaskUpdateAssigneeHandler = (input: {
-    taskId: number;
-    projectId: number;
+    taskId: TaskId | number;
+    projectId: ProjectId | number;
     userIds: number[];
     intent: 'assign' | 'unassign';
     user: {
@@ -96,19 +97,19 @@ export type TaskUpdateAssigneeHandler = (input: {
         displayName: string | null;
         photoURL: string | null;
     };
-    agentId: string | null;
+    agentId: AgentId | string | null;
     teamScope?: McpAuthContext["teamScope"];
 }) => Promise<void>;
 
 export type TaskClearAssigneesHandler = (input: {
-    taskId: number;
+    taskId: TaskId | number;
     user: {
         id: number;
         email: string;
         displayName: string | null;
         photoURL: string | null;
     };
-    agentId: string | null;
+    agentId: AgentId | string | null;
     teamScope?: McpAuthContext["teamScope"];
 }) => Promise<void>;
 
@@ -135,7 +136,7 @@ export interface TaskUpdateFieldContext {
     userObj: Parameters<NonNullable<ExecuteTaskUpdateOptions['assignAssignees']>>[0]['user'];
     baseUrl: string;
     authCookieHeader: string;
-    sectionInfo: { section_title: string; projectId: number } | undefined;
+    sectionInfo: { section_title: string; projectId: ProjectId | number } | undefined;
     priorityConstant: typeof PriorityConstants[number] | null | undefined;
     estimateConstant: typeof EstimateConstants[number] | null | undefined;
     hasDueDate: boolean;
@@ -156,5 +157,5 @@ export interface TaskUpdateFieldContext {
     strictSideEffectFailures: boolean;
 }
 
-export type TaskUpdateTarget = { id: number; sectionId: number | null; projectId: number; status: string };
+export type TaskUpdateTarget = { id: number; sectionId: SectionId | number | null; projectId: ProjectId | number; status: string };
 export type TaskUpdateActingAgent = ActingAgent | null;
