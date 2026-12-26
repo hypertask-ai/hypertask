@@ -1,6 +1,7 @@
+import type { CommentId, TaskId } from '@/lib/ids';
 import type { IUrl } from '@/models/model';
 
-export function urlRowData(url: IUrl, overrides: { taskId?: number; commentId?: number | null } = {}) {
+export function urlRowData(url: IUrl, overrides: { taskId?: TaskId | number; commentId?: CommentId | number | null } = {}) {
   return {
     urlString: url.urlString ?? '',
     title: url.title,

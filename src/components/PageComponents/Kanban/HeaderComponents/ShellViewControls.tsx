@@ -17,7 +17,6 @@ import { ArrowUpDown, Funnel, Layers, MoreHorizontal, Timer } from "lucide-react
 import dynamic from "next/dynamic"
 import { useContext, useEffect, useState } from "react"
 import { useFlag } from "@/hooks/useFlag"
-import { HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG } from "@/lib/flags/definitions/htpr-9936-defer-startup-banners-modals"
 import { useKanbanModalStatesContext } from "@/lib/contexts/Kanban/KanbanContainer/KanbanModalContext"
 import { SaveView } from "./SaveViewHeaderKanban"
 import SearchFilter from "./SearchFilter"
@@ -57,7 +56,6 @@ const DESC_SORT = new Set<string>(["priority", "size", "time", "created", "updat
 
 const ShellViewControls = ({ project }: { project: IProject }) => {
   const isMbl = useContext(MobileViewContext)
-  const deferClosedModals = useFlag(HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG)
   const { showSearchTasks, toggleSearchTasks } =
     useKanbanModalStatesContext()
   const setShowCommands = useSetRecoilState(showCommandsAtom)
@@ -95,10 +93,8 @@ const ShellViewControls = ({ project }: { project: IProject }) => {
     return () => window.removeEventListener("htpr-8973-open-sort", open)
   }, [])
   useEffect(() => {
-    if (deferClosedModals) return
-    void loadOptionPickerModal()
-    void loadTableTagGroupPicker()
-  }, [deferClosedModals])
+    return
+  }, [])
 
   if (isMbl) return null
 

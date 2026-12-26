@@ -4,14 +4,12 @@ import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
 import { forcedByokProvider, modelOptionMatchesForcedKey } from "@/lib/ai/forcedTeamKey";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
 import { HTPR_9004_THINKING_EFFORT_FLAG } from "@/lib/flags/definitions/htpr-9004-thinking-effort";
-import { HTPR_8957_CALM_MODEL_PICKER_FLAG } from "@/lib/flags/definitions/htpr-8957-calm-model-picker";
 import { CalmModelFooter } from "@/components/Global/CalmModelFooter";
 import {
   AI_THINKING_EFFORTS,
   type TAiThinkingEffort,
 } from "@/lib/aiThinkingPreference";
 import SettingsToggle from "@/components/Modals/Settings/SettingsToggle";
-import { HTPR_9019_SAVED_MODEL_AUTO_FLAG } from "@/lib/flags/definitions/htpr-9019-saved-model-auto";
 import { useCurrentBoardBilling } from "@/hooks/General/useCurrentBoardBilling";
 import {
   aiModelDefinitions,
@@ -157,10 +155,8 @@ const AIModelDropDownList = ({
     ]
   );
   const thinkingFlag = useFlag(HTPR_9004_THINKING_EFFORT_FLAG);
-  const calmPicker = useFlag(HTPR_8957_CALM_MODEL_PICKER_FLAG);
   const calmActive = Boolean(calm) && !mobileQuickPicker;
   const { preference: thinkingPreference, setPreference: setThinkingPreference } = useAiThinkingPreference();
-  const savedModelAuto = useFlag(HTPR_9019_SAVED_MODEL_AUTO_FLAG);
   const autoOption = currentOptions.find((option) => option.id === AUTO_MODEL_OPTION_ID) ??
     (aiSelected?.id === AUTO_MODEL_OPTION_ID ? aiSelected : undefined);
   const defaultContext = useAiDefaultModelContext(settingsTeamId);
@@ -171,9 +167,9 @@ const AIModelDropDownList = ({
   } = resolveModelPickerState({
     aiSelectedId: aiSelected?.id, autoOption, availableOptions, billing: scopedBilling,
     customEndpointModelId: customEndpoint.modelId, defaultContext, haiku55Enabled, haikuDefaultEnabled,
-    isGuest, respectTeamAvailability, savedModelAuto, thinkingControls,
+    isGuest, respectTeamAvailability, savedModelAuto: true, thinkingControls,
   });
-  const calmThinking = calmPicker && calmActive && thinkingFlag && thinkingModelSupported;
+  const calmThinking = (calmActive) && thinkingFlag && thinkingModelSupported;
   const apiKeysHref =
     respectTeamAvailability && settingsTeamId
       ? getSettingsPath("apiKeys")
@@ -411,10 +407,10 @@ const AIModelDropDownList = ({
       {isOpen ? (
         <div
           ref={menuRef}
-          data-calm-model-picker={calmPicker && calmActive ? "" : undefined}
+          data-calm-model-picker={(calmActive) ? "" : undefined}
           className={cn(
             "absolute top-[calc(100%+6px)] z-50 max-w-[calc(100vw-16px)] rounded-[4px] bg-modalBackground p-1.5 text-dense text-white-black shadow-[0_8px_30px_rgba(0,0,0,0.45)]",
-            calmPicker && calmActive ? "flex max-h-[372px] w-[300px] flex-col" : "w-[250px]",
+            (calmActive) ? "flex max-h-[372px] w-[300px] flex-col" : "w-[250px]",
             menuAlign === "right" ? "right-0" : "left-0",
             className
           )}
@@ -440,7 +436,7 @@ const AIModelDropDownList = ({
             </div>
           ) : null}
 
-          {calmPicker && calmActive ? null : (
+          {(calmActive) ? null : (
             <MenuRow
               label="Model"
               value={selectedModelLabel ?? "Select model"}
@@ -448,9 +444,9 @@ const AIModelDropDownList = ({
               onClick={() => openSubmenu("model")}
             />
           )}
-          {(calmPicker && calmActive) || submenu === "model" ? (
+          {(calmActive) || submenu === "model" ? (
             <div
-              className={calmPicker && calmActive ? "min-h-0 overflow-y-auto" : cn(
+              className={(calmActive) ? "min-h-0 overflow-y-auto" : cn(
                 "z-10 max-h-[360px] overflow-y-auto rounded-[4px] bg-modalBackground p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.45)] scrollbar-thin scrollbar-track-transparent scrollbar-thumb-menu-scroll",
                 stackSubmenus
                   ? "relative mt-1 w-full"
@@ -461,14 +457,14 @@ const AIModelDropDownList = ({
                 <SubmenuRow
                   label={autoOption.title}
                   selected={autoSelected}
-                  marker={calmPicker && calmActive ? "auto" : undefined}
+                  marker={(calmActive) ? "auto" : undefined}
                   onClick={() => {
                     optionCallback(autoOption);
                     setSubmenu(null);
                   }}
                 />
               ) : null}
-              {autoOption && calmPicker && calmActive ? <div className="mx-2 my-1 border-t border-border-light-gray-thin" /> : null}
+              {autoOption && calmActive ? <div className="mx-2 my-1 border-t border-border-light-gray-thin" /> : null}
               {AI_PROVIDERS.map((provider) => {
                 const models = aiModelDefinitions.filter(
                   (model) =>
@@ -482,7 +478,7 @@ const AIModelDropDownList = ({
                 if (models.length === 0) return null;
                 return (
                   <div key={provider.key}>
-                    {calmPicker && calmActive ? null : (
+                    {(calmActive) ? null : (
                       <div className="px-2.5 pb-1 pt-2 text-micro font-semibold uppercase tracking-[0.08em] text-text-light-gray">
                         {provider.label}
                       </div>
@@ -507,8 +503,8 @@ const AIModelDropDownList = ({
                         <SubmenuRow
                           key={model.key}
                           label={model.label}
-                          aside={calmPicker && calmActive ? provider.label : undefined}
-                          marker={calmPicker && calmActive ? "model" : undefined}
+                          aside={(calmActive) ? provider.label : undefined}
+                          marker={(calmActive) ? "model" : undefined}
                           priceTier={model.priceTier}
                           selected={!autoSelected && model.key === selectedOption.modelKey}
                           locked={locked}
@@ -541,15 +537,15 @@ const AIModelDropDownList = ({
               })}
               {customEndpoint.configured ? (
                 <div>
-                  {calmPicker && calmActive ? null : (
+                  {(calmActive) ? null : (
                     <div className="px-2.5 pb-1 pt-2 text-micro font-semibold uppercase tracking-[0.08em] text-text-light-gray">
                       Custom
                     </div>
                   )}
                   <SubmenuRow
                     label={customEndpoint.modelId ?? "Custom endpoint"}
-                    aside={calmPicker && calmActive ? "Custom" : undefined}
-                    marker={calmPicker && calmActive ? "model" : undefined}
+                    aside={(calmActive) ? "Custom" : undefined}
+                    marker={(calmActive) ? "model" : undefined}
                     selected={!autoSelected && selectedOption.source === "custom"}
                     disabled={isByokPlan && !isProviderEnabled("custom")}
                     onClick={() => selectModel("custom")}
@@ -558,7 +554,7 @@ const AIModelDropDownList = ({
               ) : null}
             </div>
           ) : null}
-          {calmPicker && calmActive ? (
+          {(calmActive) ? (
             <CalmModelFooter
               thinking={calmThinking ? { enabled: thinkingPreference.enabled, efforts: AI_THINKING_EFFORTS, selected: thinkingPreference.effort, label: (effort) => thinkingEffortLabels[effort], onSelect: selectThinkingEffort, onToggle: () => setThinkingPreference({ enabled: !thinkingPreference.enabled }) } : undefined}
               effort={selectedEfforts.length > 0 && !autoSelected ? { efforts: selectedEfforts, selected: selectedOption.effort, label: (effort) => getAiEffortLabel(selectedOption.modelKey, effort), onSelect: selectEffort } : undefined}
