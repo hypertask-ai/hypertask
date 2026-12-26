@@ -13,7 +13,7 @@ A client such as Claude, Cursor or Codex adds `https://mcp.hypertask.ai/mcp` (th
 
 ## Gotchas
 - An older version in reply to `2025-06-18` is legal negotiation. It shows as `claimed: false`, not as a failure.
-- `honored: false` means `?tools=meta` returned the ordinary catalog. List sizes are reported, not capped.
+- `honored: false` means `?tools=meta` returned the ordinary catalog. Only the default list has a cap: 115,000 bytes. Tighten it to 60,000 once HTPR-10886 is live.
 - The server is stateless. Send every call as a `POST` with the bearer. No session id is needed. Without a token, every method gets 401.
 - `Accept: text/event-stream` alone gets an SSE body. The helper sends both JSON and SSE types.
 - Deferred catalogs list short schemas. They still have to be `type: object`.

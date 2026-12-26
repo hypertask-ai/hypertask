@@ -8,6 +8,7 @@ import { DecisionRequestStatus } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 
 import { findTaskByIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask'
+import { decisionsGetOperation, decisionsResolveOperation } from '@/lib/mcp/registry/decisions'
 import prisma from '@/lib/prisma'
 import { createCommentService } from '@/utils/controllers/comments/createCommentService'
 import { sanitizeRichHtml } from '@/utils/helperFunctions/sanitizeRichHtml'
@@ -32,12 +33,6 @@ function mapDecisionRequest(row: DecisionRequest) {
     answeredAt: row.answeredAt,
     commentId: row.commentId,
   }
-}
-
-function routeIdFor(value: string): number | null {
-  if (!/^\d+$/.test(value)) return null
-  const id = Number(value)
-  return Number.isSafeInteger(id) && id > 0 ? id : null
 }
 
 function optionsFor(decisionRequest: DecisionRequest): string[] {
@@ -96,10 +91,11 @@ async function loadAccessibleDecisionRequest(
     }
   }
 
-  const id = routeIdFor(idValue)
-  if (id === null) {
-    return { response: validationError('id must be a positive integer', 'id') }
+  const path = decisionsGetOperation.restPath.safeParse({ id: idValue })
+  if (!path.success) {
+    return { response: validationError(path.error.issues[0].message, 'id') }
   }
+  const { id } = path.data
 
   const outOfRange = findIdParamOutOfRange({ id })
   if (outOfRange) {
@@ -197,11 +193,11 @@ export async function PATCH(
       )
     }
 
-    if (body.action !== 'answer' && body.action !== 'cancel') {
-      return validationError('action must be answer or cancel', 'action')
-    }
+    const fields = decisionsResolveOperation.restRequest.shape
+    const action = fields.action.safeParse(body.action)
+    if (!action.success) return validationError(action.error.issues[0].message, 'action')
 
-    if (body.action === 'answer') {
+    if (action.data === 'answer') {
       if (ctx.agentId) {
         return NextResponse.json(
           { success: false, error: 'Only a human user can answer a decision request' },
@@ -209,13 +205,13 @@ export async function PATCH(
         )
       }
 
-      if (typeof body.selected_option !== 'string' || body.selected_option.trim() === '') {
-        return validationError('selected_option is required', 'selected_option')
+      const selectedOption = fields.selected_option.safeParse(body.selected_option)
+      if (!selectedOption.success) {
+        return validationError(selectedOption.error.issues[0].message, 'selected_option')
       }
 
       const validOptions = optionsFor(decisionRequest)
-      const selectedOption = body.selected_option.trim()
-      const matchingOption = validOptions.find((option) => option.trim() === selectedOption)
+      const matchingOption = validOptions.find((option) => option.trim() === selectedOption.data)
       if (!matchingOption) {
         return validationError(
           `selected_option must match one of: ${validOptions.join(', ')}`,
@@ -223,13 +219,9 @@ export async function PATCH(
         )
       }
 
-      let note: string | null = null
-      if (body.note !== undefined && body.note !== null) {
-        if (typeof body.note !== 'string') {
-          return validationError('note must be a string', 'note')
-        }
-        note = body.note.trim()
-      }
+      const parsedNote = fields.note.safeParse(body.note)
+      if (!parsedNote.success) return validationError(parsedNote.error.issues[0].message, 'note')
+      const note = parsedNote.data
 
       const [taskOwner, currentUser] = await Promise.all([
         prisma.task.findUnique({

@@ -322,8 +322,14 @@ async function demo() {
 
     assert.equal(deniedResponse.status, 403)
     assert.deepEqual(deniedBody, {
+      type: 'about:blank',
+      title: 'Forbidden',
+      status: 403,
+      detail: 'User cannot view agent presence for this team',
+      instance: '/api/mcp/agents/presence',
       success: false,
       error: 'Forbidden',
+      code: 'forbidden',
       message: 'User cannot view agent presence for this team',
       details: { field: 'team_id', code: 'forbidden' },
     })

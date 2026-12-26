@@ -1,4 +1,5 @@
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types'
+import type { UserId, AgentId, TaskId } from '@/lib/ids'
 
 export const AGENT_LOG_NOTE =
   'Saved to the agent log; people do not see it. Add kind question, qa or done to post for people.'
@@ -13,8 +14,8 @@ export const AGENT_LOG_NO_FILES =
   'Choose kind (question|qa|done) before attaching files to a people comment.'
 
 export type AgentLogPrincipal = {
-  userId: number
-  agentId: string
+  userId: UserId | number
+  agentId: AgentId | string
   teamScope: AgentTokenTeamScope | null
   displayName: string
   source: 'agent'
@@ -46,7 +47,7 @@ export type AgentLogWrite =
 
 export async function writeAgentLogEntry({ principal, taskId, text, idempotencyKey }: {
   principal: AgentLogPrincipal
-  taskId: number
+  taskId: TaskId | number
   text: string
   idempotencyKey: string | null
 }): Promise<AgentLogWrite> {

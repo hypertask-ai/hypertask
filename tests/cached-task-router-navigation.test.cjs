@@ -55,7 +55,7 @@ function fixture(t, sourcePath = "/inbox") {
     "@/lib/flags/keys": flags,
     "@/lib/navigation/cachedTaskDetail": cache,
     "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },
-    "./InstantTicketShell": { __esModule: true, default: () => null, useTicketHydrated: () => false },
+    "@/hooks/Task Detail/useTicketShell": { loadTicketShell: async () => {}, useTicketHydrated: () => false, useTicketShell: () => undefined },
     "@/utils/helperFunctions/helperFunctions": { returnIfModalOrInputActive: () => false },
     "@/lib/constants/constants": { REACT_QUERY_KEYS: { uploadStates: ["Uploading_States"] } },
     "@/components/Modals/SwipeUnread/EmbeddedTaskDetail": { __esModule: true, default: Detail },

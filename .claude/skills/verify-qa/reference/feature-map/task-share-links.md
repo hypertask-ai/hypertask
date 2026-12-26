@@ -8,7 +8,7 @@
 
 ## How to get to it (user POV)
 
-A board member opens a task and copies its share link (`POST /api/share/createShareLink`, signed in). The link is `https://app.hypertask.ai/share?id=<shareId>`. The board read-only link is `/share/project?id=<invite key>`, copied from the invite dialog. An agent uses `POST /api/mcp/tasks/share` and reads the same link back with GET. Someone who opens it sees the shared task (`POST /api/share/getSharedTask?shareId=<id>`); after they sign in or sign up, the app calls `POST /api/members/share` with the `shareId` to join them to the task's board (`joinProjectFromShareURL` in `src/hooks/General/useAuth.tsx`).
+A board member opens a task and copies its share link (`src/components/Modals/ShareTaskModal/index.tsx`, `POST /api/share/createShareLink`, signed in). The link is `https://app.hypertask.ai/share?id=<shareId>`. The board read-only link is `/share/project?id=<invite key>`, copied from the invite dialog. An agent uses `POST /api/mcp/tasks/share` and reads the same link back with GET. Someone who opens it sees the shared task (`POST /api/share/getSharedTask?shareId=<id>`); after they sign in or sign up, the app calls `POST /api/members/share` with the `shareId` to join them to the task's board (`joinProjectFromShareURL` in `src/hooks/General/useAuth.tsx`).
 
 ## Driving it with agent-browser
 

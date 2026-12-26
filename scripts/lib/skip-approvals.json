@@ -47,16 +47,6 @@
       "owner": "@valentinyeo",
       "expires": "2027-06-03"
     },
-    "src/app/api/mcp/tasks/session/route.ts": {
-      "rule": "api-boundary-schema/require-parsed-json",
-      "owner": "@valentinyeo",
-      "expires": "2027-06-03"
-    },
-    "src/app/api/ops/core-actions-smoke/route.ts": {
-      "rule": "api-boundary-schema/require-parsed-json",
-      "owner": "@valentinyeo",
-      "expires": "2027-06-03"
-    },
     "src/app/api/settings/billing/route.ts": {
       "rule": "api-boundary-schema/require-parsed-json",
       "owner": "@valentinyeo",

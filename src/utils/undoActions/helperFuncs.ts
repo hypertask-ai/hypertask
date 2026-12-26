@@ -54,6 +54,7 @@ export async function UndoInboxArchive(data:any){
 
     }
 
+  return undefined;
 }
 
 export async function UndoStar (data: any) {   

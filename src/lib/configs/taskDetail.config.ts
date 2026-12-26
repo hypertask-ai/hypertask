@@ -250,4 +250,12 @@ export const taskDetailSpacing = {
   },
 };
 
+export const taskDetailClasses = {
+  titleGutter: "task-detail-horizontal-title-container",
+  gutter: "task-detail-horizontal-padding",
+  descriptionCard: "description-container",
+  editorFrame: "description-edit-container",
+  editorText: "tiptap ProseMirror",
+};
+
 export default taskDetailConfig;

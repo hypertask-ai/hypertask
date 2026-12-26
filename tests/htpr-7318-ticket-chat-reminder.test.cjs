@@ -118,7 +118,6 @@ async function withReminder(options, check) {
     "@/utils/generateTime": { default: value => value },
     "./taskSummaryAction": { taskSummaryActionFor: () => null },
     "@/lib/flags/keys": {},
-    "@/lib/flags/definitions/htpr-9031-chip-starters": { HTPR_9031_CHIP_STARTERS_FLAG: "htpr-9031-chip-starters" },
     "@/lib/flags/definitions/htpr-10417-sidebar-onboarding": { HTPR_10417_SIDEBAR_ONBOARDING_FLAG: "htpr-10417-sidebar-onboarding" },
     "./OnboardingSidebarGuide": { OnboardingSidebarGuide: () => null },
     "@/hooks/General/useHydrated": { useHydrated: () => true },

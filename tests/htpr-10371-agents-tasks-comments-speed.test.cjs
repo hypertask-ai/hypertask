@@ -223,7 +223,7 @@ test("MCP single task GET runs post-reads in one wave and overlaps skill context
   });
 
   const pending = operation.GET({
-    nextUrl: { searchParams: new URLSearchParams("ticket_number=HTPR-10368&include_ai_summary=true") },
+    nextUrl: { searchParams: new URLSearchParams("ticket_number=HTPR-10368") },
   });
   await waitFor(() => started.length, 4);
   assert.deepEqual([...started].sort(), ["collisions", "comments", "previous", "prs"]);

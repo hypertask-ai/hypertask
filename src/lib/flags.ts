@@ -35,6 +35,14 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-9018-quick-tips",
+  "htpr-9031-chip-starters",
+  "htpr-10399-board-views-wrap-toggle",
+  "htpr-8998-jump-to-top",
+  "htpr-9030-htc-command-synonyms",
+  "htpr-9626-mobile-mic-first",
+  "htpr-7881-chat-board-scope",
+  "htpr-9961-display-type-boundary",
   "htpr-7807-empty-view-columns",
   "htpr-8710-restore-themes",
   "htpr-8710-theme-amoled",

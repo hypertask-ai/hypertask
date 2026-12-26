@@ -4,8 +4,10 @@ export const shouldShowMobileBoardControls = ({
   projectRoute,
   boardUsable,
   recoveryTimedOut,
+  drawnByServer = false,
 }: {
   projectRoute: boolean;
   boardUsable: boolean;
   recoveryTimedOut: boolean;
-}): boolean => !projectRoute || boardUsable || recoveryTimedOut;
+  drawnByServer?: boolean;
+}): boolean => !projectRoute || drawnByServer || boardUsable || recoveryTimedOut;
