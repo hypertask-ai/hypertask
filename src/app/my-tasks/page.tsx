@@ -1,7 +1,7 @@
 import { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
+import ServerDrawnBoundary from "@/components/Common/ServerDrawnBoundary";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { effectiveMyTasksScopes } from "@/lib/myTasksScopes";
 import { IUser } from "@/models/model";
@@ -65,7 +65,7 @@ export default async function Page({
   const accessibleProjectIds = myTasks.boards.map((board) => board.id);
 
   return (
-    <Suspense fallback={<>Loading...</>}>
+    <ServerDrawnBoundary>
       <span className="hidden" data-htpr-6461-my-tasks-snooze aria-hidden />
       <span
         className="hidden"
@@ -82,6 +82,6 @@ export default async function Page({
         initialViews={views}
         initialViewId={initialViewId}
       />
-    </Suspense>
+    </ServerDrawnBoundary>
   );
 }
