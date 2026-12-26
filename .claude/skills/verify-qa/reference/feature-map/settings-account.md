@@ -3,6 +3,7 @@
 ## Sub-features
 
 - `profile-settings` Settings: account surface.
+- `device-push-token` Enabling notifications on a device asks for browser permission and registers its push token through `src/hooks/General/useFcmToken.tsx`. Without a token, the notifications sidebar shows a link for blocked notifications.
 
 ## How to get to it (user POV)
 

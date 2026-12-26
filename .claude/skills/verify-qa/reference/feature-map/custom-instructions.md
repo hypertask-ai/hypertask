@@ -3,6 +3,7 @@
 ## Sub-features
 
 - `board-custom-instructions` Board custom instructions.
+- `custom-instructions-editor-state` The editor's draft text and upload state come from `src/lib/contexts/Multipages/customAiInstructionContext.tsx`.
 
 ## How to get to it (user POV)
 
