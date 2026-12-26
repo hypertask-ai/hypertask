@@ -47,6 +47,7 @@ for (const [name, file, base, head] of [
   ["JSX text space", "src/a.tsx", "export const A = () => <b>hi</b>;", "export const A = () => <b> hi</b>;"],
   ["directive moved below a type", "src/a.ts", '"use server";\nexport const x = 1;', 'type T = 1;\n"use server";\nexport const x = 1;'],
   ["bundler comment", "src/a.ts", 'export const x = import("./b");', 'export const x = import(/* webpackIgnore: true */ "./b");'],
+  ["moved bundler pragma", "src/a.ts", "/*#__PURE__*/ audit();\nsendEmail();", "audit();\n/*#__PURE__*/ sendEmail();"],
   ["syntax error", "src/a.ts", "export const x = 1;", "export const x = ;"],
   ["flag definition", "src/lib/flags/definitions/foo.ts", "export const x = 1;", "export const x: number = 1;"],
   ["plain JavaScript", "src/a.js", "export const x = 1;", "export const x = 1;"],

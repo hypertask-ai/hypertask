@@ -2830,7 +2830,7 @@ function singleFlagRemoval({ diffBase, headSha, keys }) {
     : `This pull request only removes feature flag ${keys.join(", ")}, already on for everyone.`;
 }
 
-const PRAGMA_COMMENT = /(?:(?:webpack|turbopack)[A-Z]|@jsx|@vite-|[@#]__[A-Z])[^\n]*/g;
+const PRAGMA_COMMENT = /(?:(?:webpack|turbopack)[A-Z]|@jsx|@vite-|[@#]__[A-Z])/;
 
 function directivePrologues(file) {
   const found = [];
@@ -2886,13 +2886,14 @@ function emittedRuntimeShape(path, source) {
   const emitted = parse(isTsx ? "emitted.jsx" : "emitted.js", outputText, isTsx ? typescript.ScriptKind.JSX : typescript.ScriptKind.JS);
   if (emitted.parseDiagnostics.length > 0) throw new Error(`${path} emits unparsable JavaScript`);
   const original = parse(path, source, scriptKindFor(path));
-  return JSON.stringify([runtimeShape(emitted, emitted), directivePrologues(original), source.match(PRAGMA_COMMENT)]);
+  return JSON.stringify([runtimeShape(emitted, emitted), directivePrologues(original)]);
 }
 
 export function isZeroEmittedJsTypeOnly(path, baseSource, headSource) {
   if (!/\.tsx?$/i.test(path) || /\.d\.ts$/i.test(path)) return false;
   if (typeof baseSource !== "string" || typeof headSource !== "string") return false;
   if (touchesFlagDefinitions([path]) || path === FLAG_CEILING_PATH) return false;
+  if (PRAGMA_COMMENT.test(baseSource) || PRAGMA_COMMENT.test(headSource)) return false;
   try {
     return emittedRuntimeShape(path, baseSource) === emittedRuntimeShape(path, headSource);
   } catch {
