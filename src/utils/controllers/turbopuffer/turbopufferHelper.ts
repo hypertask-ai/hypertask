@@ -295,6 +295,7 @@ export async function upsertTaskToTurbopuffer(taskId: number, options?: { strict
     console.log("turbopuffer upsertTaskToTurbopuffer error:", error);
     if (options?.strict) throw error;
   }
+  return undefined;
 }
 
 export async function upsertTaskRowsToTurbopuffer(
@@ -321,6 +322,7 @@ export async function deleteTaskInTurbopuffer(taskId: number) {
   } catch (error) {
     console.log("turbopuffer deleteTaskInTurbopuffer error:", error);
   }
+  return undefined;
 }
 
 export async function upsertCommentToTurbopuffer(commentId: number) {
@@ -342,6 +344,7 @@ export async function upsertCommentToTurbopuffer(commentId: number) {
   } catch (error) {
     console.log("turbopuffer upsertCommentToTurbopuffer error:", error);
   }
+  return undefined;
 }
 
 export async function upsertCommentRowsToTurbopuffer(
@@ -376,6 +379,7 @@ export async function upsertPageToTurbopuffer(pageId: number) {
   } catch (error) {
     console.log("turbopuffer upsertPageToTurbopuffer error:", error);
   }
+  return undefined;
 }
 
 export async function upsertPageRowsToTurbopuffer(
@@ -422,6 +426,7 @@ export async function upsertAllCommentsToTurbopuffer(taskId: number, options?: {
     console.log("turbopuffer upsertAllCommentsToTurbopuffer error:", error);
     if (options?.strict) throw error;
   }
+  return undefined;
 }
 
 export async function deleteManyCommentsInTurbopuffer(taskId: number) {
@@ -444,6 +449,7 @@ export async function deleteManyCommentsInTurbopuffer(taskId: number) {
   } catch (error) {
     console.error("turbopuffer deleteManyCommentsInTurbopuffer error:", error);
   }
+  return undefined;
 }
 
 export async function deleteCommentInTurbopuffer(commentId: number) {
@@ -454,6 +460,7 @@ export async function deleteCommentInTurbopuffer(commentId: number) {
   } catch (error) {
     console.log("turbopuffer deleteCommentInTurbopuffer error:", error);
   }
+  return undefined;
 }
 
 export async function deletePageFromTurbopuffer(pageId: number) {
@@ -464,6 +471,7 @@ export async function deletePageFromTurbopuffer(pageId: number) {
   } catch (error) {
     console.log("turbopuffer deletePageFromTurbopuffer error:", error);
   }
+  return undefined;
 }
 
 export async function deleteDocsInTurbopuffer(
