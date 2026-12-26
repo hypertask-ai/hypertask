@@ -1,54 +1,11 @@
 
 import { z } from 'zod';
 
-import {
-  REPORT_BODY_MAX,
-  REPORT_CAPABILITIES,
-  REPORT_SLUG_RE,
-} from '@/utils/controllers/reports/reportService';
-
-const REPORT_SLUG_MAX_LENGTH = 64;
-const REPORT_TITLE_MAX_LENGTH = 200;
-
-const projectIdSchema = z.coerce
-  .number()
-  .int()
-  .positive('project_id must be a positive integer');
-const slugSchema = z
-  .string()
-  .max(
-    REPORT_SLUG_MAX_LENGTH,
-    `slug cannot exceed ${REPORT_SLUG_MAX_LENGTH} characters`
-  )
-  .regex(
-    REPORT_SLUG_RE,
-    'slug must contain only lowercase letters, numbers, and single dashes'
-  );
-const titleSchema = z
-  .string()
-  .trim()
-  .min(1, 'title cannot be empty')
-  .max(
-    REPORT_TITLE_MAX_LENGTH,
-    `title cannot exceed ${REPORT_TITLE_MAX_LENGTH} characters`
-  );
-const bodyHtmlSchema = z.string().max(
-  REPORT_BODY_MAX,
-  `body_html cannot exceed ${REPORT_BODY_MAX} characters. ${REPORT_CAPABILITIES}`
-);
+import { reportsRequestSchema } from '@/lib/mcp/registry/reports';
+import { REPORT_CAPABILITIES } from '@/utils/controllers/reports/reportLimits';
 
 export function getReportCrudBaseSchema() {
-  return z
-    .object({
-      action: z.enum(['list', 'get', 'velocity', 'status_update', 'create', 'update', 'delete']),
-      range: z.string().max(8).optional(),
-      project_id: projectIdSchema.optional(),
-      slug: slugSchema.optional(),
-      title: titleSchema.optional(),
-      description: z.string().nullable().optional(),
-      body_html: bodyHtmlSchema.optional(),
-    })
-    .strict();
+  return reportsRequestSchema;
 }
 
 export function getReportCrudInputSchema() {

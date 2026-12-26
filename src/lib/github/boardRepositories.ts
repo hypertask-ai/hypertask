@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import type { BoardGithubRepository, GithubInstallation, Prisma } from "@prisma/client";
 
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 
 import { listInstallationRepositories, type GithubInstallationRepository } from "./appApi";
@@ -22,7 +23,7 @@ export class BoardGithubSettingsError extends Error {
   }
 }
 
-async function requireBoardAdmin(userId: number, projectId: number, db: BoardGithubDatabase, allowedTeamId?: string | null) {
+async function requireBoardAdmin(userId: UserId | number, projectId: ProjectId | number, db: BoardGithubDatabase, allowedTeamId?: string | null) {
   const board = await db.project.findUnique({ where: { id: projectId }, select: { id: true, status: true } });
   if (!board || board.status !== "Normal") throw new BoardGithubSettingsError(404, "not_found");
   const admin = await findBoardGithubAdmin(userId, projectId, db);
@@ -51,9 +52,9 @@ async function liveRepositories(installations: GithubInstallation[], fetcher: ty
 }
 
 async function readBoardSettings(
-  userId: number,
-  projectId: number,
-  teamId: string,
+  userId: UserId | number,
+  projectId: ProjectId | number,
+  teamId: TeamId | string,
   db: BoardGithubDatabase,
   fetcher: typeof fetch,
 ) {
@@ -131,7 +132,7 @@ async function readBoardSettings(
   };
 }
 
-export async function getBoardGithubSettings(userId: number, projectId: number, deps: Dependencies = {}) {
+export async function getBoardGithubSettings(userId: UserId | number, projectId: ProjectId | number, deps: Dependencies = {}) {
   const db = deps.prisma ?? prisma;
   const admin = await requireBoardAdmin(userId, projectId, db, deps.allowedTeamId);
   return readBoardSettings(userId, projectId, admin.teamId, db, deps.fetcher ?? fetch);
@@ -152,8 +153,8 @@ function parseSelection(body: unknown): { repositoryIds: string[]; version: stri
 }
 
 export async function saveBoardGithubRepositories(
-  userId: number,
-  projectId: number,
+  userId: UserId | number,
+  projectId: ProjectId | number,
   body: unknown,
   deps: Dependencies = {},
 ) {
