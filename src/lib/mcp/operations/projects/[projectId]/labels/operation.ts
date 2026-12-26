@@ -8,6 +8,7 @@ import prisma from '@/lib/prisma'
 import { validateProjectAccess } from '@/lib/mcp/tasks/services'
 import { broadcastBoardChange } from '@/lib/realtime/server'
 
+import { describeLabelNameIssue, labelsCreateOperation, type ListLabelsResponse } from '@/lib/mcp/registry/management'
 import { readListQuery, tryApplyCollectionQuery } from '@/lib/mcp/readListQuery'
 
 export async function GET(request: NextRequest, props: { params: Promise<{ projectId: string }> }) {
@@ -65,7 +66,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
       projectId,
       labels: projected?.value.items ?? mapped,
       nextCursor: projected?.value.nextCursor ?? null,
-    })
+    } satisfies ListLabelsResponse)
   } catch (error) {
     reportMcpOperationCrash(request, error)
     return internalServerProblem(error, request, 'Failed to list labels')
@@ -114,42 +115,15 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
 
     const parsedBody = await readJsonBody<{ name?: unknown }>(request)
     if (!parsedBody.ok) return parsedBody.response
-    const body = parsedBody.body
-    const { name } = body
-
-    if (!name || typeof name !== 'string') {
+    const input = labelsCreateOperation.restRequest.safeParse(parsedBody.body)
+    if (!input.success) {
+      const { message, code } = describeLabelNameIssue(input.error, parsedBody.body.name)
       return NextResponse.json(
-        {
-          success: false,
-          error: 'name is required and must be a non-empty string',
-          details: { field: 'name', code: 'missing_field' },
-        },
+        { success: false, error: message, details: { field: 'name', code } },
         { status: 400 }
       )
     }
-
-    const trimmedName = name.trim()
-    if (trimmedName.length === 0) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'name must not be empty',
-          details: { field: 'name', code: 'invalid_value' },
-        },
-        { status: 400 }
-      )
-    }
-
-    if (trimmedName.length > 100) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'name must not exceed 100 characters',
-          details: { field: 'name', code: 'max_length_exceeded' },
-        },
-        { status: 400 }
-      )
-    }
+    const { name: trimmedName } = input.data
 
     const existing = await prisma.label.findFirst({
       where: {

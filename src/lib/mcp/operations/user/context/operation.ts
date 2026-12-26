@@ -7,31 +7,10 @@ import { createUnauthorizedResponse } from '@/lib/mcp/auth'
 import { getProjectListingWhere } from '@/utils/controllers/projects/getAllIncludes'
 import prisma from '@/lib/prisma'
 import type { ProjectListItem } from '@/lib/mcp/operations/projects/operation'
+import type { UserContextResponse, UserContextTeam } from '@/lib/mcp/registry/user'
 import { useResendVerificationEmail } from '@/hooks/useResendVerificationEmail'
 
-export interface UserContextTeam {
-  id: string
-  title?: string
-}
-
-export interface UserContextResponse {
-  success: boolean
-  user: {
-    id: number
-    email: string
-    displayName?: string
-  }
-  connected_agent?: {
-    id: string
-    displayName: string
-  } | null
-  teams?: UserContextTeam[]
-  projects?: ProjectListItem[]
-  all_agents?: {
-    id: string
-    displayName: string
-  }[]
-}
+export type { UserContextResponse, UserContextTeam }
 
 export async function GET(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {

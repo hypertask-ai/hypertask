@@ -19,7 +19,7 @@ test("skill, feature map and helper keep the verification skill shape", () => {
   const skill = read("SKILL.md");
   assert.match(skill, /^---\nname: verify-mcp-api\ndescription: .+\n---/);
   for (const section of ["Launch", "Doctor", "Drive", "Evidence", "Cleanup", "Helpers"]) assert.match(skill, new RegExp(`^## ${section}$`, "m"));
-  for (const area of AREAS) {
+  for (const area of [...AREAS, "write-idempotency"]) {
     assert.ok(read("features/README.md").includes(`(${area}.md)`), area);
     assert.deepEqual(read(`features/${area}.md`).match(/^## .+$/gm), H2S, area);
   }

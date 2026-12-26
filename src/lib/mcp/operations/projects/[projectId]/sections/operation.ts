@@ -7,6 +7,8 @@ import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 import prisma from '@/lib/prisma'
 import { createSection } from '@/lib/mcp/sections/services'
 import { broadcastBoardChange } from '@/lib/realtime/server'
+import { describeSectionCreateIssue, sectionsCreateOperation, sectionsListOperation } from '@/lib/mcp/registry/management'
+import type { CreateSectionSuccessResponse, ListSectionsResponse } from '@/lib/mcp/registry/management'
 import { readListQuery, tryApplyCollectionQuery } from '@/lib/mcp/readListQuery'
 
 export interface SectionListItem {
@@ -22,18 +24,7 @@ export interface SectionListItem {
   taskCount: number
 }
 
-export interface ListSectionsResponse {
-  success: boolean
-  sections: SectionListItem[]
-  projectId: number
-  nextCursor?: string | null
-}
-
-export interface CreateSectionSuccessResponse {
-  success: true
-  section: SectionListItem
-  message?: string
-}
+export type { CreateSectionSuccessResponse, ListSectionsResponse }
 
 export async function POST(request: NextRequest, props: { params: Promise<{ projectId: string }> }) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -72,7 +63,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       )
     }
 
-    let body: { title?: string; after_section_id?: number }
+    let body: unknown
     try {
       body = await request.json()
     } catch {
@@ -87,47 +78,15 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       )
     }
 
-    const title = typeof body?.title === 'string' ? body.title.trim() : ''
-
-    if (!title) {
+    const input = sectionsCreateOperation.restRequest.safeParse(body)
+    if (!input.success) {
+      const { message, field, code } = describeSectionCreateIssue(input.error)
       return NextResponse.json(
-        {
-          success: false,
-          error: 'Validation error',
-          message: 'Missing required field: title',
-          details: { field: 'title', code: 'missing' }
-        },
+        { success: false, error: 'Validation error', message, details: { field, code } },
         { status: 400 }
       )
     }
-
-    if (title.length > 200) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Validation error',
-          message: 'title must be between 1 and 200 characters',
-          details: { field: 'title', code: 'invalid_length' }
-        },
-        { status: 400 }
-      )
-    }
-
-    const afterSectionId = body?.after_section_id != null
-      ? parseInt(String(body.after_section_id))
-      : undefined
-
-    if (afterSectionId != null && (isNaN(afterSectionId) || afterSectionId <= 0)) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Validation error',
-          message: 'after_section_id must be a positive integer',
-          details: { field: 'after_section_id', code: 'invalid_type' }
-        },
-        { status: 400 }
-      )
-    }
+    const { title, after_section_id: afterSectionId } = input.data
 
     const result = await createSection(
       {
@@ -247,7 +206,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
     }
 
     const searchParams = request.nextUrl.searchParams
-    const includeHidden = searchParams.get('include_hidden') === 'true'
+    const { include_hidden: includeHidden } = sectionsListOperation.restRequest.parse({ include_hidden: searchParams.get('include_hidden') })
 
     const parsedListQuery = readListQuery(searchParams)
     if (parsedListQuery.error) return parsedListQuery.error

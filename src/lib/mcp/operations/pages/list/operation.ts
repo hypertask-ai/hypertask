@@ -13,13 +13,8 @@ import {
 } from '@/lib/mcp/tasks/resolveTask'
 import { listPages } from '@/utils/controllers/pages/pageService'
 import { canAccessProject } from '@/lib/mcp/operations/pages/helpers'
-
-function parseQueryId(value: string | null): number | null {
-  if (value === null || !/^\d+$/.test(value)) return null
-
-  const id = Number(value)
-  return Number.isSafeInteger(id) && id > 0 ? id : null
-}
+import { readQueryParams } from '@/lib/mcp/registry/list-fields'
+import { pageFieldError, pagesListOperation } from '@/lib/mcp/registry/pages'
 
 export async function GET(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -66,64 +61,15 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    if (hasTaskIdentifier) {
-      const taskId = rawTaskId === null ? undefined : parseQueryId(rawTaskId)
-      if (taskId === null) {
-        return NextResponse.json(
-          buildFieldError(
-            'invalid_field',
-            'task_id',
-            'task_id must be a positive integer'
-          ),
-          { status: 400 }
-        )
-      }
+    const query = readQueryParams(pagesListOperation.restRequest, searchParams)
+    const input = pagesListOperation.restRequest.safeParse(query)
+    if (!input.success) {
+      return NextResponse.json(pageFieldError(input.error, query), { status: 400 })
+    }
+    const identifier = input.data
+    const { project_id: projectId } = identifier
 
-      const ticketNumber = rawTicketNumber?.trim() || undefined
-      if (rawTicketNumber !== null && ticketNumber === undefined) {
-        return NextResponse.json(
-          buildFieldError(
-            'invalid_field',
-            'ticket_number',
-            'ticket_number must be a non-empty string'
-          ),
-          { status: 400 }
-        )
-      }
-      const uniqueIndex = rawUniqueIndex === null
-        ? undefined
-        : parseQueryId(rawUniqueIndex)
-      if (uniqueIndex === null) {
-        return NextResponse.json(
-          buildFieldError(
-            'invalid_field',
-            'unique_index',
-            'unique_index must be a positive integer'
-          ),
-          { status: 400 }
-        )
-      }
-
-      const projectId = rawProjectId === null
-        ? undefined
-        : parseQueryId(rawProjectId)
-      if (projectId === null) {
-        return NextResponse.json(
-          buildFieldError(
-            'invalid_field',
-            'project_id',
-            'project_id must be a positive integer'
-          ),
-          { status: 400 }
-        )
-      }
-
-      const identifier = {
-        task_id: taskId,
-        ticket_number: ticketNumber,
-        unique_index: uniqueIndex,
-        project_id: projectId,
-      }
+    if (hasTaskIdentifier || projectId === undefined) {
       const validation = validateTaskIdentifier(identifier)
       if (!validation.valid) {
         return NextResponse.json(
@@ -150,18 +96,6 @@ export async function GET(request: NextRequest) {
 
       const pages = await listPages({ taskId: task.id, userId: ctx.user.id, standalonePagesEnabled: await standalonePagesEnabled(ctx.user.id), agentId: ctx.agentId, teamScope: ctx.teamScope })
       return NextResponse.json({ pages })
-    }
-
-    const projectId = parseQueryId(rawProjectId)
-    if (projectId === null) {
-      return NextResponse.json(
-        buildFieldError(
-          'invalid_field',
-          'project_id',
-          'project_id must be a positive integer'
-        ),
-        { status: 400 }
-      )
     }
 
     if (!(await canAccessProject(projectId, ctx))) {

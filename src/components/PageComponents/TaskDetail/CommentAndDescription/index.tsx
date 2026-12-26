@@ -33,6 +33,7 @@ import { taskDetailSpacing } from "@/lib/configs/taskDetail.config";
 import BaseCommentAndDescriptionContainer from "./BaseCommentAndDescriptionContainer";
 import RichTextPersonHovercards from "@/components/Common/RichTextPersonHovercards";
 import AgentRunActivityRow from "./AgentRunActivityRow";
+import { useFirstPaintThread } from "./useFirstPaintThread";
 import { TicketChatSessionsReminder } from "./TicketChatSessionsReminder";
 
 const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
@@ -113,9 +114,9 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
   };
   const descriptionRow = { index: descriptionVirtualIndex, key: "description", start: 0 };
   const taskInfoRow = { index: taskInfoVirtualIndex, key: "task-info", start: 0 };
-  const serverRenderedRows = taskInfoVirtualIndex >= 0
-    ? [taskInfoRow, descriptionRow]
-    : [descriptionRow];
+  const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
+  const { ticketStart, threadRows, firstUnreadRowId } = useFirstPaintThread(steadyRows && serverRowsShown);
+  const serverRenderedRows = [...(taskInfoVirtualIndex >= 0 ? [taskInfoRow] : []), descriptionRow, ...threadRows];
   const measuredItems = liveRowsShown ? virtualizer.getVirtualItems() : [];
   const pinnedLiveRow = !_mbl ? descriptionRow : (taskInfoVirtualIndex >= 0) ? taskInfoRow : null;
   const virtualItems = serverRowsShown
@@ -123,7 +124,6 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
     : liveRowsShown && pinnedLiveRow && !measuredItems.some((item) => item.index === pinnedLiveRow.index)
       ? [pinnedLiveRow, ...measuredItems]
       : measuredItems;
-  const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
   const naturalHeight = steadyRows && serverRowsShown;
   const measuredThreadHeight = !naturalHeight && (!cachedLayout || numberOfComments || numberOfUploadingComments)
     ? `${virtualizer.getTotalSize()}px`
@@ -146,6 +146,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
     >
       <RichTextPersonHovercards projectId={allowPerks ? currentTask?.projectId : undefined} />
       <div
+        data-ticket-start={ticketStart}
         data-ticket-initial-scroll-ready={newCommentsSnapshotReady && !serverRowsShown}
         style={{
           height: _mbl ? measuredThreadHeight : undefined,
@@ -260,6 +261,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
             <div
               key={vItem.key}
               data-index={vItem.index}
+              data-ticket-first-unread={vItem.key === firstUnreadRowId || undefined}
               ref={virtualizer.measureElement}
               style={{
                 ...rowPlacement(currentItemIndex, vItem.start),

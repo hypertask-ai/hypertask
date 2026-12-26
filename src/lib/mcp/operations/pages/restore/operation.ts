@@ -15,9 +15,9 @@ import {
 import {
   canAccessProject,
   isRequestBody,
-  parsePositiveInteger,
   resolvePageIdentifierAlias,
 } from '@/lib/mcp/operations/pages/helpers'
+import { pageFieldError, pagesRestoreOperation } from '@/lib/mcp/registry/pages'
 
 type RestorePageBody = {
   id?: unknown
@@ -66,17 +66,11 @@ export async function POST(request: NextRequest) {
     }
     const { identifier, field: identifierField } = identifierResult
 
-    const versionId = parsePositiveInteger(body.version_id)
-    if (versionId === null) {
-      return NextResponse.json(
-        buildFieldError(
-          body.version_id === undefined ? 'missing_field' : 'invalid_field',
-          'version_id',
-          'version_id must be a positive integer'
-        ),
-        { status: 400 }
-      )
+    const input = pagesRestoreOperation.restRequest.safeParse(body)
+    if (!input.success) {
+      return NextResponse.json(pageFieldError(input.error, body), { status: 400 })
     }
+    const { version_id: versionId } = input.data
 
     const existingPage = await getPage({ ...identifier, userId: ctx.user.id, standalonePagesEnabled: await standalonePagesEnabled(ctx.user.id), agentId: ctx.agentId, teamScope: ctx.teamScope })
     if (
