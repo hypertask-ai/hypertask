@@ -55,5 +55,5 @@ export function buildTicketSidebarBootScript({
     var overlay=window.innerWidth<Math.max(768,width+(${overlayTicket}?944:340));
     document.documentElement.style.setProperty('--ticket-sidebar-width',width+'px');
     document.documentElement.setAttribute('data-ticket-sidebar',!open?'closed':overlay?'overlay':'reserved');
-  }catch(e){}})();`;
+  }catch(error){console.warn('[ticketSidebarBoot] Could not restore the sidebar state',error instanceof Error?error.message:String(error));}})();`;
 }
