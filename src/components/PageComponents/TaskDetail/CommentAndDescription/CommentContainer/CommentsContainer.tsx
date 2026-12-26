@@ -9,7 +9,8 @@ import CommentText from "./CommentText";
 import { CommentOptions } from "./CommentOptions";
 import CommentTaskActivity from "./CommentTaskActivity";
 import { useRecoilState, useRecoilValue } from "@/lib/state";
-import { currentProjectAtom, currentUserAtom, showCommandsAtom } from "@/store";
+import { useTicketViewer } from "@/hooks/Task Detail/useTicketViewer";
+import { currentProjectAtom, showCommandsAtom } from "@/store";
 import { CommandMode } from "@/models/enums";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 import { useDescriptionAndCommentsContext } from "@/lib/contexts/TaskDetail/DescriptionProvider";
@@ -27,7 +28,7 @@ import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005
 const CommentReadReceipts = () => {
   const { comment } = useCommentsContext();
   const currentProject = useRecoilValue(currentProjectAtom);
-  const currentUser = useRecoilValue(currentUserAtom);
+  const currentUser = useTicketViewer();
 
   const seenByNames = useMemo(() => {
     const usersById = new Map(
@@ -79,7 +80,7 @@ const CommentsContainer = () => {
 
   const { updateStackedComments, editCommentHandler, replyToCommentHandler } =
     useDescriptionAndCommentsContext();
-  const [currentUser, _setCurrentUser] = useRecoilState(currentUserAtom);
+  const currentUser = useTicketViewer();
   const [, setShowCommands] = useRecoilState(showCommandsAtom);
   const isBlocker = (!comment.activity) && currentTask?.blockerCommentId === Number(comment.id);
   const bind = useDoubleTap(handleDoubleTap, 200, {
