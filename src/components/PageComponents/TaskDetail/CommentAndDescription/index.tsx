@@ -315,6 +315,7 @@ const ServerRenderedDescription = (author: DescriptionAuthor) => {
             <DescriptionReactions />
           </div>
           <DescriptionSubTask />
+          <LinkedPageList />
         </>
       )}
     </DescriptionContainer>

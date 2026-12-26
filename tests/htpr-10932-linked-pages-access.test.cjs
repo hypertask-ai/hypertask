@@ -1,12 +1,13 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
+const { stubFlags } = require("./helpers/flags.cjs");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const notes = { id: 4, publicId: "page-4", title: "Launch notes", updatedAt: null };
 
 function ticketReader({ enabled = true, findMany }) {
   return loadModule("src/utils/controllers/taskDetail/linkedPages.ts", {
-    "@/lib/flags": { isFeatureEnabled: async () => enabled },
+    "@/lib/flags": stubFlags({ "htpr-10932-pages-with-ticket": enabled }),
     "@/lib/prisma": { default: { pageTaskLink: { findMany } } },
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: (userId) => ({ teamId: { not: null }, OR: [{ ownerId: userId }] }) },
   }).linkedPages;

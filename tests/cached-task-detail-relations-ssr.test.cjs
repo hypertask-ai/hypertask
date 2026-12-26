@@ -20,6 +20,7 @@ function load({ task = null } = {}) {
     "@/lib/realtime/server": {},
     "@/lib/prisma": { __esModule: true, default: { task: { findFirst: async query => { queries.push(query); return task; } } } },
     "@/lib/mcp/tasks/resolveTask": {},
+    "./linkedPages": { linkedPages: async () => undefined },
     "@/lib/cycles": { CYCLE_WINDOW_SIZE: 4 },
     "@/lib/pullRequests/taskPullRequests": {},
     "@/lib/agents/publicAgent": { publicAgentSelect: {} },
