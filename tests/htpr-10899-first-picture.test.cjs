@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const React = require("react");
 const { renderToString } = require("react-dom/server");
 const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
+const { JSDOM } = require("jsdom");
 const { loadModule } = require("./helpers/loadModule.cjs");
 const { drawFirstPicture } = require("./helpers/firstPicture.cjs");
 
@@ -47,6 +48,17 @@ test("the first picture leaves out someone else's private agent, which the full 
   assert.doesNotMatch(rowsFor([{ userId: 5, agentId: "agent-a" }]), /Agents/);
   assert.match(rowsFor([{ userId: VIEWER, agentId: "agent-a" }]), /Agents/);
   assert.match(rowsFor([{ userId: 5, agentId: "agent-a", agent: { id: "agent-a", displayName: "Helper" } }]), /AgentsHelper/);
+});
+
+test("the left menu of the page someone came from stays while the first picture shows", (t) => {
+  const previous = Object.getOwnPropertyDescriptor(global, "document");
+  t.after(() => { if (previous) Object.defineProperty(global, "document", previous); else delete global.document; });
+  const menuShown = (from) => {
+    Object.defineProperty(global, "document", { configurable: true, value: new JSDOM(from).window.document });
+    return drawFirstPicture({ task, onPhone: false }).querySelector(".app-shell-rail")?.textContent;
+  };
+  assert.equal(menuShown('<aside class="app-shell-rail"><button>Inbox</button></aside>'), "Inbox");
+  assert.equal(menuShown("<main></main>"), undefined);
 });
 
 function openRealPage(cachedComments) {

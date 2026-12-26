@@ -142,6 +142,7 @@ function commentRow({ comment, folded, unread, firstUnread }: Thread["rows"][num
 export default function InstantTicketShell({ task }: { task: ITask }) {
   const isMbl = !!useContext(MobileViewContext);
   const railShown = useRecoilValue(appShellRailAtom) && !isMbl;
+  const [menu] = useState(() => globalThis.document?.querySelector(".app-shell-rail")?.outerHTML);
   const content = task.description_?.content ?? "";
   const description = useMemo(() => sanitizeDescriptionHtml(toEditorHtml(content)), [content]);
   const searchParams = useSearchParams();
@@ -188,7 +189,7 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
   );
   return (
     <div className={railShown ? "md:pl-[var(--app-shell-rail-w,48px)]" : undefined}>
-      {railShown && <div className="fixed left-0 top-0 h-[100svh] w-[var(--app-shell-rail-w,48px)] border-r-[1.3px] border-light-black-border-1 bg-containerBackground max-md:hidden" />}
+      {railShown && (menu ? <div inert dangerouslySetInnerHTML={{ __html: menu }} /> : <div className="fixed left-0 top-0 h-[100svh] w-[var(--app-shell-rail-w,48px)] border-r-[1.3px] border-light-black-border-1 bg-containerBackground max-md:hidden" />)}
       <div data-task-detail-path={`/detail/project-${task.projectId}/${task.uniqueIndex}`} data-instant-ticket-shell className="contents">
         <div className="@container flex min-h-screen w-full min-w-0 flex-col items-center bg-taskDetailPage">
           <div className={isMbl
