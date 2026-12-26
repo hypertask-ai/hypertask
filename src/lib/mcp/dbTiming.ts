@@ -34,7 +34,7 @@ export function createMcpTimingPool(config: PoolConfig): Pool {
   class TimingClient extends Client {
     private queryTail = Promise.resolve()
 
-    query: Client['query'] = (...args: any[]): any => {
+    override query: Client['query'] = (...args: any[]): any => {
       const run = () => super.query.apply(this, args as Parameters<Client['query']>)
       if (args.some(arg => typeof arg === 'function') || typeof args[0]?.submit === 'function') return run()
       const result = this.queryTail.then(run)
@@ -42,9 +42,9 @@ export function createMcpTimingPool(config: PoolConfig): Pool {
       return result
     }
 
-    connect(): Promise<Client>
-    connect(callback: ConnectCallback): void
-    connect(callback?: ConnectCallback): Promise<Client> | void {
+    override connect(): Promise<Client>
+    override connect(callback: ConnectCallback): void
+    override connect(callback?: ConnectCallback): Promise<Client> | void {
       if (!measuredAcquisitions) return callback ? super.connect(callback) : super.connect()
       const started = performance.now()
       const done = (err: Error | null) => {
@@ -57,9 +57,9 @@ export function createMcpTimingPool(config: PoolConfig): Pool {
   }
 
   class TimingPool extends Pool {
-    connect(): Promise<PoolClient>
-    connect(callback: AcquireCallback): void
-    connect(callback?: AcquireCallback): Promise<PoolClient> | void {
+    override connect(): Promise<PoolClient>
+    override connect(callback: AcquireCallback): void
+    override connect(callback?: AcquireCallback): Promise<PoolClient> | void {
       const store = mcpDbTimings.getStore()
       if (!store) return callback ? super.connect(callback) : super.connect()
       const started = performance.now()

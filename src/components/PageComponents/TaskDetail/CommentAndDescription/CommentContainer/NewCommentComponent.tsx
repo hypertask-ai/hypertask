@@ -25,6 +25,7 @@ import { Check } from "lucide-react";
 import MobileCreateTaskButton from "@/components/Global/MobileCreateTaskButton";
 import { ArchiveNotificationIcon } from "@/lib/IconsLocal";
 import useArchiveAndNavigate from "@/hooks/Task Detail/useArchiveAndNavigate";
+import usePublishComposerHeight from "@/hooks/Task Detail/usePublishComposerHeight";
 import RemindMeTaskDetail from "../../TaskOptions/RemindMeTaskDetail";
 import {
   getTiptapEditorForMode,
@@ -41,9 +42,10 @@ import { usePathname } from "next/navigation";
 import { getTaskDraftContent } from "@/components/RTE/draftSync";
 import { AudioButton } from "@/components/RTE/Components/AudioButton";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9939_INSTANT_TICKET_OPEN_FLAG } from "@/lib/flags/keys";
+import { HTPR_10738_STEADY_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-10738-steady-ticket-rows";
 
 const MOBILE_DOCK_FALLBACK_HEIGHT = 64;
+const RESTING_PHONE_COMPOSER_HEIGHT = 74;
 
 export function inboxActionsRowClassName(currentId: string | undefined, dropSelectedBoxClass: boolean): string {
   const rowClassName = "mb-[8px] flex items-center justify-evenly gap-[8px] text-text-light-gray";
@@ -57,7 +59,9 @@ const NewCommentComponent = () => {
       const openingSnippetRef = useRef(false);
       const [showTaskOptions, setShowTaskOptions] = useState(true);
       const [manualEditorHeight, setManualEditorHeight] = useState<number | null>(null);
-      const [composerHeight, setComposerHeight] = useState(0);
+      const _mbl = useContext(MobileViewContext);
+      const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
+      const [composerHeight, setComposerHeight] = useState(steadyRows && _mbl ? RESTING_PHONE_COMPOSER_HEIGHT : 0);
       const [viewportMetrics, setViewportMetrics] = useState<{
         layoutViewportHeight: number;
         visualViewportHeight: number;
@@ -77,9 +81,10 @@ const NewCommentComponent = () => {
             requestedEditorHeight: manualEditorHeight,
           })
         : null;
+      const composerSpace = composerHeight + (viewportGeometry?.bottomInset ?? 0);
+      usePublishComposerHeight(composerSpace);
       const {redirectAPI} = useSaveContent()
       const [currentUser, _setCurrentUser] = useRecoilState(currentUserAtom);
-      const _mbl = useContext(MobileViewContext);
       const pathname = usePathname();
       const dockVisible = shouldShowMobileDock(pathname);
       const [composerOpen, setMobileCommentComposerOpen] = useRecoilState(
@@ -100,13 +105,12 @@ const NewCommentComponent = () => {
         hasDraftContent ||
         Boolean(replyQuote);
       const [hasMountedCommentEditor, setHasMountedCommentEditor] = useState(shouldMountCommentEditor);
-      const instantTicketOpen = useFlag(HTPR_9939_INSTANT_TICKET_OPEN_FLAG);
       const [idleRecording, setIdleRecording] = useState(false);
       const pendingIdleDictationRef = useRef<{
         text: string;
         setContent?: boolean;
       } | null>(null);
-      const shouldRenderCommentEditor = shouldMountCommentEditor || hasMountedCommentEditor || (instantTicketOpen ? false : !_mbl);
+      const shouldRenderCommentEditor = shouldMountCommentEditor || hasMountedCommentEditor;
 
       const handleTaskOptions = (val:boolean) => setShowTaskOptions(val)
       const resetManualResizeIfEmpty = () => {
@@ -429,17 +433,14 @@ const NewCommentComponent = () => {
                       aria-hidden="true"
                       className="w-full shrink-0 bg-transparent"
                       style={{
-                        height:
-                          composerHeight + (viewportGeometry?.bottomInset ?? 0),
+                        height: composerSpace,
                       }}
                   />
               )}
 
               {_mbl && composerHeight > 0 && (
                 <MobileCreateTaskButton
-                  bottomOffset={
-                    composerHeight + (viewportGeometry?.bottomInset ?? 0)
-                  }
+                  bottomOffset={composerSpace}
                 />
               )}
   
@@ -447,8 +448,8 @@ const NewCommentComponent = () => {
                   <div
                       tabIndex={0}
                       onClick={handleOpenCommentEditor}
-                      onFocus={instantTicketOpen && !shouldRenderCommentEditor ? handleOpenCommentEditor : undefined}
-                      onPointerEnter={instantTicketOpen ? loadTiptap : undefined}
+                      onFocus={(!shouldRenderCommentEditor) ? handleOpenCommentEditor : undefined}
+                      onPointerEnter={loadTiptap}
                       ref={tiptapContainerRef}
                       id="comment"
                       data-testid="comment-composer"
@@ -460,7 +461,7 @@ const NewCommentComponent = () => {
                   >
                       <div className="pt-[20px] pb-1 px-[16px] w-full">
                         {shouldRenderCommentEditor ? (
-                          <Suspense fallback={instantTicketOpen ? <NewCommentPlaceholder isMbl={_mbl} /> : null}><Tiptap
+                          <Suspense fallback={<NewCommentPlaceholder isMbl={_mbl} />}><Tiptap
                               key={`comment-input-${_parsedTask.id}`}
                               allowPerks={allowPerks}
                               handleSave={redirectAPI}
@@ -528,6 +529,7 @@ const NewCommentComponent = () => {
                       <TaskOptions show={showTaskOptions}/>
                       <div className="rounded-lg [.ht-square-corners_&]:rounded-[4px] bg-newcomment-well px-[12px] py-[4px]">
                       {shouldRenderCommentEditor ? (
+                      <Suspense fallback={<NewCommentPlaceholder isMbl={_mbl} showIdleMic onIdleDictation={handleIdleDictation} />}>
                       <Tiptap
                         key={`comment-input-${_parsedTask.id}`}
                         allowPerks={allowPerks}
@@ -548,6 +550,7 @@ const NewCommentComponent = () => {
                         reply={replyQuote}
                         createNewComment={editMode==="comment" || editMode === "new-comment-ai"}
                       />
+                      </Suspense>
                       ) : (
                         <NewCommentPlaceholder
                           isMbl={_mbl}

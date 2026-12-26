@@ -52,6 +52,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 
 ## Gotchas
 
+- The agent webhook form is `src/components/Modals/Agent/AgentWebhookPanel.tsx`; saving needs an HTTPS endpoint and at least one event.
 - Signing keys stored encrypted (`enc:v1:`, HTPR-7624; every new or rotated key, and a 10-minute sweep encrypts old plain keys): a key that cannot be opened (wrong or replaced `BYOK_CIPHER_SECRET`, damaged value) makes the delivery fail with "Webhook signing key is unavailable" and no request is sent. The hint then shows `unavailable`.
 - Old plain-text keys must keep delivering until the backfill cron (`/api/cron/webhook-signing-key-sweep`, runs unconditionally) seals them.
 - Rollback floor: once any key is sealed, never revert below HTPR-7624 (older builds sign with the stored ciphertext and receivers reject deliveries). Roll back only to a build that can decrypt `enc:v1:` keys, or rotate affected webhook signing keys after fixing `BYOK_CIPHER_SECRET`.

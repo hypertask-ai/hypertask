@@ -48,7 +48,7 @@ const ActionRow = () => {
         } finally {
             setLoading(false)
         }
-
+        return undefined;
     }
 
     return (

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { FeatureFlagApprovalError } from "@/lib/flags";
+import type { AgentId } from "@/lib/ids";
 
 export const MANAGER_LEASE_LOCK_NAMESPACE = 8_010_801;
 export const MANAGER_GRANT_HEADER = "x-manager-grant";
@@ -42,14 +43,14 @@ function live(row: { releasedAt: Date | null; replacedAt: Date | null; expiresAt
 
 async function remember(
   tx: Prisma.TransactionClient,
-  input: { agentId: string; operationId: string; action: ManagerLeaseAction; grantHash: string; expiresAt: Date | null },
+  input: { agentId: AgentId | string; operationId: string; action: ManagerLeaseAction; grantHash: string; expiresAt: Date | null },
 ): Promise<void> {
   await tx.managerLeaseOperation.create({ data: input });
 }
 
 export async function readManagerLeaseOperation(
   tx: Prisma.TransactionClient,
-  input: { agentId: string; operationId: string },
+  input: { agentId: AgentId | string; operationId: string },
 ): Promise<{ action: string; expiresAt: Date | null } | null> {
   if (!OPERATION_ID.test(input.operationId)) {
     throw new ManagerLeaseError("operationId must be 16 to 64 url-safe characters", 400);
@@ -63,7 +64,7 @@ export async function readManagerLeaseOperation(
 
 export async function requireCurrentManagerGrant(
   tx: Prisma.TransactionClient,
-  input: { agentId: string; grant: string | null; now?: Date },
+  input: { agentId: AgentId | string; grant: string | null; now?: Date },
 ): Promise<void> {
   if (!input.grant) throw refusal("no grant sent");
   if (!GRANT_TOKEN.test(input.grant)) throw refusal("grant is malformed");
@@ -78,7 +79,7 @@ export async function requireCurrentManagerGrant(
 
 export async function applyManagerLeaseAction(
   tx: Prisma.TransactionClient,
-  input: { agentId: string; action: ManagerLeaseAction; operationId?: string; session?: string; grantHash?: string; ttlMinutes?: number; now?: Date },
+  input: { agentId: AgentId | string; action: ManagerLeaseAction; operationId?: string; session?: string; grantHash?: string; ttlMinutes?: number; now?: Date },
 ): Promise<{ expiresAt: Date | null }> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(CAST(${MANAGER_LEASE_LOCK_NAMESPACE} AS integer), 0)`;
   const now = input.now ?? new Date();

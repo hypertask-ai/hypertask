@@ -47,4 +47,4 @@ export const labelsFilterSchema = z.union([
 export const labelsAssignSchema = z
   .array(z.union([z.string(), z.number()]))
   .optional()
-  .describe('Label IDs to set on the task. Get available labels from get_user_context or list_projects (each project includes labels). Replaces existing labels; empty array removes all.');
+  .describe('Label IDs from list_projects or get_user_context. Replaces existing labels; an empty array removes all.');

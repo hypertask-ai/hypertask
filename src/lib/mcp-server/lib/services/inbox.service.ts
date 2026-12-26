@@ -7,32 +7,33 @@ import {
   InboxUnarchiveInputSchema,
   MoveTaskToInboxInputSchema,
 } from '../../validations/inbox.validation';
+import type { ProjectId, TaskId, TeamId, UserId } from "@/lib/ids";
 
 export interface InboxTab {
   idx: number;
   project: string;
   length: number;
   hasUnseen: boolean;
-  projectId: number | null;
+  projectId: ProjectId | number | null;
 }
 
 export interface InboxNotification {
   id: number;
   type: string;
   status: string;
-  userId: number;
-  taskId: number;
-  projectId: number;
+  userId: UserId | number;
+  taskId: TaskId | number;
+  projectId: ProjectId | number;
   seen: boolean;
   createdAt: string;
   comment?: unknown;
   reaction?: unknown;
   assignee?: unknown;
   notification_invite?: unknown;
-  project?: { id: number; title: string; name?: string; teamId?: number };
+  project?: { id: number; title: string; name?: string; teamId?: TeamId | number };
   task?: {
     id: number;
-    projectId: number;
+    projectId: ProjectId | number;
     uniqueIndex: number;
     title: string;
     ticketNumber: string;
@@ -71,8 +72,8 @@ export type InboxUnarchiveResponse = InboxArchiveResponse;
 export interface MoveTaskToInboxResponse {
   success: boolean;
   message?: string;
-  taskId?: number;
-  userId?: number;
+  taskId?: TaskId | number;
+  userId?: UserId | number;
   error?: string;
 }
 

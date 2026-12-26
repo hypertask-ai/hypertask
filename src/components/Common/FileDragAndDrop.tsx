@@ -71,6 +71,7 @@ const FileDragOverlay: React.FC<FileDragOverlayProps> = ({
         element.removeEventListener("drop", handleDrop);
       };
     }
+    return undefined;
   }, [handleDrag, handleDragIn, handleDragOut, handleDrop]);
 
   if (!allowDrop) return <>{children}</>;

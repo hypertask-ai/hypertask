@@ -3,7 +3,7 @@ import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { startServerSearch } from "./startServerSearch";
 import SearchComp from "./SearchComp";
 import { Metadata } from "next";
-import { Suspense } from "react";
+import ServerDrawnBoundary from "@/components/Common/ServerDrawnBoundary";
 import { redirect } from "next/navigation";
 import { IUser } from "@/models/model";
 
@@ -63,7 +63,7 @@ export default async function Page(
     : undefined;
 
   return (
-    <Suspense fallback={<>Loading...</>}>
+    <ServerDrawnBoundary>
       <SearchComp
         _searchTerm={searchTerm}
         _initialTabIndex={initialTabIndex}
@@ -81,6 +81,6 @@ export default async function Page(
           sessionUser.userId === currentUser.id
         }
       />
-    </Suspense>
+    </ServerDrawnBoundary>
   );
 }

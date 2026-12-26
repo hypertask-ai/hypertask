@@ -15,25 +15,29 @@ export function createGetUserContextTool(context: ToolContext) {
       inputSchema: z.object({}),
       execute: async () => {
         sendStatus("hypertask_get_user_context");
-        const dbUser = await prisma.user.findUnique({
-          where: { id: user.id },
-          select: { accountId: true },
-        });
         const [ownedTeams, memberRows, projects, agentsByUser] =
           await Promise.all([
-            dbUser?.accountId
-              ? prisma.team.findMany({
-                where: { googleAccountId: dbUser.accountId },
-                select: { id: true, title: true },
-              })
-              : [],
+            (async () => {
+              const dbUser = await prisma.user.findUnique({
+                where: { id: user.id },
+                select: { accountId: true },
+              });
+              return dbUser?.accountId
+                ? prisma.team.findMany({
+                  where: { googleAccountId: dbUser.accountId },
+                  select: { id: true, title: true },
+                })
+                : [];
+            })(),
             prisma.member_Team.findMany({
+              relationLoadStrategy: "join",
               where: { userId: user.id, status: "Accepted" },
               include: {
                 team: { select: { id: true, title: true } },
               },
             }),
             prisma.project.findMany({
+              relationLoadStrategy: "join",
               where: {
                 status: "Normal",
                 ...getProjectWhere(user.id),

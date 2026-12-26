@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import type { IApiClient } from '../../types/index';
 import { logger } from '../../utils/logger';
 import { generateCorrelationId } from '../../utils/correlation';
@@ -14,7 +15,7 @@ export interface TaskSearchResult {
   description: string;
   boardId: number;
   boardTitle: string;
-  projectId: number;
+  projectId: ProjectId | number;
   section: string;
   createdAt: string;
   link?: {

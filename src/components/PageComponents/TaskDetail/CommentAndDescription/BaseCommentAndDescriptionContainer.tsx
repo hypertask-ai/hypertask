@@ -2,6 +2,7 @@ import React, { FC, ReactNode, RefObject, useContext } from 'react'
 import { MobileViewContext } from '@/lib/contexts/mobileContext'
 import { cn } from '@/utils/undoActions/helperFuncs';
 
+const LONG_THREAD_EXTRA_ROOM = 50;
 
 interface BaseCommentAndDescriptionContainerProps {
   children: ReactNode;
@@ -15,6 +16,7 @@ const BaseCommentAndDescriptionContainer:FC<BaseCommentAndDescriptionContainerPr
     <div
       ref={ref}
       data-testid="ticket-thread"
+      data-ticket-extra-room={_mbl && showScrollToTop ? LONG_THREAD_EXTRA_ROOM : undefined}
       style={{ flex: 1 }}
       className={cn(`
         scrollbar-none no-scrollbar

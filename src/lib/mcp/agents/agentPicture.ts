@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { AgentId } from "@/lib/ids";
 import { MCP_ATTACHMENT_MAX_INLINE_BYTES, normalizeMime } from '@/lib/mcp/attachments/constants'
 import { bufferMatchesDeclaredMime } from '@/lib/mcp/attachments/magicBytes'
 import { MCP_ATTACHMENT_MAX_BASE64_CHARACTERS, decodeBase64Data } from '@/lib/mcp/attachments/validateBody'
@@ -44,15 +45,15 @@ export function parseAgentPicture(value: unknown): AgentPictureParse {
   return { ok: true, picture: { contentType, buffer } }
 }
 
-const agentPictureKeyPrefix = (agentId: string) => `${TASK_ATTACHMENT_PREFIX}/agent-pictures/${agentId}/`
+const agentPictureKeyPrefix = (agentId: AgentId | string) => `${TASK_ATTACHMENT_PREFIX}/agent-pictures/${agentId}/`
 
-export function storeAgentPicture(agentId: string, picture: AgentPicture): Promise<string> {
+export function storeAgentPicture(agentId: AgentId | string, picture: AgentPicture): Promise<string> {
   const extension = PICTURE_EXTENSIONS.get(picture.contentType)
   const key = `${agentPictureKeyPrefix(agentId)}${randomUUID()}.${extension}`
   return uploadTaskAttachmentToS3(picture.buffer, key, picture.contentType, key)
 }
 
-export async function deleteAgentPicture(agentId: string, photoURL: string | null) {
+export async function deleteAgentPicture(agentId: AgentId | string, photoURL: string | null) {
   const prefix = agentPictureKeyPrefix(agentId)
   const managedUrl = getHypertasksStoragePublicUrl(prefix)
   const name = photoURL?.startsWith(managedUrl) ? photoURL.slice(managedUrl.length) : ''

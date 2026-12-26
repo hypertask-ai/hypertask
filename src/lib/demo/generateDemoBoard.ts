@@ -3,6 +3,7 @@ import { generateText, Output, type LanguageModelUsage } from "ai";
 import { createFundingGatewayLanguageModel } from "@/app/api/ai/_lib/aiFunding";
 import { logAiUsage } from "@/app/api/ai/_lib/aiUsage";
 import { z } from "zod";
+import type { TeamId } from "@/lib/ids";
 
 import { cappedDemoModel, demoCapsEnabled } from "./demoAllowance";
 import { backgroundClaudeModelEnabled } from "@/app/api/ai/_lib/planGate";
@@ -87,7 +88,7 @@ function ensureMinimumDueDates(board: DemoBoard): DemoBoard {
   return board;
 }
 
-export async function generateDemoBoard(purpose: string, teamId?: string): Promise<DemoBoard> {
+export async function generateDemoBoard(purpose: string, teamId?: TeamId | string): Promise<DemoBoard> {
   const apiKey = process.env.DEMO_AI_GATEWAY_API_KEY?.trim();
   if (!apiKey) {
     throw new DemoBoardGenerationUnavailableError();

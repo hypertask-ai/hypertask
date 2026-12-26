@@ -236,6 +236,7 @@ export const useTutorialKeyboard = (context: TutorialContext) => {
       if (keyDownSceneHandlers[`scene${activeScene.index}`]) {
         keyDownSceneHandlers[`scene${activeScene.index}`](e);
       }
+      return undefined;
     },
     [
       controller,

@@ -5,7 +5,7 @@ import { Filter, Search, Settings, Sparkles } from "lucide-react";
 import { ModalBody, ModalFooter } from "reactstrap";
 import { useRecoilState } from "@/lib/state";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
+import { getJson } from "@/lib/httpClient";
 import type { BoardHygieneReport } from "@/lib/boardHygiene";
 import { projectLabelsPrefix, useGetAllProjectLabels } from "@/hooks/MultiPages/useGetAllProjectLabels";
 import EditSingleLabel from "./EditSingleLabel";
@@ -37,9 +37,9 @@ const ManageLabels = ({onClose}: Props) => {
     const { data: hygiene, isPending: hygienePending, isError: hygieneError } = useQuery({
       queryKey: ["boardHygiene", currentProject?.id, labelsFromTQ, currentProject?.project_view?.allViews, currentProject?.section?.map(section => section.wipLimit), false],
       enabled: !!currentProject?.id,
-      queryFn: async () => (await axios.get<{ report: BoardHygieneReport }>("/api/projects/hygiene", {
-        params: { projectId: currentProject?.id },
-      })).data.report,
+      queryFn: async () => (await getJson<{ report: BoardHygieneReport }>(
+        `/api/projects/hygiene?projectId=${currentProject?.id}`,
+      )).report,
     });
     const labels: ILabel[] = Array.isArray(labelsFromTQ) ? labelsFromTQ : [];
     const projectSavedViews = currentProject?.project_view?.allViews;

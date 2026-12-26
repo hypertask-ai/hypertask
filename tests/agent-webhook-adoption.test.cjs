@@ -26,20 +26,22 @@ const jiti = jitiModule.createJiti
 test("agent webhook discovery is complete and test deliveries use the durable queue", () => {
   const events = read("src/lib/agentWebhooks/events.ts");
   const outbox = read("src/lib/agentWebhooks/outbox.ts");
-  const api = read("src/lib/mcp/operations/webhooks/operation.ts");
 
   assert.match(events, /AGENT_WEBHOOK_EVENT_DEFINITIONS/);
   assert.match(events, /signedContent: "<X-Hypertask-Timestamp>\.<raw request body>"/);
   assert.match(events, /documentationUrl: "https:\/\/docs\.hypertask\.ai\/mcp\/agent-webhooks\/"/);
   assert.match(outbox, /event: "webhook\.test"/);
   assert.match(outbox, /queueAgentWebhookDelivery\(deliveryId\)/);
-  assert.match(api, /'configure',\s*'test',\s*'replay',\s*'rotate'/);
+  const { agentWebhookOperation } = jiti(path.join(root, "src/lib/mcp/registry/webhooks.ts"));
+  for (const action of ["configure", "test", "replay", "rotate"]) {
+    assert.equal(agentWebhookOperation.restRequest.parse({ agent_id: "self", action }).action, action);
+  }
 });
 
 test("MCP, AI Chat, and HyperAI expose the agent webhook contract safely", () => {
   const registry = read("src/lib/mcp-server/tools/index.ts");
   const metadata = read("src/lib/mcp-server/config/tool-metadata.ts");
-  const validation = read("src/lib/mcp-server/validations/webhook.validation.ts");
+  const validation = read("src/lib/mcp/registry/webhooks.ts");
   const aiChat = read("src/app/api/ai/chat/stream/route.ts");
   const hyperAi = read("src/app/api/ai/_lib/hyperAiTools.ts");
 
@@ -47,7 +49,7 @@ test("MCP, AI Chat, and HyperAI expose the agent webhook contract safely", () =>
   assert.match(metadata, /buildToolName\('agent_webhook'\)/);
   assert.doesNotMatch(
     validation,
-    /agent_id:[\s\S]{0,160}\.default\("self"\)/,
+    /agent(?:_id|WebhookIdSchema)[\s\S]{0,160}\.default\(['"]self['"]\)/,
     "human MCP credentials must not receive a native-agent-only default",
   );
   assert.match(validation, /Use self with agent credentials/);

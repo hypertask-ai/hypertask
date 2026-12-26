@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 
+import type { ProjectId, TaskId } from "@/lib/ids";
 import { taskBaseUri } from "@/utils";
 import { GOOGLE_CALENDAR_API_BASE, GOOGLE_CALENDAR_REVOKE_URL } from "./paths";
 import { readBoundedGoogleJson } from "./response";
@@ -13,7 +14,7 @@ const TIMED_EVENT_DURATION_MS = 60 * 60 * 1000;
 export type GoogleCalendarTask = {
   dueDate: Date;
   id: number;
-  projectId: number;
+  projectId: ProjectId | number;
   section: string;
   ticketNumber: string | null;
   title: string;
@@ -162,7 +163,7 @@ export async function revokeGoogleToken(
   await response.body?.cancel();
 }
 
-export function googleCalendarEventId(taskId: number): string {
+export function googleCalendarEventId(taskId: TaskId | number): string {
   return `htask${taskId.toString(32)}`;
 }
 

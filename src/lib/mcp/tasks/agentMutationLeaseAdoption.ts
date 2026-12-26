@@ -1,10 +1,11 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 
+import type { AgentId, TaskId, UserId } from '@/lib/ids'
 import { MIN_LEASE_TTL_SECONDS, clampLeaseTtlSeconds } from './lease'
 
 type LeaseAdoptionState = {
-  agentId: string
-  userId: number
+  agentId: AgentId | string
+  userId: UserId | number
   ttlSeconds: number
   adoptedTaskIds: Set<number>
   leaseReferencesByTaskId: Map<
@@ -21,8 +22,8 @@ export type LeaseAdoptionGrant = {
 
 export function withAgentMutationLeaseAdoption<T>(
   actor: {
-    agentId?: string | null
-    userId?: number | null
+    agentId?: AgentId | string | null
+    userId?: UserId | number | null
     ttlSeconds?: number
   },
   run: () => Promise<T>
@@ -53,7 +54,7 @@ type LeaseAdoptionDb = {
 
 export async function withAdoptedAgentMutationLease<T>(
   db: LeaseAdoptionDb,
-  actor: { agentId?: string | null; userId?: number | null; ttlSeconds?: number },
+  actor: { agentId?: AgentId | string | null; userId?: UserId | number | null; ttlSeconds?: number },
   run: () => Promise<T>
 ): Promise<T> {
   return withAgentMutationLeaseAdoption(actor, async () => {
@@ -110,9 +111,9 @@ export async function releaseAdoptedAgentMutationLeases(
 }
 
 export function recordAgentMutationLeaseToken(
-  agentId: string,
-  userId: number,
-  taskId: number,
+  agentId: AgentId | string,
+  userId: UserId | number,
+  taskId: TaskId | number,
   leaseToken: string,
   referenceToken: string
 ): void {
@@ -123,17 +124,17 @@ export function recordAgentMutationLeaseToken(
 }
 
 export function hasAgentMutationLeaseAdoptionScope(
-  agentId: string,
-  userId: number
+  agentId: AgentId | string,
+  userId: UserId | number
 ): boolean {
   const state = adoptionStorage.getStore()
   return state?.agentId === agentId && state.userId === userId
 }
 
 export function hasRecordedAgentMutationLeaseToken(
-  agentId: string,
-  userId: number,
-  taskId: number,
+  agentId: AgentId | string,
+  userId: UserId | number,
+  taskId: TaskId | number,
   token: string
 ): boolean {
   const state = adoptionStorage.getStore()
@@ -143,9 +144,9 @@ export function hasRecordedAgentMutationLeaseToken(
 }
 
 export function consumeAgentMutationLeaseAdoption(
-  agentId: string,
-  userId: number,
-  taskId: number
+  agentId: AgentId | string,
+  userId: UserId | number,
+  taskId: TaskId | number
 ): LeaseAdoptionGrant | null {
   const state = adoptionStorage.getStore()
   if (!state) return null

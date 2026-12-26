@@ -234,7 +234,7 @@ test("GET /api/mcp/webhooks starts subscription read with project lookup and hid
       validateMcpRouteAuth: async () => ({ user: { id: 9 }, agentId: null, teamScope: null }),
     },
     "@/lib/mcp/agents/readRoleGuard": { requireAgentWriteRole: async () => null },
-    "@/lib/api/refusal": { refusalOf: () => null, refusalResponse: () => null },
+    "@/lib/api/refusal": { RefusalError: class extends Error {}, refusalOf: () => null, refusalResponse: () => null },
     "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: () => {} },
     "@/lib/webhooks/signingKeyStore": {
       sealWebhookSigningKey: (value) => value,

@@ -1,3 +1,4 @@
+import type { ProjectId } from '@/lib/ids'
 import { RefusalError } from '@/lib/api/refusalError'
 
 export const LIST_FILTER_KEYS = [
@@ -548,7 +549,7 @@ export function applyCollectionQuery<T extends object>(
 
 export function taskUrlFromListItem(task: {
   ticketNumber?: string | null
-  projectId?: number | null
+  projectId?: ProjectId | number | null
   uniqueIndex?: number | null
   url?: string
 }): string | undefined {
@@ -568,7 +569,7 @@ export type TaskLinkInfo = {
 
 export function taskLinkFromListItem(task: {
   ticketNumber?: string | null
-  projectId?: number | null
+  projectId?: ProjectId | number | null
   uniqueIndex?: number | null
 }): TaskLinkInfo | undefined {
   const url = taskUrlFromListItem(task)
@@ -582,7 +583,7 @@ export function taskLinkFromListItem(task: {
 
 export function withTaskPresentation<T extends {
   ticketNumber?: string | null
-  projectId?: number | null
+  projectId?: ProjectId | number | null
   uniqueIndex?: number | null
   url?: string
   link?: TaskLinkInfo

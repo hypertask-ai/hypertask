@@ -1,3 +1,4 @@
+import type { UserId } from '@/lib/ids'
 import { featureFlagsForUser } from '@/lib/flags'
 import { DECISIONS_GUIDANCE } from '@/lib/mcp/decisionsGuidance'
 import { FEATURE_FLAG_DEFINITIONS } from '@/lib/flags/definitions'
@@ -12,7 +13,7 @@ const CORE_DESTINATIONS = [
 
 const CORE_NAMES = new Set(CORE_DESTINATIONS.map(({ name }) => name.toLowerCase()))
 
-export async function getFeatureCatalog(userId: number) {
+export async function getFeatureCatalog(userId: UserId | number) {
   const availability = await featureFlagsForUser(userId)
   const features = FEATURE_FLAG_DEFINITIONS.flatMap(({ key, kind, description, shippedOn }) => {
     const name = key.replace(/^htpr-\d+-/, '').replace(/-/g, ' ')
@@ -25,7 +26,7 @@ export async function getFeatureCatalog(userId: number) {
   ]
 }
 
-export async function getFeaturePageWarnings(title: string, userId: number) {
+export async function getFeaturePageWarnings(title: string, userId: UserId | number) {
   const normalizedTitle = title.trim().replace(/\s+/g, ' ').toLowerCase()
   const destinations = [
     { name: 'Inbox', url: 'https://app.hypertask.ai/inbox', titles: /\binbox\b/ },

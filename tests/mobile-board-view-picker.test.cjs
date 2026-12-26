@@ -196,12 +196,14 @@ test("a failed switch keeps the picker open with a retry message", async () => {
   assert.equal(bugs.disabled, false);
 });
 
-test("Escape dismisses the picker and a missing active view has a safe fallback", async () => {
-  const container = await renderPicker({ activeViewId: "deleted" });
+test("Escape dismisses the picker and an unknown view shows the board's own name, not the first view in the list", async () => {
+  const container = await renderPicker({ activeViewId: "deleted", fallbackLabel: "QA Sandbox" });
   const trigger = container.querySelector('button[aria-haspopup="dialog"]');
-  assert.match(trigger.textContent, /Hypertask Product/);
+  assert.equal(trigger.textContent.trim(), "QA Sandbox");
 
   await click(trigger);
+  assert.equal(document.activeElement, container.querySelector("[aria-label='Board views'] button"));
+  assert.equal(container.querySelector("[aria-current='true']"), null);
   await act(async () => {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
   });

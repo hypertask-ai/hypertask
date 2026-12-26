@@ -21,7 +21,7 @@ const MobileTopBarActions = ({
   currentUser,
   onCalendar,
 }: {
-  currentUser: IUser;
+  currentUser: IUser | null;
   onCalendar: boolean;
 }) => {
   const setCalendarBoardsOpen = useSetRecoilState(
@@ -87,13 +87,15 @@ const MobileTopBarActions = ({
         onClick={openProfile}
         className={MOBILE_TARGET}
       >
-        <UserAvatar
-          alt={profileLabel}
-          name={currentUser.displayName || currentUser.email}
-          photoURL={currentUser.photoURL}
-          size={28}
-          title={currentUser.displayName || currentUser.email}
-        />
+        {currentUser && (
+          <UserAvatar
+            alt={profileLabel}
+            name={currentUser.displayName || currentUser.email}
+            photoURL={currentUser.photoURL}
+            size={28}
+            title={currentUser.displayName || currentUser.email}
+          />
+        )}
       </button>
     </>
   );

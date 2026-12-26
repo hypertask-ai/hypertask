@@ -4,7 +4,6 @@ import useHandleKeydownBasic from '@/hooks/General/useHandleKeydownBasic';
 import useHandleMouseGlobal from '@/hooks/General/useHandleMouse';
 import { IProject, IView } from '@/models/model';
 import { deepCopy } from '@/utils/helperFunctions/helperFunctions';
-import axios from 'axios';
 import React, { useEffect, useMemo, useState } from 'react'
 import { Check, LayoutGrid, Lock, Rows3, Settings, UsersRound } from "lucide-react";
 
