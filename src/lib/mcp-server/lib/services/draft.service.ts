@@ -6,10 +6,11 @@ import {
   ListDraftsInputSchema,
   validateAndSanitizeDraftCrudInput,
 } from '../../validations/draft.validation';
+import type { TaskId } from "@/lib/ids";
 
 export interface DraftDetail {
   id: number;
-  taskId: number;
+  taskId: TaskId | number;
   ticketNumber?: string;
   draftType: 'comment' | 'description';
   text: string;

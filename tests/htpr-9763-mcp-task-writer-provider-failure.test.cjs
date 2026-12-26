@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { assertProblemBody } = require("./helpers/problem-document.cjs");
 const { load } = require("./task-route-loader.cjs");
 const { loadRouteWrapper } = require("./helpers/mcp-route-wrapper.cjs");
 const { createAiFundingStub } = require("./helpers/ai-funding-stub.cjs");
@@ -71,7 +72,7 @@ test("a provider credit failure answers 502 and files only the classified AI rep
   const { status, body } = await h.post();
 
   assert.equal(status, 502);
-  assert.deepEqual(body, { success: false, error: "Insufficient credits on the AI Gateway" });
+  assertProblemBody(body, { success: false, error: "Insufficient credits on the AI Gateway" }, "bad_gateway");
   assert.deepEqual(h.crashReports, []);
   assert.equal(h.aiReports.length, 1);
   assert.equal(h.aiReports[0].extra.errorClass, "credit_exhausted");
@@ -83,7 +84,7 @@ test("an unclassified failure stays 500 and files an MCP crash report that names
   const { status, body } = await h.post();
 
   assert.equal(status, 500);
-  assert.deepEqual(body, { success: false, error: "draft.html is undefined" });
+  assertProblemBody(body, { success: false, error: "draft.html is undefined" }, "internal_error");
   assert.equal(h.aiReports.length, 1);
   assert.equal(h.aiReports[0].extra.errorClass, "provider_error");
   assert.equal(h.crashReports.length, 1);
@@ -98,7 +99,7 @@ test("an empty draft keeps its 500 and JSON contract and reports its cause once"
   const { status, body } = await h.post();
 
   assert.equal(status, 500);
-  assert.deepEqual(body, { success: false, error: "Could not write this task, try again" });
+  assertProblemBody(body, { success: false, error: "Could not write this task, try again" }, "internal_error");
   assert.equal(h.crashReports.length, 1);
   assert.equal(h.crashReports[0].extra.errorName, "Error");
   assert.match(h.crashReports[0].stack, /\n\s+at /);

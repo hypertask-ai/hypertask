@@ -15,6 +15,11 @@ const taskIdSchema = z.coerce.number().int().positive();
 export const taskIdOneOrManySchema = z.union([taskIdSchema, z.array(taskIdSchema)]);
 export const ticketNumberOneOrManySchema = z.union([ticketNumberSchema, z.array(ticketNumberSchema)]);
 
+const dropEmpty = (value: unknown) => (Array.isArray(value) ? value.filter(Boolean) : value || undefined);
+
+export const restIdentifier = <T extends z.ZodType>(schema: T) =>
+  z.preprocess(dropEmpty, schema.optional()).optional();
+
 const asArray = (value: unknown) =>
   value === undefined || Array.isArray(value) ? value : [value];
 

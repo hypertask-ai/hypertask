@@ -5,10 +5,21 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { BODY_FIELDS, BODY_VALIDATORS, createSchemaReader, isUntyped, operationKey, QUERY_VALIDATORS } from "./openapi-schemas.mjs";
 
+export const SPEC_FILE = "src/generated/openapi.json";
+export const ROUTES_FILE = "src/generated/mcp-routes.json";
 export const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"];
 const BODY_METHODS = new Set(["POST", "PUT", "PATCH"]);
 const DYNAMIC_SEGMENT = /^\[(\.\.\.)?([^\]]+)\]$/;
+const CATCH_ALL_ROUTE = /\/\[\.\.\.[^\]]+\]$/;
+const DESTRUCTURED_EXPORT = /^export\s+(?:const|let|var)\s+\{([^}]*)\}\s*=/gm;
+const OWN_QUERY_CHECK = /\brejectUnknownQueryParams\(/;
+const IGNORED_CLIENT_QUERY = {
+  "/api/mcp/agents": ["project_id"],
+  "/api/mcp/inbox/list": ["user_id"],
+  "/api/mcp/tasks/next": ["cursor"],
+};
 const JSON_OBJECT = { "application/json": { schema: { type: "object" } } };
 const JSON_BODY_READ = /\b(?:request|req)\.json\(\)|readJsonBody|readMcpRouteJsonBody/;
 const OPERATION_IMPORT = /from\s+["'](@\/lib\/mcp\/operations\/[^"']+)["']/g;
@@ -19,9 +30,48 @@ const ERROR_RESPONSES = {
   401: ["Unauthorized", "The bearer token is missing or invalid"],
   403: ["Forbidden", "The caller lacks access to this resource"],
   404: ["NotFound", "The resource does not exist"],
+  409: ["Conflict", "The request conflicts with the current state of the resource"],
+  422: ["UnprocessableContent", "The request is well formed but cannot be processed"],
   429: ["TooManyRequests", "The caller exceeded its rate limit"],
   500: ["InternalServerError", "The server failed to handle the request"],
 };
+const ERROR_SCHEMA = {
+  type: "object",
+  properties: {
+    success: { const: false },
+    error: { type: "string" },
+    message: { type: "string" },
+    code: { type: "string" },
+    field: { type: "string" },
+    allowed_values: { type: "array", items: { type: ["string", "number", "boolean", "null"] } },
+  },
+  anyOf: [{ required: ["error"] }, { required: ["message"] }],
+};
+const PROBLEM_SCHEMA = {
+  type: "object",
+  description: "RFC 9457 Problem Details with the legacy Hypertask error fields",
+  properties: {
+    type: { type: "string", format: "uri-reference" },
+    title: { type: "string" },
+    status: { type: "integer" },
+    detail: { type: "string" },
+    instance: { type: "string", format: "uri-reference" },
+    ...ERROR_SCHEMA.properties,
+  },
+  required: ["type", "title", "status", "detail"],
+};
+const ERROR_CONTENT = {
+  "application/problem+json": { schema: { $ref: "#/components/schemas/ProblemDetails" } },
+  "application/json": { schema: { $ref: "#/components/schemas/Error" } },
+};
+const IDEMPOTENCY_KEY_PARAMETER = {
+  name: "Idempotency-Key",
+  in: "header",
+  required: false,
+  description: "Unique key for this write. A retry with the same key and body does not repeat the write.",
+  schema: { type: "string", maxLength: 256 },
+};
+const RETRY_AFTER = { "Retry-After": { description: "Seconds to wait before retrying", schema: { type: "integer" } } };
 const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const byCodeUnit = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
@@ -53,6 +103,12 @@ export function extractRouteMethods(source) {
   return HTTP_METHODS.filter((method) => names.has(method));
 }
 
+function servedMethods(source) {
+  const destructured = Array.from(source.matchAll(DESTRUCTURED_EXPORT), ([, names]) => names.split(",").map((name) => name.split(":").pop().trim())).flat();
+  const exported = new Set([...extractRouteMethods(source), ...destructured]);
+  return HTTP_METHODS.filter((method) => exported.has(method));
+}
+
 function walk(directory) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const target = path.join(directory, entry.name);
@@ -71,7 +127,7 @@ export function discoverRoutes(root = defaultRoot) {
       const methods = extractRouteMethods(source);
       if (methods.length === 0) throw new Error(`No HTTP method export found in ${path.relative(root, file)}`);
       const operations = Array.from(source.matchAll(OPERATION_IMPORT), ([, spec]) => path.join(root, "src", `${spec.slice(2)}.ts`));
-      return { route, methods, sources: [source, ...operations.map((operation) => fs.readFileSync(operation, "utf8"))] };
+      return { route, file, methods, sources: [source, ...operations.map((operation) => fs.readFileSync(operation, "utf8"))] };
     })
     .sort((left, right) => byCodeUnit(left.route, right.route));
 }
@@ -94,15 +150,15 @@ function handlerSource(sources, method) {
   return sources.flatMap((text) => text.split(/^(?=export\b)/m).filter((chunk) => start.test(chunk))).join("\n");
 }
 
-function successResponses(handler, sources) {
+function successResponses(handler, sources, responseSchema) {
   const statuses = [...new Set(Array.from(handler.matchAll(/\bstatus:\s*(20[0124])\b/g), ([, status]) => status))];
   const whole = sources.join("\n");
   if (statuses.length === 0 && /status:\s*404\b/.test(whole) && !/\.json\(|status:\s*2\d\d/.test(whole)) return {};
-  const content = (status) => (status === "204" ? {} : { content: JSON_OBJECT });
+  const content = (status) => (status === "204" ? {} : { content: responseSchema ? { "application/json": { schema: responseSchema } } : JSON_OBJECT });
   return Object.fromEntries((statuses.length > 0 ? statuses : ["200"]).map((status) => [status, { description: SUCCESS_RESPONSES[status], ...content(status) }]));
 }
 
-function buildOperation(method, route, job, sources) {
+function buildOperation(method, route, job, sources, { requestSchema, queryParameters, acceptsIdempotencyKey }, responseSchema) {
   const tag = job ? job.id : UNMAPPED_TAG.name;
   const operation = {
     operationId: operationId(method, route),
@@ -110,12 +166,16 @@ function buildOperation(method, route, job, sources) {
     description: job ? job.title : UNMAPPED_TAG.description,
     tags: [tag],
   };
+  const parameters = acceptsIdempotencyKey ? [...queryParameters, { $ref: "#/components/parameters/IdempotencyKey" }] : queryParameters;
+  if (parameters.length > 0) operation.parameters = parameters;
   const handler = handlerSource(sources, method);
-  if (BODY_METHODS.has(method) || JSON_BODY_READ.test(handler)) {
+  if (requestSchema) {
+    operation.requestBody = { required: (requestSchema.anyOf ?? [requestSchema]).every(({ required }) => required?.length > 0), content: { "application/json": { schema: requestSchema } } };
+  } else if (BODY_METHODS.has(method) || JSON_BODY_READ.test(handler)) {
     operation.requestBody = { required: false, content: JSON_OBJECT };
   }
   operation.responses = {
-    ...successResponses(handler, sources),
+    ...successResponses(handler, sources, responseSchema),
     ...Object.fromEntries(
       Object.entries(ERROR_RESPONSES).map(([status, [name]]) => [status, { $ref: `#/components/responses/${name}` }]),
     ),
@@ -129,7 +189,17 @@ export function buildOpenApiSpec({ root = defaultRoot } = {}) {
   const jobFor = jobMatcher(contract);
   const usedTags = new Map();
   const paths = {};
-  for (const { route, methods, sources } of discoverRoutes(root)) {
+  const reader = createSchemaReader(root);
+  const routes = discoverRoutes(root);
+  const entries = new Set(routes.flatMap(({ route, methods }) => methods.map((method) => `${method} ${route}`)));
+  for (const entry of Object.keys({ ...BODY_VALIDATORS, ...BODY_FIELDS, ...QUERY_VALIDATORS })) {
+    if (!entries.has(entry)) throw new Error(`No route serves the mapped operation ${entry}`);
+  }
+  const served = new Set(routes.flatMap(({ route, methods }) => methods.map((method) => operationKey(method, route))));
+  for (const key of reader.responseSchemas.keys()) {
+    if (!served.has(key)) throw new Error(`No route serves the registry operation ${key}`);
+  }
+  for (const { route, file, methods, sources } of routes.filter((entry) => !CATCH_ALL_ROUTE.test(entry.route))) {
     const jobs = new Map(methods.map((method) => [method, jobFor(`${method} ${route}`)]));
     const fallbackJob = [...jobs.values()].find(Boolean);
     const item = {};
@@ -139,7 +209,7 @@ export function buildOpenApiSpec({ root = defaultRoot } = {}) {
       const job = jobs.get(method) ?? fallbackJob;
       const tag = job ? { name: job.id, description: job.title } : UNMAPPED_TAG;
       usedTags.set(tag.name, tag);
-      item[method.toLowerCase()] = buildOperation(method, route, job, sources);
+      item[method.toLowerCase()] = buildOperation(method, route, job, sources, reader.readOperation(file, method, `${method} ${route}`), reader.responseSchemas.get(operationKey(method, route)));
     }
     paths[nextRouteToOpenApiPath(route)] = item;
   }
@@ -158,35 +228,85 @@ export function buildOpenApiSpec({ root = defaultRoot } = {}) {
     components: {
       securitySchemes: { bearerAuth: { type: "http", scheme: "bearer" } },
       schemas: {
-        Error: { type: "object", properties: { error: { type: "string" } }, required: ["error"] },
+        Error: ERROR_SCHEMA,
+        ProblemDetails: PROBLEM_SCHEMA,
       },
+      parameters: { IdempotencyKey: IDEMPOTENCY_KEY_PARAMETER },
       responses: Object.fromEntries(
-        Object.values(ERROR_RESPONSES).map(([name, description]) => [
+        Object.entries(ERROR_RESPONSES).map(([status, [name, description]]) => [
           name,
-          { description, content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } },
+          { description, ...(status === "429" ? { headers: RETRY_AFTER } : {}), content: ERROR_CONTENT },
         ]),
       ),
     },
   };
 }
 
+export function buildRouteTable(spec, { root = defaultRoot } = {}) {
+  const queryOf = (operation) => (operation.parameters ?? []).filter((parameter) => parameter.in === "query");
+  const filterKeys = new Set(
+    Object.values(spec.paths)
+      .flatMap((item) => (item.get ? queryOf(item.get) : []))
+      .filter(({ name }) => name === "filter")
+      .flatMap(({ content }) => Object.keys(content["application/json"].schema.properties)),
+  );
+  const routes = discoverRoutes(root).filter(({ route }) => !CATCH_ALL_ROUTE.test(route));
+  return Object.fromEntries(
+    routes
+      .map(({ route, sources }) => {
+        const template = nextRouteToOpenApiPath(route);
+        const methods = servedMethods(sources[0]);
+        if (!methods.includes("GET") || sources.some((source) => OWN_QUERY_CHECK.test(source))) return [template, { methods }];
+        const names = queryOf(spec.paths[template]?.get ?? {}).map(({ name }) => name);
+        const dotted = names.includes("filter") ? Array.from(filterKeys, (key) => `filter.${key}`) : [];
+        return [template, { methods, query: [...names, ...dotted, ...(IGNORED_CLIENT_QUERY[template] ?? [])] }];
+      })
+      .sort(([left], [right]) => byCodeUnit(left, right)),
+  );
+}
+
+export function renderRouteTable(table) {
+  const entries = Object.entries(table).map(([template, route]) => `  ${JSON.stringify(template)}: ${JSON.stringify(route)}`);
+  return `{\n${entries.join(",\n")}\n}\n`;
+}
+
 export function renderOpenApiSpec(spec) {
   return `${JSON.stringify(spec, null, 2)}\n`;
 }
 
+function countPropertyBlocks(node) {
+  if (!node || typeof node !== "object") return 0;
+  const own = node.properties && typeof node.properties === "object" && !Array.isArray(node.properties) ? 1 : 0;
+  return Object.values(node).reduce((total, child) => total + countPropertyBlocks(child), own);
+}
+
+function hasTypedBody({ requestBody }) {
+  const schema = requestBody?.content["application/json"].schema;
+  return Boolean(schema) && (schema.anyOf ?? [schema]).every(({ properties }) => Object.values(properties ?? {}).some((property) => !isUntyped(property)));
+}
+
 export function summarize(spec) {
   const operations = Object.values(spec.paths).flatMap((item) =>
-    Object.keys(item).filter((key) => HTTP_METHODS.includes(key.toUpperCase())),
+    Object.entries(item).filter(([key]) => HTTP_METHODS.includes(key.toUpperCase())).map(([, operation]) => operation),
   );
+  const writes = Object.values(spec.paths).flatMap((item) => ["post", "put", "patch"].flatMap((method) => item[method] ?? []));
   return {
     openapi: spec.openapi,
     pathCount: Object.keys(spec.paths).length,
     operationCount: operations.length,
     tagCount: spec.tags.length,
+    propertyBlockCount: countPropertyBlocks(spec),
+    queryParameterCount: operations.flatMap(({ parameters = [] }) => parameters).filter((parameter) => parameter.in === "query").length,
+    typedBodyCount: operations.filter(hasTypedBody).length,
+    untypedWriteCount: writes.filter((operation) => !hasTypedBody(operation)).length,
+    typedResponseCount: operations.filter(({ responses }) => Object.entries(responses).some(([status, { content }]) => {
+      const schema = content?.["application/json"]?.schema;
+      return status < "300" && Boolean(schema?.properties ?? schema?.anyOf);
+    })).length,
   };
 }
 
-function driftReport(file, expected, actual) {
+function driftReport(file, expected, actual, regenerated) {
   const expectedLines = expected.split("\n");
   const actualLines = actual.split("\n");
   let line = 0;
@@ -196,40 +316,53 @@ function driftReport(file, expected, actual) {
     `  generated: ${JSON.stringify(expectedLines[line] ?? "<end of file>")}`,
     `  on disk:   ${JSON.stringify(actualLines[line] ?? "<end of file>")}`,
     `  lines: generated ${expectedLines.length}, on disk ${actualLines.length}`,
-    `Regenerate with: node scripts/openapi-generate.mjs --out ${file}`,
+    `Regenerate with: node scripts/openapi-generate.mjs --out ${regenerated}`,
   ].join("\n");
 }
 
+function checkFile(file, expected, regenerated) {
+  if (!fs.existsSync(file)) {
+    process.stderr.write(`OpenAPI drift: ${file} does not exist.\n`);
+    return 1;
+  }
+  const onDisk = fs.readFileSync(file, "utf8");
+  if (onDisk === expected) {
+    process.stderr.write(`OpenAPI spec ${file} is up to date.\n`);
+    return 0;
+  }
+  process.stderr.write(`${driftReport(file, expected, onDisk, regenerated)}\n`);
+  return 1;
+}
+
 export function main(argv) {
-  const { values } = parseArgs({
+  const { values, positionals } = parseArgs({
     args: argv,
+    allowPositionals: true,
     options: {
       out: { type: "string" },
-      check: { type: "string" },
+      check: { type: "boolean", default: false },
       summary: { type: "boolean", default: false },
       root: { type: "string" },
     },
   });
-  const spec = buildOpenApiSpec({ root: values.root ? path.resolve(values.root) : defaultRoot });
+  const root = values.root ? path.resolve(values.root) : defaultRoot;
+  const spec = buildOpenApiSpec({ root });
   const rendered = renderOpenApiSpec(spec);
   if (values.out) {
     fs.mkdirSync(path.dirname(path.resolve(values.out)), { recursive: true });
     fs.writeFileSync(values.out, rendered);
+    if (path.resolve(values.out) === path.join(root, SPEC_FILE)) fs.writeFileSync(path.join(root, ROUTES_FILE), renderRouteTable(buildRouteTable(spec, { root })));
   }
   if (values.summary) process.stdout.write(`${JSON.stringify(summarize(spec))}\n`);
   if (!values.out && !values.check && !values.summary) process.stdout.write(rendered);
   if (!values.check) return 0;
-  if (!fs.existsSync(values.check)) {
-    process.stderr.write(`OpenAPI drift: ${values.check} does not exist.\n`);
-    return 1;
-  }
-  const onDisk = fs.readFileSync(values.check, "utf8");
-  if (onDisk === rendered) {
-    process.stderr.write(`OpenAPI spec ${values.check} is up to date.\n`);
-    return 0;
-  }
-  process.stderr.write(`${driftReport(values.check, rendered, onDisk)}\n`);
-  return 1;
+  const specFile = path.join(root, SPEC_FILE);
+  const checks = positionals[0] ? [[positionals[0], rendered]] : [
+    [path.relative(process.cwd(), specFile), rendered],
+    [path.relative(process.cwd(), path.join(root, ROUTES_FILE)), renderRouteTable(buildRouteTable(spec, { root }))],
+  ];
+  const regenerated = positionals[0] ?? path.relative(process.cwd(), specFile);
+  return Math.max(...checks.map(([file, expected]) => checkFile(file, expected, regenerated)));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

@@ -6,19 +6,9 @@ const { JSDOM } = require("jsdom");
 const { loadModule } = require("./helpers/loadModule.cjs");
 const { withPalette } = require("./helpers/compose-task-palette-fixture.cjs");
 
-const FLAG = "htpr-9626-mobile-mic-first";
 const noop = () => {};
 
-test("the phone mic-first change is a new Owner and QA flag", () => {
-  const flag = loadModule(
-    "src/lib/flags/definitions/htpr-9626-mobile-mic-first.ts",
-  ).default;
-  assert.equal(flag.key, FLAG);
-  assert.equal(flag.kind, "improvement");
-  assert.equal(flag.defaultMode, "OWNER_AND_QA");
-});
-
-const taskWriter = async (t, enabled, check) => {
+const taskWriter = async (t, check) => {
   const micProps = [];
   const AudioButton = (props) => {
     micProps.push(props);
@@ -39,17 +29,13 @@ const taskWriter = async (t, enabled, check) => {
       AudioButton,
     },
     async (fixture) => {
-      if (enabled) {
-        fixture.flags[FLAG] = true;
-        await fixture.rerender();
-      }
       await check(fixture, micProps);
     },
   );
 };
 
 test("phone task writer keeps the big filled mic on the right and shows Send with text", async (t) => {
-  await taskWriter(t, true, async ({ type }, micProps) => {
+  await taskWriter(t, async ({ type }, micProps) => {
     const writer = document.querySelector("[data-compose-task-writer]");
     const mic = writer.querySelector('[aria-label="Start dictation"]');
     assert.ok(mic);
@@ -68,21 +54,7 @@ test("phone task writer keeps the big filled mic on the right and shows Send wit
   });
 });
 
-test("phone task writer keeps the compact mic and Send when the flag is off", async (t) => {
-  await taskWriter(t, false, async ({ type }, micProps) => {
-    const writer = document.querySelector("[data-compose-task-writer]");
-    const mic = writer.querySelector('[aria-label="Start dictation"]');
-    const send = writer.querySelector('[aria-label="Send message"]');
-    assert.equal(micProps.at(-1).mobilePresentation, "compact");
-    assert.equal(micProps.at(-1).mobilePrimaryTone, "primary");
-    assert.ok(send);
-    assert.notStrictEqual(send.parentElement, mic.parentElement.parentElement);
-    await type("Fix the phone writer");
-    assert.equal(micProps.at(-1).hasText, true);
-  });
-});
-
-const renderTitle = (enabled, title) => {
+const renderTitle = (title) => {
   const micProps = [];
   const MobileViewContext = React.createContext(true);
   const context = {
@@ -104,7 +76,6 @@ const renderTitle = (enabled, title) => {
   const TaskTitleModal = loadModule(
     "src/components/Modals/CreateTaskGloballyModal/TaskTitleModal.tsx",
     {
-      "@/hooks/useFlag": { useFlag: () => enabled },
       "@/lib/contexts/mobileContext": { MobileViewContext },
       "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
       "@/hooks/General/useAutosizeTextarea": { default: noop },
@@ -136,24 +107,14 @@ const renderTitle = (enabled, title) => {
   return { doc: new JSDOM(html).window.document, micProps };
 };
 
-test("phone title keeps its big filled mic and adds a Confirm with text while the flag is on", () => {
-  const empty = renderTitle(true, "");
+test("phone title keeps its big filled mic and adds a Confirm with text", () => {
+  const empty = renderTitle("");
   assert.equal(empty.micProps.at(-1).hasText, false);
   assert.equal(empty.doc.querySelector('[aria-label="Confirm title"]'), null);
 
-  const typed = renderTitle(true, "Ship the phone fix");
+  const typed = renderTitle("Ship the phone fix");
   assert.equal(typed.micProps.at(-1).hasText, false);
   const confirm = typed.doc.querySelector('[aria-label="Confirm title"]');
   assert.ok(confirm);
   assert.equal(confirm.getAttribute("type"), "button");
-});
-
-test("phone title keeps today's grey mic and no Confirm when the flag is off", () => {
-  const empty = renderTitle(false, "");
-  assert.equal(empty.micProps.at(-1).hasText, false);
-  assert.equal(empty.doc.querySelector('[aria-label="Confirm title"]'), null);
-
-  const typed = renderTitle(false, "Ship the phone fix");
-  assert.equal(typed.micProps.at(-1).hasText, true);
-  assert.equal(typed.doc.querySelector('[aria-label="Confirm title"]'), null);
 });

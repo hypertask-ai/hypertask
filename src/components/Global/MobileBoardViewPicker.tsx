@@ -53,10 +53,11 @@ export const MobileBoardViewPicker = ({
   const [selectingId, setSelectingId] = useState<string | null>(null);
   const [error, setError] = useState(false);
   const activeItem = useMemo(
-    () => items.find((item) => item.id === activeViewId) ?? items[0],
+    () => items.find((item) => item.id === activeViewId),
     [activeViewId, items],
   );
   const selectedItemId = activeItem?.id;
+  const currentLabel = activeItem?.label ?? fallbackLabel;
 
   const closePicker = useCallback(() => {
     selectionRequestRef.current += 1;
@@ -94,7 +95,7 @@ export const MobileBoardViewPicker = ({
     }
   };
 
-  if (!activeItem) {
+  if (items.length === 0) {
     return (
       <span className="flex min-w-0 flex-1 items-center truncate text-dense font-semibold text-white-black">
         {fallbackLabel}
@@ -107,7 +108,7 @@ export const MobileBoardViewPicker = ({
       <button
         ref={triggerRef}
         type="button"
-        aria-label={`Switch view. Current view: ${activeItem.label}`}
+        aria-label={`Switch view. Current view: ${currentLabel}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? "mobile-board-view-picker" : undefined}
@@ -117,9 +118,9 @@ export const MobileBoardViewPicker = ({
         }}
         className="flex min-h-[44px] min-w-0 flex-1 items-center gap-1.5 text-left text-dense font-semibold text-white-black"
       >
-        <span className="min-w-0 truncate">{activeItem.label}</span>
+        <span className="min-w-0 truncate">{currentLabel}</span>
         <span className={cn("shrink-0 text-meta font-normal text-text-light-gray", "min-w-[2ch] text-right tabular-nums")}>
-          {activeItem.count}
+          {activeItem?.count}
         </span>
         <ChevronDown
           size={14}
@@ -150,7 +151,7 @@ export const MobileBoardViewPicker = ({
                   return (
                     <button
                       key={item.id}
-                      ref={active ? setActiveOptionRef : undefined}
+                      ref={item.id === (selectedItemId ?? items[0]?.id) ? setActiveOptionRef : undefined}
                       type="button"
                       aria-current={active ? "true" : undefined}
                       aria-busy={selecting || undefined}

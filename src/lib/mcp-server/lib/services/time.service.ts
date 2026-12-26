@@ -1,3 +1,4 @@
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import type { IApiClient } from '../../types/index';
 import { logger } from '../../utils/logger';
 import { generateCorrelationId } from '../../utils/correlation';
@@ -7,13 +8,13 @@ export interface TimeTask {
   title: string;
   ticketId: string;
   uniqueIndex: number;
-  projectId: number;
+  projectId: ProjectId | number;
 }
 
 export interface TimeEntry {
   id: number;
-  taskId: number;
-  userId: number;
+  taskId: TaskId | number;
+  userId: UserId | number;
   userName?: string;
   task?: TimeTask;
   startedAt: string;
@@ -39,8 +40,8 @@ export interface RunningTimer {
 
 export interface ReportEntry {
   id: number;
-  taskId: number;
-  userId: number;
+  taskId: TaskId | number;
+  userId: UserId | number;
   userName: string;
   task: TimeTask;
   startedAt: string;
