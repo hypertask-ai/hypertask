@@ -225,7 +225,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
                     i={commentIndex}
                     isStacked={stacked[commentIndex]}
                   >
-                    <Suspense fallback={null}><CommentsContainer /></Suspense>
+                    <CommentsContainer />
                   </CommentsProvider>
                 );
               }
@@ -276,9 +276,9 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
         })}
       </div>
       {!cachedLayout && !_mbl && secondaryPanelsReady !== false && (
-        <SettledComposerSlot settled={threadSettled} slotRef={composerSlotRef}><Suspense fallback={null}><NewCommentComponent /></Suspense></SettledComposerSlot>
+        <SettledComposerSlot settled={threadSettled} slotRef={composerSlotRef}><NewCommentComponent /></SettledComposerSlot>
       )}
-      {cachedLayout && !_mbl && ((secondaryPanelsReady !== false && <Suspense fallback={null}><NewCommentComponent /></Suspense>))}
+      {cachedLayout && !_mbl && ((secondaryPanelsReady !== false && <NewCommentComponent />))}
       {cachedLayout && !uploadingDescription && !hasDraft && <DescriptionPages />}
       {cachedLayout && _mbl && currentTask && (
         <TaskInfoLateDetails currentTask={currentTask} removeRelationHandler={removeRelationHandler} />

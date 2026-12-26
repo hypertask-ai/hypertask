@@ -106,7 +106,7 @@ CI behavior coverage: `tests/htpr-8974-table-groups.test.ts`.
 
 **Hands-free drive:**
 `node .claude/skills/verify-qa/scripts/board-drive-live.mjs <folder> --base http://127.0.0.1:3100 --state <storageState.json>`
-Checks columns, cards, saved drag and all four themes.
+Checks columns, cards, saved drag and the Porcelain, Graphite and AMOLED themes.
 Prints PASS/FAIL per step and `board ok`. Loopback only.
 `--break columns` must print `negative control ok`.
 Run hosted with `scripts/verify-qa <branch> hands-free-drives`.

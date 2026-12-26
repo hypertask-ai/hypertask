@@ -531,6 +531,7 @@ const NewCommentComponent = () => {
                       <TaskOptions show={showTaskOptions}/>
                       <div className="rounded-lg [.ht-square-corners_&]:rounded-[4px] bg-newcomment-well px-[12px] py-[4px]">
                       {shouldRenderCommentEditor ? (
+                      <Suspense fallback={<NewCommentPlaceholder isMbl={_mbl} showIdleMic onIdleDictation={handleIdleDictation} />}>
                       <Tiptap
                         key={`comment-input-${_parsedTask.id}`}
                         allowPerks={allowPerks}
@@ -551,6 +552,7 @@ const NewCommentComponent = () => {
                         reply={replyQuote}
                         createNewComment={editMode==="comment" || editMode === "new-comment-ai"}
                       />
+                      </Suspense>
                       ) : (
                         <NewCommentPlaceholder
                           isMbl={_mbl}
