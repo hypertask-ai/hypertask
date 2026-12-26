@@ -103,4 +103,9 @@ function sample(schema) {
   if (schema.format === 'uuid') return '00000000-0000-4000-8000-000000000001'
   return 'Fixture'
 }
-module.exports = { root, loader, sample, resetLoaderCache, loaderStats }
+function instantRetryQuiet() {
+  const retry = loader()('src/lib/aiFeedback/retryQuiet.ts')
+  return { ...retry, deferFailure: (key, file, windowMs = 0) => retry.deferFailure(key, file, windowMs) }
+}
+
+module.exports = { root, loader, sample, resetLoaderCache, loaderStats, instantRetryQuiet }
