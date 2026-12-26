@@ -37,6 +37,7 @@ const handler: NextApiHandler = async (
           status: "Normal",
           ...taskWriteAccessWhere(session.userId),
         },
+        select: { id: true },
       });
       if (!currentProject)
         return res.status(404).json({ message: "Task not found or access denied" });
@@ -147,6 +148,7 @@ const handler: NextApiHandler = async (
           id: shareId as string,
           task: { project: taskWriteAccessWhere(session.userId) },
         },
+        relationLoadStrategy: "join",
         include: {
           task: true,
         },
