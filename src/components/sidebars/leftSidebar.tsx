@@ -27,8 +27,20 @@ import {
   favoritesQueryKey,
   useGetAllFavorites,
 } from "@/hooks/MultiPages/useGetAllFavorites";
+import {
+  scrollToCenterIfNearBottom,
+  scrollToCenterIfNearTop,
+} from "@/utils/helperFunctions/helperFunctions";
 import "@/styles/leftSidebarStyle.scss";
 import { useGetAllTeamsMinimal } from "@/hooks/MultiPages/useGetAllTeamsMinimal";
+import {
+  buildSidebarGroups,
+  filterSidebarGroups,
+  findInitialSelection,
+  splitSidebarGroups,
+  type ISidebarGroup,
+  type Tgroup,
+} from "./leftSidebarGroups";
 import BackDropContainer from "./BackDropContainer";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { CommandMode } from "@/models/enums";
@@ -51,24 +63,11 @@ import { useSettingsNavigation } from "@/components/Modals/Settings/settingsNavi
 import { prefetchBoard } from "@/utils/api/Homepage";
 import { useBoardSortMode } from "@/hooks/General/useBoardSortMode";
 import UserAvatar from "@/components/Common/UserAvatar";
-import {
-  buildSidebarGroups,
-  capFavorites,
-  favoritesAfterDrop,
-  filterSidebarGroups,
-  findInitialSelection,
-  indexOfBoard,
-  scrollDownToBoard,
-  scrollUpToBoard,
-  splitSidebarGroups,
-  toOptimisticFavorites,
-  type ISidebarFavs,
-  type ISidebarGroup,
-  type Tgroup,
-} from "./leftSidebarGroups";
+
+const favoriteSlotOrder = (index: number) => (index === 0 ? 10 : index);
+const slotForPosition = (pos: number) => (pos >= 9 ? 0 : pos + 1);
 
 export type { Tgroup };
-
 function LeftSidebar({ toggleLeftSidebar }: { toggleLeftSidebar: () => void }) {
   const currentUser = useRecoilValue(currentUserAtom);
   const [currentProject, setCurrentProject] =
@@ -91,10 +90,16 @@ function LeftSidebar({ toggleLeftSidebar }: { toggleLeftSidebar: () => void }) {
 
   const favPersistRef = useRef<Promise<unknown>>(Promise.resolve());
   const persistFavorites = (orderedProjects: IProject[]) => {
-    const capped = capFavorites(orderedProjects);
+    const capped = orderedProjects.slice(0, 10);
+    const optimistic = capped.map((project, pos) => ({
+      id: `optimistic-${project.id}`,
+      index: slotForPosition(pos),
+      projectId: project.id,
+      project,
+    }));
     queryClient.setQueryData(
       favoritesQueryKey(currentUser.UserSettingId),
-      toOptimisticFavorites(capped),
+      optimistic,
     );
     favPersistRef.current = favPersistRef.current
       .catch((error: unknown) => { console.warn("[leftSidebar] Previous favorites reorder failed", error instanceof Error ? error.message : String(error)); })
@@ -109,9 +114,40 @@ function LeftSidebar({ toggleLeftSidebar }: { toggleLeftSidebar: () => void }) {
   };
 
   const onFavoritesDragEnd = (result: DropResult) => {
+    const { source, destination, draggableId } = result;
+    if (!destination) return;
     if (keyword) return;
-    const reordered = favoritesAfterDrop(result, favoritesTQ, allTeamsTQ);
-    if (reordered) persistFavorites(reordered);
+
+    const src = source.droppableId;
+    const dst = destination.droppableId;
+    if (src !== "favorites" && dst !== "favorites") return;
+    const projectId = Number(draggableId.replace(/^(fav|board)-/, ""));
+
+    let favProjects: IProject[] = (favoritesTQ ?? [])
+      .slice()
+      .sort(
+        (a: { index: number }, b: { index: number }) =>
+          favoriteSlotOrder(a.index) - favoriteSlotOrder(b.index)
+      )
+      .map((f: { project: IProject }) => f.project);
+
+    if (src === "favorites" && dst === "favorites") {
+      if (source.index === destination.index) return;
+      const [moved] = favProjects.splice(source.index, 1);
+      favProjects.splice(destination.index, 0, moved);
+    } else if (src !== "favorites" && dst === "favorites") {
+      if (favProjects.some((p) => p.id === projectId)) return;
+      if (favProjects.length >= 10) return;
+      const project = (allTeamsTQ ?? [])
+        .flatMap((t: any) => t.projects as IProject[])
+        .find((p: IProject) => p.id === projectId);
+      if (!project) return;
+      favProjects.splice(destination.index, 0, project);
+    } else {
+      favProjects = favProjects.filter((p) => p.id !== projectId);
+    }
+
+    persistFavorites(favProjects);
   };
 
   const [selectedProject, setSelectedProject] = useState<IProject | null>(null);
@@ -165,12 +201,17 @@ function LeftSidebar({ toggleLeftSidebar }: { toggleLeftSidebar: () => void }) {
 
       if (!selectedProject) return;
       if (currentGroup === "Favs") {
-        let index = indexOfBoard(filterdFavorites?.projects, selectedProject);
+        let index =
+          filterdFavorites?.projects.findIndex(
+            (item) => item.id === selectedProject.id
+          ) ?? -1;
         if (index < 0 || !filterdFavorites?.projects) return;
         handleDownFavs(index);
       }
       else {
-        let index = indexOfBoard(filteredAllProjects, selectedProject);
+        let index = filteredAllProjects.findIndex(
+          (item) => item.id === selectedProject.id
+        );
         handleDownTeams(index);
       }
     }
@@ -179,13 +220,19 @@ function LeftSidebar({ toggleLeftSidebar }: { toggleLeftSidebar: () => void }) {
       e.preventDefault();
       if (!selectedProject) return;
       if (currentGroup === "Favs") {
-        let index = indexOfBoard(filterdFavorites?.projects, selectedProject);
+        let index =
+          filterdFavorites?.projects.findIndex(
+            (item) => item.id === selectedProject.id
+          ) ?? -1;
         if (index < 0 || !filterdFavorites?.projects) return;
 
         handleUpFavs(index);
       }
       else {
-        let index = indexOfBoard(filteredAllProjects, selectedProject);
+        let index =
+          filteredAllProjects.findIndex(
+            (item) => item.id === selectedProject.id
+          ) ?? -1;
         if (index < 0) return;
 
         handleUpTeams(index);
@@ -193,11 +240,21 @@ function LeftSidebar({ toggleLeftSidebar }: { toggleLeftSidebar: () => void }) {
     }
   };
 
+  const scrollTopHandler = (id: number) => {
+    let projectElement = document.getElementById(`project-${id}`);
+    projectElement && scrollToCenterIfNearTop(projectElement);
+  };
+
+  const scrollBottomHandler = (id: number) => {
+    let projectElement = document.getElementById(`project-${id}`);
+    projectElement && scrollToCenterIfNearBottom(projectElement, 30);
+  };
+
   function handleUpFavs(index: number) {
     if (!filterdFavorites?.projects) return;
     if (index > 0) {
       let projectToSelect = filterdFavorites.projects[index - 1];
-      scrollUpToBoard(projectToSelect.id);
+      scrollTopHandler(projectToSelect.id);
       setSelectedProject(filterdFavorites.projects[index - 1]);
     }
   }
@@ -213,7 +270,7 @@ function LeftSidebar({ toggleLeftSidebar }: { toggleLeftSidebar: () => void }) {
       setCurrentGroup("Favs");
     } else if (index > 0) {
       let projectToSelect = filteredAllProjects[index - 1];
-      scrollUpToBoard(projectToSelect.id);
+      scrollTopHandler(projectToSelect.id);
       setSelectedProject(projectToSelect);
     }
   }
@@ -232,7 +289,7 @@ function LeftSidebar({ toggleLeftSidebar }: { toggleLeftSidebar: () => void }) {
     if (index >= 0 && index === filteredAllProjects.length - 1) {
     } else {
       let projectToSelect = filteredAllProjects[index + 1];
-      scrollDownToBoard(projectToSelect.id);
+      scrollBottomHandler(projectToSelect.id);
       setSelectedProject(projectToSelect);
     }
   }

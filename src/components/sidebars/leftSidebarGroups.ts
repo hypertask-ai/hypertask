@@ -1,14 +1,9 @@
-import type { DropResult } from "@hello-pangea/dnd";
 import type { IFavorites, IProject, ITeam } from "@/models/model";
 import type { BoardSortMode } from "@/lib/configs/boardSortMode.config";
 import {
   orderTeamsForSwitcher,
   type LastUsedBoards,
 } from "@/lib/teamSwitcherOrder";
-import {
-  scrollToCenterIfNearBottom,
-  scrollToCenterIfNearTop,
-} from "@/utils/helperFunctions/helperFunctions";
 
 export type Tgroup = "Favs" | "Teams";
 
@@ -21,63 +16,12 @@ export interface ISidebarGroup {
   group: Tgroup;
 }
 
-export interface ISidebarFavs extends ISidebarGroup {
-  indexes: number[];
-}
-
-const MAX_FAVORITES = 10;
-
 const favoriteSlotOrder = (index: number) => (index === 0 ? 10 : index);
-const slotForPosition = (pos: number) => (pos >= 9 ? 0 : pos + 1);
 
 const sortFavorites = (favorites: IFavorites[] | undefined) =>
   [...(favorites ?? [])].sort(
     (a, b) => favoriteSlotOrder(a.index) - favoriteSlotOrder(b.index),
   );
-
-export const capFavorites = (projects: IProject[]) =>
-  projects.slice(0, MAX_FAVORITES);
-
-export const toOptimisticFavorites = (projects: IProject[]) =>
-  projects.map((project, pos) => ({
-    id: `optimistic-${project.id}`,
-    index: slotForPosition(pos),
-    projectId: project.id,
-    project,
-  }));
-
-export function favoritesAfterDrop(
-  { source, destination, draggableId }: DropResult,
-  favorites: IFavorites[] | undefined,
-  teams: ITeam[] | undefined,
-): IProject[] | null {
-  if (!destination) return null;
-
-  const fromFavorites = source.droppableId === "favorites";
-  const toFavorites = destination.droppableId === "favorites";
-  if (!fromFavorites && !toFavorites) return null;
-
-  const draggedId = Number(draggableId.replace(/^(fav|board)-/, ""));
-  const projects = sortFavorites(favorites).map(({ project }) => project);
-
-  if (!toFavorites) return projects.filter(({ id }) => id !== draggedId);
-
-  if (fromFavorites) {
-    if (source.index === destination.index) return null;
-    const [moved] = projects.splice(source.index, 1);
-    projects.splice(destination.index, 0, moved);
-    return projects;
-  }
-
-  if (projects.some(({ id }) => id === draggedId)) return null;
-  if (projects.length >= MAX_FAVORITES) return null;
-  const added = (teams ?? [])
-    .flatMap((team) => team.projects)
-    .find(({ id }) => id === draggedId);
-  if (!added) return null;
-  projects.splice(destination.index, 0, added);
-  return projects;
-}
 
 function buildFavoriteGroups(
   favorites: IFavorites[] | undefined,
@@ -161,18 +105,3 @@ export function findInitialSelection(
     ? { project: first.projects[0], group: first.group }
     : null;
 }
-
-export const indexOfBoard = (
-  boards: IProject[] | undefined,
-  board: IProject,
-) => boards?.findIndex(({ id }) => id === board.id) ?? -1;
-
-export const scrollUpToBoard = (id: IProject["id"]) => {
-  const element = document.getElementById(`project-${id}`);
-  if (element) scrollToCenterIfNearTop(element);
-};
-
-export const scrollDownToBoard = (id: IProject["id"]) => {
-  const element = document.getElementById(`project-${id}`);
-  if (element) scrollToCenterIfNearBottom(element, 30);
-};
