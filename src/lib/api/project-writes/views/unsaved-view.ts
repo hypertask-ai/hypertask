@@ -32,6 +32,7 @@ import {
   MissingBoardFilterLabelError,
   withBoardFilterWriteLock,
 } from "@/utils/controllers/projects/views/boardFilterWriteLock";
+import type { UserId } from "@/lib/ids";
 
 
 const route = taskWriteRoute({
@@ -504,7 +505,7 @@ const route = taskWriteRoute({
 export const POST = route;
 
 const createUserProjectView = async (
-  userId: number,
+  userId: UserId | number,
   project_view_id: string
 ) => {
   const res = await prisma.user_Project_View.create({
