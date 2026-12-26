@@ -11,6 +11,7 @@ import { agentWithinTeamWhere } from '@/lib/mcp/managementKeyTeamScope'
 import { releaseRevokedAgentWork } from '@/lib/agentRuns/cleanup'
 import prisma from '@/lib/prisma'
 import { NextRequest, NextResponse } from 'next/server'
+import type { TeamId } from "@/lib/ids"
 
 type RevokeAgentBody = {
   agent_id?: unknown
@@ -60,7 +61,7 @@ export async function handleRevokeAgentRequest(
 export async function revokeAgentForUser(
   request: NextRequest,
   user: McpAuthContext['user'],
-  teamId?: string
+  teamId?: TeamId | string
 ): Promise<NextResponse> {
 
   let body: RevokeAgentBody

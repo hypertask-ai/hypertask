@@ -1,3 +1,4 @@
+import type { ProjectId, SectionId, UserId } from "@/lib/ids";
 import type { McpTaskAssignee } from "@/lib/mcp/tasks/types";
 import type { AttachmentUploadItem, InlineAttachmentOutcome } from "./attachment.service";
 
@@ -6,7 +7,7 @@ export interface PutAwayTaskResponse {
   task: {
     id: number;
     ticketNumber: string | null;
-    projectId: number;
+    projectId: ProjectId | number;
     status: 'Normal' | 'Archive' | 'Deleted';
     archivedAt: string | null;
     permanentlyDeleteAt: string | null;
@@ -20,7 +21,7 @@ export interface TaskDetail {
   description: string;
   descriptionJson?: unknown;
   section: string;
-  sectionId: number;
+  sectionId: SectionId | number;
   boardId: number;
   boardTitle: string;
   parent_id?: number;
@@ -36,7 +37,7 @@ export interface TaskDetail {
     title: string
     uniqueIndex: number 
   }>;
-  projectId: number;
+  projectId: ProjectId | number;
   status: 'Normal' | 'Archive' | 'Deleted';
   priority?: {
     id: string;
@@ -118,7 +119,7 @@ export interface CreateTaskResponse extends Partial<InlineAttachmentOutcome> {
 
 export interface AssignUserResponse {
   success: boolean;
-  assignees: Array<{ userId: number }>;
+  assignees: Array<{ userId: UserId | number }>;
   assignStatus: 'Assigned' | 'Unassigned' | 'Conflict';
   assignmentOutcome?: 'created' | 'already-assigned';
   task?: TaskDetail;

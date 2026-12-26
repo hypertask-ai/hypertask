@@ -38,7 +38,8 @@ export const markTaskDetailNavigationStart = (
       startedAt: performance.now(),
     };
     sessionStorage.setItem(TASK_DETAIL_NAVIGATION_STORAGE_KEY, JSON.stringify(marker));
-  } catch {
+  } catch (error) {
+    console.warn("[task-detail-readiness] navigation marker write failed", error instanceof Error ? error.name : "unknown");
   }
 };
 const parseMarker = (value: string | null): Marker | null => {
@@ -89,7 +90,9 @@ export const resolveTaskDetailReadinessSample = ({
   let navigationPath: string | null = null;
   try {
     navigationPath = navigationEntry ? new URL(navigationEntry.name).pathname : null;
-  } catch {}
+  } catch (error) {
+    console.warn("[task-detail-readiness] navigation entry URL is invalid", error instanceof Error ? error.name : "unknown");
+  }
   if (navigationEntry && navigationPath === currentPath) {
     return timedSample(
       "direct_route",
@@ -113,7 +116,9 @@ export const consumeTaskDetailReadinessSample = () => {
   try {
     storedMarker = sessionStorage.getItem(TASK_DETAIL_NAVIGATION_STORAGE_KEY);
     sessionStorage.removeItem(TASK_DETAIL_NAVIGATION_STORAGE_KEY);
-  } catch {}
+  } catch (error) {
+    console.warn("[task-detail-readiness] navigation marker read failed", error instanceof Error ? error.name : "unknown");
+  }
   const navigationEntry = (performance.getEntriesByType("navigation")[0] ?? null) as
     | PerformanceNavigationTiming
     | null;

@@ -1,3 +1,4 @@
+import type { ProjectId, TeamId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { getRedis } from "@/lib/redis";
 import { createTask, validateProjectAccess } from "@/lib/mcp/tasks/services";
@@ -25,8 +26,8 @@ export type ErrorReport = {
   stack?: string;
   url?: string;
   source: "client" | "server" | "handled";
-  userId?: string | number | null;
-  teamId?: string | number | null;
+  userId?: UserId | string | number | null;
+  teamId?: TeamId | string | number | null;
   sessionId?: string | null;
   extra?: Record<string, string | number | boolean | null>;
   minimumOccurrences?: number;
@@ -87,7 +88,7 @@ function ticketDescription(report: ErrorReport, firstSeen: string) {
   );
 }
 
-async function getBoardTarget(projectId: number, userId: number) {
+async function getBoardTarget(projectId: ProjectId | number, userId: UserId | number) {
   const configuredSectionTitle = process.env.ERROR_BOARD_SECTION_TITLE?.trim();
 
   const projectResult = await validateProjectAccess(projectId, userId);
