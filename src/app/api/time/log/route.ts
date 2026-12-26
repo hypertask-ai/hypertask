@@ -14,7 +14,13 @@ export async function POST(request: NextRequest) {
   const auth = await getTimeRequestUser(request);
   if (auth.response) return auth.response;
 
-  const parsed = logBodySchema.safeParse(await request.json().catch(() => null));
+  const parsed = logBodySchema.safeParse(await request.json().catch((error: unknown) => {
+    console.warn(
+      "[time-log] time log request body was not valid JSON",
+      error instanceof Error ? error.message : String(error),
+    );
+    return null;
+  }));
   if (!parsed.success) {
     return NextResponse.json(
       { success: false, error: parsed.error.issues[0]?.message ?? "Invalid request body" },
