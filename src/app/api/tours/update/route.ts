@@ -21,7 +21,10 @@ export async function POST(request: NextRequest) {
   let status = 500;
 
   try {
-    const parsed = tourBodySchema.safeParse(await request.json().catch(() => null));
+    const parsed = tourBodySchema.safeParse(await request.json().catch((error: unknown) => {
+      console.warn("[tours/update] Could not parse request body", error instanceof Error ? error.message : String(error));
+      return null;
+    }));
     if (!parsed.success) {
       status = 400;
       const message = parsed.error.issues[0].path[0] === "tourId"
