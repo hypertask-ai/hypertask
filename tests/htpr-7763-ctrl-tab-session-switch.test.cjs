@@ -340,7 +340,7 @@ test("successive session switches keep the live listener", () => {
 test("existing Ctrl+Shift+O, Ctrl+Shift+J and Ctrl+Q still execute alongside session switching", () => {
   const view = chat();
   const { createAiChatKeyboard } = load("src/hooks/MultiPages/AIChat/aiChatKeyboard.ts", {
-    "@/lib/aiChat/chatShortcuts": load("src/lib/aiChat/chatShortcuts.ts"),
+    "@/lib/aiChat/chatShortcuts": load("src/lib/aiChat/chatShortcuts.ts", { "@/lib/constants/shortcuts": { isFavoriteBoardShortcut: () => false } }),
     "@/lib/constants/keyboard-handler": load("src/lib/constants/keyboard-handler.ts"),
     "@/lib/skills/slashSkills": { SLASH_MENU_DOM_ID: "slash-menu" },
     "@/lib/configs/general.config": { DIV_ID_CONSTANTS: { aiMentionList: "mentions" } },

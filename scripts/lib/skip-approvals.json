@@ -52,16 +52,6 @@
       "owner": "@valentinyeo",
       "expires": "2027-06-03"
     },
-    "src/app/api/mcp/chat/activity/route.ts": {
-      "rule": "api-boundary-schema/require-parsed-json",
-      "owner": "@valentinyeo",
-      "expires": "2027-06-03"
-    },
-    "src/app/api/mcp/chat/heartbeat/route.ts": {
-      "rule": "api-boundary-schema/require-parsed-json",
-      "owner": "@valentinyeo",
-      "expires": "2027-06-03"
-    },
     "src/app/api/mcp/chat/rooms/[roomId]/messages/route.ts": {
       "rule": "api-boundary-schema/require-parsed-json",
       "owner": "@valentinyeo",
@@ -77,32 +67,12 @@
       "owner": "@valentinyeo",
       "expires": "2027-06-03"
     },
-    "src/app/api/mcp/inbox/seen/route.ts": {
-      "rule": "api-boundary-schema/require-parsed-json",
-      "owner": "@valentinyeo",
-      "expires": "2027-06-03"
-    },
     "src/app/api/mcp/tasks/batch/route.ts": {
       "rule": "api-boundary-schema/require-parsed-json",
       "owner": "@valentinyeo",
       "expires": "2027-06-03"
     },
     "src/app/api/mcp/tasks/escalate/route.ts": {
-      "rule": "api-boundary-schema/require-parsed-json",
-      "owner": "@valentinyeo",
-      "expires": "2027-06-03"
-    },
-    "src/app/api/mcp/tasks/lease/claim/route.ts": {
-      "rule": "api-boundary-schema/require-parsed-json",
-      "owner": "@valentinyeo",
-      "expires": "2027-06-03"
-    },
-    "src/app/api/mcp/tasks/lease/heartbeat/route.ts": {
-      "rule": "api-boundary-schema/require-parsed-json",
-      "owner": "@valentinyeo",
-      "expires": "2027-06-03"
-    },
-    "src/app/api/mcp/tasks/lease/release/route.ts": {
       "rule": "api-boundary-schema/require-parsed-json",
       "owner": "@valentinyeo",
       "expires": "2027-06-03"
