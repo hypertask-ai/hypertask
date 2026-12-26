@@ -38,7 +38,7 @@ export class BoardReadRefusal extends Error {
 }
 
 // Independent of the PostHog receiver, credentials, queries and incident parser.
-async function api(fetchImpl, token, path, body, key) {
+export async function api(fetchImpl, token, path, body, key) {
   const response = await fetchImpl(`${APP}/api/mcp${path}`, {
     method: body ? "POST" : "GET", signal: AbortSignal.timeout(30_000),
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(key ? { "Idempotency-Key": key } : {}) },
