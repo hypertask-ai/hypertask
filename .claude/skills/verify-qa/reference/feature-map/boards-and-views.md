@@ -370,14 +370,13 @@ Tasks retain their existing creator picker.
 ### Empty views with hidden empty columns
 
 For https://app.hypertask.ai/detail/project-15/7807, use a QA-owned saved
-view with empty columns set to Hidden. With `htpr-7807-empty-view-columns`
-(Everyone), an empty view shows its existing visible columns rather than
-the empty-board help screen. Explicitly hidden columns remain hidden.
+view with empty columns set to Hidden. An empty view shows its existing
+visible columns rather than the empty-board help screen
+(`htpr-7807-empty-view-columns` retired in HTPR-10722; always on). Explicitly hidden columns remain hidden.
 Add a disposable task: other empty columns hide again. Remove the fixture:
 empty columns return. Reload and switch views away/back; the saved Hidden
 setting must remain unchanged. Check desktop and phone in all four themes.
-With the flag off, the original empty-state behavior remains. Builtin views
-that exclude every section and boards with no visible columns stay unchanged.
+Builtin views that exclude every section and boards with no visible columns stay unchanged.
 
 ### Agent status chips
 
