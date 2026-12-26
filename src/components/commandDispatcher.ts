@@ -8,6 +8,7 @@ import { AI_SUGGEST_REPLY_EVENT } from "@/lib/constants/aiEvents";
 import { getActiveEmptySectionSettingFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
 import { TOUR_IDS } from "@/lib/tours/types";
 import { isSettingsSectionId } from "./Modals/Settings/settingsNavigation";
+import { getCommandGroup } from "./Modals/commands/HTC/commandDispatcherHelpers";
 import { getLastFocusedTiptapEditor, putSnippetDraftHandoff, openSnippetPicker } from "@/lib/snippets";
 import { timeQuickLogTaskUrl } from "@/lib/timeQuickLog";
 import { buildFullScreenChatPath } from "@/lib/aiChatDisplayMode";
@@ -66,176 +67,24 @@ export function createCommandDispatcher(context: Context) {
     }
 
     switch (mode) {
-      case CommandMode.UndoLatest:
-      case CommandMode.ReloadApp:
-      case CommandMode.ToggleBoardZoom:
-      case CommandMode.EditBoard:
-      case CommandMode.AutoAssignColumn:
-      case CommandMode.ArchiveBoard:
       case CommandMode.DeleteBoard:
-      case CommandMode.Setting:
-      case CommandMode.SetTheme:
-      case CommandMode.ToggleDarkMode:
-      case CommandMode.BoardSettings:
-      case CommandMode.ManageTeams:
-      case CommandMode.ManageBoards:
-      case CommandMode.AICustomInstruction:
-      case CommandMode.Skills:
-      case CommandMode.NewBoard:
-      case CommandMode.BoardCreationAssistant:
-      case CommandMode.ToggleWhiteTheme:
-      case CommandMode.ToggleFilterValueMatch:
-      case CommandMode.ToggleAmoledTheme:
-      case CommandMode.ToggleRoundedTheme:
-      case CommandMode.ToggleDiaTheme:
-      case CommandMode.ToggleGraphite2Theme:
-      case CommandMode.ToggleDarkTheme:
-      case CommandMode.InviteMember:
       case CommandMode.DeleteMessage:
-      case CommandMode.FollowTask:
-      case CommandMode.UnFollowTask:
       case CommandMode.DeleteTask:
-      case CommandMode.ArchiveTask:
-      case CommandMode.AcceptTask:
-      case CommandMode.DeclineTask:
-      case CommandMode.RemoveTaskNotification:
-      case CommandMode.QuickTips:
-      case CommandMode.ShowAnnouncements:
-      case CommandMode.ToggleHistory:
-      case CommandMode.ToggleAllComments:
-      case CommandMode.ToggleEmptyColumns:
-      case CommandMode.HideColumn:
-      case CommandMode.ToggleArchivedOnBoard:
-      case CommandMode.ToggleArchivedSearchResults:
-      case CommandMode.ArchiveShowActiveBoardsOnly:
-      case CommandMode.ArchiveShowAllBoards:
-      case CommandMode.ArchiveShowArchivedBoardsOnly:
-      case CommandMode.ToggleBoardLayout:
-      case CommandMode.ConfigureTableColumns:
-      case CommandMode.ManageCustomFields:
-      case CommandMode.GoToBoardSurface:
-      case CommandMode.GoToTableSurface:
-      case CommandMode.ToggleRailExpanded:
         return dispatchCommandGroup1(context, mode, action);
-      case CommandMode.ToggleAppShellRail:
-      case CommandMode.ManageTeamMembers:
-      case CommandMode.TeamSettings:
       case CommandMode.UpgradeToAddAi:
       case CommandMode.ManageSubscriptions:
       case CommandMode.Billing:
       case CommandMode.ManageTeamAIAPIKeys:
-      case CommandMode.Shortcut:
-      case CommandMode.Setting:
-      case CommandMode.MarkUnread:
-      case CommandMode.SwipeThroughUnread:
-      case CommandMode.ClearInboxToZero:
-      case CommandMode.ArchiveAllReadNotifications:
-      case CommandMode.ArchiveReactionNotifications:
-      case CommandMode.SearchTask:
-      case CommandMode.GotoInbox:
-      case CommandMode.GotoSnippets:
-      case CommandMode.GoToBoard:
-      case CommandMode.GotoInboxArchives:
-      case CommandMode.GotoReminders:
-      case CommandMode.GoToTimers:
-      case CommandMode.GoToTimeThisTask:
-      case CommandMode.LogTimeOnTask:
-      case CommandMode.GoToTimeThisBoard:
-      case CommandMode.GotoReports:
-      case CommandMode.BoardVelocity:
-      case CommandMode.GotoBoardVelocityReport:
-      case CommandMode.ToggleBoardTimeTracking:
-      case CommandMode.GoToTimeMyWeek:
-      case CommandMode.GoToWelcome:
-      case CommandMode.HelpCenter:
-      case CommandMode.HelpCenter:
-      case CommandMode.GotoTrash:
-      case CommandMode.GotoTaskArchives:
-      case CommandMode.GoToAllTasks:
-      case CommandMode.GoToMyTasks:
-      case CommandMode.SaveTaskTemplate:
-      case CommandMode.GenerateStatusUpdate:
-      case CommandMode.CreateTask:
-      case CommandMode.CreateTaskWithAiWriter:
-      case CommandMode.UseSnippet:
-      case CommandMode.CreateSnippet:
-      case CommandMode.CreateSnippetFromDraft:
-      case CommandMode.DuplicateTask:
         return dispatchCommandGroup2(context, mode, action);
-      case CommandMode.DuplicateTaskToBoard:
-      case CommandMode.OpenAiTaskWriter:
-      case CommandMode.SummarizeTicket:
-      case CommandMode.ViewSubTasks:
-      case CommandMode.CopyCommentURL:
-      case CommandMode.BranchInNewChat:
-      case CommandMode.CopyCommentToAiChat:
-      case CommandMode.SummarizeComment:
-      case CommandMode.FastLikeComment:
-      case CommandMode.GoToOnboarding:
-      case CommandMode.AIChatInterface:
-      case CommandMode.PinAIChatOpen:
-      case CommandMode.FullScreenAIChat:
-      case CommandMode.ToggleAIChatView:
-      case CommandMode.CreateTaskFromComment:
-      case CommandMode.CopyViewURL:
-      case CommandMode.SubscribeGoogleCalendar:
-      case CommandMode.CopyUrlTask:
-      case CommandMode.ShowInInbox:
-      case CommandMode.CopyFormattedURLTask:
-      case CommandMode.CopyPublicUrlTask:
-      case CommandMode.CopyPublicFormattedUrlTask:
-      case CommandMode.CopyTaskID:
-      case CommandMode.CopyTaskTitleAndID:
-      case CommandMode.CopyBranchName:
-      case CommandMode.StarTask:
-      case CommandMode.StarComment:
-      case CommandMode.PinComment:
-      case CommandMode.BlockerComment:
-      case CommandMode.ReplyToComment:
-      case CommandMode.ReactToComment:
-      case CommandMode.EditComment:
-      case CommandMode.GoToDrafts:
-      case CommandMode.GoToStarred:
-      case CommandMode.GoToPinned:
-      case CommandMode.GoToAgents:
-      case CommandMode.ManageAgents:
-      case CommandMode.GoToAgentChat:
-      case CommandMode.AgentChatNextAgent:
-      case CommandMode.AgentChatPreviousAgent:
-      case CommandMode.AgentChatSendMessage:
-      case CommandMode.AgentChatOpenLinks:
-      case CommandMode.AgentChatAddAgent:
-      case CommandMode.AgentChatNextTeam:
-      case CommandMode.AgentChatPreviousTeam:
-      case CommandMode.DisabledAgents:
-      case CommandMode.GoToCalender:
-      case CommandMode.GoToDueDates:
-      case CommandMode.SetReminder:
+    }
+
+    switch (getCommandGroup(mode)) {
+      case 1:
+        return dispatchCommandGroup1(context, mode, action);
+      case 2:
+        return dispatchCommandGroup2(context, mode, action);
+      case 3:
         return dispatchCommandGroup3(context, mode, action);
-      case CommandMode.MyTasksSnooze:
-      case CommandMode.RemoveParent:
-      case CommandMode.RemoveSubtask:
-      case CommandMode.SuggestReply:
-      case CommandMode.SpeechToText:
-      case CommandMode.AssignToMe:
-      case CommandMode.ToggleTimeTracking:
-      case CommandMode.ToggleStaleness:
-      case CommandMode.ToggleStalenessView:
-      case CommandMode.ToggleAutoArchive:
-      case CommandMode.SortByTimeInColumn:
-      case CommandMode.SortByLastComment:
-      case CommandMode.CalendarSettings:
-      case CommandMode.ToggleCalendarWeekends:
-      case CommandMode.CalendarWeekStartsMonday:
-      case CommandMode.CalendarWeekStartsSunday:
-      case CommandMode.ToggleSystemTheme:
-      case CommandMode.StartKanbanTutorial:
-      case CommandMode.StartTaskWriterTutorial:
-      case CommandMode.CopyCommentContent:
-      case CommandMode.GotoProjectInbox:
-      case CommandMode.DeleteAllChats:
-      case CommandMode.CreateCustomField:
-      case CommandMode.TaskDescriptionVersions:
       default:
         return dispatchCommandGroup4(context, mode, action);
     }
