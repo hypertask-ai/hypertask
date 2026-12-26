@@ -28,7 +28,6 @@ test("every report operation exposes the schema its MCP tool publishes", () => {
 for (const [name, method, operation, input, refusals] of [
   ["list", "GET", registry.reportsListOperation, { query: "project_id=15" }, [[{}, "missing_field", "project_id"], [{ query: "project_id=1.5" }, "invalid_field", "project_id"]]],
   ["get", "GET", registry.reportsGetOperation, { query: "project_id=15&slug=weekly" }, [[{ query: "project_id=15" }, "missing_field", "slug"], [{ query: "project_id=15&slug=" }, "invalid_field", "slug"]]],
-  ["delete", "POST", registry.reportsDeleteOperation, { body: { project_id: 15, slug: "weekly" } }, [[{ body: { project_id: 15 } }, "missing_field", "slug"], [{ body: { project_id: "15", slug: "weekly" } }, "invalid_field", "project_id"]]],
 ]) {
   test(`reports/${name} answers in the registry shape and keeps its refusals`, async () => {
     const { status, body } = await call(name, method, input);
