@@ -719,7 +719,7 @@ const UpdateKanban = () => {
 
   const allDataExists = (allData: any, projectToUpdateIndex: number) => {
     if (!allData || !allData.updatedProjects || projectToUpdateIndex == -1) return false;
-
+    return undefined;
   }
 
   const undoInboxArchive = async (dataBeforeDeletion: any) => {
