@@ -328,9 +328,7 @@ export async function deleteTaskInTurbopuffer(taskId: number) {
 export async function upsertCommentToTurbopuffer(commentId: number) {
   try {
     const comment = await prisma.comment.findFirst({
-      where: {
-        id: commentId,
-      },
+      where: { id: commentId },
       include: turbopufferCommentInclude,
       relationLoadStrategy: "join",
     });
