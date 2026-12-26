@@ -114,3 +114,5 @@ and confirm Settings opens. Reload and repeat with the rail expanded.
 The button's size, position and tooltip must stay unchanged. Flag Off
 restores the original unnamed button. On phones, check the existing
 Settings top-bar button remains named and opens Settings.
+
+- My Tasks bulk selection state: `src/lib/contexts/MyTasks/BulkSelectionContext.tsx`.
