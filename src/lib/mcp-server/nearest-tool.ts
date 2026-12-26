@@ -1,5 +1,7 @@
 import { DESCRIBE_TOOL_NAME, SEARCH_TOOLS_NAME } from './config/tool-summaries'
 
+const CODE_SEARCH_TOOL_NAME = 'hypertask_code_search'
+
 function normalise(value: string): string {
   return value.trim().toLowerCase().replace(/[-.\s]+/g, '_')
 }
@@ -42,17 +44,23 @@ export function nearestToolName(unknownName: string, accepted: readonly string[]
   return tied ? undefined : best
 }
 
+function discoveryAdvice(advertised: readonly string[]): string {
+  if (advertised.includes(SEARCH_TOOLS_NAME)) return `refresh tools/list or search it with ${SEARCH_TOOLS_NAME} and ${DESCRIBE_TOOL_NAME}`
+  if (advertised[0] === CODE_SEARCH_TOOL_NAME) return `find the operation with ${CODE_SEARCH_TOOL_NAME}`
+  return 'call tools/list for the available names'
+}
+
 export function unknownToolMessage(
   unknownName: string,
-  accepted: readonly string[],
+  advertised: readonly string[],
   hint: boolean
 ): string {
   const shown = unknownName || '(missing)'
-  const base = `Unknown tool ${shown}. Refresh tools/list and choose an advertised tool name`
-  if (!hint) return base
-  const suggestion = nearestToolName(shown, accepted)
-  if (suggestion) return `Unknown tool ${shown}. Did you mean ${suggestion}? Tool names are snake_case; refresh tools/list.`
-  const sample = [...accepted].sort()[0]
+  if (!hint) return `Unknown tool ${shown}. Refresh tools/list and choose an advertised tool name`
+  const suggestion = nearestToolName(shown, advertised)
+  const advice = discoveryAdvice(advertised)
+  if (suggestion) return `Unknown tool ${shown}. Did you mean ${suggestion}? Tool names are snake_case; ${advice}.`
+  const sample = [...advertised].sort()[0]
   const example = sample ? `, like ${sample}` : ''
-  return `Unknown tool ${shown}. Tool names are snake_case${example}; refresh tools/list or search it with ${SEARCH_TOOLS_NAME} and ${DESCRIBE_TOOL_NAME}.`
+  return `Unknown tool ${shown}. Tool names are snake_case${example}; ${advice}.`
 }
