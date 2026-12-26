@@ -1,5 +1,6 @@
 import { AUTHENTICATED_APP_HOSTNAME } from "@/lib/analytics/appPerformanceScope";
 import { emitProductPerformanceEvent } from "@/lib/analytics/productPerformance";
+import type { ProjectId } from "@/lib/ids";
 
 export const BOARD_READINESS_MARKS = {
   bootstrapStart: "ht-board-bootstrap-start",
@@ -23,7 +24,7 @@ export type BoardReadinessSource = "indexeddb" | "network" | "unknown";
 
 export type BoardReadinessCompletion = {
   accountId: number;
-  projectId: number;
+  projectId: ProjectId | number;
   authenticated: boolean;
   localDatabasePilot: boolean;
   readinessSource: BoardReadinessSource;
@@ -32,7 +33,7 @@ export type BoardReadinessCompletion = {
 
 type BoardReadinessRuntime = {
   accountId?: number;
-  projectId?: number;
+  projectId?: ProjectId | number;
   routeEntryId?: number;
   generation?: number;
   completion?: BoardReadinessCompletion;
@@ -43,7 +44,7 @@ type BoardReadinessRuntime = {
 
 export type BoardReadinessTraceScope = {
   accountId: number;
-  projectId: number;
+  projectId: ProjectId | number;
   routeEntryId: number;
   generation: number;
 };
@@ -272,7 +273,7 @@ export const prepareBoardReadinessTrace = ({
   routeEntryId,
 }: {
   accountId: number;
-  projectId: number;
+  projectId: ProjectId | number;
   routeEntryId: number;
 }): void => {
   if (typeof window === "undefined") return;

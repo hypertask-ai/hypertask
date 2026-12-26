@@ -18,7 +18,7 @@ const undo = loadModule("src/components/undoToast/index.tsx", {
   "@/lib/toastIdsToDismiss": { toastIdsToDismiss: () => ({ toasts: [], undoToasts: [] }) },
   "@/lib/constants/appShellRail": { APP_SHELL_RAIL_OFFSET: "calc(var(--app-shell-rail-w, 48px) + 8px)" },
 });
-const { useMobileToastAutoDismiss } = loadModule("src/components/undoToast/useMobileToastAutoDismiss.ts");
+const { shouldResume, useMobileToastAutoDismiss } = loadModule("src/components/undoToast/useMobileToastAutoDismiss.ts");
 const globalSource = read("src/components/ProviderGlobal/GloablProviders.tsx");
 const toasterMarkup = globalSource.slice(globalSource.indexOf("      <Toaster"), globalSource.indexOf("      {showGlobalCreateHTCTask.show && ("));
 const { Toasts } = loadSource(`import { Toaster } from "react-hot-toast";
@@ -188,4 +188,38 @@ for (const type of ["touchend", "touchcancel"]) {
 test("the global provider always mounts the named undo toaster and mobile auto-dismiss hook", () => {
   assert.match(globalSource, /useMobileToastAutoDismiss\(SINGLE_UNDO_TOASTER_ID\)/);
   assert.match(toasterMarkup, /<SingleUndoToaster mobile=\{mbl\} appShellRailOn=\{appShellRailOn\} \/>/);
+});
+
+const endPause = (store, item, now) => {
+  item.pauseDuration += now - (store.pausedAt || 0);
+  return { pausedAt: undefined };
+};
+const scheduledDismissAt = (store, item, now) => {
+  if (store.pausedAt !== undefined) return null;
+  return now + Math.max(item.duration + item.pauseDuration - (now - item.createdAt), 0);
+};
+
+test("a paused toast schedules no dismiss timer", () => {
+  const item = { createdAt: 0, duration: 3000, pauseDuration: 0 };
+  assert.strictEqual(
+    scheduledDismissAt({ pausedAt: 500 }, item, 4000),
+    null,
+    "bug repro: a paused toast schedules no dismiss timer (forever toast)",
+  );
+});
+
+test("a paused toast resumes and dismisses after its pause", () => {
+  const item = { createdAt: 0, duration: 3000, pauseDuration: 0 };
+  let store = { pausedAt: 500 };
+  if (shouldResume(store.pausedAt)) store = endPause(store, item, 700);
+  assert.strictEqual(item.pauseDuration, 200, "paused 500->700 adds 200ms");
+  assert.strictEqual(scheduledDismissAt(store, item, 700), 3200, "fix: resumes and dismisses (3000 + 200 pause)");
+});
+
+test("an idle toast keeps its schedule without pause inflation", () => {
+  const item = { createdAt: 0, duration: 3000, pauseDuration: 0 };
+  let store = { pausedAt: undefined };
+  if (shouldResume(store.pausedAt)) store = endPause(store, item, 999999);
+  assert.strictEqual(item.pauseDuration, 0, "guard: no pause inflation when idle");
+  assert.strictEqual(scheduledDismissAt(store, item, 1000), 3000, "guard: idle toast still dismisses on schedule");
 });

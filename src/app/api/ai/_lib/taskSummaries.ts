@@ -50,7 +50,7 @@ type SummaryLease = {
 };
 
 export class SummaryRetryableError extends Error {
-  cause: unknown;
+  override cause: unknown;
 
   constructor(message: string, cause: unknown) {
     super(message);

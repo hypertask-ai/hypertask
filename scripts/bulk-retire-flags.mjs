@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { removalWindowDays } from "../src/lib/flags/removalWindow.mjs";
+import { removalWindowDays } from "../src/lib/flags/removalWindow.ts";
 import { foldFlagOnExtended, mentions } from "../.github/scripts/fold-flag-on.mjs";
 
 export { foldFlagOnExtended };

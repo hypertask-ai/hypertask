@@ -63,6 +63,13 @@ async function clearPendingOperation(
   });
 }
 
+function warnPendingClearFailed(error: unknown): void {
+  console.warn(
+    "[figma-connection] Could not clear the pending operation",
+    error instanceof Error ? error.name : "unknown",
+  );
+}
+
 async function retryFigmaPersistence<T>(action: () => Promise<T>): Promise<T> {
   try {
     return await action();
@@ -120,7 +127,7 @@ export async function connectFigmaUser(
       }),
     );
   } catch (error) {
-    await clearPendingOperation(userId, operationId).catch(() => {});
+    await clearPendingOperation(userId, operationId).catch(warnPendingClearFailed);
     throw error;
   }
 }
@@ -284,7 +291,7 @@ export async function getFigmaAccessToken(
       throw new Error("Figma connection changed during token refresh");
     }
 
-    await clearPendingOperation(userId, operationId).catch(() => {});
+    await clearPendingOperation(userId, operationId).catch(warnPendingClearFailed);
     throw error;
   }
 
@@ -340,7 +347,7 @@ export async function getFigmaAccessToken(
     }
     return accessToken;
   } catch (error) {
-    await clearPendingOperation(userId, operationId).catch(() => {});
+    await clearPendingOperation(userId, operationId).catch(warnPendingClearFailed);
     throw error;
   }
 }

@@ -1,3 +1,4 @@
+import { PROBLEM_CONTENT_TYPE, problemFields } from '@/lib/api/problemDetails'
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
 import {
@@ -13,7 +14,15 @@ async function notFound(request: NextRequest) {
   const ctx = await validateMcpAuth(request)
   if (!ctx) return await mcpUnauthorizedResponse(request)
 
-  return NextResponse.json({ error: 'not found' }, { status: 404 })
+  return NextResponse.json(
+    {
+      success: false,
+      error: 'Not found',
+      code: 'not_found',
+      ...problemFields(404, 'No API route matches this path and method.', request),
+    },
+    { status: 404, headers: { 'Content-Type': PROBLEM_CONTENT_TYPE } },
+  )
 }
 
 export const GET = wrapMcpRoute(notFound)

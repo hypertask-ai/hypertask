@@ -2635,3 +2635,56 @@ test("the judge skips the serial base rebuild when the parallel base evidence al
   fs.writeFileSync(join(work, "evidence", "base-evidence-fallback.json"), JSON.stringify({ ...binding, journeys: [journeyRun(area, "phone")] }));
   assert.deepEqual(readBaseEvidence(work, binding).journeys.map((each) => `${each.journey}:${each.viewport}`), ["change:primary:desktop", "change:primary:phone", "area:inbox:phone"]);
 });
+
+const typedBase = 'import { save } from "./save";\nexport function rename(id: number, name = "a  b") {\n  return save(id, name);\n}\n';
+const typedHead = 'import type { TaskId } from "@/types/ids";\nimport { save } from "./save";\n\ntype Name = string;\nexport function rename(\n  id: TaskId,\n  name: Name = "a  b",\n): Promise<void> {\n  return save(id as TaskId, name);\n}\n';
+
+test("only an edit that leaves the runtime code alone is type-only", async () => {
+  const { isTypeOnlyTsChange } = await load();
+  assert.equal(isTypeOnlyTsChange(typedBase, typedHead), true);
+  for (const [name, head] of Object.entries({
+    logic: typedHead.replace("save(id as TaskId, name)", "save(id as TaskId, name + 1)"),
+    "string whitespace": typedHead.replace("a  b", "a b"),
+    "runtime import": typedHead.replace("import type", "import"),
+    "line break after return": typedHead.replace("return save", "return\n save"),
+    "bundler hint": `${typedHead}/* webpackIgnore: true */\n`,
+    "broken syntax": `${typedHead}function (`,
+    jsx: `${typedHead}export const view = <div />;`,
+    empty: "",
+    missing: undefined,
+  })) assert.equal(isTypeOnlyTsChange(typedBase, head), false, name);
+});
+
+test("a type-only refactor skips the planner and waits only on the checks", async () => {
+  const { planFromRequest, readPlan, decide } = await load();
+  const file = "src/lib/mcp-server/lib/services/task.service.ts";
+  const build = async (files, { head = typedHead, filesTruncated = false, readBase = () => (name) => (name === file ? typedBase : "") } = {}) => {
+    let asked = 0;
+    const built = await planFromRequest({ ...binding, files, filesTruncated, authors: ["codex"], title: "HTPR-1 [REFACTOR] Brand ids", body: "", diff: "" }, {
+      binding, pages: [], sources: [file], readSource: () => head, readBase, ground: { routes: [], corpus: "" },
+      ask: () => { asked += 1; return { actions: [], expect: [], reason: "no user path" }; },
+    });
+    return { built, asked };
+  };
+  const { built, asked } = await build([file, "tests/task.test.cjs"]);
+  assert.equal(asked, 0);
+  assert.equal(readPlan(JSON.stringify(built), binding).typeOnly, true);
+  assert.equal(decide({ plan: built, evidence: null, binding, checksPassed: true }).verdict, "PASS+NOTES");
+  assert.equal(decide({ plan: built, evidence: null, binding, checksPending: true }).verdict, "PENDING");
+  assert.equal(decide({ plan: built, evidence: null, binding }).verdict, "FAIL");
+  assert.equal(decide({ plan: { ...built, typeOnly: false }, evidence: null, binding, checksPassed: true }).verdict, "FAIL");
+  assert.throws(() => readPlan({ ...built, typeOnly: "yes" }, binding), /binding/);
+  assert.throws(() => readPlan({ ...built, actions: [{ op: "goto", path: "/chat" }] }, binding), /binding/);
+  for (const [files, options] of [
+    [[file], { head: typedHead.replace("a  b", "c") }],
+    [[file, "src/lib/tasks/added.ts"], {}],
+    [[file, "src/components/View.tsx"], { readBase: () => () => typedBase }],
+    [[file, "package.json"], {}],
+    [[file], { filesTruncated: true }],
+    [[file], { readBase: () => { throw new Error("candidate source unread"); } }],
+  ]) {
+    const refused = await build(files, options);
+    assert.equal(refused.built.typeOnly, undefined, files.join());
+    assert.equal(refused.asked > 0, true, files.join());
+  }
+});

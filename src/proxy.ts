@@ -22,7 +22,7 @@ const trial = "/trial"
 const share = "/share"
 const login = "/login"
 
-const CLI_LATEST_VERSION = parityContract.cliPackage.version
+const CLI_LATEST_VERSION = parityContract.latestCliRelease.version
 
 const agentCookieRefusals = new Map<string, number>();
 const HOUR_MS = 60 * 60 * 1000;
