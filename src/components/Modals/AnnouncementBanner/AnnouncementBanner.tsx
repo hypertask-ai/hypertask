@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
-import axios from "axios";
+import { postJson } from "@/lib/httpClient";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   IAnnouncement,
@@ -44,12 +44,10 @@ const AnnouncementBanner: React.FC<IProps> = ({
           : previous
     );
     onDismiss();
-    void axios
-      .post("/api/users/announcements/getUserAnnouncements", {
-        userId,
-        announcementIds: [announcement.announcementId],
-      })
-      .catch((error) => console.error("Failed to dismiss announcement", error));
+    void postJson("/api/users/announcements/getUserAnnouncements", {
+      userId,
+      announcementIds: [announcement.announcementId],
+    }).catch((error) => console.error("Failed to dismiss announcement", error));
   };
 
   const poster = youtubeThumbnailUrl(mediaURL);
