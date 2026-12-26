@@ -1,3 +1,4 @@
+import type { UserId } from '@/lib/ids'
 import jwt from 'jsonwebtoken'
 
 export const JWT_OAUTH_ISSUER =
@@ -7,7 +8,7 @@ export const JWT_OAUTH_AUDIENCE =
   process.env.JWT_OAUTH_AUDIENCE || JWT_LEGACY_OAUTH_AUDIENCE
 export const OAUTH_CLIENT_ID_CLAIM = 'client_id'
 
-export const oauthLegacyRevocationJti = (userId: number) =>
+export const oauthLegacyRevocationJti = (userId: UserId | number) =>
   `user:${userId}:oauth:legacy`
 
 export function isOAuthAccessTokenPayload(
