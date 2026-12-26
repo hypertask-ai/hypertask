@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 
+import type { Project, Task } from "@prisma/client";
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 
 import { requireHyperAiCommentConfirmation } from "@/lib/ai/hyperAiConfirmation";
+import { projectIdSchema, taskIdSchema } from "@/lib/ids";
 import { createMcpToken } from "@/lib/mcp/auth";
 import { MCP_TOOLS } from "@/lib/mcp-server/tools";
 import { TOOL_METADATA } from "@/lib/mcp-server/config/tool-metadata";
@@ -31,8 +33,8 @@ type HyperAiToolUser = {
 type CreateHyperAiToolsInput = {
   user: HyperAiToolUser;
   actingAgentId: string | null;
-  projectId: number;
-  taskId: number;
+  projectId: Project["id"];
+  taskId: Task["id"];
   sourceMessageId: string;
   sourceMessageText: string;
   sourceMessageCreatedAt: Date | null;
@@ -158,13 +160,15 @@ function errorMessage(error: unknown) {
 export function createHyperAiTools({
   user,
   actingAgentId,
-  projectId,
-  taskId,
+  projectId: rawProjectId,
+  taskId: rawTaskId,
   sourceMessageId,
   sourceMessageText,
   sourceMessageCreatedAt,
   sourceMessageImmutable,
 }: CreateHyperAiToolsInput): ToolSet {
+  const projectId = projectIdSchema.parse(rawProjectId);
+  const taskId = taskIdSchema.parse(rawTaskId);
   const sessionId = `hyperai:${projectId}:${taskId}`;
   const previewsIssuedThisRequest = new Set<string>();
   const token = createMcpToken(user.id, user.email, "15m");
