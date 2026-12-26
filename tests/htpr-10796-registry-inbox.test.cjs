@@ -15,7 +15,7 @@ async function call(name, { body, query = "", agentId = null } = {}) {
     "@/lib/api/refusal": { RefusalError: class extends Error {} }, "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash() {} },
     "@/lib/mcp/routeWrapper": { wrapMcpRoute: (run) => run, checkMcpRouteRateLimit: async () => null, validateMcpRouteAuth: async () => ({ user: { id: 6 }, agentId, teamScope: null }) },
     "@/lib/mcp/tasks/agentMutationFence": { TaskTeamScopeError: class extends Error {} },
-    "@/lib/prisma": { default: { notification, $transaction: async (fn) => typeof fn === "function" ? fn({ notification, $executeRaw: async () => 0, reminder: { findMany: async () => [] } }) : [] } },
+    "@/lib/prisma": { default: { notification, $transaction: name === "unarchive" ? (async (fn) => fn({ notification, $executeRaw: async () => 0, reminder: { findMany: async () => [] } })) : (async () => []) } },
     "@/lib/taskCardActions/writeLocks": { TASK_INBOX_REMINDER_LOCK_CLASS: 1 },
     "@/lib/realtime/server": { broadcastInboxChange() {} },
     "@/pages/api/queues/inboxQueue": {}, "@/utils/controllers/reminders/revision": {}, "@/utils/controllers/tasks/myTasksSnooze": {},
