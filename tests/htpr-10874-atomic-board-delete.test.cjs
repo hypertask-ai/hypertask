@@ -1,14 +1,19 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { NextRequest } = require("next/server");
 const { loadModule } = require("./helpers/loadModule.cjs");
 const { stubFlags } = require("./helpers/flags.cjs");
+const { loadRouteWrapper } = require("./helpers/mcp-route-wrapper.cjs");
+const { access, enforcedScope } = require("./helpers/agent-board-scope.cjs");
 
 const FLAG = "htpr-10874-atomic-board-delete";
+const NOT_FOUND_FLAG = "htpr-10897-board-delete-404";
 const BOARD = 15;
 const ADMIN = 6;
 const OUTSIDER = 7;
+const MISSING_BOARD = 999999999;
 
-function harness({ enabled = true, boardStatus = "Normal", failOn = null } = {}) {
+function harness({ enabled = true, notFoundEnabled = true, boardStatus = "Normal", failOn = null } = {}) {
   let live = {
     project: [{ id: BOARD, teamId: "team-1", ownerId: ADMIN, status: boardStatus }],
     favorites: [{ id: 1, projectId: BOARD }, { id: 2, projectId: 99 }],
@@ -58,7 +63,11 @@ function harness({ enabled = true, boardStatus = "Normal", failOn = null } = {})
     "@/lib/prisma": { __esModule: true, default: client },
     "@/lib/flags": {
       HTPR_10874_ATOMIC_BOARD_DELETE_FLAG: FLAG,
-      isFeatureEnabled: (...args) => stubFlags({ "htpr-10874-atomic-board-delete": enabled }).isFeatureEnabled(...args),
+      HTPR_10897_BOARD_DELETE_404_FLAG: NOT_FOUND_FLAG,
+      isFeatureEnabled: (...args) => stubFlags({
+        "htpr-10874-atomic-board-delete": enabled,
+        "htpr-10897-board-delete-404": notFoundEnabled,
+      }).isFeatureEnabled(...args),
     },
     "./getFirst": { __esModule: true, default: async () => ({ status: 200, json: { id: 99 } }) },
     "./isProjectAdmin": { __esModule: true, default: async (userId) => userId === ADMIN },
@@ -101,9 +110,75 @@ for (const boardStatus of ["Normal", "Archive"]) {
   });
 }
 
-test("a board that is already deleted is refused", async () => {
-  const board = harness({ boardStatus: "Deleted" });
-  assert.equal((await board.deleteProject(BOARD, ADMIN)).status, 400);
+async function deleteThroughMcp(board, projectId, userId = ADMIN) {
+  const stubs = {
+    "@/lib/auth/agentScope": enforcedScope,
+    "@/lib/aiFeedback/automatic": { queueRestFailure: () => {} },
+    "@/lib/mcp/auth": {
+      checkMcpRateLimit: async () => null,
+      validateMcpAuth: async () => ({ user: { id: userId }, agentId: null, teamScope: null }),
+    },
+    "@/lib/mcp/tasks/agentMutationLeaseAdoption": {},
+    "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: () => {} },
+    "@/lib/mcp/agents/readRoleGuard": { requireAgentWriteRole: async () => null },
+    "@/lib/planLimits": { isPlanLimitReachedError: () => false },
+    "@/lib/prisma": { __esModule: true, default: {} },
+    "@/utils/controllers/projects/boardQuota": { isDeletedBoardError: () => false },
+    "@/utils/controllers/projects/getAllIncludes": access,
+    "@/utils/controllers/projects/delete": { __esModule: true, default: board.deleteProject },
+  };
+  const { POST } = loadModule("src/lib/mcp/operations/projects/archive/operation.ts", {
+    ...stubs,
+    "@/lib/mcp/routeWrapper": loadRouteWrapper(stubs),
+  });
+  return POST(new NextRequest("https://app.hypertask.ai/api/mcp/projects/archive", {
+    method: "POST",
+    body: JSON.stringify({ project_id: projectId, status: "Deleted" }),
+  }));
+}
+
+async function assertProblem(response, status, code) {
+  assert.equal(response.status, status);
+  assert.equal(response.headers.get("Content-Type"), "application/problem+json");
+  const body = await response.json();
+  assert.equal(body.status, status);
+  assert.equal(body.code, code);
+}
+
+for (const enabled of [true, false]) {
+  const flagState = enabled ? "On" : "Off";
+
+  test(`flag ${flagState}: deleting a board that never existed answers 404 not_found`, async () => {
+    const board = harness({ enabled });
+    const before = board.state();
+    await assertProblem(await deleteThroughMcp(board, MISSING_BOARD), 404, "not_found");
+    assert.deepEqual(board.state(), before);
+  });
+
+  test(`flag ${flagState}: deleting an already deleted board answers 404 not_found`, async () => {
+    const board = harness({ enabled, boardStatus: "Deleted" });
+    const before = board.state();
+    await assertProblem(await deleteThroughMcp(board, BOARD), 404, "not_found");
+    assert.deepEqual(board.state(), before);
+  });
+
+  test(`flag ${flagState}: an invalid or absent board id answers 400`, async () => {
+    const board = harness({ enabled });
+    await assertProblem(await deleteThroughMcp(board, "abc"), 400, "bad_request");
+    assert.equal((await board.deleteProject(undefined, ADMIN)).status, 400);
+  });
+}
+
+test("deleting an existing board as a non-admin through MCP answers 403", async () => {
+  const board = harness();
+  const before = board.state();
+  await assertProblem(await deleteThroughMcp(board, BOARD, OUTSIDER), 403, "forbidden");
+  assert.deepEqual(board.state(), before);
+});
+
+test("404 flag Off keeps the earlier 400 answer for missing boards", async () => {
+  const board = harness({ enabled: false, notFoundEnabled: false });
+  assert.equal((await board.deleteProject(MISSING_BOARD, ADMIN)).status, 400);
 });
 
 test("flag Off keeps the earlier access and archive answers and still deletes", async () => {

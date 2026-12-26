@@ -1,12 +1,17 @@
 import { stripe } from '@/lib/subscription';
 
 import { guardedWrite } from "@/lib/db/guardedWrite";
-import { HTPR_10874_ATOMIC_BOARD_DELETE_FLAG, isFeatureEnabled } from "@/lib/flags";
+import {
+  HTPR_10874_ATOMIC_BOARD_DELETE_FLAG,
+  HTPR_10897_BOARD_DELETE_404_FLAG,
+  isFeatureEnabled,
+} from "@/lib/flags";
 import prisma from "@/lib/prisma";
 import getFirst from "./getFirst";
 import isProjectAdmin from "./isProjectAdmin";
 
 const BOARD_DELETE_TIMEOUT_MS = 30_000;
+const BOARD_NOT_FOUND = "Board not found";
 
 class BoardDeleteRefusal extends Error {
   constructor(
@@ -17,7 +22,7 @@ class BoardDeleteRefusal extends Error {
   }
 }
 
-async function deleteBoardAtomically(projectId: number, userId: number) {
+async function deleteBoardAtomically(projectId: number, userId: number, returnNotFound: boolean) {
   if (!projectId || !userId) {
     return { status: 400, json: { message: "Missing Required Data" } };
   }
@@ -29,6 +34,9 @@ async function deleteBoardAtomically(projectId: number, userId: number) {
           where: { id: projectId, status: { not: "Deleted" } },
           select: { teamId: true },
         });
+        if (!project && returnNotFound) {
+          throw new BoardDeleteRefusal(404, BOARD_NOT_FOUND);
+        }
         if (!project?.teamId) {
           throw new BoardDeleteRefusal(400, "Missing Required Data");
         }
@@ -77,16 +85,23 @@ async function deleteBoardAtomically(projectId: number, userId: number) {
 
 const deleteProject = async(currProjectID:number, userId:number) =>{
     try {
+        const returnNotFound = await isFeatureEnabled(HTPR_10897_BOARD_DELETE_404_FLAG, userId);
         if (await isFeatureEnabled(HTPR_10874_ATOMIC_BOARD_DELETE_FLAG, userId)) {
-          return await deleteBoardAtomically(currProjectID, userId);
+          return await deleteBoardAtomically(currProjectID, userId, returnNotFound);
+        }
+        if (returnNotFound && (!currProjectID || !userId)) {
+          return { status: 400, json: { message: "Missing Required Data" } };
         }
         const project = await prisma.project.findFirst({
             where:{
                 id:currProjectID,
-                status:"Normal"
+                status: returnNotFound ? { not: "Deleted" } : "Normal"
             }
          })
-      if (!currProjectID || !userId || !project?.teamId)
+      if (returnNotFound && !project) {
+        return { status: 404, json: { message: BOARD_NOT_FOUND } };
+      }
+      if (!currProjectID || !userId || !project?.teamId || project.status !== "Normal")
         return ({
           status:400,
           json:{message:"Missing Required Data"}
