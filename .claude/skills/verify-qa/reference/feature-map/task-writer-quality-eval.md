@@ -49,7 +49,7 @@ Board format, old structure, urgency, brain tag, and the duplicate sentence:
 Plain language and house writing rules:
 
 13. As an agent, create a ticket on board 15 or 4060 without opening on "What's wrong or wanted:". POST /api/mcp/tasks/create returns 200 and saves the ticket. The same create on a client board such as 339 succeeds too.
-14. Move that ticket to Valentin Review. The move is still refused when neither the description nor the newest agent comment has the five-label block. See `src/lib/tickets/plainLanguageTicket.mjs`.
+14. Move that ticket to Valentin Review. The move is still refused when neither the description nor the newest agent comment has the five-label block. See `src/lib/tickets/plainLanguageTicket.ts`.
 15. As an agent, create a ticket whose description has no Problem, Fix, Done when, Risk, or Decision line, long sentences, backticks, file paths and `snake_case`. The create returns 200. A dashed code name, a line that quotes Valentin in quote marks, and a Question in the wrong shape are still refused on agent comments, not on ticket creates or updates. See `src/lib/agents/writing.ts`.
 16. As an agent, save a new ticket with POST /api/tasks/createGlobally using the same messy text. It returns 200. A human save is allowed either way.
 

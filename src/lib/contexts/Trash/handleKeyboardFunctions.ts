@@ -42,6 +42,7 @@ const HandleKeyboardFunctions  = (tasks:ITask[], project:IProject)=>{
           if (event.ctrlKey && event.shiftKey  && event.keyCode===51){
             deleteHandler("delete")
           }
+          return undefined;
     }
 
     const toggleConfirmation = ()=>setShowConfirmation(prev=>!prev)

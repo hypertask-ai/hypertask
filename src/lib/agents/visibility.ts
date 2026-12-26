@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 
 export const AGENT_VISIBILITIES = ["PRIVATE", "TEAM"] as const;
 export type AgentVisibility = (typeof AGENT_VISIBILITIES)[number];
@@ -19,12 +20,12 @@ export function isVisibilityOnlyBody(
 
 export function isAgentVisibleToUser(
   agent: {
-    userId: number;
+    userId: UserId | number;
     visibility: AgentVisibility;
-    members: readonly { projectId?: number }[];
+    members: readonly { projectId?: ProjectId | number }[];
   },
-  userId: number,
-  projectId?: number,
+  userId: UserId | number,
+  projectId?: ProjectId | number,
 ): boolean {
   return (
     agent.userId === userId ||
@@ -37,8 +38,8 @@ export function isAgentVisibleToUser(
 }
 
 export function accessibleAgentMembershipWhere(
-  userId: number,
-  projectId?: number,
+  userId: UserId | number,
+  projectId?: ProjectId | number,
 ): Prisma.MemberWhereInput {
   return {
     project: {
@@ -53,12 +54,12 @@ export function accessibleAgentMembershipWhere(
 }
 
 export function boardAgentVisibilityWhere(
-  userId: number,
+  userId: UserId | number,
 ): Prisma.AgentWhereInput {
   return { OR: [{ userId }, { visibility: "TEAM" }] };
 }
 
-export function accessibleAgentWhere(userId: number): Prisma.AgentWhereInput {
+export function accessibleAgentWhere(userId: UserId | number): Prisma.AgentWhereInput {
   return {
     OR: [
       { userId },
@@ -94,8 +95,8 @@ async function serializableAgentChange<T>(
 }
 
 export async function setOwnedAgentVisibility(
-  agentId: string,
-  userId: number,
+  agentId: AgentId | string,
+  userId: UserId | number,
   visibility: AgentVisibility,
   scopeWhere: Prisma.AgentWhereInput = {},
 ) {
@@ -112,8 +113,8 @@ export async function setOwnedAgentVisibility(
 
 export async function setOwnedAgentVisibilityInTransaction(
   tx: Prisma.TransactionClient,
-  agentId: string,
-  userId: number,
+  agentId: AgentId | string,
+  userId: UserId | number,
   visibility: AgentVisibility,
   scopeWhere: Prisma.AgentWhereInput = {},
 ) {
@@ -156,8 +157,8 @@ export async function setOwnedAgentVisibilityInTransaction(
 }
 
 export async function upsertOwnedAgentProviderKey(input: {
-  agentId: string;
-  userId: number;
+  agentId: AgentId | string;
+  userId: UserId | number;
   provider: string;
   ciphertext: string;
   enabled: boolean;
@@ -170,8 +171,8 @@ export async function upsertOwnedAgentProviderKey(input: {
 export async function upsertOwnedAgentProviderKeyInTransaction(
   tx: Prisma.TransactionClient,
   input: {
-    agentId: string;
-    userId: number;
+    agentId: AgentId | string;
+    userId: UserId | number;
     provider: string;
     ciphertext: string;
     enabled: boolean;
@@ -227,8 +228,8 @@ export async function upsertOwnedAgentProviderKeyInTransaction(
 }
 
 export async function deleteOwnedAgentProviderKey(input: {
-  agentId: string;
-  userId: number;
+  agentId: AgentId | string;
+  userId: UserId | number;
   provider: string;
 }) {
   return serializableAgentChange((tx) =>
@@ -238,7 +239,7 @@ export async function deleteOwnedAgentProviderKey(input: {
 
 export async function deleteOwnedAgentProviderKeyInTransaction(
   tx: Prisma.TransactionClient,
-  input: { agentId: string; userId: number; provider: string },
+  input: { agentId: AgentId | string; userId: UserId | number; provider: string },
 ) {
   const agent = await tx.agent.findFirst({
     where: { id: input.agentId, userId: input.userId },

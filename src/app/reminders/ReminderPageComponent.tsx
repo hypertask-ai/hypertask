@@ -9,7 +9,7 @@ import { ArchivedTaskIndexAtom, activeItemAtom, showCommandsAtom, tasksPlayListA
 
 import {  IReminder, IUser } from '@/models/model';
 import formatDateDifference from '@/utils/generateTime';
-import axios from 'axios';
+import { getJson, postJson } from '@/lib/httpClient';
 import { parseClientCookies } from "@/lib/clientCookies";
 import { ArrowLeft, Check } from 'lucide-react';
 import {  useQueryClient } from '@tanstack/react-query';
@@ -184,7 +184,7 @@ const ReminderPageComponent = ({
 
     const invokeReminderHandler = async (reminder: IReminder, index: number) => {
         try {
-            await axios.post("/api/reminders/invokeReminder",{reminder:reminder})
+            await postJson("/api/reminders/invokeReminder",{reminder:reminder})
             const newData =_reminders.filter((r,idx)=>idx!==index)
             console.log("🚀 ~ newData ~ newData:", newData)
             queryClient.setQueryData(["reminders"],newData)
@@ -224,9 +224,9 @@ const ReminderPageComponent = ({
 
     const fetchArchivedTasksAsFallback = async()=>{
         
-        const fetchData = await axios.get(`/api/reminders/getAll?userId=${_currentUser.id}`)
+        const fetchData = await getJson(`/api/reminders/getAll?userId=${_currentUser.id}`)
         
-        setReminders(fetchData.data)
+        setReminders(fetchData)
     }
 
     useEffect(() => {

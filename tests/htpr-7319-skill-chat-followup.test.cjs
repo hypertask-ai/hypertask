@@ -33,7 +33,7 @@ function load(file, mocks = {}) {
         "@/lib/configs/composeWriterFooterKeys", "@/lib/net/downloadWithoutBrotli", "@/lib/ai/prompts/registry",
         "@/lib/ai/chipEvents", "@/lib/ai/composeIntroTaskId", "@/lib/contexts/mobileContext",
         "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen", "@/lib/flags/definitions/htpr-8043-answer-buttons",
-        "@/lib/flags/definitions/htpr-9626-mobile-mic-first", "@/lib/ai/questionAnswerChoices",
+        "@/lib/ai/questionAnswerChoices",
       ].includes(id)) return true;
       if (id.startsWith("@/") || id.startsWith(".")) throw new Error(`Unstubbed ${file}: ${id}`);
       return false;
@@ -55,7 +55,6 @@ function load(file, mocks = {}) {
       if (id === "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen") return { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG: "htpr-8032-phone-chat-fullscreen" };
       if (id === "@/lib/flags/definitions/htpr-8043-answer-buttons") return { HTPR_8043_ANSWER_BUTTONS_FLAG: "htpr-8043-answer-buttons" };
       if (id === "@/lib/ai/questionAnswerChoices") return { extractQuestionAnswerChoices: () => [] };
-      if (id === "@/lib/flags/definitions/htpr-9626-mobile-mic-first") return { HTPR_9626_MOBILE_MIC_FIRST_FLAG: "htpr-9626-mobile-mic-first" };
       return target[id];
     },
   });

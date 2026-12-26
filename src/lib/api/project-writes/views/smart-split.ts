@@ -18,6 +18,7 @@ import {
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { sanitizeBoardFilters } from "@/utils/helperFunctions/Views/BoardFilterSanitizer";
 import { acquireBoardFilterWriteLock } from "@/utils/controllers/projects/views/boardFilterWriteLock";
+import type { ProjectId, UserId } from "@/lib/ids";
 
 const MAX_AI_PROMPT_LENGTH = 1000;
 const SERIALIZABLE_TRANSACTION_ATTEMPTS = 3;
@@ -91,7 +92,7 @@ const uniqueSlug = async (
   }
 };
 
-const requireProjectAccess = async (projectId: number, userId: number) => {
+const requireProjectAccess = async (projectId: ProjectId | number, userId: UserId | number) => {
   const project = await prisma.project.findFirst({
     where: {
       id: projectId,
@@ -105,7 +106,7 @@ const requireProjectAccess = async (projectId: number, userId: number) => {
 
 const requireUniqueNames = async (
   tx: Prisma.TransactionClient,
-  projectId: number,
+  projectId: ProjectId | number,
   name: string,
   excluding?: { viewId: string; labelId: string }
 ) => {
@@ -134,7 +135,7 @@ const requireUniqueNames = async (
 
 const requireSmartLabelForView = async (
   tx: Prisma.TransactionClient,
-  projectId: number,
+  projectId: ProjectId | number,
   view: { id: string; project_view_id: string; board_filters: unknown }
 ) => {
   const references = getLabelReferences(view.board_filters);
@@ -182,7 +183,7 @@ const requireSmartLabelForView = async (
 const updateLabelPayloads = async (
   tx: Prisma.TransactionClient,
   projectViewId: string,
-  userId: number,
+  userId: UserId | number,
   labelId: string,
   operation: { renameTo: string } | { remove: true },
   excludingViewId?: string
@@ -240,8 +241,8 @@ const updateLabelPayloads = async (
 };
 
 const createSmartSplit = async (
-  projectId: number,
-  userId: number,
+  projectId: ProjectId | number,
+  userId: UserId | number,
   name: string,
   prompt: string
 ) => {
@@ -318,8 +319,8 @@ const createSmartSplit = async (
 };
 
 const editSmartSplit = async (
-  projectId: number,
-  userId: number,
+  projectId: ProjectId | number,
+  userId: UserId | number,
   viewId: string,
   name: string,
   prompt: string
@@ -379,8 +380,8 @@ const editSmartSplit = async (
   });
 
 const deleteSmartSplit = async (
-  projectId: number,
-  userId: number,
+  projectId: ProjectId | number,
+  userId: UserId | number,
   viewId: string
 ) =>
   runSerializableTransaction(async (tx) => {

@@ -61,7 +61,7 @@
 
 `https://app.hypertask.ai/project?id=<id>` for a board; `/detail/project-<id>` is a task-detail
 path that redirects there (`src/lib/boardRoutePath.ts:11-24`,
-`src/app/detail/[...slug]/page.tsx:74-78`). Real selector:
+`src/app/detail/[...slug]/page.tsx:80-84`). Real selector:
 `.kanban-column-title`, `src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx`,
 per `e2e/smoke/prod.spec.ts`), `/all-tasks` for the task list (`#users-list`),
 or the board/table/calendar view switcher inside a board. Switching boards
@@ -106,7 +106,7 @@ CI behavior coverage: `tests/htpr-8974-table-groups.test.ts`.
 
 **Hands-free drive:**
 `node .claude/skills/verify-qa/scripts/board-drive-live.mjs <folder> --base http://127.0.0.1:3100 --state <storageState.json>`
-Checks columns, cards, saved drag and all four themes.
+Checks columns, cards, saved drag and the Porcelain, Graphite and AMOLED themes.
 Prints PASS/FAIL per step and `board ok`. Loopback only.
 `--break columns` must print `negative control ok`.
 Run hosted with `scripts/verify-qa <branch> hands-free-drives`.
@@ -186,6 +186,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 
 ## Gotchas
 
+- Deleting a board task first loads its sub-task ids with `getAllSubTasks` in `src/app/[...boardURL]/serverActions.tsx`, limited to tasks the signed-in person can access.
 - Known failing on production, tracked in [HTPR-9583](https://app.hypertask.ai/detail/project-15/9583).
 - Board switching leaving stale state behind ([HTPR-6627](https://app.hypertask.ai/detail/project-15/6627), "make shallow
   board switch permanent"), previously flagged behind a flag until proven
@@ -394,7 +395,7 @@ and controller tests as the closest checks.
 
 ### Card hover layout
 
-https://app.hypertask.ai/detail/project-15/8629 covers the always-on card hover layout (`htpr-8629-kanban-hover-layout` retired): the card lives at `src/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard.tsx`. In porcelain, AMOLED and graphite-2, compare card ID, title, parent row and notification positions before and during hover; none should move. Check plain, active and blocked cards, including column edges: no hover checkbox renders (`selectionControl={null}`; border-only selection is always on), so nothing covers content or clips. Use X on a focused card, and check selected and selection-mode cards keep the one-pixel border. Capture each theme on an isolated fixture. Board mutation toasts and the shared move picker live at `src/components/undoToast/index.tsx` and `src/components/Modals/MoveTaskToBoard/index.tsx`.
+https://app.hypertask.ai/detail/project-15/8629 covers the always-on card hover layout (`htpr-8629-kanban-hover-layout` retired): the card lives at `src/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard.tsx`. In porcelain, AMOLED and graphite-2, compare card ID, title, parent row and notification positions before and during hover; none should move. Check plain, active and blocked cards, including column edges: no hover checkbox renders (`selectionControl={null}`; border-only selection is always on), so nothing covers content or clips. Use X on a focused card, and check selected and selection-mode cards keep the one-pixel border. Capture each theme on an isolated fixture. Board mutation toasts and the shared move picker live at `src/components/undoToast/` (`src/components/undoToast/index.tsx`) and `src/components/Modals/MoveTaskToBoard/index.tsx`.
 
 ### Card People visibility (HTPR-9026)
 

@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { closeTaskAgentRuns, expireStaleAgentTaskRuns } from "@/lib/agentRuns/cleanup";
+import type { AgentId, ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
 import { lockAgentMutationFence } from "@/lib/mcp/tasks/agentMutationFence";
 import { broadcastBoardChange, broadcastTaskChange } from "@/lib/realtime/server";
 import { BOARDS, VALENTIN_USER_ID, capacityWarning, decideAbandoned, planBoard, releaseNote, shouldPostCapacityWarning, type AbandonedRow, type BoardSpec, type CommentFact } from "./policy";
@@ -25,7 +26,7 @@ function toRow(raw: Raw): AbandonedRow {
     id: Number(raw.id), projectId: Number(raw.projectId), section: String(raw.section ?? ""), status: String(raw.status ?? ""), userId: Number(raw.userId),
     sectionChangedAt: text(raw.sectionChangedAt), createdAt: text(raw.createdAt) ?? new Date(0).toISOString(),
     lastCommentAt: text(raw.lastCommentAt), lastRunAt: text(raw.lastRunAt), liveLeaseAt: text(raw.liveLeaseAt),
-    assignees: list<{ userId: number; agentId: string | null; assignedAt: string }>(raw.assignees).map((assignee) => ({ userId: Number(assignee.userId), agentId: assignee.agentId ?? null, assignedAt: text(assignee.assignedAt) ?? new Date(0).toISOString() })),
+    assignees: list<{ userId: UserId | number; agentId: AgentId | string | null; assignedAt: string }>(raw.assignees).map((assignee) => ({ userId: Number(assignee.userId), agentId: assignee.agentId ?? null, assignedAt: text(assignee.assignedAt) ?? new Date(0).toISOString() })),
     pullRequests: list<{ url: string; lifecycle: string; updatedAt: string | null }>(raw.pullRequests).map((pull) => ({ url: String(pull.url ?? ""), lifecycle: String(pull.lifecycle ?? ""), updatedAt: text(pull.updatedAt) })),
     comments: list<CommentFact>(raw.comments).map((comment) => ({
       id: Number(comment.id), createdAt: text(comment.createdAt) ?? new Date(0).toISOString(), text: String(comment.text ?? ""), commentText: String(comment.commentText ?? ""),
@@ -58,7 +59,7 @@ function noteHtml(toSection: string, urls: readonly string[]): string {
   if (!urls.length) return `<p>${sentence}</p>`;
   return `<p>${sentence} Open changes still linked: ${urls.map((url) => `<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`).join(", ")}.</p>`;
 }
-async function releaseOne(row: AbandonedRow, board: BoardSpec, sections: Map<string, { id: number; projectId: number }>, nowMs: number) {
+async function releaseOne(row: AbandonedRow, board: BoardSpec, sections: Map<string, { id: SectionId | number; projectId: ProjectId | number }>, nowMs: number) {
   return prisma.$transaction(async (tx) => {
     await lockAgentMutationFence(tx, row.id);
     const freshRows = await tx.$queryRaw<Raw[]>(snapshotSql(Prisma.sql`t.id = ${row.id}`));
@@ -82,7 +83,7 @@ async function releaseOne(row: AbandonedRow, board: BoardSpec, sections: Map<str
 export async function sweepAbandonedWork(options: { dryRun?: boolean } = {}) {
   const nowMs = Date.now();
   const [sectionRows, runnerRows] = await Promise.all([
-    prisma.$queryRaw<Array<{ id: number; projectId: number; title: string }>>`SELECT id, "projectId", "section_title" AS title FROM "Section" WHERE "projectId" IN (15, 4060) AND deleted = false`,
+    prisma.$queryRaw<Array<{ id: SectionId | number; projectId: ProjectId | number; title: string }>>`SELECT id, "projectId", "section_title" AS title FROM "Section" WHERE "projectId" IN (15, 4060) AND deleted = false`,
     prisma.$queryRaw<Array<{ n: number }>>`SELECT COUNT(*)::int AS n FROM (
       SELECT a.id FROM "Agent" a WHERE a."revokedAt" IS NULL AND a."archivedAt" IS NULL AND a."heartbeatAt" >= now() - interval '45 minutes'
       UNION SELECT r."agentId" FROM "AgentRun" r WHERE r."agentId" IS NOT NULL AND r."lastActivityAt" >= now() - interval '45 minutes'
@@ -92,7 +93,7 @@ export async function sweepAbandonedWork(options: { dryRun?: boolean } = {}) {
   const sections = new Map(sectionRows.map((row) => [`${row.projectId}:${row.title}`, row]));
   const liveRunners = runnerRows[0]?.n ?? 0;
   const boards = [];
-  const touched = new Set<number>();
+  const touched = new Set<TaskId | number>();
   for (const board of BOARDS) {
     const raw = await prisma.$queryRaw<Raw[]>(snapshotSql(Prisma.sql`t."projectId" = ${board.projectId} AND t.status = 'Normal' AND t.section = 'In Progress'`));
     const rows = raw.map(toRow);
@@ -102,7 +103,7 @@ export async function sweepAbandonedWork(options: { dryRun?: boolean } = {}) {
       hand: plan.ok ? plan.releases.length : plan.hand, mismatch: !plan.ok, released: 0, kept: 0, failed: 0,
       capacityWarning: false, dryRun: options.dryRun === true,
     };
-    const releasedIds = new Set<number>();
+    const releasedIds = new Set<TaskId | number>();
     if (plan.ok && !options.dryRun) {
       for (const release of plan.releases) {
         const row = rows.find((candidate) => candidate.id === release.id);

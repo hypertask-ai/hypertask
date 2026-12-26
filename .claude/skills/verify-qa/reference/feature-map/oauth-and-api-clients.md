@@ -8,7 +8,7 @@
 
 ## How to get to it (user POV)
 
-OAuth: `/oauth/login`, `/oauth/consent`, `/oauth/success` (`login.md`). Connect tab: MCP, CLI, REST API, management keys, developer access (`settingsNavigation.ts:189-209`). Device login: `/cli-auth` (`desktop-login.md`). Token exchange: `src/app/oauth/token/route.ts`. Agent grant binding: `src/app/api/oauth/authorization-code/agent/route.ts`.
+OAuth: `/oauth/login`, `/oauth/consent`, `/oauth/success` (`login.md`). Connect tab: MCP, CLI, REST API, management keys, developer access (`settingsNavigation.ts:189-209`). Device login: `/cli-auth` (`desktop-login.md`). Token exchange: `src/app/oauth/token/route.ts` (issues rotating refresh tokens and 1-hour access tokens to registered non-agent clients when enabled; agent grants stay excluded). Discovery metadata: `src/app/.well-known/oauth-authorization-server/route.ts` (advertises `refresh_token` when enabled). Agent grant binding: `src/app/api/oauth/authorization-code/agent/route.ts`.
 
 ## Driving it with agent-browser
 
