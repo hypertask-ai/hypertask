@@ -1,3 +1,5 @@
+import type { ProjectId, UserId } from "@/lib/ids";
+
 export const SKILL_OFFER_MIN_OCCURRENCES = 5;
 export const SKILL_OFFER_MIN_SESSIONS = 3;
 export const SKILL_OFFER_WINDOW_DAYS = 30;
@@ -49,8 +51,8 @@ export type VerifiedSkillOffer = {
 
 export type SkillOfferRecord = VerifiedSkillOffer & {
   id: string;
-  userId: number;
-  projectId: number;
+  userId: UserId | number;
+  projectId: ProjectId | number;
   sessionId: string;
   createdAt: string;
   status: SkillOfferStatus;

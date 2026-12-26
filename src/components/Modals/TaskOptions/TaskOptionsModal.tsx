@@ -18,7 +18,7 @@ import { CommandMode } from "@/models/enums";
 import { ITask, ITaskOption, TTaskOptionType } from "@/models/model";
 import { currentProjectAtom, showCommandsAtom } from "@/store";
 import { Status } from "@prisma/client";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import React, { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { Check, Clock, Link, Share2 } from "lucide-react";
@@ -226,7 +226,7 @@ const TaskOptionsModal = (props: ITaskOptionsModal) => {
     projectId: number,
     taskId: number
   ) => {
-    const response = await axios.post("/api/notifications/moveTaskToInbox", {
+    const response = await postJsonWithResponse("/api/notifications/moveTaskToInbox", {
       userId,
       projectId,
       taskId,

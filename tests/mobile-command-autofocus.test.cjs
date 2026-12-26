@@ -7,7 +7,6 @@ const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { createJiti } = require("jiti");
 
-const { stubModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const readSource = (relativePath) =>
@@ -72,11 +71,7 @@ test("mobile command search uses one flush rounded focus ring", () => {
   assert.doesNotMatch(searchInput, /\bm-2\b|bg-newcomment-well/);
 });
 
-test("mobile commands select no row until the user searches", async (t) => {
-  stubModule(t, "src/hooks/useFlag.tsx", { useFlag: () => false });
-  stubModule(t, "src/lib/flags/definitions/htpr-9030-htc-command-synonyms.ts", {
-    HTPR_9030_HTC_COMMAND_SYNONYMS_FLAG: "htpr-9030-htc-command-synonyms",
-  });
+test("mobile commands select no row until the user searches", async () => {
   const dom = new JSDOM('<div id="root"></div>', {
     url: "https://app.hypertask.ai/board",
   });

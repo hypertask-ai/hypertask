@@ -8,6 +8,7 @@ import { actOnSettingProposal, loadSettingProposal } from "@/lib/ai/settings/pro
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
 import { HTPR_7622_AI_SETTINGS_FLAG } from "@/lib/flags/definitions/htpr-7622-ai-settings";
+import type { UserId } from "@/lib/ids";
 import { settingProposalCard, settingsScopeSchema, type SettingsScope } from "@/lib/ai/settings/catalog";
 
 export const runtime = "nodejs";
@@ -34,7 +35,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   if (!browserMutationIsSameOrigin(request)) return NextResponse.json({ error: "Cross-origin request rejected" }, { status: 403 });
-  let userId: number;
+  let userId: UserId | number;
   try {
     userId = await settingsUser(request);
   } catch (error) {

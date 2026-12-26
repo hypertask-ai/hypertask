@@ -54,6 +54,8 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 
 ## Gotchas
 
+- The Save instructions button is `src/components/Modals/AICustomPrompt/ActionRow.tsx`.
+
 Initializing from a project store before query hydration shows a blank panel,
 not an empty editor, until the query and store agree (`BoardAiSection.tsx`). A
 stale query after saving can restore the previous text when reopening. The

@@ -78,7 +78,7 @@
   "source_task_id": "Numeric source ticket id.",
   "source_ticket_number": "Source ticket key, for example HTPR-1234.",
   "source_unique_index": "Source ticket number; needs source_project_id.",
-  "status": "Normal, Archive, Deleted, or a decision state; not a workflow column.",
+  "status": "Storage state (Normal, Archive or Deleted), not a workflow column.",
   "summary": "Return the shorter ticket context when true.",
   "target_project_id": "Destination board id for a move (the current board to change column), or the linked ticket's board.",
   "target_task_id": "Numeric target ticket id.",

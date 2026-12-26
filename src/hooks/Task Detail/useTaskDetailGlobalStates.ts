@@ -465,6 +465,7 @@ const useTaskDetailGlobalStates = (
     if (!stacked[currentIndex]) {
       replyComment(currentIndex);
     }
+    return undefined;
   };
   const replyComment = (currentIndex: number) => {
     if (document.querySelector(".Popover")) return;
@@ -482,6 +483,7 @@ const useTaskDetailGlobalStates = (
     console.log("🚀 ~ replyComment ~ content:", content);
 
     InsertContentInCommentInput(content, creator!);
+    return undefined;
   };
 
   const InsertContentInCommentInput = (content: string, quoter: IUser) => {
