@@ -13,11 +13,13 @@ class FixedDate extends Date {
 }
 const json = (body, init = {}) => ({ body: JSON.parse(JSON.stringify(body)), status: init.status ?? 200 })
 
+const routeHelpers = new Set(['./commentMentions', './commentResponse', './validateAddComment'])
+
 function load(relativePath, modules = {}) {
   modules = withStubs({ "@/lib/agents/writing": require("./task-route-loader.cjs").load("src/lib/agents/writing.ts", {}) }, modules)
   modules = withStubs({ '@/lib/auth/agentScope': require('./helpers/agent-board-scope.cjs').enforcedScope, '@/lib/mcp/operationCrashReport': { reportMcpOperationCrash: () => {} }, '@/lib/mcp/agents/readRoleGuard': { requireAgentWriteRole: async () => null }, '@/lib/flags': { isFeatureEnabled: async () => true }, '@/lib/flags/keys': {} }, modules)
   const stubs = new Proxy({}, {
-    has: () => true,
+    has: (_target, name) => !routeHelpers.has(name),
     get: (_target, name) => {
       if (name === '@/lib/api/refusal') return require('./task-route-loader.cjs').load('src/lib/api/refusal.ts', {})
       if (name === '@/lib/api/problemDetails') return require('./task-route-loader.cjs').load('src/lib/api/problemDetails.ts', {})
