@@ -225,7 +225,7 @@ test("create, move, and archive board events each trigger reconciliation", () =>
   assert.deepEqual(reconciliations, ["event", "event", "event"]);
 });
 
-test("an event missed during initial connection is recovered after subscription", async () => {
+test("the first subscription reuses the initial board load without a catch-up", async () => {
   let cleanup;
   let resolveClient;
   let renderedTasks = ["before"];
@@ -259,10 +259,6 @@ test("an event missed during initial connection is recovered after subscription"
         },
       },
       "@tanstack/react-query": { useQueryClient: () => queryClient },
-      "@/hooks/useFlag": { useFlag: () => false },
-      "@/lib/flags/keys": {
-        HTPR_9931_STOP_STARTUP_REFETCHES_FLAG: "htpr-9931-stop-startup-refetches",
-      },
       "@/lib/realtime/client": {
         connectRealtimeClient: () => clientPromise,
         localRealtimeOptedIn: () => false,
@@ -306,15 +302,18 @@ test("an event missed during initial connection is recovered after subscription"
   channel.emit("pusher:subscription_succeeded");
   await settle();
 
-  assert.deepEqual(renderedTasks, ["created while connecting"]);
-  assert.equal(boardReconciles, 1);
-  assert.deepEqual(planningRefetches, [
-    { exact: true, queryKey: ["planning", PROJECT_ID] },
-  ]);
+  assert.deepEqual(renderedTasks, ["before"]);
+  assert.equal(boardReconciles, 0);
+  assert.deepEqual(planningRefetches, []);
 
   channel.emit("pusher:subscription_succeeded");
   await settle();
-  assert.equal(boardReconciles, 1);
+  assert.equal(boardReconciles, 0);
+
+  connection.emit("connected");
+  await settle();
+  assert.equal(boardReconciles, 1, "a reconnect still reconciles the board");
+  assert.deepEqual(renderedTasks, ["created while connecting"]);
   cleanup?.();
 });
 
@@ -364,10 +363,6 @@ function mountFallbackHook(t, { connect, queryClient, accountId = USER_ID, hostn
         useRef: (initialValue) => ({ current: initialValue }),
       },
       "@tanstack/react-query": { useQueryClient: () => queryClient },
-      "@/hooks/useFlag": { useFlag: () => false },
-      "@/lib/flags/keys": {
-        HTPR_9931_STOP_STARTUP_REFETCHES_FLAG: "htpr-9931-stop-startup-refetches",
-      },
       "@/lib/realtime/client": {
         connectRealtimeClient: connect ?? (async () => null),
         localRealtimeOptedIn: (name) => name === "127.0.0.1" || name === "localhost",

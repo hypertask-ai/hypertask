@@ -6,8 +6,6 @@ import { getActiveSortingModeFromProject, getActiveSortingStackFromProject } fro
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG } from "@/lib/flags/definitions/htpr-9936-defer-startup-banners-modals";
 import HeaderIconWrapper from "./HeaderIconWrapper";
 
 const loadBoardPriorityMode = () => import("@/components/Modals/Kanban/BoardPriorityMode");
@@ -15,11 +13,9 @@ const BoardPriorityMode = dynamic(loadBoardPriorityMode, { ssr: false });
 
 const PriorityHeaderKanban = ({_currentProject}:{_currentProject:IProject})=>{
     const {showKanbanSortModal, toggleBoardSortingHandler} = useSortModal()
-    const deferClosedModals = useFlag(HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG)
     useEffect(() => {
-      if (deferClosedModals) return
-      void loadBoardPriorityMode()
-    }, [deferClosedModals])
+      return
+    }, [])
     const sortingView = getActiveSortingModeFromProject(_currentProject)
     const stackCount = getActiveSortingStackFromProject(_currentProject).length
     return (

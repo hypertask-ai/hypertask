@@ -97,10 +97,6 @@ test("useMyTasksRealtime waits for the fallback tick when connectRealtimeClient 
         BOARD_EVENT: "board:changed",
         boardChannel: (projectId) => `private-project-${projectId}`,
       },
-      "@/hooks/useFlag": { useFlag: () => false },
-      "@/lib/flags/keys": {
-        HTPR_9931_STOP_STARTUP_REFETCHES_FLAG: "htpr-9931-stop-startup-refetches",
-      },
     });
     hooks.useMyTasksRealtime(6, [15], true, (trigger) => {
       reconciliations.push(trigger);

@@ -35,6 +35,13 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-9919-batch-layout-flags",
+  "htpr-9922-defer-board-warming",
+  "htpr-9931-stop-startup-refetches",
+  "htpr-9936-defer-startup-banners-modals",
+  "htpr-9937-batch-realtime-zero-dups",
+  "htpr-9939-instant-ticket-open",
+  "htpr-9943-defer-inbox-split-and-dedup",
   "htpr-9018-quick-tips",
   "htpr-9031-chip-starters",
   "htpr-10399-board-views-wrap-toggle",

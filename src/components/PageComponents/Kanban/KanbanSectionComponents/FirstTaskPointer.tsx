@@ -1,11 +1,9 @@
 import React, { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import KBDElement from "@/components/Common/kbd";
-import { useFlag } from "@/hooks/useFlag";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { useSetRecoilState } from "@/lib/state";
 import { getShortcutDisplay } from "@/lib/utils/keyboardShortcuts";
-import { HTPR_9943_DEFER_INBOX_SPLIT_AND_DEDUP_FLAG } from "@/lib/flags/keys";
 import { FIRST_TASK_POINTER_STALE_TIME, fetchFirstTaskPointer, firstTaskPointerQueryKey } from "@/lib/firstTaskPointerQuery";
 import { CommandMode } from "@/models/enums";
 import { activeSectionAtom, activeSectionIdAtom, showCommandsAtom } from "@/store";
@@ -23,7 +21,6 @@ type Props = {
 type PointerState = { eligible: boolean; starterTaskId?: number; sectionId?: number };
 
 export default function FirstTaskPointer({ projectId, sectionId, sectionIndex, taskIds, ready, writable, filtered }: Props) {
-  const deferInboxAndFinalDups = useFlag(HTPR_9943_DEFER_INBOX_SPLIT_AND_DEDUP_FLAG);
   const isApple = useDeviceContext();
   const setShowCommands = useSetRecoilState(showCommandsAtom);
   const setActiveSection = useSetRecoilState(activeSectionAtom);
@@ -39,15 +36,14 @@ export default function FirstTaskPointer({ projectId, sectionId, sectionIndex, t
     retry: false,
   };
   const { data, isPending } = useQuery<PointerState>(
-    deferInboxAndFinalDups ? { ...pointerQuery, staleTime: FIRST_TASK_POINTER_STALE_TIME } : { ...pointerQuery, staleTime: 0 },
+    { ...pointerQuery, staleTime: FIRST_TASK_POINTER_STALE_TIME },
   );
   const hasRealTask = taskIds === null || taskIds.some((id) => id !== data?.starterTaskId);
   useEffect(() => {
     if (canShow && data?.eligible && hasRealTask) {
-      if (!deferInboxAndFinalDups) void queryClient.cancelQueries({ queryKey, exact: true });
       queryClient.setQueryData<PointerState>(queryKey, { ...data, eligible: false });
     }
-  }, [canShow, data, hasRealTask, queryKey, queryClient, deferInboxAndFinalDups]);
+  }, [canShow, data, hasRealTask, queryKey, queryClient]);
   if (!canQuery || isPending || !data?.eligible || data.sectionId !== sectionId || hasRealTask) return null;
 
   return (

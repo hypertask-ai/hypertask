@@ -5,8 +5,6 @@ const path = require("node:path");
 const React = require("react");
 const { JSDOM } = require("jsdom");
 const { loadModule: load } = require("./helpers/loadModule.cjs");
-const { stubFlags } = require("./helpers/flags.cjs");
-const FLAG = "htpr-9943-defer-inbox-split-and-dedup";
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 const response = (data, ok = true) => ({ ok, json: async () => data });
 
@@ -24,7 +22,6 @@ function server(overrides = {}) {
   });
   const api = load("src/app/api/projects/first-task-pointer/route.ts", {
     "next/server": { NextResponse: { json: (body, options) => ({ body, status: options?.status ?? 200 }) } },
-    "@/lib/flags": stubFlags({ [FLAG]: false }),
     "@/lib/auth/getSessionUser": { getSessionUser: async () => state.userId ? { userId: state.userId, agentId: state.agentId } : null },
     "@/lib/onboarding/agentConnection": connection,
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({ ownerId: state.userId }) },
@@ -59,10 +56,10 @@ test("overlay dismissal persists and ends eligibility", async () => {
   assert.equal((await allowed.get()).body.eligible, false);
 });
 
-test("boards outside the starter lookup are ordinary overlay ineligibility, without changing pointer-only status", async () => {
+test("boards outside the starter lookup are ordinary overlay ineligibility, with the same answer for the pointer", async () => {
   assert.equal((await server().get()).body.eligible, true);
-  assert.deepEqual(await server({ project: null }).get(), { body: { eligible: false }, status: 200 });
-  assert.deepEqual(await server({ project: null }).get(false), { body: { eligible: false }, status: 404 });
+  assert.deepEqual(await server({ project: null }).get(), { body: { eligible: false, connectOverlay: { eligible: false } }, status: 200 });
+  assert.deepEqual(await server({ project: null }).get(false), { body: { eligible: false, connectOverlay: { eligible: false } }, status: 200 });
   assert.equal((await server({ userId: null }).get()).status, 401);
   assert.equal((await server({ agentId: "fixture-agent" }).get()).status, 401);
 });
@@ -109,11 +106,10 @@ async function withBoard(fn, overrides = {}) {
       if (options.method === "POST") { if (state.dismissOk) state.eligible = false; return response({}, state.dismissOk); }
       if (state.pending) await new Promise((resolve) => { release = resolve; });
       if (state.requestError) throw new Error("Fixture request failed");
-      return response({ eligible: state.eligible, sectionId: 10 }, state.requestOk !== false);
+      return response({ eligible: state.eligible, sectionId: 10, connectOverlay: { eligible: state.eligible, sectionId: 10 } }, state.requestOk !== false);
     };
     const { useConnectAgentOverlay } = load("src/hooks/useConnectAgentOverlay.ts", {
       "@tanstack/react-query": require("@tanstack/react-query"),
-      "@/hooks/useFlag": { useFlag: () => false },
     });
     const sharedModal = load("src/components/Common/CommonModalComponents/index.tsx", {
       "@/utils/undoActions/helperFuncs": { cn: (...parts) => parts.filter(Boolean).join(" ") },
@@ -266,7 +262,6 @@ test("integration wires pointer blocking, keeps the inline card removed, and opt
   assert.match(screen, /useMcpToken\(!overlay\)/);
   assert.match(screen, /\(!overlay \|\| visible\) &&/);
   assert.match(screen, /onConnected\?\.\(\)/);
-  assert.match(read("src/components/Modals/McpToken/hooks/useMcpToken.ts"), /if \(!autoGenerate\) return/);
 });
 
 test("the real shared picker polls only while visible, reports actual connection, and never auto-mints an overlay token", async () => {
