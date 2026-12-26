@@ -4,15 +4,16 @@ import { MemberRole, type Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { isActivationEligible } from "./activationAnalytics";
 import { captureAnalyticsOccurrence, serverAnalyticsProperties } from "./analyticsOccurrences";
+import type { UserId, ProjectId } from "@/lib/ids";
 
-type Invitation = { id: string; userId: number; projectId: number };
+type Invitation = { id: string; userId: UserId | number; projectId: ProjectId | number };
 
 export function pseudonymousInvitationId(invitationId: string): string {
   return createHash("sha256").update(`hypertask:invitation:${invitationId}`).digest("hex").slice(0, 32);
 }
 
 export type InviteSentPayload = { invite: Invitation; method: "email" | "link"; inviterUserId: number; occurredAt: string };
-export type MemberJoinedPayload = { membershipId: number; userId: number; projectId: number; invitationId: string | null; inviterUserId: number | null; occurredAt: string };
+export type MemberJoinedPayload = { membershipId: number; userId: UserId | number; projectId: ProjectId | number; invitationId: string | null; inviterUserId: number | null; occurredAt: string };
 
 export async function enqueueInviteSent(
   db: Pick<Prisma.TransactionClient, "analyticsIntent">,
@@ -42,8 +43,8 @@ export async function captureInviteSent(payload: InviteSentPayload): Promise<voi
 export async function enqueueMemberJoined(
   db: Pick<Prisma.TransactionClient, "analyticsIntent">,
   membershipId: number,
-  userId: number,
-  projectId: number,
+  userId: UserId | number,
+  projectId: ProjectId | number,
   invitationId: string | null = null,
   inviterUserId: number | null = null,
 ): Promise<string> {

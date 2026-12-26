@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 import prisma from "@/lib/prisma";
 import { isActivationEligible } from "./activationAnalytics";
 import { captureAnalyticsOccurrence, serverAnalyticsProperties } from "./analyticsOccurrences";
+import type { UserId } from "@/lib/ids";
 
 type Coupon = {
   percent_off: number | null;
@@ -97,7 +98,7 @@ export function subscriptionAnalyticsProperties(subscription: AnalyticsSubscript
   };
 }
 
-async function ownsOtherBilledTeam(userId: number, customerId: string): Promise<boolean> {
+async function ownsOtherBilledTeam(userId: UserId | number, customerId: string): Promise<boolean> {
   return !!(await prisma.team.findFirst({
     where: { googleAccount: { userId }, stripe_customer_id: { not: null, notIn: [customerId] } },
     select: { id: true },

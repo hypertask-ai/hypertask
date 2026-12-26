@@ -4,6 +4,7 @@ import { resolveAgentTeamScope } from "@/lib/auth/agentTeamScope";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { chatContentScopeWhere } from "@/lib/agents/chatContentScope";
 import type { Prisma } from "@prisma/client";
+import type { AgentId, TeamId, ProjectId } from "@/lib/ids";
 
 type ScopeDatabase = Pick<Prisma.TransactionClient, "agent" | "project" | "task" | "comment" | "chatSession" | "agentRun">;
 
@@ -12,9 +13,9 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 export async function webhookCredentialAllows(
-  agentId: string | null | undefined,
+  agentId: AgentId | string | null | undefined,
   payload: unknown,
-  target: { projectId?: number | null; teamId?: string | null; createdByAgentId?: string | null } = {},
+  target: { projectId?: ProjectId | number | null; teamId?: TeamId | string | null; createdByAgentId?: string | null } = {},
   db: ScopeDatabase = prisma,
   requestingPrincipal?: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal,
 ): Promise<boolean> {
