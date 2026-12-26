@@ -15,7 +15,7 @@ export const aiFeedbackSchema = z.object({
   client: slug.optional(),
   tool: z.string().regex(/^[a-z0-9_.:\/-]{1,80}$/i)
     .refine((value) => !credential.test(value), 'Credential-shaped values are not allowed').optional(),
-  status: z.number().int().min(100).max(599).optional(),
+  status: z.number().int().min(100).max(599).optional().describe('HTTP status code (100 to 599)'),
   errorCode: slug.optional(),
   category: z.enum(['call_failed', 'empty_result', 'unexpected_result', 'auth_failed', 'slow', 'user_reported_broken', 'other'])
     .default('other').describe('Structured failure category; defaults to other.'),
