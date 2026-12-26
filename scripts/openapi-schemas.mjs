@@ -11,7 +11,8 @@ const DECLARED_NAME = /^(?:export\s+)?(?:async\s+)?(?:const|let|function\*?|clas
 const NAMED_LINK = /^(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s+from\s+["']([^"']+)["'];?/gm;
 const QUERY_READ = /\b(?:searchParams|params|sp|source)\s*\.(?:get|getAll|has)\(\s*["']([\w.]+)["']/g;
 const QUERY_HELPER_READ = /\w\(\s*searchParams,\s*["'](\w+)["'](?:,\s*\d+)?(?:,\s*\[([^\]]*)\])?/g;
-const ROUTE_BODY_PARSE = /\b(\w+)\.(?:safeParse|parse)\(\s*await\s+\w+\.json\(\)/;
+const ROUTE_BODY_PARSE = /\b(\w+)((?:\.\w+)*)\.(?:safeParse|parse)\(\s*await\s+\w+\.json\(\)/;
+const QUERY_SCHEMA_READ = /\breadQueryParams\(\s*(\w+)((?:\.\w+)*)\s*,/g;
 const VALIDATORS = "src/lib/mcp-server/validations";
 const TASK_ID = ["common/task-identification", "createTaskIdentificationBaseSchema"];
 const LIST_QUERY = ["common/listQuery", "listQueryToolSchema"];
@@ -133,22 +134,24 @@ export function createSchemaReader(root) {
     return found;
   }
 
-  function routeSchema(file, name) {
+  function routeSchema(file, name, member = "") {
     const { declarations, links } = readModule(file);
     if (!declarations.has(name)) {
       const { specifier, imported } = links.get(name);
-      return routeSchema(resolveModule(file, specifier), imported);
+      return routeSchema(resolveModule(file, specifier), imported, member);
     }
     const parts = [...closure(file, name, false).values()];
     const imports = new Set(parts.flatMap(({ link }) => link ?? []));
-    const contents = [...imports, ...parts.flatMap(({ text }) => text?.replace(/^export\s+/, "") ?? []).reverse(), `export { ${name} as schema }`];
+    const used = new Set(parts.map(({ text }) => text));
+    const inFileOrder = [...declarations.values()].filter((text) => used.has(text)).map((text) => text.replace(/^export\s+/, ""));
+    const contents = [...imports, ...inFileOrder, `export const schema = ${name}${member}`];
     return toJsonSchema(evaluate(contents.join("\n"), path.dirname(file)).schema);
   }
 
   function requestSchema(entry, parts) {
     for (const { file, text } of parts) {
-      const name = ROUTE_BODY_PARSE.exec(text)?.[1];
-      if (name) return routeSchema(file, name);
+      const [, name, member] = ROUTE_BODY_PARSE.exec(text) ?? [];
+      if (name) return routeSchema(file, name, member);
     }
     const binding = BODY_VALIDATORS[entry];
     if (!binding) return undefined;
@@ -164,16 +167,24 @@ export function createSchemaReader(root) {
     return { ...schema, properties: typed, required: required.length > 0 ? required : undefined };
   }
 
+  function querySchema(file, text, name, member) {
+    const taken = [...text.matchAll(/const \{([^}]*)\} = (\w+)((?:\.\w+)*)/g)].find(([, names]) => new RegExp(`\\b${name}\\b`).test(names));
+    return taken ? routeSchema(file, taken[2], `${taken[3]}.${name}${member}`) : routeSchema(file, name, member);
+  }
+
   function queryParameters(entry, parts) {
     const names = new Set();
-    for (const { text } of parts) {
+    const parsed = {};
+    for (const { file, text } of parts) {
+      for (const [, name, member] of text.matchAll(QUERY_SCHEMA_READ)) Object.assign(parsed, querySchema(file, text, name, member).properties);
       for (const [, name] of text.matchAll(QUERY_READ)) names.add(name);
       for (const [, name, aliases = ""] of text.matchAll(QUERY_HELPER_READ)) [name, ...(aliases.match(/\w+/g) ?? [])].forEach((read) => names.add(read));
     }
+    Object.keys(parsed).forEach((name) => names.add(name));
     if (names.size === 0) return [];
     const { id: _alias, ...taskId } = validatorSchema(TASK_ID).properties;
     const own = QUERY_VALIDATORS[entry] ? validatorSchema(QUERY_VALIDATORS[entry]).properties : {};
-    const sources = [own, validatorSchema(LIST_QUERY).properties, taskId, PAGE_NUMBERS];
+    const sources = [own, validatorSchema(LIST_QUERY).properties, taskId, PAGE_NUMBERS, parsed];
     return [...names].sort().map((name) => {
       const { default: _default, description, ...schema } = sources.find((properties) => properties[name])?.[name] ?? { type: "string" };
       const shape = schema.type === "object" ? { content: { "application/json": { schema } } } : { schema };

@@ -37,7 +37,7 @@ test("HTPR-10700: bodies carry the real task, comment and route validator fields
   assert.deepEqual(bodyOf("post", "/api/mcp/cli-error").properties.os.enum, ["linux", "macos", "windows", "other"]);
 });
 
-test("HTPR-10700: query parameters use the names handlers read and the validator types", () => {
+test("HTPR-10700, HTPR-10814: query parameters use the names handlers read and the validator types", () => {
   const tasks = queryOf("/api/mcp/tasks");
   assert.equal(tasks.get("project_id").schema.type, "integer");
   assert.equal(tasks.get("limit").schema.type, "integer");
@@ -45,6 +45,9 @@ test("HTPR-10700: query parameters use the names handlers read and the validator
   assert.deepEqual(queryOf("/api/mcp/comments").get("sort_order").schema.enum, ["asc", "desc"]);
   assert.ok(queryOf("/api/mcp/projects").has("search"));
   assert.ok(queryOf("/api/mcp/pages/get").has("page_id"));
+  assert.deepEqual(queryOf("/api/mcp/decisions").get("status").schema.enum, ["pending", "answered", "cancelled"]);
+  assert.ok(queryOf("/api/mcp/time/report").has("running"));
+  assert.ok(tasks.has("search"));
   assert.equal(spec.paths["/api/mcp/ai/sessions"].post.parameters, undefined);
 });
 
