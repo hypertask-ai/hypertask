@@ -19,7 +19,10 @@ function parseTaskId(value: string | null): number | null {
 
 export async function GET(request: NextRequest) {
   try {
-    const currentUser = await loadCurrentUser(request.headers, true).catch(() => null)
+    const currentUser = await loadCurrentUser(request.headers, true).catch((error: unknown) => {
+      console.warn('[List Pages] Could not load the current user, falling back to the session cookie', error instanceof Error ? error.message : String(error))
+      return null
+    })
 
     let userId: number
     if (currentUser) {
