@@ -19,14 +19,13 @@ declare module '@tiptap/core' {
     figma: {
       setFigma: (options: { src: string }) => ReturnType;
       unsetFigma: () => ReturnType;
-      refreshFigmaCards: () => ReturnType;
     };
   }
 }
 
 type FigmaOptions = {
   HTMLAttributes: Record<string, string>;
-  openFileLinks: boolean | (() => boolean);
+  openFileLinks: boolean;
 };
 
 const figmaRegex =
@@ -64,12 +63,6 @@ export const Figma = Node.create<FigmaOptions>({
     };
   },
 
-  addStorage() {
-    return {
-      listeners: new Set<() => void>(),
-    };
-  },
-
   addCommands() {
     return {
       setFigma:
@@ -88,13 +81,6 @@ export const Figma = Node.create<FigmaOptions>({
             from: 0,
             to: -1,
           });
-        },
-
-      refreshFigmaCards:
-        () =>
-        () => {
-          this.storage.listeners.forEach((listener: () => void) => listener());
-          return true;
         },
     };
   },
@@ -132,10 +118,6 @@ export const Figma = Node.create<FigmaOptions>({
       dom.setAttribute('contenteditable', 'false');
       let card: FigmaCardElement | null = null;
       let currentSrc = String(node.attrs.src ?? '');
-      const openFileLinks = () =>
-        typeof this.options.openFileLinks === 'function'
-          ? this.options.openFileLinks()
-          : this.options.openFileLinks;
 
       const mount = (src: string) => {
         const figmaUrl = extractFigmaUrlFromEmbedSrc(src);
@@ -146,18 +128,11 @@ export const Figma = Node.create<FigmaOptions>({
         }
         const next = createFigmaCardElement({
           figmaUrl,
-          openFileLinks: openFileLinks(),
+          openFileLinks: this.options.openFileLinks,
         });
         dom.replaceChildren(next);
         card = next;
       };
-      const refresh = () => {
-        if (!card) return;
-        card.destroy();
-        mount(currentSrc);
-      };
-
-      this.storage.listeners.add(refresh);
       mount(currentSrc);
 
       return {
@@ -177,7 +152,6 @@ export const Figma = Node.create<FigmaOptions>({
           return Boolean(target && dom.contains(target));
         },
         destroy: () => {
-          this.storage.listeners.delete(refresh);
           card?.destroy();
           card = null;
         },

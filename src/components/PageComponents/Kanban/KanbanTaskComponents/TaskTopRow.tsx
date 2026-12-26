@@ -9,9 +9,7 @@ import SubtaskCount from "./SubtaskCount";
 import { TBoardSubtaskSetting } from "@/models/Views/model";
 import HTCButton from "../../TaskDetail/TaskOptions/HTCButton";
 import { IAgent, IProject, ITask, IUser } from "@/models/model";
-import { useFlag } from "@/hooks/useFlag";
 import { cn } from "@/utils/undoActions/helperFuncs";
-import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
 import { stackFaces, useCardAgentStatus, type CardAgentStatus } from "@/lib/agentStatus/cardStatus";
 import AgentStatusDot from "@/lib/agentStatus/AgentStatusDot";
 import { type AgentStatusDotMode } from "@/lib/agentStatus/dot";
@@ -84,7 +82,6 @@ const TaskTopRow: React.FC<ITaskTopRow> = ({
   const isMbl = useContext(MobileViewContext);
 
   const htcButtonCallback = () => updateTaskFocus(task);
-  const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
   const agentStatus = useCardAgentStatus(task, project);
   const agentDotMode = null;
   const faces = stackFaces(assignees, agentAssignees, agentStatus?.agentName);
@@ -137,19 +134,11 @@ const TaskTopRow: React.FC<ITaskTopRow> = ({
           <p className="task-ticket-id font-medium text-micro sm:text-micro leading-4 text-text-light-gray uppercase text-left">{`${ticketNumber}`}</p>
         </span>
 
-        {lightningDoorEnabled ? (
-          <div className="relative flex h-6 w-6 shrink-0 items-center justify-center">
-            {isMbl || hover ? (
-              <HTCButton isKanban={true} htcButtonCallback={htcButtonCallback} />
-            ) : null}
-          </div>
-        ) : isMbl ? (
-          <></>
-        ) : (
-          <div className="relative flex h-4 w-[14px] shrink-0 items-center justify-center">
-            {hover && <HTCButton isKanban={true} htcButtonCallback={htcButtonCallback} />}
-          </div>
-        )}
+        <div className="relative flex h-6 w-6 shrink-0 items-center justify-center">
+          {isMbl || hover ? (
+            <HTCButton isKanban={true} htcButtonCallback={htcButtonCallback} />
+          ) : null}
+        </div>
         {hasNotifications && (
             <span
               role="button"

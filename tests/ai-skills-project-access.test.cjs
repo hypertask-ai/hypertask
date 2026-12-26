@@ -22,7 +22,7 @@ function harness({ denied = true, failure, user = { id: 2343 } } = {}) {
   const mocks = {
     "@/lib/prisma": { default: prisma },
     "@/lib/errors/reportError": { reportError: async (report) => calls.push(["report", report]) },
-    "@/lib/flags": stubFlags({ "htpr-7745-builtin-board-skills": false }),
+    "@/lib/flags": stubFlags({}),
     "@/app/api/ai/_lib/editorAi": { getCurrentUserFromCookies: async () => user },
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: (userId) => ({ members: { some: { userId } } }) },
     "@/utils/controllers/teams/hasTeamMembershipAccess": { hasTeamMembershipAccess: async () => true },

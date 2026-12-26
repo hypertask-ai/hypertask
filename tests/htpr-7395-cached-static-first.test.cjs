@@ -78,7 +78,6 @@ async function fixture(t, { enabled = true, stable = false, legacyStatic = false
     "./staticDescriptionHtml": { toEditorHtml },
     "@/utils/helperFunctions/sanitizeHtml": sanitizeHtml,
     "@/hooks/useFlag": flagHooks,
-    "@/lib/flags/definitions/htpr-10181-figma-cards-open": { HTPR_10181_FIGMA_CARDS_OPEN_FLAG: "htpr-10181-figma-cards-open" },
     "@/lib/figma/figmaCard": { replaceFigmaEmbedsWithPlaceholders: (html) => html },
     "@/components/RTE/Extensions/FigmaTiptap/figmaCardElement": { hydrateFigmaCards: () => () => {} },
   }, baseline);

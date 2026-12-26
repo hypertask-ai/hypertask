@@ -13,12 +13,9 @@ import { useRecoilState } from "@/lib/state";
 import { useTicketViewer } from "@/hooks/Task Detail/useTicketViewer";
 import { showCommandsAtom } from "@/store";
 import { CommandMode } from "@/models/enums";
-import { useDeviceContext } from "@/lib/contexts/deviceContext";
-import { MoreHorizontal, ThumbsUp } from "lucide-react";
+import { ThumbsUp } from "lucide-react";
 import { thumbsUpEmoji } from "@/lib/constants/constants";
 import CommandDoorButton from "@/components/Common/CommandDoorButton";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
 
 export const CommentOptions = ({
   isCurrentUserCreator,
@@ -27,10 +24,8 @@ export const CommentOptions = ({
 }) => {
   const [isHovered, setIsHovered] = useState(false);
   const [isThumbsHovered, setIsThumbsHovered] = useState(false);
-  const isApple = useDeviceContext();
   const [_, setShowCommands] = useRecoilState(showCommandsAtom);
   const currentUser = useTicketViewer();
-  const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
   const className = useMemo(
     () =>
       "cursor-pointer relative group transition-opacity ease-in-out duration-100 rounded-lg [.ht-square-corners_&]:rounded-[4px] xs:mb-[5px] sm:mb-0",
@@ -106,38 +101,14 @@ export const CommentOptions = ({
           </div>
         )}
 
-        {lightningDoorEnabled ? (
-          <div className="relative -my-1 flex h-6 w-6 items-center justify-center">
-            <CommandDoorButton
-              variant="item"
-              ariaLabel="Comment commands"
-              hiddenUntilHover
-              className="text-icon-dark-gray hover:text-white-black"
-              tooltipLeft={-235}
-              tooltipBottom={-45}
-              onClick={() =>
-                setShowCommands({
-                  show: true,
-                  mode: CommandMode.Command,
-                  commentIndex: i,
-                })
-              }
-            />
-          </div>
-        ) : null}
-        {!lightningDoorEnabled && (
-        <div
-          className={cn(
-            className,
-            " text-icon-dark-gray group/options text-content  hover:text-white-black w-[16px] h-fit  cursor-pointer text-content"
-          )}
-          onMouseEnter={() => setIsHovered(true)}
-          onMouseLeave={() => setIsHovered(false)}
-        >
-          <MoreHorizontal
-            size={14}
-            strokeWidth={1.75}
-            className="scale-0 group-hover:scale-100"
+        <div className="relative -my-1 flex h-6 w-6 items-center justify-center">
+          <CommandDoorButton
+            variant="item"
+            ariaLabel="Comment commands"
+            hiddenUntilHover
+            className="text-icon-dark-gray hover:text-white-black"
+            tooltipLeft={-235}
+            tooltipBottom={-45}
             onClick={() =>
               setShowCommands({
                 show: true,
@@ -146,16 +117,7 @@ export const CommentOptions = ({
               })
             }
           />
-          {isHovered && (
-            <Tooltip
-              left={-235}
-              bottom={-45}
-              text="Hypertask Command"
-              keyCombination={[`${!isApple ? "CTRL" : "CMD"}`, "K"]}
-            />
-          )}
         </div>
-        )}
         <CreatedAtCard stacked={isStacked} createdAt={comment.createdAt} />
       </div>
     </>

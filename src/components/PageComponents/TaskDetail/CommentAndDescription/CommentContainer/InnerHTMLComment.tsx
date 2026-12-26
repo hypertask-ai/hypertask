@@ -20,8 +20,6 @@ import { normalizeRichHtmlForRender } from "@/utils/helperFunctions/normalizeRic
 import { normalizeImageSourcesInHtml } from "@/utils/helperFunctions/normalizeImageSource";
 import { replaceFigmaEmbedsWithPlaceholders } from "@/lib/figma/figmaCard";
 import { hydrateFigmaCards } from "@/components/RTE/Extensions/FigmaTiptap/figmaCardElement";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_10181_FIGMA_CARDS_OPEN_FLAG } from "@/lib/flags/definitions/htpr-10181-figma-cards-open";
 import {
   isInternalTaskDetailHref,
   preserveInboxFlowOnTaskHref,
@@ -55,7 +53,6 @@ export const InnerHTMLComment = memo(
     allowQuote = true,
   }: any) {
     const [currentUser, _setCurrentUser] = useRecoilState(currentUserAtom);
-    const figmaCardsOpen = useFlag(HTPR_10181_FIGMA_CARDS_OPEN_FLAG);
     const mbl = useContext(MobileViewContext);
     const router = useRouter();
     const inboxFlow = useSearchParams()?.get("inboxFlow");
@@ -79,19 +76,13 @@ export const InnerHTMLComment = memo(
       [commentText],
     );
     const renderedHtml = sanitizeAiHtml(
-      figmaCardsOpen
-        ? replaceFigmaEmbedsWithPlaceholders(linkifiedHtml, {
-            standaloneLinks: true,
-          })
-        : linkifiedHtml,
+      replaceFigmaEmbedsWithPlaceholders(linkifiedHtml, { standaloneLinks: true }),
     );
     useEffect(() => {
       const root = divRef.current;
       if (!root || !renderedHtml.includes("data-figma-card-url")) return;
-      return figmaCardsOpen
-        ? hydrateFigmaCards(root, { openFileLinks: true })
-        : hydrateFigmaCards(root);
-    }, [renderedHtml, figmaCardsOpen]);
+      return hydrateFigmaCards(root, { openFileLinks: true });
+    }, [renderedHtml]);
     const { control: gifPlaybackControl } = useGifPlayback(
       gifContainerRef,
       renderedHtml,
