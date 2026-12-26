@@ -53,7 +53,9 @@ export async function deliverAnalyticsOutbox(row: AnalyticsOutbox): Promise<Deli
             lastError: "PostHog delivery failed",
           },
         });
-      } catch {}
+      } catch (error) {
+        console.warn("[analyticsOutbox] Could not schedule the delivery retry", error instanceof Error ? error.name : "unknown");
+      }
     }
     return "failed";
   }
