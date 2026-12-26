@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { taskIdSchema } from '@/lib/ids';
 import {
   MCP_ATTACHMENT_MAX_BASE64_INPUT_CHARACTERS,
   MCP_ATTACHMENT_MAX_FILES,
@@ -77,7 +76,7 @@ export const attachmentsDownloadOperation = {
   method: 'GET',
   path: '/api/mcp/tasks/attachments',
   restRequest: z.object({
-    task_id: z.coerce.number().pipe(taskIdSchema),
+    task_id: z.coerce.number().int().positive(),
     attachment_id: z.coerce.number().int().positive(),
   }),
 } as const;

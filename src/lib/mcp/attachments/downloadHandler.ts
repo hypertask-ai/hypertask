@@ -79,8 +79,8 @@ export function createAttachmentDownloadHandler<TContext>(
       );
     }
 
-    const { task_id: taskId, attachment_id: attachmentId } = query.data;
-    const outOfRange = findIdParamOutOfRange({ task_id: taskId, attachment_id: attachmentId });
+    const { task_id: rawTaskId, attachment_id: attachmentId } = query.data;
+    const outOfRange = findIdParamOutOfRange({ task_id: rawTaskId, attachment_id: attachmentId });
     if (outOfRange) {
       return NextResponse.json(
         { success: false, error: idOutOfRangeMessage(outOfRange), code: 'invalid_field' },
@@ -88,7 +88,15 @@ export function createAttachmentDownloadHandler<TContext>(
       );
     }
 
-    const task = await dependencies.findTask(context, taskId);
+    const parsedTaskId = parseTaskId(rawTaskId);
+    if (!parsedTaskId.ok) {
+      return NextResponse.json(
+        { success: false, error: 'task_id and attachment_id must be positive integers.' },
+        { status: 400 }
+      );
+    }
+
+    const task = await dependencies.findTask(context, parsedTaskId.value);
     const authorizedTaskId = parseTaskId(task?.id);
     if (!authorizedTaskId.ok) {
       return NextResponse.json(
