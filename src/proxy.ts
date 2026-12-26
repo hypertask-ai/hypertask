@@ -25,6 +25,42 @@ const login = "/login"
 
 const CLI_LATEST_VERSION = parityContract.latestCliRelease.version
 
+const WEB_API_METHODS = new Map([
+  ['/api/feedback', ['OPTIONS', 'POST']],
+  ['/api/flags', ['GET', 'HEAD', 'OPTIONS']],
+  ['/api/projects/delete', ['POST']],
+  ['/api/tasks/create', ['POST']],
+  ['/api/version', ['GET', 'HEAD', 'OPTIONS']],
+]);
+
+function webMethodNotAllowedResponse(request: NextRequest, currentPath: string): NextResponse | null {
+  const allowed = WEB_API_METHODS.get(currentPath.replace(/\/$/, ''));
+  if (!allowed || allowed.includes(request.method.toUpperCase())) return null;
+  return methodNotAllowedProblem(request, currentPath, allowed.join(', '));
+}
+
+function methodNotAllowedProblem(
+  request: NextRequest,
+  currentPath: string,
+  allow: string,
+  headers: Record<string, string> = {},
+): NextResponse {
+  const detail = `Method ${request.method.toUpperCase()} not allowed. Allowed: ${allow}`;
+  return NextResponse.json(
+    {
+      success: false,
+      code: 'method_not_allowed',
+      type: 'about:blank',
+      title: 'Method Not Allowed',
+      status: 405,
+      detail,
+      error: detail,
+      instance: currentPath,
+    },
+    { status: 405, headers: { 'Content-Type': 'application/problem+json', Allow: allow, ...headers } },
+  );
+}
+
 function mcpMethodNotAllowedResponse(request: NextRequest, currentPath: string): NextResponse | null {
   const implemented = findMcpRoute(currentPath)?.methods;
   if (!implemented) return null;
@@ -39,27 +75,7 @@ function mcpMethodNotAllowedResponse(request: NextRequest, currentPath: string):
     });
   }
   if (allowed.includes(method)) return null;
-  const detail = `Method ${method} not allowed. Allowed: ${allow}`;
-  return NextResponse.json(
-    {
-      success: false,
-      code: 'method_not_allowed',
-      type: 'about:blank',
-      title: 'Method Not Allowed',
-      status: 405,
-      detail,
-      error: detail,
-      instance: currentPath,
-    },
-    {
-      status: 405,
-      headers: {
-        'Content-Type': 'application/problem+json',
-        Allow: allow,
-        'x-cli-latest-version': CLI_LATEST_VERSION,
-      },
-    },
-  );
+  return methodNotAllowedProblem(request, currentPath, allow, { 'x-cli-latest-version': CLI_LATEST_VERSION });
 }
 
 const agentCookieRefusals = new Map<string, number>();
@@ -204,7 +220,7 @@ async function authMiddleware(request: NextRequest, session: Awaited<ReturnType<
         { status: 401 }
       );
     }
-    return NextResponse.next();
+    return webMethodNotAllowedResponse(request, currentPath) ?? NextResponse.next();
   }
 
   const cookies = request.cookies.get("nookies_user");
