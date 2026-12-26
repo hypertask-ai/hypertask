@@ -182,7 +182,9 @@ function emitMcpAnalytics(
       ...(input.errorType ? { errorType: input.errorType } : {}),
       ...(!clientName ? { resolveClientName: () => getFeedbackClient(auth.token) } : {}),
     })
-  } catch {}
+  } catch (error) {
+    console.warn('[mcp-http] Analytics recording failed', error instanceof Error ? error.name : 'unknown')
+  }
 }
 
 function jsonRpcError(id: JsonRpcId, code: number, message: string, data?: unknown) {

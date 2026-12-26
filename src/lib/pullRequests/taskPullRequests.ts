@@ -158,7 +158,7 @@ async function fetchGithub(url: string, boardAuthorization?: string | null): Pro
   const send = (requestHeaders: Record<string, string>) => sendGithub(url, requestHeaders);
   const response = await send(headers);
   if (!retryWithoutAuthorization(response.status, headers)) return response;
-  await response.body?.cancel().catch(() => undefined);
+  await response.body?.cancel().catch(githubBodyCancelFailed);
   const publicHeaders = { ...headers };
   delete publicHeaders.Authorization;
   return send(publicHeaders);
@@ -206,17 +206,27 @@ async function fetchGithubCheckState(
   }
 }
 
+function githubBodyCancelFailed(error: unknown): undefined {
+  console.warn("[Pull requests] GitHub response cancel failed", error instanceof Error ? error.name : "unknown");
+  return undefined;
+}
+
+function githubFetchFailed(error: unknown): null {
+  console.warn("[Pull requests] GitHub request failed", error instanceof Error ? error.name : "unknown");
+  return null;
+}
+
 async function readGithubPullRequest(
   url: string,
   boardAuthorization?: () => Promise<string | null>,
 ): Promise<{ response: Response | null; authorization: string | null }> {
-  const shared = await fetchGithub(url).catch(() => null);
+  const shared = await fetchGithub(url).catch(githubFetchFailed);
   if (shared?.ok || !boardAuthorization) return { response: shared, authorization: null };
   const authorization = await boardAuthorization();
   if (!authorization) return { response: shared, authorization: null };
-  await shared?.body?.cancel().catch(() => undefined);
+  await shared?.body?.cancel().catch(githubBodyCancelFailed);
   return {
-    response: await fetchGithub(url, authorization).catch(() => null),
+    response: await fetchGithub(url, authorization).catch(githubFetchFailed),
     authorization,
   };
 }

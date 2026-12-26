@@ -23,7 +23,10 @@ export async function appendAgentChatTools(
   ctx: McpAuthContext | undefined,
 ): Promise<PortableTool[]> {
   if (!ctx?.agentId || ctx.management) return [...tools]
-  const enabled = await isFeatureEnabled(HTPR_7742_AGENT_CHAT_ALL_FLAG, ctx.user.id).catch(() => false)
+  const enabled = await isFeatureEnabled(HTPR_7742_AGENT_CHAT_ALL_FLAG, ctx.user.id).catch((error: unknown) => {
+    console.warn('[mcp-chat-inbox] Feature flag check failed', error instanceof Error ? error.name : 'unknown')
+    return false
+  })
   if (!enabled) return [...tools]
   return [...tools.filter((tool) => !chatToolNames.has(tool.name)), chatInboxTool, chatReplyTool]
 }

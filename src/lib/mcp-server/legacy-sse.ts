@@ -143,7 +143,9 @@ export async function handleLegacySseRequest(
       if (keepAlive) clearInterval(keepAlive)
       request.signal.removeEventListener('abort', cleanup)
       unsubscribe()
-      void server.close().catch(() => {})
+      void server.close().catch((error: unknown) => {
+        console.warn('[mcp-legacy-sse] Server close failed', error instanceof Error ? error.name : 'unknown')
+      })
       stream.destroy()
     }
     stream.once('close', cleanup)
@@ -210,7 +212,9 @@ export async function handleLegacySseRequest(
                     ...(clientName ? { clientName } : {}),
                     ...(clientVersion ? { clientVersion } : {}),
                   })
-                } catch {}
+                } catch (error) {
+                  console.warn('[mcp-legacy-sse] Analytics recording failed', error instanceof Error ? error.name : 'unknown')
+                }
               }
             }
           } catch {

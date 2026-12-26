@@ -27,6 +27,11 @@ export function isLeanCodeModeRequest(request: Request): boolean {
   return isCode(new URL(request.url).searchParams.get('mode')) || isCode(request.headers.get('X-MCP-Mode'))
 }
 
+function flagCheckFailed(error: unknown): false {
+  console.warn('[mcp-code-mode] Feature flag check failed', error instanceof Error ? error.name : 'unknown')
+  return false
+}
+
 export async function appendCodeModeTools(tools: readonly PortableTool[], userId: number, options: { lean?: boolean } = {}): Promise<readonly PortableTool[]> {
   try {
     if (!await isFeatureEnabled(HTPR_9816_MCP_CODE_MODE_FLAG, userId)) return tools
@@ -40,7 +45,7 @@ export async function appendCodeModeTools(tools: readonly PortableTool[], userId
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     outputSchema: { type: 'object', properties: { tools: { type: 'array', items: { type: 'object' } }, guidance: { type: 'string' } }, required: ['tools'] },
     execute: async (args) => {
-      if (!await isFeatureEnabled(HTPR_9816_MCP_CODE_MODE_FLAG, userId).catch(() => false)) throw new Error('Code Mode is unavailable')
+      if (!await isFeatureEnabled(HTPR_9816_MCP_CODE_MODE_FLAG, userId).catch(flagCheckFailed)) throw new Error('Code Mode is unavailable')
       const { query, category, limit } = searchParameters.parse(args)
       const candidates = category ? catalog.filter((tool) => tool.name.replace(/^hypertask_/, '').includes(category.trim().toLowerCase())) : catalog
       return JSON.stringify(searchCodeCatalog(candidates, query, limit))
@@ -53,9 +58,9 @@ export async function appendCodeModeTools(tools: readonly PortableTool[], userId
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     outputSchema: { type: 'object', properties: { result: {} }, required: ['result'] },
     execute: async (args, token, invocation) => {
-      if (!await isFeatureEnabled(HTPR_9816_MCP_CODE_MODE_FLAG, userId).catch(() => false)) throw new Error('Code Mode is unavailable')
+      if (!await isFeatureEnabled(HTPR_9816_MCP_CODE_MODE_FLAG, userId).catch(flagCheckFailed)) throw new Error('Code Mode is unavailable')
       const { code } = executeParameters.parse(args)
-      const execute = await isFeatureEnabled(HTPR_10657_MCP_ABUSE_LIMITS_FLAG, userId).catch(() => false) ? executeCodeWorker : executeCodeSandbox
+      const execute = await isFeatureEnabled(HTPR_10657_MCP_ABUSE_LIMITS_FLAG, userId).catch(flagCheckFailed) ? executeCodeWorker : executeCodeSandbox
       const result = await execute(code, async (name, input, index) => {
         if (name === CODE_EXECUTE_NAME || name === CODE_SEARCH_NAME) throw new Error('Recursive Code Mode calls are not allowed')
         const tool = catalog.find((candidate) => candidate.name === name)
