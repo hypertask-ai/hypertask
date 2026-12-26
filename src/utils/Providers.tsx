@@ -254,17 +254,15 @@ function GatedStateRoot({ snapshot, shell, authenticatedUserId, children }: {
   authenticatedUserId: number | null;
   children: ReactNode;
 }) {
-  const initialValues = stateInitialValues(snapshot, shell?.display ? enforcedDisplaySeeder(shell.display) : null, authenticatedUserId ?? 0, enforcedDisplaySeeder);
+  const savedValues = stateInitialValues(snapshot, shell?.display ? enforcedDisplaySeeder(shell.display) : null, authenticatedUserId ?? 0, enforcedDisplaySeeder);
   const inboxListFirst = useFlag(HTPR_10737_INBOX_LIST_FIRST_FLAG);
   const inbox = getInboxDocument(snapshot, authenticatedUserId ?? 0);
   const inboxDisplay = inbox && enforcedDisplaySeeder(inbox.display as BoardDisplay);
+  const initialValues = inboxListFirst && savedValues && inboxDisplay
+    ? [...savedValues, ...savedChatColumnInitialValues(inboxDisplay)]
+    : savedValues;
   return (
-    <StateRoot
-      key={`state-account-${authenticatedUserId ?? "guest"}`}
-      initialValues={inboxListFirst && initialValues && inboxDisplay
-        ? [...initialValues, ...savedChatColumnInitialValues(inboxDisplay)]
-        : initialValues}
-    >
+    <StateRoot key={`state-account-${authenticatedUserId ?? "guest"}`} initialValues={initialValues}>
       {children}
     </StateRoot>
   );
