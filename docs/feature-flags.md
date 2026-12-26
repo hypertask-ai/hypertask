@@ -18,7 +18,7 @@ Test click removed (Valentin 2026-10-21); safety is flags, revert, live QA after
 
 ## API
 
-`PATCH /api/mcp/flags` accepts `key`, `mode`, and one evidence field. For `ownerRequest`, use `source` (the scoped Hypertask comment URL), `quote` (1–1000 characters), and `requestedAt` (ISO datetime). Only the active owner-linked trusted lead with write access may submit it. The source must be unedited, accessible, and authored by the owner or trusted lead. The quote must occur in its visible text. Human source timestamps must equal the comment creation time; lead records may refer to an earlier request. Later owner withdrawals and superseding flag changes prevent replay. The audit stores the source and a SHA-256 quote hash, not the quote.
+`PATCH /api/mcp/flags` accepts `key`, `mode`, and one evidence field. For `ownerRequest`, send `quote` (1–1000 characters) and `requestedAt` (ISO datetime within the last 7 days). Any active owner-linked manager agent with write access may submit it, without a manager lease. `source` is optional: omit it for a direct chat request, or send the scoped Hypertask comment URL. A linked source must be unedited, accessible, authored by the owner or any active owner-linked manager agent, no older than `requestedAt`, and contain the quote in its visible text. Explicit refusals, later owner withdrawals on the linked ticket, and superseding flag changes are refused. The audit stores the source and a SHA-256 quote hash, not the quote.
 
 Existing approved `reason` links remain supported. Review receipts do not authorize switches. A `failure` record only moves Everyone to Owner + QA.
 

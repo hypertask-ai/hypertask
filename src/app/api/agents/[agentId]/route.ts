@@ -36,6 +36,7 @@ import {
 import { buildAgentBoardAccess } from "@/lib/agents/boardAccess";
 import { crossTeamAgentsEnabled, ownerTeamWhere } from "@/lib/agents/crossTeam";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import { isManagerClassAgentName, MANAGER_NAME_LOCKED_ERROR } from "@/lib/flags/managerLease";
 import {
   isVisibilityOnlyBody,
   setOwnedAgentVisibility,
@@ -625,6 +626,12 @@ async function patchAgent(
       return NextResponse.json(
         { success: false, error: "Invalid displayName" },
         { status: 400 },
+      );
+    }
+    if (user.agentId && [d, existing.displayName].some(isManagerClassAgentName)) {
+      return NextResponse.json(
+        { success: false, error: MANAGER_NAME_LOCKED_ERROR },
+        { status: 403 },
       );
     }
     data.displayName = d;

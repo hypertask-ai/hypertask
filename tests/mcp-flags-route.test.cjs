@@ -34,6 +34,7 @@ let templateQuestionFlagOn;
 let commentLockLost;
 let ticketComments;
 let leadAgent;
+let agents, leaseFlagOn, leaseFlagReads;
 let candidateLocks;
 let editOnCandidateLock;
 let undoCommentLocks;
@@ -52,6 +53,9 @@ const chatLeadIds = [
   "27e94f72-2923-4651-8e2e-fed2a964bea8",
   "789cde5e-cb1a-4311-9607-0e8f1dca15b3",
 ];
+const [FLAG_CHAT_RECORD_AGENT_ID, secondLeadId, flagsLeadId] = chatLeadIds;
+const managers = { [FLAG_CHAT_RECORD_AGENT_ID]: "HT Product Lead", [secondLeadId]: "HT Product Lead", [flagsLeadId]: "HT Flags Lead", "bugs-lead": "HT Bugs Lead", "chief-of-staff": "Chief Of Staff" };
+const managerSelect = { displayName: true, userId: true, revokedAt: true };
 const approvalRequired = "Needs a clear yes from Valentin within 7 days: his thumbs up on the switch question, his own comment on the ticket after exactly one switch question, or HT Product Lead's in-chat record of his exact words. Questions name the switch: Switch <flag-key> to <mode>";
 const ambiguousQuestion = "Ambiguous or missing question: Valentin's yes must follow exactly one switch question; ask him to thumbs-up the one he means";
 class FeatureFlagInputError extends Error {}
@@ -74,6 +78,7 @@ stubModule("src/lib/flags.ts", {
   FeatureFlagApprovalError,
   defaultFeatureFlagMode: () => "OWNER_AND_QA",
   isFeatureEnabled: async (flagKey, userId) => {
+    if (flagKey === "yper4-801-manager-lease-flag-switch") { leaseFlagReads++; return leaseFlagOn; }
     legacyFlagReads++;
     if (legacyFlagsFail) throw new Error("legacy flag unavailable");
     assert.equal(userId, 6);
@@ -162,9 +167,8 @@ const tx = {
   },
   agent: {
     findUnique: async (query) => {
-      assert.ok(chatLeadIds.includes(query.where.id), `unexpected lead lookup ${query.where.id}`);
-      assert.deepEqual(query.select, { userId: true, revokedAt: true });
-      return leadAgent;
+      assert.deepEqual(query.select, managerSelect);
+      return agents[query.where.id] ?? null;
     },
   },
   comment: {
@@ -232,9 +236,10 @@ stubModule("src/lib/prisma.ts", {
         return { permissions: { role: storedRole } };
       },
       findUniqueOrThrow: async (query) => {
-        assert.deepEqual(query, { where: { id: ctx.agentId }, select: { displayName: true } });
+        assert.deepEqual(query, { where: { id: ctx.agentId }, select: managerSelect });
         calls.push("agent");
-        return { displayName: "Runner 3" };
+        assert.ok(agents[ctx.agentId], `unknown caller ${ctx.agentId}`);
+        return agents[ctx.agentId];
       },
     },
   },
@@ -247,7 +252,6 @@ stubModule("src/lib/realtime/server.ts", {
 });
 const jiti = createJiti(__filename, { interopDefault: true, alias: { "@": path.join(root, "src") } });
 const { GET, PATCH } = jiti(path.join(root, "src/app/api/mcp/flags/route.ts"));
-const { FLAG_CHAT_RECORD_AGENT_ID, FLAG_CHAT_RECORD_AGENT_IDS } = jiti(path.join(root, "src/lib/flags/approvalWords.ts"));
 function request(method = "GET", body, query = "", contentType = "application/json") {
   return new NextRequest(`https://app.hypertask.ai/api/mcp/flags${query}`, {
     method,
@@ -269,7 +273,10 @@ test.beforeEach((t) => {
   t.mock.method(console, "info", (...args) => approvalLogs.push(args));
   ticketComments = []; candidateLocks = []; editOnCandidateLock = null;
   undoCommentLocks = []; editOnUndoCommentLock = null;
-  leadAgent = { userId: 6, revokedAt: null };
+  leaseFlagOn = false; leaseFlagReads = 0;
+  agents = Object.fromEntries(Object.entries({ ...managers, "runner-3": "Runner 3", impostor: "Runner 9" })
+    .map(([id, displayName]) => [id, { displayName, userId: 6, revokedAt: null }]));
+  leadAgent = agents[FLAG_CHAT_RECORD_AGENT_ID];
   ctx = { user: { id: 6, email: "valentin.yeo@gmail.com" }, agentId: "runner-3", agentRole: "write" };
   owner = true; limited = null; writes = []; calls = []; broadcasts = 0;
   broadcastFails = false; writeError = null; previousMode = "OWNER_AND_QA";
@@ -703,9 +710,10 @@ test("PATCH accepts the lead in-chat record of yes, ship it", async () => {
 for (const [leadId, leadName, header] of [
   ["27e94f72-2923-4651-8e2e-fed2a964bea8", "HT Product Lead", "@HT Product Lead "],
   ["789cde5e-cb1a-4311-9607-0e8f1dca15b3", "HT Flags Lead", "@HT Flags Lead "],
+  ["bugs-lead", "HT Bugs Lead", ""],
+  ["chief-of-staff", "Chief Of Staff", ""],
 ]) {
   test(`PATCH accepts ${leadName} in-chat record`, async () => {
-    assert.ok(FLAG_CHAT_RECORD_AGENT_IDS.includes(leadId));
     chatRecord(`${header}Valentin said in chat (${new Date().toISOString().slice(0, 10)}): "yes, ship it". Switch ${key} to Everyone`, leadId, leadName);
     ticketComments = [];
     await assertAllowed("chat-record", key, "EVERYONE", [123]);
@@ -718,18 +726,18 @@ for (const [leadId, leadName, header] of [
     assert.equal(auditLogs.at(-1).agentId, leadId);
   });
 
-  test(`PATCH refuses ${leadName} when the comment belongs to another allowed lead`, async () => {
+  test(`PATCH accepts ${leadName} citing another manager's in-chat record`, async () => {
     chatRecord(undefined, leadId, leadName);
     approvalComment.agentId = leadId === FLAG_CHAT_RECORD_AGENT_ID ? "789cde5e-cb1a-4311-9607-0e8f1dca15b3" : FLAG_CHAT_RECORD_AGENT_ID;
-    await assertRefused();
+    await assertAllowed("chat-record");
   });
 
-  test(`owner request refuses ${leadName} when the comment belongs to another allowed lead`, async () => {
+  test(`owner request accepts ${leadName} citing another manager's comment`, async () => {
     const body = ownerBody(leadId);
     approvalComment.agentId = FLAG_CHAT_RECORD_AGENT_ID;
-    assert.equal((await result(await PATCH(request("PATCH", body)))).status, 403);
-    assert.equal(writes.length, 0);
-    assert.equal(auditLogs.length, 0);
+    assert.equal((await result(await PATCH(request("PATCH", body)))).status, 200);
+    assert.equal(writes.length, 1);
+    assert.equal(auditLogs.at(-1).source, reason);
   });
 }
 
@@ -1028,7 +1036,7 @@ for (const [name, setup] of [
   ["chat record with two quoted spans", () => { approvalComment.text += ' "yes"'; }],
   ["chat record with an unmatched extra quote", () => { approvalComment.text += ' "'; }],
   ["chat record from a lead owned by another user", () => { leadAgent.userId = 7; }],
-  ["chat record from a missing lead", () => { leadAgent = null; }],
+  ["chat record from a missing lead", () => { delete agents.impostor; approvalComment.agentId = "impostor"; }],
 ]) {
   test(`PATCH refuses ${name}`, async () => {
     chatRecord();
@@ -1150,7 +1158,7 @@ test("trusted chat request treats an equal-time human no as withdrawal regardles
   assert.equal(writes.length, 0);
 });
 
-for (const scenario of ["role", "agent", "revoked", "owner-link", "source-author", "edited", "scope", "quote", "blank", "future", "source-time", "human-time", "withdrawal", "replay", "receipt"]) {
+for (const scenario of ["role", "agent", "revoked", "owner-link", "source-author", "edited", "scope", "quote", "blank", "future", "source-time", "runner-source", "revoked-source", "foreign-source", "stale", "withdrawal", "replay", "receipt"]) {
   test(`owner request refuses ${scenario}`, async () => {
     const body = ownerBody();
     if (scenario === "role") ctx.agentRole = "read";
@@ -1164,7 +1172,10 @@ for (const scenario of ["role", "agent", "revoked", "owner-link", "source-author
     if (scenario === "blank") body.ownerRequest.quote = "   ";
     if (scenario === "future") body.ownerRequest.requestedAt = new Date(Date.now() + 60000).toISOString();
     if (scenario === "source-time") { approvalComment.agentId = FLAG_CHAT_RECORD_AGENT_ID; body.ownerRequest.requestedAt = new Date(approvalComment.createdAt.getTime() + 1).toISOString(); }
-    if (scenario === "human-time") body.ownerRequest.requestedAt = new Date(approvalComment.createdAt.getTime() - 1).toISOString();
+    if (scenario === "runner-source") approvalComment.agentId = "runner-3";
+    if (scenario === "revoked-source") { approvalComment.agentId = flagsLeadId; agents[flagsLeadId].revokedAt = new Date(); }
+    if (scenario === "foreign-source") { approvalComment.agentId = flagsLeadId; agents[flagsLeadId].userId = 7; }
+    if (scenario === "stale") body.ownerRequest.requestedAt = new Date(Date.now() - week - 1000).toISOString();
     if (scenario === "withdrawal") ticketComments.push({ ...approvalComment, id: 124, createdAt: new Date(approvalComment.createdAt.getTime() + 1), commentText: "No" });
     if (scenario === "replay") latestChange = { newMode: "OFF" };
     if (scenario === "receipt") { delete body.ownerRequest; body.review = 1; }
@@ -1248,4 +1259,70 @@ test("failure hold does not read legacy rollout flags", async () => {
   legacyFlagsFail = true;
   assert.equal((await result(await PATCH(request("PATCH", { key, mode: "OWNER_AND_QA", failure: "live QA failed" })))).status, 200);
   assert.equal(legacyFlagReads, 0);
+});
+
+test("owner request accepts a request time just before the human comment", async () => {
+  const body = ownerBody();
+  body.ownerRequest.requestedAt = new Date(approvalComment.createdAt.getTime() - 1).toISOString();
+  assert.equal((await result(await PATCH(request("PATCH", body)))).status, 200);
+});
+
+function directBody(agentId, mode = "EVERYONE", quote = "please roll it out") {
+  ctx.agentId = agentId;
+  approvalComment = null;
+  leaseFlagOn = true;
+  return { key, mode, ownerRequest: { quote, requestedAt: new Date(Date.now() - 1000).toISOString() } };
+}
+async function assertStatusWithoutChange(body, status = 403) {
+  const response = await result(await PATCH(request("PATCH", body)));
+  assert.deepEqual([response.status, writes, auditLogs], [status, [], []]);
+  return response.body.error;
+}
+
+for (const [agentId, displayName] of Object.entries(managers)) {
+  for (const [mode, quote] of [
+    ["EVERYONE", "the account switcher is live but is it not rolled out to everyone? i can only see it on my own account can we please roll it out to everyone"],
+    ["OFF", "kill the graphite 2 theme flag we dont need that"], ["OWNER_AND_QA", "back to qa only"], ["OWNER_ONLY", "only me for now"],
+  ]) {
+    test(`${displayName} switches ${mode} on a direct chat request without a comment or lease`, async () => {
+      const body = directBody(agentId, mode, quote);
+      assert.equal((await result(await PATCH(request("PATCH", body)))).status, 200);
+      assert.deepEqual(writes, [[key, mode, { userId: 6, agentId, agentName: displayName, reason: `direct-chat:${displayName}`, source: "api" }]]);
+      assert.deepEqual(auditLogs, [{
+        event: "flag_owner_request", key, mode, agentId, source: "direct-chat", reason: `direct-chat:${displayName}`,
+        requestedAt: body.ownerRequest.requestedAt, quoteSha256: createHash("sha256").update(quote).digest("hex"),
+      }]);
+      assert.deepEqual([leaseFlagReads, lockQueries], [0, []]);
+    });
+  }
+}
+
+test("a manager without a lease is still refused on a reason link", async () => {
+  chatRecord();
+  leaseFlagOn = true;
+  assert.match(await assertStatusWithoutChange({ key, mode: "EVERYONE", reason }), /no grant sent/);
+});
+
+for (const [name, setup, status = 403] of [
+  ["a runner", () => { ctx.agentId = "runner-3"; }],
+  ["a revoked manager", () => { leadAgent.revokedAt = new Date(); }],
+  ["a manager owned by another user", () => { leadAgent.userId = 7; }],
+  ["a refusal quote", (body) => { body.ownerRequest.quote = "No, keep it"; }],
+  ["a stop quote", (body) => { body.ownerRequest.quote = "stop, not this one"; }],
+  ["a future request", (body) => { body.ownerRequest.requestedAt = new Date(Date.now() + 60000).toISOString(); }],
+  ["a request older than seven days", (body) => { body.ownerRequest.requestedAt = new Date(Date.now() - week - 1000).toISOString(); }],
+  ["a request superseded by a later switch", () => { latestChange = { newMode: "OFF" }; }],
+  ["an empty source", (body) => { body.ownerRequest.source = ""; }, 400],
+]) {
+  test(`direct chat request refuses ${name}`, async () => {
+    const body = directBody(FLAG_CHAT_RECORD_AGENT_ID);
+    setup(body);
+    await assertStatusWithoutChange(body, status);
+  });
+}
+
+test("a runner cannot use an owner request to undo an agent Off", async () => {
+  previousMode = "OFF";
+  offChange = { agentId: "runner-3" }; offUndoComment = { id: 123, agentId: "runner-3" };
+  await assertStatusWithoutChange({ ...ownerBody("runner-3"), mode: "OWNER_AND_QA" });
 });

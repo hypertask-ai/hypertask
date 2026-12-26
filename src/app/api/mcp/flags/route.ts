@@ -3,9 +3,10 @@ import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
 import { createHash } from "node:crypto";
+import type { Agent } from "@prisma/client";
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { classifyAnswer, FLAG_CHAT_RECORD_AGENT_IDS, isBareOffOrder, isOffOrder, normalizeVisibleText, parseFlagChatRecord, parseSwitchQuestion } from "@/lib/flags/approvalWords";
+import { classifyAnswer, isBareOffOrder, isOffOrder, normalizeVisibleText, parseFlagChatRecord, parseSwitchQuestion } from "@/lib/flags/approvalWords";
 import { noStore } from "@/lib/flags/http";
 import {
   FEATURE_FLAG_KEYS,
@@ -38,10 +39,18 @@ const MODE_APPROVAL_WORDS: Record<FeatureFlagMode, string> = {
   OFF: "Off",
 };
 const ownerRequestSchema = z.object({
-  source: z.string(),
+  source: z.string().optional(),
   quote: z.string().max(1000).refine((quote) => !!normalizeVisibleText(quote)),
   requestedAt: z.string().datetime({ offset: true }).regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/),
 }).strict();
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const managerIdentitySelect = { displayName: true, userId: true, revokedAt: true } as const;
+
+function isActiveOwnerManager(agent: Pick<Agent, keyof typeof managerIdentitySelect> | null): boolean {
+  return agent !== null && isManagerClassAgentName(agent.displayName)
+    && agent.userId === FEATURE_FLAG_OWNER_USER_ID && agent.revokedAt === null;
+}
+
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
@@ -110,21 +119,26 @@ export async function PATCH(request: NextRequest) {
     const link = typeof source === "string" && source.length <= 500
       ? /^https:\/\/app\.hypertask\.ai\/detail\/project-([1-9]\d{0,8})\/([1-9]\d{0,8})#comment-([1-9]\d{0,8})$/.exec(source)
       : null;
-    if (!usesReview && !usesFailure && !link) {
+    const isDirectChatRequest = attestation !== undefined && attestation.source === undefined;
+    if (!usesReview && !usesFailure && !isDirectChatRequest && !link) {
       return noStore({ error: "Reason must link to the approved ticket comment (#comment-<id>)" }, 400);
     }
     const agent = await prisma.agent.findUniqueOrThrow({
       where: { id: ctx.agentId as string },
-      select: { displayName: true },
+      select: managerIdentitySelect,
     });
-    const requiresManagerGrant = isManagerClassAgentName(agent.displayName)
+    const callerIsActiveOwnerManager = isActiveOwnerManager(agent);
+    const switchReason = usesQaPass ? `ai-qa-pass:${body.qaPass}`
+      : usesFailure ? `live-qa-failed:${body.failure}`
+        : isDirectChatRequest ? `direct-chat:${agent.displayName}` : source as string;
+    const requiresManagerGrant = !attestation && isManagerClassAgentName(agent.displayName)
       && await isFeatureEnabled(YPER4_801_MANAGER_LEASE_FLAG_SWITCH_FLAG, ctx.user.id);
     const managerGrant = request.headers.get(MANAGER_GRANT_HEADER);
     const flag = await setFeatureFlagMode(body.key, body.mode as FeatureFlagMode, {
       userId: ctx.user.id,
       agentId: ctx.agentId as string,
       agentName: agent.displayName,
-      reason: usesQaPass ? `ai-qa-pass:${body.qaPass}` : usesFailure ? `live-qa-failed:${body.failure}` : source as string,
+      reason: switchReason,
       source: "api",
     }, async (tx) => {
       if (requiresManagerGrant) {
@@ -183,10 +197,36 @@ export async function PATCH(request: NextRequest) {
         }
         return;
       }
+      const now = Date.now();
+      const requestedAt = attestation ? new Date(attestation.requestedAt) : null;
+      if (attestation && requestedAt) {
+        if (!callerIsActiveOwnerManager || requestedAt.getTime() > now || requestedAt.getTime() < now - WEEK_MS
+          || classifyAnswer(normalizeVisibleText(attestation.quote)) === "no") {
+          throw new FeatureFlagApprovalError(APPROVAL_REQUIRED_MESSAGE);
+        }
+        const latest = await tx.featureFlagChange.findFirst({
+          where: { key: body.key as string, createdAt: { gt: requestedAt } },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { newMode: true },
+        });
+        if (latest && latest.newMode !== body.mode) {
+          throw new FeatureFlagApprovalError("A later flag change supersedes this request");
+        }
+      }
+      const recordOwnerRequest = async (request: { quote: string; source?: string }, requestTime: Date) => {
+        await tx.logs.create({ data: { type: "Board", status: "Normal", LoggedById: ctx.user.id,
+          log: JSON.stringify({ event: "flag_owner_request", key: body.key, mode: body.mode,
+            agentId: ctx.agentId, source: request.source ?? "direct-chat", reason: switchReason,
+            requestedAt: requestTime.toISOString(),
+            quoteSha256: createHash("sha256").update(request.quote).digest("hex") }) } });
+      };
+      if (attestation && requestedAt && isDirectChatRequest) {
+        await recordOwnerRequest(attestation, requestedAt);
+        return;
+      }
       if (!link) throw new FeatureFlagApprovalError(APPROVAL_REQUIRED_MESSAGE);
       const commentId = Number(link[3]);
       const projectAccessWhere = projectContentAccessWhere(ctx.user.id, ctx.agentId, ctx.teamScope);
-      if (await undoesAgentOff(tx, {
+      if (!attestation && await undoesAgentOff(tx, {
         key: body.key as string,
         mode: body.mode as FeatureFlagMode,
         commentId,
@@ -204,8 +244,6 @@ export async function PATCH(request: NextRequest) {
       const locked = await tx.$queryRaw<Array<{ id: number }>>`SELECT c.id FROM "Comment" c JOIN "Task" t ON t.id = c."taskId" WHERE c.id = ${commentId} AND t.id = ${approval.taskId} AND t."projectId" = ${Number(link[1])} FOR UPDATE`;
       if (!locked.length) throw new FeatureFlagApprovalError(APPROVAL_REQUIRED_MESSAGE);
       await tx.$queryRaw`SELECT id FROM "Reaction" WHERE "commentId" = ${commentId} FOR UPDATE`;
-      const now = Date.now();
-      const week = 7 * 24 * 60 * 60 * 1000;
       const commentSelect = {
         id: true, text: true, commentText: true, creatorId: true, agentId: true,
         agentDisplayName: true, editedAt: true, editedByUserId: true, editedByAgentId: true,
@@ -222,7 +260,7 @@ export async function PATCH(request: NextRequest) {
           reactions: { where: {
             userId: FEATURE_FLAG_OWNER_USER_ID, agentId: null, agentDisplayName: null, isDeleted: false,
             unified: { startsWith: "1f44d" },
-            createdAt: { gte: new Date(now - week) },
+            createdAt: { gte: new Date(now - WEEK_MS) },
           }, select: { createdAt: true }, orderBy: { createdAt: "desc" }, take: 1 },
         },
       });
@@ -231,46 +269,26 @@ export async function PATCH(request: NextRequest) {
       const unedited = comment.editedAt === null && comment.editedByUserId === null && comment.editedByAgentId === null;
       const human = unedited && comment.creatorId === FEATURE_FLAG_OWNER_USER_ID
         && comment.agentId === null && comment.agentDisplayName === null;
-      if (attestation) {
-        const allowedLeadId = typeof ctx.agentId === "string" && FLAG_CHAT_RECORD_AGENT_IDS.includes(ctx.agentId)
-          ? ctx.agentId : null;
-        const lead = allowedLeadId
-          ? await tx.agent.findUnique({
-            where: { id: allowedLeadId }, select: { userId: true, revokedAt: true },
-          })
-          : null;
-        const trustedSource = unedited && comment.creatorId === FEATURE_FLAG_OWNER_USER_ID
-          && comment.agentId === allowedLeadId;
-        const requestedAt = new Date(attestation.requestedAt);
-        if (!allowedLeadId || !lead || lead.userId !== FEATURE_FLAG_OWNER_USER_ID
-          || lead.revokedAt !== null || (!human && !trustedSource)
-          || requestedAt.getTime() > now || requestedAt > comment.createdAt
-          || (human && requestedAt.getTime() !== comment.createdAt.getTime())
+      const isManagerRecord = async () => unedited && comment.creatorId === FEATURE_FLAG_OWNER_USER_ID
+        && comment.agentId !== null
+        && isActiveOwnerManager(await tx.agent.findUnique({ where: { id: comment.agentId }, select: managerIdentitySelect }));
+      if (attestation && requestedAt) {
+        if ((!human && !(await isManagerRecord())) || requestedAt > comment.createdAt
           || !words.includes(normalizeVisibleText(attestation.quote))
-          || classifyAnswer(words) === "no" || classifyAnswer(normalizeVisibleText(attestation.quote)) === "no") {
+          || (human && classifyAnswer(words) === "no")) {
           throw new FeatureFlagApprovalError(APPROVAL_REQUIRED_MESSAGE);
-        }
-        const latest = await tx.featureFlagChange.findFirst({
-          where: { key: body.key as string, createdAt: { gt: requestedAt } },
-          orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { newMode: true },
-        });
-        if (latest && latest.newMode !== body.mode) {
-          throw new FeatureFlagApprovalError("A later flag change supersedes this request");
         }
         const laterComments = await tx.comment.findMany({
           where: { taskId: comment.taskId, creatorId: FEATURE_FLAG_OWNER_USER_ID, agentId: null,
             agentDisplayName: null, ...(human ? { OR: [
-              { createdAt: { gt: requestedAt } },
-              { createdAt: requestedAt, id: { gt: comment.id } },
+              { createdAt: { gt: comment.createdAt } },
+              { createdAt: comment.createdAt, id: { gt: comment.id } },
             ] } : { createdAt: { gte: requestedAt } }) },
           orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: commentSelect,
         });
         const withdrawal = laterComments.find((later) => classifyAnswer(normalizeVisibleText(later.text || later.commentText || "")) === "no");
         if (withdrawal) throw new FeatureFlagApprovalError(`Valentin said no after that approval (comment ${withdrawal.id})`);
-        await tx.logs.create({ data: { type: "Board", status: "Normal", LoggedById: ctx.user.id,
-          log: JSON.stringify({ event: "flag_owner_request", key: body.key, mode: body.mode,
-            agentId: ctx.agentId, source, requestedAt: requestedAt.toISOString(),
-            quoteSha256: createHash("sha256").update(attestation.quote).digest("hex") }) } });
+        await recordOwnerRequest(attestation, requestedAt);
         return;
       }
       const templateQuestionAllowed = await isFeatureEnabled(HTPR_8339_TEMPLATE_SWITCH_QUESTION_FLAG, ctx.user.id);
@@ -286,7 +304,7 @@ export async function PATCH(request: NextRequest) {
         kind = "thumbs-up";
         approvedAt = comment.reactions[0].createdAt;
       } else {
-        const fresh = comment.createdAt.getTime() >= now - week;
+        const fresh = comment.createdAt.getTime() >= now - WEEK_MS;
         let chatSwitchText = "";
         let chatQuote = "";
         let chatTail = "";
@@ -295,19 +313,10 @@ export async function PATCH(request: NextRequest) {
         } else {
           const record = parseFlagChatRecord(comment.text || comment.commentText || "");
           const recordDate = record ? Date.parse(`${record.date}T00:00:00.000Z`) : NaN;
-          const allowedLeadId = typeof ctx.agentId === "string" && FLAG_CHAT_RECORD_AGENT_IDS.includes(ctx.agentId)
-            ? ctx.agentId : null;
-          if (!allowedLeadId || !unedited || !fresh || comment.creatorId !== FEATURE_FLAG_OWNER_USER_ID
-            || comment.agentId !== allowedLeadId || !record || !Number.isFinite(recordDate)
+          if (!callerIsActiveOwnerManager || !fresh || !(await isManagerRecord()) || !record || !Number.isFinite(recordDate)
             || new Date(recordDate).toISOString().slice(0, 10) !== record.date
-            || recordDate > now || recordDate < now - week
+            || recordDate > now || recordDate < now - WEEK_MS
             || (classifyAnswer(record.quote) !== "yes" && !(body.mode === "OFF" && isOffOrder(record.quote)))) {
-            throw new FeatureFlagApprovalError(APPROVAL_REQUIRED_MESSAGE);
-          }
-          const lead = await tx.agent.findUnique({
-            where: { id: allowedLeadId }, select: { userId: true, revokedAt: true },
-          });
-          if (!lead || lead.userId !== FEATURE_FLAG_OWNER_USER_ID || lead.revokedAt !== null) {
             throw new FeatureFlagApprovalError(APPROVAL_REQUIRED_MESSAGE);
           }
           kind = "chat-record";
@@ -339,7 +348,7 @@ export async function PATCH(request: NextRequest) {
           });
           const window = {
             taskId: comment.taskId,
-            createdAt: { gte: new Date(comment.createdAt.getTime() - week) },
+            createdAt: { gte: new Date(comment.createdAt.getTime() - WEEK_MS) },
             ...beforeApproval,
             ...(previous ? { AND: [{ OR: [
               { createdAt: { gt: previous.createdAt } },

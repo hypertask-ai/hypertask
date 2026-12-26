@@ -22,8 +22,11 @@ export class ManagerLeaseError extends Error {
 }
 
 export function isManagerClassAgentName(displayName: string): boolean {
-  return MANAGER_AGENT_NAMES.has(displayName) || MANAGER_AGENT_PATTERN.test(displayName);
+  const name = displayName.trim();
+  return MANAGER_AGENT_NAMES.has(name) || MANAGER_AGENT_PATTERN.test(name);
 }
+
+export const MANAGER_NAME_LOCKED_ERROR = "Agent tokens cannot claim or change manager names";
 
 export function hashManagerGrant(token: string): string {
   return createHash("sha256").update(token).digest("hex");
