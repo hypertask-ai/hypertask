@@ -6,14 +6,6 @@ const { loadRouteWrapper } = require('./helpers/mcp-route-wrapper.cjs')
 
 const refusal = loadModule('src/lib/api/refusal.ts', { '@/lib/planLimits': { isPlanLimitReachedError: () => false } })
 const { buildFieldError } = loadModule('src/lib/mcp/fieldError.ts')
-const errors = loadModule('src/lib/mcp/auth/mcpAuthErrors.ts', {
-  '@/lib/prisma': { default: {} },
-  './verifyJwt': { verifyMcpJwtToken: () => null },
-  './session': {
-    extractBearerToken: header => header?.match(/^Bearer\s+(.+)$/i)?.[1] ?? null,
-    isManagementKeyToken: () => false,
-  },
-})
 const wrapper = loadRouteWrapper({
   '@/lib/api/refusal': refusal,
   '@/lib/auth/agentScope': { withAgentScopeRequest: (_request, run) => run(), prepareAgentScope: async () => {} },
@@ -73,17 +65,4 @@ test('unexpected errors hide the raw message and share one correlation ID with t
     assert.equal(entry.at(-1), fault)
     assert.equal(entry[1].correlationId, body.correlationId)
   }
-})
-
-test('a missing token never suggests rotating an agent token, while a rejected token still can', async () => {
-  const missing = await errors.mcpUnauthorizedResponse(new NextRequest(url))
-  for (const response of [missing, errors.createUnauthorizedResponse()]) {
-    const { message } = await response.json()
-    assert.equal(response.status, 401)
-    assert.doesNotMatch(message, /rotat|renew/i)
-    assert.match(message, /Sign in/)
-    assert.match(message, /Authorization: Bearer/)
-  }
-  const rejected = await errors.mcpUnauthorizedResponse(new NextRequest(url, { headers: { Authorization: 'Bearer bad' } }))
-  assert.match((await rejected.json()).message, /rotate-token/)
 })

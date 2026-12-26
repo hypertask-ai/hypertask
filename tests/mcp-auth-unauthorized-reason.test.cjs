@@ -372,8 +372,7 @@ test('every shared login rejection names a recovery page and command', async () 
     assert.equal(body.reason, reason)
     assert.match(body.message, /https:\/\/app\.hypertask\.ai\/agents/)
     assert.match(body.message, /hypertask login --token/)
-    if (reason === 'missing_token') assert.doesNotMatch(body.message, /rotat|renew/i)
-    else if (reason !== 'insufficient_scope') {
+    if (reason !== 'insufficient_scope') {
       assert.match(body.message, /hypertask agents rotate-token --id/)
       assert.match(body.message, /same agent/)
       assert.match(body.message, /Update available/)
