@@ -4,6 +4,7 @@ import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpR
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
+import type { AgentId, TaskId } from '@/lib/ids';
 import prisma from '@/lib/prisma';
 import { findTaskByIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask';
 import {
@@ -13,9 +14,9 @@ import {
 } from '@/lib/mcp/tasks/lease';
 
 type LeaseRow = {
-  taskId: number;
+  taskId: TaskId;
   holder: number;
-  agentId: string | null;
+  agentId: AgentId | null;
   token: string | null;
   expiresAt: Date;
   heartbeatAt: Date;

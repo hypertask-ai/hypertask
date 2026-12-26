@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
+import type { TeamId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { gatewayBillingPeriodRange } from "../ai-usage/gatewayUsage";
 
@@ -19,7 +20,7 @@ export async function GET() {
       const { startDate, endDate } = gatewayBillingPeriodRange();
       const rangeStart = new Date(`${startDate}T00:00:00.000Z`);
       const rangeEnd = new Date(`${endDate}T23:59:59.999Z`);
-      const rows = await prisma.$queryRaw<Array<{ teamId: string; total: bigint | number }>>(Prisma.sql`
+      const rows = await prisma.$queryRaw<Array<{ teamId: TeamId; total: bigint | number }>>(Prisma.sql`
         SELECT
           u."teamId" AS "teamId",
           COALESCE(SUM(u."totalTokens"), 0)::bigint AS total

@@ -2,6 +2,7 @@ import { resolveTeamAllowancePolicy } from "@/app/api/ai/_lib/planAllowancePolic
 import { NextResponse } from "next/server";
 import { getTeamGatewayFunding } from "@/app/api/ai/_lib/byokKeys";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
+import type { TeamId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { computePersonalTeamSharePct } from "../../gatewayUsage";
 import { storePlanIdForProject } from "@/app/api/ai/_lib/planGate";
@@ -12,7 +13,7 @@ export const runtime = "nodejs";
 
 type PersonalAiUsageAllResponse = {
   teams: Array<{
-    teamId: string;
+    teamId: TeamId;
     teamName: string;
     fundingSource: "customer" | "managed" | "shared" | null;
     memberCount: number;
@@ -89,7 +90,7 @@ export async function GET() {
       });
 
       return {
-        teamId: team.id,
+        teamId: team.id as TeamId,
         teamName: team.title ?? "Untitled team",
         fundingSource: funding?.source ?? null,
         memberCount: usage.memberCount,
