@@ -33,7 +33,7 @@ function harness(t, enabled = true) {
   const meta = () => ({ priority: version, estimate: version, labels: [version], followers: [version] });
   global.fetch = async () => { counts.task++; return { ok: true, status: 200, json: async () => task() }; };
   axios.get = async url => { if (url.includes("detailMeta")) { counts.meta++; await new Promise(resolve => setImmediate(resolve)); return { data: meta() }; } counts.single++; return { data: task() }; };
-  const fetchCommentsHelper = async () => { counts.comments++; return { comments: [version] }; };
+  const fetchCommentsHelper = async () => { counts.comments++; return { comments: [{ id: version, createdAt: "2026-12-26T00:00:00.000Z" }] }; };
   const mocks = {
     react: { useCallback: fn => fn, useEffect: fn => { const cleanup = fn(); if (cleanup) effects.push(cleanup); }, useRef: current => ({ current }) },
     "@tanstack/react-query": {
@@ -307,7 +307,7 @@ test("account changes clear unscoped comments and metadata at the existing Query
   assert.deepEqual(h.counts, { task: 2, comments: 2, meta: 2, single: 0 });
   assert.equal(h.client.getQueryData(reads.taskDetailReadKey(985, 42)), undefined);
   assert.equal(h.client.getQueryData(reads.taskDetailReadKey(986, 42)).title, "Task 2");
-  assert.deepEqual(h.client.getQueryData([constants.CommentsTQPrefixKey, 42]).comments, [2]);
+  assert.deepEqual(h.client.getQueryData([constants.CommentsTQPrefixKey, 42]).comments.map(({ id }) => id), [2]);
   assert.deepEqual(h.client.getQueryData(["taskLabels", 42]), [2]);
 });
 
@@ -335,7 +335,7 @@ test("legacy comment mutations and realtime refresh use the same flag-on exact k
   assert.deepEqual(h.comments().data.comments, ["posted"]);
   h.version(2);
   await commentsRefresh.refreshTaskComments(h.client, 42);
-  assert.deepEqual(h.client.getQueryData(key).comments, [2]);
+  assert.deepEqual(h.client.getQueryData(key).comments.map(({ id }) => id), [2]);
   assert.equal(h.counts.comments, 2);
   assert.equal(h.client.getQueryData([...key, 985]), undefined);
 });
