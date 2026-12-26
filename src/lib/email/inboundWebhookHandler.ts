@@ -1,3 +1,4 @@
+import type { TaskId, UserId } from "@/lib/ids";
 import {
   buildInboundCommentHtml,
   normalizeSenderEmail,
@@ -16,34 +17,34 @@ interface ResendReceivedEvent {
 
 interface InboundCommentInput {
   text: string;
-  creatorId: number;
-  taskId: number;
-  ownerId: number;
+  creatorId: UserId | number;
+  taskId: TaskId | number;
+  ownerId: UserId | number;
   currentUser: {
-    id: number;
+    id: UserId | number;
     email: string;
     displayName: string | null;
     photoURL: string | null;
   };
-  accessUserId: number;
+  accessUserId: UserId | number;
   inboundEmailId: string;
 }
 
 export interface InboundDependencies {
   verify(rawBody: string, headers: Headers): unknown;
   retrieve(emailId: string): Promise<ResendReceivedEmail>;
-  findUser(userId: number): Promise<{
-    id: number;
+  findUser(userId: UserId | number): Promise<{
+    id: UserId | number;
     email: string;
     displayName: string | null;
     photoURL: string | null;
   } | null>;
   findTask(
-    taskId: number,
-    userId: number,
-  ): Promise<{ id: number; userId: number } | null>;
+    taskId: TaskId | number,
+    userId: UserId | number,
+  ): Promise<{ id: TaskId | number; userId: UserId | number } | null>;
   createComment(input: InboundCommentInput): Promise<boolean | void>;
-  broadcast(taskId: number, userId: number): Promise<void>;
+  broadcast(taskId: TaskId | number, userId: UserId | number): Promise<void>;
 }
 
 function isReceivedEvent(value: unknown): value is ResendReceivedEvent {

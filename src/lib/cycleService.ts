@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import { Status, type Cycle, type Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getRedis } from "@/lib/redis";
@@ -17,7 +18,7 @@ const CYCLE_SWEEP_BATCH = 50;
 const CYCLE_LOCK_NAMESPACE = 4367;
 
 type CycleDb = Pick<Prisma.TransactionClient, "cycle" | "project">;
-type RolloverCandidate = { projectId: number };
+type RolloverCandidate = { projectId: ProjectId | number };
 
 export class CycleAssignmentError extends Error {
   constructor(
@@ -28,11 +29,11 @@ export class CycleAssignmentError extends Error {
   }
 }
 
-const lockProjectCycles = async (tx: Prisma.TransactionClient, projectId: number) => {
+const lockProjectCycles = async (tx: Prisma.TransactionClient, projectId: ProjectId | number) => {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(${CYCLE_LOCK_NAMESPACE}::int, ${projectId}::int)`;
 };
 
-const nextCycleNumber = async (db: CycleDb, projectId: number): Promise<number> => {
+const nextCycleNumber = async (db: CycleDb, projectId: ProjectId | number): Promise<number> => {
   const aggregate = await db.cycle.aggregate({
     where: { projectId },
     _max: { number: true },
@@ -42,7 +43,7 @@ const nextCycleNumber = async (db: CycleDb, projectId: number): Promise<number> 
 
 const findOrCreateCycle = async (
   db: CycleDb,
-  projectId: number,
+  projectId: ProjectId | number,
   startDate: Date,
 ): Promise<Cycle> => {
   const existing = await db.cycle.findUnique({
@@ -73,7 +74,7 @@ export const cycleJson = (cycle: CycleSummary | null) =>
     : null;
 
 export const getProjectCycleOverview = async (
-  projectId: number,
+  projectId: ProjectId | number,
   now: Date = new Date(),
   db: CycleDb = prisma,
 ) => {
@@ -103,7 +104,7 @@ export const getProjectCycleOverview = async (
 
 export const assertCycleAssignable = async (
   tx: Prisma.TransactionClient,
-  projectId: number,
+  projectId: ProjectId | number,
   cycleId: number,
   now: Date = new Date(),
 ) => {
@@ -118,7 +119,7 @@ export const assertCycleAssignable = async (
 };
 
 export const setProjectCyclesEnabled = async (
-  projectId: number,
+  projectId: ProjectId | number,
   enabled: boolean,
   now: Date = new Date(),
 ) => {
@@ -164,7 +165,7 @@ export const setProjectCyclesEnabled = async (
 };
 
 const rolloverOneProjectCycle = async (
-  projectId: number,
+  projectId: ProjectId | number,
   now: Date,
 ): Promise<{ moved: number; rolled: boolean }> =>
   prisma.$transaction(async (tx) => {
@@ -256,7 +257,7 @@ export const sweepCycleRollovers = async (
   }
 
   let moved = 0;
-  const touchedProjects = new Set<number>();
+  const touchedProjects = new Set<ProjectId | number>();
   for (const candidate of candidates) {
     try {
       const result = await rolloverOneProjectCycle(candidate.projectId, now);

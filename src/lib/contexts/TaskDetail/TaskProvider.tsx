@@ -1,4 +1,5 @@
 "use client";
+import type { CommentId, ProjectId, TaskId } from "@/lib/ids";
 import React, {
   createContext,
   useContext,
@@ -85,7 +86,7 @@ interface GlobalStates extends TaskContextProps {
     avoidDocumentFocus?: boolean
   ) => void;
   currentItemInTasksPlaylist: {
-    projectId: number;
+    projectId: ProjectId | number;
     uniqueIndex: any;
   };
   onGoback: () => void;
@@ -105,12 +106,12 @@ interface GlobalStates extends TaskContextProps {
   editCommentHandler: (currentIndex: number, shouldTriggerAi?: boolean) => void;
   description: string;
   setDescription: React.Dispatch<React.SetStateAction<string>>;
-  descriptionFocusRequest: { taskId: number; nonce: number } | null;
-  requestDescriptionFocus: (taskId: number) => void;
+  descriptionFocusRequest: { taskId: TaskId | number; nonce: number } | null;
+  requestDescriptionFocus: (taskId: TaskId | number) => void;
   stacked: StackedType;
   setStacked: React.Dispatch<React.SetStateAction<StackedType>>;
-  agentLaneFold: { taskId: number | undefined; collapsed: boolean; version: number };
-  setAgentLaneFold: React.Dispatch<React.SetStateAction<{ taskId: number | undefined; collapsed: boolean; version: number }>>;
+  agentLaneFold: { taskId: TaskId | number | undefined; collapsed: boolean; version: number };
+  setAgentLaneFold: React.Dispatch<React.SetStateAction<{ taskId: TaskId | number | undefined; collapsed: boolean; version: number }>>;
   returnCurrentFocusedType(): TReturnFocusedEl;
   CTRL_J_ENTER_Handler: (shouldTriggerAi?: boolean) => void;
   comments: IComment[];
@@ -119,8 +120,8 @@ interface GlobalStates extends TaskContextProps {
   setAgentRunActivities: React.Dispatch<
     React.SetStateAction<SerializedAgentRunActivity[]>
   >;
-  newCommentIds: number[];
-  setNewCommentIds: React.Dispatch<React.SetStateAction<number[]>>;
+  newCommentIds: (CommentId | number)[];
+  setNewCommentIds: React.Dispatch<React.SetStateAction<(CommentId | number)[]>>;
   newCommentsLastReadAt: string | Date | null;
   setNewCommentsLastReadAt: React.Dispatch<React.SetStateAction<string | Date | null>>;
   newCommentsSnapshotReady: boolean;
@@ -143,7 +144,7 @@ interface GlobalStates extends TaskContextProps {
   setShowTaskOptionsModal: React.Dispatch<React.SetStateAction<boolean>>;
   showRemoveSubtaskModal: boolean;
   setShowRemoveSubtaskModal: React.Dispatch<React.SetStateAction<boolean>>;
-  handlePinComment: (commentId: string, type: ViewVisibility) => Promise<void>;
+  handlePinComment: (commentId: `${CommentId}` | string, type: ViewVisibility) => Promise<void>;
   handleStarTask: () => Promise<void>;
   createContextOptionsForHTC: () => IAllCommands;
   replyToCommentHandler: (currentIndex: number) => string | undefined;

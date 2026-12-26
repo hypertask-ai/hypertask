@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import type { IFilterRuntimeContext } from "@/models/Filters/model";
 import type { IProject, ISection, ITask, IView } from "@/models/model";
 import { getCurrentProject } from "@/utils/helperFunctions/helperFunctions";
@@ -42,6 +43,6 @@ export const hydrateBoardWithPayload = (project:IProject, payload:BoardTasksPayl
     }, runtimeContext)
 }
 
-export const BOARD_TASKS_KEY = (projectId:number, userId:number) =>
+export const BOARD_TASKS_KEY = (projectId:ProjectId | number, userId:UserId | number) =>
     ["boardTasks", userId, projectId] as const
 
