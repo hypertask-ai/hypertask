@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 process.env.NEXT_PUBLIC_BASEURL = "https://app.hypertask.ai";
 
@@ -116,7 +117,7 @@ stubModule("src/lib/agents/chatAccess.ts", {
         }
       : { ok: false, status: 404, error: "Session not found" },
 });
-stubModule("src/lib/flags.ts", { isFeatureEnabled: async () => false });
+stubModule("src/lib/flags.ts", stubFlags({}));
 stubModule("src/lib/agents/chatBroadcast.ts", {
   broadcastChatSession: async () => null,
 });
