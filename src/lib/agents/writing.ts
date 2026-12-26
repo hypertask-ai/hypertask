@@ -1,6 +1,6 @@
 import { parse } from 'node-html-parser'
 import { parseFlagChatRecord, strictSwitchRequest } from '@/lib/flags/approvalWords'
-import { MAX_CHECK_TEXT_LENGTH, dropBlockquotes, stripTags } from '@/lib/text/safeHtmlText.mjs'
+import { MAX_CHECK_TEXT_LENGTH, dropBlockquotes, stripTags } from '@/lib/text/safeHtmlText'
 
 const ROBOT_STATUS = /(^|[\s.])(Next|Helpers|Branch\/PR|Branch|PR|Outputs|Claimed|Claim|Released|Resume|Session|tmux|Worktree|Ledger)\s*:/i
 const BARE_GATE_LABEL = /^\s*(Gate|Gates)\s*:/i

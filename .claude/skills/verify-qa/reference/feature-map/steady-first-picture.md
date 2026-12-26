@@ -6,6 +6,7 @@
 - `phone-bar-names` The top bar never names a place the reader is not in. Pages without a name in the bar show none; they never say Board first. On a ticket the bar (`src/components/Global/MobileBoardViewPicker.tsx`) keeps the board's name, also when the ticket does not know the board's saved views.
 - `phone-bottom-space` The page keeps 65px plus the phone's safe area free for the bottom tabs, the tabs' real height (`src/components/AI_CHAT/AI_Chat_Closed_Layout.tsx`).
 - `board-controls-from-first-picture` A reload of a board or the inbox draws the desktop shortcut bar and the phone's Ask AI and Create task buttons with the first picture (`src/components/ProviderGlobal/GloablProviders.tsx`, `src/hooks/General/useGlobalPathCheck.ts`, `src/lib/boardStartup/mobileControls.ts`).
+- `columns-final-height` Desktop, 1024px and wider. Board columns have their final height with the first cards. The styles know the shortcut bar's 29px before the bar measures itself (`src/styles/globals.scss`). Without the bar the columns use the full height.
 
 ## How to get to it (user POV)
 
@@ -26,7 +27,8 @@ Nothing in the page moves when the page goes live.
 ### What proof to collect
 
 Frame times of the bars and the content for ten phone loads of `/my-tasks` and `/project?id={id}`, and
-ten desktop loads of the board. Local regression: `tests/htpr-10733-late-buttons.test.cjs`.
+ten desktop loads of the board, with the height of `#sectionsContainer`. Local regression:
+`tests/htpr-10733-late-buttons.test.cjs` and `tests/htpr-10733-first-heights.test.cjs`.
 
 ### Cleanup
 
