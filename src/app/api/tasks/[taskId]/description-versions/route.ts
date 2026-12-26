@@ -5,10 +5,11 @@ import { withAgentScopeRequest } from '@/lib/auth/agentScope'
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 import { loadCurrentUser } from '@/lib/auth/currentUser'
 import { jsonError, unauthorized } from '@/lib/api/response'
+import type { TaskId } from '@/lib/ids'
 import { parsePositiveInt } from '@/lib/parsePositiveInt'
 import { taskAccessWhere } from '@/utils/controllers/tasks/assertTaskAccess'
 
-type RouteContext = { params: Promise<{ taskId: string }> }
+type RouteContext = { params: Promise<{ taskId: TaskId | string }> }
 const MAX_DESCRIPTION_VERSIONS = 100
 
 function stripHtml(html: string): string {

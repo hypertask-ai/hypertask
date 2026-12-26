@@ -27,6 +27,7 @@ import {
   provisionGuestBoard,
   type GuestUserRecord,
 } from "@/lib/demo/provisionGuest";
+import type { ProjectId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -66,7 +67,7 @@ function consumeGuestCreation(ip: string): { allowed: boolean; retryAfter: numbe
   return { allowed: true, retryAfter: 0 };
 }
 
-function consumeBoardRegeneration(userId: number): {
+function consumeBoardRegeneration(userId: UserId | number): {
   allowed: boolean;
   retryAfter: number;
 } {
@@ -204,7 +205,7 @@ async function getExistingGuest(request: NextRequest) {
 async function existingGuestResponse(
   request: NextRequest,
   payload: {
-    projectId: number;
+    projectId: ProjectId | number;
     boardUrl: string;
     uniqueIdentifier: string;
   },
