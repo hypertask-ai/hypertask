@@ -1,3 +1,5 @@
+import type { CommentId } from "@/lib/ids";
+
 export const INBOX_ROW_FILL_FALLBACK_TEXT = "No comments or description yet";
 
 export const INBOX_ROW_PREVIEW_MAX_CHARS = 240;
@@ -5,7 +7,7 @@ export const INBOX_ROW_PREVIEW_MAX_CHARS = 240;
 export interface InboxRowFillSource {
   commentText: string;
   commentAuthor: string;
-  commentId: number | null;
+  commentId: CommentId | number | null;
   latestCommentText: string;
   latestCommentAuthor: string;
   descriptionText: string;
