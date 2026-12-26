@@ -28,6 +28,7 @@ import {
 } from "@/lib/mcp/idempotency/idempotencyStore";
 import type { IUser } from "@/models/model";
 import type { ValidatedBoardManifest } from "@/lib/mcp/boards/types";
+import type { TeamId, UserId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -73,14 +74,14 @@ type GenerateBoardRequest = z.infer<typeof requestSchema>;
 type GeneratedBoard = z.infer<typeof generatedBoardSchema>;
 
 type DbUser = {
-  id: number;
+  id: UserId | number;
   email: string | null;
   displayName: string | null;
   accountId: string | null;
 };
 
 type ResolvedTeam = {
-  id: string;
+  id: TeamId | string;
   title: string | null;
   googleAccountId: string;
   aiProviderSettings: unknown;
@@ -101,7 +102,7 @@ function priorityIndex(priority: string | undefined) {
 
 async function resolveTeamForUser(
   user: DbUser,
-  requestedTeamId?: string | null
+  requestedTeamId?: TeamId | string | null
 ): Promise<ResolvedTeam | null> {
   const select = {
     id: true,
@@ -160,7 +161,7 @@ async function resolveTeamForUser(
   return membership?.team ?? null;
 }
 
-async function selectOnboardingBoardModel(team: ResolvedTeam, userId: number) {
+async function selectOnboardingBoardModel(team: ResolvedTeam, userId: UserId | number) {
   return selectTaskWriterModel({
     teamId: team.id,
     userId,
