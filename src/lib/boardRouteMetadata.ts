@@ -1,12 +1,13 @@
 import { projectContentAccessWhere, savedViewBoardAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import "server-only";
 
+import type { ProjectId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { cache } from "react";
 
 export const getProjectForValidation = cache(async (
-  userId: number,
-  projectId: string,
+  userId: UserId | number,
+  projectId: ProjectId | string,
   viewSlug?: string | null,
 ) => {
   try {

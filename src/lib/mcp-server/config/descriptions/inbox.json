@@ -1,9 +1,9 @@
 {
   "name": "hypertask_inbox",
   "does": "Read an inbox, archive or restore notification items, or send a ticket to a user inbox.",
-  "use_when": "Use to triage notifications or explicitly bring an existing ticket to a person’s attention.",
-  "do_not_use_when": "Do not use to archive tickets or boards; notification_ids identify inbox items, not task ids.",
-  "parameters_and_caveats": "Reads are concise and paginated by default.",
+  "use_when": "Triaging notifications or bringing a ticket to someone's attention.",
+  "do_not_use_when": "Archiving tickets or boards; notification_ids are inbox items.",
+  "parameters_and_caveats": "Reads are paginated.",
   "actions": {
     "list": {
       "tool": "hypertask_inbox_list",

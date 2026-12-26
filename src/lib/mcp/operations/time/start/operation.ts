@@ -1,4 +1,5 @@
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
+import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
 import { startTimer, TimeTrackingDisabledError } from "@/lib/timeTracking";
 import { NextRequest, NextResponse } from "next/server";
@@ -11,6 +12,9 @@ export async function POST(request: NextRequest) {
   const roleRefusal = await requireAgentWriteRole(resolved.ctx);
   if (roleRefusal) return roleRefusal;
 
+  return withIdempotentResponse(
+    { request, operation: 'start_timer', ctx: resolved.ctx, projectId: resolved.task.projectId, requestBody: resolved.body },
+    async () => {
   try {
     const entry = await startTimer(
       resolved.ctx.user.id,
@@ -27,6 +31,8 @@ export async function POST(request: NextRequest) {
     }
     throw error;
   }
+    },
+  );
 
   })(request)
 }

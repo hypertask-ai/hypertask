@@ -1780,6 +1780,57 @@ test("at most six matched pages are planned", async () => {
   assert.equal(planned.items.filter((item) => item.journey.startsWith("area:")).length, 6);
 });
 
+test("page and change plans run together under the call limit and keep page order", async () => {
+  const { planJourneys, MODEL_CALL_LIMIT } = await load();
+  const request = { ...binding, title: "t", body: "", diff: "src/app/boards/page.tsx", files: ["src/app/boards/page.tsx"], filesTruncated: false, boardPath: "/project?id={id}", taskPath: "/detail/project-{id}/1" };
+  const pages = Array.from({ length: 6 }, (_unused, index) => ({ name: `page-${index}`, text: `Boards live at src/app/boards/page.tsx marker-${index}` }));
+  let active = 0;
+  let peak = 0;
+  const ask = async (prompt) => {
+    active += 1;
+    peak = Math.max(peak, active);
+    const at = Number(/marker-(\d)/.exec(prompt)?.[1] ?? 6);
+    await new Promise((done) => { setTimeout(done, (7 - at) * 5); });
+    active -= 1;
+    if (at === 2) throw new Error("page unread");
+    return { actions: [{ op: "goto", path: `/project?id={id}&at=${at}` }], expect: [], reason: "" };
+  };
+  const planned = await planJourneys({ request, pages, ask, key: "k", model: "deepseek/deepseek-v4.1-flash", models: [] });
+  const sequential = await planJourneys({ request, pages, ask: async (prompt) => {
+    const at = Number(/marker-(\d)/.exec(prompt)?.[1] ?? 6);
+    if (at === 2) throw new Error("page unread");
+    return { actions: [{ op: "goto", path: `/project?id={id}&at=${at}` }], expect: [], reason: "" };
+  }, key: "k", model: "deepseek/deepseek-v4.1-flash", models: [] });
+  assert.equal(peak, MODEL_CALL_LIMIT);
+  assert.deepEqual(planned, sequential);
+  assert.equal(planned.items[0].journey, "change:primary");
+  assert.equal(planned.items.length, 6);
+});
+
+test("ladder calls overlap instead of blocking each other", async (t) => {
+  const { callLadder } = await load();
+  const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ladder-overlap-"));
+  const bin = path.join(dir, "ladder-call");
+  fs.writeFileSync(bin, `#!/usr/bin/env bash
+cat >/dev/null
+touch "${dir}/$$"
+for _ in $(seq 1 100); do [ "$(ls "${dir}" | wc -l)" -ge 3 ] && { echo '{"choices":[{"message":{"content":"met"}}]}'; exit 0; }; sleep 0.05; done
+exit 3
+`, { mode: 0o755 });
+  const previous = process.env.LADDER_CALL_BIN;
+  process.env.LADDER_CALL_BIN = bin;
+  t.after(() => {
+    if (previous === undefined) delete process.env.LADDER_CALL_BIN;
+    else process.env.LADDER_CALL_BIN = previous;
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const payload = { model: "", messages: [{ role: "user", content: "hi" }] };
+  assert.deepEqual(await Promise.all([callLadder(payload), callLadder(payload)]), ["met", "met"]);
+  process.env.LADDER_CALL_BIN = path.join(dir, "absent");
+  await assert.rejects(callLadder(payload), /model ladder failed/);
+});
+
 test("a docs-only change plans no area journeys", async () => {
   const { planJourneys } = await load();
   const request = {
@@ -2566,7 +2617,7 @@ const journeyRun = (item, viewport, ok = true) => ({
   offOrigin: [],
 });
 
-test("the plan lane seeds the base plan and base-needed only for a visible filmed change", async (t) => {
+test("the plan lane seeds the base plan and base-needed only when the base may be compared", async (t) => {
   const { eagerBasePlan, readPlan } = await load();
   const fs = require("node:fs");
   const { tmpdir } = require("node:os");
@@ -2590,6 +2641,13 @@ test("the plan lane seeds the base plan and base-needed only for a visible filme
   assert.deepEqual(written.viewports, ["desktop", "phone"]);
   assert.equal(written.visible, true);
   assert.deepEqual(seeded.journeys.map((item) => item.journey), ["change:primary"]);
+
+  const areas = Array.from({ length: 5 }, (_unused, index) => ({ journey: `area:page-${index}`, page: `page-${index}`, actions: [{ op: "goto", path: "/inbox" }], expect: [] }));
+  const change = filmedPlan().journeys[0];
+  const eager = eagerBasePlan(filmedPlan({ journeys: [change, ...areas] }), visible);
+  assert.deepEqual(eager.journeys.map((item) => item.journey), areas.map((item) => item.journey));
+  assert.deepEqual(eager.viewports, ["desktop", "phone"]);
+  assert.equal(eagerBasePlan(filmedPlan({ journeys: [change, ...areas], unevaluated: "no answer" }), plain), null);
 
   process.env.GITHUB_OUTPUT = join(plain, "github-output");
   fs.writeFileSync(process.env.GITHUB_OUTPUT, "");
@@ -2631,6 +2689,13 @@ test("the judge skips the serial base rebuild when the parallel base evidence al
   assert.deepEqual(written.journeys.map((item) => item.journey), ["change:primary", "area:inbox"]);
   assert.equal(fs.readFileSync(outFile, "utf8"), "needed=true\n");
   assert.deepEqual(JSON.parse(fs.readFileSync(join(work, "plan", "base-plan.json"), "utf8")).journeys.map((item) => item.journey), ["change:primary", "area:inbox"]);
+
+  fs.rmSync(join(work, "plan", "base-plan.json"));
+  fs.writeFileSync(join(work, "evidence", "base-evidence.json"), JSON.stringify({ ...binding, journeys: [change, area].flatMap((item) => [journeyRun(item, "desktop"), journeyRun(item, "phone")]) }));
+  fs.writeFileSync(outFile, "");
+  assert.equal(basePlanCommand({ work, binding }), null);
+  assert.equal(fs.readFileSync(outFile, "utf8"), "needed=false\n");
+  fs.writeFileSync(join(work, "evidence", "base-evidence.json"), JSON.stringify({ ...binding, journeys: [journeyRun(change, "desktop"), journeyRun(change, "phone")] }));
 
   fs.writeFileSync(join(work, "evidence", "base-evidence-fallback.json"), JSON.stringify({ ...binding, journeys: [journeyRun(area, "phone")] }));
   assert.deepEqual(readBaseEvidence(work, binding).journeys.map((each) => `${each.journey}:${each.viewport}`), ["change:primary:desktop", "change:primary:phone", "area:inbox:phone"]);
