@@ -10,6 +10,7 @@ import { appShellRailAtom, currentUserAtom, showTaskHistoryAtom } from "@/store"
 import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
 import { linkedCommentHtml } from "@/lib/taskDetail/commentHtml";
 import { startTicketInPlace } from "@/lib/taskDetail/holdTicketStart";
+import { ticketStartFrom } from "@/lib/taskDetail/initialTicketPosition";
 import { standInThread } from "@/lib/taskDetail/standInThread";
 import { isCommentCreatedByUser } from "@/lib/htc/isCommentCreatedByUser";
 import { summaryTeaser } from "@/utils/summaryTeaser";
@@ -64,7 +65,7 @@ const pullRequestLines = (pullRequests: ITask["pullRequests"]) => !!pullRequests
 
 function waitingOnLine(task: ITask, loaded: ITask | undefined, viewer: Viewer, now: number) {
   if (!task.waitingOnUserId && !task.waitingOnAgentId) return null;
-  const people = [viewer, ...(task.assignees ?? []).map(({ user }) => user)];
+  const people = [task.waitingOnUser, viewer, ...(task.assignees ?? []).map(({ user }) => user)];
   const name = task.waitingOnAgentId ? loaded?.waitingOnAgent?.displayName : people.find((person) => person?.id === task.waitingOnUserId)?.displayName;
   return (
     <span className="inline-flex max-w-full items-center gap-1.5 font-medium text-white-black">
@@ -230,7 +231,11 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
   const thread = useMemo(() => {
     return loadedComments && viewerId && !showsHistory ? standInThread({ loaded: loadedComments, taskId: task.id, viewerId, foldsComments: commentsStacked, scrollSetting, searchParams: new URLSearchParams(query) }) : undefined;
   }, [loadedComments, task.id, viewerId, showsHistory, commentsStacked, scrollSetting, query]);
-  const startsBelowTop = !!thread && thread.ticketStart !== "top";
+  const awaitsComments = !thread && !!viewerId && !showsHistory && !!task.totalComments && ticketStartFrom({
+    searchParams: new URLSearchParams(query), scrollSetting, lastReadAt: task.taskReadStates?.[0]?.lastReadAt,
+  }) === "bottom";
+  const ticketStart = awaitsComments ? "bottom" : thread?.ticketStart;
+  const startsBelowTop = !!ticketStart && ticketStart !== "top";
   useLayoutEffect(() => {
     if (startsBelowTop && !window.location.hash) startTicketInPlace(true);
   }, [startsBelowTop, task.id]);
@@ -292,7 +297,7 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
             <div className={isMbl ? "flex w-full flex-col px-[10px] pb-[50px] pt-2" : cn("mt-0 flex w-full flex-1 pl-1", taskDetailClasses.gutter)}>
               {isMbl && details}
               <div className={isMbl ? "w-full" : "flex min-w-[500px] max-w-[680px] flex-1 flex-col pb-[40px]"}>
-                <div data-ticket-start={thread?.ticketStart}>
+                <div data-ticket-start={ticketStart}>
                 <div className={cn(taskDetailClasses.descriptionCard, "w-full rounded-[4px] bg-comment-description text-emphasis shadow-md", isMbl ? "my-3 py-2" : "border-l-4 border-l-transparent px-[16px] pb-1 pt-[20px]")}>
                   <div className={cn("flex items-center justify-between text-content text-text-light-gray", phoneInset)}>
                     <span className="flex h-[21px] items-center gap-2">
@@ -315,8 +320,9 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
                 {thread?.rows.map((row) => (
                   <div key={row.comment.id} data-ticket-first-unread={row.firstUnread || undefined} className="flow-root">{commentRow(row, thread.unreadCount, viewerId!, isMbl)}</div>
                 ))}
+                {awaitsComments && <div data-ticket-comments-loading className="my-2 min-h-[100svh] w-full rounded bg-comment-description shadow-md" />}
                 </div>
-                {thread && !isMbl && (
+                {(thread || awaitsComments) && !isMbl && (
                   <>
                     <div className="my-[8px] w-full rounded-md border-l-4 border-transparent bg-comment-description px-[16px] pb-1 pt-[20px] shadow-md">
                       <p className="min-h-[117px] text-content text-[color:var(--color-comment-hint)]">Tip: Hit CTRL+M to comment</p>

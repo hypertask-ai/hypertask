@@ -347,6 +347,7 @@ export interface ITask {
   drafts?: IDraft[];
   Task_Summary?: ITaskSummary[];
   totalComments?: number;
+  taskReadStates?: { lastReadAt: string }[];
   _count?: {
     notifications: number;
     comments?: number;
