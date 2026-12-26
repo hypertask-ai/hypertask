@@ -12,6 +12,10 @@ const staleMarkerKey = (taskId: number) => `ai-summary:stale:${taskId}`;
 const viewRefreshLockKey = (taskId: number) => `ai-summary:view-refresh:${taskId}`;
 const viewRefreshJobId = (taskId: number) => `ai-summary-view-for-taskId:${taskId}`;
 
+function warnLockReleaseFailed(error: unknown): void {
+  console.warn("[taskSummaries] Could not release the summary refresh lock", error instanceof Error ? error.message : "unknown error");
+}
+
 export type SummaryOnViewDecision = "off" | "fresh" | "coalesced" | "scheduled" | "unavailable";
 
 export async function taskSummaryOnViewEnabled(userId: number | null | undefined) {
@@ -118,12 +122,12 @@ export async function requestTaskSummaryRefreshOnView(args: {
       notBefore: Math.floor(Date.now() / 1000) + VIEW_REFRESH_DELAY_SECONDS,
     });
     if (!scheduled) {
-      await redis.eval(COMPARE_AND_DELETE_SCRIPT, 1, lockKey, token).catch(() => undefined);
+      await redis.eval(COMPARE_AND_DELETE_SCRIPT, 1, lockKey, token).catch(warnLockReleaseFailed);
       return "coalesced";
     }
     return "scheduled";
   } catch (error) {
-    await redis.eval(COMPARE_AND_DELETE_SCRIPT, 1, lockKey, token).catch(() => undefined);
+    await redis.eval(COMPARE_AND_DELETE_SCRIPT, 1, lockKey, token).catch(warnLockReleaseFailed);
     console.error("[taskSummaries] Could not refresh summary on view for task", args.taskId, error);
     return "unavailable";
   }

@@ -16,6 +16,11 @@ const USER_VISIBLE_STREAM_CHUNK_TYPES = new Set([
   "source",
   "finish",
 ]);
+
+function warnStreamCancelFailed(error: unknown): void {
+  console.warn("[ai] Could not cancel the failed provider stream", classifySafeProviderError(error));
+}
+
 function isFailedFinishChunk(chunk: { type?: string; finishReason?: { unified?: string } }): boolean {
   return chunk.type === "finish" && chunk.finishReason?.unified === "error";
 }
@@ -127,7 +132,7 @@ export async function wrapAnthropicStreamWithFallback<
       item = await reader.read();
     } catch (error) {
       reportDirectError(error);
-      await reader.cancel().catch(() => undefined);
+      await reader.cancel().catch(warnStreamCancelFailed);
       if (isAborted() || !canFallback()) throw error;
       return startFallbackStream(error);
     }
@@ -145,7 +150,7 @@ export async function wrapAnthropicStreamWithFallback<
     const failure = streamFailureReason(item.value);
     if (failure !== undefined) {
       reportDirectError(failure);
-      await reader.cancel().catch(() => undefined);
+      await reader.cancel().catch(warnStreamCancelFailed);
       if (!isAborted() && canFallback()) {
         if (isFailedFinishChunk(item.value)) await recordReplacedUsage(item.value);
         return startFallbackStream(failure);

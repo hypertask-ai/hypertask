@@ -11,7 +11,10 @@ export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
   try {
-    const currentUser = await loadCurrentUser(request.headers, true).catch(() => null);
+    const currentUser = await loadCurrentUser(request.headers, true).catch((error: unknown) => {
+      console.warn("[ai-chat/update-session] Could not load the signed-in user", error instanceof Error ? error.message : "unknown error");
+      return null;
+    });
     const { isValid, user } = currentUser
       ? { isValid: true, user: currentUser.user }
       : isValidUser((await cookies()).get("nookies_user")?.value);
