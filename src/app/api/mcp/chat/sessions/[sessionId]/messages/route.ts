@@ -215,6 +215,7 @@ export async function POST(
       )
     }
     const existing = await prisma.chatMessage.findUnique({
+      relationLoadStrategy: 'join',
       where: { replyToMessageId },
       include: { ticketProposal: { select: chatTicketProposalSelect } },
     })
@@ -321,6 +322,7 @@ export async function POST(
       if (error instanceof TaskTeamScopeError) return NextResponse.json({ success: false, error: error.message }, { status: 404 })
       if (error?.code !== 'P2002') throw error
       const existing = await prisma.chatMessage.findUnique({
+        relationLoadStrategy: 'join',
         where: { replyToMessageId },
         include: { ticketProposal: { select: chatTicketProposalSelect } },
       })

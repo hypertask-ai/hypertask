@@ -170,6 +170,7 @@ async function persistAssignee(
   agentAssignerId?: string | null
 ) {
   const assign = await tx.assignees.create({
+    relationLoadStrategy: "join",
     data: {
       assignerId: currentUser.id,
       taskId,
@@ -310,6 +311,7 @@ async function createEstimateAndActivity(
   agentId?: string | null
 ) {
   const estimate = await prisma.estimate.create({
+    relationLoadStrategy: "join",
     data: {
       taskId: task.id,
       sectionId: task.sectionId ?? -1,
@@ -343,18 +345,19 @@ async function createEstimateAndActivity(
 }
 
 async function createCommentActivity(taskId: number, activityBody: any) {
-  const comment = await prisma.comment.create({
-    data: {
-      text: "",
-      taskId: taskId,
-      activity: activityBody,
-    },
-  });
-
-  const task = await prisma.task.findUnique({
-    where: { id: taskId },
-    select: { updatedByUserIds: true },
-  });
+  const [comment, task] = await Promise.all([
+    prisma.comment.create({
+      data: {
+        text: "",
+        taskId: taskId,
+        activity: activityBody,
+      },
+    }),
+    prisma.task.findUnique({
+      where: { id: taskId },
+      select: { updatedByUserIds: true },
+    }),
+  ]);
 
   const fromUserId =
     activityBody.data.fromUserId ?? activityBody.data.fromUser?.userId;
