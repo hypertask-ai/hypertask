@@ -338,5 +338,10 @@
     "maxUsdPerDay": 0,
     "reason": "HTPR-10417 posts to Hypertask's own same-origin /api/users/ai-connection-status?mode=overlay route when a user dismisses or finishes the sidebar onboarding guide. No paid provider, model, or external API is called.",
     "source": "https://app.hypertask.ai/detail/project-15/10417"
+  },
+  "src/lib/media/savePictureSizes.server.ts:870ed1f5d460ac3ecb236ad5b2185866bad6820a3d1855d5a0dc2d06ed069493": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-10878 reads the first 128 KB of a picture from Hypertask's own public file storage when an agent saves text that shows it, to store its size. At most twenty pictures per save. No paid provider, model or third-party API is called.",
+    "source": "https://app.hypertask.ai/detail/project-15/10878"
   }
 }
