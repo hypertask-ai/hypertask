@@ -335,7 +335,7 @@ test("legacy comment mutations and realtime refresh use the same flag-on exact k
   assert.deepEqual(h.comments().data.comments, ["posted"]);
   h.version(2);
   await commentsRefresh.refreshTaskComments(h.client, 42);
-  assert.deepEqual(h.client.getQueryData(key).comments, [2]);
+  assert.deepEqual(h.client.getQueryData(key).comments.map(({ id }) => id), [2]);
   assert.equal(h.counts.comments, 2);
   assert.equal(h.client.getQueryData([...key, 985]), undefined);
 });
