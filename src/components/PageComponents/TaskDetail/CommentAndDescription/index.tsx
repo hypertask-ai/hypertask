@@ -12,7 +12,8 @@ import { useDescriptionAndCommentsContext } from "@/lib/contexts/TaskDetail/Desc
 import UploadingDescriptionContainer from "./UploadingDescription/UploadingDescriptionContainer";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 import DescriptionSubTask from "./DescriptionContainer/DescriptionSubTasks/DescriptionSubTasks";
-import DescriptionPages from "./DescriptionContainer/DescriptionSubTasks/DescriptionPages";
+import DescriptionPages, { LinkedPageList } from "./DescriptionContainer/DescriptionSubTasks/DescriptionPages";
+import { holdPagesIntent, taskSurface } from "@/lib/pages/intents";
 import { TaskPagesProvider } from "./DescriptionContainer/DescriptionSubTasks/TaskPagesContext";
 import { IUploadingDescription } from "@/models/model";
 import { CommentsProvider } from "@/lib/contexts/CommentsContext";
@@ -301,7 +302,7 @@ type DescriptionAuthor = {
 const ServerRenderedDescription = (author: DescriptionAuthor) => {
   const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
   const isMbl = useContext(MobileViewContext);
-  const { setCarousalItems } = useTaskContext();
+  const { setCarousalItems, currentTask } = useTaskContext();
   const { description, descriptionAttachments } = useDescriptionAndCommentsContext();
   const html = useMemo(() => (description ? linkifyHtml(description) : ""), [description]);
   return (
@@ -315,6 +316,7 @@ const ServerRenderedDescription = (author: DescriptionAuthor) => {
             <DescriptionReactions />
           </div>
           <DescriptionSubTask />
+          <LinkedPageList onLinkPage={() => currentTask && holdPagesIntent("link", taskSurface(currentTask))} />
         </>
       )}
     </DescriptionContainer>

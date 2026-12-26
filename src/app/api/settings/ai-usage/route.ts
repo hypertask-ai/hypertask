@@ -17,6 +17,7 @@ import {
 } from "./gatewayUsage";
 import { storePlanIdForProject } from "@/app/api/ai/_lib/planGate";
 import { teamAiAllowanceUsd } from "@/lib/aiAllowancePolicy";
+import type { AgentId, ProjectId, TaskId, TeamId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -39,15 +40,15 @@ type FeatureGroupRow = {
   _sum: { totalTokens: number | null };
 };
 type ProjectGroupRow = {
-  projectId: number | null;
+  projectId: ProjectId | number | null;
   _sum: { totalTokens: number | null };
 };
 type TaskGroupRow = {
-  taskId: number | null;
+  taskId: TaskId | number | null;
   _sum: { totalTokens: number | null };
 };
 type AgentGroupRow = {
-  agentId: string | null;
+  agentId: AgentId | string | null;
   _sum: { totalTokens: number | null };
 };
 type ModelGroupRow = {
@@ -57,9 +58,9 @@ type ModelGroupRow = {
 type GroupingSetRow = {
   grouping: number | bigint;
   feature: string | null;
-  projectId: number | null;
-  taskId: number | null;
-  agentId: string | null;
+  projectId: ProjectId | number | null;
+  taskId: TaskId | number | null;
+  agentId: AgentId | string | null;
   provider: string | null;
   model: string | null;
   totalTokens: number | bigint | null;
@@ -133,7 +134,7 @@ const toPercentageRows = (
 };
 
 const loadAiUsageBreakdown = async (
-  teamId: string,
+  teamId: TeamId | string,
   startDate: string,
   endDate: string,
   scopeProjectIds?: number[],
@@ -336,7 +337,7 @@ const loadAiUsageBreakdown = async (
 };
 
 const loadMemberSpendRows = async (
-  teamId: string,
+  teamId: TeamId | string,
   tagPayload: unknown,
   teamSpendUsd: number,
 ): Promise<PercentageRow[]> => {

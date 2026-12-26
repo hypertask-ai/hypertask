@@ -8,6 +8,7 @@ import { isValidUser } from '@/utils/edgeHelpers'
 import { loadCurrentUser } from '@/lib/auth/currentUser'
 import { searchPages } from '@/utils/controllers/pages/pageService'
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
+import type { UserId } from '@/lib/ids'
 
 const MAX_QUERY_LENGTH = 200
 const SNIPPET_LENGTH = 200
@@ -16,7 +17,7 @@ export async function GET(request: NextRequest) {
   try {
     const currentUser = await loadCurrentUser(request.headers, true).catch(() => null)
 
-    let userId: number
+    let userId: UserId | number
     if (currentUser) {
       userId = currentUser.userId
     } else {

@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, TeamId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import {
   aiModelOptions,
@@ -42,13 +43,13 @@ export function filterModelOptionForTeam(
 }
 
 export async function getProjectTeamProviderContext(
-  projectId: number | null | undefined,
-  userId: number | null | undefined,
-  agentId?: string | null,
+  projectId: ProjectId | number | null | undefined,
+  userId: UserId | number | null | undefined,
+  agentId?: AgentId | string | null,
   teamScope?: import("@/lib/mcp/auth/types").AgentTokenTeamScope | null,
 ): Promise<{
-  projectId: number | null;
-  teamId: string | null;
+  projectId: ProjectId | number | null;
+  teamId: TeamId | string | null;
   settings: unknown;
 }> {
   if (!projectId || !userId) {

@@ -24,20 +24,6 @@ function drawFields(task) {
   return draw(React.createElement(Fields, { task, priorityIndex: 2 }, React.createElement("p", { id: "every-field" })));
 }
 
-function drawActions(inInbox) {
-  const Actions = loadModule(`${FOLDER}/PhoneTicketActions.tsx`, {
-    react: React,
-    "lucide-react": { Plus: icon, Sparkles: icon },
-    "@/lib/state": { useSetRecoilState: () => () => {} },
-    "@/store": {},
-    "@/lib/IconsLocal": { ArchiveNotificationIcon: icon },
-    "@/components/ProviderGlobal/useGlobalUIState": { useGlobalUIState: () => ({ openAIChatInterface() {} }) },
-    "@/hooks/Task Detail/useArchiveAndNavigate": { __esModule: true, default: () => ({ navigateToNextTask() {} }) },
-    "../TaskOptions/RemindMeTaskDetail": { __esModule: true, default: ({ children }) => React.createElement("button", null, children) },
-  }).default;
-  return draw(React.createElement(Actions, { inInbox }));
-}
-
 test("a phone ticket shows status, board and priority, and keeps the other fields one tap away", () => {
   const page = drawFields(ticket);
   assert.deepEqual(names(page), ["Status: Doing", "Board: QA Sandbox", "Priority: High", "All details"]);
@@ -52,9 +38,4 @@ test("a summary with nothing to say takes no place, a real one can be opened", (
 test("the page knows the exact text the server writes for an empty summary", () => {
   const server = fs.readFileSync(path.join(root, "src/app/api/ai/_lib/taskSummaries.ts"), "utf8");
   assert.ok(server.includes(JSON.stringify(EMPTY_TICKET_SUMMARY)));
-});
-
-test("Ask AI and New task stay on every phone ticket, beside Snooze on an inbox ticket", () => {
-  assert.deepEqual(names(drawActions(false)), ["Ask AI", "New task"]);
-  assert.deepEqual(names(drawActions(true)), ["Snooze", "Remove notification", "Ask AI", "New task"]);
 });

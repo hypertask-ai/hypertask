@@ -79,7 +79,6 @@ async function fixture(t, { enabled = true, stable = false, legacyStatic = false
     "@/components/RTE/Components/EmptyDescriptionHint": load("src/components/RTE/Components/EmptyDescriptionHint.tsx", {}),
     "@/utils/helperFunctions/sanitizeHtml": sanitizeHtml,
     "@/hooks/useFlag": flagHooks,
-    "@/lib/flags/definitions/htpr-10181-figma-cards-open": { HTPR_10181_FIGMA_CARDS_OPEN_FLAG: "htpr-10181-figma-cards-open" },
     "@/lib/figma/figmaCard": { replaceFigmaEmbedsWithPlaceholders: (html) => html },
     "@/components/RTE/Extensions/FigmaTiptap/figmaCardElement": { hydrateFigmaCards: () => () => {} },
   }, baseline);
@@ -130,6 +129,7 @@ async function fixture(t, { enabled = true, stable = false, legacyStatic = false
     "@/lib/realtime/taskDetailRefresh": { shouldPreserveTaskEditorContent: () => false },
     "@/hooks/General/useGetUserPreferences": { useGetUserPreferences: () => ({ data: { commentsStacked: false, scrollSetting: "Top" } }) },
     "@/lib/contexts/TaskDetail/FollowersProvider": { FollowersProvider: childrenOnly },
+    "@/lib/taskDetail/standInThread": { threadFitsFirstPicture: () => false },
     "@/lib/contexts/TaskDetail/TaskProvider": {
       useTaskContext,
       TasksProvider: ({ children, ...props }) => React.createElement(Context.Provider, { value: { ...props, secondaryPanelsReady: true, cachedLayout: stable, currentTask: initialTask, currentId: "", editMode, hasDraft: Boolean(draft), hasDraftInit: false, draftsFromTQ: draft ? [draft] : [] } }, children),

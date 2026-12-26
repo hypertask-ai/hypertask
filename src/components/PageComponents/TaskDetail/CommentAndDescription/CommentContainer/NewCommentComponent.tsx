@@ -11,7 +11,7 @@ import {
 
 import { IAttachment, IComment, RedirectAPIParams, StackedType } from "@/models/model";
 import { useRecoilState } from "@/lib/state";
-import { currentUserAtom, mobileCommentComposerOpenAtom } from "@/store";
+import { currentUserAtom, mobileCommentComposerOpenAtom, showAIChatInterfaceAtom } from "@/store";
 
 import dynamic from "next/dynamic"
 const loadTiptap = () => import("@/components/RTE/TipTapTaskDetail");
@@ -24,7 +24,7 @@ import { useDescriptionAndCommentsContext } from "@/lib/contexts/TaskDetail/Desc
 import { Check } from "lucide-react";
 import MobileCreateTaskButton from "@/components/Global/MobileCreateTaskButton";
 import PhoneTicketActions from "../../PhoneTicket/PhoneTicketActions";
-import { HTPR_10911_PHONE_TICKET_PAGE_FLAG } from "@/lib/flags/definitions/htpr-10911-phone-ticket-page";
+import { HTPR_10923_THUMB_BUTTONS_FLAG } from "@/lib/flags/definitions/htpr-10923-thumb-buttons";
 import { ArchiveNotificationIcon } from "@/lib/IconsLocal";
 import useArchiveAndNavigate from "@/hooks/Task Detail/useArchiveAndNavigate";
 import usePublishComposerHeight from "@/hooks/Task Detail/usePublishComposerHeight";
@@ -64,12 +64,12 @@ const NewCommentComponent = () => {
       const [showTaskOptions, setShowTaskOptions] = useState(true);
       const [manualEditorHeight, setManualEditorHeight] = useState<number | null>(null);
       const _mbl = useContext(MobileViewContext);
-      const phoneTicketPageOn = useFlag(HTPR_10911_PHONE_TICKET_PAGE_FLAG);
+      const thumbButtonsOn = useFlag(HTPR_10923_THUMB_BUTTONS_FLAG);
       const fullPhoneTicket = _mbl && !embedded;
       const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
       const [composerHeight, setComposerHeight] = useState(() => {
         if (!steadyRows || !_mbl) return 0;
-        if (phoneTicketPageOn && fullPhoneTicket) return RESTING_PHONE_COMPOSER_HEIGHT + PHONE_TICKET_ACTIONS_HEIGHT;
+        if (thumbButtonsOn && fullPhoneTicket) return RESTING_PHONE_COMPOSER_HEIGHT + PHONE_TICKET_ACTIONS_HEIGHT;
         return RESTING_PHONE_COMPOSER_HEIGHT + (currentTask?._count?.notifications ? INBOX_ACTIONS_ROW_HEIGHT : 0);
       });
       const [viewportMetrics, setViewportMetrics] = useState<{
@@ -95,6 +95,7 @@ const NewCommentComponent = () => {
       usePublishComposerHeight(composerSpace);
       const {redirectAPI} = useSaveContent()
       const [currentUser, _setCurrentUser] = useRecoilState(currentUserAtom);
+      const [aiChatOpen] = useRecoilState(showAIChatInterfaceAtom);
       const pathname = usePathname();
       const dockVisible = !cachedEditorAfterPaint && shouldShowMobileDock(pathname);
       const [composerOpen, setMobileCommentComposerOpen] = useRecoilState(
@@ -448,7 +449,7 @@ const NewCommentComponent = () => {
                   />
               )}
 
-              {_mbl && !(phoneTicketPageOn && fullPhoneTicket) && composerHeight > 0 && (
+              {_mbl && !(thumbButtonsOn && fullPhoneTicket) && composerHeight > 0 && (
                 <MobileCreateTaskButton
                   bottomOffset={composerSpace}
                 />
@@ -505,6 +506,7 @@ const NewCommentComponent = () => {
                     data-manual-resize={manualEditorHeight !== null ? "true" : undefined}
                     style={{
                       zIndex: "101",
+                      ...(aiChatOpen && { zIndex: "var(--z-popup)" }),
                       bottom: viewportGeometry
                         ? `${viewportGeometry.bottomInset}px`
                         : 0,
@@ -536,7 +538,7 @@ const NewCommentComponent = () => {
                       <span className="h-1 w-9 rounded-full bg-[#4F5766]" />
                     </div>
                     <div className="relative w-full px-[12px] pb-[6px]">
-                      {phoneTicketPageOn && fullPhoneTicket
+                      {thumbButtonsOn && fullPhoneTicket
                         ? showTaskOptions && <PhoneTicketActions inInbox={(currentTask?._count?.notifications ?? 0) > 0} />
                         : <TaskOptions show={showTaskOptions}/>}
                       <div className="rounded-lg [.ht-square-corners_&]:rounded-[4px] bg-newcomment-well px-[12px] py-[4px]">

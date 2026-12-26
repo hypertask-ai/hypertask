@@ -16,6 +16,7 @@ import { getProjectWhere, taskWriteAccessWhere } from "@/utils/controllers/proje
 import isProjectAdmin from "@/utils/controllers/projects/isProjectAdmin";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 
 const planningBodySchema = z.object({
   projectId: z.union([z.number(), z.string()]),
@@ -62,7 +63,7 @@ const projectIdFrom = (value: unknown) => {
   return Number.isInteger(projectId) && projectId > 0 ? projectId : null;
 };
 
-const planningResponse = async (projectId: number, userId: number, agentId?: string) => {
+const planningResponse = async (projectId: ProjectId | number, userId: UserId | number, agentId?: AgentId | string) => {
   const projectPromise = prisma.project.findFirst({
     where: { id: projectId, ...getProjectWhere(userId), AND: [getProjectWhere(userId, agentId)] },
     select: planningSelect,

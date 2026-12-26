@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { phoneTicketBackAtom, phoneTicketBarSlotAtom } from "@/store";
-import { MOBILE_TARGET } from "@/lib/configs/general.config";
+import { MOBILE_TARGET, PRESS_FEEDBACK } from "@/lib/configs/general.config";
 
 export default function PhoneTicketTopBar({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -27,7 +27,7 @@ export default function PhoneTicketTopBar({ children }: { children: ReactNode })
       className="fixed inset-x-0 top-0 z-floating flex items-center gap-1 bg-containerBackground px-[6px] md:hidden"
       style={{ height: "calc(48px + env(safe-area-inset-top))", paddingTop: "env(safe-area-inset-top)" }}
     >
-      <button type="button" aria-label="Back" onClick={goBack} className={`${MOBILE_TARGET} text-white-black`}>
+      <button type="button" aria-label="Back" onClick={goBack} className={`${MOBILE_TARGET} ${PRESS_FEEDBACK} text-white-black`}>
         <ArrowLeft size={18} strokeWidth={1.75} />
       </button>
       <div ref={titleRef} className="flex min-w-0 flex-1 items-center" />

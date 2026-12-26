@@ -24,7 +24,7 @@ import SwipeableNotificationRow from "./SwipeableNotificationRow";
 import {
   type InboxKeyboardTimelineRow, type InboxSplitProps,
   commentIdHash, isSyntheticWaitingRow, mentionedCommentHash,
-  rowCheckboxStateClasses, rowStateClasses, toSubtaskLinkingInfo,
+  rowCheckboxStateClasses, rowStateClasses, ticketFromInbox, toSubtaskLinkingInfo,
 } from "./inboxSplitHelpers";
 import {
   useInboxSplitBulkActions, useInboxSplitInteractions,
@@ -531,7 +531,7 @@ const InboxSplit = ({
         clickTarget.decisionCommentId,
         decisionCommentLinks,
       ),
-      clickTarget.task,
+      ticketFromInbox(clickTarget),
     );
   };
 

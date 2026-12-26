@@ -28,8 +28,8 @@ function withBrowserGlobals(t) {
 test("the ticket page load carries its tags in the same shape as the metadata read", () => {
   const include = read("src/utils/controllers/taskDetail/load.ts").match(/export function taskDetailInclude[\s\S]*?satisfies Prisma\.TaskInclude/)?.[0];
   assert.ok(include);
-  assert.match(include, /\n    taskLabels: \{ include: \{ label: true \} \},/);
-  assert.match(read("src/lib/api/task-writes/detail-meta-read.ts"), /taskLabels: \{ include: \{ label: true \} \},/);
+  assert.match(include, /\n    taskLabels: \{ include: \{ label: true \}, orderBy: \{ id: "asc" \} \},/);
+  assert.match(read("src/lib/api/task-writes/detail-meta-read.ts"), /taskLabels: \{ include: \{ label: true \}, orderBy: \{ id: "asc" \} \},/);
 });
 
 test("ticket detail seeds tags from the loaded ticket", () => {
@@ -100,6 +100,7 @@ const MobileViewContext = React.createContext(false);
 const TaskContext = React.createContext(null);
 const noop = () => null;
 const childrenOnly = ({ children }) => children;
+const linkedPages = () => React.createElement("nav", null, "Pages (1)");
 
 const Thread = loadModule("src/components/PageComponents/TaskDetail/CommentAndDescription/index.tsx", {
   "@/hooks/useFlag": { useFlag: (key) => key === "htpr-10738-steady-ticket-rows" },
@@ -119,7 +120,7 @@ const Thread = loadModule("src/components/PageComponents/TaskDetail/CommentAndDe
   "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => React.useContext(TaskContext) },
   "./DescriptionContainer/DescriptionSubTasks/DescriptionSubTasks": { default: () => React.createElement("nav", { "data-sub-tasks": true }, "Add sub-tasks") },
   "@/components/Common/AttachmentsView": { default: () => React.createElement("figure", null, "Attachment") },
-  "./DescriptionContainer/DescriptionSubTasks/DescriptionPages": { default: noop },
+  "./DescriptionContainer/DescriptionSubTasks/DescriptionPages": { default: linkedPages, LinkedPageList: linkedPages },
   "./DescriptionContainer/DescriptionSubTasks/TaskPagesContext": { TaskPagesProvider: childrenOnly },
   "@/lib/contexts/CommentsContext": { CommentsProvider: childrenOnly },
   "./CommentContainer/CommentsContainer": { default: () => React.createElement("p", { "data-comment": true }, "Newest") },
@@ -205,7 +206,7 @@ test("phone info card stays mounted through hydration while secondary panels are
 
 test("the first drawing already holds every description row the live ticket ends with", async (t) => {
   const { serverRows, liveRows } = await hydratePhone(t);
-  assert.deepEqual(liveRows, ["Ticket body", "Attachment", "reactions", "Add sub-tasks"]);
+  assert.deepEqual(liveRows, ["Ticket body", "Attachment", "reactions", "Add sub-tasks", "Pages (1)"]);
   assert.deepEqual(serverRows, liveRows, "a row that only arrives after hydration pushes everything below it down");
 });
 

@@ -31,7 +31,7 @@ const mocks = {
   "./UploadingDescription/UploadingDescriptionContainer": { default: noop },
   "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => React.useContext(TaskContext) },
   "./DescriptionContainer/DescriptionSubTasks/DescriptionSubTasks": { default: noop },
-  "./DescriptionContainer/DescriptionSubTasks/DescriptionPages": { default: noop },
+  "./DescriptionContainer/DescriptionSubTasks/DescriptionPages": { default: noop, LinkedPageList: noop },
   "./DescriptionContainer/DescriptionSubTasks/TaskPagesContext": { TaskPagesProvider: childrenOnly },
   "@/components/Common/AttachmentsView": { default: noop },
   "./useFirstPaintThread": { useFirstPaintThread: () => ({ threadRows: [] }) },

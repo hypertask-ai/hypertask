@@ -310,7 +310,10 @@ export const usePreparedBoardReadModel = ({
         await import("@/lib/boardSync/indexedDbReadModel");
       return readBoardReadModel(preparedAccountId, preparedProjectId);
     })()
-      .catch(() => null)
+      .catch((error: unknown) => {
+        console.warn("[board-read-model] Could not read the local board copy", error instanceof Error ? error.message : String(error));
+        return null;
+      })
       .finally(() => {
         if (runtimeRef.current.activeKey === preparedKey) {
           markBoardReadinessPhase("localReadFinish", traceScope);

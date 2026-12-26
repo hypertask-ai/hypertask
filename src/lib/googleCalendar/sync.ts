@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { decryptSecret } from "@/lib/crypto/byokCipher";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -35,7 +36,7 @@ class GoogleCalendarCleanupStaleError extends Error {}
 type CleanupIdentity = {
   disconnectRequestedAt: Date | null;
   encryptedRefreshToken: string;
-  userId: number;
+  userId: UserId | number;
 };
 
 function cleanupFence(connection: CleanupIdentity) {
@@ -85,7 +86,7 @@ async function revokeAndDeleteDisconnectedConnection(
   connection: {
     disconnectRequestedAt: Date;
     encryptedRefreshToken: string;
-    userId: number;
+    userId: UserId | number;
   },
   lease: GoogleCalendarLease,
 ): Promise<void> {
@@ -113,7 +114,7 @@ async function cleanupConnection(
     calendarId: string;
     disconnectRequestedAt: Date | null;
     encryptedRefreshToken: string;
-    userId: number;
+    userId: UserId | number;
   },
   accessToken: string,
   lease: GoogleCalendarLease,
@@ -169,7 +170,7 @@ async function cleanupConnection(
 }
 
 async function loadDesiredTasks(
-  userId: number,
+  userId: UserId | number,
   lease: GoogleCalendarLease,
 ): Promise<GoogleCalendarTask[]> {
   const tasks: GoogleCalendarTask[] = [];
@@ -214,7 +215,7 @@ async function loadDesiredTasks(
 }
 
 async function syncConnection(
-  connection: { calendarId: string; userId: number },
+  connection: { calendarId: string; userId: UserId | number },
   accessToken: string,
   lease: GoogleCalendarLease,
 ): Promise<void> {
@@ -301,7 +302,7 @@ async function syncConnection(
 }
 
 async function processConnection(
-  userId: number,
+  userId: UserId | number,
   deadlineAt?: number,
 ): Promise<boolean> {
   const result = await withGoogleCalendarUserLock(

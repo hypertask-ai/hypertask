@@ -347,6 +347,7 @@ export interface ITask {
   drafts?: IDraft[];
   Task_Summary?: ITaskSummary[];
   totalComments?: number;
+  taskReadStates?: { lastReadAt: string }[];
   _count?: {
     notifications: number;
     comments?: number;
@@ -367,6 +368,7 @@ export interface ITask {
   agentId?: string;
   agent?: IAgent;
   pullRequests?: ITaskPullRequest[];
+  pageLinks?: { page: { id: number; publicId: string; title: string; updatedAt: string | null } }[];
 }
 
 export interface IBlockingTask {

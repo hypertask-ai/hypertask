@@ -1,12 +1,13 @@
 import { Plus, Sparkles } from "lucide-react";
 import { useSetRecoilState } from "@/lib/state";
 import { showCreateTaskModalAtom } from "@/store";
+import { PRESS_FEEDBACK } from "@/lib/configs/general.config";
 import { ArchiveNotificationIcon } from "@/lib/IconsLocal";
 import { useGlobalUIState } from "@/components/ProviderGlobal/useGlobalUIState";
 import useArchiveAndNavigate from "@/hooks/Task Detail/useArchiveAndNavigate";
 import RemindMeTaskDetail from "../TaskOptions/RemindMeTaskDetail";
 
-const ACTION = "flex h-11 min-w-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg [.ht-square-corners_&]:rounded-[4px] text-content touch-manipulation";
+const ACTION = `${PRESS_FEEDBACK} flex h-11 min-w-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg [.ht-square-corners_&]:rounded-[4px] text-content touch-manipulation`;
 const FILLED = `${ACTION} bg-newcomment-well text-white-black`;
 
 function InboxActions() {
