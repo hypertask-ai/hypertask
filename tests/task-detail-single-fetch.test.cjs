@@ -163,16 +163,16 @@ test("HTPR-6047: FollowersProvider mounts inside the ticket document boundary", 
     path.join(__dirname, "..", "src/app/detail/[...slug]/page.tsx"),
     "utf8",
   );
-  const boundaryOpen = src.indexOf("<TicketDocumentBoundary>");
+  const boundaryOpen = src.indexOf("<ServerDrawnBoundary>");
   const providerOpen = src.indexOf("<FollowersProvider>");
   const providerClose = src.indexOf("</FollowersProvider>");
-  const boundaryClose = src.lastIndexOf("</TicketDocumentBoundary>");
+  const boundaryClose = src.lastIndexOf("</ServerDrawnBoundary>");
   assert.ok(
     boundaryOpen >= 0 && providerOpen > boundaryOpen,
-    "<FollowersProvider> must open after <TicketDocumentBoundary> opens",
+    "<FollowersProvider> must open after <ServerDrawnBoundary> opens",
   );
   assert.ok(
     providerClose >= 0 && providerClose < boundaryClose,
-    "</FollowersProvider> must close before </TicketDocumentBoundary> closes",
+    "</FollowersProvider> must close before </ServerDrawnBoundary> closes",
   );
 });
