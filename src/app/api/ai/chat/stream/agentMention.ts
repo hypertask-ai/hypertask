@@ -1,3 +1,4 @@
+import type { AgentId } from "@/lib/ids";
 
 export type MentionAgentItem = { type?: unknown; id?: unknown };
 
@@ -19,7 +20,7 @@ export function extractMentionedAgentIds(contextList: unknown): string[] {
 }
 
 export type AgentMentionDecision =
-  | { route: true; agentId: string }
+  | { route: true; agentId: AgentId | string }
   | { route: false; reason: string };
 
 export function decideAgentMentionRouting(input: {

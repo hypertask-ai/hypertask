@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import type { AgentId, UserId } from "@/lib/ids";
 import { getRedis } from "@/lib/redis";
 
 const STREAM_LEASE_TTL_SECONDS = 330;
@@ -72,10 +73,10 @@ return 1
 `;
 
 export async function acquireAiChatStreamLease(
-  userId: number,
+  userId: UserId | number,
   cancellationIdentity?: AiChatCancellationIdentity,
   redisFactory: () => Promise<StreamRedis> = getRedis,
-  agentId?: string,
+  agentId?: AgentId | string,
   isolateAgentLease = false,
   isolateSessionLease = false,
 ): Promise<AiChatStreamClaim> {
@@ -159,19 +160,19 @@ export async function releaseAiChatStreamLease(lease: AiChatStreamLease) {
   }
 }
 
-const cancellationKey = (userId: number, sessionId: string, streamId: string) =>
+const cancellationKey = (userId: UserId | number, sessionId: string, streamId: string) =>
   `ai-chat:cancel:user:${userId}:session:${sessionId}:stream:${streamId}`;
 
-const activeStreamKey = (userId: number, agentId?: string, sessionId?: string) =>
+const activeStreamKey = (userId: UserId | number, agentId?: AgentId | string, sessionId?: string) =>
   `ai-chat:stream-active:user:${userId}${sessionId ? `:session:${sessionId}` : agentId ? `:agent:${agentId}` : ""}`;
 
-const cancellableStreamKey = (userId: number, sessionId: string, streamId: string) =>
+const cancellableStreamKey = (userId: UserId | number, sessionId: string, streamId: string) =>
   `ai-chat:stream-identity:user:${userId}:session:${sessionId}:stream:${streamId}`;
 
-const toolFenceKey = (userId: number, sessionId: string, streamId: string) =>
+const toolFenceKey = (userId: UserId | number, sessionId: string, streamId: string) =>
   `ai-chat:tool-active:user:${userId}:session:${sessionId}:stream:${streamId}`;
 
-const completionKey = (userId: number, sessionId: string, assistantMessageId: string) =>
+const completionKey = (userId: UserId | number, sessionId: string, assistantMessageId: string) =>
   `ai-chat:complete:user:${userId}:session:${sessionId}:turn:${assistantMessageId}`;
 
 const cancelTurnScript = `
@@ -225,12 +226,12 @@ return count
 `;
 
 export async function requestAiChatCancellation(
-  userId: number,
+  userId: UserId | number,
   sessionId: string,
   assistantMessageId: string,
   streamId: string,
   redisFactory: () => Promise<StreamRedis> = getRedis,
-  agentId?: string,
+  agentId?: AgentId | string,
 ) {
   const redis = await redisFactory();
   const cancellationCount = Number(
@@ -282,7 +283,7 @@ export async function requestAiChatCancellation(
 
 export function isAiChatCancellationRequested(
   redis: StreamRedis,
-  userId: number,
+  userId: UserId | number,
   sessionId: string,
   streamId: string,
 ) {
@@ -293,7 +294,7 @@ export function isAiChatCancellationRequested(
 
 export function watchAiChatCancellation(
   redis: StreamRedis,
-  userId: number,
+  userId: UserId | number,
   sessionId: string,
   streamId: string,
   onCancel: () => void,
@@ -331,7 +332,7 @@ export function assertAiChatToolCanStart(cancelled: boolean, signal: AbortSignal
 
 export async function acquireAiChatToolFence(
   redis: StreamRedis,
-  userId: number,
+  userId: UserId | number,
   sessionId: string,
   streamId: string,
 ) {
@@ -365,7 +366,7 @@ export async function acquireAiChatToolFence(
 
 export async function acquireAiChatCompletionFence(
   redis: StreamRedis,
-  userId: number,
+  userId: UserId | number,
   sessionId: string,
   streamId: string,
   assistantMessageId: string,
@@ -386,7 +387,7 @@ export async function acquireAiChatCompletionFence(
 
 export async function finishAiChatCompletionFence(
   redis: StreamRedis,
-  userId: number,
+  userId: UserId | number,
   sessionId: string,
   assistantMessageId: string,
   token: string,
@@ -404,7 +405,7 @@ export async function finishAiChatCompletionFence(
 
 export async function releaseAiChatCompletionFence(
   redis: StreamRedis,
-  userId: number,
+  userId: UserId | number,
   sessionId: string,
   assistantMessageId: string,
   token: string,
@@ -419,7 +420,7 @@ export async function releaseAiChatCompletionFence(
 
 export function keepAiChatCompletionFenceAlive(
   redis: StreamRedis,
-  userId: number,
+  userId: UserId | number,
   sessionId: string,
   assistantMessageId: string,
   token: string,
