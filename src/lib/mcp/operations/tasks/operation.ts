@@ -9,7 +9,6 @@ import { Prisma } from '@prisma/client'
 import { blockedByRelationsInclude, getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 import { attachOpenBlockingTasks, type TaskWithBlockingRelations } from '@/utils/controllers/tasks/attachOpenBlockingTasks'
 import { mapOpenBlockingTasksForRead } from '@/lib/blockingTasks'
-import type { McpAgentSummary } from '@/lib/mcp/agents'
 import { mapVisibleMcpAgent, mcpVisibleAgentSelect } from '@/lib/mcp/agents'
 import { accessibleAgentWhere } from '@/lib/agents/visibility'
 import { scrubStoredTaskSummary } from '@/lib/tasks/redactWaitingActivities'
@@ -38,7 +37,6 @@ import {
   parseFields,
   parseNumericCursor,
   parseSectionNot,
-  parseUpdatedSince,
   projectRows,
   resolveListLimit,
   withTaskPresentation,
@@ -49,149 +47,13 @@ import { findIdParamOutOfRange, findParamWithNulByte, idOutOfRangeMessage, parse
 import { isDoneColumn } from '@/lib/doneColumns'
 import { columnRole } from '@/lib/mcp/boards/columnRole'
 import { loadDoneTitlesByProject } from '@/utils/controllers/notifications/inboxZero'
+import { findInvalidDateParam, isLabelIdParam, parseNonNegativeIntegerParam, parsePositiveIntegerParam, validationError, withAttachmentDownloadHints } from './taskListHelpers'
+import type { ListTasksResponse, TaskListItem } from './taskListHelpers'
 
-export function attachmentDownloadHint(taskId: number, attachmentId: number) {
-  return `GET /api/mcp/tasks/attachments?task_id=${taskId}&attachment_id=${attachmentId} with the same bearer token. fileSource is not an agent download.`
-}
-
-export function withAttachmentDownloadHints<T extends { id: number; attachments?: Array<{ id: number }> }>(
-  task: T,
-  enabled: boolean,
-): T {
-  if (!enabled || !task.attachments?.length) return task
-  return {
-    ...task,
-    attachments: task.attachments.map((attachment) => ({
-      ...attachment,
-      download: attachmentDownloadHint(task.id, attachment.id),
-    })),
-  }
-}
+export { attachmentDownloadHint, withAttachmentDownloadHints } from './taskListHelpers'
+export type { ListTasksResponse, ParentTaskSummary, TaskListItem } from './taskListHelpers'
 
 const mcpDoneNameFallback = (title: string) => columnRole(title) === 'done'
-
-export interface ParentTaskSummary {
-  id: number
-  ticketNumber?: string
-  title: string
-  uniqueIndex: number
-}
-
-export interface TaskListItem {
-  id: number
-  blockerCommentId?: number | null
-  waitingOnUserId?: number | null
-  ticketNumber?: string
-  previousTicketNumbers?: string[]
-  title: string
-  description: string
-  section: string
-  sectionId?: number
-  sectionIsDone: boolean
-  boardId: number
-  boardTitle: string
-  parent_id?: number
-  parent_task?: ParentTaskSummary
-  sub_tasks: ParentTaskSummary[]
-  projectId: number
-  status: 'Normal' | 'Archive' | 'Deleted'
-  priority?: string
-  dueDate?: string
-  assignees: McpTaskAssignee[]
-  assigneeCount: number
-  labels: Array<{
-    id: string | number
-    name: string
-  }>
-  labelCount: number
-  commentCount: number
-  savedContent: Array<{ id: string; type: string }>
-  createdAt: string
-  updatedAt?: string
-  permanentlyDeleteAt: string | null
-  agent?: McpAgentSummary
-  uniqueIndex?: number
-  url?: string
-  blockingTasks?: ReturnType<typeof mapOpenBlockingTasksForRead>
-  link?: {
-    url: string
-    format: string
-    example: string
-  }
-}
-
-export interface ListTasksResponse {
-  success: boolean
-  tasks: TaskListItem[]
-  total: number
-  limit: number
-  offset: number
-  nextCursor: string | null
-  metadata?: {
-    projectCount?: number
-    sectionCount?: number
-  }
-}
-
-const LABEL_ID_UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-function findInvalidDateParam(params: Record<string, string | undefined>): string | null {
-  for (const [name, value] of Object.entries(params)) {
-    if (value && !parseUpdatedSince(value)) return name
-  }
-  return null
-}
-
-function isLabelIdParam(raw: string): boolean {
-  const l = raw.trim()
-  return l.length > 0 && (/^\d+$/.test(l) || LABEL_ID_UUID_RE.test(l))
-}
-
-function parseIntegerParam(raw: string): number | null {
-  const trimmed = raw.trim()
-  if (!/^\d+$/.test(trimmed)) return null
-
-  const value = Number(trimmed)
-  return Number.isSafeInteger(value) ? value : null
-}
-
-function validationError(message: string) {
-  return NextResponse.json(
-    {
-      success: false,
-      error: 'Validation error',
-      message
-    },
-    { status: 400 }
-  )
-}
-
-function parsePositiveIntegerParam(searchParams: URLSearchParams, name: string, aliases: readonly string[] = []): { ok: true; value: number | null } | { ok: false; response: NextResponse } {
-  const raw = [name, ...aliases]
-    .map((key) => searchParams.get(key))
-    .find((value) => value !== null) ?? null
-  if (raw === null) return { ok: true, value: null }
-
-  const value = parseIntegerParam(raw)
-  if (value === null || value <= 0) {
-    return { ok: false, response: validationError(`${name} must be a positive integer`) }
-  }
-
-  return { ok: true, value }
-}
-
-function parseNonNegativeIntegerParam(searchParams: URLSearchParams, name: string, defaultValue: number): { ok: true; value: number } | { ok: false; response: NextResponse } {
-  const raw = searchParams.get(name)
-  if (raw === null) return { ok: true, value: defaultValue }
-
-  const value = parseIntegerParam(raw)
-  if (value === null) {
-    return { ok: false, response: validationError(`${name} must be a non-negative integer`) }
-  }
-
-  return { ok: true, value }
-}
 
 export async function GET(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -487,26 +349,12 @@ export async function GET(request: NextRequest) {
       }
       if (listQuery.filter.assignee !== undefined) {
         const assignee = parseAssigneeFilter(listQuery.filter.assignee)
-        if (!assignee.ok) {
-          return NextResponse.json(
-            { success: false, error: 'Validation error', message: assignee.error },
-            { status: 400 },
-          )
-        }
+        if (!assignee.ok) return validationError(assignee.error)
         assignedTo = String(listQuery.filter.assignee)
       }
       if (listQuery.filter.status) {
         const normalizedStatus = normalizeTaskStatus(listQuery.filter.status)
-        if (!normalizedStatus) {
-          return NextResponse.json(
-            {
-              success: false,
-              error: 'Validation error',
-              message: 'filter.status must be open, Normal, Archive, or Deleted',
-            },
-            { status: 400 },
-          )
-        }
+        if (!normalizedStatus) return validationError('filter.status must be open, Normal, Archive, or Deleted')
         status = normalizedStatus
       }
       if (listQuery.filter.label) {
@@ -685,16 +533,7 @@ export async function GET(request: NextRequest) {
 
     if (listQuery?.filter.has_pr) {
       const prWhere = hasPrWhere(listQuery.filter.has_pr)
-      if (!prWhere) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: 'Validation error',
-            message: 'filter.has_pr must be red, failing, true, false, open, green, or merged',
-          },
-          { status: 400 },
-        )
-      }
+      if (!prWhere) return validationError('filter.has_pr must be red, failing, true, false, open, green, or merged')
       Object.assign(where, prWhere)
     }
 
