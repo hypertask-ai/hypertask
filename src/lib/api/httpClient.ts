@@ -38,7 +38,7 @@ async function request<T>(url: string, method: string, data?: unknown, options: 
     const error = (caught instanceof Error ? caught : new Error(String(caught))) as Error & { response?: { status: number; data?: { code?: string } }; duration?: number };
     error.duration = Date.now() - startTime;
     if (typeof window !== "undefined" && error.response?.status === 401 && error.response.data?.code === "SESSION_REQUIRED" && !window.location.pathname.startsWith("/login")) {
-      try { document.cookie = "nookies_user=; Max-Age=0; path=/"; } catch {}
+      try { document.cookie = "nookies_user=; Max-Age=0; path=/"; } catch (cookieError) { console.warn("[httpClient] could not clear the session cookie", cookieError instanceof Error ? cookieError.message : String(cookieError)); }
       window.location.assign("/login");
     }
     if (signal.aborted) throw Object.assign(new Error(controller.signal.reason === "timeout" ? "timeout of 30000ms exceeded" : "canceled"), { name: controller.signal.reason === "timeout" ? "AxiosError" : "CanceledError", isAxiosError: true, code: controller.signal.reason === "timeout" ? "ECONNABORTED" : "ERR_CANCELED", __CANCEL__: controller.signal.reason !== "timeout", config, duration: error.duration });
