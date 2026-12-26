@@ -5,7 +5,7 @@ import { randomUUID, createHash } from 'crypto';
 import createLog from '@/utils/controllers/logs/createLog';
 import { LogType, Prisma, Status } from '@prisma/client';
 import { isOAuthAccessTokenPayload, JWT_LEGACY_OAUTH_AUDIENCE, JWT_OAUTH_AUDIENCE, JWT_OAUTH_ISSUER, oauthClientIdFromPayload, OAUTH_CLIENT_ID_CLAIM, oauthLegacyRevocationJti } from '@/lib/mcp/oauthTokenContract';
-import { HTPR_10584_PARALLEL_MCP_AUTH_FLAG, HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG, isFeatureEnabled } from '@/lib/flags';
+import { HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG, isFeatureEnabled } from '@/lib/flags';
 import { agentWithinTeamWhere, getManagementKeyTeam } from '@/lib/mcp/managementKeyTeamScope';
 import type { AgentRole, AgentScopes } from '@/lib/mcp/agents/scopes';
 import type { AgentTokenTeamScope, McpAuthContext, ValidateMcpAuthOptions } from './types';
@@ -284,7 +284,7 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
 
     let parallelReads = false
     try {
-      if (userId && await isFeatureEnabled(HTPR_10584_PARALLEL_MCP_AUTH_FLAG, userId)) parallelReads = true
+      if (userId) parallelReads = true
     } catch {}
     const batch = userId && parallelReads
       ? await timeDbRead(options, () => Promise.allSettled([

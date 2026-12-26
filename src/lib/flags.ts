@@ -35,6 +35,7 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-10584-parallel-mcp-auth",
   "htpr-9018-quick-tips",
   "htpr-9031-chip-starters",
   "htpr-10399-board-views-wrap-toggle",
