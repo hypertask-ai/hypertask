@@ -22,7 +22,6 @@ import authConfig from "@/lib/configs/auth.config";
 import { DIV_ID_CONSTANTS } from "@/lib/configs/general.config";
 import { inter } from "@/lib/fonts/inter";
 import { newsreader } from "@/lib/fonts/newsreader";
-import { HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG } from "@/lib/flags/keys";
 import { isFeatureEnabled } from "@/lib/flags";
 import { ibmPlexSans } from "@/lib/fonts/ibmPlexSans";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
@@ -98,16 +97,6 @@ export default async function RootLayout(
   const analyticsIsGuest =
     analyticsSession?.email?.endsWith("@demo.hypertask.ai") ?? false;
   const chipEventsFlag = batched ? batched.chipEventsFlag : true;
-  const seededDeferStartupExtras =
-    firstScreen?.flags?.values?.[HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG]
-    ?? shellSeed?.flags?.values?.[HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG]
-    ?? flagSeed?.values?.[HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG];
-  const deferStartupExtras = typeof seededDeferStartupExtras === "boolean"
-    ? seededDeferStartupExtras
-    : batched
-      ? false
-      : await isFeatureEnabled(HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG, analyticsSession?.id ?? -1);
-
   const sidebarFirstPaint = batched ? batched.sidebarFirstPaint : analyticsSession ? true : false;
   const sidebarFlags = !analyticsSession || !sidebarFirstPaint ? null : batched ? [batched.keepAiChatClosed, batched.manualChat] : await Promise.all([
     Promise.resolve(true),
@@ -221,7 +210,6 @@ export default async function RootLayout(
           authenticatedIsGuest={analyticsIsGuest}
           identifyEventIds={identifyEventIds}
           trackingPersistence="memory"
-          deferStartupExtras={deferStartupExtras}
         />
         <DeploySkewGuard />
         <SpeedInsights />

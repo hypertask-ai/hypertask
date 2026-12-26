@@ -11,12 +11,13 @@ const mock = (name, exports) => {
 const Module = require('node:module');
 const originalLoad = Module._load;
 Module._load = function (id, ...args) { return id === 'server-only' ? {} : originalLoad.call(this, id, ...args); };
-let cookies = {}, requestHeaders, calls, response, delay, fail, drafts, access;
+let cookies = {}, listFirst, requestHeaders, calls, response, delay, fail, drafts, access;
 const user = { id: 985, uid: 'qa', displayName: 'QA', email: 'qa@example.invalid', stripe_customer_id: 'billing-secret',
   UserSetting: { id: 1, onboardingTourStatus: true, snippets: 'private-settings' } };
 mock('next/headers', { cookies: async () => ({ get: key => cookies[key] ? { value: cookies[key] } : undefined }), headers: async () => { const headers = new Headers(requestHeaders); headers.set('cookie', Object.entries(cookies).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('; ')); return headers; } });
 mock('src/lib/prisma.ts', { __esModule: true, default: { user: { findUnique: async ({ where }) => where.id === 985 ? user : null } } });
-mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 985); return { 'other-flag': true }; } });
+mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 985); return { 'other-flag': true }; },
+  isFeatureEnabled: async (key, id) => { assert.deepEqual([key, id], ['htpr-10737-inbox-list-first', 985]); return listFirst; } });
 mock('src/utils/controllers/notifications/getAll.ts', { __esModule: true, default: async id => {
   calls.push(['notifications', id]); if (fail) throw Error('read failed');
   if (delay) await new Promise(resolve => setTimeout(resolve, delay)); return response;
@@ -29,7 +30,7 @@ mock('src/utils/controllers/users/fetch_preferences.ts', { fetchUserPreferenceCo
 } });
 const { signSession } = require('../src/lib/auth/session.ts');
 const { DEFAULT_TABLE_COLUMNS } = require('../src/utils/helperFunctions/Views/TableColumnsHelperFunctions.ts');
-const { BOARD_DISPLAY_COOKIE, parseBoardDisplay } = require('../src/lib/firstScreen/boardDisplay.ts');
+const { BOARD_DISPLAY_COOKIE } = require('../src/lib/firstScreen/boardDisplay.ts');
 const { readInboxDocument, getServerInboxDocument } = require('../src/lib/firstScreen/serverInboxDocument.ts');
 const { getInboxDocument } = require('../src/lib/firstScreen/inboxDocument.ts');
 const { projectInboxDateGroup } = require('../src/lib/firstScreen/inbox.ts');
@@ -43,7 +44,7 @@ const row = (id, projectId = 15, overrides = {}) => ({ id, userId: 985, type: 'C
   task: { id, projectId, uniqueIndex: id, title: `Visible ${id}`, ticketNumber: `QA-${id}`, status: 'Normal', section: 'To do' },
   fromUser: { id: 986, displayName: 'Sender', email: 'sender-private@example.invalid' }, ...overrides });
 function reset() {
-  calls = []; fail = false; delay = 0; access = [15];
+  calls = []; fail = false; delay = 0; access = [15]; listFirst = true;
   response = { status: 200, json: { notifications: [row(1)], structuredData: { tabs: [{ project: 'unsafe stale tabs' }], data: [[777]] }, splitsNoImportant: [], showImportantSplit: false } };
   drafts = [{ id: 1, userId: 985, taskId: 1, type: 'Comment', saved: false, content: '<p>Draft preview</p>', updatedAt: '2026-10-04T01:30:00.000Z', task: row(1).task }];
   cookies = { ht_session: signSession({ id: 985, email: user.email }), nookies_user: JSON.stringify({ id: 985 }), [BOARD_DISPLAY_COOKIE]: JSON.stringify(display) };
@@ -133,16 +134,21 @@ test('RSC navigation and requests without the proxy document hint cannot initial
   reset(); requestHeaders.delete('x-ht-inbox-document-route'); assert.equal(await getServerInboxDocument(), null); assert.deepEqual(calls, []);
 });
 
-test('desktop chat opt-in is board-only and never authorizes the inbox document', async () => {
+test('a desktop visitor whose chat opens by default still gets the inbox list from the server', async () => {
   reset();
-  const value = JSON.stringify({ ...display, isMobile: false,
-    board: { ...display.board, chatWidth: 517, chatSidebarMode: true } });
-  assert.ok(parseBoardDisplay(value, 985, { desktopChat: true }));
-  assert.equal(parseBoardDisplay(value, 985), null);
-  assert.equal(await readInboxDocument('/inbox', value), null);
+  const saved = { ...display, isMobile: false, board: { ...display.board, chatWidth: 517, chatSidebarMode: true } };
+  const snapshot = await readInboxDocument('/inbox?split=All', JSON.stringify(saved));
+  assert.deepEqual(snapshot?.data.payload.notifications.map(row => row.id), [1]);
+  assert.equal(snapshot.display.isMobile, false);
+  assert.equal(snapshot.display.board.chatWidth, 517);
+  reset(); listFirst = false;
+  assert.equal(await readInboxDocument('/inbox?split=All', JSON.stringify(saved)), null);
   assert.deepEqual(calls, []);
 });
 
+test('a desktop visitor without a saved chat width keeps the path that loads the list later', async () => {
+  reset(); assert.equal(await readInboxDocument('/inbox', JSON.stringify({ ...display, isMobile: false })), null); assert.deepEqual(calls, []);
+});
 
 test('the inbox document is built from a live flag read and never produces a ticket shell', async () => {
   reset();

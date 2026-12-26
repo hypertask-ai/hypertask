@@ -6,6 +6,7 @@ import { chatContentScopeWhere } from "@/lib/agents/chatContentScope";
 import prisma from "@/lib/prisma";
 import { agentChatContextPayload, readableAgentChatContextIds } from "@/lib/agents/chatContext";
 import { refreshAgentChatHeartbeat } from "@/lib/agents/chatHeartbeat";
+import type { UserId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,7 +48,7 @@ export async function GET(request: NextRequest) {
     let transactionStarted = false;
     const loadPending = () => prisma.$transaction(async (tx) => {
       transactionStarted = true;
-      const agents = await tx.$queryRaw<Array<{ id: string; userId: number }>>`
+      const agents = await tx.$queryRaw<Array<{ id: string; userId: UserId }>>`
         SELECT "id", "userId"
         FROM "Agent"
         WHERE "id" = ${agentId}

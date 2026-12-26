@@ -28,8 +28,6 @@ import {
 } from "@/lib/analytics/browserNoise";
 import { createStartupExceptionBuffer } from "@/lib/analytics/posthogBeforeSend";
 import { installBrowserCaptureSink } from "@/lib/analytics/browserCapture";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG } from "@/lib/flags/keys";
 
 const INJECTED_WALLET_EXCEPTION = /window\.ethereum\b|['"]selectedAddress['"]/;
 
@@ -116,10 +114,9 @@ const startSessionRecordingWhenAllowed = (
   posthog: PostHogInterface,
   identity: AnalyticsIdentity,
   persistence: TrackingPersistence,
-  deferStartupExtras: boolean,
 ) => {
   if (!recordsSessions(identity, persistence)) return;
-  if (!deferStartupExtras || hasAttachedSessionReplay(posthog)) {
+  if (hasAttachedSessionReplay(posthog)) {
     posthog.startSessionRecording();
     return;
   }
@@ -135,7 +132,6 @@ const reconcilePersistedIdentity = (
   identity: AnalyticsIdentity,
   persistence: TrackingPersistence,
   markIdentitySafe: () => void,
-  deferStartupExtras: boolean,
 ) => {
   const expectedAccountId =
     identity.userId === null ? null : String(identity.userId);
@@ -160,7 +156,7 @@ const reconcilePersistedIdentity = (
   posthog.set_config({ disable_session_recording: !recordsSessions(identity, persistence) });
   markIdentitySafe();
   if (expectedAccountId !== null) posthog.identify(expectedAccountId);
-  startSessionRecordingWhenAllowed(posthog, identity, persistence, deferStartupExtras);
+  startSessionRecordingWhenAllowed(posthog, identity, persistence);
 };
 
 export default function PostHogAnalytics({
@@ -168,18 +164,13 @@ export default function PostHogAnalytics({
   authenticatedIsGuest,
   identifyEventIds = false,
   trackingPersistence,
-  deferStartupExtras,
 }: {
   authenticatedUserId: number | null;
   authenticatedIsGuest: boolean;
   identifyEventIds?: boolean;
   trackingPersistence: TrackingPersistence;
-  deferStartupExtras?: boolean;
 }) {
-  const deferStartupExtrasFromContext = useFlag(HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG);
-  const effectiveDeferStartupExtras = deferStartupExtras ?? deferStartupExtrasFromContext;
   const persistenceRef = useRef(trackingPersistence);
-  const deferStartupExtrasRef = useRef(effectiveDeferStartupExtras);
   const currentPathname = usePathname();
   const identifyEventIdsRef = useRef(identifyEventIds);
   const latestIdentityRef = useRef<AnalyticsIdentity>({
@@ -226,7 +217,6 @@ export default function PostHogAnalytics({
     };
     const committedIdentityKey = identityKey(committedIdentity);
 
-    deferStartupExtrasRef.current = effectiveDeferStartupExtras;
     latestIdentityRef.current = committedIdentity;
     identifyEventIdsRef.current = identifyEventIds;
     if (
@@ -252,7 +242,7 @@ export default function PostHogAnalytics({
       performanceIdentityStartedAtRef.current = Number.POSITIVE_INFINITY;
       pendingWebVitalsRef.current = [];
     }
-  }, [authenticatedIsGuest, authenticatedUserId, currentPathname, effectiveDeferStartupExtras, identifyEventIds]);
+  }, [authenticatedIsGuest, authenticatedUserId, currentPathname, identifyEventIds]);
 
   const sendProjectWebVital = useCallback(
     (
@@ -397,7 +387,7 @@ export default function PostHogAnalytics({
     posthog.set_config({ disable_session_recording: !recordsSessions(identity, persistenceRef.current) });
     identityReadyRef.current = true;
     if (identity.userId !== null) posthog.identify(String(identity.userId));
-    startSessionRecordingWhenAllowed(posthog, identity, persistenceRef.current, deferStartupExtrasRef.current);
+    startSessionRecordingWhenAllowed(posthog, identity, persistenceRef.current);
     appliedIdentityRef.current = identity;
     void installAuthenticatedProjectWebVitals().catch((error) => {
       console.error("[posthog] web vitals initialization failed", error);
@@ -459,10 +449,9 @@ export default function PostHogAnalytics({
         if (cancelled) return;
         const identity = latestIdentityRef.current;
         const startupExceptions = createStartupExceptionBuffer();
-        const sessionReplayExtensions = deferStartupExtrasRef.current &&
-          !recordsSessions(identity, persistenceRef.current)
-          ? null
-          : extensionBundles.SessionReplayExtensions;
+        const sessionReplayExtensions = recordsSessions(identity, persistenceRef.current)
+          ? extensionBundles.SessionReplayExtensions
+          : null;
         posthog.init(key, {
           api_host:
             process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://eu.i.posthog.com",
@@ -510,7 +499,7 @@ export default function PostHogAnalytics({
             const loadedIdentity = latestIdentityRef.current;
             reconcilePersistedIdentity(loadedPostHog, loadedIdentity, persistenceRef.current, () => {
               identityReadyRef.current = true;
-            }, deferStartupExtrasRef.current);
+            });
             startupExceptions.drain().forEach((properties) => {
               loadedPostHog.capture("$exception", properties);
             });

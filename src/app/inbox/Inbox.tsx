@@ -66,7 +66,6 @@ import {
 } from "@/lib/contexts/Inbox/BulkSelectionContext";
 import { ArchiveNotificationIcon } from "@/lib/IconsLocal";
 import { InboxSelectedCount } from "@/app/inbox/InboxSelectedCount";
-import { useFlag } from "@/hooks/useFlag";
 import { inboxConfig } from "@/lib/configs/inbox.config";
 import { useInboxZeroStyling } from "@/hooks/Inbox/useInboxZeroStyling";
 import { useGetUserDrafts } from "@/hooks/General/useGetUserDrafts";
@@ -76,7 +75,6 @@ import useHypertasksNavigate from "@/hooks/MultiPages/Route/useHypertasksNavigat
 import { useWarmProjectsAllQuery } from "@/hooks/Homepage/useGetBoards";
 import SplitTitle from "@/components/notifications/inboxSplit/SplitTitle";
 import { type InboxZeroRules } from "@/lib/inboxZero";
-import { HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG } from "@/lib/flags/keys";
 import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/AppShellRail";
 import { useMobileView } from "@/lib/contexts/mobileContext";
 import InboxNotifyNudge from "@/components/notifications/InboxNotifyNudge";
@@ -103,7 +101,6 @@ const Inbox = ({
   homepageRouter: string;
   originProject: string;
 }) => {
-  const deferStartupExtras = useFlag(HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG);
   const [archiveSafeRules, setArchiveSafeRules] = useState<InboxZeroRules | null>(null);
   const bulkBlockedInbox = true;
   const snapshot = useFirstScreenSurface(currentUser.id);
@@ -373,7 +370,6 @@ const Inbox = ({
               hidden={isMbl}
               SelectedCount={InboxSelectedCount}
               trailingAction={null}
-              deferStartupExtras={deferStartupExtras}
             >
               {_notificationsTQ?.structuredData?.tabs.map(
                 (tab: InboxTabMeta, index: number, tabs: InboxTabMeta[]) => (
@@ -564,7 +560,6 @@ interface IProps {
   hidden?: boolean;
   SelectedCount?: typeof InboxSelectedCount | null;
   trailingAction?: ReactNode;
-  deferStartupExtras?: boolean;
 }
 const SplitTitlesContainer: FC<IProps> = ({
   children,
@@ -574,7 +569,6 @@ const SplitTitlesContainer: FC<IProps> = ({
   hidden = false,
   SelectedCount = null,
   trailingAction,
-  deferStartupExtras = false,
 }) => {
   const { data: preferences } = useGetUserPreferences();
   const overflowHidden = preferences?.inboxSplitsOverflowHidden === true;
@@ -667,17 +661,15 @@ const SplitTitlesContainer: FC<IProps> = ({
         </button>
       )}
       {trailingAction}
-      <ButtonGroup SelectedCount={SelectedCount} deferStartupExtras={deferStartupExtras} />
+      <ButtonGroup SelectedCount={SelectedCount} />
     </div>
   );
 };
 
 const ButtonGroup = ({
   SelectedCount,
-  deferStartupExtras = false,
 }: {
   SelectedCount: typeof InboxSelectedCount | null;
-  deferStartupExtras?: boolean;
 }) => {
   const { selectedIdsArray, handleBulkArchive } = useBulkSelectionContext();
 
@@ -712,7 +704,7 @@ const ButtonGroup = ({
           />
         </button>
 
-        {(!deferStartupExtras || selectedIdsArray.length > 0) && (
+        {selectedIdsArray.length > 0 && (
           <div className="relative group">
             <Tooltip
               left={inboxConfig.tooltipOffsets.bulkReminder.left}
