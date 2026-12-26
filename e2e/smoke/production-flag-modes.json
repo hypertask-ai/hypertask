@@ -20,7 +20,6 @@
     "htpr-10388-byok-openai-embeddings": "OWNER_AND_QA",
     "htpr-10417-sidebar-onboarding": "OWNER_AND_QA",
     "htpr-10572-stripe-request-id-prefix": "OWNER_AND_QA",
-    "htpr-10584-parallel-mcp-auth": "EVERYONE",
     "htpr-6542-team-scoped-management-keys": "OWNER_AND_QA",
     "htpr-7146-agent-scope-enforce": "OFF",
     "htpr-7294-daily-funnel-probe": "OWNER_AND_QA",
