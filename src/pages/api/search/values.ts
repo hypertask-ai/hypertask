@@ -81,6 +81,11 @@ const handler: NextApiHandler = async (req, res) => {
       { assignees: { some: { task: { projectId: { in: scope } }, ...(!activeBoardId ? { assignedAt: { gte: recent } } : {}) } } },
       ...(operator === 'commenter' ? [{ comments: { some: { activity: { equals: Prisma.DbNull }, task: { projectId: { in: scope }, status: { in: ['Normal' as const, 'Archive' as const] } } } } }] : []),
     ] }
+    const startQuery = <T,>(query: PromiseLike<T>): Promise<T> => new Promise((resolve, reject) => query.then(resolve, reject))
+    const recentAssigneesPromise = startQuery(prisma.assignees.findMany({ where: { task: { projectId: { in: scope } }, assignedAt: { gte: recent } }, select: { userId: true }, orderBy: { assignedAt: 'desc' }, take: 100 }))
+    void recentAssigneesPromise.catch((error) => {
+      console.error("[search/values] recent assignees prefetch failed", error)
+    })
     const scopedUserRows = typeof prisma.$queryRaw === 'function'
       ? await prisma.$queryRaw<{ id: number }[]>(Prisma.sql`
           SELECT "userId" AS id FROM "Member" WHERE "projectId" = ANY(${ids}::int[])
@@ -110,8 +115,6 @@ const handler: NextApiHandler = async (req, res) => {
         { email: { [kind]: value, mode: 'insensitive' as const } },
       ] },
     ] })
-    const startQuery = <T,>(query: PromiseLike<T>): Promise<T> => new Promise((resolve, reject) => query.then(resolve, reject))
-    const recentAssigneesPromise = startQuery(prisma.assignees.findMany({ where: { task: { projectId: { in: scope } }, assignedAt: { gte: recent } }, select: { userId: true }, orderBy: { assignedAt: 'desc' }, take: 100 }))
     const prefixPromise = startQuery(prisma.user.findMany({ relationLoadStrategy: 'join', where: { AND: [where, nameFilter('startsWith')] }, select, orderBy: [{ displayName: 'asc' }, { email: 'asc' }, { id: 'asc' }], take: 100 }))
     const exactPromise = rawTail ? startQuery(prisma.user.findMany({ where: { AND: [where, { OR: variants.flatMap((part) => [{ displayName: { equals: part, mode: 'insensitive' as const } }, { AND: [{ OR: [{ displayName: null }, { displayName: '' }] }, { email: { equals: part, mode: 'insensitive' as const } }] }, ...(/^\d+$/.test(part) ? [{ id: Number(part) }] : [])]) }] }, select: { id: true, displayName: true, email: true }, orderBy: [{ displayName: 'desc' }, { email: 'desc' }], take: 100 })) : Promise.resolve([])
     const recentIds = [

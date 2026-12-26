@@ -1,3 +1,4 @@
+import { internalServerProblem } from '@/lib/api/problemDetails'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { standalonePagesEnabled } from '@/utils/controllers/pages/standalonePagesEnabled'
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
@@ -12,8 +13,8 @@ import {
   canAccessProject,
   resolvePageIdentifierAlias,
 } from '@/lib/mcp/operations/pages/helpers'
-
-const FORMATS = ['markdown', 'html'] as const
+import { readQueryParams } from '@/lib/mcp/registry/list-fields'
+import { pageFieldError, pagesGetOperation } from '@/lib/mcp/registry/pages'
 
 export async function GET(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -36,18 +37,12 @@ export async function GET(request: NextRequest) {
     }
     const { identifier, field: identifierField } = identifierResult
 
-    const format = searchParams.get('format') ?? 'markdown'
-    if (!FORMATS.includes(format as (typeof FORMATS)[number])) {
-      return NextResponse.json(
-        buildFieldError(
-          'invalid_field',
-          'format',
-          'Invalid format. Must be one of: markdown, html',
-          FORMATS
-        ),
-        { status: 400 }
-      )
+    const query = readQueryParams(pagesGetOperation.restRequest, searchParams)
+    const input = pagesGetOperation.restRequest.safeParse(query)
+    if (!input.success) {
+      return NextResponse.json(pageFieldError(input.error, query), { status: 400 })
     }
+    const { format } = input.data
 
     const page = await getPage({ ...identifier, userId: ctx.user.id, standalonePagesEnabled: await standalonePagesEnabled(ctx.user.id), agentId: ctx.agentId, teamScope: ctx.teamScope })
     if (!page || !(await canAccessProject(page.projectId, ctx))) {
@@ -88,7 +83,7 @@ export async function GET(request: NextRequest) {
     })
   } catch (error) {
     reportMcpOperationCrash(request, error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return internalServerProblem(error, request)
   }
 
   })(request)

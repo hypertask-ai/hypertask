@@ -118,7 +118,7 @@ function fixture(surface, { legacy = false, ranked = false, operatorFilter } = {
         return { tasks, total: tasks.length };
       }
       if (surface.startsWith("MCP")) {
-        const response = await implementation.GET({ nextUrl: { searchParams: new URLSearchParams({ q: "Assignment", ...params }) } });
+        const response = await implementation.GET({ nextUrl: { searchParams: new URLSearchParams({ ...(surface === "MCP search" ? { q: "Assignment" } : {}), ...params }) } });
         assert.equal(response.status, 200);
         assert.equal(response.body.success, true);
         return response.body;

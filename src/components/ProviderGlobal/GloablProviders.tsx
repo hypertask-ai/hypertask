@@ -5,6 +5,7 @@ import { HTPR_10616_SIDEBAR_ACCOUNT_AVATAR_FLAG, HTPR_7553_EMAIL_STRAIGHT_BOARD_
 import { HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG } from "@/lib/flags/definitions/htpr-9936-defer-startup-banners-modals";
 import { rememberSwitchConfirmation, useAccountSwitchShortcut } from "@/hooks/General/useAccountSwitchShortcut";
 import {
+  type CSSProperties,
   lazy,
   ReactNode,
   Suspense,
@@ -98,26 +99,20 @@ const EmailVerificationModal = dynamic(
   () => import("../Modals/EmailVerificationModal"),
   { ssr: false },
 );
-const MobileTabBar = dynamic(() => import("../Global/MobileTabBar"), {
-  ssr: false,
-});
+const MobileTabBar = dynamic(() => import("../Global/MobileTabBar"));
 const MobileCreateTaskButton = dynamic(
   () => import("../Global/MobileCreateTaskButton"),
-  { ssr: false },
 );
 const MobilePullDownCommand = dynamic(
   () => import("../Global/MobilePullDownCommand"),
   { ssr: false },
 );
-const MobileTopBar = dynamic(() => import("../Global/MobileTopBar"), {
-  ssr: false,
-});
+const MobileTopBar = dynamic(() => import("../Global/MobileTopBar"));
 const HypertasksCommands = dynamic(() => import("../commands"), {
   ssr: false,
 });
 const BottomSettingsQuickTips = dynamic(
   () => import("../Global/BottomSettings_QuickTips"),
-  { ssr: false },
 );
 const NotificationPromoteBanner = dynamic(
   () => import("../Global/NotificationPromoteBanner"),
@@ -376,11 +371,13 @@ export default function GlobalProvider({
   });
   const boardUsable =
     !projectRoute || usableStartupAccountKey === startupAccountKey;
-  const mobileBoardControlsReady = shouldShowMobileBoardControls({
+  const boardControls = {
     projectRoute,
     boardUsable,
     recoveryTimedOut: recoveredStartupAccountKey === startupAccountKey,
-  });
+  };
+  const mobileBoardControlsReady = shouldShowMobileBoardControls(boardControls);
+  const mobileBottomControlsReady = shouldShowMobileBoardControls({ ...boardControls, drawnByServer: routeOwnsMobileChrome });
   const releaseSecondaryStartup = useCallback(() => {
     if (projectRoute) setReleasedStartupAccountKey(startupAccountKey);
   }, [projectRoute, startupAccountKey]);
@@ -431,7 +428,7 @@ export default function GlobalProvider({
   const aiChatAutoOpenSuppressed = useRecoilValue(aiChatAutoOpenSuppressedAtom);
   const aiChatPinned = useRecoilValue(aiChatPinnedAtom);
   const openAiChatByDefault = useRecoilValue(openAiChatByDefaultAtom);
-  const { reserve: aiChatSwitchReserve } = useAiChatAutoOpen(mbl);
+  const { reserve: aiChatSwitchReserve } = useAiChatAutoOpen(mbl, authenticatedUserId);
   let aiChatOpenSwitchesEnabled = false;
   aiChatOpenSwitchesEnabled = true;
   const { keepChatClosed, ready: chatAutoOpenReady } = useKeepChatClosed();
@@ -621,7 +618,8 @@ export default function GlobalProvider({
     !commentComposerOpen &&
     shouldEnableMobilePullDownCommand(pathname);
   const mobileBottomInsetVisible =
-    showMobileBottomInset && mobileBoardControlsReady;
+    showMobileBottomInset && mobileBottomControlsReady;
+  const mobileChromeUserId = authenticatedUserId ?? currentUser?.id;
   const mobileCreateTaskButtonVisible =
     mobileBottomInsetVisible &&
     !showAiChatInterface &&
@@ -638,7 +636,7 @@ export default function GlobalProvider({
   };
 
   const { allowShowSettings, showTrialModal, setShowTrialModal } =
-    useGlobalPathCheck(currentUser);
+    useGlobalPathCheck(currentUser, routeOwnsMobileChrome);
 
   const { showEmailVerificationModal, setShowEmailVerificationModal } =
     useEmailVerificationModal();
@@ -1319,7 +1317,7 @@ export default function GlobalProvider({
         />
       )}
       {allowShowSettings && !mbl && (
-        <div id="gear" tabIndex={-1} className="bottom-right">
+        <div id="gear" tabIndex={-1} className="bottom-right" style={{ "--ai-chat-width": `${sidebarWidthPx}px` } as CSSProperties}>
           <BottomSettingsQuickTips announcements={announcements} />
         </div>
       )}
@@ -1338,14 +1336,14 @@ export default function GlobalProvider({
 
       {agentChatMobileFullscreenAtomOn ||
       isAgentChatPath(pathname) ? null : (
-        showMobileShellPath && currentUser && (
+        showMobileShellPath && mobileChromeUserId !== undefined && (
         <>
           {!routeOwnsMobileChrome && <MobileTopBar
             currentUser={currentUser}
             boardUsable={mobileBoardControlsReady}
           />}
           {!routeOwnsMobileChrome && showMobileBottomNav && mobileBoardControlsReady && (
-            <MobileTabBar currentUserId={currentUser.id} />
+            <MobileTabBar currentUserId={mobileChromeUserId} />
           )}
           {mobileCreateTaskButtonVisible && <MobileCreateTaskButton />}
           {mobilePullCommandVisible && (
