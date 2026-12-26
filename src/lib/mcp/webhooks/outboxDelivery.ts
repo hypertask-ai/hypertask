@@ -103,6 +103,7 @@ export async function deliverBoardWebhook(
   if (claimed.count === 0) return { status: 'skipped' }
 
   const delivery = await prisma.boardWebhookDelivery.findFirst({
+    relationLoadStrategy: 'join',
     where: { id: deliveryId, processingAt: now },
     include: { subscription: true },
   })

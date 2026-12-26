@@ -22,11 +22,9 @@ const handler: NextApiHandler = async (req, res) => {
     return res.status(400).json({ message: "teamId required" });
   }
 
-  if (!(await hasTeamMembershipAccess(session.userId, teamId))) {
-    return res.status(403).json({ message: "Team access denied" });
-  }
-
-  const team = await prisma.team.findUnique({
+  const hasAccessPromise = hasTeamMembershipAccess(session.userId, teamId);
+  const teamPromise = prisma.team.findUnique({
+    relationLoadStrategy: "join",
     where: { id: teamId },
     include: {
       googleAccount: true,
@@ -35,7 +33,11 @@ const handler: NextApiHandler = async (req, res) => {
       },
     },
   });
+  const [hasAccess, team] = await Promise.all([hasAccessPromise, teamPromise]);
 
+  if (!hasAccess) {
+    return res.status(403).json({ message: "Team access denied" });
+  }
   if (!team) return res.status(404).json({ message: "Team not found" });
   return res.status(200).json(team);
 };

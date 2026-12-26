@@ -72,3 +72,29 @@ test("a link to one comment keeps its own position", async (t) => {
   await page.arrive();
   assert.deepEqual(page.scrolls, []);
 });
+
+test("measuring the comments does not move the page while its start is held, and corrects the scroll again once the reader scrolls", async (t) => {
+  const { Virtualizer } = require("@tanstack/virtual-core");
+  const page = openTicket(t);
+  await page.arrive();
+  const previous = Object.getOwnPropertyDescriptor(global, "window");
+  Object.defineProperty(global, "window", { configurable: true, writable: true, value: page.window });
+  t.after(() => { if (previous) Object.defineProperty(global, "window", previous); else delete global.window; });
+  const { pauseScrollCorrectionWhileHeld } = loadModule(START_SCRIPT);
+  const moves = [];
+  const list = new Virtualizer({
+    count: 8, estimateSize: () => 500, getScrollElement: () => page.window.document.querySelector("section"),
+    observeElementRect: (_, report) => report({ width: 390, height: 844 }), observeElementOffset: (_, report) => report(2200, false),
+    scrollToFn: (offset, { adjustments = 0 }) => moves.push(offset + adjustments),
+  });
+  list._willUpdate();
+  list.getVirtualItems();
+  moves.length = 0;
+  pauseScrollCorrectionWhileHeld(list);
+  list.resizeItem(0, 200);
+  assert.deepEqual(moves, []);
+  page.window.dispatchEvent(new page.window.Event("wheel"));
+  pauseScrollCorrectionWhileHeld(list);
+  list.resizeItem(1, 200);
+  assert.equal(moves.length, 1);
+});
