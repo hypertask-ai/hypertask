@@ -134,7 +134,11 @@ const deleteCalendarReadModel = async (
     }
     await complete;
     if (!operationCanRun(startedGeneration)) return;
-  } catch {
+  } catch (error) {
+    console.warn(
+      "[calendar-read-model] stale snapshot could not be deleted",
+      error instanceof Error ? error.message : String(error),
+    );
   } finally {
     closeDatabase(database);
   }

@@ -62,7 +62,11 @@ function allowedOrigins() {
     if (!value) continue;
     try {
       origins.add(new URL(value).origin);
-    } catch {
+    } catch (error) {
+      console.warn(
+        "[symbolicate-stack] configured app origin is not a valid URL",
+        error instanceof Error ? error.message : String(error),
+      );
     }
   }
   return origins;

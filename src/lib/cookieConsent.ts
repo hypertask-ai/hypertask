@@ -29,7 +29,11 @@ export function getCookieConsent(): CookieConsent | null {
 export function setCookieConsent(value: CookieConsent): void {
   try {
     window.localStorage.setItem(COOKIE_CONSENT_KEY, value);
-  } catch {
+  } catch (error) {
+    console.warn(
+      "[cookie-consent] consent could not be saved to local storage",
+      error instanceof Error ? error.message : String(error),
+    );
   }
   window.dispatchEvent(
     new CustomEvent<CookieConsent>(COOKIE_CONSENT_CHANGE_EVENT, { detail: value }),

@@ -70,7 +70,11 @@ const writeStoredRevision = (
         window.localStorage.removeItem(candidateKey);
       }
     }
-  } catch {
+  } catch (error) {
+    console.warn(
+      "[inbox-revision] revision could not be saved",
+      error instanceof Error ? error.message : String(error),
+    );
   }
 };
 
@@ -162,7 +166,11 @@ export const clearInboxReadModelRevisionStorage = (): void => {
         window.localStorage.removeItem(key);
       }
     }
-  } catch {
+  } catch (error) {
+    console.warn(
+      "[inbox-revision] stored revisions could not be cleared",
+      error instanceof Error ? error.message : String(error),
+    );
   }
 };
 

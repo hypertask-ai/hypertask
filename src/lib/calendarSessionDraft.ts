@@ -54,7 +54,11 @@ export const readCalendarSessionDraft = (
   } catch {
     try {
       storage.removeItem(key);
-    } catch {
+    } catch (error) {
+      console.warn(
+        "[calendar-session-draft] unreadable draft could not be removed",
+        error instanceof Error ? error.message : String(error),
+      );
     }
   }
   return null;
@@ -67,7 +71,11 @@ export const writeCalendarSessionDraft = (
 ) => {
   try {
     storage.setItem(calendarSessionDraftKey(accountId), JSON.stringify(draft));
-  } catch {
+  } catch (error) {
+    console.warn(
+      "[calendar-session-draft] draft could not be saved",
+      error instanceof Error ? error.message : String(error),
+    );
   }
 };
 
@@ -77,7 +85,11 @@ export const clearCalendarSessionDraft = (
 ) => {
   try {
     storage.removeItem(calendarSessionDraftKey(accountId));
-  } catch {
+  } catch (error) {
+    console.warn(
+      "[calendar-session-draft] draft could not be cleared",
+      error instanceof Error ? error.message : String(error),
+    );
   }
 };
 
