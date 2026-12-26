@@ -45,19 +45,42 @@ test("a read phone ticket is at its newest comment as soon as the thread arrives
   assert.deepEqual(page.scrolls, [2200, 2274]);
 });
 
-test("a slow phone shows a ticket only once all of it is read, so the first picture is already in place", () => {
+test("the ticket page is shown only once all of the ticket is read, so the first picture is already in place", async () => {
   const React = require("react");
   const { renderToString } = require("react-dom/server");
-  const { TicketStartScript, TicketReadMarker } = loadModule("src/app/detail/[...slug]/TicketStartScript.tsx");
-  assert.ok(TicketReadMarker, "the page says where the ticket ends");
-  const ticket = React.createElement("section", { "data-ticket-start": "bottom" });
-  const { document } = new JSDOM(renderToString(React.createElement("html", null, React.createElement("head"), React.createElement("body", null,
-    React.createElement(TicketStartScript), ticket, React.createElement(TicketReadMarker))))).window;
+  const inside = ({ children }) => children;
+  const page = await loadModule("src/app/detail/[...slug]/page.tsx", {
+    "./TaskDetailComp": { default: () => React.createElement("section", { "data-ticket-start": "bottom" }) },
+    "../../unauthorized/page": { default: () => null },
+    "@/components/Common/ServerDrawnBoundary": { default: inside },
+    "@/lib/auth/accountSwitchRedirect": { switchToSiblingAccount: async () => {} },
+    "@/lib/auth/serverUser": { requireServerCookieUser: async () => ({ id: 1 }) },
+    "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
+    "@/lib/prisma": { default: {} },
+    "@/lib/flags": { isFeatureEnabled: async () => false },
+    "@/utils/controllers/taskDetail/load": {
+      parseDetailSlug: () => ({ projectId: 7049, uniqueIndex: 6777 }),
+      fetchTaskDetail: async () => ({ id: 1, title: "Ticket", project: { team: {} } }),
+      fetchCommentsForSlug: async () => [],
+    },
+    "@/lib/contexts/TaskDetail/TaskProvider": { TasksProvider: inside },
+    "@/lib/contexts/TaskDetail/FollowersProvider": { FollowersProvider: inside },
+    "@/utils/helperFunctions/TaskDetail": { processComments: () => ({}) },
+    "@/utils/controllers/users/fetch_preferences": { fetchUserPreferenceController: async () => ({ res: { commentsStacked: false } }) },
+    "@/utils/controllers/tasks/markRead": { getTaskReadStateLastReadAt: async () => null },
+    "@/utils/controllers/comments/readReceipts": { filterCommentReadReceipts: async (data) => data },
+    "@/lib/agentRuns/service": { listTaskAgentRunActivities: async () => [] },
+    "@vercel/functions": { waitUntil: () => {} },
+    "@/app/api/ai/_lib/taskSummaryFreshness": { requestTaskSummaryRefreshOnView: async () => "off" },
+    "@/lib/ai/detailPageBoardActivity": { recordDetailPageBoardActivity: async () => {} },
+    "next/navigation": { redirect: () => { throw new Error("Unexpected redirect"); } },
+  }).default({ params: Promise.resolve({ slug: ["project-7049", "6777"] }), searchParams: Promise.resolve({}) });
+  const { document } = new JSDOM(renderToString(React.createElement("html", null, React.createElement("head"), React.createElement("body", null, page)))).window;
   const wait = document.head.querySelector('link[rel="expect"][blocking="render"]');
   assert.ok(wait, "the browser is told in the head to wait");
+  const { DOCUMENT_POSITION_FOLLOWING: after } = document;
   const end = document.querySelector(wait.getAttribute("href"));
-  const FOLLOWING = 4;
-  assert.equal(document.querySelector("section").compareDocumentPosition(end) & FOLLOWING, FOLLOWING);
+  assert.equal(document.querySelector("section").compareDocumentPosition(end) & after, after);
 });
 
 test("the extra room under a long phone ticket appears without moving it", async (t) => {

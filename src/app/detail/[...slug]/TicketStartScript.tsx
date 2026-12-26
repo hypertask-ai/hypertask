@@ -1,6 +1,6 @@
 import { ticketStartScript } from "@/lib/taskDetail/holdTicketStart";
 
-const TICKET_READ_ID = "ht-ticket-read";
+export const TICKET_READ_ID = "ht-ticket-read";
 
 export function TicketStartScript() {
   return (
@@ -9,8 +9,4 @@ export function TicketStartScript() {
       <script id="ht-ticket-start" dangerouslySetInnerHTML={{ __html: ticketStartScript() }} />
     </>
   );
-}
-
-export function TicketReadMarker() {
-  return <template id={TICKET_READ_ID} />;
 }
