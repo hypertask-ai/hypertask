@@ -47,36 +47,6 @@
       "owner": "@valentinyeo",
       "expires": "2027-06-03"
     },
-    "src/app/api/mcp/agents/runtime-heartbeat/route.ts": {
-      "rule": "api-boundary-schema/require-parsed-json",
-      "owner": "@valentinyeo",
-      "expires": "2027-06-03"
-    },
-    "src/app/api/mcp/chat/rooms/[roomId]/messages/route.ts": {
-      "rule": "api-boundary-schema/require-parsed-json",
-      "owner": "@valentinyeo",
-      "expires": "2027-06-03"
-    },
-    "src/app/api/mcp/chat/sessions/[sessionId]/messages/route.ts": {
-      "rule": "api-boundary-schema/require-parsed-json",
-      "owner": "@valentinyeo",
-      "expires": "2027-06-03"
-    },
-    "src/app/api/mcp/feedback/route.ts": {
-      "rule": "api-boundary-schema/require-parsed-json",
-      "owner": "@valentinyeo",
-      "expires": "2027-06-03"
-    },
-    "src/app/api/mcp/tasks/batch/route.ts": {
-      "rule": "api-boundary-schema/require-parsed-json",
-      "owner": "@valentinyeo",
-      "expires": "2027-06-03"
-    },
-    "src/app/api/mcp/tasks/escalate/route.ts": {
-      "rule": "api-boundary-schema/require-parsed-json",
-      "owner": "@valentinyeo",
-      "expires": "2027-06-03"
-    },
     "src/app/api/mcp/tasks/session/route.ts": {
       "rule": "api-boundary-schema/require-parsed-json",
       "owner": "@valentinyeo",
