@@ -1,8 +1,9 @@
-
+import type { Project, User } from "@prisma/client";
+import type { ProjectId, UserId } from "@/lib/ids";
 
 export async function maybeOfferRepeatedInstruction(args: {
-  userId: number;
-  projectId: number | null | undefined;
+  userId: UserId | User["id"];
+  projectId: ProjectId | Project["id"] | null | undefined;
   sessionId: string | null | undefined;
   actingAgentId?: string | null;
   teamAiSettings?: unknown;

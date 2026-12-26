@@ -1,9 +1,10 @@
+import type { AgentId, UserId } from "@/lib/ids";
 import type { AgentMentionItem, HeadingMentionItem, MentionItem } from "@/models/model";
 import { escapeHtml } from "@/utils/htmlEscape";
 
 export type ComposeTaskMention =
-  | { kind: "person"; userId: number; displayName: string }
-  | { kind: "agent"; agentId: string; displayName: string };
+  | { kind: "person"; userId: UserId; displayName: string }
+  | { kind: "agent"; agentId: AgentId; displayName: string };
 
 export interface AnchoredComposeMention {
   start: number;
@@ -133,16 +134,24 @@ export function insertMentionText(
   };
 }
 
-function personIdOf(item: MentionItem): number | null {
-  if (item.type !== "name") return null;
-  const id: unknown = item.id;
-  return typeof id === "number" && Number.isInteger(id) && id > 0 ? id : null;
+function isUserId(id: unknown): id is UserId {
+  return typeof id === "number" && Number.isInteger(id) && id > 0;
 }
 
-function agentIdOf(item: MentionItem): string | null {
+function isAgentId(id: unknown): id is AgentId {
+  return typeof id === "string" && id.trim().length > 0;
+}
+
+function personIdOf(item: MentionItem): UserId | null {
+  if (item.type !== "name") return null;
+  const id: unknown = item.id;
+  return isUserId(id) ? id : null;
+}
+
+function agentIdOf(item: MentionItem): AgentId | null {
   if (item.type !== "agent") return null;
   const id: unknown = item.id;
-  return typeof id === "string" && id.trim() ? id : null;
+  return isAgentId(id) ? id : null;
 }
 
 function headingRow(
