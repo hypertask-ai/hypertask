@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 
+import type { UserId } from "@/lib/ids";
 import { getRedis } from "@/lib/redis";
 
 const PREVIEW_TOKEN_TTL_SECONDS = 900;
@@ -24,7 +25,7 @@ type ScopePreviewTransaction = {
 };
 
 type RequireCrossMessageConfirmationInput = {
-  userId: number;
+  userId: UserId | number;
   sessionId: string;
   operationKey: string;
   subjectKeys?: string[];
