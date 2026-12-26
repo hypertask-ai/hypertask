@@ -10,7 +10,7 @@ export default {
   description:
     "Sends the desktop inbox list with the first page when the AI chat opens by default, as phone already does. Off restores loading the list after an empty page.",
   releaseRisk: {
-    risk: "small",
-    reason: "Shows the same inbox rows about a second sooner; no new controls and no data changes.",
+    risk: "new",
+    reason: "Changes what the server draws first on the desktop inbox and restores the saved chat width there. Same rows, no new controls, no data changes.",
   },
 } as const satisfies FeatureFlagDefinition;
