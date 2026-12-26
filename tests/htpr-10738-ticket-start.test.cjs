@@ -57,7 +57,6 @@ test("the ticket page is shown only once all of the ticket is read, so the first
     "@/lib/auth/serverUser": { requireServerCookieUser: async () => ({ id: 1 }) },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
     "@/lib/prisma": { default: {} },
-    "@/lib/flags": { isFeatureEnabled: async () => false },
     "@/utils/controllers/taskDetail/load": {
       parseDetailSlug: () => ({ projectId: 7049, uniqueIndex: 6777 }),
       fetchTaskDetail: async () => ({ id: 1, title: "Ticket", project: { team: {} } }),
