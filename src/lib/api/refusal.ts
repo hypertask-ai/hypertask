@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server'
 import { buildFieldError, type McpAllowedValue } from '@/lib/mcp/fieldError'
 import { isPlanLimitReachedError, type PlanLimitReachedError } from '@/lib/planLimits'
+import { PROBLEM_CONTENT_TYPE, problemFields } from './problemDetails'
 import { REFUSAL_REASON } from './refusalReason'
 import { RefusalError } from './refusalError'
 
 export { RefusalError, ServerError } from './refusalError'
+export { internalServerProblem } from './problemDetails'
 
 type PlanLimit = PlanLimitReachedError['limit']
 
@@ -19,6 +21,7 @@ export type Refusal =
   | { status: 409; reason: string; message: string }
   | { status: 413; reason: typeof REFUSAL_REASON.payloadTooLarge; field?: string; message: string }
   | { status: 429; reason: typeof REFUSAL_REASON.rateLimited; retryAfterSeconds?: number; message: string }
+  | { status: 503; reason: string; retryAfterSeconds: number; message: string }
   | { status: ForwardedRefusalStatus; reason: string; field?: string; message: string; forwarded: true }
 
 export function forwardedRefusal(
@@ -39,7 +42,8 @@ export function refusalOf(error: unknown): Refusal | null {
   return null
 }
 
-export function refusalResponse(refusal: Refusal): NextResponse {
+export function refusalResponse(refusal: Refusal, request?: Request): NextResponse {
+  const problem = problemFields(refusal.status, refusal.message, request)
   if ('forwarded' in refusal) {
     return NextResponse.json(
       {
@@ -47,8 +51,9 @@ export function refusalResponse(refusal: Refusal): NextResponse {
         error: refusal.message,
         code: refusal.reason,
         ...(refusal.field !== undefined ? { field: refusal.field } : {}),
+        ...problem,
       },
-      { status: refusal.status },
+      { status: refusal.status, headers: { 'Content-Type': PROBLEM_CONTENT_TYPE } },
     )
   }
   const body = refusal.status === 400
@@ -60,10 +65,13 @@ export function refusalResponse(refusal: Refusal): NextResponse {
         ...('field' in refusal && refusal.field !== undefined ? { field: refusal.field } : {}),
         ...(refusal.status === 402 ? { message: refusal.message, limit: refusal.limit, max: refusal.max } : {}),
       }
-  return NextResponse.json(body, {
+  return NextResponse.json({ ...body, ...problem }, {
     status: refusal.status,
-    ...(refusal.status === 429 && refusal.retryAfterSeconds !== undefined
-      ? { headers: { 'Retry-After': String(refusal.retryAfterSeconds) } }
-      : {}),
+    headers: {
+      'Content-Type': PROBLEM_CONTENT_TYPE,
+      ...((refusal.status === 429 || refusal.status === 503) && refusal.retryAfterSeconds !== undefined
+        ? { 'Retry-After': String(refusal.retryAfterSeconds) }
+        : {}),
+    },
   })
 }

@@ -24,7 +24,7 @@ const tasksGetArchivedTasksByProject = async (
       };
     }
 
-    const user = await prisma.user.findUnique({
+    const userPromise = prisma.user.findUnique({
       where: {
         id: parsedUserId,
       },
@@ -33,14 +33,7 @@ const tasksGetArchivedTasksByProject = async (
       },
     });
 
-    if (!user) {
-      return {
-        status: 400,
-        json: { message: "User not found" },
-      };
-    }
-
-    const tasks = await prisma.task.findMany({
+    const tasksPromise = prisma.task.findMany({
       where: {
         projectId: parsedProjectId,
         status: "Archive",
@@ -52,8 +45,8 @@ const tasksGetArchivedTasksByProject = async (
       omit: taskBoardOmit,
       include: getFullTaskInclude({
         userId: parsedUserId,
-        userDbId: user.id,
-        currentUserId: user.id,
+        userDbId: parsedUserId,
+        currentUserId: parsedUserId,
       }),
       take: ARCHIVED_TASKS_LIMIT,
       orderBy: [
@@ -72,6 +65,9 @@ const tasksGetArchivedTasksByProject = async (
       ],
       relationLoadStrategy: "join",
     });
+
+    const [user, tasks] = await Promise.all([userPromise, tasksPromise]);
+    if (!user) return { status: 400, json: { message: "User not found" } };
 
     return {
       status: 200,

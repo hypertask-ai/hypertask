@@ -1,7 +1,9 @@
+import type { SectionId } from '@/lib/ids'
+
 export const ACTIVE_TASK_MUTATION_STATUS = 'Normal' as const
 
 interface ActiveTaskMutationInput {
-  sectionId?: number
+  sectionId?: SectionId | number
   assignee?: readonly number[]
   remove_agents?: readonly string[]
 }
