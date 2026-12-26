@@ -8,7 +8,7 @@ import { AI_SUGGEST_REPLY_EVENT } from "@/lib/constants/aiEvents";
 import { getActiveEmptySectionSettingFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
 import { TOUR_IDS } from "@/lib/tours/types";
 import { isSettingsSectionId } from "./Modals/Settings/settingsNavigation";
-import { getCommandGroup } from "./commandDispatcherHelpers";
+import { getCommandGroup } from "./Modals/commands/HTC/commandDispatcherHelpers";
 import { getLastFocusedTiptapEditor, putSnippetDraftHandoff, openSnippetPicker } from "@/lib/snippets";
 import { timeQuickLogTaskUrl } from "@/lib/timeQuickLog";
 import { buildFullScreenChatPath } from "@/lib/aiChatDisplayMode";
