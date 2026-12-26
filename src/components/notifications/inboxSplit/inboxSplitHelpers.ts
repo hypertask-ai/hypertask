@@ -69,19 +69,30 @@ export const toSubtaskLinkingInfo = (task: INotification["task"]) => ({
   ticketNumber: task.ticketNumber,
 });
 
-export const createAgentChatSession = async (
-  agentId: NonNullable<INotification["fromAgentId"]>,
-): Promise<string | undefined> => {
-  const res = await fetch("/api/ai-chat/create-session", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ agentId }),
-  });
-  const data = (await res.json().catch((error: unknown) => {
-    console.warn("[inboxSplit] Could not read the agent chat session response", error instanceof Error ? error.message : String(error));
-    return null;
-  })) as { session?: { id: string } } | null;
-  return data?.session?.id;
+const INBOX_IGNORED_ACTIVE_CLASSES = [
+  "modal-open",
+  "ProseMirror ProseMirror-focused",
+  undefined,
+];
+
+export const shouldIgnoreInboxKeyTarget = (
+  target: EventTarget | null,
+  activeElement: Element | null | undefined,
+  commandsOpen: boolean,
+  modalOrInputActive: boolean,
+): boolean => {
+  const keyTarget = target instanceof Element ? target : null;
+  return Boolean(
+    keyTarget?.closest("input, textarea, select, [contenteditable]") ||
+      modalOrInputActive ||
+      commandsOpen ||
+      activeElement?.getAttribute("role") === "dialog" ||
+      activeElement?.id === "modalButtons" ||
+      activeElement?.tagName === "INPUT" ||
+      activeElement?.id === "htc" ||
+      INBOX_IGNORED_ACTIVE_CLASSES.includes(activeElement?.className) ||
+      activeElement?.id === "boardManager",
+  );
 };
 
 export const createInboxKeyController = (): Record<

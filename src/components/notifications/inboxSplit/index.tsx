@@ -23,8 +23,8 @@ const RemindMeComponent = dynamic(() => import("@/components/Modals/RemindMe/Rem
 import SwipeableNotificationRow from "./SwipeableNotificationRow";
 import {
   type InboxKeyboardTimelineRow, type InboxSplitProps,
-  commentIdHash, createAgentChatSession, isSyntheticWaitingRow, mentionedCommentHash,
-  rowCheckboxStateClasses, rowStateClasses, toSubtaskLinkingInfo,
+  buildInboxQueryParams, commentIdHash, isSyntheticWaitingRow, mentionedCommentHash,
+  rowCheckboxStateClasses, rowStateClasses, shouldIgnoreInboxKeyTarget, toSubtaskLinkingInfo,
 } from "./inboxSplitHelpers";
 import {
   useInboxSplitBulkActions, useInboxSplitInteractions,
@@ -60,8 +60,6 @@ import Tooltip from "@/components/Common/Tooltip";
 import { getAdjacentInboxKeyboardRow } from "@/lib/inboxKeyboardNavigation";
 import { notifyError } from "@/lib/errors/userError";
 import { buildInboxTasksPlaylist } from "@/lib/inbox/inboxTasksPlaylist";
-
-const classNamesToReturnFrom = ["modal-open", "ProseMirror ProseMirror-focused", undefined];
 
 const MaybeSwipeable = ({
   enabled,
@@ -251,17 +249,13 @@ const InboxSplit = ({
         return;
       }
     }
-    const keyTarget = e.target instanceof Element ? e.target : null;
     if (
-      keyTarget?.closest("input, textarea, select, [contenteditable]") ||
-      returnIfModalOrInputActive() ||
-      showCommands.show ||
-      document?.activeElement?.role === "dialog" ||
-      document?.activeElement?.id === "modalButtons" ||
-      document.activeElement?.tagName === "INPUT" ||
-      document.activeElement?.id === "htc" ||
-      classNamesToReturnFrom.includes(document?.activeElement?.className) ||
-      document.activeElement?.id === "boardManager"
+      shouldIgnoreInboxKeyTarget(
+        e.target,
+        document?.activeElement,
+        showCommands.show,
+        returnIfModalOrInputActive(),
+      )
     )
       return;
 
@@ -492,8 +486,17 @@ const InboxSplit = ({
       if (!disableNotificationSideEffects) {
         markSeenOnOpen(clickTarget);
       }
-      const sessionId = await createAgentChatSession(clickTarget.fromAgentId);
-      if (sessionId) router.push(`/chat/${sessionId}`);
+      const res = await fetch("/api/ai-chat/create-session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ agentId: clickTarget.fromAgentId }),
+      });
+      const data = (await res.json().catch((error: unknown) => { console.warn("[inboxSplit] Could not read the agent chat session response", error instanceof Error ? error.message : String(error)); return null; })) as {
+        session?: { id: string };
+      } | null;
+      if (data?.session?.id) {
+        router.push(`/chat/${data.session.id}`);
+      }
       return;
     }
 
@@ -504,7 +507,7 @@ const InboxSplit = ({
     const tasksPlayList = buildUniqueTasksPlaylist(_notifications);
     setTasksPlayList(tasksPlayList);
 
-    const queryParams = buildQueryParams(mode);
+    const queryParams = buildInboxQueryParams(mode, inboxConfig.urls.queryParams);
     const inboxFlowQuery = disableInboxFlow
       ? ""
       : queryParams
@@ -536,17 +539,6 @@ const InboxSplit = ({
       decisionCommentLinks,
       (!rankedSplit) ? { oldestFirst: selectedSplit === "Blocked by you", snapshot } : undefined,
     );
-
-  const buildQueryParams = (mode: string): string => {
-    switch (mode) {
-      case "reply":
-        return `&${inboxConfig.urls.queryParams.reply}`;
-      case "audio":
-        return `&${inboxConfig.urls.queryParams.audio}`;
-      default:
-        return "";
-    }
-  };
 
   useInboxSplitKeyboardListeners({
     updateInView, handleKeyDown, handleKeyUp, prefetch: prefetchInboxTaskDetail,
