@@ -1,6 +1,5 @@
 const { test, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { inspect } = require('node:util');
 const { NextRequest } = require('next/server');
 const { load } = require('./task-route-loader.cjs');
 const store = load('src/lib/webhooks/signingKeyStore.ts', {});
@@ -168,11 +167,16 @@ test('all hint serializers tolerate corrupt rows and agent management still rota
 });
 
 
-test('missing cipher root propagates to wrapMcpRoute without any persistence or key in the error', async () => {
+test('missing cipher root returns a sanitized MCP failure without any persistence', async t => {
   const h = fixture();
+  const logs = [];
+  t.mock.method(console, 'error', (...args) => logs.push(args.map(value => value instanceof Error ? value.message : value)));
   delete process.env.BYOK_CIPHER_SECRET;
-  await assert.rejects(h.mcp().POST(new NextRequest('https://app.example.invalid/api/mcp/webhooks', {
+  const response = await h.mcp().POST(new NextRequest('https://app.example.invalid/api/mcp/webhooks', {
     method: 'POST', body: JSON.stringify({ project_id: 17, url: h.base.url, events: ['task.created'] }),
-  })), error => !inspect(error).includes('whsec_'));
+  }));
+  assert.equal(response.status, 500);
+  assert.deepEqual(await response.json(), { success: false, error: 'Internal server error' });
   assert.deepEqual(h.writes, []);
+  assert.equal(JSON.stringify(logs).includes('whsec_'), false);
 });
