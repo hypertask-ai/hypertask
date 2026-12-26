@@ -9,6 +9,7 @@ import {
   parseMatchingLabelIds,
   type AiLabelDefinition,
 } from "@/lib/ai/labelClassifierOutput";
+import type { ProjectId, TaskId, TeamId, UserId } from "@/lib/ids";
 import {
   parseSlackSummaryOutput,
   renderSlackSummaryComment,
@@ -32,7 +33,7 @@ export type BatchKind = "slack-summary" | "smart-label";
 export type SlackSummaryBatchItem = {
   threadId: string;
   taskIds: number[];
-  projectId: number | null;
+  projectId: ProjectId | number | null;
   lastMessageTsAtSubmit: string;
   participants: string[];
   permalink: string;
@@ -40,8 +41,8 @@ export type SlackSummaryBatchItem = {
 };
 
 export type SmartLabelBatchItem = {
-  taskId: number;
-  projectId: number;
+  taskId: TaskId | number;
+  projectId: ProjectId | number;
   labelId: string;
   promptAtSubmit: string;
   contentHash: string;
@@ -55,7 +56,7 @@ export function labelTaskContentHash(task: { title: string; description: string 
 
 export function batchIdempotencyKey(
   kind: BatchKind,
-  teamId: string,
+  teamId: TeamId | string,
   requests: Array<{ id: string; prompt: string }>,
 ): string {
   const hash = createHash("sha256");
@@ -246,10 +247,10 @@ export function isBatchStale(createdAt: Date, nowMs = Date.now()): boolean {
 
 export function buildBatchUsageRow(args: {
   kind: BatchKind;
-  userId: number;
-  teamId: string;
-  projectId: number | null;
-  taskId: number | null;
+  userId: UserId | number;
+  teamId: TeamId | string;
+  projectId: ProjectId | number | null;
+  taskId: TaskId | number | null;
   model: string;
   usage: Extract<BatchItemOutcome, { status: "succeeded" }>["usage"];
   normalCostUsd: number | null;
