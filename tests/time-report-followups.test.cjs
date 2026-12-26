@@ -109,10 +109,13 @@ test("JSON minute routes reject values that only coerce to numbers", () => {
   ]) {
     assert.match(read(file), /parseTimeMinutes\(body\?\.minutes\)/);
   }
-  assert.match(
-    read("src/lib/mcp/operations/time/log/operation.ts"),
-    /parseTimeMinutes\(resolved\.body\?\.minutes\)/
-  );
+  const { timeOperations } = jiti(path.join(root, "src/lib/mcp/registry/time.ts"));
+  for (const minutes of ["1", true, [1], 1.5, 0, 1441, null, 1, 1440]) {
+    assert.equal(
+      timeOperations.log.restRequest.safeParse({ task: "42", minutes }).success,
+      parseTimeMinutes(minutes) !== null
+    );
+  }
   assert.match(
     read("src/app/api/ai/chat/stream/route.ts"),
     /minutes: z\.number\(\)\.int\(\)\.min\(1\)\.max\(1440\)/

@@ -42,5 +42,6 @@ const getUserAnnouncements = async(userId:number|undefined):Promise<IAnnouncemen
         return response
     } catch (error) {
         console.log("🚀 ~ getUserAnnouncements ~ error:", error)
+        return undefined
     }
 }

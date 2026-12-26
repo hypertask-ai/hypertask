@@ -13,7 +13,6 @@ import formatDateDifference from "@/utils/generateTime"
 import { taskSummaryActionFor } from "./taskSummaryAction"
 import { useFlag } from "@/hooks/useFlag"
 import { useHydrated } from "@/hooks/General/useHydrated"
-import { HTPR_9031_CHIP_STARTERS_FLAG } from "@/lib/flags/definitions/htpr-9031-chip-starters"
 import { HTPR_10417_SIDEBAR_ONBOARDING_FLAG } from "@/lib/flags/definitions/htpr-10417-sidebar-onboarding"
 import { OnboardingSidebarGuide } from "./OnboardingSidebarGuide"
 
@@ -122,7 +121,6 @@ export const WelcomeScreen = () => {
   const currentProject = useRecoilValue(currentProjectAtom) as IProject | null;
   const sections = currentProject?.sections ?? null;
   const taskId = isDetailPage ? inViewObject?.taskId : undefined;
-  const chipStartersEnabled = useFlag(HTPR_9031_CHIP_STARTERS_FLAG);
   const sidebarOnboardingEnabled = useFlag(HTPR_10417_SIDEBAR_ONBOARDING_FLAG);
   const editTaskId = useRecoilValue(aiChatEditTaskIdAtom);
   const isEditMode = Boolean(taskId) && editTaskId === taskId;
@@ -309,8 +307,8 @@ export const WelcomeScreen = () => {
     };
 
     return (
-      <div className={chipStartersEnabled ? "flex flex-grow text-white-black flex-col items-start justify-end h-full px-3 pb-2" : "flex flex-grow text-white-black flex-col items-center justify-center h-full px-10 py-4"}>
-        <div className={chipStartersEnabled ? "flex flex-col items-start gap-2 max-w-full" : "flex flex-col gap-2 w-full max-w-md"}>
+      <div className={"flex flex-grow text-white-black flex-col items-start justify-end h-full px-3 pb-2"}>
+        <div className={"flex flex-col items-start gap-2 max-w-full"}>
           {isEditMode && <p className="px-2 text-meta">How do you want to edit this task?</p>}
           {!isEditMode && taskSummaryAction && (
             <button
@@ -324,7 +322,7 @@ export const WelcomeScreen = () => {
           {displayedQuestions.map((suggestion, index) => (
             <button
               key={suggestion}
-              className={chipStartersEnabled ? "bg-kanban-active-cardbg hover:bg-hover-active rounded-[4px] text-white-black p-2 text-content font-normal text-left w-fit max-w-full" : "bg-kanban-active-cardbg hover:bg-hover-active rounded p-2 text-xs text-left w-full"}
+              className={"bg-kanban-active-cardbg hover:bg-hover-active rounded-[4px] text-white-black p-2 text-content font-normal text-left w-fit max-w-full"}
               onClick={() => clickChip(isEditMode ? EDIT_PROMPTS(ticketRef!)[index] : suggestion, index, shownType, suggestion)}
             >
               {suggestion}
@@ -387,12 +385,12 @@ export const WelcomeScreen = () => {
     )
 
   const boardWelcome = (
-    <div className={chipStartersEnabled ? "flex flex-grow text-white-black flex-col items-start justify-end h-full px-3 pb-2" : "flex flex-grow text-white-black flex-col items-center justify-center h-full px-10 py-4"}>
-      <div className={chipStartersEnabled ? "flex flex-col items-start gap-2 max-w-full" : "flex flex-col gap-2 w-full max-w-md"}>
+    <div className={"flex flex-grow text-white-black flex-col items-start justify-end h-full px-3 pb-2"}>
+      <div className={"flex flex-col items-start gap-2 max-w-full"}>
         {suggestions.map((suggestion, index) => (
           <button
             key={suggestion}
-            className={chipStartersEnabled ? "bg-kanban-active-cardbg hover:bg-hover-active rounded-[4px] text-white-black p-2 text-content font-normal text-left w-fit max-w-full" : "bg-kanban-active-cardbg hover:bg-hover-active rounded-[4px] text-white-black p-2 text-meta text-left w-full"}
+            className={"bg-kanban-active-cardbg hover:bg-hover-active rounded-[4px] text-white-black p-2 text-content font-normal text-left w-fit max-w-full"}
             onClick={() => clickChip(suggestion, index, shownType)}
           >
             {suggestion}

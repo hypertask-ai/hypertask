@@ -52,6 +52,7 @@ import {
   buildRightColumnFields,
   deriveStaleness,
   estimateSizeLabel,
+  placeBelowTitle,
   type ICustomField,
   type ICustomFieldValue,
   type ITaskInfoContainer,
@@ -266,8 +267,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
         _mbl
           ? { top: dynamicTopValue }
           : {
-              top: dynamicTopValue + 16,
-              maxHeight: `calc(100dvh - ${dynamicTopValue}px - 32px)`,
+              ...placeBelowTitle(dynamicTopValue),
               overflowY: "auto",
               scrollbarGutter: cachedLayout ? "stable" : undefined,
               overscrollBehavior: "contain",

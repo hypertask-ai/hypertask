@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
+import type { AgentId, ProjectId, TaskId, UserId } from "@/lib/ids";
 
 export function agentChatContextPayload(
   text: string,
@@ -34,11 +35,11 @@ type ContextReader = Pick<Prisma.TransactionClient, "project" | "task">;
 
 export async function readableAgentChatContextIds(
   db: ContextReader,
-  recipient: { userId: number; agentId: string | null; teamScope?: AgentTokenTeamScope | null },
+  recipient: { userId: UserId | number; agentId: AgentId | string | null; teamScope?: AgentTokenTeamScope | null },
   messages: Array<{ id: string; context?: Prisma.JsonValue | null }>,
 ): Promise<Set<string>> {
   const readable = new Set<string>();
-  const targets = new Map<string, { projectId: number; taskId: number | null }>();
+  const targets = new Map<string, { projectId: ProjectId | number; taskId: TaskId | number | null }>();
   for (const message of messages) {
     const context = message.context;
     if (!context || typeof context !== "object" || Array.isArray(context)) {

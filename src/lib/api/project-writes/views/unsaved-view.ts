@@ -32,6 +32,7 @@ import {
   MissingBoardFilterLabelError,
   withBoardFilterWriteLock,
 } from "@/utils/controllers/projects/views/boardFilterWriteLock";
+import type { UserId } from "@/lib/ids";
 
 
 const route = taskWriteRoute({
@@ -79,6 +80,7 @@ const route = taskWriteRoute({
       ? sanitizeTableCollapsedSectionsForWrite(table_collapsed_sections)
       : undefined;
     const project = await prisma.project.findFirst({
+      relationLoadStrategy: "join",
       where: {
         id: projectId,
         OR: [
@@ -115,6 +117,7 @@ const route = taskWriteRoute({
     };
     try {
       const loadedProjectView = await prisma.project_View.upsert({
+        relationLoadStrategy: "join",
         create: {
           projectId,
         },
@@ -132,24 +135,32 @@ const route = taskWriteRoute({
         loadedProjectView
       );
 
-      const loadedUserProjectView = await prisma.user_Project_View.findUnique({
-        where: {
-          user_project: {
-            userId: userId,
-            project_view_id: loadedProjectView.id,
+      const [loadedUserProjectView, boardDefaultOn, fetchedBaseView] = await Promise.all([
+        prisma.user_Project_View.findUnique({
+          relationLoadStrategy: "join",
+          where: {
+            user_project: {
+              userId: userId,
+              project_view_id: loadedProjectView.id,
+            },
           },
-        },
-        include: {
-          appliedView: true,
-          unsavedView: true,
-        },
-      });
+          include: {
+            appliedView: true,
+            unsavedView: true,
+          },
+        }),
+        boardDefaultShowsSubtasks(userId),
+        hasBaseViewId && baseViewId != null
+          ? prisma.view.findFirst({
+              where: { id: baseViewId, project_view_id: loadedProjectView.id },
+            })
+          : Promise.resolve(null),
+      ]);
       const projectView = projectVisibleViewRelations({
         ...loadedProjectView,
         user_project_views: loadedUserProjectView ? [loadedUserProjectView] : [],
       }, userId);
       const user_project_view = projectView.user_project_views[0] ?? null;
-      const boardDefaultOn = await boardDefaultShowsSubtasks(userId);
       const markExplicitSubtask = persistExplicitSubtaskDraft(
         boardDefaultOn,
         req.body.board_subtask_explicit,
@@ -160,9 +171,7 @@ const route = taskWriteRoute({
       const baseView = hasBaseViewId
         ? baseViewId == null
           ? projectView.default_view
-          : await prisma.view.findFirst({
-              where: { id: baseViewId, project_view_id: projectView.id },
-            })
+          : fetchedBaseView
         : null;
       if (
         hasBaseViewId &&
@@ -291,6 +300,7 @@ const route = taskWriteRoute({
         }));
         const updated_user_project_view = await prisma.user_Project_View.update(
           {
+            relationLoadStrategy: "join",
             where: {
               id: user_Project_ViewId,
             },
@@ -444,6 +454,7 @@ const route = taskWriteRoute({
               updatedView
             );
             await prisma.user_Project_View.update({
+              relationLoadStrategy: "join",
               where: {
                 id: user_project_view.id,
               },
@@ -504,7 +515,7 @@ const route = taskWriteRoute({
 export const POST = route;
 
 const createUserProjectView = async (
-  userId: number,
+  userId: UserId | number,
   project_view_id: string
 ) => {
   const res = await prisma.user_Project_View.create({
