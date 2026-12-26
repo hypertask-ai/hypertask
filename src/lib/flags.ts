@@ -53,6 +53,7 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-7742-agent-chat-all",
   "htpr-9064-latest-updates-week",
   "htpr-9686-hide-left-sidebar",
+  "htpr-10584-parallel-mcp-auth",
   "htpr-9018-quick-tips",
   "htpr-9031-chip-starters",
   "htpr-10399-board-views-wrap-toggle",
