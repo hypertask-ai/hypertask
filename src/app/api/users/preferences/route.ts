@@ -182,6 +182,16 @@ export async function POST(request: NextRequest) {
       cardParts?: Prisma.InputJsonValue;
       leftSidebarHidden?: boolean;
     } = {};
+    const readExistingUserSetting = async () =>
+      prisma.userSetting.findUnique({
+        where: { userId: user.id },
+        select: { aiModelPreferences: true, emojiFrequency: true },
+      });
+    let existingUserSettingPromise:
+      | ReturnType<typeof readExistingUserSetting>
+      | undefined;
+    const getExistingUserSetting = () =>
+      (existingUserSettingPromise ??= readExistingUserSetting());
 
     for (const key of AI_CHAT_AUTO_OPEN_KEYS) {
       if (Object.hasOwn(body, key) && typeof body[key] !== "boolean") {
@@ -379,10 +389,7 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const existing = await prisma.userSetting.findUnique({
-        where: { userId: user.id },
-        select: { aiModelPreferences: true },
-      });
+      const existing = await getExistingUserSetting();
       data.aiModelPreferences = mergeAiModelPreferenceUpdates(
         existing?.aiModelPreferences as TAiModelPreferences | null | undefined,
         Object.fromEntries(
@@ -405,12 +412,7 @@ export async function POST(request: NextRequest) {
       }
       const stored =
         (data.aiModelPreferences as unknown as TAiModelPreferences | undefined) ??
-        ((
-          await prisma.userSetting.findUnique({
-            where: { userId: user.id },
-            select: { aiModelPreferences: true },
-          })
-        )?.aiModelPreferences as TAiModelPreferences | null | undefined);
+        ((await getExistingUserSetting())?.aiModelPreferences as TAiModelPreferences | null | undefined);
       data.aiModelPreferences = {
         ...(stored ?? {}),
         thinking: { enabled, effort },
@@ -516,10 +518,7 @@ export async function POST(request: NextRequest) {
           );
         }
       }
-      const existing = await prisma.userSetting.findUnique({
-        where: { userId: user.id },
-        select: { emojiFrequency: true },
-      });
+      const existing = await getExistingUserSetting();
       const prev =
         existing?.emojiFrequency &&
         typeof existing.emojiFrequency === "object" &&

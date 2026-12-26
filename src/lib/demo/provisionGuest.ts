@@ -189,6 +189,7 @@ async function createGeneratedViews({
   userId: number;
 }) {
   const projectView = await prisma.project_View.findUniqueOrThrow({
+    relationLoadStrategy: "join",
     where: { projectId },
     include: {
       default_view: true,
@@ -593,6 +594,7 @@ export async function provisionGuest(purpose: string): Promise<ProvisionedGuest>
     boardKind: purpose ? "generated" : "skeleton",
   });
   const userRecord = await prisma.user.findUniqueOrThrow({
+    relationLoadStrategy: "join",
     where: { id: owner.userId },
     include: USER_RECORD_INCLUDE,
   });
