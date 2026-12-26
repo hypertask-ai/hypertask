@@ -28,11 +28,11 @@ export const SetTaskWaitingOnInputSchema = z.object({
   userId: z.number().int().positive().max(2_147_483_647).nullable().optional().describe('Board member user ID to wait on, or null to clear.'),
   agentId: z.string().uuid().nullable().optional().describe('Board member agent ID to wait on, or null to clear the agent. Do not send with a userId.'),
   blockerCommentId: z.number().int().positive().max(2_147_483_647).nullable().optional().describe('Comment on this task explaining the blocker; null clears the marker. Send with userId to change both atomically.'),
-  reason: z.string().trim().min(1).max(500).optional().describe('Why the blocker is cleared. Required when an agent sets blockerCommentId to null on a task that has one; it is written in the note that says who cleared it.'),
+  reason: z.string().trim().min(1).max(500).optional().describe('Why the blocker is cleared; required when an agent clears an existing blockerCommentId.'),
 }).strict().refine((input) => input.userId !== undefined || input.blockerCommentId !== undefined || input.agentId !== undefined, { message: 'Provide userId, agentId, or blockerCommentId' });
 
 export const FollowTaskInputSchema = z.object({
-  action: z.enum(['follow', 'unfollow', 'star', 'unstar', 'remind', 'read']).describe('follow starts following the task, unfollow stops, star and unstar bookmark it privately, remind sets one reminder, read returns the current state.'),
+  action: z.enum(['follow', 'unfollow', 'star', 'unstar', 'remind', 'read']).describe('star is a private bookmark, remind sets one reminder, read returns the current state.'),
   taskId: z.number().int().positive().max(2_147_483_647).describe('Task database ID from get_tasks.'),
   remindAt: z.string().optional().describe('ISO 8601 date time for the reminder; required by remind and ignored by other actions.'),
 }).strict().refine((input) => input.action !== 'remind' || Boolean(input.remindAt), {
@@ -579,14 +579,14 @@ export function getMoveTaskBetweenBoardsBaseSchema() {
         .coerce.number()
         .int()
         .positive()
-        .describe('The destination board/project ID. Pass the task\'s current board, with target_section_id, to move it to another column on the same board.'),
+        .describe('Destination board ID. Pass the current board with target_section_id to change column.'),
       target_section_id: z
         .coerce.number()
         .int()
         .positive()
         .optional()
         .describe(
-          'Optional section/column ID on the target board. Use hypertask_section with action=list and the target project to find available section IDs.'
+          'Column ID on the target board, from hypertask_section list.'
         ),
     })
     .strict();
