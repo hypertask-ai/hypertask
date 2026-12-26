@@ -516,7 +516,10 @@ async function trySmartLabelBatch(
     if (!teamId) return false;
     const gatewayKey = await getTeamGatewayApiKey({ trustedTeamId: teamId });
     if (!gatewayKey) return false;
-    const holdsOn = typeof remainingSpendPathEnabled === "function" && await remainingSpendPathEnabled(teamId).catch(() => false);
+    const holdsOn = typeof remainingSpendPathEnabled === "function" && await remainingSpendPathEnabled(teamId).catch((error: unknown) => {
+      console.warn("[labelClassifier] Remaining spend path check failed", error instanceof Error ? error.name : "unknown");
+      return false;
+    });
     const gatewayFundingSource = gatewayFundingSourceForApiKey(gatewayKey);
     if (!batchEligibleFunding(gatewayFundingSource, await teamPlanAllowanceEnabled(teamId), holdsOn)) return false;
     if (!(await fundedBatchAllowed({ gatewayApiKey: gatewayKey, fundingSource: gatewayFundingSource, teamId, userId }))) return false;

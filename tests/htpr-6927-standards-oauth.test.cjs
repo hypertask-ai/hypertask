@@ -65,7 +65,7 @@ test('authorization-server metadata supports code, S256 PKCE and public register
   delete process.env.JWT_ISSUER
   delete process.env.NEXT_PUBLIC_BASEURL
   try {
-    const response = await loader()('src/app/.well-known/oauth-authorization-server/route.ts').GET()
+    const response = await loader(flagOff)('src/app/.well-known/oauth-authorization-server/route.ts').GET()
     assert.equal(response.status, 200)
     assert.equal(response.headers.get('Cache-Control'), 'public, max-age=3600')
     assert.deepEqual(await response.json(), {
@@ -76,7 +76,7 @@ test('authorization-server metadata supports code, S256 PKCE and public register
     })
     process.env.JWT_ISSUER = 'https://issuer.fixture.invalid'
     process.env.NEXT_PUBLIC_BASEURL = 'https://app.fixture.invalid'
-    const configured = await (await loader()('src/app/.well-known/oauth-authorization-server/route.ts').GET()).json()
+    const configured = await (await loader(flagOff)('src/app/.well-known/oauth-authorization-server/route.ts').GET()).json()
     assert.equal(configured.issuer, process.env.JWT_ISSUER)
     assert.equal(configured.authorization_endpoint, `${process.env.NEXT_PUBLIC_BASEURL}/oauth/authorize`)
   } finally {
