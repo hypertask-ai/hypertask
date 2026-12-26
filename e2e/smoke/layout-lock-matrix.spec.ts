@@ -130,7 +130,7 @@ const threadEdges = (page: Page) => page.evaluate(() => {
   }
 })
 
-async function settle(page: Page, targets: Record<string, Target>, required: string[] = []) {
+async function settle(page: Page, targets: Record<string, Target>, required: string[], layout: ReturnType<typeof matrixBaselineLayout>) {
   await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
   await page.waitForLoadState('networkidle', { timeout: 2_000 }).catch(() => undefined)
   let previous = ''
@@ -138,6 +138,7 @@ async function settle(page: Page, targets: Record<string, Target>, required: str
   let stable = false
   const deadline = Date.now() + 8_000
   while (!stable && Date.now() < deadline) {
+    await scrollToBaselinePosition(page, layout)
     actual = await measure(page, targets)
     const next = JSON.stringify(actual)
     stable = previous === next && required.every(name => actual[name])
@@ -240,8 +241,7 @@ for (const definition of selected) {
           found.push(`${label}: comment box still hidden 3s after the window changed width`)
         }
         const required = Object.keys(expected ?? {}).filter(name => width >= 768 || name !== 'ai-sidebar')
-        await scrollToBaselinePosition(page, matrixBaselineLayout(definition.name, width, state))
-        const { actual, stable } = await settle(page, definition.targets, required)
+        const { actual, stable } = await settle(page, definition.targets, required, matrixBaselineLayout(definition.name, width, state))
         if (width < 768) actual['ai-sidebar'] = null
         measurements.push({ label, actual })
         if (!stable) found.push(`${label}: layout never settled within 8s`)

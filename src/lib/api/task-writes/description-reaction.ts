@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { taskWriteRoute, type TaskWriteRoute } from "./route";
+import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { sendDataNewCommentFCM } from "@/utils/controllers/FCM";
 import checkReminderAndCreateNotification from "@/utils/controllers/notifications/creation-service/check-reminder_create-notification";
@@ -132,7 +133,7 @@ export const POST: TaskWriteRoute = async (request, session) => {
   }
 };
 
-const sendNotification = async(reaction:any,afterAppDomain:string,userId:number)=>{
+const sendNotification = async(reaction:any,afterAppDomain:string,userId:UserId | number)=>{
     const devices = await prisma.subscribedDevices.findMany({
         where:{
             user:{

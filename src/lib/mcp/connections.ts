@@ -1,6 +1,7 @@
+import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 
-export async function listOwnedConnections(userId: number) {
+export async function listOwnedConnections(userId: UserId | number) {
   const authorizedCodes = await prisma.oAuthAuthorizationCode.findMany({
     where: { user_id: userId, used: true },
     include: {

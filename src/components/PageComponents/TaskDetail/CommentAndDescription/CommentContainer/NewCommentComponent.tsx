@@ -42,8 +42,10 @@ import { getTaskDraftContent } from "@/components/RTE/draftSync";
 import { AudioButton } from "@/components/RTE/Components/AudioButton";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_9939_INSTANT_TICKET_OPEN_FLAG } from "@/lib/flags/keys";
+import { HTPR_10738_STEADY_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-10738-steady-ticket-rows";
 
 const MOBILE_DOCK_FALLBACK_HEIGHT = 64;
+const RESTING_PHONE_COMPOSER_HEIGHT = 74;
 
 export function inboxActionsRowClassName(currentId: string | undefined, dropSelectedBoxClass: boolean): string {
   const rowClassName = "mb-[8px] flex items-center justify-evenly gap-[8px] text-text-light-gray";
@@ -57,7 +59,9 @@ const NewCommentComponent = () => {
       const openingSnippetRef = useRef(false);
       const [showTaskOptions, setShowTaskOptions] = useState(true);
       const [manualEditorHeight, setManualEditorHeight] = useState<number | null>(null);
-      const [composerHeight, setComposerHeight] = useState(0);
+      const _mbl = useContext(MobileViewContext);
+      const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
+      const [composerHeight, setComposerHeight] = useState(steadyRows && _mbl ? RESTING_PHONE_COMPOSER_HEIGHT : 0);
       const [viewportMetrics, setViewportMetrics] = useState<{
         layoutViewportHeight: number;
         visualViewportHeight: number;
@@ -79,7 +83,6 @@ const NewCommentComponent = () => {
         : null;
       const {redirectAPI} = useSaveContent()
       const [currentUser, _setCurrentUser] = useRecoilState(currentUserAtom);
-      const _mbl = useContext(MobileViewContext);
       const pathname = usePathname();
       const dockVisible = shouldShowMobileDock(pathname);
       const [composerOpen, setMobileCommentComposerOpen] = useRecoilState(
@@ -528,6 +531,7 @@ const NewCommentComponent = () => {
                       <TaskOptions show={showTaskOptions}/>
                       <div className="rounded-lg [.ht-square-corners_&]:rounded-[4px] bg-newcomment-well px-[12px] py-[4px]">
                       {shouldRenderCommentEditor ? (
+                      <Suspense fallback={<NewCommentPlaceholder isMbl={_mbl} showIdleMic onIdleDictation={handleIdleDictation} />}>
                       <Tiptap
                         key={`comment-input-${_parsedTask.id}`}
                         allowPerks={allowPerks}
@@ -548,6 +552,7 @@ const NewCommentComponent = () => {
                         reply={replyQuote}
                         createNewComment={editMode==="comment" || editMode === "new-comment-ai"}
                       />
+                      </Suspense>
                       ) : (
                         <NewCommentPlaceholder
                           isMbl={_mbl}

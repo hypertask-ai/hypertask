@@ -1,5 +1,6 @@
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import { reportError } from "@/lib/errors/reportError";
+import { RefusalError, refusalResponse } from "@/lib/api/refusal";
 import { renderPrompt } from "@/lib/ai/prompts/registry";
 import { NextRequest, NextResponse } from "next/server";
 import { generateText, Output } from "ai";
@@ -22,7 +23,6 @@ import {
 } from "@/utils/controllers/projects/boardQuota";
 import { createOnboardingSampleBoardProject } from "@/utils/controllers/users/completeOnboardingStep";
 import {
-  IdempotencyInProgressError,
   normalizeIdempotencyKey,
   withIdempotency,
 } from "@/lib/mcp/idempotency/idempotencyStore";
@@ -391,15 +391,15 @@ export async function POST(request: NextRequest) {
       idempotencyKey,
       { prompt, teamId: team.id, skipAi: body.skipAi },
       produceBoard,
-    );
-    return NextResponse.json(responseBody);
+    ).catch((error: unknown) => {
+      if (error instanceof RefusalError) return refusalResponse(error.refusal, request);
+      throw error;
+    });
+    return responseBody instanceof Response ? responseBody : NextResponse.json(responseBody);
   } catch (error) {
     if (isPlanLimitReachedError(error)) {
       const refusal = planLimitResponse(error);
       return NextResponse.json(refusal.body, { status: 402 });
-    }
-    if (error instanceof IdempotencyInProgressError) {
-      return NextResponse.json({ error: error.message }, { status: 409 });
     }
     if (error instanceof BoardGenerationRequestError) {
       return NextResponse.json(

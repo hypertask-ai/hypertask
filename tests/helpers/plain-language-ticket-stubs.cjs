@@ -6,7 +6,6 @@ const stub = {
   plainLanguageTicketRefusalMessage: () => "",
 };
 module.exports = {
-  "@/lib/tickets/plainLanguageTicket.mjs": stub,
   "@/lib/tickets/plainLanguageTicket": stub,
   "@/lib/tickets/plainLanguageTicketEnforcement": stub,
 };

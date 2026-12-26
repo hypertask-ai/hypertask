@@ -1,4 +1,5 @@
 import { agentIdSchema, userIdSchema } from "@/lib/identity"
+import type { AgentId, UserId } from "@/lib/ids";
 import {
   isVisibilityOnlyBody,
   setOwnedAgentVisibility,
@@ -488,8 +489,8 @@ function describe(agent: AgentLifecycleRecord) {
 }
 
 async function updateOwnAgentProfile(
-  userId: number,
-  agentId: string,
+  userId: UserId | number,
+  agentId: AgentId | string,
   body: AgentPatchBody
 ): Promise<NextResponse> {
   const data: { displayName?: string; photoURL?: string } = {}
