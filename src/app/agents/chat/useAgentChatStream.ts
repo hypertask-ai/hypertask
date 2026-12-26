@@ -203,7 +203,8 @@ export function useAgentChatStream({
           .then((loaded) => {
             if (myGen === rosterGenRef.current) setAgents(loaded);
           })
-          .catch(() => {
+          .catch((error: unknown) => {
+            console.warn("[agent-chat] Could not refresh the agent list", error instanceof Error ? error.message : String(error));
           });
       };
       channel.bind(AGENT_CHAT_EVENT, onChatEvent);

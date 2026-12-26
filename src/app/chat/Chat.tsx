@@ -458,7 +458,13 @@ export default function Chat({ initialSessionId }: ChatProps) {
     sessionsBeforeNewSession.current = null;
     const path = buildFullScreenChatPath(returnPath, newSession.id);
     window.history.replaceState(null, "", path);
-    const focusComposer = () => { try { editor?.view.dom.focus(); } catch {} };
+    const focusComposer = () => {
+      try {
+        editor?.view.dom.focus();
+      } catch (error) {
+        console.warn("[chat] Could not focus the message box", error instanceof Error ? error.message : String(error));
+      }
+    };
     const first = setTimeout(focusComposer, 0);
     const retry = setTimeout(() => {
       if (!(editor?.view.hasFocus?.() ?? false)) focusComposer();
