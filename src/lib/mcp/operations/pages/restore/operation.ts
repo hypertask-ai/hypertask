@@ -1,3 +1,4 @@
+import { internalServerProblem } from '@/lib/api/problemDetails'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { standalonePagesEnabled } from '@/utils/controllers/pages/standalonePagesEnabled'
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
@@ -120,7 +121,7 @@ export async function POST(request: NextRequest) {
     }
   } catch (error) {
     reportMcpOperationCrash(request, error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return internalServerProblem(error, request)
   }
 
   })(request)

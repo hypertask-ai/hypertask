@@ -19,6 +19,8 @@ export type McpUnauthorizedReason =
 
 export const MCP_LOGIN_RECOVERY_MESSAGE =
   'Open https://app.hypertask.ai/agents. An owner can renew the same agent: hypertask agents rotate-token --id <agent-id> --management-key <owner-management-key>. The old token stops working. Then run: hypertask login --token <new-token>. Replace environment or explicit tokens at their source. Revoked tokens cannot be refreshed. Do not create another identity. Older CLI? Update available: https://github.com/hypertask-ai/cli/releases/latest; run: curl -fsSL https://raw.githubusercontent.com/hypertask-ai/cli/main/scripts/install.sh | bash'
+export const MCP_MISSING_TOKEN_MESSAGE =
+  'Authentication required. Sign in with: hypertask login --name <agent-name>, or pass a token you already have in the Authorization: Bearer <token> header. To save that token, run: hypertask login --token <token>. If you did send a token, it was not accepted. Agents and their access: https://app.hypertask.ai/agents'
 export const MCP_LEGACY_TOKEN_MESSAGE =
   `This token predates refresh support and cannot be refreshed. ${MCP_LOGIN_RECOVERY_MESSAGE}`
 export const MCP_AGENT_REVOKED_MESSAGE =
@@ -46,6 +48,8 @@ export function createUnauthorizedResponse(message?: string, reason?: McpUnautho
       ? MCP_AGENT_REVOKED_MESSAGE
       : reason === 'agent_token_superseded'
       ? MCP_AGENT_TOKEN_SUPERSEDED_MESSAGE
+      : reason === undefined || reason === 'missing_token'
+      ? MCP_MISSING_TOKEN_MESSAGE
       : `Authentication required. ${MCP_LOGIN_RECOVERY_MESSAGE}`,
   }
   
