@@ -1,25 +1,20 @@
 
 import { z } from 'zod';
 import {
-  createTaskIdentificationBaseSchema,
-  ticketNumberSchema,
-} from './common/task-identification';
+  pageIdentifierFields,
+  pageIdentifierSchema,
+  pagesGetOperation,
+  pagesListOperation,
+  pagesRestoreOperation,
+  pagesSearchOperation,
+} from '../../mcp/registry/pages';
+import { createTaskIdentificationBaseSchema } from './common/task-identification';
 
 const PAGE_CONTENT_MAX_LENGTH = 100_000;
 const PAGE_TITLE_MAX_LENGTH = 500;
 const PAGE_NOTE_MAX_LENGTH = 1_000;
-const PAGE_SEARCH_QUERY_MAX_LENGTH = 200;
 
-const pageIdentifierSchema = z.union([
-  z.coerce.number().int().positive('id must be a positive integer or page publicId'),
-  z.string().trim().min(1, 'id cannot be empty').max(100, 'id cannot exceed 100 characters'),
-]);
 type PageIdentifier = z.infer<typeof pageIdentifierSchema>;
-
-const pageIdentifierFields = {
-  id: pageIdentifierSchema.optional(),
-  page_id: pageIdentifierSchema.optional(),
-};
 
 function validatePageIdentifierAlias(
   data: { id?: PageIdentifier; page_id?: PageIdentifier },
@@ -107,12 +102,7 @@ export function getGetPageInputSchema() {
 }
 
 export function getGetPageBaseSchema() {
-  return z
-    .object({
-      ...pageIdentifierFields,
-      format: z.enum(['markdown', 'html']).default('markdown'),
-    })
-    .strict();
+  return pagesGetOperation.request;
 }
 
 export const GetPageInputSchema = getGetPageInputSchema();
@@ -166,14 +156,7 @@ export const UpdatePageInputSchema = getUpdatePageInputSchema();
 export type UpdatePageInput = z.infer<typeof UpdatePageInputSchema>;
 
 export function getListPagesInputSchema() {
-  return z
-    .object({
-      task_id: z.coerce.number().int().positive('task_id must be a positive integer').optional(),
-      ticket_number: ticketNumberSchema.optional(),
-      unique_index: z.coerce.number().int().positive('unique_index must be a positive integer').optional(),
-      project_id: z.coerce.number().int().positive('project_id must be a positive integer').optional(),
-    })
-    .strict()
+  return pagesListOperation.request
     .refine(
       (data) => {
         const hasTaskIdentifier =
@@ -216,36 +199,14 @@ export const ListPagesInputSchema = getListPagesInputSchema();
 export type ListPagesInput = z.infer<typeof ListPagesInputSchema>;
 
 export function getSearchPagesInputSchema() {
-  return z
-    .object({
-      query: z
-        .string()
-        .trim()
-        .min(1, 'query cannot be empty')
-        .max(
-          PAGE_SEARCH_QUERY_MAX_LENGTH,
-          `query cannot exceed ${PAGE_SEARCH_QUERY_MAX_LENGTH} characters`
-        ),
-    })
-    .strict();
+  return pagesSearchOperation.request;
 }
 
 export const SearchPagesInputSchema = getSearchPagesInputSchema();
 export type SearchPagesInput = z.infer<typeof SearchPagesInputSchema>;
 
 export function getPageHistoryBaseSchema() {
-  return z
-    .object({
-      action: z.enum(['versions', 'restore', 'archive']),
-      ...pageIdentifierFields,
-      version_id: z.coerce
-        .number()
-        .int()
-        .positive('version_id must be a positive integer')
-        .optional()
-        .describe('Required when action is restore.'),
-    })
-    .strict();
+  return pagesRestoreOperation.request;
 }
 
 export function getPageHistoryInputSchema() {
