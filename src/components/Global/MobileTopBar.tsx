@@ -52,6 +52,8 @@ const MobileTopBar = ({
     fallbackTitle = "Inbox";
   } else if (pathname?.startsWith("/search")) {
     fallbackTitle = "Search";
+  } else if (pathname?.startsWith("/my-tasks")) {
+    fallbackTitle = calendarTitle ?? "";
   }
 
   return (

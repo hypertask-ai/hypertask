@@ -112,13 +112,13 @@ test("mobile agenda cards show the blocked indicator", () => {
           jsx: true,
           alias: { "@": path.join(root, "src") },
         });
-    const { AgendaRow } = jiti(
-      modulePath("src/components/PageComponents/Calendar/MobileCalendar.tsx"),
+    const { default: TapToOpenTaskCard } = jiti(
+      modulePath("src/components/PageComponents/Kanban/KanbanTaskComponents/TapToOpenTaskCard.tsx"),
     );
     const renderAgendaRow = (calendarTask) =>
       new JSDOM(
         renderToStaticMarkup(
-          React.createElement(AgendaRow, {
+          React.createElement(TapToOpenTaskCard, {
             task: calendarTask,
             project: undefined,
             hasDraft: false,

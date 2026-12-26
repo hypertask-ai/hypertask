@@ -3,10 +3,12 @@
 import BackButton from "@/components/Buttons/BackButton";
 import { SplitTitle } from "@/components/Common/TaskRowComponents/TaskListRow";
 import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/AppShellRail";
+import TapToOpenTaskCard from "@/components/PageComponents/Kanban/KanbanTaskComponents/TapToOpenTaskCard";
 import TableView from "@/components/PageComponents/Kanban/TableView/TableView";
+import { useGetUserDrafts } from "@/hooks/General/useGetUserDrafts";
 import useClickOutside from "@/hooks/MultiPages/useClickOutside";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9931_STOP_STARTUP_REFETCHES_FLAG, HTPR_9943_DEFER_INBOX_SPLIT_AND_DEDUP_FLAG } from "@/lib/flags/keys";
+import { HTPR_10891_MY_TASKS_PHONE_CARDS_FLAG, HTPR_9931_STOP_STARTUP_REFETCHES_FLAG, HTPR_9943_DEFER_INBOX_SPLIT_AND_DEDUP_FLAG } from "@/lib/flags/keys";
 import {
   buildMyTasksListUrl,
   createMyTasksReconcileRunner,
@@ -19,7 +21,7 @@ import { PriorityConstants, type IPrioritiesConstants } from "@/lib/constants/co
 import { MOBILE_TARGET } from "@/lib/configs/general.config";
 import { myTasksOverdueCountsAPIRoute } from "@/lib/constants/APIRouteConstants";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
-import { useRecoilState, useRecoilValue } from "@/lib/state";
+import { useRecoilState, useRecoilValue, useSetRecoilState } from "@/lib/state";
 import {
   countMyTasksOverdue,
   getMyTasksSplitIndex,
@@ -45,7 +47,7 @@ import {
 import { returnIfModalOrInputActive } from "@/utils/helperFunctions/helperFunctions";
 import { ISection, IUser } from "@/models/model";
 import type { TBoardSortingViewMode } from "@/models/Views/model";
-import { appShellRailAtom,
+import { appShellRailAtom, mobileTopBarTitleAtom,
   myTasksTableColumnsPickerRequestAtom, showCommandsAtom } from "@/store";
 import styles from "@/styles/search.module.scss";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -101,6 +103,9 @@ const MyTasks = ({
   initialViewId = null,
 }: IProps) => {
   const isMbl = useContext(MobileViewContext);
+  const phoneCards = useFlag(HTPR_10891_MY_TASKS_PHONE_CARDS_FLAG) && isMbl;
+  const setMobileTopBarTitle = useSetRecoilState(mobileTopBarTitleAtom);
+  const { draftTaskIds } = useGetUserDrafts(phoneCards ? currentUser.id : undefined);
   const appShellRailOn = useRecoilValue(appShellRailAtom) && !isMbl;
   const showCommands = useRecoilValue(showCommandsAtom);
   const router = useRouter();
@@ -366,6 +371,12 @@ const MyTasks = ({
     runtimeContext, allTasksForBoardTabs, filteredSections, totalCount, tabLength, tabOverdue, viewOverdueCounts,
   } = useMyTasksDerivedState({ views, activeViewId, viewConfig, sections, prioritySelection, boards, runningTimerEntries, splitIndex, dateFilterVersion, remoteOverdueCounts });
 
+  useEffect(() => {
+    if (!phoneCards) return;
+    setMobileTopBarTitle(`My Tasks · ${totalCount}`);
+    return () => setMobileTopBarTitle(null);
+  }, [phoneCards, setMobileTopBarTitle, totalCount]);
+
   const activeTabs = useMemo(() => {
     if (groupBy === "time") {
       return ["All", ...availableBoards.map((board) => board.title)];
@@ -624,64 +635,79 @@ const MyTasks = ({
     />
   ));
 
+  const viewTabs = (
+    <MyTasksViewTabs
+      views={views}
+      activeViewId={activeViewId}
+      dirty={dirty}
+      busy={viewBusy}
+      onSelect={selectView}
+      onSave={() => void saveView()}
+      onReset={resetView}
+      onSaveAs={(name) => void createView(name)}
+      onRename={(viewId, name) => void renameView(viewId, name)}
+      onDelete={(viewId) => void deleteView(viewId)}
+      onSetDefault={(viewId) => void setDefaultView(viewId)}
+      overdueAll={viewOverdueCounts.all}
+      saveBelow={phoneCards}
+      overdueByViewId={viewOverdueCounts.byViewId}
+    />
+  );
+  const viewControls = (
+    <MyTasksViewControls
+      boards={boards}
+      config={viewConfig}
+      onChange={updateViewConfig}
+      tableColumnsEnabled={tableColumnsFeatureEnabled && !phoneCards}
+      singleRow={phoneCards}
+      snoozeEnabled
+      onOpenTableColumns={openTableColumnsPicker}
+      onOpenKanbanFilters={() => {
+        updateViewConfig((current) =>
+          migrateFlatFiltersToFilterSettings(
+            current,
+            new Map(
+              boards.flatMap((board) =>
+                board.labels.map((label) => [label.id, label.name] as const),
+              ),
+            ),
+          ),
+        );
+        setKanbanFiltersOpen(true);
+      }}
+    />
+  );
+
   const content = (
     <div
       suppressHydrationWarning
       data-testid="my-tasks-panel"
-      className={`py-9 h-screen min-h-0 overflow-hidden bg-containerBackground flex-col rounded-[4px] my-0 w-full flex linksModal ${styles.links_modal} ${styles.phone_layout}`}
+      className={`${phoneCards ? "" : "py-9"} h-screen min-h-0 overflow-hidden bg-containerBackground flex-col rounded-[4px] my-0 w-full flex linksModal ${styles.links_modal} ${styles.phone_layout}`}
     >
-      <div className="mb-4 px-[16px] @md:!px-[78px]">
-          <MyTasksViewTabs
-            views={views}
-            activeViewId={activeViewId}
-            dirty={dirty}
-            busy={viewBusy}
-            onSelect={selectView}
-            onSave={() => void saveView()}
-            onReset={resetView}
-            onSaveAs={(name) => void createView(name)}
-            onRename={(viewId, name) => void renameView(viewId, name)}
-            onDelete={(viewId) => void deleteView(viewId)}
-            onSetDefault={(viewId) => void setDefaultView(viewId)}
-            overdueAll={viewOverdueCounts.all}
-            overdueByViewId={viewOverdueCounts.byViewId}
-          />
+      {phoneCards ? (
+        <div data-testid="my-tasks-phone-controls" className="flex items-start gap-2 px-4 pt-1">
+          <div className="min-w-0 flex-1">{viewTabs}</div>
+          {viewControls}
         </div>
-
-      <div data-testid="my-tasks-toolbar" className="flex gap-2 px-[16px] @md:!px-[88px]">
-        <span className="flex items-baseline gap-2 font-bold text-subheading text-white-black">
-          <p data-testid="my-tasks-title">My Tasks</p>
-          <span className="text-content font-normal text-text-light-gray">
-            {totalCount}
-          </span>
-          <span className="sr-only">Live list updates on</span>
-        </span>
-        <MyTasksViewControls
-          boards={boards}
-          config={viewConfig}
-          onChange={updateViewConfig}
-          tableColumnsEnabled={tableColumnsFeatureEnabled}
-          snoozeEnabled
-          onOpenTableColumns={openTableColumnsPicker}
-          onOpenKanbanFilters={() => {
-            updateViewConfig((current) =>
-              migrateFlatFiltersToFilterSettings(
-                current,
-                new Map(
-                  boards.flatMap((board) =>
-                    board.labels.map((label) => [label.id, label.name] as const),
-                  ),
-                ),
-              ),
-            );
-            setKanbanFiltersOpen(true);
-          }}
-        />
-      </div>
+      ) : (
+        <>
+          <div className="mb-4 px-[16px] @md:!px-[78px]">{viewTabs}</div>
+          <div data-testid="my-tasks-toolbar" className="flex gap-2 px-[16px] @md:!px-[88px]">
+            <span className="flex items-baseline gap-2 font-bold text-subheading text-white-black">
+              <p data-testid="my-tasks-title">My Tasks</p>
+              <span className="text-content font-normal text-text-light-gray">
+                {totalCount}
+              </span>
+              <span className="sr-only">Live list updates on</span>
+            </span>
+            {viewControls}
+          </div>
+        </>
+      )}
 
       {false}
 
-      <div data-testid="my-tasks-list" className="mt-3 flex-1 min-h-0 w-full">
+      <div data-testid="my-tasks-list" className={`${phoneCards ? "mt-1" : "mt-3"} flex-1 min-h-0 w-full`}>
         <MyTasksBulkSelectionProvider
           resetSelectionKey={`${activeViewId ?? "all"}:${splitIndex}:${prioritySelection
             .map((priority) => priority.priority_index)
@@ -704,6 +730,18 @@ const MyTasks = ({
           }
           myTasksSectionOverdueCounts={sectionOverdueCounts}
           enableMyTasksBulkSelection
+          renderCard={
+            phoneCards
+              ? (task, onOpen) => (
+                  <TapToOpenTaskCard
+                    task={task}
+                    project={task.project}
+                    hasDraft={draftTaskIds.has(task.id)}
+                    onOpen={onOpen}
+                  />
+                )
+              : undefined
+          }
         />
         <MyTasksBulkActionBar />
         </MyTasksBulkSelectionProvider>
@@ -741,7 +779,7 @@ const MyTasks = ({
       ) : (
         content
       )}
-      <BackButton left={appShellRailOn ? 56 : undefined} />
+      {!phoneCards && <BackButton left={appShellRailOn ? 56 : undefined} />}
       {kanbanFiltersOpen && (
         <MyTasksKanbanFilterModal
           boards={boards}

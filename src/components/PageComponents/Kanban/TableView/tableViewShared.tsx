@@ -50,6 +50,7 @@ export type TableViewProps = {
   onMyTasksVisibleColumnsChange?: (columns: string[]) => void;
   myTasksSectionOverdueCounts?: number[];
   enableMyTasksBulkSelection?: boolean;
+  renderCard?: (task: ITask, onOpen: () => void) => ReactNode;
 };
 
 export const TASK_SHORTCUT_COMMAND_MODES: Partial<

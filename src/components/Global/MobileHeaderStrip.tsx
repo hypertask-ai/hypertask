@@ -147,6 +147,8 @@ const MobileHeaderStrip = ({
     return <Strip lead={calendarTitle ?? "Calendar"} items={[]} />;
   if (pathname?.startsWith("/search"))
     return <Strip lead="Search" items={[]} />;
+  if (pathname?.startsWith("/my-tasks") && calendarTitle)
+    return <Strip lead={calendarTitle} items={[]} />;
   if (project) return <BoardStrip project={project} />;
   return <div className="flex-1" />;
 };
