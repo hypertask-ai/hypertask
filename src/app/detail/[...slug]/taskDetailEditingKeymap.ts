@@ -101,6 +101,7 @@ export function taskDetailEditingKeymap(context: TaskDetailKeyboardContext & { c
       if (i === -1) return { stop: true };
       const prev = i > 0 ? sectionsForProjectTQ[i - 1] : null;
       if (prev) moveTaskToNextColumn(prev);
+      return undefined;
     },
     },
 
@@ -190,6 +191,7 @@ export function taskDetailEditingKeymap(context: TaskDetailKeyboardContext & { c
         navigate("Calendar");
         return { stop: true };
       }
+      return undefined;
     },
     },
 
@@ -228,6 +230,7 @@ export function taskDetailEditingKeymap(context: TaskDetailKeyboardContext & { c
         updateActiveItemAndItemInView(currentTask.id);
         return { stop: true, value: toggleDueDate() };
       }
+      return undefined;
     },
     },
 
@@ -274,6 +277,7 @@ export function taskDetailEditingKeymap(context: TaskDetailKeyboardContext & { c
         if (!isSummaryExpanded) scrollVirtualize("description");
         return { stop: true, value: setIsSummaryExpand((prev) => !prev) };
       }
+      return undefined;
     },
     },
 
@@ -288,6 +292,7 @@ export function taskDetailEditingKeymap(context: TaskDetailKeyboardContext & { c
         updateActiveItemAndItemInView(currentTask.id);
         return { stop: true, value: togglePriorityModal() };
       }
+      return undefined;
     },
     },
   ];

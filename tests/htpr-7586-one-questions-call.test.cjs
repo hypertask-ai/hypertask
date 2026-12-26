@@ -69,7 +69,6 @@ async function withSidebar(options, check) {
     "./GuestBoardSpotlight": { GuestBoardSpotlight: () => null },
     "@/utils/generateTime": { default: () => "now" },
     "./taskSummaryAction": { taskSummaryActionFor: () => ({ label: "Summarize the current task", prompt: "/i Summarize the current task" }) },
-    "@/lib/flags/definitions/htpr-9031-chip-starters": { HTPR_9031_CHIP_STARTERS_FLAG: "htpr-9031-chip-starters" },
     "@/hooks/General/useHydrated": { useHydrated: () => true },
     "./MessageItem": { MessageItem: ({ message }) => React.createElement("div", null, message.content) },
     "./TypingIndicator": { TypingIndicator: () => React.createElement("span", null, "Loading") },

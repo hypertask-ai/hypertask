@@ -13,6 +13,7 @@ import {
   IMAGE_FALLBACK_MIME,
 } from "@/utils/helperFunctions/getFileTypeFromUrl";
 import { isBrowserRenderableImage } from "@/lib/media/browserRenderableImage";
+import { imageBox, MEDIA_MAX_HEIGHT as MAX_HEIGHT } from "./mediaBox";
 import "./styles.scss";
 
 const Spinner = ({ radiusClass }: { radiusClass: string }) => (
@@ -48,8 +49,6 @@ const UnrenderableMedia = ({
     <span className="shrink-0 opacity-60">preview unavailable</span>
   </a>
 );
-
-const MAX_HEIGHT = 320;
 
 const calculateProperDimensions = (
   naturalWidth: number,
@@ -95,9 +94,9 @@ export const ResizableMediaNodeView = ({
   updateAttributes,
   deleteNode,
 }: NodeViewProps) => {
-  const [mediaType, setMediaType] = useState<"img" | "video">();
+  const mediaType: "img" | "video" | null = node.attrs["media-type"];
+  const isLoading = !!node.attrs.isLoading;
   const [imageFailed, setImageFailed] = useState(false);
-  const [isLoading, setIsLoading] = useState<boolean>(!!node.attrs.isLoading);
   const [dimensionsCalculated, setDimensionsCalculated] =
     useState<boolean>(false);
 
@@ -111,11 +110,6 @@ export const ResizableMediaNodeView = ({
   useEffect(() => {
     setImageFailed(false);
   }, [node.attrs.src]);
-
-  useEffect(() => {
-    setMediaType(node.attrs["media-type"]);
-    setIsLoading(!!node.attrs.isLoading);
-  }, [node.attrs]);
 
   const [aspectRatio, setAspectRatio] = useState(0);
   const [proseMirrorContainerWidth, setProseMirrorContainerWidth] = useState(0);
@@ -345,21 +339,8 @@ export const ResizableMediaNodeView = ({
     });
   };
 
-  const [isFloat, setIsFloat] = useState<boolean>();
-
-  useEffect(() => {
-    setIsFloat(node.attrs.dataFloat);
-  }, [node.attrs]);
-
-  const [isAlign, setIsAlign] = useState<boolean>();
-
-  useEffect(() => {
-    setIsAlign(node.attrs.dataAlign);
-  }, [node.attrs]);
-
   const imageRadiusClass = "rounded-[4px]";
-  const shownMediaType = mediaType ?? node.attrs["media-type"];
-  const loadingRadiusClass = shownMediaType === "video" ? "rounded-lg" : imageRadiusClass;
+  const loadingRadiusClass = mediaType === "video" ? "rounded-lg" : imageRadiusClass;
 
   const currentWidth = node.attrs.width || "300";
   const currentHeight = node.attrs.height || "200";
@@ -371,13 +352,13 @@ export const ResizableMediaNodeView = ({
     <NodeViewWrapper
       as="article"
       className={`
-        media-node-view not-prose transition-all ease-in-out w-full
-        ${(isFloat && `f-${node.attrs.dataFloat}`) || ""}
-        ${(isAlign && `justify-${node.attrs.dataAlign}`) || ""}
+        media-node-view not-prose relative my-2 flex w-full
+        ${node.attrs.dataFloat ? `f-${node.attrs.dataFloat}` : ""}
+        ${node.attrs.dataAlign ? `justify-${node.attrs.dataAlign}` : ""}
         ${isLoading ? "is-loading" : ""}
       `}
     >
-      <div className="w-fit flex relative group transition-all ease-in-out">
+      <div className="w-fit flex relative group">
         {mediaType === "img" && !canRenderImage && (
           <UnrenderableMedia
             src={normalizeImageSource(node.attrs.src)}
@@ -396,14 +377,7 @@ export const ResizableMediaNodeView = ({
             ref={setMediaElement}
             className={`${imageRadiusClass} ${isLoading ? "opacity-50" : ""}`}
             alt={node.attrs.alt || node.attrs.src}
-            style={{
-              width: `${currentWidth}px`,
-              height: `${currentHeight}px`,
-              maxHeight: `${dynamicMaxHeight}px`,
-              objectFit: "contain",
-            }}
-            width={currentWidth}
-            height={currentHeight}
+            {...imageBox(node.attrs.width, node.attrs.height)}
           />
         )}
 
