@@ -63,7 +63,7 @@ export default function AIChatClosedLayout({
     "outline-none",
     mobileTopBarVisible &&
       "mobile-tab-bar-content max-md:pt-[var(--mobile-top-bar-h)]",
-    mobileTabBarVisible && "max-md:pb-[var(--mobile-dock-h,64px)]",
+    mobileTabBarVisible && "max-md:pb-[var(--mobile-dock-h,calc(65px+env(safe-area-inset-bottom,0px)))]",
     mobilePullCommandEnabled && "mobile-pull-command-enabled"
   );
 

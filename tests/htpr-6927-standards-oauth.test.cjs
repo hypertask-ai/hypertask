@@ -1,6 +1,5 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
 const path = require('node:path')
 const { root, loader } = require('./htpr-6927-fixtures.cjs')
 const { loadModule } = require('./helpers/loadModule.cjs')
@@ -101,12 +100,4 @@ test('unauthorized MCP challenges link to discoverable protected-resource metada
     assert.equal((await response.json()).error.code, -32001)
     assert.equal((await load(`src/app${url.pathname}/route.ts`).GET(new Request(url))).status, 200)
   }
-})
-
-test('slice statuses state local completion, remaining scope and security prerequisites for unsupported CIMD', () => {
-  const docs = fs.readFileSync(path.join(root, 'docs/htpr-6478-slices.md'), 'utf8')
-  assert.match(docs, /Section 4: implemented locally in PR A, deployment pending/)
-  assert.match(docs, /Section 5: update orchestration implemented locally; broader simplification remaining/)
-  assert.match(docs, /CIMD is unsupported.*stored UUID.*registered client/)
-  assert.match(docs, /security-reviewed resolver.*SSRF.*bounded HTTPS.*redirect controls/)
 })

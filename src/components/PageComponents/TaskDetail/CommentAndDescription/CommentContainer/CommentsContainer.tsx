@@ -1,6 +1,6 @@
 import { useCommentsContext } from "@/lib/contexts/CommentsContext";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
-import { Suspense, useContext, useMemo, useRef } from "react";
+import { useContext, useMemo, useRef } from "react";
 import CommentBodyDesktop from "./CommentBodyDesktop";
 import CommentCreatedBy from "./CommentCreatedBy";
 import styles from "@/styles/tiptap.module.scss";
@@ -9,7 +9,8 @@ import CommentText from "./CommentText";
 import { CommentOptions } from "./CommentOptions";
 import CommentTaskActivity from "./CommentTaskActivity";
 import { useRecoilState, useRecoilValue } from "@/lib/state";
-import { currentProjectAtom, currentUserAtom, showCommandsAtom } from "@/store";
+import { useTicketViewer } from "@/hooks/Task Detail/useTicketViewer";
+import { currentProjectAtom, showCommandsAtom } from "@/store";
 import { CommandMode } from "@/models/enums";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 import { useDescriptionAndCommentsContext } from "@/lib/contexts/TaskDetail/DescriptionProvider";
@@ -27,7 +28,7 @@ import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005
 const CommentReadReceipts = () => {
   const { comment } = useCommentsContext();
   const currentProject = useRecoilValue(currentProjectAtom);
-  const currentUser = useRecoilValue(currentUserAtom);
+  const currentUser = useTicketViewer();
 
   const seenByNames = useMemo(() => {
     const usersById = new Map(
@@ -79,7 +80,7 @@ const CommentsContainer = () => {
 
   const { updateStackedComments, editCommentHandler, replyToCommentHandler } =
     useDescriptionAndCommentsContext();
-  const [currentUser, _setCurrentUser] = useRecoilState(currentUserAtom);
+  const currentUser = useTicketViewer();
   const [, setShowCommands] = useRecoilState(showCommandsAtom);
   const isBlocker = (!comment.activity) && currentTask?.blockerCommentId === Number(comment.id);
   const bind = useDoubleTap(handleDoubleTap, 200, {
@@ -198,36 +199,34 @@ const CommentsContainer = () => {
         onDoubleClick={handleDesktopDoubleClick}
         onContextMenu={lightningDoorEnabled ? (event) => { event.preventDefault(); event.stopPropagation(); openCommentCommands(); } : undefined}
       >
-        <Suspense fallback={null}>
-          {!comment.activity ? (
-            <>
-              <CommentBodyDesktop>
-                <CommentCreatedBy />
+        {!comment.activity ? (
+          <>
+            <CommentBodyDesktop>
+              <CommentCreatedBy />
 
-                <CommentText />
+              <CommentText />
 
-                <CommentOptions isCurrentUserCreator={isCurrentUserCreator} />
+              <CommentOptions isCurrentUserCreator={isCurrentUserCreator} />
 
-                {!isStacked && <CommentReactions />}
-                {!isStacked && <CommentReadReceipts />}
-              </CommentBodyDesktop>
+              {!isStacked && <CommentReactions />}
+              {!isStacked && <CommentReadReceipts />}
+            </CommentBodyDesktop>
 
-              {!isStacked && comment.attachments && (
-                <AttachmentView
-                  active={
-                    currentId === `comment-${i}` ||
-                    currentId === `comment-${i}-input`
-                  }
-                  attachments={comment.attachments}
-                  setCarousalItems={setCarousalItems}
-                  compact={false}
-                />
-              )}
-            </>
-          ) : (
-            <CommentTaskActivity />
-          )}
-        </Suspense>
+            {!isStacked && comment.attachments && (
+              <AttachmentView
+                active={
+                  currentId === `comment-${i}` ||
+                  currentId === `comment-${i}-input`
+                }
+                attachments={comment.attachments}
+                setCarousalItems={setCarousalItems}
+                compact={false}
+              />
+            )}
+          </>
+        ) : (
+          <CommentTaskActivity />
+        )}
       </div>
       </>
     );

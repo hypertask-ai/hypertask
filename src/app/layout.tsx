@@ -1,5 +1,6 @@
 import { readThemeVisibility } from "@/lib/themeVisibilityServer";
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
+import { HTPR_9000_SQUARE_CORNERS_FLAG } from "@/lib/flags/definitions/htpr-9000-square-corners";
 import "@/styles/globals.scss";
 import "@/styles/tailwindThemes/rounded.css";
 import "@/styles/tailwindThemes/graphite-2.css";
@@ -72,7 +73,10 @@ export default async function RootLayout(
   );
   const firstScreenPromise = Promise.all([isMobileDevice(), getServerBoardDocument(), getServerInboxDocument(), getServerTicketShell()]);
   const identifyEventIds = Boolean(analyticsSession);
-  const batchLayoutFlags = await isFeatureEnabled(HTPR_9919_BATCH_LAYOUT_FLAGS_FLAG, analyticsSession?.id ?? -1);
+  const [batchLayoutFlags, squareCorners] = await Promise.all([
+    isFeatureEnabled(HTPR_9919_BATCH_LAYOUT_FLAGS_FLAG, analyticsSession?.id ?? -1),
+    isFeatureEnabled(HTPR_9000_SQUARE_CORNERS_FLAG, analyticsSession?.id ?? -1),
+  ]);
   const [device, boardDocument, inboxDocument, ticketShellCandidate] = await firstScreenPromise;
   const batched = batchLayoutFlags
     ? await resolveLayoutFlags(analyticsSession?.id ?? null, device.isMobile, [boardDocument, inboxDocument, ticketShellCandidate])
@@ -163,6 +167,7 @@ export default async function RootLayout(
               roundedEnabled,
               graphite2Enabled,
               visibility,
+              squareCorners,
             ),
           }}
         />

@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { aiFeedbackSchema, feedbackClient } from '@/lib/aiFeedback/input'
 import { getFeedbackClient } from '@/lib/aiFeedback/clientInfo'
 import { validateMcpAuth } from '@/lib/mcp/auth'
+import type { UserId } from "@/lib/ids";
 import { getMcpExecutionContext } from '@/lib/mcp/operationContext'
 import { TOOL_METADATA } from '../config/tool-metadata'
 import { TOOL_ANNOTATIONS } from '../config/tool-annotations'
@@ -12,7 +13,7 @@ function parseFeedbackArgs(args: unknown) {
   return aiFeedbackSchema.omit({ surface: true, client: true }).parse(args)
 }
 
-export async function feedbackInput(args: unknown, userId: number) {
+export async function feedbackInput(args: unknown, userId: UserId | number) {
   const input = parseFeedbackArgs(args)
   return input
 }

@@ -1,5 +1,5 @@
 import { plainPageName, plainProblem } from "../errors/plainIncident.mjs";
-import { MAX_CHECK_TEXT_LENGTH, dropBlockquotes, stripTags } from "../text/safeHtmlText.mjs";
+import { MAX_CHECK_TEXT_LENGTH, dropBlockquotes, stripTags } from "../text/safeHtmlText.ts";
 
 export const PLAIN_LANGUAGE_TICKET_LABELS = [
   "What's wrong or wanted",

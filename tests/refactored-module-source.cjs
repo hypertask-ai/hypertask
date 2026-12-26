@@ -1,6 +1,6 @@
 const fs = require("./helpers/chat-stream-source.cjs");
 const path = require("node:path");
-const { readRefactoredSource } = require("../src/app/detail/[...slug]/taskDetailTestSources.cjs");
+const { readRefactoredSource } = require("./helpers/taskDetailTestSources.cjs");
 
 const root = path.resolve(__dirname, "..");
 const modules = {
