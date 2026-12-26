@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
+import type { AgentId, ProjectId, UserId } from "@/lib/ids";
 import { chatContentScopeWhere } from "./chatContentScope";
 import prisma from "@/lib/prisma";
 import { serializeAgentRunActivity } from "@/lib/agentRuns/model";
@@ -30,7 +31,7 @@ type AgentChatActivityDatabase = Pick<
 
 async function loadInvolvedTaskIds(
   db: AgentChatActivityDatabase,
-  agentId: string,
+  agentId: AgentId | string,
 ): Promise<number[] | null> {
   if (typeof db.$queryRaw !== "function") return null;
   const rows = await db.$queryRaw<Array<{ id: number }>>(Prisma.sql`
@@ -47,7 +48,7 @@ async function loadInvolvedTaskIds(
 
 type ActivityTask = {
   id: number;
-  projectId: number;
+  projectId: ProjectId | number;
   uniqueIndex: number;
   ticketNumber: string | null;
   title: string;
@@ -64,7 +65,7 @@ type TimelineRow = {
   createdAt: Date;
   text: string;
   commentText: string;
-  agentId: string | null;
+  agentId: AgentId | string | null;
   activity: Prisma.JsonValue | null;
   task: TimelineTask;
 };
@@ -311,9 +312,9 @@ function projectTimelineRows(
 
 export async function listAgentChatActivity(
   input: {
-    agentId: string;
+    agentId: AgentId | string;
     sessionId: string;
-    userId: number;
+    userId: UserId | number;
     limit?: number;
     teamScope?: AgentTokenTeamScope | null;
   },

@@ -5,6 +5,7 @@ import { refreshBoardForAgentRun } from "@/lib/agentStatus/boardRefresh";
 import { lockAgentMutationFence, lockTaskTeamScope } from "@/lib/mcp/tasks/agentMutationFence";
 import prisma from "@/lib/prisma";
 import { HTPR_10378_STALE_AGENT_RUN_CLEANUP_FLAG as FLAG, isFeatureEnabled } from "@/lib/flags";
+import type { TaskId } from "@/lib/ids";
 import { AGENT_CHAT_EVENT, broadcast, broadcastTaskComment, userChannel } from "@/lib/realtime/server";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { AGENT_TASK_RUN_EXPIRE_AFTER_MS, AgentRunActivityConflictError, NONTERMINAL_AGENT_RUN_STATUSES, agentRunActivityMatchesInput, serializeAgentRunActivity, type AgentRunActivityInput, type SerializedAgentRunActivity } from "./model";
@@ -14,7 +15,7 @@ export type RecordAgentLogThoughtResult = { status: "unreachable" } | { status: 
 
 export async function recordAgentLogThought(
   principal: AgentRunPrincipal,
-  taskId: number,
+  taskId: TaskId | number,
   input: AgentRunActivityInput,
   idempotencyKey: string | null,
   now = new Date(),
