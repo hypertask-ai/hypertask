@@ -174,6 +174,8 @@ export async function composeCreate(input: ComposeCreateInput): Promise<ComposeC
         return { ...fallback, compose_fallback_reason: shortReason(error) };
     } finally {
         clearTimeout(timer);
-        void writerPromise.catch(() => {});
+        void writerPromise.catch((error: unknown) => {
+            console.warn("[composeCreate] Task writer failed", error instanceof Error ? error.message : String(error));
+        });
     }
 }

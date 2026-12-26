@@ -349,7 +349,10 @@ async function handleBatchUpdate(
 
 async function handleBatchGetByIdentifiers(ctx: McpAuthContext, items: BatchGetIdentifier[], field: 'ticket_numbers' | 'identifiers'): Promise<NextResponse> {
   if (items.length > MAX_BATCH_ITEMS) return fieldErrorResponse(field, `${field} cannot contain more than ${MAX_BATCH_ITEMS} items`)
-  const resolved = await Promise.all(items.map(async (item) => ({ item, id: (await findTaskByIdentifier(ctx.user, item, ctx.agentId, undefined, ctx.teamScope).catch(() => null))?.id ?? null })))
+  const resolved = await Promise.all(items.map(async (item) => ({ item, id: (await findTaskByIdentifier(ctx.user, item, ctx.agentId, undefined, ctx.teamScope).catch((error: unknown) => {
+    console.warn("[batchTasks] Could not resolve a ticket identifier", error instanceof Error ? error.message : String(error))
+    return null
+  }))?.id ?? null })))
   const ids = [...new Set(resolved.flatMap((e) => (e.id ? [e.id] : [])))]
   const rows = ids.length ? await prisma.task.findMany({ where: { id: { in: ids }, project: getProjectWhere(ctx.user.id, ctx.agentId, ctx.teamScope) }, include: taskMcpGetInclude(ctx.user.id, ctx.agentId, ctx.teamScope) }) : []
   const byId = new Map(rows.map((t) => [t.id, mapTaskToMcpGetResponse(t, ctx.user.id, ctx.agentId, ctx.teamScope)]))
