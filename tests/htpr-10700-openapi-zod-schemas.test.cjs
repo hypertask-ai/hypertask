@@ -57,12 +57,13 @@ test("HTPR-10700: the error schema admits both error and message envelopes", () 
 test("HTPR-10700: --check fails when a validator changes without regenerating", () => {
   const copy = fs.mkdtempSync(path.join(os.tmpdir(), "htpr-10700-"));
   try {
-    for (const entry of ["config", "node_modules", "package.json", "tsconfig.json"]) {
+    for (const entry of ["config", "node_modules", "package.json"]) {
       fs.symlinkSync(path.join(root, entry), path.join(copy, entry));
     }
+    fs.copyFileSync(path.join(root, "tsconfig.json"), path.join(copy, "tsconfig.json"));
     fs.cpSync(path.join(root, "src"), path.join(copy, "src"), { recursive: true });
     assert.equal(run("--root", copy, "--check", committed).status, 0);
-    const validator = path.join(copy, "src/lib/mcp-server/validations/comment.validation.ts");
+    const validator = path.join(copy, "src/lib/mcp/registry/comments-create.ts");
     const source = fs.readFileSync(validator, "utf8");
     const changed = source.replace("z.enum(['question', 'qa', 'done'])", "z.enum(['question', 'qa'])");
     assert.notEqual(changed, source);
@@ -72,5 +73,14 @@ test("HTPR-10700: --check fails when a validator changes without regenerating", 
     assert.match(after.stderr, /OpenAPI drift/);
   } finally {
     fs.rmSync(copy, { recursive: true, force: true });
+  }
+});
+
+test("HTPR-10822: dotted registry request schemas resolve into typed OpenAPI schemas", () => {
+  const spec = JSON.parse(fs.readFileSync(committed, "utf8"));
+  for (const endpoint of ["/api/mcp/skills", "/api/mcp/skills/import"]) {
+    const schema = spec.paths?.[endpoint]?.post?.requestBody?.content?.["application/json"]?.schema;
+    assert.equal(schema?.type, "object", `${endpoint} should expose object request schema`);
+    assert.ok(Object.keys(schema?.properties ?? {}).length > 0, `${endpoint} should expose typed properties`);
   }
 });
