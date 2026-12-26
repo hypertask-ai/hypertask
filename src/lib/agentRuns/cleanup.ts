@@ -1,16 +1,17 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { HTPR_10378_STALE_AGENT_RUN_CLEANUP_FLAG as FLAG, isFeatureEnabled } from "@/lib/flags";
+import type { AgentId, TaskId, UserId } from "@/lib/ids";
 import { AGENT_TASK_RUN_EXPIRE_AFTER_MS, NONTERMINAL_AGENT_RUN_STATUSES } from "./model";
 
 const nonterminal = { status: { in: NONTERMINAL_AGENT_RUN_STATUSES } };
 
-export async function closeTaskAgentRuns(tx: Pick<Prisma.TransactionClient, "agentRun">, taskId: number, userId: number): Promise<number> {
+export async function closeTaskAgentRuns(tx: Pick<Prisma.TransactionClient, "agentRun">, taskId: TaskId | number, userId: UserId | number): Promise<number> {
   if (!(await isFeatureEnabled(FLAG, userId))) return 0;
   return (await tx.agentRun.updateMany({ where: { taskId, ...nonterminal }, data: { status: "STOPPED" } })).count;
 }
 
-export async function releaseRevokedAgentWork(tx: Pick<Prisma.TransactionClient, "agentRun" | "taskLease">, agentId: string, userId: number): Promise<{ closedRuns: number; clearedLeases: number }> {
+export async function releaseRevokedAgentWork(tx: Pick<Prisma.TransactionClient, "agentRun" | "taskLease">, agentId: AgentId | string, userId: UserId | number): Promise<{ closedRuns: number; clearedLeases: number }> {
   if (!(await isFeatureEnabled(FLAG, userId))) return { closedRuns: 0, clearedLeases: 0 };
   const closedRuns = (await tx.agentRun.updateMany({ where: { agentId, ...nonterminal }, data: { status: "STOPPED" } })).count;
   const clearedLeases = (await tx.taskLease.deleteMany({ where: { agentId } })).count;
