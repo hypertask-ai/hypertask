@@ -35,6 +35,11 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-8032-phone-chat-fullscreen",
+  "htpr-8957-calm-model-picker",
+  "htpr-9019-saved-model-auto",
+  "htpr-9284-ai-chat-change-log",
+  "htpr-9302-phone-chat-drawer",
   "htpr-9018-quick-tips",
   "htpr-9031-chip-starters",
   "htpr-10399-board-views-wrap-toggle",

@@ -38,9 +38,6 @@ stubSourceModule("src/components/AI_CHAT/AI_Tiptap_Container.tsx", {
   AI_Tiptap_Container: () => null,
   ChatScopeControl: () => null,
 });
-stubSourceModule("src/lib/flags/definitions/htpr-8032-phone-chat-fullscreen.ts", {
-  HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG: "htpr-8032-phone-chat-fullscreen",
-});
 stubSourceModule("src/hooks/General/useAiChatOpenPreferences.ts", { useAiChatOpenPreferences: () => ({ enabled: false, values: {}, setPreference() {} }) });
 stubSourceModule("src/hooks/useFlag.tsx", {
   useFlag: () => false,
@@ -181,10 +178,7 @@ test("mobile new chat blocks repeated requests and recovers after rejection", as
       document.removeEventListener("mousedown", onMouseDown);
     }
     assert.doesNotMatch(container.textContent, /First chat/);
-    assert.match(
-      container.querySelector("[data-ai-chat-mobile-model-label]").textContent,
-      /Luna 6 · High/,
-    );
+    assert.equal(container.querySelector("[data-ai-chat-mobile-model-label]"), null);
     assert.equal(
       container.querySelector('[data-control="model"]'),
       null,
