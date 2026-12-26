@@ -111,6 +111,9 @@ Commands, is the profile avatar with `aria-label="Switch account"`. Tap it. The
 Switch account dialog opens with every signed-in account and Add account, and
 Settings does not open.
 
+Check it before **Ask AI**, or in its own page load. Full-screen phone chat covers
+the whole top bar, so Switch account cannot be tapped while the chat is open.
+
 ### Full-screen phone chat
 
 At 390x844 with an iPhone user agent, `htpr-8032-phone-chat-fullscreen` on, open AI chat
