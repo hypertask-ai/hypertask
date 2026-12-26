@@ -45,6 +45,32 @@ test("a read phone ticket is at its newest comment as soon as the thread arrives
   assert.deepEqual(page.scrolls, [2200, 2274]);
 });
 
+test("the extra room under a long phone ticket appears without moving it", async (t) => {
+  const page = openTicket(t);
+  const arriving = page.window.document.getElementById("arriving");
+  await page.arrive();
+  arriving.dataset.ticketExtraRoom = "50";
+  page.height = 3050;
+  page.resize();
+  assert.deepEqual(page.scrolls, [2200]);
+});
+
+test("a phone ticket has the extra room only once it is scrolled", () => {
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const Container = loadModule("src/components/PageComponents/TaskDetail/CommentAndDescription/BaseCommentAndDescriptionContainer.tsx", {
+    "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(true) },
+    "@/hooks/useFlag": { useFlag: () => true },
+  }).default;
+  const room = (showScrollToTop) => {
+    const { document } = new JSDOM(renderToStaticMarkup(React.createElement(Container, { showScrollToTop }))).window;
+    const thread = document.querySelector('[data-testid="ticket-thread"]');
+    return { large: thread.classList.contains("xs:!pb-[100px]"), extra: thread.dataset.ticketExtraRoom };
+  };
+  assert.deepEqual(room(false), { large: false, extra: undefined });
+  assert.deepEqual(room(true), { large: true, extra: "50" });
+});
+
 test("a desktop ticket starts with the comment box in the middle", async (t) => {
   const page = openTicket(t, { thread: '<div id="comment"></div>' });
   page.tops.comment = [1500, 100];

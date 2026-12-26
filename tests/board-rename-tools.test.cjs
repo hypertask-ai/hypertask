@@ -18,6 +18,7 @@ function mcpTool(h) {
     "../../config/index": {},
     "../../utils/logger": {},
     "../../utils/correlation": {},
+    "../../utils/invocation-idempotency": {},
     "../../validations/project.validation": schemas,
     "../../utils/task-link": {},
     "@/lib/planLimits": { isPlanLimitReachedError: () => false, planLimitResponse: () => ({ status: 402, body: {} }) },
