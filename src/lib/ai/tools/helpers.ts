@@ -149,6 +149,7 @@ export async function applyPriorityUpdate(
 
   const task = await prisma.task.findUnique({
     where: { id: taskId },
+    relationLoadStrategy: "join",
     include: { priority: true },
   });
   if (!task) return { error: "Task not found" };
@@ -252,6 +253,7 @@ export async function applyEstimateUpdate(
 
   const task = await prisma.task.findUnique({
     where: { id: taskId },
+    relationLoadStrategy: "join",
     include: { estimate: true },
   });
   if (!task) return { error: "Task not found" };
@@ -475,6 +477,7 @@ export function userHasProjectAccess(
 export async function findDraftWithAccess(draftId: number) {
   return prisma.drafts.findUnique({
     where: { id: draftId },
+    relationLoadStrategy: "join",
     include: {
       task: {
         include: {
