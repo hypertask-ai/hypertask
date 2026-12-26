@@ -1,4 +1,3 @@
-import { EMPTY_TICKET_SUMMARY } from "@/lib/taskDetail/emptySummary";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import {
   resolveAiModel as resolveLegacyAiModel,
@@ -439,7 +438,7 @@ async function generateTaskSummary(args: {
 }) {
   if (!args.description && args.sources.length === 0) {
     return {
-      summary: EMPTY_TICKET_SUMMARY,
+      summary: "Not enough content for summary",
       descriptionGoodEnough: false,
     };
   }
@@ -482,7 +481,7 @@ async function generateTaskSummary(args: {
     });
 
     return {
-      summary: result.output.summary.trim() || EMPTY_TICKET_SUMMARY,
+      summary: result.output.summary.trim() || "Not enough content for summary",
       descriptionGoodEnough:
         Boolean(args.description) && result.output.descriptionGoodEnough,
     };

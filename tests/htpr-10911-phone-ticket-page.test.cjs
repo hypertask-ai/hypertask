@@ -3,7 +3,9 @@ const assert = require("node:assert/strict");
 const React = require("react");
 const { renderToString } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
-const { loadModule } = require("./helpers/loadModule.cjs");
+const fs = require("node:fs");
+const path = require("node:path");
+const { loadModule, root } = require("./helpers/loadModule.cjs");
 
 const FOLDER = "src/components/PageComponents/TaskDetail/PhoneTicket";
 const { EMPTY_TICKET_SUMMARY } = loadModule("src/lib/taskDetail/emptySummary.ts");
@@ -45,6 +47,11 @@ test("a phone ticket shows status, board and priority, and keeps the other field
 test("a summary with nothing to say takes no place, a real one can be opened", () => {
   assert.ok(!names(drawFields({ ...ticket, Task_Summary: [{ content: EMPTY_TICKET_SUMMARY }] })).includes("Summary"));
   assert.ok(names(drawFields({ ...ticket, Task_Summary: [{ content: "What this is" }] })).includes("Summary"));
+});
+
+test("the page knows the exact text the server writes for an empty summary", () => {
+  const server = fs.readFileSync(path.join(root, "src/app/api/ai/_lib/taskSummaries.ts"), "utf8");
+  assert.ok(server.includes(JSON.stringify(EMPTY_TICKET_SUMMARY)));
 });
 
 test("Ask AI and New task stay on every phone ticket, beside Snooze on an inbox ticket", () => {
