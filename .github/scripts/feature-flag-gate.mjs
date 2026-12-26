@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { posix as pathPosix } from "node:path";
-import { typescript, git, parseFlagRegistry, parseDefinitions, unwrapExpr, isBindingWrite, assertAddedFlagReleaseRisks, flagDefinitionPaths, parseFlagFile } from "./feature-flag-registry.mjs";
+import { typescript, git, parseFlagRegistry, parseDefinitions, unwrapExpr, isBindingWrite, assertAddedFlagReleaseRisks, flagDefinitionPaths, parseFlagFile, withEvaluationCache } from "./feature-flag-registry.mjs";
 import { foldFlagOffExtended, foldFlagOnExtended, inlineFlagHelper } from "./fold-flag-on.mjs";
 
 const EXEMPT_TAGS = new Set(["BUGFIX", "INFRA", "AI CHAT", "SPEED", "COST", "POLISH", "CLEANUP"]);
@@ -2160,7 +2160,11 @@ function validateFlagDefinitionChanges({ baseSha, headSha, diffBase = git(["merg
   }
 }
 
-export function evaluateFlagDefinitionChanges({ baseSha, headSha, changedFiles }) {
+export function evaluateFlagDefinitionChanges(input) {
+  return withEvaluationCache(() => decideFlagDefinitionChanges(input));
+}
+
+function decideFlagDefinitionChanges({ baseSha, headSha, changedFiles }) {
   const diffBase = diffBaseSha(baseSha, headSha);
   const files = changedFiles ?? git(["diff", "--name-only", `${diffBase}...${headSha}`]).split("\n").filter(Boolean);
   if (!touchesFlagDefinitions(files)) {
@@ -2906,7 +2910,11 @@ function typeOnlyFilesFrom(diffBase, headSha, changedFiles) {
     isZeroEmittedJsTypeOnly(path, showAt(diffBase, path), showAt(headSha, path))));
 }
 
-export function evaluate({ title, baseSha, headSha, labels = [] }) {
+export function evaluate(input) {
+  return withEvaluationCache(() => decide(input));
+}
+
+function decide({ title, baseSha, headSha, labels = [] }) {
   const diffBase = diffBaseSha(baseSha, headSha);
   const changedFiles = git(["diff", "--name-only", `${diffBase}...${headSha}`])
     .split("\n").filter(Boolean);
