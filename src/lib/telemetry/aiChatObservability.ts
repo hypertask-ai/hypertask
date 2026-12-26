@@ -1,5 +1,6 @@
 import { PostHog } from "posthog-node";
 
+import type { ProviderErrorDetails } from "@/app/api/ai/_lib/providerErrorDetails";
 import { redactErrorText } from "@/lib/telemetry/errorSanitization";
 
 export type AiChatTurnOutcome = "ok" | "failed" | "cancelled";
@@ -63,6 +64,7 @@ export type AiChatTurnRecord = {
   inputTokens?: number;
   outputTokens?: number;
   error?: unknown;
+  providerError?: ProviderErrorDetails | null;
 };
 
 export function buildAiChatTurnCapture(
@@ -93,9 +95,12 @@ export function buildAiChatTurnCapture(
     ht_environment: environment,
   };
   if (turn.outcome === "failed") {
-    httpStatus = 500;
+    httpStatus = turn.providerError?.statusCode ?? 500;
     properties.$ai_is_error = true;
     properties.$ai_error = stringifyAiError(turn.error);
+    properties.ht_error_class = turn.providerError?.errorClass ?? null;
+    properties.ht_provider_status = turn.providerError?.statusCode ?? null;
+    properties.ht_provider_error_type = turn.providerError?.providerErrorType ?? null;
   } else if (turn.outcome === "cancelled") {
     httpStatus = 0;
   }
