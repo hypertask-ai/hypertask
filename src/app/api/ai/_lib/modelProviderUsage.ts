@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { waitUntil } from "@vercel/functions";
 import type { LanguageModel, LanguageModelMiddleware } from "ai";
 import {
-  classifySafeProviderError,
   PLATFORM_ANTHROPIC_USAGE_PROVIDER,
   recordAnthropicMonthlySpend,
 } from "@/app/api/ai/_lib/aiFunding";
@@ -17,6 +16,7 @@ import { isHaiku55Model } from "@/lib/aiModelOptions";
 import { identifyPrompt } from "@/lib/ai/prompts/registry";
 import { recordAiChatTurn } from "@/lib/telemetry/aiChatObservability";
 import { reportError } from "@/lib/errors/reportError";
+import { providerErrorDetails, withProviderErrorDetails } from "./providerErrorDetails";
 import { logAiUsage, type AiUsageRecord } from "./aiUsage";
 import type { ModelUsageContext, RuntimeProvider } from "./modelProviderTypes";
 
@@ -172,7 +172,8 @@ export function createUsageTracingMiddleware(
         totalTokens: inputTokens + outputTokens,
         latencyMs: Math.min(2147483647, Math.max(0, Math.round(performance.now() - startedAt))),
       };
-      const errorClass = outcome === "failed" && error ? classifySafeProviderError(error) : "none";
+      const details = outcome === "failed" && error ? providerErrorDetails(error) : null;
+      const errorClass = details?.errorClass ?? "none";
       const observation = (async () => {
         row.costUsd = await generationCostUsd(row.model, row.provider, inputTokens, outputTokens, cachedInputTokens ?? undefined, cacheWriteInputTokens ?? undefined);
         let allowanceSnapshot: Awaited<ReturnType<typeof teamAllowanceSnapshot>> = null;
@@ -199,13 +200,14 @@ export function createUsageTracingMiddleware(
             teamId: row.teamId,
             teamAllowanceUsd: allowanceSnapshot?.allowanceUsd ?? null,
             teamAllowanceUsedUsd: allowanceSnapshot?.usedUsd ?? null,
-            error: outcome === "failed" ? "AI model generation failed" : undefined,
+            providerError: details,
+            error: outcome !== "failed" ? undefined : details ? withProviderErrorDetails("AI model generation failed", details) : "AI model generation failed",
           }),
           ...(outcome === "failed" && !sharedAiAllowanceErrorMessage(error) && !(authError instanceof Error && authError.name === "AiProviderAuthenticationError") && !ownKeyNoCredit ? [reportError({
             message: "AI model generation failed",
             source: "server",
             fingerprintKey: `ai-generation:${errorClass}`,
-            extra: { route: "modelProvider", stage: "inference", errorClass },
+            extra: { route: "modelProvider", stage: "inference", errorClass, ...details },
           })] : []),
         ]);
       })().catch(() => undefined);
