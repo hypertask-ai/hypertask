@@ -13,11 +13,10 @@ import {
   getActiveTableSortStackFromProject,
   stableTableViewId,
 } from "@/utils/helperFunctions/Views/ViewsHelperFunctions"
-import { ArrowUpDown, Funnel, Layers, MoreHorizontal, Timer } from "lucide-react"
+import { ArrowUpDown, Funnel, Layers, Timer } from "lucide-react"
 import dynamic from "next/dynamic"
 import { useContext, useEffect, useState } from "react"
 import { useFlag } from "@/hooks/useFlag"
-import { HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG } from "@/lib/flags/definitions/htpr-9936-defer-startup-banners-modals"
 import { useKanbanModalStatesContext } from "@/lib/contexts/Kanban/KanbanContainer/KanbanModalContext"
 import { SaveView } from "./SaveViewHeaderKanban"
 import SearchFilter from "./SearchFilter"
@@ -29,7 +28,6 @@ import {
 import Tooltip from "@/components/Common/Tooltip"
 import CommandDoorButton from "@/components/Common/CommandDoorButton"
 import { applyTableSortClick } from "@/lib/table-view/tableViewSettings"
-import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door"
 
 const loadOptionPickerModal = () => import("@/components/Modals/OptionPicker")
 const loadTableTagGroupPicker = () => import("./TableTagGroupPicker")
@@ -57,11 +55,9 @@ const DESC_SORT = new Set<string>(["priority", "size", "time", "created", "updat
 
 const ShellViewControls = ({ project }: { project: IProject }) => {
   const isMbl = useContext(MobileViewContext)
-  const deferClosedModals = useFlag(HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG)
   const { showSearchTasks, toggleSearchTasks } =
     useKanbanModalStatesContext()
   const setShowCommands = useSetRecoilState(showCommandsAtom)
-  const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG)
   const [runningOnly, setRunningOnly] = useRecoilState(kanbanRunningOnlyAtom)
   const boardLayout = useRecoilValue(boardLayoutAtom)
   const { setTableGroupByViewAndReturn, setTableGroupVisibilityViewAndReturn, setTableSortViewAndReturn } = useKanbanViews(project)
@@ -95,10 +91,8 @@ const ShellViewControls = ({ project }: { project: IProject }) => {
     return () => window.removeEventListener("htpr-8973-open-sort", open)
   }, [])
   useEffect(() => {
-    if (deferClosedModals) return
-    void loadOptionPickerModal()
-    void loadTableTagGroupPicker()
-  }, [deferClosedModals])
+    return
+  }, [])
 
   if (isMbl) return null
 
@@ -230,26 +224,12 @@ const ShellViewControls = ({ project }: { project: IProject }) => {
           )}
         </ViewControlButton>
       )}
-      {lightningDoorEnabled ? (
-        <CommandDoorButton
-          variant="bar"
-          ariaLabel="Board menu"
-          className="text-text-light-gray hover:text-white-black"
-          tooltipLeft={-88}
-          tooltipBottom={-34}
-          onClick={() =>
-            setShowCommands({
-              show: true,
-              mode: CommandMode.Command,
-              scope: "board",
-            })
-          }
-        />
-      ) : null}
-      {!lightningDoorEnabled && (
-      <ViewControlButton
-        label="Board menu"
+      <CommandDoorButton
+        variant="bar"
+        ariaLabel="Board menu"
+        className="text-text-light-gray hover:text-white-black"
         tooltipLeft={-88}
+        tooltipBottom={-34}
         onClick={() =>
           setShowCommands({
             show: true,
@@ -257,10 +237,7 @@ const ShellViewControls = ({ project }: { project: IProject }) => {
             scope: "board",
           })
         }
-      >
-        <MoreHorizontal size={18} strokeWidth={1.75} />
-      </ViewControlButton>
-      )}
+      />
     </div>
   )
 }

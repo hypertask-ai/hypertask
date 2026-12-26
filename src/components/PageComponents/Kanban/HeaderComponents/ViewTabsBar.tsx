@@ -7,8 +7,6 @@ import useKanbanViews from '@/hooks/Homepage/Views/useKanbanViews'
 import useRenderedViews from '@/hooks/Homepage/Views/useRenderedViews'
 import useViewOrderActions from '@/hooks/Homepage/Views/useViewOrderActions'
 import { activeBuiltinViewsAtom, boardViewsOverflowHiddenAtom } from '@/store'
-import { useFlag } from '@/hooks/useFlag'
-import { HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG } from '@/lib/flags/definitions/htpr-9936-defer-startup-banners-modals'
 import { MobileViewContext } from '@/lib/contexts/mobileContext'
 import { cn } from '@/utils/undoActions/helperFuncs'
 import { Settings2, ChevronLeft, ChevronRight, House, Lock } from "lucide-react";
@@ -33,7 +31,6 @@ const SCROLL_STEP_PX = 160
 
 const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRail = false }) => {
   const isMbl = useContext(MobileViewContext)
-  const deferClosedModals = useFlag(HTPR_9936_DEFER_STARTUP_BANNERS_MODALS_FLAG)
   const overflowHidden = useRecoilValue(boardViewsOverflowHiddenAtom)
   const wrapsRail = appShellRail && !overflowHidden
   const activeBuiltinViews = useRecoilValue(activeBuiltinViewsAtom)
@@ -65,10 +62,8 @@ const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRai
   }, [defaultViewId, orderedViews, saveMyViewOrder])
 
   useEffect(() => {
-    if (deferClosedModals) return
-    void loadManageViews()
-    void loadViewsForBoard()
-  }, [deferClosedModals])
+    return
+  }, [])
 
   useEffect(() => {
     const el = scrollerRef.current

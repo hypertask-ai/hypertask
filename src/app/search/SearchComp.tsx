@@ -21,8 +21,6 @@ import SearchChipsInput from "./SearchChipsInput";
 import "./search-autocomplete.css";
 import type { CommandFocusProxy } from "@/components/commandTypes";
 import { RowCommandDoor, useOpenTaskCommands } from "@/components/Common/RowCommandDoor";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
 import type { ServerStartedSearch } from "@/lib/search/serverStartedSearch";
 
 interface IProps {
@@ -326,7 +324,6 @@ const TaskListRow = (props: ITaskRow) => {
     fitPane,
     liRef,
   } = props;
-  const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
   const openTaskCommands = useOpenTaskCommands({
     id: task.taskId,
     projectId: task.projectId,
@@ -340,8 +337,8 @@ const TaskListRow = (props: ITaskRow) => {
       id={`task_${task.taskId}`}
       onMouseEnter={() => handleMouseEnter(index)}
       onMouseLeave={handleMouseLeave}
-      onContextMenu={lightningDoorEnabled ? (event) => { event.preventDefault(); event.stopPropagation(); openTaskCommands(); } : undefined}
-      className={`group/selection_row group relative flex min-w-0 items-center gap-2 cursor-pointer${lightningDoorEnabled ? " pr-8" : ""}`}
+      onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); openTaskCommands(); }}
+      className={`group/selection_row group relative flex min-w-0 items-center gap-2 cursor-pointer pr-8`}
       data-search-layout-row=""
       data-selected={isActive}
       onClick={() => handleLinkClick(task, index)}
@@ -460,11 +457,9 @@ const TaskListRow = (props: ITaskRow) => {
 
         <div className="border-b border-[hsla(216,8%,23%,0.2)] w-[90%] mx-auto my-2 block @md:hidden" />
       </div>
-      {lightningDoorEnabled ? (
-        <span className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center">
-          <RowCommandDoor onClick={(event) => { event.preventDefault(); event.stopPropagation(); openTaskCommands(); }} />
-        </span>
-      ) : null}
+      <span className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center">
+        <RowCommandDoor onClick={(event) => { event.preventDefault(); event.stopPropagation(); openTaskCommands(); }} />
+      </span>
     </li>
   );
 };
