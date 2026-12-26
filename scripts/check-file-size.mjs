@@ -12,7 +12,6 @@ export const LEGACY_MAX_LINES = {
   "src/app/api/ai/_lib/sharedAllowance.ts": 1476,
   "src/app/time/TimeComp.tsx": 1400,
   "src/components/Modals/commands/manageColumn.tsx": 1003,
-  "src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskInfo.tsx": 1001,
   "src/components/ProviderGlobal/GloablProviders.tsx": 1418,
   "src/components/RTE/Components/InlineDraftAiFloat.tsx": 1474,
   "src/components/RTE/TiptapCreateTaskModal.tsx": 1282,

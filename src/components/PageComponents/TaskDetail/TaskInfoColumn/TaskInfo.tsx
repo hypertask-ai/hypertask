@@ -1,8 +1,4 @@
 import {
-  customFieldRailRows,
-  type CustomFieldValueEdits,
-} from "@/lib/taskDetail/rightColumnFields";
-import React, {
   Suspense,
   useContext,
   useState,
@@ -26,14 +22,12 @@ import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import Tooltip from "@/components/Common/Tooltip";
 import PriorityLabelComponent from "@/components/Modals/TaskPriority/PriorityLabelComponent";
 import TaskLabelComponent from "@/components/Modals/CreateLabel/TaskLabelComponent";
-import { ITaskLabel, ITaskPullRequest } from "@/models/model";
+import { ITaskLabel } from "@/models/model";
 import RelatedTaskLabel from "./RelatedTaskLabel";
 import { useProjectQuery } from "@/hooks/General/useProjectQuery";
 import {
   ArrowRight,
   CornerLeftUp,
-  GitMerge,
-  GitPullRequest,
   TriangleAlert,
 } from "lucide-react";
 import DueDateLabel from "@/components/Labels/DueDateLabel";
@@ -45,19 +39,17 @@ import { CommandMode } from "@/models/enums";
 import { RECURRENCE_LABELS, type RecurrenceRule } from "@/lib/recurrence";
 import { useGetAllMembersForAssign } from "@/hooks/MultiPages/useGetMembersForAssignees";
 import CyclePicker from "@/components/Modals/CyclePicker";
-import { derivePullRequestDisplayState } from "@/lib/pullRequests/githubPullRequests";
-import { pullRequestBadgeByState } from "@/components/PageComponents/TaskDetail/pullRequestBadge";
 import {
   buildRelationSections,
   buildRightColumnFields,
   deriveStaleness,
   estimateSizeLabel,
   placeBelowTitle,
-  type ICustomField,
-  type ICustomFieldValue,
   type ITaskInfoContainer,
 } from "./taskInfoHelpers";
-import { customFieldInputKeyDown, nextSectionForTask, useCustomFieldRowState, useCustomFieldSelections, useWaitingOnRail } from "./useTaskInfoLogic";
+import { nextSectionForTask, useCustomFieldSelections, useWaitingOnRail } from "./useTaskInfoLogic";
+import { CustomFieldRows } from "./TaskInfoCustomFields";
+import { PullRequestRows } from "./TaskInfoPullRequests";
 
 const TaskInfo = (props: ITaskInfoContainer) => {
   const {
@@ -671,59 +663,6 @@ export function TaskInfoLateDetails({ currentTask, removeRelationHandler }: Pick
   return mobile ? <TaskInfoColumnContainer heightVariant="fit">{content}</TaskInfoColumnContainer> : content;
 }
 
-function PullRequestRows({ pullRequests }: { pullRequests: ITaskPullRequest[] }) {
-  return (
-    <>
-      {pullRequests.length > 0 && (
-        <TaskInfoRow alignTop>
-          <TaskInfoLabel>Pull requests</TaskInfoLabel>
-          <TaskInfoValue className="flex min-w-0 flex-col gap-1 overflow-hidden">
-            {pullRequests.map((pullRequest) => {
-              const displayState = derivePullRequestDisplayState(
-                pullRequest.lifecycle,
-                pullRequest.checkState
-              );
-              const badge = pullRequestBadgeByState[displayState];
-              const PullRequestIcon =
-                displayState === "merged" ? GitMerge : GitPullRequest;
-              return (
-                <a
-                  key={pullRequest.id}
-                  href={pullRequest.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex w-full max-w-full min-w-0 items-center gap-1.5 overflow-hidden py-0.5"
-                  title={pullRequest.title}
-                >
-                  <PullRequestIcon
-                    size={14}
-                    strokeWidth={1.8}
-                    className="shrink-0"
-                    style={{ color: badge.color }}
-                  />
-                  <span className="min-w-0 flex-1 truncate text-white-black hover:underline">
-                    #{pullRequest.number} {pullRequest.repositoryName}
-                  </span>
-                  <span
-                    className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold leading-none"
-                    style={{ color: badge.color }}
-                  >
-                    <span
-                      className="h-1.5 w-1.5 rounded-full"
-                      style={{ backgroundColor: badge.color }}
-                    />
-                    {badge.label}
-                  </span>
-                </a>
-              );
-            })}
-          </TaskInfoValue>
-        </TaskInfoRow>
-      )}
-    </>
-  );
-}
-
 function TaskRelations({ currentTask, removeRelationHandler }: Pick<ITaskInfoContainer, "currentTask" | "removeRelationHandler">) {
   const relationSections = buildRelationSections(currentTask);
 
@@ -765,236 +704,6 @@ function TaskRelations({ currentTask, removeRelationHandler }: Pick<ITaskInfoCon
         </div>
       ))}
     </>
-  );
-}
-
-
-function CustomFieldRows({
-  task,
-  revealedFieldId,
-  customEdits,
-  onValueSaved,
-  onEditEnded,
-}: {
-  task: ITaskInfoContainer["currentTask"];
-  revealedFieldId: string | null;
-  customEdits: CustomFieldValueEdits;
-  onValueSaved: (fieldId: number | string, value: string) => void;
-  onEditEnded: (fieldId: number | string, savedValue: string) => void;
-}) {
-  const customFields = task.project?.customFields ?? [];
-  const [expanded, setExpanded] = useState(false);
-  if (customFields.length === 0) return null;
-
-  const { shown: shownFields, hidden: hiddenFields } = customFieldRailRows(
-    customFields,
-    task.customFieldValues,
-    customEdits,
-    revealedFieldId
-  );
-
-  const renderField = (field: ICustomField) => {
-    const existing = task.customFieldValues?.find(
-      (v) => v.fieldId === field.id
-    );
-    return (
-      <CustomFieldRow
-        key={field.id}
-        field={field}
-        existing={existing ?? null}
-        taskId={task.id}
-        startEditing={String(field.id) === revealedFieldId}
-        onSaved={onValueSaved}
-        onEditEnded={onEditEnded}
-      />
-    );
-  };
-
-  return (
-    <>
-      {shownFields.map(renderField)}
-      {hiddenFields.length > 0 && !expanded && (
-        <TaskInfoRow>
-          <LocalRightSideInfo
-            onClick={() => setExpanded(true)}
-            title="More fields"
-            left={0}
-            bottom={-40}
-            tooltipText="Show hidden fields"
-            KeyCombination={[]}
-            showTooltip={false}
-          />
-          <TaskInfoValue
-            onClick={() => setExpanded(true)}
-            className="cursor-pointer group"
-          >
-            <ClickableSpan
-              title={`+ ${hiddenFields.length} more field${hiddenFields.length === 1 ? "" : "s"}`}
-            />
-          </TaskInfoValue>
-        </TaskInfoRow>
-      )}
-      {expanded && hiddenFields.map(renderField)}
-    </>
-  );
-}
-
-function CustomFieldRow({
-  field,
-  existing,
-  taskId,
-  startEditing: openInEditMode = false,
-  onSaved,
-  onEditEnded,
-}: {
-  field: ICustomField;
-  existing: ICustomFieldValue | null;
-  taskId: number;
-  startEditing?: boolean;
-  onSaved?: (fieldId: number | string, value: string) => void;
-  onEditEnded?: (fieldId: number | string, savedValue: string) => void;
-}) {
-  const { savedValue, editing, inputValue, setInputValue, inputRef, startEditing, save, cancelEdit } = useCustomFieldRowState({
-    field,
-    initialValue: existing?.value ?? "",
-    taskId,
-    openInEditMode,
-    onSaved,
-    onEditEnded,
-  });
-  const displayValue = savedValue || null;
-
-  return (
-    <TaskInfoRow>
-      <LocalRightSideInfo
-        onClick={startEditing}
-        title={field.name}
-        left={0}
-        bottom={-40}
-        tooltipText={`Set ${field.name}`}
-        key={`cf-${field.id}`}
-        KeyCombination={[]}
-        showTooltip={false}
-      />
-      <TaskInfoValue
-        onClick={!editing ? startEditing : undefined}
-        className={!editing ? "cursor-pointer group" : ""}
-      >
-        {editing ? (
-          <CustomFieldInput
-            field={field}
-            value={inputValue}
-            onChange={setInputValue}
-            onSave={save}
-            onCancel={cancelEdit}
-            inputRef={inputRef}
-          />
-        ) : displayValue !== null ? (
-          <ClickableSpan title={displayValue} />
-        ) : (
-          <ClickableSpan title="Set value…" />
-        )}
-      </TaskInfoValue>
-    </TaskInfoRow>
-  );
-}
-
-function CustomFieldInput({
-  field,
-  value,
-  onChange,
-  onSave,
-  onCancel,
-  inputRef,
-}: {
-  field: ICustomField;
-  value: string;
-  onChange: (v: string) => void;
-  onSave: (v: string) => void;
-  onCancel: () => void;
-  inputRef: React.MutableRefObject<HTMLInputElement | HTMLSelectElement | null>;
-}) {
-  const baseClass =
-    "bg-transparent border-b border-[#8E9093] outline-none text-white-black text-[14px] w-full py-[2px]";
-
-  const handleKeyDown = (e: React.KeyboardEvent) =>
-    customFieldInputKeyDown(e, value, onSave, onCancel);
-
-  if (field.type === "Checkbox") {
-    return (
-      <button
-        className="text-left text-[14px] text-white-black"
-        onClick={() => onSave(value === "true" ? "" : "true")}
-      >
-        {value === "true" ? "Yes" : "No"}
-      </button>
-    );
-  }
-
-  if (field.type === "Select" && field.options && field.options.length > 0) {
-    return (
-      <select
-        ref={inputRef as React.MutableRefObject<HTMLSelectElement>}
-        className={baseClass}
-        value={value}
-        onChange={(e) => {
-          onChange(e.target.value);
-          onSave(e.target.value);
-        }}
-        onBlur={() => onSave(value)}
-        onKeyDown={handleKeyDown}
-      >
-        <option value="">— clear —</option>
-        {field.options.map((opt) => (
-          <option key={opt.id} value={opt.label}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
-    );
-  }
-
-  if (field.type === "Date") {
-    return (
-      <input
-        ref={inputRef as React.MutableRefObject<HTMLInputElement>}
-        type="date"
-        className={baseClass}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onBlur={() => onSave(value)}
-        onKeyDown={handleKeyDown}
-      />
-    );
-  }
-
-  if (field.type === "Number") {
-    return (
-      <input
-        ref={inputRef as React.MutableRefObject<HTMLInputElement>}
-        type="number"
-        className={baseClass}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onBlur={() => onSave(value)}
-        onKeyDown={handleKeyDown}
-        placeholder="0"
-        step="any"
-      />
-    );
-  }
-
-  return (
-    <input
-      ref={inputRef as React.MutableRefObject<HTMLInputElement>}
-      type="text"
-      className={baseClass}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      onBlur={() => onSave(value)}
-      onKeyDown={handleKeyDown}
-      placeholder="Enter value…"
-    />
   );
 }
 
