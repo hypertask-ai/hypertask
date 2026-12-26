@@ -495,6 +495,7 @@ test("empty saved descriptions keep the existing editor path and real phone and 
       "@tiptap/react": require("@tiptap/react"),
       "@/lib/contexts/mobileContext": { MobileViewContext },
       "./DragHandleTiptap": { default: () => null },
+      "./EmptyDescriptionHint": load("src/components/RTE/Components/EmptyDescriptionHint.tsx", {}),
       "@/hooks/useFlag": { useFlag: () => enabled },
       "@/lib/flags/keys": {},
       "next/dynamic": { default: () => () => null },
