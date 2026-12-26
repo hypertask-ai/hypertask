@@ -82,7 +82,10 @@ async function taskQuestions(request: NextRequest, actionChipsFlag: boolean) {
   const actingAgentId = (await getSessionUser(request.headers))?.agentId;
 
   const parsedBody = taskQuestionsRequestSchema.safeParse(
-    await request.json().catch(() => null)
+    await request.json().catch((error: unknown) => {
+      console.warn("[ai/task-questions] request body is not valid JSON", error instanceof Error ? error.name : "unknown");
+      return null;
+    })
   );
   if (!parsedBody.success) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });

@@ -19,7 +19,10 @@ export async function POST(request: NextRequest) {
   const user = (await getAiRequestUser(request)) ?? (await getCliBearerChatUser(request, "chat-cancel"));
   if (!user?.id) return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
 
-  const parsed = cancelSchema.safeParse(await request.json().catch(() => null));
+  const parsed = cancelSchema.safeParse(await request.json().catch((error: unknown) => {
+    console.warn("[ai/chat/cancel] request body is not valid JSON", error instanceof Error ? error.name : "unknown");
+    return null;
+  }));
   if (!parsed.success) {
     return NextResponse.json({ success: false, error: "A valid session_id is required" }, { status: 400 });
   }

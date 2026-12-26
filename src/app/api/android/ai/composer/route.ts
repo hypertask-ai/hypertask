@@ -81,7 +81,10 @@ async function getComposer(request: NextRequest) {
     }
     const grokGemini4Enabled = await import("@/lib/flags")
       .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_7939_GROK_GEMINI4_MODELS_FLAG, ctx.user.id))
-      .catch(() => false);
+      .catch((cause: unknown) => {
+        console.warn("[android/ai/composer] model flag lookup failed", cause instanceof Error ? cause.name : "unknown");
+        return false;
+      });
     return NextResponse.json({
       success: true,
       projectId: project.id,
