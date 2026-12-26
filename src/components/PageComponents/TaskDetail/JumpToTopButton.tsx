@@ -4,9 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { ArrowUp } from "lucide-react";
 import Tooltip from "@/components/Common/Tooltip";
-import { useFlag } from "@/hooks/useFlag";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
-import { HTPR_8998_JUMP_TO_TOP_FLAG } from "@/lib/flags/definitions/htpr-8998-jump-to-top";
 
 const SCROLL_THRESHOLD = 320;
 
@@ -43,22 +41,19 @@ type JumpToTopButtonProps = {
 };
 
 const JumpToTopButton = ({ scrollElementRef, lastGPress }: JumpToTopButtonProps) => {
-  const jumpToTopEnabled = useFlag(HTPR_8998_JUMP_TO_TOP_FLAG);
   const [visible, setVisible] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!jumpToTopEnabled) return;
     const element = scrollElementRef?.current ?? null;
     const target: EventTarget = element ?? window;
     const update = () => setVisible(scrollTopFor(element) > SCROLL_THRESHOLD);
     update();
     target.addEventListener("scroll", update, { passive: true });
     return () => target.removeEventListener("scroll", update);
-  }, [jumpToTopEnabled, scrollElementRef]);
+  }, [scrollElementRef]);
 
   useEffect(() => {
-    if (!jumpToTopEnabled) return;
     const instance = Symbol("jumpToTop");
     mountedInstances.push(instance);
     let lastG: number | null = null;
@@ -93,9 +88,9 @@ const JumpToTopButton = ({ scrollElementRef, lastGPress }: JumpToTopButtonProps)
       const index = mountedInstances.lastIndexOf(instance);
       if (index !== -1) mountedInstances.splice(index, 1);
     };
-  }, [jumpToTopEnabled, scrollElementRef, lastGPress]);
+  }, [scrollElementRef, lastGPress]);
 
-  return jumpToTopEnabled && visible ? (
+  return visible ? (
     <button
       ref={buttonRef}
       type="button"

@@ -10,13 +10,10 @@ import { useTourContext } from '@/lib/tours/context/TourContext';
 import { ArrowRight, X } from 'lucide-react';
 import { AudioButton } from '@/components/RTE/Components/AudioButton';
 import { hasDescriptionContent } from '@/lib/ai/autoDescriptionSuggestion';
-import { useFlag } from '@/hooks/useFlag';
-import { HTPR_9626_MOBILE_MIC_FIRST_FLAG } from '@/lib/flags/definitions/htpr-9626-mobile-mic-first';
 
 const TaskTitleModal = ({ mobileCompact = false, mobileTitleVisible = true }: { mobileCompact?: boolean; mobileTitleVisible?: boolean }) => {
     const _mbl = useContext(MobileViewContext);
-    const phoneMicFirstFlag = useFlag(HTPR_9626_MOBILE_MIC_FIRST_FLAG);
-    const phoneMicFirst = Boolean(_mbl && phoneMicFirstFlag);
+    const phoneMicFirst = Boolean(_mbl);
     const { dynamicElementRef } = useSetStickyHeight()
     const textAreaRef = useRef<HTMLTextAreaElement>(null);
     const isApple = useDeviceContext()

@@ -24,6 +24,55 @@ const login = "/login"
 
 const CLI_LATEST_VERSION = parityContract.latestCliRelease.version
 
+const MCP_ALLOWED_METHODS: Record<string, readonly string[]> = {
+  '/api/mcp/projects': ['GET'],
+  '/api/mcp/tasks': ['GET'],
+  '/api/mcp/comments': ['GET', 'POST'],
+  '/api/mcp/inbox/list': ['GET'],
+  '/api/mcp/tasks/create': ['POST'],
+  '/api/mcp/tasks/update': ['POST'],
+  '/api/mcp/time/report': ['GET'],
+};
+
+function mcpMethodNotAllowedResponse(request: NextRequest, currentPath: string): NextResponse | null {
+  const normalized = (currentPath.length > 1 && currentPath.endsWith('/') ? currentPath.slice(0, -1) : currentPath)
+    .replace(/^\/api\/v1(?=\/|$)/, '/api/mcp');
+  const implemented = MCP_ALLOWED_METHODS[normalized];
+  if (!implemented) return null;
+  const automatic = implemented.includes('GET') ? ['HEAD', 'OPTIONS'] : ['OPTIONS'];
+  const allowed = [...implemented, ...automatic].sort();
+  const allow = allowed.join(', ');
+  const method = request.method.toUpperCase();
+  if (method === 'OPTIONS') {
+    return new NextResponse(null, {
+      status: 204,
+      headers: { Allow: allow, 'x-cli-latest-version': CLI_LATEST_VERSION },
+    });
+  }
+  if (allowed.includes(method)) return null;
+  const detail = `Method ${method} not allowed. Allowed: ${allow}`;
+  return NextResponse.json(
+    {
+      success: false,
+      code: 'method_not_allowed',
+      type: 'about:blank',
+      title: 'Method Not Allowed',
+      status: 405,
+      detail,
+      error: detail,
+      instance: currentPath,
+    },
+    {
+      status: 405,
+      headers: {
+        'Content-Type': 'application/problem+json',
+        Allow: allow,
+        'x-cli-latest-version': CLI_LATEST_VERSION,
+      },
+    },
+  );
+}
+
 const agentCookieRefusals = new Map<string, number>();
 const HOUR_MS = 60 * 60 * 1000;
 const STATIC_ASSET_EXTENSION_PATTERN = /\.(?:avif|css|gif|ico|jpeg|jpg|js|json|map|mjs|mp3|mp4|otf|pdf|png|svg|ttf|txt|wasm|webm|webmanifest|webp|woff|woff2|xml)$/i;
@@ -136,6 +185,10 @@ async function authMiddleware(request: NextRequest, session: Awaited<ReturnType<
     currentPath === '/api/v1' ||
     currentPath.startsWith('/api/v1/')
   ) {
+    const refused = mcpMethodNotAllowedResponse(request, currentPath);
+    if (refused) {
+      return refused;
+    }
     const authHeader = request.headers.get('Authorization');
     const response = NextResponse.next();
     response.headers.set('x-cli-latest-version', CLI_LATEST_VERSION);

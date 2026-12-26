@@ -177,10 +177,10 @@ test("new-task title renders one accessible mobile recorder and none on desktop"
     };
     await act(async () => reactRoot.render(renderTitle(true)));
     const populatedMic = container.querySelector("#create-task-title-audio-button");
-    assert.doesNotMatch(populatedMic.className, /bg-white-black/);
+    assert.match(populatedMic.className, /bg-white-black/);
     assert.match(
       populatedMic.querySelector("svg").className.baseVal,
-      /text-icon-dark-gray/,
+      /text-white-black-inverted/,
     );
 
     createTaskModalValue = {
@@ -188,7 +188,7 @@ test("new-task title renders one accessible mobile recorder and none on desktop"
       formValues: { title: "", description: "<p>Dictated details</p>" },
     };
     await act(async () => reactRoot.render(renderTitle(true)));
-    assert.doesNotMatch(
+    assert.match(
       container.querySelector("#create-task-title-audio-button").className,
       /bg-white-black/,
     );
