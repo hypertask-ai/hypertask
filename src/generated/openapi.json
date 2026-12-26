@@ -7755,7 +7755,10 @@
             "name": "range",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ]
             }
           }
         ],
@@ -12189,7 +12192,8 @@
             "name": "projectId",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^\\d+$"
             }
           },
           {
