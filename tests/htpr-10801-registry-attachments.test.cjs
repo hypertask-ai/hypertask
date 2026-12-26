@@ -40,9 +40,10 @@ test("MCP attachment schemas are the registry schemas", () => {
   for (const [field, schema] of Object.entries(attachmentFileFieldsSchema.shape)) {
     assert.equal(validation.AttachmentFileSchema.shape[field], schema);
   }
-  const { files, ...envelope } = validation.getAttachFilesBaseSchema().shape;
-  assert.equal(files, validation.attachmentFilesSchema);
-  for (const [field, schema] of Object.entries(envelope)) assert.equal(upload.requestFields.shape[field], schema);
+  const shape = validation.getAttachFilesBaseSchema().shape;
+  assert.equal(shape.files, validation.attachmentFilesSchema);
+  assert.equal(shape.comment_id, upload.requestExtraFields.comment_id);
+  assert.equal(shape.inline_images, upload.requestExtraFields.inline_images);
   assert.equal(validation.AttachFilesInputSchema.safeParse({ task_id: "1", files: [FILE] }).success, true);
 });
 

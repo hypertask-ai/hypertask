@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { createTaskIdentificationBaseSchema } from './common/task-identification';
 import { attachmentFileFieldsSchema, attachmentsUploadOperation } from '../../mcp/registry/attachments';
 import { normalizeMime, MCP_ATTACHMENT_MAX_INLINE_BYTES } from '../../mcp/attachments/constants';
 import { bufferMatchesDeclaredMime } from '../../mcp/attachments/magicBytes';
@@ -118,7 +119,10 @@ export const inlineAttachmentsSchema = attachmentFilesSchema
   );
 
 export function getAttachFilesBaseSchema() {
-  return attachmentsUploadOperation.requestFields.extend({ files: attachmentFilesSchema });
+  return createTaskIdentificationBaseSchema().extend({
+    ...attachmentsUploadOperation.requestExtraFields,
+    files: attachmentFilesSchema,
+  });
 }
 
 export const AttachFilesInputSchema = getAttachFilesBaseSchema()

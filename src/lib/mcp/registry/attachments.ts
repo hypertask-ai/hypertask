@@ -6,7 +6,6 @@ import {
   normalizeMime,
 } from '@/lib/mcp/attachments/constants';
 import { hasUnpairedUtf16Surrogate } from '@/lib/mcp/attachments/filename';
-import { createTaskIdentificationBaseSchema } from '@/lib/mcp-server/validations/common/task-identification';
 
 function isHttpUrlWithoutCredentials(value: string) {
   if (!URL.canParse(value)) return false;
@@ -29,11 +28,11 @@ export const attachmentFileFieldsSchema = z.strictObject({
     .optional().describe('HTTP(S) URL of the file; backend may fetch and store'),
 });
 
-const attachmentsUploadFieldsSchema = createTaskIdentificationBaseSchema().extend({
+const attachmentsUploadExtraShape = {
   comment_id: z.coerce.number().int().positive().optional(),
   inline_images: z.boolean().optional().describe("Images embed inline by default. Set false only for an explicit attachment only or link only request."),
   files: z.array(attachmentFileFieldsSchema).min(1).max(MCP_ATTACHMENT_MAX_FILES),
-});
+};
 
 const nullableIdSchema = (message: string) => z.number(message)
   .refine((value) => Number.isInteger(value) && value >= 1, message)
@@ -52,12 +51,12 @@ const attachmentsUploadRestRequestSchema = z.object({
     .min(1, 'files must contain at least one item')
     .max(MCP_ATTACHMENT_MAX_FILES, `At most ${MCP_ATTACHMENT_MAX_FILES} files per request`),
   inline_images: z.boolean('inline_images must be a boolean').optional(),
-} satisfies Record<Exclude<keyof typeof attachmentsUploadFieldsSchema.shape, 'id'>, z.ZodType>);
+});
 
 export const attachmentsUploadOperation = {
   method: 'POST',
   path: '/api/mcp/tasks/attachments',
-  requestFields: attachmentsUploadFieldsSchema,
+  requestExtraFields: attachmentsUploadExtraShape,
   restRequest: attachmentsUploadRestRequestSchema,
   response: z.object({
     success: z.literal(true),
