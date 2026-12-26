@@ -74,19 +74,6 @@ def restored_notification(payload, wanted):
         for row in rows
     )
 
-def inbox_outcome(before, after, wanted):
-    if restored_notification(after, wanted):
-        return "INBOX_RESTORED"
-    for payload in (before, after):
-        if not isinstance(payload, dict) or payload.get("success") is not True:
-            return None
-        if not isinstance(payload.get("user_notifications"), list):
-            return None
-    seen = [*before["user_notifications"], *after["user_notifications"]]
-    if any(isinstance(row, dict) and row.get("id") == wanted for row in seen):
-        return None
-    return "INBOX_TEMPORARY_ROW_CLEANED"
-
 def choose_board(projects):
     if not isinstance(projects, list):
         return None
@@ -150,16 +137,6 @@ def self_check():
     for invalid in ({"success": False, "user_notifications": [row]}, [], {"success": True}):
         if restored_notification(invalid, 1):
             fail("invalid notification response counted as restored")
-    empty = {"success": True, "user_notifications": []}
-    if inbox_outcome(listing, listing, 1) != "INBOX_RESTORED":
-        fail("restored inbox row was refused")
-    if inbox_outcome(listing, empty, 1) is not None:
-        fail("lost inbox row counted as restored")
-    if inbox_outcome(empty, empty, 1) != "INBOX_TEMPORARY_ROW_CLEANED":
-        fail("temporary inbox row was not recognised")
-    for invalid in ({"success": False, "user_notifications": []}, [], {"success": True}):
-        if inbox_outcome(invalid, empty, 1) is not None or inbox_outcome(empty, invalid, 1) is not None:
-            fail("invalid inbox snapshot counted as restored")
     print("NOTIFICATION_IDENTITY_OK")
     print("PRODUCTION_REF_OK")
     print("CLEANUP_STATUS_OK")
@@ -239,22 +216,6 @@ def sandbox_board(token):
         offset += len(projects)
     fail("QA sandbox board is not available")
 
-def mcp_get(token, path):
-    return request(
-        "GET",
-        APP + "/api/mcp" + path,
-        headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
-    )
-
-def inbox_listing(token):
-    status, _, raw = mcp_get(token, "/inbox/list")
-    if status != 200:
-        fail(f"inbox check status {status}")
-    try:
-        return json.loads(raw.decode())
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        fail("inbox check was not JSON")
-
 def main():
     if "--self-check" in sys.argv[1:]:
         self_check()
@@ -320,7 +281,6 @@ def main():
     )
     if revision.stdout.strip() != DESKTOP_SHA:
         fail("desktop checkout is not the reviewed commit")
-    before = inbox_listing(token)
     child = {key: os.environ[key] for key in CHILD_ENV_KEYS if key in os.environ}
     child["HT_TOKEN"] = token
     child["HT_BOARD"] = board
@@ -347,14 +307,30 @@ def main():
     if len(task_ids) != 1 or len(note_ids) != 1:
         fail("readback ids were not singular")
     task_id, note_id = task_ids[0], note_ids[0]
-    status, _, raw = mcp_get(token, f"/tasks?task_id={task_id}")
+    def api(method, path):
+        return request(
+            method,
+            APP + "/api/mcp" + path,
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+            },
+        )
+    status, _, raw = api("GET", f"/tasks?task_id={task_id}")
     if task_still_present(status, raw, task_id):
         fail(f"temporary task still exists after a {status} readback")
-    outcome = inbox_outcome(before, inbox_listing(token), int(note_id))
-    if outcome is None:
+    status, _, raw = api("GET", "/inbox/list")
+    if status != 200:
+        fail(f"inbox cleanup check status {status}")
+    try:
+        listing = json.loads(raw.decode())
+    except json.JSONDecodeError:
+        fail("inbox cleanup check was not JSON")
+    if not restored_notification(listing, int(note_id)):
         fail("archived inbox row was not restored")
     print("TASK_CLEANED")
-    print(outcome)
+    print("INBOX_RESTORED")
     print("DESKTOP_READBACK_PASSED")
 
 if __name__ == "__main__":

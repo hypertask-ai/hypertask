@@ -72,7 +72,7 @@ for (const board of ["15", "4060", "015", "0", "abc", ""]) {
   });
 }
 
-test("the desktop readback self-check covers restored, lost and temporary inbox rows", () => {
+test("the desktop readback self-check passes", () => {
   const run = spawnSync("python3", [path.join(root, ".github/scripts/desktop-live-readback.py"), "--self-check"], { encoding: "utf8" });
   assert.equal(run.status, 0, run.stdout + run.stderr);
 });
