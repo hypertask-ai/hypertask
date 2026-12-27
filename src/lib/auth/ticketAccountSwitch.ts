@@ -1,3 +1,4 @@
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { auth } from "@/lib/auth/betterAuth";
@@ -13,7 +14,7 @@ import {
 } from "@/utils/controllers/taskDetail/load";
 
 export type DeviceAccount = {
-  userId: number;
+  userId: UserId | number;
   sessionToken: string;
 };
 
@@ -25,9 +26,9 @@ export type TicketAccountSwitch =
 const PREFIXED_TICKET = /^[A-Za-z0-9][A-Za-z0-9_-]*-\d+$/;
 
 async function readNumberedTicket(
-  userId: number,
-  slug: { projectId: number; uniqueIndex: number },
-): Promise<{ id: number } | null> {
+  userId: UserId | number,
+  slug: { projectId: ProjectId | number; uniqueIndex: number },
+): Promise<{ id: TaskId | number } | null> {
   const [visible, live, alias] = await Promise.all([
     prisma.task.findFirst({
       where: taskWhere(slug, userId),
@@ -53,10 +54,10 @@ async function readNumberedTicket(
 }
 
 export async function openTicketForAccount(
-  userId: number,
+  userId: UserId | number,
   projectSlug: string,
   uniqueIndex: string,
-): Promise<{ id: number } | null> {
+): Promise<{ id: TaskId | number } | null> {
   if (!Number.isInteger(userId) || userId <= 0) return null;
   if (PREFIXED_TICKET.test(uniqueIndex)) {
     const projectId = parseProjectSlug(projectSlug);
@@ -95,9 +96,9 @@ export async function siblingSessions(
 }
 
 export function decideTicketAccountSwitch(
-  currentUserId: number,
+  currentUserId: UserId | number,
   accounts: DeviceAccount[],
-  canOpen: (userId: number) => boolean,
+  canOpen: (userId: UserId | number) => boolean,
 ): TicketAccountSwitch {
   const openers: DeviceAccount[] = [];
   const seen = new Set<number>();
@@ -116,11 +117,11 @@ export function decideTicketAccountSwitch(
 }
 
 export async function resolveBoardAccountSwitch(
-  currentUserId: number,
-  projectId: number,
+  currentUserId: UserId | number,
+  projectId: ProjectId | number,
   accounts: DeviceAccount[],
 ): Promise<TicketAccountSwitch> {
-  const canOpen = async (userId: number) => Boolean(await prisma.project.findFirst({
+  const canOpen = async (userId: UserId | number) => Boolean(await prisma.project.findFirst({
     where: { id: projectId, status: "Normal", ...getProjectWhere(userId) },
     select: { id: true },
   }));
@@ -134,7 +135,7 @@ export async function resolveBoardAccountSwitch(
 
 export async function resolveTicketAccountSwitch(input: {
   enabled: boolean;
-  currentUserId: number;
+  currentUserId: UserId | number;
   projectSlug: string;
   uniqueIndex: string;
   accounts: DeviceAccount[];
@@ -159,12 +160,12 @@ export async function resolveTicketAccountSwitch(input: {
 }
 
 export type AccountSwitchTarget =
-  | { kind: "board"; projectId: number }
+  | { kind: "board"; projectId: ProjectId | number }
   | { kind: "ticket"; projectSlug: string; uniqueIndex: string };
 
 export async function siblingAccountSwitch(
   headers: Headers,
-  currentUserId: number,
+  currentUserId: UserId | number,
   target: AccountSwitchTarget,
 ): Promise<TicketAccountSwitch> {
   if (process.env.BETTER_AUTH_ENABLED !== "1") return { action: "stay" };
@@ -203,15 +204,15 @@ export function accountSwitchDestination(to: string | null): { path: string; tar
   return { path: `/detail/${ticket.projectSlug}/${ticket.uniqueIndex}${url.search}`, target: { kind: "ticket", ...ticket } };
 }
 
-function handoffSignature(userId: number, path: string, exp: number) {
+function handoffSignature(userId: UserId | number, path: string, exp: number) {
   return createHmac("sha256", getSessionSecret()).update(`account-switch|${userId}|${exp}|${path}`).digest("base64url");
 }
 
-export function accountSwitchHandoff(userId: number, path: string, exp = Math.floor(Date.now() / 1000) + 30) {
+export function accountSwitchHandoff(userId: UserId | number, path: string, exp = Math.floor(Date.now() / 1000) + 30) {
   return `${exp}.${handoffSignature(userId, path, exp)}`;
 }
 
-export function accountSwitchHandoffValid(token: string | null, userId: number, path: string) {
+export function accountSwitchHandoffValid(token: string | null, userId: UserId | number, path: string) {
   const [rawExp, signature = ""] = token?.split(".") ?? [];
   const exp = Number(rawExp);
   if (!Number.isSafeInteger(exp) || exp * 1000 < Date.now()) return false;

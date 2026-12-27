@@ -27,3 +27,5 @@ Screenshot the primary heading and one representative control at 1440x900 and 39
 ### Cleanup
 
 Archive or delete only fixtures this check created. Leave production boards unchanged on read-only passes.
+
+- Context state: `src/lib/contexts/Calendar/calendar.context.tsx`.

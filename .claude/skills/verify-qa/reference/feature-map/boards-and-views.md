@@ -437,3 +437,5 @@ center keycaps, the bar's corners are 4px, and no round dot is left in
 **All shortcuts**; click it and the shortcuts panel opens over the board
 while the Command center stays closed. Press Escape to close. Check the bar in
 Light, AMOLED and Graphite 2. The bar is hidden on a phone, so a phone check must record it as unreachable, never as a failure.
+
+- Board bulk selection state: `src/lib/contexts/Kanban/BulkSelectionContext.tsx`.

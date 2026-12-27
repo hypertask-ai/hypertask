@@ -1,9 +1,11 @@
+import type { AgentId, UserId } from '@/lib/ids'
+
 const TOKEN_PART_PATTERN = /^[A-Za-z0-9_-]+$/
 
 type SessionPayload = {
-  id: number
+  id: UserId | number
   email?: string
-  agentId?: string
+  agentId?: AgentId | string
 }
 
 type SignedSessionPayload = SessionPayload & {
