@@ -3,7 +3,7 @@
 ## Sub-features
 
 - `pricing-redirect` Pricing and trial surface.
-- `trial-paywall` Pricing and trial surface.
+- `trial-paywall` Pricing and trial surface. An alternate trial modal, `src/components/Modals/TrialPlan/TrialModalV2.tsx`, loads the signed-in user's team for its start-plan button; no screen mounts it today.
 - `checkout-returns` Pricing and trial surface.
 
 ## How to get to it (user POV)

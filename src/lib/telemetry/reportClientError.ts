@@ -108,8 +108,11 @@ export function reportClientError(payload: ClientErrorPayload) {
         body,
         keepalive: true,
         headers: { 'content-type': 'application/json' },
-      }).catch(() => {})
+      }).catch((error: unknown) => {
+        console.warn('[telemetry/reportClientError] Could not send the report', error instanceof Error ? error.message : 'unknown')
+      })
     }
-  } catch {
+  } catch (error) {
+    console.warn('[telemetry/reportClientError] Could not build or queue the report', error instanceof Error ? error.message : 'unknown')
   }
 }
