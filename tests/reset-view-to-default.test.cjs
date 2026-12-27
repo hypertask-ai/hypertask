@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 
 const root = path.resolve(__dirname, "..");
 let entryId = 0;
@@ -115,13 +116,13 @@ function loadRoute({
     },
   );
   const adapter = jiti(
-    path.join(root, "src/pages/api/projects/views/reset-to-default.ts"),
+    path.join(root, "src/app/api/projects/views/reset-to-default/route.ts"),
   );
   const loaded = jiti(
     path.join(root, "src/lib/api/project-writes/views/reset-to-default.ts"),
   );
   return {
-    handler: adapter.default ?? adapter,
+    handler: callAppRoute(adapter),
     resetUserProjectViewState: loaded.resetUserProjectViewState,
     runSerializableViewReset: loaded.runSerializableViewReset,
     operations,

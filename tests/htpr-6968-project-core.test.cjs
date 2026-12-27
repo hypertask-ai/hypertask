@@ -10,7 +10,7 @@ const rawPin = pins("a2-project-core");
 const GROUPS = ["create","update","archive","delete","leave","removeMember","setMemberRole","boardTasks","getAll","getAllMinimal","getFirst","getArchived","getFavorites","lastActivity"];
 const groupOf = key => key.split(/[ :]+/).find(token => GROUPS.includes(token)) ?? (key.startsWith('leave') ? 'leave' : key);
 const pin = (key, value) => rawPin(groupOf(key), key, value);
-const APP_ROUTES = ["getAll","getAllMinimal","getFirst","getArchived","getFavorites","lastActivity","archive","boardTasks","create","update"];
+const APP_ROUTES = ["getAll","getAllMinimal","getFirst","getArchived","getFavorites","lastActivity","archive","boardTasks","create","update","leave","removeMember","setMemberRole"];
 const clean = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 const projectCoreRoutes = {
   create: { module: "create", method: "POST", signed: false },

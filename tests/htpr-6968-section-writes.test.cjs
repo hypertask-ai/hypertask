@@ -85,9 +85,7 @@ function fixture(name, scenario = {}, controllerFactory) {
     if (scenario.loadThrows) throw new Error("Route load unavailable");
     return web;
   } };
-  const current = name === "resetRanks"
-    ? load("src/pages/api/section/resetRanks.ts", mocks).default
-    : pagesHandlerForAppRoute(load, `src/app/api/section/${name}/route.ts`, mocks);
+  const current = pagesHandlerForAppRoute(load, `src/app/api/section/${name}/route.ts`, mocks);
   return { current, web, effects, loads, auth };
 }
 function input(name, scenario = {}) {
