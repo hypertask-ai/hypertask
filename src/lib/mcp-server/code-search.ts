@@ -32,6 +32,7 @@ export type CodeSearchTool = {
   matchedActions: string[]
   inputSchema: { type: 'object'; required?: string[] } & Partial<FieldSummary>
   inputFields?: Record<string, FieldSummary>
+  resultRows?: Record<string, string>
 }
 
 export type CodeSearchPayload = { tools: CodeSearchTool[]; guidance?: string }
@@ -46,12 +47,24 @@ type RankedTool = {
 
 const WEIGHTS = { toolName: 100, contextToolName: 50, actionName: 40, actionKeyword: 30, distinctiveAction: 50, contextDistinctiveAction: 25, parameter: 20, parameterDescription: 6, description: 15, unmatchedToolName: -20 }
 const CONTEXT_START = /\b(?:to|for|of|in|on|with|from|by|at|about|into|onto|against|until|when|whenever|while|once)\b/i
+const DESTRUCTIVE_VERB = String.raw`(?:delet(?:e|ed|ing|ion)|remov(?:e|ed|ing|al)|archiv(?:e|ed|ing)|trash(?:ed|ing)?|purg(?:e|ed|ing)|destroy(?:ed|ing)?|revok(?:e|ed|ing)|cancel(?:l?ed|l?ing)?|unlink(?:ed|ing)?|unassign(?:ed|ing)?|discard(?:ed|ing)?|eras(?:e|ed|ing)|drop(?:ped|ping)?|clos(?:e|ed|ing)|withdraw(?:ing)?|get(?:ting)?\s+rid\s+of|throw(?:ing)?\s+away|shut(?:ting)?\s+down)\b`
+const NEGATED_DESTRUCTION = new RegExp(
+  String.raw`\b(?:(?:do|does|did|should|must|would)n['’]?t|(?<!\bcan\s+)not|never|without|avoid|instead\s+of|rather\s+than)\s+(?:(?:to|ever|be|want|need|try|going|let|you|anyone|actually|accidentally)\s+)*${DESTRUCTIVE_VERB}(?:(?:\s*,\s*${DESTRUCTIVE_VERB})*\s*,?\s*(?:or|nor|and)\s+${DESTRUCTIVE_VERB})?(?:\s+any(?:thing)?\b)?`,
+  'gi'
+)
+const UNDONE_DESTRUCTION = new RegExp(String.raw`\b(?:undo|reverse|revert)\s+(?:(?:a|an|the|this|that|my|our|last)\s+)*${DESTRUCTIVE_VERB}(?:\s+of\b)?`, 'gi')
 const PHRASE_INTENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bto-do/gi, 'todo'],
   [/^\s*(?:who|what|which\s+(?:people|teammates))(?:['’]?s|\s+(?:is|are))\s+(?:still\s+)?waiting\s+(?:on|for)\s+(?:me|us)\b(?!.*\bchats?\b).*$|^.*\bon\s+my\s+plate\b.*$/i, 'list tickets'],
   [/^\s*(?:who\s+am\s+i\b|(?:which|what)\s+(?:account|user)\s+am\s+i\b).*$/i, 'whoami'],
   [/\bhow\s+(?:many\s+(?:hours|minutes)|much\s+time|long)\b(?=.*\b(?:log|logged|track|tracked|record|recorded)\b).*$/i, 'report time'],
-  [/\b(?:(?:undo|reverse|revert)\s+(?:deleting|trashing|removing|the\s+(?:deletion|removal)\s+of)|undelete|untrash)\s+(?:(?:a|an|the|this|that|my|our)\s+)?(?:ticket|card|task|issue)s?\b/gi, 'update ticket status'],
+  [/\b(?:(?:undo|reverse|revert)\s+(?:(?:a|the|this|that|my|our|last)\s+)*(?:delet(?:e|ing|ion)|trash(?:ing)?|remov(?:e|ing|al))(?:\s+of)?|undelete|untrash)(?:\s+(?:(?:a|an|the|this|that|my|our)\s+)?(?:ticket|card|task|issue)s?\b|[\s.!?]*$)/gi, 'update ticket status'],
+  [UNDONE_DESTRUCTION, 'restore'],
+  [/^\s*(?:which|what|show|list|see|find)\b(?=.*\b(?:ticket|card|task|issue)s?\b)(?=.*\b(?:unassigned|unowned|not\s+assigned|(?:no|without|missing)\s+(?:(?:a|an|any)\s+)?(?:owner|assignee)s?)\b).*$/i, 'list tickets'],
+  [/\b(?:(?:turn|switch)(?:ing)?\s+off|disabl(?:e|ing)|deactivat(?:e|ing)|paus(?:e|ing))\b(?=.*\bwebhooks?\b)|\b(?:turn|switch)\b(?=.*\bwebhooks?\s+off\b)/gi, 'configure'],
+  [/\bburn[\s-]?(?:down|up)\b(?:\s+chart)?/gi, 'report velocity'],
+  [/\bstory\s+points?\b/gi, 'estimate'],
+  [/^\s*(?:mention\s+(?:\S+\s+){1,3}?|tag\s+(?:someone|somebody|(?:a|my)\s+(?:teammate|colleague))\s+)(?=(?:on|in)\b.*\b(?:ticket|card|task|issue|comment)s?\b)/i, 'add comment '],
   [/\b(?:stop|quit)\s+(?:being|getting)\s+assigned\b/gi, 'unassign'],
   [/\b(?:bring|get)\s+back\s+(?:(?:a|an|the|this|that|my|our)\s+)?archived\s+(page|doc|document)s?\b|\b(?:unarchive|restore)\s+(?:(?:a|an|the|this|that|my|our)\s+)?(?:archived\s+)?(?:page|doc|document)s?\b/gi, 'restore page'],
   [/\b(?:add|put|apply|attach|set)\s+(?:(?:a|an|the|this|that|another|new)\s+)*(?:\w+\s+)?(?:tag|label)s?\s+(?:to|on|onto)\b(?=(?:\s+\w+){0,3}?\s+(?:ticket|card|task|issue)s?\b)/gi, 'update'],
@@ -89,6 +102,13 @@ const MAX_TYPE_DEPTH = 2
 const MAX_ENUM_VALUES = 12
 const NUMBER_CODES = /\d=[\w ]+(?:[,;] \d=[\w ]+)+/
 const OMISSION_GUIDANCE = 'Shortened to fit. Search a tool name plus an action, for example "hypertask_tasks create", to get every input field of that action.'
+
+const NO_MATCH_GUIDANCE = 'No tools matched query. Describe the action in plain English, for example "list tasks" or "add a comment".'
+const TICKET_ROWS = 'data.tasks[]: id, ticket, title, status, assignee, due'
+const RESULT_ROWS: Record<string, Record<string, string>> = {
+  hypertask_tasks: { list: TICKET_ROWS, get: TICKET_ROWS },
+  hypertask_search: { tasks: TICKET_ROWS },
+}
 
 const STOP_WORDS = new Set(
   'a an the to for of in on onto over my me i we you us our they them and or with from by at as about into against until when whenever while once is are was were be been has have had it its one this that these those how do did does can could should will need want would like so just something please all any every everything manage hypertask'.split(' ')
@@ -288,10 +308,12 @@ function withoutTicketDelete(ranked: RankedTool): RankedTool {
 }
 
 function rankTools(tools: readonly PortableTool[], query: string, limit: number): RankedTool[] {
+  const asked = query.replace(NEGATED_DESTRUCTION, ' ')
   const words = query.trim().toLowerCase().split(/\s+/)
   const named = tools.filter((tool) => words.includes(tool.name))
-  const phrase = PHRASE_INTENTS.reduce((text, [pattern, intent]) => text.replace(pattern, intent), query)
+  const phrase = PHRASE_INTENTS.reduce((text, [pattern, intent]) => text.replace(pattern, intent), asked)
   const tokens = [...searchTokens(phrase)]
+  if (!tokens.length && query.trim() && (asked !== query || !/[a-z0-9]/i.test(query))) return []
   const target = searchTokens(phrase.split(CONTEXT_START, 1)[0] ?? '')
   const indexes = (named.length ? named : tools).map(indexTool)
   const rarity = {
@@ -303,7 +325,7 @@ function rankTools(tools: readonly PortableTool[], query: string, limit: number)
     .filter((ranked) => tokens.length === 0 || named.length > 0 || ranked.score > 0)
     .sort((a, b) => b.score - a.score || a.tool.name.localeCompare(b.tool.name))
     .slice(0, limit)
-    .map((ranked) => DETACH_FROM_TICKET.test(query) ? withoutTicketDelete(ranked) : ranked)
+    .map((ranked) => DETACH_FROM_TICKET.test(asked) ? withoutTicketDelete(ranked) : ranked)
 }
 
 function fieldType(node: SchemaNode, depth = 0): string {
@@ -369,8 +391,14 @@ function withFields(outline: CodeSearchTool, ranked: RankedTool, action?: string
   }
 }
 
+function withResultRows(outline: CodeSearchTool): CodeSearchTool {
+  const known = Object.entries(RESULT_ROWS[outline.name] ?? {}).filter(([action]) => outline.matchedActions.includes(action))
+  return known.length ? { ...outline, resultRows: Object.fromEntries(known) } : outline
+}
+
 export function searchCodeCatalog(tools: readonly PortableTool[], query: string, limit: number): CodeSearchPayload {
   const ranked = rankTools(tools, query, limit)
+  if (!ranked.length) return { tools: [], guidance: NO_MATCH_GUIDANCE }
   const fits = (entries: CodeSearchTool[]) => wireBytes({ tools: entries, guidance: OMISSION_GUIDANCE }) <= CODE_SEARCH_MAX_BYTES
   let entries = ranked.map(toolOutline)
   while (entries.length > 1 && !fits(entries)) entries = entries.slice(0, -1)
@@ -382,6 +410,8 @@ export function searchCodeCatalog(tools: readonly PortableTool[], query: string,
       if (fits(expanded)) entries = expanded
       else complete = false
     }
+    const described = entries.map((entry, position) => position === index ? withResultRows(entry) : entry)
+    if (fits(described)) entries = described
   })
   return { tools: entries, ...(complete ? {} : { guidance: OMISSION_GUIDANCE }) }
 }

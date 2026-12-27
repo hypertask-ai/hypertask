@@ -207,6 +207,7 @@ export async function GET(request: NextRequest) {
     }
 
     const tasks = await prisma.task.findMany({
+      relationLoadStrategy: 'join',
       where: { ...claimableWhere, project: getProjectWhere(ctx.user.id, ctx.agentId, ctx.teamScope) },
       select: {
         id: true,

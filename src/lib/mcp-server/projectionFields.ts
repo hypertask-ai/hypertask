@@ -56,11 +56,24 @@ function requestedFields(input: unknown): string[] {
   return typeof fields === 'string' || Array.isArray(fields) ? parseFields(fields as string | string[]) : []
 }
 
+function sourceField(toolName: string, field: string): string {
+  return field === 'ticket' && PROJECTIONS[toolName]?.known?.includes('ticketNumber') ? 'ticketNumber' : field
+}
+
+export function withSourceFields(toolName: string, input: unknown): unknown {
+  if (!input || typeof input !== 'object' || !('fields' in input)) return input
+  const fields = requestedFields(input)
+  const sources = fields.map((field) => sourceField(toolName, field))
+  if (sources.every((field, index) => field === fields[index])) return input
+  const unique = [...new Set(sources)]
+  return { ...input, fields: Array.isArray(input.fields) ? unique : unique.join(',') }
+}
+
 export function assertToolProjection(toolName: string, input: unknown): void {
   const known = PROJECTIONS[toolName]?.known
   if (!known) return
   try {
-    assertKnownProjectionFields(requestedFields(input), known)
+    assertKnownProjectionFields(requestedFields(input).map((field) => sourceField(toolName, field)), known)
   } catch (error) {
     if (!(error instanceof ListQueryParseError)) throw error
     throw new z.ZodError([{ code: 'custom', path: ['fields'], message: error.message }])
@@ -81,7 +94,10 @@ export function projectToolRows(
     envelope,
     rows: {
       [key]: rows.map((row) => Object.fromEntries(
-        fields.map((field) => [field, row?.[field] ?? readProjectionField(row ?? {}, field) ?? null]),
+        fields.map((field) => {
+          const source = sourceField(toolName, field)
+          return [field, row?.[source] ?? readProjectionField(row ?? {}, source) ?? null]
+        }),
       )),
     },
   }

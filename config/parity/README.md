@@ -13,7 +13,7 @@ The browser smoke contract, MCP client eval, and `latestCliRelease.version` pin 
 
 Both parity jobs now execute v0.2.78, and all 19 commands v0.2.78 shipped have been promoted out of `planned` into the live inventory and report.
 
-`labels update`, `project label update`, `task follow` and the `hypertask_update_label` tool are not shipped yet. They expire on 2027-01-04, and the trusted check accepts a renewal only after that date.
+`labels update`, `project label update`, `task follow` and the `hypertask_update_label` tool are not shipped yet. They expire on 2027-01-04. The trusted check accepts a later date, at most 30 days ahead, from seven days before expiry, and only when nothing else in the transition changes.
 
 The next-patch allowance only compares version numbers. The contract, the runner lock and the downloaded binary must still match the reviewed pin exactly, and `parity-contract-trusted` accepts no next version.
 

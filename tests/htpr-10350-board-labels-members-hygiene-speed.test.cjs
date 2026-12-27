@@ -195,7 +195,7 @@ test("getBoardHygiene loads project reads, overlaps counts, and skips all reads 
   const pending = getBoardHygiene(15, 6, null, null);
   await waitFor(() => started, 4);
   assert.deepEqual([...started].sort(), ["count", "open", "project", "stale"]);
-  assert.equal(projectCalls[0].relationLoadStrategy, undefined);
+  assert.equal(projectCalls[0].relationLoadStrategy, "join");
   countGate.resolve(10);
   openGate.resolve([{ sectionId: 1, _count: { _all: 9 } }]);
   staleGate.resolve([{ sectionId: 1, _count: { _all: 2 } }]);

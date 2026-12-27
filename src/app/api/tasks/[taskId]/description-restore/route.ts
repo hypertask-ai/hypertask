@@ -44,6 +44,7 @@ async function restoreDescription(request: NextRequest, { params }: RouteContext
     }
 
     const task = await prisma.task.findFirst({
+      relationLoadStrategy: 'join',
       where: {
         ...taskAccessWhere(userId, taskId, { agentId: actingAgentId, projectStatus: 'Normal' }),
         AND: [{ project: getProjectWhere(userId) }],

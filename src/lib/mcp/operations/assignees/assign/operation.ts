@@ -428,6 +428,7 @@ export async function POST(request: NextRequest) {
     const assignStatus = lastAssignStatus;
 
     const assigneeRows = await prisma.assignees.findMany({
+      relationLoadStrategy: "join",
       where: {
         taskId: task.id,
         OR: [

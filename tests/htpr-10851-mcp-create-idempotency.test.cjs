@@ -116,6 +116,12 @@ for (const { name, endpoint, args, changed } of creates) {
   })
 }
 
+test('creates without a session send no guard key', async () => {
+  for (const { name, args } of creates) {
+    for (const sessionId of [undefined, '']) assert.equal((await send(name, args, { ...invocation, sessionId })).key, null)
+  }
+})
+
 test('stopping a timer sends no guard key', async () => {
   assert.equal((await send('hypertask_time', { action: 'stop', task: 'DEMO-1' }, invocation)).key, null)
 })

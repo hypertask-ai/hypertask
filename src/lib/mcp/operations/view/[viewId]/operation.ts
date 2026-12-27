@@ -81,6 +81,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ viewI
     } as const;
 
     const view = await prisma.view.findFirst({
+      relationLoadStrategy: "join",
       where: {
         id: params.viewId,
       },

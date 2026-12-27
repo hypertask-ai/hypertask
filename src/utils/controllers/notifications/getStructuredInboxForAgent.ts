@@ -51,6 +51,7 @@ export async function getStructuredInboxForAgent(params: {
 
   try {
     const agent = await prisma.agent.findFirst({
+      relationLoadStrategy: "join",
       where: { id: agentId, userId, revokedAt: null },
       include: {
         notificationsToAgent: {

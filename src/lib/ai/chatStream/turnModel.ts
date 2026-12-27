@@ -76,6 +76,7 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
   let trustedChatSessionId: string | null = null;
   if (body.session_id) {
     const chatAgent = await prisma.chatSession.findFirst({
+      relationLoadStrategy: "join",
       where: { id: body.session_id, userId: dbUser.id },
       select: { agent: { select: { runtimeType: true } } },
     });

@@ -10,6 +10,7 @@ import { canReadTaskNow } from "@/lib/access/canReadTaskNow";
 export async function scoreNeedsYouInbox(userId: number) {
   { return 0; }
   const rows = await prisma.notification.findMany({
+    relationLoadStrategy: "join",
     where: {
       userId, agentId: null, status: "Normal", archivedAt: null, taskId: { not: null },
       OR: [{ needsYouScoredAt: null }, { needsYouSource: "skipped", NOT: { needsYouReason: "Own AI" } }],

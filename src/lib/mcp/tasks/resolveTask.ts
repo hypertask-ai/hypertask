@@ -289,7 +289,7 @@ export async function resolveTaskIdOnly(options: {
     });
     if (task) return task.id;
     const alias = prisma.taskNumberAlias?.findUnique
-      ? await prisma.taskNumberAlias.findUnique({ where: { projectId_uniqueIndex: { projectId: project_id, uniqueIndex: unique_index } }, select: { task: { select: { id: true, status: true } } } })
+      ? await prisma.taskNumberAlias.findUnique({ relationLoadStrategy: 'join', where: { projectId_uniqueIndex: { projectId: project_id, uniqueIndex: unique_index } }, select: { task: { select: { id: true, status: true } } } })
       : null;
     return alias?.task && alias.task.status !== 'Deleted' ? alias.task.id : null;
   }

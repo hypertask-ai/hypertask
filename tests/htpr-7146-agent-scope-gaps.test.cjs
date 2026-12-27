@@ -147,7 +147,7 @@ for (const [mode, kind] of cases) {
     const store = f.load('src/lib/mcp/idempotency/idempotencyStore.ts', { '@/lib/redis': { getRedis: async () => ({
       get: async key => cache.get(key) ?? null,
       set: async (key, value, _ex, _ttl, nx) => { if (nx && cache.has(key)) return null; cache.set(key, value); return 'OK'; },
-      del: async key => cache.delete(key),
+      eval: async (_script, _keyCount, key, claim, next) => cache.get(key) === claim && (next ? cache.set(key, next) : cache.delete(key)),
     }) } });
     const body = { title: 'Created', sections: [{ title: 'Todo' }] };
     f.prisma.member_Team = { findFirst: async () => ({ id: 1 }) };

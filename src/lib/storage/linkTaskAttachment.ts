@@ -65,6 +65,7 @@ export async function linkTaskAttachment(
         Prisma.sql`SELECT "id" FROM "Task" WHERE "id" = ${taskId} FOR UPDATE`,
       );
       const task = await tx.task.findFirst({
+        relationLoadStrategy: "join",
         where: {
           id: taskId,
           project: taskWriteAccessWhere(userId),

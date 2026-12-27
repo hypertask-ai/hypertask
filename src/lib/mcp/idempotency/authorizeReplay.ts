@@ -65,7 +65,10 @@ export async function authorizeIdempotencyReplay(result: object, principal: Boar
     await visit(result);
     const boardless = "projectId" in result && result.projectId === null;
     if (!resources && !boardless) throw new IdempotencyAccessError();
-  } catch {
-    throw new IdempotencyAccessError();
+  } catch (error) {
+    if (!(error instanceof IdempotencyAccessError)) {
+      console.warn("[idempotency] replay authorization failed", { errorName: error instanceof Error ? error.name : "unknown" });
+    }
+    throw error;
   }
 }

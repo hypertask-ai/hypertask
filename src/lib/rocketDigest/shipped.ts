@@ -57,6 +57,7 @@ export async function selectShippedTickets(
   if (!releaseSections.length) return [];
 
   const rows = await prisma.taskSectionEvent.findMany({
+    relationLoadStrategy: "join",
     where: {
       timestamp: { gte: since, lte: until },
       to: { in: [...releaseSections] },
@@ -80,6 +81,7 @@ export async function selectShippedTickets(
   });
 
   const sitting = await prisma.task.findMany({
+    relationLoadStrategy: "join",
     where: {
       projectId,
       deletedAt: null,

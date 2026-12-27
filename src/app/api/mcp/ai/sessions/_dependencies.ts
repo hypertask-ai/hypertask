@@ -154,6 +154,7 @@ export const aiSessionDependencies: AiSessionHandlerDependencies<McpAuthContext>
       if (ctx.teamScope != null) await tx.$queryRaw`SELECT id FROM "ChatSession" WHERE id = ${id} FOR UPDATE`;
       const where = { ...await accessibleSessionWhere(ctx, tx), id };
       const session = await tx.chatSession.findFirst({
+        relationLoadStrategy: 'join',
         where,
         select: {
           messages: {
