@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import type { Editor } from "@tiptap/core";
 
 export type ISnippet = {
@@ -12,7 +13,7 @@ export const OPEN_COMMENT_SNIPPET_EVENT = "hypertask:open-comment-snippet";
 const SNIPPET_DRAFT_HANDOFF_KEY = "snippet-draft-handoff";
 
 export const putSnippetDraftHandoff = (
-  userId: number | undefined,
+  userId: UserId | number | undefined,
   html: string
 ) => {
   try {
@@ -29,7 +30,7 @@ export const putSnippetDraftHandoff = (
   }
 };
 
-export const takeSnippetDraftHandoff = (userId: number | undefined) => {
+export const takeSnippetDraftHandoff = (userId: UserId | number | undefined) => {
   try {
     const stored = sessionStorage.getItem(SNIPPET_DRAFT_HANDOFF_KEY);
     if (!stored) return "";
