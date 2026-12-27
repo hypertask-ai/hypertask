@@ -15,7 +15,7 @@ export const POST = taskWriteRoute({
       return NextResponse.json(response.json, { status: response.status });
     } catch (error) {
       console.error(error);
-      return NextResponse.json({ error: "Failed to delete board" }, { status: 500 });
+      return NextResponse.json({ error: "Failed to add new section" }, { status: 500 });
     }
   },
 });
