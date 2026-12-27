@@ -362,34 +362,16 @@ async function createOrReactivateAgentRun(
     lastActivityAt: now,
     chatPromptMessageId: input.event === "chat.message" ? input.chat!.messageId : null,
   };
-  let inserted = await tx.agentRun.createMany({ data: [data], skipDuplicates: true });
-  let created = inserted.count === 1;
-
-  if (!created) {
-    const reactivated = await tx.agentRun.updateMany({
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const [inserted] = await tx.agentRun.createManyAndReturn({ data: [data], skipDuplicates: true });
+    if (inserted) return { created: true, run: inserted };
+    const [reactivated] = await tx.agentRun.updateManyAndReturn({
       where: nonterminalRunWhere(input.agentId, context),
       data: { status: "ACTIVE", lastActivityAt: now, chatPromptMessageId: data.chatPromptMessageId },
     });
-    if (reactivated.count === 0) {
-      inserted = await tx.agentRun.createMany({ data: [data], skipDuplicates: true });
-      created = inserted.count === 1;
-      if (!created) {
-        const retry = await tx.agentRun.updateMany({
-          where: nonterminalRunWhere(input.agentId, context),
-          data: { status: "ACTIVE", lastActivityAt: now, chatPromptMessageId: data.chatPromptMessageId },
-        });
-        if (retry.count === 0) {
-          throw new Error("Agent run changed while recording its interaction");
-        }
-      }
-    }
+    if (reactivated) return { created: false, run: reactivated };
   }
-
-  const run = await tx.agentRun.findFirst({
-    where: nonterminalRunWhere(input.agentId, context),
-  });
-  if (!run) throw new Error("Agent run was not persisted");
-  return { created, run };
+  throw new Error("Agent run changed while recording its interaction");
 }
 
 export async function persistAgentRunTriggerWebhooks(
