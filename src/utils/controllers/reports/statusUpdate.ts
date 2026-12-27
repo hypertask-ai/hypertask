@@ -107,6 +107,7 @@ export async function generateStatusUpdateReport({
   const now = new Date();
   const range = resolveVelocityRange(requestedRange ?? "7d");
   const project = await prisma.project.findFirst({
+    relationLoadStrategy: "join",
     where: { id: projectId, ...getProjectWhere(userId), AND: [getProjectWhere(userId, actingAgentId, teamScope)] },
     select: {
       id: true,

@@ -137,6 +137,7 @@ export async function rankedSearchWhere(
           }))
         })()
       : await Promise.all(page.map(({ taskId }) => prisma.comment.findFirst({
+          relationLoadStrategy: 'join',
           where: { ...matching, taskId, task: commentTaskWhere },
           select: { id: true, taskId: true, commentText: true, text: true, createdAt: true, creator: { select: { displayName: true, email: true } } },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
