@@ -90,11 +90,10 @@ function assertRefused(result, status, message) {
 
 for (const [field, signature] of [["userId", { mentionById: ACTOR }], ["targetUserId", {}]]) {
   test(`createFollower follows the person named by ${field} and signs as the session user`, async () => {
-    const result = await follow({ body: { [field]: TARGET, taskId: TASK, ...signature } });
+    const assignees = [{ userId: TARGET, agentId: "target-private-agent" }];
+    const result = await follow({ body: { [field]: TARGET, taskId: TASK, ...signature }, assignees });
     assert.equal(result.status, 200);
-    assert.deepEqual(result.followers, [
-      { userId: TARGET, taskId: TASK, mentionById: ACTOR, agentId: null },
-    ]);
+    assert.deepEqual(result.followers, [{ userId: TARGET, taskId: TASK, mentionById: ACTOR, agentId: null }]);
     assert.equal(result.notifications.length, 1);
     assert.equal(result.notifications[0].userId, TARGET);
     assert.equal(result.notifications[0].fromUserId, ACTOR);
@@ -109,18 +108,14 @@ const outsiderAgent = { agentId: "outsider-agent", taskId: TASK };
 const privateAgent = { agentId: "target-private-agent", taskId: TASK };
 for (const [name, status, request] of [
   ["a person added in someone else's name", 403, { body: { userId: ACTOR, taskId: TASK, mentionById: TARGET } }],
-  ["an agent mentioned in someone else's name", 403,
-    { body: { ...privateAgent, mentionById: TARGET }, taskAgentId: "target-private-agent" }],
+  ["an agent mentioned in someone else's name", 403, { body: { ...privateAgent, mentionById: TARGET }, taskAgentId: "target-private-agent" }],
   ["another person's private agent", 404, { body: privateAgent }],
   ["an outsider", 404, { session: outsider, body: person }],
   ["an off-board agent session", 404, { session: { userId: ACTOR, agentId: "actor-agent" }, body: person }],
-  ["an outsider whose agent owns the task", 404,
-    { session: outsider, body: outsiderAgent, taskAgentId: "outsider-agent" }],
-  ["an outsider whose agent is assigned", 404,
-    { session: outsider, body: outsiderAgent, assignees: [{ userId: OUTSIDER, agentId: "outsider-agent" }] }],
+  ["an outsider whose agent owns the task", 404, { session: outsider, body: outsiderAgent, taskAgentId: "outsider-agent" }],
+  ["an outsider whose agent is assigned", 404, { session: outsider, body: outsiderAgent, assignees: [{ userId: OUTSIDER, agentId: "outsider-agent" }] }],
   ["a target who is not on the board", 403, { body: { userId: OUTSIDER, taskId: TASK } }],
-  ["an outsider adding a team agent with the flag off", 403,
-    { session: outsider, body: { agentId: "team-agent", taskId: TASK, mentionById: ACTOR }, flagOn: false }],
+  ["an outsider adding a team agent with the flag off", 403, { session: outsider, body: { agentId: "team-agent", taskId: TASK, mentionById: ACTOR }, flagOn: false }],
 ]) {
   test(`createFollower refuses ${name}`, async () => assertRefused(await follow(request), status));
 }
@@ -131,28 +126,17 @@ test("createFollower follows the caller when the flag is off", async () => {
   assert.deepEqual(result.followers.map((row) => row.userId), [ACTOR]);
 });
 
-test("createFollower ignores the target's agent rows when adding the person", async () => {
-  const result = await follow({
-    body: { userId: TARGET, taskId: TASK },
-    assignees: [{ userId: TARGET, agentId: "target-private-agent" }],
-  });
-  assert.equal(result.status, 200);
-  assert.equal(result.followers[0].userId, TARGET);
-});
-
 test("createFollower adds a team agent on the board whose owner is not a board member", async () => {
   const result = await follow({ body: { agentId: "team-agent", taskId: TASK, mentionById: ACTOR } });
   assert.equal(result.status, 200);
-  assert.equal(result.followers[0].userId, AGENT_OWNER);
-  assert.equal(result.followers[0].agentId, "team-agent");
+  assert.deepEqual(result.followers, [{ userId: AGENT_OWNER, taskId: TASK, mentionById: ACTOR, agentId: "team-agent" }]);
   assert.equal(result.mentions.length, 1);
   assert.equal(result.mentions[0].mentionedBy, ACTOR);
 });
 
 test("createFollower refuses malformed bodies", async () => {
   for (const body of [
-    undefined, { userId: TARGET }, { taskId: TASK },
-    { userId: { not: 0 }, taskId: TASK },
+    undefined, { userId: TARGET }, { taskId: TASK }, { userId: { not: 0 }, taskId: TASK },
     { userId: TARGET, targetUserId: ACTOR, taskId: TASK },
     { userId: TARGET, agentId: "team-agent", taskId: TASK },
     { userId: TARGET, taskId: TASK, fromAgentId: "team-agent" },
@@ -186,9 +170,7 @@ function labelBoard(initialLabelIds = []) {
     } },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: ACTOR }) },
     "@/lib/mcp/tasks/services": { validateProjectMemberIds: async () => ({ invalidIds: [], error: null }) },
-    "@/utils/controllers/activities/createLabelActivity": {
-      default: async ({ status }) => { effects.activities.push(status); },
-    },
+    "@/utils/controllers/activities/createLabelActivity": { default: async ({ status }) => { effects.activities.push(status); } },
     "@/lib/realtime/server": {
       broadcastBoardChange: async () => { effects.broadcasts += 1; },
       broadcastTaskChange: async () => { effects.broadcasts += 1; },
