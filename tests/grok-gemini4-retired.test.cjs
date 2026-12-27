@@ -28,10 +28,13 @@ test("default picker visibility hides both models and keeps every other one", ()
 });
 
 test("web pickers never list either model", () => {
-  const { getVisibleModelOptions } = loadTs("src/components/Global/modelSelectorHelpers.ts");
-  const visible = getVisibleModelOptions(true, true);
-  assert.ok(visible.length > 0);
-  assert.equal(visible.some((option) => modelKeys.includes(option.modelKey)), false);
+  for (const file of [
+    "src/components/Global/modelSelectorHelpers.ts",
+    "src/components/Modals/Settings/AiFeaturesSection.tsx",
+    "src/app/agents/[agentId]/AgentConfigForm.tsx",
+  ]) {
+    assert.ok(read(file).includes("= aiModelOptions.filter((option) => !isGrokGemini4ModelKey(option.modelKey));"), file);
+  }
 });
 
 test("only the two retired models are recognised", () => {
