@@ -6,8 +6,14 @@ import prisma from "@/lib/prisma";
 import { isValidUser } from "@/utils/edgeHelpers";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 
 export const runtime = "nodejs";
+
+const updateSessionSchema = z.object({
+  sessionId: z.string(),
+  title: z.string().optional(),
+});
 
 export async function POST(request: NextRequest) {
   try {
@@ -42,7 +48,9 @@ export async function POST(request: NextRequest) {
       invalidObject: () => NextResponse.json({ error: "Request body must be a JSON object" }, { status: 400 }),
     });
     if (result.ok) body = result.body;
-    const { sessionId, title } = body;
+    const parsed = updateSessionSchema.safeParse(body);
+    if (!parsed.success) throw parsed.error;
+    const { sessionId, title } = parsed.data;
 
     const existingSession = await prisma.chatSession.findFirst({
       where: {

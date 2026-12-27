@@ -1,6 +1,7 @@
 import { resolveAgentTeamScope } from "@/lib/auth/agentTeamScope";
 import { withAgentScopeRequest } from "@/lib/auth/agentScope";
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { changeTeamAgentRole } from "@/utils/controllers/agents/changeTeamAgentRole";
 import prisma from "@/lib/prisma";
 import { releaseRevokedAgentWork } from "@/lib/agentRuns/cleanup";
@@ -42,6 +43,20 @@ import {
   setOwnedAgentVisibility,
 } from "@/lib/agents/visibility";
 import type { AgentId, UserId } from "@/lib/ids";
+
+const patchAgentBodySchema = z.looseObject({
+  displayName: z.unknown().optional(),
+  photoURL: z.unknown().optional(),
+  postsToImportant: z.unknown().optional(),
+  prompt: z.unknown().optional(),
+  modelOptionId: z.unknown().optional(),
+  revoke: z.unknown().optional(),
+  revoked: z.unknown().optional(),
+  archived: z.unknown().optional(),
+  visibility: z.unknown().optional(),
+  role: z.unknown().optional(),
+  teamId: z.unknown().optional(),
+});
 
 async function resolveAgent(userId: UserId | number, ref: string) {
   return resolveOwnedAgent(userId, ref);
@@ -381,34 +396,23 @@ async function patchAgent(
     );
   }
 
-  let body: {
-    displayName?: unknown;
-    photoURL?: unknown;
-    postsToImportant?: unknown;
-    prompt?: unknown;
-    modelOptionId?: unknown;
-    revoke?: unknown;
-    revoked?: unknown;
-    archived?: unknown;
-    visibility?: unknown;
-    role?: unknown;
-    teamId?: unknown;
-  };
-
+  let rawBody: unknown;
   try {
-    body = await request.json();
+    rawBody = await request.json();
   } catch {
     return NextResponse.json(
       { success: false, error: "Invalid JSON" },
       { status: 400 },
     );
   }
-  if (!body || typeof body !== "object" || Array.isArray(body)) {
+  const parsed = patchAgentBodySchema.safeParse(rawBody);
+  if (!parsed.success) {
     return NextResponse.json(
       { success: false, error: "Invalid JSON" },
       { status: 400 },
     );
   }
+  const body = parsed.data;
 
   if (body.role !== undefined || body.teamId !== undefined) {
     if (user.agentId) {
