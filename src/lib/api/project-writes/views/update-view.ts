@@ -193,6 +193,7 @@ const route = taskWriteRoute({
         sanitizedBoardFilters,
         async (tx) => {
           return tx.view.update({
+            relationLoadStrategy: "join",
             where: {
               id: viewId,
             },

@@ -19,6 +19,7 @@ export const getTeamById = async (teamId: TeamId | string) => {
   const viewer = await actionUserIdOrNull()
   if (viewer === null) return null
   const team = await prisma.team.findFirst({
+    relationLoadStrategy: "join",
     where: teamAiSettingsViewerWhere(viewer, undefined, teamId),
     include: {
       team_activity: true
@@ -32,7 +33,7 @@ export const getTeamInviteUrl = async (userId: UserId | number, teamId: TeamId |
   userId = viewer
   if (!teamId) return "Error"
 
-  const team = await prisma.team.findUnique({ where: { id: teamId } })
+  const team = await prisma.team.findUnique({ where: { id: teamId }, select: { id: true } })
   if (!team) return "Error"
 
   const projectFirst = await prisma.project.findFirst({

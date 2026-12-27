@@ -79,6 +79,7 @@ const route = taskWriteRoute({
         viewPromise
       );
       const project_view_promise = prisma.project_View.upsert({
+        relationLoadStrategy: "join",
         create: {
           projectId,
         },
