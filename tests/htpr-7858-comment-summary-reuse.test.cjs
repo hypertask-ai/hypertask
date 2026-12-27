@@ -45,18 +45,15 @@ function fixture({ finishReason = "stop", output = "Saved summary", duringGenera
     } } },
     "@/lib/flags": { isFeatureEnabled: async () => false },
   });
-  const { default: handler } = load("src/pages/api/queues/FAST/generateCommentSummaryQueue.ts", {
-    "@/lib/qstash": { withQstashSignature: (handler) => handler },
+  const { POST } = load("src/app/api/queues/FAST/generateCommentSummaryQueue/route.ts", {
+    "@/lib/qstash": { withQstashSignatureAppRouter: (handler) => handler },
     "@/app/api/ai/_lib/commentSummaries": summary,
   });
   async function run() {
-    const response = {
-      statusCode: null, body: null,
-      status(code) { this.statusCode = code; return this; },
-      json(body) { this.body = body; return this; },
-    };
-    await handler({ body: { commentId: 44 } }, response);
-    return { status: response.statusCode, body: response.body };
+    const response = await POST(new Request("https://example.invalid/", {
+      method: "POST", body: JSON.stringify({ commentId: 44 }),
+    }));
+    return { status: response.status, body: await response.json() };
   }
   return { run, stored, writes, get calls() { return calls; } };
 }
