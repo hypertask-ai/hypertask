@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const path = require('node:path')
 const { root, loader } = require('./htpr-6927-fixtures.cjs')
 const { loadModule } = require('./helpers/loadModule.cjs')
-const flagOff = { '@/lib/flags': { isFeatureEnabled: async () => false } }
+const flagOff = { '@/lib/flags': { isFeatureEnabled: async () => false, isFeatureEnabledForEveryone: async () => false } }
 const load = loader(flagOff)
 const { TOOL_NAMES } = load('src/lib/mcp-server/config/tool-metadata.ts')
 const definitions = load('src/lib/mcp-server/config/consolidated-descriptions.ts').CONSOLIDATED_TOOL_DESCRIPTIONS
