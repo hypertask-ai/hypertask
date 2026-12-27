@@ -4,8 +4,9 @@ import prisma from "@/lib/prisma";
 import { accountCategory, type AccountCategory } from "./accountCategory";
 import { postHogClient } from "./signupAnalytics";
 import { deliverAnalyticsOutbox, isAnalyticsOutboxEnabled } from "./analyticsOutbox";
+import type { UserId } from "@/lib/ids";
 
-function occurrenceUuid(userId: number | "business", marker: string): string {
+function occurrenceUuid(userId: UserId | number | "business", marker: string): string {
   const hash = createHash("sha1")
     .update(Buffer.from("6ba7b8109dad11d180b400c04fd430c8", "hex"))
     .update(`hypertask:activation:${userId}:${marker}`).digest();
@@ -24,14 +25,14 @@ function occurrenceTime(properties: Record<string, unknown>, occurredAt?: Date, 
   return occurredAt ?? businessTime(properties.occurred_at) ?? createdAt ?? new Date();
 }
 
-async function sharedAccountCategory(userId: number): Promise<AccountCategory | null> {
+async function sharedAccountCategory(userId: UserId | number): Promise<AccountCategory | null> {
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, uid: true, email: true } });
   return user ? accountCategory(user) : null;
 }
 
 type OccurrenceProperties = Record<string, unknown> | ((tx: Prisma.TransactionClient) => Promise<Record<string, unknown>>);
 
-async function withAccountCategory(userId: number, properties: OccurrenceProperties) {
+async function withAccountCategory(userId: UserId | number, properties: OccurrenceProperties) {
   const category = await sharedAccountCategory(userId);
   return async (tx: Prisma.TransactionClient) => {
     const resolved = typeof properties === "function" ? await properties(tx) : properties;
@@ -40,7 +41,7 @@ async function withAccountCategory(userId: number, properties: OccurrencePropert
 }
 
 export async function captureAnalyticsOccurrence(
-  userId: number,
+  userId: UserId | number,
   event: string,
   marker: string,
   rawProperties: OccurrenceProperties,
@@ -87,7 +88,7 @@ export async function captureAnalyticsOccurrence(
 }
 
 export function serverAnalyticsProperties(
-  userId: number,
+  userId: UserId | number,
   workspaceId: string | null,
   boardId: number | null,
   eventId: string,

@@ -1,5 +1,4 @@
 import type { AgentId, ProjectId, TaskId, TeamId, UserId } from "@/lib/ids";
-import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
 export { escapeHtml, extractHtmlBlocks, extractImgSrcs, filterOneImagePass, normalizeTiptapOutput, reattachHtmlBlocks, reinjectMissingImages, stripCodeFences, NVC_STYLE_RULE, HOUSE_OUTPUT_STYLE, TASK_AUTHORING_STYLE, TASK_AUTHORING_WEB_STYLE, createTaskAuthoringStyle, createPromptForTiptapForwardSlash, createKanbanSystemPrompt, createTaskAndModelContext, createUploadedDocumentsContext, createTaskWriterPromptParts, SSE_HEADERS, sseFrame, createSseErrorResponse, sleep, filePartFromTaskWriterFile, createTaskWriterUserContent, taskRowToContext, commentRowToContext, createDocumentAttachmentSummary } from "./editorAiPrompts";
 export type { ProviderId, CookieUser, TaskWriterFile, SelectedModel } from "./editorAiPrompts";
 import { taskRowToContext, commentRowToContext, type ProviderId, type CookieUser, type SelectedModel } from "./editorAiPrompts";
@@ -36,7 +35,6 @@ import { filterModelOptionForTeam, getProjectTeamProviderContext } from "@/app/a
 import { defaultAiModelOption, getDefaultAiModelOptionForPlan, getAiModelOptionById, isLunaBlockedForPlan, preferredAiModelOption, isGrokGemini4ModelKey, resolveHaikuModelId, type TAiModelOption } from "@/lib/aiModelOptions";
 import { taskWriterPickerOption } from "@/lib/taskWriterPickerAuto";
 import { resolveTeamProviderEnabled } from "@/lib/aiProviders";
-import { isFeatureEnabled } from "@/lib/flags";
 import { autoForcedProvider, autoModelEnabled, isAutoRequest, pickAutoModelOption } from "@/app/api/ai/_lib/autoModel";
 import { getAiFeatureModelOverride, type UserFacingModelFeature } from "@/lib/systemModelLadder";
 import { assertModelAllowedForPlan, haiku55ModelEnabled, storePlanIdForProject } from "@/app/api/ai/_lib/planGate";
@@ -349,9 +347,6 @@ export async function selectTaskWriterModel(args: {
     const sharedKey = process.env.AI_GATEWAY_API_KEY?.trim();
     hasEligibleByokCredential = isCustomerPaidCredential(credential, sharedKey);
   }
-  const grokGemini4Enabled = await import("@/lib/flags")
-    .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_7939_GROK_GEMINI4_MODELS_FLAG, args.userId ?? 0))
-    .catch(() => false);
   const haiku55Enabled = await haiku55ModelEnabled?.(args.userId) ?? false;
   const defaultContext = haiku55Enabled
     ? await getAiDefaultModelContext(keyLookup, true, storePlanId, args.byokProviderFlags)
@@ -386,7 +381,6 @@ export async function selectTaskWriterModel(args: {
         settings: teamContext.settings,
         plan: storePlanId,
         ...await resolveAutoFundingContext(keyLookup, storePlanId, args.byokProviderFlags),
-        grokGemini4Enabled,
         planDefault: requestDefaultModelOption,
         forcedProvider: await autoForcedProvider(keyLookup),
       })
@@ -417,12 +411,12 @@ export async function selectTaskWriterModel(args: {
       );
   if (selection.modelOption) {
     selection = selectionFromModelOption(
-      filterModelOptionForTeam(selection.modelOption, teamContext.settings, haiku55Enabled, grokGemini4Enabled)
+      filterModelOptionForTeam(selection.modelOption, teamContext.settings, haiku55Enabled)
     );
   }
-  if (!grokGemini4Enabled && isGrokGemini4ModelKey(selection.modelOption?.modelKey)) {
+  if (isGrokGemini4ModelKey(selection.modelOption?.modelKey)) {
     selection = selectionFromModelOption(
-      filterModelOptionForTeam(requestDefaultModelOption, teamContext.settings, haiku55Enabled, grokGemini4Enabled),
+      filterModelOptionForTeam(requestDefaultModelOption, teamContext.settings, haiku55Enabled),
     );
   }
   if (
@@ -433,7 +427,7 @@ export async function selectTaskWriterModel(args: {
     )
   ) {
     selection = selectionFromModelOption(
-      filterModelOptionForTeam(requestDefaultModelOption, teamContext.settings, haiku55Enabled, grokGemini4Enabled),
+      filterModelOptionForTeam(requestDefaultModelOption, teamContext.settings, haiku55Enabled),
     );
   }
   const haikuByok = defaultContext.byok?.provider === "openrouter" &&
@@ -495,9 +489,9 @@ export async function selectTaskWriterModel(args: {
       );
     }
   }
-  if (!grokGemini4Enabled && isGrokGemini4ModelKey(selection.modelOption?.modelKey)) {
+  if (isGrokGemini4ModelKey(selection.modelOption?.modelKey)) {
     selection = selectionFromModelOption(
-      filterModelOptionForTeam(requestDefaultModelOption, teamContext.settings, haiku55Enabled, grokGemini4Enabled),
+      filterModelOptionForTeam(requestDefaultModelOption, teamContext.settings, haiku55Enabled),
     );
     byokApiKey = await getSelectionApiKey(selection);
   }

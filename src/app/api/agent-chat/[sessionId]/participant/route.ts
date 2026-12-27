@@ -102,7 +102,7 @@ export async function PATCH(
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Failed to update agent chat participant",
+        error: "Failed to update agent chat participant",
       },
       { status: 500 }
     );

@@ -1,3 +1,4 @@
+import type { TaskId } from "@/lib/ids";
 export type McpClientEvalClient = "claude" | "cursor" | "codex";
 export type McpClientEvalTransport = "mcp" | "cli";
 export type McpClientEvalUsageSource =
@@ -8,7 +9,7 @@ export type McpClientEvalUsageSource =
 export type McpClientEvalWallSource = "measured" | "transcript" | "unavailable";
 
 export type McpClientEvalRow = {
-  taskId: string;
+  taskId: TaskId | string;
   prompt: string;
   client: McpClientEvalClient;
   transport: McpClientEvalTransport;
@@ -40,7 +41,7 @@ export type McpClientEvalSlice = {
 };
 
 export type McpClientEvalSurface = {
-  taskId: string;
+  taskId: TaskId | string;
   transport: McpClientEvalTransport;
   pass: boolean;
   reason: string | null;

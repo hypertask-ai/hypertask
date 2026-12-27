@@ -1,3 +1,4 @@
+import type { UserId, AgentId, ProjectId, TaskId } from '@/lib/ids'
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types'
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -9,13 +10,13 @@ import { withTaskStarWriteLock } from './writeLocks'
 
 
 export type TaskWriteProbeLock = <T>(
-  taskId: number,
+  taskId: TaskId | number,
   operation: (tx: Prisma.TransactionClient) => Promise<T>,
 ) => Promise<T>
 
 export interface TaskWriteProbeDeps {
   teamScope?: AgentTokenTeamScope | null
-  agentId?: string | null
+  agentId?: AgentId | string | null
   lock?: TaskWriteProbeLock
   verifyRollback?: (probeRowId: string) => Promise<{ id: string } | null>
 }
@@ -49,12 +50,12 @@ class ProbeTargetGone extends Error {
 }
 
 export const PROBE_TASK_TITLE = 'Task-write health probe (HTPR-5467) — do not delete'
-export const probeProjectName = (userId: number) => `ht-task-write-probe-u${userId}`
+export const probeProjectName = (userId: UserId | number) => `ht-task-write-probe-u${userId}`
 
-const fixtureMissing = (userId: number) =>
+const fixtureMissing = (userId: UserId | number) =>
   `probe fixture missing; run \`node scripts/ensure-task-write-probe-fixture.mjs ${userId}\` against production`
 
-const probeTaskWhere = (userId: number, agentId?: string | null, teamScope?: AgentTokenTeamScope | null) => ({
+const probeTaskWhere = (userId: UserId | number, agentId?: AgentId | string | null, teamScope?: AgentTokenTeamScope | null) => ({
   userId,
   title: PROBE_TASK_TITLE,
   status: 'Archive' as const,
@@ -67,10 +68,10 @@ const probeTaskWhere = (userId: number, agentId?: string | null, teamScope?: Age
 })
 
 async function resolveProbeTask(
-  userId: number,
-  agentId?: string | null,
+  userId: UserId | number,
+  agentId?: AgentId | string | null,
   teamScope?: AgentTokenTeamScope | null,
-): Promise<{ id: number; projectId: number } | { status: 'misconfigured' | 'broken'; message: string }> {
+): Promise<{ id: number; projectId: ProjectId | number } | { status: 'misconfigured' | 'broken'; message: string }> {
   try {
     const existing = await prisma.task.findFirst({
       select: { id: true, projectId: true },
@@ -84,7 +85,7 @@ async function resolveProbeTask(
   }
 }
 
-export async function ensureTaskWriteProbeFixture(userId: number): Promise<{ id: number }> {
+export async function ensureTaskWriteProbeFixture(userId: UserId | number): Promise<{ id: number }> {
   const name = probeProjectName(userId)
   return prisma.$transaction(async (tx) => {
     const project = await tx.project.upsert({
@@ -135,7 +136,7 @@ export async function ensureTaskWriteProbeFixture(userId: number): Promise<{ id:
 }
 
 export async function runTaskWriteProbe(
-  userId: number,
+  userId: UserId | number,
   deps: TaskWriteProbeDeps = {},
 ): Promise<TaskWriteProbeResult> {
   const lock = deps.lock ?? (withTaskStarWriteLock as TaskWriteProbeLock)

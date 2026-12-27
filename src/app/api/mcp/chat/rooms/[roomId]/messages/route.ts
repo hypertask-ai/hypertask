@@ -1,6 +1,7 @@
 import { internalServerProblem } from "@/lib/api/problemDetails";
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
+import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import type { Agent } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
@@ -12,7 +13,7 @@ import {
   createAgentRoomReply,
   listAgentRoom,
 } from "@/lib/agents/roomService";
-import type { AgentId } from "@/lib/ids";
+import type { AgentId, ProjectId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ async function roomAgent(
   roomId: string,
 ): Promise<
   | { response: NextResponse; agentId: null }
-  | { response: null; agentId: AgentId | Agent["id"]; ctx: McpAuthContext; principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal }
+  | { response: null; agentId: AgentId | Agent["id"]; ctx: McpAuthContext; projectId: ProjectId | number; principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal }
 > {
   const rateLimited = await checkMcpRateLimit(request);
   if (rateLimited) return { response: rateLimited, agentId: null };
@@ -52,7 +53,8 @@ async function roomAgent(
       agentId: null,
     };
   }
-  if (!(await loadAgentTokenRoom(roomId, ctx.agentId, { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope }))) {
+  const room = await loadAgentTokenRoom(roomId, ctx.agentId, { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope });
+  if (!room) {
     return {
       response: NextResponse.json(
         { success: false, error: "Room not found" },
@@ -61,7 +63,7 @@ async function roomAgent(
       agentId: null,
     };
   }
-  return { response: null, agentId: ctx.agentId, ctx, principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope } };
+  return { response: null, agentId: ctx.agentId, ctx, projectId: room.projectId, principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope } };
 }
 
 export async function GET(
@@ -102,6 +104,9 @@ export async function POST(
     });
     const parsed = roomReplyBodySchema.safeParse(rawBody);
     const body = parsed.success ? parsed.data : null;
+    return await withIdempotentResponse(
+      { request, operation: 'reply_room_message', ctx: auth.ctx, projectId: auth.projectId, requestBody: { roomId, ...body } },
+      async () => {
     const result = await createAgentRoomReply({
       roomId,
       agentId: auth.agentId,
@@ -111,6 +116,8 @@ export async function POST(
       ticketNumber: body?.ticketNumber ?? null,
     });
     return NextResponse.json({ success: true, ...result });
+      },
+    );
   } catch (error) {
     if (!(error instanceof AgentRoomError)) return internalServerProblem(error, request, "Failed to post room reply");
     console.error("[mcp agent-room] reply failed", error);

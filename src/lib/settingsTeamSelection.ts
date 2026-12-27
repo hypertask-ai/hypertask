@@ -1,3 +1,4 @@
+import type { TeamId } from "@/lib/ids";
 import type { IProject } from "@/models/model";
 
 export function settingsUserId(
@@ -9,7 +10,7 @@ export function settingsUserId(
 }
 
 export function getSettingsProjectForTeam(
-  teamId: string | null,
+  teamId: TeamId | string | null,
   currentProject: IProject | null,
   projects: IProject[],
   previousBoardProjectId: string | null = null

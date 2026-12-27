@@ -54,7 +54,7 @@ export async function POST(
     return NextResponse.json(
       {
         success: false,
-        error: error instanceof Error ? error.message : "Failed to send message",
+        error: error instanceof AgentRoomError ? error.message : "Failed to send message",
       },
       { status },
     );

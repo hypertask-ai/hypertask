@@ -158,7 +158,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
             {
                 success: false,
-                error: error.message || 'Failed to reset trial period',
+                error: 'Failed to reset trial period',
             },
             { status: 500 }
         );

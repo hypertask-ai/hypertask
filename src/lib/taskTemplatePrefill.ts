@@ -5,6 +5,7 @@ import {
   type IPrioritiesConstants,
 } from "@/lib/constants/constants";
 import { columnRoleFor } from "@/lib/mcp/boards/columnRole";
+import type { ProjectId, SectionId } from "@/lib/ids";
 
 export interface TaskTemplateSummary {
   id: number;
@@ -19,7 +20,7 @@ export interface TaskTemplateSummary {
 export interface TaskTemplateLabel {
   id: string;
   value: string;
-  projectId: number;
+  projectId: ProjectId | number;
 }
 
 export interface TaskTemplateTargetSection {
@@ -38,7 +39,7 @@ export interface TaskTemplatePrefillContext {
 }
 
 export interface TaskTemplatePickerState {
-  projectId: number | null;
+  projectId: ProjectId | number | null;
   templates: TaskTemplateSummary[];
   context: TaskTemplatePrefillContext;
 }
@@ -49,7 +50,7 @@ export interface TaskTemplateDuplicatePayload {
   priority?: IPrioritiesConstants;
   estimate?: IEstimateConstants;
   taskLabels: Array<{ labelId: string; label: TaskTemplateLabel }>;
-  sectionId: number;
+  sectionId: SectionId | number;
   section: string;
 }
 
@@ -59,7 +60,7 @@ export type OpenTaskTemplateDraft = (
 
 export function taskTemplatePickerForProject(
   picker: TaskTemplatePickerState,
-  projectId?: number,
+  projectId?: ProjectId | number,
 ): TaskTemplatePickerState {
   if (picker.projectId === projectId) return picker;
   return {
@@ -69,7 +70,7 @@ export function taskTemplatePickerForProject(
   };
 }
 
-export function taskTemplateSectionWhere(projectId: number) {
+export function taskTemplateSectionWhere(projectId: ProjectId | number) {
   return { projectId, deleted: false } as const;
 }
 

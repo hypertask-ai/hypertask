@@ -82,6 +82,29 @@ const narrowedActions = {
   'notify me when this ticket changes': ['follow'],
 }
 
+const safeRoutes = {
+  'remove myself from a ticket': ['tasks', 'assign'],
+  'take me off this ticket': ['tasks', 'assign'],
+  'remove the person from this card': ['tasks', 'assign'],
+  'shut down a board we no longer use': ['projects', 'archive'],
+  'close down an old board': ['projects', 'archive'],
+  'shut the old board down': ['projects', 'archive'],
+  'retire a project': ['projects', 'archive'],
+  'answer the person who messaged me in chat': ['chat_reply'],
+  'read the discussion on a ticket': ['comments', 'list'],
+  'show me what people said on this ticket': ['comments', 'list'],
+  'which tickets are stuck waiting on me': ['tasks', 'list'],
+  'put away finished tickets': ['tasks', 'archive'],
+  'put finished tickets away': ['tasks', 'archive'],
+  "this ticket can't start until another one is done": ['tasks', 'link'],
+  'this ticket depends on the API card': ['tasks', 'link'],
+  'resend a webhook that failed to arrive': ['webhooks', 'replay'],
+  'remove Sarah from this ticket': ['tasks', 'assign', 'update', 'unlink'],
+  'remove the label from this ticket': ['tasks', 'update'],
+  'delete this ticket': ['tasks', 'delete'],
+  'remove this ticket from the board': ['tasks', 'delete'],
+}
+
 async function agentCatalog() {
   const tools = selectMcpTools(resolvePortableTools(MCP_TOOLS), true, { agent: true, agentRole: 'write' }, ...Array(10).fill(true))
   return (await appendAgentChatTools(tools, { agentId: 'agent-1', user: { id: 7 } })).filter((tool) => !tool.hidden)
@@ -109,6 +132,19 @@ test('undo, hand-over and put-away phrases narrow to one ticket action', async (
     assert.equal(top.name, 'hypertask_tasks', query)
     assert.ok(top.matchedActions.every((action) => expected.includes(action)), `"${query}" matched ${top.matchedActions}`)
   }
+})
+
+test('unassign, shut-down, waiting and resend phrases never reach a destructive or opposite action', async () => {
+  const catalog = await agentCatalog()
+  for (const [query, [tool, ...actions]] of Object.entries(safeRoutes)) {
+    const [top] = searchCodeCatalog(catalog, query, 5).tools
+    assert.deepEqual([top.name, ...top.matchedActions], [`hypertask_${tool}`, ...actions], query)
+  }
+})
+
+test('asking which tickets are blocked never offers to link them', async () => {
+  const [top] = searchCodeCatalog(await agentCatalog(), 'which tickets are blocked by this one', 5).tools
+  assert.ok(!top.matchedActions.includes('link'), String(top.matchedActions))
 })
 
 function transport(t, headersOn) {

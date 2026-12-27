@@ -1,3 +1,4 @@
+import type { UserId, AgentId, ProjectId } from '@/lib/ids'
 export const WEBHOOK_EVENTS = [
   'comment.created',
   'comment.mention',
@@ -35,14 +36,14 @@ export const BOARD_WEBHOOK_RETRY_WINDOW_MINUTES = Math.ceil(
 export type WebhookEventType = (typeof WEBHOOK_EVENTS)[number]
 
 export type WebhookActor = {
-  userId: number | null
-  agentId: string | null
+  userId: UserId | number | null
+  agentId: AgentId | string | null
 }
 
 export type WebhookTaskReference = {
   id: number
   ticketNumber: string | null
-  projectId: number
+  projectId: ProjectId | number
   title: string
 }
 
@@ -106,15 +107,15 @@ export type WebhookEventPayloadMap = {
     task: WebhookTaskReference
     action: 'assigned' | 'unassigned'
     assignee: {
-      userId: number
-      agentId: string | null
+      userId: UserId | number
+      agentId: AgentId | string | null
     }
     actor: WebhookActor
   }
   'task.unassigned': {
     task: WebhookTaskReference
     action: 'unassigned'
-    assignee: { userId: number; agentId: string | null }
+    assignee: { userId: UserId | number; agentId: AgentId | string | null }
     actor: WebhookActor
   }
   'task.updated': {
@@ -128,7 +129,7 @@ export type WebhookEventPayload<T extends WebhookEventType> =
   WebhookEventPayloadMap[T]
 
 export type WebhookDeliveryPayloadMap = WebhookEventPayloadMap & {
-  ping: { projectId: number | null; message: string }
+  ping: { projectId: ProjectId | number | null; message: string }
 }
 
 export type WebhookDeliveryEventType = keyof WebhookDeliveryPayloadMap

@@ -186,7 +186,7 @@ test(`${method}: authorized empty trash is successful, not not-found`, async () 
 
 test(`${method}: database failures remain errors rather than not-found`, async () => {
   const h = harness({ ownerId: 42, failure: true });
-  assert.deepEqual(await h.request(), { statusCode: 500, body: {} });
+  assert.deepEqual(await h.request(), { statusCode: 500, body: { message: "Internal server error" } });
   await assert.rejects(h.controller({ projectId: 17, userId: 42 }), /synthetic database failure/);
   await assert.rejects(h.page("17"), /synthetic database failure/);
 });

@@ -1,3 +1,4 @@
+import type { UserId, ProjectId } from '@/lib/ids';
 import { Prisma } from '@prisma/client';
 import { NONTERMINAL_AGENT_RUN_STATUSES } from '@/lib/agentRuns/model';
 import { accessibleAgentWhere } from '@/lib/agents/visibility';
@@ -7,8 +8,8 @@ import { mapTaskAssignees } from '@/lib/mcp/tasks/mappers';
 import prisma from '@/lib/prisma';
 
 export async function loadTaskAgentActivities(
-  task: { id: number; projectId: number },
-  userId: number,
+  task: { id: number; projectId: ProjectId | number },
+  userId: UserId | number,
   access: Prisma.TaskWhereInput,
   activeOnly = false,
 ) {
@@ -42,7 +43,7 @@ export async function loadTaskAgentActivities(
   }));
 }
 
-export function relatedTaskContextSelect(userId: number) {
+export function relatedTaskContextSelect(userId: UserId | number) {
   return {
     id: true,
     ticketNumber: true,
@@ -63,7 +64,7 @@ export function relatedTaskContextSelect(userId: number) {
 
 type RelatedTask = Prisma.TaskGetPayload<{ select: ReturnType<typeof relatedTaskContextSelect> }>;
 
-export async function mapRelatedTaskContext(task: RelatedTask, userId: number, access: Prisma.TaskWhereInput) {
+export async function mapRelatedTaskContext(task: RelatedTask, userId: UserId | number, access: Prisma.TaskWhereInput) {
   return {
     id: task.id,
     ticketNumber: task.ticketNumber || undefined,

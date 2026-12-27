@@ -1,7 +1,6 @@
 import type { AgentId, ProjectId, TeamId, UserId } from "@/lib/ids";
 import { wrapLanguageModel, type LanguageModel } from "ai";
 import prisma from "@/lib/prisma";
-import { HTPR_7732_BASETEN_BYOK_FLAG } from "@/lib/flags/definitions/htpr-7732-baseten-byok";
 import { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG } from "@/lib/flags/definitions/htpr-8049-always-use-this-key";
 import {
   forcedTeamKeyPauseMessage,
@@ -295,13 +294,7 @@ export async function resolveForcedTeamKey(lookup?: ByokLookupContext): Promise<
 async function forcedKeyEligible(forced: ForcedTeamKey, lookup?: ByokLookupContext) {
   const plan = await resolveLookupPlan(lookup);
   if (!plan || plan === "Free") return false;
-  if (forced.provider !== "baseten") return true;
-  try {
-    const { isFeatureEnabled } = await import("@/lib/flags");
-    return await isFeatureEnabled(HTPR_7732_BASETEN_BYOK_FLAG, lookup?.userId ?? 0);
-  } catch {
-    return false;
-  }
+  return forced.provider !== "baseten";
 }
 
 function forcedServesProvider(forced: ForcedTeamKey, provider: TByokProviderKey) {
@@ -385,11 +378,7 @@ export async function getByokApiKeyForProvider(
   }
 
   if (provider === "baseten") {
-    const { isFeatureEnabled } = await import("@/lib/flags");
-    if (!(await isFeatureEnabled(HTPR_7732_BASETEN_BYOK_FLAG, lookup?.userId ?? 0))) return undefined;
-    const plan = await resolveLookupPlan(lookup);
-    if (!plan || plan === "Free") return undefined;
-    return resolveTeamByokApiKey("baseten", lookup);
+    return undefined;
   }
 
   if (lookup?.agentId && provider !== "custom") {

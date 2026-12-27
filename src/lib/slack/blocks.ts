@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import { buildTaskLink } from "@/lib/mcp-server/utils/task-link";
 
 export type SlackBlock = Record<string, unknown>;
@@ -7,7 +8,7 @@ export type SlackTaskView = {
   commentCount?: number;
   dueDate?: Date | string | null;
   priority?: string | { Priority_Value?: string } | null;
-  projectId: number;
+  projectId: ProjectId | number;
   section?: string | null;
   status?: string;
   ticketNumber?: string | null;
@@ -29,7 +30,7 @@ export type SlackInboxView = {
   id: number | string;
   project?: { title?: string | null } | null;
   task?: {
-    projectId: number;
+    projectId: ProjectId | number;
     ticketNumber?: string | null;
     title: string;
     uniqueIndex: number;

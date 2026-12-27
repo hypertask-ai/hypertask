@@ -25,6 +25,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useInboxEFirstPressQueue } from "@/hooks/useInboxEFirstPressQueue";
 import { IProject } from "@/models/model";
 import { useShownPath } from "@/hooks/Task Detail/useShownPath";
+import { useTicketBarShown } from "@/hooks/General/useTicketBarShown";
+import MobileTopBar from "../Global/ReadyMobileTopBar";
 import CachedTaskDetailNavigation from "@/components/PageComponents/TaskDetail/CachedTaskDetailNavigation";
 
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "@/lib/state";
@@ -107,7 +109,6 @@ const MobilePullDownCommand = dynamic(
   () => import("../Global/MobilePullDownCommand"),
   { ssr: false },
 );
-const MobileTopBar = dynamic(() => import("../Global/MobileTopBar"));
 const HypertasksCommands = dynamic(() => import("../commands"), {
   ssr: false,
 });
@@ -333,6 +334,7 @@ export default function GlobalProvider({
   const pathname = useShownPath(usePathname());
   const firstScreen = useFirstScreenSurface(authenticatedUserId);
   const routeOwnsMobileChrome = Boolean(firstScreen);
+  const ticketBarShown = useTicketBarShown();
   let boardShortcutLookup = boardFromFreshList;
   boardShortcutLookup = boardFromDeviceFirst;
   useAppShellSurfaceShortcuts();
@@ -1260,7 +1262,7 @@ export default function GlobalProvider({
       isAgentChatPath(pathname) ? null : (
         showMobileShellPath && mobileChromeUserId !== undefined && (
         <>
-          {!routeOwnsMobileChrome && <MobileTopBar
+          {(ticketBarShown || !routeOwnsMobileChrome) && <MobileTopBar
             currentUser={currentUser}
             boardUsable={mobileBoardControlsReady}
           />}

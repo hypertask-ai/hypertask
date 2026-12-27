@@ -73,7 +73,7 @@ export async function GET(request: NextRequest) {
         return NextResponse.json(
             {
                 success: false,
-                error: error.message || 'Failed to search users',
+                error: 'Failed to search users',
             },
             { status: 500 }
         );

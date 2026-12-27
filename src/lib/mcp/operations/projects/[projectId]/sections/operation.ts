@@ -1,3 +1,4 @@
+import type { ProjectId } from '@/lib/ids'
 import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
@@ -16,7 +17,7 @@ export interface SectionListItem {
   id: number
   section_title: string
   name?: string
-  projectId: number
+  projectId: ProjectId | number
   visibility: boolean
   deleted: boolean
   ranking: string
@@ -27,7 +28,7 @@ export interface SectionListItem {
 
 export type { CreateSectionSuccessResponse, ListSectionsResponse }
 
-export async function POST(request: NextRequest, props: { params: Promise<{ projectId: string }> }) {
+export async function POST(request: NextRequest, props: { params: Promise<Record<'projectId', string>> }) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const params = await props.params;
   try {
@@ -50,7 +51,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       if (roleError) return roleError
     }
     const user = ctx.user;
-    const projectId = parseInt(params.projectId)
+    const projectId: ProjectId | number = parseInt(params.projectId)
 
     if (isNaN(projectId) || projectId <= 0) {
       return NextResponse.json(
@@ -161,7 +162,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
   })(request)
 }
 
-export async function GET(request: NextRequest, props: { params: Promise<{ projectId: string }> }) {
+export async function GET(request: NextRequest, props: { params: Promise<Record<'projectId', string>> }) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const params = await props.params;
   try {
@@ -179,7 +180,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
       )
     }
     const user = ctx.user;
-    const projectId = parseInt(params.projectId)
+    const projectId: ProjectId | number = parseInt(params.projectId)
 
     if (isNaN(projectId)) {
       return NextResponse.json(

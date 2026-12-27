@@ -1,5 +1,6 @@
 "use client";
 
+import type { TaskId } from "@/lib/ids";
 import {
   createContext,
   type ReactNode,
@@ -38,8 +39,8 @@ interface MyTasksBulkSelectionContextValue {
   failedIds: Set<number>;
   isProcessing: boolean;
   isAllSelected: boolean;
-  isSelected: (taskId: number) => boolean;
-  toggleTaskSelection: (taskId: number, withRange?: boolean) => void;
+  isSelected: (taskId: TaskId | number) => boolean;
+  toggleTaskSelection: (taskId: TaskId | number, withRange?: boolean) => void;
   selectAllVisible: () => void;
   clearSelection: () => void;
   openBulkCommand: (mode?: CommandMode) => void;
@@ -177,12 +178,12 @@ const MyTasksBulkSelectionProviderInner = ({
   }, []);
 
   const isSelected = useCallback(
-    (taskId: number) => selectedIds.has(taskId),
+    (taskId: TaskId | number) => selectedIds.has(taskId),
     [selectedIds],
   );
 
   const toggleTaskSelection = useCallback(
-    (taskId: number, withRange = false) => {
+    (taskId: TaskId | number, withRange = false) => {
       if (!visibleIdSet.has(taskId)) return;
 
       if (withRange && anchorTaskIdRef.current != null) {

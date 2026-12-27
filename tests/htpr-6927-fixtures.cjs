@@ -4,6 +4,57 @@ const ts = require('typescript')
 const root = path.resolve(__dirname, '..')
 const snapshots = require('./fixtures/mcp-6927/catalog-baseline.json')
 
+const compiledCache = new Map()
+const resolveCache = new Map()
+const jsonTextCache = new Map()
+const stats = { compiles: 0 }
+
+function compile(filename, before) {
+  const key = `${before ? '1' : '0'}:${filename}`
+  const cached = compiledCache.get(key)
+  if (cached) return cached
+  stats.compiles += 1
+  const relative = path.relative(root, filename)
+  const source = before && snapshots[relative] ? snapshots[relative] : fs.readFileSync(filename, 'utf8')
+  const javascript = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true, resolveJsonModule: true } }).outputText
+  const factory = new Function('require', 'module', 'exports', javascript)
+  compiledCache.set(key, factory)
+  return factory
+}
+
+function resetLoaderCache() {
+  compiledCache.clear()
+  resolveCache.clear()
+  jsonTextCache.clear()
+  stats.compiles = 0
+}
+
+function loaderStats() {
+  return { compiles: stats.compiles, compiledKeys: compiledCache.size }
+}
+
+function probe(directory, name) {
+  const resolved = name.startsWith('@/') ? path.join(root, 'src', name.slice(2)) :
+    name.startsWith('src/') || name.startsWith('scripts/') ? path.join(root, name) : path.resolve(directory, name)
+  if (fs.existsSync(`${resolved}.ts`)) return { kind: 'module', target: `${resolved}.ts` }
+  if (fs.existsSync(path.join(resolved, 'index.ts'))) return { kind: 'module', target: path.join(resolved, 'index.ts') }
+  if (resolved.endsWith('.json') && fs.existsSync(resolved)) return { kind: 'json', target: resolved }
+  if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) return { kind: 'module', target: resolved }
+  return null
+}
+
+function resolveImport(filename, name) {
+  const directory = path.dirname(filename)
+  const key = `${directory}\0${name}`
+  if (!resolveCache.has(key)) resolveCache.set(key, probe(directory, name))
+  return resolveCache.get(key)
+}
+
+function readJson(filename) {
+  if (!jsonTextCache.has(filename)) jsonTextCache.set(filename, fs.readFileSync(filename, 'utf8'))
+  return JSON.parse(jsonTextCache.get(filename))
+}
+
 function loader(overrides = {}, before = false) {
   const cache = new Map()
   function load(file) {
@@ -11,21 +62,15 @@ function loader(overrides = {}, before = false) {
     if (filename in overrides) return overrides[filename]
     if (file in overrides) return overrides[file]
     if (cache.has(filename)) return cache.get(filename).exports
-    const relative = path.relative(root, filename)
-    const source = before && snapshots[relative] ? snapshots[relative] : fs.readFileSync(filename, 'utf8')
-    const javascript = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true, resolveJsonModule: true } }).outputText
+    const factory = compile(filename, before)
     const loaded = { exports: {} }
     cache.set(filename, loaded)
-    new Function('require', 'module', 'exports', javascript)((name) => {
+    factory((name) => {
       if (name in overrides) return overrides[name];
       if (!name.startsWith('.') && !name.startsWith('@/') && !name.startsWith('src/') && !name.startsWith('scripts/') && !path.isAbsolute(name)) return require(name)
-      const resolved = name.startsWith('@/') ? path.join(root, 'src', name.slice(2)) :
-        name.startsWith('src/') || name.startsWith('scripts/') ? path.join(root, name) : path.resolve(path.dirname(filename), name)
-      if (fs.existsSync(`${resolved}.ts`)) return load(`${resolved}.ts`)
-      if (fs.existsSync(path.join(resolved, 'index.ts'))) return load(path.join(resolved, 'index.ts'))
-      if (resolved.endsWith('.json') && fs.existsSync(resolved)) return JSON.parse(fs.readFileSync(resolved, 'utf8'))
-      if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) return load(resolved)
-      throw new Error(`Missing module: ${name} from ${filename}`)
+      const found = resolveImport(filename, name)
+      if (!found) throw new Error(`Missing module: ${name} from ${filename}`)
+      return found.kind === 'json' ? readJson(found.target) : load(found.target)
     }, loaded, loaded.exports)
     return loaded.exports
   }
@@ -58,4 +103,9 @@ function sample(schema) {
   if (schema.format === 'uuid') return '00000000-0000-4000-8000-000000000001'
   return 'Fixture'
 }
-module.exports = { root, loader, sample }
+function instantRetryQuiet() {
+  const retry = loader()('src/lib/aiFeedback/retryQuiet.ts')
+  return { ...retry, deferFailure: (key, file, windowMs = 0) => retry.deferFailure(key, file, windowMs) }
+}
+
+module.exports = { root, loader, sample, resetLoaderCache, loaderStats, instantRetryQuiet }

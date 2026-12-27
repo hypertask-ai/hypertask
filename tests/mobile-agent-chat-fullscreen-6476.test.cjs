@@ -82,6 +82,7 @@ test("first-screen chrome hides during fullscreen and returns afterwards", () =>
   let snapshot = { scope: { route: "/project" } };
   const mocks = {
     "next/dynamic": { default: () => () => React.createElement("nav", null, "Mobile navigation") },
+    "next/navigation": { usePathname: () => "/project" },
     "@/lib/firstScreen/SurfaceContext": { useFirstScreenSurface: () => snapshot },
     "@/lib/state": { useRecoilValue: (atom) => atom === "fullscreen" ? fullscreen : false },
     "@/store": { agentChatMobileFullscreenAtom: "fullscreen", mobileCommentComposerOpenAtom: "composer" },
