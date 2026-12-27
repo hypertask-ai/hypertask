@@ -2,6 +2,7 @@ import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import type { IApiClient } from '../../types/index';
 import { logger } from '../../utils/logger';
 import { generateCorrelationId } from '../../utils/correlation';
+import { idempotencyHeadersForInvocation, type McpInvocationIdentity } from '../../utils/invocation-idempotency';
 
 export interface TimeTask {
   id: number;
@@ -82,7 +83,7 @@ export interface TimeReportInput {
 export class TimeService {
   constructor(private readonly apiClient: IApiClient) {}
 
-  async start(input: { task: string }): Promise<TimeEntryResponse> {
+  async start(input: { task: string }, invocation?: McpInvocationIdentity): Promise<TimeEntryResponse> {
     const correlationId = generateCorrelationId();
 
     try {
@@ -93,6 +94,7 @@ export class TimeService {
         {
           method: 'POST',
           body: JSON.stringify(input),
+          ...idempotencyHeadersForInvocation('start_timer', invocation, input),
         },
         correlationId
       );
@@ -198,7 +200,7 @@ export class TimeService {
     note?: string | null;
     date?: string;
     timezone_offset_minutes?: number;
-  }): Promise<TimeEntryResponse> {
+  }, invocation?: McpInvocationIdentity): Promise<TimeEntryResponse> {
     const correlationId = generateCorrelationId();
 
     try {
@@ -213,6 +215,7 @@ export class TimeService {
         {
           method: 'POST',
           body: JSON.stringify(input),
+          ...idempotencyHeadersForInvocation('log_time', invocation, input),
         },
         correlationId
       );

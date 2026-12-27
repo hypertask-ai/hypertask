@@ -1,5 +1,6 @@
 import { TimeService } from '../lib/services/time.service';
 import { executeWithService } from '../utils/executeWithService';
+import type { McpInvocationIdentity } from '../utils/invocation-idempotency';
 import { TOOL_METADATA } from '../config/tool-metadata';
 import { getTimeBaseSchema, type TimeInput } from '../validations/time.validation';
 
@@ -9,7 +10,7 @@ export const timeTool = {
   name: TOOL_METADATA.TIME.name,
   description: TOOL_METADATA.TIME.description,
   parameters: TimeBaseSchema,
-  execute: async (args: unknown, context: any) => {
+  execute: async (args: unknown, context: any, invocation?: McpInvocationIdentity) => {
     const input = TimeBaseSchema.parse(args);
     const taskActions = ['start', 'stop', 'status', 'log'];
 
@@ -25,7 +26,7 @@ export const timeTool = {
         return executeWithService(
           context,
           TimeService,
-          (service, actionInput) => service.start(actionInput),
+          (service, actionInput) => service.start(actionInput, invocation),
           { task: input.task! }
         );
       case 'stop':
@@ -46,7 +47,7 @@ export const timeTool = {
         return executeWithService(
           context,
           TimeService,
-          (service, actionInput) => service.log(actionInput),
+          (service, actionInput) => service.log(actionInput, invocation),
           {
             task: input.task!,
             minutes: input.minutes!,

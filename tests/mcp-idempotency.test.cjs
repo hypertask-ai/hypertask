@@ -394,6 +394,17 @@ const creates = {
       "@/lib/webhooks/signingKeyStore": { sealWebhookSigningKey: (p) => Buffer.from(p).toString("hex"), openWebhookSigningKey: (s) => Buffer.from(s, "hex").toString() },
     }),
   },
+  "admin/tokens": {
+    file: "src/lib/mcp/operations/admin/tokens/operation.ts", body: { expires_in_days: 7 }, changed: { expires_in_days: 8 }, secret: "account-token-shown-once",
+    stubs: (write) => ({
+      "@/lib/mcp/auth": {
+        checkMcpRateLimit: async () => null,
+        validateManagementOrSessionAuth: async () => ({ user: { id: 6 }, agentId: null, teamScope: null }),
+      },
+      "@/lib/mcp/accountTokens": { InvalidAccountMcpTokenError: class extends Error {}, mintAccountMcpToken: () => ({ success: true, token: "account-token-shown-once", jti: `jti-${write()}` }) },
+      "@/lib/webhooks/signingKeyStore": { sealWebhookSigningKey: (p) => Buffer.from(p).toString("hex"), openWebhookSigningKey: (s) => Buffer.from(s, "hex").toString() },
+    }),
+  },
   skills: {
     file: "src/lib/mcp/operations/skills/operation.ts", body: { name: "Review", body: "Read it" }, changed: { body: "Other" },
     prisma: (write) => ({ aI_Skill: { create: async ({ data }) => ({ id: write(), ...data }) } }),

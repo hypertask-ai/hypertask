@@ -5,6 +5,7 @@ import {
 } from '../validations/draft.validation';
 import { DraftService } from '../lib/services/draft.service';
 import { executeWithService } from '../utils/executeWithService';
+import type { McpInvocationIdentity } from '../utils/invocation-idempotency';
 import { TOOL_METADATA } from '../config/tool-metadata';
 import { normalizeTaskInput } from '../utils/normalize-task-input';
 
@@ -14,7 +15,7 @@ export const draftTool = {
   name: TOOL_METADATA.DRAFT_CRUD.name,
   description: TOOL_METADATA.DRAFT_CRUD.description,
   parameters: DraftCrudBaseSchema,
-  execute: async (args: unknown, context: any) => {
+  execute: async (args: unknown, context: any, invocation?: McpInvocationIdentity) => {
     const rawArgs = args as Record<string, any>;
     const action = rawArgs?.action ?? 'create';
 
@@ -36,7 +37,7 @@ export const draftTool = {
             draft_type: validatedInput.draft_type,
             text: validatedInput.text,
           });
-          const result = await service.createDraft(createParams);
+          const result = await service.createDraft(createParams, invocation);
           return { success: true, draft: result.draft, message: result.message };
         }
 

@@ -9,7 +9,10 @@ import {
   RevokeTokenInputSchema,
 } from "../../validations/management.validation";
 import { generateCorrelationId } from "../../utils/correlation";
+import { idempotencyHeadersForInvocation, type McpInvocationIdentity } from "../../utils/invocation-idempotency";
 import type { ListAgentsResponse, OwnedAgentListItem } from "./agent.service";
+
+type CreateAgentOptions = { useBearerRoute?: boolean; invocation?: McpInvocationIdentity };
 
 type CreatedAgentResponse = {
   success: boolean;
@@ -29,19 +32,25 @@ function pickEnsuredAgent(agents: OwnedAgentListItem[], displayName: string, pro
   return onEveryBoard ?? named.at(-1);
 }
 
+function createAgentRequest(input: unknown, { useBearerRoute, invocation }: CreateAgentOptions): [string, RequestInit] {
+  const request = { method: "POST", body: JSON.stringify(input) };
+  return useBearerRoute
+    ? ["/mcp/agents/create", { ...request, ...idempotencyHeadersForInvocation("create_agent", invocation, input) }]
+    : ["/mcp/admin/agents", request];
+}
+
 export class ManagementService {
   constructor(private readonly apiClient: IApiClient) {}
 
-  async createAgent(params: unknown, options: { useBearerRoute?: boolean } = {}) {
+  async createAgent(params: unknown, options: CreateAgentOptions = {}) {
     const { ensure: _ensure, ...input } = CreateAgentInputSchema.parse(params);
     return this.apiClient.makeRequest(
-      options.useBearerRoute ? "/mcp/agents/create" : "/mcp/admin/agents",
-      { method: "POST", body: JSON.stringify(input) },
+      ...createAgentRequest(input, options),
       generateCorrelationId(),
     );
   }
 
-  async ensureAgent(params: unknown, options: { useBearerRoute?: boolean } = {}) {
+  async ensureAgent(params: unknown, options: CreateAgentOptions = {}) {
     const { ensure: _ensure, ...input } = CreateAgentInputSchema.parse(params);
     const listed = await this.apiClient.makeRequest<ListAgentsResponse>(
       "/mcp/agents",
@@ -51,8 +60,7 @@ export class ManagementService {
     const existing = pickEnsuredAgent(listed.agents ?? [], input.display_name, input.project_ids);
     if (!existing) {
       const created = await this.apiClient.makeRequest<CreatedAgentResponse>(
-        options.useBearerRoute ? "/mcp/agents/create" : "/mcp/admin/agents",
-        { method: "POST", body: JSON.stringify(input) },
+        ...createAgentRequest(input, options),
         generateCorrelationId(),
       );
       return {
@@ -107,11 +115,15 @@ export class ManagementService {
     );
   }
 
-  async mintToken(params: unknown) {
+  async mintToken(params: unknown, invocation?: McpInvocationIdentity) {
     const input = MintTokenInputSchema.parse(params);
     return this.apiClient.makeRequest(
       "/mcp/admin/tokens",
-      { method: "POST", body: JSON.stringify(input) },
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+        ...idempotencyHeadersForInvocation("create_account_token", invocation, input),
+      },
       generateCorrelationId(),
     );
   }

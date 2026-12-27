@@ -2,6 +2,7 @@ import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import type { IApiClient } from '../../types/index';
 import { logger } from '../../utils/logger';
 import { generateCorrelationId } from '../../utils/correlation';
+import { idempotencyHeadersForInvocation, type McpInvocationIdentity } from '../../utils/invocation-idempotency';
 import { getConfig } from '../../config/index';
 import { AttachFilesInputSchema, type AttachFilesInput } from '../../validations/attachment.validation';
 
@@ -48,7 +49,7 @@ export interface InlineAttachmentOutcome {
 export class AttachmentService {
   constructor(private readonly apiClient: IApiClient) {}
 
-  async attachFiles(params: unknown): Promise<AttachFilesResponse> {
+  async attachFiles(params: unknown, invocation?: McpInvocationIdentity): Promise<AttachFilesResponse> {
     const correlationId = generateCorrelationId();
 
     try {
@@ -65,6 +66,7 @@ export class AttachmentService {
         {
           method: 'POST',
           body: JSON.stringify(validatedInput),
+          ...idempotencyHeadersForInvocation('attach_files', invocation, validatedInput),
         },
         correlationId,
         { timeoutMs: getConfig().attachmentRequestTimeoutMs }

@@ -3,6 +3,7 @@ import type { ProjectId } from "@/lib/ids";
 import type { IApiClient } from "../../types/index";
 import { logger } from "../../utils/logger";
 import { generateCorrelationId } from "../../utils/correlation";
+import { idempotencyHeadersForInvocation, type McpInvocationIdentity } from "../../utils/invocation-idempotency";
 import { buildPaginationMetadata } from "../../utils/pagination";
 import {
   ApplyViewInputSchema,
@@ -224,7 +225,7 @@ export class ViewService {
     }
   }
 
-  async createView(params: unknown): Promise<CreateViewResponse> {
+  async createView(params: unknown, invocation?: McpInvocationIdentity): Promise<CreateViewResponse> {
     const correlationId = generateCorrelationId();
 
     try {
@@ -235,6 +236,7 @@ export class ViewService {
         {
           method: "POST",
           body: JSON.stringify(validatedInput),
+          ...idempotencyHeadersForInvocation("create_view", invocation, validatedInput),
         },
         correlationId,
       );

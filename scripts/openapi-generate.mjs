@@ -87,6 +87,7 @@ const SERVICE_UNAVAILABLE = {
   headers: RETRY_AFTER,
   content: ERROR_CONTENT,
 };
+const FEEDBACK_UNAVAILABLE = { description: "The feedback could not be filed right now. Send it again later.", content: ERROR_CONTENT };
 const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const byCodeUnit = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
@@ -197,6 +198,7 @@ function buildOperation(method, route, job, sources, { requestSchema, queryParam
       Object.entries(ERROR_RESPONSES).map(([status, [name]]) => [status, { $ref: `#/components/responses/${name}` }]),
     ),
     ...(acceptsIdempotencyKey ? { 503: { $ref: "#/components/responses/ServiceUnavailable" } } : {}),
+    ...(entry === "POST /api/mcp/feedback" ? { 503: FEEDBACK_UNAVAILABLE } : {}),
   };
   return operation;
 }

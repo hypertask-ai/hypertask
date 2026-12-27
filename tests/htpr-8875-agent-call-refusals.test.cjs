@@ -100,6 +100,7 @@ function tokenRoutes({ management = null, session = null } = {}) {
       validateManagementOrSessionAuth: async () => management,
       validateMcpAuth: async () => session,
     },
+    '@/lib/mcp/idempotency/idempotentResponse': { withIdempotentResponse: (_write, run) => run() },
     '@/lib/mcp/accountTokens': {
       InvalidAccountMcpTokenError: class extends Error {},
       mintAccountMcpToken: (user, days) => {
