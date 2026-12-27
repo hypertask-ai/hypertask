@@ -50,13 +50,13 @@ function fakeSetup(state: FakeState) {
     agent: {
       findFirst: async ({ where }: any) =>
         state.row && state.row.id === where.id ? { ...state.row } : null,
-      updateMany: async ({ where, data }: any) => {
-        if (state.loseTransition) return { count: 0 };
+      updateManyAndReturn: async ({ where, data }: any) => {
+        if (state.loseTransition) return [];
         if (!state.row || state.row.id !== where.id || where.userId !== 6) {
-          return { count: 0 };
+          return [];
         }
         if (data.revokedAt !== undefined) {
-          if (state.row.revokedAt === null) return { count: 0 };
+          if (state.row.revokedAt === null) return [];
           state.row = {
             ...state.row,
             revokedAt: data.revokedAt,
@@ -69,7 +69,7 @@ function fakeSetup(state: FakeState) {
           state.row = { ...state.row, ...data };
         }
         state.updateManyCount += 1;
-        return { count: 1 };
+        return [{ ...state.row }];
       },
       update: async ({ data }: any) => {
         state.row = { ...(state.row as AgentLifecycleRow), ...data };

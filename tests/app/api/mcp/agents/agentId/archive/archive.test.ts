@@ -30,7 +30,7 @@ async function demo() {
   const authApi = auth.api as any
   const originalAgentFindFirst = prismaMock.agent.findFirst
   const originalAgentUpdate = prismaMock.agent.update
-  const originalAgentUpdateMany = prismaMock.agent.updateMany
+  const originalAgentUpdateManyAndReturn = prismaMock.agent.updateManyAndReturn
   const originalUserFindUnique = prismaMock.user.findUnique
   const originalRevokedTokenFindFirst = prismaMock.revokedToken.findFirst
   const originalLogsCreate = prismaMock.logs.create
@@ -90,17 +90,13 @@ async function demo() {
 
     const findQueries: Record<string, any>[] = []
     let updateManyArgs: Record<string, any> | undefined
-    let findCall = 0
     prismaMock.agent.findFirst = async (args: Record<string, any>) => {
       findQueries.push(args)
-      findCall += 1
-      return findCall === 1
-        ? { ...row }
-        : { ...row, archivedAt: new Date('2026-11-07T00:00:00.000Z') }
+      return { ...row }
     }
-    prismaMock.agent.updateMany = async (args: Record<string, any>) => {
+    prismaMock.agent.updateManyAndReturn = async (args: Record<string, any>) => {
       updateManyArgs = args
-      return { count: 1 }
+      return [{ ...row, ...args.data }]
     }
 
     const response = await POST(
@@ -136,7 +132,7 @@ async function demo() {
     assert.equal(missingBody.error, 'Agent not found')
 
     prismaMock.agent.findFirst = async () => ({ ...row })
-    prismaMock.agent.updateMany = async () => {
+    prismaMock.agent.updateManyAndReturn = async () => {
       throw new Error('database unavailable')
     }
     const originalError = console.error
@@ -164,7 +160,7 @@ async function demo() {
   } finally {
     prismaMock.agent.findFirst = originalAgentFindFirst
     prismaMock.agent.update = originalAgentUpdate
-    prismaMock.agent.updateMany = originalAgentUpdateMany
+    prismaMock.agent.updateManyAndReturn = originalAgentUpdateManyAndReturn
     prismaMock.user.findUnique = originalUserFindUnique
     prismaMock.revokedToken.findFirst = originalRevokedTokenFindFirst
     prismaMock.logs.create = originalLogsCreate

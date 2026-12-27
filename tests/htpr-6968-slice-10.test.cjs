@@ -89,6 +89,10 @@ function fixture(name, scenario = {}) {
         found.forEach(row => Object.assign(row, structuredClone(args.data)));
         return { count: found.length };
       },
+      updateManyAndReturn: async args => {
+        const { count } = await db.notification.updateMany(args);
+        return count === 0 ? [] : [await db.notification.findUniqueOrThrow({ where: { id: args.where.id } })];
+      },
       update: async args => {
         step("update", args);
         const found = rows.find(row => row.id === args.where.id);

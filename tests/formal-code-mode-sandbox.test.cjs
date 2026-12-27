@@ -38,7 +38,7 @@ test("the Code Mode sandbox model holds on the fixed code and raises the disable
   assert.equal(checked.status, 0, `${checked.stdout}\n${checked.stderr}`);
   assert.match(
     checked.stdout,
-    /formal-verification: ok code-mode-sandbox matches its record .*NoRecursiveCodeMode holds, CallsWithinCap holds, CallerScopeOnly holds, NoPostDeadlineDispatch holds, LateCallDrop holds, SerializedWrites holds/,
+    /formal-verification: ok code-mode-sandbox matches its record .*NoRecursiveCodeMode holds, CallsWithinCap holds, CallerScopeOnly holds, NoPostDeadlineDispatch holds, LateCallDrop holds, SerializedWrites holds, ReadOnlyScope holds, JournalComplete holds/,
   );
   assert.match(
     checked.stdout,
