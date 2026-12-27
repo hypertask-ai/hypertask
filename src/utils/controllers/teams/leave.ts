@@ -24,6 +24,7 @@ export async function leaveTeam(
         assertHeld();
         const mutation = await prisma.$transaction(async (tx) => {
           const team = await tx.team.findUnique({
+            relationLoadStrategy: "join",
             where: { id: teamId },
             select: { googleAccount: { select: { userId: true } } },
           });
