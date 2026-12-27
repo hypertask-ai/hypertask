@@ -16316,7 +16316,7 @@
                 "dueDate",
                 "priority",
                 "title",
-                "lastUsedAt"
+                "id"
               ]
             },
             "example": "createdAt"

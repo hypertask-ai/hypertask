@@ -44,11 +44,12 @@ async function read(query = '') {
   return { status: response.status, body: await response.json() }
 }
 
-test('a bad page size falls back to 50 while a bad offset returns 400 before any project query', async () => {
-  for (const value of ['nope', '-1', '1.5', '9007199254740992', 'Infinity', '0', '']) {
+test('a blank page size means 50 while a bad page size or offset returns 400 before any project query', async () => {
+  assert.equal((await read('?limit=')).body.limit, 50)
+  for (const value of ['nope', '-1', '1.5', '9007199254740992', 'Infinity', '0']) {
     const result = await read(`?limit=${value}`)
-    assert.equal(result.status, 200, `limit=${value}`)
-    assert.equal(result.body.limit, 50)
+    assert.equal(result.status, 400, `limit=${value}`)
+    assert.equal(queries.length, 0)
   }
   for (const value of ['nope', '-1', '1.5', '9007199254740992', 'Infinity']) {
     const result = await read(`?offset=${value}`)

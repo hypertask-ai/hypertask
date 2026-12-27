@@ -31,6 +31,7 @@ import {
   withTaskPresentation,
 } from '@/lib/mcp/listQuery'
 import { readListQuery } from '@/lib/mcp/readListQuery'
+import { strictLimitParam } from '@/lib/mcp/registry/list-params'
 import { findIdParamOutOfRange, idOutOfRangeMessage, parseSectionFilter } from '@/lib/mcp/listParams'
 
 type SearchSortField = (typeof TASK_SEARCH_SORT_FIELDS)[number]
@@ -119,7 +120,14 @@ export async function GET(request: NextRequest) {
       )
     }
     let status = statusParam
-    let limit = Math.min(parseInt(searchParams.get('limit') || '10'), 50)
+    const parsedLimit = strictLimitParam(10, 50).safeParse(searchParams.get('limit'))
+    if (!parsedLimit.success) {
+      return NextResponse.json(
+        { success: false, error: 'Validation error', message: parsedLimit.error.issues[0].message },
+        { status: 400 },
+      )
+    }
+    let limit = parsedLimit.data
     if (listQuery?.filter.section) {
       const filterSection = parseSectionFilter(listQuery.filter.section)
       sectionId = filterSection.sectionId

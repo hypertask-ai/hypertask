@@ -2,8 +2,11 @@ import { z } from 'zod';
 import type { TaskListItem } from '@/lib/mcp/operations/tasks/operation';
 import { assignedToFilterSchema, labelsFilterSchema, priorityFilterNoNoneSchema, statusFilterSchema } from '@/lib/mcp-server/validations/common/filters';
 import { listFilterSchema, withListQuerySchema } from '@/lib/mcp-server/validations/common/listQuery';
-import { paginationSchema, sortBySchema, sortOrderSchema } from '@/lib/mcp-server/validations/common/pagination';
+import { paginationSchema, sortOrderSchema } from '@/lib/mcp-server/validations/common/pagination';
 import { responseObject } from './list-fields';
+import { blankAsMissing, strictBooleanParam, strictIdParam, strictSortParam } from './list-params';
+
+const taskSortFields = ['createdAt', 'updatedAt', 'dueDate', 'priority', 'title', 'id'] as const;
 
 const listTasksBaseSchema = z.object({
   project_id: z.number().int().positive().optional(),
@@ -25,23 +28,22 @@ const listTasksBaseSchema = z.object({
 }).merge(paginationSchema);
 
 export const tasksListRequestSchema = withListQuerySchema(listTasksBaseSchema)
-  .extend({ sort_by: sortBySchema, sort_order: sortOrderSchema })
+  .extend({ sort_by: z.enum(taskSortFields).optional(), sort_order: sortOrderSchema })
   .strict();
 
 const textParam = z.string().transform((value) => value || undefined).optional();
-const flagParam = z.string().transform((value) => (value ? value === 'true' : undefined)).optional();
 
 export const tasksListRestRequestSchema = z.object({
-  has_due_date: flagParam,
+  has_due_date: strictBooleanParam('has_due_date'),
   due_date_before: textParam,
   due_date_after: textParam,
-  created_by: z.string().transform((value) => parseInt(value)).optional(),
+  created_by: z.preprocess(blankAsMissing, strictIdParam('created_by').optional()),
   updated_since: textParam,
   created_since: textParam,
-  has_comments: flagParam,
-  has_attachments: flagParam,
+  has_comments: strictBooleanParam('has_comments'),
+  has_attachments: strictBooleanParam('has_attachments'),
   search: textParam,
-  sort_by: textParam,
+  sort_by: strictSortParam('sort_by', taskSortFields),
 } satisfies Partial<Record<keyof typeof tasksListRequestSchema.shape, z.ZodType>>);
 
 const listedTasksResponseSchema = z.object({
@@ -88,5 +90,5 @@ export const tasksListOperation = {
   queryAliases: tasksListQueryAliases,
   response: z.union([listedTasksResponseSchema, identifiedTasksResponseSchema]),
   statuses: statusFilterSchema.unwrap().options,
-  sortFields: ['createdAt', 'updatedAt', 'dueDate', 'priority', 'title', 'id'],
+  sortFields: taskSortFields,
 } as const;
