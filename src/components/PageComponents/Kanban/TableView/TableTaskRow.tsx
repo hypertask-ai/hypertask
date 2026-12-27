@@ -15,8 +15,6 @@ import { formatElapsed } from "@/lib/timeDuration";
 import { getTableRowDragData } from "./tableRowDrag";
 import SelectionCheckbox from "@/components/Common/selection-checkbox";
 import { RowCommandDoor, useOpenTaskCommands } from "@/components/Common/RowCommandDoor";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
 import type { TableViewProps } from "./tableViewShared";
 import type { useTableState } from "./useTableState";
 import type { useTableActions } from "./useTableActions";
@@ -51,7 +49,6 @@ type Context = { snapshot?: FirstScreenSnapshot | null; tagGroupingActive: boole
   Pick<ReturnType<typeof useTableColumns>, "frozenColumnOffset" | "gridTemplateColumns" | "visibleColumns">;
 
 const TableRowCommandDoor = ({ task, children, ...rowProps }: ComponentProps<"li"> & { task: ITask }) => {
-  const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
   const openTaskCommands = useOpenTaskCommands(task);
   const openCommands = (event?: { preventDefault: () => void; stopPropagation?: () => void }) => {
     event?.preventDefault();
@@ -59,13 +56,11 @@ const TableRowCommandDoor = ({ task, children, ...rowProps }: ComponentProps<"li
     openTaskCommands();
   };
   return (
-    <li {...rowProps} className={`${rowProps.className ?? ""}${lightningDoorEnabled ? " pr-8" : ""}`} onContextMenu={lightningDoorEnabled ? openCommands : undefined}>
+    <li {...rowProps} className={`${rowProps.className ?? ""} pr-8`} onContextMenu={openCommands}>
       {children}
-      {lightningDoorEnabled ? (
-        <span className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center">
-          <RowCommandDoor onClick={openCommands} />
-        </span>
-      ) : null}
+      <span className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center">
+        <RowCommandDoor onClick={openCommands} />
+      </span>
     </li>
   );
 };

@@ -1,7 +1,9 @@
+import type { ProjectId } from "@/lib/ids";
+
 const SERVER_SAVE_DELAY_MS = 600;
 const pending = new Map<string, ReturnType<typeof setTimeout>>();
 
-async function patchParticipant(sessionId: string, body: unknown, projectId?: number): Promise<void> {
+async function patchParticipant(sessionId: string, body: unknown, projectId?: ProjectId | number): Promise<void> {
   try {
     await fetch(`/api/agent-chat/${sessionId}/participant`, {
       method: "PATCH",
@@ -14,7 +16,7 @@ async function patchParticipant(sessionId: string, body: unknown, projectId?: nu
 
 const inFlight = new Map<string, Promise<void>>();
 
-export function saveDraftToServer(sessionId: string, text: string, projectId?: number): void {
+export function saveDraftToServer(sessionId: string, text: string, projectId?: ProjectId | number): void {
   const queued = pending.get(sessionId);
   if (queued) clearTimeout(queued);
   pending.set(
@@ -32,11 +34,11 @@ export function saveDraftToServer(sessionId: string, text: string, projectId?: n
   );
 }
 
-export function markChatRead(sessionId: string, projectId?: number): void {
+export function markChatRead(sessionId: string, projectId?: ProjectId | number): void {
   void patchParticipant(sessionId, { read: true }, projectId);
 }
 
-let nativeSidebarChat: { sessionId: string; projectId: number } | null = null;
+let nativeSidebarChat: { sessionId: string; projectId: ProjectId | number } | null = null;
 
 export function setNativeSidebarChat(target: typeof nativeSidebarChat) {
   nativeSidebarChat = target;

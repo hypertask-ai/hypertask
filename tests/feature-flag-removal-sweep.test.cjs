@@ -7,7 +7,7 @@ const { stubModule: stubCached } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const protectedKey = "htpr-6072-shallow-board-switch";
-const registeredKey = "htpr-7742-agent-chat-all";
+const registeredKey = "htpr-8956-ai-chat-header-menus";
 const removedKey = "htpr-6561-preserve-ai-edited-description-structure";
 let dueFlags = [];
 let candidates = [];
@@ -153,7 +153,7 @@ test("the removal sweep leaves overdue unregistered rows unchanged and tickets a
 test("bugfix flags are due after 7 days while money and data-deletion stay at 14, and Keep files nothing", async () => {
   const daysAgo = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
   dueFlags = [
-    { key: "htpr-7742-agent-chat-all", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
+    { key: "htpr-8956-ai-chat-header-menus", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
     { key: "htpr-9861-internal-comp-anthropic-first", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
     { key: "htpr-9000-square-corners", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
     { key: "htpr-7766-chat-shortcuts", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
@@ -181,7 +181,7 @@ test("money and data-deletion flags file after 14 days and a 6 day bugfix does n
   const daysAgo = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
   const fifteenDaysAgo = daysAgo(15);
   dueFlags = [
-    { key: "htpr-7742-agent-chat-all", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: fifteenDaysAgo },
+    { key: "htpr-8956-ai-chat-header-menus", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: fifteenDaysAgo },
     { key: "htpr-9861-internal-comp-anthropic-first", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: fifteenDaysAgo },
     { key: "htpr-9000-square-corners", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(6) },
     { key: "htpr-7766-chat-shortcuts", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: fifteenDaysAgo },
@@ -191,8 +191,8 @@ test("money and data-deletion flags file after 14 days and a 6 day bugfix does n
   }));
   assert.equal(response.status, 200);
   assert.deepEqual((await response.json()).keys, [
-    "htpr-7742-agent-chat-all",
     "htpr-7766-chat-shortcuts",
+    "htpr-8956-ai-chat-header-menus",
     "htpr-9861-internal-comp-anthropic-first",
   ]);
   assert.ok(filed.every((ticket) => ticket.description.includes("more than 14 days")));

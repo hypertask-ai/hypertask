@@ -17,7 +17,6 @@ import {
 import { skillsCreateOperation, skillsListOperation, type SkillsCreateRestRequest } from "@/lib/mcp/registry/skills";
 import prisma from "@/lib/prisma";
 import {
-  builtInBoardSkillsEnabled,
   visibleBuiltInBoardSkills,
 } from "@/lib/ai/builtinBoardSkills";
 import { HTPR_7663_SCOPED_AGENT_SKILLS_FLAG, isFeatureEnabled } from "@/lib/flags";
@@ -61,12 +60,10 @@ export async function GET(request: NextRequest) {
       },
       orderBy: [{ name: "asc" }, { id: "asc" }],
     });
-    const [, skills, builtInEnabled] = await Promise.all([
-      accessPromise, skillsPromise, builtInBoardSkillsEnabled(userId),
-    ]);
+    const [, skills] = await Promise.all([accessPromise, skillsPromise]);
     const visible = [
       ...skills,
-      ...visibleBuiltInBoardSkills(skills.map(skill => skill.slug), builtInEnabled),
+      ...visibleBuiltInBoardSkills(skills.map(skill => skill.slug)),
     ];
     return NextResponse.json({ success: true, skills: visible.map(skill => ({ ...skill, status: skill.enabled ? "enabled" : "disabled" })), total: visible.length });
   } catch (error) {

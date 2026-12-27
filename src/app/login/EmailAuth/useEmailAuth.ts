@@ -119,7 +119,7 @@ export function useEmailAuth(initialEmail = '') {
     globalTokenProcessed = true
     sessionStorage.setItem(PROCESSED_TOKEN_KEY, token)
     
-    const abTestParam = (authConfig as any).abTest?.urlParam || 'variant'
+    const abTestParam = (authConfig as { abTest?: { urlParam?: string } }).abTest?.urlParam || 'variant'
     const variant = urlParams.get(abTestParam)
     
     if (variant) {

@@ -63,7 +63,7 @@ export default function AIChatClosedLayout({
     "outline-none",
     mobileTopBarVisible &&
       "mobile-tab-bar-content max-md:pt-[var(--mobile-top-bar-h)]",
-    mobileTabBarVisible && "max-md:pb-[var(--mobile-dock-h,calc(65px+env(safe-area-inset-bottom,0px)))]",
+    mobileTabBarVisible && "max-md:pb-[var(--mobile-dock-h,calc(65px+env(safe-area-inset-bottom,0px)))] max-md:has-[[data-ticket-page]]:pb-0",
     mobilePullCommandEnabled && "mobile-pull-command-enabled"
   );
 
@@ -77,14 +77,14 @@ export default function AIChatClosedLayout({
   const phoneDetailWithoutChat = isDetailPage && isMobile && !chatOpen;
 
   return (
-    <div key={viewportKey} data-ai-chat-ready={interactive} className={cn(phoneDetailWithoutChat ? "contents" : "flex", !isDetailPage && "h-screen")}>
+    <div key={viewportKey} data-ai-chat-ready={interactive} className={cn(phoneDetailWithoutChat ? "contents" : "flex", !isDetailPage && "h-screen has-[[data-ticket-page]]:h-auto")}>
       <div
         data-ai-workspace
         tabIndex={-1}
         className={cn(
           workspaceClasses,
           !phoneDetailWithoutChat && "@container min-w-0 flex-1",
-          !isDetailPage && "overflow-x-auto"
+          !isDetailPage && "[&:not(:has([data-ticket-page]))]:overflow-x-auto"
         )}
       >
         {children}

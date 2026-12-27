@@ -1,3 +1,5 @@
+import type { UserId } from '@/lib/ids'
+
 export const RETRY_QUIET_MS = 8000
 
 type Pending = { flush: () => void; cancel: () => void }
@@ -10,7 +12,7 @@ function stable(value: unknown, depth = 0): string {
   return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${stable(item, depth + 1)}`).join(',')}}`
 }
 
-export function failureKey(userId: number, tool: string, args: unknown): string {
+export function failureKey(userId: UserId | number, tool: string, args: unknown): string {
   const text = stable(args)
   let hash = 0x811c9dc5
   for (let index = 0; index < text.length; index++) {

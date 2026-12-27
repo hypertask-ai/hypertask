@@ -65,6 +65,9 @@
     outline: 0px solid transparent;
     min-height: 80px;
   }
+  hr[contenteditable] {
+    min-height: 0;
+  }
   .taskListtaskList {
     list-style: none;
     padding: 0;

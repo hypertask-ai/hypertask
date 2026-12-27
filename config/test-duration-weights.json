@@ -1515,7 +1515,6 @@
   "tests/htpr-8956-ai-chat-header-menus.test.cjs": 610,
   "tests/htpr-8957-calm-model-picker.test.cjs": 890,
   "tests/htpr-8960-border-only-select.test.cjs": 772,
-  "tests/htpr-8961-selection-bar-button.test.cjs": 1350,
   "tests/htpr-8962-one-send-clears-inbox.test.cjs": 352,
   "tests/htpr-8963-sidebar-sections.test.cjs": 1,
   "tests/htpr-8964-remove-person-hover.test.cjs": 414,

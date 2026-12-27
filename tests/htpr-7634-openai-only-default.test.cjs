@@ -23,7 +23,7 @@ const agentKey = "fixture-agent-anthropic";
 const output = "<p>Draft</p>";
 
 function moduleWithStubs(file, stubs) {
-  stubs = { "@/app/api/ai/_lib/skillAccess": { AccountSkillAccessError: class extends Error {} }, "@/utils/controllers/teams/aiProviderSettingsView": load(path.join(root, "src/utils/controllers/teams/aiProviderSettingsView.ts")), "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, "@/lib/ai/forcedTeamKey": load(path.join(root, "src/lib/ai/forcedTeamKey.ts")), ...stubs };
+  stubs = { "@/app/api/ai/_lib/skillAccess": { AccountSkillAccessError: class extends Error {} }, "@/utils/controllers/teams/aiProviderSettingsView": load(path.join(root, "src/utils/controllers/teams/aiProviderSettingsView.ts")), "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, "@/lib/ai/forcedTeamKey": load(path.join(root, "src/lib/ai/forcedTeamKey.ts")), ...stubs };
   if (!stubs["@/app/api/ai/_lib/aiFunding"]) stubs["@/app/api/ai/_lib/aiFunding"] = createAiFundingStub(stubs);
   const processStub = { env: { AI_GATEWAY_API_KEY: sharedKey } };
   const requireModule = withModelProviderModules((id) => stubs[id] ?? (id.startsWith("@/") || id.startsWith("./") ? {} : require(id)), { process: processStub });
@@ -218,9 +218,9 @@ function harness({ plan = "Pro", saved = null, teamByok = false, managed = false
     app: moduleWithStubs("src/app/api/ai/task-writer/route.ts", routeStubs),
     mcp: moduleWithStubs("src/app/api/mcp/ai/task-writer/route.ts", routeStubs),
   };
-  const post = async (kind, mode = "write_with_ai") => {
+  const post = async (kind, mode = "write_with_ai", picked = {}) => {
     const body = kind === "mcp" ? { project_id: projectId, prompt: "Fixture", mode }
-      : { projectId, PROMPT: "Fixture", aiMode: mode === "task_writer" ? "AiTaskWriter" : "WriteWithAI", modelOptionId: "claude-opus-5-5-thinking", modelSelected: "claude-opus-5.5" };
+      : { projectId, PROMPT: "Fixture", aiMode: mode === "task_writer" ? "AiTaskWriter" : "WriteWithAI", ...picked };
     const response = await routes[kind].POST({ json: async () => body });
     const content = await response.text();
     await Promise.all(observations);
@@ -323,6 +323,13 @@ for (const kind of ["app", "mcp"]) {
     assert.equal(h.calls[0].credential, sharedKey);
   });
 }
+
+test("app: a model picked in the request wins over the OpenAI-only default", async () => {
+  const h = harness({ teamByok: true, openai: true });
+  const result = await h.post("app", "write_with_ai", { modelOptionId: "claude-opus-5-5-thinking", modelSelected: "claude-opus-5.5" });
+  assert.equal(result.status, 200, result.content);
+  assertCall(h, "claude-opus-5-6", teamKey);
+});
 
 test("pure defaults agree for OpenAI-only, Claude-capable, keyless and Free contexts", () => {
   const haiku = "claude-haiku-5-5";

@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import "server-only";
 import { cache } from "react";
@@ -18,7 +19,7 @@ import { pinProjectViewToUrl, projectBoardFirstScreen } from "./boardView";
 
 const SAVED_CARD_PARTS_TIMEOUT_MS = 300;
 
-async function savedCardParts(userId: number) {
+async function savedCardParts(userId: UserId | number) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const read = fetchUserPreferenceController(userId).then(({ status, res }) => status === 500
     ? undefined

@@ -8,8 +8,10 @@
 - `phone-new-task-layout` The phone new-task sheet starts below the status bar, and the attach and dictate bar stays at the bottom of the description card, above the keyboard. Desktop is unchanged.
 - `phone-mic-first-fields` The phone New Task composer (`src/components/Modals/commands/HTC/ComposeTaskWriter.tsx`) and the New Task title field (`src/components/Modals/CreateTaskGloballyModal/TaskTitleModal.tsx`) keep the big filled mic at the right and show Send or Confirm beside it once text is entered. Desktop is unchanged.
 - `phone-fab-dock-fallback` Create task and Ask AI on board, calendar, inbox and other routes with a bottom bar start above the bottom tab bar (`src/components/Global/MobileFloatingActionButton.tsx`). They use at least the 65px tab bar height from `src/components/Global/mobileDockHeight.ts`, even when a dockless route left the dock height at 0px or the inbox bar has not loaded yet. On a slow inbox load both buttons must hold one position from first paint.
+- `phone-press-feedback` Phone only. Holding a button in the top bar (`src/components/Global/MobileTopBar.tsx`, `src/components/Global/MobileTopBarActions.tsx`), the bottom bar (`src/components/Global/MobileTabBar.tsx`), the inbox bar (`src/components/notifications/MobileInboxSplitDock.tsx`) or a round floating button (`src/components/Global/MobileFloatingActionButton.tsx`) shrinks it to 95% and dims it to 70% within 150ms, and it returns on release. Its position never changes. With reduce motion on it only dims.
+- `phone-ticket-thumb-buttons` With `htpr-10923-thumb-buttons` on (Owner + QA), a full phone ticket shows Ask AI and New task in one 44px row above the comment box (`src/components/PageComponents/TaskDetail/PhoneTicket/PhoneTicketActions.tsx`); on an inbox ticket both are icons beside Snooze and Remove notification. The two floating buttons are gone from that page. While the AI chat is open, the comment box sits behind it for everyone, so the chat text field stays free. Proof at 390px with QA 985: open `/detail/project-15/<number>`, tap Ask AI and see the chat open, tap New task, save it and land at the same scroll position, and see the comment box stay still while the page opens, both with and without an inbox item. QA 2343 keeps the floating buttons; the inbox swipe screen, the shared ticket and desktop are unchanged.
 - `phone-profile-switcher` Phone only (390x844); desktop uses the sidebar account menu. The profile picture at the right of the phone top bar (`MobileTopBarActions`, after Commands) is a button labeled Switch account. Tapping it opens the Switch account dialog with every signed-in account and Add account. Settings stays under Commands and the side menu avatar.
-- `phone-chat-fullscreen` With `htpr-8032-phone-chat-fullscreen` on, phone AI chat opens as a full-screen dialog, and the board picker is one small chip in the header. Desktop stays the sidebar. Off restores the sheet and the large board picker.
+- `phone-chat-fullscreen` Phone AI chat opens as a full-screen dialog, and the board picker is one small chip in the header. Desktop stays the sidebar.
 - `narrow-desktop-shell` Narrow desktop windows below 768px match the phone shell from first paint through responsive media-query insets (`max-md:`) instead of waiting for hydration: `src/hooks/General/usePageLoadReservations.ts` and `src/components/AI_CHAT/AI_Chat_Closed_Layout.tsx` reserve the phone top-bar and bottom-dock insets below 768px on authenticated app routes, `src/components/PageComponents/Kanban/HeaderComponents/AppShellRail.tsx` hides the desktop rail below 768px while `src/components/PageComponents/Calendar/index.tsx`, `src/app/[...boardURL]`, `src/app/agents`, `src/app/all-tasks`, `src/app/archived`, `src/app/detail`, `src/app/inbox`, `src/app/my-tasks`, `src/app/page`, `src/app/pages`, `src/app/report`, `src/app/search`, `src/app/starred`, and `src/app/time` apply rail padding only at `md:` and up, and `src/components/Modals/Settings/SettingsShell.tsx` plus `src/components/Modals/Settings/SettingsNavGroups.tsx` switch narrow settings layout with `md:`/`max-md:` classes.
 
 ## How to get to it (user POV)
@@ -110,17 +112,19 @@ Commands, is the profile avatar with `aria-label="Switch account"`. Tap it. The
 Switch account dialog opens with every signed-in account and Add account, and
 Settings does not open.
 
+Check it before **Ask AI**, or in its own page load. Full-screen phone chat covers
+the whole top bar, so Switch account cannot be tapped while the chat is open.
+
 ### Full-screen phone chat
 
-At 390x844 with an iPhone user agent, `htpr-8032-phone-chat-fullscreen` on, open AI chat
+At 390x844 with an iPhone user agent, open AI chat
 from a board with **Ask AI**. The chat is a dialog labeled AI Chat with
 `data-ai-chat-phone-fullscreen`, and it has no sheet handle. The header
 is one row. The board picker is one small chip in that header, with no
 "Context:" label. The model line under the
-title (`data-ai-chat-mobile-model-label`) is hidden. On `/chat` the
+title (`data-ai-chat-mobile-model-label`) is gone. On `/chat` the
 screen is still full screen, and that header chip is not added. Desktop
-stays the sidebar. Flag off restores the sheet, the handle, the large
-board picker, and the model line.
+stays the sidebar.
 
 ## Gotchas
 

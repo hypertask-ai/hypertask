@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import crypto from "crypto";
 
 
@@ -16,7 +17,7 @@ function sign(payload: string): string {
     .digest("base64url");
 }
 
-export function createUnsubscribeToken(userId: number, email: string): string {
+export function createUnsubscribeToken(userId: UserId | number, email: string): string {
   const payload = Buffer.from(
     JSON.stringify({ uid: userId, email: email.trim().toLowerCase() })
   ).toString("base64url");
@@ -25,7 +26,7 @@ export function createUnsubscribeToken(userId: number, email: string): string {
 
 export function verifyUnsubscribeToken(
   token: string | null | undefined
-): { userId: number; email: string } | null {
+): { userId: UserId | number; email: string } | null {
   if (!token) return null;
 
   const parts = token.split(SEPARATOR);
@@ -51,7 +52,7 @@ export function verifyUnsubscribeToken(
   }
 }
 
-export function unsubscribeUrl(userId: number, email: string): string {
+export function unsubscribeUrl(userId: UserId | number, email: string): string {
   const base = process.env.NEXT_PUBLIC_BASEURL ?? "https://app.hypertask.ai";
   return `${base}/api/notifications/unsubscribe?token=${encodeURIComponent(
     createUnsubscribeToken(userId, email)
@@ -59,7 +60,7 @@ export function unsubscribeUrl(userId: number, email: string): string {
 }
 
 export function unsubscribeHeaders(
-  userId: number | null | undefined,
+  userId: UserId | number | null | undefined,
   email: string | null | undefined
 ): Record<string, string> | undefined {
   if (typeof userId !== "number" || !email) return undefined;

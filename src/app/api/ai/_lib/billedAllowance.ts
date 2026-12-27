@@ -1,3 +1,4 @@
+import type { TeamId, UserId } from "@/lib/ids";
 import { randomUUID } from "node:crypto";
 import type { AllowanceDriftContext } from "./sharedAllowance";
 import { getRedis } from "@/lib/redis";
@@ -29,7 +30,7 @@ export type GatewaySpendBreakdown = {
 
 export async function gatewaySpendBreakdownMicroUsd(
   gatewayApiKey: string,
-  teamId: string,
+  teamId: TeamId | string,
   startDate: string,
   endDate: string,
   signal?: AbortSignal,
@@ -108,7 +109,7 @@ export async function readDirectAnthropicMicroUsd(
 
 export async function directAnthropicScopeSpendMicroUsd(
   redis: Awaited<ReturnType<typeof getRedis>>,
-  args: { teamId: string; kind: "month" | "day"; period: string },
+  args: { teamId: TeamId | string; kind: "month" | "day"; period: string },
 ): Promise<{ visibleMicroUsd: number; systemMicroUsd: number; totalMicroUsd: number }> {
   if (args.teamId === "demo" || args.kind === "day") {
     const totalMicroUsd = await readDirectAnthropicMicroUsd(redis, args.teamId === "demo"
@@ -135,10 +136,10 @@ export type EffectiveAccountingSource = {
   total?: number;
 };
 
-export type BilledCall = { teamId: string; userId: number; reservationId: string };
+export type BilledCall = { teamId: TeamId | string; userId: UserId | number; reservationId: string };
 export type HoldReleaseReason = "finish" | "stop" | "error" | "eof" | "expiry" | "disconnect-end";
 
-export async function billedCostEnabled(userId: number | null): Promise<boolean> {
+export async function billedCostEnabled(userId: UserId | number | null): Promise<boolean> {
   try {
     return false;
   } catch {
@@ -159,7 +160,7 @@ export function billedAllowancePeriod(kind: "month" | "day", period: string, now
 }
 
 export async function resolveBilledFunding(args: {
-  teamId?: string;
+  teamId?: TeamId | string;
   gatewayApiKey?: string;
   fundingSource?: AllowanceDriftContext["fundingSource"];
 }): Promise<BilledFunding | null> {
@@ -208,7 +209,7 @@ return 1
 `;
 
 export async function effectiveAccountingSource(args: {
-  teamId: string;
+  teamId: TeamId | string;
   kind: "month" | "day";
   period: string;
   funding: BilledFunding | null;
