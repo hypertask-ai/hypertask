@@ -7,6 +7,10 @@ import type { PortableTool } from '@/lib/mcp-server/stateless-http'
 import { callerCanFixRefusal, quietFixableReports } from './callerFixable'
 import { deferFailure, failureKey, noteSuccess } from './retryQuiet'
 
+function warnFeedbackFailure(message: string, error: unknown): void {
+  console.warn(`[ai-feedback] ${message}`, { errorName: error instanceof Error ? error.name : 'unknown' })
+}
+
 function answerIsExpected(status: number): boolean {
   return status === 404 || status === 409
 }
@@ -16,13 +20,14 @@ function fileAutomaticFeedback(input: AutomaticFeedbackInput, userId?: UserId | 
   for (const field of ['tool', 'client', 'errorCode', 'field'] as const) {
     if (!automaticFeedbackSchema.shape[field].safeParse(report[field]).success) delete report[field]
   }
-  return import('./report').then(({ fileAiFeedback }) => fileAiFeedback(report, userId, { origin: 'automatic' })).catch(() => {})
+  return import('./report').then(({ fileAiFeedback }) => fileAiFeedback(report, userId, { origin: 'automatic' })).catch((error: unknown) => warnFeedbackFailure('automatic report failed', error))
 }
 
 export function queueAiFeedback(input: AutomaticFeedbackInput, userId?: UserId | number): void {
   try {
     waitUntil(fileAutomaticFeedback(input, userId))
-  } catch {
+  } catch (error) {
+    warnFeedbackFailure('report could not be queued', error)
   }
 }
 
@@ -37,10 +42,14 @@ export function queueMcpAuthFailure(request: Request): void {
           const reason = await classifyMcpAuthFailure(new NextRequest(request.url, { headers: request.headers }))
           if (['token_expired', 'token_revoked', 'agent_revoked', 'agent_token_superseded'].includes(reason)) return
         }
-      } catch {}
+      } catch (error) {
+        warnFeedbackFailure('auth failure classification failed', error)
+      }
       await fileAutomaticFeedback(input)
-    })().catch(() => {}))
-  } catch {}
+    })().catch((error: unknown) => warnFeedbackFailure('auth failure report failed', error)))
+  } catch (error) {
+    warnFeedbackFailure('auth failure report could not be queued', error)
+  }
 }
 
 export function feedbackRouteTemplate(pathname: string): string {
@@ -72,8 +81,10 @@ export function queueRestFailure(request: Request, status: number, auth?: McpAut
           const session = await getSessionUser(request.headers)
           if (session) queueAiFeedback(input, session.userId)
         }
-      }).catch(() => {}))
-    } catch {}
+      }).catch((error: unknown) => warnFeedbackFailure('REST failure report failed', error)))
+    } catch (error) {
+      warnFeedbackFailure('REST failure report could not be queued', error)
+    }
   }
 }
 
@@ -120,7 +131,8 @@ function feedbackErrorDetails(value: unknown, depth = 0): Pick<AutomaticFeedback
 function deferAutomaticFeedback(key: string, input: AutomaticFeedbackInput, userId?: UserId | number): void {
   try {
     waitUntil(deferFailure(key, () => fileAutomaticFeedback(input, userId)))
-  } catch {
+  } catch (error) {
+    warnFeedbackFailure('deferred report could not be queued', error)
   }
 }
 
@@ -133,7 +145,11 @@ export function observeFeedbackTools(tools: readonly PortableTool[], userId: Use
       try {
         const text = await tool.execute(args, token, invocation)
         let result: unknown
-        try { result = JSON.parse(text) } catch {}
+        try {
+          result = JSON.parse(text)
+        } catch (error) {
+          warnFeedbackFailure('tool result is not JSON', error)
+        }
         const status = feedbackStatus(result)
         if (status && status >= 500) {
           const input: AutomaticFeedbackInput = { surface: 'mcp', tool: tool.name, status, errorCode: 'tool-server-error' }

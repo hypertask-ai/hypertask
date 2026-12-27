@@ -209,6 +209,7 @@ for (const [label, options] of [
     const f = fixture(options);
     assert.deepEqual(await f.actions.getTeamById('team'), f.team);
     assert.deepEqual(f.calls, [['team.findFirst', {
+      relationLoadStrategy: 'join',
       where: {
         id: 'team',
         OR: [

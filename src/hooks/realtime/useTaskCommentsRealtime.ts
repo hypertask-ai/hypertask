@@ -270,7 +270,10 @@ export function useTaskCommentsRealtime(
       if (cancelled || connectionAttemptInFlight) return;
       connectionAttemptInFlight = true;
       try {
-        const client = await connectRealtimeClient().catch(() => null);
+        const client = await connectRealtimeClient().catch((error) => {
+          console.warn(error);
+          return null;
+        });
         if (!client) {
           startFallback("unavailable");
           return;

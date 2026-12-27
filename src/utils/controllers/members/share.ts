@@ -24,6 +24,7 @@ const membersShare = async (userId: number, shareId: string) => {
     }
 
     const taskShared = await prisma.taskSharing.findFirst({
+      relationLoadStrategy: "join",
       where: {
         id: shareId,
       },

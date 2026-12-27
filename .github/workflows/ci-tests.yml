@@ -994,51 +994,6 @@ jobs:
       contents: read
       pull-requests: read
       packages: read
-    services:
-      postgres:
-        image: ghcr.io/hypertask-ai/ci-postgres:16-bookworm@sha256:bb3e1a57e5407e0a5280b4211980a5e537f4abd234a87014ac979849a78dd825
-        credentials:
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-        env:
-          POSTGRES_DB: hypertask_smoke
-          POSTGRES_USER: browser_smoke
-          POSTGRES_PASSWORD: browser_smoke
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U browser_smoke -d hypertask_smoke"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
-      redis:
-        image: ghcr.io/hypertask-ai/ci-redis:7-alpine@sha256:ff02b58f971e7d7d156a1267e283fcbbeee91773b6aa36c49dac28ecfe28eadf
-        credentials:
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
-      soketi:
-        image: ghcr.io/hypertask-ai/ci-soketi:1.6-16-alpine@sha256:5e45fe1adbf2d4ef8022d0126a3c7e4371b7b08f35784b76a2dc353954ee885c
-        credentials:
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-        env:
-          SOKETI_DEFAULT_APP_ID: app-id
-          SOKETI_DEFAULT_APP_KEY: app-key
-          SOKETI_DEFAULT_APP_SECRET: app-secret
-        ports:
-          - 6001:6001
-        options: >-
-          --health-cmd "wget --no-verbose --tries=1 --spider http://127.0.0.1:6001"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -1078,12 +1033,6 @@ jobs:
       - name: Install dependencies
         if: steps.scope.outputs.heavy_needed == 'true' && steps.restore-node-modules.outputs.cache-hit != 'true'
         run: npm ci --prefer-offline --no-audit --no-fund
-
-      - name: Generate the client and flag index
-        if: steps.scope.outputs.heavy_needed == 'true'
-        run: |
-          npx prisma generate
-          npm run flags:generate
 
       - name: Prepare disposable local credentials
         if: steps.scope.outputs.heavy_needed == 'true'

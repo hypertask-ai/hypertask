@@ -65,7 +65,10 @@ async function getCurrentUserFromCookies() {
 
 export async function GET(request: NextRequest) {
   try {
-    const currentUser = await loadCurrentUser(request.headers).catch(() => null);
+    const currentUser = await loadCurrentUser(request.headers).catch((error: unknown) => {
+      console.warn("[users/preferences] GET current user lookup failed", { errorName: error instanceof Error ? error.name : "unknown" });
+      return null;
+    });
     const user = currentUser
       ? { id: currentUser.userId }
       : await getCurrentUserFromCookies();
@@ -120,7 +123,10 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const currentUser = await loadCurrentUser(request.headers).catch(() => null);
+    const currentUser = await loadCurrentUser(request.headers).catch((error: unknown) => {
+      console.warn("[users/preferences] POST current user lookup failed", { errorName: error instanceof Error ? error.name : "unknown" });
+      return null;
+    });
     const user = currentUser
       ? { id: currentUser.userId }
       : await getCurrentUserFromCookies();

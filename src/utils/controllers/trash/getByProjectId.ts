@@ -7,6 +7,7 @@ const getTrashByProjectId = async ({ projectId, userId }: { projectId: number; u
     if (!parsePositiveInt(projectId) || !parsePositiveInt(userId)) return null;
 
     const project = await prisma.project.findFirst({
+        relationLoadStrategy: "join",
         where: {
             id: projectId,
             ...projectContentAccessWhere(userId),

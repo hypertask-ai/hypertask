@@ -95,7 +95,7 @@ export function useBoardRealtime(
           }),
         ]).then(() => undefined);
       if (userId === undefined) {
-        void reconcile().catch(() => undefined);
+        void reconcile().catch((error) => console.warn(error));
       } else {
         void runRealtimeReconciliation({
           accountId: userId,
@@ -181,13 +181,13 @@ export function useBoardRealtime(
         if (skipInitialCatchUpRef.current()) return;
         void (seeded && options?.accountId !== undefined
           ? reconcileActiveBoardTasks(queryClient, projectId, options.accountId, { background: true })
-          : reconcileActiveBoardQuery(queryClient, projectId)).catch(() => undefined);
+          : reconcileActiveBoardQuery(queryClient, projectId)).catch((error) => console.warn(error));
         void queryClient
           .refetchQueries({
             exact: true,
             queryKey: projectPlanningQueryKey(projectId),
           })
-          .catch(() => undefined);
+          .catch((error) => console.warn(error));
       };
       const onSubscriptionError = () => {
         if (cancelled) return;

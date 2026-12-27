@@ -110,6 +110,7 @@ mouse hover, and the card can open. Escape closes it.
 
 ## Gotchas
 
+- When dictation fails and the server's error reply is not JSON, the console shows `[AudioButton] Could not parse the dictation error response`. The user still sees the normal dictation error.
 - Edit control ordering on your own comment ([HTPR-6514](https://app.hypertask.ai/detail/project-15/6514), "keep Edit first on
   your own comment").
 - Attachment styling regressions: border mismatch against the comment card

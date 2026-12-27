@@ -136,6 +136,7 @@ async function generateAndStoreTaskSummaryWithLease(
   if (!owner) return null;
 
   const task = await prisma.task.findUnique({
+    relationLoadStrategy: "join",
     where: { id: taskId },
     select: {
       id: true,

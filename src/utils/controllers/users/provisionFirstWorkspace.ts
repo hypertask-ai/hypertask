@@ -20,6 +20,7 @@ export async function provisionFirstWorkspace(
 
   if (keepDemoBoard && await adoptGuestBoards(previousSessionToken, user.id) > 0) {
     const Project = await prisma.project.findFirst({
+      relationLoadStrategy: "join",
       where: { ownerId: user.id, status: Status.Normal },
       include: { team: true },
     });

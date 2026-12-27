@@ -48,3 +48,12 @@ export const isGlobalCreateTaskShortcut = (
   !event.metaKey &&
   !event.shiftKey &&
   isGlobalCreateTaskShortcutEnabled(pathname);
+
+const APP_SHELL_SHORTCUT_ROUTES = [
+  "/search", "/archive", "/pricing", "/detail", "/project", "/trash",
+  "/starred", "/drafts", "/inbox", "/calendar", "/all-tasks", "/time",
+  "/report", "/page", "/agents", "/settings",
+] as const;
+
+export const isAppShellShortcutRoute = (pathname: string | null | undefined) =>
+  startsWithAny(pathname, APP_SHELL_SHORTCUT_ROUTES);

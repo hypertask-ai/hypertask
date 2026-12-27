@@ -31,6 +31,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 
 ## Gotchas
 
+- When a Figma connection reply is not JSON, the console shows `[AccountsSection] Could not parse the Figma connection response`, or `[AccountsSection] Could not parse the Figma disconnect response` after Disconnect. The card still shows its normal error.
 - The **Connected apps** card disappears, or the Figma routes answer 404 for a signed-in user.
 - **Connect Figma** bounces straight back with `figma_error=not_configured` (the server lost its Figma keys).
 - Read the card only after the connection fetch returns; while it is in flight the action reads **Loading**, not **Connect Figma**.

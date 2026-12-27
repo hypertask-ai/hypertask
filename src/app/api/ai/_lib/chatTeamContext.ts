@@ -130,6 +130,7 @@ async function readChatTeamContext({
 }: ResolveChatTeamContextInput): Promise<ChatTeamContext | null> {
   const findProject = (projectId: Project["id"], agentId?: Agent["id"] | null) =>
     prisma.project.findFirst({
+      relationLoadStrategy: "join",
       where: {
         id: projectId,
         status: "Normal",
@@ -186,6 +187,7 @@ async function readChatTeamContext({
   if (session?.agentId) {
     await prepareAgentScope(userId, session.agentId);
     const project = await prisma.project.findFirst({
+      relationLoadStrategy: "join",
       where: {
         status: "Normal",
         members: {

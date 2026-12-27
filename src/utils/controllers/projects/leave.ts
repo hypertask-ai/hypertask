@@ -17,6 +17,7 @@ const leaveProject = async (projectId:number, userId:number) => {
             }
             
             const project:any = await prisma.project.findUnique({
+                relationLoadStrategy: "join",
                 where: {
                     id: projectId,
                     
