@@ -1,5 +1,4 @@
 import { readThemeVisibility } from "@/lib/themeVisibilityServer";
-import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
 import { HTPR_9000_SQUARE_CORNERS_FLAG } from "@/lib/flags/definitions/htpr-9000-square-corners";
 import "@/styles/globals.scss";
 import "@/styles/tailwindThemes/rounded.css";
@@ -79,7 +78,7 @@ export default async function RootLayout(
   ]);
   const [device, boardDocument, inboxDocument, ticketShellCandidate] = await firstScreenPromise;
   const batched = batchLayoutFlags
-    ? await resolveLayoutFlags(analyticsSession?.id ?? null, device.isMobile, [boardDocument, inboxDocument, ticketShellCandidate])
+    ? await resolveLayoutFlags(analyticsSession?.id ?? null, device.isMobile)
     : null;
   const phoneZoom = batched ? batched.phoneZoom : device.isMobile;
   const ticketShellEnabled = batched ? batched.ticketShellEnabled : true;
@@ -115,7 +114,7 @@ export default async function RootLayout(
   const themeUserId = analyticsSession?.id ?? -1;
   const [roundedEnabled, graphite2Enabled, visibility] = batched ? [batched.roundedEnabled, batched.graphite2Enabled, batched.visibility] as const : await Promise.all([
     Promise.resolve(false),
-    isFeatureEnabled(HTPR_8054_GRAPHITE_2_FLAG, themeUserId),
+    Promise.resolve(false),
     readThemeVisibility(themeUserId),
   ]);
   const flagReaderSubscribe = batched ? batched.flagReaderSubscribe : true;

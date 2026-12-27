@@ -12,7 +12,6 @@ const preferences = jiti("../src/lib/themePreferences.ts");
 const { buildThemeBootScript } = jiti("../src/lib/themeBootScript.ts");
 const { getAllCommands } = jiti("../src/components/Modals/commands/HTC/AllCommands.ts");
 const { CommandMode } = jiti("../src/models/enums.ts");
-const flag = "htpr-8054-graphite-2";
 
 function boot(theme, enabled, dark) {
   const dom = new JSDOM('<html class="dark graphite"><head><meta name="theme-color" content="#232326"></head></html>', { url: "https://app.hypertask.ai" });
@@ -48,23 +47,19 @@ test("legacy cookies migrate identically before and after hydration", () => {
   }
 });
 
-test("Appearance picker shows Graphite 2 only when enabled and selects the saved choice", () => {
-  for (const enabled of [false, true]) for (const [currentTheme, effectiveTheme, selected] of [
-    ["graphite-2", undefined, enabled ? "Graphite 2" : undefined],
-    ["system", "dark", enabled ? "AMOLED" : "Follow system"],
-    ["system", "light", enabled ? "Light" : "Follow system"],
-    [undefined, "dark", enabled ? "AMOLED" : "Follow system"],
-    [undefined, "light", enabled ? "Light" : "Follow system"],
+test("Appearance picker never offers Graphite 2 and selects the saved choice", () => {
+  for (const [currentTheme, effectiveTheme, selected] of [
+    ["graphite-2", undefined, undefined],
+    ["system", "dark", "Follow system"],
+    ["system", "light", "Follow system"],
+    [undefined, "dark", "Follow system"],
+    [undefined, "light", "Follow system"],
   ]) {
-    const writes = [];
     const { default: Appearance } = load("src/components/Modals/Settings/AppearanceSection.tsx", {
-      "@/lib/flags/definitions/htpr-8054-graphite-2": { HTPR_8054_GRAPHITE_2_FLAG: flag },
       "@/hooks/useThemeVisibility": { useThemeVisibility: () => ({ restore: false, loaded: true }) },
-      "@/hooks/useFlag": { useFlag: key => key === flag && enabled },
-      "@/lib/flags/keys": {},
       "@/lib/contexts/mobileContext": { useMobileView: () => false },
       "lucide-react": { Check: "check" },
-      "@/hooks/MultiPages/HTC/useDarkMode": { default: () => ({ currentTheme, effectiveTheme, switchToTheme: value => writes.push(value) }) },
+      "@/hooks/MultiPages/HTC/useDarkMode": { default: () => ({ currentTheme, effectiveTheme, switchToTheme() {} }) },
       "@/lib/themePreferences": preferences,
       "@/utils/undoActions/helperFuncs": { cn: (...classes) => classes.filter(Boolean).join(" ") },
       "./SettingsCard": { default: "section" },
@@ -72,39 +67,28 @@ test("Appearance picker shows Graphite 2 only when enabled and selects the saved
     });
     const picker = Appearance().props.children.props.children;
     const rows = picker.type(picker.props).props.children;
-    const row = rows.find(row => row.props.children[0].props.children === "Graphite 2");
-    assert.equal(Boolean(row), enabled);
-    assert.deepEqual(rows.map(row => row.props.children[0].props.children), enabled ? ["Light", "AMOLED", "Graphite 2"] : ["Follow system", "Light · Porcelain", "Dark · Graphite", "OLED black · AMOLED", "Paper · Dia"]);
+    assert.deepEqual(rows.map(row => row.props.children[0].props.children), ["Follow system", "Light · Porcelain", "Dark · Graphite", "OLED black · AMOLED", "Paper · Dia"]);
     assert.deepEqual(rows.filter(row => row.props.className.includes("bg-active-modal-element")).map(row => row.props.children[0].props.children), selected ? [selected] : []);
-    if (enabled) {
-      row.props.onClick();
-      assert.deepEqual(writes, ["graphite-2"]);
-    }
   }
 });
 
-test("theme hook gates cookie reads and writes independently of Material", () => {
-  for (const enabled of [false, true]) for (const rounded of [false, true]) {
-    let written;
-    let refreshes = 0;
-    const { default: useDarkMode } = load("src/hooks/MultiPages/HTC/useDarkMode.tsx", {
-      "@/lib/flags/definitions/htpr-8054-graphite-2": { HTPR_8054_GRAPHITE_2_FLAG: flag },
-      "@/lib/flags/keys": { HTPR_7328_ROUNDED_THEME_FLAG: "rounded" },
-      "@/hooks/useThemeVisibility": { useThemeVisibility: () => ({ restore: false, loaded: true }) },
-      "@/hooks/useFlag": { useFlag: key => key === flag ? enabled : rounded },
-      "@/lib/contexts/mobileContext": { useMobileView: () => false },
-      "next/navigation": { useRouter: () => ({ refresh: () => refreshes++ }) },
-      "@/lib/clientCookies": { parseClientCookies: () => ({ theme: "graphite-2" }), setClientCookie: (...args) => written = args },
-      react: { useEffect: () => {}, useState: () => ["dark"] },
-      "@/lib/themePreferences": preferences,
-    });
-    const hook = useDarkMode();
-    assert.equal(hook.currentTheme, enabled ? "graphite-2" : "system");
-    hook.switchToTheme("graphite-2");
-    assert.equal(written[1], enabled ? "graphite-2" : "system");
-    assert.deepEqual(written[2], { maxAge: 600 * 60 * 24 * 7, path: "/" });
-    assert.equal(refreshes, 1);
-  }
+test("theme hook resolves a saved Graphite 2 choice to the system theme", () => {
+  let written;
+  let refreshes = 0;
+  const { default: useDarkMode } = load("src/hooks/MultiPages/HTC/useDarkMode.tsx", {
+    "@/hooks/useThemeVisibility": { useThemeVisibility: () => ({ restore: false, loaded: true }) },
+    "@/lib/contexts/mobileContext": { useMobileView: () => false },
+    "next/navigation": { useRouter: () => ({ refresh: () => refreshes++ }) },
+    "@/lib/clientCookies": { parseClientCookies: () => ({ theme: "graphite-2" }), setClientCookie: (...args) => written = args },
+    react: { useEffect: () => {}, useState: () => ["dark"] },
+    "@/lib/themePreferences": preferences,
+  });
+  const hook = useDarkMode();
+  assert.equal(hook.currentTheme, "system");
+  hook.switchToTheme("graphite-2");
+  assert.equal(written[1], "system");
+  assert.deepEqual(written[2], { maxAge: 600 * 60 * 24 * 7, path: "/" });
+  assert.equal(refreshes, 1);
 });
 
 test("Ctrl+K adds one command beside Graphite, dispatches it, and keeps old command ids", () => {
@@ -163,15 +147,6 @@ test("Graphite 2 CSS is isolated and carries the approved palette", () => {
   }
 });
 
-test("flag ships for Everyone with small reversible risk", () => {
-  const { default: definition } = jiti("../src/lib/flags/definitions/htpr-8054-graphite-2.ts");
-  assert.equal(definition.key, flag);
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.kind, "feature");
-  assert.equal(definition.releaseRisk.risk, "small");
-});
-
-
 test("Graphite 2 stylesheet compiles its title size with the installed Tailwind version", async () => {
   const { compile } = require("@tailwindcss/node");
   const compiler = await compile('@import "./src/styles/tailwindThemes/graphite-2.css";', {
@@ -209,20 +184,20 @@ test("Graphite 2 keeps labels transparent and shared backgrounds visible", async
   }
 });
 
-test("server document gates Graphite 2 without changing other saved themes", async () => {
+test("server document drops a saved Graphite 2 choice without changing other saved themes", async () => {
   const unused = [
     "@/styles/globals.scss", "@/styles/tailwindThemes/rounded.css", "@/styles/tailwindThemes/graphite-2.css", "../../tokens.css",
     "@/utils/Providers", "@/hooks/useFlag", "@/components/Analytics/PostHogAnalytics", "@vercel/speed-insights/next",
     "@/components/ErrorBoundary/ClientErrorReporter", "@/lib/ai/AiChipEventRecorder", "@/components/System/DeploySkewGuard",
     "@/components/FilesImageFallback",
   ];
-  for (const [theme, off] of [
+  for (const [theme, expected] of [
     ["graphite-2", "system"],
     ["graphite", "graphite"],
     ["porcelain", "porcelain"],
     ["amoled", "amoled"],
     ["dia", "dia"],
-  ]) for (const [enabled, expected] of [[false, off], [true, theme]]) {
+  ]) {
     const { default: RootLayout } = load("src/app/layout.tsx", {
       ...Object.fromEntries(unused.map(name => [name, {}])),
       "next/headers": { cookies: async () => ({ get: name => name === "theme" ? { value: theme } : undefined }) },
@@ -231,8 +206,7 @@ test("server document gates Graphite 2 without changing other saved themes", asy
       "server-only": {},
       "@/lib/flags": {
         ...stubFlags({ "htpr-9000-square-corners": false }),
-        featureFlagsForUser: async () => ({ [flag]: enabled }),
-        RETIRED_FEATURE_FLAG_KEYS: new Set(),
+        featureFlagsForUser: async () => ({}),
       },
       "@/utils/serverActions": { isMobileDevice: async () => ({ isMobile: false, isApple: false }) },
       "@/lib/configs/auth.config": { default: { cookies: { theme: "theme", defaultTheme: "system" } } },
@@ -254,28 +228,24 @@ test("server document gates Graphite 2 without changing other saved themes", asy
   }
 });
 
-test("command entry refuses disabled themes while preserving every allowed choice", () => {
-  for (const enabled of [false, true]) {
-    const writes = [];
-    let dispatch;
-    const { default: Commands } = load("src/components/commands.tsx", {
-      "@/hooks/useThemeVisibility": { useThemeVisibility: () => ({ restore: false, loaded: true }) },
-      "@/hooks/useFlag": { useFlag: key => key === flag ? enabled : key === "rounded" },
-      "@/lib/flags/keys": {},
-      react: { useEffect() {} },
-      "./useCommandsState": { useCommandsState: () => ({ showCommands: { show: false }, currentUser: { id: 985 }, switchToTheme: theme => writes.push(theme) }) },
-      "./boardCommandActions": { createBoardCommandActions: () => ({}) },
-      "./generalCommandActions": { createGeneralCommandActions: () => ({}) },
-      "./commandModalCallbacks": { createCommandModalCallbacks: () => ({}) },
-      "./commandDispatcher": { createCommandDispatcher: context => { dispatch = context; return {}; } },
-      "@/hooks/Kanban/useArchiveColumn": { useArchiveColumn: () => ({}) },
-      "./commandModalPanels1": {}, "./commandModalPanels2": {}, "./commandModals": {},
-      "./Modals/Common Modals/ConfirmDialog": {}, "./Modals/commands/HTC/AllCommands": {},
-    });
-    Commands({});
-    for (const theme of ["graphite-2", "rounded", "graphite", "porcelain", "amoled", "dia", "system"]) dispatch.switchToTheme(theme);
-    assert.deepEqual(writes, [enabled ? "graphite-2" : "system", "system", "graphite", "porcelain", "amoled", "dia", "system"]);
-  }
+test("command entry refuses retired themes while preserving every allowed choice", () => {
+  const writes = [];
+  let dispatch;
+  const { default: Commands } = load("src/components/commands.tsx", {
+    "@/hooks/useThemeVisibility": { useThemeVisibility: () => ({ restore: false, loaded: true }) },
+    react: { useEffect() {} },
+    "./useCommandsState": { useCommandsState: () => ({ showCommands: { show: false }, currentUser: { id: 985 }, switchToTheme: theme => writes.push(theme) }) },
+    "./boardCommandActions": { createBoardCommandActions: () => ({}) },
+    "./generalCommandActions": { createGeneralCommandActions: () => ({}) },
+    "./commandModalCallbacks": { createCommandModalCallbacks: () => ({}) },
+    "./commandDispatcher": { createCommandDispatcher: context => { dispatch = context; return {}; } },
+    "@/hooks/Kanban/useArchiveColumn": { useArchiveColumn: () => ({}) },
+    "./commandModalPanels1": {}, "./commandModalPanels2": {}, "./commandModals": {},
+    "./Modals/Common Modals/ConfirmDialog": {}, "./Modals/commands/HTC/AllCommands": {},
+  });
+  Commands({});
+  for (const theme of ["graphite-2", "rounded", "graphite", "porcelain", "amoled", "dia", "system"]) dispatch.switchToTheme(theme);
+  assert.deepEqual(writes, ["system", "system", "graphite", "porcelain", "amoled", "dia", "system"]);
 });
 
 test("restored appearance and cookie writes respect each independent switch", () => {
@@ -284,7 +254,6 @@ test("restored appearance and cookie writes respect each independent switch", ()
     const writes = [];
     const { default: Appearance } = load("src/components/Modals/Settings/AppearanceSection.tsx", {
       "@/hooks/useThemeVisibility": { useThemeVisibility: () => visibility },
-      "@/hooks/useFlag": { useFlag: () => true },
       "@/lib/contexts/mobileContext": { useMobileView: () => false },
       "lucide-react": { Check: "check" },
       "@/hooks/MultiPages/HTC/useDarkMode": { default: () => ({ currentTheme: "graphite", effectiveTheme: "dark", switchToTheme: value => writes.push(value) }) },
@@ -296,7 +265,6 @@ test("restored appearance and cookie writes respect each independent switch", ()
     assert.equal(picker.props.options.some(option => option.value === "graphite"), enabled);
     const { default: hook } = load("src/hooks/MultiPages/HTC/useDarkMode.tsx", {
       "@/hooks/useThemeVisibility": { useThemeVisibility: () => visibility },
-      "@/hooks/useFlag": { useFlag: () => true },
       "@/lib/contexts/mobileContext": { useMobileView: () => false },
       "next/navigation": { useRouter: () => ({ refresh() {} }) },
       "@/lib/clientCookies": { parseClientCookies: () => ({ theme: "graphite" }), setClientCookie: (...args) => writes.push(args[1]) },
@@ -312,10 +280,9 @@ test("restored appearance and cookie writes respect each independent switch", ()
 
 test("dark toggle chooses an available opposite theme and never writes while loading", () => {
   const base = { restore: true, loaded: true, system: false, porcelain: false, graphite: false, amoled: false, dia: false };
-  for (const { visibility, theme, system, graphite2 = false, expected } of [
+  for (const { visibility, theme, system, expected } of [
     { visibility: { ...base, graphite: true }, theme: "porcelain", system: "light", expected: "graphite" },
     { visibility: { ...base, dia: true }, theme: "amoled", system: "dark", expected: "dia" },
-    { visibility: base, theme: "porcelain", system: "light", graphite2: true, expected: "graphite-2" },
     { visibility: { ...base, system: true, amoled: true }, theme: "amoled", system: "light", expected: "system" },
     { visibility: { ...base, porcelain: true }, theme: "porcelain", system: "light" },
     { visibility: { ...base, loaded: false, graphite: true }, theme: "porcelain", system: "light" },
@@ -326,7 +293,6 @@ test("dark toggle chooses an available opposite theme and never writes while loa
     let refreshes = 0;
     const { default: hook } = load("src/hooks/MultiPages/HTC/useDarkMode.tsx", {
       "@/hooks/useThemeVisibility": { useThemeVisibility: () => visibility },
-      "@/hooks/useFlag": { useFlag: key => key === flag && graphite2 },
       "@/lib/contexts/mobileContext": { useMobileView: () => false },
       "next/navigation": { useRouter: () => ({ refresh: () => refreshes++ }) },
       "@/lib/clientCookies": { parseClientCookies: () => ({ theme }), setClientCookie: (_key, value) => writes.push(value) },
@@ -349,7 +315,6 @@ test("appearance picker and theme commands wait for visibility and show only ena
   ]) {
     const { default: Appearance } = load("src/components/Modals/Settings/AppearanceSection.tsx", {
       "@/hooks/useThemeVisibility": { useThemeVisibility: () => visibility },
-      "@/hooks/useFlag": { useFlag: () => false },
       "@/lib/contexts/mobileContext": { useMobileView: () => false },
       "lucide-react": { Check: "check" },
       "@/hooks/MultiPages/HTC/useDarkMode": { default: () => ({ currentTheme: "system", effectiveTheme: "light", switchToTheme() {} }) },

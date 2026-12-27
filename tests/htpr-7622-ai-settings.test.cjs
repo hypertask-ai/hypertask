@@ -5,7 +5,7 @@ const { load } = require("./task-route-loader.cjs");
 
 function harness() {
   const state = {
-    enabled: true, graphite2: true, visibility: { restore: false, loaded: true },
+    enabled: true, visibility: { restore: false, loaded: true },
     session: { userId: 6, source: "better-auth", teamScope: null },
     ownerId: 6,
     members: [
@@ -72,7 +72,7 @@ function harness() {
     "@/lib/themeVisibilityServer": { readThemeVisibility: async () => state.visibility },
     "@/lib/prisma": { default: db },
     "@/lib/redis": { getRedis: async () => redis },
-    "@/lib/flags": { isFeatureEnabled: async (key) => key === "htpr-8054-graphite-2" ? state.graphite2 : state.enabled },
+    "@/lib/flags": { isFeatureEnabled: async () => state.enabled },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => state.session },
     "@/lib/agentRuns/service": { browserMutationIsSameOrigin: (request) => request.headers.get("origin") === request.nextUrl.origin },
     "@/utils/controllers/users/fetch_preferences": { invalidateUserPreferenceCache: async () => {} },
@@ -744,66 +744,20 @@ test("Settings sends its current page, theme and selected board instead of an un
 });
 
 
-test("Graphite 2 scope applies and undoes through the settings API", async () => {
+test("Graphite 2 is refused without blocking existing themes", async () => {
   const h = harness();
-  const scope = { section: "appearance", theme: "graphite-2" };
-  const card = await h.proposals.createSettingProposal(6, sessionId, scope, themeChange);
-  const applied = await h.route.POST(request({ id: card.id, action: "apply", scope }, { theme: "graphite-2" }));
-  assert.equal(applied.status, 200);
-  assert.equal((await applied.json()).theme, "amoled");
-  const undone = await h.route.POST(request({ id: card.id, action: "undo", scope }, { theme: "amoled" }));
-  assert.equal(undone.status, 200);
-  assert.equal((await undone.json()).theme, "graphite-2");
-  assert.match(undone.headers.get("set-cookie"), /theme=graphite-2/);
-});
-
-test("Graphite 2 disabled blocks apply and undo destinations, without blocking existing themes", async () => {
-  const h = harness();
-  const change = { kind: "theme", value: "graphite-2" };
-  const card = await h.proposals.createSettingProposal(6, sessionId, themeScope, change);
-  h.state.graphite2 = false;
   const page = await h.actions.readSettingsPage(6, themeScope);
-  assert.equal(page.options.some((option) => option.value === "graphite-2"), false);
   assert.deepEqual(page.options.map((option) => option.value), ["system", "porcelain", "graphite", "amoled", "dia"]);
-  const blocked = await h.route.POST(request({ id: card.id, action: "apply", scope: themeScope }));
-  assert.equal(blocked.status, 409);
-  assert.match((await blocked.json()).error, /Graphite 2 theme is not available/);
+  await assert.rejects(h.proposals.createSettingProposal(6, sessionId, themeScope, { kind: "theme", value: "graphite-2" }), /Graphite 2 theme is not available/);
   const existing = await h.proposals.createSettingProposal(6, sessionId, themeScope, themeChange);
   const allowed = await h.route.POST(request({ id: existing.id, action: "apply", scope: themeScope }));
   assert.equal(allowed.status, 200);
   assert.equal((await allowed.json()).theme, "amoled");
-  h.state.graphite2 = true;
-  const fromGraphite2 = await h.proposals.createSettingProposal(6, sessionId, { ...themeScope, theme: "graphite-2" }, themeChange);
-  await h.route.POST(request({ id: fromGraphite2.id, action: "apply", scope: themeScope }, { theme: "graphite-2" }));
-  h.state.graphite2 = false;
-  const undo = await h.route.POST(request({ id: fromGraphite2.id, action: "undo", scope: themeScope }, { theme: "amoled" }));
-  assert.equal(undo.status, 409);
-  assert.match((await undo.json()).error, /Graphite 2 theme is not available/);
 });
 
 
-test("retirement rejects old destinations and canonicalizes legacy cookies", async () => {
+test("legacy themes stay available", async () => {
   const h = harness();
-  assert.deepEqual((await h.actions.readSettingsPage(6, themeScope)).options.map(x => x.value), ["porcelain", "amoled", "graphite-2"]);
-  for (const value of ["graphite", "dia", "rounded", "system"]) {
-    await assert.rejects(h.proposals.createSettingProposal(6, sessionId, themeScope, { kind: "theme", value }), /not available/);
-  }
-  for (const [cookie, before] of [["graphite", "graphite-2"], ["dark", "graphite-2"], ["dia", "porcelain"], ["rounded", "system"]]) {
-    const scope = { section: "appearance", theme: cookie === "dark" ? "graphite" : cookie };
-    const card = await h.proposals.createSettingProposal(6, sessionId, scope, { kind: "theme", value: "amoled" });
-    assert.equal(card.before, before);
-    const applied = await h.route.POST(request({ id: card.id, action: "apply", scope }, { theme: cookie }));
-    assert.equal(applied.status, 200);
-    assert.equal(applied.cookies.get("theme").value, "amoled");
-    const undone = await h.route.POST(request({ id: card.id, action: "undo", scope }, { theme: "amoled" }));
-    assert.equal(undone.status, 200);
-    assert.equal(undone.cookies.get("theme").value, before);
-  }
-});
-
-test("retirement disabled preserves legacy themes", async () => {
-  const h = harness();
-  h.state.graphite2 = false;
   assert.deepEqual((await h.actions.readSettingsPage(6, themeScope)).options.map(x => x.value), ["system", "porcelain", "graphite", "amoled", "dia"]);
   const card = await h.proposals.createSettingProposal(6, sessionId, { section: "appearance", theme: "graphite" }, { kind: "theme", value: "dia" });
   const apply = await h.route.POST(request({ id: card.id, action: "apply", scope: themeScope }, { theme: "dark" }));
@@ -817,7 +771,7 @@ test("retirement disabled preserves legacy themes", async () => {
 test("restored theme choices and disabled switches apply to AI settings", async () => {
   const h = harness();
   h.state.visibility = { restore: true, loaded: true, system: true, porcelain: true, graphite: true, amoled: true, dia: true };
-  assert.deepEqual((await h.actions.readSettingsPage(6, themeScope)).options.map(option => option.value), ["system", "porcelain", "graphite", "graphite-2", "amoled", "dia"]);
+  assert.deepEqual((await h.actions.readSettingsPage(6, themeScope)).options.map(option => option.value), ["system", "porcelain", "graphite", "amoled", "dia"]);
   const scope = { section: "appearance", theme: "graphite" };
   const card = await h.proposals.createSettingProposal(6, sessionId, scope, { kind: "theme", value: "dia" });
   assert.equal(card.before, "graphite");
@@ -829,21 +783,6 @@ test("restored theme choices and disabled switches apply to AI settings", async 
   const allowed = await h.route.POST(request({ id: card.id, action: "apply", scope }, { theme: "graphite" }));
   assert.equal(allowed.status, 200);
   assert.equal(allowed.cookies.get("theme").value, "dia");
-});
-
-test("undo restores enabled Graphite after applied Graphite 2 is disabled", async () => {
-  const h = harness();
-  h.state.visibility = { restore: true, loaded: true, system: true, porcelain: true, graphite: true, amoled: true, dia: true };
-  const scope = { section: "appearance", theme: "graphite" };
-  const card = await h.proposals.createSettingProposal(6, sessionId, scope, { kind: "theme", value: "graphite-2" });
-  const applied = await h.route.POST(request({ id: card.id, action: "apply", scope }, { theme: "graphite" }));
-  assert.equal(applied.status, 200);
-  assert.equal(applied.cookies.get("theme").value, "graphite-2");
-  h.state.graphite2 = false;
-  const undone = await h.route.POST(request({ id: card.id, action: "undo", scope }, { theme: "graphite-2" }));
-  assert.equal(undone.status, 200);
-  assert.equal((await undone.json()).proposal.status, "undone");
-  assert.equal(undone.cookies.get("theme").value, "graphite");
 });
 
 test("undo allows a disabled applied theme but refuses a disabled destination", async () => {
