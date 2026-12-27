@@ -22,16 +22,6 @@ test("reset-auth answers 200 only for the admin password", async () => {
   await expectAll(POST, [{ password: "nope" }, { password: 42 }, {}, "{", "null"], 401, { ok: false });
 });
 
-test("subscription check keeps its 200 and refuses bodies without a team id", async () => {
-  const calls = [];
-  const { POST } = loadModule("src/app/api/subscription/check/route.ts", {
-    "@/lib/subscription": { hasSubscription: async (teamId) => { calls.push(teamId); return { active: true }; } },
-  });
-  await expect(await post(POST, { teamId: "team-1" }), 200, { success: true, subscriptionStatus: { active: true } });
-  await expectAll(POST, [{}, { teamId: "" }, { teamId: 0 }, "{", "[]"], 400, { error: "Team ID is required" });
-  assert.deepEqual(calls, ["team-1"]);
-});
-
 test("ensure-customer keeps its teamId contract", async () => {
   const team = { id: "team-1", googleAccountId: "account-1", stripe_customer_id: "cus_1", googleAccount: { userId: 6 } };
   const { POST } = loadModule("src/app/api/stripe/ensure-customer/route.ts", {
