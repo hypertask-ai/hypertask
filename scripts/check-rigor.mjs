@@ -27,6 +27,11 @@ const STRICT_FAMILY = [
 const CORE_IDS = ["UserId", "AgentId", "TeamId", "ProjectId", "TaskId", "SectionId", "CommentId"];
 const ID_MODULES = ["src/lib/ids", "src/lib/identity"];
 const RAW_ID = /\b(?:user|agent|team|project|task|section|comment)Id\??:\s*(?:number|string)\b/;
+const ID_NAMES = CORE_IDS.join("|");
+const BRANDED_ID = String.raw`(?:\b(?:${ID_NAMES})\b(?:\[\])?|\x60\$\{(?:${ID_NAMES})\}\x60)`;
+const UNBRANDED_ID = String.raw`(?:\b(?:number|string)\b|\b(?:${ID_NAMES.replaceAll("Id", "")})\[["']id["']\])(?:\[\])?`;
+const UNION = String.raw`\s*\|\s*(?:(?:null|undefined)\s*\|\s*)*`;
+const WIDENED_ID_UNION = new RegExp(`${BRANDED_ID}${UNION}${UNBRANDED_ID}|${UNBRANDED_ID}${UNION}${BRANDED_ID}`, "g");
 const READS_JSON = /\b(?:req|request)\.json\(\)/;
 const PARSES_SCHEMA = /(?<!\b(?:JSON|Date|path|qs))\.(?:safeParse|parse)(?:Async)?\(/;
 const EMPTY_BLOCK = String.raw`\{(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*\}`;
@@ -38,16 +43,17 @@ const SILENT_HANDLER = new RegExp(
 const WORSE_WHEN_HIGHER = {
   compilerStrictness: ["missingFlags", "disabledStrictOptions"],
   apiBoundarySchemas: ["unparsedAppJson", "pagesApi"],
-  brandedCoreIds: ["rawIdFiles"],
+  brandedCoreIds: ["rawIdFiles", "widenedIdUnions"],
   zeroSilentCatches: ["silentCatchFiles"],
   zeroEscapeHatches: ["asAny", "tsSuppressions", "eslintDisables", "jsFiles", "oxlintUncovered"],
-  zeroLegacyDebt: ["legacyLargeFiles", "callerRefusals", "nookies", "taintedConsole", "axios"],
+  zeroLegacyDebt: ["legacyLargeFiles", "sizeCeilings", "callerRefusals", "nookies", "taintedConsole", "axios"],
 };
 const WORSE_WHEN_LOWER = { brandedCoreIds: ["defined", "adopters"] };
 
 const size = (value) => (typeof value === "number" ? value : Object.values(value).reduce((sum, entry) => sum + (typeof entry === "number" ? entry : 1), 0));
 const ratio = (part, total) => (total === 0 ? 1 : part / total);
 const toPct = (score, passing) => (passing ? 100 : Math.min(99.9, Math.round(score * 1000) / 10));
+const countMatches = (sources, pattern) => sources.reduce((sum, [, text]) => sum + (text.match(pattern)?.length ?? 0), 0);
 const pillar = (score, passing, details) => ({ pct: toPct(score, passing), passing, ...details });
 
 function requireText(files, file) {
@@ -103,12 +109,14 @@ function brandedCoreIds(files, sources) {
   const missing = [...CORE_IDS.filter((name) => !exported(name) || !branded(name)), ...["Result"].filter((name) => !exported(name))];
   const total = CORE_IDS.length + 1;
   const defined = total - missing.length;
-  const boundary = sources.filter(([file]) => /^src\/(?:app\/api|lib)\//.test(file) && !ID_MODULES.includes(file.replace(/\.ts$/, "")));
+  const scoped = sources.filter(([file]) => /^src\/(?:app\/api|lib)\//.test(file));
+  const boundary = scoped.filter(([file]) => !ID_MODULES.includes(file.replace(/\.ts$/, "")));
   const adopters = boundary.filter(([file, text]) => importsIdModule(file, text)).length;
   const rawIdFiles = boundary.filter(([, text]) => RAW_ID.test(text)).length;
+  const widenedIdUnions = countMatches(scoped, WIDENED_ID_UNION);
   const adoption = adopters === 0 ? 0 : adopters / (adopters + rawIdFiles);
-  const passing = missing.length === 0 && adopters > 0 && rawIdFiles === 0;
-  return pillar((defined / total) * adoption, passing, { idsModulePresent: ids !== "", defined, missing, adopters, rawIdFiles });
+  const passing = missing.length === 0 && adopters > 0 && rawIdFiles + widenedIdUnions === 0;
+  return pillar((defined / total) * adoption, passing, { idsModulePresent: ids !== "", defined, missing, adopters, rawIdFiles, widenedIdUnions });
 }
 
 function zeroSilentCatches(sources) {
@@ -135,7 +143,7 @@ function cleanShare(counts) {
 }
 
 function zeroEscapeHatches(files, sources) {
-  const count = (pattern) => sources.reduce((sum, [, text]) => sum + (text.match(pattern)?.length ?? 0), 0);
+  const count = (pattern) => countMatches(sources, pattern);
   return cleanShare({
     asAny: count(/\bas any\b/g),
     tsSuppressions: count(/@ts-(?:ignore|expect-error|nocheck)\b/g),
@@ -145,16 +153,27 @@ function zeroEscapeHatches(files, sources) {
   });
 }
 
+function readSizeCeilings(text) {
+  const [, maxLines] = text.match(/\bMAX_LINES\s*=\s*(\d+);/) ?? [];
+  if (maxLines === undefined) throw new Error(`Missing MAX_LINES in ${SIZE_SCRIPT}`);
+  const [, block] = text.match(/\bLEGACY_MAX_LINES\s*=\s*\{([\s\S]*?)\};/) ?? [];
+  if (block === undefined) throw new Error(`Missing LEGACY_MAX_LINES in ${SIZE_SCRIPT}`);
+  const entry = /["']([^"']+)["']\s*:\s*(\d+)\s*(?:,|$)/g;
+  if (block.replace(entry, "").trim() !== "") throw new Error(`LEGACY_MAX_LINES in ${SIZE_SCRIPT} must map quoted paths to plain numbers`);
+  const legacy = Object.fromEntries([...block.matchAll(entry)].map(([, file, limit]) => [file, Number(limit)]));
+  return { legacy, all: { MAX_LINES: Number(maxLines), ...legacy } };
+}
+
 function zeroLegacyDebt(files, baseline) {
-  const block = requireText(files, SIZE_SCRIPT).match(/\bLEGACY_MAX_LINES\s*=\s*\{([\s\S]*?)\};/);
-  if (!block) throw new Error(`Missing LEGACY_MAX_LINES in ${SIZE_SCRIPT}`);
-  return cleanShare({
-    legacyLargeFiles: block[1].match(/["'][^"']+["']\s*:/g)?.length ?? 0,
+  const ceilings = readSizeCeilings(requireText(files, SIZE_SCRIPT));
+  const debt = cleanShare({
+    legacyLargeFiles: Object.keys(ceilings.legacy).length,
     callerRefusals: size(JSON.parse(requireText(files, REFUSALS_BASELINE))),
     nookies: size(baseline.nookies),
     taintedConsole: size(baseline.taintedConsole),
     axios: size(baseline.axios),
   });
+  return { ...debt, sizeCeilings: ceilings.all };
 }
 
 export function evaluateRigor({ ref, files }) {
@@ -182,10 +201,15 @@ export function findRegressions(base, head) {
         .map((key) => ({ counter: `${name}.${key}`, base: size(base.pillars[name][key]), head: size(head.pillars[name][key]) }))
         .filter(isWorse),
     );
+  const baseCeilings = base.pillars.zeroLegacyDebt.sizeCeilings;
+  const raisedCeilings = Object.entries(head.pillars.zeroLegacyDebt.sizeCeilings)
+    .filter(([file, limit]) => limit > baseCeilings[file])
+    .map(([file, limit]) => ({ counter: `zeroLegacyDebt.sizeCeilings ${file}`, base: baseCeilings[file], head: limit }));
   const overall = { counter: "overallPct", base: base.overallPct, head: head.overallPct };
   return [
     ...compare(WORSE_WHEN_HIGHER, (row) => row.head > row.base),
     ...compare(WORSE_WHEN_LOWER, (row) => row.head < row.base),
+    ...raisedCeilings,
     ...(overall.head < overall.base ? [overall] : []),
   ];
 }

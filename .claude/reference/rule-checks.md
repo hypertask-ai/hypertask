@@ -43,7 +43,7 @@
 | Project access filters combine with other filters through `withProjectAccess`, never by spreading; a change fails only on spreads it adds | `scripts/check-project-access-spread.mjs`, `eslint-local-rules/project-access-spread.mjs` | `tests/htpr-11134-project-access.test.cjs`, `.github/workflows/ci-tests.yml`, `hypertask-project-access/compose-access` |
 | Tests add no literal unkeyed async `isFeatureEnabled` stubs; keyed CommonJS stubs reject retired and unstated keys | `scripts/check-flag-stubs.mjs`, `eslint-local-rules/flag-stubs.mjs`, `tests/helpers/flags.cjs` | `tests/htpr-10106-keyed-flag-stubs.test.cjs`, `.github/workflows/ci-tests.yml` |
 | Server fallback first-screen snapshots never seed browser-persisted preference atoms | `src/lib/firstScreen/boardDisplay.ts`, `src/utils/Providers.tsx` | `tests/htpr-9961-display-type-boundary.test.cjs` |
-| Source files under `src/` stay within line limit with zero static exemptions | `scripts/check-file-size.mjs` | `tests/file-size-limit.test.cjs` |
+| Source files under `src/` stay within line limit; frozen ceilings for legacy files only shrink | `scripts/check-file-size.mjs`, `scripts/check-rigor.mjs` | `tests/file-size-limit.test.cjs`, `tests/rigor-verifier.test.cjs` |
 | Required PR status checks cannot deadlock behind narrow workflow `paths:` filters | `.github/workflows/dependabot-lane.yml` | `tests/workflow-path-filters.test.cjs` |
 | One AI model per class across pickers and saved preferences; replace old picks together | `src/lib/aiModelOptions.ts` | `tests/model-class-unique.test.cjs` |
 | Every app change builds the live site at the production memory cap before merge (pstack `principle-prove-it-works`) | `.github/workflows/ci-tests.yml` | `tests/build-memory-config.test.cjs` |
