@@ -552,6 +552,20 @@ const creates = {
       "@/lib/webhooks/signingKeyStore": { sealWebhookSigningKey: (p) => Buffer.from(p).toString("hex"), openWebhookSigningKey: (s) => Buffer.from(s, "hex").toString() },
     }),
   },
+  "admin/agents": {
+    file: "src/lib/mcp/operations/admin/agents/operation.ts", body: { display_name: "Helper" }, changed: { display_name: "Other" }, secret: "minted-token",
+    stubs: (write) => ({
+      "@/lib/mcp/agents/create": {
+        handleCreateAgentRequest: (request, mode, create) => {
+          assert.equal(mode, "management");
+          return create(request, { id: 6 });
+        },
+        createAgentForUser: async (request) => Response.json({ success: true, agent: { id: write(), ...await request.json() }, token: "minted-token" }, { status: 201 }),
+      },
+      "@/lib/mcp/agents/list": {}, "@/lib/mcp/agents/revoke": {},
+      "@/lib/webhooks/signingKeyStore": { sealWebhookSigningKey: (p) => Buffer.from(p).toString("hex"), openWebhookSigningKey: (s) => Buffer.from(s, "hex").toString() },
+    }),
+  },
   "chat/sessions": {
     file: "src/app/api/mcp/chat/sessions/[sessionId]/messages/route.ts", body: { text: "Hi", replyToMessageId: "m1" }, changed: { text: "Bye" }, target: "sessionId",
     prisma: (write) => {
