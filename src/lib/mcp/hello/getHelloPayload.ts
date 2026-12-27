@@ -140,6 +140,7 @@ export async function getHelloPayload(ctx: McpAuthContext) {
     ...getProjectListingWhere(ctx.user.id, ctx.agentId, ctx.teamScope),
   }
   const projects = await prisma.project.findMany({
+    relationLoadStrategy: 'join',
     where,
     select: {
       id: true,

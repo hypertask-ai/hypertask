@@ -34,6 +34,7 @@ export async function getBlockers(request: NextRequest, ctx: McpAuthContext) {
   const answerAgentId = agentUuid ?? (mine && agentList ? ctx.agentId : null)
   const projectIds = projects.filter((id): id is number => id !== null)
   const tasks = await prisma.task.findMany({
+    relationLoadStrategy: 'join',
     where: {
       status: 'Normal',
       ...(agentUuid

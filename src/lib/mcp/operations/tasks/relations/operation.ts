@@ -321,6 +321,7 @@ export async function GET(request: NextRequest) {
       project: getProjectWhere(ctx.user.id, ctx.agentId, ctx.teamScope),
     } satisfies Prisma.TaskWhereInput
     const relations = await prisma.taskRelations.findMany({
+      relationLoadStrategy: 'join',
       where: {
         OR: [
           {
