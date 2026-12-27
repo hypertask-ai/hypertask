@@ -28,3 +28,7 @@ export function refuseNonMembers(dryRun: boolean, field: 'mentions' | 'text', me
 export function refuseListQuery(message: string) {
   return NextResponse.json({ success: false, error: 'Validation error', message }, { status: 400 })
 }
+
+export function errorReply(status: number, error: string) {
+  return NextResponse.json({ success: false, error }, { status })
+}
