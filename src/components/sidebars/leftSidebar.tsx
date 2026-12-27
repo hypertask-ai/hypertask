@@ -50,7 +50,7 @@ import {
   DropResult,
 } from "@hello-pangea/dnd";
 import { useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
+import { putJson } from "@/lib/httpClient";
 import { useSettingsNavigation } from "@/components/Modals/Settings/settingsNavigation";
 import { prefetchBoard } from "@/utils/api/Homepage";
 import { useBoardSortMode } from "@/hooks/General/useBoardSortMode";
@@ -99,7 +99,7 @@ function LeftSidebar({ toggleLeftSidebar }: { toggleLeftSidebar: () => void }) {
     favPersistRef.current = favPersistRef.current
       .catch((error: unknown) => { console.warn("[leftSidebar] Previous favorites reorder failed", error instanceof Error ? error.message : String(error)); })
       .then(() =>
-        axios.put("/api/favorites/reorderFavorites", {
+        putJson("/api/favorites/reorderFavorites", {
           favorites: capped.map((project) => ({ projectId: project.id })),
         })
       )
