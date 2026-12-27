@@ -5,7 +5,6 @@
   "modes": {
     "htpr-10125-atomic-board-join": "OWNER_AND_QA",
     "htpr-10265-agent-self-join": "OWNER_AND_QA",
-    "htpr-10287-device-login-unpin": "EVERYONE",
     "htpr-10374-cancel-all-plans": "OWNER_AND_QA",
     "htpr-10388-byok-openai-embeddings": "OWNER_AND_QA",
     "htpr-10417-sidebar-onboarding": "OWNER_AND_QA",

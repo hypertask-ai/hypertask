@@ -143,7 +143,6 @@ function harness(options = {}) {
     '@/lib/agents/crossTeam': flags,
     '@/lib/flags': stubFlags({
       'htpr-10265-agent-self-join': false,
-      'htpr-10287-device-login-unpin': false,
     }),
     '@/lib/agents/publicAgent': { publicAgentSelect: { id: true } },
     '@/lib/agents/visibility': {},
@@ -453,7 +452,6 @@ test('guest associated agent creation captures known lifetime team without expan
     '@/lib/prisma': { default: database },
     '@/lib/flags': stubFlags({
       'htpr-10265-agent-self-join': false,
-      'htpr-10287-device-login-unpin': false,
     }),
     '@/utils/helperFunctions/Views/BoardFilterSanitizer': {},
     '@/utils/helperFunctions/helperFunctions': { getSequentialLetters: () => 'DEMO' },

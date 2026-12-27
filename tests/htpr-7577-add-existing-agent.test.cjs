@@ -43,7 +43,6 @@ function controllerHarness({ owner = false, member = true, ownsAgent = true, rev
     "@/lib/agents/crossTeam": { crossTeamAgentsEnabled: async () => false },
     "@/lib/flags": stubFlags({
       "htpr-10265-agent-self-join": false,
-      "htpr-10287-device-login-unpin": false,
     }),
     "@/lib/mcp/agents/delegatedAccess": {
       assertAgentBoardInviteScope: () => assert.fail("Human sessions do not need delegated access"),
