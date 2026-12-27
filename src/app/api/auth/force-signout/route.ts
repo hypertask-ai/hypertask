@@ -20,14 +20,18 @@ export async function POST(request: Request) {
   if (signedOut && !signedOut.ok) {
     console.error("Better Auth session revocation failed during browser sign-out:", signedOut.status);
   }
-  const revocationFailed = !tokenRevoked &&
-    (await isFeatureEnabled(HTPR_11130_AUTH_LIMITS_FLAG, 0).catch((error) => {
+  let serverSessionsRevoked = signedOut?.ok === true;
+  if (!tokenRevoked) {
+    try {
+      if (await isFeatureEnabled(HTPR_11130_AUTH_LIMITS_FLAG, 0)) serverSessionsRevoked = false;
+    } catch (error) {
       console.error("Sign-out flag read failed:", error);
-      return true;
-    }));
+      serverSessionsRevoked = false;
+    }
+  }
   const response = NextResponse.json<ForceSignOutResult>({
     browserCookiesCleared: true,
-    serverSessionsRevoked: signedOut?.ok === true && !revocationFailed,
+    serverSessionsRevoked,
   }, { headers: signedOut?.headers });
   const secure = process.env.NODE_ENV === "production";
 

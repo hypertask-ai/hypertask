@@ -58,16 +58,6 @@ const readRevocation = cache(async (fingerprint: string, userId: UserId | number
   return [revoked ?? null, revokedBefore ?? null]
 })
 
-async function reportsFailedRevocation(userId: UserId | number): Promise<boolean> {
-  try {
-    const { isFeatureEnabled } = await import('@/lib/flags')
-    return await isFeatureEnabled(HTPR_11130_AUTH_LIMITS_FLAG, userId)
-  } catch (error) {
-    console.error('Session revocation flag read failed:', error)
-    return true
-  }
-}
-
 export async function revokeSessionToken(token: string | undefined): Promise<boolean> {
   const verified = verifiedToken(token)
   if (!verified) return true
@@ -87,7 +77,14 @@ export async function revokeSessionToken(token: string | undefined): Promise<boo
     }
   }
 
-  return !(await reportsFailedRevocation(verified.userId))
+  try {
+    const { isFeatureEnabled } = await import('@/lib/flags')
+    if (await isFeatureEnabled(HTPR_11130_AUTH_LIMITS_FLAG, verified.userId)) return false
+    return true
+  } catch (error) {
+    console.error('Session revocation flag read failed:', error)
+    return false
+  }
 }
 
 export async function revokeOtherUserSessions(userId: UserId | number): Promise<boolean> {
