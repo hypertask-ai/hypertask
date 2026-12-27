@@ -227,13 +227,13 @@ export async function POST(request: NextRequest) {
     }, { isolationLevel: "ReadCommitted" });
 
     return NextResponse.json({ message }, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     console.error("🚀 ~ POST ~ Error adding chat message", error);
 
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Failed to add chat message",
+        error: "Failed to add chat message",
       },
       { status: 500 }
     );

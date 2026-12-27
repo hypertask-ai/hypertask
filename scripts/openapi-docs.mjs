@@ -1,3 +1,5 @@
+const UUID = "3f2b8c1e-5a4d-4e6f-9b7a-2c1d0e9f8a7b";
+
 const QUERY_DESCRIPTIONS = {
   agent_id: "ID of the agent to match",
   agent_invocations: "Set to true to return agent invocations instead of notifications",
@@ -72,6 +74,35 @@ export function describeQueryParameter(name) {
   if (QUERY_DESCRIPTIONS[name]) return QUERY_DESCRIPTIONS[name];
   const [pattern, describe] = NAME_PATTERNS.find(([candidate]) => candidate.test(name));
   return describe(pattern.exec(name)[1].replaceAll("_", " "));
+}
+
+const PATH_PARAMETERS = {
+  activityId: ["ID of the agent run activity"],
+  agentId: ["ID of the agent"],
+  comment_id: ["Numeric ID of the comment", "501"],
+  "decisions/id": ["ID of the decision request"],
+  draft_id: ["Numeric ID of the draft", "701"],
+  fieldId: ["ID of the custom field"],
+  messageId: ["ID of the chat room message"],
+  operation: ["Name of the factory operation", "status"],
+  projectId: ["Numeric ID of the board", "101"],
+  requestId: ["ID of the board access request"],
+  roomId: ["ID of the chat room"],
+  "runs/id": ["ID of the agent run"],
+  sectionId: ["Numeric ID of the board section", "301"],
+  sessionId: ["ID of the chat session"],
+  skill_id: ["Numeric ID of the skill", "801"],
+  taskId: ["Numeric ID of the task", "4201"],
+  teamId: ["ID of the team"],
+  viewId: ["ID of the saved view"],
+  "webhooks/id": ["ID of the webhook subscription"],
+};
+
+export function documentPathParameter(name, parent) {
+  const documented = PATH_PARAMETERS[`${parent}/${name}`] ?? PATH_PARAMETERS[name];
+  if (!documented) throw new Error(`Path parameter "${name}" after "${parent}" needs an entry in PATH_PARAMETERS`);
+  const [description, example = UUID] = documented;
+  return { description, example };
 }
 
 const SUMMARIES = {
@@ -175,4 +206,133 @@ export const REQUEST_EXAMPLES = {
   "POST /api/mcp/comments": { task_id: 4201, text: "<p>Ready for review.</p>" },
   "POST /api/mcp/tasks/create": { project_id: 101, title: "Publish release notes", description: "<p>Cover every change since the last release.</p>" },
   "POST /api/mcp/tasks/update": { task_id: 4201, title: "Publish January release notes", priority: 2 },
+  "DELETE /api/mcp/tasks/relations": { relation_type: "BlockedBy", source_task_id: 4201, target_task_id: 4202 },
+  "PATCH /api/mcp/decisions/[id]": { action: "answer", selected_option: "Ship now" },
+  "POST /api/mcp/admin/team-gateway-keys": { targets: [{ teamId: UUID, apiKey: "vck_example" }] },
+  "POST /api/mcp/agents/runs/[id]/activities": { type: "action", text: "Opened a pull request" },
+  "POST /api/mcp/agents/runtime-heartbeat": { sequence: 1, worker_id: "worker-1", cadence_seconds: 30 },
+  "POST /api/mcp/assignees/assign": { task_id: 4201, user_id: 7, intent: "assign" },
+  "POST /api/mcp/custom-fields/value": { task_id: 4201, field_name: "Budget", value: 1200 },
+  "POST /api/mcp/feedback": { surface: "api", kind: "friction", note: "The error did not name the missing field." },
+  "POST /api/mcp/skills": { scope: "project", project_id: 101, name: "Release notes", body: "List every change since the last release." },
+  "POST /api/mcp/tasks/attachments": { task_id: 4201, files: [{ filename: "notes.txt", content_type: "text/plain", data: "UmVhZHkgZm9yIHJldmlldy4=" }] },
+  "POST /api/mcp/tasks/batch": { op: "get", task_ids: [4201, 4202] },
+  "POST /api/mcp/tasks/escalate": { task_id: 4201, reason: "Needs a product decision" },
+  "POST /api/mcp/tasks/evidence": { task_id: 4201, type: "TestRun", title: "Release checks passed" },
+  "POST /api/mcp/tasks/related": { task_id: 4201, limit: 10 },
+  "POST /api/mcp/tasks/relations": { relation_type: "BlockedBy", source_task_id: 4201, target_task_id: 4202 },
+  "POST /api/mcp/tasks/session": { task_id: 4201, session_id: "session-42", status: "Active" },
+  "POST /api/mcp/tasks/waiting-on": { taskId: 4201, userId: 7, reason: "Needs a product decision" },
+  "POST /api/mcp/time/update": { entry_id: 901, minutes: 45 },
+  "POST /api/mcp/webhooks": { agent_id: "self", action: "configure", url: "https://example.com/hooks", events: ["task.assigned"] },
 };
+
+const NAMED_VALUES = {
+  after_section_id: [301], agent_id: [UUID], answer: ["Ship now"], apiKey: ["vck_example"], body_html: ["<p>All work is on track.</p>"], boardNumber: [42],
+  board_id: [101], board: [101], boardId: [101], color: ["#2563eb"], comment_id: [501], content_type: ["text/html"], count: [1],
+  creatorId: [7], cursor: ["eyJpZCI6NDIwMX0"], date: ["2026-01-15"], displayName: ["Demo User"], display_name: ["Demo Agent"], draft_id: [701],
+  due_date: ["2026-01-31"], email: ["demo@example.com"], emoji: ["👍"], entry_id: [901], error: ["TypeError"], errorCode: ["not_found"], fields: ["id,title"],
+  from: ["2026-01-01"], group_by: ["model"], id: [101, UUID], include: ["hygiene"], key: ["example-key"], keyId: [12], labels: ["bug"], limit: [20], minutes: [30],
+  name: ["Release notes"], notification_ids: [[601]], offset: [0], options: [["Ship now", "Wait"]], ownerEmail: ["demo@example.com"], parent_page_id: [201], page_id: [201],
+  projectId: [101], project: [101], project_id: [101], project_ids: [[101]], prompt: ["Write a task for the January release notes"], provider: ["anthropic"], q: ["release notes"],
+  query: ["release notes"], question: ["Ship the release today?"], repositoryIds: [["123456"]], search: ["release notes"], section: ["In progress"], section_id: [301],
+  sectionId: [301], since: [createdAt], slug: ["weekly-status"], sort: ["createdAt:desc"], state: ["waiting"], source_task_id: [4201], target_project_id: [102], target_section_id: [302],
+  task: ["DEMO-42", 4201], taskId: [4201], task_id: [4201], teamIdPrefix: ["3f2b8c1e"], text: ["Ready for review."], ticketNumber: ["DEMO-42"], ticket_number: ["DEMO-42"],
+  title: ["Publish release notes"], to: ["2026-01-31"], tool: ["tasks.list"], total: [1], type: ["Comment"], uniqueIndex: [42], unique_index: [42],
+  action: ["star"], agentName: ["Demo Agent"], agent_display_name: ["Demo Agent"], assignStatus: ["Assigned"], boardTitle: ["Demo board"],
+  command: ["ImproveReadability"], content: ["Ready for review."], created_by: [7], customInstruction: ["Write short release notes."],
+  custom_instruction: ["Write short release notes."], definition_of_done: [["Release notes are published"]], description: ["Covers every change since the last release."],
+  draftType: ["comment"], fileName: ["notes.txt"], fileType: ["text/plain"], filter: [{ section: "In progress" }], from_user_id: [7], headline: ["1 task finished this week"],
+  holder: ["Demo Agent"], html: ["<p>Ready for review.</p>"], kind: ["question"], leaseToken: ["example-lease-token"], link: ["https://example.com/demo"],
+  markdown: ["---\nname: Release notes\n---\nList every change since the last release."], message: ["Done"], mode: ["task_writer"], model: ["claude-haiku-5.5"],
+  note: ["Checked with the team."], answerNote: ["Checked with the team."], previousMode: ["OWNER_ONLY"], range: ["7d"], reason: ["Needed for the January release"],
+  resumeCommand: ["claude --resume session-42"], role: ["assistant"], scope: ["user"], section_title: ["In progress"], shareType: ["public"], snippet: ["Covers every change"],
+  status: ["Normal"], summary: ["All release checks passed"], team: [UUID], token: ["example-token"], trigger: ["chat"], userName: ["Demo User"],
+  value: ["Ship now"], visibility: ["Public"], warning: ["Store this token now. It is shown once."],
+  user: ["me"], userId: [7], userToAdd: [7], user_id: [7], version: ["1.4.0", 3], version_id: [12], waiting_on: ["me"],
+};
+const TASK_IDENTIFIERS = new Set(["task_id", "ticket_number", "unique_index", "project_id", "id", "page_id"]);
+const INACTIVE = /^(?:revoked|archived|duplicate|edited|stopped|partial|cooldown|answered)|truncated$/i;
+const NEXT_PAGE = /^nextCursor$/;
+const MOMENT = /(?:_at|At|_since|_after|_before|lastRequest)$/;
+const FLAG_NAME = /^(?:include_|has_|exclude_|overdue_only$|running$|unanswered$)/;
+const JSON_TYPES = {
+  array: Array.isArray, boolean: (value) => typeof value === "boolean", integer: Number.isInteger, null: (value) => value === null,
+  number: Number.isFinite, object: (value) => typeof value === "object" && value !== null && !Array.isArray(value), string: (value) => typeof value === "string",
+};
+
+function accepts(schema, value) {
+  if (schema.anyOf) return schema.anyOf.some((variant) => accepts(variant, value));
+  if (schema.$ref) return false;
+  if (schema.type && ![schema.type].flat().some((type) => JSON_TYPES[type](value))) return false;
+  if (schema.enum && !schema.enum.includes(value)) return false;
+  if ("const" in schema && schema.const !== value) return false;
+  if (Array.isArray(value)) return value.every((item) => accepts(schema.items ?? {}, item));
+  if (typeof value === "number") return value > (schema.exclusiveMinimum ?? -Infinity) && value >= (schema.minimum ?? -Infinity) && value <= (schema.maximum ?? Infinity);
+  if (typeof value !== "string") return true;
+  return value.length >= (schema.minLength ?? 0) && value.length <= (schema.maxLength ?? Infinity) && (!schema.pattern || new RegExp(schema.pattern).test(value));
+}
+
+function scalarExample(schema, name) {
+  const label = words(name.replaceAll("_", "-").replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase());
+  const candidates = [
+    ...(INACTIVE.test(name) ? [null, false] : []), ...(NEXT_PAGE.test(name) ? [null] : []), ...(NAMED_VALUES[name] ?? []).map(String),
+    ...(FLAG_NAME.test(name) ? ["true"] : []), ...(MOMENT.test(name) || schema.format === "date-time" ? [createdAt] : []),
+    ...(/url$/i.test(name) || schema.format === "uri" ? ["https://example.com/demo"] : []), ...(/id$/i.test(name) || schema.format === "uuid" ? [101, UUID] : []),
+    `Example ${label}`, `example-${label.replaceAll(" ", "-")}`, "example", "1.4.0", 1, 30, true, "42", null,
+  ];
+  const value = candidates.find((candidate) => accepts(schema, candidate));
+  if (value === undefined) throw new Error(`No example value fits "${name}": ${JSON.stringify(schema)}`);
+  return value;
+}
+
+function exampleKeys({ properties, required = [] }, isRequest) {
+  const names = Object.keys(properties);
+  const others = names.filter((name) => !TASK_IDENTIFIERS.has(name));
+  if (isRequest) {
+    const identifier = ["task_id", "page_id"].filter((name) => names.includes(name)).slice(0, 1);
+    return new Set([...identifier, ...(required.length > 0 ? required : others.slice(0, 1))]);
+  }
+  if (required.some((name) => name !== "success")) return new Set(required);
+  if (names.includes("success")) return new Set(["success", ...names.filter((name) => name !== "success").slice(0, 1)]);
+  const scalars = names.filter((name) => !properties[name].$ref && ![properties[name].type].flat().some((type) => type === "array" || type === "object"));
+  return new Set((scalars.length > 0 ? scalars : names).slice(0, 5));
+}
+
+function synthesize(schema, name, schemas, isRequest) {
+  const component = schema.$ref?.split("/").at(-1);
+  if (component) return SCHEMA_EXAMPLES[component] ?? synthesize(schemas[component], name, schemas, isRequest);
+  if ("const" in schema) return schema.const;
+  if (schema.enum) return schema.enum[0];
+  const named = NAMED_VALUES[name]?.find((value) => accepts(schema, value));
+  if (named !== undefined) return named;
+  if (schema.anyOf) return synthesize(schema.anyOf[0], name, schemas, isRequest);
+  if (schema.properties) return Object.fromEntries(Array.from(exampleKeys(schema, isRequest), (key) => [key, synthesize(schema.properties[key], key, schemas, isRequest)]));
+  const types = [schema.type].flat();
+  if (types.includes("object")) return {};
+  if (!types.includes("array")) return scalarExample(schema, name);
+  return schema.items?.type === "object" && !schema.items.properties ? [] : [synthesize(schema.items ?? {}, singular(name), schemas, isRequest)];
+}
+
+export function withExamples(spec) {
+  const { schemas } = spec.components;
+  const mediaExample = (content, name, isRequest) => {
+    const media = content?.["application/json"];
+    return media ? { ...content, "application/json": { ...media, example: media.example ?? synthesize(media.schema, name, schemas, isRequest) } } : content;
+  };
+  const parameterExample = (parameter) => {
+    if (parameter.$ref || "example" in parameter) return parameter;
+    if (parameter.content) return { ...parameter, content: mediaExample(parameter.content, parameter.name, false) };
+    return { ...parameter, example: synthesize(parameter.schema, parameter.name, schemas, false) };
+  };
+  const operationExamples = (operation) => ({
+    ...operation,
+    ...(operation.parameters ? { parameters: operation.parameters.map(parameterExample) } : {}),
+    ...(operation.requestBody ? { requestBody: { ...operation.requestBody, content: mediaExample(operation.requestBody.content, "body", true) } } : {}),
+    responses: Object.fromEntries(Object.entries(operation.responses).map(([status, response]) => [status, status < "300" && response.content ? { ...response, content: mediaExample(response.content, "reply", false) } : response])),
+  });
+  const paths = Object.fromEntries(Object.entries(spec.paths).map(([route, item]) => [
+    route, Object.fromEntries(Object.entries(item).map(([key, value]) => [key, key === "parameters" ? value : operationExamples(value)])),
+  ]));
+  return { ...spec, paths };
+}
