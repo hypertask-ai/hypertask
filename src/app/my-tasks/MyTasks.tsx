@@ -3,9 +3,7 @@
 import BackButton from "@/components/Buttons/BackButton";
 import { SplitTitle } from "@/components/Common/TaskRowComponents/TaskListRow";
 import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/AppShellRail";
-import { AgendaRow } from "@/components/PageComponents/Calendar/MobileCalendar";
 import TableView from "@/components/PageComponents/Kanban/TableView/TableView";
-import { useGetUserDrafts } from "@/hooks/General/useGetUserDrafts";
 import useClickOutside from "@/hooks/MultiPages/useClickOutside";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_10891_MY_TASKS_PHONE_CARDS_FLAG } from "@/lib/flags/definitions/htpr-10891-my-tasks-phone-cards";
@@ -47,6 +45,7 @@ import {
 import { returnIfModalOrInputActive } from "@/utils/helperFunctions/helperFunctions";
 import { ISection, IUser } from "@/models/model";
 import type { TBoardSortingViewMode } from "@/models/Views/model";
+import type { CardPart } from "@/lib/kanban/cardParts";
 import { appShellRailAtom, mobileTopBarTitleAtom,
   myTasksTableColumnsPickerRequestAtom, showCommandsAtom } from "@/store";
 import styles from "@/styles/search.module.scss";
@@ -70,6 +69,7 @@ import {
 import TableColumnsPicker from "@/components/PageComponents/Kanban/TableView/TableColumnsPicker";
 import MyTasksViewControls from "./MyTasksViewControls";
 import MyTasksViewTabs from "./MyTasksViewTabs";
+import { useMyTasksPhoneCard } from "./useMyTasksPhoneCard";
 import { useMyTasksDerivedState } from "./useMyTasksDerivedState";
 import { useMyTasksFilterHandlers } from "./useMyTasksFilterHandlers";
 import { responseError, useMyTasksViewActions } from "./useMyTasksViewActions";
@@ -85,6 +85,7 @@ interface IProps {
   currentUser: IUser;
   initialViews: MyTasksSavedView[];
   initialViewId: number | null;
+  cardParts?: readonly CardPart[];
 }
 
 const MY_TASKS_SORTING_MODE = "DueDate" as TBoardSortingViewMode;
@@ -101,12 +102,13 @@ const MyTasks = ({
   currentUser,
   initialViews = EMPTY_MY_TASKS_VIEWS,
   initialViewId = null,
+  cardParts,
 }: IProps) => {
   const isMbl = useContext(MobileViewContext);
   const phoneCardsOn = useFlag(HTPR_10891_MY_TASKS_PHONE_CARDS_FLAG);
   const phoneCards = phoneCardsOn && isMbl;
   const setMobileTopBarTitle = useSetRecoilState(mobileTopBarTitleAtom);
-  const { draftTaskIds } = useGetUserDrafts(phoneCards ? currentUser.id : undefined);
+  const renderPhoneCard = useMyTasksPhoneCard(phoneCards, currentUser.id, cardParts);
   const appShellRailOn = useRecoilValue(appShellRailAtom) && !isMbl;
   const showCommands = useRecoilValue(showCommandsAtom);
   const router = useRouter();
@@ -726,18 +728,7 @@ const MyTasks = ({
           }
           myTasksSectionOverdueCounts={sectionOverdueCounts}
           enableMyTasksBulkSelection
-          renderCard={
-            phoneCards
-              ? (task, onOpen) => (
-                  <AgendaRow
-                    task={task}
-                    project={task.project}
-                    hasDraft={draftTaskIds.has(task.id)}
-                    onOpen={onOpen}
-                  />
-                )
-              : undefined
-          }
+          renderCard={renderPhoneCard}
         />
         <MyTasksBulkActionBar />
         </MyTasksBulkSelectionProvider>
