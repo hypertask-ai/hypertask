@@ -3,24 +3,13 @@
 import { useAiChatAutoOpen } from "@/hooks/General/useAiChatAutoOpen";
 import { HTPR_10616_SIDEBAR_ACCOUNT_AVATAR_FLAG, HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG } from "@/lib/flags/keys";
 import { rememberSwitchConfirmation, useAccountSwitchShortcut } from "@/hooks/General/useAccountSwitchShortcut";
-import {
-  type CSSProperties,
-  lazy,
-  ReactNode,
-  Suspense,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useContext,
-} from "react";
+import { type CSSProperties, lazy, ReactNode, Suspense, useCallback, useEffect, useRef, useState, useContext } from "react";
 import { Toaster } from "react-hot-toast";
 import { SINGLE_UNDO_TOASTER_ID, SingleUndoToaster } from "@/components/undoToast";
 import { APP_SHELL_RAIL_OFFSET } from "@/lib/constants/appShellRail";
 import { useMobileToastAutoDismiss } from "@/components/undoToast/useMobileToastAutoDismiss";
 import { usePathname, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { useQueryClient } from "@tanstack/react-query";
 import { useInboxEFirstPressQueue } from "@/hooks/useInboxEFirstPressQueue";
 import { IProject } from "@/models/model";
@@ -54,9 +43,7 @@ import {
   agentChatTeamCycleAtom,
   agentChatMobileFullscreenAtom,
 } from "@/store";
-import { adjacentTeamForSwitcher } from "@/lib/teamSwitcherOrder";
-import { getLastBoardTeam, setLastBoardTeam } from "@/lib/lastBoardTeam";
-import { isAiChatToggleShortcut, preventEscapeOnCommandModes, type StartupAccountKey } from "@/lib/providers/globalProviderHelpers";
+import { type StartupAccountKey } from "@/lib/providers/globalProviderHelpers";
 import { SwitchAccountModal, RightSidebar, LeftSidebar, KeyboardShortcuts, GuestLoginModal, AnnouncementSlideModal, AnnouncementBanner, MobileBlockingOverlay, MobileTabBar, MobileCreateTaskButton, MobilePullDownCommand, HypertasksCommands, BottomSettingsQuickTips, CookieConsentBanner, CreateTaskGlobally, ScrollSettings, McpTokenModal, Announcements, ReactQueryDevtools } from "@/lib/providers/globalProviderIslands";
 
 const GuestAuthLinks = dynamic(
@@ -89,7 +76,6 @@ import {
 
 import useGlobalPathCheck from "@/hooks/General/useGlobalPathCheck";
 import { useGetAllProjectsMinimal } from "@/hooks/MultiPages/useGetAllProjectsMinimal";
-import { isEditableElement } from "@/utils/aiChat/focusRequestWindow";
 import { useProjectQuery } from "@/hooks/General/useProjectQuery";
 import { markBoardSwitchIntent } from "@/lib/analytics/boardSwitchLatency";
 import { boardFromDeviceFirst, boardFromFreshList, previousBoardIdFromCookie } from "@/lib/keyboard/boardShortcutTarget";
@@ -109,21 +95,10 @@ import {
   readChatOpenForSession,
   writeChatOpenForSession,
 } from "@/lib/aiChat/chatOpenSession";
-import {
-  armGPrefix,
-  consumeGPrefix,
-  createGlobalGShortcutCapture,
-  isGShortcutFocusBlocked,
-  resolveGlobalPageShortcut,
-  type GlobalGShortcutAction,
-} from "@/lib/keyboard/globalGShortcuts";
-import {
-  areGlobalShortcutsEnabled,
-  isAppShellShortcutRoute,
-  isGlobalCreateTaskShortcut,
-} from "@/lib/keyboard/globalShortcutRoutes";
+import { type GlobalGShortcutAction } from "@/lib/keyboard/globalGShortcuts";
+import { handleGlobalPageKeys, useGlobalGShortcutCapture, useGlobalKeyListeners } from "@/lib/providers/globalKeyboardShortcuts";
+import { areGlobalShortcutsEnabled } from "@/lib/keyboard/globalShortcutRoutes";
 import useAppShellSurfaceShortcuts from "@/hooks/Homepage/useAppShellSurfaceShortcuts";
-import { boardContextFromPath, buildSearchUrl } from "@/lib/searchArchive";
 
 type AIChatLayoutModule = typeof import("../AI_CHAT/AI_Chat_Layout");
 type ChatRuntimeModule = {
@@ -573,27 +548,13 @@ export default function GlobalProvider({
       router,
     ],
   );
-  const globalGShortcutNavigateRef = useRef(navigateFromGlobalGShortcut);
-  globalGShortcutNavigateRef.current = navigateFromGlobalGShortcut;
   const globalGShortcutIgnoreRef = useRef(false);
   globalGShortcutIgnoreRef.current =
     showTrialModal ||
     emailVerificationBlocking ||
     !areGlobalShortcutsEnabled(pathname);
 
-  useEffect(() => {
-    const handleGlobalGShortcut = createGlobalGShortcutCapture({
-      delayMs: globalConstants.gThenKeyDelay,
-      shouldIgnore: () => globalGShortcutIgnoreRef.current || isGShortcutFocusBlocked(),
-      onShortcut: (action) => {
-        lastgClick.current = null;
-        globalGShortcutNavigateRef.current(action);
-      },
-    });
-    document.addEventListener("keydown", handleGlobalGShortcut, true);
-    return () =>
-      document.removeEventListener("keydown", handleGlobalGShortcut, true);
-  }, []);
+  useGlobalGShortcutCapture(navigateFromGlobalGShortcut, globalGShortcutIgnoreRef, lastgClick);
   useCommandCenterShortcut(
     authenticatedUserId,
     isApple,
@@ -628,151 +589,12 @@ export default function GlobalProvider({
       }
     }
 
-    const isInputFocused = ["input", "textarea"].includes(
-      (document.activeElement as HTMLElement)?.tagName?.toLowerCase(),
-    );
-    if (
-      document.activeElement?.className ===
-        "tiptap ProseMirror ProseMirror-focused" ||
-      isInputFocused
-    )
-      return;
-
-    if (
-      e.keyCode === KeyCodes.ESCAPE &&
-      !preventEscapeOnCommandModes.includes(showCommands.mode)
-    )
-      GlobalProvidersEscapeHandler();
-
-    if (e.keyCode === KeyCodes.ARROW_DOWN || e.keyCode === KeyCodes.ARROW_UP) {
-      e.preventDefault();
-    }
-
-    if (controller[e.keyCode]) {
-      controller[e.keyCode].pressed = true;
-    }
-
-    if (e.keyCode === KeyCodes.G) {
-      armGPrefix(lastgClick, globalConstants.gThenKeyDelay);
-    }
-
-    const pageShortcut = resolveGlobalPageShortcut(e, cmdControl);
-    if (pageShortcut && consumeGPrefix(lastgClick, globalConstants.gThenKeyDelay)) {
-      if (e.keyCode === KeyCodes.SEMICOLON) e.preventDefault();
-      navigate(pageShortcut, pageShortcut === "Trash" ? _currentProject?.id : undefined);
-    }
-
-    if (
-      e.keyCode === KeyCodes.B &&
-      !cmdControl &&
-      !e.shiftKey &&
-      (document.activeElement as HTMLElement)?.tagName?.toLowerCase() !==
-        "select"
-    ) {
-      if (consumeGPrefix(lastgClick, globalConstants.gThenKeyDelay)) {
-        e.preventDefault();
-        const boardCandidates = [_currentProject?.id, previousBoardIdFromCookie(document.cookie)];
-        const fetchBoardList = (): Promise<IProject[]> =>
-          globalAPIHandlers.getAllProjectsMinimal("ExtraMinimal");
-        const boardId = await boardShortcutLookup(
-          queryClient,
-          currentUser?.id,
-          boardCandidates,
-          fetchBoardList,
-        );
-        if (boardId) {
-          markBoardSwitchIntent({ surface: "keyboard_shortcut", projectId: boardId });
-          goToProjectShortcut(boardId, true);
-        } else {
-          router.push("/project");
-        }
-        return;
-      }
-    }
-
-    if (e.keyCode === KeyCodes.B && isAppShellShortcutRoute(pathname)) {
-      if (cmdControl) {
-        e.preventDefault();
-        toggleLeftSidebar();
-      }
-    }
-
-    if (
-      e.altKey &&
-      e.shiftKey &&
-      !cmdControl &&
-      (e.keyCode === KeyCodes.ARROW_DOWN || e.keyCode === KeyCodes.ARROW_UP) &&
-      isAppShellShortcutRoute(pathname)
-    ) {
-      if (!isEditableElement(document.activeElement as HTMLElement | null)) {
-        e.preventDefault();
-        const direction = e.keyCode === KeyCodes.ARROW_DOWN ? 1 : -1;
-        if (pathname?.startsWith("/agents/chat")) {
-          teamCycleSeq.current += 1;
-          setAgentChatTeamCycle({ direction, seq: teamCycleSeq.current });
-        } else {
-          const nextTeam = adjacentTeamForSwitcher(
-            allTeamsForCycle ?? [],
-            lastUsedBoardsForCycle,
-            _currentProject?.teamId ?? getLastBoardTeam(),
-            direction,
-          );
-          const nextBoard = nextTeam?.projects?.[0];
-          if (nextTeam && nextBoard) {
-            setLastBoardTeam(nextTeam.id);
-            markBoardSwitchIntent({ surface: "keyboard_shortcut", projectId: nextBoard.id });
-            goToProjectShortcut(nextBoard.id, true);
-          }
-        }
-      }
-    }
-
-    if (isGlobalCreateTaskShortcut(e, pathname)) {
-      if (consumeGPrefix(lastgClick, globalConstants.gThenKeyDelay)) {
-        e.preventDefault();
-        return navigate("Calendar");
-      } else {
-        e.preventDefault();
-        toggleCreateTaskGlobally();
-      }
-    }
-
-    if (e.keyCode === KeyCodes.BACKSLASH && !cmdControl && !e.shiftKey) {
-      e.preventDefault();
-      if (!currentUser) return;
-      openSettings();
-    }
-
-    if (isAiChatToggleShortcut(e, cmdControl, showAiChatInterface, pathname)) {
-      e.preventDefault();
-      toggleAIChatInterface();
-    }
-    if (e.keyCode === KeyCodes.FORWARD_SLASH && e.shiftKey && !cmdControl) {
-      e.preventDefault();
-      toggleKeyboardShortcuts();
-    }
-    if (
-      e.keyCode === KeyCodes.FORWARD_SLASH &&
-      !cmdControl &&
-      !e.shiftKey &&
-      !window.location.pathname.includes("/search")
-    ) {
-      e.preventDefault();
-      router.push(
-        buildSearchUrl(
-          "",
-          null,
-          false,
-          boardContextFromPath(pathname, currentProject?.id)
-        )
-      );
-    }
-  };
-
-  const handleKeyUp = (event: KeyboardEvent) => {
-    if (controller[event.keyCode]) {
-      controller[event.keyCode].pressed = false;
-    }
+    return handleGlobalPageKeys(e, cmdControl, {
+      showCommands, GlobalProvidersEscapeHandler, controller, lastgClick, navigate, _currentProject, queryClient,
+      currentUser, boardShortcutLookup, goToProjectShortcut, router, toggleLeftSidebar, pathname, teamCycleSeq,
+      setAgentChatTeamCycle, allTeamsForCycle, lastUsedBoardsForCycle, toggleCreateTaskGlobally, openSettings,
+      showAiChatInterface, toggleAIChatInterface, toggleKeyboardShortcuts, currentProject,
+    });
   };
 
   const {
@@ -803,18 +625,7 @@ export default function GlobalProvider({
     return () => document.removeEventListener("keydown", sidebarChatTypingCapture, true);
   }, []);
 
-  useEffect(() => {
-    document.addEventListener("keydown", handleKeyPress);
-    document.addEventListener("keyup", handleKeyUp);
-
-    return () => {
-      document.removeEventListener("keydown", handleKeyPress);
-      document.removeEventListener("keyup", handleKeyUp);
-    };
-  }, [
-    handleKeyPress,
-    handleKeyUp,
-  ]);
+  useGlobalKeyListeners(handleKeyPress, controller);
 
   return (
     <div className="scrollbar-none text-white-black">
