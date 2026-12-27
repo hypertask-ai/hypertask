@@ -78,7 +78,7 @@ export async function createFollowerService(params: {
     }
 
     const joinedThroughAgentBoardMembership =
-      agent !== undefined && agent !== null && agent.userId !== mentionById;
+      params.userId === undefined && agent != null && agent.userId !== mentionById;
 
     const [assignee, boardAccess, existingFollower] = await Promise.all([
       prisma.assignees.findFirst({ select: { id: true }, where: { userId, taskId, agentId } }),

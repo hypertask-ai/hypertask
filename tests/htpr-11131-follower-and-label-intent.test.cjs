@@ -28,7 +28,7 @@ function response() {
   return { result, res };
 }
 
-async function follow({ session = { userId: ACTOR }, body, taskAgentId = null, assignees = [] }) {
+async function follow({ session = { userId: ACTOR }, body, taskAgentId = null, assignees = [], flagOn = true }) {
   const effects = { followers: [], notifications: [], mentions: [], pushes: [] };
   const task = {
     id: TASK, userId: TASK_OWNER, projectId: BOARD, agentId: taskAgentId, title: "Task", uniqueIndex: 3,
@@ -61,7 +61,7 @@ async function follow({ session = { userId: ACTOR }, body, taskAgentId = null, a
       subscribedDevices: { findMany: async ({ where }) => [{ userId: where.userId }] },
       user: { findFirst: async ({ where }) => ({ displayName: `Person ${where.id}` }) },
     } },
-    "@/lib/flags": stubFlags({ "yper4-651-self-follow-quiet": true }),
+    "@/lib/flags": stubFlags({ "yper4-651-self-follow-quiet": true, "htpr-11131-follower-label-intent": flagOn }),
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: (userId, agentId) => ({ userId, agentId }) },
     "@/utils/controllers/tasks/getSharedTask": {
       checkIfBoardMember: async (userId, projectId) =>
@@ -80,14 +80,12 @@ async function follow({ session = { userId: ACTOR }, body, taskAgentId = null, a
   }).default;
   const { result, res } = response();
   await handler({ method: "POST", headers: {}, body }, res);
-  return { ...result, ...effects };
+  return { ...result, ...effects, effects };
 }
 
-function assertNoEffects(result) {
-  assert.deepEqual(result.followers, []);
-  assert.deepEqual(result.notifications, []);
-  assert.deepEqual(result.mentions, []);
-  assert.deepEqual(result.pushes, []);
+function assertRefused(result, status, message) {
+  assert.equal(result.status, status, message);
+  assert.deepEqual(result.effects, { followers: [], notifications: [], mentions: [], pushes: [] });
 }
 
 for (const field of ["userId", "targetUserId"]) {
@@ -111,49 +109,32 @@ test("createFollower signs as the session user when mentionById is omitted", asy
   assert.equal(result.followers[0].mentionById, ACTOR);
 });
 
-test("createFollower refuses a mentionById that names someone else", async () => {
-  const person = await follow({ body: { userId: ACTOR, taskId: TASK, mentionById: TARGET } });
-  assert.equal(person.status, 403);
-  assertNoEffects(person);
-  const agent = await follow({
-    body: { agentId: "target-private-agent", taskId: TASK, mentionById: TARGET },
-    taskAgentId: "target-private-agent",
-  });
-  assert.equal(agent.status, 403);
-  assertNoEffects(agent);
-});
+const outsider = { userId: OUTSIDER };
+const person = { userId: TARGET, taskId: TASK };
+const outsiderAgent = { agentId: "outsider-agent", taskId: TASK };
+const privateAgent = { agentId: "target-private-agent", taskId: TASK };
+for (const [name, status, request] of [
+  ["a person added in someone else's name", 403, { body: { userId: ACTOR, taskId: TASK, mentionById: TARGET } }],
+  ["an agent mentioned in someone else's name", 403,
+    { body: { ...privateAgent, mentionById: TARGET }, taskAgentId: "target-private-agent" }],
+  ["another person's private agent", 404, { body: privateAgent }],
+  ["an outsider", 404, { session: outsider, body: person }],
+  ["an off-board agent session", 404, { session: { userId: ACTOR, agentId: "actor-agent" }, body: person }],
+  ["an outsider whose agent owns the task", 404,
+    { session: outsider, body: outsiderAgent, taskAgentId: "outsider-agent" }],
+  ["an outsider whose agent is assigned", 404,
+    { session: outsider, body: outsiderAgent, assignees: [{ userId: OUTSIDER, agentId: "outsider-agent" }] }],
+  ["a target who is not on the board", 403, { body: { userId: OUTSIDER, taskId: TASK } }],
+  ["an outsider adding a team agent with the flag off", 403,
+    { session: outsider, body: { agentId: "team-agent", taskId: TASK, mentionById: ACTOR }, flagOn: false }],
+]) {
+  test(`createFollower refuses ${name}`, async () => assertRefused(await follow(request), status));
+}
 
-test("createFollower hides another person's private agent", async () => {
-  const result = await follow({ body: { agentId: "target-private-agent", taskId: TASK } });
-  assert.equal(result.status, 404);
-  assertNoEffects(result);
-});
-
-test("createFollower refuses an outsider or an off-board agent session", async () => {
-  for (const session of [{ userId: OUTSIDER }, { userId: ACTOR, agentId: "actor-agent" }]) {
-    const result = await follow({ session, body: { userId: TARGET, taskId: TASK } });
-    assert.equal(result.status, 404);
-    assertNoEffects(result);
-  }
-});
-
-test("createFollower refuses an outsider before mentioning an agent already on the task", async () => {
-  const session = { userId: OUTSIDER };
-  const body = { agentId: "outsider-agent", taskId: TASK };
-  const owned = await follow({ session, body, taskAgentId: "outsider-agent" });
-  assert.equal(owned.status, 404);
-  assertNoEffects(owned);
-  const assigned = await follow({
-    session, body, assignees: [{ userId: OUTSIDER, agentId: "outsider-agent" }],
-  });
-  assert.equal(assigned.status, 404);
-  assertNoEffects(assigned);
-});
-
-test("createFollower refuses a target who is not on the board", async () => {
-  const result = await follow({ body: { userId: OUTSIDER, taskId: TASK } });
-  assert.equal(result.status, 403);
-  assertNoEffects(result);
+test("createFollower follows the caller when the flag is off", async () => {
+  const result = await follow({ body: { ...person, mentionById: ACTOR }, flagOn: false });
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.followers.map((row) => row.userId), [ACTOR]);
 });
 
 test("createFollower ignores the target's agent rows when adding the person", async () => {
@@ -185,9 +166,7 @@ test("createFollower refuses malformed bodies", async () => {
     { userId: TARGET, taskId: TASK, fromAgentId: "team-agent" },
   ];
   for (const body of bodies) {
-    const result = await follow({ body });
-    assert.equal(result.status, 400, JSON.stringify(body));
-    assertNoEffects(result);
+    assertRefused(await follow({ body }), 400, JSON.stringify(body));
   }
 });
 

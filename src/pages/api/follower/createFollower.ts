@@ -2,6 +2,8 @@ import { logDesktopCliResponse } from "@/lib/auth/desktopCliTokenUser";
 import { NextApiHandler, NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import { isFeatureEnabled } from "@/lib/flags";
+import { HTPR_11131_FOLLOWER_LABEL_INTENT_FLAG } from "@/lib/flags/definitions/htpr-11131-follower-label-intent";
 import prisma from "@/lib/prisma";
 import { createFollowerService } from "@/utils/controllers/followers/createFollowerService";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -28,6 +30,51 @@ const createFollowerBodySchema = z
     { message: "Provide one person or one agent to add as follower" },
   );
 
+async function addFollowerAsCaller(
+  session: NonNullable<Awaited<ReturnType<typeof getSessionUser>>>,
+  req: NextApiRequest,
+  res: NextApiResponse,
+) {
+  const parsed = createFollowerBodySchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res
+      .status(400)
+      .json({ message: parsed.error.issues[0]?.message ?? "Invalid follower request." });
+  }
+  const { taskId, targetUserId, userId, agentId, commentId, mentionById } = parsed.data;
+  const actorUserId = session.userId;
+  if (mentionById != null && mentionById !== actorUserId) {
+    return res
+      .status(403)
+      .json({ message: "Followers can only be added as the signed-in user." });
+  }
+
+  const task = await prisma.task.findFirst({
+    where: {
+      id: taskId,
+      project: {
+        status: "Normal",
+        AND: [
+          projectContentAccessWhere(actorUserId, session.agentId, session.teamScope),
+          projectContentAccessWhere(actorUserId),
+        ],
+      },
+    },
+    select: { id: true },
+  });
+  if (!task) return res.status(404).json({ message: "Task not found." });
+
+  const result = await createFollowerService({
+    userId: targetUserId ?? userId,
+    taskId,
+    mentionById: actorUserId,
+    agentId: agentId ?? null,
+    commentId,
+    fromAgentId: session.agentId,
+  });
+  return res.status(result.status).json(result.body);
+}
+
 const handler: NextApiHandler = async (
   req: NextApiRequest,
   res: NextApiResponse,
@@ -41,42 +88,18 @@ const handler: NextApiHandler = async (
         .json({ error: "Unauthorized", code: "SESSION_REQUIRED" });
     }
 
-    const parsed = createFollowerBodySchema.safeParse(req.body);
-    if (!parsed.success) {
-      return res
-        .status(400)
-        .json({ message: parsed.error.issues[0]?.message ?? "Invalid follower request." });
-    }
-    const { taskId, targetUserId, userId, agentId, commentId, mentionById } = parsed.data;
-    const actorUserId = session.userId;
-    if (mentionById != null && mentionById !== actorUserId) {
-      return res
-        .status(403)
-        .json({ message: "Followers can only be added as the signed-in user." });
+    if (await isFeatureEnabled(HTPR_11131_FOLLOWER_LABEL_INTENT_FLAG, session.userId)) {
+      return addFollowerAsCaller(session, req, res);
     }
 
-    const task = await prisma.task.findFirst({
-      where: {
-        id: taskId,
-        project: {
-          status: "Normal",
-          AND: [
-            projectContentAccessWhere(actorUserId, session.agentId, session.teamScope),
-            projectContentAccessWhere(actorUserId),
-          ],
-        },
-      },
-      select: { id: true },
-    });
-    if (!task) return res.status(404).json({ message: "Task not found." });
-
+    const { taskId, mentionById, agentId, commentId, fromAgentId } = req.body;
     const result = await createFollowerService({
-      userId: targetUserId ?? userId,
+      userId: session.userId,
       taskId,
-      mentionById: actorUserId,
-      agentId: agentId ?? null,
+      mentionById,
+      agentId,
       commentId,
-      fromAgentId: session.agentId,
+      fromAgentId,
     });
     return res.status(result.status).json(result.body);
   } else {
