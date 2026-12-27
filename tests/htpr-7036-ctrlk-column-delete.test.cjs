@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
 const { load } = require("./task-route-loader.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 const { loadSource } = require("./helpers/loadModule.cjs");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
@@ -92,7 +93,7 @@ function fixture({ enabled = true, last = false, empty = false, denied = false, 
   };
   const controller = load("src/utils/controllers/section/update.ts", mocks).default;
   mocks["@/utils/controllers/section/update"] = { default: controller };
-  const pages = load("src/pages/api/section/update.ts", mocks).default;
+  const pages = callAppRoute(load("src/app/api/section/update/route.ts", mocks));
   const web = load("src/lib/api/section-writes/update.ts", mocks).POST;
   const post = async (body, typed) => {
     requests.push(body);

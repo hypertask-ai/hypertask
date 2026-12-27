@@ -145,9 +145,8 @@ test("listener migrates saved themes on width and device scheme changes without 
     const listener = load("src/lib/contexts/ThemeListener.tsx", {
       react: { useEffect: effect => { cleanup = effect(); } },
       "@/hooks/useThemeVisibility": { useThemeVisibility: () => ({ restore: false, loaded: true }) },
-      "@/hooks/useFlag": { useFlag: key => key === "htpr-8054-graphite-2" || (key !== "htpr-9000-square-corners" && enabled), useFlagLoaded: () => true },
+      "@/hooks/useFlag": { useFlag: () => false },
       "@/lib/flags/keys": { HTPR_7328_ROUNDED_THEME_FLAG: "htpr-7328-rounded-theme" },
-      "@/lib/flags/definitions/htpr-8054-graphite-2": { HTPR_8054_GRAPHITE_2_FLAG: "htpr-8054-graphite-2" },
       "@/lib/flags/definitions/htpr-9000-square-corners": { HTPR_9000_SQUARE_CORNERS_FLAG: "htpr-9000-square-corners" },
       "@/lib/themePreferences": jiti("../src/lib/themePreferences.ts"),
     }, {
@@ -160,7 +159,7 @@ test("listener migrates saved themes on width and device scheme changes without 
       },
     });
     const check = () => {
-      const preference = normalizeThemePreference(stored, enabled);
+      const preference = normalizeThemePreference(stored, enabled, false);
       const theme = resolveThemePreference(preference === "rounded" && !desktop.matches ? "system" : preference, dark.matches ? "dark" : "light");
       assert.equal(attributes["data-theme"], theme);
       assert.deepEqual([...classes], resolvedThemeDomMetadata[theme].classes);
@@ -220,9 +219,8 @@ test("listener preserves the server theme until restoration switches load", () =
     const listener = load("src/lib/contexts/ThemeListener.tsx", {
       react: { useEffect: effect => effect() },
       "@/hooks/useThemeVisibility": { useThemeVisibility: () => ({ restore: true, loaded, system: true, porcelain: true, graphite: false, amoled: true, dia: true }) },
-      "@/hooks/useFlag": { useFlag: () => true, useFlagLoaded: () => true },
+      "@/hooks/useFlag": { useFlag: () => true },
       "@/lib/flags/keys": { HTPR_7328_ROUNDED_THEME_FLAG: "rounded" },
-      "@/lib/flags/definitions/htpr-8054-graphite-2": { HTPR_8054_GRAPHITE_2_FLAG: "graphite2" },
       "@/lib/flags/definitions/htpr-9000-square-corners": { HTPR_9000_SQUARE_CORNERS_FLAG: "htpr-9000-square-corners" },
       "@/lib/themePreferences": jiti("../src/lib/themePreferences.ts"),
     }, { document, window: { matchMedia: () => media }, MutationObserver: class { observe() {} disconnect() {} } });

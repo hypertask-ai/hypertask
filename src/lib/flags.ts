@@ -253,6 +253,7 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-7979-action-chips",
   "htpr-8260-ctrlj-composer-keys",
   "htpr-7328-rounded-theme",
+  "htpr-8054-graphite-2",
 ]);
 const RETIRED_SERVER_ONLY_OR_OFF_KEYS = new Set([
   "htpr-7732-baseten-byok",
@@ -290,6 +291,7 @@ const RETIRED_SERVER_ONLY_OR_OFF_KEYS = new Set([
   "htpr-7979-action-chips",
   "htpr-8260-ctrlj-composer-keys",
   "htpr-7328-rounded-theme",
+  "htpr-8054-graphite-2",
 ]);
 const RETIRED_CLIENT_FEATURE_FLAGS: Record<string, true> = Object.fromEntries([...RETIRED_FEATURE_FLAG_KEYS].filter((key) => !RETIRED_SERVER_ONLY_OR_OFF_KEYS.has(key)).map((key) => [key, true]));
 

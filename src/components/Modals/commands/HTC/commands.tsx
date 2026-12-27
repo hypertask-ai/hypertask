@@ -1,5 +1,4 @@
 import { useThemeVisibility } from "@/hooks/useThemeVisibility";
-import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
 import { isRailHiddenOnPage, LEFT_SIDEBAR_TOGGLE_EVENT, leftSidebarCommandName } from "@/lib/leftSidebar";
 import {
   ADD_FIELD_COMMAND_PREFIX,
@@ -139,21 +138,20 @@ const Commands = (props: Props) => {
   let blockerCommentEnabled = false;
   blockerCommentEnabled = true;
   const visibility = useThemeVisibility();
-  const graphite2Enabled = useFlag(HTPR_8054_GRAPHITE_2_FLAG);
   let aiChatAutoOpenCommandName = "";
   aiChatAutoOpenCommandName = "Settings: AI chat auto-open";
   let keepAiChatClosedKeywords = "";
   keepAiChatClosedKeywords = "keep ai chat closed always";
   const getThemeCommands = useCallback(
-    (options?: IAllCommands) => getAllCommands(options, options?.kanbanSelectAllEnabled, false, keepAiChatClosedKeywords, aiChatAutoOpenCommandName, blockerCommentEnabled, true, true, graphite2Enabled, visibility),
-    [isMobile, keepAiChatClosedKeywords, aiChatAutoOpenCommandName, blockerCommentEnabled, graphite2Enabled, visibility]
+    (options?: IAllCommands) => getAllCommands(options, options?.kanbanSelectAllEnabled, false, keepAiChatClosedKeywords, aiChatAutoOpenCommandName, blockerCommentEnabled, true, true, false, visibility),
+    [isMobile, keepAiChatClosedKeywords, aiChatAutoOpenCommandName, blockerCommentEnabled, visibility]
   );
   const getLegacyCommands = useCallback(
     (options?: IAllCommands) => getAllCommands(options, options?.kanbanSelectAllEnabled, false, keepAiChatClosedKeywords, aiChatAutoOpenCommandName, blockerCommentEnabled, true, true),
     [keepAiChatClosedKeywords, aiChatAutoOpenCommandName, blockerCommentEnabled]
   );
   let getCommands = getLegacyCommands;
-  if ((graphite2Enabled) || visibility.restore || !visibility.loaded) getCommands = getThemeCommands;
+  if ((visibility.restore) || !visibility.loaded) getCommands = getThemeCommands;
   const excludeTicketPrefixCommand = useCallback(
     (command: ICommandList) => command.key !== "settingsBoardTicketPrefix",
     []

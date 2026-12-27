@@ -34,6 +34,7 @@ interface Props {
   tableColumnsEnabled?: boolean;
   onOpenTableColumns?: () => void;
   snoozeEnabled?: boolean;
+  singleRow?: boolean;
 }
 
 
@@ -84,6 +85,7 @@ const MyTasksViewControls = ({
   tableColumnsEnabled = false,
   onOpenTableColumns,
   snoozeEnabled = true,
+  singleRow = false,
 }: Props) => {
   const myTasksScopesEnabled = true;
   const [scopeOpen, setScopeOpen] = useState(false);
@@ -195,7 +197,9 @@ const MyTasksViewControls = ({
   return (
     <div
       className={
-        myTasksScopesEnabled
+        singleRow
+          ? "ml-auto flex shrink-0 items-center"
+          : myTasksScopesEnabled
           ? "ml-auto flex min-w-0 max-w-full flex-1 flex-wrap items-center justify-end gap-2"
           : "ml-auto flex shrink-0 items-center gap-2"
       }

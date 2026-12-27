@@ -166,6 +166,7 @@ const TableView = ({
   onMyTasksVisibleColumnsChange,
   myTasksSectionOverdueCounts,
   enableMyTasksBulkSelection = false,
+  renderCard,
 }: TableViewProps) => {
   const {
   queryClient, myTasksSnoozeEnabled, router, navigateToTask,
@@ -241,6 +242,16 @@ const TableView = ({
     handleMouseLeave, gridTemplateColumns, enableMyTasksBulkSelection, myTasksBulk, visibleColumns,
   });
 
+  const renderRow: typeof renderTaskRow = renderCard
+    ? (task, flatIndex, rowKey) => (
+        <li key={`table-row-${rowKey}`} id={`inbox-${rowKey}`} tabIndex={-1} className="outline-none">
+          {renderCard(task, () => openTask(task, flatIndex))}
+        </li>
+      )
+    : renderTaskRow;
+  const listClassName = renderCard ? "flex flex-col gap-2 px-0" : "px-0";
+  const groupClassName = renderCard ? "" : "shadow-md rounded-md py-2";
+
   const selectedAssignees = splitAssignees(assignTask?.assignees);
   let cursor = -1;
   let bulkSelectAllHeader: ReactNode = null;
@@ -291,14 +302,14 @@ const TableView = ({
             quickCreateTask,
           })}
         />
-        <div ref={tableWrapperRef} style={{ minWidth: tableMinWidth }} className="relative">
+        <div ref={tableWrapperRef} style={{ minWidth: renderCard ? undefined : tableMinWidth }} className="relative">
           {resizeGuide && (
             <div
               className="pointer-events-none absolute top-0 bottom-0 z-20 w-0.5 bg-hypertasks-purple"
               style={{ left: resizeGuide.left }}
             />
           )}
-          <div style={{ gridTemplateColumns }} className={`${TABLE_GRID_CLASS} table-view-header group/header sticky top-0 z-10 items-center gap-2 bg-taskDetailPage px-[20px] md:px-5 py-2 text-micro font-semibold uppercase text-text-light-gray`}>
+          {!renderCard && <div style={{ gridTemplateColumns }} className={`${TABLE_GRID_CLASS} table-view-header group/header sticky top-0 z-10 items-center gap-2 bg-taskDetailPage px-[20px] md:px-5 py-2 text-micro font-semibold uppercase text-text-light-gray`}>
             {bulkSelectAllHeader}
             {visibleColumns.map((column) => {
               const sortIndex = sortState.findIndex((level) => level.column === column.key);
@@ -378,7 +389,7 @@ const TableView = ({
                 </div>
               );
             })}
-          </div>
+          </div>}
           {(
             (shouldFlattenSortedRows(
               Boolean(_currentProject),
@@ -386,10 +397,10 @@ const TableView = ({
               isPrioritySort,
             ) || savedViewPrioritySort) && !_currentProject
           ) ? (
-            <div className="bg-containerBackground shadow-md rounded-md py-2">
-              <ul className="px-0">
+            <div className={renderCard ? "" : "bg-containerBackground shadow-md rounded-md py-2"}>
+              <ul className={listClassName}>
                 {rows.filter(isTaskRow).map((row, index) =>
-                  renderTaskRow(row.task, index, row.rowKey, row.sid),
+                  renderRow(row.task, index, row.rowKey, row.sid),
                 )}
               </ul>
             </div>
@@ -422,13 +433,13 @@ const TableView = ({
                         handleSectionDrop(event, destinationSectionId, section.section_title);
                       }
                     }}
-                    className={`${destinationSectionId !== null && dragOverSectionId === destinationSectionId ? "bg-hover-active" : "bg-containerBackground"} shadow-md rounded-md py-2`}
+                    className={`${destinationSectionId !== null && dragOverSectionId === destinationSectionId ? "bg-hover-active" : renderCard ? "" : "bg-containerBackground"} ${groupClassName}`}
                   >
                     <div className={_currentProject ? "flex items-center justify-between pr-[10px]" : undefined}>
                     <div
                       role="button"
                       tabIndex={0}
-                      className="flex items-center gap-1 px-[10px] pt-1 cursor-pointer"
+                      className={`flex items-center gap-1 cursor-pointer ${renderCard ? "min-h-[44px]" : "px-[10px] pt-1"}`}
                       onClick={() => toggleCollapsedSection(sid)}
                       onKeyDown={(event) => {
                         if (event.key !== "Enter" && event.key !== " ") return;
@@ -456,11 +467,11 @@ const TableView = ({
                     )}
                     </div>
                     {!folded && (
-                    <ul className="px-0">
+                    <ul className={listClassName}>
                       {shown.map((task) => {
                         cursor += 1;
                         const flatIndex = cursor;
-                        return renderTaskRow(
+                        return renderRow(
                           task,
                           flatIndex,
                           tableTaskRowKey(task.id, sid),
