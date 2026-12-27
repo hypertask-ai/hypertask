@@ -35,6 +35,7 @@ function database(seed) {
       findMany: async () => [],
       findFirst: async ({ where }) => state.labels.find((row) => matches(row, where)) ?? null,
       create: async ({ data }) => {
+        step("label.create");
         const row = { id: `new-${data.value}`, value: data.value, projectId: data.projectId };
         state.labels.push(row);
         if (data.task) state.links.push({ id: 900 + state.links.length, taskId: data.task.create.taskId, labelId: row.id });
@@ -145,7 +146,7 @@ function labels(links, extraLabels = []) {
   return { db, duplicateTags, linked: () => db.read().links.map((link) => link.labelId) };
 }
 
-for (const failure of ["taskLabel.create", "taskLabel.deleteMany"]) {
+for (const failure of ["label.create", "taskLabel.create", "taskLabel.deleteMany"]) {
   test(`a move that fails at ${failure} keeps every label and leaves the shared cache clean`, async () => {
     const { db, duplicateTags, linked } = labels([{ id: 1, taskId: 7, labelId: "old-bug" }, { id: 2, taskId: 7, labelId: "old-ui" }]);
     const cache = new Map();
