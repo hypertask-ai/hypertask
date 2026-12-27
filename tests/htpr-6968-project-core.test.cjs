@@ -9,6 +9,7 @@ const rawPin = pins("a2-project-core");
 const GROUPS = ["create","update","archive","delete","leave","removeMember","setMemberRole","boardTasks","getAll","getAllMinimal","getFirst","getArchived","getFavorites","lastActivity"];
 const groupOf = key => key.split(/[ :]+/).find(token => GROUPS.includes(token)) ?? (key.startsWith('leave') ? 'leave' : key);
 const pin = (key, value) => rawPin(groupOf(key), key, value);
+const APP_ROUTES = ["getAll","getAllMinimal","getFirst","getArchived","getFavorites","lastActivity"];
 const clean = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 const projectCoreRoutes = {
   create: { module: "create", method: "POST", signed: false },
@@ -75,7 +76,11 @@ function fixture(name, scenario = {}, controllerFactory) {
     if (scenario.loadThrows) throw new Error("Route load unavailable");
     return web;
   } };
-  return { current: load(`src/pages/api/projects/${name}.ts`, mocks).default, web, effects, loads, auth };
+  const app = APP_ROUTES.includes(name) ? load(`src/app/api/projects/${name}/route.ts`, mocks) : undefined;
+  const current = app
+    ? load("src/lib/api/task-writes/route.ts", mocks).taskWriteHandler({ [method]: async () => mocks[`@/lib/api/project-writes/${module}`][method] })
+    : load(`src/pages/api/projects/${name}.ts`, mocks).default;
+  return { current, app, web, effects, loads, auth };
 }
 function input(name, scenario = {}) {
   return {
@@ -98,7 +103,16 @@ async function invoke(fx, name, scenario, target) {
     const req = input(name, scenario), headers = {};
     let result;
     try {
-      if (target === "web") {
+      if (target === "app") {
+        const params = new URLSearchParams();
+        for (const [key, value] of Object.entries(req.query)) for (const item of [value].flat()) params.append(key, item);
+        const response = await fx.app[req.method](new Request(`https://example.invalid/api/projects/${name}?${params}`, {
+          method: req.method, headers: { ...req.headers, "content-type": "application/json" },
+          body: req.method === "GET" || req.body === undefined ? undefined : JSON.stringify(req.body),
+        }));
+        response.headers.forEach((value, key) => { if (key !== "content-type") headers[key] = value; });
+        result = { status: response.status, body: await response.json(), headers };
+      } else if (target === "web") {
         const params = new URLSearchParams();
         for (const [key, value] of Object.entries(req.query)) for (const item of Array.isArray(value) ? value : [value]) params.append(key, item);
         const request = req.method === "GET" ? new Request(`https://example.invalid/api/projects/${name}?${params}`, { headers: req.headers }) : { headers: new Headers(req.headers), json: async () => req.body };
@@ -126,6 +140,12 @@ async function check(key, name, scenario, controllerFactory, { skipWeb = false }
     const web = fixture(name, scenario, controllerFactory);
     assert.deepEqual(await invoke(web, name, scenario, "web"), result, `${key}: web`);
     assert.deepEqual(web.effects, fx.effects, `${key}: web effects`);
+  }
+  if (fx.app && !scenario.webQuery) {
+    const app = fixture(name, scenario, controllerFactory);
+    assert.deepEqual(await invoke(app, name, scenario, "app"), result, `${key}: app`);
+    assert.deepEqual(app.effects, fx.effects, `${key}: app effects`);
+    assert.equal(app.loads.length, 1);
   }
   return { result, fx };
 }
@@ -161,12 +181,14 @@ for (const name of Object.keys(endpoints)) {
     const result = await invoke(current, name, scenario, "current");
     const key = ["archive", "delete", "leave"].includes(name) ? "error" : "message";
     assert.deepEqual(result, { status: 405, body: { [key]: "Method not allowed" }, headers: {} });
+    if (current.app) assert.deepEqual(await invoke(current, name, scenario, "app"), result);
     assert.deepEqual(current.loads, []); assert.deepEqual(current.auth, []); assert.deepEqual(current.effects, []);
   });
   test(`${name}: load failure surfaces without running the operation`, async () => {
     const scenario = { loadThrows: true }, fx = fixture(name, scenario);
     assert.deepEqual(await invoke(fx, name, scenario, "current"), { throws: "Error: Route load unavailable" });
     assert.deepEqual(fx.effects, []); assert.equal(fx.loads.length, 1);
+    if (fx.app) assert.deepEqual(await invoke(fx, name, scenario, "app"), { throws: "Error: Route load unavailable" });
   });
 }
 
