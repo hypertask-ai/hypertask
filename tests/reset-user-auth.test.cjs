@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 
 const transfers = [];
 
@@ -41,9 +42,11 @@ function loadRoute() {
     },
   });
 
-  const loaded = loadModule("src/pages/api/resetUser.ts", stubs, { cache: new Map() });
+  stubModule(stubs, "src/lib/auth/getSessionUser.ts", { getSessionUser: async () => null });
 
-  return { handler: loaded.default ?? loaded, transfers };
+  const loaded = loadModule("src/app/api/resetUser/route.ts", stubs, { cache: new Map() });
+
+  return { handler: callAppRoute(loaded), transfers };
 }
 
 async function request(handler, headers = {}) {
