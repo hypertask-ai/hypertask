@@ -9,6 +9,7 @@ const modules = {
     "useCommandsState.ts", "boardCommandActions.ts", "commandDispatcher.ts",
     "generalCommandActions.ts", "commandModalCallbacks.ts", "commandModals.ts",
     "commandModalPanels1.tsx", "commandModalPanels2.tsx", "commandTypes.ts",
+    "taskCommandHandlers.ts", "themeCommandHandlers.ts",
   ],
   "src/components/Modals/commands/HTC/AllCommands.ts": [
     "navigationCommands.ts", "taskCommands.ts", "generalCommandGroups.ts", "boardCommandGroups.ts",

@@ -49,6 +49,7 @@ the same frame. `src/components/Modals/commands/HTC/CommandList.tsx` carries
 the same palette lists the commands but hides the key chips
 (`CommandList.tsx` renders `keyboardCommands` only when `isMobile` is false). Board commands run
 through `src/components/boardCommandActions.ts`.
+Comment and copy-link commands run through `src/components/taskCommandHandlers.ts`, theme commands through `src/components/themeCommandHandlers.ts`.
 
 ## Driving it with agent-browser
 
