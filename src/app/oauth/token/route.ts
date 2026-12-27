@@ -343,6 +343,9 @@ async function exchangeToken(request: NextRequest, strictInput: boolean) {
       if (strictInput) return invalidRequest('Request body must be form-encoded')
       throw new TypeError('Unreadable OAuth token request body')
     }
+    if (strictInput && Array.from(formData.values()).some((value) => typeof value !== 'string')) {
+      return invalidRequest('Parameters must be text')
+    }
     if (strictInput && hasNulByte(formData.values())) {
       return invalidRequest('Parameters must not contain NUL characters')
     }

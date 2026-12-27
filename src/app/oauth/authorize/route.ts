@@ -10,7 +10,7 @@ import { isFeatureEnabled } from '@/lib/flags'
 import { HTPR_10312_SIGN_OAUTH_SUCCESS_REDIRECT_FLAG } from '@/lib/flags/definitions/htpr-10312-sign-oauth-success-redirect'
 import { HTPR_11126_OAUTH_INPUT_CORS_FLAG } from '@/lib/flags/definitions/htpr-11126-oauth-input-cors'
 import { DEVICE_PAIRING_COOKIE } from '@/lib/auth/devicePairingCookie'
-import { hasNulByte } from '@/lib/net/publicFormEndpoint'
+import { hasNulByte, readFormBody } from '@/lib/net/publicFormEndpoint'
 
 
 type AuthorizationRequest = {
@@ -257,7 +257,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const form = await request.formData()
+    const strictInput = await isFeatureEnabled(HTPR_11126_OAUTH_INPUT_CORS_FLAG, 0)
+    const form = strictInput ? await readFormBody(request) : await request.formData()
+    if (!form) return invalid('Request body must be form-encoded')
     const validation = await validateAuthorizationRequest(readParams(form))
     if (!validation.ok) return validation.response
 
