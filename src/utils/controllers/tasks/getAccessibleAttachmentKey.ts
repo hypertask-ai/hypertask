@@ -25,6 +25,7 @@ export async function getAccessibleAttachmentKey(
   }
 
   const rows = await prisma.attachment.findMany({
+    relationLoadStrategy: "join",
     where: { OR: [{ fileSource }, ...keyFragments.map((fragment) => ({
       fileSource: { endsWith: `/${fragment}` },
     }))] },

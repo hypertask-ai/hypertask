@@ -21,6 +21,7 @@ const fetchUrls = async (taskId:string | string[], commentId?:string, includeSav
                 const [storedUrls, task] = await Promise.all([
                     prisma.url.findMany({ where: { TaskId: id }, orderBy: { id: "desc" } }),
                     prisma.task.findUnique({
+                        relationLoadStrategy: "join",
                         where: { id },
                         select: {
                             description_: { select: { content: true, attachments: true } },
