@@ -44,8 +44,8 @@ jobs:
         run: |
           set -euo pipefail
           curl -fsSL -o /tmp/hypertask \
-            https://github.com/hypertask-ai/cli/releases/download/v0.2.81/hypertask-linux-x86_64
-          echo "d5e3dd49b800978819cdfdd93c2c016aa222eb1952de1d775521c9d7fe57beaf  /tmp/hypertask" | sha256sum -c -
+            https://github.com/hypertask-ai/cli/releases/download/v0.2.82/hypertask-linux-x86_64
+          echo "121fa4bb391ffa1f8d8957f8e8543914b4ef2f9d2ff5a3743079b440c72a022d  /tmp/hypertask" | sha256sum -c -
           chmod +x /tmp/hypertask
           echo "/tmp" >> "$GITHUB_PATH"
           echo "EVAL_HYPERTASK_BIN=/tmp/hypertask" >> "$GITHUB_ENV"
