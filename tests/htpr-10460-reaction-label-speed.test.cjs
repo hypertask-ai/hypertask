@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { pagesHandlerForAppRoute } = require("./helpers/app-route-pages.cjs");
 
 function gate(values) {
   const started = [];
@@ -30,7 +31,7 @@ async function invoke(handler, body) {
 }
 
 const common = {
-  "@/lib/auth/agentScope": { withAgentScopeRequest: (_req, run) => run() },
+  "@/lib/auth/agentScope": { withAgentScopeRequest: (_req, run) => run(), prepareAgentScope: async () => {} },
   "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 6 }) },
   "@/lib/realtime/server": { broadcastTaskComment: async () => {}, broadcastBoardChange: () => {}, broadcastTaskChange: () => {} },
   "@/utils/controllers/activities/createLabelActivity": { default: async () => {} },
@@ -89,7 +90,7 @@ test("assignLabel joins labelsBefore and skips duplicate findFirst", async () =>
 
 function loadCreateLabel({ memberCheck = {}, check = null, userRow = { id: 6, displayName: "V" }, g = null } = {}) {
   const run = (name, fallback) => async () => (g ? g.call(name) : fallback);
-  const loaded = loadModule("src/pages/api/labels/createLabel.ts", {
+  return pagesHandlerForAppRoute(loadModule, "src/app/api/labels/createLabel/route.ts", {
     ...common,
     "@/lib/prisma": {
       default: {
@@ -100,7 +101,6 @@ function loadCreateLabel({ memberCheck = {}, check = null, userRow = { id: 6, di
     "@/lib/mcp/tasks/services": { validateProjectMemberIds: run("member", memberCheck) },
     "@/lib/ai/labelClassifier": { scheduleBackfillAiLabel: () => {} },
   });
-  return loaded.default;
 }
 
 test("createLabel overlaps user, member and duplicate checks in parallel", async () => {
