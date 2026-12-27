@@ -52,7 +52,8 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    if (ctx.agentId && !(await prisma.project.findFirst({
+    const needsScopedAccess = ctx.agentId || (status === 'Deleted' && ctx.teamScope != null)
+    if (needsScopedAccess && !(await prisma.project.findFirst({
       where: { id: projectId, ...taskWriteAccessWhere(ctx.user.id, ctx.agentId, ctx.teamScope) },
       select: { id: true },
     }))) {
