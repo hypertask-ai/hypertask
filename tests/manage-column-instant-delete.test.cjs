@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
 const { QueryClient } = require("@tanstack/react-query");
-const { loadSource } = require("./helpers/loadModule.cjs");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 const { notifyInto } = require("./helpers/notify-error-toasts.cjs");
 
 const source = fs.readFileSync(
@@ -59,6 +59,7 @@ function setup(t, { updating = false, pending = true } = {}) {
     return network.promise;
   };
   const bindings = {
+    ...loadModule("src/components/Modals/commands/manageColumnHelpers.ts"),
     queryClient, noEmptyBoardFlash: false, lastColumnDeleteMessage: false, editSection: sections[1], currentProject: project,
     currentUser: { id: 985 }, globalConstants: { GetAllManageColumnsPrefixKey: "GetAllManageColumns" },
     sections, updating, writeSection: write,
