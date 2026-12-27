@@ -1,3 +1,4 @@
+import type { AgentId, TaskId, UserId } from '@/lib/ids'
 import { RefusalError } from '@/lib/api/refusal'
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types'
 import { taskWriteAccessWhere } from '@/utils/controllers/projects/getAllIncludes'
@@ -15,7 +16,7 @@ import {
 const AGENT_MUTATION_LOCK_NAMESPACE = 1213482324
 
 type ActiveTaskLeaseRow = {
-  agentId: string | null
+  agentId: AgentId | string | null
   token: string | null
   adoptionCount: number
 }
@@ -57,7 +58,7 @@ export class TaskTeamScopeError extends RefusalError {
 
 export async function lockAgentMutationFence(
   tx: { $executeRaw: Prisma.TransactionClient["$executeRaw"] },
-  taskId: number
+  taskId: TaskId | number
 ): Promise<void> {
   await tx.$executeRaw`
     WITH fence AS MATERIALIZED (
@@ -75,9 +76,9 @@ export async function lockAgentMutationFence(
 
 async function adoptAgentMutationLease(
   tx: Prisma.TransactionClient,
-  taskId: number,
-  agentId: string,
-  userId: number,
+  taskId: TaskId | number,
+  agentId: AgentId | string,
+  userId: UserId | number,
   options: { allowNonNormalLeaseAdoption?: boolean } = {}
 ): Promise<boolean> {
   const grant = consumeAgentMutationLeaseAdoption(agentId, userId, taskId)
@@ -97,7 +98,7 @@ async function adoptAgentMutationLease(
 
   const token = randomUUID()
   const referenceToken = `${token}:${randomUUID()}`
-  const rows = await tx.$queryRaw<Array<{ taskId: number }>>`
+  const rows = await tx.$queryRaw<Array<{ taskId: TaskId | number }>>`
     INSERT INTO "TaskLease" ("taskId", "holder", "agentId", "token", "adoptionCount", "adoptionRefs", "expiresAt", "heartbeatAt")
     VALUES (${taskId}, ${userId}, ${agentId}, ${token}, 1, ARRAY[${referenceToken}]::TEXT[], now() + (${grant.ttlSeconds} * INTERVAL '1 second'), now())
     ON CONFLICT ("taskId") DO UPDATE SET
@@ -126,16 +127,16 @@ async function adoptAgentMutationLease(
 
 async function joinAdoptedAgentMutationLease(
   tx: Prisma.TransactionClient,
-  taskId: number,
-  agentId: string,
-  userId: number,
+  taskId: TaskId | number,
+  agentId: AgentId | string,
+  userId: UserId | number,
   token: string
 ): Promise<boolean> {
   const grant = consumeAgentMutationLeaseAdoption(agentId, userId, taskId)
   if (!grant) return false
 
   const referenceToken = `${token}:${randomUUID()}`
-  const rows = await tx.$queryRaw<Array<{ taskId: number }>>`
+  const rows = await tx.$queryRaw<Array<{ taskId: TaskId | number }>>`
     UPDATE "TaskLease"
     SET
       "adoptionCount" = "adoptionCount" + 1,
@@ -173,9 +174,9 @@ async function joinAdoptedAgentMutationLease(
 
 export async function lockTaskTeamScope(
   tx: Prisma.TransactionClient,
-  taskId: number,
-  userId: number,
-  agentId?: string | null,
+  taskId: TaskId | number,
+  userId: UserId | number,
+  agentId?: AgentId | string | null,
   teamScope?: AgentTokenTeamScope | null,
 ): Promise<void> {
   if (teamScope == null) return
@@ -188,9 +189,9 @@ export async function lockTaskTeamScope(
 
 export async function assertAgentAssignmentChangeAllowed(
   tx: Prisma.TransactionClient,
-  taskId: number,
-  actingAgentId?: string | null,
-  actingUserId?: number | null,
+  taskId: TaskId | number,
+  actingAgentId?: AgentId | string | null,
+  actingUserId?: UserId | number | null,
   options: {
     allowHumanOverride?: boolean
     teamScope?: AgentTokenTeamScope | null
@@ -212,7 +213,7 @@ export async function assertAgentAssignmentChangeAllowed(
       AND "expiresAt" > now()
     LIMIT 1
   `
-  let verifiedActingAgentId: string | null = null
+  let verifiedActingAgentId: AgentId | string | null = null
   if (
     actingAgentId &&
     actingUserId != null
@@ -303,8 +304,8 @@ export async function assertAgentAssignmentChangeAllowed(
 
 export async function cancelAgentMutationLeaseForHumanOverride(
   tx: Prisma.TransactionClient,
-  taskId: number,
-  actingUserId: number
+  taskId: TaskId | number,
+  actingUserId: UserId | number
 ): Promise<void> {
   if (!Number.isInteger(actingUserId) || actingUserId <= 0) {
     throw new AgentMutationLeaseConflictError()

@@ -1,8 +1,8 @@
+import type { ReactNode } from "react";
 import { IProject, ISection, ITask, ChatTicketRow } from "@/models/model";
 import type { MyTasksSortField, MyTasksViewConfig } from "@/models/MyTasksView";
 import { TBoardSortingViewMode } from "@/models/Views/model";
-import type { SortingOrder } from "@prisma/client";
-import type { CustomFieldType } from "@prisma/client";
+import type { SortingOrder , CustomFieldType } from "@prisma/client";
 import { sortByAssigneeOrder, sortByDueDateOrder, sortByPriorityAndRankingOrder, sortBySizeAndRankingOrder, sortByUpdatedAtOrder } from "@/utils/helperFunctions/helperFunctions";
 import UserAvatar from "@/components/Common/UserAvatar";
 import { type TaskShortcutAction } from "@/lib/keyboard/taskShortcuts";
@@ -50,6 +50,7 @@ export type TableViewProps = {
   onMyTasksVisibleColumnsChange?: (columns: string[]) => void;
   myTasksSectionOverdueCounts?: number[];
   enableMyTasksBulkSelection?: boolean;
+  renderCard?: (task: ITask, onOpen: () => void) => ReactNode;
 };
 
 export const TASK_SHORTCUT_COMMAND_MODES: Partial<

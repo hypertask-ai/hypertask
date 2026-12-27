@@ -1,9 +1,10 @@
+import type { UserId, AgentId } from "@/lib/ids";
 import type { AgentMentionItem, HeadingMentionItem, MentionItem } from "@/models/model";
 import { escapeHtml } from "@/utils/htmlEscape";
 
 export type ComposeTaskMention =
-  | { kind: "person"; userId: number; displayName: string }
-  | { kind: "agent"; agentId: string; displayName: string };
+  | { kind: "person"; userId: UserId | number; displayName: string }
+  | { kind: "agent"; agentId: AgentId | string; displayName: string };
 
 export interface AnchoredComposeMention {
   start: number;

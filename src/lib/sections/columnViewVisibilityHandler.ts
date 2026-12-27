@@ -1,24 +1,25 @@
+import type { ProjectId, SectionId, UserId } from "@/lib/ids";
 import { NextRequest, NextResponse } from "next/server";
 
 export type ColumnViewVisibilitySection = {
   id: number;
-  projectId: number;
+  projectId: ProjectId | number;
   section_title: string;
   ranking: string;
 };
 
 export type ColumnViewVisibilityDependencies = {
-  session: (headers: Headers) => Promise<{ userId: number } | null>;
+  session: (headers: Headers) => Promise<{ userId: UserId | number } | null>;
   findSection: (
-    userId: number,
-    sectionId: number
+    userId: UserId | number,
+    sectionId: SectionId | number
   ) => Promise<ColumnViewVisibilitySection | null>;
   setVisibility: (
     section: ColumnViewVisibilitySection,
     visible: boolean,
     actingUserId: number
   ) => Promise<void>;
-  afterChange: (projectId: number, userId: number) => void;
+  afterChange: (projectId: ProjectId | number, userId: UserId | number) => void;
 };
 
 export const createColumnViewVisibilityHandler =

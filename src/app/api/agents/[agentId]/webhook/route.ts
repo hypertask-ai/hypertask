@@ -101,7 +101,7 @@ export async function PUT(
         { status: 403 },
       );
     }
-    const body: unknown = await request.json().catch(() => null);
+    const body: unknown = await readJsonBody(request);
     if (body === null) {
       throw new AgentWebhookInputError("Request body must be valid JSON");
     }
@@ -169,7 +169,7 @@ export async function POST(
       );
     }
     const { agentId } = await props.params;
-    const body: unknown = await request.json().catch(() => null);
+    const body: unknown = await readJsonBody(request);
     if (body === null) {
       throw new AgentWebhookInputError("Request body must be valid JSON");
     }
@@ -189,5 +189,14 @@ export async function POST(
     return NextResponse.json(result, { status: 202 });
   } catch (error) {
     return inputError(error);
+  }
+}
+
+async function readJsonBody(request: NextRequest): Promise<unknown> {
+  try {
+    return await request.json();
+  } catch (error) {
+    console.warn("[agent-webhook] invalid JSON body", { errorName: error instanceof Error ? error.name : "UnknownError" });
+    return null;
   }
 }

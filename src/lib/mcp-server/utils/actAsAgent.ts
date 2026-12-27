@@ -1,3 +1,4 @@
+import type { AgentId, CommentId, UserId } from '@/lib/ids'
 import prisma from '@/lib/prisma'
 import { ActAsAgentError, actAsAgentContext, type ActAsAgentDatabase } from '@/lib/mcp/agents/actAs'
 import { NextRequest } from 'next/server'
@@ -12,7 +13,7 @@ type ActAsInput = Record<string, unknown>
 const positive = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : undefined
 
-async function boardOfTask(userId: number, input: ActAsInput): Promise<number | undefined> {
+async function boardOfTask(userId: UserId | number, input: ActAsInput): Promise<number | undefined> {
   const task_id = positive(input.task_id)
   const ticket_number = typeof input.ticket_number === 'string' ? input.ticket_number : undefined
   const unique_index = positive(input.unique_index)
@@ -23,7 +24,7 @@ async function boardOfTask(userId: number, input: ActAsInput): Promise<number | 
   return task.projectId
 }
 
-async function boardOfComment(userId: number, commentId: number): Promise<number> {
+async function boardOfComment(userId: UserId | number, commentId: CommentId | number): Promise<number> {
   const comment = await prisma.comment.findFirst({
     where: { id: commentId, task: { status: { not: 'Deleted' }, project: getProjectWhere(userId) } },
     select: { task: { select: { projectId: true } } },
@@ -32,7 +33,7 @@ async function boardOfComment(userId: number, commentId: number): Promise<number
   return comment.task.projectId
 }
 
-async function boardOfDecision(userId: number, decisionId: number): Promise<number> {
+async function boardOfDecision(userId: UserId | number, decisionId: number): Promise<number> {
   const decision = await prisma.decisionRequest.findFirst({
     where: { id: decisionId, task: { status: { not: 'Deleted' }, project: getProjectWhere(userId) } },
     select: { task: { select: { projectId: true } } },
@@ -41,7 +42,7 @@ async function boardOfDecision(userId: number, decisionId: number): Promise<numb
   return decision.task.projectId
 }
 
-export async function resolveActAsBoards(userId: number, raw: ActAsInput): Promise<number[]> {
+export async function resolveActAsBoards(userId: UserId | number, raw: ActAsInput): Promise<number[]> {
   const input = normalizeTaskInput(raw)
   const boards = new Set<number>()
   const commentId = positive(input.comment_id)
@@ -59,7 +60,7 @@ export async function resolveActAsBoards(userId: number, raw: ActAsInput): Promi
 
 export async function runAsAgent<T>(
   token: string,
-  request: { agentId: string; input: ActAsInput; write: boolean; requireBoard: boolean },
+  request: { agentId: AgentId | string; input: ActAsInput; write: boolean; requireBoard: boolean },
   run: () => Promise<T>,
 ): Promise<T> {
   const auth = getMcpExecutionContext(token) ?? await validateMcpAuth(

@@ -1,3 +1,4 @@
+import type { UserId, TeamId, ProjectId } from '@/lib/ids'
 import { RefusalError } from '@/lib/api/refusal'
 import { sealWebhookSigningKey, webhookSigningKeyHint } from '@/lib/webhooks/signingKeyStore'
 import crypto from 'crypto'
@@ -32,14 +33,14 @@ export class WorkspaceWebhookError extends RefusalError {
 }
 
 const teamSubscriptionWhere = (
-  teamId: string,
+  teamId: TeamId | string,
 ): Prisma.WebhookSubscriptionWhereInput => ({
   OR: [{ teamId, projectId: null }, { project: { teamId } }],
 })
 
 export async function assertWorkspaceWebhookOwner(
-  userId: number,
-  teamId: string,
+  userId: UserId | number,
+  teamId: TeamId | string,
 ) {
   const team = await prisma.team.findFirst({
     where: { id: teamId, googleAccount: { userId } },
@@ -60,8 +61,8 @@ function secretHint(secret: string) {
 
 function serializeSubscription(sub: {
   id: string
-  projectId: number | null
-  teamId: string | null
+  projectId: ProjectId | number | null
+  teamId: TeamId | string | null
   url: string
   secret: string
   events: string[]
@@ -92,7 +93,7 @@ function serializeSubscription(sub: {
 
 function serializeAgentSubscription(sub: {
   id: string
-  projectId: number | null
+  projectId: ProjectId | number | null
   url: string
   events: string[]
   active: boolean
@@ -185,8 +186,8 @@ function boardDeliveryAttempts(deliveries: Array<{
 }
 
 export async function listWorkspaceWebhooks(input: {
-  userId: number
-  teamId: string
+  userId: UserId | number
+  teamId: TeamId | string
   endpointId?: string | null
 }) {
   await assertWorkspaceWebhookOwner(input.userId, input.teamId)
@@ -368,8 +369,8 @@ function validatedEvents(value: unknown) {
 }
 
 export async function createWorkspaceWebhook(input: {
-  userId: number
-  teamId: string
+  userId: UserId | number
+  teamId: TeamId | string
   projectId: unknown
   url: unknown
   events: unknown
@@ -377,7 +378,7 @@ export async function createWorkspaceWebhook(input: {
   await assertWorkspaceWebhookOwner(input.userId, input.teamId)
   const url = await validatedUrl(input.url)
   const events = validatedEvents(input.events)
-  let projectId: number | null = null
+  let projectId: ProjectId | number | null = null
   if (
     input.projectId !== null &&
     input.projectId !== undefined &&
@@ -454,7 +455,7 @@ export async function createWorkspaceWebhook(input: {
   }
 }
 
-async function ownedSubscription(userId: number, teamId: string, id: string) {
+async function ownedSubscription(userId: UserId | number, teamId: TeamId | string, id: string) {
   await assertWorkspaceWebhookOwner(userId, teamId)
   const subscription = await prisma.webhookSubscription.findFirst({
     where: { id, ...teamSubscriptionWhere(teamId) },
@@ -466,8 +467,8 @@ async function ownedSubscription(userId: number, teamId: string, id: string) {
 }
 
 export async function setWorkspaceWebhookActive(input: {
-  userId: number
-  teamId: string
+  userId: UserId | number
+  teamId: TeamId | string
   id: string
   active: unknown
 }) {
@@ -487,8 +488,8 @@ export async function setWorkspaceWebhookActive(input: {
 }
 
 export async function rotateWorkspaceWebhookSecret(input: {
-  userId: number
-  teamId: string
+  userId: UserId | number
+  teamId: TeamId | string
   id: string
 }) {
   const subscription = await ownedSubscription(
@@ -507,8 +508,8 @@ export async function rotateWorkspaceWebhookSecret(input: {
 }
 
 export async function testWorkspaceWebhook(input: {
-  userId: number
-  teamId: string
+  userId: UserId | number
+  teamId: TeamId | string
   id: string
 }) {
   const subscription = await ownedSubscription(
@@ -527,8 +528,8 @@ export async function testWorkspaceWebhook(input: {
 }
 
 export async function retryWorkspaceWebhook(input: {
-  userId: number
-  teamId: string
+  userId: UserId | number
+  teamId: TeamId | string
   id: string
   deliveryId: unknown
   idempotencyKey: unknown
@@ -567,8 +568,8 @@ export async function retryWorkspaceWebhook(input: {
 }
 
 export async function deleteWorkspaceWebhook(input: {
-  userId: number
-  teamId: string
+  userId: UserId | number
+  teamId: TeamId | string
   id: string
 }) {
   const subscription = await ownedSubscription(

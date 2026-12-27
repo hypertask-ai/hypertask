@@ -1,3 +1,5 @@
+import type { TaskId } from "@/lib/ids";
+
 export type RightColumnFieldKey =
   | "assignees"
   | "agents"
@@ -136,11 +138,11 @@ export const ADD_FIELD_EVENT = "task-add-field";
 export const ADD_FIELD_COMMAND_PREFIX = "addField:";
 
 export interface AddFieldEventDetail {
-  taskId: number;
+  taskId: TaskId | number;
   key: string;
 }
 
 export interface AddFieldPalettePayload {
-  taskId: number;
+  taskId: TaskId | number;
   options: AddFieldOption[];
 }

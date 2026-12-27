@@ -1,4 +1,6 @@
-export function timeQuickLogUrl(boardId: number, taskId: number) {
+import type { TaskId } from "@/lib/ids";
+
+export function timeQuickLogUrl(boardId: number, taskId: TaskId | number) {
   const params = new URLSearchParams({
     board: String(boardId),
     task: String(taskId),
@@ -8,7 +10,7 @@ export function timeQuickLogUrl(boardId: number, taskId: number) {
 }
 
 export function timeQuickLogTaskUrl(
-  taskId: number | null | undefined,
+  taskId: TaskId | number | null | undefined,
   taskBoardId: number | null | undefined,
   ambientBoardId: number | undefined
 ) {
@@ -18,7 +20,7 @@ export function timeQuickLogTaskUrl(
 
 export function timeQuickLogRequestKey(
   boardId: number | string | undefined,
-  taskId: string | undefined,
+  taskId: TaskId | string | undefined,
   quickAdd: boolean
 ) {
   return quickAdd && boardId && taskId ? `${boardId}:${taskId}` : null;

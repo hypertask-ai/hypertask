@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { load } = require('./task-route-loader.cjs')
-const { loader } = require('./htpr-6927-fixtures.cjs')
+const { loader, instantRetryQuiet } = require('./htpr-6927-fixtures.cjs')
 
 const { AuthorizationError, mapHttpErrorToMcpError } = loader({})('src/lib/mcp-server/utils/errors.ts')
 
@@ -11,6 +11,7 @@ function feedbackSetup() {
   const loadFeedback = loader({
     '@vercel/functions': { waitUntil: (work) => pending.push(work) },
     './report': { fileAiFeedback: async (input) => { filed.push(input) } },
+    './retryQuiet': instantRetryQuiet(),
   })
   return { filed, pending, observeFeedbackTools: loadFeedback('src/lib/aiFeedback/automatic.ts').observeFeedbackTools }
 }

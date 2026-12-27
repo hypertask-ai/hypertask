@@ -43,7 +43,8 @@ const mocks = {
     if (pendingLiveBody && !pendingLiveBody.loaded) throw pendingLiveBody.promise;
     return React.createElement("article", null, "Cached ticket body");
   } },
-  "../TaskInfoColumn/TaskInfo": { default: noop },
+  "../TaskInfoColumn/TaskInfo": {},
+  "../PhoneTicket/PhoneTicketInfo": { default: noop },
   "@/lib/configs/taskDetail.config": { taskDetailSpacing: { mobile: { descriptionContainer: "" } } },
   "./BaseCommentAndDescriptionContainer": { default: ({ children }) => React.createElement("section", null, children) },
   "@/components/Common/RichTextPersonHovercards": { default: noop },

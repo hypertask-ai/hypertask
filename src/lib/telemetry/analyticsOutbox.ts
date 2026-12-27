@@ -2,13 +2,14 @@ import type { AnalyticsOutbox } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { isActivationEligible } from "./activationAnalytics";
 import { postHogClient } from "./signupAnalytics";
+import type { UserId } from "@/lib/ids";
 
 const RETRY_DELAYS_MS = [60000, 300000, 1800000, 7200000, 43200000];
 const LEASE_MS = 300000;
 
 type DeliveryResult = "delivered" | "failed" | "skipped";
 
-export async function isAnalyticsOutboxEnabled(userId: number): Promise<boolean> {
+export async function isAnalyticsOutboxEnabled(userId: UserId | number): Promise<boolean> {
   return await isActivationEligible(userId);
 }
 

@@ -257,7 +257,7 @@ async function confirmProposal(
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Failed to update the proposal",
+        error: "Failed to update the proposal",
       },
       { status: 500 }
     );

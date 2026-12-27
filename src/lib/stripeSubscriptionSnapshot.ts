@@ -1,3 +1,4 @@
+import type { TeamId } from "@/lib/ids";
 import type { Prisma, SubscriptionPlanStatus } from "@prisma/client";
 
 import prisma from "@/lib/prisma";
@@ -18,7 +19,7 @@ const NON_ENTITLING_LOCAL_STATUS: Partial<Record<string, SubscriptionPlanStatus>
 };
 
 export async function refreshStripeSubscriptionSnapshotWithLockHeld(
-  teamId: string,
+  teamId: TeamId | string,
   subscriptionId: string,
   assertHeld: () => void,
   apply = true,

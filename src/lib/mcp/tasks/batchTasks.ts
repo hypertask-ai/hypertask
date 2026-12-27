@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, TaskId } from '@/lib/ids'
 import { forwardedRefusal, RefusalError, refusalOf, ServerError } from '@/lib/api/refusal'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { agentIdSchema, userIdSchema } from "@/lib/identity";
@@ -70,8 +71,8 @@ function isPositiveInteger(value: unknown): value is number {
 }
 
 async function assignBatchTaskUsers(input: {
-  taskId: number
-  projectId: number
+  taskId: TaskId | number
+  projectId: ProjectId | number
   userIds: number[]
   intent: 'assign' | 'unassign'
   user: {
@@ -80,7 +81,7 @@ async function assignBatchTaskUsers(input: {
     displayName: string | null
     photoURL: string | null
   }
-  agentId: string | null
+  agentId: AgentId | string | null
 }) {
   const allowedMemberIds =
     input.intent === 'unassign' ? [] : await getMemberAndOwner(input.projectId)
@@ -172,7 +173,7 @@ async function handleBatchGet(
 }
 
 function perItemFieldError(
-  taskId: number,
+  taskId: TaskId | number,
   code: 'invalid_field' | 'missing_field' | 'not_found' | 'forbidden',
   field: string,
   error: string

@@ -1,3 +1,4 @@
+import type { ProjectId, SectionId } from "@/lib/ids";
 import type { IAgent, IProject, ISection, IUser } from "@/models/model";
 
 export type SectionAutoAssignTarget = {
@@ -48,8 +49,8 @@ export function syncSectionAutoAssignFromCanonical(
 
 export function applySectionAutoAssignToProject(
   project: IProject,
-  projectId: number,
-  sectionId: number,
+  projectId: ProjectId | number,
+  sectionId: SectionId | number,
   target: SectionAutoAssignTarget,
 ): IProject {
   if (project.id !== projectId) return project;

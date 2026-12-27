@@ -50,7 +50,8 @@ export function useAgentProviderKey({
       setProviderKeyDraft("");
       setEditingProviderKey(false);
       setVisibilityNotice(null);
-    } catch {
+    } catch (error) {
+      console.warn("[agent-provider-key] Could not save the provider key", error instanceof Error ? error.name : "unknown");
     } finally {
       setSavingProviderKey(false);
     }
@@ -64,7 +65,10 @@ export function useAgentProviderKey({
         `/api/agents/${agent.id}/provider-key?provider=openrouter`,
         { method: "DELETE" },
       );
-      const data = (await res.json().catch(() => null)) as {
+      const data = (await res.json().catch((error: unknown) => {
+        console.warn("[agent-provider-key] Could not parse the provider key removal response", error instanceof Error ? error.name : "unknown");
+        return null;
+      })) as {
         success?: boolean;
         error?: string;
         visibility?: "PRIVATE" | "TEAM";

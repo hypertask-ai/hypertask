@@ -4,6 +4,7 @@
 
 - `calendar-route` Calendar surface.
 - `calendar-loading-shell` Calendar surface.
+- `phone-calendar-opens-on-today` Phone only. The calendar (`src/components/PageComponents/Calendar/MobileCalendar.tsx`) opens with today selected in the week row on every day. With weekends hidden, only the week that holds today shows Saturday and Sunday, and only when today is one of them; every other week shows five days. Desktop keeps weekends hidden. To check a weekend on a weekday, set the browser clock to a Saturday before loading. The rule is `getVisibleWeekDays` in `src/utils/helperFunctions/calendar.functions.ts`, used by `src/hooks/Calendar/useCalendarTasks.ts` and `src/hooks/Calendar/useCalendarFocus.ts`.
 
 ## How to get to it (user POV)
 
@@ -26,3 +27,5 @@ Screenshot the primary heading and one representative control at 1440x900 and 39
 ### Cleanup
 
 Archive or delete only fixtures this check created. Leave production boards unchanged on read-only passes.
+
+- Context state: `src/lib/contexts/Calendar/calendar.context.tsx`.

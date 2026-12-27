@@ -1,11 +1,12 @@
 import { Prisma, type TimeEntry } from "@prisma/client";
 import { resumedStartedAt, stoppedAt } from "@/lib/timeDuration";
+import type { UserId, ProjectId, TaskId } from "@/lib/ids";
 
 export const MAX_TIME_WRITE_ATTEMPTS = 3;
 
 export type CheckedTimeEntryData = {
-  userId: number;
-  taskId: number;
+  userId: UserId | number;
+  taskId: TaskId | number;
   note?: string | null;
   startedAt?: Date;
   endedAt?: Date;
@@ -96,16 +97,16 @@ type MutableTimeEntry = Pick<
   TimeEntry,
   "id" | "taskId" | "userId" | "startedAt" | "endedAt"
 > & {
-  task: { projectId: number };
+  task: { projectId: ProjectId | number };
 };
 
 type TimeEntryMutationRequest = {
-  userId: number;
+  userId: UserId | number;
   entryId: number;
   projectWhere: Prisma.ProjectWhereInput;
 };
 
-function managerProjectWhere(userId: number, projectId: number) {
+function managerProjectWhere(userId: UserId | number, projectId: ProjectId | number) {
   return {
     id: projectId,
     status: "Normal" as const,
@@ -231,8 +232,8 @@ export async function deleteTimeEntryOnActiveBoard(
 
 export async function startTimerInTransaction(
   tx: TimeWriteTransaction,
-  userId: number,
-  taskId: number,
+  userId: UserId | number,
+  taskId: TaskId | number,
   projectWhere: Prisma.ProjectWhereInput,
   now = new Date()
 ) {
@@ -290,8 +291,8 @@ export async function startTimerInTransaction(
 
 export async function startTimerOnActiveBoard(
   client: TimeWriteClient,
-  userId: number,
-  taskId: number,
+  userId: UserId | number,
+  taskId: TaskId | number,
   projectWhere: Prisma.ProjectWhereInput,
   now = new Date()
 ) {
@@ -302,8 +303,8 @@ export async function startTimerOnActiveBoard(
 
 export async function resumeTimerOnActiveBoard(
   client: TimeWriteClient,
-  userId: number,
-  taskId: number,
+  userId: UserId | number,
+  taskId: TaskId | number,
   projectWhere: Prisma.ProjectWhereInput,
   now = new Date()
 ) {
@@ -356,8 +357,8 @@ export async function resumeTimerOnActiveBoard(
 
 export async function stopTimerOnAccessibleBoard(
   client: TimeWriteClient,
-  userId: number,
-  taskId: number,
+  userId: UserId | number,
+  taskId: TaskId | number,
   projectWhere: Prisma.ProjectWhereInput,
   now = new Date()
 ) {
@@ -403,8 +404,8 @@ export async function stopTimerOnAccessibleBoard(
 
 export async function pauseTimerOnActiveBoard(
   client: TimeWriteClient,
-  userId: number,
-  taskId: number,
+  userId: UserId | number,
+  taskId: TaskId | number,
   projectWhere: Prisma.ProjectWhereInput,
   now = new Date()
 ) {

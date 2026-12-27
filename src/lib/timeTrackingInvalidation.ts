@@ -1,4 +1,6 @@
-export function timeEntryCreatedInvalidationKeys(taskId: number) {
+import type { TaskId } from "@/lib/ids";
+
+export function timeEntryCreatedInvalidationKeys(taskId: TaskId | number) {
   return [
     ["time", "report"],
     ["time", "task", taskId],

@@ -4,7 +4,7 @@ import {
   findCalendarView, isSameCalendarViewState, parseCalendarDateParam, resolveAppliedCalendarViewId,
   sortCalendarViews, taskMatchesCalendarFilters,
 } from "./calendarViewHelpers";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useSetRecoilState, useRecoilValue, useRecoilState } from "@/lib/state";
 import {
   tasksPlayListAtom,
@@ -22,6 +22,7 @@ import useGetTimeOptions from "../General/useGetTimeOptions";
 import { ITask } from "@/models/model";
 import { useRouter } from "next/navigation";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
+import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useAgents } from "@/hooks/MultiPages/useAgents";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
@@ -66,6 +67,7 @@ function useCalendarState({
   const [currentDate, setCurrentDate] = useState(new Date());
   const [currentView, setCurrentView] = useRecoilState(currentViewAtom);
   const [calendarSettings, setCalendarSettings] = useRecoilState(calendarSettingsAtom);
+  const keepTodayVisible = useContext(MobileViewContext);
   const {
     tasks: allData,
     projects,
@@ -219,6 +221,7 @@ function useCalendarState({
     setCurrentView,
     calendarSettings,
     setCalendarSettings,
+    keepTodayVisible,
     allData,
     projects,
     isCalendarDataPending,

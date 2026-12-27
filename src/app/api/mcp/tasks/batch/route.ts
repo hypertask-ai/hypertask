@@ -5,13 +5,31 @@ import { z } from 'zod'
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import { handleBatchBody } from '@/lib/mcp/tasks/batchTasks'
 
+const positiveId = z.number().int().positive()
+const ticketNumber = z.string().min(1)
+
 const batchBodySchema = z.looseObject({
-  op: z.unknown().optional(),
-  task_ids: z.unknown().optional(),
-  ticket_numbers: z.unknown().optional(),
-  identifiers: z.unknown().optional(),
-  project_id: z.unknown().optional(),
-  updates: z.unknown().optional(),
+  op: z.enum(['get', 'update']),
+  task_ids: z.array(positiveId).max(100).optional(),
+  ticket_numbers: z.array(ticketNumber).max(100).optional(),
+  identifiers: z.array(z.looseObject({
+    task_id: positiveId.optional(),
+    ticket_number: ticketNumber.optional(),
+    unique_index: positiveId.optional(),
+    project_id: positiveId.optional(),
+  })).max(100).optional(),
+  project_id: positiveId.optional(),
+  updates: z.array(z.looseObject({
+    task_id: positiveId,
+    title: z.string().optional(),
+    description: z.string().optional(),
+    content_type: z.enum(['html', 'markdown']).optional(),
+    priority: z.number().int().min(0).max(4).optional(),
+    sectionId: positiveId.optional(),
+    labels: z.array(z.union([z.string(), z.number()])).optional(),
+    due_date: z.string().nullish(),
+    assignee: z.array(positiveId).optional(),
+  })).max(100).optional(),
 })
 
 export async function POST(request: NextRequest) {
@@ -44,14 +62,7 @@ export async function POST(request: NextRequest) {
   }
 
   const parsed = batchBodySchema.safeParse(rawBody)
-  if (!parsed.success) {
-    return NextResponse.json(
-      buildFieldError('invalid_field', 'body', 'Request body must be a JSON object'),
-      { status: 400 }
-    )
-  }
-
-  return handleBatchBody(request, ctx, parsed.data)
+  return handleBatchBody(request, ctx, parsed.success ? parsed.data : rawBody)
 
   })(request)
 }

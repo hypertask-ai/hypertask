@@ -29,8 +29,8 @@ const handler: NextApiHandler = async (
     const result = await createAnnouncement({ body: jsonBody });
     return res.status(200).json({ message: "Success", result });
   } catch (error) {
-    console.error("[admin/postAnnouncement] request failed");
-    res.status(500).json({ message: "Internal server error", error });
+    console.error("[admin/postAnnouncement] request failed", error);
+    res.status(500).json({ message: "Internal server error" });
   }
 };
 

@@ -51,3 +51,47 @@ test("folding off keeps parentheses when an arrow body becomes an object literal
   assert.ok(folded, "off fold failed for htpr-9002-panel");
   assert.match(folded, /useMemo\(\(\) => \(\{ html: "x", ids: \[\] \}\), \[\]\)/);
 });
+
+const LAST_IN_LIST = `import "server-only";
+import { featureFlagsForUser, RETIRED_FEATURE_FLAG_KEYS } from "@/lib/flags";
+import { HTPR_9003_LAST_FLAG } from "@/lib/flags/definitions/htpr-9003-last";
+import type { Seed } from "./contract";
+
+const layoutFlagKeys = {
+  lastEnabled: HTPR_9003_LAST_FLAG,
+};
+
+export async function resolveLayoutFlags(userId: number | null, candidates: readonly (Seed | null)[] = []) {
+  const accountId = userId ?? -1;
+  const seed = candidates.find(candidate => candidate?.accountId === accountId &&
+    Object.values(layoutFlagKeys).every(key => typeof candidate.values[key] === "boolean"));
+  const values = seed?.values ?? await featureFlagsForUser(accountId);
+  const enabled = (key: string) => !RETIRED_FEATURE_FLAG_KEYS.has(key) && values[key] === true;
+
+  return {
+    signedIn: userId !== null,
+    lastEnabled: enabled(layoutFlagKeys.lastEnabled),
+  };
+}
+`;
+
+test("folding off the last flag in a list removes the list and the flag read that served it", async () => {
+  const folded = await foldOff("src/lib/layoutFlags.ts", LAST_IN_LIST, "HTPR_9003_LAST_FLAG", "htpr-9003-last");
+  assert.equal(folded, `import "server-only";
+import type { Seed } from "./contract";
+
+
+export async function resolveLayoutFlags(userId: number | null, candidates: readonly (Seed | null)[] = []) {
+
+  return {
+    signedIn: userId !== null,
+    lastEnabled: false,
+  };
+}
+`);
+});
+
+test("folding off the last flag in a list refuses when live code still reads the list", async () => {
+  const source = `${LAST_IN_LIST}export const flagNames = () => Object.keys(layoutFlagKeys);\n`;
+  assert.equal(await foldOff("src/lib/layoutFlags.ts", source, "HTPR_9003_LAST_FLAG", "htpr-9003-last"), null);
+});
