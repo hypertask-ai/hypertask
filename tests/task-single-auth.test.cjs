@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { load } = require("./task-route-loader.cjs");
+const { loadApiRoute } = require("./task-route-loader.cjs");
 
 
 const root = path.resolve(__dirname, "..");
@@ -116,7 +116,7 @@ function loadHandler(session = null, { taskBroadcastGate, taskLookupGate, contro
     },
   };
 
-  const handler = load("src/pages/api/tasks/single.ts", stubs).default;
+  const handler = loadApiRoute("tasks/single", stubs);
   return { handler, deleted, updated, broadcasts };
 }
 

@@ -1,8 +1,10 @@
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { getDesktopCliTokenUser } from "@/lib/auth/desktopCliTokenUser";
-import { taskWriteHandler } from "@/lib/api/task-writes/route";
+import { appTaskWriteHandlers } from "@/lib/api/task-writes/appRoute";
 
-export default taskWriteHandler({
+export const runtime = "nodejs";
+
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = appTaskWriteHandlers({
   GET: async () => (await import("@/lib/api/task-writes/search-by-param")).GET,
 }, {
   authorizationEndpoint: "mention-search",
