@@ -6,8 +6,6 @@ import {
 import {
   AI_GATEWAY_BYOK_PROVIDER,
   AI_PROVIDERS,
-  BASETEN_BYOK_PROVIDER,
-  BASETEN_MODEL_SLUGS,
   type TAiProviderInfo,
   type TByokProviderKey,
 } from "@/lib/aiProviders";
@@ -78,17 +76,6 @@ export const gatewayRow: ProviderRow = {
   keyUrl: AI_GATEWAY_BYOK_PROVIDER.keyUrl,
   keyUrlLabel: AI_GATEWAY_BYOK_PROVIDER.keyUrlLabel,
   modelLabels: ["Entire AI catalog"],
-};
-
-export const basetenRow: ProviderRow = {
-  source: BASETEN_BYOK_PROVIDER.byokKey,
-  label: BASETEN_BYOK_PROVIDER.label,
-  placeholder: BASETEN_BYOK_PROVIDER.keyPlaceholder,
-  keyUrl: BASETEN_BYOK_PROVIDER.keyUrl,
-  keyUrlLabel: BASETEN_BYOK_PROVIDER.keyUrlLabel,
-  badge: BASETEN_BYOK_PROVIDER.badge,
-  requestDestination: "Baseten",
-  modelLabels: Object.keys(BASETEN_MODEL_SLUGS).map((key) => modelLabel(key as TAiModelKey)),
 };
 
 export const providerRows: ProviderRow[] = AI_PROVIDERS.map((provider) => ({

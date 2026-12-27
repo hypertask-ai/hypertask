@@ -90,3 +90,18 @@ test("the shortcut bar follows the ticket on screen before the router does, and 
     else global.ResizeObserver = observer;
   }
 });
+
+test("the shortcut bar goes back to the board's shortcuts while the router still names the ticket", () => {
+  const observer = global.ResizeObserver;
+  global.ResizeObserver = class { observe() {} disconnect() {} };
+  const view = mount();
+  try {
+    window.history.replaceState({}, "", "/project?id=15");
+    view.render(React.createElement(shortcutBar("/detail/project-15/31"), { announcements: [] }));
+    assert.match(view.container.querySelector(".quick-tips-bar").textContent, /quick add/);
+  } finally {
+    view.close();
+    if (observer === undefined) delete global.ResizeObserver;
+    else global.ResizeObserver = observer;
+  }
+});

@@ -142,14 +142,10 @@ export function getAvailableModelOptions(
 }
 
 export function getVisibleModelOptions(
-  grokGemini4Enabled: boolean,
   haikuDefaultEnabled: boolean,
   haiku55Enabled: boolean,
 ) {
-  const gatedModelOptions = grokGemini4Enabled
-    ? aiModelOptions
-    : aiModelOptions.filter((option) => !isGrokGemini4ModelKey(option.modelKey));
-  const ticketModelOptions = gatedModelOptions;
+  const ticketModelOptions = aiModelOptions.filter((option) => !isGrokGemini4ModelKey(option.modelKey));
   const visibleModelOptions = haikuDefaultEnabled || haiku55Enabled
     ? ticketModelOptions.filter((option) => isAiModelOptionVisible(option, true, true, true))
     : ticketModelOptions.filter((option) => isAiModelOptionVisible(option, false, true, true));

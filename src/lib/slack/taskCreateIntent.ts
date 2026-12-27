@@ -1,3 +1,5 @@
+import type { TeamId } from "@/lib/ids";
+
 export const SLACK_CREATE_TASK_INTENT_PATTERN =
   /(create|make|add|open|write)\b.*\b(task|ticket)/i;
 
@@ -16,7 +18,7 @@ export function missingSlackDefaultProjectReply(
 
 export function slackCreateProjectWhere(
   defaultProjectId: number,
-  teamId: string,
+  teamId: TeamId | string,
 ) {
   return {
     id: defaultProjectId,

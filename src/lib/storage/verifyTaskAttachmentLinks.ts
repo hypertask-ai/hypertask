@@ -1,3 +1,4 @@
+import type { ProjectId, TaskId, CommentId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import {
@@ -18,7 +19,7 @@ import {
 export async function verifyTaskAttachmentLinks(
   db: Pick<Prisma.TransactionClient, "task" | "comment" | "attachment" | "$queryRaw">,
   sources: string[],
-  target: { taskId?: number; commentId?: number; projectId?: number; newlyUploadedSources?: readonly string[]; verifyExisting?: boolean },
+  target: { taskId?: TaskId | number; commentId?: CommentId | number; projectId?: ProjectId | number; newlyUploadedSources?: readonly string[]; verifyExisting?: boolean },
   ctx: PlanLimitContext,
 ): Promise<Map<string, number>> {
   const sizes = new Map<string, number>();

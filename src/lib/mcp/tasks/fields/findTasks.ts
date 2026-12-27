@@ -1,3 +1,4 @@
+import type { AgentId } from '@/lib/ids';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { findIdParamOutOfRange } from '@/lib/mcp/listParams';
 import { findTaskByIdentifier, TaskIdentifierOutOfRangeError } from '@/lib/mcp/tasks/resolveTask';
@@ -12,7 +13,7 @@ export async function findTasksByIdentifier(
         unique_index?: number | null
         project_id?: number | null
     },
-    agentId?: string | null,
+    agentId?: AgentId | string | null,
     teamScope?: AgentTokenTeamScope | null,
 ) {
     const { task_id, ticket_number, unique_index, project_id } = options

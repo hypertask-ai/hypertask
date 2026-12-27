@@ -1,3 +1,4 @@
+import type { AgentId, UserId } from '@/lib/ids';
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
 import { NextRequest } from 'next/server';
 import { validateMcpAuth, checkMcpRateLimit } from '@/lib/mcp/auth';
@@ -21,7 +22,7 @@ import { broadcastTaskComment } from '@/lib/realtime/server';
 import checkReminderAndCreateNotification from '@/utils/controllers/notifications/creation-service/check-reminder_create-notification';
 import { sendDataNewCommentFCM } from '@/utils/controllers/FCM';
 
-async function reactionAgent(agentId: string | null): Promise<ReactionAgent | null> {
+async function reactionAgent(agentId: AgentId | string | null): Promise<ReactionAgent | null> {
   if (!agentId) return null;
   const agent = await prisma.agent.findUnique({ where: { id: agentId }, select: { displayName: true } });
   return { id: agentId, displayName: agent?.displayName?.trim() || null };
@@ -29,10 +30,10 @@ async function reactionAgent(agentId: string | null): Promise<ReactionAgent | nu
 
 async function setReaction(
   target: CommentReactionTarget,
-  userId: number,
+  userId: UserId | number,
   emoji: string,
   active: boolean,
-  agentId: string | null
+  agentId: AgentId | string | null
 ): Promise<CommentReactionResult> {
   const agent = await reactionAgent(agentId);
   const webhookInput = {
@@ -70,11 +71,11 @@ async function setReaction(
 
 async function notifyReaction(
   target: CommentReactionTarget,
-  userId: number,
+  userId: UserId | number,
   emoji: string,
   active: boolean,
   result: CommentReactionResult,
-  agentId: string | null
+  agentId: AgentId | string | null
 ) {
   const sideEffects: Promise<unknown>[] = [
     broadcastTaskComment(target.taskId, { originUserId: userId }),

@@ -476,7 +476,10 @@ async function runHeartbeat(request: NextRequest) {
             take: 1,
           },
         },
-      }).catch(() => undefined);
+      }).catch((error: unknown) => {
+        console.warn("native agent heartbeat: inbox probe failed", error);
+        return undefined;
+      });
       const inbox = probe === null
         ? { ok: false as const, kind: "not_found" as const }
         : probe?.notificationsToAgent.length === 0
@@ -563,7 +566,9 @@ async function runHeartbeat(request: NextRequest) {
           error instanceof HeartbeatClaimLostError
             ? "heartbeat claim was won by another invocation"
             : `durable claim failed: ${errorText(error)}`,
-        ).catch(() => undefined);
+        ).catch((error: unknown) => {
+          console.warn("native agent heartbeat: execution failure not recorded", error);
+        });
         if (error instanceof HeartbeatClaimLostError) continue;
         throw error;
       }

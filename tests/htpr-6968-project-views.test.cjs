@@ -4,6 +4,7 @@ const ts = require("typescript");
 const http = require("node:http");
 const { apiResolver } = require("next/dist/server/api-utils/node/api-resolver");
 const { load } = require("./task-route-loader.cjs");
+const { pagesHandlerForAppRoute } = require("./helpers/app-route-pages.cjs");
 const { matches, savedViewBoardAccessWhere } = require("./helpers/htpr-7166-fixture.cjs");
 const { pins } = require("./helpers/htpr-6992-pins.cjs");
 const rawPin = pins("a2-project-views");
@@ -146,7 +147,10 @@ function fixture(endpoint, scenario = {}) {
   if (name === "smart-split") view.board_filters = { addedFilters: [{ type: "Labels", searchPayload: [{ id: "view", value: "QA view" }] }] };
   const web = load(`src/lib/api/project-writes/views/${name}.ts`, mocks)[method];
   mocks[`@/lib/api/project-writes/views/${name}`] = { get [method]() { loads.push(method); if (scenario.loadThrows) throw new Error("Route load unavailable"); return web; } };
-  return { current: load(`src/pages/api/projects/views/${name}.ts`, mocks).default, web, effects, loads, auth };
+  const current = ["delete-rename-view", "reset-order", "reset-to-default"].includes(name)
+    ? load(`src/pages/api/projects/views/${name}.ts`, mocks).default
+    : pagesHandlerForAppRoute(load, `src/app/api/projects/views/${name}/route.ts`, mocks);
+  return { current, web, effects, loads, auth };
 }
 function input(endpoint, scenario) {
   return {

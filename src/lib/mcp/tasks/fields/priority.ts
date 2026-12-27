@@ -24,7 +24,10 @@ export async function updateTaskPriority(context: TaskUpdateFieldContext, task: 
             console.warn(`[MCP Update Task] Failed to update priority for task ${task.id}`)
             if (strictSideEffectFailures) {
                 const message = `Priority update failed: ${priorityResponse.status}`
-                const errorData = await priorityResponse.json().catch(() => null)
+                const errorData = await priorityResponse.json().catch((error: unknown) => {
+                    console.warn('[MCP Update Task] Could not parse the priority error response', error instanceof Error ? error.name : 'unknown')
+                    return null
+                })
                 const code = (errorData as { code?: unknown } | null)?.code
                 throw (typeof code === 'string' ? forwardedRefusal(priorityResponse.status, code, message, 'priority') : null) ?? new ServerError(message)
             }

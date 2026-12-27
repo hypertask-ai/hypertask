@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import { Sparkles } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 
@@ -48,7 +49,7 @@ export function invalidateSlashSkills() {
 }
 
 export async function fetchSlashSkills(
-  projectId?: number | null
+  projectId?: ProjectId | number | null
 ): Promise<SlashSkill[]> {
   const key = projectId ? String(projectId) : "personal";
   const hit = cache.get(key);

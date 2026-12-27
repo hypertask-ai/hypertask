@@ -9,11 +9,10 @@ const catalog = load(path.join(root, "src/lib/aiModelOptions.ts"));
 const forced = load(path.join(root, "src/lib/ai/forcedTeamKey.ts"));
 const flag = load(path.join(root, "src/lib/flags/definitions/htpr-8049-always-use-this-key.ts"));
 const flagKey = "htpr-8049-always-use-this-key";
-const basetenFlagKey = "htpr-7732-baseten-byok";
 const lookup = { trustedTeamId: "fixture-team", userId: 985 };
 const managedKey = "vck_fake-managed";
 
-function routingHarness({ enabled = true, forcedProvider = "baseten", ownKeyOnly = false, plan = "Pro", basetenEnabled = true, gdprSafeMode = false, secrets = {} } = {}) {
+function routingHarness({ enabled = true, forcedProvider = "deepseek", ownKeyOnly = false, plan = "Pro", gdprSafeMode = false, secrets = {} } = {}) {
   const settings = {
     ...(ownKeyOnly ? { ownKeyOnly: true } : {}),
     ...(gdprSafeMode ? { gdprSafeMode: true } : {}),
@@ -43,11 +42,7 @@ function routingHarness({ enabled = true, forcedProvider = "baseten", ownKeyOnly
       },
       agentByokApiKey: { findUnique: async () => ({ enabled: true, ciphertext: "agent-secret" }) },
     } },
-    "@/lib/flags": { isFeatureEnabled: async (key) => {
-      if (key === flagKey) return enabled;
-      if (key === basetenFlagKey) return basetenEnabled;
-      return false;
-    } },
+    "@/lib/flags": { isFeatureEnabled: async (key) => key === flagKey && enabled },
     "@/lib/crypto/byokCipher": { decryptByokSecret: (value) => value },
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
     "@/app/api/ai/_lib/modelProvider": {
@@ -60,9 +55,10 @@ function routingHarness({ enabled = true, forcedProvider = "baseten", ownKeyOnly
   });
 }
 
-function settingsHarness({ enabled = true, allowed = true, paid = true, basetenEnabled = true, ownKeyOnly = false } = {}) {
+function settingsHarness({ enabled = true, allowed = true, paid = true, ownKeyOnly = false } = {}) {
   const rows = {
     baseten: { enabled: true, ciphertext: "team-baseten-secret", alwaysUse: false },
+    openai: { enabled: true, ciphertext: "team-openai-secret", alwaysUse: false },
     deepseek: { enabled: true, ciphertext: "team-deepseek-secret", alwaysUse: true },
   };
   const transaction = { teamByokApiKey: {
@@ -86,11 +82,7 @@ function settingsHarness({ enabled = true, allowed = true, paid = true, basetenE
     deleteMany: async () => {},
   }, team: { update: async () => {} } };
   const api = loadModule("src/pages/api/teams/byokKeys.ts", {
-    "@/lib/flags": { isFeatureEnabled: async (key) => {
-      if (key === flagKey) return enabled;
-      if (key === basetenFlagKey) return basetenEnabled;
-      return true;
-    } },
+    "@/lib/flags": { isFeatureEnabled: async (key) => key !== flagKey || enabled },
     "@/lib/prisma": { default: {
       user: { findUnique: async () => ({ id: 985 }) },
       team: { findUnique: async () => ({ googleAccount: { userId: allowed ? 985 : 1 }, members: [] }) },
@@ -141,7 +133,7 @@ test("a forced key's models are the only ones that match, and other providers do
 });
 
 test("flag off keeps the allowance key for a model the team key does not serve", async () => {
-  const api = routingHarness({ enabled: false, forcedProvider: "baseten" });
+  const api = routingHarness({ enabled: false });
   const credential = await api.getByokOrTeamGatewayApiKeyForModelOption(catalog.getAiModelOptionById("gpt-6-luna"), [], lookup);
   assert.equal(credential, managedKey);
   const funding = await api.getTeamGatewayFunding(lookup);
@@ -149,14 +141,13 @@ test("flag off keeps the allowance key for a model the team key does not serve",
   assert.equal(funding.apiKey, managedKey);
 });
 
-test("flag on uses the forced Baseten key and refuses allowance for other models", async () => {
-  const api = routingHarness({ enabled: true, forcedProvider: "baseten" });
+test("flag on uses the forced DeepSeek key and refuses allowance for other models", async () => {
+  const api = routingHarness();
   const flash = await api.getByokOrTeamGatewayApiKeyForModelOption(catalog.getAiModelOptionById("deepseek-v4.1-flash"), [], { ...lookup, agentId: "fixture-agent" });
-  assert.equal(flash.kind, "baseten");
-  assert.equal(flash.apiKey, "team-baseten-secret");
+  assert.equal(flash, "team-deepseek-secret");
   await assert.rejects(
     () => api.getByokOrTeamGatewayApiKeyForModelOption(catalog.getAiModelOptionById("gpt-6-luna"), [], lookup),
-    (error) => error.name === "ForcedTeamKeyError" && error.message.includes("Allowance is not used") && error.message.includes("Baseten"),
+    (error) => error.name === "ForcedTeamKeyError" && error.message.includes("Allowance is not used") && error.message.includes("DeepSeek"),
   );
   await assert.rejects(
     () => api.getTeamGatewayApiKey(lookup),
@@ -193,17 +184,17 @@ test("a forced gateway key pauses a GDPR-restricted provider instead of using al
 });
 
 test("a forced key on a free plan pauses instead of using the key or the allowance", async () => {
-  const api = routingHarness({ forcedProvider: "baseten", plan: "Free" });
+  const api = routingHarness({ plan: "Free" });
   await assert.rejects(
     () => api.getByokOrTeamGatewayApiKeyForModelOption(catalog.getAiModelOptionById("deepseek-v4.1-flash"), [], lookup),
     (error) => error.name === "ForcedTeamKeyError",
   );
   assert.equal(await api.getTeamGatewayFunding(lookup), undefined);
-  assert.equal(await api.getByokApiKeyForProvider("baseten", [], lookup), undefined);
+  assert.equal(await api.getByokApiKeyForProvider("deepseek", [], lookup), undefined);
 });
 
-test("a forced Baseten key pauses when the Baseten flag is off", async () => {
-  const api = routingHarness({ forcedProvider: "baseten", basetenEnabled: false });
+test("a saved forced Baseten key pauses instead of using the key or the allowance", async () => {
+  const api = routingHarness({ forcedProvider: "baseten" });
   await assert.rejects(
     () => api.getByokOrTeamGatewayApiKeyForModelOption(catalog.getAiModelOptionById("deepseek-v4.1-flash"), [], lookup),
     (error) => error.name === "ForcedTeamKeyError",
@@ -218,7 +209,7 @@ test("a forced DeepSeek key serves its fast model instead of the allowance", asy
 });
 
 test("own-key-only teams keep today's routing when the switch would otherwise force a key", async () => {
-  const api = routingHarness({ enabled: true, forcedProvider: "baseten", ownKeyOnly: true });
+  const api = routingHarness({ ownKeyOnly: true });
   const credential = await api.getByokOrTeamGatewayApiKeyForModelOption(catalog.getAiModelOptionById("gpt-6-luna"), [], lookup);
   assert.equal(credential, managedKey);
   assert.equal((await api.getTeamGatewayFunding(lookup)).source, "managed");
@@ -226,36 +217,35 @@ test("own-key-only teams keep today's routing when the switch would otherwise fo
 
 test("the settings switch is owner-only, one key at a time, and hidden from the flag-off API", async () => {
   const off = settingsHarness({ enabled: false });
-  assert.equal((await off.request("POST", { provider: "baseten", alwaysUse: true })).status, 403);
+  assert.equal((await off.request("POST", { provider: "openai", alwaysUse: true })).status, 403);
   assert.equal(off.rows.deepseek.alwaysUse, true);
 
   const denied = settingsHarness({ allowed: false });
-  assert.equal((await denied.request("POST", { provider: "baseten", alwaysUse: true })).status, 403);
+  assert.equal((await denied.request("POST", { provider: "openai", alwaysUse: true })).status, 403);
 
   const missing = settingsHarness();
-  assert.equal((await missing.request("POST", { provider: "openai", alwaysUse: true })).status, 400);
+  assert.equal((await missing.request("POST", { provider: "claude", alwaysUse: true })).status, 400);
 
   const unpaid = settingsHarness({ paid: false });
-  assert.equal((await unpaid.request("POST", { provider: "baseten", alwaysUse: true })).status, 402);
+  assert.equal((await unpaid.request("POST", { provider: "openai", alwaysUse: true })).status, 402);
   assert.equal((await unpaid.request("POST", { provider: "deepseek", alwaysUse: false })).status, 200);
   assert.equal(unpaid.rows.deepseek.alwaysUse, false);
 
   const exempt = settingsHarness({ ownKeyOnly: true });
-  assert.equal((await exempt.request("POST", { provider: "baseten", alwaysUse: true })).status, 400);
+  assert.equal((await exempt.request("POST", { provider: "openai", alwaysUse: true })).status, 400);
 
-  const hiddenBaseten = settingsHarness({ basetenEnabled: false });
-  assert.equal((await hiddenBaseten.request("POST", { provider: "baseten", alwaysUse: true })).status, 403);
+  assert.equal((await settingsHarness().request("POST", { provider: "baseten", alwaysUse: true })).status, 403);
 
   const on = settingsHarness();
-  assert.equal((await on.request("POST", { provider: "baseten", alwaysUse: true })).status, 200);
-  assert.equal(on.rows.baseten.alwaysUse, true);
+  assert.equal((await on.request("POST", { provider: "openai", alwaysUse: true })).status, 200);
+  assert.equal(on.rows.openai.alwaysUse, true);
   assert.equal(on.rows.deepseek.alwaysUse, false);
   const listed = await on.request("GET");
   assert.equal(listed.status, 200);
-  assert.equal(listed.body.keys.find((key) => key.provider === "baseten").alwaysUse, true);
+  assert.equal(listed.body.keys.find((key) => key.provider === "openai").alwaysUse, true);
   assert.equal(listed.body.keys.find((key) => key.provider === "deepseek").alwaysUse, false);
-  assert.equal((await on.request("POST", { provider: "baseten", alwaysUse: false })).status, 200);
-  assert.equal(on.rows.baseten.alwaysUse, false);
+  assert.equal((await on.request("POST", { provider: "openai", alwaysUse: false })).status, 200);
+  assert.equal(on.rows.openai.alwaysUse, false);
 });
 
 test("turning a key off clears Always use this key", async () => {

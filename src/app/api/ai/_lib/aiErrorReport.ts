@@ -16,5 +16,7 @@ export async function reportAiRequestError(args: {
     extra: { stage: args.stage, errorClass },
     fingerprintKey: `ai-error:${args.url}:${args.stage}:${errorClass}`,
     ...(args.minimumOccurrences === undefined ? {} : { minimumOccurrences: args.minimumOccurrences }),
-  }).catch(() => undefined);
+  }).catch((error: unknown) => {
+    console.warn("[ai/error-report] Could not report the AI request error", error instanceof Error ? error.name : "unknown");
+  });
 }
