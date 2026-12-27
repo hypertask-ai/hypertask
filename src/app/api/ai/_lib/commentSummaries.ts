@@ -37,6 +37,7 @@ export async function generateAndStoreCommentSummary(commentId: CommentId) {
   let allowanceFallbacksEnabled = false;
   try {
     const comment = await prisma.comment.findUnique({
+      relationLoadStrategy: "join",
       where: { id: commentId },
       select: {
         id: true,
