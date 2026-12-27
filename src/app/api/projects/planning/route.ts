@@ -66,11 +66,11 @@ const projectIdFrom = (value: unknown) => {
 };
 
 const planningResponse = async (projectId: ProjectId | number, userId: UserId | number, agentId?: AgentId | string) => {
-  const where = (await isFeatureEnabled(HTPR_11134_WITH_PROJECT_ACCESS_FLAG, userId))
-    ? withProjectAccess(getProjectWhere(userId), { id: projectId, AND: [getProjectWhere(userId, agentId)] })
-    : { id: projectId, ...getProjectWhere(userId), AND: [getProjectWhere(userId, agentId)] };
+  const keepsAccess = await isFeatureEnabled(HTPR_11134_WITH_PROJECT_ACCESS_FLAG, userId);
   const projectPromise = prisma.project.findFirst({
-    where,
+    where: keepsAccess
+      ? withProjectAccess(getProjectWhere(userId), { id: projectId, AND: [getProjectWhere(userId, agentId)] })
+      : { id: projectId, ...getProjectWhere(userId), AND: [getProjectWhere(userId, agentId)] },
     select: planningSelect,
     relationLoadStrategy: "join",
   });
@@ -136,11 +136,11 @@ async function updatePlanning(request: NextRequest) {
     return invalid("projectId and action are required");
   }
 
-  const where = (await isFeatureEnabled(HTPR_11134_WITH_PROJECT_ACCESS_FLAG, session.userId))
-    ? withProjectAccess(getProjectWhere(session.userId), { id: projectId, AND: [getProjectWhere(session.userId, session.agentId, session.teamScope)] })
-    : { id: projectId, ...getProjectWhere(session.userId), AND: [getProjectWhere(session.userId, session.agentId, session.teamScope)] };
+  const keepsAccess = await isFeatureEnabled(HTPR_11134_WITH_PROJECT_ACCESS_FLAG, session.userId);
   const project = await prisma.project.findFirst({
-    where,
+    where: keepsAccess
+      ? withProjectAccess(getProjectWhere(session.userId), { id: projectId, AND: [getProjectWhere(session.userId, session.agentId, session.teamScope)] })
+      : { id: projectId, ...getProjectWhere(session.userId), AND: [getProjectWhere(session.userId, session.agentId, session.teamScope)] },
     select: { id: true },
   });
   if (!project) {

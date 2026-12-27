@@ -484,11 +484,7 @@ export async function administeredProjectIds(
     ...(scope.teamId ? { teamId: scope.teamId } : {}),
     OR: [
       { ownerId: userId },
-      {
-        members: {
-          some: { userId, status: "Accepted", agentId: null, role: "Admin" },
-        },
-      },
+      { members: { some: { userId, status: "Accepted", agentId: null, role: "Admin" } } },
     ],
   };
   const where = (await isFeatureEnabled(HTPR_11134_WITH_PROJECT_ACCESS_FLAG, userId))
