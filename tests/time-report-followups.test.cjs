@@ -382,6 +382,7 @@ test("administered boards come from the report scope", async () => {
     "exports",
     "prisma",
     "getProjectWhere",
+    "withProjectAccess",
     javascript
   )(
     loaded,
@@ -394,15 +395,17 @@ test("administered boards come from the report scope", async () => {
         },
       },
     },
-    () => ({})
+    () => ({ OR: [{ id: 15 }] }),
+    (access, extra) => ({ access, extra })
   );
 
   assert.deepEqual(
     await loaded.exports.administeredProjectIds(6, { teamId: "t1" }),
     [15, 16]
   );
-  assert.equal(capturedWhere.teamId, "t1");
-  assert.deepEqual(capturedWhere.OR, [
+  assert.deepEqual(capturedWhere.access, { OR: [{ id: 15 }] });
+  assert.equal(capturedWhere.extra.teamId, "t1");
+  assert.deepEqual(capturedWhere.extra.OR, [
     { ownerId: 6 },
     {
       members: {
@@ -412,11 +415,12 @@ test("administered boards come from the report scope", async () => {
   ]);
 
   const empty = { exports: {} };
-  new Function("module", "exports", "prisma", "getProjectWhere", javascript)(
+  new Function("module", "exports", "prisma", "getProjectWhere", "withProjectAccess", javascript)(
     empty,
     empty.exports,
     { project: { findMany: async () => [] } },
-    () => ({})
+    () => ({}),
+    (access, extra) => ({ access, extra })
   );
   assert.deepEqual(await empty.exports.administeredProjectIds(6), []);
 });

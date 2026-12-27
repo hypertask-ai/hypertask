@@ -12,7 +12,7 @@ import {
   getProjectCycleOverview,
   setProjectCyclesEnabled,
 } from "@/lib/cycleService";
-import { getProjectWhere, taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
+import { getProjectWhere, taskWriteAccessWhere, withProjectAccess } from "@/utils/controllers/projects/getAllIncludes";
 import isProjectAdmin from "@/utils/controllers/projects/isProjectAdmin";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -65,7 +65,7 @@ const projectIdFrom = (value: unknown) => {
 
 const planningResponse = async (projectId: ProjectId | number, userId: UserId | number, agentId?: AgentId | string) => {
   const projectPromise = prisma.project.findFirst({
-    where: { id: projectId, ...getProjectWhere(userId), AND: [getProjectWhere(userId, agentId)] },
+    where: withProjectAccess(getProjectWhere(userId), { id: projectId, AND: [getProjectWhere(userId, agentId)] }),
     select: planningSelect,
     relationLoadStrategy: "join",
   });
@@ -132,7 +132,7 @@ async function updatePlanning(request: NextRequest) {
   }
 
   const project = await prisma.project.findFirst({
-    where: { id: projectId, ...getProjectWhere(session.userId), AND: [getProjectWhere(session.userId, session.agentId, session.teamScope)] },
+    where: withProjectAccess(getProjectWhere(session.userId), { id: projectId, AND: [getProjectWhere(session.userId, session.agentId, session.teamScope)] }),
     select: { id: true },
   });
   if (!project) {

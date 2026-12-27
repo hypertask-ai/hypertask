@@ -8,7 +8,7 @@ import {
   velocityWindow,
 } from "@/lib/velocity";
 import { doneColumnTitles, isDoneByName } from "@/lib/doneColumns";
-import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
+import { getProjectWhere, withProjectAccess } from "@/utils/controllers/projects/getAllIncludes";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
 
 type LoadVelocityReportArgs = {
@@ -32,11 +32,10 @@ export async function loadVelocityReport({
 }: LoadVelocityReportArgs): Promise<VelocityReport | null> {
   const project = await prisma.project.findFirst({
     relationLoadStrategy: "join",
-    where: {
+    where: withProjectAccess(getProjectWhere(userId, null, teamScope), {
       id: projectId,
-      ...getProjectWhere(userId, null, teamScope),
       AND: [getProjectWhere(actingUserId, actingAgentId, teamScope)],
-    },
+    }),
     select: {
       staleWarnDays: true,
       staleHotDays: true,

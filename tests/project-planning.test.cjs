@@ -65,6 +65,7 @@ function loadRoute({ admin = true, project = undefined, session = { userId: 6 } 
   });
   stubModule("src/utils/controllers/projects/getAllIncludes.ts", {
     getProjectWhere: (userId) => ({ ownerId: userId }),
+    withProjectAccess: (access, extra) => ({ AND: [access, extra] }),
   });
   stubModule("src/utils/controllers/projects/isProjectAdmin.ts", {
     default: async () => admin,

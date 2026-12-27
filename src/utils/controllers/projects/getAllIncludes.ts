@@ -60,6 +60,11 @@ export const intersectProjectTeamScope = (
   return { AND: [existing, { teamId: teamScope.teamId }] };
 };
 
+export const withProjectAccess = (
+  access: Prisma.ProjectWhereInput,
+  extra: Prisma.ProjectWhereInput,
+): Prisma.ProjectWhereInput => ({ AND: [access, extra] });
+
 export const projectContentAccessWhere = (
   userId: number,
   agentId?: string | null,

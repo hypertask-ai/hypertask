@@ -1,5 +1,5 @@
 import prisma from "@/lib/prisma";
-import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
+import { getProjectWhere, withProjectAccess } from "@/utils/controllers/projects/getAllIncludes";
 import type { AgentId, UserId } from "@/lib/ids";
 
 export type TAgentWorkingOn = {
@@ -23,10 +23,7 @@ export async function workingOnByAgent(
       agentId: { in: agentIds },
       expiresAt: { gt: new Date() },
       task: {
-        project: {
-          ...getProjectWhere(userId),
-          AND: [getProjectWhere(userId, actingAgentId)],
-        },
+        project: withProjectAccess(getProjectWhere(userId), getProjectWhere(userId, actingAgentId)),
       },
     },
     orderBy: { heartbeatAt: "desc" },

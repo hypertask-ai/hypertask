@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { elapsedSeconds, resumedStartedAt } from "@/lib/timeDuration";
 import { broadcastTimeChange } from "@/lib/realtime/server";
-import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
+import { getProjectWhere, withProjectAccess } from "@/utils/controllers/projects/getAllIncludes";
 import { manualEntryTimes } from "@/lib/timeManualEntry";
 import isProjectAdmin from "@/utils/controllers/projects/isProjectAdmin";
 import type { UserId, AgentId, TeamId, ProjectId, TaskId } from "@/lib/ids";
@@ -476,9 +476,8 @@ export async function administeredProjectIds(
   scope: { teamId?: TeamId | string; boardIds?: number[]; agentId?: AgentId | string | null; teamScope?: AgentTokenTeamScope | null } = {}
 ) {
   const projects = await prisma.project.findMany({
-    where: {
+    where: withProjectAccess(getProjectWhere(userId, scope.agentId, scope.teamScope), {
       status: { in: ["Normal", "Archive"] },
-      ...getProjectWhere(userId, scope.agentId, scope.teamScope),
       ...(scope.boardIds?.length ? { id: { in: scope.boardIds } } : {}),
       ...(scope.teamId ? { teamId: scope.teamId } : {}),
       OR: [
@@ -489,7 +488,7 @@ export async function administeredProjectIds(
           },
         },
       ],
-    },
+    }),
     select: { id: true },
   });
   return projects.map((project) => project.id);
