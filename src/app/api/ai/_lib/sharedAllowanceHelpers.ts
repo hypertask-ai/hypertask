@@ -1,5 +1,11 @@
 import { INCLUDED_WITH_HYPERTASK_GATEWAY_TAG } from "@/lib/aiUsageClassification";
-import { usdToMicroUsd } from "./billedAllowance";
+import { isHaiku55Model } from "@/lib/aiModelOptions";
+import {
+  finiteNonNegative,
+  usdToMicroUsd,
+  type BilledCall,
+  type EffectiveAccountingSource,
+} from "./billedAllowance";
 
 export const DEFAULT_MAX_OUTPUT_TOKENS = 16_000;
 const RESERVATION_SAFETY_USD = 0.01;
@@ -139,4 +145,123 @@ export function settledUsageMicroUsd(
     usage?.inputTokens.cacheWrite,
   );
   return usdToMicroUsd(actualUsd);
+}
+
+export type AllowanceDriftContext = {
+  mode: "legacy" | "plan";
+  monthlyUsd: number;
+  fundingSource: "managed" | "shared" | "demo" | "unknown";
+  fundingChanged?: boolean;
+};
+
+export type PlanAllowanceReservation = {
+  id: string;
+  scopes: Array<{ committedKey: string; reservationsKey: string; ttlSeconds: number }>;
+  billedCall?: BilledCall;
+};
+
+export type AllowanceReservation = {
+  amountMicroUsd: number;
+  committedKey: string;
+  id: string;
+  inputOnlyMicroUsd: number | null;
+  pricing: ModelPricing;
+  recentSettledKey: string;
+  reservationsKey: string;
+  ttlSeconds: number;
+  scopes?: PlanAllowanceReservation;
+  billedCall?: BilledCall;
+};
+
+export type AllowanceScope = {
+  reason: "month" | "day" | "demo";
+  cap: number;
+  pairs: Array<{ committedKey: string; reservationsKey: string }>;
+  pendingKey?: string;
+  writeIndex: number;
+  ttlSeconds: number;
+  source?: EffectiveAccountingSource;
+  seedKey?: string;
+  field?: "visible" | "system" | "total";
+  endsAt?: number;
+  billedTtlSeconds?: number;
+};
+
+export function gatewayCatalogModelSlug(modelSlug: string): string {
+  if (isHaiku55Model(modelSlug)) return "anthropic/claude-haiku-5.5";
+  return modelSlug.startsWith("xai/")
+    ? `spacexai/${modelSlug.slice("xai/".length)}`
+    : modelSlug;
+}
+
+export function gatewayPricingLookupSlugs(modelSlug: string): string[] {
+  const catalogSlug = gatewayCatalogModelSlug(modelSlug);
+  const slugs = [catalogSlug];
+  if (modelSlug !== catalogSlug) slugs.push(modelSlug);
+  if (modelSlug.startsWith("spacexai/")) {
+    slugs.push(`xai/${modelSlug.slice("spacexai/".length)}`);
+  }
+  return slugs;
+}
+
+export function gatewayPricingFromPayload(payload: { data?: unknown }): Map<string, ModelPricing> {
+  if (!Array.isArray(payload.data)) {
+    throw new Error("AI Gateway model pricing response is invalid");
+  }
+
+  const models = new Map<string, ModelPricing>();
+  for (const value of payload.data) {
+    if (!value || typeof value !== "object") continue;
+    const row = value as { id?: unknown; pricing?: unknown };
+    if (
+      typeof row.id !== "string" ||
+      !row.pricing ||
+      typeof row.pricing !== "object"
+    ) {
+      continue;
+    }
+    const pricing = row.pricing as { input?: unknown; output?: unknown };
+    const inputUsdPerToken = finiteNonNegative(pricing.input);
+    const outputUsdPerToken = finiteNonNegative(pricing.output);
+    if (inputUsdPerToken === null || outputUsdPerToken === null) continue;
+    models.set(row.id, { inputUsdPerToken, outputUsdPerToken });
+  }
+  return models;
+}
+
+export function tierFloorPricing(
+  modelSlug: string,
+  models: Map<string, ModelPricing>,
+): ModelPricing | null {
+  const tier = /^openai\/gpt-6(?:\.\d+)?-(luna|sol|astra)$/.exec(modelSlug)?.[1]
+    ?? (/^anthropic\/claude-opus-5[.-]\d+$/.test(modelSlug) ? "opus" : null);
+  if (tier) {
+    const floor = tier === "luna"
+      ? { inputUsdPerToken: 0.00001, outputUsdPerToken: 0.00004 }
+      : tier === "sol"
+        ? { inputUsdPerToken: 0.00002, outputUsdPerToken: 0.00008 }
+        : { inputUsdPerToken: 0.00003, outputUsdPerToken: 0.00012 };
+    const sameTier = tier === "opus"
+      ? /^anthropic\/claude-opus-/
+      : new RegExp(`^openai/gpt-[\\d.]+-${tier}$`);
+    for (const [slug, price] of models) {
+      if (!sameTier.test(slug)) continue;
+      floor.inputUsdPerToken = Math.max(floor.inputUsdPerToken, price.inputUsdPerToken);
+      floor.outputUsdPerToken = Math.max(floor.outputUsdPerToken, price.outputUsdPerToken);
+    }
+    return floor;
+  }
+  return null;
+}
+
+export function haiku55Pricing(): ModelPricing {
+  return {
+    inputUsdPerToken: 0.10 / 1_000_000,
+    outputUsdPerToken: 0.50 / 1_000_000,
+    longRequest: {
+      tokenThreshold: 100_000,
+      inputUsdPerToken: 0.50 / 1_000_000,
+      outputUsdPerToken: 2.50 / 1_000_000,
+    },
+  };
 }
