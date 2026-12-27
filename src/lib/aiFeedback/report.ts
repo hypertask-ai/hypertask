@@ -306,18 +306,18 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
   try {
     const { isFeatureEnabled } = await import('@/lib/flags')
     if (await isFeatureEnabled(HTPR_9367_FEEDBACK_REOPEN_FRICTION_FLAG, userId ?? reporterId)) reopenFrictionEnabled = true
-  } catch {}
+  } catch (error) {
+    console.warn('[ai-feedback] reopen friction flag lookup failed', { errorName: error instanceof Error ? error.name : 'unknown' })
+  }
   const input: AutomaticFeedbackInput = { ...parsed.data, client: parsed.data.client?.toLowerCase() }
   let plain = false
   let house = false
   let joinPullRequestRepeat = false
-  try {
-    plain = true
-    if (plain) {
-      house = true
-    }
-    joinPullRequestRepeat = true
-  } catch {}
+  plain = true
+  if (plain) {
+    house = true
+  }
+  joinPullRequestRepeat = true
   const internalAgent = reporter.origin === 'agent' && (reopenFrictionEnabled || input.kind !== undefined || input.note !== undefined) && await agentNoteAllowed(userId)
   const noteAllowed = internalAgent && (input.kind !== undefined || input.note !== undefined)
   const stored: StoredNote | undefined = noteAllowed
@@ -535,7 +535,9 @@ export async function fileAiFeedback(raw: unknown, userId?: UserId | number, rep
         return receipt(task, false, count, project.uniqueIdentifier)
       }, { timeout: 30000, maxWait: Math.max(1, deadline - Date.now()) })
       if (result) {
-        if (changedTaskId !== undefined) void broadcastTaskChange(changedTaskId).catch(() => {})
+        if (changedTaskId !== undefined) void broadcastTaskChange(changedTaskId).catch((error: unknown) => {
+          console.warn('[ai-feedback] task change broadcast failed', { errorName: error instanceof Error ? error.name : 'unknown' })
+        })
         return result
       }
       const remaining = deadline - Date.now()

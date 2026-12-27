@@ -24,7 +24,9 @@ const getAllTeamsMinimal = async (userId:number) => {
                 },
                 relationLoadStrategy: "join"
             })
-            void participatingPromise.catch(() => undefined)
+            void participatingPromise.catch((error: unknown) => {
+                console.warn("[teams] participating teams lookup failed", { errorName: error instanceof Error ? error.name : "unknown" });
+            })
             const owner = await ownerPromise
             if (!owner) {
                 return ({
