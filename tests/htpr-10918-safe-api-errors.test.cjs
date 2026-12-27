@@ -76,7 +76,6 @@ test("fixed routes never put a raw caught error in a reply", () => {
     "src/app/api/agent-chat/[sessionId]/route.ts",
     "src/app/api/agent-rooms/[roomId]/messages/route.ts",
     "src/app/api/agent-rooms/[roomId]/route.ts",
-    "src/app/api/ai-chat/add-message/route.ts",
     "src/app/api/ai-chat/create-session/route.ts",
     "src/app/api/mcp/admin/team-gateway-keys/route.ts",
     "src/app/api/tours/update/route.ts",

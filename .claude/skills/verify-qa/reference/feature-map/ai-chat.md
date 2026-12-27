@@ -785,4 +785,4 @@ message merely to verify navigation.
 
 - HTPR-10416 retired the dead OFF flags in `src/components/AI_CHAT` and `src/components/sidebars`; chat and sidebar behavior stays the same.
 - Agent chat context: `src/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context.tsx`.
-- HTPR-10999 hides internal error text in 500 and 502 replies from `src/app/api/mcp/ai/task-writer`, `src/app/api/agent-chat` and `src/app/api/ai-chat` (add-message), and `src/app/openapi.json` now gives a description and example for every parameter.
+- HTPR-10999 hides internal error text in 500 and 502 replies from `src/app/api/mcp/ai/task-writer` and `src/app/api/agent-chat`, and `src/app/openapi.json` now gives a description and example for every parameter.
