@@ -8,7 +8,7 @@ const mock = (name, exports) => {
   const id = name.startsWith('src/') ? path.join(root, name) : require.resolve(name);
   require.cache[id] = { id, filename: id, loaded: true, exports };
 };
-let cookieValues = {}, requestUserAgent = '', response, calls = [], delay = 0, failRead = false, savedParts, preferenceReads = [];
+let cookieValues = {}, requestUserAgent = '', response, calls = [], delay = 0, failRead = false, listedFields = true, savedParts, preferenceReads = [];
 const user = { id: 985, uid: 'qa', displayName: 'QA', email: 'qa@example.invalid', stripe_customer_id: 'billing-secret',
   UserSetting: { id: 1, onboardingTourStatus: true, snippets: 'private-settings' } };
 const Module = require('node:module');
@@ -22,7 +22,8 @@ mock('src/lib/auth/getSessionUser.ts', { getSessionUser: async () => {
 } });
 mock('src/lib/agents/boardAccessRequests/service.ts', { getOwnerBoardAccessNotifications: async () => [] });
 mock('src/lib/prisma.ts', { __esModule: true, default: { user: { findUnique: async ({ where }) => where.id === user.id ? user : null } } });
-mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 985); return { 'other-flag': true }; } });
+mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 985); return { 'other-flag': true }; },
+  isFeatureEnabled: async (key, id) => { assert.deepEqual([key, id], ['htpr-11139-board-document-listed-fields', 985]); return listedFields; } });
 mock('src/utils/controllers/projects/getBoardTasks.ts', { __esModule: true, default: async (...args) => {
   calls.push(args); if (failRead) throw Error('Disposable read failure');
   if (delay) await new Promise(resolve => setTimeout(resolve, delay)); return response;
@@ -49,7 +50,7 @@ const fixture = { project: { id: 15, title: 'Authorized board', section: [{ id: 
   tasks: [{ id: 1, title: 'Authorized card', projectId: 15, sectionId: 1, ranking: 'A0100', status: 'Normal',
     taskLabels: [], assignees: [], notifications: [], subTasks: [], description_: { content: '<p>API-flagged instant open</p>' } }], allViews: [] };
 function reset() {
-  requestUserAgent = ''; savedParts = undefined; preferenceReads = []; calls = []; delay = 0; failRead = false; response = { status: 200, json: structuredClone(fixture) };
+  requestUserAgent = ''; savedParts = undefined; preferenceReads = []; calls = []; delay = 0; failRead = false; listedFields = true; response = { status: 200, json: structuredClone(fixture) };
   cookieValues = { nookies_user: JSON.stringify({ id: 985 }), ht_session: signSession({ id: 985, email: user.email }), [BOARD_DISPLAY_COOKIE]: JSON.stringify(display) };
 }
 
@@ -128,6 +129,29 @@ test('a thrown read failure returns no partial document and leaves the old path 
   assert.equal(await getServerBoardDocument(), null);
   failRead = false;
   assert.ok(await getServerBoardDocument());
+});
+
+test('a thrown read failure logs its cause only while the listed-fields flag is on', async context => {
+  const logged = context.mock.method(console, 'error', () => {});
+  reset(); failRead = true;
+  assert.equal(await getServerBoardDocument(), null);
+  assert.deepEqual(logged.mock.calls.map(({ arguments: [label, error] }) => [label, error.message]),
+    [['[first-screen] board document read failed', 'Disposable read failure']]);
+  listedFields = false;
+  assert.equal(await getServerBoardDocument(), null);
+  assert.equal(logged.mock.callCount(), 1);
+});
+
+test('a private board or team field nobody listed stays on the server while the flag is on', async () => {
+  for (const enabled of [true, false]) {
+    reset(); listedFields = enabled;
+    response.json.project.webhookSecret = 'new-project-secret';
+    response.json.project.team.billingNotes = 'new-team-secret';
+    const sent = JSON.stringify(await readBoardDocument('/project?id=15', JSON.stringify(display)));
+    assert.ok(sent.includes('Authorized board'));
+    assert.equal(sent.includes('new-project-secret'), !enabled);
+    assert.equal(sent.includes('new-team-secret'), !enabled);
+  }
 });
 
 test('display cookie is account scoped, validated and rejects unsupported open desktop chat', () => {

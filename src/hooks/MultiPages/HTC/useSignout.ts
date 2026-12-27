@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { useResetRecoilState } from "@/lib/state";
+import { clearPersistedState, useResetRecoilState } from "@/lib/state";
 import useFcmToken from "@/hooks/General/useFcmToken";
 import { deleteJson } from "@/lib/httpClient";
 import { ALL_UTM_COOKIE_NAMES } from "@/lib/constants/utm";
@@ -62,6 +62,7 @@ export const useSignout = (
 
     if (typeof window !== "undefined") {
       try {
+        clearPersistedState();
         localStorage.clear();
         document.cookie.split(";").forEach((c) => {
           const cookieName = c.split("=")[0].trim();

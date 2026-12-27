@@ -2,7 +2,8 @@ import "server-only";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
-import { featureFlagsForUser } from "@/lib/flags";
+import { featureFlagsForUser, isFeatureEnabled } from "@/lib/flags";
+import { HTPR_11139_BOARD_DOCUMENT_LISTED_FIELDS_FLAG } from "@/lib/flags/definitions/htpr-11139-board-document-listed-fields";
 import { BOARD_DISPLAY_COOKIE, parseBoardDisplay } from "./boardDisplay";
 import { BOARD_DOCUMENT_TIMEOUT_MS } from "./boardDocument";
 import { TICKET_DOCUMENT_ROUTE_HEADER, type TicketShellSeed } from "./ticketShell";
@@ -19,6 +20,14 @@ export async function readTicketShell(route: string, displayCookie: string | und
   return { accountId: user.id, flags: { accountId: user.id, evaluatedAt: new Date().toISOString(), values: flags }, display };
 }
 
+export async function reportTicketShellFailure(error: unknown): Promise<null> {
+  const user = await getServerCookieUser();
+  if (!user) return null;
+  const logsFailure = await isFeatureEnabled(HTPR_11139_BOARD_DOCUMENT_LISTED_FIELDS_FLAG, user.id);
+  if (logsFailure) console.error("[first-screen] ticket shell read failed", error);
+  return null;
+}
+
 export const getServerTicketShell = cache(async (): Promise<TicketShellSeed | null> => {
   const requestHeaders = await headers();
   const route = requestHeaders.get(TICKET_DOCUMENT_ROUTE_HEADER);
@@ -30,7 +39,10 @@ export const getServerTicketShell = cache(async (): Promise<TicketShellSeed | nu
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const seed = await Promise.race([
-      readTicketShell(route, displayCookie, deadline).catch(() => null),
+      readTicketShell(route, displayCookie, deadline).catch(reportTicketShellFailure).catch((error: unknown) => {
+        console.error("[first-screen] ticket shell failure report failed", error);
+        return null;
+      }),
       new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), BOARD_DOCUMENT_TIMEOUT_MS); }),
     ]);
     return performance.now() <= deadline ? seed : null;

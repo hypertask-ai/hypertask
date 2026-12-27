@@ -1,5 +1,5 @@
 import type { ProjectId, UserId } from "@/lib/ids";
-import type { IProject, IProjectsAll, IUser } from "@/models/model";
+import type { IAgent, IMember, IProject, IProjectsAll, ITeam, IUser } from "@/models/model";
 import type { FirstScreenInitialModel, FirstScreenWireValue } from "./contract";
 import type { BoardTasksPayload } from "./boardPayload";
 
@@ -39,6 +39,55 @@ export function projectBoardDocumentUser(user: IUser): IUser {
   return JSON.parse(JSON.stringify({ id, uid, displayName, photoURL, email, joinedAt, UserSettingId, accountId,
     UserSetting: UserSetting ? { id: UserSetting.id, onboardingTourStatus: UserSetting.onboardingTourStatus,
       onboardingTutorialStatus: UserSetting.onboardingTutorialStatus, trialStatus: UserSetting.trialStatus, notification: UserSetting.notification } : undefined })) as IUser;
+}
+
+type BoardProjectRead = IProject & { seeded?: boolean; issuedUniqueIndex?: number; targetDate?: Date | string | null };
+
+const BOARD_WIRE_PROJECT_KEYS = [
+  "id", "name", "title", "ownerId", "createdAt", "status", "googleAccountId", "teamId", "sorting_mode",
+  "uniqueIdentifier", "issuedUniqueIndex", "timeTrackingEnabled", "showTimeTotals", "stalenessEnabled",
+  "staleWarnDays", "staleHotDays", "staleNudgeEnabled", "autoArchiveAfterDays", "cyclesEnabled", "cycles",
+  "_count", "section", "sections", "seeded", "targetDate", "project_view",
+] as const satisfies readonly (keyof BoardProjectRead)[];
+const BOARD_WIRE_TEAM_KEYS = [
+  "id", "title", "activeSubscriptionPlanId", "compedUntil", "compedPlan", "totalSeats", "googleAccountId",
+] as const satisfies readonly (keyof ITeam)[];
+const BOARD_WIRE_MEMBER_KEYS = [
+  "id", "projectId", "userId", "agentId", "status", "role", "invitedAt", "acceptedAt",
+] as const satisfies readonly (keyof IMember)[];
+const BOARD_WIRE_PERSON_KEYS = ["id", "displayName", "photoURL"] as const satisfies readonly (keyof IUser)[];
+const BOARD_WIRE_AGENT_KEYS = [
+  "id", "userId", "displayName", "photoURL", "createdAt", "revokedAt", "runtimeType", "heartbeatAt", "permissions",
+] as const satisfies readonly (keyof IAgent)[];
+
+function pickFields<T extends object, K extends keyof T>(source: T, keys: readonly K[]): Pick<T, K> {
+  return Object.fromEntries(keys.filter(key => key in source).map(key => [key, source[key]])) as Pick<T, K>;
+}
+
+function buildBoardWireProject(project: BoardProjectRead) {
+  const { team, owner, members } = project;
+  return {
+    ...pickFields(project, BOARD_WIRE_PROJECT_KEYS),
+    owner: owner && pickFields(owner, BOARD_WIRE_PERSON_KEYS),
+    members: members?.map(member => ({
+      ...pickFields(member, BOARD_WIRE_MEMBER_KEYS),
+      user: member.user && pickFields(member.user, BOARD_WIRE_PERSON_KEYS),
+      agent: member.agent && pickFields(member.agent, BOARD_WIRE_AGENT_KEYS),
+    })),
+    team: team && {
+      ...pickFields(team, BOARD_WIRE_TEAM_KEYS),
+      subscriptionPlan: team.subscriptionPlan?.map(plan => pickFields(plan, ["priceId", "subscriptionStatus"])),
+      byokApiKeys: team.byokApiKeys?.map(key => pickFields(key, ["provider", "enabled", "alwaysUse"])),
+      team_activity: team.team_activity && pickFields(team.team_activity, ["hasCompletedTrial"]),
+    },
+  };
+}
+
+export type BoardWireProject = ReturnType<typeof buildBoardWireProject>;
+
+export function projectListedBoardDocumentPayload({ project, tasks, allViews }: BoardTasksPayload): BoardTasksPayload {
+  const wireProject: BoardWireProject | undefined = project && buildBoardWireProject(project);
+  return JSON.parse(JSON.stringify({ project: wireProject, tasks, allViews })) as BoardTasksPayload;
 }
 
 export function projectBoardDocumentPayload(payload: BoardTasksPayload): BoardTasksPayload {
