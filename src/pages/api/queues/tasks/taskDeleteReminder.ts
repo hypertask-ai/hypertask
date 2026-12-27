@@ -22,6 +22,7 @@ import {
 } from "@/lib/mcp/tasks/agentDoneLifecycle";
 import { Prisma } from "@prisma/client";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import { HTPR_11184_TASK_DELETE_TEAM_SCOPE_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
 import { resolveActingAgent } from "@/lib/auth/resolveActingAgent";
 
@@ -58,11 +59,12 @@ async function handler(
   if (!taskId || !remindAtDate) return res.status(400).json({ message: "Missing Required Information" })
 
   try {
+    const enforceTeamScope = await isFeatureEnabled(HTPR_11184_TASK_DELETE_TEAM_SCOPE_FLAG, session.userId);
     const [allowedTask, ownedAgent] = await Promise.all([
       prisma.task.findFirst({
         where: {
           id: taskId,
-          project: taskWriteAccessWhere(session.userId, actingAgentId),
+          project: taskWriteAccessWhere(session.userId, actingAgentId, enforceTeamScope ? session.teamScope : null),
           ...anyStatus,
         },
         select: { id: true },

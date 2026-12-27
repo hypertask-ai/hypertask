@@ -2,6 +2,7 @@ const { withStubs } = require("./helpers/stub-map.cjs")
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const MEMBER_USER_ID = 6;
 const TASK_ID = 6376;
@@ -9,6 +10,7 @@ const DONE_SECTION_ID = 12;
 const ACTIVE_SECTION_ID = 10;
 const AGENT_ID = "agent-writer-6376";
 const OTHER_AGENT_ID = "agent-forged-6376";
+const TEAM_SCOPE_FLAG = "htpr-11184-task-delete-team-scope";
 
 process.env.SESSION_SECRET =
   process.env.SESSION_SECRET || "htpr-6376-agent-actor-test-secret";
@@ -86,6 +88,7 @@ function loadDeleteHandler({ sectionId = ACTIVE_SECTION_ID } = {}) {
 
   const stubs = {
     "@/lib/db/softDeleteReads": { anyStatus: { status: { in: ["Normal", "Archive", "Deleted"] } } },
+    "@/lib/flags": { HTPR_11184_TASK_DELETE_TEAM_SCOPE_FLAG: TEAM_SCOPE_FLAG, ...stubFlags({ [TEAM_SCOPE_FLAG]: true }) },
     "@/lib/planLimits": { isPlanLimitsEnabled: async () => false, assertProjectTicketRoom: async () => {} },
     "@/lib/tasks/sameBoardRelations": loadTs("src/lib/tasks/sameBoardRelations.ts"),
     "date-fns": { subMinutes: (date) => date },
