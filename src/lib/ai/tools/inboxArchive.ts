@@ -46,6 +46,7 @@ export function createInboxArchiveTool(context: ToolContext) {
             }
             const taskIds = selected.flatMap(({ taskId }) => taskId === null ? [] : [taskId]);
             const batch = await tx.notification.findMany({
+              relationLoadStrategy: "join",
               where: { ...scope, OR: [{ id: { in: ids } }, { taskId: { in: taskIds } }] },
               select: {
                 id: true, taskId: true, type: true, createdAt: true, message: true,

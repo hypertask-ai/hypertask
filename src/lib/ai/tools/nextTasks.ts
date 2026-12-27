@@ -88,6 +88,7 @@ export function createNextTasksTool(context: ToolContext) {
 
         const scanLimit = 500;
         const scannedTasks = await prisma.task.findMany({
+          relationLoadStrategy: "join",
           where,
           select: {
             id: true,
