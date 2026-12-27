@@ -93,3 +93,5 @@ has its direction, section, assignees, and up to five newest `agentActivities`.
 Check inaccessible and deleted related tasks are absent. Repeat with a scoped
 agent credential and confirm no outside-board task or private agent name leaks.
 Record unavailable fixtures as `UNREACHABLE`; never create or change tickets.
+
+- Request IDs and code search: `src/app/mcp/route.ts`, `src/app/api/[...notFound]/route.ts`, and `src/proxy.ts` attach `X-Request-Id` on MCP, 404, and 405 replies; `src/lib/mcp-server/code-search.ts` ranks restore and unfollow phrases accurately.
