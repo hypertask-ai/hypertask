@@ -78,7 +78,7 @@ export function appTaskWriteHandlers(
       }, session);
       status = response?.status ?? 200;
       if (!response) return new NextResponse(null, { status });
-      return new NextResponse(await response.text() || null, { status, headers: response.headers });
+      return new NextResponse(status === 204 ? null : await response.text() || null, { status, headers: response.headers });
     } finally {
       if (session?.source === "cli-bearer") {
         const { logDesktopCliAuthorization } = await import("@/lib/auth/desktopCliTokenUser");
