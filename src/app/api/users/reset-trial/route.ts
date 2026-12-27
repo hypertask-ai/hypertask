@@ -23,6 +23,7 @@ async function resetUserTrialPeriod(
     const now = new Date();
 
     const userTeams = await prisma.team.findMany({
+        relationLoadStrategy: "join",
         where: {
             OR: [
                 { googleAccount: { userId } },
