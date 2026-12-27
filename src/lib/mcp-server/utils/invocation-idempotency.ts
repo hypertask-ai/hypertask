@@ -1,5 +1,16 @@
 import crypto from 'crypto';
 
+export {
+  MemoryScriptRunKeyStore,
+  ScriptRunKeyConflictError,
+  ScriptRunKeyError,
+  ScriptRunKeyLedger,
+  deriveScriptCallIdempotencyKey,
+  hashCodeModeScript,
+  normalizeScriptRunKey,
+} from './script-run-key';
+export type { ScriptCallIdentity, ScriptRunKeyStore, ScriptRunScope } from './script-run-key';
+
 export interface McpInvocationIdentity {
   requestId: string;
   clientFingerprint: string;
