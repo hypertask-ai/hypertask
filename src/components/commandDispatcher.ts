@@ -125,7 +125,6 @@ export function createCommandDispatcher(context: Context) {
       case CommandMode.Billing:
       case CommandMode.ManageTeamAIAPIKeys:
       case CommandMode.Shortcut:
-      case CommandMode.Setting:
       case CommandMode.MarkUnread:
       case CommandMode.SwipeThroughUnread:
       case CommandMode.ClearInboxToZero:
@@ -147,7 +146,6 @@ export function createCommandDispatcher(context: Context) {
       case CommandMode.ToggleBoardTimeTracking:
       case CommandMode.GoToTimeMyWeek:
       case CommandMode.GoToWelcome:
-      case CommandMode.HelpCenter:
       case CommandMode.HelpCenter:
       case CommandMode.GotoTrash:
       case CommandMode.GotoTaskArchives:
@@ -519,8 +517,6 @@ function dispatchCommandGroup2(context: Context, mode?: CommandMode, action?: st
         break;
       case CommandMode.Shortcut:
         break;
-      case CommandMode.Setting:
-        break;
       case CommandMode.MarkUnread:
         markUnread();
         break;
@@ -622,9 +618,6 @@ function dispatchCommandGroup2(context: Context, mode?: CommandMode, action?: st
         break;
       case CommandMode.HelpCenter:
         GoToHandler(`https://hypertask.ai/help`, true);
-        break;
-      case CommandMode.HelpCenter:
-        GoToHandler("/scheduled");
         break;
       case CommandMode.GotoTrash:
         redirectToTrash();

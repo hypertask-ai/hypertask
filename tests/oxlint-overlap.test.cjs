@@ -72,6 +72,7 @@ test("ESLint turns off exactly the rules Oxlint owns", async () => {
     assert.equal(effective.rules[redeclare][0], 2);
     if (!file.endsWith(".cjs")) {
       assert.equal(effective.rules["import/no-duplicates"][0], 2);
+      assert.equal(effective.rules["no-duplicate-case"][0], 2);
       assert.equal(effective.rules["@next/next/no-location-assign-relative-destination"][0], 1);
     }
   }
