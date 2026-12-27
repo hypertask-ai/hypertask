@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { parseArgs } from 'node:util';
@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util';
 const KB = 1024;
 const CORE_ROUTES = ['project', 'inbox', 'my-tasks'];
 const CHUNK_REFERENCE = /static\/chunks\/[-\w.]+\.js/g;
+const SERVER_ONLY_APP_ROUTE_CHUNK = /^static\/chunks\/app\/(?:.+\/)?route(?:-[^/]+)?\.js$/;
 const LABELS = {
   rootShellGzipKB: 'Root shell gzip (KB)',
   rootShellRawKB: 'Root shell raw (KB)',
@@ -41,6 +42,10 @@ function coreRouteChunks(nextDir) {
   return references;
 }
 
+export function isServerOnlyAppRouteChunk(nextDir, filePath) {
+  return SERVER_ONLY_APP_ROUTE_CHUNK.test(relative(nextDir, filePath).replaceAll('\\', '/'));
+}
+
 export function measureNextBuild(nextDir = '.next') {
   const manifest = JSON.parse(readFileSync(join(nextDir, 'build-manifest.json'), 'utf8'));
   const rootShell = resolveEntries(nextDir, [
@@ -48,7 +53,7 @@ export function measureNextBuild(nextDir = '.next') {
     ...(manifest.polyfillFiles ?? []),
   ]);
   const clientChunks = [...new Set([
-    ...jsFiles(join(nextDir, 'static', 'chunks')),
+    ...jsFiles(join(nextDir, 'static', 'chunks')).filter(file => !isServerOnlyAppRouteChunk(nextDir, file)),
     ...resolveEntries(nextDir, manifest.lowPriorityFiles ?? []),
     ...resolveEntries(nextDir, coreRouteChunks(nextDir)),
   ])];
