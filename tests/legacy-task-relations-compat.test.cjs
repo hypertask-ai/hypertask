@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { load } = require("./task-route-loader.cjs");
+const { load, loadEndpoint } = require("./task-route-loader.cjs");
 const { fixture, pages, relationFields } = require("./legacy-task-relations-fixture.cjs");
 const contract = require("./legacy-task-relations-contract.json");
 
@@ -96,11 +96,11 @@ test("real signed-session resolver rejects forged/expired opt-in and ignores bod
     for (const [token, authorized] of [[undefined, false], ["forged", false], [signSession({ id: 7 }, -1), false], [signSession({ id: 7 }), true]]) {
       const f = fixture();
       const { ["@/lib/auth/currentUser"]: ignoredAuth, ["@/lib/auth/getSessionUser"]: ignoredSession, ...mocks } = f.mocks;
-      const handler = load("src/pages/api/tasks/getAll.ts", {
+      const handler = loadEndpoint("tasks/getAll", {
         ...mocks,
         "@/lib/auth/betterAuth": { auth: { api: { getSession: async () => null } } },
         "next/headers": { cookies: async () => ({ get: () => ({ value: JSON.stringify({ id: 999 }) }) }) },
-      }).default;
+      });
       const result = await pages(handler, {
         method: "POST", body: { projectId: 15, userId: 999, contract: "compact" }, query: { compat: "htpr-6924", userId: "6" },
         headers: token ? { cookie: `ht_session=${token}` } : {},
