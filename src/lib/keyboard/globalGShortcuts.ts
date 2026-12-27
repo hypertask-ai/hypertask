@@ -130,6 +130,13 @@ export function resolveGlobalPageShortcut(
   return !action || action === "Board" || action === "Calendar" ? null : action;
 }
 
+export function armGPrefix(startedAt: { current: number | null }, delayMs: number) {
+  startedAt.current = Date.now();
+  setTimeout(() => {
+    startedAt.current = null;
+  }, delayMs);
+}
+
 export function consumeGPrefix(startedAt: { current: number | null }, delayMs: number) {
   if (!startedAt.current || Date.now() - startedAt.current >= delayMs) {
     return false;
