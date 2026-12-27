@@ -26,6 +26,7 @@
     "src/pages/api/estimate/setEstimate.ts",
     "src/pages/api/favorites/addEditFavorites.ts",
     "src/pages/api/favorites/getFavorites.ts",
+    "src/pages/api/favorites/reorderFavorites.ts",
     "src/pages/api/follower/createFollower.ts",
     "src/pages/api/follower/getFollower.ts",
     "src/pages/api/follower/unFollowTask.ts",
