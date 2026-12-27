@@ -19,6 +19,7 @@ import KanbanTaskCard from "@/components/PageComponents/Kanban/KanbanTaskCompone
 import { useGetUserDrafts } from "@/hooks/General/useGetUserDrafts";
 import CalendarSplitsRow from "./CalendarSplitsRow";
 import { splitAssignees } from "@/lib/assignees";
+import type { CardPart } from "@/lib/kanban/cardParts";
 
 const WeekStrip = () => {
   const { currentDate, currentDay, handleDateSelect, getTasksForDate } =
@@ -154,11 +155,13 @@ export const AgendaRow = ({
   project,
   hasDraft,
   onOpen,
+  sentCardParts,
 }: {
   task: ITask;
   project: ITask["project"];
   hasDraft: boolean;
   onOpen: () => void;
+  sentCardParts?: readonly CardPart[];
 }) => {
   const openFromCardControl = () => onOpen();
   const { humanAssignees, agentAssignees } = splitAssignees(task.assignees);
@@ -168,6 +171,7 @@ export const AgendaRow = ({
       task={task}
       project={project}
       currentSetting="None"
+      sentCardParts={sentCardParts}
       assignedUsers={humanAssignees}
       agentAssignees={agentAssignees}
       blockingUser={task.waitingOnUser ?? undefined}

@@ -47,6 +47,7 @@ import {
 import { returnIfModalOrInputActive } from "@/utils/helperFunctions/helperFunctions";
 import { ISection, IUser } from "@/models/model";
 import type { TBoardSortingViewMode } from "@/models/Views/model";
+import type { CardPart } from "@/lib/kanban/cardParts";
 import { appShellRailAtom, mobileTopBarTitleAtom,
   myTasksTableColumnsPickerRequestAtom, showCommandsAtom } from "@/store";
 import styles from "@/styles/search.module.scss";
@@ -85,6 +86,7 @@ interface IProps {
   currentUser: IUser;
   initialViews: MyTasksSavedView[];
   initialViewId: number | null;
+  cardParts?: readonly CardPart[];
 }
 
 const MY_TASKS_SORTING_MODE = "DueDate" as TBoardSortingViewMode;
@@ -101,6 +103,7 @@ const MyTasks = ({
   currentUser,
   initialViews = EMPTY_MY_TASKS_VIEWS,
   initialViewId = null,
+  cardParts,
 }: IProps) => {
   const isMbl = useContext(MobileViewContext);
   const phoneCardsOn = useFlag(HTPR_10891_MY_TASKS_PHONE_CARDS_FLAG);
@@ -734,6 +737,7 @@ const MyTasks = ({
                     project={task.project}
                     hasDraft={draftTaskIds.has(task.id)}
                     onOpen={onOpen}
+                    sentCardParts={cardParts}
                   />
                 )
               : undefined

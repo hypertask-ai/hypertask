@@ -1,4 +1,3 @@
-import type { UserId } from "@/lib/ids";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import "server-only";
 import { cache } from "react";
@@ -9,27 +8,12 @@ import { featureFlagsForUser } from "@/lib/flags";
 import getBoardTasks from "@/utils/controllers/projects/getBoardTasks";
 import { recordHumanBoardActivity } from "@/lib/ai/humanBoardActivity";
 import notificationGetCount from "@/utils/controllers/notifications/getCountWithBoardAccessRequests";
-import { fetchUserPreferenceController } from "@/utils/controllers/users/fetch_preferences";
-import { DEFAULT_CARD_PARTS, resolveCardParts, shownCardParts } from "@/lib/kanban/cardParts";
+import { savedCardParts } from "@/lib/kanban/savedCardParts";
 import { BOARD_DISPLAY_COOKIE, defaultBoardDisplay, parseBoardDisplay, requestShowsMobile } from "./boardDisplay";
 import { BOARD_DOCUMENT_ROUTE_HEADER, BOARD_DOCUMENT_TIMEOUT_MS,
   projectBoardDocumentPayload, projectBoardDocumentUser, type BoardDocument } from "./boardDocument";
 import { hydrateBoardSections, hydrateBoardWithPayload, type BoardTasksPayload } from "./boardPayload";
 import { pinProjectViewToUrl, projectBoardFirstScreen } from "./boardView";
-
-const SAVED_CARD_PARTS_TIMEOUT_MS = 300;
-
-async function savedCardParts(userId: UserId | number) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const read = fetchUserPreferenceController(userId).then(({ status, res }) => status === 500
-    ? undefined
-    : shownCardParts(resolveCardParts("cardParts" in res ? res.cardParts : undefined, undefined) ?? DEFAULT_CARD_PARTS));
-  try {
-    return await Promise.race([read, new Promise<undefined>((resolve) => { timer = setTimeout(() => resolve(undefined), SAVED_CARD_PARTS_TIMEOUT_MS); })]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 export async function readBoardDocument(route: string, displayCookie: string | undefined, deadline = Infinity): Promise<BoardDocument | null> {
   const url = new URL(route, "https://app.hypertask.ai");

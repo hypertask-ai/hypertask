@@ -74,6 +74,8 @@ const MyTasksViewTabs = ({
     setActionsOpen(false);
   };
 
+  const tapHeight = saveBelow ? "min-h-[44px]" : "";
+
   return (
     <div className={`pills-row relative flex w-full min-w-0 items-center gap-2 ${saveBelow ? "min-h-[44px] flex-wrap" : ""}`}>
       <div
@@ -84,7 +86,7 @@ const MyTasksViewTabs = ({
           type="button"
           onClick={() => onSelect(null)}
           aria-label={overdueLabel("All", overdueAll)}
-          className={`flex items-center gap-1 whitespace-nowrap rounded-[4px] px-3 py-1.5 text-dense leading-none transition-colors ${
+          className={`${tapHeight} flex items-center gap-1 whitespace-nowrap rounded-[4px] px-3 py-1.5 text-dense leading-none transition-colors ${
             activeViewId === null
               ? "bg-containerBackground font-semibold text-white-black"
               : "font-medium text-header-text hover:bg-hover-active"
@@ -103,7 +105,7 @@ const MyTasksViewTabs = ({
               title={view.name}
               onClick={() => onSelect(view.id)}
               aria-label={overdueLabel(view.name, overdueCount)}
-              className={`flex items-center gap-1 whitespace-nowrap rounded-[4px] px-3 py-1.5 text-dense leading-none transition-colors ${
+              className={`${tapHeight} flex items-center gap-1 whitespace-nowrap rounded-[4px] px-3 py-1.5 text-dense leading-none transition-colors ${
                 active
                   ? "bg-containerBackground font-semibold text-white-black"
                   : "font-medium text-header-text hover:bg-hover-active"

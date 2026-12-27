@@ -1,4 +1,4 @@
-import { EMPTY_CARD_PARTS, cardPartsView } from "@/lib/kanban/cardParts";
+import { EMPTY_CARD_PARTS, cardPartsView, type CardPart } from "@/lib/kanban/cardParts";
 import { useCardParts } from "@/hooks/General/useCardParts";
 import { DraggableProvided, DraggableStateSnapshot } from "@hello-pangea/dnd";
 import React from "react";
@@ -62,6 +62,7 @@ interface KanbanTaskCardProps {
   selectionMode?: boolean;
   phoneHoldSelect?: boolean;
   progressive?: boolean;
+  sentCardParts?: readonly CardPart[];
 }
 
 const KanbanTaskCard = ({
@@ -101,8 +102,9 @@ const KanbanTaskCard = ({
   onSelectionClick,
   selectionMode = false,
   progressive = false,
+  sentCardParts,
 }: KanbanTaskCardProps) => {
-  const savedParts = useCardParts();
+  const savedParts = useCardParts(sentCardParts);
   const parts = savedParts ?? EMPTY_CARD_PARTS;
   const card = cardPartsView(task, blockingUser, parts);
   const staleSnapshot = useFirstScreenSurface();
