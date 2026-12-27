@@ -4,8 +4,8 @@ import {
   generateAndStoreTaskSummary,
   SummaryRetryableError,
 } from "@/app/api/ai/_lib/taskSummaries"
-import { commentIdsKey } from "./NewTaskActivityReminder"
-import type { IReq } from "./NewTaskActivityReminder"
+import { commentIdsKey } from "@/utils/controllers/queues/newTaskActivityReminder"
+import type { IReq } from "@/utils/controllers/queues/newTaskActivityReminder"
 import { getRedis } from "@/lib/redis";
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {

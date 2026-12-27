@@ -557,7 +557,8 @@ export function deriveChatAttachmentFilename(
         return decoded;
       }
     }
-  } catch {
+  } catch (error) {
+    console.warn("[aiToolHelpers] Could not derive the attachment filename", error instanceof Error ? error.name : "unknown");
   }
 
   return `attachment-${index + 1}${CHAT_ATTACHMENT_EXTENSION_BY_MIME[normalizeMime(contentType)] || ""

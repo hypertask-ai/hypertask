@@ -111,6 +111,7 @@ function fixture({ enabled = true, last = false, empty = false, denied = false, 
   };
   const client = () => {
     const bindings = {
+      ...load("src/components/Modals/commands/manageColumnHelpers.ts", {}),
       sections, currentProject: { id: 15, section: sections, sections }, currentUser: { id: 6 },
       noEmptyBoardFlash: false, lastColumnDeleteMessage: false,
       updating: false, title: "Unused", ticketsFinished: false,

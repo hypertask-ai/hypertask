@@ -52,8 +52,7 @@ function harness(userId = 42) {
     "@/utils/controllers/notifications/visibleInboxScope": {},
   };
   async function request(route, body) {
-    const migrated = ["drafts/getDrafts", "urls/fetchUrls"].includes(route);
-    const handler = migrated ? require("./helpers/app-route-pages.cjs").pagesHandlerForAppRoute(load, `src/app/api/${route}/route.ts`, mocks) : loadEndpoint(route, mocks);
+    const handler = loadEndpoint(route, mocks);
     const res = { setHeader() {}, status(code) { this.statusCode = code; return this; }, json(value) { this.body = value; return this; } };
     const method = ["drafts/getDrafts", "tasks/getTaskMinimal", "ai/generateComments"].includes(route) ? "POST" : "GET";
     await handler({ method, query: body, body, headers: {} }, res);

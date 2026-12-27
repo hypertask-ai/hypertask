@@ -351,8 +351,8 @@
                 "height": 34
               }
             },
-            "settings": {
-              "selector": "[data-testid=\"app-shell-settings\"]",
+            "account": {
+              "selector": "[data-testid=\"app-shell-account\"]",
               "box": {
                 "x": 6,
                 "y": 854,
@@ -375,7 +375,7 @@
               "search"
             ],
             [
-              "settings"
+              "account"
             ]
           ]
         }
@@ -762,7 +762,7 @@
     "board/Desktop": "https://app.hypertask.ai/detail/project-15/7650",
     "inbox/Desktop": "https://app.hypertask.ai/detail/project-15/9071",
     "inbox/Mobile": "https://app.hypertask.ai/detail/project-15/9071",
-    "app-shell/Desktop": "https://app.hypertask.ai/detail/project-15/7298",
+    "app-shell/Desktop": "https://app.hypertask.ai/detail/project-15/10616",
     "new-task/Mobile": "https://app.hypertask.ai/detail/project-15/8029"
   }
 }

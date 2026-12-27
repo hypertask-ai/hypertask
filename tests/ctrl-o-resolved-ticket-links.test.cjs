@@ -43,7 +43,7 @@ function harness({ allowed = true, userId = 42, lookupFails = false, status = 20
   };
   const controller = load('src/utils/controllers/urls/fetchUrls.ts', mocks);
   mocks['@/utils/controllers/urls/fetchUrls'] = { ...controller, default: async () => ({ status, json: source.map(row => ({ ...row })) }) };
-  const handler = require('./helpers/app-route-pages.cjs').pagesHandlerForAppRoute(load, 'src/app/api/urls/fetchUrls/route.ts', mocks);
+  const handler = load('src/pages/api/urls/fetchUrls.ts', mocks).default;
   async function request() {
     const res = { status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
     await handler({ method: 'GET', headers: {}, query: { taskId: '99', commentId: '' } }, res);

@@ -142,7 +142,8 @@ export function withHigherEffort(
 export function stringifyForPrompt(value: unknown) {
   try {
     return JSON.stringify(value ?? {}, null, 2);
-  } catch {
+  } catch (error) {
+    console.warn("[chatStream] Could not serialize the prompt value", error instanceof Error ? error.name : "unknown");
     return String(value ?? "");
   }
 }
@@ -258,7 +259,8 @@ export function filePartFromAttachment(
       filename: attachment.fileName,
       data: new URL(attachment.url),
     };
-  } catch {
+  } catch (error) {
+    console.warn("[chatStream] Could not parse the attachment URL", error instanceof Error ? error.name : "unknown");
     return null;
   }
 }
@@ -304,7 +306,8 @@ export async function createImageAwareUserContent(
     try {
       const url = new URL(candidate);
       if (/\.(?:png|jpe?g|gif|webp)$/i.test(url.pathname)) imageUrls.add(url.href);
-    } catch {
+    } catch (error) {
+      console.warn("[chatStream] Could not parse an image URL in the message", error instanceof Error ? error.name : "unknown");
     }
   }
 

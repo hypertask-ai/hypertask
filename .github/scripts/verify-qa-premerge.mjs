@@ -10,6 +10,7 @@ const FEATURE_MAP_DIR = '.claude/skills/verify-qa/reference/feature-map'
 export const FEATURE_MAP_CATALOG = [
   { page: 'inbox.md', journey: ['inbox-cycle'], prefixes: [
     'src/app/inbox/',
+    'src/app/api/notifications/',
     'src/pages/api/notifications/',
     'src/pages/api/queues/inboxQueue.ts',
     'src/pages/api/queues/inboxReminder.ts',
@@ -19,7 +20,7 @@ export const FEATURE_MAP_CATALOG = [
   { page: 'login.md', journey: ['login'], prefixes: ['src/proxy.ts', 'src/lib/auth/'] },
   { page: 'boards-and-views.md', journey: ['open-board', 'switch-boards', 'drag-card'], prefixes: ['src/components/PageComponents/Kanban/'] },
   { page: 'task-detail-and-description.md', journey: ['open-task', 'edit-description'], prefixes: ['src/components/PageComponents/TaskDetail/'] },
-  { page: 'comments-and-mentions.md', journey: ['add-comment'], prefixes: ['src/pages/api/comments/'] },
+  { page: 'comments-and-mentions.md', journey: ['add-comment'], prefixes: ['src/app/api/comments/', 'src/pages/api/comments/'] },
   { page: 'create-task-attachments.md', journey: ['create-task'], prefixes: ['src/components/RTE/TiptapCreateTaskModal.tsx'] },
   { page: 'quick-entry-cards.md', journey: ['create-task'], prefixes: ['src/components/Common/newTask.tsx'] },
   { page: 'ai-chat.md', journey: ['ai-chat'], prefixes: ['src/app/api/ai/', 'src/lib/aiModelOptions.ts'] },

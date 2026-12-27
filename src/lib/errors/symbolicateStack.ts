@@ -62,7 +62,8 @@ function allowedOrigins() {
     if (!value) continue;
     try {
       origins.add(new URL(value).origin);
-    } catch {
+    } catch (error) {
+      console.warn("[symbolicateStack] Skipped an invalid configured origin", error instanceof Error ? error.name : "unknown");
     }
   }
   return origins;

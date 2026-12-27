@@ -146,7 +146,7 @@ for (const enabled of [true]) {
   test(`URL route authorizes access before evaluating and forwarding flag ${enabled ? "on" : "off"}`, async () => {
     const calls = [];
     let authorized = true;
-    const handler = require("./helpers/app-route-pages.cjs").pagesHandlerForAppRoute(load, "src/app/api/urls/fetchUrls/route.ts", {
+    const handler = load("src/pages/api/urls/fetchUrls.ts", {
       "@/utils/controllers/urls/fetchUrls": { default: async (...args) => { calls.push(args); return { status: 200, json: [] }; }, resolveTicketUrls: async rows => rows },
       "@/lib/prisma": { default: { task: { findFirst: async ({ where }) => { assert.equal(where.id, 99); return authorized ? { id: 99 } : null; } } } },
       "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
@@ -154,7 +154,7 @@ for (const enabled of [true]) {
         isFeatureEnabled: async (key, userId) => { assert.equal(userId, 7); assert.ok(authorized); return enabled; },
       },
       "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: userId => { assert.equal(userId, 7); return {}; } },
-    });
+    }).default;
     const res = { status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
     const req = { method: "GET", headers: {}, query: { taskId: "99", commentId: descriptionId } };
     await handler(req, res);
