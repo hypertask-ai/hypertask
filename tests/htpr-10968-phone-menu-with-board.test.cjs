@@ -59,6 +59,7 @@ async function show(t, Part, address) {
   await React.act(async () => renderer.render(React.createElement(Part, { currentUserId: 985, currentUser: null, boardUsable: false })));
   return {
     main,
+    hasMenu: () => main.querySelector("nav") !== null,
     goTo: (path) => React.act(async () => {
       window.history.pushState({}, "", path);
       window.dispatchEvent(new window.Event("cached-task-detail-navigation"));
@@ -67,17 +68,17 @@ async function show(t, Part, address) {
 }
 
 test("the phone's bottom menu comes back with the board, before the router names it", async (t) => {
-  const { main, goTo } = await show(t, bottomMenu(TICKET), TICKET);
-  assert.equal(main.querySelector("nav"), null, "a ticket has no bottom menu");
+  const { hasMenu, goTo } = await show(t, bottomMenu(TICKET), TICKET);
+  assert.equal(hasMenu(), false, "a ticket has no bottom menu");
   await goTo("/project?id=15");
-  assert.ok(main.querySelector("nav"));
+  assert.equal(hasMenu(), true);
 });
 
 test("the phone's bottom menu leaves with the board, before the router names the ticket", async (t) => {
-  const { main, goTo } = await show(t, bottomMenu("/project"), "/project?id=15");
-  assert.ok(main.querySelector("nav"));
+  const { hasMenu, goTo } = await show(t, bottomMenu("/project"), "/project?id=15");
+  assert.equal(hasMenu(), true);
   await goTo(TICKET);
-  assert.equal(main.querySelector("nav"), null);
+  assert.equal(hasMenu(), false);
 });
 
 test("the phone's top bar names the board as soon as it is on screen", async (t) => {
