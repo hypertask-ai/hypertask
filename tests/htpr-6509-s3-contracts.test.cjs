@@ -301,7 +301,7 @@ async function loginRun(before, missing = false) {
     "@/lib/constants/constants": {},
     "@/lib/auth/requestBaseUrl": { getRequestBaseUrl: () => "https://fixture.invalid" },
     "@/lib/auth/session": { SESSION_COOKIE: "fixture-session", SESSION_TTL_SECONDS: 1, clearBetterAuthSessionCookies: () => {}, sessionCookieOptions: () => ({}), signSession: () => "synthetic-session", verifySession: () => null },
-    "@/lib/flags": stubFlags({}),
+    "@/lib/flags": stubFlags({ "htpr-11119-end-unproven-sessions": false }),
     "@/lib/flags/definitions/htpr-10313-disable-verify-code-stats": { HTPR_10313_DISABLE_VERIFY_CODE_STATS_FLAG: "htpr-10313-disable-verify-code-stats" },
     "@/utils/controllers/demo/adoptGuestBoards": { adoptGuestBoards: async (...input) => { effects.push(["adopt", input]); } },
     "@/utils/controllers/demo/resolveLoginBoard": { resolveLoginBoard: async () => undefined },
