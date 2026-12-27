@@ -40,24 +40,37 @@ import { useRecoilValue } from "@/lib/state";
 import { appShellRailAtom, currentProjectAtom } from "@/store";
 import { useStableCanViewOthers } from "./useStableCanViewOthers";
 import {
+  boardOption,
   buildRanges,
   buildTimeReportCsv,
+  bulkDeletePrompt,
+  buttonClassName,
+  canDeleteEntries,
   changedEntryDate,
-  defaultCustomRange,
+  defaultScopeUpdate,
+  entryEndLabel,
   entrySeconds,
   groupEntries,
+  inputClassName,
   isRunningParam,
   isValidEntryMinutes,
+  keepVisibleIds,
   listTeams,
   localDayKey,
-  memberLabel,
+  memberOption,
   type MinimalBoard,
   parseGroupMode,
   rangeFromUpdate,
   type RangeMode,
+  rangeModeUpdate,
+  rangeOptions,
   rangeToUpdate,
   resolveActiveRange,
+  resolveReportScope,
+  resolveUserValues,
+  selectClassName,
   splitParamValues,
+  summarizeBulkDelete,
   summarizeEntries,
   taskSearchLabel,
   type TeamMembersResponse,
@@ -66,20 +79,12 @@ import {
   timeFormatter,
   type TimeLogTask,
   timeReportFilename,
+  timeReportPath,
+  timeReportSurfaceClassName,
   toTimeLogTask,
   uniqueMembers,
-  validBoardIds,
+  withSelection,
 } from "./timeReportHelpers";
-
-
-const selectClassName =
-  "h-9 w-full rounded-[5px] border-x-0 border-t-0 border-b border-border bg-containerBackground px-3 text-[14px] text-white-black outline-none";
-const inputClassName =
-  "h-9 w-full border-x-0 border-t-0 border-b border-border bg-transparent px-1 text-[14px] text-white-black outline-none placeholder:text-text-light-gray disabled:cursor-not-allowed disabled:opacity-50 dark:[&::-webkit-calendar-picker-indicator]:invert";
-const buttonClassName =
-  "inline-flex h-9 items-center justify-center gap-2 rounded-[5px] border border-border px-3 text-[14px] font-medium text-white-black transition hover:bg-hover-active disabled:cursor-not-allowed disabled:opacity-50";
-const timeReportSurfaceClassName =
-  "flex flex-col gap-8 rounded-[5px] bg-cardBackground p-4 shadow-md sm:p-5";
 
 
 function TimeEntryRow({
@@ -186,11 +191,7 @@ function TimeEntryRow({
         <span className="min-w-28 truncate text-text-light-gray">{entry.userName}</span>
       )}
       <span className="shrink-0 tabular-nums text-text-light-gray">
-        {timeFormatter.format(new Date(entry.startedAt))} – {entry.endedAt
-          ? timeFormatter.format(new Date(entry.endedAt))
-          : entry.pausedAt
-            ? "Paused"
-            : "Now"}
+        {timeFormatter.format(new Date(entry.startedAt))} – {entryEndLabel(entry)}
       </span>
       {isEditing ? (
         <div className="flex items-center gap-2">
@@ -357,36 +358,15 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
 
   const replaceParams = useCallback(
     (updates: Record<string, string | null>) => {
-      const next = new URLSearchParams(searchParams?.toString());
-      Object.entries(updates).forEach(([key, value]) => {
-        if (value === null) next.delete(key);
-        else next.set(key, value);
-      });
-      const query = next.toString();
-      router.replace(`/time${query ? `?${query}` : ""}`, { scroll: false });
+      router.replace(timeReportPath(searchParams?.toString(), updates), { scroll: false });
     },
     [router, searchParams]
   );
 
   const teams = useMemo(() => listTeams(boards, currentProject), [boards, currentProject]);
 
-  const boardFromUrl = boards.find((candidate) =>
-    boardValues.includes(String(candidate.id))
-  );
-  const teamFromUrl = searchParams?.get("team") ?? undefined;
-  const selectedTeamId =
-    teams.find((teamOption) => teamOption.teamId === teamFromUrl)?.teamId ??
-    boardFromUrl?.teamId ??
-    teams.find((teamOption) => teamOption.teamId === currentProject?.teamId)?.teamId ??
-    teams[0]?.teamId ??
-    "";
-  const boardsForTeam = boards.filter((candidate) => candidate.teamId === selectedTeamId);
-  const selectedBoardIds = validBoardIds(boardValues);
-  const selectedBoard =
-    selectedBoardIds.length === 1
-      ? boards.find((candidate) => String(candidate.id) === selectedBoardIds[0])
-      : undefined;
-  const entryBoard = selectedBoardIds.length === 1 ? selectedBoardIds[0] : undefined;
+  const { selectedTeamId, boardsForTeam, selectedBoardIds, selectedBoard, entryBoard } =
+    resolveReportScope(boards, teams, boardValues, searchParams?.get("team"), currentProject);
   const teamMembersQuery = useGetAllTeamMembers(
     ["team-members", selectedTeamId],
     selectedTeamId,
@@ -418,14 +398,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
 
   useEffect(() => {
     if (searchParams?.toString() || !selectedTeamId) return;
-    replaceParams({
-      team: selectedTeamId,
-      board: null,
-      user: null,
-      from: ranges.week.from,
-      to: ranges.week.to,
-      group: "day",
-    });
+    replaceParams(defaultScopeUpdate(selectedTeamId, ranges.week.from, ranges.week.to));
   }, [ranges.week.from, ranges.week.to, replaceParams, searchParams, selectedTeamId]);
 
   useEffect(() => {
@@ -465,9 +438,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
   };
 
   const activeRange = resolveActiveRange(ranges, searchParams?.get("range"), from, to);
-  const selectedUserValues = userValues.map((value) =>
-    value === "me" && currentUserId ? String(currentUserId) : value
-  );
+  const selectedUserValues = resolveUserValues(userValues, currentUserId);
   const truncated = entries.length >= 1000;
 
   const [addEntryOpen, setAddEntryOpen] = useState(false);
@@ -533,11 +504,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
   }, [quickAdd, quickAddRequestKey, task, taskSearch.data]);
 
   useEffect(() => {
-    const visibleIds = new Set(entries.map((entry) => entry.id));
-    setSelectedEntryIds((previous) => {
-      const next = new Set([...previous].filter((id) => visibleIds.has(id)));
-      return next.size === previous.size ? previous : next;
-    });
+    setSelectedEntryIds((previous) => keepVisibleIds(previous, entries));
   }, [entries]);
 
   useEffect(() => {
@@ -553,24 +520,9 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
 
   const openTimeLog = (entry: TimeReportEntry) => setTimeLogTask(toTimeLogTask(entry));
 
-  const selectEntry = (entryId: number, selected: boolean) => {
-    setSelectedEntryIds((previous) => {
-      const next = new Set(previous);
-      if (selected) next.add(entryId);
-      else next.delete(entryId);
-      return next;
-    });
-  };
-
-  const selectEntries = (entryIds: number[], selected: boolean) => {
-    setSelectedEntryIds((previous) => {
-      const next = new Set(previous);
-      entryIds.forEach((entryId) =>
-        selected ? next.add(entryId) : next.delete(entryId)
-      );
-      return next;
-    });
-  };
+  const selectEntries = (entryIds: number[], selected: boolean) =>
+    setSelectedEntryIds((previous) => withSelection(previous, entryIds, selected));
+  const selectEntry = (entryId: number, selected: boolean) => selectEntries([entryId], selected);
 
   const addEntry = async () => {
     const minutes = hoursMinutesToMinutes(entryHours, entryMinutes);
@@ -626,11 +578,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
   );
 
   const requestBulkDelete = () => {
-    if (
-      selectedEntries.some(
-        (entry) => entry.userId !== currentUserId && !entry.canManage
-      )
-    ) {
+    if (!canDeleteEntries(selectedEntries, currentUserId)) {
       notifyError(new Error("You can only delete entries you manage"), { action: "validate-bulk-delete-time-entries", fallback: "You can only delete entries you manage", bucket: "user" });
       return;
     }
@@ -640,21 +588,11 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
   const deleteSelected = async () => {
     try {
       const results = await bulkDeleteEntries.mutateAsync(
-        selectedEntries.map((entry) => ({
-          entryId: entry.id,
-          taskId: entry.taskId,
-        }))
+        selectedEntries.map(({ id, taskId }) => ({ entryId: id, taskId }))
       );
-      const deletedIds = new Set(
-        results.filter((result) => result.success).map((result) => result.entryId)
-      );
-      const deleted = deletedIds.size;
-      const failed = results.length - deleted;
-      setSelectedEntryIds(
-        new Set(selectedEntries.map((entry) => entry.id).filter((id) => !deletedIds.has(id)))
-      );
+      const { remainingIds, deleted, failed, message } = summarizeBulkDelete(selectedEntries, results);
+      setSelectedEntryIds(remainingIds);
       setShowBulkDeleteConfirm(false);
-      const message = `Deleted ${deleted}, failed ${failed}`;
       if (failed === 0) toast.success(message);
       else if (deleted > 0) toast(message, { icon: "⚠️" });
       else notifyError(new Error(message), { action: "bulk-delete-time-entries", fallback: message });
@@ -724,13 +662,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
               <ScopeField label="Board" containerOnly>
                 <MultiSelectDropdown
                   ariaLabel="Filter by board"
-                  options={boardsForTeam.map((boardOption) => ({
-                    value: String(boardOption.id),
-                    label:
-                      boardOption.title ??
-                      boardOption.name ??
-                      `Board ${boardOption.id}`,
-                  }))}
+                  options={boardsForTeam.map(boardOption)}
                   selected={selectedBoardIds}
                   onChange={(values) =>
                     replaceParams({
@@ -745,10 +677,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
                 <ScopeField label="User" containerOnly>
                   <MultiSelectDropdown
                     ariaLabel="Filter by user"
-                    options={members.map((member) => ({
-                      value: String(member.id),
-                      label: memberLabel(member),
-                    }))}
+                    options={members.map(memberOption)}
                     selected={selectedUserValues}
                     onChange={(values) =>
                       replaceParams({
@@ -762,31 +691,13 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
                 <select
                   className={selectClassName}
                   value={activeRange}
-                  onChange={(event) => {
-                    const value = event.target.value as RangeMode;
-                    if (value === "all") {
-                      replaceParams({ from: null, to: null, range: null });
-                      return;
-                    }
-                    if (value === "custom") {
-                      replaceParams(defaultCustomRange(todayKey));
-                      return;
-                    }
-                    replaceParams({
-                      from: ranges[value].from,
-                      to: ranges[value].to,
-                      range: null,
-                    });
-                  }}
+                  onChange={(event) =>
+                    replaceParams(rangeModeUpdate(event.target.value as RangeMode, ranges, todayKey))
+                  }
                 >
-                  <option value="today">Today</option>
-                  <option value="yesterday">Yesterday</option>
-                  <option value="week">This week</option>
-                  <option value="lastWeek">Last week</option>
-                  <option value="month">This month</option>
-                  <option value="lastMonth">Last month</option>
-                  <option value="all">All</option>
-                  <option value="custom">Custom range</option>
+                  {rangeOptions.map(({ value, label }) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
                 </select>
               </ScopeField>
               {activeRange === "custom" && (
@@ -1107,9 +1018,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
       {showBulkDeleteConfirm && (
         <ConfirmDialog
           id="delete-time-entries-confirm"
-          message={`Delete ${selectedEntries.length} selected time ${
-            selectedEntries.length === 1 ? "entry" : "entries"
-          }?`}
+          message={bulkDeletePrompt(selectedEntries.length)}
           confirmLabel="Delete"
           loadingLabel="Deleting…"
           loading={bulkDeleteEntries.isPending}

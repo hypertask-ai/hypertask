@@ -335,3 +335,131 @@ export function timeReportFilename(board?: MinimalBoard) {
   const scope = board ? filenameSlug(board.title ?? board.name ?? "board") : "all-boards";
   return `time-${scope}-${localDayKey(new Date())}.csv`;
 }
+
+export const selectClassName =
+  "h-9 w-full rounded-[5px] border-x-0 border-t-0 border-b border-border bg-containerBackground px-3 text-[14px] text-white-black outline-none";
+export const inputClassName =
+  "h-9 w-full border-x-0 border-t-0 border-b border-border bg-transparent px-1 text-[14px] text-white-black outline-none placeholder:text-text-light-gray disabled:cursor-not-allowed disabled:opacity-50 dark:[&::-webkit-calendar-picker-indicator]:invert";
+export const buttonClassName =
+  "inline-flex h-9 items-center justify-center gap-2 rounded-[5px] border border-border px-3 text-[14px] font-medium text-white-black transition hover:bg-hover-active disabled:cursor-not-allowed disabled:opacity-50";
+export const timeReportSurfaceClassName =
+  "flex flex-col gap-8 rounded-[5px] bg-cardBackground p-4 shadow-md sm:p-5";
+
+export const rangeOptions: Array<{ value: RangeMode; label: string }> = [
+  { value: "today", label: "Today" },
+  { value: "yesterday", label: "Yesterday" },
+  { value: "week", label: "This week" },
+  { value: "lastWeek", label: "Last week" },
+  { value: "month", label: "This month" },
+  { value: "lastMonth", label: "Last month" },
+  { value: "all", label: "All" },
+  { value: "custom", label: "Custom range" },
+];
+
+export function entryEndLabel(entry: TimeReportEntry) {
+  if (entry.endedAt) return timeFormatter.format(new Date(entry.endedAt));
+  return entry.pausedAt ? "Paused" : "Now";
+}
+
+export function timeReportPath(
+  current: string | undefined,
+  updates: Record<string, string | null>
+) {
+  const next = new URLSearchParams(current);
+  Object.entries(updates).forEach(([key, value]) => {
+    if (value === null) next.delete(key);
+    else next.set(key, value);
+  });
+  const query = next.toString();
+  return `/time${query ? `?${query}` : ""}`;
+}
+
+export function resolveReportScope(
+  boards: MinimalBoard[],
+  teams: ReturnType<typeof listTeams>,
+  boardValues: string[],
+  teamFromUrl: string | null | undefined,
+  currentProject: Pick<IProject, "teamId"> | null
+) {
+  const boardFromUrl = boards.find((candidate) => boardValues.includes(String(candidate.id)));
+  const selectedTeamId =
+    teams.find((team) => team.teamId === teamFromUrl)?.teamId ??
+    boardFromUrl?.teamId ??
+    teams.find((team) => team.teamId === currentProject?.teamId)?.teamId ??
+    teams[0]?.teamId ??
+    "";
+  const selectedBoardIds = validBoardIds(boardValues);
+  const entryBoard = selectedBoardIds.length === 1 ? selectedBoardIds[0] : undefined;
+  return {
+    selectedTeamId,
+    boardsForTeam: boards.filter((candidate) => candidate.teamId === selectedTeamId),
+    selectedBoardIds,
+    selectedBoard: entryBoard
+      ? boards.find((candidate) => String(candidate.id) === entryBoard)
+      : undefined,
+    entryBoard,
+  };
+}
+
+export function defaultScopeUpdate(team: string, from: string, to: string) {
+  return { team, board: null, user: null, from, to, group: "day" };
+}
+
+export function rangeModeUpdate(
+  mode: RangeMode,
+  ranges: ReturnType<typeof buildRanges>,
+  todayKey: string
+): Record<string, string | null> {
+  if (mode === "all") return { from: null, to: null, range: null };
+  if (mode === "custom") return defaultCustomRange(todayKey);
+  return { from: ranges[mode].from, to: ranges[mode].to, range: null };
+}
+
+export function resolveUserValues(values: string[], currentUser: number | null) {
+  return values.map((value) => (value === "me" && currentUser ? String(currentUser) : value));
+}
+
+export function boardOption(board: MinimalBoard) {
+  return { value: String(board.id), label: board.title ?? board.name ?? `Board ${board.id}` };
+}
+
+export function memberOption(member: TeamMember) {
+  return { value: String(member.id), label: memberLabel(member) };
+}
+
+export function keepVisibleIds(previous: Set<number>, entries: TimeReportEntry[]) {
+  const visibleIds = new Set(entries.map((entry) => entry.id));
+  const next = new Set([...previous].filter((id) => visibleIds.has(id)));
+  return next.size === previous.size ? previous : next;
+}
+
+export function withSelection(previous: Set<number>, ids: number[], selected: boolean) {
+  const next = new Set(previous);
+  ids.forEach((id) => (selected ? next.add(id) : next.delete(id)));
+  return next;
+}
+
+export function canDeleteEntries(entries: TimeReportEntry[], currentUser: number | null) {
+  return entries.every((entry) => entry.userId === currentUser || entry.canManage);
+}
+
+export function summarizeBulkDelete(
+  entries: TimeReportEntry[],
+  results: Array<{ entryId: number; success: boolean }>
+) {
+  const deletedIds = new Set(
+    results.filter((result) => result.success).map((result) => result.entryId)
+  );
+  const deleted = deletedIds.size;
+  const failed = results.length - deleted;
+  return {
+    remainingIds: new Set(entries.map((entry) => entry.id).filter((id) => !deletedIds.has(id))),
+    deleted,
+    failed,
+    message: `Deleted ${deleted}, failed ${failed}`,
+  };
+}
+
+export function bulkDeletePrompt(count: number) {
+  return `Delete ${count} selected time ${count === 1 ? "entry" : "entries"}?`;
+}
