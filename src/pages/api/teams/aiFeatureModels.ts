@@ -29,7 +29,6 @@ import { getTeamAiSettingsForViewer } from "@/utils/controllers/teams/getTeamAiS
 import { updateTeamAiSettingsAtomically } from "@/utils/controllers/teams/updateTeamAiSettingsAtomically";
 import { getAiDefaultModelContext, resolveTeamCustomEndpoint } from "@/app/api/ai/_lib/byokKeys";
 import { getDefaultAiModelOptionForPlan, type AiDefaultModelContext, getAiModelOptionById, resolveAiModelOption, isGrokGemini4ModelKey } from "@/lib/aiModelOptions";
-import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
 import prisma from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 
@@ -150,9 +149,7 @@ const handler: NextApiHandler = async (
       where: { id: session.userId },
       select: { id: true, accountId: true },
     }),
-    import("@/lib/flags")
-      .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_7939_GROK_GEMINI4_MODELS_FLAG, user.id))
-      .catch(() => false),
+    Promise.resolve(false),
     haiku55ModelEnabled(user.id),
   ]);
   if (!row) return res.status(401).json({ message: "Unauthorized" });

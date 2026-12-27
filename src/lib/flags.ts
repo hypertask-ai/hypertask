@@ -35,6 +35,8 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7732-baseten-byok",
+  "htpr-7939-grok-gemini4-models",
   "htpr-8032-phone-chat-fullscreen",
   "htpr-8957-calm-model-picker",
   "htpr-9019-saved-model-auto",
@@ -252,6 +254,8 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-7328-rounded-theme",
 ]);
 const RETIRED_SERVER_ONLY_OR_OFF_KEYS = new Set([
+  "htpr-7732-baseten-byok",
+  "htpr-7939-grok-gemini4-models",
   "htpr-7692-billed-cost",
   "htpr-6899-stable-layout",
   "htpr-7736-chat-follows-task",

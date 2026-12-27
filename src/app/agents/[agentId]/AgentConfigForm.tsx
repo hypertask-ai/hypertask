@@ -1,7 +1,5 @@
 "use client";
 
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
 import { aiModelOptions, getAiModelOptionById, isAiModelOptionVisible, isGrokGemini4ModelKey, isHtpr8207ModelKey } from "@/lib/aiModelOptions";
 import { canPinModelOption } from "@/lib/nativeAgent/modelPin";
 import { cn } from "@/utils/undoActions/helperFuncs";
@@ -53,12 +51,9 @@ export function AgentConfigForm({
   handleVisibilityChange, providerKeyLoaded, visibilityNotice, savingImportant,
   handleImportantToggle, currentUser,
 }: Props) {
-  const grokGemini4Enabled = useFlag(HTPR_7939_GROK_GEMINI4_MODELS_FLAG);
   const haikuDefaultEnabled = true;
   const haiku55Enabled = true;
-  const gatedModelOptions = grokGemini4Enabled
-    ? aiModelOptions
-    : aiModelOptions.filter((option) => !isGrokGemini4ModelKey(option.modelKey));
+  const gatedModelOptions = aiModelOptions.filter((option) => !isGrokGemini4ModelKey(option.modelKey));
   const ticketModelOptions = gatedModelOptions;
   const visibleModelOptions = haikuDefaultEnabled || haiku55Enabled
     ? ticketModelOptions.filter((option) => isAiModelOptionVisible(option, true, true, true))
