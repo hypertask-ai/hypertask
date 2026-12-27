@@ -24,6 +24,7 @@ export const provisionNewUser = async (input: ProvisionNewUserInput) => {
   const user = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(7289::int, ${input.userId}::int)`;
     const existing = await tx.user.findUnique({
+      relationLoadStrategy: "join",
       where: { id: input.userId },
       include: { UserSetting: true },
     });
@@ -187,6 +188,7 @@ export const updateUserProfilePicture = async (
   displayName: string
 ) => {
   const foundUser = await prisma.user.findFirst({
+    relationLoadStrategy: "join",
     where: {
       id: userId,
     },
