@@ -312,9 +312,9 @@ export async function updatePage({
           mode,
         })
 
-    const [, result] = await Promise.all([
+    const [, updatedRows] = await Promise.all([
       createPageSnapshot(tx, current, { userId, agentId, note }),
-      tx.page.updateMany({
+      tx.page.updateManyAndReturn({
         where: { id, version: current.version },
         data: {
           ...(title === undefined ? {} : { title }),
@@ -329,7 +329,7 @@ export async function updatePage({
         },
       }),
     ])
-    if (result.count === 0) {
+    if (updatedRows.length === 0) {
       const fresh = await tx.page.findUnique({ where: { id } })
       throw new PageConflictError(fresh?.version ?? current.version, {
         html: fresh?.contentHtml ?? current.contentHtml,
@@ -337,9 +337,7 @@ export async function updatePage({
       })
     }
 
-    const updated = await tx.page.findUnique({ where: { id } })
-    if (!updated) throw new Error(`Page with ID ${id} not found`)
-    return updated
+    return updatedRows[0]
   })
 
   queuePageUpsert(page.id)

@@ -53,15 +53,18 @@ export async function DELETE(
       })
     }
 
-    await prisma.apiKey.updateMany({
+    const updated = await prisma.apiKey.updateManyAndReturn({
       where: { id: apiKey.id, revokedAt: null },
       data: { revokedAt: new Date() },
-    })
-
-    const revokedApiKey = await prisma.apiKey.findUnique({
-      where: { id: apiKey.id },
       select: apiKeySelect,
     })
+
+    const revokedApiKey = updated.length === 0
+      ? await prisma.apiKey.findUnique({
+          where: { id: apiKey.id },
+          select: apiKeySelect,
+        })
+      : updated[0]
 
     return NextResponse.json({
       success: true,
@@ -134,24 +137,20 @@ export async function PATCH(
       )
     }
 
-    const claimed = await prisma.apiKey.updateMany({
+    const updated = await prisma.apiKey.updateManyAndReturn({
       where: { id: apiKey.id, revokedAt: null },
       data: { expiresAt: expiry.expiresAt },
+      select: apiKeySelect,
     })
 
-    if (claimed.count === 0) {
+    if (updated.length === 0) {
       return NextResponse.json(
         { success: false, error: 'Revoked keys cannot be updated' },
         { status: 400 }
       )
     }
 
-    const updated = await prisma.apiKey.findUnique({
-      where: { id: apiKey.id },
-      select: apiKeySelect,
-    })
-
-    return NextResponse.json({ success: true, apiKey: updated })
+    return NextResponse.json({ success: true, apiKey: updated[0] })
   } catch (error) {
     console.error('Error updating API key:', error)
     return NextResponse.json(

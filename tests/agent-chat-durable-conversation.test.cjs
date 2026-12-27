@@ -206,7 +206,7 @@ const prisma = {
         ) ?? null
       );
     },
-    updateMany: async ({ where, data }) => {
+    updateManyAndReturn: async ({ where, data }) => {
       assert.ok(
         Array.isArray(where.OR),
         "the read marker must be written with a forward-only guard",
@@ -222,7 +222,11 @@ const prisma = {
         );
       });
       for (const row of matches) Object.assign(row, data);
-      return { count: matches.length };
+      return matches.map(({ draft, lastReadAt }) => ({ draft, lastReadAt }));
+    },
+    updateMany: async (args) => {
+      const updated = await prisma.chatSessionParticipant.updateManyAndReturn(args);
+      return { count: updated.length };
     },
   },
   member_Team: {
