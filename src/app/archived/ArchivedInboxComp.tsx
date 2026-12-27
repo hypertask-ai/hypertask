@@ -43,7 +43,7 @@ const ArchivedNotificationsContainer = ({
             const cookies = parseClientCookies()
             _currentUser = JSON.parse(cookies.nookies_user)
         } catch (error) {
-            
+            console.warn(error);
         }
     }
     const queryClient = useQueryClient();   
@@ -198,6 +198,7 @@ const ArchivedNotificationsContainer = ({
             queryClient.refetchQueries({queryKey:["archivedInboxMeta"]});
 
         } catch (error) {
+            console.warn(error);
         }
     }
 

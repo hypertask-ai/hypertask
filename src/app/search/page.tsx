@@ -59,7 +59,7 @@ export default async function Page(
 
   const isFullPageLoad = requestHeaders.get("rsc") !== "1";
   const serverStartedSearch = sessionUser && sessionUser.userId === currentUser.id && isFullPageLoad
-    ? startServerSearch(sessionUser.userId, searchTerm, includeArchived, fromProject).catch(() => null)
+    ? startServerSearch(sessionUser.userId, searchTerm, includeArchived, fromProject).catch((error) => { console.warn(error); return null; })
     : undefined;
 
   return (

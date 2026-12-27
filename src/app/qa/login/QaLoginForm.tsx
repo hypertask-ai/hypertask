@@ -29,7 +29,7 @@ export function QaLoginForm() {
         setError("This sign-in is not available.");
         return;
       }
-      const data = (await response.json().catch(() => null)) as {
+      const data = (await response.json().catch((error) => { console.warn(error); return null; })) as {
         success?: boolean;
         error?: string;
         redirectUrl?: string;

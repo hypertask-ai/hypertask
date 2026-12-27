@@ -162,7 +162,8 @@ export const LoginMiddle = ({ serifClassName, boatDevModel = false, agentCodeSig
           if (userData?.id && userData?.email) {
             router.push(`/oauth/authorize?${oauthParams.toString()}`);
           }
-        } catch {
+        } catch (error) {
+          console.warn(error);
         }
       }
     };
