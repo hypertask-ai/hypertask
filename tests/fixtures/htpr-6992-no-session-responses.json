@@ -957,7 +957,7 @@
       }
     }
   },
-  "src/pages/api/tasks/reactToDescription.ts": {
+  "src/app/api/tasks/reactToDescription/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -971,7 +971,7 @@
       }
     }
   },
-  "src/pages/api/tasks/recoverTask.ts": {
+  "src/app/api/tasks/recoverTask/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -1013,7 +1013,7 @@
       }
     }
   },
-  "src/pages/api/tasks/searchAll.ts": {
+  "src/app/api/tasks/searchAll/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -1027,7 +1027,7 @@
       }
     }
   },
-  "src/pages/api/tasks/searchByParam.ts": {
+  "src/app/api/tasks/searchByParam/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -1041,7 +1041,7 @@
       }
     }
   },
-  "src/pages/api/tasks/searchOrphans.ts": {
+  "src/app/api/tasks/searchOrphans/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -1055,7 +1055,7 @@
       }
     }
   },
-  "src/pages/api/tasks/setDueDate.ts": {
+  "src/app/api/tasks/setDueDate/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -1069,7 +1069,7 @@
       }
     }
   },
-  "src/pages/api/tasks/setRecurrence.ts": {
+  "src/app/api/tasks/setRecurrence/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -1083,7 +1083,7 @@
       }
     }
   },
-  "src/pages/api/tasks/setStartDate.ts": {
+  "src/app/api/tasks/setStartDate/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -1097,7 +1097,7 @@
       }
     }
   },
-  "src/pages/api/tasks/single.ts": {
+  "src/app/api/tasks/single/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -1123,7 +1123,7 @@
       }
     }
   },
-  "src/pages/api/tasks/uploadFinalize.ts": {
+  "src/app/api/tasks/uploadFinalize/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -1138,7 +1138,7 @@
       }
     }
   },
-  "src/pages/api/tasks/uploadUrl.ts": {
+  "src/app/api/tasks/uploadUrl/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -1153,7 +1153,7 @@
       }
     }
   },
-  "src/pages/api/tasks/waiting-on.ts": {
+  "src/app/api/tasks/waiting-on/route.ts": {
     "POST": {
       "status": 401,
       "body": {

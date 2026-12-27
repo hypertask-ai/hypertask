@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const jwt = require("jsonwebtoken");
-const { load } = require("./task-route-loader.cjs");
+const { load, loadApiRoute } = require("./task-route-loader.cjs");
 const { access, matches, hydrate, enforcedScope } = require("./helpers/agent-board-scope.cjs");
 
 const TEST_SIGNING_KEY = ["desktop", "7699", "test", "signing", "key", "0000000000"].join("-");
@@ -140,11 +140,11 @@ function harness() {
     defaults: { file: "src/pages/api/tasks/createGlobally.ts", method: "GET", endpoint: "task-defaults" },
     private: { file: "src/pages/api/savedContent/toggleSaved.ts", method: "POST", endpoint: "comment-star-pin" },
     public: { file: "src/pages/api/savedContent/toggleSaved.ts", method: "POST", endpoint: "comment-star-pin" },
-    mentions: { file: "src/pages/api/tasks/searchByParam.ts", method: "GET", endpoint: "mention-search" },
+    mentions: { route: "tasks/searchByParam", method: "GET", endpoint: "mention-search" },
   };
   async function call(area, token, overrides = {}) {
     const spec = cases[area];
-    handlers[area] ??= load(spec.file, mocks);
+    handlers[area] ??= spec.route ? { default: loadApiRoute(spec.route, mocks) } : load(spec.file, mocks);
     const headers = { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(state.cookieId ? { cookie: "fixture-cookie" } : {}) };
     const body = { projectId: 15, PROMPT: "Write a task", requestKind: "manual", taskId: 150, commentId: 1500, type: area === "public" ? "Public" : "Private", userId: 77, agentId: "forged-actor", ...overrides.body };
     if (area === "writer") {
@@ -426,9 +426,9 @@ test("CLI final outcomes include infrastructure refusals without exposing error 
 });
 
 test("taskWriteHandler refuses when its injected session authenticator rejects the credential", async () => {
-  for (const file of ["src/pages/api/tasks/createGlobally.ts", "src/pages/api/tasks/create.ts", "src/pages/api/tasks/recoverTask.ts"]) {
+  for (const file of ["tasks/createGlobally", "tasks/create", "tasks/recoverTask"]) {
     const h = harness();
-    const handler = load(file, h.mocks).default;
+    const handler = loadApiRoute(file, h.mocks);
     const req = { method: "POST", headers: { Authorization: `Bearer ${h.token()}` }, cookies: {}, query: {}, body: { taskId: 150, projectId: 15, title: "Never create", description: "Body" } };
     const res = { statusCode: 200, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; }, setHeader() {} };
     await handler(req, res);

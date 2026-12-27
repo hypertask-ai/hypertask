@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { load } = require("./task-route-loader.cjs");
+const { load, loadApiRoute } = require("./task-route-loader.cjs");
 const { pins } = require("./helpers/htpr-6992-pins.cjs");
 const pin = pins("a1-relations");
 const slice3Routes = {
@@ -105,7 +105,7 @@ function fixture(name, scenario) {
   const { module: operation, method } = slice3Routes[name];
   const web = load(`src/lib/api/task-writes/${operation}.ts`, mocks)[method];
   mocks[`@/lib/api/task-writes/${operation}`] = { get [method]() { loads.push(operation); return web; } };
-  return { current: load(`src/pages/api/tasks/${name}.ts`, mocks).default, web, effects, loads, session, authCalls: () => authCalls };
+  return { current: loadApiRoute(`tasks/${name}`, mocks), web, effects, loads, session, authCalls: () => authCalls };
 }
 async function invoke(fx, name, scenario, target, method = slice3Routes[name].method) {
   const body = Object.hasOwn(scenario, "body") ? scenario.body : defaults[name];

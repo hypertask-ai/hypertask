@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const { Prisma } = require("@prisma/client");
 const { PGlite } = require("@electric-sql/pglite");
-const { load } = require("./task-route-loader.cjs");
+const { load, loadApiRoute } = require("./task-route-loader.cjs");
 const { loadSource } = require("./helpers/loadModule.cjs");
 
 const userId = 2343;
@@ -97,14 +97,14 @@ function harness(viewerId = userId) {
   };
   const loadModule = file => load(file, mocks);
   async function request(file, query, typed = false, method = "GET") {
-    const handler = loadModule(file);
     if (typed) {
-      const response = await handler.GET({ headers: new Headers(), query });
+      const response = await loadModule(file).GET({ headers: new Headers(), query });
       return { status: response.status, body: await response.json() };
     }
     const res = { statusCode: 200, setHeader() {}, status(code) { this.statusCode = code; return this; },
       json(body) { this.body = body; return this; }, send(body) { this.body = body; return this; } };
-    await handler.default({ method, headers: {}, query, body: query }, res);
+    const handler = file.startsWith("src/") ? loadModule(file).default : loadApiRoute(file, mocks);
+    await handler({ method, headers: {}, query, body: query }, res);
     return { status: res.statusCode, body: res.body };
   }
   return { loadModule, request, calls, mocks };
@@ -151,7 +151,7 @@ for (const typed of [false, true]) {
     for (const [projectId, status] of [[7049, 404], [7050, 200], [7051, 200], [7052, 404]]) {
       test(`${typed ? "typed" : "legacy"} mention search (${param}): board ${projectId} returns ${status}`, async () => {
         const h = harness();
-        const response = await h.request(typed ? "src/lib/api/task-writes/search-by-param.ts" : "src/pages/api/tasks/searchByParam.ts",
+        const response = await h.request(typed ? "src/lib/api/task-writes/search-by-param.ts" : "tasks/searchByParam",
           { param, projectId: String(projectId) }, typed);
         assert.equal(response.status, status);
         if (status === 200) {
