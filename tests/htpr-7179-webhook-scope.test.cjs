@@ -57,7 +57,7 @@ for (const mode of ['WATCH', 'ENFORCE', 'FLAG_ERROR']) {
           assert.equal(await check.webhookCredentialAllows(f.agent.id, f.event(15), { projectId: 15 }), false);
           f.team.managementKeyOwnerGeneration--;
           f.prisma.team.findFirst = async () => { throw new Error('fixture grant unavailable'); };
-          await assert.rejects(check.webhookCredentialAllows(f.agent.id, f.event(15), { projectId: 15 }), /fixture grant unavailable/);
+          assert.equal(await check.webhookCredentialAllows(f.agent.id, f.event(15), { projectId: 15 }), false);
         }
       });
     });

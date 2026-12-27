@@ -71,7 +71,7 @@ Bounds: one team with one subscription item, seat counts 1 and 2, two runs. The 
 |---|---|
 | `Claim` | the `updateMany` that takes the row while it is `pending` or `retrying` |
 | `PostOk` | `postSignedWebhook` returning 2xx, then `recordDelivered`: the fenced write whose `processingAt` is still this claim's time, or its graft on `status` when the fence matched nothing |
-| `PostFail` | `postSignedWebhook` returning a failure, or an access check that could not run, which spends an attempt without posting |
+| `PostFail` | `postSignedWebhook` returning a failure |
 | `Record` | the fenced failure `updateMany`, then the attempt row |
 | `FenceMiss` | the same failure write when the sweep took the lease, so it matches nothing |
 | `LeaseStale`, `Sweep` | `PROCESSING_LEASE_MS` passing, then the sweep that returns the row to `retrying` with one more attempt |

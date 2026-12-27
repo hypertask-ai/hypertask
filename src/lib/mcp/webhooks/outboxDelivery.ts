@@ -1,5 +1,4 @@
 import { webhookCredentialAllows } from "@/lib/webhooks/credentialScope";
-import { ACCESS_CHECK_UNAVAILABLE, resolveDeliveryAccess } from "@/lib/webhooks/deliveryAccess";
 import type { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
@@ -86,41 +85,6 @@ async function recordDelivered(
   })
 }
 
-type ClaimedBoardDelivery = Prisma.BoardWebhookDeliveryGetPayload<{
-  include: { subscription: true }
-}>
-
-async function isBoardDeliveryAuthorized(delivery: ClaimedBoardDelivery): Promise<boolean> {
-  const { subscription } = delivery
-  if (!subscription.active) return false
-  if (subscription.projectId != null) {
-    if (subscription.createdById == null) return false
-    const project = await prisma.project.findFirst({
-      where: {
-        id: subscription.projectId,
-        OR: [
-          getProjectWhere(subscription.createdById, subscription.agentId),
-          ...(!subscription.agentId
-            ? [{ team: { googleAccount: { userId: subscription.createdById } } }]
-            : []),
-        ],
-      },
-      select: { id: true },
-    })
-    if (!project) return false
-    const payload = delivery.payload as { data?: { task?: { id?: number } } }
-    const taskId = payload?.data?.task?.id
-    if (taskId != null) {
-      const task = await prisma.task.findFirst({
-        where: { id: taskId, projectId: subscription.projectId },
-        select: { id: true },
-      })
-      if (!task) return false
-    }
-  }
-  return webhookCredentialAllows(subscription.agentId, delivery.payloadBody ?? delivery.payload, subscription)
-}
-
 export async function deliverBoardWebhook(
   deliveryId: string
 ): Promise<BoardWebhookAttemptResult> {
@@ -145,24 +109,52 @@ export async function deliverBoardWebhook(
   })
   if (!delivery) return { status: 'skipped' }
 
-  const access = await resolveDeliveryAccess(delivery.id, () => isBoardDeliveryAuthorized(delivery))
-  if (access === 'denied') {
-    await prisma.boardWebhookDelivery.updateMany({
-      where: { id: delivery.id, processingAt: now },
+  const subscription = delivery.subscription
+  let authorized = subscription.active
+  if (authorized && subscription.projectId != null) {
+    authorized = subscription.createdById != null && Boolean(
+      await prisma.project.findFirst({
+        where: {
+          id: subscription.projectId,
+          OR: [
+            getProjectWhere(subscription.createdById, subscription.agentId),
+            ...(!subscription.agentId
+              ? [{ team: { googleAccount: { userId: subscription.createdById } } }]
+              : []),
+          ],
+        },
+        select: { id: true },
+      })
+    )
+    const payload = delivery.payload as { data?: { task?: { id?: number } } }
+    const taskId = payload?.data?.task?.id
+    if (authorized && taskId != null) {
+      authorized = Boolean(await prisma.task.findFirst({
+        where: { id: taskId, projectId: subscription.projectId },
+        select: { id: true },
+      }))
+    }
+  }
+
+  if (authorized) {
+    authorized = await webhookCredentialAllows(subscription.agentId, delivery.payloadBody ?? delivery.payload, subscription)
+  }
+
+  if (!authorized) {
+    await prisma.boardWebhookDelivery.update({
+      where: { id: delivery.id },
       data: { status: 'cancelled', processingAt: null },
     })
     return { status: 'skipped' }
   }
 
-  const result: SignedWebhookResult = access === 'unavailable'
-    ? ACCESS_CHECK_UNAVAILABLE
-    : await postSignedWebhook({
-        url: delivery.subscription.url,
-        secret: delivery.subscription.secret,
-        event: delivery.event,
-        deliveryId: delivery.id,
-        body: delivery.payloadBody ?? JSON.stringify(delivery.payload),
-      })
+  const result = await postSignedWebhook({
+    url: delivery.subscription.url,
+    secret: delivery.subscription.secret,
+    event: delivery.event,
+    deliveryId: delivery.id,
+    body: delivery.payloadBody ?? JSON.stringify(delivery.payload),
+  })
   const claim: DeliveryClaim = {
     id: delivery.id,
     subscriptionId: delivery.subscriptionId,

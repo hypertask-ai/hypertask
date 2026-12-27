@@ -9,7 +9,8 @@ const { NextRequest } = require('next/server');
 const { withSchemaExtensions } = require('./helpers/schema-extensions.cjs');
 
 const root = path.resolve(__dirname, '..');
-const image = process.env.HTPR_PG_IMAGE || 'ghcr.io/hypertask-ai/ci-postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea';
+const mirror = require(path.join(root, '.github/ci-images.json')).find(entry => entry.image === 'postgres' && entry.tag === '16-alpine');
+const image = process.env.HTPR_PG_IMAGE || `${mirror.source}:${mirror.tag}@${mirror.digest}`;
 const container = `htpr7660-${process.pid}-${Date.now()}`;
 const run = (command, args, options = {}) => spawnSync(command, args, { encoding: 'utf8', timeout: 120_000, ...options });
 let prisma;

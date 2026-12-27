@@ -84,7 +84,6 @@ function harness({ agent = false, workspace = false } = {}) {
       updateMany: async ({ where, data }) => {
         const rows = deliveries.filter((row) => matches(row, where));
         rows.forEach((row) => Object.assign(row, data));
-        if (["cancelled"].includes(data.status)) calls.cancelled.push(...rows.map((row) => row.id));
         return { count: rows.length };
       },
       findFirst: async ({ where }) => {
@@ -94,6 +93,7 @@ function harness({ agent = false, workspace = false } = {}) {
       update: async ({ where, data }) => {
         const row = deliveries.find((candidate) => matches(candidate, where));
         Object.assign(row, data);
+        if (["cancelled"].includes(data.status)) calls.cancelled.push(row.id);
         return row;
       },
     },
