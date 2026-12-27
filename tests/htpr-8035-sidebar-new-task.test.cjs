@@ -14,7 +14,7 @@ function renderRail({ wide = false, apple = false, inboxRowFill = true, pathname
   const navigation = [];
   const icon = (props) => React.createElement("svg", props);
   const dependencies = {
-    "react": { ...React, useState: () => [false, () => {}], useMemo: (fn) => fn(), useCallback: (fn) => fn, useEffect: () => {}, useLayoutEffect: () => {} },
+    "react": { ...React, useState: () => [guest, () => {}], useMemo: (fn) => fn(), useCallback: (fn) => fn, useEffect: () => {}, useLayoutEffect: () => {} },
     "react/jsx-runtime": require("react/jsx-runtime"),
     "next/link": { __esModule: true, default: "a" },
     "next/dynamic": { __esModule: true, default: () => () => null },
@@ -36,7 +36,7 @@ function renderRail({ wide = false, apple = false, inboxRowFill = true, pathname
     "@/hooks/Homepage/useAppShellSurfaceShortcuts": { __esModule: true, default: () => ({ navigateToBoard: (layout) => navigation.push(layout) }), RAIL_TOGGLE_KEY: "0" },
     "@/hooks/MultiPages/Sidebar/useGetAnnouncements": { useGetAnnouncements: () => ({ data: [] }) },
     "@/hooks/General/useGetUserPreferences": { useGetUserPreferences: () => ({ data: {} }) },
-    "@/lib/demo/isGuestClient": { isGuestCookieUser: () => guest },
+    "@/lib/demo/isGuestClient": { isGuestCookieUser: () => false },
     "@/components/Modals/Settings/settingsNavigation": { useSettingsNavigation: () => ({ openSettings: () => navigation.push("settings") }) },
     "@tanstack/react-query": { useQueryClient: () => ({}) },
     "@/store/currentPageActions": { currentPageActionsAtom: "page-actions" },
