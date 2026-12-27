@@ -207,6 +207,7 @@ test("linked PR tasks reconcile on subscription so a pre-mount GitHub update is 
       "@/lib/realtime/client": {
         connectRealtimeClient: async () => client,
         releaseRealtimeClientIfIdle() {},
+        retainRealtimeChannel: require("./helpers/realtimeClientStub.cjs"),
       },
       "@/lib/realtime/shared": {
         COMMENT_EVENT: "comment:changed", TASK_EVENT: "task:changed",

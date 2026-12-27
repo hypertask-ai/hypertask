@@ -63,7 +63,8 @@ const channelSubscribers: Record<string, RealtimeChannelSubscriber[]> = Object.c
 
 function bindSubscriber(name: string, subscriber: RealtimeChannelSubscriber, client: RealtimeClient): void {
   for (const [event, listener] of subscriber.events) subscriber.channel?.unbind(event, listener);
-  const channel = client.allChannels().find((candidate) => candidate.name === name) ?? client.subscribe(name);
+  const registered = client.allChannels().find((candidate) => candidate.name === name);
+  const channel = registered && !registered.subscriptionCancelled ? registered : client.subscribe(name);
   subscriber.channel = channel;
   subscriber.client = client;
   for (const [event, listener] of subscriber.events) channel.bind(event, listener);
@@ -486,13 +487,7 @@ export async function connectRealtimeClient(): Promise<RealtimeClient | null> {
     const attemptGeneration = connectionGeneration;
     clientPromise = waitForVisibleDocument(document)
       .then(() => import("pusher-js"))
-      .catch(() => {
-        if (attemptGeneration !== connectionGeneration) return null;
-        clientPromise = null;
-        return null;
-      })
       .then((mod) => {
-        if (!mod) return null;
         if (
           !realtimeConnectionAttemptAllowed(
             window,
@@ -538,6 +533,11 @@ export async function connectRealtimeClient(): Promise<RealtimeClient | null> {
         removeChannelRestore = installRealtimeChannelRestore(realtimeClient);
         releaseRealtimeClientIfIdle(realtimeClient);
         return realtimeClient;
+      })
+      .catch((error: unknown) => {
+        console.warn("[realtime/client] Could not start the realtime client", error instanceof Error ? error.message : String(error));
+        if (attemptGeneration === connectionGeneration) clientPromise = null;
+        return null;
       });
   }
   return clientPromise;

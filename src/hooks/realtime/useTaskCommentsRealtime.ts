@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   connectRealtimeClient,
   releaseRealtimeClientIfIdle,
+  retainRealtimeChannel,
 } from "@/lib/realtime/client";
 import { taskChannel, COMMENT_EVENT, TASK_EVENT } from "@/lib/realtime/shared";
 import {
@@ -294,7 +295,7 @@ export function useTaskCommentsRealtime(
           teardown();
         }
 
-        const channel = client.subscribe(channelName);
+        const channel = retainRealtimeChannel(client, channelName);
         const onSubscriptionSucceeded = () => {
           if (cancelled) return;
           const recovered = fallbackActive;
@@ -335,17 +336,9 @@ export function useTaskCommentsRealtime(
         client.connection.bind("connected", onConnected);
 
         unsubscribe = () => {
-          channel.unbind(COMMENT_EVENT, refetchActivity);
-          channel.unbind(TASK_EVENT, refetchTaskAndActivity);
-          channel.unbind(
-            "pusher:subscription_succeeded",
-            onSubscriptionSucceeded
-          );
-          channel.unbind("pusher:subscription_error", onSubscriptionError);
           client.connection.unbind("state_change", onConnectionStateChange);
           client.connection.unbind("connected", onConnected);
-          client.unsubscribe(channelName);
-          releaseRealtimeClientIfIdle(client);
+          channel.release();
         };
         if (channel.subscribed) onSubscriptionSucceeded();
         onConnectionStateChange({ current: client.connection.state });
