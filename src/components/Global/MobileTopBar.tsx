@@ -4,6 +4,7 @@
 
 import { lazy, Suspense, useState, type ComponentType } from "react";
 import { usePathname } from "next/navigation";
+import { useShownPath } from "@/hooks/Task Detail/useShownPath";
 import { PanelLeft } from "lucide-react";
 import { useRecoilValue } from "@/lib/state";
 import { mobileTopBarTitleAtom } from "@/store";
@@ -13,7 +14,6 @@ import { useHydrated } from "@/hooks/General/useHydrated";
 import MobileTopBarActions from "./MobileTopBarActions";
 import PhoneTicketTopBar from "./PhoneTicketTopBar";
 import { useFlag } from "@/hooks/useFlag";
-import { useShownPath } from "@/hooks/Task Detail/useShownPath";
 import { HTPR_10911_PHONE_TICKET_PAGE_FLAG } from "@/lib/flags/definitions/htpr-10911-phone-ticket-page";
 
 const MobileTitleSheet = lazy(() => import("./MobileTitleSheet"));
@@ -36,8 +36,7 @@ const MobileTopBar = ({
   const HeaderStrip = headerStrip ?? MobileHeaderStrip;
   const phoneTicketPageOn = useFlag(HTPR_10911_PHONE_TICKET_PAGE_FLAG);
   const hydrated = useHydrated();
-  const pathname = usePathname();
-  const pathOnScreen = useShownPath(pathname);
+  const pathname = useShownPath(usePathname());
   const calendarTitle = useRecoilValue(mobileTopBarTitleAtom);
   const [showBoards, setShowBoards] = useState(false);
 
@@ -60,7 +59,7 @@ const MobileTopBar = ({
     fallbackTitle = "Search";
   }
 
-  if (phoneTicketPageOn && pathOnScreen?.startsWith("/detail")) {
+  if (phoneTicketPageOn && pathname?.startsWith("/detail")) {
     return (
       <PhoneTicketTopBar>
         <MobileTopBarActions currentUser={currentUser} onCalendar={false} hideAccount />

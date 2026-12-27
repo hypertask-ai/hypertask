@@ -1,10 +1,11 @@
 import { waitUntil } from '@vercel/functions'
 import { randomUUID } from 'node:crypto'
 import { postHogClient } from './signupAnalytics'
+import type { UserId } from '@/lib/ids'
 
 export function recordLegacyMcpRequest(
   request: Request,
-  userId: number | undefined,
+  userId: UserId | number | undefined,
   timestamp: Date,
 ): void {
   try {

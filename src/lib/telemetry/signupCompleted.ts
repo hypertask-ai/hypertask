@@ -7,9 +7,10 @@ import { strictestConsent, type SignupLinkDecision } from "@/lib/analytics/signu
 import { captureAnalyticsOccurrence, serverAnalyticsProperties } from "./analyticsOccurrences";
 import { legacyAccountCategory } from "./savedWorkAnalytics";
 import type { SignupMethod } from "./signupAnalytics";
+import type { UserId } from "@/lib/ids";
 
 export type SignupCompletedPayload = {
-  userId: number;
+  userId: UserId | number;
   signupMethod: SignupMethod;
   utmSource: string | null;
   consentAll: boolean;
@@ -19,7 +20,7 @@ export type SignupCompletedPayload = {
 };
 
 export async function enqueueSignupCompleted(db: Pick<Prisma.TransactionClient, "analyticsIntent">, input: {
-  userId: number;
+  userId: UserId | number;
   signupMethod: SignupMethod;
   utmSource?: string;
   decision: SignupLinkDecision | null;
