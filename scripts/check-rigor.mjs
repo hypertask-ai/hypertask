@@ -203,8 +203,8 @@ export function findRegressions(base, head) {
     );
   const baseCeilings = base.pillars.zeroLegacyDebt.sizeCeilings;
   const raisedCeilings = Object.entries(head.pillars.zeroLegacyDebt.sizeCeilings)
-    .filter(([file, limit]) => limit > baseCeilings[file])
-    .map(([file, limit]) => ({ counter: `zeroLegacyDebt.sizeCeilings ${file}`, base: baseCeilings[file], head: limit }));
+    .map(([file, limit]) => ({ counter: `zeroLegacyDebt.sizeCeilings ${file}`, base: baseCeilings[file] ?? 0, head: limit }))
+    .filter((row) => row.head > row.base);
   const overall = { counter: "overallPct", base: base.overallPct, head: head.overallPct };
   return [
     ...compare(WORSE_WHEN_HIGHER, (row) => row.head > row.base),

@@ -184,6 +184,17 @@ test("file-size ceilings may shrink but no single one may rise", async () => {
   assert.deepEqual(findRegressions(base, await ceilings({ "src/a.ts": 900 })), []);
 });
 
+test("a new oversized file cannot take the slot of a removed one", async () => {
+  const { findRegressions } = await load();
+  const ceilings = (limits) => evaluate({ "scripts/check-file-size.mjs": sizeScript(limits) });
+  const base = await ceilings({ "src/a.ts": 1000, "src/b.ts": 1000 });
+  for (const limit of [1000, 900]) {
+    assert.deepEqual(findRegressions(base, await ceilings({ "src/a.ts": 1000, "src/new.ts": limit })), [
+      { counter: "zeroLegacyDebt.sizeCeilings src/new.ts", base: 0, head: limit },
+    ]);
+  }
+});
+
 test("a ceiling that is not a plain number is refused", () =>
   assert.rejects(evaluate({ "scripts/check-file-size.mjs": sizeScript({ "src/a.ts": "1000 + 500" }) }), /plain numbers/));
 
