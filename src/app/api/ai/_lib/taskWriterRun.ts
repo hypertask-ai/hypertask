@@ -46,6 +46,7 @@ import { BOARD_TEMPLATE_LIMIT } from "@/app/api/ai/_lib/boardTemplateContext";
 import { authorizeIndexedRows } from "@/lib/rag/authorizeIndexedRows";
 import { searchTasks } from "@/utils/controllers/turbopuffer/turbopufferHelper";
 import { cachedInstructionsForUser } from "@/app/api/ai/_lib/promptCache";
+import type { UserId, AgentId, TeamId, ProjectId, TaskId } from "@/lib/ids";
 
 const byokProviderFlagSchema = z
   .object({
@@ -132,17 +133,17 @@ export function missingRequiredFields(body: TaskWriterRequest) {
   return !body.projectId || !body.PROMPT;
 }
 
-export function projectAccessWhere(userId: number, agentId?: string | null, teamScope?: AgentTokenTeamScope | null) {
+export function projectAccessWhere(userId: UserId | number, agentId?: AgentId | string | null, teamScope?: AgentTokenTeamScope | null) {
   return projectContentAccessWhere(userId, agentId, teamScope);
 }
 
 function relatedTicketCandidates(
   indexedRows: Promise<Awaited<ReturnType<typeof searchTasks>>>,
-  userId: number,
-  agentId: string | null | undefined,
+  userId: UserId | number,
+  agentId: AgentId | string | null | undefined,
   teamScope: AgentTokenTeamScope | null | undefined,
-  taskIds: number[],
-  jev: { projectId: number; teamId: string | null; draft: JevDuplicateDraft },
+  taskIds: (TaskId | number)[],
+  jev: { projectId: ProjectId | number; teamId: TeamId | string | null; draft: JevDuplicateDraft },
 ) {
   return indexedRows.then(async (found) => {
     const { taskRows: rows } = await authorizeIndexedRows(found, [], { userId, agentId, teamScope });
@@ -173,8 +174,8 @@ function relatedTicketCandidates(
 
 export async function prepareTaskWriterRun(
   body: TaskWriterRequest,
-  userId: number,
-  agentId?: string | null,
+  userId: UserId | number,
+  agentId?: AgentId | string | null,
   teamScope?: AgentTokenTeamScope | null,
 ) {
   if (body.existingTaskId != null) {
@@ -470,7 +471,7 @@ export async function prepareTaskWriterRun(
   };
 }
 
-async function loadTaskWriterBoardVocabulary(projectId: number, customFields?: TaskWriterCustomFieldDefinition[], boardLabels?: { id: string; value: string | null }[], principal?: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal) {
+async function loadTaskWriterBoardVocabulary(projectId: ProjectId | number, customFields?: TaskWriterCustomFieldDefinition[], boardLabels?: { id: string; value: string | null }[], principal?: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal) {
   const project = await prisma.project.findFirst({
     where: { id: projectId, ...(principal?.teamScope != null ? projectContentAccessWhere(principal.userId, principal.agentId, principal.teamScope) : {}) },
     select: {
@@ -497,7 +498,7 @@ async function loadTaskWriterBoardVocabulary(projectId: number, customFields?: T
   });
 }
 
-async function loadTaskWriterStyleExamples(projectId: number, principal?: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal) {
+async function loadTaskWriterStyleExamples(projectId: ProjectId | number, principal?: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal) {
   const sections = await prisma.section.findMany({
     where: { projectId, deleted: false },
     select: { section_title: true, isDone: true },

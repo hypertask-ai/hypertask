@@ -96,7 +96,10 @@ export function signupAttributionFromHeaders(
 }
 
 export function scheduleAnalytics(work: () => Promise<unknown>): void {
-  const promise = Promise.resolve().then(work).catch(() => undefined);
+  const promise = Promise.resolve().then(work).catch((error: unknown) => {
+    console.warn("[telemetry/signupAnalytics] Scheduled analytics work failed", error instanceof Error ? error.message : String(error));
+    return undefined;
+  });
   try {
     waitUntil(promise);
   } catch {

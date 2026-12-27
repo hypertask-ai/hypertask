@@ -65,7 +65,7 @@ export async function persistAttachmentRows(
   }
 
   if (target.inlineImages) {
-    const attachments = uploads.map((file) => ({ url: file.url, fileName: file.filename, mimeType: file.contentType }));
+    const attachments = uploads.map((file) => ({ url: file.url, fileName: file.filename, mimeType: file.contentType, size: file.pictureSize }));
     if (target.commentId !== null) {
       const comment = await db.comment.findUniqueOrThrow({ where: { id: target.commentId }, select: { text: true } });
       const text = inlineAgentImages(comment.text, { enabled: true, attachments });

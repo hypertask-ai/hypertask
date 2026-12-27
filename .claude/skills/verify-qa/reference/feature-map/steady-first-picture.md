@@ -8,6 +8,7 @@
 - `board-controls-from-first-picture` A reload of a board or the inbox draws the desktop shortcut bar and the phone's Ask AI and Create task buttons with the first picture (`src/components/ProviderGlobal/GloablProviders.tsx`, `src/hooks/General/useGlobalPathCheck.ts`, `src/lib/boardStartup/mobileControls.ts`).
 - `open-sidebar-keeps-width` Desktop. With the left sidebar expanded, a page opens with the sidebar at 130px and stays there. The page never slides to the narrow width and back (`src/components/PageComponents/Kanban/HeaderComponents/AppShellRail.tsx`, `src/app/layout.tsx`).
 - `columns-final-height` Desktop, 1024px and wider. Board columns have their final height with the first cards. The styles know the shortcut bar's 29px before the bar measures itself (`src/styles/globals.scss`). Without the bar the columns use the full height.
+- `ticket-card-complete-from-inbox` Click a ticket in the inbox. The first picture of its details card already shows the project name, the assignee names and, on a board with time tracking, the Time row. No row in the card moves when the full page arrives. A private agent of someone else never shows.
 
 ## How to get to it (user POV)
 

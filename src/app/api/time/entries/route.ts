@@ -18,6 +18,7 @@ import {
   timeNoteSchema,
   timezoneOffsetMinutesSchema,
 } from "../_lib/schemas";
+import type { UserId } from "@/lib/ids";
 
 const manualEntryBodySchema = z.object({
   taskId: positiveIntegerId("taskId"),
@@ -47,7 +48,7 @@ const notFoundResponse = () =>
 
 const serializeEntry = <T extends {
   id: number;
-  userId: number;
+  userId: UserId | number;
   note: string | null;
   startedAt: Date;
   endedAt: Date | null;

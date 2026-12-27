@@ -6,6 +6,7 @@ import type {
   TurbopufferTaskRow,
 } from "@/utils/controllers/turbopuffer/turbopufferHelper";
 import { buildTaskLink } from "@/lib/mcp-server/utils/task-link";
+import type { ProjectId } from "@/lib/ids";
 
 export const TASK_WRITER_RELATED_CANDIDATE_LIMIT = 8;
 export const TASK_WRITER_CONTEXT_BUDGET = 50;
@@ -62,7 +63,7 @@ export function mergeTaskWriterContextBudget(args: {
 }
 
 export function taskWriterCandidateUrl(args: {
-  projectId: number;
+  projectId: ProjectId | number;
   uniqueIndex: number;
 }) {
   return buildTaskLink(args.projectId, args.uniqueIndex);
@@ -70,7 +71,7 @@ export function taskWriterCandidateUrl(args: {
 
 export function formatRelatedTicketCandidates(
   rows: Array<{
-    projectId: number;
+    projectId: ProjectId | number;
     uniqueIndex: number;
     ticketNumber?: string | null;
     title?: string | null;
@@ -100,7 +101,7 @@ export function formatRelatedTicketCandidates(
 
 export function formatStyleExamples(
   rows: Array<{
-    projectId: number;
+    projectId: ProjectId | number;
     uniqueIndex: number;
     ticketNumber?: string | null;
     title?: string | null;

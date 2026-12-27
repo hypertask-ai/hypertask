@@ -4,13 +4,12 @@ const { NextRequest } = require("next/server");
 const { load } = require("./task-route-loader.cjs");
 const { stubFlags } = require("./helpers/flags.cjs");
 
-const FLAG = "htpr-7745-builtin-board-skills";
 const SCOPED = "htpr-7663-scoped-agent-skills";
 const BUILT_IN_SLUGS = ["inbox-triage", "board-triage", "catch-me-up", "decisions", "write-a-ticket"];
 
-function flags(on) {
+function flags() {
   return {
-    ...stubFlags({ [FLAG]: on, [SCOPED]: false }),
+    ...stubFlags({ [SCOPED]: false }),
     HTPR_7663_SCOPED_AGENT_SKILLS_FLAG: SCOPED,
   };
 }
@@ -22,7 +21,7 @@ function customSkill(slug, extra = {}) {
   };
 }
 
-function harness({ on, rows = [customSkill("review")] }) {
+function harness({ rows = [customSkill("review")] } = {}) {
   const base = {
     "@/lib/prisma": { default: { aI_Skill: { findMany: async (query) => rows.filter((row) => query?.where?.enabled === undefined || row.enabled === query.where.enabled) } } },
     "@/app/api/ai/_lib/editorAi": { getCurrentUserFromCookies: async () => ({ id: 985 }) },
@@ -38,7 +37,7 @@ function harness({ on, rows = [customSkill("review")] }) {
       SkillValidationError: class extends Error {}, MAX_SKILL_BODY_BYTES: 65536, parseSkillMarkdown: () => ({}), slugifySkill: (value) => value,
     },
     "@/lib/errors/reportError": { reportError: async () => {} },
-    "@/lib/flags": flags(on),
+    "@/lib/flags": flags(),
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
     "@/utils/controllers/teams/hasTeamMembershipAccess": { hasTeamMembershipAccess: async () => true },
     "@/lib/ai/tools/execution": { withToolErrors: (run) => run },
@@ -81,20 +80,8 @@ function harness({ on, rows = [customSkill("review")] }) {
   };
 }
 
-test("flag off returns no built-in skills from the API, MCP, listSkills or resolveSkills", async () => {
-  const h = harness({ on: false });
-  const { api, mcp, chat } = await h.list();
-  for (const skills of [api, mcp, chat]) {
-    assert.deepEqual(skills.map((skill) => skill.slug), ["review"]);
-    assert.equal(skills.some((skill) => skill.builtIn), false);
-  }
-  const resolved = await h.resolveSkills("/inbox-triage sort this", { userId: 985, projectId: 15 }, async () => []);
-  assert.equal(resolved.cleanedText, "/inbox-triage sort this");
-  assert.deepEqual(resolved.skills, []);
-});
-
-test("flag on lists all five built-in skills in the API, MCP and listSkills", async () => {
-  const h = harness({ on: true });
+test("lists all five built-in skills in the API, MCP and listSkills", async () => {
+  const h = harness();
   const { api, mcp, chat } = await h.list();
   for (const skills of [api, mcp, chat]) {
     assert.deepEqual(skills.map((skill) => skill.slug), ["review", ...BUILT_IN_SLUGS]);
@@ -103,8 +90,8 @@ test("flag on lists all five built-in skills in the API, MCP and listSkills", as
   assert.equal(chat.length, 6);
 });
 
-test("flag on resolves built-in skills by slash until a custom skill owns the slug", async () => {
-  const h = harness({ on: true });
+test("resolves built-in skills by slash until a custom skill owns the slug", async () => {
+  const h = harness();
   const text = BUILT_IN_SLUGS.map((slug) => `/${slug}`).join(" ");
   const resolved = await h.resolveSkills(text, { userId: 985, projectId: 15 }, async () => []);
   assert.deepEqual(resolved.skills.map((skill) => skill.slug), BUILT_IN_SLUGS);
@@ -125,7 +112,7 @@ test("flag on resolves built-in skills by slash until a custom skill owns the sl
 
 test("a board skill with a built-in slug overrides or disables it in every list", async () => {
   const rows = [customSkill("inbox-triage", { name: "Board triage rule", enabled: false })];
-  const h = harness({ on: true, rows });
+  const h = harness({ rows });
   const { api, mcp, chat } = await h.list();
   for (const skills of [api, mcp, chat]) {
     const slugged = skills.filter((skill) => skill.slug === "inbox-triage");
@@ -137,7 +124,7 @@ test("a board skill with a built-in slug overrides or disables it in every list"
 });
 
 test("an enabled personal skill resolves when a disabled board skill shares its slug", async () => {
-  const h = harness({ on: false, rows: [customSkill("review", { id: 7, enabled: false, projectId: 15, userId: null }), customSkill("review", { id: 8, enabled: true, projectId: null, userId: 985 })] });
+  const h = harness({ rows: [customSkill("review", { id: 7, enabled: false, projectId: 15, userId: null }), customSkill("review", { id: 8, enabled: true, projectId: null, userId: 985 })] });
   const resolved = await h.resolveSkills("/review Audit", { userId: 985, projectId: 15 });
   assert.deepEqual(resolved.skills.map((skill) => skill.id), [8]);
 });

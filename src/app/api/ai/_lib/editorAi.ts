@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId, TaskId, TeamId, UserId } from "@/lib/ids";
 import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
 export { escapeHtml, extractHtmlBlocks, extractImgSrcs, filterOneImagePass, normalizeTiptapOutput, reattachHtmlBlocks, reinjectMissingImages, stripCodeFences, NVC_STYLE_RULE, HOUSE_OUTPUT_STYLE, TASK_AUTHORING_STYLE, TASK_AUTHORING_WEB_STYLE, createTaskAuthoringStyle, createPromptForTiptapForwardSlash, createKanbanSystemPrompt, createTaskAndModelContext, createUploadedDocumentsContext, createTaskWriterPromptParts, SSE_HEADERS, sseFrame, createSseErrorResponse, sleep, filePartFromTaskWriterFile, createTaskWriterUserContent, taskRowToContext, commentRowToContext, createDocumentAttachmentSummary } from "./editorAiPrompts";
 export type { ProviderId, CookieUser, TaskWriterFile, SelectedModel } from "./editorAiPrompts";
@@ -36,7 +37,6 @@ import { defaultAiModelOption, getDefaultAiModelOptionForPlan, getAiModelOptionB
 import { taskWriterPickerOption } from "@/lib/taskWriterPickerAuto";
 import { resolveTeamProviderEnabled } from "@/lib/aiProviders";
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9019_SAVED_MODEL_AUTO_FLAG } from "@/lib/flags/definitions/htpr-9019-saved-model-auto";
 import { autoForcedProvider, autoModelEnabled, isAutoRequest, pickAutoModelOption } from "@/app/api/ai/_lib/autoModel";
 import { getAiFeatureModelOverride, type UserFacingModelFeature } from "@/lib/systemModelLadder";
 import { assertModelAllowedForPlan, haiku55ModelEnabled, storePlanIdForProject } from "@/app/api/ai/_lib/planGate";
@@ -116,12 +116,12 @@ function claudeAcceptsTemperature(model: string | null | undefined) {
 
 export async function selectTiptapModel(args?: {
   teamId?: unknown;
-  projectId?: number | null;
-  userId?: number | null;
-  taskId?: number | null;
-  agentId?: string | null;
+  projectId?: ProjectId | number | null;
+  userId?: UserId | number | null;
+  taskId?: TaskId | number | null;
+  agentId?: AgentId | string | null;
   teamScope?: import("@/lib/mcp/auth/types").AgentTokenTeamScope | null;
-  teamContext?: { teamId: string | null; settings: unknown };
+  teamContext?: { teamId: TeamId | string | null; settings: unknown };
 }): Promise<SelectedModel> {
   const selected = await selectTaskWriterModel({
     teamId: args?.teamId,
@@ -307,13 +307,13 @@ export async function selectTaskWriterModel(args: {
   modelOptionId?: string | null;
   byokProviderFlags?: ByokProviderFlag[] | null;
   teamId?: unknown;
-  projectId?: number | null;
-  userId?: number | null;
+  projectId?: ProjectId | number | null;
+  userId?: UserId | number | null;
   feature?: AiGatewayFeature;
   aiFeature?: UserFacingModelFeature;
-  teamContext?: { teamId: string | null; settings: unknown };
-  agentId?: string | null;
-  taskWriterAgentId?: string | null;
+  teamContext?: { teamId: TeamId | string | null; settings: unknown };
+  agentId?: AgentId | string | null;
+  taskWriterAgentId?: AgentId | string | null;
   teamScope?: import("@/lib/mcp/auth/types").AgentTokenTeamScope | null;
 }) {
   const taskWriterSonnet = args.aiFeature === "taskWriter" && Boolean(args.userId);
@@ -363,8 +363,7 @@ export async function selectTaskWriterModel(args: {
     defaultContext.haikuDefaultEnabled,
     defaultContext,
   );
-  const savedModelAutoEnabled = Boolean(args.aiFeature && typeof args.userId === "number" &&
-    await isFeatureEnabled(HTPR_9019_SAVED_MODEL_AUTO_FLAG, args.userId));
+  const savedModelAutoEnabled = Boolean(args.aiFeature && typeof args.userId === "number");
   const rawPersonalModelOptionId = args.aiFeature && (!taskWriterSonnet || savedModelAutoEnabled)
     ? await getPersonalModelOptionId(args.userId, teamContext.teamId, args.aiFeature)
     : null;
@@ -725,7 +724,7 @@ export async function selectTaskWriterModel(args: {
 
 export async function retrieveTaskWriterContext(args: {
   principal?: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal;
-  projectId: number;
+  projectId: ProjectId | number;
   projectIds?: number[];
   prompt: string;
   aiMode?: string | null;

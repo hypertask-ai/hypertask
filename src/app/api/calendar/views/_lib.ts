@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import type { Prisma, User } from "@prisma/client";
 import type {
   CalendarDisplay,
   CalendarSavedView,
@@ -6,6 +6,7 @@ import type {
   CalendarSort,
   CalendarTaskFilters,
 } from "@/models/Calendar/model";
+import type { UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { extraMinimalProjectWhere } from "@/utils/controllers/projects/getAllMinimal";
 
@@ -41,7 +42,7 @@ export const serializeCalendarView = (
   sort: view.sort as CalendarSort | null,
 });
 
-export const getAccessibleCalendarProjectIds = async (userId: number) => {
+export const getAccessibleCalendarProjectIds = async (userId: UserId | User["id"]) => {
   const projects = await prisma.project.findMany({
     where: extraMinimalProjectWhere(userId),
     select: { id: true },

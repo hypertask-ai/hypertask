@@ -1,3 +1,5 @@
+import type { UserId } from "@/lib/ids";
+
 function activityFromAgent(activityBody: unknown): Record<string, unknown> | null {
   if (activityBody === null || typeof activityBody !== "object") return null;
   const data = (activityBody as Record<string, unknown>).data;
@@ -28,7 +30,7 @@ export const actingAgentSelect = {
 
 export type ActingAgent = {
   id: string;
-  userId: number;
+  userId: UserId | number;
   displayName: string;
   photoURL: string | null;
 };

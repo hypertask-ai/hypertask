@@ -34,6 +34,9 @@ export interface InboxSplitProps {
   draftSearchQuery?: string;
 }
 
+export const ticketFromInbox = ({ task, project }: Pick<INotification, "task" | "project">) =>
+  task && project ? { ...task, project: task.project ?? { ...project, section: undefined } } : task;
+
 export const commentIdHash = (commentId: number) =>
   inboxConfig.urls.commentHash(commentId);
 

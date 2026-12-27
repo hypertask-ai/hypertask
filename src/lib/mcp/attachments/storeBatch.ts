@@ -13,6 +13,7 @@ import {
   MCP_ATTACHMENT_MAX_BATCH_BYTES,
   normalizeMime,
 } from './constants';
+import { shownPictureSize, type PictureSize } from '@/lib/media/pictureSizeFromBytes';
 import { bufferMatchesDeclaredMime } from './magicBytes';
 import { McpAttachmentFetchError, safeFetchAttachmentUrl } from './safeFetch';
 import type { ValidatedFileSpec } from './validateBody';
@@ -23,6 +24,7 @@ export interface UploadedAttachmentSpec {
   contentType: string;
   fileSize: number;
   url: string;
+  pictureSize?: PictureSize | null;
 }
 
 export interface StoredAttachmentResult {
@@ -283,6 +285,7 @@ export async function storeAttachmentBatch(
           contentType,
           fileSize: buffer.length,
           url,
+          pictureSize: shownPictureSize(buffer),
         });
         uploadCompleted = true;
         dependencies.assertOwnership();

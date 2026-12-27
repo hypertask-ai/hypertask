@@ -8,11 +8,12 @@ import {
   getBoardGithubSettings,
   saveBoardGithubRepositories,
 } from "@/lib/github/boardRepositories";
+import type { ProjectId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-type RouteContext = { params: Promise<{ projectId: string }> };
+type RouteContext = { params: Promise<Record<"projectId", string>> };
 
 const repositorySelectionSchema = z.object({
   repositoryIds: z.array(z.string()).max(50),
@@ -26,7 +27,7 @@ async function handle(request: NextRequest, context: RouteContext, mutation: boo
   if (principal.status !== "allowed") return noStore({ error: "github_unavailable" }, 503);
   if (mutation && !isTrustedMutationOrigin(request)) return noStore({ error: "forbidden" }, 403);
   const { projectId: rawProjectId } = await context.params;
-  const projectId = /^[1-9][0-9]{0,9}$/.test(rawProjectId) ? Number(rawProjectId) : NaN;
+  const projectId: ProjectId | number = /^[1-9][0-9]{0,9}$/.test(rawProjectId) ? Number(rawProjectId) : NaN;
   if (!Number.isSafeInteger(projectId) || projectId > 2147483647) return noStore({ error: "not_found" }, 404);
   let selection: z.infer<typeof repositorySelectionSchema> | undefined;
   if (mutation) {

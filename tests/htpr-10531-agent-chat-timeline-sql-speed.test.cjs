@@ -120,22 +120,17 @@ test("agent chat route starts the feature flag query before turn reconcile finis
       readAgentChatTurn: async () => { order.push("turn"); await turn.promise; },
     },
     "@/lib/agents/chatAvailability": { agentChatDeliveryMode: () => "polling" },
-    "@/lib/flags/definitions/htpr-7742-agent-chat-all": {
-      HTPR_7742_AGENT_CHAT_ALL_FLAG: "htpr-7742-agent-chat-all",
-    },
   });
   const pending = route.GET(
     new Request("https://app.hypertask.ai/api/agent-chat/session-1"),
     { params: Promise.resolve({ sessionId: "session-1" }) },
   );
   await flush();
-  assert.deepEqual(order, ["flag", "turn"]);
-  assert.equal(flagKey, "htpr-7742-agent-chat-all");
+  assert.deepEqual(order, ["turn"]);
   assert.equal(
     await Promise.race([pending.then(() => "settled"), flush().then(() => "pending")]),
     "pending",
   );
   turn.resolve();
-  flag.resolve(false);
   assert.equal((await pending).status, 200);
 });

@@ -1,3 +1,4 @@
+import type { UserId } from "@/lib/ids";
 import { randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
 
@@ -18,11 +19,11 @@ const REFRESH_WAIT_INTERVAL_MS = 250;
 type ConnectedToken = FigmaToken & {
   figmaUserName: string | null;
   refreshToken: string;
-  userId: string;
+  userId: NonNullable<FigmaToken["userId"]>;
 };
 
 async function withFigmaConnectionLock<T>(
-  userId: number,
+  userId: UserId | number,
   action: (tx: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {
   return prisma.$transaction(
@@ -40,7 +41,7 @@ const newOperationId = () => randomBytes(16).toString("base64url");
 
 function setFigmaOperation(
   tx: Prisma.TransactionClient,
-  userId: number,
+  userId: UserId | number,
   operationId: string,
   pendingUntil: Date | null,
 ) {
@@ -52,7 +53,7 @@ function setFigmaOperation(
 }
 
 async function clearPendingOperation(
-  userId: number,
+  userId: UserId | number,
   operationId: string,
 ): Promise<void> {
   await withFigmaConnectionLock(userId, async (tx) => {
@@ -83,7 +84,7 @@ async function retryFigmaPersistence<T>(action: () => Promise<T>): Promise<T> {
 }
 
 export async function connectFigmaUser(
-  userId: number,
+  userId: UserId | number,
   issueToken: () => Promise<ConnectedToken>,
 ) {
   const operationId = newOperationId();
@@ -132,7 +133,7 @@ export async function connectFigmaUser(
   }
 }
 
-export async function disconnectFigmaUser(userId: number): Promise<void> {
+export async function disconnectFigmaUser(userId: UserId | number): Promise<void> {
   const operationId = newOperationId();
   await withFigmaConnectionLock(userId, async (tx) => {
     await setFigmaOperation(tx, userId, operationId, null);
@@ -140,7 +141,7 @@ export async function disconnectFigmaUser(userId: number): Promise<void> {
   });
 }
 
-export function getFigmaConnection(userId: number) {
+export function getFigmaConnection(userId: UserId | number) {
   return prisma.figmaConnection.findUnique({
     where: { userId },
     select: { figmaUserId: true, figmaUserName: true },
@@ -148,7 +149,7 @@ export function getFigmaConnection(userId: number) {
 }
 
 async function waitForPendingRefresh(
-  userId: number,
+  userId: UserId | number,
   nowMs: number,
   deadlineMs: number,
 ): Promise<string | null | undefined> {
@@ -183,7 +184,7 @@ async function waitForPendingRefresh(
 }
 
 export async function getFigmaAccessToken(
-  userId: number,
+  userId: UserId | number,
   nowMs = Date.now(),
   deadlineMs = nowMs + FIGMA_OPERATION_TTL_MS,
 ): Promise<string | null> {

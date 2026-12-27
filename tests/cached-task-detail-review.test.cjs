@@ -129,6 +129,7 @@ test("cached network and HTTP refresh failures retry in place, while embedded be
   }
 });
 
+const { ticketFromInbox } = loadModule("src/components/notifications/inboxSplit/inboxSplitHelpers.ts");
 const inboxSource = ts.createSourceFile("inbox.tsx", read("src/components/notifications/inboxSplit/index.tsx"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const declarations = [];
 let clickCapture;
@@ -151,6 +152,7 @@ test("explicit inbox mouse rows use cached navigation with their own task and re
     const open = loadSource(`${declarations.join("\n")}\nmodule.exports = openTask;`, {}, { globals: {
       decisionCommentLinks: false,
       withDecisionCommentAnchor,
+      ticketFromInbox,
       selectedKeyboardRow: { item: { kind: "notification", notification: { ...notification, task: { ...task, id: 99 } } } },
       disableNotificationSideEffects: false,
       disableInboxFlow: false,
@@ -181,6 +183,7 @@ test("Decisions mouse rows anchor the decision comment with cached navigation", 
     const open = loadSource(`${declarations.join("\n")}\nmodule.exports = openTask;`, {}, { globals: {
       decisionCommentLinks: true,
       withDecisionCommentAnchor,
+      ticketFromInbox,
       selectedKeyboardRow: null,
       disableNotificationSideEffects: true,
       disableInboxFlow: false,

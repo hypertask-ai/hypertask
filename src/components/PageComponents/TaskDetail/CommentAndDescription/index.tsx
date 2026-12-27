@@ -3,19 +3,17 @@ import { useFlag } from "@/hooks/useFlag";
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { HTPR_10738_STEADY_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-10738-steady-ticket-rows";
 import { useThreadSettled } from "@/hooks/Task Detail/useThreadSettled";
-import React, { Suspense, useContext, useEffect, useMemo } from "react";
+import React, { useContext, useEffect, useMemo } from "react";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
-import dynamic from "next/dynamic";
 import DescriptionContainer from "./DescriptionContainer";
 import DescriptionTopRow from "./DescriptionContainer/TopRow/DescriptionTopRow";
-const DescriptionReactions = dynamic(
-  () => import("./DescriptionContainer/BottomRow/DescriptionReactions")
-);
+import DescriptionReactions from "./DescriptionContainer/BottomRow/DescriptionReactions";
 import { useDescriptionAndCommentsContext } from "@/lib/contexts/TaskDetail/DescriptionProvider";
 import UploadingDescriptionContainer from "./UploadingDescription/UploadingDescriptionContainer";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 import DescriptionSubTask from "./DescriptionContainer/DescriptionSubTasks/DescriptionSubTasks";
-import DescriptionPages from "./DescriptionContainer/DescriptionSubTasks/DescriptionPages";
+import DescriptionPages, { LinkedPageList } from "./DescriptionContainer/DescriptionSubTasks/DescriptionPages";
+import { holdPagesIntent, taskSurface } from "@/lib/pages/intents";
 import { TaskPagesProvider } from "./DescriptionContainer/DescriptionSubTasks/TaskPagesContext";
 import { IUploadingDescription } from "@/models/model";
 import { CommentsProvider } from "@/lib/contexts/CommentsContext";
@@ -198,7 +196,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
                 draftsFromTQ={draftsFromTQ}
                 reactions={(
                   <div data-task-reactions-slot className="flow-root min-h-[38px]">
-                    <Suspense fallback={null}><DescriptionReactions /></Suspense>
+                    <DescriptionReactions />
                   </div>
                 )}
               />
@@ -304,7 +302,7 @@ type DescriptionAuthor = {
 const ServerRenderedDescription = (author: DescriptionAuthor) => {
   const steadyRows = useFlag(HTPR_10738_STEADY_TICKET_ROWS_FLAG);
   const isMbl = useContext(MobileViewContext);
-  const { setCarousalItems } = useTaskContext();
+  const { setCarousalItems, currentTask } = useTaskContext();
   const { description, descriptionAttachments } = useDescriptionAndCommentsContext();
   const html = useMemo(() => (description ? linkifyHtml(description) : ""), [description]);
   return (
@@ -315,9 +313,10 @@ const ServerRenderedDescription = (author: DescriptionAuthor) => {
         <>
           <AttachmentView active={false} attachments={descriptionAttachments} setCarousalItems={setCarousalItems} compact={false} />
           <div data-task-reactions-slot className="flow-root min-h-[38px]">
-            <Suspense fallback={null}><DescriptionReactions /></Suspense>
+            <DescriptionReactions />
           </div>
           <DescriptionSubTask />
+          <LinkedPageList onLinkPage={() => currentTask && holdPagesIntent("link", taskSurface(currentTask))} />
         </>
       )}
     </DescriptionContainer>

@@ -6,13 +6,14 @@ import prisma from "@/lib/prisma";
 import { computePersonalTeamSharePct } from "../../gatewayUsage";
 import { storePlanIdForProject } from "@/app/api/ai/_lib/planGate";
 import { teamAiAllowanceUsd } from "@/lib/aiAllowancePolicy";
+import type { TeamId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 type PersonalAiUsageAllResponse = {
   teams: Array<{
-    teamId: string;
+    teamId: TeamId | string;
     teamName: string;
     fundingSource: "customer" | "managed" | "shared" | null;
     memberCount: number;

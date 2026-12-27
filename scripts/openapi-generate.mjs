@@ -6,6 +6,7 @@ import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { BODY_FIELDS, BODY_VALIDATORS, createSchemaReader, isUntyped, operationKey, QUERY_VALIDATORS } from "./openapi-schemas.mjs";
+import { createEntityComponents, declaredResponse, RESPONSE_FIELDS } from "./openapi-responses.mjs";
 
 export const SPEC_FILE = "src/generated/openapi.json";
 export const ROUTES_FILE = "src/generated/mcp-routes.json";
@@ -72,6 +73,17 @@ const IDEMPOTENCY_KEY_PARAMETER = {
   schema: { type: "string", maxLength: 256 },
 };
 const RETRY_AFTER = { "Retry-After": { description: "Seconds to wait before retrying", schema: { type: "integer" } } };
+const RATE_LIMIT_HEADERS = {
+  "X-RateLimit-Limit": { description: "Requests allowed per window, sent when the request was counted", schema: { type: "integer" } },
+  "X-RateLimit-Remaining": { description: "Requests left in the current window", schema: { type: "integer" } },
+  "X-RateLimit-Reset": { description: "Unix time in seconds when the window resets", schema: { type: "integer" } },
+};
+const RATE_LIMIT_REFS = Object.fromEntries(Object.keys(RATE_LIMIT_HEADERS).map((name) => [name, { $ref: `#/components/headers/${name}` }]));
+const SERVICE_UNAVAILABLE = {
+  description: "Duplicate protection is temporarily unavailable, so the write did not run (`idempotency_store_unavailable`). Retry with the same Idempotency-Key.",
+  headers: RETRY_AFTER,
+  content: ERROR_CONTENT,
+};
 const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const byCodeUnit = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
@@ -150,15 +162,15 @@ function handlerSource(sources, method) {
   return sources.flatMap((text) => text.split(/^(?=export\b)/m).filter((chunk) => start.test(chunk))).join("\n");
 }
 
-function successResponses(handler, sources, responseSchema) {
-  const statuses = [...new Set(Array.from(handler.matchAll(/\bstatus:\s*(20[0124])\b/g), ([, status]) => status))];
+function successResponses(handler, sources, { statuses: declared, schema, content = schema ? { "application/json": { schema } } : JSON_OBJECT }) {
+  const statuses = declared ?? [...new Set(Array.from(handler.matchAll(/\bstatus:\s*(20[0124])\b/g), ([, status]) => status))];
   const whole = sources.join("\n");
   if (statuses.length === 0 && /status:\s*404\b/.test(whole) && !/\.json\(|status:\s*2\d\d/.test(whole)) return {};
-  const content = (status) => (status === "204" ? {} : { content: responseSchema ? { "application/json": { schema: responseSchema } } : JSON_OBJECT });
-  return Object.fromEntries((statuses.length > 0 ? statuses : ["200"]).map((status) => [status, { description: SUCCESS_RESPONSES[status], ...content(status) }]));
+  const reply = (status) => (status === "204" ? {} : { headers: RATE_LIMIT_REFS, content });
+  return Object.fromEntries((statuses.length > 0 ? statuses : ["200"]).map((status) => [status, { description: SUCCESS_RESPONSES[status], ...reply(status) }]));
 }
 
-function buildOperation(method, route, job, sources, { requestSchema, queryParameters, acceptsIdempotencyKey }, responseSchema) {
+function buildOperation(method, route, job, sources, { requestSchema, queryParameters, acceptsIdempotencyKey }, response) {
   const tag = job ? job.id : UNMAPPED_TAG.name;
   const operation = {
     operationId: operationId(method, route),
@@ -175,10 +187,11 @@ function buildOperation(method, route, job, sources, { requestSchema, queryParam
     operation.requestBody = { required: false, content: JSON_OBJECT };
   }
   operation.responses = {
-    ...successResponses(handler, sources, responseSchema),
+    ...successResponses(handler, sources, response),
     ...Object.fromEntries(
       Object.entries(ERROR_RESPONSES).map(([status, [name]]) => [status, { $ref: `#/components/responses/${name}` }]),
     ),
+    ...(acceptsIdempotencyKey ? { 503: { $ref: "#/components/responses/ServiceUnavailable" } } : {}),
   };
   return operation;
 }
@@ -190,9 +203,10 @@ export function buildOpenApiSpec({ root = defaultRoot } = {}) {
   const usedTags = new Map();
   const paths = {};
   const reader = createSchemaReader(root);
+  const entities = createEntityComponents();
   const routes = discoverRoutes(root);
   const entries = new Set(routes.flatMap(({ route, methods }) => methods.map((method) => `${method} ${route}`)));
-  for (const entry of Object.keys({ ...BODY_VALIDATORS, ...BODY_FIELDS, ...QUERY_VALIDATORS })) {
+  for (const entry of Object.keys({ ...BODY_VALIDATORS, ...BODY_FIELDS, ...QUERY_VALIDATORS, ...RESPONSE_FIELDS })) {
     if (!entries.has(entry)) throw new Error(`No route serves the mapped operation ${entry}`);
   }
   const served = new Set(routes.flatMap(({ route, methods }) => methods.map((method) => operationKey(method, route))));
@@ -209,7 +223,10 @@ export function buildOpenApiSpec({ root = defaultRoot } = {}) {
       const job = jobs.get(method) ?? fallbackJob;
       const tag = job ? { name: job.id, description: job.title } : UNMAPPED_TAG;
       usedTags.set(tag.name, tag);
-      item[method.toLowerCase()] = buildOperation(method, route, job, sources, reader.readOperation(file, method, `${method} ${route}`), reader.responseSchemas.get(operationKey(method, route)));
+      const entry = `${method} ${route}`;
+      const registered = reader.responseSchemas.get(operationKey(method, route));
+      const response = registered ? { schema: entities.linkEntities(registered) } : declaredResponse(entry);
+      item[method.toLowerCase()] = buildOperation(method, route, job, sources, reader.readOperation(file, method, entry), response);
     }
     paths[nextRouteToOpenApiPath(route)] = item;
   }
@@ -230,14 +247,19 @@ export function buildOpenApiSpec({ root = defaultRoot } = {}) {
       schemas: {
         Error: ERROR_SCHEMA,
         ProblemDetails: PROBLEM_SCHEMA,
+        ...Object.fromEntries(Object.entries(entities.schemas).sort(([left], [right]) => byCodeUnit(left, right))),
       },
+      headers: RATE_LIMIT_HEADERS,
       parameters: { IdempotencyKey: IDEMPOTENCY_KEY_PARAMETER },
-      responses: Object.fromEntries(
-        Object.entries(ERROR_RESPONSES).map(([status, [name, description]]) => [
-          name,
-          { description, ...(status === "429" ? { headers: RETRY_AFTER } : {}), content: ERROR_CONTENT },
-        ]),
-      ),
+      responses: {
+        ...Object.fromEntries(
+          Object.entries(ERROR_RESPONSES).map(([status, [name, description]]) => [
+            name,
+            { description, ...(status === "429" ? { headers: { ...RETRY_AFTER, ...RATE_LIMIT_REFS } } : {}), content: ERROR_CONTENT },
+          ]),
+        ),
+        ServiceUnavailable: SERVICE_UNAVAILABLE,
+      },
     },
   };
 }
@@ -301,7 +323,7 @@ export function summarize(spec) {
     untypedWriteCount: writes.filter((operation) => !hasTypedBody(operation)).length,
     typedResponseCount: operations.filter(({ responses }) => Object.entries(responses).some(([status, { content }]) => {
       const schema = content?.["application/json"]?.schema;
-      return status < "300" && Boolean(schema?.properties ?? schema?.anyOf);
+      return status < "300" && Boolean(schema?.properties ?? schema?.anyOf ?? schema?.$ref);
     })).length,
   };
 }

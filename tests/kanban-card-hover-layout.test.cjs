@@ -19,15 +19,13 @@ const shared = {
   "@/lib/state": { useRecoilState: () => [null, empty] },
   "@/store": {},
   "@/components/Common/Tooltip": empty,
-  "@/components/Common/CommandDoorButton": empty,
-  "@/lib/flags/definitions/htpr-9005-lightning-door": { HTPR_9005_LIGHTNING_DOOR_FLAG: "htpr-9005-lightning-door" },
+  "@/components/Common/CommandDoorButton": () => React.createElement("button", { "data-door": "" }),
 };
 const HTCButton = loadComponent(
   "src/components/PageComponents/TaskDetail/TaskOptions/HTCButton.tsx",
   {
     ...shared,
     "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
-    "@/hooks/MultiPages/HTC/useDarkMode": () => ({ effectiveTheme: "light" }),
     "@/hooks/useFlag": { useFlag: () => false },
     "@/models/enums": { CommandMode: { Command: "Command" } },
   },
@@ -93,16 +91,16 @@ for (const [name, overrides] of [
     const rest = new JSDOM(renderRow(false, false, overrides));
     const hovered = new JSDOM(renderRow(true, false, overrides));
     try {
-      const restButton = rest.window.document.querySelector('img[width="16"][height="16"]');
-      const hoveredButton = hovered.window.document.querySelector('img[width="16"][height="16"]');
+      const restButton = rest.window.document.querySelector("[data-door]");
+      const hoveredButton = hovered.window.document.querySelector("[data-door]");
       assert.equal(restButton, null, "resting cards must not mount the Command button");
       assert.ok(hoveredButton, "the existing hover Command button must remain");
       const restSlot = rest.window.document.body.firstElementChild.children[1];
-      const hoveredSlot = hoveredButton.parentElement.parentElement;
+      const hoveredSlot = hoveredButton.parentElement;
       assert.ok(restSlot, "resting cards must reserve a Command button slot");
       assert.equal(restSlot.tagName, "DIV");
       assert.equal(restSlot.className, hoveredSlot.className);
-      for (const className of ["h-4", "w-[14px]", "shrink-0"]) {
+      for (const className of ["h-6", "w-6", "shrink-0"]) {
         assert.ok(restSlot.classList.contains(className), `slot must retain ${className}`);
       }
       assert.doesNotMatch(restSlot.className, /overflow-(?:hidden|clip)/,
@@ -118,9 +116,9 @@ for (const [name, overrides] of [
   });
 }
 
-test("mobile keeps the Command button absent in both hover states", () => {
+test("mobile shows the Command button in both hover states", () => {
   assert.equal(renderRow(false, true), renderRow(true, true));
-  assert.doesNotMatch(renderRow(true, true), /<img/);
+  assert.match(renderRow(true, true), /data-door/);
 });
 
 test("focused and selected containers do not introduce vertical borders or padding", () => {

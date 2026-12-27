@@ -5,11 +5,10 @@ const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const FLAG = "htpr-8957-calm-model-picker";
 const AUTO_FLAG = "htpr-7915-auto-model";
 const THINKING_FLAG = "htpr-9004-thinking-effort";
 
-async function mount(enabled, props = {}) {
+async function mount(props = {}) {
   const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "https://app.hypertask.ai/project" });
   const previousWindow = global.window;
   const previousDocument = global.document;
@@ -26,7 +25,7 @@ async function mount(enabled, props = {}) {
     "next/navigation": { useRouter: () => ({ push() {} }) },
     "next/link": { default: ({ children, ...props }) => React.createElement("a", props, children) },
     "@/hooks/useFlag": {
-      useFlag: (key) => key === FLAG ? enabled : key === AUTO_FLAG || (props.thinking && key === THINKING_FLAG),
+      useFlag: (key) => key === AUTO_FLAG || (props.thinking && key === THINKING_FLAG),
       useFlagLoaded: () => true,
     },
     "@/hooks/General/useCurrentBoardBilling": {
@@ -85,8 +84,8 @@ async function mount(enabled, props = {}) {
   return { container, cleanup };
 }
 
-test("flag on pins Auto, shows provider and price, and hides the nested menu", async () => {
-  const { container, cleanup } = await mount(true);
+test("pins Auto, shows provider and price, and hides the nested menu", async () => {
+  const { container, cleanup } = await mount();
   try {
     const trigger = container.querySelector("button[aria-expanded='false']");
     assert.ok(trigger);
@@ -114,8 +113,8 @@ test("flag on pins Auto, shows provider and price, and hides the nested menu", a
   }
 });
 
-test("flag on still lists models in the phone quick picker", async () => {
-  const { container, cleanup } = await mount(true, { mobileQuickPicker: true });
+test("still lists models in the phone quick picker", async () => {
+  const { container, cleanup } = await mount({ mobileQuickPicker: true });
   try {
     const trigger = container.querySelector("button[aria-expanded='false']");
     assert.ok(trigger);
@@ -133,8 +132,8 @@ test("flag on still lists models in the phone quick picker", async () => {
   }
 });
 
-test("flag on hides the fixed effort row while Auto is selected", async () => {
-  const { container, cleanup } = await mount(true, { auto: true });
+test("hides the fixed effort row while Auto is selected", async () => {
+  const { container, cleanup } = await mount({ auto: true });
   try {
     const trigger = container.querySelector("button[aria-expanded='false']");
     assert.ok(trigger);
@@ -149,7 +148,7 @@ test("flag on hides the fixed effort row while Auto is selected", async () => {
 });
 
 test("thinking controls stay in the calm picker for Luna", async () => {
-  const { container, cleanup } = await mount(true, { thinking: true });
+  const { container, cleanup } = await mount({ thinking: true });
   try {
     const trigger = container.querySelector("button[aria-expanded='false']");
     assert.ok(trigger);
@@ -158,20 +157,6 @@ test("thinking controls stay in the calm picker for Luna", async () => {
     assert.ok(menu);
     assert.match(menu.textContent, /Luna 6[\s\S]*Thinking/);
     assert.equal(menu.textContent.includes("Reset to default"), false);
-  } finally {
-    await cleanup();
-  }
-});
-
-test("flag off keeps the nested menu and the reset row", async () => {
-  const { container, cleanup } = await mount(false);
-  try {
-    const trigger = container.querySelector("button[aria-expanded='false']");
-    assert.ok(trigger);
-    await React.act(async () => trigger.click());
-    assert.equal(container.querySelector("[data-calm-model-picker]"), null);
-    assert.equal(container.textContent.includes("Reset to default"), true);
-    assert.match(container.textContent, /Model/);
   } finally {
     await cleanup();
   }

@@ -7,6 +7,7 @@ import {
   JEV_TRIAGE_CALL_TIMEOUT_MS, JEV_TRIAGE_CONCURRENCY, JEV_TRIAGE_MAX_ITEMS,
   buildJevTriageRequest, jevTriageBatches, parseJevTriageBatch, selectJevNoiseIds, type JevTriageItem,
 } from "@/lib/ai/jevInboxTriage";
+import type { UserId } from "@/lib/ids";
 
 export type JevTriageSkipped = "no_team" | "customer_funding" | "no_funding" | null;
 export type JevTriageResult = { noiseIds: string[]; checked: number; skipped: JevTriageSkipped };
@@ -36,7 +37,7 @@ const eachBatch = async <T,>(batches: T[], work: (batch: T) => Promise<void>) =>
   }));
 };
 
-const teamsFor = async (items: JevTriageItem[], userId: number) => {
+const teamsFor = async (items: JevTriageItem[], userId: UserId | number) => {
   const projectIds = Array.from(new Set(items.flatMap((item) => (item.projectId === null ? [] : [item.projectId]))));
   const projects = projectIds.length
     ? await prisma.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, teamId: true } })
@@ -53,7 +54,7 @@ const teamsFor = async (items: JevTriageItem[], userId: number) => {
   return grouped;
 };
 
-export async function jevInboxTriage(args: { items: JevTriageItem[]; userId: number }): Promise<JevTriageResult> {
+export async function jevInboxTriage(args: { items: JevTriageItem[]; userId: UserId | number }): Promise<JevTriageResult> {
   const apiKey = process.env.OPENROUTER_API_KEY?.trim();
   if (!apiKey) return { noiseIds: [], checked: 0, skipped: "no_funding" };
   const grouped = await teamsFor(args.items, args.userId);

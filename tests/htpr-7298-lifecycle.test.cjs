@@ -249,6 +249,7 @@ function harness({ tasks = [task(20)], pages = [page(10)], links = [link(10, 20)
     "@/utils/controllers/projects/archivedBoardTickets": { archivedBoardTicketRefusal: async () => null },
   });
   const pageService = load("src/utils/controllers/pages/pageService.ts", {
+    "@/lib/api/refusalError": {},
     "@/lib/prisma": stubs["@/lib/prisma"],
     "@/utils/controllers/projects/getAllIncludes": {},
     "@/utils/controllers/turbopuffer/turbopufferHelper": {},
