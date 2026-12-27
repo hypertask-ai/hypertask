@@ -8,7 +8,6 @@
     "src/pages/api/queues/Ai/upsertAllTasksByTeamIdInvoke.ts": "Same URL, now served by the App Router; no provider change.",
     "src/pages/api/queues/Ai/upsertAllTasksByTeamIdQueue.ts": "Same URL, now served by the App Router; no provider change.",
     "src/pages/api/queues/Ai/upsertAllTasksByTeamIdReminder.ts": "Same URL, now served by the App Router; no provider change.",
-    "src/pages/api/queues/AiSummary/generateSummaryAfterUpsertionReminder.ts": "Same URL, now served by the App Router; no provider change.",
     "src/pages/api/queues/FAST/generateCommentSummaryQueue.ts": "Same URL, now served by the App Router; no provider change.",
     "src/pages/api/queues/FAST/upsertTaskOnActivityQueue.ts": "Same URL, now served by the App Router; no provider change."
   },
@@ -92,6 +91,7 @@
     "src/pages/api/queues/AiSummary/NewTaskActivityQueue.ts": "external-webhook-or-queue",
     "src/pages/api/queues/AiSummary/NewTaskActivityReminder.ts": "external-webhook-or-queue",
     "src/pages/api/queues/AiSummary/generateSummaryAfterUpsertionQueue.ts": "external-webhook-or-queue",
+    "src/pages/api/queues/AiSummary/generateSummaryAfterUpsertionReminder.ts": "external-webhook-or-queue",
     "src/pages/api/queues/FAST/generateCommentSummary.ts": "external-webhook-or-queue",
     "src/pages/api/queues/FAST/generateSummary.ts": "external-webhook-or-queue",
     "src/pages/api/queues/FAST/generateSummaryQueue.ts": "external-webhook-or-queue",

@@ -133,7 +133,7 @@ function loadCheckoutSuccess(prisma, stripe, onSubscriptionUpdated) {
     "@/utils/helperFunctions/helperFunctions": {
       convertTimestampToDate: (timestamp) => new Date(timestamp * 1000),
     },
-    "@/lib/queues/generateSummaryAfterUpsertionReminder": {
+    "@/pages/api/queues/AiSummary/generateSummaryAfterUpsertionReminder": {
       __esModule: true,
       default: async () => {},
     },

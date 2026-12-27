@@ -1,14 +1,13 @@
-import type { Team } from "@prisma/client";
 import { scheduleJobById } from "@/lib/qstash";
 
 const QUEUE_PATH = "/api/queues/AiSummary/generateSummaryAfterUpsertionQueue";
 
-function buildJobId(teamId: Team["id"]) {
+function buildJobId(teamId: string) {
   return "generateBatchSummaries-ai-for-teamId: " + teamId;
 }
 
 export default  async function generateSummaryAfterUpsertionReminder(
-  teamId: Team["id"],
+  teamId: string,
 ) {
     const runAt = new Date(new Date().getTime() + 2 * 60000);
 

@@ -79,6 +79,7 @@
     "src/pages/api/queues/AiSummary/NewTaskActivityQueue.ts",
     "src/pages/api/queues/AiSummary/NewTaskActivityReminder.ts",
     "src/pages/api/queues/AiSummary/generateSummaryAfterUpsertionQueue.ts",
+    "src/pages/api/queues/AiSummary/generateSummaryAfterUpsertionReminder.ts",
     "src/pages/api/queues/FAST/generateCommentSummary.ts",
     "src/pages/api/queues/FAST/generateSummary.ts",
     "src/pages/api/queues/FAST/generateSummaryQueue.ts",

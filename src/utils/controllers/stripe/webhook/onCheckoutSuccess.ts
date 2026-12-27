@@ -8,7 +8,7 @@ import prisma from "@/lib/prisma";
 import { withTeamSeatBillingLock } from "@/lib/seatBillingLock";
 import type { PinnedApiVersionSubscription } from "@/lib/subscription";
 import type { ISubscriptionPlan } from "@/models/model";
-import generateSummaryAfterUpsertionReminder from "@/lib/queues/generateSummaryAfterUpsertionReminder";
+import generateSummaryAfterUpsertionReminder from "@/pages/api/queues/AiSummary/generateSummaryAfterUpsertionReminder";
 import { convertTimestampToDate } from "@/utils/helperFunctions/helperFunctions";
 
 import { applySubscriptionUpdatedWithTeamLockHeld } from "./onSubscriptionUpdated";

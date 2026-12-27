@@ -3,7 +3,6 @@ const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const names = [
-  "AiSummary/generateSummaryAfterUpsertionReminder",
   "FAST/upsertTaskOnActivityQueue",
   "FAST/generateCommentSummaryQueue",
   "Ai/upsertAllTasksByTeamIdQueue",
