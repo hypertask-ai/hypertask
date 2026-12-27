@@ -72,19 +72,19 @@ test("a provider credit failure answers 502 and files only the classified AI rep
   const { status, body } = await h.post();
 
   assert.equal(status, 502);
-  assertProblemBody(body, { success: false, error: "Insufficient credits on the AI Gateway" }, "bad_gateway");
+  assertProblemBody(body, { success: false, error: "AI service is temporarily unavailable" }, "bad_gateway");
   assert.deepEqual(h.crashReports, []);
   assert.equal(h.aiReports.length, 1);
   assert.equal(h.aiReports[0].extra.errorClass, "credit_exhausted");
 });
 
-test("an unclassified failure stays 500 and files an MCP crash report that names the real error", async () => {
+test("an unclassified failure stays 500, hides the real error from the caller and names it in the MCP crash report", async () => {
   const h = harness(async () => { throw new TypeError("draft.html is undefined"); });
 
   const { status, body } = await h.post();
 
   assert.equal(status, 500);
-  assertProblemBody(body, { success: false, error: "draft.html is undefined" }, "internal_error");
+  assertProblemBody(body, { success: false, error: "Failed to generate ticket text" }, "internal_error");
   assert.equal(h.aiReports.length, 1);
   assert.equal(h.aiReports[0].extra.errorClass, "provider_error");
   assert.equal(h.crashReports.length, 1);
