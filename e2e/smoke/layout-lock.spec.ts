@@ -80,7 +80,7 @@ function landmarks(screen: string, phone: boolean): Targets {
       'board-switch': target('[aria-label="Your Kanban boards"]'),
       inbox: target('[aria-label="Go to inbox"]'),
       search: target('.app-shell-rail [aria-label="Search"]'),
-      settings: target('[data-testid="app-shell-settings"]'),
+      account: target('[data-testid="app-shell-account"]'),
     }
     default: throw new Error(`Unknown layout screen: ${screen}`)
   }
@@ -136,6 +136,8 @@ for (const name of [...screens, 'ticket from board card']) {
     } else if (screen === 'new-task') {
       await expect(page.locator('#createTaskModal')).toBeVisible()
       await expect(page.locator('#create-task-tiptap-description').first()).toBeVisible()
+    } else if (phone && flags['htpr-10891-my-tasks-phone-cards']) {
+      await expect(page.getByTestId('my-tasks-phone-controls')).toBeVisible()
     } else {
       await expect(page.getByTestId('my-tasks-title')).toBeVisible()
     }

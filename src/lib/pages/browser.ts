@@ -61,7 +61,10 @@ export async function changePageLink({
     body: JSON.stringify({ task_id: taskId }),
   });
   if (!response.ok) {
-    const data = await response.json().catch(() => ({}));
+    const data = await response.json().catch((error: unknown) => {
+      console.warn("[pages] Could not parse the page link error response", error instanceof Error ? error.name : "unknown");
+      return {};
+    });
     throw Object.assign(new Error("Could not change the page link"), { status: response.status, response: { status: response.status, data } });
   }
 }

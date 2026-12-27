@@ -147,8 +147,20 @@ test("server bootstrap derives every private slice from the verified account", a
   };
   const bootstrap = load("src/app/api/app-shell/bootstrap/route.ts", mocks);
   assert.deepEqual(await (await bootstrap.POST()).json(), { accountId: 6 });
-  for (const file of ["src/pages/api/favorites/getFavorites.ts", "src/pages/api/users/getById.ts"]) {
-    const handler = load(file, mocks).default;
+  const favorites = load("src/app/api/favorites/getFavorites/route.ts", mocks);
+  const readFavorites = () => favorites.GET(new Request("https://example.invalid/api/favorites/getFavorites?userId=77"));
+  const signedIn = await readFavorites();
+  assert.equal(signedIn.status, 200);
+  assert.deepEqual(await signedIn.json(), { accountId: 6 });
+  session = null;
+  assert.equal((await readFavorites()).status, 401);
+  session = { userId: 6, source: "legacy", needsBridge: true, teamScope: null };
+  for (const file of ["src/app/api/users/getById/route.ts"]) {
+    const loaded = load(file, mocks);
+    const handler = loaded.default ?? (async (_request, response) => {
+      const reply = await loaded.GET(new Request("https://example.invalid/api/users/getById?userId=77"));
+      response.status(reply.status).json(await reply.json());
+    });
     const request = { method: "GET", headers: {}, query: { userId: "77" }, body: { userId: 77 } };
     const response = { statusCode: 200, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
     await handler(request, response);

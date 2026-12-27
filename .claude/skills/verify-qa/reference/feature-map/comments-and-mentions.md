@@ -246,3 +246,4 @@ must remain valid. Delete only the temporary QA fixtures.
 Targeted regression: `npm run test:file -- tests/yper4-910-agent-writing.test.cjs tests/htpr-8889-comment-writing.test.cjs tests/mcp-comments-agent-chatter-routing.test.cjs tests/htpr-7512-comment-attachments-routing.test.cjs`. The writing policy is always on since `yper4-910-agent-writing` retired in Bulk Sweep 19, so these tests no longer turn a switch off and the flag-off cases are gone.
 
 - Comment context state: `src/lib/contexts/CommentsContext/index.tsx`.
+- Emoji picker loading and the frequent-emoji sync, which logs a console warning when it fails: `src/utils/emojiLoader.tsx`.

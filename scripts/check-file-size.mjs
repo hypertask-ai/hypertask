@@ -7,17 +7,12 @@ export const MAX_LINES = 800;
 export const STATIC_DATA = new Set(["src/lib/constants/emojiData.ts"]);
 
 export const LEGACY_MAX_LINES = {
-  "src/app/[...boardURL]/LandingPage.tsx": 1243,
-  "src/app/api/ai/_lib/byokKeys.ts": 984,
+  "src/app/api/ai/_lib/byokKeys.ts": 973,
   "src/app/api/ai/_lib/sharedAllowance.ts": 1355,
-  "src/app/time/TimeComp.tsx": 1400,
-  "src/components/Modals/commands/manageColumn.tsx": 1003,
-  "src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskInfo.tsx": 1001,
-  "src/components/ProviderGlobal/GloablProviders.tsx": 1418,
+  "src/app/time/TimeComp.tsx": 1125,
   "src/components/RTE/Components/InlineDraftAiFloat.tsx": 1474,
   "src/components/RTE/TiptapCreateTaskModal.tsx": 1282,
   "src/components/commandDispatcher.ts": 1050,
-  "src/components/sidebars/leftSidebar.tsx": 975,
   "src/lib/mcp/operations/comments/operation.ts": 1217,
   "src/utils/controllers/assignees/assign.ts": 1240,
   "src/utils/controllers/stripe/createAuthorizedCheckoutSession.ts": 819,

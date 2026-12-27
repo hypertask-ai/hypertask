@@ -6,7 +6,7 @@ import path from 'node:path'
 import type { Box } from './lib/layout-lock'
 import {
   MATRIX_CHANGE_MESSAGE, MATRIX_STATES, MATRIX_WIDTHS, composerFollowsThread, describeCombo, matrixDifferences,
-  stateKey, validateMatrixFlagChanges, matrixBaselineLayout, type Anchor, type Anchors, type MatrixFlagChange, type MatrixState,
+  requiredMatrixAnchors, stateKey, validateMatrixFlagChanges, matrixBaselineLayout, type Anchor, type Anchors, type MatrixFlagChange, type MatrixState,
 } from './lib/layout-lock-matrix'
 import { FEATURE_FLAG_KEYS } from '../../src/lib/flags'
 import { createTask } from './lib/api'
@@ -240,7 +240,8 @@ for (const definition of selected) {
         if (definition.thread && await slot.count() > 0 && !await expect(slot).toHaveAttribute('data-composer-slot-settled', 'true', { timeout: 3_000 }).then(() => true, () => false)) {
           found.push(`${label}: comment box still hidden 3s after the window changed width`)
         }
-        const required = Object.keys(expected ?? {}).filter(name => width >= 768 || name !== 'ai-sidebar')
+        const matrixFlagChanges = fixture.allFlagsOn ? { entries: flagChanges, registry: FEATURE_FLAG_KEYS, flags, width } : undefined
+        const required = requiredMatrixAnchors(definition.name, width, expected, matrixFlagChanges)
         const { actual, stable } = await settle(page, definition.targets, required, matrixBaselineLayout(definition.name, width, state))
         if (width < 768) actual['ai-sidebar'] = null
         measurements.push({ label, actual })
@@ -268,7 +269,7 @@ for (const definition of selected) {
         }
         if (!expected) found.push(`${label}: no baseline recorded. ${MATRIX_CHANGE_MESSAGE}`)
         else {
-          found.push(...matrixDifferences(label, definition.name, expected, actual, fixture.allFlagsOn ? { entries: flagChanges, registry: FEATURE_FLAG_KEYS, flags } : undefined))
+          found.push(...matrixDifferences(label, definition.name, expected, actual, matrixFlagChanges))
         }
         if (found.length) {
           const missing = await describeMissing(page, definition.targets, Object.fromEntries(Object.entries(actual).filter(([name]) => width >= 768 || name !== 'ai-sidebar')))

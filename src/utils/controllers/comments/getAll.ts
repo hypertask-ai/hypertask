@@ -9,6 +9,7 @@ const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse
         try {
             const { userId } = req.query;
             const comments = await prisma.comment.findMany({
+                relationLoadStrategy: "join",
                 include: {
                     task: {
                         include: {

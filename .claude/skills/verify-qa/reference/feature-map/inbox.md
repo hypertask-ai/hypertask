@@ -33,8 +33,9 @@
 
 ## How to get to it (user POV)
 
-`https://app.hypertask.ai/inbox`. Notifications and reminders land here from
-`src/pages/api/queues/inboxReminder.ts` and `inboxQueue.ts`.
+`https://app.hypertask.ai/inbox`, or G then I on a keyboard (`src/lib/keyboard/globalGShortcuts.ts`).
+Notifications and reminders land here from
+`src/pages/api/queues/inboxReminder.ts` and `src/app/api/queues/inboxQueue/route.ts`.
 
 Open `https://app.hypertask.ai/inbox/agent/<agentId>` for one of your agents.
 Open `https://app.hypertask.ai/reminders` for saved reminders.
@@ -288,3 +289,5 @@ For Inbox Zero, capture the preview and then the unchanged inbox after Cancel.
 Archive the sandbox inbox row the reminder created.
 Clear any waiting-on person or agent you set, and restore the blocker comment if you cleared one.
 Return each flag to the mode it had before the check.
+
+- Inbox playlist restore on the ticket page: `src/lib/inbox/InboxPlaylistRestorer.tsx`.

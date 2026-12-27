@@ -21,7 +21,10 @@ async function generateStatusUpdate(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = await request.json().catch(() => null);
+  const body = await request.json().catch((error: unknown) => {
+    console.warn("[reports/status-update] invalid JSON body", { errorName: error instanceof Error ? error.name : "unknown" });
+    return null;
+  });
   const parsed = statusUpdateSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(

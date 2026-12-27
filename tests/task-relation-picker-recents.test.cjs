@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { load } = require("./task-route-loader.cjs");
+const { loadApiRoute } = require("./task-route-loader.cjs");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 function loadTypeScript(relativePath, stubs) {
@@ -26,7 +26,7 @@ function responseRecorder() {
 
 function loadRecentRoute(identity) {
   const recentCalls = [];
-  const handler = load("src/pages/api/tasks/searchAll.ts", {
+  const handler = loadApiRoute("tasks/searchAll", {
     "@/lib/auth/getSessionUser": {
       getSessionUser: async () =>
         identity && identity.status === "verified"
@@ -48,7 +48,7 @@ function loadRecentRoute(identity) {
         return { status: 200, json: [{ id: 10, title: "Allowed task" }] };
       },
     },
-  }).default;
+  });
   return { handler, recentCalls };
 }
 

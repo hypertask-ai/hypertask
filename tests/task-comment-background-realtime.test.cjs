@@ -334,7 +334,8 @@ test("a rejected realtime client starts fallback reconciliation", async () => {
 
     assert.equal(harness.intervalCount(), 1);
     assert.equal(harness.refetches.length, 1);
-    assert.equal(harness.warnings.length, 1);
+    assert.equal(harness.warnings.length, 2);
+    assert.equal(harness.warnings[0][0].message, "realtime client unavailable");
   });
 });
 

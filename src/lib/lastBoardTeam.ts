@@ -14,6 +14,7 @@ export function getLastBoardTeam(): string | null {
 export function setLastBoardTeam(teamId: TeamId | string): void {
   try {
     window.localStorage.setItem(LAST_BOARD_TEAM_KEY, teamId);
-  } catch {
+  } catch (error) {
+    console.warn("[lastBoardTeam] Could not save the last board team", error instanceof Error ? error.message : "unknown");
   }
 }

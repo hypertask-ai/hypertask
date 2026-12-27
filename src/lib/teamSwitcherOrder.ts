@@ -27,3 +27,15 @@ export const orderTeamsForSwitcher = (
         : [],
     }));
 };
+
+export const adjacentTeamForSwitcher = (
+  allTeams: ITeam[],
+  lastUsedBoards: LastUsedBoards,
+  currentTeamId: string | null,
+  direction: 1 | -1,
+): ITeam | undefined => {
+  const teams = orderTeamsForSwitcher(allTeams, lastUsedBoards);
+  const currentIndex = teams.findIndex((team) => team.id === currentTeamId);
+  if (currentIndex === -1) return teams[0];
+  return teams[(currentIndex + direction + teams.length) % teams.length];
+};

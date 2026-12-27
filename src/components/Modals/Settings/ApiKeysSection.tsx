@@ -5,7 +5,7 @@ import { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG } from "@/lib/flags/definitions/htpr
 
 import type { CSSProperties } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import axios from "axios";
+import { getJson, postJson } from "@/lib/httpClient";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
@@ -97,9 +97,8 @@ const ApiKeysSectionContent = ({ visibleProviderRows }: { visibleProviderRows: P
 
   const fetchKeys = useCallback(async () => {
     if (!teamId) return;
-    const { data } = await axios.get<{ keys: ByokKeyRow[] }>(
-      "/api/teams/byokKeys",
-      { params: { teamId } },
+    const data = await getJson<{ keys: ByokKeyRow[] }>(
+      `/api/teams/byokKeys?teamId=${encodeURIComponent(teamId)}`,
     );
     const rows = Object.fromEntries(
       data.keys.map((key) => [key.provider, key]),
@@ -174,7 +173,7 @@ const ApiKeysSectionContent = ({ visibleProviderRows }: { visibleProviderRows: P
         if (!trimmed) return;
 
         try {
-          await axios.post("/api/teams/byokKeys", {
+          await postJson("/api/teams/byokKeys", {
             apiKey: trimmed,
             provider: source,
             teamId,
@@ -216,7 +215,7 @@ const ApiKeysSectionContent = ({ visibleProviderRows }: { visibleProviderRows: P
         }
 
         try {
-          await axios.post("/api/teams/byokKeys", {
+          await postJson("/api/teams/byokKeys", {
             ...(apiKey ? { apiKey } : {}),
             baseUrl,
             gdprCompliant: next.gdprCompliant,
@@ -248,7 +247,7 @@ const ApiKeysSectionContent = ({ visibleProviderRows }: { visibleProviderRows: P
     if (!canManage || !alwaysUseThisKey) return;
 
     try {
-      await axios.post("/api/teams/byokKeys", {
+      await postJson("/api/teams/byokKeys", {
         alwaysUse,
         provider: source,
         teamId,
@@ -264,7 +263,7 @@ const ApiKeysSectionContent = ({ visibleProviderRows }: { visibleProviderRows: P
     if (!canManage) return;
 
     try {
-      await axios.post("/api/teams/byokKeys", {
+      await postJson("/api/teams/byokKeys", {
         enabled,
         provider: source,
         teamId,
@@ -284,7 +283,7 @@ const ApiKeysSectionContent = ({ visibleProviderRows }: { visibleProviderRows: P
     if (timer) clearTimeout(timer);
     setClearingKey((previous) => ({ ...previous, [source]: true }));
     try {
-      await axios.post("/api/teams/byokKeys", {
+      await postJson("/api/teams/byokKeys", {
         clearSecret: true,
         provider: source,
         teamId,
@@ -333,7 +332,7 @@ const ApiKeysSectionContent = ({ visibleProviderRows }: { visibleProviderRows: P
               modelId: customInputs.modelId.trim(),
             }
           : {};
-      const { data } = await axios.post<TestResponse>(
+      const data = await postJson<TestResponse>(
         "/api/settings/byok-test",
         {
           teamId,
@@ -344,9 +343,7 @@ const ApiKeysSectionContent = ({ visibleProviderRows }: { visibleProviderRows: P
       );
       setTestStates((previous) => ({ ...previous, [source]: data }));
     } catch (error) {
-      const status = axios.isAxiosError(error)
-        ? (error.response?.status ?? null)
-        : null;
+      const status = (error as { response?: { status?: number } } | null)?.response?.status ?? null;
       setTestStates((previous) => ({
         ...previous,
         [source]: {

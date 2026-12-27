@@ -11,7 +11,7 @@ import {
   cancelInboxReminderRevisionJob,
   cancelLegacyInboxReminderJobIfSafe,
   scheduleInboxReminderJob,
-} from "@/pages/api/queues/inboxQueue";
+} from "@/utils/controllers/reminders/inboxReminderJobs";
 import type { AgentId, TaskId } from "@/lib/ids";
 
 const REMINDER_LOCK_CLASS = 1_446_420_610;

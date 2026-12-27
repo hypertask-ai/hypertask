@@ -104,7 +104,10 @@ export async function POST(
     }
 
     const body = activityBodySchema.safeParse(
-      await request.json().catch(() => null),
+      await request.json().catch((error: unknown) => {
+        console.warn("[agent-run-activities] invalid JSON body", { errorName: error instanceof Error ? error.name : "unknown" });
+        return null;
+      }),
     );
     const input = parseAgentRunActivityInput(body.success ? body.data : null);
     const idempotencyKey = normalizeIdempotencyKey(

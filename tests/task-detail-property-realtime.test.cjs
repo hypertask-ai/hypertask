@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { load } = require("./task-route-loader.cjs");
+const { loadApiRoute } = require("./task-route-loader.cjs");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const USER_ID = 6;
@@ -73,7 +73,7 @@ test("setDueDate broadcasts task:changed to open detail views", async () => {
     "@/lib/realtime/server": { __esModule: true, ...realtimeStubs(broadcasts) },
     ...sessionStub,
   };
-  const handler = load("src/pages/api/tasks/setDueDate.ts", stubs).default;
+  const handler = loadApiRoute("tasks/setDueDate", stubs);
   const res = makeResponse();
   await handler(
     { method: "POST", body: { taskId: TASK_ID, dueDate: new Date() }, headers: requestHeaders },
@@ -104,7 +104,7 @@ test("setStartDate broadcasts task:changed to open detail views", async () => {
     "@/lib/realtime/server": { __esModule: true, ...realtimeStubs(broadcasts) },
     ...sessionStub,
   };
-  const handler = load("src/pages/api/tasks/setStartDate.ts", stubs).default;
+  const handler = loadApiRoute("tasks/setStartDate", stubs);
   const res = makeResponse();
   await handler(
     { method: "POST", body: { taskId: TASK_ID, startDate: new Date() }, headers: requestHeaders },

@@ -1,17 +1,18 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 
 let signedIn = null;
 const joins = [];
 
-const handler = loadModule("src/pages/api/members/share.ts", {
+const handler = callAppRoute(loadModule("src/app/api/members/share/route.ts", {
   "@/lib/auth/getSessionUser": { getSessionUser: async () => signedIn },
   "@/utils/controllers/members/share": { default: async (userId, shareId) => {
     joins.push({ userId, shareId });
     return { status: 200, json: { allowShare: true } };
   } },
-}).default;
+}));
 
 function call(body) {
   return new Promise((resolve) => {

@@ -5,7 +5,6 @@ const { readRefactoredSource } = require("./helpers/taskDetailTestSources.cjs");
 const root = path.resolve(__dirname, "..");
 const modules = {
   "src/pages/api/tasks/createGlobally.ts": ["../../../lib/api/task-writes/create-global-effects.ts"],
-  "src/pages/api/tasks/create.ts": ["../../../lib/api/task-writes/create-fullscreen.ts"],
   "src/components/commands.tsx": [
     "useCommandsState.ts", "boardCommandActions.ts", "commandDispatcher.ts",
     "generalCommandActions.ts", "commandModalCallbacks.ts", "commandModals.ts",
@@ -26,7 +25,7 @@ const modules = {
   ],
   "src/app/[...boardURL]/LandingPage.tsx": [
     "LandingPageShared.ts", "LandingPageSection.tsx", "useLandingSectionState.ts",
-    "useLandingBoardSurface.ts",
+    "useLandingBoardSurface.ts", "landingBoardLifecycle.ts", "../../lib/boardStartup/landingBoardEffects.ts",
   ],
   "src/app/api/ai/_lib/editorAi.ts": ["editorAiPrompts.ts", "modelProviderEditorSelection.ts"],
   "src/utils/helperFunctions/helperFunctions.ts": ["inboxHelpers.ts"],

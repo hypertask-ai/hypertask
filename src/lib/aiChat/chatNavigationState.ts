@@ -33,7 +33,8 @@ export function readChatNavigationState(key: string | null | undefined): ChatNav
       scrollAway: typeof value.scrollAway === "boolean" ? value.scrollAway : undefined,
       open: typeof value.open === "boolean" ? value.open : undefined,
     };
-  } catch {
+  } catch (error) {
+    console.warn("[chatNavigationState] Could not read the saved state", error instanceof Error ? error.name : "unknown");
     return {};
   }
 }
@@ -42,7 +43,8 @@ export function writeChatNavigationState(key: string | null | undefined, state: 
   if (!key || typeof window === "undefined") return;
   try {
     window.localStorage.setItem(key, JSON.stringify({ ...readChatNavigationState(key), ...state }));
-  } catch {
+  } catch (error) {
+    console.warn("[chatNavigationState] Could not save the state", error instanceof Error ? error.message : "unknown");
   }
 }
 

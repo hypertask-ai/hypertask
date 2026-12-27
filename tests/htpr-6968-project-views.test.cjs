@@ -147,7 +147,7 @@ function fixture(endpoint, scenario = {}) {
   if (name === "smart-split") view.board_filters = { addedFilters: [{ type: "Labels", searchPayload: [{ id: "view", value: "QA view" }] }] };
   const web = load(`src/lib/api/project-writes/views/${name}.ts`, mocks)[method];
   mocks[`@/lib/api/project-writes/views/${name}`] = { get [method]() { loads.push(method); if (scenario.loadThrows) throw new Error("Route load unavailable"); return web; } };
-  const current = ["delete-rename-view", "reset-order", "reset-to-default"].includes(name)
+  const current = name === "delete-rename-view"
     ? load(`src/pages/api/projects/views/${name}.ts`, mocks).default
     : pagesHandlerForAppRoute(load, `src/app/api/projects/views/${name}/route.ts`, mocks);
   return { current, web, effects, loads, auth };
