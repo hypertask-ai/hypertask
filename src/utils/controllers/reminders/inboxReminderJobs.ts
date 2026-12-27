@@ -1,6 +1,4 @@
-import type { NextApiRequest, NextApiResponse } from "next";
-import { cancelJobById, scheduleJobById, withQstashSignature } from "@/lib/qstash";
-import { invokeDueReminder } from "@/utils/controllers/reminders/invokeReminder";
+import { cancelJobById, scheduleJobById } from "@/lib/qstash";
 import type { IReminder } from "@/models/model";
 import prisma from "@/lib/prisma";
 
@@ -43,26 +41,3 @@ export async function cancelLegacyInboxReminderJobIfSafe(userId: number, taskId:
   await cancelJobById(`notifications-for-task-${taskId}`, INBOX_QUEUE_PATH);
   return true;
 }
-
-async function handler(req: NextApiRequest, res: NextApiResponse) {
-    const job = req.body as IReminder;
-    console.log("🚀 ~ job:", job)
-
-    try {
-      const result = await invokeDueReminder(job)
-      return res.status(200).json({ ok: true, result });
-
-    } catch (error) {
-       console.log("🚀 ~ error:", error)
-       return res.status(500).json({ ok: false });
-      
-    }
-}
-
-export default withQstashSignature(handler);
-
-export const config = {
-  api: {
-    bodyParser: false,
-  },
-};

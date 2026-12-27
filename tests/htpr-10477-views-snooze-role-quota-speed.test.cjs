@@ -72,7 +72,7 @@ function snoozeHarness(taskResult, accessResult) {
     },
     "@/lib/taskCardActions/writeLocks": { withTaskInboxWriteLock: async () => { throw new Error("unexpected write"); } },
     "@/utils/controllers/reminders/revision": { nextReminderRevision: () => new Date() },
-    "@/pages/api/queues/inboxQueue": {},
+    "@/utils/controllers/reminders/inboxReminderJobs": {},
   }).setMyTasksSnooze;
   return { set, taskGate, accessGate, started, taskResult, accessResult };
 }

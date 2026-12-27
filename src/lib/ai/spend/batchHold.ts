@@ -19,7 +19,10 @@ function parseIntent(raw: string | null): Intent | null {
   try {
     const parsed = JSON.parse(raw) as Intent;
     return parsed?.reservation?.id && (parsed.status === "held" || parsed.status === "settled") ? parsed : null;
-  } catch { return null; }
+  } catch (error) {
+    console.warn("[ai-batch-hold] stored intent is unreadable", { errorName: error instanceof Error ? error.name : "unknown" });
+    return null;
+  }
 }
 async function readIntent(id: string): Promise<Intent | null> {
   return parseIntent(await (await getRedis()).get(intentKey(id)));
@@ -67,8 +70,12 @@ export async function holdPlanBatch(args: {
     });
     await writeIntent(args.idempotencyKey, { status: "held", reservation, estimateMicroUsd });
   } catch (error) {
-    if (reservation) await settlePlanAllowance(reservation, 0, "error").catch(() => undefined);
-    await releaseOwnedKey(redis, key, lockValue).catch(() => undefined);
+    if (reservation) await settlePlanAllowance(reservation, 0, "error").catch((rollbackError: unknown) => {
+      console.warn("[ai-batch-hold] reservation rollback failed", { errorName: rollbackError instanceof Error ? rollbackError.name : "unknown" });
+    });
+    await releaseOwnedKey(redis, key, lockValue).catch((releaseError: unknown) => {
+      console.warn("[ai-batch-hold] lock release failed", { errorName: releaseError instanceof Error ? releaseError.name : "unknown" });
+    });
     throw error;
   }
 }
@@ -90,7 +97,14 @@ export async function releasePlanBatch(idempotencyKey: string): Promise<void> {
 
 export async function settleHeldBatch(args: { gatewayBatchId: string; model: string; outcomes: BatchItemOutcome[] }): Promise<void> {
   let redis: Awaited<ReturnType<typeof getRedis>>;
-  try { redis = await getRedis(); } catch { return; }
+  try {
+    redis = await getRedis();
+  } catch (error) {
+    if (process.env.REDIS_URL) {
+      console.warn("[ai-batch-hold] settlement skipped, Redis unavailable", { errorName: error instanceof Error ? error.name : "unknown" });
+    }
+    return;
+  }
   const idempotencyKey = await redis.get(gatewayKey(args.gatewayBatchId));
   const intent = idempotencyKey ? await readIntent(idempotencyKey) : null;
   if (!idempotencyKey || !intent || intent.status !== "held") return;

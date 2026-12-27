@@ -51,10 +51,12 @@ export const readCalendarSessionDraft = (
     const draft = sanitizeCalendarSessionDraft(JSON.parse(raw));
     if (draft) return draft;
     storage.removeItem(key);
-  } catch {
+  } catch (error) {
+    console.warn("[calendar-draft] read failed", { errorName: error instanceof Error ? error.name : "unknown" });
     try {
       storage.removeItem(key);
-    } catch {
+    } catch (removeError) {
+      console.warn("[calendar-draft] unreadable draft removal failed", { errorName: removeError instanceof Error ? removeError.name : "unknown" });
     }
   }
   return null;
@@ -67,7 +69,8 @@ export const writeCalendarSessionDraft = (
 ) => {
   try {
     storage.setItem(calendarSessionDraftKey(accountId), JSON.stringify(draft));
-  } catch {
+  } catch (error) {
+    console.warn("[calendar-draft] write failed", { errorName: error instanceof Error ? error.name : "unknown" });
   }
 };
 
@@ -77,7 +80,8 @@ export const clearCalendarSessionDraft = (
 ) => {
   try {
     storage.removeItem(calendarSessionDraftKey(accountId));
-  } catch {
+  } catch (error) {
+    console.warn("[calendar-draft] clear failed", { errorName: error instanceof Error ? error.name : "unknown" });
   }
 };
 
