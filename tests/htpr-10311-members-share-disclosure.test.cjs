@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 
 const SENSITIVE_USER_FIELDS = [
   "email",
@@ -102,10 +103,10 @@ function controllerHarness(row, { projectRow = null, prismaError = null } = {}) 
 }
 
 function loadHandler(membersShare) {
-  return loadModule("src/pages/api/members/share.ts", {
+  return callAppRoute(loadModule("src/app/api/members/share/route.ts", {
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 985 }) },
     "@/utils/controllers/members/share": { default: membersShare },
-  }).default;
+  }));
 }
 
 async function post(handler, body) {
