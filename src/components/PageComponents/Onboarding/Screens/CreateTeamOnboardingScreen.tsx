@@ -34,7 +34,6 @@ const CreateTeamOnboardingScreen = () => {
         
         try {
             const body = {
-                userId: currentUser.id,
                 teamTitle: trimmedTeamTitle,
                 companyRole,
                 companySize
