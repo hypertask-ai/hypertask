@@ -1,4 +1,5 @@
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 const assert = require("node:assert/strict");
 const test = require("node:test");
 
@@ -227,7 +228,6 @@ function loadPostRoute(
   createdAnnouncement = { id: 9, isWelcome: false },
 ) {
   const writes = [];
-  const corsOptions = [];
   const prismaStub = {
     __esModule: true,
     default: {
@@ -257,20 +257,17 @@ function loadPostRoute(
       ),
     },
   );
-  const handler = loadTypeScript("src/pages/api/admin/postAnnouncement.ts", {
+  const handler = callAppRoute(loadTypeScript("src/app/api/admin/postAnnouncement/route.ts", {
     "@/lib/admin/requireAnnouncementAdmin": {
-      requireAnnouncementAdmin: authorizeAdmin,
+      announcementAdminDenial: async () => (await authorizeAdmin()) ? null : { status: 401, error: "Unauthorized" },
     },
-    "nextjs-cors": {
-      __esModule: true,
-      default: async (_req, _res, options) => corsOptions.push(options),
-    },
+    "@/lib/auth/getSessionUser": {},
     "@/lib/prisma": prismaStub,
     "@/utils/controllers/announcements/createAnnouncement": {
       createAnnouncement,
     },
-  }).default;
-  return { handler, writes, corsOptions };
+  }));
+  return { handler, writes };
 }
 
 async function callPost(
@@ -298,7 +295,7 @@ test("announcement creation checks admin authorization before database writes", 
     return false;
   });
 
-  await callPost(denied.handler);
+  assert.equal((await callPost(denied.handler)).status, 401);
   assert.deepEqual(authCalls, ["denied"]);
   assert.deepEqual(denied.writes, []);
 
@@ -350,14 +347,14 @@ test("announcement creation rejects unsupported methods before authorization or 
   const result = await callPost(handler, "GET");
 
   assert.equal(result.status, 405);
-  assert.deepEqual(result.headers, { Allow: "POST" });
+  assert.equal(result.headers.allow, "POST");
   assert.equal(authCalls, 0);
   assert.deepEqual(writes, []);
 });
 
 test("announcement creation permits CORS preflight without authorization or writes", async () => {
   let authCalls = 0;
-  const { handler, writes, corsOptions } = loadPostRoute(async () => {
+  const { handler, writes } = loadPostRoute(async () => {
     authCalls += 1;
     return true;
   });
@@ -365,11 +362,7 @@ test("announcement creation permits CORS preflight without authorization or writ
   const result = await callPost(handler, "OPTIONS");
 
   assert.equal(result.status, 200);
-  assert.equal(result.ended, true);
-  assert.deepEqual(corsOptions.map(({ methods, preflightContinue }) => ({
-    methods,
-    preflightContinue,
-  })), [{ methods: ["POST"], preflightContinue: true }]);
+  assert.equal(result.body, undefined);
   assert.equal(authCalls, 0);
   assert.deepEqual(writes, []);
 });
