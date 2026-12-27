@@ -1,5 +1,6 @@
-import type { NextApiRequest, NextApiResponse } from "next";
-import { withQstashSignature } from "@/lib/qstash";
+import { z } from "zod";
+import { teamIdSchema, type TeamId } from "@/lib/ids";
+import { withQstashSignatureAppRouter } from "@/lib/qstash";
 import prisma from "@/lib/prisma"
 import { logPersonal } from "@/utils/controllers/logs/quietPersonalLog"
 import {
@@ -7,38 +8,36 @@ import {
   SummaryRetryableError,
 } from "@/app/api/ai/_lib/taskSummaries";
 
+export const runtime = "nodejs";
+
 interface ITaskLocal{
     id: number;
 }
 
-async function handler(req: NextApiRequest, res: NextApiResponse) {
+const jobSchema = z.object({ teamId: teamIdSchema }).passthrough();
+
+const POST = withQstashSignatureAppRouter(async (request) => {
   try {
-    const job = req.body as { teamId: string };
-    console.log("🚀 ~ executing job:", job)
-
-    if (await generateSummariesByTeamIdHandler(job.teamId) === "Success") {
-      return res.status(200).json({ ok: true });
-    } else {
-      throw "Error"
+    const job = jobSchema.safeParse(await request.json());
+    console.log("🚀 ~ executing job:", job.data);
+    if (!job.success) {
+      console.error("[queues/AiSummary/generateSummaryAfterUpsertionQueue] invalid job", job.error.issues);
+      return Response.json({ ok: false });
     }
+    const result = await generateSummariesByTeamIdHandler(job.data.teamId);
+    return Response.json({ ok: result === "Success" });
   } catch (error) {
-    console.log("🚀 ~ error:", error)
+    console.log("🚀 ~ error:", error);
     if (error instanceof SummaryRetryableError) {
-      return res.status(503).json({ ok: false, retry: true });
+      return Response.json({ ok: false, retry: true }, { status: 503 });
     }
-    return res.status(200).json({ ok: false });
+    return Response.json({ ok: false });
   }
-}
+});
 
-export default withQstashSignature(handler);
+export { POST, POST as GET, POST as HEAD, POST as PUT, POST as PATCH, POST as DELETE, POST as OPTIONS };
 
-export const config = {
-  api: {
-    bodyParser: false,
-  },
-};
-
-export const generateSummariesByTeamIdHandler = async(teamId:string)=>{
+const generateSummariesByTeamIdHandler = async(teamId: TeamId)=>{
 
     try {
 
