@@ -223,13 +223,13 @@ export async function POST(
       delivered: deliveryIds.length > 0 || pollingChatEnabled,
       notice: null,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("🚀 ~ POST ~ Error adding agent chat message", error);
 
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Failed to add agent chat message",
+        error: "Failed to add agent chat message",
       },
       { status: 500 }
     );
