@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { waitUntil } from "@vercel/functions";
 
+import type { TeamId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import {
   isCreateTaskMention,
@@ -206,7 +207,7 @@ export async function POST(request: NextRequest) {
 
 async function findReferencedTaskIds(
   refs: SlackTaskReferences,
-  teamId: string,
+  teamId: TeamId | string,
 ): Promise<number[]> {
   const or: Prisma.TaskWhereInput[] = [];
   if (refs.ticketNumbers.length) {
