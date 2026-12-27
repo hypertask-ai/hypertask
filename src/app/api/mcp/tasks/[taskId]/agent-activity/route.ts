@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 
 import { findTaskByIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask'
 import { loadTaskAgentLog } from '@/lib/agentRuns/taskAgentLog'
+import type { TaskId } from '@/lib/ids'
 
 export const dynamic = 'force-dynamic'
 
@@ -34,7 +35,7 @@ export async function GET(
     if (!/^\d+$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 2_147_483_647) {
       return noStore({ success: false, error: 'offset must be a non-negative integer' }, 400)
     }
-    const numericId = Number(identifier)
+    const numericId: TaskId | number = Number(identifier)
     const ticketNumber = /^[A-Za-z][A-Za-z0-9_-]*-\d+$/.test(identifier)
     if (!ticketNumber && (!/^\d+$/.test(identifier) || !Number.isSafeInteger(numericId) || numericId < 1)) {
       return noStore({ success: false, error: 'Invalid task identifier' }, 400)
