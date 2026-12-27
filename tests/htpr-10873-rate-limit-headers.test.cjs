@@ -23,6 +23,7 @@ function harness(t, { on = true, used = 0 } = {}) {
       'htpr-10150-relaxed-mcp-rate-limits': false,
       'htpr-10873-rate-limit-headers': on,
       'htpr-10896-shared-agent-rate-limit': false,
+      'htpr-11108-user-rate-limit-fallback': true,
     }),
     '@/lib/redis': { getRedis: async () => ({ incr: async () => ++count, expire: async () => 1 }) },
     '@/lib/mcp/rateLimitHeaders': rateLimitHeaders,

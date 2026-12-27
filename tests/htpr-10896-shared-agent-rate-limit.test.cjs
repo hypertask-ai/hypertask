@@ -28,13 +28,14 @@ function sharedRedis() {
   }
 }
 
-function serverInstance(redis, { shared = true } = {}) {
+function serverInstance(redis, { shared = true, userFallback = true } = {}) {
   const rateLimitHeaders = loadModule('src/lib/mcp/rateLimitHeaders.ts')
   const { checkMcpRateLimit } = loadModule('src/lib/mcp/auth/rateLimit.ts', {
     '@/lib/flags': stubFlags({
       'htpr-10150-relaxed-mcp-rate-limits': true,
       'htpr-10873-rate-limit-headers': true,
       'htpr-10896-shared-agent-rate-limit': shared,
+      'htpr-11108-user-rate-limit-fallback': userFallback,
     }),
     '@/lib/redis': { getRedis: async () => { redis.connections += 1; return redis } },
     '@/lib/mcp/rateLimitHeaders': rateLimitHeaders,
@@ -114,6 +115,15 @@ test('a person is still refused past the limit while Redis is unreachable', asyn
   assert.deepEqual(await call(person), refusedPerson)
   t.mock.timers.tick(60_000)
   assert.deepEqual(await call(person), admittedPerson('599'))
+})
+
+test('a person falls back to failing open when the user fallback flag is off', async t => {
+  freezeWindow(t)
+  const warnings = captureWarnings(t)
+  const redis = { ...sharedRedis(), incr: async () => { throw new Error('redis down') } }
+  const call = serverInstance(redis, { userFallback: false })
+  assert.deepEqual(await call(person), { status: 200, limit: null, remaining: null })
+  assert.equal(warnings.callCount(), 1)
 })
 
 test('unknown tokens never use up a signed-in person\'s calls while Redis is unreachable', async t => {

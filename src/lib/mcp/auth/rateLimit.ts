@@ -5,6 +5,7 @@ import {
   HTPR_10873_RATE_LIMIT_HEADERS_FLAG,
   HTPR_10896_SHARED_AGENT_RATE_LIMIT_FLAG,
 } from '@/lib/flags/keys';
+import { HTPR_11108_USER_RATE_LIMIT_FALLBACK_FLAG } from '@/lib/flags/definitions/htpr-11108-user-rate-limit-fallback';
 import { createHash } from 'crypto';
 import { getRedis } from '@/lib/redis';
 import { decideMcpRateLimit, MCP_RATE_LIMIT_WINDOW_SECONDS } from '@/lib/mcp/rateLimitDecision';
@@ -161,6 +162,8 @@ async function incrementSharedCount(key: string): Promise<number> {
   return count
 }
 
+const countCallInSharedRedisOnly: CallCounter = async (key) => incrementSharedCount(key)
+
 const countCallInSharedRedis: CallCounter = async (key, isAuthenticated) => {
   try {
     const { flagCacheCommand } = await import('@/lib/flags/modeCache')
@@ -190,6 +193,28 @@ async function agentCallCounter(userId: UserId | number): Promise<CallCounter> {
   } catch (error) {
     console.warn('[MCP Rate Limit] shared count flag lookup failed, counting in this process:', error)
     return countCallLocally
+  }
+}
+
+const userCounterDecisions = new Map<number, { counter: CallCounter; expiresAt: number }>()
+
+function rememberUserCounter(userId: UserId | number, counter: CallCounter): CallCounter {
+  if (userCounterDecisions.size >= MAX_LOCAL_COUNTS) userCounterDecisions.clear()
+  userCounterDecisions.set(userId, { counter, expiresAt: Date.now() + BUDGET_FLAG_TTL_MS })
+  return counter
+}
+
+async function userCallCounter(userId: UserId | number): Promise<CallCounter> {
+  const cached = userCounterDecisions.get(userId)
+  if (cached && cached.expiresAt > Date.now()) return cached.counter
+  try {
+    const { isFeatureEnabled } = await import('@/lib/flags')
+    if (typeof isFeatureEnabled !== 'function') return countCallInSharedRedis
+    const fallback = await isFeatureEnabled(HTPR_11108_USER_RATE_LIMIT_FALLBACK_FLAG, userId)
+    return fallback ? rememberUserCounter(userId, countCallInSharedRedis) : rememberUserCounter(userId, countCallInSharedRedisOnly)
+  } catch (error) {
+    console.warn('[MCP Rate Limit] user fallback flag lookup failed, counting in this process:', error)
+    return countCallInSharedRedis
   }
 }
 
@@ -236,16 +261,17 @@ export async function checkMcpRateLimit(
     const isAuthenticated = async () => authenticatedUserId(await auth()) !== 0
     const loginFailed = authContext !== undefined && !(await isAuthenticated())
     const userId = authenticatedUserId(authContext) || unverified
-    const [budget, reply, countAgentCall] = await Promise.all([
+    const [budget, reply, countAgentCall, countUserCall] = await Promise.all([
       relaxedRateLimitBudget(userId),
       rateLimitReply(userId),
       isAgentToken && !loginFailed ? agentCallCounter(userId) : countCallLocally,
+      isAgentToken ? countCallInSharedRedisOnly : userCallCounter(userId),
     ])
     if (isAgentToken) {
       const count = await countAgentCall(key, isAuthenticated)
       return reply(request, decideMcpRateLimit(count, budget.agent, windowStartSeconds, nowSeconds))
     }
-    const count = await countCallInSharedRedis(key, isAuthenticated)
+    const count = await countUserCall(key, isAuthenticated)
 
     const countOutcome = classifyMcpRateLimitCount(count, budget)
     let limit = countOutcome === 'allow' ? Math.min(budget.standard, budget.agent) : budget.agent
