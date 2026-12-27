@@ -3,6 +3,7 @@ import type { IUser } from '@/models/model'
 import { getSessionUser, type SessionUser } from '@/lib/auth/getSessionUser'
 import { isValidUser } from '@/utils/edgeHelpers'
 import prisma from '@/lib/prisma'
+import type { UserId } from '@/lib/ids'
 
 type CurrentUser = Pick<SessionUser, 'userId' | 'agentId' | 'source'>
 type CurrentUserWithProfile = CurrentUser & { user: IUser }
@@ -30,7 +31,7 @@ export async function loadCurrentUser(
   return currentUser
 }
 
-async function loadProfileFromSession(userId: number): Promise<Pick<CurrentUserWithProfile, "userId" | "user"> | null> {
+async function loadProfileFromSession(userId: UserId | number): Promise<Pick<CurrentUserWithProfile, "userId" | "user"> | null> {
   try {
     const row = await prisma.user.findUnique({
       where: { id: userId },

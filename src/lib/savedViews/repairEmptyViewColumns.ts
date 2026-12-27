@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import type { ISection } from "@/models/model";
 import prisma from "@/lib/prisma";
 import { boardColumnsForProject } from "@/utils/controllers/section/viewHelpers";
@@ -7,12 +8,12 @@ export const EMPTY_VIEW_COLUMNS_BATCH = 200;
 type EmptyViewRow = {
   id: string;
   title: string | null;
-  projectId: number;
+  projectId: ProjectId | number;
   board: string;
 };
 
 export type RepairedBoard = {
-  projectId: number;
+  projectId: ProjectId | number;
   board: string;
   views: string[];
 };

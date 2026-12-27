@@ -1,12 +1,13 @@
+import type { AgentId, ProjectId, TaskId, TeamId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { reportError } from "@/lib/errors/reportError";
 
 export type AiUsageRecord = {
-  userId: number | null;
-  teamId?: string | null;
-  projectId?: number | null;
-  taskId?: number | null;
-  agentId?: string | null;
+  userId: UserId | number | null;
+  teamId?: TeamId | string | null;
+  projectId?: ProjectId | number | null;
+  taskId?: TaskId | number | null;
+  agentId?: AgentId | string | null;
   provider: string;
   model: string;
   feature: string;

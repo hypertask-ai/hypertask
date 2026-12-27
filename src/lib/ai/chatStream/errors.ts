@@ -1,4 +1,5 @@
 import { classifySafeProviderError, providerErrorDetails, withProviderErrorDetails } from "@/app/api/ai/_lib/aiFunding";
+import type { TeamId, UserId } from "@/lib/ids";
 import { toErrorMessage } from "@/lib/api/errorMessage";
 import { z } from "zod";
 import { reportError } from "@/lib/errors/reportError";
@@ -56,7 +57,7 @@ export function includedAllowanceError(error: unknown) {
   return null;
 }
 
-export async function normalizeProviderAuthError(error: unknown, userId: number) {
+export async function normalizeProviderAuthError(error: unknown, userId: UserId | number) {
   let current: unknown = error;
   const visited = new Set<unknown>();
   for (let depth = 0; depth < 8 && current && !visited.has(current); depth += 1) {
@@ -180,7 +181,7 @@ export function userFacingErrorMessage(
   return "Sorry, something went wrong while generating a response. Please try again.";
 }
 
-export function userFacingErrorDetails(error: unknown, teamId: string | null) {
+export function userFacingErrorDetails(error: unknown, teamId: TeamId | string | null) {
   const periodKey = includedAllowanceError(error)?.periodKey;
   if (!periodKey) return {};
   return {

@@ -57,7 +57,6 @@ stub("src/lib/agentRuns/service.ts", { readAgentChatTurn: async () => ({ awaitin
 stub("src/lib/flags.ts", {
   isFeatureEnabled: async (key, userId) => {
     assert.equal(userId, 6);
-    if (key === "htpr-7742-agent-chat-all") return false;
     if (key === "htpr-7518-agent-sidebar-chats") return true;
     assert.fail(`Unexpected flag: ${key}`);
   },
@@ -81,6 +80,7 @@ stub("src/utils/controllers/projects/getAllIncludes.ts", {
   projectContentAccessWhere: () => ({}),
 });
 stub("src/lib/mcp/tasks/services.ts", {});
+stub("src/lib/mcp/idempotency/idempotentResponse.ts", {});
 stub("src/lib/mcp/routeWrapper.ts", {
   wrapMcpRoute: (handler) => handler,
   checkMcpRouteRateLimit: async () => null,

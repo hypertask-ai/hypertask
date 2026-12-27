@@ -3,6 +3,7 @@ import { chatContentScopeWhere } from "@/lib/agents/chatContentScope"
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes"
 import { TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence"
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
+import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
@@ -204,6 +205,10 @@ export async function POST(
       return { id, role, content, createdAt, proposal: serializeChatTicketProposal(ticketProposal) }
     }
 
+    const parsedProposal = parseChatTicketProposal(proposal)
+    return await withIdempotentResponse(
+      { request, operation: 'reply_chat_message', ctx, projectId: parsedProposal.proposal?.targetProjectId ?? null, requestBody: { sessionId, ...parsed.data } },
+      async (keepClaim) => {
     const target = await prisma.chatMessage.findFirst({
       where: { id: replyToMessageId, sessionId: session.id, role: 'human' },
       select: { id: true },
@@ -234,7 +239,6 @@ export async function POST(
       })
     }
 
-    const parsedProposal = parseChatTicketProposal(proposal)
     if (parsedProposal.error) {
       return NextResponse.json(
         { success: false, error: parsedProposal.error },
@@ -335,6 +339,7 @@ export async function POST(
       })
     }
 
+    keepClaim()
     if (createdProposal) {
       ;(message as { ticketProposal?: typeof createdProposal }).ticketProposal =
         createdProposal
@@ -346,6 +351,8 @@ export async function POST(
       success: true,
       message: await serialize(message),
     })
+      },
+    )
   } catch (error: any) {
     if (error instanceof TaskTeamScopeError) return NextResponse.json({ success: false, error: error.message }, { status: 404 })
     return internalServerProblem(error, request, 'Failed to add chat message')

@@ -28,20 +28,17 @@ import { ITips } from "@/models/model";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
+import { useShownPath } from "@/hooks/Task Detail/useShownPath";
 import UnseenLogo from "@/assets/test.png";
 import SeenLogo from "@/assets/output-onlinetools 1.png";
 import Image from "next/image";
 import { IAnnouncement } from "@/models/Announcements/model";
 import KBDElement from "../Common/kbd";
-import HTCLogo from "@/assets/HTC_without_text.png";
 import useHypertasksRecoilStates from "@/hooks/RecoilRoot/useHypertasksRecoilStates";
-import useDarkMode from "@/hooks/MultiPages/HTC/useDarkMode";
 import AIWriterButton from "../Common/AIWriterButton";
 import { useGlobalUIState } from "../ProviderGlobal/useGlobalUIState";
 import { useSettingsNavigation } from "../Modals/Settings/settingsNavigation";
 import { tooltipConfig } from "@/lib/configs/tooltip.config";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9005_LIGHTNING_DOOR_FLAG } from "@/lib/flags/definitions/htpr-9005-lightning-door";
 import CommandDoorButton from "../Common/CommandDoorButton";
 import { CLASS_NAME_CONSTANTS } from "@/lib/configs/general.config";
 
@@ -139,9 +136,7 @@ const BottomSettings_QuickTips = ({
   const mbl = useContext(MobileViewContext);
   const pathname = usePathname();
   const { toggleShowCommands } = useHypertasksRecoilStates();
-  const lightningDoorEnabled = useFlag(HTPR_9005_LIGHTNING_DOOR_FLAG);
   const isApple = useDeviceContext();
-  const { effectiveTheme } = useDarkMode();
   const [showAiChatInterface] = useRecoilState(showAIChatInterfaceAtom);
   const [isSidebarMode] = useRecoilState(isAiChatSidebarModeAtom);
   const appShellRailOn = useRecoilValue(appShellRailAtom) && !mbl;
@@ -217,39 +212,17 @@ const BottomSettings_QuickTips = ({
             </CircularActionButton>
           )}
 
-          {lightningDoorEnabled ? (
-            <CommandDoorButton
-              variant="bar"
-              ariaLabel="Quick commands"
-              className={`${CLASS_NAME_CONSTANTS.BOTTOM_HTC} bg-active-elementBg self-end mb-[1rem] mr-[1rem] text-white-black`}
-              tooltipLeft={tooltipConfig.settings.htc_button.left}
-              tooltipBottom={tooltipConfig.settings.htc_button.bottom}
-              onClick={(event) => {
-                event.stopPropagation();
-                toggleShowCommands();
-              }}
-            />
-          ) : null}
-          {!lightningDoorEnabled && (
-          <CircularActionButton
-            className={CLASS_NAME_CONSTANTS.BOTTOM_HTC}
-            onClick={toggleShowCommands}
-            icon={{
-              src: effectiveTheme
-                ? effectiveTheme !== "dark"
-                  ? HTCLogo.src
-                  : "/loginLogoMain.png"
-                : "/loginLogoMain.png",
-              width: 18,
-              height: 14,
-              alt: "",
+          <CommandDoorButton
+            variant="bar"
+            ariaLabel="Quick commands"
+            className={`${CLASS_NAME_CONSTANTS.BOTTOM_HTC} bg-active-elementBg self-end mb-[1rem] mr-[1rem] text-white-black`}
+            tooltipLeft={tooltipConfig.settings.htc_button.left}
+            tooltipBottom={tooltipConfig.settings.htc_button.bottom}
+            onClick={(event) => {
+              event.stopPropagation();
+              toggleShowCommands();
             }}
-            tooltipText="Hypertask Command"
-            keyCombination={[`${!isApple ? "CTRL" : "CMD"}`, "K"]}
-            tooltipPosition={tooltipConfig.settings.htc_button}
-            variant="image"
           />
-          )}
 
           <CircularActionButton
             onClick={() => openSettings()}
@@ -270,7 +243,7 @@ const BottomSettings_QuickTips = ({
 };
 
 const QuickTips = ({ boardTips, tidyBoardTips }: { boardTips: ITips[]; tidyBoardTips: ITips[] }) => {
-  const pathname = usePathname();
+  const pathname = useShownPath(usePathname());
   const searchParams = useSearchParams();
   const tutorialRequested = searchParams?.get("tutorial") === "1";
   const [tutorialStored, setTutorialStored] = useState(false);

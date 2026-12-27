@@ -8,7 +8,7 @@ import { normalizeIdempotencyKey, withIdempotency, type KeepClaim } from './idem
 type ResponseBody = Record<string, unknown>
 
 type StoredResponse = {
-  projectId: ProjectId
+  projectId: ProjectId | null
   status: number
   body: ResponseBody
 }
@@ -17,7 +17,7 @@ type IdempotentWrite = {
   request: NextRequest
   operation: string
   ctx: Pick<McpAuthContext, 'user' | 'agentId' | 'teamScope'>
-  projectId: z.input<typeof projectIdSchema>
+  projectId: z.input<typeof projectIdSchema> | null
   requestBody: unknown
   seal?: (body: ResponseBody) => ResponseBody
   open?: (body: ResponseBody) => ResponseBody
@@ -46,7 +46,7 @@ export async function withIdempotentResponse(
     if (!response.ok) throw new UnsuccessfulResponse(response)
     keepClaim()
     const body: ResponseBody = await response.json()
-    return { projectId: projectIdSchema.parse(projectId), status: response.status, body: seal ? seal(body) : body }
+    return { projectId: projectIdSchema.nullable().parse(projectId), status: response.status, body: seal ? seal(body) : body }
   }
 
   try {

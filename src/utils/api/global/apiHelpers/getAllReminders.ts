@@ -1,6 +1,7 @@
 import { getJson } from "@/lib/httpClient"
+import type { UserId } from "@/lib/ids";
 
-export const getAllReminders = async (userId:number|null):Promise<any | undefined> => {
+export const getAllReminders = async (userId: UserId | number|null):Promise<any | undefined> => {
     if (!userId) return
         try {
             const getMembersOwners = await getJson(`/api/reminders/getAll?userId=${userId}`)

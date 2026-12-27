@@ -1,5 +1,3 @@
-import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
-import { HTPR_9302_PHONE_CHAT_DRAWER_FLAG } from "@/lib/flags/definitions/htpr-9302-phone-chat-drawer";
 import { ChatScopeControl } from "./AI_Tiptap_Container";
 import { AgentSidebarChatCommands } from "./AgentSidebarChatCommands";
 import type { SidebarChatContext } from "@/app/agents/chat/agentChatTypes";
@@ -54,7 +52,6 @@ import { MOBILE_TARGET } from "@/lib/configs/general.config";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { aiTaskWriterConfig } from "@/lib/configs/aiTaskWriter.config";
-import { getMobileAiChatModelLabel } from "@/lib/aiModelOptions";
 import { useRecoilState } from "@/lib/state";
 import {
   aiChatAutoOpenSuppressedAtom,
@@ -138,7 +135,6 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
   const pathname = usePathname();
   const isFullScreenChat = pathname?.startsWith("/chat") ?? false;
   const chatCleanup = !isFullScreenChat;
-  const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
   const headerMenus = useFlag("htpr-8956-ai-chat-header-menus");
   const quietTicketOpen = pathname?.startsWith("/detail/");
   const {
@@ -163,7 +159,6 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
     ? <Loader2 size={16} className="shrink-0 animate-spin" role="status" aria-label="Chat running" />
     : null;
   const isMbl = useContext(MobileViewContext);
-  const phonePastChatDrawerEnabled = useFlag(HTPR_9302_PHONE_CHAT_DRAWER_FLAG);
   const isApple = useDeviceContext();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isOverflowOpen, setIsOverflowOpen] = useState(false);
@@ -189,7 +184,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
   const overflowRef = useRef<HTMLDivElement>(null);
   const historyEndRef = useRef<HTMLDivElement>(null);
   const historyTriggerRef = useRef<HTMLButtonElement>(null), wasPastChatDrawerOpen = useRef(false);
-  const pastChatDrawerOpen = phonePastChatDrawerEnabled && isMbl && isDropdownOpen;
+  const pastChatDrawerOpen = (isMbl) && isDropdownOpen;
   useEffect(() => {
     if (pastChatDrawerOpen) wasPastChatDrawerOpen.current = true;
     else if (wasPastChatDrawerOpen.current) { wasPastChatDrawerOpen.current = false; historyTriggerRef.current?.focus(); }
@@ -282,11 +277,11 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
     };
     const menu = (
       <div
-        id="ai-chat-session-history" role={phonePastChatDrawerEnabled && isMbl ? "dialog" : undefined} aria-modal={phonePastChatDrawerEnabled && isMbl ? true : undefined} aria-label={phonePastChatDrawerEnabled && isMbl ? "Past chats" : undefined}
-        className={cn("overflow-y-auto bg-modalBackground scrollbar-none z-popup", phonePastChatDrawerEnabled && isMbl
+        id="ai-chat-session-history" role={(isMbl) ? "dialog" : undefined} aria-modal={(isMbl) ? true : undefined} aria-label={(isMbl) ? "Past chats" : undefined}
+        className={cn("overflow-y-auto bg-modalBackground scrollbar-none z-popup", (isMbl)
           ? "fixed inset-y-0 left-0 flex h-full w-[min(20rem,85vw)] flex-col pt-[max(0.25rem,env(safe-area-inset-top))] pr-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] pl-[max(0.25rem,env(safe-area-inset-left))] shadow-[0_8px_30px_rgba(0,0,0,0.45)]"
           : cn("absolute mt-2 w-64 max-w-[calc(100vw-1rem)]", headerMenus ? "max-h-[75svh] rounded-[4px] p-1 shadow-[0_8px_30px_rgba(0,0,0,0.45)]" : "max-h-[min(60svh,15rem)] rounded-md shadow-lg", alignmentClass))}
-        style={!(phonePastChatDrawerEnabled && isMbl) && headerMenus && historyMaxHeight ? { maxHeight: historyMaxHeight } : undefined}
+        style={!(isMbl) && headerMenus && historyMaxHeight ? { maxHeight: historyMaxHeight } : undefined}
         onScroll={(event) => {
           const menu = event.currentTarget;
           if ((hasMoreSessions) && !isLoadingMoreSessions && menu.scrollTop + menu.clientHeight >= menu.scrollHeight - 40) {
@@ -309,7 +304,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
           options[next]?.scrollIntoView?.({ block: "nearest" });
         }}
       >
-        {phonePastChatDrawerEnabled && isMbl && <div className="flex justify-end px-1 pt-1"><button type="button" aria-label="Close past chats" onClick={() => setIsDropdownOpen(false)} className="flex h-11 w-11 touch-manipulation items-center justify-center rounded-[4px] text-icon-dark-gray transition-colors hover:bg-hover-active hover:text-white-black"><X size={16} strokeWidth={1.75} aria-hidden /></button></div>}
+        {(isMbl) && <div className="flex justify-end px-1 pt-1"><button type="button" aria-label="Close past chats" onClick={() => setIsDropdownOpen(false)} className="flex h-11 w-11 touch-manipulation items-center justify-center rounded-[4px] text-icon-dark-gray transition-colors hover:bg-hover-active hover:text-white-black"><X size={16} strokeWidth={1.75} aria-hidden /></button></div>}
         {agentView && sidebarChats && (
           <div
             ref={agentViewRef}
@@ -426,7 +421,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
         {!agentView && hasMoreSessions && <div ref={historyEndRef} className="h-1" aria-hidden />}
       </div>
     );
-    return phonePastChatDrawerEnabled && isMbl ? <><div aria-hidden="true" className="fixed inset-0 z-popup bg-black/40" onPointerDown={() => setIsDropdownOpen(false)} />{menu}</> : menu;
+    return (isMbl) ? <><div aria-hidden="true" className="fixed inset-0 z-popup bg-black/40" onPointerDown={() => setIsDropdownOpen(false)} />{menu}</> : menu;
   };
 
   const historyButton = (
@@ -460,9 +455,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
       <>
       <div
         data-ai-chat-mobile-header
-        className={phoneChatFullscreen
-          ? "z-sticky flex h-11 shrink-0 items-center gap-1 px-2 text-white-black"
-          : "z-10 flex min-h-[68px] items-center gap-1 px-2 py-2 text-white-black"}
+        className={"z-sticky flex h-11 shrink-0 items-center gap-1 px-2 text-white-black"}
       >
         <button
           type="button"
@@ -492,15 +485,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
             {runningIndicator}
           </div>
           )}
-          {(!sidebarChats || sidebarChats.target.kind === "ai") && !phoneChatFullscreen && <div
-            data-ai-chat-mobile-model-label
-            className="flex min-h-6 items-center gap-1 px-2 text-dense text-text-light-gray"
-          >
-            <span className="truncate">
-              {getMobileAiChatModelLabel(currentAiOption)}
-            </span>
-            <ChevronDown size={14} strokeWidth={1.75} aria-hidden />
-          </div>}
+          {false}
         </div>
         {agentsButton}
         <div className="relative shrink-0" ref={dropdownRef}>
@@ -517,7 +502,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
           <SquarePen size={20} strokeWidth={1.75} />
         </button>
       </div>
-      {phoneChatFullscreen && !pathname?.startsWith("/chat") && (!sidebarChats || sidebarChats.target.kind === "ai") && (
+      {(!pathname?.startsWith("/chat")) && (!sidebarChats || sidebarChats.target.kind === "ai") && (
         <div className="flex shrink-0 items-center justify-end px-2 pb-1 text-white-black">
           <ChatScopeControl mobile compact ticketScopeEnabled onRestoreFocus={() => editor?.commands.focus("end")} />
         </div>

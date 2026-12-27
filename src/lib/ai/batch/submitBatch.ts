@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { TeamId, UserId } from "@/lib/ids";
 
 import type { Prisma } from "@prisma/client";
 
@@ -8,8 +9,8 @@ import prisma from "@/lib/prisma";
 
 export async function submitBatch(args: {
   kind: BatchKind;
-  teamId: string;
-  userId: number;
+  teamId: TeamId | string;
+  userId: UserId | number;
   model: string;
   gatewayKey: string;
   requests: BatchTextRequest[];

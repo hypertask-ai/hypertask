@@ -2,23 +2,24 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { IProject, IProjectsAll, ITask } from "@/models/model";
 import { isBoardRevocationTombstoned } from "@/lib/boardSync/revocationTombstone";
 import { getNextRouterAwareHistoryState } from "./nextHistoryState";
+import type { UserId, ProjectId, TaskId } from "@/lib/ids";
 
 export class TaskAccessDeniedError extends Error {}
 
-export const cachedTaskDetailKey = (accountId: number, taskId: number) =>
+export const cachedTaskDetailKey = (accountId: UserId | number, taskId: TaskId | number) =>
   ["cached-task-detail", accountId, taskId] as const;
 
 export type CachedTaskDetailLocation = {
-  accountId: number;
-  taskId: number;
-  projectId: number;
+  accountId: UserId | number;
+  taskId: TaskId | number;
+  projectId: ProjectId | number;
   uniqueIndex: number;
 };
 
 export function findCachedTaskDetail(
   queryClient: QueryClient,
-  accountId: number,
-  projectId: number,
+  accountId: UserId | number,
+  projectId: ProjectId | number,
   uniqueIndex: number,
   suppliedTask?: ITask,
 ): ITask | undefined {
@@ -48,8 +49,8 @@ export function openCachedTaskDetail({
   queryClient, accountId, projectId, uniqueIndex, href, replace = false, task,
 }: {
   queryClient: QueryClient;
-  accountId: number;
-  projectId: number;
+  accountId: UserId | number;
+  projectId: ProjectId | number;
   uniqueIndex: number;
   href: string;
   replace?: boolean;
@@ -75,7 +76,7 @@ export function openSavedComposeTask(fastOpen: boolean, openCached: () => boolea
 
 export function cachedTaskDetailLocation(
   pathname: string | null,
-  accountId: number | null,
+  accountId: UserId | number | null,
   state: { cachedTaskDetail?: CachedTaskDetailLocation } | null,
 ): CachedTaskDetailLocation | undefined {
   const location = state?.cachedTaskDetail;
@@ -83,4 +84,40 @@ export function cachedTaskDetailLocation(
   if (pathname !== `/detail/project-${location.projectId}/${location.uniqueIndex}`) return;
   if (isBoardRevocationTombstoned(accountId, location.projectId)) return;
   return location;
+}
+
+const LONGEST_HELD_PICTURE_MS = 1000;
+let newPicture: { drawn: Promise<void>; show: () => void } | undefined;
+
+export const shownTicketPath = () => [...document.querySelectorAll<HTMLElement>("#title-input")]
+  .find((title) => title.getClientRects().length > 0)
+  ?.closest("[data-task-detail-path]")?.getAttribute("data-task-detail-path");
+
+export function holdPictureOnWayToBoard(event: NavigateEvent) {
+  if (event.navigationType !== "traverse" || !event.canIntercept || event.hasUAVisualTransition ||
+      !document.startViewTransition || new URL(event.destination.url).pathname !== "/project" ||
+      window.location.pathname === "/project" || !shownTicketPath()) return;
+  let show = () => {};
+  const drawn = new Promise<void>((resolve) => {
+    show = resolve;
+    window.setTimeout(resolve, LONGEST_HELD_PICTURE_MS);
+  });
+  newPicture = { drawn, show };
+  event.intercept({ focusReset: "manual", handler: () => drawn });
+}
+
+export function leaveTicket(leave: () => void) {
+  if (!newPicture) return leave();
+  const { drawn } = newPicture;
+  const swap = document.startViewTransition(async () => {
+    leave();
+    await drawn;
+    await new Promise((scrollRestored) => window.setTimeout(scrollRestored, 0));
+  });
+  void Promise.allSettled([swap.ready]).then(() => swap.skipTransition());
+}
+
+export function showNewPicture() {
+  newPicture?.show();
+  newPicture = undefined;
 }

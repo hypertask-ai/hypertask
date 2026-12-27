@@ -1,17 +1,18 @@
+import type { ProjectId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { fetchInstallationToken } from "@/lib/github/appApi";
 import type { ParsedGithubPullRequestUrl } from "./githubPullRequests";
 
 type BoardPullRequestAccessDependencies = {
   db?: Pick<typeof prisma, "boardGithubRepository">;
-  enabled?: (userId: number) => Promise<boolean>;
+  enabled?: (userId: UserId | number) => Promise<boolean>;
   installationToken?: (installationId: string, repositoryId: string) => Promise<string>;
 };
 
 export async function boardPullRequestAuthorization(
-  projectId: number,
+  projectId: ProjectId | number,
   parsed: ParsedGithubPullRequestUrl,
-  userId: number,
+  userId: UserId | number,
   {
     db = prisma,
     enabled = (id: number) =>

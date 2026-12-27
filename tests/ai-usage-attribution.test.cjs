@@ -19,8 +19,8 @@ test("AiUsage stores indexed historical task and agent attribution", () => {
   assert.match(schema, /@@index\(\[agentId, createdAt\]\)/);
   assert.match(migration, /ADD COLUMN "taskId" INTEGER/);
   assert.match(migration, /ADD COLUMN "agentId" TEXT/);
-  assert.match(recorder, /taskId\?: number \| null/);
-  assert.match(recorder, /agentId\?: string \| null/);
+  assert.match(recorder, /taskId\?: TaskId \| number \| null/);
+  assert.match(recorder, /agentId\?: AgentId \| string \| null/);
 });
 
 test("ticket-scoped AI entry points pass their task attribution", () => {

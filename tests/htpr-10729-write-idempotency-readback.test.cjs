@@ -12,8 +12,8 @@ const { fixture, loader, ctx } = require("./htpr-7582-fixtures.cjs");
 const root = path.resolve(__dirname, "..");
 const bin = path.join(root, ".claude/skills/verify-mcp-api/bin/ht-verify-api");
 
-async function drive(t, { replay = true, refuseChanged = true, removable = true, board } = {}) {
-  const tasks = [], keys = new Map(), requests = [];
+async function drive(t, { replay = true, refuseChanged = true, removable = true, board, forbidDefault = false, projects = [] } = {}) {
+  const tasks = [], keys = new Map(), requests = [], archivedBoards = [];
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://fixture");
     requests.push(`${req.method} ${url.pathname}`);
@@ -21,7 +21,14 @@ async function drive(t, { replay = true, refuseChanged = true, removable = true,
     for await (const chunk of req) raw += chunk;
     const body = raw ? JSON.parse(raw) : null;
     const reply = (status, json, type = "application/json") => res.writeHead(status, { "content-type": type }).end(JSON.stringify(json));
+    if (url.pathname === "/api/mcp/projects") return reply(200, { success: true, projects });
+    if (url.pathname === "/api/mcp/projects/create") return reply(200, { success: true, project: { id: 9901, title: body.title, status: "Normal" } });
+    if (url.pathname === "/api/mcp/projects/archive") {
+      archivedBoards.push(body);
+      return reply(200, { success: true });
+    }
     if (url.pathname.endsWith("/create")) {
+      if (forbidDefault && body.project_id === 7049) return reply(403, { success: false, code: "forbidden" }, "application/problem+json");
       const key = req.headers["idempotency-key"];
       const known = replay ? keys.get(key) : undefined;
       if (known?.raw === raw) return reply(200, { success: true, task: known.task, idempotent_replayed: true });
@@ -47,13 +54,27 @@ async function drive(t, { replay = true, refuseChanged = true, removable = true,
   const run = await promisify(execFile)(bin, [...args, ...(board === undefined ? [] : ["--board", board])], { env: { ...process.env, HYPERTASKS_JWT_TOKEN: "htpr-10729-token" } })
     .then((result) => ({ ...result, code: 0 }), (error) => error);
   const result = JSON.parse(run.stdout);
-  return { code: run.code, error: result.error, failed: result.data.checks.filter((check) => !check.ok).map((check) => check.name), tasks, requests };
+  return { code: run.code, error: result.error, failed: result.data.checks.filter((check) => !check.ok).map((check) => check.name), tasks, requests, archivedBoards };
 }
 
 test("two creates with one key make one task on the sandbox, which is then deleted", async (t) => {
   const run = await drive(t);
   assert.deepEqual([run.code, run.failed], [0, []]);
   assert.deepEqual(run.tasks.map(({ projectId, status }) => ({ projectId, status })), [{ projectId: 7049, status: "Deleted" }]);
+});
+
+test("when default board 7049 returns 403, the drive falls back to an accessible non-production board", async (t) => {
+  const run = await drive(t, { forbidDefault: true, projects: [{ id: 15, status: "Normal" }, { id: 8844, status: "Normal" }] });
+  assert.deepEqual([run.code, run.failed], [0, []]);
+  assert.deepEqual(run.tasks.map(({ projectId, status }) => ({ projectId, status })), [{ projectId: 8844, status: "Deleted" }]);
+  assert.deepEqual(run.archivedBoards, []);
+});
+
+test("when default board 7049 returns 403 and only production boards exist, the drive creates and deletes a temporary board", async (t) => {
+  const run = await drive(t, { forbidDefault: true, projects: [{ id: 15, status: "Normal" }] });
+  assert.deepEqual([run.code, run.failed], [0, []]);
+  assert.deepEqual(run.tasks.map(({ projectId, status }) => ({ projectId, status })), [{ projectId: 9901, status: "Deleted" }]);
+  assert.deepEqual(run.archivedBoards, [{ project_id: 9901, status: "Deleted" }]);
 });
 
 test("a server that creates a task for a changed body fails the drive and both tasks are deleted", async (t) => {

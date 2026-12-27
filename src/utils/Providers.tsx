@@ -3,6 +3,7 @@ import { ReactNode, useContext, useEffect, useMemo, useRef, useState } from "rea
 import { FirstScreenSurfaceProvider } from "@/lib/firstScreen/SurfaceContext";
 import { getBoardDocument, type BoardDocument } from "@/lib/firstScreen/boardDocument";
 import { adoptBoardDocument, excludeBoardDocumentRestore } from "@/lib/firstScreen/boardAdoption";
+import { HTPR_10737_INBOX_LIST_FIRST_FLAG } from "@/lib/flags/definitions/htpr-10737-inbox-list-first";
 import { getInboxDocument, type InboxDocument } from "@/lib/firstScreen/inboxDocument";
 import { adoptInboxDocument, excludeInboxDocumentRestore } from "@/lib/firstScreen/inboxAdoption";
 import { getTicketShellSeed, type TicketShellSeed } from "@/lib/firstScreen/ticketShell";
@@ -31,7 +32,7 @@ import ThemeListener from "@/lib/contexts/ThemeListener";
 import { MobileBlockingProvider } from "@/lib/contexts/mobileBlockingContext";
 import { TourProvider } from "@/lib/contexts/TourContext";
 import { shouldDehydratePersistedQuery } from "@/utils/queryPersistence";
-import { FeatureFlagProvider, featureFlagsQueryKey } from "@/hooks/useFlag";
+import { FeatureFlagProvider, featureFlagsQueryKey, useFlag } from "@/hooks/useFlag";
 import {
   createQueryPersister,
   type DisposableQueryPersister,
@@ -90,11 +91,13 @@ const savedPreferenceInitialValues = (display: SavedCookieBoardDisplay): StateIn
     [tableColumnWidthsAtom, display.board.tableWidths], [tableTitleWrapAtom, display.board.tableTitleWrap],
     [keepAiChatClosedAtom, display.board.keepChatClosed ?? false], [openAiChatByDefaultAtom, display.board.openChat],
     [aiChatAutoOpenSuppressedAtom, display.board.chatSuppressed], [aiChatPinnedAtom, display.board.chatPinned]];
-  if (display.board.chatWidth !== undefined && display.board.chatSidebarMode !== undefined) {
-    values.push([aiChatSidebarWidthPxAtom, display.board.chatWidth], [isAiChatSidebarModeAtom, display.board.chatSidebarMode]);
-  }
-  return values;
+  return [...values, ...savedChatColumnInitialValues(display)];
 };
+
+const savedChatColumnInitialValues = ({ board: { chatWidth, chatSidebarMode } }: SavedCookieBoardDisplay): StateInitialValues[number][] =>
+  chatWidth !== undefined && chatSidebarMode !== undefined
+    ? [[aiChatSidebarWidthPxAtom, chatWidth], [isAiChatSidebarModeAtom, chatSidebarMode]]
+    : [];
 
 const savedInboxPreferenceInitialValues = (snapshot: InboxDocument, display: SavedCookieBoardDisplay): StateInitialValues[number][] => [
   [appShellRailAtom, display.board.railOn], [appShellRailExpandedAtom, !display.railCollapsed],
@@ -251,7 +254,13 @@ function GatedStateRoot({ snapshot, shell, authenticatedUserId, children }: {
   authenticatedUserId: number | null;
   children: ReactNode;
 }) {
-  const initialValues = stateInitialValues(snapshot, shell?.display ? enforcedDisplaySeeder(shell.display) : null, authenticatedUserId ?? 0, enforcedDisplaySeeder);
+  const savedValues = stateInitialValues(snapshot, shell?.display ? enforcedDisplaySeeder(shell.display) : null, authenticatedUserId ?? 0, enforcedDisplaySeeder);
+  const inboxListFirst = useFlag(HTPR_10737_INBOX_LIST_FIRST_FLAG);
+  const inbox = getInboxDocument(snapshot, authenticatedUserId ?? 0);
+  const inboxDisplay = inbox && enforcedDisplaySeeder(inbox.display as BoardDisplay);
+  const initialValues = inboxListFirst && savedValues && inboxDisplay
+    ? [...savedValues, ...savedChatColumnInitialValues(inboxDisplay)]
+    : savedValues;
   return (
     <StateRoot key={`state-account-${authenticatedUserId ?? "guest"}`} initialValues={initialValues}>
       {children}

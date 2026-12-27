@@ -15,6 +15,7 @@ import {
   getFigmaUserName,
   verifyFigmaOAuthAttempt,
 } from "@/lib/figma/oauth";
+import type { UserId } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -65,7 +66,7 @@ export async function GET(request: NextRequest) {
   if (!code || code.length > 4096) return fail(request, "missing_code");
 
   try {
-    const connection = await connectFigmaUser(principal.userId, async () => {
+    const connection = await connectFigmaUser(principal.userId satisfies UserId | number, async () => {
       const token = await exchangeFigmaCode(
         {
           code,
@@ -83,7 +84,7 @@ export async function GET(request: NextRequest) {
       return { ...token, figmaUserName } as typeof token & {
         figmaUserName: string | null;
         refreshToken: string;
-        userId: string;
+        userId: NonNullable<typeof token.userId>;
       };
     });
     if (!connection) throw new Error("Figma connection was superseded");

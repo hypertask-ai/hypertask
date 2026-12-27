@@ -1,3 +1,4 @@
+import type { AgentId } from '@/lib/ids'
 import { TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence"
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
@@ -24,7 +25,7 @@ const noStore = (body: Record<string, unknown>, status = 200) =>
 
 async function getAgent(
   request: NextRequest,
-  context: { params: Promise<{ agentId: string }> }
+  context: { params: Promise<{ agentId: AgentId | string }> }
 ) {
   const { agentId } = await context.params
   return handleGetAgentRequest(request, agentId)
@@ -34,9 +35,9 @@ export const { GET } = { GET: wrapMcpRoute(getAgent) }
 
 export async function POST(
   request: NextRequest,
-  context: { params: Promise<{ agentId: string }> }
+  context: { params: Promise<{ agentId: AgentId | string }> }
 ) {
-  return wrapMcpRoute(async (request: NextRequest, context: { params: Promise<{ agentId: string }> }) => {
+  return wrapMcpRoute(async (request: NextRequest, context: { params: Promise<{ agentId: AgentId | string }> }) => {
   const { agentId } = await context.params
   if (agentId !== 'runs') {
     return noStore({ success: false, error: 'Not found' }, 404)
@@ -85,9 +86,9 @@ export async function POST(
 
 export async function DELETE(
   request: NextRequest,
-  context: { params: Promise<{ agentId: string }> }
+  context: { params: Promise<{ agentId: AgentId | string }> }
 ) {
-  return wrapMcpRoute(async (request: NextRequest, context: { params: Promise<{ agentId: string }> }) => {
+  return wrapMcpRoute(async (request: NextRequest, context: { params: Promise<{ agentId: AgentId | string }> }) => {
   const { agentId } = await context.params
   return handleDeleteAgentRequest(request, agentId)
 
@@ -96,9 +97,9 @@ export async function DELETE(
 
 export async function PATCH(
   request: NextRequest,
-  context: { params: Promise<{ agentId: string }> }
+  context: { params: Promise<{ agentId: AgentId | string }> }
 ) {
-  return wrapMcpRoute(async (request: NextRequest, context: { params: Promise<{ agentId: string }> }) => {
+  return wrapMcpRoute(async (request: NextRequest, context: { params: Promise<{ agentId: AgentId | string }> }) => {
   const { agentId } = await context.params
   return handlePatchAgentRequest(request, agentId)
 

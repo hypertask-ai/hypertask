@@ -1,3 +1,4 @@
+import type { ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
 import { userIdSchema } from "@/lib/identity";
 import { isPlanLimitReachedError } from "@/lib/planLimits";
 import type { Prisma } from "@prisma/client";
@@ -589,9 +590,9 @@ async function archiveInbox(actor: SlackActor, notificationId: number): Promise<
 }
 
 async function setPriority(
-  taskId: number,
-  projectId: number,
-  sectionId: number | null,
+  taskId: TaskId | number,
+  projectId: ProjectId | number,
+  sectionId: SectionId | number | null,
   value: string,
   user: IUser,
 ): Promise<void> {
@@ -667,7 +668,7 @@ async function listAccessibleProjectIds(actor: SlackActor): Promise<number[]> {
   ).map((project) => project.id);
 }
 
-async function resolveSection(projectId: number, reference: string) {
+async function resolveSection(projectId: ProjectId | number, reference: string) {
   const numericId = /^\d+$/.test(reference.trim()) ? Number(reference) : null;
   return prisma.section.findFirst({
     where: {
@@ -686,7 +687,7 @@ async function findTask(actor: SlackActor, ticket: string): Promise<SlackTaskVie
   return task ? mapSlackTask(task, actor.user.id) : null;
 }
 
-async function findTaskById(actor: SlackActor, taskId: number): Promise<SlackTaskView | null> {
+async function findTaskById(actor: SlackActor, taskId: TaskId | number): Promise<SlackTaskView | null> {
   const task = await prisma.task.findFirst({
     where: { id: taskId, project: accessibleProjectWhere(actor) },
     include: taskMcpGetInclude(actor.user.id),
@@ -729,7 +730,7 @@ async function findTaskRecord(actor: SlackActor, ticket: string, full = false): 
 
 async function resolveProjectUser(
   actor: SlackActor,
-  projectId: number,
+  projectId: ProjectId | number,
   reference: string,
 ) {
   if (reference.toLowerCase() === "me") return actor.user;
@@ -765,7 +766,7 @@ async function resolveProjectUser(
   return allowed.length === 1 ? allowed[0] : null;
 }
 
-async function projectMemberIds(projectId: number): Promise<number[]> {
+async function projectMemberIds(projectId: ProjectId | number): Promise<number[]> {
   const project = await prisma.project.findUnique({
     where: { id: projectId },
     select: { ownerId: true, members: { where: { agentId: null }, select: { userId: true } } },
@@ -775,6 +776,6 @@ async function projectMemberIds(projectId: number): Promise<number[]> {
     : [];
 }
 
-async function isProjectMember(projectId: number, userId: number): Promise<boolean> {
+async function isProjectMember(projectId: ProjectId | number, userId: UserId | number): Promise<boolean> {
   return (await projectMemberIds(projectId)).includes(userId);
 }

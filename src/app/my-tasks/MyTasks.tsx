@@ -8,7 +8,7 @@ import TableView from "@/components/PageComponents/Kanban/TableView/TableView";
 import { useGetUserDrafts } from "@/hooks/General/useGetUserDrafts";
 import useClickOutside from "@/hooks/MultiPages/useClickOutside";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_10891_MY_TASKS_PHONE_CARDS_FLAG, HTPR_9931_STOP_STARTUP_REFETCHES_FLAG, HTPR_9943_DEFER_INBOX_SPLIT_AND_DEDUP_FLAG } from "@/lib/flags/keys";
+import { HTPR_10891_MY_TASKS_PHONE_CARDS_FLAG } from "@/lib/flags/definitions/htpr-10891-my-tasks-phone-cards";
 import {
   buildMyTasksListUrl,
   createMyTasksReconcileRunner,
@@ -111,8 +111,6 @@ const MyTasks = ({
   const showCommands = useRecoilValue(showCommandsAtom);
   const router = useRouter();
   const searchParams = useSearchParams();
-  const stopStartupRefetches = useFlag(HTPR_9931_STOP_STARTUP_REFETCHES_FLAG);
-  const deferInboxAndFinalDups = useFlag(HTPR_9943_DEFER_INBOX_SPLIT_AND_DEDUP_FLAG);
   const boardParam = searchParams?.get("board") ?? null;
   const [sections, setSections] = useState(initialSections);
   const [tabs, setTabs] = useState(initialTabs);
@@ -259,14 +257,12 @@ const MyTasks = ({
   const prevShowSnoozedRef = useRef<boolean | null>(null);
 
   useEffect(
-    stopStartupRefetches
-      ? () => {
+    (() => {
           const previous = prevShowSnoozedRef.current;
           prevShowSnoozedRef.current = showSnoozed;
           if (previous !== null && previous !== showSnoozed) reconcileRunner.request();
-        }
-      : () => reconcileRunner.request(),
-    [reconcileRunner, showSnoozed, stopStartupRefetches],
+        }),
+    [reconcileRunner, showSnoozed],
   );
 
   useEffect(() => {
@@ -327,7 +323,7 @@ const MyTasks = ({
   const hasAnyTasks = sections.some((section) => (section.items?.length ?? 0) > 0);
   const coversAllMyTasksScopes = MY_TASKS_SCOPE_VALUES.every((scope) => reconcileScopes.includes(scope));
   useEffect(() => {
-    if (deferInboxAndFinalDups && (views.length === 0 || (!hasAnyTasks && nearestSnoozeUntil == null && coversAllMyTasksScopes))) return;
+    if ((views.length === 0 || (!hasAnyTasks && nearestSnoozeUntil == null && coversAllMyTasksScopes))) return;
     const timeZone = browserTimeZone();
     if (!timeZone) return;
     const token = ++overdueCountsFetchToken.current;
@@ -364,7 +360,6 @@ const MyTasks = ({
     nearestSnoozeUntil,
     coversAllMyTasksScopes,
     views.length,
-    deferInboxAndFinalDups,
   ]);
 
   const {

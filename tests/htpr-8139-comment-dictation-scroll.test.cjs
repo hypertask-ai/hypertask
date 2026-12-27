@@ -32,6 +32,7 @@ async function mount(t) {
     '@/components/Global/MobileCreateTaskButton': { default: () => null },
     '@/lib/IconsLocal': { ArchiveNotificationIcon: () => null },
     '@/hooks/Task Detail/useArchiveAndNavigate': { default: () => ({}) },
+    '../../PhoneTicket/PhoneTicketActions': { default: () => null },
     '../../TaskOptions/RemindMeTaskDetail': { default: () => null },
     '@/lib/snippets': { getTiptapEditorForMode: () => null, subscribeTiptapEditorReady: () => () => {}, OPEN_COMMENT_SNIPPET_EVENT: 'open-snippet' },
     '@/lib/mobileCommentViewport': {},
@@ -44,6 +45,7 @@ async function mount(t) {
   const { createRoot } = require('react-dom/client');
   const root = createRoot(document.getElementById('root'));
   await React.act(async () => root.render(React.createElement(Component)));
+  await React.act(async () => document.getElementById('comment').click());
   document.getElementById('comment').scrollIntoView = options => events.push(['scroll', options]);
   t.after(async () => {
     await React.act(async () => root.unmount());

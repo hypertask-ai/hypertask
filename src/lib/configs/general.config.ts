@@ -44,6 +44,9 @@ export const TOUR_TARGET_CONSTANTS = {
 export const MOBILE_TARGET =
   "min-h-[44px] min-w-[44px] shrink-0 flex items-center justify-center";
 
+export const PRESS_FEEDBACK =
+  "transition-[scale,opacity,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-safe:active:scale-95 active:opacity-70";
+
 export const TOUCH_HALO =
   "before:absolute before:-inset-1.5 before:content-['']";
 

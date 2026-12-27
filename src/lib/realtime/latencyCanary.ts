@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import { emitProductPerformanceEvent } from "@/lib/analytics/productPerformance";
 
 export const REALTIME_RECEIPT_TO_REQUEST_BUDGET_MS = 50;
@@ -16,7 +17,7 @@ export type RealtimeLatencyRecord = {
   receiptToRequestBudgetMet: boolean | null;
   networkMs: number | null;
   longTaskMs: number | null;
-  projectId: number | null;
+  projectId: ProjectId | number | null;
 };
 
 declare global {
@@ -100,7 +101,8 @@ const createLongTaskTracker = () => {
       });
       observer.observe({ type: "longtask", buffered: true });
       available = true;
-    } catch {
+    } catch (error) {
+      console.warn("[realtime/latencyCanary] Could not observe long tasks", error instanceof Error ? error.message : String(error));
     }
   }
   const sumInWindow = (windowStartMs: number, windowEndMs: number): number | null => {
@@ -205,7 +207,7 @@ export const createRealtimeLatencyCanary = (dependencies: Dependencies = {}) => 
       | Promise<void | boolean>
       | StartedRealtimeReconciliation;
     networkUrlPatterns?: readonly string[];
-    projectId?: number | null;
+    projectId?: ProjectId | number | null;
   }): Promise<RealtimeLatencyRecord> => {
     const eventReceivedMs = now();
     let requestStartedMs: number | null = null;
@@ -288,7 +290,8 @@ export const createRealtimeLatencyCanary = (dependencies: Dependencies = {}) => 
     }
     try {
       emit(record, accountId);
-    } catch {
+    } catch (error) {
+      console.warn("[realtime/latencyCanary] Could not emit the latency record", error instanceof Error ? error.message : String(error));
     }
     return record;
   };

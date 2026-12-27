@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { isValidUser } from "@/utils/edgeHelpers";
 import prisma from "@/lib/prisma";
+import type { UserId } from "@/lib/ids";
 
 type ConnectionRow = {
   client_id: string;
@@ -25,7 +26,7 @@ type Connection = {
   agent_display_name: string | null;
 };
 
-async function listConnections(userId: number): Promise<Connection[]> {
+async function listConnections(userId: UserId | number): Promise<Connection[]> {
   if (typeof prisma.$queryRaw === "function") {
     const rows = await prisma.$queryRaw<ConnectionRow[]>`
       SELECT
@@ -106,7 +107,10 @@ async function listConnections(userId: number): Promise<Connection[]> {
 
 export async function GET(request: NextRequest) {
   try {
-    const currentUser = await loadCurrentUser(request.headers, true).catch(() => null);
+    const currentUser = await loadCurrentUser(request.headers, true).catch((error: unknown) => {
+      console.warn("[connections/list] current user lookup failed", error instanceof Error ? error.name : "unknown");
+      return null;
+    });
     const userCookie = currentUser ? undefined : (await cookies()).get("nookies_user");
     const { isValid, user } = currentUser
       ? { isValid: true, user: currentUser.user }

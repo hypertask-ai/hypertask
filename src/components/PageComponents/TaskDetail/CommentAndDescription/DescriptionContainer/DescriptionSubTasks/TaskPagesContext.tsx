@@ -23,7 +23,6 @@ export type TaskPage = {
   publicId: string;
   id: number;
   title: string;
-  parentPageId: number | null;
   updatedAt: string | null;
 };
 
@@ -35,7 +34,7 @@ type CreatePageResult = {
 
 type PagesState = {
   taskId: number | null;
-  pages: TaskPage[];
+  pages: TaskPage[] | null;
   loading: boolean;
 };
 
@@ -72,7 +71,7 @@ export const TaskPagesProvider = ({ children }: PropsWithChildren) => {
     }
 
     const controller = new AbortController();
-    setPagesState({ taskId, pages: [], loading: true });
+    setPagesState((previous) => ({ taskId, pages: previous.taskId === taskId ? previous.pages : null, loading: true }));
 
     const fetchPages = async () => {
       try {
@@ -98,7 +97,7 @@ export const TaskPagesProvider = ({ children }: PropsWithChildren) => {
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") return;
         console.error("[Task pages] Error:", error);
-        setPagesState({ taskId, pages: [], loading: false });
+        setPagesState((previous) => ({ ...previous, loading: false }));
       }
     };
 
@@ -172,8 +171,9 @@ export const TaskPagesProvider = ({ children }: PropsWithChildren) => {
   }, []);
 
   const isCurrentTask = pagesState.taskId === (taskId ?? null);
-  const pages = isCurrentTask ? pagesState.pages : [];
-  const loading = Boolean(taskId) && (!isCurrentTask || pagesState.loading);
+  const pagesWithTicket = currentTask?.pageLinks?.map(({ page }) => page);
+  const pages = (isCurrentTask ? pagesState.pages : null) ?? pagesWithTicket ?? [];
+  const loading = Boolean(taskId) && !pagesWithTicket && (!isCurrentTask || (pagesState.loading && !pagesState.pages));
 
   return (
     <TaskPagesContext.Provider

@@ -25,16 +25,40 @@ function flagsSource(definitions = ["OTHER_FLAG"], mode = "OWNER_AND_QA", suffix
   return `import { OTHER_FLAG } from "@/lib/flags/keys";\nconst FEATURE_FLAG_DEFINITIONS = [\n${rows}\n];\nconst DEFAULT_FEATURE_FLAG_MODE = "${mode}";\n${suffix}`;
 }
 
-function makeRepo(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "flag-gate-"));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const git = (args) => execFileSync("git", args, {
-    cwd: dir, encoding: "utf8",
-    env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: os.devNull },
-  });
-  git(["init", "-q", "--initial-branch=main"]);
+function gitIn(dir) {
+  const git = (args) => {
+    git.used = true;
+    return execFileSync("git", args, {
+      cwd: dir, encoding: "utf8",
+      env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: os.devNull },
+    });
+  };
+  git.dir = dir;
+  git.used = false;
+  return git;
+}
+
+function workingTree(dir) {
+  return JSON.stringify(fs.readdirSync(dir, { recursive: true })
+    .filter((name) => name.split(path.sep)[0] !== ".git")
+    .sort()
+    .map((name) => [name, fs.statSync(path.join(dir, name)).isFile() ? fs.readFileSync(path.join(dir, name), "utf8") : null]));
+}
+
+let cachedTemplate;
+function repoTemplate() {
+  if (cachedTemplate) return cachedTemplate;
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "flag-gate-template-"));
+  process.on("exit", () => fs.rmSync(home, { recursive: true, force: true }));
+  const dir = path.join(home, "fresh");
+  const committed = path.join(home, "committed");
+  fs.mkdirSync(dir);
+  const git = gitIn(dir);
+  git(["init", "-q", "--initial-branch=main", "--template="]);
   git(["config", "user.email", "test@example.com"]);
   git(["config", "user.name", "Test"]);
+  git(["config", "gc.auto", "0"]);
+  git(["config", "maintenance.auto", "false"]);
   writeFile(dir, "src/lib/flags/keys.ts", 'export const OTHER_FLAG = "htpr-1-other";\n');
   writeFile(dir, "src/lib/flags.ts", flagsSource());
   writeFile(dir, "src/lib/flags/releaseRisk.ts", `export const FEATURE_FLAG_RELEASE_RISKS = {
@@ -45,13 +69,31 @@ function makeRepo(t) {
     "htpr-9-wrong": { risk: "small", reason: "Changes an existing screen." },
     "htpr-5-decoy": { risk: "small", reason: "Changes an existing screen." },
   };`);
-  return { dir, git };
+  fs.cpSync(dir, committed, { recursive: true });
+  const baseSha = createCommit(gitIn(committed), "base");
+  cachedTemplate = { dir, tree: workingTree(dir), committedGit: path.join(committed, ".git"), baseSha };
+  return cachedTemplate;
 }
 
-function commit(git, message) {
+function makeRepo(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "flag-gate-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.cpSync(repoTemplate().dir, dir, { recursive: true });
+  return { dir, git: gitIn(dir) };
+}
+
+function createCommit(git, message) {
   git(["add", "-A"]);
   git(["commit", "-q", "-m", message]);
   return git(["rev-parse", "HEAD"]).trim();
+}
+
+function commit(git, message) {
+  const template = repoTemplate();
+  if (message !== "base" || git.used || workingTree(git.dir) !== template.tree) return createCommit(git, message);
+  fs.cpSync(template.committedGit, path.join(git.dir, ".git"), { recursive: true });
+  git.used = true;
+  return template.baseSha;
 }
 
 async function evaluate(title, baseSha, headSha, cwd, labels = []) {

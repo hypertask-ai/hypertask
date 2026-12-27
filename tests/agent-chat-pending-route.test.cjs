@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 process.env.NEXT_PUBLIC_BASEURL = "https://app.hypertask.ai";
 
@@ -9,7 +10,6 @@ let activeWebhook;
 let pendingRows;
 let replies;
 let rawQueries;
-let chatAllEnabled;
 let heartbeatReads;
 
 const stubs = {};
@@ -117,9 +117,7 @@ stubModule("src/lib/agents/chatAccess.ts", {
         }
       : { ok: false, status: 404, error: "Session not found" },
 });
-stubModule("src/lib/flags.ts", {
-  isFeatureEnabled: async (key) => key === "htpr-7742-agent-chat-all" && chatAllEnabled,
-});
+stubModule("src/lib/flags.ts", stubFlags({}));
 stubModule("src/lib/agents/chatBroadcast.ts", {
   broadcastChatSession: async () => null,
 });
@@ -194,7 +192,6 @@ test.beforeEach(() => {
     user: { id: 6, displayName: "Valentin" },
   };
   activeWebhook = false;
-  chatAllEnabled = false;
   pendingRows = [
     {
       id: "message-1",
@@ -233,7 +230,6 @@ test("pending returns the daemon payload and marks each message delivered", asyn
 });
 
 test("MCP tools dispatch inbox and reply through the real shared operation registry", async () => {
-  chatAllEnabled = true;
   const inbox = JSON.parse(await chatInboxTool.execute({}, "agent-token"));
   assert.equal(inbox.messages[0].id, "message-1");
   assert.equal(pendingRows[0].isDelivered, false);
@@ -249,7 +245,6 @@ test("MCP tools dispatch inbox and reply through the real shared operation regis
 });
 
 test("MCP tool dispatch keeps foreign agents and user tokens refused", async () => {
-  chatAllEnabled = true;
   const args = { session_id: "session-1", reply_to_message_id: "message-1", text: "Not mine." };
   authContext = { agentId: "agent-other", user: { id: 6 } };
   await assert.rejects(chatReplyTool.execute(args, "other-agent-token"), /Session not found/);
@@ -261,7 +256,6 @@ test("MCP tool dispatch keeps foreign agents and user tokens refused", async () 
 });
 
 test("MCP inbox retries delivered but unanswered messages until a reply exists", async () => {
-  chatAllEnabled = true;
   pendingRows[0].isDelivered = true;
   activeWebhook = true;
   assert.equal((await fetchPending(true)).body.messages[0].id, "message-1");
@@ -270,7 +264,7 @@ test("MCP inbox retries delivered but unanswered messages until a reply exists",
   assert.deepEqual((await fetchPending(true)).body.messages, []);
 });
 
-test("MCP inbox replays a read but unanswered message with the switch off, without touching the online status", async () => {
+test("MCP inbox replays a read but unanswered message until it is answered", async () => {
   pendingRows[0].isDelivered = true;
 
   const first = await fetchPending(true);
@@ -280,15 +274,12 @@ test("MCP inbox replays a read but unanswered message with the switch off, witho
   const second = await fetchPending(true);
   assert.equal(second.body.messages[0].id, "message-1");
   assert.equal(pendingRows[0].isDelivered, true);
-  assert.equal(heartbeatReads, 0);
 
   assert.equal((await postReply()).response.status, 200);
   assert.deepEqual((await fetchPending(true)).body.messages, []);
 });
 
-test("MCP inbox replays until answered with the switch on and leaves the message undelivered", async () => {
-  chatAllEnabled = true;
-
+test("MCP inbox checks the online status and leaves the message undelivered", async () => {
   assert.equal((await fetchPending(true)).body.messages[0].id, "message-1");
   assert.equal(pendingRows[0].isDelivered, false);
   assert.equal((await fetchPending(true)).body.messages[0].id, "message-1");

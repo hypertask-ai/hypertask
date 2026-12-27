@@ -45,7 +45,9 @@ export function taskSaveBudget(deadline = Date.now() + TASK_SAVE_LIMIT_MS) {
     async run<T>(work: () => Promise<T>): Promise<T> {
       const ms = remaining()
       const pending = work()
-      waitUntil(pending.catch(() => undefined))
+      waitUntil(pending.catch((error: unknown) => {
+        console.warn("[saveLimit] Ticket save work failed", error instanceof Error ? error.name : "unknown")
+      }))
       return finishWithin(pending, ms)
     },
   }

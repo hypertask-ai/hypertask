@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { addDays, isSameDay, startOfWeek } from "date-fns";
+import { addDays, isSameDay } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ITask } from "@/models/model";
 import { Calendar as CalendarCommon } from "@/components/Common/Calendar";
@@ -14,6 +14,7 @@ import {
 import { useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { calendarConfig } from "@/lib/configs/ calendar.config";
 import { cn } from "@/utils/undoActions/helperFuncs";
+import { getVisibleWeekDays } from "@/utils/helperFunctions/calendar.functions";
 import KanbanTaskCard from "@/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard";
 import { useGetUserDrafts } from "@/hooks/General/useGetUserDrafts";
 import CalendarSplitsRow from "./CalendarSplitsRow";
@@ -27,15 +28,11 @@ const WeekStrip = () => {
   const [pickerMonth, setPickerMonth] = useState(currentDate);
   useEffect(() => setPickerMonth(currentDate), [currentDate]);
 
-  const weekDays = useMemo(() => {
-    const start = startOfWeek(currentDate, {
-      weekStartsOn: calendarSettings.weekStartsOn === "monday" ? 1 : 0,
-    });
-    const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
-    return calendarSettings.showWeekends
-      ? days
-      : days.filter((date) => date.getDay() !== 0 && date.getDay() !== 6);
-  }, [currentDate, calendarSettings]);
+  const weekDays = useMemo(
+    () => getVisibleWeekDays(currentDate, calendarSettings, true),
+    [currentDate, calendarSettings],
+  );
+  const weekColumns = weekDays.length === 7 ? "grid-cols-7" : "grid-cols-5";
 
   const shiftWeek = (deltaDays: number) =>
     handleDateSelect(addDays(currentDate, deltaDays));
@@ -72,7 +69,7 @@ const WeekStrip = () => {
             <div
               className={cn(
                 "mb-[6px] grid",
-                calendarSettings.showWeekends ? "grid-cols-7" : "grid-cols-5",
+                weekColumns,
               )}
             >
               {weekDays.map((day) => (
@@ -87,7 +84,7 @@ const WeekStrip = () => {
             <div
               className={cn(
                 "grid",
-                calendarSettings.showWeekends ? "grid-cols-7" : "grid-cols-5",
+                weekColumns,
               )}
             >
               {weekDays.map((day) => {

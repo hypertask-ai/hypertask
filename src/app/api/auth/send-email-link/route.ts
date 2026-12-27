@@ -21,6 +21,7 @@ import {
 } from '@/lib/auth/emailStraightBoard'
 import { signupAttributionFromHeaders } from '@/lib/telemetry/signupAnalytics'
 import { unverifiedEmailAccount } from '@/lib/auth/unverifiedEmailAccount'
+import type { UserId, ProjectId } from '@/lib/ids'
 
 function looksLikeEmail(value: string) {
   const at = value.indexOf('@'), domain = value.slice(at + 1)
@@ -32,7 +33,7 @@ const JWT_AUDIENCE = process.env.JWT_AUDIENCE || 'email-link'
 const LINK_EXPIRY_MINUTES = 15
 const CODE_EXPIRY_MINUTES = 30
 
-type EmailVariant = { correctExpiry: boolean, firstTime: boolean, recipientId: number }
+type EmailVariant = { correctExpiry: boolean, firstTime: boolean, recipientId: UserId | number }
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY
 const EMAIL_FROM = process.env.EMAIL_FROM || 'noreply@hypertask.ai'
@@ -113,7 +114,7 @@ function buildSignInLinkWithUTM(
   baseUrl: string,
   token: string,
   utmData: Record<string, string | undefined>,
-  inviteData: { project: string, key: string, projectId: string },
+  inviteData: { project: string, key: string, projectId: `${ProjectId}` | string },
   safeReturnTo: string | null
 ): string {
   const url = new URL(baseUrl);

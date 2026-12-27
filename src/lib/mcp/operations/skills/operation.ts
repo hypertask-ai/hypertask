@@ -1,6 +1,7 @@
 import { RefusalError, refusalOf, refusalResponse } from "@/lib/api/refusal";
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
+import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { NextRequest, NextResponse } from "next/server";
 
 import { createUnauthorizedResponse } from '@/lib/mcp/auth'
@@ -17,7 +18,6 @@ import {
 import { skillsCreateOperation, skillsListOperation, type SkillsCreateRestRequest } from "@/lib/mcp/registry/skills";
 import prisma from "@/lib/prisma";
 import {
-  builtInBoardSkillsEnabled,
   visibleBuiltInBoardSkills,
 } from "@/lib/ai/builtinBoardSkills";
 import { HTPR_7663_SCOPED_AGENT_SKILLS_FLAG, isFeatureEnabled } from "@/lib/flags";
@@ -61,12 +61,10 @@ export async function GET(request: NextRequest) {
       },
       orderBy: [{ name: "asc" }, { id: "asc" }],
     });
-    const [, skills, builtInEnabled] = await Promise.all([
-      accessPromise, skillsPromise, builtInBoardSkillsEnabled(userId),
-    ]);
+    const [, skills] = await Promise.all([accessPromise, skillsPromise]);
     const visible = [
       ...skills,
-      ...visibleBuiltInBoardSkills(skills.map(skill => skill.slug), builtInEnabled),
+      ...visibleBuiltInBoardSkills(skills.map(skill => skill.slug)),
     ];
     return NextResponse.json({ success: true, skills: visible.map(skill => ({ ...skill, status: skill.enabled ? "enabled" : "disabled" })), total: visible.length });
   } catch (error) {
@@ -100,10 +98,20 @@ export async function POST(request: NextRequest) {
         createdById: userId,
       },
     });
+    return await withIdempotentResponse(
+      { request, operation: 'create_skill', ctx, projectId: scope.projectId, requestBody: input },
+      async () => {
+    try {
     const skill = ctx.teamScope != null
       ? await withScopedProjectWrite({ userId, agentId: ctx.agentId, teamScope: ctx.teamScope }, scope.projectId!, write)
       : await write(prisma);
     return NextResponse.json({ success: true, skill }, { status: 201 });
+    } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "P2002") return skillErrorResponse(error);
+      throw error;
+    }
+      },
+    )
   } catch (error) {
     const refusal = refusalOf(error);
     if (refusal) return refusalResponse(refusal);

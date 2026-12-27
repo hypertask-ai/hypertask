@@ -8,6 +8,7 @@ import { parsePositiveInt } from '@/lib/parsePositiveInt'
 import prisma from '@/lib/prisma'
 import { taskWriteAccessWhere } from '@/utils/controllers/projects/getAllIncludes'
 import { isValidUser } from '@/utils/edgeHelpers'
+import type { UserId } from '@/lib/ids'
 
 type RouteContext = { params: Promise<{ publicId: string }> }
 
@@ -15,7 +16,7 @@ async function changeLink(request: NextRequest, { params }: RouteContext, remove
   try {
     const currentUser = await loadCurrentUser(request.headers, true).catch(() => null)
 
-    let userId: number
+    let userId: UserId | number
     if (currentUser) {
       userId = currentUser.userId
     } else {

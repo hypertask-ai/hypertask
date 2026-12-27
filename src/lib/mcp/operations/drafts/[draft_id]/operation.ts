@@ -1,3 +1,4 @@
+import type { TaskId, UserId } from '@/lib/ids'
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 import { agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
@@ -10,7 +11,7 @@ import prisma from '@/lib/prisma'
 
 interface DraftResponse {
   id: number
-  taskId: number
+  taskId: TaskId | number
   ticketNumber?: string
   draftType: string
   text: string
@@ -34,7 +35,7 @@ interface DeleteDraftResponse {
   message: string
 }
 
-async function findDraftWithAccess(draftId: number, userId: number) {
+async function findDraftWithAccess(draftId: number, userId: UserId | number) {
   return prisma.drafts.findUnique({
     where: { id: draftId },
     include: {

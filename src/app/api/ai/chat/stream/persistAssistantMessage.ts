@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import type { AgentId, UserId } from "@/lib/ids";
 import type { ChatTicketGroupReferences } from "@/models/model";
 import type { PrismaClient } from "@prisma/client";
 
@@ -8,10 +9,10 @@ type PersistAssistantMessageArgs = {
   db: ChatPersistenceDb;
   messageId: string;
   sessionId: string;
-  userId: number;
+  userId: UserId | number;
   content: string;
-  linkify: (content: string, userId: number) => Promise<string>;
-  authorAgentId?: string | null;
+  linkify: (content: string, userId: UserId | number) => Promise<string>;
+  authorAgentId?: AgentId | string | null;
   ticketGroups?: ChatTicketGroupReferences;
 };
 

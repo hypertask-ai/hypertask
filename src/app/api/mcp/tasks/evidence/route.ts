@@ -7,6 +7,7 @@ import prisma from '@/lib/prisma'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import { findTaskByIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask'
 import { parseEvidenceInput } from '@/lib/mcp/tasks/evidence'
+import type { ProjectId, TaskId } from '@/lib/ids'
 
 function unauthorized() {
   return NextResponse.json(
@@ -37,10 +38,10 @@ const evidenceBodySchema = z.looseObject({
 })
 
 type EvidenceIds = {
-  taskId: number | null
+  taskId: TaskId | number | null
   ticketNumber: string | null
   uniqueIndex: number | null
-  projectId: number | null
+  projectId: ProjectId | number | null
 }
 
 async function resolveEvidenceTask(ctx: McpAuthContext, ids: EvidenceIds) {

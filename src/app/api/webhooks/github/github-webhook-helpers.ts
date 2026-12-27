@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { RiskLevelValue } from "@/lib/mcp/tasks/contractFields";
 import prisma from "@/lib/prisma";
+import type { ProjectId, SectionId, TaskId, UserId } from "@/lib/ids";
 
 export function verifyGithubSignature(
   rawBody: string,
@@ -118,9 +119,9 @@ export interface GithubCheckSuitePayload {
 
 export type WebhookTask = {
   id: number;
-  projectId: number;
-  userId: number;
-  sectionId: number | null;
+  projectId: ProjectId | number;
+  userId: UserId | number;
+  sectionId: SectionId | number | null;
   riskLevel: "Low" | "Medium" | "High" | null;
 };
 
@@ -214,8 +215,8 @@ export function closedUnmergedSectionName(input: {
 }
 
 export async function closedUnmergedTargetSection(input: {
-  taskId: number;
-  sectionId: number | null;
+  taskId: TaskId | number;
+  sectionId: SectionId | number | null;
 }): Promise<"In Progress" | null> {
   if (input.sectionId === null) return null;
   try {

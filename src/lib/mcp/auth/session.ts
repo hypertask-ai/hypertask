@@ -1,3 +1,4 @@
+import type { TeamId } from '@/lib/ids';
 import { prepareAgentScope } from "@/lib/auth/agentScope";
 import { enqueueOutsideSaveAndProcessSoon } from "@/lib/telemetry/analyticsIntents";
 import { enqueueAuthenticatedConnection } from "@/lib/telemetry/activationOccurrences";
@@ -290,7 +291,7 @@ export async function validateManagementApiKey(token: string): Promise<McpAuthCo
       return null
     }
 
-    let teamId: string | undefined
+    let teamId: TeamId | string | undefined
     let teamAccessBinding: string | undefined
     if (keyPrefix === TEAM_MANAGEMENT_KEY_PREFIX) {
       if (

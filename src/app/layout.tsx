@@ -22,7 +22,6 @@ import authConfig from "@/lib/configs/auth.config";
 import { DIV_ID_CONSTANTS } from "@/lib/configs/general.config";
 import { inter } from "@/lib/fonts/inter";
 import { newsreader } from "@/lib/fonts/newsreader";
-import { HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG } from "@/lib/flags/keys";
 import { isFeatureEnabled } from "@/lib/flags";
 import { ibmPlexSans } from "@/lib/fonts/ibmPlexSans";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
@@ -40,7 +39,6 @@ import { getServerInboxDocument } from "@/lib/firstScreen/serverInboxDocument";
 import { getServerTicketShell } from "@/lib/firstScreen/serverTicketShell";
 import { getFirstVisitFlagSeed } from "@/lib/firstScreen/serverFlags";
 import type { FirstScreenFlags } from "@/lib/firstScreen/contract";
-import { HTPR_9919_BATCH_LAYOUT_FLAGS_FLAG } from "@/lib/flags/definitions/htpr-9919-batch-layout-flags";
 import { resolveLayoutFlags } from "@/lib/firstScreen/layoutFlags";
 import type { BoardDisplay } from "@/lib/firstScreen/boardDisplay";
 import { buildTicketSidebarBootScript, TICKET_SIDEBAR_BOOT_CSS } from "@/lib/ticketSidebarBoot";
@@ -76,7 +74,7 @@ export default async function RootLayout(
   const firstScreenPromise = Promise.all([isMobileDevice(), getServerBoardDocument(), getServerInboxDocument(), getServerTicketShell()]);
   const identifyEventIds = Boolean(analyticsSession);
   const [batchLayoutFlags, squareCorners] = await Promise.all([
-    isFeatureEnabled(HTPR_9919_BATCH_LAYOUT_FLAGS_FLAG, analyticsSession?.id ?? -1),
+    Promise.resolve(true),
     isFeatureEnabled(HTPR_9000_SQUARE_CORNERS_FLAG, analyticsSession?.id ?? -1),
   ]);
   const [device, boardDocument, inboxDocument, ticketShellCandidate] = await firstScreenPromise;
@@ -99,16 +97,6 @@ export default async function RootLayout(
   const analyticsIsGuest =
     analyticsSession?.email?.endsWith("@demo.hypertask.ai") ?? false;
   const chipEventsFlag = batched ? batched.chipEventsFlag : true;
-  const seededDeferStartupExtras =
-    firstScreen?.flags?.values?.[HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG]
-    ?? shellSeed?.flags?.values?.[HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG]
-    ?? flagSeed?.values?.[HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG];
-  const deferStartupExtras = typeof seededDeferStartupExtras === "boolean"
-    ? seededDeferStartupExtras
-    : batched
-      ? false
-      : await isFeatureEnabled(HTPR_9932_DEFER_STARTUP_EXTRAS_FLAG, analyticsSession?.id ?? -1);
-
   const sidebarFirstPaint = batched ? batched.sidebarFirstPaint : analyticsSession ? true : false;
   const sidebarFlags = !analyticsSession || !sidebarFirstPaint ? null : batched ? [batched.keepAiChatClosed, batched.manualChat] : await Promise.all([
     Promise.resolve(true),
@@ -144,6 +132,7 @@ export default async function RootLayout(
     <html
       lang="en"
       data-phone-zoom={phoneZoom ? "true" : undefined}
+      data-task-box-outlines="1"
       suppressHydrationWarning
       className={`${themeClassName} ${inter.variable} ${newsreader.variable} ${ibmPlexSans.variable} ${inter.className}`}
       data-theme={themeValue === "rounded" ? initialResolvedTheme : themeValue}
@@ -221,7 +210,6 @@ export default async function RootLayout(
           authenticatedIsGuest={analyticsIsGuest}
           identifyEventIds={identifyEventIds}
           trackingPersistence="memory"
-          deferStartupExtras={deferStartupExtras}
         />
         <DeploySkewGuard />
         <SpeedInsights />

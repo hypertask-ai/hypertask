@@ -1,3 +1,5 @@
+import type { Agent, Project, Team, User } from "@prisma/client";
+import { projectIdSchema, teamIdSchema, type ProjectId, type TeamId } from "@/lib/ids";
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { withAgentScopeRequest, prepareAgentScope } from "@/lib/auth/agentScope";
 import prisma from "@/lib/prisma";
@@ -9,25 +11,25 @@ import { STORE_PLAN_RANK } from "@/lib/planFromStripePriceId";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 
 export type ChatTeamContext = {
-  teamId: string;
-  projectId: number | null;
+  teamId: TeamId;
+  projectId: ProjectId | null;
   aiProviderSettings: unknown;
 };
 
 export type ChatProviderContext = {
-  planGateProjectId: number | null;
+  planGateProjectId: ProjectId | null;
   keyLookupContext: {
-    trustedTeamId?: string;
-    userId: number;
-    agentId?: string | null;
+    trustedTeamId?: TeamId;
+    userId: User["id"];
+    agentId?: Agent["id"] | null;
   };
 };
 
 export function buildChatProviderContext(
-  userId: number,
+  userId: User["id"],
   context: ChatTeamContext | null,
-  requestedProjectId?: number,
-  requestedTeamId?: string,
+  requestedProjectId?: Project["id"],
+  requestedTeamId?: Team["id"],
 ): ChatProviderContext | null {
   if (!context) {
     if (
@@ -50,9 +52,9 @@ export function buildChatProviderContext(
 
 type ResolveChatTeamContextInput = {
   teamScope?: AgentTokenTeamScope | null;
-  userId: number;
-  requestedProjectId?: number;
-  requestedTeamId?: string;
+  userId: User["id"];
+  requestedProjectId?: Project["id"];
+  requestedTeamId?: Team["id"];
   sessionId?: string;
 };
 
@@ -83,25 +85,25 @@ const accountTeamSelect = {
 } as const;
 
 type AccountTeam = TeamPlanSource & {
-  id: string;
+  id: Team["id"];
   aiProviderSettings: unknown;
 };
 
 function teamContext(
-  team: { id: string; aiProviderSettings: unknown },
+  team: { id: Team["id"]; aiProviderSettings: unknown },
 ): ChatTeamContext {
-  return { teamId: team.id, projectId: null, aiProviderSettings: team.aiProviderSettings };
+  return { teamId: teamIdSchema.parse(team.id), projectId: null, aiProviderSettings: team.aiProviderSettings };
 }
 
 function projectContext(project: {
-  id: number;
-  teamId: string | null;
+  id: Project["id"];
+  teamId: Team["id"] | null;
   team?: { aiProviderSettings: unknown } | null;
 }): ChatTeamContext | null {
   if (!project.teamId) return null;
   return {
-    teamId: project.teamId,
-    projectId: project.id,
+    teamId: teamIdSchema.parse(project.teamId),
+    projectId: projectIdSchema.parse(project.id),
     aiProviderSettings: project.team?.aiProviderSettings,
   };
 }
@@ -126,7 +128,7 @@ async function readChatTeamContext({
   sessionId,
   teamScope,
 }: ResolveChatTeamContextInput): Promise<ChatTeamContext | null> {
-  const findProject = (projectId: number, agentId?: string | null) =>
+  const findProject = (projectId: Project["id"], agentId?: Agent["id"] | null) =>
     prisma.project.findFirst({
       where: {
         id: projectId,
@@ -136,7 +138,7 @@ async function readChatTeamContext({
       select: projectSelect,
     });
 
-  const findTeam = (teamId: string) =>
+  const findTeam = (teamId: Team["id"]) =>
     prisma.team.findFirst({
       where: {
         id: teamId,
@@ -157,16 +159,16 @@ async function readChatTeamContext({
     if (!project || !team) return null;
     return projectContext(project) ?? {
       ...teamContext(team),
-      projectId: project.id,
+      projectId: projectIdSchema.parse(project.id),
     };
   }
 
-  let projectId: number | null = null;
+  let projectId: ProjectId | null = null;
   if (requestedProjectId != null) {
     const project = await findProject(requestedProjectId);
     const context = project ? projectContext(project) : null;
     if (context) return context;
-    projectId = project?.id ?? null;
+    projectId = project ? projectIdSchema.parse(project.id) : null;
   }
 
   if (teamId) {

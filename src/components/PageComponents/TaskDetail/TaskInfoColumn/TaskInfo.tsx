@@ -328,7 +328,6 @@ const TaskInfo = (props: ITaskInfoContainer) => {
         </TaskInfoRow>
       )}
 
-      {!cachedLayout && <PullRequestRows pullRequests={pullRequests} />}
       {(currentTask.project?.cyclesEnabled || currentTask.cycle) &&
         (filled.cycle || showCyclePicker) && (
         <TaskInfoRow>
@@ -655,6 +654,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
         </div>
       )}
 
+      {!cachedLayout && <PullRequestRows pullRequests={pullRequests} />}
       {!cachedLayout && <TaskRelations currentTask={currentTask} removeRelationHandler={removeRelationHandler} />}
       {cachedLayout && !_mbl && <TaskInfoLateDetails currentTask={currentTask} removeRelationHandler={removeRelationHandler} />}
     </TaskInfoColumnContainer>

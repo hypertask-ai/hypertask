@@ -1,3 +1,5 @@
+import type { UserId } from "@/lib/ids";
+
 export type ChatWindowRect = {
   x: number;
   y: number;
@@ -9,7 +11,7 @@ export type ChatWindowState = ChatWindowRect & {
   id: string;
   sessionId: string | null;
   title: string | null;
-  userId: number;
+  userId: UserId | number;
   minimized: boolean;
 };
 
@@ -96,7 +98,7 @@ export function tileChatWindowRect(
 
 export function arrangeChatWindowsForUser(
   windows: ChatWindowState[],
-  userId: number,
+  userId: UserId | number,
   viewport: ChatWindowViewport,
 ): ChatWindowState[] {
   if (!Array.isArray(windows)) return windows;
@@ -114,7 +116,7 @@ export function arrangeChatWindowsForUser(
 }
 
 export function createChatWindow(
-  window: { id: string; sessionId: string | null; title: string | null; userId: number },
+  window: { id: string; sessionId: string | null; title: string | null; userId: UserId | number },
   index: number,
   viewport: ChatWindowViewport,
 ): ChatWindowState {
@@ -123,7 +125,7 @@ export function createChatWindow(
 
 export function openChatWindowForUser(
   windows: ChatWindowState[],
-  window: { id: string; sessionId: string | null; title: string | null; userId: number },
+  window: { id: string; sessionId: string | null; title: string | null; userId: UserId | number },
   viewport: ChatWindowViewport,
   sideBySide = false,
 ): ChatWindowState[] {
@@ -138,7 +140,7 @@ export function closeChatWindow(windows: ChatWindowState[], id: string): ChatWin
   return windows.filter((window) => window.id !== id);
 }
 
-export function closeChatWindowsForUser(windows: ChatWindowState[], userId: number): ChatWindowState[] {
+export function closeChatWindowsForUser(windows: ChatWindowState[], userId: UserId | number): ChatWindowState[] {
   if (!Array.isArray(windows)) return windows;
   const remaining = windows.filter((window) => window.userId !== userId);
   return remaining.length === windows.length ? windows : remaining;
@@ -189,7 +191,7 @@ export function chatWindowForSession(
 export function readChatWindows(
   raw: unknown,
   viewport: ChatWindowViewport,
-  userId: number,
+  userId: UserId | number,
   minimum?: ChatWindowViewport,
 ): ChatWindowState[] {
   if (!Array.isArray(raw)) return [];

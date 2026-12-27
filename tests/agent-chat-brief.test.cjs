@@ -23,7 +23,6 @@ function stubModule(relativePath, exports) {
 function loadMessageRoute({
   brief,
   briefError = null,
-  chatAllEnabled = false,
   subscription = { active: true, events: ["chat.message"] },
 }) {
   const deliveries = [];
@@ -86,9 +85,6 @@ function loadMessageRoute({
     userChannel: (userId) => `user-${userId}`,
   });
   stubModule("src/lib/agents/visibility.ts", { accessibleAgentWhere: () => ({}) });
-  stubModule("src/lib/flags.ts", {
-    isFeatureEnabled: async (key) => key === "htpr-7742-agent-chat-all" && chatAllEnabled,
-  });
   stubModule("src/lib/agents/chatBrief.ts", {
     buildAgentChatBrief: async (input) => {
       briefCalls += 1;
@@ -438,16 +434,14 @@ test("message send keeps released reply guidance when enrichment fails", async (
 
 test("offline send retains a message for the next poll without taking over a chat webhook", async () => {
   for (const subscription of [null, { active: true, events: ["task.assigned"] }, { active: true, events: ["chat.message"] }]) {
-    for (const chatAllEnabled of [false, true]) {
-      const route = loadMessageRoute({ brief: null, subscription, chatAllEnabled });
-      const response = await sendMessage(route);
-      assert.equal(response.status, 200);
-      assert.equal((await response.json()).delivered, false);
-      const retained = chatAllEnabled && !subscription?.events.includes("chat.message");
-      assert.deepEqual(route.messageUpdates, retained
-        ? [{ where: { id: "message-1" }, data: { isDelivered: false } }]
-        : []);
-    }
+    const route = loadMessageRoute({ brief: null, subscription });
+    const response = await sendMessage(route);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).delivered, false);
+    const retained = !subscription?.events.includes("chat.message");
+    assert.deepEqual(route.messageUpdates, retained
+      ? [{ where: { id: "message-1" }, data: { isDelivered: false } }]
+      : []);
   }
 });
 

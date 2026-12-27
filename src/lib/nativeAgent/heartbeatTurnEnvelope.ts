@@ -2,13 +2,14 @@ import {
   DAILY_AI_ALLOWANCE_EXCEEDED_MESSAGE,
   SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE,
 } from "@/lib/aiAllowancePolicy";
+import type { AgentId, TeamId } from "@/lib/ids";
 
 const HEARTBEAT_TURN_SUFFIX = /\n<!--ht-heartbeat:v1:([A-Za-z0-9_-]+)-->\s*$/;
 
 const findAllowanceErrorFrame = (
   streamBody: string,
   expectedContent: string,
-): { periodKey: string | null; teamId: string | null } | null => {
+): { periodKey: string | null; teamId: TeamId | string | null } | null => {
   const lines = streamBody.split("\n");
   for (const [index, line] of lines.entries()) {
     if (line.trim() !== "event: error") continue;
@@ -50,7 +51,7 @@ export const streamStoppedOnDailyAllowance = (streamBody: string) =>
 export type HeartbeatTurnMetadata = {
   version: 1;
   executionId: string;
-  agentId: string;
+  agentId: AgentId | string;
   claimedAt: string;
   scanWatermark: string;
   previousHeartbeatAt: string | null;

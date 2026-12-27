@@ -10,8 +10,9 @@ const chat = readAgentChatSource();
 function loadDrafts(store) {
   const src = fs
     .readFileSync(path.join(root, "src/lib/agents/chatDrafts.ts"), "utf8")
+    .replace(/^import type .*$/gm, "")
     .replace(/^export /gm, "")
-    .replace(/: (string|number|void|Storage \| null)\b/g, "")
+    .replace(/: (UserId \| number|AgentId \| string|string|number|void|Storage \| null)\b/g, "")
     .replace(/\bwindow\b/g, "fakeWindow");
   const fakeWindow = store === null ? undefined : { localStorage: store };
   return new Function(

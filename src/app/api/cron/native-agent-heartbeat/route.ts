@@ -34,6 +34,7 @@ import {
   streamStoppedOnDailyAllowance,
   streamStoppedOnSpentAllowance,
 } from "@/lib/nativeAgent/heartbeatTurnEnvelope";
+import type { TeamId, UserId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -72,7 +73,7 @@ function heartbeatSelfCallBase(): string {
 
 type AgentCandidate = {
   id: string;
-  userId: number;
+  userId: UserId | number;
   displayName: string;
   heartbeatAt: Date | null;
 };
@@ -172,7 +173,7 @@ const deliverCompletedExecution = async (
 const deliverAllowanceExhaustedNotice = async (
   agent: AgentCandidate,
   periodKey: string,
-  teamId: string | null,
+  teamId: TeamId | string | null,
 ) => {
   const delivery = await deliverAgentMessageNotification({
     db: prisma,
