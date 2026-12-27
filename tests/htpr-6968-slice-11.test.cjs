@@ -5,22 +5,24 @@ const path = require("node:path");
 const http = require("node:http");
 const { apiResolver } = require("next/dist/server/api-utils/node/api-resolver");
 const { load } = require("./task-route-loader.cjs");
+const { asPagesHandler } = require("./helpers/app-route-as-pages.cjs");
 const { pins } = require("./helpers/htpr-6992-pins.cjs");
 const rawPin = pins("a2-slice-11");
 const SPECIAL = { "matrix save": "matrix/POST", "splits save": "splits/POST", "archive meta": "getAllInbox/GET", "archived list": "getAllInbox/GET", "304 getPushNotificationStatus": "getPushNotificationStatus/GET", "304 changePushNotificationStatus": "changePushNotificationStatus/POST" };
 const groupOf = key => SPECIAL[key] ?? key.match(/([A-Za-z]+\/(?:GET|POST))/)?.[1] ?? key;
 const pin = (key, value) => rawPin(groupOf(key), key, value);
 const root = path.resolve(__dirname, "..");
+const isApp = file => file.startsWith("src/app/");
 const routes = {
   access: { module: "access", methods: ["GET"], anyMethod: false, path: "src/pages/api/notifications/access.ts" },
-  changePushNotificationStatus: { module: "push-status-write", methods: ["POST"], anyMethod: false, path: "src/pages/api/notifications/changePushNotificationStatus.ts" },
-  getAll: { module: "all-read", methods: ["GET"], anyMethod: false, path: "src/pages/api/notifications/getAll.ts" },
-  getAllInbox: { module: "archived-read", methods: ["GET"], anyMethod: true, path: "src/pages/api/notifications/getAllInbox.ts" },
-  getCount: { module: "count-read", methods: ["GET"], anyMethod: false, path: "src/pages/api/notifications/getCount.ts" },
-  getPushNotificationStatus: { module: "push-status-read", methods: ["GET"], anyMethod: false, path: "src/pages/api/notifications/getPushNotificationStatus.ts" },
-  matrix: { module: "matrix", methods: ["GET", "POST"], anyMethod: false, path: "src/pages/api/notifications/matrix.ts" },
-  preference: { module: "preference", methods: ["POST"], anyMethod: false, path: "src/pages/api/notifications/preference.ts" },
-  splits: { module: "splits", methods: ["GET", "POST"], anyMethod: false, path: "src/pages/api/notifications/splits.ts" },
+  changePushNotificationStatus: { module: "push-status-write", methods: ["POST"], anyMethod: false, path: "src/app/api/notifications/changePushNotificationStatus/route.ts" },
+  getAll: { module: "all-read", methods: ["GET"], anyMethod: false, path: "src/app/api/notifications/getAll/route.ts" },
+  getAllInbox: { module: "archived-read", methods: ["GET"], anyMethod: true, path: "src/app/api/notifications/getAllInbox/route.ts" },
+  getCount: { module: "count-read", methods: ["GET"], anyMethod: false, path: "src/app/api/notifications/getCount/route.ts" },
+  getPushNotificationStatus: { module: "push-status-read", methods: ["GET"], anyMethod: false, path: "src/app/api/notifications/getPushNotificationStatus/route.ts" },
+  matrix: { module: "matrix", methods: ["GET", "POST"], anyMethod: false, path: "src/app/api/notifications/matrix/route.ts" },
+  preference: { module: "preference", methods: ["POST"], anyMethod: false, path: "src/app/api/notifications/preference/route.ts" },
+  splits: { module: "splits", methods: ["GET", "POST"], anyMethod: false, path: "src/app/api/notifications/splits/route.ts" },
 };
 function notificationSettings() {
   for (const entry of Object.values(routes)) {
@@ -30,7 +32,8 @@ function notificationSettings() {
       assert.ok(page.includes(`(await import("@/lib/api/notification-writes/${entry.module}")).${method}`));
     }
     assert.ok(fs.readFileSync(path.join(root, `src/lib/api/notification-writes/${entry.module}.ts`), "utf8").includes("taskWriteRoute"));
-    assert.ok(!fs.existsSync(path.join(root, entry.path.replace("src/pages/api/", "src/app/api/").replace(/\.ts$/, "/route.ts"))), "no URL twin");
+    const twin = isApp(entry.path) ? entry.path.replace("src/app/", "src/pages/").replace("/route.ts", ".ts") : entry.path.replace("src/pages/", "src/app/").replace(/\.ts$/, "/route.ts");
+    assert.ok(!fs.existsSync(path.join(root, twin)), "no URL twin");
   }
 }
 const clean = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
@@ -123,7 +126,11 @@ function fixture(endpoint, scenario = {}) {
     return load(`src/lib/api/notification-writes/${endpoint.module}.ts`, mocks)[method];
   } });
   mocks[`@/lib/api/notification-writes/${endpoint.module}`] = routeModule;
-  return { current: load(endpoint.path, mocks).default, web, effects, loads, auth, state, realtime };
+  const app = isApp(endpoint.path) ? asPagesHandler(load(endpoint.path, mocks)) : undefined;
+  const current = app
+    ? load("src/lib/api/task-writes/route.ts", mocks).taskWriteHandler(Object.fromEntries(endpoint.methods.map(method => [endpoint.anyMethod ? "*" : method, async () => routeModule[method]])))
+    : load(endpoint.path, mocks).default;
+  return { current, app, web, effects, loads, auth, state, realtime };
 }
 function input(endpoint, scenario = {}) {
   return {
@@ -175,10 +182,17 @@ async function parity(endpoint, scenario = {}, key = `${endpoint.name}/${endpoin
   assert.deepEqual(fx.state, old.state, `${endpoint.name}: web stored state`);
   assert.deepEqual(fx.realtime, old.realtime);
   assert.equal(fx.auth.length, 1, "shared path reuses the signed session");
+  const sent = input(endpoint, scenario);
+  const hasSingleElementQueryArray = Object.values(sent.query ?? {}).some(value => Array.isArray(value) && value.length === 1);
+  if (old.app && (sent.method === "GET" || sent.body !== undefined) && expected.status !== 304 && !hasSingleElementQueryArray) {
+    const app = fixture(endpoint, scenario);
+    assert.deepEqual(await invoke(app, endpoint, scenario, "app"), expected, "App Router wire");
+    assert.deepEqual(app.effects, old.effects, "App Router ordered effects");
+  }
   return { old, expected };
 }
 
-test("slice-11 structure: each Pages file is a thin adapter to its shared route and there are no App twins", notificationSettings);
+test("slice-11 structure: each route file is a thin adapter to its shared route and there are no twins", notificationSettings);
 const cases = [
   ["success", {}], ["unauthenticated", { noAuth: true }], ["auth precedes invalid input", { noAuth: true, body: null, query: {} }],
   ["auth outage", { authThrows: true }], ["null body", { body: null }], ["undefined body", { body: undefined }],

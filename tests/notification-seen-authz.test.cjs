@@ -2,12 +2,13 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
+const { asPagesHandler } = require("./helpers/app-route-as-pages.cjs");
 
 const root = path.resolve(__dirname, "..");
 
 function loadTypeScript(relativePath, stubs) {
   const loaded = load(relativePath, stubs);
-  return loaded.default ?? loaded;
+  return relativePath.startsWith("src/app/api/") ? asPagesHandler(loaded) : loaded.default;
 }
 
 function responseRecorder() {
@@ -32,7 +33,7 @@ function request(body, method = "POST") {
 
 function loadGetByTaskRoute(session) {
   const controllerCalls = [];
-  const handler = loadTypeScript("src/pages/api/notifications/getByTask.ts", {
+  const handler = loadTypeScript("src/app/api/notifications/getByTask/route.ts", {
     "@/lib/auth/getSessionUser": {
       getSessionUser: async () => session,
     },
@@ -50,7 +51,7 @@ function loadGetByTaskRoute(session) {
 function loadCommentSeenRoute(session) {
   const controllerCalls = [];
   const commentWrites = [];
-  const handler = loadTypeScript("src/pages/api/comments/updateSeen.ts", {
+  const handler = loadTypeScript("src/app/api/comments/updateSeen/route.ts", {
     "@/lib/auth/getSessionUser": {
       getSessionUser: async () => session,
     },
