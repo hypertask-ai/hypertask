@@ -10,7 +10,8 @@ async function patchParticipant(sessionId: string, body: unknown, projectId?: Pr
       headers: { "Content-Type": "application/json", ...(projectId ? { "x-hypertask-sidebar-project": String(projectId) } : {}) },
       body: JSON.stringify(body),
     });
-  } catch {
+  } catch (error) {
+    console.warn("[chatViewerState] Could not save the viewer state", error instanceof Error ? error.message : "unknown");
   }
 }
 
