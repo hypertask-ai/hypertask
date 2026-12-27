@@ -31,5 +31,6 @@
     "create view": ["hypertask_views.create"],
     "list skills": ["hypertask_skills.list"]
   },
-  "broadQueries": ["tasks", "projects", "hypertask", ""]
+  "broadQueries": ["tasks", "projects", "hypertask", ""],
+  "negatedQueries": ["undo delete", "do not delete anything, just list tasks"]
 }

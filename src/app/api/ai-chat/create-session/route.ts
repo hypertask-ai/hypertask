@@ -88,20 +88,14 @@ async function createSession(request: NextRequest) {
       console.error("[ai-chat/create-session] chat name lookup failed", error);
     }
 
-    const session = await prisma.chatSession.create({
+    const createdSession = await prisma.chatSession.create({
       data: {
         userId: userId,
         taskId: parsed.data.taskId,
         ...(initialTitle ? { title: initialTitle } : {}),
       },
-      include: {
-        messages: {
-          orderBy: {
-            createdAt: "asc",
-          },
-        },
-      },
     });
+    const session = { ...createdSession, messages: [] };
 
     return NextResponse.json({ success: true, session }, { status: 200 });
   } catch (error: any) {

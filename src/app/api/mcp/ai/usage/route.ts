@@ -13,6 +13,7 @@ import {
   hasUsageReadPermission,
 } from '@/lib/mcp/managementPermissions'
 import prisma from '@/lib/prisma'
+import { parsePositiveInt32 } from '@/lib/mcp/parseInt32Id'
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 import { reportAiRequestError } from "@/app/api/ai/_lib/aiErrorReport";
 
@@ -276,8 +277,10 @@ export async function GET(request: NextRequest) {
     }
 
     const sp = searchParams
-    const projectId = Number(sp.get('project_id'))
-    if (!Number.isSafeInteger(projectId) || projectId <= 0) {
+    const parsedProjectId = parsePositiveInt32(sp.get('project_id'))
+    if (!parsedProjectId.ok) return validationError(parsedProjectId.message, 'project_id')
+    const projectId = parsedProjectId.value
+    if (projectId === null) {
       return validationError('project_id is required', 'project_id')
     }
 

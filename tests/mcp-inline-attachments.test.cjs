@@ -340,21 +340,15 @@ test("an attachment error response may omit the attachments array", async () => 
       ticket_number: "HTPR-46",
       title: "Updated before upload",
       attachments: [FILE],
-    },
-    { requestId: "update-46", clientFingerprint: "token-a", sessionId: "chat-a" }
+    }
   );
 
   assert.equal(result.success, true);
   assert.deepEqual(result.attachments, []);
   assert.equal(result.attachment_status, "failed");
   assert.equal(result.attachment_error, "upload rejected");
-  assert.match(
-    client.requests[0].options.headers["Idempotency-Key"],
-    /^mcp-invocation-[a-f0-9]{64}$/
-  );
-  await new TaskService(client).updateTask({ ticket_number: "HTPR-46", title: "Again" }, { requestId: "update-46", clientFingerprint: "token-a" });
-  assert.equal(client.requests.at(-1).url, "/mcp/tasks/update");
-  assert.equal(client.requests.at(-1).options.headers?.["Idempotency-Key"], undefined);
+  assert.equal(client.requests[0].url, "/mcp/tasks/update");
+  assert.equal(client.requests[0].options.headers?.["Idempotency-Key"], undefined);
 });
 
 test("the attachment endpoint accepts and forwards project_id + unique_index", () => {
@@ -1591,7 +1585,7 @@ test("invocation keys need a session and are scoped by token and operation", () 
   );
   assert.notEqual(
     key,
-    idempotencyKeyForInvocation("update_task", invocation, payload)
+    idempotencyKeyForInvocation("create_comment", invocation, payload)
   );
   assert.notEqual(
     key,
