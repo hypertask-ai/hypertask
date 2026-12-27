@@ -79,6 +79,7 @@ type ReplyContext = Awaited<ReturnType<typeof fetchReplyContext>>;
 
 async function fetchReplyContext(taskId: TaskId | number, userId: UserId | number) {
   return prisma.task.findFirst({
+    relationLoadStrategy: "join",
     where: {
       id: taskId,
       status: { in: [Status.Normal, Status.Archive] },
