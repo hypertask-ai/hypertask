@@ -9,7 +9,7 @@ import Image from "next/image";
 import { ITeam, IUser } from "@/models/model";
 import { currentProjectAtom } from "@/store";
 import { useRecoilState } from "@/lib/state";
-import axios from "axios";
+import { getJsonWithResponse } from "@/lib/httpClient";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { LogOut, Star } from "lucide-react";
 import { useSignout } from "@/hooks/MultiPages/HTC/useSignout";
@@ -26,7 +26,7 @@ const TrialModal: React.FC<ITrialModal> = ({ currentUser, callback }) => {
   const { handleHardReset } = useSignout();
 
   const findTeam = async () => {
-    const response = await axios.get(
+    const response = await getJsonWithResponse(
       `/api/teams/getByUserId?userId=${currentUser?.id}`
     );
     console.log(

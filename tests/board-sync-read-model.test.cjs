@@ -995,6 +995,7 @@ test("an already hydrated local board still drops revoked metadata", () => {
 test("the product integration restores, reconciles, measures, and clears", () => {
   const landing =
     read("src/app/[...boardURL]/LandingPage.tsx") +
+    read("src/app/[...boardURL]/landingBoardLifecycle.ts") +
     read("src/app/[...boardURL]/useLandingBoardSurface.ts");
   const hook = read("src/hooks/Homepage/useSyncedBoardReadModel.ts");
   const boardsHook = read("src/hooks/Homepage/useGetBoards.ts");

@@ -23,7 +23,6 @@
     "src/pages/api/comments/getCount.ts": "unreferenced-candidate",
     "src/pages/api/comments/getCountByTask.ts": "unreferenced-candidate",
     "src/pages/api/comments/updateComment.ts": "active-internal",
-    "src/pages/api/drafts/archiveDraft.ts": "active-internal",
     "src/pages/api/drafts/deleteDrafts.ts": "active-internal",
     "src/pages/api/drafts/getDrafts.ts": "active-internal",
     "src/pages/api/drafts/getUserDrafts.ts": "active-internal",
@@ -118,11 +117,8 @@
     "src/pages/api/urls/fetchUrls.ts": "active-internal",
     "src/pages/api/users/addDevice.ts": "active-internal",
     "src/pages/api/users/announcements/getUserAnnouncements.ts": "active-internal",
-    "src/pages/api/users/changeStatus.ts": "active-internal",
     "src/pages/api/users/completeOnboardingStep1.ts": "active-internal",
     "src/pages/api/users/getByEmails.ts": "active-internal",
-    "src/pages/api/users/onboardingStatus/update.ts": "active-internal",
-    "src/pages/api/users/scrollSettings/changeScrollSetting.ts": "active-internal",
     "src/pages/api/users/update.ts": "active-internal",
     "src/pages/api/users/updateProfilePicture.ts": "active-internal"
   }
