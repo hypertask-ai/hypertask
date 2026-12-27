@@ -56,7 +56,7 @@ test("a live preferences change wins over the boot card parts", () => {
 
 test("a card with unknown parts draws no detail and never the default parts", () => {
   const card = read("src/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard.tsx");
-  assert.match(card, /const savedParts = useCardParts\(\);/);
+  assert.match(card, /const savedParts = useCardParts\(sentCardParts\);/);
   assert.match(card, /const parts = savedParts \?\? EMPTY_CARD_PARTS;/);
   assert.match(card, /cardPartsView\(task, blockingUser, parts\)/);
   assert.doesNotMatch(card, /\?\? DEFAULT_CARD_PARTS/);
@@ -66,7 +66,7 @@ test("a card with unknown parts draws no detail and never the default parts", ()
 test("the hook asks the first screen surface before it settles on anything", () => {
   const hook = read("src/hooks/General/useCardParts.ts");
   assert.match(hook, /const surface = useFirstScreenSurface\(\);/);
-  assert.match(hook, /const boot = surface\?\.display\.cardParts;/);
+  assert.match(hook, /const boot = surface\?\.display\.cardParts \?\? sentWithPage;/);
   assert.match(hook, /settleCardParts\(saved, boot, isFetched\)/);
 });
 

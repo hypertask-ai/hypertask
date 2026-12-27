@@ -29,6 +29,7 @@ To verify this by API, use only one action: send `GET /api/mcp/hello` with actio
 ## Gotchas
 
 - With `htpr-10873-rate-limit-headers` on, a 429 from `/api/mcp/*` or `/api/v1/*` is `application/problem+json` with `success: false`, `error`, `message` and `code: "rate_limit_exceeded"`.
+- `PUT`, `PATCH` and `DELETE` on `/mcp` (`src/app/mcp`) answer 405 `application/problem+json` with `Allow: POST, OPTIONS` before sign-in, so they never spend the rate budget.
 - A 429 from `/mcp` carries `{"message":"Rate limit exceeded. Please slow down and try again shortly."}`. A 429 from the refresh route carries `{"error":"Too many requests. Please try again in a moment."}`.
 - With `htpr-10896-shared-agent-rate-limit` on, `htk_` tokens and agent JWTs count in shared Redis across instances. Off, after a failed sign-in, or when Redis fails, each server process keeps its own count.
 - The relaxed budget is cached per user for 30 seconds, so a flag flip shows up within half a minute, not at once.
