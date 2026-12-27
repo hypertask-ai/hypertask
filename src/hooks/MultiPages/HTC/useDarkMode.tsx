@@ -1,4 +1,3 @@
-import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
 import { useThemeVisibility } from "@/hooks/useThemeVisibility";
 import { useRouter } from "next/navigation";
 import { parseClientCookies, setClientCookie } from "@/lib/clientCookies";
@@ -13,16 +12,14 @@ import {
   type ThemePreference,
 } from "@/lib/themePreferences";
 
-import { useFlag } from "@/hooks/useFlag";
 import { useMobileView } from "@/lib/contexts/mobileContext";
 
 const useDarkMode = () => {
   const visibility = useThemeVisibility();
-  const graphite2Enabled = useFlag(HTPR_8054_GRAPHITE_2_FLAG);
   const isMobile = useMobileView();
   const router = useRouter();
   const cookies = parseClientCookies();
-  const cookieTheme = normalizeThemePreference(cookies.theme, false, graphite2Enabled, visibility.restore);
+  const cookieTheme = normalizeThemePreference(cookies.theme, false, false, visibility.restore);
 
   const [systemTheme, setSystemTheme] = useState<"light" | "dark">("light");
 
@@ -44,7 +41,7 @@ const useDarkMode = () => {
   }, [router]);
 
   const resolvedTheme = resolveThemePreference(
-    cookieTheme === "rounded" && isMobile ? "system" : visibility.restore ? availableThemePreference(cookieTheme, false, graphite2Enabled, visibility) : cookieTheme,
+    cookieTheme === "rounded" && isMobile ? "system" : visibility.restore ? availableThemePreference(cookieTheme, false, false, visibility) : cookieTheme,
     systemTheme,
   );
   const effectiveTheme =
@@ -53,8 +50,8 @@ const useDarkMode = () => {
       : "light";
 
   const setTheme = (theme: ThemePreference) => {
-    if (!visibility.loaded || (visibility.restore && !availableThemeOptions(false, graphite2Enabled, visibility).some((option) => option.value === theme))) return;
-    setClientCookie("theme", normalizeThemePreference(theme, false, graphite2Enabled, visibility.restore) ?? "system", {
+    if (!visibility.loaded || (visibility.restore && !availableThemeOptions(false, false, visibility).some((option) => option.value === theme))) return;
+    setClientCookie("theme", normalizeThemePreference(theme, false, false, visibility.restore) ?? "system", {
       maxAge: 600 * 60 * 24 * 7,
       path: "/",
     });
@@ -67,7 +64,7 @@ const useDarkMode = () => {
       setTheme(preferred);
       return;
     }
-    const options = availableThemeOptions(false, graphite2Enabled, visibility);
+    const options = availableThemeOptions(false, false, visibility);
     const opposite = (theme: ThemePreference) =>
       resolvedThemeDomMetadata[resolveThemePreference(theme, systemTheme)].classes.includes("dark") !== (effectiveTheme === "dark");
     const next = options.find((option) => option.value === preferred && opposite(option.value))

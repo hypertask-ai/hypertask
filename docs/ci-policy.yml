@@ -701,8 +701,8 @@ ci_tests:
     failure_names_map_folder: true
   pull_request_types: [opened, synchronize, reopened, ready_for_review]
   pull_request_concurrency:
-    group: ci-tests-${{ github.event.pull_request.number || github.sha }}${{ github.run_attempt > 1 && format('-{0}', github.run_id) || '' }}
-    cancel_in_progress: true
+    group: ci-tests-${{ github.event.pull_request.number || github.ref }}${{ github.run_attempt > 1 && format('-{0}', github.run_id) || '' }}
+    cancel_in_progress: ${{ github.event_name == 'pull_request' }}
   # HYCI-10: one candidate build per change. The required browser-smoke job
   # publishes its .next (without .next/cache) and the visual comparison
   # downloads it, so a screen change never builds the candidate twice.

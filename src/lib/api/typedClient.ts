@@ -151,7 +151,10 @@ export async function getTaskCycle(params: TaskCycleQuery, signal?: AbortSignal)
     headers: { "X-Hypertask-Client": "htpr-6925" },
   });
   if (!response.ok) {
-    const data = await response.json().catch(() => ({}));
+    const data = await response.json().catch((error: unknown) => {
+      console.warn("getTaskCycle: unreadable error response", { errorName: error instanceof Error ? error.name : "UnknownError" });
+      return {};
+    });
     throw Object.assign(new Error("Unable to load cycles"), { status: response.status, response: { status: response.status, data } });
   }
   return validateRead("getTaskCycle", route.success, await response.json());

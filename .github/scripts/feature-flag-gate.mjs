@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { posix as pathPosix } from "node:path";
-import { typescript, git, parseFlagRegistry, parseDefinitions, unwrapExpr, isBindingWrite, assertAddedFlagReleaseRisks, flagDefinitionPaths, parseFlagFile } from "./feature-flag-registry.mjs";
+import { typescript, git, parseFlagRegistry, parseDefinitions, unwrapExpr, isBindingWrite, assertAddedFlagReleaseRisks, flagDefinitionPaths, parseFlagFile, withEvaluationCache } from "./feature-flag-registry.mjs";
 import { foldFlagOffExtended, foldFlagOnExtended, inlineFlagHelper } from "./fold-flag-on.mjs";
 
 const EXEMPT_TAGS = new Set(["BUGFIX", "INFRA", "AI CHAT", "SPEED", "COST", "POLISH", "CLEANUP"]);
@@ -2160,7 +2160,11 @@ function validateFlagDefinitionChanges({ baseSha, headSha, diffBase = git(["merg
   }
 }
 
-export function evaluateFlagDefinitionChanges({ baseSha, headSha, changedFiles }) {
+export function evaluateFlagDefinitionChanges(input) {
+  return withEvaluationCache(() => decideFlagDefinitionChanges(input));
+}
+
+function decideFlagDefinitionChanges({ baseSha, headSha, changedFiles }) {
   const diffBase = diffBaseSha(baseSha, headSha);
   const files = changedFiles ?? git(["diff", "--name-only", `${diffBase}...${headSha}`]).split("\n").filter(Boolean);
   if (!touchesFlagDefinitions(files)) {
@@ -2631,6 +2635,18 @@ function inlineDeletedFlagHelpers({ diffBase, path, source, rows }) {
   }, source);
 }
 
+const THEME_STYLESHEET = /^src\/styles\/(tailwindThemes\/([a-z0-9-]+)\.css)$/;
+
+function deadThemeStylesheet({ headSha, row, keys, off }) {
+  const [, file, theme] = THEME_STYLESHEET.exec(row.path) ?? [];
+  return Boolean(theme) && off && row.status === "D" && keys.some((key) => key.replace(/^htpr-\d+-/, "") === theme) && grepHits(headSha, file)?.length === 0;
+}
+
+function dropDeletedStylesheetImports(source, rows) {
+  return rows.filter((row) => row.status === "D" && THEME_STYLESHEET.test(row.path))
+    .reduce((current, row) => current.replace(`import "@/${row.path.slice("src/".length)}";\n`, ""), source);
+}
+
 function deadSourceFile({ diffBase, headSha, path, rows, tokens, off }) {
   const source = showAt(diffBase, path);
   if (source == null) return false;
@@ -2782,6 +2798,7 @@ function singleFlagRemoval({ diffBase, headSha, keys }) {
       continue;
     }
     if (/^(?:tests|docs|config)\//.test(row.path) || row.path.endsWith(".md")) continue;
+    if (deadThemeStylesheet({ headSha, row, keys, off })) continue;
     if (!/^src\/.+\.[jt]sx?$/.test(row.path)) return null;
     if (row.status === "D") {
       if (!deadSourceFile({ diffBase, headSha, path: row.path, rows, tokens: [...symbols, ...keys], off })) return null;
@@ -2791,7 +2808,7 @@ function singleFlagRemoval({ diffBase, headSha, keys }) {
     const base = showAt(diffBase, row.path);
     const head = showAt(headSha, row.path);
     if (base == null || head == null) return null;
-    const source = inlineDeletedFlagHelpers({ diffBase, path: row.path, source: base, rows });
+    const source = inlineDeletedFlagHelpers({ diffBase, path: row.path, source: dropDeletedStylesheetImports(base, rows), rows });
     if (source == null) return null;
     const force = off ? forceFlagOff : forceFlagOn;
     const fold = off ? foldFlagOffExtended : foldFlagOnExtended;
@@ -2906,7 +2923,11 @@ function typeOnlyFilesFrom(diffBase, headSha, changedFiles) {
     isZeroEmittedJsTypeOnly(path, showAt(diffBase, path), showAt(headSha, path))));
 }
 
-export function evaluate({ title, baseSha, headSha, labels = [] }) {
+export function evaluate(input) {
+  return withEvaluationCache(() => decide(input));
+}
+
+function decide({ title, baseSha, headSha, labels = [] }) {
   const diffBase = diffBaseSha(baseSha, headSha);
   const changedFiles = git(["diff", "--name-only", `${diffBase}...${headSha}`])
     .split("\n").filter(Boolean);

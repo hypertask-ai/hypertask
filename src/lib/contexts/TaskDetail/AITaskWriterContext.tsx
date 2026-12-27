@@ -1,3 +1,4 @@
+import type { ProjectId, SectionId, TeamId } from "@/lib/ids";
 import React, { createContext, useContext, useState, useCallback, useRef, ReactNode, useEffect } from "react";
 import { useRecoilState, useRecoilValue } from "@/lib/state";
 import { currentProjectAtom, uploadingStateCreateTaskModalAtom, type CurrentBoardBilling } from "@/store";
@@ -93,9 +94,9 @@ interface AITaskWriterContextType {
   dropDownButtonAICallback: (selected: TAiModal) => void;
 
   isByokBlocked: boolean;
-  modelTeamId: string | null;
+  modelTeamId: TeamId | string | null;
   modelBilling: CurrentBoardBilling | null;
-  projectId: number | null;
+  projectId: ProjectId | number | null;
 }
 
 interface AITaskWriterProviderProps {
@@ -106,7 +107,7 @@ interface AITaskWriterProviderProps {
   description?: string;
   currentTask?: ITask;
   projectLabels?: import("@/models/model").ILabel[];
-  projectSections?: { id?: number; section_title?: string }[];
+  projectSections?: { id?: SectionId | number; section_title?: string }[];
   projectAssignees?: (import("@/models/model").IUser | import("@/models/model").IAgent)[];
   project?: IProject;
   requestKind?: "manual" | "auto-description";

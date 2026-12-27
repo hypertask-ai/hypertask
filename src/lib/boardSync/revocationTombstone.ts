@@ -1,12 +1,14 @@
+import type { ProjectId, UserId } from "@/lib/ids";
+
 const quarantined = new Set<string>();
 
-const tombstoneKey = (accountId: number, projectId: number) =>
+const tombstoneKey = (accountId: UserId | number, projectId: ProjectId | number) =>
   `${accountId}:${projectId}`;
 
-const fallbackStorageKey = (accountId: number, projectId: number) =>
+const fallbackStorageKey = (accountId: UserId | number, projectId: ProjectId | number) =>
   `hypertask:board-revoked:${accountId}:${projectId}`;
 
-const readFallbackFlag = (accountId: number, projectId: number): boolean => {
+const readFallbackFlag = (accountId: UserId | number, projectId: ProjectId | number): boolean => {
   try {
     return (
       globalThis.localStorage?.getItem(
@@ -19,15 +21,15 @@ const readFallbackFlag = (accountId: number, projectId: number): boolean => {
 };
 
 export const recordBoardRevocationTombstone = (
-  accountId: number,
-  projectId: number,
+  accountId: UserId | number,
+  projectId: ProjectId | number,
 ): void => {
   quarantined.add(tombstoneKey(accountId, projectId));
 };
 
 export const persistBoardRevocationFallback = (
-  accountId: number,
-  projectId: number,
+  accountId: UserId | number,
+  projectId: ProjectId | number,
 ): void => {
   try {
     globalThis.localStorage?.setItem(
@@ -39,8 +41,8 @@ export const persistBoardRevocationFallback = (
 };
 
 export const clearBoardRevocationTombstone = (
-  accountId: number,
-  projectId: number,
+  accountId: UserId | number,
+  projectId: ProjectId | number,
 ): void => {
   quarantined.delete(tombstoneKey(accountId, projectId));
   try {
@@ -52,8 +54,8 @@ export const clearBoardRevocationTombstone = (
 };
 
 export const isBoardRevocationTombstoned = (
-  accountId: number,
-  projectId: number,
+  accountId: UserId | number,
+  projectId: ProjectId | number,
 ): boolean =>
   quarantined.has(tombstoneKey(accountId, projectId)) ||
   readFallbackFlag(accountId, projectId);

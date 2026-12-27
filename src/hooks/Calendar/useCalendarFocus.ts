@@ -4,7 +4,7 @@ import {
   getFirstDayOfMonth,
   getLastDayOfMonth,
   getWeekStartIndex,
-  startOfWeek,
+  getVisibleWeekDays,
   addMonths,
   subtractMonths,
   addDays,
@@ -17,6 +17,7 @@ import type { CalendarTasksState } from "./useCalendarTasks";
 export function useCalendarFocus({
   currentView,
   calendarSettings,
+  keepTodayVisible,
   currentDay,
   setCurrentDay,
   setCurrentTask,
@@ -27,6 +28,7 @@ export function useCalendarFocus({
   CalendarState,
   "currentView"
   | "calendarSettings"
+  | "keepTodayVisible"
   | "currentDay"
   | "setCurrentDay"
   | "setCurrentTask"
@@ -118,17 +120,9 @@ export function useCalendarFocus({
         );
       }
     } else if (currentView === "week") {
-      const weekStart = startOfWeek(newDate, calendarSettings.weekStartsOn);
-      for (let i = 0; i < 7; i++) {
-        const date = new Date(weekStart);
-        date.setDate(date.getDate() + i);
-        if (
-          calendarSettings.showWeekends ||
-          (date.getDay() !== 0 && date.getDay() !== 6)
-        ) {
-          daysInNewRange.push(date);
-        }
-      }
+      daysInNewRange.push(
+        ...getVisibleWeekDays(newDate, calendarSettings, keepTodayVisible)
+      );
     } else {
       daysInNewRange.push(newDate);
     }
@@ -181,6 +175,7 @@ export function useCalendarNavigation({
   setCurrentDate,
   currentView,
   calendarSettings,
+  keepTodayVisible,
   currentDay,
   setCurrentDay,
   currentTask,
@@ -200,6 +195,7 @@ export function useCalendarNavigation({
   | "setCurrentDate"
   | "currentView"
   | "calendarSettings"
+  | "keepTodayVisible"
   | "currentDay"
   | "setCurrentDay"
   | "currentTask"
@@ -227,18 +223,14 @@ export function useCalendarNavigation({
         date.getMonth(),
         date.getDate()
       );
-      if (
-        currentView === "week" &&
-        !calendarSettings.showWeekends &&
-        (normalizedDate.getDay() === 0 || normalizedDate.getDay() === 6)
-      ) {
-        normalizedDate = startOfWeek(
+      if (currentView === "week") {
+        const weekDays = getVisibleWeekDays(
           normalizedDate,
-          calendarSettings.weekStartsOn
+          calendarSettings,
+          keepTodayVisible
         );
-        while (normalizedDate.getDay() === 0 || normalizedDate.getDay() === 6) {
-          normalizedDate.setDate(normalizedDate.getDate() + 1);
-        }
+        normalizedDate =
+          weekDays.find((day) => isSameDate(day, normalizedDate)) ?? weekDays[0];
       }
 
       const allDaysInView = weeks.flat();

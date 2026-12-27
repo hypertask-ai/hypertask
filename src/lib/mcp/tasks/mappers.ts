@@ -1,3 +1,4 @@
+import type { AgentId, ProjectId } from "@/lib/ids";
 import { agentIdSchema, userIdSchema, type UserId } from "@/lib/identity";
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
@@ -30,7 +31,7 @@ export function mapTaskAssignee(a: {
     user: { id: number; email: string; displayName: string | null };
     agent?: Parameters<typeof mapVisibleMcpAgent>[0];
     agentAssigner?: Parameters<typeof mapVisibleMcpAgent>[0];
-}, userId: UserId, projectId: number): McpTaskAssignee | undefined {
+}, userId: UserId, projectId: ProjectId | number): McpTaskAssignee | undefined {
     const agent = mapVisibleMcpAgent(a.agent, userId, projectId);
     if (a.agent && !agent) return undefined;
 
@@ -60,8 +61,8 @@ export function mapTaskAssignees(
         agent?: Parameters<typeof mapVisibleMcpAgent>[0];
         agentAssigner?: Parameters<typeof mapVisibleMcpAgent>[0];
     }[] | null | undefined,
-    userId: number,
-    projectId: number,
+    userId: UserId | number,
+    projectId: ProjectId | number,
 ): McpTaskAssignee[] {
     return (rows ?? []).flatMap((row) => {
         const mapped = mapTaskAssignee(row, userIdSchema.parse(userId), projectId);
@@ -72,8 +73,8 @@ export function mapTaskAssignees(
 export function mapTaskCreatedBy(
     user: { id: number; email: string; displayName: string | null } | null | undefined,
     agent: Parameters<typeof mapVisibleMcpAgent>[0],
-    userId: number,
-    projectId: number,
+    userId: UserId | number,
+    projectId: ProjectId | number,
 ): NonNullable<TaskDetail['createdBy']> | undefined {
     if (!user) return undefined;
     const createdBy: NonNullable<TaskDetail['createdBy']> = {
@@ -100,7 +101,7 @@ export function mapMcpTaskLabel(taskLabel: {
     };
 }
 
-export function taskDetailInclude(userId: number) {
+export function taskDetailInclude(userId: UserId | number) {
     return {
     project: {
         select: {
@@ -195,7 +196,7 @@ export function taskDetailInclude(userId: number) {
     };
 }
 
-export function taskMcpGetInclude(userId: number, agentId?: string | null, teamScope?: AgentTokenTeamScope | null) {
+export function taskMcpGetInclude(userId: UserId | number, agentId?: AgentId | string | null, teamScope?: AgentTokenTeamScope | null) {
     return {
     ...taskDetailInclude(userId),
     attachments: {
@@ -242,14 +243,14 @@ export function taskMcpGetInclude(userId: number, agentId?: string | null, teamS
 }
 
 function waitingOnForReader<T extends {
-    projectId?: number;
+    projectId?: ProjectId | number;
     waitingOnAgentId?: string | null;
     waitingOnAgent?: {
-        userId?: number;
+        userId?: UserId | number;
         visibility?: "PRIVATE" | "TEAM";
-        members?: readonly { projectId: number }[];
+        members?: readonly { projectId: ProjectId | number }[];
     } | null;
-}>(task: T, userId: number): T {
+}>(task: T, userId: UserId | number): T {
     const agent = task.waitingOnAgent;
     if (!agent || agent.userId == null || agent.visibility == null || task.projectId == null) return task;
     if (isAgentVisibleToUser({
@@ -284,7 +285,7 @@ export function mapTaskWaitingOn(task: {
     };
 }
 
-export function mapTaskToMcpGetResponse(task: any, userId: number, agentId?: string | null, teamScope?: AgentTokenTeamScope | null) {
+export function mapTaskToMcpGetResponse(task: any, userId: UserId | number, agentId?: AgentId | string | null, teamScope?: AgentTokenTeamScope | null) {
     recordAgentBoardScopeMiss(task.projectId);
     task = stripForeignTaskRelations(task);
     const subTasks = Array.isArray(task.subTasks)
@@ -404,7 +405,7 @@ export function mapTaskToMcpGetResponse(task: any, userId: number, agentId?: str
     return agent ? { ...withAssigneeCount, agent } : withAssigneeCount;
 }
 
-export function mapTaskToDetail(task: any, userId: number): TaskDetail {
+export function mapTaskToDetail(task: any, userId: UserId | number): TaskDetail {
     recordAgentBoardScopeMiss(task.projectId);
     const descriptionContent = mapTaskDescriptionContent(task);
     const taskAgent = mapVisibleMcpAgent(task.agent, userId, task.projectId);

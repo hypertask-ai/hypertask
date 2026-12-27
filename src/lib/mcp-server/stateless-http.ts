@@ -18,6 +18,7 @@ import { CONSOLIDATED_OUTPUT_SCHEMA, executeToolResult, toolErrorResult } from '
 import { unknownToolMessage } from './nearest-tool'
 import { SEARCH_TOOLS_NAME, DESCRIBE_TOOL_NAME } from './config/tool-summaries'
 import { getMcpRequestOrigin } from './resource-url'
+import { PROBLEM_CONTENT_TYPE, problemFields } from '@/lib/api/problemDetails'
 
 export function agentChatInstructions(tools: readonly PortableTool[]): string | undefined {
   if (!tools.some((tool) => tool.name === 'hypertask_chat_inbox')) return undefined
@@ -212,15 +213,13 @@ function objectParams(value: unknown): Record<string, unknown> {
     : {}
 }
 
-function methodNotAllowed(): Response {
-  return new Response('Method not allowed. This MCP server is stateless.', {
-    status: 405,
-    headers: {
-      ...CORS_HEADERS,
-      Allow: 'POST, OPTIONS',
-      'Content-Type': 'text/plain; charset=utf-8',
-    },
-  })
+export function methodNotAllowed(request: Request): Response {
+  const allow = 'POST, OPTIONS'
+  const detail = `Method ${request.method} not allowed. Allowed: ${allow}`
+  return Response.json(
+    { success: false, code: 'method_not_allowed', ...problemFields(405, detail, request), error: detail },
+    { status: 405, headers: { ...CORS_HEADERS, Allow: allow, 'Content-Type': PROBLEM_CONTENT_TYPE } },
+  )
 }
 
 function acceptsSseOnly(accept: string | null): boolean {
@@ -463,7 +462,7 @@ export async function handleStatelessMcpRequest(
     if ((request.method === 'GET' || request.method === 'DELETE') && !auth?.token) {
       return mcpUnauthorizedResponse(request)
     }
-    return methodNotAllowed()
+    return methodNotAllowed(request)
   }
 
   if (!auth?.token) return mcpUnauthorizedResponse(request)

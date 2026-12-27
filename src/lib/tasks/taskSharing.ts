@@ -1,12 +1,13 @@
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
+import type { UserId, AgentId, TaskId } from "@/lib/ids";
 
 const baseURL = process.env.NEXT_PUBLIC_BASEURL || "https://app.hypertask.ai";
 
 export const shareLinkFor = (shareId: string) => `${baseURL}/share?id=${shareId}`;
 
-const liveShareWhere = (taskId: number, userId?: number) => ({
+const liveShareWhere = (taskId: TaskId | number, userId?: UserId | number) => ({
   taskId,
   ...(userId == null ? {} : { userId }),
   expired: false,
@@ -19,9 +20,9 @@ const loadTask = ({
   agentId,
   teamScope,
 }: {
-  taskId: number;
+  taskId: TaskId | number;
   currentUser: { id: number };
-  agentId?: string | null;
+  agentId?: AgentId | string | null;
   teamScope?: AgentTokenTeamScope | null;
 }) =>
   prisma.task.findFirst({
@@ -46,9 +47,9 @@ export async function shareTaskWithLink({
   agentId,
   teamScope,
 }: {
-  taskId: number;
+  taskId: TaskId | number;
   currentUser: { id: number };
-  agentId?: string | null;
+  agentId?: AgentId | string | null;
   teamScope?: AgentTokenTeamScope | null;
 }) {
   const task = await loadTask({ taskId, currentUser, agentId, teamScope });
@@ -87,9 +88,9 @@ export async function readTaskShare({
   agentId,
   teamScope,
 }: {
-  taskId: number;
+  taskId: TaskId | number;
   currentUser: { id: number };
-  agentId?: string | null;
+  agentId?: AgentId | string | null;
   teamScope?: AgentTokenTeamScope | null;
 }) {
   const task = await loadTask({ taskId, currentUser, agentId, teamScope });

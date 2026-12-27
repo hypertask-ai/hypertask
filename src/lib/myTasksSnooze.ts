@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import type { UserId, AgentId } from "@/lib/ids";
 
 export const MY_TASKS_SNOOZE_MAX_MS = 1000 * 60 * 60 * 24 * 365 * 2;
 
@@ -8,7 +9,7 @@ export type MyTasksSnoozeAnnotation = {
 };
 
 export function myTasksActiveSnoozeWhere(
-  userId: number,
+  userId: UserId | number,
   now: Date = new Date(),
 ): Prisma.TaskWhereInput {
   return {
@@ -68,14 +69,14 @@ export function annotateMyTasksSnoozeFields<
   T extends {
     assignees?: Array<{
       id: number;
-      userId: number;
-      agentId?: string | null;
+      userId: UserId | number;
+      agentId?: AgentId | string | null;
       snoozeUntil?: Date | string | null;
     }>;
   },
 >(
   tasks: T[],
-  userId: number,
+  userId: UserId | number,
 ): Array<T & MyTasksSnoozeAnnotation> {
   return tasks.map((task) => {
     const assignees = task.assignees ?? [];

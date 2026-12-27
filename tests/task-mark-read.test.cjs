@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { Prisma } = require("@prisma/client");
-const { load } = require("./task-route-loader.cjs");
+const { load, loadEndpoint } = require("./task-route-loader.cjs");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const taskId = 101;
@@ -142,7 +142,7 @@ for (const scenario of [
   test(`the route returns ${scenario.status} for ${scenario.name}`, async (t) => {
     t.mock.method(console, "log", () => {});
     const controller = loadController(scenario);
-    const { default: handler } = load("src/pages/api/tasks/markRead.ts", {
+    const handler = loadEndpoint("tasks/markRead", {
       "@/utils/controllers/tasks/markRead": controller,
       "@/lib/auth/getSessionUser": {
         getSessionUser: async () => scenario.session === null ? null : { userId },

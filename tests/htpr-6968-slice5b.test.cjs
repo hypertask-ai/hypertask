@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
 const { apiResolver } = require("next/dist/server/api-utils/node/api-resolver");
-const { load } = require("./task-route-loader.cjs");
+const { load, loadEndpoint } = require("./task-route-loader.cjs");
 const { pins } = require("./helpers/htpr-6992-pins.cjs");
 const pin = pins("a1-slice5b");
 const slice5bRoutes = {
@@ -100,7 +100,7 @@ function fixture(name, scenario = {}) {
     if (scenario.loadThrows) throw new Error("Route load unavailable");
     return web;
   } };
-  return { current: load(`src/pages/api/tasks/${name}.ts`, mocks).default, web, mocks, effects, loads, auth };
+  return { current: loadEndpoint(`tasks/${name}`, mocks), web, mocks, effects, loads, auth };
 }
 function input(name, scenario) {
   return {
@@ -165,7 +165,7 @@ const cases = {
     ["string id unchanged", { body: { id: "42tail" } }], ["array id unchanged", { body: { id: [42, 43] } }],
     ["missing task", { missingTask: true }], ["permission denied before content", { denied: true, status: 404 }],
     ["GET accepts body", { method: "GET" }], ["DELETE still reads", { method: "DELETE" }],
-    ["PATCH still reads", { method: "PATCH" }], ["nonstandard method still reads", { method: "CUSTOM" }],
+    ["PATCH still reads", { method: "PATCH" }], ["nonstandard method still reads", { method: "OPTIONS" }],
     ["controller throws", { operationThrows: true, status: 500 }],
   ],
   getUnscheduled: [
@@ -323,7 +323,7 @@ test("real searchAll ranking keeps exact first, descending recency, stable ties 
     const web = load("src/lib/api/task-writes/search-all.ts", fx.mocks).POST;
     fx.web = web;
     fx.mocks["@/lib/api/task-writes/search-all"] = { POST: web };
-    fx.current = load("src/pages/api/tasks/searchAll.ts", fx.mocks).default;
+    fx.current = loadEndpoint("tasks/searchAll", fx.mocks);
     const result = await invoke(fx, "searchAll", { body: { projectIds: [15], searchQuery: "70" } }, target);
     assert.equal(result.status, 200);
     assert.deepEqual(result.body.map(item => item.id), [70, 11, 92, 93, 99]);
@@ -344,7 +344,7 @@ test("real orphan query preserves createdAt ranking, full subtasks and the neste
     fx.mocks["@/utils/controllers/tasks/getOrphanTasks"] = { default: controller };
     fx.web = load("src/lib/api/task-writes/search-orphans.ts", fx.mocks).GET;
     fx.mocks["@/lib/api/task-writes/search-orphans"] = { GET: fx.web };
-    fx.current = load("src/pages/api/tasks/searchOrphans.ts", fx.mocks).default;
+    fx.current = loadEndpoint("tasks/searchOrphans", fx.mocks);
     const result = await invoke(fx, "searchOrphans", {}, target);
     assert.equal(JSON.stringify(result.body), JSON.stringify({ status: 200, json: orphanRows }));
     assert.deepEqual(queries.at(-1).orderBy, { createdAt: "desc" });

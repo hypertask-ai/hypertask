@@ -1,3 +1,4 @@
+import type { UserId } from '@/lib/ids'
 import type { UserSetting } from '@prisma/client'
 import update_or_create_user from '@/utils/controllers/users/update_or_create_user'
 import { IProject, ITaskShare } from '@/models/model'
@@ -121,7 +122,7 @@ export class AuthService {
   }
 
   private static async getProjects(
-    userId: number,
+    userId: UserId | number,
     baseUrl: string = (typeof window !== 'undefined' ? window.location.origin : (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'))
   ): Promise<IProject | undefined> {
     try {

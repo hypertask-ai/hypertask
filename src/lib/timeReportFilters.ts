@@ -1,7 +1,9 @@
+import type { UserId, TeamId, TaskId } from "@/lib/ids";
+
 export interface TimeReportFilters {
-  teamId?: string;
+  teamId?: TeamId | string;
   boardIds?: number[];
-  taskId?: number;
+  taskId?: TaskId | number;
   filterUserIds?: number[];
   from?: Date;
   to?: Date;
@@ -59,7 +61,7 @@ function parseDate(value: string | null, dateOnlyEndOfDay = false) {
 
 export function parseTimeReportFilters(
   params: URLSearchParams,
-  userId: number
+  userId: UserId | number
 ): TimeReportFilterResult {
   const scalarKeys = ["team", "task", "from", "to", "running"];
   const duplicateScalar = scalarKeys.find(

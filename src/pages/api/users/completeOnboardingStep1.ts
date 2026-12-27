@@ -43,7 +43,7 @@ const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse
         return res.status(200).json({response})
       } catch (error) {
         console.error("completeOnboardingStep1 error:", error)
-        return res.status(500).json({message: error instanceof Error ? error.message : String(error)})
+        return res.status(500).json({ message: "Onboarding step failed" })
       }
     }
     

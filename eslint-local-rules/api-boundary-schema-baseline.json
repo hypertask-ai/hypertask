@@ -1,5 +1,4 @@
 {
-  "src/app/api/agents/[agentId]/route.ts": 1,
   "src/app/api/auth/instant-signup/route.ts": 1,
   "src/app/api/auth/send-email-link/route.ts": 1,
   "src/app/api/auth/verify-code/route.ts": 1,

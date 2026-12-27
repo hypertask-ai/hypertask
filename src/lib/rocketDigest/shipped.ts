@@ -1,3 +1,4 @@
+import type { ProjectId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import type { ShippedTicket } from "./entries";
 import { RELEASE_SECTION_TITLES, toShippedTickets, type ReleaseEventRow } from "./selection";
@@ -47,7 +48,7 @@ function toRows(
 }
 
 export async function selectShippedTickets(
-  projectId: number,
+  projectId: ProjectId | number,
   since: Date,
   until: Date,
   announced: ReadonlySet<number> = new Set(),

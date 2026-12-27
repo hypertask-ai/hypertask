@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { load } = require('./task-route-loader.cjs')
-const { loader } = require('./htpr-6927-fixtures.cjs')
+const { loader, instantRetryQuiet } = require('./htpr-6927-fixtures.cjs')
 
 const { normalizeTaskInput } = load('src/lib/mcp-server/utils/normalize-task-input.ts', {})
 
@@ -12,6 +12,7 @@ function setup() {
     '@/lib/flags': { isFeatureEnabled: async () => true },
     './report': { fileAiFeedback: async (input) => { filed.push(input) } },
     './callerFixable': { callerCanFixRefusal: () => false, quietFixableReports: async () => false },
+    './retryQuiet': instantRetryQuiet(),
   })
   return { filed, pending, observeFeedbackTools: loadModule('src/lib/aiFeedback/automatic.ts').observeFeedbackTools }
 }

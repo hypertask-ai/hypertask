@@ -3,6 +3,7 @@ import {
   effectiveMyTasksScopes,
   type MyTasksScope,
 } from "@/lib/myTasksScopes";
+import type { UserId, AgentId, TaskId } from "@/lib/ids";
 
 export type MyTasksViewOverdueCounts = {
   all: number;
@@ -15,12 +16,12 @@ export const EMPTY_MY_TASKS_VIEW_OVERDUE_COUNTS: MyTasksViewOverdueCounts = {
 };
 
 export type MyTasksScopeMembership = {
-  userId: number;
-  watchingIds: Set<number>;
-  mentionedIds: Set<number>;
+  userId: UserId | number;
+  watchingIds: Set<TaskId | number>;
+  mentionedIds: Set<TaskId | number>;
 };
 
-const creatorId = (task: { userId?: unknown }): number | null => {
+const creatorId = (task: { userId?: unknown }): UserId | number | null => {
   const value = task.userId;
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value === "string" && /^\d+$/.test(value)) return Number(value);
@@ -29,9 +30,9 @@ const creatorId = (task: { userId?: unknown }): number | null => {
 
 export function taskMatchesMyTasksScopes(
   task: {
-    id: number;
+    id: TaskId | number;
     userId?: unknown;
-    assignees?: Array<{ userId?: number | null; agentId?: string | null }>;
+    assignees?: Array<{ userId?: UserId | number | null; agentId?: AgentId | string | null }>;
   },
   scopes: MyTasksScope[] | undefined,
   membership: MyTasksScopeMembership,

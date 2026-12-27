@@ -1,3 +1,4 @@
+import type { ProjectId, UserId } from '@/lib/ids'
 import { NextRequest, NextResponse } from 'next/server'
 
 import type { McpAuthContext } from '@/lib/mcp/auth'
@@ -22,14 +23,14 @@ function parseProjectId(raw: string): number | null {
   return Number.isSafeInteger(id) && id > 0 ? id : null
 }
 
-async function scopeRefusal(ctx: McpAuthContext, projectId: number) {
+async function scopeRefusal(ctx: McpAuthContext, projectId: ProjectId | number) {
   if (!ctx.agentId) return null
   const access = await validateProjectAccess(projectId, ctx.user.id, ctx.agentId, ctx.teamScope)
   if (!access.error) return null
   return NextResponse.json({ success: false, error: access.error.message }, { status: access.error.status })
 }
 
-async function flagRefusal(userId: number) {
+async function flagRefusal(userId: UserId | number) {
   if (await isFeatureEnabled(HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG, userId)) return null
   return NextResponse.json({ success: false, error: 'not_found' }, { status: 404 })
 }
@@ -44,7 +45,7 @@ function settingsRefusal(error: BoardGithubSettingsError) {
 
 export async function GET(
   request: NextRequest,
-  props: { params: Promise<{ projectId: string }> }
+  props: { params: Promise<{ projectId: `${ProjectId}` | string }> }
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {
     const { projectId: rawId } = await props.params
@@ -80,7 +81,7 @@ export async function GET(
 
 export async function PUT(
   request: NextRequest,
-  props: { params: Promise<{ projectId: string }> }
+  props: { params: Promise<{ projectId: `${ProjectId}` | string }> }
 ) {
   return wrapMcpRoute(async (request: NextRequest) => {
     const { projectId: rawId } = await props.params

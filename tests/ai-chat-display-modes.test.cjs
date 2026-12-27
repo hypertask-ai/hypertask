@@ -117,8 +117,8 @@ test("the existing chat control still exposes floating and full-screen modes", (
 
   assert.match(header, /toggleSidebarMode\(\)/);
   assert.match(header, /buildFullScreenChatPath\(/);
-  assert.match(header, /<PictureInPicture2/);
-  assert.match(header, /<Maximize2/);
+  assert.match(header, /icon=\{isSidebarMode \? PictureInPicture2 : PanelRight\}/);
+  assert.match(header, /icon=\{Maximize2\}/);
 });
 
 test("full-screen navigation stays inside Hypertask", () => {

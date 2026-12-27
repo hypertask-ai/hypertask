@@ -76,6 +76,10 @@ module.exports = {
 
   function load(file) {
     const loaded = jiti(path.join(root, file));
+    if (file.endsWith("/route.ts")) return async (req, res) => {
+      const response = await loaded[req.method](new Request("https://example.invalid/", { method: req.method }));
+      return res.status(response.status).json(await response.json());
+    };
     return typeof loaded === "function" ? loaded : loaded.default;
   }
 

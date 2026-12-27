@@ -1,3 +1,4 @@
+import type { TaskId } from "@/lib/ids";
 import { z } from "zod";
 import type { IProject, ISection, ITask, ITaskLabel } from "@/models/model";
 import { tableSectionKey, type TableCreateTaskSection } from "@/components/PageComponents/Kanban/TableView/tableCreateTask";
@@ -258,4 +259,4 @@ export function getActiveTableCollapsedSectionsFromProject(project?: IProject | 
   return parseTableCollapsedSections(activeView?.table_collapsed_sections);
 }
 
-export const tableTaskRowKey = (taskId: number, sid: string | number) => `${taskId}:${sid}`;
+export const tableTaskRowKey = (taskId: TaskId | number, sid: string | number) => `${taskId}:${sid}`;

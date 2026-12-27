@@ -1,3 +1,4 @@
+import type { AgentId } from "@/lib/ids";
 import { agentIdSchema, userIdSchema, type UserId } from "@/lib/identity";
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
@@ -48,7 +49,7 @@ interface AssignmentResult {
 
 async function findTaskByIdentifier(
   user: { id: number },
-  agentId: string | null | undefined,
+  agentId: AgentId | string | null | undefined,
   options: {
     task_id?: number | null;
     ticket_number?: string | null;

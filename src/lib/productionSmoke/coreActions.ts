@@ -1,3 +1,4 @@
+import type { CommentId, SectionId } from "@/lib/ids";
 import { createCoreActionsReaders, type CoreActionsSmokeResult } from "./coreActionsHelpers";
 export type { CoreActionsSmokeResult } from "./coreActionsHelpers";
 import { CoreSmokeRunDeadlineError } from "@/lib/productionSmoke/lock";
@@ -64,8 +65,8 @@ export async function runCoreActionsSmoke(options: {
   let originalRank: string | undefined;
   let cleanupAuthorized = false;
   const marker = `${MARKER_PREFIX}${escapeHtml(options.runId)}]`;
-  const knownCommentIds = new Set<number>();
-  const ownedCommentIds = new Set<number>();
+  const knownCommentIds = new Set<CommentId | number>();
+  const ownedCommentIds = new Set<CommentId | number>();
   let cleaningUp = false;
   let inboxStarted = false;
   const baselineInboxIds = new Set<number>();
@@ -144,7 +145,7 @@ export async function runCoreActionsSmoke(options: {
 
   const move = async (
     action: string,
-    sectionId: number,
+    sectionId: SectionId | number,
     sectionTitle: string,
     ranking?: string,
   ) => {

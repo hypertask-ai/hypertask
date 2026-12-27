@@ -296,7 +296,7 @@ test('integration retains the old import/readiness path, offscreen policy and gl
   assert.match(section, /useState\(\(\) => \(seeded \|\| !hydrated \? null : firstDrawTask\)\)/);
   assert.match(section, /\(!seeded && typeof IntersectionObserver === "undefined"\)/);
   const global = source('src/components/ProviderGlobal/GloablProviders.tsx');
-  assert.match(global, /!routeOwnsMobileChrome && <MobileTopBar/);
+  assert.match(global, /\(ticketBarShown \|\| !routeOwnsMobileChrome\) && <MobileTopBar/);
   assert.match(global, /!routeOwnsMobileChrome && showMobileBottomNav/);
   assert.match(global, /mobileCreateTaskButtonVisible && <MobileCreateTaskButton/);
   assert.match(global, /mobilePullCommandVisible && \(\s*<MobilePullDownCommand/);

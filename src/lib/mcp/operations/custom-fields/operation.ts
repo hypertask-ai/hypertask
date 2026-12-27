@@ -1,6 +1,7 @@
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
 import { reportMcpOperationCrash } from "@/lib/mcp/operationCrashReport";
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
+import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { NextRequest, NextResponse } from "next/server";
 
 
@@ -135,6 +136,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    return await withIdempotentResponse(
+      { request, operation: 'create_custom_field', ctx: auth.ctx, projectId: project_id, requestBody: body },
+      async () => {
     const customField = await createCustomField(
       project_id,
       name,
@@ -147,6 +151,8 @@ export async function POST(request: NextRequest) {
       customField,
       message: `Custom field "${customField.name}" is ready`,
     });
+      },
+    )
   } catch (error) {
     if (error instanceof CustomFieldValidationError) {
       return validationError(error.message, error.field, "invalid_value");

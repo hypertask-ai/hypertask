@@ -1,15 +1,16 @@
+import type { ProjectId, TaskId, UserId } from "@/lib/ids";
 import type { QueryClient } from "@tanstack/react-query";
 import { COMMENT_EVENT, TASK_EVENT } from "./shared";
 
 type TaskDetailRealtimeRefreshInput = {
   event: string;
-  currentUserId?: number | string | null;
-  originUserId?: number | string | null;
+  currentUserId?: UserId | number | string | null;
+  originUserId?: UserId | number | string | null;
 };
 
 type RealtimeTaskIdentity = {
   id?: number | null;
-  projectId?: number | null;
+  projectId?: ProjectId | number | null;
   uniqueIndex?: number | string | null;
 };
 
@@ -75,9 +76,9 @@ export function mergeRealtimeTaskDetail<T extends RealtimeTaskStaleness>(
   };
 }
 
-const pendingTaskAssigneeWrites = new Map<number, number>();
+const pendingTaskAssigneeWrites = new Map<TaskId | number, number>();
 
-export function beginTaskAssigneeWrite(taskId: number): () => void {
+export function beginTaskAssigneeWrite(taskId: TaskId | number): () => void {
   pendingTaskAssigneeWrites.set(taskId, (pendingTaskAssigneeWrites.get(taskId) ?? 0) + 1);
   return () => {
     const remaining = (pendingTaskAssigneeWrites.get(taskId) ?? 0) - 1;
@@ -149,7 +150,7 @@ export async function refreshTaskDetailQueryCache<T extends TaskDetailSatelliteF
   refreshSatellites = true,
 }: {
   queryClient: TaskDetailQueryClient;
-  taskId: number;
+  taskId: TaskId | number;
   fetchTask: (signal?: AbortSignal) => Promise<T | null>;
   readQueryKey?: readonly unknown[];
   refreshSatellites?: boolean;
@@ -177,8 +178,8 @@ export function shouldApplyRealtimeTaskDetail({
   task,
 }: {
   cancelled: boolean;
-  expectedTaskId: number;
-  expectedProjectId: number;
+  expectedTaskId: TaskId | number;
+  expectedProjectId: ProjectId | number;
   expectedUniqueIndex: number | string;
   task: RealtimeTaskIdentity;
 }): boolean {
