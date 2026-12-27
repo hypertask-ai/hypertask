@@ -54,6 +54,7 @@ export default  async function handler(
         const project = await prisma.project.findFirst({
             where:{
                 id:projectId,
+                status:"Normal",
                 ...((session.agentId || session.teamScope) ? projectContentAccessWhere(session.userId, session.agentId, session.teamScope) : {})
             },
             include:{
@@ -64,29 +65,22 @@ export default  async function handler(
         if (!projectId || !project) return res.status(400).json({message:"Missing required information"})
         const allowed = await getMemberAndOwner(projectId)
         if (!Array.isArray(allowed) || !allowed.includes(session.userId)) return res.status(403).json({message:"Forbidden"})
-        const oldInvite = await prisma.invite.findFirst({
-            where:{
-                projectId,
-                
-                emails:undefined,
-                key:"public",
-                expired:false
-            }
-        })
-        await prisma.invite.update({
-            where:{
-                id:oldInvite?.id
-            },
-            data:{
-                uses:0,
-                expired:true,
-                expiresAt:new Date()
-            }
-        })
         const { newInvite, analyticsKey } = await prisma.$transaction(async (tx) => {
+            await tx.invite.updateMany({
+                where:{
+                    projectId:project.id,
+                    key:"public",
+                    expired:false
+                },
+                data:{
+                    uses:0,
+                    expired:true,
+                    expiresAt:new Date()
+                }
+            })
             const newInvite = await tx.invite.create({
                 data:{
-                    projectId,
+                    projectId:project.id,
                     uses:-1,
                     expired:false,
                     userId:project.ownerId,

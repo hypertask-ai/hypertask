@@ -7,7 +7,6 @@ import { createNotification, generateInviteLink, setViewSlug } from './createInv
 import { cancelInvite } from './cancelInvite';
 import { getProjectViewInclude } from '@/utils/controllers/projects/getAll';
 import { getViewFromProject } from '@/utils/helperFunctions/Views/ViewsHelperFunctions';
-import { IViewType } from '@/models/model';
 import { sendEmailNotification } from '@/utils/controllers/notifications/sendNotification';
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import getMemberAndOwner from "@/utils/controllers/getMemberAndOwnerForBoard";
@@ -47,8 +46,7 @@ export default  async function handler(
     if (emailStatus !== "allowed") return res.status(403).json({ message: "Please confirm your email before inviting people." });
     const userId = user.id
 
-      var invite:any = undefined
-      invite = await prisma.invite.findFirst({
+      const invite = await prisma.invite.findFirst({
         where:{
           emails:{
             has:email
@@ -64,41 +62,10 @@ export default  async function handler(
           
         }}
       })
-      let inviteLink:string;
-      let viewSlug: string | undefined;
-      let activeView: IViewType | undefined;
-      activeView = getViewFromProject(invite.project)
-      viewSlug = setViewSlug(activeView)
+      if (!invite) return res.status(404).json({message:"Invite not found"})
 
-      if (invite){inviteLink = await generateInviteLink(invite.id, projectId, invite.project.title ?? "", viewSlug, user.id)}
-        
-
-      else{
-        invite = await prisma.invite.create({
-          data:{
-              userId:user.id,
-              projectId:projectId,
-              key:"SOME-KEY",
-              uses:1,
-              emails:email,
-              expired:false
-
-          },
-          relationLoadStrategy: "join",
-          include:{
-            project:{
-              include:{
-                project_view:getProjectViewInclude({currentUserId: userId}),
-              }
-          
-        }}
-          })
-
-        activeView = getViewFromProject(invite.project)
-        viewSlug = setViewSlug(activeView)
-    
-        inviteLink = await generateInviteLink(invite.id, projectId, invite.project.title ?? "", viewSlug, user.id)
-      }
+      const viewSlug = setViewSlug(getViewFromProject(invite.project))
+      const inviteLink = await generateInviteLink(invite.id, projectId, invite.project.title ?? "", viewSlug, user.id)
 
       await cancelInvite(invite.id, email, projectId)
       await createNotification(email, inviteLink, user.id, invite.id, projectId)

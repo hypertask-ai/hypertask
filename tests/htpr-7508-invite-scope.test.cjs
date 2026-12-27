@@ -40,7 +40,7 @@ for (const [file, method] of [
         findFirst: async () => { inviteReads++; return { id: 'old-invite' }; },
         findMany: async () => { inviteReads++; return []; },
         deleteMany: async () => { f.writes.push('invite-delete'); return { count: 1 }; },
-        update: async () => { f.writes.push('invite-update'); return {}; },
+        updateMany: async () => { f.writes.push('invite-expire'); return { count: 1 }; },
         create: async () => { f.writes.push('invite-create'); return { id: 'new-invite', uses: -1, project: { name: project.name } }; },
       };
       f.prisma.notification_Invite = {
@@ -69,9 +69,9 @@ for (const [file, method] of [
       const allowed = ['agent', 'team-agent', 'owner', 'member'].includes(actor);
       if (allowed) {
         assert.equal(res.statusCode, 200);
-        assert.ok(inviteReads > 0);
         if (file === 'cancelInvite') assert.ok(f.writes.includes('invite-delete'));
-        if (file === 'generatePublicInvite' && method === 'POST') assert.ok(f.writes.includes('invite-create'));
+        if (file === 'generatePublicInvite' && method === 'POST') assert.deepEqual(f.writes, ['invite-expire', 'invite-create']);
+        else assert.ok(inviteReads > 0);
       } else {
         assert.equal(res.statusCode, actor === 'anonymous' ? 401 : file === 'generatePublicInvite' ? 400 : 404);
         assert.equal(inviteReads, 0);

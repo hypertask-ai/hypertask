@@ -25,7 +25,7 @@ test("getInviteFromProjectId skips the email check when verified and joins its p
 });
 
 function publicInviteMocks() {
-  const calls = { projectFindFirst: [], inviteFindFirst: [], inviteUpdate: [], inviteCreate: [], getInvite: [], getMemberAndOwner: 0 };
+  const calls = { projectFindFirst: [], inviteFindFirst: [], inviteExpire: [], inviteCreate: [], getInvite: [], getMemberAndOwner: 0 };
   const mocks = {
     "@/lib/prisma": { default: {
       project: {
@@ -36,10 +36,10 @@ function publicInviteMocks() {
       },
       invite: {
         findFirst: async (args) => { calls.inviteFindFirst.push(args); return null; },
-        update: async (args) => { calls.inviteUpdate.push(args); return {}; },
         create: async (args) => { calls.inviteCreate.push(args); return { id: "new", uses: -1, project: { name: "Board" } }; },
       },
       $transaction: async (callback) => callback({ invite: {
+        updateMany: async (args) => { calls.inviteExpire.push(args); return { count: 1 }; },
         create: async (args) => { calls.inviteCreate.push(args); return { id: "new", uses: -1, project: { name: "Board" } }; },
       } }),
     } },
@@ -112,7 +112,7 @@ test("cancelInvite joins its invite and notification reads", async () => {
 });
 
 test("reSendInvite joins its user and invite read queries", async () => {
-  const calls = { user: [], inviteRead: [], inviteCreate: [] };
+  const calls = { user: [], inviteRead: [] };
   const existing = { id: "i1", userId: 7, project: { title: "Board", project_view: {} } };
   const handler = loadModule("src/pages/api/invite/reSendInvite.ts", {
     "@/lib/prisma": { default: {
@@ -122,10 +122,6 @@ test("reSendInvite joins its user and invite read queries", async () => {
       } },
       invite: {
         findFirst: async (args) => { calls.inviteRead.push(args); return existing; },
-        create: async (args) => {
-          calls.inviteCreate.push(args);
-          return { id: "i2", userId: 7, project: { title: "Board", project_view: {} } };
-        },
       },
     } },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },

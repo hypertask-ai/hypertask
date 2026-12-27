@@ -1,6 +1,12 @@
 import deleteDrafts from "@/utils/controllers/drafts/deleteDrafts";
 import { NextApiRequest, NextApiResponse } from "next";
+import { z } from "zod";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+
+const deleteDraftsBodySchema = z.object({
+  taskId: z.number().int().positive(),
+  draftType: z.enum(["Description", "Comment"]),
+});
 
 export default async function handler(
   req: NextApiRequest,
@@ -14,7 +20,11 @@ export default async function handler(
       return res.status(401).json({ message: "Unauthorized" });
     }
     const userId = session.userId;
-    const { taskId, draftType } = req.body;
+    const body = deleteDraftsBodySchema.safeParse(req.body);
+    if (!body.success) {
+      return res.status(400).json({ message: "A valid taskId and draftType are required" });
+    }
+    const { taskId, draftType } = body.data;
     try {
       const response = await deleteDrafts(taskId, userId, draftType);
       return res.status(response.status).json(response.json);

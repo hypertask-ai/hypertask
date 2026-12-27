@@ -37,7 +37,7 @@ const prisma = {
   invite: {
     findMany: async () => [],
     findFirst: async () => existingInvite,
-    update: async () => ({}),
+    updateMany: async () => ({ count: 1 }),
     create: async () => ({ id: "invite&#+?日本語", invitedBy: inviter, project: board }),
   },
 };
