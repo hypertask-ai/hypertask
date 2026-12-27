@@ -29,6 +29,7 @@ const handler: NextApiHandler = async (
     }
 
     const team = await prisma.team.findUnique({
+      relationLoadStrategy: "join",
       where: { id: teamId },
       include: { googleAccount: true },
     });

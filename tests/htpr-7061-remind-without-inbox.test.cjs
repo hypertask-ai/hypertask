@@ -81,7 +81,7 @@ function fixture({ access = true, muted = false, existing = false } = {}) {
     TASK_INBOX_REMINDER_LOCK_CLASS: 1_446_420_610,
     withTaskInboxWriteLock: async (_taskId, callback) => callback(database),
   });
-  stub("src/pages/api/queues/inboxQueue.ts", {
+  stub("src/utils/controllers/reminders/inboxReminderJobs.ts", {
     cancelInboxReminderJob: async () => {},
     cancelInboxReminderRevisionJob: async () => {},
     cancelLegacyInboxReminderJobIfSafe: async () => {},

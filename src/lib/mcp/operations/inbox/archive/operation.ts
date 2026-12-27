@@ -11,7 +11,7 @@ import {
   cancelInboxReminderRevisionJob,
   cancelLegacyInboxReminderJobIfSafe,
   scheduleInboxReminderJob,
-} from '@/pages/api/queues/inboxQueue'
+} from '@/utils/controllers/reminders/inboxReminderJobs'
 import { nextReminderRevision } from '@/utils/controllers/reminders/revision'
 import { syncMyTasksSnoozeFromReminder } from '@/utils/controllers/tasks/myTasksSnooze'
 import { RefusalError } from '@/lib/api/refusal'

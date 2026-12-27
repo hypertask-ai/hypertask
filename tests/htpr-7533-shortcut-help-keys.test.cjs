@@ -37,7 +37,7 @@ const { keyboard_shortcuts: shortcuts, matchesShortcut } = loadSource("src/lib/u
 });
 
 const files = {
-  global: "src/components/ProviderGlobal/GloablProviders.tsx",
+  global: "src/lib/providers/globalKeyboardShortcuts.ts",
   board: "src/hooks/Homepage/useHandleKeyDownOperations.ts",
   section: "src/hooks/Homepage/useSections.ts",
   row: "src/components/PageComponents/Kanban/KanbanTaskComponents/task.tsx",

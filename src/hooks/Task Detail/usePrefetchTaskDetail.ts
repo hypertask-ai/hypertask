@@ -64,7 +64,7 @@ export const usePrefetchTaskDetailTargets = ({
           queryFn,
           staleTime: TASK_DETAIL_PREFETCH_STALE_TIME,
         })
-        .catch(() => undefined);
+        .catch((error) => console.warn(error));
     };
 
     targets.forEach((target) => {
@@ -74,7 +74,7 @@ export const usePrefetchTaskDetailTargets = ({
           queryFn: ({ signal }) => fetchScopedTaskDetail(target.id, target.projectId, target.uniqueIndex!, signal, { cache: "no-store", credentials: "same-origin" }),
           staleTime: TASK_DETAIL_READ_FRESH_MS,
         });
-        void fetchTaskDetailMeta(queryClient, target.id, false, TASK_DETAIL_READ_FRESH_MS).catch(() => undefined);
+        void fetchTaskDetailMeta(queryClient, target.id, false, TASK_DETAIL_READ_FRESH_MS).catch((error) => console.warn(error));
       } else {
         prefetch(["task-", target.id], () => fetchSingleTask(target.id));
         prefetch([taskDetailConfig.queryKeys.priority, target.id], () =>

@@ -6,6 +6,7 @@ const getProjectById = async (projectId: number, userId: number) => {
         if (!projectId || !userId) return null;
         let project;
         project = await prisma.project.findFirst({
+            relationLoadStrategy: "join",
             where: {
                 id: projectId,
                 ...projectContentAccessWhere(userId)

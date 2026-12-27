@@ -57,7 +57,12 @@ const invokeReminder = async (
       (tx) => invokeReminderWithClient(reminder, tx),
     );
 
-export const invokeDueReminder = async (reminder: IReminder) => {
+type DueReminderJob = Pick<IReminder, "id" | "userId" | "taskId"> & {
+  remindAt?: Date | string | null;
+  updatedAt?: Date | string | null;
+};
+
+export const invokeDueReminder = async (reminder: DueReminderJob) => {
   const expectedRemindAt = reminder.remindAt
     ? reminder.remindAt instanceof Date
       ? reminder.remindAt

@@ -3,24 +3,13 @@
 import { useAiChatAutoOpen } from "@/hooks/General/useAiChatAutoOpen";
 import { HTPR_10616_SIDEBAR_ACCOUNT_AVATAR_FLAG, HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG } from "@/lib/flags/keys";
 import { rememberSwitchConfirmation, useAccountSwitchShortcut } from "@/hooks/General/useAccountSwitchShortcut";
-import {
-  type CSSProperties,
-  lazy,
-  ReactNode,
-  Suspense,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useContext,
-} from "react";
+import { type CSSProperties, lazy, ReactNode, Suspense, useCallback, useEffect, useRef, useState, useContext } from "react";
 import { Toaster } from "react-hot-toast";
 import { SINGLE_UNDO_TOASTER_ID, SingleUndoToaster } from "@/components/undoToast";
 import { APP_SHELL_RAIL_OFFSET } from "@/lib/constants/appShellRail";
 import { useMobileToastAutoDismiss } from "@/components/undoToast/useMobileToastAutoDismiss";
 import { usePathname, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import { KeyCodes, KeyValues } from "@/lib/constants/keyboard-handler";
 import { useQueryClient } from "@tanstack/react-query";
 import { useInboxEFirstPressQueue } from "@/hooks/useInboxEFirstPressQueue";
 import { IProject } from "@/models/model";
@@ -54,69 +43,15 @@ import {
   agentChatTeamCycleAtom,
   agentChatMobileFullscreenAtom,
 } from "@/store";
-import { orderTeamsForSwitcher } from "@/lib/teamSwitcherOrder";
-import { getLastBoardTeam, setLastBoardTeam } from "@/lib/lastBoardTeam";
+import { type StartupAccountKey } from "@/lib/providers/globalProviderHelpers";
+import { SwitchAccountModal, RightSidebar, LeftSidebar, KeyboardShortcuts, GuestLoginModal, AnnouncementSlideModal, AnnouncementBanner, MobileBlockingOverlay, MobileTabBar, MobileCreateTaskButton, MobilePullDownCommand, HypertasksCommands, BottomSettingsQuickTips, CookieConsentBanner, CreateTaskGlobally, ScrollSettings, McpTokenModal, Announcements, ReactQueryDevtools } from "@/lib/providers/globalProviderIslands";
 
-const SwitchAccountModal = dynamic(
-  () => import("@/components/Modals/commands/SwitchAccount/SwitchAccountModal"),
-  { ssr: false },
-);
-const RightSidebar = dynamic(
-  () => import("@/components/sidebars/RightSidebar"),
-  {
-    ssr: false,
-  },
-);
-const LeftSidebar = dynamic(() => import("@/components/sidebars/leftSidebar"), {
-  ssr: false,
-});
-const KeyboardShortcuts = dynamic(
-  () => import("@/components/sidebars/keyboardShortcuts"),
-  { ssr: false },
-);
-const GuestLoginModal = dynamic(
-  () => import("@/components/Modals/GuestLoginModal"),
-  { ssr: false },
-);
 const GuestAuthLinks = dynamic(
   () => import("../PageComponents/Kanban/HeaderComponents/GuestAuthLinks"),
   { ssr: false },
 );
-const AnnouncementSlideModal = dynamic(
-  () => import("../Modals/AnnouncementSlide/AnnouncementSlide"),
-  { ssr: false },
-);
-const AnnouncementBanner = dynamic(
-  () => import("../Modals/AnnouncementBanner/AnnouncementBanner"),
-  { ssr: false },
-);
-const MobileBlockingOverlay = dynamic(
-  () =>
-    import("../Modals/MobileBlockingOverlay/MobileBlockingOverlay").then(
-      (module) => module.MobileBlockingOverlay,
-    ),
-  { ssr: false },
-);
 const EmailVerificationModal = dynamic(
   () => import("../Modals/EmailVerificationModal"),
-  { ssr: false },
-);
-const MobileTabBar = dynamic(() => import("../Global/MobileTabBar"));
-const MobileCreateTaskButton = dynamic(
-  () => import("../Global/MobileCreateTaskButton"),
-);
-const MobilePullDownCommand = dynamic(
-  () => import("../Global/MobilePullDownCommand"),
-  { ssr: false },
-);
-const HypertasksCommands = dynamic(() => import("../commands"), {
-  ssr: false,
-});
-const BottomSettingsQuickTips = dynamic(
-  () => import("../Global/BottomSettings_QuickTips"),
-);
-const CookieConsentBanner = dynamic(
-  () => import("../Global/CookieConsentBanner"),
   { ssr: false },
 );
 import { useGetAllTeamsMinimal } from "@/hooks/MultiPages/useGetAllTeamsMinimal";
@@ -139,40 +74,11 @@ import {
   LEARN_TUTORIAL_STORAGE_KEY,
 } from "@/lib/tutorial/learnTutorialState";
 
-const CreateTaskGlobally = dynamic(
-  () => import("../Modals/CreateTaskGloballyModal"),
-  {
-    ssr: false,
-  },
-);
-const ScrollSettings = dynamic(
-  () => import("../Modals/ScrollSettings/ScrollSettings"),
-  {
-    ssr: false,
-  },
-);
-const McpTokenModal = dynamic(
-  () => import("../Modals/McpToken/McpTokenModal"),
-  { ssr: false },
-);
-const Announcements = dynamic(() => import("../sidebars/Announcements"), {
-  ssr: false,
-});
-const ReactQueryDevtools =
-  process.env.NODE_ENV === "development"
-    ? dynamic<{ initialIsOpen?: boolean }>(
-        () =>
-          import("@tanstack/react-query-devtools").then(
-            (mod) => mod.ReactQueryDevtools,
-          ),
-        { ssr: false },
-      )
-    : null;
 import useGlobalPathCheck from "@/hooks/General/useGlobalPathCheck";
 import { useGetAllProjectsMinimal } from "@/hooks/MultiPages/useGetAllProjectsMinimal";
 import { useProjectQuery } from "@/hooks/General/useProjectQuery";
 import { markBoardSwitchIntent } from "@/lib/analytics/boardSwitchLatency";
-import { boardFromDeviceFirst, boardFromFreshList } from "@/lib/keyboard/boardShortcutTarget";
+import { boardFromDeviceFirst, boardFromFreshList, previousBoardIdFromCookie } from "@/lib/keyboard/boardShortcutTarget";
 import { useEmojiFrequencyHydration } from "@/hooks/General/useEmojiFrequencyHydration";
 import { useFlag } from "@/hooks/useFlag";
 import { useKeepChatClosed } from "@/hooks/General/useKeepChatClosed";
@@ -189,16 +95,10 @@ import {
   readChatOpenForSession,
   writeChatOpenForSession,
 } from "@/lib/aiChat/chatOpenSession";
-import {
-  createGlobalGShortcutCapture,
-  type GlobalGShortcutAction,
-} from "@/lib/keyboard/globalGShortcuts";
-import {
-  areGlobalShortcutsEnabled,
-  isGlobalCreateTaskShortcut,
-} from "@/lib/keyboard/globalShortcutRoutes";
+import { type GlobalGShortcutAction } from "@/lib/keyboard/globalGShortcuts";
+import { handleGlobalPageKeys, useGlobalGShortcutCapture, useGlobalKeyListeners } from "@/lib/providers/globalKeyboardShortcuts";
+import { areGlobalShortcutsEnabled } from "@/lib/keyboard/globalShortcutRoutes";
 import useAppShellSurfaceShortcuts from "@/hooks/Homepage/useAppShellSurfaceShortcuts";
-import { boardContextFromPath, buildSearchUrl } from "@/lib/searchArchive";
 
 type AIChatLayoutModule = typeof import("../AI_CHAT/AI_Chat_Layout");
 type ChatRuntimeModule = {
@@ -230,28 +130,16 @@ const loadChatRuntime = () => {
 const AIChatPanels = lazy(loadAIChatLayout);
 const ChatRuntime = lazy(loadChatRuntime);
 
-import {
-  prefixUseGetAnnouncements,
-  useGetAnnouncements,
-} from "@/hooks/MultiPages/Sidebar/useGetAnnouncements";
+import { useGetAnnouncements } from "@/hooks/MultiPages/Sidebar/useGetAnnouncements";
 import useClickOutside from "@/hooks/MultiPages/useClickOutside";
-import {
-  getAnnouncementSlides,
-  getExplicitLevel,
-  IAnnouncement,
-} from "@/models/Announcements/model";
-import { postJson } from "@/lib/httpClient";
-import { CommandMode } from "@/models/enums";
+import { getAnnouncementSlides } from "@/models/Announcements/model";
 import useGlobalProvider from "./useGlobalProvider";
+import { useAnnouncementInterruptions } from "./useAnnouncementInterruptions";
 import { useGetHyperAI } from "@/hooks/MultiPages/useGetHyperAI";
 import globalAPIHandlers from "@/utils/api/global";
 import { useInboxRealtime } from "@/hooks/realtime/useInboxRealtime";
 import { useMobileBlocking } from "@/lib/contexts/mobileBlockingContext";
 import useEmailVerificationModal from "@/hooks/GlobalProviders/useEmailVerificationModal";
-import {
-  keyboard_shortcuts,
-  matchesShortcut,
-} from "@/lib/utils/keyboardShortcuts";
 import {
   shouldShowMobileCreateTaskButton,
   shouldEnableMobilePullDownCommand,
@@ -294,10 +182,6 @@ function StraightBoardConfirmStrip({
     </div>
   );
 }
-
-const preventEscapeOnCommandModes: CommandMode[] = [
-  CommandMode.AICustomInstruction,
-];
 
 const NO_INTERRUPTION_ROUTES = [
   "/login",
@@ -351,15 +235,9 @@ export default function GlobalProvider({
   const startupUserMatchesSession =
     authenticatedUserId !== null && startupUser?.id === authenticatedUserId;
   const startupAccountKey = authenticatedUserId ?? "anonymous";
-  const [releasedStartupAccountKey, setReleasedStartupAccountKey] = useState<
-    number | "anonymous" | null
-  >(null);
-  const [usableStartupAccountKey, setUsableStartupAccountKey] = useState<
-    number | "anonymous" | null
-  >(null);
-  const [recoveredStartupAccountKey, setRecoveredStartupAccountKey] = useState<
-    number | "anonymous" | null
-  >(null);
+  const [releasedStartupAccountKey, setReleasedStartupAccountKey] = useState<StartupAccountKey | null>(null);
+  const [usableStartupAccountKey, setUsableStartupAccountKey] = useState<StartupAccountKey | null>(null);
+  const [recoveredStartupAccountKey, setRecoveredStartupAccountKey] = useState<StartupAccountKey | null>(null);
   const secondaryStartupEnabled = shouldEnableSecondaryStartup({
     hasAuthenticatedUser: startupUserMatchesSession,
     projectRoute,
@@ -548,14 +426,8 @@ export default function GlobalProvider({
     };
   }, [isFullScreenChat, openAIChatInterface, shouldMountChatRuntime]);
 
-  const [announcements, setAnnouncements] = useState<IAnnouncement[]>([]);
-  const [showAnnouncementBanner, setShowAnnouncementBanner] = useState<
-    IAnnouncement | undefined
-  >();
-
   const lastgClick = useRef<number | null>(null);
   const teamCycleSeq = useRef(0);
-  const autoInterruptedIds = useRef<Set<number>>(new Set());
 
   const { data: allTeamsForCycle } = useGetAllTeamsMinimal(
     currentUser?.id ?? null,
@@ -652,20 +524,10 @@ export default function GlobalProvider({
         return;
       }
 
-      const previousBoardId = Number(
-        decodeURIComponent(
-          document.cookie
-            .split("; ")
-            .find((cookie) => cookie.startsWith("previousBoard="))
-            ?.split("=")[1] ?? "",
-        )
-          .split("|&|")[0]
-          ?.replace("project-", ""),
-      );
       const boardId = await boardShortcutLookup(
         queryClient,
         currentUser?.id,
-        [_currentProject?.id, previousBoardId],
+        [_currentProject?.id, previousBoardIdFromCookie(document.cookie)],
         (): Promise<IProject[]> =>
           globalAPIHandlers.getAllProjectsMinimal("ExtraMinimal"),
       );
@@ -686,40 +548,13 @@ export default function GlobalProvider({
       router,
     ],
   );
-  const globalGShortcutNavigateRef = useRef(navigateFromGlobalGShortcut);
-  globalGShortcutNavigateRef.current = navigateFromGlobalGShortcut;
   const globalGShortcutIgnoreRef = useRef(false);
   globalGShortcutIgnoreRef.current =
     showTrialModal ||
     emailVerificationBlocking ||
     !areGlobalShortcutsEnabled(pathname);
 
-  useEffect(() => {
-    const handleGlobalGShortcut = createGlobalGShortcutCapture({
-      delayMs: globalConstants.gThenKeyDelay,
-      shouldIgnore: () => {
-        if (globalGShortcutIgnoreRef.current) return true;
-        const activeElement = document.activeElement as HTMLElement | null;
-        const tagName = activeElement?.tagName.toLowerCase();
-        return (
-          tagName === "input" ||
-          tagName === "textarea" ||
-          tagName === "select" ||
-          activeElement?.isContentEditable === true ||
-          Boolean(activeElement?.closest(".ProseMirror, .chatwindow")) ||
-          Boolean(activeElement?.closest("[role='dialog']")) ||
-          Boolean(document.querySelector(".modal.show"))
-        );
-      },
-      onShortcut: (action) => {
-        lastgClick.current = null;
-        globalGShortcutNavigateRef.current(action);
-      },
-    });
-    document.addEventListener("keydown", handleGlobalGShortcut, true);
-    return () =>
-      document.removeEventListener("keydown", handleGlobalGShortcut, true);
-  }, []);
+  useGlobalGShortcutCapture(navigateFromGlobalGShortcut, globalGShortcutIgnoreRef, lastgClick);
   useCommandCenterShortcut(
     authenticatedUserId,
     isApple,
@@ -754,459 +589,30 @@ export default function GlobalProvider({
       }
     }
 
-    const isInputFocused = ["input", "textarea"].includes(
-      (document.activeElement as HTMLElement)?.tagName?.toLowerCase(),
-    );
-    if (isInputFocused && e.keyCode !== KeyCodes.ESCAPE) return;
-
-    if (
-      document.activeElement?.className ===
-        "tiptap ProseMirror ProseMirror-focused" ||
-      isInputFocused
-    )
-      return;
-
-    if (
-      e.keyCode === KeyCodes.ESCAPE &&
-      !preventEscapeOnCommandModes.includes(showCommands.mode)
-    )
-      GlobalProvidersEscapeHandler();
-
-    if (e.keyCode === KeyCodes.ARROW_DOWN || e.keyCode === KeyCodes.ARROW_UP) {
-      e.preventDefault();
-    }
-
-    if (controller[e.keyCode]) {
-      controller[e.keyCode].pressed = true;
-    }
-
-    if (e.keyCode === KeyCodes.G) {
-      const now = new Date().getTime();
-      lastgClick.current = now;
-      setTimeout(() => {
-        lastgClick.current = null;
-      }, globalConstants.gThenKeyDelay);
-    }
-
-    if (e.keyCode === KeyCodes.T) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("Timers");
-      }
-    }
-    if (e.keyCode === KeyCodes.H) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("Reminders");
-      }
-    }
-    if (e.keyCode === KeyCodes.I) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("Inbox");
-      }
-    }
-
-    if (
-      e.keyCode === KeyCodes.SEMICOLON &&
-      !e.shiftKey &&
-      !cmdControl &&
-      !e.altKey
-    ) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        e.preventDefault();
-        lastgClick.current = null;
-        navigate("Snippets");
-      }
-    }
-
-    if (e.keyCode === KeyCodes.S) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("Starred");
-      }
-    }
-    if (e.keyCode === KeyCodes.P) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("Pinned");
-      }
-    }
-
-    if (e.keyCode === KeyCodes.E) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("Task Archive");
-      }
-    }
-
-    if (e.keyCode === KeyCodes.R) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("Inbox Archive");
-      }
-    }
-
-    if (e.shiftKey && e.keyCode === KeyCodes.THREE) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("Trash", _currentProject?.id);
-      }
-    }
-
-    if (e.keyCode === KeyCodes.A) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("All Tasks");
-      }
-    }
-
-    if (
-      e.keyCode === KeyCodes.M &&
-      !cmdControl &&
-      !e.shiftKey &&
-      !e.altKey &&
-      (document.activeElement as HTMLElement)?.tagName?.toLowerCase() !==
-        "select"
-    ) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("My Tasks");
-      }
-    }
-
-    if (e.keyCode === KeyCodes.D) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("Drafts");
-      }
-    }
-
-    if (e.keyCode === KeyCodes.U) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        navigate("Scheduled");
-      }
-    }
-
-    if (
-      e.keyCode === KeyCodes.B &&
-      !cmdControl &&
-      !e.shiftKey &&
-      (document.activeElement as HTMLElement)?.tagName?.toLowerCase() !==
-        "select"
-    ) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        lastgClick.current = null;
-        e.preventDefault();
-        const previousBoardId = Number(
-          decodeURIComponent(
-            document.cookie
-              .split("; ")
-              .find((cookie) => cookie.startsWith("previousBoard="))
-              ?.split("=")[1] ?? "",
-          )
-            .split("|&|")[0]
-            ?.replace("project-", ""),
-        );
-        const boardCandidates = [_currentProject?.id, previousBoardId];
-        const fetchBoardList = (): Promise<IProject[]> =>
-          globalAPIHandlers.getAllProjectsMinimal("ExtraMinimal");
-        const boardId = await boardShortcutLookup(
-          queryClient,
-          currentUser?.id,
-          boardCandidates,
-          fetchBoardList,
-        );
-        if (boardId) {
-          markBoardSwitchIntent({ surface: "keyboard_shortcut", projectId: boardId });
-          goToProjectShortcut(boardId, true);
-        } else {
-          router.push("/project");
-        }
-        return;
-      }
-    }
-
-    if (
-      e.keyCode === KeyCodes.B &&
-      (pathname?.startsWith("/search") ||
-        pathname?.startsWith("/archive") ||
-        pathname?.startsWith("/pricing") ||
-        pathname?.startsWith("/detail") ||
-        pathname?.startsWith("/project") ||
-        pathname?.startsWith("/trash") ||
-        pathname?.startsWith("/starred") ||
-        pathname?.startsWith("/drafts") ||
-        pathname?.startsWith("/inbox") ||
-        pathname?.startsWith("/calendar") ||
-        pathname?.startsWith("/all-tasks") ||
-        pathname?.startsWith("/time") ||
-        pathname?.startsWith("/report") ||
-        pathname?.startsWith("/page") ||
-        pathname?.startsWith("/agents") ||
-        pathname?.startsWith("/settings"))
-    ) {
-      if (cmdControl) {
-        e.preventDefault();
-        toggleLeftSidebar();
-      }
-    }
-
-    if (
-      e.altKey &&
-      e.shiftKey &&
-      !cmdControl &&
-      (e.keyCode === KeyCodes.ARROW_DOWN || e.keyCode === KeyCodes.ARROW_UP) &&
-      (pathname?.startsWith("/search") ||
-        pathname?.startsWith("/archive") ||
-        pathname?.startsWith("/pricing") ||
-        pathname?.startsWith("/detail") ||
-        pathname?.startsWith("/project") ||
-        pathname?.startsWith("/trash") ||
-        pathname?.startsWith("/starred") ||
-        pathname?.startsWith("/drafts") ||
-        pathname?.startsWith("/inbox") ||
-        pathname?.startsWith("/calendar") ||
-        pathname?.startsWith("/all-tasks") ||
-        pathname?.startsWith("/time") ||
-        pathname?.startsWith("/report") ||
-        pathname?.startsWith("/page") ||
-        pathname?.startsWith("/agents") ||
-        pathname?.startsWith("/settings"))
-    ) {
-      const activeElement = document.activeElement as HTMLElement | null;
-      const tagName = activeElement?.tagName.toLowerCase();
-      const isTyping =
-        tagName === "input" ||
-        tagName === "textarea" ||
-        tagName === "select" ||
-        activeElement?.isContentEditable === true;
-      if (!isTyping) {
-        e.preventDefault();
-        const direction = e.keyCode === KeyCodes.ARROW_DOWN ? 1 : -1;
-        if (pathname?.startsWith("/agents/chat")) {
-          teamCycleSeq.current += 1;
-          setAgentChatTeamCycle({ direction, seq: teamCycleSeq.current });
-        } else {
-          const teams = orderTeamsForSwitcher(
-            allTeamsForCycle ?? [],
-            lastUsedBoardsForCycle,
-          );
-          if (teams.length > 0) {
-            const currentTeamId = _currentProject?.teamId ?? getLastBoardTeam();
-            const currentIndex = teams.findIndex((t) => t.id === currentTeamId);
-            const nextIndex =
-              currentIndex === -1
-                ? 0
-                : (currentIndex + direction + teams.length) % teams.length;
-            const nextTeam = teams[nextIndex];
-            const nextBoard = nextTeam.projects?.[0];
-            if (nextBoard) {
-              setLastBoardTeam(nextTeam.id);
-              markBoardSwitchIntent({
-                surface: "keyboard_shortcut",
-                projectId: nextBoard.id,
-              });
-              goToProjectShortcut(nextBoard.id, true);
-            }
-          }
-        }
-      }
-    }
-
-    if (isGlobalCreateTaskShortcut(e, pathname)) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < globalConstants.gThenKeyDelay
-      ) {
-        e.preventDefault();
-        lastgClick.current = null;
-        return navigate("Calendar");
-      } else {
-        e.preventDefault();
-        toggleCreateTaskGlobally();
-      }
-    }
-
-    if (e.keyCode === KeyCodes.BACKSLASH && !cmdControl && !e.shiftKey) {
-      e.preventDefault();
-      if (!currentUser) return;
-      openSettings();
-    }
-
-    if (
-      (e.keyCode === KeyCodes.FORWARD_SLASH ||
-        ((e.keyCode === KeyCodes.J || e.keyCode === KeyCodes.O) &&
-          !showAiChatInterface)) &&
-      !pathname?.startsWith("/calendar") &&
-      !pathname?.startsWith("/login") &&
-      e.shiftKey &&
-      cmdControl
-    ) {
-      e.preventDefault();
-      toggleAIChatInterface();
-    }
-    if (e.keyCode === KeyCodes.FORWARD_SLASH && e.shiftKey && !cmdControl) {
-      e.preventDefault();
-      toggleKeyboardShortcuts();
-    }
-    if (
-      e.keyCode === KeyCodes.FORWARD_SLASH &&
-      !cmdControl &&
-      !e.shiftKey &&
-      !window.location.pathname.includes("/search")
-    ) {
-      e.preventDefault();
-      router.push(
-        buildSearchUrl(
-          "",
-          null,
-          false,
-          boardContextFromPath(pathname, currentProject?.id)
-        )
-      );
-    }
-  };
-
-  const handleKeyUp = (event: KeyboardEvent) => {
-    if (controller[event.keyCode]) {
-      controller[event.keyCode].pressed = false;
-    }
-  };
-
-
-  const markAllAsRead = async () => {
-    if (announcements?.length > 0 && currentUser) {
-      await postJson("/api/users/announcements/getUserAnnouncements", {
-        userId: currentUser.id,
-        announcementIds: announcements.map((a) => a.announcementId),
-      });
-    }
-  };
-
-  const markAnnouncementRead = (announcementId: number) => {
-    if (!currentUser) return;
-    const readAt = new Date().toISOString();
-    queryClient.setQueryData(
-      [prefixUseGetAnnouncements, currentUser.id],
-      (previous: IAnnouncement[] | undefined) =>
-        Array.isArray(previous)
-          ? previous.map((item) =>
-              item.announcementId === announcementId
-                ? { ...item, readAt }
-                : item,
-            )
-          : previous,
-    );
-    void postJson("/api/users/announcements/getUserAnnouncements", {
-      userId: currentUser.id,
-      announcementIds: [announcementId],
-    }).catch((error) =>
-      console.error("Failed to mark announcement read", error),
-    );
-  };
-
-  const triggerAnnouncementInterruption = (announcementsFromTQ: unknown) => {
-    const announcementList = Array.isArray(announcementsFromTQ)
-      ? (announcementsFromTQ as IAnnouncement[])
-      : [];
-    setAnnouncements(announcementList);
-
-    if (!pathname || NO_INTERRUPTION_ROUTES.some((r) => pathname.startsWith(r)))
-      return;
-    if (showAccouncementSlide || showAnnouncementBanner || showTrialModal)
-      return;
-
-    const next = announcementList.find((announcement) => {
-      if (announcement.readAt) return false;
-      const level = getExplicitLevel(announcement.announcement.body);
-      if (level === "banner") return true;
-      return (
-        level === "takeover" &&
-        (announcement.announcement.body.slides?.length ?? 0) > 0
-      );
+    return handleGlobalPageKeys(e, cmdControl, {
+      showCommands, GlobalProvidersEscapeHandler, controller, lastgClick, navigate, _currentProject, queryClient,
+      currentUser, boardShortcutLookup, goToProjectShortcut, router, toggleLeftSidebar, pathname, teamCycleSeq,
+      setAgentChatTeamCycle, allTeamsForCycle, lastUsedBoardsForCycle, toggleCreateTaskGlobally, openSettings,
+      showAiChatInterface, toggleAIChatInterface, toggleKeyboardShortcuts, currentProject,
     });
-    if (!next || autoInterruptedIds.current.has(next.announcementId)) return;
-    autoInterruptedIds.current.add(next.announcementId);
-
-    if (getExplicitLevel(next.announcement.body) === "takeover") {
-      setShowAnnouncementSlide(next);
-    } else {
-      setShowAnnouncementBanner(next);
-    }
   };
 
-  useEffect(() => {
-    triggerAnnouncementInterruption(announcementsTQ);
-  }, [
-    announcementsTQ,
-    pathname,
-    showTrialModal,
-    showAccouncementSlide,
+  const {
+    announcements,
+    markAnnouncementRead,
+    setShowAnnouncementBanner,
     showAnnouncementBanner,
-  ]);
-
-  useEffect(() => {
-    if (showAccouncementSlide) setShowAnnouncementBanner(undefined);
-  }, [showAccouncementSlide]);
+  } = useAnnouncementInterruptions({
+    announcementsFromQuery: announcementsTQ,
+    currentUserId: currentUser?.id,
+    interruptionsAllowed:
+      Boolean(pathname) &&
+      !NO_INTERRUPTION_ROUTES.some((route) => pathname?.startsWith(route)),
+    pathname,
+    setShowAnnouncementSlide,
+    showAnnouncementSlide: showAccouncementSlide,
+    showTrialModal,
+  });
 
   useEffect(() => {
     if (pathname?.startsWith("/login") && showAiChatInterface) {
@@ -1219,29 +625,7 @@ export default function GlobalProvider({
     return () => document.removeEventListener("keydown", sidebarChatTypingCapture, true);
   }, []);
 
-  useEffect(() => {
-    document.addEventListener("keydown", handleKeyPress);
-    document.addEventListener("keyup", handleKeyUp);
-
-    return () => {
-      document.removeEventListener("keydown", handleKeyPress);
-      document.removeEventListener("keyup", handleKeyUp);
-    };
-  }, [
-    lastgClick,
-    showCommands.mode,
-    showSidebar,
-    showBoardManager,
-    showShortcuts,
-    allowShowSettings,
-    favorites,
-    currentProjectIndex,
-    pathname,
-    showGlobalCreateHTCTask,
-    handleKeyPress,
-    handleKeyUp,
-    showTrialModal,
-  ]);
+  useGlobalKeyListeners(handleKeyPress, controller);
 
   return (
     <div className="scrollbar-none text-white-black">
