@@ -54,9 +54,9 @@ function fixture() {
   const headers = claims => new Headers({ authorization: `Bearer ${jwt.sign({ userId: human.id, sub: human.email, jti: "fixture", mcpIssuedAtMs: Date.now(), ...claims }, key, { issuer: "hypertask", ...(claims?.aud ? {} : { audience: "mcp-api" }), expiresIn: "1h" })}` });
   async function call(file, { method = "POST", body = {}, query = {}, requestHeaders = headers() } = {}) {
     state.headers = requestHeaders;
-    const req = { method, headers: Object.fromEntries(requestHeaders), cookies: Object.fromEntries((requestHeaders.get("cookie") ?? "").split(";").filter(Boolean).map(part => { const [name, ...value] = part.trim().split("="); return [name, value.join("=")]; })), body, query, url: file.replace("src/pages", "").replace(/\.ts$/, "") };
+    const req = { method, headers: Object.fromEntries(requestHeaders), cookies: Object.fromEntries((requestHeaders.get("cookie") ?? "").split(";").filter(Boolean).map(part => { const [name, ...value] = part.trim().split("="); return [name, value.join("=")]; })), body, query, url: file.replace(/^src\/(?:pages|app)/, "").replace(/(?:\/route)?\.ts$/, "") };
     const res = { statusCode: 200, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; }, send(body) { this.body = body; return this; }, setHeader() {}, once(_event, callback) { this.finish = callback; } };
-    await load(file, mocks).default(req, res);
+    await (file.startsWith("src/app/") ? require("./helpers/app-route-pages.cjs").pagesHandlerForAppRoute(load, file, mocks) : load(file, mocks).default)(req, res);
     res.finish?.();
     return res;
   }
@@ -115,7 +115,7 @@ test("a revoked signed cookie cannot borrow a valid desktop token", async () => 
   assert.equal(await h.session.getSessionUser(headers), null);
 });
 
-for (const file of ["src/pages/api/tasks/createGlobally.ts", "src/pages/api/drafts/archiveDraft.ts", "src/pages/api/members/getAllTeamMembers.ts"]) {
+for (const file of ["src/pages/api/tasks/createGlobally.ts", "src/app/api/drafts/archiveDraft/route.ts", "src/pages/api/members/getAllTeamMembers.ts"]) {
   test(`${file}: real shared login reaches validation; missing and agent credentials stay refused`, async () => {
     const method = file.includes("getAllTeamMembers") ? "GET" : "POST";
     const h = fixture();
@@ -138,7 +138,7 @@ test("createGlobally refuses foreign board and forged actor through the actual P
 
 test("draft save uses authenticated ownership, never body identity", async () => {
   const h = fixture();
-  const file = "src/pages/api/drafts/archiveDraft.ts";
+  const file = "src/app/api/drafts/archiveDraft/route.ts";
   assert.equal((await h.call(file, { body: { draftId: 1, userId: other.id } })).statusCode, 200);
   assert.deepEqual(h.state.writes[0].where, { id: 1, userId: human.id, type: "Comment" });
   assert.equal((await h.call(file, { body: { draftId: 2, userId: human.id } })).statusCode, 404);
@@ -216,7 +216,7 @@ test("better-auth remains first, including legacy-cookie disagreement and bearer
 test("draft response logging covers unexpected failures without leaking their details", async () => {
   const h = fixture();
   h.prisma.drafts.updateMany = async () => { throw new Error("private-repository-detail"); };
-  const response = await h.call("src/pages/api/drafts/archiveDraft.ts", { body: { draftId: 1 } });
+  const response = await h.call("src/app/api/drafts/archiveDraft/route.ts", { body: { draftId: 1 } });
   assert.equal(response.statusCode, 500);
   const events = logs.filter(([label]) => label === "[desktop/cli-authorization]").map(([, event]) => event);
   assert.deepEqual(events.map(event => ({ path: event.path, method: event.method, userId: event.userId, status: event.status })), [

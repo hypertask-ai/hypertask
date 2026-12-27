@@ -108,7 +108,10 @@ async function resetUserTrialPeriod(
 export async function POST(request: NextRequest) {
     try {
         const parsed = resetTrialBodySchema.safeParse(
-            await request.json().catch(() => null)
+            await request.json().catch((error: unknown) => {
+                console.warn('[reset-trial] invalid JSON body', { errorName: error instanceof Error ? error.name : 'unknown' });
+                return null;
+            })
         );
         if (!parsed.success) {
             return NextResponse.json(

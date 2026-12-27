@@ -9,7 +9,7 @@ import {
   cancelInboxReminderRevisionJob,
   cancelLegacyInboxReminderJobIfSafe,
   scheduleInboxReminderJob,
-} from "@/pages/api/queues/inboxQueue";
+} from "@/utils/controllers/reminders/inboxReminderJobs";
 import type { IReminder } from "@/models/model";
 
 export type SetMyTasksSnoozeResult =

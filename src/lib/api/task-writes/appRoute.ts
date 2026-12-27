@@ -39,7 +39,7 @@ export function appTaskWriteHandlers(
   routes: Partial<Record<AppMethod | "*", () => Promise<TaskWriteRoute>>>,
   options: {
     methodNotAllowed?: unknown;
-    authorizationEndpoint?: "mention-search" | "task-write";
+    authorizationEndpoint?: "mention-search" | "shared-session" | "task-write";
     authenticate?: (headers: Headers) => Promise<SessionUser | null>;
   } = {},
 ): Record<AppMethod, AppRouteHandler> {
