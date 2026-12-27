@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 
 const stubs = {};
 const stubModule = (relativePath, exports) => {
@@ -52,7 +53,7 @@ test("resetRanks skips a task deleted concurrently instead of 500ing (HTPR-5310)
   stubModule("src/utils/controllers/projects/getAllIncludes.ts", {
     taskWriteAccessWhere: () => ({}),
   });
-  const handler = loadModule("src/pages/api/section/resetRanks.ts", stubs).default;
+  const handler = callAppRoute(loadModule("src/app/api/section/resetRanks/route.ts", stubs));
 
   const req = {
     method: "POST",
