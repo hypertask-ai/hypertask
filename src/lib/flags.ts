@@ -3,6 +3,7 @@ import type {
   PrismaClient,
   Prisma,
 } from "@prisma/client";
+import type { AgentId, UserId } from "@/lib/ids";
 import prisma from "@/lib/prisma";
 import { cache } from "react";
 import type { RawFlagMode } from "@/lib/flags/modeCache";
@@ -313,8 +314,8 @@ type FeatureFlagDatabase = {
 };
 
 async function matchesFeatureFlagIdentity(
-  userId: number,
-  identity: { userId: number; email: string },
+  userId: UserId | number,
+  identity: { userId: UserId | number; email: string },
   db: FeatureFlagDatabase = prisma,
 ): Promise<boolean> {
   if (userId !== identity.userId) return false;
@@ -326,19 +327,19 @@ async function matchesFeatureFlagIdentity(
 }
 
 const isFeatureFlagOwnerUser = (
-  userId: number,
+  userId: UserId | number,
   db: FeatureFlagDatabase = prisma,
 ) => matchesFeatureFlagIdentity(userId, FEATURE_FLAG_OWNER, db);
 
 const isFeatureFlagQaUser = (
-  userId: number,
+  userId: UserId | number,
   db: FeatureFlagDatabase = prisma,
 ) => matchesFeatureFlagIdentity(userId, FEATURE_FLAG_QA_USER, db);
 
 export const isFeatureFlagOwnerUserId = isFeatureFlagOwnerUser;
 
 export async function isOwnerOrQaUserId(
-  userId: number,
+  userId: UserId | number,
   db: FeatureFlagDatabase = prisma,
 ): Promise<boolean> {
   return (await isFeatureFlagOwnerUser(userId, db)) || (await isFeatureFlagQaUser(userId, db));
@@ -409,7 +410,7 @@ function withFeatureFlagMetadata(
   };
 }
 
-async function loadFeatureFlagTicketTitles(keys: readonly string[], principal?: { userId: number; agentId?: string | null; teamScope?: import("@/lib/mcp/auth/types").AgentTokenTeamScope | null }): Promise<Map<number, string>> {
+async function loadFeatureFlagTicketTitles(keys: readonly string[], principal?: { userId: UserId | number; agentId?: AgentId | string | null; teamScope?: import("@/lib/mcp/auth/types").AgentTokenTeamScope | null }): Promise<Map<number, string>> {
   const ticketNumbers = keys
     .map((key) => FEATURE_FLAG_KEY_TICKET_NUMBER.exec(key)?.[1])
     .filter((value): value is string => value !== undefined)
@@ -557,7 +558,7 @@ export async function featureFlagCandidateUserIds(
 
 export async function isFeatureEnabled(
   key: string,
-  userId: number,
+  userId: UserId | number,
   db: FeatureFlagDatabase = prisma,
 ): Promise<boolean> {
   if (RETIRED_FEATURE_FLAG_KEYS.has(key)) return false;
@@ -577,7 +578,7 @@ export async function isFeatureEnabled(
 }
 
 export async function listFeatureFlagModes(
-  options: { includeTicketTitles?: boolean; includeLastChange?: boolean; principal?: { userId: number; agentId?: string | null; teamScope?: import("@/lib/mcp/auth/types").AgentTokenTeamScope | null } } = {},
+  options: { includeTicketTitles?: boolean; includeLastChange?: boolean; principal?: { userId: UserId | number; agentId?: AgentId | string | null; teamScope?: import("@/lib/mcp/auth/types").AgentTokenTeamScope | null } } = {},
 ): Promise<FeatureFlagRow[]> {
   const stored = (
     await prisma.featureFlag.findMany({
@@ -619,7 +620,7 @@ export async function listFeatureFlagModes(
 }
 
 export async function featureFlagsForUser(
-  userId: number,
+  userId: UserId | number,
 ): Promise<Record<string, boolean>> {
   const modes = await rawFlagModes();
   const rows = modes
@@ -654,7 +655,7 @@ export function validFeatureFlagKey(key: string): boolean {
 export async function setFeatureFlagMode(
   key: string,
   mode: FeatureFlagMode,
-  actor?: { userId: number; agentId?: string; agentName?: string; reason?: string; source: "page" | "api" },
+  actor?: { userId: UserId | number; agentId?: AgentId | string; agentName?: string; reason?: string; source: "page" | "api" },
   verify?: (tx: Prisma.TransactionClient) => Promise<void>,
   recordChange?: (tx: Prisma.TransactionClient, changeId: number) => Promise<void>,
 ): Promise<FeatureFlagRow> {

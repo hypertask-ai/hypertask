@@ -13,7 +13,8 @@ export const hasFigmaEmbed = (html: string | null | undefined) => {
       if (url.protocol === "https:" && isFigmaHost(url.hostname.toLowerCase())) {
         return true;
       }
-    } catch {
+    } catch (error) {
+      console.warn("[hasFigmaEmbed] Could not parse the iframe source", error instanceof Error ? error.name : "unknown");
     }
   }
 
