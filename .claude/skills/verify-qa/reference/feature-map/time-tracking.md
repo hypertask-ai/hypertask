@@ -7,7 +7,7 @@
 
 ## How to get to it (user POV)
 
-`https://app.hypertask.ai/time` lists Time reports for teams, boards, users, and date ranges (`src/app/time/page.tsx`, `src/app/time/TimeEntryRowContent.tsx`). Timers also start from a ticket (`task-detail-and-description.md`).
+`https://app.hypertask.ai/time` lists Time reports for teams, boards, users, and date ranges (`src/app/time/page.tsx`). Timers also start from a ticket (`task-detail-and-description.md`).
 
 ## Driving it with agent-browser
 

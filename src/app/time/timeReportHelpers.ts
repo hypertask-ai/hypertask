@@ -44,14 +44,6 @@ export const timeFormatter = new Intl.DateTimeFormat("en-GB", {
   hour12: false,
 });
 
-export const selectClassName =
-  "h-9 w-full rounded-[5px] border-x-0 border-t-0 border-b border-border bg-containerBackground px-3 text-[14px] text-white-black outline-none";
-export const inputClassName =
-  "h-9 w-full border-x-0 border-t-0 border-b border-border bg-transparent px-1 text-[14px] text-white-black outline-none placeholder:text-text-light-gray disabled:cursor-not-allowed disabled:opacity-50 dark:[&::-webkit-calendar-picker-indicator]:invert";
-export const buttonClassName =
-  "inline-flex h-9 items-center justify-center gap-2 rounded-[5px] border border-border px-3 text-[14px] font-medium text-white-black transition hover:bg-hover-active disabled:cursor-not-allowed disabled:opacity-50";
-export const timeReportSurfaceClassName =
-  "flex flex-col gap-8 rounded-[5px] bg-cardBackground p-4 shadow-md sm:p-5";
 
 export function localDayKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(

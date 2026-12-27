@@ -158,12 +158,11 @@ test("the server's first answer shows the User filter before any report resolves
 });
 
 test("every time total and timer keeps fixed-width digits", () => {
-  const lines = [timeComp, read("src/app/time/TimeEntryRowContent.tsx")].join("\n").split("\n");
-  const durations = lines.filter((line) => line.includes("formatElapsed("));
+  const durations = timeComp.split("\n").filter((line) => line.includes("formatElapsed("));
   assert.ok(durations.length >= 3);
-  for (const [index, line] of lines.entries()) {
+  for (const [index, line] of timeComp.split("\n").entries()) {
     if (!line.includes("{formatElapsed(")) continue;
-    const context = lines.slice(Math.max(0, index - 6), index + 1).join("\n");
+    const context = timeComp.split("\n").slice(Math.max(0, index - 6), index + 1).join("\n");
     assert.match(context, /tabular-nums/, line.trim());
   }
 });
