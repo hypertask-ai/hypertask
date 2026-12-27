@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 function deferred() { let resolve; const promise = new Promise((done) => { resolve = done; }); return { promise, resolve }; }
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -47,6 +48,7 @@ test("planning route joins project relations and overlaps admin and cycle reads"
     "next/server": { NextResponse: { json: (body, init = {}) => ({ body, status: init.status ?? 200 }) } },
     "@/lib/auth/agentScope": { withAgentScopeRequest: (_request, run) => run() },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 6 }) },
+    "@/lib/flags": stubFlags({ "htpr-11134-with-project-access": true }),
     "@/lib/prisma": { default: { project: { findFirst: (args) => { findFirstArgs = args; started.push("project"); return d.project.promise; } } } },
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
     "@/utils/controllers/projects/isProjectAdmin": { default: () => { started.push("admin"); return d.admin.promise; } },

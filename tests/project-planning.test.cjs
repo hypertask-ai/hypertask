@@ -3,6 +3,7 @@ const path = require("node:path");
 const test = require("node:test");
 const { NextRequest } = require("next/server");
 const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const root = path.resolve(__dirname, "..");
 let jitiEntryId = 0;
@@ -60,6 +61,7 @@ function loadRoute({ admin = true, project = undefined, session = { userId: 6 } 
   };
 
   reloadModule("src/app/api/projects/planning/route.ts");
+  stubModule("src/lib/flags.ts", stubFlags({ "htpr-11134-with-project-access": true }));
   stubModule("src/lib/auth/getSessionUser.ts", {
     getSessionUser: async () => session,
   });

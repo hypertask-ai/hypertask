@@ -1,3 +1,5 @@
+import { isFeatureEnabled } from "@/lib/flags";
+import { HTPR_11134_WITH_PROJECT_ACCESS_FLAG } from "@/lib/flags/definitions/htpr-11134-with-project-access";
 import prisma from "@/lib/prisma";
 import { getProjectWhere, withProjectAccess } from "@/utils/controllers/projects/getAllIncludes";
 import type { AgentId, UserId } from "@/lib/ids";
@@ -17,14 +19,15 @@ export async function workingOnByAgent(
 ): Promise<Map<string, TAgentWorkingOn>> {
   if (agentIds.length === 0) return new Map();
 
+  const project = (await isFeatureEnabled(HTPR_11134_WITH_PROJECT_ACCESS_FLAG, userId))
+    ? withProjectAccess(getProjectWhere(userId), getProjectWhere(userId, actingAgentId))
+    : { ...getProjectWhere(userId), AND: [getProjectWhere(userId, actingAgentId)] };
   const leases = await prisma.taskLease.findMany({
     relationLoadStrategy: "join",
     where: {
       agentId: { in: agentIds },
       expiresAt: { gt: new Date() },
-      task: {
-        project: withProjectAccess(getProjectWhere(userId), getProjectWhere(userId, actingAgentId)),
-      },
+      task: { project },
     },
     orderBy: { heartbeatAt: "desc" },
     select: {

@@ -4,6 +4,8 @@ import prisma from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { elapsedSeconds, resumedStartedAt } from "@/lib/timeDuration";
 import { broadcastTimeChange } from "@/lib/realtime/server";
+import { isFeatureEnabled } from "@/lib/flags";
+import { HTPR_11134_WITH_PROJECT_ACCESS_FLAG } from "@/lib/flags/definitions/htpr-11134-with-project-access";
 import { getProjectWhere, withProjectAccess } from "@/utils/controllers/projects/getAllIncludes";
 import { manualEntryTimes } from "@/lib/timeManualEntry";
 import isProjectAdmin from "@/utils/controllers/projects/isProjectAdmin";
@@ -475,20 +477,25 @@ export async function administeredProjectIds(
   userId: UserId | number,
   scope: { teamId?: TeamId | string; boardIds?: number[]; agentId?: AgentId | string | null; teamScope?: AgentTokenTeamScope | null } = {}
 ) {
-  const projects = await prisma.project.findMany({
-    where: withProjectAccess(getProjectWhere(userId, scope.agentId, scope.teamScope), {
-      status: { in: ["Normal", "Archive"] },
-      ...(scope.boardIds?.length ? { id: { in: scope.boardIds } } : {}),
-      ...(scope.teamId ? { teamId: scope.teamId } : {}),
-      OR: [
-        { ownerId: userId },
-        {
-          members: {
-            some: { userId, status: "Accepted", agentId: null, role: "Admin" },
-          },
+  const access = getProjectWhere(userId, scope.agentId, scope.teamScope);
+  const administered: Prisma.ProjectWhereInput = {
+    status: { in: ["Normal", "Archive"] },
+    ...(scope.boardIds?.length ? { id: { in: scope.boardIds } } : {}),
+    ...(scope.teamId ? { teamId: scope.teamId } : {}),
+    OR: [
+      { ownerId: userId },
+      {
+        members: {
+          some: { userId, status: "Accepted", agentId: null, role: "Admin" },
         },
-      ],
-    }),
+      },
+    ],
+  };
+  const where = (await isFeatureEnabled(HTPR_11134_WITH_PROJECT_ACCESS_FLAG, userId))
+    ? withProjectAccess(access, administered)
+    : { ...access, ...administered };
+  const projects = await prisma.project.findMany({
+    where,
     select: { id: true },
   });
   return projects.map((project) => project.id);

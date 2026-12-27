@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { NextRequest } = require("next/server");
 const { load } = require("./task-route-loader.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const projectWhereKey = "getProject" + "Where";
 
@@ -42,6 +43,7 @@ test("workingOnByAgent joins task relations", async () => {
   const calls = [];
   const db = { taskLease: { findMany: async (args) => { calls.push(args); return []; } } };
   const { workingOnByAgent } = load("src/lib/agents/working.ts", {
+    "@/lib/flags": stubFlags({ "htpr-11134-with-project-access": true }),
     "@/lib/prisma": { default: db },
     "@/utils/controllers/projects/getAllIncludes": { [projectWhereKey]: () => ({}) },
   });

@@ -1,3 +1,5 @@
+import { isFeatureEnabled } from "@/lib/flags";
+import { HTPR_11134_WITH_PROJECT_ACCESS_FLAG } from "@/lib/flags/definitions/htpr-11134-with-project-access";
 import prisma from "@/lib/prisma";
 import {
   buildVelocityReport,
@@ -30,12 +32,19 @@ export async function loadVelocityReport({
   rangeKey,
   now = new Date(),
 }: LoadVelocityReportArgs): Promise<VelocityReport | null> {
+  const where = (await isFeatureEnabled(HTPR_11134_WITH_PROJECT_ACCESS_FLAG, userId))
+    ? withProjectAccess(getProjectWhere(userId, null, teamScope), {
+        id: projectId,
+        AND: [getProjectWhere(actingUserId, actingAgentId, teamScope)],
+      })
+    : {
+        id: projectId,
+        ...getProjectWhere(userId, null, teamScope),
+        AND: [getProjectWhere(actingUserId, actingAgentId, teamScope)],
+      };
   const project = await prisma.project.findFirst({
     relationLoadStrategy: "join",
-    where: withProjectAccess(getProjectWhere(userId, null, teamScope), {
-      id: projectId,
-      AND: [getProjectWhere(actingUserId, actingAgentId, teamScope)],
-    }),
+    where,
     select: {
       staleWarnDays: true,
       staleHotDays: true,

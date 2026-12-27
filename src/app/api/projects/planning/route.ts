@@ -1,5 +1,7 @@
 import { withAgentScopeRequest } from "@/lib/auth/agentScope";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import { isFeatureEnabled } from "@/lib/flags";
+import { HTPR_11134_WITH_PROJECT_ACCESS_FLAG } from "@/lib/flags/definitions/htpr-11134-with-project-access";
 import prisma from "@/lib/prisma";
 import {
   cleanPlanningText,
@@ -64,8 +66,11 @@ const projectIdFrom = (value: unknown) => {
 };
 
 const planningResponse = async (projectId: ProjectId | number, userId: UserId | number, agentId?: AgentId | string) => {
+  const where = (await isFeatureEnabled(HTPR_11134_WITH_PROJECT_ACCESS_FLAG, userId))
+    ? withProjectAccess(getProjectWhere(userId), { id: projectId, AND: [getProjectWhere(userId, agentId)] })
+    : { id: projectId, ...getProjectWhere(userId), AND: [getProjectWhere(userId, agentId)] };
   const projectPromise = prisma.project.findFirst({
-    where: withProjectAccess(getProjectWhere(userId), { id: projectId, AND: [getProjectWhere(userId, agentId)] }),
+    where,
     select: planningSelect,
     relationLoadStrategy: "join",
   });
@@ -131,8 +136,11 @@ async function updatePlanning(request: NextRequest) {
     return invalid("projectId and action are required");
   }
 
+  const where = (await isFeatureEnabled(HTPR_11134_WITH_PROJECT_ACCESS_FLAG, session.userId))
+    ? withProjectAccess(getProjectWhere(session.userId), { id: projectId, AND: [getProjectWhere(session.userId, session.agentId, session.teamScope)] })
+    : { id: projectId, ...getProjectWhere(session.userId), AND: [getProjectWhere(session.userId, session.agentId, session.teamScope)] };
   const project = await prisma.project.findFirst({
-    where: withProjectAccess(getProjectWhere(session.userId), { id: projectId, AND: [getProjectWhere(session.userId, session.agentId, session.teamScope)] }),
+    where,
     select: { id: true },
   });
   if (!project) {
@@ -218,8 +226,9 @@ async function updatePlanning(request: NextRequest) {
   return NextResponse.json({ success: true, planning });
 }
 
-export const GET = (request: NextRequest) =>
-  withAgentScopeRequest(request, () => getPlanning(request));
+const agentScoped = (handler: (request: NextRequest) => Promise<NextResponse>) =>
+  (request: NextRequest) => withAgentScopeRequest(request, () => handler(request));
 
-export const POST = (request: NextRequest) =>
-  withAgentScopeRequest(request, () => updatePlanning(request));
+export const GET = agentScoped((request) => getPlanning(request));
+
+export const POST = agentScoped((request) => updatePlanning(request));

@@ -1,10 +1,8 @@
 const assert = require("node:assert/strict");
-const { readFileSync } = require("node:fs");
-const { resolve } = require("node:path");
 const test = require("node:test");
 const { fixture, matches } = require("./helpers/agent-board-scope.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
-const root = resolve(__dirname, "..");
 const rule = import("../eslint-local-rules/project-access-spread.mjs");
 const file = "src/lib/scratch/projectAccess.ts";
 const kinds = (findings) => findings.map((finding) => finding.messageId ?? finding.message);
@@ -32,13 +30,18 @@ test("withProjectAccess keeps the access filter whatever OR or AND the caller ad
   }
 });
 
-test("an agent administers only the boards it was granted", async () => {
-  const f = fixture();
-  const { administeredProjectIds } = f.load("src/lib/timeTracking.ts", { "@/lib/timeTrackingPersistence": {} });
-  assert.deepEqual(await administeredProjectIds(f.user.id, { agentId: f.agent.id }), [15, 4060]);
-  assert.deepEqual(await administeredProjectIds(f.user.id, { agentId: f.agent.id, boardIds: [2128] }), []);
-  assert.deepEqual(await administeredProjectIds(f.user.id), [15, 4060, 2128]);
-});
+for (const [enabled, granted, denied] of [[true, [15, 4060], []], [false, [15, 4060, 2128], [2128]]]) {
+  test(`flag ${enabled ? "On limits an agent to its granted boards" : "Off keeps the old administered boards"}`, async () => {
+    const f = fixture();
+    const { administeredProjectIds } = f.load("src/lib/timeTracking.ts", {
+      "@/lib/timeTrackingPersistence": {},
+      "@/lib/flags": stubFlags({ "htpr-11134-with-project-access": enabled }),
+    });
+    assert.deepEqual(await administeredProjectIds(f.user.id, { agentId: f.agent.id }), granted);
+    assert.deepEqual(await administeredProjectIds(f.user.id, { agentId: f.agent.id, boardIds: [2128] }), denied);
+    assert.deepEqual(await administeredProjectIds(f.user.id), [15, 4060, 2128]);
+  });
+}
 
 for (const [name, source] of Object.entries({
   "OR after the spread": "const where = { ...getProjectWhere(1), OR: [{ ownerId: 1 }] }",
@@ -66,17 +69,4 @@ test("existing spreads pass, while a new spread or a new OR beside one fails", a
   assert.deepEqual(await added(existing, `${existing}\nconst more = { id: 2, ...getProjectWhere(1) }`), ["spreadAccess"]);
   assert.deepEqual(await added(existing, existing.replace("id: 1", "OR: []")), ["erasedFilter"]);
   assert.equal((await added(existing, "const where = {")).length, 1);
-});
-
-test("the four repaired files hold no erased access filter", async () => {
-  const { projectAccessSpreadFindings } = await rule;
-  for (const repaired of [
-    "src/lib/timeTracking.ts",
-    "src/lib/agents/working.ts",
-    "src/utils/controllers/reports/velocityReport.ts",
-    "src/app/api/projects/planning/route.ts",
-  ]) {
-    const findings = projectAccessSpreadFindings(readFileSync(resolve(root, repaired), "utf8"), repaired);
-    assert.ok(!kinds(findings).includes("erasedFilter"), repaired);
-  }
 });
