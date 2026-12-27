@@ -13,10 +13,6 @@ import type { PortableTool } from './stateless-http'
 
 type CatalogTool = PortableTool
 
-export function estimateTokens(value: unknown): number {
-  return Math.ceil(JSON.stringify(value).length / 4)
-}
-
 export function firstSentence(text: string): string {
   const paragraph = (text.split(/\n\n/, 1)[0] ?? text).trim()
   const sentence = paragraph.match(/^[^.!?]+[.!?]?/)?.[0]?.trim() ?? paragraph
@@ -87,15 +83,6 @@ export function listMetaTools(tools: readonly CatalogTool[]): ListedTool[] {
       ...tool,
       outputSchema: META_OUTPUT_SCHEMAS[tool.name],
     }))
-}
-
-export function listToolsFull(tools: readonly CatalogTool[]): ListedTool[] {
-  return tools.map((tool) => ({
-    name: tool.name,
-    description: tool.description,
-    inputSchema: jsonSchemaFor(tool.parameters),
-    ...(tool.annotations ? { annotations: tool.annotations } : {}),
-  }))
 }
 
 export function searchToolCatalog(

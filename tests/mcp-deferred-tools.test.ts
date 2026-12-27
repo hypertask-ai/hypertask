@@ -5,11 +5,10 @@ import { ListToolsResultSchema } from '@modelcontextprotocol/sdk/types.js'
 import { TOOL_SUMMARIES, summaryForToolName } from '../src/lib/mcp-server/config/tool-summaries'
 import {
   describeToolCatalog,
-  estimateTokens,
   firstSentence,
+  jsonSchemaFor,
   listMetaTools,
   listToolsDeferred,
-  listToolsFull,
   parseStructuredContent,
   searchToolCatalog,
   toolsForConnect,
@@ -19,6 +18,10 @@ import {
   handleStatelessMcpRequest,
   type PortableTool,
 } from '../src/lib/mcp-server/stateless-http'
+
+function estimateTokens(value: unknown): number {
+  return Math.ceil(JSON.stringify(value).length / 4)
+}
 
 const catalog: PortableTool[] = [
   {
@@ -95,7 +98,9 @@ test('deferred tools/list stays far cheaper than the full catalog', () => {
     }))
   const listed = listToolsDeferred(toolsForConnect(catalog, true))
   const tokens = estimateTokens({ tools: listed })
-  const fullTokens = estimateTokens({ tools: listToolsFull(catalog) })
+  const fullTokens = estimateTokens({
+    tools: catalog.map(({ name, description, parameters }) => ({ name, description, inputSchema: jsonSchemaFor(parameters) })),
+  })
   assert.ok(listed.length >= catalog.length)
   assert.ok(listed.some((tool) => tool.name === 'hypertask_search_tools'))
   assert.ok(listed.some((tool) => tool.name === 'hypertask_describe_tool'))
