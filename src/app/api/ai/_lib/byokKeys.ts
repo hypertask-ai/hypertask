@@ -1,9 +1,8 @@
-import type { AgentId, ProjectId, TeamId, UserId } from "@/lib/ids";
+import type { TeamId, UserId } from "@/lib/ids";
 import { wrapLanguageModel, type LanguageModel } from "ai";
 import prisma from "@/lib/prisma";
 import { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG } from "@/lib/flags/definitions/htpr-8049-always-use-this-key";
 import {
-  forcedTeamKeyPauseMessage,
   isOwnKeyOnlySettings,
   modelOptionMatchesForcedKey,
 } from "@/lib/ai/forcedTeamKey";
@@ -21,7 +20,6 @@ import {
   providerOptionsForAiModel,
   type AiGatewayFeature,
   type AiModelCredential,
-  type GatewayFundingSource,
   type ModelProviderId,
 } from "@/app/api/ai/_lib/modelProvider";
 import {
@@ -33,7 +31,6 @@ import {
   type TAiModelOption,
 } from "@/lib/aiModelOptions";
 import {
-  BASETEN_MODEL_SLUGS,
   BYOK_PROVIDER_KEYS,
   getAiProviderInfo,
   isByokProviderKey,
@@ -48,43 +45,20 @@ import {
 } from "@/lib/ai/customEndpoint";
 import { autoModelEnabled } from "@/app/api/ai/_lib/autoModel";
 import {
-  getAnthropicMonthlyCreditState, hypertaskGatewayFundingSourceForPlan,
+  hypertaskGatewayFundingSourceForPlan,
   isCustomerPaidCredential,
   isPlatformAnthropicCredential,
-  platformAnthropicApiKey,
-  resolveAiFundingTableDecision,
   resolveHypertaskAnthropicCredential,
-  type AiFundingDecision,
 } from "@/app/api/ai/_lib/aiFunding";
 import { MANAGED_TEAM_GATEWAY_PROVIDER } from "@/app/api/ai/_lib/managedGatewayKeys";
-import { backgroundClaudeModelEnabled, haiku55ModelEnabled, storePlanIdForProject } from "@/app/api/ai/_lib/planGate";
+import { backgroundClaudeModelEnabled, storePlanIdForProject } from "@/app/api/ai/_lib/planGate";
 import { previousModelForFailedStream } from "@/app/api/ai/chat/stream/modelFallback";
+import {
+  ForcedTeamKeyError, isPlatformManagedGatewayKey, normalizeTeamId, provenanceFromRow, withProvenance,
+  type ByokLookupContext, type ByokProviderFlag, type ForcedTeamKey, type GatewayKeyProvenance, type TeamGatewayFunding,
+} from "./modelProviderByokHelpers";
 
-export type ByokProviderFlag = {
-  provider?: string | null;
-  enabled?: boolean | null;
-  ciphertext?: string | null;
-};
-
-export type ByokLookupContext = {
-  teamId?: unknown;
-  trustedTeamId?: unknown;
-  projectId?: ProjectId | number | null;
-  userId?: UserId | number | null;
-  agentId?: AgentId | string | null;
-  teamScope?: import("@/lib/mcp/auth/types").AgentTokenTeamScope | null;
-};
-
-function normalizeTeamId(value: unknown): string | null {
-  if (typeof value === "string") {
-    const trimmed = value.trim();
-    return trimmed.length > 0 ? trimmed : null;
-  }
-  if (typeof value === "number" && Number.isFinite(value)) {
-    return String(value);
-  }
-  return null;
-}
+export { ForcedTeamKeyError, type ByokProviderFlag, getByokOrTeamGatewayApiKey as getByokOrTeamGatewayApiKeyForProvider };
 
 async function resolveLookupTeamId(lookup?: ByokLookupContext) {
   let teamId: TeamId | string | null = null;
@@ -192,17 +166,6 @@ async function resolveAgentByokSecret(
   return ciphertext ? decryptByokSecret(ciphertext) : undefined;
 }
 
-export async function resolveAgentByokApiKey(
-  provider: TByokProviderKey,
-  lookup?: ByokLookupContext
-) {
-  if (provider === "baseten") return undefined;
-  const decrypted = await resolveAgentByokSecret(provider, lookup);
-  if (!decrypted) return undefined;
-  if (provider !== "custom") return decrypted;
-  return parseCustomEndpointConfig(decrypted)?.apiKey;
-}
-
 async function resolveLookupPlan(lookup?: ByokLookupContext) {
   const teamId = await resolveLookupTeamId(lookup);
   if (!teamId) return undefined;
@@ -223,22 +186,6 @@ async function compedProTeam(teamId: TeamId | string | null | undefined) {
   }
 }
 
-function getSharedIncludedAllowanceGatewayKey(plan: string | undefined) {
-  if (plan !== "Free" && plan !== "BYOK") return undefined;
-
-  const sharedGatewayKey = process.env.AI_GATEWAY_API_KEY?.trim();
-  return isVercelAiGatewayKey(sharedGatewayKey)
-    ? sharedGatewayKey
-    : undefined;
-}
-
-export type TeamGatewayFunding = {
-  apiKey: string;
-  source: GatewayFundingSource;
-  managedKeyId?: string;
-  managedKeyUpdatedAt?: string;
-};
-
 function managedFunding(apiKey: string): TeamGatewayFunding {
   registerManagedGatewayKey(apiKey);
   return { apiKey, source: "managed" };
@@ -254,15 +201,6 @@ export async function resolveAiFallbackCredential(
     throw originalError;
   }
 }
-
-export class ForcedTeamKeyError extends Error {
-  constructor(provider: TByokProviderKey) {
-    super(forcedTeamKeyPauseMessage(provider));
-    this.name = "ForcedTeamKeyError";
-  }
-}
-
-export type ForcedTeamKey = { provider: TByokProviderKey; apiKey: string };
 
 async function alwaysUseThisKeyEnabled(userId: UserId | number | null | undefined) {
   try {
@@ -382,7 +320,7 @@ export async function getByokApiKeyForProvider(
   }
 
   if (lookup?.agentId && provider !== "custom") {
-    const agentKey = await resolveAgentByokApiKey(provider, lookup);
+    const agentKey = await resolveAgentByokSecret(provider, lookup);
     if (agentKey && (await isByokProviderAllowedForLookup(provider, lookup))) {
       return agentKey;
     }
@@ -423,26 +361,6 @@ export async function getByokApiKeyForProvider(
 
 const LEGACY_GATEWAY_PROVIDERS = ["gateway", "openai", "claude"] as const;
 
-const PLATFORM_GATEWAY_ENV_NAMES = [
-  "GATEWAY_KEY_HYPERTASK",
-  "GATEWAY_KEY_INNE",
-  "GATEWAY_KEY_VETSAK",
-  "GATEWAY_KEY_BAYBELLA",
-  "GATEWAY_KEY_RODRIGO",
-  "GATEWAY_KEY_D2LAW",
-  "GATEWAY_KEY_PERRY",
-  "GATEWAY_KEY_PUROLOGIX",
-  "GATEWAY_KEY_KVWULP",
-  "GATEWAY_KEY_ALLOCATOR",
-  "GATEWAY_KEY_VALENTIN",
-] as const;
-
-function isPlatformManagedGatewayKey(apiKey: string): boolean {
-  const normalized = apiKey.trim();
-  if (!normalized.startsWith("vck_")) return false;
-  return PLATFORM_GATEWAY_ENV_NAMES.some((name) => process.env[name]?.trim() === normalized);
-}
-
 export function isOurGatewayKey(apiKey: unknown): boolean {
   const normalized = typeof apiKey === "string" ? apiKey.trim() : "";
   return Boolean(normalized) && (
@@ -450,21 +368,6 @@ export function isOurGatewayKey(apiKey: unknown): boolean {
     normalized === process.env.TURBOPUFFER_EMBEDDINGS_API_KEY?.trim() || gatewayFundingSourceForApiKey(normalized) === "managed" ||
     isPlatformManagedGatewayKey(normalized)
   );
-}
-
-type GatewayKeyProvenance = { managedKeyId: string; managedKeyUpdatedAt: string };
-
-function provenanceFromRow(row: { id: string; updatedAt: Date }): GatewayKeyProvenance | undefined {
-  if (!row.id || !row.updatedAt) return undefined;
-  return { managedKeyId: row.id, managedKeyUpdatedAt: row.updatedAt.toISOString() };
-}
-
-function withProvenance(
-  funding: TeamGatewayFunding,
-  provenance: GatewayKeyProvenance | undefined,
-  includeProvenance: boolean | undefined,
-): TeamGatewayFunding {
-  return includeProvenance && provenance ? { ...funding, ...provenance } : funding;
 }
 
 async function retireLegacyDuplicates(
@@ -483,14 +386,6 @@ async function retireLegacyDuplicates(
   } catch {
     return;
   }
-}
-
-export async function getTeamGatewayApiKeyForProvider(
-  provider: ModelProviderId,
-  lookup?: ByokLookupContext
-) {
-  if (provider === "openrouter" || provider === "custom") return undefined;
-  return (await getTeamGatewayFunding(lookup))?.apiKey;
 }
 
 export async function getTeamGatewayFunding(
@@ -576,8 +471,8 @@ export async function getTeamGatewayFunding(
   }
 
   if (plan === "Free" || plan === "BYOK") {
-    const apiKey = getSharedIncludedAllowanceGatewayKey(plan);
-    return apiKey ? { apiKey, source: "shared" } : undefined;
+    const apiKey = process.env.AI_GATEWAY_API_KEY?.trim();
+    return isVercelAiGatewayKey(apiKey) ? { apiKey, source: "shared" } : undefined;
   }
 
   await loadManaged();
@@ -636,128 +531,6 @@ export async function resolveAutoFundingContext(
     payer: resolvedFlags.some((flag) => flag.enabled) ? "customer" : "hypertask",
     byokProviderFlags: resolvedFlags,
   };
-}
-
-export async function resolveAiFundingForRequest(args: {
-  provider: TByokProviderKey;
-  modelOption?: TAiModelOption;
-  flags?: ByokProviderFlag[] | null;
-  lookup?: ByokLookupContext;
-  options?: { resolveOpenRouterWithoutFlag?: boolean };
-  now?: Date;
-}): Promise<AiFundingDecision | undefined> {
-  const forced = await resolveForcedTeamKey(args.lookup);
-  const isAnthropic =
-    args.provider === "claude" ||
-    (args.modelOption
-      ? getAiModelDefinition(args.modelOption.modelKey)?.provider === "anthropic"
-      : false);
-  const anthropicCredit = await getAnthropicMonthlyCreditState(args.now);
-
-  if (forced) {
-    const plan = (await resolveLookupPlan(args.lookup)) ?? "Free";
-    const servedProvider = args.modelOption ? modelByokProvider(args.modelOption) : args.provider;
-    const matches = args.modelOption
-      ? modelOptionMatchesForcedKey(args.modelOption, forced.provider)
-      : forcedServesProvider(forced, args.provider);
-    if (
-      !(await forcedKeyEligible(forced, args.lookup)) ||
-      !forced.apiKey ||
-      !matches ||
-      (servedProvider && !(await isByokProviderAllowedForLookup(servedProvider, args.lookup)))
-    ) {
-      throw new ForcedTeamKeyError(forced.provider);
-    }
-    return resolveAiFundingTableDecision({
-      plan,
-      forcedKey: forced,
-      isAnthropicModel: isAnthropic,
-      anthropicCredit,
-    });
-  }
-
-  const plan = await resolveLookupPlan(args.lookup);
-  if (!plan) return undefined;
-
-  const internalComp = isAnthropic ? await internalCompAnthropicCredit(args.lookup, args.modelOption?.model, plan) : null;
-  if (internalComp) return { plan, ...internalComp };
-
-  const byokApiKey =
-    plan === "Free"
-      ? undefined
-      : await getByokApiKeyForProvider(args.provider, args.flags, args.lookup, {
-          ...args.options,
-          resolveWithoutFlag: true,
-        });
-
-  if (byokApiKey && !isVercelAiGatewayKey(byokApiKey)) {
-    return resolveAiFundingTableDecision({
-      plan,
-      customerKey: byokApiKey,
-      isCustomerGateway: false,
-      isAnthropicModel: isAnthropic,
-      anthropicCredit,
-    });
-  }
-
-  const funding = await getTeamGatewayFunding(args.lookup);
-  if (funding?.source === "customer") {
-    return resolveAiFundingTableDecision({
-      plan,
-      customerKey: funding.apiKey,
-      isCustomerGateway: true,
-      isAnthropicModel: isAnthropic,
-      anthropicCredit,
-    });
-  }
-
-  const teamId = await resolveLookupTeamId(args.lookup);
-  const hypertaskSource = hypertaskGatewayFundingSourceForPlan(plan, funding?.source);
-  const resolvedAnthropic = isAnthropic
-    ? await resolveHypertaskAnthropicCredential({
-        fallbackGatewayApiKey: funding?.apiKey,
-        gatewayFundingSource: hypertaskSource,
-        modelId: args.modelOption?.model,
-        teamId,
-        userId: args.lookup?.userId,
-        now: args.now,
-      })
-    : null;
-
-  if (resolvedAnthropic?.route === "hypertask-anthropic" && isPlatformAnthropicCredential(resolvedAnthropic.credential)) {
-    return {
-      plan,
-      payer: "hypertask",
-      route: "hypertask-anthropic",
-      credential: resolvedAnthropic.credential,
-      fallbackGatewayCredential: funding?.apiKey,
-      gatewayFundingSource: hypertaskSource,
-      anthropicCredit: resolvedAnthropic.anthropicCredit,
-    };
-  }
-
-  return resolveAiFundingTableDecision({
-    plan,
-    hypertaskGatewayKey: funding?.apiKey,
-    hypertaskGatewaySource: hypertaskSource,
-    isAnthropicModel: isAnthropic,
-    anthropicCredit: resolvedAnthropic?.anthropicCredit ?? anthropicCredit,
-    anthropicApiKey: platformAnthropicApiKey(),
-  });
-}
-
-export async function getByokOrTeamGatewayApiKeyForProvider(
-  provider: ModelProviderId,
-  flags?: ByokProviderFlag[] | null,
-  lookup?: ByokLookupContext,
-  options?: { resolveOpenRouterWithoutFlag?: boolean }
-): Promise<AiModelCredential | undefined> {
-  return getByokOrTeamGatewayApiKey(
-    provider,
-    flags,
-    lookup,
-    options
-  );
 }
 
 export async function getByokOrTeamGatewayApiKey(
@@ -851,13 +624,6 @@ export async function getByokOrTeamGatewayApiKeyForModelOption(
       if (!config) throw new ForcedTeamKeyError(forced.provider);
       return config;
     }
-    if (forced.provider === "baseten") {
-      return {
-        kind: "baseten",
-        apiKey: forced.apiKey,
-        modelKey: option.modelKey as keyof typeof BASETEN_MODEL_SLUGS,
-      };
-    }
     return forced.apiKey;
   }
 
@@ -865,33 +631,6 @@ export async function getByokOrTeamGatewayApiKeyForModelOption(
     const plan = await resolveLookupPlan(lookup);
     if (!plan || plan === "Free") return undefined;
     return resolveTeamCustomEndpoint(lookup);
-  }
-
-  if (Object.hasOwn(BASETEN_MODEL_SLUGS, option.modelKey)) {
-    const basetenKey = await getByokApiKeyForProvider("baseten", undefined, lookup);
-    if (basetenKey) {
-      const definition = getAiModelDefinition(option.modelKey);
-      const providerInfo = definition && definition.provider !== "custom"
-        ? getAiProviderInfo(definition.provider)
-        : undefined;
-      const teamId = await resolveLookupTeamId(lookup);
-      const team = teamId ? await prisma.team.findUnique({
-        where: { id: teamId },
-        select: { aiProviderSettings: true },
-      }) : null;
-      if (providerInfo && team && resolveTeamProviderEnabled(team.aiProviderSettings, providerInfo.key)) {
-        const nativeKey = await getByokApiKeyForProvider(providerInfo.byokKey, flags, lookup, { resolveWithoutFlag: true });
-        if (!nativeKey) {
-          const funding = await getTeamGatewayFunding(lookup);
-          if (funding?.source === "customer") return funding.apiKey;
-          return {
-            kind: "baseten",
-            apiKey: basetenKey,
-            modelKey: option.modelKey as keyof typeof BASETEN_MODEL_SLUGS,
-          };
-        }
-      }
-    }
   }
 
   if (option.modelKey === "deepseek-v4.1-flash-fast") {
