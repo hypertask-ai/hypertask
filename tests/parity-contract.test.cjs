@@ -832,11 +832,11 @@ test("trusted validation permits renewing an expired transition and rejects ever
   );
 
   const changedIssue = structuredClone(renewedContract);
-  plannedTransition(changedIssue, "agents.chat", "cli").issue =
+  plannedTransition(changedIssue, "inbox.manage", "cli").issue =
     "https://app.hypertask.ai/detail/project-15/9999";
   rejected(
     run(expiredContract, changedIssue),
-    /agents\.chat: cli transition changed before every trusted entry was implemented/,
+    /inbox\.manage: cli transition changed before every trusted entry was implemented/,
   );
 
   const changedEntries = structuredClone(renewedContract);
@@ -850,9 +850,9 @@ test("trusted validation permits renewing an expired transition and rejects ever
 
   const unexpiredContract = setAllExpiry(structuredClone(contract), renewed);
   const changedUnexpired = structuredClone(unexpiredContract);
-  plannedTransition(changedUnexpired, "tasks.mutate", "cli").expires = alternate;
+  plannedTransition(changedUnexpired, "inbox.manage", "cli").expires = alternate;
   rejected(
     run(unexpiredContract, changedUnexpired),
-    /tasks\.mutate: cli transition changed before every trusted entry was implemented/,
+    /inbox\.manage: cli transition changed before every trusted entry was implemented/,
   );
 });
