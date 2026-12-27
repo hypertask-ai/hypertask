@@ -100,7 +100,9 @@ export async function settleHeldBatch(args: { gatewayBatchId: string; model: str
   try {
     redis = await getRedis();
   } catch (error) {
-    console.warn("[ai-batch-hold] settlement skipped, Redis unavailable", { errorName: error instanceof Error ? error.name : "unknown" });
+    if (process.env.REDIS_URL) {
+      console.warn("[ai-batch-hold] settlement skipped, Redis unavailable", { errorName: error instanceof Error ? error.name : "unknown" });
+    }
     return;
   }
   const idempotencyKey = await redis.get(gatewayKey(args.gatewayBatchId));
