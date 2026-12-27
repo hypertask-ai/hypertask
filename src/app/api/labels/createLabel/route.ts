@@ -12,6 +12,7 @@ import {
   publishAgentWebhookDeliveries,
 } from '@/lib/agentWebhooks/outbox';
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import type { ProjectId, TaskId } from "@/lib/ids";
 import type { IUser } from "@/models/model";
 
 export const runtime = "nodejs";
@@ -86,7 +87,7 @@ const createLabel: TaskWriteRoute = async (request) => {
     const taskId = taskIdSchema.parse(body.taskId);
     const { createdLabel, taskLabels, agentWebhookDeliveryIds } =
       await prisma.$transaction(async (tx) => {
-        const lockedTasks = await tx.$queryRaw<Array<{ id: number; projectId: number }>>`
+        const lockedTasks = await tx.$queryRaw<Array<{ id: TaskId | number; projectId: ProjectId | number }>>`
           SELECT "id", "projectId"
           FROM "Task"
           WHERE "id" = ${taskId}
