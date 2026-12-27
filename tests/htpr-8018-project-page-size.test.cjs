@@ -15,15 +15,11 @@ function projectsRoute() {
 }
 
 for (const value of ['0', '-1', 'invalid', '1.5']) {
-  test(`invalid page size ${value} uses the normal default and preserves agent scope`, async () => {
+  test(`invalid page size ${value} is refused with the field named`, async () => {
     const f = projectsRoute();
     const response = await f.GET(request(`?limit=${value}`));
-    assert.equal(response.status, 200);
-    const body = await response.json();
-    assert.deepEqual(body.projects.map(project => project.id), [15, 4060]);
-    assert.equal(body.total, 2);
-    assert.equal(body.limit, 50);
-    assert.equal(body.nextCursor, null);
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).message, 'limit must be a positive integer');
     assert.deepEqual(f.crashes, []);
   });
 }
@@ -47,12 +43,12 @@ test('valid sizes retain their page and cap', async () => {
 test('a human keeps all accessible boards, and an unassigned agent keeps an empty page', async () => {
   const f = projectsRoute();
   f.state.ctx.agentId = null;
-  const human = await f.GET(request('?limit=0'));
+  const human = await f.GET(request('?limit='));
   assert.equal(human.status, 200);
   assert.deepEqual((await human.json()).projects.map(project => project.id), [15, 4060, 2128]);
   f.state.ctx.agentId = f.agent.id;
   f.projects.forEach(project => { project.members = []; });
-  const empty = await f.GET(request('?limit=0'));
+  const empty = await f.GET(request('?limit='));
   assert.equal(empty.status, 200);
   const page = await empty.json();
   assert.deepEqual(page.projects, []);
