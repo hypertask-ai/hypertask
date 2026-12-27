@@ -11,11 +11,14 @@ export async function closeTaskAgentRuns(tx: Prisma.TransactionClient, taskId: T
   return stopAgentRuns(tx, { taskId }, now);
 }
 
-export async function releaseRevokedAgentWork(tx: Prisma.TransactionClient, agentId: AgentId | string, userId: UserId | number): Promise<{ closedRuns: number; clearedLeases: number }> {
+export async function releaseRevokedAgentWork(tx: Pick<Prisma.TransactionClient, "agentRun" | "taskLease">, agentId: AgentId | string, userId: UserId | number, now = new Date()): Promise<{ closedRuns: number; clearedLeases: number }> {
   if (!(await isFeatureEnabled(FLAG, userId))) return { closedRuns: 0, clearedLeases: 0 };
-  const { stoppedRuns } = await stopAgentRuns(tx, { agentId });
+  const { count: closedRuns } = await tx.agentRun.updateMany({
+    where: { agentId, status: { in: NONTERMINAL_AGENT_RUN_STATUSES } },
+    data: { status: "STOPPED", stoppedById: null, lastActivityAt: now },
+  });
   const clearedLeases = (await tx.taskLease.deleteMany({ where: { agentId } })).count;
-  return { closedRuns: stoppedRuns, clearedLeases };
+  return { closedRuns, clearedLeases };
 }
 
 export async function expireStaleAgentTaskRuns(now = new Date(), userId = 0): Promise<number> {

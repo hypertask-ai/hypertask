@@ -11,11 +11,12 @@ const jsonRes = { NextResponse: { json: (body, init = {}) => ({ body, status: in
 const FLAGS = { "@/lib/flags": { HTPR_10378_STALE_AGENT_RUN_CLEANUP_FLAG: "htpr-10378-stale-agent-run-cleanup", ...stubFlags({ "htpr-10378-stale-agent-run-cleanup": true }) } };
 
 function webhookOutbox(state) {
-  const stopped = [], published = [];
+  const lookups = [], stopped = [], published = [];
   return {
-    stopped, published,
+    lookups, stopped, published,
     stub: { "@/lib/agentWebhooks/outbox": {
       persistAgentRunStoppedWebhook: async (_tx, input) => {
+        lookups.push(input.runId);
         if (state.agents.find((row) => row.id === input.agentId)?.revokedAt) return null;
         stopped.push(input);
         return `delivery-${input.runId}`;
@@ -171,7 +172,8 @@ test("revoking an agent via MCP or settings closes open runs and clears live tas
   assert.equal((await patchAgent({ revoke: true })).status, 400);
   assert.equal(agentC.revokedAt, revokedAt);
   assert.deepEqual([state.runs.find((r) => r.id === "run-302").status, state.leases.some((l) => l.agentId === AGENT_C), await pickNext()], ["STOPPED", false, [301, 302]]);
-  assert.deepEqual([outbox.stopped, outbox.published], [[], []]);
+  for (const run of state.runs) assert.ok(run.lastActivityAt.getTime() >= now && run.stoppedById === null);
+  assert.deepEqual([outbox.lookups, outbox.published], [[], []]);
 });
 
 test("work queue pickup ignores expired and revoked runs in MCP next and hypertask_next_tasks", async () => {
