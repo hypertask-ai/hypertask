@@ -3,6 +3,7 @@ import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard"
 import { TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence"
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes"
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
+import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
@@ -128,6 +129,9 @@ export async function POST(request: NextRequest) {
       },
     }
 
+    return await withIdempotentResponse(
+      { request, operation: 'escalate_task', ctx, projectId: task.projectId, requestBody: body },
+      async () => {
     const comment = await createCommentService({
       text: html,
       kind: 'question',
@@ -143,6 +147,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       { success: true, escalated: true, taskId: task.id, commentId: comment.id },
       { status: 201 }
+    )
+      },
     )
   } catch (error) {
     if (error instanceof AgentWritingError) return NextResponse.json({ success: false, error: error.message, code: error.code, field: error.field, details: agentWritingDetails(error) }, { status: 400 })
