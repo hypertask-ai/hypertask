@@ -39,7 +39,76 @@ export function hasNestedTaskWrites(normalizedTask: Record<string, unknown>) {
   );
 }
 
-export function taskUpdateData(currentState: Task, requestedMutation: Record<string, unknown>) {
+const EDITABLE_TASK_FIELDS = [
+  "title",
+  "description",
+  "section",
+  "sectionId",
+  "ranking",
+  "status",
+  "parentTaskId",
+  "cycleId",
+  "dueDate",
+  "dueDateNotifiedAt",
+  "startDate",
+  "recurrence",
+  "acceptanceCriteria",
+] as const satisfies readonly (keyof Task)[];
+
+const BOARD_MOVE_IDENTITY_FIELDS = [
+  "projectId",
+  "uniqueIndex",
+  "ticketNumber",
+] as const satisfies readonly (keyof Task)[];
+
+type TaskWritePermissions = Pick<UpdateTaskSingleOptions, "allowProjectChange" | "allowTrash">;
+
+export function editableTaskMutation(
+  requestedMutation: Record<string, unknown>,
+  permissions: TaskWritePermissions = {},
+): Record<string, unknown> {
+  const writableFields = permissions.allowProjectChange
+    ? [...EDITABLE_TASK_FIELDS, ...BOARD_MOVE_IDENTITY_FIELDS]
+    : EDITABLE_TASK_FIELDS;
+  const mutation: Record<string, unknown> = {};
+  for (const field of writableFields) {
+    const requested = requestedMutation[field];
+    if (requested === undefined) continue;
+    if (field === "status" && requested === "Deleted" && !permissions.allowTrash) continue;
+    mutation[field] = requested;
+  }
+  return mutation;
+}
+
+export function taskMutationRefusal(
+  currentTask: Pick<Task, "projectId" | "status">,
+  requestedMutation: Record<string, unknown>,
+  permissions: TaskWritePermissions,
+): string | null {
+  if (hasNestedTaskWrites(requestedMutation)) return "Nested writes are not allowed";
+  if (
+    requestedMutation.projectId !== undefined &&
+    requestedMutation.projectId !== currentTask.projectId &&
+    !permissions.allowProjectChange
+  ) {
+    return "Use the cross-board move endpoint to change project";
+  }
+  if (
+    requestedMutation.status === "Deleted" &&
+    currentTask.status !== "Deleted" &&
+    !permissions.allowTrash
+  ) {
+    return "Use the delete endpoint to move a task to Trash";
+  }
+  return null;
+}
+
+export function taskUpdateData(
+  currentState: Task,
+  requestedMutation: Record<string, unknown>,
+  permissions: TaskWritePermissions = {},
+) {
+  const editableMutation = editableTaskMutation(requestedMutation, permissions);
   const updateData: any = {
     title: currentState.title,
     description: currentState.description,
@@ -55,13 +124,9 @@ export function taskUpdateData(currentState: Task, requestedMutation: Record<str
     uniqueIndex: currentState.uniqueIndex,
     projectId: currentState.projectId,
     dueDate: currentState.dueDate,
+    ...editableMutation,
   };
-  for (const key in requestedMutation) {
-    if (requestedMutation[key] !== undefined) {
-      updateData[key] = requestedMutation[key];
-    }
-  }
-  Object.assign(updateData, taskLifecycleTimestampChanges(requestedMutation.status, new Date()));
+  Object.assign(updateData, taskLifecycleTimestampChanges(editableMutation.status, new Date()));
   return updateData;
 }
 
