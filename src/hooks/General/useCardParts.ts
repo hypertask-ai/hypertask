@@ -9,11 +9,11 @@ import {
 import { settleCardParts, type CardPart, type CardParts } from "@/lib/kanban/cardParts";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 
-export const useCardParts = (): CardParts | null => {
+export const useCardParts = (sentWithPage?: readonly CardPart[]): CardParts | null => {
   const { data, isFetched } = useGetUserPreferences();
   const surface = useFirstScreenSurface();
   const saved = data?.cardParts;
-  const boot = surface?.display.cardParts;
+  const boot = surface?.display.cardParts ?? sentWithPage;
   return useMemo(() => settleCardParts(saved, boot, isFetched), [saved, boot, isFetched]);
 };
 

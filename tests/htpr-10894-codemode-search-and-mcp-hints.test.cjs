@@ -24,7 +24,7 @@ const { selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
 const { appendAgentChatTools } = load('src/lib/mcp-server/tools/chat-inbox.tool.ts')
 const { searchCodeCatalog } = load('src/lib/mcp-server/code-search.ts')
 
-const TOP_1_RATE = 0.9
+const TOP_1_RATE = 0.95
 const NARROW_ACTIONS = 4
 
 const intentFamilies = {
@@ -105,6 +105,41 @@ const safeRoutes = {
   'remove this ticket from the board': ['tasks', 'delete'],
 }
 
+const auditRoutes = {
+  'who is waiting on me': ['tasks', 'list'],
+  'close an old board': ['projects', 'archive'],
+  'delete a board': ['projects', 'archive'],
+  "what's on my plate today": ['tasks', 'list'],
+  'add a tag to a ticket': ['tasks', 'update'],
+  'bring back an archived page': ['pages', 'restore'],
+  'stop being assigned to this': ['tasks', 'assign'],
+  'add a dropdown field to the board': ['custom_fields', 'list'],
+  'who am I logged in as': ['user_context', 'get'],
+  'how many hours did I log last week': ['time', 'report'],
+  'undo deleting a ticket': ['tasks', 'update'],
+  'read the comments on a ticket': ['comments', 'list'],
+  'install a skill': ['skills', 'import'],
+  'list webhooks': ['webhooks', 'get'],
+  'unassign me': ['tasks', 'assign'],
+  'set up webhooks': ['webhooks', 'configure'],
+}
+
+const neighbourRoutes = {
+  'close this ticket': ['tasks', 'update'],
+  'close a ticket on the old board': ['tasks', 'update'],
+  'delete a board view': ['views', 'delete'],
+  'delete a column from the board': ['sections', 'delete'],
+  'add a label to the board': ['labels', 'create'],
+  'add a comment to a ticket': ['comments', 'add'],
+  'change the due date field on a ticket': ['tasks', 'update'],
+  'log 3 hours on this ticket': ['time', 'log'],
+  'stop my timer': ['time', 'stop'],
+  'unarchive this notification': ['inbox', 'unarchive'],
+  'delete the webhook': ['webhooks', 'delete'],
+}
+
+const humanCatalog = () => selectMcpTools(resolvePortableTools(MCP_TOOLS), true, {}, ...Array(10).fill(true)).filter((tool) => !tool.hidden)
+
 async function agentCatalog() {
   const tools = selectMcpTools(resolvePortableTools(MCP_TOOLS), true, { agent: true, agentRole: 'write' }, ...Array(10).fill(true))
   return (await appendAgentChatTools(tools, { agentId: 'agent-1', user: { id: 7 } })).filter((tool) => !tool.hidden)
@@ -140,6 +175,20 @@ test('unassign, shut-down, waiting and resend phrases never reach a destructive 
     const [top] = searchCodeCatalog(catalog, query, 5).tools
     assert.deepEqual([top.name, ...top.matchedActions], [`hypertask_${tool}`, ...actions], query)
   }
+})
+
+test('audited everyday phrases and their near neighbours reach exactly one tool and action for agents and people', async () => {
+  for (const catalog of [await agentCatalog(), humanCatalog()]) {
+    for (const [query, [tool, action]] of Object.entries({ ...auditRoutes, ...neighbourRoutes })) {
+      const [top] = searchCodeCatalog(catalog, query, 5).tools
+      assert.deepEqual([top.name, ...top.matchedActions], [`hypertask_${tool}`, action], query)
+    }
+  }
+})
+
+test('taking a board out of a list never offers to archive the board', async () => {
+  const [top] = searchCodeCatalog(await agentCatalog(), 'remove the board from my sidebar', 5).tools
+  assert.notDeepEqual(top.matchedActions, ['archive'])
 })
 
 test('asking which tickets are blocked never offers to link them', async () => {
