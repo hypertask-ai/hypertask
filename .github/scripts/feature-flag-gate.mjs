@@ -2635,6 +2635,18 @@ function inlineDeletedFlagHelpers({ diffBase, path, source, rows }) {
   }, source);
 }
 
+const THEME_STYLESHEET = /^src\/styles\/(tailwindThemes\/([a-z0-9-]+)\.css)$/;
+
+function deadThemeStylesheet({ headSha, row, keys, off }) {
+  const [, file, theme] = THEME_STYLESHEET.exec(row.path) ?? [];
+  return Boolean(theme) && off && row.status === "D" && keys.some((key) => key.replace(/^htpr-\d+-/, "") === theme) && grepHits(headSha, file)?.length === 0;
+}
+
+function dropDeletedStylesheetImports(source, rows) {
+  return rows.filter((row) => row.status === "D" && THEME_STYLESHEET.test(row.path))
+    .reduce((current, row) => current.replace(`import "@/${row.path.slice("src/".length)}";\n`, ""), source);
+}
+
 function deadSourceFile({ diffBase, headSha, path, rows, tokens, off }) {
   const source = showAt(diffBase, path);
   if (source == null) return false;
@@ -2786,6 +2798,7 @@ function singleFlagRemoval({ diffBase, headSha, keys }) {
       continue;
     }
     if (/^(?:tests|docs|config)\//.test(row.path) || row.path.endsWith(".md")) continue;
+    if (deadThemeStylesheet({ headSha, row, keys, off })) continue;
     if (!/^src\/.+\.[jt]sx?$/.test(row.path)) return null;
     if (row.status === "D") {
       if (!deadSourceFile({ diffBase, headSha, path: row.path, rows, tokens: [...symbols, ...keys], off })) return null;
@@ -2795,7 +2808,7 @@ function singleFlagRemoval({ diffBase, headSha, keys }) {
     const base = showAt(diffBase, row.path);
     const head = showAt(headSha, row.path);
     if (base == null || head == null) return null;
-    const source = inlineDeletedFlagHelpers({ diffBase, path: row.path, source: base, rows });
+    const source = inlineDeletedFlagHelpers({ diffBase, path: row.path, source: dropDeletedStylesheetImports(base, rows), rows });
     if (source == null) return null;
     const force = off ? forceFlagOff : forceFlagOn;
     const fold = off ? foldFlagOffExtended : foldFlagOnExtended;
