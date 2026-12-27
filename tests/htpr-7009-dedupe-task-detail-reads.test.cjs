@@ -256,7 +256,7 @@ for (const enabled of [true]) {
     const channel = { subscribed: true, bind: (event, fn) => handlers.set(event, fn), unbind() {} };
     const client = { allChannels: () => [{ name: "private-task-42" }], subscribe: () => channel, unsubscribe() {}, connection: { state: "connected", bind() {}, unbind() {} } };
     const hook = load("src/hooks/realtime/useTaskCommentsRealtime.ts", { ...h.mocks,
-      "@/lib/realtime/client": { connectRealtimeClient: async () => client, releaseRealtimeClientIfIdle() {} },
+      "@/lib/realtime/client": { connectRealtimeClient: async () => client, releaseRealtimeClientIfIdle() {}, retainRealtimeChannel: require("./helpers/realtimeClientStub.cjs") },
       "@/lib/realtime/taskDetailRefresh": refresh,
       "@/lib/realtime/taskCommentsRefresh": commentsRefresh,
     });
@@ -358,7 +358,7 @@ test("realtime events, same-user multi-tab edits, reconnect and PR subscription 
   const channel = { subscribed: false, bind: (event, fn) => channelHandlers.set(event, fn), unbind: event => channelHandlers.delete(event) };
   const client = { allChannels: () => [{ name: "private-task-42" }], subscribe: () => channel, unsubscribe() {}, connection: { state: "connected", bind: (event, fn) => connectionHandlers.set(event, fn), unbind: event => connectionHandlers.delete(event) } };
   const hook = load("src/hooks/realtime/useTaskCommentsRealtime.ts", { ...h.mocks,
-    "@/lib/realtime/client": { connectRealtimeClient: async () => client, releaseRealtimeClientIfIdle() {} },
+    "@/lib/realtime/client": { connectRealtimeClient: async () => client, releaseRealtimeClientIfIdle() {}, retainRealtimeChannel: require("./helpers/realtimeClientStub.cjs") },
     "@/lib/realtime/taskDetailRefresh": refresh,
     "@/lib/realtime/taskCommentsRefresh": commentsRefresh,
   });
