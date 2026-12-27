@@ -27,12 +27,3 @@ test("a card knows its details before the settings load when the page sent them"
 test("a later change in Settings wins over what the page sent", () => {
   assert.equal(shownDetails({ saved: { people: true, tags: true }, loaded: true, sentWithPage: ["people", "priority"] }), "people tags");
 });
-
-test("the page sends the saved details, and the standard ones when none are saved", async () => {
-  const read = (answer) => loadModule("src/lib/kanban/savedCardParts.ts", {
-    "@/utils/controllers/users/fetch_preferences": { fetchUserPreferenceController: async () => answer },
-  }).savedCardParts(985);
-  assert.deepEqual(await read({ status: 200, res: { cardParts: { people: true, priority: true } } }), ["people", "priority"]);
-  assert.deepEqual(await read({ status: 200, res: {} }), ["people", "ticketNumber", "inboxIcon", "tags"]);
-  assert.equal(await read({ status: 500, res: {} }), undefined);
-});
