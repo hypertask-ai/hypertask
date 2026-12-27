@@ -15,7 +15,6 @@ import {
 } from "@/lib/agents/chatAccess";
 import { broadcastChatSession } from "@/lib/agents/chatBroadcast";
 import { buildAgentChatBrief } from "@/lib/agents/chatBrief";
-import type { AgentWebhookChatBrief } from "@/lib/agentWebhooks/events";
 import { AGENT_CHAT_ADHD_REPLY_GUIDANCE } from "@/lib/flags/keys";
 import { agentChatDeliveryMode, retainUndeliveredAgentChat } from "@/lib/agents/chatAvailability";
 import { defaultContextSchema } from "@/lib/ai/chatStream/request";
@@ -124,20 +123,18 @@ export async function POST(
       messageContext = { ...selected, ...(context.surface_path !== undefined ? { surface_path: context.surface_path } : {}) };
     }
 
-    await ensureChatParticipant(session.id, userId);
-
-    const sender = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { displayName: true },
-    });
+    const [, sender, agentBrief] = await Promise.all([
+      ensureChatParticipant(session.id, userId),
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: { displayName: true },
+      }),
+      buildAgentChatBrief({ userId, agentId }).catch((error: unknown) => {
+        console.error("Failed to enrich Agent Chat with work context", error);
+        return null;
+      }),
+    ]);
     const senderName = sender?.displayName || "Hypertask user";
-
-    let agentBrief: AgentWebhookChatBrief | null = null;
-    try {
-      agentBrief = await buildAgentChatBrief({ userId, agentId });
-    } catch (error) {
-      console.error("Failed to enrich Agent Chat with work context", error);
-    }
 
     const { message, deliveryIds, pollingChatEnabled } =
       await prisma.$transaction(async (tx) => {

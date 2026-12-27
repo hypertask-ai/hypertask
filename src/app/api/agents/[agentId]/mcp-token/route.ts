@@ -16,14 +16,20 @@ export async function POST(request: NextRequest, props: { params: Promise<{ agen
     );
   }
 
-  const agent = await prisma.agent.findFirst({
-    where: {
-      id: params.agentId,
-      userId: userId,
-      runtimeType: "EXTERNAL",
-    },
-    select: { id: true, runtimeGeneration: true, credentialTeamId: true, credentialTeamAccessBinding: true },
-  });
+  const [agent, user] = await Promise.all([
+    prisma.agent.findFirst({
+      where: {
+        id: params.agentId,
+        userId: userId,
+        runtimeType: "EXTERNAL",
+      },
+      select: { id: true, runtimeGeneration: true, credentialTeamId: true, credentialTeamAccessBinding: true },
+    }),
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: { email: true },
+    }),
+  ]);
 
   if (!agent) {
     return NextResponse.json(
@@ -31,11 +37,6 @@ export async function POST(request: NextRequest, props: { params: Promise<{ agen
       { status: 404 }
     );
   }
-
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { email: true },
-  });
 
   if (!user) {
     return NextResponse.json(
@@ -79,26 +80,21 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ ag
     );
   }
 
-  const agent = await prisma.agent.findFirst({
+  const updated = await prisma.agent.updateMany({
     where: { id: params.agentId, userId: userId, revokedAt: null },
-    select: { id: true },
-  });
-
-  if (!agent) {
-    return NextResponse.json(
-      { success: false, error: "Agent not found" },
-      { status: 404 }
-    );
-  }
-
-  await prisma.agent.update({
-    where: { id: agent.id },
     data: {
       ...agentTokenCredentialFields(null),
       mcpTokenExpiresAt: null,
       runtimeGeneration: { increment: 1 },
     },
   });
+
+  if (updated.count === 0) {
+    return NextResponse.json(
+      { success: false, error: "Agent not found" },
+      { status: 404 }
+    );
+  }
 
   return NextResponse.json({ success: true });
 }
