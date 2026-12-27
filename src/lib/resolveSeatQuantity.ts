@@ -9,6 +9,7 @@ export async function resolveSeatQuantity(
   if (!teamId) return fallbackQuantity;
   try {
     const team = await prisma.team.findUnique({
+      relationLoadStrategy: "join",
       where: { id: teamId },
       select: {
         totalSeats: true,
