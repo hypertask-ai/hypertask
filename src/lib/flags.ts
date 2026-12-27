@@ -603,6 +603,7 @@ export async function listFeatureFlagModes(
   stored.forEach((row) => byKey.set(row.key, withFeatureFlagMetadata(row, ticketTitleByNumber)));
   if (!options.includeLastChange) return [...byKey.values()].sort((a, b) => a.key.localeCompare(b.key));
   const changes = await prisma.featureFlagChange.findMany({
+    relationLoadStrategy: "join",
     where: { key: { in: [...byKey.keys()] } },
     distinct: ["key"],
     orderBy: [{ key: "asc" }, { id: "desc" }],
