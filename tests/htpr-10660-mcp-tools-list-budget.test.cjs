@@ -61,8 +61,8 @@ test('the short list still names every action and every field of the full catalo
   const load = (file) => loadModule(file, stubs, { cache })
   const cache = new Map()
   const { resolvePortableTools } = load('src/lib/mcp-server/listQueryContract.ts')
-  const { selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
-  const full = selectMcpTools(resolvePortableTools(MCP_TOOLS), true, { actAsAgent: true }, ...Array(10).fill(true)).filter((tool) => !tool.hidden)
+  const { CALLER_CATALOG_OPTIONS, selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
+  const full = selectMcpTools(resolvePortableTools(MCP_TOOLS), true, { actAsAgent: true }, CALLER_CATALOG_OPTIONS).filter((tool) => !tool.hidden)
   const { tools } = await listTools('https://x.invalid/mcp')
   for (const { name, description, inputSchema } of full) {
     const listed = tools.find((tool) => tool.name === name)

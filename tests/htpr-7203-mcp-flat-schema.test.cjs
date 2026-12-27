@@ -23,7 +23,7 @@ for (const Validator of [Ajv, Ajv2020]) {
   test(`${Validator.name}: every advertised consolidated schema is flat, valid and retains all action variants`, () => {
     const ajv = new Validator({ strict: false })
     require('ajv-formats')(ajv)
-    const tools = visible(selectMcpTools(legacy, true, {}, true, true))
+    const tools = visible(selectMcpTools(legacy, true, {}, { flatSchema: true, pageAlias: true }))
     assert.equal(tools.length, definitions.length)
     for (const tool of tools) {
       const schema = tool.inputSchema
@@ -46,7 +46,7 @@ for (const Validator of [Ajv, Ajv2020]) {
 }
 
 test('read agents advertise only allowed actions in both the enum and nested variants', () => {
-  const tools = visible(selectMcpTools(legacy, true, { agent: true, agentRole: 'read' }, true))
+  const tools = visible(selectMcpTools(legacy, true, { agent: true, agentRole: 'read' }, { flatSchema: true }))
   assert.ok(tools.length > 0)
   for (const tool of tools) {
     const definition = definitions.find((item) => item.name === tool.name)
@@ -86,7 +86,7 @@ test('flat advertising leaves action-specific execution validation and allowed c
   const tools = selectMcpTools(legacy.map((tool) => ({ ...tool, execute: async (args) => {
     calls.push({ name: tool.name, args })
     return JSON.stringify({ success: true })
-  } })), true, {}, true)
+  } })), true, {}, { flatSchema: true })
   const tasks = tools.find((tool) => tool.name === 'hypertask_tasks')
   await assert.rejects(tasks.execute({ action: 'create', input: {} }, 'fixture'), /project_id|title/)
   await assert.rejects(tasks.execute({ action: 'not_an_action', input: {} }, 'fixture'))
