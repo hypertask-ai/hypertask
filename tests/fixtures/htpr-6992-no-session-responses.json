@@ -727,7 +727,7 @@
       }
     }
   },
-  "src/pages/api/tasks/addParent.ts": {
+  "src/app/api/tasks/addParent/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -741,7 +741,7 @@
       }
     }
   },
-  "src/pages/api/tasks/addRelations.ts": {
+  "src/app/api/tasks/addRelations/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -755,7 +755,7 @@
       }
     }
   },
-  "src/pages/api/tasks/create.ts": {
+  "src/app/api/tasks/create/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -811,7 +811,7 @@
       }
     }
   },
-  "src/pages/api/tasks/downloadAttachment.ts": {
+  "src/app/api/tasks/downloadAttachment/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -825,7 +825,7 @@
       }
     }
   },
-  "src/pages/api/tasks/getAll.ts": {
+  "src/app/api/tasks/getAll/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -839,7 +839,7 @@
       }
     }
   },
-  "src/pages/api/tasks/getArchivedTasks.ts": {
+  "src/app/api/tasks/getArchivedTasks/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -853,7 +853,7 @@
       }
     }
   },
-  "src/pages/api/tasks/getArchivedTasksByProject.ts": {
+  "src/app/api/tasks/getArchivedTasksByProject/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -881,7 +881,7 @@
       }
     }
   },
-  "src/pages/api/tasks/getTaskMinimal.ts": {
+  "src/app/api/tasks/getTaskMinimal/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -901,7 +901,7 @@
       }
     }
   },
-  "src/pages/api/tasks/getUnscheduled.ts": {
+  "src/app/api/tasks/getUnscheduled/route.ts": {
     "GET": {
       "status": 401,
       "body": {
@@ -915,7 +915,7 @@
       }
     }
   },
-  "src/pages/api/tasks/markRead.ts": {
+  "src/app/api/tasks/markRead/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -929,7 +929,7 @@
       }
     }
   },
-  "src/pages/api/tasks/move-task-to-different-board.ts": {
+  "src/app/api/tasks/move-task-to-different-board/route.ts": {
     "POST": {
       "status": 401,
       "body": {
@@ -943,7 +943,7 @@
       }
     }
   },
-  "src/pages/api/tasks/moveTask.ts": {
+  "src/app/api/tasks/moveTask/route.ts": {
     "PUT": {
       "status": 401,
       "body": {
