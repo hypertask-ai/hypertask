@@ -12,9 +12,6 @@ const baseline = [
   "src/hooks/MultiPages/AIChat/aiChatSend.ts(207,30): error TS7006: Parameter 'label' implicitly has an 'any' type.",
   "src/hooks/MultiPages/Tasks/useTagsModal.ts(53,56): error TS7006: Parameter 'id' implicitly has an 'any' type.",
   "src/hooks/MultiPages/useAddDeleteTaskInBoards.tsx(126,62): error TS7006: Parameter 'sec' implicitly has an 'any' type.",
-  "src/lib/mcp-server/streamable-http.ts(13,31): error TS2339: Property 'http' does not exist on type 'RequestHandlerExtra<ServerRequest, ServerNotification>'.",
-  "src/lib/mcp-server/streamable-http.ts(19,41): error TS2339: Property 'mcpReq' does not exist on type 'RequestHandlerExtra<ServerRequest, ServerNotification>'.",
-  "src/lib/mcp-server/streamable-http.ts(28,36): error TS2353: Object literal may only specify known properties, and 'verboseLogs' does not exist in type 'ServerOptions'.",
   "src/lib/redis.ts(45,26): error TS2769: No overload matches this call.",
   "src/lib/state.tsx(8,3): error TS2305: Module '\"jotai\"' has no exported member 'useAtomValueRawSync'."
 ];

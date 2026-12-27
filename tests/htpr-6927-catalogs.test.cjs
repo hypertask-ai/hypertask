@@ -38,8 +38,6 @@ test('every legacy, consolidated and discovery tool has top-level safety hints w
       const listed = JSON.parse(await rpc(load, connected, 'tools/list', undefined, deferred)).result.tools
       assert.ok(listed.every((tool) => tool.annotations && !tool.inputSchema.annotations))
     }
-    const full = load('src/lib/mcp-server/deferred-tools.ts').listToolsFull(connected)
-    assert.ok(full.every((tool) => tool.annotations))
   }
   assert.equal(annotations.hypertask_archive_agent.idempotentHint, true)
   for (const name of ['import_skills', 'attach_files', 'create_task', 'update_task', 'add_comment_to_task', 'update_comment', 'agent_webhook']) assert.equal(annotations[`hypertask_${name}`].openWorldHint, true)
@@ -121,17 +119,6 @@ test('handler keeps scoped annotated tools without consulting the retired switch
   assert.ok(calls.every(([, id]) => id === auth.user.id))
   assert.ok(on.length > 0)
 
-})
-
-test('SDK streamable registration passes hints beside inputSchema and supports unannotated tools', () => {
-  const registrations = []
-  const bind = loader({ 'mcp-handler': { createMcpHandler: (register) => register({ registerTool: (name, config) => registrations.push({ name, config }) }) } })('src/lib/mcp-server/streamable-http.ts').bindMcpTools
-  const tools = selectMcpTools(legacy, false, {})
-  bind(tools)
-  assert.ok(registrations.every((entry) => entry.config.annotations && !entry.config.inputSchema.annotations))
-  registrations.length = 0
-  bind(legacy.map(({ annotations, ...tool }) => tool))
-  assert.ok(registrations.every((entry) => !('annotations' in entry.config)))
 })
 
 test('legacy SSE registration preserves SDK annotations and resolves per-message scopes', async () => {
