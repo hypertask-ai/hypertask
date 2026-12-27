@@ -488,17 +488,15 @@ const TaskInfo = (props: ITaskInfoContainer) => {
             text="Set priority"
             keyCombination={["P"]}
           />
-          <Suspense fallback={<></>}>
-            {priority_ ? (
-              <PriorityLabelComponent
-                stopPropogation={false}
-                fontSize={_mbl ? 12 : 13}
-                priority={priority_}
-              />
-            ) : (
-              <ClickableSpan title="No Priority" />
-            )}
-          </Suspense>
+          {priority_ ? (
+            <PriorityLabelComponent
+              stopPropogation={false}
+              fontSize={_mbl ? 12 : 13}
+              priority={priority_}
+            />
+          ) : (
+            <ClickableSpan title="No Priority" />
+          )}
         </TaskInfoValue>
       </TaskInfoRow>
       )}
@@ -526,13 +524,11 @@ const TaskInfo = (props: ITaskInfoContainer) => {
             text="Set task size"
             keyCombination={["S"]}
           />
-          <Suspense fallback={<></>}>
-            <ClickableSpan
-              title={
-                !sizeValue || sizeValue === "-" ? emptySizeLabel : sizeValue
-              }
-            />
-          </Suspense>
+          <ClickableSpan
+            title={
+              !sizeValue || sizeValue === "-" ? emptySizeLabel : sizeValue
+            }
+          />
         </TaskInfoValue>
       </TaskInfoRow>
       )}
