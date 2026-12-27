@@ -79,7 +79,7 @@ test('an inbox selection that changes mid-transaction stays a 409 refusal, not a
     '@/utils/controllers/notifications/boardAccess': { notificationBoardAccessWhere: () => ({}) },
     '@/utils/controllers/reminders/revision': { nextReminderRevision: () => new Date() },
     '@/utils/controllers/tasks/myTasksSnooze': { syncMyTasksSnoozeFromReminder: async () => {} },
-    '@/pages/api/queues/inboxQueue': { cancelInboxReminderJob: async () => {}, cancelInboxReminderRevisionJob: async () => {}, cancelLegacyInboxReminderJobIfSafe: async () => {}, scheduleInboxReminderJob: async () => {} },
+    '@/utils/controllers/reminders/inboxReminderJobs': { cancelInboxReminderJob: async () => {}, cancelInboxReminderRevisionJob: async () => {}, cancelLegacyInboxReminderJobIfSafe: async () => {}, scheduleInboxReminderJob: async () => {} },
   }, { globals })
 
   const request = {

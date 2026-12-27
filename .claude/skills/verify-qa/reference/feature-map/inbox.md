@@ -34,7 +34,7 @@
 ## How to get to it (user POV)
 
 `https://app.hypertask.ai/inbox`. Notifications and reminders land here from
-`src/pages/api/queues/inboxReminder.ts` and `inboxQueue.ts`.
+`src/pages/api/queues/inboxReminder.ts` and `src/app/api/queues/inboxQueue/route.ts`.
 
 Open `https://app.hypertask.ai/inbox/agent/<agentId>` for one of your agents.
 Open `https://app.hypertask.ai/reminders` for saved reminders.

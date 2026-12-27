@@ -21,7 +21,8 @@ export const useSignout = (
     if (fcmToken) {
       try {
         await deleteJson(`/api/users/addDevice?fcmToken=${fcmToken}`, { signal: AbortSignal.timeout(2_000) });
-      } catch {
+      } catch (error) {
+        console.warn("[sign-out] push device removal failed", { errorName: error instanceof Error ? error.name : "unknown" });
       }
     }
 

@@ -270,7 +270,10 @@ export async function POST(request: NextRequest) {
     )
 
     const warnings = ctx.agentId
-      ? await getFeaturePageWarnings(response.page.title, ctx.user.id).catch(() => [])
+      ? await getFeaturePageWarnings(response.page.title, ctx.user.id).catch((error: unknown) => {
+          console.warn('[mcp-pages-create] feature page warnings failed', { errorName: error instanceof Error ? error.name : 'unknown' })
+          return []
+        })
       : []
 
     return NextResponse.json({ ...response, ...(warnings.length ? { warnings } : {}) })

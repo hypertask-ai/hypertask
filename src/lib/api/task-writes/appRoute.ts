@@ -40,7 +40,7 @@ export function appTaskWriteHandlers(
   options: {
     methodNotAllowed?: unknown;
     responseHeaders?: Record<string, string>;
-    authorizationEndpoint?: "mention-search" | "task-write" | "shared-session";
+    authorizationEndpoint?: "mention-search" | "shared-session" | "task-write";
     authenticate?: (headers: Headers) => Promise<SessionUser | null>;
   } = {},
 ): Record<AppMethod, AppRouteHandler> {

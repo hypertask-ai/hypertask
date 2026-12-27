@@ -35,13 +35,15 @@ export function sanitizeSignupAttribution(input: unknown): SignupVisitAttributio
     const value = values[key];
     if (typeof value === "string" && value.trim()) attribution[key] = value.trim().slice(0, 200);
   }
-  if (typeof values.initial_referrer === "string") {
+  if (typeof values.initial_referrer === "string" && values.initial_referrer.trim()) {
     try {
       const url = new URL(values.initial_referrer.trim());
       if ((url.protocol === "https:" || url.protocol === "http:") && url.hostname !== "app.hypertask.ai") {
         attribution.initial_referrer = `${url.origin}${url.pathname}`.slice(0, 200);
       }
-    } catch {}
+    } catch (error) {
+      console.warn("[signup-identity] invalid initial referrer", { errorName: error instanceof Error ? error.name : "unknown" });
+    }
   }
   return attribution;
 }
