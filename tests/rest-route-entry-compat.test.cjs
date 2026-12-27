@@ -1983,13 +1983,6 @@ const baseline = {
             "data": {
               "userId": 985,
               "taskId": 50
-            },
-            "include": {
-              "messages": {
-                "orderBy": {
-                  "createdAt": "asc"
-                }
-              }
             }
           }
         ]
@@ -2013,13 +2006,6 @@ const baseline = {
             "data": {
               "userId": 985,
               "taskId": 50
-            },
-            "include": {
-              "messages": {
-                "orderBy": {
-                  "createdAt": "asc"
-                }
-              }
             }
           }
         ]
