@@ -80,7 +80,7 @@ function landmarks(screen: string, phone: boolean): Targets {
       'board-switch': target('[aria-label="Your Kanban boards"]'),
       inbox: target('[aria-label="Go to inbox"]'),
       search: target('.app-shell-rail [aria-label="Search"]'),
-      settings: target('[data-testid="app-shell-settings"]'),
+      account: target('[data-testid="app-shell-account"]'),
     }
     default: throw new Error(`Unknown layout screen: ${screen}`)
   }

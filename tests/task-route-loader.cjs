@@ -76,4 +76,4 @@ function loadEndpoint(route, mocks = {}) {
   return handler;
 }
 
-module.exports = { load, loadEndpoint, withStubs };
+module.exports = { load, loadEndpoint, loadApiRoute: loadEndpoint, withStubs };
