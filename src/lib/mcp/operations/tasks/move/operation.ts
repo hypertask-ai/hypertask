@@ -386,6 +386,7 @@ export async function POST(request: NextRequest) {
     void broadcastBoardChange(target_project_id, { originUserId: user.id });
 
     const fullTask = await prisma.task.findUnique({
+      relationLoadStrategy: "join",
       where: { id: taskRef.id, project: getProjectWhere(user.id, ctx.agentId, ctx.teamScope) },
       include: taskDetailInclude(user.id),
     });
