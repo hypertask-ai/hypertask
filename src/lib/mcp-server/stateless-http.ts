@@ -307,10 +307,9 @@ async function dispatchMethod(
       return jsonRpcResult(id, {})
     case 'tools/list': {
       if (!tools.some((tool) => !tool.hidden && tool.name !== SEARCH_TOOLS_NAME && tool.name !== DESCRIBE_TOOL_NAME)) queueAiFeedback({ surface: 'mcp', tool: 'tools/list', errorCode: 'empty-tools-list' }, Number(auth.clientId))
-      const listedTools = deferred
-        ? new URL(request.url).searchParams.get('tools') === 'meta'
-          ? listMetaTools(tools)
-          : listToolsDeferred(tools)
+      const metaTools = new URL(request.url).searchParams.get('tools') === 'meta' ? listMetaTools(tools) : []
+      const listedTools = metaTools.length ? metaTools : deferred
+        ? listToolsDeferred(tools)
         : tools.filter((tool) => !tool.hidden).map((tool) => ({
             name: tool.name,
             description: tool.description,
