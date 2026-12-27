@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
     });
     if (result.ok) body = result.body;
     const parsed = updateSessionSchema.safeParse(body);
-    const { sessionId, title } = parsed.success ? parsed.data : {};
+    const { sessionId, title } = parsed.success ? parsed.data : body;
 
     const existingSession = await prisma.chatSession.findFirst({
       where: {
