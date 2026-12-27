@@ -835,13 +835,13 @@ test("round 2: shared detail loader resolves ticket identifiers but preserves nu
     f.tasks[0].pullRequests = [];
     const task = await f.detail.fetchTaskDetail("project-15", identifier, 6);
     assert.equal(task?.id ?? null, 101);
-    assert.deepEqual(f.flagCalls, []);
+    assert.deepEqual(f.flagCalls, [["htpr-11146-hide-trashed-nested", 6]]);
   }
   for (const identifier of [123, "123"]) {
     const f = lookups();
     f.tasks[0].pullRequests = [];
     assert.equal((await f.detail.fetchTaskDetail("project-15", identifier, 6)).id, 101);
-    assert.deepEqual(f.flagCalls, []);
+    assert.deepEqual(f.flagCalls, [["htpr-11146-hide-trashed-nested", 6]]);
     assert.equal(f.taskQueries.length, 1);
     assert.equal(f.aliasQueries(), 0);
   }

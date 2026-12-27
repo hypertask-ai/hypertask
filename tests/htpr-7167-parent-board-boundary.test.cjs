@@ -297,7 +297,7 @@ function readerStubs(prisma) {
     "@/lib/agents/publicAgent": { projectPublicAgent: () => null, redactAgentIdentitiesForPublicShare: (value) => value },
     "@/lib/tasks/waitingOnActivitySql": { visibleWaitingOnActivity: () => ({}) },
     "@/lib/mcp/agents": { mapVisibleMcpAgent: () => null, mcpVisibleAgentSelect: () => ({}) },
-    "@/lib/db/softDeleteReads": { anyStatus: { status: { in: ["Normal", "Archive", "Deleted"] } } },
+    "@/lib/db/softDeleteReads": loadModule("src/lib/db/softDeleteReads.ts"),
   };
 }
 for (const foreignParent of [false, true]) {
@@ -411,7 +411,7 @@ for (const searchQuery of ["", "Task"]) {
     assert.equal(output.status, 200);
     assert.equal(query.where.projectId, 10);
     assert.equal(query.select.projectId, true);
-    assert.equal(query.select.subTasks, true);
+    assert.deepEqual(query.select.subTasks, { where: { status: { not: "Deleted" } } });
     assertNoLeak(output);
     assert.deepEqual(output.json[0].subTasks, [local]);
   });

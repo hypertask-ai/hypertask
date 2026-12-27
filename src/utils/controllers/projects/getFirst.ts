@@ -1,6 +1,7 @@
 import { sanitizeProjectBoardFilters } from "@/utils/helperFunctions/Views/BoardFilterSanitizer";
 import { boardDefaultShowsSubtasks } from "@/lib/savedViews/boardDefaultSubtasks";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
+import { liveTaskWhere } from "@/lib/db/liveTaskWhere";
 import prisma from "@/lib/prisma";
 import { getProjectViewInclude } from "./getAll";
 
@@ -25,7 +26,7 @@ const getFirst = async (userId:number, { withTasks = false }: { withTasks?: bool
                 })
             }
             const projectInclude = {
-                ...(withTasks ? { tasks: true } : {}),
+                ...(withTasks ? { tasks: { where: liveTaskWhere() } } : {}),
                 section: true,
                 ai_custom_instructions: true,
                 project_view: getProjectViewInclude({ currentUserId: userId }),

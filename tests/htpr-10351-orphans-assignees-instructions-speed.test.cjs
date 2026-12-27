@@ -40,7 +40,7 @@ test("SearchForOrphanTasks joins relations with a slim user select in both branc
   assert.equal(calls.length, 2);
   for (const args of calls) {
     assert.equal(args.relationLoadStrategy, "join");
-    assert.equal(args.select.subTasks, true);
+    assert.deepEqual(args.select.subTasks, { where: { status: { not: "Deleted" } } });
     assert.deepEqual(args.select.user, { select: slimUserSelect });
   }
 });

@@ -1,3 +1,4 @@
+import { liveTaskWhere } from "@/lib/db/liveTaskWhere";
 import prisma from "@/lib/prisma";
 import { stripForeignTaskRelations } from "@/lib/tasks/sameBoardRelations";
 
@@ -27,7 +28,7 @@ const SearchForOrphanTasks = async (
     createdAt: true,
     status: true,
     updatedAt: true,
-    subTasks: true,
+    subTasks: { where: liveTaskWhere() },
   };
   const orphans = searchQuery
     ? await prisma.task.findMany({
