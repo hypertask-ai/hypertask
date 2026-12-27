@@ -10,13 +10,13 @@ export function useMyTasksPhoneCard(
 ): TableViewProps["renderCard"] {
   const { draftTaskIds } = useGetUserDrafts(phoneCards ? userId : undefined);
   if (!phoneCards) return undefined;
-  return (task, onOpen) => (
-    <AgendaRow
+  return function renderPhoneCard(task, onOpen) {
+    return <AgendaRow
       task={task}
       project={task.project}
       hasDraft={draftTaskIds.has(task.id)}
       onOpen={onOpen}
       sentCardParts={cardParts}
-    />
-  );
+    />;
+  };
 }
