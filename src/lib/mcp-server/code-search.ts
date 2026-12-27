@@ -1,6 +1,8 @@
 import type { PortableTool } from './stateless-http'
 import { summaryForToolName } from './config/tool-summaries'
 import { firstSentence, jsonSchemaFor } from './deferred-tools'
+import { CONSOLIDATED_TOOL_DESCRIPTIONS } from './config/consolidated-descriptions'
+import { CODE_OUTPUTS } from './code-output-keys'
 
 export const CODE_SEARCH_MAX_BYTES = 7600
 
@@ -33,6 +35,8 @@ export type CodeSearchTool = {
   inputSchema: { type: 'object'; required?: string[] } & Partial<FieldSummary>
   inputFields?: Record<string, FieldSummary>
   resultRows?: Record<string, string>
+  rowKeys?: readonly string[]
+  callSignature?: string
 }
 
 export type CodeSearchPayload = { tools: CodeSearchTool[]; guidance?: string }
@@ -104,11 +108,7 @@ const NUMBER_CODES = /\d=[\w ]+(?:[,;] \d=[\w ]+)+/
 const OMISSION_GUIDANCE = 'Shortened to fit. Search a tool name plus an action, for example "hypertask_tasks create", to get every input field of that action.'
 
 const NO_MATCH_GUIDANCE = 'No tools matched query. Describe the action in plain English, for example "list tasks" or "add a comment".'
-const TICKET_ROWS = 'data.tasks[]: id, ticket, title, status, assignee, due'
-const RESULT_ROWS: Record<string, Record<string, string>> = {
-  hypertask_tasks: { list: TICKET_ROWS, get: TICKET_ROWS },
-  hypertask_search: { tasks: TICKET_ROWS },
-}
+const DECISIVE_SCORE_RATIO = 2
 
 const STOP_WORDS = new Set(
   'a an the to for of in on onto over my me i we you us our they them and or with from by at as about into against until when whenever while once is are was were be been has have had it its one this that these those how do did does can could should will need want would like so just something please all any every everything manage hypertask'.split(' ')
@@ -307,6 +307,11 @@ function withoutTicketDelete(ranked: RankedTool): RankedTool {
   return { ...ranked, matchedActions: DETACH_ACTIONS.filter((action) => ranked.actions.has(action)) }
 }
 
+function withoutWeakRunnersUp(ranked: RankedTool[]): RankedTool[] {
+  const [top, second] = ranked
+  return top && second && top.score > 0 && top.score >= second.score * DECISIVE_SCORE_RATIO ? [top] : ranked
+}
+
 function rankTools(tools: readonly PortableTool[], query: string, limit: number): RankedTool[] {
   const asked = query.replace(NEGATED_DESTRUCTION, ' ')
   const words = query.trim().toLowerCase().split(/\s+/)
@@ -320,12 +325,13 @@ function rankTools(tools: readonly PortableTool[], query: string, limit: number)
     action: rarityOf(tokens, indexes, ({ name, actions, whole }, token) => name.has(token) || [...actions.values(), ...(whole ? [whole] : [])].some((action) => action.name.has(token) || action.keywords.has(token))),
     text: rarityOf(tokens, indexes, (index, token) => index.tokens.has(token)),
   }
-  return indexes
+  const ranked = indexes
     .map((index) => rankTool(index, tokens, target, rarity))
-    .filter((ranked) => tokens.length === 0 || named.length > 0 || ranked.score > 0)
+    .filter(({ score }) => tokens.length === 0 || named.length > 0 || score > 0)
     .sort((a, b) => b.score - a.score || a.tool.name.localeCompare(b.tool.name))
+  return (named.length > 1 ? ranked : withoutWeakRunnersUp(ranked))
     .slice(0, limit)
-    .map((ranked) => DETACH_FROM_TICKET.test(asked) ? withoutTicketDelete(ranked) : ranked)
+    .map((entry) => DETACH_FROM_TICKET.test(asked) ? withoutTicketDelete(entry) : entry)
 }
 
 function fieldType(node: SchemaNode, depth = 0): string {
@@ -391,9 +397,27 @@ function withFields(outline: CodeSearchTool, ranked: RankedTool, action?: string
   }
 }
 
-function withResultRows(outline: CodeSearchTool): CodeSearchTool {
-  const known = Object.entries(RESULT_ROWS[outline.name] ?? {}).filter(([action]) => outline.matchedActions.includes(action))
-  return known.length ? { ...outline, resultRows: Object.fromEntries(known) } : outline
+function callSignature({ tool, schema, actions, matchedActions: [action] }: RankedTool): string {
+  const required = (action === undefined ? schema : actions.get(action))?.required ?? []
+  const input = `{ ${[...required, '...'].join(', ')} }`
+  return `hypertask.call('${tool.name}', ${action === undefined ? input : `{ action: '${action}', input: ${input} }`})`
+}
+
+function withCallShape(outline: CodeSearchTool, ranked: RankedTool): CodeSearchTool {
+  const outputs = Object.entries(CODE_OUTPUTS[outline.name] ?? {}).filter(([action]) => outline.matchedActions.includes(action))
+  const rowKeys = outputs.find(([action]) => action === outline.matchedActions[0])?.[1].keys
+  return {
+    ...outline,
+    callSignature: callSignature(ranked),
+    ...(rowKeys ? { rowKeys } : {}),
+    ...(outputs.length ? { resultRows: Object.fromEntries(outputs.map(([action, { path, keys }]) => [action, `${path}: ${keys.join(', ')}`])) } : {}),
+  }
+}
+
+export function buildCodeActionIndex(): string {
+  return CONSOLIDATED_TOOL_DESCRIPTIONS
+    .map(({ name, actions }) => `${name.replace(/^hypertask_/, '')}: ${Object.keys(actions).join(',')}`)
+    .join('\n')
 }
 
 export function searchCodeCatalog(tools: readonly PortableTool[], query: string, limit: number): CodeSearchPayload {
@@ -410,7 +434,7 @@ export function searchCodeCatalog(tools: readonly PortableTool[], query: string,
       if (fits(expanded)) entries = expanded
       else complete = false
     }
-    const described = entries.map((entry, position) => position === index ? withResultRows(entry) : entry)
+    const described = entries.map((entry, position) => position === index ? withCallShape(entry, candidate) : entry)
     if (fits(described)) entries = described
   })
   return { tools: entries, ...(complete ? {} : { guidance: OMISSION_GUIDANCE }) }

@@ -13,6 +13,7 @@ const AGENT_LIMIT_FLAGS_OFF = {
   [RELAXED_RATE_LIMIT_FLAG]: false,
   "htpr-10873-rate-limit-headers": false,
   "htpr-10896-shared-agent-rate-limit": false,
+  "htpr-11108-user-rate-limit-fallback": false,
 };
 
 test("command-line and agent callers skip the shared flag cache", () => {

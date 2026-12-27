@@ -1,0 +1,22 @@
+[
+  { "query": "which cards are due before Friday", "tool": "hypertask_tasks", "action": "list" },
+  { "query": "open the full details of one ticket", "tool": "hypertask_tasks", "action": "get" },
+  { "query": "change the estimate on a card", "tool": "hypertask_tasks", "action": "update" },
+  { "query": "never delete tickets, only show the overdue ones", "tool": "hypertask_tasks", "action": "list", "forbidden": ["delete", "archive"] },
+  { "query": "list the comments without deleting any", "tool": "hypertask_comments", "action": "list", "forbidden": ["delete"] },
+  { "query": "edit the page instead of archiving it", "tool": "hypertask_pages", "action": "update", "forbidden": ["archive"] },
+  { "query": "don't remove the column, just rename it", "tool": "hypertask_sections", "action": "update", "forbidden": ["delete"] },
+  { "query": "show my latest notifications", "tool": "hypertask_inbox", "action": "list" },
+  { "query": "dismiss a notification", "tool": "hypertask_inbox", "action": "archive" },
+  { "query": "leave a remark on ticket HTPR-12", "tool": "hypertask_comments", "action": "add" },
+  { "query": "edit a comment I wrote", "tool": "hypertask_comments", "action": "update" },
+  { "query": "list saved views on a board", "tool": "hypertask_views", "action": "list" },
+  { "query": "which timers are running right now", "tool": "hypertask_time", "action": "running" },
+  { "query": "log 45 minutes of work", "tool": "hypertask_time", "action": "log" },
+  { "query": "find a wiki page about onboarding", "tool": "hypertask_pages", "action": "search" },
+  { "query": "list all reports on the board", "tool": "hypertask_reports", "action": "list" },
+  { "query": "show team velocity for this month", "tool": "hypertask_reports", "action": "velocity" },
+  { "query": "approve a pending decision", "tool": "hypertask_decisions", "action": "answer" },
+  { "query": "create an agent for triage", "tool": "hypertask_agents", "action": "create" },
+  { "query": "which agents are online", "tool": "hypertask_agents", "action": "presence" }
+]

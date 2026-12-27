@@ -3,6 +3,8 @@ import { enforceAgentWriting } from '@/lib/agents/writingEnforcement'
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard"
 import { lockTaskTeamScope, TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence"
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes"
+import { RefusalError } from '@/lib/api/refusal'
+import { defineReadOperation } from '@/lib/mcp/defineOperation'
 import { withIdempotentResponse } from '@/lib/mcp/idempotency/idempotentResponse'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
@@ -195,67 +197,40 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  return wrapMcpRoute(async (request: NextRequest) => {
-  try {
-    const rateLimited = await checkMcpRateLimit(request)
-    if (rateLimited) return rateLimited
+  return wrapMcpRoute(defineReadOperation({
+    query: { schema: decisionsListOperation.restTask, refuse: firstIssueError },
+    async read({ request, ctx, query: identifier }) {
+      const identifierValidation = validateTaskIdentifier(identifier)
+      if (!identifierValidation.valid) {
+        return validationError(identifierValidation.error, identifierValidation.field)
+      }
 
-    const ctx = await validateMcpAuth(request)
-    if (!ctx) {
-      return NextResponse.json(
-        { success: false, error: 'Unauthorized. Invalid or missing authentication token.' },
-        { status: 401 }
+      const { restRequest } = decisionsListOperation
+      const filters = restRequest.safeParse(readQueryParams(restRequest, request.nextUrl.searchParams))
+      if (!filters.success) return firstIssueError(filters.error)
+      const { status } = filters.data
+
+      const task = await findTaskByIdentifier(
+        ctx.user,
+        identifier,
+        ctx.agentId, undefined, ctx.teamScope
       )
-    }
+      if (!task) {
+        throw new RefusalError({ status: 404, reason: 'not_found', message: 'Task not found or access denied' })
+      }
 
-    const searchParams = request.nextUrl.searchParams
-    const { restTask, restRequest } = decisionsListOperation
-    const identifier = restTask.safeParse(readQueryParams(restTask, searchParams))
-    if (!identifier.success) return firstIssueError(identifier.error)
+      const decisionRequests = await prisma.decisionRequest.findMany({
+        where: {
+          taskId: task.id,
+          ...(status ? { status: statusFilterFor(status) } : {}),
+        },
+        orderBy: { createdAt: 'desc' },
+      })
 
-    const identifierValidation = validateTaskIdentifier(identifier.data)
-    if (!identifierValidation.valid) {
-      return validationError(identifierValidation.error, identifierValidation.field)
-    }
-
-    const filters = restRequest.safeParse(readQueryParams(restRequest, searchParams))
-    if (!filters.success) return firstIssueError(filters.error)
-    const { status } = filters.data
-
-    const task = await findTaskByIdentifier(
-      ctx.user,
-      identifier.data,
-      ctx.agentId, undefined, ctx.teamScope
-    )
-    if (!task) {
-      return NextResponse.json(
-        { success: false, error: 'Task not found or access denied' },
-        { status: 404 }
-      )
-    }
-
-    const decisionRequests = await prisma.decisionRequest.findMany({
-      where: {
-        taskId: task.id,
-        ...(status ? { status: statusFilterFor(status) } : {}),
-      },
-      orderBy: { createdAt: 'desc' },
-    })
-
-    return NextResponse.json({
-      success: true,
-      decision_requests: decisionRequests.map(mapDecisionRequest),
-    })
-  } catch (error) {
-    if (error instanceof TaskTeamScopeError) return NextResponse.json({ success: false, error: error.message }, { status: 404 })
-    const identifierResponse = taskIdentifierErrorResponse(error)
-    if (identifierResponse) return identifierResponse
-    reportMcpOperationCrash(request, error)
-    return NextResponse.json(
-      { success: false, error: 'Internal server error' },
-      { status: 500 }
-    )
-  }
-
-  })(request)
+      return { success: true, decision_requests: decisionRequests.map(mapDecisionRequest) }
+    },
+    mapError: (error) => error instanceof TaskTeamScopeError
+      ? NextResponse.json({ success: false, error: error.message }, { status: 404 })
+      : taskIdentifierErrorResponse(error),
+  }))(request)
 }

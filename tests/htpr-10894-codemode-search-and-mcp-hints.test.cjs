@@ -246,7 +246,7 @@ function transport(t, headersOn) {
   let count = 0
   const extractBearerToken = (header) => header?.replace(/^Bearer ?/, '') || null
   const shared = {
-    '@/lib/flags': stubFlags({ ...flags, 'htpr-10873-rate-limit-headers': headersOn }),
+    '@/lib/flags': stubFlags({ ...flags, 'htpr-10873-rate-limit-headers': headersOn, 'htpr-11108-user-rate-limit-fallback': true }),
     '@/lib/redis': { getRedis: async () => ({ incr: async () => ++count, expire: async () => 1 }) },
     '@/lib/mcp/rateLimitHeaders': loadModule('src/lib/mcp/rateLimitHeaders.ts'),
   }

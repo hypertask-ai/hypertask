@@ -37,7 +37,14 @@ export async function getTaskWithNestedSubtasks(taskId: number, visited = new Se
   if (!task) return null;
   if (task.subTasks?.length > 0) {
     const subTasks = await Promise.all(
-      task.subTasks.map((st) => getTaskWithNestedSubtasks(st.id, visited))
+      task.subTasks.map((st) => {
+        if (visited.has(st.id)) return null;
+        if (Array.isArray(st.subTasks) && st.subTasks.length === 0) {
+          visited.add(st.id);
+          return st.status === "Deleted" ? null : st;
+        }
+        return getTaskWithNestedSubtasks(st.id, visited);
+      })
     );
     task.subTasks = subTasks.filter((subTask) => subTask !== null);
   }
