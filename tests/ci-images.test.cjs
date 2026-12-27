@@ -68,9 +68,12 @@ test("every CI service and command-line consumer uses a pinned GHCR copy with re
     assert.doesNotMatch(source(path), /public\.ecr\.aws|quay\.io\/soketi/);
   }
   const postgres = reference(images.find((image) => image.tag === "16-alpine"));
-  for (const file of ["assignees-unique-index-postgres", "prisma-migration-history-postgres", "task-write-lock-postgres", "task-write-probe-postgres", "htpr-6509-s3-sql"]) {
+  for (const file of ["assignees-unique-index-postgres", "prisma-migration-history-postgres", "task-write-probe-postgres", "htpr-6509-s3-sql"]) {
     assert.ok(source(`tests/${file}.test.cjs`).includes(`process.env.HTPR_PG_IMAGE || "${postgres}"`), file);
   }
+  const writeLock = source("tests/task-write-lock-postgres.test.cjs");
+  assert.ok(writeLock.includes('.find((entry) => entry.image === "postgres" && entry.tag === "16-alpine")'));
+  assert.ok(writeLock.includes("process.env.HTPR_PG_IMAGE || `${mirror.source}:${mirror.tag}@${mirror.digest}`"));
   const redis = reference(images.find((image) => image.image === "redis"));
   assert.ok(source("tests/mcp-transports.test.ts").includes(redis));
   for (const image of images.filter(({ image, tag }) => image === "redis" || image === "soketi" || tag === "16-bookworm")) {
