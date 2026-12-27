@@ -228,7 +228,8 @@ function useLoadedData<T>(queryKey: QueryKey) {
 export default function InstantTicketShell({ task }: { task: ITask }) {
   const isMbl = !!useContext(MobileViewContext);
   const thumbButtonsOn = useFlag(HTPR_10923_THUMB_BUTTONS_FLAG);
-  const phonePage = useFlag(HTPR_10911_PHONE_TICKET_PAGE_FLAG) && isMbl;
+  const phoneTicketOn = useFlag(HTPR_10911_PHONE_TICKET_PAGE_FLAG);
+  const phonePage = phoneTicketOn && isMbl;
   const railShown = useRecoilValue(appShellRailAtom) && !isMbl;
   const [menu] = useState(() => globalThis.document?.querySelector(".app-shell-rail")?.outerHTML);
   const content = task.description_?.content ?? "";
@@ -305,7 +306,7 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
               {!phonePage && task.Task_Summary?.length !== 0 && <div className={isMbl ? "border-y border-light-black-border-1 py-2 text-content" : "text-dense"}>&nbsp;</div>}
             </div>
             <div className={isMbl ? "flex w-full flex-col px-[10px] pb-[50px] pt-2" : cn("mt-0 flex w-full flex-1 pl-1", taskDetailClasses.gutter)}>
-              {phonePage ? <PhoneTicketFields task={task} priorityIndex={task.priority?.priority_index} /> : isMbl && details}
+              {phoneTicketOn && isMbl ? <PhoneTicketFields task={task} priorityIndex={task.priority?.priority_index} /> : isMbl && details}
               <div className={isMbl ? "w-full" : "flex min-w-[500px] max-w-[680px] flex-1 flex-col pb-[40px]"}>
                 <div data-ticket-start={ticketStart}>
                 <div className={cn(taskDetailClasses.descriptionCard, "w-full rounded-[4px] bg-comment-description text-emphasis shadow-md", isMbl ? "my-3 py-2" : "border-l-4 border-l-transparent px-[16px] pb-1 pt-[20px]")}>
