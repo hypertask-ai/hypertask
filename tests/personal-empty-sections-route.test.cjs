@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
 const { stubModule } = require("./helpers/loadModule.cjs");
+const { callAppRoute } = require("./helpers/app-route-pages.cjs");
 
 const root = path.resolve(__dirname, "..");
 const cleanup = { after: (fn) => test.after(fn) };
@@ -63,9 +64,9 @@ const jiti = require("jiti")(path.join(root, "tests/personal-empty-sections-rout
   interopDefault: true,
 });
 const routeModule = jiti(
-  path.join(root, "src/pages/api/projects/views/update-view.ts"),
+  path.join(root, "src/app/api/projects/views/update-view/route.ts"),
 );
-const routeHandler = routeModule.default ?? routeModule;
+const routeHandler = callAppRoute(routeModule);
 
 function loadHandler({ targetView = { id: "speed" } } = {}) {
   const fixture = {
