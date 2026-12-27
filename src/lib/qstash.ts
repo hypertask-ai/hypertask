@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { premergeStubEnabled } from "./premergeStubs";
 import { Client } from "@upstash/qstash";
-import { verifySignature } from "@upstash/qstash/nextjs";
+import { verifySignature, verifySignatureAppRouter } from "@upstash/qstash/nextjs";
 import type { NextApiHandler } from "next";
 import { getRedis } from "@/lib/redis";
 
@@ -98,6 +98,19 @@ export function withQstashSignature(handler: NextApiHandler): NextApiHandler {
       });
     }
     return signedHandler(req, res);
+  };
+}
+
+export function withQstashRouteSignature(handler: (request: Request) => Promise<Response>) {
+  return async (request: Request): Promise<Response> => {
+    assertQstashRuntimeEnv();
+    if (!request.headers.get("upstash-signature")) {
+      return new Response("`Upstash-Signature` header is missing", { status: 400 });
+    }
+    return verifySignatureAppRouter(handler, {
+      currentSigningKey: process.env.QSTASH_CURRENT_SIGNING_KEY!.trim(),
+      nextSigningKey: process.env.QSTASH_NEXT_SIGNING_KEY!.trim(),
+    })(request);
   };
 }
 

@@ -85,7 +85,7 @@ test("fixed routes never put a raw caught error in a reply", () => {
     "src/pages/api/admin/announcements/updateAnnouncement.ts",
     "src/pages/api/admin/postAnnouncement.ts",
     "src/pages/api/urls/addIntoTask.ts",
-    "src/pages/api/urls/addIntoTaskDesc.ts",
+    "src/app/api/urls/addIntoTaskDesc/route.ts",
     "src/pages/api/users/completeOnboardingStep1.ts",
   ];
   for (const file of files) {
