@@ -301,7 +301,9 @@ export const ChatRuntime = memo(function ChatRuntime({
     const hasDraft = !!editor && !editor.isEmpty;
     const hasAttachments = fileItems.length > 0;
     if (!hasDraft && !hasAttachments) {
-      void handleSendMessageRef.current(query).catch(() => {});
+      void handleSendMessageRef.current(query).catch((error: unknown) => {
+        console.warn("[ai-agent-chat] pending prompt send failed", error instanceof Error ? error.message : "unknown");
+      });
     } else if (!hasDraft && editor) {
       editor.commands.setContent(query);
       editor.commands.focus("end");

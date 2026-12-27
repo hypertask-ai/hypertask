@@ -50,7 +50,11 @@ export function createDirectOperationClient(
 
       const text = await response.text()
       let data: unknown = text
-      try { data = JSON.parse(text) } catch {}
+      try {
+        data = JSON.parse(text)
+      } catch (error) {
+        console.warn('[mcp-direct-operation] response is not JSON', error instanceof Error ? error.name : 'unknown')
+      }
 
       if (!response.ok) {
         const body = typeof data === 'object' && data !== null ? data as Record<string, unknown> : {}
