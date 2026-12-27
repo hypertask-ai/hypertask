@@ -98,6 +98,11 @@ function harness({ userId = 42 } = {}) {
     "@/utils/controllers/notifications/visibleInboxScope": {},
   };
   async function request(route, query = {}, method = "GET") {
+    if (["getCount", "getCountByTask"].includes(route)) {
+      const { GET } = load(`src/app/api/comments/${route}/route.ts`, mocks);
+      const response = await GET(new Request(`https://example.invalid/api/comments/${route}?${new URLSearchParams(query)}`));
+      return { statusCode: response.status, body: await response.json() };
+    }
     const handler = load(`src/pages/api/comments/${route}.ts`, mocks).default;
     const res = { headers: {}, send(value) { this.body = value; return this; }, setHeader(name, value) { this.headers[name] = value; },
       status(code) { this.statusCode = code; return this; }, json(value) { this.body = value; return this; } };

@@ -52,6 +52,11 @@ function harness(userId = 42) {
     "@/utils/controllers/notifications/visibleInboxScope": {},
   };
   async function request(route, body) {
+    if (route === "labels/getByTask") {
+      const { GET } = load(`src/app/api/${route}/route.ts`, mocks);
+      const response = await GET(new Request(`https://example.invalid/api/${route}?${new URLSearchParams(body)}`));
+      return { statusCode: response.status, body: await response.json() };
+    }
     const handler = load(`src/pages/api/${route}.ts`, mocks).default;
     const res = { setHeader() {}, status(code) { this.statusCode = code; return this; }, json(value) { this.body = value; return this; } };
     const method = ["drafts/getDrafts", "tasks/getTaskMinimal", "ai/generateComments"].includes(route) ? "POST" : "GET";
