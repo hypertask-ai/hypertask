@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ProjectId, TaskId } from "@/lib/ids";
 
 const linkedTicketSchema = z.object({
   id: z.number(),
@@ -29,7 +30,7 @@ export async function listBrowserPages({
   query = "",
   signal,
 }: {
-  projectId?: number;
+  projectId?: ProjectId | number;
   archived?: boolean;
   query?: string;
   signal?: AbortSignal;
@@ -51,7 +52,7 @@ export async function changePageLink({
   remove = false,
 }: {
   publicId: string;
-  taskId: number;
+  taskId: TaskId | number;
   remove?: boolean;
 }): Promise<void> {
   const response = await fetch(`/api/pages/${publicId}/links`, {
