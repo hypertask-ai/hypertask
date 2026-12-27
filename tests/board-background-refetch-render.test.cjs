@@ -90,7 +90,6 @@ const moduleMocks = {
   "@/hooks/MultiPages/useGetAllFavorites": { useGetAllFavorites: () => ({ data: favorites }) },
   "@/hooks/MultiPages/useGetAllTeamsMinimal": { useGetAllTeamsMinimal: noop },
   "@/hooks/General/useProjectQuery": { useProjectQuery: () => ({ goToProjectShortcut: noop }) },
-  "@/hooks/General/useDeferredSubscriptionCheck": { useDeferredSubscriptionCheck: noop },
   "@/hooks/General/useHydrated": { useHydrated: () => true },
   "@/hooks/Homepage/Views/useViewCyclingShortcuts": { __esModule: true, default: noop },
   "@/hooks/MultiPages/Route/useTrialModal": { __esModule: true, default: () => ({ showTrial: false, setShowTrial: noop }) },
