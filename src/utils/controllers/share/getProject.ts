@@ -45,7 +45,6 @@ export default async function getProject(shareId: string) {
         });
 
         const loadedProject = await prisma.project.findFirst({
-            relationLoadStrategy: "join",
             where: {
                 id: projectId,
             },
