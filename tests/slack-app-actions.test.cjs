@@ -15,7 +15,7 @@ function fixture(notificationType = "Comment") {
     "@/lib/mcp/tasks/services": { resolveLabelIds: async () => [], setTaskLabels: record("labels") },
     "@/lib/prisma": { __esModule: true, default: {
       project: { findFirst: async ({ where }) => { scopes.push(where); return { id: 15, title: "Web", uniqueIdentifier: "HTPR" }; }, findMany: async ({ where }) => { scopes.push(where); return [{ id: 15, title: "Web", section: [], _count: { members: 1, tasks: 1 } }]; }, findUnique: async () => ({ ownerId: 42, members: [] }) },
-      task: { findFirst: scopedTask, count: async ({ where }) => { scopes.push(where); return 1; }, findMany: async ({ where }) => { scopes.push(where); return [task]; } },
+      task: { findFirst: scopedTask, count: async ({ where }) => { scopes.push(where); return 1; }, groupBy: async ({ where }) => { scopes.push(where); return [{ sectionId: 1, _count: { _all: 1 } }]; }, findMany: async ({ where }) => { scopes.push(where); return [task]; } },
       section: { findFirst: async () => ({ id: 2, section_title: "Done" }), findMany: async () => [{ id: 1, section_title: "Todo" }] },
       follower: { deleteMany: record("remove-follower") },
       notification: { findFirst: async ({ where }) => { scopes.push(where); return where.type?.not === notificationType ? null : { id: 8, taskId: notificationType === "AgentBoardAccessRequest" ? null : 10 }; }, updateMany: record("notification-siblings"), update: record("archive-inbox") },

@@ -237,6 +237,7 @@ async function listTasks(
   const [total, tasks] = await Promise.all([
     prisma.task.count({ where }),
     prisma.task.findMany({
+      relationLoadStrategy: "join",
       where,
       include: taskMcpGetInclude(actor.user.id),
       orderBy: { updatedAt: "desc" },
@@ -283,6 +284,7 @@ async function searchTasks(
   const [total, rows] = await Promise.all([
     prisma.task.count({ where }),
     prisma.task.findMany({
+      relationLoadStrategy: "join",
       where,
       include: taskMcpGetInclude(actor.user.id),
       ...(ids.length ? {} : { orderBy: { updatedAt: "desc" as const } }),
@@ -484,6 +486,7 @@ async function updateTask(
 
 async function listProjects(actor: SlackActor): Promise<SlackBlock[]> {
   const projects = await prisma.project.findMany({
+    relationLoadStrategy: "join",
     where: accessibleProjectWhere(actor),
     orderBy: { title: "asc" },
     take: 50,
@@ -512,22 +515,23 @@ async function listSections(
 ): Promise<SlackBlock[]> {
   const project = await resolveProject(actor, projectRef);
   if (!project) return errorBlock(`Project "${projectRef}" not found.`);
-  const sections = await prisma.section.findMany({
-    where: { projectId: project.id, deleted: false, visibility: true },
-    orderBy: { ranking: "asc" },
-    select: { id: true, section_title: true },
-  });
-  const counts = await Promise.all(
-    sections.map((section) =>
-      prisma.task.count({
-        where: { projectId: project.id, sectionId: section.id, status: "Normal" },
-      }),
-    ),
-  );
+  const [sections, countRows] = await Promise.all([
+    prisma.section.findMany({
+      where: { projectId: project.id, deleted: false, visibility: true },
+      orderBy: { ranking: "asc" },
+      select: { id: true, section_title: true },
+    }),
+    prisma.task.groupBy({
+      by: ["sectionId"],
+      where: { projectId: project.id, status: "Normal" },
+      _count: { _all: true },
+    }),
+  ]);
+  const countBySectionId = new Map(countRows.map((row) => [row.sectionId, row._count._all]));
   return [
     headerBlock(
       `*Sections in ${project.title}:*\n${sections
-        .map((section, index) => `• ${section.section_title} (${counts[index]} tasks)`)
+        .map((section) => `• ${section.section_title} (${countBySectionId.get(section.id) ?? 0} tasks)`)
         .join("\n") || "No sections found."}`,
     ),
   ];
@@ -689,6 +693,7 @@ async function findTask(actor: SlackActor, ticket: string): Promise<SlackTaskVie
 
 async function findTaskById(actor: SlackActor, taskId: TaskId | number): Promise<SlackTaskView | null> {
   const task = await prisma.task.findFirst({
+    relationLoadStrategy: "join",
     where: { id: taskId, project: accessibleProjectWhere(actor) },
     include: taskMcpGetInclude(actor.user.id),
   });
@@ -707,11 +712,13 @@ async function findTaskRecord(actor: SlackActor, ticket: string, full = false): 
   };
   if (full) {
     return prisma.task.findFirst({
+      relationLoadStrategy: "join",
       where,
       include: taskMcpGetInclude(actor.user.id),
     });
   }
   return prisma.task.findFirst({
+    relationLoadStrategy: "join",
     where,
     select: {
       id: true,
@@ -737,6 +744,7 @@ async function resolveProjectUser(
   const slackMention = reference.match(/^<@([A-Z0-9]+)>$/i)?.[1];
   if (slackMention) {
     const linked = await prisma.slackUserLink.findUnique({
+      relationLoadStrategy: "join",
       where: {
         installId_slackUserId: { installId: actor.installId, slackUserId: slackMention },
       },
