@@ -355,7 +355,7 @@ test("new mention and unassignment events are persisted at their domain transact
 
   assert.equal(
     (assignments.match(/const unassignedEvent: WebhookDelivery = \{\s*event: "task\.unassigned"/g) ?? []).length,
-    3,
+    2,
   );
   assert.match(
     comments,

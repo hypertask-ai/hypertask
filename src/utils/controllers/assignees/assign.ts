@@ -1,12 +1,10 @@
 import { userIdSchema, type AgentId, type UserId, type AssigneeIdentity } from "@/lib/identity";
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { sendDataNewCommentFCM } from "../FCM";
-import { IAssignees, IFCMReqBody, ITask, IUser, IUserActor } from "@/models/model";
+import { IFCMReqBody, IUser, IUserActor } from "@/models/model";
 import prisma from "@/lib/prisma";
-import type { Prisma } from "@prisma/client";
-import createAssignedActivity, {
-  assignmentActivityUserSelect,
-} from "../activities/createAssignedActivity";
+import createAssignedActivity from "../activities/createAssignedActivity";
+import { assigneeInclude, assigneeRemovalWhere, type AssigneeRemovalTarget, type AssigneeRow } from "./assigneeRows";
 import checkReminderAndCreateNotification from "../notifications/creation-service/check-reminder_create-notification";
 import { shouldSkipSelfAssign } from "../notifications/agentActionRecipients";
 import { sendAssignEmail } from "../notifications/sendAssignEmail";
@@ -32,13 +30,6 @@ import {
 } from "@/lib/mcp/tasks/agentMutationFence";
 
 export type AssigneeIntent = "assign" | "unassign" | "toggle";
-
-const assigneeAgentSelect = {
-  id: true,
-  userId: true,
-  photoURL: true,
-  displayName: true,
-} satisfies Prisma.AgentSelect;
 
 const ASSIGNEE_UNIQUE_INDEXES = [
   "Assignees_taskId_userId_person_key",
@@ -71,7 +62,7 @@ const assigneesAssign = async (
     const intent: AssigneeIntent = options?.intent ?? "toggle";
     const allowHumanOverride =
       options?.allowHumanOverride ?? !agentAssignerId;
-    let assignStatus: "Assigned" | "Unassigned" | "Conflict" = "Assigned";
+    let assignStatus: "Assigned" | "Unassigned" = "Assigned";
     let assignmentOutcome:
       | "created"
       | "already-assigned"
@@ -122,28 +113,6 @@ const assigneesAssign = async (
         json: { message: "A user or agent assignee is required." },
       };
     }
-
-    const assigneeInclude = {
-      user: {
-        select: assignmentActivityUserSelect,
-      },
-      agent: {
-        select: {
-          id: true,
-          userId: true,
-          photoURL: true,
-          displayName: true,
-        },
-      },
-      agentAssigner: {
-        select: {
-          id: true,
-          userId: true,
-          photoURL: true,
-          displayName: true,
-        },
-      },
-    } as const;
 
     let assigneeWhere:
       | ({ taskId: number } & AssigneeIdentity)
@@ -229,7 +198,7 @@ const assigneesAssign = async (
 
     let activityCommentIds: number[] = [];
 
-    if (intent === "assign") {
+    if (intent !== "unassign") {
       if (!assign) {
         const result = await createAssignee({
           ...props,
@@ -238,7 +207,6 @@ const assigneesAssign = async (
           expectedSectionId: options?.expectedSectionId ?? task.sectionId,
         });
         assignmentOutcome = result.outcome;
-        assignStatus = result.outcome === "stale-task" ? "Conflict" : "Assigned";
         if (
           result.outcome === "created" &&
           typeof (result as { activityCommentId?: number | null }).activityCommentId ===
@@ -254,75 +222,38 @@ const assigneesAssign = async (
               .activityCommentId as number,
           ];
         }
-      } else {
-        assignStatus = "Assigned";
+      } else if (intent === "toggle") {
+        assignStatus = "Unassigned";
+        const removalOutcome = await removeMatchingAssignees({
+          ...props,
+          target: { kind: "row", row: assign },
+          assigneeIntent: "Unassigned",
+        });
+        activityCommentIds = removalOutcome.activityCommentIds;
+        assignmentOutcome = removalOutcome.outcome;
       }
-    } else if (intent === "unassign") {
+    } else {
       assignStatus = "Unassigned";
       if (agentId) {
         if (assign) {
-          const removalOutcome = await removeAssignee({
+          const removalOutcome = await removeMatchingAssignees({
             ...props,
-            assign,
+            target: { kind: "row", row: assign },
             assigneeIntent: "Unassigned",
           });
           activityCommentIds = removalOutcome.activityCommentIds;
           assignmentOutcome = removalOutcome.outcome;
-          if (removalOutcome.outcome === "stale-task") {
-            assignStatus = "Conflict";
-          }
         } else {
           assignmentOutcome = "already-unassigned";
         }
       } else {
         const removalOutcome = await removeMatchingAssignees({
           ...props,
-          assigns: matchingAssignees,
+          target: { kind: "person-and-own-agents" },
           assigneeIntent: "Unassigned",
         });
         activityCommentIds = removalOutcome.activityCommentIds;
         assignmentOutcome = removalOutcome.outcome;
-        if (removalOutcome.outcome === "stale-task") {
-          assignStatus = "Conflict";
-        }
-      }
-    } else {
-      if (!assign) {
-        assignStatus = "Assigned";
-        const result = await createAssignee({
-          ...props,
-          assigneeIntent: "Assigned",
-          expectedProjectId: options?.expectedProjectId ?? task.projectId,
-          expectedSectionId: options?.expectedSectionId ?? task.sectionId,
-        });
-        assignmentOutcome = result.outcome;
-        if (
-          result.outcome === "created" &&
-          typeof (result as { activityCommentId?: number | null }).activityCommentId ===
-            "number" &&
-          Number.isSafeInteger(
-            (result as { activityCommentId?: number | null }).activityCommentId,
-          ) &&
-          ((result as { activityCommentId?: number | null }).activityCommentId as number) >
-            0
-        ) {
-          activityCommentIds = [
-            (result as { activityCommentId?: number | null })
-              .activityCommentId as number,
-          ];
-        }
-      } else {
-        assignStatus = "Unassigned";
-        const removalOutcome = await removeAssignee({
-          ...props,
-          assign,
-          assigneeIntent: "Unassigned",
-        });
-        activityCommentIds = removalOutcome.activityCommentIds;
-        assignmentOutcome = removalOutcome.outcome;
-        if (removalOutcome.outcome === "stale-task") {
-          assignStatus = "Conflict";
-        }
       }
     }
 
@@ -415,14 +346,10 @@ const createAssignee = async ({
       { allowHumanOverride, teamScope }
     );
 
-    const existingIdentity: AssigneeIdentity = agentId
-      ? { agentId }
-      : { userId, agentId: null };
-
     const existing = await tx.assignees.findFirst({
       where: {
         taskId,
-        ...existingIdentity,
+        ...assigneeIdentity,
       },
       select: { id: true },
     });
@@ -468,17 +395,7 @@ const createAssignee = async ({
         agentId,
         agentAssignerId,
       },
-      include: {
-        user: {
-          select: assignmentActivityUserSelect,
-        },
-        agent: {
-          select: assigneeAgentSelect,
-        },
-        agentAssigner: {
-          select: assigneeAgentSelect,
-        },
-      }, relationLoadStrategy: "join",
+      include: assigneeInclude, relationLoadStrategy: "join",
     });
     const follower = await tx.follower.findFirst({
       where: { userId, taskId },
@@ -633,38 +550,11 @@ const createAssignee = async ({
 
 interface IRemoveAssigneeProps extends ICreateAssigneeProps {
   skipNotificationCleanup?: boolean;
-  assign: {
-    id: number;
-    assignerId: number | null;
-    taskId: number;
-    userId: number;
-    agentId: string | null;
-    assignedAt: Date;
-    user: {
-      id: number;
-      displayName?: string | null;
-      email: string;
-      photoURL?: string | null;
-    };
-    agent: {
-      id: string;
-      userId: number;
-      displayName: string;
-      photoURL?: string | null;
-    } | null;
-    agentAssigner: {
-      id: string;
-      userId: number;
-      displayName: string;
-      photoURL?: string | null;
-    } | null;
-  };
+  assign: AssigneeRow;
 }
 
 interface IRemoveMatchingAssigneesProps extends ICreateAssigneeProps {
-  skipNotificationCleanup?: boolean;
-  assigns: IRemoveAssigneeProps["assign"][];
-  agentIds?: AgentId[];
+  target: AssigneeRemovalTarget;
 }
 
 export const removeMatchingAssignees = async ({
@@ -675,10 +565,8 @@ export const removeMatchingAssignees = async ({
   task,
   currentUser,
   agentAssignerId,
-  assigns: _assigns,
-  agentIds,
+  target,
   assigneeIntent,
-  skipNotificationCleanup,
   expectedProjectId,
   expectedSectionId,
   allowHumanOverride,
@@ -715,26 +603,8 @@ export const removeMatchingAssignees = async ({
     }
 
     const liveAssigns = await tx.assignees.findMany({
-      where: agentIds ? {
-        taskId,
-        agentId: { in: agentIds },
-        agent: boardAgentVisibilityWhere(currentUser.id),
-      } : {
-        taskId,
-        userId,
-        OR: [{ agentId: null }, { agent: { userId: currentUser.id } }],
-      },
-      include: {
-        user: {
-          select: assignmentActivityUserSelect,
-        },
-        agent: {
-          select: assigneeAgentSelect,
-        },
-        agentAssigner: {
-          select: assigneeAgentSelect,
-        },
-      }, relationLoadStrategy: "join",
+      where: assigneeRemovalWhere(target, { taskId, userId, currentUserId: currentUser.id }),
+      include: assigneeInclude, relationLoadStrategy: "join",
     });
     if (liveAssigns.length === 0) {
       return {
@@ -816,7 +686,7 @@ export const removeMatchingAssignees = async ({
     try {
       const activityCommentId = await finishRemovingAssignee({
         afterAppDomain,
-        devices: agentIds ? await prisma.subscribedDevices.findMany({ where: { userId: assign.userId }, include: { user: true }, relationLoadStrategy: "join" }) : devices,
+        devices: target.kind === "agents" ? await prisma.subscribedDevices.findMany({ where: { userId: assign.userId }, include: { user: true }, relationLoadStrategy: "join" }) : devices,
         taskId,
         userId: userIdSchema.parse(assign.userId),
         task,
@@ -824,159 +694,14 @@ export const removeMatchingAssignees = async ({
         agentAssignerId,
         assign,
         assigneeIntent,
-        skipNotificationCleanup,
-        expectedProjectId,
-        expectedSectionId,
-        allowHumanOverride,
-        teamScope,
       });
       if (activityCommentId != null) activityCommentIds.push(activityCommentId);
     } catch (error) {
-      if (!agentIds) throw error;
+      if (target.kind !== "agents") throw error;
       console.warn(`Failed to finish removal side effects for task ${taskId}`, error);
     }
   }
   return { outcome: "removed" as const, activityCommentIds };
-};
-
-const removeAssignee = async ({
-  afterAppDomain,
-  devices,
-  taskId,
-  userId,
-  task,
-  currentUser,
-  agentAssignerId,
-  assign,
-  assigneeIntent,
-  skipNotificationCleanup,
-  expectedProjectId,
-  expectedSectionId,
-  allowHumanOverride,
-  teamScope,
-  allowNonNormalLeaseAdoption,
-}: IRemoveAssigneeProps) => {
-  const removal = await prisma.$transaction(async (tx) => {
-    await assertAgentAssignmentChangeAllowed(
-      tx,
-      taskId,
-      agentAssignerId,
-      currentUser.id,
-      { allowHumanOverride, allowNonNormalLeaseAdoption, teamScope }
-    );
-    if (expectedProjectId !== undefined || expectedSectionId !== undefined) {
-      const currentTask = await tx.task.findUnique({
-        where: { id: taskId },
-        select: { projectId: true, sectionId: true, status: true },
-      });
-      if (
-        !currentTask ||
-        (expectedProjectId !== undefined &&
-          currentTask.projectId !== expectedProjectId) ||
-        (expectedSectionId !== undefined &&
-          currentTask.sectionId !== expectedSectionId)
-      ) {
-        return {
-          removed: false,
-          staleTask: true,
-          webhookDeliveryId: null,
-          boardWebhookDeliveryIds: [] as string[],
-        };
-      }
-    }
-    const current = await tx.assignees.findMany({
-      where: {
-        taskId,
-        userId,
-        agentId: assign.agentId ?? null,
-      },
-      select: { id: true },
-    });
-    if (!current.some(({ id }) => id === assign.id)) {
-      return {
-        removed: false,
-        webhookDeliveryId: null,
-        boardWebhookDeliveryIds: [] as string[],
-      };
-    }
-    if (allowHumanOverride) {
-      await cancelAgentMutationLeaseForHumanOverride(tx, taskId, currentUser.id);
-    }
-    await tx.assignees.deleteMany({
-      where: { id: { in: current.map(({ id }) => id) } },
-    });
-    const webhookDeliveryId = assign.agentId
-      ? await persistAgentWebhookEvent(tx, {
-          event: "task.unassigned",
-          agentId: assign.agentId,
-          projectId: task.projectId,
-          taskId,
-          ticketNumber: task.ticketNumber,
-          taskTitle: task.title,
-          actor: {
-            userId: currentUser.id,
-            agentId: agentAssignerId ?? null,
-            displayName:
-              assign.agentAssigner?.displayName?.trim() ||
-              currentUser.displayName?.trim() ||
-              "Hypertask user",
-          },
-        })
-      : null;
-    const unassignedEvent: WebhookDelivery = {
-      event: "task.unassigned",
-      data: {
-        task: {
-          id: taskId,
-          ticketNumber: task.ticketNumber,
-          projectId: task.projectId,
-          title: task.title,
-        },
-        action: "unassigned",
-        assignee: { userId, agentId: assign.agentId ?? null },
-        actor: { userId: currentUser.id, agentId: agentAssignerId ?? null },
-      },
-    };
-    const boardWebhookDeliveryIds = await persistBoardWebhookEvent(
-      tx,
-      task.projectId,
-      unassignedEvent,
-    );
-    return { removed: true, webhookDeliveryId, boardWebhookDeliveryIds };
-  });
-  if ("staleTask" in removal && removal.staleTask) {
-    return { outcome: "stale-task" as const, activityCommentIds: [] as number[] };
-  }
-  if (!removal.removed) {
-    return {
-      outcome: "already-unassigned" as const,
-      activityCommentIds: [] as number[],
-    };
-  }
-  await publishAgentWebhookDeliveries([removal.webhookDeliveryId]);
-  await publishBoardWebhookDeliveries(removal.boardWebhookDeliveryIds);
-
-  const activityCommentId = await finishRemovingAssignee({
-    afterAppDomain,
-    devices,
-    taskId,
-    userId,
-    task,
-    currentUser,
-    agentAssignerId,
-    assign,
-    assigneeIntent,
-    skipNotificationCleanup,
-    expectedProjectId,
-    expectedSectionId,
-    allowHumanOverride,
-    teamScope,
-  });
-  return {
-    outcome: "removed" as const,
-    activityCommentIds:
-      activityCommentId != null ? [activityCommentId] : ([] as number[]),
-  };
 };
 
 const finishRemovingAssignee = async ({
@@ -1106,17 +831,7 @@ export const clearHumanAssignees = async (
               );
               const current = await tx.assignees.findMany({
                 where: { taskId, agentId: null },
-                include: {
-                  user: {
-                    select: assignmentActivityUserSelect,
-                  },
-                  agent: {
-                    select: { id: true, userId: true, photoURL: true, displayName: true },
-                  },
-                  agentAssigner: {
-                    select: { id: true, userId: true, photoURL: true, displayName: true },
-                  },
-                }, relationLoadStrategy: "join",
+                include: assigneeInclude, relationLoadStrategy: "join",
               });
               if (current.length > 0 && !agentAssignerId) {
                 await cancelAgentMutationLeaseForHumanOverride(

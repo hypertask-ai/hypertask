@@ -25,7 +25,7 @@ test("every assignment activity snapshot preserves the user profile photo", () =
   assert.equal(
     (assignmentSource.match(/select: assignmentActivityUserSelect/g) || [])
       .length,
-    4
+    1
   );
   assert.equal(
     (globalCreateSource.match(/select: assignmentActivityUserSelect/g) || [])
