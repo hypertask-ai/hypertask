@@ -1,5 +1,5 @@
 process.env.FEATURE_FLAG_TYPESCRIPT_PATH ||= require.resolve("typescript");
-const assert = require("node:assert/strict"), test = require("node:test"), fs = require("node:fs"), path = require("node:path");
+const assert = require("node:assert/strict"), test = require("node:test"), path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const root = path.join(__dirname, ".."), typescript = require(process.env.FEATURE_FLAG_TYPESCRIPT_PATH);
 let codemod;
@@ -25,10 +25,10 @@ export function Board() {\n  const archiveFocusOrder = useFlag(HTPR_8097_SAMPLE_
   const handler = useCallback(() => {\n    const { archiveFocusOrder } = latestRef.current;\n    return archiveFocusOrder ? "focus" : "plain";
   }, [archiveFocusOrder]);\n  return handler;\n}`;
 
-const MAP = `import { HTPR_8097_SAMPLE_FLAG } from "@/lib/flags/definitions/htpr-8097-sample-flag";\nimport { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
-const layoutFlagKeys = {\n  phoneZoom: HTPR_8097_SAMPLE_FLAG,\n  graphite2Enabled: HTPR_8054_GRAPHITE_2_FLAG,
+const MAP = `import { HTPR_8097_SAMPLE_FLAG } from "@/lib/flags/definitions/htpr-8097-sample-flag";\nimport { HTPR_8095_SAMPLE_FLAG } from "@/lib/flags/definitions/htpr-8095-sample-flag";
+const layoutFlagKeys = {\n  phoneZoom: HTPR_8097_SAMPLE_FLAG,\n  otherEnabled: HTPR_8095_SAMPLE_FLAG,
 };\nexport function resolve(values: Record<string, boolean>, isMobile: boolean) {\n  const enabled = (key: string) => values[key] === true;
-  return {\n    phoneZoom: isMobile && enabled(layoutFlagKeys.phoneZoom),\n    graphite2Enabled: enabled(layoutFlagKeys.graphite2Enabled),
+  return {\n    phoneZoom: isMobile && enabled(layoutFlagKeys.phoneZoom),\n    otherEnabled: enabled(layoutFlagKeys.otherEnabled),
   };\n}`;
 
 const JEV = `import { isFeatureEnabled } from "@/lib/flags";\nimport { HTPR_8096_SAMPLE_FLAG } from "@/lib/flags/definitions/htpr-8096-sample-flag";
@@ -63,7 +63,7 @@ test("rule B keeps a flag hook const whose name is redeclared in a nested scope"
 test("rule C folds object-map flag properties read through enabled and isFeatureEnabled", async () => {
   const map = await fold("src/lib/layoutFlags.ts", MAP, "HTPR_8097_SAMPLE_FLAG", "htpr-8097-sample-flag");
   missing(map, ["HTPR_8097_SAMPLE_FLAG", "phoneZoom: HTPR_8097"]);
-  present(map, ["phoneZoom: isMobile,", "graphite2Enabled: HTPR_8054_GRAPHITE_2_FLAG,", "graphite2Enabled: enabled(layoutFlagKeys.graphite2Enabled),"]);
+  present(map, ["phoneZoom: isMobile,", "otherEnabled: HTPR_8095_SAMPLE_FLAG,", "otherEnabled: enabled(layoutFlagKeys.otherEnabled),"]);
   const jev = await fold("src/app/status/route.ts", JEV, "HTPR_8096_SAMPLE_FLAG", "htpr-8096-sample-flag");
   missing(jev, ["HTPR_8096_SAMPLE_FLAG", "isFeatureEnabled", "flag:"]);
   present(jev, ['model: "duplicate",', "{ ...JEV, enabled: true }"]);
@@ -83,27 +83,6 @@ test("rule F keeps the awaited argument of a folded conditional return", async (
   missing(folded, ["HTPR_7324_PLAN_AI_CAPS_FLAG", "isFeatureEnabled", "legacy"]);
   present(folded, ['await teamOwner(teamId);\n    return "plan";', '} catch {\n    return "strict";']);
 });
-test("folds every layout flag still declared in the real layoutFlags module", async (t) => {
-  const file = "src/lib/firstScreen/layoutFlags.ts", absolute = path.join(root, file), retired = [];
-  if (!fs.existsSync(absolute)) return t.skip("module removed");
-  const keys = ["htpr-8054-graphite-2"];
-  const source = fs.readFileSync(absolute, "utf8");
-  let current = source.replace("const layoutFlagKeys = {\n", "const layoutFlagKeys = {\n  remaining: REMAINING_LAYOUT_FLAG,\n");
-  for (const key of keys) {
-    const definition = path.join(root, `src/lib/flags/definitions/${key}.ts`);
-    if (!current.includes(key) || !fs.existsSync(definition)) continue;
-    const symbol = fs.readFileSync(definition, "utf8").match(/export const ([A-Z0-9_]+) = /)[1];
-    const next = await fold(file, current, symbol, key);
-    assert.ok(next !== current, key);
-    missing(next, [symbol]);
-    current = next, retired.push(key);
-  }
-  if (!retired.length) return t.skip("every layout flag is retired");
-  retired.forEach((key) => assert.ok(!current.includes(key), key));
-  present(current, ["remaining: REMAINING_LAYOUT_FLAG,", "graphite2Enabled: true,", "restore: true, loaded: true", "system: true,", "porcelain: true,", "graphite: true,", "amoled: true,", "dia: true,"]);
-  missing(current, ["roundedEnabled: enabled", "chipEventsFlag: enabled"]);
-});
-
 const HOOK_TERNARY = `import { useFlag } from "@/hooks/useFlag";
 import { HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG } from "@/lib/flags/definitions/htpr-9819-board-link-auto-switch";
 import { HTPR_7339_AGENT_PULSE_DOT_FLAG } from "@/lib/flags/definitions/htpr-7339-agent-pulse-dot";

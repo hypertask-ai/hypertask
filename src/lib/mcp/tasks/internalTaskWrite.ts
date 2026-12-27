@@ -32,7 +32,10 @@ function appBaseUrl(): string {
 }
 
 async function readResult(response: Response): Promise<InternalTaskWriteResult> {
-  const data = await response.json().catch(() => null)
+  const data = await response.json().catch((error: unknown) => {
+    console.warn('[mcp internal task write] unreadable response', { errorName: error instanceof Error ? error.name : 'UnknownError' })
+    return null
+  })
   return { ok: response.ok, status: response.status, data }
 }
 

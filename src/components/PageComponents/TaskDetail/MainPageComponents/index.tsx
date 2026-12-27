@@ -1,5 +1,3 @@
-import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
-import { useFlag } from "@/hooks/useFlag";
 import Tooltip from "@/components/Common/Tooltip";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { IAgent, IUser } from "@/models/model";
@@ -82,13 +80,12 @@ export const LocalRightSideInfo = (
     showTooltip?: boolean
   }) => {
   const _mbl = useContext(MobileViewContext);
-  const graphite2Enabled = useFlag(HTPR_8054_GRAPHITE_2_FLAG);
 
   return (
     <>
       <button
         type="button"
-        data-task-property-label={graphite2Enabled ? true : undefined}
+        data-task-property-label={undefined}
         onClick={onClick}
         className={cn(
           "cursor-pointer rounded-sm border-0 bg-transparent p-0 text-left border-icon-dark-gray relative group text-text-light-gray font-medium",
