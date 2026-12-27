@@ -26,6 +26,7 @@ export async function loadCurrentTaskContext(
   const compact = !options?.fullTicketContext;
 
   const tasks = await prisma.task.findMany({
+    relationLoadStrategy: "join",
     where: {
       id: { in: ids },
       project: {
@@ -108,6 +109,7 @@ export async function loadCurrentTaskImages(
   if (ids.length === 0 || !userId) return [];
 
   const tasks = await prisma.task.findMany({
+    relationLoadStrategy: "join",
     where: { id: { in: ids }, project: projectContentAccessWhere(userId) },
     select: {
       description_: { select: { content: true } },
