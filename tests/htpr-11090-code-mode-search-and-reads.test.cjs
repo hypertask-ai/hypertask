@@ -81,7 +81,7 @@ test('negated, undone and held-out phrases reach the action the person asked for
 })
 
 test('a query without readable words returns no tools and says why, while a blank query still lists the catalog', () => {
-  for (const query of ['タスクを作成', '???', 'do not delete']) {
+  for (const query of ['タスクを作成', '???', 'do not delete', "please don't delete anything"]) {
     const { tools: hits, guidance } = search(query)
     assert.deepEqual(hits, [], query)
     assert.match(guidance, /^No tools matched query/)

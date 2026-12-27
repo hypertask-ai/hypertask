@@ -309,11 +309,11 @@ function withoutTicketDelete(ranked: RankedTool): RankedTool {
 
 function rankTools(tools: readonly PortableTool[], query: string, limit: number): RankedTool[] {
   const asked = query.replace(NEGATED_DESTRUCTION, ' ')
-  if (query.trim() && !/[a-z0-9]/i.test(asked)) return []
   const words = query.trim().toLowerCase().split(/\s+/)
   const named = tools.filter((tool) => words.includes(tool.name))
   const phrase = PHRASE_INTENTS.reduce((text, [pattern, intent]) => text.replace(pattern, intent), asked)
   const tokens = [...searchTokens(phrase)]
+  if (!tokens.length && query.trim() && (asked !== query || !/[a-z0-9]/i.test(query))) return []
   const target = searchTokens(phrase.split(CONTEXT_START, 1)[0] ?? '')
   const indexes = (named.length ? named : tools).map(indexTool)
   const rarity = {
@@ -410,10 +410,8 @@ export function searchCodeCatalog(tools: readonly PortableTool[], query: string,
       if (fits(expanded)) entries = expanded
       else complete = false
     }
-  })
-  for (const target of entries) {
-    const described = entries.map((entry) => entry === target ? withResultRows(entry) : entry)
+    const described = entries.map((entry, position) => position === index ? withResultRows(entry) : entry)
     if (fits(described)) entries = described
-  }
+  })
   return { tools: entries, ...(complete ? {} : { guidance: OMISSION_GUIDANCE }) }
 }
