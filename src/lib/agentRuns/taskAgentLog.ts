@@ -33,6 +33,7 @@ export async function loadTaskAgentLog({
   agentId = null,
 }: LoadTaskAgentLogInput): Promise<TaskAgentLogEntry[]> {
   const rows = await prisma.agentRunActivity.findMany({
+    relationLoadStrategy: "join",
     where: {
       run: {
         taskId,
