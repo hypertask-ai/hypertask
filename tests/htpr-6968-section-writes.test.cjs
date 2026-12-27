@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const http = require("node:http");
 const { apiResolver } = require("next/dist/server/api-utils/node/api-resolver");
 const { load } = require("./task-route-loader.cjs");
+const { pagesHandlerForAppRoute } = require("./helpers/app-route-pages.cjs");
 const { savedViewBoardAccessWhere, matches } = require("./helpers/htpr-7166-fixture.cjs");
 const { pins } = require("./helpers/htpr-6992-pins.cjs");
 const rawPin = pins("a2-section-writes");
@@ -84,7 +85,10 @@ function fixture(name, scenario = {}, controllerFactory) {
     if (scenario.loadThrows) throw new Error("Route load unavailable");
     return web;
   } };
-  return { current: load(`src/pages/api/section/${name}.ts`, mocks).default, web, effects, loads, auth };
+  const current = name === "resetRanks"
+    ? load("src/pages/api/section/resetRanks.ts", mocks).default
+    : pagesHandlerForAppRoute(load, `src/app/api/section/${name}/route.ts`, mocks);
+  return { current, web, effects, loads, auth };
 }
 function input(name, scenario = {}) {
   return {

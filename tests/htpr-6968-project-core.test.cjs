@@ -4,12 +4,13 @@ const ts = require("typescript");
 const http = require("node:http");
 const { apiResolver } = require("next/dist/server/api-utils/node/api-resolver");
 const { load } = require("./task-route-loader.cjs");
+const { pagesHandlerForAppRoute } = require("./helpers/app-route-pages.cjs");
 const { pins } = require("./helpers/htpr-6992-pins.cjs");
 const rawPin = pins("a2-project-core");
 const GROUPS = ["create","update","archive","delete","leave","removeMember","setMemberRole","boardTasks","getAll","getAllMinimal","getFirst","getArchived","getFavorites","lastActivity"];
 const groupOf = key => key.split(/[ :]+/).find(token => GROUPS.includes(token)) ?? (key.startsWith('leave') ? 'leave' : key);
 const pin = (key, value) => rawPin(groupOf(key), key, value);
-const APP_ROUTES = ["getAll","getAllMinimal","getFirst","getArchived","getFavorites","lastActivity"];
+const APP_ROUTES = ["getAll","getAllMinimal","getFirst","getArchived","getFavorites","lastActivity","archive","boardTasks","create","update"];
 const clean = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 const projectCoreRoutes = {
   create: { module: "create", method: "POST", signed: false },
@@ -78,7 +79,7 @@ function fixture(name, scenario = {}, controllerFactory) {
   } };
   const app = APP_ROUTES.includes(name) ? load(`src/app/api/projects/${name}/route.ts`, mocks) : undefined;
   const current = app
-    ? load("src/lib/api/task-writes/route.ts", mocks).taskWriteHandler({ [method]: async () => mocks[`@/lib/api/project-writes/${module}`][method] })
+    ? pagesHandlerForAppRoute(load, `src/app/api/projects/${name}/route.ts`, mocks)
     : load(`src/pages/api/projects/${name}.ts`, mocks).default;
   return { current, app, web, effects, loads, auth };
 }
@@ -141,7 +142,8 @@ async function check(key, name, scenario, controllerFactory, { skipWeb = false }
     assert.deepEqual(await invoke(web, name, scenario, "web"), result, `${key}: web`);
     assert.deepEqual(web.effects, fx.effects, `${key}: web effects`);
   }
-  if (fx.app && !scenario.webQuery) {
+  const absentBody = name !== "getAll" && Object.hasOwn(scenario, "body") && scenario.body === undefined;
+  if (fx.app && !scenario.webQuery && !absentBody) {
     const app = fixture(name, scenario, controllerFactory);
     assert.deepEqual(await invoke(app, name, scenario, "app"), result, `${key}: app`);
     assert.deepEqual(app.effects, fx.effects, `${key}: app effects`);

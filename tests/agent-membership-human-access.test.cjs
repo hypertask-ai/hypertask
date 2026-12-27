@@ -275,8 +275,8 @@ test("remaining legacy human member predicates reject agent-only rows without ch
     "src/utils/controllers/teams/getAllSidebar.ts", "src/utils/controllers/teams/getAllSidebarOptimized.ts",
     "src/utils/controllers/tasks/calendarReadModel.ts", "src/utils/controllers/reminders/invokeReminder.ts",
     "src/utils/controllers/members/share.ts", "src/lib/serverActions/index.ts",
-    ...["src/pages/api/projects/views", "src/lib/api/project-writes/views"].flatMap(directory =>
-      ["create-view", "update-view", "unsaved-view", "reset-to-default"].map(name => `${directory}/${name}.ts`)),
+    "src/pages/api/projects/views/reset-to-default.ts",
+    ...["create-view", "update-view", "unsaved-view", "reset-to-default"].map(name => `src/lib/api/project-writes/views/${name}.ts`),
   ];
   let predicates = 0;
   for (const file of files) {

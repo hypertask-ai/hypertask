@@ -12,10 +12,7 @@ const preferences = jiti("../src/lib/themePreferences.ts");
 const render = (isMobile) => {
   const { default: Appearance } = load("src/components/Modals/Settings/AppearanceSection.tsx", {
     "@/hooks/useThemeVisibility": { useThemeVisibility: () => ({ restore: false, loaded: true }) },
-    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/contexts/mobileContext": { useMobileView: () => isMobile, MobileViewContext: React.createContext(isMobile) },
-    "@/lib/flags/keys": { HTPR_7328_ROUNDED_THEME_FLAG: "htpr-7328-rounded-theme" },
-    "@/lib/flags/definitions/htpr-8054-graphite-2": { HTPR_8054_GRAPHITE_2_FLAG: "htpr-8054-graphite-2" },
     "lucide-react": { Check: () => null },
     "@/hooks/MultiPages/HTC/useDarkMode": { default: () => ({ currentTheme: "system", effectiveTheme: "light", switchToTheme() {} }) },
     "@/lib/themePreferences": preferences,
