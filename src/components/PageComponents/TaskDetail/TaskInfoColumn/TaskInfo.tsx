@@ -10,7 +10,6 @@ import {
   sizeTitle,
   stalenessTitle,
   type CustomFieldInputProps,
-  type CustomFieldRowProps,
   type CustomFieldRowsProps,
   type ICustomField,
 } from "@/lib/taskDetail/taskInfoRail";
@@ -60,6 +59,7 @@ import {
   deriveStaleness,
   estimateSizeLabel,
   placeBelowTitle,
+  type CustomFieldRowProps,
   type ITaskInfoContainer,
 } from "./taskInfoHelpers";
 import { railLabels, railTooltips } from "./taskInfoRailProps";

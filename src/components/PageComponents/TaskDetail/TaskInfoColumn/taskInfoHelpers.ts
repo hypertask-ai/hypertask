@@ -8,6 +8,15 @@ import { EstimateConstants } from "@/lib/constants/constants";
 import { daysSince, stalenessLevel } from "@/lib/staleness";
 import { WAITING_ON_OVERDUE_MS } from "@/lib/waitingOn";
 
+export interface CustomFieldRowProps {
+  field: ICustomField;
+  existing: ICustomFieldValue | null;
+  taskId: number;
+  startEditing?: boolean;
+  onSaved?: (fieldId: number | string, value: string) => void;
+  onEditEnded?: (fieldId: number | string, savedValue: string) => void;
+}
+
 export interface ITaskInfoContainer {
   dynamicTopValue: number;
   toggleModal: (_assignees?: IAssignees[]) => void;

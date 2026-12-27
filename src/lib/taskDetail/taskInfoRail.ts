@@ -29,15 +29,6 @@ export interface CustomFieldRowsProps {
   onEditEnded: (fieldId: number | string, savedValue: string) => void;
 }
 
-export interface CustomFieldRowProps {
-  field: ICustomField;
-  existing: ICustomFieldValue | null;
-  taskId: number;
-  startEditing?: boolean;
-  onSaved?: (fieldId: number | string, value: string) => void;
-  onEditEnded?: (fieldId: number | string, savedValue: string) => void;
-}
-
 export interface CustomFieldInputProps {
   field: ICustomField;
   value: string;
