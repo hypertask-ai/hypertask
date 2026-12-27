@@ -4,7 +4,6 @@ import prisma from "@/lib/prisma";
 import { HTPR_7732_BASETEN_BYOK_FLAG } from "@/lib/flags/definitions/htpr-7732-baseten-byok";
 import { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG } from "@/lib/flags/definitions/htpr-8049-always-use-this-key";
 import {
-  forcedTeamKeyPauseMessage,
   isOwnKeyOnlySettings,
   modelOptionMatchesForcedKey,
 } from "@/lib/ai/forcedTeamKey";
@@ -22,7 +21,6 @@ import {
   providerOptionsForAiModel,
   type AiGatewayFeature,
   type AiModelCredential,
-  type GatewayFundingSource,
   type ModelProviderId,
 } from "@/app/api/ai/_lib/modelProvider";
 import {
@@ -30,7 +28,6 @@ import {
   getAiModelOptionById,
   isHaiku55Model,
   type AiDefaultModelContext,
-  type TAiModelKey,
   type TAiModelOption,
 } from "@/lib/aiModelOptions";
 import {
@@ -60,6 +57,26 @@ import {
 import { MANAGED_TEAM_GATEWAY_PROVIDER } from "@/app/api/ai/_lib/managedGatewayKeys";
 import { backgroundClaudeModelEnabled, haiku55ModelEnabled, storePlanIdForProject } from "@/app/api/ai/_lib/planGate";
 import { previousModelForFailedStream } from "@/app/api/ai/chat/stream/modelFallback";
+import {
+  ForcedTeamKeyError,
+  LEGACY_GATEWAY_PROVIDERS,
+  isPlatformManagedGatewayKey,
+  modelByokProvider,
+  normalizeTeamId,
+  provenanceFromRow,
+  resolveAiFallbackCredential,
+  withProvenance,
+  type ForcedTeamKey,
+  type GatewayKeyProvenance,
+  type TeamGatewayFunding,
+} from "./modelProviderByokHelpers";
+
+export {
+  ForcedTeamKeyError,
+  resolveAiFallbackCredential,
+  type ForcedTeamKey,
+  type TeamGatewayFunding,
+} from "./modelProviderByokHelpers";
 
 export type ByokProviderFlag = {
   provider?: string | null;
@@ -75,17 +92,6 @@ export type ByokLookupContext = {
   agentId?: AgentId | string | null;
   teamScope?: import("@/lib/mcp/auth/types").AgentTokenTeamScope | null;
 };
-
-function normalizeTeamId(value: unknown): string | null {
-  if (typeof value === "string") {
-    const trimmed = value.trim();
-    return trimmed.length > 0 ? trimmed : null;
-  }
-  if (typeof value === "number" && Number.isFinite(value)) {
-    return String(value);
-  }
-  return null;
-}
 
 async function resolveLookupTeamId(lookup?: ByokLookupContext) {
   let teamId: TeamId | string | null = null;
@@ -233,37 +239,10 @@ function getSharedIncludedAllowanceGatewayKey(plan: string | undefined) {
     : undefined;
 }
 
-export type TeamGatewayFunding = {
-  apiKey: string;
-  source: GatewayFundingSource;
-  managedKeyId?: string;
-  managedKeyUpdatedAt?: string;
-};
-
 function managedFunding(apiKey: string): TeamGatewayFunding {
   registerManagedGatewayKey(apiKey);
   return { apiKey, source: "managed" };
 }
-
-export async function resolveAiFallbackCredential(
-  loadCredential: () => Promise<AiModelCredential | undefined>,
-  originalError: unknown,
-): Promise<AiModelCredential | undefined> {
-  try {
-    return await loadCredential();
-  } catch {
-    throw originalError;
-  }
-}
-
-export class ForcedTeamKeyError extends Error {
-  constructor(provider: TByokProviderKey) {
-    super(forcedTeamKeyPauseMessage(provider));
-    this.name = "ForcedTeamKeyError";
-  }
-}
-
-export type ForcedTeamKey = { provider: TByokProviderKey; apiKey: string };
 
 async function alwaysUseThisKeyEnabled(userId: UserId | number | null | undefined) {
   try {
@@ -311,13 +290,6 @@ function forcedServesProvider(forced: ForcedTeamKey, provider: TByokProviderKey)
     && isVercelAiGatewayKey(forced.apiKey)
     && provider !== "custom"
     && provider !== "baseten";
-}
-
-function modelByokProvider(option: { modelKey: string; source?: string }) {
-  if (option.source === "custom" || option.modelKey === "custom") return "custom" as const;
-  const definition = getAiModelDefinition(option.modelKey as TAiModelKey);
-  if (!definition || definition.provider === "custom") return null;
-  return getAiProviderInfo(definition.provider)?.byokKey ?? null;
 }
 
 export async function resolveTeamByokApiKey(
@@ -432,28 +404,6 @@ export async function getByokApiKeyForProvider(
   return undefined;
 }
 
-const LEGACY_GATEWAY_PROVIDERS = ["gateway", "openai", "claude"] as const;
-
-const PLATFORM_GATEWAY_ENV_NAMES = [
-  "GATEWAY_KEY_HYPERTASK",
-  "GATEWAY_KEY_INNE",
-  "GATEWAY_KEY_VETSAK",
-  "GATEWAY_KEY_BAYBELLA",
-  "GATEWAY_KEY_RODRIGO",
-  "GATEWAY_KEY_D2LAW",
-  "GATEWAY_KEY_PERRY",
-  "GATEWAY_KEY_PUROLOGIX",
-  "GATEWAY_KEY_KVWULP",
-  "GATEWAY_KEY_ALLOCATOR",
-  "GATEWAY_KEY_VALENTIN",
-] as const;
-
-function isPlatformManagedGatewayKey(apiKey: string): boolean {
-  const normalized = apiKey.trim();
-  if (!normalized.startsWith("vck_")) return false;
-  return PLATFORM_GATEWAY_ENV_NAMES.some((name) => process.env[name]?.trim() === normalized);
-}
-
 export function isOurGatewayKey(apiKey: unknown): boolean {
   const normalized = typeof apiKey === "string" ? apiKey.trim() : "";
   return Boolean(normalized) && (
@@ -461,21 +411,6 @@ export function isOurGatewayKey(apiKey: unknown): boolean {
     normalized === process.env.TURBOPUFFER_EMBEDDINGS_API_KEY?.trim() || gatewayFundingSourceForApiKey(normalized) === "managed" ||
     isPlatformManagedGatewayKey(normalized)
   );
-}
-
-type GatewayKeyProvenance = { managedKeyId: string; managedKeyUpdatedAt: string };
-
-function provenanceFromRow(row: { id: string; updatedAt: Date }): GatewayKeyProvenance | undefined {
-  if (!row.id || !row.updatedAt) return undefined;
-  return { managedKeyId: row.id, managedKeyUpdatedAt: row.updatedAt.toISOString() };
-}
-
-function withProvenance(
-  funding: TeamGatewayFunding,
-  provenance: GatewayKeyProvenance | undefined,
-  includeProvenance: boolean | undefined,
-): TeamGatewayFunding {
-  return includeProvenance && provenance ? { ...funding, ...provenance } : funding;
 }
 
 async function retireLegacyDuplicates(
