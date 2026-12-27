@@ -4,6 +4,7 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const { loadSource } = require("./helpers/loadModule.cjs");
 const { load } = require("./task-route-loader.cjs");
+const { asPagesHandler } = require("./helpers/app-route-as-pages.cjs");
 
 const root = path.resolve(__dirname, "..");
 const originalRevision = "008e6325caf9a521a2f8d1dd9fb642a0b74b6f3d";
@@ -59,7 +60,7 @@ function fixture(api, original = false) {
   };
   const web = original ? compileOriginal(bulkWeb, mocks).POST : load(bulkWeb, mocks).POST;  mocks["@/lib/api/notification-writes/archive-bulk"] = { POST: web };
   const page = load(bulkPage, mocks).default;
-  const markPage = load("src/pages/api/notifications/markAsDone.ts", mocks).default;
+  const markPage = asPagesHandler(load("src/app/api/notifications/markAsDone/route.ts", mocks));
   const markWeb = load("src/lib/api/notification-writes/mark-done.ts", mocks).GET;
   const undo = load("src/utils/undoActions/helperFuncs.ts", {
     "@/lib/realtime/client": { realtimeEchoHeaders: () => ({ "x-socket-id": "123.456" }) },

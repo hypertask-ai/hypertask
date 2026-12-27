@@ -10,7 +10,8 @@ export function getFirebaseAdmin(): App {
   try {
     firebaseAdminApp = getApp()
     return firebaseAdminApp
-  } catch {
+  } catch (error) {
+    console.warn("[firebase-admin] No existing app to reuse, initializing", error instanceof Error ? error.message : "unknown")
   }
 
   const serviceAccount = getFirebaseServiceAccount()

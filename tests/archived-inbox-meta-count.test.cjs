@@ -4,6 +4,7 @@ const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
 const { stubModule: stubCached, reloadModule } = require("./helpers/loadModule.cjs");
+const { asPagesHandler } = require("./helpers/app-route-as-pages.cjs");
 let jitiEntryId = 0;
 const stubContext = { after() {} };
 
@@ -47,7 +48,7 @@ function loadHandler() {
   tasks = originalTasks.map((task) => ({ ...task }));
   const calls = { groupBy: [], taskFindMany: [], notificationFindMany: 0 };
   for (const relativePath of [
-    "src/pages/api/notifications/getAllInbox.ts",
+    "src/app/api/notifications/getAllInbox/route.ts",
     "src/lib/api/notification-writes/archived-read.ts",
     "src/lib/prisma.ts",
     "src/utils/controllers/notifications/getAll.ts",
@@ -89,8 +90,8 @@ function loadHandler() {
     path.join(root, `tests/jiti-archived-inbox-meta-${++jitiEntryId}.cjs`),
     { interopDefault: true, alias: { "@": path.join(root, "src") }, cache: false },
   );
-  const route = jiti(path.join(root, "src/pages/api/notifications/getAllInbox.ts"));
-  return { handler: route.default ?? route, calls };
+  const route = jiti(path.join(root, "src/app/api/notifications/getAllInbox/route.ts"));
+  return { handler: asPagesHandler(route), calls };
 }
 
 async function callMeta(handler, query) {

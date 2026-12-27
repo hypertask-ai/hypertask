@@ -66,7 +66,10 @@ export async function POST(
     }
 
     const body = selectionBodySchema.safeParse(
-      await request.json().catch(() => null),
+      await request.json().catch((error: unknown) => {
+        console.warn("[agent-run-select] invalid JSON body", { errorName: error instanceof Error ? error.name : "unknown" });
+        return null;
+      }),
     );
     const selectedValue = parseAgentRunSelection(body.success ? body.data : null);
     const { id, activityId } = await params;
