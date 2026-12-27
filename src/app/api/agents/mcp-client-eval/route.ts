@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { isOwnerOrQaUserId } from "@/lib/flags";
 import type { McpClientEvalReport } from "@/lib/mcpClientEval/types";
@@ -12,6 +13,8 @@ const MCP_CLIENT_EVAL_REPORT_URL =
 
 const REPORT_CACHE_TTL_MS = 300_000;
 
+const publishedReportSchema = z.looseObject({});
+
 let reportCache: { report: McpClientEvalReport; expiresAt: number } | null = null;
 let reportInFlight: Promise<McpClientEvalReport> | null = null;
 
@@ -21,9 +24,13 @@ async function fetchPublishedReport(): Promise<McpClientEvalReport> {
       cache: "no-store",
     });
     if (response.ok) {
-      const report = (await response.json()) as McpClientEvalReport;
-      reportCache = { report, expiresAt: Date.now() + REPORT_CACHE_TTL_MS };
-      return report;
+      const payload: unknown = await response.json();
+      if (publishedReportSchema.safeParse(payload).success) {
+        const report = payload as McpClientEvalReport;
+        reportCache = { report, expiresAt: Date.now() + REPORT_CACHE_TTL_MS };
+        return report;
+      }
+      console.warn("[mcp-client-eval] published report is not an object, serving bundled report");
     }
   } catch (error) {
     console.warn(

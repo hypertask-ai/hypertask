@@ -107,7 +107,7 @@ test("flag on: an empty placeholder list on the device does not count", async ()
 });
 
 test("g then b uses the device-first lookup and keeps the same navigation", () => {
-  const source = read("src/components/ProviderGlobal/GloablProviders.tsx");
+  const source = read("src/components/ProviderGlobal/GloablProviders.tsx") + read("src/lib/providers/globalKeyboardShortcuts.ts");
   assert.match(source, /let boardShortcutLookup = boardFromFreshList;/);
   assert.match(source, /boardShortcutLookup = boardFromDeviceFirst;/);
   assert.match(source, /await boardShortcutLookup\(\s*queryClient,\s*currentUser\?\.id,\s*boardCandidates,\s*fetchBoardList,\s*\)/);

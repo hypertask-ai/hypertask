@@ -297,7 +297,7 @@ export const AudioButton = ({
       });
 
       if (!response.ok) {
-        const payload = await response.json().catch(() => null);
+        const payload = await response.json().catch((error) => { console.warn("[AudioButton] Could not parse the dictation error response", { error }); return null; });
         throw Object.assign(new Error("Dictation failed. Try again."), { status: response.status, response: { status: response.status, data: payload } });
       }
 

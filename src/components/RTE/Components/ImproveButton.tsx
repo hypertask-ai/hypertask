@@ -44,7 +44,7 @@ const ImproveButton = ({ editor }: IProps) => {
           });
 
           if (!response.ok) {
-            const payload = await response.json().catch(() => null);
+            const payload = await response.json().catch((error) => { console.warn("[ImproveButton] Could not parse the improve error response", { error }); return null; });
             const message =
               typeof payload?.error === "string"
                 ? payload.error

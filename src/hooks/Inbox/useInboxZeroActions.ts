@@ -65,7 +65,10 @@ const useInboxZeroActions = () => {
         body: JSON.stringify({ rules, previewVersion }),
       });
 
-      const body = (await response.json().catch(() => null)) as
+      const body = (await response.json().catch((error) => {
+        console.warn(error);
+        return null;
+      })) as
         | InboxZeroExecuteResponse
         | InboxZeroErrorResponse
         | null;

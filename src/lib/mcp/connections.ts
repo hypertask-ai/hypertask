@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 
 export async function listOwnedConnections(userId: UserId | number) {
   const authorizedCodes = await prisma.oAuthAuthorizationCode.findMany({
+    relationLoadStrategy: "join",
     where: { user_id: userId, used: true },
     include: {
       client: true,

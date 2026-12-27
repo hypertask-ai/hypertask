@@ -13,6 +13,7 @@ const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse
         const {userId, teamTitle, boardTitle = "MyBoard", companySize, companyRole} = req.body
         if (!userId || !teamTitle) return res.status(400).json({message:"Bad request. missing info"})
         const user = await prisma.user.findUnique({
+            relationLoadStrategy: "join",
             where:{
                 id:userId
             },
