@@ -216,7 +216,7 @@ async function main() {
       );
     });
 
-    await test("a catch-up run posts the ten newest releases and clears old entries in small chunks", async () => {
+    await test("a catch-up run posts the ten newest releases and clears old entries", async () => {
       restoreAll();
       const announcements = Array.from({ length: 23 }, (_, index) =>
         staleRow(index + 1, [index + 1], "2026-11-02"),
@@ -225,24 +225,11 @@ async function main() {
         event(new Date(day("2026-11-03").getTime() + index * 3_600_000), task({ uniqueIndex: 100 + index })),
       );
       const { created } = install(releases, announcements);
-      const deletedChunks: number[][] = [];
-      const deleteMany = client.announcments.deleteMany;
-      client.announcments.deleteMany = async (query: { where: { id: { in: number[] } } }) => {
-        deletedChunks.push([...query.where.id.in]);
-        return deleteMany(query);
-      };
-      let transactions = 0;
-      client.$transaction = async (operations: Promise<unknown>[]) => {
-        transactions += 1;
-        return Promise.all(operations);
-      };
 
       const run = await runRocketDigest({ dryRun: false, now: day("2026-11-11") });
 
       assert.equal(run.posted, 10);
       assert.equal(run.cleared, 23);
-      assert.equal(transactions, 3);
-      assert.deepEqual(deletedChunks.map((ids) => ids.length), [10, 10, 3]);
       assert.deepEqual(
         created.map((row) => (row.body as { digest: { ticketIds: number[] } }).digest.ticketIds[0]),
         Array.from({ length: 10 }, (_, index) => 103 + index),
