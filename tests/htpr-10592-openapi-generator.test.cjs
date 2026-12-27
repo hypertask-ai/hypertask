@@ -8,6 +8,8 @@ const { spawnSync } = require("node:child_process");
 const root = path.resolve(__dirname, "..");
 const script = path.join(root, "scripts/openapi-generate.mjs");
 const load = () => import(script);
+let specPromise;
+const sharedSpec = () => (specPromise ??= load().then(({ buildOpenApiSpec }) => buildOpenApiSpec()));
 const inventory = JSON.parse(fs.readFileSync(path.join(root, "config/parity/generated-inventory.json"), "utf8"));
 const methods = ["get", "post", "put", "patch", "delete", "options", "head"];
 
@@ -52,8 +54,7 @@ test("HTPR-10592: route method exports are read from every export shape", async 
 });
 
 test("HTPR-10592: the spec is valid OpenAPI 3.1 and covers every MCP route on disk", async () => {
-  const { buildOpenApiSpec } = await load();
-  const spec = buildOpenApiSpec();
+  const spec = await sharedSpec();
   assert.equal(spec.openapi, "3.1.0");
   assert.deepEqual(spec.servers, [{ url: "https://app.hypertask.ai" }]);
   assert.deepEqual(spec.components.securitySchemes.bearerAuth, { type: "http", scheme: "bearer" });
@@ -92,8 +93,8 @@ test("HTPR-10592: the spec is valid OpenAPI 3.1 and covers every MCP route on di
 });
 
 test("HTPR-10592: operations and job tags agree with the parity inventory", async () => {
-  const { buildOpenApiSpec, discoverRoutes } = await load();
-  const spec = buildOpenApiSpec();
+  const { discoverRoutes } = await load();
+  const spec = await sharedSpec();
   const rawRoutes = new Map(discoverRoutes().map(({ route }) => [route.replace(/\[(?:\.\.\.)?([^\]]+)\]/g, "{$1}"), route]));
   const generated = Object.fromEntries(
     operationsOf(spec)
@@ -105,8 +106,7 @@ test("HTPR-10592: operations and job tags agree with the parity inventory", asyn
 });
 
 test("HTPR-10592: DELETE JSON bodies and route-specific success statuses are declared", async () => {
-  const { buildOpenApiSpec } = await load();
-  const { paths } = buildOpenApiSpec();
+  const { paths } = await sharedSpec();
   assert.deepEqual(paths["/api/mcp/admin/keys"].delete.requestBody?.content["application/json"].schema.required, ["keyId"]);
   assert.equal(paths["/api/mcp/comments/{comment_id}"].delete.requestBody, undefined);
   const success = (responses) => Object.fromEntries(Object.entries(responses).filter(([status]) => status < "300"));
@@ -117,19 +117,20 @@ test("HTPR-10592: DELETE JSON bodies and route-specific success statuses are dec
 
 test("HTPR-10592: two builds render byte-identical JSON", async () => {
   const { buildOpenApiSpec, renderOpenApiSpec } = await load();
-  assert.equal(renderOpenApiSpec(buildOpenApiSpec()), renderOpenApiSpec(buildOpenApiSpec()));
+  assert.equal(renderOpenApiSpec(buildOpenApiSpec()), renderOpenApiSpec(await sharedSpec()));
 });
 
 test("HTPR-10592: CLI --out, --check and --summary", async () => {
-  const { buildOpenApiSpec, renderOpenApiSpec } = await load();
+  const { renderOpenApiSpec } = await load();
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "htpr-10592-"));
   try {
     const file = path.join(directory, "nested/openapi.json");
-    assert.equal(runCli(["--out", file]).status, 0);
-    assert.equal(fs.readFileSync(file, "utf8"), renderOpenApiSpec(buildOpenApiSpec()));
-
-    const clean = runCli(["--check", file]);
+    const clean = runCli(["--out", file, "--check", file, "--summary"]);
     assert.equal(clean.status, 0, clean.stderr);
+    assert.equal(fs.readFileSync(file, "utf8"), renderOpenApiSpec(await sharedSpec()));
+    const summary = JSON.parse(clean.stdout);
+    assert.equal(summary.openapi, "3.1.0");
+    assert.ok(summary.pathCount >= 100 && summary.operationCount >= summary.pathCount && summary.tagCount > 0);
 
     fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace('"openapi": "3.1.0"', '"openapi": "3.0.0"'));
     const drift = runCli(["--check", file]);
@@ -140,10 +141,6 @@ test("HTPR-10592: CLI --out, --check and --summary", async () => {
     const missing = runCli(["--check", path.join(directory, "absent.json")]);
     assert.equal(missing.status, 1);
     assert.match(missing.stderr, /does not exist/);
-
-    const summary = JSON.parse(runCli(["--summary"]).stdout);
-    assert.equal(summary.openapi, "3.1.0");
-    assert.ok(summary.pathCount >= 100 && summary.operationCount >= summary.pathCount && summary.tagCount > 0);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
