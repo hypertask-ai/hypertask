@@ -65,7 +65,7 @@ import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/Ap
 import type { TaskDetailContext } from "./TaskDetailContext";
 export function TaskDetailPanels(context: TaskDetailContext) {
   const { embedded, _slugs, currentTask, setCurrentTask, showCommands, callback, commandContextOptions, showShortucts, scrollElementRef, _mbl, currentItemInTasksPlaylist, navigateToNextTask, searchParams, navigateToPreviousTask, dynamicElementRef, toggleDueDate, showAssignModal, toggleModal, _parsedTask, estimate_, priority_, labelsFromTQ, removeRelationHandler, toggleEstimateModal, toggleLabelModal, toggleMoveModal, toggleMoveToBoardModal, togglePriorityModal, dynamicTopValue, sectionsForProjectTQ, moveTaskToNextColumn, followers, onGoback, appShellRailOn, showTaskDeleteModal, deleteTask, carousalItems, setCarousalItems, showLinksModal, idToDelete, currentId, linksModalToggle, showMoveModal, moveTaskModalCallback, taskUpdateCommentsInCache, showCommentDeleteModal, setShowCommentDeleteModal, comments, setComments, showPriorityModal, showEstimateModal, showMoveTaskToBoard, setShowMoveTaskToBoard, showCreateLabelModal, setShowCreateLabelModal, setShowCommands, showDueDateModal, setDueDateCallback, showSubtaskLinkingModal, toggleSubtaskLinkingModal, callBackHandlerSubtaskLinking, showRemoveSubtaskModal, toggleRemoveSubtaskModal, callBackHandlerRemoveSubtask, showRemindMeModal, toggleRemindMeModal, currentUser } = context;
-  const phoneTicketPageOn = useFlag(HTPR_10911_PHONE_TICKET_PAGE_FLAG);
+  const phoneTicketPage = useFlag(HTPR_10911_PHONE_TICKET_PAGE_FLAG) && _mbl && !embedded;
   useEffect(() => {}, []);
   const { secondaryPanelsReady, cachedLayout, descriptionStart, liveRowsPendingFor } = useTaskContext();
   const serverRowsShown = liveRowsPendingFor(descriptionStart === "server");
@@ -140,7 +140,7 @@ export function TaskDetailPanels(context: TaskDetailContext) {
                 )
               }
             >
-              <TaskDetailMainContainer>
+              <TaskDetailMainContainer belowPhoneBar={phoneTicketPage}>
                 <TaskDetailTitleContainer
                   containerRef={dynamicElementRef}
                   toggleDueDate={toggleDueDate}
@@ -223,7 +223,7 @@ export function TaskDetailPanels(context: TaskDetailContext) {
         </DescriptionAndCommentsProvider>
       </>
 
-      {!(phoneTicketPageOn && _mbl && !embedded) && <JumpToTopButton scrollElementRef={scrollElementRef} lastGPress={context.lastGPress} />}
+      {!phoneTicketPage && <JumpToTopButton scrollElementRef={scrollElementRef} lastGPress={context.lastGPress} />}
 
       {showTaskDeleteModal && (
         <ConfirmTaskDelete
