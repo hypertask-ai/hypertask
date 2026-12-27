@@ -15,7 +15,8 @@ export function extractSseErrorMessage(bodyText: string): string | null {
       if (typeof parsed.content === "string" && parsed.content.trim()) {
         return parsed.content;
       }
-    } catch {
+    } catch (error) {
+      console.warn("[streamRefusal] Could not parse the stream error event", error instanceof Error ? error.name : "unknown");
     }
     eventType = "";
   }
@@ -27,7 +28,8 @@ export async function extractStreamRefusalMessage(
 ): Promise<string | null> {
   try {
     return extractSseErrorMessage(await response.text());
-  } catch {
+  } catch (error) {
+    console.warn("[streamRefusal] Could not read the refusal response", error instanceof Error ? error.message : "unknown");
     return null;
   }
 }

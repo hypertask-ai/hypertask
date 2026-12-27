@@ -61,7 +61,10 @@ export async function POST(
       )
     }
     const input = parseRuntimeAgentRunInput(
-      await request.json().catch(() => null)
+      await request.json().catch((error: unknown) => {
+        console.warn('[mcp/agents] Could not parse the agent run request', error instanceof Error ? error.name : 'unknown')
+        return null
+      })
     )
     const taskId = await resolveRuntimeActivityTaskId(principal, input)
     if (taskId == null) return noStore({ success: false, error: 'Task not found' }, 404)

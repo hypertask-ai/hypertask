@@ -1,9 +1,26 @@
 [
   {
-    "flag": "htpr-10616-sidebar-account-avatar",
-    "screen": "app-shell/Desktop",
-    "landmarks": ["settings"],
-    "ticket": "https://app.hypertask.ai/detail/project-15/10616",
-    "reason": "The account avatar replaces the Settings gear in the bottom slot of the desktop sidebar."
+    "flag": "htpr-10911-phone-ticket-page",
+    "screen": "ticket/Mobile",
+    "landmarks": ["title", "description", "first-comment", "last-comment", "properties"],
+    "ticket": "https://app.hypertask.ai/detail/project-15/10911",
+    "reason": "HTPR-10911 adds the sticky phone Back bar above a full-width title and replaces the tall properties rail with a compact field row, pulling description and comments higher.",
+    "approvedIn": "https://app.hypertask.ai/detail/project-15/10911"
+  },
+  {
+    "flag": "htpr-10923-thumb-buttons",
+    "screen": "ticket/Mobile",
+    "landmarks": ["composer"],
+    "ticket": "https://app.hypertask.ai/detail/project-15/10923",
+    "reason": "HTPR-10923 places the Ask AI and New task buttons in a row above the phone ticket comment composer.",
+    "approvedIn": "https://app.hypertask.ai/detail/project-15/10923"
+  },
+  {
+    "flag": "htpr-10891-my-tasks-phone-cards",
+    "screen": "my-tasks/Mobile",
+    "landmarks": ["title", "toolbar", "list"],
+    "ticket": "https://app.hypertask.ai/detail/project-15/10891",
+    "reason": "HTPR-10891 replaces the phone My Tasks heading and table toolbar with the top-bar title and compact phone card controls above the card list.",
+    "approvedIn": "https://app.hypertask.ai/detail/project-15/10891"
   }
 ]
