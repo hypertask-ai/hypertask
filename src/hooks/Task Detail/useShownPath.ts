@@ -8,9 +8,11 @@ const subscribe = (onChange: () => void) => {
     window.removeEventListener("cached-task-detail-navigation", onChange);
   };
 };
-const openTicketPath = () => window.history.state?.cachedTaskDetail ? window.location.pathname : null;
+const browserPath = () => window.location.pathname;
 const serverPath = () => null;
+const isTicket = (path: string | null) => !!path?.startsWith("/detail/");
 
-export function useOpenTicketPath() {
-  return useSyncExternalStore(subscribe, openTicketPath, serverPath);
+export function useShownPath(routerPath: string | null) {
+  const path = useSyncExternalStore(subscribe, browserPath, serverPath);
+  return path && (isTicket(path) || isTicket(routerPath)) ? path : routerPath;
 }
