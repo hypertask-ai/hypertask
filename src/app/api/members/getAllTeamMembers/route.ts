@@ -14,17 +14,16 @@ export const GET = sharedSessionRead(async (userId, request) => {
     return { status: 403, body: { message: "Team access denied" } };
   }
 
-  const [team, teamMembers] = await Promise.all([
-    prisma.team.findUnique({
-      where: { id: teamId },
-      select: { googleAccount: { select: { userId: true } } },
-    }),
-    prisma.member_Team.findMany({
-      relationLoadStrategy: "join",
-      where: { teamId, status: "Accepted" },
-      select: { user: true },
-    }),
-  ]);
+  const teamRead = prisma.team.findUnique({
+    where: { id: teamId },
+    select: { googleAccount: { select: { userId: true } } },
+  });
+  const membersRead = prisma.member_Team.findMany({
+    relationLoadStrategy: "join",
+    where: { teamId, status: "Accepted" },
+    select: { user: true },
+  });
+  const [team, teamMembers] = await Promise.all([teamRead, membersRead]);
   if (!team) return { status: 404, body: { message: "Team not found" } };
 
   const owner = await prisma.user.findUnique({
